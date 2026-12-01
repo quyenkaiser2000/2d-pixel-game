@@ -11,6 +11,7 @@ export function tickTrainingTargets(targets, dt) {
 export function strikeTrainingTarget(target, axis) {
   target.recoil = .29;
   target.kick = axis.x || axis.y * .35;
+  target.hitCount = (target.hitCount ?? 0) + 1;
 }
 
 export function drawTarget(ctx, item) {

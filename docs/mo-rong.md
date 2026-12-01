@@ -16,11 +16,11 @@
 
 Sắp xếp vật thể theo tọa độ chân trên trục Y để nhân vật đi được trước hoặc sau chúng. Hãy kiểm tra điểm xuất hiện, vùng va chạm, camera sát biên và khung hình điện thoại của từng map.
 
-Map có trận đánh riêng có thể export thêm `createSession(ctx, atlases, input, hud, reducedEffects)`. Phiên Rừng Tuyết lắp địa hình từ `snow-forest.js`, atlas từ `characters/snow-atlases.js`, AI từ `npcs/snow-wolf.js` và hiệu ứng từ `effects/snow-effects.js`. Mỗi lần đổi map, menu tạo một phiên mới.
+Map có trận đánh riêng có thể export thêm `createSession(ctx, atlases, input, hud, reducedEffects)`. Cả phiên riêng và vòng lặp mặc định trong `engine/game.js` đều dùng `createCombat` từ `skills/combat.js` và `createSwordsmanRenderer` từ `characters/render-swordsman.js`. Phiên Rừng Tuyết truyền các hàm kiểm tra khả năng ra đòn, hướng khóa mục tiêu và trúng đòn để tích hợp Tuyết Lang. Map cung cấp va chạm, mục tiêu và hiệu ứng địa hình. Mỗi lần đổi map, menu tạo một phiên mới.
 
 ## Thêm nhân vật hoặc NPC
 
-- **Nhân vật chơi.** Tham khảo `characters/swordsman.js` cho trạng thái và di chuyển, `render-swordsman.js` cho hoạt ảnh, và `atlas.js` cho đường dẫn sprite. Khi game có màn chọn nhân vật, thay bước chọn kiếm khách hiện tại trong `engine/game.js` bằng danh mục các nhân vật.
+- **Nhân vật chơi.** Tham khảo `characters/swordsman.js` cho trạng thái và di chuyển, `characters/swordsman-poses.js` cho sprite và tư thế theo tám hướng, và `characters/atlas.js` cho đường dẫn sprite dùng chung.
 - **NPC tương tác.** Tạo module có hàm khởi tạo, cập nhật và vẽ trong `npcs/`. Map khai báo vị trí của NPC. Hệ thống hội thoại hoặc AI có thể được lắp vào vòng cập nhật chung trong `engine/game.js`. Bản hiện tại có NPC dạng bù nhìn tập đánh.
 
 ## Thêm chiêu và hệ thống mới

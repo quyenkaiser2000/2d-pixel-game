@@ -1,109 +1,19 @@
 import {clamp, ellipse, pixel, polygon} from '../engine/pixels.js';
 import {directions, directionReach} from '../characters/directions.js';
-import {snowHeroScale} from '../characters/snow-atlases.js';
+import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawTarget} from '../npcs/training-target.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
 
-export function createSnowRenderer(ctx, world, character, practice, combat, effects, enemy, sprites, reducedEffects, width, height, renderPixel) {
+export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, width, height, renderPixel) {
   const {hero,feet}=character;
-  const {fight,motes}=practice;
+  const {fight}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
-  const {windWaves,impact,afterimages,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
-  const {dash,dashDuration,dashPose,drawDashGhosts}=combat;
+  const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
+  const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
   const {wolf,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
-  const {heroAtlas,attackAtlas,verticalAtlas,diagonalAttackAtlases,walkFrames,drawSpriteFrame,drawReadyHero,drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween}=sprites;
-
-  function attackFrame(technique) {
-    if (fight.age < technique.build) return 0;
-    if (fight.age < technique.strike) return 1;
-    if (fight.age < technique.release) return 2;
-    return 3;
-  }
-
-  function crescent(arc,progress,offset,scale,material) {
-    const lead=Math.min(1,.20+progress*1.77);
-    const tail=Math.max(0,(progress-.44)*.91);
-    const outer=[], inner=[];
-    for (let i=0;i<=19;i++) {
-      const unit=i/19;
-      const t=tail+(lead-tail)*unit;
-      const angle=arc.start+(arc.end-arc.start)*t;
-      const width=arc.width*Math.sin(Math.PI*unit)**.77*scale;
-      const dx=Math.cos(angle),dy=Math.sin(angle);
-      const x=arc.x+dx*(arc.rx+offset),y=arc.y+dy*(arc.ry+offset);
-      outer.push([x+dx*width*.45,y+dy*width*.45]);
-      inner.unshift([x-dx*width*.57,y-dy*width*.57]);
-    }
-    polygon(ctx,material,outer.concat(inner));
-  }
-
-  function drawBladeTrail(technique) {
-    if (fight.age<technique.strike || fight.age>technique.release+.16) return;
-    const t=(fight.age-technique.strike)/(technique.release+.16-technique.strike);
-    ctx.save();
-    const fade=(1-t)**.77;
-    const gx=fight.index===2?96:61;
-    const gy=fight.index===1?-56:-32;
-    if (!reducedEffects.matches) {
-      const radius=49+(fight.index===2?20:0);
-      const glow=ctx.createRadialGradient(gx,gy,1,gx,gy,radius);
-      glow.addColorStop(0,technique.color+'a0');
-      glow.addColorStop(.47,technique.color+'44');
-      glow.addColorStop(1,technique.color+'00');
-      ctx.globalAlpha=fade*.84;
-      ctx.fillStyle=glow;
-      ctx.fillRect(gx-radius,gy-radius,radius*2,radius*2);
-    }
-    if (fight.index<2) {
-      const arc=technique.arc;
-      ctx.globalAlpha=fade*.63;
-      crescent(arc,Math.max(0,t-.11),-15,.42,technique.color);
-      ctx.globalAlpha=fade*.95;
-      crescent(arc,t,0,1.34,arc.edge);
-      crescent(arc,t,1,.93,arc.body);
-      crescent(arc,t,2,.49,technique.color);
-      crescent(arc,t,4,.21,arc.core);
-      ctx.globalAlpha=fade*.54;
-      crescent(arc,Math.min(.97,t+.05),12,.23,arc.core);
-    } else {
-      const tip=42+165*Math.min(1,.23+t*2.7);
-      const tail=24+t*t*63;
-      const bend=tail+(tip-tail)*.43;
-      ctx.globalAlpha=fade*.77;
-      polygon(ctx,'#725137',[[tail,-31],[bend,-59],[tip,-33],[bend,-9],[tail,-22]]);
-      ctx.globalAlpha=fade;
-      polygon(ctx,'#efad64',[[tail,-32],[bend,-49],[tip,-33],[bend,-17],[tail,-25]]);
-      polygon(ctx,'#ffe6a3',[[tail,-33],[bend,-42],[tip,-33],[bend,-23],[tail,-30]]);
-      polygon(ctx,'#fffdee',[[tail,-33],[bend,-37],[tip,-33],[bend,-30],[tail,-31]]);
-      ctx.globalAlpha=fade*.66;
-      polygon(ctx,'#ffdfa5',[[tail+9,-43],[bend-5,-63],[tip-11,-41],[bend,-53]]);
-      polygon(ctx,'#fff0c3',[[tail+9,-16],[bend,-5],[tip-12,-23],[bend,-12]]);
-      polygon(ctx,'#d6f5ee',[[bend-13,-18],[tip*.89,-12],[tip-5,-20],[tip*.90,-15]]);
-    }
-    ctx.restore();
-  }
-
-  function drawAnticipation(technique,socket) {
-    if (fight.age<technique.cue || fight.age>=technique.strike) return;
-    const t=(fight.age-technique.cue)/(technique.strike-technique.cue);
-    const x=socket[0], y=socket[1];
-    ctx.save();
-    ctx.globalAlpha=.56+t*.39;
-    const span=5+8*t;
-    polygon(ctx,technique.color,[[x-span,y],[x-2,y-2],[x,y-span*.72],[x+2,y-2],
-      [x+span,y],[x+2,y+2],[x,y+span*.72],[x-2,y+2]]);
-    pixel(ctx,x-2,y-1,5,2,'#fffcea');
-    if (!reducedEffects.matches) {
-      for (let i=0;i<5;i++) {
-        const angle=i*2.4;
-        const r=(1-t)*(10+i*4)+2;
-        pixel(ctx,x+Math.cos(angle)*r,y+Math.sin(angle)*r,2,1,technique.color);
-      }
-    }
-    ctx.restore();
-  }
+  const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween}=sprites;
 
   function drawSwordTelegraph() {
     if (fight.index<0) return;
@@ -148,125 +58,6 @@ export function createSnowRenderer(ctx, world, character, practice, combat, effe
     polygon(ctx,color,[[-size*.66,0],[-2,-2],[3,-size*.54],[4,-1],[size*.77,1],
       [3,3],[1,size*.55],[-3,2]]);
     if (t<.42) pixel(ctx,-2,-2,6,4,'#fffbea');
-    ctx.restore();
-  }
-
-  function drawCombatMotes() {
-    for (const mote of motes) {
-      if (mote.age >= mote.life) continue;
-      const t=mote.age;
-      const x=mote.x+mote.vx*t;
-      const y=mote.y+mote.vy*t-Math.max(0,mote.z+mote.vz*t-157*t*t);
-      ctx.globalAlpha=1-t/mote.life;
-      if (mote.z>0) {
-        const streak=1+(1-t/mote.life)*5;
-        detailLine(ctx,x,y,x-Math.sign(mote.vx)*streak,y+streak*.36,mote.color);
-        pixel(ctx,x,y,2,1,'#fff8dd');
-      } else pixel(ctx,x,y,2,2,mote.color);
-    }
-    ctx.globalAlpha=1;
-  }
-
-  function drawAttackSprite(direction,index,pose,offsetX=0,offsetY=0) {
-    const axis=directions[direction];
-    const side=axis.x!==0;
-    const diagonal=side && axis.y!==0?diagonalAttackAtlases[Math.sign(axis.y)]:null;
-    const atlas=diagonal?.ready?diagonal:side?attackAtlas:verticalAtlas;
-    if (!atlas.ready) return false;
-    const row=side || axis.y>0 ? index : index+3;
-    ctx.save();
-    ctx.scale(snowHeroScale,snowHeroScale);
-    if (axis.x<0) ctx.scale(-1,1);
-    if (diagonal && atlas!==diagonal) {
-      ctx.translate(0,-27);
-      ctx.rotate(axis.y*.20);
-      ctx.translate(0,27);
-    }
-    const anchorX=atlas===diagonal?48:39;
-    const anchorY=atlas===diagonal?73:side?63:66;
-    drawSpriteFrame(atlas,pose,row,offsetX-anchorX,offsetY-anchorY);
-    ctx.restore();
-    return true;
-  }
-
-  function drawAfterimages() {
-    if (reducedEffects.matches) return;
-    for (const image of afterimages) {
-      if (image.age>=image.life) continue;
-      const fade=(1-image.age/image.life)**1.3;
-      const axis=directions[image.direction];
-      ctx.save();
-      ctx.translate(renderPixel(image.x),renderPixel(image.y-surfaceHeightAt(image.x,image.y)));
-      ctx.globalAlpha=fade*.21;
-      drawAttackSprite(image.direction,2,1,axis.x?-8:0,-axis.y*8);
-      ctx.globalAlpha=fade*.12;
-      drawAttackSprite(image.direction,2,1,axis.x?-14:0,-axis.y*12+3);
-      ctx.restore();
-    }
-  }
-
-  function drawDirectionalTrail(technique,axis) {
-    ctx.save();
-    if (axis.y) {
-      ctx.translate(0,-29);
-      ctx.rotate(Math.atan2(axis.y,axis.x));
-      ctx.scale(directionReach(axis)*.925,.91);
-      ctx.translate(0,29);
-    } else if (axis.x<0) ctx.scale(-1,1);
-    drawBladeTrail(technique);
-    ctx.restore();
-  }
-
-  function drawHero() {
-    const x=renderPixel(hero.x),y=renderPixel(hero.y-surfaceHeightAt(hero.x,hero.y));
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.save();
-    ctx.scale(snowHeroScale,snowHeroScale);
-    polygon(ctx,'#405c813d',[[-7,1],[5,3],[18,-1],[29,-9],[24,-12],[13,-8],[6,-3]]);
-    ellipse(ctx,'#45586a65',0,1,9,3);
-    ctx.restore();
-    if (encounter.outcome==='lost') ctx.globalAlpha=.52;
-    else if (encounter.hurt>.20 && !reducedEffects.matches) ctx.globalAlpha=.72;
-    if (!heroAtlas.ready) {
-      ctx.scale(snowHeroScale,snowHeroScale);
-      if (hero.flip) ctx.scale(-1,1);
-      pixel(ctx,-5,-9,4,9,'#263242');
-      pixel(ctx,1,-9,4,9,'#263242');
-      pixel(ctx,-7,-24,14,16,'#285970');
-      pixel(ctx,-7,-14,14,3,'#c89459');
-      pixel(ctx,-4,-31,8,8,'#e1af87');
-      pixel(ctx,-5,-34,10,5,'#253042');
-      pixel(ctx,7,-24,2,17,'#d7e5ed');
-      pixel(ctx,5,-12,6,2,'#c89459');
-    } else if (dash.active) dashPose(dash.direction,dash.age/dashDuration);
-    else if (fight.index>=0) {
-      const technique=techniques[fight.index], axis=directions[fight.direction];
-      const pose=attackFrame(technique);
-      const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
-      const recovery=pose===3 ? Math.round(2*(1-clamp((fight.age-technique.release)/(technique.end-technique.release),0,1))) : 0;
-      if (axis.y<=0) drawDirectionalTrail(technique,axis);
-      if (!drawAttackSprite(fight.direction,fight.index,pose,Math.abs(axis.x)*(brace+recovery),axis.y*(brace+recovery))) {
-        ctx.save();
-        ctx.scale(snowHeroScale,snowHeroScale);
-        drawReadyHero(fight.direction);
-        ctx.restore();
-      }
-      if (axis.y>0) drawDirectionalTrail(technique,axis);
-      ctx.save();
-      ctx.scale(snowHeroScale,snowHeroScale);
-      if (axis.x<0) ctx.scale(-1,1);
-      const diagonal=axis.x && axis.y?diagonalAttackAtlases[Math.sign(axis.y)]:null;
-      const tip=diagonal?.ready?diagonal.cues[fight.index]:axis.x ? technique.sockets.side : axis.y>0 ? [[-16,-30],[-16,-16],[0,-7]][fight.index]
-        : axis.y<0 ? [[26,-32],[24,-10],[9,-46]][fight.index] : technique.sockets.side;
-      drawAnticipation(technique,tip);
-      ctx.restore();
-    } else {
-      ctx.scale(snowHeroScale,snowHeroScale);
-      const step=Math.floor(hero.stride/7)%walkFrames.length;
-      const frame=hero.stride?walkFrames[step]:0;
-      drawReadyHero(fight.direction,{frame,diagonalFrame:step,lift:frame===2?-1:0});
-    }
     ctx.restore();
   }
 
@@ -450,8 +241,8 @@ export function createSnowRenderer(ctx, world, character, practice, combat, effe
       const left = Math.round(x-scaledWidth/2), top = Math.round(y-scaledHeight*.95);
       const drawnWidth = Math.round(scaledWidth), drawnHeight = Math.round(scaledHeight);
       // Fade foreground trees that overlap the player so the sprite remains readable.
-      const behind = y > hero.y && hero.y-13*snowHeroScale > top && hero.y-42*snowHeroScale < top+drawnHeight;
-      const shift = bend*(y-hero.y+26*snowHeroScale);
+      const behind = y > hero.y && hero.y-13*swordsmanScale > top && hero.y-42*swordsmanScale < top+drawnHeight;
+      const shift = bend*(y-hero.y+26*swordsmanScale);
       const opacity = behind ? .35+.65*clamp((Math.abs(hero.x-x-shift)-scaledWidth*.21)/(scaledWidth*.21),0,1) : 1;
       ctx.save();
       ctx.globalAlpha *= opacity;

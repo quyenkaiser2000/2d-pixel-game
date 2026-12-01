@@ -1,5 +1,7 @@
+import {directionFromVector} from './directions.js';
+
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery) {
-  const hero = {x, y, facing:'down', flip:false, stride:0, moved:0};
+  const hero = {x, y, direction:2, stride:0, moved:0};
   const feet = [];
   const { axes } = input;
   let vx=0, vy=0;
@@ -27,10 +29,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     else vx=0;
     if (canWalk(hero.x,ny)) hero.y = ny;
     else vy=0;
-    if (dx || dy) {
-      hero.facing = dx ? 'side' : dy < 0 ? 'up' : 'down';
-      hero.flip = dx < 0;
-    }
+    if (dx || dy) hero.direction=directionFromVector(dx,dy);
     const traveled = Math.hypot(hero.x-x, hero.y-y);
     if (!traveled) { hero.stride = 0; return; }
     hero.stride += traveled;

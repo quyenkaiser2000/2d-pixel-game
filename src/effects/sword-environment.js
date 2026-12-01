@@ -1,14 +1,14 @@
-import { canvas, clamp, detailLine, pixel, polygon, randomFrom } from '../engine/pixels.js';
-import { directions } from '../characters/directions.js';
+import { canvas, clamp, pixel, polygon, randomFrom, viewWidth as width, viewHeight as height } from '../engine/pixels.js';
+import { directions, directionReach } from '../characters/directions.js';
 import { spareEffect } from './pool.js';
+import { createSwordMotes } from './sword-motes.js';
 
 export function createSwordEffects(ctx, world, hero, reducedEffects) {
-  const {width, height} = ctx.canvas;
   const {mapWidth, mapHeight, ground, objects, terrainNoise, environment} = world;
   const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple} = environment;
-  const motes = Array.from({length:96}, () => ({age:1, life:0}));
 
   const fxRandom = randomFrom(34822);
+  const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom);
 
   let windStamp=0;
 
@@ -28,18 +28,18 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
 
   const exposedSnow = new Map();
 
-  const exposedGround = canvas(mapWidth,mapHeight);
+  const exposedGround = ground ? canvas(mapWidth,mapHeight) : null;
 
   let snowClock = 0;
 
-  {
+  if (exposedGround) {
     const g = exposedGround.getContext('2d');
     g.drawImage(ground,0,0);
     const dirt = g.getImageData(0,0,mapWidth,mapHeight);
     for (let y=0;y<mapHeight;y++) {
       for (let x=0;x<mapWidth;x++) {
         const i=(y*mapWidth+x)*4;
-      const relief=terrainNoise(x,y)*21;
+        const relief=terrainNoise(x,y)*21;
         const speck=((Math.imul(x,523) ^ Math.imul(y,983) ^ (x*y*17)) & 31)-15;
         const colors = exposeSurface(dirt.data[i], dirt.data[i+1], dirt.data[i+2]);
         dirt.data[i]=colors[0]+relief+speck*.65;
@@ -52,9 +52,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
 
   const impact = {age:0, life:0, direction:1, force:0};
 
-  const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
 
-  const dashGhosts=Array.from({length:12},()=>({age:0,life:0}));
 
   const cloudSprites = Array.from({length:3}, (_,i)=>{
     const sprite=canvas(48,28), g=sprite.getContext('2d');
@@ -91,14 +89,15 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     }
   }
 
-  function drawExposedGround(cx,cy) {
+  function drawExposedGround(cx,cy,viewW=width,viewH=height) {
     for (const [key,cover] of exposedSnow) {
       if (cover.until<=snowClock) { exposedSnow.delete(key); continue; }
       const x=key%snowColumns*snowTile, y=Math.floor(key/snowColumns)*snowTile;
-      if (x<cx-snowTile || y<cy-snowTile || x>cx+width || y>cy+height) continue;
+      if (x<cx-snowTile || y<cy-snowTile || x>cx+viewW || y>cy+viewH) continue;
       ctx.globalAlpha=snowOpacity(cover);
       const h=Math.min(snowTile,mapHeight-y), w=Math.min(snowTile,mapWidth-x);
-      ctx.drawImage(exposedGround,x,y,w,h,x,y,w,h);
+      if (exposedGround) ctx.drawImage(exposedGround,x,y,w,h,x,y,w,h);
+      else pixel(ctx,x,y,w,h,palette.traceDark);
     }
     ctx.globalAlpha=1;
   }
@@ -158,7 +157,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     const count=Math.min(shape.points,Math.floor(wave.age*shape.points/shape.travel)+1);
     while (wave.tick<count) {
       const t=wave.tick++/(shape.points-1);
-      const ahead=(shape.start+(shape.reach-shape.start)*t)*(axis.x?1:.8);
+      const ahead=(shape.start+(shape.reach-shape.start)*t)*directionReach(axis);
       const curve=waveCenter(wave,t);
       const x=wave.x+axis.x*ahead+axis.lx*curve;
       const y=wave.y+axis.y*ahead+axis.ly*curve;
@@ -206,7 +205,6 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
   function updateSwordWind(dt) {
     impact.age+=dt;
     snowClock+=dt;
-    for (const image of afterimages) image.age+=dt;
     for (const wave of windWaves) {
       if (wave.age>=wave.life) continue;
       wave.age+=dt;
@@ -224,7 +222,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     const fade=(1-wave.age/wave.life)**1.55;
     ctx.save();
     ctx.translate(wave.x,wave.y);
-    const axis=directions[wave.direction], length=axis.x?1:.8;
+    const axis=directions[wave.direction], length=directionReach(axis);
     ctx.transform(axis.x*length,axis.y*length,axis.lx,axis.ly,0,0);
     const samples=29;
     for (let n=0;n<samples*progress;n++) {
@@ -309,44 +307,12 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     ctx.globalAlpha=1;
   }
 
-  function burst(x, y, height, direction, count, ice) {
-    let emitted = 0;
-    for (const mote of motes) {
-      if (emitted >= count) break;
-      if (mote.age < mote.life) continue;
-      mote.x = x; mote.y = y; mote.z = height;
-      const axis=directions[direction], speed=13+fxRandom()*73, sideways=(fxRandom()-.5)*63;
-      mote.vx=axis.x*speed+axis.lx*sideways;
-      mote.vy=axis.y*speed+axis.ly*sideways;
-      mote.vz = 10+fxRandom()*53;
-      mote.life = .22+fxRandom()*.20;
-      mote.age = 0;
-      mote.color = ice ? '#d8f7fb' : fxRandom()<.5 ? '#fff0bb' : '#ffc56f';
-      emitted++;
-    }
-  }
-
-  function drawCombatMotes() {
-    for (const mote of motes) {
-      if (mote.age >= mote.life) continue;
-      const t=mote.age;
-      const x=mote.x+mote.vx*t;
-      const y=mote.y+mote.vy*t-Math.max(0,mote.z+mote.vz*t-157*t*t);
-      ctx.globalAlpha=1-t/mote.life;
-      if (mote.z>0) {
-        const streak=1+(1-t/mote.life)*5;
-        detailLine(ctx,x,y,x-Math.sign(mote.vx)*streak,y+streak*.36,mote.color);
-        pixel(ctx,x,y,2,1,'#fff8dd');
-      } else pixel(ctx,x,y,2,2,mote.color);
-    }
-    ctx.globalAlpha=1;
-  }
   function update(dt) {
     updateSwordWind(dt);
-    for (const mote of motes) mote.age += dt;
+    updateMotes(dt);
   }
 
-  return {update, scatterPowder, burst, beginSwordWind, impact, afterimages, dashGhosts,
+  return {update, scatterPowder, burst, beginSwordWind, impact,
     reducedEffects, windWaves, drawExposedGround, drawWaterRipples, traceSnow,
     drawCombatMotes, drawPowder, snowOpacity};
 }

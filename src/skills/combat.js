@@ -1,15 +1,21 @@
 import { clamp } from '../engine/pixels.js';
-import { directions } from '../characters/directions.js';
+import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
 import { techniques } from './sword-combo.js';
 import { spareEffect } from '../effects/pool.js';
 
-export function createCombat({hero, move}, world, input, effects, hud) {
-  const {canWalk, emitsDashDust, title, trainingPosts} = world;
-  const {direction: directedInput} = input;
-  const {beginSwordWind, burst, scatterPowder, impact, afterimages, dashGhosts, reducedEffects} = effects;
+export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
+  canAct=()=>true,
+  targetDirection=()=>0,
+  hitEnemy=()=>false,
+  idleTitle=()=>world.title
+}={}) {
+  const {canWalk, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
+  const {beginSwordWind, burst, scatterPowder, impact, reducedEffects} = effects;
   const {status, dashButton} = hud;
-  const fight = { index:-1, age:0, queued:[], direction:1, freeze:0, hits:0 };
+  const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
+  const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
+  const dashGhosts = Array.from({length:12}, () => ({age:0, life:0}));
 
   const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
 
@@ -18,8 +24,13 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     attacks:[],resumeIndex:0,resumeUntil:0,ghostTick:0
   };
 
+  function directedInput() {
+    const {x,y}=input.axes();
+    return directionFromVector(x,y);
+  }
+
   function requestDash() {
-    if (dash.active || dash.cooldown>.12) return;
+    if (!canAct() || dash.active || dash.cooldown>.12) return;
     dash.requested=.55;
     dash.requestedDirection=directedInput() || fight.direction;
     if (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0)) {
@@ -33,6 +44,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
   }
 
   function startDash() {
+    stopSliding();
     dash.active=true;
     dash.age=0;
     dash.cooldown=dashCooldown;
@@ -46,8 +58,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     fight.freeze=0;
     fight.queued.length=0;
     fight.direction=dash.direction;
-    hero.facing=directions[dash.direction].face;
-    hero.flip=dash.direction===-1;
+    hero.direction=dash.direction;
     hero.stride=0;
     dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
     status.textContent=`Lướt · ${directions[dash.direction].label}`;
@@ -61,7 +72,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
       fight.queued.push(...dash.attacks);
       dash.attacks.length=0;
       dash.resumeUntil=0;
-    } else status.textContent=title;
+    } else status.textContent=idleTitle();
   }
 
   function dashProgress(age) {
@@ -86,7 +97,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     const previous=dash.age;
     dash.age+=dt;
     const axis=directions[dash.direction];
-    const length=(axis.x?65:49)*(dashProgress(dash.age)-dashProgress(previous));
+    const length=(65-16*axis.y*axis.y)*(dashProgress(dash.age)-dashProgress(previous));
     const steps=Math.max(1,Math.ceil(length/2.5));
     let blocked=false;
     for (let step=0;step<steps;step++) {
@@ -110,16 +121,17 @@ export function createCombat({hero, move}, world, input, effects, hud) {
   }
 
   function beginAttack(index,direction) {
-    fight.direction=direction || directedInput() || fight.direction;
+    stopSliding();
+    fight.direction=targetDirection() || direction || directedInput() || fight.direction;
     fight.index = index;
     fight.age = 0;
     hero.stride = 0;
-    hero.facing = directions[fight.direction].face;
-    hero.flip = fight.direction === -1;
+    hero.direction=fight.direction;
     status.textContent = `${index+1}/${techniques.length} · ${techniques[index].name} · ${directions[fight.direction].label}`;
   }
 
   function attackInput() {
+    if (!canAct()) return;
     if (dash.active) {
       if (dash.attacks.length<techniques.length-dash.resumeIndex) dash.attacks.push(directedInput());
     } else if (fight.index===-1) {
@@ -129,7 +141,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
   }
 
   function landStrike(technique) {
-    beginSwordWind(technique, fight.direction);
+    beginSwordWind(technique, fight.direction, fight.index);
     if (technique.afterimage && !reducedEffects.matches) {
       const image=spareEffect(afterimages);
       image.x=hero.x; image.y=hero.y; image.direction=fight.direction;
@@ -137,12 +149,19 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     }
     const axis=directions[fight.direction];
     burst(hero.x+axis.x*12,hero.y+axis.y*12,0,fight.direction,12,true);
+    if (hitEnemy(technique,axis)) {
+      fight.hits++;
+      fight.freeze=technique.hit.freeze;
+      impact.force+=technique.hit.shake;
+    }
     for (const target of trainingPosts) {
       const dx=target.x-hero.x, dy=target.y-hero.y;
       const forward=dx*axis.x+dy*axis.y;
       const sideways=dx*axis.lx+dy*axis.ly;
-      if (forward<3 || forward>technique.reach*(axis.x?1:.8) || Math.abs(sideways)>technique.lane) continue;
+      if (forward<3 || forward>technique.reach*directionReach(axis) || Math.abs(sideways)>technique.lane) continue;
       strikeTrainingTarget(target, axis);
+      target.hitDirection=fight.direction;
+      target.hitTechnique=fight.index;
       fight.hits++;
       fight.freeze = technique.hit.freeze;
       impact.force += technique.hit.shake;
@@ -153,16 +172,14 @@ export function createCombat({hero, move}, world, input, effects, hud) {
 
   function update(dt) {
     effects.update(dt);
+    for (const image of afterimages) image.age+=dt;
     tickTrainingTargets(trainingPosts, dt);
     if (updateDash(dt)) return;
+    if (!canAct()) return;
     if (fight.index < 0) {
       move(dt);
-      const direction=directedInput();
-      if (direction) {
-        fight.direction=direction;
-        hero.facing=directions[direction].face;
-        hero.flip=direction===-1;
-      }
+      const direction=targetDirection() || directedInput();
+      if (direction) fight.direction=hero.direction=direction;
       return;
     }
     if (fight.freeze > 0) { fight.freeze -= dt; return; }
@@ -173,7 +190,8 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     const finish=clamp((fight.age-technique.strike)/(technique.release-technique.strike),0,1);
     const eased=finish>start ? (1-start)**2-(1-finish)**2 : 0;
     const axis=directions[fight.direction];
-    const x=hero.x+axis.x*technique.move*eased, y=hero.y+axis.y*technique.move*eased*.8;
+    const advance=technique.move*eased*directionReach(axis);
+    const x=hero.x+axis.x*advance, y=hero.y+axis.y*advance;
     if (canWalk(x,y)) { hero.x=x; hero.y=y; }
     if (previous < technique.strike && fight.age >= technique.strike) landStrike(technique);
     if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0) {
@@ -187,7 +205,7 @@ export function createCombat({hero, move}, world, input, effects, hud) {
     if (fight.age<technique.end) return;
     fight.index=-1;
     fight.queued.length=0;
-    status.textContent = title;
+    status.textContent=idleTitle();
   }
-  return { fight, dash, dashDuration, update, attack: attackInput, requestDash };
+  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,attack:attackInput,requestDash};
 }

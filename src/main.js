@@ -1,6 +1,7 @@
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
 import { createInput } from './engine/input.js';
+import { viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { defaultMap, maps } from './maps/index.js';
 
@@ -18,6 +19,11 @@ const hud = {
   encounterStatus: document.querySelector('#encounter-status'),
   retryEncounter: document.querySelector('#retry-encounter'),
   targetButton: document.querySelector('#target-button'),
+  journey: document.querySelector('#journey'),
+  journeyZone: document.querySelector('#journey-zone'),
+  journeyObjective: document.querySelector('#journey-objective'),
+  journeySpeech: document.querySelector('#journey-speech'),
+  interactButton: document.querySelector('#interact'),
   pad: document.querySelectorAll('[data-key]')
 };
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
@@ -30,6 +36,7 @@ const input = createInput(view, hud, {
   attack: () => { if (!pendingMap) game?.attack(); },
   dash: () => { if (!pendingMap) game?.dash(); },
   target: () => { if (!pendingMap) game?.target?.(); },
+  interact: () => { if (!pendingMap) game?.interact?.(); },
   blur: () => game?.blur()
 });
 hud.targetButton.addEventListener('click', () => {
@@ -37,6 +44,10 @@ hud.targetButton.addEventListener('click', () => {
   hud.targetButton.blur();
 });
 hud.retryEncounter.addEventListener('click', () => { if (!pendingMap) game?.retry?.(); });
+hud.interactButton.addEventListener('click', () => {
+  if (!pendingMap) game?.interact?.();
+  hud.interactButton.blur();
+});
 
 for (const [id, info] of maps) {
   const button = document.createElement('button');
@@ -45,8 +56,15 @@ for (const [id, info] of maps) {
   button.textContent = info.name;
   button.setAttribute('aria-pressed', 'false');
   button.addEventListener('click', () => {
-    if (location.hash !== '#' + id) location.hash = id;
-    else showMap(id);
+    showMap(id);
+    if (location.hash !== '#' + id) {
+      try {
+        history.pushState(null, '', '#' + id);
+      } catch (error) {
+        // An embedded preview can restrict history updates while the game is still playable.
+        if (error.name !== 'SecurityError') throw error;
+      }
+    }
     // Return keyboard shortcuts to the game after making a selection.
     if (document.activeElement === button) button.blur();
   });
@@ -69,10 +87,10 @@ async function showMap(id) {
     ]);
     if (token !== request) return;
     input.clear();
+    ctx.setTransform(view.width/viewWidth, 0, 0, view.height/viewHeight, 0, 0);
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects)
       : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects);
-    ctx.setTransform(view.width/640, 0, 0, view.height/360, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'low';
     nextGame.start();
@@ -80,6 +98,8 @@ async function showMap(id) {
     activeMap = id;
     encounterPanel.hidden = !nextGame.target;
     hud.targetButton.hidden = !nextGame.target;
+    hud.journey.hidden = !nextGame.interact;
+    if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
@@ -122,6 +142,7 @@ function frame() {
 }
 
 window.addEventListener('hashchange', showMapFromHash);
+window.addEventListener('popstate', showMapFromHash);
 showMapFromHash();
 requestAnimationFrame(frame);
 setInterval(() => {

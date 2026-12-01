@@ -1,10 +1,10 @@
-import { canvas, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
+import { canvas, clamp, detailLine, ellipse, pixel, polygon, randomFrom, viewWidth, viewHeight } from '../engine/pixels.js';
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
 
 export function createMap(ctx, atlases) {
-  const {width, height} = ctx.canvas;
+  const width = viewWidth, height = viewHeight;
 
   const mapWidth = 1280, mapHeight = 900;
 
@@ -23,6 +23,7 @@ export function createMap(ctx, atlases) {
   };
 
   const ground=canvas(mapWidth,mapHeight),land=ground.getContext('2d');
+  ground.dataset.map='khe-truc';
 
   const objects=[],solids=[];
 

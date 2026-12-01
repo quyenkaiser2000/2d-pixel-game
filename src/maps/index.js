@@ -1,13 +1,22 @@
-export const defaultMap = 'rung-tuyet';
+export const defaultMap = 'tong-mon';
 
 export const maps = new Map([
+  ['tong-mon', {
+    name:'Tông Môn',
+    load:()=>import('./tong-mon/map.js'),
+    assets:{
+      sectGates:new URL('../../assets/maps/tong-mon/son-mon.png',import.meta.url).href,
+      moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.png',import.meta.url).href,
+      sectPrecinct:new URL('../../assets/maps/tong-mon/dien-thien-mon.png',import.meta.url).href,
+      sectPeaks:new URL('../../assets/maps/tong-mon/cac-phong.png',import.meta.url).href,
+      sectGuides:new URL('../../assets/maps/tong-mon/de-tu.png',import.meta.url).href,
+      swordHall:new URL('../../assets/maps/khe-truc/hall.png',import.meta.url).href
+    }
+  }],
   ['rung-tuyet', {
     name: 'Rừng Tuyết',
     load: () => import('./snow-session.js'),
     assets: {
-      diagonalUp: new URL('../../assets/characters/kiem-khach-chem-cheo-len.png', import.meta.url).href,
-      diagonalDown: new URL('../../assets/characters/kiem-khach-chem-cheo-xuong.png', import.meta.url).href,
-      diagonalWalk: new URL('../../assets/characters/kiem-khach-di-cheo.png', import.meta.url).href,
       wolf: new URL('../../assets/npcs/tuyet-lang/tuyet-lang.png', import.meta.url).href,
       wolfWalk: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-di-bo.png', import.meta.url).href,
       wolfMotion: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-chuyen-dong.png', import.meta.url).href,

@@ -84,11 +84,12 @@
   text-align: center;
 }
 @media (max-width: 750px) {
-  #map-switcher { top: 8px; left: auto; right: 8px; transform: none }
+  #map-switcher { top: 8px; left: auto; right: 8px; transform: none; max-width: calc(100% - 16px); font-size: 12px }
+  #map-switcher button { padding: 5px 7px; white-space: normal }
   #combat-status { top: 52px; left: 8px; max-width: calc(100% - 16px) }
 }
 @media (max-width: 750px) and (pointer: fine) {
-  #map-switcher { right: 100px }
+  #map-switcher { right: 92px; max-width: calc(100% - 100px) }
   #dash { top: 8px; right: 8px }
 }
 
@@ -115,4 +116,41 @@
 }
 @media (pointer:coarse) and (orientation:portrait) {
   #target-button { top: calc(100% + 80px); bottom: auto; right: 8px }
+}
+
+#journey {
+  position: absolute;
+  top: 58px;
+  left: 18px;
+  width: min(245px, calc(100% - 36px));
+  padding: 8px 10px;
+  background: #192f34ed;
+  border: 1px solid #98afa1;
+  color: #faf2d8;
+  font-size: clamp(11px, 1.08vw, 13px);
+  pointer-events: none;
+}
+#journey p { margin: 0 }
+#journey-zone { font-weight: 700; color: #dec18a }
+#journey #journey-objective { margin-top: 3px }
+#journey #journey-speech { margin-top: 6px; padding-top: 6px; border-top: 1px solid #67837c; color: #deead4 }
+#interact {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+  padding: 8px 14px;
+  color: #fff1cf;
+  background: #284e47ef;
+  border: 1px solid #dec18a;
+  font: 700 13px system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (max-width: 750px) {
+  #journey { top: 89px; left: 8px; width: min(212px, calc(100% - 16px)) }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  #interact { top: calc(100% + 83px); bottom: auto; left: auto; right: 8px; transform: none }
 }

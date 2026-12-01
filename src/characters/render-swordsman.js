@@ -1,27 +1,25 @@
-import { clamp, detailLine, ellipse, pixel, polygon } from '../engine/pixels.js';
-import { directions } from './directions.js';
+import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
+import { directions, directionReach } from './directions.js';
+import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
 import { techniques } from '../skills/sword-combo.js';
 
-export function createSwordsmanRenderer(ctx, atlases, hero, combat, effects) {
-  const {hero: heroAtlas, side: attackAtlas, vertical: verticalAtlas} = atlases;
-  const {fight, dash, dashDuration} = combat;
-  const {afterimages, dashGhosts, reducedEffects} = effects;
-  const heroRows = { down: 0, side: 1, up: 2 };
+const diagonalSockets={
+  up:[[-24,-36],[23,-40],[20,-40]],
+  down:[[-28,-34],[-22,-14],[17,-18]]
+};
 
-  const walkFrames = [1, 2, 3, 2];
+export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
+  project=(x,y)=>[Math.round(x),Math.round(y)],
+  drawShadow,
+  opacity=()=>1
+}={}) {
+  const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
+  const {drawWalkingHero,drawDashPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases);
+  const shadow=drawShadow ?? drawCourtShadow;
 
-  function dashPose(direction,t) {
-    const axis=directions[direction], tuck=Math.sin(Math.PI*clamp(t,0,1));
-    const frame=t<.18?1:t<.82?3:2;
-    ctx.save();
-    if (direction===-1) ctx.scale(-1,1);
-    if (axis.x) ctx.rotate(.14*tuck);
-    else ctx.translate(0,axis.y*3*tuck);
-    ctx.scale(1,1-.12*tuck);
-    if (axis.y<0) drawReadySword(frame);
-    ctx.drawImage(heroAtlas,frame*48,heroRows[axis.face]*58,48,58,-24,-56,48,58);
-    if (axis.y>=0) drawReadySword(frame);
-    ctx.restore();
+  function drawCourtShadow() {
+    ellipse(ctx,'#6a849d55',4*swordsmanScale,1,13*swordsmanScale,4*swordsmanScale);
+    ellipse(ctx,'#45586a55',0,1,8*swordsmanScale,3*swordsmanScale);
   }
 
   function drawDashGhosts() {
@@ -31,9 +29,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, effects) {
       const alpha=1-ghost.age/ghost.life;
       const axis=directions[ghost.direction];
       ctx.save();
-      ctx.translate(Math.round(ghost.x),Math.round(ghost.y));
+      ctx.translate(...project(ghost.x,ghost.y));
       ctx.globalAlpha=alpha*.23;
-      dashPose(ghost.direction,.53);
+      drawDashPose(ghost.direction,.53);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
       polygon(ctx,'#b4e6eb',[[-19,-3],[5,-4],[13,-2],[3,0],[-15,0],[-7,-2]]);
@@ -130,31 +128,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, effects) {
     ctx.restore();
   }
 
-  function drawReadySword(frame) {
-    const grip = hero.facing === 'side' ? [4,-25] : hero.facing === 'up' ? [9,-26] : [-7,-25];
-    const lift = frame === 1 ? -1 : frame === 3 ? 1 : 0;
-    const x=grip[0], y=grip[1]+lift;
-    const toX=hero.facing === 'down' ? x-13 : x+17;
-    const toY=hero.facing === 'up' ? y-16 : y+14;
-    const sign=Math.sign(toX-x);
-    polygon(ctx,'#263744',[[x,y-2],[toX-sign*2,toY-2],[toX+sign*2,toY+1],[toX-sign,toY+3],[x-sign,y+2]]);
-    polygon(ctx,'#a2b8bf',[[x,y],[toX-sign*2,toY-1],[toX+sign,toY+1],[x,y+2]]);
-    detailLine(ctx,x,y,toX,toY,'#fcf4da');
-    detailLine(ctx,x-2*sign,y+2,x+2*sign,y-2,'#b58a54');
-    pixel(ctx,x-sign,y-2,2,2,'#3c5960');
-  }
-
-  function drawAttackSprite(direction,spriteRow,pose,offsetX=0,offsetY=0) {
-    const side=directions[direction].x!==0;
-    const atlas=side?attackAtlas:verticalAtlas;
-    const row=side || direction===2 ? spriteRow : spriteRow+3;
-    const h=side?66:76;
-    ctx.save();
-    if (direction===-1) ctx.scale(-1,1);
-    ctx.drawImage(atlas,pose*80,row*h,80,h,-39+offsetX,(side?-63:-66)+offsetY,80,h);
-    ctx.restore();
-  }
-
   function drawAfterimages() {
     if (reducedEffects.matches) return;
     for (const image of afterimages) {
@@ -162,11 +135,11 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, effects) {
       const fade=(1-image.age/image.life)**1.3;
       const axis=directions[image.direction];
       ctx.save();
-      ctx.translate(Math.round(image.x),Math.round(image.y));
+      ctx.translate(...project(image.x,image.y));
       ctx.globalAlpha=fade*.21;
-      drawAttackSprite(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8);
+      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8);
       ctx.globalAlpha=fade*.12;
-      drawAttackSprite(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3);
+      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3);
       ctx.restore();
     }
   }
@@ -175,42 +148,38 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, effects) {
     ctx.save();
     if (axis.y) {
       ctx.translate(0,-29);
-      ctx.rotate(axis.y*Math.PI/2);
-      ctx.scale(.74,.91);
+      ctx.rotate(Math.atan2(axis.y,axis.x));
+      ctx.scale(directionReach(axis)*.925,.91);
       ctx.translate(0,29);
     } else if (axis.x<0) ctx.scale(-1,1);
     drawBladeTrail(technique);
     ctx.restore();
   }
 
-  function drawHero() {
-    const x=Math.round(hero.x),y=Math.round(hero.y);
-    ellipse(ctx,'#6a849d55',x+4,y+1,13,4);
-    ellipse(ctx,'#45586a55',x,y+1,8,3);
+  function drawHero(walkLift=0) {
     ctx.save();
-    ctx.translate(x,y);
-    if (dash.active) dashPose(dash.direction,dash.age/dashDuration);
+    ctx.translate(...project(hero.x,hero.y));
+    shadow();
+    ctx.globalAlpha*=opacity();
+    if (dash.active) drawDashPose(dash.direction,dash.age/dashDuration);
     else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
       const pose=attackFrame(technique);
       const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
       const recovery=pose===3 ? Math.round(2*(1-clamp((fight.age-technique.release)/(technique.end-technique.release),0,1))) : 0;
       if (axis.y<=0) drawDirectionalTrail(technique,axis);
-      drawAttackSprite(fight.direction,technique.spriteRow,pose,axis.x?brace+recovery:0,axis.y*(brace+recovery));
+      drawAttackPose(fight.direction,technique.spriteRow,pose,Math.abs(axis.x)*(brace+recovery),axis.y*(brace+recovery));
       if (axis.y>0) drawDirectionalTrail(technique,axis);
       ctx.save();
+      ctx.scale(swordsmanScale,swordsmanScale);
       if (axis.x<0) ctx.scale(-1,1);
-      const tip = technique.sockets[axis.face];
+      const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
       drawAnticipation(technique,tip);
       ctx.restore();
     } else {
-      const step=Math.floor(hero.stride/7)%walkFrames.length;
-      const frame=hero.stride?walkFrames[step]:0;
-      const passing=hero.stride && frame===2?1:0;
-      if (hero.flip) ctx.scale(-1,1);
-      if (hero.facing==='up') drawReadySword(frame);
-      ctx.drawImage(heroAtlas,frame*48,heroRows[hero.facing]*58,48,58,-24,-56-passing,48,58);
-      if (hero.facing!=='up') drawReadySword(frame);
+      ctx.translate(0,-walkLift);
+      ctx.scale(swordsmanScale,swordsmanScale);
+      drawWalkingHero(hero.direction,hero.stride);
     }
     ctx.restore();
   }

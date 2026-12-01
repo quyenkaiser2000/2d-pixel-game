@@ -1,12 +1,10 @@
-const movementDirection = {
-  KeyD:1, ArrowRight:1, KeyA:-1, ArrowLeft:-1,
-  KeyS:2, ArrowDown:2, KeyW:-2, ArrowUp:-2
-};
+const movementKeys = new Set([
+  'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
+]);
 
 export function createInput(view, {dashButton, strikeButton, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
-  let recentDirection = 1;
 
   const pressed = (letter, arrow) =>
     keys.has(letter) || keys.has(arrow) || [...touches.values()].includes(arrow);
@@ -18,28 +16,24 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
     };
   }
 
-  function direction() {
-    const {x, y} = axes();
-    return x && y && recentDirection === y * 2 ? y * 2 : x || y * 2;
-  }
-
   function clear() {
     keys.clear();
     touches.clear();
-    recentDirection = 1;
   }
 
   window.addEventListener('keydown', event => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const movement = movementDirection[event.code];
-    if (movement) {
+    if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
-      if (!event.repeat) recentDirection = movement;
     } else if (event.code === 'KeyQ') {
       if (event.repeat || !actions.target) return;
       event.preventDefault();
       actions.target();
+    } else if (event.code === 'KeyE') {
+      if (event.repeat || !actions.interact) return;
+      event.preventDefault();
+      actions.interact();
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
@@ -61,7 +55,6 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       touches.set(event.pointerId, key);
-      recentDirection = movementDirection[key];
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       button.addEventListener(type, event => touches.delete(event.pointerId));
@@ -82,5 +75,5 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
     });
   }
 
-  return {axes, direction, clear};
+  return {axes, clear};
 }

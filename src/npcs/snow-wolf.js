@@ -347,7 +347,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   }
 
   function retry() {
-    Object.assign(hero,encounterStart,{facing:'side',flip:true,stride:0,moved:0});
+    Object.assign(hero,encounterStart,{direction:-1,stride:0,moved:0});
     Object.assign(wolf,wolfHome,{hp:wolfMaxHealth,state:'idle',age:0,dx:1,dy:0,facing:1,
       recoil:0,range:wolfLungeRange,traveled:0,struck:false,
       gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,

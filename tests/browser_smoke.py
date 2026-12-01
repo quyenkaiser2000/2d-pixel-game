@@ -22,6 +22,11 @@ OBSERVE_CANVAS = """() => {
     if (this.canvas.id === 'world' && image.dataset?.map === 'rung-tuyet' && args.length === 8) {
       window.snowCamera = {x: args[0]/2, y: args[1]/2};
     }
+    if (this.canvas.id === 'world' && image.dataset?.map === 'khe-truc' && args.length === 8) {
+      const [x,y,w,h,dx,dy,dw,dh] = args;
+      window.courtyardVisible = x>=0 && y>=0 && x+w<=image.width && y+h<=image.height &&
+        dx===0 && dy===0 && dw===640 && dh===360;
+    }
     if (this.canvas.id === 'world' && /kiem-khach-(di-cheo|chem-cheo)/.test(image.src ?? '')) {
       const diagonal = image.src.includes('di-cheo') ? 'walk' : 'strike';
       (window.diagonalDraws ??= {})[diagonal] = true;
@@ -49,7 +54,17 @@ class QuietHandler(SimpleHTTPRequestHandler):
 def ready(page, id):
     expect(page.locator(f'[data-map="{id}"]')).to_have_attribute('aria-pressed', 'true')
     page.wait_for_function('window.heroDraws > 0')
+    if id == 'khe-truc':
+        page.wait_for_function('window.courtyardVisible === true')
     expect(page.locator('#load-error')).to_be_hidden()
+
+
+def tong_mon_start(page, url):
+    page.goto(url)
+    ready(page, 'tong-mon')
+    expect(page.locator('#journey-zone')).to_have_text('Sơn môn')
+    expect(page.locator('#journey-objective')).to_contain_text('leo bậc đá')
+    expect(page.locator('#encounter')).to_be_hidden()
 
 
 def snow_encounter(page, url):
@@ -170,9 +185,14 @@ def snow_expansion(page, url):
 
 def desktop(page, url):
     page.goto(url)
+    page.evaluate("""() => window.addEventListener('hashchange', event => {
+      if (window.blockMapHashchange) event.stopImmediatePropagation();
+    }, true)""")
     for id, title in [('rung-tuyet', 'Bãi luyện kiếm'), ('khe-truc', 'Võ Quán Khê Trúc')]:
+        page.evaluate('blocked => { window.blockMapHashchange = blocked; }', id == 'khe-truc')
         page.locator(f'[data-map="{id}"]').click()
         ready(page, id)
+        page.evaluate('window.blockMapHashchange = false')
         expect(page.locator('#combat-status')).to_have_text(title)
 
         x = page.evaluate('heroPosition.x')
@@ -220,6 +240,37 @@ def touch(page, url):
     expect(page.locator('#combat-status')).to_contain_text('Lướt')
 
 
+def courtyard_sword_pose(page, url):
+    page.goto(url + '?pose=1#khe-truc')
+    ready(page, 'khe-truc')
+    send_keys = """type => ['KeyW','KeyD'].forEach(code =>
+      window.dispatchEvent(new KeyboardEvent(type, {code, cancelable:true})))"""
+    page.evaluate(send_keys, 'keydown')
+    try:
+        page.wait_for_function('window.diagonalDraws?.walk')
+    finally:
+        page.evaluate(send_keys, 'keyup')
+    page.wait_for_function('window.diagonalIdleRow === 1')
+    for keys, label in [
+        (['KeyW', 'KeyD'], 'Lên phải'), (['KeyS', 'KeyD'], 'Xuống phải'),
+        (['KeyS', 'KeyA'], 'Xuống trái'), (['KeyW', 'KeyA'], 'Lên trái'),
+    ]:
+        set_keys = """([type,keys]) => keys.forEach(code =>
+          window.dispatchEvent(new KeyboardEvent(type, {code, cancelable:true})))"""
+        page.evaluate("window.diagonalDraws = {}")
+        page.evaluate(set_keys, ['keydown', keys])
+        try:
+            page.keyboard.press('KeyJ')
+            expect(page.locator('#combat-status')).to_contain_text('Hoành Trảm · ' + label)
+            page.wait_for_function('window.diagonalDraws?.strike === true')
+            page.keyboard.press('Shift')
+            expect(page.locator('#combat-status')).to_have_text('Lướt · ' + label)
+        finally:
+            page.evaluate(set_keys, ['keyup', keys])
+        expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
+        expect(page.locator('#dash')).not_to_have_class('cooldown')
+
+
 def main():
     handler = partial(QuietHandler, directory=ROOT.parent)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
@@ -239,16 +290,18 @@ def main():
                 # Chromium reports missing favicons in the console without a page error.
                 for page in (desktop_page, touch_page):
                     page.route('**/favicon.ico', lambda route: route.fulfill(status=204))
+                tong_mon_start(desktop_page, url)
                 desktop(desktop_page, url)
                 snow_encounter(desktop_page, url)
                 snow_expansion(desktop_page, url)
+                courtyard_sword_pose(desktop_page, url)
                 touch(touch_page, url)
                 browser.close()
         finally:
             server.shutdown()
             worker.join()
     assert not failures, failures
-    print('Hai map hoạt động, gồm di chuyển, chém chéo, lướt và khóa Tuyết Lang.')
+    print('Hai map hoạt động. Võ Quán đã kiểm tra chém và lướt đủ bốn hướng chéo.')
     print('Hồ có diện tích gấp đôi và tách khỏi sông. Có thể trượt từ hồ tới chân thác.')
 
 

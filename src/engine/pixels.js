@@ -1,3 +1,6 @@
+export const viewWidth = 640;
+export const viewHeight = 360;
+
 export function canvas(w, h) {
   const element = document.createElement('canvas');
   element.width = w;

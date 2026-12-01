@@ -1,8 +1,13 @@
-import {canvas, clamp, ellipse, pixel, polygon} from '../engine/pixels.js';
+import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {directions, directionReach} from '../characters/directions.js';
+import {spareEffect} from './pool.js';
+import {createSwordMotes} from './sword-motes.js';
 
-export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffects, width, height) {
+export function createSnowEffects(ctx, world, hero, reducedEffects, width, height) {
   const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;
+
+  const fxRandom=randomFrom(34822);
+  const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom);
 
   // Sword wind moves out from the impact in map space and fades independently of the combo.
   let windStamp=0;
@@ -77,7 +82,6 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
   }
 
   const impact = {age:0, life:0, direction:1, force:0};
-  const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
 
   const cloudSprites = Array.from({length:3}, (_,i)=>{
     const sprite=canvas(48*sceneryScale,28*sceneryScale), g=sprite.getContext('2d');
@@ -88,15 +92,6 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
     polygon(g,light,[[3,15],[9,12],[15,11],[19,4],[26,4],[32,8],[32,11],[39,9],[44,14],[41,17],[33,16],[26,18],[21,16],[11,19],[7,16]]);
     return sprite;
   });
-
-  function spareEffect(pool) {
-    let oldest=pool[0];
-    for (const item of pool) {
-      if (item.age >= item.life) return item;
-      if (item.age/item.life > oldest.age/oldest.life) oldest=item;
-    }
-    return oldest;
-  }
 
   function scatterPowder(x,y,z,direction,count,lift,water=false) {
     if (x<1 || x>mapWidth-1 || y<1 || y>mapHeight-1) return;
@@ -137,16 +132,16 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
     billow(x,y,7,direction,2,1.18);
   }
 
-  function beginSwordWind(technique) {
+  function beginSwordWind(technique,direction,index) {
     const wave=spareEffect(windWaves);
     wave.age=0; wave.life=technique.wind.lifetime;
-    wave.x=hero.x; wave.y=hero.y; wave.direction=fight.direction;
+    wave.x=hero.x; wave.y=hero.y; wave.direction=direction;
     wave.baseHeight=surfaceHeightAt(hero.x,hero.y);
-    wave.shape=technique.wind; wave.index=fight.index;
+    wave.shape=technique.wind; wave.index=index;
     wave.color=technique.color;
     wave.tick=0; wave.stamp=++windStamp;
-    impact.age=0; impact.life=.29; impact.direction=fight.direction;
-    impact.force=[4,5,8][fight.index];
+    impact.age=0; impact.life=.29; impact.direction=direction;
+    impact.force=technique.wind.shake;
     advanceWind(wave);
   }
 
@@ -203,7 +198,7 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
   function updateSwordWind(dt) {
     impact.age+=dt;
     snowClock+=dt;
-    for (const image of afterimages) image.age+=dt;
+    updateMotes(dt);
     for (const wave of windWaves) {
       if (wave.age>=wave.life) continue;
       wave.age+=dt;
@@ -362,5 +357,5 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
     pixel(ctx,x-6,y,13,1,'#f4f5ea');
   }
 
-  return {windWaves, impact, afterimages, spareEffect, scatterPowder, beginSwordWind, updateSwordWind, plantBend, snowOpacity, drawExposedGround, traceSnow, swordFront, drawSwordFront, drawWaterRipples, drawPowder, drawTuft};
+  return {windWaves, impact, scatterPowder, beginSwordWind, update:updateSwordWind, reducedEffects, burst, drawCombatMotes, plantBend, snowOpacity, drawExposedGround, traceSnow, swordFront, drawSwordFront, drawWaterRipples, drawPowder, drawTuft};
 }

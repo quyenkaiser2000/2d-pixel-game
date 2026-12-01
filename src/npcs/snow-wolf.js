@@ -3,13 +3,13 @@ import {directions, directionFromVector, directionReach} from '../characters/dir
 import {techniques} from '../skills/sword-combo.js';
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects) {
-  const {bridgeY,canWalk,riverX}=world;
+  const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst}=combat;
   const {status,dashButton,heroHealth,wolfHealth,encounterStatus,retryEncounter,targetButton}=hud;
 
   const wolfHome = {x:128,y:bridgeY};
-  const encounterStart = {x:188,y:bridgeY};
+  const encounterStart = {x:riverX(bridgeY)-riverHalfWidth-12,y:bridgeY};
   const heroMaxHealth = 100;
   const wolfMaxHealth = 85;
   const wolfWindup = .64;
@@ -30,7 +30,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
   const encounter = {hp:heroMaxHealth,hurt:0,outcome:'',dodged:false,targeted:false};
   function onWolfBank(x,y) {
-    return x<riverX(y)-32;
+    return x<riverX(y)-riverHalfWidth-2;
   }
 
   function wolfCanStand(x,y) {

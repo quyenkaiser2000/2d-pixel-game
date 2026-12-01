@@ -19,12 +19,15 @@ OBSERVE_CANVAS = """() => {
         window.snowHero = {x: x/3+window.snowCamera.x, y: y/3+window.snowCamera.y};
       }
     }
-    if (this.canvas.id === 'world' && image.width === 1780 && image.height === 1180 && args.length === 8) {
+    if (this.canvas.id === 'world' && image.dataset?.map === 'rung-tuyet' && args.length === 8) {
       window.snowCamera = {x: args[0]/2, y: args[1]/2};
     }
     if (this.canvas.id === 'world' && /kiem-khach-(di-cheo|chem-cheo)/.test(image.src ?? '')) {
       const diagonal = image.src.includes('di-cheo') ? 'walk' : 'strike';
       (window.diagonalDraws ??= {})[diagonal] = true;
+    }
+    if (this.canvas.id === 'world' && image.dataset?.atlas === 'hero-diagonal-idle') {
+      window.diagonalIdleRow = args[1] / args[3];
     }
     return drawImage.call(this, image, ...args);
   };
@@ -62,6 +65,7 @@ def snow_encounter(page, url):
     finally:
         for key in ('KeyW', 'KeyD'):
             page.keyboard.up(key)
+    page.wait_for_function('window.diagonalIdleRow === 1')
 
     page.locator('[data-map="khe-truc"]').click()
     ready(page, 'khe-truc')
@@ -85,6 +89,83 @@ def snow_encounter(page, url):
     for _ in range(3):
         page.keyboard.press('KeyJ')
     page.wait_for_function("document.querySelector('#wolf-health').value < 85")
+
+
+def snow_expansion(page, url):
+    page.goto(url + '?explore=1#rung-tuyet')
+    ready(page, 'rung-tuyet')
+    routes = page.evaluate("""async url => {
+      const {createMap} = await import(new URL('src/maps/snow-forest.js', url));
+      const {lakeEdge} = await import(new URL('src/maps/snow-expansion.js', url));
+      const world = createMap(document.createElement('canvas').getContext('2d'), () => 0);
+      const {mapWidth, mapHeight, canWalk, onIce, riverX, riverHalfWidth, snowLocation, spawn} = world;
+      const step = 5, columns = Math.ceil(mapWidth / step);
+      const queue = [], seen = new Set();
+      const key = (x,y) => Math.round(x/step) + Math.round(y/step)*columns;
+      function visit(x,y) {
+        if (!canWalk(x,y) || seen.has(key(x,y))) return;
+        seen.add(key(x,y));
+        queue.push([x,y]);
+      }
+      visit(...spawn.map(value => Math.round(value/step)*step));
+      for (let i=0;i<queue.length;i++) {
+        const [x,y] = queue[i];
+        visit(x+step,y);
+        visit(x-step,y);
+        visit(x,y+step);
+        visit(x,y-step);
+      }
+      const destinations = [[800,170],[600,110],[1205,375],[1135,165],[110,150],
+        [1275,650],[415,790],[145,295]];
+      let oldLake=0, newLake=0;
+      for (let x=620;x<1180;x+=2) {
+        for (let y=45;y<295;y+=2) {
+          const oldEdge=((x-801+Math.sin(y*.06)*13)/150)**2+
+            ((y-170+Math.sin(x*.027)*9)/83)**2;
+          if (oldEdge<.94) oldLake++;
+          if (lakeEdge(x,y)<.94) newLake++;
+        }
+      }
+      return {
+        size: [mapWidth,mapHeight],
+        unreachable: destinations.filter(([x,y])=>!seen.has(key(x,y))).map(([x,y])=>snowLocation(x,y)),
+        north: canWalk(riverX(112),112),
+        south: canWalk(riverX(790),790),
+        blocked: [-29,0,29].every(offset=>!canWalk(riverX(450)+offset,450)),
+        riverWidth: riverHalfWidth*2,
+        bridge: [-38,0,38].every(offset=>canWalk(riverX(world.bridgeY)+offset,world.bridgeY)),
+        twiceLakeArea: Math.abs(newLake/oldLake-2)<.05,
+        separated: [320,410,510,610].every(x=>!onIce(x,80)),
+        waterfallPool: onIce(1114,143) && !canWalk(1114,143) && canWalk(1114,161),
+        ridge: !canWalk(1135,70) && !canWalk(1470,65) && canWalk(1135,165)
+      };
+    }""", url)
+    assert routes == {
+        'size': [1500, 950], 'unreachable': [], 'north': True, 'south': True,
+        'blocked': True, 'riverWidth': 60, 'bridge': True, 'twiceLakeArea': True,
+        'separated': True, 'waterfallPool': True, 'ridge': True,
+    }, routes
+
+    def walk_until(key, condition):
+        page.keyboard.down(key)
+        try:
+            page.wait_for_function(condition, timeout=6000)
+        finally:
+            page.keyboard.up(key)
+
+    for key, condition in [
+        ('KeyD', 'snowHero?.x >= 470'), ('KeyW', 'snowHero?.y <= 250'),
+        ('KeyD', 'snowHero?.x >= 485'), ('KeyW', 'snowHero?.y <= 225'),
+        ('KeyD', 'snowHero?.x >= 500'), ('KeyW', 'snowHero?.y <= 186'),
+        ('KeyD', 'snowHero?.x >= 525'), ('KeyW', 'snowHero?.y <= 159'),
+        ('KeyD', 'snowHero?.x >= 740'),
+    ]:
+        walk_until(key, condition)
+    expect(page.locator('#combat-status')).to_have_text('Hồ đóng băng')
+    release_x = page.evaluate('snowHero.x')
+    page.wait_for_function('x => snowHero.x > x + 5', arg=release_x, timeout=2000)
+    walk_until('KeyD', 'snowHero?.x >= 1095')
+    expect(page.locator('#combat-status')).to_have_text('Thác đóng băng')
 
 
 def desktop(page, url):
@@ -160,13 +241,15 @@ def main():
                     page.route('**/favicon.ico', lambda route: route.fulfill(status=204))
                 desktop(desktop_page, url)
                 snow_encounter(desktop_page, url)
+                snow_expansion(desktop_page, url)
                 touch(touch_page, url)
                 browser.close()
         finally:
             server.shutdown()
             worker.join()
     assert not failures, failures
-    print('Hai map hoạt động khi tải trực tiếp và đổi map. Đã kiểm tra di chuyển, chém chéo, lướt và khóa Tuyết Lang.')
+    print('Hai map hoạt động, gồm di chuyển, chém chéo, lướt và khóa Tuyết Lang.')
+    print('Hồ có diện tích gấp đôi và tách khỏi sông. Có thể trượt từ hồ tới chân thác.')
 
 
 if __name__ == '__main__':

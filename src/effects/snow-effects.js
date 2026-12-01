@@ -2,7 +2,7 @@ import {canvas, clamp, ellipse, pixel, polygon} from '../engine/pixels.js';
 import {directions, directionReach} from '../characters/directions.js';
 
 export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffects, width, height) {
-  const {mapWidth,mapHeight,bridgeY,sceneryScale,objects,ground,terrainNoise,riverX,surfaceHeightAt,detailLine}=world;
+  const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;
 
   // Sword wind moves out from the impact in map space and fades independently of the combo.
   let windStamp=0;
@@ -51,7 +51,7 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
       if (py<0 || py>=mapHeight) continue;
       for (let col=Math.floor((x-rx)/snowTile);col<=Math.floor((x+rx)/snowTile);col++) {
         const px=(col+.5)*snowTile;
-        if (px<0 || px>=mapWidth || Math.abs(px-riverX(py))<34) continue;
+        if (px<0 || px>=mapWidth || !leavesFootprint(px,py)) continue;
         const dx=px-x, dy=py-y;
         const edge=((dx*axis.x+dy*axis.y)/run)**2+((dx*axis.lx+dy*axis.ly)/width)**2;
         const texture=terrainNoise(px,py)*.36+((row*113 ^ col*311)&7)*.043;
@@ -129,7 +129,7 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
   }
 
   function kickWater(x,y,direction) {
-    if (Math.abs(y-bridgeY)<13 || y<0 || y>mapHeight) return;
+    if (!atOpenRiver(x,y)) return;
     if (waterRipples.some(r=>r.age<.33 && r.age<r.life && Math.abs(r.y-y)<15)) return;
     const ripple=spareEffect(waterRipples);
     ripple.age=0; ripple.life=1.38; ripple.x=x; ripple.y=y; ripple.direction=direction;
@@ -187,13 +187,12 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
         for (let n=-2;n<=2;n++) {
           const span=n*spread*.42;
           const waterY=y+axis.ly*span, waterX=x+axis.lx*span;
-          const center=riverX(waterY);
-          if (Math.abs(waterX-center)<22) kickWater(center,waterY,wave.direction);
+          kickWater(waterX,waterY,wave.direction);
         }
       }
       const side=wave.tick%2===0?1:-1;
       const launchX=x+axis.lx*side*spread*.61, launchY=y+axis.ly*side*spread*.61;
-      if (Math.abs(launchX-riverX(launchY))>32) {
+      if (leavesFootprint(launchX,launchY)) {
         scatterPowder(launchX,launchY,0,wave.direction,reducedEffects.matches?1:5,shape.lift);
         if (wave.tick%3!==0) billow(launchX,launchY,0,wave.direction,wave.index===1?1:0,
           wave.index===1 ? 1.23 : 1.06);
@@ -242,7 +241,7 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
         const lane=center+spread*offset;
         const px=wave.x+axis.x*x*length+axis.lx*lane;
         const py=wave.y+axis.y*x*length+axis.ly*lane;
-        if (Math.abs(px-riverX(py))<33) continue;
+        if (!leavesFootprint(px,py)) continue;
         const deep=offset===0;
         const thick=spread*(deep?.23:.11);
         ctx.globalAlpha=fade*(deep?.63:.42);
@@ -309,7 +308,7 @@ export function createSnowEffects(ctx, world, hero, fight, fxRandom, reducedEffe
         const radius=4+phase*50;
         for (let a=0;a<46;a++) {
           const angle=a*Math.PI/23, px=x+Math.cos(angle)*radius, py=y+Math.sin(angle)*radius*.68;
-          if (Math.abs(px-riverX(py))>24 || Math.abs(py-bridgeY)<13) continue;
+          if (!atOpenRiver(px,py)) continue;
           ctx.globalAlpha=(1-age/ripple.life)*(1-ring*.23)*.96;
           pixel(ctx,px,py,3,ring===0?2:1,a%3?'#9fdaee':'#fafffa');
         }

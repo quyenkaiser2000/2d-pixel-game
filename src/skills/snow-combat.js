@@ -1,15 +1,16 @@
 import {clamp, polygon} from '../engine/pixels.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
+import {snowHeroScale} from '../characters/snow-atlases.js';
 import {strikeTrainingTarget,tickTrainingTargets} from '../npcs/training-target.js';
 import {techniques} from './sword-combo.js';
 
-export function createSnowCombat(ctx, world, character, practice, effects, sprites, input, hud, reducedEffects, renderPixel, {canAct, targetDirection, hitWolf, drawReadySword}) {
+export function createSnowCombat(ctx, world, character, practice, effects, sprites, input, hud, reducedEffects, renderPixel, {canAct, targetDirection, hitWolf}) {
   const {status,dashButton}=hud;
-  const {hero,move}=character;
-  const {canWalk,riverX,surfaceHeightAt}=world;
+  const {hero,move,stopSliding}=character;
+  const {canWalk,leavesFootprint,surfaceHeightAt}=world;
   const {fight,motes,fxRandom,trainingPosts}=practice;
   const {scatterPowder,afterimages,impact,spareEffect,beginSwordWind,updateSwordWind}=effects;
-  const {heroAtlas,heroRows,drawSpriteFrame}=sprites;
+  const {heroAtlas,drawReadyHero}=sprites;
 
   const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
   const dash={
@@ -28,11 +29,12 @@ export function createSnowCombat(ctx, world, character, practice, effects, sprit
   }
 
   function dashDust(x,y,direction,count) {
-    if (Math.abs(x-riverX(y))<32) return;
+    if (!leavesFootprint(x,y)) return;
     scatterPowder(x,y,0,-direction,count,30);
   }
 
   function startDash() {
+    stopSliding();
     dash.active=true;
     dash.age=0;
     dash.cooldown=dashCooldown;
@@ -61,7 +63,7 @@ export function createSnowCombat(ctx, world, character, practice, effects, sprit
       fight.queued.push(...dash.attacks);
       dash.attacks.length=0;
       dash.resumeUntil=0;
-    } else status.textContent='Bãi luyện kiếm';
+    }
   }
 
   function dashProgress(age) {
@@ -113,13 +115,11 @@ export function createSnowCombat(ctx, world, character, practice, effects, sprit
     const axis=directions[direction], tuck=Math.sin(Math.PI*clamp(t,0,1));
     const frame=t<.18?1:t<.82?3:2;
     ctx.save();
-    if (axis.x<0) ctx.scale(-1,1);
-    if (axis.x) ctx.rotate(.14*tuck);
+    ctx.scale(snowHeroScale,snowHeroScale);
+    if (axis.x) ctx.rotate(Math.sign(axis.x)*.14*tuck);
     else ctx.translate(0,axis.y*3*tuck);
     ctx.scale(1,1-.12*tuck);
-    if (axis.y<0) drawReadySword(frame);
-    drawSpriteFrame(heroAtlas,frame,heroRows[axis.face],-24,-56,true);
-    if (axis.y>=0) drawReadySword(frame);
+    drawReadyHero(direction,{frame,diagonalFrame:frame,smooth:true});
     ctx.restore();
   }
 
@@ -147,6 +147,7 @@ export function createSnowCombat(ctx, world, character, practice, effects, sprit
   }
 
   function beginAttack(index,direction) {
+    stopSliding();
     fight.direction=targetDirection() || direction || directedInput() || fight.direction;
     fight.index = index;
     fight.age = 0;
@@ -252,7 +253,6 @@ export function createSnowCombat(ctx, world, character, practice, effects, sprit
     if (fight.age<technique.end) return;
     fight.index=-1;
     fight.queued.length=0;
-    status.textContent = 'Bãi luyện kiếm';
   }
 
   return {dash, dashDuration, dashGhosts, requestDash, attackInput, burst, updateCombat, dashPose, drawDashGhosts};

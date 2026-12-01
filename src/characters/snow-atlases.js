@@ -1,7 +1,8 @@
-import {canvas, clamp} from '../engine/pixels.js';
+import {canvas, clamp, detailLine, polygon} from '../engine/pixels.js';
 import {directions} from './directions.js';
 
 const spriteScale=3;
+export const snowHeroScale=.75;
 
 function sharpenSpritePixels(pixels,width,height,frameWidth,frameHeight) {
   const luminance=new Uint8Array(width*height);
@@ -96,6 +97,16 @@ function upscaleSpriteAtlas(pixels, width, height, frameWidth, frameHeight) {
 
 const heroRows={down:0,side:1,up:2};
 const walkFrames=[1,2,3,2];
+const swordGrips={
+  down:[[17,36],[18,33],[16,36],[18,32]],
+  side:[[23,36],[30,29],[22,35],[31,29]],
+  up:[[31,36],[30,33],[30,35],[30,34]]
+};
+const swordAngle={
+  down:[-.62,.78],
+  side:[.56,.83],
+  up:[.74,.67]
+};
 
 function sharpenAtlas(image,frameWidth,frameHeight,name) {
   const source=canvas(image.naturalWidth,image.naturalHeight);
@@ -118,6 +129,16 @@ export function createSnowAtlases(ctx,images) {
     1:atlas(images.diagonalDown,96,84,[[-28,-34],[-22,-14],[17,-18]]),
     '-1':atlas(images.diagonalUp,96,84,[[-24,-36],[23,-40],[20,-40]])
   };
+  // The opening strike poses have both feet planted and the sword already painted in the hand.
+  const idleWidth=96, idleHeight=84;
+  const idleImage=canvas(idleWidth*spriteScale,idleHeight*spriteScale*2);
+  idleImage.dataset.atlas='hero-diagonal-idle';
+  const idleCtx=idleImage.getContext('2d');
+  for (const [row,sign] of [1,-1].entries()) {
+    const w=idleWidth*spriteScale, h=idleHeight*spriteScale;
+    idleCtx.drawImage(diagonalAttackAtlases[sign].image,0,0,w,h,0,row*h,w,h);
+  }
+  const diagonalIdle=atlas(idleImage,idleWidth,idleHeight);
   const diagonalWalk=atlas(images.diagonalWalk,68,66);
   const wolf=atlas(images.wolf,84,58);
   const wolfMotion=atlas(images.wolfMotion,84,58);
@@ -133,14 +154,43 @@ export function createSnowAtlases(ctx,images) {
     ctx.restore();
   }
 
-  function drawDiagonalWalk(direction,step) {
+  function drawReadySword(facing,x,y) {
+    const [dx,dy]=swordAngle[facing];
+    const point=(forward,side)=>[x+dx*forward-dy*side,y+dy*forward+dx*side];
+    polygon(ctx,'#263440',[point(-5,-1.7),point(5,-1.7),point(5,1.7),point(-5,1.7)]);
+    detailLine(ctx,...point(-4,0),...point(4,0),'#96755a');
+    polygon(ctx,'#304858',[point(3,-2.6),point(20,-2.6),point(24,0),point(20,2.4),point(3,2.4)]);
+    polygon(ctx,'#8faebc',[point(5,-1.5),point(20,-1.5),point(23,0),point(20,1.3),point(5,1.3)]);
+    detailLine(ctx,...point(5,-1),...point(22,-.6),'#f5f8ed');
+    detailLine(ctx,...point(3,-3),...point(3,3),'#523f37');
+    detailLine(ctx,...point(4,-2.5),...point(4,2.5),'#d8af6d');
+  }
+
+  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false}={}) {
     const axis=directions[direction];
-    if (!axis.x || !axis.y) return false;
     ctx.save();
     if (axis.x<0) ctx.scale(-1,1);
-    drawSpriteFrame(diagonalWalk,step,axis.y>0?0:1,-34,-60);
+    if (axis.x && axis.y) {
+      const row=axis.y>0?0:1;
+      if (frame) drawSpriteFrame(diagonalWalk,diagonalFrame,row,-34,-60);
+      else drawSpriteFrame(diagonalIdle,0,row,-48,-73);
+    } else {
+      const facing=axis.face, row=heroRows[facing];
+      const [handX,handY]=swordGrips[facing][frame];
+      const x=handX-24, y=handY-56+lift;
+      if (facing==='up') drawReadySword(facing,x,y);
+      drawSpriteFrame(heroAtlas,frame,row,-24,-56+lift,smooth);
+      if (facing!=='up') {
+        drawReadySword(facing,x,y);
+        // The knuckles cover the handle while the guard and blade stay in front of the coat.
+        ctx.imageSmoothingEnabled=smooth;
+        const width=3, height=3;
+        ctx.drawImage(heroAtlas.image,(frame*heroAtlas.frameWidth+handX-1)*spriteScale,
+          (row*heroAtlas.frameHeight+handY-1)*spriteScale,width*spriteScale,height*spriteScale,
+          x-1,y-1,width,height);
+      }
+    }
     ctx.restore();
-    return true;
   }
 
   function drawWolfFrame(atlas,frame,columns) {
@@ -150,8 +200,8 @@ export function createSnowAtlases(ctx,images) {
   }
 
   return {
-    heroAtlas,attackAtlas,verticalAtlas,diagonalAttackAtlases,heroRows,walkFrames,
-    drawSpriteFrame,drawDiagonalWalk,
+    heroAtlas,attackAtlas,verticalAtlas,diagonalAttackAtlases,walkFrames,
+    drawSpriteFrame,drawReadyHero,
     drawWolfSprite:frame=>drawWolfFrame(wolf,frame,2),
     drawWolfMotion:frame=>drawWolfFrame(wolfMotion,frame,3),
     drawWolfTween:frame=>drawWolfFrame(wolfTween,frame,3),

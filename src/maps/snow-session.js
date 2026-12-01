@@ -15,7 +15,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
   const scale=ctx.canvas.width/width;
   const renderPixel=value=>Math.round(value*scale)/scale;
   const world=createMap(ctx,item=>effects.plantBend(item));
-  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input);
+  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce);
   const practice=createSnowPractice(world.objects);
   const {hero}=character;
   const {fight,fxRandom}=practice;
@@ -24,8 +24,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
   const combat=createSnowCombat(ctx,world,character,practice,effects,sprites,input,hud,reducedEffects,renderPixel,{
     canAct:()=>enemy.encounter.hp>0,
     targetDirection:()=>enemy.targetDirection(),
-    hitWolf:(technique,axis)=>enemy.hitWolf(technique,axis),
-    drawReadySword:frame=>renderer.drawReadySword(frame)
+    hitWolf:(technique,axis)=>enemy.hitWolf(technique,axis)
   });
   const enemy=createSnowWolf(world,hero,fight,combat,effects,hud,input,reducedEffects);
   const renderer=createSnowRenderer(ctx,world,character,practice,combat,effects,enemy,sprites,reducedEffects,width,height,renderPixel);
@@ -39,11 +38,17 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
     combat.updateCombat(dt);
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
     enemy.updateEncounterHUD();
+    if (!dash.active && fight.index<0) updateLocation();
     renderer.drawScene(dt,now/1000);
   }
 
+  function updateLocation() {
+    const location=world.snowLocation(hero.x,hero.y);
+    if (hud.status.textContent!==location) hud.status.textContent=location;
+  }
+
   function start() {
-    hud.status.textContent='Bãi luyện kiếm';
+    updateLocation();
     hud.dashButton.style.setProperty('--charge','100%');
     hud.dashButton.classList.remove('cooldown');
     enemy.updateEncounterHUD();
@@ -53,6 +58,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
   function blur() {
     dash.requested=0;
     dash.attacks.length=0;
+    character.stopSliding();
   }
 
   return {start,frame,blur,attack:combat.attackInput,dash:combat.requestDash,

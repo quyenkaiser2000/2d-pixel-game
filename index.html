@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Luyện Kiếm · Game Pixel 2D</title>
+  <link rel="stylesheet" href="./src/ui/game.css">
+</head>
+<body>
+<main aria-label="Luyện kiếm">
+  <canvas id="world" width="640" height="360" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <p id="combat-status">Đang tải bản đồ…</p>
+  <nav id="map-switcher" aria-label="Bản đồ"></nav>
+  <p id="load-error" role="alert" hidden></p>
+  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển &amp; hướng chém · <kbd>J / Space / Chuột trái</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt</p>
+  <button id="dash" type="button" aria-keyshortcuts="Shift">Lướt</button>
+  <button id="strike" type="button">Chém</button>
+  <div class="pad" aria-label="Điều khiển di chuyển">
+    <button type="button" data-key="ArrowUp" aria-label="Lên">↑</button>
+    <button type="button" data-key="ArrowLeft" aria-label="Trái">←</button>
+    <button type="button" data-key="ArrowDown" aria-label="Xuống">↓</button>
+    <button type="button" data-key="ArrowRight" aria-label="Phải">→</button>
+  </div>
+</main>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

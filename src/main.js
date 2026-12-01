@@ -8,10 +8,16 @@ const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
 const switcher = document.querySelector('#map-switcher');
 const loadError = document.querySelector('#load-error');
+const encounterPanel = document.querySelector('#encounter');
 const hud = {
   status: document.querySelector('#combat-status'),
   dashButton: document.querySelector('#dash'),
   strikeButton: document.querySelector('#strike'),
+  heroHealth: document.querySelector('#hero-health'),
+  wolfHealth: document.querySelector('#wolf-health'),
+  encounterStatus: document.querySelector('#encounter-status'),
+  retryEncounter: document.querySelector('#retry-encounter'),
+  targetButton: document.querySelector('#target-button'),
   pad: document.querySelectorAll('[data-key]')
 };
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
@@ -23,8 +29,14 @@ let request = 0;
 const input = createInput(view, hud, {
   attack: () => { if (!pendingMap) game?.attack(); },
   dash: () => { if (!pendingMap) game?.dash(); },
+  target: () => { if (!pendingMap) game?.target?.(); },
   blur: () => game?.blur()
 });
+hud.targetButton.addEventListener('click', () => {
+  if (!pendingMap) game?.target?.();
+  hud.targetButton.blur();
+});
+hud.retryEncounter.addEventListener('click', () => { if (!pendingMap) game?.retry?.(); });
 
 for (const [id, info] of maps) {
   const button = document.createElement('button');
@@ -51,17 +63,23 @@ async function showMap(id) {
   if (!game) hud.status.textContent = 'Đang tải bản đồ…';
 
   try {
-    const [{createMap}, atlases] = await Promise.all([
+    const [module, atlases] = await Promise.all([
       map.load(),
       loadAtlases({...swordsmanFiles, ...map.assets})
     ]);
     if (token !== request) return;
     input.clear();
-    const world = createMap(ctx, atlases);
-    const nextGame = createGame(ctx, world, atlases, input, hud, reducedEffects);
+    const nextGame = module.createSession
+      ? module.createSession(ctx, atlases, input, hud, reducedEffects)
+      : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects);
+    ctx.setTransform(view.width/640, 0, 0, view.height/360, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'low';
     nextGame.start();
     game = nextGame;
     activeMap = id;
+    encounterPanel.hidden = !nextGame.target;
+    hud.targetButton.hidden = !nextGame.target;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
@@ -85,11 +103,28 @@ function showMapFromHash() {
   showMap(maps.has(id) ? id : defaultMap);
 }
 
-function frame(now) {
-  game?.frame(now);
+let lastAnimationFrame = performance.now();
+function tick(now) {
+  try {
+    game?.frame(now);
+  } catch (error) {
+    console.error(error);
+    game = undefined;
+    loadError.textContent = 'Trò chơi gặp lỗi. Bấm tên bản đồ để tải lại.';
+    loadError.hidden = false;
+  }
+}
+
+function frame() {
+  lastAnimationFrame = performance.now();
+  tick(lastAnimationFrame);
   requestAnimationFrame(frame);
 }
 
 window.addEventListener('hashchange', showMapFromHash);
 showMapFromHash();
 requestAnimationFrame(frame);
+setInterval(() => {
+  const now = performance.now();
+  if (now-lastAnimationFrame >= 100) tick(now);
+}, 33);

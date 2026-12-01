@@ -21,7 +21,7 @@ export const pixel = (g, x, y, w, h, color) => {
 
 export function polygon(g, color, points) {
   g.beginPath();
-  for (const [x, y] of points) g.lineTo(Math.round(x), Math.round(y));
+  for (const [x, y] of points) g.lineTo(x, y);
   g.closePath();
   g.fillStyle = color;
   g.fill();

@@ -1,23 +1,23 @@
-import { canvas, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
-import { directions } from '../characters/directions.js';
-import { plantBend } from '../effects/plant-motion.js';
-import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
+import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 
-export function createMap(ctx) {
-  const {width, height} = ctx.canvas;
-
-  const mapWidth = 890, mapHeight = 590;
-
-  const bridgeY = 292;
-
-  const random = randomFrom(3049);
-
-  const range = (a, b) => a + (b - a) * random();
-
-  const pick = (list) => list[Math.floor(random() * list.length)];
+export function createMap(ctx, plantBend) {
+  const mapWidth=890, mapHeight=590, bridgeY=292;
+  const random=randomFrom(3049);
+  const range=(a,b)=>a+(b-a)*random();
+  const pick=list=>list[Math.floor(random()*list.length)];
 
   function riverX(y) {
     return 251 + 39 * Math.sin(y / 101 + 0.7) + 14 * Math.sin(y / 49);
+  }
+
+  const bridgeX = Math.round(riverX(bridgeY));
+  const bridgeHalfLength = 42;
+  const bridgeHalfWidth = 9;
+  const bridgeHeight = 7;
+
+  function surfaceHeightAt(x, y) {
+    if (Math.abs(y - bridgeY) > bridgeHalfWidth) return 0;
+    return bridgeHeight * clamp((bridgeHalfLength - Math.abs(x - bridgeX)) / 12, 0, 1);
   }
 
   function pathX(y) {
@@ -31,9 +31,10 @@ export function createMap(ctx) {
       + Math.sin(x * .24 - y * .19) * .07;
   }
 
-  const ground = canvas(mapWidth, mapHeight);
-
+  const sceneryScale = 2;
+  const ground = canvas(mapWidth*sceneryScale, mapHeight*sceneryScale);
   const land = ground.getContext('2d');
+  land.scale(sceneryScale,sceneryScale);
 
   function drawTerrain() {
     const picture = land.createImageData(mapWidth, mapHeight);
@@ -82,7 +83,9 @@ export function createMap(ctx) {
         rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
       }
     }
-    land.putImageData(picture, 0, 0);
+    const terrain=canvas(mapWidth,mapHeight);
+    terrain.getContext('2d').putImageData(picture,0,0);
+    land.drawImage(terrain,0,0);
 
     for (let i = 0; i < 1450; i++) {
       const x = range(0, mapWidth), y = range(0, mapHeight);
@@ -96,16 +99,14 @@ export function createMap(ctx) {
   }
 
   const objects = [];
-
   const rocks = [];
-
   const trees = [];
-
   const clearings = [[415, 306, 99], [583, 205, 67], [143, 300, 73], [554, 475, 67]];
 
   function treeArt(seed, snowy) {
-    const art = canvas(98, 130);
+    const art = canvas(98*sceneryScale, 130*sceneryScale);
     const g = art.getContext('2d');
+    g.scale(sceneryScale,sceneryScale);
     const rnd = randomFrom(seed);
     const lean = (rnd()-.5)*13;
     const breadth = .83 + rnd()*.28;
@@ -166,7 +167,6 @@ export function createMap(ctx) {
   }
 
   const treeCoverLevels=8;
-
   const treeSprites=Array.from({length:18},(_,i)=>{
     const seed=i*113+7;
     const snowy=treeArt(seed,true), bare=treeArt(seed,false);
@@ -219,6 +219,16 @@ export function createMap(ctx) {
     objects.sort((a, b) => a.y - b.y);
   }
 
+  function detailLine(g, x0, y0, x1, y1, color) {
+    g.beginPath();
+    g.moveTo(x0+.5,y0+.5);
+    g.lineTo(x1+.5,y1+.5);
+    g.strokeStyle=color;
+    g.lineWidth=1;
+    g.lineCap='square';
+    g.stroke();
+  }
+
   function drawGrass(x, y, n, size, light) {
     const count = Math.ceil(n*.55);
     for (let i=0;i<count;i++) {
@@ -264,10 +274,10 @@ export function createMap(ctx) {
     }
   }
 
-  function drawShrub(item, reducedMotion) {
+  function drawShrub(item) {
     const {x,y,size} = item;
     ellipse(ctx,'#7b92a665',x+2,y,11*size,3*size);
-    const sway=plantBend(item, reducedMotion)*16;
+    const sway=plantBend(item)*16;
     const stems=[[-8,-9,-5,-7],[-3,-15,-3,-9],[2,-12,6,-15],[8,-10,5,-5],[-10,-5,-8,-4]];
     for (const [a,b,c,d] of stems) {
       const jointX=x+a*size*.48+sway*.3, jointY=y+b*size*.46;
@@ -303,111 +313,78 @@ export function createMap(ctx) {
     pixel(g, x+8*size, y-8*size, 3*size, 1, '#d0dce2');
   }
 
-  function drawBridge() {
-    const x = Math.round(riverX(bridgeY));
-    const left = x - 38, right = x + 40, top = bridgeY - 9, bottom = bridgeY + 11;
-    pixel(land, left+3, top+3, 80, 22, '#34506661');
-    pixel(land, left, top, 79, 21, '#39464b');
-    for (let col = left + 1; col < right; col += 5) {
-      pixel(land, col, top+1, 4, 18, pick(['#938170', '#a18d75', '#827266', '#ab957d']));
-      pixel(land, col, top+2, 2, 10, '#d7c6aa');
-      pixel(land, col, bottom-2, 4, 1, '#635b55');
+  function makeBridgeDeck() {
+    const deck = canvas((bridgeHalfLength*2+3)*sceneryScale, 37*sceneryScale);
+    const g = deck.getContext('2d');
+    g.scale(sceneryScale,sceneryScale);
+    g.translate(bridgeHalfLength, 17);
+    const boards = ['#9a8270', '#af947b', '#a38a73', '#b69d80'];
+    for (let x = -bridgeHalfLength; x < bridgeHalfLength; x += 4) {
+      const top = -bridgeHalfWidth - Math.round(surfaceHeightAt(bridgeX+x+2, bridgeY));
+      const bottom = top+bridgeHalfWidth*2;
+      pixel(g,x,bottom,4,5,'#4e4543');
+      pixel(g,x,bottom+1,4,1,'#775f50');
+      pixel(g,x,top,4,bridgeHalfWidth*2,boards[((x+bridgeHalfLength)/4)%boards.length]);
+      pixel(g,x+3,top,1,bridgeHalfWidth*2,'#766352');
+      pixel(g,x,top,3,2,'#e1e4dc');
+      pixel(g,x,bottom-2,3,1,'#645752');
+      pixel(g,x+1,top+5,1,7,'#c7ae92');
     }
-    pixel(land, left-1, top-1, 82, 3, '#f1efdf');
-    pixel(land, left-1, bottom-1, 82, 3, '#60727a');
-    pixel(land, left-4, top+2, 5, 16, '#d2d9d4');
-    pixel(land, right, top+2, 5, 16, '#d2d9d4');
-    for (const px of [left, left+26, left+53, right]) {
-      objects.push({type:'post', x:px, y:top+1}, {type:'post', x:px, y:bottom+2});
-    }
+    return deck;
   }
 
+  const bridgeDeck = makeBridgeDeck();
+
+  function drawBridgeDeck() {
+    ellipse(ctx,'#172b4b55',bridgeX+6,bridgeY+7,43,12);
+    ellipse(ctx,'#192e453b',bridgeX+3,bridgeY+4,35,7);
+    ctx.drawImage(bridgeDeck,bridgeX-bridgeHalfLength,bridgeY-17,
+      bridgeDeck.width/sceneryScale,bridgeDeck.height/sceneryScale);
+  }
+
+  function drawBridgeRail(y) {
+    const posts = [-36,-20,0,20,36].map(offset => {
+      const x = bridgeX+offset;
+      return [x,y-Math.round(surfaceHeightAt(x,y))];
+    });
+    for (let i=1;i<posts.length;i++) {
+      const [x0,y0]=posts[i-1], [x1,y1]=posts[i];
+      polygon(ctx,'#4d4140',[[x0,y0-11],[x1,y1-11],[x1,y1-6],[x0,y0-6]]);
+      detailLine(ctx,x0,y0-11,x1,y1-11,'#e3e3d8');
+      detailLine(ctx,x0,y0-9,x1,y1-9,'#a9876a');
+    }
+    for (const [x,foot] of posts) {
+      pixel(ctx,x-2,foot-13,5,16,'#504343');
+      pixel(ctx,x-1,foot-12,2,13,'#9b795f');
+      pixel(ctx,x-2,foot-14,6,2,'#f3f1e7');
+    }
+  }
   drawTerrain();
-
   placeObjects();
-
   drawForestFloor();
-
   for (const tree of trees) drawTreeShadow(tree);
-
   for (const rock of rocks) ellipse(land, '#7f98ae55', rock.x + 9*rock.size, rock.y, 20*rock.size, 5*rock.size);
-
   for (const tree of trees) drawGrass(tree.x + range(-7, 10), tree.y + 2, 26, 20 * tree.size, false);
-
   for (let i = 0; i < 160; i++) {
     const x = range(8, mapWidth - 8), y = range(8, mapHeight - 8);
     if (Math.abs(x - pathX(y)) > 24 && Math.abs(y-bridgeY) > 18) drawGrass(x,y, range(3, 15), range(5, 13), true);
   }
-
   for (const [x,y,size] of [[382,270,.9],[411,356,1.1],[467,319,.88],[513,345,.84],
     [500,247,1.1],[325,285,.92],[552,292,.7],[198,310,1],[321,226,1],[594,330,1],
     [561,456,1.2],[625,222,1.1],[143,313,.84],[281,362,.9],[356,470,.86],
     [430,151,1.1],[695,389,1],[775,215,1],[119,422,1.1],[181,128,.84]]) {
     if (Math.abs(x-riverX(y))>33) objects.push({type:'shrub',x,y,size});
   }
-
   for (const [x,y,size] of [[418,308,.9],[424,328,1],[465,307,1.15],[477,325,1.25],
     [491,334,.86],[513,300,.85],[528,318,1.12],[389,305,1],[376,313,.8],
     [338,285,1.1],[324,296,.95],[310,258,1.1],[311,315,.9],[202,292,1.1],
     [192,306,.83],[580,451,1.2],[535,482,1],[419,193,.9],[495,224,1.14]]) {
     if (Math.abs(x-riverX(y))>34) objects.push({type:'tuft',x,y,size});
   }
-
-  drawBridge();
-
+  objects.push({type:'bridgeRail',x:bridgeX,y:bridgeY-bridgeHalfWidth},
+    {type:'bridgeRail',x:bridgeX,y:bridgeY+bridgeHalfWidth});
   objects.sort((a,b) => a.y - b.y);
-
   const obstacles = trees.concat(rocks);
-
-  function drawTuft(item, reducedMotion) {
-    const {x,y,size}=item;
-    const bend=plantBend(item, reducedMotion)*17;
-    ellipse(ctx,'#83969b41',x+1,y,7*size,2);
-    detailLine(ctx,x-4,y,x-8+bend,y-7*size,'#747e6d');
-    detailLine(ctx,x-3,y,x-4+bend*.85,y-10*size,'#929481');
-    detailLine(ctx,x,y,x+1+bend,y-12*size,'#61766d');
-    detailLine(ctx,x+3,y,x+6+bend*.72,y-8*size,'#7a8a75');
-    detailLine(ctx,x+4,y,x+10+bend*.51,y-5*size,'#8b927b');
-    pixel(ctx,x+bend,y-12*size,2,1,'#e4e7d6');
-    pixel(ctx,x-6,y,13,1,'#f4f5ea');
-  }
-
-  function drawObject(item, hero, snowOpacity, reducedMotion) {
-    if (item.type === 'tree') {
-      const {x,y,size,covers}=item;
-      const loss=item.snowLoss?snowOpacity(item.snowLoss):0;
-      const art=covers[Math.round(loss*treeCoverLevels)];
-      const scaledWidth = 86*size*item.widthScale;
-      const scaledHeight = 117*size;
-      const bend=plantBend(item, reducedMotion)*.25;
-      const left = Math.round(x-scaledWidth/2), top = Math.round(y-scaledHeight*.95);
-      const drawnWidth = Math.round(scaledWidth), drawnHeight = Math.round(scaledHeight);
-      // Fade foreground trees that overlap the player so the sprite remains readable.
-      const behind = y > hero.y && hero.y-13 > top && hero.y-42 < top+drawnHeight;
-      const shift = bend*(y-hero.y+26);
-      const opacity = behind ? .35+.65*clamp((Math.abs(hero.x-x-shift)-scaledWidth*.21)/(scaledWidth*.21),0,1) : 1;
-      ctx.save();
-      ctx.globalAlpha *= opacity;
-      if (Math.abs(bend)>.001) {
-        ctx.translate(x,y);
-        ctx.transform(1,0,-bend,1,0,0);
-        ctx.drawImage(art,left-x,top-y,drawnWidth,drawnHeight);
-      } else ctx.drawImage(art,left,top,drawnWidth,drawnHeight);
-      ctx.restore();
-    } else if (item.type === 'rock') {
-      drawRock(ctx, item);
-    } else if (item.type === "shrub") {
-      drawShrub(item, reducedMotion);
-    } else if (item.type === "tuft") {
-      drawTuft(item, reducedMotion);
-    } else if (item.type === "target") {
-      drawTarget(ctx, item);
-    } else {
-      pixel(ctx, item.x-1, item.y-6, 3, 7, '#485459');
-      pixel(ctx, item.x-2, item.y-7, 5, 2, '#e9eadb');
-      pixel(ctx, item.x-1, item.y-4, 1, 4, '#b7ae91');
-    }
-  }
 
   function canWalk(x, y) {
     if (x < 16 || x > mapWidth - 16 || y < 20 || y > mapHeight - 18) return false;
@@ -418,130 +395,5 @@ export function createMap(ctx) {
     return true;
   }
 
-  const spawn = [445,316];
-
-  const trainingPosts = createTrainingTargets([[395,316],[495,316],[445,258],[445,377]]);
-  objects.push(...trainingPosts);
-  objects.sort((a,b)=>a.y-b.y);
-
-  const environment = {
-    palette: {
-      cloudLight: ['#effcff','#fffdf3'], cloudShadow:'#688dac', cloudMid:'#a6c3d3',
-      traceDark:'#577b9d', traceMid:'#7f9fb5', traceLight:'#f8fff4', traceGrain:'#ceeced',
-      dustShadow:'#c1e1ee', dustLight:'#fbfff9'
-    },
-    exposeSurface: (_r, green) => {
-      const light = green - 215;
-      return [110+light*.48,107+light*.47,99+light*.45];
-    },
-    showsGroundTrace: (x,y) => Math.abs(x-riverX(y))>=34,
-    rippleOrigin: (x,y) => {
-      const center = riverX(y);
-      if (Math.abs(x-center)<22 && Math.abs(y-bridgeY)>=13 && y>=0 && y<=mapHeight) return [center,y];
-    },
-    emitsWindDust: (x,y) => Math.abs(x-riverX(y))>32,
-    showsWindTrace: (x,y) => Math.abs(x-riverX(y))>=33,
-    showsRipple: (x,y) => Math.abs(x-riverX(y))<=24 && Math.abs(y-bridgeY)>=13
-  };
-
-  function createRenderer({hero, feet}, character, effects) {
-    const {drawDashGhosts, drawAfterimages, drawHero} = character;
-    const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
-    const snow = Array.from({length: 180}, () => ({
-      x: range(0,width), y: range(0,height), speed: range(9,26),
-      opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)
-    }));
-
-    const waterLights = Array.from({length: 38}, () => ({ y:range(0,mapHeight), offset:range(-14,12), phase:range(0,6.28) }));
-
-    const camera = {x: hero.x - width/2, y: hero.y - height/2 - 11};
-
-    function drawScene(dt, time) {
-      camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
-      camera.y += (clamp(hero.y-height/2-11,0,mapHeight-height)-camera.y) * Math.min(1,dt*5);
-      const kick=(!reducedEffects.matches && impact.age<impact.life)
-        ? impact.force*(1-impact.age/impact.life)**2 : 0;
-      const recoil=directions[impact.direction];
-      const cx=Math.round(clamp(camera.x+recoil.x*kick*Math.cos(impact.age*47),0,mapWidth-width));
-      const cy=Math.round(clamp(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)),0,mapHeight-height));
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(ground,cx,cy,width,height,0,0,width,height);
-      ctx.save();
-      ctx.translate(-cx,-cy);
-      drawExposedGround(cx,cy);
-      for (const glint of waterLights) {
-        if (Math.abs(glint.y - bridgeY) < 15) continue;
-        const flow = (glint.y + time * 4) % mapHeight;
-        if (Math.abs(flow - bridgeY) < 15) continue;
-        ctx.globalAlpha = .28 + .11 * Math.sin(time*2+glint.phase);
-        pixel(ctx,riverX(flow)+glint.offset,flow,4,1,'#e2eee7');
-      }
-      ctx.globalAlpha = 1;
-      drawWaterRipples();
-      for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
-      for (const foot of feet) {
-        foot.age += dt;
-        if (foot.age > 10) continue;
-        ctx.save();
-        ctx.translate(Math.round(foot.x),Math.round(foot.y));
-        ctx.rotate(foot.angle);
-        ctx.globalAlpha = .57 * (1-foot.age/10);
-        pixel(ctx,-2,-2,3,4,'#819bb2');
-        pixel(ctx,-1,-2,2,2,'#637f9d');
-        ctx.restore();
-      }
-      const expired = feet.findIndex((foot)=>foot.age <= 10);
-      if (expired < 0) feet.length = 0;
-      else if (expired > 0) feet.splice(0, expired);
-
-      drawDashGhosts();
-      let heroDrawn = false;
-      for (const item of objects) {
-        if (!heroDrawn && item.y > hero.y) { drawAfterimages(); drawHero(); heroDrawn = true; }
-        if (item.x < cx-55 || item.x > cx+width+55 || item.y < cy-25 || item.y > cy+height+150) continue;
-        drawObject(item, hero, snowOpacity, reducedEffects.matches);
-      }
-      if (!heroDrawn) { drawAfterimages(); drawHero(); }
-      drawCombatMotes();
-      drawPowder();
-      ctx.restore();
-
-      const windKick=reducedEffects.matches?0:kick*10;
-      for (const flake of snow) {
-        const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy))/109);
-        flake.x += recoil.x*windKick*near*dt;
-        flake.y += recoil.y*windKick*near*dt;
-        if (flake.y < -4) flake.y += height+8;
-        if (flake.x < -4) flake.x += width+8;
-        flake.x += (flake.speed + Math.sin(time*.95+flake.phase)*8 + Math.sin(time*.6)*7) * dt;
-        flake.y += flake.speed * (.48 + flake.size*.095) * dt;
-        if (flake.x > width+4) flake.x -= width+8;
-        if (flake.y > height+4) flake.y -= height+8;
-        ctx.globalAlpha = flake.opacity;
-        if (flake.size > 2) {
-          ctx.globalAlpha = flake.opacity*.32;
-          pixel(ctx,flake.x-1,flake.y-1,flake.size+2,flake.size+1,'#eff6f0');
-          ctx.globalAlpha = flake.opacity*.82;
-        }
-        pixel(ctx,flake.x,flake.y,flake.size,Math.max(1,flake.size-1),'#fffaf4');
-      }
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0,0,width,height);
-    }
-
-    const vignette = ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
-
-    vignette.addColorStop(0,'#263f5900');
-
-    vignette.addColorStop(1,'#23384e52');
-    return drawScene;
-  }
-
-  return {
-    title: 'Bãi luyện kiếm', spawn, mapWidth, mapHeight, ground, objects, terrainNoise, trainingPosts, environment,
-    canWalk, createRenderer,
-    leavesFootprint: (x,y) => Math.abs(x-riverX(y))>=37,
-    emitsDashDust: (x,y) => Math.abs(x-riverX(y))>=32
-  };
+  return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, treeCoverLevels, riverX, terrainNoise, surfaceHeightAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk, spawn:[445,316], leavesFootprint:(x,y)=>Math.abs(x-riverX(y))>=37};
 }

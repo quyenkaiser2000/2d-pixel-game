@@ -11,10 +11,20 @@ ROOT = Path(__file__).resolve().parents[1]
 OBSERVE_CANVAS = """() => {
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
-    if (this.canvas.id === 'world' && image.src?.endsWith('/hero.png')) {
+    if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') || image.dataset?.atlas === 'hero')) {
       const {e: x, f: y} = this.getTransform();
       window.heroPosition = {x, y};
       window.heroDraws = (window.heroDraws ?? 0) + 1;
+      if (image.dataset?.atlas === 'hero' && window.snowCamera) {
+        window.snowHero = {x: x/3+window.snowCamera.x, y: y/3+window.snowCamera.y};
+      }
+    }
+    if (this.canvas.id === 'world' && image.width === 1780 && image.height === 1180 && args.length === 8) {
+      window.snowCamera = {x: args[0]/2, y: args[1]/2};
+    }
+    if (this.canvas.id === 'world' && /kiem-khach-(di-cheo|chem-cheo)/.test(image.src ?? '')) {
+      const diagonal = image.src.includes('di-cheo') ? 'walk' : 'strike';
+      (window.diagonalDraws ??= {})[diagonal] = true;
     }
     return drawImage.call(this, image, ...args);
   };
@@ -37,6 +47,44 @@ def ready(page, id):
     expect(page.locator(f'[data-map="{id}"]')).to_have_attribute('aria-pressed', 'true')
     page.wait_for_function('window.heroDraws > 0')
     expect(page.locator('#load-error')).to_be_hidden()
+
+
+def snow_encounter(page, url):
+    page.goto(url + '#rung-tuyet')
+    ready(page, 'rung-tuyet')
+    expect(page.locator('#encounter')).to_be_visible()
+    for key in ('KeyW', 'KeyD'):
+        page.keyboard.down(key)
+    try:
+        page.wait_for_function('window.diagonalDraws?.walk')
+        page.keyboard.press('KeyJ')
+        page.wait_for_function('window.diagonalDraws?.strike')
+    finally:
+        for key in ('KeyW', 'KeyD'):
+            page.keyboard.up(key)
+
+    page.locator('[data-map="khe-truc"]').click()
+    ready(page, 'khe-truc')
+    expect(page.locator('#encounter')).to_be_hidden()
+    expect(page.locator('#target-button')).to_be_hidden()
+    page.locator('[data-map="rung-tuyet"]').click()
+    ready(page, 'rung-tuyet')
+    expect(page.locator('#encounter-status')).to_contain_text('Qua cầu')
+    page.keyboard.down('KeyW')
+    try:
+        page.wait_for_function('window.snowHero?.y <= 295')
+    finally:
+        page.keyboard.up('KeyW')
+    page.keyboard.down('KeyA')
+    try:
+        page.wait_for_function('window.snowHero?.x < 190')
+    finally:
+        page.keyboard.up('KeyA')
+    page.keyboard.press('KeyQ')
+    expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'true')
+    for _ in range(3):
+        page.keyboard.press('KeyJ')
+    page.wait_for_function("document.querySelector('#wolf-health').value < 85")
 
 
 def desktop(page, url):
@@ -111,13 +159,14 @@ def main():
                 for page in (desktop_page, touch_page):
                     page.route('**/favicon.ico', lambda route: route.fulfill(status=204))
                 desktop(desktop_page, url)
+                snow_encounter(desktop_page, url)
                 touch(touch_page, url)
                 browser.close()
         finally:
             server.shutdown()
             worker.join()
     assert not failures, failures
-    print('Hai map hoạt động khi tải trực tiếp và đổi map. Di chuyển, ba đòn, hạt và lướt đều chạy trên trình duyệt.')
+    print('Hai map hoạt động khi tải trực tiếp và đổi map. Đã kiểm tra di chuyển, chém chéo, lướt và khóa Tuyết Lang.')
 
 
 if __name__ == '__main__':

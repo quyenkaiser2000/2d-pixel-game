@@ -2,6 +2,8 @@
 
 Game luyện kiếm trên trình duyệt với hai bản đồ **Rừng Tuyết** và **Võ Quán Khê Trúc**. Chọn map bằng nút trên màn hình. Cả hai dùng chung nhân vật, đòn nối ba nhịp và kỹ năng lướt. Bản đồ có đường dẫn riêng qua `#rung-tuyet` và `#khe-truc`. Khi đổi map, nhân vật xuất hiện tại điểm bắt đầu của map mới.
 
+Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và chém chéo. Qua cầu phía tây để đấu Tuyết Lang. Dùng Shift né cú vồ và nối combo khi sói hồi sức.
+
 ## Chạy project
 
 Cài Node.js 20 trở lên. Từ thư mục repo, chạy:
@@ -17,8 +19,9 @@ Mở [http://127.0.0.1:8000](http://127.0.0.1:8000). Project dùng ES modules v�
 | Di chuyển và chọn hướng chém | WASD hoặc các phím mũi tên |
 | Chém và nối ba đòn | J, Space hoặc chuột trái trong khung game |
 | Lướt | Shift hoặc nút Lướt |
+| Khóa hoặc bỏ khóa Tuyết Lang | Q hoặc nút Khóa mục tiêu |
 
-Trên điện thoại, dùng các nút di chuyển, Chém và Lướt trên màn hình.
+Trên điện thoại, dùng các nút di chuyển, Chém, Lướt và Khóa mục tiêu trên màn hình.
 
 ## Tìm mã theo tính năng
 
@@ -26,7 +29,7 @@ Trên điện thoại, dùng các nút di chuyển, Chém và Lướt trên màn
 | --- | --- |
 | `src/maps/` | Danh sách map, địa hình, điểm xuất hiện, va chạm và cách vẽ từng cảnh |
 | `src/characters/` | Di chuyển, hướng, hoạt ảnh và sprite của kiếm khách |
-| `src/npcs/` | Bù nhìn luyện kiếm, trạng thái và phản ứng khi trúng đòn |
+| `src/npcs/` | Cọc luyện kiếm, AI Tuyết Lang, máu và khóa mục tiêu |
 | `src/skills/` | Dữ liệu bộ chiêu kiếm, xử lý nối đòn, trúng đòn và lướt |
 | `src/effects/` | Hạt, gió kiếm, gợn nước và phản ứng của cây, mặt đất |
 | `src/engine/` | Vòng lặp, nhập liệu, tải ảnh và lắp ghép mỗi phiên chơi |

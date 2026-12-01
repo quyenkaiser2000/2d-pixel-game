@@ -2,7 +2,7 @@
   html, body { height: 100%; margin: 0; overflow: hidden }
   body { background: #182836; color: #fbf6e8; font: 14px system-ui, sans-serif; display: grid; place-items: center }
   main { width: min(100vw, 177.78dvh); aspect-ratio: 16 / 9; position: relative; overflow: hidden }
-  canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none }
   .controls { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); margin: 0;
     color: #fbf6e8; background: #162a38e8; border: 1px solid #b7c2c0; padding: 8px 13px;
     box-shadow: 0 2px 0 #162a38; white-space: nowrap; pointer-events: none; font-size: clamp(10px, 1.1vw, 14px) }
@@ -29,7 +29,7 @@
   }
   @media (pointer: coarse) {
     main { width: 100vw; height: 100dvh; aspect-ratio: auto }
-    canvas { object-fit: cover }
+    canvas { object-fit: contain }
     .controls { display: none }
     .pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); left: max(14px, env(safe-area-inset-left));
       display: grid; grid-template-columns: repeat(3, 43px); gap: 3px; touch-action: none; user-select: none }
@@ -90,4 +90,29 @@
 @media (max-width: 750px) and (pointer: fine) {
   #map-switcher { right: 100px }
   #dash { top: 8px; right: 8px }
+}
+
+  #target-button { position: absolute; top: 56px; right: 18px; padding: 7px 12px;
+    background: #192938ed; color: #f8f2d8; border: 1px solid #a9b9af;
+    font: 700 13px system-ui; cursor: pointer; touch-action: manipulation }
+  #target-button[aria-pressed="true"] { background: #325955; color: #fff3bc; border-color: #d6bc7d }
+  @media (pointer: coarse) {
+    #target-button { top: auto; bottom: 156px; right: 20px; min-height: 44px; border-radius: 8px }
+  }
+  #encounter { position: absolute; top: 56px; left: 18px; width: min(244px, calc(100% - 36px));
+    padding: 8px 10px; background: #192938ed; color: #f8f2d8; border: 1px solid #a9b9af;
+    font-size: clamp(11px, 1.15vw, 13px); pointer-events: none }
+  .health-row { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 6px; margin-bottom: 4px }
+  .health-row progress { width: 100%; height: 8px; accent-color: #7ccab5 }
+  #wolf-health { accent-color: #dd937c }
+  #encounter-status { margin: 6px 0 0; color: #ebdebf }
+  #retry-encounter { margin-top: 7px; padding: 4px 9px; border: 1px solid #b2c1bf;
+    color: #fbf4d9; background: #2d555d; font: inherit; cursor: pointer; pointer-events: auto }
+
+@media (max-width: 750px) {
+  #encounter { top: 84px; left: 8px; width: min(205px, calc(100% - 16px)) }
+  #target-button { top: 52px; bottom: auto; right: 8px }
+}
+@media (pointer:coarse) and (orientation:portrait) {
+  #target-button { top: calc(100% + 80px); bottom: auto; right: 8px }
 }

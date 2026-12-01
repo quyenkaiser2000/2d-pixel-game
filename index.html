@@ -8,12 +8,19 @@
 </head>
 <body>
 <main aria-label="Luyện kiếm">
-  <canvas id="world" width="640" height="360" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
   <p id="combat-status">Đang tải bản đồ…</p>
   <nav id="map-switcher" aria-label="Bản đồ"></nav>
+  <section id="encounter" aria-label="Trận đánh Tuyết Lang" hidden>
+    <div class="health-row"><label for="hero-health">Kiếm khách</label><progress id="hero-health" max="100" value="100"></progress></div>
+    <div class="health-row"><label for="wolf-health">Tuyết Lang</label><progress id="wolf-health" max="85" value="85"></progress></div>
+    <p id="encounter-status" aria-live="polite">Qua cầu phía tây để gặp Tuyết Lang</p>
+    <button id="retry-encounter" type="button" hidden>Đấu lại</button>
+  </section>
   <p id="load-error" role="alert" hidden></p>
   <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển &amp; hướng chém · <kbd>J / Space / Chuột trái</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt</p>
   <button id="dash" type="button" aria-keyshortcuts="Shift">Lướt</button>
+  <button id="target-button" type="button" aria-keyshortcuts="Q" aria-pressed="false" hidden>Khóa mục tiêu</button>
   <button id="strike" type="button">Chém</button>
   <div class="pad" aria-label="Điều khiển di chuyển">
     <button type="button" data-key="ArrowUp" aria-label="Lên">↑</button>

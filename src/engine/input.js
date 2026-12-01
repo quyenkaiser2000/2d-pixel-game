@@ -36,6 +36,10 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
       event.preventDefault();
       keys.add(event.code);
       if (!event.repeat) recentDirection = movement;
+    } else if (event.code === 'KeyQ') {
+      if (event.repeat || !actions.target) return;
+      event.preventDefault();
+      actions.target();
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();

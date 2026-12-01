@@ -2,7 +2,7 @@
 
 ## Thêm map
 
-1. Tạo module trong `src/maps/`, dùng `snow-forest.js` cho cảnh tự nhiên hoặc `khe-truc.js` cho cảnh kiến trúc để tham khảo.
+1. Tạo module trong `src/maps/`. Tham khảo `khe-truc.js` cho cấu trúc map luyện kiếm dùng vòng lặp chung, hoặc `snow-session.js` cho map có trận đánh và HUD riêng.
 2. Đặt sprite riêng của map vào `assets/maps/<id>/`. Thêm map trong `src/maps/index.js` với ID ổn định, tên hiển thị, hàm `load` và các ảnh cần nạp. Menu và đường dẫn tự lấy dữ liệu từ đây.
 3. Export `createMap(ctx, atlases)`. Hàm khởi tạo map cần cung cấp các nhóm dữ liệu sau.
 
@@ -15,6 +15,8 @@
 | `createRenderer(character, renderer, effects)` | Tạo camera và trả hàm vẽ `(dt, time)` cho vòng lặp chung |
 
 Sắp xếp vật thể theo tọa độ chân trên trục Y để nhân vật đi được trước hoặc sau chúng. Hãy kiểm tra điểm xuất hiện, vùng va chạm, camera sát biên và khung hình điện thoại của từng map.
+
+Map có trận đánh riêng có thể export thêm `createSession(ctx, atlases, input, hud, reducedEffects)`. Phiên Rừng Tuyết lắp địa hình từ `snow-forest.js`, atlas từ `characters/snow-atlases.js`, AI từ `npcs/snow-wolf.js` và hiệu ứng từ `effects/snow-effects.js`. Mỗi lần đổi map, menu tạo một phiên mới.
 
 ## Thêm nhân vật hoặc NPC
 

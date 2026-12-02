@@ -7,6 +7,64 @@ export const stairLandings=[1514,1670,1826];
 const stone=rgb(['#aaa497','#b4ae9f','#a29c8f','#ada799']);
 const axis=1700;
 
+export function drawHallCliffFoot(ctx,cliff) {
+  const contact=cliff.y+cliff.h*.80;
+  const stoneFace=ctx.createLinearGradient(0,contact-75,0,contact+184);
+  stoneFace.addColorStop(0,'#75818a');
+  stoneFace.addColorStop(.42,'#535f70');
+  stoneFace.addColorStop(.83,'#4b6273');
+  stoneFace.addColorStop(1,'#506a8000');
+  const shadow=ctx.createLinearGradient(0,contact-70,0,contact+176);
+  shadow.addColorStop(0,'#293b4e90');
+  shadow.addColorStop(.7,'#233a5088');
+  shadow.addColorStop(1,'#293b4e00');
+  const light=ctx.createLinearGradient(0,contact-52,0,contact+154);
+  light.addColorStop(0,'#a9afb477');
+  light.addColorStop(.67,'#83939a70');
+  light.addColorStop(1,'#83939a00');
+
+  for(const {x,side,rise,seed} of [
+    {x:cliff.x,side:1,rise:0,seed:71767},
+    {x:cliff.x+cliff.w,side:-1,rise:13,seed:71783}
+  ]) {
+    const at=(u,v)=>[x+u*side,contact+v-rise];
+    const shape=points=>points.map(([u,v])=>at(u,v));
+    const outline=shape([[44,-85],[14,-72],[2,-53],[-10,-29],[-18,-1],
+      [-17,31],[-11,54],[-8,76],[-2,93],[2,123],[15,149],[25,184],[62,181],[86,141],[83,-34]]);
+    ctx.save();
+    ctx.beginPath();
+    for(const p of outline) ctx.lineTo(...p);
+    ctx.closePath();
+    ctx.clip();
+    polygon(ctx,stoneFace,outline);
+    polygon(ctx,shadow,shape([[8,-69],[-7,-25],[-11,5],[-8,37],[0,51],[5,86],[2,102],[-8,113],
+      [-26,94],[-33,-41]]));
+    polygon(ctx,light,shape([[24,-65],[26,-26],[16,1],[18,22],[9,40],[11,72],[23,83],
+      [32,57],[30,38],[40,16],[41,-27]]));
+    polygon(ctx,shadow,shape([[34,10],[29,40],[27,59],[17,80],[13,105],[17,124],[19,148],
+      [28,158],[29,124],[35,108],[39,70],[53,46],[55,17]]));
+    polygon(ctx,light,shape([[12,68],[21,87],[20,104],[11,125],[16,144],[19,152],[22,129],[27,114],[28,82]]));
+    const random=randomFrom(seed);
+    for(let i=0;i<117;i++) {
+      const u=-18+random()*80,v=-62+random()*198;
+      const [px,py]=at(u,v);
+      pixel(ctx,px,py,1+random()*2,2+random()*9,i%3?'#abb1b225':'#20394b3f');
+    }
+    for(const seam of [
+      [[12,-46],[7,-7],[10,29],[5,67],[14,96],[14,119]],
+      [[39,-41],[31,-5],[36,20],[24,71],[27,100],[23,127]],
+      [[1,-28],[-5,5],[-3,30],[1,48]]
+    ]) {
+      for(let i=1;i<seam.length;i++) {
+        const [a,b]=at(...seam[i-1]),[c,d]=at(...seam[i]);
+        detailLine(ctx,a,b,c,d,'#2d40537b',2);
+        detailLine(ctx,a+side*2,b,c+side*2,d,'#a0aead30');
+      }
+    }
+    ctx.restore();
+  }
+}
+
 export function drawFootCourt(ctx) {
   const {x,y,w,h}=footCourt, ch=10;
   // lối đất mòn rộng dần về phía bãi đáp
@@ -93,6 +151,11 @@ export function drawMountainLandings(ctx,stair) {
     }
     pixel(ctx,lx,y,lw,2,'#ece5cf');
     pixel(ctx,lx,y+h-2,lw,2,'#6c675b');
+    for(let dx=8;dx<lw-8;dx+=11){
+      const span=2+random()*5,offset=random()*9;
+      pixel(ctx,lx+dx,y+4+offset,span,1,'#7f786c5a');
+      if(random()<.47) pixel(ctx,lx+dx+1,y+5+offset,span,1,'#e4dfce65');
+    }
     for(const wall of [lx,lx+lw-4]) {pixel(ctx,wall,y-2,4,h+4,'#9a9483');pixel(ctx,wall,y-2,4,1,'#e6dfc9');}
   }
 }

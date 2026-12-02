@@ -178,6 +178,43 @@ const peakCuts={
   seal:[1450,176,722,540]
 };
 
+// Each pair gives the end of a mirrored slice and the row below its overhead art.
+const entranceRoofLines={
+  small:[[.14,.52],[.34,.39],[.50,.68]],
+  great:[[.20,.52],[.293,.55],[.50,.765]],
+  bell:[[.138,.69],[.283,.14],[.50,.69]],
+  fallback:[[.20,.52],[.40,.58],[.50,.75]]
+};
+
+function splitEntrance(sprite,kind) {
+  const {image}=sprite, {width,height}=image;
+  const base=canvas(width,height), upper=canvas(width,height);
+  const lowerCtx=base.getContext('2d'), upperCtx=upper.getContext('2d');
+  lowerCtx.drawImage(image,0,0);
+  upperCtx.drawImage(image,0,0);
+  let start=0;
+  for(const [fraction,roofLine] of entranceRoofLines[kind]) {
+    const end=Math.round(width*fraction), row=Math.round(height*roofLine);
+    for(const left of [start,width-end]) {
+      lowerCtx.clearRect(left,0,end-start,row);
+      upperCtx.clearRect(left,row,end-start,height-row);
+    }
+    start=end;
+  }
+  return {...sprite,entranceLayers:{base,upper}};
+}
+
+export function drawEntranceBase(ctx,{x,y,w,h,anchor,entranceLayers}) {
+  ctx.drawImage(entranceLayers.base,x-w/2,y+anchor-h,w,h);
+}
+
+export function drawEntranceUpper(ctx,{x,y,w,h,anchor,entranceLayers},opacity=1) {
+  ctx.save();
+  ctx.globalAlpha*=opacity;
+  ctx.drawImage(entranceLayers.upper,x-w/2,y+anchor-h,w,h);
+  ctx.restore();
+}
+
 function paintedBuilding(item,image,cut) {
   const [sx,sy,sw,sh]=cut, w=item.width;
   const h=Math.round(w*sh/sw*.92);
@@ -215,10 +252,11 @@ export function buildingSprite(item,atlases={}) {
     return paintedBuilding(item,atlases.moonPavilion,[0,0,naturalWidth,naturalHeight]);
   }
   if(atlases.sectPrecinct && (item.style==='citadel' || item.style==='precinct')) {
-    return paintedBuilding(item,atlases.sectPrecinct,precinctCuts[item.type]);
+    const sprite=paintedBuilding(item,atlases.sectPrecinct,precinctCuts[item.type]);
+    return item.type==='bell-arch' ? splitEntrance(sprite,'bell') : sprite;
   }
   if(atlases.sectGates) {
-    if(item.type==='gate') return paintedBuilding(item,atlases.sectGates,entranceCuts[item.style]);
+    if(item.type==='gate') return splitEntrance(paintedBuilding(item,atlases.sectGates,entranceCuts[item.style]),item.style);
     if(item.type==='hall' && (item.style==='great' || item.style==='citadel')) return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
   }
   if(atlases.sectPeaks) {
@@ -234,7 +272,8 @@ export function buildingSprite(item,atlases={}) {
   if(item.type==='gate') gate(ctx,item,colors);
   else if(item.type==='seal') seal(ctx,item);
   else hall(ctx,item,colors);
-  return {image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
+  const sprite={image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
+  return item.type==='gate' || item.type==='bell-arch' ? splitEntrance(sprite,'fallback') : sprite;
 }
 
 export function groveTreeSprite(seed,kind) {
@@ -326,14 +365,30 @@ export function drawSign(ctx,item) {
   ctx.restore();
 }
 
+let pillarLanternSprite;
+
 export function drawPillarLantern(ctx,x,y) {
-  ellipse(ctx,'#3f483b50',x+3,y,10,3);
-  pixel(ctx,x-5,y-4,10,4,'#61716c');
-  pixel(ctx,x-2,y-25,4,22,'#9daa95');
-  pixel(ctx,x-6,y-32,12,8,'#674c3c');
-  lantern(ctx,x,y-29,.52);
-  polygon(ctx,'#455c55',[[x-8,y-32],[x,y-40],[x+8,y-32]]);
-  pixel(ctx,x-5,y-34,10,1,'#afc2a3');
+  if(!pillarLanternSprite) {
+    const sprite=canvas(32,48), stone=sprite.getContext('2d');
+    stone.translate(13,43);
+    ellipse(stone,'#3f483b50',3,0,10,3);
+    polygon(stone,'#576563',[[-8,-3],[-5,-8],[5,-8],[8,-4],[8,-1],[5,1],[-7,1]]);
+    polygon(stone,'#9eaa96',[[-8,-3],[-5,-8],[5,-8],[8,-4],[5,-2],[-7,-2]]);
+    pixel(stone,-7,-3,12,1,'#bac3ac');
+    pixel(stone,-5,-6,10,2,'#6d7d73');
+    pixel(stone,-3,-25,6,19,'#899987');
+    pixel(stone,-3,-24,1,16,'#b4bfa9');
+    pixel(stone,2,-23,1,16,'#60716c');
+    pixel(stone,-4,-10,8,2,'#748478');
+    pixel(stone,-1,-18,2,3,'#687d70');
+    pixel(stone,-6,-32,12,8,'#674c3c');
+    lantern(stone,0,-29,.52);
+    polygon(stone,'#3e554e',[[-8,-32],[-5,-35],[0,-41],[4,-37],[8,-32]]);
+    detailLine(stone,-5,-34,0,-39,'#9aa88c');
+    pixel(stone,-7,-32,14,1,'#b1b791');
+    pillarLanternSprite=sprite;
+  }
+  ctx.drawImage(pillarLanternSprite,x-13,y-43);
 }
 
 const guideCuts={

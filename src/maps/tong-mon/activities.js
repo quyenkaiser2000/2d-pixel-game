@@ -5,17 +5,42 @@ import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 const guidance={
   escort:'Qua cổng nhỏ rồi men bậc đá. Sơn môn chính ở trên tầng mây.',
   trainer:'Giữ hai phím hướng để chém chéo. Dùng Shift để lướt tới mục tiêu, rồi chém đủ ba cọc.',
-  elder:'Tìm ba vị thuốc ở Linh Dược và đọc bia tại Tàng Vân để nhận thử luyện của Hộ pháp Trấn Uyên.',
+  elder:'Tìm ba vị thuốc ở Linh Dược và gặp Thủ các tại Tàng Vân Các để nhận thử luyện của Hộ pháp Trấn Uyên.',
   herbalist:'Ba vị thuốc nằm cạnh các luống khác màu. Tới gần từng cây và nhấn E.',
-  librarian:'Bia đã ghi danh. Hành lang đá phía tây dẫn về Thiên Môn.',
+  librarian:'Ta đã ghi danh cho bạn. Hành lang đá phía tây dẫn về Thiên Môn.',
   warden:'Chém sáng ba trụ đá rồi tới ấn môn để khép khe vực.'
 };
+
+const journeys=new WeakMap();
+
+export function getJourneyState(player) {
+  const previous=player && journeys.get(player);
+  if(previous) return previous;
+  const state={herbs:new Set()};
+  if(player) journeys.set(player,state);
+  return state;
+}
+
+function restoreHits(targets,hits) {
+  for(const index of hits) {
+    const target=targets[index];
+    if(target && !target.hitCount) target.hitCount=1;
+  }
+}
+
+function rememberHits(targets,hits) {
+  for(let index=0;index<targets.length;index++) {
+    if(targets[index].hitCount>0) hits.add(index);
+  }
+}
 
 export function createJourney(state,hero,hud,training,runes) {
   const {journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}=hud;
   let speech='', speechTime=0, nearby;
-  const runeCount=()=>runes.filter(item=>item.hitCount>0).length;
-  const drillCount=()=>training.filter(item=>item.hitCount>0).length;
+  const trainingHits=state.trainingHits ??= new Set();
+  const runeHits=state.runeHits ??= new Set();
+  restoreHits(training,trainingHits);
+  restoreHits(runes,runeHits);
   const seal={id:'seal', x:2845,y:1239,label:'Chạm phong ấn'};
 
   function say(message) {
@@ -25,13 +50,13 @@ export function createJourney(state,hero,hud,training,runes) {
 
   function objective() {
     if(state.sealed) return 'Đã hoàn thành thử luyện nhập môn';
-    if(state.warden) return runeCount()<3?('Đánh thức ba trụ đá · '+runeCount()+'/3'):'Chạm ấn môn Trấn Uyên';
+    if(state.warden) return runeHits.size<3?('Đánh thức ba trụ đá · '+runeHits.size+'/3'):'Chạm ấn môn Trấn Uyên';
     if(state.trialReady) return 'Đến Trấn Uyên gặp Hộ pháp';
-    if(state.elder) return 'Linh thảo '+state.herbs.size+'/3 · '+(state.library?'Đã đọc bia':'Đọc bia tại Tàng Vân Các');
+    if(state.elder) return 'Linh thảo '+state.herbs.size+'/3 · '+(state.library?'Đã gặp Thủ các':'Gặp Thủ các tại Tàng Vân Các');
     if(state.drilled) return 'Trình diện Trưởng lão ở Thiên Môn Điện';
     if(state.reachedCourt) return hero.y>1420 && Math.abs(hero.x-1700)<280
       ? 'Lên quảng trường rồi qua cầu Vấn Kiếm'
-      : 'Đến Vấn Kiếm Phong · Chém cọc '+drillCount()+'/3';
+      : 'Đến Vấn Kiếm Phong · Chém cọc '+trainingHits.size+'/3';
     if(state.revealed) return 'Qua cổng lớn, lên quảng trường';
     return 'Qua cổng nhỏ và leo bậc đá lên núi';
   }
@@ -40,7 +65,9 @@ export function createJourney(state,hero,hud,training,runes) {
     const zone=zoneAt(hero.x,hero.y);
     state.reachedCourt ||= zone===moonIslet.name || [mainCourt,upperCourt].some(court=>insideCourt(hero.x,hero.y,court));
     state.revealed ||= state.reachedCourt || (hero.y<1380 && Math.abs(hero.x-1700)<190);
-    state.drilled ||= drillCount()===3;
+    rememberHits(training,trainingHits);
+    rememberHits(runes,runeHits);
+    state.drilled ||= trainingHits.size===3;
     if(!state.trialReady && state.elder && state.library && state.herbs.size===herbs.length) {
       state.trialReady=true;
       say('Bạn đã đủ điều kiện nhận thử luyện của Hộ pháp Trấn Uyên.');
@@ -63,7 +90,8 @@ export function createJourney(state,hero,hud,training,runes) {
     journeySpeech.hidden=speechTime===0;
     interactButton.hidden=!nearby;
     if(nearby) {
-      const label=nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name);
+      const label=nearby.id==='librarian' ? 'Nói chuyện với Thủ các' :
+        nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name);
       if(interactLabel.textContent!==label) interactLabel.textContent=label;
     }
   }
@@ -92,10 +120,10 @@ export function createJourney(state,hero,hud,training,runes) {
         state.warden=true;
         say(guidance.warden);
       } else {
-        say('Hãy trình diện Trưởng lão, tìm đủ ba vị thuốc và đọc bia Tàng Vân trước khi nhận thử luyện.');
+        say('Hãy trình diện Trưởng lão, tìm đủ ba vị thuốc và gặp Thủ các Tàng Vân trước khi nhận thử luyện.');
       }
     } else if(id==='seal') {
-      state.sealed ||= runeCount()===3;
+      state.sealed ||= runeHits.size===3;
       say(state.sealed?'Ấn môn đã yên. Bạn đã hoàn thành thử luyện nhập môn.':'Hãy đánh thức cả ba trụ đá quanh ấn môn.');
     } else say(guidance[id]);
     update(0);

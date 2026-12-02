@@ -19,6 +19,7 @@ import { bindProgressionDebug } from './ui/progression-debug.js';
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
 const standardWidth = view.width;
+const maximumDetailWidth = 2560;
 const portrait = matchMedia('(orientation: portrait)');
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
 const switcher = document.querySelector('#map-list');
@@ -140,7 +141,8 @@ let game;
 let activeMap;
 let pendingMap;
 let request = 0;
-let detailLimit = 2560;
+let detailLimit = maximumDetailWidth;
+let detailFloor = standardWidth;
 let slowFrames = 0;
 
 function setResolution(id) {
@@ -153,8 +155,11 @@ function setResolution(id) {
   if (maps.get(id)?.highRes) {
     const cssWidth = Math.min(clientWidth, clientHeight * aspect);
     const preferredWidth = Math.round(cssWidth * window.devicePixelRatio / 16) * 16;
-    const minimumWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));
-    scale = Math.max(minimumWidth, Math.min(detailLimit, preferredWidth)) / worldWidth;
+    const normalWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));
+    detailFloor = id === 'tong-mon'
+      ? Math.min(normalWidth, Math.max(Math.round(cssWidth), Math.round(worldWidth * 2)))
+      : standardWidth;
+    scale = Math.min(Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit)) / worldWidth;
   }
   const width = Math.round(worldWidth * scale);
   const height = Math.max(1, Math.round(worldWidth / aspect * scale));
@@ -331,8 +336,7 @@ async function showMap(id) {
     if (token !== request) return;
     input.clear();
     if (map.highRes && activeMap !== id) {
-      detailLimit = 2560;
-      slowFrames = 0;
+      detailLimit = maximumDetailWidth;
     }
     setResolution(id);
     const nextGame = module.createSession
@@ -350,6 +354,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;
     wakeLocation();
@@ -388,8 +393,16 @@ function showMapFromHash() {
 }
 
 let lastAnimationFrame = performance.now();
+let skipFrameSample = true;
+
+function resetFrameSampling() {
+  lastAnimationFrame = performance.now();
+  skipFrameSample = true;
+  slowFrames = 0;
+}
+
 function tick(now) {
-  if (isDialogOpen()) return;
+  if (document.hidden || isDialogOpen()) return;
   try {
     game?.frame(now);
   } catch (error) {
@@ -402,22 +415,33 @@ function tick(now) {
 }
 
 function frame(now) {
-  const elapsed=now-lastAnimationFrame;
-  if (maps.get(activeMap)?.highRes && !pendingMap && !isDialogOpen() && view.width>standardWidth) {
-    // Keep a single slow tile or a backgrounded tab from lowering the resolution.
-    if (elapsed>26 && elapsed<90) slowFrames++;
-    else slowFrames=Math.max(0,slowFrames-1);
+  const elapsed = now-lastAnimationFrame;
+  if (!skipFrameSample && !document.hidden && game && maps.get(activeMap)?.highRes &&
+      !pendingMap && !isDialogOpen() && view.width>detailFloor) {
+    // Sustained stalls count even when the visible game falls below 11 FPS.
+    if (elapsed>26) slowFrames += elapsed>=90 ? 3 : 1;
+    else slowFrames = Math.max(0,slowFrames-1);
     if (slowFrames>=9) {
-      detailLimit=Math.max(standardWidth,view.width-320);
-      slowFrames=0;
+      detailLimit = Math.max(detailFloor,view.width-320);
+      slowFrames = 0;
       setResolution(activeMap);
     }
+  } else {
+    slowFrames = 0;
   }
-  lastAnimationFrame=now;
+  skipFrameSample = false;
+  lastAnimationFrame = now;
   tick(now);
   requestAnimationFrame(frame);
 }
 
+document.addEventListener('visibilitychange', () => {
+  resetFrameSampling();
+  if (document.hidden) {
+    input.clear();
+    game?.blur();
+  }
+});
 window.addEventListener('hashchange', showMapFromHash);
 window.addEventListener('popstate', showMapFromHash);
 resizeMap();

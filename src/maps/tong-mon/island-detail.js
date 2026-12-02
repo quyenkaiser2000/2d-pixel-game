@@ -16,8 +16,8 @@ export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompound
   surface:'library',seed:72211,edge:['#4a4064','#6c6090','#7a6e9c','#c4b8e0'],moss:['#5c6a7a','#7a8898'],
   shades:[['#5f5a78','#7f7aa0','#b3aed0'],['#56607a','#7a87a0','#aab8c8'],['#665a80','#8a7ca6','#c0b2d8']],extra:()=>false};
 export const sealConfig={area:{x:2480,y:1000,w:860,h:760},court:islandCourts.seal,beds:sealBeds,
-  surface:'seal',seed:33119,edge:['#3a2c52','#5a4878','#665484','#b6a2d6'],moss:['#4c5466','#68708a'],
-  shades:[['#4e4468','#6c6090','#a094c2'],['#46506a','#66708e','#9aa6c0'],['#584670','#7a6498','#ae9acc']],extra:()=>false};
+  surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],
+  shades:[['#4c4a58','#666274','#93909d'],['#4c5153','#666b60','#95917f'],['#58565c','#716e6e','#999183']],extra:()=>false};
 export const mainConfig={area:{x:1150,y:1340,w:1120,h:760},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
   surface:'meadow',seed:61127,edge:['#3a5432','#5a7c44','#68884c','#b8d08a'],moss:['#4a6a3c','#6a8c4c'],
   shades:[['#4c6e3e','#6f9450','#a8c878'],['#547644','#7a9e58','#b6d284'],['#46683a','#68904a','#9cc06e']],
@@ -54,8 +54,8 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
     else if(ledge>.78) pixel(ctx,x,y+1,2,1,'#1c2b3040');
     if(fine>.995) pixel(ctx,x,y,4,2,'#5f8a66b0');
   }
-  const shades=cfg.shades;
-  for(let n=0;n<620;n++) {
+  const shades=cfg.shades, dry=cfg.surface==='seal';
+  for(let n=0;n<(dry?410:620);n++) {
     const x=area.x+random()*area.w,y=area.y+random()*area.h;
     if(land.marginAt(x,y)<10 || land.onRoad(x,y) || nearCourt(x,y,22) || nearPool(x,y,14) || nearBed(x,y,8)) continue;
     const tone=shades[n%3];
@@ -66,16 +66,16 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
       detailLine(ctx,bx,y,bx+lean,y-height,tone[b%2]);
       pixel(ctx,bx+lean,y-height,1,1,tone[2]);
     }
-    if(n%9===0) {        // hoa dại: thân, cánh bốn hướng, nhụy
+    if(!dry && n%9===0) {        // hoa dại: thân, cánh bốn hướng, nhụy
       const fx=x+4+random()*6,fy=y-2,petal=['#f6f1e4','#f2d36f','#e8a9c0','#b9a8ea'][Math.floor(random()*4)];
       pixel(ctx,fx,fy,1,4,'#2f5a42');
       pixel(ctx,fx-1,fy-2,3,1,petal);pixel(ctx,fx,fy-3,1,3,petal);
       pixel(ctx,fx,fy-2,1,1,'#f3c64c');
     }
-    if(n%13===0) {       // đá nhỏ nằm trong cỏ
+    if(n%(dry?6:13)===0) {       // đá nhỏ nằm trong cỏ
       ellipse(ctx,'#2a493a66',x+8,y+3,4.5,1.6);
-      ellipse(ctx,'#7d8a85',x+8,y+1,3.6,2.2);
-      ellipse(ctx,'#b4bfb6',x+7,y,2.2,1.2);
+      ellipse(ctx,dry?'#6f6c7a':'#7d8a85',x+8,y+1,3.6,2.2);
+      ellipse(ctx,dry?'#9893a1':'#b4bfb6',x+7,y,2.2,1.2);
     }
   }
 }
@@ -85,6 +85,7 @@ export function drawSwordPaths(ctx,land,config=swordConfig) {
   use(config);
   for(const road of roads) {
     if(road.stone || (road.surface ?? 'meadow')!==cfg.surface || !road.points.some(inside)) continue;
+    const dry=cfg.surface==='seal', gravel=dry?['#686773','#85818d','#757481']:['#9a9482','#b1ab95','#8b8878'];
     const random=randomFrom(Math.round(road.points[0][0]*13+road.points[0][1]*7));
     for(const seg of segments(road.points)) {
       const {ax,ay,dx,dy,length}=seg, ux=dx/length,uy=dy/length,nx=-uy,ny=ux;
@@ -96,15 +97,16 @@ export function drawSwordPaths(ctx,land,config=swordConfig) {
           if(random()<.5) {
             const r=1.4+random()*1.8;
             ellipse(ctx,'#4b5a4d66',px+1,py+1.3,r+.6,r*.6);
-            ellipse(ctx,['#9a9482','#b1ab95','#8b8878'][Math.floor(random()*3)],px,py,r,r*.72);
-            pixel(ctx,px-r*.4,py-r*.4,Math.max(1,r*.7),1,'#e1dcc4');
+            ellipse(ctx,gravel[Math.floor(random()*3)],px,py,r,r*.72);
+            pixel(ctx,px-r*.4,py-r*.4,Math.max(1,r*.7),1,dry?'#a6a0a9':'#e1dcc4');
           }
         }
         if(random()<.22) {   // vệt mòn sáng giữa đường
           const off=(random()-.5)*road.width*1.1;
           const px=ax+ux*t+nx*off,py=ay+uy*t+ny*off;
           if(land.marginAt(px,py)<4 || nearCourt(px,py,8) || nearPool(px,py,6) || nearBed(px,py,5)) continue;
-          pixel(ctx,px,py,2+random()*3,1,random()<.6?'#c3c8ad':'#8f9a82');
+          const w=2+random()*3,worn=random()<.6;
+          pixel(ctx,px,py,w,1,dry?(worn?'#a49eaa':'#77727c'):(worn?'#c3c8ad':'#8f9a82'));
         }
       }
     }

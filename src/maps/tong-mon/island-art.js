@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {herbIslandBeds,sealBeds,islandCompounds,islandCourts,islandPools,islandWaterAt,onIslandCourt} from './island-layout.js';
+import {herbBeds,runeLocations} from './layout.js';
 import {drawBrick,drawPondWalks} from './pond-walk-art.js';
 
 const themes={
@@ -9,8 +10,8 @@ const themes={
     edge:'#5b6849',inlay:'#38786c',light:'#fcdd7f',flower:['#f1ae67','#ffd68a','#db818a']},
   library:{mortar:'#83799f',tiles:['#b8aecb','#c9bdd5','#a89abc','#bbacd0'],rim:'#eed8a0',
     edge:'#5b5179',inlay:'#534780',light:'#dcafff',flower:['#eab1d9','#f6d2e8','#a79be2']},
-  seal:{mortar:'#64576d',tiles:['#88738e','#9e8399','#786982','#a088a0'],rim:'#e7b478',
-    edge:'#423853',inlay:'#41325f',light:'#f2a6e7',flower:['#9d84ce','#e4a3c6','#e6aa75']}
+  seal:{mortar:'#454752',tiles:['#6a6977','#76717f','#5c5b6b','#686571'],rim:'#b4a698',
+    edge:'#343441',inlay:'#484054',light:'#d0b0c2',flower:['#90839c','#aba091','#9d8883']}
 };
 
 function ring(x,y,rx,ry,count=12,angle=Math.PI/12) {
@@ -26,7 +27,7 @@ const tones={
   sword:{stone:c=>c,water:c=>c},
   herb:{stone:c=>c,water:c=>c},
   library:{stone:([r,g,b])=>[r*.92+6,g*.88+2,b*.96+22],water:([r,g,b])=>[r+22,g-24,b+30]},
-  seal:{stone:([r,g,b])=>[r*.84+14,g*.76+4,b*.86+20],water:([r,g,b])=>[r+34,g-34,b+28]}
+  seal:{stone:([r,g,b])=>[r*.61+4,g*.59+5,b*.65+16],water:([r,g,b])=>[r+13,g*.68,b*.83+8]}
 };
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
 const smoothstep=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -195,6 +196,7 @@ function swordBed(ctx,x,y,rx,ry,theme='sword') {
 
 function swordPool(ctx,{x,y,rx,ry,theme}) {
   stoneBasin(ctx,x,y,rx,ry,'water',theme);
+  if(theme==='seal') return;
   const big=rx>60?1.5:1;
   for(const [fx,fy,r0] of [[-.45,-.15,5],[.4,.3,4.5],[.05,.42,3.6],...(big>1?[[.55,-.35,4.6],[-.2,.5,4]]:[])]) {
     const r=r0*big;
@@ -244,24 +246,101 @@ export function paveRegion(ctx,left,top,w,h,edgeAt,paletteAt,tone=c=>c,warm=true
   ctx.drawImage(art,left,top);
 }
 
-/* Đảo Linh Dược: sân trước Linh Dược Các và vườn thuốc lát chung một mặt đá. */
+function terraceEdge(points) {
+  const edges=points.map(([ax,ay],i)=>{
+    const [bx,by]=points[(i+1)%points.length], dx=bx-ax,dy=by-ay;
+    return {ax,ay,by,dx,dy,inv:1/(dx*dx+dy*dy),
+      left:Math.min(ax,bx)-7,right:Math.max(ax,bx)+7,top:Math.min(ay,by)-7,bottom:Math.max(ay,by)+7};
+  });
+  return (x,y)=>{
+    let inside=false,near=49;
+    for(const {ax,ay,by,dx,dy,inv,left,right,top,bottom} of edges) {
+      if((ay>y)!==(by>y) && x<ax+dx*(y-ay)/dy) inside=!inside;
+      if(x<left || x>right || y<top || y>bottom) continue;
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)*inv));
+      near=Math.min(near,(x-ax-t*dx)**2+(y-ay-t*dy)**2);
+    }
+    return inside?Math.sqrt(near):-1;
+  };
+}
+
+function runnel(ctx,points) {
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  for(const [width,color] of [[10,'#7e7660'],[8,'#c3b994'],[5,'#3f6359'],[2,'#74988b']]) {
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    for(const point of points.slice(1)) ctx.lineTo(...point);
+    ctx.lineWidth=width;
+    ctx.strokeStyle=color;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawHerbIrrigation(ctx,garden,court,pond) {
+  const {x:gx,y:gy,h}=garden, {x,y}=court;
+  const drainX=x-86,drainY=y+52,branchX=gx+12;
+  const westBeds=herbBeds.filter(({x})=>x<garden.axis);
+  runnel(ctx,[[drainX,drainY+5],[x-70,y+42],[x-11,y+41],[x+76,y+41],[branchX,y+49],[branchX,gy+h-18]]);
+  runnel(ctx,[[branchX,y+49],[branchX,gy+22]]);
+  for(const bed of westBeds) {
+    runnel(ctx,[[branchX,bed.y],[bed.x-bed.w/2+2,bed.y]]);
+    pixel(ctx,branchX-2,bed.y-1,5,2,'#abc1ac');
+  }
+
+  // Flush crossing stones carry the aisle over the shallow channels.
+  for(const crossing of [x-2,x+63]) {
+    pixel(ctx,crossing-8,y+35,17,13,'#756f59');
+    pixel(ctx,crossing-7,y+35,15,11,'#c2b795');
+    pixel(ctx,crossing-7,y+35,15,1,'#e1d1a4');
+    pixel(ctx,crossing-1,y+36,1,9,'#9b9075');
+  }
+  for(let i=1;i<westBeds.length;i++) {
+    const py=(westBeds[i-1].y+westBeds[i].y)/2;
+    pixel(ctx,branchX-6,py-7,12,13,'#766d55');
+    pixel(ctx,branchX-6,py-7,12,11,'#b3a685');
+    pixel(ctx,branchX-5,py-7,10,1,'#e1d1a4');
+  }
+  for(const py of [gy+23,gy+h-18]){
+    pixel(ctx,branchX-7,py-4,14,9,'#a69a7c');
+    pixel(ctx,branchX-5,py-2,10,5,'#514f43');
+    for(let x=branchX-4;x<branchX+5;x+=3) pixel(ctx,x,py-2,1,5,'#9a947d');
+  }
+
+  const collar=(px,py)=>{
+    polygon(ctx,'#5f604f',[[px-14,py-3],[px+13,py-3],[px+11,py+7],[px-12,py+7]]);
+    polygon(ctx,'#2d5a52',[[px-8,py-1],[px+7,py-1],[px+9,py+8],[px-9,py+8]]);
+    pixel(ctx,px-14,py-4,28,3,'#cec4a1');
+    pixel(ctx,px-12,py+1,4,6,'#a39779');
+    pixel(ctx,px+8,py+1,5,6,'#a39779');
+    pixel(ctx,px-4,py+5,7,1,'#8abbab');
+  };
+  collar(drainX,drainY+1);
+  collar(pond.x+32,pond.y-50);
+}
+
+/* Linh Dược shares one terrace outline and paving grid across the hall and crop beds. */
 export function drawHerbIsland(ctx,garden) {
   for(const [bx,by,brx,bry] of herbIslandBeds) swordBed(ctx,bx,by,brx,bry,'herb');
-  for(const water of islandPools.filter(water=>water.theme==='herb')) swordPool(ctx,water);
-  const {x,y,rx,ry}=islandCourts.herb, SX=rx+6, SY=ry+6;
-  const {x:gx,y:gy,w:gw,h:gh,axis}=garden, ch=13;
-  const courtEdge=(px,py)=>{const dx=px-x,dy=py-y,N=Math.hypot(dx/SX,dy/SY);return N>1?-1:Math.hypot(dx,dy)*(1/N-1);};
-  const gardenEdge=(px,py)=>{
-    if(px<gx||px>gx+gw||py<gy||py>gy+gh) return -1;
-    const a=Math.min(px-gx,gx+gw-px), b=Math.min(py-gy,gy+gh-py), c=(a+b-ch)/Math.SQRT2;
-    return c<0?-1:Math.min(a,b,c);
-  };
-  const left=Math.floor(x-SX-2), top=Math.floor(Math.min(y-SY,gy)-2), right=Math.ceil(gx+gw+2), bottom=Math.ceil(Math.max(y+SY,gy+gh)+2);
-  ctx.save();ctx.fillStyle='#3a4a2c44';
-  ctx.beginPath();ctx.ellipse(x+2,y+6,SX+2,SY+2,0,0,Math.PI*2);ctx.rect(gx+2,gy+6,gw+2,gh+2);ctx.fill();ctx.restore();
+  const pond=islandPools.find(water=>water.theme==='herb');
+  swordPool(ctx,pond);
+  const court=islandCourts.herb, {x,y,rx,ry}=court;
+  const {x:gx,y:gy,w:gw,h:gh,axis}=garden;
+  const apron=[
+    [x-132,y-10],[x-112,y-38],[x-76,y-55],[x-38,y-64],[x+15,y-67],
+    [x+62,y-62],[x+93,y-49],[gx+18,gy],[gx+gw-13,gy],[gx+gw,gy+13],
+    [gx+gw,gy+gh-13],[gx+gw-13,gy+gh],[gx+13,gy+gh],[gx,gy+gh-13],
+    [gx,y+77],[gx-15,y+64],[x+39,y+65],[x-22,y+66],[x-72,y+60],
+    [x-111,y+41],[x-132,y+13]
+  ];
+  const left=x-134,top=y-69,right=gx+gw+2,bottom=gy+gh+2;
+  polygon(ctx,'#3a4a2c55',apron.map(([px,py])=>[px+2,py+5]));
   const base=rgb(herbStone), lane=rgb(herbAxisStone);
-  paveRegion(ctx,left,top,right-left,bottom-top,(px,py)=>Math.max(courtEdge(px,py),gardenEdge(px,py)),
+  paveRegion(ctx,left,top,right-left,bottom-top,terraceEdge(apron),
     (px,py)=>Math.abs(px-axis)<24 && py>gy+6?lane:base);
+  drawHerbIrrigation(ctx,garden,court,pond);
   mosaic(ctx,x,y,rx,ry,'herb',true,false);
 }
 
@@ -283,9 +362,45 @@ export function drawHerbStream(ctx,stream,segments) {
   stoneBasin(ctx,stream[0][0],stream[0][1]+2,16,9,'water','herb');
 }
 
-/* Đảo Trấn Uyên: sân bát giác lát chung một lưới gạch, bó vỉa đá, bồn hoa và hồ cùng chất đá. */
+function sealRubble(ctx,x,y,rx,ry) {
+  const random=randomFrom(x*17+y*41);
+  const patch=ring(x,y,rx+9,ry+7,24).map(([px,py])=>{
+    const erosion=.81+random()*.29;
+    return [x+(px-x)*erosion,y+(py-y)*erosion];
+  });
+  polygon(ctx,'#3e3e5044',patch.map(([px,py])=>[px+2,py+4]));
+  polygon(ctx,'#666473',patch);
+  for(let i=0;i<92;i++){
+    const a=random()*Math.PI*2,r=Math.sqrt(random());
+    const px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*(ry+4)*r;
+    const w=1+random()*4;
+    pixel(ctx,px,py,w,1,['#494958','#72717b','#8a838b','#625e6b'][i%4]);
+  }
+  const broken=[];
+  for(let i=0;i<10;i++){
+    const a=random()*Math.PI*2,r=Math.sqrt(random())*.81;
+    broken.push([x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r, i<4?11+random()*5:4+random()*6]);
+  }
+  for(const [px,py,w] of broken.sort((a,b)=>a[1]-b[1])) {
+    const h=4+random()*6;
+    ellipse(ctx,'#30344266',px+1,py+1,w+2,3);
+    polygon(ctx,'#454654',[[px-w,py],[px-w*.7,py-h*.7],[px-2,py-h],[px+w*.63,py-h*.76],[px+w,py-1],[px+w*.57,py+2],[px-w*.65,py+2]]);
+    polygon(ctx,'#85808d',[[px-w*.76,py-2],[px-w*.64,py-h*.68],[px-2,py-h],[px+w*.56,py-h*.73],[px+w*.12,py-h*.4],[px-4,py-h*.42]]);
+    detailLine(ctx,px-3,py-h*.36,px+2,py-1,'#686777');
+  }
+  for(let i=0;i<9;i++){
+    const a=random()*Math.PI*2,r=.6+random()*.32;
+    const px=x+Math.cos(a)*rx*r,py=y+Math.sin(a)*ry*r;
+    const h=3+random()*5;
+    detailLine(ctx,px,py,px-2,py-h,'#777866');
+    detailLine(ctx,px,py,px+3,py-h+1,'#888674');
+    pixel(ctx,px-2,py-h,1,1,'#a49a83');
+  }
+}
+
+/* The Trấn Uyên court uses exposed basalt, eroded margins and faded ritual markings. */
 export function drawSealIsland(ctx) {
-  for(const [bx,by,brx,bry] of sealBeds) swordBed(ctx,bx,by,brx,bry,'seal');
+  for(const [bx,by,brx,bry] of sealBeds) sealRubble(ctx,bx,by,brx,bry);
   for(const water of islandPools.filter(water=>water.theme==='seal')) swordPool(ctx,water);
   const {x,y,rx,ry}=islandCourts.seal, pts=ring(x,y,rx,ry,8);
   const edges=pts.map((p,i)=>{const q=pts[(i+1)%pts.length],dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy);return [p,dx/L,dy/L];});
@@ -294,9 +409,27 @@ export function drawSealIsland(ctx) {
   ctx.save();ctx.fillStyle='#1a122a66';ctx.beginPath();pts.forEach(([a,b],i)=>i?ctx.lineTo(a+2,b+6):ctx.moveTo(a+2,b+6));ctx.fill();ctx.restore();
   const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
   const left=Math.floor(Math.min(...xs))-2, top=Math.floor(Math.min(...ys))-2;
+  const slate=rgb(themes.seal.tiles);
   paveRegion(ctx,left,top,Math.ceil(Math.max(...xs))-left+3,Math.ceil(Math.max(...ys))-top+3,edgeAt,
-    ()=>rgb(themes.sword.tiles),tones.seal.stone,false);
+    ()=>slate,([r,g,b])=>[r*.79+8,g*.76+9,b*.85+9],false);
+  const random=randomFrom(84413);
+  for(let i=0;i<76;i++){
+    const px=x+(random()-.5)*rx*2,py=y+(random()-.5)*ry*2;
+    if(edgeAt(px,py)<6) continue;
+    const w=2+random()*7;
+    if(i%5===0) {
+      detailLine(ctx,px,py,px+w,py+3,'#41424f');
+      detailLine(ctx,px+w,py+3,px+w+3,py+7,'#41424f');
+    } else {
+      pixel(ctx,px,py,w,1,i%3===0?'#aaa7a72e':'#36374650');
+    }
+  }
   mosaic(ctx,x,y,rx,ry,'seal',true,false);
+  for(const [px,py] of runeLocations) {
+    ellipse(ctx,'#353341',px,py+1,22,7);
+    ellipse(ctx,'#a29a9d',px,py,19,5);
+    ellipse(ctx,'#545361',px,py,17,4);
+  }
 }
 
 function mosaic(ctx,x,y,rx,ry,theme,emblem=true,face=true) {
@@ -585,6 +718,8 @@ export function drawPoolMonument(ctx,{x,y,theme}) {
     }
     polygon(ctx,light,[[x,top-8],[x+5,top],[x,top+8],[x-5,top]]);
   } else {
+    polygon(ctx,'#41424f',[[x-9,y-2],[x-6,top+9],[x+7,top+9],[x+12,y-2]]);
+    detailLine(ctx,x-5,top+12,x-7,y-4,'#82808b',2);
     polygon(ctx,edge,[[x-17,top+10],[x-20,top-6],[x-4,top-24],[x+12,top-16],
       [x+19,top+2],[x+6,top+14]]);
     polygon(ctx,tiles[0],[[x-17,top+9],[x-20,top-6],[x-4,top-24],[x+6,top-8],[x+1,top+12]]);

@@ -56,7 +56,8 @@ function flags(ctx,x,y,w,h,colors,seed,course=21) {
   for(let row=Math.floor(y/course);row*course<y+h;row++) {
     const top=row*course, off=(row&1)*span/2;
     for(let col=Math.floor((x-off)/span);col*span+off<x+w;col++) {
-      const l=Math.max(x,col*span+off), r=Math.min(x+w,col*span+off+span-1);
+      const start=col*span+off;
+      const l=Math.max(x,start), r=Math.min(x+w,start+span-1);
       const t=Math.max(y,top), b=Math.min(y+h,top+course-1);
       const width=r-l, depth=b-t;
       if(width<2 || depth<2) continue;
@@ -64,12 +65,21 @@ function flags(ctx,x,y,w,h,colors,seed,course=21) {
       pixel(ctx,l,t,width,depth,colors[Math.floor(k*colors.length)]);
       if(t===top) pixel(ctx,l,t,width,1,'#f1efdd73');
       pixel(ctx,l+width-2,t+1,2,depth-1,'#59616646');
-      const fx=l+Math.floor(hash(col+7,row)*width), fy=t+Math.floor(hash(col,row+5)*depth);
-      pixel(ctx,fx,fy,Math.min(5,r-fx),1,'#7a807b52');
-      if(row%3===0 && width>25 && depth>8 && hash(col*3,row*7)<.22) {
-        const ex=l+6+Math.floor(hash(col,row*3)*(width-12)),ey=t+3;
-        detailLine(ctx,ex-4,ey,ex-1,ey+3,'#7c847f65');
-        pixel(ctx,ex-1,ey+4,3,1,'#dad9c06b');
+      if(b===top+course-1) pixel(ctx,l,b-1,width,1,'#59666634');
+      for(let i=0;i<3;i++){
+        const fx=start+4+Math.floor(hash(col+11+i*37,row+3)*(span-10));
+        const fy=top+2+Math.floor(hash(col-7,row+i*13)*(course-5));
+        const grain=2+Math.floor(hash(col+31,row-i*17)*5);
+        if(fx<l || fx>=r || fy<t || fy>=b) continue;
+        pixel(ctx,fx,fy,Math.min(grain,r-fx),1,i%2?'#e1e1ca60':'#76807b46');
+        if(k<.24 && fy+2<b && fx+2<r) pixel(ctx,fx+1,fy+1,2,1,'#68797430');
+      }
+      if(course>=12 && hash(col*3,row*7)<.15) {
+        const ex=start+8+Math.floor(hash(col,row*3)*(span-17)),ey=top+3;
+        if(ex-4>=l && ex+2<r && ey>=t && ey+5<b) {
+          detailLine(ctx,ex-4,ey,ex-1,ey+3,'#7c847f65');
+          pixel(ctx,ex-1,ey+4,3,1,'#dad9c06b');
+        }
       }
     }
   }
@@ -246,22 +256,59 @@ function planter(ctx,{x,y}) {
 }
 
 function foundation(ctx,{x,y,w,h}) {
-  pixel(ctx,x+3,y+5,w,h,'#4457646b');
+  const foot=y+h;
+  const shade=ctx.createLinearGradient(0,foot-3,0,foot+11);
+  shade.addColorStop(0,'#293c48a0');
+  shade.addColorStop(.38,'#384f5a77');
+  shade.addColorStop(1,'#43586000');
+  polygon(ctx,shade,[[x-2,foot-3],[x+w+3,foot-3],[x+w+10,foot+6],[x+w+4,foot+11],
+    [x+3,foot+11],[x-4,foot+6]]);
   flags(ctx,x,y,w,h,pale,x*7+y*31,12);
   pixel(ctx,x,y,w,2,'#dae0d2');
-  pixel(ctx,x,y+h-3,w,3,'#748792');
-  for(let i=8;i<w-6;i+=15) pixel(ctx,x+i,y+h-3,1,3,'#596e7a');
+  pixel(ctx,x,foot-4,w,3,'#85918e');
+  pixel(ctx,x+1,foot-1,w-2,1,'#4d6470');
+  for(let i=8;i<w-6;i+=15) {
+    pixel(ctx,x+i,foot-4,1,3,'#5e7378');
+    if(hash(x+i,y)<.46) {
+      pixel(ctx,x+i+1,foot-5,3,1,'#b1baab9e');
+      pixel(ctx,x+i+4,foot-2,2,2,'#667d703f');
+    }
+  }
+}
+
+function hallLanding(ctx) {
+  const x=courtAxis;
+  const outline=[[x-95,546],[x+95,546],[x+81,573],[x-81,573]];
+  const shade=ctx.createLinearGradient(0,569,0,586);
+  shade.addColorStop(0,'#3148507a');
+  shade.addColorStop(1,'#31485000');
+  polygon(ctx,shade,[[x-85,569],[x+85,569],[x+82,581],[x-79,586],[x-86,583]]);
+  polygon(ctx,'#657981',outline);
+  ctx.save();
+  ctx.beginPath();
+  for(const p of [[x-92,546],[x+92,546],[x+78,571],[x-78,571]]) ctx.lineTo(...p);
+  ctx.closePath();
+  ctx.clip();
+  flags(ctx,x-94,546,188,26,slate,0,13);
+  const contact=ctx.createLinearGradient(0,548,0,562);
+  contact.addColorStop(0,'#374a58a3');
+  contact.addColorStop(1,'#374a5800');
+  pixel(ctx,x-95,546,190,17,contact);
+  ctx.restore();
+  detailLine(ctx,x-78,571,x+78,571,'#d0d3c17f');
 }
 
 export function drawGallery(ctx,{x,y,w,h}) {
   pixel(ctx,x+7,y+4,w,h,'#273a454f');
   for(const base of galleryPosts({x,y,w,h})) {
     const left=base.x, foot=base.y+base.h;
+    ellipse(ctx,'#253f4b60',left+base.w/2+2,foot,10,3);
     pixel(ctx,left+2,y+15,6,foot-y-15,'#65483e');
     pixel(ctx,left+2,y+17,2,foot-y-18,'#a87459');
     pixel(ctx,left+1,y+39,8,3,'#98765b');
     pixel(ctx,left,base.y,base.w,base.h,'#839594');
     pixel(ctx,left,base.y,base.w,2,'#c1c6b5');
+    pixel(ctx,left+1,foot-1,base.w-2,1,'#536e75');
   }
   polygon(ctx,'#263a48',[[x-10,y+7],[x-4,y+4],[x+7,y-18],[x+w-7,y-18],
     [x+w+4,y+4],[x+w+10,y+7],[x+w+4,y+16],[x-4,y+16]]);
@@ -325,9 +372,7 @@ export function drawPlaza(ctx) {
   avenue(ctx,courtAxis-80,795,160,335,pale);
   avenue(ctx,courtAxis-80,555,160,248);
   foundation(ctx,hallFoundation);
-  polygon(ctx,'#6b7b80',[[courtAxis-95,546],[courtAxis+95,546],[courtAxis+81,573],[courtAxis-81,573]]);
-  polygon(ctx,'#b3b9ad',[[courtAxis-92,546],[courtAxis+92,546],[courtAxis+78,570],[courtAxis-78,570]]);
-  for(const [y,w] of [[553,88],[563,83],[570,78]]) detailLine(ctx,courtAxis-w,y,courtAxis+w,y,'#7e8d8b');
+  hallLanding(ctx);
   for(const garden of gardens) pondGarden(ctx,garden);
   for(const tree of gardenTrees) planter(ctx,tree);
   for(const footing of bellFootings) foundation(ctx,footing);

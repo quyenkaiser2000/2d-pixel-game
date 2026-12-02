@@ -8,7 +8,7 @@ import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonBasin,moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
-import {drawFootCourt,drawMountainLandings} from './mountain-art.js';
+import {drawFootCourt,drawHallCliffFoot,drawMountainLandings} from './mountain-art.js';
 import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
 
 export const tileSize=256;
@@ -17,11 +17,11 @@ const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
 const groundColors=[
   [113,144,93],[160,170,139],[98,147,146],
-  [130,154,94],[147,125,166],[113,91,139],[150,171,185]
+  [130,154,94],[147,125,166],[99,94,116],[150,171,185]
 ];
 const cliffColors=[
   [96,105,97],[107,123,128],[82,112,113],
-  [101,126,80],[116,96,146],[83,68,114],[97,124,155]
+  [101,126,80],[116,96,146],[75,71,93],[97,124,155]
 ];
 const cliffDepths=[12,28,48,73,106,155,224,300];
 const cliffMist=[0,.03,.12,.24,.41,.57,.73,.86];
@@ -88,7 +88,7 @@ const palette=['#b8afa1','#c9beac','#aaa092','#bcb0a0'];
 const paths=roads.map(road=>({...road,line:segments(road.points)}));
 const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
-  herb:['#8c916d','#b0ad84'], library:['#796c8c','#ad9db6'], seal:['#705f79','#9a879c']
+  herb:['#8c916d','#b0ad84'], library:['#796c8c','#ad9db6'], seal:['#686570','#958a99']
 };
 
 export function createTerrainOverview(land) {
@@ -229,6 +229,15 @@ function drawStaircase(ctx,stair) {
   const stones=trim.stones ?? (moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
     ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
+  const precinct=!stone && !moon;
+  if(precinct){
+    const contact=ctx.createLinearGradient(0,bottom-3,0,bottom+12);
+    contact.addColorStop(0,'#35464fa0');
+    contact.addColorStop(.35,'#3b4d5168');
+    contact.addColorStop(1,'#3b4d5100');
+    polygon(ctx,contact,[[left-10,bottom-3],[right+10,bottom-3],
+      [right+14,bottom+8],[right+7,bottom+12],[left-6,bottom+12],[left-13,bottom+7]]);
+  }
   pixel(ctx,left-12,top+1,width+26,length+2,'#32484575');
   for(let row=0;row<rows;row++) {
     const y=top+Math.round(row*pitch);
@@ -248,6 +257,16 @@ function drawStaircase(ctx,stair) {
     for(let fleck=0;fleck<12;fleck++) {
       const px=left+4+random()*(width-13), py=y+2+random()*(run-9);
       pixel(ctx,px,py,2+random()*4,1,fleck%2?'#d1cfb57a':'#637b725e');
+    }
+    if(precinct){
+      // Short exposed chips break the nosing without breaking the tread.
+      for(let chip=0;chip<3;chip++){
+        const px=left+7+((row*43+chip*53+13)%(width-15));
+        pixel(ctx,px,nose-1,3+((row+chip)%4),1,'#feeed36a');
+        pixel(ctx,px+2,nose,2,1,'#6f69614d');
+      }
+      pixel(ctx,left,y+1,4,Math.max(1,run-3),'#384c5146');
+      pixel(ctx,right-4,y+1,4,Math.max(1,run-3),'#384c5157');
     }
     if(worn && row%4===1) {
       const side=row%8===1?left:right-14;
@@ -403,7 +422,8 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
     drawRoads(ctx,left,top,w,h);
     for(const bridge of crossings) drawBridgePaths(ctx,bridge,trailColors);
     const {x:cliffX,y:cliffY,w:cliffW,h:cliffH}=hallCliff;
-    if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW && left+w>cliffX) {
+    if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW+19 && left+w>cliffX-19) {
+      drawHallCliffFoot(ctx,hallCliff);
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(cliffImage,cliffX,cliffY,cliffW,cliffH);
     }
@@ -520,9 +540,9 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.max(0,Math.floor(y/tileSize));
     const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
     const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
-    const bounds=[x0,y0,x1,y1].join(',');
-    const left=x0*tileSize,top=y0*tileSize;
-    if(visible?.bounds!==bounds) {
+    // Keep the current composite while it still covers the camera.
+    if(!visible || x0<visible.x0 || y0<visible.y0 || x1>visible.x1 || y1>visible.y1) {
+      const left=x0*tileSize,top=y0*tileSize;
       const image=canvas(Math.min(mapWidth,(x1+1)*tileSize)-left,Math.min(mapHeight,(y1+1)*tileSize)-top);
       image.dataset.map='tong-mon';
       const target=image.getContext('2d');
@@ -534,11 +554,14 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
           target.drawImage(tile,cx*tileSize-left,cy*tileSize-top);
         }
       }
-      visible={image,bounds};
+      visible={image,x0,y0,x1,y1,left,top};
     }
+    const left=Math.floor(x),top=Math.floor(y);
+    const width=Math.min(mapWidth,Math.ceil(x+w))-left;
+    const height=Math.min(mapHeight,Math.ceil(y+h))-top;
     ctx.save();
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(visible.image,x-left,y-top,w,h,x,y,w,h);
+    ctx.drawImage(visible.image,left-visible.left,top-visible.top,width,height,left,top,width,height);
     ctx.restore();
     warm(x0,y0,x1,y1);
   }

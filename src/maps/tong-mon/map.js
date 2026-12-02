@@ -5,14 +5,13 @@ import {coniferArt} from '../scenery-conifers.js';
 import {buildingSprite,createRockSprite,drawBanner,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney} from './activities.js';
-import {atBridgeGate} from './bridges.js';
 import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
   islandWaterAt,nearIslandWalk,onIslandCourt} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt} from './moon-layout.js';
 import {drawAstrolabe,drawMoonLight} from './moon-art.js';
-import {bridges, guides, herbs, mapHeight, mapWidth, runeLocations,
-  signs, sites, spawn, stairAt, stairs, trainingLocations,tangShift,createLand} from './layout.js';
+import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,runeLocations,
+  signs,sites,spawn,stairAt,stairPitch,stairs,trainingLocations,tangShift} from './layout.js';
 import {createTerrainPainter,terrainNoise} from './terrain.js';
 import {drawBrazier,drawGallery,drawPlazaPillar,drawRitualRipples,drawRitualTablet,plazaPillars} from './plaza-art.js';
 import {braziers,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
@@ -29,10 +28,6 @@ const rockPalettes=[
   ['#526d72','#779397','#a7b6af'],['#59765b','#829878','#aabb95'],
   ['#706a83','#9692a6','#b7afbc'],['#5d526a','#80718c','#a890a7']
 ];
-
-const gateBlocks=[
-  ['shortcut',.52],['eastern',.34],['east-loop',.47]
-].map(([id,fraction])=>atBridgeGate(bridges.find(bridge=>bridge.id===id),fraction));
 
 function lampPairs(x,y,gap) {
   return [-gap,gap].map(dx=>({type:'lamp',x:x+dx,y}));
@@ -54,6 +49,7 @@ function spawnObjects(land,atlases) {
   })));
   const objects=sites.map(site=>({...site,...buildingSprite(site,atlases)}));
   const cultivated=(x,y)=>Math.hypot(x-moonIslet.x,y-moonIslet.y)<111 || terraces.some(terrace=>insideCourt(x,y,terrace,36)) ||
+    insideCourt(x,y,herbGarden,18) ||
     onIslandCourt(x,y,36) || islandWaterAt(x,y,24) || behindIslandHall(x,y) ||
     (x>605 && x<978 && y>735 && y<1034) || (x>479 && x<1053 && y>1415 && y<1695) ||
     (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2670 && x<3020 && y>1195 && y<1463) ||
@@ -106,7 +102,8 @@ function spawnObjects(land,atlases) {
     [1700,1957,48],[1700,1826,63],[1700,1670,63],[1700,1514,63],
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
     [courtAxis,665,108],
-    [785,975,105],[785,799,147],[610,1474,60],[3330,549,139],[3330,677,91],
+    [785,975,105],[785,799,147],[610,1474,60],[herbGarden.axis,1471,166],[herbGarden.axis,1736,166],
+    [3330,549,139],[3330,677,91],
     [2845,1288,106],[2845,1402,99]
   ]) objects.push(...lampPairs(x,y,gap));
   for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[677,953],[893,953],[2705,1376],[2985,1376]]) {
@@ -127,40 +124,15 @@ function spawnObjects(land,atlases) {
   return objects;
 }
 
-function drawGateBlock(ctx,gate) {
-  if(gate.id==='shortcut') {
-    const {x,y,w}=gate;
-    const top=y-w/2+4, bottom=y+w/2-4;
-    for(const end of [top,bottom]) {
-      pixel(ctx,x-6,end-3,12,6,'#546d7c');
-      pixel(ctx,x-4,end-14,8,13,'#778e98');
-      pixel(ctx,x-5,end-16,10,3,'#c9d5ce');
-    }
-    pixel(ctx,x-2,top-11,4,bottom-top+3,'#354a58');
-    pixel(ctx,x-2,top-10,1,bottom-top,'#a9bbc0');
-    pixel(ctx,x-4,y-12,8,8,'#927d51');
-    pixel(ctx,x-2,y-11,4,4,'#d4bd81');
-    return;
-  }
-  ctx.save();
-  ctx.translate(gate.x,gate.y);
-  ctx.rotate(Math.atan2(gate.ty,gate.tx)+Math.PI/2);
-  const w=gate.w;
-  pixel(ctx,-w/2,-3,w,7,'#4d4a40');
-  pixel(ctx,-w/2,-4,w,2,'#b29f76');
-  for(const x of [-w/2,w/2-2]) {
-    pixel(ctx,x,-12,3,16,'#5c4c3d');
-    pixel(ctx,x-1,-12,5,2,'#d3b984');
-  }
-  ctx.restore();
-}
-
 export function createMap(ctx,atlases) {
   const cliffImage=atlases?.sectHallMountain;
   const land=createLand(), painter=createTerrainPainter(land,cliffImage);
   const state={herbs:new Set()};
   const objects=spawnObjects(land,atlases).filter(({type,x,y})=>{
     if(type!=='rock' && type!=='tree') return true;
+    if(insideCourt(x,y,herbGarden,18)) return false;
+    if(y>herbGarden.y+herbGarden.h && y<herbGarden.y+herbGarden.h+57 &&
+      Math.abs(x-herbGarden.axis)<39) return false;
     if(land.nearBridge(x,y)) return false;
     if(islandWaterAt(x,y,11) || onIslandCourt(x,y,16) || behindIslandHall(x,y) || nearIslandWalk(x,y)) return false;
     if(type==='rock' && terraces.some(terrace=>insideCourt(x,y,terrace))) return false;
@@ -179,10 +151,6 @@ export function createMap(ctx,atlases) {
   const walls=sites.filter(site=>site.style!=='citadel' && !site.compound && (site.type==='hall' || site.type==='tower'));
   const [mountainStair]=stairs;
 
-  function closed(gate) {
-    return !(gate.id==='shortcut'?state.library:state.access);
-  }
-
   function canWalk(x,y) {
     if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
     if(y>1381 && y<1882 && x>1340 && x<1880 && !stairAt(x,y)) return false;
@@ -191,16 +159,11 @@ export function createMap(ctx,atlases) {
       if(side>=0 && side<10) return false;
     }
     if(land.bridgeRailAt(x,y) || (land.marginAt(x,y)<5 && !land.bridgeAt(x,y))) return false;
+    if(herbBedAt(x,y,4)) return false;
     if(inRitualWater(x,y) || hitsArenaEdge(x,y) || hitsPavilionBase(x,y) ||
         plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
     if(gardens.some(({x:left,y:top,w,h})=>
       ((x-left-w/2)/(w/2-5))**2+((y-top-h/2)/(h/2-5))**2<1)) return false;
-    for(const gate of gateBlocks) {
-      if(!closed(gate)) continue;
-      const dx=x-gate.x,dy=y-gate.y;
-      if(Math.abs(dx*gate.tx+dy*gate.ty)<8 &&
-          Math.abs(-dx*gate.ty+dy*gate.tx)<gate.w/2+8) return false;
-    }
     if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) ||
       islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
     return !walls.some(site=>Math.abs(x-site.x)<site.width*.34 && y<site.y-5 && y>site.y-site.width*.19);
@@ -273,7 +236,10 @@ export function createMap(ctx,atlases) {
       const atHall=central*clamp((777-hero.y)/130,0,1);
       const atIsland=Math.max(...Object.values(islandCourts).map(court=>clamp(1-Math.max(0,
         Math.hypot(hero.x-court.x,hero.y-court.y)-100)/260,0,1)));
-      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29),
+      const gardenCenterY=herbGarden.y+herbGarden.h/2;
+      const atGarden=clamp(1-Math.max(0,Math.abs(hero.x-herbGarden.axis)-100)/130,0,1)*
+        clamp(1-Math.max(0,Math.abs(hero.y-gardenCenterY)-100)/110,0,1);
+      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18),
         lookAhead:32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46};
     }
     const opening=framing(), initialW=viewWidth/opening.zoom, initialH=viewHeight/opening.zoom;
@@ -288,7 +254,7 @@ export function createMap(ctx,atlases) {
       if(hero.stride && movementY && !effects.reducedEffects.matches) {
         const stair=stairAt(hero.x,hero.y);
         if(stair) {
-          const phase=((stair.bottom-hero.y)/stair.run)%1;
+          const phase=((stair.bottom-hero.y)/stairPitch(stair))%1;
           // The lower edge of each tread is the riser, so the lift peaks near it.
           const contact=clamp(phase/(movementY<0?.62:.45),0,1);
           lift=(movementY<0?4.8:2.5)*Math.sin(Math.PI*contact);
@@ -327,8 +293,6 @@ export function createMap(ctx,atlases) {
       effects.drawExposedGround(cx,cy,width,height);
       effects.drawWaterRipples();
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
-      for(const gate of gateBlocks) if(closed(gate) && gate.x>=cx-42 && gate.x<=cx+width+42 &&
-          gate.y>=cy-10 && gate.y<=cy+height+10) drawGateBlock(ctx,gate);
       for(const foot of feet) {
         foot.age+=dt;
         if(foot.age<5) {

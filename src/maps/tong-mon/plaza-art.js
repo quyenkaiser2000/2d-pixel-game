@@ -2,6 +2,7 @@ import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixe
 import {bellFootings, bridgesToRitual, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
   gardens, gardenTrees, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt,
   ring, ritual, ritualBridgeRails, skywalk, upperCourt} from './plaza-layout.js';
+import {drawPondWalks} from './pond-walk-art.js';
 
 const pale=['#b9bdba','#bec3bd','#c4c7bd','#b4b9b7','#c9cabf'];
 const slate=['#969fa3','#a0a9a9','#9da5a5','#a4abac','#a5aca9'];
@@ -44,12 +45,6 @@ function avenue(ctx,x,y,w,h,colors=sand) {
   for(const side of [x+8,x+w-10]) {
     pixel(ctx,side,y+5,2,h-9,brass);
   }
-}
-
-function landing(ctx,{x,y,w,h}) {
-  flags(ctx,x,y,w,h,pale,x+y*19,14);
-  frame(ctx,x,y,w,h,'#858d8d');
-  pixel(ctx,x+2,y+2,w-4,1,'#e0dcc7');
 }
 
 function skywalkTerrace(ctx) {
@@ -184,17 +179,10 @@ function ritualCourt(ctx) {
     pixel(ctx,x+Math.cos(a)*(rx-9)*r,y+7+Math.sin(a)*(ry-12)*r,3+random()*9,1,
       i%3===0?'#abd6c983':'#77a9a7a0');
   }
-  for(const bridge of bridgesToRitual) {
-    const {x:left,y:top,w,h}=bridge;
-    pixel(ctx,left+2,top+3,w,h,'#28465591');
-    landing(ctx,bridge);
-    if(w>h) {
-      pixel(ctx,left+7,top+h-6,w-14,1,'#9e976f');
-    } else {
-      pixel(ctx,left+5,top+4,1,h-8,'#b1a381');
-      pixel(ctx,left+w-6,top+4,1,h-8,'#b1a381');
-    }
-  }
+  ellipse(ctx,'#4159619e',x+3,y+10,deckX+5,deckY+2);
+  ellipse(ctx,'#7b8b89',x,y+6,deckX,deckY);
+  stoneMedallion(ctx,x,y,deckX,deckY);
+  drawPondWalks(ctx,ritual,bridgesToRitual,{floor:'#bec3b9',trim:'#d4c7a2',joint:'#879494'});
   for(const {x:left,y:top,w,h} of ritualBridgeRails) {
     pixel(ctx,left,top,w,h,'#7c8d8e');
     if(w>h) {
@@ -205,17 +193,7 @@ function ritualCourt(ctx) {
       for(let i=7;i<h;i+=11) pixel(ctx,left+1,top+i,w-1,1,'#5d7279');
     }
   }
-  ellipse(ctx,'#4159619e',x+3,y+10,deckX+5,deckY+2);
-  ellipse(ctx,'#7b8b89',x,y+6,deckX,deckY);
-  stoneMedallion(ctx,x,y,deckX,deckY);
-  for(const side of [-1,1]) {
-    const fy=y+side*(deckY-2);
-    pixel(ctx,x-29,fy-3,58,6,'#9aa8a7');
-    pixel(ctx,x-29,fy-3,58,1,'#d1d6c7');
-    const fx=x+side*(deckX-3);
-    pixel(ctx,fx-3,y-17,7,34,'#9aa8a7');
-    pixel(ctx,fx-3,y-17,1,34,'#d1d6c7');
-  }
+
 }
 
 function arena(ctx) {

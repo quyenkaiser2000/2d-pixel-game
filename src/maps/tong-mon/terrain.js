@@ -1,8 +1,8 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {herbBeds,mapHeight,mapWidth,roads,segments,stairs} from './layout.js';
+import {herbBeds,herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawHerb} from './art.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
-import {drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
+import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
@@ -173,15 +173,19 @@ const islandStairs={
     stones:['#c6b5d2','#b9a5c7','#cdbbd8','#beaacf']}
 };
 
-function drawStaircase(ctx,{x,top,bottom,width,run,worn,moon,stone}) {
+function drawStaircase(ctx,stair) {
+  const {x,top,bottom,width,worn,moon,stone}=stair;
   const left=x-width/2, right=x+width/2, length=bottom-top;
+  const pitch=stairPitch(stair), rows=Math.round(length/pitch);
   const random=randomFrom(x*9+top*13);
   const trim=islandStairs[stone] ?? (moon?moonStairTrim:stairTrim);
   const stones=trim.stones ?? (moon?['#abc1c9','#a9bac5','#b8cbd0','#9eb6c2']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
     ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
-  pixel(ctx,left-13,top+2,width+28,length+9,'#32484575');
-  for(let y=top,row=0;y<bottom;y+=run,row++) {
+  pixel(ctx,left-12,top+1,width+26,length+2,'#32484575');
+  for(let row=0;row<rows;row++) {
+    const y=top+Math.round(row*pitch);
+    const run=top+Math.round((row+1)*pitch)-y;
     const nose=y+run-6;
     pixel(ctx,left,y,width,run,stones[row%stones.length]);
     pixel(ctx,left,y,width,2,trim.treadShadow);
@@ -209,11 +213,12 @@ function drawStaircase(ctx,{x,top,bottom,width,run,worn,moon,stone}) {
     pixel(ctx,wall,top,9,length,trim.cheek);
     pixel(ctx,wall+1,top,2,length,trim.cheekLight);
     pixel(ctx,wall+8,top,2,length,trim.cheekEdge);
-    for(let y=top+run;y<bottom;y+=run*2) {
+    for(let row=1;row<rows;row+=2) {
+      const y=top+Math.round(row*pitch);
       pixel(ctx,wall,y,10,2,trim.cheekJoint);
       pixel(ctx,wall+1,y+2,7,1,trim.cheekBevel);
     }
-    pixel(ctx,wall-2,bottom-4,14,9,trim.baseShadow);
+    pixel(ctx,wall-1,bottom-4,12,6,trim.baseShadow);
     pixel(ctx,wall-2,bottom-4,14,4,trim.baseLight);
   }
 }
@@ -221,18 +226,35 @@ function drawStaircase(ctx,{x,top,bottom,width,run,worn,moon,stone}) {
 function garden(ctx,bed,seed) {
   const {x,y,w,h,kind}=bed,left=x-w/2,top=y-h/2;
   const random=randomFrom(seed);
-  pixel(ctx,left-4,top-3,w+8,h+9,'#687b5c');
-  pixel(ctx,left-3,top-4,w+6,7,'#b3bb88');
-  pixel(ctx,left,top,w,h,'#737f56');
+  const [soil,furrow,edge]=[
+    ['#627d56','#7d9c62','#bfbd92'],
+    ['#506c68','#6b8a81','#aac3a9'],
+    ['#815b4f','#a5705b','#dec39a']
+  ][kind];
+  pixel(ctx,left-4,top-3,w+8,h+9,'#6c5d49');
+  pixel(ctx,left-3,top-4,w+6,h+6,edge);
+  pixel(ctx,left,top,w,h,soil);
   for(let row=7;row<h;row+=12) {
-    pixel(ctx,left+2,top+row-4,w-4,6,row%3?'#879469':'#788458');
-    pixel(ctx,left+2,top+row-5,w-4,1,'#b3b883');
+    pixel(ctx,left+2,top+row-4,w-4,6,furrow);
+    pixel(ctx,left+2,top+row-5,w-4,1,edge+'85');
     for(let col=7;col<w-3;col+=10) drawHerb(ctx,left+col+(random()-.5)*4,top+row,kind,.47+random()*.25);
   }
   for(let col=1;col<w;col+=14) {
-    pixel(ctx,left+col,top+h-1,12,6,'#8a9774');
-    pixel(ctx,left+col,top+h-1,12,1,'#bdc69b');
+    pixel(ctx,left+col,top+h-1,12,6,'#978366');
+    pixel(ctx,left+col,top+h-1,12,1,edge);
   }
+}
+
+function drawHerbGarden(ctx) {
+  const {x,y,w,h,axis}=herbGarden;
+  ctx.save();
+  polygon(ctx,'#846b50',[[x+13,y],[x+w-13,y],[x+w,y+13],[x+w,y+h-13],
+    [x+w-13,y+h],[x+13,y+h],[x,y+h-13],[x,y+13]]);
+  ctx.clip();
+  paving(ctx,x+3,y+3,w-6,h-6,551,['#b6a584','#c0b28f','#a99e81']);
+  paving(ctx,axis-24,y,48,h,607,['#dbc89e','#cdbb96','#d5c4a1']);
+  ctx.restore();
+  herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
 }
 
 function mountainWater(ctx) {
@@ -314,9 +336,9 @@ const landmarks=[
   }),
   stamp(280,1370,840,471,ctx=>{
     mountainWater(ctx);
-    drawIslandCourt(ctx,'herb',[[434,1437,71,28],[352,1548,48,28],[430,1751,80,30],[639,1775,100,31],
-      [758,1747,53,22],[989,1584,64,30]]);
-    herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
+    drawIslandCourt(ctx,'herb',[[434,1437,71,28],[352,1548,48,28],[430,1751,80,30],[635,1775,62,30],
+      [1043,1420,49,21],[676,1670,26,48]]);
+    drawHerbGarden(ctx);
   }),
   stamp(3050,320,720,510,ctx=>{
     drawIslandCompound(ctx,'library',[[3152,443,60,35],[3373,368,76,29],[3614,551,72,39],
@@ -349,6 +371,7 @@ export function createTerrainPainter(land,cliffImage) {
     ctx.translate(-left,-top);
     scarring(ctx,left,top,w,h,land);
     drawRoads(ctx,left,top,w,h);
+    for(const bridge of crossings) drawBridgePaths(ctx,bridge,trailColors);
     const {x:cliffX,y:cliffY,w:cliffW,h:cliffH}=hallCliff;
     if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW && left+w>cliffX) {
       ctx.imageSmoothingEnabled=false;
@@ -370,7 +393,7 @@ export function createTerrainPainter(land,cliffImage) {
         moonArt=canvas(mw,mh);
         const moonCtx=moonArt.getContext('2d');
         moonCtx.translate(-mx,-my);
-        drawMoonGround(moonCtx);
+        drawMoonGround(moonCtx,land.crossings);
       }
       ctx.drawImage(moonArt,mx,my);
     }

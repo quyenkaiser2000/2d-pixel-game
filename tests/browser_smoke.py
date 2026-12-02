@@ -65,6 +65,15 @@ def tong_mon_start(page, url):
     expect(page.locator('#journey-zone')).to_have_text('Sơn môn')
     expect(page.locator('#journey-objective')).to_contain_text('leo bậc đá')
     expect(page.locator('#encounter')).to_be_hidden()
+    blocked_bridges = page.evaluate("""async url => {
+      const [{createMap},{bridges}]=await Promise.all([
+        import(new URL('src/maps/tong-mon/map.js',url)),
+        import(new URL('src/maps/tong-mon/layout.js',url))
+      ]);
+      const {canWalk}=createMap(document.createElement('canvas').getContext('2d'));
+      return bridges.filter(bridge=>bridge.stations.some(({x,y})=>!canWalk(x,y))).map(bridge=>bridge.id);
+    }""", url)
+    assert not blocked_bridges, blocked_bridges
 
 
 def snow_encounter(page, url):

@@ -1,3 +1,5 @@
+import {bridgeOffset} from './bridges.js';
+
 export const moonAxis=2555;
 export const moonIslet={x:moonAxis,y:660,rx:312,ry:211,name:'Nguyệt Đài'};
 export const moonLandforms=[moonIslet,
@@ -21,6 +23,17 @@ export const moonLights=[
   [moonAxis-64,805],[moonAxis+64,805],[moonAxis-63,568],[moonAxis+63,568],
   [2316,630],[2790,722],[2449,821]
 ];
+
+export function moonBridgeLanding({along,width,length,moonBank,rails:[left,right]}) {
+  function side({lateral,first,last}) {
+    const stations=moonBank==='end'?
+      [[last-7,0,0],[last+6,3,0],[length,4,0],[length,8,19]]:
+      [[0,8,-16],[0,4,0],[first-6,3,0],[first+7,0,0]];
+    return stations.map(([distance,flare,extension])=>
+      bridgeOffset(along(distance),Math.sign(lateral)*(width/2+flare),extension));
+  }
+  return [...side(left),...side(right).reverse()];
+}
 
 export function moonWaterAt(x,y) {
   const {x:cx,y:cy,rx,ry,deckX,deckY}=moonBasin;

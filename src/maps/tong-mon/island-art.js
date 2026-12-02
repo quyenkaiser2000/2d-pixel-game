@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandCompounds,islandCourts,islandPools,islandWaterAt,onIslandCourt} from './island-layout.js';
+import {drawPondWalks} from './pond-walk-art.js';
 
 const themes={
   sword:{mortar:'#6b9396',tiles:['#a6c8c1','#b5d1c9','#97bcb6','#9cc2c0'],rim:'#e2d7a6',
@@ -135,17 +136,6 @@ export function drawIslandCourt(ctx,theme,patches) {
   mosaic(ctx,x,y,rx,ry,theme);
 }
 
-function paintedWalk(ctx,{x,y,w,h},colors) {
-  pixel(ctx,x+2,y+5,w,h,colors.edge);
-  pixel(ctx,x,y,w,h,colors.rim);
-  pixel(ctx,x+3,y+3,w-6,h-6,colors.tiles[0]);
-  if(w>=h) {
-    for(let px=x+9;px<x+w-4;px+=14) pixel(ctx,px,y+4,1,h-8,colors.mortar);
-  } else {
-    for(let py=y+9;py<y+h-4;py+=12) pixel(ctx,x+4,py,w-8,1,colors.mortar);
-  }
-}
-
 export function drawIslandCompound(ctx,theme,patches) {
   const {hall,court,deckX,deckY,walks}=islandCompounds[theme];
   const {x,y,rx,ry}=court, colors=themes[theme];
@@ -163,8 +153,9 @@ export function drawIslandCompound(ctx,theme,patches) {
     pixel(ctx,px,py,3+random()*8,1,i%3?colors.light+'54':'#eae1c1a0');
     if(i%16===0 && theme==='sword') pixel(ctx,px,py-2,3,2,'#d8efe5');
   }
-  for(const walk of walks) paintedWalk(ctx,walk,colors);
   mosaic(ctx,x,y,deckX,deckY,theme);
+  drawPondWalks(ctx,{...court,deckX,deckY},walks,
+    {floor:colors.tiles[0],trim:colors.rim,joint:colors.mortar});
   const left=hall.x-hall.width/2+5, right=hall.x+hall.width/2-5, base=hall.y;
   polygon(ctx,colors.edge,[[left,base-12],[right,base-12],[right-4,base+14],[left+4,base+14]]);
   polygon(ctx,colors.tiles[1],[[left,base-17],[right,base-17],[right-3,base+8],[left+3,base+8]]);

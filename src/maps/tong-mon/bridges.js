@@ -69,7 +69,3 @@ export function onBridgeRail(bridge,{position,lateral}) {
   return bridge.rails.some(rail=>rail.last>rail.first && position>=rail.first && position<=rail.last &&
     Math.abs(rail.lateral-lateral)<=4);
 }
-
-export function atBridgeGate(bridge,fraction) {
-  return {...bridge.along(bridge.length*fraction),id:bridge.id,w:bridge.width};
-}

@@ -24,21 +24,21 @@ const {west,east,y:crossingY,width:crossingWidth}=skywalk;
 const skywalkStart=west.x+20,skywalkEnd=east.x+east.w-20;
 export const bridges=[
   {id:'west',label:'Cầu Vấn Kiếm',points:[[1012,916],[1195,913]],bend:[[1078,941],[1132,916]],width:48,
-    entries:['trail','court']},
+    entries:['meadow',null]},
   {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46,
-    entries:['trail','court']},
-  {id:'west-loop',label:'Cầu Dược Cốc',points:[[760,1060],[760,1290]],bend:[[716,1133],[717,1221]],width:42,
-    entries:['trail','trail']},
+    entries:['herb',null]},
+  {id:'west-loop',label:'Cầu Dược Cốc',points:[[785,1064],[760,1290]],bend:[[785,1119],[717,1221]],width:42,
+    entries:['meadow','herb']},
   {id:'library',label:'Cầu Nguyệt Đài',points:[[2208,963],[2432,805]],
-    bend:[[2321,963],[2336,861]],width:46,entries:['court','moon']},
+    bend:[[2321,963],[2336,861]],width:46,entries:[null,null],moonBank:'end'},
   {id:'moon-link',label:'Cầu Tàng Vân',points:[[2790,627],[3008,702]],bend:[[2882,604],[2926,699]],width:48,
-    entries:['moon','trail']},
+    entries:[null,'library'],moonBank:'start'},
   {id:'shortcut',label:'Hành lang Thiên Vân',points:[[skywalkStart,crossingY],[skywalkEnd,crossingY]],
-    bend:[[west.x+west.w,crossingY],[east.x,crossingY]],width:crossingWidth,entries:['court','moon']},
+    bend:[[west.x+west.w,crossingY],[east.x,crossingY]],width:crossingWidth,entries:[null,null]},
   {id:'eastern',label:'Cầu Trấn Uyên',points:[[2098,1163],[2590,1130]],bend:[[2244,1160],[2438,1200]],width:52,
-    entries:['court','trail']},
+    entries:[null,'seal']},
   {id:'east-loop',label:'Cầu Vân Uyên',points:[[2674+tangShift,790],[2726,1089]],bend:[[3490,975],[3032,1016]],width:44,
-    entries:['trail','trail']}
+    entries:['library','seal']}
 ].map(buildBridge);
 
 export const roads=[
@@ -47,12 +47,13 @@ export const roads=[
   {points:[[1530,1217],[1360,1255],[1302,1260]],width:29,stone:true},
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
-  {points:[[1012,916],[931,929],[790,901],[760,1070]],width:34},
+  {points:[[1012,916],[931,929],[785,918],[785,1064]],width:30},
   {points:[[1012,916],[1040,803],[1065,681],[994,614],[857,581],[671,583],[548,635],[475,825],[531,918]],width:18},
-  {points:[[1040,1380],[950,1411],[860,1445],[780,1540],[760,1615],[650,1680]],width:30,surface:'herb'},
-  {points:[[760,1290],[746,1390],[780,1540]],width:25,surface:'herb'},
-  {points:[[780,1540],[625,1511],[602,1504]],width:26,surface:'herb'},
-  {points:[[602,1504],[451,1476],[365,1533],[302,1661],[420,1756],[590,1792],[725,1728],[760,1615]],width:20,surface:'herb'},
+  {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
+  {points:[[760,1290],[746,1390],[804,1432],[891,1452]],width:25,surface:'herb'},
+  {points:[[602,1504],[682,1465],[804,1432]],width:22,surface:'herb'},
+  {points:[[602,1504],[451,1476],[365,1533],[302,1661],[420,1756],[590,1792],[721,1780],[891,1757],[891,1736]],
+    width:20,surface:'herb'},
   {points:[[3008,702],[2490+tangShift,746],[2510+tangShift,680],[2674+tangShift,790]],width:29,surface:'library'},
   {points:[[3080,676],[3070,569],[3130,451],[3270,397],[3438,353],[3628,357],[3742,449],[3718,600],[3545,731],[3480,750]],width:20,surface:'library'},
   {points:[[2590,1130],[2726,1089],[2820,1175],[2845,1270]],width:31,surface:'seal'},
@@ -68,6 +69,10 @@ export function stairAt(x,y) {
   return stairs.find(stair=>y>=stair.top && y<stair.bottom && Math.abs(x-stair.x)<stair.width/2);
 }
 
+export function stairPitch({top,bottom,run,painted}) {
+  return painted?run:(bottom-top)/Math.max(1,Math.round((bottom-top)/run));
+}
+
 export const sites=[
   {type:'gate',x:1700,y:1940,width:144,style:'small',name:'Sơn Môn'},
   {type:'gate',x:courtAxis,y:greatGateY,width:325,style:'great',name:'Tông Môn'},
@@ -81,16 +86,20 @@ export const sites=[
   {type:'seal',x:2845,y:1245,width:159,name:'Trấn Uyên'}
 ];
 
-export const herbBeds=[
-  {x:801,y:1436,w:125,h:62,kind:0},{x:963,y:1495,w:117,h:67,kind:1},
-  {x:854,y:1598,w:130,h:63,kind:2},{x:654,y:1647,w:129,h:66,kind:0},
-  {x:630,y:1561,w:105,h:61,kind:2},{x:522,y:1744,w:95,h:65,kind:1}
+export const herbGarden={x:709,y:1456,w:364,h:293,axis:891};
+const plotWidth=130,plotHeight=62;
+const herbRows=[
+  {id:'thanh-diep',name:'Thanh Diệp',y:1510},
+  {id:'ngoc-lo',name:'Ngọc Lộ',y:1602},
+  {id:'xich-chi',name:'Xích Chi',y:1694}
 ];
-export const herbs=[
-  {id:'thanh-diep',name:'Thanh Diệp',x:786,y:1436,kind:0},
-  {id:'ngoc-lo',name:'Ngọc Lộ',x:958,y:1495,kind:1},
-  {id:'xich-chi',name:'Xích Chi',x:854,y:1598,kind:2}
-];
+export const herbBeds=herbRows.flatMap(({y},kind)=>[-93,93].map(side=>
+  ({x:herbGarden.axis+side,y,w:plotWidth,h:plotHeight,kind})));
+export const herbs=herbRows.map((row,kind)=>({...row,kind,x:herbGarden.axis+(kind===1?17:-17)}));
+
+export function herbBedAt(x,y,padding=0) {
+  return herbBeds.some(bed=>Math.abs(x-bed.x)<bed.w/2+padding && Math.abs(y-bed.y)<bed.h/2+padding);
+}
 export const guides=[
   {id:'escort',name:'Đệ tử dẫn đường',x:1760,y:1973,style:'jade'},
   {id:'trainer',name:'Kiếm sư',x:695,y:871,style:'red'},
@@ -111,6 +120,7 @@ export const signs=[
   {x:2078,y:1148,text:'→ Trấn Uyên'},
   {x:3025,y:679,text:'← Nguyệt Đài'},
   {x:798,y:1130,text:'↓ Linh Dược'},
+  {x:854,y:1449,text:'Vườn Linh Dược'},
   {x:2748,y:1030,text:'↓ Trấn Uyên'}
 ];
 

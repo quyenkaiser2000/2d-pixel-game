@@ -78,5 +78,5 @@ export function behindIslandHall(x,y) {
 
 export function nearIslandWalk(x,y) {
   return compounds.some(({walks})=>walks.some(w=>
-    x>w.x-13 && x<w.x+w.w+13 && y>w.y-10 && y<w.y+w.h+26));
+    x>w.x-13 && x<w.x+w.w+13 && y>w.y-10 && y<w.y+w.h+38));
 }

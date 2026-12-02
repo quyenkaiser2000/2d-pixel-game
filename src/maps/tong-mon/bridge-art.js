@@ -36,28 +36,15 @@ export function drawBridgeStructure(ctx,{along,start,end,width}) {
   }
 }
 
-function drawApproach(ctx,along,first,last,half,fromBank,terrain) {
-  if(last-first<1) return;
-  if(terrain==='trail') {
-    const lane=half-8, points=sample(along,first,last);
-    ribbon(ctx,points,-lane-2,lane+2,'#7c8b87');
-    ribbon(ctx,points,-lane,lane,'#acb5a5');
-    for(let s=first+6;s<last-3;s+=13) {
-      const p=along(s);
-      detailLine(ctx,...offset(p,-lane),...offset(p,lane),'#829491');
-      detailLine(ctx,...offset(p,-lane,1),...offset(p,lane,1),'#c6cebd');
-    }
+export function drawBridgePaths(ctx,{along,length,width,start,end,entries},colors) {
+  for(const [surface,first,last] of [[entries[0],0,start],[entries[1],end,length]]) {
+    if(!surface || last-first<1) continue;
+    const [edge,fill]=colors[surface];
+    const points=sample(along,first,last);
+    const lane=width/2-5;
+    ribbon(ctx,points,-lane-1,lane+1,edge);
+    ribbon(ctx,points,-lane+1,lane-1,fill);
   }
-  const inner=Math.min(28,last-first);
-  if(fromBank) first=last-inner;
-  else last=first+inner;
-  const a=along(first),b=along(last);
-  const tint=ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-  const bankColor=terrain==='moon'?'#a2c6cf':'#b1beb7';
-  tint.addColorStop(fromBank?0:1,bankColor+'00');
-  tint.addColorStop(fromBank?.7:.3,bankColor);
-  tint.addColorStop(fromBank?1:0,'#b8cacc');
-  ribbon(ctx,sample(along,first,last),-half,half,tint);
 }
 
 function drawRail(ctx,along,{lateral,first,last}) {
@@ -77,15 +64,13 @@ function drawRail(ctx,along,{lateral,first,last}) {
   }
 }
 
-export function drawIslandBridge(ctx,{along,length,width,start,end,rails,entries:[left,right]}) {
+export function drawIslandBridge(ctx,{along,width,start,end,rails}) {
   if(end<=start) return;
   const half=width/2;
   const exposed=sample(along,start,end);
   ribbon(ctx,exposed,-half,half,'#718897',5);
   ribbon(ctx,exposed,-half,half,'#879da7');
   ribbon(ctx,exposed,-half+4,half-4,'#b8cacc');
-  drawApproach(ctx,along,left==='trail'?0:Math.max(0,start-28),start,half-4,true,left);
-  drawApproach(ctx,along,end,right==='trail'?length:Math.min(length,end+28),half-4,false,right);
 
   for(let s=start+5,row=0;s<end;s+=10,row++) {
     const p=along(s),nearEnd=Math.min(end,s+9);

@@ -1,13 +1,14 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {astrolabe,moonBasin,moonPavilion,moonWalkways} from './moon-layout.js';
+import {astrolabe,moonBasin,moonBridgeLanding,moonPavilion,moonWalkways} from './moon-layout.js';
 import {skywalk} from './plaza-layout.js';
+import {drawPondWalks} from './pond-walk-art.js';
 
 export const moonArtBounds={x:2206,y:420,w:700,h:675};
 
-function stoneTiles(ctx,x,y,rx,ry,seed) {
+function stoneTiles(ctx,x,y,rx,ry,seed,lowerMargin=0) {
   const random=randomFrom(seed);
-  pixel(ctx,x-rx,y-ry,rx*2,ry*2,'#93bfc5');
-  for(let j=-ry,row=0;j<ry;j+=13,row++) for(let i=-rx+(row%2?0:-22);i<rx;i+=44) {
+  pixel(ctx,x-rx,y-ry,rx*2,ry*2+lowerMargin,'#93bfc5');
+  for(let j=-ry,row=0;j<ry+lowerMargin;j+=13,row++) for(let i=-rx+(row%2?0:-22);i<rx;i+=44) {
     const colors=['#a7ccd0','#b0d1d3','#9ec4ce','#a5cad0'];
     pixel(ctx,x+i,y+j,43,12,colors[Math.floor(random()*colors.length)]);
     pixel(ctx,x+i,y+j,43,1,'#e0eeea99');
@@ -24,7 +25,7 @@ function curvedStone(ctx,x,y,rx,ry,seed) {
   ctx.restore();
 }
 
-function moonTerrace(ctx,x,y) {
+function moonTerrace(ctx,x,y,crossings) {
   const {x:bankX,y:bankY,h:bankHeight}=skywalk.east;
   const bottom=bankY+bankHeight, top=bankY+5;
   const bank=[[bankX,top+5],[bankX+24,top],[bankX+63,top+8],
@@ -32,22 +33,23 @@ function moonTerrace(ctx,x,y) {
   const {x:hallX,y:hallY,width}=moonPavilion,left=hallX-width/2,right=hallX+width/2;
   const forecourt=[[left+4,hallY-18],[right-4,hallY-18],[right-12,hallY+9],
     [right-37,hallY+14],[left+37,hallY+14],[left+12,hallY+9]];
-  polygon(ctx,'#466d84',bank.map(([px,py])=>[px,py+7]));
-  polygon(ctx,'#466d84',forecourt.map(([px,py])=>[px,py+5]));
+  const landings=crossings.filter(bridge=>bridge.moonBank).map(moonBridgeLanding);
+  const extensions=[bank,forecourt,...landings];
   ellipse(ctx,'#304f6d',x+3,y+9,296,177);
   ellipse(ctx,'#6b92a9',x,y+3,295,173);
+  for(const edge of extensions) polygon(ctx,'#466d84',edge.map(([px,py])=>[px,py+7]));
 
   // The landing shares the same tile courses as the ring.
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(x,y,290,170,0,0,Math.PI*2);
-  for(const edge of [bank,forecourt]) {
+  for(const edge of extensions) {
     ctx.moveTo(...edge[0]);
     for(const point of edge.slice(1)) ctx.lineTo(...point);
     ctx.closePath();
   }
   ctx.clip();
-  stoneTiles(ctx,x,y,312,170,18792);
+  stoneTiles(ctx,x,y,312,170,18792,20);
   ctx.restore();
 }
 
@@ -69,21 +71,6 @@ function facets(ctx,x,y,size,seed) {
   }
 }
 
-function stoneWalk(ctx,{x,y,w,h}) {
-  pixel(ctx,x+3,y+5,w,h,'#26485d80');
-  pixel(ctx,x,y,w,h,'#688da0');
-  pixel(ctx,x+3,y+2,w-6,h-4,'#c7dfdb');
-  if(w>h) {
-    for(let i=6;i<w-5;i+=13) pixel(ctx,x+i,y+5,1,h-10,'#93b6bf');
-    pixel(ctx,x+3,y+6,w-6,2,'#acaa89');
-    pixel(ctx,x+3,y+h-8,w-6,2,'#acaa89');
-  } else {
-    for(let i=6;i<h-5;i+=13) pixel(ctx,x+5,y+i,w-10,1,'#93b6bf');
-    pixel(ctx,x+6,y+3,2,h-6,'#acaa89');
-    pixel(ctx,x+w-8,y+3,2,h-6,'#acaa89');
-  }
-}
-
 function jewelFrame(ctx,x,y,rx,ry) {
   ctx.beginPath();
   ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
@@ -97,13 +84,13 @@ function jewelFrame(ctx,x,y,rx,ry) {
   }
 }
 
-export function drawMoonGround(ctx) {
+export function drawMoonGround(ctx,crossings) {
   const {x,y,rx,ry,deckX,deckY}=moonBasin;
   facets(ctx,2413,800,118,7168);
   facets(ctx,2566,837,118,7181);
   facets(ctx,2707,805,114,7187);
 
-  moonTerrace(ctx,x,y);
+  moonTerrace(ctx,x,y,crossings);
   ellipse(ctx,'#688fa3',x,y,rx+16,ry+14);
   ellipse(ctx,'#c5dada',x,y-2,rx+9,ry+9);
   ellipse(ctx,'#345b77',x,y,rx+3,ry+3);
@@ -115,15 +102,10 @@ export function drawMoonGround(ctx) {
     const px=x+Math.cos(a)*(rx-8)*r,py=y+Math.sin(a)*(ry-8)*r;
     pixel(ctx,px,py,3+random()*9,1,i%3?'#72a8b694':'#c8dfcf7d');
   }
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x,y,rx+16,ry+14,0,0,Math.PI*2);
-  ctx.clip();
-  for(const walkway of moonWalkways) stoneWalk(ctx,walkway);
-  ctx.restore();
   ellipse(ctx,'#315974',x+3,y+8,deckX+3,deckY+5);
   ellipse(ctx,'#86abb8',x,y+3,deckX,deckY+2);
   curvedStone(ctx,x,y,deckX,deckY,4813);
+  drawPondWalks(ctx,moonBasin,moonWalkways,{floor:'#abcbd0',trim:'#e0d4ac',joint:'#7e9fa9'});
   jewelFrame(ctx,x,y,deckX-10,deckY-8);
   jewelFrame(ctx,x,y,56,33);
   ellipse(ctx,'#72acbc4f',x+2,y-3,43,24);

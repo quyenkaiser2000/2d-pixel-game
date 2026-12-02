@@ -5,9 +5,9 @@ import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 const guidance={
   escort:'Qua cổng nhỏ rồi men bậc đá. Sơn môn chính ở trên tầng mây.',
   trainer:'Giữ hai phím hướng để chém chéo. Dùng Shift để lướt tới mục tiêu, rồi chém đủ ba cọc.',
-  elder:'Tìm ba vị thuốc ở Linh Dược và đọc bia tại Tàng Vân. Hai việc đó sẽ mở đường tới Trấn Uyên.',
+  elder:'Tìm ba vị thuốc ở Linh Dược và đọc bia tại Tàng Vân để nhận thử luyện của Hộ pháp Trấn Uyên.',
   herbalist:'Ba vị thuốc nằm cạnh các luống khác màu. Tới gần từng cây và nhấn E.',
-  librarian:'Bia đã ghi danh. Hành lang đá phía tây mở đường về Thiên Môn.',
+  librarian:'Bia đã ghi danh. Hành lang đá phía tây dẫn về Thiên Môn.',
   warden:'Chém sáng ba trụ đá rồi tới ấn môn để khép khe vực.'
 };
 
@@ -26,7 +26,7 @@ export function createJourney(state,hero,hud,training,runes) {
   function objective() {
     if(state.sealed) return 'Đã hoàn thành thử luyện nhập môn';
     if(state.warden) return runeCount()<3?('Đánh thức ba trụ đá · '+runeCount()+'/3'):'Chạm ấn môn Trấn Uyên';
-    if(state.access) return 'Qua cầu Trấn Uyên và gặp Hộ pháp';
+    if(state.trialReady) return 'Đến Trấn Uyên gặp Hộ pháp';
     if(state.elder) return 'Linh thảo '+state.herbs.size+'/3 · '+(state.library?'Đã đọc bia':'Đọc bia tại Tàng Vân Các');
     if(state.drilled) return 'Trình diện Trưởng lão ở Thiên Môn Điện';
     if(state.reachedCourt) return hero.y>1420 && Math.abs(hero.x-1700)<280
@@ -41,9 +41,9 @@ export function createJourney(state,hero,hud,training,runes) {
     state.reachedCourt ||= zone===moonIslet.name || [mainCourt,upperCourt].some(court=>insideCourt(hero.x,hero.y,court));
     state.revealed ||= state.reachedCourt || (hero.y<1380 && Math.abs(hero.x-1700)<190);
     state.drilled ||= drillCount()===3;
-    if(!state.access && state.elder && state.library && state.herbs.size===3) {
-      state.access=true;
-      say('Đã nhận lệnh bài. Hai lối tới Trấn Uyên đã mở.');
+    if(!state.trialReady && state.elder && state.library && state.herbs.size===herbs.length) {
+      state.trialReady=true;
+      say('Bạn đã đủ điều kiện nhận thử luyện của Hộ pháp Trấn Uyên.');
     }
     speechTime=Math.max(0,speechTime-dt);
     const candidates=[...guides,ritualTablet,astrolabe];
@@ -88,8 +88,12 @@ export function createJourney(state,hero,hud,training,runes) {
       state.library=true;
       say(guidance.librarian);
     } else if(id==='warden') {
-      state.warden=true;
-      say(guidance.warden);
+      if(state.trialReady) {
+        state.warden=true;
+        say(guidance.warden);
+      } else {
+        say('Hãy trình diện Trưởng lão, tìm đủ ba vị thuốc và đọc bia Tàng Vân trước khi nhận thử luyện.');
+      }
     } else if(id==='seal') {
       state.sealed ||= runeCount()===3;
       say(state.sealed?'Ấn môn đã yên. Bạn đã hoàn thành thử luyện nhập môn.':'Hãy đánh thức cả ba trụ đá quanh ấn môn.');

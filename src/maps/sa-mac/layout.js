@@ -1,6 +1,7 @@
 export const mapWidth=1650;
-export const mapHeight=1030;
-export const spawn=[268,862];
+export const northExtension=500;
+export const mapHeight=1030+northExtension;
+export const spawn=[268,862+northExtension];
 
 // Points follow the contact area of each sprite, in coordinates measured from its upper left.
 const footprints={
@@ -27,8 +28,12 @@ function place(kind,x,y,w,flip=false) {
   return {kind,x,y,w,h,flip,project,bases:(footprints[kind]??[]).map(points=>points.map(project))};
 }
 
-export const oasis=place('oasis',1240,659,410);
-export const gate=place('gate',849,491,348);
+function placeSouth(kind,x,y,w,flip) {
+  return place(kind,x,y+northExtension,w,flip);
+}
+
+export const oasis=placeSouth('oasis',1240,659,410);
+export const gate=placeSouth('gate',849,491,348);
 const gateClearanceX=2, gateClearanceY=4;
 const gateCollision=gate.bases.map(base=>{
   const [left,top]=base[0],[right,bottom]=base[2];
@@ -37,53 +42,77 @@ const gateCollision=gate.bases.map(base=>{
     top:top-gateClearanceY,bottom:bottom+gateClearanceY
   };
 });
-export const court={x:849,top:174,width:390,bottom:348};
-export const trainingSites=[[743,213],[849,198],[955,213]];
+export const court={x:849,top:493,width:660,bottom:744};
+export const monument={x:court.x,y:464,name:'Thạch Phật Xích Phong'};
+export const trainingSites=[[640,638],[727,681],[1049,655]];
+export const northRangeDepth=527;
+
+const northFoot=[
+  [0,489],[63,500],[133,482],[190,508],[257,513],[309,485],[365,474],
+  [425,457],[479,459],[540,451],[593,444],[645,446],[676,460],[705,464],
+  [993,464],[1022,456],[1052,444],[1101,448],[1161,461],[1213,472],
+  [1271,494],[1329,510],[1384,497],[1441,477],[1513,498],[1573,495],[1650,493]
+];
+
+export function northEdgeAt(x) {
+  for(let i=1;i<northFoot.length;i++) {
+    const [right,bottom]=northFoot[i];
+    if(x>right) continue;
+    const [left,top]=northFoot[i-1];
+    const t=(x-left)/(right-left);
+    return top+(bottom-top)*t+
+      ((x>=705 && x<=993)?0:Math.sin(x*.34)*1.8+Math.sin(x*.106)*2.3);
+  }
+  return northFoot.at(-1)[1];
+}
 
 const walls=[
   [124,496,318],[412,509,335,true],[616,483,252],[1081,471,186,true],
-  [1228,374,294],[1515,405,285,true],[1593,575,189],
-  [92,274,271],[236,168,298,true],[466,155,330],[790,120,367],
-  [1100,123,342,true],[1417,155,349],[70,696,227,true],
+  [1335,374,294],[1515,405,285,true],[1593,575,189],
+  [92,300,235],[70,696,227,true],
   [116,995,270],[1596,1001,290,true],[1640,820,175]
-].map(info=>place('wall',...info));
+].map(info=>placeSouth('wall',...info));
 
 const towers=[
   [391,801,215],[1026,713,112,true],[1525,879,172],[481,996,182,true],
-  [303,318,145,true],[562,349,119],[1157,236,144,true],[1376,915,85],
+  [303,318,145,true],[562,349,119],[1276,236,144,true],[1376,915,85],
   [884,962,110],[237,663,91,true]
-].map(info=>place('tower',...info));
+].map(info=>placeSouth('tower',...info));
 
 export const rockArches=[
-  place('rockArch',183,811,171,true),
-  place('rockArch',665,657,257)
+  placeSouth('rockArch',183,811,171,true),
+  placeSouth('rockArch',665,657,257)
 ];
 
 const deadwoods=[
   [267,790,76],[533,786,108,true],[391,977,92],[1090,727,91],
   [1448,701,117,true],[1123,869,90],[878,997,86,true],[1272,226,101],
   [589,384,82],[1137,294,68,true],[1481,469,93]
-].map(info=>place('deadwood',...info));
+].map(info=>placeSouth('deadwood',...info));
 
 const naturalScenery=[...walls,...towers,...rockArches,...deadwoods];
 export const scenery=[...naturalScenery,gate];
 
-export const roads=[
+const southernRoads=[
   [[268,862],[377,894],[535,846],[699,788],[816,711],[849,608],[849,490],[849,346]],
   [[685,795],[827,811],[985,798],[1087,755],[1165,721]],
-  [[1034,806],[1182,823],[1350,809],[1467,755],[1500,643],[1461,496],[1412,433],[1328,403],[1187,403],[1040,380],[849,391]],
-  [[849,344],[849,302],[849,258],[875,236]]
+  [[1034,806],[1182,823],[1350,809],[1467,755],[1500,643],[1461,496],[1412,433],[1328,403],[1187,403],[1040,380],[849,391]]
+];
+export const roads=[
+  ...southernRoads.map(road=>road.map(([x,y])=>[x,y+northExtension])),
+  [[849,913],[849,821],[849,744],[849,634],[849,523],[849,493]],
+  [[1040,880],[1035,823],[1057,768],[1096,711],[1128,647]]
 ];
 
 export const markers=[
-  {id:'trail',x:320,y:871,label:'Đọc bảng đường cát',
+  {id:'trail',x:320,y:871+northExtension,label:'Đọc bảng đường cát',
     text:'Theo đường cát về phía đông. Sau bãi thạch trụ có Thanh Tuyền và cổng cổ.'},
-  {id:'oasis',x:1162,y:725,label:'Khảo sát Thanh Tuyền',
+  {id:'oasis',x:1162,y:725+northExtension,label:'Khảo sát Thanh Tuyền',
     text:'Thanh Tuyền nằm dưới vách đá phía đông. Con đường qua bờ nam vòng lên cổ thành.'},
-  {id:'gate',x:805,y:591,label:'Đọc bia cổng cổ',
+  {id:'gate',x:805,y:591+northExtension,label:'Đọc bia cổng cổ',
     text:'Đoàn lữ hành khắc dấu gốm xanh trên cổng. Qua vòm đá sẽ thấy sân cổ bị vùi trong cát.'},
-  {id:'ruin',x:849,y:271,label:'Khảo sát đài đá',
-    text:'Từ đài đá có thể vòng về Thanh Tuyền theo con đường sát vách đông.'}
+  {id:'ruin',x:942,y:522,label:'Khảo sát đài đá dưới tượng Phật',
+    text:'Tượng Phật được tạc thẳng vào vách núi. Từ sân lễ có thể vòng theo chân núi về Thanh Tuyền.'}
 ];
 
 function inPolygon(x,y,points) {
@@ -135,14 +164,16 @@ export function rippleOrigin(x,y) {
 }
 
 export function desertZone(x,y) {
-  if(y<477 && x>320) return 'Cổ Thành Vùi Cát';
-  if(x>1055 && y>482 && y<793) return 'Ốc đảo Thanh Tuyền';
-  if(x<410 && y>687) return 'Hẻm Xích Phong';
+  if(y<595 && Math.abs(x-monument.x)<335) return monument.name;
+  if(y<477+northExtension && x>320) return 'Cổ Thành Vùi Cát';
+  if(x>1055 && y>482+northExtension && y<793+northExtension) return 'Ốc đảo Thanh Tuyền';
+  if(x<410 && y>687+northExtension) return 'Hẻm Xích Phong';
   return 'Bãi Thạch Trụ';
 }
 
 export function canWalk(x,y) {
-  if(x<23 || x>mapWidth-23 || y<27 || y>mapHeight-21 || byOasis(x,y,oasisBank)) return false;
+  if(x<23 || x>mapWidth-23 || y>mapHeight-21 || byOasis(x,y,oasisBank) ||
+    (y<=northRangeDepth && y<=northEdgeAt(x))) return false;
   if(gateCollision.some(({left,right,top,bottom})=>x>=left && x<=right && y>=top && y<=bottom)) return false;
   return !naturalScenery.some(item=>Math.abs(x-item.x)<item.w/2 && y>item.y-item.h && y<item.y &&
     item.bases.some(base=>inPolygon(x,y,base)));

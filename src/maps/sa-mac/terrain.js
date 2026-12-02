@@ -1,5 +1,6 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {canWalk,court,gate,mapHeight,mapWidth,oasisBank,roads,scenery} from './layout.js';
+import {canWalk,court,gate,mapHeight,mapWidth,northExtension,oasisBank,roads,scenery} from './layout.js';
+import {drawNorthRange} from './north-range.js';
 
 export function terrainNoise(x,y) {
   return Math.sin(x*.035+y*.037)*.43+Math.sin(x*.091-y*.057)*.26+Math.sin(x*.16+y*.13)*.13;
@@ -15,8 +16,8 @@ function sand(ctx) {
     const wind=x*.065+y*.175+waveX[x]+waveY[y]+Math.sin(x*.009-y*.01)*2.1;
     const sine=Math.sin(wind), ridge=Math.max(0,sine)**4;
     const grain=((Math.imul(x,773)^Math.imul(y,563)^Math.imul(x*y,73))>>>5)&15;
-    const silt=Math.max(0,1-Math.abs(x-197)/352)*Math.max(0,1-Math.abs(y-494)/710);
-    const rockDust=clamp((555-y)/145,0,.73);
+    const silt=Math.max(0,1-Math.abs(x-197)/352)*Math.max(0,1-Math.abs(y-494-northExtension)/710);
+    const rockDust=clamp((555+northExtension-y)/145,0,.73);
     const dunes=.64+.36*Math.sin(y*.015+x*.007+Math.sin(x*.018));
     const relief=spread*15+(sine*1.5+ridge*9)*dunes+terrainNoise(x,y)*3+(grain-7)*.64;
     d[i]=218+relief-silt*29-rockDust*12;
@@ -76,7 +77,8 @@ function ruinPaving(ctx) {
       }
     }
   }
-  const inset=outline.map(([x,y])=>[axis+(x-axis)*.92,261+(y-261)*.89]);
+  const middle=(top+bottom)/2;
+  const inset=outline.map(([x,y])=>[axis+(x-axis)*.92,middle+(y-middle)*.89]);
   for(let i=0;i<inset.length;i++) {
     const [ax,ay]=inset[i],[bx,by]=inset[(i+1)%inset.length];
     detailLine(ctx,ax,ay,bx,by,'#947855');
@@ -88,7 +90,7 @@ function ruinPaving(ctx) {
       5+random()*23,2+random()*5);
   }
   ctx.restore();
-  const sealY=270;
+  const sealY=top+117;
   ellipse(ctx,'#ae8864',axis,sealY+1,77,34);
   ellipse(ctx,'#827d60',axis,sealY,74,32);
   ellipse(ctx,'#d1ac7d',axis,sealY-1,70,29);
@@ -100,8 +102,25 @@ function ruinPaving(ctx) {
     const x=axis+Math.cos(angle)*56,y=sealY+Math.sin(angle)*25;
     polygon(ctx,'#ead2a0',[[x-3,y],[x,y-1.5],[x+3,y],[x,y+1.5]]);
   }
-  polygon(ctx,'#d9bc84',[[axis,254],[axis+7,265],[axis+33,270],[axis+7,275],
-    [axis,285],[axis-7,275],[axis-33,270],[axis-7,265]]);
+  polygon(ctx,'#d9bc84',[[axis,sealY-16],[axis+7,sealY-5],[axis+33,sealY],[axis+7,sealY+5],
+    [axis,sealY+15],[axis-7,sealY+5],[axis-33,sealY],[axis-7,sealY-5]]);
+  for(const side of [-1,1]) {
+    const x=axis+side*178,y=bottom-77;
+    const ring=[[-88,-29],[-57,-48],[57,-48],[88,-29],[88,29],[57,48],[-57,48],[-88,29]];
+    polygon(ctx,'#9e795c',ring.map(([u,v])=>[x+u,y+v]));
+    polygon(ctx,'#d8b287',ring.map(([u,v])=>[x+u*.96,y+v*.93]));
+    polygon(ctx,'#be9b74',ring.map(([u,v])=>[x+u*.87,y+v*.8]));
+    for(let v=-27;v<=28;v+=14) {
+      const w=Math.abs(v)>16?125:151;
+      pixel(ctx,x-w/2,y+v,w,1,'#a18468');
+      for(let u=-w/2+19;u<w/2;u+=28) pixel(ctx,x+u+(v%3)*3,y+v,1,10,'#a78c6d');
+    }
+    for(let i=0;i<8;i++) {
+      const angle=i*Math.PI/4;
+      const u=x+Math.cos(angle)*59,v=y+Math.sin(angle)*26;
+      polygon(ctx,'#dbc29a',[[u-4,v],[u,v-2],[u+4,v],[u,v+2]]);
+    }
+  }
   for(let y=bottom-14;y<bottom+20;y+=7) {
     const w=96+(y-bottom)*.35;
     pixel(ctx,axis-w/2,y,w,7,'#ac8967');
@@ -167,6 +186,7 @@ export function createGround() {
   }
   rockApron(ctx,oasisBank,random,.65);
   ruinPaving(ctx);
+  drawNorthRange(ctx);
   for(let i=0;i<2600;i++) {
     const x=12+random()*(mapWidth-24),y=16+random()*(mapHeight-32);
     if(random()<.32 || !canWalk(x,y)) continue;
@@ -174,10 +194,10 @@ export function createGround() {
   }
   const groves=[[194,851,91,61],[425,802,95,82],[660,684,109,72],[996,610,91,64],
     [1120,916,117,65],[1440,816,100,83],[1464,529,78,98],[1045,444,119,54],
-    [441,365,104,93],[567,466,92,57],[763,420,65,61],[1040,172,109,53],[413,199,89,47]];
+    [441,365,104,93],[567,466,92,57],[763,420,65,61],[413,199,89,47]];
   for(const [x,y,rx,ry] of groves) for(let i=0;i<27;i++) {
     const angle=random()*Math.PI*2,r=Math.sqrt(random());
-    const px=x+Math.cos(angle)*rx*r,py=y+Math.sin(angle)*ry*r;
+    const px=x+Math.cos(angle)*rx*r,py=y+northExtension+Math.sin(angle)*ry*r;
     if(!canWalk(px,py)) continue;
     if(i%3===0) drawTuft(ctx,px,py,.35+random()*.47,Math.round(px*13+py));
     else rubble(ctx,px,py,.35+random()*.6);

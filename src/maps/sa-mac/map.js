@@ -1,6 +1,6 @@
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
-import {canWalk,desertZone,gate,inOasis,mapHeight,mapWidth,markers,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
+import {canWalk,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
 import {createGround,terrainNoise} from './terrain.js';
 
 function drawSprite(ctx,item,placement=item) {
@@ -160,7 +160,9 @@ export function createMap(ctx,atlases) {
   const masks=spriteMasks(assets);
   for(const item of landscape) drawShadow(background,item,masks[item.kind].mask);
   const trainingPosts=createTrainingTargets(trainingSites);
-  const objects=[...landscape,bank,...markers.map(item=>({...item,kind:'marker'})),
+  const objects=[...landscape,bank,...markers.map(item=>({...item,kind:'marker',
+    ...(item.id==='ruin'?{type:'shrine',name:monument.name}:{})
+  })),
     ...trainingPosts.map(item=>Object.assign(item,{kind:'target'}))].sort((a,b)=>a.y-b.y);
   const random=randomFrom(7183);
   const breeze=Array.from({length:25},()=>({x:random()*mapWidth,y:random()*mapHeight,
@@ -188,21 +190,31 @@ export function createMap(ctx,atlases) {
   }
 
   function createRenderer({hero,feet},actor,effects) {
-    const zoom=.92,initial=canvasViewport(ctx);
+    const initial=canvasViewport(ctx);
+    const monumentFraming=()=>clamp((court.bottom+150-hero.y)/328,0,1)*
+      clamp((480-Math.abs(hero.x-monument.x))/175,0,1);
+    const cameraLeft=width=>clamp(hero.x-(hero.x-monument.x)*monumentFraming()*.74-width/2,0,mapWidth-width);
     const cameraTop=height=>{
-      const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-550)/220),0,1);
-      return clamp(hero.y-height/2-42-78*nearGate,0,mapHeight-height);
+      const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-gate.y-59)/220),0,1);
+      const ideal=(hero.y-height/2-42-78*nearGate)*(1-monumentFraming());
+      const courtView=clamp((hero.y-court.top-64)/106,0,1)*
+        clamp((court.width/2+55-Math.abs(hero.x-court.x))/130,0,1);
+      const courtTop=ideal+(court.top-139-ideal)*courtView;
+      return clamp(Math.max(ideal,courtTop,hero.y-height*.84),0,mapHeight-height);
     };
+    const cameraZoom=()=>.92-.31*monumentFraming();
+    let zoom=cameraZoom();
     let width=initial.width/zoom,height=initial.height/zoom;
-    let cx=clamp(hero.x-width/2,0,mapWidth-width),cy=cameraTop(height);
+    let cx=cameraLeft(width),cy=cameraTop(height);
     return (dt,time)=>{
       const viewport=canvasViewport(ctx);
+      const ease=-Math.expm1(-6*dt);
+      zoom+=(cameraZoom()-zoom)*ease;
       const nextWidth=viewport.width/zoom,nextHeight=viewport.height/zoom;
       cx+=(width-nextWidth)/2;
       cy+=(height-nextHeight)/2;
       width=nextWidth;height=nextHeight;
-      const ease=-Math.expm1(-6*dt);
-      cx+=(clamp(hero.x-width/2,0,mapWidth-width)-cx)*ease;
+      cx+=(cameraLeft(width)-cx)*ease;
       cy+=(cameraTop(height)-cy)*ease;
       const density=ctx.canvas.width/viewport.width*zoom;
       const {impact}=effects;

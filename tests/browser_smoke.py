@@ -533,9 +533,10 @@ def desert_spawn(page, x, y):
     def spawn_at_point(route):
         response = route.fetch()
         layout = response.text()
-        assert 'export const spawn=[268,862];' in layout
-        route.fulfill(response=response, body=layout.replace(
-            'export const spawn=[268,862];', f'export const spawn=[{x},{y}];'))
+        layout, count = re.subn(r'^export const spawn=.*?;', f'export const spawn=[{x},{y}];',
+                                layout, count=1, flags=re.MULTILINE)
+        assert count == 1
+        route.fulfill(response=response, body=layout)
 
     route = '**/sa-mac/layout.js'
     page.route(route, spawn_at_point)
@@ -546,7 +547,7 @@ def desert_spawn(page, x, y):
 
 
 def desert_shore_sword(page, url):
-    with desert_spawn(page, 1240, 672):
+    with desert_spawn(page, 1240, 1172):
         page.goto(url + '?shore=1#sa-mac')
         ready(page, 'sa-mac')
         page.keyboard.down('KeyW')
@@ -563,9 +564,9 @@ def desert_shore_sword(page, url):
 
 def desert_cliff_layer(page, url):
     cases = [
-        (1164, 469, '1081,471', ['wall', 'hero']),
-        (1528, 572, '1593,575', ['wall', 'hero']),
-        (1224, 284, '1228,374', ['hero', 'wall']),
+        (1164, 969, '1081,971', ['wall', 'hero']),
+        (1528, 1072, '1593,1075', ['wall', 'hero']),
+        (1331, 784, '1335,874', ['hero', 'wall']),
     ]
     for x, y, wall, expected in cases:
         with desert_spawn(page, x, y):
@@ -579,40 +580,40 @@ def desert_cliff_layer(page, url):
 
 def desert_gate_collision(page, url):
     for x in (720, 932):
-        with desert_spawn(page, x, 520):
+        with desert_spawn(page, x, 1020):
             page.goto(f'{url}?gate={x}#sa-mac')
             ready(page, 'sa-mac')
             page.keyboard.down('KeyW')
             try:
-                page.wait_for_function('desertHero?.y < 500')
+                page.wait_for_function('desertHero?.y < 1000')
                 page.wait_for_timeout(240)
-                assert page.evaluate('desertHero.y') >= 495
+                assert page.evaluate('desertHero.y') >= 995
                 page.keyboard.press('Shift')
                 expect(page.locator('#dash')).to_have_class(COOLDOWN)
                 expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
-                assert page.evaluate('desertHero.y') >= 495
+                assert page.evaluate('desertHero.y') >= 995
             finally:
                 page.keyboard.up('KeyW')
 
     for x in (807, 849, 891):
-        with desert_spawn(page, x, 520):
+        with desert_spawn(page, x, 1020):
             page.goto(f'{url}?arch={x}#sa-mac')
             ready(page, 'sa-mac')
             page.keyboard.down('KeyW')
             try:
-                page.wait_for_function('desertHero?.y < 440')
+                page.wait_for_function('desertHero?.y < 940')
             finally:
                 page.keyboard.up('KeyW')
             expect(page.locator('#load-error')).to_be_hidden()
 
 
 def desert_oasis_layers(page, url):
-    with desert_spawn(page, 1032, 568):
+    with desert_spawn(page, 1032, 1068):
         page.goto(f'{url}?oasis=west-bank#sa-mac')
         ready(page, 'sa-mac')
-        page.wait_for_function("desertLayers.includes('1081,471') && desertLayers.includes('bank')")
-        assert page.evaluate("desertLayers.indexOf('1081,471') < desertLayers.indexOf('bank')")
-    for x, y in [(1303, 430), (1405, 473)]:
+        page.wait_for_function("desertLayers.includes('1081,971') && desertLayers.includes('bank')")
+        assert page.evaluate("desertLayers.indexOf('1081,971') < desertLayers.indexOf('bank')")
+    for x, y in [(1303, 930), (1405, 973)]:
         with desert_spawn(page, x, y):
             page.goto(f'{url}?oasis={x},{y}#sa-mac')
             ready(page, 'sa-mac')
@@ -624,6 +625,33 @@ def desert_oasis_layers(page, url):
               const trace=desertLayers.indexOf('sand-trace');
               return trace<desertLayers.indexOf('ground') && trace<desertLayers.indexOf('bank');
             }""")
+
+
+def desert_monument(page, url):
+    with desert_spawn(page, 849, 1040):
+        page.goto(f'{url}?court=thach-phat#sa-mac')
+        ready(page, 'sa-mac')
+        page.keyboard.down('KeyW')
+        try:
+            page.wait_for_function('desertHero?.y < 470')
+            page.wait_for_function('Math.abs(desertCamera.f) < 1')
+            assert page.evaluate('desertHero.y') >= 464
+        finally:
+            page.keyboard.up('KeyW')
+        expect(page.locator('#journey-zone')).to_have_text('Thạch Phật Xích Phong')
+        page.keyboard.down('KeyS')
+        try:
+            page.wait_for_function('desertHero?.y > 508')
+        finally:
+            page.keyboard.up('KeyS')
+        page.keyboard.down('KeyD')
+        try:
+            page.wait_for_function('desertHero?.x > 930')
+        finally:
+            page.keyboard.up('KeyD')
+        expect(page.locator('#interact')).to_be_visible()
+        page.keyboard.press('KeyE')
+        expect(page.locator('#journey-speech')).to_contain_text('tạc thẳng vào vách núi')
 
 
 def main():
@@ -658,6 +686,7 @@ def main():
                 desert_cliff_layer(desktop_page, url)
                 desert_gate_collision(desktop_page, url)
                 desert_oasis_layers(desktop_page, url)
+                desert_monument(desktop_page, url)
                 touch(touch_page, url)
                 startup_errors(browser, url)
                 browser.close()

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {snowHeight,snowWidth} from '../src/maps/snow-expansion.js';
-import {canWalk,gate,mapHeight,mapWidth,markers,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
+import {canWalk,court,gate,mapHeight,mapWidth,markers,monument,northEdgeAt,northExtension,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
 
-test('Xích Phong is slightly larger than Rừng Tuyết',()=>{
-  const areaRatio=mapWidth*mapHeight/(snowWidth*snowHeight);
+test('The new mountains extend the established Xích Phong map northward',()=>{
+  const areaRatio=mapWidth*(mapHeight-northExtension)/(snowWidth*snowHeight);
   assert.ok(areaRatio>1 && areaRatio<1.25);
+  assert.ok(gate.y-gate.h>court.bottom+16);
 });
 
 test('Every discovery site is reachable from the canyon entrance',()=>{
@@ -49,7 +50,7 @@ test('The old gate blocks movement along the entire front edge of both masonry w
 
 test('The north bank separates the open trail, the embankment and the water',()=>{
   for(let x=1180;x<=1340;x+=4) {
-    const y=405+(x-1180)*.1;
+    const y=northExtension+405+(x-1180)*.1;
     assert.ok(canWalk(x,y-5) && canWalk(x,y+5),`north trail at ${x}`);
   }
   const [bankX,bankY]=oasis.project([.50,.29]);
@@ -62,10 +63,10 @@ test('The north bank separates the open trail, the embankment and the water',()=
 
 test('All four oasis shores have a dry approach and stop movement before the water',()=>{
   const crossings=[
-    [[1029,557],[.15,.66]],
-    [[1303,430],[.65,.50]],
-    [[1450,574],[.83,.71]],
-    [[1240,675],[.50,.90]]
+    [[1029,557+northExtension],[.15,.66]],
+    [[1303,430+northExtension],[.65,.50]],
+    [[1450,574+northExtension],[.83,.71]],
+    [[1240,675+northExtension],[.50,.90]]
   ];
   for(const [dry,water] of crossings) {
     assert.ok(canWalk(...dry),dry.join());
@@ -85,4 +86,13 @@ test('The trail through the canyon and the oasis loop stay clear of rock bases',
       assert.ok(canWalk(x,y),`blocked trail near ${Math.round(x)},${Math.round(y)}`);
     }
   }
+});
+
+test('The north range closes the entire boundary and the monument forecourt stays open',()=>{
+  for(let x=0;x<mapWidth;x+=3) {
+    assert.ok(northEdgeAt(x)>410);
+    assert.ok(!canWalk(x,northEdgeAt(x)-1),`north wall at ${x}`);
+  }
+  assert.ok(!canWalk(monument.x,monument.y));
+  for(let y=monument.y+1;y<gate.y;y++) assert.ok(canWalk(monument.x,y),`monument approach at ${y}`);
 });

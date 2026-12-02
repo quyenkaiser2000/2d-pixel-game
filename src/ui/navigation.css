@@ -1,0 +1,296 @@
+.game-shell {
+  --minimap-size: clamp(82px, 10.7cqw, 174px);
+  --shortcut-size: clamp(49px, 5.1cqw, 77px);
+  --shortcut-height: max(44px, calc(var(--shortcut-size) - 3px));
+  --nav-rim: #ad8956;
+  --nav-fill: linear-gradient(#29433f, #182e36 60%, #13262f);
+}
+
+.hud-navigator {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: var(--inset);
+  inset-inline-end: var(--inset);
+  width: max-content;
+  max-width: calc(var(--minimap-size) + 18px);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.hud-minimap {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: var(--minimap-size);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  filter: drop-shadow(0 3px 4px #08131dba);
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.hud-minimap-field, .hud-minimap-bezel {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+
+.hud-minimap-field {
+  top: 48.3%;
+  left: 50%;
+  width: 72%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #152e3a;
+  transform: translate(-50%, -50%);
+}
+
+#minimap-view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.hud-minimap-bezel {
+  inset: 0;
+  background: url("../../assets/ui/hud-minimap-bezel.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.hud-minimap-north {
+  position: absolute;
+  top: 1%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: max(13px, 13%);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  background: #153135;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  color: #ffedb9;
+  font: 700 clamp(8px, .74cqw, 13px)/1 Georgia, serif;
+  text-shadow: 0 1px #151b1e;
+}
+
+.hud-minimap:hover .hud-minimap-bezel, .hud-minimap:focus-visible .hud-minimap-bezel {
+  filter: brightness(1.16);
+}
+
+#minimap-title {
+  z-index: 1;
+  max-width: 100%;
+  margin: -3px 0 0;
+  padding: 2px 8px 3px;
+  border: 1px solid var(--nav-rim);
+  background: var(--nav-fill);
+  box-shadow: inset 0 0 0 1px #172a31, 0 2px 4px #101923a3;
+  color: var(--ink);
+  font-size: clamp(10px, .8cqw, 14px);
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hud-shortcuts {
+  position: absolute;
+  z-index: 1;
+  right: var(--inset);
+  bottom: calc(var(--inset) + 30px);
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, .42cqw, 7px);
+}
+
+.hud-shortcuts > button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  width: var(--shortcut-size);
+  min-height: var(--shortcut-height);
+  padding: 3px 1px 4px;
+  border: 1px solid var(--nav-rim);
+  border-radius: 6px 6px 3px 3px;
+  background: var(--nav-fill);
+  box-shadow: inset 0 0 0 2px #152932, inset 0 0 0 3px #567163, 0 2px 4px #081822aa;
+  color: var(--ink);
+  font-size: clamp(10px, .8cqw, 14px);
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.hud-shortcuts > button:is(:hover, :focus-visible),
+.hud-dialog-close:hover, #map-list button:hover {
+  border-color: #e0b97c;
+  background: linear-gradient(#3c6356, #25454a 68%, #1b363e);
+  color: #fff4ce;
+}
+
+.hud-shortcut-icon {
+  display: block;
+  flex: none;
+  width: clamp(22px, 2.3cqw, 42px);
+  aspect-ratio: 1;
+  background: url("../../assets/ui/hud-function-icons.png") 0 0 / 300% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+[data-hud-page="equipment"] .hud-shortcut-icon, #feature-icon[data-hud-page="equipment"] { background-position-x: 50% }
+[data-hud-page="cultivation"] .hud-shortcut-icon, #feature-icon[data-hud-page="cultivation"] { background-position-x: 100% }
+
+.hud-dialog {
+  position: fixed;
+  width: min(calc(100% - 24px), 520px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 2.1vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 8px solid transparent;
+  border-image: var(--frame) 48 78 48 78 / 18px 30px / 0 stretch;
+  background: #142a34;
+  background-image: linear-gradient(140deg, #2b4545, #142a34 45%, #101f2b);
+  box-shadow: inset 0 0 0 3px #142a33, inset 0 0 0 4px #507067, 0 10px 28px #071018a8;
+  color: var(--ink);
+}
+
+.hud-dialog::backdrop { background: #08141bcc }
+.hud-map-dialog { width: min(calc(100% - 24px), 680px) }
+
+.hud-dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #8b7554;
+}
+
+.hud-dialog-heading h2 {
+  margin: 0;
+  color: #ffe6ab;
+  font: 700 clamp(19px, 2.6vw, 28px)/1.2 Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.hud-dialog-close {
+  margin-inline-start: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 5px 8px;
+  border: 1px solid #788578;
+  background: #203841;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+.hud-map-space {
+  display: grid;
+  place-items: center;
+  min-height: 68px;
+  overflow: hidden;
+  border: 1px solid #698277;
+  background: #0a202a;
+  box-shadow: inset 0 0 0 2px #152e36;
+}
+
+#map-overview {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(53dvh, 480px);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.hud-map-caption, .hud-map-key { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
+.hud-map-caption { justify-content: space-between; margin-bottom: 10px }
+#map-zone-title { margin: 0; color: var(--jade); overflow-wrap: anywhere }
+.hud-map-key { margin: 0; color: var(--muted); font-size: .86em }
+.hud-map-key b { color: #ffebac }
+.hud-map-key span:last-child b { color: #cfa979 }
+#map-switcher { margin-top: 12px }
+#map-list { display: flex; flex-wrap: wrap; gap: 5px }
+#map-list button {
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 1px solid #53736a;
+  background: #213842;
+  color: var(--muted);
+  font-size: clamp(11px, 1.5vw, 14px);
+  touch-action: manipulation;
+}
+#map-list button[aria-pressed="true"] { border-color: var(--nav-rim); background: #2c4e46; color: #fff0bb }
+
+.hud-sheet-intro { margin: 4px 0 14px; color: var(--muted) }
+.hud-sheet-stats { margin: 0 }
+.hud-sheet-stats > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 9px;
+  padding: 7px 0;
+  border-bottom: 1px solid #53675f;
+}
+.hud-sheet-stats dt, .hud-sheet-stats dd { margin: 0; overflow-wrap: anywhere }
+.hud-sheet-stats dt { color: var(--muted) }
+.hud-sheet-stats dd { color: var(--ink); font-weight: 650; text-align: end }
+.hud-sheet-meter { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin: 12px 0 }
+.hud-sheet-meter progress {
+  grid-column: 1/-1;
+  grid-row: 2;
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 1px solid #668d79;
+  background: #263c3e;
+}
+.hud-sheet-meter progress::-webkit-progress-bar { background: #263c3e }
+.hud-sheet-meter progress::-webkit-progress-value { background: linear-gradient(#a3e6ba, #4d9b72) }
+.hud-sheet-meter progress::-moz-progress-bar { background: linear-gradient(#a3e6ba, #4d9b72) }
+.hud-sheet-meter strong { grid-column: 2; grid-row: 1; color: #b8f9dc }
+
+@media (max-width: 1120px) {
+  .hud-shortcuts { bottom: calc(var(--inset) + var(--slot) + 54px) }
+}
+
+@media (max-width: 650px) {
+  .game-shell { --minimap-size: clamp(64px, 18cqw, 84px) }
+  .hud-center { top: calc(var(--inset) + var(--minimap-size) + 28px) }
+}
+
+@media (pointer: coarse) {
+  .hud-shortcuts { bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--action-size) + 17px) }
+  #map-list button { min-height: 44px }
+}
+
+@media (orientation: landscape) and (max-width: 740px) {
+  .hud-shortcuts { bottom: calc(var(--inset) + var(--action-size) + var(--slot) + 41px) }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .game-shell {
+    --shortcut-bottom: max(9px, env(safe-area-inset-bottom));
+    --shortcut-offset: 59px;
+    --input-top: min(calc(100% - var(--shortcut-bottom) - var(--shortcut-height) - var(--shortcut-offset)), calc(var(--world-bottom) + 79px));
+  }
+  .hud-overlay { top: max(var(--inset), calc(var(--world-top) - 230px)) }
+  .hud-overlay:has(:is(.hud-target, .hud-encounter-notice):not([hidden])) { top: max(var(--inset), calc(var(--world-top) - 282px)) }
+  .hud-navigator { position: relative; inset: auto; grid-area: 1 / 2; justify-self: end }
+  .hud-shortcuts { top: calc(var(--input-top) + var(--shortcut-offset)); bottom: auto }
+}
+
+@media (pointer: fine) and (orientation: portrait) and (max-width: 480px) {
+  .hud-shortcuts { bottom: calc(var(--inset) + 24px) }
+  .hud-dock { bottom: calc(var(--inset) + 84px) }
+  #interact { bottom: calc(var(--inset) + var(--cultivation-size) + var(--action-size) + 104px) }
+}

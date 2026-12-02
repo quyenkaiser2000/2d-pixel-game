@@ -3,7 +3,7 @@ import {directions, directionReach} from '../characters/directions.js';
 import {spareEffect} from './pool.js';
 import {createSwordMotes} from './sword-motes.js';
 
-export function createSnowEffects(ctx, world, hero, reducedEffects, width, height) {
+export function createSnowEffects(ctx, world, hero, reducedEffects) {
   const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;
 
   const fxRandom=randomFrom(34822);
@@ -69,7 +69,7 @@ export function createSnowEffects(ctx, world, hero, reducedEffects, width, heigh
     }
   }
 
-  function drawExposedGround(cx,cy) {
+  function drawExposedGround(cx,cy,width,height) {
     for (const [key,cover] of exposedSnow) {
       if (cover.until<=snowClock) { exposedSnow.delete(key); continue; }
       const x=key%snowColumns*snowTile, y=Math.floor(key/snowColumns)*snowTile;

@@ -1,4 +1,4 @@
-import {canvas,clamp,ellipse,pixel,polygon,randomFrom,viewWidth,viewHeight} from '../../engine/pixels.js';
+import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
 import {canWalk,deadwoods,desertZone,gate,inOasis,mapHeight,mapWidth,markers,oasis,rockArches,spawn,towers,walls} from './layout.js';
 import {createGround,terrainNoise} from './terrain.js';
@@ -55,7 +55,7 @@ function drawStele(ctx,x,y) {
   pixel(ctx,x-12,y-4,24,1,'#deba8a');
 }
 
-function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactButton}) {
+function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}) {
   const explored=new Set();
   let nearby,speech='',speechTime=0;
   function update(dt) {
@@ -75,10 +75,7 @@ function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactBut
     if(journeySpeech.textContent!==speech) journeySpeech.textContent=speech;
     journeySpeech.hidden=speechTime===0;
     interactButton.hidden=!nearby;
-    if(nearby) {
-      const label='E · '+nearby.label;
-      if(interactButton.textContent!==label) interactButton.textContent=label;
-    }
+    if(nearby && interactLabel.textContent!==nearby.label) interactLabel.textContent=nearby.label;
   }
   return {
     update,
@@ -96,7 +93,7 @@ export function createMap(ctx,atlases) {
   const assets={wall:atlases.desertWall,tower:atlases.desertTowers,gate:atlases.desertGate,
     oasis:atlases.desertOasis,rockArch:atlases.desertRockArch,deadwood:atlases.desertDeadwood};
   const landscape=[...walls,...towers,...rockArches,...deadwoods].map(item=>scenery(item,assets));
-  const arch=scenery({...gate,kind:'gate'},assets);
+  const arch={...scenery({...gate,kind:'gate'},assets),type:'gate',name:'Cổng cổ'};
   const water=scenery({...oasis,kind:'oasis'},assets);
   const base=createGround(), background=base.getContext('2d');
   base.dataset.map='sa-mac';
@@ -111,19 +108,34 @@ export function createMap(ctx,atlases) {
   const waterGlints=Array.from({length:28},()=>({x:oasis.x+(random()-.5)*oasis.w*.68,
     y:oasis.y-oasis.h*(.13+random()*.35),phase:random()*12})).filter(({x,y})=>inOasis(x,y));
 
+  function createOverview() {
+    const width=560,height=Math.round(width*mapHeight/mapWidth);
+    const art=canvas(width,height),overview=art.getContext('2d');
+    overview.scale(width/mapWidth,height/mapHeight);
+    overview.drawImage(base,0,0);
+    drawSprite(overview,water);
+    drawSprite(overview,arch);
+    return art;
+  }
+
   function createRenderer({hero,feet},actor,effects) {
-    const zoom=.92,width=viewWidth/zoom,height=viewHeight/zoom;
-    const cameraTop=()=>{
+    const zoom=.92,initial=canvasViewport(ctx);
+    const cameraTop=height=>{
       const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-550)/220),0,1);
       return clamp(hero.y-height/2-42-78*nearGate,0,mapHeight-height);
     };
-    let cx=clamp(hero.x-width/2,0,mapWidth-width);
-    let cy=cameraTop();
+    let width=initial.width/zoom,height=initial.height/zoom;
+    let cx=clamp(hero.x-width/2,0,mapWidth-width),cy=cameraTop(height);
     return (dt,time)=>{
+      const viewport=canvasViewport(ctx);
+      const nextWidth=viewport.width/zoom,nextHeight=viewport.height/zoom;
+      cx+=(width-nextWidth)/2;
+      cy+=(height-nextHeight)/2;
+      width=nextWidth;height=nextHeight;
       const ease=-Math.expm1(-6*dt);
       cx+=(clamp(hero.x-width/2,0,mapWidth-width)-cx)*ease;
-      cy+=(cameraTop()-cy)*ease;
-      const density=ctx.canvas.width/viewWidth*zoom;
+      cy+=(cameraTop(height)-cy)*ease;
+      const density=ctx.canvas.width/viewport.width*zoom;
       const {impact}=effects;
       const shake=!effects.reducedEffects.matches && impact.age<impact.life?
         Math.sin(impact.age*46)*impact.force*(1-impact.age/impact.life)**2:0;
@@ -199,6 +211,7 @@ export function createMap(ctx,atlases) {
 
   return {
     title:'Xích Phong Sa Mạc',mapWidth,mapHeight,spawn,objects,trainingPosts,canWalk,terrainNoise,
+    createOverview,
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
     createActivities:({hero},hud)=>activities(hero,hud),
     environment:{
@@ -208,7 +221,7 @@ export function createMap(ctx,atlases) {
         dustShadow:'#a67a51',dustLight:'#e7bf83'
       },
       showsGroundTrace:canWalk,showsWindTrace:canWalk,emitsWindDust:canWalk,
-      rippleOrigin:(x,y)=>inOasis(x,y)?{x,y}:undefined,showsRipple:inOasis
+      rippleOrigin:(x,y)=>inOasis(x,y)?[x,y]:undefined,showsRipple:inOasis
     }
   };
 }

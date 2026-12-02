@@ -1,11 +1,9 @@
-import { canvas, clamp, detailLine, ellipse, pixel, polygon, randomFrom, viewWidth, viewHeight } from '../engine/pixels.js';
+import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
 
 export function createMap(ctx, atlases) {
-  const width = viewWidth, height = viewHeight;
-
   const mapWidth = 1280, mapHeight = 900;
 
   const random = randomFrom(3049);
@@ -790,6 +788,7 @@ export function createMap(ctx, atlases) {
   function createRenderer({hero, feet}, character, effects) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
     const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
+    let {width, height} = canvasViewport(ctx);
     const snow = Array.from({length: 34}, () => ({
       x: range(0,width), y: range(0,height), speed: range(9,26),
       opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)
@@ -798,20 +797,39 @@ export function createMap(ctx, atlases) {
     const waterLights=Array.from({length:32},()=>({x:range(layout.pond.x-layout.pond.rx,layout.pond.x+layout.pond.rx),y:range(layout.pond.y-layout.pond.ry,layout.pond.y+layout.pond.ry),phase:range(0,6.28)}));
 
     const camera = {x: hero.x - width/2, y: clamp(hero.y-height/2-76,layout.northView,mapHeight-height)};
+    let vignette = createVignette();
+
+    function createVignette() {
+      const shade = ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
+      shade.addColorStop(0,'#263f5900');
+      shade.addColorStop(1,'#23384e1c');
+      return shade;
+    }
 
     function drawScene(dt, time) {
+      const viewport = canvasViewport(ctx);
+      if (viewport.width !== width || viewport.height !== height) {
+        camera.x += (width - viewport.width) / 2;
+        camera.y += (height - viewport.height) / 2;
+        for (const flake of snow) {
+          flake.x *= viewport.width / width;
+          flake.y *= viewport.height / height;
+        }
+        ({width, height} = viewport);
+        vignette = createVignette();
+      }
       camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
       camera.y += (clamp(hero.y-height/2-76,layout.northView,mapHeight-height)-camera.y) * Math.min(1,dt*5);
       const kick=(!reducedEffects.matches && impact.age<impact.life)
         ? impact.force*(1-impact.age/impact.life)**2 : 0;
       const recoil=directions[impact.direction];
-      const cx=Math.round(clamp(camera.x+recoil.x*kick*Math.cos(impact.age*47),0,mapWidth-width));
-      const cy=Math.round(clamp(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)),layout.northView,mapHeight-height));
+      const cx=clamp(Math.round(camera.x+recoil.x*kick*Math.cos(impact.age*47)),0,mapWidth-width);
+      const cy=clamp(Math.round(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58))),layout.northView,mapHeight-height);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(ground,cx,cy,width,height,0,0,width,height);
       ctx.save();
       ctx.translate(-cx,-cy);
-      drawExposedGround(cx,cy);
+      drawExposedGround(cx,cy,width,height);
       for (const glint of waterLights) {
         const x=glint.x+Math.sin(time*.65+glint.phase)*9,y=glint.y+Math.sin(time*.72+glint.phase)*3;
         if(!waterAt(x,y,-3)) continue;
@@ -875,11 +893,6 @@ export function createMap(ctx, atlases) {
       ctx.fillRect(0,0,width,height);
     }
 
-    const vignette = ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
-
-    vignette.addColorStop(0,'#263f5900');
-
-    vignette.addColorStop(1,'#23384e1c');
     return drawScene;
   }
 

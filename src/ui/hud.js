@@ -1,0 +1,98 @@
+import { clamp } from '../engine/pixels.js';
+import {
+  createCultivationEffects, cultivationBreakthroughDuration, cultivationOverflowThreshold
+} from './cultivation-effects.js';
+
+export function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+export function bindMeter(meter, valueLabel) {
+  return (value, max) => {
+    if (meter.max !== max) meter.max = max;
+    if (meter.value !== value || !meter.hasAttribute('value')) meter.value = value;
+    setText(valueLabel, `${value} / ${max}`);
+  };
+}
+
+export function bindCultivationHud(panel, reducedEffects) {
+  const meter = panel.querySelector('#cultivation-progress');
+  const label = panel.querySelector('#cultivation-progress-value');
+  const drawEffects = createCultivationEffects(panel.querySelector('.hud-cultivation-effects'));
+  const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
+  let previousCultivation;
+  let previousBreakthroughCount;
+  let breakthroughTime = null;
+
+  return function showCultivation(cultivation, now = performance.now() / 1000) {
+    if (cultivation !== previousCultivation) {
+      previousCultivation = cultivation;
+      previousBreakthroughCount = cultivation.breakthroughCount;
+      breakthroughTime = null;
+    } else if (cultivation.breakthroughCount > previousBreakthroughCount) {
+      previousBreakthroughCount = cultivation.breakthroughCount;
+      breakthroughTime = now;
+    }
+
+    const age = breakthroughTime === null ? null : now - breakthroughTime;
+    const breaking = age !== null && age < cultivationBreakthroughDuration;
+    const progress = clamp(cultivation.progress, 0, 1);
+    const shownProgress = breaking && age < .32 ? 1 : progress;
+    const state = breaking ? 'breakthrough'
+      : progress >= cultivationOverflowThreshold ? 'overflow' : 'filling';
+    if (panel.dataset.state !== state) panel.dataset.state = state;
+    if (!meter.hasAttribute('value') || meter.value !== shownProgress) {
+      meter.value = shownProgress;
+      setText(label, percent.format(shownProgress));
+      meter.setAttribute('aria-valuetext', label.textContent);
+    }
+    drawEffects(shownProgress, now, age, reducedEffects.matches);
+  };
+}
+
+export function bindTargetHud(panel, lockButton, notice) {
+  const name = panel.querySelector('#hud-target-name');
+  const rank = panel.querySelector('#hud-target-rank');
+  const health = panel.querySelector('#target-health');
+  const showHealth = bindMeter(health, panel.querySelector('#target-health-value'));
+  const lockIndicator = panel.querySelector('#hud-lock-state');
+  const focus = panel.querySelector('#hud-target-focus');
+  const focusName = panel.querySelector('#hud-target-focus-name');
+  const status = notice.querySelector('#encounter-status');
+  const retry = notice.querySelector('#retry-encounter');
+
+  return function showTarget(target) {
+    const locked = target?.locked === true;
+    const pressed = String(locked);
+    const label = locked ? 'Bỏ khóa' : 'Khóa mục tiêu';
+    if (lockButton.getAttribute('aria-pressed') !== pressed) {
+      lockButton.setAttribute('aria-pressed', pressed);
+      lockButton.setAttribute('aria-label', label);
+      lockButton.title = label;
+    }
+    const hideLock = !locked;
+    if (lockIndicator.hidden !== hideLock) lockIndicator.hidden = hideLock;
+    if (panel.hidden !== hideLock) panel.hidden = hideLock;
+
+    const message = target?.message ?? '';
+    const hideRetry = !target?.canRetry;
+    const hideStatus = message === '';
+    const hideNotice = hideStatus && hideRetry;
+    setText(status, message);
+    if (status.hidden !== hideStatus) status.hidden = hideStatus;
+    if (retry.hidden !== hideRetry) retry.hidden = hideRetry;
+    if (notice.hidden !== hideNotice) notice.hidden = hideNotice;
+    if (!locked) return;
+
+    // Both ranks use the same live data. A boss selects the ornate frame and larger meter.
+    const {name: targetName, rank: targetRank = 'normal', hp, maxHp, focusName: aimedAt = ''} = target;
+    if (panel.dataset.rank !== targetRank) panel.dataset.rank = targetRank;
+    const hideRank = targetRank !== 'boss';
+    if (rank.hidden !== hideRank) rank.hidden = hideRank;
+    setText(name, targetName);
+    showHealth(hp, maxHp);
+    setText(focusName, aimedAt);
+    const hideFocus = aimedAt === '';
+    if (focus.hidden !== hideFocus) focus.hidden = hideFocus;
+  };
+}

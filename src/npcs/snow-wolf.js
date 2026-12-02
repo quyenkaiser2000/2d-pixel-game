@@ -2,15 +2,17 @@ import {clamp} from '../engine/pixels.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
 import {techniques} from '../skills/sword-combo.js';
 
+const lockRange = 270;
+const lockReleaseRange = 330;
+
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst}=combat;
-  const {status,dashButton,heroHealth,wolfHealth,encounterStatus,retryEncounter,targetButton}=hud;
+  const {showStatus,showTarget}=hud;
 
   const wolfHome = {x:128,y:bridgeY};
   const encounterStart = {x:riverX(bridgeY)-riverHalfWidth-12,y:bridgeY};
-  const heroMaxHealth = 100;
   const wolfMaxHealth = 85;
   const wolfWindup = .64;
   const wolfLungeRange = 83;
@@ -23,12 +25,12 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   const wolfBrakeTime = .14;
   const wolfPatrol = [{x:150,y:298},{x:118,y:284}];
 
-  const wolf = {x:wolfHome.x,y:wolfHome.y,hp:wolfMaxHealth,state:'idle',age:0,
+  const wolf = {x:wolfHome.x,y:wolfHome.y,hp:wolfMaxHealth,state:'idle',age:0,target:null,
     dx:1,dy:0,facing:1,recoil:0,range:wolfLungeRange,traveled:0,struck:false,
     gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,
     patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
-  const encounter = {hp:heroMaxHealth,hurt:0,outcome:'',dodged:false,targeted:false};
+  const encounter = {hurt:0,outcome:'',dodged:false,targeted:false};
   function onWolfBank(x,y) {
     return x<riverX(y)-riverHalfWidth-2;
   }
@@ -38,25 +40,18 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   }
 
   function canTargetWolf(range) {
-    return encounter.hp>0 && wolf.hp>0 && onWolfBank(hero.x,hero.y)
+    return hero.hp>0 && wolf.hp>0
       && Math.hypot(wolf.x-hero.x,wolf.y-hero.y)<=range;
   }
 
   function targetDirection() {
-    if (!encounter.targeted || !canTargetWolf(205)) return 0;
+    if (!encounter.targeted || !canTargetWolf(lockReleaseRange)) return 0;
     return directionFromVector(wolf.x-hero.x,wolf.y-hero.y);
   }
 
   function toggleTarget() {
-    encounter.targeted=!encounter.targeted && canTargetWolf(165);
-    updateTargetButton();
-  }
-
-  function updateTargetButton() {
-    const label=encounter.targeted?'Bỏ khóa':'Khóa mục tiêu';
-    if (targetButton.textContent!==label) targetButton.textContent=label;
-    const pressed=String(encounter.targeted);
-    if (targetButton.getAttribute('aria-pressed')!==pressed) targetButton.setAttribute('aria-pressed',pressed);
+    encounter.targeted=!encounter.targeted && canTargetWolf(lockRange);
+    updateEncounterHUD();
   }
 
   function wolfInReach(technique,axis) {
@@ -75,6 +70,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
     burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?5:16,false);
     if (!wolf.hp) {
+      wolf.target=null;
       wolf.defeatFrame=wolf.state==='lunge'?3:wolf.state==='windup'?2:wolf.moving?1:0;
       wolf.state='down';
       wolf.age=0;
@@ -217,9 +213,10 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       encounter.dodged=true;
       return;
     }
-    encounter.hp=Math.max(0,encounter.hp-damage);
+    hero.hp=Math.max(0,hero.hp-damage);
     encounter.hurt=.30;
-    if (encounter.hp) return;
+    if (hero.hp) return;
+    wolf.target=null;
     encounter.outcome='lost';
     fight.index=-1;
     fight.queued.length=0;
@@ -227,15 +224,17 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     dash.attacks.length=0;
     dash.requested=0;
     hero.stride=0;
-    status.textContent='Bãi luyện kiếm';
+    showStatus('Bãi luyện kiếm');
   }
 
   function snapAtHero(wasDashing) {
-    const dx=hero.x-wolf.x, dy=hero.y-wolf.y;
+    const target=wolf.target;
+    if (!target) return;
+    const dx=target.x-wolf.x, dy=target.y-wolf.y;
     const forward=dx*wolf.dx+dy*wolf.dy;
     const lateral=dx*wolf.dy-dy*wolf.dx;
     const distance=Math.hypot(dx,dy);
-    if (onWolfBank(hero.x,hero.y) && forward>=0 && forward<=wolfBiteReach && Math.abs(lateral)<=16
+    if (onWolfBank(target.x,target.y) && forward>=0 && forward<=wolfBiteReach && Math.abs(lateral)<=16
         && wolfPathClear(dx/(distance || 1),dy/(distance || 1),distance)) {
       wolfHitsHero(12,wasDashing);
     }
@@ -248,7 +247,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     wolf.y+=wolf.dy*step;
     wolf.traveled+=step;
     // A moving point against the wolf's swept path, in the hero's frame.
-    if (!wolf.struck && pointOnPounce(0,0,x-previousX,y-previousY,wolf.x-hero.x,wolf.y-hero.y)) {
+    const target=wolf.target;
+    if (target && !wolf.struck && pointOnPounce(0,0,x-previousX,y-previousY,wolf.x-target.x,wolf.y-target.y)) {
       wolf.struck=true;
       wolfHitsHero(22,wasDashing);
     }
@@ -299,7 +299,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
     const dx=hero.x-wolf.x, dy=hero.y-wolf.y;
     const distance=Math.hypot(dx,dy);
-    if (!onWolfBank(hero.x,hero.y) || distance>168) {
+    wolf.target=onWolfBank(hero.x,hero.y) && distance<=168 ? hero : null;
+    if (!wolf.target) {
       wolf.pressure=0;
       patrolWolf(dt);
       return;
@@ -327,10 +328,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   }
 
   function updateEncounterHUD() {
-    if (encounter.targeted && !canTargetWolf(205)) encounter.targeted=false;
-    updateTargetButton();
-    if (heroHealth.value!==encounter.hp) heroHealth.value=encounter.hp;
-    if (wolfHealth.value!==wolf.hp) wolfHealth.value=wolf.hp;
+    if (encounter.targeted && !canTargetWolf(lockReleaseRange)) encounter.targeted=false;
     let message='Qua cầu phía tây để gặp Tuyết Lang';
     if (encounter.outcome==='won') message='Đã hạ Tuyết Lang';
     else if (encounter.outcome==='lost') message='Bạn đã gục trước Tuyết Lang';
@@ -341,26 +339,28 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     else if (wolf.state==='recover') message='Tuyết Lang hở thế · Chém ba lần để phản công';
     else if (wolf.state==='evade') message='Tuyết Lang lách sang bên';
     else if (wolf.state==='chase') message='Tuyết Lang đang áp sát';
-    if (encounterStatus.textContent!==message) encounterStatus.textContent=message;
-    const hideRetry=!encounter.outcome;
-    if (retryEncounter.hidden!==hideRetry) retryEncounter.hidden=hideRetry;
+    showTarget({
+      name:'Tuyết Lang', hp:wolf.hp, maxHp:wolfMaxHealth, locked:encounter.targeted,
+      focusName:wolf.target?.name, message, canRetry:Boolean(encounter.outcome)
+    });
   }
 
   function retry() {
-    Object.assign(hero,encounterStart,{direction:-1,stride:0,moved:0});
-    Object.assign(wolf,wolfHome,{hp:wolfMaxHealth,state:'idle',age:0,dx:1,dy:0,facing:1,
+    Object.assign(hero,encounterStart,{
+      direction:-1,stride:0,moved:0,hp:hero.maxHp,qi:hero.maxQi,stamina:hero.maxStamina
+    });
+    Object.assign(wolf,wolfHome,{hp:wolfMaxHealth,state:'idle',age:0,dx:1,dy:0,facing:1,target:null,
       recoil:0,range:wolfLungeRange,traveled:0,struck:false,
       gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
-    Object.assign(encounter,{hp:heroMaxHealth,hurt:0,outcome:'',dodged:false,targeted:false});
+    Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false});
     fight.index=-1; fight.age=0; fight.freeze=0; fight.direction=-1; fight.queued.length=0;
-    dash.active=false; dash.cooldown=0; dash.requested=0; dash.resumeUntil=0; dash.attacks.length=0;
-    dashButton.style.setProperty('--charge','100%');
+    dash.active=false; dash.cooldown=0; dash.requested=0; dash.resumeUntil=0; dash.attacks.length=0; dash.staminaDelay=0;
+    combat.updateHUD();
     for (const ghost of dashGhosts) ghost.life=0;
     input.clear();
-    status.textContent='Bãi luyện kiếm';
-    retryEncounter.blur();
+    showStatus('Bãi luyện kiếm');
     updateEncounterHUD();
   }
 

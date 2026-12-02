@@ -1,4 +1,5 @@
 import os
+import re
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,6 +9,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
+COOLDOWN = re.compile(r'\bcooldown\b')
 OBSERVE_CANVAS = """() => {
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
@@ -20,12 +22,12 @@ OBSERVE_CANVAS = """() => {
       }
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'rung-tuyet' && args.length === 8) {
-      window.snowCamera = {x: args[0]/2, y: args[1]/2};
+      window.snowCamera = {x: args[0]/2, y: args[1]/2, width: args[6], height: args[7]};
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'khe-truc' && args.length === 8) {
       const [x,y,w,h,dx,dy,dw,dh] = args;
       window.courtyardVisible = x>=0 && y>=0 && x+w<=image.width && y+h<=image.height &&
-        dx===0 && dy===0 && dw===640 && dh===360;
+        dx===0 && dy===0 && dw===this.canvas.width/3 && dh===this.canvas.height/3;
     }
     if (this.canvas.id === 'world' && /kiem-khach-(di-cheo|chem-cheo)/.test(image.src ?? '')) {
       const diagonal = image.src.includes('di-cheo') ? 'walk' : 'strike';
@@ -59,6 +61,31 @@ def ready(page, id):
     expect(page.locator('#load-error')).to_be_hidden()
 
 
+def choose_map(page, id):
+    page.locator('#minimap-button').click()
+    expect(page.locator('#map-dialog')).to_be_visible()
+    page.locator(f'[data-map="{id}"]').click()
+    expect(page.locator('#map-dialog')).to_be_hidden()
+
+
+def startup_errors(browser, url):
+    page = browser.new_page()
+    try:
+        page.goto((ROOT / 'index.html').as_uri() + '#rung-tuyet')
+        expect(page.locator('#combat-status')).to_have_text('Cần mở game qua HTTP')
+        expect(page.locator('#load-error')).to_be_visible()
+        expect(page.locator('#load-error a')).to_have_attribute(
+            'href', 'http://127.0.0.1:8000/#rung-tuyet',
+        )
+
+        page.route('**/src/main.js', lambda route: route.abort())
+        page.goto(url)
+        expect(page.locator('#combat-status')).to_have_text('Lỗi khởi động')
+        expect(page.locator('#load-error')).to_be_visible()
+    finally:
+        page.close()
+
+
 def tong_mon_start(page, url):
     page.goto(url)
     ready(page, 'tong-mon')
@@ -74,12 +101,109 @@ def tong_mon_start(page, url):
       return bridges.filter(bridge=>bridge.stations.some(({x,y})=>!canWalk(x,y))).map(bridge=>bridge.id);
     }""", url)
     assert not blocked_bridges, blocked_bridges
+    expect(page.locator('#hero-name')).to_have_text('Thanh Vân')
+    expect(page.locator('#hero-path')).to_have_text('Kiếm tu')
+    expect(page.locator('#hero-realm')).to_have_text('Luyện Khí tầng 1')
+    expect(page.locator('#hero-power')).to_have_text('334')
+    expect(page.locator('#hero-health-value')).to_have_text('100 / 100')
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    expect(page.locator('#hero-stamina-value')).to_have_text('100 / 100')
+    expect(page.locator('.hud-hotbar .hud-slot')).to_have_count(8)
+    expect(page.locator('.hud-hotbar button')).to_have_count(1)
+    expect(page.locator('#cultivation-progress-value')).to_have_text('0%')
+    expect(page.locator('#cultivation-progress')).to_have_attribute('aria-valuetext', '0%')
+    expect(page.locator('.hud-cultivation-readout')).to_have_text('0%')
+
+
+def cultivation_hud(page):
+    states = page.evaluate("""async () => {
+      const {bindCultivationHud} = await import('./src/ui/hud.js');
+      const {recordCultivationBreakthrough} = await import('./src/characters/cultivation.js');
+      const panel = document.querySelector('#hud-cultivation').cloneNode(true);
+      const show = bindCultivationHud(panel, {matches:false});
+      const cultivation = {progress:.98, breakthroughCount:0};
+      const label = panel.querySelector('#cultivation-progress-value');
+      const states = [];
+      const render = time => {
+        show(cultivation, time);
+        states.push([panel.dataset.state, label.textContent]);
+      };
+      render(1);
+      cultivation.progress=.99;
+      render(2);
+      cultivation.progress=1;
+      render(3);
+      recordCultivationBreakthrough(cultivation);
+      render(4);
+      render(4.5);
+      render(5.4);
+      return states;
+    }""")
+    assert states == [
+        ['filling', '98%'], ['overflow', '99%'], ['overflow', '100%'],
+        ['breakthrough', '100%'], ['breakthrough', '0%'], ['filling', '0%'],
+    ], states
+
+
+def navigation_hud(page):
+    expect(page.locator('#minimap-title')).to_have_text('Tông Môn')
+    before = page.locator('#minimap-view').evaluate('(map) => map.toDataURL()')
+    page.keyboard.down('KeyD')
+    try:
+        page.wait_for_function("before => document.querySelector('#minimap-view').toDataURL() !== before", arg=before)
+    finally:
+        page.keyboard.up('KeyD')
+    page.locator('#minimap-button').click()
+    expect(page.locator('#map-dialog')).to_be_visible()
+    expect(page.locator('#map-zone-title')).to_have_text('Tông Môn')
+    expect(page.locator('#map-overview')).to_be_visible()
+    page.keyboard.press('Escape')
+    expect(page.locator('#map-dialog')).to_be_hidden()
+
+    dialog = page.locator('#feature-dialog')
+    for key, title, field, value in [
+        ('character', 'Nhân vật', 'name', 'Thanh Vân'),
+        ('equipment', 'Trang bị', 'weapon', 'Kiếm cơ bản'),
+        ('cultivation', 'Tu vi', 'cultivation', '0%'),
+    ]:
+        page.locator(f'#hud-shortcuts [data-hud-page="{key}"]').click()
+        expect(dialog).to_be_visible()
+        expect(dialog.locator('h2')).to_have_text(title)
+        expect(dialog.locator(f'[data-hud-panel="{key}"] [data-value="{field}"]')).to_have_text(value)
+        page.keyboard.press('KeyJ')
+        expect(page.locator('#combo-count')).to_be_hidden()
+        dialog.locator('.hud-dialog-close').click()
+        expect(dialog).to_be_hidden()
+
+
+def snow_viewport_resize(page):
+    viewport = page.viewport_size
+    hero = page.evaluate('({ ...window.snowHero, draws: window.heroDraws })')
+    try:
+        page.set_viewport_size({'width': 1920, 'height': 847})
+        page.wait_for_function("""draws => {
+          const canvas = document.querySelector('#world');
+          const {x, y, width, height} = canvas.getBoundingClientRect();
+          const {a, b, c, d} = canvas.getContext('2d').getTransform();
+          return x === 0 && y === 0 && width === 1920 && height === 847 &&
+            canvas.width === 2448 && canvas.height === 1080 &&
+            a === 3 && b === 0 && c === 0 && d === 3 &&
+            window.snowCamera?.width === 816 && window.snowCamera?.height === 360 &&
+            window.heroDraws > draws;
+        }""", arg=hero['draws'])
+        moved = page.evaluate('window.snowHero')
+        assert abs(moved['x'] - hero['x']) < 1 and abs(moved['y'] - hero['y']) < 1, (hero, moved)
+        expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('#encounter')).to_be_visible()
+    finally:
+        page.set_viewport_size(viewport)
+    page.wait_for_function('window.snowCamera?.width === 640 && window.snowCamera?.height === 360')
 
 
 def snow_encounter(page, url):
     page.goto(url + '#rung-tuyet')
     ready(page, 'rung-tuyet')
-    expect(page.locator('#encounter')).to_be_visible()
+    expect(page.locator('#encounter')).to_be_hidden()
     for key in ('KeyW', 'KeyD'):
         page.keyboard.down(key)
     try:
@@ -91,13 +215,16 @@ def snow_encounter(page, url):
             page.keyboard.up(key)
     page.wait_for_function('window.diagonalIdleRow === 1')
 
-    page.locator('[data-map="khe-truc"]').click()
+    choose_map(page, 'khe-truc')
     ready(page, 'khe-truc')
     expect(page.locator('#encounter')).to_be_hidden()
     expect(page.locator('#target-button')).to_be_hidden()
-    page.locator('[data-map="rung-tuyet"]').click()
+    choose_map(page, 'rung-tuyet')
     ready(page, 'rung-tuyet')
     expect(page.locator('#encounter-status')).to_contain_text('Qua cầu')
+    expect(page.locator('#hud-lock-state')).to_be_hidden()
+    page.keyboard.press('KeyQ')
+    expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'false')
     page.keyboard.down('KeyW')
     try:
         page.wait_for_function('window.snowHero?.y <= 295')
@@ -105,14 +232,66 @@ def snow_encounter(page, url):
         page.keyboard.up('KeyW')
     page.keyboard.down('KeyA')
     try:
-        page.wait_for_function('window.snowHero?.x < 190')
+        page.wait_for_function('window.snowHero?.x < 380')
     finally:
         page.keyboard.up('KeyA')
     page.keyboard.press('KeyQ')
     expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#encounter')).to_be_visible()
+    expect(page.locator('#encounter')).to_have_attribute('data-rank', 'normal')
+    expect(page.locator('#hud-target-name')).to_have_text('Tuyết Lang')
+    expect(page.locator('#target-health-value')).to_have_text('85 / 85')
+    expect(page.locator('#hud-target-rank')).to_be_hidden()
+    expect(page.locator('#hud-lock-state')).to_be_visible()
+    expect(page.locator('#hud-target-focus')).to_be_hidden()
+    page.keyboard.press('KeyQ')
+    expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#encounter')).to_be_hidden()
+    expect(page.locator('#encounter-status')).to_be_visible()
+    page.locator('#target-button').click()
+    expect(page.locator('#hud-lock-state')).to_be_visible()
+    snow_viewport_resize(page)
+    page.keyboard.down('KeyA')
+    try:
+        page.wait_for_function('window.snowHero?.x < 190')
+    finally:
+        page.keyboard.up('KeyA')
+    expect(page.locator('#hud-target-focus')).to_be_visible()
+    expect(page.locator('#hud-target-focus-name')).to_have_text('Thanh Vân')
     for _ in range(3):
-        page.keyboard.press('KeyJ')
-    page.wait_for_function("document.querySelector('#wolf-health').value < 85")
+        page.keyboard.press('Digit1')
+    page.wait_for_function("document.querySelector('#target-health').value < 85")
+    wolf_hp = page.locator('#target-health').evaluate('(meter) => meter.value')
+    expect(page.locator('#target-health-value')).to_have_text(f'{wolf_hp} / 85')
+    page.wait_for_function("document.querySelector('#hero-health').value < 100")
+    hero_hp = page.locator('#hero-health').evaluate('(meter) => meter.value')
+    expect(page.locator('#hero-health-value')).to_have_text(f'{hero_hp} / 100')
+
+
+def boss_hud(page, url):
+    page.goto(url + '#tong-mon')
+    ready(page, 'tong-mon')
+    page.evaluate("""async () => {
+      const {bindTargetHud} = await import('./src/ui/hud.js');
+      const showTarget = bindTargetHud(document.querySelector('#encounter'), document.querySelector('#target-button'),
+        document.querySelector('#encounter-notice'));
+      showTarget({name:'Thủ lĩnh thử nghiệm', rank:'boss', hp:640, maxHp:900, locked:true});
+    }""")
+    expect(page.locator('#encounter')).to_be_visible()
+    expect(page.locator('#encounter')).to_have_attribute('data-rank', 'boss')
+    expect(page.locator('#hud-target-name')).to_have_text('Thủ lĩnh thử nghiệm')
+    expect(page.locator('#hud-target-rank')).to_have_text('Boss')
+    expect(page.locator('#hud-target-rank')).to_be_visible()
+    expect(page.locator('#target-health')).to_have_js_property('value', 640)
+    expect(page.locator('#target-health-value')).to_have_text('640 / 900')
+    expect(page.locator('#hud-lock-state')).to_be_visible()
+    expect(page.locator('#retry-encounter')).to_be_hidden()
+
+    choose_map(page, 'rung-tuyet')
+    ready(page, 'rung-tuyet')
+    expect(page.locator('#encounter')).to_be_hidden()
+    expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'false')
+    expect(page.locator('#hud-lock-state')).to_be_hidden()
 
 
 def snow_expansion(page, url):
@@ -199,7 +378,7 @@ def desktop(page, url):
     }, true)""")
     for id, title in [('rung-tuyet', 'Bãi luyện kiếm'), ('khe-truc', 'Võ Quán Khê Trúc')]:
         page.evaluate('blocked => { window.blockMapHashchange = blocked; }', id == 'khe-truc')
-        page.locator(f'[data-map="{id}"]').click()
+        choose_map(page, id)
         ready(page, id)
         page.evaluate('window.blockMapHashchange = false')
         expect(page.locator('#combat-status')).to_have_text(title)
@@ -212,19 +391,58 @@ def desktop(page, url):
             page.keyboard.up('ArrowRight')
 
         page.evaluate('window.swordParticles = 0')
-        for _ in range(3):
+        page.keyboard.press('Digit1')
+        expect(page.locator('#combo-count')).to_have_text('1/3')
+        for _ in range(2):
             page.keyboard.press('KeyJ')
         expect(page.locator('#combat-status')).to_contain_text('3/3 · Xuyên Tuyết')
+        expect(page.locator('#combo-count')).to_have_text('3/3')
         page.wait_for_function('window.swordParticles > 0')
         expect(page.locator('#combat-status')).to_have_text(title)
+        expect(page.locator('#combo-count')).to_be_hidden()
         page.keyboard.press('Shift')
         expect(page.locator('#combat-status')).to_contain_text('Lướt')
-        expect(page.locator('#dash')).to_have_class('cooldown')
+        expect(page.locator('#hero-stamina-value')).to_have_text('80 / 100')
+        expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+        expect(page.locator('#dash')).to_have_class(COOLDOWN)
+        expect(page.locator('#dash-countdown')).to_have_text(re.compile(r'0,[1-6]s'))
+        expect(page.locator('#dash-countdown')).to_be_hidden()
+        expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
+        assert page.locator('#dash').evaluate("(button) => button.style.getPropertyValue('--charge')") == '100%'
 
     page.go_back()
     ready(page, 'rung-tuyet')
     page.reload()
     ready(page, 'rung-tuyet')
+
+
+def desert_hud(page):
+    viewport = page.viewport_size
+    try:
+        page.set_viewport_size({'width':1920, 'height':847})
+        choose_map(page, 'sa-mac')
+        ready(page, 'sa-mac')
+        expect(page.locator('#minimap-title')).to_have_text('Xích Phong Sa Mạc')
+        expect(page.locator('#world')).to_have_class('pixelated-map')
+        page.wait_for_function("""() => {
+          const canvas = document.querySelector('#world');
+          const {width, height} = canvas.getBoundingClientRect();
+          const {a,d} = canvas.getContext('2d').getTransform();
+          return width === 1920 && height === 847 && a === d &&
+            Math.abs(canvas.width / canvas.height - width / height) < .003;
+        }""")
+        page.locator('#minimap-button').click()
+        expect(page.locator('#map-zone-title')).to_have_text('Xích Phong Sa Mạc')
+        colors = page.locator('#map-overview').evaluate("""canvas => {
+          const ctx = canvas.getContext('2d');
+          return new Set([230, 320, 410, 500, 590].map(x =>
+            Array.from(ctx.getImageData(x, 240, 1, 1).data).join(',')
+          )).size;
+        }""")
+        assert colors > 1, 'Bản đồ Xích Phong chưa có địa hình'
+        page.locator('#map-dialog .hud-dialog-close').click()
+    finally:
+        page.set_viewport_size(viewport)
 
 
 def touch(page, url):
@@ -247,6 +465,7 @@ def touch(page, url):
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
     page.locator('#dash').tap()
     expect(page.locator('#combat-status')).to_contain_text('Lướt')
+    expect(page.locator('#hero-stamina-value')).to_have_text('80 / 100')
 
 
 def courtyard_sword_pose(page, url):
@@ -273,11 +492,14 @@ def courtyard_sword_pose(page, url):
             expect(page.locator('#combat-status')).to_contain_text('Hoành Trảm · ' + label)
             page.wait_for_function('window.diagonalDraws?.strike === true')
             page.keyboard.press('Shift')
-            expect(page.locator('#combat-status')).to_have_text('Lướt · ' + label)
+            page.wait_for_function(
+                "message => document.querySelector('#combat-status').textContent === message",
+                arg='Lướt · ' + label,
+            )
         finally:
             page.evaluate(set_keys, ['keyup', keys])
         expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
-        expect(page.locator('#dash')).not_to_have_class('cooldown')
+        expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
 
 
 def main():
@@ -300,11 +522,16 @@ def main():
                 for page in (desktop_page, touch_page):
                     page.route('**/favicon.ico', lambda route: route.fulfill(status=204))
                 tong_mon_start(desktop_page, url)
+                cultivation_hud(desktop_page)
+                navigation_hud(desktop_page)
                 desktop(desktop_page, url)
                 snow_encounter(desktop_page, url)
+                boss_hud(desktop_page, url)
                 snow_expansion(desktop_page, url)
                 courtyard_sword_pose(desktop_page, url)
+                desert_hud(desktop_page)
                 touch(touch_page, url)
+                startup_errors(browser, url)
                 browser.close()
         finally:
             server.shutdown()

@@ -4,6 +4,11 @@ import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-targ
 import { techniques } from './sword-combo.js';
 import { spareEffect } from '../effects/pool.js';
 
+const dashStaminaCost = 20;
+const staminaRecoveryDelay = 1;
+const staminaPerSecond = 20;
+const swordComboDamage = techniques.reduce((total, technique) => total + technique.damage, 0);
+
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct=()=>true,
   targetDirection=()=>0,
@@ -12,7 +17,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 }={}) {
   const {canWalk, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
   const {beginSwordWind, burst, scatterPowder, impact, reducedEffects} = effects;
-  const {status, dashButton} = hud;
+  const {showStatus, showHero, dashButton, dashCountdown, comboCount} = hud;
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
   const dashGhosts = Array.from({length:12}, () => ({age:0, life:0}));
@@ -21,7 +26,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   const dash={
     active:false,age:0,cooldown:0,direction:1,requested:0,requestedDirection:0,
-    attacks:[],resumeIndex:0,resumeUntil:0,ghostTick:0
+    attacks:[],resumeIndex:0,resumeUntil:0,ghostTick:0,staminaDelay:0
   };
 
   function directedInput() {
@@ -30,7 +35,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function requestDash() {
-    if (!canAct() || dash.active || dash.cooldown>.12) return;
+    if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
     dash.requested=.55;
     dash.requestedDirection=directedInput() || fight.direction;
     if (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0)) {
@@ -44,12 +49,15 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function startDash() {
+    dash.requested=0;
+    if (!canAct() || hero.stamina < dashStaminaCost) return false;
+    hero.stamina-=dashStaminaCost;
+    dash.staminaDelay=staminaRecoveryDelay;
     stopSliding();
     dash.active=true;
     dash.age=0;
     dash.cooldown=dashCooldown;
     dash.direction=dash.requestedDirection;
-    dash.requested=0;
     dash.resumeIndex=fight.index>=0 && fight.index<techniques.length-1 ? fight.index+1:0;
     dash.resumeUntil=.54;
     dash.attacks.length=0;
@@ -61,7 +69,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     hero.direction=dash.direction;
     hero.stride=0;
     dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
-    status.textContent=`Lướt · ${directions[dash.direction].label}`;
+    showStatus(`Lướt · ${directions[dash.direction].label}`);
+    return true;
   }
 
   function finishDash() {
@@ -72,7 +81,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       fight.queued.push(...dash.attacks);
       dash.attacks.length=0;
       dash.resumeUntil=0;
-    } else status.textContent=idleTitle();
+    } else showStatus(idleTitle());
   }
 
   function dashProgress(age) {
@@ -81,15 +90,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function updateDash(dt) {
-    const wasCooling=dash.cooldown>0;
     dash.cooldown=Math.max(0,dash.cooldown-dt);
     dash.requested=Math.max(0,dash.requested-dt);
     dash.resumeUntil=Math.max(0,dash.resumeUntil-dt);
     for (const ghost of dashGhosts) ghost.age+=dt;
-    if (wasCooling) {
-      dashButton.style.setProperty('--charge',`${Math.round((1-dash.cooldown/dashCooldown)*100)}%`);
-    }
-    dashButton.classList.toggle('cooldown',dash.cooldown>0);
     if (!dash.active && dash.requested && !dash.cooldown && fight.freeze<=0
         && (fight.index<0 || fight.age>=techniques[fight.index].release)) startDash();
     if (!dash.active) return false;
@@ -127,7 +131,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     fight.age = 0;
     hero.stride = 0;
     hero.direction=fight.direction;
-    status.textContent = `${index+1}/${techniques.length} · ${techniques[index].name} · ${directions[fight.direction].label}`;
+    showStatus(`${index+1}/${techniques.length} · ${techniques[index].name} · ${directions[fight.direction].label}`);
   }
 
   function attackInput() {
@@ -171,6 +175,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function update(dt) {
+    if (hero.stamina < hero.maxStamina && canAct()) {
+      const recoveryTime = Math.max(0, dt - dash.staminaDelay);
+      dash.staminaDelay = Math.max(0, dash.staminaDelay - dt);
+      hero.stamina = Math.min(hero.maxStamina, hero.stamina + recoveryTime * staminaPerSecond);
+    }
     effects.update(dt);
     for (const image of afterimages) image.age+=dt;
     tickTrainingTargets(trainingPosts, dt);
@@ -194,10 +203,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const x=hero.x+axis.x*advance, y=hero.y+axis.y*advance;
     if (canWalk(x,y)) { hero.x=x; hero.y=y; }
     if (previous < technique.strike && fight.age >= technique.strike) landStrike(technique);
-    if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0) {
-      startDash();
-      return;
-    }
+    if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0 && startDash()) return;
     if (fight.queued.length && fight.age>=technique.chain) {
       beginAttack(fight.index+1,fight.queued.shift());
       return;
@@ -205,7 +211,37 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (fight.age<technique.end) return;
     fight.index=-1;
     fight.queued.length=0;
-    status.textContent=idleTitle();
+    showStatus(idleTitle());
   }
-  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,attack:attackInput,requestDash};
+
+  function updateHUD() {
+    const combatPower = hero.maxHp + hero.maxQi + hero.maxStamina + swordComboDamage;
+    showHero(hero, combatPower);
+    const dashUnavailable = String(hero.stamina < dashStaminaCost);
+    if (dashButton.getAttribute('aria-disabled') !== dashUnavailable) {
+      dashButton.setAttribute('aria-disabled', dashUnavailable);
+      dashButton.title = dashUnavailable === 'true' ? `Lướt cần ${dashStaminaCost} thể lực` : 'Lướt';
+    }
+    const cooling = dash.cooldown > 0;
+    const charge = `${Math.round((1 - dash.cooldown / dashCooldown) * 100)}%`;
+    if (dashButton.style.getPropertyValue('--charge') !== charge) {
+      dashButton.style.setProperty('--charge', charge);
+    }
+    dashButton.classList.toggle('cooldown', cooling);
+    const hideCountdown = !cooling;
+    if (dashCountdown.hidden !== hideCountdown) dashCountdown.hidden = hideCountdown;
+    if (cooling) {
+      const seconds = (Math.ceil(dash.cooldown * 10) / 10).toFixed(1).replace('.', ',');
+      const countdown = seconds + 's';
+      if (dashCountdown.textContent !== countdown) dashCountdown.textContent = countdown;
+    }
+    const hideCombo = fight.index < 0;
+    if (comboCount.hidden !== hideCombo) comboCount.hidden = hideCombo;
+    if (!hideCombo) {
+      const combo = `${fight.index + 1}/${techniques.length}`;
+      if (comboCount.textContent !== combo) comboCount.textContent = combo;
+    }
+  }
+
+  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,attack:attackInput,requestDash};
 }

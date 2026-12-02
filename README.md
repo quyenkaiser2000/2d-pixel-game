@@ -14,7 +14,7 @@ Cài Node.js 20 trở lên. Từ thư mục repo, chạy:
 npm start
 ```
 
-Mở [http://127.0.0.1:8000](http://127.0.0.1:8000). Project dùng ES modules và Canvas 2D. Máy chủ phát triển có sẵn và không cần cài gói JavaScript. Có thể đưa thư mục project lên máy chủ tĩnh bằng cách giữ nguyên cấu trúc thư mục.
+Mở [http://127.0.0.1:8000](http://127.0.0.1:8000). Có thể chạy trực tiếp máy chủ bằng `node scripts/serve.mjs`. Project dùng ES modules và Canvas 2D. Trình duyệt cần địa chỉ HTTP để tải các module, vì mở `index.html` trực tiếp qua `file://` sẽ bị chặn. Máy chủ phát triển có sẵn và không cần cài gói JavaScript. Có thể đưa thư mục project lên máy chủ tĩnh bằng cách giữ nguyên cấu trúc thư mục.
 
 | Thao tác | Bàn phím hoặc chuột |
 | --- | --- |

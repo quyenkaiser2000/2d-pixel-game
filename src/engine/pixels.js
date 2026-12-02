@@ -1,5 +1,11 @@
 export const viewWidth = 640;
 export const viewHeight = 360;
+export const renderScale = 3;
+
+export function canvasViewport(ctx) {
+  const scale = ctx.getTransform().a;
+  return {width: ctx.canvas.width / scale, height: ctx.canvas.height / scale};
+}
 
 export function canvas(w, h) {
   const element = document.createElement('canvas');

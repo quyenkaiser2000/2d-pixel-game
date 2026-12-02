@@ -2,11 +2,12 @@ import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../en
 import {herbBeds,herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawHerb} from './art.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
+import {islandCompounds,islandPools} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
-import {moonIslet} from './moon-layout.js';
+import {moonBasin,moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
-import {grounds,hallCliff} from './plaza-layout.js';
+import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
 
 export const tileSize=256;
 const tileColumns=Math.ceil(mapWidth/tileSize);
@@ -45,10 +46,10 @@ function cloudColor(x,y,n) {
     216+light*.59+n-far*.29-basin*57+cedar-lunar*31-twilight*44];
 }
 
-function makeBase(ctx,land,left,top,w,h) {
+function makeBase(ctx,land,left,top,w,h,stepX=1,stepY=1) {
   const art=ctx.createImageData(w,h), data=art.data;
   for(let row=0;row<h;row++) for(let col=0;col<w;col++) {
-    const x=left+col,y=top+row,margin=land.marginAt(x,y), biome=land.biomeAt(x,y);
+    const x=left+col*stepX,y=top+row*stepY,margin=land.marginAt(x,y), biome=land.biomeAt(x,y);
     const grain=(((x*739 ^ y*1531 ^ (x*y*71))>>>3)&7)*.57-2;
     const n=terrainNoise(x&~1,y&~1)*12+grain;
     let color;
@@ -87,6 +88,45 @@ const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
   herb:['#8c916d','#b0ad84'], library:['#796c8c','#ad9db6'], seal:['#705f79','#9a879c']
 };
+
+export function createTerrainOverview(land) {
+  const width=560,height=Math.round(width*mapHeight/mapWidth);
+  const art=canvas(width,height),ctx=art.getContext('2d');
+  makeBase(ctx,land,0,0,width,height,mapWidth/width,mapHeight/height);
+  ctx.scale(width/mapWidth,height/mapHeight);
+  for(const {x,y,w,h} of [...terraces,herbGarden]) {
+    ctx.fillStyle='#aaa896';
+    ctx.fillRect(x,y,w,h);
+  }
+  for(const {x,y,rx,ry,deckX,deckY} of [ritual,moonBasin]) {
+    ellipse(ctx,'#426f79',x,y,rx,ry);
+    ellipse(ctx,'#aebdb6',x,y,deckX,deckY);
+  }
+  for(const {x,y,rx,ry} of islandPools) ellipse(ctx,'#426f79',x,y,rx,ry);
+  for(const {court:{x,y,rx,ry},deckX,deckY} of Object.values(islandCompounds)) {
+    ellipse(ctx,'#426f79',x,y,rx,ry);
+    ellipse(ctx,'#aebdb6',x,y,deckX,deckY);
+  }
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  for(const road of roads) {
+    const surface=road.stone?'stone':road.surface ?? 'meadow';
+    ctx.strokeStyle=trailColors[surface][1];
+    ctx.lineWidth=road.width*2;
+    ctx.beginPath();
+    for(const [x,y] of road.points) ctx.lineTo(x,y);
+    ctx.stroke();
+  }
+  for(const bridge of land.crossings) {
+    drawBridgePaths(ctx,bridge,trailColors);
+    drawIslandBridge(ctx,bridge);
+  }
+  for(const {x,top,bottom,width:stairWidth} of stairs) {
+    ctx.fillStyle='#d5ccaf';
+    ctx.fillRect(x-stairWidth/2,top,stairWidth,bottom-top);
+  }
+  return art;
+}
 
 function paving(ctx,x,y,w,h,seed=9,shade=palette) {
   const random=randomFrom(seed);

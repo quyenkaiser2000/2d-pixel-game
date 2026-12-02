@@ -1,4 +1,4 @@
-import {clamp, ellipse, pixel, polygon} from '../engine/pixels.js';
+import {canvasViewport, clamp, ellipse, pixel, polygon, viewWidth, viewHeight} from '../engine/pixels.js';
 import {directions, directionReach} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
@@ -6,7 +6,7 @@ import {drawTarget} from '../npcs/training-target.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
 
-export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, width, height, renderPixel) {
+export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel) {
   const {hero,feet}=character;
   const {fight}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
@@ -228,6 +228,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
   }
 
+  let {width,height}=canvasViewport(ctx);
+
   function drawObject(item, cameraCenter) {
     if (item.type === 'tree') {
       const {x,y,size,covers}=item;
@@ -266,14 +268,41 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     } else drawSnowLandmark(ctx,item);
   }
 
-  const snow = Array.from({length: 180}, () => ({
-    x: range(0,width), y: range(0,height), speed: range(9,26),
-    opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)
-  }));
+  function newSnowflake() {
+    return {x: range(0,width), y: range(0,height), speed: range(9,26),
+      opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)};
+  }
+
+  const snowCount=()=>Math.max(1,Math.round(180*width*height/(viewWidth*viewHeight)));
+  const snow = Array.from({length: snowCount()}, newSnowflake);
   const waterLights = Array.from({length: 76}, () => ({
     y:range(0,mapHeight), offset:range(-riverHalfWidth*.53,riverHalfWidth*.53), phase:range(0,6.28)
   }));
   const camera = {x: hero.x - width/2, y: hero.y - height/2 - 11};
+  let vignette=createVignette();
+
+  function createVignette() {
+    const gradient=ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
+    gradient.addColorStop(0,'#263f5900');
+    gradient.addColorStop(1,'#23384e52');
+    return gradient;
+  }
+
+  function resizeViewport() {
+    const next=canvasViewport(ctx);
+    if (next.width===width && next.height===height) return;
+    for (const flake of snow) {
+      flake.x*=next.width/width;
+      flake.y*=next.height/height;
+    }
+    camera.x+=(width-next.width)/2;
+    camera.y+=(height-next.height)/2;
+    ({width,height}=next);
+    const count=snowCount();
+    if (snow.length>count) snow.length=count;
+    while (snow.length<count) snow.push(newSnowflake());
+    vignette=createVignette();
+  }
 
   function drawSnowLayer(near, dt, time, scrollX, scrollY, heroY, recoil, kick) {
     const windKick=reducedEffects.matches?0:kick*10;
@@ -301,6 +330,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   }
 
   function drawScene(dt, time) {
+    resizeViewport();
     const previousX=camera.x, previousY=camera.y;
     camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
     camera.y += (clamp(hero.y-height/2-11,0,mapHeight-height)-camera.y) * Math.min(1,dt*5);
@@ -314,7 +344,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       width*sceneryScale,height*sceneryScale,0,0,width,height);
     ctx.save();
     ctx.translate(-cx,-cy);
-    drawExposedGround(cx,cy);
+    drawExposedGround(cx,cy,width,height);
     if (!reducedEffects.matches && cx<1140 && cx+width>1090 && cy<154) drawWaterfallFlow(ctx,time);
     for (const glint of waterLights) {
       const flow = (glint.y + time * 4) % mapHeight;
@@ -376,10 +406,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.fillStyle = vignette;
     ctx.fillRect(0,0,width,height);
   }
-
-  const vignette = ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
-  vignette.addColorStop(0,'#263f5900');
-  vignette.addColorStop(1,'#23384e52');
 
   return {drawScene};
 }

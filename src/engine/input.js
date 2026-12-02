@@ -22,7 +22,7 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
   }
 
   window.addEventListener('keydown', event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (actions.isBlocked?.() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
@@ -37,7 +37,7 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
-    } else if (event.code === 'KeyJ' || event.code === 'Space') {
+    } else if (event.code === 'Digit1' || event.code === 'KeyJ' || event.code === 'Space') {
       if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
       event.preventDefault();
       if (!event.repeat) actions.attack();

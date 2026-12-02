@@ -1,0 +1,139 @@
+import {directions} from '../characters/directions.js';
+import {canvas} from '../engine/pixels.js';
+
+const landmarkNames = {
+  cave: 'Hang Tuyết Lang',
+  shrine: 'Miếu đá',
+  outpost: 'Trạm gác',
+  hall: 'Võ quán',
+  gateTop: 'Cổng võ quán'
+};
+const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost']);
+
+function makeRaster(world) {
+  const {mapWidth, mapHeight} = world;
+  const overview = world.ground ?? world.createOverview?.();
+  if (!overview) return null;
+
+  const scale = Math.min(1, 560 / Math.max(mapWidth, mapHeight));
+  const art = canvas(Math.round(mapWidth * scale), Math.round(mapHeight * scale));
+  const ctx = art.getContext('2d');
+  ctx.drawImage(overview, 0, 0, art.width, art.height);
+
+  // The terrain raster does not include trees drawn on the character layer.
+  const snow = overview.dataset?.map === 'rung-tuyet';
+  for (const item of world.objects ?? []) {
+    if (item.type !== 'tree') continue;
+    const x = Math.round(item.x * art.width / mapWidth);
+    const y = Math.round(item.y * art.height / mapHeight);
+    const size = Math.max(1, Math.round((item.size ?? 1) * scale * 8));
+    ctx.fillStyle = snow ? '#4e696b' : '#38584a';
+    ctx.fillRect(x - size, y, 2 * size + 1, size);
+    ctx.fillStyle = snow ? '#c1d1d3' : '#668260';
+    ctx.fillRect(x - Math.floor(size / 2), y - size, size + 1, size);
+  }
+  return art;
+}
+
+function drawPlayer(ctx, hero, x, y, size) {
+  const axis = directions[hero.direction] ?? directions[2];
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.atan2(axis.y, axis.x));
+  ctx.beginPath();
+  ctx.moveTo(size, 0);
+  ctx.lineTo(-size * .75, -size * .6);
+  ctx.lineTo(-size * .38, 0);
+  ctx.lineTo(-size * .75, size * .6);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#153333';
+  ctx.fillStyle = '#ffebac';
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
+  const labels = [];
+  const {width, height} = ctx.canvas;
+  const size = showNames ? 4 : 3;
+  ctx.font = '12px Georgia, serif';
+  ctx.textBaseline = 'middle';
+  for (const item of landmarks) {
+    const px = Math.round(x + item.x * scale);
+    const py = Math.round(y + item.y * scale);
+    if (px < 0 || px > width || py < 0 || py > height) continue;
+    ctx.beginPath();
+    ctx.moveTo(px, py - size);
+    ctx.lineTo(px + size, py);
+    ctx.lineTo(px, py + size);
+    ctx.lineTo(px - size, py);
+    ctx.closePath();
+    ctx.strokeStyle = '#1a3035';
+    ctx.fillStyle = '#cfa979';
+    ctx.stroke();
+    ctx.fill();
+    if (!showNames) continue;
+
+    const labelWidth = Math.ceil(ctx.measureText(item.name).width);
+    const left = Math.max(2, Math.min(px + size + 4, width - labelWidth - 8));
+    const rect = {left, right:left + labelWidth + 6, top:py - 8, bottom:py + 8};
+    if (rect.top < 0 || rect.bottom > height || labels.some(other =>
+      other.left < rect.right && other.right > rect.left && other.top < rect.bottom && other.bottom > rect.top)) continue;
+    labels.push(rect);
+    ctx.fillStyle = '#1b3037e6';
+    ctx.fillRect(left, rect.top, labelWidth + 6, 16);
+    ctx.fillStyle = '#fff0d0';
+    ctx.fillText(item.name, left + 3, py);
+  }
+}
+
+export function createMinimap(miniCanvas, mapCanvas) {
+  const mini = {ctx:miniCanvas.getContext('2d')};
+  const overview = {ctx:mapCanvas.getContext('2d')};
+  let world, raster, landmarks;
+
+  function setWorld(next) {
+    if (next === world) return;
+    world = next;
+    raster = next ? makeRaster(next) : null;
+    landmarks = (next?.objects ?? []).filter(item => landmarkTypes.has(item.type)).flatMap(item => {
+      const name = item.name ?? (item.style === 'moon' ? 'Nguyệt Đài' : landmarkNames[item.type]);
+      return name ? [{x:item.x, y:item.y, name}] : [];
+    });
+    for (const view of [mini, overview]) {
+      view.previous = null;
+      view.ctx.clearRect(0, 0, view.ctx.canvas.width, view.ctx.canvas.height);
+    }
+  }
+
+  function drawView(view, hero, showWholeMap) {
+    const {ctx, previous} = view;
+    const {width, height} = ctx.canvas;
+    if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
+      previous.width === width && previous.height === height) return;
+    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height};
+
+    const {mapWidth, mapHeight} = world;
+    const span = Math.max(360, Math.min(520, Math.min(mapWidth, mapHeight) / 4));
+    const scale = showWholeMap ? Math.min(width / mapWidth, height / mapHeight) : Math.min(width, height) / span;
+    const x = showWholeMap ? (width - mapWidth * scale) / 2 : width / 2 - hero.x * scale;
+    const y = showWholeMap ? (height - mapHeight * scale) / 2 : height / 2 - hero.y * scale;
+    ctx.fillStyle = '#203741';
+    ctx.fillRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
+    drawLandmarks(ctx, landmarks, x, y, scale, showWholeMap);
+    drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);
+  }
+
+  function draw(hero, showOverview) {
+    if (!raster || !hero) return;
+    drawView(mini, hero, false);
+    if (showOverview) drawView(overview, hero, true);
+  }
+
+  return {setWorld, draw};
+}

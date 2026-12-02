@@ -1,7 +1,14 @@
 import {directionFromVector} from './directions.js';
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery) {
-  const hero = {x, y, direction:2, stride:0, moved:0};
+  const maxHp = 100, maxQi = 60, maxStamina = 100;
+  const hero = {
+    name: 'Thanh Vân', cultivationPath: 'Kiếm tu', realm: 'Luyện Khí tầng 1',
+    cultivation: {progress:0, breakthroughCount:0},
+    equipment: {weapon:'Kiếm cơ bản'},
+    x, y, direction:2, stride:0, moved:0,
+    hp:maxHp, maxHp, qi:maxQi, maxQi, stamina:maxStamina, maxStamina
+  };
   const feet = [];
   const { axes } = input;
   let vx=0, vy=0;

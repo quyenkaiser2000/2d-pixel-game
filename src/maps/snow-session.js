@@ -1,4 +1,4 @@
-import { clamp, ellipse, polygon, viewWidth, viewHeight } from '../engine/pixels.js';
+import { clamp, ellipse, polygon, renderScale } from '../engine/pixels.js';
 import { createSwordsman } from '../characters/swordsman.js';
 import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { swordsmanScale } from '../characters/swordsman-poses.js';
@@ -12,16 +12,14 @@ import { createSnowRenderer } from './render-snow-forest.js';
 export {createMap};
 
 export function createSession(ctx,atlases,input,hud,reducedEffects) {
-  const width=viewWidth, height=viewHeight;
-  const scale=ctx.canvas.width/width;
-  const renderPixel=value=>Math.round(value*scale)/scale;
+  const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const world=createMap(ctx,item=>effects.plantBend(item));
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce);
   const {hero}=character;
-  const effects=createSnowEffects(ctx,world,hero,reducedEffects,width,height);
+  const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   const sprites=createSnowAtlases(ctx,atlases);
   const combat=createCombat(character,world,input,effects,hud,{
-    canAct:()=>enemy.encounter.hp>0,
+    canAct:()=>hero.hp>0,
     targetDirection:()=>enemy.targetDirection(),
     hitEnemy:(technique,axis)=>enemy.hitWolf(technique,axis),
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
@@ -42,7 +40,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
       return enemy.encounter.hurt>.20 && !reducedEffects.matches ? .72 : 1;
     }
   });
-  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,width,height,renderPixel);
+  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel);
   let last;
 
   function frame(now) {
@@ -52,19 +50,18 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
     combat.update(dt);
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
     enemy.updateEncounterHUD();
+    combat.updateHUD();
     if (!dash.active && fight.index<0) updateLocation();
     renderer.drawScene(dt,now/1000);
   }
 
   function updateLocation() {
-    const location=world.snowLocation(hero.x,hero.y);
-    if (hud.status.textContent!==location) hud.status.textContent=location;
+    hud.showStatus(world.snowLocation(hero.x,hero.y));
   }
 
   function start() {
     updateLocation();
-    hud.dashButton.style.setProperty('--charge','100%');
-    hud.dashButton.classList.remove('cooldown');
+    combat.updateHUD();
     enemy.updateEncounterHUD();
     renderer.drawScene(0,0);
   }
@@ -75,6 +72,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects) {
     character.stopSliding();
   }
 
-  return {start,frame,blur,attack:combat.attack,dash:combat.requestDash,
+  return {world,start,frame,blur,attack:combat.attack,dash:combat.requestDash,
     target:enemy.toggleTarget,retry:enemy.retry};
 }

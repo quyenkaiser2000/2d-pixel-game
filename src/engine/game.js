@@ -18,13 +18,13 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects) {
     last = now;
     combat.update(dt);
     activities?.update(dt);
+    combat.updateHUD();
     draw(dt, now / 1000);
   }
 
   function start() {
-    hud.status.textContent = world.title;
-    hud.dashButton.style.setProperty('--charge', '100%');
-    hud.dashButton.classList.remove('cooldown');
+    hud.showStatus(world.title);
+    combat.updateHUD();
     activities?.update(0);
     draw(0, 0);
   }
@@ -34,6 +34,6 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects) {
     combat.dash.attacks.length = 0;
   }
 
-  return {start,frame,attack:combat.attack,dash:combat.requestDash,blur,
-    interact:activities?.interact,dispose:world.dispose};
+  return {world, start, frame, attack: combat.attack, dash: combat.requestDash, blur,
+    interact: activities?.interact, dispose: world.dispose};
 }

@@ -12,7 +12,7 @@ const guidance={
 };
 
 export function createJourney(state,hero,hud,training,runes) {
-  const {journeyZone,journeyObjective,journeySpeech,interactButton}=hud;
+  const {journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}=hud;
   let speech='', speechTime=0, nearby;
   const runeCount=()=>runes.filter(item=>item.hitCount>0).length;
   const drillCount=()=>training.filter(item=>item.hitCount>0).length;
@@ -63,8 +63,8 @@ export function createJourney(state,hero,hud,training,runes) {
     journeySpeech.hidden=speechTime===0;
     interactButton.hidden=!nearby;
     if(nearby) {
-      const label='E · '+(nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name));
-      if(interactButton.textContent!==label) interactButton.textContent=label;
+      const label=nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name);
+      if(interactLabel.textContent!==label) interactLabel.textContent=label;
     }
   }
 

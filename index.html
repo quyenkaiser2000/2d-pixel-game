@@ -5,36 +5,214 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Luyện Kiếm · Game Pixel 2D</title>
   <link rel="stylesheet" href="./src/ui/game.css">
+  <link rel="stylesheet" href="./src/ui/navigation.css">
 </head>
 <body>
-<main aria-label="Luyện kiếm">
+<main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
-  <p id="combat-status">Đang tải bản đồ…</p>
-  <nav id="map-switcher" aria-label="Bản đồ"></nav>
-  <section id="encounter" aria-label="Trận đánh Tuyết Lang" hidden>
-    <div class="health-row"><label for="hero-health">Kiếm khách</label><progress id="hero-health" max="100" value="100"></progress></div>
-    <div class="health-row"><label for="wolf-health">Tuyết Lang</label><progress id="wolf-health" max="85" value="85"></progress></div>
-    <p id="encounter-status" aria-live="polite">Qua cầu phía tây để gặp Tuyết Lang</p>
-    <button id="retry-encounter" type="button" hidden>Đấu lại</button>
-  </section>
-  <section id="journey" aria-label="Hành trình nhập môn" hidden>
-    <p id="journey-zone"></p>
-    <p id="journey-objective" aria-live="polite"></p>
-    <p id="journey-speech" aria-live="polite" hidden></p>
-  </section>
+  <div class="hud-overlay">
+    <div class="hud-sidebar">
+      <section id="player-panel" class="hud-player" aria-label="Hồ sơ nhân vật" hidden>
+        <div class="hud-portrait" aria-hidden="true"><span></span></div>
+        <div class="hud-player-identity">
+          <div class="hud-player-heading">
+            <strong id="hero-name"></strong>
+            <span id="hero-path"></span>
+          </div>
+          <div class="hud-player-meta">
+            <span id="hero-realm"></span>
+            <span class="hud-player-power">
+              <span class="hud-power-swords" aria-hidden="true"></span>
+              Chiến lực <b id="hero-power"></b>
+            </span>
+          </div>
+        </div>
+        <div class="hud-vitals">
+          <div class="hud-meter hud-life">
+            <label for="hero-health">Máu</label>
+            <div class="hud-meter-track">
+              <progress id="hero-health"></progress>
+              <span id="hero-health-value" class="hud-meter-value" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="hud-meter hud-qi">
+            <label for="hero-qi">Chân khí</label>
+            <div class="hud-meter-track">
+              <progress id="hero-qi"></progress>
+              <span id="hero-qi-value" class="hud-meter-value" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="hud-meter hud-stamina">
+            <label for="hero-stamina">Thể lực</label>
+            <div class="hud-meter-track">
+              <progress id="hero-stamina"></progress>
+              <span id="hero-stamina-value" class="hud-meter-value" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="journey" class="hud-journey" aria-label="Hành trình nhập môn" hidden>
+        <h2 class="hud-journey-heading"><span class="hud-icon icon-quests" aria-hidden="true"></span>Nhiệm vụ</h2>
+        <p id="journey-zone"></p>
+        <p id="journey-objective" aria-live="polite"></p>
+        <p id="journey-speech" aria-live="polite" hidden></p>
+      </section>
+    </div>
+    <div class="hud-center">
+      <header class="hud-location">
+        <span class="hud-region-icon hud-icon icon-region" aria-hidden="true"></span>
+        <div>
+          <strong id="hud-map-name"></strong>
+          <p id="combat-status">Đang tải bản đồ…</p>
+        </div>
+      </header>
+      <section id="encounter" class="hud-target" aria-labelledby="hud-target-name" hidden>
+        <div class="hud-target-heading">
+          <span class="hud-target-sigil" aria-hidden="true"></span>
+          <span id="hud-target-rank" hidden>Boss</span>
+          <strong id="hud-target-name"></strong>
+          <span id="hud-lock-state" aria-live="polite" hidden>
+            <span class="hud-icon icon-lock" aria-hidden="true"></span>Đang khóa
+          </span>
+        </div>
+        <div class="hud-meter hud-enemy-health">
+          <progress id="target-health" aria-label="Máu của mục tiêu"></progress>
+          <span id="target-health-value" class="hud-meter-value" aria-hidden="true"></span>
+        </div>
+        <p id="hud-target-focus" hidden>Đang nhắm <strong id="hud-target-focus-name"></strong></p>
+      </section>
+      <div id="encounter-notice" class="hud-encounter-notice" hidden>
+        <p id="encounter-status" aria-live="polite" hidden></p>
+        <button id="retry-encounter" type="button" hidden>Đấu lại</button>
+      </div>
+    </div>
+    <div id="hud-navigator" class="hud-navigator" hidden>
+      <button id="minimap-button" class="hud-minimap" type="button" aria-label="Mở bản đồ" aria-haspopup="dialog" aria-controls="map-dialog" title="Mở bản đồ">
+        <span class="hud-minimap-field"><canvas id="minimap-view" width="192" height="192" aria-hidden="true"></canvas></span>
+        <span class="hud-minimap-bezel" aria-hidden="true"></span>
+        <span class="hud-minimap-north" aria-hidden="true">B</span>
+      </button>
+      <span id="minimap-title"></span>
+    </div>
+  </div>
   <p id="load-error" role="alert" hidden></p>
-  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển &amp; hướng chém · <kbd>J / Space / Chuột trái</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt</p>
-  <button id="dash" type="button" aria-keyshortcuts="Shift">Lướt</button>
-  <button id="target-button" type="button" aria-keyshortcuts="Q" aria-pressed="false" hidden>Khóa mục tiêu</button>
-  <button id="strike" type="button">Chém</button>
-  <button id="interact" type="button" aria-keyshortcuts="E" hidden></button>
+  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J / Space / Chuột trái</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt</p>
+  <footer class="hud-dock" aria-label="Kỹ năng và thao tác chiến đấu">
+    <div class="hud-skill-bar">
+      <ol class="hud-hotbar" aria-label="Tám ô kỹ năng">
+        <li class="hud-slot">
+          <button id="strike" class="hud-skill poised" type="button" aria-label="Ô 1, Kiếm quyết cơ bản" aria-keyshortcuts="1 J Space" title="Kiếm quyết cơ bản · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
+            <span class="hud-skill-art" aria-hidden="true"></span>
+            <small id="combo-count" hidden></small>
+            <kbd aria-hidden="true">1</kbd>
+          </button>
+        </li>
+        <li class="hud-slot" aria-label="Ô 2 trống"><kbd aria-hidden="true">2</kbd></li>
+        <li class="hud-slot" aria-label="Ô 3 trống"><kbd aria-hidden="true">3</kbd></li>
+        <li class="hud-slot" aria-label="Ô 4 trống"><kbd aria-hidden="true">4</kbd></li>
+        <li class="hud-slot" aria-label="Ô 5 trống"><kbd aria-hidden="true">5</kbd></li>
+        <li class="hud-slot" aria-label="Ô 6 trống"><kbd aria-hidden="true">6</kbd></li>
+        <li class="hud-slot" aria-label="Ô 7 trống"><kbd aria-hidden="true">7</kbd></li>
+        <li class="hud-slot" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
+      </ol>
+      <section id="hud-cultivation" class="hud-cultivation" aria-label="Tu luyện">
+        <canvas class="hud-cultivation-effects" width="360" height="360" aria-hidden="true"></canvas>
+        <progress id="cultivation-progress" max="1" aria-label="Tiến độ tu luyện"></progress>
+        <span class="hud-cultivation-readout" aria-hidden="true">
+          <strong id="cultivation-progress-value"></strong>
+        </span>
+      </section>
+    </div>
+    <div class="hud-actions">
+      <button id="dash" class="hud-skill" type="button" aria-label="Lướt" aria-keyshortcuts="Shift" title="Lướt">
+        <span class="hud-skill-art" aria-hidden="true"></span>
+        <small id="dash-countdown" aria-hidden="true" hidden></small>
+        <kbd aria-hidden="true">Shift</kbd>
+      </button>
+      <button id="target-button" class="hud-utility" type="button" aria-label="Khóa mục tiêu" aria-keyshortcuts="Q" aria-pressed="false" title="Khóa mục tiêu" hidden>
+        <span class="hud-icon icon-lock" aria-hidden="true"></span>
+        <kbd aria-hidden="true">Q</kbd>
+      </button>
+    </div>
+  </footer>
+  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Hồ sơ và tu luyện" hidden>
+    <button type="button" data-hud-page="character" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Nhân vật</span>
+    </button>
+    <button type="button" data-hud-page="equipment" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Trang bị</span>
+    </button>
+    <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
+    </button>
+  </nav>
+  <button id="interact" type="button" aria-keyshortcuts="E" hidden>
+    <span class="hud-icon icon-talk" aria-hidden="true"></span>
+    <kbd aria-hidden="true">E</kbd>
+    <span id="interact-label"></span>
+  </button>
   <div class="pad" aria-label="Điều khiển di chuyển">
     <button type="button" data-key="ArrowUp" aria-label="Lên">↑</button>
     <button type="button" data-key="ArrowLeft" aria-label="Trái">←</button>
     <button type="button" data-key="ArrowDown" aria-label="Xuống">↓</button>
     <button type="button" data-key="ArrowRight" aria-label="Phải">→</button>
   </div>
+  <dialog id="map-dialog" class="hud-dialog hud-map-dialog" aria-labelledby="map-dialog-title">
+    <header class="hud-dialog-heading">
+      <h2 id="map-dialog-title">Bản đồ</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng bản đồ" autofocus>×</button>
+    </header>
+    <div class="hud-map-caption">
+      <p id="map-zone-title"></p>
+      <p class="hud-map-key">
+        <span><b aria-hidden="true">▲</b> Vị trí của bạn</span>
+        <span><b aria-hidden="true">◆</b> Địa danh</span>
+      </p>
+    </div>
+    <div class="hud-map-space">
+      <canvas id="map-overview" width="800" height="480" aria-label="Địa hình và vị trí hiện tại của nhân vật"></canvas>
+    </div>
+    <nav id="map-switcher" aria-label="Chọn khu vực">
+      <div id="map-list"></div>
+    </nav>
+  </dialog>
+  <dialog id="feature-dialog" class="hud-dialog" aria-labelledby="feature-heading">
+    <header class="hud-dialog-heading">
+      <span id="feature-icon" class="hud-shortcut-icon" aria-hidden="true"></span>
+      <h2 id="feature-heading"></h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng bảng thông tin" autofocus>×</button>
+    </header>
+    <section data-hud-panel="character" hidden>
+      <p class="hud-sheet-intro"><strong data-value="name"></strong> · <span data-value="path"></span></p>
+      <dl class="hud-sheet-stats">
+        <div><dt>Cảnh giới</dt><dd data-value="realm"></dd></div>
+        <div><dt>Chiến lực</dt><dd data-value="power"></dd></div>
+        <div><dt>Máu</dt><dd data-value="health"></dd></div>
+        <div><dt>Chân khí</dt><dd data-value="qi"></dd></div>
+        <div><dt>Thể lực</dt><dd data-value="stamina"></dd></div>
+      </dl>
+    </section>
+    <section data-hud-panel="equipment" hidden>
+      <p class="hud-sheet-intro">Vũ khí đang dùng</p>
+      <dl class="hud-sheet-stats">
+        <div><dt>Vũ khí</dt><dd data-value="weapon"></dd></div>
+        <div><dt>Chuỗi kiếm</dt><dd data-value="techniques"></dd></div>
+      </dl>
+    </section>
+    <section data-hud-panel="cultivation" hidden>
+      <p class="hud-sheet-intro"><strong data-value="realm"></strong></p>
+      <div class="hud-sheet-meter">
+        <label for="sheet-cultivation-progress">Tiến độ tu vi</label>
+        <progress id="sheet-cultivation-progress" max="1"></progress>
+        <strong data-value="cultivation"></strong>
+      </div>
+      <dl class="hud-sheet-stats">
+        <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
+      </dl>
+      <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
+    </section>
+  </dialog>
 </main>
-<script type="module" src="./src/main.js"></script>
+<script src="./src/start.js"></script>
 </body>
 </html>

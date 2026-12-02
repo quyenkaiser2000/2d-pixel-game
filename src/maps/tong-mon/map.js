@@ -1,4 +1,4 @@
-import {clamp, ellipse, pixel, polygon, randomFrom, viewWidth, viewHeight} from '../../engine/pixels.js';
+import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
 import {coniferArt} from '../scenery-conifers.js';
@@ -12,7 +12,7 @@ import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt} from './moon-layo
 import {drawAstrolabe,drawMoonLight} from './moon-art.js';
 import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,runeLocations,
   signs,sites,spawn,stairAt,stairPitch,stairs,trainingLocations,tangShift} from './layout.js';
-import {createTerrainPainter,terrainNoise} from './terrain.js';
+import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {drawBrazier,drawGallery,drawPlazaPillar,drawRitualRipples,drawRitualTablet,plazaPillars} from './plaza-art.js';
 import {braziers,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
   inRitualWater,insideCourt,plazaObstacles,ring,ritual,ritualTablet,skywalk,terraces} from './plaza-layout.js';
@@ -242,7 +242,8 @@ export function createMap(ctx,atlases) {
       return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18),
         lookAhead:32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46};
     }
-    const opening=framing(), initialW=viewWidth/opening.zoom, initialH=viewHeight/opening.zoom;
+    const viewport=canvasViewport(ctx);
+    const opening=framing(), initialW=viewport.width/opening.zoom, initialH=viewport.height/opening.zoom;
     const camera={x:clamp(hero.x-initialW/2,0,mapWidth-initialW),
       y:clamp(hero.y-initialH/2-opening.lookAhead,0,mapHeight-initialH),zoom:opening.zoom};
     let lastFootY=hero.y;
@@ -261,9 +262,10 @@ export function createMap(ctx,atlases) {
         }
       }
       const {zoom,lookAhead}=framing();
+      const viewport=canvasViewport(ctx);
       const ease=-Math.expm1(-dt*5);
       camera.zoom+=(zoom-camera.zoom)*ease;
-      const width=viewWidth/camera.zoom,height=viewHeight/camera.zoom;
+      const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
       const cxTarget=clamp(hero.x-width/2,0,mapWidth-width);
       const cyTarget=clamp(hero.y-height/2-lookAhead,0,mapHeight-height);
       camera.x+=(cxTarget-camera.x)*ease;
@@ -271,7 +273,7 @@ export function createMap(ctx,atlases) {
       const {impact}=effects;
       const shake=!effects.reducedEffects.matches && impact.age<impact.life?
         Math.sin(impact.age*49)*impact.force*(1-impact.age/impact.life)**2:0;
-      const density=ctx.canvas.width/viewWidth*camera.zoom;
+      const density=ctx.canvas.width/viewport.width*camera.zoom;
       const cx=clamp(Math.round((camera.x+shake)*density)/density,0,mapWidth-width);
       const cy=clamp(Math.round((camera.y+shake*.42)*density)/density,0,mapHeight-height);
 
@@ -321,6 +323,7 @@ export function createMap(ctx,atlases) {
 
   return {
     title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,terrainNoise,
+    createOverview:()=>createTerrainOverview(land),
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,dispose:painter.dispose,
     createActivities:(character,hud)=>createJourney(state,character.hero,hud,training,runes),
     environment:{

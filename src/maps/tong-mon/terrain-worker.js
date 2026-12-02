@@ -19,7 +19,7 @@ function renderNext() {
 
 self.addEventListener('message',({data})=>{
   if('cliff' in data) {
-    renderTile=createTerrainTileRenderer(createLand(),data.cliff,(w,h)=>new OffscreenCanvas(w,h));
+    renderTile=createTerrainTileRenderer(createLand(data.raster),data.cliff,(w,h)=>new OffscreenCanvas(w,h));
     self.postMessage({ready:true});
   } else if(data.tiles) {
     queue=data.tiles;

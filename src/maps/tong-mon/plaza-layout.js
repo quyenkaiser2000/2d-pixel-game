@@ -115,8 +115,18 @@ export function inRitualWater(x,y) {
     !bridgesToRitual.some(bridge=>insideCourt(x,y,bridge));
 }
 
+export function pavilionPlatform({x,y}) {
+  return [[-48,-37],[48,-37],[58,-27],[58,-22],[46,-13],[32,-9],
+    [-32,-9],[-46,-13],[-58,-22],[-58,-27]].map(([dx,dy])=>[x+dx,y+dy]);
+}
+
+const pavilionPlatforms=gatePavilions.map(pavilionPlatform);
+
 export function hitsPavilionBase(x,y) {
-  return gatePavilions.some(pavilion=>((x-pavilion.x)/49)**2+((y-pavilion.y+10)/15)**2<1);
+  return pavilionPlatforms.some(outline=>outline.every(([ax,ay],i)=>{
+    const [bx,by]=outline[(i+1)%outline.length];
+    return (bx-ax)*(y-ay)-(by-ay)*(x-ax)>=0;
+  }));
 }
 
 export function hitsArenaEdge(x,y) {

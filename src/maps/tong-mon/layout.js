@@ -74,7 +74,7 @@ export function stairPitch({top,bottom,run,painted}) {
 }
 
 export const sites=[
-  {type:'gate',x:1700,y:1940,width:144,style:'small',name:'Sơn Môn'},
+  {type:'gate',x:1700,y:1940,width:184,style:'small',name:'Sơn Môn'},
   {type:'gate',x:courtAxis,y:greatGateY,width:325,style:'great',name:'Tông Môn'},
   {type:'hall',x:courtAxis,y:mainHallY,width:mainHallWidth,style:'citadel',name:'Thiên Môn Điện'},
   ...gatePavilions,
@@ -160,6 +160,10 @@ const bands=[...roads,{points:climb,width:60}].map(({points,width})=>{
   return {width,sections:segments(points),left:Math.min(...xs)-reach,right:Math.max(...xs)+reach,
     top:Math.min(...ys)-reach,bottom:Math.max(...ys)+reach};
 });
+function inBand(x,y,band) {
+  return x>=band.left && x<=band.right && y>=band.top && y<=band.bottom;
+}
+
 const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
   {bounds:west,biome:1},{bounds:east,biome:6}];
 
@@ -171,8 +175,10 @@ function mountainDistance(x,y,form) {
   return (1-Math.hypot(dx,dy)+ridge)*Math.min(rx,ry);
 }
 
-export function createLand() {
-  const step=5, columns=Math.ceil(mapWidth/step)+1, rows=Math.ceil(mapHeight/step)+1;
+const landStep=5, landColumns=Math.ceil(mapWidth/landStep)+1,landRows=Math.ceil(mapHeight/landStep)+1;
+let landRaster;
+function buildLandRaster() {
+  const step=landStep,columns=landColumns,rows=landRows;
   const margins=new Int16Array(columns*rows), biomes=new Uint8Array(margins.length);
   const forms=[foothills,...peaks,...ridgePockets,...moonLandforms.map(form=>({...form,id:'moon'}))];
   const indices=new Map([foothills,...peaks,{id:'moon'}].map((peak,i)=>[peak.id,i]));
@@ -192,7 +198,7 @@ export function createLand() {
       if(distance>margin) {margin=distance;biome=surface;}
     }
     for (const band of bands) {
-      if (x<band.left || x>band.right || y<band.top || y>band.bottom) continue;
+      if (!inBand(x,y,band)) continue;
       const edge=band.width+10-distanceToPath(x,y,band.sections);
       if (edge>margin) margin=edge;
     }
@@ -200,6 +206,12 @@ export function createLand() {
     margins[index]=Math.round(margin);
     biomes[index]=biome;
   }
+  return {margins,biomes};
+}
+
+export function createLand(raster=landRaster??=buildLandRaster()) {
+  const {margins,biomes}=raster;
+  const step=landStep,columns=landColumns,rows=landRows;
   function indexAt(x,y) {
     return Math.min(rows-1,Math.max(0,Math.round(y/step)))*columns+
       Math.min(columns-1,Math.max(0,Math.round(x/step)));
@@ -221,9 +233,11 @@ export function createLand() {
   }
   return {
     marginAt,
+    // Structured clone sends these immutable samples to the terrain worker.
+    raster,
     crossings,
     biomeAt:(x,y)=>biomes[indexAt(x,y)],
-    onRoad:(x,y)=>bands.some(band=>distanceToPath(x,y,band.sections)<band.width+9),
+    onRoad:(x,y)=>bands.some(band=>inBand(x,y,band) && distanceToPath(x,y,band.sections)<band.width+9),
     bridgeAt:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2-7),
     bridgeRailAt:(x,y)=>bridgeAt(x,y,(bridge,contact)=>onBridgeRail(bridge,contact)),
     nearBridge:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2+16)

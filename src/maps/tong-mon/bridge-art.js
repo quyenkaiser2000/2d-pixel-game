@@ -1,5 +1,23 @@
-import {detailLine, pixel, polygon} from '../../engine/pixels.js';
+import {clamp,detailLine,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {bridgeOffset as offset} from './bridges.js';
+
+export const connectorFlags=[[181,185,180],[184,192,189],[171,181,183],[174,183,184]];
+const deckFlags={
+  cloud:['#aab5ba','#a2b0ba','#b3c0bf','#99a9b4'],
+  garden:['#abb9a6','#a8b3a3','#b5bcb0','#a0afb1'],
+  moon:['#9db8c6','#a6c1cd','#a6bcc7','#99afbf'],
+  distant:['#a6a9b8','#b1b3c1','#a3a6bb','#acaeba']
+};
+const bridgeSurfaces={southwest:'garden','west-loop':'garden',library:'moon','moon-link':'moon',
+  eastern:'distant','east-loop':'distant'};
+const masonry=['#5b6a7c','#637485','#657789','#71808d','#54677d','#637788'];
+const approachStone={
+  meadow:['#a6b0a2','#929f93','#b5bba9'],
+  herb:['#aeb396','#9da284','#b8b99d'],
+  library:['#aca3b4','#9b92a6','#b8aebc'],
+  seal:['#96939e','#858391','#a4a0a9']
+};
+const openSpans=new WeakMap();
 
 function ribbon(ctx,stations,left,right,color,drop=0) {
   polygon(ctx,color,stations.map(point=>offset(point,left,0,drop))
@@ -11,73 +29,213 @@ function sample(along,first,last,spacing=6) {
   return Array.from({length:count+1},(_,i)=>along(first+(last-first)*i/count));
 }
 
-export function drawBridgeStructure(ctx,{along,start,end,width}) {
-  const length=end-start;
-  if(length<1) return;
-  const spans=Math.ceil(length/84);
-  for(let i=0;i<spans;i++) {
-    const first=start+length*i/spans, last=start+length*(i+1)/spans;
-    const stations=sample(along,first,last);
-    const side=along((first+last)/2).tx<0?-1:1;
-    const edge=side*width/2;
-    const arch=stations.map((point,j)=>offset(point,edge,0,
-      29-19*Math.sin(Math.PI*j/(stations.length-1))));
-    polygon(ctx,'#506779',stations.map(point=>offset(point,edge)).concat([...arch].reverse()));
-    polygon(ctx,'#80939d',arch.concat([...arch].reverse().map(([x,y])=>[x,y-3])));
-    for(let j=1;j<arch.length-1;j+=2) {
-      const [x,y]=arch[j];
-      detailLine(ctx,x,y-1,x+(j<arch.length/2?2:-2),y-5,'#3e586b');
+function openSpan(bridge,marginAt) {
+  let clip=openSpans.get(bridge);
+  if(clip) return clip;
+  // Below-deck masonry can project behind the near bank. Use the terrain's
+  // own land silhouette so those faces end at the lip instead of on its path.
+  const {left,right,top,bottom}=bridge.bounds;
+  clip=new Path2D();
+  for(let y=Math.floor(top);y<bottom;y++) {
+    let start;
+    for(let x=Math.floor(left);x<=Math.ceil(right);x++) {
+      if(x<right && marginAt(x+.5,y+.5)<=0) start ??=x;
+      else if(start!==undefined) {
+        clip.rect(start,y,x-start,1);
+        start=undefined;
+      }
     }
-    if(i===spans-1) continue;
-    const [x,y]=offset(along(last),edge);
-    polygon(ctx,'#4c6274',[[x-7,y],[x+7,y],[x+6,y+41],[x,y+48],[x-6,y+41]]);
-    polygon(ctx,'#7a919d',[[x-7,y],[x-1,y],[x,y+48],[x-6,y+41]]);
-    pixel(ctx,x-7,y+14,14,3,'#9aabb0');
+  }
+  openSpans.set(bridge,clip);
+  return clip;
+}
+
+function blockwork(ctx,face,seed) {
+  const random=randomFrom(seed);
+  const xs=face.map(([x])=>x), ys=face.map(([,y])=>y);
+  const left=Math.floor(Math.min(...xs)),right=Math.ceil(Math.max(...xs));
+  const top=Math.floor(Math.min(...ys)),bottom=Math.ceil(Math.max(...ys));
+  polygon(ctx,'#3e5366',face);
+  ctx.save();
+  ctx.clip();
+  for(let y=top,row=0;y<bottom;y+=9,row++) {
+    for(let x=left-row%2*9;x<right;) {
+      const width=14+Math.floor(random()*13);
+      const color=masonry[Math.floor(random()*masonry.length)];
+      pixel(ctx,x,y,width-1,8,color);
+      pixel(ctx,x,y,width-2,1,'#aeb4b27b');
+      pixel(ctx,x+width-3,y+2,1,5,'#3e566562');
+      pixel(ctx,x+3+random()*(width-7),y+4,3,1,'#354f644d');
+      if(random()<.36) pixel(ctx,x+3,y+6,Math.floor(width/3),1,'#abafad56');
+      x+=width;
+    }
+  }
+  ctx.restore();
+}
+
+function bridgePier(ctx,point,edge,depth,terminal) {
+  const [x,y]=offset(point,edge,0,3);
+  const width=terminal?13:10;
+  const face=[[x-width,y],[x+width,y],[x+width-3,y+depth-13],[x+width-1,y+depth-10],
+    [x+2,y+depth+3],[x-width+1,y+depth-4],[x-width+3,y+depth-12]];
+  blockwork(ctx,face,741+Math.round(x*23+y*59));
+  polygon(ctx,'#2d425988',[[x+3,y+3],[x+width,y],[x+width-3,y+depth-13],[x+width-1,y+depth-10],
+    [x+2,y+depth+3]]);
+  polygon(ctx,'#86949d',[[x-width-2,y+1],[x+width+2,y+1],[x+width+1,y+5],[x-width,y+6]]);
+  pixel(ctx,x-width-1,y,width*2+3,2,'#bbc4c1');
+  pixel(ctx,x-width+3,y+9,3,Math.min(17,depth-11),'#9ba9aa78');
+  pixel(ctx,x-width+2,y+21,width*2-4,1,'#384e6271');
+}
+
+function archProfile(ctx,arch,seed) {
+  const random=randomFrom(seed);
+  for(let j=1;j<arch.length;j++) {
+    const a=arch[j-1],b=arch[j];
+    const shift=([x,y],up)=>[x,y-up];
+    polygon(ctx,'#364c60c9',[a,b,shift(b,-4),shift(a,-5)]);
+    polygon(ctx,j%3===0?'#98a4a6':'#879ca2',[shift(a,8),shift(b,8),b,a]);
+    polygon(ctx,'#a4b6b472',[shift(a,8),shift(b,8),shift(b,6),shift(a,6)]);
+    detailLine(ctx,...shift(a,7),...a,'#455d6d');
+    detailLine(ctx,...a,...b,'#3e5265');
+    if(random()>.64) pixel(ctx,(a[0]+b[0])/2,(a[1]+b[1])/2-4,2,1,'#b2bbb1aa');
   }
 }
 
+export function drawBridgeStructure(ctx,bridge,marginAt) {
+  const {along,start,end,width}=bridge;
+  const length=end-start;
+  if(length<1) return;
+  ctx.save();
+  if(marginAt) ctx.clip(openSpan(bridge,marginAt));
+  const spans=Math.ceil(length/136);
+  for(let i=0;i<spans;i++) {
+    const first=start+length*i/spans, last=start+length*(i+1)/spans;
+    const stations=sample(along,first,last,6);
+    const middle=along((first+last)/2);
+    const side=middle.tx<0?-1:1, edge=side*width/2;
+    const spring=clamp((last-first)*.58,34,64);
+    const crown=clamp(spring*.25,11,16);
+    const sill=stations.map(point=>offset(point,edge,0,4));
+    const arch=stations.map((point,j)=>offset(point,edge,0,
+      spring-(spring-crown)*Math.sin(Math.PI*j/(stations.length-1))**.66));
+    const seed=Math.round(middle.x*31+middle.y*29);
+    blockwork(ctx,[...sill,...[...arch].reverse()],seed);
+    archProfile(ctx,arch,seed+7);
+    if(i===0) bridgePier(ctx,stations[0],edge,spring+9,true);
+    bridgePier(ctx,stations.at(-1),edge,spring+(i===spans-1?9:7),i===spans-1);
+  }
+  ctx.restore();
+}
+
 export function drawBridgePaths(ctx,{along,length,width,start,end,entries},colors) {
-  for(const [surface,first,last] of [[entries[0],0,start],[entries[1],end,length]]) {
+  for(const [surface,first,last,bank] of [[entries[0],0,start,start],[entries[1],end,length,end]]) {
     if(!surface || last-first<1) continue;
     const [edge,fill]=colors[surface];
     const points=sample(along,first,last);
     const lane=width/2-5;
-    ribbon(ctx,points,-lane-1,lane+1,edge);
-    ribbon(ctx,points,-lane+1,lane-1,fill);
+    ribbon(ctx,points,-lane-2,lane+2,edge);
+    ribbon(ctx,points,-lane,lane,fill);
+    const deckEnd=bank===last?Math.max(first,last-12):Math.min(last,first+12);
+    const shoulder=sample(along,Math.min(bank,deckEnd),Math.max(bank,deckEnd));
+    ribbon(ctx,shoulder,-lane,lane,'#afbbb754');
+    const direction=bank===last?-1:1, tiles=approachStone[surface];
+    const reach=Math.min(48,last-first);
+    for(let distance=2,row=0;distance+4<reach;distance+=9,row++) {
+      const a=bank+distance*direction,b=bank+Math.min(distance+7,reach)*direction;
+      const stones=sample(along,Math.min(a,b),Math.max(a,b));
+      const inset=Math.min(lane-3,row*1.6), courseWidth=lane-inset;
+      const joint=(row%2?1:-1)*lane*.23;
+      for(const [index,[u,v]] of [[-courseWidth,joint-1],[joint+1,courseWidth]].entries()) {
+        const weathered=row>=3 && index===row%2;
+        if(weathered) continue;
+        ribbon(ctx,stones,u,v,tiles[(row+index)%3]);
+        const highlight=along(a+direction);
+        detailLine(ctx,...offset(highlight,u),...offset(highlight,v),'#d4d1bd79');
+        const foot=along(b);
+        detailLine(ctx,...offset(foot,u),...offset(foot,v),'#54646b64');
+      }
+    }
+    detailLine(ctx,...offset(along(bank),-lane),...offset(along(bank),lane),'#758d947f');
   }
 }
 
 function drawRail(ctx,along,{lateral,first,last}) {
   if(last<=first) return;
   const points=sample(along,first,last);
-  for(const [drop,width,color] of [[-5,2,'#526b81'],[-8,1,'#d5e2e0']]) {
+  const courses=[[2,2.4,'#5f7889'],[0,2.5,'#b5c3bf'],[-8,2,'#647e8e'],[-11,2.15,'#d4d8cb']];
+  for(const [drop,width,color] of courses) {
     ribbon(ctx,points,lateral-width,lateral+width,color,drop);
   }
-  const count=Math.max(1,Math.ceil((last-first)/25));
+  const count=Math.max(1,Math.ceil((last-first)/29));
+  for(let i=0;i<count;i++) {
+    const a=first+(last-first)*i/count,b=first+(last-first)*(i+1)/count;
+    const inset=Math.min(6,(b-a)*.35);
+    const p=along(a+inset),q=along(b-inset);
+    polygon(ctx,'#8c9eaa',[offset(p,lateral,0,-9),offset(q,lateral,0,-9),
+      offset(q,lateral,0,-2),offset(p,lateral,0,-2)]);
+    const r=along(a+inset+2),s=along(b-inset-2);
+    detailLine(ctx,...offset(r,lateral,0,-6),...offset(s,lateral,0,-6),'#4f687a');
+    detailLine(ctx,...offset(r,lateral,0,-4),...offset(s,lateral,0,-4),'#c4cac0');
+  }
   for(let i=0;i<=count;i++) {
     const [x,y]=offset(along(first+(last-first)*i/count),lateral);
-    const footing=i===0 || i===count;
-    if(footing) pixel(ctx,x-4,y-2,9,5,'#5e737e');
-    pixel(ctx,x-2,y-10,5,12,'#657e90');
-    pixel(ctx,x-2,y-11,5,2,'#d4ded9');
-    pixel(ctx,x-2,y-8,1,7,'#abbebf');
+    const end=i===0 || i===count;
+    const width=end?9:6, height=end?16:13;
+    const left=Math.round(x-width/2);
+    pixel(ctx,left-1,y-1,width+2,3,'#586e7d');
+    pixel(ctx,left,y-height,width,height,'#95a9ab');
+    pixel(ctx,left,y-height+2,1,height-4,'#c3cfc8');
+    pixel(ctx,left+width-2,y-height+1,2,height-2,'#5e7586');
+    pixel(ctx,left-1,y-height-2,width+2,3,'#c7d0c7');
+    pixel(ctx,left,y-height-3,width,1,'#e3e3cc');
+    if(end) {
+      polygon(ctx,'#e2e2cd',[[x-3,y-height-3],[x-2,y-height-6],[x+1,y-height-7],
+        [x+3,y-height-5],[x+3,y-height-3]]);
+      pixel(ctx,x-2,y-height+4,4,6,'#697e8d');
+      pixel(ctx,x-1,y-height+5,2,4,'#a8b6ad');
+    }
   }
 }
 
-export function drawIslandBridge(ctx,{along,width,start,end,rails}) {
+export function drawIslandBridge(ctx,bridge,marginAt) {
+  const {id,along,width,start,end,rails}=bridge;
   if(end<=start) return;
   const half=width/2;
   const exposed=sample(along,start,end);
-  ribbon(ctx,exposed,-half,half,'#718897',5);
-  ribbon(ctx,exposed,-half,half,'#879da7');
-  ribbon(ctx,exposed,-half+4,half-4,'#b8cacc');
+  const random=randomFrom(1702+Math.round(along(start).x*29+along(start).y*71));
+  const stones=id==='shortcut'?connectorFlags.map(rgb=>`rgb(${rgb.join(',')})`):deckFlags[bridgeSurfaces[id]??'cloud'];
+  ctx.save();
+  if(marginAt) ctx.clip(openSpan(bridge,marginAt));
+  ribbon(ctx,exposed,-half,half,'#465f74',5);
+  ribbon(ctx,exposed,-half,half,'#7f939d',3);
+  ctx.restore();
+  ribbon(ctx,exposed,-half,half,'#bac6bf');
+  ribbon(ctx,exposed,-half+2,half-2,'#86969d');
+  for(const side of [-1,1]) {
+    const outer=side*(half-1),inner=side*(half-4);
+    ribbon(ctx,exposed,Math.min(outer,inner),Math.max(outer,inner),'#b2c3bd');
+  }
 
-  for(let s=start+5,row=0;s<end;s+=10,row++) {
-    const p=along(s),nearEnd=Math.min(end,s+9);
-    detailLine(ctx,...offset(p,-half+4),...offset(p,half-4),'#91a7af');
-    detailLine(ctx,...offset(p,-half+4,1),...offset(p,half-4,1),'#dce9e5');
-    const joint=(row%2?1:-1)*half*.23;
-    detailLine(ctx,...offset(p,joint,2),...offset(along(nearEnd),joint),'#9fafb5');
+  const inner=half-4, count=Math.max(1,Math.round((end-start)/13));
+  for(let row=0;row<count;row++) {
+    const first=start+(end-start)*row/count;
+    const last=start+(end-start)*(row+1)/count;
+    const flags=sample(along,first,Math.max(first,last-.85));
+    const joint=(row%2?1:-1)*(inner*.24+random()*2);
+    for(const [left,right] of [[-inner,joint-.5],[joint+.5,inner]]) {
+      const color=stones[Math.floor(random()*stones.length)];
+      ribbon(ctx,flags,left,right,color);
+      const p=along(first),q=along(last-.9);
+      detailLine(ctx,...offset(p,left,1),...offset(p,right,1),'#e8e6d37c');
+      detailLine(ctx,...offset(q,left),...offset(q,right),'#657e8358');
+      const fleck=left+(right-left)*(.2+random()*.55);
+      const [x,y]=offset(along(first+(last-first)*.54),fleck);
+      pixel(ctx,x,y,2+random()*2,1,'#70878977');
+      if(row%4===0) {
+        pixel(ctx,x-2,y-2,3,1,'#dce3d198');
+        pixel(ctx,x-1,y+1,3,1,'#8396978c');
+      }
+    }
   }
   for(const rail of rails) drawRail(ctx,along,rail);
 }

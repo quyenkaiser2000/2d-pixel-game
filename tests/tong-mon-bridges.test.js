@@ -1,7 +1,8 @@
+import {gatePavilions,hitsPavilionBase,pavilionPlatform} from '../src/maps/tong-mon/plaza-layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
-import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites} from '../src/maps/tong-mon/layout.js';
+import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 
@@ -61,6 +62,11 @@ test('Gate columns block movement while the center of each passage remains clear
   const gates=sites.filter(site=>site.type==='gate' || site.type==='seal');
   assert.equal(gates.length,3);
   const solid=createSceneryCollision(gates);
+  const entrance=gates.find(site=>site.style==='small');
+  const stair=stairs[0];
+  for(const footing of gateFootings(entrance)) {
+    assert.ok(Math.abs(footing.x-stair.x)-footing.rx>=stair.width/2);
+  }
   for(const site of gates){
     for(const footing of gateFootings(site)) {
       assert.equal(solid(footing.x,footing.y),true,site.name);
@@ -98,5 +104,30 @@ test('The Moon Terrace stops at its visible rim, with its stairway and bridge la
   for(const bridge of crossings.filter(bridge=>bridge.moonBank)){
     const {x,y}=bridge.along(bridge.moonBank==='end'?bridge.length:0);
     assert.equal(moonWalkableAt(x,y,crossings),true,bridge.id);
+  }
+});
+
+test('The pavilion masonry blocks its platform without blocking the approach',()=>{
+  for(const pavilion of gatePavilions) {
+    const {x,y}=pavilion;
+    assert.ok(pavilionPlatform(pavilion).every(([px,py])=>hitsPavilionBase(px,py)));
+    assert.equal(hitsPavilionBase(x,y-20),true);
+    assert.equal(hitsPavilionBase(x,y),false);
+    assert.equal(hitsPavilionBase(x+59,y-24),false);
+  }
+});
+
+test('Terrain worker samples stay aligned with the playable bank and bridge geometry',()=>{
+  const main=createLand();
+  const worker=createLand(structuredClone(main.raster));
+  for(const bridge of main.crossings) {
+    const copy=worker.crossings.find(item=>item.id===bridge.id);
+    assert.equal(copy.start,bridge.start);
+    assert.equal(copy.end,bridge.end);
+    for(let i=0;i<=10;i++){
+      const {x,y}=bridge.along(bridge.length*i/10);
+      assert.equal(worker.marginAt(x,y),main.marginAt(x,y));
+      assert.equal(worker.biomeAt(x,y),main.biomeAt(x,y));
+    }
   }
 });

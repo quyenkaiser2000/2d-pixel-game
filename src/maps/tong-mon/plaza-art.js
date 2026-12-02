@@ -1,13 +1,16 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {bellFootings, bridgesToRitual, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
-  gardens, gardenTrees, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt,
+  gardens, gardenTrees, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt, pavilionPlatform,
   ring, ritual, ritualBridgeRails, skywalk, upperCourt} from './plaza-layout.js';
 import {drawPondWalks} from './pond-walk-art.js';
 
-const pale=['#b9bdba','#bec3bd','#c4c7bd','#b4b9b7','#c9cabf'];
-const slate=['#a7aeac','#b0b6b2','#aab1ae','#b3b8b3','#adb3ae'];
-const sand=['#c4bfb0','#bfbaab','#c9c3b3','#c2bdad','#ccc7b8'];
+const pale=['#b5b9ad','#c6c8b8','#c1c5b9','#b9beb3','#cbd0bf'];
+const slate=['#a2aea7','#b2bcb2','#b9c0b3','#adb8ad','#bec6b8'];
+const sand=['#b6b5a2','#c5c0aa','#c9c5ae','#bdbba7','#d0cab2'];
+const belt=['#909e96','#a0ada0','#a8b0a2','#95a298','#9fac9e'];
+const axialStone=['#bbb8a3','#c5c4ae','#d2ccb3','#c5c2aa','#d0ccb4'];
 const brass='#bc935a';
+const courtCourse=19;
 
 
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
@@ -50,22 +53,34 @@ export function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]},look={}) {
 }
 
 /* Đá lát quảng trường theo một lưới toàn cục: các sân, lối, nền nhà cạnh nhau khớp mạch với nhau. */
-function flags(ctx,x,y,w,h,colors,seed,course=21) {
-  const span=course*2.4;
-  pixel(ctx,x,y,w,h,'#777c7b');
+function flags(ctx,x,y,w,h,colors,seed,course=courtCourse) {
+  const span=course*(course===courtCourse?2.1:2.4);
+  pixel(ctx,x,y,w,h,'#7e8a81');
   for(let row=Math.floor(y/course);row*course<y+h;row++) {
-    const top=row*course, off=(row&1)*span/2;
-    for(let col=Math.floor((x-off)/span);col*span+off<x+w;col++) {
-      const start=col*span+off;
-      const l=Math.max(x,start), r=Math.min(x+w,start+span-1);
+    const top=row*course, off=(row&1)*span*.44+((row%3)-1)*3;
+    const seam=col=>col*span+off+(hash(col,row+35)-.5)*6;
+    for(let col=Math.floor((x-off-4)/span);seam(col)<x+w;col++) {
+      const start=seam(col),end=seam(col+1)-1;
+      const l=Math.max(x,start), r=Math.min(x+w,end);
       const t=Math.max(y,top), b=Math.min(y+h,top+course-1);
       const width=r-l, depth=b-t;
       if(width<2 || depth<2) continue;
       const k=hash(col,row);
       pixel(ctx,l,t,width,depth,colors[Math.floor(k*colors.length)]);
-      if(t===top) pixel(ctx,l,t,width,1,'#f1efdd73');
-      pixel(ctx,l+width-2,t+1,2,depth-1,'#59616646');
-      if(b===top+course-1) pixel(ctx,l,b-1,width,1,'#59666634');
+      if(t===top) pixel(ctx,l,t,width,1,'#eeebcf86');
+      if(r===end) pixel(ctx,r-1,t+1,1,depth-1,'#566a6449');
+      if(b===top+course-1) pixel(ctx,l,b-1,width,1,'#59695e4a');
+      if(course===courtCourse && depth>7 && width>14){
+        const mineral=vnoise(start*.019,top*.022);
+        const u=l+Math.max(2,width*(.21+mineral*.19)),v=Math.min(b-2,t+5+k*6);
+        polygon(ctx,mineral>.42?'#fff1c528':'#6290801e',[[l+2,t+2],[l+width*.7,t+2],
+          [r-2,t+4],[u,v],[l+2,v+1]]);
+        pixel(ctx,u+1,Math.min(b-2,v+2),Math.max(2,width*.22),1,'#cfcdb365');
+        if(k<.40){
+          pixel(ctx,l+4,b-3,Math.min(width-6,11+k*24),1,'#adb4a667');
+          pixel(ctx,l+7,b-4,Math.min(width-8,6+k*15),1,'#72837c50');
+        }
+      }
       for(let i=0;i<3;i++){
         const fx=start+4+Math.floor(hash(col+11+i*37,row+3)*(span-10));
         const fy=top+2+Math.floor(hash(col-7,row+i*13)*(course-5));
@@ -92,10 +107,27 @@ function frame(ctx,x,y,w,h,color) {
   pixel(ctx,x+w-2,y,2,h,color);
 }
 
-function avenue(ctx,x,y,w,h,colors=sand) {
-  flags(ctx,x,y,w,h,colors,0,21);
-  pixel(ctx,x,y,1,h,'#868b86');pixel(ctx,x+1,y,1,h,'#e3dfcc80');
-  pixel(ctx,x+w-2,y,1,h,'#e3dfcc80');pixel(ctx,x+w-1,y,1,h,'#868b86');
+function avenue(ctx,x,y,w,h) {
+  const inset=6;
+  flags(ctx,x,y,w,h,belt,0,10);
+  flags(ctx,x+inset,y,w-inset*2,h,axialStone,0,14);
+  pixel(ctx,x+inset,y,1,h,'#777d70');
+  pixel(ctx,x+w-inset-1,y,1,h,'#777d70');
+  pixel(ctx,x+inset+1,y,1,h,'#e7dfbf99');
+  pixel(ctx,x+w-inset-2,y,1,h,'#e7dfbf99');
+}
+
+function inlaidPath(ctx,top,bottom,width) {
+  const side=width/2,x=courtAxis;
+  for(const dx of [-side,side]){
+    pixel(ctx,x+dx,top,2,bottom-top,'#7f73577f');
+    pixel(ctx,x+dx+1,top,1,bottom-top,'#e7d8acb2');
+  }
+  const y=Math.round((top+bottom)*.5);
+  polygon(ctx,'#8c836a70',[[x-14,y],[x,y-11],[x+14,y],[x,y+11]]);
+  polygon(ctx,'#e2d9adc7',[[x-12,y],[x,y-9],[x+12,y],[x,y+9]]);
+  polygon(ctx,'#afb09a',[[x-8,y],[x,y-6],[x+8,y],[x,y+6]]);
+  polygon(ctx,'#958767b2',[[x-3,y],[x,y-2],[x+3,y],[x,y+3]]);
 }
 
 function skywalkTerrace(ctx) {
@@ -110,31 +142,61 @@ function skywalkTerrace(ctx) {
 }
 
 function base(ctx,{x,y,w,h},palette) {
-  flags(ctx,x,y,w,h,palette,0,21);
-  frame(ctx,x,y,w,h,'#7b8485');
-  pixel(ctx,x+2,y+2,w-4,1,'#e1ddca');
-  pixel(ctx,x+2,y+2,1,h-4,'#e1ddca90');
+  flags(ctx,x,y,w,h,palette,0);
+  const rim=13;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x,y,w,h);
+  ctx.rect(x+rim,y+rim,w-rim*2,h-rim*2);
+  ctx.clip('evenodd');
+  flags(ctx,x,y,w,h,belt,0,12);
+  ctx.restore();
+  frame(ctx,x,y,w,h,'#788981');
+  frame(ctx,x+rim,y+rim,w-rim*2,h-rim*2,'#697a733c');
+  pixel(ctx,x+rim+1,y+rim+1,w-rim*2-2,1,'#eee6caa0');
+  pixel(ctx,x+rim+1,y+rim+1,1,h-rim*2-2,'#eee6ca72');
 }
 
 function revetment(ctx,{x,y,w,h}) {
   if(w<h && w<=10) {
-    pixel(ctx,x-2,y,w+8,h,'#5e6c7055');
-    pixel(ctx,x,y,w,h,'#899597');
-    pixel(ctx,x,y,3,h,'#c9cfc0');
-    for(let i=4;i<h;i+=14) pixel(ctx,x+3,y+i,w-3,2,'#5e6c71');
+    const left=x<courtAxis,face=left?x-11:x+w;
+    const outline=left?[[x,y],[x-11,y+11],[x-10,y+h-3],[x,y+h]]:
+      [[x+w,y],[x+w+11,y+11],[x+w+10,y+h-3],[x+w,y+h]];
+    ctx.save();
+    ctx.beginPath();
+    for(const p of outline) ctx.lineTo(...p);
+    ctx.closePath();
+    ctx.clip();
+    flags(ctx,face,y,11,h,['#536771','#627680','#697c85','#586b75','#75848a'],0,13);
+    ctx.restore();
+    pixel(ctx,x-2,y,w+4,h,'#5b747a75');
+    pixel(ctx,x,y,w,h,'#8a999b');
+    pixel(ctx,x+(left?0:w-3),y,3,h,'#cbd0c5');
+    pixel(ctx,x+(left?w-1:0),y,1,h,'#667b81');
+    for(let i=9;i<h;i+=15){
+      pixel(ctx,x+1,y+i,w-2,1,'#596f76');
+      pixel(ctx,x+1,y+i+1,w-2,1,'#d2d6c73a');
+    }
     return;
   }
-  pixel(ctx,x+6,y+5,w,h+11,'#424c5866');
-  flags(ctx,x,y,w,h,['#6b777d','#758289','#7c8a8e','#849093'],y+x*2,10);
-  pixel(ctx,x,y,w,4,'#bfc5b9');
-  pixel(ctx,x,y+4,w,2,'#8b9898');
-  pixel(ctx,x,y+h-2,w,2,'#52606a');
-  for(let offset=24;offset<w-19;offset+=57) {
-    const tall=h>31;
-    pixel(ctx,x+offset,y+10,21,tall?22:14,'#616e77');
-    pixel(ctx,x+offset+2,y+11,17,tall?19:11,'#94a09e');
-    pixel(ctx,x+offset+5,y+14,11,tall?13:6,'#79888b');
-    pixel(ctx,x+offset+8,y+16,5,3,'#b2b8ad');
+  const foot=y+h;
+  const shade=ctx.createLinearGradient(0,foot-1,0,foot+13);
+  shade.addColorStop(0,'#263c4a82');
+  shade.addColorStop(1,'#384e5700');
+  pixel(ctx,x+2,foot-1,w,14,shade);
+  flags(ctx,x,y,w,h,['#6e7e84','#78888d','#7c8b90','#89969a'],y+x*2,11);
+  pixel(ctx,x,y,w,3,'#c6cec3');
+  pixel(ctx,x,y+3,w,2,'#899a9b');
+  pixel(ctx,x,y+5,w,2,'#50667083');
+  pixel(ctx,x,y+h-3,w,2,'#a1a9a2');
+  pixel(ctx,x,y+h-1,w,1,'#465964');
+  for(let offset=24;offset<w-23;offset+=66) {
+    const t=y+10,panelH=h-15,left=x+offset;
+    polygon(ctx,'#546871',[[left,t+3],[left+4,t],[left+17,t],[left+21,t+3],
+      [left+21,t+panelH-2],[left+17,t+panelH],[left+4,t+panelH],[left,t+panelH-2]]);
+    pixel(ctx,left+3,t+3,15,panelH-5,'#98a6a3');
+    pixel(ctx,left+5,t+5,11,panelH-9,'#74898c');
+    pixel(ctx,left+7,t+Math.floor(panelH/2),7,2,'#b5bfb4');
   }
 }
 
@@ -180,6 +242,12 @@ function stoneMedallion(ctx,x,y,rx,ry) {
   ellipse(ctx,'#b8c1b6',x,y-2,rx-3,ry-3);
   ellipse(ctx,'#758986',x,y-2,rx-8,ry-7);
   ellipse(ctx,'#aebbae',x,y-2,rx-11,ry-10);
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x,y-2,rx-12,ry-11,0,0,Math.PI*2);
+  ctx.clip();
+  flags(ctx,x-rx,y-ry,rx*2,ry*2,['#afbdb1','#b2bfb2','#aebbad','#b8c3b5','#b4bfb2'],0);
+  ctx.restore();
   for(let i=0;i<32;i++) {
     const a=i*Math.PI/16;
     const dx=Math.cos(a),dy=Math.sin(a);
@@ -200,12 +268,59 @@ function stoneMedallion(ctx,x,y,rx,ry) {
   detailLine(ctx,x-23,y+13,x+24,y+13,'#d7c898');
 }
 
+function ritualCoping(ctx,{x,y,rx,ry}) {
+  for(let quarter=0;quarter<4;quarter++){
+    const start=quarter*Math.PI/2+.24,end=(quarter+1)*Math.PI/2-.24;
+    const orbit=(a,gap)=>[x+Math.cos(a)*(rx+gap),y+Math.sin(a)*(ry+gap)];
+    const blocks=12;
+    const edging=['#abb09a','#b5b89f','#c3c1a5','#aeb4a2'];
+    for(let i=0;i<blocks;i++){
+      const a=start+(end-start)*i/blocks,b=start+(end-start)*(i+1)/blocks;
+      polygon(ctx,'#727e72',[orbit(a,3),orbit(b,3),orbit(b,13),orbit(a,13)]);
+      polygon(ctx,edging[(i*3+quarter)%edging.length],
+        [orbit(a+.004,4),orbit(b-.004,4),orbit(b-.004,12),orbit(a+.004,12)]);
+      detailLine(ctx,...orbit(a+.004,11),...orbit(b-.004,11),'#e7dfbd');
+    }
+    for(const [color,gap,size] of [['#747763',7,2],['#d1bd8e',7,1]]){
+      let prev=orbit(start,gap);
+      for(let i=1;i<=24;i++){
+        const next=orbit(start+(end-start)*i/24,gap);
+        detailLine(ctx,...prev,...next,color,size);
+        prev=next;
+      }
+    }
+    for(let i=0;i<3;i++){
+      const [px,py]=orbit(start+(end-start)*i/2,7);
+      polygon(ctx,'#786e56',[[px-5,py],[px,py-3],[px+5,py],[px,py+4]]);
+      pixel(ctx,px-1,py-1,2,2,'#e2d4a5');
+    }
+  }
+}
+
+function lotus(ctx,x,y,r,bloom) {
+  ellipse(ctx,'#224d4e',x+1,y+1.5,r+1,r*.58);
+  ellipse(ctx,'#4d8563',x,y,r,r*.55);
+  ellipse(ctx,'#76a179',x-r*.24,y-r*.14,r*.64,r*.30);
+  polygon(ctx,'#467d84',[[x,y],[x+r,y-r*.20],[x+r,y+r*.14]]);
+  if(bloom){
+    pixel(ctx,x-1,y-4,3,3,'#f4e1e0');
+    pixel(ctx,x-2,y-3,5,2,'#f8eeee');
+    pixel(ctx,x,y-2,1,1,'#d3a56f');
+  }
+}
+
 function ritualCourt(ctx) {
   const {x,y,rx,ry,deckX,deckY}=ritual;
+  ritualCoping(ctx,ritual);
   cutBasin(ctx,{x,y,rx:rx+2,ry:ry+2,deckX,deckY,bridges:bridgesToRitual});
+  for(const [dx,dy,flip] of [[-.55,-.52,-1],[.54,-.55,1],[-.58,.51,-1],[.52,.55,1]]) {
+    for(const [u,v,r,bloom] of [[0,0,5,true],[9,3,4,false],[4,8,3,true],[-11,3,3.8,false]]){
+      const px=x+dx*rx+u*flip,py=y+dy*ry+v;
+      if(inRitualWater(px,py)) lotus(ctx,px,py,r,bloom);
+    }
+  }
   ellipse(ctx,'#4159615e',x+3,y+8,deckX+3,deckY+2);
   stoneMedallion(ctx,x,y,deckX,deckY);
-  // lan can cầu giờ chính là bờ đá của hồ, không vẽ thêm lớp riêng
 }
 
 function arena(ctx) {
@@ -236,23 +351,26 @@ function arena(ctx) {
 function pondGarden(ctx,{x,y,w,h}) {
   const cx=x+w/2,cy=y+h/2,rx=w/2-3,ry=h/2-3;
   cutBasin(ctx,{x:cx,y:cy,rx,ry});
-  for(const [fx,fy,r] of [[-.42,-.2,5],[.38,.28,4.5],[.1,-.38,3.8],[-.12,.4,4]]) {
-    const px=cx+fx*rx,py=cy+fy*ry;
-    ellipse(ctx,'#1f4a46',px+1,py+1.5,r,r*.56);
-    ellipse(ctx,'#3d8462',px,py,r,r*.55);
-    ellipse(ctx,'#62a878',px-r*.2,py-r*.12,r*.62,r*.32);
-    polygon(ctx,'#3f7c86',[[px,py],[px+r,py-r*.22],[px+r,py+r*.14]]);
+  for(const [fx,fy,r,bloom] of [[-.42,-.2,5,true],[.38,.28,4.5,false],[.1,-.38,3.8,false],[-.12,.4,4,true]]) {
+    lotus(ctx,cx+fx*rx,cy+fy*ry,r,bloom);
   }
-  pixel(ctx,cx-.42*rx-1,cy-.2*ry-4,3,3,'#f4dde4');pixel(ctx,cx-.42*rx-2,cy-.2*ry-3,5,2,'#fff4f6');
 }
 
 function planter(ctx,{x,y}) {
-  ellipse(ctx,'#3c505b62',x+4,y+4,21,11);
-  polygon(ctx,'#697b7f',octagon(x,y+2,20,13));
-  polygon(ctx,'#c9cab7',octagon(x,y-1,20,12));
-  polygon(ctx,'#646649',octagon(x,y-1,16,8));
-  polygon(ctx,'#788365',octagon(x-1,y-2,14,6));
-  for(let i=-12;i<=12;i+=6) pixel(ctx,x+i,y+2,3,1,'#99a280');
+  ellipse(ctx,'#3c505b69',x+3,y+4,22,11);
+  polygon(ctx,'#64747a',octagon(x,y+3,20,12));
+  polygon(ctx,'#879389',octagon(x,y+1,20,12));
+  polygon(ctx,'#c9cdc1',octagon(x,y-2,20,11));
+  polygon(ctx,'#52634d',octagon(x,y-2,16,7));
+  polygon(ctx,'#6d805e',octagon(x-1,y-3,13,6));
+  for(const off of [-12,12]){
+    const u=x+off;
+    detailLine(ctx,u,y+2,u+2,y-4,'#597258',2);
+    pixel(ctx,u-2,y-4,4,2,'#92a280');
+    pixel(ctx,u+1,y-2,3,1,'#b2b995');
+  }
+  detailLine(ctx,x-12,y+9,x+12,y+9,'#ecdfbf8e');
+  for(const dx of [-10,0,10]) pixel(ctx,x+dx,y+11,1,3,'#5b6c73');
 }
 
 function foundation(ctx,{x,y,w,h}) {
@@ -364,22 +482,46 @@ export function drawRitualTablet(ctx,{x,y}) {
   pixel(ctx,x+6,y-22,2,20,'#405862');
 }
 
+function pavilionMasonry(ctx,pavilion) {
+  const {x,y}=pavilion, cap=pavilionPlatform(pavilion);
+  polygon(ctx,'#59615a40',cap.map(([px,py])=>[px+3,py+13]));
+  polygon(ctx,'#858981',cap.map(([px,py])=>[px,py+9]));
+  polygon(ctx,'#acaca0',cap.map(([px,py])=>[px,py+5]));
+  polygon(ctx,'#c7c4b4',cap);
+  ctx.save();
+  ctx.clip();
+  flags(ctx,x-58,y-37,116,28,sand,0);
+  ctx.restore();
+  for(let i=3;i<9;i++){
+    detailLine(ctx,x-57,y-21+i,x-46,y-13+i,i%4===0?'#797f75a0':'#a9ab9c');
+    detailLine(ctx,x+57,y-21+i,x+46,y-13+i,i%4===0?'#797f75a0':'#a9ab9c');
+  }
+  for(let step=0;step<5;step++) {
+    const top=y-20+step*4, half=16+step;
+    pixel(ctx,x-half-2,top,2*half+4,4,step%2?'#b7b6a7':'#c2bfb0');
+    pixel(ctx,x-half-2,top,2*half+4,1,'#d1cdbb');
+    pixel(ctx,x-half-2,top+3,2*half+4,1,'#777f75');
+  }
+  pixel(ctx,x-22,y,44,2,'#777f754d');
+}
+
 export function drawPlaza(ctx) {
   base(ctx,lowerCourt,sand);
   base(ctx,mainCourt,pale);
   base(ctx,upperCourt,slate);
   avenue(ctx,courtAxis-63,1130,126,205);
-  avenue(ctx,courtAxis-80,795,160,335,pale);
+  avenue(ctx,courtAxis-80,795,160,335);
   avenue(ctx,courtAxis-80,555,160,248);
+  inlaidPath(ctx,578,700,93);
+  inlaidPath(ctx,1088,1115,71);
+  inlaidPath(ctx,1188,1293,91);
   foundation(ctx,hallFoundation);
   hallLanding(ctx);
   for(const garden of gardens) pondGarden(ctx,garden);
   for(const tree of gardenTrees) planter(ctx,tree);
   for(const footing of bellFootings) foundation(ctx,footing);
   for(const gallery of galleries) foundation(ctx,{x:gallery.x-3,y:gallery.y+19,w:gallery.w+6,h:37});
-  for(const pavilion of gatePavilions) {
-    foundation(ctx,{x:pavilion.x-57,y:pavilion.y-26,w:114,h:32});
-  }
+  for(const pavilion of gatePavilions) pavilionMasonry(ctx,pavilion);
   for(const wall of courtWalls) revetment(ctx,wall);
   for(const rail of courtRails) stoneRail(ctx,rail);
   skywalkTerrace(ctx);

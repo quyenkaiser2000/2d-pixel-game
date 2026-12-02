@@ -10,7 +10,7 @@ export function gateFootings(site) {
   const {type,style,width}=site;
   if(type==='seal') return pairedFootings(site,width*.31,width*.15,19);
   if(type!=='gate') return [];
-  if(style==='small') return pairedFootings(site,width*.25,width*.089,15);
+  if(style==='small') return pairedFootings(site,width*.325,width*.085,16);
   return [
     ...pairedFootings(site,width*.25,width*.057,21),
     ...pairedFootings(site,width*.41,width*.046,14)

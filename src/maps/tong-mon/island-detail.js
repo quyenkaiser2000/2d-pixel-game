@@ -1,4 +1,4 @@
-import {detailLine,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
+import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {roads,segments} from './layout.js';
 import {herbIslandBeds,libraryBeds,sealBeds,islandCompounds,islandCourts,islandPools,swordBeds} from './island-layout.js';
 import {herbGarden,stairs} from './layout.js';
@@ -6,18 +6,25 @@ import {herbGarden,stairs} from './layout.js';
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
 const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),e=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;};
 const swordConfig={area:{x:300,y:440,w:830,h:650},court:islandCompounds.sword.court,beds:swordBeds,
-  surface:'meadow',seed:90417,edge:['#2f5646','#4f8062','#5d9068','#a3c37e'],moss:['#3f6a4a','#5e8f58'],
-  shades:[['#3d6a4c','#5d9a62','#9ccb7a'],['#44724f','#6aa468','#b2d684'],['#376148','#559260','#8fc277']],extra:()=>false};
+  surface:'meadow',seed:90417,edge:['#344e44','#517364','#648678','#9caf89'],moss:['#42645b','#5e8067'],
+  shades:[['#466b5c','#629380','#9cb58f'],['#4a7661','#6b9780','#a7bd9a'],['#43695c','#578776','#89aa99']],
+  mat:'#3b665c33',pockets:[[510,759,56,41],[1059,743,51,45],[533,1003,46,38],[1047,1028,35,32]],
+  flowers:['#9fbfb0','#c9dab7'],extra:()=>false};
 export const herbConfig={area:{x:230,y:1230,w:960,h:690},court:islandCourts.herb,beds:herbIslandBeds,
-  surface:'herb',seed:51733,edge:['#4a6234','#6f8c45','#7f9a4c','#c9d58a'],moss:['#5b7a3a','#7f9d4c'],
-  shades:[['#5a7838','#7f9e48','#b7c86c'],['#62803c','#8aa950','#c6d47a'],['#557334','#78963f','#abc062']],
+  surface:'herb',seed:51733,edge:['#4c6240','#6c854b','#809755','#bfce8e'],moss:['#5d7745','#7f9352'],
+  shades:[['#5b7546','#7c9458','#b0bc7a'],['#677747','#8a9a62','#bdbf81'],['#536f49','#738e54','#a5b86c']],mat:'#4c633932',
+  pockets:[[484,1407,55,36],[569,1605,50,35],[402,1670,68,37],[1082,1445,51,31],[596,1763,40,39]],
+  flowers:['#cbbb6c','#d9bd85'],
   extra:(x,y,pad)=>x>herbGarden.x-pad && x<herbGarden.x+herbGarden.w+pad && y>herbGarden.y-pad && y<herbGarden.y+herbGarden.h+pad};
 export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompounds.library.court,beds:libraryBeds,
-  surface:'library',seed:72211,edge:['#4a4064','#6c6090','#7a6e9c','#c4b8e0'],moss:['#5c6a7a','#7a8898'],
-  shades:[['#5f5a78','#7f7aa0','#b3aed0'],['#56607a','#7a87a0','#aab8c8'],['#665a80','#8a7ca6','#c0b2d8']],extra:()=>false};
+  surface:'library',seed:72211,edge:['#51475d','#6a5f76','#7c6d83','#ad9cae'],moss:['#566674','#71828c'],
+  shades:[['#615f72','#878196','#b3a3b2'],['#566574','#7a8793','#a4a9b7'],['#6a6077','#897990','#bda7b8']],
+  mat:'#54496635',pockets:[[3124,516,50,36],[3566,441,64,42],[3092,751,51,40],[3629,710,64,44]],
+  flowers:['#c595b1','#dab4c4'],extra:()=>false};
 export const sealConfig={area:{x:2480,y:1000,w:860,h:760},court:islandCourts.seal,beds:sealBeds,
   surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],
-  shades:[['#4c4a58','#666274','#93909d'],['#4c5153','#666b60','#95917f'],['#58565c','#716e6e','#999183']],extra:()=>false};
+  shades:[['#4c4a58','#666274','#93909d'],['#4c5153','#666b60','#95917f'],['#58565c','#716e6e','#999183']],
+  mat:'#3e40543a',pockets:[[2622,1243,43,30],[3064,1220,45,38],[2579,1439,46,36],[3020,1490,46,30]],extra:()=>false};
 export const mainConfig={area:{x:1150,y:1340,w:1120,h:760},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
   surface:'meadow',seed:61127,edge:['#3a5432','#5a7c44','#68884c','#b8d08a'],moss:['#4a6a3c','#6a8c4c'],
   shades:[['#4c6e3e','#6f9450','#a8c878'],['#547644','#7a9e58','#b6d284'],['#46683a','#68904a','#9cc06e']],
@@ -28,6 +35,38 @@ const inside=([x,y])=>x>area.x && x<area.x+area.w && y>area.y && y<area.y+area.h
 const nearCourt=(x,y,pad)=>Math.hypot((x-court.x)/(court.rx+pad),(y-court.y)/(court.ry+pad))<1;
 const nearBed=(x,y,pad)=>beds.some(([bx,by,rx,ry])=>Math.hypot((x-bx)/(rx+pad),(y-by)/(ry+pad))<1);
 const nearPool=(x,y,pad)=>islandPools.some(p=>Math.hypot((x-p.x)/(p.rx+pad),(y-p.y)/(p.ry+pad))<1) || cfg.extra(x,y,pad);
+
+function paintUnderstory(ctx,land,config) {
+  const {pockets,seed,shades,flowers,mat}=config;
+  const random=randomFrom(seed+9257);
+  const dry=config.surface==='seal';
+  for(const [x,y,rx,ry] of pockets) {
+    for(let i=0;i<35;i++){
+      const a=random()*Math.PI*2,d=Math.sqrt(random());
+      const px=x+Math.cos(a)*rx*d,py=y+Math.sin(a)*ry*d;
+      if(land.marginAt(px,py)<11 || land.onRoad(px,py) || nearCourt(px,py,16) || nearPool(px,py,11) || nearBed(px,py,13)) continue;
+      const r=3+random()*7,h=1+random()*2;
+      const [dark,mid,light]=shades[i%3];
+      polygon(ctx,mat,[[px-r-1,py+h],[px-r*.75,py-h],[px+r*.4,py-h-1],[px+r,py],[px+r*.75,py+h+1]]);
+      for(let u=0;u<4;u++){
+        const b=px+(random()-.5)*r*1.5, v=py+(random()-.5)*h*1.8;
+        const slant=(random()-.5)*6, height=2+random()*(dry?3:5);
+        detailLine(ctx,b,v,b+slant*.3,v-height*.6,dark);
+        detailLine(ctx,b+slant*.3,v-height*.6,b+slant,v-height,mid);
+        pixel(ctx,b+slant,v-height,1,1,light);
+        if(flowers && (i+u)%5===0){
+          pixel(ctx,b+slant-1,v-height-1,3,1,flowers[i%2]);
+          pixel(ctx,b+slant,v-height-2,1,3,flowers[i%2]);
+        }
+      }
+      if(dry && i%2===0) {
+        polygon(ctx,'#474852',[[px-5,py+2],[px-3,py-1],[px+1,py-3],[px+6,py+1],[px+4,py+3]]);
+        detailLine(ctx,px-3,py-1,px+2,py-3,'#87838e');
+        detailLine(ctx,px+2,py-3,px+6,py+1,'#6f6b79');
+      }
+    }
+  }
+}
 
 /* Nền cỏ đảo Vấn Kiếm: mép bờ vách, cụm cỏ có khối, hoa dại thưa. Vẽ trước sân/hồ. */
 export function drawSwordGround(ctx,land,config=swordConfig) {
@@ -58,6 +97,11 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
   for(let n=0;n<(dry?410:620);n++) {
     const x=area.x+random()*area.w,y=area.y+random()*area.h;
     if(land.marginAt(x,y)<10 || land.onRoad(x,y) || nearCourt(x,y,22) || nearPool(x,y,14) || nearBed(x,y,8)) continue;
+    if(cfg.mat) {
+      const density=vnoise(x*.022,y*.026);
+      if(density<(dry?.40:.34)) continue;
+      if(density>.57) ellipse(ctx,cfg.mat,x+3,y+1,10+density*7,3+density*3);
+    }
     const tone=shades[n%3];
     ellipse(ctx,'#2a493a55',x,y+1,6.5,2);
     const blades=5+Math.floor(random()*4);
@@ -78,6 +122,7 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
       ellipse(ctx,dry?'#9893a1':'#b4bfb6',x+7,y,2.2,1.2);
     }
   }
+  if(config.pockets) paintUnderstory(ctx,land,config);
 }
 
 /* Đường mòn: viền sỏi hai bên, vệt mòn giữa đường, đốm đá lát. Vẽ sau sân. */
@@ -114,13 +159,13 @@ export function drawSwordPaths(ctx,land,config=swordConfig) {
 }
 
 /* Bậc thềm nối lối đá ở cổng nam với đường mòn: gạch cùng kiểu sân, có mép và bóng. */
-export function drawSwordLanding(ctx,c=islandCompounds.sword.court,tiles=['#b0b29d','#bdbea7','#a2a791','#b6b8a2']) {
-  const {x,y:cy,ry}=c, top=cy+ry+14;
+export function drawSwordLanding(ctx,c=islandCompounds.sword.court,tiles=['#a2aaaa','#afb5ac','#959f9d','#a8aeaa']) {
+  const {x,y:cy,ry}=c, top=cy+ry+13;
   for(let step=0;step<3;step++) {
     const w=74+step*14, y=top+step*8, left=x-w/2;
     pixel(ctx,left-2,y+7,w+4,3,'#4b5a4d66');
-    pixel(ctx,left-1,y-1,w+2,9,'#e2d7a6');
-    pixel(ctx,left,y,w,8,'#7d8574');
+    pixel(ctx,left-1,y-1,w+2,9,'#bbc0ad');
+    pixel(ctx,left,y,w,8,'#707f78');
     for(let px=left+(step%2?-12:0);px<left+w;px+=24) {
       const a=Math.max(left,px+1),b=Math.min(left+w,px+23);
       if(b<=a) continue;

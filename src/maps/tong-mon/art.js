@@ -1,4 +1,5 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
+import {entranceGate,warmLantern} from './gate-art.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
@@ -45,21 +46,6 @@ function pillar(ctx,x,y,height,w,colors) {
   pixel(ctx,x-w/2,y-19,w,2,colors.gold);
 }
 
-function lantern(ctx,x,y,scale=1) {
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(scale,scale);
-  ellipse(ctx,'#e7a65123',0,1,15,16);
-  polygon(ctx,'#6b4132',[[-6,-8],[5,-8],[8,-4],[8,4],[4,8],[-5,8],[-8,3],[-8,-4]]);
-  ellipse(ctx,'#bd5741',0,0,6,7);
-  pixel(ctx,-4,-4,3,8,'#ef9260');
-  pixel(ctx,1,-4,1,8,'#f6ba72');
-  pixel(ctx,-5,-8,10,2,'#e7bc71');
-  pixel(ctx,-5,6,10,2,'#e7bc71');
-  pixel(ctx,0,8,1,6,'#a15d43');
-  ctx.restore();
-}
-
 function nameBoard(ctx,name,y,gold) {
   if(!name) return;
   ctx.font='bold 8.5px serif';
@@ -70,42 +56,6 @@ function nameBoard(ctx,name,y,gold) {
   pixel(ctx,-w/2+3,y+3,w-6,9,'#334743');
   ctx.fillStyle='#fff1c3';
   ctx.fillText(name,0,y+10);
-}
-
-function gate(ctx,item,colors) {
-  const great=item.style==='great';
-  ellipse(ctx,'#1e322c45',0,1,104,9);
-  if(great) {
-    for(const side of [-1,1]) {
-      ctx.save();
-      ctx.translate(side*73,0);
-      pixel(ctx,-29,-26,58,26,'#a1a89a');
-      pixel(ctx,-27,-22,54,4,'#c5ceba');
-      pixel(ctx,-26,-14,53,2,'#7e928b');
-      pillar(ctx,-20,0,47,7,colors);
-      pillar(ctx,20,0,47,7,colors);
-      roof(ctx,0,-45,63,13,colors);
-      ctx.restore();
-    }
-  }
-  for(const x of [-47,-29,29,47]) pillar(ctx,x,0,great?68:54,great?8:9,colors);
-  pixel(ctx,-55,great?-65:-52,110,8,colors.beam);
-  roof(ctx,0,great?-62:-49,great?141:153,great?28:19,colors);
-  if(great) roof(ctx,0,-87,100,19,colors);
-  nameBoard(ctx,item.name,great?-58:-46,colors.gold);
-  for(const x of [-46,46]) {
-    detailLine(ctx,x,great?-56:-43,x,-35,'#624b38');
-    lantern(ctx,x,-32,great?.78:.90);
-  }
-  if(great) {
-    for(const side of [-1,1]) {
-      const x=side*80;
-      pixel(ctx,x-1,-36,3,25,colors.gold);
-      polygon(ctx,'#813e3c',[[x-6,-33],[x+6,-33],[x+6,-13],[x,-16],[x-6,-13]]);
-      detailLine(ctx,x-4,-31,x-4,-17,'#c98457');
-      detailLine(ctx,x+4,-31,x+4,-17,'#cc9d61');
-    }
-  }
 }
 
 function hall(ctx,item,colors) {
@@ -139,7 +89,7 @@ function hall(ctx,item,colors) {
     }
   }
   nameBoard(ctx,item.name,-59,colors.gold);
-  for(const x of [-43,43]) lantern(ctx,x,-43,.82);
+  for(const x of [-43,43]) warmLantern(ctx,x,-43,.82);
   for(let y=-9;y<=6;y+=3) {
     pixel(ctx,-21-y/2,y,42+y,2,'#a6b3a6');
     pixel(ctx,-20-y/2,y,40+y,1,'#dde0c7');
@@ -163,8 +113,6 @@ function seal(ctx,item) {
 }
 
 const entranceCuts={
-  small:[18,330,408,347],
-  great:[486,71,865,607],
   hall:[1378,48,794,642]
 };
 const precinctCuts={
@@ -180,8 +128,6 @@ const peakCuts={
 
 // Each pair gives the end of a mirrored slice and the row below its overhead art.
 const entranceRoofLines={
-  small:[[.14,.52],[.34,.39],[.50,.68]],
-  great:[[.20,.52],[.293,.55],[.50,.765]],
   bell:[[.138,.69],[.283,.14],[.50,.69]],
   fallback:[[.20,.52],[.40,.58],[.50,.75]]
 };
@@ -222,15 +168,23 @@ function paintedBuilding(item,image,cut) {
   const art=canvas(Math.round(w*density),Math.round(h*density)), ctx=art.getContext('2d');
   ctx.scale(art.width/w,art.height/h);
   ctx.imageSmoothingQuality='high';
-  if(item.style==='great') ctx.filter='saturate(1.21) contrast(1.09) brightness(1.09)';
   if(item.style==='citadel' || item.style==='precinct') ctx.filter='saturate(1.08) contrast(1.05) brightness(1.09)';
+  ctx.save();
+  if(item.type==='pavilion' && item.style==='precinct') {
+    const edge=[[0,0],[425,0],[425,379],[388,382],[362,397],[318,408],[275,412],
+      [148,412],[106,407],[61,397],[34,382],[0,379]];
+    ctx.beginPath();
+    for(const [x,y] of edge) ctx.lineTo(x*w/425,y*h/493);
+    ctx.closePath();
+    ctx.clip();
+  }
   ctx.drawImage(image,sx,sy,sw,sh,0,0,w,h);
+  ctx.restore();
   ctx.filter='none';
   if(item.name) {
     const scale=item.compound?1.18:item.style==='citadel'?1.55:w/200;
     const fraction=item.compound?(item.style==='sword'?.58:.617):
-      item.type==='gate'?(item.style==='small'?.37:.47):
-        item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
+      item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
     ctx.translate(w/2,h*fraction);
     ctx.scale(scale*.88,scale*.88);
     nameBoard(ctx,item.name,0,architecture[item.style]?.gold ?? '#d0b18a');
@@ -239,24 +193,23 @@ function paintedBuilding(item,image,cut) {
 }
 
 export function buildingSprite(item,atlases={}) {
-  const compoundImage=item.compound && (item.style==='sword'?atlases.swordHall:atlases.libraryHall);
-  if(compoundImage) {
-    return paintedBuilding(item,compoundImage,[0,0,compoundImage.naturalWidth,compoundImage.naturalHeight]);
-  }
-  if(item.style==='citadel' && atlases.sectHall) {
-    const image=atlases.sectHall;
-    return paintedBuilding(item,image,[0,0,image.naturalWidth,image.naturalHeight]);
-  }
-  if(item.style==='moon' && atlases.moonPavilion) {
-    const {naturalWidth,naturalHeight}=atlases.moonPavilion;
-    return paintedBuilding(item,atlases.moonPavilion,[0,0,naturalWidth,naturalHeight]);
+  if(item.type==='gate') return entranceGate(item);
+  const selected=item.compound ? (item.style==='sword'?atlases.swordHall:atlases.libraryHall)
+    : item.style==='citadel' ? atlases.sectHall
+    : item.style==='moon' ? atlases.moonPavilion
+    : item.type==='bell-arch' ? atlases.bellArch
+    : item.style==='precinct' && item.type==='pavilion' ? atlases.courtPavilion
+    : item.style==='herb' ? atlases.herbHall
+    : item.type==='seal' ? atlases.sealGate : undefined;
+  if(selected) {
+    const sprite=paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
+    return item.type==='bell-arch' ? splitEntrance(sprite,'bell') : sprite;
   }
   if(atlases.sectPrecinct && (item.style==='citadel' || item.style==='precinct')) {
     const sprite=paintedBuilding(item,atlases.sectPrecinct,precinctCuts[item.type]);
     return item.type==='bell-arch' ? splitEntrance(sprite,'bell') : sprite;
   }
   if(atlases.sectGates) {
-    if(item.type==='gate') return splitEntrance(paintedBuilding(item,atlases.sectGates,entranceCuts[item.style]),item.style);
     if(item.type==='hall' && (item.style==='great' || item.style==='citadel')) return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
   }
   if(atlases.sectPeaks) {
@@ -269,11 +222,10 @@ export function buildingSprite(item,atlases={}) {
   ctx.translate(image.width/2,156*scale*2);
   ctx.scale(scale*2,scale*2);
   const colors=architecture[item.style] ?? architecture.great;
-  if(item.type==='gate') gate(ctx,item,colors);
-  else if(item.type==='seal') seal(ctx,item);
+  if(item.type==='seal') seal(ctx,item);
   else hall(ctx,item,colors);
   const sprite={image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
-  return item.type==='gate' || item.type==='bell-arch' ? splitEntrance(sprite,'fallback') : sprite;
+  return item.type==='bell-arch' ? splitEntrance(sprite,'fallback') : sprite;
 }
 
 export function groveTreeSprite(seed,kind) {
@@ -353,13 +305,18 @@ export function drawSign(ctx,item) {
   const {x,y,text}=item;
   ctx.save();
   ctx.font='bold 7px serif';
-  const width=Math.round(ctx.measureText(text).width)+10;
-  ellipse(ctx,'#24392e60',x+2,y,8,2);
-  pixel(ctx,x-2,y-26,4,28,'#4d3d30');
-  pixel(ctx,x-1,y-20,1,22,'#b98b61');
-  pixel(ctx,x-width/2,y-24,width,12,'#46372d');
-  pixel(ctx,x-width/2+1,y-23,width-2,10,'#845d3d');
-  pixel(ctx,x-width/2+2,y-22,width-4,1,'#d1ad75');
+  const half=Math.ceil(ctx.measureText(text).width/2)+7;
+  ellipse(ctx,'#27363863',x+2,y+1,9,2.2);
+  polygon(ctx,'#667167',[[x-5,y-2],[x-3,y-5],[x+3,y-5],[x+6,y-2],[x+5,y+1],[x-4,y+1]]);
+  pixel(ctx,x-4,y-3,8,1,'#a5af95');
+  pixel(ctx,x-2,y-26,4,24,'#473832');
+  pixel(ctx,x-1,y-21,1,18,'#957153');
+  polygon(ctx,'#3f3531',[[x-half,y-24],[x-half+2,y-26],[x+half-2,y-26],[x+half,y-24],
+    [x+half,y-12],[x+half-2,y-11],[x-half+2,y-11],[x-half,y-12]]);
+  pixel(ctx,x-half+1,y-25,half*2-2,11,'#795a43');
+  pixel(ctx,x-half+2,y-24,half*2-4,1,'#b99669');
+  pixel(ctx,x-half+2,y-13,half*2-4,1,'#503f35');
+  for(const side of [-1,1]) pixel(ctx,x+side*(half-3),y-21,1,2,'#dcc08b');
   ctx.textAlign='center';ctx.fillStyle='#fff0c7';
   ctx.fillText(text,x,y-15);
   ctx.restore();
@@ -371,21 +328,34 @@ export function drawPillarLantern(ctx,x,y) {
   if(!pillarLanternSprite) {
     const sprite=canvas(32,48), stone=sprite.getContext('2d');
     stone.translate(13,43);
-    ellipse(stone,'#3f483b50',3,0,10,3);
-    polygon(stone,'#576563',[[-8,-3],[-5,-8],[5,-8],[8,-4],[8,-1],[5,1],[-7,1]]);
-    polygon(stone,'#9eaa96',[[-8,-3],[-5,-8],[5,-8],[8,-4],[5,-2],[-7,-2]]);
-    pixel(stone,-7,-3,12,1,'#bac3ac');
-    pixel(stone,-5,-6,10,2,'#6d7d73');
-    pixel(stone,-3,-25,6,19,'#899987');
-    pixel(stone,-3,-24,1,16,'#b4bfa9');
-    pixel(stone,2,-23,1,16,'#60716c');
-    pixel(stone,-4,-10,8,2,'#748478');
-    pixel(stone,-1,-18,2,3,'#687d70');
-    pixel(stone,-6,-32,12,8,'#674c3c');
-    lantern(stone,0,-29,.52);
-    polygon(stone,'#3e554e',[[-8,-32],[-5,-35],[0,-41],[4,-37],[8,-32]]);
-    detailLine(stone,-5,-34,0,-39,'#9aa88c');
-    pixel(stone,-7,-32,14,1,'#b1b791');
+    ellipse(stone,'#30433f51',4,1,11,2.6);
+    polygon(stone,'#4e5959',[[-9,-3],[-6,-8],[6,-8],[9,-4],[9,0],[6,2],[-7,2],[-9,0]]);
+    polygon(stone,'#88998a',[[-9,-3],[-6,-8],[6,-8],[9,-4],[6,-2],[-7,-2]]);
+    pixel(stone,-6,-3,12,1,'#c3c2a5');
+    pixel(stone,-6,0,12,1,'#74837a');
+    pixel(stone,-5,-10,10,4,'#5c6c61');
+    pixel(stone,-5,-10,10,1,'#b9c0a7');
+    pixel(stone,-3,-26,6,17,'#899b8b');
+    pixel(stone,-3,-24,1,12,'#bdc8ad');
+    pixel(stone,2,-23,1,12,'#546d68');
+    pixel(stone,-1,-19,2,5,'#627d71');
+    pixel(stone,-4,-12,8,1,'#a7b69d');
+    polygon(stone,'#64766f',[[-6,-30],[6,-30],[5,-24],[-5,-24]]);
+    pixel(stone,-6,-29,12,1,'#b6b9a1');
+    const glow=stone.createRadialGradient(0,-30,0,0,-30,12);
+    glow.addColorStop(0,'#f4b76d70');glow.addColorStop(1,'#f4b76d00');
+    ellipse(stone,glow,0,-30,12,12);
+    pixel(stone,-6,-35,12,11,'#5c453d');
+    warmLantern(stone,0,-30,.56);
+    pixel(stone,-5,-34,1,8,'#6c5140');
+    pixel(stone,4,-34,1,8,'#62463c');
+    polygon(stone,'#354951',[[-9,-34],[-6,-38],[-2,-39],[0,-43],[3,-39],[7,-38],[9,-34],
+      [6,-32],[-6,-32]]);
+    polygon(stone,'#6b8477',[[-7,-35],[-5,-38],[-2,-39],[0,-42],[2,-38],[-1,-36],[-5,-35]]);
+    detailLine(stone,-6,-35,0,-41,'#a7b39a');
+    detailLine(stone,0,-41,6,-35,'#59716d');
+    pixel(stone,-7,-34,14,1,'#a6ac91');
+    pixel(stone,-1,-43,2,1,'#bbad84');
     pillarLanternSprite=sprite;
   }
   ctx.drawImage(pillarLanternSprite,x-13,y-43);

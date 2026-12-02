@@ -1,4 +1,4 @@
-import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {herbBeds,herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawHerb} from './art.js';
 import {drawSealIsland,drawHerbIsland,drawHerbStream,drawIslandCompound,drawIslandCourt} from './island-art.js';
@@ -10,91 +10,31 @@ import {moonBasin,moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
 import {drawFootCourt,drawHallCliffFoot,drawMountainLandings} from './mountain-art.js';
 import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
+import {drawRangeSurface} from './range-art.js';
+
+export {terrainNoise} from './range-art.js';
 
 export const tileSize=256;
 const tileColumns=Math.ceil(mapWidth/tileSize);
 const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
-const groundColors=[
-  [113,144,93],[160,170,139],[98,147,146],
-  [130,154,94],[147,125,166],[99,94,116],[150,171,185]
-];
-const cliffColors=[
-  [96,105,97],[107,123,128],[82,112,113],
-  [101,126,80],[116,96,146],[75,71,93],[97,124,155]
-];
-const cliffDepths=[12,28,48,73,106,155,224,300];
-const cliffMist=[0,.03,.12,.24,.41,.57,.73,.86];
-
-export function terrainNoise(x,y) {
-  return Math.sin(x*.042+y*.023)*.36+Math.sin(x*.112-y*.067)*.24+
-    Math.sin(x*.177+y*.139)*.13;
-}
-
-function cloudColor(x,y,n) {
-  const ribbons=Math.sin(y*.036+x*.008+Math.sin(x*.004)*2.6)*.48+
-    Math.sin(y*.067-x*.015)*.17+Math.cos(y*.016+x*.023)*.21;
-  const light=clamp((ribbons+.48)*43,0,48);
-  const far = Math.max(0,
-    82-Math.abs(x-1002)*.26-Math.abs(y-460)*.6,
-    65-Math.abs(x-1900)*.17-Math.abs(y-514)*.51,
-    66-Math.abs(x-3050)*.21-Math.abs(y-649)*.55,
-    55-Math.abs(x-1130)*.22-Math.abs(y-1740)*.55);
-  const basin=clamp((y-1670)/340,0,1), cedar=Math.sin(x*.045+y*.039)*basin*8;
-  const lunar=clamp(1-Math.hypot((x-moonIslet.x)/575,(y-490)/750),0,1);
-  const twilight=lunar*clamp((930-y)/570,0,1);
-  return [157+light+n-far*.55-basin*50+cedar-lunar*67-twilight*65,
-    192+light*.73+n-far*.39-basin*39+cedar-lunar*55-twilight*62,
-    216+light*.59+n-far*.29-basin*57+cedar-lunar*31-twilight*44];
-}
-
-function makeBase(ctx,land,left,top,w,h,stepX=1,stepY=1) {
-  const art=ctx.createImageData(w,h), data=art.data;
-  for(let row=0;row<h;row++) for(let col=0;col<w;col++) {
-    const x=left+col*stepX,y=top+row*stepY,margin=land.marginAt(x,y), biome=land.biomeAt(x,y);
-    const grain=(((x*739 ^ y*1531 ^ (x*y*71))>>>3)&7)*.57-2;
-    const n=terrainNoise(x&~1,y&~1)*12+grain;
-    let color;
-    if(margin>0) {
-      const base=groundColors[biome];
-      const fade=Math.max(0,1-margin/28);
-      const blooms=Math.sin(x*.019+Math.sin(y*.017)*3)*Math.cos(y*.021)*9;
-      const grassPatch=Math.sin(x*.038+Math.cos(y*.052)*1.5)*Math.cos(y*.048-x*.026)*6;
-      const light=Math.max(0,1-Math.hypot((x-1720)/560,(y-1765)/610))*7;
-      color=[base[0]+n+blooms+grassPatch+light+fade*17,
-        base[1]+n+blooms+grassPatch+light*.8+fade*16,base[2]+n+grassPatch*.6+light*.52+fade*13];
-    } else {
-      let depth=0, sourceY=y;
-      for(;depth<cliffDepths.length;depth++) {
-        sourceY=y-cliffDepths[depth];
-        if(land.marginAt(x,sourceY)>depth*2.3) break;
-      }
-      if(depth<cliffDepths.length) {
-        const base=cliffColors[land.biomeAt(x,sourceY)];
-        const stratum=Math.sin(x*.164+Math.sin(y*.12)*2+depth*3)*7;
-        const seam=(Math.floor((x+y*.13)/9)%5===0?-8:0);
-        const mist=clamp(cliffMist[depth]+(depth>1?Math.sin(y*.062+x*.016)*.10:0),0,.93);
-        const cloud=cloudColor(x,y,n*.4);
-        color=base.map((value,i)=>(value+n*.52+stratum+seam-depth*(i===2?2:4))*(1-mist)+cloud[i]*mist);
-      } else color=cloudColor(x,y,n*.4);
-    }
-    const i=(row*w+col)*4;
-    data[i]=color[0];data[i+1]=color[1];data[i+2]=color[2];data[i+3]=255;
-  }
-  ctx.putImageData(art,0,0);
-}
-
 const palette=['#b8afa1','#c9beac','#aaa092','#bcb0a0'];
 const paths=roads.map(road=>({...road,line:segments(road.points)}));
 const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
-  herb:['#8c916d','#b0ad84'], library:['#796c8c','#ad9db6'], seal:['#686570','#958a99']
+  herb:['#81875f','#a5a17b'], library:['#7a6d86','#9e8fa8'], seal:['#6b6471','#847a8b']
+};
+const trailGravel={
+  meadow:['#61776286','#c3c2a762','#7b8e7585'],
+  herb:['#786d5267','#c9bd895e','#8a825d88'],
+  library:['#73678099','#c4b4c570','#8a7a998a'],
+  seal:['#605b6caa','#a69ca263','#716674a5']
 };
 
 export function createTerrainOverview(land) {
   const width=560,height=Math.round(width*mapHeight/mapWidth);
   const art=canvas(width,height),ctx=art.getContext('2d');
-  makeBase(ctx,land,0,0,width,height,mapWidth/width,mapHeight/height);
+  drawRangeSurface(ctx,land,0,0,width,height,mapWidth/width,mapHeight/height);
   ctx.scale(width/mapWidth,height/mapHeight);
   for(const {x,y,w,h} of [...terraces,herbGarden]) {
     ctx.fillStyle='#aaa896';
@@ -148,6 +88,25 @@ function paving(ctx,x,y,w,h,seed=9,shade=palette) {
   }
 }
 
+function weatherTrail(ctx,segment,half,surface,random) {
+  const {ax,ay,dx,dy,length}=segment;
+  const colors=trailGravel[surface];
+  ctx.save();
+  ctx.translate(ax,ay);
+  ctx.transform(dx/length,dy/length,-dy/length,dx/length,0,0);
+  for(let t=4;t<length-3;t+=4+random()*3) {
+    const cross=(random()-.5)*half*1.77;
+    const span=2+random()*6, thick=1+random()*2;
+    polygon(ctx,colors[t%3<1?2:0],
+      [[t-1,cross],[t+span*.38,cross-thick],[t+span,cross-1],[t+span+1,cross+1],[t+2,cross+thick]]);
+    pixel(ctx,t+1,cross-thick,span*.53,1,colors[1]);
+    if(Math.abs(cross)<half*.64) continue;
+    const edge=Math.sign(cross)*(half-1-random()*2);
+    pixel(ctx,t,edge,span+2,1,colors[0]);
+  }
+  ctx.restore();
+}
+
 function drawRoads(ctx,left,top,w,h) {
   const visible=paths.filter(road=>road.line.some(segment=>touches(segment,left,top,w,h,road.width+12)));
   ctx.save();
@@ -183,7 +142,7 @@ function drawRoads(ctx,left,top,w,h) {
         }
       }
       ctx.restore();
-    }
+    } else weatherTrail(ctx,segment,road.width,road.surface ?? 'meadow',random);
     for(let t=5;t<length;t+=5) {
       const off=(random()-.5)*road.width*1.8;
       const x=ax+(dx*t-dy*off)/length, y=ay+(dy*t+dx*off)/length;
@@ -301,9 +260,14 @@ function garden(ctx,bed,seed) {
   pixel(ctx,left-3,top-4,w+6,h+6,edge);
   pixel(ctx,left,top,w,h,soil);
   for(let row=7;row<h;row+=12) {
-    pixel(ctx,left+2,top+row-4,w-4,6,furrow);
-    pixel(ctx,left+2,top+row-5,w-4,1,edge+'85');
-    for(let col=7;col<w-3;col+=10) drawHerb(ctx,left+col+(random()-.5)*4,top+row,kind,.47+random()*.25);
+    pixel(ctx,left+2,top+row-4,w-4,7,'#364d4054');
+    pixel(ctx,left+3,top+row-4,w-6,5,furrow);
+    for(let col=6;col<w-3;col+=10) {
+      const px=left+col+(random()-.5)*4,py=top+row;
+      pixel(ctx,px-3,py-4,4+random()*4,1,edge+'65');
+      pixel(ctx,px+2,py+2,2+random()*4,1,'#34493a85');
+      drawHerb(ctx,px,py,kind,.51+random()*.32);
+    }
   }
   for(let col=1;col<w;col+=14) {
     pixel(ctx,left+col,top+h-1,12,6,'#978366');
@@ -344,31 +308,46 @@ function mountainWater(ctx) {
   for(let i=0;i<24;i++) pixel(ctx,532+(i%5)*5,1410+Math.floor(i/5)*8,2+i%4,1,'#c0d9b570');
 }
 
+const meadowDetails=[
+  ['#4c624366','#718a5788','#a5b6819e','#c2bf8a78'],
+  ['#5f694e59','#7b875c8e','#b4ba8c9e','#d4c59c6b'],
+  ['#355b5b66','#5b8a7a95','#8ab0a099','#c4c4ab75'],
+  ['#52694366','#77875795','#a6b77ea3','#cabe807d'],
+  ['#66556e70','#8d729b8e','#bd9bc0a6','#e7c3c585'],
+  ['#48455565','#766c7c89','#9e93a6a3','#b4a6a577'],
+  ['#48677b65','#7492a38f','#a6bdbea3','#c1d3c584']
+];
+
 function scarring(ctx,left,top,w,h,land) {
-  const random=randomFrom(left*453+top*237+472);
-  for(let i=0;i<490;i++) {
-    const x=left+random()*w,y=top+random()*h;
-    const margin=land.marginAt(x,y);
-    if(margin<2) continue;
-    const biome=land.biomeAt(x,y);
-    const fleckWidth=1+random()*5;
-    const colors=biome===5?['#a296af77','#594a6a77','#85799966']:
-      ['#506d5044','#d9d9a475','#435c4d4e','#a7b98a7a'];
-    pixel(ctx,x,y,fleckWidth,1,colors[i%colors.length]);
-    if(i%11===0) {
-      detailLine(ctx,x,y,x+fleckWidth,y-3,biome===5?'#828098':'#7b9974');
-      pixel(ctx,x+fleckWidth,y-3,2,1,biome===5?'#afa1a7':'#c4c799');
-    }
-  }
-  for(let i=0;i<43;i++) {
-    const x=left+random()*w,y=top+random()*h,margin=land.marginAt(x,y),biome=land.biomeAt(x,y);
-    if(margin<8 || biome===5 || land.onRoad(x,y)) continue;
-    const shade=biome===3?['#526f49','#96a85e','#ccbe81']:['#455f45','#778f59','#a8af73'];
-    ellipse(ctx,'#344f3740',x,y,9,2.6);
-    for(let s=0;s<8;s++) {
-      const hx=x-8+random()*16,hy=y+(random()-.5)*5,height=2+random()*4,lean=(random()-.5)*5;
-      detailLine(ctx,hx,hy,hx+lean,hy-height,shade[s%3]);
-      if(s%3===0) pixel(ctx,hx+lean,hy-height,2,1,shade[2]);
+  // Sample a world-aligned grid so adjacent tiles share every outcrop and blade.
+  const cell=26;
+  for(let gy=Math.floor((top-12)/cell);gy<=Math.floor((top+h+12)/cell);gy++) {
+    for(let gx=Math.floor((left-12)/cell);gx<=Math.floor((left+w+12)/cell);gx++) {
+      const random=randomFrom(Math.imul(gx+913,5434253)^Math.imul(gy+72,18407257));
+      const x=gx*cell+random()*cell,y=gy*cell+random()*cell;
+      const margin=land.marginAt(x,y);
+      if(margin<4 || land.onRoad(x,y)) continue;
+      const biome=land.biomeAt(x,y),colors=meadowDetails[biome];
+      const grove=Math.sin(x*.017+Math.cos(y*.013))*Math.cos(y*.021);
+      const chance=margin<18?.88:.42+grove*.26;
+      if(random()>chance) continue;
+      const reach=2+random()*5;
+      for(let j=0;j<8;j++) {
+        const dx=(random()-.5)*reach*2.3,dy=(random()-.5)*reach;
+        if(land.marginAt(x+dx,y+dy)<2) continue;
+        pixel(ctx,x+dx,y+dy,1+random()*3,1,colors[j%4]);
+      }
+      if(random()<.46) {
+        const rise=2+random()*5;
+        for(let k=0;k<4;k++) {
+          const hx=x-3+random()*7,hy=y+(random()-.5)*2,tip=hx+(random()-.45)*5;
+          detailLine(ctx,hx,hy,tip,hy-rise,colors[k%3]);
+          if(k===1 || (biome===4 && k===3)) pixel(ctx,tip,hy-rise,2,1,colors[3]);
+        }
+      } else if(margin<22) {
+        polygon(ctx,colors[0],[[x-6,y],[x-4,y-3],[x+2,y-4],[x+5,y-1],[x+5,y+2],[x-3,y+3]]);
+        polygon(ctx,colors[2],[[x-6,y],[x-4,y-3],[x+2,y-4],[x+3,y-2],[x-1,y]]);
+      }
     }
   }
 }
@@ -416,7 +395,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
     const art=makeCanvas(w,h),ctx=art.getContext('2d');
     const crossings=land.crossings.filter(({bounds})=>bounds.left<left+w && bounds.right>left &&
       bounds.top<top+h && bounds.bottom>top);
-    makeBase(ctx,land,left,top,w,h);
+    drawRangeSurface(ctx,land,left,top,w,h);
     ctx.translate(-left,-top);
     scarring(ctx,left,top,w,h,land);
     drawRoads(ctx,left,top,w,h);
@@ -427,7 +406,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(cliffImage,cliffX,cliffY,cliffW,cliffH);
     }
-    for(const bridge of crossings) drawBridgeStructure(ctx,bridge);
+    for(const bridge of crossings) drawBridgeStructure(ctx,bridge,land.marginAt);
     if(plaza.x<left+w && plaza.x+plaza.w>left && plaza.y<top+h && plaza.y+plaza.h>top) {
       if(!plazaArt) {
         plazaArt=makeCanvas(plaza.w,plaza.h);
@@ -443,7 +422,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
         moonArt=makeCanvas(mw,mh);
         const moonCtx=moonArt.getContext('2d');
         moonCtx.translate(-mx,-my);
-        drawMoonGround(moonCtx,land.crossings);
+        drawMoonGround(moonCtx,land.crossings,land.marginAt);
       }
       ctx.drawImage(moonArt,mx,my);
     }
@@ -465,7 +444,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
         if(stair===stairs[0]) drawMountainLandings(ctx,stair);
       }
     }
-    for(const bridge of crossings) drawIslandBridge(ctx,bridge);
+    for(const bridge of crossings) drawIslandBridge(ctx,bridge,land.marginAt);
     return art;
   };
 }
@@ -515,28 +494,33 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
         cliff?.close();
         return;
       }
-      worker.postMessage({cliff},cliff?[cliff]:[]);
+      worker.postMessage({cliff,raster:land.raster},cliff?[cliff]:[]);
     } catch {
       stopWorker();
     }
   }
 
-  function warm(x0,y0,x1,y1) {
-    const bounds=[x0,y0,x1,y1].join(',');
+  function warm(x0,y0,x1,y1,dx,dy) {
+    const horizontal=Math.abs(dx)>Math.abs(dy);
+    const headingX=horizontal?Math.sign(dx):0,headingY=horizontal?0:Math.sign(dy);
+    const bounds=[x0,y0,x1,y1,headingX,headingY].join(',');
     if(!ready || bounds===previousBounds) return;
     previousBounds=bounds;
     const next=[];
-    for(let y=Math.max(0,y0-1);y<=Math.min(tileRows-1,y1+1);y++) {
-      for(let x=Math.max(0,x0-1);x<=Math.min(tileColumns-1,x1+1);x++) {
+    for(let y=Math.max(0,y0-1+(headingY<0?-1:0));y<=Math.min(tileRows-1,y1+1+(headingY>0?1:0));y++) {
+      for(let x=Math.max(0,x0-1+(headingX<0?-1:0));x<=Math.min(tileColumns-1,x1+1+(headingX>0?1:0));x++) {
         if(cache.has(tileKey(x,y))) continue;
-        next.push({x,y,priority:Math.max(x0-x,0,x-x1)+Math.max(y0-y,0,y-y1)});
+        const offX=x<x0?x-x0:x>x1?x-x1:0, offY=y<y0?y-y0:y>y1?y-y1:0;
+        const distance=Math.abs(offX)+Math.abs(offY);
+        const ahead=offX*headingX+offY*headingY>0;
+        next.push({x,y,priority:distance-(ahead ? .6 : 0)});
       }
     }
     next.sort((a,b)=>a.priority-b.priority);
     worker.postMessage({tiles:next});
   }
 
-  function drawGround(ctx,x,y,w,h) {
+  function drawGround(ctx,x,y,w,h,dx=0,dy=-1) {
     const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.max(0,Math.floor(y/tileSize));
     const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
     const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
@@ -563,7 +547,7 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(visible.image,left-visible.left,top-visible.top,width,height,left,top,width,height);
     ctx.restore();
-    warm(x0,y0,x1,y1);
+    warm(x0,y0,x1,y1,dx,dy);
   }
 
   function dispose() {

@@ -4,7 +4,8 @@ import {paveRegion,rgb} from './island-art.js';
 // Sân chân núi trước Sơn Môn, lối đất dẫn vào, chiếu nghỉ trên bậc đá lên núi.
 export const footCourt={x:1592,y:1922,w:216,h:80};
 export const stairLandings=[1514,1670,1826];
-const stone=rgb(['#aaa497','#b4ae9f','#a29c8f','#ada799']);
+const stone=rgb(['#a6a69b','#b3b4a7','#9b9d93','#b2b1a4']);
+const landingStone=['#a9aa9f','#a1a49b','#b6b7ab','#999f96'];
 const axis=1700;
 
 export function drawHallCliffFoot(ctx,cliff) {
@@ -44,6 +45,18 @@ export function drawHallCliffFoot(ctx,cliff) {
     polygon(ctx,shadow,shape([[34,10],[29,40],[27,59],[17,80],[13,105],[17,124],[19,148],
       [28,158],[29,124],[35,108],[39,70],[53,46],[55,17]]));
     polygon(ctx,light,shape([[12,68],[21,87],[20,104],[11,125],[16,144],[19,152],[22,129],[27,114],[28,82]]));
+    for(const bed of [
+      [[-17,27],[10,30],[22,23],[50,17],[79,12]],
+      [[-13,63],[8,63],[28,58],[48,49],[82,44]],
+      [[-8,96],[6,100],[24,94],[47,88],[79,77]],
+      [[0,126],[26,120],[40,116],[58,109],[81,108]]
+    ]){
+      for(let i=1;i<bed.length;i++){
+        const [a,b]=at(...bed[i-1]),[c,d]=at(...bed[i]);
+        detailLine(ctx,a,b,c,d,'#253c4e55',2);
+        detailLine(ctx,a,b-1,c,d-1,'#9ea8a840');
+      }
+    }
     const random=randomFrom(seed);
     for(let i=0;i<117;i++) {
       const u=-18+random()*80,v=-62+random()*198;
@@ -65,49 +78,132 @@ export function drawHallCliffFoot(ctx,cliff) {
   }
 }
 
+function entryTrail(ctx,top,bottom) {
+  const random=randomFrom(19717);
+  const across=py=>44+(py-top)/(bottom-top)*15;
+  polygon(ctx,'#4f664f60',[[axis-49,top],[axis+49,top],[axis+66,bottom],[axis-66,bottom]]);
+  polygon(ctx,'#6b7360',[[axis-45,top],[axis+45,top],[axis+61,bottom],[axis-61,bottom]]);
+  const shades=['#a9ab99','#b5b8a6','#bebdae','#9ea391','#c4c1ac','#9ca99b'];
+  for(let y=top+3,row=0;y<bottom;y+=14,row++){
+    const h=14,left=axis-across(y),right=axis+across(y);
+    const middle=row%2?8:-7;
+    const cuts=[left+3,axis-across(y)*.34+middle,axis+across(y)*.36+middle,right-2];
+    for(let n=0;n<cuts.length-1;n++){
+      const ax=cuts[n]+random()*1.5,bx=cuts[n+1]-1-random()*1.6;
+      const dy=Math.floor(random()*3)-1,corner=2+Math.floor(random()*4);
+      const outline=[[ax,y+3+dy],[ax+corner,y+dy],[bx-4,y+dy],[bx,y+3+dy],
+        [bx-1,y+h-2],[bx-5,y+h],[ax+3,y+h-1]];
+      polygon(ctx,'#505e52',outline);
+      polygon(ctx,shades[(n+row*3)%shades.length],
+        [[ax+1,y+3+dy],[ax+corner,y+1+dy],[bx-4,y+1+dy],[bx-1,y+4+dy],
+          [bx-2,y+h-3],[bx-5,y+h-2],[ax+3,y+h-3]]);
+      detailLine(ctx,ax+corner,y+1+dy,bx-5,y+1+dy,'#dcdcc25c');
+      const mx=ax+(bx-ax)*.37;
+      pixel(ctx,mx,y+5,6,1,'#747e6b74');
+      pixel(ctx,mx+3,y+7,8,1,'#ded9be60');
+    }
+    for(const side of [-1,1]){
+      const x=axis+side*(across(y)+1.5);
+      const fx=side<0?x-4:x-1;
+      pixel(ctx,fx,y+2,5,10,'#738579');
+      pixel(ctx,fx,y+1,5,2,'#b4bba5');
+      pixel(ctx,fx,y+9,5,2,'#657568');
+      if((row+side)%3===0){
+        const dx=side<0?fx-3:fx+2;
+        pixel(ctx,dx,y+7,6,2,'#617b54');
+        pixel(ctx,dx+2,y+6,3,1,'#91a477');
+      }
+    }
+  }
+}
+
 export function drawFootCourt(ctx) {
   const {x,y,w,h}=footCourt, ch=10;
-  // lối đất mòn rộng dần về phía bãi đáp
-  const top=y+h-4, bottom=2100;
-  polygon(ctx,'#5f7a4a55',[[axis-40,top],[axis+40,top],[axis+64,bottom],[axis-64,bottom]]);
-  polygon(ctx,'#8c8a6c',[[axis-36,top],[axis+36,top],[axis+58,bottom],[axis-58,bottom]]);
-  polygon(ctx,'#a19d7d',[[axis-28,top],[axis+28,top],[axis+46,bottom],[axis-46,bottom]]);
-  const random=randomFrom(19717);
-  for(let py=top+6;py<bottom;py+=3) {
-    const half=36+(py-top)/(bottom-top)*22;
-    for(const side of [-1,1]) if(random()<.55) {
-      const px=axis+side*(half-1+(random()-.5)*4), r=1.3+random()*1.6;
-      ellipse(ctx,'#4b5a3d70',px+1,py+1.2,r+.6,r*.6);
-      ellipse(ctx,['#9a9482','#b1ab95','#8b8878'][Math.floor(random()*3)],px,py,r,r*.7);
-    }
-    if(random()<.25) pixel(ctx,axis+(random()-.5)*half*1.4,py,2+random()*3,1,random()<.5?'#bdb894':'#7d7a5e');
-  }
-  // phiến đá lớn lún vào lối, xếp so le hai hàng
-  for(let py=top+12,row=0;py<bottom-6;py+=17,row++) {
-    for(const off of row%2?[-15]:[-24,8]) {
-      const fx=axis+off+(random()-.5)*5, fw=24+random()*8, fh=10+random()*3;
-      ellipse(ctx,'#4c553f80',fx+fw/2+1,py+fh/2+2,fw/2+1,fh/2);
-      polygon(ctx,'#8e8a7b',[[fx,py+3],[fx+4,py],[fx+fw-3,py],[fx+fw,py+4],[fx+fw-2,py+fh],[fx+2,py+fh]]);
-      polygon(ctx,['#b9b4a2','#c3bead','#aea996'][Math.floor(random()*3)],[[fx+1,py+3],[fx+4,py+1],[fx+fw-3,py+1],[fx+fw-1,py+4],[fx+fw-3,py+fh-2],[fx+3,py+fh-2]]);
-      detailLine(ctx,fx+4,py+1,fx+fw-4,py+1,'#e2dcc4');
-    }
-  }
-  // sân chân núi: bát giác vát góc, một lưới gạch, bó vỉa, bóng đổ xuống cỏ
-  pixel(ctx,x+3,y+6,w,h,'#2e40284d');
+  entryTrail(ctx,y+h-4,2100);
+  // The entry's short exposed plinth follows the same chamfer as the paving.
+  const foot=y+h;
+  const outline=[[x+10,y+4],[x+w-10,y+4],[x+w,y+14],[x+w,foot-5],
+    [x+w-10,foot+7],[x+10,foot+7],[x,foot-5],[x,y+14]];
+  polygon(ctx,'#35474270',outline.map(([px,py])=>[px+2,py+3]));
+  polygon(ctx,'#657875',outline);
   const edgeAt=(px,py)=>{
     if(px<x||px>x+w||py<y||py>y+h) return -1;
     const a=Math.min(px-x,x+w-px), b=Math.min(py-y,y+h-py), c=(a+b-ch)/Math.SQRT2;
     return c<0?-1:Math.min(a,b,c);
   };
   paveRegion(ctx,x-1,y-1,w+3,h+3,edgeAt,()=>stone,c=>c,false);
+  const walkLeft=axis-39;
+  pixel(ctx,walkLeft,y+2,78,h-4,'#ded2ab37');
+  for(const px of [walkLeft,walkLeft+77]){
+    pixel(ctx,px,y+10,1,h-19,'#65786d70');
+    pixel(ctx,px+1,y+10,1,h-19,'#d7d3b38a');
+  }
+  for(const [a,b] of [[x+13,axis-56],[axis+56,x+w-13]]){
+    pixel(ctx,a,foot,b-a,2,'#adbaae');
+    pixel(ctx,a,foot+2,b-a,4,'#7c8881');
+    pixel(ctx,a,foot+6,b-a,1,'#526263');
+    for(let u=a+8;u<b-1;u+=19) pixel(ctx,u,foot+2,1,4,'#5f6c69');
+  }
   // bậc thềm thấp ở mép trước sân
   for(let i=0;i<2;i++) {
     const sw=96+i*16, sy=y+h-2+i*6, sx=axis-sw/2;
     pixel(ctx,sx-1,sy+5,sw+2,2,'#3d4a3366');
-    pixel(ctx,sx,sy,sw,6,'#9f998b');
-    pixel(ctx,sx,sy,sw,1,'#e0dac6');
-    pixel(ctx,sx,sy+5,sw,1,'#6a6a5c');
-    for(let jx=sx+(i?10:22);jx<sx+sw-4;jx+=24) pixel(ctx,jx,sy+1,1,4,'#7a7668');
+    pixel(ctx,sx,sy,sw,6,'#9da398');
+    pixel(ctx,sx,sy,sw,1,'#d5d6c4');
+    pixel(ctx,sx,sy+5,sw,1,'#667370');
+    for(let jx=sx+(i?10:22);jx<sx+sw-4;jx+=24) pixel(ctx,jx,sy+1,1,4,'#707d76');
+  }
+}
+
+function stairTreads(ctx,{x,width,top,bottom,run}) {
+  const left=x-width/2,right=x+width/2;
+  const count=Math.max(1,Math.round((bottom-top)/run));
+  const pitch=(bottom-top)/count;
+  const random=randomFrom(75521);
+  const tops=['#a8aba0','#b2b4a7','#a4aba0','#b9b9aa','#aeb3a5'];
+  for(let row=0;row<count;row++){
+    const y=top+Math.round(pitch*row),end=top+Math.round(pitch*(row+1));
+    const face=end-5;
+    pixel(ctx,left,y,width,end-y,'#76877f');
+    const cut=row%2===0?-7:8;
+    const joints=[left,x+cut-14,x+cut+17,right];
+    for(let k=0;k<joints.length-1;k++){
+      const a=joints[k],b=joints[k+1]-1,shade=tops[(k+row*2)%tops.length];
+      pixel(ctx,a,y+1,b-a,face-y-1,shade);
+      pixel(ctx,a,face-1,b-a,2,'#dddcc3');
+      pixel(ctx,a,face+1,b-a,3,k===0?'#87978e':'#7f9087');
+      pixel(ctx,a,end-1,b-a,1,'#5b716a');
+      const u=a+2+random()*(b-a-9),v=y+3+random()*Math.max(1,face-y-7);
+      pixel(ctx,u,v,4,1,'#78887c78');
+      pixel(ctx,u+2,v+2,5,1,'#d5d6be8e');
+      if((row+k)%4===0){
+        detailLine(ctx,a+3,y+2,a+1,y+5,'#e4e0c59e');
+        pixel(ctx,b-4,face,3,1,'#718678');
+      }
+    }
+    pixel(ctx,left,y,3,end-y,'#3b61555f');
+    pixel(ctx,right-3,y,3,end-y,'#43675864');
+    if(row%7===1) pixel(ctx,left+1,y+5,7,2,'#718b69');
+    if(row%7===4) pixel(ctx,right-9,y+3,7,2,'#78936e');
+  }
+}
+
+function stairShoulders(ctx,{x,width,top,bottom}) {
+  for(const side of [-1,1]){
+    const edge=x+side*width/2;
+    const face=side<0?edge-15:edge+9;
+    const lip=side<0?edge-10:edge+8;
+    const foundation=side<0?[[edge-7,top],[edge-15,top+13],[edge-15,bottom-9],[edge-10,bottom+3],[edge-7,bottom]]:
+      [[edge+7,top],[edge+15,top+13],[edge+15,bottom-9],[edge+10,bottom+3],[edge+7,bottom]];
+    polygon(ctx,'#455958',foundation);
+    pixel(ctx,face,top+13,6,bottom-top-22,'#6b7a74');
+    pixel(ctx,lip,top,3,bottom-top,'#a9b1a4');
+    for(let y=top+17,row=0;y<bottom-11;y+=13,row++){
+      pixel(ctx,face+1,y,5,11,['#74857d','#76877f','#808c83','#687b75'][row%4]);
+      pixel(ctx,face+1,y,5,1,'#adb9a63a');
+      pixel(ctx,face,y+11,6,2,'#4459578d');
+      if(row%5===side+1) pixel(ctx,face+2,y+9,3,2,'#748669');
+    }
   }
 }
 
@@ -115,14 +211,16 @@ export function drawFootCourt(ctx) {
 export function drawMountainLandings(ctx,stair) {
   const {x,top,bottom,width}=stair, left=x-width/2, right=x+width/2;
   const random=randomFrom(5501);
+  stairTreads(ctx,stair);
+  stairShoulders(ctx,stair);
   // trụ đá theo nhịp trên thành thang
   for(let py=top+40;py<bottom-20;py+=52) {
     if(stairLandings.some(ly=>Math.abs(py-ly)<34)) continue;
     for(const wall of [left-10,right]) {
-      pixel(ctx,wall-1,py-2,12,14,'#5d5a52');
-      pixel(ctx,wall,py-3,10,12,'#b4ad9c');
-      pixel(ctx,wall,py-3,10,2,'#e0d8c2');
-      pixel(ctx,wall+8,py-1,2,10,'#8a8475');
+      pixel(ctx,wall-1,py-2,12,14,'#53625f');
+      pixel(ctx,wall,py-3,10,12,'#a8ada0');
+      pixel(ctx,wall,py-3,10,2,'#d5d7c6');
+      pixel(ctx,wall+8,py-1,2,10,'#7c8b82');
       if(random()<.6) {pixel(ctx,wall+1,py+7,4,2,'#5e7c48');pixel(ctx,wall+2,py+6,2,1,'#86a462');}
     }
   }
@@ -136,16 +234,16 @@ export function drawMountainLandings(ctx,stair) {
     for(const side of [-1,1]) {
       const px=x+side*63;
       ellipse(ctx,'#33402d66',px+2,y+h/2+4,17,8);
-      polygon(ctx,'#6f6a5f',[[px-15,y+h/2-4],[px+15,y+h/2-4],[px+17,y+h/2+5],[px-17,y+h/2+5]]);
-      polygon(ctx,'#b8b19f',[[px-14,y+h/2-7],[px+14,y+h/2-7],[px+15,y+h/2+2],[px-15,y+h/2+2]]);
-      detailLine(ctx,px-13,y+h/2-7,px+13,y+h/2-7,'#e4dcc5');
+      polygon(ctx,'#65736e',[[px-15,y+h/2-4],[px+15,y+h/2-4],[px+17,y+h/2+5],[px-17,y+h/2+5]]);
+      polygon(ctx,'#adb4a8',[[px-14,y+h/2-7],[px+14,y+h/2-7],[px+15,y+h/2+2],[px-15,y+h/2+2]]);
+      detailLine(ctx,px-13,y+h/2-7,px+13,y+h/2-7,'#dddcc8');
     }
     pixel(ctx,lx,y+h,lw,3,'#4a473f');
-    pixel(ctx,lx,y,lw,h,'#8f8a7d');
+    pixel(ctx,lx,y,lw,h,'#88948b');
     for(let row=0;row<2;row++) for(let cx=lx+(row?-12:0);cx<lx+lw;cx+=24) {
       const a=Math.max(lx+1,cx+1), b=Math.min(lx+lw-1,cx+23);
       if(b<=a) continue;
-      pixel(ctx,a,y+1+row*11,b-a,10,['#b4ae9f','#aaa497','#bab4a5','#a6a093'][(Math.floor(cx/24)+row)&3]);
+      pixel(ctx,a,y+1+row*11,b-a,10,landingStone[(Math.floor(cx/24)+row)&3]);
       pixel(ctx,a,y+1+row*11,b-a,1,'#e2dcc8');
       pixel(ctx,a,y+10+row*11,b-a,1,'#77726640');
     }

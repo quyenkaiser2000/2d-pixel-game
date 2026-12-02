@@ -6,15 +6,16 @@ export const maps = new Map([
     highRes:true,
     load:()=>import('./tong-mon/map.js'),
     assets:{
-      sectGates:new URL('../../assets/maps/tong-mon/son-mon.png',import.meta.url).href,
-      moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.png',import.meta.url).href,
-      sectPrecinct:new URL('../../assets/maps/tong-mon/dien-thien-mon.png',import.meta.url).href,
-      sectHall:new URL('../../assets/maps/tong-mon/thien-mon-chinh-dien.png',import.meta.url).href,
-      sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.png',import.meta.url).href,
-      sectPeaks:new URL('../../assets/maps/tong-mon/cac-phong.png',import.meta.url).href,
-      sectGuides:new URL('../../assets/maps/tong-mon/de-tu.png',import.meta.url).href,
-      swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.png',import.meta.url).href,
-      libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.png',import.meta.url).href
+      moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.webp',import.meta.url).href,
+      courtPavilion:new URL('../../assets/maps/tong-mon/choi-minh-tam.webp',import.meta.url).href,
+      bellArch:new URL('../../assets/maps/tong-mon/gac-chuong.webp',import.meta.url).href,
+      sectHall:new URL('../../assets/maps/tong-mon/thien-mon-chinh-dien.webp',import.meta.url).href,
+      sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.webp',import.meta.url).href,
+      herbHall:new URL('../../assets/maps/tong-mon/linh-duoc-cac.webp',import.meta.url).href,
+      sealGate:new URL('../../assets/maps/tong-mon/cong-tran-uyen.webp',import.meta.url).href,
+      sectGuides:new URL('../../assets/maps/tong-mon/de-tu.webp',import.meta.url).href,
+      swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
+      libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href
     }
   }],
   ['lien-vu',{

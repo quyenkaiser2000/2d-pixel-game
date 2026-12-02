@@ -43,8 +43,12 @@ export const bridgesToRitual=[
 ];
 export const ritualBridgeRails=bridgesToRitual.flatMap(({x,y,w,h},i)=>{
   const trim=bridgeRailWidth;
-  if(i<2) return [x,x+w-trim].map(left=>({x:left,y:y+7,w:trim,h:h-14}));
-  return [y,y+h-trim].map(top=>({x:x+6,y:top,w:w-12,h:trim}));
+  if(i<2) {
+    const top=Math.max(y+7,cy-ry+8), bottom=Math.min(y+h-7,cy+ry-8);
+    return [x,x+w-trim].map(left=>({x:left,y:top,w:trim,h:bottom-top}));
+  }
+  const left=Math.max(x+6,cx-rx+8), right=Math.min(x+w-6,cx+rx-8);
+  return [y,y+h-trim].map(top=>({x:left,y:top,w:right-left,h:trim}));
 });
 
 const palaceStairs={x:courtAxis,top:759,bottom:859,width:160,run:10};

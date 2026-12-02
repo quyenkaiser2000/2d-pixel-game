@@ -9,6 +9,44 @@ const slate=['#969fa3','#a0a9a9','#9da5a5','#a4abac','#a5aca9'];
 const sand=['#c6bbaa','#c0b5a4','#cbc0ad','#c5baa6','#cdc5b2'];
 const brass='#bc935a';
 
+
+const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
+const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),e=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;};
+
+/* Hồ khoét thẳng vào mặt lát quảng trường: chỉ vẽ bờ đá + nước, phần đá lát xung quanh giữ nguyên. */
+function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]}) {
+  const left=Math.floor(x-rx-1), top=Math.floor(y-ry-1), w=Math.ceil(rx*2)+3, h=Math.ceil(ry*2)+3;
+  const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
+  art.width=w;art.height=h;
+  const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;
+  const rectDist=(px,py,r)=>Math.hypot(Math.max(r.x-px,0,px-r.x-r.w),Math.max(r.y-py,0,py-r.y-r.h));
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
+    const px=left+i+.5,py=top+j+.5,dx=px-x,dy=py-y,dist=Math.hypot(dx,dy)||.001;
+    const oN=Math.hypot(dx/rx,dy/ry); if(oN>1) continue;
+    const iN=deckX?Math.hypot(dx/deckX,dy/deckY):9; if(iN<1) continue;
+    let walk=99; for(const r of bridges){const k=rectDist(px,py,r); if(k===0){walk=-1;break;} walk=Math.min(walk,k);}
+    if(walk<0) continue;
+    const bank=Math.min(dist*(1/oN-1), deckX?dist*(1-1/iN):99, walk), n=vnoise(px*.045,py*.07);
+    let c;
+    if(bank<1.5) c=[88,100,104];
+    else if(bank<3.5) c=[218,221,208];
+    else if(bank<5.5) c=[150,160,158];
+    else if(bank<7.5) c=[34,66,76];
+    else {
+      const depth=Math.min(1,(bank-7.5)/24), t=depth*depth*(3-2*depth);
+      c=[42+(1-t)*26-n*10,104+(1-t)*34-n*14,120+(1-t)*24-n*12];
+      const sheen=Math.sin((px*.55-py*1.15)*.07+n*5)*.5+.5; c[0]+=sheen*9;c[1]+=sheen*12;c[2]+=sheen*12;
+      if(bank<9.5){c[0]+=12;c[1]+=16;c[2]+=14;}
+      if(hash(Math.floor(px),Math.floor(py))>.993){c[0]+=70;c[1]+=70;c[2]+=60;}
+    }
+    const p=(j*w+i)*4;
+    d[p]=Math.max(0,Math.min(255,c[0]));d[p+1]=Math.max(0,Math.min(255,c[1]));d[p+2]=Math.max(0,Math.min(255,c[2]));d[p+3]=255;
+  }
+  g.putImageData(img,0,0);
+  ctx.drawImage(art,left,top);
+}
+
 function flags(ctx,x,y,w,h,colors,seed,course=18) {
   const random=randomFrom(seed), span=course*2.4;
   pixel(ctx,x,y,w,h,'#777c7b');
@@ -150,50 +188,10 @@ function stoneMedallion(ctx,x,y,rx,ry) {
 
 function ritualCourt(ctx) {
   const {x,y,rx,ry,deckX,deckY}=ritual;
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x,y,rx+41,ry+24,0,0,Math.PI*2);
-  ctx.strokeStyle='#6f8489';
-  ctx.lineWidth=34;
-  ctx.stroke();
-  ctx.strokeStyle='#c4ccc4';
-  ctx.lineWidth=28;
-  ctx.stroke();
-  ctx.strokeStyle='#a9b5b2';
-  ctx.lineWidth=22;
-  ctx.stroke();
-  for(let i=0;i<82;i++) {
-    const a=i/82*Math.PI*2,dx=Math.cos(a),dy=Math.sin(a);
-    detailLine(ctx,x+dx*(rx+31),y+dy*(ry+14),x+dx*(rx+52),y+dy*(ry+35),'#819499');
-  }
-  ctx.restore();
-  ellipse(ctx,'#55677370',x+4,y+8,rx+7,ry+4);
-  ellipse(ctx,'#677984',x,y+3,rx+7,ry+4);
-  ellipse(ctx,'#c5cfc1',x,y-2,rx+6,ry+2);
-  ellipse(ctx,'#6d8792',x,y-1,rx,ry);
-  ellipse(ctx,'#2f6575',x,y+1,rx-4,ry-3);
-  ellipse(ctx,'#4c8794',x,y+7,rx-9,ry-11);
-  const random=randomFrom(4836);
-  for(let i=0;i<108;i++) {
-    const a=random()*Math.PI*2, r=.59+random()*.32;
-    pixel(ctx,x+Math.cos(a)*(rx-9)*r,y+7+Math.sin(a)*(ry-12)*r,3+random()*9,1,
-      i%3===0?'#abd6c983':'#77a9a7a0');
-  }
-  ellipse(ctx,'#4159619e',x+3,y+10,deckX+5,deckY+2);
-  ellipse(ctx,'#7b8b89',x,y+6,deckX,deckY);
+  cutBasin(ctx,{x,y,rx:rx+2,ry:ry+2,deckX,deckY,bridges:bridgesToRitual});
+  ellipse(ctx,'#4159615e',x+3,y+8,deckX+3,deckY+2);
   stoneMedallion(ctx,x,y,deckX,deckY);
-  drawPondWalks(ctx,ritual,bridgesToRitual,{floor:'#bec3b9',trim:'#d4c7a2',joint:'#879494'});
-  for(const {x:left,y:top,w,h} of ritualBridgeRails) {
-    pixel(ctx,left,top,w,h,'#7c8d8e');
-    if(w>h) {
-      pixel(ctx,left,top,w,1,'#d2d5c1');
-      for(let i=7;i<w;i+=13) pixel(ctx,left+i,top+1,1,h-1,'#5d7279');
-    } else {
-      pixel(ctx,left,top,1,h,'#d2d5c1');
-      for(let i=7;i<h;i+=11) pixel(ctx,left+1,top+i,w-1,1,'#5d7279');
-    }
-  }
-
+  // lan can cầu giờ chính là bờ đá của hồ, không vẽ thêm lớp riêng
 }
 
 function arena(ctx) {
@@ -221,21 +219,16 @@ function arena(ctx) {
 }
 
 function pondGarden(ctx,{x,y,w,h}) {
-  const cx=x+w/2,cy=y+h/2,rx=w/2-5,ry=h/2-5;
-  ellipse(ctx,'#425b5d73',cx+4,cy+5,rx+3,ry+3);
-  ellipse(ctx,'#a4aea0',cx,cy,rx+3,ry+2);
-  ellipse(ctx,'#c8cec0',cx,cy-3,rx,ry);
-  ellipse(ctx,'#39646e',cx,cy,rx-6,ry-5);
-  ellipse(ctx,'#49888a',cx,cy+4,rx-9,ry-11);
-  const random=randomFrom(x*37+y);
-  for(let i=0;i<28;i++) {
-    const a=random()*6.28,r=Math.sqrt(random())*.76, px=cx+Math.cos(a)*rx*r,py=cy+Math.sin(a)*ry*r;
-    ellipse(ctx,i%2?'#78985f':'#60996b',px,py,4+i%5,2.4);
-    if(i%6===1) {
-      pixel(ctx,px-1,py-3,3,2,'#e8a3a1');
-      pixel(ctx,px,py-4,2,2,'#fae2cb');
-    }
+  const cx=x+w/2,cy=y+h/2,rx=w/2-3,ry=h/2-3;
+  cutBasin(ctx,{x:cx,y:cy,rx,ry});
+  for(const [fx,fy,r] of [[-.42,-.2,5],[.38,.28,4.5],[.1,-.38,3.8],[-.12,.4,4]]) {
+    const px=cx+fx*rx,py=cy+fy*ry;
+    ellipse(ctx,'#1f4a46',px+1,py+1.5,r,r*.56);
+    ellipse(ctx,'#3d8462',px,py,r,r*.55);
+    ellipse(ctx,'#62a878',px-r*.2,py-r*.12,r*.62,r*.32);
+    polygon(ctx,'#3f7c86',[[px,py],[px+r,py-r*.22],[px+r,py+r*.14]]);
   }
+  pixel(ctx,cx-.42*rx-1,cy-.2*ry-4,3,3,'#f4dde4');pixel(ctx,cx-.42*rx-2,cy-.2*ry-3,5,2,'#fff4f6');
 }
 
 function planter(ctx,{x,y}) {

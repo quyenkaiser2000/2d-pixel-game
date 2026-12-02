@@ -201,11 +201,11 @@ const stairTrim={
   baseShadow:'#827465',baseLight:'#acb4a0'
 };
 const moonStairTrim={
-  treadShadow:'#6a869b',riser:'#567589',riserLight:'#7f9eae',
-  riserBottom:'#426676',nosing:'#dce8e7',joint:'#5b7b8e',
-  cheekShadow:'#587789',cheek:'#91abb7',cheekLight:'#d0e0db',
-  cheekEdge:'#7594a2',cheekJoint:'#5b7d90',cheekBevel:'#d4e4df',
-  baseShadow:'#53758a',baseLight:'#bed2d2'
+  treadShadow:'#8a8ea6',riser:'#767a92',riserLight:'#9ca0b8',
+  riserBottom:'#5c6078',nosing:'#e4e6f0',joint:'#6e7290',
+  cheekShadow:'#6a6e88',cheek:'#a4a8c0',cheekLight:'#d8dae8',
+  cheekEdge:'#8c90a8',cheekJoint:'#72768e',cheekBevel:'#d2d4e4',
+  baseShadow:'#62667e',baseLight:'#c0c4d6'
 };
 
 const islandStairs={
@@ -225,7 +225,7 @@ function drawStaircase(ctx,stair) {
   const pitch=stairPitch(stair), rows=Math.round(length/pitch);
   const random=randomFrom(x*9+top*13);
   const trim=islandStairs[stone] ?? (moon?moonStairTrim:stairTrim);
-  const stones=trim.stones ?? (moon?['#abc1c9','#a9bac5','#b8cbd0','#9eb6c2']:
+  const stones=trim.stones ?? (moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
     ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
   pixel(ctx,left-12,top+1,width+26,length+2,'#32484575');

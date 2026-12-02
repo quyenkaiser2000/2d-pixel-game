@@ -1,5 +1,6 @@
 import {canvas, clamp, detailLine, polygon} from '../engine/pixels.js';
 import {directions} from './directions.js';
+import {swordVisuals} from './sword-visuals.js';
 
 const spriteScale=3;
 export const swordsmanScale=.75;
@@ -107,8 +108,90 @@ const swordAngle={
   side:[.56,.83],
   up:[.74,.67]
 };
-const steelBlade=['#304858','#8faebc','#f5f8ed'];
 const woodenBlade=['#523824','#ba8146','#ebc181'];
+const bladeTintCache=new WeakMap();
+
+function swordBladeOverlay(mask,weapon) {
+  const visual=swordVisuals[weapon];
+  if (!visual) return mask;
+
+  // The mask covers only the blade. Reuse one shared tinted atlas across maps and weapons.
+  let tint=bladeTintCache.get(mask);
+  if (!tint) {
+    const image=canvas(mask.naturalWidth,mask.naturalHeight);
+    const context=image.getContext('2d');
+    context.drawImage(mask,0,0);
+    const imageData=context.getImageData(0,0,image.width,image.height);
+    const pixels=imageData.data;
+    const bladePixels=[];
+    for (let offset=0;offset<pixels.length;offset+=4) {
+      if (pixels[offset+3]) bladePixels.push([offset,clamp((pixels[offset]-40)/200,0,1)]);
+    }
+    tint={image,context,imageData,bladePixels,segments:new Map(),weapon:null};
+    bladeTintCache.set(mask,tint);
+  }
+  if (tint.weapon!==weapon) {
+    const colors=visual.bladeColors;
+    const pixels=tint.imageData.data;
+    for (const [offset,shade] of tint.bladePixels) {
+      const middle=.62;
+      const [dark,light,weight]=shade<middle
+        ? [colors[0],colors[1],shade/middle]
+        : [colors[1],colors[2],(shade-middle)/(1-middle)];
+      for (let channel=0;channel<3;channel++) {
+        pixels[offset+channel]=dark[channel]+(light[channel]-dark[channel])*weight;
+      }
+    }
+    tint.context.putImageData(tint.imageData,0,0);
+    tint.image.dataset.atlas=`hero-sword:${weapon}`;
+    tint.weapon=weapon;
+  }
+  return tint.image;
+}
+
+function bladeSegment(mask,frameX,frameY,width,height) {
+  const tint=bladeTintCache.get(mask);
+  const key=frameY*mask.naturalWidth+frameX;
+  if (tint.segments.has(key)) return tint.segments.get(key);
+
+  const pixels=tint.imageData.data;
+  const points=[];
+  let sumX=0, sumY=0, xx=0, xy=0, yy=0;
+  for (let y=0;y<height;y++) {
+    for (let x=0;x<width;x++) {
+      const alpha=((frameY+y)*mask.naturalWidth+frameX+x)*4+3;
+      if (pixels[alpha]<96) continue;
+      points.push([x,y]);
+      sumX+=x;
+      sumY+=y;
+      xx+=x*x;
+      xy+=x*y;
+      yy+=y*y;
+    }
+  }
+  const count=points.length;
+  if (count<3) {
+    tint.segments.set(key,null);
+    return null;
+  }
+
+  // Fit the long axis of the blade silhouette, then orient it away from the body.
+  const cx=sumX/count, cy=sumY/count;
+  const angle=Math.atan2(2*(xy-sumX*cy),xx-sumX*cx-yy+sumY*cy)/2;
+  const dx=Math.cos(angle), dy=Math.sin(angle);
+  let first=0, last=0;
+  for (const [x,y] of points) {
+    const along=(x-cx)*dx+(y-cy)*dy;
+    first=Math.min(first,along);
+    last=Math.max(last,along);
+  }
+  const near=[cx+first*dx,cy+first*dy];
+  const far=[cx+last*dx,cy+last*dy];
+  const bodyDistance=([x,y])=>Math.hypot(x-width*.5,y-height*.58);
+  const segment=bodyDistance(near)<=bodyDistance(far)?[near,far]:[far,near];
+  tint.segments.set(key,segment);
+  return segment;
+}
 
 function sharpenAtlas(image,frameWidth,frameHeight,name) {
   const source=canvas(image.naturalWidth,image.naturalHeight);
@@ -136,7 +219,7 @@ export function drawSpriteFrame(ctx,atlas,column,row,x,y,smooth=false,overlay) {
   ctx.restore();
 }
 
-export function createSwordsmanPoses(ctx,images) {
+export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   const heroAtlas=sharpenAtlas(images.hero,48,58,'hero');
   const sideAttack=sharpenAtlas(images.side,80,66,'sword-side');
   const verticalAttack=sharpenAtlas(images.vertical,80,76,'sword-vertical');
@@ -154,17 +237,43 @@ export function createSwordsmanPoses(ctx,images) {
   }
   const diagonalIdle={image:idleImage,frameWidth:idleWidth,frameHeight:idleHeight};
   const diagonalWalk={image:images.diagonalWalk,frameWidth:68,frameHeight:66};
-  // The packed layer contains only the blade pixels. The untouched atlases supply every body part.
-  const woodLayer=(x,y,scale,row)=>({image:images.swordWood,x,y,scale,row});
-  const diagonalWood=[woodLayer(0,0,3),woodLayer(0,756,3)];
-  const diagonalIdleWood=[woodLayer(0,0,3,0),woodLayer(0,756,3,0)];
-  const walkingWood=woodLayer(0,1512,3);
-  const sideWood=woodLayer(0,1908,1);
-  const verticalWood=woodLayer(816,1512,1);
+  images.swordWood.dataset.atlas='hero-sword:wood';
+  const bladeLayer=(weapon,x,y,scale,row)=>({image:swordBladeOverlay(images.swordWood,weapon),x,y,scale,row});
+  const readySwords=Object.fromEntries(Object.entries(swordVisuals).map(([id,visual])=>{
+    const image=images[id];
+    const [gripX,gripY]=visual.grip;
+    const tipX=visual.tip[0]-gripX, tipY=visual.tip[1]-gripY;
+    image.dataset.atlas=`hero-sword:${id}`;
+    return [id,{image,gripX,gripY,angle:Math.atan2(tipY,tipX),scale:visual.bladeLength/Math.hypot(tipX,tipY)}];
+  }));
 
-  function drawReadySword(facing,x,y,wooden) {
+  function drawArmedFrame(atlas,column,row,x,y,layer,weapon,auraTime) {
+    drawSpriteFrame(ctx,atlas,column,row,x,y,false,layer);
+    if (auraTime===undefined || !readySwords[weapon]) return;
+    const width=atlas.frameWidth*layer.scale;
+    const height=atlas.frameHeight*layer.scale;
+    const segment=bladeSegment(images.swordWood,
+      layer.x+column*width,layer.y+(layer.row ?? row)*height,width,height);
+    if (!segment) return;
+    const [[gripX,gripY],[tipX,tipY]]=segment;
+    drawSwordAura(weapon,x+gripX/layer.scale,y+gripY/layer.scale,
+      x+tipX/layer.scale,y+tipY/layer.scale,auraTime);
+  }
+
+  function drawReadySword(facing,x,y,weapon) {
     const [dx,dy]=swordAngle[facing];
-    const [edge,body,highlight]=wooden?woodenBlade:steelBlade;
+    const sword=readySwords[weapon];
+    if (sword) {
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.translate(x,y);
+      ctx.rotate(Math.atan2(dy,dx)-sword.angle);
+      ctx.scale(sword.scale,sword.scale);
+      ctx.drawImage(sword.image,-sword.gripX,-sword.gripY);
+      ctx.restore();
+      return;
+    }
+    const [edge,body,highlight]=woodenBlade;
     const point=(forward,side)=>[x+dx*forward-dy*side,y+dy*forward+dx*side];
     polygon(ctx,'#263440',[point(-5,-1.7),point(5,-1.7),point(5,1.7),point(-5,1.7)]);
     detailLine(ctx,...point(-4,0),...point(4,0),'#96755a');
@@ -175,22 +284,22 @@ export function createSwordsmanPoses(ctx,images) {
     detailLine(ctx,...point(4,-2.5),...point(4,2.5),'#d8af6d');
   }
 
-  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false,wooden=false}={}) {
+  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false,weapon,auraTime}={}) {
     const axis=directions[direction];
     ctx.save();
     if (axis.x<0) ctx.scale(-1,1);
     if (axis.x && axis.y) {
       const row=axis.y>0?0:1;
-      if (frame) drawSpriteFrame(ctx,diagonalWalk,diagonalFrame,row,-34,-60,false,wooden?walkingWood:undefined);
-      else drawSpriteFrame(ctx,diagonalIdle,0,row,-48,-73,false,wooden?diagonalIdleWood[row]:undefined);
+      if (frame) drawArmedFrame(diagonalWalk,diagonalFrame,row,-34,-60,bladeLayer(weapon,0,1512,3),weapon,auraTime);
+      else drawArmedFrame(diagonalIdle,0,row,-48,-73,bladeLayer(weapon,0,row*756,3,0),weapon,auraTime);
     } else {
       const facing=axis.face, row=heroRows[facing];
       const [handX,handY]=swordGrips[facing][frame];
       const x=handX-24, y=handY-56+lift;
-      if (facing==='up') drawReadySword(facing,x,y,wooden);
+      if (facing==='up') drawReadySword(facing,x,y,weapon);
       drawSpriteFrame(ctx,heroAtlas,frame,row,-24,-56+lift,smooth);
       if (facing!=='up') {
-        drawReadySword(facing,x,y,wooden);
+        drawReadySword(facing,x,y,weapon);
         // The knuckles cover the handle while the guard and blade stay in front of the coat.
         ctx.imageSmoothingEnabled=smooth;
         const width=3, height=3;
@@ -198,17 +307,22 @@ export function createSwordsmanPoses(ctx,images) {
           (row*heroAtlas.frameHeight+handY-1)*spriteScale,width*spriteScale,height*spriteScale,
           x-1,y-1,width,height);
       }
+      if (auraTime!==undefined && readySwords[weapon]) {
+        const [dx,dy]=swordAngle[facing];
+        const reach=swordVisuals[weapon].bladeLength/Math.hypot(dx,dy);
+        drawSwordAura(weapon,x,y,x+dx*reach,y+dy*reach,auraTime);
+      }
     }
     ctx.restore();
   }
 
-  function drawWalkingHero(direction,stride,wooden=false) {
+  function drawWalkingHero(direction,stride,weapon,auraTime) {
     const step=Math.floor(stride/7)%walkFrames.length;
     const frame=stride?walkFrames[step]:0;
-    drawReadyHero(direction,{frame,diagonalFrame:step,lift:frame===2?-1:0,wooden});
+    drawReadyHero(direction,{frame,diagonalFrame:step,lift:frame===2?-1:0,weapon,auraTime});
   }
 
-  function drawDashPose(direction,t,wooden=false) {
+  function drawDashPose(direction,t,weapon,auraTime) {
     const axis=directions[direction], tuck=Math.sin(Math.PI*clamp(t,0,1));
     const frame=t<.18?1:t<.82?3:2;
     ctx.save();
@@ -216,20 +330,21 @@ export function createSwordsmanPoses(ctx,images) {
     if (axis.x) ctx.rotate(Math.sign(axis.x)*.14*tuck);
     else ctx.translate(0,axis.y*3*tuck);
     ctx.scale(1,1-.12*tuck);
-    drawReadyHero(direction,{frame,diagonalFrame:frame,smooth:true,wooden});
+    drawReadyHero(direction,{frame,diagonalFrame:frame,smooth:true,weapon,auraTime});
     ctx.restore();
   }
 
-  function drawAttackPose(direction,row,frame,offsetX=0,offsetY=0,wooden=false) {
+  function drawAttackPose(direction,row,frame,offsetX=0,offsetY=0,weapon,auraTime) {
     const {x,y}=directions[direction];
     const diagonal=x && y;
     const atlas=diagonal?diagonalAttack[y<0?1:0]:x?sideAttack:verticalAttack;
-    const wood=diagonal?diagonalWood[y<0?1:0]:x?sideWood:verticalWood;
+    const blade=diagonal?bladeLayer(weapon,0,y<0?756:0,3)
+      :x?bladeLayer(weapon,0,1908,1):bladeLayer(weapon,816,1512,1);
     const atlasRow=!x && y<0?row+3:row;
     ctx.save();
     ctx.scale(x<0?-swordsmanScale:swordsmanScale,swordsmanScale);
-    drawSpriteFrame(ctx,atlas,frame,atlasRow,offsetX-(diagonal?48:39),
-      offsetY-(diagonal?73:x?63:66),false,wooden?wood:undefined);
+    drawArmedFrame(atlas,frame,atlasRow,offsetX-(diagonal?48:39),
+      offsetY-(diagonal?73:x?63:66),blade,weapon,auraTime);
     ctx.restore();
   }
 

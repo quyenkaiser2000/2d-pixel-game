@@ -1,19 +1,12 @@
 import {
   collectEquipmentSets, equipmentSlots, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
+import { swordVisuals } from '../characters/sword-visuals.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatNumber } from './hud.js';
 
 const characterPreview = new URL('../../assets/ui/equipment/thanh-van-dung.png', import.meta.url).href;
 const armedCharacterPreview = new URL('../../assets/ui/equipment/thanh-van-nam-kiem.png', import.meta.url).href;
-
-// Handle coordinates in the 64px icons. Angle keeps the hilt across the palm.
-const swordPreviewPoses = new Map([
-  ['hoang-ha-weapon', {x:20.5, y:45.5, angle:184}],
-  ['hoang-trung-weapon', {x:44, y:19, angle:4}],
-  ['hoang-thuong-weapon', {x:46, y:17, angle:5}],
-  ['hoang-cuc-weapon', {x:20.5, y:44.5, angle:181}]
-]);
 
 const stats = [
   ['attack', 'Tấn công'], ['defense', 'Phòng ngự'], ['maxHp', 'Máu tối đa'],
@@ -69,15 +62,15 @@ export function showItemImage(image, item) {
 }
 
 function renderCharacterWeapon(portrait, sword, grip, weapon) {
-  const pose = swordPreviewPoses.get(weapon?.id);
+  const pose = swordVisuals[weapon?.id];
   const source = pose ? armedCharacterPreview : characterPreview;
   if (portrait.src !== source) portrait.src = source;
   showItemImage(sword, pose && weapon);
   grip.hidden = !pose;
   if (!pose) return;
-  sword.style.setProperty('--sword-grip-x', `${pose.x / 64 * 100}%`);
-  sword.style.setProperty('--sword-grip-y', `${pose.y / 64 * 100}%`);
-  sword.style.setProperty('--sword-angle', `${pose.angle}deg`);
+  sword.style.setProperty('--sword-grip-x', `${pose.grip[0] / 64 * 100}%`);
+  sword.style.setProperty('--sword-grip-y', `${pose.grip[1] / 64 * 100}%`);
+  sword.style.setProperty('--sword-angle', `${pose.portraitAngle}deg`);
 }
 
 export function bindEquipmentPanel(panel, {changeEquipment}) {

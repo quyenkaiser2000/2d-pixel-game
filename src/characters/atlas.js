@@ -1,3 +1,5 @@
+import { swordVisuals } from './sword-visuals.js';
+
 export const swordsmanFiles = {
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,
   side: new URL('../../assets/characters/sword-side.png', import.meta.url).href,
@@ -5,5 +7,7 @@ export const swordsmanFiles = {
   swordWood: new URL('../../assets/characters/sword-wood-overlay.png', import.meta.url).href,
   diagonalUp: new URL('../../assets/characters/kiem-khach-chem-cheo-len.png', import.meta.url).href,
   diagonalDown: new URL('../../assets/characters/kiem-khach-chem-cheo-xuong.png', import.meta.url).href,
-  diagonalWalk: new URL('../../assets/characters/kiem-khach-di-cheo.png', import.meta.url).href
+  diagonalWalk: new URL('../../assets/characters/kiem-khach-di-cheo.png', import.meta.url).href,
+  ...Object.fromEntries(Object.keys(swordVisuals).map(id =>
+    [id, new URL(`../../assets/ui/equipment/${id}.png`, import.meta.url).href]))
 };

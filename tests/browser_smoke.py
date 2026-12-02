@@ -55,6 +55,9 @@ OBSERVE_CANVAS = """() => {
     if (this.canvas.id === 'world' && image.dataset?.atlas === 'hero-diagonal-idle') {
       window.diagonalIdleRow = args[1] / args[3];
     }
+    if (this.canvas.id === 'world' && image.dataset?.atlas?.startsWith('hero-sword:')) {
+      window.worldSword = {id: image.dataset.atlas.slice('hero-sword:'.length), source: image.src ?? null};
+    }
     return drawImage.call(this, image, ...args);
   };
   const fillRect = CanvasRenderingContext2D.prototype.fillRect;
@@ -71,12 +74,34 @@ OBSERVE_CANVAS = """() => {
     }
     return fillRect.apply(this, args);
   };
+  const auraColors = {
+    fill: {'#ffd369': 'hoang-ha-weapon', '#a7e7ff': 'hoang-thuong-weapon', '#d2a3ff': 'hoang-cuc-weapon'},
+    stroke: {'#80e8bd': 'hoang-trung-weapon'}
+  };
+  for (const [operation, colors] of Object.entries(auraColors)) {
+    const draw = CanvasRenderingContext2D.prototype[operation];
+    CanvasRenderingContext2D.prototype[operation] = function (...args) {
+      const weapon = colors[this[`${operation}Style`]];
+      if (this.canvas.id === 'world' && weapon) {
+        const auras = window.worldSwordAuras ??= new Map();
+        const layers = auras.get(weapon) ?? new Set();
+        layers.add(window.worldSword?.source === null ? 'overlay' : 'icon');
+        auras.set(weapon, layers);
+      }
+      return draw.apply(this, args);
+    };
+  }
 }"""
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
+
+
+class BrowserTestServer(ThreadingHTTPServer):
+    # Chromium opens several asset connections together when a map reloads.
+    request_queue_size = 64
 
 
 def ready(page, id):
@@ -251,11 +276,45 @@ def expect_equipment_frame(icon, grade):
     return frame.evaluate('element => getComputedStyle(element).borderTopColor')
 
 
-def expect_equipment_shimmer(icon, active):
-    animation = icon.locator('..').evaluate("""element =>
-      getComputedStyle(element, '::before').animationName
-    """)
-    assert animation == ('equipment-orange-shimmer' if active else 'none')
+def expect_equipment_shimmer(page, panel, minimum_frames):
+    shimmer = panel.evaluate("""panel => {
+      const animation = getComputedStyle(panel.closest('dialog'));
+      const frames = [...panel.querySelectorAll('.equipment-icon-frame:has(> img[data-grade="cuc"])')]
+        .filter(frame => frame.getClientRects().length)
+        .map(frame => getComputedStyle(frame, '::before'));
+      return {
+        animation: animation.animationName,
+        timing: animation.animationTimingFunction,
+        iterations: animation.animationIterationCount,
+        duration: animation.animationDuration,
+        angles: frames.map(style => style.getPropertyValue('--equipment-shimmer-angle')),
+        backgrounds: frames.map(style => style.backgroundImage)
+      };
+    }""")
+    assert shimmer['animation'] == 'equipment-orange-shimmer'
+    assert shimmer['timing'] == 'linear' and shimmer['iterations'] == 'infinite'
+    assert float(shimmer['duration'].removesuffix('s')) > 0
+    assert len(shimmer['angles']) >= minimum_frames
+    assert len(set(shimmer['angles'])) == len(set(shimmer['backgrounds'])) == 1
+    assert shimmer['angles'][0] and 'conic-gradient' in shimmer['backgrounds'][0]
+    page.wait_for_function("""angle =>
+      getComputedStyle(document.querySelector('#feature-dialog')).getPropertyValue('--equipment-shimmer-angle') !== angle
+    """, arg=shimmer['angles'][0])
+    return shimmer['duration']
+
+
+def expect_world_sword(page, item_id, *, source='icon'):
+    page.wait_for_function("""([id, source]) => {
+      const sword = window.worldSword;
+      return sword?.id === id
+        && (source !== 'icon' || sword.source?.endsWith(`/assets/ui/equipment/${id}.png`))
+        && (source !== 'overlay' || sword.source === null);
+    }""", arg=[item_id, source])
+
+
+def expect_world_sword_aura(page, item_id, *, source='icon'):
+    page.wait_for_function('([id, layer]) => window.worldSwordAuras?.get(id)?.has(layer)', arg=[item_id, source])
+    assert page.evaluate('[...window.worldSwordAuras.keys()]') == [item_id]
 
 
 def expect_equipment_doll(panel):
@@ -293,11 +352,79 @@ def forge_equipment(panel, item_id, touch=False):
     expect_equipment_icon(panel.locator('[data-forge-item-image]'), item_id)
     action = panel.locator(f'[data-equipment-recipe="{item_id}"]')
     expect(action).to_be_enabled()
-    (action.tap if touch else action.click)()
+    panel.evaluate('() => { window.restoreForgeRandom = Math.random; Math.random = () => 0; }')
+    try:
+        (action.tap if touch else action.click)()
+        expect(panel.locator('[data-forge-feedback]')).to_contain_text('Đã rèn')
+    finally:
+        panel.evaluate('() => { Math.random = window.restoreForgeRandom; delete window.restoreForgeRandom; }')
     expect(panel).to_be_visible()
-    expect(panel.locator('[data-forge-feedback]')).to_contain_text('Đã rèn')
     expect(recipe).to_have_attribute('data-owned', 'true')
     expect(action).to_be_disabled()
+
+
+def forge_probability(page, url):
+    page.goto(url + '?debug=1&forge=probability#khe-truc')
+    ready(page, 'khe-truc')
+    dialog = page.locator('#feature-dialog')
+    admin = page.locator('#progression-debug-dialog')
+    close = dialog.locator('.hud-dialog-close')
+    item_id = 'hoang-cuc-weapon'
+
+    def select_weapon():
+        forge = open_forge(page)
+        forge.locator(f'[data-forge-select="{item_id}"]').click()
+        return forge
+
+    forge = select_weapon()
+    expect(forge.locator('[data-forge-chance]')).to_have_text('40%')
+    expect(forge.locator('[data-forge-booster]')).to_be_disabled()
+    close.click()
+
+    page.locator('#progression-debug-button').click()
+    admin.locator('#debug-grant-materials').click()
+    admin.locator('#debug-forge-booster').select_option('nguyet-hoa-linh-lo')
+    admin.locator('#debug-grant-forge-booster').click()
+    admin.locator('#debug-forge-roll').select_option('failure')
+    admin.locator('#debug-close').click()
+
+    forge = select_weapon()
+    chance = forge.locator('[data-forge-chance]')
+    marks = forge.locator('[data-forge-marks]')
+    booster = forge.locator('[data-forge-booster]')
+    booster_count = forge.locator('[data-forge-booster-count]')
+    trial = forge.locator(f'[data-equipment-recipe="{item_id}"]')
+    feedback = forge.locator('[data-forge-feedback]')
+    expect(chance).to_have_text('40%')
+    expect(marks).to_have_text('0')
+    expect(booster_count).to_have_text('1')
+    booster.check()
+    expect(chance).to_have_text('65%')
+    expect(forge.locator('[data-forge-failure-costs]')).to_contain_text('Nguyệt Hoa Linh Lộ')
+    expect(forge.locator('[data-forge-protected]')).to_contain_text('Tơ Nguyệt Ảnh')
+    trial.click()
+    expect(forge.locator('[data-forge-process]')).to_be_visible()
+    expect(trial).to_be_disabled()
+    expect(feedback).to_have_attribute('data-result', 'failed')
+    expect(feedback).to_contain_text('Phôi nhận thêm 1 Linh Ấn.')
+    expect(forge.locator('[data-forge-next-chance]')).to_have_text('55%')
+    expect(chance).to_have_text('55%')
+    expect(marks).to_have_text('1')
+    expect(booster_count).to_have_text('0')
+    expect(booster).to_be_disabled()
+    expect(forge_material(forge, 'fang')).to_have_text('27')
+    expect(forge_material(forge, 'frost')).to_have_text('28')
+    expect(forge_material(forge, 'moon')).to_have_text('30')
+    close.click()
+
+    choose_map(page, 'rung-tuyet')
+    ready(page, 'rung-tuyet')
+    select_weapon()
+    expect(chance).to_have_text('55%')
+    expect(marks).to_have_text('1')
+    forge_equipment(forge, item_id)
+    expect(forge_material(forge, 'moon')).to_have_text('29')
+    close.click()
 
 
 def equipment_hud(page, url):
@@ -322,6 +449,13 @@ def equipment_hud(page, url):
     def open_equipment():
         page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
         expect(panel).to_be_visible()
+
+    def expect_equipped_view(item_id):
+        close.click()
+        page.evaluate('window.worldSword = window.worldSwordAuras = null')
+        expect_world_sword(page, item_id)
+        expect_world_sword_aura(page, item_id)
+        open_equipment()
 
     def item(item_id):
         return panel.locator(f'[data-equipment-item="{item_id}"]')
@@ -385,6 +519,7 @@ def equipment_hud(page, url):
     forge.locator('[data-forge-select="hoang-cuc-weapon"]').click()
     expect(forge.locator('[data-equipment-recipe="hoang-cuc-weapon"]')).to_be_disabled()
     expect(forge.locator('[data-forge-required]')).to_contain_text('Tơ Nguyệt Ảnh')
+    forge_shimmer_period = expect_equipment_shimmer(page, forge, minimum_frames=2)
     for rank_id, rank_label in [('huyen', 'Huyền'), ('dia', 'Địa'), ('thien', 'Thiên')]:
         rank = forge.locator(f'[data-forge-rank="{rank_id}"]')
         rank.click()
@@ -433,6 +568,7 @@ def equipment_hud(page, url):
     expect_equipment_icon(portrait, 'thanh-van-nam-kiem')
     expect_equipment_icon(sword_grip, 'thanh-van-nam-kiem')
     expect_power('104', '+4')
+    expect_equipped_view('hoang-ha-weapon')
 
     item('hoang-ha-armor').click()
     expect_preview('maxHp', '100', '114')
@@ -482,16 +618,19 @@ def equipment_hud(page, url):
         expect_equipment_icon(preview_icon, item_id)
         assert expect_equipment_frame(preview_icon, grade) == color
         expect_equipment_icon(held_sword, f'hoang-{current_grade}-weapon')
+        if grade == 'trung':
+            expect_equipped_view(f'hoang-{current_grade}-weapon')
         if grade != current_grade:
             equip_item(item_id)
             expect_equipment_icon(held_sword, item_id)
             assert expect_equipment_frame(weapon_icon, grade) == color
+            expect_equipped_view(item_id)
             current_grade = grade
 
-    expect_equipment_shimmer(weapon_icon, True)
+    assert expect_equipment_shimmer(page, panel, minimum_frames=3) == forge_shimmer_period
     page.emulate_media(reduced_motion='reduce')
     try:
-        expect_equipment_shimmer(weapon_icon, False)
+        assert dialog.evaluate('dialog => getComputedStyle(dialog).animationName') == 'none'
         assert expect_equipment_frame(weapon_icon, 'cuc') == grade_colors['cuc']
     finally:
         page.emulate_media(reduced_motion='no-preference')
@@ -499,9 +638,28 @@ def equipment_hud(page, url):
     expect(tung_moc.locator('[data-equipment-set-bonus="4"]')).to_have_attribute('data-active', 'true')
     starting_power = live_power.text_content()
     close.click()
+    page.evaluate('window.worldSword = null')
+    expect_world_sword(page, 'hoang-cuc-weapon')
+    page.evaluate('window.worldSwordAuras = null')
+    page.keyboard.press('KeyJ')
+    expect_world_sword(page, 'hoang-cuc-weapon', source='overlay')
+    expect_world_sword_aura(page, 'hoang-cuc-weapon', source='overlay')
+    expect_world_sword(page, 'hoang-cuc-weapon')
+    page.evaluate('window.worldSwordAuras = null')
+    page.keyboard.down('KeyW')
+    page.keyboard.down('KeyD')
+    try:
+        expect_world_sword(page, 'hoang-cuc-weapon', source='overlay')
+        expect_world_sword_aura(page, 'hoang-cuc-weapon', source='overlay')
+    finally:
+        page.keyboard.up('KeyW')
+        page.keyboard.up('KeyD')
 
     choose_map(page, 'rung-tuyet')
     ready(page, 'rung-tuyet')
+    page.evaluate('window.worldSword = window.worldSwordAuras = null')
+    expect_world_sword(page, 'hoang-cuc-weapon')
+    expect_world_sword_aura(page, 'hoang-cuc-weapon')
     open_equipment()
     expect_equipment_icon(held_sword, 'hoang-cuc-weapon')
     close.click()
@@ -522,6 +680,10 @@ def equipment_hud(page, url):
     expect_equipment_icon(portrait, 'thanh-van-dung')
     expect(sword_grip).to_be_hidden()
     close.click()
+    page.evaluate('window.worldSword = window.worldSwordAuras = null')
+    page.keyboard.press('KeyJ')
+    expect_world_sword(page, 'wood', source=None)
+    assert page.evaluate('window.worldSwordAuras?.size ?? 0') == 0
 
     admin = open_admin()
     admin.locator('#debug-equipment').select_option('hoang-trung-armor')
@@ -1242,7 +1404,7 @@ def desert_monument(page, url):
 
 def main():
     handler = partial(QuietHandler, directory=ROOT.parent)
-    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+    with BrowserTestServer(('127.0.0.1', 0), handler) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         url = f'http://127.0.0.1:{server.server_port}/{ROOT.name}/'
@@ -1274,6 +1436,7 @@ def main():
                 desert_gate_collision(desktop_page, url)
                 desert_oasis_layers(desktop_page, url)
                 desert_monument(desktop_page, url)
+                forge_probability(desktop_page, url)
                 equipment_hud(desktop_page, url)
                 progression_hud(desktop_page, url)
                 touch(touch_page, url)

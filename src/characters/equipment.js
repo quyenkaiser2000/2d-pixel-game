@@ -88,6 +88,7 @@ export const equipmentRecipes = Object.freeze(hoang.grades.flatMap((grade, index
     setId:set.id,
     qualityLabel:`${hoang.label} cấp · ${grade.label}`,
     stats:Object.freeze(set.stats[slot]),
+    rareMaterial:set.material,
     recipe:recipeForSlot(slot, index, set.material)
   }));
 }));
@@ -102,7 +103,10 @@ export function getEquipmentSet(id) {
 }
 
 export function createEquipment() {
-  return {inventory:[], equipped:{}, materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))};
+  return {
+    inventory:[], equipped:{}, forgeMarks:{},
+    materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))
+  };
 }
 
 function wornItems(equipped) {

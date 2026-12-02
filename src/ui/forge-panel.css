@@ -203,6 +203,119 @@
 .forge-required li strong { color: #ffbca2; font-variant-numeric: tabular-nums }
 .forge-required li[data-enough="true"] strong { color: var(--jade) }
 
+.forge-odds {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--grade-rim, #846f50);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--grade-shade, #37483e), #122832 48%), #10232b 75%);
+  box-shadow: inset 0 0 0 2px #0d2026b3;
+}
+
+.forge-odds-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 7px }
+.forge-odds-heading strong {
+  color: var(--grade-light, #ffdb98);
+  font: 700 clamp(19px, 2.5vw, 26px)/1 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px #15242b;
+}
+
+.forge-odds meter {
+  --forge-odds-fill: linear-gradient(90deg, var(--grade-rim, #b49057), var(--grade-light, #ffe2a1));
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  border: 1px solid var(--grade-rim, #846f50);
+  background: #0e1e24;
+}
+
+.forge-odds meter::-webkit-meter-bar { border: 0; border-radius: 0; background: #0e1e24 }
+.forge-odds meter::-webkit-meter-optimum-value { background: var(--forge-odds-fill) }
+.forge-odds meter::-moz-meter-bar { background: var(--forge-odds-fill) }
+.forge-odds[data-guaranteed="true"] meter { --forge-odds-fill: linear-gradient(90deg, #468b6a, #b0f0b4) }
+.forge-odds[data-guaranteed="true"] .forge-odds-heading strong { color: #b0f0b4 }
+
+.forge-odds-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 4px 10px;
+  margin: 0;
+  font-size: .83em;
+}
+
+.forge-odds-details > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px }
+.forge-odds-details dd { margin: 0; color: var(--grade-light, var(--gold)); font-weight: 700 }
+.forge-marks span {
+  display: inline-grid;
+  min-width: 16px;
+  min-height: 16px;
+  place-items: center;
+  border: 1px solid var(--grade-rim, #846f50);
+  color: var(--grade-light, var(--gold));
+  background: var(--grade-shade, #37483e);
+  clip-path: polygon(20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%);
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-booster {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid #9b7958;
+  color: #ffe0aa;
+  background: #352b28;
+  cursor: pointer;
+}
+
+.forge-booster:is(:has(:checked), :focus-within) { border-color: #efbd70 }
+.forge-booster:has(:disabled) { border-color: #536c60; color: var(--muted); background: #172d35; cursor: default }
+.forge-booster input { width: 17px; height: 17px; margin: 0 2px; accent-color: #efbd70 }
+.forge-booster strong { font-size: .9em }
+.forge-booster small { display: block; color: var(--muted); font-size: .8em }
+.forge-booster-note, .forge-risk { color: var(--muted); font-size: .82em }
+.forge-risk { display: grid; gap: 3px }
+.forge-risk strong { margin-inline-end: 4px; color: #ffd2b3 }
+.forge-risk [data-forge-protected-row] strong { color: var(--jade) }
+
+.forge-process {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.forge-process li {
+  padding: 5px 2px;
+  border: 1px solid #50645e;
+  color: var(--muted);
+  background: #152b34;
+  font-size: .86em;
+}
+
+.forge-process [data-complete] { color: #afebbd; border-color: #547e66 }
+.forge-process [aria-current="step"] {
+  border-color: #f1af5f;
+  color: #fff4cc;
+  background: #624025;
+  animation: forge-hearth-light 210ms ease-out;
+}
+
+@keyframes forge-hearth-light {
+  from { box-shadow: inset 0 0 10px #ffce7799, 0 0 6px #f1af5f55 }
+  to { box-shadow: inset 0 0 3px #ffce7755 }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-process [aria-current="step"] { animation: none }
+}
+
 .forge-action { display: flex; align-items: center; justify-content: space-between; gap: 7px; flex-wrap: wrap }
 .forge-panel .forge-action button {
   min-width: 129px;
@@ -215,9 +328,11 @@
 }
 
 .forge-panel .forge-action button:disabled { opacity: .55; cursor: default }
-.forge-feedback { color: #a5edb7; padding-inline: 4px }
-.forge-feedback[data-result="failed"] { color: #ffbca2 }
-.forge-feedback:empty { display: none }
+.forge-feedback { display: grid; gap: 3px; padding: 7px 9px; border-inline-start: 2px solid; background: #14332f; color: #a5edb7 }
+.forge-feedback[data-result="failed"] { background: #342827; color: #ffbca2 }
+.forge-feedback > [data-forge-message] { font-weight: 700 }
+.forge-feedback > p + p { color: var(--ink); font-size: .9em }
+.forge-feedback [data-forge-next-chance] { color: #ffdb98 }
 
 .forge-materials dl {
   display: grid;

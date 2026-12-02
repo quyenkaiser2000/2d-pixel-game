@@ -289,33 +289,39 @@
   --grade-shade: #603622;
 }
 
-.equipment-icon-frame:has(> img[data-grade="cuc"]) {
+.equipment-icon-frame:has(> img[data-grade="cuc"]:not([hidden])) {
   box-shadow: inset 0 0 0 1px #472719, inset 0 0 0 2px #b75c2c66, 0 0 7px #e98b374a;
 }
 
-.equipment-icon-frame:has(> img[data-grade="cuc"])::before {
+@property --equipment-shimmer-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.equipment-icon-frame:has(> img[data-grade="cuc"]:not([hidden]))::before {
   position: absolute;
   z-index: 1;
   inset: -1px;
   padding: 2px;
   content: '';
   pointer-events: none;
-  background: linear-gradient(122deg, transparent 37%, #f9a353 46%, #fff4cb 50%, #eb822e 54%, transparent 63%)
-    100% 0 / 260% 100% no-repeat;
+  background: conic-gradient(from var(--equipment-shimmer-angle, 0deg),
+    transparent 0deg 258deg, #f9a353 315deg, #fff4cb 345deg, #eb822e 355deg, transparent 360deg);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: 0;
-  animation: equipment-orange-shimmer 5.2s ease-in-out infinite;
 }
 
 @keyframes equipment-orange-shimmer {
-  0%, 64% { background-position: 100% 0; opacity: 0 }
-  71%, 78% { opacity: 1 }
-  86%, 100% { background-position: 0 0; opacity: 0 }
+  from { --equipment-shimmer-angle: 0deg }
+  to { --equipment-shimmer-angle: 360deg }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .equipment-icon-frame:has(> img[data-grade="cuc"])::before { animation: none }
+@media (prefers-reduced-motion: no-preference) {
+  /* One angle keeps the highlight aligned even when the inventory is rebuilt. */
+  #feature-dialog[open]:has([data-hud-panel]:not([hidden]) .equipment-icon-frame > img[data-grade="cuc"]:not([hidden])) {
+    animation: equipment-orange-shimmer 3.6s linear infinite;
+  }
 }
 
 .equipment-item-image {

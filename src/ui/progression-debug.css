@@ -87,13 +87,36 @@
   margin-top: 8px;
 }
 
-.debug-grant-equipment {
+.debug-grant-equipment, .debug-forge {
   display: grid;
   gap: 6px;
   margin-top: 10px;
   padding-top: 10px;
   border-top: 1px solid #526864;
   color: var(--muted);
+}
+
+.debug-forge h3, .debug-forge p {
+  margin: 0;
+}
+
+.debug-forge h3 {
+  color: var(--gold);
+  font: 700 1rem Georgia, serif;
+}
+
+.debug-forge-stock {
+  align-items: center;
+  justify-content: space-between;
+}
+
+#debug-forge-booster-count {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+#debug-forge-roll-hint {
+  font-size: .86em;
 }
 
 .debug-pill-row p {

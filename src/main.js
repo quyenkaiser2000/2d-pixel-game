@@ -6,7 +6,7 @@ import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
 import { equipmentMaterials, getEquipmentItem } from './characters/equipment.js';
-import { addCraftMaterials, craftEquipment as craftPlayerEquipment } from './characters/equipment-crafting.js';
+import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters } from './characters/equipment-crafting.js';
 import { applyEquipment, applyPlayerTier, createPlayer } from './characters/player.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
@@ -38,14 +38,25 @@ const mapZone = document.querySelector('#map-zone-title');
 const featureDialog = document.querySelector('#feature-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const minimap = createMinimap(document.querySelector('#minimap-view'), document.querySelector('#map-overview'));
+let forgeTestRoll = 'natural';
+
+function rollForge() {
+  const mode = forgeTestRoll;
+  forgeTestRoll = 'natural';
+  if (mode === 'success') return 0;
+  if (mode === 'failure') return .999;
+  return Math.random();
+}
+
 const showFeature = bindFeatureDialog(featureDialog, {
   changeEquipment(slot, itemId) {
     if (!game || pendingMap || !liveHero || !applyEquipment(liveHero, slot, itemId)) return false;
     refreshHeroHud();
     return true;
   },
-  craftEquipment(itemId) {
-    return Boolean(game && !pendingMap && craftPlayerEquipment(player, itemId));
+  craftEquipment(itemId, useBooster) {
+    if (!game || pendingMap) return null;
+    return craftPlayerEquipment(player, itemId, {useBooster, roll:rollForge});
   }
 });
 let progressionDebugDialog;
@@ -215,6 +226,14 @@ progressionDebugDialog = bindProgressionDebug({
   },
   grantMaterials() {
     addCraftMaterials(player.equipment, Object.fromEntries(equipmentMaterials.map(({id}) => [id, 30])));
+  },
+  forgeBoosters,
+  grantForgeBooster(id) {
+    if (forgeBoosters.some(booster => booster.id === id)) addCraftMaterials(player.equipment, {[id]:1});
+  },
+  getForgeTestRoll: () => forgeTestRoll,
+  setForgeTestRoll(mode) {
+    if (['natural', 'success', 'failure'].includes(mode)) forgeTestRoll = mode;
   },
   grantEquipment(itemIds) {
     const {inventory} = player.equipment;

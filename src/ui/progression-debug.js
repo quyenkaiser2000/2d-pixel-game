@@ -4,7 +4,7 @@ import { formatMeterValue, formatNumber } from './hud.js';
 
 export function bindProgressionDebug({
   adminButton, tiers, openDialog, getHero, getCombatPower, selectTier, setProgress, grantPill, grantMaterials, grantEquipment,
-  attemptAdvance, refill
+  attemptAdvance, refill, forgeBoosters, grantForgeBooster, setForgeTestRoll, getForgeTestRoll
 }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'progression-debug-dialog';
@@ -49,6 +49,22 @@ export function bindProgressionDebug({
       <p>Nguyên liệu chế tạo thử nghiệm</p>
       <button id="debug-grant-materials" type="button">Thêm nguyên liệu</button>
     </div>
+    <section class="debug-forge" aria-labelledby="debug-forge-heading">
+      <h3 id="debug-forge-heading">Thử rèn trang bị</h3>
+      <label for="debug-forge-booster">Vật phẩm trợ rèn</label>
+      <select id="debug-forge-booster"></select>
+      <div class="debug-actions debug-forge-stock">
+        <span>Đang có <output id="debug-forge-booster-count" for="debug-forge-booster"></output></span>
+        <button id="debug-grant-forge-booster" type="button">Thêm 1 vật phẩm</button>
+      </div>
+      <label for="debug-forge-roll">Kết quả thử rèn</label>
+      <select id="debug-forge-roll" aria-describedby="debug-forge-roll-hint">
+        <option value="natural">Theo tỷ lệ hiển thị</option>
+        <option value="success">Thành công một lần</option>
+        <option value="failure">Thất bại một lần</option>
+      </select>
+      <p id="debug-forge-roll-hint">Áp dụng một lần khi tỷ lệ rèn dưới 100%.</p>
+    </section>
     <div class="debug-grant-equipment">
       <label for="debug-equipment">Trang bị thử nghiệm</label>
       <select id="debug-equipment"></select>
@@ -62,6 +78,9 @@ export function bindProgressionDebug({
   const tierInput = dialog.querySelector('#debug-tier');
   const progressInput = dialog.querySelector('#debug-progress');
   const pillCount = dialog.querySelector('#debug-pill-count');
+  const forgeBoosterInput = dialog.querySelector('#debug-forge-booster');
+  const forgeBoosterCount = dialog.querySelector('#debug-forge-booster-count');
+  const forgeRoll = dialog.querySelector('#debug-forge-roll');
   const equipmentInput = dialog.querySelector('#debug-equipment');
   const advance = dialog.querySelector('#debug-advance');
   const fail = dialog.querySelector('#debug-fail');
@@ -69,6 +88,12 @@ export function bindProgressionDebug({
   const statElements = [...dialog.querySelectorAll('[data-stat]')];
   for (const tier of tiers) tierInput.add(new Option(tier.label, tier.id));
   for (const item of equipmentRecipes) equipmentInput.add(new Option(`${item.name} · ${item.qualityLabel}`, item.id));
+  for (const {id, label, bonus} of forgeBoosters) forgeBoosterInput.add(new Option(`${label} (+${bonus} điểm %)`, id));
+
+  function renderForgeBooster(hero = getHero()) {
+    if (!hero) return;
+    forgeBoosterCount.value = formatNumber(hero.player.equipment.materials[forgeBoosterInput.value] ?? 0);
+  }
 
   function render(hero) {
     const {tier, stats, cultivation} = hero.player;
@@ -89,6 +114,8 @@ export function bindProgressionDebug({
     tierInput.value = tier.id;
     progressInput.value = Math.round(cultivation.progress * 1000) / 10;
     pillCount.value = cultivation.breakthroughPills;
+    renderForgeBooster(hero);
+    forgeRoll.value = getForgeTestRoll();
     advance.disabled = !next;
     advance.textContent = isBreakthrough ? 'Thử đột phá thành công' : 'Thử lên tầng';
     fail.hidden = !isBreakthrough;
@@ -138,6 +165,21 @@ export function bindProgressionDebug({
   dialog.querySelector('#debug-grant-materials').addEventListener('click', () => {
     grantMaterials();
     feedback.textContent = 'Đã thêm 30 đơn vị mỗi loại nguyên liệu rèn thử nghiệm.';
+  });
+  forgeBoosterInput.addEventListener('change', () => renderForgeBooster());
+  dialog.querySelector('#debug-grant-forge-booster').addEventListener('click', () => {
+    const hero = getHero();
+    const booster = forgeBoosters[forgeBoosterInput.selectedIndex];
+    if (!hero || !booster) return;
+    grantForgeBooster(booster.id);
+    renderForgeBooster(hero);
+    feedback.textContent = `Đã thêm 1 ${booster.label} để thử rèn.`;
+  });
+  forgeRoll.addEventListener('change', () => {
+    setForgeTestRoll(forgeRoll.value);
+    feedback.textContent = forgeRoll.value === 'natural'
+      ? 'Lò rèn dùng tỷ lệ hiển thị.'
+      : 'Đã đặt kết quả cho lần rèn tiếp theo có tỷ lệ dưới 100%.';
   });
   function grantSelectedEquipment(fullSet) {
     const selected = equipmentRecipes.find(item => item.id === equipmentInput.value);

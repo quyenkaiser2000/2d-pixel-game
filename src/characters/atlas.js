@@ -2,6 +2,7 @@ export const swordsmanFiles = {
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,
   side: new URL('../../assets/characters/sword-side.png', import.meta.url).href,
   vertical: new URL('../../assets/characters/sword-vertical.png', import.meta.url).href,
+  swordWood: new URL('../../assets/characters/sword-wood-overlay.png', import.meta.url).href,
   diagonalUp: new URL('../../assets/characters/kiem-khach-chem-cheo-len.png', import.meta.url).href,
   diagonalDown: new URL('../../assets/characters/kiem-khach-chem-cheo-xuong.png', import.meta.url).href,
   diagonalWalk: new URL('../../assets/characters/kiem-khach-di-cheo.png', import.meta.url).href

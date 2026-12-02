@@ -107,6 +107,8 @@ const swordAngle={
   side:[.56,.83],
   up:[.74,.67]
 };
+const steelBlade=['#304858','#8faebc','#f5f8ed'];
+const woodenBlade=['#523824','#ba8146','#ebc181'];
 
 function sharpenAtlas(image,frameWidth,frameHeight,name) {
   const source=canvas(image.naturalWidth,image.naturalHeight);
@@ -120,12 +122,17 @@ function sharpenAtlas(image,frameWidth,frameHeight,name) {
   return {image:hd,frameWidth,frameHeight};
 }
 
-export function drawSpriteFrame(ctx,atlas,column,row,x,y,smooth=false) {
+export function drawSpriteFrame(ctx,atlas,column,row,x,y,smooth=false,overlay) {
   const {image,frameWidth,frameHeight}=atlas;
   const w=frameWidth*spriteScale, h=frameHeight*spriteScale;
   ctx.save();
   ctx.imageSmoothingEnabled=smooth;
   ctx.drawImage(image,column*w,row*h,w,h,x,y,frameWidth,frameHeight);
+  if (overlay) {
+    const maskWidth=frameWidth*overlay.scale, maskHeight=frameHeight*overlay.scale;
+    ctx.drawImage(overlay.image,overlay.x+column*maskWidth,overlay.y+(overlay.row ?? row)*maskHeight,
+      maskWidth,maskHeight,x,y,frameWidth,frameHeight);
+  }
   ctx.restore();
 }
 
@@ -147,35 +154,43 @@ export function createSwordsmanPoses(ctx,images) {
   }
   const diagonalIdle={image:idleImage,frameWidth:idleWidth,frameHeight:idleHeight};
   const diagonalWalk={image:images.diagonalWalk,frameWidth:68,frameHeight:66};
+  // The packed layer contains only the blade pixels. The untouched atlases supply every body part.
+  const woodLayer=(x,y,scale,row)=>({image:images.swordWood,x,y,scale,row});
+  const diagonalWood=[woodLayer(0,0,3),woodLayer(0,756,3)];
+  const diagonalIdleWood=[woodLayer(0,0,3,0),woodLayer(0,756,3,0)];
+  const walkingWood=woodLayer(0,1512,3);
+  const sideWood=woodLayer(0,1908,1);
+  const verticalWood=woodLayer(816,1512,1);
 
-  function drawReadySword(facing,x,y) {
+  function drawReadySword(facing,x,y,wooden) {
     const [dx,dy]=swordAngle[facing];
+    const [edge,body,highlight]=wooden?woodenBlade:steelBlade;
     const point=(forward,side)=>[x+dx*forward-dy*side,y+dy*forward+dx*side];
     polygon(ctx,'#263440',[point(-5,-1.7),point(5,-1.7),point(5,1.7),point(-5,1.7)]);
     detailLine(ctx,...point(-4,0),...point(4,0),'#96755a');
-    polygon(ctx,'#304858',[point(3,-2.6),point(20,-2.6),point(24,0),point(20,2.4),point(3,2.4)]);
-    polygon(ctx,'#8faebc',[point(5,-1.5),point(20,-1.5),point(23,0),point(20,1.3),point(5,1.3)]);
-    detailLine(ctx,...point(5,-1),...point(22,-.6),'#f5f8ed');
+    polygon(ctx,edge,[point(3,-2.6),point(20,-2.6),point(24,0),point(20,2.4),point(3,2.4)]);
+    polygon(ctx,body,[point(5,-1.5),point(20,-1.5),point(23,0),point(20,1.3),point(5,1.3)]);
+    detailLine(ctx,...point(5,-1),...point(22,-.6),highlight);
     detailLine(ctx,...point(3,-3),...point(3,3),'#523f37');
     detailLine(ctx,...point(4,-2.5),...point(4,2.5),'#d8af6d');
   }
 
-  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false}={}) {
+  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false,wooden=false}={}) {
     const axis=directions[direction];
     ctx.save();
     if (axis.x<0) ctx.scale(-1,1);
     if (axis.x && axis.y) {
       const row=axis.y>0?0:1;
-      if (frame) drawSpriteFrame(ctx,diagonalWalk,diagonalFrame,row,-34,-60);
-      else drawSpriteFrame(ctx,diagonalIdle,0,row,-48,-73);
+      if (frame) drawSpriteFrame(ctx,diagonalWalk,diagonalFrame,row,-34,-60,false,wooden?walkingWood:undefined);
+      else drawSpriteFrame(ctx,diagonalIdle,0,row,-48,-73,false,wooden?diagonalIdleWood[row]:undefined);
     } else {
       const facing=axis.face, row=heroRows[facing];
       const [handX,handY]=swordGrips[facing][frame];
       const x=handX-24, y=handY-56+lift;
-      if (facing==='up') drawReadySword(facing,x,y);
+      if (facing==='up') drawReadySword(facing,x,y,wooden);
       drawSpriteFrame(ctx,heroAtlas,frame,row,-24,-56+lift,smooth);
       if (facing!=='up') {
-        drawReadySword(facing,x,y);
+        drawReadySword(facing,x,y,wooden);
         // The knuckles cover the handle while the guard and blade stay in front of the coat.
         ctx.imageSmoothingEnabled=smooth;
         const width=3, height=3;
@@ -187,13 +202,13 @@ export function createSwordsmanPoses(ctx,images) {
     ctx.restore();
   }
 
-  function drawWalkingHero(direction,stride) {
+  function drawWalkingHero(direction,stride,wooden=false) {
     const step=Math.floor(stride/7)%walkFrames.length;
     const frame=stride?walkFrames[step]:0;
-    drawReadyHero(direction,{frame,diagonalFrame:step,lift:frame===2?-1:0});
+    drawReadyHero(direction,{frame,diagonalFrame:step,lift:frame===2?-1:0,wooden});
   }
 
-  function drawDashPose(direction,t) {
+  function drawDashPose(direction,t,wooden=false) {
     const axis=directions[direction], tuck=Math.sin(Math.PI*clamp(t,0,1));
     const frame=t<.18?1:t<.82?3:2;
     ctx.save();
@@ -201,19 +216,20 @@ export function createSwordsmanPoses(ctx,images) {
     if (axis.x) ctx.rotate(Math.sign(axis.x)*.14*tuck);
     else ctx.translate(0,axis.y*3*tuck);
     ctx.scale(1,1-.12*tuck);
-    drawReadyHero(direction,{frame,diagonalFrame:frame,smooth:true});
+    drawReadyHero(direction,{frame,diagonalFrame:frame,smooth:true,wooden});
     ctx.restore();
   }
 
-  function drawAttackPose(direction,row,frame,offsetX=0,offsetY=0) {
+  function drawAttackPose(direction,row,frame,offsetX=0,offsetY=0,wooden=false) {
     const {x,y}=directions[direction];
     const diagonal=x && y;
     const atlas=diagonal?diagonalAttack[y<0?1:0]:x?sideAttack:verticalAttack;
+    const wood=diagonal?diagonalWood[y<0?1:0]:x?sideWood:verticalWood;
     const atlasRow=!x && y<0?row+3:row;
     ctx.save();
     ctx.scale(x<0?-swordsmanScale:swordsmanScale,swordsmanScale);
     drawSpriteFrame(ctx,atlas,frame,atlasRow,offsetX-(diagonal?48:39),
-      offsetY-(diagonal?73:x?63:66));
+      offsetY-(diagonal?73:x?63:66),false,wooden?wood:undefined);
     ctx.restore();
   }
 

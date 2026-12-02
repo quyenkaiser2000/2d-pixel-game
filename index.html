@@ -6,6 +6,9 @@
   <title>Luyện Kiếm · Game Pixel 2D</title>
   <link rel="stylesheet" href="./src/ui/game.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
+  <link rel="stylesheet" href="./src/ui/progression-debug.css">
+  <link rel="stylesheet" href="./src/ui/equipment-panel.css">
+  <link rel="stylesheet" href="./src/ui/forge-panel.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -121,6 +124,14 @@
         <span class="hud-cultivation-readout" aria-hidden="true">
           <strong id="cultivation-progress-value"></strong>
         </span>
+        <div id="hud-power-notice" class="hud-power-notice" hidden>
+          <div class="hud-power-notice-plaque" aria-hidden="true">
+            <span class="hud-power-notice-label">Chiến lực</span>
+            <strong id="hud-power-notice-value"></strong>
+            <span id="hud-power-notice-delta"></span>
+          </div>
+        </div>
+        <span id="hud-power-notice-status" class="hud-power-notice-status" role="status"></span>
       </section>
     </div>
     <div class="hud-actions">
@@ -135,12 +146,15 @@
       </button>
     </div>
   </footer>
-  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Hồ sơ và tu luyện" hidden>
+  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Hồ sơ, trang bị và tu luyện" hidden>
     <button type="button" data-hud-page="character" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Nhân vật</span>
     </button>
     <button type="button" data-hud-page="equipment" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Trang bị</span>
+    </button>
+    <button type="button" data-hud-page="forge" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Rèn đồ</span>
     </button>
     <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
@@ -190,15 +204,13 @@
         <div><dt>Máu</dt><dd data-value="health"></dd></div>
         <div><dt>Chân khí</dt><dd data-value="qi"></dd></div>
         <div><dt>Thể lực</dt><dd data-value="stamina"></dd></div>
+        <div><dt>Tấn công</dt><dd data-value="attack"></dd></div>
+        <div><dt>Phòng ngự</dt><dd><span data-value="defense"></span> <small class="hud-stat-detail" data-value="damageReduction"></small></dd></div>
+        <div><dt>Sát thương combo <small class="hud-stat-detail">Mục tiêu 0 Phòng ngự</small></dt><dd data-value="comboDamage"></dd></div>
       </dl>
     </section>
-    <section data-hud-panel="equipment" hidden>
-      <p class="hud-sheet-intro">Vũ khí đang dùng</p>
-      <dl class="hud-sheet-stats">
-        <div><dt>Vũ khí</dt><dd data-value="weapon"></dd></div>
-        <div><dt>Chuỗi kiếm</dt><dd data-value="techniques"></dd></div>
-      </dl>
-    </section>
+    <section data-hud-panel="equipment" hidden></section>
+    <section data-hud-panel="forge" hidden></section>
     <section data-hud-panel="cultivation" hidden>
       <p class="hud-sheet-intro"><strong data-value="realm"></strong></p>
       <div class="hud-sheet-meter">
@@ -210,6 +222,7 @@
         <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
       </dl>
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
+      <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
   </dialog>
 </main>

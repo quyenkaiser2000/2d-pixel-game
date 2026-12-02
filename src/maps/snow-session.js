@@ -11,10 +11,10 @@ import { createSnowRenderer } from './render-snow-forest.js';
 
 export {createMap};
 
-export function createSession(ctx,atlases,input,hud,reducedEffects) {
+export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const world=createMap(ctx,item=>effects.plantBend(item));
-  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce);
+  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player);
   const {hero}=character;
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   const sprites=createSnowAtlases(ctx,atlases);

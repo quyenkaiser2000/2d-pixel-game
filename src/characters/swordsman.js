@@ -1,13 +1,12 @@
 import {directionFromVector} from './directions.js';
+import {createPlayer} from './player.js';
 
-export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery) {
-  const maxHp = 100, maxQi = 60, maxStamina = 100;
+export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery, player = createPlayer()) {
+  const {maxHp, maxQi, maxStamina} = player.stats;
   const hero = {
-    name: 'Thanh Vân', cultivationPath: 'Kiếm tu', realm: 'Luyện Khí tầng 1',
-    cultivation: {progress:0, breakthroughCount:0},
-    equipment: {weapon:'Kiếm cơ bản'},
+    player,
     x, y, direction:2, stride:0, moved:0,
-    hp:maxHp, maxHp, qi:maxQi, maxQi, stamina:maxStamina, maxStamina
+    hp:maxHp, qi:maxQi, stamina:maxStamina
   };
   const feet = [];
   const { axes } = input;

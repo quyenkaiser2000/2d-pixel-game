@@ -3,10 +3,18 @@ import { createGame } from './engine/game.js';
 import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
+import { advanceCultivation } from './characters/cultivation.js';
+import { cultivationTiers } from './characters/cultivation-tiers.js';
+import { equipmentMaterials, getEquipmentItem } from './characters/equipment.js';
+import { addCraftMaterials, craftEquipment as craftPlayerEquipment } from './characters/equipment-crafting.js';
+import { applyEquipment, applyPlayerTier, createPlayer } from './characters/player.js';
 import { defaultMap, maps } from './maps/index.js';
+import { calculateCombatPower } from './skills/combat-stats.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
-import { bindCultivationHud, bindMeter, bindTargetHud, setText } from './ui/hud.js';
+import { bindCultivationHud, bindMeter, bindTargetHud, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
+import { bindPowerNotice } from './ui/power-notice.js';
+import { bindProgressionDebug } from './ui/progression-debug.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -30,8 +38,19 @@ const mapZone = document.querySelector('#map-zone-title');
 const featureDialog = document.querySelector('#feature-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const minimap = createMinimap(document.querySelector('#minimap-view'), document.querySelector('#map-overview'));
-const showFeature = bindFeatureDialog(featureDialog);
-const isDialogOpen = () => mapDialog.open || featureDialog.open;
+const showFeature = bindFeatureDialog(featureDialog, {
+  changeEquipment(slot, itemId) {
+    if (!game || pendingMap || !liveHero || !applyEquipment(liveHero, slot, itemId)) return false;
+    refreshHeroHud();
+    return true;
+  },
+  craftEquipment(itemId) {
+    return Boolean(game && !pendingMap && craftPlayerEquipment(player, itemId));
+  }
+});
+let progressionDebugDialog;
+const isDialogOpen = () => mapDialog.open || featureDialog.open || progressionDebugDialog?.open;
+const player = createPlayer();
 
 function showStatus(message) {
   if (status.textContent !== message) status.textContent = message;
@@ -50,21 +69,25 @@ const heroPower = document.querySelector('#hero-power');
 const showHeroHealth = bindHeroMeter('hero-health');
 const showHeroQi = bindHeroMeter('hero-qi');
 const showHeroStamina = bindHeroMeter('hero-stamina');
-const showCultivation = bindCultivationHud(document.querySelector('#hud-cultivation'), reducedEffects);
+const cultivationPanel = document.querySelector('#hud-cultivation');
+const showCultivation = bindCultivationHud(cultivationPanel, reducedEffects);
+const showPowerNotice = bindPowerNotice(cultivationPanel, reducedEffects);
 let liveHero;
 let liveCombatPower;
 
 function showHero(hero, combatPower) {
+  const {name, cultivationPath, tier, stats, cultivation} = hero.player;
   liveHero = hero;
   liveCombatPower = combatPower;
-  setText(heroName, hero.name);
-  setText(heroPath, hero.cultivationPath);
-  setText(heroRealm, hero.realm);
-  setText(heroPower, String(combatPower));
-  showHeroHealth(hero.hp, hero.maxHp);
-  showHeroQi(hero.qi, hero.maxQi);
-  showHeroStamina(Math.floor(hero.stamina), hero.maxStamina);
-  showCultivation(hero.cultivation);
+  setText(heroName, name);
+  setText(heroPath, cultivationPath);
+  setText(heroRealm, tier.label);
+  setText(heroPower, formatNumber(combatPower));
+  showHeroHealth(hero.hp, stats.maxHp);
+  showHeroQi(hero.qi, stats.maxQi);
+  showHeroStamina(Math.floor(hero.stamina), stats.maxStamina);
+  showCultivation(cultivation);
+  showPowerNotice(combatPower);
   minimap.draw(hero, false);
 }
 
@@ -133,6 +156,70 @@ function openDialog(dialog) {
   dialog.showModal();
 }
 
+const advanceMessages = {
+  'max-tier': 'Đã đến mốc Trúc Cơ tầng 1 của bản thử.',
+  'need-progress': 'Cần đạt 100% tu vi để tiến cảnh.',
+  'need-stability': 'Cần hoàn thành bài ổn định căn cơ.',
+  'need-story': 'Cần hoàn thành mốc chính tuyến trước khi đột phá.',
+  'need-pill': 'Cần một Trúc Cơ Đan để đột phá.',
+  'need-result': 'Cần chọn kết quả đột phá để thử.',
+  'breakthrough-failed': 'Đột phá thất bại. Đã dùng 1 Trúc Cơ Đan và giữ nguyên tu vi.',
+  advanced: 'Đã tiến cảnh.',
+  breakthrough: 'Đã đột phá lên Trúc Cơ tầng 1.'
+};
+
+function refreshHeroHud() {
+  showHero(liveHero, calculateCombatPower(player.stats));
+}
+
+progressionDebugDialog = bindProgressionDebug({
+  adminButton: document.querySelector('#open-progression-admin'),
+  tiers: cultivationTiers,
+  openDialog: dialog => {
+    if (featureDialog.open) featureDialog.close();
+    openDialog(dialog);
+  },
+  getHero: () => game && !pendingMap ? liveHero : undefined,
+  getCombatPower: calculateCombatPower,
+  selectTier(id) {
+    const tier = cultivationTiers.find(tier => tier.id === id);
+    if (!tier || !applyPlayerTier(liveHero, tier)) return false;
+    player.cultivation.progress = 0;
+    refreshHeroHud();
+    return true;
+  },
+  setProgress(progress) {
+    player.cultivation.progress = Math.min(1, Math.max(0, progress));
+    refreshHeroHud();
+  },
+  attemptAdvance(breakthroughSucceeded) {
+    const result = advanceCultivation(liveHero, {stabilized:true, storyReady:true, breakthroughSucceeded});
+    refreshHeroHud();
+    return advanceMessages[result];
+  },
+  grantPill() {
+    player.cultivation.breakthroughPills++;
+  },
+  grantMaterials() {
+    addCraftMaterials(player.equipment, Object.fromEntries(equipmentMaterials.map(({id}) => [id, 30])));
+  },
+  grantEquipment(itemIds) {
+    const {inventory} = player.equipment;
+    const newItems = itemIds.filter(id => getEquipmentItem(id) && !inventory.includes(id));
+    inventory.push(...newItems);
+    return newItems.length;
+  },
+  refill() {
+    if (liveHero.hp === 0 && game.retry) {
+      game.retry();
+      return;
+    }
+    const {maxHp, maxQi, maxStamina} = player.stats;
+    Object.assign(liveHero, {hp:maxHp, qi:maxQi, stamina:maxStamina});
+    refreshHeroHud();
+  }
+});
+
 minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
   openDialog(mapDialog);
@@ -186,6 +273,8 @@ for (const [id, info] of maps) {
 
 async function showMap(id) {
   if (id === pendingMap || (id === activeMap && !pendingMap && loadError.hidden)) return;
+  if (progressionDebugDialog?.open) progressionDebugDialog.close();
+  if (featureDialog.open) featureDialog.close();
   const token = ++request;
   const map = maps.get(id);
   pendingMap = id;
@@ -206,8 +295,8 @@ async function showMap(id) {
     }
     setResolution(id);
     const nextGame = module.createSession
-      ? module.createSession(ctx, atlases, input, hud, reducedEffects)
-      : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects);
+      ? module.createSession(ctx, atlases, input, hud, reducedEffects, player)
+      : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects, player);
     try {
       showTarget(null);
       nextGame.start();

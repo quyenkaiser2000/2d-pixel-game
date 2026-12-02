@@ -1,9 +1,15 @@
 import {clamp} from '../engine/pixels.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
+import {addCraftMaterials} from '../characters/equipment-crafting.js';
+import {equipmentMaterialDrops} from '../characters/equipment.js';
+import {calculateHitDamage} from '../skills/combat-stats.js';
 import {techniques} from '../skills/sword-combo.js';
 
 const lockRange = 270;
 const lockReleaseRange = 330;
+const wolfStats = {maxHp:85, attack:100, defense:0};
+const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
+const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang} Nanh, ${wolfMaterials.hide} Da và ${wolfMaterials.frost} Hàn tinh`;
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
@@ -13,7 +19,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   const wolfHome = {x:128,y:bridgeY};
   const encounterStart = {x:riverX(bridgeY)-riverHalfWidth-12,y:bridgeY};
-  const wolfMaxHealth = 85;
+  const wolfMaxHealth = wolfStats.maxHp;
   const wolfWindup = .64;
   const wolfLungeRange = 83;
   const wolfLungeSpeed = 335;
@@ -65,7 +71,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   function hitWolf(technique,axis) {
     if (!wolfInReach(technique,axis)) return false;
-    wolf.hp=Math.max(0,wolf.hp-technique.damage);
+    const damage=calculateHitDamage(technique.damage,hero.player.stats.attack,wolfStats.defense);
+    wolf.hp=Math.max(0,wolf.hp-damage);
     wolf.recoil=.19;
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
     burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?5:16,false);
@@ -75,6 +82,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       wolf.state='down';
       wolf.age=0;
       encounter.outcome='won';
+      addCraftMaterials(hero.player.equipment, wolfMaterials);
     }
     return true;
   }
@@ -208,11 +216,12 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     return Math.hypot(x-x0-t*dx,y-y0-t*dy)<=wolfHitRadius;
   }
 
-  function wolfHitsHero(damage,wasDashing) {
+  function wolfHitsHero(baseDamage,wasDashing) {
     if (wasDashing || dash.active) {
       encounter.dodged=true;
       return;
     }
+    const damage=calculateHitDamage(baseDamage,wolfStats.attack,hero.player.stats.defense);
     hero.hp=Math.max(0,hero.hp-damage);
     encounter.hurt=.30;
     if (hero.hp) return;
@@ -330,7 +339,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function updateEncounterHUD() {
     if (encounter.targeted && !canTargetWolf(lockReleaseRange)) encounter.targeted=false;
     let message='Qua cầu phía tây để gặp Tuyết Lang';
-    if (encounter.outcome==='won') message='Đã hạ Tuyết Lang';
+    if (encounter.outcome==='won') message=wolfDefeatNotice;
     else if (encounter.outcome==='lost') message='Bạn đã gục trước Tuyết Lang';
     else if (wolf.state==='biteWindup') message='Tuyết Lang sắp cắn · Lùi khỏi tầm cắn';
     else if (wolf.state==='bite') message=encounter.dodged?'Đã né cú cắn':'Tuyết Lang vừa cắn';
@@ -341,13 +350,14 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     else if (wolf.state==='chase') message='Tuyết Lang đang áp sát';
     showTarget({
       name:'Tuyết Lang', hp:wolf.hp, maxHp:wolfMaxHealth, locked:encounter.targeted,
-      focusName:wolf.target?.name, message, canRetry:Boolean(encounter.outcome)
+      focusName:wolf.target?.player.name, message, canRetry:Boolean(encounter.outcome)
     });
   }
 
   function retry() {
+    const {maxHp,maxQi,maxStamina}=hero.player.stats;
     Object.assign(hero,encounterStart,{
-      direction:-1,stride:0,moved:0,hp:hero.maxHp,qi:hero.maxQi,stamina:hero.maxStamina
+      direction:-1,stride:0,moved:0,hp:maxHp,qi:maxQi,stamina:maxStamina
     });
     Object.assign(wolf,wolfHome,{hp:wolfMaxHealth,state:'idle',age:0,dx:1,dy:0,facing:1,target:null,
       recoil:0,range:wolfLungeRange,traveled:0,struck:false,

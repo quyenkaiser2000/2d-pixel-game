@@ -1,0 +1,167 @@
+:is(#progression-debug-button, #open-progression-admin) {
+  border: 1px solid var(--nav-rim);
+  border-radius: 3px;
+  background: var(--nav-fill);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+#progression-debug-button {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  min-height: 36px;
+  margin-top: 5px;
+  padding: 4px 7px;
+  font: 650 clamp(11px, .85cqw, 14px)/1.15 system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+#open-progression-admin {
+  min-height: 44px;
+  padding: 5px 12px;
+  color: var(--gold);
+  font-weight: 650;
+}
+
+#progression-debug-dialog {
+  width: min(calc(100% - 24px), 460px);
+}
+
+#debug-close {
+  white-space: nowrap;
+}
+
+.debug-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin: 0 0 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.debug-stats > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-content: start;
+  gap: 2px 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid #526864;
+}
+
+.debug-stats dt {
+  color: var(--muted);
+}
+
+.debug-stats dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+[data-stat="power"] {
+  color: #ffd58e;
+}
+
+.debug-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px 10px;
+  margin-bottom: 10px;
+}
+
+.debug-controls label, .debug-pill-row p {
+  color: var(--muted);
+}
+
+.debug-actions, .debug-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.debug-pill-row {
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.debug-grant-equipment {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #526864;
+  color: var(--muted);
+}
+
+.debug-pill-row p {
+  margin: 0;
+}
+
+#debug-pill-count {
+  margin-inline-start: 3px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+#progression-debug-dialog :is(button, input, select):not(.hud-dialog-close) {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid #698578;
+  border-radius: 3px;
+  background: #203d43;
+  color: var(--ink);
+  font: inherit;
+}
+
+#progression-debug-dialog :is(input, select) {
+  min-width: 0;
+  background: #152b35;
+}
+
+#debug-progress {
+  width: 68px;
+}
+
+#progression-debug-dialog button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+#progression-debug-dialog #debug-apply {
+  grid-column: 2;
+  justify-self: start;
+  border-color: var(--nav-rim);
+  background: linear-gradient(#446757, #294d48);
+  color: #fff2c8;
+}
+
+#progression-debug-dialog button:enabled:hover,
+:is(#progression-debug-button, #open-progression-admin):hover {
+  border-color: #dfba7e;
+  filter: brightness(1.16);
+}
+
+#debug-feedback {
+  color: var(--jade);
+  margin: 6px 0 0;
+}
+
+#debug-feedback:empty {
+  margin: 0;
+}
+
+@media (max-width: 650px) and (pointer: fine) {
+  .hud-overlay:has(#progression-debug-button) .hud-center {
+    top: calc(var(--inset) + var(--minimap-size) + 72px);
+  }
+}
+
+@media (pointer: coarse) {
+  #progression-debug-button,
+  #progression-debug-dialog :is(button, input, select):not(.hud-dialog-close) {
+    min-height: 44px;
+  }
+}

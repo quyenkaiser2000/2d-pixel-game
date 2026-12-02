@@ -587,6 +587,56 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 .hud-cultivation-readout strong { color: #b8f9dc; font-size: 1.16em; font-variant-numeric: tabular-nums }
 .hud-cultivation:is([data-state="overflow"], [data-state="breakthrough"]) .hud-cultivation-readout strong { color: #f6ffd7 }
+.hud-power-notice {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% + 5px);
+  width: max-content;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 4px #08161bd9);
+  pointer-events: none;
+}
+.hud-power-notice-plaque {
+  --cut: 7px;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  gap: clamp(4px, .55cqw, 9px);
+  padding: 5px clamp(10px, 1.1cqw, 17px);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  background: linear-gradient(#fce2a0, #9c612d 55%, #e0ae5e);
+  color: #ffe7bc;
+  font: 700 clamp(12px, 1.04cqw, 19px)/1.1 Georgia, serif;
+  text-shadow: 0 1px #321e13;
+  white-space: nowrap;
+}
+.hud-power-notice-plaque::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  clip-path: inherit;
+  background: linear-gradient(#673829, #39221e 55%, #291c1a);
+  box-shadow: inset 0 1px #b07146;
+}
+#hud-power-notice-value, #hud-power-notice-delta { font-variant-numeric: lining-nums tabular-nums }
+#hud-power-notice-value { min-width: 3ch; color: #ffbe75; font-size: 1.35em }
+#hud-power-notice-delta { color: #a2f0c2 }
+.hud-power-notice[data-direction="down"] #hud-power-notice-delta { color: #ffaaa0 }
+.hud-power-notice-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.game-shell:has(.hud-power-notice:not([hidden])) #interact {
+  transform: translate(-50%, calc(-1 * clamp(30px, 2.6cqw, 42px)));
+}
 #combo-count, #dash-countdown { position: absolute; z-index: 2; color: #fffce7; font-weight: 750; background: #0a202ad9; border: 1px solid #658b79; font-size: clamp(9px,.8cqw,14px); padding: 1px 4px }
 #combo-count { top: 2px; left: 2px }
 #dash-countdown { inset: auto; align-self: center }

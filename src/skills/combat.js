@@ -1,13 +1,12 @@
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
+import { calculateCombatPower, dashStaminaCost } from './combat-stats.js';
 import { techniques } from './sword-combo.js';
 import { spareEffect } from '../effects/pool.js';
 
-const dashStaminaCost = 20;
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
-const swordComboDamage = techniques.reduce((total, technique) => total + technique.damage, 0);
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct=()=>true,
@@ -175,10 +174,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function update(dt) {
-    if (hero.stamina < hero.maxStamina && canAct()) {
+    const {maxStamina} = hero.player.stats;
+    if (hero.stamina < maxStamina && canAct()) {
       const recoveryTime = Math.max(0, dt - dash.staminaDelay);
       dash.staminaDelay = Math.max(0, dash.staminaDelay - dt);
-      hero.stamina = Math.min(hero.maxStamina, hero.stamina + recoveryTime * staminaPerSecond);
+      hero.stamina = Math.min(maxStamina, hero.stamina + recoveryTime * staminaPerSecond);
     }
     effects.update(dt);
     for (const image of afterimages) image.age+=dt;
@@ -215,8 +215,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function updateHUD() {
-    const combatPower = hero.maxHp + hero.maxQi + hero.maxStamina + swordComboDamage;
-    showHero(hero, combatPower);
+    showHero(hero, calculateCombatPower(hero.player.stats));
     const dashUnavailable = String(hero.stamina < dashStaminaCost);
     if (dashButton.getAttribute('aria-disabled') !== dashUnavailable) {
       dashButton.setAttribute('aria-disabled', dashUnavailable);

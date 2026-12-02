@@ -4,8 +4,8 @@ import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 
-export function createGame(ctx, world, atlases, input, hud, reducedEffects) {
-  const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input);
+export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
+  const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input, undefined, player);
   const effects = createSwordEffects(ctx, world, character.hero, reducedEffects);
   const combat = createCombat(character, world, input, effects, hud);
   const renderer = createSwordsmanRenderer(ctx, atlases, character.hero, combat, effects);

@@ -17,6 +17,11 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const {drawWalkingHero,drawDashPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases);
   const shadow=drawShadow ?? drawCourtShadow;
 
+  function holdsWoodenSword() {
+    const weapon=hero.player.equipment.equipped.weapon;
+    return !weapon || weapon==='hoang-ha-weapon';
+  }
+
   function drawCourtShadow() {
     ellipse(ctx,'#6a849d55',4*swordsmanScale,1,13*swordsmanScale,4*swordsmanScale);
     ellipse(ctx,'#45586a55',0,1,8*swordsmanScale,3*swordsmanScale);
@@ -24,6 +29,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawDashGhosts() {
     if (reducedEffects.matches) return;
+    const wooden=holdsWoodenSword();
     for (const ghost of dashGhosts) {
       if (ghost.age>=ghost.life) continue;
       const alpha=1-ghost.age/ghost.life;
@@ -31,7 +37,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(ghost.x,ghost.y));
       ctx.globalAlpha=alpha*.23;
-      drawDashPose(ghost.direction,.53);
+      drawDashPose(ghost.direction,.53,wooden);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
       polygon(ctx,'#b4e6eb',[[-19,-3],[5,-4],[13,-2],[3,0],[-15,0],[-7,-2]]);
@@ -130,6 +136,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawAfterimages() {
     if (reducedEffects.matches) return;
+    const wooden=holdsWoodenSword();
     for (const image of afterimages) {
       if (image.age>=image.life) continue;
       const fade=(1-image.age/image.life)**1.3;
@@ -137,9 +144,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(image.x,image.y));
       ctx.globalAlpha=fade*.21;
-      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8);
+      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8,wooden);
       ctx.globalAlpha=fade*.12;
-      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3);
+      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3,wooden);
       ctx.restore();
     }
   }
@@ -157,18 +164,19 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawHero(walkLift=0) {
+    const wooden=holdsWoodenSword();
     ctx.save();
     ctx.translate(...project(hero.x,hero.y));
     shadow();
     ctx.globalAlpha*=opacity();
-    if (dash.active) drawDashPose(dash.direction,dash.age/dashDuration);
+    if (dash.active) drawDashPose(dash.direction,dash.age/dashDuration,wooden);
     else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
       const pose=attackFrame(technique);
       const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
       const recovery=pose===3 ? Math.round(2*(1-clamp((fight.age-technique.release)/(technique.end-technique.release),0,1))) : 0;
       if (axis.y<=0) drawDirectionalTrail(technique,axis);
-      drawAttackPose(fight.direction,technique.spriteRow,pose,Math.abs(axis.x)*(brace+recovery),axis.y*(brace+recovery));
+      drawAttackPose(fight.direction,technique.spriteRow,pose,Math.abs(axis.x)*(brace+recovery),axis.y*(brace+recovery),wooden);
       if (axis.y>0) drawDirectionalTrail(technique,axis);
       ctx.save();
       ctx.scale(swordsmanScale,swordsmanScale);
@@ -179,7 +187,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else {
       ctx.translate(0,-walkLift);
       ctx.scale(swordsmanScale,swordsmanScale);
-      drawWalkingHero(hero.direction,hero.stride);
+      drawWalkingHero(hero.direction,hero.stride,wooden);
     }
     ctx.restore();
   }

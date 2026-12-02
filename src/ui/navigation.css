@@ -146,6 +146,9 @@
 
 [data-hud-page="equipment"] .hud-shortcut-icon, #feature-icon[data-hud-page="equipment"] { background-position-x: 50% }
 [data-hud-page="cultivation"] .hud-shortcut-icon, #feature-icon[data-hud-page="cultivation"] { background-position-x: 100% }
+[data-hud-page="forge"] .hud-shortcut-icon, #feature-icon[data-hud-page="forge"] {
+  background: url("../../assets/ui/forge-shortcut.png") center 62% / 183% auto no-repeat;
+}
 
 .hud-dialog {
   position: fixed;
@@ -244,6 +247,8 @@
 .hud-sheet-stats dt, .hud-sheet-stats dd { margin: 0; overflow-wrap: anywhere }
 .hud-sheet-stats dt { color: var(--muted) }
 .hud-sheet-stats dd { color: var(--ink); font-weight: 650; text-align: end }
+.hud-stat-detail { color: var(--muted); font-size: .85em; font-weight: 450 }
+.hud-sheet-stats dt .hud-stat-detail { display: block }
 .hud-sheet-meter { display: grid; grid-template-columns: 1fr auto; gap: 5px; margin: 12px 0 }
 .hud-sheet-meter progress {
   grid-column: 1/-1;
@@ -259,7 +264,7 @@
 .hud-sheet-meter progress::-moz-progress-bar { background: linear-gradient(#a3e6ba, #4d9b72) }
 .hud-sheet-meter strong { grid-column: 2; grid-row: 1; color: #b8f9dc }
 
-@media (max-width: 1120px) {
+@media (max-width: 1790px) {
   .hud-shortcuts { bottom: calc(var(--inset) + var(--slot) + 54px) }
 }
 
@@ -287,6 +292,10 @@
   .hud-overlay:has(:is(.hud-target, .hud-encounter-notice):not([hidden])) { top: max(var(--inset), calc(var(--world-top) - 282px)) }
   .hud-navigator { position: relative; inset: auto; grid-area: 1 / 2; justify-self: end }
   .hud-shortcuts { top: calc(var(--input-top) + var(--shortcut-offset)); bottom: auto }
+}
+
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 365px) {
+  .game-shell { --shortcut-offset: 82px }
 }
 
 @media (pointer: fine) and (orientation: portrait) and (max-width: 480px) {

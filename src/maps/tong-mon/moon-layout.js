@@ -7,10 +7,9 @@ export const moonLandforms=[moonIslet,
 export const moonPavilion={type:'pavilion',x:moonAxis,y:523,width:474,style:'moon'};
 export const astrolabe={id:'astrolabe',type:'astrolabe',x:moonAxis+2,y:668,h:109,label:'Xem Thiên Nghi'};
 export const moonBasin={x:moonAxis,y:670,rx:227,ry:123,deckX:150,deckY:80};
-export const moonStairs=[{x:moonAxis,top:521,bottom:561,width:76,run:10,moon:true}];
+export const moonStairs=[];
 export const moonWalkways=[
   {x:moonAxis-41,y:525,w:82,h:91},
-  {x:moonAxis-52,y:525,w:104,h:52},
   {x:moonAxis-43,y:733,w:86,h:94},
   {x:2297,y:650,w:132,h:40},
   {x:2681,y:648,w:130,h:44}

@@ -1,6 +1,14 @@
 export const courtAxis=1700;
 export const greatGateY=1334;
-export const mainHallY=566;
+export const mainHallY=551;
+export const mainHallWidth=920;
+export const hallCliff={x:courtAxis-530,y:-175,w:1060,h:863};
+export const hallRidge={id:'thien-mon',x:courtAxis,y:269,rx:510,ry:298};
+export const skywalk={
+  y:594,width:44,
+  west:{x:2143,y:564,w:76,h:60},
+  east:{x:2274,y:564,w:80,h:60}
+};
 export const grounds={x:1170,y:480,w:1060,h:855};
 export const lowerCourt={x:1285,y:1130,w:830,h:205};
 export const mainCourt={x:1170,y:795,w:1060,h:350};
@@ -17,7 +25,7 @@ export const gardens=[
 ];
 export const galleries=[1363,1805].map(x=>({x,y:744,w:232,h:54}));
 export const bellArch={type:'bell-arch',x:courtAxis,y:738,width:173,style:'precinct'};
-export const hallFoundation={x:courtAxis-368,y:525,w:736,h:53};
+export const hallFoundation={x:courtAxis-mainHallWidth/2+3,y:515,w:mainHallWidth-6,h:40};
 export const bellFootings=[-72,33].map(dx=>({x:bellArch.x+dx-4,y:bellArch.y-13,w:47,h:16}));
 export const gatePavilions=[1387,2013].map(x=>({type:'pavilion',x,y:1243,width:134,style:'precinct'}));
 export const gardenTrees=[{x:1238,y:1048,seed:81648},
@@ -42,7 +50,7 @@ export const ritualBridgeRails=bridgesToRitual.flatMap(({x,y,w,h},i)=>{
 const palaceStairs={x:courtAxis,top:759,bottom:859,width:160,run:10};
 const sideStairs=[1305,2095].map(x=>({x,top:788,bottom:848,width:68,run:10}));
 const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:126,run:10};
-export const hallSteps={x:courtAxis,top:565,bottom:595,width:120,run:10};
+const hallSteps={x:courtAxis,top:mainHallY-103,bottom:mainHallY,width:208,run:8,painted:true};
 export const arenaStairs={x:ring.x,top:ring.y+ring.ry-8,bottom:ring.y+ring.ry+22,width:76,run:10};
 export const courtStairs=[
   palaceStairs,...sideStairs,entranceStairs,
@@ -68,7 +76,9 @@ export const courtWalls=[
   ...steppedWall(1285,2115,1130,29,[entranceStairs]),
   {x:1170,y:820,w:10,h:66},{x:1170,y:941,w:10,h:177},
   {x:2220,y:815,w:10,h:116},{x:2220,y:996,w:10,h:123},
-  {x:1194,y:501,w:10,h:260},{x:2196,y:501,w:10,h:62},{x:2196,y:624,w:10,h:160},
+  {x:1194,y:501,w:10,h:260},
+  {x:2196,y:501,w:10,h:skywalk.west.y-501},
+  {x:2196,y:skywalk.west.y+skywalk.west.h,w:10,h:160},
   {x:1290,y:1183,w:10,h:56},{x:2100,y:1193,w:10,h:99},
   {x:1290,y:1310,w:10,h:25}
 ];
@@ -79,8 +89,12 @@ export const plazaObstacles=[
   ...courtStairs.flatMap(({x,width,top,bottom})=>
     [x-width/2-10,x+width/2].map(left=>({x:left,y:top,w:10,h:bottom-top}))),
   ...bellFootings,
-  ...steppedWall(hallFoundation.x,hallFoundation.x+hallFoundation.w,hallFoundation.y,
-    hallFoundation.h,[hallSteps]),
+  ...steppedWall(hallFoundation.x,hallFoundation.x+hallFoundation.w,hallSteps.top,
+    hallFoundation.y+hallFoundation.h-hallSteps.top,[hallSteps]),
+  {x:upperCourt.x-30,y:0,w:upperCourt.w+60,h:hallSteps.top},
+  {x:hallCliff.x,y:hallSteps.top,w:hallFoundation.x-hallCliff.x,h:88},
+  {x:hallFoundation.x+hallFoundation.w,y:hallSteps.top,
+    w:hallCliff.x+hallCliff.w-hallFoundation.x-hallFoundation.w,h:91},
   ...braziers.map(({x,y})=>({x:x-9,y:y-5,w:18,h:7})),
   ...gardenTrees.map(({x,y})=>({x:x-18,y:y-11,w:36,h:21})),
   {x:ritualTablet.x-8,y:ritualTablet.y-5,w:16,h:6}

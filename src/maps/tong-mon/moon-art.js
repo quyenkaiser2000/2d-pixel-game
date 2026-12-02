@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {astrolabe,moonAxis,moonBasin,moonPavilion,moonWalkways} from './moon-layout.js';
+import {skywalk} from './plaza-layout.js';
 
 export const moonArtBounds={x:2206,y:420,w:700,h:675};
 
@@ -104,6 +105,11 @@ export function drawMoonGround(ctx) {
     pixel(ctx,px,py,3+random()*9,1,i%3?'#72a8b694':'#c8dfcf7d');
   }
   for(const walkway of moonWalkways) stoneWalk(ctx,walkway);
+  const {x:bx,y:by,w:bw,h:bh}=skywalk.east, foot=by+bh;
+  polygon(ctx,'#466d84',[[bx,by],[bx+19,by+6],[bx+19,foot+8],[bx+9,foot+19],[bx,foot+6]]);
+  detailLine(ctx,bx+3,foot+7,bx+12,foot+15,'#7193a3');
+  pixel(ctx,bx,by,bw,bh,'#a5c7cf');
+  for(let y=by+11;y<foot;y+=13) pixel(ctx,bx,y,bw,1,'#7fa5b2');
   ellipse(ctx,'#315974',x+3,y+8,deckX+3,deckY+5);
   ellipse(ctx,'#86abb8',x,y+3,deckX,deckY+2);
   curvedStone(ctx,x,y,deckX,deckY,4813);

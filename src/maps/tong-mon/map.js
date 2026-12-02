@@ -12,8 +12,8 @@ import {bridges, guides, herbs, mapHeight, mapWidth, runeLocations,
   signs, sites, spawn, stairAt, stairs, trainingLocations,tangShift,createLand} from './layout.js';
 import {createTerrainPainter,terrainNoise} from './terrain.js';
 import {drawBrazier,drawGallery,drawPlazaPillar,drawRitualRipples,drawRitualTablet,plazaPillars} from './plaza-art.js';
-import {braziers,courtAxis,galleries,gardens,gardenTrees,greatGateY,hitsArenaEdge,hitsPavilionBase,
-  inRitualWater,insideCourt,plazaObstacles,ring,ritual,ritualTablet,terraces} from './plaza-layout.js';
+import {braziers,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
+  inRitualWater,insideCourt,plazaObstacles,ring,ritual,ritualTablet,skywalk,terraces} from './plaza-layout.js';
 
 const treePalettes=[
   ['#1f4136','#30614b','#4c8255','#79a762'],['#1e493c','#336453','#4e896b','#78a77b'],
@@ -82,7 +82,7 @@ function spawnObjects(land,atlases) {
   for(const [x,y,biome,size] of [
     [1505,1965,0,1.14],[1858,1959,0,1.16],[1585,1925,0,1],[1820,1941,0,.91],
     [1266,1327,1,.93],[2134,1327,1,1.02],[1144,1083,1,.78],[2256,1083,1,.84],
-    [1169,733,1,1.03],[2222,756,1,.94],[1188,624,1,1.16],[2209,686,1,.95],
+    [1169,733,1,1.03],[2159,749,1,.94],[1188,624,1,1.16],[2209,686,1,.95],
     [1262,475,1,1.28],[1360,400,1,1.09],[1956,418,1,1.19],[2082,450,1,1.30],
     [1415,346,1,1.24],[1585,334,1,.94],[1795,314,1,1.17],[1969,360,1,.98],
     [621,793,2,1],[969,798,2,.96],[960,1010,2,.92],[624,1008,2,.94],
@@ -121,6 +121,20 @@ function spawnObjects(land,atlases) {
 }
 
 function drawGateBlock(ctx,gate) {
+  if(gate.id==='shortcut') {
+    const {x,y,w}=gate;
+    const top=y-w/2+4, bottom=y+w/2-4;
+    for(const end of [top,bottom]) {
+      pixel(ctx,x-6,end-3,12,6,'#546d7c');
+      pixel(ctx,x-4,end-14,8,13,'#778e98');
+      pixel(ctx,x-5,end-16,10,3,'#c9d5ce');
+    }
+    pixel(ctx,x-2,top-11,4,bottom-top+3,'#354a58');
+    pixel(ctx,x-2,top-10,1,bottom-top,'#a9bbc0');
+    pixel(ctx,x-4,y-12,8,8,'#927d51');
+    pixel(ctx,x-2,y-11,4,4,'#d4bd81');
+    return;
+  }
   ctx.save();
   ctx.translate(gate.x,gate.y);
   ctx.rotate(Math.atan2(gate.ty,gate.tx)+Math.PI/2);
@@ -135,16 +149,25 @@ function drawGateBlock(ctx,gate) {
 }
 
 export function createMap(ctx,atlases) {
-  const land=createLand(), painter=createTerrainPainter(land);
+  const cliffImage=atlases?.sectHallMountain;
+  const land=createLand(), painter=createTerrainPainter(land,cliffImage);
   const state={herbs:new Set()};
-  const objects=spawnObjects(land,atlases);
+  const objects=spawnObjects(land,atlases).filter(({type,x,y})=>{
+    if(type!=='rock' && type!=='tree') return true;
+    if(land.nearBridge(x,y)) return false;
+    if(cliffImage && y<546 && x>=hallCliff.x && x<=hallCliff.x+hallCliff.w) return false;
+    if(type==='tree' && x>2180 && x<=skywalk.west.x+skywalk.west.w && y<718 && y>skywalk.y) return false;
+    return !insideCourt(x,y,skywalk.west,31) && !insideCourt(x,y,skywalk.east,12);
+  });
+  const hall=objects.find(item=>item.style==='citadel');
+  const hallLeft=hall.x-hall.w/2, hallBottom=hall.y+hall.anchor;
   const training=createTrainingTargets(trainingLocations);
   const runes=createTrainingTargets(runeLocations);
   const sparring=createTrainingTargets([[ring.x-59,ring.y-12],[ring.x+59,ring.y-12],[ring.x,ring.y+37]]);
   for(const rune of runes) rune.type='rune';
   objects.push(...training,...runes,...sparring);
   objects.sort((a,b)=>a.y-b.y);
-  const walls=sites.filter(site=>site.type==='hall' || site.type==='tower');
+  const walls=sites.filter(site=>site.style!=='citadel' && (site.type==='hall' || site.type==='tower'));
   const [mountainStair]=stairs;
 
   function closed(gate) {
@@ -158,7 +181,7 @@ export function createMap(ctx,atlases) {
       const side=Math.abs(x-mountainStair.x)-mountainStair.width/2;
       if(side>=0 && side<10) return false;
     }
-    if(land.marginAt(x,y)<5 && !land.bridgeAt(x,y)) return false;
+    if(land.bridgeRailAt(x,y) || (land.marginAt(x,y)<5 && !land.bridgeAt(x,y))) return false;
     if(inRitualWater(x,y) || hitsArenaEdge(x,y) || hitsPavilionBase(x,y) ||
         plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
     if(gardens.some(({x:left,y:top,w,h})=>
@@ -235,8 +258,9 @@ export function createMap(ctx,atlases) {
       const inCourt=central*clamp((greatGateY-hero.y)/170,0,1)*clamp((hero.y-440)/180,0,1);
       const atMoon=clamp(1-Math.max(0,Math.abs(hero.x-moonIslet.x)-180)/165,0,1)*
         clamp((850-hero.y)/110,0,1)*clamp((hero.y-475)/180,0,1);
-      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23),
-        lookAhead:32+reveal*39+inCourt*24+atMoon*91};
+      const atHall=central*clamp((777-hero.y)/130,0,1);
+      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40),
+        lookAhead:32+reveal*39+inCourt*24+atMoon*91+atHall*182};
     }
     const opening=framing(), initialW=viewWidth/opening.zoom, initialH=viewHeight/opening.zoom;
     const camera={x:clamp(hero.x-initialW/2,0,mapWidth-initialW),
@@ -275,6 +299,10 @@ export function createMap(ctx,atlases) {
       ctx.scale(camera.zoom,camera.zoom);
       ctx.translate(-cx,-cy);
       painter.drawGround(ctx,cx,cy,width,height);
+      // The main stairs are part of the hall sprite and sit behind the actor.
+      if(cx<hallLeft+hall.w && cx+width>hallLeft && cy<hallBottom && cy+height>hallBottom-hall.h) {
+        ctx.drawImage(hall.image,hallLeft,hallBottom-hall.h,hall.w,hall.h);
+      }
       if(!effects.reducedEffects.matches && Math.abs(hero.x-ritual.x)<width/2+ritual.rx &&
           Math.abs(hero.y-ritual.y)<height/2+ritual.ry+90) drawRitualRipples(ctx,time);
       for(const item of objects) {
@@ -298,6 +326,7 @@ export function createMap(ctx,atlases) {
       actor.drawDashGhosts();
       let heroDrawn=false;
       for(const item of objects) {
+        if(item===hall) continue;
         if(!heroDrawn && item.y>hero.y) {actor.drawAfterimages();actor.drawHero(lift);heroDrawn=true;}
         const margin=Math.max(80,(item.w ?? item.bounds?.w ?? 0)/2);
         if(item.x<cx-margin || item.x>cx+width+margin || item.y<cy-14 ||

@@ -1,7 +1,7 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {bellFootings, bridgesToRitual, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
-  gardens, gardenTrees, gatePavilions, hallFoundation, hallSteps, inRitualWater, lowerCourt, mainCourt,
-  ring, ritual, ritualBridgeRails, upperCourt} from './plaza-layout.js';
+  gardens, gardenTrees, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt,
+  ring, ritual, ritualBridgeRails, skywalk, upperCourt} from './plaza-layout.js';
 
 const pale=['#b9bdba','#bec3bd','#c4c7bd','#b4b9b7','#c9cabf'];
 const slate=['#969fa3','#a0a9a9','#9da5a5','#a4abac','#a5aca9'];
@@ -50,6 +50,17 @@ function landing(ctx,{x,y,w,h}) {
   flags(ctx,x,y,w,h,pale,x+y*19,14);
   frame(ctx,x,y,w,h,'#858d8d');
   pixel(ctx,x+2,y+2,w-4,1,'#e0dcc7');
+}
+
+function skywalkTerrace(ctx) {
+  const {x,y,w,h}=skywalk.west, edge=x+w, foot=y+h;
+  const wall=upperCourt.x+upperCourt.w;
+  polygon(ctx,'#69777b',[[wall,y],[edge,y],[edge,foot+9],[edge-5,foot+22],[wall,foot+17]]);
+  polygon(ctx,'#53656a',[[wall,foot+1],[edge,foot+1],[edge,foot+9],[edge-5,foot+22],[wall,foot+17]]);
+  for(let i=8;i<20;i+=5) detailLine(ctx,wall,foot+i,edge-4,foot+i+3,'#76868a');
+  flags(ctx,wall,y,edge-wall,h,slate,y*19,14);
+  pixel(ctx,wall,y,edge-wall,2,'#b7c3ba');
+  pixel(ctx,wall,foot-2,edge-wall,2,'#b7c3ba');
 }
 
 function base(ctx,{x,y,w,h},palette) {
@@ -338,13 +349,9 @@ export function drawPlaza(ctx) {
   avenue(ctx,courtAxis-80,795,160,335,pale);
   avenue(ctx,courtAxis-80,555,160,248);
   foundation(ctx,hallFoundation);
-  const front=hallFoundation.y+hallFoundation.h;
-  for(const x of [hallFoundation.x+7,courtAxis+hallSteps.width/2+9]) {
-    const extent=hallFoundation.w/2-hallSteps.width/2-17;
-    flags(ctx,x,front-13,extent,11,['#8e9ba0','#a4afab','#98a6a6'],x+737,9);
-    pixel(ctx,x,front-14,extent,1,'#c8d1c7');
-  }
-  landing(ctx,{x:courtAxis-hallSteps.width/2-10,y:589,w:hallSteps.width+20,h:26});
+  polygon(ctx,'#6b7b80',[[courtAxis-95,546],[courtAxis+95,546],[courtAxis+81,573],[courtAxis-81,573]]);
+  polygon(ctx,'#b3b9ad',[[courtAxis-92,546],[courtAxis+92,546],[courtAxis+78,570],[courtAxis-78,570]]);
+  for(const [y,w] of [[553,88],[563,83],[570,78]]) detailLine(ctx,courtAxis-w,y,courtAxis+w,y,'#7e8d8b');
   for(const x of [1305,2095]) {
     landing(ctx,{x:x-34,y:728,w:68,h:75});
     landing(ctx,{x:x-35,y:841,w:70,h:33});
@@ -364,6 +371,7 @@ export function drawPlaza(ctx) {
   }
   for(const wall of courtWalls) revetment(ctx,wall);
   for(const rail of courtRails) stoneRail(ctx,rail);
+  skywalkTerrace(ctx);
   ritualCourt(ctx);
   arena(ctx);
 }

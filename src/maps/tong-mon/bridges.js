@@ -26,7 +26,7 @@ export function buildBridge(definition) {
   const xs=stations.map(({x})=>x), ys=stations.map(({y})=>y), reach=width/2+44;
   const bounds={left:Math.min(...xs)-reach,right:Math.max(...xs)+reach,
     top:Math.min(...ys)-reach,bottom:Math.max(...ys)+reach+51};
-  return {...definition,length,along,stations,sections,bounds,docks:[stations[0],stations.at(-1)]};
+  return {...definition,length,along,stations,sections,bounds};
 }
 
 export function bridgeOffset({x,y,tx,ty},lateral=0,along=0,drop=0) {
@@ -34,19 +34,40 @@ export function bridgeOffset({x,y,tx,ty},lateral=0,along=0,drop=0) {
 }
 
 export function bridgeDistance(bridge,x,y) {
-  let nearest=Infinity, position=0;
+  let nearest=Infinity, position=0, lateral=0;
   for(const {ax,ay,dx,dy,len,end} of bridge.sections) {
     const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(len*len)));
     const square=(x-ax-dx*t)**2+(y-ay-dy*t)**2;
-    if(square<nearest) {nearest=square;position=end-len+len*t;}
+    if(square<nearest) {
+      nearest=square;
+      position=end-len+len*t;
+      lateral=(dx*(y-ay)-dy*(x-ax))/len;
+    }
   }
-  return {side:Math.sqrt(nearest),position};
+  return {side:Math.sqrt(nearest),position,lateral};
 }
 
-export function dockMargin(dock,width,x,y) {
-  const dx=x-dock.x,dy=y-dock.y;
-  return Math.min(19-Math.abs(dx*dock.tx+dy*dock.ty),
-    width/2+8-Math.abs(-dx*dock.ty+dy*dock.tx));
+export function fitBridgeToBanks(bridge,marginAt) {
+  const {along,length,width}=bridge;
+  const half=width/2, edge=half-3;
+  const sampleCount=Math.ceil(length/3);
+  const stations=Array.from({length:sampleCount+1},(_,i)=>length*i/sampleCount);
+  const rails=[-edge,edge].map(lateral=>{
+    const grounded=stations.map(distance=>marginAt(...bridgeOffset(along(distance),lateral))>=7);
+    const firstGap=grounded.indexOf(false), lastGap=grounded.lastIndexOf(false);
+    const first=stations[Math.max(0,firstGap-1)];
+    const last=stations[Math.min(sampleCount,lastGap+1)];
+    return firstGap===-1?{lateral,first:0,last:0}:{lateral,first,last};
+  });
+  const spans=rails.filter(({first,last})=>last>first);
+  const start=spans.length?Math.min(...spans.map(({first})=>first)):length/2;
+  const end=spans.length?Math.max(...spans.map(({last})=>last)):length/2;
+  return {...bridge,rails,start,end};
+}
+
+export function onBridgeRail(bridge,{position,lateral}) {
+  return bridge.rails.some(rail=>rail.last>rail.first && position>=rail.first && position<=rail.last &&
+    Math.abs(rail.lateral-lateral)<=4);
 }
 
 export function atBridgeGate(bridge,fraction) {

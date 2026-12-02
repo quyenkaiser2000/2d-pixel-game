@@ -1,11 +1,11 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {bridges,herbBeds,mapHeight,mapWidth,roads,segments,stairs,tangShift} from './layout.js';
+import {herbBeds,mapHeight,mapWidth,roads,segments,stairs,tangShift} from './layout.js';
 import {drawHerb} from './art.js';
-import {drawIslandBridge} from './bridge-art.js';
+import {drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
-import {grounds} from './plaza-layout.js';
+import {grounds,hallCliff} from './plaza-layout.js';
 
 const tileSize=256;
 const groundColors=[
@@ -347,7 +347,7 @@ const landmarks=[
   })
 ];
 
-export function createTerrainPainter(land) {
+export function createTerrainPainter(land,cliffImage) {
   const cache=new Map();
   const plaza={x:grounds.x-24,y:grounds.y-25,w:grounds.w+48,h:grounds.h+68};
   let plazaArt,moonArt;
@@ -361,11 +361,19 @@ export function createTerrainPainter(land) {
     const left=cx*tileSize,top=cy*tileSize;
     const w=Math.min(tileSize,mapWidth-left),h=Math.min(tileSize,mapHeight-top);
     const art=canvas(w,h),ctx=art.getContext('2d');
+    const crossings=land.crossings.filter(({bounds})=>bounds.left<left+w && bounds.right>left &&
+      bounds.top<top+h && bounds.bottom>top);
     art.dataset.map='tong-mon';
     makeBase(ctx,land,left,top,w,h);
     ctx.translate(-left,-top);
     scarring(ctx,left,top,w,h,land);
     drawRoads(ctx,left,top,w,h);
+    const {x:cliffX,y:cliffY,w:cliffW,h:cliffH}=hallCliff;
+    if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW && left+w>cliffX) {
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(cliffImage,cliffX,cliffY,cliffW,cliffH);
+    }
+    for(const bridge of crossings) drawBridgeStructure(ctx,bridge);
     if(plaza.x<left+w && plaza.x+plaza.w>left && plaza.y<top+h && plaza.y+plaza.h>top) {
       if(!plazaArt) {
         plazaArt=canvas(plaza.w,plaza.h);
@@ -389,17 +397,13 @@ export function createTerrainPainter(land) {
       if(item.x<left+w && item.x+item.w>left && item.y<top+h && item.y+item.h>top) item.draw(ctx);
     }
     for(const stair of stairs) {
+      if(stair.painted) continue;
       const reach=stair.width/2+15;
       if(stair.x+reach>left && stair.x-reach<left+w && stair.bottom+13>top && stair.top<top+h) {
         drawStaircase(ctx,stair);
       }
     }
-    for(const bridge of bridges) {
-      const bounds=bridge.bounds;
-      if(bounds.left<left+w && bounds.right>left && bounds.top<top+h && bounds.bottom>top) {
-        drawIslandBridge(ctx,bridge);
-      }
-    }
+    for(const bridge of crossings) drawIslandBridge(ctx,bridge);
     cache.set(key,art);
     if(cache.size>30) cache.delete(cache.keys().next().value);
     return art;

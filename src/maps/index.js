@@ -8,6 +8,8 @@ export const maps = new Map([
       sectGates:new URL('../../assets/maps/tong-mon/son-mon.png',import.meta.url).href,
       moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.png',import.meta.url).href,
       sectPrecinct:new URL('../../assets/maps/tong-mon/dien-thien-mon.png',import.meta.url).href,
+      sectHall:new URL('../../assets/maps/tong-mon/thien-mon-chinh-dien.png',import.meta.url).href,
+      sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.png',import.meta.url).href,
       sectPeaks:new URL('../../assets/maps/tong-mon/cac-phong.png',import.meta.url).href,
       sectGuides:new URL('../../assets/maps/tong-mon/de-tu.png',import.meta.url).href,
       swordHall:new URL('../../assets/maps/khe-truc/hall.png',import.meta.url).href

@@ -191,7 +191,7 @@ function paintedBuilding(item,image,cut) {
   if(item.name) {
     const scale=item.style==='citadel'?1.55:w/200;
     const fraction=item.type==='gate'?(item.style==='small'?.37:.47):
-      item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.57:.54;
+      item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
     ctx.translate(w/2,h*fraction);
     ctx.scale(scale*.88,scale*.88);
     nameBoard(ctx,item.name,0,architecture[item.style]?.gold ?? '#d0b18a');
@@ -200,6 +200,10 @@ function paintedBuilding(item,image,cut) {
 }
 
 export function buildingSprite(item,atlases={}) {
+  if(item.style==='citadel' && atlases.sectHall) {
+    const image=atlases.sectHall;
+    return paintedBuilding(item,image,[0,0,image.naturalWidth,image.naturalHeight]);
+  }
   if(item.style==='moon' && atlases.moonPavilion) {
     const {naturalWidth,naturalHeight}=atlases.moonPavilion;
     return paintedBuilding(item,atlases.moonPavilion,[0,0,naturalWidth,naturalHeight]);

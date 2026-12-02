@@ -1,6 +1,7 @@
-import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,mainHallY,terraces} from './plaza-layout.js';
+import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
+  hallRidge,mainHallWidth,mainHallY,skywalk,terraces} from './plaza-layout.js';
 
-import {bridgeDistance,buildBridge,dockMargin} from './bridges.js';
+import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonLandforms,moonPavilion,moonStairs} from './moon-layout.js';
 
 export const mapWidth=4210;
@@ -18,16 +19,25 @@ export const peaks=[
 
 const mountainStair={x:1700,top:1358,bottom:1934,width:88,run:16,worn:true};
 export const climb=[[mountainStair.x,mountainStair.bottom],[mountainStair.x,mountainStair.top]];
+const {west,east,y:crossingY,width:crossingWidth}=skywalk;
+const skywalkStart=west.x+20,skywalkEnd=east.x+east.w-20;
 export const bridges=[
-  {id:'west',label:'Cầu Vấn Kiếm',points:[[1012,916],[1195,913]],bend:[[1078,941],[1132,916]],width:48},
-  {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46},
-  {id:'west-loop',label:'Cầu Dược Cốc',points:[[760,1060],[760,1290]],bend:[[716,1133],[717,1221]],width:42},
+  {id:'west',label:'Cầu Vấn Kiếm',points:[[1012,916],[1195,913]],bend:[[1078,941],[1132,916]],width:48,
+    entries:['trail','court']},
+  {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46,
+    entries:['trail','court']},
+  {id:'west-loop',label:'Cầu Dược Cốc',points:[[760,1060],[760,1290]],bend:[[716,1133],[717,1221]],width:42,
+    entries:['trail','trail']},
   {id:'library',label:'Cầu Nguyệt Đài',points:[[2208,963],[2432,805]],
-    bend:[[2321,963],[2336,861]],width:46,flush:true},
-  {id:'moon-link',label:'Cầu Tàng Vân',points:[[2790,627],[3008,702]],bend:[[2882,604],[2926,699]],width:48},
-  {id:'shortcut',label:'Hành lang Thiên Vân',points:[[2186,589],[2298,596]],bend:[[2225,574],[2261,585]],width:42},
-  {id:'eastern',label:'Cầu Trấn Uyên',points:[[2098,1163],[2590,1130]],bend:[[2244,1160],[2438,1200]],width:52},
-  {id:'east-loop',label:'Cầu Vân Uyên',points:[[2674+tangShift,790],[2726,1089]],bend:[[3490,975],[3032,1016]],width:44}
+    bend:[[2321,963],[2336,861]],width:46,entries:['court','moon']},
+  {id:'moon-link',label:'Cầu Tàng Vân',points:[[2790,627],[3008,702]],bend:[[2882,604],[2926,699]],width:48,
+    entries:['moon','trail']},
+  {id:'shortcut',label:'Hành lang Thiên Vân',points:[[skywalkStart,crossingY],[skywalkEnd,crossingY]],
+    bend:[[west.x+west.w,crossingY],[east.x,crossingY]],width:crossingWidth,entries:['court','moon']},
+  {id:'eastern',label:'Cầu Trấn Uyên',points:[[2098,1163],[2590,1130]],bend:[[2244,1160],[2438,1200]],width:52,
+    entries:['court','trail']},
+  {id:'east-loop',label:'Cầu Vân Uyên',points:[[2674+tangShift,790],[2726,1089]],bend:[[3490,975],[3032,1016]],width:44,
+    entries:['trail','trail']}
 ].map(buildBridge);
 
 export const roads=[
@@ -35,7 +45,6 @@ export const roads=[
   {points:[[1475,886],[1241,912],[1170,912]],width:26,stone:true},
   {points:[[1530,1217],[1360,1255],[1302,1260]],width:29,stone:true},
   {points:[[2122,961],[2221,963]],width:24,stone:true},
-  {points:[[1955,543],[2113,569],[2203,590]],width:25,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
   {points:[[1012,916],[931,929],[790,901],[760,1070]],width:34},
   {points:[[790,901],[648,867],[540,801]],width:22},
@@ -60,7 +69,7 @@ export function stairAt(x,y) {
 export const sites=[
   {type:'gate',x:1700,y:1940,width:144,style:'small',name:'Sơn Môn'},
   {type:'gate',x:courtAxis,y:greatGateY,width:325,style:'great',name:'Tông Môn'},
-  {type:'hall',x:courtAxis,y:mainHallY,width:720,style:'citadel',name:'Thiên Môn Điện'},
+  {type:'hall',x:courtAxis,y:mainHallY,width:mainHallWidth,style:'citadel',name:'Thiên Môn Điện'},
   ...gatePavilions,
   bellArch,
   moonPavilion,
@@ -110,6 +119,7 @@ const ridgePockets=[
   {id:'foothills',x:1730,y:1550,rx:146,ry:215},
   {id:'thien-mon',x:1530,y:490,rx:255,ry:214},
   {id:'thien-mon',x:1840,y:422,rx:260,ry:204},
+  hallRidge,
   {id:'thien-mon',x:2019,y:595,rx:174,ry:187},
   {id:'thien-mon',x:1700,y:1302,rx:225,ry:143},
   {id:'thien-mon',x:1274,y:1210,rx:106,ry:70},
@@ -139,8 +149,8 @@ const bands=[...roads,{points:climb,width:60}].map(({points,width})=>{
   return {width,sections:segments(points),left:Math.min(...xs)-reach,right:Math.max(...xs)+reach,
     top:Math.min(...ys)-reach,bottom:Math.max(...ys)+reach};
 });
-const mooringPoints=bridges.filter(bridge=>!bridge.flush)
-  .flatMap(bridge=>bridge.docks.map(dock=>({dock,width:bridge.width})));
+const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
+  {bounds:west,biome:1},{bounds:east,biome:6}];
 
 function mountainDistance(x,y,form) {
   const {x:cx,y:cy,rx,ry}=form;
@@ -155,7 +165,6 @@ export function createLand() {
   const margins=new Int16Array(columns*rows), biomes=new Uint8Array(margins.length);
   const forms=[foothills,...peaks,...ridgePockets,...moonLandforms.map(form=>({...form,id:'moon'}))];
   const indices=new Map([foothills,...peaks,{id:'moon'}].map((peak,i)=>[peak.id,i]));
-  const docksByRow=Array.from({length:rows},(_,row)=>mooringPoints.filter(({dock})=>Math.abs(dock.y-row*step)<58));
   for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
     const x=col*step,y=row*step;
     let margin=-80, biome=0;
@@ -163,23 +172,18 @@ export function createLand() {
       const distance=mountainDistance(x,y,form);
       if (distance>margin) {margin=distance;biome=indices.get(form.id);}
     }
-    for(const {x:left,y:top,w,h} of terraces) {
+    for(const {bounds:{x:left,y:top,w,h},biome:surface,rough} of stoneGround) {
       const dx=Math.max(left-x,x-left-w), dy=Math.max(top-y,y-top-h);
       if(dx>22 || dy>22) continue;
       const outside=Math.hypot(Math.max(0,dx),Math.max(0,dy));
-      const roughness=Math.sin(x*.09+y*.074)*4+Math.sin(x*.16-y*.13)*2;
-      const distance=12+roughness-outside-Math.min(Math.max(dx,dy),0);
-      if(distance>margin) {margin=distance;biome=1;}
+      const rim=rough?12+Math.sin(x*.09+y*.074)*4+Math.sin(x*.16-y*.13)*2:2;
+      const distance=rim-outside-Math.min(Math.max(dx,dy),0);
+      if(distance>margin) {margin=distance;biome=surface;}
     }
     for (const band of bands) {
       if (x<band.left || x>band.right || y<band.top || y>band.bottom) continue;
       const edge=band.width+10-distanceToPath(x,y,band.sections);
       if (edge>margin) margin=edge;
-    }
-    for(const {dock,width} of docksByRow[row]) {
-      if(Math.abs(x-dock.x)>62) continue;
-      const distance=dockMargin(dock,width,x,y);
-      if(distance>margin) margin=distance;
     }
     const index=row*columns+col;
     margins[index]=Math.round(margin);
@@ -197,14 +201,21 @@ export function createLand() {
     const far=margins[i+columns]*(1-xBlend)+margins[i+columns+1]*xBlend;
     return near*(1-yBlend)+far*yBlend;
   }
+  const crossings=bridges.map(bridge=>fitBridgeToBanks(bridge,marginAt));
+  function bridgeAt(x,y,match) {
+    return crossings.find(bridge=>{
+      const {left,right,top,bottom}=bridge.bounds;
+      return x>=left && x<=right && y>=top && y<=bottom && match(bridge,bridgeDistance(bridge,x,y));
+    });
+  }
   return {
     marginAt,
+    crossings,
     biomeAt:(x,y)=>biomes[indexAt(x,y)],
     onRoad:(x,y)=>bands.some(band=>distanceToPath(x,y,band.sections)<band.width+9),
-    bridgeAt:(x,y)=>bridges.find(bridge=>{
-      const {left,right,top,bottom}=bridge.bounds;
-      return x>=left && x<=right && y>=top && y<=bottom && bridgeDistance(bridge,x,y).side<bridge.width/2-6;
-    })
+    bridgeAt:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2-7),
+    bridgeRailAt:(x,y)=>bridgeAt(x,y,(bridge,contact)=>onBridgeRail(bridge,contact)),
+    nearBridge:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2+16)
   };
 }
 

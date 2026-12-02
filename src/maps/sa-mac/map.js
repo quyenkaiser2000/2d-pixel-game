@@ -1,0 +1,214 @@
+import {canvas,clamp,ellipse,pixel,polygon,randomFrom,viewWidth,viewHeight} from '../../engine/pixels.js';
+import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
+import {canWalk,deadwoods,desertZone,gate,inOasis,mapHeight,mapWidth,markers,oasis,rockArches,spawn,towers,walls} from './layout.js';
+import {createGround,terrainNoise} from './terrain.js';
+
+function scenery({x,y,w,kind,flip=false,h},assets) {
+  const image=assets[kind];
+  return {x,y,w,h:h??w*image.naturalHeight/image.naturalWidth,kind,flip,image};
+}
+
+function drawSprite(ctx,item) {
+  ctx.save();
+  ctx.translate(item.x,item.y);
+  if(item.flip) ctx.scale(-1,1);
+  ctx.drawImage(item.image,-item.w/2,-item.h,item.w,item.h);
+  ctx.restore();
+}
+
+function shadowSprites(assets) {
+  return Object.fromEntries(Object.entries(assets).filter(([kind])=>kind!=='oasis').map(([kind,image])=>{
+    const width=256,height=Math.max(1,Math.round(width*image.naturalHeight/image.naturalWidth));
+    const mask=canvas(width,height), ctx=mask.getContext('2d');
+    ctx.drawImage(image,0,0,width,height);
+    ctx.globalCompositeOperation='source-in';
+    ctx.fillStyle='#574036';
+    ctx.fillRect(0,0,width,height);
+    return [kind,mask];
+  }));
+}
+
+function drawShadow(ctx,item,image) {
+  ctx.save();
+  ctx.translate(item.x+4,item.y-6);
+  ctx.transform(item.flip?-1:1,0,-.76,-.23,0,0);
+  ctx.globalAlpha=.29;
+  ctx.drawImage(image,-item.w/2,-item.h,item.w,item.h);
+  ctx.restore();
+}
+
+function drawSign(ctx,x,y) {
+  ellipse(ctx,'#6d513447',x+5,y,12,3);
+  pixel(ctx,x-2,y-24,4,25,'#76533b');
+  pixel(ctx,x-16,y-24,32,13,'#5e3e2b');
+  pixel(ctx,x-15,y-23,30,11,'#b18353');
+  pixel(ctx,x-14,y-22,27,1,'#dcb680');
+  polygon(ctx,'#efe0a7',[[x-6,y-18],[x+4,y-18],[x+4,y-20],[x+9,y-16],[x+4,y-13],[x+4,y-15],[x-6,y-15]]);
+}
+
+function drawStele(ctx,x,y) {
+  ellipse(ctx,'#6d513456',x+4,y,20,4);
+  polygon(ctx,'#776351',[[x-13,y],[x-11,y-23],[x-7,y-29],[x+8,y-29],[x+11,y-24],[x+12,y]]);
+  polygon(ctx,'#c3a077',[[x-11,y-1],[x-9,y-24],[x-5,y-27],[x+7,y-27],[x+8,y-23],[x+9,y-1]]);
+  for(let i=0;i<4;i++) pixel(ctx,x-6,y-21+i*4,11-i%2*3,1,'#736d55');
+  pixel(ctx,x-12,y-4,24,4,'#a58767');
+  pixel(ctx,x-12,y-4,24,1,'#deba8a');
+}
+
+function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactButton}) {
+  const explored=new Set();
+  let nearby,speech='',speechTime=0;
+  function update(dt) {
+    speechTime=Math.max(0,speechTime-dt);
+    let closest=40;
+    nearby=undefined;
+    for(const marker of markers) {
+      const distance=Math.hypot(hero.x-marker.x,hero.y-marker.y);
+      if(distance>=closest) continue;
+      nearby=marker;
+      closest=distance;
+    }
+    const zone=desertZone(hero.x,hero.y);
+    const objective=explored.size===3?'Đã khảo sát Xích Phong':'Khảo sát Thanh Tuyền, cổng cổ và đài đá · '+explored.size+'/3';
+    if(journeyZone.textContent!==zone) journeyZone.textContent=zone;
+    if(journeyObjective.textContent!==objective) journeyObjective.textContent=objective;
+    if(journeySpeech.textContent!==speech) journeySpeech.textContent=speech;
+    journeySpeech.hidden=speechTime===0;
+    interactButton.hidden=!nearby;
+    if(nearby) {
+      const label='E · '+nearby.label;
+      if(interactButton.textContent!==label) interactButton.textContent=label;
+    }
+  }
+  return {
+    update,
+    interact() {
+      if(!nearby) return;
+      if(nearby.id!=='trail') explored.add(nearby.id);
+      speech=nearby.text;
+      speechTime=6.4;
+      update(0);
+    }
+  };
+}
+
+export function createMap(ctx,atlases) {
+  const assets={wall:atlases.desertWall,tower:atlases.desertTowers,gate:atlases.desertGate,
+    oasis:atlases.desertOasis,rockArch:atlases.desertRockArch,deadwood:atlases.desertDeadwood};
+  const landscape=[...walls,...towers,...rockArches,...deadwoods].map(item=>scenery(item,assets));
+  const arch=scenery({...gate,kind:'gate'},assets);
+  const water=scenery({...oasis,kind:'oasis'},assets);
+  const base=createGround(), background=base.getContext('2d');
+  base.dataset.map='sa-mac';
+  const shadows=shadowSprites(assets);
+  for(const item of [...landscape,arch]) drawShadow(background,item,shadows[item.kind]);
+  const trainingPosts=createTrainingTargets([[684,205],[798,182],[905,211]]);
+  const objects=[...landscape,arch,...markers.map(item=>({...item,kind:'marker'})),
+    ...trainingPosts.map(item=>Object.assign(item,{kind:'target'}))].sort((a,b)=>a.y-b.y);
+  const random=randomFrom(7183);
+  const breeze=Array.from({length:25},()=>({x:random()*mapWidth,y:random()*mapHeight,
+    speed:12+random()*16,size:4+random()*17,phase:random()*12}));
+  const waterGlints=Array.from({length:28},()=>({x:oasis.x+(random()-.5)*oasis.w*.68,
+    y:oasis.y-oasis.h*(.13+random()*.35),phase:random()*12})).filter(({x,y})=>inOasis(x,y));
+
+  function createRenderer({hero,feet},actor,effects) {
+    const zoom=.92,width=viewWidth/zoom,height=viewHeight/zoom;
+    const cameraTop=()=>{
+      const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-550)/220),0,1);
+      return clamp(hero.y-height/2-42-78*nearGate,0,mapHeight-height);
+    };
+    let cx=clamp(hero.x-width/2,0,mapWidth-width);
+    let cy=cameraTop();
+    return (dt,time)=>{
+      const ease=-Math.expm1(-6*dt);
+      cx+=(clamp(hero.x-width/2,0,mapWidth-width)-cx)*ease;
+      cy+=(cameraTop()-cy)*ease;
+      const density=ctx.canvas.width/viewWidth*zoom;
+      const {impact}=effects;
+      const shake=!effects.reducedEffects.matches && impact.age<impact.life?
+        Math.sin(impact.age*46)*impact.force*(1-impact.age/impact.life)**2:0;
+      const left=clamp(Math.round((cx+shake)*density)/density,0,mapWidth-width);
+      const top=clamp(Math.round((cy+shake*.45)*density)/density,0,mapHeight-height);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.scale(zoom,zoom);
+      ctx.translate(-left,-top);
+      ctx.drawImage(base,left,top,width,height,left,top,width,height);
+      if(oasis.x+oasis.w/2>left && oasis.x-oasis.w/2<left+width &&
+        oasis.y>top && oasis.y-oasis.h<top+height) {
+        drawSprite(ctx,water);
+        if(!effects.reducedEffects.matches) for(const glint of waterGlints) {
+          ctx.globalAlpha=.28*Math.max(0,Math.sin(time*1.3+glint.phase))**3;
+          pixel(ctx,glint.x,glint.y,5+glint.phase*.5,1,'#e4fff1');
+        }
+        ctx.globalAlpha=1;
+      }
+
+      for(const foot of feet) {
+        foot.age+=dt;
+        if(foot.age>5) continue;
+        ctx.globalAlpha=(1-foot.age/5)*.48;
+        ellipse(ctx,'#8d6041',foot.x,foot.y,2.9,1.4);
+      }
+      ctx.globalAlpha=1;
+      effects.drawExposedGround(left,top,width,height);
+      for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
+      effects.drawWaterRipples();
+      actor.drawDashGhosts();
+
+      let drawn=false;
+      for(const item of objects) {
+        if(!drawn && item.y>hero.y) {
+          actor.drawAfterimages();
+          actor.drawHero();
+          drawn=true;
+        }
+        if(item.x+(item.w??34)/2<left || item.x-(item.w??34)/2>left+width ||
+          item.y+10<top || item.y-(item.h??40)>top+height) continue;
+        if(item.kind==='marker') {
+          if(item.id==='trail') drawSign(ctx,item.x,item.y);
+          else drawStele(ctx,item.x,item.y);
+        } else if(item.kind==='target') drawTarget(ctx,item);
+        else {
+          const overlaps=hero.y<item.y && hero.y>item.y-item.h*.88 && Math.abs(hero.x-item.x)<item.w*.4;
+          ctx.globalAlpha=overlaps?.58:1;
+          drawSprite(ctx,item);
+          ctx.globalAlpha=1;
+        }
+      }
+      if(!drawn) {
+        actor.drawAfterimages();
+        actor.drawHero();
+      }
+
+      if(!effects.reducedEffects.matches) for(const gust of breeze) {
+        const x=(gust.x+time*gust.speed)%mapWidth,y=gust.y+Math.sin(time*.5+gust.phase)*14;
+        if(x<left || x>left+width || y<top || y>top+height || !canWalk(x,y)) continue;
+        const alpha=(1+Math.sin(time*1.7+gust.phase))*.12;
+        ctx.globalAlpha=alpha;
+        pixel(ctx,x,y,gust.size,1,'#fff1bf');
+        pixel(ctx,x-9,y+3,gust.size*.61,1,'#f5d39a');
+      }
+      ctx.globalAlpha=1;
+      effects.drawCombatMotes();
+      effects.drawPowder();
+      ctx.restore();
+    };
+  }
+
+  return {
+    title:'Xích Phong Sa Mạc',mapWidth,mapHeight,spawn,objects,trainingPosts,canWalk,terrainNoise,
+    leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
+    createActivities:({hero},hud)=>activities(hero,hud),
+    environment:{
+      palette:{
+        cloudLight:['#e8bc7c','#ffdc9c'],cloudShadow:'#8c6046',cloudMid:'#c89863',
+        traceDark:'#b58556',traceMid:'#d3a46f',traceLight:'#f4cd95',traceGrain:'#c6925c',
+        dustShadow:'#a67a51',dustLight:'#e7bf83'
+      },
+      showsGroundTrace:canWalk,showsWindTrace:canWalk,emitsWindDust:canWalk,
+      rippleOrigin:(x,y)=>inOasis(x,y)?{x,y}:undefined,showsRipple:inOasis
+    }
+  };
+}

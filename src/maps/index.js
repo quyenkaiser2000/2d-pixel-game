@@ -3,6 +3,7 @@ export const defaultMap = 'tong-mon';
 export const maps = new Map([
   ['tong-mon', {
     name:'Tông Môn',
+    highRes:true,
     load:()=>import('./tong-mon/map.js'),
     assets:{
       sectGates:new URL('../../assets/maps/tong-mon/son-mon.png',import.meta.url).href,
@@ -14,6 +15,19 @@ export const maps = new Map([
       sectGuides:new URL('../../assets/maps/tong-mon/de-tu.png',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.png',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.png',import.meta.url).href
+    }
+  }],
+  ['sa-mac',{
+    name:'Xích Phong Sa Mạc',
+    highRes:true,
+    load:()=>import('./sa-mac/map.js'),
+    assets:{
+      desertTowers:new URL('../../assets/maps/sa-mac/thach-tru.png',import.meta.url).href,
+      desertWall:new URL('../../assets/maps/sa-mac/vach-da.png',import.meta.url).href,
+      desertGate:new URL('../../assets/maps/sa-mac/cong-co.png',import.meta.url).href,
+      desertOasis:new URL('../../assets/maps/sa-mac/oc-dao.png',import.meta.url).href,
+      desertRockArch:new URL('../../assets/maps/sa-mac/vom-da.png',import.meta.url).href,
+      desertDeadwood:new URL('../../assets/maps/sa-mac/cay-kho.png',import.meta.url).href
     }
   }],
   ['rung-tuyet', {

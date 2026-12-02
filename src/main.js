@@ -38,7 +38,7 @@ let slowFrames = 0;
 function setResolution(id) {
   const scale = Math.min(view.clientWidth / viewWidth,view.clientHeight / viewHeight);
   const pixels = viewWidth * scale * window.devicePixelRatio;
-  const width = id === 'tong-mon' ? Math.max(1280,Math.min(detailLimit,Math.round(pixels / 16) * 16)) : standardWidth;
+  const width = maps.get(id)?.highRes ? Math.max(1280,Math.min(detailLimit,Math.round(pixels / 16) * 16)) : standardWidth;
   if (view.width !== width) {
     view.width = width;
     view.height = width * viewHeight / viewWidth;
@@ -49,7 +49,7 @@ function setResolution(id) {
 }
 
 function resizeMap() {
-  if (activeMap === 'tong-mon') setResolution(activeMap);
+  if (maps.get(activeMap)?.highRes) setResolution(activeMap);
 }
 
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeMap).observe(view);
@@ -110,7 +110,7 @@ async function showMap(id) {
     ]);
     if (token !== request) return;
     input.clear();
-    if (id === 'tong-mon' && activeMap !== id) {
+    if (map.highRes && activeMap !== id) {
       detailLimit = 2560;
       slowFrames = 0;
     }
@@ -127,7 +127,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
-    view.classList.toggle('pixelated-map',id === 'tong-mon');
+    view.classList.toggle('pixelated-map',Boolean(map.highRes));
     encounterPanel.hidden = !nextGame.target;
     hud.targetButton.hidden = !nextGame.target;
     hud.journey.hidden = !nextGame.interact;
@@ -171,7 +171,7 @@ function tick(now) {
 
 function frame(now) {
   const elapsed=now-lastAnimationFrame;
-  if (activeMap==='tong-mon' && !pendingMap && view.width>standardWidth) {
+  if (maps.get(activeMap)?.highRes && !pendingMap && view.width>standardWidth) {
     // Keep a single slow tile or a backgrounded tab from lowering the resolution.
     if (elapsed>26 && elapsed<90) slowFrames++;
     else slowFrames=Math.max(0,slowFrames-1);

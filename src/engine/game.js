@@ -34,5 +34,6 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects) {
     combat.dash.attacks.length = 0;
   }
 
-  return {start, frame, attack: combat.attack, dash: combat.requestDash, blur, interact:activities?.interact};
+  return {start,frame,attack:combat.attack,dash:combat.requestDash,blur,
+    interact:activities?.interact,dispose:world.dispose};
 }

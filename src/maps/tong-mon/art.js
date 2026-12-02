@@ -181,8 +181,9 @@ const peakCuts={
 function paintedBuilding(item,image,cut) {
   const [sx,sy,sw,sh]=cut, w=item.width;
   const h=Math.round(w*sh/sw*.92);
-  const art=canvas(w*2,h*2), ctx=art.getContext('2d');
-  ctx.scale(2,2);
+  const density=Math.max(2,Math.min(4,sw/w));
+  const art=canvas(Math.round(w*density),Math.round(h*density)), ctx=art.getContext('2d');
+  ctx.scale(art.width/w,art.height/h);
   ctx.imageSmoothingQuality='high';
   if(item.style==='great') ctx.filter='saturate(1.21) contrast(1.09) brightness(1.09)';
   if(item.style==='citadel' || item.style==='precinct') ctx.filter='saturate(1.08) contrast(1.05) brightness(1.09)';

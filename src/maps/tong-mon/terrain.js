@@ -8,7 +8,10 @@ import {moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
 import {grounds,hallCliff} from './plaza-layout.js';
 
-const tileSize=256;
+export const tileSize=256;
+const tileColumns=Math.ceil(mapWidth/tileSize);
+const tileRows=Math.ceil(mapHeight/tileSize);
+const tileKey=(x,y)=>y*tileColumns+x;
 const groundColors=[
   [113,144,93],[160,170,139],[98,147,146],
   [130,154,94],[147,125,166],[113,91,139],[150,171,185]
@@ -350,23 +353,16 @@ const landmarks=[
   })
 ];
 
-export function createTerrainPainter(land,cliffImage) {
-  const cache=new Map();
+export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
   const plaza={x:grounds.x-24,y:grounds.y-25,w:grounds.w+48,h:grounds.h+68};
+  const landmarkArt=new Map();
   let plazaArt,moonArt;
-  function getChunk(cx,cy) {
-    const key=cy*Math.ceil(mapWidth/tileSize)+cx;
-    if(cache.has(key)) {
-      const hit=cache.get(key);
-      cache.delete(key);cache.set(key,hit);
-      return hit;
-    }
+  return function renderTile(cx,cy) {
     const left=cx*tileSize,top=cy*tileSize;
     const w=Math.min(tileSize,mapWidth-left),h=Math.min(tileSize,mapHeight-top);
-    const art=canvas(w,h),ctx=art.getContext('2d');
+    const art=makeCanvas(w,h),ctx=art.getContext('2d');
     const crossings=land.crossings.filter(({bounds})=>bounds.left<left+w && bounds.right>left &&
       bounds.top<top+h && bounds.bottom>top);
-    art.dataset.map='tong-mon';
     makeBase(ctx,land,left,top,w,h);
     ctx.translate(-left,-top);
     scarring(ctx,left,top,w,h,land);
@@ -380,7 +376,7 @@ export function createTerrainPainter(land,cliffImage) {
     for(const bridge of crossings) drawBridgeStructure(ctx,bridge);
     if(plaza.x<left+w && plaza.x+plaza.w>left && plaza.y<top+h && plaza.y+plaza.h>top) {
       if(!plazaArt) {
-        plazaArt=canvas(plaza.w,plaza.h);
+        plazaArt=makeCanvas(plaza.w,plaza.h);
         const plazaCtx=plazaArt.getContext('2d');
         plazaCtx.translate(-plaza.x,-plaza.y);
         drawPlaza(plazaCtx);
@@ -390,7 +386,7 @@ export function createTerrainPainter(land,cliffImage) {
     const {x:mx,y:my,w:mw,h:mh}=moonArtBounds;
     if(mx<left+w && mx+mw>left && my<top+h && my+mh>top) {
       if(!moonArt) {
-        moonArt=canvas(mw,mh);
+        moonArt=makeCanvas(mw,mh);
         const moonCtx=moonArt.getContext('2d');
         moonCtx.translate(-mx,-my);
         drawMoonGround(moonCtx,land.crossings);
@@ -398,7 +394,14 @@ export function createTerrainPainter(land,cliffImage) {
       ctx.drawImage(moonArt,mx,my);
     }
     for(const item of landmarks) {
-      if(item.x<left+w && item.x+item.w>left && item.y<top+h && item.y+item.h>top) item.draw(ctx);
+      if(item.x>=left+w || item.x+item.w<=left || item.y>=top+h || item.y+item.h<=top) continue;
+      if(!landmarkArt.has(item)) {
+        const source=makeCanvas(item.w,item.h), target=source.getContext('2d');
+        target.translate(-item.x,-item.y);
+        item.draw(target);
+        landmarkArt.set(item,source);
+      }
+      ctx.drawImage(landmarkArt.get(item),item.x,item.y);
     }
     for(const stair of stairs) {
       if(stair.painted) continue;
@@ -408,19 +411,111 @@ export function createTerrainPainter(land,cliffImage) {
       }
     }
     for(const bridge of crossings) drawIslandBridge(ctx,bridge);
-    cache.set(key,art);
-    if(cache.size>30) cache.delete(cache.keys().next().value);
     return art;
+  };
+}
+
+export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
+  const cache=new Map(), renderTile=createTerrainTileRenderer(land,cliffImage);
+  let worker, ready=false, disposed=false, previousBounds='', visible;
+
+  function remember(key,source) {
+    const previous=cache.get(key);
+    if(previous!==source) previous?.close?.();
+    cache.delete(key);
+    cache.set(key,source);
+    if(cache.size>72) {
+      const oldest=cache.keys().next().value;
+      cache.get(oldest).close?.();
+      cache.delete(oldest);
+    }
   }
-  function drawGround(ctx,x,y,w,h) {
-    ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    for(let cy=Math.floor(y/tileSize);cy<=Math.min(Math.floor((y+h)/tileSize),Math.ceil(mapHeight/tileSize)-1);cy++) {
-      for(let cx=Math.floor(x/tileSize);cx<=Math.min(Math.floor((x+w)/tileSize),Math.ceil(mapWidth/tileSize)-1);cx++) {
-        ctx.drawImage(getChunk(cx,cy),cx*tileSize,cy*tileSize);
+
+  function stopWorker() {
+    worker?.terminate();
+    worker=undefined;
+    ready=false;
+  }
+
+  async function start() {
+    if(!preload || typeof Worker==='undefined' || typeof OffscreenCanvas==='undefined' ||
+      typeof createImageBitmap!=='function') return;
+    try {
+      worker=new Worker(new URL('./terrain-worker.js',import.meta.url),{type:'module'});
+      worker.addEventListener('error',event=>{
+        event.preventDefault();
+        stopWorker();
+      });
+      worker.addEventListener('message',({data})=>{
+        if(data.ready) {
+          ready=true;
+        } else if(data.bitmap) {
+          const key=tileKey(data.x,data.y);
+          if(cache.has(key) || disposed) data.bitmap.close();
+          else remember(key,data.bitmap);
+        }
+      });
+      const cliff=cliffImage?await createImageBitmap(cliffImage):null;
+      if(!worker) {
+        cliff?.close();
+        return;
+      }
+      worker.postMessage({cliff},cliff?[cliff]:[]);
+    } catch {
+      stopWorker();
+    }
+  }
+
+  function warm(x0,y0,x1,y1) {
+    const bounds=[x0,y0,x1,y1].join(',');
+    if(!ready || bounds===previousBounds) return;
+    previousBounds=bounds;
+    const next=[];
+    for(let y=Math.max(0,y0-1);y<=Math.min(tileRows-1,y1+1);y++) {
+      for(let x=Math.max(0,x0-1);x<=Math.min(tileColumns-1,x1+1);x++) {
+        if(cache.has(tileKey(x,y))) continue;
+        next.push({x,y,priority:Math.max(x0-x,0,x-x1)+Math.max(y0-y,0,y-y1)});
       }
     }
-    ctx.restore();
+    next.sort((a,b)=>a.priority-b.priority);
+    worker.postMessage({tiles:next});
   }
-  return {drawGround};
+
+  function drawGround(ctx,x,y,w,h) {
+    const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.max(0,Math.floor(y/tileSize));
+    const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
+    const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
+    const bounds=[x0,y0,x1,y1].join(',');
+    const left=x0*tileSize,top=y0*tileSize;
+    if(visible?.bounds!==bounds) {
+      const image=canvas(Math.min(mapWidth,(x1+1)*tileSize)-left,Math.min(mapHeight,(y1+1)*tileSize)-top);
+      image.dataset.map='tong-mon';
+      const target=image.getContext('2d');
+      for(let cy=y0;cy<=y1;cy++) {
+        for(let cx=x0;cx<=x1;cx++) {
+          const key=tileKey(cx,cy);
+          const tile=cache.get(key) ?? renderTile(cx,cy);
+          remember(key,tile);
+          target.drawImage(tile,cx*tileSize-left,cy*tileSize-top);
+        }
+      }
+      visible={image,bounds};
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(visible.image,x-left,y-top,w,h,x,y,w,h);
+    ctx.restore();
+    warm(x0,y0,x1,y1);
+  }
+
+  function dispose() {
+    disposed=true;
+    stopWorker();
+    visible=undefined;
+    for(const tile of cache.values()) tile.close?.();
+    cache.clear();
+  }
+
+  start();
+  return {drawGround,dispose};
 }

@@ -126,7 +126,7 @@ function spawnObjects(land,atlases) {
 
 export function createMap(ctx,atlases) {
   const cliffImage=atlases?.sectHallMountain;
-  const land=createLand(), painter=createTerrainPainter(land,cliffImage);
+  const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
   const state={herbs:new Set()};
   const objects=spawnObjects(land,atlases).filter(({type,x,y})=>{
     if(type!=='rock' && type!=='tree') return true;
@@ -261,7 +261,7 @@ export function createMap(ctx,atlases) {
         }
       }
       const {zoom,lookAhead}=framing();
-      const ease=Math.min(1,dt*5);
+      const ease=-Math.expm1(-dt*5);
       camera.zoom+=(zoom-camera.zoom)*ease;
       const width=viewWidth/camera.zoom,height=viewHeight/camera.zoom;
       const cxTarget=clamp(hero.x-width/2,0,mapWidth-width);
@@ -271,8 +271,9 @@ export function createMap(ctx,atlases) {
       const {impact}=effects;
       const shake=!effects.reducedEffects.matches && impact.age<impact.life?
         Math.sin(impact.age*49)*impact.force*(1-impact.age/impact.life)**2:0;
-      const cx=Math.round(clamp(camera.x+shake,0,mapWidth-width));
-      const cy=Math.round(clamp(camera.y+shake*.42,0,mapHeight-height));
+      const density=ctx.canvas.width/viewWidth*camera.zoom;
+      const cx=clamp(Math.round((camera.x+shake)*density)/density,0,mapWidth-width);
+      const cy=clamp(Math.round((camera.y+shake*.42)*density)/density,0,mapHeight-height);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
@@ -320,7 +321,7 @@ export function createMap(ctx,atlases) {
 
   return {
     title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,terrainNoise,
-    leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
+    leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,dispose:painter.dispose,
     createActivities:(character,hud)=>createJourney(state,character.hero,hud,training,runes),
     environment:{
       palette:{

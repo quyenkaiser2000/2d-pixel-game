@@ -7,6 +7,7 @@ import { defaultMap, maps } from './maps/index.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
+const standardWidth = view.width;
 const switcher = document.querySelector('#map-switcher');
 const loadError = document.querySelector('#load-error');
 const encounterPanel = document.querySelector('#encounter');
@@ -31,6 +32,28 @@ let game;
 let activeMap;
 let pendingMap;
 let request = 0;
+let detailLimit = 2560;
+let slowFrames = 0;
+
+function setResolution(id) {
+  const scale = Math.min(view.clientWidth / viewWidth,view.clientHeight / viewHeight);
+  const pixels = viewWidth * scale * window.devicePixelRatio;
+  const width = id === 'tong-mon' ? Math.max(1280,Math.min(detailLimit,Math.round(pixels / 16) * 16)) : standardWidth;
+  if (view.width !== width) {
+    view.width = width;
+    view.height = width * viewHeight / viewWidth;
+  }
+  ctx.setTransform(view.width / viewWidth,0,0,view.height / viewHeight,0,0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'low';
+}
+
+function resizeMap() {
+  if (activeMap === 'tong-mon') setResolution(activeMap);
+}
+
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeMap).observe(view);
+window.addEventListener('resize',resizeMap);
 
 const input = createInput(view, hud, {
   attack: () => { if (!pendingMap) game?.attack(); },
@@ -87,15 +110,24 @@ async function showMap(id) {
     ]);
     if (token !== request) return;
     input.clear();
-    ctx.setTransform(view.width/viewWidth, 0, 0, view.height/viewHeight, 0, 0);
+    if (id === 'tong-mon' && activeMap !== id) {
+      detailLimit = 2560;
+      slowFrames = 0;
+    }
+    setResolution(id);
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects)
       : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'low';
-    nextGame.start();
+    try {
+      nextGame.start();
+    } catch (error) {
+      nextGame.dispose?.();
+      throw error;
+    }
+    game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    view.classList.toggle('pixelated-map',id === 'tong-mon');
     encounterPanel.hidden = !nextGame.target;
     hud.targetButton.hidden = !nextGame.target;
     hud.journey.hidden = !nextGame.interact;
@@ -107,6 +139,7 @@ async function showMap(id) {
   } catch (error) {
     if (token !== request) return;
     console.error(error);
+    if (game) setResolution(activeMap);
     loadError.textContent = 'Không tải được bản đồ. Bấm tên bản đồ để thử lại.';
     loadError.hidden = false;
     if (!game) hud.status.textContent = 'Lỗi tải bản đồ';
@@ -129,15 +162,27 @@ function tick(now) {
     game?.frame(now);
   } catch (error) {
     console.error(error);
+    game?.dispose?.();
     game = undefined;
     loadError.textContent = 'Trò chơi gặp lỗi. Bấm tên bản đồ để tải lại.';
     loadError.hidden = false;
   }
 }
 
-function frame() {
-  lastAnimationFrame = performance.now();
-  tick(lastAnimationFrame);
+function frame(now) {
+  const elapsed=now-lastAnimationFrame;
+  if (activeMap==='tong-mon' && !pendingMap && view.width>standardWidth) {
+    // Keep a single slow tile or a backgrounded tab from lowering the resolution.
+    if (elapsed>26 && elapsed<90) slowFrames++;
+    else slowFrames=Math.max(0,slowFrames-1);
+    if (slowFrames>=9) {
+      detailLimit=Math.max(standardWidth,view.width-320);
+      slowFrames=0;
+      setResolution(activeMap);
+    }
+  }
+  lastAnimationFrame=now;
+  tick(now);
   requestAnimationFrame(frame);
 }
 

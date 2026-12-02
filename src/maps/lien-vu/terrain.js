@@ -45,57 +45,77 @@ function waterMask(){
   return mask;
 }
 
-function paintGround(g) {
-  const step=3, w=Math.ceil(mapWidth/step),h=Math.ceil(mapHeight/step);
-  const field=canvas(w,h),ctx=field.getContext('2d'),img=ctx.createImageData(w,h);
+function depthField(step,width,height) {
   const shore=edges(shoreline);
   const banks=dryShapes.map(points=>({limits:bound(points),edges:edges(points)}));
   const channels=deepChannels.map(points=>({limits:bound(points),edges:edges(points),points}));
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
-    const wx=x*step,wy=y*step,i=(y*w+x)*4;
-    const wet=waterAt(wx,wy);
-    const hash=((Math.imul(x,11699)^Math.imul(y,31337)^Math.imul(x*y,3121))>>>7)&15;
-    const grain=(hash-7)*.38;
-    const fieldNoise=Math.sin(wx*.016+Math.cos(wy*.008)*2)*2+Math.cos(wy*.041+wx*.013)*2;
+  const shallows=new Float32Array(width*height);
+  const depth=new Float32Array(width*height);
+  for(let y=0;y<height;y++) for(let x=0;x<width;x++){
+    const wx=x*step,wy=y*step,i=y*width+x;
     let shoreDistance=coastDistance(wx,wy,shore,112**2);
     for(const {limits:[l,t,r,b],edges:bank} of banks){
       if(wx<l-112||wx>r+112||wy<t-112||wy>b+112) continue;
       shoreDistance=coastDistance(wx,wy,bank,shoreDistance);
     }
-    const shoreDepth=Math.sqrt(shoreDistance);
-    let red,green,blue;
-    if(wet){
-      let drop=0;
-      for(const {limits:[l,t,r,b],edges:channel,points} of channels){
-        if(wx<l-38||wx>r+38||wy<t-38||wy>b+38) continue;
-        const gap=Math.sqrt(coastDistance(wx,wy,channel,38**2));
-        drop=Math.max(drop,.5+(inside(wx,wy,points)?gap:-gap)/76);
-      }
-      const shoal=clamp(1-shoreDepth/110,0,1)**1.43;
-      const silt=(Math.sin(wx*.012-wy*.014)+Math.cos(wy*.011+wx*.005))*3.15;
-      const wave=Math.sin(wy*.113+Math.sin(wx*.024)*2.55+Math.sin((wx+wy)*.012)*1.47);
-      red=47+shoal*48-drop*24+silt*.65+wave*1.35;
-      green=102+shoal*25-drop*31+silt+wave*2.15;
-      blue=99+shoal*4-drop*25+silt*.8+wave*2.3;
-    }else{
-      const moss=Math.min(1,shoreDepth/26);
-      const wash=(Math.sin(wx*.03+wy*.022)*Math.cos(wx*.016-wy*.012)+Math.sin(wx*.008+wy*.01))*6;
-      red=108-moss*38+wash;
-      green=116-moss*16+wash*.94;
-      blue=79-moss*15+wash*.43;
+    shallows[i]=Math.sqrt(shoreDistance);
+    for(const {limits:[l,t,r,b],edges:channel,points} of channels){
+      if(wx<l-24||wx>r+24||wy<t-24||wy>b+24) continue;
+      const gap=Math.sqrt(coastDistance(wx,wy,channel,24**2));
+      depth[i]=Math.max(depth[i],.5+(inside(wx,wy,points)?gap:-gap)/48);
     }
-    img.data[i]=red+fieldNoise+grain;
-    img.data[i+1]=green+fieldNoise+grain;
-    img.data[i+2]=blue+fieldNoise*.68+grain;
-    img.data[i+3]=255;
   }
-  ctx.putImageData(img,0,0);
-  g.imageSmoothingEnabled=false;
-  g.drawImage(field,0,0,w*step,h*step);
+  return {shallows,depth};
+}
+
+function paintGround(g,mask) {
+  // Broad depth gradients are inexpensive to sample. The shoreline mask and
+  // the final sand and water grains are resolved at one pixel per world unit.
+  const step=5,width=Math.ceil(mapWidth/step)+1,height=Math.ceil(mapHeight/step)+1;
+  const {shallows,depth}=depthField(step,width,height);
+  const alpha=mask.getContext('2d').getImageData(0,0,mapWidth,mapHeight).data;
+  const img=g.createImageData(mapWidth,mapHeight);
+  const waveBend=Array.from({length:mapWidth},(_,x)=>Math.sin(x*.024)*2.55);
+  for(let y=0;y<mapHeight;y++){
+    const row=Math.floor(y/step)*width,fy=(y%step)/step;
+    const swell=Math.cos(y*.008)*2;
+    for(let x=0;x<mapWidth;x++){
+      const col=Math.floor(x/step),fx=(x%step)/step,near=row+col,far=near+width;
+      const a=(1-fx)*(1-fy),b=fx*(1-fy),c=(1-fx)*fy,d=fx*fy;
+      const edge=shallows[near]*a+shallows[near+1]*b+shallows[far]*c+shallows[far+1]*d;
+      const i=(y*mapWidth+x)*4;
+      const grain=(((Math.imul(x,11699)^Math.imul(y,31337)^Math.imul(x*y,3121))>>>7)&15)-7;
+      const fieldNoise=Math.sin(x*.016+swell)*2+Math.cos(y*.041+x*.013)*2;
+      let red,green,blue;
+      if(alpha[i+3]>=128){
+        const drop=depth[near]*a+depth[near+1]*b+depth[far]*c+depth[far+1]*d;
+        const channel=drop*drop*(3-2*drop);
+        const shoal=Math.max(0,1-edge/110)**1.43;
+        const silt=(Math.sin(x*.012-y*.014)+Math.cos(y*.011+x*.005))*3.15;
+        const wave=Math.sin(y*.113+waveBend[x]+Math.sin((x+y)*.012)*1.47);
+        const ripple=Math.max(0,wave-.64)*shoal*15;
+        const wetSand=Math.max(0,1-Math.abs(edge-5)/5)*(3+wave*2.4);
+        red=49+shoal*47-channel*26+silt*.65+wave*1.45+ripple+wetSand;
+        green=104+shoal*27-channel*36+silt+wave*2.15+ripple+wetSand;
+        blue=103-shoal*5-channel*24+silt*.8+wave*2.3+ripple*.55;
+      }else{
+        const moss=Math.min(1,edge/26);
+        const wash=(Math.sin(x*.03+y*.022)*Math.cos(x*.016-y*.012)+Math.sin(x*.008+y*.01))*6;
+        red=106-moss*36+wash;
+        green=113-moss*12+wash*.94;
+        blue=75-moss*12+wash*.43;
+      }
+      img.data[i]=red+fieldNoise+grain*.42;
+      img.data[i+1]=green+fieldNoise+grain*.45;
+      img.data[i+2]=blue+fieldNoise*.68+grain*.35;
+      img.data[i+3]=255;
+    }
+  }
+  g.putImageData(img,0,0);
 }
 
 function stone(g,x,y,w,h,underwater) {
-  const shade=underwater?['#315d5160','#75917b7a','#a7a78356']:['#445b4b','#738373','#a2a891'];
+  const shade=underwater?['#31574d81','#829a7d94','#c3bf928a']:['#3d574b','#7c8870','#b6bc97'];
   polygon(g,shade[0],[[x-w,y],[x-w*.68,y-h],[x+w*.5,y-h*.85],[x+w,y-1],[x+w*.56,y+h*.5],[x-w*.56,y+h*.44]]);
   polygon(g,shade[1],[[x-w*.86,y-h*.14],[x-w*.61,y-h],[x+w*.45,y-h*.85],[x+w*.7,y-h*.38],[x+w*.14,y+.1],[x-w*.54,y+.1]]);
   pixel(g,x-w*.56,y-h*.7,w*.9,1,shade[2]);
@@ -114,7 +134,7 @@ function paintEdges(g,wet,random) {
         if(j%4===0) {
           stone(ctx,px,py,2+random()*9,2+random()*4,a);
         } else {
-          pixel(ctx,px,py,2+random()*4,1,a?'#a8b4946d':'#7d84576f');
+          pixel(ctx,px,py,2+random()*4,1,a?'#b7bf9580':'#90926080');
         }
         if(j%11===0){
           const scale=.5+random()*.45,seed=Math.floor(random()*65535);
@@ -167,16 +187,16 @@ function paintPool(g,random) {
 }
 
 function drawDock(g,random) {
-  polygon(g,'#566855',dock.map(([x,y])=>[x,y+5]));
-  polygon(g,'#7e886f',dock);
+  polygon(g,'#495f52',dock.map(([x,y])=>[x,y+5]));
+  polygon(g,'#647261',dock);
   g.save();
   g.clip();
   for(let y=1808;y<1896;y+=13){
     const shift=((y-1808)/13%2)*13;
     for(let x=1208+shift;x<1415;x+=26){
       pixel(g,x,y,25,12,['#898d78','#808773','#929582','#8d8f76'][Math.floor(random()*4)]);
-      pixel(g,x+1,y,23,1,'#bfb69a69');
-      pixel(g,x+1,y+10,23,1,'#394e4a60');
+      pixel(g,x+1,y,23,1,'#d1c4a482');
+      pixel(g,x+1,y+10,23,1,'#344b4687');
       for(let i=0;i<3;i++) pixel(g,x+random()*21,y+2+random()*7,1+random()*4,1,'#50695b75');
     }
   }
@@ -185,8 +205,8 @@ function drawDock(g,random) {
   for(let i=0;i<9;i++){
     const width=right-x;
     pixel(g,x,y+i*4,width,4,i<6?['#6893859c','#739782b6','#7d977fdc'][Math.floor(i/2)]:'#9c9b83');
-    pixel(g,x,y+i*4,width,1,i<6?'#a9c2a789':'#c3bd9a');
-    pixel(g,x,y+i*4+3,width,1,i<6?'#477b728a':'#646f62');
+    pixel(g,x,y+i*4,width,1,i<6?'#bad4b7a0':'#d3c6a1');
+    pixel(g,x,y+i*4+3,width,1,i<6?'#325e5796':'#4d6054');
   }
 }
 
@@ -263,7 +283,7 @@ export function createTerrain(){
   const art=canvas(mapWidth,mapHeight),g=art.getContext('2d'),random=randomFrom(815493);
   const surface=canvas(mapWidth,mapHeight),wet=surface.getContext('2d');
   const mask=waterMask();
-  paintGround(g);
+  paintGround(g,mask);
   paintEdges(g,wet,random);
   const [px,py]=pavilionAnchor;
   const foliage=trees.map(({x,y,scale,seed,kind})=>({

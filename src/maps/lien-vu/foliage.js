@@ -2,9 +2,10 @@ import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/p
 
 const willowTones=['#254846','#305751','#39665a','#497762','#5a8869','#70986d','#8eaa76'];
 const blossomTones=['#674c67','#875971','#a06b81','#ba7d91','#cf90a1','#e3a5b2','#f0bdc5','#f6d4d3'];
-const leafTones=['#345c4c','#48795a','#5f9363','#74a775','#85b47b'];
+const leafTones=['#2a5148','#426e54','#609064','#81a973','#a9c28a'];
 const willows=new Map();
 const blossoms=new Map();
+let lotusPaint;
 
 function treeSprite(g,x,y,scale,seed,cache,draw) {
   let sprite=cache.get(seed);
@@ -162,43 +163,56 @@ export function drawBlossomTree(g,x,y,scale=1,seed=1) {
   treeSprite(g,x,y,scale,seed,blossoms,blossomCanopy);
 }
 
+function pixelPolygon(g,points,color) {
+  const ys=points.map(([,y])=>y);
+  g.fillStyle=color;
+  for(let y=Math.floor(Math.min(...ys));y<Math.ceil(Math.max(...ys));y++){
+    const row=y+.5, edges=[];
+    for(let i=0;i<points.length;i++){
+      const [ax,ay]=points[i], [bx,by]=points[(i+1)%points.length];
+      if((ay>row)!==(by>row)) edges.push(ax+(row-ay)*(bx-ax)/(by-ay));
+    }
+    edges.sort((a,b)=>a-b);
+    for(let i=0;i<edges.length;i+=2){
+      const left=Math.round(edges[i]),right=Math.round(edges[i+1]);
+      if(right>left) g.fillRect(left,y,right-left,1);
+    }
+  }
+}
+
 function lotusLeaf(g,x,y,rx,ry,r,random) {
   const rise=random()<.26?3+random()*5:0;
-  ellipse(g,'#163f456d',x+1,y+1,rx+1,ry+.5);
+  ellipse(g,'#224d5273',x+1,y+1,rx+1,ry+.5);
   if(rise) detailLine(g,x,y,x-1,y-rise,'#699472');
-  g.save();
-  g.translate(x,y-rise);
-  g.rotate(r);
-  polygon(g,leafTones[0],[
-    [-rx*.21,-ry],[-rx*.73,-ry*.8],[-rx,-ry*.22],[-rx*.96,ry*.46],[-rx*.53,ry*.85],
-    [rx*.14,ry],[rx*.72,ry*.68],[rx,ry*.2],[rx*.79,-ry*.51],[rx*.48,-ry*.87],[rx*.15,-ry*.98],
-    [0,-ry*.1]
-  ]);
-  polygon(g,leafTones[2],[
-    [-rx*.22,-ry*.95],[-rx*.73,-ry*.74],[-rx*.94,-ry*.17],[-rx*.77,ry*.38],
-    [-rx*.37,ry*.65],[rx*.21,ry*.73],[rx*.7,ry*.39],[rx*.91,-ry*.03],
-    [rx*.67,-ry*.58],[rx*.17,-ry*.92],[0,-ry*.1]
-  ]);
-  polygon(g,leafTones[3],[
-    [-rx*.24,-ry*.91],[-rx*.71,-ry*.65],[-rx*.87,-ry*.18],[-rx*.65,ry*.24],[0,-ry*.1]
-  ]);
-  detailLine(g,0,0,rx*.74,-ry*.28,leafTones[1]);
-  detailLine(g,0,0,-rx*.4,ry*.52,leafTones[1]);
-  pixel(g,-rx*.62,-ry*.67,rx*.26,1,leafTones[4]);
-  g.restore();
+  const cos=Math.cos(r),sin=Math.sin(r);
+  const at=([u,v])=>[x+u*rx*cos-v*ry*sin,y-rise+u*rx*sin+v*ry*cos];
+  const body=[[-.25,-1],[-.73,-.81],[-1,-.27],[-.95,.46],[-.6,.84],[.12,1],
+    [.68,.72],[1,.23],[.84,-.49],[.5,-.83],[.27,-.98],[.02,-.13]];
+  const face=[[-.27,-.93],[-.71,-.73],[-.93,-.23],[-.82,.36],[-.48,.69],[.1,.72],
+    [.65,.49],[.89,.12],[.68,-.5],[.31,-.88],[.02,-.12]];
+  const light=[[-.28,-.88],[-.68,-.71],[-.85,-.24],[-.78,.23],[-.5,.38],
+    [-.41,.13],[.01,-.08]];
+  pixelPolygon(g,body.map(at),leafTones[0]);
+  pixelPolygon(g,face.map(at),leafTones[2]);
+  pixelPolygon(g,light.map(at),leafTones[3]);
+  detailLine(g,...at([.06,.03]),...at([.69,.25]),leafTones[1]);
+  detailLine(g,...at([-.04,.05]),...at([-.39,.53]),leafTones[1]);
+  detailLine(g,...at([-.7,-.62]),...at([-.47,-.76]),leafTones[4]);
+  pixel(g,...at([-.12,-.04]),1,1,leafTones[3]);
 }
 
 function lotusFlower(g,x,y,size,palette) {
-  detailLine(g,x,y+4,x-1,y-4,'#567860');
+  detailLine(g,x,y+4,x-1,y-4,'#4b7358');
   detailLine(g,x-2,y+4,x-2,y,'#6f9168');
-  g.save();
-  g.translate(x,y-4);
-  g.scale(size,size);
-  polygon(g,palette[0],[[-8,-2],[-4,-2],[-5,-6],[-2,-4],[0,-8],[2,-4],[5,-6],[4,-2],[8,-3],[6,1],[2,3],[-3,3],[-6,1]]);
-  polygon(g,palette[1],[[-6,-2],[-2,0],[-3,-4],[0,-2],[0,-6],[2,-2],[4,-4],[3,0],[6,-2],[4,1],[1,2],[-2,2]]);
-  pixel(g,-1,-1,3,1,palette[2]);
-  pixel(g,-3,1,2,1,palette[1]);
-  g.restore();
+  const at=([u,v])=>[x+u*size,y-4+v*size];
+  const outer=[[-8,-2],[-4,-2],[-5,-6],[-2,-4],[0,-8],[2,-4],[5,-6],[4,-2],[8,-3],[6,1],[2,3],[-3,3],[-6,1]];
+  const petals=[[-7,-2],[-3,-1],[-4,-5],[-1,-3],[0,-7],[2,-3],[4,-4],[3,-1],[7,-2],
+    [4,1],[1,2],[-3,2]];
+  pixelPolygon(g,outer.map(at),palette[0]);
+  pixelPolygon(g,petals.map(at),palette[1]);
+  detailLine(g,...at([-3,-1]),...at([-1,1]),palette[2]);
+  pixel(g,...at([0,-2]),2,1,palette[3]);
+  pixel(g,...at([-.8,-5]),1,1,palette[2]);
 }
 
 export function drawLotus(g,x,y,scale=1,seed=1) {
@@ -208,15 +222,25 @@ export function drawLotus(g,x,y,scale=1,seed=1) {
     [8+random()*3,0,6+random()*3,3+random()*2],
     [-1+random()*4,-6,5+random()*3,2.5+random()*3]
   ];
-  g.save();
-  g.translate(Math.round(x),Math.round(y));
-  g.scale(scale,scale);
-  for(const [px,py,rx,ry] of leaves.reverse()) lotusLeaf(g,px,py,rx,ry,(random()-.5)*.6,random);
+  const w=46,h=36,originX=23,originY=21;
+  lotusPaint??=canvas(w,h).getContext('2d');
+  lotusPaint.clearRect(0,0,w,h);
+  lotusPaint.save();
+  lotusPaint.translate(originX,originY);
+  for(const [px,py,rx,ry] of leaves.reverse()) lotusLeaf(lotusPaint,px,py,rx,ry,(random()-.5)*.6,random);
   if(random()<.73){
-    const colors=random()<.27?['#947d9f','#f0e7e9','#f7dfa6']:['#a76d8f','#f3b9ce','#f4d499'];
-    lotusFlower(g,2,2,.75+random()*.22,colors);
+    const colors=random()<.27
+      ?['#927c9e','#dfcbd9','#fff0e8','#f7dfa6']
+      :['#a46e8b','#e9a7bf','#ffd9df','#f4d499'];
+    lotusFlower(lotusPaint,2,2,.75+random()*.22,colors);
   }
-  if(random()<.16) lotusFlower(g,-9,7,.57,['#8c668d','#d6add1','#edceac']);
+  if(random()<.16) lotusFlower(lotusPaint,-9,7,.57,['#8c668d','#ce9cc4','#f3d4dc','#edceac']);
+  lotusPaint.restore();
+
+  g.save();
+  g.imageSmoothingEnabled=false;
+  g.drawImage(lotusPaint.canvas,Math.round(x-originX*scale),Math.round(y-originY*scale),
+    Math.round(w*scale),Math.round(h*scale));
   g.restore();
 }
 

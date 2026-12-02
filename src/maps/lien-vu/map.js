@@ -52,7 +52,7 @@ export function createMap(ctx) {
 
   function createRenderer({hero},actor,effects) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
-    const zoomTarget=()=>.86-.14*dockView();
+    const zoomTarget=()=>.86-.06*dockView();
     const frame=(width,height)=>{
       const vista=dockView();
       return [
@@ -79,15 +79,20 @@ export function createMap(ctx) {
       const [targetX,targetY]=frame(width,height);
       cx+=(targetX-cx)*ease;
       cy+=(targetY-cy)*ease;
+
+      // Snap the camera in canvas pixels and sample whole pixels from the terrain.
       const density=ctx.canvas.width/view.width*zoom;
-      const left=clamp(Math.round(cx*density)/density,0,mapWidth-width);
-      const top=clamp(Math.round(cy*density)/density,0,mapHeight-height);
+      const cameraX=clamp(Math.round(cx*density),0,Math.floor((mapWidth-width)*density));
+      const cameraY=clamp(Math.round(cy*density),0,Math.floor((mapHeight-height)*density));
+      const left=cameraX/density,top=cameraY/density;
+      const sourceX=Math.floor(left),sourceY=Math.floor(top);
+      const sourceWidth=Math.min(mapWidth,Math.ceil(left+width))-sourceX;
+      const sourceHeight=Math.min(mapHeight,Math.ceil(top+height))-sourceY;
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
-      ctx.scale(zoom,zoom);
-      ctx.translate(-left,-top);
-      ctx.drawImage(art,left,top,width,height,left,top,width,height);
+      ctx.setTransform(density,0,0,density,-cameraX,-cameraY);
+      ctx.drawImage(art,sourceX,sourceY,sourceWidth,sourceHeight,sourceX,sourceY,sourceWidth,sourceHeight);
       drawWater(ctx,effects.reducedEffects.matches?0:time,left,top,width,height);
       effects.drawExposedGround(left,top,width,height);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);

@@ -17,6 +17,12 @@ export const maps = new Map([
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.png',import.meta.url).href
     }
   }],
+  ['lien-vu',{
+    name:'Liên Vụ Đàm',
+    highRes:true,
+    load:()=>import('./lien-vu/map.js'),
+    assets:{}
+  }],
   ['vong-trieu',{
     name:'Trấn Vọng Triều',
     highRes:true,

@@ -1,0 +1,127 @@
+import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
+import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
+import {createTerrain} from './terrain.js';
+
+const dryGround=(x,y)=>!waterAt(x,y) && canWalk(x,y);
+
+function terrainNoise(x,y) {
+  return (((Math.imul(Math.floor(x),523)^Math.imul(Math.floor(y),983))>>>0)&31)/31;
+}
+
+function waterLine(g,x,y,radius,color) {
+  if(!waterAt(x,y)) return;
+  let left=x-radius,right=x+radius;
+  while(left<x && !waterAt(left,y)) left++;
+  while(right>x && !waterAt(right,y)) right--;
+  pixel(g,left,y,right-left+1,1,color);
+}
+
+function drawWading(g,hero,reducedMotion) {
+  const {x,y,stride}=hero;
+  const depth=waterDepthAt(x,y);
+  if(!depth) return;
+
+  const waterline=y-(depth===2?6:2);
+  const wash=depth===2?'#6d9aac8b':'#78aab178';
+  for(let row=waterline;row<=y+2;row++) {
+    const radius=Math.min(10,4+(row-waterline)*2,4+(y+2-row)*2);
+    waterLine(g,x,row,radius,wash);
+  }
+  waterLine(g,x,y+3,11,'#9bc6c289');
+  waterLine(g,x+1,y+5,7,'#b9d6cd60');
+  if(stride>0 && !reducedMotion) {
+    const progress=stride%18/18;
+    g.globalAlpha=(1-progress)*.68;
+    waterLine(g,x,y+5+progress*7,10+progress*10,'#c0ddd1');
+    g.globalAlpha=1;
+  }
+}
+
+export function createMap(ctx) {
+  const {art,objects:scenery,drawWater}=createTerrain();
+  const objects=scenery.slice().sort((a,b)=>a.y-b.y);
+
+  function createOverview() {
+    const width=560,height=Math.round(width*mapHeight/mapWidth);
+    const overview=canvas(width,height),g=overview.getContext('2d');
+    g.scale(width/mapWidth,height/mapHeight);
+    g.drawImage(art,0,0);
+    for(const item of objects) item.draw(g);
+    return overview;
+  }
+
+  function createRenderer({hero},actor,effects) {
+    const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
+    const zoomTarget=()=>.86-.14*dockView();
+    const frame=(width,height)=>{
+      const vista=dockView();
+      return [
+        clamp(hero.x-width*(.5-.1*vista),0,Math.max(0,mapWidth-width)),
+        clamp(hero.y-height*(.56+.13*vista),0,Math.max(0,mapHeight-height))
+      ];
+    };
+    const initial=canvasViewport(ctx);
+    let zoom=Math.max(zoomTarget(),initial.width/mapWidth,initial.height/mapHeight);
+    let [cx,cy]=frame(initial.width/zoom,initial.height/zoom);
+
+    function drawHero() {
+      actor.drawAfterimages();
+      actor.drawHero();
+      drawWading(ctx,hero,effects.reducedEffects.matches);
+    }
+
+    return (dt,time)=>{
+      const view=canvasViewport(ctx);
+      const ease=-Math.expm1(-6*dt);
+      const minimumZoom=Math.max(view.width/mapWidth,view.height/mapHeight);
+      zoom=Math.max(minimumZoom,zoom+(zoomTarget()-zoom)*ease);
+      const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
+      const [targetX,targetY]=frame(width,height);
+      cx+=(targetX-cx)*ease;
+      cy+=(targetY-cy)*ease;
+      const density=ctx.canvas.width/view.width*zoom;
+      const left=clamp(Math.round(cx*density)/density,0,mapWidth-width);
+      const top=clamp(Math.round(cy*density)/density,0,mapHeight-height);
+
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.scale(zoom,zoom);
+      ctx.translate(-left,-top);
+      ctx.drawImage(art,left,top,width,height,left,top,width,height);
+      drawWater(ctx,effects.reducedEffects.matches?0:time,left,top,width,height);
+      effects.drawExposedGround(left,top,width,height);
+      for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
+      effects.drawWaterRipples();
+      actor.drawDashGhosts();
+
+      let heroDrawn=false;
+      for(const item of objects) {
+        if(!heroDrawn && item.y>hero.y) {
+          drawHero();
+          heroDrawn=true;
+        }
+        if(item.x+item.w<left || item.x-item.w>left+width ||
+          item.y+14<top || item.y-item.h>top+height) continue;
+        item.draw(ctx);
+      }
+      if(!heroDrawn) drawHero();
+      effects.drawCombatMotes();
+      effects.drawPowder();
+      ctx.restore();
+    };
+  }
+
+  return {
+    title:'Liên Vụ Đàm',mapWidth,mapHeight,spawn,canWalk,movementSpeedAt,zoneAt,objects,trainingPosts:[],terrainNoise,
+    createOverview,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
+    environment:{
+      palette:{
+        cloudLight:['#a7b593','#ced4ac'],cloudShadow:'#697d6e',cloudMid:'#91a38a',
+        traceDark:'#527565',traceMid:'#799282',traceLight:'#d1e1ba',traceGrain:'#9cb196',
+        dustShadow:'#6a7f6f',dustLight:'#c8d1af'
+      },
+      groundTraceOpacity:.26,showsGroundTrace:dryGround,showsWindTrace:dryGround,emitsWindDust:dryGround,
+      rippleOrigin:(x,y)=>waterAt(x,y)?[x,y]:undefined,showsRipple:waterAt
+    }
+  };
+}

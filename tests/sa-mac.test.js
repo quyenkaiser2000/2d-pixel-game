@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {snowHeight,snowWidth} from '../src/maps/snow-expansion.js';
-import {canWalk,gate,mapHeight,mapWidth,markers,oasis,rockArches,spawn} from '../src/maps/sa-mac/layout.js';
+import {canWalk,gate,mapHeight,mapWidth,markers,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
 
 test('Xích Phong is slightly larger than Rừng Tuyết',()=>{
   const areaRatio=mapWidth*mapHeight/(snowWidth*snowHeight);
@@ -33,4 +33,56 @@ test('The gates have clear openings and the oasis blocks entry into the water',(
   assert.ok(!canWalk(arch.x+arch.w*.30,arch.y-13));
   assert.ok(!canWalk(oasis.x,oasis.y-oasis.h*.30));
   assert.ok(canWalk(oasis.x,oasis.y+22));
+});
+
+test('The old gate blocks movement along the entire front edge of both masonry wings',()=>{
+  const [left]=gate.project([0,1]);
+  const [right]=gate.project([1,1]);
+  for(let y=gate.y-5;y<=gate.y+4;y++) {
+    for(let x=left;x<=right;x++) {
+      assert.equal(canWalk(x,y),Math.abs(x-gate.x)<=43,`gate at ${x},${y}`);
+    }
+  }
+  assert.ok(canWalk(gate.x-75,gate.y+6));
+  assert.ok(canWalk(gate.x+75,gate.y+6));
+});
+
+test('The north bank separates the open trail, the embankment and the water',()=>{
+  for(let x=1180;x<=1340;x+=4) {
+    const y=405+(x-1180)*.1;
+    assert.ok(canWalk(x,y-5) && canWalk(x,y+5),`north trail at ${x}`);
+  }
+  const [bankX,bankY]=oasis.project([.50,.29]);
+  const [waterX,waterY]=oasis.project([.50,.62]);
+  assert.ok(!canWalk(bankX,bankY));
+  assert.equal(rippleOrigin(bankX,bankY),undefined);
+  assert.deepEqual(rippleOrigin(waterX,waterY),[waterX,waterY]);
+  for(const [x,y] of trainingSites) assert.ok(canWalk(x,y));
+});
+
+test('All four oasis shores have a dry approach and stop movement before the water',()=>{
+  const crossings=[
+    [[1029,557],[.15,.66]],
+    [[1303,430],[.65,.50]],
+    [[1450,574],[.83,.71]],
+    [[1240,675],[.50,.90]]
+  ];
+  for(const [dry,water] of crossings) {
+    assert.ok(canWalk(...dry),dry.join());
+    assert.equal(rippleOrigin(...dry),undefined);
+    const submerged=oasis.project(water);
+    assert.ok(!canWalk(...submerged),submerged.join());
+    assert.deepEqual(rippleOrigin(...submerged),submerged);
+  }
+});
+
+test('The trail through the canyon and the oasis loop stay clear of rock bases',()=>{
+  for(const road of roads) for(let i=1;i<road.length;i++){
+    const [ax,ay]=road[i-1],[bx,by]=road[i];
+    const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/4);
+    for(let n=0;n<=steps;n++) {
+      const x=ax+(bx-ax)*n/steps,y=ay+(by-ay)*n/steps;
+      assert.ok(canWalk(x,y),`blocked trail near ${Math.round(x)},${Math.round(y)}`);
+    }
+  }
 });

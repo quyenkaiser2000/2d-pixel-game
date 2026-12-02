@@ -5,7 +5,8 @@ import { createSwordMotes } from './sword-motes.js';
 
 export function createSwordEffects(ctx, world, hero, reducedEffects) {
   const {mapWidth, mapHeight, ground, objects, terrainNoise, environment} = world;
-  const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple} = environment;
+  const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple,
+    groundTraceOpacity=1} = environment;
 
   const fxRandom = randomFrom(34822);
   const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom);
@@ -94,7 +95,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
       if (cover.until<=snowClock) { exposedSnow.delete(key); continue; }
       const x=key%snowColumns*snowTile, y=Math.floor(key/snowColumns)*snowTile;
       if (x<cx-snowTile || y<cy-snowTile || x>cx+viewW || y>cy+viewH) continue;
-      ctx.globalAlpha=snowOpacity(cover);
+      ctx.globalAlpha=snowOpacity(cover)*groundTraceOpacity;
       const h=Math.min(snowTile,mapHeight-y), w=Math.min(snowTile,mapWidth-x);
       if (exposedGround) ctx.drawImage(exposedGround,x,y,w,h,x,y,w,h);
       else pixel(ctx,x,y,w,h,palette.traceDark);

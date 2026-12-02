@@ -1,7 +1,9 @@
 import os
 import re
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from itertools import groupby
 from pathlib import Path
 from threading import Thread
 
@@ -13,10 +15,27 @@ COOLDOWN = re.compile(r'\bcooldown\b')
 OBSERVE_CANVAS = """() => {
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+    if (this.canvas.id === 'world' && image.dataset?.map === 'sa-mac') {
+      window.desertCamera = this.getTransform();
+      window.desertLayers = [];
+    }
+    if (this.canvas.id === 'world' && window.desertCamera && image.src?.endsWith('/vach-da.png')) {
+      const {e,f} = this.getTransform(), camera = window.desertCamera;
+      const x = Math.round((e-camera.e)/camera.a), y = Math.round((f-camera.f)/camera.d);
+      window.desertLayers.push(x + ',' + y);
+    }
+    if (this.canvas.id === 'world' && window.desertCamera && image.dataset?.oasisLayer) {
+      window.desertLayers.push(image.dataset.oasisLayer);
+    }
     if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') || image.dataset?.atlas === 'hero')) {
       const {e: x, f: y} = this.getTransform();
       window.heroPosition = {x, y};
       window.heroDraws = (window.heroDraws ?? 0) + 1;
+      window.desertLayers?.push('hero');
+      if (window.desertCamera) {
+        const camera = window.desertCamera;
+        window.desertHero = {x:(x-camera.e)/camera.a, y:(y-camera.f)/camera.d};
+      }
       if (image.dataset?.atlas === 'hero' && window.snowCamera) {
         window.snowHero = {x: x/3+window.snowCamera.x, y: y/3+window.snowCamera.y};
       }
@@ -40,8 +59,15 @@ OBSERVE_CANVAS = """() => {
   };
   const fillRect = CanvasRenderingContext2D.prototype.fillRect;
   CanvasRenderingContext2D.prototype.fillRect = function (...args) {
+    if (this.canvas.id === 'world' && this.fillStyle === '#b58556' && window.desertLayers &&
+        !window.desertLayers.includes('sand-trace')) {
+      window.desertLayers.push('sand-trace');
+    }
     if (this.canvas.id === 'world' && this.fillStyle === '#d8f7fb') {
       window.swordParticles = (window.swordParticles ?? 0) + 1;
+    }
+    if (this.canvas.id === 'world' && this.fillStyle === '#d9faff') {
+      window.waterSwordParticles = (window.waterSwordParticles ?? 0) + 1;
     }
     return fillRect.apply(this, args);
   };
@@ -502,6 +528,104 @@ def courtyard_sword_pose(page, url):
         expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
 
 
+@contextmanager
+def desert_spawn(page, x, y):
+    def spawn_at_point(route):
+        response = route.fetch()
+        layout = response.text()
+        assert 'export const spawn=[268,862];' in layout
+        route.fulfill(response=response, body=layout.replace(
+            'export const spawn=[268,862];', f'export const spawn=[{x},{y}];'))
+
+    route = '**/sa-mac/layout.js'
+    page.route(route, spawn_at_point)
+    try:
+        yield
+    finally:
+        page.unroute(route, spawn_at_point)
+
+
+def desert_shore_sword(page, url):
+    with desert_spawn(page, 1240, 672):
+        page.goto(url + '?shore=1#sa-mac')
+        ready(page, 'sa-mac')
+        page.keyboard.down('KeyW')
+        try:
+            expect(page.locator('#journey-zone')).to_have_text('Ốc đảo Thanh Tuyền')
+            page.wait_for_function('window.heroDraws > 8')
+            page.keyboard.press('KeyJ')
+            page.wait_for_function('window.waterSwordParticles > 0')
+        finally:
+            page.keyboard.up('KeyW')
+        expect(page.locator('#combat-status')).to_have_text('Xích Phong Sa Mạc')
+        expect(page.locator('#load-error')).to_be_hidden()
+
+
+def desert_cliff_layer(page, url):
+    cases = [
+        (1164, 469, '1081,471', ['wall', 'hero']),
+        (1528, 572, '1593,575', ['wall', 'hero']),
+        (1224, 284, '1228,374', ['hero', 'wall']),
+    ]
+    for x, y, wall, expected in cases:
+        with desert_spawn(page, x, y):
+            page.goto(f'{url}?cliff={x},{y}#sa-mac')
+            ready(page, 'sa-mac')
+            page.wait_for_function("(wall) => desertLayers.includes(wall) && desertLayers.includes('hero')", arg=wall)
+            layers = page.evaluate("(wall) => desertLayers.filter(layer => layer === 'hero' || layer === wall)"
+                                   ".map(layer => layer === wall ? 'wall' : layer)", wall)
+            assert [layer for layer, _ in groupby(layers)] == expected, (x, y, layers)
+
+
+def desert_gate_collision(page, url):
+    for x in (720, 932):
+        with desert_spawn(page, x, 520):
+            page.goto(f'{url}?gate={x}#sa-mac')
+            ready(page, 'sa-mac')
+            page.keyboard.down('KeyW')
+            try:
+                page.wait_for_function('desertHero?.y < 500')
+                page.wait_for_timeout(240)
+                assert page.evaluate('desertHero.y') >= 495
+                page.keyboard.press('Shift')
+                expect(page.locator('#dash')).to_have_class(COOLDOWN)
+                expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
+                assert page.evaluate('desertHero.y') >= 495
+            finally:
+                page.keyboard.up('KeyW')
+
+    for x in (807, 849, 891):
+        with desert_spawn(page, x, 520):
+            page.goto(f'{url}?arch={x}#sa-mac')
+            ready(page, 'sa-mac')
+            page.keyboard.down('KeyW')
+            try:
+                page.wait_for_function('desertHero?.y < 440')
+            finally:
+                page.keyboard.up('KeyW')
+            expect(page.locator('#load-error')).to_be_hidden()
+
+
+def desert_oasis_layers(page, url):
+    with desert_spawn(page, 1032, 568):
+        page.goto(f'{url}?oasis=west-bank#sa-mac')
+        ready(page, 'sa-mac')
+        page.wait_for_function("desertLayers.includes('1081,471') && desertLayers.includes('bank')")
+        assert page.evaluate("desertLayers.indexOf('1081,471') < desertLayers.indexOf('bank')")
+    for x, y in [(1303, 430), (1405, 473)]:
+        with desert_spawn(page, x, y):
+            page.goto(f'{url}?oasis={x},{y}#sa-mac')
+            ready(page, 'sa-mac')
+            assert page.evaluate("desertLayers.indexOf('hero') < desertLayers.indexOf('bank')")
+            page.keyboard.press('KeyD')
+            page.keyboard.press('KeyJ')
+            page.wait_for_function("desertLayers.includes('sand-trace')")
+            assert page.evaluate("""() => {
+              const trace=desertLayers.indexOf('sand-trace');
+              return trace<desertLayers.indexOf('ground') && trace<desertLayers.indexOf('bank');
+            }""")
+
+
 def main():
     handler = partial(QuietHandler, directory=ROOT.parent)
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
@@ -530,6 +654,10 @@ def main():
                 snow_expansion(desktop_page, url)
                 courtyard_sword_pose(desktop_page, url)
                 desert_hud(desktop_page)
+                desert_shore_sword(desktop_page, url)
+                desert_cliff_layer(desktop_page, url)
+                desert_gate_collision(desktop_page, url)
+                desert_oasis_layers(desktop_page, url)
                 touch(touch_page, url)
                 startup_errors(browser, url)
                 browser.close()

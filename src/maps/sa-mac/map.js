@@ -1,40 +1,98 @@
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
-import {canWalk,deadwoods,desertZone,gate,inOasis,mapHeight,mapWidth,markers,oasis,rockArches,spawn,towers,walls} from './layout.js';
+import {canWalk,desertZone,gate,inOasis,mapHeight,mapWidth,markers,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
 import {createGround,terrainNoise} from './terrain.js';
 
-function scenery({x,y,w,kind,flip=false,h},assets) {
-  const image=assets[kind];
-  return {x,y,w,h:h??w*image.naturalHeight/image.naturalWidth,kind,flip,image};
-}
-
-function drawSprite(ctx,item) {
+function drawSprite(ctx,item,placement=item) {
+  const {x,y,w,h,flip}=placement;
   ctx.save();
-  ctx.translate(item.x,item.y);
-  if(item.flip) ctx.scale(-1,1);
-  ctx.drawImage(item.image,-item.w/2,-item.h,item.w,item.h);
+  ctx.translate(x,y);
+  if(flip) ctx.scale(-1,1);
+  ctx.drawImage(item.image,-w/2,-h,w,h);
   ctx.restore();
 }
 
-function shadowSprites(assets) {
+function oasisLayers(image) {
+  const width=image.naturalWidth,height=image.naturalHeight;
+  const ground=canvas(width,height), bank=canvas(width,height);
+  const groundCtx=ground.getContext('2d'),bankCtx=bank.getContext('2d');
+  groundCtx.drawImage(image,0,0);
+  bankCtx.drawImage(image,0,0);
+  ground.dataset.oasisLayer='ground';
+  bank.dataset.oasisLayer='bank';
+  const [left,top]=oasis.project([0,0]);
+  let bottom=top;
+  for(let column=0;column<width;column++) {
+    const x=left+oasis.w*(column+.5)/width;
+    const depth=oasisBankDepth(x);
+    const cut=Math.round((depth-top)*height/oasis.h);
+    groundCtx.clearRect(column,0,1,cut);
+    bankCtx.clearRect(column,cut,1,height-cut);
+    bottom=Math.max(bottom,depth);
+  }
+  return {
+    ground:{...oasis,image:ground},
+    bank:{...oasis,kind:'oasisBank',image:bank,y:bottom,h:bottom-top}
+  };
+}
+
+function spriteMasks(assets) {
   return Object.fromEntries(Object.entries(assets).filter(([kind])=>kind!=='oasis').map(([kind,image])=>{
     const width=256,height=Math.max(1,Math.round(width*image.naturalHeight/image.naturalWidth));
     const mask=canvas(width,height), ctx=mask.getContext('2d');
     ctx.drawImage(image,0,0,width,height);
+    const rgba=ctx.getImageData(0,0,width,height).data;
     ctx.globalCompositeOperation='source-in';
-    ctx.fillStyle='#574036';
+    ctx.fillStyle='#704a36';
     ctx.fillRect(0,0,width,height);
-    return [kind,mask];
+    return [kind,{mask,rgba}];
   }));
 }
 
-function drawShadow(ctx,item,image) {
+function drawShadow(ctx,item,mask) {
   ctx.save();
-  ctx.translate(item.x+4,item.y-6);
-  ctx.transform(item.flip?-1:1,0,-.76,-.23,0,0);
-  ctx.globalAlpha=.29;
-  ctx.drawImage(image,-item.w/2,-item.h,item.w,item.h);
+  ctx.translate(item.x+2,item.y-11);
+  ctx.transform(item.flip?-1:1,0,-.55,-.26,0,0);
+  ctx.filter='blur(1.6px)';
+  ctx.globalAlpha=.23;
+  ctx.drawImage(mask,-item.w/2,-item.h,item.w,item.h);
   ctx.restore();
+}
+
+function opaqueAt(item,{mask,rgba},x,y) {
+  const distance=(x-item.x)/item.w;
+  const column=Math.floor((.5+(item.flip?-distance:distance))*mask.width);
+  const row=Math.floor((1+(y-item.y)/item.h)*mask.height);
+  return column>=0 && column<mask.width && row>=0 && row<mask.height &&
+    rgba[(row*mask.width+column)*4+3]>=192;
+}
+
+function inFrontOfHero(item,hero,masks) {
+  if(hero.y>=item.y) return false;
+  if(item.kind==='oasisBank') return hero.y<oasisBankDepth(hero.x);
+  const sprite=masks[item.kind];
+  if(!sprite) return true;
+  if(Math.abs(hero.x-item.x)>item.w/2 || hero.y<item.y-item.h) return false;
+  if((item.kind==='gate' || item.kind==='rockArch') && Math.abs(hero.x-item.x)<item.w*.13) {
+    return true;
+  }
+  // Use the base at the hero's feet. A tall outer lip can overlap the torso
+  // on screen even when both feet are on open sand in front of the rock.
+  return opaqueAt(item,sprite,hero.x-5,hero.y+2) &&
+    opaqueAt(item,sprite,hero.x+5,hero.y+2);
+}
+
+function heroLayer(objects,hero,masks) {
+  let layer=objects.findIndex(item=>item.y>hero.y);
+  if(layer===-1) return objects.length;
+  for(let i=layer;i<objects.length;i++) {
+    const item=objects[i];
+    if(Math.abs(hero.x-item.x)>(item.w??34)/2+18 || hero.y<item.y-(item.h??42)) continue;
+    if(inFrontOfHero(item,hero,masks)) break;
+    // Move only the hero's slot. The scenery keeps its authored paint order.
+    layer=i+1;
+  }
+  return layer;
 }
 
 function drawSign(ctx,x,y) {
@@ -92,21 +150,30 @@ function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactBut
 export function createMap(ctx,atlases) {
   const assets={wall:atlases.desertWall,tower:atlases.desertTowers,gate:atlases.desertGate,
     oasis:atlases.desertOasis,rockArch:atlases.desertRockArch,deadwood:atlases.desertDeadwood};
-  const landscape=[...walls,...towers,...rockArches,...deadwoods].map(item=>scenery(item,assets));
-  const arch={...scenery({...gate,kind:'gate'},assets),type:'gate',name:'Cổng cổ'};
-  const water=scenery({...oasis,kind:'oasis'},assets);
+  const landscape=scenery.map(item=>({
+    ...item,image:assets[item.kind],
+    ...(item===gate?{type:'gate',name:'Cổng cổ'}:{})
+  }));
+  const {ground:water,bank}=oasisLayers(assets.oasis);
   const base=createGround(), background=base.getContext('2d');
   base.dataset.map='sa-mac';
-  const shadows=shadowSprites(assets);
-  for(const item of [...landscape,arch]) drawShadow(background,item,shadows[item.kind]);
-  const trainingPosts=createTrainingTargets([[684,205],[798,182],[905,211]]);
-  const objects=[...landscape,arch,...markers.map(item=>({...item,kind:'marker'})),
+  const masks=spriteMasks(assets);
+  for(const item of landscape) drawShadow(background,item,masks[item.kind].mask);
+  const trainingPosts=createTrainingTargets(trainingSites);
+  const objects=[...landscape,bank,...markers.map(item=>({...item,kind:'marker'})),
     ...trainingPosts.map(item=>Object.assign(item,{kind:'target'}))].sort((a,b)=>a.y-b.y);
   const random=randomFrom(7183);
   const breeze=Array.from({length:25},()=>({x:random()*mapWidth,y:random()*mapHeight,
     speed:12+random()*16,size:4+random()*17,phase:random()*12}));
   const waterGlints=Array.from({length:28},()=>({x:oasis.x+(random()-.5)*oasis.w*.68,
     y:oasis.y-oasis.h*(.13+random()*.35),phase:random()*12})).filter(({x,y})=>inOasis(x,y));
+  function drawObject(item) {
+    if(item.kind==='marker') {
+      if(item.id==='trail') drawSign(ctx,item.x,item.y);
+      else drawStele(ctx,item.x,item.y);
+    } else if(item.kind==='target') drawTarget(ctx,item);
+    else drawSprite(ctx,item,item.kind==='oasisBank'?oasis:item);
+  }
 
   function createOverview() {
     const width=560,height=Math.round(width*mapHeight/mapWidth);
@@ -114,7 +181,9 @@ export function createMap(ctx,atlases) {
     overview.scale(width/mapWidth,height/mapHeight);
     overview.drawImage(base,0,0);
     drawSprite(overview,water);
-    drawSprite(overview,arch);
+    for(const item of objects) {
+      if(item.image) drawSprite(overview,item,item===bank?oasis:item);
+    }
     return art;
   }
 
@@ -147,16 +216,6 @@ export function createMap(ctx,atlases) {
       ctx.scale(zoom,zoom);
       ctx.translate(-left,-top);
       ctx.drawImage(base,left,top,width,height,left,top,width,height);
-      if(oasis.x+oasis.w/2>left && oasis.x-oasis.w/2<left+width &&
-        oasis.y>top && oasis.y-oasis.h<top+height) {
-        drawSprite(ctx,water);
-        if(!effects.reducedEffects.matches) for(const glint of waterGlints) {
-          ctx.globalAlpha=.28*Math.max(0,Math.sin(time*1.3+glint.phase))**3;
-          pixel(ctx,glint.x,glint.y,5+glint.phase*.5,1,'#e4fff1');
-        }
-        ctx.globalAlpha=1;
-      }
-
       for(const foot of feet) {
         foot.age+=dt;
         if(foot.age>5) continue;
@@ -166,30 +225,30 @@ export function createMap(ctx,atlases) {
       ctx.globalAlpha=1;
       effects.drawExposedGround(left,top,width,height);
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
+      if(oasis.x+oasis.w/2>left && oasis.x-oasis.w/2<left+width &&
+        oasis.y>top && oasis.y-oasis.h<top+height) {
+        drawSprite(ctx,water);
+        if(!effects.reducedEffects.matches) for(const glint of waterGlints) {
+          ctx.globalAlpha=.28*Math.max(0,Math.sin(time*1.3+glint.phase))**3;
+          pixel(ctx,glint.x,glint.y,5+glint.phase*.5,1,'#e4fff1');
+        }
+        ctx.globalAlpha=1;
+      }
       effects.drawWaterRipples();
       actor.drawDashGhosts();
 
-      let drawn=false;
-      for(const item of objects) {
-        if(!drawn && item.y>hero.y) {
+      const heroIndex=heroLayer(objects,hero,masks);
+      for(let i=0;i<objects.length;i++) {
+        if(i===heroIndex) {
           actor.drawAfterimages();
           actor.drawHero();
-          drawn=true;
         }
+        const item=objects[i];
         if(item.x+(item.w??34)/2<left || item.x-(item.w??34)/2>left+width ||
           item.y+10<top || item.y-(item.h??40)>top+height) continue;
-        if(item.kind==='marker') {
-          if(item.id==='trail') drawSign(ctx,item.x,item.y);
-          else drawStele(ctx,item.x,item.y);
-        } else if(item.kind==='target') drawTarget(ctx,item);
-        else {
-          const overlaps=hero.y<item.y && hero.y>item.y-item.h*.88 && Math.abs(hero.x-item.x)<item.w*.4;
-          ctx.globalAlpha=overlaps?.58:1;
-          drawSprite(ctx,item);
-          ctx.globalAlpha=1;
-        }
+        drawObject(item);
       }
-      if(!drawn) {
+      if(heroIndex===objects.length) {
         actor.drawAfterimages();
         actor.drawHero();
       }
@@ -220,8 +279,8 @@ export function createMap(ctx,atlases) {
         traceDark:'#b58556',traceMid:'#d3a46f',traceLight:'#f4cd95',traceGrain:'#c6925c',
         dustShadow:'#a67a51',dustLight:'#e7bf83'
       },
-      showsGroundTrace:canWalk,showsWindTrace:canWalk,emitsWindDust:canWalk,
-      rippleOrigin:(x,y)=>inOasis(x,y)?[x,y]:undefined,showsRipple:inOasis
+      groundTraceOpacity:.36,showsGroundTrace:canWalk,showsWindTrace:canWalk,emitsWindDust:canWalk,
+      rippleOrigin,showsRipple:inOasis
     }
   };
 }

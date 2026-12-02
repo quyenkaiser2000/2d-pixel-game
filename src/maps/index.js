@@ -17,6 +17,21 @@ export const maps = new Map([
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.png',import.meta.url).href
     }
   }],
+  ['vong-trieu',{
+    name:'Trấn Vọng Triều',
+    highRes:true,
+    load:()=>import('./vong-trieu/map.js'),
+    assets:{
+      tideGate:new URL('../../assets/maps/vong-trieu/cong-tran.webp',import.meta.url).href,
+      tideHouse:new URL('../../assets/maps/vong-trieu/hoi-thuong.webp',import.meta.url).href,
+      tideForge:new URL('../../assets/maps/vong-trieu/lo-ren.webp',import.meta.url).href,
+      tideWatch:new URL('../../assets/maps/vong-trieu/lau-canh.webp',import.meta.url).href,
+      tideBell:new URL('../../assets/maps/vong-trieu/chuong.webp',import.meta.url).href,
+      tideStallRed:new URL('../../assets/maps/vong-trieu/quay-do.webp',import.meta.url).href,
+      tideStallBlue:new URL('../../assets/maps/vong-trieu/quay-lam.webp',import.meta.url).href,
+      tideLamp:new URL('../../assets/maps/vong-trieu/den.webp',import.meta.url).href
+    }
+  }],
   ['sa-mac',{
     name:'Xích Phong Sa Mạc',
     highRes:true,

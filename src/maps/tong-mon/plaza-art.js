@@ -15,7 +15,8 @@ const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=x
   const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),e=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;};
 
 /* Hồ khoét thẳng vào mặt lát quảng trường: chỉ vẽ bờ đá + nước, phần đá lát xung quanh giữ nguyên. */
-function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]}) {
+export function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]},look={}) {
+  const S={gap:[88,100,104],top:[218,221,208],cheek:[150,160,158],shade:[34,66,76],water:c=>c,...look};
   const left=Math.floor(x-rx-1), top=Math.floor(y-ry-1), w=Math.ceil(rx*2)+3, h=Math.ceil(ry*2)+3;
   const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
   art.width=w;art.height=h;
@@ -29,16 +30,17 @@ function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]}) {
     if(walk<0) continue;
     const bank=Math.min(dist*(1/oN-1), deckX?dist*(1-1/iN):99, walk), n=vnoise(px*.045,py*.07);
     let c;
-    if(bank<1.5) c=[88,100,104];
-    else if(bank<3.5) c=[218,221,208];
-    else if(bank<5.5) c=[150,160,158];
-    else if(bank<7.5) c=[34,66,76];
+    if(bank<1.5) c=S.gap;
+    else if(bank<3.5) c=S.top;
+    else if(bank<5.5) c=S.cheek;
+    else if(bank<7.5) c=S.shade;
     else {
       const depth=Math.min(1,(bank-7.5)/24), t=depth*depth*(3-2*depth);
       c=[42+(1-t)*26-n*10,104+(1-t)*34-n*14,120+(1-t)*24-n*12];
       const sheen=Math.sin((px*.55-py*1.15)*.07+n*5)*.5+.5; c[0]+=sheen*9;c[1]+=sheen*12;c[2]+=sheen*12;
       if(bank<9.5){c[0]+=12;c[1]+=16;c[2]+=14;}
       if(hash(Math.floor(px),Math.floor(py))>.993){c[0]+=70;c[1]+=70;c[2]+=60;}
+      c=S.water(c);
     }
     const p=(j*w+i)*4;
     d[p]=Math.max(0,Math.min(255,c[0]));d[p+1]=Math.max(0,Math.min(255,c[1]));d[p+2]=Math.max(0,Math.min(255,c[2]));d[p+3]=255;

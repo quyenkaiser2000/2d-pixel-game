@@ -8,6 +8,7 @@ import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonBasin,moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
+import {drawFootCourt,drawMountainLandings} from './mountain-art.js';
 import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
 
 export const tileSize=256;
@@ -361,25 +362,7 @@ function touches(section,left,top,w,h,margin) {
 const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
   stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
-  stamp(1570,1910,244,190,ctx=>{
-    ctx.save();
-    ctx.beginPath();
-    for(const [x,y] of [[1649,1935],[1744,1935],[1751,1950],[1746,1972],[1725,1982],
-      [1703,1985],[1667,1981],[1645,1969],[1643,1949]]) ctx.lineTo(x,y);
-    ctx.closePath();ctx.clip();
-    paving(ctx,1641,1935,113,52,338);
-    ctx.restore();
-    const random=randomFrom(28552);
-    for(let y=1987;y<2087;y+=11) {
-      const w=22+random()*22,x=1700+(random()-.5)*16;
-      polygon(ctx,'#587363',[[x-w/2-2,y+3],[x-w*.38,y-4],[x+w*.37,y-4],
-        [x+w/2+2,y+2],[x+w*.33,y+8],[x-w*.35,y+7]]);
-      polygon(ctx,y%3?'#889483':'#a0a58c',[[x-w/2,y+2],[x-w*.38,y-4],[x+w*.37,y-4],
-        [x+w/2,y+1],[x+w*.33,y+5],[x-w*.34,y+5]]);
-      detailLine(ctx,x-w*.34,y-3,x+w*.32,y-3,'#b2b49a');
-      pixel(ctx,x-2,y+2,6,1,'#657f68');
-    }
-  }),
+  stamp(1560,1880,280,220,ctx=>drawFootCourt(ctx)),
   stamp(300,440,830,760,(ctx,land)=>{
     drawSwordGround(ctx,land);
     drawIslandCompound(ctx,'sword',swordBeds);
@@ -459,6 +442,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       const reach=stair.width/2+15;
       if(stair.x+reach>left && stair.x-reach<left+w && stair.bottom+13>top && stair.top<top+h) {
         drawStaircase(ctx,stair);
+        if(stair===stairs[0]) drawMountainLandings(ctx,stair);
       }
     }
     for(const bridge of crossings) drawIslandBridge(ctx,bridge);

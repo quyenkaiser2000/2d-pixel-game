@@ -210,10 +210,10 @@ function swordPool(ctx,{x,y,rx,ry,theme}) {
 
 const herbStone=['#b6a584','#c0b28f','#a99e81','#bbaa88'];
 const herbAxisStone=['#d6c49c','#cdbb96','#d9c8a3','#d0bf99'];
-const rgb=list=>list.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+export const rgb=list=>list.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
 
 /* Lát một vùng bằng lưới gạch toàn cục (48×15) – các mảng lát cạnh nhau tự khớp mạch. */
-function paveRegion(ctx,left,top,w,h,edgeAt,paletteAt,tone=c=>c,warm=true) {
+export function paveRegion(ctx,left,top,w,h,edgeAt,paletteAt,tone=c=>c,warm=true) {
   const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
   art.width=w;art.height=h;
   const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;

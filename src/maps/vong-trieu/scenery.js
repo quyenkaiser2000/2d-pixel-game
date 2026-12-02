@@ -35,33 +35,55 @@ export function materialSprites() {
 }
 
 const cloth={
-  ochre:['#d3a368','#986336','#6b493a'],jade:['#789384','#47665f','#314965'],
-  teal:['#98b1a5','#526c8a','#3b4c6b'],red:['#c37961','#914740','#623d46']
+  ochre:['#d3a368','#986336','#6b493a'],jade:['#8fae98','#567a68','#3a5650'],
+  teal:['#9fbcc4','#5a7c9a','#3c4f6e'],red:['#d08870','#a04c44','#6a3a40']
 };
+const hairs={ochre:'#3a2a24',jade:'#1f2226',teal:'#2a2428',red:'#1c1a20'};
 
+/* Dân trấn: cùng tỉ lệ với nhân vật chính (đầu, tóc búi, mặt, áo có đai, tay áo, quần, giày), thở và đung đưa tay. */
 export function drawVillager(ctx,item,t) {
   const {x,y,tone}=item;
-  const [light,mid,dark]=cloth[tone];
-  const breath=Math.round(Math.sin(t*2+x)*.46);
-  ellipse(ctx,'#14233479',x+2,y+1,12,4);
-  polygon(ctx,dark,[[x-7,y-19],[x+7,y-19],[x+8,y-7],[x+5,y-1],[x-6,y],[x-9,y-6]]);
-  polygon(ctx,mid,[[x-5,y-18],[x+6,y-18],[x+7,y-11],[x+3,y-4],[x-7,y-4],[x-7,y-11]]);
-  polygon(ctx,light,[[x-7,y-18],[x-4,y-20],[x,y-15],[x+5,y-19],[x+7,y-17],[x+1,y-12],[x-4,y-14]]);
-  pixel(ctx,x-6,y-8,12,2,dark);
-  pixel(ctx,x-3,y-8,4,1,'#deb084');
-  pixel(ctx,x-6,y-2,4,3,'#252d3a');
-  pixel(ctx,x+3,y-3,5,3,'#252d3a');
-  const top=y-31+breath;
-  polygon(ctx,'#242931',[[x-9,top+7],[x-7,top+1],[x-2,top-3],[x+5,top-1],
-    [x+9,top+5],[x+8,top+12],[x-7,top+14]]);
-  pixel(ctx,x-5,top+5,11,9,'#d8a583');
-  pixel(ctx,x-5,top+12,9,2,'#b5836a');
-  pixel(ctx,x-7,top+3,14,3,'#3c3838');
-  pixel(ctx,x-3,top+8,2,1,'#3a3533');
-  pixel(ctx,x+3,top+8,2,1,'#3a3533');
+  const [light,mid,dark]=cloth[tone], hair=hairs[tone];
+  const phase=t*2+x*.37, breath=Math.sin(phase)*.5, sway=Math.round(Math.sin(phase*.5)*1);
+  const skin='#e2b38f', skinShade='#bf8b6c';
+  ellipse(ctx,'#14233488',x+2,y+1,13,4);
+  // chân + giày
+  pixel(ctx,x-5,y-9,4,8,'#2c3240');pixel(ctx,x+1,y-9,4,8,'#2c3240');
+  pixel(ctx,x-6,y-2,5,2,'#1a1c22');pixel(ctx,x+1,y-2,5,2,'#1a1c22');
+  pixel(ctx,x-6,y-2,5,1,'#4a4c56');pixel(ctx,x+1,y-2,5,1,'#4a4c56');
+  // thân áo dài
+  const top=y-34+breath;
+  polygon(ctx,dark,[[x-7,top+11],[x+7,top+11],[x+9,y-8],[x+5,y-6],[x-5,y-6],[x-9,y-8]]);
+  polygon(ctx,mid,[[x-6,top+11],[x+6,top+11],[x+7,y-9],[x-7,y-9]]);
+  polygon(ctx,light,[[x-6,top+11],[x-2,top+11],[x+2,top+18],[x-2,top+24],[x-6,y-11]]);
+  detailLine(ctx,x-2,top+11,x+2,top+18,dark);
+  // đai lưng
+  pixel(ctx,x-7,top+21,14,2,dark);pixel(ctx,x-7,top+21,14,1,light);
+  pixel(ctx,x+2,top+22,2,5,dark);
+  // tay áo
+  for(const side of [-1,1]){
+    const sx=x+side*8, swing=side*sway;
+    polygon(ctx,dark,[[sx-2,top+12],[sx+2,top+12],[sx+2+swing,top+24],[sx-2+swing,top+25]]);
+    polygon(ctx,mid,[[sx-1,top+12],[sx+1,top+12],[sx+1+swing,top+23],[sx-1+swing,top+23]]);
+    pixel(ctx,sx-1+swing,top+24,3,2,skin);
+  }
+  // cổ + đầu
+  pixel(ctx,x-1,top+8,3,4,skinShade);
+  polygon(ctx,skin,[[x-5,top-1],[x+5,top-1],[x+6,top+3],[x+4,top+7],[x+1,top+9],[x-1,top+9],[x-4,top+7],[x-6,top+3]]);
+  pixel(ctx,x-4,top+7,8,1,skinShade);
+  pixel(ctx,x-3,top+3,1,2,'#2a2226');pixel(ctx,x+2,top+3,1,2,'#2a2226');
+  pixel(ctx,x-1,top+7,2,1,'#b06e60');
+  pixel(ctx,x-5,top+5,2,1,'#e89a8a60');pixel(ctx,x+3,top+5,2,1,'#e89a8a60');
+  // tóc + búi
+  polygon(ctx,hair,[[x-6,top+4],[x-6,top-3],[x-3,top-6],[x+3,top-6],[x+6,top-3],[x+6,top+4],[x+5,top+1],[x-1,top-1],[x-5,top+1]]);
+  pixel(ctx,x-3,top-5,5,1,'#5a4c50');
   if(tone==='ochre') {
-    pixel(ctx,x-9,top+2,18,3,'#86734f');
-    pixel(ctx,x-6,top-2,13,4,'#ad9765');
+    polygon(ctx,'#8a7650',[[x-11,top-1],[x+11,top-1],[x+6,top-6],[x-6,top-6]]);
+    polygon(ctx,'#b39c6a',[[x-5,top-6],[x+5,top-6],[x+2,top-11],[x-2,top-11]]);
+    pixel(ctx,x-11,top-1,22,1,'#5c4c34');
+  } else {
+    ellipse(ctx,hair,x,top-8,3,2.5);
+    pixel(ctx,x-4,top-8,8,1,tone==='red'?'#c9a24c':'#9aa8b4');
   }
 }
 
@@ -105,16 +127,24 @@ export function drawStele(ctx,item) {
   pixel(ctx,x-13,y-4,26,3,'#566c69');
 }
 
+const planterKinds=[
+  {leaf:['#65745b','#738267'],bloom:'#c29964',tip:'#ddac78'},
+  {leaf:['#4f6e5c','#62836c'],bloom:'#c9b6dd',tip:'#efe2f4'},
+  {leaf:['#5d7a52','#7a9460'],bloom:'#d47f6a',tip:'#f2b49a'}
+];
 export function drawPlanter(ctx,{x,y}) {
+  const kind=planterKinds[(x*7+y*3)%3], tall=(x+y)%2===0;
   ellipse(ctx,'#1524338a',x+3,y-1,11,4);
   polygon(ctx,'#746456',[[x-9,y-9],[x+9,y-9],[x+7,y],[x-6,y]]);
   polygon(ctx,'#a08064',[[x-9,y-10],[x-5,y-13],[x+5,y-13],[x+9,y-10],[x+6,y-7],[x-6,y-7]]);
+  pixel(ctx,x-7,y-5,14,1,'#5f5246');
   ellipse(ctx,'#514d4b',x,y-10,6,2);
-  for(let i=0;i<6;i++){
-    const u=x+(i-2.5)*2.6,v=y-17-((i*17+x)%5);
-    detailLine(ctx,x,y-10,u,v,i%2?'#738267':'#65745b');
-    pixel(ctx,u-1,v,3,2,i%3===1?'#c29964':'#82906b');
-    if(i%3===1) pixel(ctx,u,v-1,1,1,'#ddac78');
+  const count=tall?5:7;
+  for(let i=0;i<count;i++){
+    const u=x+(i-(count-1)/2)*(tall?2.2:2.4),v=y-(tall?20:15)-((i*17+x)%5);
+    detailLine(ctx,x+(i-(count-1)/2)*.6,y-10,u,v,kind.leaf[i%2]);
+    pixel(ctx,u-1,v,3,2,i%3===1?kind.bloom:kind.leaf[1]);
+    if(i%3===1) pixel(ctx,u,v-1,1,1,kind.tip);
   }
 }
 

@@ -5,6 +5,8 @@ export function terrainNoise(x,y) {
   return Math.sin(x*.074+y*.09)*.4+Math.sin(y*.168-x*.119)*.24+Math.sin(x*.3+y*.22)*.14;
 }
 
+const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
+
 const trace=(ctx,points)=>{
   ctx.beginPath();
   ctx.moveTo(...points[0]);
@@ -12,6 +14,10 @@ const trace=(ctx,points)=>{
 };
 
 const cobbles=['#465165','#4a5466','#50586a','#434e61','#485468'];
+const marketBlocks=[
+  [[305,372],[548,372],[548,662],[305,662]],
+  [[940,372],[1183,372],[1183,662],[940,662]]
+];
 
 function pavedGround(ctx,scenery) {
   const height=704;
@@ -30,6 +36,9 @@ function pavedGround(ctx,scenery) {
     m.lineWidth=width;
     m.stroke();
   }
+  // Chợ hai bên lát kín thành một khối, không còn ô cỏ lọt thỏm giữa các lối.
+  for(const block of marketBlocks) polygon(m,'#000',block);
+  ellipse(m,'#000',square.x,square.y,square.rx+6,square.ry+6);
   for(const {x,y,w,kind} of aprons){
     const broad=w*(kind==='watch'?.47:.44),step=kind==='watch'?12:10;
     polygon(m,'#000',[[x-broad,y-13],[x+broad,y-13],[x+broad,y+3],
@@ -40,19 +49,44 @@ function pavedGround(ctx,scenery) {
   g.fillStyle='#293547';
   g.fillRect(0,0,mapWidth,height);
   tiled(g,0,0,mapWidth,height,cobbles,4109,34,18);
+  // Bo tròn góc, lấp khe nhỏ: làm mờ rồi cắt ngưỡng.
+  const soft=canvas(mapWidth,height),sg=soft.getContext('2d');
+  sg.filter='blur(5px)';
+  sg.drawImage(mask,0,0);
+  sg.filter='none';
+  const md=sg.getImageData(0,0,mapWidth,height),a=md.data;
+  for(let i=3;i<a.length;i+=4) a[i]=a[i]>110?255:0;
+  sg.putImageData(md,0,0);
   g.globalCompositeOperation='destination-in';
-  g.drawImage(mask,0,0);
-  ctx.save();
-  ctx.lineJoin='bevel';
-  ctx.lineCap='butt';
-  ctx.strokeStyle='#293440';
-  for(const [points,width] of paths){
-    trace(ctx,points);
-    ctx.lineWidth=width+5;
-    ctx.stroke();
+  g.drawImage(soft,0,0);
+  g.globalCompositeOperation='source-over';
+  // Bó vỉa: mép trên sáng, mép dưới đổ bóng xuống cỏ; cỏ lấn nhẹ lên mép đá.
+  const edge=g.getImageData(0,0,mapWidth,height),e=edge.data;
+  const inMask=(x,y)=>x>=0&&y>=0&&x<mapWidth&&y<height&&a[(y*mapWidth+x)*4+3]>0;
+  const shade=ctx.getImageData(0,0,mapWidth,height),sd=shade.data;
+  for(let y=1;y<height-1;y++) for(let x=1;x<mapWidth-1;x++){
+    const i=(y*mapWidth+x)*4, inside=a[i+3]>0;
+    if(inside){
+      const up=!inMask(x,y-2)||!inMask(x,y-1), down=!inMask(x,y+1)||!inMask(x,y+2);
+      const side=!inMask(x-1,y)||!inMask(x+1,y)||!inMask(x-2,y)||!inMask(x+2,y);
+      if(up||down||side){
+        const light=up&&!down;
+        const c=light?[146,150,152]:down?[42,52,66]:[96,102,112];
+        e[i]=c[0];e[i+1]=c[1];e[i+2]=c[2];
+      }
+    } else if(inMask(x,y-1)||inMask(x,y-2)||inMask(x,y-3)) {
+      sd[i]*=.62;sd[i+1]*=.64;sd[i+2]*=.7;
+    }
   }
+  ctx.putImageData(shade,0,0);
+  g.putImageData(edge,0,0);
   ctx.drawImage(stone,0,0);
-  ctx.restore();
+  const random=randomFrom(5150);
+  for(let n=0;n<900;n++){
+    const x=Math.floor(random()*mapWidth),y=Math.floor(random()*height);
+    if(!inMask(x,y) || inMask(x,y-4)&&inMask(x,y+4)&&inMask(x-4,y)&&inMask(x+4,y)) continue;
+    for(let b=0;b<4;b++) detailLine(ctx,x+b-2,y+1,x+b-2+(random()-.5)*3,y-2-random()*3,b%2?'#3f5d4a':'#5a7a5c');
+  }
 }
 
 function gardens(ctx,random) {
@@ -123,7 +157,7 @@ function tiled(ctx,x0,y0,w,h,colors,seed,size=35,depth=18) {
   for(let y=yStart;y<y0+h;y+=depth){
     const shift=(Math.floor(y/depth)%2)*Math.round(size/2);
     for(let x=xStart-shift;x<x0+w;x+=size) {
-      const i=Math.floor(random()*colors.length);
+      const i=Math.floor(hash(Math.floor((x+shift)/size),Math.floor(y/depth))*colors.length);
       pixel(ctx,x,y,size-1,depth-1,colors[i]);
       pixel(ctx,x+1,y,size-3,1,'#bcc0bc2c');
       pixel(ctx,x+1,y+depth-2,size-3,1,'#141e2c6f');
@@ -143,7 +177,7 @@ function townBank(ctx,random,scenery) {
   polygon(ctx,'#111d2d',bank.map(([x,y])=>[x+2,y+28]));
   polygon(ctx,'#283848',bank.map(([x,y])=>[x,y+16]));
   polygon(ctx,'#444b54',bank.map(([x,y])=>[x,y+7]));
-  polygon(ctx,'#303d3e',bank);
+  polygon(ctx,'#33443f',bank);
   ctx.save();
   ctx.clip();
   for(let i=0;i<3200;i++){
@@ -165,6 +199,23 @@ function townBank(ctx,random,scenery) {
   }
 
   gardens(ctx,random);
+  // cụm cỏ có khối dưới ánh trăng, thay cho nền tối trơn
+  const tufts=['#2c4a3e','#3d6150','#5f846a'], grass=randomFrom(88123);
+  for(let n=0;n<1500;n++){
+    const x=60+grass()*1390,y=60+grass()*600;
+    ellipse(ctx,'#14222a55',x,y+1,6,2);
+    const blades=5+Math.floor(grass()*4);
+    for(let b=0;b<blades;b++){
+      const bx=x+(b-blades/2)*1.3,lean=(b-blades/2)*1.4+(grass()-.5)*2,hgt=3+grass()*5;
+      detailLine(ctx,bx,y,bx+lean,y-hgt,tufts[b%2]);
+      pixel(ctx,bx+lean,y-hgt,1,1,tufts[2]);
+    }
+    if(n%23===0){
+      const fx=x+5,fy=y-3,petal=n%2?'#c9d4e8':'#e8d3a2';
+      pixel(ctx,fx,fy,1,3,'#2e4a3c');pixel(ctx,fx-1,fy-1,3,1,petal);pixel(ctx,fx,fy-2,1,3,petal);
+    }
+    if(n%31===0){ellipse(ctx,'#1b2a3088',x+9,y+2,4,1.5);ellipse(ctx,'#5e6a70',x+9,y,3.4,2);ellipse(ctx,'#8a969a',x+8,y-.6,1.8,1);}
+  }
   pavedGround(ctx,scenery);
   ctx.restore();
   for(let i=0;i<bank.length;i++){
@@ -181,34 +232,56 @@ function townBank(ctx,random,scenery) {
 
 function townSquare(ctx) {
   const {x,y,rx,ry}=square;
-  ellipse(ctx,'#202c3b',x+4,y+12,rx+7,ry+6);
-  ellipse(ctx,'#5f6170',x,y+6,rx+3,ry+3);
-  ellipse(ctx,'#333e50',x,y,rx,ry);
-  ctx.save();
-  ctx.clip();
-  tiled(ctx,x-rx,y-ry,rx*2,ry*2,['#505765','#59606a','#616470','#525865','#656670'],649,31,17);
-  ctx.restore();
-
-  const rings=[
-    [1,'#292e3cbf'],[.968,'#9d977d'],[.917,'#363d46'],[.889,'#6f6d73'],
-    [.724,'#323e50'],[.689,'#91704f'],[.654,'#ad8055'],[.603,'#3e4553'],[.435,'#74727a'],[.404,'#353e4b']
-  ];
-  for(const [scale,color] of rings){
-    ctx.beginPath();
-    ctx.ellipse(x,y,rx*scale,ry*scale,0,0,Math.PI*2);
-    ctx.strokeStyle=color;
-    ctx.lineWidth=scale===.654?4:2;
-    ctx.stroke();
+  const left=Math.floor(x-rx-8),top=Math.floor(y-ry-8),w=Math.ceil(rx*2)+17,h=Math.ceil(ry*2)+17;
+  const art=canvas(w,h),g=art.getContext('2d'),img=g.createImageData(w,h),d=img.data;
+  const light=['#525a6a','#59606e','#5e6472','#555c6b','#61667a'].map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+  const bands=[[.94,.985,'rim'],[.655,.705,'inlay'],[.395,.425,'inlay']];
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+    const px=left+i+.5,py=top+j+.5,dx=(px-x)/rx,dy=(py-y)/ry,r=Math.hypot(dx,dy);
+    if(r>1.02) continue;
+    const ang=Math.atan2(dy,dx);
+    let c;
+    const band=bands.find(([a,b])=>r>=a&&r<=b);
+    if(band){
+      const [a,b,type]=band, seg=Math.floor(ang*(type==='rim'?38:r*44)/Math.PI), t=(r-a)/(b-a);
+      if(t<.12||t>.88) c=type==='rim'?[40,48,62]:[166,128,82];
+      else if(type==='rim') {c=hash(seg,3)<.5?[118,122,128]:[108,113,121]; if(t<.3) c=c.map(v=>v+26);}
+      else {c=hash(seg,9)<.5?[52,62,80]:[58,68,86]; if(t<.3) c=c.map(v=>v+12);}
+      if(Math.abs((ang*(type==='rim'?38:r*44)/Math.PI)%1)<.05) c=c.map(v=>v-20);
+    } else if(r>.985) c=[70,76,88];
+    else {
+      const row=Math.floor(py/18),ly=py-row*18,shift=(row&1)*17,col=Math.floor((px+shift)/34),lx=px+shift-col*34;
+      if(lx>=33||ly>=17) c=[38,48,62];
+      else {
+        c=light[Math.floor(hash(col,row)*light.length)].slice();
+        if(ly<1) c=c.map(v=>v+20); else if(ly>=16) c=c.map(v=>v-22);
+        if(hash(col*5,row*3)<.12 && Math.abs(lx-10-ly*.8)<.7) c=c.map(v=>v-18);
+      }
+      const lamp=Math.max(0,1-r*1.15)*16;
+      c=c.map((v,k)=>v+lamp*(k===2?.5:1));
+    }
+    const p=(j*w+i)*4;d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
   }
-  for(let i=0;i<60;i++){
-    const a=Math.PI*2*i/60;
-    const px=x+Math.cos(a)*rx*.941,py=y+Math.sin(a)*ry*.941;
-    polygon(ctx,i%5===0?'#ceba8a':'#9e927b',[[px-2,py],[px,py-1],[px+2,py],[px,py+1]]);
-  }
+  g.putImageData(img,0,0);
+  ellipse(ctx,'#1a243388',x+2,y+6,rx+3,ry+3);
+  ctx.drawImage(art,left,top);
   for(const dy of [-1,1]) for(const dx of [-1,1]){
     const a=x+dx*184,b=y+dy*88;
-    polygon(ctx,'#353e4a',[[a-12,b],[a,b-7],[a+12,b],[a,b+7]]);
-    polygon(ctx,'#c5a477',[[a-7,b],[a,b-4],[a+7,b],[a,b+4]]);
+    polygon(ctx,'#2f3846',[[a-11,b],[a,b-6],[a+11,b],[a,b+6]]);
+    polygon(ctx,'#b89670',[[a-6,b],[a,b-3],[a+6,b],[a,b+3]]);
+  }
+  // bệ tròn hai bậc cho đèn hiệu ở tâm
+  for(const [r1,r2,top,face] of [[64,30,'#6d7280','#3c4452'],[46,22,'#7c808c','#464e5c']]){
+    ellipse(ctx,'#1c2532aa',x+3,y+7,r1+3,r2+3);
+    ellipse(ctx,face,x,y+4,r1,r2);
+    ellipse(ctx,top,x,y,r1,r2);
+    ellipse(ctx,'#9a9ca4',x,y-1,r1-2,r2-2);
+    ellipse(ctx,top,x,y,r1-4,r2-3);
+    for(let k=0;k<16;k++){
+      const t=k/16*Math.PI*2;
+      if(Math.sin(t)<.1) continue;
+      pixel(ctx,x+Math.cos(t)*r1,y+3+Math.sin(t)*r2,1,3,'#2c3442');
+    }
   }
 }
 
@@ -350,6 +423,29 @@ export function createTerrain(scenery) {
   water.fill(surface);
   water.save();
   water.clip(surface);
+  // nước nông sáng hơn dọc bờ, sâu dần vào giữa
+  water.lineJoin='round';
+  for(const [width,color] of [[46,'#2a566830'],[26,'#3a6e7c36'],[10,'#5b939c40']]){
+    water.lineWidth=width;water.strokeStyle=color;water.stroke(surface);
+  }
+  // bậc đá chìm dần: càng xuống càng tối
+  const deep=water.createLinearGradient(0,stairs.top+39,0,stairs.bottom+12);
+  deep.addColorStop(0,'#0c1e2c00');deep.addColorStop(1,'#0c1e2c90');
+  water.fillStyle=deep;
+  water.fillRect(left,stairs.top+39,right-left,stairs.bottom-stairs.top);
+  // nước tràn qua từng bậc: vệt bọt ngang ở mép bậc
+  for(let y=stairs.top+42;y<stairs.bottom;y+=7){
+    const fade=1-(y-stairs.top)/(stairs.bottom-stairs.top);
+    pixel(water,left+8,y,right-left-16,1,`rgba(170,214,220,${.18+fade*.25})`);
+    for(let k=0;k<6;k++) pixel(water,left+8+random()*(right-left-26),y-1+random()*2,3+random()*8,1,`rgba(235,248,250,${.2+fade*.35})`);
+  }
+  // ánh đèn soi xuống mặt nước
+  for(const [lx,ly] of [[688,701],[806,701],[508,876],[986,862],[574,1022],[916,1032]]){
+    for(let k=0;k<14;k++){
+      const yy=ly+8+k*5+random()*3, len=10-k*.55+random()*4;
+      pixel(water,lx-len/2+(random()-.5)*4,yy,len,1,k<5?'#f4c27a70':'#e2a86044');
+    }
+  }
   for(let i=0;i<830;i++){
     const x=250+random()*1040,y=694+random()*440;
     pixel(water,x,y,3+random()*20,i%6===0?2:1,i%2?'#60a8b143':'#132b486a');

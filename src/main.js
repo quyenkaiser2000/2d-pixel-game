@@ -5,9 +5,9 @@ import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
-import { equipmentMaterials, getEquipmentItem } from './characters/equipment.js';
+import { equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters } from './characters/equipment-crafting.js';
-import { applyEquipment, applyPlayerTier, createPlayer } from './characters/player.js';
+import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer } from './characters/player.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -54,9 +54,14 @@ const showFeature = bindFeatureDialog(featureDialog, {
     refreshHeroHud();
     return true;
   },
-  craftEquipment(itemId, useBooster) {
-    if (!game || pendingMap) return null;
-    return craftPlayerEquipment(player, itemId, {useBooster, roll:rollForge});
+  craftEquipment(recipeId, options) {
+    if (!game || pendingMap || !liveHero) return null;
+    const result = craftPlayerEquipment(player, recipeId, {...options, roll:rollForge});
+    if (result?.replacedEquipped) {
+      clampPlayerResources(liveHero);
+      refreshHeroHud();
+    }
+    return result;
   }
 });
 let progressionDebugDialog;
@@ -225,7 +230,11 @@ progressionDebugDialog = bindProgressionDebug({
     player.cultivation.breakthroughPills++;
   },
   grantMaterials() {
-    addCraftMaterials(player.equipment, Object.fromEntries(equipmentMaterials.map(({id}) => [id, 30])));
+    const materials = equipmentMaterials.filter(({id}) => id !== refinementMaterialId);
+    addCraftMaterials(player.equipment, Object.fromEntries(materials.map(({id}) => [id, 30])));
+  },
+  grantRefinementMaterial() {
+    addCraftMaterials(player.equipment, {[refinementMaterialId]:1});
   },
   forgeBoosters,
   grantForgeBooster(id) {

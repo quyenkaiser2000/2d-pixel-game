@@ -17,6 +17,11 @@ export function createPlayer(tier = startingTier) {
 
 function applyStats(hero, stats) {
   hero.player.stats = stats;
+  clampPlayerResources(hero);
+}
+
+export function clampPlayerResources(hero) {
+  const {stats} = hero.player;
   hero.hp = Math.min(hero.hp, stats.maxHp);
   hero.qi = Math.min(hero.qi, stats.maxQi);
   hero.stamina = Math.min(hero.stamina, stats.maxStamina);

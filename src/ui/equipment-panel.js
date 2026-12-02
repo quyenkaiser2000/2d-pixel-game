@@ -53,16 +53,20 @@ export function showItemImage(image, item) {
   image.hidden = !item;
   if (!item) {
     delete image.dataset.grade;
+    delete image.dataset.visualId;
     image.removeAttribute('src');
     return;
   }
-  image.dataset.grade = item.gradeId;
-  const source = new URL(`../../assets/ui/equipment/${item.id}.png`, import.meta.url).href;
+  if (item.gradeId) image.dataset.grade = item.gradeId;
+  else delete image.dataset.grade;
+  const visualId = item.visualId ?? item.id;
+  image.dataset.visualId = visualId;
+  const source = new URL(`../../assets/ui/equipment/${visualId}.png`, import.meta.url).href;
   if (image.src !== source) image.src = source;
 }
 
 function renderCharacterWeapon(portrait, sword, grip, weapon) {
-  const pose = swordVisuals[weapon?.id];
+  const pose = swordVisuals[weapon?.visualId];
   const source = pose ? armedCharacterPreview : characterPreview;
   if (portrait.src !== source) portrait.src = source;
   showItemImage(sword, pose && weapon);
@@ -71,6 +75,16 @@ function renderCharacterWeapon(portrait, sword, grip, weapon) {
   sword.style.setProperty('--sword-grip-x', `${pose.grip[0] / 64 * 100}%`);
   sword.style.setProperty('--sword-grip-y', `${pose.grip[1] / 64 * 100}%`);
   sword.style.setProperty('--sword-angle', `${pose.portraitAngle}deg`);
+}
+
+function setGradeBadge(bonus, preview = false) {
+  const badge = document.createElement('span');
+  badge.className = 'equipment-set-grade';
+  badge.dataset.grade = bonus.gradeId;
+  if (preview) badge.dataset.equipmentSetAfterGrade = bonus.gradeId;
+  else badge.dataset.equipmentSetGrade = bonus.gradeId;
+  badge.textContent = bonus.gradeLabel;
+  return badge;
 }
 
 export function bindEquipmentPanel(panel, {changeEquipment}) {
@@ -97,7 +111,7 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
           </figure>
         </div>
         <div class="equipment-set-panel">
-          <h3>Hiệu ứng bộ</h3>
+          <h3 title="Mỗi mốc lấy phẩm thấp nhất trong nhóm món có phẩm cao nhất cùng bộ.">Hiệu ứng bộ</h3>
           <div class="equipment-set-list" data-equipment-active-sets></div>
         </div>
       </div>
@@ -170,12 +184,11 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
   let selectedItemId;
 
   function renderSets(player, candidate, selectedItem) {
-    const worn = collectEquipmentSets(player.equipment.equipped);
-    const countsBefore = new Map(worn.map(({set, count}) => [set.id, count]));
-    const countsAfter = candidate
-      ? new Map(collectEquipmentSets(candidate.equipped).map(({set, count}) => [set.id, count]))
-      : countsBefore;
-    const displayed = new Set(countsBefore.keys());
+    const setsBefore = new Map(collectEquipmentSets(player.equipment.equipped).map(entry => [entry.set.id, entry]));
+    const setsAfter = candidate
+      ? new Map(collectEquipmentSets(candidate.equipped).map(entry => [entry.set.id, entry]))
+      : setsBefore;
+    const displayed = new Set(setsBefore.keys());
     if (selectedItem?.setId) displayed.add(selectedItem.setId);
 
     if (!displayed.size) {
@@ -189,8 +202,10 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
     const sections = [];
     for (const setId of displayed) {
       const set = getEquipmentSet(setId);
-      const before = countsBefore.get(setId) ?? 0;
-      const after = countsAfter.get(setId) ?? 0;
+      const before = setsBefore.get(setId);
+      const after = setsAfter.get(setId);
+      const countBefore = before?.count ?? 0;
+      const countAfter = after?.count ?? 0;
       const section = document.createElement('section');
       section.className = 'equipment-set';
       section.dataset.equipmentSet = setId;
@@ -200,32 +215,35 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
       title.textContent = set.name;
       const count = document.createElement('span');
       count.dataset.equipmentSetCount = '';
-      count.textContent = `Đang mặc ${before}/6`;
+      count.textContent = `Đang mặc ${countBefore}/6`;
       header.append(title, count);
-      if (before !== after) {
+      if (countBefore !== countAfter) {
         const previewCount = document.createElement('span');
-        previewCount.textContent = `Sau đổi ${after}/6`;
+        previewCount.textContent = `Sau đổi ${countAfter}/6`;
         previewCount.className = 'equipment-set-preview-count';
         header.append(previewCount);
       }
       const bonuses = document.createElement('ul');
-      for (const bonus of set.bonuses) {
+      for (const {count:threshold} of set.bonuses) {
         const row = document.createElement('li');
         const label = document.createElement('span');
         const effects = document.createElement('span');
-        const active = bonus.count <= before;
-        const willBeActive = bonus.count <= after;
-        row.dataset.equipmentSetBonus = bonus.count;
-        row.dataset.active = String(active);
-        row.dataset.after = String(willBeActive);
-        label.textContent = `${bonus.count} món`;
-        effects.textContent = formatEquipmentBonuses(bonus.stats);
+        const currentBonus = before?.bonuses.find(bonus => bonus.count === threshold);
+        const nextBonus = after?.bonuses.find(bonus => bonus.count === threshold);
+        row.dataset.equipmentSetBonus = threshold;
+        row.dataset.active = String(Boolean(currentBonus));
+        row.dataset.after = String(Boolean(nextBonus));
+        label.textContent = `${threshold} món`;
+        effects.className = 'equipment-set-effects';
+        if (currentBonus) effects.append(setGradeBadge(currentBonus), formatEquipmentBonuses(currentBonus.stats));
+        else effects.textContent = 'Chưa kích hoạt';
         row.append(label, effects);
-        if (active || willBeActive) {
+        if (currentBonus?.gradeId !== nextBonus?.gradeId) {
           const state = document.createElement('small');
-          state.textContent = active
-            ? (willBeActive ? 'Đang kích hoạt' : 'Đang kích hoạt · Sẽ mất')
-            : 'Sẽ kích hoạt';
+          state.className = 'equipment-set-after';
+          if (nextBonus) {
+            state.append('Sau đổi', setGradeBadge(nextBonus, true), formatEquipmentBonuses(nextBonus.stats));
+          } else state.textContent = 'Sẽ mất hiệu ứng';
           row.append(state);
         }
         bonuses.append(row);

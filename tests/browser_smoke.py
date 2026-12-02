@@ -346,21 +346,26 @@ def forge_material(panel, material_id):
     return panel.locator(f'[data-equipment-material="{material_id}"]')
 
 
-def forge_equipment(panel, item_id, touch=False):
-    recipe = panel.locator(f'[data-forge-select="{item_id}"]')
+def forge_equipment(panel, recipe_id, *, touch=False, quality_roll=0, refine=False):
+    recipe = panel.locator(f'[data-forge-select="{recipe_id}"]')
     (recipe.tap if touch else recipe.click)()
-    expect_equipment_icon(panel.locator('[data-forge-item-image]'), item_id)
-    action = panel.locator(f'[data-equipment-recipe="{item_id}"]')
+    action = panel.locator(f'[data-equipment-recipe="{recipe_id}"]')
     expect(action).to_be_enabled()
-    panel.evaluate('() => { window.restoreForgeRandom = Math.random; Math.random = () => 0; }')
+    panel.evaluate("""(_, quality) => {
+      const rolls = [0, quality];
+      window.restoreForgeRandom = Math.random;
+      Math.random = () => rolls.shift() ?? 0;
+    }""", quality_roll)
     try:
         (action.tap if touch else action.click)()
-        expect(panel.locator('[data-forge-feedback]')).to_contain_text('Đã rèn')
+        feedback = panel.locator('[data-forge-feedback]')
+        expect(feedback).to_be_visible()
+        expect(feedback).to_contain_text('Đã tinh luyện' if refine else 'Đã rèn')
     finally:
         panel.evaluate('() => { Math.random = window.restoreForgeRandom; delete window.restoreForgeRandom; }')
     expect(panel).to_be_visible()
-    expect(recipe).to_have_attribute('data-owned', 'true')
-    expect(action).to_be_disabled()
+    if refine:
+        expect(action).to_be_disabled()
 
 
 def forge_probability(page, url):
@@ -369,32 +374,42 @@ def forge_probability(page, url):
     dialog = page.locator('#feature-dialog')
     admin = page.locator('#progression-debug-dialog')
     close = dialog.locator('.hud-dialog-close')
-    item_id = 'hoang-cuc-weapon'
+    recipe_id = 'hoang-nguyet-hoa-weapon'
+    source_id = 'hoang-nguyet-hoa-thuong-weapon'
+    refined_id = 'hoang-cuc-weapon'
 
-    def select_weapon():
+    def select_weapon(mode='forge'):
         forge = open_forge(page)
-        forge.locator(f'[data-forge-select="{item_id}"]').click()
+        forge.locator(f'[data-forge-mode="{mode}"]').click()
+        forge.locator(f'[data-forge-select="{recipe_id}"]').click()
         return forge
 
-    forge = select_weapon()
-    expect(forge.locator('[data-forge-chance]')).to_have_text('40%')
-    expect(forge.locator('[data-forge-booster]')).to_be_disabled()
-    close.click()
-
-    page.locator('#progression-debug-button').click()
-    admin.locator('#debug-grant-materials').click()
-    admin.locator('#debug-forge-booster').select_option('nguyet-hoa-linh-lo')
-    admin.locator('#debug-grant-forge-booster').click()
-    admin.locator('#debug-forge-roll').select_option('failure')
-    admin.locator('#debug-close').click()
+    def open_admin():
+        page.locator('#progression-debug-button').click()
+        expect(admin).to_be_visible()
 
     forge = select_weapon()
     chance = forge.locator('[data-forge-chance]')
     marks = forge.locator('[data-forge-marks]')
     booster = forge.locator('[data-forge-booster]')
     booster_count = forge.locator('[data-forge-booster-count]')
-    trial = forge.locator(f'[data-equipment-recipe="{item_id}"]')
+    trial = forge.locator(f'[data-equipment-recipe="{recipe_id}"]')
     feedback = forge.locator('[data-forge-feedback]')
+    for grade, percent in [('ha', '65%'), ('trung', '27%'), ('thuong', '8%')]:
+        expect(forge.locator(f'[data-forge-outcome="{grade}"] [data-forge-outcome-chance]')).to_have_text(percent)
+    expect(forge.locator('[data-forge-outcome="cuc"]')).to_have_count(0)
+    expect(chance).to_have_text('40%')
+    expect(booster).to_be_disabled()
+    close.click()
+
+    open_admin()
+    admin.locator('#debug-grant-materials').click()
+    admin.locator('#debug-forge-booster').select_option('nguyet-hoa-linh-lo')
+    admin.locator('#debug-grant-forge-booster').click()
+    admin.locator('#debug-forge-roll').select_option('failure')
+    admin.locator('#debug-close').click()
+
+    select_weapon()
     expect(chance).to_have_text('40%')
     expect(marks).to_have_text('0')
     expect(booster_count).to_have_text('1')
@@ -405,16 +420,15 @@ def forge_probability(page, url):
     trial.click()
     expect(forge.locator('[data-forge-process]')).to_be_visible()
     expect(trial).to_be_disabled()
+    expect(feedback).to_be_visible()
     expect(feedback).to_have_attribute('data-result', 'failed')
-    expect(feedback).to_contain_text('Phôi nhận thêm 1 Linh Ấn.')
     expect(forge.locator('[data-forge-next-chance]')).to_have_text('55%')
     expect(chance).to_have_text('55%')
     expect(marks).to_have_text('1')
     expect(booster_count).to_have_text('0')
     expect(booster).to_be_disabled()
-    expect(forge_material(forge, 'fang')).to_have_text('27')
-    expect(forge_material(forge, 'frost')).to_have_text('28')
-    expect(forge_material(forge, 'moon')).to_have_text('30')
+    for material_id, amount in [('fang', '27'), ('frost', '28'), ('moon', '30')]:
+        expect(forge_material(forge, material_id)).to_have_text(amount)
     close.click()
 
     choose_map(page, 'rung-tuyet')
@@ -422,8 +436,54 @@ def forge_probability(page, url):
     select_weapon()
     expect(chance).to_have_text('55%')
     expect(marks).to_have_text('1')
-    forge_equipment(forge, item_id)
+    forge_equipment(forge, recipe_id, quality_roll=.99)
     expect(forge_material(forge, 'moon')).to_have_text('29')
+    upper_outcome = forge.locator('[data-forge-outcome="thuong"]')
+    expect(upper_outcome).to_have_attribute('data-owned', 'true')
+    expect(upper_outcome.locator('[data-forge-outcome-chance]')).to_have_text('Đã sở hữu')
+    close.click()
+
+    page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
+    equipment = dialog.locator('[data-hud-panel="equipment"]')
+    source = equipment.locator(f'[data-equipment-item="{source_id}"]')
+    expect(source).to_be_visible()
+    expect(equipment.locator(f'[data-equipment-item="{refined_id}"]')).to_have_count(0)
+    source.click()
+    equipment.locator('[data-equipment-action="equip"]').click()
+    power_before = page.locator('#hero-power').inner_text()
+    close.click()
+
+    select_weapon('refine')
+    expect(chance).to_have_text('40%')
+    expect(marks).to_have_text('0')
+    expect(forge.locator('[data-forge-source]')).to_be_visible()
+    expect(forge.locator('[data-forge-outcome="cuc"] [data-forge-outcome-chance]')).to_have_text('100%')
+    expect(trial).to_be_disabled()
+    close.click()
+
+    open_admin()
+    admin.locator('#debug-grant-refinement-material').click()
+    admin.locator('#debug-forge-roll').select_option('failure')
+    admin.locator('#debug-close').click()
+
+    select_weapon('refine')
+    expect(trial).to_be_enabled()
+    trial.click()
+    expect(feedback).to_be_visible()
+    expect(feedback).to_have_attribute('data-result', 'failed')
+    expect(forge.locator('[data-forge-next-chance]')).to_have_text('55%')
+    expect(marks).to_have_text('1')
+    expect(forge_material(forge, 'cuc-linh-tuy')).to_have_text('1')
+    expect(forge_material(forge, 'frost')).to_have_text('23')
+    expect(page.locator('#hero-power')).to_have_text(power_before)
+    forge_equipment(forge, recipe_id, refine=True)
+    expect(forge_material(forge, 'cuc-linh-tuy')).to_have_text('0')
+    close.click()
+
+    page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
+    expect(source).to_have_count(0)
+    expect(equipment.locator(f'[data-equipment-item="{refined_id}"]')).to_have_attribute('data-equipped', 'true')
+    expect(page.locator('#hero-power')).not_to_have_text(power_before)
     close.click()
 
 
@@ -504,22 +564,25 @@ def equipment_hud(page, url):
     forge_shortcut = page.locator('#hud-shortcuts [data-hud-page="forge"] .hud-shortcut-icon')
     assert forge_shortcut.evaluate('icon => parseFloat(getComputedStyle(icon).backgroundSize) >= 170')
     forge = open_forge(page)
-    for material_id in ['fang', 'hide', 'frost', 'thorn', 'scale', 'moon']:
+    for material_id in ['fang', 'hide', 'frost', 'thorn', 'scale', 'moon', 'cuc-linh-tuy']:
         expect(forge_material(forge, material_id)).to_have_text('0')
-    expect(forge.locator('[data-equipment-recipe="hoang-ha-weapon"]')).to_be_disabled()
+    expect(forge.locator('[data-equipment-recipe="hoang-tung-moc-weapon"]')).to_be_disabled()
     recipes = forge.locator('[data-forge-select]')
     expect(recipes).to_have_count(24)
     slot_filter = forge.locator('[data-forge-slot]')
     slot_filter.select_option('weapon')
     expect(recipes).to_have_count(4)
-    forge.locator('[data-forge-grade="cuc"]').click()
+    forge.locator('[data-forge-set="nguyet-hoa"]').click()
     expect(recipes).to_have_count(1)
     slot_filter.select_option('all')
     expect(recipes).to_have_count(6)
-    forge.locator('[data-forge-select="hoang-cuc-weapon"]').click()
-    expect(forge.locator('[data-equipment-recipe="hoang-cuc-weapon"]')).to_be_disabled()
+    forge.locator('[data-forge-select="hoang-nguyet-hoa-weapon"]').click()
+    expect(forge.locator('[data-equipment-recipe="hoang-nguyet-hoa-weapon"]')).to_be_disabled()
     expect(forge.locator('[data-forge-required]')).to_contain_text('Tơ Nguyệt Ảnh')
+    forge.locator('[data-forge-mode="refine"]').click()
+    forge.locator('[data-forge-select="hoang-nguyet-hoa-weapon"]').click()
     forge_shimmer_period = expect_equipment_shimmer(page, forge, minimum_frames=2)
+    forge.locator('[data-forge-mode="forge"]').click()
     for rank_id, rank_label in [('huyen', 'Huyền'), ('dia', 'Địa'), ('thien', 'Thiên')]:
         rank = forge.locator(f'[data-forge-rank="{rank_id}"]')
         rank.click()
@@ -528,7 +591,7 @@ def equipment_hud(page, url):
         expect(forge.locator('[data-forge-empty]')).to_have_text(f'Chưa có công thức {rank_label} cấp.')
         expect(forge.locator('[data-forge-detail]')).to_be_hidden()
     forge.locator('[data-forge-rank="hoang"]').click()
-    expect(forge.locator('[data-forge-grade="all"]')).to_have_attribute('aria-pressed', 'true')
+    expect(forge.locator('[data-forge-set="all"]')).to_have_attribute('aria-pressed', 'true')
     expect(recipes).to_have_count(24)
     ready_filter = forge.locator('[data-forge-ready]')
     ready_filter.click()
@@ -540,16 +603,17 @@ def equipment_hud(page, url):
 
     admin = open_admin()
     admin.locator('#debug-grant-materials').click()
+    admin.locator('#debug-grant-refinement-material').click()
     admin.locator('#debug-close').click()
     forge = open_forge(page)
     for material_id in ['fang', 'hide', 'frost', 'thorn', 'scale', 'moon']:
         expect(forge_material(forge, material_id)).to_have_text('30')
     for slot in ['weapon', 'armor', 'bracers', 'boots', 'ring', 'pendant']:
-        forge_equipment(forge, f'hoang-ha-{slot}')
+        forge_equipment(forge, f'hoang-tung-moc-{slot}')
     expect(forge_material(forge, 'fang')).to_have_text('27')
     ready_filter.click()
-    expect(recipes).to_have_count(18)
-    expect(forge.locator('[data-forge-select="hoang-ha-weapon"]')).to_have_count(0)
+    expect(recipes).to_have_count(24)
+    expect(forge.locator('[data-forge-select="hoang-tung-moc-weapon"]')).to_be_visible()
     ready_filter.click()
     close.click()
     open_equipment()
@@ -593,10 +657,12 @@ def equipment_hud(page, url):
     close.click()
 
     forge = open_forge(page)
-    for grade, exclusive in [('trung', 'thorn'), ('thuong', 'scale'), ('cuc', 'moon')]:
-        forge.locator(f'[data-forge-grade="{grade}"]').click()
-        forge_equipment(forge, f'hoang-{grade}-weapon')
+    for set_id, exclusive, roll in [('thanh-phong', 'thorn', .7), ('han-suong', 'scale', .99), ('nguyet-hoa', 'moon', .99)]:
+        forge.locator(f'[data-forge-set="{set_id}"]').click()
+        forge_equipment(forge, f'hoang-{set_id}-weapon', quality_roll=roll)
         expect(forge_material(forge, exclusive)).to_have_text('29')
+    forge.locator('[data-forge-mode="refine"]').click()
+    forge_equipment(forge, 'hoang-nguyet-hoa-weapon', refine=True)
     expect(page.locator('#hero-realm')).to_contain_text('tầng 1')
     close.click()
     open_equipment()
@@ -701,6 +767,30 @@ def equipment_hud(page, url):
     expect(owned).to_have_count(14)
     expect(item('hoang-trung-armor')).to_have_attribute('data-equipped', 'false')
     equip_item('hoang-trung-armor')
+    close.click()
+
+    admin = open_admin()
+    upper_armor = 'hoang-tung-moc-thuong-armor'
+    upper_boots = 'hoang-tung-moc-thuong-boots'
+    refined_weapon = 'hoang-tung-moc-cuc-weapon'
+    for item_id in [upper_armor, upper_boots, refined_weapon]:
+        admin.locator('#debug-equipment').select_option(item_id)
+        admin.locator('#debug-grant-equipment').click()
+    admin.locator('#debug-close').click()
+    open_equipment()
+    equip_item(upper_armor)
+    pair_bonus = tung_moc.locator('[data-equipment-set-bonus="2"]')
+    quad_bonus = tung_moc.locator('[data-equipment-set-bonus="4"]')
+    expect(pair_bonus.locator('[data-equipment-set-grade]')).to_contain_text('Hạ phẩm')
+    item(upper_boots).click()
+    expect(pair_bonus.locator('[data-equipment-set-after-grade]')).to_contain_text('Thượng phẩm')
+    equip_item(upper_boots)
+    expect(pair_bonus.locator('[data-equipment-set-grade]')).to_contain_text('Thượng phẩm')
+    expect(quad_bonus.locator('[data-equipment-set-grade]')).to_contain_text('Hạ phẩm')
+    equip_item(refined_weapon)
+    expect_equipment_icon(held_sword, 'hoang-ha-weapon')
+    assert expect_equipment_frame(weapon_icon, 'cuc') == grade_colors['cuc']
+    expect_equipped_view('hoang-ha-weapon')
     close.click()
 
 
@@ -995,7 +1085,7 @@ def snow_encounter(page, url):
     forge = open_forge(page)
     for material_id, amount in [('fang', '2'), ('hide', '2'), ('frost', '1')]:
         expect(forge_material(forge, material_id)).to_have_text(amount)
-    forge_equipment(forge, 'hoang-ha-weapon')
+    forge_equipment(forge, 'hoang-tung-moc-weapon')
     expect(forge_material(forge, 'fang')).to_have_text('0')
     dialog.locator('.hud-dialog-close').click()
     page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
@@ -1220,7 +1310,7 @@ def touch_equipment_hud(page, url):
     forge.locator('[data-forge-rank="huyen"]').tap()
     expect(forge.locator('[data-forge-empty]')).to_have_text('Chưa có công thức Huyền cấp.')
     forge.locator('[data-forge-rank="hoang"]').tap()
-    forge_equipment(forge, 'hoang-ha-armor', touch=True)
+    forge_equipment(forge, 'hoang-tung-moc-armor', touch=True)
     dialog.locator('.hud-dialog-close').tap()
     page.locator('#hud-shortcuts [data-hud-page="equipment"]').tap()
     panel = dialog.locator('[data-hud-panel="equipment"]')

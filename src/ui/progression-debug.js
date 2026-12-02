@@ -1,10 +1,10 @@
-import { equipmentRecipes } from '../characters/equipment.js';
+import { equipmentItems, refinementMaterialId } from '../characters/equipment.js';
 import { calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatMeterValue, formatNumber } from './hud.js';
 
 export function bindProgressionDebug({
   adminButton, tiers, openDialog, getHero, getCombatPower, selectTier, setProgress, grantPill, grantMaterials, grantEquipment,
-  attemptAdvance, refill, forgeBoosters, grantForgeBooster, setForgeTestRoll, getForgeTestRoll
+  attemptAdvance, refill, forgeBoosters, grantForgeBooster, grantRefinementMaterial, setForgeTestRoll, getForgeTestRoll
 }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'progression-debug-dialog';
@@ -57,6 +57,10 @@ export function bindProgressionDebug({
         <span>Đang có <output id="debug-forge-booster-count" for="debug-forge-booster"></output></span>
         <button id="debug-grant-forge-booster" type="button">Thêm 1 vật phẩm</button>
       </div>
+      <div class="debug-actions debug-forge-stock">
+        <span>Cực Linh Tủy <output id="debug-refinement-count"></output></span>
+        <button id="debug-grant-refinement-material" type="button">Thêm 1 Cực Linh Tủy</button>
+      </div>
       <label for="debug-forge-roll">Kết quả thử rèn</label>
       <select id="debug-forge-roll" aria-describedby="debug-forge-roll-hint">
         <option value="natural">Theo tỷ lệ hiển thị</option>
@@ -80,6 +84,7 @@ export function bindProgressionDebug({
   const pillCount = dialog.querySelector('#debug-pill-count');
   const forgeBoosterInput = dialog.querySelector('#debug-forge-booster');
   const forgeBoosterCount = dialog.querySelector('#debug-forge-booster-count');
+  const refinementCount = dialog.querySelector('#debug-refinement-count');
   const forgeRoll = dialog.querySelector('#debug-forge-roll');
   const equipmentInput = dialog.querySelector('#debug-equipment');
   const advance = dialog.querySelector('#debug-advance');
@@ -87,7 +92,7 @@ export function bindProgressionDebug({
   const feedback = dialog.querySelector('#debug-feedback');
   const statElements = [...dialog.querySelectorAll('[data-stat]')];
   for (const tier of tiers) tierInput.add(new Option(tier.label, tier.id));
-  for (const item of equipmentRecipes) equipmentInput.add(new Option(`${item.name} · ${item.qualityLabel}`, item.id));
+  for (const item of equipmentItems) equipmentInput.add(new Option(`${item.name} · ${item.qualityLabel}`, item.id));
   for (const {id, label, bonus} of forgeBoosters) forgeBoosterInput.add(new Option(`${label} (+${bonus} điểm %)`, id));
 
   function renderForgeBooster(hero = getHero()) {
@@ -115,6 +120,7 @@ export function bindProgressionDebug({
     progressInput.value = Math.round(cultivation.progress * 1000) / 10;
     pillCount.value = cultivation.breakthroughPills;
     renderForgeBooster(hero);
+    refinementCount.value = formatNumber(hero.player.equipment.materials[refinementMaterialId] ?? 0);
     forgeRoll.value = getForgeTestRoll();
     advance.disabled = !next;
     advance.textContent = isBreakthrough ? 'Thử đột phá thành công' : 'Thử lên tầng';
@@ -175,6 +181,13 @@ export function bindProgressionDebug({
     renderForgeBooster(hero);
     feedback.textContent = `Đã thêm 1 ${booster.label} để thử rèn.`;
   });
+  dialog.querySelector('#debug-grant-refinement-material').addEventListener('click', () => {
+    const hero = getHero();
+    if (!hero) return;
+    grantRefinementMaterial();
+    refinementCount.value = formatNumber(hero.player.equipment.materials[refinementMaterialId]);
+    feedback.textContent = 'Đã thêm 1 Cực Linh Tủy để thử tinh luyện.';
+  });
   forgeRoll.addEventListener('change', () => {
     setForgeTestRoll(forgeRoll.value);
     feedback.textContent = forgeRoll.value === 'natural'
@@ -182,9 +195,11 @@ export function bindProgressionDebug({
       : 'Đã đặt kết quả cho lần rèn tiếp theo có tỷ lệ dưới 100%.';
   });
   function grantSelectedEquipment(fullSet) {
-    const selected = equipmentRecipes.find(item => item.id === equipmentInput.value);
+    const selected = equipmentItems.find(item => item.id === equipmentInput.value);
     if (!selected) return;
-    const ids = fullSet ? equipmentRecipes.filter(item => item.setId === selected.setId).map(item => item.id) : [selected.id];
+    const ids = fullSet
+      ? equipmentItems.filter(item => item.setId === selected.setId && item.gradeId === selected.gradeId).map(item => item.id)
+      : [selected.id];
     const granted = grantEquipment(ids);
     feedback.textContent = granted ? `Đã thêm ${granted} món thử nghiệm vào túi.` : 'Các món đã có trong túi.';
   }

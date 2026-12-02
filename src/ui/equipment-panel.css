@@ -170,7 +170,7 @@
   transform: translate(calc(-1 * var(--sword-grip-x)), calc(-1 * var(--sword-grip-y))) rotate(var(--sword-angle));
 }
 
-[data-equipment-character-sword][data-grade="cuc"] {
+[data-equipment-character-sword][data-visual-id="hoang-cuc-weapon"] {
   /* Crop the loose tassel in the held pose, where the icon is upside down. */
   clip-path: polygon(0 0, 100% 0, 100% 73.4%, 33.8% 73.4%, 33.8% 100%, 0 100%);
 }
@@ -262,6 +262,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="ha"]),
+.equipment-set-grade[data-grade="ha"],
 [data-forge-grade="ha"] {
   --grade-rim: #5aab72;
   --grade-light: #a2e5a5;
@@ -269,6 +270,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="trung"]),
+.equipment-set-grade[data-grade="trung"],
 [data-forge-grade="trung"] {
   --grade-rim: #5e9ed5;
   --grade-light: #b3ddff;
@@ -276,6 +278,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="thuong"]),
+.equipment-set-grade[data-grade="thuong"],
 [data-forge-grade="thuong"] {
   --grade-rim: #b184df;
   --grade-light: #e3bfff;
@@ -283,6 +286,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="cuc"]),
+.equipment-set-grade[data-grade="cuc"],
 [data-forge-grade="cuc"] {
   --grade-rim: #e98b37;
   --grade-light: #ffd29a;
@@ -449,9 +453,9 @@
 
 .equipment-set li {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: baseline;
-  gap: 4px 7px;
+  gap: 2px 7px;
   color: var(--muted);
   font-size: .88em;
 }
@@ -459,6 +463,26 @@
 .equipment-set li[data-active="true"] { color: #a5edb7 }
 .equipment-set li[data-active="false"][data-after="true"] { color: #edc88e }
 .equipment-set li[data-active="true"][data-after="false"] { color: #ffc0a8 }
+
+.equipment-set-effects, .equipment-set-after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 5px;
+}
+
+.equipment-set-after {
+  grid-column: 2;
+  color: #edc88e;
+}
+
+.equipment-set-grade {
+  padding-inline: 4px;
+  color: var(--grade-light);
+  background: var(--grade-shade);
+  border: 1px solid var(--grade-rim);
+  font-size: .9em;
+}
 
 .equipment-inspect-overview {
   --equipment-image-size: clamp(68px, 12vw, 88px);

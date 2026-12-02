@@ -8,7 +8,7 @@ import { createSnowWolf } from '../src/npcs/snow-wolf.js';
 import { createCombat } from '../src/skills/combat.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../src/skills/combat-stats.js';
 
-function prepareCombat(spawn = [100, 100], tier) {
+function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5) {
   const axes = {x: 0, y: 0};
   const input = {axes: () => axes};
   const canWalk = () => true;
@@ -38,7 +38,7 @@ function prepareCombat(spawn = [100, 100], tier) {
     targetDirection: () => enemy.targetDirection(),
     hitEnemy: (technique, axis) => enemy.hitWolf(technique, axis)
   });
-  const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects);
+  const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects, lootRoll);
   const advanceFrames = frames => {
     for (let i = 0; i < frames; i++) combat.update(.05);
   };
@@ -104,10 +104,29 @@ test('Kiếm Khí trừ 18, 24 và 32 máu của Tuyết Lang rồi hạ quái �
   assert.equal(enemy.encounter.outcome, 'won');
   const {equipment} = hero.player;
   assert.deepEqual(equipment.inventory, []);
-  assert.deepEqual(equipment.materials, {fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0});
+  const expected = {fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0, 'cuc-linh-tuy':0};
+  assert.deepEqual(equipment.materials, expected);
   combat.attack();
   advanceFrames(20);
-  assert.deepEqual(equipment.materials, {fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0});
+  assert.deepEqual(equipment.materials, expected);
+});
+
+test('Tuyết Lang chỉ gieo và cấp Cực Linh Tủy một lần khi bị hạ', () => {
+  let rolls = 0;
+  const {combat, enemy, hero, advanceFrames} = prepareCombat([69, 292], cultivationTiers[6], () => {
+    rolls++;
+    return .001;
+  });
+  enemy.toggleTarget();
+  combat.attack();
+  advanceFrames(30);
+  assert.equal(enemy.wolf.hp, 0);
+  assert.equal(rolls, 1);
+  assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
+  combat.attack();
+  advanceFrames(30);
+  assert.equal(rolls, 1);
+  assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
 });
 
 test('Tuyết Lang cần ba đòn ở tầng 3, hai ở tầng 4 và một ở tầng 7', () => {

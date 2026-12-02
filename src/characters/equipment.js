@@ -15,13 +15,17 @@ const ranks = [
 ];
 
 const grades = Object.freeze([
-  {id:'ha', label:'Hạ phẩm'},
-  {id:'trung', label:'Trung phẩm'},
-  {id:'thuong', label:'Thượng phẩm'},
-  {id:'cuc', label:'Cực phẩm'}
+  {id:'ha', label:'Hạ phẩm', factor:.8},
+  {id:'trung', label:'Trung phẩm', factor:1},
+  {id:'thuong', label:'Thượng phẩm', factor:1.25},
+  {id:'cuc', label:'Cực phẩm', factor:1.55}
 ].map(Object.freeze));
+const gradeIndexById = new Map(grades.map(({id}, index) => [id, index]));
 
 export const equipmentLadder = Object.freeze(ranks.map(rank => Object.freeze({...rank, grades})));
+export const refinementMaterialId = 'cuc-linh-tuy';
+export const refinementDropChance = .005;
+const formatDropChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
 export const equipmentMaterials = Object.freeze([
   {id:'fang', label:'Nanh Tuyết Lang', source:'Tuyết Lang', available:true},
@@ -29,7 +33,8 @@ export const equipmentMaterials = Object.freeze([
   {id:'frost', label:'Hàn tinh', source:'Tuyết Lang', available:true},
   {id:'thorn', label:'Gai Phong Nha', source:'Phong Nha Trư', available:false},
   {id:'scale', label:'Vảy Hàn Tinh', source:'Hàn Tinh Tích', available:false},
-  {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu', available:false}
+  {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu', available:false},
+  {id:refinementMaterialId, label:'Cực Linh Tủy', source:`Tuyết Lang · ${formatDropChance.format(refinementDropChance)}`, available:true}
 ].map(Object.freeze));
 
 export const equipmentMaterialDrops = Object.freeze({
@@ -58,41 +63,71 @@ const hoangSets = [
   }}
 ];
 
-const setsById = new Map(hoangSets.map(({id, name, bonuses}) => [id, Object.freeze({
-  id, name,
-  bonuses:Object.freeze(bonuses.map((stats, index) => Object.freeze({count:2 * (index + 1), stats:Object.freeze(stats)})))
-})]));
+function scaleStats(stats, grade, nativeGrade) {
+  const ratio = grade.factor / nativeGrade.factor;
+  return Object.freeze(Object.fromEntries(Object.entries(stats).map(([id, value]) =>
+    [id, Math.max(1, Math.round(value * ratio))])));
+}
+
+const setsById = new Map(hoangSets.map(({id, name, bonuses}, nativeIndex) => {
+  const nativeGrade = grades[nativeIndex];
+  return [id, Object.freeze({
+    id, name,
+    bonuses:Object.freeze(bonuses.map((stats, index) => Object.freeze({
+      count:2 * (index + 1),
+      variants:Object.freeze(grades.map(grade => Object.freeze({
+        gradeId:grade.id, gradeLabel:grade.label, stats:scaleStats(stats, grade, nativeGrade)
+      })))
+    })))
+  })];
+}));
 
 const recipeBases = {
   weapon:['fang', 2], armor:['hide', 2], bracers:['hide', 1],
   boots:['hide', 1], ring:['fang', 1], pendant:['frost', 1]
 };
 
-function recipeForSlot(slot, gradeIndex, setMaterial) {
+function recipeForSlot(slot, setIndex, setMaterial) {
   const [material, quantity] = recipeBases[slot];
-  const recipe = {[material]:quantity + gradeIndex};
-  if (material !== 'frost' && gradeIndex > 0) recipe.frost = gradeIndex;
+  const recipe = {[material]:quantity + setIndex};
+  if (material !== 'frost' && setIndex > 0) recipe.frost = setIndex;
   if (setMaterial) recipe[setMaterial] = 1;
   return Object.freeze(recipe);
 }
 
 const hoang = equipmentLadder[0];
-export const equipmentRecipes = Object.freeze(hoang.grades.flatMap((grade, index) => {
-  const set = hoangSets[index];
-  return equipmentSlots.map(({id:slot, label}) => Object.freeze({
-    id:`${hoang.id}-${grade.id}-${slot}`,
-    name:`${slot === 'weapon' ? 'Kiếm' : label} ${set.name}`,
-    slot,
-    rankId:hoang.id,
-    gradeId:grade.id,
-    setId:set.id,
-    qualityLabel:`${hoang.label} cấp · ${grade.label}`,
-    stats:Object.freeze(set.stats[slot]),
-    rareMaterial:set.material,
-    recipe:recipeForSlot(slot, index, set.material)
-  }));
-}));
-const itemsById = new Map(equipmentRecipes.map(item => [item.id, item]));
+const hoangBlueprints = hoangSets.flatMap((set, setIndex) => {
+  const nativeGrade = hoang.grades[setIndex];
+  return equipmentSlots.map(({id:slot, label}) => {
+    const id = `${hoang.id}-${set.id}-${slot}`;
+    const name = `${slot === 'weapon' ? 'Kiếm' : label} ${set.name}`;
+    const visualId = `${hoang.id}-${nativeGrade.id}-${slot}`;
+    const variants = hoang.grades.map(grade => Object.freeze({
+      id:grade === nativeGrade ? visualId : `${hoang.id}-${set.id}-${grade.id}-${slot}`,
+      visualId,
+      blueprintId:id,
+      name, slot, rankId:hoang.id, gradeId:grade.id, setId:set.id,
+      qualityLabel:`${hoang.label} cấp · ${grade.label}`,
+      stats:scaleStats(set.stats[slot], grade, nativeGrade)
+    }));
+    const sourceItem = variants[2];
+    const refinedItem = variants[3];
+    const recipe = Object.freeze({
+      id, name, visualId, slot, rankId:hoang.id, setId:set.id, setLabel:set.name,
+      nativeGradeId:nativeGrade.id, rareMaterial:set.material, recipe:recipeForSlot(slot, setIndex, set.material),
+      outcomes:Object.freeze(variants.slice(0, 3)), sourceItem, refinedItem
+    });
+    return {recipe, variants};
+  });
+});
+export const forgeRecipes = Object.freeze(hoangBlueprints.map(({recipe}) => recipe));
+export const equipmentItems = Object.freeze(hoangBlueprints.flatMap(({variants}) => variants));
+const itemsById = new Map(equipmentItems.map(item => [item.id, item]));
+const forgeRecipesById = new Map(forgeRecipes.map(recipe => [recipe.id, recipe]));
+
+export function getForgeRecipe(id) {
+  return forgeRecipesById.get(id);
+}
 
 export function getEquipmentItem(id) {
   return itemsById.get(id);
@@ -116,25 +151,32 @@ function wornItems(equipped) {
   });
 }
 
-function countSets(items) {
+function activeSetBonuses(items) {
   const pieces = new Map();
-  for (const item of items) pieces.set(item.setId, (pieces.get(item.setId) ?? 0) + 1);
-  return Array.from(pieces, ([id, count]) => ({set:getEquipmentSet(id), count}));
+  for (const item of items) {
+    const indices = pieces.get(item.setId) ?? [];
+    indices.push(gradeIndexById.get(item.gradeId));
+    pieces.set(item.setId, indices);
+  }
+  return Array.from(pieces, ([id, indices]) => {
+    const set = getEquipmentSet(id);
+    // The Nth best piece sets the grade of the N-piece milestone.
+    indices.sort((a, b) => b - a);
+    const bonuses = set.bonuses.filter(({count}) => count <= indices.length)
+      .map(({count, variants}) => ({count, ...variants[indices[count - 1]]}));
+    return {set, count:indices.length, bonuses};
+  });
 }
 
 export function collectEquipmentSets(equipped) {
-  return countSets(wornItems(equipped));
+  return activeSetBonuses(wornItems(equipped));
 }
 
 export function collectEquipmentStats(tier, equipped) {
   const stats = {...tier.stats};
   const items = wornItems(equipped);
   const bonuses = items.map(item => item.stats);
-  for (const {set, count} of countSets(items)) {
-    for (const bonus of set.bonuses) {
-      if (count >= bonus.count) bonuses.push(bonus.stats);
-    }
-  }
+  for (const entry of activeSetBonuses(items)) bonuses.push(...entry.bonuses.map(bonus => bonus.stats));
   for (const bonus of bonuses) {
     for (const [stat, amount] of Object.entries(bonus)) stats[stat] += amount;
   }

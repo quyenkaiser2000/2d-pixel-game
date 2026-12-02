@@ -1,6 +1,7 @@
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { directions, directionReach } from './directions.js';
+import { getEquipmentItem } from './equipment.js';
 import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
 import { techniques } from '../skills/sword-combo.js';
 
@@ -20,6 +21,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
   const shadow=drawShadow ?? drawCourtShadow;
 
+  function equippedSwordVisual() {
+    return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
+  }
+
   function drawCourtShadow() {
     ellipse(ctx,'#6a849d55',4*swordsmanScale,1,13*swordsmanScale,4*swordsmanScale);
     ellipse(ctx,'#45586a55',0,1,8*swordsmanScale,3*swordsmanScale);
@@ -27,7 +32,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawDashGhosts() {
     if (reducedEffects.matches) return;
-    const weapon=hero.player.equipment.equipped.weapon;
+    const weapon=equippedSwordVisual();
     for (const ghost of dashGhosts) {
       if (ghost.age>=ghost.life) continue;
       const alpha=1-ghost.age/ghost.life;
@@ -134,7 +139,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawAfterimages() {
     if (reducedEffects.matches) return;
-    const weapon=hero.player.equipment.equipped.weapon;
+    const weapon=equippedSwordVisual();
     for (const image of afterimages) {
       if (image.age>=image.life) continue;
       const fade=(1-image.age/image.life)**1.3;
@@ -162,7 +167,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawHero(walkLift=0) {
-    const weapon=hero.player.equipment.equipped.weapon;
+    const weapon=equippedSwordVisual();
     const auraTime=weapon?performance.now()/1000:undefined;
     ctx.save();
     ctx.translate(...project(hero.x,hero.y));

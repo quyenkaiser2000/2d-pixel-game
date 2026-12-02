@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cultivationTiers, perfectedTier } from '../src/characters/cultivation-tiers.js';
-import { addCraftMaterials, canCraftEquipment, craftEquipment, forgeBoosters, previewForge }
+import { addCraftMaterials, craftEquipment, forgeBoosters, previewForge, rollEquipmentDrops }
   from '../src/characters/equipment-crafting.js';
 import {
-  collectEquipmentSets, equipmentLadder, equipmentMaterialDrops, equipmentMaterials, equipmentRecipes,
-  equipmentSlots, getEquipmentItem, previewEquipment
+  collectEquipmentSets, equipmentItems, equipmentLadder, equipmentMaterialDrops, equipmentMaterials, equipmentSlots,
+  forgeRecipes, getEquipmentItem, getForgeRecipe, previewEquipment, refinementMaterialId
 } from '../src/characters/equipment.js';
 import { applyEquipment, applyPlayerTier, createPlayer, startingTier } from '../src/characters/player.js';
 import { calculateCombatPower } from '../src/skills/combat-stats.js';
@@ -14,8 +14,10 @@ const hoangGradeTiers = [
   ['ha', startingTier], ['trung', cultivationTiers[3]],
   ['thuong', cultivationTiers[6]], ['cuc', perfectedTier]
 ];
-const successfulRoll = {roll: () => 0};
+const successfulRoll = {roll: () => 0, qualityRoll: () => 0};
 const failedRoll = {roll: () => .99};
+const hoangSets = ['tung-moc', 'thanh-phong', 'han-suong', 'nguyet-hoa'];
+const grades = ['ha', 'trung', 'thuong', 'cuc'];
 
 function createHero(tier = startingTier) {
   const player = createPlayer(tier);
@@ -23,31 +25,44 @@ function createHero(tier = startingTier) {
   return {player, hp:maxHp, qi:maxQi, stamina:maxStamina};
 }
 
-function craftTestItem(player, id) {
-  addCraftMaterials(player.equipment, getEquipmentItem(id).recipe);
-  assert.equal(craftEquipment(player, id, successfulRoll).status, 'success');
+function grantTestItem(player, id) {
+  assert.ok(getEquipmentItem(id));
+  player.equipment.inventory.push(id);
 }
 
-test('Bốn cấp trang bị có đủ bốn phẩm, Hoàng cấp có đồ cho cả sáu ô', () => {
+test('Hoàng cấp có 24 phôi và 96 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
   const {equipment} = createPlayer();
   assert.deepEqual(equipmentLadder.map(rank => rank.id), ['hoang', 'huyen', 'dia', 'thien']);
   for (const rank of equipmentLadder) {
-    assert.deepEqual(rank.grades.map(grade => grade.id), ['ha', 'trung', 'thuong', 'cuc']);
+    assert.deepEqual(rank.grades.map(grade => grade.id), grades);
   }
   assert.equal(equipmentSlots.length, 6);
   assert.deepEqual(equipment.inventory, []);
   for (const {id} of equipmentMaterials) assert.equal(equipment.materials[id], 0);
-  assert.equal(new Set(equipmentRecipes.map(item => item.id)).size, 24);
+  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 24);
+  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 96);
 
   for (const {id:slot} of equipmentSlots) {
-    for (const [grade] of hoangGradeTiers) {
-      const id = `hoang-${grade}-${slot}`;
-      const item = getEquipmentItem(id);
-      assert.ok(equipmentRecipes.includes(item));
-      assert.equal(item.slot, slot);
-      assert.equal(item.rankId, 'hoang');
-      assert.equal(item.gradeId, grade);
-    }
+    hoangSets.forEach((setId, index) => {
+      const recipe = getForgeRecipe(`hoang-${setId}-${slot}`);
+      const legacyId = `hoang-${grades[index]}-${slot}`;
+      const variants = [...recipe.outcomes, recipe.refinedItem];
+      assert.deepEqual(variants.map(item => item.gradeId), grades);
+      assert.equal(recipe.sourceItem, variants[2]);
+      assert.equal(getEquipmentItem(legacyId), variants[index]);
+      for (const item of variants) {
+        assert.equal(item.visualId, legacyId);
+        assert.equal(item.blueprintId, recipe.id);
+        assert.equal(item.slot, slot);
+        assert.equal(item.rankId, 'hoang');
+        assert.equal(item.setId, setId);
+      }
+      for (const [index, item] of variants.slice(1).entries()) {
+        for (const [stat, amount] of Object.entries(variants[index].stats)) {
+          assert.ok(item.stats[stat] >= amount, `${item.id} ${stat}`);
+        }
+      }
+    });
   }
 });
 
@@ -56,7 +71,7 @@ test('Mỗi bộ Hoàng cấp phát huy đầy đủ chỉ số từ sáu món v
     const hero = createHero(tier);
     for (const {id:slot} of equipmentSlots) {
       const id = `hoang-${grade}-${slot}`;
-      craftTestItem(hero.player, id);
+      grantTestItem(hero.player, id);
       assert.equal(applyEquipment(hero, slot, id), true);
     }
     const ratio = calculateCombatPower(hero.player.stats) / calculateCombatPower(tier.stats);
@@ -68,7 +83,7 @@ test('Xem trước giữ nguyên hồ sơ, mặc áp dụng đúng chỉ số v�
   const hero = createHero();
   const {player} = hero;
   assert.equal(previewEquipment(player, 'weapon', 'hoang-ha-weapon'), null);
-  craftTestItem(player, 'hoang-ha-weapon');
+  grantTestItem(player, 'hoang-ha-weapon');
   const before = structuredClone(player);
   const preview = previewEquipment(player, 'weapon', 'hoang-ha-weapon');
   assert.equal(preview.stats.attack, 108);
@@ -90,7 +105,7 @@ test('Đổi đồ tính đúng một món mỗi ô, tháo đồ giới hạn t�
   const tier = cultivationTiers[3];
   const hero = createHero(tier);
   const {player} = hero;
-  for (const id of ['hoang-ha-weapon', 'hoang-trung-weapon', 'hoang-ha-armor', 'hoang-ha-boots']) craftTestItem(player, id);
+  for (const id of ['hoang-ha-weapon', 'hoang-trung-weapon', 'hoang-ha-armor', 'hoang-ha-boots']) grantTestItem(player, id);
   assert.equal(applyEquipment(hero, 'weapon', 'hoang-ha-weapon'), true);
   assert.equal(applyEquipment(hero, 'weapon', 'hoang-trung-weapon'), true);
   const weapon = getEquipmentItem('hoang-trung-weapon');
@@ -115,8 +130,8 @@ test('Nhân vật tầng 1 mặc được đồ Cực phẩm đã sở hữu và
   const {player} = hero;
   const weaponId = 'hoang-cuc-weapon';
   const armorId = 'hoang-cuc-armor';
-  craftTestItem(player, weaponId);
-  craftTestItem(player, armorId);
+  grantTestItem(player, weaponId);
+  grantTestItem(player, armorId);
   assert.equal(applyEquipment(hero, 'weapon', weaponId), true);
   assert.equal(applyEquipment(hero, 'armor', armorId), true);
   const startingStats = {...player.stats};
@@ -132,67 +147,81 @@ test('Nhân vật tầng 1 mặc được đồ Cực phẩm đã sở hữu và
   assert.equal(count, 2);
 });
 
-test('Chế tạo trừ đúng nguyên liệu, không tự mặc và không tạo trùng món', () => {
-  const {player} = createHero();
-  const sword = getEquipmentItem('hoang-ha-weapon');
-  const upperSword = getEquipmentItem('hoang-trung-weapon');
-  assert.equal(canCraftEquipment(player, sword), false);
-  assert.equal(craftEquipment(player, sword.id), null);
+test('Rèn phôi chỉ ra Hạ, Trung hoặc Thượng và tính lại tỷ lệ cho phẩm chưa sở hữu', () => {
+  const player = createPlayer();
+  const blueprint = getForgeRecipe('hoang-tung-moc-weapon');
+  assert.equal(previewForge(player, blueprint).canCraft, false);
+  assert.equal(craftEquipment(player, blueprint.id, successfulRoll), null);
   assert.equal(craftEquipment(player, 'unknown'), null);
+  assert.equal(craftEquipment(player, blueprint.outcomes[0].id), null);
 
-  addCraftMaterials(player.equipment, {fang:5, hide:2, frost:1});
-  const before = {...player.equipment.materials};
-  assert.equal(canCraftEquipment(player, upperSword), false);
-  assert.equal(craftEquipment(player, upperSword.id), null);
-  assert.deepEqual(player.equipment.materials, before);
+  addCraftMaterials(player.equipment, {fang:8});
+  const initial = previewForge(player, blueprint);
+  assert.equal(initial.chance, 90);
+  assert.deepEqual(initial.outcomes.map(({item, chance}) => [item.gradeId, chance]), [
+    ['ha', 65], ['trung', 27], ['thuong', 8]
+  ]);
+  for (const [roll, grade] of [[0, 'ha'], [.7, 'trung'], [.99, 'thuong']]) {
+    const separate = createPlayer();
+    addCraftMaterials(separate.equipment, blueprint.recipe);
+    const result = craftEquipment(separate, blueprint.id, {...successfulRoll, qualityRoll: () => roll});
+    assert.equal(result.status, 'success');
+    assert.equal(result.item.gradeId, grade);
+    assert.deepEqual(separate.equipment.inventory, [result.item.id]);
+  }
 
-  assert.equal(craftEquipment(player, sword.id, successfulRoll).status, 'success');
-  assert.equal(craftEquipment(player, sword.id), null);
-  assert.deepEqual(player.equipment.materials, {...before, fang:3});
-  addCraftMaterials(player.equipment, {thorn:1});
-  assert.equal(canCraftEquipment(player, upperSword), true);
-  assert.equal(craftEquipment(player, upperSword.id, successfulRoll).status, 'success');
-  assert.deepEqual(player.equipment.materials, {...before, fang:0, frost:0});
-  assert.deepEqual(player.equipment.inventory, [sword.id, upperSword.id]);
+  for (const grade of ['ha', 'trung', 'thuong']) {
+    const result = craftEquipment(player, blueprint.id, successfulRoll);
+    assert.equal(result.item.gradeId, grade);
+    assert.deepEqual(result.consumed, blueprint.recipe);
+    if (grade === 'ha') {
+      const adjusted = previewForge(player, blueprint).outcomes.map(({chance}) => chance);
+      assert.deepEqual(adjusted, [0, 27 * 100 / 35, 8 * 100 / 35]);
+    }
+  }
+  assert.equal(player.equipment.materials.fang, 2);
+  const finished = previewForge(player, blueprint);
+  assert.deepEqual(finished.outcomes.map(({chance}) => chance), [0, 0, 0]);
+  assert.equal(finished.canCraft, false);
+  assert.equal(craftEquipment(player, blueprint.id, successfulRoll), null);
   assert.deepEqual(player.equipment.equipped, {});
   assert.equal(calculateCombatPower(player.stats), 100);
 });
 
-test('Tuyết Lang cấp đủ nguyên liệu Tùng Mộc, ba bộ sau cần nguyên liệu riêng', () => {
-  const {player} = createHero(perfectedTier);
+test('Tuyết Lang cấp nguyên liệu Tùng Mộc, ba bộ sau cần nguyên liệu đặc trưng', () => {
+  const player = createPlayer(perfectedTier);
   for (let i = 0; i < 8; i++) addCraftMaterials(player.equipment, equipmentMaterialDrops['tuyet-lang']);
   for (const {id:slot} of equipmentSlots) {
-    const item = getEquipmentItem(`hoang-ha-${slot}`);
-    assert.ok(canCraftEquipment(player, item));
-    assert.equal(craftEquipment(player, item.id, successfulRoll).status, 'success');
+    const blueprint = getForgeRecipe(`hoang-tung-moc-${slot}`);
+    assert.equal(previewForge(player, blueprint).canCraft, true);
+    assert.equal(craftEquipment(player, blueprint.id, successfulRoll).status, 'success');
   }
 
   const sources = [
-    ['trung', 'thorn', 'phong-nha-tru', 'Phong Nha Trư'],
-    ['thuong', 'scale', 'han-tinh-tich', 'Hàn Tinh Tích'],
-    ['cuc', 'moon', 'nguyet-anh-chu', 'Nguyệt Ảnh Chu']
+    ['thanh-phong', 'thorn', 'phong-nha-tru', 'Phong Nha Trư'],
+    ['han-suong', 'scale', 'han-tinh-tich', 'Hàn Tinh Tích'],
+    ['nguyet-hoa', 'moon', 'nguyet-anh-chu', 'Nguyệt Ảnh Chu']
   ];
-  for (const [grade, material, monster, source] of sources) {
-    const item = getEquipmentItem(`hoang-${grade}-weapon`);
+  for (const [setId, material, monster, source] of sources) {
+    const blueprint = getForgeRecipe(`hoang-${setId}-weapon`);
     assert.ok(equipmentMaterials.some(entry => entry.id === material && entry.source === source && !entry.available));
-    assert.ok(equipmentRecipes.filter(entry => entry.gradeId === grade).every(entry => entry.recipe[material] === 1));
-    assert.equal(canCraftEquipment(player, item), false);
+    assert.ok(forgeRecipes.filter(recipe => recipe.setId === setId).every(recipe => recipe.recipe[material] === 1));
+    addCraftMaterials(player.equipment, {fang:5, frost:3});
+    assert.equal(previewForge(player, blueprint).canCraft, false);
     addCraftMaterials(player.equipment, equipmentMaterialDrops[monster]);
-    assert.equal(craftEquipment(player, item.id, successfulRoll).status, 'success');
+    assert.equal(craftEquipment(player, blueprint.id, successfulRoll).status, 'success');
     assert.equal(player.equipment.materials[material], 0);
   }
 });
 
-test('Tỷ lệ Hoàng cấp và vật phẩm trợ rèn đúng phẩm áp dụng cho mọi ô', () => {
-  const chances = [
-    ['ha', 90, 10], ['trung', 75, 15], ['thuong', 55, 20], ['cuc', 40, 25]
-  ];
-  assert.deepEqual(forgeBoosters.map(booster => booster.gradeId), chances.map(([grade]) => grade));
+test('Tỷ lệ rèn phôi và vật phẩm trợ rèn theo bộ áp dụng cho mọi ô', () => {
+  const chances = [[90, 10], [75, 15], [55, 20], [40, 25]];
   assert.equal(new Set(forgeBoosters.map(booster => booster.id)).size, 4);
 
-  for (const [grade, chance, bonus] of chances) {
+  for (const [index, setId] of hoangSets.entries()) {
+    const [chance, bonus] = chances[index];
     const player = createPlayer();
-    const booster = forgeBoosters.find(entry => entry.gradeId === grade);
+    const booster = forgeBoosters.find(entry => entry.gradeId === grades[index]);
     assert.equal(booster.rankId, 'hoang');
     assert.equal(booster.bonus, bonus);
     for (const {id} of forgeBoosters.filter(entry => entry !== booster)) {
@@ -200,9 +229,9 @@ test('Tỷ lệ Hoàng cấp và vật phẩm trợ rèn đúng phẩm áp dụn
     }
 
     for (const {id:slot} of equipmentSlots) {
-      const item = getEquipmentItem(`hoang-${grade}-${slot}`);
-      addCraftMaterials(player.equipment, item.recipe);
-      const unsupported = previewForge(player, item, true);
+      const blueprint = getForgeRecipe(`hoang-${setId}-${slot}`);
+      addCraftMaterials(player.equipment, blueprint.recipe);
+      const unsupported = previewForge(player, blueprint, {useBooster:true});
       assert.equal(unsupported.chance, chance);
       assert.equal(unsupported.boosterCount, 0);
       assert.equal(unsupported.usingBooster, false);
@@ -211,36 +240,38 @@ test('Tỷ lệ Hoàng cấp và vật phẩm trợ rèn đúng phẩm áp dụn
     addCraftMaterials(player.equipment, {[booster.id]:1});
 
     for (const {id:slot} of equipmentSlots) {
-      const item = getEquipmentItem(`hoang-${grade}-${slot}`);
+      const blueprint = getForgeRecipe(`hoang-${setId}-${slot}`);
       const before = structuredClone(player);
-      const boosted = previewForge(player, item, true);
+      const boosted = previewForge(player, blueprint, {useBooster:true});
       assert.equal(boosted.baseChance, chance);
       assert.equal(boosted.chance, chance + bonus);
       assert.equal(boosted.usingBooster, true);
       assert.equal(boosted.canCraft, true);
       assert.equal(boosted.booster.id, booster.id);
-      assert.equal(previewForge(player, item).chance, chance);
+      assert.equal(previewForge(player, blueprint).chance, chance);
       assert.deepEqual(player, before);
     }
   }
 });
 
-test('Rèn hỏng chỉ mất nửa nguyên liệu thường làm tròn lên và trợ rèn đã chọn', () => {
+test('Rèn hỏng giữ vật liệu hiếm và Linh Ấn chỉ áp dụng đúng phôi và công đoạn', () => {
   const cases = [
-    ['trung', 'thorn', {fang:2, frost:1}, 90],
-    ['thuong', 'scale', {fang:2, frost:1}, 70],
-    ['cuc', 'moon', {fang:3, frost:2}, 55]
+    ['thanh-phong', 'trung', 'thorn', {fang:2, frost:1}, 90],
+    ['han-suong', 'thuong', 'scale', {fang:2, frost:1}, 70],
+    ['nguyet-hoa', 'cuc', 'moon', {fang:3, frost:2}, 55]
   ];
-  for (const [grade, rare, loss, nextChance] of cases) {
+  for (const [setId, nativeGrade, rare, loss, nextChance] of cases) {
     const player = createPlayer();
-    const item = getEquipmentItem(`hoang-${grade}-weapon`);
-    const other = getEquipmentItem(`hoang-${grade}-armor`);
-    const booster = forgeBoosters.find(entry => entry.gradeId === grade);
-    addCraftMaterials(player.equipment, {...item.recipe, [booster.id]:2});
-    const preview = previewForge(player, item, true);
+    const blueprint = getForgeRecipe(`hoang-${setId}-weapon`);
+    const other = getForgeRecipe(`hoang-${setId}-armor`);
+    const booster = forgeBoosters.find(entry => entry.gradeId === nativeGrade);
+    addCraftMaterials(player.equipment, {...blueprint.recipe, [booster.id]:2});
+    const preview = previewForge(player, blueprint, {useBooster:true});
     assert.deepEqual(preview.failureCosts, loss);
 
-    const result = craftEquipment(player, item.id, {...failedRoll, useBooster:true});
+    const result = craftEquipment(player, blueprint.id, {
+      ...failedRoll, useBooster:true, qualityRoll:() => assert.fail('Lượt hỏng không gieo phẩm')
+    });
     assert.equal(result.status, 'failure');
     assert.equal(result.chance, preview.chance);
     assert.equal(result.nextChance, nextChance);
@@ -249,68 +280,121 @@ test('Rèn hỏng chỉ mất nửa nguyên liệu thường làm tròn lên và
     assert.equal(player.equipment.materials[booster.id], 1);
     assert.deepEqual(player.equipment.inventory, []);
     assert.deepEqual(player.equipment.equipped, {});
-    assert.equal(previewForge(player, item).marks, 1);
-    assert.equal(previewForge(player, item).markBonus, 15);
+    assert.equal(previewForge(player, blueprint).marks, 1);
+    assert.equal(previewForge(player, blueprint).markBonus, 15);
+    assert.equal(previewForge(player, blueprint, {mode:'refine'}).marks, 0);
     assert.equal(previewForge(player, other).marks, 0);
 
     const beforeBlockedAttempt = structuredClone(player);
-    assert.equal(craftEquipment(player, item.id, {...failedRoll, useBooster:true}), null);
+    assert.equal(craftEquipment(player, blueprint.id, {...failedRoll, useBooster:true}), null);
     assert.deepEqual(player, beforeBlockedAttempt);
     addCraftMaterials(player.equipment, loss);
-    assert.equal(craftEquipment(player, item.id, successfulRoll).status, 'success');
-    assert.deepEqual(player.equipment.inventory, [item.id]);
-    assert.equal(previewForge(player, item).marks, 0);
+    assert.equal(craftEquipment(player, blueprint.id, successfulRoll).status, 'success');
+    assert.deepEqual(player.equipment.inventory, [blueprint.outcomes[0].id]);
+    assert.equal(previewForge(player, blueprint).marks, 0);
     assert.equal(player.equipment.materials[rare], 0);
     assert.equal(player.equipment.materials[booster.id], 1);
   }
 });
 
-test('Linh Ấn bảo đảm rèn ở 100%, giữ vật phẩm trợ rèn còn dư và bỏ lượt ngẫu nhiên', () => {
-  const guaranteedAfter = [['ha', 1], ['trung', 2], ['thuong', 3], ['cuc', 4]];
-  for (const [grade, misses] of guaranteedAfter) {
+test('Linh Ấn cho mọi bộ bảo đảm thành công ở 100% và giữ vật phẩm trợ rèn còn dư', () => {
+  for (const [index, setId] of hoangSets.entries()) {
     const player = createPlayer();
-    const item = getEquipmentItem(`hoang-${grade}-pendant`);
-    const booster = forgeBoosters.find(entry => entry.gradeId === grade);
-    addCraftMaterials(player.equipment, {...item.recipe, [booster.id]:1});
-    for (let attempt = 0; attempt < misses; attempt++) {
-      const result = craftEquipment(player, item.id, failedRoll);
+    const blueprint = getForgeRecipe(`hoang-${setId}-pendant`);
+    const booster = forgeBoosters.find(entry => entry.gradeId === grades[index]);
+    addCraftMaterials(player.equipment, {...blueprint.recipe, [booster.id]:1});
+    for (let attempt = 0; attempt <= index; attempt++) {
+      const result = craftEquipment(player, blueprint.id, failedRoll);
       assert.equal(result.status, 'failure');
       addCraftMaterials(player.equipment, result.consumed);
     }
-    const preview = previewForge(player, item, true);
-    assert.equal(preview.marks, misses);
+    const preview = previewForge(player, blueprint, {useBooster:true});
+    assert.equal(preview.marks, index + 1);
     assert.equal(preview.chance, 100);
     assert.equal(preview.usingBooster, false);
     assert.equal(preview.canUseBooster, false);
-    const result = craftEquipment(player, item.id, {useBooster:true, roll:() => {
-      assert.fail('Tỷ lệ 100% không gọi hàm ngẫu nhiên');
-    }});
+    const result = craftEquipment(player, blueprint.id, {
+      ...successfulRoll, useBooster:true, roll:() => assert.fail('Tỷ lệ 100% không gieo thành bại')
+    });
     assert.equal(result.status, 'success');
-    assert.deepEqual(result.consumed, item.recipe);
+    assert.deepEqual(result.consumed, blueprint.recipe);
     assert.equal(player.equipment.materials[booster.id], 1);
   }
 });
 
-test('Trợ rèn chỉ cộng đủ tới 100% và tiêu hao một món nếu đã dùng để đạt mốc', () => {
+test('Trợ rèn chỉ cộng đến 100% và tiêu hao một vật phẩm khi được dùng', () => {
   const player = createPlayer();
-  const item = getEquipmentItem('hoang-cuc-weapon');
-  const booster = forgeBoosters.find(entry => entry.gradeId === item.gradeId);
-  addCraftMaterials(player.equipment, {...item.recipe, [booster.id]:1});
+  const blueprint = getForgeRecipe('hoang-nguyet-hoa-weapon');
+  const booster = forgeBoosters.find(entry => entry.gradeId === blueprint.nativeGradeId);
+  addCraftMaterials(player.equipment, {...blueprint.recipe, [booster.id]:1});
   for (let attempt = 0; attempt < 3; attempt++) {
-    const result = craftEquipment(player, item.id, failedRoll);
+    const result = craftEquipment(player, blueprint.id, failedRoll);
     assert.equal(result.status, 'failure');
     addCraftMaterials(player.equipment, result.consumed);
   }
-  const preview = previewForge(player, item, true);
+  const preview = previewForge(player, blueprint, {useBooster:true});
   assert.equal(preview.chance, 100);
   assert.equal(preview.boosterBonus, 15);
   assert.equal(preview.usingBooster, true);
-  const result = craftEquipment(player, item.id, {useBooster:true, roll:() => {
-    assert.fail('Tỷ lệ 100% không gọi hàm ngẫu nhiên');
-  }});
+  const result = craftEquipment(player, blueprint.id, {
+    ...successfulRoll, useBooster:true, roll:() => assert.fail('Tỷ lệ 100% không gieo thành bại')
+  });
   assert.equal(result.status, 'success');
-  assert.deepEqual(result.consumed, {...item.recipe, [booster.id]:1});
+  assert.deepEqual(result.consumed, {...blueprint.recipe, [booster.id]:1});
   assert.equal(player.equipment.materials[booster.id], 0);
+});
+
+test('Tinh luyện kiểm tra đúng món Thượng, giữ phôi và linh tủy khi hỏng rồi thay món đang mặc khi thành công', () => {
+  const hero = createHero();
+  const {player} = hero;
+  const blueprint = getForgeRecipe('hoang-tung-moc-weapon');
+  const other = getForgeRecipe('hoang-tung-moc-armor');
+  const refine = {mode:'refine'};
+  grantTestItem(player, blueprint.outcomes[1].id);
+  grantTestItem(player, other.sourceItem.id);
+  addCraftMaterials(player.equipment, {frost:3, [refinementMaterialId]:1});
+  assert.equal(previewForge(player, blueprint, refine).canCraft, false);
+  assert.equal(craftEquipment(player, blueprint.id, {...refine, ...successfulRoll}), null);
+  grantTestItem(player, blueprint.sourceItem.id);
+  assert.equal(applyEquipment(hero, 'weapon', blueprint.sourceItem.id), true);
+  const priorStats = {...player.stats};
+
+  const odds = previewForge(player, blueprint, refine);
+  assert.equal(odds.chance, 40);
+  assert.deepEqual(odds.outcomes.map(({item, chance}) => [item.gradeId, chance]), [['cuc', 100]]);
+  assert.deepEqual(odds.failureCosts, {frost:2});
+  const failed = craftEquipment(player, blueprint.id, {...refine, ...failedRoll});
+  assert.equal(failed.status, 'failure');
+  assert.deepEqual(failed.consumed, {frost:2});
+  assert.equal(failed.nextChance, 55);
+  assert.equal(player.equipment.materials[refinementMaterialId], 1);
+  assert.equal(player.equipment.equipped.weapon, blueprint.sourceItem.id);
+  assert.ok(player.equipment.inventory.includes(blueprint.sourceItem.id));
+  assert.deepEqual(player.stats, priorStats);
+  assert.equal(previewForge(player, blueprint).marks, 0);
+  assert.equal(previewForge(player, other, refine).marks, 0);
+
+  addCraftMaterials(player.equipment, {frost:2});
+  const result = craftEquipment(player, blueprint.id, {
+    ...refine, ...successfulRoll, qualityRoll:() => assert.fail('Tinh luyện luôn ra Cực')
+  });
+  assert.equal(result.status, 'success');
+  assert.equal(result.item, blueprint.refinedItem);
+  assert.deepEqual(result.consumed, {frost:3, [refinementMaterialId]:1});
+  assert.equal(player.equipment.equipped.weapon, blueprint.refinedItem.id);
+  assert.ok(player.equipment.inventory.includes(blueprint.refinedItem.id));
+  assert.ok(!player.equipment.inventory.includes(blueprint.sourceItem.id));
+  assert.equal(player.stats.attack, startingTier.stats.attack + blueprint.refinedItem.stats.attack);
+  assert.equal(previewForge(player, blueprint, refine).marks, 0);
+  assert.equal(craftEquipment(player, blueprint.id, {...refine, ...successfulRoll}), null);
+});
+
+test('Tuyết Lang có cơ hội đúng 0,5% nhận Cực Linh Tủy bên cạnh vật liệu thường', () => {
+  const common = equipmentMaterialDrops['tuyet-lang'];
+  assert.deepEqual(rollEquipmentDrops('tuyet-lang', () => .00499), {...common, [refinementMaterialId]:1});
+  assert.deepEqual(rollEquipmentDrops('tuyet-lang', () => .005), common);
+  assert.deepEqual(rollEquipmentDrops('phong-nha-tru', () => assert.fail('Quái này không gieo Cực Linh Tủy')),
+    equipmentMaterialDrops['phong-nha-tru']);
 });
 
 test('Mốc bộ 2, 4 và 6 cộng dồn trong xem trước và tắt khi thiếu món', () => {
@@ -324,7 +408,7 @@ test('Mốc bộ 2, 4 và 6 cộng dồn trong xem trước và tắt khi thiế
   const expected = {...player.stats};
   for (const [{id:slot}, setBonus] of equipmentSlots.map((slot, index) => [slot, bonusesByCount[index]])) {
     const id = `hoang-ha-${slot}`;
-    craftTestItem(player, id);
+    grantTestItem(player, id);
     for (const [key, amount] of Object.entries(getEquipmentItem(id).stats)) expected[key] += amount;
     const preview = previewEquipment(player, slot, id);
     for (const [key, amount] of Object.entries(setBonus)) assert.equal(preview.stats[key], expected[key] + amount);
@@ -336,4 +420,27 @@ test('Mốc bộ 2, 4 và 6 cộng dồn trong xem trước và tắt khi thiế
   assert.equal(collectEquipmentSets(player.equipment.equipped)[0].count, 5);
   assert.equal(player.stats.attack, expected.attack);
   assert.equal(player.stats.defense, expected.defense + 3);
+});
+
+test('Mỗi mốc 2, 4 và 6 lấy phẩm của món thứ N cao nhất cùng bộ', () => {
+  const hero = createHero();
+  const {player} = hero;
+  const mixed = ['cuc', 'cuc', 'thuong', 'trung', 'ha', 'ha'];
+  for (const [index, {id:slot}] of equipmentSlots.entries()) {
+    const blueprint = getForgeRecipe(`hoang-tung-moc-${slot}`);
+    const id = [...blueprint.outcomes, blueprint.refinedItem].find(item => item.gradeId === mixed[index]).id;
+    grantTestItem(player, id);
+    assert.equal(applyEquipment(hero, slot, id), true);
+  }
+  const milestones = equipped => collectEquipmentSets(equipped).find(({set}) => set.id === 'tung-moc').bonuses;
+  assert.deepEqual(milestones(player.equipment.equipped).map(({count, gradeId}) => [count, gradeId]), [
+    [2, 'cuc'], [4, 'trung'], [6, 'ha']
+  ]);
+  const upgradedRing = getForgeRecipe('hoang-tung-moc-ring').sourceItem.id;
+  grantTestItem(player, upgradedRing);
+  const preview = previewEquipment(player, 'ring', upgradedRing);
+  assert.deepEqual(milestones(preview.equipped).map(({gradeId}) => gradeId), ['cuc', 'thuong', 'ha']);
+  assert.ok(preview.stats.defense > player.stats.defense);
+  assert.ok(preview.stats.attack > player.stats.attack);
+  assert.equal(milestones(player.equipment.equipped)[1].gradeId, 'trung');
 });

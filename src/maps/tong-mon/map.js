@@ -6,6 +6,9 @@ import {buildingSprite,createRockSprite,drawBanner,drawGuide,drawHerb,drawPillar
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney} from './activities.js';
 import {atBridgeGate} from './bridges.js';
+import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
+  islandWaterAt,nearIslandWalk,onIslandCourt} from './island-layout.js';
+import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt} from './moon-layout.js';
 import {drawAstrolabe,drawMoonLight} from './moon-art.js';
 import {bridges, guides, herbs, mapHeight, mapWidth, runeLocations,
@@ -39,9 +42,10 @@ function spawnObjects(land,atlases) {
   const random=randomFrom(15377);
   const models=treePalettes.map((colors,i)=>Array.from({length:11},(_,n)=>{
     const seed=33461+i*887+n*547;
-    if(n>=5 && i===3) return {image:groveTreeSprite(seed,'autumn'),density:1,anchor:9};
-    if(n>=5 && i===4) return {image:groveTreeSprite(seed,'cloud'),density:1,anchor:9};
-    if(n>=4 && i===5) return {image:groveTreeSprite(seed,'withered'),density:1,anchor:9};
+    if(n>=5 && i===2) return {image:groveTreeSprite(seed,'jade'),density:1,anchor:9};
+    if(n>=4 && i===3) return {image:groveTreeSprite(seed,n%2?'autumn':'coral'),density:1,anchor:9};
+    if(n>=4 && i===4) return {image:groveTreeSprite(seed,n%2?'orchid':'cloud'),density:1,anchor:9};
+    if(n>=5 && i===5) return {image:groveTreeSprite(seed,n%2?'orchid':'withered'),density:1,anchor:9};
     const palette=n%2===0?colors:[colors[0],colors[1],colors[3],colors[2]];
     return {image:coniferArt(seed,false,2,{colors:palette,light:pineLights[i]}),density:2,anchor:6};
   }));
@@ -50,8 +54,9 @@ function spawnObjects(land,atlases) {
   })));
   const objects=sites.map(site=>({...site,...buildingSprite(site,atlases)}));
   const cultivated=(x,y)=>Math.hypot(x-moonIslet.x,y-moonIslet.y)<111 || terraces.some(terrace=>insideCourt(x,y,terrace,36)) ||
+    onIslandCourt(x,y,36) || islandWaterAt(x,y,24) || behindIslandHall(x,y) ||
     (x>605 && x<978 && y>735 && y<1034) || (x>479 && x<1053 && y>1415 && y<1695) ||
-    (x>2374 && x<2727 && y>525 && y<722) || (x>2670 && x<3020 && y>1195 && y<1463) ||
+    (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2670 && x<3020 && y>1195 && y<1463) ||
     (x>1440 && x<1970 && y>1215 && y<1390) || (x>1600 && x<1800 && y>1888);
   function addPlant(x,y,biome,size,type) {
     const variants=type==='tree'?models[biome]:rocks[biome];
@@ -86,9 +91,9 @@ function spawnObjects(land,atlases) {
     [1262,475,1,1.28],[1360,400,1,1.09],[1956,418,1,1.19],[2082,450,1,1.30],
     [1415,346,1,1.24],[1585,334,1,.94],[1795,314,1,1.17],[1969,360,1,.98],
     [621,793,2,1],[969,798,2,.96],[960,1010,2,.92],[624,1008,2,.94],
-    [486,1479,3,.92],[549,1518,3,.76],[952,1680,3,1.1],[692,1685,3,1.12],
+    [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1],[2734+tangShift,655,4,1.18],[2394+tangShift,698,4,.98],[2619+tangShift,740,4,.82],
-    [2734,1238,5,1.1],[2953,1238,5,1.06],[2717,1428,5,.9],[2972,1428,5,.97]
+    [2685,1229,5,1.1],[3003,1229,5,1.06],[2691,1452,5,.9],[3001,1453,5,.97]
   ]) addPlant(x,y,biome,size,'tree');
   for(const [x,y,size] of [[1394,428,2.8],[1283,492,2.15],[1458,342,2.2],
     [1610,320,2.4],[1865,321,2.5],[1989,381,2.6],[2113,516,2.4],[2169,653,1.37],
@@ -101,14 +106,16 @@ function spawnObjects(land,atlases) {
     [1700,1957,48],[1700,1826,63],[1700,1670,63],[1700,1514,63],
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
     [courtAxis,665,108],
-    [790,977,116],[790,825,116],[610,1474,60],[2510+tangShift,588,83],[2510+tangShift,677,83],
+    [785,975,105],[785,799,147],[610,1474,60],[3330,549,139],[3330,677,91],
     [2845,1288,106],[2845,1402,99]
   ]) objects.push(...lampPairs(x,y,gap));
-  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[677,974],[913,974],[2705,1376],[2985,1376]]) {
+  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[677,953],[893,953],[2705,1376],[2985,1376]]) {
     objects.push({type:'banner',x,y,muted:x>2600});
   }
   objects.push(...plazaPillars(),astrolabe,
     ...moonLights.map(([x,y])=>({type:'moon-light',x,y})),
+    ...islandMarkers.map(marker=>({...marker,type:'island-marker'})),
+    ...islandPoolMonuments.map(monument=>({...monument,type:'pool-monument'})),
     {...ritualTablet,type:'ritual-tablet'},
     ...galleries.map(bounds=>({type:'gallery',x:bounds.x+bounds.w/2,y:bounds.y+bounds.h,bounds})),
     ...braziers,
@@ -155,6 +162,8 @@ export function createMap(ctx,atlases) {
   const objects=spawnObjects(land,atlases).filter(({type,x,y})=>{
     if(type!=='rock' && type!=='tree') return true;
     if(land.nearBridge(x,y)) return false;
+    if(islandWaterAt(x,y,11) || onIslandCourt(x,y,16) || behindIslandHall(x,y) || nearIslandWalk(x,y)) return false;
+    if(type==='rock' && terraces.some(terrace=>insideCourt(x,y,terrace))) return false;
     if(cliffImage && y<546 && x>=hallCliff.x && x<=hallCliff.x+hallCliff.w) return false;
     if(type==='tree' && x>2180 && x<=skywalk.west.x+skywalk.west.w && y<718 && y>skywalk.y) return false;
     return !insideCourt(x,y,skywalk.west,31) && !insideCourt(x,y,skywalk.east,12);
@@ -167,7 +176,7 @@ export function createMap(ctx,atlases) {
   for(const rune of runes) rune.type='rune';
   objects.push(...training,...runes,...sparring);
   objects.sort((a,b)=>a.y-b.y);
-  const walls=sites.filter(site=>site.style!=='citadel' && (site.type==='hall' || site.type==='tower'));
+  const walls=sites.filter(site=>site.style!=='citadel' && !site.compound && (site.type==='hall' || site.type==='tower'));
   const [mountainStair]=stairs;
 
   function closed(gate) {
@@ -192,7 +201,8 @@ export function createMap(ctx,atlases) {
       if(Math.abs(dx*gate.tx+dy*gate.ty)<8 &&
           Math.abs(-dx*gate.ty+dy*gate.tx)<gate.w/2+8) return false;
     }
-    if(moonSolidAt(x,y)) return false;
+    if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) ||
+      islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
     return !walls.some(site=>Math.abs(x-site.x)<site.width*.34 && y<site.y-5 && y>site.y-site.width*.19);
   }
 
@@ -210,6 +220,8 @@ export function createMap(ctx,atlases) {
     else if(type==='banner') drawBanner(ctx,x,y,item.muted);
     else if(type==='plaza-pillar') drawPlazaPillar(ctx,item);
     else if(type==='moon-light') drawMoonLight(ctx,item,time);
+    else if(type==='island-marker') drawIslandMarker(ctx,item);
+    else if(type==='pool-monument') drawPoolMonument(ctx,item);
     else if(type==='astrolabe') drawAstrolabe(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='ritual-tablet') drawRitualTablet(ctx,item);
     else if(type==='brazier') drawBrazier(ctx,item,time,effects.reducedEffects.matches);
@@ -259,8 +271,10 @@ export function createMap(ctx,atlases) {
       const atMoon=clamp(1-Math.max(0,Math.abs(hero.x-moonIslet.x)-180)/165,0,1)*
         clamp((850-hero.y)/110,0,1)*clamp((hero.y-475)/180,0,1);
       const atHall=central*clamp((777-hero.y)/130,0,1);
-      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40),
-        lookAhead:32+reveal*39+inCourt*24+atMoon*91+atHall*182};
+      const atIsland=Math.max(...Object.values(islandCourts).map(court=>clamp(1-Math.max(0,
+        Math.hypot(hero.x-court.x,hero.y-court.y)-100)/260,0,1)));
+      return {zoom:1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29),
+        lookAhead:32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46};
     }
     const opening=framing(), initialW=viewWidth/opening.zoom, initialH=viewHeight/opening.zoom;
     const camera={x:clamp(hero.x-initialW/2,0,mapWidth-initialW),

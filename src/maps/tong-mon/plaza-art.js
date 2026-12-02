@@ -352,22 +352,12 @@ export function drawPlaza(ctx) {
   polygon(ctx,'#6b7b80',[[courtAxis-95,546],[courtAxis+95,546],[courtAxis+81,573],[courtAxis-81,573]]);
   polygon(ctx,'#b3b9ad',[[courtAxis-92,546],[courtAxis+92,546],[courtAxis+78,570],[courtAxis-78,570]]);
   for(const [y,w] of [[553,88],[563,83],[570,78]]) detailLine(ctx,courtAxis-w,y,courtAxis+w,y,'#7e8d8b');
-  for(const x of [1305,2095]) {
-    landing(ctx,{x:x-34,y:728,w:68,h:75});
-    landing(ctx,{x:x-35,y:841,w:70,h:33});
-  }
-  landing(ctx,{x:1170,y:891,w:98,h:42});
-  landing(ctx,{x:2200,y:939,w:30,h:48});
-  landing(ctx,{x:1285,y:1242,w:98,h:51});
-  landing(ctx,{x:2043,y:1141,w:72,h:41});
-  landing(ctx,{x:ring.x-38,y:ring.y+ring.ry+8,w:76,h:29});
   for(const garden of gardens) pondGarden(ctx,garden);
   for(const tree of gardenTrees) planter(ctx,tree);
   for(const footing of bellFootings) foundation(ctx,footing);
   for(const gallery of galleries) foundation(ctx,{x:gallery.x-3,y:gallery.y+19,w:gallery.w+6,h:37});
   for(const pavilion of gatePavilions) {
     foundation(ctx,{x:pavilion.x-57,y:pavilion.y-26,w:114,h:32});
-    landing(ctx,{x:pavilion.x-27,y:pavilion.y+3,w:54,h:19});
   }
   for(const wall of courtWalls) revetment(ctx,wall);
   for(const rail of courtRails) stoneRail(ctx,rail);

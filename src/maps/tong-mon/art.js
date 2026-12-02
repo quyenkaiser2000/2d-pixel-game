@@ -189,9 +189,10 @@ function paintedBuilding(item,image,cut) {
   ctx.drawImage(image,sx,sy,sw,sh,0,0,w,h);
   ctx.filter='none';
   if(item.name) {
-    const scale=item.style==='citadel'?1.55:w/200;
-    const fraction=item.type==='gate'?(item.style==='small'?.37:.47):
-      item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
+    const scale=item.compound?1.18:item.style==='citadel'?1.55:w/200;
+    const fraction=item.compound?(item.style==='sword'?.58:.617):
+      item.type==='gate'?(item.style==='small'?.37:.47):
+        item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
     ctx.translate(w/2,h*fraction);
     ctx.scale(scale*.88,scale*.88);
     nameBoard(ctx,item.name,0,architecture[item.style]?.gold ?? '#d0b18a');
@@ -200,6 +201,10 @@ function paintedBuilding(item,image,cut) {
 }
 
 export function buildingSprite(item,atlases={}) {
+  const compoundImage=item.compound && (item.style==='sword'?atlases.swordHall:atlases.libraryHall);
+  if(compoundImage) {
+    return paintedBuilding(item,compoundImage,[0,0,compoundImage.naturalWidth,compoundImage.naturalHeight]);
+  }
   if(item.style==='citadel' && atlases.sectHall) {
     const image=atlases.sectHall;
     return paintedBuilding(item,image,[0,0,image.naturalWidth,image.naturalHeight]);
@@ -220,10 +225,6 @@ export function buildingSprite(item,atlases={}) {
     if(item.type==='tower' && item.style==='library') return paintedBuilding(item,atlases.sectPeaks,peakCuts.library);
     if(item.type==='seal') return paintedBuilding(item,atlases.sectPeaks,peakCuts.seal);
   }
-  if(item.style==='sword' && atlases.swordHall) {
-    const {naturalWidth,naturalHeight}=atlases.swordHall;
-    return paintedBuilding(item,atlases.swordHall,[0,0,naturalWidth,naturalHeight]);
-  }
   const scale=item.width/200, image=canvas(Math.ceil(234*scale*2),Math.ceil(168*scale*2));
   const ctx=image.getContext('2d');
   ctx.translate(image.width/2,156*scale*2);
@@ -241,6 +242,9 @@ export function groveTreeSprite(seed,kind) {
   const shade=kind==='autumn'?['#715c54','#8f784f','#af944f','#cfac5c','#dbc17d']
     :kind==='cloud'?['#545268','#716382','#8a7898','#b398aa','#c8b0bf']
     :kind==='silver'?['#455f6c','#748e9c','#a3bdc5','#cadee0','#eef3eb']
+    :kind==='jade'?['#32545c','#41776f','#5cb9a0','#a5e0b8','#ccedd0']
+    :kind==='coral'?['#694f50','#a06f5a','#d58565','#e6b163','#ffe0a5']
+    :kind==='orchid'?['#493754','#74547c','#a87eb2','#d6a1c9','#edcbdf']
       :['#4c4655','#675c6c','#847487'];
   ellipse(ctx,'#25383a43',12,0,37,6);
   polygon(ctx,shade[0],[[-5,2],[-2,-16],[-5,-42],[-1,-58],[2,-93],[6,-97],[4,-66],

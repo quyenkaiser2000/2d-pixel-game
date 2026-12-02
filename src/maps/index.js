@@ -12,7 +12,8 @@ export const maps = new Map([
       sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.png',import.meta.url).href,
       sectPeaks:new URL('../../assets/maps/tong-mon/cac-phong.png',import.meta.url).href,
       sectGuides:new URL('../../assets/maps/tong-mon/de-tu.png',import.meta.url).href,
-      swordHall:new URL('../../assets/maps/khe-truc/hall.png',import.meta.url).href
+      swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.png',import.meta.url).href,
+      libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.png',import.meta.url).href
     }
   }],
   ['rung-tuyet', {

@@ -3,6 +3,7 @@ import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonLandforms,moonPavilion,moonStairs} from './moon-layout.js';
+import {islandCompounds} from './island-layout.js';
 
 export const mapWidth=4210;
 export const mapHeight=2100;
@@ -11,10 +12,10 @@ export const tangShift=800;
 
 export const peaks=[
   {id:'thien-mon',name:'Thiên Môn Phong',x:1700,y:900,rx:507,ry:530,color:'#b4c998'},
-  {id:'van-kiem',name:'Vấn Kiếm Phong',x:790,y:854,rx:365,ry:289,color:'#859e9d'},
-  {id:'linh-duoc',name:'Linh Dược Phong',x:765,y:1520,rx:423,ry:291,color:'#8ead7a'},
-  {id:'tang-van',name:'Tàng Vân Phong',x:2510+tangShift,y:620,rx:367,ry:282,color:'#a296b6'},
-  {id:'tran-uyen',name:'Trấn Uyên Phong',x:2845,y:1290,rx:388,ry:290,color:'#867f9d'}
+  {id:'van-kiem',name:'Vấn Kiếm Phong',x:728,y:805,rx:427,ry:345},
+  {id:'linh-duoc',name:'Linh Dược Phong',x:692,y:1575,rx:495,ry:330},
+  {id:'tang-van',name:'Tàng Vân Phong',x:3395,y:565,rx:448,ry:335},
+  {id:'tran-uyen',name:'Trấn Uyên Phong',x:2883,y:1360,rx:430,ry:360}
 ];
 
 const mountainStair={x:1700,top:1358,bottom:1934,width:88,run:16,worn:true};
@@ -47,19 +48,20 @@ export const roads=[
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
   {points:[[1012,916],[931,929],[790,901],[760,1070]],width:34},
-  {points:[[790,901],[648,867],[540,801]],width:22},
-  {points:[[1040,1380],[950,1411],[860,1445],[780,1540],[760,1615],[650,1680]],width:30},
-  {points:[[760,1290],[746,1390],[780,1540]],width:25},
-  {points:[[780,1540],[625,1511],[492,1528]],width:26},
-  {points:[[3008,702],[2490+tangShift,746],[2510+tangShift,680],[2674+tangShift,790]],width:29},
-  {points:[[2450+tangShift,672],[2510+tangShift,680],[2510+tangShift,541]],width:24},
-  {points:[[2590,1130],[2726,1089],[2820,1175],[2845,1270],[2845,1438]],width:31},
-  {points:[[2845,1352],[2980,1400],[3090,1384]],width:24}
+  {points:[[1012,916],[1040,803],[1065,681],[994,614],[857,581],[671,583],[548,635],[475,825],[531,918]],width:18},
+  {points:[[1040,1380],[950,1411],[860,1445],[780,1540],[760,1615],[650,1680]],width:30,surface:'herb'},
+  {points:[[760,1290],[746,1390],[780,1540]],width:25,surface:'herb'},
+  {points:[[780,1540],[625,1511],[602,1504]],width:26,surface:'herb'},
+  {points:[[602,1504],[451,1476],[365,1533],[302,1661],[420,1756],[590,1792],[725,1728],[760,1615]],width:20,surface:'herb'},
+  {points:[[3008,702],[2490+tangShift,746],[2510+tangShift,680],[2674+tangShift,790]],width:29,surface:'library'},
+  {points:[[3080,676],[3070,569],[3130,451],[3270,397],[3438,353],[3628,357],[3742,449],[3718,600],[3545,731],[3480,750]],width:20,surface:'library'},
+  {points:[[2590,1130],[2726,1089],[2820,1175],[2845,1270]],width:31,surface:'seal'},
+  {points:[[2845,1388],[2744,1455],[2720,1535],[2797,1602],[2921,1640],[3082,1594],[3170,1500],[3127,1368],[3024,1329]],width:19,surface:'seal'}
 ];
 
 export const stairs=[
   mountainStair,
-  ...courtStairs,...moonStairs
+  ...courtStairs,...moonStairs,...Object.values(islandCompounds).map(compound=>compound.stair)
 ];
 
 export function stairAt(x,y) {
@@ -73,17 +75,16 @@ export const sites=[
   ...gatePavilions,
   bellArch,
   moonPavilion,
-  {type:'hall',x:670,y:748,width:207,style:'sword',name:'Vấn Kiếm Đường'},
+  islandCompounds.sword.hall,
   {type:'hall',x:610,y:1461,width:185,style:'herb',name:'Linh Dược Các'},
-  {type:'tower',x:2510+tangShift,y:548,width:228,style:'library',name:'Tàng Vân Các'},
-  {type:'hall',x:2659+tangShift,y:637,width:120,style:'library'},
+  islandCompounds.library.hall,
   {type:'seal',x:2845,y:1245,width:159,name:'Trấn Uyên'}
 ];
 
 export const herbBeds=[
   {x:801,y:1436,w:125,h:62,kind:0},{x:963,y:1495,w:117,h:67,kind:1},
-  {x:854,y:1598,w:130,h:63,kind:2},{x:648,y:1629,w:133,h:74,kind:0},
-  {x:630,y:1561,w:105,h:61,kind:2},{x:530,y:1634,w:95,h:72,kind:1}
+  {x:854,y:1598,w:130,h:63,kind:2},{x:654,y:1647,w:129,h:66,kind:0},
+  {x:630,y:1561,w:105,h:61,kind:2},{x:522,y:1744,w:95,h:65,kind:1}
 ];
 export const herbs=[
   {id:'thanh-diep',name:'Thanh Diệp',x:786,y:1436,kind:0},

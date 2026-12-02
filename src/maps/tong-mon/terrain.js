@@ -1,6 +1,7 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {herbBeds,mapHeight,mapWidth,roads,segments,stairs,tangShift} from './layout.js';
+import {herbBeds,mapHeight,mapWidth,roads,segments,stairs} from './layout.js';
 import {drawHerb} from './art.js';
+import {drawIslandCompound,drawIslandCourt} from './island-art.js';
 import {drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonIslet} from './moon-layout.js';
@@ -9,12 +10,12 @@ import {grounds,hallCliff} from './plaza-layout.js';
 
 const tileSize=256;
 const groundColors=[
-  [113,144,93],[160,170,139],[118,151,145],
-  [115,147,96],[137,130,151],[100,95,120],[150,171,185]
+  [113,144,93],[160,170,139],[98,147,146],
+  [130,154,94],[147,125,166],[113,91,139],[150,171,185]
 ];
 const cliffColors=[
   [96,105,97],[107,123,128],[82,112,113],
-  [88,121,90],[96,99,126],[77,70,103],[97,124,155]
+  [101,126,80],[116,96,146],[83,68,114],[97,124,155]
 ];
 const cliffDepths=[12,28,48,73,106,155,224,300];
 const cliffMist=[0,.03,.12,.24,.41,.57,.73,.86];
@@ -79,6 +80,10 @@ function makeBase(ctx,land,left,top,w,h) {
 
 const palette=['#b8afa1','#c9beac','#aaa092','#bcb0a0'];
 const paths=roads.map(road=>({...road,line:segments(road.points)}));
+const trailColors={
+  meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
+  herb:['#8c916d','#b0ad84'], library:['#796c8c','#ad9db6'], seal:['#705f79','#9a879c']
+};
 
 function paving(ctx,x,y,w,h,seed=9,shade=palette) {
   const random=randomFrom(seed);
@@ -98,40 +103,15 @@ function paving(ctx,x,y,w,h,seed=9,shade=palette) {
   }
 }
 
-function courtSeal(ctx,x,y,radius,colors) {
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(1,.61);
-  const ring=(r,steps=48)=>Array.from({length:steps},(_,i)=>{
-    const a=i/steps*Math.PI*2;
-    return [Math.cos(a)*r,Math.sin(a)*r];
-  });
-  polygon(ctx,colors[0],ring(radius));
-  polygon(ctx,colors[1],ring(radius-3));
-  polygon(ctx,colors[2],ring(radius-6));
-  polygon(ctx,colors[1],ring(radius-13));
-  polygon(ctx,colors[0],ring(radius-16));
-  for(let i=0;i<8;i++) {
-    ctx.save();ctx.rotate(i*Math.PI/4);
-    polygon(ctx,colors[1],[[0,-radius+10],[7,-radius+23],[3,-radius+39],[0,-radius+44],
-      [-3,-radius+39],[-7,-radius+23]]);
-    polygon(ctx,colors[2],[[0,-radius+20],[4,-radius+25],[0,-radius+37],[-4,-radius+25]]);
-    ctx.restore();
-  }
-  polygon(ctx,colors[2],ring(radius*.41,8));
-  polygon(ctx,colors[1],[[0,-19],[7,-7],[20,0],[7,7],[0,19],[-7,7],[-20,0],[-7,-7]]);
-  polygon(ctx,'#557c75',ring(7,8));
-  ctx.restore();
-}
-
 function drawRoads(ctx,left,top,w,h) {
   const visible=paths.filter(road=>road.line.some(segment=>touches(segment,left,top,w,h,road.width+12)));
   ctx.save();
-  ctx.lineCap='round';
   ctx.lineJoin='round';
-  for(const [color,extra] of [['#70867a',5],['#a3ae95',0]]) {
+  for(const [layer,extra] of [[0,5],[1,0]]) {
     for(const road of visible) {
-      ctx.strokeStyle=road.stone?(extra?'#8c8073':'#beb09e'):color;
+      const surface=road.stone?'stone':road.surface ?? 'meadow';
+      ctx.strokeStyle=trailColors[surface][layer];
+      ctx.lineCap=road.stone?'butt':'round';
       ctx.lineWidth=road.width*2+extra;
       ctx.beginPath();
       for(const [x,y] of road.points) ctx.lineTo(x,y);
@@ -184,13 +164,22 @@ const moonStairTrim={
   baseShadow:'#53758a',baseLight:'#bed2d2'
 };
 
-function drawStaircase(ctx,{x,top,bottom,width,run,worn,moon}) {
+const islandStairs={
+  sword:{...moonStairTrim,riser:'#547b78',riserLight:'#80a59c',riserBottom:'#3d6864',
+    cheek:'#8cb2a6',cheekShadow:'#4e7771',cheekLight:'#d3e6d8',nosing:'#e2eddf',
+    stones:['#a9c6bb','#9cbaaf','#b5d0c5','#a1c2b8']},
+  library:{...moonStairTrim,riser:'#7b648f',riserLight:'#a894b9',riserBottom:'#5c4676',
+    cheek:'#ae9abe',cheekShadow:'#756287',cheekLight:'#dcd0e2',nosing:'#e9dcef',
+    stones:['#c6b5d2','#b9a5c7','#cdbbd8','#beaacf']}
+};
+
+function drawStaircase(ctx,{x,top,bottom,width,run,worn,moon,stone}) {
   const left=x-width/2, right=x+width/2, length=bottom-top;
   const random=randomFrom(x*9+top*13);
-  const trim=moon?moonStairTrim:stairTrim;
-  const stones=moon?['#abc1c9','#a9bac5','#b8cbd0','#9eb6c2']:
+  const trim=islandStairs[stone] ?? (moon?moonStairTrim:stairTrim);
+  const stones=trim.stones ?? (moon?['#abc1c9','#a9bac5','#b8cbd0','#9eb6c2']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
-    ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af'];
+    ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
   pixel(ctx,left-13,top+2,width+28,length+9,'#32484575');
   for(let y=top,row=0;y<bottom;y+=run,row++) {
     const nose=y+run-6;
@@ -320,30 +309,22 @@ const landmarks=[
       pixel(ctx,x-2,y+2,6,1,'#657f68');
     }
   }),
-  stamp(610,770,400,278,ctx=>{
-    paving(ctx,644,801,308,205,81,['#a5a5a7','#bcbcb8','#98989d','#a9a5a6']);
-    courtSeal(ctx,790,907,66,['#516b6c','#bac8b4','#7a9c9e']);
+  stamp(389,530,729,560,ctx=>{
+    drawIslandCompound(ctx,'sword',[[627,589,83,27],[776,573,74,26],[984,749,55,30],[460,850,43,32],[846,1040,78,28]]);
   }),
-  stamp(395,1370,700,328,ctx=>{
+  stamp(280,1370,840,471,ctx=>{
     mountainWater(ctx);
+    drawIslandCourt(ctx,'herb',[[434,1437,71,28],[352,1548,48,28],[430,1751,80,30],[639,1775,100,31],
+      [758,1747,53,22],[989,1584,64,30]]);
     herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
-    paving(ctx,520,1465,142,57,184,['#b6a28a','#d0b998','#9e8b76']);
   }),
-  stamp(2310+tangShift,501,483,268,ctx=>{
-    paving(ctx,2406+tangShift,541,210,152,802,['#aeabc1','#bfb7c6','#9999b1','#aca5b8']);
-    courtSeal(ctx,2511+tangShift,641,46,['#5f627e','#c6bfd0','#9293ae']);
-    paving(ctx,2604+tangShift,631,111,46,703,['#ada9be','#bdb5c5','#9893a8']);
+  stamp(3050,320,720,510,ctx=>{
+    drawIslandCompound(ctx,'library',[[3152,443,60,35],[3373,368,76,29],[3614,551,72,39],
+      [3507,543,46,20],[3656,676,57,33],[3460,778,84,27]]);
   }),
-  stamp(2622,1190,490,293,ctx=>{
-    paving(ctx,2707,1227,275,204,328,['#897f99','#9a8ca3','#746d86','#8d839d']);
-    courtSeal(ctx,2845,1340,84,['#51465d','#b092ab','#766884']);
-    for(const x of [2693,2994]) {
-      for(let t=0;t<7;t++) {
-        const y=1247+t*23;
-        detailLine(ctx,x,y,x+7,y+10,'#59475b');
-        pixel(ctx,x+2,y+11,5,1,'#bea0af');
-      }
-    }
+  stamp(2600,1190,650,478,ctx=>{
+    drawIslandCourt(ctx,'seal',[[2689,1464,57,36],[2756,1550,51,32],[3016,1443,62,27],
+      [2879,1618,78,36],[3142,1438,65,34],[3112,1588,48,31]]);
   })
 ];
 

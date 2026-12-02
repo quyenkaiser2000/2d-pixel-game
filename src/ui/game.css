@@ -1,3 +1,7 @@
+/* Georgia không có đủ chữ tiếng Việt dựng sẵn (ế, ộ…) nên trên Windows dấu bị vỡ.
+   Dùng Georgia cho phần còn lại, còn dải chữ Việt U+1EA0–1EF9 lấy từ font có hỗ trợ. */
+@font-face { font-family: "Viet Georgia"; src: local("Georgia"); font-weight: 400; unicode-range: U+0000-1E9F, U+1EFA-FFFF; }
+@font-face { font-family: "Viet Georgia"; src: local("Georgia Bold"), local("Georgia-Bold"); font-weight: 700; unicode-range: U+0000-1E9F, U+1EFA-FFFF; }
 :root {
   color-scheme: dark;
   --ink: #fff4d9;
@@ -150,10 +154,10 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   column-gap: clamp(7px, .9cqw, 14px);
   padding-inline-end: clamp(10px, 1.3cqw, 24px);
 }
-.hud-location strong, .hud-journey-heading { color: var(--gold); font: 700 clamp(13px, 1.2cqw, 23px)/1.2 Georgia, serif }
+.hud-location strong, .hud-journey-heading { color: var(--gold); font: 700 clamp(13px, 1.2cqw, 23px)/1.2 "Viet Georgia", "Times New Roman", "Noto Serif", serif }
 #hero-name {
   color: #fff0cb;
-  font: 700 clamp(16px, 1.49cqw, 28px)/1.12 Georgia, serif;
+  font: 700 clamp(16px, 1.49cqw, 28px)/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
   text-shadow: 0 2px #201516;
   overflow-wrap: anywhere;
 }
@@ -184,7 +188,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
     calc(100% - var(--power-cut)) 100%, var(--power-cut) 100%,
     0 calc(100% - var(--power-cut)), 0 var(--power-cut));
   color: #ffdcad;
-  font: 700 1em/1.12 Georgia, serif;
+  font: 700 1em/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
   text-shadow: 0 1px #49200f;
   white-space: nowrap;
 }
@@ -385,7 +389,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 #hud-target-name {
   color: #fff1cd;
-  font: 700 clamp(15px, 1.18cqw, 22px)/1.12 Georgia, serif;
+  font: 700 clamp(15px, 1.18cqw, 22px)/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
   overflow-wrap: anywhere;
 }
 .hud-target-sigil {
@@ -574,7 +578,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
   color: #ffe4a7;
   white-space: nowrap;
-  font: 700 clamp(9px, .88vw, 15px)/1.05 Georgia, serif;
+  font: 700 clamp(9px, .88vw, 15px)/1.05 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
   text-shadow: 0 1px #111b24;
 }
 .hud-cultivation-readout::before {
@@ -732,3 +736,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   .hud-power-swords { width: .78em }
   .hud-vitals { column-gap: 3px }
 }
+
+/* Tên vùng hiện vài giây rồi mờ đi để không che đường đi; hiện lại khi có thông báo. */
+.hud-location { transition: opacity .9s ease }
+.hud-location.is-quiet { opacity: 0 }

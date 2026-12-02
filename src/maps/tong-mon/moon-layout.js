@@ -7,7 +7,7 @@ export const moonLandforms=[moonIslet,
 export const moonPavilion={type:'pavilion',x:moonAxis,y:523,width:474,style:'moon'};
 export const astrolabe={id:'astrolabe',type:'astrolabe',x:moonAxis+2,y:668,h:109,label:'Xem Thiên Nghi'};
 export const moonBasin={x:moonAxis,y:670,rx:227,ry:123,deckX:150,deckY:80};
-export const moonStairs=[{x:moonAxis,top:521,bottom:561,width:110,run:10,moon:true}];
+export const moonStairs=[];
 export const moonWalkways=[
   {x:moonAxis-41,y:525,w:82,h:91},
   {x:moonAxis-43,y:733,w:86,h:94},
@@ -16,8 +16,8 @@ export const moonWalkways=[
 ];
 export const moonGroves=[
   {x:2348,y:553,seed:76481,size:1.27},{x:2779,y:571,seed:76017,size:1.23},
-  {x:2361,y:753,seed:16231,size:1.2},{x:2749,y:785,seed:78211,size:1.24},
-  {x:2483,y:824,seed:11868,size:.89},{x:2673,y:815,seed:86272,size:.91}
+  {x:2335,y:772,seed:16231,size:1.2},{x:2775,y:792,seed:78211,size:1.24},
+  {x:2462,y:846,seed:11868,size:.89},{x:2652,y:846,seed:86272,size:.91}
 ];
 export const moonLights=[
   [moonAxis-64,805],[moonAxis+64,805],[moonAxis-63,568],[moonAxis+63,568],

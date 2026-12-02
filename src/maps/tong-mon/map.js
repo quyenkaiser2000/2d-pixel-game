@@ -6,7 +6,7 @@ import {buildingSprite,createRockSprite,drawBanner,drawGuide,drawHerb,drawPillar
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney} from './activities.js';
 import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
-  islandWaterAt,nearIslandWalk,onIslandCourt} from './island-layout.js';
+  islandWaterAt,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt} from './moon-layout.js';
 import {drawAstrolabe,drawMoonLight} from './moon-art.js';
@@ -53,7 +53,8 @@ function spawnObjects(land,atlases) {
     onIslandCourt(x,y,36) || islandWaterAt(x,y,24) || behindIslandHall(x,y) ||
     (x>605 && x<978 && y>735 && y<1034) || (x>479 && x<1053 && y>1415 && y<1695) ||
     (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2670 && x<3020 && y>1195 && y<1463) ||
-    (x>1440 && x<1970 && y>1215 && y<1390) || (x>1600 && x<1800 && y>1888);
+    (x>1440 && x<1970 && y>1215 && y<1390) || (x>1560 && x<1840 && y>1870) ||
+    (Math.abs(x-1700)<108 && y>1330);
   function addPlant(x,y,biome,size,type) {
     const variants=type==='tree'?models[biome]:rocks[biome];
     const {image,density,anchor}=variants[Math.floor(random()*variants.length)];
@@ -76,12 +77,12 @@ function spawnObjects(land,atlases) {
   const [mountainStair]=stairs;
   for(let y=mountainStair.top+40;y<1920;y+=36+random()*23) {
     for(const side of [-1,1]) {
-      const x=mountainStair.x+side*(79+random()*19);
+      const x=mountainStair.x+side*(112+random()*24);
       if(land.marginAt(x,y)>=6) addPlant(x,y,0,.42+random()*.35,random()<.76?'rock':'tree');
     }
   }
   for(const [x,y,biome,size] of [
-    [1505,1965,0,1.14],[1858,1959,0,1.16],[1585,1925,0,1],[1820,1941,0,.91],
+    [1505,1965,0,1.14],[1858,1959,0,1.16],[1540,1912,0,1],[1862,1928,0,.91],
     [1266,1327,1,.93],[2134,1327,1,1.02],[1144,1083,1,.78],[2256,1083,1,.84],
     [1169,733,1,1.03],[2159,749,1,.94],[1188,624,1,1.16],[2209,686,1,.95],
     [1262,475,1,1.28],[1360,400,1,1.09],[1956,418,1,1.19],[2082,450,1,1.30],
@@ -99,7 +100,7 @@ function spawnObjects(land,atlases) {
     objects.push({type:'tree',x,y,image,w:image.width*size,h:image.height*size,size,anchor:8});
   }
   for(const [x,y,gap] of [
-    [1700,1957,48],[1700,1826,63],[1700,1670,63],[1700,1514,63],
+    [1700,1994,94],[1700,1826,63],[1700,1670,63],[1700,1514,63],
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
     [courtAxis,665,108],
     [785,975,105],[785,799,147],[610,1474,60],[herbGarden.axis,1471,166],[herbGarden.axis,1736,166],
@@ -134,7 +135,7 @@ export function createMap(ctx,atlases) {
     if(y>herbGarden.y+herbGarden.h && y<herbGarden.y+herbGarden.h+57 &&
       Math.abs(x-herbGarden.axis)<39) return false;
     if(land.nearBridge(x,y)) return false;
-    if(islandWaterAt(x,y,11) || onIslandCourt(x,y,16) || behindIslandHall(x,y) || nearIslandWalk(x,y)) return false;
+    if(islandWaterAt(x,y,22) || islandWaterAt(x,y-38,22) || onSwordBed(x,y,16) || onSwordBed(x,y-45,16) || onIslandCourt(x,y,16) || onIslandCourt(x,y-45,10) || behindIslandHall(x,y) || nearIslandWalk(x,y)) return false;
     if(type==='rock' && terraces.some(terrace=>insideCourt(x,y,terrace))) return false;
     if(cliffImage && y<546 && x>=hallCliff.x && x<=hallCliff.x+hallCliff.w) return false;
     if(type==='tree' && x>2180 && x<=skywalk.west.x+skywalk.west.w && y<718 && y>skywalk.y) return false;
@@ -164,7 +165,7 @@ export function createMap(ctx,atlases) {
         plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
     if(gardens.some(({x:left,y:top,w,h})=>
       ((x-left-w/2)/(w/2-5))**2+((y-top-h/2)/(h/2-5))**2<1)) return false;
-    if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) ||
+    if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) || onSwordBed(x,y,2) ||
       islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
     return !walls.some(site=>Math.abs(x-site.x)<site.width*.34 && y<site.y-5 && y>site.y-site.width*.19);
   }

@@ -52,10 +52,23 @@ let progressionDebugDialog;
 const isDialogOpen = () => mapDialog.open || featureDialog.open || progressionDebugDialog?.open;
 const player = createPlayer();
 
+const locationBox = mapName.closest('.hud-location');
+let quietTimer;
+function wakeLocation() {
+  locationBox?.classList.remove('is-quiet');
+  clearTimeout(quietTimer);
+  quietTimer = setTimeout(() => {
+    if (status.hidden) locationBox?.classList.add('is-quiet');
+  }, 4000);
+}
+
 function showStatus(message) {
   if (status.textContent !== message) status.textContent = message;
   const hidden = message === mapName.textContent;
-  if (status.hidden !== hidden) status.hidden = hidden;
+  if (status.hidden !== hidden) {
+    status.hidden = hidden;
+    wakeLocation();
+  }
 }
 
 function bindHeroMeter(id) {
@@ -311,6 +324,7 @@ async function showMap(id) {
     activeMap = id;
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;
+    wakeLocation();
     setText(minimapTitle, map.name);
     showStatus(status.textContent);
     playerPanel.hidden = false;

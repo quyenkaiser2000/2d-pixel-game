@@ -1,12 +1,14 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {herbBeds,herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawHerb} from './art.js';
-import {drawIslandCompound,drawIslandCourt} from './island-art.js';
-import {islandCompounds,islandPools} from './island-layout.js';
+import {drawSealIsland,drawHerbIsland,drawHerbStream,drawIslandCompound,drawIslandCourt} from './island-art.js';
+import {drawSwordGround,drawSwordLanding,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
+import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {drawMoonGround,moonArtBounds} from './moon-art.js';
 import {moonBasin,moonIslet} from './moon-layout.js';
 import {drawPlaza} from './plaza-art.js';
+import {drawFootCourt,drawMountainLandings} from './mountain-art.js';
 import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
 
 export const tileSize=256;
@@ -200,20 +202,22 @@ const stairTrim={
   baseShadow:'#827465',baseLight:'#acb4a0'
 };
 const moonStairTrim={
-  treadShadow:'#6a869b',riser:'#567589',riserLight:'#7f9eae',
-  riserBottom:'#426676',nosing:'#dce8e7',joint:'#5b7b8e',
-  cheekShadow:'#587789',cheek:'#91abb7',cheekLight:'#d0e0db',
-  cheekEdge:'#7594a2',cheekJoint:'#5b7d90',cheekBevel:'#d4e4df',
-  baseShadow:'#53758a',baseLight:'#bed2d2'
+  treadShadow:'#8a8ea6',riser:'#767a92',riserLight:'#9ca0b8',
+  riserBottom:'#5c6078',nosing:'#e4e6f0',joint:'#6e7290',
+  cheekShadow:'#6a6e88',cheek:'#a4a8c0',cheekLight:'#d8dae8',
+  cheekEdge:'#8c90a8',cheekJoint:'#72768e',cheekBevel:'#d2d4e4',
+  baseShadow:'#62667e',baseLight:'#c0c4d6'
 };
 
 const islandStairs={
-  sword:{...moonStairTrim,riser:'#547b78',riserLight:'#80a59c',riserBottom:'#3d6864',
-    cheek:'#8cb2a6',cheekShadow:'#4e7771',cheekLight:'#d3e6d8',nosing:'#e2eddf',
-    stones:['#a9c6bb','#9cbaaf','#b5d0c5','#a1c2b8']},
-  library:{...moonStairTrim,riser:'#7b648f',riserLight:'#a894b9',riserBottom:'#5c4676',
-    cheek:'#ae9abe',cheekShadow:'#756287',cheekLight:'#dcd0e2',nosing:'#e9dcef',
-    stones:['#c6b5d2','#b9a5c7','#cdbbd8','#beaacf']}
+  sword:{treadShadow:'#8e927f',riser:'#7d8270',riserLight:'#9fa28e',riserBottom:'#565c52',
+    nosing:'#ddd9bd',joint:'#6f7464',cheekShadow:'#5f665a',cheek:'#a8aa95',cheekLight:'#d6d3b8',
+    cheekEdge:'#8b8e7b',cheekJoint:'#757a68',cheekBevel:'#d0cdb2',baseShadow:'#5f665a',baseLight:'#b9b8a0',
+    stones:['#b0b29d','#bdbea7','#a2a791','#b6b8a2']},
+  library:{treadShadow:'#8f87a0',riser:'#7c7392',riserLight:'#a097b4',riserBottom:'#585070',
+    nosing:'#ddd6ea',joint:'#6f6886',cheekShadow:'#5f5878',cheek:'#a9a1bd',cheekLight:'#d8d0e6',
+    cheekEdge:'#8a829e',cheekJoint:'#766e8c',cheekBevel:'#d0c8e0',baseShadow:'#5f5878',baseLight:'#bab2cc',
+    stones:['#b4a9c8','#beb3d1','#a99ebf','#b9aecc']}
 };
 
 function drawStaircase(ctx,stair) {
@@ -222,7 +226,7 @@ function drawStaircase(ctx,stair) {
   const pitch=stairPitch(stair), rows=Math.round(length/pitch);
   const random=randomFrom(x*9+top*13);
   const trim=islandStairs[stone] ?? (moon?moonStairTrim:stairTrim);
-  const stones=trim.stones ?? (moon?['#abc1c9','#a9bac5','#b8cbd0','#9eb6c2']:
+  const stones=trim.stones ?? (moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
     ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
   pixel(ctx,left-12,top+1,width+26,length+2,'#32484575');
@@ -300,6 +304,8 @@ function drawHerbGarden(ctx) {
   herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
 }
 
+const herbStream=[[540,1410],[529,1432],[545,1451],[535,1480],[521,1504],[518,1538],
+  [497,1571],[480,1602],[447,1623],[413,1637]];
 function mountainWater(ctx) {
   const stream=[[540,1410],[529,1432],[545,1451],[535,1480],[521,1504],[518,1538],
     [497,1571],[480,1602],[447,1623],[413,1637]];
@@ -355,43 +361,31 @@ function touches(section,left,top,w,h,margin) {
 
 const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
-  stamp(1570,1910,244,190,ctx=>{
-    ctx.save();
-    ctx.beginPath();
-    for(const [x,y] of [[1649,1935],[1744,1935],[1751,1950],[1746,1972],[1725,1982],
-      [1703,1985],[1667,1981],[1645,1969],[1643,1949]]) ctx.lineTo(x,y);
-    ctx.closePath();ctx.clip();
-    paving(ctx,1641,1935,113,52,338);
-    ctx.restore();
-    const random=randomFrom(28552);
-    for(let y=1987;y<2087;y+=11) {
-      const w=22+random()*22,x=1700+(random()-.5)*16;
-      polygon(ctx,'#587363',[[x-w/2-2,y+3],[x-w*.38,y-4],[x+w*.37,y-4],
-        [x+w/2+2,y+2],[x+w*.33,y+8],[x-w*.35,y+7]]);
-      polygon(ctx,y%3?'#889483':'#a0a58c',[[x-w/2,y+2],[x-w*.38,y-4],[x+w*.37,y-4],
-        [x+w/2,y+1],[x+w*.33,y+5],[x-w*.34,y+5]]);
-      detailLine(ctx,x-w*.34,y-3,x+w*.32,y-3,'#b2b49a');
-      pixel(ctx,x-2,y+2,6,1,'#657f68');
-    }
+  stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
+  stamp(1560,1880,280,220,ctx=>drawFootCourt(ctx)),
+  stamp(300,440,830,760,(ctx,land)=>{
+    drawSwordGround(ctx,land);
+    drawIslandCompound(ctx,'sword',swordBeds);
+    drawSwordPaths(ctx,land);
+    drawSwordLanding(ctx);
   }),
-  stamp(389,530,729,560,ctx=>{
-    drawIslandCompound(ctx,'sword',[[627,589,83,27],[776,573,74,26],[984,749,55,30],[460,850,43,32],[846,1040,78,28]]);
+  stamp(230,1230,960,690,(ctx,land)=>{
+    drawSwordGround(ctx,land,herbConfig);
+    drawHerbStream(ctx,herbStream,segments(herbStream));
+    drawHerbIsland(ctx,herbGarden);
+    herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
+    drawSwordPaths(ctx,land,herbConfig);
   }),
-  stamp(280,1370,840,471,ctx=>{
-    mountainWater(ctx);
-    drawIslandCourt(ctx,'herb',[[434,1437,71,28],[352,1548,48,28],[430,1751,80,30],[635,1775,62,30],
-      [1043,1420,49,21],[676,1670,26,48]]);
-    drawHerbGarden(ctx);
+  stamp(2960,180,900,760,(ctx,land)=>{
+    drawSwordGround(ctx,land,libraryConfig);
+    drawIslandCompound(ctx,'library',libraryBeds);
+    drawSwordPaths(ctx,land,libraryConfig);
   }),
-  stamp(3050,320,720,510,ctx=>{
-    drawIslandCompound(ctx,'library',[[3152,443,60,35],[3373,368,76,29],[3614,551,72,39],
-      [3507,543,46,20],[3656,676,57,33],[3460,778,84,27]]);
-  }),
-  stamp(2600,1190,650,478,ctx=>{
-    drawIslandCourt(ctx,'seal',[[2689,1464,57,36],[2756,1550,51,32],[3016,1443,62,27],
-      [2879,1618,78,36],[3142,1438,65,34],[3112,1588,48,31]]);
-  })
-];
+  stamp(2480,1000,860,760,(ctx,land)=>{
+    drawSwordGround(ctx,land,sealConfig);
+    drawSealIsland(ctx);
+    drawSwordPaths(ctx,land,sealConfig);
+  }),];
 
 export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
   const plaza={x:grounds.x-24,y:grounds.y-25,w:grounds.w+48,h:grounds.h+68};
@@ -438,7 +432,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       if(!landmarkArt.has(item)) {
         const source=makeCanvas(item.w,item.h), target=source.getContext('2d');
         target.translate(-item.x,-item.y);
-        item.draw(target);
+        item.draw(target,land);
         landmarkArt.set(item,source);
       }
       ctx.drawImage(landmarkArt.get(item),item.x,item.y);
@@ -448,6 +442,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       const reach=stair.width/2+15;
       if(stair.x+reach>left && stair.x-reach<left+w && stair.bottom+13>top && stair.top<top+h) {
         drawStaircase(ctx,stair);
+        if(stair===stairs[0]) drawMountainLandings(ctx,stair);
       }
     }
     for(const bridge of crossings) drawIslandBridge(ctx,bridge);

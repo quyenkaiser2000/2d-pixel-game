@@ -112,7 +112,7 @@ export const trainingLocations=[[752,924],[832,887],[795,980]];
 export const runeLocations=[[2790,1285],[2900,1285],[2845,1354]];
 
 export const signs=[
-  {x:1600,y:1951,text:'↑ Đường lên Tông Môn'},
+  {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},
   {x:1765,y:1360,text:'↑ Cổng lớn'},
   {x:1197,y:895,text:'← Vấn Kiếm'},
   {x:1309,y:1265,text:'← Linh Dược'},

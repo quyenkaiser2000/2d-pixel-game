@@ -6,12 +6,20 @@ export const islandCourts={
 };
 
 export const islandPools=[
-  {x:470,y:732,rx:59,ry:32,theme:'sword'},
-  {x:1052,y:746,rx:46,ry:31,theme:'sword'},
-  {x:429,y:1633,rx:113,ry:80,theme:'herb'},
-  {x:3637,y:450,rx:91,ry:57,theme:'library'},
-  {x:2992,y:1536,rx:100,ry:49,theme:'seal'}
+  {x:400,y:770,rx:44,ry:26,theme:'sword'},
+  {x:560,y:1062,rx:40,ry:22,theme:'sword'},
+  {x:462,y:1628,rx:82,ry:54,theme:'herb'},
+  {x:3616,y:540,rx:50,ry:32,theme:'library'},
+  {x:2976,y:1540,rx:56,ry:30,theme:'seal'}
 ];
+
+export const swordBeds=[[700,522,54,20],[862,527,46,17],[420,880,36,20]];
+export const libraryBeds=[[3310,320,44,17],[3670,724,40,15],[3400,836,40,15],[3780,620,22,36]];
+export const sealBeds=[[2690,1180,40,15],[3000,1180,40,15],[2640,1490,36,15],[3170,1320,22,36]];
+export const herbIslandBeds=[[400,1400,46,18],[630,1660,38,16],[1120,1530,22,40],[985,1775,40,13]];
+export function onSwordBed(x,y,padding=0) {
+  return [...swordBeds,...herbIslandBeds,...libraryBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
+}
 
 export const islandMarkers=[
   {x:505,y:621,theme:'sword'},{x:893,y:637,theme:'sword'},

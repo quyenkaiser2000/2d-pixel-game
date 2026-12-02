@@ -1,7 +1,7 @@
+import {cutBasin} from './plaza-art.js';
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {astrolabe,moonBasin,moonBridgeLanding,moonPavilion,moonWalkways} from './moon-layout.js';
 import {skywalk} from './plaza-layout.js';
-import {drawPondWalks} from './pond-walk-art.js';
 
 export const moonArtBounds={x:2206,y:420,w:700,h:675};
 
@@ -91,21 +91,11 @@ export function drawMoonGround(ctx,crossings) {
   facets(ctx,2707,805,114,7187);
 
   moonTerrace(ctx,x,y,crossings);
-  ellipse(ctx,'#688fa3',x,y,rx+16,ry+14);
-  ellipse(ctx,'#c5dada',x,y-2,rx+9,ry+9);
-  ellipse(ctx,'#345b77',x,y,rx+3,ry+3);
-  ellipse(ctx,'#284966',x,y+2,rx,ry);
-  ellipse(ctx,'#396987',x,y+9,rx-10,ry-13);
-  const random=randomFrom(71415);
-  for(let i=0;i<145;i++) {
-    const a=random()*Math.PI*2,r=.6+random()*.35;
-    const px=x+Math.cos(a)*(rx-8)*r,py=y+Math.sin(a)*(ry-8)*r;
-    pixel(ctx,px,py,3+random()*9,1,i%3?'#72a8b694':'#c8dfcf7d');
-  }
-  ellipse(ctx,'#315974',x+3,y+8,deckX+3,deckY+5);
+  cutBasin(ctx,{x,y,rx:rx+4,ry:ry+4,deckX,deckY,bridges:moonWalkways},
+    {gap:[80,104,122],top:[214,230,232],cheek:[150,176,186],shade:[30,56,84],water:([r,g,b])=>[r-4,g+2,b+30]});
+  ellipse(ctx,'#3159745e',x+3,y+8,deckX+3,deckY+4);
   ellipse(ctx,'#86abb8',x,y+3,deckX,deckY+2);
   curvedStone(ctx,x,y,deckX,deckY,4813);
-  drawPondWalks(ctx,moonBasin,moonWalkways,{floor:'#abcbd0',trim:'#e0d4ac',joint:'#7e9fa9'});
   jewelFrame(ctx,x,y,deckX-10,deckY-8);
   jewelFrame(ctx,x,y,56,33);
   ellipse(ctx,'#72acbc4f',x+2,y-3,43,24);

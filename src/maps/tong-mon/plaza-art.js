@@ -5,8 +5,8 @@ import {bellFootings, bridgesToRitual, courtAxis, courtRails, courtWalls, galler
 import {drawPondWalks} from './pond-walk-art.js';
 
 const pale=['#b9bdba','#bec3bd','#c4c7bd','#b4b9b7','#c9cabf'];
-const slate=['#969fa3','#a0a9a9','#9da5a5','#a4abac','#a5aca9'];
-const sand=['#c6bbaa','#c0b5a4','#cbc0ad','#c5baa6','#cdc5b2'];
+const slate=['#a7aeac','#b0b6b2','#aab1ae','#b3b8b3','#adb3ae'];
+const sand=['#c4bfb0','#bfbaab','#c9c3b3','#c2bdad','#ccc7b8'];
 const brass='#bc935a';
 
 
@@ -49,23 +49,27 @@ export function cutBasin(ctx,{x,y,rx,ry,deckX=0,deckY=0,bridges=[]},look={}) {
   ctx.drawImage(art,left,top);
 }
 
-function flags(ctx,x,y,w,h,colors,seed,course=18) {
-  const random=randomFrom(seed), span=course*2.4;
+/* Đá lát quảng trường theo một lưới toàn cục: các sân, lối, nền nhà cạnh nhau khớp mạch với nhau. */
+function flags(ctx,x,y,w,h,colors,seed,course=21) {
+  const span=course*2.4;
   pixel(ctx,x,y,w,h,'#777c7b');
-  for(let py=0,row=0;py<h;py+=course,row++) {
-    for(let px=row%2?-span/2:0;px<w;px+=span) {
-      const left=Math.max(0,px), width=Math.min(px+span-1,w)-left;
-      const depth=Math.min(h-py-1,course-1);
+  for(let row=Math.floor(y/course);row*course<y+h;row++) {
+    const top=row*course, off=(row&1)*span/2;
+    for(let col=Math.floor((x-off)/span);col*span+off<x+w;col++) {
+      const l=Math.max(x,col*span+off), r=Math.min(x+w,col*span+off+span-1);
+      const t=Math.max(y,top), b=Math.min(y+h,top+course-1);
+      const width=r-l, depth=b-t;
       if(width<2 || depth<2) continue;
-      pixel(ctx,x+left,y+py,width,depth,colors[Math.floor(random()*colors.length)]);
-      pixel(ctx,x+left,y+py,width,1,'#f1efdd73');
-      pixel(ctx,x+left+width-2,y+py+1,2,depth-1,'#59616646');
-      const fx=x+left+Math.floor(random()*width),fy=y+py+Math.floor(random()*depth);
-      pixel(ctx,fx,fy,Math.min(5,width-(fx-x-left)),1,'#7a807b52');
-      if(row%3===0 && width>25 && depth>8 && random()<.22) {
-        const edgeX=x+left+6+Math.floor(random()*(width-12)),edgeY=y+py+3;
-        detailLine(ctx,edgeX-4,edgeY,edgeX-1,edgeY+3,'#7c847f65');
-        pixel(ctx,edgeX-1,edgeY+4,3,1,'#dad9c06b');
+      const k=hash(col,row);
+      pixel(ctx,l,t,width,depth,colors[Math.floor(k*colors.length)]);
+      if(t===top) pixel(ctx,l,t,width,1,'#f1efdd73');
+      pixel(ctx,l+width-2,t+1,2,depth-1,'#59616646');
+      const fx=l+Math.floor(hash(col+7,row)*width), fy=t+Math.floor(hash(col,row+5)*depth);
+      pixel(ctx,fx,fy,Math.min(5,r-fx),1,'#7a807b52');
+      if(row%3===0 && width>25 && depth>8 && hash(col*3,row*7)<.22) {
+        const ex=l+6+Math.floor(hash(col,row*3)*(width-12)),ey=t+3;
+        detailLine(ctx,ex-4,ey,ex-1,ey+3,'#7c847f65');
+        pixel(ctx,ex-1,ey+4,3,1,'#dad9c06b');
       }
     }
   }
@@ -79,12 +83,9 @@ function frame(ctx,x,y,w,h,color) {
 }
 
 function avenue(ctx,x,y,w,h,colors=sand) {
-  flags(ctx,x,y,w,h,colors,x*59+y*13);
-  frame(ctx,x,y,w,h,'#818584');
-  frame(ctx,x+4,y+4,w-8,h-8,'#dcd7c4');
-  for(const side of [x+8,x+w-10]) {
-    pixel(ctx,side,y+5,2,h-9,brass);
-  }
+  flags(ctx,x,y,w,h,colors,0,21);
+  pixel(ctx,x,y,1,h,'#868b86');pixel(ctx,x+1,y,1,h,'#e3dfcc80');
+  pixel(ctx,x+w-2,y,1,h,'#e3dfcc80');pixel(ctx,x+w-1,y,1,h,'#868b86');
 }
 
 function skywalkTerrace(ctx) {
@@ -99,9 +100,10 @@ function skywalkTerrace(ctx) {
 }
 
 function base(ctx,{x,y,w,h},palette) {
-  flags(ctx,x,y,w,h,palette,x*7+y*31,21);
-  frame(ctx,x+4,y+4,w-8,h-8,'#7b8485');
-  frame(ctx,x+9,y+9,w-18,h-18,'#e1ddca');
+  flags(ctx,x,y,w,h,palette,0,21);
+  frame(ctx,x,y,w,h,'#7b8485');
+  pixel(ctx,x+2,y+2,w-4,1,'#e1ddca');
+  pixel(ctx,x+2,y+2,1,h-4,'#e1ddca90');
 }
 
 function revetment(ctx,{x,y,w,h}) {
@@ -198,10 +200,11 @@ function ritualCourt(ctx) {
 
 function arena(ctx) {
   const {x,y,rx,ry}=ring;
-  polygon(ctx,'#414d5d71',octagon(x+3,y+10,rx+5,ry+3));
-  polygon(ctx,'#795342',octagon(x,y+6,rx,ry));
-  polygon(ctx,'#bf9d74',octagon(x,y,rx,ry));
-  polygon(ctx,'#654f48',octagon(x,y,rx-5,ry-5));
+  polygon(ctx,'#3a454f66',octagon(x+3,y+9,rx+6,ry+4));
+  polygon(ctx,'#6c7676',octagon(x,y+5,rx+1,ry+1));
+  polygon(ctx,'#cfd2c6',octagon(x,y,rx,ry));
+  polygon(ctx,'#a9b0ab',octagon(x,y+1,rx-3,ry-3));
+  polygon(ctx,'#5b4a44',octagon(x,y,rx-8,ry-7));
   const points=octagon(x,y,rx-11,ry-9);
   polygon(ctx,'#9e7d5c',points);
   ctx.save();

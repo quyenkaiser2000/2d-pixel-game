@@ -1,12 +1,10 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {paveRegion,rgb} from './island-art.js';
+import {ascentLandings,ascentFlights,entranceCourt} from './ascent-layout.js';
 
-// Sân chân núi trước Sơn Môn, lối đất dẫn vào, chiếu nghỉ trên bậc đá lên núi.
-export const footCourt={x:1592,y:1922,w:216,h:80};
-export const stairLandings=[1514,1670,1826];
-const stone=rgb(['#a6a69b','#b3b4a7','#9b9d93','#b2b1a4']);
-const landingStone=['#a9aa9f','#a1a49b','#b6b7ab','#999f96'];
+const stone=rgb(['#a3aa99','#acb2a1','#929e92','#b3b6a5']);
 const axis=1700;
+export const ascentArtBounds={x:1430,y:1340,w:520,h:760};
 
 export function drawHallCliffFoot(ctx,cliff) {
   const contact=cliff.y+cliff.h*.80;
@@ -117,143 +115,152 @@ function entryTrail(ctx,top,bottom) {
   }
 }
 
-export function drawFootCourt(ctx) {
-  const {x,y,w,h}=footCourt, ch=10;
-  entryTrail(ctx,y+h-4,2100);
-  // The entry's short exposed plinth follows the same chamfer as the paving.
-  const foot=y+h;
-  const outline=[[x+10,y+4],[x+w-10,y+4],[x+w,y+14],[x+w,foot-5],
-    [x+w-10,foot+7],[x+10,foot+7],[x,foot-5],[x,y+14]];
-  polygon(ctx,'#35474270',outline.map(([px,py])=>[px+2,py+3]));
-  polygon(ctx,'#657875',outline);
-  const edgeAt=(px,py)=>{
-    if(px<x||px>x+w||py<y||py>y+h) return -1;
-    const a=Math.min(px-x,x+w-px), b=Math.min(py-y,y+h-py), c=(a+b-ch)/Math.SQRT2;
-    return c<0?-1:Math.min(a,b,c);
+function cutDeck(ctx,{x,y,w,h},openings,foothill=false) {
+  const cut=foothill?17:12, bottom=y+h;
+  const pts=[[x+cut,y],[x+w-cut,y],[x+w,y+cut],[x+w,bottom-cut],
+    [x+w-cut,bottom],[x+cut,bottom],[x,bottom-cut],[x,y+cut]];
+  const floorEdge=(px,py)=>{
+    const a=Math.min(px-x,x+w-px),b=Math.min(py-y,bottom-py);
+    return Math.min(a,b,(a+b-cut)/Math.SQRT2);
   };
-  paveRegion(ctx,x-1,y-1,w+3,h+3,edgeAt,()=>stone,c=>c,false);
-  const walkLeft=axis-39;
-  pixel(ctx,walkLeft,y+2,78,h-4,'#ded2ab37');
-  for(const px of [walkLeft,walkLeft+77]){
-    pixel(ctx,px,y+10,1,h-19,'#65786d70');
-    pixel(ctx,px+1,y+10,1,h-19,'#d7d3b38a');
+  const drop=foothill?10:18;
+  polygon(ctx,'#273d3b70',pts.map(([a,b])=>[a+4,b+drop+4]));
+  polygon(ctx,'#526660',pts.map(([a,b])=>[a,b+drop]));
+  for(let i=0;i<4;i++) {
+    const py=bottom-1+i*(drop/4), height=drop/4;
+    const start=x+cut-i*2.5,end=x+w-cut+i*2.5;
+    for(let px=start-(i%2)*12;px<end;px+=26){
+      const a=Math.max(px,start),b=Math.min(px+25,end);
+      pixel(ctx,a,py,b-a,height,['#697c70','#62756b','#5c6d68','#4c625d'][i]);
+      pixel(ctx,a+1,py,b-a-1,1,'#a6aea168');
+    }
   }
-  for(const [a,b] of [[x+13,axis-56],[axis+56,x+w-13]]){
-    pixel(ctx,a,foot,b-a,2,'#adbaae');
-    pixel(ctx,a,foot+2,b-a,4,'#7c8881');
-    pixel(ctx,a,foot+6,b-a,1,'#526263');
-    for(let u=a+8;u<b-1;u+=19) pixel(ctx,u,foot+2,1,4,'#5f6c69');
-  }
-  // bậc thềm thấp ở mép trước sân
-  for(let i=0;i<2;i++) {
-    const sw=96+i*16, sy=y+h-2+i*6, sx=axis-sw/2;
-    pixel(ctx,sx-1,sy+5,sw+2,2,'#3d4a3366');
-    pixel(ctx,sx,sy,sw,6,'#9da398');
-    pixel(ctx,sx,sy,sw,1,'#d5d6c4');
-    pixel(ctx,sx,sy+5,sw,1,'#667370');
-    for(let jx=sx+(i?10:22);jx<sx+sw-4;jx+=24) pixel(ctx,jx,sy+1,1,4,'#707d76');
-  }
-}
-
-function stairTreads(ctx,{x,width,top,bottom,run}) {
-  const left=x-width/2,right=x+width/2;
-  const count=Math.max(1,Math.round((bottom-top)/run));
-  const pitch=(bottom-top)/count;
-  const random=randomFrom(75521);
-  const tops=['#a8aba0','#b2b4a7','#a4aba0','#b9b9aa','#aeb3a5'];
-  for(let row=0;row<count;row++){
-    const y=top+Math.round(pitch*row),end=top+Math.round(pitch*(row+1));
-    const face=end-5;
-    pixel(ctx,left,y,width,end-y,'#76877f');
-    const cut=row%2===0?-7:8;
-    const joints=[left,x+cut-14,x+cut+17,right];
-    for(let k=0;k<joints.length-1;k++){
-      const a=joints[k],b=joints[k+1]-1,shade=tops[(k+row*2)%tops.length];
-      pixel(ctx,a,y+1,b-a,face-y-1,shade);
-      pixel(ctx,a,face-1,b-a,2,'#dddcc3');
-      pixel(ctx,a,face+1,b-a,3,k===0?'#87978e':'#7f9087');
-      pixel(ctx,a,end-1,b-a,1,'#5b716a');
-      const u=a+2+random()*(b-a-9),v=y+3+random()*Math.max(1,face-y-7);
-      pixel(ctx,u,v,4,1,'#78887c78');
-      pixel(ctx,u+2,v+2,5,1,'#d5d6be8e');
-      if((row+k)%4===0){
-        detailLine(ctx,a+3,y+2,a+1,y+5,'#e4e0c59e');
-        pixel(ctx,b-4,face,3,1,'#718678');
+  paveRegion(ctx,x-1,y-1,w+2,h+2,floorEdge,()=>stone,
+    ([r,g,b])=>[r*.90+11,g*.95+10,b*.90+8],false);
+  for(const [yEdge,entry] of openings) {
+    const begin=x+cut-3, end=x+w-cut+3;
+    const spans=entry ? [[begin,entry-52],[entry+52,end]] : [[begin,end]];
+    for(const [a,b] of spans) {
+      if(b-a<7) continue;
+      pixel(ctx,a,yEdge,b-a,6,'#61776c');
+      pixel(ctx,a,yEdge,b-a,2,'#bec4ad');
+      for(let px=a+4;px<b-1;px+=17) {
+        pixel(ctx,px,yEdge+2,1,4,'#405b55');
+        pixel(ctx,px+1,yEdge+3,3,1,'#93a691');
       }
     }
-    pixel(ctx,left,y,3,end-y,'#3b61555f');
-    pixel(ctx,right-3,y,3,end-y,'#43675864');
-    if(row%7===1) pixel(ctx,left+1,y+5,7,2,'#718b69');
-    if(row%7===4) pixel(ctx,right-9,y+3,7,2,'#78936e');
   }
 }
 
-function stairShoulders(ctx,{x,width,top,bottom}) {
-  for(const side of [-1,1]){
-    const edge=x+side*width/2;
-    const face=side<0?edge-15:edge+9;
-    const lip=side<0?edge-10:edge+8;
-    const foundation=side<0?[[edge-7,top],[edge-15,top+13],[edge-15,bottom-9],[edge-10,bottom+3],[edge-7,bottom]]:
-      [[edge+7,top],[edge+15,top+13],[edge+15,bottom-9],[edge+10,bottom+3],[edge+7,bottom]];
-    polygon(ctx,'#455958',foundation);
-    pixel(ctx,face,top+13,6,bottom-top-22,'#6b7a74');
-    pixel(ctx,lip,top,3,bottom-top,'#a9b1a4');
-    for(let y=top+17,row=0;y<bottom-11;y+=13,row++){
-      pixel(ctx,face+1,y,5,11,['#74857d','#76877f','#808c83','#687b75'][row%4]);
-      pixel(ctx,face+1,y,5,1,'#adb9a63a');
-      pixel(ctx,face,y+11,6,2,'#4459578d');
-      if(row%5===side+1) pixel(ctx,face+2,y+9,3,2,'#748669');
+function treadAndCheek(ctx,{x,width,top,bottom,run}) {
+  const left=x-width/2,right=x+width/2;
+  const count=Math.max(1,Math.round((bottom-top)/run)), pitch=(bottom-top)/count;
+  const random=randomFrom(x*23+top*71);
+  for(const side of [-1,1]) {
+    const edge=x+side*width/2, outside=edge+side*11;
+    polygon(ctx,'#405850',[[edge,top],[outside,top+2],[outside+side*3,bottom+9],[edge,bottom+5]]);
+    for(let y=top+2;y<bottom;y+=17) {
+      const a=Math.min(edge,outside);
+      pixel(ctx,a,y,11,15,'#7f9386');
+      pixel(ctx,a,y,11,2,'#b4beab');
+      pixel(ctx,a+9,y+3,2,9,'#61776d');
+      if(random()>.4) pixel(ctx,a+2,y+8,5,3,'#79865d');
     }
+  }
+  const slabs=['#a2ab9c','#acb5a6','#a3ad9d','#b3b9a8','#a6ad9e'];
+  for(let step=0;step<count;step++) {
+    const y=top+Math.round(pitch*step), end=top+Math.round(pitch*(step+1));
+    const face=end-5, shift=step%2?11:-9;
+    const joints=[left,x+shift-17,x+shift+15,right];
+    pixel(ctx,left,y,width,end-y,'#6c7c71');
+    for(let j=0;j<3;j++){
+      const a=joints[j]+1,b=joints[j+1];
+      pixel(ctx,a,y+1,b-a,face-y-1,slabs[(j+step*2)%slabs.length]);
+      pixel(ctx,a,face-1,b-a,2,'#dcdcc4');
+      pixel(ctx,a,face+1,b-a,3,j===0?'#84978a':'#778d7f');
+      pixel(ctx,a,end-1,b-a,1,'#526d65');
+      pixel(ctx,a+3+random()*(b-a-9),y+4,4+random()*5,1,'#76887974');
+      if((step+j)%4===0) detailLine(ctx,a+3,y+3,a+1,y+6,'#d5d8bf');
+    }
+  }
+  for(const x of [left,right]) {
+    pixel(ctx,x-2,top,4,bottom-top,'#455e5655');
   }
 }
 
-/* Chiếu nghỉ: thay vài bậc bằng mặt đá phẳng, hai bên có bệ cho cột đèn; trụ đá + rêu trên thành thang. */
-export function drawMountainLandings(ctx,stair) {
-  const {x,top,bottom,width}=stair, left=x-width/2, right=x+width/2;
-  const random=randomFrom(5501);
-  stairTreads(ctx,stair);
-  stairShoulders(ctx,stair);
-  // trụ đá theo nhịp trên thành thang
-  for(let py=top+40;py<bottom-20;py+=52) {
-    if(stairLandings.some(ly=>Math.abs(py-ly)<34)) continue;
-    for(const wall of [left-10,right]) {
-      pixel(ctx,wall-1,py-2,12,14,'#53625f');
-      pixel(ctx,wall,py-3,10,12,'#a8ada0');
-      pixel(ctx,wall,py-3,10,2,'#d5d7c6');
-      pixel(ctx,wall+8,py-1,2,10,'#7c8b82');
-      if(random()<.6) {pixel(ctx,wall+1,py+7,4,2,'#5e7c48');pixel(ctx,wall+2,py+6,2,1,'#86a462');}
+function landingRail(ctx,x,y,width) {
+  pixel(ctx,x,y,width,5,'#5b746d');
+  pixel(ctx,x,y-9,width,4,'#bcc6af');
+  for(let px=x;px<=x+width;px+=23){
+    pixel(ctx,px-2,y-11,6,15,'#8a9f8f');
+    pixel(ctx,px-3,y-12,8,3,'#c0c8b3');
+    pixel(ctx,px+2,y-8,2,11,'#5d756b');
+  }
+}
+
+function restingBench(ctx,x,y) {
+  ellipse(ctx,'#41585880',x+4,y+4,26,4);
+  pixel(ctx,x-19,y-3,4,7,'#415d55');
+  pixel(ctx,x+15,y-3,4,7,'#415d55');
+  polygon(ctx,'#71867b',[[x-22,y-7],[x-16,y-12],[x+17,y-12],[x+23,y-7],[x+21,y-4],[x-21,y-4]]);
+  pixel(ctx,x-16,y-12,33,2,'#b5c2ab');
+  pixel(ctx,x-15,y-7,29,1,'#96a995');
+}
+
+export function drawAscent(ctx) {
+  const {x,y,w,h}=entranceCourt, bottom=y+h;
+  entryTrail(ctx,bottom-9,2100);
+  cutDeck(ctx,entranceCourt,[[bottom-2,axis]],true);
+  for(let step=0;step<3;step++) {
+    const half=51+step*8, py=bottom-4+step*5;
+    pixel(ctx,axis-half,py,half*2,6,'#829287');
+    pixel(ctx,axis-half,py,half*2,1,'#d4d5bb');
+    pixel(ctx,axis-half,py+5,half*2,1,'#546e62');
+  }
+  // The gate footings stand on courses keyed into the forecourt.
+  for(const side of [-1,1]) {
+    const anchor=axis+side*60;
+    const foot=[[anchor-21,1928],[anchor+17,1928],[anchor+23,1936],[anchor+23,1950],[anchor-22,1950]];
+    polygon(ctx,'#60796b',foot);
+    for(let i=0;i<2;i++){
+      pixel(ctx,anchor-20,1936+i*6,40,1,'#a0ac97');
+      pixel(ctx,anchor-1+i*8,1937+i*6,1,5,'#536f62');
     }
   }
-  // rêu rải trên mép thành
-  for(let py=top+6;py<bottom-6;py+=7) for(const wall of [left-10,right]) {
-    if(random()<.18) pixel(ctx,wall+1+random()*6,py,2+random()*3,1,random()<.5?'#5e7c48':'#7f9e5a');
+  for(const landing of ascentLandings) {
+    const {x,y,w,h,exits:[north,south]}=landing;
+    cutDeck(ctx,landing,[[y,north],[y+h-4,south]]);
+    const openMin=Math.min(north,south), openMax=Math.max(north,south);
+    for(const [py,gap] of [[y+5,north],[y+h-9,south]]) {
+      if(gap-57>x+17) landingRail(ctx,x+16,py,gap-56-(x+16));
+      if(gap+55<x+w-16) landingRail(ctx,gap+55,py,x+w-16-(gap+55));
+    }
+    if(openMax-openMin>120) restingBench(ctx,(openMin+openMax)/2,y+15);
   }
-  for(const ly of stairLandings) {
-    const lw=width+20, lx=x-lw/2, h=22, y=ly-h/2;
-    // bệ đèn hai bên
-    for(const side of [-1,1]) {
-      const px=x+side*63;
-      ellipse(ctx,'#33402d66',px+2,y+h/2+4,17,8);
-      polygon(ctx,'#65736e',[[px-15,y+h/2-4],[px+15,y+h/2-4],[px+17,y+h/2+5],[px-17,y+h/2+5]]);
-      polygon(ctx,'#adb4a8',[[px-14,y+h/2-7],[px+14,y+h/2-7],[px+15,y+h/2+2],[px-15,y+h/2+2]]);
-      detailLine(ctx,px-13,y+h/2-7,px+13,y+h/2-7,'#dddcc8');
-    }
-    pixel(ctx,lx,y+h,lw,3,'#4a473f');
-    pixel(ctx,lx,y,lw,h,'#88948b');
-    for(let row=0;row<2;row++) for(let cx=lx+(row?-12:0);cx<lx+lw;cx+=24) {
-      const a=Math.max(lx+1,cx+1), b=Math.min(lx+lw-1,cx+23);
-      if(b<=a) continue;
-      pixel(ctx,a,y+1+row*11,b-a,10,landingStone[(Math.floor(cx/24)+row)&3]);
-      pixel(ctx,a,y+1+row*11,b-a,1,'#e2dcc8');
-      pixel(ctx,a,y+10+row*11,b-a,1,'#77726640');
-    }
-    pixel(ctx,lx,y,lw,2,'#ece5cf');
-    pixel(ctx,lx,y+h-2,lw,2,'#6c675b');
-    for(let dx=8;dx<lw-8;dx+=11){
-      const span=2+random()*5,offset=random()*9;
-      pixel(ctx,lx+dx,y+4+offset,span,1,'#7f786c5a');
-      if(random()<.47) pixel(ctx,lx+dx+1,y+5+offset,span,1,'#e4dfce65');
-    }
-    for(const wall of [lx,lx+lw-4]) {pixel(ctx,wall,y-2,4,h+4,'#9a9483');pixel(ctx,wall,y-2,4,1,'#e6dfc9');}
+  for(const stair of ascentFlights) treadAndCheek(ctx,stair);
+}
+
+export function drawAscentWall(ctx,{a,b,y}) {
+  const height=27;
+  const face=[[a,y-17],[a+12,y-height],[b-4,y-height],[b,y-21],[b,y-2],
+    [b-10,y+3],[a+10,y+3],[a,y-7]];
+  polygon(ctx,'#6c8173',face);
+  ctx.save();
+  ctx.clip();
+  for(let course=0;course<4;course++) for(let x=a-course%2*13;x<b;x+=25) {
+    const py=y-height+course*8;
+    pixel(ctx,x,py,24,7,['#85998a','#8da092','#7d9284','#758c7e'][course]);
+    pixel(ctx,x,py,23,1,'#b4bcab83');
+    pixel(ctx,x+22,py+2,1,5,'#4d655a89');
+    if((Math.floor(x/24)+course)%5===0) pixel(ctx,x+5,py+5,9,2,'#6d895f');
+  }
+  ctx.restore();
+  polygon(ctx,'#506d5c',[[a-3,y-19],[a+10,y-29],[b-10,y-29],[b+2,y-24],[b-3,y-20],[a+9,y-17]]);
+  detailLine(ctx,a+11,y-28,b-10,y-28,'#aab8a1',2);
+  for (const x of [a+11,b-8]) {
+    pixel(ctx,x-6,y-23,13,24,'#7e9386');
+    pixel(ctx,x-6,y-23,13,2,'#aebcab');
+    polygon(ctx,'#3f5f4f',[[x-8,y-23],[x-5,y-28],[x+1,y-33],[x+7,y-27],[x+9,y-23]]);
+    pixel(ctx,x-6,y-24,13,2,'#98ad99');
   }
 }

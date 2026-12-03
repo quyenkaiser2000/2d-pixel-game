@@ -1,8 +1,7 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
-import {bellFootings, bridgesToRitual, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
-  gardens, gardenTrees, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt, pavilionPlatform,
-  ring, ritual, ritualBridgeRails, skywalk, upperCourt} from './plaza-layout.js';
-import {drawPondWalks} from './pond-walk-art.js';
+import {bellFootings, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
+  gardens, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt, pavilionPlatform,
+  ring, ritualPondEdge, ritualPondOutline, ritualPonds, ritualTablet, skywalk, upperCourt} from './plaza-layout.js';
 
 const pale=['#b5b9ad','#c6c8b8','#c1c5b9','#b9beb3','#cbd0bf'];
 const slate=['#a2aea7','#b2bcb2','#b9c0b3','#adb8ad','#bec6b8'];
@@ -117,13 +116,13 @@ function avenue(ctx,x,y,w,h) {
   pixel(ctx,x+w-inset-2,y,1,h,'#e7dfbf99');
 }
 
-function inlaidPath(ctx,top,bottom,width) {
+function inlaidPath(ctx,top,bottom,width,markY=Math.round((top+bottom)*.5)) {
   const side=width/2,x=courtAxis;
   for(const dx of [-side,side]){
     pixel(ctx,x+dx,top,2,bottom-top,'#7f73577f');
     pixel(ctx,x+dx+1,top,1,bottom-top,'#e7d8acb2');
   }
-  const y=Math.round((top+bottom)*.5);
+  const y=markY;
   polygon(ctx,'#8c836a70',[[x-14,y],[x,y-11],[x+14,y],[x,y+11]]);
   polygon(ctx,'#e2d9adc7',[[x-12,y],[x,y-9],[x+12,y],[x,y+9]]);
   polygon(ctx,'#afb09a',[[x-8,y],[x,y-6],[x+8,y],[x,y+6]]);
@@ -237,90 +236,91 @@ function octagon(x,y,rx,ry) {
     [x+rx*.63,y+ry],[x-rx*.63,y+ry],[x-rx,y+ry*.46],[x-rx,y-ry*.46]];
 }
 
-function stoneMedallion(ctx,x,y,rx,ry) {
-  ellipse(ctx,'#5d6c72',x,y,rx,ry);
-  ellipse(ctx,'#b8c1b6',x,y-2,rx-3,ry-3);
-  ellipse(ctx,'#758986',x,y-2,rx-8,ry-7);
-  ellipse(ctx,'#aebbae',x,y-2,rx-11,ry-10);
-  ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x,y-2,rx-12,ry-11,0,0,Math.PI*2);
-  ctx.clip();
-  flags(ctx,x-rx,y-ry,rx*2,ry*2,['#afbdb1','#b2bfb2','#aebbad','#b8c3b5','#b4bfb2'],0);
-  ctx.restore();
-  for(let i=0;i<32;i++) {
-    const a=i*Math.PI/16;
-    const dx=Math.cos(a),dy=Math.sin(a);
-    pixel(ctx,x+dx*(rx-15),y-2+dy*(ry-13),i%4?2:4,2,i%4?'#778989':'#d7c396');
-  }
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
-    const cx=x+dx*(rx-28),cy=y-2+dy*(ry-20);
-    polygon(ctx,'#748e8c',[[cx,cy-4],[cx+6,cy],[cx,cy+4],[cx-6,cy]]);
-    pixel(ctx,cx-1,cy-1,2,2,'#d8c799');
-  }
-  ellipse(ctx,'#718888',x,y-1,43,26);
-  ellipse(ctx,'#d1c192',x,y-2,40,23);
-  ellipse(ctx,'#a4b6ac',x,y-2,37,21);
-  ellipse(ctx,'#ede0b5',x,y-12,7,5);
-  polygon(ctx,'#5b7479',[[x-29,y+9],[x-13,y-8],[x-4,y+1],[x+10,y-11],[x+29,y+9]]);
-  polygon(ctx,'#ccd7c2',[[x+4,y-4],[x+10,y-11],[x+18,y-2],[x+10,y-5]]);
-  detailLine(ctx,x-23,y+13,x+24,y+13,'#d7c898');
-}
-
-function ritualCoping(ctx,{x,y,rx,ry}) {
-  for(let quarter=0;quarter<4;quarter++){
-    const start=quarter*Math.PI/2+.24,end=(quarter+1)*Math.PI/2-.24;
-    const orbit=(a,gap)=>[x+Math.cos(a)*(rx+gap),y+Math.sin(a)*(ry+gap)];
-    const blocks=12;
-    const edging=['#abb09a','#b5b89f','#c3c1a5','#aeb4a2'];
-    for(let i=0;i<blocks;i++){
-      const a=start+(end-start)*i/blocks,b=start+(end-start)*(i+1)/blocks;
-      polygon(ctx,'#727e72',[orbit(a,3),orbit(b,3),orbit(b,13),orbit(a,13)]);
-      polygon(ctx,edging[(i*3+quarter)%edging.length],
-        [orbit(a+.004,4),orbit(b-.004,4),orbit(b-.004,12),orbit(a+.004,12)]);
-      detailLine(ctx,...orbit(a+.004,11),...orbit(b-.004,11),'#e7dfbd');
-    }
-    for(const [color,gap,size] of [['#747763',7,2],['#d1bd8e',7,1]]){
-      let prev=orbit(start,gap);
-      for(let i=1;i<=24;i++){
-        const next=orbit(start+(end-start)*i/24,gap);
-        detailLine(ctx,...prev,...next,color,size);
-        prev=next;
-      }
-    }
-    for(let i=0;i<3;i++){
-      const [px,py]=orbit(start+(end-start)*i/2,7);
-      polygon(ctx,'#786e56',[[px-5,py],[px,py-3],[px+5,py],[px,py+4]]);
-      pixel(ctx,px-1,py-1,2,2,'#e2d4a5');
-    }
-  }
-}
-
 function lotus(ctx,x,y,r,bloom) {
-  ellipse(ctx,'#224d4e',x+1,y+1.5,r+1,r*.58);
-  ellipse(ctx,'#4d8563',x,y,r,r*.55);
-  ellipse(ctx,'#76a179',x-r*.24,y-r*.14,r*.64,r*.30);
-  polygon(ctx,'#467d84',[[x,y],[x+r,y-r*.20],[x+r,y+r*.14]]);
+  ellipse(ctx,'#173f41',x+1,y+2,r+1,r*.53);
+  ellipse(ctx,'#437451',x,y,r,r*.58);
+  ellipse(ctx,'#84aa71',x-r*.24,y-r*.14,r*.64,r*.30);
+  polygon(ctx,'#387780',[[x,y],[x+r,y-r*.20],[x+r,y+r*.14]]);
   if(bloom){
-    pixel(ctx,x-1,y-4,3,3,'#f4e1e0');
-    pixel(ctx,x-2,y-3,5,2,'#f8eeee');
-    pixel(ctx,x,y-2,1,1,'#d3a56f');
+    pixel(ctx,x-3,y-3,7,3,bloom===2?'#c895ac':'#e5c8b7');
+    pixel(ctx,x-1,y-5,3,4,bloom===2?'#f0ceda':'#faeed8');
+    pixel(ctx,x-3,y-3,7,1,'#fff0dd');
+    pixel(ctx,x,y-3,1,1,'#cf9f65');
   }
 }
 
-function ritualCourt(ctx) {
-  const {x,y,rx,ry,deckX,deckY}=ritual;
-  ritualCoping(ctx,ritual);
-  cutBasin(ctx,{x,y,rx:rx+2,ry:ry+2,deckX,deckY,bridges:bridgesToRitual});
-  for(const [dx,dy,flip] of [[-.55,-.52,-1],[.54,-.55,1],[-.58,.51,-1],[.52,.55,1]]) {
-    for(const [u,v,r,bloom] of [[0,0,5,true],[9,3,4,false],[4,8,3,true],[-11,3,3.8,false]]){
-      const px=x+dx*rx+u*flip,py=y+dy*ry+v;
-      if(inRitualWater(px,py)) lotus(ctx,px,py,r,bloom);
+function carvedBasin(ctx,pond,index) {
+  const {x,y,rx,ry}=pond;
+  const w=rx*2,h=ry*2,left=x-rx,top=y-ry;
+  const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
+  art.width=w;
+  art.height=h;
+  const g=art.getContext('2d'), image=g.createImageData(w,h);
+  for(let row=0;row<h;row++) for(let col=0;col<w;col++) {
+    const px=left+col+.5,py=top+row+.5,edge=ritualPondEdge(px,py,pond);
+    if(edge<0) continue;
+    const n=vnoise(px*.044,py*.052);
+    const light=Math.max(0,1-(col/w*.63+row/h*.49));
+    let rgb;
+    if(edge<1) rgb=[77,85,76];
+    else if(edge<4) rgb=[182+20*light,184+19*light,167+17*light];
+    else if(edge<6) rgb=[122+27*light,139+24*light,133+26*light];
+    else if(edge<8) rgb=[49,74,76];
+    else{
+      const bank=Math.max(0,1-(edge-8)/29);
+      const caustic=Math.sin(px*.24+py*.15+n*7)+.45*Math.sin(px*.064-py*.46+n*8);
+      const gleam=caustic>1.0?9*caustic:0;
+      rgb=[34+20*bank+gleam-n*8,90+31*bank+gleam-n*12,98+24*bank+gleam-n*9];
+    }
+    const offset=(row*w+col)*4;
+    image.data[offset]=rgb[0];
+    image.data[offset+1]=rgb[1];
+    image.data[offset+2]=rgb[2];
+    image.data[offset+3]=255;
+  }
+  g.putImageData(image,0,0);
+  const {outline}=pond;
+  polygon(ctx,'#435e5c36',outline.map(([a,b])=>[a+3,b+4]));
+  ctx.drawImage(art,left,top);
+  for(const [inset,color] of [[2,'#ede1b5'],[6,'#9b9873']]){
+    const rim=ritualPondOutline(pond,inset);
+    for(let i=0;i<rim.length;i++){
+      const [a,b]=rim[i],[c,d]=rim[(i+1)%rim.length];
+      detailLine(ctx,a,b,c,d,color);
     }
   }
-  ellipse(ctx,'#4159615e',x+3,y+8,deckX+3,deckY+2);
-  stoneMedallion(ctx,x,y,deckX,deckY);
+  const inside=ritualPondOutline(pond,5);
+  for(let i=0;i<outline.length;i++){
+    const [a,b]=outline[i],[c,d]=outline[(i+1)%outline.length];
+    const count=Math.max(1,Math.round(Math.hypot(c-a,d-b)/18));
+    for(let j=1;j<count;j++){
+      const t=j/count,[ax,ay]=inside[i],[bx,by]=inside[(i+1)%inside.length];
+      detailLine(ctx,a+(c-a)*t,b+(d-b)*t,ax+(bx-ax)*t,ay+(by-ay)*t,'#6e7a6c');
+    }
+  }
+  const random=randomFrom(54931+index*691),side=index===0?1:-1;
+  for(const [u,v] of [[-27,-55],[26,-15],[-22,49],[23,67]]){
+    for(let i=0;i<7;i++){
+      const px=x+u*side+(random()-.5)*25,py=y+v+(random()-.5)*18;
+      if(ritualPondEdge(px,py,pond)>14) lotus(ctx,px,py,3.3+random()*2.8,i%3===0?1+i%2:0);
+    }
+  }
+  for(let i=0;i<47;i++){
+    const px=x+(random()-.5)*107,py=y+(random()-.5)*163;
+    if(ritualPondEdge(px,py,pond)>9) pixel(ctx,px,py,1+i%3,1,i%5?'#b3c9b33e':'#d5e9cc72');
+  }
+}
+
+function courtSeal(ctx,x,y) {
+  const edge=octagon(x,y,40,27);
+  polygon(ctx,'#776e567a',edge);
+  polygon(ctx,'#dad2ac',octagon(x,y,39,26));
+  polygon(ctx,'#8a9889',octagon(x,y,36,24));
+  polygon(ctx,'#b6bba1',octagon(x,y,31,20));
+  polygon(ctx,'#506c68',[[x-24,y+8],[x-10,y-7],[x-4,y-1],[x+8,y-10],[x+23,y+8]]);
+  polygon(ctx,'#d2d3b3',[[x+8,y-10],[x+14,y-4],[x+9,y-5],[x+5,y-6]]);
+  ellipse(ctx,'#e9d9aa',x+1,y-13,4,2.5);
+  detailLine(ctx,x-22,y+11,x+21,y+11,'#e1d7a9');
 }
 
 function arena(ctx) {
@@ -348,29 +348,27 @@ function arena(ctx) {
   polygon(ctx,'#986755',[[x-22,y],[x,y-12],[x+22,y],[x,y+12]]);
 }
 
-function pondGarden(ctx,{x,y,w,h}) {
-  const cx=x+w/2,cy=y+h/2,rx=w/2-3,ry=h/2-3;
-  cutBasin(ctx,{x:cx,y:cy,rx,ry});
-  for(const [fx,fy,r,bloom] of [[-.42,-.2,5,true],[.38,.28,4.5,false],[.1,-.38,3.8,false],[-.12,.4,4,true]]) {
-    lotus(ctx,cx+fx*rx,cy+fy*ry,r,bloom);
+function plantingBed(ctx,{x,y,w,h},index) {
+  const cx=x+w/2,cy=y+h/2,rx=w/2,ry=h/2,random=randomFrom(18317+index*463);
+  ellipse(ctx,'#394f4f5e',cx+4,cy+5,rx+1,ry+1);
+  ellipse(ctx,'#647d71',cx,cy+3,rx,ry);
+  ellipse(ctx,'#c9c8ad',cx,cy,rx,ry);
+  ellipse(ctx,'#748781',cx,cy,rx-4,ry-4);
+  ellipse(ctx,'#596548',cx,cy,rx-7,ry-7);
+  for(let i=0;i<29;i++){
+    const a=(i*2.399+index),r=Math.sqrt(random());
+    const px=cx+Math.cos(a)*r*(rx-15),py=cy+Math.sin(a)*r*(ry-11);
+    ellipse(ctx,'#344f3e92',px+2,py+2,5+i%4,3);
+    for(let k=0;k<6;k++){
+      const u=px+(random()-.5)*10,v=py+(random()-.5)*4;
+      pixel(ctx,u,v,2+random()*3,1+random()*2,['#4b6b4f','#687e57','#8a9c6e','#9daa7c'][(i+k)%4]);
+    }
+    if(i%5===0) pixel(ctx,px,py-3,2,2,index===1?'#ddc7ac':'#d0d6b5');
   }
-}
-
-function planter(ctx,{x,y}) {
-  ellipse(ctx,'#3c505b69',x+3,y+4,22,11);
-  polygon(ctx,'#64747a',octagon(x,y+3,20,12));
-  polygon(ctx,'#879389',octagon(x,y+1,20,12));
-  polygon(ctx,'#c9cdc1',octagon(x,y-2,20,11));
-  polygon(ctx,'#52634d',octagon(x,y-2,16,7));
-  polygon(ctx,'#6d805e',octagon(x-1,y-3,13,6));
-  for(const off of [-12,12]){
-    const u=x+off;
-    detailLine(ctx,u,y+2,u+2,y-4,'#597258',2);
-    pixel(ctx,u-2,y-4,4,2,'#92a280');
-    pixel(ctx,u+1,y-2,3,1,'#b2b995');
+  for(let i=0;i<20;i++){
+    const a=i*Math.PI/10,px=cx+Math.cos(a)*(rx-2),py=cy+Math.sin(a)*(ry-2);
+    detailLine(ctx,px,py,cx+Math.cos(a)*(rx-5),cy+Math.sin(a)*(ry-5),'#79887b');
   }
-  detailLine(ctx,x-12,y+9,x+12,y+9,'#ecdfbf8e');
-  for(const dx of [-10,0,10]) pixel(ctx,x+dx,y+11,1,3,'#5b6c73');
 }
 
 function foundation(ctx,{x,y,w,h}) {
@@ -417,40 +415,46 @@ function hallLanding(ctx) {
 }
 
 export function drawGallery(ctx,{x,y,w,h}) {
-  pixel(ctx,x+7,y+4,w,h,'#273a454f');
+  polygon(ctx,'#273a453f',[[x+6,y+9],[x+w+2,y+7],[x+w+16,y+h-3],[x+w+9,y+h+6],[x+6,y+h+7]]);
+  pixel(ctx,x+11,y+17,w-22,4,'#553b36');
+  pixel(ctx,x+11,y+17,w-22,1,'#ad7952');
   for(const base of galleryPosts({x,y,w,h})) {
     const left=base.x, foot=base.y+base.h;
     ellipse(ctx,'#253f4b60',left+base.w/2+2,foot,10,3);
-    pixel(ctx,left+2,y+15,6,foot-y-15,'#65483e');
-    pixel(ctx,left+2,y+17,2,foot-y-18,'#a87459');
-    pixel(ctx,left+1,y+39,8,3,'#98765b');
+    pixel(ctx,left+1,y+15,7,foot-y-15,'#5a3e36');
+    pixel(ctx,left+2,y+17,2,foot-y-18,'#aa7958');
+    pixel(ctx,left+4,y+19,1,foot-y-22,'#805546');
+    pixel(ctx,left+1,y+38,8,3,'#ad8d64');
+    pixel(ctx,left+1,y+40,8,1,'#60473b');
     pixel(ctx,left,base.y,base.w,base.h,'#839594');
     pixel(ctx,left,base.y,base.w,2,'#c1c6b5');
     pixel(ctx,left+1,foot-1,base.w-2,1,'#536e75');
   }
-  polygon(ctx,'#263a48',[[x-10,y+7],[x-4,y+4],[x+7,y-18],[x+w-7,y-18],
-    [x+w+4,y+4],[x+w+10,y+7],[x+w+4,y+16],[x-4,y+16]]);
-  polygon(ctx,'#56717b',[[x-8,y+8],[x+1,y+6],[x+10,y-18],[x+w-10,y-18],
-    [x+w-1,y+6],[x+w+8,y+8],[x+w+3,y+12],[x-3,y+12]]);
-  for(let i=10;i<w-10;i+=6) {
-    detailLine(ctx,x+i,y-16,x+i+(i<w/2?-2:2),y+9,'#344f5d');
-    pixel(ctx,x+i+2,y-11,1,18,'#769096');
+  polygon(ctx,'#253641',[[x-11,y+3],[x-4,y+5],[x+3,y+4],[x+7,y-11],[x+12,y-20],[x+w-12,y-20],
+    [x+w-7,y-11],[x+w-3,y+4],[x+w+5,y+5],[x+w+11,y+3],[x+w+7,y+13],[x+w-2,y+17],[x+2,y+17],[x-7,y+13]]);
+  polygon(ctx,'#4c666d',[[x-8,y+6],[x+1,y+8],[x+7,y+2],[x+15,y-18],[x+w-15,y-18],
+    [x+w-7,y+2],[x+w-1,y+8],[x+w+8,y+6],[x+w+4,y+12],[x+w-4,y+14],[x+4,y+14],[x-4,y+12]]);
+  for(let i=14;i<w-11;i+=5) {
+    const offset=(i/w-.5)*15;
+    detailLine(ctx,x+i,y-17,x+i+offset,y+12,'#314a52',2);
+    detailLine(ctx,x+i-1,y-17,x+i+offset-1,y+13,(i%3)?'#668288':'#809792');
+    for(let j=0;j<4;j++) pixel(ctx,x+i+offset*j/4,y-11+j*6,2,1,'#203d4982');
   }
-  pixel(ctx,x+8,y-19,w-16,3,'#87948d');
-  pixel(ctx,x-6,y+13,w+12,2,brass);
-  detailLine(ctx,x-10,y+6,x+6,y+11,'#bfb192',2);
-  detailLine(ctx,x+w+10,y+6,x+w-6,y+11,'#bfb192',2);
+  pixel(ctx,x+11,y-20,w-22,2,'#a4ac9a');
+  pixel(ctx,x+5,y+15,w-10,2,'#947454');
+  detailLine(ctx,x-10,y+5,x+3,y+13,'#c7b18a',2);
+  detailLine(ctx,x+w+10,y+5,x+w-3,y+13,'#9d8768',2);
+  for(let u=x+11;u<x+w-8;u+=9) pixel(ctx,u,y+14,2,3,brass);
 }
 
 export function drawRitualRipples(ctx,time) {
-  const {x,y,rx,ry}=ritual;
-  for(let i=0;i<30;i++) {
-    const angle=i*2.399, radius=.59+(i%9)*.043;
-    const px=x+Math.cos(angle)*rx*radius+Math.sin(time*.8+i)*3;
-    const py=y+Math.sin(angle)*ry*radius;
-    if(!inRitualWater(px,py) || !inRitualWater(px+7,py)) continue;
-    ctx.globalAlpha=.24+.35*(.5+.5*Math.sin(time*1.7+i*1.49));
-    pixel(ctx,px,py,4+i%4,1,'#b3d6cf');
+  for(const {x,y,rx,ry} of ritualPonds) for(let i=0;i<25;i++){
+    const a=i*2.399, radius=.41+(i%9)*.058;
+    const px=x+Math.cos(a)*rx*radius+Math.sin(time*.75+i)*3;
+    const py=y+Math.sin(a)*ry*radius;
+    if(!inRitualWater(px,py) || !inRitualWater(px+6,py)) continue;
+    ctx.globalAlpha=.19+.26*(.5+.5*Math.sin(time*1.5+i*1.49));
+    pixel(ctx,px,py,3+i%4,1,'#b4d7c6');
   }
   ctx.globalAlpha=1;
 }
@@ -509,22 +513,23 @@ export function drawPlaza(ctx) {
   base(ctx,lowerCourt,sand);
   base(ctx,mainCourt,pale);
   base(ctx,upperCourt,slate);
-  avenue(ctx,courtAxis-63,1130,126,205);
-  avenue(ctx,courtAxis-80,795,160,335);
-  avenue(ctx,courtAxis-80,555,160,248);
-  inlaidPath(ctx,578,700,93);
-  inlaidPath(ctx,1088,1115,71);
-  inlaidPath(ctx,1188,1293,91);
+  avenue(ctx,courtAxis-88,1130,176,205);
+  avenue(ctx,courtAxis-103,795,206,335);
+  avenue(ctx,courtAxis-103,555,206,248);
+  inlaidPath(ctx,575,737,136);
+  inlaidPath(ctx,873,1108,144,1063);
+  inlaidPath(ctx,1185,1296,119);
+  courtSeal(ctx,courtAxis,970);
   foundation(ctx,hallFoundation);
   hallLanding(ctx);
-  for(const garden of gardens) pondGarden(ctx,garden);
-  for(const tree of gardenTrees) planter(ctx,tree);
+  gardens.forEach((bed,i)=>plantingBed(ctx,bed,i));
+  ritualPonds.forEach((pond,i)=>carvedBasin(ctx,pond,i));
+  foundation(ctx,{x:ritualTablet.x-18,y:ritualTablet.y-9,w:36,h:14});
   for(const footing of bellFootings) foundation(ctx,footing);
   for(const gallery of galleries) foundation(ctx,{x:gallery.x-3,y:gallery.y+19,w:gallery.w+6,h:37});
   for(const pavilion of gatePavilions) pavilionMasonry(ctx,pavilion);
   for(const wall of courtWalls) revetment(ctx,wall);
   for(const rail of courtRails) stoneRail(ctx,rail);
   skywalkTerrace(ctx);
-  ritualCourt(ctx);
   arena(ctx);
 }

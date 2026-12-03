@@ -15,45 +15,42 @@ export const mainCourt={x:1170,y:795,w:1060,h:350};
 export const upperCourt={x:1194,y:480,w:1012,h:323};
 export const terraces=[lowerCourt,mainCourt,upperCourt];
 
-export const ritual={x:courtAxis,y:970,rx:202,ry:111,deckX:107,deckY:58};
-export const ritualTablet={id:'ritual',x:courtAxis+26,y:952,label:'Đọc bia Minh Tâm'};
+export const ritual={x:courtAxis,y:972,rx:253,ry:114};
+export const ritualPonds=[-181,181].map(dx=>{
+  const pond={x:courtAxis+dx,y:972,rx:66,ry:101,chamfer:18};
+  return {...pond,outline:ritualPondOutline(pond)};
+});
+export const ritualTablet={id:'ritual',x:courtAxis-93,y:897,label:'Đọc bia Minh Tâm'};
 export const ring={x:2082,y:966,rx:116,ry:74};
 export const gardens=[
-  {x:1269,y:903,w:169,h:120},
-  {x:1297,y:603,w:168,h:88},
-  {x:1935,y:603,w:168,h:88}
+  {x:1318,y:615,w:143,h:65},
+  {x:1939,y:598,w:140,h:57},
+  {x:1270,y:966,w:135,h:60}
 ];
-export const galleries=[1363,1805].map(x=>({x,y:744,w:232,h:54}));
-export const bellArch={type:'bell-arch',x:courtAxis,y:738,width:173,style:'precinct'};
+export const galleries=[1347,1906].map(x=>({x,y:735,w:152,h:54}));
+export const bellArch={type:'bell-arch',x:1980,y:703,width:153,style:'precinct'};
 export const hallFoundation={x:courtAxis-mainHallWidth/2+3,y:515,w:mainHallWidth-6,h:40};
-export const bellFootings=[-72,33].map(dx=>({x:bellArch.x+dx-4,y:bellArch.y-13,w:47,h:16}));
-export const gatePavilions=[1387,2013].map(x=>({type:'pavilion',x,y:1243,width:134,style:'precinct'}));
-export const gardenTrees=[{x:1238,y:1048,seed:81648},
-  {x:1497,y:659,seed:86713},{x:1903,y:659,seed:87228}];
-export const braziers=[857,1083].flatMap(y=>[-132,132].map(dx=>({type:'brazier',x:courtAxis+dx,y})));
-const bridgeRailWidth=6;
+export const bellFootings=[-.31,.31].map(dx=>({x:bellArch.x+bellArch.width*dx-18,y:bellArch.y-13,w:36,h:16}));
+export const gatePavilions=[1387,2013].map(x=>({type:'pavilion',x,y:1236,width:134,style:'precinct'}));
+export const gardenTrees=gardens.map(({x,y,w,h},i)=>({
+  x:x+w/2,y:y+h/2+1,seed:81648+i*1039,size:i===2?1.18:1.22
+}));
+export const braziers=[864,1082].flatMap(y=>[-103,103].map(dx=>({type:'brazier',x:courtAxis+dx,y})));
 
-const {x:cx,y:cy,rx,ry,deckX,deckY}=ritual;
-const bridgeHalf=32, crossHalf=22;
-export const bridgesToRitual=[
-  {x:cx-bridgeHalf,y:cy-ry-9,w:bridgeHalf*2,h:ry-deckY+19},
-  {x:cx-bridgeHalf,y:cy+deckY-10,w:bridgeHalf*2,h:ry-deckY+19},
-  {x:cx-rx-28,y:cy-crossHalf,w:rx-deckX+39,h:crossHalf*2},
-  {x:cx+deckX-11,y:cy-crossHalf,w:rx-deckX+39,h:crossHalf*2}
-];
-export const ritualBridgeRails=bridgesToRitual.flatMap(({x,y,w,h},i)=>{
-  const trim=bridgeRailWidth;
-  if(i<2) {
-    const top=Math.max(y+7,cy-ry+8), bottom=Math.min(y+h-7,cy+ry-8);
-    return [x,x+w-trim].map(left=>({x:left,y:top,w:trim,h:bottom-top}));
-  }
-  const left=Math.max(x+6,cx-rx+8), right=Math.min(x+w-6,cx+rx-8);
-  return [y,y+h-trim].map(top=>({x:left,y:top,w:right-left,h:trim}));
-});
+export function ritualPondEdge(x,y,{x:cx,y:cy,rx,ry,chamfer}){
+  const a=rx-Math.abs(x-cx),b=ry-Math.abs(y-cy);
+  return Math.min(a,b,(a+b-chamfer)/Math.SQRT2);
+}
 
-const palaceStairs={x:courtAxis,top:759,bottom:859,width:160,run:10};
+export function ritualPondOutline({x,y,rx,ry,chamfer},inset=0) {
+  const a=rx-inset,b=ry-inset,c=chamfer-inset*(2-Math.SQRT2);
+  return [[-a+c,-b],[a-c,-b],[a,-b+c],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c],[-a,-b+c]]
+    .map(([u,v])=>[x+u,y+v]);
+}
+
+const palaceStairs={x:courtAxis,top:746,bottom:859,width:206,run:10};
 const sideStairs=[1305,2095].map(x=>({x,top:788,bottom:848,width:68,run:10}));
-const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:126,run:10};
+const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:176,run:10};
 const hallSteps={x:courtAxis,top:mainHallY-103,bottom:mainHallY,width:208,run:8,painted:true};
 export const arenaStairs={x:ring.x,top:ring.y+ring.ry-8,bottom:ring.y+ring.ry+22,width:76,run:10};
 export const courtStairs=[
@@ -89,7 +86,7 @@ export const courtWalls=[
 export const courtRails=courtWalls.filter(({w})=>w>12).map(({x,y,w})=>({x,y:y-7,w,h:7}));
 
 export const plazaObstacles=[
-  ...courtWalls,...courtRails,...ritualBridgeRails,...galleries.flatMap(galleryPosts),
+  ...courtWalls,...courtRails,...galleries.flatMap(galleryPosts),
   ...courtStairs.flatMap(({x,width,top,bottom})=>
     [x-width/2-10,x+width/2].map(left=>({x:left,y:top,w:10,h:bottom-top}))),
   ...bellFootings,
@@ -109,10 +106,7 @@ export function insideCourt(x,y,{x:left,y:top,w,h},padding=0) {
 }
 
 export function inRitualWater(x,y) {
-  const dx=x-ritual.x,dy=y-ritual.y;
-  return (dx/(ritual.rx-4))**2+(dy/(ritual.ry-3))**2<1 &&
-    (dx/ritual.deckX)**2+(dy/ritual.deckY)**2>1 &&
-    !bridgesToRitual.some(bridge=>insideCourt(x,y,bridge));
+  return ritualPonds.some(pond=>ritualPondEdge(x,y,pond)>6);
 }
 
 export function pavilionPlatform({x,y}) {

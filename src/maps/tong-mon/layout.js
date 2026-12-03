@@ -2,8 +2,11 @@ import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
   hallRidge,mainHallWidth,mainHallY,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
-import {moonIslet,moonLandforms,moonPavilion,moonStairs} from './moon-layout.js';
+import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
 import {islandCompounds} from './island-layout.js';
+import {ascentFlights,ascentLandings,climb} from './ascent-layout.js';
+
+export {climb} from './ascent-layout.js';
 
 export const mapWidth=4210;
 export const mapHeight=2100;
@@ -18,8 +21,6 @@ export const peaks=[
   {id:'tran-uyen',name:'Trấn Uyên Phong',x:2883,y:1360,rx:430,ry:360}
 ];
 
-const mountainStair={x:1700,top:1358,bottom:1934,width:88,run:16,worn:true};
-export const climb=[[mountainStair.x,mountainStair.bottom],[mountainStair.x,mountainStair.top]];
 const {west,east,y:crossingY,width:crossingWidth}=skywalk;
 const skywalkStart=west.x+20,skywalkEnd=east.x+east.w-20;
 export const bridges=[
@@ -47,21 +48,23 @@ export const roads=[
   {points:[[1530,1217],[1360,1255],[1302,1260]],width:29,stone:true},
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
-  {points:[[1012,916],[931,929],[785,918],[785,1064]],width:30},
-  {points:[[1012,916],[1040,803],[1065,681],[994,614],[857,581],[671,583],[548,635],[475,825],[531,918]],width:18},
+  {points:[[1012,916],[918,921],[785,921],[785,1064]],width:30},
+  {points:[[1012,916],[1071,856],[1093,763],[1086,705],[994,658],[858,627],[675,631],[502,693],[463,826],[478,945],[561,977],[589,981]],width:18},
   {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
   {points:[[760,1290],[746,1390],[804,1432],[891,1452]],width:25,surface:'herb'},
   {points:[[602,1504],[682,1465],[804,1432]],width:22,surface:'herb'},
   {points:[[602,1504],[451,1476],[365,1533],[302,1661],[420,1756],[590,1792],[721,1780],[891,1757],[891,1736]],
     width:20,surface:'herb'},
-  {points:[[3008,702],[2490+tangShift,746],[2510+tangShift,680],[2674+tangShift,790]],width:29,surface:'library'},
-  {points:[[3080,676],[3070,569],[3130,451],[3270,397],[3438,353],[3628,357],[3742,449],[3718,600],[3545,731],[3480,750]],width:20,surface:'library'},
+  {points:[[3008,702],[3110,705],[3211,713],[3293,716],[3392,720],[3478,724],[2674+tangShift,790]],width:27,surface:'library'},
+  {points:[[3478,724],[3482,665],[3482,610],[3499,551]],width:25,surface:'library'},
+  {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
+  {points:[[3155,551],[3070,525],[3125,448],[3174,405],[3270,388],[3438,366],[3628,380],[3742,449],[3761,585],[3754,644],[3700,692],[3665,719],[3616,724]],width:19,surface:'library'},
   {points:[[2590,1130],[2726,1089],[2820,1175],[2845,1270]],width:31,surface:'seal'},
   {points:[[2845,1388],[2744,1455],[2720,1535],[2797,1602],[2921,1640],[3082,1594],[3170,1500],[3127,1368],[3024,1329]],width:19,surface:'seal'}
 ];
 
 export const stairs=[
-  mountainStair,
+  ...ascentFlights,
   ...courtStairs,...moonStairs,...Object.values(islandCompounds).map(compound=>compound.stair)
 ];
 
@@ -102,17 +105,19 @@ export function herbBedAt(x,y,padding=0) {
 }
 export const guides=[
   {id:'escort',name:'Đệ tử dẫn đường',x:1760,y:1973,style:'jade'},
-  {id:'trainer',name:'Kiếm sư',x:695,y:871,style:'red'},
+  {id:'trainer',name:'Kiếm sư',x:662,y:943,style:'red'},
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
   {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
-  {id:'librarian',name:'Thủ các',x:2535+tangShift,y:576,style:'violet'},
+  {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'warden',name:'Hộ pháp',x:2792,y:1195,style:'red'}
 ];
-export const trainingLocations=[[752,924],[832,887],[795,980]];
+export const trainingLocations=[[705,906],[785,906],[865,906]];
 export const runeLocations=[[2790,1285],[2900,1285],[2845,1354]];
 
 export const signs=[
   {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},
+  {x:1736,y:1819,text:'← Bậc Tùng Nhai'},
+  {x:1525,y:1514,text:'Vọng Vân →'},
   {x:1765,y:1360,text:'↑ Cổng lớn'},
   {x:1197,y:895,text:'← Vấn Kiếm'},
   {x:1309,y:1265,text:'← Linh Dược'},
@@ -124,10 +129,12 @@ export const signs=[
   {x:2748,y:1030,text:'↓ Trấn Uyên'}
 ];
 
-const foothills={id:'foothills',name:'Sơn môn',x:1700,y:1990,rx:483,ry:262};
+const foothills={id:'foothills',name:'Sơn môn',x:1700,y:2001,rx:393,ry:163};
 const ridgePockets=[
-  {id:'foothills',x:1670,y:1730,rx:178,ry:252},
-  {id:'foothills',x:1730,y:1550,rx:146,ry:215},
+  {id:'foothills',x:1648,y:1873,rx:240,ry:137},
+  {id:'foothills',x:1536,y:1638,rx:169,ry:209},
+  {id:'foothills',x:1622,y:1504,rx:200,ry:105},
+  {id:'foothills',x:1710,y:1407,rx:119,ry:116},
   {id:'thien-mon',x:1530,y:490,rx:255,ry:214},
   {id:'thien-mon',x:1840,y:422,rx:260,ry:204},
   hallRidge,
@@ -165,6 +172,7 @@ function inBand(x,y,band) {
 }
 
 const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
+  ...ascentLandings.map(bounds=>({bounds,biome:0})),
   {bounds:west,biome:1},{bounds:east,biome:6}];
 
 function mountainDistance(x,y,form) {
@@ -180,7 +188,7 @@ let landRaster;
 function buildLandRaster() {
   const step=landStep,columns=landColumns,rows=landRows;
   const margins=new Int16Array(columns*rows), biomes=new Uint8Array(margins.length);
-  const forms=[foothills,...peaks,...ridgePockets,...moonLandforms.map(form=>({...form,id:'moon'}))];
+  const forms=[foothills,...peaks,...ridgePockets];
   const indices=new Map([foothills,...peaks,{id:'moon'}].map((peak,i)=>[peak.id,i]));
   for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
     const x=col*step,y=row*step;
@@ -189,6 +197,8 @@ function buildLandRaster() {
       const distance=mountainDistance(x,y,form);
       if (distance>margin) {margin=distance;biome=indices.get(form.id);}
     }
+    const lunar=moonTerrainMargin(x,y);
+    if(lunar>margin) {margin=lunar;biome=indices.get('moon');}
     for(const {bounds:{x:left,y:top,w,h},biome:surface,rough} of stoneGround) {
       const dx=Math.max(left-x,x-left-w), dy=Math.max(top-y,y-top-h);
       if(dx>22 || dy>22) continue;
@@ -245,10 +255,10 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
 }
 
 export function zoneAt(x,y) {
-  if(moonLandforms.some(form=>mountainDistance(x,y,form)>-2)) return moonIslet.name;
+  if(moonTerrainMargin(x,y)>-2) return moonIslet.name;
   if(terraces.some(terrace=>insideCourt(x,y,terrace,18))) return 'Thiên Môn Phong';
   if (y>1880 && x>1320 && x<2040) return 'Sơn môn';
-  if (y>1370 && y<=1880 && x>1400 && x<1850) return 'Bậc đá lên núi';
+  if (y>1370 && y<=1880 && x>1340 && x<1900) return 'Bậc đá lên núi';
   for (const peak of peaks) {
     if (mountainDistance(x,y,peak)>-5) return peak.name;
   }

@@ -1,15 +1,15 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {herbBeds,herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
-import {drawHerb} from './art.js';
-import {drawSealIsland,drawHerbIsland,drawHerbStream,drawIslandCompound,drawIslandCourt} from './island-art.js';
-import {drawSwordGround,drawSwordLanding,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
+import {herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
+import {drawIslandCompound,drawIslandCourt} from './island-art.js';
+import {drawHerbValley,drawSealValley} from './valley-art.js';
+import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
-import {drawMoonGround,moonArtBounds} from './moon-art.js';
-import {moonBasin,moonIslet} from './moon-layout.js';
+import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
-import {drawFootCourt,drawHallCliffFoot,drawMountainLandings} from './mountain-art.js';
-import {grounds,hallCliff,ritual,terraces} from './plaza-layout.js';
+import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
+import {ascentLandings} from './ascent-layout.js';
+import {grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface} from './range-art.js';
 
 export {terrainNoise} from './range-art.js';
@@ -18,7 +18,6 @@ export const tileSize=256;
 const tileColumns=Math.ceil(mapWidth/tileSize);
 const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
-const palette=['#b8afa1','#c9beac','#aaa092','#bcb0a0'];
 const paths=roads.map(road=>({...road,line:segments(road.points)}));
 const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
@@ -36,18 +35,15 @@ export function createTerrainOverview(land) {
   const art=canvas(width,height),ctx=art.getContext('2d');
   drawRangeSurface(ctx,land,0,0,width,height,mapWidth/width,mapHeight/height);
   ctx.scale(width/mapWidth,height/mapHeight);
-  for(const {x,y,w,h} of [...terraces,herbGarden]) {
+  for(const {x,y,w,h} of [...terraces,...ascentLandings,herbGarden]) {
     ctx.fillStyle='#aaa896';
     ctx.fillRect(x,y,w,h);
   }
-  for(const {x,y,rx,ry,deckX,deckY} of [ritual,moonBasin]) {
-    ellipse(ctx,'#426f79',x,y,rx,ry);
-    ellipse(ctx,'#aebdb6',x,y,deckX,deckY);
-  }
-  for(const {x,y,rx,ry} of islandPools) ellipse(ctx,'#426f79',x,y,rx,ry);
-  for(const {court:{x,y,rx,ry},deckX,deckY} of Object.values(islandCompounds)) {
-    ellipse(ctx,'#426f79',x,y,rx,ry);
-    ellipse(ctx,'#aebdb6',x,y,deckX,deckY);
+  for(const {outline} of Object.values(islandCompounds)) polygon(ctx,'#adaeaa',outline);
+  drawMoonOverview(ctx,land.crossings);
+  for(const {x,y,rx,ry,outline} of [...islandPools,...ritualPonds]) {
+    if(outline) polygon(ctx,'#426f79',outline);
+    else ellipse(ctx,'#426f79',x,y,rx,ry);
   }
   ctx.lineCap='round';
   ctx.lineJoin='round';
@@ -68,24 +64,6 @@ export function createTerrainOverview(land) {
     ctx.fillRect(x-stairWidth/2,top,stairWidth,bottom-top);
   }
   return art;
-}
-
-function paving(ctx,x,y,w,h,seed=9,shade=palette) {
-  const random=randomFrom(seed);
-  pixel(ctx,x-4,y-4,w+8,h+8,'#897d72');
-  pixel(ctx,x-1,y-1,w+2,h+2,'#ddd2bc');
-  pixel(ctx,x,y,w,h,'#93897c');
-  for(let row=0;row*14<h;row++) {
-    for(let col=-1;col*25<w;col++) {
-      const left=Math.max(0,col*25+row%2*12);
-      const right=Math.min(w,col*25+row%2*12+24);
-      const py=y+row*14, tw=right-left, th=Math.min(13,h-row*14);
-      if(tw<2) continue;
-      pixel(ctx,x+left+1,py+1,tw-1,th-1,shade[Math.floor(random()*shade.length)]);
-      pixel(ctx,x+left+1,py+1,tw-1,1,'#dce0c690');
-      if(random()>.62 && tw>4) pixel(ctx,x+left+4,py+th-2,Math.min(tw-4,4),1,'#647e785e');
-    }
-  }
 }
 
 function weatherTrail(ctx,segment,half,surface,random) {
@@ -248,66 +226,6 @@ function drawStaircase(ctx,stair) {
   }
 }
 
-function garden(ctx,bed,seed) {
-  const {x,y,w,h,kind}=bed,left=x-w/2,top=y-h/2;
-  const random=randomFrom(seed);
-  const [soil,furrow,edge]=[
-    ['#627d56','#7d9c62','#bfbd92'],
-    ['#506c68','#6b8a81','#aac3a9'],
-    ['#815b4f','#a5705b','#dec39a']
-  ][kind];
-  pixel(ctx,left-4,top-3,w+8,h+9,'#6c5d49');
-  pixel(ctx,left-3,top-4,w+6,h+6,edge);
-  pixel(ctx,left,top,w,h,soil);
-  for(let row=7;row<h;row+=12) {
-    pixel(ctx,left+2,top+row-4,w-4,7,'#364d4054');
-    pixel(ctx,left+3,top+row-4,w-6,5,furrow);
-    for(let col=6;col<w-3;col+=10) {
-      const px=left+col+(random()-.5)*4,py=top+row;
-      pixel(ctx,px-3,py-4,4+random()*4,1,edge+'65');
-      pixel(ctx,px+2,py+2,2+random()*4,1,'#34493a85');
-      drawHerb(ctx,px,py,kind,.51+random()*.32);
-    }
-  }
-  for(let col=1;col<w;col+=14) {
-    pixel(ctx,left+col,top+h-1,12,6,'#978366');
-    pixel(ctx,left+col,top+h-1,12,1,edge);
-  }
-}
-
-function drawHerbGarden(ctx) {
-  const {x,y,w,h,axis}=herbGarden;
-  ctx.save();
-  polygon(ctx,'#846b50',[[x+13,y],[x+w-13,y],[x+w,y+13],[x+w,y+h-13],
-    [x+w-13,y+h],[x+13,y+h],[x,y+h-13],[x,y+13]]);
-  ctx.clip();
-  paving(ctx,x+3,y+3,w-6,h-6,551,['#b6a584','#c0b28f','#a99e81']);
-  paving(ctx,axis-24,y,48,h,607,['#dbc89e','#cdbb96','#d5c4a1']);
-  ctx.restore();
-  herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
-}
-
-const herbStream=[[540,1410],[529,1432],[545,1451],[535,1480],[521,1504],[518,1538],
-  [497,1571],[480,1602],[447,1623],[413,1637]];
-function mountainWater(ctx) {
-  const stream=[[540,1410],[529,1432],[545,1451],[535,1480],[521,1504],[518,1538],
-    [497,1571],[480,1602],[447,1623],[413,1637]];
-  for(const segment of segments(stream)) {
-    ctx.save();
-    ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(segment.ax,segment.ay);ctx.lineTo(segment.x,segment.y);
-    ctx.strokeStyle='#788c73';ctx.lineWidth=31;ctx.stroke();
-    ctx.strokeStyle='#668f88';ctx.lineWidth=24;ctx.stroke();
-    ctx.strokeStyle='#7faba0';ctx.lineWidth=15;ctx.stroke();
-    ctx.restore();
-    detailLine(ctx,segment.ax-3,segment.ay,segment.x-3,segment.y,'#a9cdad');
-  }
-  ellipse(ctx,'#718f70',541,1414,26,16);
-  ellipse(ctx,'#719b94',541,1414,21,12);
-  ellipse(ctx,'#9ebfad',541,1412,16,8);
-  for(let i=0;i<24;i++) pixel(ctx,532+(i%5)*5,1410+Math.floor(i/5)*8,2+i%4,1,'#c0d9b570');
-}
-
 const meadowDetails=[
   ['#4c624366','#718a5788','#a5b6819e','#c2bf8a78'],
   ['#5f694e59','#7b875c8e','#b4ba8c9e','#d4c59c6b'],
@@ -360,18 +278,15 @@ function touches(section,left,top,w,h,margin) {
 const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
   stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
-  stamp(1560,1880,280,220,ctx=>drawFootCourt(ctx)),
+  stamp(ascentArtBounds.x,ascentArtBounds.y,ascentArtBounds.w,ascentArtBounds.h,drawAscent),
   stamp(300,440,830,760,(ctx,land)=>{
     drawSwordGround(ctx,land);
     drawIslandCompound(ctx,'sword',swordBeds);
     drawSwordPaths(ctx,land);
-    drawSwordLanding(ctx);
   }),
   stamp(230,1230,960,690,(ctx,land)=>{
     drawSwordGround(ctx,land,herbConfig);
-    drawHerbStream(ctx,herbStream,segments(herbStream));
-    drawHerbIsland(ctx,herbGarden);
-    herbBeds.forEach((bed,i)=>garden(ctx,bed,839+i*11));
+    drawHerbValley(ctx);
     drawSwordPaths(ctx,land,herbConfig);
   }),
   stamp(2960,180,900,760,(ctx,land)=>{
@@ -381,7 +296,7 @@ const landmarks=[
   }),
   stamp(2480,1000,860,760,(ctx,land)=>{
     drawSwordGround(ctx,land,sealConfig);
-    drawSealIsland(ctx);
+    drawSealValley(ctx);
     drawSwordPaths(ctx,land,sealConfig);
   }),];
 
@@ -437,11 +352,10 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       ctx.drawImage(landmarkArt.get(item),item.x,item.y);
     }
     for(const stair of stairs) {
-      if(stair.painted) continue;
+      if(stair.painted || stair.ascent) continue;
       const reach=stair.width/2+15;
       if(stair.x+reach>left && stair.x-reach<left+w && stair.bottom+13>top && stair.top<top+h) {
         drawStaircase(ctx,stair);
-        if(stair===stairs[0]) drawMountainLandings(ctx,stair);
       }
     }
     for(const bridge of crossings) drawIslandBridge(ctx,bridge,land.marginAt);

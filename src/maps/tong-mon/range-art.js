@@ -1,5 +1,6 @@
 import {clamp, randomFrom} from '../../engine/pixels.js';
-import {mapWidth,stairs} from './layout.js';
+import {mapWidth} from './layout.js';
+import {ascentFlights} from './ascent-layout.js';
 
 const grass=[
   [104,129,82],[147,151,120],[82,127,112],
@@ -10,7 +11,6 @@ const slate=[
   [85,105,71],[98,83,121],[70,67,87],[91,116,145]
 ];
 const drops=[6,14,25,39,57,79,106,139,177,221,274,332];
-const [climb]=stairs;
 
 export function terrainNoise(x,y) {
   return Math.sin(x*.042+y*.023)*.36+Math.sin(x*.112-y*.067)*.24+
@@ -96,18 +96,18 @@ function sampleClimate(left,top,w,h,stepX,stepY) {
   return sample;
 }
 
-function paintMeadow(data,i,land,x,y,margin,weather,grain) {
+function paintMeadow(data,i,land,x,y,margin,weather,grain,climb) {
   const biome=land.biomeAt(x,y),base=grass[biome];
   const patches=weather[4];
   const wear=Math.max(0,1-margin/25)*(9+patches*.35)-Math.max(0,1-margin/3)*16;
   const color=terrainNoise(x&~1,y&~1)*5+grain+patches+wear;
   let r=base[0]+color, g=base[1]+color*.94, b=base[2]+color*.55+wear*.22;
-  const cross=Math.abs(x-climb.x)-climb.width/2;
-  if(cross>12 && cross<168 && y>climb.top+26 && y<climb.bottom-43) {
+  const cross=climb && Math.abs(x-climb.x)-climb.width/2;
+  if(cross>12 && cross<168) {
     const side=x<climb.x?-1:1;
     const intervals=Math.sin(y*.015+side*2)*16+Math.sin(y*.038-side)*10;
     const ribs=Math.sin(y*.022+side)*12+Math.sin(y*.079)*4;
-    const falloff=clamp((y-climb.top-26)/81,0,1)*clamp((climb.bottom-43-y)/83,0,1);
+    const falloff=clamp((y-climb.top)/49,0,1)*clamp((climb.bottom-y)/53,0,1);
     const spine=clamp(1-Math.abs(cross-43-intervals)/35,0,1);
     const ledge=clamp(1-Math.abs(cross-107+ribs)/38,0,1)*.63;
     const rock=clamp((spine+ledge+(patches-2)/31)*1.28,0,.95)*falloff;
@@ -151,11 +151,12 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
   const sample=sampleClimate(left,top,w,h,stepX,stepY), weather=new Float32Array(5);
   for(let row=0;row<h;row++) {
     const y=top+row*stepY, drift=y*.054+Math.sin(y*.028)*8, wave=Math.sin(y*.041)*4;
+    const flight=ascentFlights.find(({top,bottom})=>y>top && y<bottom);
     for(let col=0;col<w;col++) {
       const x=left+col*stepX, margin=land.marginAt(x,y), i=(row*w+col)*4;
       const grain=(((x*739 ^ y*1531 ^ (x*y*71))>>>3)&7)*.52-1.82;
       sample(x,y,weather);
-      if(margin>0) paintMeadow(data,i,land,x,y,margin,weather,grain);
+      if(margin>0) paintMeadow(data,i,land,x,y,margin,weather,grain,flight);
       else paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
       data[i+3]=255;
     }

@@ -2,6 +2,7 @@ import {gatePavilions,hitsPavilionBase,pavilionPlatform} from '../src/maps/tong-
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
+import {ascentBlocks,climb,entranceWalls} from '../src/maps/tong-mon/ascent-layout.js';
 import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
@@ -76,6 +77,22 @@ test('Gate columns block movement while the center of each passage remains clear
       for(const x of [site.x-18,site.x,site.x+18]) assert.equal(solid(x,y),false,site.name);
     }
   }
+});
+
+test('The Sơn Môn stair flights open into both switchback landings',()=>{
+  const land=createLand();
+  for(let i=1;i<climb.length;i++){
+    const [ax,ay]=climb[i-1],[bx,by]=climb[i];
+    const steps=Math.ceil(Math.hypot(bx-ax,by-ay)/2);
+    for(let step=0;step<=steps;step++){
+      const x=ax+(bx-ax)*step/steps,y=ay+(by-ay)*step/steps;
+      assert.ok(land.marginAt(x,y)>=5,`unsupported ascent at ${x},${y}`);
+      assert.ok(!ascentBlocks(x,y),`blocked ascent at ${x},${y}`);
+    }
+  }
+  assert.ok(ascentBlocks(1700,1660));
+  for(const {a,b,y} of entranceWalls) assert.ok(ascentBlocks((a+b)/2,y));
+  assert.ok(!ascentBlocks(1700,1942));
 });
 
 test('Scenery collision is confined to tree roots and boulder bases',()=>{

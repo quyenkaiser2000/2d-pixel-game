@@ -4,6 +4,7 @@ import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 import { createAutoRun } from './walking-route.js';
+import { createRemoteRenderer, presence } from '../net/presence.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
   const autoRun=createAutoRun(world);
@@ -13,7 +14,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const combat = createCombat(character, world, input, effects, hud, {idleTitle});
-  const renderer = createSwordsmanRenderer(ctx, atlases, hero, combat, effects);
+  const localRenderer = createSwordsmanRenderer(ctx, atlases, hero, combat, effects);
+  const others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration);
+  // Người chơi khác được vẽ cùng lúc với nhân vật mình (map đã đặt sẵn camera): ai đứng trên thì vẽ trước.
+  const renderer = {...localRenderer, drawHero(lift) {
+    others.draw(other => other.y <= hero.y);
+    localRenderer.drawHero(lift);
+    others.draw(other => other.y > hero.y);
+  }};
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
 
@@ -35,6 +43,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       }
     }
     combat.updateHUD();
+    presence.publish(hero, combat, now);
+    others.update(dt, now);
     draw(dt, now / 1000);
   }
 

@@ -1,0 +1,116 @@
+import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
+
+/* Thấy người chơi khác trên cùng map: gửi trạng thái nhân vật lên server (WebSocket /ws)
+   khoảng 15 lần/giây, nhận lại trạng thái người khác và vẽ họ bằng cùng bộ hình kiếm khách. */
+const sendInterval = 66;
+let socket, mapId, lastSent = 0, retry = 0, closed = false;
+const remotes = new Map();             // id -> {state, shown, receivedAt}
+
+function online() {
+  return typeof document !== 'undefined' && document.querySelector('meta[name="luyen-kiem-online"]');
+}
+
+function connect() {
+  if (!online() || closed) return;
+  const url = location.origin.replace(/^http/, 'ws') + '/ws';
+  socket = new WebSocket(url);
+  socket.addEventListener('open', () => { retry = 0; if (mapId) socket.send(JSON.stringify({t:'map', m:mapId})); });
+  socket.addEventListener('message', event => {
+    let data;
+    try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t !== 'w' || data.m !== mapId) return;
+    const now = performance.now(), seen = new Set();
+    for (const state of data.p) {
+      seen.add(state.id);
+      const remote = remotes.get(state.id);
+      if (remote) Object.assign(remote, {state, receivedAt:now});
+      else remotes.set(state.id, {state, receivedAt:now, shown:{x:state.x, y:state.y}});
+    }
+    for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
+  });
+  socket.addEventListener('close', () => {
+    socket = undefined;
+    remotes.clear();
+    if (!closed) setTimeout(connect, Math.min(10000, 1000 * 2 ** retry++));
+  });
+}
+
+export const presence = {
+  setMap(id) {
+    mapId = id;
+    remotes.clear();
+    if (!socket) connect();
+    else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map', m:id}));
+  },
+  publish(hero, combat, now) {
+    if (!socket || socket.readyState !== WebSocket.OPEN || now - lastSent < sendInterval) return;
+    lastSent = now;
+    const {fight, dash} = combat;
+    socket.send(JSON.stringify({
+      t:'s', m:mapId, x:Math.round(hero.x), y:Math.round(hero.y), d:hero.direction, st:Math.round(hero.stride),
+      f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
+      da:dash.active ? [dash.direction, +dash.age.toFixed(3)] : 0,
+      w:hero.player.equipment.equipped.weapon ?? null
+    }));
+  },
+  remotes:() => remotes
+};
+
+/* Bộ vẽ người chơi khác: mỗi người một "hero" và "combat" giả, cập nhật từ trạng thái nhận được. */
+export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
+  const cache = new Map();
+  function actorFor(id) {
+    let actor = cache.get(id);
+    if (actor) return actor;
+    const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
+    const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
+      dashDuration, afterimages:[], dashGhosts:[]};
+    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects), lastX:0, lastY:0};
+    cache.set(id, actor);
+    return actor;
+  }
+
+  function update(dt, now) {
+    for (const id of cache.keys()) if (!presence.remotes().has(id)) cache.delete(id);
+    for (const [id, remote] of presence.remotes()) {
+      const {state, shown, receivedAt} = remote, actor = actorFor(id);
+      const k = Math.min(1, dt * 12);
+      const jump = Math.hypot(state.x - shown.x, state.y - shown.y) > 160;
+      shown.x = jump ? state.x : shown.x + (state.x - shown.x) * k;
+      shown.y = jump ? state.y : shown.y + (state.y - shown.y) * k;
+      const {hero, combat} = actor, late = (now - receivedAt) / 1000;
+      const moved = Math.hypot(shown.x - actor.lastX, shown.y - actor.lastY);
+      hero.stride = moved > .05 ? hero.stride + moved : 0;
+      actor.lastX = hero.x = shown.x;
+      actor.lastY = hero.y = shown.y;
+      hero.direction = state.d;
+      hero.player.equipment.equipped.weapon = state.w;
+      hero.name = state.n;
+      combat.fight.index = state.f ? state.f[0] : -1;
+      if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
+      combat.dash.active = Boolean(state.da) && state.da[1] + late < dashDuration;
+      if (state.da) { combat.dash.direction = state.da[0]; combat.dash.age = Math.min(dashDuration, state.da[1] + late); }
+    }
+  }
+
+  function drawName(name, x, y) {
+    ctx.save();
+    ctx.font = '600 7px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    const width = ctx.measureText(name).width + 6;
+    ctx.fillStyle = '#10181dcc';
+    ctx.fillRect(Math.round(x - width / 2), Math.round(y - 8), Math.round(width), 10);
+    ctx.fillStyle = '#e9f3c8';
+    ctx.fillText(name, Math.round(x), Math.round(y - 1));
+    ctx.restore();
+  }
+
+  function draw(filter, lift = 0) {
+    for (const actor of cache.values()) {
+      if (!filter(actor.hero)) continue;
+      actor.renderer.drawHero(0);
+      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50);
+    }
+  }
+  return {update, draw};
+}

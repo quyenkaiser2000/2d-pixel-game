@@ -1,5 +1,6 @@
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
+import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
@@ -451,6 +452,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    presence.setMap(id);
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;

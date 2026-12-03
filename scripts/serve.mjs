@@ -6,6 +6,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createAccountApi } from './accounts.mjs';
+import { attachPresence } from './presence.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dataDirectory = resolve(homedir(), '.luyen-kiem');
@@ -55,6 +56,8 @@ const server = createServer(async (req, res) => {
   }
 });
 server.on('close', accounts.close);
+const presence = attachPresence(server, accounts.identify);
+server.on('close', presence.close);
 
 const host = process.env.HOST ?? '127.0.0.1';
 server.listen(Number(process.env.PORT ?? 8000), host, () => {

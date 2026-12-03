@@ -143,5 +143,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
   };
   accountApi.close = store.close;
+  // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
+  accountApi.identify = async req => (await store.authenticated(sessionHash(req)))?.username;
   return accountApi;
 }

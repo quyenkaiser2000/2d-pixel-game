@@ -563,6 +563,12 @@ view.addEventListener('pointerdown', async event => {
   } else if (event.button === 0) game.pick?.(point.x, point.y);    // chuột trái chỉ để khoá; đánh bằng phím kỹ năng
 });
 
+// Đóng hộp thoại trả focus về nút đã mở nó (minimap, nút HUD); bỏ focus đó để Space/Enter/Q tiếp tục điều khiển nhân vật.
+document.addEventListener('close', () => {
+  const active = document.activeElement;
+  if (active instanceof HTMLButtonElement && !active.closest('dialog[open]')) active.blur();
+}, true);
+
 for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
 }

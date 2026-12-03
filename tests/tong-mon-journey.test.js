@@ -66,7 +66,7 @@ test('Tông Môn restores partial and completed trial progress for the same shar
   assert.match(visit.hud.journeyObjective.textContent,/Đánh thức ba trụ đá · 1\/3/);
   assert.equal(visit.runes[1].hitCount,1);
   [visit.runes[0],visit.runes[2]].forEach(visit.strike);
-  visit.interact({x:2845,y:1239});
+  visit.interact({x:2845,y:1596});
 
   visit=enter(player);
   assert.equal(visit.hud.journeyObjective.textContent,'Đã hoàn thành thử luyện nhập môn');

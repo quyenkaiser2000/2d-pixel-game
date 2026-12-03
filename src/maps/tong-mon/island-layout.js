@@ -2,7 +2,7 @@ export const islandCourts={
   sword:{x:785,y:896,rx:280,ry:150},
   herb:{x:602,y:1490,rx:126,ry:61},
   library:{x:3370,y:625,rx:328,ry:166},
-  seal:{x:2845,y:1347,rx:211,ry:139}
+  seal:{x:2845,y:1375,rx:236,ry:156}
 };
 
 export const libraryPond={x:3274,y:603,rx:103,ry:79,theme:'library',outline:[
@@ -12,13 +12,12 @@ export const libraryPond={x:3274,y:603,rx:103,ry:79,theme:'library',outline:[
 
 export const islandPools=[
   {x:462,y:1628,rx:82,ry:54,theme:'herb'},
-  libraryPond,
-  {x:2976,y:1540,rx:56,ry:30,theme:'seal'}
+  libraryPond
 ];
 
 export const swordBeds=[];
 export const libraryBeds=[[3216,447,33,16],[3096,597,18,14],[3697,607,21,23],[3583,753,24,14]];
-export const sealBeds=[[2690,1180,40,15],[3000,1180,40,15],[2640,1490,36,15],[3170,1320,22,36]];
+export const sealBeds=[];
 export const herbIslandBeds=[[400,1400,46,18],[630,1660,38,16],[1120,1530,22,40],[985,1775,40,13]];
 export function onSwordBed(x,y,padding=0) {
   return [...swordBeds,...herbIslandBeds,...libraryBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
@@ -67,14 +66,37 @@ export function swordPlazaSolidAt(x,y) {
 const swordOutline=[[505,1040],[505,740],[560,740],[560,652],[1010,652],[1010,740],[1065,740],[1065,1040],
   [827,1040],[827,1084],[743,1084],[743,1040]];
 
+/* Trấn Uyên (dựng lại theo ảnh mẫu): sân bát giác đổ nát nâng cao, cổng đá cổ trên thềm bắc,
+   bệ lửa linh ở tâm, bốn lư lửa ở bốn góc, bậc thang nam. */
+export const sealPlaza={
+  x:2845,y:1375, rx:215, ry:135, chamfer:92,
+  terrace:{x:2700,y:1500,w:290,face:1632,bottom:1646},
+  north:{x:2800,w:90}, south:{x:2805,w:80,depth:34},
+  pedestal:{rx:34,ry:18},
+  braziers:[[2688,1292],[3002,1292],[2688,1458],[3002,1458]]
+};
+export function sealPlazaEdge(x,y) {
+  const {x:cx,y:cy,rx,ry,chamfer}=sealPlaza, a=rx-Math.abs(x-cx), b=ry-Math.abs(y-cy);
+  return Math.min(a,b,(a+b-chamfer)/Math.SQRT2);
+}
+export function sealSolidAt(x,y) {
+  const {x:cx,y:cy,ry,terrace,north,south,pedestal,braziers}=sealPlaza;
+  const e=sealPlazaEdge(x,y);
+  // lan can / tường đổ quanh sân, chừa lối bắc và nam
+  if(e>-4 && e<4 && Math.abs(x-cx)>=north.w/2) return true;
+  if(((x-cx)/pedestal.rx)**2+((y-cy)/pedestal.ry)**2<1) return true;
+  if(braziers.some(([bx,by])=>((x-bx)/15)**2+((y-by)/8)**2<1)) return true;
+  // mặt đứng thềm cổng, chừa bậc
+  if(y>=terrace.face && y<terrace.bottom && x>terrace.x && x<terrace.x+terrace.w) return true;
+  if(y>terrace.y+12 && y<terrace.bottom && (Math.abs(x-terrace.x)<4 || Math.abs(x-terrace.x-terrace.w)<4)) return true;
+  return false;
+}
+
 export const islandMarkers=[
   {x:382,y:1510,theme:'herb'},{x:358,y:1714,theme:'herb'},
   {x:559,y:1752,theme:'herb'},{x:717,y:1512,theme:'herb'},
   {x:3438,y:546,theme:'library'},{x:3561,y:546,theme:'library'},
-  {x:3153,y:681,theme:'library'},{x:3404,y:708,theme:'library'},
-  {x:2679,y:1286,theme:'seal'},{x:3011,y:1286,theme:'seal'},
-  {x:2680,y:1399,theme:'seal'},{x:3010,y:1399,theme:'seal'},
-  {x:2879,y:1567,theme:'seal'},{x:3108,y:1562,theme:'seal'}
+  {x:3153,y:681,theme:'library'},{x:3404,y:708,theme:'library'}
 ];
 
 export const islandPoolMonuments=islandPools.filter(pool=>pool.theme!=='sword' && !pool.outline);
@@ -130,6 +152,7 @@ export function pointInOutline(x,y,points,padding=0) {
 }
 
 export function islandCompoundSolidAt(x,y) {
+  if(sealSolidAt(x,y)) return true;
   if(swordPlazaSolidAt(x,y)) return true;
   if(academyCourts.some(({hall,stair})=>{
     if(y>=hall.y-39 && y<hall.y && Math.abs(x-hall.x)<hall.width*.44) return true;

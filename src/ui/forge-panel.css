@@ -644,7 +644,6 @@
   .forge-choice { --equipment-image-size: 32px; gap: 5px; padding-inline: 4px }
 }
 
-.forge-odds[data-low-yield="true"] .forge-odds-heading strong { color: #ffb38a }
 
 /* Chọn số lần chế */
 .forge-quantity {

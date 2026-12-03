@@ -1,6 +1,6 @@
 import {
   enhancementMetalId, enhancementProtectionId, equipmentLadder, equipmentMaterials,
-  equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
+  bagCapacity, equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
 } from '../characters/equipment.js';
 import { forgeBoosters, forgeSalePrice, previewForge } from '../characters/equipment-crafting.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
@@ -300,7 +300,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     button.className = 'forge-choice';
     button.type = 'button';
     button.dataset.forgeSelect = recipe.id;
-    button.dataset.owned = String(odds.owned);
     button.dataset.ready = String(odds.canCraft);
     button.setAttribute('aria-pressed', String(recipe.id === selectedItem?.id));
     frame.className = 'equipment-icon-frame';
@@ -311,8 +310,8 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     showItemImage(image, refining ? recipe.refinedItem : recipe);
     frame.append(image);
     label.textContent = recipe.name;
-    if (odds.owned) status.textContent = refining ? 'Đã có Cực phẩm' : 'Đủ 3 phẩm';
-    else if (odds.canCraft) status.textContent = refining ? 'Có thể tinh luyện' : 'Có thể chế tạo';
+    if (odds.canCraft) status.textContent = refining ? 'Có thể tinh luyện' : 'Có thể chế tạo';
+    else if (odds.bagFull) status.textContent = 'Túi đã đầy';
     else if (refining && !odds.hasSource) status.textContent = 'Thiếu món Thượng';
     else status.textContent = 'Thiếu nguyên liệu';
     copy.append(label, status);
@@ -321,22 +320,17 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   }
 
   function renderOdds(odds) {
-    oddsPanel.hidden = odds.owned;
-    if (odds.owned) return;
-    const misleading = odds.missingChance > 0;
-    // Đã có hết các phẩm thường thì lò thành công vẫn hay không ra món mới: hiện tỷ lệ thật, không hiện tỷ lệ lò.
-    setText(chance, misleading ? formatChance.format(odds.effectiveChance / 100) : `${odds.chance}%`);
-    meter.value = odds.effectiveChance;
-    oddsPanel.dataset.guaranteed = String(odds.effectiveChance === 100);
-    oddsPanel.dataset.lowYield = String(misleading);
+    oddsPanel.hidden = false;
+    setText(chance, `${odds.chance}%`);
+    meter.value = odds.chance;
+    oddsPanel.dataset.guaranteed = String(odds.chance === 100);
     setText(baseChance, `${odds.baseChance}%`);
-    baseChance.parentElement.querySelector('dt').textContent = misleading ? 'Tỷ lệ lò' : 'Tỷ lệ gốc';
     booster.checked = odds.usingBooster;
     booster.disabled = !odds.canUseBooster;
     setText(boosterName, odds.booster.label);
     setText(boosterCount, formatNumber(odds.boosterCount));
     setText(boosterBonus, `+${odds.usingBooster ? odds.boosterBonus : odds.booster.bonus} điểm %`);
-    risk.hidden = odds.effectiveChance === 100;
+    risk.hidden = odds.chance === 100;
     const losses = {...odds.failureCosts};
     if (odds.usingBooster) losses[odds.booster.id] = 1;
     setText(failureCosts, formatMaterials(losses));
@@ -357,12 +351,10 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
       const stats = document.createElement('span');
       chip.dataset.forgeOutcome = item.gradeId;
       chip.dataset.grade = item.gradeId;
-      const owned = equipment.inventory.includes(item.id);
-      chip.dataset.owned = String(owned);
       label.textContent = grade.label;
       value.dataset.forgeOutcomeChance = '';
-      value.textContent = owned ? 'Đã sở hữu' : formatChance.format(chance / 100);
-      const level = refining && owned ? getEnhancementLevel(equipment, item.id) : transferLevel;
+      value.textContent = formatChance.format(chance / 100);
+      const level = transferLevel;
       stats.className = 'forge-outcome-stats';
       stats.dataset.forgeOutcomeStats = '';
       if (refining) stats.dataset.forgeItemStats = '';
@@ -372,11 +364,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     });
     outcomes.hidden = false;
     setText(outcomesHeading, refining ? 'Kết quả khi tinh luyện thành công' : 'Phẩm khi chế tạo thành công');
-    if (odds.missingChance) {
-      const empty = document.createElement('li');
-      setText(empty, `Không ra phẩm mới · ${formatChance.format(odds.missingChance / 100)}`);
-      chips.push(empty);
-    }
     outcomeList.replaceChildren(...chips);
   }
 
@@ -401,13 +388,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     showItemImage(itemImage, target);
     setText(name, selectedItem.name);
     setText(quality, refining ? `${selectedRank.label} cấp · Thượng → Cực phẩm` : `${selectedRank.label} cấp`);
-    source.hidden = !refining || odds.owned;
+    source.hidden = !refining;
     const transferLevel = refining && odds.hasSource ? getEnhancementLevel(equipment, odds.sourceItem.id) : 0;
     if (!source.hidden) {
       source.dataset.enough = String(odds.hasSource);
-      setText(sourceItem, `${odds.sourceItem.name} · Thượng phẩm`);
+      setText(sourceItem, `${selectedItem.sourceItem.name} · Thượng phẩm`);
       setText(sourceStatus, odds.hasSource ? 'Đã có món gốc' : 'Thiếu món gốc');
-      setText(sourceStats, formatEquipmentBonuses(getEnhancedItemStats(equipment, odds.sourceItem, transferLevel)));
+      setText(sourceStats, formatEquipmentBonuses(getEnhancedItemStats(equipment, odds.sourceItem ?? selectedItem.sourceItem, transferLevel)));
       sourceTransfer.hidden = !transferLevel;
       if (transferLevel) setText(sourceTransfer, `Giữ cấp cường hóa +${formatNumber(transferLevel)} khi thành công`);
     }
@@ -438,8 +425,8 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     forge.disabled = !odds.canCraft || holding();
     const forgeLabel = refining ? 'Tinh luyện lên Cực' : 'Chế phôi';
     setText(forge, batchCount > 1 && !quantity.hidden ? `${forgeLabel} ×${formatNumber(batchCount)}` : forgeLabel);
-    if (odds.owned) setText(state, refining ? 'Đã sở hữu Cực phẩm.' : 'Đã sở hữu cả ba phẩm.');
-    else if (odds.canCraft) setText(state, 'Đủ nguyên liệu.');
+    if (odds.canCraft) setText(state, `Đủ nguyên liệu. Túi: ${equipment.inventory.length}/${bagCapacity(equipment)} ô.`);
+    else if (odds.bagFull) setText(state, `Túi đồ đã đầy (${equipment.inventory.length}/${bagCapacity(equipment)}). Phân rã món cũ hoặc mua thêm ô túi.`);
     else if (refining && !odds.hasSource) setText(state, 'Cần món Thượng phẩm cùng bộ và cùng ô.');
     else setText(state, 'Cần thêm nguyên liệu.');
   }
@@ -510,8 +497,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     const verb = options.mode === 'refine' ? 'tinh luyện' : 'chế';
     const parts = [`${formatNumber(result.succeeded)} thành công`];
     if (result.failed) parts.push(`${formatNumber(result.failed)} hỏng`);
-    if (result.noNewGrade) parts.push(`${formatNumber(result.noNewGrade)} không ra phẩm mới`);
-    const stops = {owned:'Dừng sớm vì đã đủ các phẩm.', materials:'Dừng sớm vì hết nguyên liệu.', booster:'Dừng sớm vì hết vật phẩm trợ rèn.'};
+    const stops = {bag:'Dừng sớm vì túi đồ đã đầy.', materials:'Dừng sớm vì hết nguyên liệu.', booster:'Dừng sớm vì hết vật phẩm trợ rèn.'};
     setText(message, `Đã ${verb} ${formatNumber(result.attempts)} lần`);
     setText(batchSummary, [parts.join(' · '), stops[result.stopped]].filter(Boolean).join('. '));
     batchList.replaceChildren(...result.items.map(crafted => {
@@ -592,7 +578,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     } else {
       const verb = options.mode === 'refine' ? 'Tinh luyện' : 'Chế tạo';
       setText(message, error ?? (!result ? `Chưa thể chế tạo ${item.name}.` :
-        result.reason === 'no-new-grade' ? 'Lò chưa tạo được phẩm mới.' : `${verb} hỏng ${item.name}.`));
+        `${verb} hỏng ${item.name}.`));
       delete feedback.dataset.grade;
       delete resultDialog.dataset.grade;
     }

@@ -587,3 +587,16 @@
   .equipment-choice { padding-inline: 6px }
   .equipment-stats :is(th, td) { padding-inline: 2px }
 }
+
+/* Số ô túi và mua thêm ô */
+.equipment-bag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: .9em;
+}
+.equipment-bag button { padding: 4px 8px; font: inherit }
+.equipment-bag button:disabled { opacity: .55 }
+.equipment-actions button[data-equipment-action="decompose"][data-confirm="true"] { border-color: #c9835a; color: #ffd0b0 }

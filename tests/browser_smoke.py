@@ -735,8 +735,7 @@ def forge_probability(page, url):
     forge_equipment(forge, recipe_id, quality_roll=.99)
     expect(forge_material(forge, 'moon')).to_have_text('29')
     upper_outcome = forge.locator('[data-forge-outcome="thuong"]')
-    expect(upper_outcome).to_have_attribute('data-owned', 'true')
-    expect(upper_outcome.locator('[data-forge-outcome-chance]')).to_have_text('Đã sở hữu')
+    expect(upper_outcome.locator('[data-forge-outcome-chance]')).to_have_text('5%')
     close.click()
 
     page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()

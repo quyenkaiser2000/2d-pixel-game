@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAccountApi } from '../scripts/accounts.mjs';
 import { createPlayer } from '../src/characters/player.js';
-import { forgeRecipes } from '../src/characters/equipment.js';
+import { forgeRecipes, getEquipmentItem } from '../src/characters/equipment.js';
 import { addCraftMaterials, craftEquipmentBatch, forgeBoosters, previewForge } from '../src/characters/equipment-crafting.js';
 
 const blueprint = forgeRecipes.find(recipe => recipe.id === 'hoang-tung-moc-weapon');   // cần 2 Nanh Tuyết Lang
@@ -19,38 +19,49 @@ function playerWith(materials) {
   return player;
 }
 
-test('Đã có hết phẩm thường: tỷ lệ hiển thị là tỷ lệ ra món mới, không phải tỷ lệ lò', () => {
-  const player = playerWith({fang:10});
-  player.equipment.inventory.push(...blueprint.outcomes.slice(0, 2).map(item => item.id));
-  const odds = previewForge(player, blueprint);
-  assert.equal(odds.chance, 90);
-  assert.equal(odds.missingChance, 95);
-  assert.equal(odds.effectiveChance, 4.5);
-  assert.equal(previewForge(playerWith({fang:10}), blueprint).effectiveChance, 90);
-});
-
-test('Số lần tối đa theo nguyên liệu và theo vật phẩm trợ rèn', () => {
+test('Số lần tối đa theo nguyên liệu, vật phẩm trợ rèn và ô trống trong túi', () => {
   const player = playerWith({fang:9});
   assert.equal(previewForge(player, blueprint).maxBatch, 4);
   assert.equal(previewForge(playerWith({fang:1}), blueprint).maxBatch, 0);
-  assert.equal(previewForge(playerWith({fang:400}), blueprint).maxBatch, 99);
+  assert.equal(previewForge(playerWith({fang:400}), blueprint).maxBatch, 50);   // túi 50 ô còn trống hết
   const booster = forgeBoosters.find(entry => entry.gradeId === blueprint.nativeGradeId);
   addCraftMaterials(player.equipment, {[booster.id]:2});
   assert.equal(previewForge(player, blueprint, {useBooster:true}).maxBatch, 2);
+  player.equipment.inventory = Array.from({length:47}, (_, index) => `x#${index}`);
+  addCraftMaterials(player.equipment, {fang:100});
+  assert.equal(previewForge(player, blueprint).maxBatch, 3);
 });
 
-test('Chế nhiều lần dừng khi đã đủ cả ba phẩm', () => {
+test('Chế nhiều lần ra nhiều bản cùng phẩm, mỗi bản một mã riêng', () => {
   const player = playerWith({fang:20});
-  const qualities = [0, 0, .99];                // Hạ, Trung rồi Thượng (chỉ ra khi số ngẫu nhiên rơi vào 5% cuối)
-  const result = craftEquipmentBatch(player, blueprint.id, {count:8, roll:succeed, qualityRoll:() => qualities.shift() ?? 0});
+  const result = craftEquipmentBatch(player, blueprint.id, {count:8, roll:succeed, qualityRoll:() => 0});
   assert.equal(result.status, 'batch');
+  assert.equal(result.attempts, 8);
+  assert.equal(result.succeeded, 8);
+  assert.equal(result.stopped, 'done');
+  assert.deepEqual(result.consumed, {fang:16});
+  assert.equal(player.equipment.materials.fang, 4);
+  assert.equal(new Set(result.items.map(item => item.id)).size, 8);
+  assert.ok(result.items.every(item => item.gradeId === 'ha' && player.equipment.inventory.includes(item.id)));
+});
+
+test('Mã bản từ #10 trở đi vẫn là món hợp lệ', () => {
+  const player = playerWith({fang:60});
+  const result = craftEquipmentBatch(player, blueprint.id, {count:30, roll:succeed, qualityRoll:() => 0});
+  assert.equal(result.succeeded, 30);
+  assert.ok(result.items.every(item => item?.gradeId === 'ha'));
+  assert.equal(getEquipmentItem(`${blueprint.outcomes[0].id}#30`)?.baseId, blueprint.outcomes[0].id);
+  assert.equal(getEquipmentItem(`${blueprint.outcomes[0].id}#1`), undefined);
+  assert.equal(getEquipmentItem(`${blueprint.outcomes[0].id}#x`), undefined);
+});
+
+test('Chế nhiều lần dừng khi túi đầy', () => {
+  const player = playerWith({fang:40});
+  player.equipment.inventory = Array.from({length:47}, (_, index) => `x#${index}`);
+  const result = craftEquipmentBatch(player, blueprint.id, {count:10, roll:succeed, qualityRoll:() => 0});
   assert.equal(result.attempts, 3);
-  assert.equal(result.succeeded, 3);
-  assert.equal(result.stopped, 'owned');
-  assert.deepEqual(result.consumed, {fang:6});
-  assert.equal(player.equipment.materials.fang, 14);
-  assert.equal(new Set(result.items.map(item => item.id)).size, 3);
-  assert.ok(result.items.every(item => player.equipment.inventory.includes(item.id)));
+  assert.equal(result.stopped, 'bag');
+  assert.equal(player.equipment.inventory.length, 50);
   assert.equal(craftEquipmentBatch(player, blueprint.id, {count:3, roll:succeed}), null);
 });
 

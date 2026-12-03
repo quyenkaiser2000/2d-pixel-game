@@ -310,6 +310,7 @@ const hud = {
   jumpButton: document.querySelector('#jump'),
   meditateButton: hudMeditateButton,
   dashCountdown: document.querySelector('#dash-countdown'),
+  meditateCountdown: document.querySelector('#meditate-countdown'),
   skillBar,
   comboCount: document.querySelector('#combo-count'),
   journey: document.querySelector('#journey'),
@@ -562,6 +563,12 @@ view.addEventListener('pointerdown', async event => {
     if (!await activeGame.goTo?.(point.x, point.y) && game === activeGame) showStatus('Không có lối tới chỗ này');
   } else if (event.button === 0) game.pick?.(point.x, point.y);    // chuột trái chỉ để khoá; đánh bằng phím kỹ năng
 });
+
+// Đóng hộp thoại trả focus về nút đã mở nó (minimap, nút HUD); bỏ focus đó để Space/Enter/Q tiếp tục điều khiển nhân vật.
+document.addEventListener('close', () => {
+  const active = document.activeElement;
+  if (active instanceof HTMLButtonElement && !active.closest('dialog[open]')) active.blur();
+}, true);
 
 for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());

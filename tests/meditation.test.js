@@ -54,3 +54,16 @@ test('Thiền online đợi máy chủ chấp nhận, rồi bù Chân khí nếu
   assert.equal(hero.meditating,false);
   assert.equal(hero.qi,50);
 });
+
+test('Đếm ngược ngồi thiền giảm theo thời gian và về 0 sau 5 giây giao tranh', () => {
+  const {hero,meditation,wait}=situation();
+  assert.equal(meditation.remaining(),0);
+  meditation.markCombat();
+  assert.equal(meditation.remaining(),5);
+  wait(1500);
+  assert.equal(meditation.remaining(),3.5);
+  wait(4000);
+  assert.equal(meditation.remaining(),0);
+  assert.equal(meditation.start(),true);
+  assert.equal(hero.meditating,true);
+});

@@ -3,6 +3,8 @@ const qiPerSecond = 15;
 const combatWaitMs = 5000;
 const lastCombat = new WeakMap();
 
+export const meditationCombatWait = combatWaitMs / 1000;
+
 export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>performance.now()}) {
   let request;
   let waitingTime=0;
@@ -19,9 +21,14 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
     return true;
   }
 
+  // Số giây còn lại trước khi được ngồi thiền sau lần giao tranh gần nhất.
+  function remaining() {
+    return Math.max(0,combatWaitMs-(now()-(lastCombat.get(hero.player) ?? -Infinity)))/1000;
+  }
+
   function start() {
     if (!canAct() || hero.hp<=0) return false;
-    const wait=combatWaitMs-(now()-(lastCombat.get(hero.player) ?? -Infinity));
+    const wait=remaining()*1000;
     if (wait>0) {
       showStatus(`Có thể ngồi thiền sau ${Math.ceil(wait/1000)} giây`);
       return false;
@@ -84,5 +91,5 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
     stop();
   }
 
-  return {start,stop,update,acknowledge,markCombat};
+  return {start,stop,update,acknowledge,markCombat,remaining};
 }

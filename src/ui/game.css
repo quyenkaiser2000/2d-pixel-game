@@ -705,10 +705,11 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .game-shell:has(.hud-power-notice:not([hidden])) #interact {
   transform: translate(-50%, calc(-1 * clamp(30px, 2.6cqw, 42px)));
 }
-#combo-count, #dash-countdown { position: absolute; z-index: 2; color: #fffce7; font-weight: 750; background: #0a202ad9; border: 1px solid #658b79; font-size: clamp(9px,.8cqw,14px); padding: 1px 4px }
+#combo-count, #dash-countdown, #meditate-countdown { position: absolute; z-index: 2; color: #fffce7; font-weight: 750; background: #0a202ad9; border: 1px solid #658b79; font-size: clamp(9px,.8cqw,14px); padding: 1px 4px }
 #combo-count { top: 2px; left: 2px }
-#dash-countdown { inset: auto; align-self: center }
-#dash.cooldown::after { position: absolute; inset: 2px 2px var(--charge, 100%); background: #071523b3; border-bottom: 1px solid #9bd3d1de; z-index: 1; content: ""; pointer-events: none }
+#dash-countdown, #meditate-countdown { inset: auto; align-self: center }
+#hud-meditate { position: relative }
+:is(#dash, #hud-meditate).cooldown::after { position: absolute; inset: 2px 2px var(--charge, 100%); background: #071523b3; border-bottom: 1px solid #9bd3d1de; z-index: 1; content: ""; pointer-events: none }
 :is(#dash, #jump, #hud-meditate) { touch-action: none }
 #dash[aria-disabled="true"] .hud-skill-art { filter: grayscale(.7) brightness(.6) }
 .controls { position: absolute; z-index: 1; bottom: var(--inset); width: 100%; text-align: center; margin: 0; padding: 0 8px; color: #e1dfce; text-shadow: 0 1px 3px #061b27; font-size: clamp(9px, .79cqw, 14px); pointer-events: none }

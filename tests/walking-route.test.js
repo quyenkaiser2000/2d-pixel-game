@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createSwordsman} from '../src/characters/swordsman.js';
+import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
+
+const world={
+  mapWidth:200,mapHeight:160,
+  canWalk:(x,y)=>x>=4 && x<=196 && y>=4 && y<=156 && !(x>=87 && x<=108 && y<102)
+};
+
+test('Auto-run uses a clear detour and stops at the selected map point',async()=>{
+  const autoRun=createAutoRun(world);
+  const character=createSwordsman([40,32],world.canWalk,()=>false,{axes:()=>({x:0,y:0})},
+    undefined,undefined,()=>.65,autoRun);
+  const {hero}=character;
+  assert.ok(await autoRun.goTo(hero,151,35));
+  let lowest=hero.y;
+  for(let i=0;i<500 && hero.destination;i++){
+    character.move(1/60);
+    assert.ok(world.canWalk(hero.x,hero.y));
+    lowest=Math.max(lowest,hero.y);
+  }
+  assert.ok(lowest>=102);
+  assert.ok(Math.hypot(hero.x-151,hero.y-35)<.2);
+  assert.equal(hero.destination,undefined);
+});
+
+test('Clicking an obstacle selects nearby ground, while manual movement cancels auto-run',async()=>{
+  const autoRun=createAutoRun(world);
+  let dx=0;
+  const character=createSwordsman([40,32],world.canWalk,()=>false,{axes:()=>({x:dx,y:0})},
+    undefined,undefined,undefined,autoRun);
+  const {hero}=character;
+  assert.ok(await autoRun.goTo(hero,92,33));
+  assert.ok(world.canWalk(hero.destination.x,hero.destination.y));
+  dx=-1;
+  character.move(1/60);
+  assert.equal(hero.destination,undefined);
+  assert.ok(hero.x<40);
+});
+
+test('A separated area with no opening does not create a route',async()=>{
+  const sealed={...world,canWalk:(x,y)=>world.canWalk(x,y) && (x<87 || x>108)};
+  const route=await findWalkingRoute(sealed,{x:40,y:32},{x:152,y:32});
+  assert.equal(route,null);
+});

@@ -10,6 +10,21 @@ const landmarkNames = {
 };
 const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost']);
 
+function overviewProjection(width,height,{mapWidth,mapHeight}) {
+  const scale=Math.min(width/mapWidth,height/mapHeight);
+  return {scale,x:(width-mapWidth*scale)/2,y:(height-mapHeight*scale)/2};
+}
+
+function drawDestination(ctx,x,y) {
+  ctx.beginPath();
+  ctx.arc(x,y,5,0,Math.PI*2);
+  ctx.fillStyle='#f3d586';
+  ctx.fill();
+  ctx.strokeStyle='#222f33';
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+
 function makeRaster(world) {
   const {mapWidth, mapHeight} = world;
   const overview = world.ground ?? world.createOverview?.();
@@ -113,19 +128,20 @@ export function createMinimap(miniCanvas, mapCanvas) {
     const {ctx, previous} = view;
     const {width, height} = ctx.canvas;
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
-      previous.width === width && previous.height === height) return;
-    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height};
+      previous.width === width && previous.height === height && previous.destination === hero.destination) return;
+    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination};
 
     const {mapWidth, mapHeight} = world;
     const span = Math.max(360, Math.min(520, Math.min(mapWidth, mapHeight) / 4));
-    const scale = showWholeMap ? Math.min(width / mapWidth, height / mapHeight) : Math.min(width, height) / span;
-    const x = showWholeMap ? (width - mapWidth * scale) / 2 : width / 2 - hero.x * scale;
-    const y = showWholeMap ? (height - mapHeight * scale) / 2 : height / 2 - hero.y * scale;
+    const localScale=Math.min(width,height)/span;
+    const {x,y,scale}=showWholeMap ? overviewProjection(width,height,world)
+      : {scale:localScale,x:width/2-hero.x*localScale,y:height/2-hero.y*localScale};
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     drawLandmarks(ctx, landmarks, x, y, scale, showWholeMap);
+    if(hero.destination) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);
   }
 
@@ -135,5 +151,18 @@ export function createMinimap(miniCanvas, mapCanvas) {
     if (showOverview) drawView(overview, hero, true);
   }
 
-  return {setWorld, draw};
+  function pointOnOverview(clientX,clientY) {
+    if(!world || !raster) return null;
+    const box=mapCanvas.getBoundingClientRect();
+    const {width,height}=mapCanvas;
+    const displayScale=Math.min(box.width/width,box.height/height);
+    if(!displayScale) return null;
+    const px=(clientX-box.left-(box.width-width*displayScale)/2)/displayScale;
+    const py=(clientY-box.top-(box.height-height*displayScale)/2)/displayScale;
+    const {x,y,scale}=overviewProjection(width,height,world);
+    const point={x:(px-x)/scale,y:(py-y)/scale};
+    return point.x>=0 && point.y>=0 && point.x<world.mapWidth && point.y<world.mapHeight ? point : null;
+  }
+
+  return {setWorld, draw, pointOnOverview};
 }

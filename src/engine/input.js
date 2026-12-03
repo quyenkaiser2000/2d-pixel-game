@@ -26,6 +26,8 @@ export function createInput(view, {dashButton, skillBar, pad}, actions) {
     if (movementKeys.has(event.code)) {
       event.preventDefault();
       keys.add(event.code);
+    } else if (event.code === 'Escape') {
+      actions.cancelMovement?.();
     } else if (event.code === 'KeyQ') {
       if (event.repeat || !actions.target) return;
       event.preventDefault();

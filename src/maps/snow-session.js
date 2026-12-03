@@ -8,13 +8,16 @@ import { createCombat } from '../skills/combat.js';
 import { createSnowWolf } from '../npcs/snow-wolf.js';
 import { createMap } from './snow-forest.js';
 import { createSnowRenderer } from './render-snow-forest.js';
+import { createAutoRun } from '../engine/walking-route.js';
 
 export {createMap};
 
 export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const world=createMap(ctx,item=>effects.plantBend(item));
-  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player);
+  const autoRun=createAutoRun(world);
+  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player,
+    world.movementSpeedAt,autoRun);
   const {hero}=character;
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   const sprites=createSnowAtlases(ctx,atlases);
@@ -49,6 +52,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     const wasDashing=dash.active, previousX=hero.x, previousY=hero.y;
     combat.update(dt);
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
+    if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
     enemy.updateEncounterHUD();
     combat.updateHUD();
     if (!dash.active && fight.index<0) updateLocation();
@@ -72,6 +76,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     character.stopSliding();
   }
 
-  return {world,start,frame,blur,attack:combat.attack,dash:combat.requestDash,
-    target:enemy.toggleTarget,retry:enemy.retry};
+  const cancelRun=()=>autoRun.cancel(hero);
+  return {world,start,frame,blur,cancelRun,dispose:cancelRun,goTo:(x,y)=>autoRun.goTo(hero,x,y),
+    attack(){ cancelRun(); combat.attack(); },
+    dash(){ cancelRun(); combat.requestDash(); },
+    target:enemy.toggleTarget,
+    retry(){ cancelRun(); return enemy.retry(); }};
 }

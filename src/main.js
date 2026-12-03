@@ -40,12 +40,16 @@ const minimapButton = document.querySelector('#minimap-button');
 const minimapTitle = document.querySelector('#minimap-title');
 const mapDialog = document.querySelector('#map-dialog');
 const mapZone = document.querySelector('#map-zone-title');
+const mapOverview = document.querySelector('#map-overview');
+const mapRouteHint = document.querySelector('#map-route-hint');
 const featureDialog = document.querySelector('#feature-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
 const showSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
-const minimap = createMinimap(document.querySelector('#minimap-view'), document.querySelector('#map-overview'));
+const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview);
+const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
+let mapRouteRequest;
 let forgeTestRoll = 'natural';
 
 function skillSaveKey(character) {
@@ -237,6 +241,7 @@ const input = createInput(view, hud, {
   dash: () => { if (!pendingMap) game?.dash(); },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
+  cancelMovement: () => game?.cancelRun?.(),
   blur: () => game?.blur()
 });
 function openDialog(dialog) {
@@ -327,8 +332,32 @@ progressionDebugDialog = bindProgressionDebug({
 
 minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
+  setText(mapRouteHint,routeHint);
   openDialog(mapDialog);
   if (liveHero) minimap.draw(liveHero, true);
+});
+mapOverview.addEventListener('click',async event=>{
+  if(!mapDialog.open || pendingMap || !game?.goTo) return;
+  const point=minimap.pointOnOverview(event.clientX,event.clientY);
+  if(!point) return;
+  const activeGame=game, token=Symbol();
+  mapRouteRequest=token;
+  setText(mapRouteHint,'Đang tìm đường…');
+  const found=await activeGame.goTo(point.x,point.y);
+  if(mapRouteRequest!==token || game!==activeGame || !mapDialog.open) return;
+  mapRouteRequest=undefined;
+  if(!found){
+    setText(mapRouteHint,'Không tìm thấy lối tới điểm này.');
+    return;
+  }
+  input.clear();
+  mapDialog.close();
+});
+mapDialog.addEventListener('close',()=>{
+  if(!mapDialog.open && mapRouteRequest){
+    mapRouteRequest=undefined;
+    game?.cancelRun?.();
+  }
 });
 for (const button of shortcuts.querySelectorAll('[data-hud-page]')) {
   button.addEventListener('click', () => {
@@ -378,6 +407,8 @@ for (const [id, info] of maps) {
 
 async function showMap(id) {
   if (id === pendingMap || (id === activeMap && !pendingMap && loadError.hidden)) return;
+  mapRouteRequest=undefined;
+  game?.cancelRun?.();
   if (progressionDebugDialog?.open) progressionDebugDialog.close();
   if (featureDialog.open) featureDialog.close();
   const token = ++request;

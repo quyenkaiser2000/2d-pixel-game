@@ -49,7 +49,6 @@ export const roads=[
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
   {points:[[1012,916],[918,921],[785,921],[785,1064]],width:30},
-  {points:[[1012,916],[1071,856],[1093,763],[1086,705],[994,658],[858,627],[675,631],[502,693],[463,826],[490,905],[535,921],[590,920]],width:18},
   {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
   {points:[[760,1290],[746,1390],[804,1432],[891,1452]],width:25,surface:'herb'},
   {points:[[602,1504],[682,1465],[804,1432]],width:22,surface:'herb'},
@@ -111,7 +110,7 @@ export const guides=[
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'warden',name:'Hộ pháp',x:2792,y:1195,style:'red'}
 ];
-export const trainingLocations=[[705,906],[785,906],[865,906]];
+export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2790,1285],[2900,1285],[2845,1354]];
 
 export const signs=[

@@ -1,5 +1,5 @@
 export const islandCourts={
-  sword:{x:785,y:935,rx:216,ry:137},
+  sword:{x:785,y:896,rx:280,ry:150},
   herb:{x:602,y:1490,rx:126,ry:61},
   library:{x:3370,y:625,rx:328,ry:166},
   seal:{x:2845,y:1347,rx:211,ry:139}
@@ -11,14 +11,12 @@ export const libraryPond={x:3274,y:603,rx:103,ry:79,theme:'library',outline:[
 ]};
 
 export const islandPools=[
-  {x:400,y:770,rx:44,ry:26,theme:'sword'},
-  {x:560,y:1062,rx:40,ry:22,theme:'sword'},
   {x:462,y:1628,rx:82,ry:54,theme:'herb'},
   libraryPond,
   {x:2976,y:1540,rx:56,ry:30,theme:'seal'}
 ];
 
-export const swordBeds=[[538,757,33,19],[1035,763,34,18],[452,1004,26,16],[1027,1004,21,14]];
+export const swordBeds=[];
 export const libraryBeds=[[3216,447,33,16],[3096,597,18,14],[3697,607,21,23],[3583,753,24,14]];
 export const sealBeds=[[2690,1180,40,15],[3000,1180,40,15],[2640,1490,36,15],[3170,1320,22,36]];
 export const herbIslandBeds=[[400,1400,46,18],[630,1660,38,16],[1120,1530,22,40],[985,1775,40,13]];
@@ -26,42 +24,48 @@ export function onSwordBed(x,y,padding=0) {
   return [...swordBeds,...herbIslandBeds,...libraryBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
 }
 
-/* Vấn Kiếm Phong: sân tròn giữa hào sen, bệ điện phía bắc, ba lối qua hào, hai kênh tràn ra vách thành thác. */
+/* Vấn Kiếm Phong (dựng lại theo ảnh mẫu): bệ điện cao phía bắc, nền vuông nâng cao,
+   sân tròn ở giữa, bốn hồ sen ở bốn góc, bốn lối chữ thập, vòi nước tràn qua tường nam thành thác. */
 export const swordPlaza={
-  x:785,y:935,
-  disk:{rx:150,ry:92}, coping:{rx:159,ry:99}, water:{rx:204,ry:128}, rim:{rx:216,ry:137},
-  terrace:{x:597,y:742,w:376,face:786,bottom:800}, moatTop:850,
-  stair:{x:785,w:104,top:772,bottom:852},
-  walkways:[{x:556,y:890,w:90,h:60},{x:924,y:890,w:92,h:60},{x:757,y:1012,w:56,h:76}],
-  channels:[{x:651,top:1048,bottom:1150,w:20},{x:931,top:1040,bottom:1104,w:20}]
+  x:785,y:912,
+  plaza:{rx:200,ry:110}, coping:{rx:209,ry:118},
+  platform:{x:505,y:740,w:560,h:300,inset:12},
+  plinth:{x:560,y:652,w:450,face:722,bottom:740},
+  arms:[{x:725,y:740,w:120,h:70},{x:743,y:1000,w:84,h:66},{x:505,y:886,w:110,h:64},{x:955,y:886,w:110,h:64}],
+  openings:{east:{y:886,h:64},west:{y:886,h:64},south:{x:743,w:84}},
+  spouts:[{x:600,wall:1040,pool:{x:600,y:1062,rx:20,ry:9},edge:1128},{x:972,wall:1040,pool:{x:972,y:1060,rx:20,ry:9},edge:1090}]
 };
-const inWalk=(x,y,p)=>swordPlaza.walkways.some(w=>x>w.x-p&&x<w.x+w.w+p&&y>w.y-p&&y<w.y+w.h+p);
-export function swordMoatAt(x,y,padding=0) {
-  const {x:cx,y:cy,water,coping,moatTop,channels}=swordPlaza, dx=x-cx, dy=y-cy;
-  for(const c of channels) if(Math.abs(x-c.x)<c.w/2+padding && y>c.top-padding && y<c.bottom+padding) return true;
-  if(y<moatTop+2-padding) return false;
-  if((dx/(water.rx+padding))**2+(dy/(water.ry+padding))**2>=1) return false;
-  if((dx/(coping.rx-padding))**2+(dy/(coping.ry-padding))**2<=1) return false;
-  return !inWalk(x,y,-padding);
+const inRectP=(x,y,r,p=0)=>x>r.x-p&&x<r.x+r.w+p&&y>r.y-p&&y<r.y+r.h+p;
+const plazaR=(x,y,e)=>((x-swordPlaza.x)/e.rx)**2+((y-swordPlaza.y)/e.ry)**2;
+export function swordPondAt(x,y,padding=0) {
+  const {platform:pl,coping,arms}=swordPlaza, i=pl.inset-padding;
+  if(x<pl.x+i||x>pl.x+pl.w-i||y<pl.y+i||y>pl.y+pl.h-i) return false;
+  if(plazaR(x,y,{rx:coping.rx+padding,ry:coping.ry+padding})<=1) return false;
+  return !arms.some(r=>inRectP(x,y,r,padding));
 }
-export function swordPlazaSolidAt(x,y) {
-  const {x:cx,y:cy,rim,moatTop,terrace,stair}=swordPlaza, dx=x-cx, dy=y-cy;
-  // lan can vòng ngoài hào (chừa lối đi), mặt đứng và hai bên bệ điện
-  const n=Math.hypot(dx/(rim.rx-4),dy/(rim.ry-4));
-  if(n>.975 && n<1.02 && y>moatTop && !inWalk(x,y,6)) return true;
-  if(y>=terrace.face && y<=terrace.bottom-2 && x>terrace.x && x<terrace.x+terrace.w && Math.abs(x-stair.x)>stair.w/2-2) return true;
-  if(y>terrace.y+40 && y<terrace.bottom && (Math.abs(x-terrace.x)<4 || Math.abs(x-terrace.x-terrace.w)<4)) return true;
+export function swordMoatAt(x,y,padding=0) {
+  if(swordPondAt(x,y,padding)) return true;
+  for(const s of swordPlaza.spouts) {
+    if(((x-s.pool.x)/(s.pool.rx+padding))**2+((y-s.pool.y)/(s.pool.ry+padding))**2<1) return true;
+    if(Math.abs(x-s.x-Math.sin((y-s.pool.y)*.07)*4)<6+padding && y>s.pool.y && y<s.edge+padding) return true;
+  }
   return false;
 }
-const swordOutline=(()=>{
-  const {x,y,coping,terrace,moatTop}=swordPlaza, pts=[];
-  for(let i=0;i<=24;i++){
-    const a=Math.PI*(1-i/24)*-1+Math.PI;            // 0..pi lower half, then add terrace on top
-    pts.push([x+Math.cos(a)*coping.rx,y+Math.sin(a)*coping.ry]);
-  }
-  return [[terrace.x,moatTop],[terrace.x,terrace.y],[terrace.x+terrace.w,terrace.y],[terrace.x+terrace.w,moatTop],
-    ...pts.filter(([,py])=>py>=moatTop-1)];
-})();
+export function swordPlazaSolidAt(x,y) {
+  const {platform:pl,plinth,openings}=swordPlaza, right=pl.x+pl.w, bottom=pl.y+pl.h;
+  // lan can bao quanh nền (chừa bốn lối), tường nam
+  const nearX=Math.min(Math.abs(x-pl.x),Math.abs(x-right)), nearY=Math.abs(y-bottom);
+  if(y>pl.y && y<bottom+4 && nearX<4 && !(y>openings.east.y && y<openings.east.y+openings.east.h)) return true;
+  if(x>pl.x-4 && x<right+4 && y>bottom-4 && y<bottom+14 && !(x>openings.south.x && x<openings.south.x+openings.south.w)) return true;
+  // lan can mép trên nền hai bên bệ điện
+  if(Math.abs(y-pl.y)<4 && ((x>pl.x && x<plinth.x) || (x>plinth.x+plinth.w && x<right))) return true;
+  // mặt đứng bệ điện, chừa bậc thang
+  if(y>=plinth.face && y<plinth.bottom-2 && x>plinth.x && x<plinth.x+plinth.w && Math.abs(x-swordPlaza.x)>58) return true;
+  if(y>plinth.y+30 && y<plinth.bottom && (Math.abs(x-plinth.x)<4 || Math.abs(x-plinth.x-plinth.w)<4)) return true;
+  return false;
+}
+const swordOutline=[[505,1040],[505,740],[560,740],[560,652],[1010,652],[1010,740],[1065,740],[1065,1040],
+  [827,1040],[827,1066],[743,1066],[743,1040]];
 
 export const islandMarkers=[
   {x:382,y:1510,theme:'herb'},{x:358,y:1714,theme:'herb'},
@@ -79,8 +83,8 @@ const hall=(style,x,y,width,name)=>({type:'hall',compound:true,style,x,y,width,n
 
 export const islandCompounds={
   sword:{
-    hall:hall('sword',785,772,365,'Vấn Kiếm Điện'),
-    stair:{x:785,top:772,bottom:852,width:104,run:11,stone:'sword'},
+    hall:hall('sword',785,700,400,'Vấn Kiếm Điện'),
+    stair:{x:785,top:700,bottom:796,width:112,run:10,stone:'sword'},
     court:islandCourts.sword,
     outline:swordOutline
   },

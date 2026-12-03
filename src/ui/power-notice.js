@@ -8,27 +8,65 @@ export function bindPowerNotice(panel, reducedEffects) {
   const value = panel.querySelector('#hud-power-notice-value');
   const delta = panel.querySelector('#hud-power-notice-delta');
   const status = panel.querySelector('#hud-power-notice-status');
+  const shell = panel.closest('.game-shell');
+  const supportsPopover = typeof notice.showPopover === 'function';
   let previousScore;
+  let activeDialog;
   let frame;
   let hideTimer;
   let animation;
 
-  return function showPowerNotice(score) {
-    const from = previousScore;
+  function positionNotice() {
+    if (!supportsPopover || activeDialog || notice.hidden) return;
+    const {left, top, width} = panel.getBoundingClientRect();
+    notice.style.setProperty('--power-notice-x', `${left + width / 2}px`);
+    notice.style.setProperty('--power-notice-y', `${top - 5}px`);
+  }
+
+  function syncLayer(dialog = activeDialog) {
+    const openDialog = dialog?.open ? dialog : [...shell.querySelectorAll('dialog[open]')].at(-1);
+    const layerChanged = openDialog !== activeDialog;
+    activeDialog = openDialog;
+    const host = activeDialog ?? panel;
+    if (status.parentElement !== host) host.append(status);
+    notice.toggleAttribute('data-over-dialog', Boolean(activeDialog));
+    if (notice.hidden) return;
+
+    if (supportsPopover) {
+      positionNotice();
+      // The top layer follows insertion order, including dialogs opened during a toast.
+      if (layerChanged && notice.matches(':popover-open')) notice.hidePopover();
+      if (!notice.matches(':popover-open')) notice.showPopover();
+    } else if (notice.parentElement !== host) {
+      host.append(notice);
+    }
+  }
+
+  const dialogObserver = new MutationObserver(records => {
+    const dialogs = records.filter(({target}) => target instanceof HTMLDialogElement);
+    if (dialogs.length) syncLayer(dialogs.findLast(({target}) => target.open)?.target);
+  });
+  dialogObserver.observe(shell, {subtree:true, attributes:true, attributeFilter:['open']});
+  window.addEventListener('resize', positionNotice);
+
+  return function showPowerNotice(score, {announceUnchanged = false} = {}) {
+    const from = previousScore ?? score;
     previousScore = score;
-    if (from === undefined || from === score) return;
+    if (from === score && !announceUnchanged) return;
 
     clearTimeout(hideTimer);
     cancelAnimationFrame(frame);
     animation?.cancel();
 
-    const increased = score > from;
+    const direction = score > from ? 'up' : score < from ? 'down' : 'same';
     const change = formatNumber(Math.abs(score - from));
     const finalScore = formatNumber(score);
-    notice.dataset.direction = increased ? 'up' : 'down';
-    setText(delta, (increased ? '+' : '−') + change);
-    setText(status, `Chiến lực ${finalScore}. ${increased ? 'Tăng' : 'Giảm'} ${change}.`);
+    notice.dataset.direction = direction;
+    setText(delta, direction === 'same' ? 'Giữ nguyên' : (direction === 'up' ? '+' : '−') + change);
     notice.hidden = false;
+    syncLayer();
+    const spokenChange = direction === 'same' ? 'Giữ nguyên' : `${direction === 'up' ? 'Tăng' : 'Giảm'} ${change}`;
+    setText(status, `Chiến lực ${finalScore}. ${spokenChange}.`);
 
     if (reducedEffects.matches) {
       setText(value, finalScore);
@@ -48,13 +86,15 @@ export function bindPowerNotice(panel, reducedEffects) {
         if (progress < 1) frame = requestAnimationFrame(count);
       }
 
-      frame = requestAnimationFrame(count);
+      if (from !== score) frame = requestAnimationFrame(count);
     }
 
     hideTimer = setTimeout(() => {
       cancelAnimationFrame(frame);
       setText(value, finalScore);
+      if (supportsPopover && notice.matches(':popover-open')) notice.hidePopover();
       notice.hidden = true;
+      setText(status, '');
     }, noticeDuration);
   };
 }

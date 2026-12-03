@@ -1,7 +1,8 @@
 import {
-  collectEquipmentSets, equipmentSlots, getEquipmentItem, getEquipmentSet, previewEquipment
+  collectEquipmentSets, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
 import { swordVisuals } from '../characters/sword-visuals.js';
+import { showEnhancementLevel } from './enhancement-level.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatNumber } from './hud.js';
 
@@ -20,6 +21,17 @@ function comparisonStats(values) {
 
 function signedNumber(value) {
   return (value > 0 ? '+' : value < 0 ? '−' : '') + formatNumber(Math.abs(value));
+}
+
+function showEquipmentName(element, equipment, item) {
+  element.textContent = item?.name ?? 'Trống';
+  if (!item) return;
+  const level = getEnhancementLevel(equipment, item.id);
+  if (!level) return;
+  const badge = document.createElement('span');
+  badge.className = 'equipment-name-level';
+  showEnhancementLevel(badge, level);
+  element.append(' ', badge);
 }
 
 export function formatEquipmentBonuses(values) {
@@ -266,7 +278,7 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
       button.dataset.equipped = String(worn);
       button.dataset.grade = item.gradeId;
       button.setAttribute('aria-pressed', String(item.id === selectedItemId));
-      name.textContent = item.name;
+      showEquipmentName(name, player.equipment, item);
       description.textContent = item.qualityLabel;
       image.dataset.equipmentItemImage = '';
       showItemImage(image, item);
@@ -284,7 +296,7 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
     empty.hidden = items.length > 0;
     empty.textContent = player.equipment.inventory.length
       ? 'Chưa có đồ cho ô này.'
-      : 'Túi đồ đang trống. Mở Rèn đồ để tạo món đầu tiên từ nguyên liệu Tuyết Lang.';
+      : 'Túi đồ đang trống. Mở Chế tạo để làm món đầu tiên từ nguyên liệu Tuyết Lang.';
   }
 
   function renderInspection(player, selectedItem, candidate) {
@@ -293,9 +305,9 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
     if (!selectedItem) return;
 
     const worn = selectedItem.id === player.equipment.equipped[selectedItem.slot];
-    panel.querySelector('[data-equipment-name]').textContent = selectedItem.name;
+    showEquipmentName(panel.querySelector('[data-equipment-name]'), player.equipment, selectedItem);
     panel.querySelector('[data-equipment-quality]').textContent = selectedItem.qualityLabel;
-    panel.querySelector('[data-equipment-bonuses]').textContent = formatEquipmentBonuses(selectedItem.stats);
+    panel.querySelector('[data-equipment-bonuses]').textContent = formatEquipmentBonuses(getEnhancedItemStats(player.equipment, selectedItem));
     preview.hidden = !candidate;
     feedback.hidden = true;
     equip.hidden = worn;
@@ -333,7 +345,7 @@ export function bindEquipmentPanel(panel, {changeEquipment}) {
       button.setAttribute('aria-pressed', String(slot === selectedSlot));
       button.dataset.equipped = String(Boolean(worn));
       button.title = worn?.qualityLabel ?? '';
-      description.textContent = worn?.name ?? 'Trống';
+      showEquipmentName(description, player.equipment, worn);
       showItemImage(image, worn);
     }
 

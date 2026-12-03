@@ -1,0 +1,43 @@
+.skills-panel [data-skill-draggable="true"]:not(:disabled) { cursor: grab; user-select: none }
+.skills-panel [data-skill-drag-origin] { opacity: .65 }
+.skills-hotbar [data-skill-draggable="true"], .skill-drag-handle { touch-action: none }
+.skill-drag-handle {
+  display: grid;
+  min-width: 24px;
+  min-height: 36px;
+  place-items: center;
+  color: #b7d8d0;
+  cursor: grab;
+  user-select: none;
+}
+
+.skills-hotbar [data-skill-drop-target] {
+  border-color: #9ad7c3;
+  box-shadow: inset 0 0 0 2px #84c6b148, 0 0 9px #79ba9e56;
+}
+
+.skills-hotbar [data-skill-drop-hover] {
+  border-color: #f9d590;
+  background: #315852;
+  box-shadow: inset 0 0 0 2px #ddbd7990, 0 0 12px #f4d18c72;
+}
+
+.skill-drag-preview {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(212px, 60vw);
+  padding: 5px 8px 5px 5px;
+  border: 1px solid #d5be8c;
+  background: #162e3e;
+  box-shadow: 0 4px 16px #041e2bcc, inset 0 0 0 2px #57857961;
+  color: #fff0cf;
+  transform: translate(-50%, calc(-100% - 9px));
+  pointer-events: none;
+  user-select: none;
+}
+
+.skill-drag-preview .skills-art { width: 34px }
+.skill-drag-preview strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }

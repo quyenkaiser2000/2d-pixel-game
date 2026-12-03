@@ -1,9 +1,13 @@
-import { equipmentLadder, equipmentMaterials, equipmentSlots, forgeRecipes, getForgeRecipe } from '../characters/equipment.js';
+import {
+  enhancementMetalId, enhancementProtectionId, equipmentLadder, equipmentMaterials,
+  equipmentSlots, forgeRecipes, getForgeRecipe
+} from '../characters/equipment.js';
 import { forgeBoosters, previewForge } from '../characters/equipment-crafting.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
 
-const materialNames = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
+const craftMaterials = equipmentMaterials.filter(({id}) => id !== enhancementMetalId && id !== enhancementProtectionId);
+const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
 function materialIconMarkup(id) {
@@ -20,14 +24,14 @@ export function bindForgePanel(panel, {craftEquipment}) {
   panel.innerHTML = `
     <div class="forge-hearth">
       <div class="forge-hearth-copy">
-        <h3>Lò rèn Tông Môn</h3>
+        <h3>Xưởng chế tạo Tông Môn</h3>
       </div>
     </div>
     <div class="forge-ranks" role="group" aria-label="Cấp trang bị">
       ${equipmentLadder.map(({id, label}) => `<button type="button" data-forge-rank="${id}" aria-pressed="false">${label}</button>`).join('')}
     </div>
-    <div class="forge-modes" role="group" aria-label="Phương thức rèn">
-      <button type="button" data-forge-mode="forge" aria-pressed="true"><strong>Rèn phôi</strong><small>Hạ đến Thượng phẩm</small></button>
+    <div class="forge-modes" role="group" aria-label="Phương thức chế tạo">
+      <button type="button" data-forge-mode="forge" aria-pressed="true"><strong>Chế phôi</strong><small>Hạ đến Thượng phẩm</small></button>
       <button type="button" data-forge-mode="refine" aria-pressed="false"><strong>Tinh luyện</strong><small>Thượng lên Cực phẩm</small></button>
     </div>
     <div class="forge-workspace">
@@ -41,7 +45,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
           </select>
           <p class="forge-muted" data-forge-count aria-live="polite"></p>
           <button type="button" data-forge-ready aria-pressed="false">
-            <span data-forge-ready-label>Rèn được</span> <span data-forge-ready-count></span>
+            <span data-forge-ready-label>Chế tạo được</span> <span data-forge-ready-count></span>
           </button>
         </div>
         <div class="forge-list" role="group" aria-label="Danh sách công thức" data-forge-list></div>
@@ -74,10 +78,6 @@ export function bindForgePanel(panel, {craftEquipment}) {
           <meter min="0" max="100" value="0" data-forge-meter aria-labelledby="forge-odds-heading"></meter>
           <dl class="forge-odds-details">
             <div><dt>Tỷ lệ gốc</dt><dd data-forge-base-chance></dd></div>
-            <div class="forge-marks">
-              <dt>Linh Ấn <span data-forge-marks></span></dt>
-              <dd data-forge-marks-bonus></dd>
-            </div>
           </dl>
           <label class="forge-booster">
             <input type="checkbox" data-forge-booster aria-labelledby="forge-booster-label" aria-describedby="forge-booster-summary">
@@ -86,36 +86,35 @@ export function bindForgePanel(panel, {craftEquipment}) {
               <small id="forge-booster-summary"><span data-forge-booster-bonus></span> · Có <strong data-forge-booster-count></strong></small>
             </span>
           </label>
-          <p class="forge-booster-note" data-forge-booster-note hidden></p>
           <div class="forge-risk" data-forge-risk>
             <p><strong>Mất nếu hỏng</strong> <span data-forge-failure-costs></span></p>
             <p data-forge-protected-row hidden><strong>Giữ lại</strong> <span data-forge-protected></span></p>
           </div>
         </section>
         <section class="forge-outcomes" aria-labelledby="forge-outcomes-heading" data-forge-outcomes hidden>
-          <h4 id="forge-outcomes-heading">Phẩm khi rèn thành công</h4>
+          <h4 id="forge-outcomes-heading">Phẩm khi chế tạo thành công</h4>
           <ul data-forge-outcome-list></ul>
         </section>
-        <ol class="forge-process" data-forge-process aria-label="Tiến trình rèn" hidden>
+        <ol class="forge-process" data-forge-process aria-label="Tiến trình chế tạo" hidden>
           <li>Khai lò</li>
           <li>Dẫn linh</li>
           <li>Kết khí</li>
         </ol>
         <div class="forge-action">
           <p class="forge-muted" data-forge-state></p>
-          <button type="button" disabled data-equipment-recipe>Rèn trang bị</button>
+          <button type="button" disabled data-equipment-recipe>Chế phôi</button>
         </div>
       </section>
     </div>
     <div class="forge-feedback" data-forge-feedback role="status" hidden>
       <p data-forge-message></p>
       <p data-forge-loss hidden>Đã tiêu hao <strong data-forge-lost></strong></p>
-      <p data-forge-repeat hidden>Lần sau, chưa dùng trợ rèn <strong data-forge-next-chance></strong></p>
+      <p data-forge-repeat hidden>Tỷ lệ lò lần sau <strong data-forge-next-chance></strong></p>
     </div>
     <section class="forge-materials" aria-labelledby="forge-material-heading">
       <h3 id="forge-material-heading">Kho nguyên liệu</h3>
       <dl>
-        ${equipmentMaterials.map(({id, label, source, available}) => `<div>
+        ${craftMaterials.map(({id, label, source, available}) => `<div>
           <dt>${materialIconMarkup(id)}${label}</dt>
           <dd data-equipment-material="${id}">0</dd>
           <dd class="forge-material-source">${source}${available ? '' : ' · Sắp có'}</dd>
@@ -151,13 +150,10 @@ export function bindForgePanel(panel, {craftEquipment}) {
   const chance = detail.querySelector('[data-forge-chance]');
   const meter = detail.querySelector('[data-forge-meter]');
   const baseChance = detail.querySelector('[data-forge-base-chance]');
-  const marks = detail.querySelector('[data-forge-marks]');
-  const marksBonus = detail.querySelector('[data-forge-marks-bonus]');
   const booster = detail.querySelector('[data-forge-booster]');
   const boosterName = detail.querySelector('[data-forge-booster-name]');
   const boosterCount = detail.querySelector('[data-forge-booster-count]');
   const boosterBonus = detail.querySelector('[data-forge-booster-bonus]');
-  const boosterNote = detail.querySelector('[data-forge-booster-note]');
   const risk = detail.querySelector('[data-forge-risk]');
   const failureCosts = detail.querySelector('[data-forge-failure-costs]');
   const protectedRow = detail.querySelector('[data-forge-protected-row]');
@@ -183,7 +179,6 @@ export function bindForgePanel(panel, {craftEquipment}) {
   let selectedItem;
   let attempt;
   let phaseTimer;
-  let markFlash;
 
   function renderRankFilters() {
     for (const rank of ranks.querySelectorAll('button')) {
@@ -221,7 +216,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
     frame.append(image);
     label.textContent = recipe.name;
     if (odds.owned) status.textContent = refining ? 'Đã có Cực phẩm' : 'Đủ 3 phẩm';
-    else if (odds.canCraft) status.textContent = refining ? 'Có thể tinh luyện' : 'Có thể rèn';
+    else if (odds.canCraft) status.textContent = refining ? 'Có thể tinh luyện' : 'Có thể chế tạo';
     else if (refining && !odds.hasSource) status.textContent = 'Thiếu món Thượng';
     else status.textContent = 'Thiếu nguyên liệu';
     copy.append(label, status);
@@ -232,20 +227,15 @@ export function bindForgePanel(panel, {craftEquipment}) {
   function renderOdds(odds) {
     oddsPanel.hidden = odds.owned;
     if (odds.owned) return;
-    const guaranteed = odds.baseChance + odds.markBonus >= 100;
     setText(chance, `${odds.chance}%`);
     meter.value = odds.chance;
     oddsPanel.dataset.guaranteed = String(odds.chance === 100);
     setText(baseChance, `${odds.baseChance}%`);
-    setText(marks, String(odds.marks));
-    setText(marksBonus, `+${odds.markBonus} điểm %`);
     booster.checked = odds.usingBooster;
     booster.disabled = !odds.canUseBooster;
     setText(boosterName, odds.booster.label);
     setText(boosterCount, formatNumber(odds.boosterCount));
     setText(boosterBonus, `+${odds.usingBooster ? odds.boosterBonus : odds.booster.bonus} điểm %`);
-    boosterNote.hidden = !guaranteed;
-    setText(boosterNote, 'Linh Ấn đã nâng tỷ lệ lên 100%.');
     risk.hidden = odds.chance === 100;
     const losses = {...odds.failureCosts};
     if (odds.usingBooster) losses[odds.booster.id] = 1;
@@ -278,7 +268,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
       return chip;
     });
     outcomes.hidden = false;
-    setText(outcomesHeading, refining ? 'Kết quả khi tinh luyện thành công' : 'Phẩm khi rèn thành công');
+    setText(outcomesHeading, refining ? 'Kết quả khi tinh luyện thành công' : 'Phẩm khi chế tạo thành công');
     outcomeList.replaceChildren(...chips);
   }
 
@@ -305,7 +295,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
       setText(sourceItem, `${selectedItem.sourceItem.name} · Thượng phẩm`);
       setText(sourceStatus, odds.hasSource ? 'Đã có món gốc' : 'Thiếu món gốc');
     }
-    const ingredients = equipmentMaterials.filter(({id}) => odds.recipe[id]).map(material => {
+    const ingredients = craftMaterials.filter(({id}) => odds.recipe[id]).map(material => {
       const row = document.createElement('li');
       const label = document.createElement('span');
       const origin = document.createElement('small');
@@ -326,11 +316,11 @@ export function bindForgePanel(panel, {craftEquipment}) {
     renderOutcomes(odds);
     forge.dataset.equipmentRecipe = selectedItem.id;
     forge.disabled = !odds.canCraft;
-    setText(forge, refining ? 'Tinh luyện lên Cực' : 'Rèn phôi');
-    if (odds.owned) setText(state, refining ? 'Đã sở hữu Cực phẩm.' : 'Đã sở hữu cả ba phẩm rèn.');
+    setText(forge, refining ? 'Tinh luyện lên Cực' : 'Chế phôi');
+    if (odds.owned) setText(state, refining ? 'Đã sở hữu Cực phẩm.' : 'Đã sở hữu cả ba phẩm.');
     else if (odds.canCraft) setText(state, 'Đủ nguyên liệu.');
     else if (refining && !odds.hasSource) setText(state, 'Cần món Thượng phẩm cùng bộ và cùng ô.');
-    else setText(state, 'Thu thập đủ nguyên liệu để rèn.');
+    else setText(state, 'Cần thêm nguyên liệu.');
   }
 
   function render() {
@@ -348,7 +338,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
     list.replaceChildren(...choices.map(item => createRecipeChoice(item, previews.get(item))));
     setText(recipeCount, `${formatNumber(choices.length)} công thức`);
     setText(readyCount, formatNumber(ready.length));
-    setText(readyLabel, mode === 'refine' ? 'Tinh luyện được' : 'Rèn được');
+    setText(readyLabel, mode === 'refine' ? 'Tinh luyện được' : 'Chế tạo được');
     readyFilter.setAttribute('aria-pressed', String(onlyReady));
     empty.hidden = choices.length > 0;
     if (!choices.length) {
@@ -376,7 +366,6 @@ export function bindForgePanel(panel, {craftEquipment}) {
   function selectItem(item) {
     if (selectedItem !== item) {
       booster.checked = false;
-      markFlash?.cancel();
     }
     selectedItem = item;
   }
@@ -388,7 +377,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
     if (locked) {
       forge.disabled = true;
       booster.disabled = true;
-      setText(state, mode === 'refine' ? 'Đang tinh luyện…' : 'Đang rèn…');
+      setText(state, mode === 'refine' ? 'Đang tinh luyện…' : 'Đang chế tạo…');
     }
   }
 
@@ -405,22 +394,17 @@ export function bindForgePanel(panel, {craftEquipment}) {
     loss.hidden = succeeded;
     repeat.hidden = succeeded;
     if (succeeded) {
-      const verb = mode === 'refine' ? 'Đã tinh luyện' : 'Đã rèn';
+      const verb = mode === 'refine' ? 'Đã tinh luyện' : 'Đã chế tạo';
       setText(message, `${verb} ${result.item.name} · ${result.item.qualityLabel}.`);
       feedback.dataset.grade = result.item.gradeId;
     } else {
-      const verb = mode === 'refine' ? 'Tinh luyện hỏng' : 'Rèn hỏng';
-      setText(message, `${verb} ${item.name}. Phôi nhận thêm 1 Linh Ấn.`);
+      const verb = mode === 'refine' ? 'Tinh luyện hỏng' : 'Chế tạo hỏng';
+      setText(message, `${verb} ${item.name}.`);
       delete feedback.dataset.grade;
     }
     setText(lost, formatMaterials(result.consumed));
     setText(nextChance, succeeded ? '' : `${result.nextChance}%`);
     feedback.hidden = false;
-    if (!succeeded && selectedItem === item && dialog.open && !reducedMotion.matches) {
-      markFlash?.cancel();
-      markFlash = marks.animate([{filter:'brightness(2.5)'}, {filter:'brightness(1)'}],
-        {duration:560, easing:'ease-out'});
-    }
     if (restoreFocus) {
       (list.querySelector('[aria-pressed="true"]') ?? readyFilter).focus({preventScroll:true});
     }
@@ -454,7 +438,6 @@ export function bindForgePanel(panel, {craftEquipment}) {
     if (!button || mode === button.dataset.forgeMode) return;
     mode = button.dataset.forgeMode;
     booster.checked = false;
-    markFlash?.cancel();
     updateFilters();
   });
   filters.addEventListener('click', event => {
@@ -488,7 +471,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
       delete feedback.dataset.grade;
       loss.hidden = true;
       repeat.hidden = true;
-      setText(message, mode === 'refine' ? 'Chưa thể tinh luyện món này.' : 'Chưa thể rèn món này.');
+      setText(message, mode === 'refine' ? 'Chưa thể tinh luyện món này.' : 'Chưa thể chế tạo món này.');
       feedback.hidden = false;
       return;
     }

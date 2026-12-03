@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
   <link rel="stylesheet" href="./src/ui/forge-panel.css">
+  <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
+  <link rel="stylesheet" href="./src/ui/skills-panel.css">
+  <link rel="stylesheet" href="./src/ui/skill-drag.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -104,19 +107,19 @@
     <div class="hud-skill-bar">
       <ol class="hud-hotbar" aria-label="Tám ô kỹ năng">
         <li class="hud-slot">
-          <button id="strike" class="hud-skill poised" type="button" aria-label="Ô 1, Kiếm quyết cơ bản" aria-keyshortcuts="1 J Space" title="Kiếm quyết cơ bản · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
+          <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J Space" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
             <span class="hud-skill-art" aria-hidden="true"></span>
             <small id="combo-count" hidden></small>
             <kbd aria-hidden="true">1</kbd>
           </button>
         </li>
-        <li class="hud-slot" aria-label="Ô 2 trống"><kbd aria-hidden="true">2</kbd></li>
-        <li class="hud-slot" aria-label="Ô 3 trống"><kbd aria-hidden="true">3</kbd></li>
-        <li class="hud-slot" aria-label="Ô 4 trống"><kbd aria-hidden="true">4</kbd></li>
-        <li class="hud-slot" aria-label="Ô 5 trống"><kbd aria-hidden="true">5</kbd></li>
-        <li class="hud-slot" aria-label="Ô 6 trống"><kbd aria-hidden="true">6</kbd></li>
-        <li class="hud-slot" aria-label="Ô 7 trống"><kbd aria-hidden="true">7</kbd></li>
-        <li class="hud-slot" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="2" aria-label="Ô 2 trống"><kbd aria-hidden="true">2</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="3" aria-label="Ô 3 trống"><kbd aria-hidden="true">3</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="4" aria-label="Ô 4 trống"><kbd aria-hidden="true">4</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="5" aria-label="Ô 5 trống"><kbd aria-hidden="true">5</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="6" aria-label="Ô 6 trống"><kbd aria-hidden="true">6</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="7" aria-label="Ô 7 trống"><kbd aria-hidden="true">7</kbd></li>
+        <li class="hud-slot" data-hotbar-slot="8" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
       </ol>
       <section id="hud-cultivation" class="hud-cultivation" aria-label="Tu luyện">
         <canvas class="hud-cultivation-effects" width="360" height="360" aria-hidden="true"></canvas>
@@ -124,7 +127,7 @@
         <span class="hud-cultivation-readout" aria-hidden="true">
           <strong id="cultivation-progress-value"></strong>
         </span>
-        <div id="hud-power-notice" class="hud-power-notice" hidden>
+        <div id="hud-power-notice" class="hud-power-notice" popover="manual" hidden>
           <div class="hud-power-notice-plaque" aria-hidden="true">
             <span class="hud-power-notice-label">Chiến lực</span>
             <strong id="hud-power-notice-value"></strong>
@@ -146,15 +149,21 @@
       </button>
     </div>
   </footer>
-  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Hồ sơ, trang bị và tu luyện" hidden>
+  <nav id="hud-shortcuts" class="hud-shortcuts" aria-label="Tính năng nhân vật" hidden>
     <button type="button" data-hud-page="character" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Nhân vật</span>
     </button>
     <button type="button" data-hud-page="equipment" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Trang bị</span>
     </button>
-    <button type="button" data-hud-page="forge" aria-haspopup="dialog" aria-controls="feature-dialog">
+    <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Chế tạo</span>
+    </button>
+    <button type="button" data-hud-page="enhancement" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Rèn đồ</span>
+    </button>
+    <button type="button" data-hud-page="skills" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Kỹ năng</span>
     </button>
     <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
@@ -210,7 +219,9 @@
       </dl>
     </section>
     <section data-hud-panel="equipment" hidden></section>
-    <section data-hud-panel="forge" hidden></section>
+    <section data-hud-panel="craft" hidden></section>
+    <section data-hud-panel="enhancement" hidden></section>
+    <section data-hud-panel="skills" hidden></section>
     <section data-hud-panel="cultivation" hidden>
       <p class="hud-sheet-intro"><strong data-value="realm"></strong></p>
       <div class="hud-sheet-meter">

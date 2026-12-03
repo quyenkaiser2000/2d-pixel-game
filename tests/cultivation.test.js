@@ -4,7 +4,6 @@ import { advanceCultivation } from '../src/characters/cultivation.js';
 import { cultivationTiers, foundationTier, perfectedTier } from '../src/characters/cultivation-tiers.js';
 import { applyPlayerTier, createPlayer } from '../src/characters/player.js';
 import { calculateCombatPower, calculateHitDamage, calculateSwordComboDamage } from '../src/skills/combat-stats.js';
-import { techniques } from '../src/skills/sword-combo.js';
 
 const startingTier = cultivationTiers[0];
 const tenthTier = cultivationTiers[9];
@@ -19,28 +18,28 @@ test('Bảng chỉ số và chiến lực gốc theo tầng khớp các mốc đ
   const statsByTier = cultivationTiers.map(({stats: {maxHp, maxQi, maxStamina, attack, defense}}) =>
     [maxHp, maxQi, maxStamina, attack, defense]);
   assert.deepEqual(statsByTier, [
-    [100, 60, 100, 100, 0], [109, 66, 100, 110, 2], [120, 73, 105, 121, 4],
-    [280, 120, 110, 230, 14], [310, 130, 115, 250, 17], [345, 142, 120, 275, 20],
-    [710, 220, 125, 530, 32], [785, 240, 130, 580, 36], [870, 260, 135, 635, 40],
-    [960, 285, 140, 695, 44], [1950, 420, 145, 1370, 56], [3900, 650, 160, 2660, 72]
+    [100, 60, 100, 10, 3], [110, 66, 100, 11, 4], [122, 73, 105, 12, 5],
+    [224, 110, 110, 23, 8], [248, 121, 115, 25, 9], [275, 133, 120, 28, 10],
+    [505, 190, 125, 51, 14], [560, 209, 130, 56, 16], [620, 230, 135, 62, 18],
+    [685, 253, 140, 68, 20], [1240, 360, 145, 124, 28], [2250, 540, 160, 235, 40]
   ]);
   const scores = cultivationTiers.map(tier => calculateCombatPower(tier.stats));
-  assert.deepEqual(scores, [100, 109, 121, 248, 274, 309, 631, 705, 787, 880, 1832, 3827]);
+  assert.deepEqual(scores, [100, 110, 121, 224, 246, 278, 514, 575, 646, 722, 1383, 2774]);
   for (const index of [2, 5, 9, 10]) {
-    assert.ok(scores[index + 1] > 2 * scores[index], cultivationTiers[index + 1].label);
+    const ratio = scores[index + 1] / scores[index];
+    assert.ok(ratio >= 1.8 && ratio <= 2.1, cultivationTiers[index + 1].label);
   }
-  assert.equal(calculateSwordComboDamage(perfectedTier.stats), 1014);
-  assert.equal(calculateSwordComboDamage(foundationTier.stats), 1968);
-  assert.equal(calculateHitDamage(22, 100, perfectedTier.stats.defense), 14);
-  assert.equal(calculateHitDamage(22, 100, foundationTier.stats.defense), 13);
+  assert.equal(calculateSwordComboDamage(perfectedTier.stats), 918);
+  assert.equal(calculateSwordComboDamage(foundationTier.stats), 1739);
+  assert.equal(calculateHitDamage(1.95, 12, perfectedTier.stats.defense), 14);
+  assert.equal(calculateHitDamage(1.95, 12, foundationTier.stats.defense), 12);
 });
 
-test('Kiếm Khí cần đến combo thứ tư để hạ mục tiêu đồng cảnh Trúc Cơ', () => {
-  const {attack, defense, maxHp} = foundationTier.stats;
-  const damage = techniques.reduce((total, technique) =>
-    total + calculateHitDamage(technique.damage, attack, defense), 0);
-  assert.equal(damage, 1144);
-  assert.equal(Math.ceil(maxHp / damage), 4);
+test('Kiếm Khí cần đến combo thứ ba để hạ mục tiêu đồng cảnh Trúc Cơ', () => {
+  const {stats} = foundationTier;
+  const damage = calculateSwordComboDamage(stats, stats.defense);
+  assert.equal(damage, 870);
+  assert.equal(Math.ceil(stats.maxHp / damage), 3);
 });
 
 test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và đặt lại tiến độ', () => {
@@ -83,7 +82,7 @@ test('Viên Mãn cần ổn định căn cơ, Trúc Cơ cần chính tuyến và
   assert.equal(cultivation.progress, 1);
   assert.equal(cultivation.breakthroughCount, 0);
   assert.equal(player.tier, perfectedTier);
-  assert.equal(calculateCombatPower(player.stats), 1832);
+  assert.equal(calculateCombatPower(player.stats), 1383);
 
   assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'breakthrough');
   assert.equal(player.tier, foundationTier);

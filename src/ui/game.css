@@ -524,6 +524,17 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-slot .hud-skill { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #10252b; padding: 0; touch-action: none }
 .hud-slot .hud-skill { pointer-events: auto }
 .hud-skill-art { position: absolute; inset: 2px; background: url("../../assets/ui/hud-skills.png") 0 0 / 200% 100% no-repeat }
+.hud-skill-art[data-skill-icon]:not([data-skill-icon="sword-qi"]) { background-image: none }
+.hud-slot .hud-skill[aria-disabled="true"] .hud-skill-art { filter: brightness(.55) }
+.hud-skill-timer {
+  position: absolute;
+  inset: auto 0 25%;
+  color: #fff3cc;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(9px, 1cqw, 14px);
+  font-weight: 750;
+  text-shadow: 0 1px 3px #071620, 0 0 2px #071620;
+}
 #dash .hud-skill-art { background-position: 100% 0 }
 .hud-utility .hud-icon { width: 70%; height: 70% }
 .hud-skill:active, .hud-utility:active { filter: brightness(1.25) }
@@ -594,13 +605,35 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-power-notice {
   position: absolute;
   z-index: 2;
+  inset: auto;
   left: 50%;
   bottom: calc(100% + 5px);
   width: max-content;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
   transform: translateX(-50%);
   filter: drop-shadow(0 2px 4px #08161bd9);
   pointer-events: none;
 }
+.hud-power-notice:popover-open {
+  position: fixed;
+  top: var(--power-notice-y);
+  bottom: auto;
+  left: var(--power-notice-x);
+  transform: translate(-50%, -100%);
+}
+.hud-power-notice[data-over-dialog] {
+  position: fixed;
+  z-index: 10;
+  top: max(8px, env(safe-area-inset-top));
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hud-power-notice::backdrop { background: transparent; pointer-events: none }
 .hud-power-notice-plaque {
   --cut: 7px;
   position: relative;
@@ -630,6 +663,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #hud-power-notice-value { min-width: 3ch; color: #ffbe75; font-size: 1.35em }
 #hud-power-notice-delta { color: #a2f0c2 }
 .hud-power-notice[data-direction="down"] #hud-power-notice-delta { color: #ffaaa0 }
+.hud-power-notice[data-direction="same"] #hud-power-notice-delta { color: #e8cfaa }
 .hud-power-notice-status {
   position: absolute;
   width: 1px;

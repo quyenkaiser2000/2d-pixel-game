@@ -1,8 +1,8 @@
 import {
-  collectEquipmentStats, equipmentMaterialDrops, getForgeRecipe, refinementDropChance, refinementMaterialId
+  collectEquipmentStats, enhancementProtectionDropChance, enhancementProtectionId, equipmentMaterialDrops,
+  getEnhancementLevel, getForgeRecipe, refinementDropChance, refinementMaterialId
 } from './equipment.js';
 
-const markBonusPerFailure = 15;
 const qualityWeights = [65, 27, 8];
 const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
 const hoangForgeRules = [
@@ -27,10 +27,12 @@ export function addCraftMaterials(equipment, materials) {
 
 export function rollEquipmentDrops(monsterId, roll = Math.random) {
   const materials = equipmentMaterialDrops[monsterId] ?? {};
-  if (monsterId === 'tuyet-lang' && roll() < refinementDropChance) {
-    return {...materials, [refinementMaterialId]:1};
-  }
-  return materials;
+  if (monsterId !== 'tuyet-lang') return materials;
+
+  const loot = {...materials};
+  if (roll() < refinementDropChance) loot[refinementMaterialId] = 1;
+  if (roll() < enhancementProtectionDropChance) loot[enhancementProtectionId] = 1;
+  return loot;
 }
 
 export function previewForge(player, blueprint, {mode = 'forge', useBooster = false} = {}) {
@@ -40,7 +42,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   const refining = mode === 'refine';
   const {booster} = rule;
   const baseChance = refining ? 40 : rule.baseChance;
-  const {inventory, materials, forgeMarks} = player.equipment;
+  const {inventory, materials} = player.equipment;
   const sourceItem = refining ? blueprint.sourceItem : null;
   const hasSource = !sourceItem || inventory.includes(sourceItem.id);
   const variants = refining ? [blueprint.refinedItem] : blueprint.outcomes;
@@ -53,13 +55,10 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
     item, chance:owned ? 0 : weight * 100 / availableWeight
   }));
 
-  const marks = forgeMarks?.[`${mode}:${blueprint.id}`] ?? 0;
-  const markBonus = Math.min(100 - baseChance, marks * markBonusPerFailure);
-  const unboostedChance = baseChance + markBonus;
   const boosterCount = materials[booster.id] ?? 0;
-  const canUseBooster = boosterCount > 0 && unboostedChance < 100 && !owned;
+  const canUseBooster = boosterCount > 0 && baseChance < 100 && !owned;
   const usingBooster = useBooster && canUseBooster;
-  const boosterBonus = usingBooster ? Math.min(booster.bonus, 100 - unboostedChance) : 0;
+  const boosterBonus = usingBooster ? Math.min(booster.bonus, 100 - baseChance) : 0;
   const recipe = refining ? refinementCosts : blueprint.recipe;
   const protectedId = refining ? refinementMaterialId : blueprint.rareMaterial;
   const failureCosts = {};
@@ -70,7 +69,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   }
   const canCraft = !owned && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
   return {
-    chance:unboostedChance + boosterBonus, baseChance, marks, markBonus,
+    chance:baseChance + boosterBonus, baseChance,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
     canCraft, owned, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
   };
@@ -84,7 +83,7 @@ export function craftEquipment(player, recipeId, {
   if (!preview?.canCraft || (useBooster && !preview.usingBooster && preview.chance < 100)) return null;
 
   const {equipment} = player;
-  const {chance, booster, usingBooster, recipe, sourceItem, outcomes, failureCosts, marks, baseChance} = preview;
+  const {chance, booster, usingBooster, recipe, sourceItem, outcomes, failureCosts, baseChance} = preview;
   const success = chance === 100 || roll() < chance / 100;
   let item = null;
   if (success) {
@@ -101,21 +100,22 @@ export function craftEquipment(player, recipeId, {
   if (usingBooster) consumed[booster.id] = 1;
   for (const [id, amount] of Object.entries(consumed)) equipment.materials[id] -= amount;
 
-  const markKey = `${mode}:${blueprint.id}`;
-  const markCounts = equipment.forgeMarks ??= {};
   if (success) {
-    if (sourceItem) equipment.inventory.splice(equipment.inventory.indexOf(sourceItem.id), 1, item.id);
-    else equipment.inventory.push(item.id);
+    if (sourceItem) {
+      equipment.inventory.splice(equipment.inventory.indexOf(sourceItem.id), 1, item.id);
+      const level = getEnhancementLevel(equipment, sourceItem.id);
+      if (level) {
+        equipment.enhancements[item.id] = level;
+        delete equipment.enhancements[sourceItem.id];
+      }
+    } else equipment.inventory.push(item.id);
     const replacedEquipped = Boolean(sourceItem && equipment.equipped[item.slot] === sourceItem.id);
     if (replacedEquipped) {
       equipment.equipped[item.slot] = item.id;
-      player.stats = collectEquipmentStats(player.tier, equipment.equipped);
+      player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
     }
-    delete markCounts[markKey];
     return {status:'success', chance, consumed, nextChance:null, item, replacedEquipped};
   }
 
-  markCounts[markKey] = marks + 1;
-  const nextChance = Math.min(100, baseChance + markCounts[markKey] * markBonusPerFailure);
-  return {status:'failure', chance, consumed, nextChance};
+  return {status:'failure', chance, consumed, nextChance:baseChance};
 }

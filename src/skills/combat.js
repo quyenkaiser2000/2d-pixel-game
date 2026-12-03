@@ -134,13 +134,18 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function attackInput() {
-    if (!canAct()) return;
+    if (!canAct()) return false;
     if (dash.active) {
-      if (dash.attacks.length<techniques.length-dash.resumeIndex) dash.attacks.push(directedInput());
+      if (dash.attacks.length>=techniques.length-dash.resumeIndex) return false;
+      dash.attacks.push(directedInput());
     } else if (fight.index===-1) {
       beginAttack(dash.resumeUntil>0?dash.resumeIndex:0);
       dash.resumeUntil=0;
-    } else if (fight.queued.length<techniques.length-1-fight.index) fight.queued.push(directedInput());
+    } else {
+      if (fight.queued.length>=techniques.length-1-fight.index) return false;
+      fight.queued.push(directedInput());
+    }
+    return true;
   }
 
   function landStrike(technique) {

@@ -1,18 +1,25 @@
 import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { bindEquipmentPanel } from './equipment-panel.js';
+import { bindEnhancementPanel } from './enhancement-panel.js';
 import { bindForgePanel } from './forge-panel.js';
-import { formatMeterValue, formatNumber, setText } from './hud.js';
+import { displayedStamina, formatMeterValue, formatNumber, setText } from './hud.js';
+import { bindSkillsPanel } from './skills-panel.js';
 
-const pageNames = {character: 'Nhân vật', equipment: 'Trang bị', forge: 'Rèn đồ', cultivation: 'Tu vi'};
+const pageNames = {
+  character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
+  skills: 'Kỹ năng', cultivation: 'Tu vi'
+};
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
-export function bindFeatureDialog(dialog, equipmentActions) {
+export function bindFeatureDialog(dialog, actions) {
   const title = dialog.querySelector('#feature-heading');
   const icon = dialog.querySelector('#feature-icon');
   const views = Array.from(dialog.querySelectorAll('[data-hud-panel]'));
   const meter = dialog.querySelector('#sheet-cultivation-progress');
-  const showEquipment = bindEquipmentPanel(dialog.querySelector('[data-hud-panel="equipment"]'), equipmentActions);
-  const showForge = bindForgePanel(dialog.querySelector('[data-hud-panel="forge"]'), equipmentActions);
+  const showEquipment = bindEquipmentPanel(dialog.querySelector('[data-hud-panel="equipment"]'), actions);
+  const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
+  const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
+  const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
 
   return function showFeature(page, hero, combatPower) {
     const {hp, qi, stamina, player} = hero;
@@ -21,7 +28,7 @@ export function bindFeatureDialog(dialog, equipmentActions) {
     const values = {
       name, realm:tier.label, path:player.cultivationPath, power:formatNumber(combatPower),
       health:formatMeterValue(hp, maxHp), qi:formatMeterValue(qi, maxQi),
-      stamina:formatMeterValue(Math.floor(stamina), maxStamina),
+      stamina:formatMeterValue(displayedStamina(stamina, maxStamina), maxStamina),
       attack:formatNumber(attack), defense:formatNumber(defense), comboDamage:formatNumber(calculateSwordComboDamage(stats)),
       damageReduction:`Giảm ${percent.format(calculateDamageReduction(defense))}`,
       cultivation:percent.format(cultivation.progress), breakthroughs:String(cultivation.breakthroughCount)
@@ -37,7 +44,9 @@ export function bindFeatureDialog(dialog, equipmentActions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
-    if (page === 'forge') showForge(hero);
+    if (page === 'craft') showCraft(hero);
+    if (page === 'enhancement') showEnhancement(hero);
+    if (page === 'skills') showSkills(hero);
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);
   };

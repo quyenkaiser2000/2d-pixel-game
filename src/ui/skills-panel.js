@@ -1,0 +1,338 @@
+import { calculateHitDamage } from '../skills/combat-stats.js';
+import { skillSlotCount } from '../skills/skill-book.js';
+import { formatNumber, setText } from './hud.js';
+import { bindSkillDrag } from './skill-drag.js';
+
+const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
+
+function icon() {
+  const element = document.createElement('span');
+  element.className = 'skills-art';
+  element.setAttribute('aria-hidden', 'true');
+  return element;
+}
+
+function skillKind(skill) {
+  return skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
+}
+
+function skillState(entry) {
+  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
+  if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
+  if (entry.slot) return `Ô ${entry.slot}`;
+  return 'Đã học';
+}
+
+function canMoveSkill(entry) {
+  return Boolean(entry?.learned && entry.skill.kind === 'active' && !entry.skill.fixedSlot);
+}
+
+function damageRow(stage, damage) {
+  const row = document.createElement('tr');
+  const stageInfo = document.createElement('th');
+  const name = document.createElement('span');
+  const multiplier = document.createElement('td');
+  const value = document.createElement('td');
+  stageInfo.scope = 'row';
+  name.setAttribute('data-skill-stage-name', '');
+  name.textContent = stage.name;
+  stageInfo.append(name);
+  if (stage.description) {
+    const description = document.createElement('small');
+    description.className = 'skills-stage-description';
+    description.textContent = stage.description;
+    stageInfo.append(description);
+  }
+  multiplier.setAttribute('data-skill-stage-multiplier', '');
+  multiplier.textContent = `×${formatNumber(stage.damageMultiplier)}`;
+  value.setAttribute('data-skill-stage-damage', '');
+  value.textContent = formatNumber(damage);
+  row.append(stageInfo, multiplier, value);
+  return row;
+}
+
+export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
+  panel.classList.add('skills-panel');
+  panel.innerHTML = `
+    <div class="skills-layout">
+      <section class="skills-library skills-frame" aria-labelledby="skills-library-heading">
+        <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
+        <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
+      </section>
+      <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
+        <div class="skills-bar-heading">
+          <h3 id="skills-bar-heading">Thanh kỹ năng</h3>
+          <p data-skills-status role="status"></p>
+        </div>
+        <ol class="skills-hotbar">
+          ${slots.map(slot => `
+            <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
+          `).join('')}
+        </ol>
+      </section>
+      <div class="skills-stage skills-frame">
+        <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
+        <div class="skills-stage-caption">
+          <h3 data-skills-name></h3>
+          <p data-skills-kind></p>
+        </div>
+      </div>
+      <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
+        <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
+        <p class="skills-description" data-skills-description></p>
+        <dl class="skills-meta">
+          <div class="skills-keys" data-skills-keys-row>
+            <dt>Thi triển</dt>
+            <dd><span data-skills-keys></span><span class="skills-touch-keys"></span></dd>
+          </div>
+          <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
+          <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
+        </dl>
+        <div class="skills-damage" data-skills-damage hidden>
+          <table class="skills-combo" aria-describedby="skills-damage-note">
+            <thead><tr><th scope="col">Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
+            <tbody data-skill-stages></tbody>
+            <tfoot><tr><th scope="row" colspan="2">Tổng sát thương</th><td data-skills-combo-damage></td></tr></tfoot>
+          </table>
+          <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
+        </div>
+        <p class="skills-note" data-skills-note hidden></p>
+        <div class="skills-edit" data-skills-edit hidden>
+          <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
+          <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
+          <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
+          <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
+        </div>
+      </section>
+    </div>
+  `;
+
+  const find = selector => panel.querySelector(selector);
+  const list = find('.skills-list');
+  const details = find('[data-skills-detail]');
+  const seal = find('[data-skills-seal]');
+  const name = find('[data-skills-name]');
+  const kind = find('[data-skills-kind]');
+  const description = find('[data-skills-description]');
+  const damage = find('[data-skills-damage]');
+  const stages = find('[data-skill-stages]');
+  const comboDamage = find('[data-skills-combo-damage]');
+  const metadata = find('.skills-meta');
+  const keysRow = find('[data-skills-keys-row]');
+  const keys = find('[data-skills-keys]');
+  const touchKeys = find('.skills-touch-keys');
+  const qiCostRow = find('[data-skills-qi-cost-row]');
+  const qiCost = find('[data-skills-qi-cost]');
+  const cooldownRow = find('[data-skills-cooldown-row]');
+  const cooldown = find('[data-skills-cooldown]');
+  const slotButtons = Array.from(panel.querySelectorAll('[data-skill-slot]'));
+  const status = find('[data-skills-status]');
+  const note = find('[data-skills-note]');
+  const edit = find('[data-skills-edit]');
+  const learn = find('[data-skills-action="learn"]');
+  const assign = find('[data-skills-action="assign"]');
+  const cancel = find('[data-skills-action="cancel"]');
+  const remove = find('[data-skills-action="remove"]');
+
+  let player;
+  let selectedId;
+  let assigning = false;
+  let selected;
+  let entries = [];
+
+  function render() {
+    entries = player.skillBook.entries(player.tier);
+    selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
+    selectedId = selected?.skill.id;
+    const {skill, learned, slot, canLearn} = selected ?? {};
+    const editable = canMoveSkill(selected);
+    if (!editable) assigning = false;
+
+    list.replaceChildren(...entries.map(entry => {
+      const {skill: listed, learned} = entry;
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      const art = icon();
+      const label = document.createElement('strong');
+      const state = document.createElement('span');
+      const draggable = !assigning && canMoveSkill(entry);
+      button.type = 'button';
+      button.dataset.skillEntry = listed.id;
+      button.dataset.learned = String(learned);
+      button.dataset.skillDraggable = String(draggable);
+      button.setAttribute('aria-pressed', String(listed.id === selectedId));
+      art.dataset.skillIcon = listed.icon ?? '';
+      label.textContent = listed.name;
+      state.className = 'skills-entry-state';
+      state.textContent = skillState(entry);
+      button.append(art, label, state);
+      if (draggable) {
+        const handle = document.createElement('span');
+        handle.className = 'skill-drag-handle';
+        handle.setAttribute('data-skill-drag-handle', '');
+        handle.setAttribute('aria-hidden', 'true');
+        handle.textContent = '⋮⋮';
+        button.append(handle);
+      }
+      item.append(button);
+      return item;
+    }));
+
+    seal.dataset.skillIcon = skill?.icon ?? '';
+    seal.parentElement.hidden = !skill;
+    setText(name, skill?.name ?? 'Chưa có kỹ năng');
+    kind.hidden = !skill;
+    details.hidden = !skill;
+    if (skill) {
+      setText(kind, skillKind(skill));
+      setText(description, skill.description ?? '');
+      description.hidden = !skill.description;
+      damage.hidden = !skill.damageStages?.length;
+      if (!damage.hidden) {
+        const attack = player.stats?.attack ?? 0;
+        const hitValues = skill.damageStages.map(stage => calculateHitDamage(stage.damageMultiplier, attack, 0));
+        stages.replaceChildren(...skill.damageStages.map((stage, index) => damageRow(stage, hitValues[index])));
+        setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));
+      }
+      keysRow.hidden = !slot;
+      if (slot) {
+        setText(keys, skill.action === 'basic-attack' ? `${slot} · J · Space · Chuột trái` : String(slot));
+        setText(touchKeys, `Chạm ô ${slot}`);
+      }
+      qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
+      cooldownRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.cooldown);
+      metadata.hidden = keysRow.hidden && qiCostRow.hidden && cooldownRow.hidden;
+      if (!qiCostRow.hidden) setText(qiCost, formatNumber(skill.qiCost));
+      if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
+      note.hidden = learned || canLearn;
+      if (!note.hidden) setText(note, 'Chưa đủ điều kiện học');
+      learn.hidden = learned || !canLearn;
+      assign.hidden = !editable || assigning;
+      cancel.hidden = !assigning;
+      remove.hidden = !editable || !slot || assigning;
+      edit.hidden = learn.hidden && assign.hidden && cancel.hidden && remove.hidden;
+      setText(assign, slot ? 'Đổi vị trí' : 'Gán vào thanh');
+    }
+
+    for (const [index, button] of slotButtons.entries()) {
+      const number = slots[index];
+      const equipped = player.skillBook.skillAt(number);
+      const isFixed = equipped?.fixedSlot === number;
+      const available = assigning && player.skillBook.canAssignSlot(number) && number !== slot;
+      const label = equipped ? equipped.name : 'Trống';
+      button.dataset.slotState = isFixed ? 'fixed' : equipped ? 'filled' : 'empty';
+      button.dataset.assignable = String(available);
+      button.dataset.skillDraggable = String(!assigning && equipped?.kind === 'active' && !isFixed);
+      button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
+      button.disabled = assigning ? !available : !equipped;
+      button.setAttribute('aria-pressed', String(Boolean(equipped && equipped.id === selectedId)));
+      button.setAttribute('aria-label', `Ô ${number}, ${label}${isFixed ? ', cố định' : ''}`);
+      const action = slot ? 'Đổi chỗ với' : 'Thay';
+      button.title = available && equipped ? `${action} ${equipped.name} ở ô ${number}` : `Ô ${number} · ${label}`;
+    }
+  }
+
+  function select(id, focusList = false) {
+    selectedId = id;
+    assigning = false;
+    setText(status, '');
+    render();
+    if (focusList) list.querySelector('[aria-pressed="true"]')?.focus();
+  }
+
+  function cancelAssignment() {
+    assigning = false;
+    setText(status, '');
+    render();
+    assign.focus();
+  }
+
+  function placeSkill(id, slot) {
+    if (!assignSkill(slot, id)) {
+      setText(status, `Không thể gán vào ô ${slot}`);
+      return false;
+    }
+    const entry = entries.find(({skill}) => skill.id === id);
+    selectedId = id;
+    assigning = false;
+    setText(status, `Đã gán ${entry.skill.name} vào ô ${slot}`);
+    render();
+    slotButtons[slot - 1].focus({preventScroll:true});
+    return true;
+  }
+
+  function getSource(button) {
+    const skillId = button.dataset.skillEntry ?? player.skillBook.skillAt(Number(button.dataset.skillSlot))?.id;
+    const entry = entries.find(({skill}) => skill.id === skillId);
+    if (!canMoveSkill(entry)) return null;
+    const {id, icon, name} = entry.skill;
+    return {id, icon, name};
+  }
+
+  function canDrop(source, slot) {
+    const entry = entries.find(({skill}) => skill.id === source.id);
+    return !assigning && canMoveSkill(entry) && entry.slot !== slot && player.skillBook.canAssignSlot(slot);
+  }
+
+  bindSkillDrag(panel, {
+    getSource,
+    canDrop,
+    onDrop(source, slot) {
+      if (canDrop(source, slot)) placeSkill(source.id, slot);
+    }
+  });
+
+  list.addEventListener('click', event => {
+    const entry = event.target.closest('[data-skill-entry]');
+    if (entry) select(entry.dataset.skillEntry, true);
+  });
+
+  assign.addEventListener('click', () => {
+    assigning = true;
+    setText(status, `Chọn ô cho ${selected.skill.name}`);
+    render();
+    const available = slotButtons.find(button => button.dataset.assignable === 'true');
+    (available ?? cancel).focus();
+  });
+
+  for (const [index, button] of slotButtons.entries()) {
+    const slot = slots[index];
+    button.addEventListener('click', () => {
+      if (!assigning) {
+        const equipped = player.skillBook.skillAt(slot);
+        if (equipped) select(equipped.id);
+        return;
+      }
+      placeSkill(selectedId, slot);
+    });
+  }
+
+  cancel.addEventListener('click', cancelAssignment);
+  panel.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !assigning) return;
+    event.preventDefault();
+    cancelAssignment();
+  });
+
+  remove.addEventListener('click', () => {
+    if (!assignSkill(selected.slot, null)) return;
+    setText(status, `Đã gỡ ${selected.skill.name} khỏi thanh`);
+    render();
+    assign.focus();
+  });
+
+  learn.addEventListener('click', () => {
+    if (!learnSkill(selectedId)) return;
+    setText(status, `Đã học ${selected.skill.name}`);
+    render();
+    const next = assign.hidden ? list.querySelector('[aria-pressed="true"]') : assign;
+    next?.focus();
+  });
+
+  return function showSkills(hero) {
+    player = hero.player;
+    assigning = false;
+    setText(status, '');
+    render();
+  };
+}

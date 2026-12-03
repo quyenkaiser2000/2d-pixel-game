@@ -13,6 +13,10 @@ export function formatMeterValue(value, max) {
   return `${formatNumber(value)} / ${formatNumber(max)}`;
 }
 
+export function displayedStamina(value, max) {
+  return value >= max ? max : Math.floor(value);
+}
+
 export function bindMeter(meter, valueLabel) {
   return (value, max) => {
     if (meter.max !== max) meter.max = max;

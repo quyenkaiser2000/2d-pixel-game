@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { getSpiritStones } from '../src/characters/currency.js';
 import { recordCultivationBreakthrough } from '../src/characters/cultivation.js';
 import { cultivationTiers } from '../src/characters/cultivation-tiers.js';
 import { createSwordsman } from '../src/characters/swordsman.js';
-import { createPlayer } from '../src/characters/player.js';
+import { applyEquipment, createPlayer } from '../src/characters/player.js';
 import { createSnowWolf } from '../src/npcs/snow-wolf.js';
 import { createCombat } from '../src/skills/combat.js';
-import { calculateCombatPower, calculateSwordComboDamage } from '../src/skills/combat-stats.js';
+import {
+  calculateCombatPower, calculateDamageReduction, calculateHitDamage, calculateSwordComboDamage
+} from '../src/skills/combat-stats.js';
 
 function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5) {
   const axes = {x: 0, y: 0};
@@ -84,13 +87,13 @@ test('Lệnh lướt trong lúc chém chỉ trừ thể lực khi bắt đầu l
   assert.equal(hero.stamina, hero.player.stats.maxStamina - 20);
 });
 
-test('Kiếm Khí trừ 18, 24 và 32 máu của Tuyết Lang rồi hạ quái ở đòn thứ tư', () => {
+test('Kiếm Khí trừ 16, 21 và 28 máu của Tuyết Lang rồi hạ quái ở đòn thứ tư', () => {
   const {combat, enemy, hero, advanceFrames} = prepareCombat([69, 292]);
-  assert.equal(enemy.wolf.hp, 85);
+  assert.equal(enemy.wolf.hp, 78);
   enemy.toggleTarget();
   for (let strike = 0; strike < 3; strike++) combat.attack();
 
-  for (const [index, remainingHp] of [67, 43, 11].entries()) {
+  for (const [index, remainingHp] of [62, 41, 13].entries()) {
     for (let frame = 0; frame < 30 && combat.fight.hits <= index; frame++) advanceFrames(1);
     assert.equal(combat.fight.hits, index + 1);
     assert.equal(enemy.wolf.hp, remainingHp);
@@ -104,14 +107,19 @@ test('Kiếm Khí trừ 18, 24 và 32 máu của Tuyết Lang rồi hạ quái �
   assert.equal(enemy.encounter.outcome, 'won');
   const {equipment} = hero.player;
   assert.deepEqual(equipment.inventory, []);
-  const expected = {fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0, 'cuc-linh-tuy':0};
+  const expected = {
+    fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0,
+    'cuc-linh-tuy':0, 'linh-thiet':2, 'phu-ho-ren':0
+  };
   assert.deepEqual(equipment.materials, expected);
+  assert.equal(getSpiritStones(hero.player), 12);
   combat.attack();
   advanceFrames(20);
   assert.deepEqual(equipment.materials, expected);
+  assert.equal(getSpiritStones(hero.player), 12);
 });
 
-test('Tuyết Lang chỉ gieo và cấp Cực Linh Tủy một lần khi bị hạ', () => {
+test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị hạ', () => {
   let rolls = 0;
   const {combat, enemy, hero, advanceFrames} = prepareCombat([69, 292], cultivationTiers[6], () => {
     rolls++;
@@ -121,12 +129,14 @@ test('Tuyết Lang chỉ gieo và cấp Cực Linh Tủy một lần khi bị h�
   combat.attack();
   advanceFrames(30);
   assert.equal(enemy.wolf.hp, 0);
-  assert.equal(rolls, 1);
+  assert.equal(rolls, 2);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
+  assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
   combat.attack();
   advanceFrames(30);
-  assert.equal(rolls, 1);
+  assert.equal(rolls, 2);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
+  assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
 });
 
 test('Tuyết Lang cần ba đòn ở tầng 3, hai ở tầng 4 và một ở tầng 7', () => {
@@ -141,19 +151,25 @@ test('Tuyết Lang cần ba đòn ở tầng 3, hai ở tầng 4 và một ở t
   }
 });
 
-test('Tấn công tăng cả sát thương thực tế và chiến lực trên HUD', () => {
-  const {combat, hero, enemy, heroHUD, advanceFrames} = prepareCombat([69, 292]);
-  hero.player.stats.attack = 110;
-  enemy.toggleTarget();
-  combat.attack();
-  advanceFrames(4);
-  combat.updateHUD();
-  assert.equal(enemy.wolf.hp, 65);
-  assert.equal(heroHUD.combatPower, 105);
+test('Tấn công từ trang bị và cường hóa tăng sát thương thực tế lẫn chiến lực trên HUD', () => {
+  const sword = 'hoang-ha-weapon';
+  for (const [level, attack, wolfHp, power] of [[0, 12, 59, 111], [10, 14.32, 55, 124]]) {
+    const {combat, hero, enemy, heroHUD, advanceFrames} = prepareCombat([69, 292]);
+    hero.player.equipment.inventory.push(sword);
+    hero.player.equipment.enhancements[sword] = level;
+    assert.equal(applyEquipment(hero, 'weapon', sword), true);
+    assert.equal(hero.player.stats.attack, attack);
+    enemy.toggleTarget();
+    combat.attack();
+    advanceFrames(4);
+    combat.updateHUD();
+    assert.equal(enemy.wolf.hp, wolfHp);
+    assert.equal(heroHUD.combatPower, power);
+  }
 });
 
 test('Cú vồ Tuyết Lang chịu ảnh hưởng của phòng ngự và có thể lướt né', () => {
-  const playPounce = (shouldDash, defense = 0) => {
+  const playPounce = (shouldDash, defense = 3) => {
     const {combat, hero, enemy, axes, heroHUD, advanceEncounterFrame} = prepareCombat([202, 292]);
     combat.updateHUD();
     assert.deepEqual(heroHUD, {hp: 100, stamina: 100, combatPower: 100});
@@ -178,7 +194,26 @@ test('Cú vồ Tuyết Lang chịu ảnh hưởng của phòng ngự và có th�
 
   assert.deepEqual(playPounce(false), {hp: 78, stamina: 100, combatPower: 100});
   assert.deepEqual(playPounce(true), {hp: 100, stamina: 80, combatPower: 100});
-  assert.deepEqual(playPounce(false, 25), {hp: 82, stamina: 100, combatPower: 109});
+  assert.deepEqual(playPounce(false, 40), {hp: 88, stamina: 100, combatPower: 130});
+});
+
+test('Tuyết Lang cắn khi áp sát và gây ít sát thương hơn cú vồ', () => {
+  const {enemy, hero, advanceEncounterFrame} = prepareCombat([150, 292]);
+  advanceEncounterFrame();
+  assert.equal(enemy.wolf.state, 'biteWindup');
+  for (let frame = 0; frame < 10 && enemy.wolf.state === 'biteWindup'; frame++) advanceEncounterFrame();
+  assert.equal(enemy.wolf.state, 'bite');
+  assert.equal(hero.hp, 88);
+});
+
+test('Phòng ngự giảm sát thương theo tỷ lệ và đòn trúng gây ít nhất 1 sát thương', () => {
+  const reductionAt40 = calculateDamageReduction(40);
+  const reductionAt80 = calculateDamageReduction(80);
+  assert.equal(reductionAt40, .5);
+  assert.ok(reductionAt80 - reductionAt40 < reductionAt40);
+  assert.equal(calculateHitDamage(1, 10, 40), 5);
+  assert.equal(calculateHitDamage(1, 1, 80), 1);
+  assert.equal(calculateHitDamage(1, 0, 40), 0);
 });
 
 test('Chiến lực tính theo sát thương combo, sức chịu đòn và số lượt lướt', () => {
@@ -186,7 +221,7 @@ test('Chiến lực tính theo sát thương combo, sức chịu đòn và số 
   assert.equal(calculateSwordComboDamage(stats), 74);
   assert.equal(calculateCombatPower(stats), 100);
 
-  const stronger = {...stats, attack:110};
+  const stronger = {...stats, attack:11};
   assert.equal(calculateSwordComboDamage(stronger), 81);
   assert.equal(calculateCombatPower(stronger), 105);
   assert.equal(calculateCombatPower({...stats, maxHp:120}), 107);

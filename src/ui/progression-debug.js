@@ -1,10 +1,11 @@
 import { equipmentItems, refinementMaterialId } from '../characters/equipment.js';
 import { calculateSwordComboDamage } from '../skills/combat-stats.js';
-import { formatMeterValue, formatNumber } from './hud.js';
+import { displayedStamina, formatMeterValue, formatNumber } from './hud.js';
 
 export function bindProgressionDebug({
   adminButton, tiers, openDialog, getHero, getCombatPower, selectTier, setProgress, grantPill, grantMaterials, grantEquipment,
-  attemptAdvance, refill, forgeBoosters, grantForgeBooster, grantRefinementMaterial, setForgeTestRoll, getForgeTestRoll
+  attemptAdvance, refill, forgeBoosters, grantForgeBooster, grantRefinementMaterial, grantEnhancementMaterials,
+  setForgeTestRoll, getForgeTestRoll
 }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'progression-debug-dialog';
@@ -50,8 +51,8 @@ export function bindProgressionDebug({
       <button id="debug-grant-materials" type="button">Thêm nguyên liệu</button>
     </div>
     <section class="debug-forge" aria-labelledby="debug-forge-heading">
-      <h3 id="debug-forge-heading">Thử rèn trang bị</h3>
-      <label for="debug-forge-booster">Vật phẩm trợ rèn</label>
+      <h3 id="debug-forge-heading">Thử Chế tạo và Rèn đồ</h3>
+      <label for="debug-forge-booster">Vật phẩm trợ chế tạo</label>
       <select id="debug-forge-booster"></select>
       <div class="debug-actions debug-forge-stock">
         <span>Đang có <output id="debug-forge-booster-count" for="debug-forge-booster"></output></span>
@@ -61,13 +62,16 @@ export function bindProgressionDebug({
         <span>Cực Linh Tủy <output id="debug-refinement-count"></output></span>
         <button id="debug-grant-refinement-material" type="button">Thêm 1 Cực Linh Tủy</button>
       </div>
-      <label for="debug-forge-roll">Kết quả thử rèn</label>
+      <div class="debug-actions">
+        <button id="debug-grant-enhancement-materials" type="button">Thêm nguyên liệu cường hóa</button>
+      </div>
+      <label for="debug-forge-roll">Kết quả thử tại lò</label>
       <select id="debug-forge-roll" aria-describedby="debug-forge-roll-hint">
         <option value="natural">Theo tỷ lệ hiển thị</option>
         <option value="success">Thành công một lần</option>
         <option value="failure">Thất bại một lần</option>
       </select>
-      <p id="debug-forge-roll-hint">Áp dụng một lần khi tỷ lệ rèn dưới 100%.</p>
+      <p id="debug-forge-roll-hint">Áp dụng một lần khi chế tạo hoặc cường hóa có tỷ lệ dưới 100%.</p>
     </section>
     <div class="debug-grant-equipment">
       <label for="debug-equipment">Trang bị thử nghiệm</label>
@@ -110,7 +114,7 @@ export function bindProgressionDebug({
       power: formatNumber(getCombatPower(stats)),
       hp: formatMeterValue(hero.hp, stats.maxHp),
       qi: formatMeterValue(hero.qi, stats.maxQi),
-      stamina: formatMeterValue(Math.floor(hero.stamina), stats.maxStamina),
+      stamina: formatMeterValue(displayedStamina(hero.stamina, stats.maxStamina), stats.maxStamina),
       attack: formatNumber(stats.attack),
       defense: formatNumber(stats.defense),
       comboDamage: formatNumber(calculateSwordComboDamage(stats))
@@ -170,7 +174,12 @@ export function bindProgressionDebug({
   });
   dialog.querySelector('#debug-grant-materials').addEventListener('click', () => {
     grantMaterials();
-    feedback.textContent = 'Đã thêm 30 đơn vị mỗi loại nguyên liệu rèn thử nghiệm.';
+    feedback.textContent = 'Đã thêm 30 đơn vị mỗi loại nguyên liệu chế tạo thử nghiệm.';
+  });
+  dialog.querySelector('#debug-grant-enhancement-materials').addEventListener('click', () => {
+    if (!getHero()) return;
+    grantEnhancementMaterials();
+    feedback.textContent = 'Đã thêm 500 Linh Thạch, 30 Hàn tinh, 30 Linh Thiết và 5 Phù Hộ Rèn.';
   });
   forgeBoosterInput.addEventListener('change', () => renderForgeBooster());
   dialog.querySelector('#debug-grant-forge-booster').addEventListener('click', () => {
@@ -179,7 +188,7 @@ export function bindProgressionDebug({
     if (!hero || !booster) return;
     grantForgeBooster(booster.id);
     renderForgeBooster(hero);
-    feedback.textContent = `Đã thêm 1 ${booster.label} để thử rèn.`;
+    feedback.textContent = `Đã thêm 1 ${booster.label} để thử chế tạo.`;
   });
   dialog.querySelector('#debug-grant-refinement-material').addEventListener('click', () => {
     const hero = getHero();
@@ -191,8 +200,8 @@ export function bindProgressionDebug({
   forgeRoll.addEventListener('change', () => {
     setForgeTestRoll(forgeRoll.value);
     feedback.textContent = forgeRoll.value === 'natural'
-      ? 'Lò rèn dùng tỷ lệ hiển thị.'
-      : 'Đã đặt kết quả cho lần rèn tiếp theo có tỷ lệ dưới 100%.';
+      ? 'Dùng tỷ lệ hiển thị.'
+      : 'Đã đặt kết quả cho lần thử tiếp theo có tỷ lệ dưới 100%.';
   });
   function grantSelectedEquipment(fullSet) {
     const selected = equipmentItems.find(item => item.id === equipmentInput.value);

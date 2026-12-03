@@ -1,3 +1,5 @@
+import { roundEquipmentStat, scaleEnhancedStats } from './equipment-growth.js';
+
 export const equipmentSlots = Object.freeze([
   {id:'weapon', label:'Vũ khí'},
   {id:'armor', label:'Pháp y'},
@@ -25,6 +27,9 @@ const gradeIndexById = new Map(grades.map(({id}, index) => [id, index]));
 export const equipmentLadder = Object.freeze(ranks.map(rank => Object.freeze({...rank, grades})));
 export const refinementMaterialId = 'cuc-linh-tuy';
 export const refinementDropChance = .005;
+export const enhancementMetalId = 'linh-thiet';
+export const enhancementProtectionId = 'phu-ho-ren';
+export const enhancementProtectionDropChance = .12;
 const formatDropChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
 export const equipmentMaterials = Object.freeze([
@@ -34,39 +39,41 @@ export const equipmentMaterials = Object.freeze([
   {id:'thorn', label:'Gai Phong Nha', source:'Phong Nha Trư', available:false},
   {id:'scale', label:'Vảy Hàn Tinh', source:'Hàn Tinh Tích', available:false},
   {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu', available:false},
-  {id:refinementMaterialId, label:'Cực Linh Tủy', source:`Tuyết Lang · ${formatDropChance.format(refinementDropChance)}`, available:true}
+  {id:refinementMaterialId, label:'Cực Linh Tủy', source:`Tuyết Lang · ${formatDropChance.format(refinementDropChance)}`, available:true},
+  {id:enhancementMetalId, label:'Linh Thiết', source:'Tuyết Lang', available:true},
+  {id:enhancementProtectionId, label:'Phù Hộ Rèn', source:`Tuyết Lang · ${formatDropChance.format(enhancementProtectionDropChance)}`, available:true}
 ].map(Object.freeze));
 
 export const equipmentMaterialDrops = Object.freeze({
-  'tuyet-lang':Object.freeze({fang:2, hide:2, frost:1}),
+  'tuyet-lang':Object.freeze({fang:2, hide:2, frost:1, [enhancementMetalId]:2}),
   'phong-nha-tru':Object.freeze({thorn:1}),
   'han-tinh-tich':Object.freeze({scale:1}),
   'nguyet-anh-chu':Object.freeze({moon:1})
 });
 
 const hoangSets = [
-  {id:'tung-moc', name:'Tùng Mộc', bonuses:[{maxHp:6}, {defense:3}, {attack:4}], stats:{
-    weapon:{attack:8}, armor:{maxHp:8, defense:2}, bracers:{defense:3},
-    boots:{maxStamina:20}, ring:{attack:4}, pendant:{maxHp:4, maxQi:6}
+  {id:'tung-moc', name:'Tùng Mộc', bonuses:[{maxHp:6}, {defense:3}, {attack:1}], stats:{
+    weapon:{attack:2}, armor:{maxHp:8, defense:2}, bracers:{defense:3},
+    boots:{maxStamina:20}, ring:{attack:1}, pendant:{maxHp:4, maxQi:6}
   }},
-  {id:'thanh-phong', name:'Thanh Phong', material:'thorn', bonuses:[{maxStamina:10}, {attack:12}, {maxStamina:10}], stats:{
-    weapon:{attack:23}, armor:{maxHp:20, defense:3}, bracers:{defense:5},
-    boots:{maxStamina:20}, ring:{attack:11}, pendant:{maxHp:10, maxQi:12}
+  {id:'thanh-phong', name:'Thanh Phong', material:'thorn', bonuses:[{maxStamina:10}, {attack:3}, {maxStamina:10}], stats:{
+    weapon:{attack:5}, armor:{maxHp:20, defense:3}, bracers:{defense:5},
+    boots:{maxStamina:20}, ring:{attack:2}, pendant:{maxHp:10, maxQi:12}
   }},
-  {id:'han-suong', name:'Hàn Sương', material:'scale', bonuses:[{maxHp:16}, {defense:6}, {attack:24}], stats:{
-    weapon:{attack:57}, armor:{maxHp:50, defense:5}, bracers:{defense:7},
-    boots:{maxStamina:25}, ring:{attack:26}, pendant:{maxHp:24, maxQi:24}
+  {id:'han-suong', name:'Hàn Sương', material:'scale', bonuses:[{maxHp:16}, {defense:6}, {attack:5}], stats:{
+    weapon:{attack:10}, armor:{maxHp:50, defense:5}, bracers:{defense:7},
+    boots:{maxStamina:25}, ring:{attack:4}, pendant:{maxHp:24, maxQi:24}
   }},
-  {id:'nguyet-hoa', name:'Nguyệt Hoa', material:'moon', bonuses:[{attack:35}, {maxHp:50}, {defense:5}], stats:{
-    weapon:{attack:150}, armor:{maxHp:135, defense:7}, bracers:{defense:10},
-    boots:{maxStamina:30}, ring:{attack:70}, pendant:{maxHp:70, maxQi:45}
+  {id:'nguyet-hoa', name:'Nguyệt Hoa', material:'moon', bonuses:[{attack:9}, {maxHp:50}, {defense:5}], stats:{
+    weapon:{attack:22}, armor:{maxHp:135, defense:7}, bracers:{defense:10},
+    boots:{maxStamina:30}, ring:{attack:9}, pendant:{maxHp:70, maxQi:45}
   }}
 ];
 
 function scaleStats(stats, grade, nativeGrade) {
   const ratio = grade.factor / nativeGrade.factor;
   return Object.freeze(Object.fromEntries(Object.entries(stats).map(([id, value]) =>
-    [id, Math.max(1, Math.round(value * ratio))])));
+    [id, roundEquipmentStat(value * ratio)])));
 }
 
 const setsById = new Map(hoangSets.map(({id, name, bonuses}, nativeIndex) => {
@@ -139,9 +146,18 @@ export function getEquipmentSet(id) {
 
 export function createEquipment() {
   return {
-    inventory:[], equipped:{}, forgeMarks:{},
+    inventory:[], equipped:{}, enhancements:{},
     materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))
   };
+}
+
+export function getEnhancementLevel(equipment, itemId) {
+  const level = equipment.enhancements?.[itemId];
+  return Number.isInteger(level) && level > 0 ? level : 0;
+}
+
+export function getEnhancedItemStats(equipment, item, level = getEnhancementLevel(equipment, item.id)) {
+  return scaleEnhancedStats(item.stats, level);
 }
 
 function wornItems(equipped) {
@@ -172,13 +188,16 @@ export function collectEquipmentSets(equipped) {
   return activeSetBonuses(wornItems(equipped));
 }
 
-export function collectEquipmentStats(tier, equipped) {
+export function collectEquipmentStats(tier, equipped, enhancements) {
   const stats = {...tier.stats};
   const items = wornItems(equipped);
-  const bonuses = items.map(item => item.stats);
+  const enhancementState = {enhancements};
+  const bonuses = items.map(item => getEnhancedItemStats(enhancementState, item));
   for (const entry of activeSetBonuses(items)) bonuses.push(...entry.bonuses.map(bonus => bonus.stats));
   for (const bonus of bonuses) {
-    for (const [stat, amount] of Object.entries(bonus)) stats[stat] += amount;
+    for (const [stat, amount] of Object.entries(bonus)) {
+      stats[stat] = roundEquipmentStat(stats[stat] + amount);
+    }
   }
   return stats;
 }
@@ -196,5 +215,5 @@ export function previewEquipment(player, slot, itemId) {
     if (item?.slot !== slot || !equipment.inventory.includes(itemId)) return null;
     equipped[slot] = itemId;
   }
-  return {equipped, stats:collectEquipmentStats(tier, equipped)};
+  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements)};
 }

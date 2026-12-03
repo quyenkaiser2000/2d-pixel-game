@@ -5,16 +5,20 @@ import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
-import { equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
+import { grantSpiritStones } from './characters/currency.js';
+import { enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters } from './characters/equipment-crafting.js';
-import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer } from './characters/player.js';
+import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
+import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
+import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
-import { bindCultivationHud, bindMeter, bindTargetHud, formatNumber, setText } from './ui/hud.js';
+import { bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
+import { bindSkillHotbar } from './ui/skill-hotbar.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -38,8 +42,31 @@ const mapDialog = document.querySelector('#map-dialog');
 const mapZone = document.querySelector('#map-zone-title');
 const featureDialog = document.querySelector('#feature-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
+const skillBar = document.querySelector('.hud-hotbar');
+const skillCasting = createSkillCasting();
+const showSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
 const minimap = createMinimap(document.querySelector('#minimap-view'), document.querySelector('#map-overview'));
 let forgeTestRoll = 'natural';
+
+function skillSaveKey(character) {
+  return `luyen-kiem:skills:v1:${character.id}`;
+}
+
+function readSkills(character) {
+  try {
+    return JSON.parse(localStorage.getItem(skillSaveKey(character)));
+  } catch {
+    return null;
+  }
+}
+
+function saveSkills(player) {
+  try {
+    localStorage.setItem(skillSaveKey(player), JSON.stringify(player.skillProgress));
+  } catch {
+    // Keep the live book usable if an embedded preview blocks storage.
+  }
+}
 
 function rollForge() {
   const mode = forgeTestRoll;
@@ -63,11 +90,32 @@ const showFeature = bindFeatureDialog(featureDialog, {
       refreshHeroHud();
     }
     return result;
+  },
+  enhanceEquipment(itemId, options) {
+    if (!game || pendingMap || !liveHero) return null;
+    const result = enhancePlayerEquipment(player, itemId, {...options, roll:rollForge});
+    if (result && player.equipment.equipped[result.item.slot] === itemId) {
+      if (result.equippedChanged) clampPlayerResources(liveHero);
+      refreshHeroHud({announceUnchanged:true});
+    }
+    return result;
+  },
+  assignSkill(slot, skillId) {
+    if (!player.skillBook.assign(slot, skillId)) return false;
+    saveSkills(player);
+    showSkillHotbar(liveHero);
+    return true;
+  },
+  learnSkill(skillId) {
+    if (!player.skillBook.learn(skillId, player.tier)) return false;
+    saveSkills(player);
+    showSkillHotbar(liveHero);
+    return true;
   }
 });
 let progressionDebugDialog;
 const isDialogOpen = () => mapDialog.open || featureDialog.open || progressionDebugDialog?.open;
-const player = createPlayer();
+const player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
 
 const locationBox = mapName.closest('.hud-location');
 let quietTimer;
@@ -105,8 +153,11 @@ const showPowerNotice = bindPowerNotice(cultivationPanel, reducedEffects);
 let liveHero;
 let liveCombatPower;
 
-function showHero(hero, combatPower) {
+function showHero(hero, combatPower, noticeOptions) {
   const {name, cultivationPath, tier, stats, cultivation} = hero.player;
+  if (liveHero && liveHero !== hero && liveHero.player === hero.player) {
+    hero.qi = Math.min(liveHero.qi, stats.maxQi);
+  }
   liveHero = hero;
   liveCombatPower = combatPower;
   setText(heroName, name);
@@ -115,9 +166,10 @@ function showHero(hero, combatPower) {
   setText(heroPower, formatNumber(combatPower));
   showHeroHealth(hero.hp, stats.maxHp);
   showHeroQi(hero.qi, stats.maxQi);
-  showHeroStamina(Math.floor(hero.stamina), stats.maxStamina);
+  showHeroStamina(displayedStamina(hero.stamina, stats.maxStamina), stats.maxStamina);
+  showSkillHotbar(hero);
   showCultivation(cultivation);
-  showPowerNotice(combatPower);
+  showPowerNotice(combatPower, noticeOptions);
   minimap.draw(hero, false);
 }
 
@@ -127,7 +179,7 @@ const hud = {
   showTarget,
   dashButton: document.querySelector('#dash'),
   dashCountdown: document.querySelector('#dash-countdown'),
-  strikeButton: document.querySelector('#strike'),
+  skillBar,
   comboCount: document.querySelector('#combo-count'),
   journey: document.querySelector('#journey'),
   journeyZone: document.querySelector('#journey-zone'),
@@ -178,7 +230,10 @@ function resizeMap() {
 
 const input = createInput(view, hud, {
   isBlocked: isDialogOpen,
-  attack: () => { if (!pendingMap) game?.attack(); },
+  useSkill(slot) {
+    if (!game || pendingMap || !liveHero || isDialogOpen()) return;
+    skillCasting.cast(liveHero, slot, skill => skill.action === 'basic-attack' && game.attack());
+  },
   dash: () => { if (!pendingMap) game?.dash(); },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
@@ -202,8 +257,8 @@ const advanceMessages = {
   breakthrough: 'Đã đột phá lên Trúc Cơ tầng 1.'
 };
 
-function refreshHeroHud() {
-  showHero(liveHero, calculateCombatPower(player.stats));
+function refreshHeroHud(noticeOptions) {
+  showHero(liveHero, calculateCombatPower(player.stats), noticeOptions);
 }
 
 progressionDebugDialog = bindProgressionDebug({
@@ -235,8 +290,12 @@ progressionDebugDialog = bindProgressionDebug({
     player.cultivation.breakthroughPills++;
   },
   grantMaterials() {
-    const materials = equipmentMaterials.filter(({id}) => id !== refinementMaterialId);
+    const materials = equipmentMaterials.filter(({id}) => ![refinementMaterialId, enhancementMetalId, enhancementProtectionId].includes(id));
     addCraftMaterials(player.equipment, Object.fromEntries(materials.map(({id}) => [id, 30])));
+  },
+  grantEnhancementMaterials() {
+    addCraftMaterials(player.equipment, {frost:30, [enhancementMetalId]:30, [enhancementProtectionId]:5});
+    grantSpiritStones(player, 500);
   },
   grantRefinementMaterial() {
     addCraftMaterials(player.equipment, {[refinementMaterialId]:1});

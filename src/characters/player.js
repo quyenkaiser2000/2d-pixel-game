@@ -1,18 +1,26 @@
 import { cultivationTiers } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
+import { createSkillBook } from '../skills/skill-book.js';
+import { getSkillCatalog } from '../skills/skill-catalog.js';
 
 export const startingTier = cultivationTiers[0];
+export const startingCharacter = Object.freeze({id:'thanh-van', name:'Thanh Vân', classId:'kiem-tu', cultivationPath:'Kiếm tu'});
 
-export function createPlayer(tier = startingTier) {
+export function createPlayer(tier = startingTier, {character = startingCharacter, savedSkills} = {}) {
   const equipment = createEquipment();
-  return {
-    name: 'Thanh Vân',
-    cultivationPath: 'Kiếm tu',
+  const skillBook = createSkillBook(getSkillCatalog(character.classId), savedSkills);
+  const player = {
+    ...character,
     tier,
-    stats: collectEquipmentStats(tier, equipment.equipped),
+    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements),
     cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0},
+    currency: {linhThach:0},
+    get skillProgress() { return skillBook.snapshot(); },
     equipment
   };
+  // Keep the callable book off the serializable character profile.
+  Object.defineProperty(player, 'skillBook', {value:skillBook});
+  return player;
 }
 
 function applyStats(hero, stats) {
@@ -31,7 +39,8 @@ export function applyPlayerTier(hero, tier) {
   const {player} = hero;
   if (player.tier === tier) return false;
   player.tier = tier;
-  applyStats(hero, collectEquipmentStats(tier, player.equipment.equipped));
+  const {equipped, enhancements} = player.equipment;
+  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements));
   return true;
 }
 

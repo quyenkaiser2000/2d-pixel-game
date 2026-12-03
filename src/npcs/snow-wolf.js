@@ -1,15 +1,19 @@
 import {clamp} from '../engine/pixels.js';
+import {grantSpiritStones} from '../characters/currency.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
 import {addCraftMaterials, rollEquipmentDrops} from '../characters/equipment-crafting.js';
-import {equipmentMaterialDrops, refinementMaterialId} from '../characters/equipment.js';
+import {enhancementMetalId, enhancementProtectionId, equipmentMaterialDrops, refinementMaterialId} from '../characters/equipment.js';
 import {calculateHitDamage} from '../skills/combat-stats.js';
 import {techniques} from '../skills/sword-combo.js';
 
 const lockRange = 270;
 const lockReleaseRange = 330;
-const wolfStats = {maxHp:85, attack:100, defense:0};
+const wolfStats = {maxHp:78, attack:12, defense:5};
+const wolfBiteMultiplier = 1.05;
+const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
-const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang} Nanh, ${wolfMaterials.hide} Da và ${wolfMaterials.frost} Hàn tinh`;
+const wolfSpiritStones = 12;
+const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang} Nanh, ${wolfMaterials.hide} Da và ${wolfMaterials.frost} Hàn tinh · Linh Thiết ×${wolfMaterials[enhancementMetalId]} · Linh Thạch ×${wolfSpiritStones}`;
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
@@ -36,7 +40,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,
     patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
-  const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false};
+  const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false};
   function onWolfBank(x,y) {
     return x<riverX(y)-riverHalfWidth-2;
   }
@@ -71,7 +75,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   function hitWolf(technique,axis) {
     if (!wolfInReach(technique,axis)) return false;
-    const damage=calculateHitDamage(technique.damage,hero.player.stats.attack,wolfStats.defense);
+    const damage=calculateHitDamage(technique.damageMultiplier,hero.player.stats.attack,wolfStats.defense);
     wolf.hp=Math.max(0,wolf.hp-damage);
     wolf.recoil=.19;
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
@@ -84,7 +88,9 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       encounter.outcome='won';
       const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
       addCraftMaterials(hero.player.equipment, loot);
+      grantSpiritStones(hero.player, wolfSpiritStones);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
+      encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);
     }
     return true;
   }
@@ -218,12 +224,12 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     return Math.hypot(x-x0-t*dx,y-y0-t*dy)<=wolfHitRadius;
   }
 
-  function wolfHitsHero(baseDamage,wasDashing) {
+  function wolfHitsHero(damageMultiplier,wasDashing) {
     if (wasDashing || dash.active) {
       encounter.dodged=true;
       return;
     }
-    const damage=calculateHitDamage(baseDamage,wolfStats.attack,hero.player.stats.defense);
+    const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense);
     hero.hp=Math.max(0,hero.hp-damage);
     encounter.hurt=.30;
     if (hero.hp) return;
@@ -247,7 +253,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const distance=Math.hypot(dx,dy);
     if (onWolfBank(target.x,target.y) && forward>=0 && forward<=wolfBiteReach && Math.abs(lateral)<=16
         && wolfPathClear(dx/(distance || 1),dy/(distance || 1),distance)) {
-      wolfHitsHero(12,wasDashing);
+      wolfHitsHero(wolfBiteMultiplier,wasDashing);
     }
   }
 
@@ -261,7 +267,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const target=wolf.target;
     if (target && !wolf.struck && pointOnPounce(0,0,x-previousX,y-previousY,wolf.x-target.x,wolf.y-target.y)) {
       wolf.struck=true;
-      wolfHitsHero(22,wasDashing);
+      wolfHitsHero(wolfPounceMultiplier,wasDashing);
     }
     if (wolf.traveled>=wolf.range) {
       wolf.pounceCooldown=3.3;
@@ -341,7 +347,11 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function updateEncounterHUD() {
     if (encounter.targeted && !canTargetWolf(lockReleaseRange)) encounter.targeted=false;
     let message='Qua cầu phía tây để gặp Tuyết Lang';
-    if (encounter.outcome==='won') message=encounter.rareLoot ? `${wolfDefeatNotice} · Cực Linh Tủy ×1` : wolfDefeatNotice;
+    if (encounter.outcome==='won') {
+      const rareLoot = encounter.rareLoot ? ' · Cực Linh Tủy ×1' : '';
+      const protectionLoot = encounter.protectionLoot ? ' · Phù Hộ Rèn ×1' : '';
+      message = wolfDefeatNotice + rareLoot + protectionLoot;
+    }
     else if (encounter.outcome==='lost') message='Bạn đã gục trước Tuyết Lang';
     else if (wolf.state==='biteWindup') message='Tuyết Lang sắp cắn · Lùi khỏi tầm cắn';
     else if (wolf.state==='bite') message=encounter.dodged?'Đã né cú cắn':'Tuyết Lang vừa cắn';
@@ -366,7 +376,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
-    Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false});
+    Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false});
     fight.index=-1; fight.age=0; fight.freeze=0; fight.direction=-1; fight.queued.length=0;
     dash.active=false; dash.cooldown=0; dash.requested=0; dash.resumeUntil=0; dash.attacks.length=0; dash.staminaDelay=0;
     combat.updateHUD();

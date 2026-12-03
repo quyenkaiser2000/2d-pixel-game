@@ -2,7 +2,7 @@ const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput(view, {dashButton, strikeButton, pad}, actions) {
+export function createInput(view, {dashButton, skillBar, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
 
@@ -37,10 +37,13 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
-    } else if (event.code === 'Digit1' || event.code === 'KeyJ' || event.code === 'Space') {
+    } else if (event.code === 'KeyJ' || event.code === 'Space') {
       if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
       event.preventDefault();
-      if (!event.repeat) actions.attack();
+      if (!event.repeat) actions.useSkill(1);
+    } else if (/^Digit[1-8]$/.test(event.code)) {
+      event.preventDefault();
+      if (!event.repeat) actions.useSkill(Number(event.code.at(-1)));
     }
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
@@ -62,18 +65,26 @@ export function createInput(view, {dashButton, strikeButton, pad}, actions) {
   }
 
   view.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'mouse' && event.button === 0) actions.attack();
+    if (event.pointerType === 'mouse' && event.button === 0) actions.useSkill(1);
   });
-  for (const [button, action] of [[dashButton, actions.dash], [strikeButton, actions.attack]]) {
-    button.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      action();
-    });
-    button.addEventListener('click', event => {
-      if (event.detail === 0) action();
-    });
-  }
+  skillBar.addEventListener('pointerdown', event => {
+    const button = event.target.closest('button[data-cast-slot]');
+    if (!button || event.button !== 0 || actions.isBlocked?.()) return;
+    event.preventDefault();
+    actions.useSkill(Number(button.dataset.castSlot));
+  });
+  skillBar.addEventListener('click', event => {
+    const button = event.target.closest('button[data-cast-slot]');
+    if (button && event.detail === 0 && !actions.isBlocked?.()) actions.useSkill(Number(button.dataset.castSlot));
+  });
+  dashButton.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || actions.isBlocked?.()) return;
+    event.preventDefault();
+    actions.dash();
+  });
+  dashButton.addEventListener('click', event => {
+    if (event.detail === 0 && !actions.isBlocked?.()) actions.dash();
+  });
 
   return {axes, clear};
 }

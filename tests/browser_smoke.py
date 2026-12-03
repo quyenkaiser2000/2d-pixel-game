@@ -225,12 +225,102 @@ def navigation_hud(page):
         expect(panel.locator(f'[data-value="{field}"]')).to_have_text(value)
         if key == 'character':
             expect(panel.get_by_text('Tấn công', exact=True)).to_be_visible()
-            for stat, expected in [('power', '100'), ('attack', '100'), ('defense', '0'), ('comboDamage', '74')]:
+            for stat, expected in [('power', '100'), ('attack', '10'), ('defense', '3'), ('comboDamage', '74')]:
                 expect(panel.locator(f'[data-value="{stat}"]')).to_have_text(expected)
         page.keyboard.press('KeyJ')
         expect(page.locator('#combo-count')).to_be_hidden()
         dialog.locator('.hud-dialog-close').click()
         expect(dialog).to_be_hidden()
+
+
+def skills_hud(page, url, touch=False):
+    page.goto(url + '#khe-truc')
+    ready(page, 'khe-truc')
+
+    def activate(locator):
+        locator.tap() if touch else locator.click()
+
+    dialog = page.locator('#feature-dialog')
+    panel = dialog.locator('[data-hud-panel="skills"]')
+    activate(page.locator('#hud-shortcuts [data-hud-page="skills"]'))
+    expect(dialog).to_be_visible()
+    expect(dialog.locator('#feature-heading')).to_have_text('Kỹ năng')
+    expect(panel).to_be_visible()
+    library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
+    expect(library_heading).to_be_visible()
+    expect(panel.locator('[data-skill-entry]')).to_have_count(1)
+    skill = panel.locator('[data-skill-entry="kiem-khi"]')
+    expect(skill).to_have_attribute('data-learned', 'true')
+    activate(skill)
+    expect(skill).to_have_attribute('aria-pressed', 'true')
+    expect(panel.get_by_role('heading', name='Chi tiết kỹ năng', exact=True)).to_be_visible()
+    expect(panel.locator('[data-skills-name]')).to_have_text('Kiếm Khí')
+    description = panel.locator('[data-skills-description]')
+    expect(description).to_be_visible()
+    expect(description).to_have_text(
+        'Nhấn liên tiếp 3 lần để nối ba thức kiếm. Chém theo 8 hướng hoặc hướng về mục tiêu đang khóa.'
+    )
+    expect(panel.locator('.skills-combo')).to_be_visible()
+    expect(panel.locator('[data-skill-stage-name]')).to_have_text(['Hoành Trảm', 'Nghịch Vũ', 'Xuyên Tuyết'])
+    expect(panel.locator('[data-skill-stage-multiplier]')).to_have_text(['×1,8', '×2,4', '×3,2'])
+    expect(panel.locator('[data-skill-stage-damage]')).to_have_text(['18', '24', '32'])
+    damage_note = panel.locator('[data-skills-damage-note]')
+    expect(damage_note).to_be_visible()
+    expect(damage_note).to_have_text('Ước tính với mục tiêu có 0 phòng ngự.')
+    for selector, value in [
+        ('[data-skills-combo-damage]', '74'),
+        ('[data-skills-qi-cost]', '0'),
+        ('[data-skills-cooldown]', '0 giây'),
+    ]:
+        field = panel.locator(selector)
+        expect(field).to_be_visible()
+        expect(field).to_have_text(value)
+    expect(panel.locator('[data-skills-edit]')).to_be_hidden()
+    stage = panel.locator('.skills-stage')
+    expect(stage).to_be_visible()
+    assert stage.evaluate(r"""async element => {
+      const source = getComputedStyle(element).backgroundImage.match(/url\("([^"]+skill-archive\.webp)"\)/)?.[1];
+      if (!source) return false;
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      return image.naturalWidth > 0;
+    }"""), 'Ảnh nền Bí kíp tải được'
+
+    slots = panel.locator('[data-skill-slot]')
+    expect(slots).to_have_count(8)
+    expect(panel.locator('[data-skill-slot="1"]')).to_have_attribute('data-slot-state', 'fixed')
+    for slot in range(2, 9):
+        empty = panel.locator(f'[data-skill-slot="{slot}"]')
+        expect(empty).to_have_attribute('data-slot-state', 'empty')
+        expect(empty).to_be_disabled()
+    for element in (dialog, panel, panel.locator('.skills-hotbar')):
+        assert element.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
+
+    combo = page.locator('#combo-count')
+    stamina = page.locator('#hero-stamina-value')
+    if not touch:
+        page.keyboard.press('Digit1')
+        page.keyboard.press('Shift')
+        expect(combo).to_be_hidden()
+        expect(stamina).to_have_text('100 / 100')
+    activate(dialog.locator('.hud-dialog-close'))
+    expect(dialog).to_be_hidden()
+    expect(page.locator('.hud-hotbar [data-cast-slot]')).to_have_count(1)
+    if touch:
+        activate(page.locator('#strike'))
+    else:
+        page.keyboard.press('Digit2')
+        expect(combo).to_be_hidden()
+        page.keyboard.press('Digit1')
+    expect(combo).to_have_text('1/3')
+    expect(combo).to_be_hidden()
+    if touch:
+        activate(page.locator('#dash'))
+    else:
+        page.keyboard.press('Shift')
+    expect(stamina).to_have_text('80 / 100')
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
 
 
 def cultivation_admin(page):
@@ -333,11 +423,11 @@ def expect_equipment_doll(panel):
 
 
 def open_forge(page, touch=False):
-    shortcut = page.locator('#hud-shortcuts [data-hud-page="forge"]')
+    shortcut = page.locator('#hud-shortcuts [data-hud-page="craft"]')
     (shortcut.tap if touch else shortcut.click)()
     dialog = page.locator('#feature-dialog')
-    panel = dialog.locator('[data-hud-panel="forge"]')
-    expect(dialog.locator('h2')).to_have_text('Rèn đồ')
+    panel = dialog.locator('[data-hud-panel="craft"]')
+    expect(dialog.locator('h2')).to_have_text('Chế tạo')
     expect(panel).to_be_visible()
     return panel
 
@@ -360,7 +450,7 @@ def forge_equipment(panel, recipe_id, *, touch=False, quality_roll=0, refine=Fal
         (action.tap if touch else action.click)()
         feedback = panel.locator('[data-forge-feedback]')
         expect(feedback).to_be_visible()
-        expect(feedback).to_contain_text('Đã tinh luyện' if refine else 'Đã rèn')
+        expect(feedback).to_contain_text('Đã tinh luyện' if refine else 'Đã chế tạo')
     finally:
         panel.evaluate('() => { Math.random = window.restoreForgeRandom; delete window.restoreForgeRandom; }')
     expect(panel).to_be_visible()
@@ -390,7 +480,6 @@ def forge_probability(page, url):
 
     forge = select_weapon()
     chance = forge.locator('[data-forge-chance]')
-    marks = forge.locator('[data-forge-marks]')
     booster = forge.locator('[data-forge-booster]')
     booster_count = forge.locator('[data-forge-booster-count]')
     trial = forge.locator(f'[data-equipment-recipe="{recipe_id}"]')
@@ -398,6 +487,7 @@ def forge_probability(page, url):
     for grade, percent in [('ha', '65%'), ('trung', '27%'), ('thuong', '8%')]:
         expect(forge.locator(f'[data-forge-outcome="{grade}"] [data-forge-outcome-chance]')).to_have_text(percent)
     expect(forge.locator('[data-forge-outcome="cuc"]')).to_have_count(0)
+    expect(forge.locator('[data-forge-marks]')).to_have_count(0)
     expect(chance).to_have_text('40%')
     expect(booster).to_be_disabled()
     close.click()
@@ -411,7 +501,6 @@ def forge_probability(page, url):
 
     select_weapon()
     expect(chance).to_have_text('40%')
-    expect(marks).to_have_text('0')
     expect(booster_count).to_have_text('1')
     booster.check()
     expect(chance).to_have_text('65%')
@@ -422,9 +511,8 @@ def forge_probability(page, url):
     expect(trial).to_be_disabled()
     expect(feedback).to_be_visible()
     expect(feedback).to_have_attribute('data-result', 'failed')
-    expect(forge.locator('[data-forge-next-chance]')).to_have_text('55%')
-    expect(chance).to_have_text('55%')
-    expect(marks).to_have_text('1')
+    expect(forge.locator('[data-forge-next-chance]')).to_have_text('40%')
+    expect(chance).to_have_text('40%')
     expect(booster_count).to_have_text('0')
     expect(booster).to_be_disabled()
     for material_id, amount in [('fang', '27'), ('frost', '28'), ('moon', '30')]:
@@ -434,8 +522,7 @@ def forge_probability(page, url):
     choose_map(page, 'rung-tuyet')
     ready(page, 'rung-tuyet')
     select_weapon()
-    expect(chance).to_have_text('55%')
-    expect(marks).to_have_text('1')
+    expect(chance).to_have_text('40%')
     forge_equipment(forge, recipe_id, quality_roll=.99)
     expect(forge_material(forge, 'moon')).to_have_text('29')
     upper_outcome = forge.locator('[data-forge-outcome="thuong"]')
@@ -455,7 +542,6 @@ def forge_probability(page, url):
 
     select_weapon('refine')
     expect(chance).to_have_text('40%')
-    expect(marks).to_have_text('0')
     expect(forge.locator('[data-forge-source]')).to_be_visible()
     expect(forge.locator('[data-forge-outcome="cuc"] [data-forge-outcome-chance]')).to_have_text('100%')
     expect(trial).to_be_disabled()
@@ -471,8 +557,8 @@ def forge_probability(page, url):
     trial.click()
     expect(feedback).to_be_visible()
     expect(feedback).to_have_attribute('data-result', 'failed')
-    expect(forge.locator('[data-forge-next-chance]')).to_have_text('55%')
-    expect(marks).to_have_text('1')
+    expect(forge.locator('[data-forge-next-chance]')).to_have_text('40%')
+    expect(chance).to_have_text('40%')
     expect(forge_material(forge, 'cuc-linh-tuy')).to_have_text('1')
     expect(forge_material(forge, 'frost')).to_have_text('23')
     expect(page.locator('#hero-power')).to_have_text(power_before)
@@ -485,6 +571,260 @@ def forge_probability(page, url):
     expect(equipment.locator(f'[data-equipment-item="{refined_id}"]')).to_have_attribute('data-equipped', 'true')
     expect(page.locator('#hero-power')).not_to_have_text(power_before)
     close.click()
+
+
+def enhancement_hud(page, url, touch=False):
+    page.goto(url + '?debug=1&enhancement=1#khe-truc')
+    ready(page, 'khe-truc')
+    dialog = page.locator('#feature-dialog')
+    admin = page.locator('#progression-debug-dialog')
+    close = dialog.locator('.hud-dialog-close')
+    panel = dialog.locator('[data-hud-panel="enhancement"]')
+    equipment = dialog.locator('[data-hud-panel="equipment"]')
+    weapon_id = 'hoang-cuc-weapon'
+    armor_id = 'hoang-ha-armor'
+    power = page.locator('#hero-power')
+    notice = page.locator('#hud-power-notice')
+    notice_value = page.locator('#hud-power-notice-value')
+    notice_delta = page.locator('#hud-power-notice-delta')
+    stage = panel.locator('[data-enhancement-stage]')
+    weapon_tile = panel.locator(f'[data-enhancement-item="{weapon_id}"]')
+    chance = panel.locator('[data-enhancement-chance]')
+    frost_toggle = panel.locator('[data-enhancement-frost]')
+    protection_toggle = panel.locator('[data-enhancement-protection]')
+    wallet = dialog.locator('[data-enhancement-wallet]')
+    stones = panel.locator('[data-enhancement-material="linh-thach"]')
+
+    def activate(target):
+        (target.tap if touch else target.click)()
+
+    def open_enhancement():
+        activate(page.locator('#hud-shortcuts [data-hud-page="enhancement"]'))
+        expect(dialog.locator('h2')).to_have_text('Rèn đồ')
+        expect(panel).to_be_visible()
+
+    def open_admin():
+        activate(page.locator('#progression-debug-button'))
+        expect(admin).to_be_visible()
+
+    def select_item(item_id):
+        activate(panel.locator(f'[data-enhancement-item="{item_id}"]'))
+
+    def failure_next():
+        activate(close)
+        open_admin()
+        admin.locator('#debug-forge-roll').select_option('failure')
+        activate(admin.locator('#debug-close'))
+        open_enhancement()
+        select_item(weapon_id)
+
+    def attempt(result, after, *, effect, direction=None):
+        before = power.inner_text().strip()
+        page.evaluate('window.enhancementEffects.length = 0')
+        activate(panel.locator('[data-enhancement-action]'))
+        expect(panel.locator('[data-enhancement-feedback]')).to_have_attribute('data-result', result)
+        expect(panel.locator('[data-enhancement-level]')).to_have_text(f'+{after}')
+        page.wait_for_function('effect => window.enhancementEffects.includes(effect)', arg=effect)
+        if direction is not None:
+            current = power.inner_text().strip()
+            difference = int(current.replace('.', '')) - int(before.replace('.', ''))
+            measured_direction = 'up' if difference > 0 else 'down' if difference < 0 else 'same'
+            assert measured_direction == direction
+            expect(notice).to_be_visible()
+            expect(notice).to_have_attribute('data-direction', direction)
+            expect(notice).to_have_attribute('data-over-dialog', re.compile('.*'))
+            assert notice.evaluate("""element => element.matches(':popover-open')
+                                   && getComputedStyle(element).pointerEvents === 'none'""")
+            sign = '+' if difference > 0 else '−'
+            expect(notice_delta).to_have_text(f'{sign}{abs(difference)}' if difference else 'Giữ nguyên')
+            expect(notice_value).to_have_text(current)
+
+    def expect_level(band, level):
+        badge = weapon_tile.locator('.enhancement-tile-level')
+        expect(badge).to_have_attribute('data-enhancement-band', band)
+        expect(badge).to_have_text(f'+{level}')
+        assert badge.evaluate("element => getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'")
+        return badge.evaluate('element => getComputedStyle(element).color')
+
+    def expect_materials(frost, iron, protection):
+        for material_id, amount in [('frost', frost), ('linh-thiet', iron), ('phu-ho-ren', protection)]:
+            row = panel.locator(f'[data-enhancement-material="{material_id}"]')
+            expect(row.locator('[data-enhancement-stock]')).to_have_text(str(amount))
+
+    def expect_stones(balance, fee):
+        expect(wallet).to_have_text(str(balance))
+        expect(stones.locator('[data-enhancement-stock]')).to_have_text(str(balance))
+        expect(stones.locator('[data-enhancement-cost]')).to_have_text(str(fee))
+
+    assert page.get_by_role('button', name='Chế tạo', exact=True).count() == 1
+    open_enhancement()
+    expect(panel.locator('[data-enhancement-item]')).to_have_count(0)
+    expect(panel.locator('[data-enhancement-focus]')).to_be_visible()
+    expect(panel.locator('[data-enhancement-placeholder]')).to_be_visible()
+    expect(panel.locator('[data-enhancement-action]')).to_be_disabled()
+    expect(wallet).to_have_text('0')
+    expect(panel.locator('.enhancement-sigil')).to_have_count(0)
+    assert stage.evaluate(r"""async stage => {
+      const source = [...getComputedStyle(stage).backgroundImage.matchAll(/url\(["']?([^"')]+)["']?\)/g)]
+        .map(match => match[1]).find(url => url.endsWith('/enhancement-reference-stage.webp'));
+      if (!source) return false;
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      return image.naturalWidth > 0;
+    }"""), 'Pháp trận dùng ảnh tĩnh đã tải'
+    stage.evaluate("""element => {
+      window.enhancementEffects = [];
+      const readOutcome = value => {
+        if (value) window.enhancementEffects.push(value);
+      };
+      new MutationObserver(entries => {
+        for (const entry of entries) {
+          readOutcome(entry.oldValue);
+          readOutcome(entry.target.dataset.enhancementEffect);
+        }
+      }).observe(element, {subtree:true, attributes:true, attributeFilter:['data-enhancement-effect'], attributeOldValue:true});
+    }""")
+    activate(close)
+
+    open_admin()
+    for item_id in (weapon_id, armor_id):
+        admin.locator('#debug-equipment').select_option(item_id)
+        activate(admin.locator('#debug-grant-equipment'))
+    activate(admin.locator('#debug-close'))
+
+    open_enhancement()
+    select_item(weapon_id)
+    expect_stones(0, 10)
+    expect(stones).to_have_attribute('data-enough', 'false')
+    expect(panel.locator('[data-enhancement-action]')).to_be_disabled()
+    activate(close)
+
+    open_admin()
+    activate(admin.locator('#debug-grant-enhancement-materials'))
+    activate(admin.locator('#debug-close'))
+
+    activate(page.locator('#hud-shortcuts [data-hud-page="equipment"]'))
+    expect(wallet).to_be_hidden()
+    activate(equipment.locator(f'[data-equipment-item="{weapon_id}"]'))
+    activate(equipment.locator('[data-equipment-action="equip"]'))
+    initial_power = power.inner_text().strip()
+    activate(close)
+
+    open_enhancement()
+    expect(panel.locator('[data-enhancement-item]')).to_have_count(2)
+    activate(panel.locator('[data-enhancement-filter="materials"]'))
+    expect(panel.locator('[data-enhancement-item]')).to_have_count(0)
+    expect(panel.get_by_role('img', name='Linh Thiết · 30')).to_be_visible()
+    expect(panel.get_by_role('img', name='Phù Hộ Rèn · 5')).to_be_visible()
+    activate(panel.locator('[data-enhancement-filter="armor"]'))
+    expect(panel.locator('[data-enhancement-item]')).to_have_count(1)
+    expect(panel.locator(f'[data-enhancement-item="{armor_id}"]')).to_be_visible()
+    activate(panel.locator('[data-enhancement-filter="weapon"]'))
+    select_item(weapon_id)
+    expect(weapon_tile.get_by_text('Đang mặc', exact=True)).to_be_visible()
+    plain_color = expect_level('plain', 0)
+    expect_equipment_icon(panel.locator('[data-enhancement-image]'), weapon_id)
+    expect(panel.locator('[data-enhancement-placeholder]')).to_be_hidden()
+    expect(panel.locator('[data-enhancement-level]')).to_have_text('+0')
+    expect(panel.locator('[data-enhancement-next-level]')).to_have_text('+1')
+    expect(chance).to_have_text('100%')
+    expect(frost_toggle).to_be_disabled()
+    expect(protection_toggle).to_be_disabled()
+    expect_stones(500, 10)
+    expect(stones).to_have_attribute('data-enough', 'true')
+    attack = panel.locator('[data-enhancement-stat="attack"]')
+    expect(attack.locator('[data-enhancement-before]')).to_have_text('22')
+    expect(attack.locator('[data-enhancement-after]')).to_have_text('25,08')
+    expect(attack.locator('[data-enhancement-gain]')).to_have_text('+3,08')
+    if not touch:
+        assert panel.evaluate("""element => {
+          const bounds = selector => element.querySelector(selector).getBoundingClientRect();
+          const stage = bounds('.enhancement-stage');
+          const bag = bounds('.enhancement-bag');
+          const plan = bounds('.enhancement-plan');
+          return bag.left >= stage.right - 1 && plan.top >= stage.bottom - 1;
+        }"""), 'Túi đồ nằm bên phải pháp trận, bảng chỉ số nằm dưới'
+    attempt('success', 1, effect='success', direction='up')
+    low_color = expect_level('ha', 1)
+    assert low_color != plain_color
+    expect_materials(30, 29, 5)
+    expect_stones(490, 16)
+    expect(power).not_to_have_text(initial_power)
+    power_plus_one = power.inner_text().strip()
+    expect(chance).to_have_text('85,33%')
+    expect(panel.locator('[data-enhancement-protection-count]')).to_have_text('5')
+
+    failure_next()
+    frost_toggle.check()
+    expect(chance).to_have_text('88,33%')
+    attempt('failure', 0, effect='drop', direction='down')
+    assert expect_level('plain', 0) == plain_color
+    expect_materials(29, 27, 5)
+    expect_stones(474, 10)
+    expect(power).to_have_text(initial_power)
+    expect(panel.locator('[data-enhancement-protection-count]')).to_have_text('5')
+    attempt('success', 1, effect='success', direction='up')
+    expect_stones(464, 16)
+
+    failure_next()
+    protection_toggle.check()
+    expect(panel.locator('[data-enhancement-base-chance]')).to_have_text('85,33%')
+    expect(chance).to_have_text('90,33%')
+    frost_toggle.check()
+    expect(chance).to_have_text('93,33%')
+    attempt('failure', 1, effect='protected', direction='same')
+    expect_materials(28, 24, 4)
+    expect_stones(448, 16)
+    expect(chance).to_have_text('85,33%')
+    expect(panel.locator('[data-enhancement-feedback]')).to_contain_text('Phù Hộ Rèn giữ')
+    protection_toggle.check()
+    frost_toggle.check()
+    expect(chance).to_have_text('93,33%')
+    expect(power).to_have_text(power_plus_one)
+    expect(panel.locator('[data-enhancement-protection-count]')).to_have_text('4')
+    assert dialog.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
+    activate(close)
+    expect(stage.locator('[data-enhancement-effect]')).to_have_count(0)
+
+    choose_map(page, 'rung-tuyet')
+    ready(page, 'rung-tuyet')
+    open_enhancement()
+    select_item(weapon_id)
+    expect(panel.locator('[data-enhancement-level]')).to_have_text('+1')
+    expect_stones(448, 16)
+    expect(chance).to_have_text('85,33%')
+    expect(panel.locator('[data-enhancement-protection-count]')).to_have_text('4')
+    activate(close)
+    activate(page.locator('#hud-shortcuts [data-hud-page="equipment"]'))
+    upgraded = equipment.locator(f'[data-equipment-item="{weapon_id}"]')
+    expect(upgraded).to_have_attribute('data-equipped', 'true')
+    expect(upgraded).to_contain_text('+1')
+    activate(close)
+
+    if not touch:
+        open_enhancement()
+        select_item(weapon_id)
+        page.evaluate('window.restoreEnhancementRandom = Math.random; Math.random = () => 0')
+        try:
+            for level in (2, 3, 4):
+                if level == 4:
+                    expect(attack.locator('[data-enhancement-gain]')).to_have_text('+2,64')
+                attempt('success', level, effect='success')
+        finally:
+            page.evaluate('Math.random = window.restoreEnhancementRandom; delete window.restoreEnhancementRandom')
+        assert expect_level('trung', 4) != low_color
+
+        expect(notice).to_be_hidden()
+        select_item(armor_id)
+        defense = panel.locator('[data-enhancement-stat="defense"]')
+        expect(defense.locator('[data-enhancement-after]')).to_have_text('2,08')
+        expect(defense.locator('[data-enhancement-gain]')).to_have_text('+0,08')
+        raw_power = power.inner_text().strip()
+        attempt('success', 1, effect='success')
+        expect(power).to_have_text(raw_power)
+        expect(notice).to_be_hidden()
+        activate(close)
 
 
 def equipment_hud(page, url):
@@ -554,6 +894,7 @@ def equipment_hud(page, url):
     expect(panel.locator('[data-equipment-slot]')).to_have_count(6)
     expect_equipment_doll(panel)
     expect(owned).to_have_count(0)
+    expect(panel.locator('[data-equipment-empty]')).to_contain_text('Chế tạo')
     expect(held_sword).to_be_hidden()
     assert panel.locator('.equipment-inventory').evaluate("""inventory => {
       const character = inventory.closest('.equipment-panel').querySelector('.equipment-doll');
@@ -561,7 +902,7 @@ def equipment_hud(page, url):
     }"""), 'Túi đồ nằm cạnh Thanh Vân trên desktop'
     expect(panel.locator('[data-equipment-tab="craft"]')).to_have_count(0)
     close.click()
-    forge_shortcut = page.locator('#hud-shortcuts [data-hud-page="forge"] .hud-shortcut-icon')
+    forge_shortcut = page.locator('#hud-shortcuts [data-hud-page="enhancement"] .hud-shortcut-icon')
     assert forge_shortcut.evaluate('icon => parseFloat(getComputedStyle(icon).backgroundSize) >= 170')
     forge = open_forge(page)
     for material_id in ['fang', 'hide', 'frost', 'thorn', 'scale', 'moon', 'cuc-linh-tuy']:
@@ -621,8 +962,8 @@ def equipment_hud(page, url):
     expect(item('hoang-trung-weapon')).to_have_count(0)
 
     item('hoang-ha-weapon').click()
-    expect_preview('attack', '100', '108')
-    expect_preview('power', '100', '104')
+    expect_preview('attack', '10', '12')
+    expect_preview('power', '100', '111')
     expect(power).to_have_text('100')
     expect(held_sword).to_be_hidden()
     expect_equipment_icon(portrait, 'thanh-van-dung')
@@ -631,26 +972,26 @@ def equipment_hud(page, url):
     expect_equipment_icon(held_sword, 'hoang-ha-weapon')
     expect_equipment_icon(portrait, 'thanh-van-nam-kiem')
     expect_equipment_icon(sword_grip, 'thanh-van-nam-kiem')
-    expect_power('104', '+4')
+    expect_power('111', '+11')
     expect_equipped_view('hoang-ha-weapon')
 
     item('hoang-ha-armor').click()
     expect_preview('maxHp', '100', '114')
-    expect_preview('power', '104', '110')
+    expect_preview('power', '111', '118')
     equip_item('hoang-ha-armor')
-    expect_power('110', '+6')
+    expect_power('118', '+7')
     expect(tung_moc.locator('[data-equipment-set-count]')).to_have_text('Đang mặc 2/6')
     expect(tung_moc.locator('[data-equipment-set-bonus="2"]')).to_have_attribute('data-active', 'true')
 
     unequip.click()
     expect(dialog).to_be_visible()
-    expect_power('104', '−6')
+    expect_power('111', '−7')
     expect(item('hoang-ha-armor')).to_have_attribute('data-equipped', 'false')
     expect(tung_moc.locator('[data-equipment-set-count]')).to_have_text('Đang mặc 1/6')
     expect(tung_moc.locator('[data-equipment-set-bonus="2"]')).to_have_attribute('data-active', 'false')
     for slot in ['armor', 'bracers', 'boots', 'ring', 'pendant']:
         equip_item(f'hoang-ha-{slot}')
-    expect(live_power).to_have_text('121')
+    expect(live_power).to_have_text('138')
     expect(tung_moc.locator('[data-equipment-set-count]')).to_have_text('Đang mặc 6/6')
     for threshold in [2, 4, 6]:
         expect(tung_moc.locator(f'[data-equipment-set-bonus="{threshold}"]')).to_have_attribute('data-active', 'true')
@@ -847,14 +1188,14 @@ def progression_hud(page, url):
     dialog.locator('#debug-advance').click()
     expect(dialog).to_be_hidden()
     expect(realm).to_have_text('Luyện Khí Sơ kỳ · tầng 2')
-    expect_power_change(100, 109)
-    expect(page.locator('#hero-health-value')).to_have_text('100 / 109')
+    expect_power_change(100, 110)
+    expect(page.locator('#hero-health-value')).to_have_text('100 / 110')
     expect(progress).to_have_text('0%')
 
     for previous_tier, current_tier, previous_power, current_power, attack in [
-        ('Luyện Khí Sơ kỳ · tầng 3', 'Luyện Khí Trung kỳ · tầng 4', 121, 248, 230),
-        ('Luyện Khí Trung kỳ · tầng 6', 'Luyện Khí Hậu kỳ · tầng 7', 309, 631, 530),
-        ('Luyện Khí Hậu kỳ · tầng 10', 'Luyện Khí Viên Mãn', 880, 1832, 1370),
+        ('Luyện Khí Sơ kỳ · tầng 3', 'Luyện Khí Trung kỳ · tầng 4', 121, 224, 23),
+        ('Luyện Khí Trung kỳ · tầng 6', 'Luyện Khí Hậu kỳ · tầng 7', 278, 514, 51),
+        ('Luyện Khí Hậu kỳ · tầng 10', 'Luyện Khí Viên Mãn', 722, 1383, 124),
     ]:
         apply_progress(100, previous_tier)
         expect(realm).to_have_text(previous_tier)
@@ -884,7 +1225,7 @@ def progression_hud(page, url):
     expect(dialog.locator('#debug-feedback')).to_contain_text('thất bại')
     expect(pills).to_have_text('0')
     expect(realm).to_have_text('Luyện Khí Viên Mãn')
-    expect(power).to_have_text('1.832')
+    expect(power).to_have_text('1.383')
     expect(progress).to_have_text('100%')
     expect(notice).to_be_hidden()
 
@@ -899,37 +1240,37 @@ def progression_hud(page, url):
     expect(dialog).to_be_hidden()
     expect(realm).to_have_text('Trúc Cơ tầng 1')
     expect(medallion).to_have_attribute('data-state', 'breakthrough')
-    expect_power_change(1832, 3827)
+    expect_power_change(1383, 2774)
     animation_steps = page.evaluate('window.powerSteps')
-    assert animation_steps[0] == 1832 and animation_steps[-1] == 3827
-    assert any(1832 < score < 3827 for score in animation_steps), animation_steps
-    expect(page.locator('#hero-health-value')).to_have_text('100 / 3.900')
+    assert animation_steps[0] == 1383 and animation_steps[-1] == 2774
+    assert any(1383 < score < 2774 for score in animation_steps), animation_steps
+    expect(page.locator('#hero-health-value')).to_have_text('100 / 2.250')
     expect(progress).to_have_text('0%')
     expect(notice).to_be_hidden()
     open_panel()
     expect(pills).to_have_text('0')
     dialog.locator('#debug-refill').click()
-    expect(page.locator('#hero-health-value')).to_have_text('3.900 / 3.900')
+    expect(page.locator('#hero-health-value')).to_have_text('2.250 / 2.250')
     dialog.locator('#debug-close').click()
 
     page.locator('#hud-shortcuts [data-hud-page="character"]').click()
     character = page.locator('#feature-dialog [data-hud-panel="character"]')
-    expect(character.locator('[data-value="attack"]')).to_have_text('2.660')
-    expect(character.locator('[data-value="defense"]')).to_have_text('72')
-    expect(character.locator('[data-value="damageReduction"]')).to_have_text(re.compile(r'Giảm\s+41,9\s*%'))
-    expect(character.locator('[data-value="power"]')).to_have_text('3.827')
-    expect(character.locator('[data-value="comboDamage"]')).to_have_text('1.968')
+    expect(character.locator('[data-value="attack"]')).to_have_text('235')
+    expect(character.locator('[data-value="defense"]')).to_have_text('40')
+    expect(character.locator('[data-value="damageReduction"]')).to_have_text(re.compile(r'Giảm\s+50\s*%'))
+    expect(character.locator('[data-value="power"]')).to_have_text('2.774')
+    expect(character.locator('[data-value="comboDamage"]')).to_have_text('1.739')
     page.locator('#feature-dialog .hud-dialog-close').click()
 
     choose_map(page, 'rung-tuyet')
     ready(page, 'rung-tuyet')
     expect(realm).to_have_text('Trúc Cơ tầng 1')
-    expect(power).to_have_text('3.827')
-    expect(page.locator('#hero-health-value')).to_have_text('3.900 / 3.900')
+    expect(power).to_have_text('2.774')
+    expect(page.locator('#hero-health-value')).to_have_text('2.250 / 2.250')
     expect(notice).to_be_hidden()
 
     apply_progress(0, 'Luyện Khí Sơ kỳ · tầng 1')
-    expect_power_change(3827, 100)
+    expect_power_change(2774, 100)
     expect(page.locator('#hero-health-value')).to_have_text('100 / 100')
 
 
@@ -946,9 +1287,9 @@ def touch_progression_hud(page, url):
     dialog.locator('#debug-apply').tap()
     expect(dialog).to_be_hidden()
     expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Trung kỳ · tầng 4')
-    expect(page.locator('#hero-power')).to_have_text('248')
-    expect(page.locator('#hud-power-notice-value')).to_have_text('248')
-    expect(page.locator('#hud-power-notice-delta')).to_have_text('+148')
+    expect(page.locator('#hero-power')).to_have_text('224')
+    expect(page.locator('#hud-power-notice-value')).to_have_text('224')
+    expect(page.locator('#hud-power-notice-delta')).to_have_text('+124')
 
     def expect_player_text_fits(selector):
         assert page.locator(selector).evaluate("""element => {
@@ -965,8 +1306,8 @@ def touch_progression_hud(page, url):
     dialog.locator('#debug-tier').select_option(label='Trúc Cơ tầng 1')
     dialog.locator('#debug-apply').tap()
     expect(dialog).to_be_hidden()
-    expect(page.locator('#hero-power')).to_have_text('3.827')
-    expect(page.locator('#hero-health-value')).to_have_text('100 / 3.900')
+    expect(page.locator('#hero-power')).to_have_text('2.774')
+    expect(page.locator('#hero-health-value')).to_have_text('100 / 2.250')
     expect_player_text_fits('#hero-power')
     expect_player_text_fits('#hero-health-value')
 
@@ -1035,7 +1376,7 @@ def snow_encounter(page, url):
     expect(page.locator('#encounter')).to_be_visible()
     expect(page.locator('#encounter')).to_have_attribute('data-rank', 'normal')
     expect(page.locator('#hud-target-name')).to_have_text('Tuyết Lang')
-    expect(page.locator('#target-health-value')).to_have_text('85 / 85')
+    expect(page.locator('#target-health-value')).to_have_text('78 / 78')
     expect(page.locator('#hud-target-rank')).to_be_hidden()
     expect(page.locator('#hud-lock-state')).to_be_visible()
     expect(page.locator('#hud-target-focus')).to_be_hidden()
@@ -1055,9 +1396,9 @@ def snow_encounter(page, url):
     expect(page.locator('#hud-target-focus-name')).to_have_text('Thanh Vân')
     for _ in range(3):
         page.keyboard.press('Digit1')
-    page.wait_for_function("document.querySelector('#target-health').value < 85")
+    page.wait_for_function("document.querySelector('#target-health').value < 78")
     wolf_hp = page.locator('#target-health').evaluate('(meter) => meter.value')
-    expect(page.locator('#target-health-value')).to_have_text(f'{wolf_hp} / 85')
+    expect(page.locator('#target-health-value')).to_have_text(f'{wolf_hp} / 78')
     page.wait_for_function("document.querySelector('#hero-health').value < 100")
     hero_hp = page.locator('#hero-health').evaluate('(meter) => meter.value')
     expect(page.locator('#hero-health-value')).to_have_text(f'{hero_hp} / 100')
@@ -1515,6 +1856,7 @@ def main():
                 cultivation_hud(desktop_page)
                 navigation_hud(desktop_page)
                 cultivation_admin(desktop_page)
+                skills_hud(desktop_page, url)
                 desktop(desktop_page, url)
                 snow_encounter(desktop_page, url)
                 boss_hud(desktop_page, url)
@@ -1527,10 +1869,13 @@ def main():
                 desert_oasis_layers(desktop_page, url)
                 desert_monument(desktop_page, url)
                 forge_probability(desktop_page, url)
+                enhancement_hud(desktop_page, url)
                 equipment_hud(desktop_page, url)
                 progression_hud(desktop_page, url)
                 touch(touch_page, url)
+                skills_hud(touch_page, url, touch=True)
                 touch_equipment_hud(touch_page, url)
+                enhancement_hud(touch_page, url, touch=True)
                 touch_progression_hud(touch_page, url)
                 startup_errors(browser, url)
                 browser.close()

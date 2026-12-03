@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
-import {dashDodgeSeconds, dashLanding, inStrikeArea, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -16,7 +16,6 @@ const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
-const meditationHpPerSecond = 12;
 const meditationCombatDelayMs = 5000;
 const spiritHealSkill = getSpiritRootSkill('moc');
 const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
@@ -175,7 +174,7 @@ export function attachPresence(server, identify, persistence) {
     const meditating=health.meditator;
     if (!meditating) return;
     const elapsed=Math.max(0,now-meditating.at)/1000;
-    health.hp=Math.min(meditating.player.stats.maxHp,health.hp+elapsed*meditationHpPerSecond);
+    health.hp=Math.min(meditating.player.stats.maxHp,health.hp+elapsed*meditating.player.stats.maxHp*meditationHpFractionPerSecond);
     meditating.at=now;
   }
 

@@ -290,7 +290,7 @@ test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi t
   assert.equal((await setMeditating(true, 2)).active, true);
   await observer.next(event => event.t === 'w' && event.p.some(other => other.meditating));
   offset = 7200;
-  const recovered = await player.next(event => event.t === 'w' && event.me.h >= hurt.me.h + 12);
+  const recovered = await player.next(event => event.t === 'w' && event.me.h >= hurt.me.h + event.me.mh * .1);
   assert.equal(recovered.me.meditating, true);
   assert.ok(recovered.me.h < recovered.me.mh);
   offset = 20_000;

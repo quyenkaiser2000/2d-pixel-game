@@ -1,4 +1,5 @@
-const healthPerSecond = 12;
+import { meditationHpFractionPerSecond } from '../net/pvp-rules.js';
+
 const qiPerSecond = 15;
 const combatWaitMs = 5000;
 const lastCombat = new WeakMap();
@@ -80,7 +81,7 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
       return;
     }
     hero.meditationAge+=dt;
-    if (!online) hero.hp=Math.min(hero.player.stats.maxHp,hero.hp+healthPerSecond*dt);
+    if (!online) hero.hp=Math.min(hero.player.stats.maxHp,hero.hp+hero.player.stats.maxHp*meditationHpFractionPerSecond*dt);
     // A suspended tab can process its elapsed time before receiving the server response.
     if (request===undefined) recoverQi(dt);
     else waitingTime+=dt;

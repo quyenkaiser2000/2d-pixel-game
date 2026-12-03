@@ -147,7 +147,7 @@
 [data-hud-page="equipment"] .hud-shortcut-icon, #feature-icon[data-hud-page="equipment"] { background-position-x: 50% }
 [data-hud-page="cultivation"] .hud-shortcut-icon, #feature-icon[data-hud-page="cultivation"] { background-position-x: 100% }
 [data-hud-page="craft"] .hud-shortcut-icon, #feature-icon[data-hud-page="craft"] {
-  background: url("../../assets/ui/craft-shortcut.png") center / 100% 100% no-repeat;
+  background: url("../../assets/ui/craft-shortcut-v2.png") center / 100% 100% no-repeat;
 }
 [data-hud-page="enhancement"] .hud-shortcut-icon, #feature-icon[data-hud-page="enhancement"] {
   background: url("../../assets/ui/forge-shortcut.png") center 62% / 183% auto no-repeat;

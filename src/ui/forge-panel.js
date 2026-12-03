@@ -1,6 +1,6 @@
 import {
   enhancementMetalId, enhancementProtectionId, equipmentLadder, equipmentMaterials,
-  equipmentSlots, forgeRecipes, getForgeRecipe
+  equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
 } from '../characters/equipment.js';
 import { forgeBoosters, previewForge } from '../characters/equipment-crafting.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
@@ -9,6 +9,15 @@ import { formatNumber, setText } from './hud.js';
 const craftMaterials = equipmentMaterials.filter(({id}) => id !== enhancementMetalId && id !== enhancementProtectionId);
 const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
+const slotNames = new Map(equipmentSlots.map(({id, label}) => [id, label]));
+
+function normalizeSearch(value) {
+  return value.toLocaleLowerCase('vi-VN').normalize('NFD')
+    .replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+const recipeSearchNames = new Map(forgeRecipes.map(({id, name, slot}) =>
+  [id, normalizeSearch(`${name} ${slotNames.get(slot)}`)]));
 
 function materialIconMarkup(id) {
   const src = new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href;
@@ -22,111 +31,128 @@ function formatMaterials(amounts) {
 export function bindForgePanel(panel, {craftEquipment}) {
   panel.classList.add('forge-panel');
   panel.innerHTML = `
-    <div class="forge-hearth">
-      <div class="forge-hearth-copy">
-        <h3>Xưởng chế tạo Tông Môn</h3>
+    <div class="forge-workspace">
+      <div class="forge-modes" role="group" aria-label="Phương thức chế tạo">
+        <button type="button" data-forge-mode="forge" aria-pressed="true"><strong>Chế phôi</strong><small>Hạ đến Thượng phẩm</small></button>
+        <button type="button" data-forge-mode="refine" aria-pressed="false"><strong>Tinh luyện</strong><small>Thượng lên Cực phẩm</small></button>
+      </div>
+      <div class="forge-library">
+        <section class="forge-recipes" aria-labelledby="forge-recipe-heading" tabindex="-1">
+          <h3 id="forge-recipe-heading"></h3>
+          <div class="forge-ranks" role="group" aria-label="Cấp trang bị">
+            ${equipmentLadder.map(({id, label}) => `<button type="button" data-forge-rank="${id}" aria-pressed="false">${label}</button>`).join('')}
+          </div>
+          <div class="forge-search">
+            <input type="search" data-forge-search aria-label="Tìm công thức" placeholder="Tìm công thức" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="forge-set-filters" role="group" aria-label="Lọc theo bộ trang bị" data-forge-sets></div>
+          <div class="forge-recipe-toolbar">
+            <select data-forge-slot aria-label="Lọc theo ô trang bị">
+              <option value="all">Tất cả ô</option>
+              ${equipmentSlots.map(({id, label}) => `<option value="${id}">${label}</option>`).join('')}
+            </select>
+            <p class="forge-muted" data-forge-count aria-live="polite"></p>
+            <button type="button" data-forge-ready aria-pressed="false">
+              <span data-forge-ready-label>Chế tạo được</span> <span data-forge-ready-count></span>
+            </button>
+          </div>
+          <div class="forge-list" role="group" aria-label="Danh sách công thức" data-forge-list></div>
+          <p class="forge-muted" data-forge-empty hidden></p>
+          <button class="forge-jump" type="button" data-forge-jump="plan" hidden>Xem nguyên liệu và tỷ lệ</button>
+        </section>
+        <details class="forge-materials">
+          <summary>Kho nguyên liệu</summary>
+          <dl>
+            ${craftMaterials.map(({id, label, source, available}) => `<div>
+              <dt>${materialIconMarkup(id)}${label}</dt>
+              <dd data-equipment-material="${id}">0</dd>
+              <dd class="forge-material-source">${source}${available ? '' : ' · Sắp có'}</dd>
+            </div>`).join('')}
+          </dl>
+        </details>
+      </div>
+      <div class="forge-bench">
+        <div class="forge-hearth">
+          <figure class="forge-hearth-preview forge-item-identity" data-forge-hearth-preview hidden>
+            <span class="equipment-icon-frame" aria-hidden="true">
+              <img class="equipment-item-image" alt="" decoding="async" data-forge-item-image>
+            </span>
+            <figcaption class="forge-hearth-caption">
+              <h3 id="forge-item-name" data-forge-item-name></h3>
+              <p class="forge-item-quality" data-forge-item-quality></p>
+            </figcaption>
+          </figure>
+        </div>
+        <section class="forge-plan" aria-labelledby="forge-item-name" data-forge-detail tabindex="-1" hidden>
+          <button class="forge-jump" type="button" data-forge-jump="recipes">Đổi công thức</button>
+          <div class="forge-plan-grid">
+            <div class="forge-plan-details">
+              <div class="forge-required">
+                <h4>Nguyên liệu cần</h4>
+                <ul data-forge-required></ul>
+              </div>
+              <div class="forge-source" data-forge-source hidden>
+                <div class="forge-source-identity">
+                  <strong data-forge-source-item></strong>
+                  <span data-forge-source-status></span>
+                </div>
+                <p class="forge-source-stats" data-forge-source-stats></p>
+                <p class="forge-source-transfer" data-forge-source-transfer hidden></p>
+              </div>
+              <section class="forge-outcomes" aria-labelledby="forge-outcomes-heading" data-forge-outcomes hidden>
+                <h4 id="forge-outcomes-heading">Phẩm khi chế tạo thành công</h4>
+                <ul data-forge-outcome-list></ul>
+              </section>
+            </div>
+            <section class="forge-odds" data-forge-odds aria-labelledby="forge-odds-heading" hidden>
+              <div class="forge-odds-heading">
+                <h4 id="forge-odds-heading">Tỷ lệ thành công</h4>
+                <strong data-forge-chance aria-live="polite"></strong>
+              </div>
+              <meter min="0" max="100" value="0" data-forge-meter aria-labelledby="forge-odds-heading"></meter>
+              <dl class="forge-odds-details">
+                <div><dt>Tỷ lệ gốc</dt><dd data-forge-base-chance></dd></div>
+              </dl>
+              <label class="forge-booster">
+                <input type="checkbox" data-forge-booster aria-labelledby="forge-booster-label" aria-describedby="forge-booster-summary">
+                <span>
+                  <strong id="forge-booster-label" data-forge-booster-name></strong>
+                  <small id="forge-booster-summary"><span data-forge-booster-bonus></span> · Có <strong data-forge-booster-count></strong></small>
+                </span>
+              </label>
+              <div class="forge-risk" data-forge-risk>
+                <p><strong>Mất nếu hỏng</strong> <span data-forge-failure-costs></span></p>
+                <p data-forge-protected-row hidden><strong>Giữ lại</strong> <span data-forge-protected></span></p>
+              </div>
+            </section>
+          </div>
+          <ol class="forge-process" data-forge-process aria-label="Tiến trình chế tạo" hidden>
+            <li>Khai lò</li>
+            <li>Dẫn linh</li>
+            <li>Kết khí</li>
+          </ol>
+          <div class="forge-action">
+            <p class="forge-muted" data-forge-state></p>
+            <button type="button" disabled data-equipment-recipe>Chế phôi</button>
+          </div>
+        </section>
+        <div class="forge-feedback" data-forge-feedback role="status" hidden>
+          <p data-forge-message></p>
+          <p data-forge-loss hidden>Đã tiêu hao <strong data-forge-lost></strong></p>
+          <p data-forge-repeat hidden>Tỷ lệ lò lần sau <strong data-forge-next-chance></strong></p>
+        </div>
       </div>
     </div>
-    <div class="forge-ranks" role="group" aria-label="Cấp trang bị">
-      ${equipmentLadder.map(({id, label}) => `<button type="button" data-forge-rank="${id}" aria-pressed="false">${label}</button>`).join('')}
-    </div>
-    <div class="forge-modes" role="group" aria-label="Phương thức chế tạo">
-      <button type="button" data-forge-mode="forge" aria-pressed="true"><strong>Chế phôi</strong><small>Hạ đến Thượng phẩm</small></button>
-      <button type="button" data-forge-mode="refine" aria-pressed="false"><strong>Tinh luyện</strong><small>Thượng lên Cực phẩm</small></button>
-    </div>
-    <div class="forge-workspace">
-      <section class="forge-recipes" aria-labelledby="forge-recipe-heading">
-        <h3 id="forge-recipe-heading"></h3>
-        <div class="forge-set-filters" role="group" aria-label="Lọc theo bộ trang bị" data-forge-sets></div>
-        <div class="forge-recipe-toolbar">
-          <select data-forge-slot aria-label="Lọc theo ô trang bị">
-            <option value="all">Tất cả ô</option>
-            ${equipmentSlots.map(({id, label}) => `<option value="${id}">${label}</option>`).join('')}
-          </select>
-          <p class="forge-muted" data-forge-count aria-live="polite"></p>
-          <button type="button" data-forge-ready aria-pressed="false">
-            <span data-forge-ready-label>Chế tạo được</span> <span data-forge-ready-count></span>
-          </button>
-        </div>
-        <div class="forge-list" role="group" aria-label="Danh sách công thức" data-forge-list></div>
-        <p class="forge-muted" data-forge-empty hidden></p>
-      </section>
-      <section class="forge-plan" aria-labelledby="forge-item-name" data-forge-detail hidden>
-        <div class="forge-item-identity">
-          <span class="equipment-icon-frame" aria-hidden="true">
-            <img class="equipment-item-image" alt="" decoding="async" data-forge-item-image>
-          </span>
-          <div>
-            <h3 id="forge-item-name" data-forge-item-name></h3>
-            <p class="forge-item-quality" data-forge-item-quality></p>
-            <p data-forge-item-stats></p>
-          </div>
-        </div>
-        <div class="forge-required">
-          <h4>Nguyên liệu cần</h4>
-          <ul data-forge-required></ul>
-        </div>
-        <div class="forge-source" data-forge-source hidden>
-          <strong data-forge-source-item></strong>
-          <span data-forge-source-status></span>
-        </div>
-        <section class="forge-odds" data-forge-odds aria-labelledby="forge-odds-heading" hidden>
-          <div class="forge-odds-heading">
-            <h4 id="forge-odds-heading">Tỷ lệ thành công</h4>
-            <strong data-forge-chance aria-live="polite"></strong>
-          </div>
-          <meter min="0" max="100" value="0" data-forge-meter aria-labelledby="forge-odds-heading"></meter>
-          <dl class="forge-odds-details">
-            <div><dt>Tỷ lệ gốc</dt><dd data-forge-base-chance></dd></div>
-          </dl>
-          <label class="forge-booster">
-            <input type="checkbox" data-forge-booster aria-labelledby="forge-booster-label" aria-describedby="forge-booster-summary">
-            <span>
-              <strong id="forge-booster-label" data-forge-booster-name></strong>
-              <small id="forge-booster-summary"><span data-forge-booster-bonus></span> · Có <strong data-forge-booster-count></strong></small>
-            </span>
-          </label>
-          <div class="forge-risk" data-forge-risk>
-            <p><strong>Mất nếu hỏng</strong> <span data-forge-failure-costs></span></p>
-            <p data-forge-protected-row hidden><strong>Giữ lại</strong> <span data-forge-protected></span></p>
-          </div>
-        </section>
-        <section class="forge-outcomes" aria-labelledby="forge-outcomes-heading" data-forge-outcomes hidden>
-          <h4 id="forge-outcomes-heading">Phẩm khi chế tạo thành công</h4>
-          <ul data-forge-outcome-list></ul>
-        </section>
-        <ol class="forge-process" data-forge-process aria-label="Tiến trình chế tạo" hidden>
-          <li>Khai lò</li>
-          <li>Dẫn linh</li>
-          <li>Kết khí</li>
-        </ol>
-        <div class="forge-action">
-          <p class="forge-muted" data-forge-state></p>
-          <button type="button" disabled data-equipment-recipe>Chế phôi</button>
-        </div>
-      </section>
-    </div>
-    <div class="forge-feedback" data-forge-feedback role="status" hidden>
-      <p data-forge-message></p>
-      <p data-forge-loss hidden>Đã tiêu hao <strong data-forge-lost></strong></p>
-      <p data-forge-repeat hidden>Tỷ lệ lò lần sau <strong data-forge-next-chance></strong></p>
-    </div>
-    <section class="forge-materials" aria-labelledby="forge-material-heading">
-      <h3 id="forge-material-heading">Kho nguyên liệu</h3>
-      <dl>
-        ${craftMaterials.map(({id, label, source, available}) => `<div>
-          <dt>${materialIconMarkup(id)}${label}</dt>
-          <dd data-equipment-material="${id}">0</dd>
-          <dd class="forge-material-source">${source}${available ? '' : ' · Sắp có'}</dd>
-        </div>`).join('')}
-      </dl>
-    </section>
   `;
 
   const ranks = panel.querySelector('.forge-ranks');
   const modes = panel.querySelector('.forge-modes');
+  const recipes = panel.querySelector('.forge-recipes');
+  const jumpToPlan = panel.querySelector('[data-forge-jump="plan"]');
+  const jumpToRecipes = panel.querySelector('[data-forge-jump="recipes"]');
   const recipeHeading = panel.querySelector('#forge-recipe-heading');
   const filters = panel.querySelector('[data-forge-sets]');
+  const search = panel.querySelector('[data-forge-search]');
   const slotFilter = panel.querySelector('[data-forge-slot]');
   const readyFilter = panel.querySelector('[data-forge-ready]');
   const readyLabel = readyFilter.querySelector('[data-forge-ready-label]');
@@ -135,14 +161,16 @@ export function bindForgePanel(panel, {craftEquipment}) {
   const list = panel.querySelector('[data-forge-list]');
   const empty = panel.querySelector('[data-forge-empty]');
   const detail = panel.querySelector('[data-forge-detail]');
-  const itemImage = detail.querySelector('[data-forge-item-image]');
-  const name = detail.querySelector('[data-forge-item-name]');
-  const quality = detail.querySelector('[data-forge-item-quality]');
-  const itemStats = detail.querySelector('[data-forge-item-stats]');
+  const hearthPreview = panel.querySelector('[data-forge-hearth-preview]');
+  const itemImage = hearthPreview.querySelector('[data-forge-item-image]');
+  const name = hearthPreview.querySelector('[data-forge-item-name]');
+  const quality = hearthPreview.querySelector('[data-forge-item-quality]');
   const required = detail.querySelector('[data-forge-required]');
   const source = detail.querySelector('[data-forge-source]');
   const sourceItem = source.querySelector('[data-forge-source-item]');
   const sourceStatus = source.querySelector('[data-forge-source-status]');
+  const sourceStats = source.querySelector('[data-forge-source-stats]');
+  const sourceTransfer = source.querySelector('[data-forge-source-transfer]');
   const outcomes = detail.querySelector('[data-forge-outcomes]');
   const outcomeList = outcomes.querySelector('[data-forge-outcome-list]');
   const outcomesHeading = outcomes.querySelector('#forge-outcomes-heading');
@@ -246,25 +274,28 @@ export function bindForgePanel(panel, {craftEquipment}) {
     setText(protectedCosts, keptItems.join(' · '));
   }
 
-  function renderOutcomes(odds) {
+  function renderOutcomes(odds, transferLevel) {
     const refining = mode === 'refine';
-    const variants = refining ? [selectedItem.refinedItem] : selectedItem.outcomes;
-    const chances = new Map(odds.outcomes.map(({item, chance}) => [item.id, chance]));
-    const chips = variants.map(item => {
+    const {equipment} = player;
+    const chips = odds.outcomes.map(({item, chance}) => {
       const grade = selectedRank.grades.find(grade => grade.id === item.gradeId);
-      const itemChance = chances.get(item.id) ?? 0;
       const chip = document.createElement('li');
       const label = document.createElement('strong');
       const value = document.createElement('span');
+      const stats = document.createElement('span');
       chip.dataset.forgeOutcome = item.gradeId;
       chip.dataset.grade = item.gradeId;
-      const owned = player.equipment.inventory.includes(item.id);
+      const owned = equipment.inventory.includes(item.id);
       chip.dataset.owned = String(owned);
       label.textContent = grade.label;
       value.dataset.forgeOutcomeChance = '';
-      value.textContent = owned ? 'Đã sở hữu' : formatChance.format(itemChance / 100);
-      chip.title = formatEquipmentBonuses(item.stats);
-      chip.append(label, value);
+      value.textContent = owned ? 'Đã sở hữu' : formatChance.format(chance / 100);
+      const level = refining && owned ? getEnhancementLevel(equipment, item.id) : transferLevel;
+      stats.className = 'forge-outcome-stats';
+      stats.dataset.forgeOutcomeStats = '';
+      if (refining) stats.dataset.forgeItemStats = '';
+      stats.textContent = formatEquipmentBonuses(getEnhancedItemStats(equipment, item, level));
+      chip.append(label, value, stats);
       return chip;
     });
     outcomes.hidden = false;
@@ -274,26 +305,34 @@ export function bindForgePanel(panel, {craftEquipment}) {
 
   function renderDetail() {
     detail.hidden = !selectedItem;
+    hearthPreview.hidden = !selectedItem;
+    jumpToPlan.hidden = !selectedItem;
     if (!selectedItem) {
+      showItemImage(itemImage, null);
       delete forge.dataset.equipmentRecipe;
       forge.disabled = true;
       return;
     }
 
-    const {materials} = player.equipment;
+    const {equipment} = player;
+    const {materials} = equipment;
     const refining = mode === 'refine';
     const odds = previewForge(player, selectedItem, {mode, useBooster:booster.checked});
     const target = refining ? selectedItem.refinedItem : selectedItem;
+    if (target.gradeId) hearthPreview.dataset.grade = target.gradeId;
+    else delete hearthPreview.dataset.grade;
     showItemImage(itemImage, target);
     setText(name, selectedItem.name);
     setText(quality, refining ? `${selectedRank.label} cấp · Thượng → Cực phẩm` : `${selectedRank.label} cấp`);
-    itemStats.hidden = !refining;
-    if (refining) setText(itemStats, formatEquipmentBonuses(target.stats));
     source.hidden = !refining || odds.owned;
+    const transferLevel = refining && odds.hasSource ? getEnhancementLevel(equipment, odds.sourceItem.id) : 0;
     if (!source.hidden) {
       source.dataset.enough = String(odds.hasSource);
-      setText(sourceItem, `${selectedItem.sourceItem.name} · Thượng phẩm`);
+      setText(sourceItem, `${odds.sourceItem.name} · Thượng phẩm`);
       setText(sourceStatus, odds.hasSource ? 'Đã có món gốc' : 'Thiếu món gốc');
+      setText(sourceStats, formatEquipmentBonuses(getEnhancedItemStats(equipment, odds.sourceItem, transferLevel)));
+      sourceTransfer.hidden = !transferLevel;
+      if (transferLevel) setText(sourceTransfer, `Giữ cấp cường hóa +${formatNumber(transferLevel)} khi thành công`);
     }
     const ingredients = craftMaterials.filter(({id}) => odds.recipe[id]).map(material => {
       const row = document.createElement('li');
@@ -313,7 +352,7 @@ export function bindForgePanel(panel, {craftEquipment}) {
     });
     required.replaceChildren(...ingredients);
     renderOdds(odds);
-    renderOutcomes(odds);
+    renderOutcomes(odds, transferLevel);
     forge.dataset.equipmentRecipe = selectedItem.id;
     forge.disabled = !odds.canCraft;
     setText(forge, refining ? 'Tinh luyện lên Cực' : 'Chế phôi');
@@ -329,8 +368,10 @@ export function bindForgePanel(panel, {craftEquipment}) {
     }
     const ranked = forgeRecipes.filter(item => item.rankId === selectedRank.id);
     const selectedSlot = slotFilter.value;
+    const terms = normalizeSearch(search.value).split(' ').filter(Boolean);
     const matching = ranked.filter(item => (selectedSet === 'all' || item.setId === selectedSet)
-      && (selectedSlot === 'all' || item.slot === selectedSlot));
+      && (selectedSlot === 'all' || item.slot === selectedSlot)
+      && terms.every(term => recipeSearchNames.get(item.id).includes(term)));
     const previews = new Map(matching.map(item => [item, previewForge(player, item, {mode})]));
     const ready = matching.filter(item => previews.get(item).canCraft);
     const choices = onlyReady ? ready : matching;
@@ -371,7 +412,9 @@ export function bindForgePanel(panel, {craftEquipment}) {
   }
 
   function lockDuringAttempt(locked) {
-    for (const control of [slotFilter, readyFilter, ...ranks.children, ...modes.children, ...filters.children, ...list.children]) {
+    const controls = [search, slotFilter, readyFilter, jumpToPlan, jumpToRecipes,
+      ...ranks.children, ...modes.children, ...filters.children, ...list.children];
+    for (const control of controls) {
       control.disabled = locked;
     }
     if (locked) {
@@ -424,6 +467,11 @@ export function bindForgePanel(panel, {craftEquipment}) {
     phaseTimer = setTimeout(() => showForgeStep(index + 1), 210);
   }
 
+  function showSection(section) {
+    section.focus({preventScroll:true});
+    section.scrollIntoView({block:'start', inline:'nearest', behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+  }
+
   ranks.addEventListener('click', event => {
     const button = event.target.closest('[data-forge-rank]');
     if (!button || button.dataset.forgeRank === selectedRank.id) return;
@@ -446,7 +494,10 @@ export function bindForgePanel(panel, {craftEquipment}) {
     selectedSet = filter.dataset.forgeSet;
     updateFilters();
   });
+  search.addEventListener('input', updateFilters);
   slotFilter.addEventListener('change', updateFilters);
+  jumpToPlan.addEventListener('click', () => showSection(detail));
+  jumpToRecipes.addEventListener('click', () => showSection(recipes));
   readyFilter.addEventListener('click', () => {
     onlyReady = !onlyReady;
     updateFilters();

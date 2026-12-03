@@ -432,6 +432,42 @@ def open_forge(page, touch=False):
     return panel
 
 
+def expect_forge_catalog(page, panel):
+    dialog = page.locator('#feature-dialog')
+    search = panel.get_by_role('searchbox', name='Tìm công thức', exact=True)
+    recipes = panel.locator('[data-forge-select]')
+    initial_count = recipes.count()
+    assert initial_count > 1
+
+    search.fill('kiem nguyet hoa')
+    expect(recipes).to_have_count(1)
+    expect(recipes).to_have_attribute('data-forge-select', 'hoang-nguyet-hoa-weapon')
+    search.fill('cong thuc khong ton tai')
+    expect(recipes).to_have_count(0)
+    expect(panel.locator('[data-forge-empty]')).to_have_text('Chưa có công thức phù hợp với bộ lọc này.')
+    search.clear()
+    expect(recipes).to_have_count(initial_count)
+
+    shortcut = page.locator('#hud-shortcuts [data-hud-page="craft"] .hud-shortcut-icon')
+    for element, filename in [
+        (panel.locator('.forge-hearth'), 'craft-workshop.webp'),
+        (shortcut, 'craft-shortcut-v2.png'),
+    ]:
+        assert element.evaluate(r"""async (element, filename) => {
+          const background = getComputedStyle(element).backgroundImage;
+          const source = [...background.matchAll(/url\("([^"]+)"\)/g)]
+            .find(([, url]) => new URL(url).pathname.endsWith('/' + filename))?.[1];
+          if (!source) return false;
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          return image.naturalWidth > 0;
+        }""", filename), f'Ảnh {filename} hiển thị trong giao diện Chế tạo'
+
+    for element in (dialog, panel, panel.locator('.forge-workspace')):
+        assert element.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
+
+
 def forge_material(panel, material_id):
     return panel.locator(f'[data-equipment-material="{material_id}"]')
 
@@ -478,7 +514,9 @@ def forge_probability(page, url):
         page.locator('#progression-debug-button').click()
         expect(admin).to_be_visible()
 
-    forge = select_weapon()
+    forge = open_forge(page)
+    expect_forge_catalog(page, forge)
+    forge.locator(f'[data-forge-select="{recipe_id}"]').click()
     chance = forge.locator('[data-forge-chance]')
     booster = forge.locator('[data-forge-booster]')
     booster_count = forge.locator('[data-forge-booster-count]')
@@ -1647,6 +1685,7 @@ def touch_equipment_hud(page, url):
 
     dialog = page.locator('#feature-dialog')
     forge = open_forge(page, touch=True)
+    expect_forge_catalog(page, forge)
     assert dialog.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
     forge.locator('[data-forge-rank="huyen"]').tap()
     expect(forge.locator('[data-forge-empty]')).to_have_text('Chưa có công thức Huyền cấp.')

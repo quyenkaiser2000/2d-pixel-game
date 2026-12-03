@@ -58,7 +58,7 @@ export const roads=[
   {points:[[3478,724],[3482,665],[3482,610],[3499,551]],width:25,surface:'library'},
   {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
   {points:[[3155,551],[3070,525],[3125,448],[3174,405],[3270,388],[3438,366],[3628,380],[3742,449],[3761,585],[3754,644],[3700,692],[3665,719],[3616,724]],width:19,surface:'library'},
-  {points:[[2590,1130],[2726,1089],[2800,1135],[2845,1150]],width:31,surface:'seal'}
+  {points:[[2590,1130],[2700,1094],[2845,1094],[2845,1210]],width:31,surface:'seal'}
 ];
 
 export const stairs=[
@@ -84,7 +84,7 @@ export const sites=[
   islandCompounds.sword.hall,
   {type:'hall',x:610,y:1461,width:185,style:'herb',name:'Linh Dược Các'},
   islandCompounds.library.hall,
-  {type:'seal',x:2845,y:1196,width:170,name:'Trấn Uyên'}
+  {type:'seal',x:2845,y:1616,width:170,name:'Trấn Uyên'}
 ];
 
 export const herbGarden={x:709,y:1456,w:364,h:293,axis:891};
@@ -107,7 +107,7 @@ export const guides=[
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
   {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
-  {id:'warden',name:'Hộ pháp',x:2722,y:1190,style:'red'}
+  {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}
 ];
 export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];

@@ -26,12 +26,12 @@ const S={
 const {x:CX,y:CY,rx,ry,chamfer,terrace:T,north:N,south:SO,pedestal:P}=sealPlaza;
 
 /* đá lát lớn, kích thước lệch nhau theo hàng, nứt, mất viên lộ đất rêu */
-function flagstone(px,py,seed=0) {
+function flagstone(px,py,seed=0,clean=false) {
   const h=17, row=Math.floor(py/h), ly=py-row*h;
   const w=34+Math.floor(hash(row,seed+3)*14), shift=hash(row,seed+9)*w;
   const col=Math.floor((px+shift)/w), lx=px+shift-col*w;
   if(lx>=w-1.2||ly>=h-1.2) return S.mortar.slice();
-  if(hash(col,row+seed*7)<.035) {                       // viên đá mất
+  if(!clean && hash(col,row+seed*7)<.035) {                       // viên đá mất
     let c=mix(S.dirt,S.moss,vnoise(px*.3,py*.3));
     if(hash(Math.floor(px),Math.floor(py))<.2) c=tint(c,22);
     return c;
@@ -69,8 +69,39 @@ function octStone(px,py,e) {
   return c;
 }
 
+/* Đường lát đá từ đầu cầu thẳng tới thềm cổng, bậc lên thềm từ phía bắc: người đến gặp cổng trước, rồi mới vào sân. */
+function approach(ctx) {
+  const stairTop=CY-ry-26;
+  const segs=[{x:2690,y:1078,w:170,h:32},{x:2822,y:1094,w:46,h:stairTop-1094}];
+  const left=2686, top=1074, w=186, h=stairTop-1074+2;
+  const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
+  art.width=w; art.height=h;
+  const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;
+  for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
+    const px=left+i+.5, py=top+j+.5;
+    const r=segs.find(q=>px>q.x&&px<q.x+q.w&&py>q.y&&py<q.y+q.h);
+    if(!r) continue;
+    const inX=Math.min(px-r.x,r.x+r.w-px), inY=Math.min(py-r.y,r.y+r.h-py);
+    const vertical=r.h>r.w, e=vertical?inX:inY;
+    let c;
+    if(e<2 && !(segs[0]===r && px>2822 && py>1100) && !(segs[1]===r && py<1110)) c=S.dark.slice();
+    else if(e<4 && !(segs[0]===r && px>2822 && py>1100) && !(segs[1]===r && py<1110)) c=S.top.slice();
+    else c=flagstone(px,py,3,true);
+    const p=(j*w+i)*4; d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
+  }
+  g.putImageData(img,0,0);
+  ctx.fillStyle='#1e18283a'; ctx.fillRect(2692,1110,130,4);
+  ctx.drawImage(art,left,top);
+  // trụ đèn đá hai bên đầu đường
+  for(const [x,y] of [[2808,stairTop-4],[2882,stairTop-4]]) {
+    ellipse(ctx,'#1e18284a',x+2,y+3,7,3);
+    pixel(ctx,x-4,y-18,8,18,'#6c6680'); pixel(ctx,x-4,y-18,3,18,'#9a94ae');
+    pixel(ctx,x-6,y-22,12,4,'#b4aec6'); pixel(ctx,x-2,y-16,4,4,'#ffb06a');
+  }
+}
+
 function paintGround(ctx) {
-  const left=CX-rx-8, top=T.y-4, right=CX+rx+8, bottom=CY+ry+SO.depth+16;
+  const left=CX-rx-8, top=CY-ry-30, right=CX+rx+8, bottom=Math.max(CY+ry+20,T.bottom+4);
   const w=right-left, h=bottom-top;
   const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
   art.width=w; art.height=h;
@@ -80,9 +111,9 @@ function paintGround(ctx) {
     const e=sealPlazaEdge(px,py);
     let c=null;
     const inTerrace=px>=T.x && px<=T.x+T.w && py>=T.y && py<T.bottom;
-    const northStair=Math.abs(px-CX)<N.w/2 && py>=T.face && py<CY-ry+6;
+    const northStair=Math.abs(px-CX)<N.w/2 && py>=CY-ry-26 && py<CY-ry+4;
     if(northStair) {
-      const step=Math.floor((py-T.face)/5), ly=(py-T.face)%5;
+      const step=Math.floor((py-(CY-ry-26))/5), ly=(py-(CY-ry-26))%5;
       c=S.pale[step%3].slice();
       if(ly<1) c=S.top.slice(); else if(ly>3.6) c=tint(c,-34);
       if(Math.abs(px-CX)>N.w/2-4) c=S.wall[1].slice();
@@ -112,14 +143,7 @@ function paintGround(ctx) {
     } else if(e>-16 && py>CY-ry*.3) {
       // tường chắn nhìn thấy ở phía nam và hai bên, bậc nam xuyên tường
       const out=-e;
-      if(Math.abs(px-CX)<SO.w/2 && py>CY) {
-        const yy=py-(CY+ry), step=Math.floor(yy/5), ly=yy%5;
-        if(yy>=0 && yy<SO.depth) {
-          c=S.pale[step%3].slice();
-          if(ly<1) c=S.top.slice(); else if(ly>3.6) c=tint(c,-32);
-          if(Math.abs(px-CX)>SO.w/2-4) c=S.wall[0].slice();
-        }
-      } else if(py>CY) {
+      if(py>CY) {
         const k=Math.floor((px-left+(out>8?15:0))/30);
         c=S.wall[Math.floor(hash(k,out>8?7:6)*4)].slice();
         if(Math.abs(out-8)<.6 || ((px-left+(out>8?15:0))%30)<1) c=tint(c,-26);
@@ -213,7 +237,7 @@ function ruins(ctx) {
   for(let k=0;k<70;k++) {
     const a=random()*Math.PI*2, r=1.02+random()*.16;
     const x=CX+Math.cos(a)*rx*r, y=CY+Math.sin(a)*ry*r;
-    if((Math.abs(x-CX)<70) || sealPlazaEdge(x,y)>-6) continue;
+    if((Math.abs(x-CX)<70) || sealPlazaEdge(x,y)>-6 || (y>T.y-6 && Math.abs(x-CX)<T.w/2+6)) continue;
     const s=2+random()*(k%6===0?6:3);
     ellipse(ctx,'#2a243650',x+1,y+s*.5,s+1,s*.45);
     polygon(ctx,'#6d6878',[[x-s,y],[x-s*.6,y-s*.8],[x+s*.7,y-s*.7],[x+s,y],[x+s*.4,y+s*.4]]);
@@ -237,7 +261,7 @@ function autumnShrubs(ctx,land) {
   for(let k=0;k<40;k++) {
     const a=random()*Math.PI*2, r=1.14+random()*.5;
     const x=CX+Math.cos(a)*rx*r, y=CY+Math.sin(a)*ry*r;
-    if(land.marginAt(x,y)<14 || Math.abs(x-CX)<60 || (y<T.bottom+10 && Math.abs(x-CX)<T.w/2+12)) continue;
+    if(land.marginAt(x,y)<14 || Math.abs(x-CX)<60 || (y>T.y-14 && y<T.bottom+14 && Math.abs(x-CX)<T.w/2+14) || (y<CY-ry && Math.abs(x-CX)<50)) continue;
     const p=palettes[k%3], s=7+random()*4;
     ellipse(ctx,'#1c182650',x+2,y+s*.45,s+3,s*.45);
     for(let l=0;l<14;l++) {                                  // chùm lá nhỏ chồng lớp, sáng dần lên trên
@@ -275,7 +299,7 @@ function rockyGround(ctx,land) {
     const a=random()*Math.PI*2, r=1.15+random()*.7;
     const x=CX+Math.cos(a)*rx*r, y=CY+Math.sin(a)*ry*r;
     if(land.marginAt(x,y)<16 || (Math.abs(x-CX)<60 && (y>CY+ry || y<T.y+20)) || sealPlazaEdge(x,y)>-20) continue;
-    if(y<T.bottom+20 && y>T.y-24 && Math.abs(x-CX)<T.w/2+20) continue;
+    if((y<T.bottom+20 && y>T.y-24 && Math.abs(x-CX)<T.w/2+20) || (y<CY-ry && Math.abs(x-CX)<60)) continue;
     // cụm đá: một tảng lớn và hai ba tảng nhỏ, mặt trên sáng, mặt bên tối, vết nứt và rêu
     const n=2+Math.floor(random()*3);
     for(let q=0;q<n;q++) {
@@ -323,6 +347,7 @@ export function drawTranUyen(ctx,land) {
   cliffLip(ctx,land);
   rockyGround(ctx,land);
   autumnShrubs(ctx,land);
+  approach(ctx);
   paintGround(ctx);
   goldInlay(ctx);
   runePads(ctx);
@@ -378,7 +403,7 @@ export function drawSealBrazier(ctx,{x,y},time) {
 /* Cổng đá cổ Trấn Uyên vẽ lại: hai trụ vuông chạm phù văn phát sáng, hai xà, mái ngói cong vỡ một đầu,
    dây leo lá đỏ, đá vụn dưới chân. Vẽ ở độ phân giải gấp đôi cho nét mảnh. */
 export function sealGateSprite(item) {
-  const W=230,H=200,K=2;
+  const W=230,H=200,K=2,Z=.76;
   const image=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(W*K,H*K);
   image.width=W*K; image.height=H*K;
   const ctx=image.getContext('2d');
@@ -470,5 +495,5 @@ export function sealGateSprite(item) {
     if(Math.abs(x)<30) continue;
     polygon(ctx,k%3?'#6c6680':'#3e384e',[[x-s,y],[x,y-s],[x+s,y],[x,y+s*.5]]);
   }
-  return {image,w:W,h:H,anchor:8};
+  return {image,w:W*Z,h:H*Z,anchor:8*Z};
 }

@@ -70,7 +70,7 @@ const swordOutline=[[505,1040],[505,740],[560,740],[560,652],[1010,652],[1010,74
    bệ lửa linh ở tâm, bốn lư lửa ở bốn góc, bậc thang nam. */
 export const sealPlaza={
   x:2845,y:1375, rx:215, ry:135, chamfer:92,
-  terrace:{x:2700,y:1135,w:290,face:1212,bottom:1226},
+  terrace:{x:2700,y:1500,w:290,face:1632,bottom:1646},
   north:{x:2800,w:90}, south:{x:2805,w:80,depth:34},
   pedestal:{rx:34,ry:18},
   braziers:[[2688,1292],[3002,1292],[2688,1458],[3002,1458]]
@@ -83,12 +83,12 @@ export function sealSolidAt(x,y) {
   const {x:cx,y:cy,ry,terrace,north,south,pedestal,braziers}=sealPlaza;
   const e=sealPlazaEdge(x,y);
   // lan can / tường đổ quanh sân, chừa lối bắc và nam
-  if(e>-4 && e<4 && !(Math.abs(x-cx)<north.w/2 && y<cy) && !(Math.abs(x-cx)<south.w/2 && y>cy)) return true;
+  if(e>-4 && e<4 && Math.abs(x-cx)>=north.w/2) return true;
   if(((x-cx)/pedestal.rx)**2+((y-cy)/pedestal.ry)**2<1) return true;
   if(braziers.some(([bx,by])=>((x-bx)/15)**2+((y-by)/8)**2<1)) return true;
   // mặt đứng thềm cổng, chừa bậc
-  if(y>=terrace.face && y<terrace.bottom && x>terrace.x && x<terrace.x+terrace.w && Math.abs(x-cx)>north.w/2) return true;
-  if(y>terrace.y+30 && y<terrace.bottom && (Math.abs(x-terrace.x)<4 || Math.abs(x-terrace.x-terrace.w)<4)) return true;
+  if(y>=terrace.face && y<terrace.bottom && x>terrace.x && x<terrace.x+terrace.w) return true;
+  if(y>terrace.y+12 && y<terrace.bottom && (Math.abs(x-terrace.x)<4 || Math.abs(x-terrace.x-terrace.w)<4)) return true;
   return false;
 }
 

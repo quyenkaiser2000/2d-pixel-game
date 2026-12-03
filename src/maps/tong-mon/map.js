@@ -127,7 +127,7 @@ function spawnObjects(land,atlases) {
   objects.push(...plazaPillars(),astrolabe,
     ...islandStructures,
     ...sealPlaza.braziers.map(([x,y])=>({type:'seal-brazier',x,y})),
-    {type:'seal-brazier',x:2752,y:1226},{type:'seal-brazier',x:2938,y:1226},
+    {type:'seal-brazier',x:2770,y:1626},{type:'seal-brazier',x:2920,y:1626},
     {type:'spirit-flame',x:sealPlaza.x,y:sealPlaza.y,w:80,h:80},
     ...swordPlaza.spouts.flatMap(sp=>[
       {type:'waterfall',x:sp.x,y:sp.wall+8,w:5,length:13,h:20},

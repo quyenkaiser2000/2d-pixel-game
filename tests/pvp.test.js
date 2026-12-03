@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mkdtemp, rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import WebSocket from 'ws';
+import {createAccountApi} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
 
 function open(port) {
@@ -22,6 +26,53 @@ function open(port) {
     })
   })));
 }
+
+test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và không lặp lại khi gửi lại', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-forge-'));
+  const api = await createAccountApi(join(folder, 'game.sqlite'), undefined, {databaseUrl:null});
+  const server = createServer((req, res) => api(req, res, req.url));
+  const presence = attachPresence(server, api.identify);
+  api.onUpperGradeCrafted = presence.announceForge;
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    presence.close();
+    await new Promise(resolve => server.close(resolve));
+    api.close();
+    await rm(folder, {recursive:true, force:true});
+  });
+  const {port} = server.address();
+  const first = await open(port), second = await open(port);
+  first.send({t:'map', m:'tong-mon'});
+  second.send({t:'map', m:'rung-tuyet'});
+  await Promise.all([first.next(event => event.m === 'tong-mon'), second.next(event => event.m === 'rung-tuyet')]);
+  let cookie;
+  const call = (path, method, body) => fetch(`http://127.0.0.1:${port}/api/${path}`, {
+    method, headers:{'Content-Type':'application/json', ...(cookie && {Cookie:cookie})},
+    body:body && JSON.stringify(body)
+  });
+  const registered = await call('register', 'POST', {username:'kiem_thu', password:'test-password-123'});
+  assert.equal(registered.status, 201);
+  cookie = registered.headers.get('set-cookie').split(';')[0];
+  const saved = await call('progress', 'PUT', {revision:0, progress:{equipment:{materials:{fang:4}}}});
+  assert.equal(saved.status, 200);
+
+  const rolls = [0, .99];
+  t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
+  const request = {revision:1, recipeId:'hoang-tung-moc-weapon', mode:'forge'};
+  const response = await call('forge', 'POST', request);
+  assert.equal(response.status, 200);
+  const {revision, result, equipment} = await response.json();
+  assert.equal(result.item.gradeId, 'thuong');
+  assert.ok(equipment.inventory.includes(result.item.id));
+  const notices = await Promise.all([first, second].map(client => client.next(event => event.t === 'forge-news')));
+  assert.deepEqual(notices, Array(2).fill({t:'forge-news', username:'kiem_thu', item:result.item.name}));
+  assert.equal((await call('forge', 'POST', request)).status, 409);
+  const sale = await call('forge/sell', 'POST', {revision, itemId:result.item.id});
+  const sold = await sale.json();
+  assert.equal(sold.currency.linhThach, 20);
+  assert.ok(!sold.equipment.inventory.includes(result.item.id));
+  assert.ok([first, second].every(client => !client.inbox.some(event => event.t === 'forge-news')));
+});
 
 test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   const server = createServer();

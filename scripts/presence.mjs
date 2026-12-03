@@ -161,5 +161,9 @@ export function attachPresence(server, identify) {
     }
   }, tickMs);
 
-  return {updateStats, close() { clearInterval(timer); for (const ws of players.keys()) ws.terminate(); wss.close(); }};
+  function announceForge(username, item) {
+    for (const ws of players.keys()) send(ws, {t:'forge-news', username, item});
+  }
+
+  return {updateStats, announceForge, close() { clearInterval(timer); for (const ws of players.keys()) ws.terminate(); wss.close(); }};
 }

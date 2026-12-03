@@ -98,7 +98,10 @@ export function openPostgresAccountStore(db) {
       return db.transaction(async q => {
         const account = await sessionAccount(hash, q);
         if (!account) return {status:401};
-        const row = (await q('select revision from game.characters where account_id = $1 for update', [account.id]))[0];
+        // The account row already exists on the first save, before a character row can be locked.
+        await q('select id from game.accounts where id = $1 for update', [account.id]);
+        if (!(await sessionAccount(hash, q))) return {status:401};
+        const row = (await q('select revision from game.characters where account_id = $1', [account.id]))[0];
         const revision = row?.revision ?? 0;
         if (revision !== expectedRevision) return {status:409};
         await writeProgress(q, account.id, revision + 1, progress);

@@ -75,4 +75,18 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
   assert.deepEqual(restorePlayer(resumedAccount.progress).player.spiritRoots, roots);
   assert.equal((await call('login', {method:'POST', body:{...credentials, password:'wrong-password'}})).status, 401);
+
+  const forgeInputs = {...resumedAccount.progress, equipment:{materials:{fang:2}}};
+  assert.equal((await call('progress', {method:'PUT', token:loginToken,
+    body:{revision:4, progress:forgeInputs}})).status, 200);
+  const rolls = [0, .99];
+  t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
+  const forged = await call('forge', {method:'POST', token:loginToken,
+    body:{revision:5, recipeId:'hoang-tung-moc-weapon', mode:'forge'}});
+  assert.equal(forged.status, 200);
+  const {result, revision} = await forged.json();
+  assert.equal(result.item.gradeId, 'thuong');
+  const sale = await call('forge/sell', {method:'POST', token:loginToken, body:{revision, itemId:result.item.id}});
+  assert.equal(sale.status, 200);
+  assert.equal((await sale.json()).currency.linhThach, 45);
 });

@@ -6,7 +6,7 @@ import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 const sendInterval = 66;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
-const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set();
+const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 
@@ -22,6 +22,10 @@ function connect() {
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t === 'forge-news') {
+      for (const listener of forgeListeners) listener(data);
+      return;
+    }
     if (data.m !== mapId) return;
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
@@ -76,6 +80,7 @@ export const presence = {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
   },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onForge(listener) { forgeListeners.add(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   map:() => mapId,

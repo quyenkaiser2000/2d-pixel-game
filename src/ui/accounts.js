@@ -18,7 +18,7 @@ export function bindAccounts(dialog, button, capture, openDialog) {
   const status = dialog.querySelector('[data-account-status]');
   const logout = dialog.querySelector('[data-logout]');
   const retry = dialog.querySelector('[data-retry-account]');
-  let account, saved, pending, blocked;
+  let account, saved, pending, blocked, forgeRequest;
   let closing = false;
 
   function message(text) {
@@ -70,7 +70,7 @@ export function bindAccounts(dialog, button, capture, openDialog) {
       close.hidden = false;
       logout.hidden = false;
       message('Đã đăng nhập.');
-      setInterval(() => { if (!closing) void save(); }, 2500);
+      setInterval(() => { if (!closing && !forgeRequest) void save(); }, 2500);
     } else openDialog(dialog);
     return {account};
   }
@@ -101,7 +101,7 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     logout.disabled = true;
     try {
       // Flush again in case progress changed while an earlier save was in flight.
-      if (!await save() || !await save()) return;
+      if (!await saveNow()) return;
       await request('logout', 'POST', {});
       location.reload();
     } catch (error) {
@@ -111,10 +111,26 @@ export function bindAccounts(dialog, button, capture, openDialog) {
       logout.disabled = false;
     }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) void save(); });
-  window.addEventListener('pagehide', () => { void save(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void saveNow(); });
+  window.addEventListener('pagehide', () => { void saveNow(); });
 
   // Lưu ngay (ví dụ chiến lực vừa đổi), không chờ lượt tự lưu; đang lưu dở thì lưu tiếp sau đó.
-  const saveNow = () => pending ? pending.then(save) : save();
-  return {init, saveNow};
+  const saveNow = async () => {
+    if (forgeRequest) await forgeRequest.catch(() => {});
+    if (pending && !await pending) return false;
+    return save();
+  };
+
+  function forge(path, details, apply) {
+    if (!account || closing || forgeRequest) return null;
+    forgeRequest = (async () => {
+      if (pending && !await pending || !await save()) throw new Error(status.textContent);
+      const response = await request(path, 'POST', {...details, revision:account.revision});
+      account.revision = response.revision;
+      if (response.result) apply(response);
+      return response.result;
+    })().finally(() => { forgeRequest = undefined; });
+    return forgeRequest;
+  }
+  return {init, saveNow, forge, forging:() => Boolean(forgeRequest)};
 }

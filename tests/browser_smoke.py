@@ -220,7 +220,7 @@ def navigation_hud(page):
     ]:
         page.locator(f'#hud-shortcuts [data-hud-page="{key}"]').click()
         expect(dialog).to_be_visible()
-        expect(dialog.locator('h2')).to_have_text(title)
+        expect(dialog.locator('#feature-heading')).to_have_text(title)
         panel = dialog.locator(f'[data-hud-panel="{key}"]')
         expect(panel.locator(f'[data-value="{field}"]')).to_have_text(value)
         if key == 'character':
@@ -591,7 +591,7 @@ def open_forge(page, touch=False):
     (shortcut.tap if touch else shortcut.click)()
     dialog = page.locator('#feature-dialog')
     panel = dialog.locator('[data-hud-panel="craft"]')
-    expect(dialog.locator('h2')).to_have_text('Chế tạo')
+    expect(dialog.locator('#feature-heading')).to_have_text('Chế tạo')
     expect(panel).to_be_visible()
     return panel
 
@@ -648,9 +648,16 @@ def forge_equipment(panel, recipe_id, *, touch=False, quality_roll=0, refine=Fal
     }""", quality_roll)
     try:
         (action.tap if touch else action.click)()
-        feedback = panel.locator('[data-forge-feedback]')
+        popup = panel.locator('#forge-attempt-dialog')
+        expect(popup).to_be_visible()
+        expect(popup.locator('[data-forge-scene]')).to_be_visible()
+        feedback = popup.locator('[data-forge-feedback]')
         expect(feedback).to_be_visible()
         expect(feedback).to_contain_text('Đã tinh luyện' if refine else 'Đã chế tạo')
+        expect(popup.locator('[data-forge-scene]')).to_be_hidden()
+        collect = panel.locator('[data-forge-collect]')
+        (collect.tap if touch else collect.click)()
+        expect(popup).to_be_hidden()
     finally:
         panel.evaluate('() => { Math.random = window.restoreForgeRandom; delete window.restoreForgeRandom; }')
     expect(panel).to_be_visible()
@@ -686,7 +693,7 @@ def forge_probability(page, url):
     booster_count = forge.locator('[data-forge-booster-count]')
     trial = forge.locator(f'[data-equipment-recipe="{recipe_id}"]')
     feedback = forge.locator('[data-forge-feedback]')
-    for grade, percent in [('ha', '65%'), ('trung', '27%'), ('thuong', '8%')]:
+    for grade, percent in [('ha', '65%'), ('trung', '30%'), ('thuong', '5%')]:
         expect(forge.locator(f'[data-forge-outcome="{grade}"] [data-forge-outcome-chance]')).to_have_text(percent)
     expect(forge.locator('[data-forge-outcome="cuc"]')).to_have_count(0)
     expect(forge.locator('[data-forge-marks]')).to_have_count(0)
@@ -709,7 +716,7 @@ def forge_probability(page, url):
     expect(forge.locator('[data-forge-failure-costs]')).to_contain_text('Nguyệt Hoa Linh Lộ')
     expect(forge.locator('[data-forge-protected]')).to_contain_text('Tơ Nguyệt Ảnh')
     trial.click()
-    expect(forge.locator('[data-forge-process]')).to_be_visible()
+    expect(forge.locator('[data-forge-scene]')).to_be_visible()
     expect(trial).to_be_disabled()
     expect(feedback).to_be_visible()
     expect(feedback).to_have_attribute('data-result', 'failed')
@@ -719,6 +726,7 @@ def forge_probability(page, url):
     expect(booster).to_be_disabled()
     for material_id, amount in [('fang', '27'), ('frost', '28'), ('moon', '30')]:
         expect(forge_material(forge, material_id)).to_have_text(amount)
+    forge.locator('[data-forge-ack]').click()
     close.click()
 
     choose_map(page, 'rung-tuyet')
@@ -764,6 +772,7 @@ def forge_probability(page, url):
     expect(forge_material(forge, 'cuc-linh-tuy')).to_have_text('1')
     expect(forge_material(forge, 'frost')).to_have_text('23')
     expect(page.locator('#hero-power')).to_have_text(power_before)
+    forge.locator('[data-forge-ack]').click()
     forge_equipment(forge, recipe_id, refine=True)
     expect(forge_material(forge, 'cuc-linh-tuy')).to_have_text('0')
     close.click()
@@ -802,7 +811,7 @@ def enhancement_hud(page, url, touch=False):
 
     def open_enhancement():
         activate(page.locator('#hud-shortcuts [data-hud-page="enhancement"]'))
-        expect(dialog.locator('h2')).to_have_text('Rèn đồ')
+        expect(dialog.locator('#feature-heading')).to_have_text('Rèn đồ')
         expect(panel).to_be_visible()
 
     def open_admin():
@@ -1092,7 +1101,7 @@ def equipment_hud(page, url):
         expect(delta).to_have_text(change)
 
     open_equipment()
-    expect(dialog.locator('h2')).to_have_text('Trang bị')
+    expect(dialog.locator('#feature-heading')).to_have_text('Trang bị')
     expect(panel.locator('[data-equipment-slot]')).to_have_count(6)
     expect_equipment_doll(panel)
     expect(owned).to_have_count(0)

@@ -1,9 +1,12 @@
+import { grantSpiritStones } from './currency.js';
 import {
   collectEquipmentStats, enhancementProtectionDropChance, enhancementProtectionId, equipmentMaterialDrops,
-  getEnhancementLevel, getForgeRecipe, refinementDropChance, refinementMaterialId
+  getEnhancementLevel, getEquipmentItem, getForgeRecipe, refinementDropChance, refinementMaterialId
 } from './equipment.js';
 
-const qualityWeights = [65, 27, 8];
+const lowerGradeWeights = [65, 30];
+const upperGradeChance = 5;
+const salePrices = {ha:5, trung:10, thuong:20, cuc:40};
 const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
 const hoangForgeRules = [
   {gradeId:'ha', baseChance:90, id:'tung-moc-chi-tuy', label:'Tùng Mộc Chi Tủy', bonus:10},
@@ -46,14 +49,15 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   const sourceItem = refining ? blueprint.sourceItem : null;
   const hasSource = !sourceItem || inventory.includes(sourceItem.id);
   const variants = refining ? [blueprint.refinedItem] : blueprint.outcomes;
-  const candidates = variants.map((item, index) => ({
-    item, weight:inventory.includes(item.id) ? 0 : (refining ? 100 : qualityWeights[index])
+  const owned = variants.every(item => inventory.includes(item.id));
+  const upperChance = !refining && !inventory.includes(blueprint.sourceItem.id) ? upperGradeChance : 0;
+  const lowerWeight = refining ? 0 : lowerGradeWeights.reduce((sum, weight, index) =>
+    inventory.includes(variants[index].id) ? sum : sum + weight, 0);
+  const outcomes = variants.map((item, index) => ({
+    item, chance: inventory.includes(item.id) ? 0 : refining ? 100 : index === 2 ? upperChance
+      : lowerGradeWeights[index] * (100 - upperChance) / lowerWeight
   }));
-  const availableWeight = candidates.reduce((sum, {weight}) => sum + weight, 0);
-  const owned = availableWeight === 0;
-  const outcomes = candidates.map(({item, weight}) => ({
-    item, chance:owned ? 0 : weight * 100 / availableWeight
-  }));
+  const missingChance = !owned && !refining && lowerWeight === 0 ? 100 - upperChance : 0;
 
   const boosterCount = materials[booster.id] ?? 0;
   const canUseBooster = boosterCount > 0 && baseChance < 100 && !owned;
@@ -71,7 +75,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   return {
     chance:baseChance + boosterBonus, baseChance,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
-    canCraft, owned, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
+    canCraft, owned, recipe, sourceItem, hasSource, outcomes, missingChance, failureCosts, protectedCosts
   };
 }
 
@@ -83,24 +87,27 @@ export function craftEquipment(player, recipeId, {
   if (!preview?.canCraft || (useBooster && !preview.usingBooster && preview.chance < 100)) return null;
 
   const {equipment} = player;
-  const {chance, booster, usingBooster, recipe, sourceItem, outcomes, failureCosts, baseChance} = preview;
-  const success = chance === 100 || roll() < chance / 100;
+  const {chance, booster, usingBooster, recipe, sourceItem, outcomes, missingChance, failureCosts, baseChance} = preview;
+  const passed = chance === 100 || roll() < chance / 100;
   let item = null;
-  if (success) {
+  if (passed) {
     const available = outcomes.filter(outcome => outcome.chance > 0);
-    let remaining = available.length > 1 ? qualityRoll() * 100 : 0;
-    for (const outcome of available) {
-      item = outcome.item;
-      remaining -= outcome.chance;
-      if (remaining < 0) break;
+    let remaining = available.length > 1 || missingChance > 0 ? qualityRoll() * 100 : 0;
+    if (remaining >= missingChance) {
+      remaining -= missingChance;
+      for (const outcome of available) {
+        item = outcome.item;
+        remaining -= outcome.chance;
+        if (remaining < 0) break;
+      }
     }
   }
 
-  const consumed = {...(success ? recipe : failureCosts)};
+  const consumed = {...(item ? recipe : failureCosts)};
   if (usingBooster) consumed[booster.id] = 1;
   for (const [id, amount] of Object.entries(consumed)) equipment.materials[id] -= amount;
 
-  if (success) {
+  if (item) {
     if (sourceItem) {
       equipment.inventory.splice(equipment.inventory.indexOf(sourceItem.id), 1, item.id);
       const level = getEnhancementLevel(equipment, sourceItem.id);
@@ -117,5 +124,25 @@ export function craftEquipment(player, recipeId, {
     return {status:'success', chance, consumed, nextChance:null, item, replacedEquipped};
   }
 
-  return {status:'failure', chance, consumed, nextChance:baseChance};
+  return {status:'failure', chance, consumed, nextChance:baseChance, reason:passed ? 'no-new-grade' : undefined};
+}
+
+export function forgeSalePrice(item) {
+  return salePrices[item.gradeId];
+}
+
+export function sellForgedItem(player, itemId) {
+  const item = getEquipmentItem(itemId);
+  const {equipment} = player;
+  const index = equipment.inventory.indexOf(itemId);
+  if (!item || index < 0) return null;
+  const price = forgeSalePrice(item);
+  if (!grantSpiritStones(player, price)) return null;
+  equipment.inventory.splice(index, 1);
+  delete equipment.enhancements[itemId];
+  if (equipment.equipped[item.slot] === itemId) {
+    delete equipment.equipped[item.slot];
+    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+  }
+  return {item, price};
 }

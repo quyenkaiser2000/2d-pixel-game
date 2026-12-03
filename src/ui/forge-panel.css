@@ -199,8 +199,6 @@
   font-size: .84em;
 }
 
-@keyframes craft-lights { to { opacity: .8 } }
-@keyframes craft-flare { 24% { opacity: .95 } }
 
 .forge-recipes, .forge-plan {
   display: grid;
@@ -354,8 +352,7 @@
   overflow-wrap: anywhere;
 }
 
-.forge-required li .forge-material-icon { grid-row: span 2 }
-.forge-required li small { grid-column: 2 / -1; color: var(--craft-muted); font-size: .77em }
+.forge-required li .forge-material-icon { align-self: start }
 .forge-required li strong { color: #ffbca2; font-size: .88em; font-variant-numeric: tabular-nums; white-space: nowrap }
 .forge-required li[data-enough="true"] strong { color: var(--craft-jade) }
 
@@ -468,36 +465,6 @@
 .forge-panel [data-grade="thuong"] { --forge-grade-rim: #b184df; --forge-grade-surface: #48345e; --forge-grade-text: #e3bfff }
 .forge-panel [data-grade="cuc"] { --forge-grade-rim: #e98b37; --forge-grade-surface: #603622; --forge-grade-text: #ffd29a }
 
-.forge-process {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  text-align: center;
-}
-
-.forge-process li {
-  padding: 4px 2px;
-  border: 1px solid #627462;
-  color: var(--craft-muted);
-  background: #203a31;
-  font-size: .85em;
-}
-
-.forge-process [data-complete] { color: var(--craft-jade); border-color: #729670 }
-.forge-process [aria-current="step"] {
-  border-color: #e9b46b;
-  color: #fff2c3;
-  background: #684728;
-}
-
-@keyframes craft-step-light {
-  from { box-shadow: inset 0 0 10px #ffce7799, 0 0 6px #f1af5f55 }
-  to { box-shadow: inset 0 0 3px #ffce7755 }
-}
-
 .forge-action {
   display: flex;
   align-items: center;
@@ -543,6 +510,35 @@
 .forge-feedback > p + p { color: var(--craft-ink); font-size: .9em }
 .forge-feedback [data-forge-next-chance] { color: #ffdb98 }
 
+.forge-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  padding-block: 5px;
+}
+
+.forge-result .equipment-icon-frame { width: 64px; height: 64px; transform: none }
+.forge-result .forge-result-details p { color: var(--craft-ink); font-size: .88em }
+.forge-result-actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap }
+.forge-result-actions button { min-height: 38px; padding: 4px 14px }
+.forge-panel .forge-result-actions [data-forge-collect] { background: #315d48; color: #f4e6bd }
+
+.forge-origin { min-width: 0; font-size: .87em }
+.forge-panel .forge-origin > summary {
+  display: list-item;
+  min-height: 0;
+  padding: 3px 0;
+  border: 0;
+  color: var(--craft-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.forge-origin summary::marker { color: var(--craft-gold) }
+.forge-origin p { color: var(--craft-muted); margin-block: 2px 5px }
+.forge-origin button { padding: 4px 8px }
+.forge-booster-origin { margin-block: 5px }
+
 .forge-materials { padding: 3px clamp(12px, 1.3vw, 16px) }
 .forge-materials summary {
   display: list-item;
@@ -568,7 +564,34 @@
 
 .forge-materials dt { display: flex; align-items: center; gap: 5px; min-width: 0 }
 .forge-materials dd { margin: 0; color: var(--craft-gold); font-weight: 700; font-variant-numeric: tabular-nums }
-.forge-materials .forge-material-source { grid-column: 1 / -1; color: var(--craft-muted); font-size: .82em; font-weight: 400 }
+
+#forge-news {
+  box-sizing: border-box;
+  width: min(34rem, calc(100vw - 2rem));
+  inset: max(4.5rem, env(safe-area-inset-top)) 0 auto;
+  margin: 0 auto;
+  padding: .55rem 0;
+  overflow: hidden;
+  border: 1px solid #caa96b;
+  background: #231931ef;
+  color: #ffe6b0;
+  pointer-events: none;
+  font: 700 .95rem Georgia, serif;
+}
+
+#forge-news span {
+  display: block;
+  width: max-content;
+  padding-inline-start: min(34rem, calc(100vw - 2rem));
+  white-space: nowrap;
+  animation: forge-news-scroll 6s linear both;
+}
+
+@keyframes forge-news-scroll { to { transform: translateX(-100%) } }
+
+@media (prefers-reduced-motion: reduce) {
+  #forge-news span { width: auto; padding-inline: .6rem; white-space: normal; animation: none; text-align: center }
+}
 
 .forge-material-icon {
   display: block;
@@ -620,15 +643,4 @@
   .forge-action { justify-content: center; text-align: center }
   .forge-action [data-forge-state] { flex-basis: 100% }
   .forge-choice { --equipment-image-size: 32px; gap: 5px; padding-inline: 4px }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .forge-process [aria-current="step"] { animation: craft-step-light 230ms ease-out }
-  .forge-bench:has(.forge-process:not([hidden])) .forge-hearth::before {
-    animation: craft-lights 420ms ease-in-out infinite alternate;
-  }
-  .forge-bench:has(.forge-feedback:not([hidden])) .forge-hearth::before { animation: craft-flare 520ms ease-out }
-  .forge-bench:has(.forge-feedback[data-result="failed"]:not([hidden])) .forge-hearth::before {
-    background: radial-gradient(ellipse at 50% 40%, #d17b5d91, #9b55343d 24%, transparent 58%);
-  }
 }

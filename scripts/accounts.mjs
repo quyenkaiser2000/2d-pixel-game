@@ -2,7 +2,8 @@ import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'nod
 import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
-import {restorePlayer} from '../src/characters/player-save.js';
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
+import {craftEquipment, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
 // Thông tin công khai khi người khác khoá vào mình: cảnh giới, chiến lực, chỉ số PK.
@@ -133,6 +134,27 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {});
         return;
       }
+      if (req.method === 'POST' && (path === '/api/forge' || path === '/api/forge/sell')) {
+        const account = await store.authenticated(digest);
+        if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const body = await readJson(req);
+        const saved = await store.publicAccount(account);
+        if (body.revision !== saved.revision) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
+        const {player, location} = restorePlayer(saved.progress);
+        const selling = path === '/api/forge/sell';
+        const result = selling ? sellForgedItem(player, body.itemId) : craftEquipment(player, body.recipeId, {
+          mode:body.mode, useBooster:body.useBooster === true
+        });
+        if (!result) { send(res, 200, {result:null, revision:saved.revision}); return; }
+        const progress = snapshotPlayer(player, location);
+        const {revision, status} = await store.save(digest, saved.revision, progress);
+        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
+        send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency});
+        accountApi.onProgressSaved?.(account.username, publicProfile(progress));
+        if (!selling && result.item?.gradeId === 'thuong') accountApi.onUpperGradeCrafted?.(account.username, result.item.name);
+        return;
+      }
       if (req.method === 'PUT' && path === '/api/progress') {
         if (!(await store.authenticated(digest))) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         const body = await readJson(req);
@@ -150,7 +172,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       throw new RequestError(404, 'Không tìm thấy chức năng.');
     } catch (error) {
       if (!error.status) console.error(error);
-      send(res, error.status ?? 500, {error:error.status ? error.message : 'Máy chủ chưa lưu được. Hãy thử lại.'});
+      if (!res.headersSent) send(res, error.status ?? 500, {error:error.status ? error.message : 'Máy chủ chưa lưu được. Hãy thử lại.'});
     }
   };
   accountApi.close = store.close;

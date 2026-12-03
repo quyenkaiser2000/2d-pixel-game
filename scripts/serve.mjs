@@ -59,6 +59,7 @@ server.on('close', accounts.close);
 const presence = attachPresence(server, accounts.identify);
 server.on('close', presence.close);
 accounts.onProgressSaved = presence.updateStats;
+accounts.onUpperGradeCrafted = presence.announceForge;
 
 const host = process.env.HOST ?? '127.0.0.1';
 server.listen(Number(process.env.PORT ?? 8000), host, () => {

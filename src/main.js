@@ -10,8 +10,8 @@ import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
-import { enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
-import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters } from './characters/equipment-crafting.js';
+import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
+import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
@@ -95,23 +95,59 @@ function rollForge() {
   return Math.random();
 }
 
+function refreshForgedEquipment() {
+  const {equipped, enhancements} = player.equipment;
+  player.stats = collectEquipmentStats(player.tier, equipped, enhancements);
+  if (liveHero) {
+    clampPlayerResources(liveHero);
+    refreshHeroHud();
+  }
+}
+
+function applyForgeSave({equipment, currency}) {
+  player.equipment = equipment;
+  player.currency = currency;
+  refreshForgedEquipment();
+}
+
 const showFeature = bindFeatureDialog(featureDialog, {
   changeEquipment(slot, itemId) {
-    if (!game || pendingMap || !liveHero || !applyEquipment(liveHero, slot, itemId)) return false;
+    if (!game || pendingMap || !liveHero || accounts.forging() || !applyEquipment(liveHero, slot, itemId)) return false;
     refreshHeroHud();
     return true;
   },
   craftEquipment(recipeId, options) {
     if (!game || pendingMap || !liveHero) return null;
+    if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, applyForgeSave);
     const result = craftPlayerEquipment(player, recipeId, {...options, roll:rollForge});
-    if (result?.replacedEquipped) {
-      clampPlayerResources(liveHero);
-      refreshHeroHud();
-    }
+    if (result?.replacedEquipped) refreshForgedEquipment();
     return result;
   },
+  sellCraftedItem(itemId) {
+    if (onlineAccount) return accounts.forge('forge/sell', {itemId}, applyForgeSave);
+    const result = sellForgedItem(player, itemId);
+    if (result) refreshForgedEquipment();
+    return result;
+  },
+  async travelToMaterial() {
+    const mapId = 'rung-tuyet';
+    if (activeMap !== mapId) await showMap(mapId);
+    if (activeMap !== mapId || pendingMap || !game) {
+      showStatus('Chưa thể đến Rừng Tuyết.');
+      return;
+    }
+    rememberMapInUrl(mapId);
+    const activeGame = game;
+    if (!await activeGame.goTo(150, activeGame.world.bridgeY)) {
+      if (game === activeGame) showStatus('Không tìm thấy lối đến chỗ Tuyết Lang.');
+      return;
+    }
+    if (game !== activeGame) return;
+    input.clear();
+    if (featureDialog.open) featureDialog.close();
+  },
   enhanceEquipment(itemId, options) {
-    if (!game || pendingMap || !liveHero) return null;
+    if (!game || pendingMap || !liveHero || accounts.forging()) return null;
     const result = enhancePlayerEquipment(player, itemId, {...options, roll:rollForge});
     if (result && player.equipment.equipped[result.item.slot] === itemId) {
       if (result.equippedChanged) clampPlayerResources(liveHero);
@@ -138,6 +174,25 @@ const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || settingsDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
+const forgeNews = document.querySelector('#forge-news');
+const forgeNewsQueue = [];
+let forgeNewsTimer;
+function showNextForgeNews() {
+  if (forgeNewsTimer || !forgeNewsQueue.length) return;
+  const {username, item} = forgeNewsQueue.shift();
+  setText(forgeNews.firstElementChild, `${username} vừa chế tạo ${item} · Thượng phẩm`);
+  forgeNews.showPopover();
+  forgeNewsTimer = setTimeout(() => {
+    forgeNews.hidePopover();
+    forgeNewsTimer = undefined;
+    showNextForgeNews();
+  }, 6000);
+}
+presence.onForge(news => {
+  if (forgeNewsQueue.length >= 8) forgeNewsQueue.shift();
+  forgeNewsQueue.push(news);
+  showNextForgeNews();
+});
 // Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
 presence.onRespawn(() => {
   const {map, x, y} = respawnPoint;
@@ -457,6 +512,16 @@ hud.interactButton.addEventListener('click', () => {
   hud.interactButton.blur();
 });
 
+function rememberMapInUrl(id) {
+  if (location.hash === '#' + id) return;
+  try {
+    history.pushState(null, '', '#' + id);
+  } catch (error) {
+    // An embedded preview can restrict history updates while the game is still playable.
+    if (error.name !== 'SecurityError') throw error;
+  }
+}
+
 for (const [id, info] of maps) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -466,14 +531,7 @@ for (const [id, info] of maps) {
   button.addEventListener('click', () => {
     mapDialog.close();
     showMap(id);
-    if (location.hash !== '#' + id) {
-      try {
-        history.pushState(null, '', '#' + id);
-      } catch (error) {
-        // An embedded preview can restrict history updates while the game is still playable.
-        if (error.name !== 'SecurityError') throw error;
-      }
-    }
+    rememberMapInUrl(id);
     // Return keyboard shortcuts to the game after making a selection.
     if (document.activeElement === button) button.blur();
   });

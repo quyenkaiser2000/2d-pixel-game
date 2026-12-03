@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="vi">
 <head>
+  <!-- ACCOUNT_SERVER -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Luyện Kiếm · Game Pixel 2D</title>
@@ -12,6 +13,7 @@
   <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
   <link rel="stylesheet" href="./src/ui/skill-drag.css">
+  <link rel="stylesheet" href="./src/ui/accounts.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -99,6 +101,7 @@
         <span class="hud-minimap-north" aria-hidden="true">B</span>
       </button>
       <span id="minimap-title"></span>
+      <button id="account-button" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
     </div>
   </div>
   <p id="load-error" role="alert" hidden></p>
@@ -236,6 +239,23 @@
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
+  </dialog>
+  <dialog id="account-dialog" aria-labelledby="account-title">
+    <h2 id="account-title">Tài khoản Luyện Kiếm</h2>
+    <form>
+      <label>Tên đăng nhập
+        <input name="username" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocapitalize="none" spellcheck="false">
+      </label>
+      <label>Mật khẩu
+        <input type="password" name="password" autocomplete="current-password" required minlength="8" maxlength="128">
+      </label>
+      <button type="submit" value="login">Đăng nhập</button>
+      <button type="submit" value="register">Đăng ký</button>
+    </form>
+    <p data-account-status role="status"></p>
+    <button type="button" data-close-account hidden>Quay lại game</button>
+    <button type="button" data-logout hidden>Đăng xuất</button>
+    <button type="button" data-retry-account hidden>Tải lại game</button>
   </dialog>
 </main>
 <script src="./src/start.js"></script>

@@ -1,0 +1,247 @@
+import {mkdir, open, readFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
+
+const schema = `
+  CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    salt TEXT NOT NULL,
+    password_hash TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS sessions (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    hash TEXT NOT NULL UNIQUE,
+    expires INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS characters (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    tier TEXT NOT NULL,
+    cultivation REAL NOT NULL,
+    breakthroughs INTEGER NOT NULL,
+    pills INTEGER NOT NULL,
+    spirit_stones INTEGER NOT NULL,
+    map TEXT,
+    x REAL,
+    y REAL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS inventory (
+    account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
+    material TEXT NOT NULL,
+    quantity INTEGER NOT NULL,
+    PRIMARY KEY (account_id, material)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS equipment (
+    account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
+    item TEXT NOT NULL,
+    enhancement INTEGER NOT NULL,
+    slot TEXT,
+    PRIMARY KEY (account_id, item),
+    UNIQUE (account_id, slot)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS skills (
+    account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
+    skill TEXT NOT NULL,
+    slot INTEGER,
+    PRIMARY KEY (account_id, skill),
+    UNIQUE (account_id, slot)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS quest_progress (
+    account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
+    map TEXT NOT NULL,
+    objective TEXT NOT NULL,
+    PRIMARY KEY (account_id, map, objective)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY) STRICT;
+`;
+
+const legacyMigration = 'import_accounts_json';
+
+function questRows(journeys) {
+  const rows = [];
+  const sect = journeys['tong-mon'];
+  if (sect) {
+    rows.push(['tong-mon', 'started']);
+    for (const flag of sectJourneyFlags) {
+      if (sect[flag]) rows.push(['tong-mon', flag]);
+    }
+    for (const field of ['herbs', 'trainingHits', 'runeHits']) {
+      for (const value of sect[field]) rows.push(['tong-mon', field + ':' + value]);
+    }
+  }
+  const desert = journeys['sa-mac'];
+  if (desert) {
+    rows.push(['sa-mac', 'started']);
+    for (const value of desert.explored) rows.push(['sa-mac', value]);
+  }
+  const market = journeys['vong-trieu'];
+  if (market) rows.push(['vong-trieu', market.stage]);
+  return rows;
+}
+
+function readQuests(rows) {
+  const journeys = {};
+  for (const {map, objective} of rows) {
+    if (map === 'tong-mon') {
+      const sect = journeys[map] ??= {herbs:[], trainingHits:[], runeHits:[]};
+      const [field, value] = objective.split(':');
+      if (sectJourneyFlags.includes(field)) sect[field] = true;
+      if (field === 'herbs') sect.herbs.push(value);
+      if (field === 'trainingHits' || field === 'runeHits') sect[field].push(Number(value));
+    } else if (map === 'sa-mac') {
+      const desert = journeys[map] ??= {explored:[]};
+      if (objective !== 'started') desert.explored.push(objective);
+    } else if (map === 'vong-trieu') journeys[map] = {stage:objective};
+  }
+  return journeys;
+}
+
+export async function openAccountStore(file, legacyFile) {
+  await mkdir(dirname(file), {recursive:true, mode:0o700});
+  const handle = await open(file, 'a', 0o600);
+  await handle.close();
+  const db = new DatabaseSync(file);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    db.exec(schema);
+
+    const lookup = db.prepare('SELECT id, username, salt, password_hash AS passwordHash FROM accounts WHERE username = ?');
+    const session = db.prepare(`SELECT accounts.id, accounts.username FROM sessions JOIN accounts ON accounts.id = sessions.account_id
+      WHERE sessions.hash = ? AND sessions.expires > ?`);
+    const insertAccount = db.prepare('INSERT INTO accounts (username, salt, password_hash) VALUES (?, ?, ?)');
+    const putSession = db.prepare(`INSERT INTO sessions VALUES (?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET hash=excluded.hash, expires=excluded.expires`);
+    const deleteSession = db.prepare('DELETE FROM sessions WHERE hash = ?');
+    const revisionFor = db.prepare('SELECT revision FROM characters WHERE account_id = ?');
+    const characterFor = db.prepare('SELECT * FROM characters WHERE account_id = ?');
+    const materialsFor = db.prepare('SELECT material, quantity FROM inventory WHERE account_id = ? ORDER BY material');
+    const equipmentFor = db.prepare('SELECT item, enhancement, slot FROM equipment WHERE account_id = ? ORDER BY rowid');
+    const skillsFor = db.prepare('SELECT skill, slot FROM skills WHERE account_id = ? ORDER BY rowid');
+    const questsFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? ORDER BY rowid');
+    const insertCharacter = db.prepare(`INSERT INTO characters VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET revision=excluded.revision, tier=excluded.tier,
+      cultivation=excluded.cultivation, breakthroughs=excluded.breakthroughs, pills=excluded.pills,
+      spirit_stones=excluded.spirit_stones, map=excluded.map, x=excluded.x, y=excluded.y`);
+    const clearProgress = ['inventory','equipment','skills','quest_progress']
+      .map(table => db.prepare('DELETE FROM ' + table + ' WHERE account_id = ?'));
+    const insertMaterial = db.prepare('INSERT INTO inventory VALUES (?, ?, ?)');
+    const insertEquipment = db.prepare('INSERT INTO equipment VALUES (?, ?, ?, ?)');
+    const insertSkill = db.prepare('INSERT INTO skills VALUES (?, ?, ?)');
+    const insertQuest = db.prepare('INSERT INTO quest_progress VALUES (?, ?, ?)');
+
+    function transaction(update, readOnly = false) {
+      db.exec(readOnly ? 'BEGIN' : 'BEGIN IMMEDIATE');
+      try {
+        const result = update();
+        db.exec('COMMIT');
+        return result;
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+
+    function writeProgress(id, revision, incoming) {
+      const {player, location} = restorePlayer(incoming);
+      const progress = snapshotPlayer(player, location);
+      const {tier, cultivation, currency, equipment, skills, journeys} = progress;
+      insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
+        cultivation.breakthroughPills, currency.linhThach, location?.map ?? null, location?.x ?? null, location?.y ?? null);
+      for (const clear of clearProgress) clear.run(id);
+      for (const [material, quantity] of Object.entries(equipment.materials)) {
+        if (quantity) insertMaterial.run(id, material, quantity);
+      }
+      const slots = new Map(Object.entries(equipment.equipped).map(([slot, item]) => [item, slot]));
+      for (const item of equipment.inventory) insertEquipment.run(id, item, equipment.enhancements[item] ?? 0, slots.get(item) ?? null);
+      for (const skill of skills.learned) {
+        const index = skills.slots.indexOf(skill);
+        insertSkill.run(id, skill, index === -1 ? null : index + 1);
+      }
+      for (const [map, objective] of questRows(journeys)) insertQuest.run(id, map, objective);
+    }
+
+    function publicAccount({id, username}) {
+      return transaction(() => {
+        const character = characterFor.get(id);
+        if (!character) return {username, revision:0, progress:null};
+        const items = equipmentFor.all(id);
+        const skills = skillsFor.all(id);
+        const slots = Array(8).fill(null);
+        for (const {skill, slot} of skills) {
+          if (slot !== null) slots[slot - 1] = skill;
+        }
+        const progress = {
+          tier:character.tier,
+          cultivation:{progress:character.cultivation, breakthroughCount:character.breakthroughs, breakthroughPills:character.pills},
+          currency:{linhThach:character.spirit_stones},
+          equipment:{
+            inventory:items.map(({item}) => item),
+            materials:Object.fromEntries(materialsFor.all(id).map(({material,quantity}) => [material,quantity])),
+            equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item,slot}) => [slot,item])),
+            enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
+          },
+          skills:{learned:skills.map(({skill}) => skill), slots},
+          journeys:readQuests(questsFor.all(id)),
+          location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
+        };
+        return {username, revision:character.revision, progress};
+      }, true);
+    }
+
+    const imported = db.prepare('SELECT name FROM migrations WHERE name = ?');
+    if (legacyFile && !imported.get(legacyMigration)) {
+      let legacy;
+      try {
+        legacy = JSON.parse(await readFile(legacyFile, 'utf8'));
+        if (!Array.isArray(legacy)) throw new Error('Invalid legacy account file.');
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (legacy) transaction(() => {
+        if (imported.get(legacyMigration)) return;
+        for (const record of legacy) {
+          if (lookup.get(record.username)) continue;
+          const id = insertAccount.run(record.username, record.salt, record.passwordHash).lastInsertRowid;
+          if (record.progress) writeProgress(id, record.revision, record.progress);
+          if (record.session?.expires > Date.now()) putSession.run(id, record.session.hash, record.session.expires);
+        }
+        db.prepare('INSERT INTO migrations VALUES (?)').run(legacyMigration);
+      });
+    }
+
+    return {
+      lookup:username => lookup.get(username),
+      authenticated:hash => session.get(hash, Date.now()),
+      publicAccount,
+      openSession(username, registration, hash, expires) {
+        return transaction(() => {
+          let account = lookup.get(username);
+          if (registration) {
+            if (account) return;
+            insertAccount.run(username, registration.salt, registration.passwordHash);
+            account = lookup.get(username);
+          }
+          putSession.run(account.id, hash, expires);
+          return account;
+        });
+      },
+      closeSession:hash => deleteSession.run(hash),
+      save(hash, expectedRevision, progress) {
+        return transaction(() => {
+          const account = session.get(hash, Date.now());
+          if (!account) return {status:401};
+          const revision = revisionFor.get(account.id)?.revision ?? 0;
+          if (revision !== expectedRevision) return {status:409};
+          writeProgress(account.id, revision + 1, progress);
+          return {status:200, revision:revision + 1};
+        });
+      },
+      close:() => db.close()
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}

@@ -11,13 +11,13 @@ const guidance={
   warden:'Chém sáng ba trụ đá rồi tới ấn môn để khép khe vực.'
 };
 
-const journeys=new WeakMap();
-
 export function getJourneyState(player) {
-  const previous=player && journeys.get(player);
-  if(previous) return previous;
-  const state={herbs:new Set()};
-  if(player) journeys.set(player,state);
+  if(!player) return {herbs:new Set()};
+  const journeys=player.journeys ??= {};
+  const state=journeys['tong-mon'] ??= {};
+  for(const key of ['herbs','trainingHits','runeHits']) {
+    if(!(state[key] instanceof Set)) state[key]=new Set(state[key]);
+  }
   return state;
 }
 

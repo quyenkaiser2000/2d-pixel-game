@@ -18,11 +18,15 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const activities = world.createActivities?.(character, hud, combat);
 
   let last, displayedZone;
-  function frame(now) {
-    const dt = last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
-    last = now;
+  function advance(dt) {
     combat.update(dt);
     activities?.update(dt);
+  }
+
+  function frame(now, resumed = false) {
+    const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
+    last = now;
+    advance(dt);
     if (world.zoneAt && !combat.dash.active && combat.fight.index < 0) {
       const zone = idleTitle();
       if (zone !== displayedZone) {
@@ -48,7 +52,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
-  return {world, start, frame, blur, cancelRun,
+  return {world, start, frame, advance, blur, cancelRun,
+    restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     goTo:(x,y)=>autoRun.goTo(hero,x,y),
     attack(){ cancelRun(); combat.attack(); },
     dash(){ cancelRun(); combat.requestDash(); },

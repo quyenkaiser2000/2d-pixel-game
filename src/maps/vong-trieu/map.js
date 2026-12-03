@@ -104,8 +104,9 @@ function solidAt(item,x,y,masks) {
   return u>=0 && v>=0 && u<mask.width && v<mask.height && mask.alpha[(v*mask.width+u)*4+3]>185;
 }
 
-export function createMap(ctx,atlases) {
-  const state={stage:'ferry',drain:0,resonance:0};
+export function createMap(ctx,atlases,player) {
+  const journeys=player ? (player.journeys ??= {}) : {};
+  const state=journeys['vong-trieu'] ??= {stage:'ferry',drain:0,resonance:0};
   const isOpen=()=>state.drain>=1;
   const canWalk=(x,y)=>walkable(x,y,isOpen());
   const isWater=(x,y)=>riverAt(x,y,isOpen());

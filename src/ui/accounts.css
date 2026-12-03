@@ -1,0 +1,49 @@
+#account-button {
+  color: #f0dbac;
+  background: #19313b;
+  border: 1px solid #8e7957;
+  border-radius: 3px;
+  padding: .28rem .6rem;
+  cursor: pointer;
+  pointer-events: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+#account-dialog {
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  color: #f4e5c6;
+  background: #142a34;
+  border: 2px solid #927751;
+  border-radius: 8px;
+  padding: 1.25rem;
+}
+
+#account-dialog::backdrop { background: #081117d9; }
+#account-dialog h2 { margin: 0 0 1rem; }
+#account-dialog label, #account-dialog input { display: block; }
+#account-dialog label { margin-bottom: .8rem; }
+#account-dialog input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: .25rem;
+  padding: .55rem;
+  color: inherit;
+  background: #0a1d26;
+  border: 1px solid #6c817e;
+  border-radius: 4px;
+}
+
+#account-dialog button {
+  margin: .2rem .35rem .2rem 0;
+  padding: .5rem .75rem;
+  color: #13252b;
+  background: #e2c796;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#account-dialog p { margin: .8rem 0; }

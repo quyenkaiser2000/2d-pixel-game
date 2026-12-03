@@ -1,11 +1,20 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { homedir } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { createAccountApi } from './accounts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const dataDirectory = resolve(homedir(), '.luyen-kiem');
+const legacyFile = resolve(process.env.GAME_DATA_FILE ?? resolve(dataDirectory, 'accounts.json'));
+const defaultDatabase = process.env.GAME_DATA_FILE
+  ? legacyFile.replace(/\.json$/i, '') + '.sqlite' : resolve(dataDirectory, 'game.sqlite');
+const dataFile = resolve(process.env.GAME_DB_FILE ?? defaultDatabase);
+if (dataFile === legacyFile) throw new Error('GAME_DB_FILE must differ from the legacy JSON file.');
+const accounts = await createAccountApi(dataFile, legacyFile);
 const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
@@ -20,14 +29,23 @@ function respond(res, status) {
 }
 
 const server = createServer(async (req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405);
   try {
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname.startsWith('/api/')) return await accounts(req, res, url.pathname);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return respond(res, 405);
     const filename = resolve(root, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     const type = contentTypes.get(extname(filename));
-    if (!filename.startsWith(root.endsWith(sep) ? root : root + sep) || !type) return respond(res, 404);
+    const homePage = filename === resolve(root, 'index.html');
+    const publicFile = homePage ||
+      ['src', 'assets'].some(folder => filename.startsWith(resolve(root, folder) + sep));
+    if (!publicFile || !type || filename === dataFile || filename === legacyFile) return respond(res, 404);
     const file = await stat(filename);
     if (!file.isFile()) return respond(res, 404);
+    if (homePage && req.method === 'GET') {
+      const html = await readFile(filename, 'utf8');
+      res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache'});
+      return res.end(html.replace('<!-- ACCOUNT_SERVER -->', '<meta name="luyen-kiem-online" content="true">'));
+    }
     res.writeHead(200, {'Content-Type': type, 'Content-Length': file.size, 'Cache-Control': 'no-cache'});
     if (req.method === 'HEAD') return res.end();
     await pipeline(createReadStream(filename), res);
@@ -36,7 +54,9 @@ const server = createServer(async (req, res) => {
     respond(res, error instanceof URIError ? 400 : error.code === 'ENOENT' ? 404 : 500);
   }
 });
+server.on('close', accounts.close);
 
-server.listen(Number(process.env.PORT ?? 8000), '127.0.0.1', () => {
-  console.log(`http://127.0.0.1:${server.address().port}`);
+const host = process.env.HOST ?? '127.0.0.1';
+server.listen(Number(process.env.PORT ?? 8000), host, () => {
+  console.log(`http://${host}:${server.address().port}`);
 });

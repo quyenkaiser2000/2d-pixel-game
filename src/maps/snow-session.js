@@ -46,13 +46,17 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel);
   let last;
 
-  function frame(now) {
-    const dt=last===undefined?0:clamp((now-last)/1000,0,.05);
-    last=now;
+  function advance(dt) {
     const wasDashing=dash.active, previousX=hero.x, previousY=hero.y;
     combat.update(dt);
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
+  }
+
+  function frame(now,resumed=false) {
+    const dt=resumed || last===undefined?0:clamp((now-last)/1000,0,.05);
+    last=now;
+    advance(dt);
     enemy.updateEncounterHUD();
     combat.updateHUD();
     if (!dash.active && fight.index<0) updateLocation();
@@ -77,7 +81,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
-  return {world,start,frame,blur,cancelRun,dispose:cancelRun,goTo:(x,y)=>autoRun.goTo(hero,x,y),
+  return {world,start,frame,advance,blur,cancelRun,dispose:cancelRun,goTo:(x,y)=>autoRun.goTo(hero,x,y),
+    restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     attack(){ cancelRun(); combat.attack(); },
     dash(){ cancelRun(); combat.requestDash(); },
     target:enemy.toggleTarget,

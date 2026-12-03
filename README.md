@@ -8,18 +8,24 @@ Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và ché
 
 ## Chạy project
 
-Cài Node.js 20 trở lên. Từ thư mục repo, chạy:
+Cài Node.js 22.13 trở lên. Từ thư mục repo, chạy:
 
 ```bash
 npm start
 ```
 
-Mở [http://127.0.0.1:8000](http://127.0.0.1:8000). Có thể chạy trực tiếp máy chủ bằng `node scripts/serve.mjs`. Project dùng ES modules và Canvas 2D. Trình duyệt cần địa chỉ HTTP để tải các module, vì mở `index.html` trực tiếp qua `file://` sẽ bị chặn. Máy chủ phát triển có sẵn và không cần cài gói JavaScript. Có thể đưa thư mục project lên máy chủ tĩnh bằng cách giữ nguyên cấu trúc thư mục.
+Mở [http://127.0.0.1:8000](http://127.0.0.1:8000), chọn **Đăng ký**, rồi vào game. Máy chủ có sẵn và không cần cài gói JavaScript. Bản trên GitHub Pages vẫn chạy ở chế độ khách.
+
+Tiến độ được tự động lưu khi chơi và được gửi trước khi đăng xuất. SQLite tích hợp trong Node.js lưu tài khoản và bản lưu vào `~/.luyen-kiem/game.sqlite`, bên ngoài thư mục mã nguồn. Tắt server trước khi sao lưu hoặc chuyển DB sang máy khác. Nếu có `~/.luyen-kiem/accounts.json` từ bản cũ, server sẽ nhập dữ liệu một lần và giữ nguyên file cũ.
+
+Có thể đặt `GAME_DB_FILE` để đổi đường dẫn SQLite, `PORT` để đổi port và `HOST=0.0.0.0` để lắng nghe trên mạng nội bộ. Nếu bản cũ dùng `GAME_DATA_FILE` riêng, giữ biến đó để chỉ đường dẫn file JSON cần nhập. Khi không đặt `GAME_DB_FILE`, DB mới được tạo cạnh file JSON tùy chỉnh.
+
+Khi chơi qua Internet, giữ server lắng nghe ở `127.0.0.1` và dùng đường dẫn HTTPS từ tunnel trỏ về `http://127.0.0.1:8000`. Máy chạy server và tunnel cần tiếp tục hoạt động. Người chơi dùng cùng một địa chỉ để đăng ký và đăng nhập. Bản thử này lưu tiến độ từ game trong trình duyệt, còn đánh quái và tính phần thưởng vẫn diễn ra ở phía trình duyệt.
 
 | Thao tác | Bàn phím hoặc chuột |
 | --- | --- |
 | Di chuyển và chọn hướng chém | WASD hoặc các phím mũi tên |
-| Chém và nối ba đòn | J, Space hoặc chuột trái trong khung game |
+| Chém và nối ba đòn | 1, J, Space hoặc nút kỹ năng |
 | Lướt | Shift hoặc nút Lướt |
 | Khóa hoặc bỏ khóa Tuyết Lang | Q hoặc nút Khóa mục tiêu |
 | Tương tác ở Tông Môn | E hoặc nút hiện khi tới gần |

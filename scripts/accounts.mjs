@@ -1,0 +1,143 @@
+import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'node:crypto';
+import {promisify} from 'node:util';
+import {openAccountStore} from './account-store.mjs';
+
+const scrypt = promisify(deriveKey);
+const cookieName = 'luyen_kiem_session';
+const sessionDuration = 14 * 24 * 60 * 60;
+const hash = token => createHash('sha256').update(token).digest('hex');
+const jsonLimit = 32 * 1024;
+
+class RequestError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function readJson(req) {
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+    throw new RequestError(415, 'Yêu cầu phải dùng JSON.');
+  }
+  let size = 0;
+  const chunks = [];
+  // Drain the request even when it exceeds the limit so the server can return 413.
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size <= jsonLimit) chunks.push(chunk);
+  }
+  if (size > jsonLimit) throw new RequestError(413, 'Dữ liệu quá lớn.');
+  try {
+    const input = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (input && typeof input === 'object' && !Array.isArray(input)) return input;
+  } catch {}
+  throw new RequestError(400, 'Dữ liệu không hợp lệ.');
+}
+
+function send(res, status, body) {
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store'});
+  res.end(JSON.stringify(body));
+}
+
+function sessionCookie(req, token = '') {
+  const secure = req.socket.encrypted || req.headers['x-forwarded-proto'] === 'https';
+  return [
+    cookieName + '=' + token, 'Path=/', 'HttpOnly', 'SameSite=Strict',
+    'Max-Age=' + (token ? sessionDuration : 0), ...(secure ? ['Secure'] : [])
+  ].join('; ');
+}
+
+function sessionHash(req) {
+  const token = req.headers.cookie?.split(';').map(value => value.trim())
+    .find(value => value.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
+  return token && /^[a-f0-9]{64}$/.test(token) ? hash(token) : null;
+}
+
+export async function createAccountApi(file, legacyFile) {
+  const store = await openAccountStore(file, legacyFile);
+  const attempts = new Map();
+  let activePasswordChecks = 0;
+  function limitPasswords(req) {
+    const now = Date.now();
+    for (const [address, attempt] of attempts) {
+      if (attempt.until <= now) attempts.delete(address);
+    }
+    const address = req.socket.remoteAddress;
+    const previous = attempts.get(address);
+    if (activePasswordChecks >= 4 || previous?.count >= 20) {
+      throw new RequestError(429, 'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.');
+    }
+    attempts.set(address, previous ? {...previous, count:previous.count + 1} : {count:1, until:now + 60_000});
+  }
+
+  async function credentials(req, body, register) {
+    const username = typeof body.username === 'string' ? body.username.trim().toLowerCase() : '';
+    if (!/^[a-z0-9_]{3,24}$/.test(username) || typeof body.password !== 'string' ||
+        body.password.length < 8 || Buffer.byteLength(body.password) > 256) {
+      throw new RequestError(400, 'Tên đăng nhập cần 3–24 ký tự a–z, 0–9 hoặc _. Mật khẩu cần ít nhất 8 ký tự.');
+    }
+    limitPasswords(req);
+    const existing = store.lookup(username);
+    const salt = existing?.salt ?? randomBytes(16).toString('hex');
+    let key;
+    activePasswordChecks++;
+    try {
+      key = await scrypt(body.password, salt, 64);
+    } finally {
+      activePasswordChecks--;
+    }
+    if (!register && (!existing || !timingSafeEqual(Buffer.from(existing.passwordHash, 'hex'), key))) {
+      throw new RequestError(401, 'Sai tên đăng nhập hoặc mật khẩu.');
+    }
+
+    const token = randomBytes(32).toString('hex');
+    const registration = register ? {salt, passwordHash:key.toString('hex')} : undefined;
+    const account = store.openSession(username, registration, hash(token), Date.now() + sessionDuration * 1000);
+    if (!account) throw new RequestError(409, 'Tên đăng nhập đã được dùng.');
+    return {account:store.publicAccount(account), token};
+  }
+
+  async function accountApi(req, res, path) {
+    try {
+      const digest = sessionHash(req);
+      if (req.method === 'GET' && path === '/api/account') {
+        const account = store.authenticated(digest);
+        send(res, 200, {account:account ? store.publicAccount(account) : null});
+        return;
+      }
+      const site = req.headers['sec-fetch-site'];
+      if (site && !['same-origin', 'none'].includes(site)) throw new RequestError(403, 'Yêu cầu không cùng nguồn.');
+      if (req.method === 'POST' && (path === '/api/login' || path === '/api/register')) {
+        const register = path === '/api/register';
+        const {account, token} = await credentials(req, await readJson(req), register);
+        res.setHeader('Set-Cookie', sessionCookie(req, token));
+        send(res, register ? 201 : 200, {account});
+        return;
+      }
+      if (req.method === 'POST' && path === '/api/logout') {
+        await readJson(req);
+        if (digest) store.closeSession(digest);
+        res.setHeader('Set-Cookie', sessionCookie(req));
+        send(res, 200, {});
+        return;
+      }
+      if (req.method === 'PUT' && path === '/api/progress') {
+        if (!store.authenticated(digest)) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const body = await readJson(req);
+        if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
+            Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
+        const {revision, status} = store.save(digest, body.revision, body.progress);
+        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
+        send(res, 200, {revision});
+        return;
+      }
+      throw new RequestError(404, 'Không tìm thấy chức năng.');
+    } catch (error) {
+      if (!error.status) console.error(error);
+      send(res, error.status ?? 500, {error:error.status ? error.message : 'Máy chủ chưa lưu được. Hãy thử lại.'});
+    }
+  };
+  accountApi.close = store.close;
+  return accountApi;
+}

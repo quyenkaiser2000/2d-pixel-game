@@ -10,6 +10,7 @@ import { enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEqu
 import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
+import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
@@ -19,6 +20,7 @@ import { createMinimap } from './ui/minimap.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindAccounts } from './ui/accounts.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -43,6 +45,7 @@ const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
 const featureDialog = document.querySelector('#feature-dialog');
+const accountDialog = document.querySelector('#account-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
@@ -65,6 +68,7 @@ function readSkills(character) {
 }
 
 function saveSkills(player) {
+  if (onlineAccount) return;
   try {
     localStorage.setItem(skillSaveKey(player), JSON.stringify(player.skillProgress));
   } catch {
@@ -118,8 +122,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
   }
 });
 let progressionDebugDialog;
-const isDialogOpen = () => mapDialog.open || featureDialog.open || progressionDebugDialog?.open;
-const player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
+const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || progressionDebugDialog?.open;
+let player, initialPosition, onlineAccount;
 
 const locationBox = mapName.closest('.hud-location');
 let quietTimer;
@@ -406,6 +410,7 @@ for (const [id, info] of maps) {
 }
 
 async function showMap(id) {
+  if (!player) return;
   if (id === pendingMap || (id === activeMap && !pendingMap && loadError.hidden)) return;
   mapRouteRequest=undefined;
   game?.cancelRun?.();
@@ -431,9 +436,11 @@ async function showMap(id) {
     setResolution(id);
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects, player)
-      : createGame(ctx, module.createMap(ctx, atlases), atlases, input, hud, reducedEffects, player);
+      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player);
     try {
       showTarget(null);
+      if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
+      initialPosition = undefined;
       nextGame.start();
       minimap.setWorld(nextGame.world);
       if (liveHero) minimap.draw(liveHero, false);
@@ -479,11 +486,12 @@ async function showMap(id) {
 
 function showMapFromHash() {
   const id = location.hash.slice(1);
-  showMap(maps.has(id) ? id : defaultMap);
+  showMap(maps.has(id) ? id : initialPosition?.map ?? defaultMap);
 }
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
+let lastHiddenTick;
 
 function resetFrameSampling() {
   lastAnimationFrame = performance.now();
@@ -492,9 +500,20 @@ function resetFrameSampling() {
 }
 
 function tick(now) {
-  if (document.hidden || mapDialog.open || (isDialogOpen() && !liveHero?.destination)) return;
+  const hidden = document.hidden;
+  const previousHiddenTick = lastHiddenTick;
+  lastHiddenTick = hidden ? now : undefined;
+  if (mapDialog.open || (isDialogOpen() && !liveHero?.destination)) return;
   try {
-    game?.frame(now);
+    if (previousHiddenTick !== undefined && game && liveHero?.destination) {
+      // Background timers can be delayed. Process elapsed time with the usual collision steps.
+      for (let cursor = previousHiddenTick; cursor < now && liveHero.destination;) {
+        const step = Math.min(50, now - cursor);
+        game.advance(step / 1000);
+        cursor += step;
+      }
+    }
+    if (!hidden) game?.frame(now, previousHiddenTick !== undefined);
   } catch (error) {
     console.error(error);
     game?.dispose?.();
@@ -530,6 +549,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     input.clear();
     game?.blur();
+    lastHiddenTick = lastAnimationFrame;
+  } else {
+    tick(lastAnimationFrame);
   }
 });
 window.addEventListener('hashchange', showMapFromHash);
@@ -537,7 +559,22 @@ window.addEventListener('popstate', showMapFromHash);
 resizeMap();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeMap).observe(view);
 window.addEventListener('resize', resizeMap);
-showMapFromHash();
+const accounts = bindAccounts(accountDialog, document.querySelector('#account-button'), () => {
+  if (game && liveHero && !pendingMap) {
+    const {x,y} = liveHero;
+    return snapshotPlayer(player, {map:activeMap,x,y});
+  }
+}, openDialog);
+accounts.init().then(({account, offline}) => {
+  if (offline) player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
+  else if (account) {
+    onlineAccount = account;
+    const restored = restorePlayer(account.progress);
+    player = restored.player;
+    initialPosition = restored.location;
+  }
+  showMapFromHash();
+});
 requestAnimationFrame(frame);
 setInterval(() => {
   const now = performance.now();

@@ -114,7 +114,9 @@ function drawStele(ctx,x,y) {
 }
 
 function activities(hero,{journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}) {
-  const explored=new Set();
+  const journeys=hero.player.journeys ??= {};
+  const progress=journeys['sa-mac'] ??= {};
+  const explored=progress.explored=new Set(progress.explored);
   let nearby,speech='',speechTime=0;
   function update(dt) {
     speechTime=Math.max(0,speechTime-dt);

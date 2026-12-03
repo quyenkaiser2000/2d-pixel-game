@@ -1,0 +1,69 @@
+import {collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
+import {cultivationTiers} from './cultivation-tiers.js';
+import {createPlayer} from './player.js';
+import {maps} from '../maps/index.js';
+
+const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+export const sectJourneyFlags = ['revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
+
+function entries(values, allowed) {
+  return Array.isArray(values) ? [...new Set(values.filter(value => allowed.includes(value)))] : [];
+}
+
+export function snapshotPlayer(player, location) {
+  return {
+    tier: player.tier.id,
+    cultivation: player.cultivation,
+    currency: player.currency,
+    skills: player.skillProgress,
+    equipment: player.equipment,
+    journeys: JSON.parse(JSON.stringify(player.journeys ?? {}, (_, value) =>
+      value instanceof Set ? [...value] : value)),
+    location
+  };
+}
+
+export function restorePlayer(save, legacySkills) {
+  const tier = cultivationTiers.find(tier => tier.id === save?.tier);
+  const player = createPlayer(tier, {savedSkills:save?.skills ?? legacySkills});
+  const {equipment, cultivation, currency} = player;
+  const savedEquipment = save?.equipment;
+  equipment.inventory = Array.isArray(savedEquipment?.inventory)
+    ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];
+  for (const id of Object.keys(equipment.materials)) {
+    equipment.materials[id] = count(savedEquipment?.materials?.[id]);
+  }
+  for (const id of equipment.inventory) {
+    const level = count(savedEquipment?.enhancements?.[id]);
+    if (level) equipment.enhancements[id] = Math.min(10000, level);
+  }
+  for (const {id:slot} of equipmentSlots) {
+    const id = savedEquipment?.equipped?.[slot];
+    if (equipment.inventory.includes(id) && getEquipmentItem(id)?.slot === slot) equipment.equipped[slot] = id;
+  }
+  cultivation.progress = fraction(save?.cultivation?.progress);
+  cultivation.breakthroughCount = count(save?.cultivation?.breakthroughCount);
+  cultivation.breakthroughPills = count(save?.cultivation?.breakthroughPills);
+  currency.linhThach = count(save?.currency?.linhThach);
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+
+  const sect = save?.journeys?.['tong-mon'];
+  const desert = save?.journeys?.['sa-mac'];
+  const market = save?.journeys?.['vong-trieu'];
+  player.journeys = {};
+  if (sect) player.journeys['tong-mon'] = {
+    ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
+    herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),
+    trainingHits: entries(sect.trainingHits, [0, 1, 2]),
+    runeHits: entries(sect.runeHits, [0, 1, 2])
+  };
+  if (desert) player.journeys['sa-mac'] = {explored:entries(desert.explored, ['oasis', 'gate', 'ruin'])};
+  if (market && ['ferry','sluice','draining','bell','done'].includes(market.stage)) {
+    const stage = market.stage === 'draining' ? 'bell' : market.stage;
+    player.journeys['vong-trieu'] = {stage, drain:stage === 'bell' || stage === 'done' ? 1 : 0, resonance:0};
+  }
+  const location = save?.location;
+  return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
+    ? {map:location.map, x:location.x, y:location.y} : undefined};
+}

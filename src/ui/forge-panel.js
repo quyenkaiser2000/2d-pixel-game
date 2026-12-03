@@ -184,7 +184,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
             </div>
           </section>
           <p data-forge-loss hidden>Đã tiêu hao <strong data-forge-lost></strong></p>
-          <p data-forge-repeat hidden>Hỏng không làm tăng tỷ lệ, lần sau vẫn <strong data-forge-next-chance></strong></p>
         </div>
         <button type="button" data-forge-ack hidden>Quay lại lò</button>
       </div>
@@ -257,8 +256,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const sell = resultCard.querySelector('[data-forge-sell]');
   const loss = feedback.querySelector('[data-forge-loss]');
   const lost = feedback.querySelector('[data-forge-lost]');
-  const repeat = feedback.querySelector('[data-forge-repeat]');
-  const nextChance = feedback.querySelector('[data-forge-next-chance]');
   const materialCounts = Array.from(panel.querySelectorAll('[data-equipment-material]'));
   const dialog = panel.closest('dialog');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -575,7 +572,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     acknowledge.hidden = succeeded;
     feedback.dataset.result = succeeded ? 'success' : 'failed';
     loss.hidden = (succeeded && !isBatch) || !result;
-    repeat.hidden = succeeded || !result;
     resultCard.hidden = !succeeded || isBatch;
     if (isBatch) {
       renderBatchResult(result, options);
@@ -601,7 +597,6 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
       delete resultDialog.dataset.grade;
     }
     setText(lost, result ? (formatMaterials(result.consumed) || 'không có') : '');
-    setText(nextChance, !result || succeeded ? '' : `${result.nextChance}%`);
     feedback.hidden = false;
     if (resultDialog.open) (isBatch ? (succeeded ? batchCollect : acknowledge) : succeeded ? collect : acknowledge).focus({preventScroll:true});
   }

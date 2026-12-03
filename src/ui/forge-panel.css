@@ -37,7 +37,7 @@
 
 .forge-panel :is(h3, h4, summary) {
   color: var(--craft-gold);
-  font-family: "Viet Georgia", Georgia, serif;
+  font-family: var(--ui-font);
   line-height: 1.2;
 }
 
@@ -102,10 +102,10 @@
   padding: 4px 8px;
   border-color: #837458;
   color: #f7d8a4;
-  font: 700 clamp(16px, 1.45vw, 20px)/1.12 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(16px, 1.45vw, 20px)/1.12 var(--ui-font);
 }
 
-.forge-modes small { color: var(--craft-muted); font: .78rem/1.2 system-ui, sans-serif }
+.forge-modes small { color: var(--craft-muted); font: .78rem/1.2 var(--ui-font) }
 
 .forge-hearth, .forge-recipes, .forge-plan, .forge-materials {
   position: relative;
@@ -223,7 +223,7 @@
   padding: 4px 5px;
   border-color: #8c7657;
   color: #edd4a1;
-  font: 700 clamp(15px, 1.7vw, 19px)/1.15 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(15px, 1.7vw, 19px)/1.15 var(--ui-font);
   text-shadow: 0 1px #142620;
 }
 
@@ -384,7 +384,7 @@
 .forge-odds-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 7px }
 .forge-odds-heading strong {
   color: #ffe0aa;
-  font: 700 clamp(19px, 2.3vw, 27px)/1 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(19px, 2.3vw, 27px)/1 var(--ui-font);
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px #182520;
 }
@@ -483,7 +483,7 @@
   background: url("../../assets/ui/enhancement-reference-action.webp") center / 100% 100% no-repeat;
   color: #642319;
   filter: drop-shadow(0 0 6px #eaa76861);
-  font: 700 clamp(15px, 1.45vw, 20px)/1.14 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(15px, 1.45vw, 20px)/1.14 var(--ui-font);
 }
 
 .forge-panel .forge-action [data-equipment-recipe]:disabled { opacity: .61; cursor: default }
@@ -575,7 +575,7 @@
   background: #231931ef;
   color: #ffe6b0;
   pointer-events: none;
-  font: 700 .95rem Georgia, serif;
+  font: 700 .95rem var(--ui-font);
 }
 
 #forge-news span {

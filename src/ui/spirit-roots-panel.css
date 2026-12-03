@@ -41,7 +41,7 @@
 
 .spirit-roots-panel :is(h3, h4, h5) {
   color: var(--roots-gold);
-  font: 700 1.15rem/1.2 "Viet Georgia", Georgia, serif;
+  font: 700 1.15rem/1.2 var(--ui-font);
   overflow-wrap: anywhere;
 }
 

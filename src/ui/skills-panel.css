@@ -38,7 +38,7 @@
 
 .skills-panel h3 {
   color: var(--skills-gold);
-  font: 700 clamp(17px, 1.7vw, 22px)/1.2 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(17px, 1.7vw, 22px)/1.2 var(--ui-font);
 }
 
 .skills-layout {

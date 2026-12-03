@@ -13,7 +13,7 @@
 
 .equipment-panel :is(h3, h4) {
   color: var(--gold);
-  font-family: Georgia, serif;
+  font-family: var(--ui-font);
   line-height: 1.2;
 }
 
@@ -190,7 +190,7 @@
 .equipment-character figcaption {
   padding: 4px 8px 0;
   color: #f5daa5;
-  font: 700 clamp(13px, 2.25vw, 18px)/1.2 Georgia, serif;
+  font: 700 clamp(13px, 2.25vw, 18px)/1.2 var(--ui-font);
   text-align: center;
   text-shadow: 1px 2px #0e1f24;
 }

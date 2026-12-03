@@ -151,7 +151,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       ctx.fillStyle = '#10181dcc'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y + 3), w + 2, 4);
       ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + 4), Math.round(w * fill), 2);
     }
-    ctx.font = '600 7px system-ui, sans-serif';
+    ctx.font = '600 7px Lora, serif';
     ctx.textAlign = 'center';
     const width = ctx.measureText(name).width + 6;
     ctx.fillStyle = '#10181dcc';

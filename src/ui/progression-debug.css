@@ -13,7 +13,7 @@
   min-height: 36px;
   margin-top: 5px;
   padding: 4px 7px;
-  font: 650 clamp(11px, .85cqw, 14px)/1.15 system-ui, sans-serif;
+  font: 650 clamp(11px, .85cqw, 14px)/1.15 var(--ui-font);
   pointer-events: auto;
 }
 
@@ -102,7 +102,7 @@
 
 :is(.debug-forge, .debug-spirit-roots) h3 {
   color: var(--gold);
-  font: 700 1rem Georgia, serif;
+  font: 700 1rem var(--ui-font);
 }
 
 .debug-forge-stock {

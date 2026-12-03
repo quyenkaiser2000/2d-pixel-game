@@ -74,7 +74,7 @@ function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
   const labels = [];
   const {width, height} = ctx.canvas;
   const size = showNames ? 4 : 3;
-  ctx.font = '12px Georgia, serif';
+  ctx.font = '12px Lora, serif';
   ctx.textBaseline = 'middle';
   for (const item of landmarks) {
     const px = Math.round(x + item.x * scale);

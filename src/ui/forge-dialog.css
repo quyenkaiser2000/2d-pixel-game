@@ -57,7 +57,7 @@
 .forge-dialog-header h2 {
   margin: 0;
   color: var(--craft-gold);
-  font: 700 clamp(19px, 4.8vw, 28px)/1.2 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(19px, 4.8vw, 28px)/1.2 var(--ui-font);
 }
 
 .forge-dialog-working {
@@ -165,7 +165,7 @@
 }
 
 .forge-attempt-dialog [data-forge-result-name] {
-  font: 700 clamp(20px, 5vw, 27px)/1.17 "Viet Georgia", Georgia, serif;
+  font: 700 clamp(20px, 5vw, 27px)/1.17 var(--ui-font);
 }
 
 .forge-attempt-dialog .forge-result-details [data-forge-result-quality] { color: var(--grade-light) }

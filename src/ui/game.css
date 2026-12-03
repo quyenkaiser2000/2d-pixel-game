@@ -1,8 +1,12 @@
-/* Georgia không có đủ chữ tiếng Việt dựng sẵn (ế, ộ…) nên trên Windows dấu bị vỡ.
-   Dùng Georgia cho phần còn lại, còn dải chữ Việt U+1EA0–1EF9 lấy từ font có hỗ trợ. */
-@font-face { font-family: "Viet Georgia"; src: local("Georgia"); font-weight: 400; unicode-range: U+0000-1E9F, U+1EFA-FFFF; }
-@font-face { font-family: "Viet Georgia"; src: local("Georgia Bold"), local("Georgia-Bold"); font-weight: 700; unicode-range: U+0000-1E9F, U+1EFA-FFFF; }
+@font-face {
+  font-family: Lora;
+  src: url("../../assets/fonts/lora.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
 :root {
+  --ui-font: Lora, serif;
   color-scheme: dark;
   --ink: #fff4d9;
   --muted: #bfd3cb;
@@ -13,8 +17,9 @@
 }
 * { box-sizing: border-box }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden }
-body { display: grid; place-items: center; color: var(--ink); background: #101c25; font: 14px/1.35 system-ui, sans-serif }
+body { display: grid; place-items: center; color: var(--ink); background: #101c25; font: 14px/1.35 var(--ui-font) }
 [hidden] { display: none !important }
+input, select, textarea { font-family: inherit }
 button { color: inherit; font: inherit; cursor: pointer }
 button:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px }
 kbd { font: inherit; font-weight: 700; color: var(--gold) }
@@ -40,10 +45,10 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   pointer-events: none; background: radial-gradient(ellipse at center, #0000 30%, #000a 100%); animation: death-in .4s ease-out }
 #death-screen[hidden] { display: none }
 #death-screen p { margin: 0; text-shadow: 0 2px 0 #000, 0 0 12px #000 }
-.death-title { font: 700 clamp(26px, 3.6cqw, 52px)/1.1 "Viet Georgia", Georgia, serif; color: #e8695a; letter-spacing: .04em }
-.death-killer { font: 700 clamp(15px, 1.6cqw, 22px)/1.2 "Viet Georgia", Georgia, serif; color: var(--gold) }
+.death-title { font: 700 clamp(26px, 3.6cqw, 52px)/1.1 var(--ui-font); color: #e8695a; letter-spacing: .04em }
+.death-killer { font: 700 clamp(15px, 1.6cqw, 22px)/1.2 var(--ui-font); color: var(--gold) }
 .death-count { margin-top: 10px !important; font-size: clamp(13px, 1.3cqw, 18px); color: var(--ink) }
-.death-count b { display: inline-block; min-width: 1ch; font: 700 clamp(22px, 2.4cqw, 34px)/1 "Viet Georgia", Georgia, serif; color: var(--jade); vertical-align: -3px }
+.death-count b { display: inline-block; min-width: 1ch; font: 700 clamp(22px, 2.4cqw, 34px)/1 var(--ui-font); color: var(--jade); vertical-align: -3px }
 @keyframes death-in { from { opacity: 0 } }
 @media (orientation: portrait) {
   #world { object-fit: contain }
@@ -164,10 +169,10 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   column-gap: clamp(7px, .9cqw, 14px);
   padding-inline-end: clamp(10px, 1.3cqw, 24px);
 }
-.hud-location strong, .hud-journey-heading { color: var(--gold); font: 700 clamp(13px, 1.2cqw, 23px)/1.2 "Viet Georgia", "Times New Roman", "Noto Serif", serif }
+.hud-location strong, .hud-journey-heading { color: var(--gold); font: 700 clamp(13px, 1.2cqw, 23px)/1.2 var(--ui-font) }
 #hero-name {
   color: #fff0cb;
-  font: 700 clamp(16px, 1.49cqw, 28px)/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
+  font: 700 clamp(16px, 1.49cqw, 28px)/1.12 var(--ui-font);
   text-shadow: 0 2px #201516;
   overflow-wrap: anywhere;
 }
@@ -198,7 +203,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
     calc(100% - var(--power-cut)) 100%, var(--power-cut) 100%,
     0 calc(100% - var(--power-cut)), 0 var(--power-cut));
   color: #ffdcad;
-  font: 700 1em/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
+  font: 700 1em/1.12 var(--ui-font);
   text-shadow: 0 1px #49200f;
   white-space: nowrap;
 }
@@ -399,7 +404,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 #hud-target-name {
   color: #fff1cd;
-  font: 700 clamp(15px, 1.18cqw, 22px)/1.12 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
+  font: 700 clamp(15px, 1.18cqw, 22px)/1.12 var(--ui-font);
   overflow-wrap: anywhere;
 }
 .hud-target-sigil {
@@ -600,7 +605,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0 50%);
   color: #ffe4a7;
   white-space: nowrap;
-  font: 700 clamp(9px, .88vw, 15px)/1.05 "Viet Georgia", "Times New Roman", "Noto Serif", serif;
+  font: 700 clamp(9px, .88vw, 15px)/1.05 var(--ui-font);
   text-shadow: 0 1px #111b24;
 }
 .hud-cultivation-readout::before {
@@ -657,7 +662,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
     calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
   background: linear-gradient(#fce2a0, #9c612d 55%, #e0ae5e);
   color: #ffe7bc;
-  font: 700 clamp(12px, 1.04cqw, 19px)/1.1 Georgia, serif;
+  font: 700 clamp(12px, 1.04cqw, 19px)/1.1 var(--ui-font);
   text-shadow: 0 1px #321e13;
   white-space: nowrap;
 }

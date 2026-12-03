@@ -57,7 +57,7 @@
 
 .enhancement-panel h3 {
   color: var(--enhancement-gold);
-  font: 700 clamp(15px, 1.45vw, 19px)/1.2 Georgia, serif;
+  font: 700 clamp(15px, 1.45vw, 19px)/1.2 var(--ui-font);
 }
 
 .enhancement-layout {
@@ -120,7 +120,7 @@
 }
 
 .enhancement-empty-mark {
-  font: 500 clamp(28px, 7cqw, 64px)/1 system-ui, sans-serif;
+  font: 500 clamp(28px, 7cqw, 64px)/1 var(--ui-font);
   text-shadow: 0 0 9px #f79d53;
 }
 
@@ -140,7 +140,7 @@
   max-width: 100%;
   overflow: hidden;
   color: #ffde9d;
-  font: 700 clamp(9px, 2.25cqw, 19px)/1.2 Georgia, serif;
+  font: 700 clamp(9px, 2.25cqw, 19px)/1.2 var(--ui-font);
   text-overflow: ellipsis;
   white-space: nowrap;
   text-shadow: 0 2px #211120;
@@ -199,14 +199,14 @@
   color: #dacee2;
   border: 1px solid #59485c;
   background: linear-gradient(#342840, #2a2335);
-  font: 650 .8rem/1.16 system-ui, sans-serif;
+  font: 650 .8rem/1.16 var(--ui-font);
   text-align: center;
   cursor: pointer;
 }
 
 .enhancement-filters button span {
   color: #ccadc9;
-  font: 700 1.16rem/1 Georgia, serif;
+  font: 700 1.16rem/1 var(--ui-font);
 }
 
 .enhancement-filters button[aria-pressed="true"] {
@@ -300,7 +300,7 @@
   padding: 0 2px;
   overflow: hidden;
   color: var(--enhancement-level-color, #fff1ce);
-  font: 700 clamp(10px, 1vw, 12px)/1.2 system-ui, sans-serif;
+  font: 700 clamp(10px, 1vw, 12px)/1.2 var(--ui-font);
   font-variant-numeric: tabular-nums;
   text-shadow: -1px 0 #211524, 1px 0 #211524, 0 -1px #211524, 0 1px #211524, 0 0 5px #211524;
   text-overflow: ellipsis;
@@ -330,7 +330,7 @@
   border-radius: 2px;
   background: #16392feb;
   color: #d7ffd0;
-  font: 750 clamp(7px, 1.65vw, 10px)/1 system-ui, sans-serif;
+  font: 750 clamp(7px, 1.65vw, 10px)/1 var(--ui-font);
 }
 
 .enhancement-worn-mark { top: 1px; left: 1px; max-width: calc(100% - 2px); white-space: nowrap }
@@ -373,7 +373,7 @@
   border: 1px solid #84605a;
   background: #21192b;
   color: var(--enhancement-level-color, #ffdc9f);
-  font: 700 clamp(17px, 1.8vw, 25px)/1.05 Georgia, serif;
+  font: 700 clamp(17px, 1.8vw, 25px)/1.05 var(--ui-font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -528,7 +528,7 @@
   border: 0;
   background: url("../../assets/ui/enhancement-reference-action.webp") center / 100% 100% no-repeat;
   filter: drop-shadow(0 0 6px #eaa76861);
-  font: 700 1.11rem/1.2 Georgia, serif;
+  font: 700 1.11rem/1.2 var(--ui-font);
   cursor: pointer;
 }
 

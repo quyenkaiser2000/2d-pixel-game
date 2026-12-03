@@ -36,7 +36,7 @@
   padding: 3px 8px;
   color: #f1e7ce;
   text-shadow: 0 1px 3px #000;
-  font: 500 .8rem/1.2 system-ui, sans-serif;
+  font: 500 .8rem/1.2 var(--ui-font);
   overflow-wrap: anywhere;
   animation: reward-enter 150ms ease-out both;
 }

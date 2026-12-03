@@ -76,7 +76,7 @@
   background: #153135;
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   color: #ffedb9;
-  font: 700 clamp(8px, .74cqw, 13px)/1 Georgia, serif;
+  font: 700 clamp(8px, .74cqw, 13px)/1 var(--ui-font);
   text-shadow: 0 1px #151b1e;
 }
 
@@ -191,7 +191,7 @@
 .hud-dialog-heading h2 {
   margin: 0;
   color: #ffe6ab;
-  font: 700 clamp(19px, 2.6vw, 28px)/1.2 Georgia, serif;
+  font: 700 clamp(19px, 2.6vw, 28px)/1.2 var(--ui-font);
   overflow-wrap: anywhere;
 }
 

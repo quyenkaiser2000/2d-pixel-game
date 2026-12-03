@@ -36,6 +36,9 @@ test('Pond outline and roof footing block only their visible footprints',()=>{
   assert.ok(islandWaterAt(x,y));
   assert.ok(outline.every(([px,py])=>islandWaterAt(px,py,4)));
   assert.ok(!islandWaterAt(x,y+100,4));
+  for(const [px,py] of [[3394,614],[3438,646],[3533,614],[3578,646]]) {
+    assert.ok(!islandCompoundSolidAt(px,py));
+  }
   for(const structure of islandStructures) {
     if(structure.wall) {
       assert.ok(islandCompoundSolidAt(structure.x,structure.y-7));

@@ -181,16 +181,6 @@ function timberWalk(ctx,item) {
       if(b-a>6) pixel(ctx,a+3+random()*(b-a-6),py+1,3+random()*3,1,colors.shade+'63');
     }
   }
-  if(item.id==='library-gallery'){
-    // Broad central threshold stays clear and visibly open to the main stairs.
-    for(let py=y-depth+1;py<y;py+=12){
-      const h=Math.min(11,y-py),shade=py>y-15?'#a6a1a4':'#87838d';
-      pixel(ctx,x-27,py,53,h,shade);
-      pixel(ctx,x-25,py,49,1,'#c4b8ad80');
-    }
-    detailLine(ctx,x-29,y-depth,x-29,y,'#544a50',2);
-    detailLine(ctx,x+27,y-depth,x+27,y,'#544a50',2);
-  }
   detailLine(ctx,l,y,l+span,y,colors.edge);
   if(item.posts) for(const post of item.posts) ellipse(ctx,colors.dark+'70',post.x+1,post.y+1,6,3);
 }

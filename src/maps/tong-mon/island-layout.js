@@ -77,7 +77,6 @@ export const islandStructures=[
   {...arcade('sword-east',947,865,83,65,31,[-28,30]),theme:'sword'},
   {...arcade('sword-south',631,997,81,65,27,[-31,31]),theme:'sword'},
   {...annex('library-west',3176,528,144,85,31),theme:'library'},
-  {...arcade('library-gallery',3486,648,211,76,42,[-92,-48,47,92]),theme:'library'},
   {...annex('library-east',3640,686,96,78,28),theme:'library'}
 ];
 

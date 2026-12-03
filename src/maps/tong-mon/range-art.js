@@ -96,12 +96,27 @@ function sampleClimate(left,top,w,h,stepX,stepY) {
   return sample;
 }
 
+export function tranUyenCliffEdge(x,y) {
+  if(x>=2092 && x<=2250 && y>=987 && y<=1310) return 1;
+  if(x>=2469 && x<=2635 && y>=1055 && y<=1241) return 2;
+  return 0;
+}
+
 function paintMeadow(data,i,land,x,y,margin,weather,grain,climb) {
   const biome=land.biomeAt(x,y),base=grass[biome];
   const patches=weather[4];
   const wear=Math.max(0,1-margin/25)*(9+patches*.35)-Math.max(0,1-margin/3)*16;
   const color=terrainNoise(x&~1,y&~1)*5+grain+patches+wear;
   let r=base[0]+color, g=base[1]+color*.94, b=base[2]+color*.55+wear*.22;
+  const bank=margin<18 && tranUyenCliffEdge(x,y);
+  if(bank) {
+    const edge=1-clamp((margin-6)/12,0,1);
+    const course=margin<2?-11:margin<5?9:2;
+    const surface=bank===1?[130,148,148]:[107,100,120];
+    r+=(surface[0]+course+grain-r)*edge;
+    g+=(surface[1]+course+grain-g)*edge;
+    b+=(surface[2]+course+grain-b)*edge;
+  }
   const cross=climb && Math.abs(x-climb.x)-climb.width/2;
   if(cross>12 && cross<168) {
     const side=x<climb.x?-1:1;
@@ -129,15 +144,17 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
   }
   let mist=1,r=0,g=0,b=0;
   if(depth<drops.length) {
+    const dressed=tranUyenCliffEdge(x,sourceY);
     const base=slate[land.biomeAt(x,sourceY)];
     const distance=drops[depth];
     const shelf=y+x*.19+fault.bend+wave+Math.sin((x+fault.notch)*.023)*10;
     const fracture=(shelf%33+33)%33, bed=(shelf%17+17)%17;
     const texture=(fracture<1.55?-11:fracture<3.4?7:bed<1.1?-5:0);
     const exposed=clamp(1-distance/96,0,1);
-    const moss=exposed*clamp((weather[4]+7)/14,0,1)*(fault.edge>.12?1:.35);
+    const moss=dressed?0:exposed*clamp((weather[4]+7)/14,0,1)*(fault.edge>.12?1:.35);
     const erosion=clamp((distance-fault.talus*.7)/120,0,1);
-    const relief=(fault.shade+texture)*(1-erosion*.40)+grain*1.8+(y-sourceY)*-.046;
+    const strata=dressed?fault.shade*.69+texture*.61:fault.shade+texture;
+    const relief=strata*(1-erosion*.40)+grain*1.8+(y-sourceY)*-.046;
     mist=clamp(distance/(fault.talus+163)+weather[3]*distance/219,0,1);
     r=base[0]+relief+moss*13; g=base[1]+relief+moss*24; b=base[2]+relief-moss*2;
   }

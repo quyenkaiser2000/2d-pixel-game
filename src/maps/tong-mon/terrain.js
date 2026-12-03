@@ -5,12 +5,13 @@ import {drawHerbValley,drawSealValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
+import {bridgeOffset} from './bridges.js';
 import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
 import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
 import {grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
-import {drawRangeSurface} from './range-art.js';
+import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
 
 export {terrainNoise} from './range-art.js';
 
@@ -29,6 +30,31 @@ const trailGravel={
   library:['#73678099','#c4b4c570','#8a7a998a'],
   seal:['#605b6caa','#a69ca263','#716674a5']
 };
+
+function drawBankTrails(ctx,bridge,land) {
+  const {along,start,end,length,width,entries}=bridge;
+  if(!entries.includes('seal')) {
+    drawBridgePaths(ctx,bridge,trailColors);
+    return;
+  }
+  drawBridgePaths(ctx,{...bridge,entries:entries.map(surface=>surface==='seal'?null:surface)},trailColors);
+  for(const [index,surface] of entries.entries()){
+    if(surface!=='seal') continue;
+    const first=index===0?start:end, last=index===0?0:length;
+    const count=Math.max(1,Math.ceil(Math.abs(last-first)/6));
+    const left=[], right=[];
+    for(let i=0;i<=count;i++){
+      const t=i/count, station=along(first+(last-first)*t);
+      const half=(width/2-3)*(1-t)+31*t;
+      for(const [side,edge] of [[-1,left],[1,right]]){
+        let offset=half;
+        while(offset>1 && land.marginAt(...bridgeOffset(station,offset*side))<2) offset-=2;
+        edge.push(bridgeOffset(station,offset*side));
+      }
+    }
+    polygon(ctx,trailColors.seal[1],[...left,...right.reverse()]);
+  }
+}
 
 export function createTerrainOverview(land) {
   const width=560,height=Math.round(width*mapHeight/mapWidth);
@@ -56,7 +82,7 @@ export function createTerrainOverview(land) {
     ctx.stroke();
   }
   for(const bridge of land.crossings) {
-    drawBridgePaths(ctx,bridge,trailColors);
+    drawBankTrails(ctx,bridge,land);
     drawIslandBridge(ctx,bridge);
   }
   for(const {x,top,bottom,width:stairWidth} of stairs) {
@@ -78,7 +104,7 @@ function weatherTrail(ctx,segment,half,surface,random) {
     polygon(ctx,colors[t%3<1?2:0],
       [[t-1,cross],[t+span*.38,cross-thick],[t+span,cross-1],[t+span+1,cross+1],[t+2,cross+thick]]);
     pixel(ctx,t+1,cross-thick,span*.53,1,colors[1]);
-    if(Math.abs(cross)<half*.64) continue;
+    if(surface==='seal' || Math.abs(cross)<half*.64) continue;
     const edge=Math.sign(cross)*(half-1-random()*2);
     pixel(ctx,t,edge,span+2,1,colors[0]);
   }
@@ -92,6 +118,7 @@ function drawRoads(ctx,left,top,w,h) {
   for(const [layer,extra] of [[0,5],[1,0]]) {
     for(const road of visible) {
       const surface=road.stone?'stone':road.surface ?? 'meadow';
+      if(surface==='seal' && layer===0) continue;
       ctx.strokeStyle=trailColors[surface][layer];
       ctx.lineCap=road.stone?'butt':'round';
       ctx.lineWidth=road.width*2+extra;
@@ -245,6 +272,7 @@ function scarring(ctx,left,top,w,h,land) {
       const x=gx*cell+random()*cell,y=gy*cell+random()*cell;
       const margin=land.marginAt(x,y);
       if(margin<4 || land.onRoad(x,y)) continue;
+      if(margin<19 && tranUyenCliffEdge(x,y)) continue;
       const biome=land.biomeAt(x,y),colors=meadowDetails[biome];
       const grove=Math.sin(x*.017+Math.cos(y*.013))*Math.cos(y*.021);
       const chance=margin<18?.88:.42+grove*.26;
@@ -314,7 +342,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
     ctx.translate(-left,-top);
     scarring(ctx,left,top,w,h,land);
     drawRoads(ctx,left,top,w,h);
-    for(const bridge of crossings) drawBridgePaths(ctx,bridge,trailColors);
+    for(const bridge of crossings) drawBankTrails(ctx,bridge,land);
     const {x:cliffX,y:cliffY,w:cliffW,h:cliffH}=hallCliff;
     if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW+19 && left+w>cliffX-19) {
       drawHallCliffFoot(ctx,hallCliff);

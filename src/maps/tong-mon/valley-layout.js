@@ -10,7 +10,8 @@ export const herbOutcrops=[
 
 export const herbKiln={x:675,y:1490};
 export const herbBrook=[[539,1405],[540,1431],[548,1449],[530,1470],[525,1490],[517,1535],
-  [499,1571],[482,1590],[476,1599]];
+  [501,1559],[491,1568],[486,1577]];
+export const herbBrookCrossing={x:512,y:1481,w:32,h:22};
 
 export const sealOutcrops=[
   {x:2673,y:1190,rx:53,ry:21,height:57,seed:81},
@@ -39,7 +40,9 @@ export function valleySolidAt(x,y) {
   const herbValley=x>=458 && x<=1135 && y>=1388 && y<=1668;
   const sealValley=x>=2600 && x<=3076 && y>=1156 && y<=1532;
   if(!herbValley && !sealValley) return false;
-  if(x>=458 && x<=559 && y>1397 && y<1604 && !(y>=1482 && y<=1503)){
+  const crossing=herbBrookCrossing;
+  const onCrossing=x>=crossing.x && x<=crossing.x+crossing.w && y>=crossing.y && y<=crossing.y+crossing.h;
+  if(x>=458 && x<=559 && y>1397 && y<1582 && !onCrossing){
     if(brookSections.some(({ax,ay,dx,dy,lengthSquared})=>{
       const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/lengthSquared));
       return Math.hypot(x-ax-t*dx,y-ay-t*dy)<6;

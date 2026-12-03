@@ -247,7 +247,7 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
     raster,
     crossings,
     biomeAt:(x,y)=>biomes[indexAt(x,y)],
-    onRoad:(x,y)=>bands.some(band=>inBand(x,y,band) && distanceToPath(x,y,band.sections)<band.width+9),
+    onRoad:(x,y,padding=9)=>bands.some(band=>inBand(x,y,band) && distanceToPath(x,y,band.sections)<band.width+padding),
     bridgeAt:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2-7),
     bridgeRailAt:(x,y)=>bridgeAt(x,y,(bridge,contact)=>onBridgeRail(bridge,contact)),
     nearBridge:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2+16)

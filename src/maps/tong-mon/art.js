@@ -298,7 +298,7 @@ export function createRockSprite(seed,palette) {
     detailLine(ctx,x,y+.8,x+dx,y+dy+.8,'#bdc2ae73');
   }
   ctx.restore();
-  return image;
+  return {image,outline:shell.map(([x,y])=>[x/94,y/79])};
 }
 
 export function drawSign(ctx,item) {

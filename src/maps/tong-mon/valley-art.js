@@ -1,7 +1,7 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandPools} from './island-layout.js';
 import {herbBeds,herbGarden,runeLocations} from './layout.js';
-import {herbBrook} from './valley-layout.js';
+import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 
 const limestone={
   shade:'#475447',mortar:'#807961',rim:'#d7cb9d',
@@ -291,22 +291,29 @@ export function herbKilnSprite({x,y}) {
 
 export function drawHerbValley(ctx) {
   const pond=islandPools.find(({theme})=>theme==='herb');
-  spring(ctx,pond,limestone,wetRock,4441);
   watercourse(ctx,herbBrook,13);
-  for(const [x,y] of [[539,1422],[544,1442],[518,1524],[475,1598]]){
+  spring(ctx,pond,limestone,wetRock,4441);
+  for(const [x,y] of [[539,1422],[544,1442],[518,1524]]){
     for(let k=-2;k<=2;k++) pixel(ctx,x+k*2,y+k%2,2+k%2,1,'#a8d0b5bc');
   }
   // A narrow forebay and control sill lead through the herb hall's service apron.
   ledge(ctx,[[532,1441],[556,1429],[623,1427],[665,1434],[689,1452],[702,1496],
     [683,1525],[651,1536],[577,1541],[545,1531],[532,1515]],
-  [[[544,1531],[577,1541],[652,1536],[683,1525]]],limestone,11,9131);
-  steps(ctx,610,1519,65,4,limestone);
+  [[[544,1531],[577,1541],[584,1541]],[[636,1537],[652,1536],[683,1525]]],limestone,11,9131);
+  const foundation=[[521,1447],[699,1447],[705,1454],[701,1465],[519,1465],[515,1454]];
+  fieldstone(ctx,foundation,limestone,610,.75);
+  retainingWall(ctx,[[519,1464],[701,1464]],limestone,5,611);
+  steps(ctx,610,1535,52,3,limestone);
   const supply=[[543,1420],[570,1440],[665,1440],[690,1447],[716,1463]];
   watercourse(ctx,supply,7,'formal');
   for(const [x,y] of [[541,1422],[569,1440],[690,1448]]) culvert(ctx,x,y,12);
   for(const [x,y] of [[553,1467],[560,1472],[567,1470],[657,1478],[664,1471],[671,1476]]) jar(ctx,x,y,x%2);
-  // Stone crossing above the downhill brook links the herb hall to its approach.
-  steps(ctx,530,1482,24,3,limestone);
+  // The crossing spans the brook from bank to bank on one level.
+  const {x,y,w:span,h}=herbBrookCrossing;
+  const crossing=[[x,y],[x+span,y],[x+span,y+h],[x,y+h]];
+  fieldstone(ctx,crossing,limestone,1481,.65);
+  detailLine(ctx,x,y,x+span,y,limestone.rim);
+  retainingWall(ctx,[[x,y+h],[x+span,y+h]],limestone,4,1483);
 
   const {x:gx,w,axis}=herbGarden;
   const west=gx+8,east=gx+w-8;
@@ -330,10 +337,9 @@ export function drawHerbValley(ctx) {
     crops(ctx,bed);
   }
   for(const [,bottom] of decks){
-    steps(ctx,axis,bottom-5,54,4,limestone);
+    steps(ctx,axis,bottom-1,48,2,limestone);
     for(const channel of [west,east]) culvert(ctx,channel,bottom+1,14);
   }
-  steps(ctx,axis,1458,48,2,limestone);
   for(const x of [704,1077]) jar(ctx,x,1523,x%2);
   for(const [x,y,rx,ry] of [[399,1400,43,15],[630,1660,34,13],[1119,1530,17,35],[985,1775,37,11]])
     rockRubble(ctx,x,y,rx,ry,wetRock,x+y,23);
@@ -388,7 +394,7 @@ export function drawSealValley(ctx) {
     [[2876,1450],[2909,1450],[2952,1428],[2970,1380],[2983,1332]]],slate,12,4921);
   wornSeams(ctx,sanctuary);
   steps(ctx,2845,1236,68,4,slate);
-  steps(ctx,2845,1435,65,5,slate);
+  steps(ctx,2845,1447,60,3,slate);
   const center=[[2807,1270],[2883,1270],[2905,1300],[2896,1378],[2881,1409],[2810,1409],
     [2792,1382],[2784,1308]];
   fieldstone(ctx,center,{...slate,slabs:['#838089','#777582','#837d88','#747180']},517,.92);
@@ -404,9 +410,9 @@ export function drawSealValley(ctx) {
     pixel(ctx,x-13,y-3,20,1,'#c5b6ab');
   }
   const pond=islandPools.find(({theme})=>theme==='seal');
-  spring(ctx,pond,slate,dryRock,96913);
-  const seep=[[2941,1482],[2951,1505],[2951,1511],[2960,1519]];
+  const seep=[[2941,1482],[2951,1505],[2960,1517]];
   watercourse(ctx,seep,6,'slate');
+  spring(ctx,pond,slate,dryRock,96913);
   for(const [x,y,rx,ry] of [[2690,1179,42,16],[3000,1180,43,16],[2640,1490,35,18],
     [3170,1320,19,34],[2719,1427,24,9],[2987,1309,38,14],[3069,1481,32,19]])
     rockRubble(ctx,x,y,rx,ry,dryRock,x+y,24);

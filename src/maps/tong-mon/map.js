@@ -2,8 +2,7 @@ import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../
 import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
 import {pineSprite} from './pine-art.js';
-import {ascentBlocks,ascentFlights,ascentLamps,entranceCourt,entranceWalls} from './ascent-layout.js';
-import {drawAscentWall} from './mountain-art.js';
+import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
@@ -52,7 +51,7 @@ function spawnObjects(land,atlases) {
     return {image:pineSprite(seed,colors,pineLights[i],n%3!==0),density:2,anchor:6};
   }));
   const rocks=rockModels??=rockPalettes.map((colors,i)=>Array.from({length:7},(_,n)=>({
-    image:createRockSprite(1873+i*267+n*601,colors),density:2,anchor:9
+    ...createRockSprite(1873+i*267+n*601,colors),density:2,anchor:9
   })));
   const objects=sites.map(site=>({...site,...buildingSprite(site,atlases)}));
   const cultivated=(x,y)=>moonTerrainMargin(x,y)>-12 || terraces.some(terrace=>insideCourt(x,y,terrace,36)) ||
@@ -65,9 +64,9 @@ function spawnObjects(land,atlases) {
   function addPlant(x,y,biome,size,type,form) {
     const variants=type==='tree'?models[biome]:rocks[biome];
     const variant=Math.floor(random()*variants.length);
-    const {image,density,anchor}=variants[form ?? variant];
+    const {image,density,anchor,outline}=variants[form ?? variant];
     const widthScale=.79+random()*.42;
-    objects.push({type,x,y,size,image,anchor:anchor*size,w:image.width*size*widthScale/density,
+    objects.push({type,x,y,size,image,outline,anchor:anchor*size,w:image.width*size*widthScale/density,
       h:image.height*size/density});
   }
   for(let y=55;y<mapHeight;y+=45) for(let x=40;x<mapWidth;x+=44) {
@@ -79,23 +78,15 @@ function spawnObjects(land,atlases) {
     const grove=(Math.sin(px*.015+Math.cos(py*.013)*2)*Math.cos(py*.018-px*.003)+1)/2;
     const density=biome===5?.33+grove*.29:.30+grove*.58;
     if(random()<density) {
-      const type=random()<(biome===5?.48:.19)?'rock':'tree';
+      const roll=random();
+      if(biome===5 && roll<.48) continue;
+      const type=roll<.19?'rock':'tree';
       addPlant(px,py,biome,.42+random()*.56,type);
     }
   }
-  // Foreground crags frame the climb and drop away just before the main gate.
-  for(const stair of ascentFlights) {
-    for(let y=stair.top+43;y<stair.bottom-23;y+=47+random()*22) {
-      for(const side of [-1,1]) {
-        const x=stair.x+side*(77+random()*24);
-        if(land.marginAt(x,y)>=10 && !land.onRoad(x,y)) {
-          addPlant(x,y,0,.65+random()*.5,random()<.70?'rock':'tree');
-        }
-      }
-    }
-  }
-  for(const [x,y,size] of [[1509,1937,1.48],[1890,1937,1.40],[1485,1883,1.10],[1884,1872,1.09],
-    [1696,1748,1.15],[1682,1643,.83],[1702,1597,1.21],[1473,1511,1.04]]) addPlant(x,y,0,size,'rock');
+  // Keep the east slope of Trấn Uyên open. A few low outcrops sit in groups on the inner ground.
+  for(const [x,y,size] of [[3094,1249,.61],[3118,1237,.35],[3057,1432,.66],
+    [3082,1438,.38],[3140,1515,.61],[3118,1527,.36]]) addPlant(x,y,5,size,'rock');
   for(const [x,y,biome,size,form] of [
     [1505,1965,0,1.14],[1858,1959,0,1.16],[1540,1912,0,1],[1862,1928,0,.91],
     [1266,1327,1,.93],[2134,1327,1,1.02],[1144,1083,1,.78],[2256,1083,1,.84],
@@ -117,7 +108,7 @@ function spawnObjects(land,atlases) {
   for(const [x,y,gap] of [
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
     [courtAxis,665,108],
-    [785,975,105],[785,799,147],[610,1474,60],[herbGarden.axis,1471,166],[herbGarden.axis,1736,166],
+    [785,975,105],[785,799,147],
     [3330,549,139],[3330,677,91],
     [2845,1288,106],[2845,1402,99]
   ]) objects.push(...lampPairs(x,y,gap));
@@ -127,7 +118,6 @@ function spawnObjects(land,atlases) {
   objects.push(...plazaPillars(),astrolabe,
     ...islandStructures,
     ...ascentLamps.map(([x,y])=>({type:'lamp',x,y})),
-    ...entranceWalls.map(wall=>({...wall,type:'ascent-wall',x:(wall.a+wall.b)/2,w:wall.b-wall.a,h:34})),
     ...moonLights.map(([x,y])=>({type:'moon-light',x,y})),
     ...islandMarkers.map(marker=>({...marker,type:'island-marker'})),
     ...islandPoolMonuments.map(monument=>({...monument,type:'pool-monument'})),
@@ -142,12 +132,27 @@ function spawnObjects(land,atlases) {
   return objects;
 }
 
+function rockFits(land,{x,y,w,h,outline}) {
+  for(let i=0;i<outline.length;i++){
+    const [ax,ay]=outline[i],[bx,by]=outline[(i+1)%outline.length];
+    const count=Math.max(1,Math.ceil(Math.hypot((bx-ax)*w,(by-ay)*h)/7));
+    for(let n=0;n<count;n++){
+      const t=n/count,px=x+(ax+(bx-ax)*t)*w,py=y+(ay+(by-ay)*t)*h;
+      if(land.marginAt(px,py)<6 || land.onRoad(px,py) || land.nearBridge(px,py)) return false;
+    }
+  }
+  return !land.onRoad(x,y) && land.marginAt(x,y)>=8;
+}
+
 export function createMap(ctx,atlases) {
   const cliffImage=atlases?.sectHallMountain;
   const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
   let state=getJourneyState();
-  const objects=spawnObjects(land,atlases).filter(({type,x,y})=>{
+  const objects=spawnObjects(land,atlases).filter(item=>{
+    const {type,x,y,w,h,anchor}=item;
     if(type!=='rock' && type!=='tree') return true;
+    if(overlapsAscent(x-w*.47,y-h*.85,x+w*.47,y+anchor+3)) return false;
+    if(type==='rock' && !rockFits(land,item)) return false;
     if(valleySceneryAt(x,y)) return false;
     if(land.marginAt(x,y)<0 && moonWalkableAt(x,y,land.crossings)!==true) return false;
     if(insideCourt(x,y,herbGarden,18)) return false;
@@ -200,7 +205,6 @@ export function createMap(ctx,atlases) {
     else if(type==='rune') drawRune(ctx,item);
     else if(type==='sign') drawSign(ctx,item);
     else if(type==='lamp') drawPillarLantern(ctx,x,y);
-    else if(type==='ascent-wall') drawAscentWall(ctx,item);
     else if(type==='banner') drawBanner(ctx,x,y,item.muted);
     else if(type==='plaza-pillar') drawPlazaPillar(ctx,item);
     else if(type==='moon-light') drawMoonLight(ctx,item,time);

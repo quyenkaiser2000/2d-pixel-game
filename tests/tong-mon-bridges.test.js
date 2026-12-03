@@ -2,7 +2,9 @@ import {gatePavilions,hitsPavilionBase,pavilionPlatform} from '../src/maps/tong-
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
-import {ascentBlocks,climb,entranceWalls} from '../src/maps/tong-mon/ascent-layout.js';
+import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
+import {islandPools} from '../src/maps/tong-mon/island-layout.js';
+import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
 import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
@@ -59,6 +61,18 @@ test('Linh Dược rows and quest herbs leave the center aisle open',()=>{
   }
 });
 
+test('The Dược Cốc brook ends at the shore and opens only at its bridge',()=>{
+  const pond=islandPools.find(({theme})=>theme==='herb');
+  const [x,y]=herbBrook.at(-1);
+  const radius=Math.hypot((x-pond.x)/pond.rx,(y-pond.y)/pond.ry);
+  assert.ok(Math.abs(1-radius)<.05);
+  const bridge=herbBrookCrossing;
+  for(let px=bridge.x;px<=bridge.x+bridge.w;px+=2){
+    assert.equal(valleySolidAt(px,bridge.y+bridge.h/2),false);
+  }
+  assert.equal(valleySolidAt(517,1535),true);
+});
+
 test('Gate columns block movement while the center of each passage remains clear',()=>{
   const gates=sites.filter(site=>site.type==='gate' || site.type==='seal');
   assert.equal(gates.length,3);
@@ -91,7 +105,8 @@ test('The Sơn Môn stair flights open into both switchback landings',()=>{
     }
   }
   assert.ok(ascentBlocks(1700,1660));
-  for(const {a,b,y} of entranceWalls) assert.ok(ascentBlocks((a+b)/2,y));
+  assert.ok(overlapsAscent(1503,1605,1540,1650));
+  assert.ok(!overlapsAscent(1405,1605,1460,1650));
   assert.ok(!ascentBlocks(1700,1942));
 });
 

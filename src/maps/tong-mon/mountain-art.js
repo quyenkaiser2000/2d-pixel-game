@@ -1,6 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {paveRegion,rgb} from './island-art.js';
-import {ascentLandings,ascentFlights,entranceCourt} from './ascent-layout.js';
+import {ascentLandings,ascentFlights,entranceCourt,landingRails} from './ascent-layout.js';
 
 const stone=rgb(['#a3aa99','#acb2a1','#929e92','#b3b6a5']);
 const axis=1700;
@@ -115,7 +115,7 @@ function entryTrail(ctx,top,bottom) {
   }
 }
 
-function cutDeck(ctx,{x,y,w,h},openings,foothill=false) {
+function cutDeck(ctx,{x,y,w,h},foothill=false) {
   const cut=foothill?17:12, bottom=y+h;
   const pts=[[x+cut,y],[x+w-cut,y],[x+w,y+cut],[x+w,bottom-cut],
     [x+w-cut,bottom],[x+cut,bottom],[x,bottom-cut],[x,y+cut]];
@@ -137,19 +137,6 @@ function cutDeck(ctx,{x,y,w,h},openings,foothill=false) {
   }
   paveRegion(ctx,x-1,y-1,w+2,h+2,floorEdge,()=>stone,
     ([r,g,b])=>[r*.90+11,g*.95+10,b*.90+8],false);
-  for(const [yEdge,entry] of openings) {
-    const begin=x+cut-3, end=x+w-cut+3;
-    const spans=entry ? [[begin,entry-52],[entry+52,end]] : [[begin,end]];
-    for(const [a,b] of spans) {
-      if(b-a<7) continue;
-      pixel(ctx,a,yEdge,b-a,6,'#61776c');
-      pixel(ctx,a,yEdge,b-a,2,'#bec4ad');
-      for(let px=a+4;px<b-1;px+=17) {
-        pixel(ctx,px,yEdge+2,1,4,'#405b55');
-        pixel(ctx,px+1,yEdge+3,3,1,'#93a691');
-      }
-    }
-  }
 }
 
 function treadAndCheek(ctx,{x,width,top,bottom,run}) {
@@ -158,13 +145,14 @@ function treadAndCheek(ctx,{x,width,top,bottom,run}) {
   const random=randomFrom(x*23+top*71);
   for(const side of [-1,1]) {
     const edge=x+side*width/2, outside=edge+side*11;
-    polygon(ctx,'#405850',[[edge,top],[outside,top+2],[outside+side*3,bottom+9],[edge,bottom+5]]);
+    polygon(ctx,'#405850',[[edge,top],[outside,top+2],[outside,bottom],[edge,bottom]]);
     for(let y=top+2;y<bottom;y+=17) {
       const a=Math.min(edge,outside);
-      pixel(ctx,a,y,11,15,'#7f9386');
+      const block=Math.min(15,bottom-y);
+      pixel(ctx,a,y,11,block,'#7f9386');
       pixel(ctx,a,y,11,2,'#b4beab');
-      pixel(ctx,a+9,y+3,2,9,'#61776d');
-      if(random()>.4) pixel(ctx,a+2,y+8,5,3,'#79865d');
+      pixel(ctx,a+9,y+3,2,Math.min(9,Math.max(0,block-3)),'#61776d');
+      if(random()>.4 && block>11) pixel(ctx,a+2,y+8,5,3,'#79865d');
     }
   }
   const slabs=['#a2ab9c','#acb5a6','#a3ad9d','#b3b9a8','#a6ad9e'];
@@ -188,79 +176,28 @@ function treadAndCheek(ctx,{x,width,top,bottom,run}) {
   }
 }
 
-function landingRail(ctx,x,y,width) {
-  pixel(ctx,x,y,width,5,'#5b746d');
-  pixel(ctx,x,y-9,width,4,'#bcc6af');
-  for(let px=x;px<=x+width;px+=23){
-    pixel(ctx,px-2,y-11,6,15,'#8a9f8f');
-    pixel(ctx,px-3,y-12,8,3,'#c0c8b3');
-    pixel(ctx,px+2,y-8,2,11,'#5d756b');
+function landingRail(ctx,{a,b,y}) {
+  pixel(ctx,a,y,b-a,4,'#61786f');
+  pixel(ctx,a,y-7,b-a,3,'#abb7a6');
+  const posts=Math.ceil((b-a-6)/24);
+  for(let i=0;i<=posts;i++){
+    const x=a+3+(b-a-6)*i/posts;
+    pixel(ctx,x-3,y-9,6,12,'#83998d');
+    pixel(ctx,x-3,y-9,6,2,'#bfcbba');
   }
-}
-
-function restingBench(ctx,x,y) {
-  ellipse(ctx,'#41585880',x+4,y+4,26,4);
-  pixel(ctx,x-19,y-3,4,7,'#415d55');
-  pixel(ctx,x+15,y-3,4,7,'#415d55');
-  polygon(ctx,'#71867b',[[x-22,y-7],[x-16,y-12],[x+17,y-12],[x+23,y-7],[x+21,y-4],[x-21,y-4]]);
-  pixel(ctx,x-16,y-12,33,2,'#b5c2ab');
-  pixel(ctx,x-15,y-7,29,1,'#96a995');
 }
 
 export function drawAscent(ctx) {
-  const {x,y,w,h}=entranceCourt, bottom=y+h;
+  const bottom=entranceCourt.y+entranceCourt.h;
   entryTrail(ctx,bottom-9,2100);
-  cutDeck(ctx,entranceCourt,[[bottom-2,axis]],true);
-  for(let step=0;step<3;step++) {
-    const half=51+step*8, py=bottom-4+step*5;
-    pixel(ctx,axis-half,py,half*2,6,'#829287');
-    pixel(ctx,axis-half,py,half*2,1,'#d4d5bb');
-    pixel(ctx,axis-half,py+5,half*2,1,'#546e62');
-  }
-  // The gate footings stand on courses keyed into the forecourt.
-  for(const side of [-1,1]) {
-    const anchor=axis+side*60;
-    const foot=[[anchor-21,1928],[anchor+17,1928],[anchor+23,1936],[anchor+23,1950],[anchor-22,1950]];
-    polygon(ctx,'#60796b',foot);
-    for(let i=0;i<2;i++){
-      pixel(ctx,anchor-20,1936+i*6,40,1,'#a0ac97');
-      pixel(ctx,anchor-1+i*8,1937+i*6,1,5,'#536f62');
-    }
-  }
+  cutDeck(ctx,entranceCourt,true);
+  const threshold=[[axis-55,bottom-8],[axis+55,bottom-8],[axis+60,bottom+9],[axis-60,bottom+9]];
+  polygon(ctx,'#737f70',threshold);
+  pixel(ctx,axis-54,bottom-3,108,10,'#a4aa98');
+  pixel(ctx,axis-54,bottom+5,108,1,'#c9cbb4');
   for(const landing of ascentLandings) {
-    const {x,y,w,h,exits:[north,south]}=landing;
-    cutDeck(ctx,landing,[[y,north],[y+h-4,south]]);
-    const openMin=Math.min(north,south), openMax=Math.max(north,south);
-    for(const [py,gap] of [[y+5,north],[y+h-9,south]]) {
-      if(gap-57>x+17) landingRail(ctx,x+16,py,gap-56-(x+16));
-      if(gap+55<x+w-16) landingRail(ctx,gap+55,py,x+w-16-(gap+55));
-    }
-    if(openMax-openMin>120) restingBench(ctx,(openMin+openMax)/2,y+15);
+    cutDeck(ctx,landing);
+    for(const rail of landingRails(landing)) landingRail(ctx,rail);
   }
   for(const stair of ascentFlights) treadAndCheek(ctx,stair);
-}
-
-export function drawAscentWall(ctx,{a,b,y}) {
-  const height=27;
-  const face=[[a,y-17],[a+12,y-height],[b-4,y-height],[b,y-21],[b,y-2],
-    [b-10,y+3],[a+10,y+3],[a,y-7]];
-  polygon(ctx,'#6c8173',face);
-  ctx.save();
-  ctx.clip();
-  for(let course=0;course<4;course++) for(let x=a-course%2*13;x<b;x+=25) {
-    const py=y-height+course*8;
-    pixel(ctx,x,py,24,7,['#85998a','#8da092','#7d9284','#758c7e'][course]);
-    pixel(ctx,x,py,23,1,'#b4bcab83');
-    pixel(ctx,x+22,py+2,1,5,'#4d655a89');
-    if((Math.floor(x/24)+course)%5===0) pixel(ctx,x+5,py+5,9,2,'#6d895f');
-  }
-  ctx.restore();
-  polygon(ctx,'#506d5c',[[a-3,y-19],[a+10,y-29],[b-10,y-29],[b+2,y-24],[b-3,y-20],[a+9,y-17]]);
-  detailLine(ctx,a+11,y-28,b-10,y-28,'#aab8a1',2);
-  for (const x of [a+11,b-8]) {
-    pixel(ctx,x-6,y-23,13,24,'#7e9386');
-    pixel(ctx,x-6,y-23,13,2,'#aebcab');
-    polygon(ctx,'#3f5f4f',[[x-8,y-23],[x-5,y-28],[x+1,y-33],[x+7,y-27],[x+9,y-23]]);
-    pixel(ctx,x-6,y-24,13,2,'#98ad99');
-  }
 }

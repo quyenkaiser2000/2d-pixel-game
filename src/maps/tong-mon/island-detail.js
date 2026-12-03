@@ -138,7 +138,8 @@ export function drawSwordPaths(ctx,land,config=swordConfig) {
         for(const side of [-1,1]) {
           const off=side*(road.width+1+(random()-.5)*2.4);
           const px=ax+ux*t+nx*off,py=ay+uy*t+ny*off;
-          if(land.marginAt(px,py)<4 || nearCourt(px,py,8) || nearPool(px,py,6) || nearBed(px,py,5)) continue;
+          if(land.marginAt(px,py)<4 || land.onRoad(px,py,-3) || (dry && land.nearBridge(px,py)) ||
+              nearCourt(px,py,8) || nearPool(px,py,6) || nearBed(px,py,5)) continue;
           if(random()<.5) {
             const r=1.4+random()*1.8;
             ellipse(ctx,'#4b5a4d66',px+1,py+1.3,r+.6,r*.6);

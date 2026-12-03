@@ -191,17 +191,21 @@ function pavilionGround(ctx) {
   apron.addColorStop(1,'#344e6800');
   polygon(ctx,apron,moonForecourt);
   const stairs=moonStairs[0];
-  const edge=width/2-12;
-  const plinth=[[x-edge,y-23],[x+edge,y-23],[x+edge-4,y+3],[x+edge-13,y+12],
-    [x-edge+12,y+12],[x-edge,y+4]];
+  const edge=width/2-2;
+  const plinth=[[x-edge,y-33],[x+edge,y-33],[x+edge,y-8],[x+edge-9,y+5],
+    [x+edge-14,y+9],[x-edge+14,y+9],[x-edge+7,y+4],[x-edge,y-6]];
+  const contact=ctx.createLinearGradient(0,y+5,0,y+19);
+  contact.addColorStop(0,'#425f775f');
+  contact.addColorStop(1,'#425f7700');
+  polygon(ctx,contact,[[x-edge+5,y+5],[x+edge-5,y+5],[x+edge+2,y+18],[x-edge+4,y+18]]);
   const random=randomFrom(4259);
   ctx.save();
   ctx.beginPath();
   outlinePath(ctx,plinth);
   ctx.clip();
-  pixel(ctx,x-edge,y-23,edge*2,36,'#4e6c86');
-  for(let row=0;row<4;row++) {
-    const start=x-edge-27+(row%2)*17, top=y-23+row*8;
+  pixel(ctx,x-edge,y-33,edge*2,43,'#556b84');
+  for(let row=0;row<6;row++) {
+    const start=x-edge-27+(row%2)*17, top=y-33+row*7;
     for(let px=start;px<x+edge;px+=33) {
       const tone=stones[Math.floor(random()*stones.length)];
       pixel(ctx,px,top,32,7,`rgb(${tone.map(value=>Math.round(value*.88)).join(',')})`);
@@ -210,9 +214,10 @@ function pavilionGround(ctx) {
       pixel(ctx,px+4+random()*19,top+2+random()*3,5,1,'#4f687c7c');
     }
   }
-  pixel(ctx,x-edge,y-22,edge*2,3,'#596f878f');
-  pixel(ctx,x-edge,y+9,edge*2,1,'#c8d5ce');
-  pixel(ctx,x-edge,y+10,edge*2,2,'#516d84');
+  pixel(ctx,x-edge,y-29,edge*2,7,'#49607d');
+  pixel(ctx,x-edge,y-21,edge*2,1,'#afbbbe9b');
+  pixel(ctx,x-edge,y+6,edge*2,1,'#a8babf');
+  pixel(ctx,x-edge,y+8,edge*2,2,'#4f657d');
   ctx.restore();
   const runner=ctx.createLinearGradient(0,y,0,y+15);
   runner.addColorStop(0,'#3c52666a');

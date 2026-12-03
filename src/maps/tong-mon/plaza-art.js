@@ -211,9 +211,12 @@ function stoneRail(ctx,{x,y,w,h}) {
 
 export function plazaPillars() {
   return courtRails.flatMap(({x,y,w})=>{
-    const count=Math.ceil(w/62);
+    const span=w-16;
+    if(span<0) return [];
+    if(span<22) return [{type:'plaza-pillar',x:x+w/2,y:y+5,decorated:true}];
+    const count=Math.ceil(span/62);
     return Array.from({length:count+1},(_,i)=>({type:'plaza-pillar',
-      x:x+i*w/count,y:y+5,decorated:i===0 || i===count}));
+      x:x+8+i*span/count,y:y+5,decorated:i===0 || i===count}));
   });
 }
 

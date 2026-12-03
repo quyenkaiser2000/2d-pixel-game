@@ -236,6 +236,8 @@ export function groveTreeSprite(seed,kind) {
     :kind==='silver'?['#455f6c','#748e9c','#a3bdc5','#cadee0','#eef3eb']
     :kind==='jade'?['#32545c','#41776f','#5cb9a0','#a5e0b8','#ccedd0']
     :kind==='coral'?['#694f50','#a06f5a','#d58565','#e6b163','#ffe0a5']
+    :kind==='crimson'?['#3b2830','#6e2634','#a83a44','#d6655e','#f29a86']
+    :kind==='plum'?['#40283a','#7a3452','#b05474','#de8aa4','#f6c2d0']
     :kind==='orchid'?['#493754','#74547c','#a87eb2','#d6a1c9','#edcbdf']
       :['#4c4655','#675c6c','#847487'];
   ellipse(ctx,'#25383a43',12,0,37,6);

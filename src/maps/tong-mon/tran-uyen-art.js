@@ -43,6 +43,32 @@ function flagstone(px,py,seed=0) {
   return c;
 }
 
+/* lát theo vòng bát giác: viền đá sẫm, các vòng đá xếp theo chu vi, ô giữa lát chéo */
+function octStone(px,py,e) {
+  const ringW=15, k=Math.floor(e/ringW), t=e-k*ringW;
+  const ang=Math.atan2((py-CY)/ry,(px-CX)/rx)+Math.PI;
+  const field=e>78;
+  if(field) {
+    // ô giữa: đá vuông xoay 45°, như sàn điện cổ
+    const u=(px-CX)*.707+(py-CY)*1.12*.707, v=-(px-CX)*.707+(py-CY)*1.12*.707;
+    const a=Math.floor(u/22), b=Math.floor(v/22), lu=u-a*22, lv=v-b*22;
+    if(lu<1.2||lv<1.2) return S.mortar.slice();
+    let c=((a+b)&1?S.flags:S.pale)[Math.floor(hash(a,b)*3)].slice();
+    if(lu<2.5||lv<2.5) c=tint(c,14); else if(lu>20||lv>20) c=tint(c,-12);
+    if(hash(a*3,b*5)<.14 && Math.abs(lu-lv*.8-4)<.8) c=tint(c,-26);
+    if(hash(a*7,b)<.05) c=mix(c,S.moss,.5);
+    return c;
+  }
+  const perim=2*Math.PI*(rx-e)*.92, count=Math.max(12,Math.round(perim/(k===0?20:30)));
+  const sv=ang/(2*Math.PI)*count+(k&1)*.5, seg=Math.floor(sv), fr=sv-seg;
+  const dark=k===0||k===3;
+  let c=(dark?S.wall:S.flags)[Math.floor(hash(seg,k*11)*4)%(dark?4:5)].slice();
+  if(t<1.2) c=S.mortar.slice(); else if(fr<.035) c=tint(c,-26); else if(t<2.6) c=tint(c,15); else if(t>ringW-2) c=tint(c,-14);
+  if(hash(seg*5,k)<.10 && Math.abs(fr-.5-(t/ringW-.5)*.5)<.03) c=tint(c,-24);
+  if(hash(seg*3,k*7)<.05) c=mix(S.dirt,S.moss,.5);
+  return c;
+}
+
 function paintGround(ctx) {
   const left=CX-rx-8, top=T.y-4, right=CX+rx+8, bottom=CY+ry+SO.depth+16;
   const w=right-left, h=bottom-top;
@@ -70,21 +96,19 @@ function paintGround(ctx) {
         if(hash(bx,5)<.3 && ly>8) c=mix(c,S.moss,.5);
       } else {
         const edge=Math.min(px-T.x,T.x+T.w-px,py-T.y);
-        c=edge<2?S.dark.slice():edge<4?S.top.slice():flagstone(px,py,5);
+        c=edge<2?S.dark.slice():edge<4?S.top.slice():edge<12?octStone(px,py,1):octStone(px,py,90);
+        c=tint(mix(c,S.flags[1],.45),-14-Math.max(0,14-edge)*.8);
       }
     } else if(e>=0) {
-      if(e<10) {
-        // vành đá mép sân, mạch theo khối, vài chỗ sứt
-        const seg=Math.floor((Math.atan2(py-CY,px-CX)+Math.PI)*rx/18);
-        c=S.pale[Math.floor(hash(seg,4)*3)].slice();
-        if(e<2) c=S.dark.slice(); else if(e<4) c=S.top.slice(); else if(e>8.5) c=S.mortar.slice();
-        if(Math.abs((Math.atan2(py-CY,px-CX)+Math.PI)*rx/18-seg-.5)>.47) c=tint(c,-22);
-        if(hash(seg,9)<.18 && e>3 && e<7) c=mix(c,S.dirt,.6);
-      } else c=flagstone(px,py,0);
+      if(e<2) c=S.dark.slice(); else if(e<4) c=S.top.slice(); else c=octStone(px,py,e-4);
       c=tint(c,(n-.5)*10);
-      // quầng ấm quanh bệ lửa
-      const glow=Math.max(0,1-Math.hypot((px-CX)/120,(py-CY)/75));
-      c=mix(c,rgb('#b6a8c8'),glow*.25);
+      // ánh lửa ấm quanh lư, ánh xanh quanh bệ, tối dần về mép
+      let warm=0;
+      for(const [bx,by] of sealPlaza.braziers) warm=Math.max(warm,1-Math.hypot((px-bx)/90,(py-by)/56));
+      c=mix(c,rgb('#e0a070'),Math.max(0,warm)*.30);
+      const blue=Math.max(0,1-Math.hypot((px-CX)/110,(py-CY)/70));
+      c=mix(c,rgb('#9fd0dc'),blue*.22);
+      c=tint(c,-Math.max(0,(24-e))*.9);
     } else if(e>-16 && py>CY-ry*.3) {
       // tường chắn nhìn thấy ở phía nam và hai bên, bậc nam xuyên tường
       const out=-e;
@@ -152,11 +176,12 @@ function goldInlay(ctx) {
 
 /* Bệ lửa linh ở tâm: bệ bát giác hai bậc, chậu đá, nước linh phát sáng. Ngọn lửa động vẽ riêng. */
 function pedestal(ctx) {
-  for(const [a,b,top,face] of [[P.rx+18,P.ry+10,'#9e98aa','#5e586c'],[P.rx+6,P.ry+4,'#b3adbe','#6a647a']]) {
+  for(const [a,b,top,face] of [[P.rx+10,P.ry+6,'#6f6982','#3e384c'],[P.rx-2,P.ry,'#8a849c','#4a4458']]) {
     polygon(ctx,'#2a24366a',octagon(CX+3,CY+8,a,b,a*.38));
     polygon(ctx,face,octagon(CX,CY+5,a,b,a*.38));
     polygon(ctx,top,octagon(CX,CY,a,b,a*.38));
-    polygon(ctx,'#d6d0dc',octagon(CX,CY-1,a-3,b-2,(a-3)*.38).slice(0,3));
+    detailLine(ctx,CX-a*.6,CY-b,CX+a*.6,CY-b,'#c9c2d4');
+    for(let q=-2;q<=2;q++) pixel(ctx,CX+q*a*.36-1,CY+b-1,2,4,'#2e2a3a');
   }
   ellipse(ctx,'#4b4558',CX,CY-6,P.rx-8,P.ry-7);
   ellipse(ctx,'#6f6a7c',CX,CY-8,P.rx-10,P.ry-9);
@@ -243,8 +268,31 @@ function cliffLip(ctx,land) {
   }
 }
 
+/* Nền đá quanh sân: phiến đá lộ, gờ đá xếp lớp như núi đá trong ảnh mẫu. */
+function rockyGround(ctx,land) {
+  const random=randomFrom(90901);
+  for(let k=0;k<26;k++) {
+    const a=random()*Math.PI*2, r=1.15+random()*.7;
+    const x=CX+Math.cos(a)*rx*r, y=CY+Math.sin(a)*ry*r;
+    if(land.marginAt(x,y)<16 || (Math.abs(x-CX)<60 && (y>CY+ry || y<T.y+20)) || sealPlazaEdge(x,y)>-20) continue;
+    if(y<T.bottom+20 && y>T.y-24 && Math.abs(x-CX)<T.w/2+20) continue;
+    // cụm đá: một tảng lớn và hai ba tảng nhỏ, mặt trên sáng, mặt bên tối, vết nứt và rêu
+    const n=2+Math.floor(random()*3);
+    for(let q=0;q<n;q++) {
+      const w=(q?10:22)+random()*(q?10:16), h=w*.55, ox=x+(q?(random()-.5)*w*2.2:0), oy=y+(q?random()*8-2:0);
+      ellipse(ctx,'#1c162650',ox+3,oy+h*.35,w*.62,h*.32);
+      polygon(ctx,'#3e384c',[[ox-w/2,oy],[ox-w*.46,oy-h*.7],[ox-w*.1,oy-h],[ox+w*.38,oy-h*.85],[ox+w/2,oy-h*.2],[ox+w*.3,oy+h*.25],[ox-w*.32,oy+h*.22]]);
+      polygon(ctx,'#6a6478',[[ox-w*.46,oy-h*.7],[ox-w*.1,oy-h],[ox+w*.38,oy-h*.85],[ox+w*.2,oy-h*.45],[ox-w*.3,oy-h*.4]]);
+      polygon(ctx,'#8e88a0',[[ox-w*.3,oy-h*.8],[ox-w*.1,oy-h*.96],[ox+w*.12,oy-h*.88],[ox-w*.08,oy-h*.62]]);
+      detailLine(ctx,ox+w*.05,oy-h*.6,ox+w*.12,oy-h*.05,'#2c2638');
+      if(random()<.5) pixel(ctx,ox-w*.36,oy-h*.72,w*.32,2,'#6d7a5e');
+    }
+  }
+}
+
 export function drawTranUyen(ctx,land) {
   cliffLip(ctx,land);
+  rockyGround(ctx,land);
   autumnShrubs(ctx,land);
   paintGround(ctx);
   goldInlay(ctx);
@@ -288,9 +336,12 @@ export function drawSealBrazier(ctx,{x,y},time) {
   const g=ctx.createRadialGradient(x,fy-8,1,x,fy-8,34);
   g.addColorStop(0,'rgba(255,170,80,.45)');g.addColorStop(1,'rgba(255,170,80,0)');
   ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,fy-8,34,22,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  for(let k=0;k<4;k++) {
-    const t=(time*2.2+k/4)%1, sway=Math.sin(time*7+k*2+x)*2.5*(1-t), h=18*(1-t*.3), w=6*(1-t*.8);
-    polygon(ctx,['#ff8a3a','#ffb84a','#ffe08a','#ff6a2a'][k],[[x-w+sway*.3,fy],[x+sway,fy-h*(.55+t*.45)],[x+w+sway*.3,fy]]);
-  }
+  // ngọn lửa nhiều lớp hình giọt, lay động
+  const f=Math.sin(time*9+x)*1.2, f2=Math.sin(time*13+x*.7)*1;
+  const flame=(w,h,col,dx)=>polygon(ctx,col,[[x-w+dx*.3,fy],[x-w*.8+dx*.5,fy-h*.4],[x+dx,fy-h],[x+w*.8+dx*.5,fy-h*.45],[x+w+dx*.3,fy],[x,fy+2]]);
+  flame(8,24+f2*2,'#c8401ccc',f);
+  flame(6.4,20+f*2,'#ff7a2a',f*.8);
+  flame(4.6,15+f2,'#ffb44a',f*.6);
+  flame(2.6,9,'#fff0b0',f*.3);
   for(let k=0;k<3;k++){const t=(time*1.3+k/3)%1;pixel(ctx,x+Math.sin(time*4+k*3)*5,fy-10-t*24,1,1,`rgba(255,220,140,${1-t})`);}
 }

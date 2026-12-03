@@ -100,12 +100,16 @@ function spawnObjects(land,atlases) {
     [380,760,2,1.0,2],
     [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1,5],[2734+tangShift,655,4,1.18,7],[2394+tangShift,698,4,.98,9],[2619+tangShift,740,4,.82,5],
-    [2585,1205,3,1.1,4],[3110,1195,3,1.05,5],[2555,1425,3,1.15,6],[3145,1420,3,1.1,7],[2650,1575,5,1.0,5],[3050,1585,3,1.0,8],
-    [2665,1120,5,1.05,6],[3030,1120,3,.95,9],[2500,1310,3,.9,4],[3215,1320,5,.95,7]
+    [2650,1575,5,1.0,5],[2665,1120,5,1.05,6],[3215,1320,5,.95,7]
   ]) addPlant(x,y,biome,size,'tree',form);
   for(const [x,y,size] of [[1394,428,2.8],[1283,492,2.15],[1458,342,2.2],
     [1610,320,2.4],[1865,321,2.5],[1989,381,2.6],[2113,516,2.4],[2169,653,1.37],
     [1222,709,1.66],[1350,438,1.57]]) addPlant(x,y,1,size,'rock');
+  for(const [x,y,kind,size,seed] of [[2585,1205,'crimson',1.15,71],[3110,1195,'plum',1.1,72],[2550,1430,'crimson',1.2,73],
+    [3150,1425,'crimson',1.1,74],[3050,1590,'plum',1.0,75],[3030,1118,'crimson',1.0,76],[2500,1310,'plum',.95,77],[2620,1345,'crimson',.85,78]]) {
+    const image=groveTreeSprite(seed*131,kind);
+    objects.push({type:'tree',x,y,image,w:image.width*size,h:image.height*size,size,anchor:8});
+  }
   for(const {x,y,seed,size=1.12} of [...gardenTrees,...moonGroves]) {
     const image=groveTreeSprite(seed,'silver');
     objects.push({type:'tree',x,y,image,w:image.width*size,h:image.height*size,size,anchor:8});
@@ -115,7 +119,6 @@ function spawnObjects(land,atlases) {
     [courtAxis,665,108],
 
     [3330,549,139],[3330,677,91],
-    [2845,1179,124]
   ]) objects.push(...lampPairs(x,y,gap));
   for(const [x,y] of [[497,878],[497,960],[1073,878],[1073,960],[730,1092],[840,1092],[630,850],[940,850],[640,985],[930,985]]) objects.push({type:'lamp',x,y});
   for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912],[2672,1378],[3018,1378]]) {

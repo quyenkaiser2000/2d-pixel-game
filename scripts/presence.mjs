@@ -2,6 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
+import {respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 
@@ -9,7 +10,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
 const tickMs = 66;
 const baseStats = restorePlayer(null).player.stats;
-const respawnMs = 3000, protectMs = 2500, regenDelayMs = 5000;
+const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -61,6 +62,7 @@ export function attachPresence(server, identify) {
           player.state = clean(input, player.state ?? {});
           if (player.state.f) player.technique = {index:player.state.f[0], at:Date.now()};
         }
+        if (input.t === 'hurt') hurt(player, input.dmg);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(player, input.v, input.i);
       });
       ws.on('close', () => players.delete(ws));
@@ -75,7 +77,7 @@ export function attachPresence(server, identify) {
   function strike(attacker, targetId, index) {
     const now = Date.now(), technique = techniques[index];
     const target = [...players.values()].find(other => other.id === targetId);
-    if (!technique || !target || target === attacker || target.map !== attacker.map) return;
+    if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
     if (!attacker.state || !target.state || attacker.deadUntil > now || target.deadUntil > now || target.safeUntil > now) return;
     if (!attacker.technique || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
     const key = targetId + ':' + index;
@@ -92,6 +94,15 @@ export function attachPresence(server, identify) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
         dmg:damage, hp:target.hp, mh:target.stats.maxHp, ko});
     }
+  }
+
+  /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
+  function hurt(player, damage) {
+    const now = Date.now();
+    if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.deadUntil > now || !player.state) return;
+    player.hp = Math.max(0, player.hp - damage);
+    player.hurtAt = now;
+    if (player.hp === 0) player.deadUntil = now + respawnMs;
   }
 
   let budgetClock = 0;

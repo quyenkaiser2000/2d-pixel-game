@@ -32,9 +32,9 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   const a = await open(port), b = await open(port);
   t.after(() => { a.ws.close(); b.ws.close(); });
 
-  for (const player of [a, b]) player.send({t:'map', m:'tong-mon'});
-  a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:0, da:0, w:null});
-  b.send({t:'s', m:'tong-mon', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  for (const player of [a, b]) player.send({t:'map', m:'sa-mac'});
+  a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:0, da:0, w:null});
+  b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
   const seen = await a.next(m => m.t === 'w' && m.p.length === 1);
   const victim = seen.p[0];
   assert.equal(victim.h, victim.mh);
@@ -45,15 +45,15 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   assert.equal(a.inbox.some(m => m.t === 'hit'), false);
 
   // Đứng quá xa so với tầm chiêu: không trúng.
-  b.send({t:'s', m:'tong-mon', x:900, y:500, d:-1, st:0, f:0, da:0, w:null});
-  a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:[0, 1, .15], da:0, w:null});
+  b.send({t:'s', m:'sa-mac', x:900, y:500, d:-1, st:0, f:0, da:0, w:null});
+  a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[0, 1, .15], da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 80));
   a.send({t:'hit', v:victim.id, i:0});
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal(a.inbox.some(m => m.t === 'hit'), false);
 
   // Trong tầm, đang ra đúng chiêu: trúng, trừ máu theo công thức chung.
-  b.send({t:'s', m:'tong-mon', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 80));
   a.send({t:'hit', v:victim.id, i:0});
   const hit = await b.next(m => m.t === 'hit');
@@ -70,7 +70,7 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   let last = hit;
   for (let round = 0; round < 20 && !last.ko; round++) {
     const index = round % 3;
-    a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:[index, 1, .15], da:0, w:null});
+    a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[index, 1, .15], da:0, w:null});
     await new Promise(resolve => setTimeout(resolve, 270));
     a.send({t:'hit', v:victim.id, i:index});
     last = await b.next(m => m.t === 'hit');
@@ -79,4 +79,32 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   assert.equal(last.hp, 0);
   const down = await b.next(m => m.t === 'w' && m.me?.ko === 1);
   assert.equal(down.me.h, 0);
+  // 3 giây sau hồi sinh đầy máu (client tự truyền tống về Tông Môn).
+  const back = await b.next(m => m.t === 'w' && m.me?.ko === 0, 4000);
+  assert.equal(back.me.h, back.me.mh);
+});
+
+test('Tông Môn là vùng an toàn, quái đánh chết thì cũng gục', async t => {
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const {port} = server.address();
+  const a = await open(port), b = await open(port);
+  t.after(() => { a.ws.close(); b.ws.close(); });
+  for (const player of [a, b]) player.send({t:'map', m:'tong-mon'});
+  b.send({t:'s', m:'tong-mon', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  const victim = (await a.next(m => m.t === 'w' && m.p.length === 1)).p[0];
+  await new Promise(resolve => setTimeout(resolve, 2600));
+  a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:[0, 1, .15], da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  a.send({t:'hit', v:victim.id, i:0});
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(b.inbox.some(m => m.t === 'hit'), false);
+
+  b.send({t:'hurt', dmg:30});
+  const hurt = await b.next(m => m.t === 'w' && m.me?.h === victim.mh - 30);
+  assert.equal(hurt.me.ko, 0);
+  b.send({t:'hurt', dmg:1000000});
+  await b.next(m => m.t === 'w' && m.me?.ko === 1 && m.me.h === 0);
 });

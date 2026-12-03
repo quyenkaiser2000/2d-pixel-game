@@ -1,3 +1,4 @@
+import { safeMaps } from './pvp-rules.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 
 /* Thấy người chơi khác trên cùng map: gửi trạng thái nhân vật lên server (WebSocket /ws)
@@ -5,7 +6,7 @@ import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 const sendInterval = 66;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
-const hitListeners = new Set();
+const hitListeners = new Set(), respawnListeners = new Set();
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 
 function online() {
@@ -23,7 +24,9 @@ function connect() {
     if (data.m !== mapId) return;
     if (data.t === 'hit') { for (const listener of hitListeners) listener(data); return; }
     if (data.t !== 'w') return;
+    const wasKo = Boolean(me?.ko);
     me = data.me ?? null;
+    if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
     const now = performance.now(), seen = new Set();
     for (const state of data.p) {
       seen.add(state.id);
@@ -62,13 +65,18 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
+  sendHurt(damage) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
+  },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
+  map:() => mapId,
   me:() => me,
   remotes:() => remotes
 };
 
 /* Bộ vẽ người chơi khác: mỗi người một "hero" và "combat" giả, cập nhật từ trạng thái nhận được. */
-export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
+export function createRemoteRenderer(ctx, atlases, effects, dashDuration, renderOptions = {}) {
   const cache = new Map();
   function actorFor(id) {
     let actor = cache.get(id);
@@ -76,7 +84,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
       dashDuration, afterimages:[], dashGhosts:[]};
-    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects), lastX:0, lastY:0};
+    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions), lastX:0, lastY:0};
     cache.set(id, actor);
     return actor;
   }
@@ -129,7 +137,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
       if (actor.hero.ko) ctx.globalAlpha *= .35;
       actor.renderer.drawHero(0);
       ctx.restore();
-      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50, actor.hero.hp, actor.hero.maxHp);
+      const peaceful = safeMaps.has(presence.map());
+      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50, actor.hero.hp, peaceful ? 0 : actor.hero.maxHp);
     }
   }
   // Người chơi khác đứng trong tầm chém của một chiêu (cùng công thức với cọc tập).

@@ -1,3 +1,4 @@
+import { respawnPoint } from './net/pvp-rules.js';
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
 import { presence } from './net/presence.js';
@@ -125,6 +126,13 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
+// Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
+presence.onRespawn(() => {
+  const {map, x, y} = respawnPoint;
+  if (activeMap === map && !pendingMap) game?.restorePosition(x, y);
+  else { initialPosition = {map, x, y}; showMap(map); }
+  showStatus('Đã được truyền tống về Tông Môn');
+});
 
 const locationBox = mapName.closest('.hud-location');
 let quietTimer;

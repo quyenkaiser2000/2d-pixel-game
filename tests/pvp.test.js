@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import WebSocket from 'ws';
+import {attachPresence} from '../scripts/presence.mjs';
+
+function open(port) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+  const inbox = [];
+  ws.on('message', data => inbox.push(JSON.parse(data)));
+  return new Promise(resolve => ws.on('open', () => resolve({ws, inbox,
+    send:data => ws.send(JSON.stringify(data)),
+    next:(match, ms = 1500) => new Promise((done, fail) => {
+      const started = Date.now();
+      const look = () => {
+        const index = inbox.findIndex(match);
+        if (index >= 0) return done(inbox.splice(index, 1)[0]);
+        if (Date.now() - started > ms) return fail(new Error('hết giờ chờ tin nhắn'));
+        setTimeout(look, 10);
+      };
+      look();
+    })
+  })));
+}
+
+test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const {port} = server.address();
+  const a = await open(port), b = await open(port);
+  t.after(() => { a.ws.close(); b.ws.close(); });
+
+  for (const player of [a, b]) player.send({t:'map', m:'tong-mon'});
+  a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:0, da:0, w:null});
+  b.send({t:'s', m:'tong-mon', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  const seen = await a.next(m => m.t === 'w' && m.p.length === 1);
+  const victim = seen.p[0];
+  assert.equal(victim.h, victim.mh);
+
+  // Chưa vung kiếm, hoặc mới vào map (đang được bảo vệ): không có tác dụng.
+  a.send({t:'hit', v:victim.id, i:0});
+  await new Promise(resolve => setTimeout(resolve, 2600));
+  assert.equal(a.inbox.some(m => m.t === 'hit'), false);
+
+  // Đứng quá xa so với tầm chiêu: không trúng.
+  b.send({t:'s', m:'tong-mon', x:900, y:500, d:-1, st:0, f:0, da:0, w:null});
+  a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:[0, 1, .15], da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  a.send({t:'hit', v:victim.id, i:0});
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(a.inbox.some(m => m.t === 'hit'), false);
+
+  // Trong tầm, đang ra đúng chiêu: trúng, trừ máu theo công thức chung.
+  b.send({t:'s', m:'tong-mon', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  a.send({t:'hit', v:victim.id, i:0});
+  const hit = await b.next(m => m.t === 'hit');
+  assert.equal(hit.v, victim.id);
+  assert.ok(hit.dmg > 0);
+  assert.equal(hit.hp, victim.mh - hit.dmg);
+
+  // Báo trùng một đòn: chỉ tính một lần.
+  a.send({t:'hit', v:victim.id, i:0});
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.equal(b.inbox.some(m => m.t === 'hit'), false);
+
+  // Chém tiếp tới khi gục.
+  let last = hit;
+  for (let round = 0; round < 20 && !last.ko; round++) {
+    const index = round % 3;
+    a.send({t:'s', m:'tong-mon', x:500, y:500, d:1, st:0, f:[index, 1, .15], da:0, w:null});
+    await new Promise(resolve => setTimeout(resolve, 270));
+    a.send({t:'hit', v:victim.id, i:index});
+    last = await b.next(m => m.t === 'hit');
+  }
+  assert.equal(last.ko, true);
+  assert.equal(last.hp, 0);
+  const down = await b.next(m => m.t === 'w' && m.me?.ko === 1);
+  assert.equal(down.me.h, 0);
+});

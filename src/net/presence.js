@@ -5,6 +5,8 @@ import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 const sendInterval = 66;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
+const hitListeners = new Set();
+let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 
 function online() {
   return typeof document !== 'undefined' && document.querySelector('meta[name="luyen-kiem-online"]');
@@ -18,7 +20,10 @@ function connect() {
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
-    if (data.t !== 'w' || data.m !== mapId) return;
+    if (data.m !== mapId) return;
+    if (data.t === 'hit') { for (const listener of hitListeners) listener(data); return; }
+    if (data.t !== 'w') return;
+    me = data.me ?? null;
     const now = performance.now(), seen = new Set();
     for (const state of data.p) {
       seen.add(state.id);
@@ -31,6 +36,7 @@ function connect() {
   socket.addEventListener('close', () => {
     socket = undefined;
     remotes.clear();
+    me = null;
     if (!closed) setTimeout(connect, Math.min(10000, 1000 * 2 ** retry++));
   });
 }
@@ -53,6 +59,11 @@ export const presence = {
       w:hero.player.equipment.equipped.weapon ?? null
     }));
   },
+  sendHit(targetId, index) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
+  },
+  onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  me:() => me,
   remotes:() => remotes
 };
 
@@ -83,9 +94,10 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
       hero.stride = moved > .05 ? hero.stride + moved : 0;
       actor.lastX = hero.x = shown.x;
       actor.lastY = hero.y = shown.y;
-      hero.direction = state.d;
+      hero.direction = state.d ?? 2;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
+      hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
       combat.fight.index = state.f ? state.f[0] : -1;
       if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
       combat.dash.active = Boolean(state.da) && state.da[1] + late < dashDuration;
@@ -93,8 +105,13 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
     }
   }
 
-  function drawName(name, x, y) {
+  function drawName(name, x, y, hp, maxHp) {
     ctx.save();
+    if (maxHp) {
+      const w = 26, fill = Math.max(0, Math.min(1, hp / maxHp));
+      ctx.fillStyle = '#10181dcc'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y + 3), w + 2, 4);
+      ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + 4), Math.round(w * fill), 2);
+    }
     ctx.font = '600 7px system-ui, sans-serif';
     ctx.textAlign = 'center';
     const width = ctx.measureText(name).width + 6;
@@ -108,9 +125,24 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration) {
   function draw(filter, lift = 0) {
     for (const actor of cache.values()) {
       if (!filter(actor.hero)) continue;
+      ctx.save();
+      if (actor.hero.ko) ctx.globalAlpha *= .35;
       actor.renderer.drawHero(0);
-      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50);
+      ctx.restore();
+      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50, actor.hero.hp, actor.hero.maxHp);
     }
   }
-  return {update, draw};
+  // Người chơi khác đứng trong tầm chém của một chiêu (cùng công thức với cọc tập).
+  function inReach(from, axis, technique, reachScale) {
+    const found = [];
+    for (const [id, actor] of cache) {
+      const {hero} = actor;
+      if (hero.ko) continue;
+      const dx = hero.x - from.x, dy = hero.y - from.y;
+      const forward = dx * axis.x + dy * axis.y, sideways = dx * axis.lx + dy * axis.ly;
+      if (forward >= 3 && forward <= technique.reach * reachScale && Math.abs(sideways) <= technique.lane + 6) found.push({id, hero});
+    }
+    return found;
+  }
+  return {update, draw, inReach, actor:id => cache.get(id)?.hero};
 }

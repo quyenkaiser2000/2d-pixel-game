@@ -1,11 +1,19 @@
 import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
+import {techniques} from '../src/skills/sword-combo.js';
+import {directions} from '../src/characters/directions.js';
+import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {restorePlayer} from '../src/characters/player-save.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
 const tickMs = 66;
+const baseStats = restorePlayer(null).player.stats;
+const respawnMs = 3000, protectMs = 2500, regenDelayMs = 5000;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+
+const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 
 function clean(input, previous) {
   if (!input || typeof input !== 'object') return previous;
@@ -14,17 +22,18 @@ function clean(input, previous) {
     state.x = Math.round(input.x);
     state.y = Math.round(input.y);
   }
-  if (Number.isInteger(input.d) && input.d >= 0 && input.d < 8) state.d = input.d;
+  if (direction(input.d)) state.d = input.d;
   if (finite(input.st, 0, 1e9)) state.st = Math.round(input.st);
   state.f = Array.isArray(input.f) && Number.isInteger(input.f[0]) && input.f[0] >= 0 && input.f[0] < 8 &&
-    Number.isInteger(input.f[1]) && finite(input.f[2], 0, 5) ? [input.f[0], input.f[1] & 7, input.f[2]] : 0;
-  state.da = Array.isArray(input.da) && Number.isInteger(input.da[0]) && finite(input.da[1], 0, 2)
-    ? [input.da[0] & 7, input.da[1]] : 0;
+    direction(input.f[1]) && finite(input.f[2], 0, 5) ? [input.f[0], input.f[1], input.f[2]] : 0;
+  state.da = Array.isArray(input.da) && direction(input.da[0]) && finite(input.da[1], 0, 2)
+    ? [input.da[0], input.da[1]] : 0;
   state.w = typeof input.w === 'string' && input.w.length <= 64 ? input.w : null;
   return state;
 }
 
 export function attachPresence(server, identify) {
+  // identify(req) -> {name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
 
@@ -32,11 +41,13 @@ export function attachPresence(server, identify) {
     if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) return socket.destroy();
-    let name;
-    try { name = await identify(req); } catch { name = undefined; }
+    let profile;
+    try { profile = await identify(req); } catch { profile = undefined; }
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
-      players.set(ws, {id, name:name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, budget:40});
+      const stats = profile?.stats ?? baseStats;
+      players.set(ws, {id, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, budget:40,
+        stats, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -46,12 +57,42 @@ export function attachPresence(server, identify) {
           player.map = input.m;
           player.state = null;
         }
-        if (input.t === 's' && input.m === player.map) player.state = clean(input, player.state ?? {});
+        if (input.t === 's' && input.m === player.map) {
+          player.state = clean(input, player.state ?? {});
+          if (player.state.f) player.technique = {index:player.state.f[0], at:Date.now()};
+        }
+        if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(player, input.v, input.i);
       });
       ws.on('close', () => players.delete(ws));
       ws.on('error', () => ws.terminate());
     });
   });
+
+  const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
+  const inMap = map => [...players].filter(([, other]) => other.map === map);
+
+  /* Đòn đánh do người chơi báo, server kiểm tra lại rồi mới trừ máu (chống sửa code ở máy người chơi). */
+  function strike(attacker, targetId, index) {
+    const now = Date.now(), technique = techniques[index];
+    const target = [...players.values()].find(other => other.id === targetId);
+    if (!technique || !target || target === attacker || target.map !== attacker.map) return;
+    if (!attacker.state || !target.state || attacker.deadUntil > now || target.deadUntil > now || target.safeUntil > now) return;
+    if (!attacker.technique || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
+    const key = targetId + ':' + index;
+    if (now - (attacker.lastHits.get(key) ?? 0) < 250) return;
+    const distance = Math.hypot(target.state.x - attacker.state.x, target.state.y - attacker.state.y);
+    if (distance > technique.reach * 1.4 + 24) return;
+    attacker.lastHits.set(key, now);
+    const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
+    target.hp = Math.max(0, target.hp - damage);
+    target.hurtAt = now;
+    const ko = target.hp === 0;
+    if (ko) target.deadUntil = now + respawnMs;
+    for (const [ws] of inMap(attacker.map)) {
+      send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
+        dmg:damage, hp:target.hp, mh:target.stats.maxHp, ko});
+    }
+  }
 
   let budgetClock = 0;
   const timer = setInterval(() => {
@@ -59,16 +100,28 @@ export function attachPresence(server, identify) {
       budgetClock = 0;
       for (const player of players.values()) player.budget = 40;
     }
+    const now = Date.now();
+    for (const player of players.values()) {
+      if (player.deadUntil && player.deadUntil <= now) {
+        player.deadUntil = 0;
+        player.hp = player.stats.maxHp;
+        player.safeUntil = now + protectMs;
+      } else if (!player.deadUntil && player.hp < player.stats.maxHp && now - player.hurtAt > regenDelayMs) {
+        player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp * .03 * tickMs / 1000);
+      }
+    }
     const byMap = new Map();
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
-      byMap.get(player.map).push({id:player.id, n:player.name, ...player.state});
+      byMap.get(player.map).push({id:player.id, n:player.name, h:Math.ceil(player.hp), mh:player.stats.maxHp,
+        ko:player.deadUntil > now ? 1 : 0, ...player.state});
     }
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
-      ws.send(JSON.stringify({t:'w', m:player.map, p:others}));
+      ws.send(JSON.stringify({t:'w', m:player.map, p:others,
+        me:{h:Math.ceil(player.hp), mh:player.stats.maxHp, ko:player.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0}}));
     }
   }, tickMs);
 

@@ -2,13 +2,14 @@ import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../
 import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
 import {pineSprite} from './pine-art.js';
+import {drawKoi,drawWaterfall} from './van-kiem-art.js';
 import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
 import {createSceneryCollision,gateFootings} from './scenery-collision.js';
 import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
-  islandStructures,islandWaterAt,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
+  islandStructures,islandWaterAt,swordPlaza,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {drawIslandStructure} from './academy-art.js';
 import {herbKilnSprite,valleyRockSprite} from './valley-art.js';
@@ -93,7 +94,9 @@ function spawnObjects(land,atlases) {
     [1169,733,1,1.03],[2159,749,1,.94],[1188,624,1,1.16],[2209,686,1,.95],
     [1262,475,1,1.28],[1360,400,1,1.09],[1956,418,1,1.19],[2082,450,1,1.30],
     [1415,346,1,1.24],[1585,334,1,.94],[1795,314,1,1.17],[1969,360,1,.98],
-    [621,793,2,1,6],[969,798,2,.96,8],[960,1010,2,.92],[624,1008,2,.94],
+    [470,700,2,1.2,1],[1100,705,2,1.15,3],[440,860,2,1.05,0],[1110,840,2,1.0,2],[455,1020,2,.95,4],[1085,1000,2,.9,1],
+    [520,560,2,1.25,0],[620,505,2,1.3,2],[950,505,2,1.28,1],[1050,560,2,1.22,3],[700,470,2,1.1,4],[870,475,2,1.12,0],
+    [380,760,2,1.0,2],
     [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1,5],[2734+tangShift,655,4,1.18,7],[2394+tangShift,698,4,.98,9],[2619+tangShift,740,4,.82,5],
     [2685,1229,5,1.1],[3003,1229,5,1.06],[2691,1452,5,.9],[3001,1453,5,.97]
@@ -108,15 +111,22 @@ function spawnObjects(land,atlases) {
   for(const [x,y,gap] of [
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
     [courtAxis,665,108],
-    [785,975,105],[785,799,147],
+
     [3330,549,139],[3330,677,91],
     [2845,1288,106],[2845,1402,99]
   ]) objects.push(...lampPairs(x,y,gap));
-  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[677,953],[893,953],[2705,1376],[2985,1376]]) {
+  for(const [x,y] of [[497,878],[497,960],[1073,878],[1073,960],[730,1092],[840,1092],[630,850],[940,850],[640,985],[930,985]]) objects.push({type:'lamp',x,y});
+  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912],[2705,1376],[2985,1376]]) {
     objects.push({type:'banner',x,y,muted:x>2600});
   }
   objects.push(...plazaPillars(),astrolabe,
     ...islandStructures,
+    ...swordPlaza.spouts.flatMap(sp=>[
+      {type:'waterfall',x:sp.x,y:sp.wall+8,w:5,length:13,h:20},
+      {type:'waterfall',x:sp.x+Math.sin((sp.edge-sp.pool.y)*.07)*4,y:sp.edge,w:16,length:200,h:200}]),
+    ...[[600,800,34,10,0,.5,'kohaku'],[972,800,34,10,2,-.45,'gold'],[556,998,22,8,1,.6,'red'],
+      [1012,998,22,8,3,-.55,'kohaku'],[620,806,30,9,4,-.4,'red']]
+      .map(([cx,cy,ax,ay,phase,speed,color])=>({type:'koi',x:cx,y:cy-60,cx,cy,ax,ay,phase,speed,color,w:120})),
     ...ascentLamps.map(([x,y])=>({type:'lamp',x,y})),
     ...moonLights.map(([x,y])=>({type:'moon-light',x,y})),
     ...islandMarkers.map(marker=>({...marker,type:'island-marker'})),
@@ -211,6 +221,8 @@ export function createMap(ctx,atlases) {
     else if(type==='island-marker') drawIslandMarker(ctx,item);
     else if(type==='pool-monument') drawPoolMonument(ctx,item);
     else if(type==='island-structure') drawIslandStructure(ctx,item,hero);
+    else if(type==='waterfall') drawWaterfall(ctx,item,time);
+    else if(type==='koi') drawKoi(ctx,item,time);
     else if(item===moonPavilion) drawMoonPavilionUpper(ctx,item);
     else if(item.entranceLayers) {
       const depth=y-hero.y, side=Math.abs(hero.x-x)/item.w;

@@ -28,7 +28,7 @@ export const bridges=[
     entries:['meadow',null]},
   {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46,
     entries:['herb',null]},
-  {id:'west-loop',label:'Cầu Dược Cốc',points:[[785,1064],[760,1290]],bend:[[785,1119],[717,1221]],width:42,
+  {id:'west-loop',label:'Cầu Dược Cốc',points:[[785,1150],[760,1290]],bend:[[785,1190],[735,1245]],width:42,
     entries:['meadow','herb']},
   {id:'library',label:'Cầu Nguyệt Đài',points:[[2208,963],[2432,805]],
     bend:[[2321,963],[2336,861]],width:46,entries:[null,null],moonBank:'end'},
@@ -48,8 +48,7 @@ export const roads=[
   {points:[[1530,1217],[1360,1255],[1302,1260]],width:29,stone:true},
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
-  {points:[[1012,916],[918,921],[785,921],[785,1064]],width:30},
-  {points:[[1012,916],[1071,856],[1093,763],[1086,705],[994,658],[858,627],[675,631],[502,693],[463,826],[478,945],[561,977],[589,981]],width:18},
+  {points:[[1012,916],[918,921],[785,921],[785,1150]],width:30},
   {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
   {points:[[760,1290],[746,1390],[804,1432],[891,1452]],width:25,surface:'herb'},
   {points:[[602,1504],[682,1465],[804,1432]],width:22,surface:'herb'},
@@ -111,7 +110,7 @@ export const guides=[
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'warden',name:'Hộ pháp',x:2792,y:1195,style:'red'}
 ];
-export const trainingLocations=[[705,906],[785,906],[865,906]];
+export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2790,1285],[2900,1285],[2845,1354]];
 
 export const signs=[
@@ -131,6 +130,9 @@ export const signs=[
 
 const foothills={id:'foothills',name:'Sơn môn',x:1700,y:2001,rx:393,ry:163};
 const ridgePockets=[
+  {id:'van-kiem',x:1000,y:1035,rx:135,ry:92},
+  {id:'van-kiem',x:575,y:1060,rx:160,ry:85},
+  {id:'van-kiem',x:785,y:1105,rx:190,ry:78},
   {id:'foothills',x:1648,y:1873,rx:240,ry:137},
   {id:'foothills',x:1536,y:1638,rx:169,ry:209},
   {id:'foothills',x:1622,y:1504,rx:200,ry:105},

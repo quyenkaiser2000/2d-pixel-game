@@ -44,7 +44,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const {dash,fight}=combat;
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   const wolfHud={...hud,showTarget:target=>hud.showTarget(target && pvp.online() && target.canRetry
-    ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục · 3 giây nữa về Tông Môn'} : target)};
+    ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
   const swordsman=pvp.attach(combat,createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{
     project,
@@ -62,7 +62,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     combat.update(dt);
     const hpBefore=hero.hp;
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
-    if (hero.hp<hpBefore) pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp);   // sói cắn: báo server (máu do server giữ khi online)
+    if (hero.hp<hpBefore) pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');   // sói cắn: báo server (máu do server giữ khi online)
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
   }
 

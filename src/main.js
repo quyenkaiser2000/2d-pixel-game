@@ -1,4 +1,5 @@
 import { respawnPoint } from './net/pvp-rules.js';
+import { createDeathScreen } from './ui/death-screen.js';
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
 import { presence } from './net/presence.js';
@@ -126,6 +127,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
+createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 // Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
 presence.onRespawn(() => {
   const {map, x, y} = respawnPoint;

@@ -6,7 +6,8 @@ import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 const sendInterval = 66;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
-const hitListeners = new Set(), respawnListeners = new Set();
+const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set();
+let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 
 function online() {
@@ -22,11 +23,16 @@ function connect() {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
     if (data.m !== mapId) return;
-    if (data.t === 'hit') { for (const listener of hitListeners) listener(data); return; }
+    if (data.t === 'hit') {
+      if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
+      for (const listener of hitListeners) listener(data);
+      return;
+    }
     if (data.t !== 'w') return;
     const wasKo = Boolean(me?.ko);
     me = data.me ?? null;
     if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
+    if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
     for (const state of data.p) {
       seen.add(state.id);
@@ -65,10 +71,12 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
-  sendHurt(damage) {
+  sendHurt(damage, source = '') {
+    lastKiller = source;
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
   },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   map:() => mapId,
   me:() => me,

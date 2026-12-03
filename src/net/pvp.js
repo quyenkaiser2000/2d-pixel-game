@@ -29,7 +29,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (!victim) {
       hero.hp = event.hp;
       if (event.ko) announced = true;
-      hud.showStatus(event.ko ? `Bị ${event.an} hạ gục · 3 giây nữa về Tông Môn` : `${event.an} chém trúng bạn −${event.dmg}`);
+      hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
 
@@ -50,7 +50,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const me = presence.me();
     if (me) {
       if (now >= holdUntil) hero.hp = me.h;        // vừa bị quái cắn thì chờ server xác nhận rồi mới đồng bộ
-      if (me.ko && !wasKo && !announced) hud.showStatus('Bạn đã gục · 3 giây nữa về Tông Môn');
+      if (me.ko && !wasKo && !announced) hud.showStatus('Bạn đã gục');
       if (!me.ko) announced = false;
       wasKo = Boolean(me.ko);
     }
@@ -58,9 +58,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     others.update(dt, now);
   }
 
-  function hurt(damage) {
+  function hurt(damage, source) {
     if (!(damage > 0) || !presence.me()) return;
-    presence.sendHurt(damage);
+    presence.sendHurt(damage, source);
     holdUntil = performance.now() + 500;
   }
 

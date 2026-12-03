@@ -39,6 +39,12 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(registered.status, 201);
   assert.equal((await call('register', {method:'POST', body:credentials})).status, 409);
   const token = registered.headers.get('set-cookie').split(';')[0];
+  const {accountId} = await api.identify({headers:{cookie:token}});
+  assert.equal(await api.readHealth(accountId), null);
+  const now = Date.now();
+  await api.saveHealth(accountId, {hp:0, deadUntil:now + 3000, hurtAt:now, lastCombatAt:now});
+  const health = {hp:56.375, deadUntil:0, hurtAt:now, lastCombatAt:now};
+  await api.saveHealth(accountId, health);
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
     currency:{linhThach:25},
@@ -53,6 +59,12 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(login.status, 200);
   const {account} = await login.json();
   assert.equal(account.revision, 1);
+  assert.equal(account.progress.hp, undefined);
+  assert.deepEqual(await openPostgresAccountStore(adapter).readHealth(accountId), health);
+  const [privileges] = await adapter.query(`select
+    has_table_privilege('anon','game.character_health','select') as anon_reads,
+    has_table_privilege('authenticated','game.character_health','update') as client_updates`);
+  assert.deepEqual(privileges, {anon_reads:false, client_updates:false});
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);

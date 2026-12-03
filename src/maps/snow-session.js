@@ -44,6 +44,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     hitSpiritSkill:(effect,axis,center)=>enemy.hitSpiritSkill(effect,axis,center),
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
+    meditateOnline:pvp.meditate,
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
   });
   const {dash,fight}=combat;
@@ -69,7 +70,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     combat.update(dt);
     const hpBefore=hero.hp;
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
-    if (hero.hp<hpBefore) pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');   // sói cắn: báo server (máu do server giữ khi online)
+    if (hero.hp<hpBefore) {
+      combat.markCombat();
+      pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
+    }
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
   }
 
@@ -80,7 +84,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     pvp.update(now,dt);
     enemy.updateEncounterHUD();
     combat.updateHUD();
-    if (!dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
+    if (!hero.meditating && !dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
     renderer.drawScene(dt,now/1000);
   }
 
@@ -102,9 +106,14 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
-  return {world,start,frame,advance,blur,cancelRun,dispose(){ cancelRun(); pvp.dispose(); },goTo:(x,y)=>autoRun.goTo(hero,x,y),
+  return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
+    toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
+    stopMeditation:combat.stopMeditation,
+    dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); },
+    goTo(x,y){ combat.stopMeditation(); return autoRun.goTo(hero,x,y); },
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
+      combat.stopMeditation();
       combat.resetJump();
       Object.assign(hero,{x,y});
     },

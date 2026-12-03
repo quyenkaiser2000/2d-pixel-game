@@ -6,6 +6,7 @@ import {dashDodgeSeconds, dashLanding, inStrikeArea, respawnSeconds, safeMaps} f
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {createPresenceHealth} from './presence-health.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
@@ -15,6 +16,8 @@ const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
+const meditationHpPerSecond = 12;
+const meditationCombatDelayMs = 5000;
 const spiritHealSkill = getSpiritRootSkill('moc');
 const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
 const spiritHealPvpLockMs = 8000;
@@ -43,51 +46,91 @@ function clean(input, previous) {
   return state;
 }
 
-export function attachPresence(server, identify) {
-  // identify(req) -> {name, stats} | undefined (khách dùng chỉ số cơ bản)
+export function attachPresence(server, identify, persistence) {
+  // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
+  const healthStore = createPresenceHealth(persistence);
   const spiritHealLocks = new Map();  // shared by sockets authenticated as the same account
+  let closing;
 
   server.on('upgrade', async (req, socket, head) => {
-    if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
+    if (closing || new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
     const origin = req.headers.origin;
     if (origin && new URL(origin).host !== req.headers.host) return socket.destroy();
-    let profile;
-    try { profile = await identify(req); } catch { profile = undefined; }
+    let profile, stats, health;
+    try {
+      profile = await identify(req);
+      stats = profile?.stats ?? baseStats;
+      health = await healthStore.acquire(profile?.accountId,stats.maxHp);
+    } catch (error) {
+      console.error('Không tải được HP nhân vật',error);
+      socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    if (socket.destroyed || closing) {
+      void healthStore.release(health);
+      socket.destroy();
+      return;
+    }
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
-      const stats = profile?.stats ?? baseStats;
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, account:profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, stateAt:0, budget:40,
-        stats, realm, power, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null,
+        stats, realm, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
         let input;
         try { input = JSON.parse(raw); } catch { return; }
+        if (!input || typeof input !== 'object') return;
+        const now = Date.now();
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
           player.map = input.m;
           player.state = null;
+          stopMeditation(player,now);
           player.spiritHeal = null;
         }
         if (input.t === 's' && input.m === player.map) {
-          player.state = clean(input, player.state ?? {});
-          player.stateAt = Date.now();
-          if (player.state.f) player.technique = {index:player.state.f[0], at:Date.now()};
+          const previous = player.state;
+          player.state = clean(input, previous ?? {});
+          player.stateAt = now;
+          if (player.state.f) player.technique = {index:player.state.f[0], at:now};
+          if (health.meditator && (player.state.f || player.state.da || player.state.j || player.state.st ||
+              (previous && (player.state.x !== previous.x || player.state.y !== previous.y)))) {
+            if (endMeditation(health,now)) void healthStore.flush(health);
+          }
+        }
+        if (input.t === 'meditate') {
+          let wait = 0;
+          if (player.map && input.m === player.map) {
+            if (input.active === false) stopMeditation(player,now);
+            if (input.active === true && !health.meditator) {
+              wait = Math.max(0,health.lastCombatAt + meditationCombatDelayMs - now);
+              if (!wait && canMeditate(player,now)) health.meditator={player,at:now};
+            }
+          }
+          const request = Number.isSafeInteger(input.request) && input.request >= 0 ? input.request : undefined;
+          send(ws, {t:'meditation-state', m:player.map, active:health.meditator?.player === player, request,
+            reason:wait ? 'combat' : undefined, wait:wait || undefined});
         }
         if (input.t === 'hurt') hurt(player, input.dmg);
         if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
       });
-      ws.on('close', () => players.delete(ws));
+      ws.on('close', () => { void disconnect(ws); });
       ws.on('error', () => ws.terminate());
     });
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   const inMap = map => [...players].filter(([, other]) => other.map === map);
+
+  function canMeditate(player, now) {
+    return !player.health.deadUntil && Number.isFinite(player.state?.x)
+      && (now - player.stateAt >= jumpPoseTimeoutMs || !(player.state.f || player.state.da || player.state.j));
+  }
 
   function healLockFor(account) {
     let lock = spiritHealLocks.get(account);
@@ -101,8 +144,8 @@ export function attachPresence(server, identify) {
   function canSpiritHeal(player, now) {
     const lock = spiritHealLocks.get(player.account);
     return Boolean(player.account && player.spiritRootIds.includes(spiritHealSkill.requiredSpiritRoot)
-      && !player.deadUntil && !player.spiritHealPending && Number.isFinite(player.state?.x)
-      && Math.ceil(player.hp) < player.stats.maxHp
+      && !player.health.deadUntil && !player.spiritHealPending && Number.isFinite(player.state?.x)
+      && Math.ceil(player.health.hp) < player.stats.maxHp
       && (!lock || (lock.cooldownUntil <= now && lock.pvpUntil <= now)));
   }
 
@@ -128,7 +171,38 @@ export function attachPresence(server, identify) {
     send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal-end'});
   }
 
+  function tickMeditation(health,now) {
+    const meditating=health.meditator;
+    if (!meditating) return;
+    const elapsed=Math.max(0,now-meditating.at)/1000;
+    health.hp=Math.min(meditating.player.stats.maxHp,health.hp+elapsed*meditationHpPerSecond);
+    meditating.at=now;
+  }
+
+  function endMeditation(health,now) {
+    if (!health.meditator) return false;
+    tickMeditation(health,now);
+    health.meditator=null;
+    return true;
+  }
+
+  function stopMeditation(player,now) {
+    if (player.health.meditator?.player === player && endMeditation(player.health,now)) {
+      void healthStore.flush(player.health);
+    }
+  }
+
+  function disconnect(ws) {
+    const player=players.get(ws);
+    if (!player) return;
+    players.delete(ws);
+    if (player.health.meditator?.player === player) endMeditation(player.health,Date.now());
+    return healthStore.release(player.health);
+  }
+
   function markPvpCombat(ws, player, now) {
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
     cancelSpiritHeal(ws, player);
     if (player.account) healLockFor(player.account).pvpUntil = now + spiritHealPvpLockMs;
   }
@@ -136,14 +210,14 @@ export function attachPresence(server, identify) {
   function tickSpiritHeal(ws, player, now) {
     const heal = player.spiritHeal;
     if (!heal) return;
-    if (player.deadUntil || spiritHealLocks.get(player.account)?.pvpUntil > now) {
+    if (player.health.deadUntil || spiritHealLocks.get(player.account)?.pvpUntil > now) {
       cancelSpiritHeal(ws, player);
       return;
     }
     while (heal.ticks > 0 && heal.next <= now) {
-      const previousHp = player.hp;
-      player.hp = Math.min(player.stats.maxHp, player.hp + heal.amount);
-      if (player.hp > previousHp) send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal'});
+      const previousHp = player.health.hp;
+      player.health.hp = Math.min(player.stats.maxHp, player.health.hp + heal.amount);
+      if (player.health.hp > previousHp) send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal'});
       heal.ticks--;
       heal.next += spiritHealIntervalMs;
     }
@@ -155,7 +229,7 @@ export function attachPresence(server, identify) {
     const now = Date.now(), technique = techniques[index];
     const [targetSocket, target] = [...players].find(([, other]) => other.id === targetId) ?? [];
     if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
-    if (!attacker.state || !target.state || attacker.deadUntil > now || target.deadUntil > now || target.safeUntil > now) return;
+    if (!attacker.state || !target.state || attacker.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
     if (!attacker.technique || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
     const key = targetId + ':' + index;
     if (now - (attacker.lastHits.get(key) ?? 0) < 250) return;
@@ -173,27 +247,33 @@ export function attachPresence(server, identify) {
     markPvpCombat(attackerSocket, attacker, now);
     markPvpCombat(targetSocket, target, now);
     const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
-    target.hp = Math.max(0, target.hp - damage);
-    target.hurtAt = now;
-    const ko = target.hp === 0;
-    if (ko) target.deadUntil = now + respawnMs;
+    target.health.hp = Math.max(0, target.health.hp - damage);
+    target.health.hurtAt = now;
+    const ko = target.health.hp === 0;
+    if (ko) target.health.deadUntil = now + respawnMs;
     for (const [ws] of inMap(attacker.map)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
-        dmg:damage, hp:target.hp, mh:target.stats.maxHp, ko});
+        dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
+    void healthStore.flush(attacker.health);
+    void healthStore.flush(target.health);
   }
 
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
   function hurt(player, damage) {
     const now = Date.now();
-    if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.deadUntil > now || !player.state) return;
-    player.hp = Math.max(0, player.hp - damage);
-    player.hurtAt = now;
-    if (player.hp === 0) player.deadUntil = now + respawnMs;
+    if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return;
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
+    player.health.hp = Math.max(0, player.health.hp - damage);
+    player.health.hurtAt = now;
+    if (player.health.hp === 0) player.health.deadUntil = now + respawnMs;
+    void healthStore.flush(player.health);
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
   function updateStats(account, {stats, realm, power, spiritRootIds}) {
+    const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
@@ -201,7 +281,11 @@ export function attachPresence(server, identify) {
       if (spiritRootIds) player.spiritRootIds = spiritRootIds;
       const gained = stats.maxHp - player.stats.maxHp;
       player.stats = stats;
-      if (!player.deadUntil) player.hp = Math.max(1, Math.min(stats.maxHp, player.hp + Math.max(0, gained)));
+      if (!updated.has(player.health)) {
+        updated.add(player.health);
+        if (!player.health.deadUntil) player.health.hp = Math.max(1, Math.min(stats.maxHp, player.health.hp + Math.max(0, gained)));
+        void healthStore.flush(player.health);
+      }
     }
   }
 
@@ -215,24 +299,34 @@ export function attachPresence(server, identify) {
     for (const [account, lock] of spiritHealLocks) {
       if (lock.cooldownUntil <= now && lock.pvpUntil <= now) spiritHealLocks.delete(account);
     }
+    const updated=new Set();
     for (const [ws, player] of players) {
       tickSpiritHeal(ws, player, now);
-      if (player.deadUntil && player.deadUntil <= now) {
-        player.deadUntil = 0;
-        player.hp = player.stats.maxHp;
-        player.safeUntil = now + protectMs;
-      } else if (!player.deadUntil && player.hp < player.stats.maxHp && now - player.hurtAt > regenDelayMs) {
-        player.hp = Math.min(player.stats.maxHp, player.hp + player.stats.maxHp * .03 * tickMs / 1000);
+      const {health}=player;
+      if (updated.has(health)) continue;
+      updated.add(health);
+      if (health.deadUntil && health.deadUntil<=now) {
+        health.deadUntil=0;
+        health.hp=player.stats.maxHp;
+        for (const connection of players.values()) {
+          if (connection.health===health) connection.safeUntil=now+protectMs;
+        }
+        void healthStore.flush(health);
+      } else if (health.meditator) {
+        tickMeditation(health,now);
+      } else if (!health.deadUntil && health.hp<player.stats.maxHp && now-health.hurtAt>regenDelayMs) {
+        health.hp=Math.min(player.stats.maxHp,health.hp+player.stats.maxHp*.03*tickMs/1000);
       }
     }
+    healthStore.tick(now);
     const byMap = new Map();
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
       const {j, jl, ...state} = player.state;
       const age = now - player.stateAt;
-      byMap.get(player.map).push({id:player.id, n:player.name, r:player.realm, cp:player.power, h:Math.ceil(player.hp), mh:player.stats.maxHp,
-        ko:player.deadUntil > now ? 1 : 0, ...state,
+      byMap.get(player.map).push({id:player.id, n:player.name, r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
+        ko:player.health.deadUntil > now ? 1 : 0, ...state, meditating:player.health.meditator?.player === player,
         j:age < jumpPoseTimeoutMs ? j : undefined,
         jl:jl ? Math.max(0, jl - age / 1000) : undefined});
     }
@@ -240,8 +334,8 @@ export function attachPresence(server, identify) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, p:others,
-        me:{h:Math.ceil(player.hp), mh:player.stats.maxHp, ko:player.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
-          spiritHeal:canSpiritHeal(player, now)}}));
+        me:{h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
+          spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player}}));
     }
   }, tickMs);
 
@@ -249,5 +343,19 @@ export function attachPresence(server, identify) {
     for (const ws of players.keys()) send(ws, {t:'forge-news', username, item});
   }
 
-  return {updateStats, announceForge, close() { clearInterval(timer); for (const ws of players.keys()) ws.terminate(); wss.close(); }};
+  function close() {
+    if (!closing) {
+      clearInterval(timer);
+      const writes=[];
+      for (const ws of players.keys()) {
+        writes.push(disconnect(ws));
+        ws.terminate();
+      }
+      wss.close();
+      writes.push(healthStore.flushAll());
+      closing=Promise.all(writes);
+    }
+    return closing;
+  }
+  return {updateStats, announceForge, close};
 }

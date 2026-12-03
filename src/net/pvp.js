@@ -31,6 +31,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const at = victim ?? hero;
     effects.burst(at.x, at.y, 25, combat.fight.direction, techniques[event.i]?.hit.particles ?? 10, false);
     if (!victim) {
+      combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : `${event.an} chém trúng bạn −${event.dmg}`);
@@ -40,6 +41,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offSpiritHeal = presence.onSpiritHeal(phase => {
     combat?.emitSpiritEffect?.({phase, type:'heal', hero, x:hero.x, y:hero.y});
   });
+  const offMeditation=presence.onMeditation((active,sequence,wait) => combat?.acknowledgeMeditation(active,sequence,wait));
 
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
   function attach(nextCombat, localRenderer) {
@@ -150,10 +152,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
+    meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); }};
 }

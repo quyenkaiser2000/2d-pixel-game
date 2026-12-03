@@ -56,9 +56,18 @@ const server = createServer(async (req, res) => {
     respond(res, error instanceof URIError ? 400 : error.code === 'ENOENT' ? 404 : 500);
   }
 });
-server.on('close', accounts.close);
-const presence = attachPresence(server, accounts.identify);
-server.on('close', presence.close);
+const presence = attachPresence(server, accounts.identify, {
+  readHealth:accounts.readHealth,
+  saveHealth:accounts.saveHealth
+});
+server.on('close', () => { void presence.close().finally(accounts.close); });
+for (const signal of ['SIGINT','SIGTERM']) {
+  process.once(signal, () => {
+    // Close WebSockets and start the final HP writes before the HTTP listener shuts down.
+    void presence.close();
+    server.close();
+  });
+}
 accounts.onProgressSaved = presence.updateStats;
 accounts.onUpperGradeCrafted = presence.announceForge;
 

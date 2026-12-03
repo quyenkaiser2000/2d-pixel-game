@@ -15,11 +15,9 @@
   inset: -25%;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 43% 15% at 29% 62%, #a6c3c74d, transparent 100%),
-    radial-gradient(ellipse 34% 11% at 70% 39%, #95b5bd42, transparent 100%),
-    radial-gradient(ellipse 54% 16% at 70% 77%, #789ea945, transparent 100%);
-  transform: translateX(-8%);
-  animation: map-fog-drift 9s linear both;
+    radial-gradient(ellipse 44% 17% at 29% 62%, #b7d4d774, transparent 100%),
+    radial-gradient(ellipse 35% 11% at 70% 38%, #a6c9d069, transparent 100%),
+    radial-gradient(ellipse 54% 16% at 70% 77%, #8eb1be59, transparent 100%);
 }
 
 .map-transition-content {
@@ -61,10 +59,8 @@
   animation: map-loading-glint 1.15s ease-in-out infinite;
 }
 
-@keyframes map-fog-drift { to { transform: translateX(15%) } }
 @keyframes map-loading-glint { to { background-position: calc(100% + 120px) center } }
 
 @media (prefers-reduced-motion: reduce) {
-  .map-transition-fog, .map-transition progress:indeterminate { animation: none }
-  .map-transition progress:indeterminate { background-position: center }
+  .map-transition progress:indeterminate { animation: none; background-position: center }
 }

@@ -9,6 +9,8 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const spiritHealListeners = new Set();
+const meditationListeners = new Set();
+let meditationRequest = 0;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
@@ -30,6 +32,10 @@ function connect() {
       return;
     }
     if (data.m !== mapId) return;
+    if (data.t === 'meditation-state') {
+      for (const listener of meditationListeners) listener(data.active, data.request, data.wait);
+      return;
+    }
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
       for (const listener of hitListeners) listener(data);
@@ -43,8 +49,10 @@ function connect() {
     }
     if (data.t !== 'w') return;
     const wasKo = Boolean(me?.ko);
+    const wasMeditating = Boolean(me?.meditating);
     me = data.me ?? null;
     meMap = data.m;
+    if (wasMeditating && !me?.meditating) for (const listener of meditationListeners) listener(false);
     if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
@@ -61,6 +69,7 @@ function connect() {
     remotes.clear();
     me = null;
     meMap = undefined;
+    for (const listener of meditationListeners) listener(false,null);
     if (!closed) setTimeout(connect, Math.min(10000, 1000 * 2 ** retry++));
   });
 }
@@ -99,9 +108,17 @@ export const presence = {
     socket.send(JSON.stringify({t:'spirit-heal', m:mapId}));
     return true;
   },
+  sendMeditation(active) {
+    if (!online()) return;
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return false;
+    const request=++meditationRequest;
+    socket.send(JSON.stringify({t:'meditate', m:mapId, active, request}));
+    return request;
+  },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
+  onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   map:() => mapId,
@@ -140,6 +157,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
+      if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
+      hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.realm = state.r; hero.power = state.cp;
       combat.fight.index = state.f ? state.f[0] : -1;
       if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }

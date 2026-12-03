@@ -224,7 +224,7 @@
   max-height: min(53dvh, 480px);
   object-fit: contain;
   image-rendering: pixelated;
-  cursor: crosshair;
+  cursor: var(--game-cursor), crosshair;
 }
 #map-route-hint { margin: 8px 0 0; color: var(--muted); font-size: .85em }
 
@@ -248,6 +248,15 @@
 #map-list button[aria-pressed="true"] { border-color: var(--nav-rim); background: #2c4e46; color: #fff0bb }
 
 .hud-sheet-intro { margin: 4px 0 14px; color: var(--muted) }
+#meditate-button {
+  min-height: 44px;
+  padding: 5px 12px;
+  border: 1px solid var(--nav-rim);
+  border-radius: 3px;
+  color: #d7faeb;
+  background: linear-gradient(#305853,#1b383b);
+}
+#meditate-button:hover { border-color: var(--jade) }
 .hud-sheet-stats { margin: 0 }
 .hud-sheet-stats > div {
   display: grid;
@@ -336,4 +345,4 @@
 .settings-option input { margin-top: 3px; accent-color: #c8a46a }
 .settings-option b { display: block; color: #ffe6ab }
 .settings-option small { display: block; margin-top: 2px; color: #bfd5cb; font-size: 13px; line-height: 1.4 }
-body.mouse-controls #world { cursor: crosshair }
+body.mouse-controls #world { cursor: var(--game-cursor), crosshair }

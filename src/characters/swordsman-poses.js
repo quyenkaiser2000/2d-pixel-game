@@ -1,6 +1,7 @@
 import {canvas, clamp, detailLine, polygon} from '../engine/pixels.js';
 import {directions} from './directions.js';
 import {createDashArt} from './swordsman-dash-art.js';
+import {createWalkArt} from './swordsman-walk-art.js';
 import {swordVisuals} from './sword-visuals.js';
 
 const spriteScale=3;
@@ -98,7 +99,6 @@ function upscaleSpriteAtlas(pixels, width, height, frameWidth, frameHeight) {
 }
 
 const heroRows={down:0,side:1,up:2};
-const walkFrames=[1,2,3,2];
 // Each pose reshapes the head, shoulders, robe and boots around the original art.
 // The values are pixel offsets at the boundaries of those four bands.
 const jumpPoses=[
@@ -273,16 +273,6 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   const diagonalAttack=[images.diagonalDown,images.diagonalUp].map(image=>({
     image,frameWidth:96,frameHeight:84
   }));
-  // The opening strike poses have both feet planted and the sword already painted in the hand.
-  const idleWidth=96, idleHeight=84;
-  const idleImage=canvas(idleWidth*spriteScale,idleHeight*spriteScale*2);
-  idleImage.dataset.atlas='hero-diagonal-idle';
-  const idleCtx=idleImage.getContext('2d');
-  for (const [row,atlas] of diagonalAttack.entries()) {
-    const w=idleWidth*spriteScale, h=idleHeight*spriteScale;
-    idleCtx.drawImage(atlas.image,0,0,w,h,0,row*h,w,h);
-  }
-  const diagonalIdle={image:idleImage,frameWidth:idleWidth,frameHeight:idleHeight};
   const diagonalWalk={image:images.diagonalWalk,frameWidth:68,frameHeight:66};
   images.swordWood.dataset.atlas='hero-sword:wood';
   const bladeLayer=(weapon,x,y,scale,row)=>({image:swordBladeOverlay(images.swordWood,weapon),x,y,scale,row});
@@ -336,28 +326,29 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   }
 
   const dashArt=createDashArt(ctx,images.heroDash,drawBlade,drawSwordAura);
+  const drawWalkingHero=createWalkArt(ctx,images.heroWalk,drawBlade,drawSwordAura);
 
-  function drawReadyHero(direction,{frame=0,diagonalFrame=0,lift=0,smooth=false,weapon,auraTime,pose}={}) {
+  function drawJumpBase(direction,pose,weapon,auraTime) {
+    const {frame,diagonal:diagonalFrame}=pose;
     const axis=directions[direction];
     ctx.save();
     if (axis.x<0) ctx.scale(-1,1);
     if (axis.x && axis.y) {
       const row=axis.y>0?0:1;
-      if (frame || pose) drawArmedFrame(diagonalWalk,diagonalFrame,row,-34,-60,bladeLayer(weapon,0,1512,3),
+      drawArmedFrame(diagonalWalk,diagonalFrame,row,-34,-60,bladeLayer(weapon,0,1512,3),
         weapon,auraTime,poseShape(pose,diagonalWalk.frameHeight,axis));
-      else drawArmedFrame(diagonalIdle,0,row,-48,-73,bladeLayer(weapon,0,row*756,3,0),weapon,auraTime);
     } else {
       const facing=axis.face, row=heroRows[facing];
       const [handX,handY]=swordGrips[facing][frame];
       const shape=poseShape(pose,heroAtlas.frameHeight,axis);
       const [gripX,gripY]=posePoint(shape,handX,handY);
-      const x=gripX-24, y=gripY-56+lift;
+      const x=gripX-24, y=gripY-56;
       if (facing==='up') drawReadySword(facing,x,y,weapon);
-      drawSpriteFrame(ctx,heroAtlas,frame,row,-24,-56+lift,smooth,undefined,shape);
+      drawSpriteFrame(ctx,heroAtlas,frame,row,-24,-56,false,undefined,shape);
       if (facing!=='up') {
         drawReadySword(facing,x,y,weapon);
         // The knuckles cover the handle while the guard and blade stay in front of the coat.
-        ctx.imageSmoothingEnabled=smooth;
+        ctx.imageSmoothingEnabled=false;
         const width=3, height=3;
         ctx.drawImage(heroAtlas.image,(frame*heroAtlas.frameWidth+handX-1)*spriteScale,
           (row*heroAtlas.frameHeight+handY-1)*spriteScale,width*spriteScale,height*spriteScale,
@@ -369,19 +360,6 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
         drawSwordAura(weapon,x,y,x+dx*reach,y+dy*reach,auraTime);
       }
     }
-    ctx.restore();
-  }
-
-  function drawWalkingHero(direction,stride,weapon,auraTime) {
-    const step=Math.floor(stride/7)%walkFrames.length;
-    const frame=stride?walkFrames[step]:0;
-    drawReadyHero(direction,{frame,diagonalFrame:step,lift:frame===2?-1:0,weapon,auraTime});
-  }
-
-  function drawMovementPose(direction,pose,weapon,auraTime) {
-    ctx.save();
-    ctx.scale(swordsmanScale,swordsmanScale);
-    drawReadyHero(direction,{frame:pose.frame,diagonalFrame:pose.diagonal,weapon,auraTime,pose});
     ctx.restore();
   }
 
@@ -402,7 +380,10 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   function drawJumpPose(direction,progress,landing,weapon,auraTime) {
     const pose=progress===undefined ? (landing>.065 ? impactPose : recoveryPose)
       : jumpPoses.find(({until})=>progress<=until) ?? jumpPoses.at(-1);
-    drawMovementPose(direction,pose,weapon,auraTime);
+    ctx.save();
+    ctx.scale(swordsmanScale,swordsmanScale);
+    drawJumpBase(direction,pose,weapon,auraTime);
+    ctx.restore();
   }
 
   function drawAttackPose(direction,row,frame,offsetX=0,offsetY=0,weapon,auraTime) {

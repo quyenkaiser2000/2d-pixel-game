@@ -16,7 +16,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const pvp = createPvp({ctx, atlases, effects, hero, hud});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
-    healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined
+    healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
+    meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const draw = world.createRenderer(character, renderer, effects);
@@ -25,7 +26,9 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   let last, displayedZone;
   function advance(dt) {
     if (pvp.knockedOut()) {
+      autoRun.cancel(hero);
       combat.resetJump();
+      combat.advanceAmbient(dt);
       return;
     }
     combat.update(dt);
@@ -36,7 +39,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     last = now;
     advance(dt);
-    if (world.zoneAt && !pvp.knockedOut() && !combat.hasSpiritNotice() && !combat.dash.active && combat.fight.index < 0) {
+    if (world.zoneAt && !hero.meditating && !pvp.knockedOut() && !combat.hasSpiritNotice() && !combat.dash.active && combat.fight.index < 0) {
       const zone = idleTitle();
       if (zone !== displayedZone) {
         displayedZone = zone;
@@ -62,13 +65,16 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
-  return {world, start, frame, advance, blur, cancelRun,
+  return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
+    toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
+    stopMeditation:combat.stopMeditation,
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
+      combat.stopMeditation();
       combat.resetJump();
       Object.assign(hero,{x,y});
     },
-    goTo:(x,y)=>autoRun.goTo(hero,x,y),
+    goTo(x,y){ combat.stopMeditation(); return autoRun.goTo(hero,x,y); },
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
@@ -82,5 +88,5 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     dash(){ cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) cancelRun(); },
     interact: activities?.interact,
-    dispose(){ cancelRun(); pvp.dispose(); world.dispose?.(); }};
+    dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); world.dispose?.(); }};
 }

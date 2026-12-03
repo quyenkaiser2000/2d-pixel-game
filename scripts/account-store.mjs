@@ -27,6 +27,13 @@ const schema = `
     x REAL,
     y REAL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS character_health (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    hp REAL NOT NULL CHECK (hp >= 0 AND hp < 1e308),
+    dead_until INTEGER NOT NULL CHECK (dead_until >= 0),
+    hurt_at INTEGER NOT NULL CHECK (hurt_at >= 0),
+    last_combat_at INTEGER NOT NULL CHECK (last_combat_at >= 0)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS inventory (
     account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
     material TEXT NOT NULL,
@@ -127,6 +134,11 @@ export async function openAccountStore(file, legacyFile) {
     const deleteSession = db.prepare('DELETE FROM sessions WHERE hash = ?');
     const revisionFor = db.prepare('SELECT revision FROM characters WHERE account_id = ?');
     const characterFor = db.prepare('SELECT * FROM characters WHERE account_id = ?');
+    const healthFor = db.prepare(`SELECT hp, dead_until AS deadUntil, hurt_at AS hurtAt, last_combat_at AS lastCombatAt
+      FROM character_health WHERE account_id = ?`);
+    const putHealth = db.prepare(`INSERT INTO character_health (account_id, hp, dead_until, hurt_at, last_combat_at)
+      VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET
+      hp=excluded.hp, dead_until=excluded.dead_until, hurt_at=excluded.hurt_at, last_combat_at=excluded.last_combat_at`);
     const materialsFor = db.prepare('SELECT material, quantity FROM inventory WHERE account_id = ? ORDER BY material');
     const equipmentFor = db.prepare('SELECT item, enhancement, slot FROM equipment WHERE account_id = ? ORDER BY rowid');
     const skillsFor = db.prepare('SELECT skill, slot FROM skills WHERE account_id = ? ORDER BY rowid');
@@ -235,6 +247,13 @@ export async function openAccountStore(file, legacyFile) {
       lookup:username => lookup.get(username),
       authenticated:hash => session.get(hash, Date.now()),
       publicAccount,
+      readHealth(accountId) {
+        const health = healthFor.get(accountId);
+        return health ? {...health} : null;
+      },
+      saveHealth(accountId, {hp, deadUntil, hurtAt, lastCombatAt}) {
+        putHealth.run(accountId, hp, deadUntil, hurtAt, lastCombatAt);
+      },
       openSession(username, registration, hash, expires) {
         return transaction(() => {
           let account = lookup.get(username);

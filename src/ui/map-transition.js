@@ -1,43 +1,63 @@
 import {setText} from './hud.js';
 
+const minimumLoadingMs = 1000;
+
 export function bindMapTransition(overlay, reducedMotion) {
+  const fog = overlay.querySelector('.map-transition-fog');
   const content = overlay.querySelector('.map-transition-content');
   const title = overlay.querySelector('.map-transition-name');
   const status = overlay.querySelector('.map-transition-status');
   const progress = overlay.querySelector('progress');
-  let animation, panelTimer;
+  let animation, fogAnimation;
 
-  function fade(from, to, duration) {
+  function fade(from, to, duration, minimum=0) {
     animation?.cancel();
-    animation = overlay.animate([{opacity:from}, {opacity:to}], {
-      duration:reducedMotion.matches || document.hidden ? 0 : duration,
+    const fadeTime = document.hidden ? 0 : reducedMotion.matches ? 90 : duration;
+    const totalTime = Math.max(fadeTime,minimum);
+    const keyframes = fadeTime===0
+      ? [{opacity:to}, {opacity:to}]
+      : totalTime>fadeTime
+      ? [{opacity:from}, {opacity:to, offset:fadeTime/totalTime}, {opacity:to}]
+      : [{opacity:from}, {opacity:to}];
+    animation = overlay.animate(keyframes, {
+      duration:totalTime,
       easing:'ease-in-out',
       fill:'forwards'
     });
     return animation;
   }
 
+  function sweepFog(from, to, duration) {
+    fogAnimation?.cancel();
+    if (reducedMotion.matches || document.hidden) return;
+    fogAnimation = fog.animate([{transform:`translateX(${from}%)`}, {transform:`translateX(${to}%)`}], {
+      duration,
+      easing:'ease-out',
+      fill:'forwards'
+    });
+  }
+
   function start(name, hasScene) {
     const opacity = overlay.hidden ? (hasScene ? 0 : 1) : Number(getComputedStyle(overlay).opacity);
-    clearTimeout(panelTimer);
     overlay.hidden = false;
     overlay.classList.remove('is-revealing');
-    content.hidden = true;
+    content.hidden = false;
     setText(title, name);
     setText(status, 'Đang tải địa hình và hình ảnh…');
     progress.value = 0;
-    panelTimer = setTimeout(() => { content.hidden = false; }, 400);
-    return fade(opacity, 1, 130).finished.catch(() => {});
+    // Animation timelines can advance in large ticks when a browser tab is backgrounded.
+    const minimum = new Promise(resolve => setTimeout(resolve,minimumLoadingMs));
+    sweepFog(-24,0,175);
+    const cover = fade(opacity, 1, 175, minimumLoadingMs).finished.catch(() => {});
+    return Promise.all([minimum,cover]);
   }
 
   function prepare() {
     progress.removeAttribute('value');
     setText(status, 'Đang chuẩn bị lối vào…');
-    return !content.hidden;
   }
 
   function finish(ready) {
-    clearTimeout(panelTimer);
     if (ready) {
       progress.value = 100;
       setText(status, 'Đã sẵn sàng');
@@ -45,12 +65,14 @@ export function bindMapTransition(overlay, reducedMotion) {
       content.hidden = true;
     }
     overlay.classList.add('is-revealing');
-    const reveal = fade(Number(getComputedStyle(overlay).opacity), 0, 210);
+    sweepFog(0,24,245);
+    const reveal = fade(Number(getComputedStyle(overlay).opacity), 0, 245);
     reveal.finished.then(() => {
       if (animation !== reveal) return;
       overlay.hidden = true;
       content.hidden = true;
       reveal.cancel();
+      fogAnimation?.cancel();
     }, () => {});
   }
 

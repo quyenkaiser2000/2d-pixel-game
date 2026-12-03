@@ -129,10 +129,11 @@ export function createSpiritRootEffects(reducedEffects = {}) {
     if (phase==='hit' && type==='area' && event.target) add({...event,phase:'chill'},(effect?.duration ?? 0)-delay,delay);
   }
 
-  function update(dt) {
+  function ageEffects(dt, transientOnly = false) {
     for (let index=visible.length-1;index>=0;index--) {
       const event=visible[index];
-      event.age+=dt;
+      const statusEffect=event.phase==='chill' || (event.phase==='cast' && Object.hasOwn(spiritSupportArt,event.type));
+      if (!transientOnly || !statusEffect) event.age+=dt;
       if (event.age>=event.life || event.hero?.hp<=0 || (event.phase==='chill' && event.target.hp<=0)) visible.splice(index,1);
     }
   }
@@ -181,5 +182,9 @@ export function createSpiritRootEffects(reducedEffects = {}) {
     return {x:hit.recoil.x*distance,y:hit.recoil.y*distance};
   }
 
-  return {emit,update,draw,casterPose,targetRecoil,clear:()=>{visible.length=0;}};
+  return {
+    emit, update:ageEffects, draw, casterPose, targetRecoil,
+    recoverEnvironment:dt=>ageEffects(dt,true),
+    clear:()=>{visible.length=0;}
+  };
 }

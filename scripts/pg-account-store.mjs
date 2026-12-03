@@ -80,6 +80,18 @@ export function openPostgresAccountStore(db) {
     lookup:username => lookup(username),
     authenticated:hash => sessionAccount(hash),
     publicAccount,
+    async readHealth(accountId) {
+      const [health] = await db.query(`select hp, dead_until, hurt_at, last_combat_at
+        from game.character_health where account_id = $1`, [accountId]);
+      return health ? {hp:Number(health.hp), deadUntil:Number(health.dead_until),
+        hurtAt:Number(health.hurt_at), lastCombatAt:Number(health.last_combat_at)} : null;
+    },
+    async saveHealth(accountId, {hp, deadUntil, hurtAt, lastCombatAt}) {
+      await db.query(`insert into game.character_health (account_id, hp, dead_until, hurt_at, last_combat_at)
+        values ($1,$2,$3,$4,$5) on conflict (account_id) do update set
+        hp=excluded.hp, dead_until=excluded.dead_until, hurt_at=excluded.hurt_at, last_combat_at=excluded.last_combat_at`,
+        [accountId, hp, deadUntil, hurtAt, lastCombatAt]);
+    },
     openSession(username, registration, hash, expires) {
       return db.transaction(async q => {
         let account = await lookup(username, q);

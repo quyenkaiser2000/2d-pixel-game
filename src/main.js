@@ -54,6 +54,8 @@ const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
 const featureDialog = document.querySelector('#feature-dialog');
+const meditateButton = document.querySelector('#meditate-button');
+const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const skillBar = document.querySelector('.hud-hotbar');
@@ -254,16 +256,16 @@ function showStatus(message) {
   }
 }
 
-function bindHeroMeter(id) {
-  return bindMeter(document.querySelector('#' + id), document.querySelector('#' + id + '-value'));
+function bindHeroMeter(id, display) {
+  return bindMeter(document.querySelector('#' + id), document.querySelector('#' + id + '-value'), display);
 }
 
 const heroName = document.querySelector('#hero-name');
 const heroPath = document.querySelector('#hero-path');
 const heroRealm = document.querySelector('#hero-realm');
 const heroPower = document.querySelector('#hero-power');
-const showHeroHealth = bindHeroMeter('hero-health');
-const showHeroQi = bindHeroMeter('hero-qi');
+const showHeroHealth = bindHeroMeter('hero-health',Math.ceil);
+const showHeroQi = bindHeroMeter('hero-qi',Math.floor);
 const showHeroStamina = bindHeroMeter('hero-stamina');
 const cultivationPanel = document.querySelector('#hud-cultivation');
 const showCultivation = bindCultivationHud(cultivationPanel, reducedEffects);
@@ -288,6 +290,11 @@ function showHero(hero, combatPower, noticeOptions) {
   showHeroHealth(hero.hp, stats.maxHp);
   showHeroQi(hero.qi, stats.maxQi);
   showHeroStamina(displayedStamina(hero.stamina, stats.maxStamina), stats.maxStamina);
+  setText(meditateButton, hero.meditating ? 'Dừng ngồi thiền · V' : 'Ngồi thiền · V');
+  const meditating = String(Boolean(hero.meditating));
+  if (hudMeditateButton.getAttribute('aria-pressed') !== meditating) {
+    hudMeditateButton.setAttribute('aria-pressed',meditating);
+  }
   showSkillHotbar(hero);
   showCultivation(cultivation);
   showPowerNotice(combatPower, noticeOptions);
@@ -301,6 +308,7 @@ const hud = {
   showTarget,
   dashButton: document.querySelector('#dash'),
   jumpButton: document.querySelector('#jump'),
+  meditateButton: hudMeditateButton,
   dashCountdown: document.querySelector('#dash-countdown'),
   skillBar,
   comboCount: document.querySelector('#combo-count'),
@@ -353,6 +361,8 @@ function resizeMap() {
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
+  allowTab: () => accountDialog.open,
+  canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     skillCasting.cast(liveHero, slot, skill => {
@@ -363,9 +373,13 @@ const input = createInput(hud, {
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },
+  meditate: () => { if (!pendingMap) game?.toggleMeditation(); },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
-  cancelMovement: () => game?.cancelRun?.(),
+  cancelMovement: () => {
+    game?.cancelRun?.();
+    game?.stopMeditation();
+  },
   blur: () => game?.blur()
 });
 function openDialog(dialog) {
@@ -373,6 +387,12 @@ function openDialog(dialog) {
   game?.blur();
   dialog.showModal();
 }
+
+meditateButton.addEventListener('click', () => {
+  if (pendingMap || !game) return;
+  featureDialog.close();
+  game.toggleMeditation();
+});
 
 const advanceMessages = {
   'max-tier': 'Đã đến mốc Trúc Cơ tầng 1 của bản thử.',
@@ -528,7 +548,9 @@ function canvasPoint(event) {
   }
   return game?.pointAt?.((event.clientX - left) * scaleX, (event.clientY - top) * scaleY);
 }
-view.addEventListener('contextmenu', event => { if (settings.controlMode() === 'mouse') event.preventDefault(); });
+view.closest('.game-shell').addEventListener('contextmenu', event => {
+  if (!event.target.matches('#account-dialog input')) event.preventDefault();
+});
 view.addEventListener('pointerdown', async event => {
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') return;
   if (!game || pendingMap || isDialogOpen() || !liveHero) return;
@@ -588,6 +610,7 @@ async function showMap(id) {
   if (id === activeMap && !pendingMap && loadError.hidden) return true;
   mapRouteRequest=undefined;
   game?.cancelRun?.();
+  game?.stopMeditation();
   game?.blur();
   input.clear();
   if (mapDialog.open) mapDialog.close();
@@ -614,7 +637,8 @@ async function showMap(id) {
       covered
     ]);
     if (token !== request) return;
-    if (mapTransition.prepare() && !document.hidden) {
+    mapTransition.prepare();
+    if (!document.hidden) {
       // Yield before synchronous world creation so the preparation stage can paint.
       await new Promise(resolve => setTimeout(resolve, 0));
       if (token !== request) return;
@@ -662,6 +686,8 @@ async function showMap(id) {
     return true;
   } catch (error) {
     if (token !== request) return;
+    await covered;
+    if (token !== request) return;
     console.error(error);
     if (game) setResolution(activeMap);
     mapHud.hidden = false;
@@ -697,17 +723,26 @@ function tick(now) {
   const hidden = document.hidden;
   const previousHiddenTick = lastHiddenTick;
   lastHiddenTick = hidden ? now : undefined;
-  if (mapDialog.open || (isDialogOpen() && !liveHero?.destination)) return;
+  const paused = mapDialog.open || (isDialogOpen() && !liveHero?.destination);
   try {
-    if (previousHiddenTick !== undefined && game && liveHero?.destination) {
+    if (previousHiddenTick !== undefined && game) {
       // Background timers can be delayed. Process elapsed time with the usual collision steps.
-      for (let cursor = previousHiddenTick; cursor < now && liveHero.destination;) {
+      let cursor = previousHiddenTick;
+      while (!paused && cursor < now && liveHero?.destination) {
         const step = Math.min(50, now - cursor);
         game.advance(step / 1000);
         cursor += step;
       }
+      // Movement steps already include ambient effects and restoration.
+      game.advanceAmbient(Math.max(0,now-cursor)/1000);
+      if (!hidden && paused && liveHero) {
+        const {maxStamina} = liveHero.player.stats;
+        showHeroStamina(displayedStamina(liveHero.stamina,maxStamina),maxStamina);
+        showHeroHealth(liveHero.hp,liveHero.player.stats.maxHp);
+        showHeroQi(liveHero.qi,liveHero.player.stats.maxQi);
+      }
     }
-    if (!hidden) game?.frame(now, previousHiddenTick !== undefined);
+    if (!hidden && !paused) game?.frame(now, previousHiddenTick !== undefined);
   } catch (error) {
     console.error(error);
     game?.dispose?.();

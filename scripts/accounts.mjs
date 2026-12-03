@@ -196,12 +196,14 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
   };
   accountApi.close = store.close;
+  accountApi.readHealth = accountId => store.readHealth(accountId);
+  accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
   accountApi.identify = async req => {
     const account = await store.authenticated(sessionHash(req));
     if (!account) return undefined;
     const {progress} = await store.publicAccount(account);
-    return {name:account.username, ...publicProfile(progress)};
+    return {accountId:account.id, name:account.username, ...publicProfile(progress)};
   };
   return accountApi;
 }

@@ -1,0 +1,88 @@
+const healthPerSecond = 12;
+const qiPerSecond = 15;
+const combatWaitMs = 5000;
+const lastCombat = new WeakMap();
+
+export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>performance.now()}) {
+  let request;
+  let waitingTime=0;
+  let online = false;
+
+  function stop(notify=true) {
+    if (!hero.meditating) return false;
+    hero.meditating=false;
+    if (notify && online) send(false);
+    request=undefined;
+    waitingTime=0;
+    online=false;
+    showStatus(idleTitle());
+    return true;
+  }
+
+  function start() {
+    if (!canAct() || hero.hp<=0) return false;
+    const wait=combatWaitMs-(now()-(lastCombat.get(hero.player) ?? -Infinity));
+    if (wait>0) {
+      showStatus(`Có thể ngồi thiền sau ${Math.ceil(wait/1000)} giây`);
+      return false;
+    }
+    const sent=send(true);
+    if (sent===false) {
+      showStatus('Chưa kết nối máy chủ để ngồi thiền');
+      return false;
+    }
+    request=sent;
+    waitingTime=0;
+    online=sent!==undefined;
+    hero.meditating=true;
+    hero.meditationAge=0;
+    hero.direction=2;
+    hero.stride=0;
+    showStatus('Đang ngồi thiền · V để dừng');
+    return true;
+  }
+
+  function acknowledge(active, sequence, wait) {
+    if (!online) return;
+    if (sequence===null) {
+      stop(false);
+      return;
+    }
+    if (sequence!==request) return;
+    if (sequence!==undefined) {
+      request=undefined;
+      if (active) recoverQi(waitingTime);
+      waitingTime=0;
+    }
+    if (active===false) {
+      stop(false);
+      if (sequence!==undefined) showStatus(wait>0
+        ? `Có thể ngồi thiền sau ${Math.ceil(wait/1000)} giây`
+        : 'Chưa thể ngồi thiền lúc này');
+    }
+  }
+
+  function recoverQi(dt) {
+    hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+qiPerSecond*dt);
+  }
+
+  function update(dt) {
+    if (!hero.meditating) return;
+    if (!canAct() || hero.hp<=0) {
+      stop();
+      return;
+    }
+    hero.meditationAge+=dt;
+    if (!online) hero.hp=Math.min(hero.player.stats.maxHp,hero.hp+healthPerSecond*dt);
+    // A suspended tab can process its elapsed time before receiving the server response.
+    if (request===undefined) recoverQi(dt);
+    else waitingTime+=dt;
+  }
+
+  function markCombat() {
+    lastCombat.set(hero.player,now());
+    stop();
+  }
+
+  return {start,stop,update,acknowledge,markCombat};
+}

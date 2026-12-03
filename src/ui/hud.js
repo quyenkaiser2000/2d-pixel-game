@@ -17,11 +17,11 @@ export function displayedStamina(value, max) {
   return value >= max ? max : Math.floor(value);
 }
 
-export function bindMeter(meter, valueLabel) {
+export function bindMeter(meter, valueLabel, display=value=>value) {
   return (value, max) => {
     if (meter.max !== max) meter.max = max;
     if (meter.value !== value || !meter.hasAttribute('value')) meter.value = value;
-    setText(valueLabel, formatMeterValue(value, max));
+    setText(valueLabel, formatMeterValue(display(value), max));
   };
 }
 

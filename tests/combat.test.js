@@ -134,6 +134,22 @@ test('Lướt tiêu hao thể lực, chặn khi cạn và phục hồi sau khi n
   assert.equal(hero.qi, hero.player.stats.maxQi);
 });
 
+test('Hồi thể lực độc lập theo thời gian khi tab game ngừng vẽ', () => {
+  const {combat, hero} = prepareCombat();
+  hero.stamina=20;
+  combat.requestDash();
+  assert.equal(hero.stamina,0);
+
+  combat.recoverStamina(.75);
+  assert.equal(hero.stamina,0);
+  combat.recoverStamina(.75);
+  assert.equal(hero.stamina,10);
+  combat.recoverStamina(10);
+  assert.equal(hero.stamina,hero.player.stats.maxStamina);
+  assert.equal(combat.dash.age,0);
+  assert.equal(hero.x,100);
+});
+
 test('Lệnh lướt trong lúc chém chỉ trừ thể lực khi bắt đầu lướt', () => {
   const {combat, hero, advanceFrames} = prepareCombat();
   combat.attack();

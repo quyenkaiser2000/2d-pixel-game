@@ -2,7 +2,7 @@ const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput({dashButton, jumpButton, skillBar, pad}, actions) {
+export function createInput({dashButton, jumpButton, meditateButton, skillBar, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
 
@@ -22,10 +22,15 @@ export function createInput({dashButton, jumpButton, skillBar, pad}, actions) {
   }
 
   window.addEventListener('keydown', event => {
-    if (actions.isBlocked?.() || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'Tab') {
+      if (!actions.allowTab?.()) event.preventDefault();
+      return;
+    }
+    if (actions.isBlocked?.()) return;
     if (movementKeys.has(event.code)) {
       event.preventDefault();
-      keys.add(event.code);
+      if (actions.canMoveWithKeys?.() !== false) keys.add(event.code);
     } else if (event.code === 'Escape') {
       actions.cancelMovement?.();
     } else if (event.code === 'KeyQ') {
@@ -36,6 +41,9 @@ export function createInput({dashButton, jumpButton, skillBar, pad}, actions) {
       if (event.repeat || !actions.interact) return;
       event.preventDefault();
       actions.interact();
+    } else if (event.code === 'KeyV') {
+      event.preventDefault();
+      if (!event.repeat) actions.meditate?.();
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
@@ -79,7 +87,7 @@ export function createInput({dashButton, jumpButton, skillBar, pad}, actions) {
     const button = event.target.closest('button[data-cast-slot]');
     if (button && event.detail === 0 && !actions.isBlocked?.()) actions.useSkill(Number(button.dataset.castSlot));
   });
-  for (const [button, action] of [[dashButton, actions.dash], [jumpButton, actions.jump]]) {
+  for (const [button, action] of [[dashButton, actions.dash], [jumpButton, actions.jump], [meditateButton, actions.meditate]]) {
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0 || actions.isBlocked?.()) return;
       event.preventDefault();

@@ -111,6 +111,13 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   assert.equal(hit.v, victim.id);
   assert.ok(hit.dmg > 0);
   assert.equal(hit.hp, victim.mh - hit.dmg);
+  for (const client of [a,b]) {
+    client.send({t:'meditate', m:'sa-mac', active:true, request:1});
+    const rejected = await client.next(event => event.t === 'meditation-state' && event.request === 1);
+    assert.equal(rejected.active, false);
+    assert.equal(rejected.reason, 'combat');
+    assert.ok(rejected.wait > 0 && rejected.wait <= 5000);
+  }
 
   // Báo trùng một đòn: chỉ tính một lần.
   a.send({t:'hit', v:victim.id, i:0});
@@ -247,4 +254,60 @@ test('Mộc hồi máu theo đợt trên máy chủ và dừng khi giao đấu v
   assert.equal(duelist.inbox.some(m => m.t === 'w' && m.me.h > hit.hp && m.me.h < 65), false);
   assert.equal(duelist.inbox.some(m => m.t === 'w' && m.me.spiritHeal && m.me.h < 65), false);
   assert.equal(guest.inbox.some(m => m.t === 'w' && m.me.h > guestHurt.me.h && m.me.h < guestHurt.me.mh), false);
+});
+
+test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi thêm trạng thái', async t => {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    presence.close();
+    await new Promise(resolve => server.close(resolve));
+  });
+
+  const {port} = server.address();
+  const player = await open(port), observer = await open(port);
+  const map = 'rung-tuyet';
+  const resting = {t:'s', m:map, x:500, y:500, d:1, st:0};
+  const setMeditating = (active, request) => {
+    player.send({t:'meditate', m:map, active, request});
+    return player.next(event => event.t === 'meditation-state' && event.request === request);
+  };
+  observer.send({t:'map', m:map});
+  player.send(resting);
+  const initial = await player.next(event => event.t === 'w');
+  player.send({t:'hurt', dmg:50});
+  const hurt = await player.next(event => event.t === 'w' && event.me.h === initial.me.h - 50);
+  const rejected = await setMeditating(true, 1);
+  assert.equal(rejected.active, false);
+  assert.equal(rejected.reason, 'combat');
+  assert.ok(rejected.wait > 0 && rejected.wait <= 5000);
+
+  offset = 6000;
+  assert.equal((await setMeditating(true, 2)).active, true);
+  await observer.next(event => event.t === 'w' && event.p.some(other => other.meditating));
+  offset = 7200;
+  const recovered = await player.next(event => event.t === 'w' && event.me.h >= hurt.me.h + 12);
+  assert.equal(recovered.me.meditating, true);
+  assert.ok(recovered.me.h < recovered.me.mh);
+  offset = 20_000;
+  const full = await player.next(event => event.t === 'w' && event.me.h === event.me.mh && event.me.meditating);
+
+  player.send({...resting, x:502, st:2});
+  await observer.next(event => event.t === 'w' && event.p.some(other => other.x === 502 && !other.meditating));
+  assert.equal((await setMeditating(true, 3)).active, true);
+  assert.equal((await setMeditating(false, 4)).active, false);
+  assert.equal((await setMeditating(true, 5)).active, true);
+  player.send({t:'hurt', dmg:1});
+  await player.next(event => event.t === 'w' && event.me.h === full.me.mh - 1 && event.me.meditating === false);
+  assert.equal((await setMeditating(true, 6)).active, false);
+
+  offset = 26_000;
+  assert.equal((await setMeditating(true, 7)).active, true);
+  player.send({t:'map', m:'tong-mon'});
+  const changedMap = await player.next(event => event.t === 'w' && event.m === 'tong-mon');
+  assert.equal(changedMap.me.meditating, false);
 });

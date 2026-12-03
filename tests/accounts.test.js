@@ -32,6 +32,10 @@ test('Progress survives restarting the account service and belongs to the logged
   const registered = await call('register', {method:'POST', body:credentials});
   assert.equal(registered.status, 201);
   const token = registered.headers.get('set-cookie').split(';')[0];
+  const {accountId} = await api.identify({headers:{cookie:token}});
+  assert.equal(await api.readHealth(accountId), null);
+  const health = {hp:43.75, deadUntil:0, hurtAt:Date.now(), lastCombatAt:Date.now()};
+  await api.saveHealth(accountId, health);
   const spiritRoots = {awakened:true, rootIds:['kim']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
@@ -40,7 +44,8 @@ test('Progress survives restarting the account service and belongs to the logged
     spiritRoots,
     skills:{slots:[null, 'kim-phong-tram']},
     journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0, 0, 9]}},
-    location:{map:'tong-mon',x:1700,y:2001}
+    location:{map:'tong-mon',x:1700,y:2001},
+    hp:100
   };
   const body = {revision:0, progress};
   assert.equal((await call('progress', {method:'PUT', body})).status, 401);
@@ -56,6 +61,11 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(login.status, 200);
   const {account} = await login.json();
   assert.equal(account.revision, 2);
+  assert.equal(account.progress.hp, undefined);
+  const newToken = login.headers.get('set-cookie').split(';')[0];
+  const reopened = await api.identify({headers:{cookie:newToken}});
+  assert.equal(reopened.accountId, accountId);
+  assert.deepEqual(await api.readHealth(reopened.accountId), health);
   assert.deepEqual(account.progress.spiritRoots, spiritRoots);
   assert.deepEqual(account.progress.skills.learned, ['kiem-khi', 'kim-phong-tram']);
   assert.equal(account.progress.skills.slots[1], 'kim-phong-tram');
@@ -70,13 +80,15 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.deepEqual([...journey.trainingHits], [0]);
   assert.equal((await (await call('account', {token})).json()).account, null);
 
-  const newToken = login.headers.get('set-cookie').split(';')[0];
   const logout = await call('logout', {method:'POST', token:newToken, body:{}});
   assert.equal(logout.status, 200);
   assert.equal((await (await call('account', {token:newToken})).json()).account, null);
 
   const other = await call('register', {method:'POST', body:{...credentials, username:'another_player'}});
   assert.equal((await other.json()).account.progress, null);
+  const otherToken = other.headers.get('set-cookie').split(';')[0];
+  const otherIdentity = await api.identify({headers:{cookie:otherToken}});
+  assert.equal(await api.readHealth(otherIdentity.accountId), null);
 });
 
 test('SQLite imports a legacy account only once and preserves the original file', async t => {

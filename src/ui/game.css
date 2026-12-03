@@ -7,6 +7,7 @@
 }
 :root {
   --ui-font: Lora, serif;
+  --game-cursor: url("../../assets/ui/con-tro.png") 1 1;
   color-scheme: dark;
   --ink: #fff4d9;
   --muted: #bfd3cb;
@@ -20,11 +21,12 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden }
 body { display: grid; place-items: center; color: var(--ink); background: #101c25; font: 14px/1.35 var(--ui-font) }
 [hidden] { display: none !important }
 input, select, textarea { font-family: inherit }
-button { color: inherit; font: inherit; cursor: pointer }
+button { color: inherit; font: inherit; cursor: var(--game-cursor), pointer }
 button:focus-visible { outline: 2px solid var(--jade); outline-offset: 2px }
 kbd { font: inherit; font-weight: 700; color: var(--gold) }
 
 .game-shell {
+  cursor: var(--game-cursor), auto;
   --inset: clamp(8px, 1.1vw, 22px);
   --slot: clamp(29px, 4.1vw, 65px);
   --slot-gap: clamp(3px, .42vw, 7px);
@@ -555,30 +557,15 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-jump-art {
   position: absolute;
   inset: 2px;
-  background: radial-gradient(ellipse at 50% 70%, #335e5b, #142d35 68%, #11242d);
-}
-.hud-jump-art::before, .hud-jump-art::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-}
-.hud-jump-art::before {
-  top: 32%;
-  width: 32%;
-  aspect-ratio: 1;
-  border: solid #c3efd9;
-  border-width: 2px 0 0 2px;
-  filter: drop-shadow(0 0 3px #84e0c5);
-  transform: translateX(-50%) rotate(45deg);
-}
-.hud-jump-art::after {
-  bottom: 20%;
-  width: 2px;
-  height: 30%;
-  background: linear-gradient(#c3efd9, #84e0c500);
-  transform: translateX(-50%);
+  background: #142d35 url("../../assets/ui/skills/nhay.webp") center / cover no-repeat;
 }
 .hud-jump-touch { display: none }
+.hud-meditate-art {
+  position: absolute;
+  inset: 2px;
+  background: #142d35 url("../../assets/ui/skills/ngoi-thien.webp") center / cover no-repeat;
+}
+#hud-meditate[aria-pressed="true"] .hud-meditate-art { filter: brightness(1.22) }
 .hud-utility .hud-icon { width: 70%; height: 70% }
 .hud-skill:active, .hud-utility:active { filter: brightness(1.25) }
 .hud-utility[aria-pressed="true"] { background: #294e47; border-color: #d2bf8f; box-shadow: inset 0 0 0 2px #345e58, 0 0 9px #8ee2ca9c }
@@ -722,7 +709,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #combo-count { top: 2px; left: 2px }
 #dash-countdown { inset: auto; align-self: center }
 #dash.cooldown::after { position: absolute; inset: 2px 2px var(--charge, 100%); background: #071523b3; border-bottom: 1px solid #9bd3d1de; z-index: 1; content: ""; pointer-events: none }
-:is(#dash, #jump) { touch-action: none }
+:is(#dash, #jump, #hud-meditate) { touch-action: none }
 #dash[aria-disabled="true"] .hud-skill-art { filter: grayscale(.7) brightness(.6) }
 .controls { position: absolute; z-index: 1; bottom: var(--inset); width: 100%; text-align: center; margin: 0; padding: 0 8px; color: #e1dfce; text-shadow: 0 1px 3px #061b27; font-size: clamp(9px, .79cqw, 14px); pointer-events: none }
 #interact { display: flex; gap: 7px; align-items: center; padding: 0 5px; bottom: calc(var(--inset) + var(--cultivation-size) + 42px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); touch-action: manipulation }

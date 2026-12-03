@@ -3,6 +3,7 @@ import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { directions, directionReach } from './directions.js';
 import { getEquipmentItem } from './equipment.js';
 import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
+import { createMeditationArt } from './swordsman-meditation-art.js';
 import { techniques } from '../skills/sword-combo.js';
 
 const diagonalSockets={
@@ -20,6 +21,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const swordAura=createEquippedSwordAura(ctx);
   const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
+  const meditation=createMeditationArt(ctx,atlases.heroMeditation,reducedEffects);
   const shadow=drawShadow ?? drawCourtShadow;
 
   function equippedSwordVisual() {
@@ -182,9 +184,11 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawHero(walkLift=0) {
+    const now=performance.now()/1000;
     const weapon=equippedSwordVisual();
-    const auraTime=weapon?performance.now()/1000:undefined;
-    const casting=hero.stride===0 && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
+    const auraTime=weapon?now:undefined;
+    const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
+    if (!hero.meditating) meditation.reset();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
@@ -221,6 +225,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
       drawAnticipation(technique,tip);
       ctx.restore();
+    } else if (hero.meditating) {
+      ctx.scale(swordsmanScale,swordsmanScale);
+      meditation.draw(now,hero.meditationAge);
     } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];

@@ -7,7 +7,7 @@ import { createSpiritDefense, spiritAreaCenter } from './spirit-root-combat.js';
 import { createSpiritRootEffects } from '../effects/spirit-root-effects.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
-import { createMeditation } from './meditation.js';
+import { createMeditation, meditationCombatWait } from './meditation.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -30,7 +30,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
   const {beginSwordWind, burst, scatterPowder, impact, reducedEffects} = effects;
-  const {showStatus, showHero, dashButton, dashCountdown, comboCount} = hud;
+  const {showStatus, showHero, dashButton, dashCountdown, comboCount, meditateButton, meditateCountdown} = hud;
   const meditation=createMeditation(hero,{canAct,send:meditateOnline,showStatus,idleTitle});
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
@@ -441,6 +441,18 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       const seconds = (Math.ceil(dash.cooldown * 10) / 10).toFixed(1).replace('.', ',');
       const countdown = seconds + 's';
       if (dashCountdown.textContent !== countdown) dashCountdown.textContent = countdown;
+    }
+    if (meditateButton) {
+      const wait = hero.meditating ? 0 : meditation.remaining();
+      const waiting = wait > 0;
+      meditateButton.classList.toggle('cooldown', waiting);
+      const meditateCharge = `${Math.round((1 - wait / meditationCombatWait) * 100)}%`;
+      if (meditateButton.style.getPropertyValue('--charge') !== meditateCharge) meditateButton.style.setProperty('--charge', meditateCharge);
+      if (meditateCountdown.hidden === waiting) meditateCountdown.hidden = !waiting;
+      if (waiting) {
+        const text = `${Math.ceil(wait)}s`;
+        if (meditateCountdown.textContent !== text) meditateCountdown.textContent = text;
+      }
     }
     const hideCombo = fight.index < 0;
     if (comboCount.hidden !== hideCombo) comboCount.hidden = hideCombo;

@@ -310,6 +310,7 @@ const hud = {
   jumpButton: document.querySelector('#jump'),
   meditateButton: hudMeditateButton,
   dashCountdown: document.querySelector('#dash-countdown'),
+  meditateCountdown: document.querySelector('#meditate-countdown'),
   skillBar,
   comboCount: document.querySelector('#combo-count'),
   journey: document.querySelector('#journey'),

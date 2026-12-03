@@ -72,26 +72,16 @@ function octStone(px,py,e) {
 /* Đường lát đá từ đầu cầu thẳng tới thềm cổng, bậc lên thềm từ phía bắc: người đến gặp cổng trước, rồi mới vào sân. */
 function approach(ctx) {
   const stairTop=CY-ry-26;
-  const segs=[{x:2690,y:1078,w:170,h:32},{x:2822,y:1094,w:46,h:stairTop-1094}];
-  const left=2686, top=1074, w=186, h=stairTop-1074+2;
-  const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
-  art.width=w; art.height=h;
-  const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;
-  for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
-    const px=left+i+.5, py=top+j+.5;
-    const r=segs.find(q=>px>q.x&&px<q.x+q.w&&py>q.y&&py<q.y+q.h);
-    if(!r) continue;
-    const inX=Math.min(px-r.x,r.x+r.w-px), inY=Math.min(py-r.y,r.y+r.h-py);
-    const vertical=r.h>r.w, e=vertical?inX:inY;
-    let c;
-    if(e<2 && !(segs[0]===r && px>2822 && py>1100) && !(segs[1]===r && py<1110)) c=S.dark.slice();
-    else if(e<4 && !(segs[0]===r && px>2822 && py>1100) && !(segs[1]===r && py<1110)) c=S.top.slice();
-    else c=flagstone(px,py,3,true);
-    const p=(j*w+i)*4; d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
+  // chỉ thêm một chiếu nghỉ đá nhỏ ở chân bậc, mép lởm chởm hòa vào đường đất cùng kiểu đường từ cầu
+  const random=randomFrom(3301);
+  for(let y=stairTop-30;y<stairTop;y+=7) for(let x=CX-44;x<CX+44;x+=9) {
+    const fade=(y-(stairTop-30))/30;
+    if(random()>.35+fade*.65 || Math.abs(x-CX)>30+fade*14) continue;
+    const w=7+random()*4, h=5+random()*2, c=S.flags[Math.floor(random()*5)];
+    pixel(ctx,x+1,y+2,w,h,'#2e283a66');
+    pixel(ctx,x,y,w,h,`rgb(${c.join(',')})`);
+    pixel(ctx,x,y,w,1,'#c9c2d0');
   }
-  g.putImageData(img,0,0);
-  ctx.fillStyle='#1e18283a'; ctx.fillRect(2692,1110,130,4);
-  ctx.drawImage(art,left,top);
   // trụ đèn đá hai bên đầu đường
   for(const [x,y] of [[2808,stairTop-4],[2882,stairTop-4]]) {
     ellipse(ctx,'#1e18284a',x+2,y+3,7,3);

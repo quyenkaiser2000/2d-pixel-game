@@ -1,0 +1,28 @@
+# Đổi "app" thành tên bạn chọn khi chạy "fly launch" (tên phải duy nhất trên Fly.io).
+app = "luyen-kiem"
+primary_region = "sin"   # Singapore, gần Việt Nam nhất
+
+[build]
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8080"
+  GAME_DB_FILE = "/data/game.sqlite"
+  GAME_DATA_FILE = "/data/accounts.json"
+
+# Ổ đĩa giữ database SQLite khi máy khởi động lại / deploy lại
+[mounts]
+  source = "game_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"   # không ai chơi thì tạm dừng để tiết kiệm credit
+  auto_start_machines = true    # có người vào là tự bật lại (chờ vài giây)
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

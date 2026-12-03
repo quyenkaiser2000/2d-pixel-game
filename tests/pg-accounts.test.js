@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readdir, readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {test} from 'node:test';
 import {createAccountApi} from '../scripts/accounts.mjs';
@@ -13,7 +13,9 @@ try { ({PGlite} = await import('@electric-sql/pglite')); } catch {}
 test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:!PGlite && 'pglite chưa cài'}, async t => {
   const pg = new PGlite();
   await pg.exec('create role anon; create role authenticated;');
-  await pg.exec(await readFile(new URL('../supabase/migrations/20261203060000_game_schema.sql', import.meta.url), 'utf8'));
+  const migrations = new URL('../supabase/migrations/', import.meta.url);
+  const files = (await readdir(migrations)).filter(file => file.endsWith('.sql')).sort();
+  for (const file of files) await pg.exec(await readFile(new URL(file, migrations), 'utf8'));
   let chain = Promise.resolve();
   const adapter = {
     query:async (text, params) => (await pg.query(text, params)).rows,
@@ -56,5 +58,21 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);
   assert.deepEqual([...getJourneyState(player).herbs], ['thanh-diep']);
+  assert.deepEqual(account.progress.spiritRoots, {awakened:false, rootIds:[]});
+
+  const loginToken = login.headers.get('set-cookie').split(';')[0];
+  const roots = {awakened:true, rootIds:['hoa', 'kim']};
+  const storeRoots = async (revision, update) => (await call('progress', {
+    method:'PUT', token:loginToken, body:{revision, progress:{...progress, ...update}}
+  })).status;
+  assert.equal(await storeRoots(1, {spiritRoots:{awakened:true, rootIds:['hoa', 'kim', 'hoa', 'unknown']}}), 200);
+  assert.equal(await storeRoots(2, {spiritRoots:{awakened:true, rootIds:['thuy']}}), 200);
+  assert.equal(await storeRoots(3, {}), 200);
+  const resumed = await call('account', {token:loginToken});
+  assert.equal(resumed.status, 200);
+  const {account:resumedAccount} = await resumed.json();
+  assert.equal(resumedAccount.revision, 4);
+  assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
+  assert.deepEqual(restorePlayer(resumedAccount.progress).player.spiritRoots, roots);
   assert.equal((await call('login', {method:'POST', body:{...credentials, password:'wrong-password'}})).status, 401);
 });

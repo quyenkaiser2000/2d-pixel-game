@@ -48,6 +48,13 @@ const schema = `
     PRIMARY KEY (account_id, skill),
     UNIQUE (account_id, slot)
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS spirit_roots (
+    account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
+    root_id TEXT NOT NULL,
+    ord INTEGER NOT NULL CHECK (ord > 0),
+    PRIMARY KEY (account_id, root_id),
+    UNIQUE (account_id, ord)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS quest_progress (
     account_id INTEGER NOT NULL REFERENCES characters(account_id) ON DELETE CASCADE,
     map TEXT NOT NULL,
@@ -119,6 +126,7 @@ export async function openAccountStore(file, legacyFile) {
     const materialsFor = db.prepare('SELECT material, quantity FROM inventory WHERE account_id = ? ORDER BY material');
     const equipmentFor = db.prepare('SELECT item, enhancement, slot FROM equipment WHERE account_id = ? ORDER BY rowid');
     const skillsFor = db.prepare('SELECT skill, slot FROM skills WHERE account_id = ? ORDER BY rowid');
+    const rootsFor = db.prepare('SELECT root_id FROM spirit_roots WHERE account_id = ? ORDER BY ord');
     const questsFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? ORDER BY rowid');
     const insertCharacter = db.prepare(`INSERT INTO characters VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id) DO UPDATE SET revision=excluded.revision, tier=excluded.tier,
@@ -129,6 +137,7 @@ export async function openAccountStore(file, legacyFile) {
     const insertMaterial = db.prepare('INSERT INTO inventory VALUES (?, ?, ?)');
     const insertEquipment = db.prepare('INSERT INTO equipment VALUES (?, ?, ?, ?)');
     const insertSkill = db.prepare('INSERT INTO skills VALUES (?, ?, ?)');
+    const insertRoot = db.prepare('INSERT INTO spirit_roots (account_id, root_id, ord) VALUES (?, ?, ?)');
     const insertQuest = db.prepare('INSERT INTO quest_progress VALUES (?, ?, ?)');
 
     function transaction(update, readOnly = false) {
@@ -146,7 +155,7 @@ export async function openAccountStore(file, legacyFile) {
     function writeProgress(id, revision, incoming) {
       const {player, location} = restorePlayer(incoming);
       const progress = snapshotPlayer(player, location);
-      const {tier, cultivation, currency, equipment, skills, journeys} = progress;
+      const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
         cultivation.breakthroughPills, currency.linhThach, location?.map ?? null, location?.x ?? null, location?.y ?? null);
       for (const clear of clearProgress) clear.run(id);
@@ -160,6 +169,11 @@ export async function openAccountStore(file, legacyFile) {
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
       for (const [map, objective] of questRows(journeys)) insertQuest.run(id, map, objective);
+      if (spiritRoots.awakened && !rootsFor.get(id)) {
+        for (const [index, rootId] of spiritRoots.rootIds.entries()) {
+          insertRoot.run(id, rootId, index + 1);
+        }
+      }
     }
 
     function publicAccount({id, username}) {
@@ -168,6 +182,7 @@ export async function openAccountStore(file, legacyFile) {
         if (!character) return {username, revision:0, progress:null};
         const items = equipmentFor.all(id);
         const skills = skillsFor.all(id);
+        const roots = rootsFor.all(id);
         const slots = Array(8).fill(null);
         for (const {skill, slot} of skills) {
           if (slot !== null) slots[slot - 1] = skill;
@@ -183,6 +198,7 @@ export async function openAccountStore(file, legacyFile) {
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
           skills:{learned:skills.map(({skill}) => skill), slots},
+          spiritRoots:{awakened:roots.length > 0, rootIds:roots.map(({root_id}) => root_id)},
           journeys:readQuests(questsFor.all(id)),
           location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
         };

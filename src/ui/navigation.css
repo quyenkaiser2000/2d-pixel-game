@@ -1,6 +1,7 @@
 .game-shell {
   --minimap-size: clamp(82px, 10.7cqw, 174px);
-  --shortcut-size: clamp(49px, 5.1cqw, 77px);
+  --shortcut-gap: clamp(3px, .42cqw, 7px);
+  --shortcut-size: min(clamp(49px, 5.1cqw, 77px), calc((100cqw - 2 * var(--inset) - 6 * var(--shortcut-gap)) / 7));
   --shortcut-height: max(44px, calc(var(--shortcut-size) - 3px));
   --nav-rim: #ad8956;
   --nav-fill: linear-gradient(#29433f, #182e36 60%, #13262f);
@@ -106,7 +107,7 @@
   bottom: calc(var(--inset) + 30px);
   display: flex;
   align-items: center;
-  gap: clamp(3px, .42cqw, 7px);
+  gap: var(--shortcut-gap);
 }
 
 .hud-shortcuts > button {
@@ -154,6 +155,9 @@
 }
 [data-hud-page="skills"] .hud-shortcut-icon, #feature-icon[data-hud-page="skills"] {
   background: url("../../assets/ui/hud-icons.png") 0 0 / 400% 300% no-repeat;
+}
+[data-hud-page="spirit-roots"] .hud-shortcut-icon, #feature-icon[data-hud-page="spirit-roots"] {
+  background: url("../../assets/ui/spirit-roots-shortcut.png") center / 100% 100% no-repeat;
 }
 
 .hud-dialog {
@@ -281,8 +285,17 @@
   .hud-center { top: calc(var(--inset) + var(--minimap-size) + 28px) }
 }
 
-@media (max-width: 365px) {
-  .game-shell { --shortcut-size: clamp(41px, calc((100vw - 36px) / 6), 49px) }
+@media (max-width: 380px) {
+  .hud-shortcuts > button { font-size: clamp(9px, 2.63cqw, 10px) }
+}
+
+@media (max-width: 350px) {
+  .game-shell { --shortcut-height: 52px }
+  .hud-shortcuts > button {
+    grid-template-rows: 22px minmax(0, 1fr);
+    text-align: center;
+    white-space: normal;
+  }
 }
 
 @media (pointer: coarse) {
@@ -306,7 +319,7 @@
   .hud-shortcuts { top: calc(var(--input-top) + var(--shortcut-offset)); bottom: auto }
 }
 
-@media (pointer: coarse) and (orientation: portrait) and (max-width: 365px) {
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 520px) {
   .game-shell { --shortcut-offset: 82px }
 }
 

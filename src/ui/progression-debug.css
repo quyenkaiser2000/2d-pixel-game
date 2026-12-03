@@ -87,7 +87,7 @@
   margin-top: 8px;
 }
 
-.debug-grant-equipment, .debug-forge {
+.debug-grant-equipment, .debug-forge, .debug-spirit-roots {
   display: grid;
   gap: 6px;
   margin-top: 10px;
@@ -96,11 +96,11 @@
   color: var(--muted);
 }
 
-.debug-forge h3, .debug-forge p {
+:is(.debug-forge, .debug-spirit-roots) :is(h3, p) {
   margin: 0;
 }
 
-.debug-forge h3 {
+:is(.debug-forge, .debug-spirit-roots) h3 {
   color: var(--gold);
   font: 700 1rem Georgia, serif;
 }
@@ -115,8 +115,20 @@
   font-weight: 700;
 }
 
-#debug-forge-roll-hint {
+#debug-forge-roll-hint, #debug-spirit-root-hint {
   font-size: .86em;
+}
+
+#debug-spirit-root-status {
+  display: grid;
+  gap: 2px;
+  padding: 5px 8px;
+  border-inline-start: 2px solid var(--nav-rim);
+  background: #152b35;
+}
+
+#debug-spirit-root-status span, #debug-spirit-root-feedback {
+  color: var(--jade);
 }
 
 .debug-pill-row p {

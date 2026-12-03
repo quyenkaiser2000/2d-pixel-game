@@ -1,14 +1,18 @@
 import { cultivationTiers } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
+import { awakenSpiritRoots, createSpiritRootProfile } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
 
 export const startingTier = cultivationTiers[0];
 export const startingCharacter = Object.freeze({id:'thanh-van', name:'Thanh Vân', classId:'kiem-tu', cultivationPath:'Kiếm tu'});
 
-export function createPlayer(tier = startingTier, {character = startingCharacter, savedSkills} = {}) {
+export function createPlayer(tier = startingTier, {
+  character = startingCharacter, savedSkills, savedSpiritRoots, onSpiritRootsAwakened
+} = {}) {
   const equipment = createEquipment();
   const skillBook = createSkillBook(getSkillCatalog(character.classId), savedSkills);
+  let spiritRoots = createSpiritRootProfile(savedSpiritRoots);
   const player = {
     ...character,
     tier,
@@ -16,10 +20,21 @@ export function createPlayer(tier = startingTier, {character = startingCharacter
     cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
+    get spiritRoots() { return spiritRoots; },
     equipment
   };
-  // Keep the callable book off the serializable character profile.
-  Object.defineProperty(player, 'skillBook', {value:skillBook});
+  // Keep runtime actions off the serializable character profile.
+  Object.defineProperties(player, {
+    skillBook: {value:skillBook},
+    awakenSpiritRoots: {value(roll) {
+      const awakened = awakenSpiritRoots(spiritRoots, roll);
+      if (awakened !== spiritRoots) {
+        spiritRoots = awakened;
+        onSpiritRootsAwakened?.(spiritRoots);
+      }
+      return spiritRoots;
+    }}
+  });
   return player;
 }
 

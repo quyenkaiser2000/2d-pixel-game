@@ -233,6 +233,170 @@ def navigation_hud(page):
         expect(dialog).to_be_hidden()
 
 
+def spirit_roots_hud(page, url, touch=False):
+    page.goto(url + ('?debug=1' if touch else '') + '#khe-truc')
+    ready(page, 'khe-truc')
+
+    def activate(locator):
+        locator.tap() if touch else locator.click()
+
+    feature = page.locator('#feature-dialog')
+    admin = page.locator('#progression-debug-dialog')
+    roots = feature.locator('[data-spirit-roots-panel]')
+    choices = roots.locator('[data-spirit-root-option]:visible')
+    owned = roots.locator('[data-spirit-root-option][data-owned="true"]:visible')
+    badge = roots.locator('[data-spirit-roots-testing]')
+    shortcuts = page.locator('#hud-shortcuts')
+    shortcut = shortcuts.get_by_role('button', name='Linh căn', exact=True)
+    expect(shortcut).to_have_attribute('data-hud-page', 'spirit-roots')
+    expect(shortcuts.locator('button')).to_have_count(7)
+    cultivation = shortcuts.locator('[data-hud-page="cultivation"]')
+    close = feature.locator('.hud-dialog-close')
+    select_root = admin.locator('#debug-spirit-root')
+
+    if touch:
+        viewport = page.viewport_size
+        try:
+            page.set_viewport_size({'width': 320, 'height': viewport['height']})
+            assert shortcuts.evaluate("""nav => {
+              const bounds = [...nav.querySelectorAll('button')].map(button => button.getBoundingClientRect());
+              return bounds.every((box, index) =>
+                box.left >= 0 && box.right <= window.innerWidth && box.width > 0 &&
+                Math.abs(box.top - bounds[0].top) <= 1 &&
+                (!index || box.left >= bounds[index - 1].right - 1));
+            }"""), 'Bảy nút HUD vừa một hàng ở 320 px'
+        finally:
+            page.set_viewport_size(viewport)
+
+    def open_admin():
+        if feature.is_visible():
+            activate(close)
+        if touch:
+            activate(page.locator('#progression-debug-button'))
+        else:
+            expect(page.locator('#progression-debug-button')).to_be_hidden()
+            activate(cultivation)
+            expect(feature.locator('#feature-heading')).to_have_text('Tu vi')
+            expect(feature.locator('[data-hud-panel="cultivation"] [data-spirit-roots-panel]')).to_have_count(0)
+            expect(roots).to_be_hidden()
+            activate(feature.locator('#open-progression-admin'))
+        expect(admin).to_be_visible()
+
+    activate(shortcut)
+    expect(feature.locator('#feature-heading')).to_have_text('Linh căn')
+    expect(roots).to_be_visible()
+    expect(feature.locator('#open-progression-admin')).to_be_hidden()
+    for icon in (shortcut.locator('.hud-shortcut-icon'), feature.locator('#feature-icon')):
+        assert icon.evaluate(r"""async element => {
+          const source = getComputedStyle(element).backgroundImage.match(/url\("([^"]+spirit-roots-shortcut\.png)"\)/)?.[1];
+          if (!source) return false;
+          const image = new Image();
+          image.src = source;
+          await image.decode();
+          return image.naturalWidth > 0;
+        }"""), 'Icon Linh căn tải được'
+    expect(roots).to_have_attribute('data-awakened', 'false')
+    expect(badge).to_be_hidden()
+    expect(choices).to_have_count(5)
+    expect(owned).to_have_count(0)
+    stage = roots.locator('.spirit-roots-stage')
+    expect(stage).to_be_visible()
+    assert stage.evaluate(r"""async element => {
+      const source = [null, '::before', '::after']
+        .map(pseudo => getComputedStyle(element, pseudo).backgroundImage)
+        .join(' ')
+        .match(/url\("([^"]+spirit-roots-sanctum\.webp)"\)/)?.[1];
+      if (!source) return false;
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      return image.naturalWidth > 0;
+    }"""), 'Ảnh điện Ngũ hành tải được'
+
+    dormant_fire = roots.locator('[data-spirit-root-option="hoa"][data-owned="false"]')
+    expect(dormant_fire).to_be_enabled()
+    activate(dormant_fire)
+    expect(dormant_fire).to_have_attribute('aria-pressed', 'true')
+    expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Hỏa')
+    expect(roots.locator('[data-spirit-root-talent-description]')).to_be_visible()
+    expect(roots.locator('[data-spirit-root-skill-description]')).to_be_visible()
+    expect(roots).to_have_attribute('data-awakened', 'false')
+    expect(owned).to_have_count(0)
+    open_admin()
+    for root_id in ['kim', 'thuy']:
+        select_root.select_option(root_id)
+        activate(admin.locator('#debug-add-spirit-root'))
+    expect(admin.locator('#debug-spirit-root-status')).to_contain_text('Kim')
+    expect(admin.locator('#debug-spirit-root-status')).to_contain_text('Thủy')
+    expect(admin.locator('#debug-add-spirit-root')).to_be_disabled()
+    activate(admin.locator('#debug-close'))
+    activate(shortcut)
+    expect(roots).to_have_attribute('data-awakened', 'true')
+    expect(badge).to_be_visible()
+    expect(owned).to_have_count(2)
+    activate(roots.locator('[data-spirit-root-option="kim"]'))
+    expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Kim')
+    kim_talent = roots.locator('[data-spirit-root-talent]').inner_text()
+    kim_skill = roots.locator('[data-spirit-root-skill]').inner_text()
+    activate(roots.locator('[data-spirit-root-option="thuy"]'))
+    expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Thủy')
+    expect(roots.locator('[data-spirit-root-talent]')).not_to_have_text(kim_talent)
+    expect(roots.locator('[data-spirit-root-skill]')).not_to_have_text(kim_skill)
+    expect(roots.locator('[data-spirit-root-talent-description]')).to_be_visible()
+    expect(roots.locator('[data-spirit-root-skill-description]')).to_be_visible()
+    assert feature.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
+    open_admin()
+    activate(admin.locator('#debug-remove-spirit-root'))
+    expect(admin.locator('#debug-spirit-root-status')).not_to_contain_text('Thủy')
+    admin.locator('#debug-roll-spirit-roots').evaluate('button => {'
+        'const random = Math.random; Math.random = () => .99999;'
+        'try { button.click(); } finally { Math.random = random; } }')
+    activate(admin.locator('#debug-close'))
+    activate(shortcut)
+    expect(owned).to_have_count(5)
+    activate(close)
+    activate(page.locator('#minimap-button'))
+    activate(page.locator('[data-map="rung-tuyet"]'))
+    ready(page, 'rung-tuyet')
+    activate(shortcut)
+    expect(owned).to_have_count(5)
+    expect(badge).to_be_visible()
+    open_admin()
+    activate(admin.locator('#debug-reset-spirit-roots'))
+    expect(admin.locator('#debug-reset-spirit-roots')).to_be_disabled()
+    activate(admin.locator('#debug-close'))
+    activate(shortcut)
+    expect(roots).to_have_attribute('data-awakened', 'false')
+    expect(badge).to_be_hidden()
+    expect(choices).to_have_count(5)
+    expect(owned).to_have_count(0)
+
+    if not touch:
+        key = 'luyen-kiem:spirit-roots:v1:thanh-van'
+        assert page.evaluate('key => localStorage.getItem(key)', key) is None
+        page.evaluate('key => localStorage.setItem(key, JSON.stringify({awakened:true, rootIds:["hoa","tho"]}))', key)
+        try:
+            page.reload()
+            ready(page, 'rung-tuyet')
+            activate(shortcut)
+            expect(roots).to_have_attribute('data-awakened', 'true')
+            for root_id in ('hoa', 'tho'):
+                expect(roots.locator(f'[data-spirit-root-option="{root_id}"][data-owned="true"]')).to_be_visible()
+            expect(badge).to_be_hidden()
+            open_admin()
+            select_root.select_option('kim')
+            activate(admin.locator('#debug-add-spirit-root'))
+            saved = page.evaluate('key => JSON.parse(localStorage.getItem(key))', key)
+            assert saved == {'awakened': True, 'rootIds': ['hoa', 'tho']}
+            page.reload()
+            ready(page, 'rung-tuyet')
+            activate(shortcut)
+            expect(owned).to_have_count(2)
+            expect(badge).to_be_hidden()
+        finally:
+            page.evaluate('key => localStorage.removeItem(key)', key)
+
+
 def skills_hud(page, url, touch=False):
     page.goto(url + '#khe-truc')
     ready(page, 'khe-truc')
@@ -1391,8 +1555,10 @@ def snow_encounter(page, url):
 
     choose_map(page, 'khe-truc')
     ready(page, 'khe-truc')
+    expect(page.locator('#target-button')).to_be_visible()
+    page.keyboard.press('KeyQ')
     expect(page.locator('#encounter')).to_be_hidden()
-    expect(page.locator('#target-button')).to_be_hidden()
+    expect(page.locator('#target-button')).to_have_attribute('aria-pressed', 'false')
     choose_map(page, 'rung-tuyet')
     ready(page, 'rung-tuyet')
     expect(page.locator('#encounter-status')).to_contain_text('Qua cầu')
@@ -1895,6 +2061,7 @@ def main():
                 cultivation_hud(desktop_page)
                 navigation_hud(desktop_page)
                 cultivation_admin(desktop_page)
+                spirit_roots_hud(desktop_page, url)
                 skills_hud(desktop_page, url)
                 desktop(desktop_page, url)
                 snow_encounter(desktop_page, url)
@@ -1912,6 +2079,7 @@ def main():
                 equipment_hud(desktop_page, url)
                 progression_hud(desktop_page, url)
                 touch(touch_page, url)
+                spirit_roots_hud(touch_page, url, touch=True)
                 skills_hud(touch_page, url, touch=True)
                 touch_equipment_hud(touch_page, url)
                 enhancement_hud(touch_page, url, touch=True)

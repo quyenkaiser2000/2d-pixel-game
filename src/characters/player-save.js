@@ -17,6 +17,7 @@ export function snapshotPlayer(player, location) {
     cultivation: player.cultivation,
     currency: player.currency,
     skills: player.skillProgress,
+    spiritRoots: player.spiritRoots,
     equipment: player.equipment,
     journeys: JSON.parse(JSON.stringify(player.journeys ?? {}, (_, value) =>
       value instanceof Set ? [...value] : value)),
@@ -24,9 +25,13 @@ export function snapshotPlayer(player, location) {
   };
 }
 
-export function restorePlayer(save, legacySkills) {
+export function restorePlayer(save, legacySkills, {onSpiritRootsAwakened} = {}) {
   const tier = cultivationTiers.find(tier => tier.id === save?.tier);
-  const player = createPlayer(tier, {savedSkills:save?.skills ?? legacySkills});
+  const player = createPlayer(tier, {
+    savedSkills:save?.skills ?? legacySkills,
+    savedSpiritRoots:save?.spiritRoots,
+    onSpiritRootsAwakened
+  });
   const {equipment, cultivation, currency} = player;
   const savedEquipment = save?.equipment;
   equipment.inventory = Array.isArray(savedEquipment?.inventory)

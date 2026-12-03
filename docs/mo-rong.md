@@ -29,6 +29,12 @@ Map có trận đánh riêng có thể export thêm `createSession(ctx, atlases,
 - **Đòn hoặc vũ khí mới.** Khai báo ID và dữ liệu đòn trong module kỹ năng riêng. Khi thay số đòn trong combo hiện tại, cập nhật hàng sprite tương ứng và cách vẽ vệt chém trong `characters/render-swordsman.js`. Cập nhật luôn mốc thời gian, hiệu ứng theo đòn và các bài kiểm tra.
 - **Tính năng ngoài chiến đấu.** Đặt trạng thái và quy tắc vào module riêng, ví dụ `inventory/` hoặc `quests/`, và khởi tạo từ `engine/game.js` khi tích hợp. Dùng ID của map, NPC và chiêu khi cần lưu tiến trình.
 
+## Gắn thức tỉnh Linh căn vào nhiệm vụ
+
+Khi nhiệm vụ xác nhận thức tỉnh, gọi `player.awakenSpiritRoots()` để gieo và lưu kết quả theo ID nhân vật. Các lần gọi tiếp theo lấy kết quả đã lưu. [Danh mục và tỷ lệ Linh căn](../src/characters/spirit-roots.js)
+
+Bảng Linh căn dùng hồ sơ để hiện thiên phú và kỹ năng của từng hệ. Các mục này đang ở dạng xem trước. Bảng admin trong Tu vi cho thêm, bỏ hoặc gieo lại trên hồ sơ thử của phiên chạy. Nút hoàn tác đưa bảng Linh căn về hồ sơ nhân vật đã lưu.
+
 ## Cân bằng chỉ số chiến đấu
 
 Bảng gốc trong [cultivation-tiers.js](../src/characters/cultivation-tiers.js) bắt đầu ở **100 Máu, 60 Chân khí, 100 Thể lực, 10 Tấn công và 3 Phòng ngự**. Chỉ số tăng dần trong từng kỳ. Khi sang Trung kỳ, Hậu kỳ, Viên Mãn hoặc Trúc Cơ, chiến lực gốc tăng khoảng 1,8 đến 2 lần so với mốc ngay trước đó.

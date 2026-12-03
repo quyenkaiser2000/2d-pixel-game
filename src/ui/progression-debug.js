@@ -1,11 +1,12 @@
 import { equipmentItems, refinementMaterialId } from '../characters/equipment.js';
+import { spiritRoots } from '../characters/spirit-roots.js';
 import { calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { displayedStamina, formatMeterValue, formatNumber } from './hud.js';
 
 export function bindProgressionDebug({
   adminButton, tiers, openDialog, getHero, getCombatPower, selectTier, setProgress, grantPill, grantMaterials, grantEquipment,
   attemptAdvance, refill, forgeBoosters, grantForgeBooster, grantRefinementMaterial, grantEnhancementMaterials,
-  setForgeTestRoll, getForgeTestRoll
+  setForgeTestRoll, getForgeTestRoll, getSpiritRootView, changeSpiritRoots
 }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'progression-debug-dialog';
@@ -46,6 +47,20 @@ export function bindProgressionDebug({
       <p>Trúc Cơ Đan thử nghiệm <output id="debug-pill-count"></output></p>
       <button id="debug-grant-pill" type="button">Thêm 1 viên</button>
     </div>
+    <section class="debug-spirit-roots" aria-labelledby="debug-spirit-root-heading">
+      <h3 id="debug-spirit-root-heading">Thử Linh căn</h3>
+      <p id="debug-spirit-root-status"><strong></strong> <span></span></p>
+      <label for="debug-spirit-root">Linh căn</label>
+      <select id="debug-spirit-root" aria-describedby="debug-spirit-root-hint"></select>
+      <div class="debug-actions">
+        <button id="debug-add-spirit-root" type="button">Thêm linh căn</button>
+        <button id="debug-remove-spirit-root" type="button">Gỡ linh căn</button>
+        <button id="debug-roll-spirit-roots" type="button">Quay thử ngẫu nhiên</button>
+        <button id="debug-reset-spirit-roots" type="button">Về linh căn thật</button>
+      </div>
+      <p id="debug-spirit-root-hint">Kết quả thử chỉ có hiệu lực trong phiên này.</p>
+      <p id="debug-spirit-root-feedback" role="status"></p>
+    </section>
     <div class="debug-pill-row">
       <p>Nguyên liệu chế tạo thử nghiệm</p>
       <button id="debug-grant-materials" type="button">Thêm nguyên liệu</button>
@@ -86,6 +101,13 @@ export function bindProgressionDebug({
   const tierInput = dialog.querySelector('#debug-tier');
   const progressInput = dialog.querySelector('#debug-progress');
   const pillCount = dialog.querySelector('#debug-pill-count');
+  const rootInput = dialog.querySelector('#debug-spirit-root');
+  const rootStatus = dialog.querySelector('#debug-spirit-root-status');
+  const rootFeedback = dialog.querySelector('#debug-spirit-root-feedback');
+  const addRoot = dialog.querySelector('#debug-add-spirit-root');
+  const removeRoot = dialog.querySelector('#debug-remove-spirit-root');
+  const rollRoots = dialog.querySelector('#debug-roll-spirit-roots');
+  const resetRoots = dialog.querySelector('#debug-reset-spirit-roots');
   const forgeBoosterInput = dialog.querySelector('#debug-forge-booster');
   const forgeBoosterCount = dialog.querySelector('#debug-forge-booster-count');
   const refinementCount = dialog.querySelector('#debug-refinement-count');
@@ -96,12 +118,26 @@ export function bindProgressionDebug({
   const feedback = dialog.querySelector('#debug-feedback');
   const statElements = [...dialog.querySelectorAll('[data-stat]')];
   for (const tier of tiers) tierInput.add(new Option(tier.label, tier.id));
+  for (const {id, name} of spiritRoots) rootInput.add(new Option(name, id));
   for (const item of equipmentItems) equipmentInput.add(new Option(`${item.name} · ${item.qualityLabel}`, item.id));
   for (const {id, label, bonus} of forgeBoosters) forgeBoosterInput.add(new Option(`${label} (+${bonus} điểm %)`, id));
 
   function renderForgeBooster(hero = getHero()) {
     if (!hero) return;
     forgeBoosterCount.value = formatNumber(hero.player.equipment.materials[forgeBoosterInput.value] ?? 0);
+  }
+
+  function renderSpiritRoots(hero = getHero()) {
+    if (!hero) return;
+    const {profile, testing} = getSpiritRootView(hero.player);
+    const {rootIds} = profile;
+    const names = spiritRoots.filter(({id}) => rootIds.includes(id)).map(({name}) => name);
+    const selected = rootIds.includes(rootInput.value);
+    rootStatus.querySelector('strong').textContent = testing ? 'Linh căn thử nghiệm' : 'Linh căn thật';
+    rootStatus.querySelector('span').textContent = profile.awakened ? names.join(' · ') : 'Chưa thức tỉnh';
+    addRoot.disabled = selected;
+    removeRoot.disabled = !selected;
+    resetRoots.disabled = !testing;
   }
 
   function render(hero) {
@@ -123,6 +159,7 @@ export function bindProgressionDebug({
     tierInput.value = tier.id;
     progressInput.value = Math.round(cultivation.progress * 1000) / 10;
     pillCount.value = cultivation.breakthroughPills;
+    renderSpiritRoots(hero);
     renderForgeBooster(hero);
     refinementCount.value = formatNumber(hero.player.equipment.materials[refinementMaterialId] ?? 0);
     forgeRoll.value = getForgeTestRoll();
@@ -144,6 +181,7 @@ export function bindProgressionDebug({
     if (!hero) return;
     render(hero);
     feedback.textContent = '';
+    rootFeedback.textContent = '';
     openDialog(dialog);
   }
 
@@ -172,6 +210,16 @@ export function bindProgressionDebug({
     pillCount.value = getHero().player.cultivation.breakthroughPills;
     feedback.textContent = 'Đã thêm một Trúc Cơ Đan thử nghiệm.';
   });
+  rootInput.addEventListener('change', () => renderSpiritRoots());
+  function testSpiritRoots(action, message) {
+    if (!changeSpiritRoots(action, rootInput.value)) return;
+    renderSpiritRoots();
+    rootFeedback.textContent = message;
+  }
+  addRoot.addEventListener('click', () => testSpiritRoots('add', `Đã thêm linh căn ${rootInput.selectedOptions[0].text}.`));
+  removeRoot.addEventListener('click', () => testSpiritRoots('remove', `Đã gỡ linh căn ${rootInput.selectedOptions[0].text}.`));
+  rollRoots.addEventListener('click', () => testSpiritRoots('roll', 'Đã quay linh căn thử nghiệm.'));
+  resetRoots.addEventListener('click', () => testSpiritRoots('reset', 'Đã trở về linh căn thật.'));
   dialog.querySelector('#debug-grant-materials').addEventListener('click', () => {
     grantMaterials();
     feedback.textContent = 'Đã thêm 30 đơn vị mỗi loại nguyên liệu chế tạo thử nghiệm.';

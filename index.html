@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="./src/ui/game.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
+  <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
   <link rel="stylesheet" href="./src/ui/forge-panel.css">
   <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
@@ -178,6 +179,9 @@
     <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
     </button>
+    <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
+    </button>
   </nav>
   <button id="interact" type="button" aria-keyshortcuts="E" hidden>
     <span class="hud-icon icon-talk" aria-hidden="true"></span>
@@ -263,6 +267,7 @@
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
+    <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <h2 id="account-title">Tài khoản Luyện Kiếm</h2>

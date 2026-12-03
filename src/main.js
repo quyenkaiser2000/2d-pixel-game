@@ -15,6 +15,7 @@ import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBooster
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
+import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
@@ -58,26 +59,32 @@ const minimap = createMinimap(document.querySelector('#minimap-view'), mapOvervi
 const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
 let mapRouteRequest;
 let forgeTestRoll = 'natural';
+const spiritRootTests = new WeakMap();
 
-function skillSaveKey(character) {
-  return `luyen-kiem:skills:v1:${character.id}`;
+function playerDataKey(section, character) {
+  return `luyen-kiem:${section}:v1:${character.id}`;
 }
 
-function readSkills(character) {
+function readPlayerData(section, character) {
   try {
-    return JSON.parse(localStorage.getItem(skillSaveKey(character)));
+    return JSON.parse(localStorage.getItem(playerDataKey(section, character)));
   } catch {
     return null;
   }
 }
 
-function saveSkills(player) {
+function savePlayerData(section, character, data) {
   if (onlineAccount) return;
   try {
-    localStorage.setItem(skillSaveKey(player), JSON.stringify(player.skillProgress));
+    localStorage.setItem(playerDataKey(section, character), JSON.stringify(data));
   } catch {
-    // Keep the live book usable if an embedded preview blocks storage.
+    // Keep the live profile usable if an embedded preview blocks storage.
   }
+}
+
+function getSpiritRootView(player) {
+  const test = spiritRootTests.get(player);
+  return {profile:test ?? player.spiritRoots, testing:Boolean(test)};
 }
 
 function rollForge() {
@@ -114,16 +121,17 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   assignSkill(slot, skillId) {
     if (!player.skillBook.assign(slot, skillId)) return false;
-    saveSkills(player);
+    savePlayerData('skills', player, player.skillProgress);
     showSkillHotbar(liveHero);
     return true;
   },
   learnSkill(skillId) {
     if (!player.skillBook.learn(skillId, player.tier)) return false;
-    saveSkills(player);
+    savePlayerData('skills', player, player.skillProgress);
     showSkillHotbar(liveHero);
     return true;
-  }
+  },
+  getSpiritRootView
 });
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
@@ -295,6 +303,24 @@ progressionDebugDialog = bindProgressionDebug({
   },
   getHero: () => game && !pendingMap ? liveHero : undefined,
   getCombatPower: calculateCombatPower,
+  getSpiritRootView,
+  changeSpiritRoots(action, id) {
+    const activePlayer = game && !pendingMap && liveHero?.player;
+    if (!activePlayer) return false;
+    if (action === 'reset') return spiritRootTests.delete(activePlayer);
+    if (action === 'roll') {
+      spiritRootTests.set(activePlayer, rollSpiritRoots());
+      return true;
+    }
+    if (!getSpiritRoot(id)) return false;
+    const {rootIds} = getSpiritRootView(activePlayer).profile;
+    let updated;
+    if (action === 'add' && !rootIds.includes(id)) updated = [...rootIds, id];
+    if (action === 'remove' && rootIds.includes(id)) updated = rootIds.filter(rootId => rootId !== id);
+    if (!updated) return false;
+    spiritRootTests.set(activePlayer, createSpiritRootProfile({awakened:true, rootIds:updated}));
+    return true;
+  },
   selectTier(id) {
     const tier = cultivationTiers.find(tier => tier.id === id);
     if (!tier || !applyPlayerTier(liveHero, tier)) return false;
@@ -613,10 +639,17 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 }, openDialog);
 saveProgressNow = accounts.saveNow;
 accounts.init().then(({account, offline}) => {
-  if (offline) player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
-  else if (account) {
+  if (offline) {
+    player = createPlayer(undefined, {
+      savedSkills:readPlayerData('skills', startingCharacter),
+      savedSpiritRoots:readPlayerData('spirit-roots', startingCharacter),
+      onSpiritRootsAwakened:profile => savePlayerData('spirit-roots', startingCharacter, profile)
+    });
+  } else if (account) {
     onlineAccount = account;
-    const restored = restorePlayer(account.progress);
+    const restored = restorePlayer(account.progress, undefined, {
+      onSpiritRootsAwakened:() => { void saveProgressNow(); }
+    });
     player = restored.player;
     initialPosition = restored.location;
   }

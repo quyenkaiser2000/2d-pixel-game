@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { restorePlayer, snapshotPlayer } from '../src/characters/player-save.js';
+
+test('Tiến độ tài khoản giữ linh căn qua lưu và nạp lại', () => {
+  const legacySave = {tier:'luyen-khi-1', location:{map:'tong-mon', x:120, y:320}};
+  const updates = [];
+  const options = {onSpiritRootsAwakened:profile => updates.push(profile)};
+  const {player, location} = restorePlayer(legacySave, undefined, options);
+  const unawakened = {awakened:false, rootIds:[]};
+  assert.deepEqual(player.spiritRoots, unawakened);
+  assert.deepEqual(location, legacySave.location);
+  assert.deepEqual(updates, []);
+  const blankSave = JSON.parse(JSON.stringify(snapshotPlayer(player, location)));
+  assert.deepEqual(restorePlayer(blankSave).player.spiritRoots, unawakened);
+
+  const values = [.93, 0, 0, .99].values();
+  const profile = player.awakenSpiritRoots(() => values.next().value);
+  assert.deepEqual(profile, {awakened:true, rootIds:['kim', 'moc', 'tho']});
+  assert.deepEqual(updates, [profile]);
+  assert.strictEqual(player.awakenSpiritRoots(() => assert.fail('Linh căn đã thức tỉnh')), profile);
+
+  const saved = JSON.parse(JSON.stringify(snapshotPlayer(player, location)));
+  assert.deepEqual(saved.spiritRoots, profile);
+  const restored = restorePlayer(saved, undefined, options);
+  assert.deepEqual(restored.location, location);
+  assert.deepEqual(restored.player.spiritRoots, profile);
+  assert.strictEqual(restored.player.awakenSpiritRoots(() => assert.fail('Linh căn đã có trong tài khoản')),
+    restored.player.spiritRoots);
+  assert.deepEqual(updates, [profile]);
+});

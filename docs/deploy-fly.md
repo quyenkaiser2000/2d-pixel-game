@@ -12,6 +12,8 @@ Thay `[YOUR-PASSWORD]` bằng mật khẩu database (nếu quên: Project Settin
 
 ## 2. Deploy lần đầu
 
+Áp dụng các [migration trong Supabase](../supabase/migrations/) theo thứ tự tên tệp trước khi chạy `fly deploy`.
+
 ```powershell
 iwr https://fly.io/install.ps1 -useb | iex      # cài flyctl, rồi mở lại PowerShell
 fly auth login
@@ -32,10 +34,7 @@ node scripts/migrate-to-supabase.mjs
 
 ## Các lần sau
 
-```powershell
-git pull
-fly deploy
-```
+Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước khi chạy `fly deploy`. Bản này thêm [migration Linh căn](../supabase/migrations/20261203070000_spirit_roots.sql). SQLite tạo bảng Linh căn khi khởi động server.
 
 ## Chi phí
 

@@ -4,10 +4,11 @@ import { bindEnhancementPanel } from './enhancement-panel.js';
 import { bindForgePanel } from './forge-panel.js';
 import { displayedStamina, formatMeterValue, formatNumber, setText } from './hud.js';
 import { bindSkillsPanel } from './skills-panel.js';
+import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
-  skills: 'Kỹ năng', cultivation: 'Tu vi'
+  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn'
 };
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
@@ -20,6 +21,7 @@ export function bindFeatureDialog(dialog, actions) {
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
+  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'));
 
   return function showFeature(page, hero, combatPower) {
     const {hp, qi, stamina, player} = hero;
@@ -47,6 +49,10 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'craft') showCraft(hero);
     if (page === 'enhancement') showEnhancement(hero);
     if (page === 'skills') showSkills(hero);
+    if (page === 'spirit-roots') {
+      const {profile, testing} = actions.getSpiritRootView(player);
+      showSpiritRoots(profile, {testing});
+    }
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);
   };

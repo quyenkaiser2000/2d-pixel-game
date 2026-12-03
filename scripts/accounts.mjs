@@ -1,6 +1,7 @@
 import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
+import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 
 const scrypt = promisify(deriveKey);
 const cookieName = 'luyen_kiem_session';
@@ -53,8 +54,11 @@ function sessionHash(req) {
   return token && /^[a-f0-9]{64}$/.test(token) ? hash(token) : null;
 }
 
-export async function createAccountApi(file, legacyFile) {
-  const store = await openAccountStore(file, legacyFile);
+export async function createAccountApi(file, legacyFile, {databaseUrl = process.env.DATABASE_URL, store: given} = {}) {
+  // Có DATABASE_URL (Supabase) thì lưu trên Postgres, không thì dùng SQLite cục bộ như cũ.
+  const store = given ?? (databaseUrl
+    ? openPostgresAccountStore(await connectPostgres(databaseUrl))
+    : await openAccountStore(file, legacyFile));
   const attempts = new Map();
   let activePasswordChecks = 0;
   function limitPasswords(req) {
@@ -77,7 +81,7 @@ export async function createAccountApi(file, legacyFile) {
       throw new RequestError(400, 'Tên đăng nhập cần 3–24 ký tự a–z, 0–9 hoặc _. Mật khẩu cần ít nhất 8 ký tự.');
     }
     limitPasswords(req);
-    const existing = store.lookup(username);
+    const existing = await store.lookup(username);
     const salt = existing?.salt ?? randomBytes(16).toString('hex');
     let key;
     activePasswordChecks++;
@@ -92,17 +96,17 @@ export async function createAccountApi(file, legacyFile) {
 
     const token = randomBytes(32).toString('hex');
     const registration = register ? {salt, passwordHash:key.toString('hex')} : undefined;
-    const account = store.openSession(username, registration, hash(token), Date.now() + sessionDuration * 1000);
+    const account = await store.openSession(username, registration, hash(token), Date.now() + sessionDuration * 1000);
     if (!account) throw new RequestError(409, 'Tên đăng nhập đã được dùng.');
-    return {account:store.publicAccount(account), token};
+    return {account:await store.publicAccount(account), token};
   }
 
   async function accountApi(req, res, path) {
     try {
       const digest = sessionHash(req);
       if (req.method === 'GET' && path === '/api/account') {
-        const account = store.authenticated(digest);
-        send(res, 200, {account:account ? store.publicAccount(account) : null});
+        const account = await store.authenticated(digest);
+        send(res, 200, {account:account ? await store.publicAccount(account) : null});
         return;
       }
       const site = req.headers['sec-fetch-site'];
@@ -116,17 +120,17 @@ export async function createAccountApi(file, legacyFile) {
       }
       if (req.method === 'POST' && path === '/api/logout') {
         await readJson(req);
-        if (digest) store.closeSession(digest);
+        if (digest) await store.closeSession(digest);
         res.setHeader('Set-Cookie', sessionCookie(req));
         send(res, 200, {});
         return;
       }
       if (req.method === 'PUT' && path === '/api/progress') {
-        if (!store.authenticated(digest)) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        if (!(await store.authenticated(digest))) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         const body = await readJson(req);
         if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
             Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
-        const {revision, status} = store.save(digest, body.revision, body.progress);
+        const {revision, status} = await store.save(digest, body.revision, body.progress);
         if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});

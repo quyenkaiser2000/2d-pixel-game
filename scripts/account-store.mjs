@@ -59,7 +59,7 @@ const schema = `
 
 const legacyMigration = 'import_accounts_json';
 
-function questRows(journeys) {
+export function questRows(journeys) {
   const rows = [];
   const sect = journeys['tong-mon'];
   if (sect) {
@@ -81,7 +81,7 @@ function questRows(journeys) {
   return rows;
 }
 
-function readQuests(rows) {
+export function readQuests(rows) {
   const journeys = {};
   for (const {map, objective} of rows) {
     if (map === 'tong-mon') {

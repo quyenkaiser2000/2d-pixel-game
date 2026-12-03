@@ -83,6 +83,7 @@
             <span class="hud-icon icon-lock" aria-hidden="true"></span>Đang khóa
           </span>
         </div>
+        <p id="hud-target-detail" hidden></p>
         <div class="hud-meter hud-enemy-health">
           <progress id="target-health" aria-label="Máu của mục tiêu"></progress>
           <span id="target-health-value" class="hud-meter-value" aria-hidden="true"></span>
@@ -102,6 +103,7 @@
       </button>
       <span id="minimap-title"></span>
       <button id="account-button" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
+      <button id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Cài đặt</button>
     </div>
   </div>
   <div id="death-screen" role="alert" hidden>
@@ -207,6 +209,23 @@
     <nav id="map-switcher" aria-label="Chọn khu vực">
       <div id="map-list"></div>
     </nav>
+  </dialog>
+  <dialog id="settings-dialog" class="hud-dialog" aria-labelledby="settings-title">
+    <header class="hud-dialog-heading">
+      <h2 id="settings-title">Cài đặt</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng cài đặt" autofocus>×</button>
+    </header>
+    <fieldset class="settings-group">
+      <legend>Kiểu điều khiển</legend>
+      <label class="settings-option">
+        <input type="radio" name="control-mode" value="keyboard">
+        <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J, Space hoặc 1 để chém · Shift lướt · Q khoá mục tiêu</small></span>
+      </label>
+      <label class="settings-option">
+        <input type="radio" name="control-mode" value="mouse">
+        <span><b>Chuột</b><small>Chuột phải: chạy tới chỗ bấm · Chuột trái: chém về phía con trỏ, bấm vào người chơi hoặc quái để khoá · Phím tắt vẫn dùng được</small></span>
+      </label>
+    </fieldset>
   </dialog>
   <dialog id="feature-dialog" class="hud-dialog" aria-labelledby="feature-heading">
     <header class="hud-dialog-heading">

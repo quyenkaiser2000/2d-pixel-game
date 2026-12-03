@@ -315,3 +315,12 @@
   .hud-dock { bottom: calc(var(--inset) + 84px) }
   #interact { bottom: calc(var(--inset) + var(--cultivation-size) + var(--action-size) + 104px) }
 }
+
+.settings-group { margin: 0; padding: 0; border: 0 }
+.settings-group legend { margin-bottom: 8px; color: var(--gold); font-weight: 700 }
+.settings-option { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid #50706799; background: #10222bb3; cursor: pointer }
+.settings-option:has(input:checked) { border-color: #c8a46a; background: #1d3a3c }
+.settings-option input { margin-top: 3px; accent-color: #c8a46a }
+.settings-option b { display: block; color: #ffe6ab }
+.settings-option small { display: block; margin-top: 2px; color: #bfd5cb; font-size: 13px; line-height: 1.4 }
+body.mouse-controls #world { cursor: crosshair }

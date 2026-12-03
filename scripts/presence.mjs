@@ -5,11 +5,14 @@ import {directions} from '../src/characters/directions.js';
 import {dashDodgeSeconds, dashLanding, inStrikeArea, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
 const tickMs = 66;
-const baseStats = restorePlayer(null).player.stats;
+const basePlayer = restorePlayer(null).player;
+const baseStats = basePlayer.stats;
+const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
@@ -47,8 +50,9 @@ export function attachPresence(server, identify) {
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
       const stats = profile?.stats ?? baseStats;
+      const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, account:profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, stateAt:0, budget:40,
-        stats, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null});
+        stats, realm, power, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -115,9 +119,11 @@ export function attachPresence(server, identify) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, stats) {
+  function updateStats(account, {stats, realm, power}) {
     for (const player of players.values()) {
       if (player.account !== account) continue;
+      player.realm = realm;
+      player.power = power;
       const gained = stats.maxHp - player.stats.maxHp;
       player.stats = stats;
       if (!player.deadUntil) player.hp = Math.max(1, Math.min(stats.maxHp, player.hp + Math.max(0, gained)));
@@ -144,7 +150,7 @@ export function attachPresence(server, identify) {
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
-      byMap.get(player.map).push({id:player.id, n:player.name, h:Math.ceil(player.hp), mh:player.stats.maxHp,
+      byMap.get(player.map).push({id:player.id, n:player.name, r:player.realm, cp:player.power, h:Math.ceil(player.hp), mh:player.stats.maxHp,
         ko:player.deadUntil > now ? 1 : 0, ...player.state});
     }
     for (const [ws, player] of players) {

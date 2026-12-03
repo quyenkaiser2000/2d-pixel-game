@@ -277,3 +277,15 @@ test('Khóa Tuyết Lang qua sông và theo dõi mục tiêu mà AI đang nhắm
   assert.equal(target.locked, true);
   assert.equal(target.focusName, undefined);
 });
+
+test('Không bấm hướng (đi bằng chuột): lướt và chém theo hướng nhân vật đang đi', () => {
+  const {combat, hero, advanceFrames} = prepareCombat([300, 300]);
+  hero.direction = -1;                      // đang chạy sang trái theo đường đi chuột phải
+  combat.requestDash();
+  assert.equal(combat.dash.direction, -1);
+  advanceFrames(20);
+  assert.ok(hero.x < 300);
+  hero.direction = -3;                      // chéo
+  combat.attack();
+  assert.equal(combat.fight.direction, -3);
+});

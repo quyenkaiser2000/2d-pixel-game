@@ -2,7 +2,7 @@
 const storageKey = 'luyen-kiem-settings';
 const controlHints = {
   keyboard: '<kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J / Space</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt',
-  mouse: '<kbd>Chuột phải</kbd> Chạy tới · <kbd>Chuột trái</kbd> Chém / bấm vào người để khoá · <kbd>Shift</kbd> Lướt'
+  mouse: '<kbd>Chuột phải</kbd> Chạy tới · <kbd>Chuột trái</kbd> Khoá mục tiêu · <kbd>1 / J / Space</kbd> Chém · <kbd>Shift</kbd> Lướt'
 };
 
 function load() {

@@ -10,7 +10,6 @@ import { createMap } from './snow-forest.js';
 import { createSnowRenderer } from './render-snow-forest.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
-import { directionFromVector } from '../characters/directions.js';
 
 export {createMap};
 
@@ -112,7 +111,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       }
       return false;
     },
-    aimAt(x,y){ const direction=directionFromVector(x-hero.x,y-hero.y); if (direction) fight.direction=hero.direction=direction; },
     target:()=>pvp.cycleTarget({
       available:enemy.canTarget,
       locked:()=>enemy.encounter.targeted,

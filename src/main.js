@@ -389,8 +389,8 @@ for (const button of shortcuts.querySelectorAll('[data-hud-page]')) {
 const settings = bindSettings(document.querySelector('#settings-button'), settingsDialog, openDialog,
   document.querySelector('.controls'));
 
-/* Điều khiển chuột (chọn trong Cài đặt): chuột phải chạy tới chỗ bấm, chuột trái chém về phía con trỏ
-   hoặc khoá người chơi / quái được bấm trúng. Bàn phím vẫn dùng song song. */
+/* Điều khiển chuột (chọn trong Cài đặt): chuột phải chạy tới chỗ bấm, chuột trái khoá người chơi / quái
+   được bấm trúng. Kỹ năng và lướt dùng phím, theo hướng nhân vật đang đi. */
 function canvasPoint(event) {
   const rect = view.getBoundingClientRect();
   let scaleX = view.width / rect.width, scaleY = view.height / rect.height, left = rect.left, top = rect.top;
@@ -412,11 +412,7 @@ view.addEventListener('pointerdown', async event => {
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y) && game === activeGame) showStatus('Không có lối tới chỗ này');
-  } else if (event.button === 0) {
-    if (game.pick?.(point.x, point.y)) return;
-    game.aimAt?.(point.x, point.y);
-    skillCasting.cast(liveHero, 1, skill => skill.action === 'basic-attack' && game.attack());
-  }
+  } else if (event.button === 0) game.pick?.(point.x, point.y);    // chuột trái chỉ để khoá; đánh bằng phím kỹ năng
 });
 
 for (const dialog of [mapDialog, featureDialog]) {

@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Luyện Kiếm · Game Pixel 2D</title>
   <link rel="stylesheet" href="./src/ui/game.css">
+  <link rel="stylesheet" href="./src/ui/reward-toasts.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
@@ -21,6 +22,7 @@
 <main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
   <aside id="forge-news" popover="manual" role="status"><span></span></aside>
+  <div id="reward-toasts" class="reward-toasts" popover="manual" role="log" aria-label="Vật phẩm và tài nguyên vừa nhận" aria-relevant="additions"><ol></ol></div>
   <div class="hud-overlay">
     <div class="hud-sidebar">
       <section id="player-panel" class="hud-player" aria-label="Hồ sơ nhân vật" hidden>

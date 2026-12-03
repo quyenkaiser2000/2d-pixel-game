@@ -25,6 +25,7 @@ import { createMinimap } from './ui/minimap.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 
 const view = document.querySelector('#world');
@@ -40,6 +41,7 @@ const targetButton = document.querySelector('#target-button');
 const retryEncounter = document.querySelector('#retry-encounter');
 const showTarget = bindTargetHud(encounterPanel, targetButton, document.querySelector('#encounter-notice'));
 const playerPanel = document.querySelector('#player-panel');
+const rewards = bindRewardToasts(document.querySelector('#reward-toasts'), view.closest('.game-shell'));
 const mapName = document.querySelector('#hud-map-name');
 const status = document.querySelector('#combat-status');
 const mapHud = document.querySelector('#hud-navigator');
@@ -103,9 +105,15 @@ function refreshForgedEquipment() {
   }
 }
 
-function applyForgeSave({equipment, currency}) {
+function syncCraftRewards(result) {
+  const items = result?.items ?? (result?.item ? [result.item] : []);
+  rewards.scan(player, items.map(item => item.id));
+}
+
+function applyForgeSave({equipment, currency, result}) {
   player.equipment = equipment;
   player.currency = currency;
+  syncCraftRewards(result);
   refreshForgedEquipment();
 }
 
@@ -120,13 +128,16 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, applyForgeSave);
     const craft = options?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
     const result = craft(player, recipeId, {...options, roll:rollForge});
+    syncCraftRewards(result);
     if (result?.replacedEquipped) refreshForgedEquipment();
     return result;
   },
+  collectCraftedItems: rewards.collect,
   decomposeItem(itemId) {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
     const result = decomposeEquipment(player, itemId);
     if (result) {
+      rewards.scan(player);
       if (result.wasEquipped) {
         clampPlayerResources(liveHero);
         refreshHeroHud();
@@ -144,7 +155,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
   sellCraftedItem(itemId) {
     if (onlineAccount) return accounts.forge('forge/sell', {itemId}, applyForgeSave);
     const result = sellForgedItem(player, itemId);
-    if (result) refreshForgedEquipment();
+    if (result) {
+      rewards.scan(player);
+      refreshForgedEquipment();
+    }
     return result;
   },
   async travelToMaterial() {
@@ -279,6 +293,7 @@ function showHero(hero, combatPower, noticeOptions) {
 }
 
 const hud = {
+  receiveRewards: rewards.show,
   showStatus,
   showHero,
   showTarget,
@@ -738,7 +753,9 @@ accounts.init().then(({account, offline}) => {
     initialPosition = restored.location;
   }
   showMapFromHash();
+  rewards.scan(player);
 });
+setInterval(() => rewards.scan(player), 120);
 requestAnimationFrame(frame);
 setInterval(() => {
   const now = performance.now();

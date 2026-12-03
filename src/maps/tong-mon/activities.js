@@ -102,6 +102,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(kind!==undefined) {
       if(state.herbs.has(id)) return;
       state.herbs.add(id);
+      hud.receiveRewards?.([{label:name, amount:1, tone:'material'}]);
       say('Đã thu '+name);
     } else if(id==='astrolabe') {
       say('Thiên Nghi ghi lại đường đi của các vì sao. Cầu phía đông dẫn đến Tàng Vân Các.');

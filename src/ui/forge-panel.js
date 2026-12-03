@@ -40,7 +40,7 @@ function materialSourceMarkup({label, source, available}) {
   </details>`;
 }
 
-export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelToMaterial}) {
+export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelToMaterial, collectCraftedItems}) {
   panel.classList.add('forge-panel');
   panel.innerHTML = `
     <div class="forge-workspace">
@@ -685,8 +685,12 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
 
   function dismissResult() {
     if (attempt || sell.disabled || batchBusy) return;
-    if (awaitingResult) settle(`Đã thu ${awaitingResult.name} vào túi.`);
+    if (awaitingResult) {
+      collectCraftedItems([awaitingResult]);
+      settle(`Đã thu ${awaitingResult.name} vào túi.`);
+    }
     else if (awaitingBatch?.length) {
+      collectCraftedItems(awaitingBatch);
       settle(awaitingBatch.length === 1 ? `Đã thu ${awaitingBatch[0].name} vào túi.` : `Đã thu ${formatNumber(awaitingBatch.length)} món vào túi.`);
     } else resultDialog.close();
   }

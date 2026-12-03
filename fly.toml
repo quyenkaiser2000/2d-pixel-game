@@ -1,20 +1,15 @@
 # Đổi "app" thành tên bạn chọn khi chạy "fly launch" (tên phải duy nhất trên Fly.io).
 app = "luyen-kiem"
-primary_region = "sin"   # Singapore, gần Việt Nam nhất
+primary_region = "nrt"   # Tokyo, cùng vùng với database Supabase (ap-northeast-1)
 
 [build]
 
 [env]
   HOST = "0.0.0.0"
   PORT = "8080"
-  GAME_DB_FILE = "/data/game.sqlite"
-  GAME_DATA_FILE = "/data/accounts.json"
-
-# Ổ đĩa giữ database SQLite khi máy khởi động lại / deploy lại
-[mounts]
-  source = "game_data"
-  destination = "/data"
-  initial_size = "1gb"
+# Dữ liệu người chơi lưu trên Supabase: đặt bí mật DATABASE_URL bằng
+#   fly secrets set DATABASE_URL="<chuỗi Session pooler của Supabase>"
+# (không ghi chuỗi đó vào file này).
 
 [http_service]
   internal_port = 8080

@@ -1,0 +1,121 @@
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
+import {questRows, readQuests} from './account-store.mjs';
+
+/* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
+   `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
+export function openPostgresAccountStore(db) {
+  const lookup = async (username, q = db.query) => (await q(
+    'select id, username, salt, password_hash as "passwordHash" from game.accounts where username = $1', [username]))[0];
+  const sessionAccount = async (hash, q = db.query) => hash ? (await q(
+    `select a.id, a.username from game.sessions s join game.accounts a on a.id = s.account_id
+     where s.hash = $1 and s.expires > $2`, [hash, Date.now()]))[0] : undefined;
+
+  async function writeProgress(q, id, revision, incoming) {
+    const {player, location} = restorePlayer(incoming);
+    const {tier, cultivation, currency, equipment, skills, journeys} = snapshotPlayer(player, location);
+    await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
+      on conflict (account_id) do update set revision=excluded.revision, tier=excluded.tier, cultivation=excluded.cultivation,
+      breakthroughs=excluded.breakthroughs, pills=excluded.pills, spirit_stones=excluded.spirit_stones,
+      map=excluded.map, x=excluded.x, y=excluded.y, updated_at=now()`,
+      [id, revision, tier, cultivation.progress, cultivation.breakthroughCount, cultivation.breakthroughPills,
+        currency.linhThach, location?.map ?? null, location?.x ?? null, location?.y ?? null]);
+    for (const table of ['inventory', 'equipment', 'skills', 'quest_progress']) {
+      await q(`delete from game.${table} where account_id = $1`, [id]);
+    }
+    for (const [material, quantity] of Object.entries(equipment.materials)) {
+      if (quantity) await q('insert into game.inventory (account_id, material, quantity) values ($1,$2,$3)', [id, material, quantity]);
+    }
+    const slots = new Map(Object.entries(equipment.equipped).map(([slot, item]) => [item, slot]));
+    for (const item of equipment.inventory) {
+      await q('insert into game.equipment (account_id, item, enhancement, slot) values ($1,$2,$3,$4)',
+        [id, item, equipment.enhancements[item] ?? 0, slots.get(item) ?? null]);
+    }
+    for (const skill of skills.learned) {
+      const index = skills.slots.indexOf(skill);
+      await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
+    }
+    for (const [map, objective] of questRows(journeys)) {
+      await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
+    }
+  }
+
+  async function publicAccount({id, username}) {
+    return db.transaction(async q => {
+      const character = (await q('select * from game.characters where account_id = $1', [id]))[0];
+      if (!character) return {username, revision:0, progress:null};
+      const items = await q('select item, enhancement, slot from game.equipment where account_id = $1 order by ord', [id]);
+      const skills = await q('select skill, slot from game.skills where account_id = $1 order by ord', [id]);
+      const materials = await q('select material, quantity from game.inventory where account_id = $1 order by material', [id]);
+      const quests = await q('select map, objective from game.quest_progress where account_id = $1 order by ord', [id]);
+      const slots = Array(8).fill(null);
+      for (const {skill, slot} of skills) if (slot !== null) slots[slot - 1] = skill;
+      return {username, revision:character.revision, progress:{
+        tier:character.tier,
+        cultivation:{progress:character.cultivation, breakthroughCount:character.breakthroughs, breakthroughPills:character.pills},
+        currency:{linhThach:Number(character.spirit_stones)},
+        equipment:{
+          inventory:items.map(({item}) => item),
+          materials:Object.fromEntries(materials.map(({material, quantity}) => [material, quantity])),
+          equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item, slot}) => [slot, item])),
+          enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
+        },
+        skills:{learned:skills.map(({skill}) => skill), slots},
+        journeys:readQuests(quests),
+        location:character.map === null ? undefined : {map:character.map, x:character.x, y:character.y}
+      }};
+    });
+  }
+
+  return {
+    lookup:username => lookup(username),
+    authenticated:hash => sessionAccount(hash),
+    publicAccount,
+    openSession(username, registration, hash, expires) {
+      return db.transaction(async q => {
+        let account = await lookup(username, q);
+        if (registration) {
+          if (account) return;
+          await q('insert into game.accounts (username, salt, password_hash) values ($1,$2,$3)',
+            [username, registration.salt, registration.passwordHash]);
+          account = await lookup(username, q);
+        }
+        await q(`insert into game.sessions (account_id, hash, expires) values ($1,$2,$3)
+          on conflict (account_id) do update set hash=excluded.hash, expires=excluded.expires`, [account.id, hash, expires]);
+        return {id:Number(account.id), username:account.username, salt:account.salt, passwordHash:account.passwordHash};
+      });
+    },
+    closeSession:hash => db.query('delete from game.sessions where hash = $1', [hash]),
+    save(hash, expectedRevision, progress) {
+      return db.transaction(async q => {
+        const account = await sessionAccount(hash, q);
+        if (!account) return {status:401};
+        const row = (await q('select revision from game.characters where account_id = $1 for update', [account.id]))[0];
+        const revision = row?.revision ?? 0;
+        if (revision !== expectedRevision) return {status:409};
+        await writeProgress(q, account.id, revision + 1, progress);
+        return {status:200, revision:revision + 1};
+      });
+    },
+    importAccount:record => db.transaction(async q => {
+      if (await lookup(record.username, q)) return false;
+      const [{id}] = await q('insert into game.accounts (username, salt, password_hash) values ($1,$2,$3) returning id',
+        [record.username, record.salt, record.passwordHash]);
+      if (record.progress) await writeProgress(q, id, record.revision, record.progress);
+      return true;
+    }),
+    close:() => db.close()
+  };
+}
+
+/* Kết nối Supabase bằng thư viện `postgres`. Dùng chuỗi "Session pooler" hoặc "Transaction pooler". */
+export async function connectPostgres(url) {
+  const {default: postgres} = await import('postgres');
+  const sql = postgres(url, {prepare:false, max:5, idle_timeout:30, ssl:'require'});
+  const wrap = runner => (text, params = []) => runner.unsafe(text, params);
+  return {
+    query:wrap(sql),
+    transaction:fn => sql.begin(tx => fn(wrap(tx))),
+    close:() => sql.end()
+  };
+}

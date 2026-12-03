@@ -66,6 +66,17 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(b.inbox.some(m => m.t === 'hit'), false);
 
+  // Đang lướt thì né được, không mất máu.
+  b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:[-1, .02], w:null});
+  a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[1, 1, .15], da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  a.send({t:'hit', v:victim.id, i:1});
+  const dodged = await b.next(m => m.t === 'hit');
+  assert.equal(dodged.dodge, true);
+  assert.equal(dodged.hp, hit.hp);
+  b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 300));
+
   // Chém tiếp tới khi gục.
   let last = hit;
   for (let round = 0; round < 20 && !last.ko; round++) {
@@ -107,4 +118,19 @@ test('Tông Môn là vùng an toàn, quái đánh chết thì cũng gục', asyn
   assert.equal(hurt.me.ko, 0);
   b.send({t:'hurt', dmg:1000000});
   await b.next(m => m.t === 'w' && m.me?.ko === 1 && m.me.h === 0);
+});
+
+test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => {
+  const server = createServer();
+  const presence = attachPresence(server, async () => ({name:'thanh_van', stats:{maxHp:100, maxQi:60, maxStamina:100, attack:10, defense:3}}));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const a = await open(server.address().port);
+  t.after(() => a.ws.close());
+  a.send({t:'map', m:'sa-mac'});
+  a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:0, da:0, w:null});
+  await a.next(m => m.t === 'w' && m.me?.mh === 100);
+  presence.updateStats('thanh_van', {maxHp:118, maxQi:66, maxStamina:120, attack:14, defense:11});
+  const updated = await a.next(m => m.t === 'w' && m.me?.mh === 118);
+  assert.equal(updated.me.h, 118);
 });

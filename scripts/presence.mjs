@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
-import {respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {dashDodgeSeconds, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 
@@ -47,7 +47,7 @@ export function attachPresence(server, identify) {
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
       const stats = profile?.stats ?? baseStats;
-      players.set(ws, {id, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, budget:40,
+      players.set(ws, {id, account:profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, stateAt:0, budget:40,
         stats, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null});
       ws.on('message', raw => {
         const player = players.get(ws);
@@ -60,6 +60,7 @@ export function attachPresence(server, identify) {
         }
         if (input.t === 's' && input.m === player.map) {
           player.state = clean(input, player.state ?? {});
+          player.stateAt = Date.now();
           if (player.state.f) player.technique = {index:player.state.f[0], at:Date.now()};
         }
         if (input.t === 'hurt') hurt(player, input.dmg);
@@ -85,6 +86,14 @@ export function attachPresence(server, identify) {
     const distance = Math.hypot(target.state.x - attacker.state.x, target.state.y - attacker.state.y);
     if (distance > technique.reach * 1.4 + 24) return;
     attacker.lastHits.set(key, now);
+    const dodging = target.state.da && target.state.da[1] + (now - target.stateAt) / 1000 < dashDodgeSeconds + .05;
+    if (dodging) {
+      for (const [ws] of inMap(attacker.map)) {
+        send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
+          dmg:0, hp:Math.ceil(target.hp), mh:target.stats.maxHp, ko:false, dodge:true});
+      }
+      return;
+    }
     const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
     target.hp = Math.max(0, target.hp - damage);
     target.hurtAt = now;
@@ -103,6 +112,16 @@ export function attachPresence(server, identify) {
     player.hp = Math.max(0, player.hp - damage);
     player.hurtAt = now;
     if (player.hp === 0) player.deadUntil = now + respawnMs;
+  }
+
+  // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
+  function updateStats(account, stats) {
+    for (const player of players.values()) {
+      if (player.account !== account) continue;
+      const gained = stats.maxHp - player.stats.maxHp;
+      player.stats = stats;
+      if (!player.deadUntil) player.hp = Math.max(1, Math.min(stats.maxHp, player.hp + Math.max(0, gained)));
+    }
   }
 
   let budgetClock = 0;
@@ -136,5 +155,5 @@ export function attachPresence(server, identify) {
     }
   }, tickMs);
 
-  return {close() { clearInterval(timer); for (const ws of players.keys()) ws.terminate(); wss.close(); }};
+  return {updateStats, close() { clearInterval(timer); for (const ws of players.keys()) ws.terminate(); wss.close(); }};
 }

@@ -135,6 +135,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});
+        // Thay đồ, cường hoá, đột phá: chỉ số PK trên server cập nhật theo bản vừa lưu.
+        const account = await store.authenticated(digest);
+        if (account) accountApi.onProgressSaved?.(account.username, restorePlayer(body.progress).player.stats);
         return;
       }
       throw new RequestError(404, 'Không tìm thấy chức năng.');

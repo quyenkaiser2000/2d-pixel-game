@@ -2,6 +2,7 @@ import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'nod
 import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
+import {restorePlayer} from '../src/characters/player-save.js';
 
 const scrypt = promisify(deriveKey);
 const cookieName = 'luyen_kiem_session';
@@ -134,6 +135,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});
+        // Thay đồ, cường hoá, đột phá: chỉ số PK trên server cập nhật theo bản vừa lưu.
+        const account = await store.authenticated(digest);
+        if (account) accountApi.onProgressSaved?.(account.username, restorePlayer(body.progress).player.stats);
         return;
       }
       throw new RequestError(404, 'Không tìm thấy chức năng.');
@@ -143,5 +147,12 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
   };
   accountApi.close = store.close;
+  // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
+  accountApi.identify = async req => {
+    const account = await store.authenticated(sessionHash(req));
+    if (!account) return undefined;
+    const {progress} = await store.publicAccount(account);
+    return {name:account.username, stats:restorePlayer(progress).player.stats};
+  };
   return accountApi;
 }

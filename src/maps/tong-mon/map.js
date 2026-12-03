@@ -389,8 +389,10 @@ export function createMap(ctx,atlases) {
       const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
       const cxTarget=clamp(hero.x-width/2+eastLead,0,mapWidth-width);
       const cyTarget=clamp(hero.y-height/2-lookAhead,0,mapHeight-height);
-      camera.x+=(cxTarget-camera.x)*ease;
-      camera.y+=(cyTarget-camera.y)*ease;
+      // Nhân vật ở ngoài khung hình (vừa truyền tống về, khôi phục vị trí) thì nhảy camera tới luôn, không trượt qua cả map.
+      const jumped=Math.abs(cxTarget-camera.x)>width || Math.abs(cyTarget-camera.y)>height;
+      camera.x+=jumped?cxTarget-camera.x:(cxTarget-camera.x)*ease;
+      camera.y+=jumped?cyTarget-camera.y:(cyTarget-camera.y)*ease;
       // At the hall the composition leads the player without pushing their feet into the hotbar.
       camera.y=Math.max(camera.y,Math.min(mapHeight-height,hero.y-height*safeFeet));
       const {impact}=effects;

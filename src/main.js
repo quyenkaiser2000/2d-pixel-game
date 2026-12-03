@@ -1,5 +1,8 @@
+import { respawnPoint } from './net/pvp-rules.js';
+import { createDeathScreen } from './ui/death-screen.js';
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
+import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
@@ -124,6 +127,14 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
+createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
+// Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
+presence.onRespawn(() => {
+  const {map, x, y} = respawnPoint;
+  if (activeMap === map && !pendingMap) game?.restorePosition(x, y);
+  else { initialPosition = {map, x, y}; showMap(map); }
+  showStatus('Đã được truyền tống về Tông Môn');
+});
 
 const locationBox = mapName.closest('.hud-location');
 let quietTimer;
@@ -160,6 +171,7 @@ const showCultivation = bindCultivationHud(cultivationPanel, reducedEffects);
 const showPowerNotice = bindPowerNotice(cultivationPanel, reducedEffects);
 let liveHero;
 let liveCombatPower;
+let saveProgressNow = () => {};
 
 function showHero(hero, combatPower, noticeOptions) {
   const {name, cultivationPath, tier, stats, cultivation} = hero.player;
@@ -167,6 +179,8 @@ function showHero(hero, combatPower, noticeOptions) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
   liveHero = hero;
+  // Chiến lực đổi (thay đồ, cường hoá, đột phá): lưu ngay để chỉ số PK trên server cập nhật luôn.
+  if (liveCombatPower !== undefined && combatPower !== liveCombatPower) void saveProgressNow();
   liveCombatPower = combatPower;
   setText(heroName, name);
   setText(heroPath, cultivationPath);
@@ -451,6 +465,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    presence.setMap(id);
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;
@@ -565,6 +580,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
     return snapshotPlayer(player, {map:activeMap,x,y});
   }
 }, openDialog);
+saveProgressNow = accounts.saveNow;
 accounts.init().then(({account, offline}) => {
   if (offline) player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
   else if (account) {

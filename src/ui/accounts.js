@@ -114,5 +114,7 @@ export function bindAccounts(dialog, button, capture, openDialog) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) void save(); });
   window.addEventListener('pagehide', () => { void save(); });
 
-  return {init};
+  // Lưu ngay (ví dụ chiến lực vừa đổi), không chờ lượt tự lưu; đang lưu dở thì lưu tiếp sau đó.
+  const saveNow = () => pending ? pending.then(save) : save();
+  return {init, saveNow};
 }

@@ -4,6 +4,7 @@ import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 import { createAutoRun } from './walking-route.js';
+import { createPvp } from '../net/pvp.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
   const autoRun=createAutoRun(world);
@@ -12,13 +13,15 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
-  const combat = createCombat(character, world, input, effects, hud, {idleTitle});
-  const renderer = createSwordsmanRenderer(ctx, atlases, hero, combat, effects);
+  const pvp = createPvp({ctx, atlases, effects, hero, hud});
+  const combat = createCombat(character, world, input, effects, hud, {idleTitle, hitEnemy:pvp.hitPlayers});
+  const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
 
   let last, displayedZone;
   function advance(dt) {
+    if (pvp.knockedOut()) return;                  // đang gục: đứng yên chờ hồi sinh
     combat.update(dt);
     activities?.update(dt);
   }
@@ -27,13 +30,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     last = now;
     advance(dt);
-    if (world.zoneAt && !combat.dash.active && combat.fight.index < 0) {
+    if (world.zoneAt && !pvp.knockedOut() && !combat.dash.active && combat.fight.index < 0) {
       const zone = idleTitle();
       if (zone !== displayedZone) {
         displayedZone = zone;
         hud.showStatus(zone);
       }
     }
+    pvp.update(now, dt);
     combat.updateHUD();
     draw(dt, now / 1000);
   }
@@ -58,5 +62,5 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     attack(){ cancelRun(); combat.attack(); },
     dash(){ cancelRun(); combat.requestDash(); },
     interact: activities?.interact,
-    dispose(){ cancelRun(); world.dispose?.(); }};
+    dispose(){ cancelRun(); pvp.dispose(); world.dispose?.(); }};
 }

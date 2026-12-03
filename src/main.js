@@ -1,5 +1,6 @@
 import { respawnPoint } from './net/pvp-rules.js';
 import { createDeathScreen } from './ui/death-screen.js';
+import { bindSettings } from './ui/settings.js';
 import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js';
 import { presence } from './net/presence.js';
@@ -125,7 +126,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
   }
 });
 let progressionDebugDialog;
-const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || progressionDebugDialog?.open;
+const settingsDialog = document.querySelector('#settings-dialog');
+const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || settingsDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 // Gục ở bất kỳ đâu (người chơi khác hoặc quái): truyền tống về quảng trường Tông Môn.
@@ -384,6 +386,39 @@ for (const button of shortcuts.querySelectorAll('[data-hud-page]')) {
     openDialog(featureDialog);
   });
 }
+const settings = bindSettings(document.querySelector('#settings-button'), settingsDialog, openDialog,
+  document.querySelector('.controls'));
+
+/* Điều khiển chuột (chọn trong Cài đặt): chuột phải chạy tới chỗ bấm, chuột trái chém về phía con trỏ
+   hoặc khoá người chơi / quái được bấm trúng. Bàn phím vẫn dùng song song. */
+function canvasPoint(event) {
+  const rect = view.getBoundingClientRect();
+  let scaleX = view.width / rect.width, scaleY = view.height / rect.height, left = rect.left, top = rect.top;
+  if (getComputedStyle(view).objectFit === 'contain') {           // khung hình có viền đen hai bên
+    const scale = Math.max(scaleX, scaleY);
+    left += (rect.width - view.width / scale) / 2;
+    top += (rect.height - view.height / scale) / 2;
+    scaleX = scaleY = scale;
+  }
+  return game?.pointAt?.((event.clientX - left) * scaleX, (event.clientY - top) * scaleY);
+}
+view.addEventListener('contextmenu', event => { if (settings.controlMode() === 'mouse') event.preventDefault(); });
+view.addEventListener('pointerdown', async event => {
+  if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') return;
+  if (!game || pendingMap || isDialogOpen() || !liveHero) return;
+  const point = canvasPoint(event);
+  if (!point) return;
+  event.preventDefault();
+  if (event.button === 2) {
+    const activeGame = game;
+    if (!await activeGame.goTo?.(point.x, point.y) && game === activeGame) showStatus('Không có lối tới chỗ này');
+  } else if (event.button === 0) {
+    if (game.pick?.(point.x, point.y)) return;
+    game.aimAt?.(point.x, point.y);
+    skillCasting.cast(liveHero, 1, skill => skill.action === 'basic-attack' && game.attack());
+  }
+});
+
 for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
 }

@@ -10,6 +10,7 @@ import { createMap } from './snow-forest.js';
 import { createSnowRenderer } from './render-snow-forest.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
+import { directionFromVector } from '../characters/directions.js';
 
 export {createMap};
 
@@ -100,6 +101,18 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     attack(){ cancelRun(); combat.attack(); },
     dash(){ cancelRun(); combat.requestDash(); },
+    pointAt:(px,py)=>pvp.toWorld(px,py),
+    pick(x,y){
+      if (pvp.lockAt(x,y)) { if (enemy.encounter.targeted) enemy.toggleTarget(); return true; }
+      const {wolf}=enemy;
+      if (wolf.hp>0 && Math.hypot(wolf.x-x,wolf.y-12-y)<34 && enemy.canTarget()) {
+        pvp.unlockPlayer();
+        if (!enemy.encounter.targeted) enemy.toggleTarget();
+        return true;
+      }
+      return false;
+    },
+    aimAt(x,y){ const direction=directionFromVector(x-hero.x,y-hero.y); if (direction) fight.direction=hero.direction=direction; },
     target:()=>pvp.cycleTarget({
       available:enemy.canTarget,
       locked:()=>enemy.encounter.targeted,

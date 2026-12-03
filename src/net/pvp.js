@@ -14,7 +14,7 @@ import { safeMaps } from './pvp-rules.js';
    Gục ở đâu cũng được truyền tống về quảng trường Tông Môn (main.js nghe presence.onRespawn). */
 export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true}) {
   let others, combat, wasKo = false, announced = false, holdUntil = 0;
-  let lockedId = null, shownLock = false;
+  let lockedId = null, shownLock = false, viewMatrix = null;
   const lockRange = 280, releaseRange = 420;
   const safe = () => safeMaps.has(presence.map());
 
@@ -42,12 +42,46 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat = nextCombat;
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions);
     return {...localRenderer, drawHero(...args) {
+      viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
+      drawDestination(performance.now() / 1000);
       others.draw(other => other.y <= hero.y, lockedId);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
       others.draw(other => other.y > hero.y, lockedId);
     }};
+  }
+
+  // Dấu chân đích khi chạy tới chỗ bấm chuột phải (hoặc chọn trên bản đồ).
+  function drawDestination(now) {
+    const target = hero.destination;
+    if (!target) return;
+    const [x, y] = (renderOptions.project ?? ((px, py) => [px, py]))(target.x, target.y);
+    const pulse = 1 + .15 * Math.sin(now * 7);
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#a0e8d1cc';
+    ctx.beginPath(); ctx.ellipse(0, 0, 9 * pulse, 3.5 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#a0e8d1aa';
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(4, -7); ctx.lineTo(0, -2); ctx.lineTo(-4, -7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  // Điểm trên canvas (pixel thật của canvas) -> toạ độ trong map.
+  function toWorld(px, py) {
+    if (!viewMatrix) return null;
+    const point = viewMatrix.inverse().transformPoint(new DOMPoint(px, py));
+    return {x:point.x, y:point.y};
+  }
+
+  // Chuột trái bấm trúng người chơi khác thì khoá người đó.
+  function lockAt(x, y) {
+    const hit = others?.near(x, y + 20, 26)[0];      // thân nhân vật nằm khoảng 20 đơn vị trên chân
+    if (!hit) return false;
+    lockedId = hit.id;
+    showLock();
+    return true;
   }
 
   /* Q: khoá người chơi gần nhất, bấm tiếp thì đổi sang người kế, hết thì bỏ khoá.
@@ -111,7 +145,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     holdUntil = performance.now() + 500;
   }
 
-  return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection,
+  return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
+    unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),

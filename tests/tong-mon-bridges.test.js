@@ -1,7 +1,8 @@
-import {gatePavilions,hitsPavilionBase,pavilionPlatform} from '../src/maps/tong-mon/plaza-layout.js';
+import {arenaStairs,gatePavilions,hitsArenaEdge,hitsPavilionBase,pavilionPlatform,ring} from '../src/maps/tong-mon/plaza-layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
+import {createSwordsman} from '../src/characters/swordsman.js';
+import {bridgeOffset,slideAlongBridge} from '../src/maps/tong-mon/bridges.js';
 import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
 import {islandPools} from '../src/maps/tong-mon/island-layout.js';
 import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
@@ -43,6 +44,28 @@ test('Every Tông Môn crossing connects both banks with a clear lane and ground
     const mid=along((start+end)/2);
     const sides=[-1,1].map(side=>bridgeOffset(mid,side*(width/2+12)));
     assert.ok(sides.some(([x,y])=>land.marginAt(x,y)<5 && !land.bridgeAt(x,y)),id);
+  }
+});
+
+test('Walking toward either bank follows the railing out of the bridge mouth',()=>{
+  const land=createLand();
+  const walk=(x,y)=>!land.bridgeRailAt(x,y) && (Boolean(land.bridgeAt(x,y)) || land.marginAt(x,y)>=5);
+  const slide=(x,y,dx,dy)=>{
+    const bridge=land.bridgeAt(x,y);
+    if(bridge) return slideAlongBridge(bridge,x,y,dx,dy);
+  };
+  for(const {start,direction,bank} of [
+    {start:[2244,942.5],direction:-1,bank:2220},
+    {start:[2501,1178],direction:1,bank:2535}
+  ]){
+    assert.ok(walk(...start));
+    const character=createSwordsman(start,walk,()=>false,{axes:()=>({x:direction,y:0})},
+      undefined,undefined,undefined,undefined,slide);
+    for(let i=0;i<60;i++){
+      character.move(1/60);
+      assert.ok(walk(character.hero.x,character.hero.y));
+    }
+    assert.ok((character.hero.x-bank)*direction>0);
   }
 });
 
@@ -147,6 +170,16 @@ test('The pavilion masonry blocks its platform without blocking the approach',()
     assert.equal(hitsPavilionBase(x,y),false);
     assert.equal(hitsPavilionBase(x+59,y-24),false);
   }
+});
+
+test('The training arena stairs meet the floor without a collision seam',()=>{
+  const {x,top,bottom,width}=arenaStairs;
+  for(const offset of [0,-width/2+4,width/2-4]){
+    for(let y=Math.min(top,ring.y+ring.ry-12);y<=bottom;y+=.25){
+      assert.ok(!hitsArenaEdge(x+offset,y),`blocked at ${x+offset},${y}`);
+    }
+  }
+  assert.ok(hitsArenaEdge(ring.x+96,ring.y+45));
 });
 
 test('Terrain worker samples stay aligned with the playable bank and bridge geometry',()=>{

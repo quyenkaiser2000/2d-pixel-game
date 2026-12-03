@@ -4,6 +4,7 @@ import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
 import {pineSprite} from './pine-art.js';
 import {drawKoi,drawWaterfall} from './van-kiem-art.js';
 import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
+import {slideAlongBridge} from './bridges.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
@@ -202,6 +203,11 @@ export function createMap(ctx,atlases) {
     if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) || onSwordBed(x,y,2) ||
       islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
     return !walls.some(site=>Math.abs(x-site.x)<site.width*.34 && y<site.y-5 && y>site.y-site.width*.19);
+  }
+
+  function slideAlong(x,y,dx,dy) {
+    const bridge=land.bridgeAt(x,y);
+    if(bridge) return slideAlongBridge(bridge,x,y,dx,dy);
   }
 
   function drawObject(item,hero,effects,time) {
@@ -435,7 +441,7 @@ export function createMap(ctx,atlases) {
   }
 
   return {
-    title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,terrainNoise,
+    title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,slideAlong,terrainNoise,
     createOverview:()=>overview??=createTerrainOverview(land),
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
     dispose() {

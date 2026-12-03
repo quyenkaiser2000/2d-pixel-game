@@ -52,7 +52,7 @@ const palaceStairs={x:courtAxis,top:746,bottom:859,width:206,run:10};
 const sideStairs=[1305,2095].map(x=>({x,top:788,bottom:848,width:68,run:10}));
 const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:176,run:10};
 const hallSteps={x:courtAxis,top:mainHallY-103,bottom:mainHallY,width:208,run:8,painted:true};
-export const arenaStairs={x:ring.x,top:ring.y+ring.ry-8,bottom:ring.y+ring.ry+22,width:76,run:10};
+export const arenaStairs={x:ring.x,top:ring.y+ring.ry-12,bottom:ring.y+ring.ry+22,width:76,run:10};
 export const courtStairs=[
   palaceStairs,...sideStairs,entranceStairs,
   {x:courtAxis,top:1298,bottom:1338,width:120,run:10},hallSteps,arenaStairs

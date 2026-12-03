@@ -8,7 +8,7 @@ import { createAutoRun } from './walking-route.js';
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
-    undefined, player, world.movementSpeedAt, autoRun);
+    undefined, player, world.movementSpeedAt, autoRun, world.slideAlong);
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);

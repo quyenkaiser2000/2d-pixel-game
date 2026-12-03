@@ -2,7 +2,7 @@ import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
-  player = createPlayer(), movementSpeedAt, autoRun) {
+  player = createPlayer(), movementSpeedAt, autoRun, slideAlong) {
   const {maxHp, maxQi, maxStamina} = player.stats;
   const hero = {
     player,
@@ -29,12 +29,14 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     const speed=movementSpeedAt?.(x,y) ?? 1;
     const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
     if (waypoint) {
-      const time=Math.min(dt*speed,length);
-      const fraction=time/length;
-      const steps=Math.max(1,Math.ceil(Math.hypot(waypoint.x-x,waypoint.y-y)*fraction/2));
+      const fraction=Math.min(dt*speed/length,1);
+      const endX=fraction===1 ? waypoint.x : x+(waypoint.x-x)*fraction;
+      const endY=fraction===1 ? waypoint.y : y+(waypoint.y-y)*fraction;
+      const steps=Math.max(1,Math.ceil(Math.hypot(endX-x,endY-y)));
       stopSliding();
       for(let i=1;i<=steps;i++){
-        const nx=x+(waypoint.x-x)*fraction*i/steps, ny=y+(waypoint.y-y)*fraction*i/steps;
+        const nx=i===steps ? endX : x+(endX-x)*i/steps;
+        const ny=i===steps ? endY : y+(endY-y)*i/steps;
         if(!canWalk(nx,ny)) {
           autoRun.cancel(hero);
           break;
@@ -58,6 +60,10 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
       else vx=0;
       if (canWalk(hero.x,ny)) hero.y = ny;
       else vy=0;
+      if(hero.x===x && hero.y===y && slideAlong){
+        const step=slideAlong(x,y,nx-x,ny-y);
+        if(step && canWalk(...step) && canWalk((x+step[0])/2,(y+step[1])/2)) [hero.x,hero.y]=step;
+      }
     }
     if (dx || dy) hero.direction=directionFromVector(dx,dy);
     const traveled = Math.hypot(hero.x-x, hero.y-y);

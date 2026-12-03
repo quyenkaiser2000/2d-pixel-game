@@ -2,7 +2,7 @@ const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput(view, {dashButton, skillBar, pad}, actions) {
+export function createInput({dashButton, skillBar, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
 
@@ -66,9 +66,6 @@ export function createInput(view, {dashButton, skillBar, pad}, actions) {
     }
   }
 
-  view.addEventListener('pointerdown', event => {
-    if (event.pointerType === 'mouse' && event.button === 0) actions.useSkill(1);
-  });
   skillBar.addEventListener('pointerdown', event => {
     const button = event.target.closest('button[data-cast-slot]');
     if (!button || event.button !== 0 || actions.isBlocked?.()) return;

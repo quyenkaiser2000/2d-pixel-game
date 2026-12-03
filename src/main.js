@@ -232,7 +232,7 @@ function resizeMap() {
   setResolution(activeMap);
 }
 
-const input = createInput(view, hud, {
+const input = createInput(hud, {
   isBlocked: isDialogOpen,
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
@@ -492,7 +492,7 @@ function resetFrameSampling() {
 }
 
 function tick(now) {
-  if (document.hidden || isDialogOpen()) return;
+  if (document.hidden || mapDialog.open || (isDialogOpen() && !liveHero?.destination)) return;
   try {
     game?.frame(now);
   } catch (error) {

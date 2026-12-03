@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
+import {sites} from '../src/maps/tong-mon/layout.js';
+import {createSceneryCollision} from '../src/maps/tong-mon/scenery-collision.js';
 
 const world={
   mapWidth:200,mapHeight:160,
@@ -43,4 +45,18 @@ test('A separated area with no opening does not create a route',async()=>{
   const sealed={...world,canWalk:(x,y)=>world.canWalk(x,y) && (x<87 || x>108)};
   const route=await findWalkingRoute(sealed,{x:40,y:32},{x:152,y:32});
   assert.equal(route,null);
+});
+
+test('Auto-run clears the outer footing at the great Tông Môn gate',async()=>{
+  const gate=sites.find(site=>site.type==='gate' && site.style==='great');
+  const solid=createSceneryCollision([gate]);
+  const gateWorld={mapWidth:1860,mapHeight:1400,canWalk:(x,y)=>!solid(x,y)};
+  const autoRun=createAutoRun(gateWorld);
+  const character=createSwordsman([1556.313,1357.379],gateWorld.canWalk,()=>false,
+    {axes:()=>({x:0,y:0})},undefined,undefined,undefined,autoRun);
+  const {hero}=character;
+  assert.ok(await autoRun.goTo(hero,1587,1320));
+  for(let i=0;i<180 && hero.destination;i++) character.move(1/30);
+  assert.deepEqual([hero.x,hero.y],[1587,1320]);
+  assert.equal(hero.destination,undefined);
 });

@@ -6,10 +6,18 @@ function distance(a,b) {
 }
 
 function clearSegment(canWalk,a,b) {
-  const count=Math.max(1,Math.ceil(distance(a,b)/2));
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const length=Math.hypot(dx,dy);
+  const count=Math.max(1,Math.ceil(length));
   for(let i=1;i<=count;i++){
     const t=i/count;
-    if(!canWalk(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)) return false;
+    const x=a.x+dx*t,y=a.y+dy*t;
+    if(!canWalk(x,y)) return false;
+    if(i===count) continue;
+    // Keep shortcuts clear of corners even when a frame samples between route checks.
+    const padding=Math.min(1,length*Math.min(t,1-t));
+    const px=-dy/length*padding,py=dx/length*padding;
+    if(!canWalk(x+px,y+py) || !canWalk(x-px,y-py)) return false;
   }
   return true;
 }
@@ -161,7 +169,7 @@ export function createAutoRun(world) {
   }
 
   function target(hero) {
-    while(cursor<route.length && distance(hero,route[cursor])<.15) cursor++;
+    while(cursor<route.length && hero.x===route[cursor].x && hero.y===route[cursor].y) cursor++;
     if(cursor===route.length && route.length) cancel(hero);
     return route[cursor];
   }

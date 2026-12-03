@@ -69,3 +69,13 @@ export function onBridgeRail(bridge,{position,lateral}) {
   return bridge.rails.some(rail=>rail.last>rail.first && position>=rail.first && position<=rail.last &&
     Math.abs(rail.lateral-lateral)<=4);
 }
+
+export function slideAlongBridge(bridge,x,y,dx,dy) {
+  const {position,lateral}=bridgeDistance(bridge,x,y);
+  const {tx,ty}=bridge.along(position);
+  const advance=dx*tx+dy*ty;
+  if(Math.abs(advance)<Math.hypot(dx,dy)*.5) return;
+  // Follow the deck around a bend when movement catches its side.
+  const inward=Math.sign(lateral)*Math.abs(advance)*.35;
+  return [x+tx*advance+ty*inward,y+ty*advance-tx*inward];
+}

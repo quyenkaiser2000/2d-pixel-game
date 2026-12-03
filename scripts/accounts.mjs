@@ -3,6 +3,13 @@ import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {calculateCombatPower} from '../src/skills/combat-stats.js';
+
+// Thông tin công khai khi người khác khoá vào mình: cảnh giới, chiến lực, chỉ số PK.
+export function publicProfile(progress) {
+  const {player} = restorePlayer(progress);
+  return {stats:player.stats, realm:player.tier.label, power:calculateCombatPower(player.stats)};
+}
 
 const scrypt = promisify(deriveKey);
 const cookieName = 'luyen_kiem_session';
@@ -137,7 +144,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {revision});
         // Thay đồ, cường hoá, đột phá: chỉ số PK trên server cập nhật theo bản vừa lưu.
         const account = await store.authenticated(digest);
-        if (account) accountApi.onProgressSaved?.(account.username, restorePlayer(body.progress).player.stats);
+        if (account) accountApi.onProgressSaved?.(account.username, publicProfile(body.progress));
         return;
       }
       throw new RequestError(404, 'Không tìm thấy chức năng.');
@@ -152,7 +159,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const account = await store.authenticated(sessionHash(req));
     if (!account) return undefined;
     const {progress} = await store.publicAccount(account);
-    return {name:account.username, stats:restorePlayer(progress).player.stats};
+    return {name:account.username, ...publicProfile(progress)};
   };
   return accountApi;
 }

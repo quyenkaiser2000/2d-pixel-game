@@ -141,7 +141,7 @@ test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => 
   a.send({t:'map', m:'sa-mac'});
   a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:0, da:0, w:null});
   await a.next(m => m.t === 'w' && m.me?.mh === 100);
-  presence.updateStats('thanh_van', {maxHp:118, maxQi:66, maxStamina:120, attack:14, defense:11});
+  presence.updateStats('thanh_van', {stats:{maxHp:118, maxQi:66, maxStamina:120, attack:14, defense:11}, realm:'Luyện Khí', power:200});
   const updated = await a.next(m => m.t === 'w' && m.me?.mh === 118);
   assert.equal(updated.me.h, 118);
 });

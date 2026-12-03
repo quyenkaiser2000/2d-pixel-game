@@ -14,7 +14,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const pvp = createPvp({ctx, atlases, effects, hero, hud});
-  const combat = createCombat(character, world, input, effects, hud, {idleTitle, hitEnemy:pvp.hitPlayers});
+  const combat = createCombat(character, world, input, effects, hud, {idleTitle, hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection});
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
@@ -60,6 +60,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     goTo:(x,y)=>autoRun.goTo(hero,x,y),
     attack(){ cancelRun(); combat.attack(); },
+    target:() => pvp.cycleTarget(),
     dash(){ cancelRun(); combat.requestDash(); },
     interact: activities?.interact,
     dispose(){ cancelRun(); pvp.dispose(); world.dispose?.(); }};

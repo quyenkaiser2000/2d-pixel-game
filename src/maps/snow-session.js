@@ -34,7 +34,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const pvp=createPvp({ctx,atlases,effects,hero,hud,renderOptions:{project,drawShadow},fadeLocal:false});
   const combat=createCombat(character,world,input,effects,hud,{
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
-    targetDirection:()=>enemy.targetDirection(),
+    targetDirection:()=>pvp.targetDirection() || enemy.targetDirection(),
     hitEnemy:(technique,axis)=>{
       const wolfHit=enemy.hitWolf(technique,axis);
       return pvp.hitPlayers(technique,axis) || wolfHit;
@@ -43,7 +43,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   });
   const {dash,fight}=combat;
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
-  const wolfHud={...hud,showTarget:target=>hud.showTarget(target && pvp.online() && target.canRetry
+  // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
+  const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
   const swordsman=pvp.attach(combat,createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{
@@ -99,6 +100,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     attack(){ cancelRun(); combat.attack(); },
     dash(){ cancelRun(); combat.requestDash(); },
-    target:enemy.toggleTarget,
+    target:()=>pvp.cycleTarget({
+      available:enemy.canTarget,
+      locked:()=>enemy.encounter.targeted,
+      lock:on=>{ if (on!==enemy.encounter.targeted) enemy.toggleTarget(); }
+    }),
     retry(){ if (pvp.online() && hero.hp<=0) return false; cancelRun(); return enemy.retry(); }};   // online: gục thì về Tông Môn   // online: gục thì về Tông Môn
 }

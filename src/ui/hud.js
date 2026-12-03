@@ -68,6 +68,7 @@ export function bindTargetHud(panel, lockButton, notice) {
   const lockIndicator = panel.querySelector('#hud-lock-state');
   const focus = panel.querySelector('#hud-target-focus');
   const focusName = panel.querySelector('#hud-target-focus-name');
+  const detail = panel.querySelector('#hud-target-detail');
   const status = notice.querySelector('#encounter-status');
   const retry = notice.querySelector('#retry-encounter');
 
@@ -95,7 +96,9 @@ export function bindTargetHud(panel, lockButton, notice) {
     if (!locked) return;
 
     // Both ranks use the same live data. A boss selects the ornate frame and larger meter.
-    const {name: targetName, rank: targetRank = 'normal', hp, maxHp, focusName: aimedAt = ''} = target;
+    const {name: targetName, rank: targetRank = 'normal', hp, maxHp, focusName: aimedAt = '', detail: about = ''} = target;
+    setText(detail, about);
+    if (detail.hidden !== (about === '')) detail.hidden = about === '';
     if (panel.dataset.rank !== targetRank) panel.dataset.rank = targetRank;
     const hideRank = targetRank !== 'boss';
     if (rank.hidden !== hideRank) rank.hidden = hideRank;

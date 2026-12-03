@@ -439,6 +439,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
 }
 .hud-enemy-health .hud-meter-value { margin: 0; text-shadow: 0 1px #371820, 0 0 3px #201927 }
+#hud-target-detail { margin: 2px 0 4px; color: var(--gold); font-size: clamp(10px, .8cqw, 14px) }
 #hud-target-focus { margin: 4px 0 0; color: #bfd5cb; font-size: clamp(10px, .8cqw, 14px) }
 #hud-target-focus-name { color: #ffdb9e; overflow-wrap: anywhere }
 .hud-encounter-notice { max-width: min(100%, 415px); text-align: center }

@@ -114,6 +114,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
+      hero.realm = state.r; hero.power = state.cp;
       combat.fight.index = state.f ? state.f[0] : -1;
       if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
       combat.dash.active = Boolean(state.da) && state.da[1] + late < dashDuration;
@@ -138,15 +139,31 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     ctx.restore();
   }
 
-  function draw(filter, lift = 0) {
-    for (const actor of cache.values()) {
+  const project = renderOptions.project ?? ((x, y) => [x, y]);
+  // Vòng đánh dấu dưới chân người đang bị mình khoá (Q).
+  function drawLockRing(hero, now) {
+    const [x, y] = project(hero.x, hero.y), pulse = 1 + .08 * Math.sin(now * 6);
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.scale(pulse, pulse);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffd27acc';
+    ctx.beginPath(); ctx.ellipse(0, 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ff9a4f88';
+    ctx.beginPath(); ctx.ellipse(0, 1, 19, 7, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  function draw(filter, markedId = null) {
+    for (const [id, actor] of cache) {
       if (!filter(actor.hero)) continue;
+      if (id === markedId) drawLockRing(actor.hero, performance.now() / 1000);
       ctx.save();
       if (actor.hero.ko) ctx.globalAlpha *= .35;
       actor.renderer.drawHero(0);
       ctx.restore();
       const peaceful = safeMaps.has(presence.map());
-      drawName(actor.hero.name ?? 'Khách', actor.hero.x, actor.hero.y - 50, actor.hero.hp, peaceful ? 0 : actor.hero.maxHp);
+      const [labelX, labelY] = project(actor.hero.x, actor.hero.y);
+      drawName(actor.hero.name ?? 'Khách', labelX, labelY - 50, actor.hero.hp, peaceful ? 0 : actor.hero.maxHp);
     }
   }
   // Người chơi khác đứng trong tầm chém của một chiêu (cùng công thức với cọc tập).
@@ -161,5 +178,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     }
     return found;
   }
-  return {update, draw, inReach, actor:id => cache.get(id)?.hero};
+  return {update, draw, inReach, actor:id => cache.get(id)?.hero,
+    near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
+      .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
 }

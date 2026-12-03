@@ -57,7 +57,7 @@ function waterColor(px,py,bank,scale=20) {
 
 /* Mọi bề mặt của quần thể vẽ theo điểm ảnh, cùng hệ đá, nước khoét vào nền. */
 function paintComplex(ctx) {
-  const left=PL.x-6, top=PN.y-4, right=PR+6, bottom=PB+30;
+  const left=PL.x-6, top=PN.y-4, right=PR+6, bottom=PB+46;
   const w=right-left, h=bottom-top;
   const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
   art.width=w; art.height=h;
@@ -121,14 +121,14 @@ function paintComplex(ctx) {
         if(e<2) c=S.copeDark.slice(); else if(e<4) c=S.copeTop.slice(); else if(e<6) c=S.cope.slice();
         else c=vertical?brick(py,px,arm.y,arm.x,34,14,S.tiles,5):brick(px,py,arm.x,arm.y,34,14,S.tiles,7);
       } else c=brick(px,py,PL.x,PL.y,34,14,S.tiles,9);
-    } else if(py>=PB && py<PB+20 && px>=PL.x && px<=PR) {
+    } else if(py>=PB && py<PB+44 && px>=PL.x && px<=PR) {
       const sx=openings.south;
-      if(px>sx.x && px<sx.x+sx.w) {
+      if(px>sx.x-4 && px<sx.x+sx.w+4) {
         const step=Math.floor((py-PB)/5), ly=(py-PB)%5;
         c=S.tiles[step%4].slice();
         if(ly<1) c=S.copeTop.slice(); else if(ly>3.5) c=tint(c,-34);
-        if(px<sx.x+5 || px>sx.x+sx.w-5) c=S.wall[1].slice();
-      } else {
+        if(px<sx.x+3 || px>sx.x+sx.w-3) {c=S.wall[Math.floor((py-PB)/9)%4].slice(); if((py-PB)%9<1) c=tint(c,-24); if(px<sx.x-1||px>sx.x+sx.w+1) c=tint(c,-16);}
+      } else if(py<PB+20) {
         const ly=py-PB, row=ly<9?0:1, bx=Math.floor((px-PL.x+row*21)/42);
         c=S.wall[Math.floor(hash(bx,row+20)*4)].slice();
         if(Math.abs(ly-9)<.6 || ((px-PL.x+row*21)%42)<1) c=tint(c,-26);

@@ -136,8 +136,49 @@ export function getForgeRecipe(id) {
   return forgeRecipesById.get(id);
 }
 
+// Mỗi món chế ra là một bản riêng: bản đầu giữ mã gốc, các bản sau thêm "#2", "#3"... để cường hóa riêng.
+const instanceSeparator = '#';
+const instances = new Map();
+
+export function baseItemId(id) {
+  return typeof id === 'string' ? id.split(instanceSeparator, 1)[0] : id;
+}
+
 export function getEquipmentItem(id) {
-  return itemsById.get(id);
+  const item = itemsById.get(id);
+  if (item || typeof id !== 'string') return item;
+  const [baseId, number] = id.split(instanceSeparator);
+  const base = itemsById.get(baseId);
+  if (!base || !/^[1-9]\d{0,4}$/.test(number ?? '') || Number(number) < 2) return undefined;
+  if (!instances.has(id)) instances.set(id, Object.freeze({...base, id, baseId}));
+  return instances.get(id);
+}
+
+export function newItemInstanceId(inventory, baseId) {
+  if (!inventory.includes(baseId)) return baseId;
+  for (let number = 2; ; number++) {
+    const id = `${baseId}${instanceSeparator}${number}`;
+    if (!inventory.includes(id)) return id;
+  }
+}
+
+export const bagBaseSize = 50;
+export const bagMaxSize = 200;
+export const bagSlotsPerPurchase = 5;
+
+export function bagCapacity(equipment) {
+  const extra = Number.isSafeInteger(equipment.bagExtra) ? equipment.bagExtra : 0;
+  return Math.min(bagMaxSize, bagBaseSize + Math.max(0, extra));
+}
+
+export function bagFreeSlots(equipment) {
+  return Math.max(0, bagCapacity(equipment) - equipment.inventory.length);
+}
+
+// Mỗi lần mua thêm 5 ô; giá tăng dần theo số lần đã mua. null khi túi đã tối đa.
+export function bagSlotPrice(equipment) {
+  if (bagCapacity(equipment) >= bagMaxSize) return null;
+  return 50 + 10 * ((bagCapacity(equipment) - bagBaseSize) / bagSlotsPerPurchase);
 }
 
 export function getEquipmentSet(id) {
@@ -146,7 +187,7 @@ export function getEquipmentSet(id) {
 
 export function createEquipment() {
   return {
-    inventory:[], equipped:{}, enhancements:{},
+    inventory:[], equipped:{}, enhancements:{}, bagExtra:0,
     materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))
   };
 }

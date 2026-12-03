@@ -11,7 +11,7 @@ import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
-import { addCraftMaterials, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
+import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, decomposeEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
@@ -122,6 +122,24 @@ const showFeature = bindFeatureDialog(featureDialog, {
     const craft = options?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
     const result = craft(player, recipeId, {...options, roll:rollForge});
     if (result?.replacedEquipped) refreshForgedEquipment();
+    return result;
+  },
+  decomposeItem(itemId) {
+    if (!game || pendingMap || !liveHero || accounts.forging()) return null;
+    const result = decomposeEquipment(player, itemId);
+    if (result) {
+      if (result.wasEquipped) {
+        clampPlayerResources(liveHero);
+        refreshHeroHud();
+      }
+      void saveProgressNow();
+    }
+    return result;
+  },
+  buyBagSlots() {
+    if (!game || pendingMap || !liveHero || accounts.forging()) return null;
+    const result = buyBagSlots(player);
+    if (result) void saveProgressNow();
     return result;
   },
   sellCraftedItem(itemId) {

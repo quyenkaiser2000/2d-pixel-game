@@ -508,7 +508,6 @@
 .forge-feedback[data-result="failed"] { border-color: #a87863; background: #412e24; color: #ffc2a3 }
 .forge-feedback > [data-forge-message] { font-weight: 700 }
 .forge-feedback > p + p { color: var(--craft-ink); font-size: .9em }
-.forge-feedback [data-forge-next-chance] { color: #ffdb98 }
 
 .forge-result {
   display: grid;
@@ -645,7 +644,6 @@
   .forge-choice { --equipment-image-size: 32px; gap: 5px; padding-inline: 4px }
 }
 
-.forge-odds[data-low-yield="true"] .forge-odds-heading strong { color: #ffb38a }
 
 /* Chọn số lần chế */
 .forge-quantity {

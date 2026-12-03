@@ -1,10 +1,12 @@
-import {collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
+import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
 import {cultivationTiers} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {maps} from '../maps/index.js';
 
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+// Số ô túi mua thêm được lưu như một dòng nguyên liệu để không phải đổi cấu trúc bảng lưu.
+export const bagExtraKey = 'bag-extra';
 export const sectJourneyFlags = ['revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
 
 function entries(values, allowed) {
@@ -18,7 +20,7 @@ export function snapshotPlayer(player, location) {
     currency: player.currency,
     skills: player.skillProgress,
     spiritRoots: player.spiritRoots,
-    equipment: player.equipment,
+    equipment: {...player.equipment, materials:{...player.equipment.materials, [bagExtraKey]:player.equipment.bagExtra ?? 0}},
     journeys: JSON.parse(JSON.stringify(player.journeys ?? {}, (_, value) =>
       value instanceof Set ? [...value] : value)),
     location
@@ -39,6 +41,8 @@ export function restorePlayer(save, legacySkills, {onSpiritRootsAwakened} = {}) 
   for (const id of Object.keys(equipment.materials)) {
     equipment.materials[id] = count(savedEquipment?.materials?.[id]);
   }
+  const extra = count(savedEquipment?.materials?.[bagExtraKey] ?? savedEquipment?.bagExtra);
+  equipment.bagExtra = Math.min(bagMaxSize - bagBaseSize, Math.floor(extra / bagSlotsPerPurchase) * bagSlotsPerPurchase);
   for (const id of equipment.inventory) {
     const level = count(savedEquipment?.enhancements?.[id]);
     if (level) equipment.enhancements[id] = Math.min(10000, level);

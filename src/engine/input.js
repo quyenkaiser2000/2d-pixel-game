@@ -2,7 +2,7 @@ const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput({dashButton, skillBar, pad}, actions) {
+export function createInput({dashButton, jumpButton, skillBar, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
 
@@ -39,8 +39,11 @@ export function createInput({dashButton, skillBar, pad}, actions) {
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();
-    } else if (event.code === 'KeyJ' || event.code === 'Space') {
-      if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+    } else if (event.code === 'Space') {
+      if (event.target instanceof HTMLButtonElement) return;
+      event.preventDefault();
+      if (!event.repeat) actions.jump();
+    } else if (event.code === 'KeyJ') {
       event.preventDefault();
       if (!event.repeat) actions.useSkill(1);
     } else if (/^Digit[1-8]$/.test(event.code)) {
@@ -76,14 +79,16 @@ export function createInput({dashButton, skillBar, pad}, actions) {
     const button = event.target.closest('button[data-cast-slot]');
     if (button && event.detail === 0 && !actions.isBlocked?.()) actions.useSkill(Number(button.dataset.castSlot));
   });
-  dashButton.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || actions.isBlocked?.()) return;
-    event.preventDefault();
-    actions.dash();
-  });
-  dashButton.addEventListener('click', event => {
-    if (event.detail === 0 && !actions.isBlocked?.()) actions.dash();
-  });
+  for (const [button, action] of [[dashButton, actions.dash], [jumpButton, actions.jump]]) {
+    button.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || actions.isBlocked?.()) return;
+      event.preventDefault();
+      action();
+    });
+    button.addEventListener('click', event => {
+      if (event.detail === 0 && !actions.isBlocked?.()) action();
+    });
+  }
 
   return {axes, clear};
 }

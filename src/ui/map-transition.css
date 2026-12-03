@@ -1,0 +1,70 @@
+.map-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 46%, #263e46, #101e28 72%, #0a151e);
+}
+
+.map-transition.is-revealing { pointer-events: none }
+
+.map-transition-fog {
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 43% 15% at 29% 62%, #a6c3c74d, transparent 100%),
+    radial-gradient(ellipse 34% 11% at 70% 39%, #95b5bd42, transparent 100%),
+    radial-gradient(ellipse 54% 16% at 70% 77%, #789ea945, transparent 100%);
+  transform: translateX(-8%);
+  animation: map-fog-drift 9s linear both;
+}
+
+.map-transition-content {
+  position: relative;
+  width: min(78vw, 340px);
+  text-align: center;
+}
+
+.map-transition-name {
+  margin: 0 0 15px;
+  color: #f4d49d;
+  font: 700 clamp(25px, 4.5vw, 40px)/1.2 var(--ui-font);
+  text-shadow: 0 2px 14px #091722;
+}
+
+.map-transition-status {
+  margin: 10px 0 0;
+  color: #d8e5e4;
+  font-size: clamp(12px, 2vw, 15px);
+}
+
+.map-transition progress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  color: #f0d198;
+  background: #ebdeb72e;
+}
+
+.map-transition progress::-webkit-progress-bar { background: transparent }
+.map-transition progress::-webkit-progress-value { background: linear-gradient(90deg, #af8150, #f5d8a4) }
+.map-transition progress::-moz-progress-bar { background: linear-gradient(90deg, #af8150, #f5d8a4) }
+.map-transition progress:indeterminate {
+  background: linear-gradient(90deg, transparent, #f0d198, transparent) -120px center / 120px 100% no-repeat, #ebdeb72e;
+  animation: map-loading-glint 1.15s ease-in-out infinite;
+}
+
+@keyframes map-fog-drift { to { transform: translateX(15%) } }
+@keyframes map-loading-glint { to { background-position: calc(100% + 120px) center } }
+
+@media (prefers-reduced-motion: reduce) {
+  .map-transition-fog, .map-transition progress:indeterminate { animation: none }
+  .map-transition progress:indeterminate { background-position: center }
+}

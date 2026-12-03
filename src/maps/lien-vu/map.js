@@ -19,7 +19,7 @@ function waterLine(g,x,y,radius,color) {
 function drawWading(g,hero,reducedMotion) {
   const {x,y,stride}=hero;
   const depth=waterDepthAt(x,y);
-  if(!depth) return;
+  if(!depth || hero.jumpHeight>(depth===2?6:2)) return;
 
   const waterline=y-(depth===2?6:2);
   const wash=depth===2?'#6d9aac8b':'#78aab178';

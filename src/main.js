@@ -22,6 +22,7 @@ import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
+import { bindMapTransition } from './ui/map-transition.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
@@ -34,6 +35,7 @@ const standardWidth = view.width;
 const maximumDetailWidth = 2560;
 const portrait = matchMedia('(orientation: portrait)');
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
+const mapTransition = bindMapTransition(document.querySelector('#map-transition'), reducedEffects);
 const switcher = document.querySelector('#map-list');
 const loadError = document.querySelector('#load-error');
 const encounterPanel = document.querySelector('#encounter');
@@ -298,6 +300,7 @@ const hud = {
   showHero,
   showTarget,
   dashButton: document.querySelector('#dash'),
+  jumpButton: document.querySelector('#jump'),
   dashCountdown: document.querySelector('#dash-countdown'),
   skillBar,
   comboCount: document.querySelector('#combo-count'),
@@ -349,7 +352,7 @@ function resizeMap() {
 }
 
 const input = createInput(hud, {
-  isBlocked: isDialogOpen,
+  isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     skillCasting.cast(liveHero, slot, skill => {
@@ -359,6 +362,7 @@ const input = createInput(hud, {
     });
   },
   dash: () => { if (!pendingMap) game?.dash(); },
+  jump: () => { if (!pendingMap) game?.jump(); },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
   cancelMovement: () => game?.cancelRun?.(),
@@ -569,36 +573,52 @@ for (const [id, info] of maps) {
   button.dataset.map = id;
   button.textContent = info.name;
   button.setAttribute('aria-pressed', 'false');
-  button.addEventListener('click', () => {
+  button.addEventListener('click', async () => {
     mapDialog.close();
-    showMap(id);
-    rememberMapInUrl(id);
     // Return keyboard shortcuts to the game after making a selection.
     if (document.activeElement === button) button.blur();
+    if (await showMap(id)) rememberMapInUrl(id);
   });
   switcher.append(button);
 }
 
 async function showMap(id) {
   if (!player) return;
-  if (id === pendingMap || (id === activeMap && !pendingMap && loadError.hidden)) return;
+  if (id === pendingMap) return;
+  if (id === activeMap && !pendingMap && loadError.hidden) return true;
   mapRouteRequest=undefined;
   game?.cancelRun?.();
+  game?.blur();
+  input.clear();
+  if (mapDialog.open) mapDialog.close();
   if (progressionDebugDialog?.open) progressionDebugDialog.close();
   if (featureDialog.open) featureDialog.close();
   const token = ++request;
   const map = maps.get(id);
+  const files = {...swordsmanFiles, ...map.assets};
+  const total = Object.keys(files).length + 1;
+  let loaded = 0;
+  const markLoaded = () => {
+    if (token === request && pendingMap === id) mapTransition.setProgress(80 * ++loaded / total);
+  };
   pendingMap = id;
   loadError.hidden = true;
   view.setAttribute('aria-busy', 'true');
   if (!game) showStatus('Đang tải bản đồ…');
+  const covered = mapTransition.start(map.name, Boolean(game));
 
   try {
     const [module, atlases] = await Promise.all([
-      map.load(),
-      loadAtlases({...swordsmanFiles, ...map.assets})
+      map.load().then(module => { markLoaded(); return module; }),
+      loadAtlases(files, markLoaded),
+      covered
     ]);
     if (token !== request) return;
+    if (mapTransition.prepare() && !document.hidden) {
+      // Yield before synchronous world creation so the preparation stage can paint.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (token !== request) return;
+    }
     input.clear();
     if (map.highRes && activeMap !== id) {
       detailLimit = maximumDetailWidth;
@@ -610,7 +630,6 @@ async function showMap(id) {
     try {
       showTarget(null);
       if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
-      initialPosition = undefined;
       nextGame.start();
       minimap.setWorld(nextGame.world);
       if (liveHero) minimap.draw(liveHero, false);
@@ -621,6 +640,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    initialPosition = undefined;
     presence.setMap(id);
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
@@ -638,15 +658,18 @@ async function showMap(id) {
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
     }
+    mapTransition.finish(true);
+    return true;
   } catch (error) {
     if (token !== request) return;
     console.error(error);
     if (game) setResolution(activeMap);
     mapHud.hidden = false;
     if (!activeMap) setText(minimapTitle, 'Bản đồ');
-    loadError.textContent = 'Không tải được bản đồ. Mở Bản đồ để thử lại.';
+    loadError.textContent = 'Chưa thể vào bản đồ. Mở Bản đồ để thử lại.';
     loadError.hidden = false;
     if (!game) showStatus('Lỗi tải bản đồ');
+    mapTransition.finish(false);
   } finally {
     if (token === request) {
       pendingMap = undefined;

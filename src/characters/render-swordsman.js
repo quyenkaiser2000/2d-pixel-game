@@ -18,7 +18,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 }={}) {
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
-  const {drawWalkingHero,drawDashPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases,
+  const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
   const shadow=drawShadow ?? drawCourtShadow;
 
@@ -39,7 +39,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const alpha=1-ghost.age/ghost.life;
       const axis=directions[ghost.direction];
       ctx.save();
-      ctx.translate(...project(ghost.x,ghost.y));
+      ctx.translate(...project(ghost.x,ghost.y,ghost.z));
       ctx.globalAlpha=alpha*.23;
       drawDashPose(ghost.direction,.53,weapon);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
@@ -48,6 +48,20 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       polygon(ctx,'#eaffef',[[-12,4],[2,3],[7,4],[2,5],[-16,6]]);
       ctx.restore();
     }
+  }
+
+  function drawAirDashWind(direction,progress) {
+    if (reducedEffects.matches) return;
+    const axis=directions[direction];
+    const strength=Math.sin(Math.PI*clamp(progress,0,1));
+    ctx.save();
+    ctx.translate(0,-13);
+    ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
+    ctx.globalAlpha*=strength*.56;
+    polygon(ctx,'#b8ebeb',[[-45,3],[-25,-1],[4,-2],[-7,1],[-28,2]]);
+    polygon(ctx,'#eafff4',[[-30,7],[-16,5],[-4,5],[-14,7],[-28,8]]);
+    polygon(ctx,'#c4ece9',[[-27,-6],[-13,-8],[-5,-8],[-11,-6],[-24,-5]]);
+    ctx.restore();
   }
 
   function attackFrame(technique) {
@@ -173,11 +187,26 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const casting=hero.stride===0 && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
-    ctx.translate(...project(hero.x,hero.y));
-    shadow();
+    const ground=project(hero.x,hero.y);
+    const height=hero.jumpHeight ?? 0;
+    ctx.translate(...ground);
+    if (height>0) {
+      ctx.save();
+      ctx.globalAlpha*=1-Math.min(.45,height/65);
+      shadow();
+      ctx.restore();
+      const elevated=project(hero.x,hero.y,height);
+      ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
+    } else shadow();
     ctx.globalAlpha*=opacity();
-    if (dash.active) drawDashPose(dash.direction,dash.age/dashDuration,weapon,auraTime);
-    else if (fight.index>=0) {
+    if (dash.active) {
+      const progress=dash.age/dashDuration;
+      if (hero.airDashing) drawAirDashWind(dash.direction,progress);
+      drawDashPose(dash.direction,progress,weapon,auraTime);
+    } else if (hero.jumpProgress!==undefined) {
+      if (hero.dashRecovery>.4) drawDashRecovery(dash.direction,weapon,auraTime);
+      else drawJumpPose(hero.direction,hero.jumpProgress,0,weapon,auraTime);
+    } else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
       const pose=attackFrame(technique);
       const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
@@ -196,6 +225,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const {direction,frame,lean}=casting;
       const axis=directions[direction];
       drawAttackPose(direction,techniques[2].spriteRow,frame,Math.abs(axis.x)*lean*2,axis.y*lean*2,weapon,auraTime);
+    } else if (hero.jumpLanding>0) {
+      drawJumpPose(hero.direction,undefined,hero.jumpLanding,weapon,auraTime);
+    } else if (hero.dashRecovery>0 && !casting) {
+      drawDashRecovery(dash.direction,weapon,auraTime);
     } else {
       ctx.translate(0,-walkLift);
       ctx.scale(swordsmanScale,swordsmanScale);

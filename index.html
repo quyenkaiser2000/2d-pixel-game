@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Luyện Kiếm · Game Pixel 2D</title>
   <link rel="stylesheet" href="./src/ui/game.css">
+  <link rel="stylesheet" href="./src/ui/map-transition.css">
   <link rel="stylesheet" href="./src/ui/reward-toasts.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
@@ -21,6 +22,14 @@
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <div id="map-transition" class="map-transition" hidden>
+    <div class="map-transition-fog" aria-hidden="true"></div>
+    <div class="map-transition-content" hidden>
+      <p class="map-transition-name" id="map-transition-name"></p>
+      <progress max="100" aria-labelledby="map-transition-name" aria-describedby="map-transition-status"></progress>
+      <p class="map-transition-status" id="map-transition-status" role="status"></p>
+    </div>
+  </div>
   <aside id="forge-news" popover="manual" role="status"><span></span></aside>
   <div id="reward-toasts" class="reward-toasts" popover="manual" role="log" aria-label="Vật phẩm và tài nguyên vừa nhận" aria-relevant="additions"><ol></ol></div>
   <div class="hud-overlay">
@@ -117,12 +126,12 @@
     <p class="death-count">Truyền tống về Tông Môn sau <b data-death-count>3</b></p>
   </div>
   <p id="load-error" role="alert" hidden></p>
-  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J / Space</kbd> Nhấn 3 lần để nối đòn · <kbd>Shift</kbd> Lướt</p>
+  <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt</p>
   <footer class="hud-dock" aria-label="Kỹ năng và thao tác chiến đấu">
     <div class="hud-skill-bar">
       <ol class="hud-hotbar" aria-label="Tám ô kỹ năng">
         <li class="hud-slot">
-          <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J Space" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
+          <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
             <span class="hud-skill-art" aria-hidden="true"></span>
             <small id="combo-count" hidden></small>
             <kbd aria-hidden="true">1</kbd>
@@ -153,7 +162,12 @@
       </section>
     </div>
     <div class="hud-actions">
-      <button id="dash" class="hud-skill" type="button" aria-label="Lướt" aria-keyshortcuts="Shift" title="Lướt">
+      <button id="jump" class="hud-utility" type="button" aria-label="Nhảy" aria-keyshortcuts="Space" title="Nhảy">
+        <span class="hud-jump-art" aria-hidden="true"></span>
+        <kbd aria-hidden="true">Space</kbd>
+        <span class="hud-jump-touch" aria-hidden="true">Nhảy</span>
+      </button>
+      <button id="dash" class="hud-skill" type="button" aria-label="Lướt" aria-keyshortcuts="Shift" title="Lướt · dùng được trên không">
         <span class="hud-skill-art" aria-hidden="true"></span>
         <small id="dash-countdown" aria-hidden="true" hidden></small>
         <kbd aria-hidden="true">Shift</kbd>
@@ -227,11 +241,11 @@
       <legend>Kiểu điều khiển</legend>
       <label class="settings-option">
         <input type="radio" name="control-mode" value="keyboard">
-        <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J, Space hoặc 1 để chém · Shift lướt · Q khoá mục tiêu</small></span>
+        <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy · Q khoá mục tiêu</small></span>
       </label>
       <label class="settings-option">
         <input type="radio" name="control-mode" value="mouse">
-        <span><b>Chuột</b><small>Chuột phải: chạy tới chỗ bấm · Chuột trái: bấm vào người chơi hoặc quái để khoá · Chém và lướt bằng phím (J / Space / 1, Shift), theo hướng nhân vật đang đi</small></span>
+        <span><b>Chuột</b><small>Chuột phải để chạy tới chỗ bấm · Chuột trái để khoá người chơi hoặc quái · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy</small></span>
       </label>
     </fieldset>
   </dialog>

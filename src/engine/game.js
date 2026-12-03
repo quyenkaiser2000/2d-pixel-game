@@ -15,7 +15,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const pvp = createPvp({ctx, atlases, effects, hero, hud});
   const combat = createCombat(character, world, input, effects, hud, {
-    idleTitle, hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
+    idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
@@ -24,7 +24,10 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   let last, displayedZone;
   function advance(dt) {
-    if (pvp.knockedOut()) return;                  // đang gục: đứng yên chờ hồi sinh
+    if (pvp.knockedOut()) {
+      combat.resetJump();
+      return;
+    }
     combat.update(dt);
     activities?.update(dt);
   }
@@ -60,7 +63,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun,
-    restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
+    restorePosition(x,y){
+      if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
+      combat.resetJump();
+      Object.assign(hero,{x,y});
+    },
     goTo:(x,y)=>autoRun.goTo(hero,x,y),
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
@@ -73,6 +80,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
     dash(){ cancelRun(); combat.requestDash(); },
+    jump(){ if (combat.requestJump()) cancelRun(); },
     interact: activities?.interact,
     dispose(){ cancelRun(); pvp.dispose(); world.dispose?.(); }};
 }

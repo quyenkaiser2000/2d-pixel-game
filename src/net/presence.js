@@ -4,6 +4,7 @@ import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 /* Thấy người chơi khác trên cùng map: gửi trạng thái nhân vật lên server (WebSocket /ws)
    khoảng 15 lần/giây, nhận lại trạng thái người khác và vẽ họ bằng cùng bộ hình kiếm khách. */
 const sendInterval = 66;
+const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
@@ -80,6 +81,9 @@ export const presence = {
       t:'s', m:mapId, x:Math.round(hero.x), y:Math.round(hero.y), d:hero.direction, st:Math.round(hero.stride),
       f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
       da:dash.active ? [dash.direction, +dash.age.toFixed(3)] : 0,
+      j:hero.jumpProgress === undefined ? undefined
+        : [+hero.jumpHeight.toFixed(2), +hero.jumpProgress.toFixed(3), Boolean(hero.airDashing)],
+      jl:hero.jumpLanding > 0 ? +hero.jumpLanding.toFixed(3) : undefined,
       w:hero.player.equipment.equipped.weapon ?? null
     }));
   },
@@ -124,9 +128,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     for (const [id, remote] of presence.remotes()) {
       const {state, shown, receivedAt} = remote, actor = actorFor(id);
       const k = Math.min(1, dt * 12);
-      const jump = Math.hypot(state.x - shown.x, state.y - shown.y) > 160;
-      shown.x = jump ? state.x : shown.x + (state.x - shown.x) * k;
-      shown.y = jump ? state.y : shown.y + (state.y - shown.y) * k;
+      const teleported = Math.hypot(state.x - shown.x, state.y - shown.y) > 160;
+      shown.x = teleported ? state.x : shown.x + (state.x - shown.x) * k;
+      shown.y = teleported ? state.y : shown.y + (state.y - shown.y) * k;
       const {hero, combat} = actor, late = (now - receivedAt) / 1000;
       const moved = Math.hypot(shown.x - actor.lastX, shown.y - actor.lastY);
       hero.stride = moved > .05 ? hero.stride + moved : 0;
@@ -139,8 +143,27 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.realm = state.r; hero.power = state.cp;
       combat.fight.index = state.f ? state.f[0] : -1;
       if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
-      combat.dash.active = Boolean(state.da) && state.da[1] + late < dashDuration;
-      if (state.da) { combat.dash.direction = state.da[0]; combat.dash.age = Math.min(dashDuration, state.da[1] + late); }
+      const wasDashing = combat.dash.active;
+      const dashAge = state.da?.[1];
+      // The server can send the same sample twice. Keep an expired dash from starting again.
+      const elapsed = dashAge === undefined ? dashDuration : Math.max(
+        dashAge + late, dashAge === actor.dashSampleAge ? combat.dash.age : 0);
+      actor.dashSampleAge = dashAge;
+      combat.dash.active = !hero.ko && combat.fight.index < 0 && elapsed < dashDuration;
+      if (state.da) {
+        combat.dash.direction = state.da[0];
+        combat.dash.age = Math.min(dashDuration, elapsed);
+      }
+      const jump = !hero.ko && state.j;
+      const startingJump = jump && hero.jumpProgress === undefined;
+      const height = hero.jumpHeight ?? 0;
+      hero.jumpHeight = jump ? height + (jump[0] - height) * Math.min(1, dt * 24) : 0;
+      hero.jumpProgress = jump ? jump[1] : undefined;
+      hero.airDashing = Boolean(jump && jump[2] && combat.dash.active);
+      hero.jumpLanding = hero.ko ? 0 : Math.max(0, (state.jl ?? 0) - late);
+      if (hero.ko || teleported || startingJump || combat.fight.index >= 0 || combat.dash.active) hero.dashRecovery = 0;
+      else if (wasDashing) hero.dashRecovery = 1;
+      else if (hero.dashRecovery > 0) hero.dashRecovery = Math.max(0, hero.dashRecovery - dt / dashRecoverySeconds);
     }
   }
 
@@ -161,7 +184,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     ctx.restore();
   }
 
-  const project = renderOptions.project ?? ((x, y) => [x, y]);
+  const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
   // Vòng đánh dấu dưới chân người đang bị mình khoá (Q).
   function drawLockRing(hero, now) {
     const [x, y] = project(hero.x, hero.y), pulse = 1 + .08 * Math.sin(now * 6);
@@ -184,7 +207,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       actor.renderer.drawHero(0);
       ctx.restore();
       const peaceful = safeMaps.has(presence.map());
-      const [labelX, labelY] = project(actor.hero.x, actor.hero.y);
+      const [labelX, labelY] = project(actor.hero.x, actor.hero.y, actor.hero.jumpHeight);
       drawName(actor.hero.name ?? 'Khách', labelX, labelY - 50, actor.hero.hp, peaceful ? 0 : actor.hero.maxHp);
     }
   }

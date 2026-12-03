@@ -214,7 +214,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
       }
       keysRow.hidden = !slot;
       if (slot) {
-        setText(keys, skill.action === 'basic-attack' ? `${slot} · J · Space` : String(slot));
+        setText(keys, skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
         setText(touchKeys, `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);

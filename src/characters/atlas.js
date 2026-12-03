@@ -2,6 +2,7 @@ import { swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,
+  heroDash: new URL('../../assets/characters/thanh-van-luot.png', import.meta.url).href,
   side: new URL('../../assets/characters/sword-side.png', import.meta.url).href,
   vertical: new URL('../../assets/characters/sword-vertical.png', import.meta.url).href,
   swordWood: new URL('../../assets/characters/sword-wood-overlay.png', import.meta.url).href,

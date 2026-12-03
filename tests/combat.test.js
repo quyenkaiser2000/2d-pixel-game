@@ -13,14 +13,14 @@ import {
   calculateCombatPower, calculateDamageReduction, calculateHitDamage, calculateSwordComboDamage
 } from '../src/skills/combat-stats.js';
 
-function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5) {
+function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = {}) {
   const axes = {x: 0, y: 0};
   const input = {axes: () => axes};
   const canWalk = () => true;
   const leavesFootprint = () => false;
   const character = createSwordsman(spawn, canWalk, leavesFootprint, input, undefined, createPlayer(tier));
   const {hero} = character;
-  const world = {canWalk, leavesFootprint, trainingPosts: [], bridgeY: 292, riverX: () => 240, riverHalfWidth: 30};
+  const world = {canWalk, leavesFootprint, trainingPosts: [], bridgeY: 292, riverX: () => 240, riverHalfWidth: 30, ...terrain};
   const noEffect = () => {};
   const effects = {
     update: noEffect, beginSwordWind: noEffect, scatterPowder: noEffect,
@@ -58,6 +58,60 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5) {
   };
   return {combat, hero, enemy, axes, heroHUD, advanceFrames, advanceEncounterFrame};
 }
+
+test('Nhảy tại chỗ, lướt trên không theo hướng mới và nối đòn khi tiếp đất', () => {
+  const {combat, hero, axes, advanceFrames} = prepareCombat();
+  assert.equal(combat.requestJump(), true);
+  advanceFrames(3);
+  assert.equal(hero.x, 100);
+  assert.ok(hero.jumpHeight > 12);
+  assert.equal(combat.requestJump(), false);
+  axes.x=1;
+  combat.requestDash();
+  assert.equal(hero.stamina, 80);
+  assert.equal(hero.airDashing, true);
+  assert.equal(combat.attack(), true);
+  assert.equal(combat.fight.index, -1);
+  advanceFrames(5);
+  combat.requestDash();
+  assert.equal(hero.stamina, 80);
+  assert.ok(hero.x > 150);
+  advanceFrames(2);
+  assert.equal(hero.jumpHeight, 0);
+  assert.equal(hero.jumpProgress, undefined);
+  assert.equal(hero.airDashing, false);
+  assert.equal(combat.fight.index, 0);
+});
+
+test('Lướt trên không dừng trước vật cản và chậm lại khi bật từ dưới đầm', () => {
+  const dry = prepareCombat();
+  const wet = prepareCombat(undefined, undefined, undefined, {movementSpeedAt:() => .65});
+  const blocked = prepareCombat(undefined, undefined, undefined, {canWalk:x => x<120 || x>122});
+  for (const scene of [dry, wet, blocked]) {
+    scene.axes.x=1;
+    scene.combat.requestJump();
+    scene.advanceFrames(3);
+    scene.combat.requestDash();
+    scene.advanceFrames(7);
+    assert.equal(scene.hero.jumpProgress, undefined);
+  }
+  assert.ok(wet.hero.x < dry.hero.x);
+  assert.ok(blocked.hero.x < 120);
+});
+
+test('Đứng dậy sau khi lướt vẫn nhận lệnh chém ngay', () => {
+  const {combat, hero, axes, advanceFrames} = prepareCombat();
+  axes.x=1;
+  combat.requestDash();
+  advanceFrames(5);
+  assert.equal(combat.dash.active, false);
+  assert.equal(hero.dashRecovery, 1);
+  advanceFrames(1);
+  assert.ok(hero.dashRecovery>0 && hero.dashRecovery<1);
+  assert.equal(combat.attack(), true);
+  assert.equal(combat.fight.index, 0);
+  assert.equal(hero.dashRecovery, 0);
+});
 
 test('Lướt tiêu hao thể lực, chặn khi cạn và phục hồi sau khi ngừng lướt', () => {
   const {combat, hero, advanceFrames} = prepareCombat();
@@ -208,6 +262,19 @@ test('Tuyết Lang cắn khi áp sát và gây ít sát thương hơn cú vồ',
   for (let frame = 0; frame < 10 && enemy.wolf.state === 'biteWindup'; frame++) advanceEncounterFrame();
   assert.equal(enemy.wolf.state, 'bite');
   assert.equal(hero.hp, 88);
+});
+
+test('Nhảy đúng lúc né được cú cắn thấp của Tuyết Lang', () => {
+  const {combat, enemy, hero, advanceEncounterFrame} = prepareCombat([150, 292]);
+  advanceEncounterFrame();
+  assert.equal(enemy.wolf.state, 'biteWindup');
+  advanceEncounterFrame();
+  advanceEncounterFrame();
+  combat.requestJump();
+  for (let frame = 0; frame < 10 && enemy.wolf.state === 'biteWindup'; frame++) advanceEncounterFrame();
+  assert.equal(enemy.wolf.state, 'bite');
+  assert.equal(enemy.encounter.dodged, true);
+  assert.equal(hero.hp, 100);
 });
 
 test('Kim Phong Trảm theo hướng khóa, xuyên phòng ngự và dùng Chân khí một lần khi hồi chiêu', () => {

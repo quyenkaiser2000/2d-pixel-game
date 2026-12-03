@@ -552,10 +552,37 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   text-shadow: 0 1px 3px #071620, 0 0 2px #071620;
 }
 #dash .hud-skill-art { background-position: 100% 0 }
+.hud-jump-art {
+  position: absolute;
+  inset: 2px;
+  background: radial-gradient(ellipse at 50% 70%, #335e5b, #142d35 68%, #11242d);
+}
+.hud-jump-art::before, .hud-jump-art::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+}
+.hud-jump-art::before {
+  top: 32%;
+  width: 32%;
+  aspect-ratio: 1;
+  border: solid #c3efd9;
+  border-width: 2px 0 0 2px;
+  filter: drop-shadow(0 0 3px #84e0c5);
+  transform: translateX(-50%) rotate(45deg);
+}
+.hud-jump-art::after {
+  bottom: 20%;
+  width: 2px;
+  height: 30%;
+  background: linear-gradient(#c3efd9, #84e0c500);
+  transform: translateX(-50%);
+}
+.hud-jump-touch { display: none }
 .hud-utility .hud-icon { width: 70%; height: 70% }
 .hud-skill:active, .hud-utility:active { filter: brightness(1.25) }
 .hud-utility[aria-pressed="true"] { background: #294e47; border-color: #d2bf8f; box-shadow: inset 0 0 0 2px #345e58, 0 0 9px #8ee2ca9c }
-.hud-dock kbd { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); z-index: 2; padding: 0 4px; min-width: 15px; text-align: center; font-size: clamp(9px, .81cqw, 14px); line-height: 1.22; background: #101d23; border: 1px solid #947b49 }
+.hud-dock :is(kbd, .hud-jump-touch) { position: absolute; left: 50%; bottom: -4px; transform: translateX(-50%); z-index: 2; padding: 0 4px; min-width: 15px; text-align: center; font-size: clamp(9px, .81cqw, 14px); line-height: 1.22; background: #101d23; border: 1px solid #947b49 }
 .hud-slot:not(:has(button)) kbd { color: #a79d84; border-color: #4c625d }
 .hud-cultivation {
   position: absolute;
@@ -695,7 +722,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #combo-count { top: 2px; left: 2px }
 #dash-countdown { inset: auto; align-self: center }
 #dash.cooldown::after { position: absolute; inset: 2px 2px var(--charge, 100%); background: #071523b3; border-bottom: 1px solid #9bd3d1de; z-index: 1; content: ""; pointer-events: none }
-#dash { touch-action: none }
+:is(#dash, #jump) { touch-action: none }
 #dash[aria-disabled="true"] .hud-skill-art { filter: grayscale(.7) brightness(.6) }
 .controls { position: absolute; z-index: 1; bottom: var(--inset); width: 100%; text-align: center; margin: 0; padding: 0 8px; color: #e1dfce; text-shadow: 0 1px 3px #061b27; font-size: clamp(9px, .79cqw, 14px); pointer-events: none }
 #interact { display: flex; gap: 7px; align-items: center; padding: 0 5px; bottom: calc(var(--inset) + var(--cultivation-size) + 42px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); touch-action: manipulation }
@@ -733,6 +760,8 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 @media (pointer: coarse) {
   .controls { display: none }
+  #jump kbd { display: none }
+  .hud-jump-touch { display: block; color: var(--gold); font-weight: 700 }
   .hud-dock { bottom: max(16px, env(safe-area-inset-bottom)); }
   .pad { display: grid; position: absolute; z-index: 2; bottom: max(9px, env(safe-area-inset-bottom)); left: var(--inset); grid-template-columns: repeat(3, 35px); gap: 3px; touch-action: none; user-select: none }
   .pad button { width: 35px; height: 35px; padding: 0; background: #1d373ff5; border: 1px solid #8f8d67; box-shadow: inset 0 0 0 2px #2f4a50; touch-action: none; font-size: 16px }

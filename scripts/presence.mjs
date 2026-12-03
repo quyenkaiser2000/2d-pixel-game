@@ -10,6 +10,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
 const tickMs = 66;
+const jumpPoseTimeoutMs = 3 * tickMs;
 const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
@@ -35,6 +36,9 @@ function clean(input, previous) {
     direction(input.f[1]) && finite(input.f[2], 0, 5) ? [input.f[0], input.f[1], input.f[2]] : 0;
   state.da = Array.isArray(input.da) && direction(input.da[0]) && finite(input.da[1], 0, 2)
     ? [input.da[0], input.da[1]] : 0;
+  state.j = Array.isArray(input.j) && finite(input.j[0], 0, 28) && finite(input.j[1], 0, 1)
+    ? [input.j[0], input.j[1], input.j[2] === true && Boolean(state.da)] : undefined;
+  state.jl = !state.j && finite(input.jl, 0, .12) ? input.jl : undefined;
   state.w = typeof input.w === 'string' && input.w.length <= 64 ? input.w : null;
   return state;
 }
@@ -225,8 +229,12 @@ export function attachPresence(server, identify) {
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
+      const {j, jl, ...state} = player.state;
+      const age = now - player.stateAt;
       byMap.get(player.map).push({id:player.id, n:player.name, r:player.realm, cp:player.power, h:Math.ceil(player.hp), mh:player.stats.maxHp,
-        ko:player.deadUntil > now ? 1 : 0, ...player.state});
+        ko:player.deadUntil > now ? 1 : 0, ...state,
+        j:age < jumpPoseTimeoutMs ? j : undefined,
+        jl:jl ? Math.max(0, jl - age / 1000) : undefined});
     }
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;

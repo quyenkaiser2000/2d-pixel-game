@@ -19,7 +19,7 @@ const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang}
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
-  const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,emitSpiritEffect}=combat;
+  const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,emitSpiritEffect,resetJump}=combat;
   const {showStatus,showTarget}=hud;
 
   const wolfHome = {x:128,y:bridgeY};
@@ -275,6 +275,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     dash.active=false;
     dash.attacks.length=0;
     dash.requested=0;
+    resetJump();
     hero.stride=0;
     showStatus('Bãi luyện kiếm');
   }
@@ -288,7 +289,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const distance=Math.hypot(dx,dy);
     if (onWolfBank(target.x,target.y) && forward>=0 && forward<=wolfBiteReach && Math.abs(lateral)<=16
         && wolfPathClear(dx/(distance || 1),dy/(distance || 1),distance)) {
-      wolfHitsHero(wolfBiteMultiplier,wasDashing);
+      if (target.jumpHeight>=12) encounter.dodged=true;
+      else wolfHitsHero(wolfBiteMultiplier,wasDashing);
     }
   }
 
@@ -420,6 +422,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
     Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false});
     slow=burn=undefined;
+    resetJump();
     clearSpiritEffects();
     fight.index=-1; fight.age=0; fight.freeze=0; fight.direction=-1; fight.queued.length=0;
     dash.active=false; dash.cooldown=0; dash.requested=0; dash.resumeUntil=0; dash.attacks.length=0; dash.staminaDelay=0;

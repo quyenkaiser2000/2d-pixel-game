@@ -11,6 +11,10 @@ const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
 const qiRecoveryDelay = 3;
 const qiRecoveryPerSecond = .035;
+const jumpDuration = .48;
+const jumpApex = 22;
+const landingDuration = .12;
+const dashRecoveryDuration = .14;
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct=()=>true,
@@ -21,7 +25,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   healOnline=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
-  const {canWalk, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
+  const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
   const {beginSwordWind, burst, scatterPowder, impact, reducedEffects} = effects;
   const {showStatus, showHero, dashButton, dashCountdown, comboCount} = hud;
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
@@ -37,17 +41,92 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     active:false,age:0,cooldown:0,direction:1,requested:0,requestedDirection:0,
     attacks:[],resumeIndex:0,resumeUntil:0,ghostTick:0,staminaDelay:0
   };
+  const jump = {direction:0, speed:1, usedDash:false, attack:undefined};
 
   function directedInput() {
     const {x,y}=input.axes();
     return directionFromVector(x,y);
   }
 
+  function stepAlong(dx,dy,stepSize) {
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/stepSize));
+    for (let step=0; step<steps; step++) {
+      const x=hero.x+dx/steps, y=hero.y+dy/steps;
+      if (!canWalk(x,y)) return false;
+      hero.x=x;
+      hero.y=y;
+    }
+    return true;
+  }
+
+  function requestJump() {
+    if (!canAct() || hero.hp<=0 || hero.jumpProgress!==undefined || hero.jumpLanding>.04 || dash.active ||
+        (fight.index>=0 && (fight.freeze>0 || fight.age<techniques[fight.index].release))) return false;
+    stopSliding();
+    jump.direction=directedInput();
+    jump.speed=movementSpeedAt?.(hero.x,hero.y) ?? 1;
+    jump.usedDash=false;
+    jump.attack=undefined;
+    hero.direction=jump.direction || hero.direction;
+    hero.jumpProgress=0;
+    hero.jumpHeight=0;
+    hero.jumpLanding=0;
+    hero.dashRecovery=0;
+    hero.stride=0;
+    hero.moved=0;
+    dash.requested=0;
+    dash.resumeUntil=0;
+    fight.index=-1;
+    fight.freeze=0;
+    fight.queued.length=0;
+    return true;
+  }
+
+  function resetJump() {
+    if (hero.airDashing) {
+      dash.active=false;
+      dash.attacks.length=0;
+    }
+    hero.airDashing=false;
+    hero.jumpProgress=undefined;
+    hero.jumpHeight=0;
+    hero.jumpLanding=0;
+    hero.dashRecovery=0;
+    jump.attack=undefined;
+  }
+
+  function updateJump(dt, dashing) {
+    const previous=hero.jumpProgress;
+    const progress=Math.min(1,previous+dt/jumpDuration);
+    const axis=directions[jump.direction];
+    if (!dashing && !jump.usedDash && axis) {
+      const travel=(progress-previous)*jumpDuration*jump.speed*.82;
+      stepAlong(axis.x*91*travel,axis.y*68*travel,1);
+    }
+    hero.jumpProgress=progress;
+    hero.jumpHeight=4*jumpApex*progress*(1-progress);
+    if (progress<1) return;
+
+    if (hero.airDashing) finishDash();
+    hero.jumpProgress=undefined;
+    hero.jumpLanding=landingDuration;
+    const splashed=effects.splashAt?.(hero.x,hero.y,hero.direction);
+    if (!splashed) dashDust(hero.x,hero.y,hero.direction,reducedEffects.matches?2:6);
+    if (jump.attack!==undefined) {
+      beginAttack(0,jump.attack);
+      jump.attack=undefined;
+    }
+  }
+
   function requestDash() {
     if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
-    dash.requested=.55;
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
     dash.requestedDirection=directedInput() || hero.direction || fight.direction;
+    if (hero.jumpProgress!==undefined) {
+      if (!jump.usedDash && !dash.cooldown && (1-hero.jumpProgress)*jumpDuration>=.06) startDash(true);
+      return;
+    }
+    dash.requested=.55;
     if (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0)) {
       if (!dash.cooldown) startDash();
     }
@@ -58,7 +137,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     scatterPowder(x,y,0,-direction,count,30);
   }
 
-  function startDash() {
+  function startDash(inAir=false) {
     dash.requested=0;
     if (!canAct() || hero.stamina < dashStaminaCost) return false;
     hero.stamina-=dashStaminaCost;
@@ -66,6 +145,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.staminaDelay=staminaRecoveryDelay;
     stopSliding();
     dash.active=true;
+    hero.airDashing=inAir;
+    hero.dashRecovery=0;
+    if (inAir) jump.usedDash=true;
     dash.age=0;
     dash.cooldown=dashCooldown;
     dash.direction=dash.requestedDirection;
@@ -79,13 +161,15 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     fight.direction=dash.direction;
     hero.direction=dash.direction;
     hero.stride=0;
-    dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
-    showStatus(`Lướt · ${directions[dash.direction].label}`);
+    if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
+    showStatus(`${inAir?'Lướt trên không':'Lướt'} · ${directions[dash.direction].label}`);
     return true;
   }
 
   function finishDash() {
     dash.active=false;
+    hero.airDashing=false;
+    hero.dashRecovery=1;
     if (dash.attacks.length) {
       const index=dash.resumeUntil>0?dash.resumeIndex:0;
       beginAttack(index,dash.attacks.shift() || dash.direction);
@@ -110,26 +194,21 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (!dash.active) return false;
 
     const previous=dash.age;
-    dash.age+=dt;
+    const inAir=hero.airDashing;
+    dash.age+=inAir ? Math.min(dt,(1-hero.jumpProgress)*jumpDuration) : dt;
     const axis=directions[dash.direction];
-    const length=(65-16*axis.y*axis.y)*(dashProgress(dash.age)-dashProgress(previous));
-    const steps=Math.max(1,Math.ceil(length/2.5));
-    let blocked=false;
-    for (let step=0;step<steps;step++) {
-      const x=hero.x+axis.x*length/steps,y=hero.y+axis.y*length/steps;
-      if (!canWalk(x,y)) { blocked=true; break; }
-      hero.x=x;
-      hero.y=y;
-    }
+    const length=(65-16*axis.y*axis.y)*(dashProgress(dash.age)-dashProgress(previous))*(inAir?jump.speed:1);
+    const blocked=!stepAlong(axis.x*length,axis.y*length,inAir?1:2.5);
     if (length>0.2 && !blocked && dash.age>=dash.ghostTick) {
       dash.ghostTick+=.028;
       const ghost=spareEffect(dashGhosts);
       ghost.x=hero.x; ghost.y=hero.y; ghost.direction=dash.direction;
+      ghost.z=inAir ? hero.jumpHeight : 0;
       ghost.age=0; ghost.life=.19;
-      dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?1:3);
+      if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?1:3);
     }
     if (blocked || dash.age>=dashDuration || (dash.attacks.length && dash.age>=dashAttackWindow)) {
-      dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:8);
+      if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:8);
       finishDash();
     }
     return true;
@@ -142,12 +221,18 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     fight.index = index;
     fight.age = 0;
     hero.stride = 0;
+    hero.dashRecovery=0;
     hero.direction=fight.direction;
     showStatus(`${index+1}/${techniques.length} · ${techniques[index].name} · ${directions[fight.direction].label}`);
   }
 
   function attackInput() {
     if (!canAct()) return false;
+    if (hero.jumpProgress!==undefined) {
+      if (jump.attack!==undefined) return false;
+      jump.attack=directedInput();
+      return true;
+    }
     if (dash.active) {
       if (dash.attacks.length>=techniques.length-dash.resumeIndex) return false;
       dash.attacks.push(directedInput());
@@ -162,7 +247,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function castSpiritSkill(skill) {
-    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0) return false;
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined) return false;
     const {effect} = skill;
     let axis, center;
     if (effect.type === 'heal') {
@@ -191,6 +276,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     spiritEffects.emit({phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
       centerX:center?.x, centerY:center?.y});
     if (axis) hitSpiritSkill(effect, axis, center);
+    hero.dashRecovery=0;
     stopSliding();
     qiDelay = qiRecoveryDelay;
     spiritNotice = 1.6;
@@ -253,7 +339,15 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     effects.update(dt);
     for (const image of afterimages) image.age+=dt;
     tickTrainingTargets(trainingPosts, dt);
-    if (updateDash(dt)) return;
+    if (!canAct() && hero.jumpProgress!==undefined) resetJump();
+    hero.dashRecovery=Math.max(0,(hero.dashRecovery ?? 0)-dt/dashRecoveryDuration);
+    const dashing=updateDash(dt);
+    if (hero.jumpProgress!==undefined) {
+      updateJump(dt,dashing);
+      return;
+    }
+    hero.jumpLanding=Math.max(0,(hero.jumpLanding ?? 0)-dt);
+    if (dashing) return;
     if (!canAct()) return;
     if (fight.index < 0) {
       move(dt);
@@ -312,7 +406,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
   }
 
-  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,attack:attackInput,requestDash,
+  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,attack:attackInput,requestDash,requestJump,resetJump,
     castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
     drawSpiritEffects:spiritEffects.draw, spiritCasterPose:spiritEffects.casterPose, spiritTargetRecoil:spiritEffects.targetRecoil,
     clearSpiritEffects() { spiritDefense.clear(); spiritEffects.clear(); },

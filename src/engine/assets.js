@@ -13,8 +13,11 @@ function loadImage(url) {
   return pendingImages.get(url);
 }
 
-export async function loadAtlases(files) {
-  const loaded = await Promise.all(Object.entries(files).map(async ([name, url]) =>
-    [name, await loadImage(url)]));
+export async function loadAtlases(files, onImageReady) {
+  const loaded = await Promise.all(Object.entries(files).map(async ([name, url]) => {
+    const image = await loadImage(url);
+    onImageReady?.();
+    return [name, image];
+  }));
   return Object.fromEntries(loaded);
 }

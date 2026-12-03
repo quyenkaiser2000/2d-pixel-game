@@ -141,6 +141,13 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     billow(x,y,7,direction,2,1.18);
   }
 
+  function splashAt(x,y,direction) {
+    const point=rippleOrigin?.(x,y);
+    if (!point) return false;
+    kickWater(point[0],point[1],direction);
+    return true;
+  }
+
   function beginSwordWind(technique, direction) {
     const wave=spareEffect(windWaves);
     wave.age=0; wave.life=technique.wind.lifetime;
@@ -313,7 +320,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     updateMotes(dt);
   }
 
-  return {update, scatterPowder, burst, beginSwordWind, impact,
+  return {update, scatterPowder, burst, beginSwordWind, impact, splashAt,
     reducedEffects, windWaves, drawExposedGround, drawWaterRipples, traceSnow,
     drawCombatMotes, drawPowder, snowOpacity};
 }

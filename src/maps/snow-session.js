@@ -103,7 +103,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world,start,frame,advance,blur,cancelRun,dispose(){ cancelRun(); pvp.dispose(); },goTo:(x,y)=>autoRun.goTo(hero,x,y),
-    restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
+    restorePosition(x,y){
+      if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
+      combat.resetJump();
+      Object.assign(hero,{x,y});
+    },
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (!combat.castSpiritSkill(skill)) return false;
@@ -111,6 +115,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       return true;
     },
     dash(){ cancelRun(); combat.requestDash(); },
+    jump(){ if (combat.requestJump()) cancelRun(); },
     pointAt:(px,py)=>pvp.toWorld(px,py),
     pick(x,y){
       if (pvp.lockAt(x,y)) { if (enemy.encounter.targeted) enemy.toggleTarget(); return true; }

@@ -36,7 +36,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function requestDash() {
     if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
     dash.requested=.55;
-    dash.requestedDirection=directedInput() || fight.direction;
+    // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
+    dash.requestedDirection=directedInput() || hero.direction || fight.direction;
     if (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0)) {
       if (!dash.cooldown) startDash();
     }
@@ -125,7 +126,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function beginAttack(index,direction) {
     stopSliding();
-    fight.direction=targetDirection() || direction || directedInput() || fight.direction;
+    fight.direction=targetDirection() || direction || directedInput() || hero.direction || fight.direction;
     fight.index = index;
     fight.age = 0;
     hero.stride = 0;

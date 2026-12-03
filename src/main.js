@@ -171,6 +171,7 @@ const showCultivation = bindCultivationHud(cultivationPanel, reducedEffects);
 const showPowerNotice = bindPowerNotice(cultivationPanel, reducedEffects);
 let liveHero;
 let liveCombatPower;
+let saveProgressNow = () => {};
 
 function showHero(hero, combatPower, noticeOptions) {
   const {name, cultivationPath, tier, stats, cultivation} = hero.player;
@@ -178,6 +179,8 @@ function showHero(hero, combatPower, noticeOptions) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
   liveHero = hero;
+  // Chiến lực đổi (thay đồ, cường hoá, đột phá): lưu ngay để chỉ số PK trên server cập nhật luôn.
+  if (liveCombatPower !== undefined && combatPower !== liveCombatPower) void saveProgressNow();
   liveCombatPower = combatPower;
   setText(heroName, name);
   setText(heroPath, cultivationPath);
@@ -577,6 +580,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
     return snapshotPlayer(player, {map:activeMap,x,y});
   }
 }, openDialog);
+saveProgressNow = accounts.saveNow;
 accounts.init().then(({account, offline}) => {
   if (offline) player = createPlayer(undefined, {savedSkills:readSkills(startingCharacter)});
   else if (account) {

@@ -24,10 +24,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offHit = presence.onHit(event => {
     if (!others) return;
     const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
-    if (event.dodge) {                             // đang lướt: né được, không mất máu
-      hud.showStatus(victim ? `${event.vn} lướt né được đòn` : `Lướt né đòn của ${event.an}`);
-      return;
-    }
     const at = victim ?? hero;
     effects.burst(at.x, at.y, 25, combat.fight.direction, techniques[event.i]?.hit.particles ?? 10, false);
     if (!victim) {

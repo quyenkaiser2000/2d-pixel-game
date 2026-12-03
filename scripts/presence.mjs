@@ -87,13 +87,7 @@ export function attachPresence(server, identify) {
     if (distance > technique.reach * 1.4 + 24) return;
     attacker.lastHits.set(key, now);
     const dodging = target.state.da && target.state.da[1] + (now - target.stateAt) / 1000 < dashDodgeSeconds + .05;
-    if (dodging) {
-      for (const [ws] of inMap(attacker.map)) {
-        send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
-          dmg:0, hp:Math.ceil(target.hp), mh:target.stats.maxHp, ko:false, dodge:true});
-      }
-      return;
-    }
+    if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
     const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
     target.hp = Math.max(0, target.hp - damage);
     target.hurtAt = now;

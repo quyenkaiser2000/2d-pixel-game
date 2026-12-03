@@ -71,9 +71,8 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[1, 1, .15], da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 80));
   a.send({t:'hit', v:victim.id, i:1});
-  const dodged = await b.next(m => m.t === 'hit');
-  assert.equal(dodged.dodge, true);
-  assert.equal(dodged.hp, hit.hp);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(b.inbox.some(m => m.t === 'hit'), false);
   b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 300));
 

@@ -409,7 +409,7 @@ export const poolWater=(ctx,p)=>moatWater(ctx,p,null);
 export function drawIslandCompound(ctx,theme,patches) {
   for(const [x,y,rx,ry] of patches) plantedBed(ctx,x,y,rx,ry,theme);
   for(const pool of islandPools) if(pool.theme===theme && !pool.outline) swordPool(ctx,pool);
-  drawAcademyGround(ctx,theme);
+  if(theme!=='sword') drawAcademyGround(ctx,theme);
 }
 
 export function drawIslandMarker(ctx,{x,y,theme}) {

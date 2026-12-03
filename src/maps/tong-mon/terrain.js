@@ -1,6 +1,7 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
+import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawHerbValley,drawSealValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
@@ -174,10 +175,10 @@ const moonStairTrim={
 };
 
 const islandStairs={
-  sword:{treadShadow:'#8e927f',riser:'#7d8270',riserLight:'#9fa28e',riserBottom:'#565c52',
-    nosing:'#ddd9bd',joint:'#6f7464',cheekShadow:'#5f665a',cheek:'#a8aa95',cheekLight:'#d6d3b8',
-    cheekEdge:'#8b8e7b',cheekJoint:'#757a68',cheekBevel:'#d0cdb2',baseShadow:'#5f665a',baseLight:'#b9b8a0',
-    stones:['#b0b29d','#bdbea7','#a2a791','#b6b8a2']},
+  sword:{treadShadow:'#a8a493',riser:'#9b978a',riserLight:'#bbb7a8',riserBottom:'#6c6a60',
+    nosing:'#f0ecdd',joint:'#86837a',cheekShadow:'#6e6c62',cheek:'#c4c0b0',cheekLight:'#ece8d8',
+    cheekEdge:'#a29f91',cheekJoint:'#8f8c7f',cheekBevel:'#e4e0d0',baseShadow:'#6e6c62',baseLight:'#cfcbbb',
+    stones:['#cbc7b6','#d4d0bf','#c1bdac','#cfcbb9']},
   library:{treadShadow:'#8f87a0',riser:'#7c7392',riserLight:'#a097b4',riserBottom:'#585070',
     nosing:'#ddd6ea',joint:'#6f6886',cheekShadow:'#5f5878',cheek:'#a9a1bd',cheekLight:'#d8d0e6',
     cheekEdge:'#8a829e',cheekJoint:'#766e8c',cheekBevel:'#d0c8e0',baseShadow:'#5f5878',baseLight:'#bab2cc',
@@ -307,10 +308,12 @@ const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
   stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
   stamp(ascentArtBounds.x,ascentArtBounds.y,ascentArtBounds.w,ascentArtBounds.h,drawAscent),
-  stamp(300,440,830,760,(ctx,land)=>{
+  stamp(230,420,1000,980,(ctx,land)=>{
     drawSwordGround(ctx,land);
+    drawVanKiemCliffLip(ctx,land);
     drawIslandCompound(ctx,'sword',swordBeds);
     drawSwordPaths(ctx,land);
+    drawVanKiemPlaza(ctx);
   }),
   stamp(230,1230,960,690,(ctx,land)=>{
     drawSwordGround(ctx,land,herbConfig);

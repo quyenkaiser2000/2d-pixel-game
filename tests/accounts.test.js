@@ -32,10 +32,13 @@ test('Progress survives restarting the account service and belongs to the logged
   const registered = await call('register', {method:'POST', body:credentials});
   assert.equal(registered.status, 201);
   const token = registered.headers.get('set-cookie').split(';')[0];
+  const spiritRoots = {awakened:true, rootIds:['kim']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
     currency:{linhThach:25},
     equipment:{materials:{frost:3}},
+    spiritRoots,
+    skills:{slots:[null, 'kim-phong-tram']},
     journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0, 0, 9]}},
     location:{map:'tong-mon',x:1700,y:2001}
   };
@@ -43,13 +46,20 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal((await call('progress', {method:'PUT', body})).status, 401);
   const saves = await Promise.all([1,2].map(() => call('progress', {method:'PUT', token, body})));
   assert.deepEqual(saves.map(response => response.status).sort(), [200,409]);
+  const changedRoots = {revision:1, progress:{...progress, spiritRoots:{awakened:true, rootIds:['hoa']},
+    skills:{slots:[null, 'kim-phong-tram', 'liet-hoa-chuong']}}};
+  assert.equal((await call('progress', {method:'PUT', token, body:changedRoots})).status, 200);
 
   api.close();
   api = await createAccountApi(file);
   const login = await call('login', {method:'POST', body:credentials});
   assert.equal(login.status, 200);
   const {account} = await login.json();
-  assert.equal(account.revision, 1);
+  assert.equal(account.revision, 2);
+  assert.deepEqual(account.progress.spiritRoots, spiritRoots);
+  assert.deepEqual(account.progress.skills.learned, ['kiem-khi', 'kim-phong-tram']);
+  assert.equal(account.progress.skills.slots[1], 'kim-phong-tram');
+  assert.equal(account.progress.skills.slots[2], null);
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.cultivation.breakthroughPills, 2);
   assert.equal(player.currency.linhThach, 25);

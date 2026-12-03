@@ -22,7 +22,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const {hero}=character;
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   const sprites=createSnowAtlases(ctx,atlases);
-  const project=(x,y)=>[renderPixel(x),renderPixel(y-world.surfaceHeightAt(x,y))];
+  const project=(x,y,z=0,groundX=x,groundY=y)=>[
+    renderPixel(x),renderPixel(y-world.surfaceHeightAt(groundX,groundY)-z)
+  ];
   const drawShadow=()=>{
     ctx.save();
     ctx.scale(swordsmanScale,swordsmanScale);
@@ -39,6 +41,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       const wolfHit=enemy.hitWolf(technique,axis);
       return pvp.hitPlayers(technique,axis) || wolfHit;
     },
+    hitSpiritSkill:(effect,axis,center)=>enemy.hitSpiritSkill(effect,axis,center),
+    spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
+    healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
   });
   const {dash,fight}=combat;
@@ -50,12 +55,13 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const swordsman=pvp.attach(combat,createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{
     project,
     drawShadow,
+    drawSpirit:false,
     opacity:()=>{
       if (enemy.encounter.outcome==='lost' || pvp.knockedOut()) return .52;
       return enemy.encounter.hurt>.20 && !reducedEffects.matches ? .72 : 1;
     }
   }));
-  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel);
+  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel,project);
   let last;
 
   function advance(dt) {
@@ -74,7 +80,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     pvp.update(now,dt);
     enemy.updateEncounterHUD();
     combat.updateHUD();
-    if (!dash.active && fight.index<0 && !pvp.knockedOut() && hero.hp>0) updateLocation();
+    if (!dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
     renderer.drawScene(dt,now/1000);
   }
 
@@ -98,7 +104,12 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const cancelRun=()=>autoRun.cancel(hero);
   return {world,start,frame,advance,blur,cancelRun,dispose(){ cancelRun(); pvp.dispose(); },goTo:(x,y)=>autoRun.goTo(hero,x,y),
     restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
-    attack(){ cancelRun(); combat.attack(); },
+    attack(){ cancelRun(); return combat.attack(); },
+    castSpiritSkill(skill){
+      if (!combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
     dash(){ cancelRun(); combat.requestDash(); },
     pointAt:(px,py)=>pvp.toWorld(px,py),
     pick(x,y){

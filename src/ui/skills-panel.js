@@ -1,3 +1,4 @@
+import { getSpiritRoot } from '../characters/spirit-roots.js';
 import { calculateHitDamage } from '../skills/combat-stats.js';
 import { skillSlotCount } from '../skills/skill-book.js';
 import { formatNumber, setText } from './hud.js';
@@ -12,15 +13,20 @@ function icon() {
   return element;
 }
 
-function skillKind(skill) {
-  return skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
+function skillKind(skill, root) {
+  const kind = skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
+  return root ? `${kind} · Hệ ${root.name}` : kind;
 }
 
 function skillState(entry) {
-  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
+  const isElemental = Boolean(entry.skill.requiredSpiritRoot);
+  if (!entry.learned) {
+    if (isElemental) return 'Chưa mở';
+    return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
+  }
   if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
   if (entry.slot) return `Ô ${entry.slot}`;
-  return 'Đã học';
+  return isElemental ? 'Đã mở' : 'Đã học';
 }
 
 function canMoveSkill(entry) {
@@ -55,55 +61,59 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
     <div class="skills-layout">
-      <section class="skills-library skills-frame" aria-labelledby="skills-library-heading">
-        <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
-        <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
-      </section>
-      <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
-        <div class="skills-bar-heading">
-          <h3 id="skills-bar-heading">Thanh kỹ năng</h3>
-          <p data-skills-status role="status"></p>
-        </div>
-        <ol class="skills-hotbar">
-          ${slots.map(slot => `
-            <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
-          `).join('')}
-        </ol>
-      </section>
-      <div class="skills-stage skills-frame">
-        <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
-        <div class="skills-stage-caption">
-          <h3 data-skills-name></h3>
-          <p data-skills-kind></p>
+      <div class="skills-column">
+        <section class="skills-library skills-frame" aria-labelledby="skills-library-heading">
+          <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
+          <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
+        </section>
+        <div class="skills-stage skills-frame">
+          <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
+          <div class="skills-stage-caption">
+            <h3 data-skills-name></h3>
+            <p data-skills-kind></p>
+          </div>
         </div>
       </div>
-      <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
-        <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
-        <p class="skills-description" data-skills-description></p>
-        <dl class="skills-meta">
-          <div class="skills-keys" data-skills-keys-row>
-            <dt>Thi triển</dt>
-            <dd><span data-skills-keys></span><span class="skills-touch-keys"></span></dd>
+      <div class="skills-column">
+        <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
+          <div class="skills-bar-heading">
+            <h3 id="skills-bar-heading">Thanh kỹ năng</h3>
+            <p data-skills-status role="status"></p>
           </div>
-          <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
-          <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
-        </dl>
-        <div class="skills-damage" data-skills-damage hidden>
-          <table class="skills-combo" aria-describedby="skills-damage-note">
-            <thead><tr><th scope="col">Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
-            <tbody data-skill-stages></tbody>
-            <tfoot><tr><th scope="row" colspan="2">Tổng sát thương</th><td data-skills-combo-damage></td></tr></tfoot>
-          </table>
-          <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
-        </div>
-        <p class="skills-note" data-skills-note hidden></p>
-        <div class="skills-edit" data-skills-edit hidden>
-          <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
-          <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
-          <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
-          <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
-        </div>
-      </section>
+          <ol class="skills-hotbar">
+            ${slots.map(slot => `
+              <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
+            `).join('')}
+          </ol>
+        </section>
+        <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
+          <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
+          <p class="skills-description" data-skills-description></p>
+          <dl class="skills-meta">
+            <div class="skills-keys" data-skills-keys-row>
+              <dt>Thi triển</dt>
+              <dd><span data-skills-keys></span><span class="skills-touch-keys"></span></dd>
+            </div>
+            <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
+            <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
+          </dl>
+          <p class="skills-note" data-skills-note hidden></p>
+          <div class="skills-edit" data-skills-edit hidden>
+            <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
+            <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
+            <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
+            <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
+          </div>
+          <div class="skills-damage" data-skills-damage hidden>
+            <table class="skills-combo" aria-describedby="skills-damage-note">
+              <thead><tr><th scope="col" data-skills-damage-heading>Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
+              <tbody data-skill-stages></tbody>
+              <tfoot data-skills-damage-total><tr><th scope="row" colspan="2">Tổng sát thương</th><td data-skills-combo-damage></td></tr></tfoot>
+            </table>
+            <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
+          </div>
+        </section>
+      </div>
     </div>
   `;
 
@@ -113,8 +123,11 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
   const seal = find('[data-skills-seal]');
   const name = find('[data-skills-name]');
   const kind = find('[data-skills-kind]');
+  const stage = find('.skills-stage');
   const description = find('[data-skills-description]');
   const damage = find('[data-skills-damage]');
+  const damageHeading = find('[data-skills-damage-heading]');
+  const damageTotal = find('[data-skills-damage-total]');
   const stages = find('[data-skill-stages]');
   const comboDamage = find('[data-skills-combo-damage]');
   const metadata = find('.skills-meta');
@@ -145,6 +158,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
     selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
     selectedId = selected?.skill.id;
     const {skill, learned, slot, canLearn} = selected ?? {};
+    const root = getSpiritRoot(skill?.requiredSpiritRoot);
     const editable = canMoveSkill(selected);
     if (!editable) assigning = false;
 
@@ -160,6 +174,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
       button.dataset.skillEntry = listed.id;
       button.dataset.learned = String(learned);
       button.dataset.skillDraggable = String(draggable);
+      button.toggleAttribute('data-elemental', Boolean(listed.requiredSpiritRoot));
       button.setAttribute('aria-pressed', String(listed.id === selectedId));
       art.dataset.skillIcon = listed.icon ?? '';
       label.textContent = listed.name;
@@ -180,18 +195,21 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
 
     seal.dataset.skillIcon = skill?.icon ?? '';
     seal.parentElement.hidden = !skill;
+    stage.toggleAttribute('data-elemental', Boolean(root));
     setText(name, skill?.name ?? 'Chưa có kỹ năng');
     kind.hidden = !skill;
     details.hidden = !skill;
     if (skill) {
-      setText(kind, skillKind(skill));
+      setText(kind, skillKind(skill, root));
       setText(description, skill.description ?? '');
       description.hidden = !skill.description;
       damage.hidden = !skill.damageStages?.length;
       if (!damage.hidden) {
         const attack = player.stats?.attack ?? 0;
-        const hitValues = skill.damageStages.map(stage => calculateHitDamage(stage.damageMultiplier, attack, 0));
-        stages.replaceChildren(...skill.damageStages.map((stage, index) => damageRow(stage, hitValues[index])));
+        const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
+        stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
+        setText(damageHeading, root ? 'Đòn đánh' : 'Thức kiếm');
+        damageTotal.hidden = skill.damageStages.length === 1;
         setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));
       }
       keysRow.hidden = !slot;
@@ -205,7 +223,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
       if (!qiCostRow.hidden) setText(qiCost, formatNumber(skill.qiCost));
       if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
       note.hidden = learned || canLearn;
-      if (!note.hidden) setText(note, 'Chưa đủ điều kiện học');
+      if (!note.hidden) setText(note, root ? `Thức tỉnh linh căn hệ ${root.name} để mở kỹ năng.` : 'Chưa đủ điều kiện học');
       learn.hidden = learned || !canLearn;
       assign.hidden = !editable || assigning;
       cancel.hidden = !assigning;

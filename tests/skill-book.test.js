@@ -20,14 +20,43 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(basicSkill.action, 'basic-attack');
   assert.equal(basicSkill.qiCost, 0);
   assert.equal(basicSkill.cooldown, 0);
-  assert.deepEqual(book.entries(cultivationTiers[0]), [
-    {skill:basicSkill, learned:true, slot:1, canLearn:false}
-  ]);
+  const [basic, ...rootEntries] = book.entries(cultivationTiers[0]);
+  assert.deepEqual(basic, {skill:basicSkill, learned:true, slot:1, canLearn:false});
+  assert.equal(rootEntries.length, 5);
+  assert.deepEqual(rootEntries.map(({skill}) => skill.requiredSpiritRoot), ['kim', 'moc', 'thuy', 'hoa', 'tho']);
+  for (const {skill, learned, slot, canLearn} of rootEntries) {
+    assert.equal(skill.kind, 'active');
+    assert.equal(skill.action, 'spirit-root');
+    assert.equal(learned, false);
+    assert.equal(slot, null);
+    assert.equal(canLearn, false);
+  }
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {
     learned:['kiem-khi'], slots:['kiem-khi', null, null, null, null, null, null, null]
   });
-  assert.deepEqual(getSkillCatalog('unknown-class'), []);
+  assert.deepEqual(getSkillCatalog('future-class'), rootEntries.map(({skill}) => skill));
+});
+
+test('Thức tỉnh nhiều linh căn mở đúng kỹ năng và cho gán vào các ô linh hoạt', () => {
+  let owned = [];
+  const book = createSkillBook(swordCatalog, undefined, () => owned);
+  const kim = 'kim-phong-tram';
+  const tho = 'thach-giap-quyet';
+  const thuy = 'han-thuy-an';
+  const tier = cultivationTiers[0];
+  assert.equal(book.learn(kim, foundationTier), false);
+  assert.equal(book.assign(2, kim), false);
+
+  owned = ['kim', 'tho'];
+  assert.deepEqual(book.entries(tier).filter(({learned}) => learned).map(({skill}) => skill.id), ['kiem-khi', kim, tho]);
+  assert.equal(book.learn(kim, foundationTier), false);
+  assert.equal(book.assign(1, kim), false);
+  assert.equal(book.assign(2, thuy), false);
+  assert.equal(book.assign(2, kim), true);
+  assert.equal(book.assign(3, tho), true);
+  assert.equal(book.skillAt(2).id, kim);
+  assert.equal(book.skillAt(3).id, tho);
 });
 
 test('Học kỹ năng kiểm tra cả mốc cảnh giới và kỹ năng tiên quyết', () => {

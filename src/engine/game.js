@@ -14,7 +14,10 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const pvp = createPvp({ctx, atlases, effects, hero, hud});
-  const combat = createCombat(character, world, input, effects, hud, {idleTitle, hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection});
+  const combat = createCombat(character, world, input, effects, hud, {
+    idleTitle, hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
+    healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined
+  });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
@@ -30,7 +33,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     last = now;
     advance(dt);
-    if (world.zoneAt && !pvp.knockedOut() && !combat.dash.active && combat.fight.index < 0) {
+    if (world.zoneAt && !pvp.knockedOut() && !combat.hasSpiritNotice() && !combat.dash.active && combat.fight.index < 0) {
       const zone = idleTitle();
       if (zone !== displayedZone) {
         displayedZone = zone;
@@ -59,7 +62,12 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   return {world, start, frame, advance, blur, cancelRun,
     restorePosition(x,y){ if(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y)) Object.assign(hero,{x,y}); },
     goTo:(x,y)=>autoRun.goTo(hero,x,y),
-    attack(){ cancelRun(); combat.attack(); },
+    attack(){ cancelRun(); return combat.attack(); },
+    castSpiritSkill(skill){
+      if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
     target:() => pvp.cycleTarget(),
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),

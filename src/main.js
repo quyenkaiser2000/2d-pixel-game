@@ -59,7 +59,6 @@ const minimap = createMinimap(document.querySelector('#minimap-view'), mapOvervi
 const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
 let mapRouteRequest;
 let forgeTestRoll = 'natural';
-const spiritRootTests = new WeakMap();
 
 function playerDataKey(section, character) {
   return `luyen-kiem:${section}:v1:${character.id}`;
@@ -83,7 +82,7 @@ function savePlayerData(section, character, data) {
 }
 
 function getSpiritRootView(player) {
-  const test = spiritRootTests.get(player);
+  const test = player.testSpiritRoots;
   return {profile:test ?? player.spiritRoots, testing:Boolean(test)};
 }
 
@@ -176,13 +175,13 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   assignSkill(slot, skillId) {
     if (!player.skillBook.assign(slot, skillId)) return false;
-    savePlayerData('skills', player, player.skillProgress);
+    if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
     showSkillHotbar(liveHero);
     return true;
   },
   learnSkill(skillId) {
     if (!player.skillBook.learn(skillId, player.tier)) return false;
-    savePlayerData('skills', player, player.skillProgress);
+    if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
     showSkillHotbar(liveHero);
     return true;
   },
@@ -338,7 +337,11 @@ const input = createInput(hud, {
   isBlocked: isDialogOpen,
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    skillCasting.cast(liveHero, slot, skill => skill.action === 'basic-attack' && game.attack());
+    skillCasting.cast(liveHero, slot, skill => {
+      if (skill.action === 'basic-attack') return game.attack();
+      if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
+      return false;
+    });
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   target: () => { if (!pendingMap) game?.target?.(); },
@@ -381,9 +384,13 @@ progressionDebugDialog = bindProgressionDebug({
   changeSpiritRoots(action, id) {
     const activePlayer = game && !pendingMap && liveHero?.player;
     if (!activePlayer) return false;
-    if (action === 'reset') return spiritRootTests.delete(activePlayer);
+    if (action === 'reset') {
+      if (!activePlayer.testSpiritRoots) return false;
+      activePlayer.setTestSpiritRoots();
+      return true;
+    }
     if (action === 'roll') {
-      spiritRootTests.set(activePlayer, rollSpiritRoots());
+      activePlayer.setTestSpiritRoots(rollSpiritRoots());
       return true;
     }
     if (!getSpiritRoot(id)) return false;
@@ -392,7 +399,7 @@ progressionDebugDialog = bindProgressionDebug({
     if (action === 'add' && !rootIds.includes(id)) updated = [...rootIds, id];
     if (action === 'remove' && rootIds.includes(id)) updated = rootIds.filter(rootId => rootId !== id);
     if (!updated) return false;
-    spiritRootTests.set(activePlayer, createSpiritRootProfile({awakened:true, rootIds:updated}));
+    activePlayer.setTestSpiritRoots(createSpiritRootProfile({awakened:true, rootIds:updated}));
     return true;
   },
   selectTier(id) {

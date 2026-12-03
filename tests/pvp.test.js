@@ -8,8 +8,8 @@ import WebSocket from 'ws';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
 
-function open(port) {
-  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`);
+function open(port, account) {
+  const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
   const inbox = [];
   ws.on('message', data => inbox.push(JSON.parse(data)));
   return new Promise(resolve => ws.on('open', () => resolve({ws, inbox,
@@ -195,4 +195,56 @@ test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => 
   presence.updateStats('thanh_van', {stats:{maxHp:118, maxQi:66, maxStamina:120, attack:14, defense:11}, realm:'Luyện Khí', power:200});
   const updated = await a.next(m => m.t === 'w' && m.me?.mh === 118);
   assert.equal(updated.me.h, 118);
+});
+
+test('Mộc hồi máu theo đợt trên máy chủ và dừng khi giao đấu với người chơi', async t => {
+  const server = createServer();
+  const stats = {maxHp:100, maxQi:60, maxStamina:100, attack:10, defense:3};
+  const profiles = {
+    thanh_van:{name:'thanh_van', stats, spiritRootIds:['moc']},
+    mac_linh:{name:'mac_linh', stats, spiritRootIds:['moc']}
+  };
+  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']]);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const {port} = server.address();
+  const [healer, duelist, guest] = await Promise.all([open(port, 'thanh_van'), open(port, 'mac_linh'), open(port)]);
+  const map = 'sa-mac';
+  function move(player, x, f = 0) {
+    player.send({t:'s', m:map, x, y:500, d:1, st:0, f});
+  }
+  move(healer, 650);
+  move(duelist, 560);
+  move(guest, 500);
+  const ready = await guest.next(m => m.t === 'w' && m.me.safe === 0 && m.p.length === 2, 3500);
+  const targetId = ready.p.find(player => player.n === 'mac_linh').id;
+  for (const player of [healer, duelist, guest]) player.send({t:'hurt', dmg:35});
+  for (const player of [healer, duelist]) {
+    await player.next(m => m.t === 'w' && m.me.h === 65 && m.me.spiritHeal);
+    player.send({t:'spirit-heal', m:map, amount:1000});
+    await player.next(m => m.t === 'w' && m.me.h === 65 && !m.me.spiritHeal);
+  }
+  const guestHurt = await guest.next(m => m.t === 'w' && m.me.h === m.me.mh - 35);
+  assert.equal(guestHurt.me.spiritHeal, false);
+  guest.send({t:'spirit-heal', m:map});
+
+  move(guest, 500, [0, 1, .15]);
+  guest.send({t:'hit', v:targetId, i:0});
+  const hit = await duelist.next(m => m.t === 'hit');
+  assert.ok(hit.hp < 65);
+  assert.deepEqual(await duelist.next(m => m.t === 'spirit-heal-effect'), {t:'spirit-heal-effect', m:map, phase:'heal-end'});
+
+  const firstPulse = await healer.next(m => m.t === 'w' && m.me.h === 68);
+  assert.equal(firstPulse.me.spiritHeal, false);
+  healer.send({t:'spirit-heal', m:map});
+  duelist.send({t:'spirit-heal', m:map});
+
+  await healer.next(m => m.t === 'w' && m.me.h === 77, 4000);
+  assert.deepEqual(healer.inbox.filter(m => m.t === 'spirit-heal-effect'),
+    Array.from({length:4}, () => ({t:'spirit-heal-effect', m:map, phase:'heal'})));
+  assert.equal(duelist.inbox.some(m => m.t === 'spirit-heal-effect'), false);
+  assert.equal(guest.inbox.some(m => m.t === 'spirit-heal-effect'), false);
+  assert.equal(duelist.inbox.some(m => m.t === 'w' && m.me.h > hit.hp && m.me.h < 65), false);
+  assert.equal(duelist.inbox.some(m => m.t === 'w' && m.me.spiritHeal && m.me.h < 65), false);
+  assert.equal(guest.inbox.some(m => m.t === 'w' && m.me.h > guestHurt.me.h && m.me.h < guestHurt.me.mh), false);
 });

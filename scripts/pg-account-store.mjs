@@ -1,5 +1,5 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {questRows, readQuests} from './account-store.mjs';
+import {questRows, readQuests, readSpiritRoots} from './account-store.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -9,9 +9,12 @@ export function openPostgresAccountStore(db) {
   const sessionAccount = async (hash, q = db.query) => hash ? (await q(
     `select a.id, a.username from game.sessions s join game.accounts a on a.id = s.account_id
      where s.hash = $1 and s.expires > $2`, [hash, Date.now()]))[0] : undefined;
+  const rootsFor = async (q, id) => readSpiritRoots(await q(
+    'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]));
 
   async function writeProgress(q, id, revision, incoming) {
-    const {player, location} = restorePlayer(incoming);
+    const savedRoots = await rootsFor(q, id);
+    const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = snapshotPlayer(player, location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -38,8 +41,7 @@ export function openPostgresAccountStore(db) {
     for (const [map, objective] of questRows(journeys)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
-    // The character upsert serializes the first awakening with other saves for this account.
-    if (spiritRoots.awakened && !(await q('select 1 from game.spirit_roots where account_id = $1 limit 1', [id])).length) {
+    if (spiritRoots.awakened && !savedRoots.awakened) {
       for (const [index, rootId] of spiritRoots.rootIds.entries()) {
         await q('insert into game.spirit_roots (account_id, root_id, ord) values ($1,$2,$3)', [id, rootId, index + 1]);
       }
@@ -54,7 +56,6 @@ export function openPostgresAccountStore(db) {
       const skills = await q('select skill, slot from game.skills where account_id = $1 order by ord', [id]);
       const materials = await q('select material, quantity from game.inventory where account_id = $1 order by material', [id]);
       const quests = await q('select map, objective from game.quest_progress where account_id = $1 order by ord', [id]);
-      const roots = await q('select root_id from game.spirit_roots where account_id = $1 order by ord', [id]);
       const slots = Array(8).fill(null);
       for (const {skill, slot} of skills) if (slot !== null) slots[slot - 1] = skill;
       return {username, revision:character.revision, progress:{
@@ -68,7 +69,7 @@ export function openPostgresAccountStore(db) {
           enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
         },
         skills:{learned:skills.map(({skill}) => skill), slots},
-        spiritRoots:{awakened:roots.length > 0, rootIds:roots.map(({root_id}) => root_id)},
+        spiritRoots:await rootsFor(q, id),
         journeys:readQuests(quests),
         location:character.map === null ? undefined : {map:character.map, x:character.x, y:character.y}
       }};

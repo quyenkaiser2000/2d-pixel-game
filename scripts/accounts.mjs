@@ -6,10 +6,15 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
-// Thông tin công khai khi người khác khoá vào mình: cảnh giới, chiến lực, chỉ số PK.
+// Hồ sơ máy chủ dùng cho chỉ số giao đấu và quyền thi triển kỹ năng linh căn.
 export function publicProfile(progress) {
   const {player} = restorePlayer(progress);
-  return {stats:player.stats, realm:player.tier.label, power:calculateCombatPower(player.stats)};
+  return {
+    stats:player.stats,
+    realm:player.tier.label,
+    power:calculateCombatPower(player.stats),
+    spiritRootIds:player.spiritRoots.rootIds
+  };
 }
 
 const scrypt = promisify(deriveKey);
@@ -165,7 +170,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         return;
       }
       if (req.method === 'PUT' && path === '/api/progress') {
-        if (!(await store.authenticated(digest))) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const account = await store.authenticated(digest);
+        if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         const body = await readJson(req);
         if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
             Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
@@ -173,9 +179,14 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});
-        // Thay đồ, cường hoá, đột phá: chỉ số PK trên server cập nhật theo bản vừa lưu.
-        const account = await store.authenticated(digest);
-        if (account) accountApi.onProgressSaved?.(account.username, publicProfile(body.progress));
+        if (accountApi.onProgressSaved) {
+          try {
+            const {progress} = await store.publicAccount(account);
+            accountApi.onProgressSaved(account.username, publicProfile(progress));
+          } catch (error) {
+            console.error('Không đồng bộ được hồ sơ chiến đấu sau khi lưu.', error);
+          }
+        }
         return;
       }
       throw new RequestError(404, 'Không tìm thấy chức năng.');

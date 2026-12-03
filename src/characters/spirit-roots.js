@@ -1,32 +1,24 @@
-function root(id, name, role, talent, skill) {
-  return Object.freeze({id, name, role, talent:Object.freeze(talent), skill:Object.freeze(skill)});
+import { getSpiritRootSkill } from '../skills/spirit-root-skills.js';
+
+function root(id, name, role, talent) {
+  return Object.freeze({id, name, role, talent:Object.freeze(talent), skill:getSpiritRootSkill(id)});
 }
 
 export const spiritRoots = Object.freeze([
   root('kim', 'Kim', 'Xuyên giáp', {
     id:'kim-cot', name:'Kim Cốt', description:'Ngưng linh lực thành phong mang, tăng khả năng xuyên phòng ngự.'
-  }, {
-    id:'kim-phong-tram', name:'Kim Phong Trảm', description:'Phóng một đường linh nhận sắc bén xuyên qua mục tiêu phía trước.'
   }),
   root('moc', 'Mộc', 'Hồi phục', {
     id:'sinh-tuc', name:'Sinh Tức', description:'Hấp thu sinh khí để tăng hiệu quả hồi phục theo thời gian.'
-  }, {
-    id:'thanh-moc-hoi-nguyen', name:'Thanh Mộc Hồi Nguyên', description:'Dẫn mộc linh khí hồi phục sinh lực trong thời gian ngắn.'
   }),
   root('thuy', 'Thủy', 'Khống chế', {
     id:'thuy-mach', name:'Thủy Mạch', description:'Điều hòa kinh mạch để hồi Chân khí đều hơn.'
-  }, {
-    id:'han-thuy-an', name:'Hàn Thủy Ấn', description:'Kết thủy khí thành ấn lạnh làm chậm mục tiêu trong vùng ảnh hưởng.'
   }),
   root('hoa', 'Hỏa', 'Bộc phát', {
     id:'chich-tam', name:'Chích Tâm', description:'Tụ hỏa trong đan điền, khuếch đại sát thương lên mục tiêu đang bị thiêu đốt.'
-  }, {
-    id:'liet-hoa-chuong', name:'Liệt Hỏa Chưởng', description:'Giải phóng hỏa linh khí theo hình quạt và thiêu đốt mục tiêu.'
   }),
   root('tho', 'Thổ', 'Chống chịu', {
     id:'thach-cot', name:'Thạch Cốt', description:'Ổn định thân thể, giảm sức đẩy lùi từ đòn nặng.'
-  }, {
-    id:'thach-giap-quyet', name:'Thạch Giáp Quyết', description:'Ngưng thổ linh khí thành giáp hấp thụ sát thương trong thời gian ngắn.'
   })
 ]);
 

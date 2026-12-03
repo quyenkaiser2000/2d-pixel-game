@@ -233,6 +233,19 @@ def navigation_hud(page):
         expect(dialog).to_be_hidden()
 
 
+def expect_skill_icon(icon, skill_id):
+    expect(icon).to_be_visible()
+    expect(icon).to_have_attribute('data-skill-icon', skill_id)
+    assert icon.evaluate(r'''async (element, id) => {
+      const source = getComputedStyle(element).backgroundImage.match(/^url\("([^"]+)"\)$/)?.[1];
+      if (!source || !new URL(source).pathname.endsWith(`/assets/ui/skills/${id}.webp`)) return false;
+      const image = new Image();
+      image.src = source;
+      await image.decode();
+      return image.naturalWidth > 0 && image.naturalWidth === image.naturalHeight;
+    }''', skill_id), skill_id
+
+
 def spirit_roots_hud(page, url, touch=False):
     page.goto(url + ('?debug=1' if touch else '') + '#khe-truc')
     ready(page, 'khe-truc')
@@ -320,6 +333,7 @@ def spirit_roots_hud(page, url, touch=False):
     expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Hỏa')
     expect(roots.locator('[data-spirit-root-talent-description]')).to_be_visible()
     expect(roots.locator('[data-spirit-root-skill-description]')).to_be_visible()
+    expect_skill_icon(roots.locator('[data-spirit-root-skill-art]'), 'liet-hoa-chuong')
     expect(roots).to_have_attribute('data-awakened', 'false')
     expect(owned).to_have_count(0)
     open_admin()
@@ -398,7 +412,7 @@ def spirit_roots_hud(page, url, touch=False):
 
 
 def skills_hud(page, url, touch=False):
-    page.goto(url + '#khe-truc')
+    page.goto(url + '?skills-check=1#khe-truc')
     ready(page, 'khe-truc')
 
     def activate(locator):
@@ -412,7 +426,17 @@ def skills_hud(page, url, touch=False):
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(panel.locator('[data-skill-entry]')).to_have_count(1)
+    expect(panel.locator('[data-skill-entry]')).to_have_count(6)
+    for skill_id in ('kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'):
+        expect_skill_icon(panel.locator(f'[data-skill-entry="{skill_id}"] .skills-art'), skill_id)
+    fire = panel.locator('[data-skill-entry="liet-hoa-chuong"]')
+    expect(fire).to_have_attribute('data-learned', 'false')
+    activate(fire)
+    expect_skill_icon(panel.locator('[data-skills-seal]'), 'liet-hoa-chuong')
+    expect(panel.locator('[data-skills-qi-cost]')).to_have_text('16')
+    expect(panel.locator('[data-skills-cooldown]')).to_have_text('10 giây')
+    expect(panel.locator('[data-skill-stage-name]')).to_have_count(4)
+    expect(panel.locator('[data-skills-action="assign"]')).to_be_hidden()
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -485,6 +509,38 @@ def skills_hud(page, url, touch=False):
         page.keyboard.press('Shift')
     expect(stamina).to_have_text('80 / 100')
     expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
+
+    activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
+    activate(dialog.locator('#open-progression-admin'))
+    admin = page.locator('#progression-debug-dialog')
+    admin.locator('#debug-spirit-root').select_option('hoa')
+    activate(admin.locator('#debug-add-spirit-root'))
+    activate(admin.locator('#debug-close'))
+    activate(page.locator('#hud-shortcuts [data-hud-page="skills"]'))
+    expect(fire).to_have_attribute('data-learned', 'true')
+    slot = panel.locator('[data-skill-slot="2"]')
+    if touch:
+        activate(fire)
+        activate(panel.locator('[data-skills-action="assign"]'))
+        activate(slot)
+    else:
+        fire.drag_to(slot)
+    expect(slot).to_have_attribute('data-slot-state', 'filled')
+    activate(dialog.locator('.hud-dialog-close'))
+    hotbar_skill = page.locator('[data-cast-slot="2"]')
+    expect(hotbar_skill).to_have_accessible_name('Ô 2, Liệt Hỏa Chưởng')
+    expect_skill_icon(hotbar_skill.locator('.hud-skill-art'), 'liet-hoa-chuong')
+    if touch:
+        activate(hotbar_skill)
+    else:
+        page.keyboard.press('Digit2')
+    expect(page.locator('#hero-qi-value')).to_have_text('44 / 60')
+    expect(hotbar_skill.locator('.hud-skill-timer')).to_be_visible()
+    expect(page.locator('#combat-status')).to_have_text('Liệt Hỏa Chưởng')
+    page.reload()
+    ready(page, 'khe-truc')
+    expect(hotbar_skill).to_have_count(0)
 
 
 def cultivation_admin(page):

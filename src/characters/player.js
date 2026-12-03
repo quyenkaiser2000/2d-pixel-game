@@ -11,8 +11,10 @@ export function createPlayer(tier = startingTier, {
   character = startingCharacter, savedSkills, savedSpiritRoots, onSpiritRootsAwakened
 } = {}) {
   const equipment = createEquipment();
-  const skillBook = createSkillBook(getSkillCatalog(character.classId), savedSkills);
   let spiritRoots = createSpiritRootProfile(savedSpiritRoots);
+  const catalog = getSkillCatalog(character.classId);
+  const skillBook = createSkillBook(catalog, savedSkills, () => spiritRoots.rootIds);
+  let testSpiritRoots, testSkillBook;
   const player = {
     ...character,
     tier,
@@ -25,7 +27,13 @@ export function createPlayer(tier = startingTier, {
   };
   // Keep runtime actions off the serializable character profile.
   Object.defineProperties(player, {
-    skillBook: {value:skillBook},
+    skillBook: {get:() => testSkillBook ?? skillBook},
+    testSpiritRoots: {get:() => testSpiritRoots},
+    setTestSpiritRoots: {value(profile) {
+      const layout = (testSkillBook ?? skillBook).snapshot();
+      testSpiritRoots = profile;
+      testSkillBook = profile ? createSkillBook(catalog, layout, () => profile.rootIds) : undefined;
+    }},
     awakenSpiritRoots: {value(roll) {
       const awakened = awakenSpiritRoots(spiritRoots, roll);
       if (awakened !== spiritRoots) {

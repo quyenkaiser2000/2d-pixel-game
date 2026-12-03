@@ -66,14 +66,31 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
     method:'PUT', token:loginToken, body:{revision, progress:{...progress, ...update}}
   })).status;
   assert.equal(await storeRoots(1, {spiritRoots:{awakened:true, rootIds:['hoa', 'kim', 'hoa', 'unknown']}}), 200);
-  assert.equal(await storeRoots(2, {spiritRoots:{awakened:true, rootIds:['thuy']}}), 200);
-  assert.equal(await storeRoots(3, {}), 200);
+  const skills = {slots:[null, 'liet-hoa-chuong', 'han-thuy-an']};
+  assert.equal(await storeRoots(2, {skills, spiritRoots:{awakened:true, rootIds:['thuy']}}), 200);
+  const afterMismatch = await (await call('account', {token:loginToken})).json();
+  assert.equal(afterMismatch.account.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(afterMismatch.account.progress.skills.slots[2], null);
+  assert.equal(await storeRoots(3, {skills}), 200);
   const resumed = await call('account', {token:loginToken});
   assert.equal(resumed.status, 200);
   const {account:resumedAccount} = await resumed.json();
   assert.equal(resumedAccount.revision, 4);
   assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
-  assert.deepEqual(restorePlayer(resumedAccount.progress).player.spiritRoots, roots);
+  assert.equal(resumedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(resumedAccount.progress.skills.slots[2], null);
+  const restored = restorePlayer(resumedAccount.progress).player;
+  assert.deepEqual(restored.spiritRoots, roots);
+  assert.equal(restored.skillBook.skillAt(2).id, 'liet-hoa-chuong');
+
+  const importedProfile = {...progress, spiritRoots:roots, skills};
+  const imported = {username:'imported', salt:'fake-salt', passwordHash:'fake-hash', revision:1, progress:importedProfile};
+  assert.equal(await store.importAccount(imported), true);
+  assert.equal(await store.importAccount(imported), false);
+  const importedAccount = await store.publicAccount(await store.lookup(imported.username));
+  assert.deepEqual(importedAccount.progress.spiritRoots, roots);
+  assert.equal(importedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(importedAccount.progress.skills.slots[2], null);
   assert.equal((await call('login', {method:'POST', body:{...credentials, password:'wrong-password'}})).status, 401);
 
   const forgeInputs = {...resumedAccount.progress, equipment:{materials:{fang:2}}};

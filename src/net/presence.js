@@ -7,8 +7,10 @@ const sendInterval = 66;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
+const spiritHealListeners = new Set();
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
+let meMap;
 
 function online() {
   return typeof document !== 'undefined' && document.querySelector('meta[name="luyen-kiem-online"]');
@@ -32,9 +34,16 @@ function connect() {
       for (const listener of hitListeners) listener(data);
       return;
     }
+    if (data.t === 'spirit-heal-effect') {
+      if (data.phase === 'heal' || data.phase === 'heal-end') {
+        for (const listener of spiritHealListeners) listener(data.phase);
+      }
+      return;
+    }
     if (data.t !== 'w') return;
     const wasKo = Boolean(me?.ko);
     me = data.me ?? null;
+    meMap = data.m;
     if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
@@ -50,12 +59,14 @@ function connect() {
     socket = undefined;
     remotes.clear();
     me = null;
+    meMap = undefined;
     if (!closed) setTimeout(connect, Math.min(10000, 1000 * 2 ** retry++));
   });
 }
 
 export const presence = {
   setMap(id) {
+    if (mapId !== id) meMap = undefined;
     mapId = id;
     remotes.clear();
     if (!socket) connect();
@@ -79,8 +90,14 @@ export const presence = {
     lastKiller = source;
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
   },
+  sendSpiritHeal() {
+    if (meMap !== mapId || !me?.spiritHeal || socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify({t:'spirit-heal', m:mapId}));
+    return true;
+  },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
+  onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   map:() => mapId,

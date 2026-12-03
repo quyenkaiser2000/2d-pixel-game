@@ -105,6 +105,10 @@ export function readQuests(rows) {
   return journeys;
 }
 
+export function readSpiritRoots(rows) {
+  return {awakened:rows.length > 0, rootIds:rows.map(({root_id}) => root_id)};
+}
+
 export async function openAccountStore(file, legacyFile) {
   await mkdir(dirname(file), {recursive:true, mode:0o700});
   const handle = await open(file, 'a', 0o600);
@@ -153,7 +157,8 @@ export async function openAccountStore(file, legacyFile) {
     }
 
     function writeProgress(id, revision, incoming) {
-      const {player, location} = restorePlayer(incoming);
+      const savedRoots = readSpiritRoots(rootsFor.all(id));
+      const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
       const progress = snapshotPlayer(player, location);
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
@@ -169,7 +174,7 @@ export async function openAccountStore(file, legacyFile) {
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
       for (const [map, objective] of questRows(journeys)) insertQuest.run(id, map, objective);
-      if (spiritRoots.awakened && !rootsFor.get(id)) {
+      if (spiritRoots.awakened && !savedRoots.awakened) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
           insertRoot.run(id, rootId, index + 1);
         }
@@ -182,7 +187,6 @@ export async function openAccountStore(file, legacyFile) {
         if (!character) return {username, revision:0, progress:null};
         const items = equipmentFor.all(id);
         const skills = skillsFor.all(id);
-        const roots = rootsFor.all(id);
         const slots = Array(8).fill(null);
         for (const {skill, slot} of skills) {
           if (slot !== null) slots[slot - 1] = skill;
@@ -198,7 +202,7 @@ export async function openAccountStore(file, legacyFile) {
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
           skills:{learned:skills.map(({skill}) => skill), slots},
-          spiritRoots:{awakened:roots.length > 0, rootIds:roots.map(({root_id}) => root_id)},
+          spiritRoots:readSpiritRoots(rootsFor.all(id)),
           journeys:readQuests(questsFor.all(id)),
           location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
         };

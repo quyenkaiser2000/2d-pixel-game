@@ -1,4 +1,5 @@
 import { techniques } from './sword-combo.js';
+import { spiritRootSkills } from './spirit-root-skills.js';
 
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
@@ -25,8 +26,8 @@ const swordCultivatorSkills = Object.freeze([
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);
-const emptyCatalog = Object.freeze([]);
 
 export function getSkillCatalog(classId) {
-  return catalogsByClass.get(classId) ?? emptyCatalog;
+  const classSkills = catalogsByClass.get(classId);
+  return classSkills ? Object.freeze([...classSkills, ...spiritRootSkills]) : spiritRootSkills;
 }

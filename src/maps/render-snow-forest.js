@@ -6,9 +6,9 @@ import {drawTarget} from '../npcs/training-target.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
 
-export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel) {
+export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project) {
   const {hero,feet}=character;
-  const {fight}=combat;
+  const {fight,drawSpiritEffects,spiritTargetRecoil}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
   const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
@@ -194,7 +194,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       else if (age<.39) tweenFrame=4;
       else if (age<.53) tweenFrame=3;
     }
-    const recoil=wolf.recoil/.19;
+    const recoil=3*wolf.recoil/.19;
+    const spiritRecoil=spiritTargetRecoil(wolf);
     const snap=motionFrame===5?Math.sin(Math.min(age/.20,1)*Math.PI)*5:0;
     const breath=state==='idle' || state==='recover'?1+.022*Math.sin(age*6):1;
     const crouch=state==='biteWindup'?1-.05*clamp(age/wolfBiteWindup,0,1):1;
@@ -209,9 +210,10 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       ctx.restore();
     }
     ctx.save();
-    ctx.translate(renderPixel(x+wolf.dx*snap),renderPixel(y+wolf.dy*snap-jump));
+    ctx.translate(renderPixel(x+wolf.dx*snap+(spiritRecoil?.x ?? 0)),
+      renderPixel(y+wolf.dy*snap-jump+(spiritRecoil?.y ?? 0)));
     ctx.scale(wolf.facing,breath*crouch);
-    if (recoil>0) ctx.translate(-3*recoil,0);
+    if (recoil>0) ctx.translate(-recoil,0);
     const usedWalk=walking && drawWolfWalk(Math.floor((walkCycle%1)*6));
     if (!usedWalk && !drawWolfTween(tweenFrame) && !drawWolfMotion(motionFrame)) {
       const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3);
@@ -357,6 +359,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     drawWaterRipples();
     for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
     drawBridgeDeck();
+    drawSpiritEffects(ctx,project,'back');
     drawWolfTelegraph();
     drawSwordTelegraph();
     for (const foot of feet) {
@@ -398,6 +401,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       drawObject(item,cx+width/2);
     }
     while (layer<activeLayers.length) activeLayers[layer++].draw();
+    drawSpiritEffects(ctx,project,'front');
     drawCombatMotes();
     drawPowder();
     ctx.restore();

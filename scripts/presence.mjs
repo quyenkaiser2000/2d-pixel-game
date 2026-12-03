@@ -3,9 +3,9 @@ import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
 import {dashDodgeSeconds, dashLanding, inStrikeArea, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
-import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
+import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {restorePlayer} from '../src/characters/player-save.js';
-import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
@@ -14,6 +14,9 @@ const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
+const spiritHealSkill = getSpiritRootSkill('moc');
+const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
+const spiritHealPvpLockMs = 8000;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -40,6 +43,7 @@ export function attachPresence(server, identify) {
   // identify(req) -> {name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
+  const spiritHealLocks = new Map();  // shared by sockets authenticated as the same account
 
   server.on('upgrade', async (req, socket, head) => {
     if (new URL(req.url, 'http://x').pathname !== '/ws') return socket.destroy();
@@ -52,7 +56,8 @@ export function attachPresence(server, identify) {
       const stats = profile?.stats ?? baseStats;
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, account:profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, stateAt:0, budget:40,
-        stats, realm, power, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null});
+        stats, realm, power, hp:stats.maxHp, deadUntil:0, safeUntil:Date.now() + protectMs, hurtAt:0, lastHits:new Map(), technique:null,
+        spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -61,6 +66,7 @@ export function attachPresence(server, identify) {
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
           player.map = input.m;
           player.state = null;
+          player.spiritHeal = null;
         }
         if (input.t === 's' && input.m === player.map) {
           player.state = clean(input, player.state ?? {});
@@ -68,7 +74,8 @@ export function attachPresence(server, identify) {
           if (player.state.f) player.technique = {index:player.state.f[0], at:Date.now()};
         }
         if (input.t === 'hurt') hurt(player, input.dmg);
-        if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(player, input.v, input.i);
+        if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
+        if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
       });
       ws.on('close', () => players.delete(ws));
       ws.on('error', () => ws.terminate());
@@ -78,10 +85,71 @@ export function attachPresence(server, identify) {
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   const inMap = map => [...players].filter(([, other]) => other.map === map);
 
+  function healLockFor(account) {
+    let lock = spiritHealLocks.get(account);
+    if (!lock) {
+      lock = {cooldownUntil:0, pvpUntil:0};
+      spiritHealLocks.set(account, lock);
+    }
+    return lock;
+  }
+
+  function canSpiritHeal(player, now) {
+    const lock = spiritHealLocks.get(player.account);
+    return Boolean(player.account && player.spiritRootIds.includes(spiritHealSkill.requiredSpiritRoot)
+      && !player.deadUntil && !player.spiritHealPending && Number.isFinite(player.state?.x)
+      && Math.ceil(player.hp) < player.stats.maxHp
+      && (!lock || (lock.cooldownUntil <= now && lock.pvpUntil <= now)));
+  }
+
+  async function startSpiritHeal(ws, player, req) {
+    if (!canSpiritHeal(player, Date.now())) return;
+    const map = player.map;
+    player.spiritHealPending = true;
+    let profile;
+    try { profile = await identify(req); } catch { return; }
+    finally { player.spiritHealPending = false; }
+
+    const now = Date.now();
+    if (players.get(ws) !== player || map !== player.map || profile?.name !== player.account
+        || !profile.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !canSpiritHeal(player, now)) return;
+    const {fraction, ticks} = spiritHealSkill.effect;
+    player.spiritHeal = {ticks, amount:player.stats.maxHp * fraction, next:now + spiritHealIntervalMs};
+    healLockFor(player.account).cooldownUntil = now + spiritHealSkill.cooldown * 1000;
+  }
+
+  function cancelSpiritHeal(ws, player) {
+    if (!player.spiritHeal) return;
+    player.spiritHeal = null;
+    send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal-end'});
+  }
+
+  function markPvpCombat(ws, player, now) {
+    cancelSpiritHeal(ws, player);
+    if (player.account) healLockFor(player.account).pvpUntil = now + spiritHealPvpLockMs;
+  }
+
+  function tickSpiritHeal(ws, player, now) {
+    const heal = player.spiritHeal;
+    if (!heal) return;
+    if (player.deadUntil || spiritHealLocks.get(player.account)?.pvpUntil > now) {
+      cancelSpiritHeal(ws, player);
+      return;
+    }
+    while (heal.ticks > 0 && heal.next <= now) {
+      const previousHp = player.hp;
+      player.hp = Math.min(player.stats.maxHp, player.hp + heal.amount);
+      if (player.hp > previousHp) send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal'});
+      heal.ticks--;
+      heal.next += spiritHealIntervalMs;
+    }
+    if (!heal.ticks) player.spiritHeal = null;
+  }
+
   /* Đòn đánh do người chơi báo, server kiểm tra lại rồi mới trừ máu (chống sửa code ở máy người chơi). */
-  function strike(attacker, targetId, index) {
+  function strike(attackerSocket, attacker, targetId, index) {
     const now = Date.now(), technique = techniques[index];
-    const target = [...players.values()].find(other => other.id === targetId);
+    const [targetSocket, target] = [...players].find(([, other]) => other.id === targetId) ?? [];
     if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
     if (!attacker.state || !target.state || attacker.deadUntil > now || target.deadUntil > now || target.safeUntil > now) return;
     if (!attacker.technique || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
@@ -98,6 +166,8 @@ export function attachPresence(server, identify) {
       dodging = !inStrikeArea(attacker.state, directions[attacker.state.f[1]], technique, landing.x, landing.y, 8);
     }
     if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
+    markPvpCombat(attackerSocket, attacker, now);
+    markPvpCombat(targetSocket, target, now);
     const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
     target.hp = Math.max(0, target.hp - damage);
     target.hurtAt = now;
@@ -119,11 +189,12 @@ export function attachPresence(server, identify) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, power}) {
+  function updateStats(account, {stats, realm, power, spiritRootIds}) {
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
       player.power = power;
+      if (spiritRootIds) player.spiritRootIds = spiritRootIds;
       const gained = stats.maxHp - player.stats.maxHp;
       player.stats = stats;
       if (!player.deadUntil) player.hp = Math.max(1, Math.min(stats.maxHp, player.hp + Math.max(0, gained)));
@@ -137,7 +208,11 @@ export function attachPresence(server, identify) {
       for (const player of players.values()) player.budget = 40;
     }
     const now = Date.now();
-    for (const player of players.values()) {
+    for (const [account, lock] of spiritHealLocks) {
+      if (lock.cooldownUntil <= now && lock.pvpUntil <= now) spiritHealLocks.delete(account);
+    }
+    for (const [ws, player] of players) {
+      tickSpiritHeal(ws, player, now);
       if (player.deadUntil && player.deadUntil <= now) {
         player.deadUntil = 0;
         player.hp = player.stats.maxHp;
@@ -157,7 +232,8 @@ export function attachPresence(server, identify) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, p:others,
-        me:{h:Math.ceil(player.hp), mh:player.stats.maxHp, ko:player.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0}}));
+        me:{h:Math.ceil(player.hp), mh:player.stats.maxHp, ko:player.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
+          spiritHeal:canSpiritHeal(player, now)}}));
     }
   }, tickMs);
 

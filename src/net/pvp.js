@@ -37,6 +37,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
 
+  const offSpiritHeal = presence.onSpiritHeal(phase => {
+    combat?.emitSpiritEffect?.({phase, type:'heal', hero, x:hero.x, y:hero.y});
+  });
+
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
   function attach(nextCombat, localRenderer) {
     combat = nextCombat;
@@ -146,9 +150,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
+    spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose:() => offHit()};
+    dispose() { offHit(); offSpiritHeal(); }};
 }

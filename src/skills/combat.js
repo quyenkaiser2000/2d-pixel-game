@@ -3,15 +3,22 @@ import { directions, directionFromVector, directionReach } from '../characters/d
 import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
 import { calculateCombatPower, dashStaminaCost } from './combat-stats.js';
 import { techniques } from './sword-combo.js';
+import { createSpiritDefense, spiritAreaCenter } from './spirit-root-combat.js';
+import { createSpiritRootEffects } from '../effects/spirit-root-effects.js';
 import { spareEffect } from '../effects/pool.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
+const qiRecoveryDelay = 3;
+const qiRecoveryPerSecond = .035;
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct=()=>true,
   targetDirection=()=>0,
   hitEnemy=()=>false,
+  hitSpiritSkill=()=>{},
+  spiritTarget=()=>undefined,
+  healOnline=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -20,6 +27,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
   const dashGhosts = Array.from({length:12}, () => ({age:0, life:0}));
+  const spiritEffects = createSpiritRootEffects(reducedEffects);
+  const spiritDefense = createSpiritDefense(hero, spiritEffects.emit);
+  let qiDelay = 0, spiritNotice = 0;
 
   const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
 
@@ -52,6 +62,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.requested=0;
     if (!canAct() || hero.stamina < dashStaminaCost) return false;
     hero.stamina-=dashStaminaCost;
+    spiritNotice=0;
     dash.staminaDelay=staminaRecoveryDelay;
     stopSliding();
     dash.active=true;
@@ -126,6 +137,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function beginAttack(index,direction) {
     stopSliding();
+    spiritNotice=0;
     fight.direction=targetDirection() || direction || directedInput() || hero.direction || fight.direction;
     fight.index = index;
     fight.age = 0;
@@ -147,6 +159,57 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       fight.queued.push(directedInput());
     }
     return true;
+  }
+
+  function castSpiritSkill(skill) {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0) return false;
+    const {effect} = skill;
+    let axis, center;
+    if (effect.type === 'heal') {
+      if (hero.hp >= hero.player.stats.maxHp) {
+        spiritNotice = 1.6;
+        showStatus('Sinh lực đã đầy');
+        return false;
+      }
+      const online = healOnline();
+      if (!(online ?? spiritDefense.cast(effect))) {
+        spiritNotice = 1.6;
+        showStatus('Chưa thể hồi máu bằng Linh căn ở trạng thái hiện tại');
+        return false;
+      }
+    } else if (effect.type === 'shield') spiritDefense.cast(effect);
+    else {
+      const target = spiritTarget();
+      const dx = target ? target.x - hero.x : 0;
+      const dy = target ? target.y - hero.y : 0;
+      const distance = Math.hypot(dx,dy);
+      hero.direction = directionFromVector(dx,dy) || targetDirection() || directedInput() || hero.direction;
+      axis = directions[hero.direction];
+      if (distance > 0) axis = {x:dx/distance, y:dy/distance, lx:-dy/distance, ly:dx/distance};
+      if (effect.type === 'area') center = spiritAreaCenter(effect, hero, axis, target);
+    }
+    spiritEffects.emit({phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
+      centerX:center?.x, centerY:center?.y});
+    if (axis) hitSpiritSkill(effect, axis, center);
+    stopSliding();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.6;
+    showStatus(skill.name);
+    return true;
+  }
+
+  function updateSpirit(dt) {
+    spiritDefense.update(dt);
+    spiritEffects.update(dt);
+    if (spiritNotice > 0) {
+      spiritNotice = Math.max(0, spiritNotice - dt);
+      if (!spiritNotice) showStatus(idleTitle());
+    }
+    if (!canAct() || hero.hp <= 0) return;
+    const recoveryTime = Math.max(0, dt - qiDelay);
+    qiDelay = Math.max(0, qiDelay - dt);
+    const {maxQi} = hero.player.stats;
+    if (hero.qi < maxQi) hero.qi = Math.min(maxQi, hero.qi + maxQi * qiRecoveryPerSecond * recoveryTime);
   }
 
   function landStrike(technique) {
@@ -180,6 +243,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function update(dt) {
+    updateSpirit(dt);
     const {maxStamina} = hero.player.stats;
     if (hero.stamina < maxStamina && canAct()) {
       const recoveryTime = Math.max(0, dt - dash.staminaDelay);
@@ -248,5 +312,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
   }
 
-  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,attack:attackInput,requestDash};
+  return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,attack:attackInput,requestDash,
+    castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
+    drawSpiritEffects:spiritEffects.draw, spiritCasterPose:spiritEffects.casterPose, spiritTargetRecoil:spiritEffects.targetRecoil,
+    clearSpiritEffects() { spiritDefense.clear(); spiritEffects.clear(); },
+    hasSpiritNotice:()=>spiritNotice>0};
 }

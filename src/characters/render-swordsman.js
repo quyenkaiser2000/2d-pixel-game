@@ -11,8 +11,9 @@ const diagonalSockets={
 };
 
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
-  project=(x,y)=>[Math.round(x),Math.round(y)],
+  project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
   drawShadow,
+  drawSpirit=true,
   opacity=()=>1
 }={}) {
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
@@ -169,6 +170,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   function drawHero(walkLift=0) {
     const weapon=equippedSwordVisual();
     const auraTime=weapon?performance.now()/1000:undefined;
+    const casting=hero.stride===0 && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
+    if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     ctx.translate(...project(hero.x,hero.y));
     shadow();
@@ -189,12 +192,22 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
       drawAnticipation(technique,tip);
       ctx.restore();
+    } else if (casting?.type==='line') {
+      const {direction,frame,lean}=casting;
+      const axis=directions[direction];
+      drawAttackPose(direction,techniques[2].spriteRow,frame,Math.abs(axis.x)*lean*2,axis.y*lean*2,weapon,auraTime);
     } else {
       ctx.translate(0,-walkLift);
       ctx.scale(swordsmanScale,swordsmanScale);
-      drawWalkingHero(hero.direction,hero.stride,weapon,auraTime);
+      if (casting) {
+        const axis=directions[casting.direction];
+        const amount=casting.type==='cone' ? 1 : .6;
+        ctx.transform(1,0,-axis.x*casting.lean*.094*amount,1-.045*Math.abs(casting.lean),0,0);
+        drawWalkingHero(casting.direction,0,weapon,auraTime);
+      } else drawWalkingHero(hero.direction,hero.stride,weapon,auraTime);
     }
     ctx.restore();
+    if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
   return { drawDashGhosts, drawAfterimages, drawHero };
 }

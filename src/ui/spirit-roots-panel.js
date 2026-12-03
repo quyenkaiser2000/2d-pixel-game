@@ -1,5 +1,5 @@
 import { getSpiritRoot, spiritRoots } from '../characters/spirit-roots.js';
-import { setText } from './hud.js';
+import { formatNumber, setText } from './hud.js';
 
 export function bindSpiritRootsPanel(section) {
   section.classList.add('spirit-roots-panel');
@@ -35,18 +35,28 @@ export function bindSpiritRootsPanel(section) {
           <span data-spirit-root-ownership></span>
         </div>
         <div class="spirit-root-abilities">
+          <div class="spirit-root-skill-card">
+            <header class="spirit-root-skill-heading">
+              <span class="spirit-root-skill-art" data-spirit-root-skill-art aria-hidden="true"></span>
+              <div>
+                <p class="spirit-root-label">Kỹ năng linh căn</p>
+                <h5 data-spirit-root-skill></h5>
+              </div>
+            </header>
+            <p data-spirit-root-skill-description></p>
+            <dl class="spirit-root-skill-costs">
+              <div><dt>Chân khí</dt><dd data-spirit-root-skill-qi></dd></div>
+              <div><dt>Hồi chiêu</dt><dd data-spirit-root-skill-cooldown></dd></div>
+            </dl>
+            <p class="spirit-root-skill-state" data-spirit-root-skill-state></p>
+          </div>
           <div>
-            <p class="spirit-root-label">Thiên phú</p>
+            <p class="spirit-root-label">Thiên phú · Dự kiến</p>
             <h5 data-spirit-root-talent></h5>
             <p data-spirit-root-talent-description></p>
           </div>
-          <div>
-            <p class="spirit-root-label">Kỹ năng linh căn</p>
-            <h5 data-spirit-root-skill></h5>
-            <p data-spirit-root-skill-description></p>
-          </div>
         </div>
-        <p class="spirit-root-preview"><strong>Xem trước</strong> Thiên phú và kỹ năng chưa áp dụng trong chiến đấu.</p>
+        <p class="spirit-root-preview" data-spirit-root-skill-mode></p>
       </div>
     </div>
   `;
@@ -63,9 +73,15 @@ export function bindSpiritRootsPanel(section) {
   const talent = find('data-spirit-root-talent');
   const talentDescription = find('data-spirit-root-talent-description');
   const skill = find('data-spirit-root-skill');
+  const skillArt = find('data-spirit-root-skill-art');
   const skillDescription = find('data-spirit-root-skill-description');
+  const skillQi = find('data-spirit-root-skill-qi');
+  const skillCooldown = find('data-spirit-root-skill-cooldown');
+  const skillState = find('data-spirit-root-skill-state');
+  const skillMode = find('data-spirit-root-skill-mode');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
+  let trialActive = false;
   let previousProfile;
   let selectedId;
 
@@ -84,8 +100,18 @@ export function bindSpiritRootsPanel(section) {
     setText(ownership, owned ? 'Đã thức tỉnh' : 'Chưa thức tỉnh');
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
+    skillArt.dataset.skillIcon = root.skill.icon;
     setText(skill, root.skill.name);
     setText(skillDescription, root.skill.description);
+    setText(skillQi, formatNumber(root.skill.qiCost));
+    setText(skillCooldown, `${formatNumber(root.skill.cooldown)} giây`);
+    setText(skillState, owned ? 'Gán vào ô 2–8 trong bảng Kỹ năng.' : `Tự mở khi thức tỉnh linh căn hệ ${root.name}.`);
+    let mode = 'Kỹ năng dùng trong PvE.';
+    if (root.id === 'moc') {
+      mode = 'Chơi online cần linh căn Mộc đã thức tỉnh và 8 giây ngoài giao tranh PvP.';
+      if (owned && trialActive) mode += ' Linh căn Mộc thử nghiệm dùng khi chơi cục bộ.';
+    }
+    setText(skillMode, mode);
   }
 
   options.addEventListener('click', event => {
@@ -95,6 +121,7 @@ export function bindSpiritRootsPanel(section) {
 
   return function showSpiritRoots(profile, {testing = false} = {}) {
     ownedIds = new Set(profile?.awakened ? profile.rootIds : []);
+    trialActive = testing;
     const awakened = ownedIds.size > 0;
     section.dataset.awakened = String(awakened);
     test.hidden = !testing;

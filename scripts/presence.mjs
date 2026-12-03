@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
-import {dashDodgeSeconds, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {dashDodgeSeconds, dashLanding, inStrikeArea, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 
@@ -86,7 +86,13 @@ export function attachPresence(server, identify) {
     const distance = Math.hypot(target.state.x - attacker.state.x, target.state.y - attacker.state.y);
     if (distance > technique.reach * 1.4 + 24) return;
     attacker.lastHits.set(key, now);
-    const dodging = target.state.da && target.state.da[1] + (now - target.stateAt) / 1000 < dashDodgeSeconds + .05;
+    // Đang lướt: chỉ né được khi cú lướt đưa người đó ra khỏi vùng chém. Lướt vào trong tầm thì vẫn trúng.
+    const dashAge = target.state.da ? target.state.da[1] + (now - target.stateAt) / 1000 : Infinity;
+    let dodging = false;
+    if (dashAge < dashDodgeSeconds + .05 && attacker.state.f) {
+      const landing = dashLanding(target.state.x, target.state.y, directions[target.state.da[0]], dashAge);
+      dodging = !inStrikeArea(attacker.state, directions[attacker.state.f[1]], technique, landing.x, landing.y, 8);
+    }
     if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
     const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
     target.hp = Math.max(0, target.hp - damage);

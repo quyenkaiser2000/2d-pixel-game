@@ -3,3 +3,19 @@ export const safeMaps = new Set(['tong-mon']);           // vùng an toàn: khô
 export const respawnPoint = {map:'tong-mon', x:1700, y:1095};   // giữa quảng trường Tông Môn, trước tế đàn
 export const respawnSeconds = 3;
 export const dashDodgeSeconds = .225;                   // đang lướt (bằng thời gian lướt trong combat.js) thì né được đòn PK
+
+// Điểm dừng của cú lướt (cùng quãng đường và đường cong với combat.js), từ trạng thái gửi lên mạng.
+const dashSeconds = .225;
+const dashProgress = age => { const t = Math.min(1, Math.max(0, age / dashSeconds)); return t * t * (3 - 2 * t); };
+export function dashLanding(x, y, axis, age) {
+  const left = (65 - 16 * axis.y * axis.y) * (1 - dashProgress(age));
+  return {x:x + axis.x * left, y:y + axis.y * left};
+}
+
+// Điểm (x, y) có nằm trong vùng chém của chiêu không (cùng công thức với cọc tập); slack bù độ trễ mạng.
+export function inStrikeArea(from, axis, technique, x, y, slack = 0) {
+  const dx = x - from.x, dy = y - from.y;
+  const forward = dx * axis.x + dy * axis.y, sideways = dx * axis.lx + dy * axis.ly;
+  const reach = technique.reach * (1 - .2 * axis.y * axis.y);
+  return forward >= 3 - slack && forward <= reach + slack && Math.abs(sideways) <= technique.lane + slack;
+}

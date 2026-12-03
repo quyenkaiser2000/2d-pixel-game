@@ -66,13 +66,25 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   await new Promise(resolve => setTimeout(resolve, 120));
   assert.equal(b.inbox.some(m => m.t === 'hit'), false);
 
-  // Đang lướt thì né được, không mất máu.
-  b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:[-1, .02], w:null});
+  // Lướt ra khỏi vùng chém: né được, không mất máu.
   a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[1, 1, .15], da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 80));
+  b.send({t:'s', m:'sa-mac', x:575, y:500, d:1, st:0, f:0, da:[1, 0], w:null});   // vừa lướt ra xa (điểm dừng ~640)
+  await new Promise(resolve => setTimeout(resolve, 20));
   a.send({t:'hit', v:victim.id, i:1});
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.equal(b.inbox.some(m => m.t === 'hit'), false);
+
+  // Lướt vào trong vùng chém: vẫn trúng.
+  b.send({t:'s', m:'sa-mac', x:600, y:500, d:-1, st:0, f:0, da:[-1, .02], w:null});
+  await new Promise(resolve => setTimeout(resolve, 300));
+  a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[2, 1, .15], da:0, w:null});
+  await new Promise(resolve => setTimeout(resolve, 80));
+  b.send({t:'s', m:'sa-mac', x:600, y:500, d:-1, st:0, f:0, da:[-1, .02], w:null});
+  await new Promise(resolve => setTimeout(resolve, 20));
+  a.send({t:'hit', v:victim.id, i:2});
+  const dashedIn = await b.next(m => m.t === 'hit');
+  assert.ok(dashedIn.dmg > 0);
   b.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0, f:0, da:0, w:null});
   await new Promise(resolve => setTimeout(resolve, 300));
 

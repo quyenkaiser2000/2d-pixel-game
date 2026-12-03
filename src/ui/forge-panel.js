@@ -12,6 +12,8 @@ const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, la
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 const slotNames = new Map(equipmentSlots.map(({id, label}) => [id, label]));
 const forgeDuration = 2400;
+const gradeRank = new Map(equipmentLadder.flatMap(({grades}) => grades.map(({id}, index) => [id, index])));
+const gradeOrder = item => gradeRank.get(item.gradeId) ?? 0;
 
 function normalizeSearch(value) {
   return value.toLocaleLowerCase('vi-VN').normalize('NFD')
@@ -138,6 +140,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
           </div>
           <div class="forge-action">
             <p class="forge-muted" data-forge-state role="status"></p>
+            <div class="forge-quantity" data-forge-quantity hidden>
+              <span id="forge-quantity-label">Số lần chế</span>
+              <button type="button" data-forge-qty="-1" aria-label="Giảm số lần">−</button>
+              <input type="number" inputmode="numeric" min="1" value="1" data-forge-batch-count aria-labelledby="forge-quantity-label">
+              <button type="button" data-forge-qty="1" aria-label="Tăng số lần">+</button>
+              <button type="button" data-forge-qty-max>Tối đa <strong data-forge-max></strong></button>
+            </div>
             <button type="button" disabled data-equipment-recipe>Chế phôi</button>
           </div>
         </section>
@@ -151,6 +160,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
         </header>
         <div class="forge-dialog-working" data-forge-working>
           <canvas class="forge-dialog-scene" data-forge-scene width="480" height="340" aria-hidden="true"></canvas>
+          <button type="button" class="forge-skip" data-forge-skip>Bỏ qua hoạt ảnh</button>
         </div>
         <div class="forge-feedback" data-forge-feedback role="status" hidden>
           <p data-forge-message></p>
@@ -166,8 +176,15 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
               <button type="button" data-forge-sell>Bán</button>
             </div>
           </section>
+          <section class="forge-batch" data-forge-batch hidden aria-label="Kết quả chế nhiều lần">
+            <p class="forge-batch-summary" data-forge-batch-summary></p>
+            <ul class="forge-batch-list" data-forge-batch-list></ul>
+            <div class="forge-result-actions">
+              <button type="button" data-forge-batch-collect>Thu tất cả</button>
+            </div>
+          </section>
           <p data-forge-loss hidden>Đã tiêu hao <strong data-forge-lost></strong></p>
-          <p data-forge-repeat hidden>Tỷ lệ lò lần sau <strong data-forge-next-chance></strong></p>
+          <p data-forge-repeat hidden>Hỏng không làm tăng tỷ lệ, lần sau vẫn <strong data-forge-next-chance></strong></p>
         </div>
         <button type="button" data-forge-ack hidden>Quay lại lò</button>
       </div>
@@ -211,6 +228,10 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const boosterName = detail.querySelector('[data-forge-booster-name]');
   const boosterCount = detail.querySelector('[data-forge-booster-count]');
   const boosterBonus = detail.querySelector('[data-forge-booster-bonus]');
+  const quantity = detail.querySelector('[data-forge-quantity]');
+  const countInput = quantity.querySelector('[data-forge-batch-count]');
+  const maxButton = quantity.querySelector('[data-forge-qty-max]');
+  const maxLabel = quantity.querySelector('[data-forge-max]');
   const risk = detail.querySelector('[data-forge-risk]');
   const failureCosts = detail.querySelector('[data-forge-failure-costs]');
   const protectedRow = detail.querySelector('[data-forge-protected-row]');
@@ -223,6 +244,11 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const scene = working.querySelector('[data-forge-scene]');
   const state = detail.querySelector('[data-forge-state]');
   const forge = detail.querySelector('[data-equipment-recipe]');
+  const skip = resultDialog.querySelector('[data-forge-skip]');
+  const batch = resultDialog.querySelector('[data-forge-batch]');
+  const batchSummary = batch.querySelector('[data-forge-batch-summary]');
+  const batchList = batch.querySelector('[data-forge-batch-list]');
+  const batchCollect = batch.querySelector('[data-forge-batch-collect]');
   const feedback = resultDialog.querySelector('[data-forge-feedback]');
   const message = feedback.querySelector('[data-forge-message]');
   const resultCard = feedback.querySelector('[data-forge-result]');
@@ -236,6 +262,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   const materialCounts = Array.from(panel.querySelectorAll('[data-equipment-material]'));
   const dialog = panel.closest('dialog');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const stackedLayout = matchMedia('(max-width: 760px)');
   let player;
   let selectedRank = equipmentLadder[0];
   let mode = 'forge';
@@ -244,7 +271,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   let selectedItem;
   let attempt;
   let awaitingResult;
+  let awaitingBatch;
   let stopStriking;
+  let attemptTimer;
+  let batchCount = 1;
+  let maxBatch = 1;
+  let batchBusy = false;
+  const holding = () => Boolean(awaitingResult || awaitingBatch?.length);
 
   function renderRankFilters() {
     for (const rank of ranks.querySelectorAll('button')) {
@@ -293,16 +326,20 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   function renderOdds(odds) {
     oddsPanel.hidden = odds.owned;
     if (odds.owned) return;
-    setText(chance, `${odds.chance}%`);
-    meter.value = odds.chance;
-    oddsPanel.dataset.guaranteed = String(odds.chance === 100);
+    const misleading = odds.missingChance > 0;
+    // Đã có hết các phẩm thường thì lò thành công vẫn hay không ra món mới: hiện tỷ lệ thật, không hiện tỷ lệ lò.
+    setText(chance, misleading ? formatChance.format(odds.effectiveChance / 100) : `${odds.chance}%`);
+    meter.value = odds.effectiveChance;
+    oddsPanel.dataset.guaranteed = String(odds.effectiveChance === 100);
+    oddsPanel.dataset.lowYield = String(misleading);
     setText(baseChance, `${odds.baseChance}%`);
+    baseChance.parentElement.querySelector('dt').textContent = misleading ? 'Tỷ lệ lò' : 'Tỷ lệ gốc';
     booster.checked = odds.usingBooster;
     booster.disabled = !odds.canUseBooster;
     setText(boosterName, odds.booster.label);
     setText(boosterCount, formatNumber(odds.boosterCount));
     setText(boosterBonus, `+${odds.usingBooster ? odds.boosterBonus : odds.booster.bonus} điểm %`);
-    risk.hidden = odds.chance === 100;
+    risk.hidden = odds.effectiveChance === 100;
     const losses = {...odds.failureCosts};
     if (odds.usingBooster) losses[odds.booster.id] = 1;
     setText(failureCosts, formatMaterials(losses));
@@ -392,9 +429,18 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     required.replaceChildren(...ingredients);
     renderOdds(odds);
     renderOutcomes(odds, transferLevel);
+    maxBatch = Math.max(1, odds.maxBatch);
+    batchCount = Math.max(1, Math.min(batchCount, maxBatch));
+    quantity.hidden = !odds.canCraft || odds.maxBatch < 2;
+    if (!quantity.hidden) {
+      countInput.max = String(maxBatch);
+      countInput.value = String(batchCount);
+      setText(maxLabel, formatNumber(maxBatch));
+    }
     forge.dataset.equipmentRecipe = selectedItem.id;
-    forge.disabled = !odds.canCraft || Boolean(awaitingResult);
-    setText(forge, refining ? 'Tinh luyện lên Cực' : 'Chế phôi');
+    forge.disabled = !odds.canCraft || holding();
+    const forgeLabel = refining ? 'Tinh luyện lên Cực' : 'Chế phôi';
+    setText(forge, batchCount > 1 && !quantity.hidden ? `${forgeLabel} ×${formatNumber(batchCount)}` : forgeLabel);
     if (odds.owned) setText(state, refining ? 'Đã sở hữu Cực phẩm.' : 'Đã sở hữu cả ba phẩm.');
     else if (odds.canCraft) setText(state, 'Đủ nguyên liệu.');
     else if (refining && !odds.hasSource) setText(state, 'Cần món Thượng phẩm cùng bộ và cùng ô.');
@@ -445,12 +491,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   function selectItem(item) {
     if (selectedItem !== item) {
       booster.checked = false;
+      batchCount = 1;
     }
     selectedItem = item;
   }
 
   function lockDuringAttempt(locked) {
-    const controls = [search, slotFilter, readyFilter, jumpToPlan, jumpToRecipes,
+    const controls = [search, slotFilter, readyFilter, jumpToPlan, jumpToRecipes, countInput, ...quantity.querySelectorAll('button'),
       ...ranks.children, ...modes.children, ...filters.children, ...list.children];
     for (const control of controls) {
       control.disabled = locked;
@@ -462,8 +509,49 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     }
   }
 
+  function renderBatchResult(result, options) {
+    const verb = options.mode === 'refine' ? 'tinh luyện' : 'chế';
+    const parts = [`${formatNumber(result.succeeded)} thành công`];
+    if (result.failed) parts.push(`${formatNumber(result.failed)} hỏng`);
+    if (result.noNewGrade) parts.push(`${formatNumber(result.noNewGrade)} không ra phẩm mới`);
+    const stops = {owned:'Dừng sớm vì đã đủ các phẩm.', materials:'Dừng sớm vì hết nguyên liệu.', booster:'Dừng sớm vì hết vật phẩm trợ rèn.'};
+    setText(message, `Đã ${verb} ${formatNumber(result.attempts)} lần`);
+    setText(batchSummary, [parts.join(' · '), stops[result.stopped]].filter(Boolean).join('. '));
+    batchList.replaceChildren(...result.items.map(crafted => {
+      const row = document.createElement('li');
+      const frame = document.createElement('span');
+      const image = document.createElement('img');
+      const details = document.createElement('div');
+      const title = document.createElement('strong');
+      const grade = document.createElement('p');
+      const stats = document.createElement('p');
+      const sale = document.createElement('button');
+      row.dataset.grade = crafted.gradeId;
+      row.dataset.forgeBatchItem = crafted.id;
+      frame.className = 'equipment-icon-frame';
+      frame.setAttribute('aria-hidden', 'true');
+      image.className = 'equipment-item-image';
+      image.alt = '';
+      showItemImage(image, crafted);
+      frame.append(image);
+      setText(title, crafted.name);
+      setText(grade, crafted.qualityLabel);
+      setText(stats, formatEquipmentBonuses(getEnhancedItemStats(player.equipment, crafted)));
+      details.append(title, grade, stats);
+      sale.type = 'button';
+      sale.dataset.forgeBatchSell = crafted.id;
+      setText(sale, `Bán · ${formatNumber(forgeSalePrice(crafted))} Linh Thạch`);
+      row.append(frame, details, sale);
+      return row;
+    }));
+    batch.hidden = false;
+    setText(batchCollect, result.items.length ? 'Thu tất cả' : 'Đóng');
+    batchCollect.hidden = !result.items.length;
+  }
+
   async function finishAttempt() {
     const {item, options} = attempt;
+    attemptTimer = undefined;
     setText(resultHeading, 'Đang hoàn tất…');
     let result, error;
     try { result = await craftEquipment(item.id, options); }
@@ -472,20 +560,29 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     stopStriking = undefined;
     attempt = undefined;
     booster.checked = false;
+    batchCount = 1;
     lockDuringAttempt(false);
-    awaitingResult = result?.item;
+    const isBatch = result?.status === 'batch';
+    awaitingResult = isBatch ? undefined : result?.item;
+    awaitingBatch = isBatch && result.items.length ? [...result.items] : undefined;
+    batch.hidden = true;
     render();
-    const succeeded = result?.status === 'success';
+    const succeeded = isBatch ? result.succeeded > 0 : result?.status === 'success';
     resultDialog.dataset.stage = succeeded ? 'success' : 'failed';
     setText(resultHeading, succeeded ? 'Thành phẩm' : 'Kết quả chế tạo');
     working.hidden = true;
     resultClose.hidden = false;
     acknowledge.hidden = succeeded;
     feedback.dataset.result = succeeded ? 'success' : 'failed';
-    loss.hidden = succeeded || !result;
+    loss.hidden = (succeeded && !isBatch) || !result;
     repeat.hidden = succeeded || !result;
-    resultCard.hidden = !succeeded;
-    if (succeeded) {
+    resultCard.hidden = !succeeded || isBatch;
+    if (isBatch) {
+      renderBatchResult(result, options);
+      const best = result.items.reduce((top, crafted) => !top || gradeOrder(crafted) > gradeOrder(top) ? crafted : top, null);
+      if (best) { feedback.dataset.grade = best.gradeId; resultDialog.dataset.grade = best.gradeId; }
+      else { delete feedback.dataset.grade; delete resultDialog.dataset.grade; }
+    } else if (succeeded) {
       const crafted = result.item;
       setText(message, options.mode === 'refine' ? 'Đã tinh luyện' : 'Đã chế tạo');
       feedback.dataset.grade = crafted.gradeId;
@@ -503,10 +600,10 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
       delete feedback.dataset.grade;
       delete resultDialog.dataset.grade;
     }
-    setText(lost, result ? formatMaterials(result.consumed) : '');
+    setText(lost, result ? (formatMaterials(result.consumed) || 'không có') : '');
     setText(nextChance, !result || succeeded ? '' : `${result.nextChance}%`);
     feedback.hidden = false;
-    if (resultDialog.open) (succeeded ? collect : acknowledge).focus({preventScroll:true});
+    if (resultDialog.open) (isBatch ? (succeeded ? batchCollect : acknowledge) : succeeded ? collect : acknowledge).focus({preventScroll:true});
   }
 
   function showSection(section) {
@@ -528,6 +625,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     if (!button || mode === button.dataset.forgeMode) return;
     mode = button.dataset.forgeMode;
     booster.checked = false;
+    batchCount = 1;
     updateFilters();
   });
   filters.addEventListener('click', event => {
@@ -550,28 +648,52 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     selectItem(getForgeRecipe(button.dataset.forgeSelect));
     for (const choice of list.children) choice.setAttribute('aria-pressed', String(choice === button));
     renderDetail();
+    if (stackedLayout.matches) showSection(detail);   // điện thoại: phần nguyên liệu nằm dưới danh sách
   });
   booster.addEventListener('change', () => renderDetail());
   forge.addEventListener('click', () => {
     const item = selectedItem;
-    if (!item || attempt || awaitingResult || forge.disabled) return;
+    if (!item || attempt || holding() || forge.disabled) return;
     feedback.hidden = true;
-    attempt = {item, options:{mode, useBooster:booster.checked}};
+    batch.hidden = true;
+    const options = {mode, useBooster:booster.checked};
+    if (batchCount > 1 && !quantity.hidden) options.count = batchCount;
+    attempt = {item, options};
     lockDuringAttempt(true);
     delete resultDialog.dataset.grade;
     resultDialog.dataset.stage = 'working';
-    setText(resultHeading, mode === 'refine' ? 'Đang tinh luyện' : 'Đang chế tạo');
+    setText(resultHeading, mode === 'refine' ? 'Đang tinh luyện' : options.count ? `Đang chế tạo ×${options.count}` : 'Đang chế tạo');
     working.hidden = false;
     resultClose.hidden = true;
     acknowledge.hidden = true;
     resultDialog.showModal();
     resultHeading.focus({preventScroll:true});
     stopStriking = playForgeStriking(scene, forgeDuration, reducedMotion.matches);
-    setTimeout(() => { void finishAttempt(); }, forgeDuration);
+    attemptTimer = setTimeout(() => { void finishAttempt(); }, forgeDuration);
   });
+  // Bỏ qua hoạt ảnh: hoàn tất ngay thay vì chờ hết thời gian.
+  skip.addEventListener('click', () => {
+    if (!attempt || attemptTimer === undefined) return;
+    clearTimeout(attemptTimer);
+    void finishAttempt();
+  });
+
+  function setBatchCount(value) {
+    if (!Number.isFinite(value)) return;
+    batchCount = Math.max(1, Math.min(maxBatch, Math.floor(value)));
+    renderDetail();
+  }
+  quantity.addEventListener('click', event => {
+    const step = event.target.closest('[data-forge-qty]');
+    if (step) setBatchCount(batchCount + Number(step.dataset.forgeQty));
+    else if (event.target.closest('[data-forge-qty-max]')) setBatchCount(maxBatch);
+  });
+  countInput.addEventListener('change', () => setBatchCount(Number(countInput.value)));
 
   function settle(text) {
     awaitingResult = undefined;
+    awaitingBatch = undefined;
+    batch.hidden = true;
     resultCard.hidden = true;
     setText(message, text);
     render();
@@ -581,12 +703,44 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   }
 
   function dismissResult() {
-    if (attempt || sell.disabled) return;
+    if (attempt || sell.disabled || batchBusy) return;
     if (awaitingResult) settle(`Đã thu ${awaitingResult.name} vào túi.`);
-    else resultDialog.close();
+    else if (awaitingBatch?.length) {
+      settle(awaitingBatch.length === 1 ? `Đã thu ${awaitingBatch[0].name} vào túi.` : `Đã thu ${formatNumber(awaitingBatch.length)} món vào túi.`);
+    } else resultDialog.close();
   }
 
   collect.addEventListener('click', dismissResult);
+  batchCollect.addEventListener('click', dismissResult);
+  let batchEarned = 0, batchSold = 0;
+  batchList.addEventListener('click', async event => {
+    const sale = event.target.closest('[data-forge-batch-sell]');
+    const target = sale && awaitingBatch?.find(crafted => crafted.id === sale.dataset.forgeBatchSell);
+    if (!target || batchBusy || attempt) return;
+    batchBusy = true;
+    for (const control of [...batchList.querySelectorAll('button'), batchCollect, resultClose]) control.disabled = true;
+    try {
+      const result = await sellCraftedItem(target.id);
+      if (!result) { setText(message, 'Chưa thể bán món này.'); return; }
+      batchEarned += result.price;
+      batchSold++;
+      awaitingBatch = awaitingBatch.filter(crafted => crafted !== target);
+      const row = sale.closest('li');
+      row.dataset.sold = 'true';
+      setText(sale, 'Đã bán');
+      sale.dataset.sold = 'true';
+      if (!awaitingBatch.length) {
+        const text = `Đã bán ${formatNumber(batchSold)} món · Nhận ${formatNumber(batchEarned)} Linh Thạch.`;
+        batchEarned = batchSold = 0;
+        settle(text);
+      }
+    } catch (error) {
+      setText(message, error.message);
+    } finally {
+      batchBusy = false;
+      for (const control of [...batchList.querySelectorAll('button:not([data-sold])'), batchCollect, resultClose]) control.disabled = false;
+    }
+  });
   resultClose.addEventListener('click', dismissResult);
   acknowledge.addEventListener('click', dismissResult);
   resultDialog.addEventListener('cancel', event => {
@@ -623,12 +777,13 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     if (player !== hero.player) {
       feedback.hidden = true;
       awaitingResult = undefined;
+      awaitingBatch = undefined;
     }
     player = hero.player;
     booster.checked = false;
     render();
     if (attempt) lockDuringAttempt(true);
-    if (attempt || awaitingResult) queueMicrotask(() => {
+    if (attempt || holding()) queueMicrotask(() => {
       if (dialog.open && !panel.hidden && !resultDialog.open) resultDialog.showModal();
     });
   };

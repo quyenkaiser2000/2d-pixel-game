@@ -475,7 +475,7 @@
   border-top: 1px solid #8e76565c;
 }
 
-.forge-panel .forge-action button {
+.forge-panel .forge-action [data-equipment-recipe] {
   min-width: min(100%, 209px);
   min-height: 48px;
   padding: 4px 26px;
@@ -486,8 +486,8 @@
   font: 700 clamp(15px, 1.45vw, 20px)/1.14 "Viet Georgia", Georgia, serif;
 }
 
-.forge-panel .forge-action button:disabled { opacity: .61; cursor: default }
-.forge-panel .forge-action button:enabled:hover { filter: brightness(1.13) drop-shadow(0 0 6px #eaa76875) }
+.forge-panel .forge-action [data-equipment-recipe]:disabled { opacity: .61; cursor: default }
+.forge-panel .forge-action [data-equipment-recipe]:enabled:hover { filter: brightness(1.13) drop-shadow(0 0 6px #eaa76875) }
 
 .forge-feedback {
   display: grid;
@@ -643,4 +643,52 @@
   .forge-action { justify-content: center; text-align: center }
   .forge-action [data-forge-state] { flex-basis: 100% }
   .forge-choice { --equipment-image-size: 32px; gap: 5px; padding-inline: 4px }
+}
+
+.forge-odds[data-low-yield="true"] .forge-odds-heading strong { color: #ffb38a }
+
+/* Chọn số lần chế */
+.forge-quantity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--craft-ink);
+}
+.forge-quantity > span { font-size: .9em; font-weight: 650 }
+.forge-quantity button, .forge-quantity input {
+  min-height: 34px;
+  border: 1px solid #907951;
+  background: #1f3a33;
+  color: #f5e1b0;
+  font: inherit;
+}
+.forge-quantity button { min-width: 34px; padding: 2px 9px; cursor: pointer }
+.forge-quantity button:disabled { opacity: .55; cursor: default }
+.forge-quantity input { width: 3.4em; padding: 2px 4px; text-align: center; -moz-appearance: textfield }
+.forge-quantity input::-webkit-outer-spin-button, .forge-quantity input::-webkit-inner-spin-button { appearance: none; margin: 0 }
+.forge-quantity [data-forge-qty-max] strong { color: #ffdb98 }
+
+/* Kết quả nhiều lần */
+.forge-batch { display: grid; gap: 6px }
+.forge-batch-summary { margin: 0; font-weight: 700 }
+.forge-batch-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none }
+.forge-batch-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 7px;
+  border: 1px solid var(--forge-grade-rim, #8e7656);
+  background: var(--forge-grade-surface, #26342d);
+}
+.forge-batch-list .equipment-icon-frame { width: 52px; height: 52px; transform: none }
+.forge-batch-list p { margin: 0; color: var(--craft-ink); font-size: .86em }
+.forge-batch-list strong { color: var(--forge-grade-text, #ffe3a8) }
+.forge-batch-list li[data-sold="true"] { opacity: .6 }
+.forge-batch-list button { min-height: 36px; padding: 3px 11px }
+.forge-batch .forge-result-actions [data-forge-batch-collect] { background: #315d48; color: #f4e6bd }
+@media (max-width: 530px) {
+  .forge-batch-list li { grid-template-columns: auto minmax(0, 1fr) }
+  .forge-batch-list li button { grid-column: 1 / -1 }
 }

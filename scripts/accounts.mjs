@@ -3,7 +3,7 @@ import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {craftEquipment, sellForgedItem} from '../src/characters/equipment-crafting.js';
+import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
 // Thông tin công khai khi người khác khoá vào mình: cảnh giới, chiến lực, chỉ số PK.
@@ -142,9 +142,14 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (body.revision !== saved.revision) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         const {player, location} = restorePlayer(saved.progress);
         const selling = path === '/api/forge/sell';
-        const result = selling ? sellForgedItem(player, body.itemId) : craftEquipment(player, body.recipeId, {
-          mode:body.mode, useBooster:body.useBooster === true
-        });
+        const count = body.count === undefined ? 1 : body.count;
+        if (!selling && !(Number.isSafeInteger(count) && count >= 1 && count <= maxBatchSize)) {
+          throw new RequestError(400, 'Số lần chế không hợp lệ.');
+        }
+        const options = {mode:body.mode, useBooster:body.useBooster === true};
+        const result = selling ? sellForgedItem(player, body.itemId)
+          : count === 1 ? craftEquipment(player, body.recipeId, options)
+          : craftEquipmentBatch(player, body.recipeId, {...options, count});
         if (!result) { send(res, 200, {result:null, revision:saved.revision}); return; }
         const progress = snapshotPlayer(player, location);
         const {revision, status} = await store.save(digest, saved.revision, progress);
@@ -152,7 +157,11 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency});
         accountApi.onProgressSaved?.(account.username, publicProfile(progress));
-        if (!selling && result.item?.gradeId === 'thuong') accountApi.onUpperGradeCrafted?.(account.username, result.item.name);
+        if (!selling) {
+          for (const item of result.items ?? [result.item]) {
+            if (item?.gradeId === 'thuong') accountApi.onUpperGradeCrafted?.(account.username, item.name);
+          }
+        }
         return;
       }
       if (req.method === 'PUT' && path === '/api/progress') {

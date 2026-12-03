@@ -6,6 +6,7 @@ import {
 
 const lowerGradeWeights = [65, 30];
 const upperGradeChance = 5;
+export const maxBatchSize = 99;
 const salePrices = {ha:5, trung:10, thuong:20, cuc:40};
 const refinementCosts = Object.freeze({frost:3, [refinementMaterialId]:1});
 const hoangForgeRules = [
@@ -72,8 +73,14 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
     else failureCosts[id] = Math.ceil(amount / 2);
   }
   const canCraft = !owned && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
+  const chance = baseChance + boosterBonus;
+  // Lò thành công nhưng đã có hết các phẩm có thể ra thì vẫn không được món mới: tỷ lệ thật phải nhân với phần này.
+  const effectiveChance = missingChance ? Math.round(chance * (100 - missingChance)) / 100 : chance;
+  // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất).
+  const maxBatch = !canCraft ? 0 : Math.min(maxBatchSize, usingBooster ? boosterCount : Infinity,
+    ...Object.entries(recipe).map(([id, amount]) => Math.floor((materials[id] ?? 0) / amount)));
   return {
-    chance:baseChance + boosterBonus, baseChance,
+    chance, effectiveChance, maxBatch, baseChance,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
     canCraft, owned, recipe, sourceItem, hasSource, outcomes, missingChance, failureCosts, protectedCosts
   };
@@ -125,6 +132,36 @@ export function craftEquipment(player, recipeId, {
   }
 
   return {status:'failure', chance, consumed, nextChance:baseChance, reason:passed ? 'no-new-grade' : undefined};
+}
+
+/**
+ * Chế liên tiếp tối đa `count` lần với cùng một công thức. Dừng sớm khi đã đủ mọi phẩm có thể ra,
+ * hết nguyên liệu hoặc hết vật phẩm trợ rèn. Trả về null nếu ngay lần đầu đã không chế được.
+ */
+export function craftEquipmentBatch(player, recipeId, {count = 1, ...options} = {}) {
+  const limit = Math.min(maxBatchSize, Math.max(1, Math.floor(count)));
+  const consumed = {};
+  const items = [];
+  let attempts = 0, failed = 0, noNewGrade = 0, replacedEquipped = false, last = null;
+  for (; attempts < limit; attempts++) {
+    const result = craftEquipment(player, recipeId, options);
+    if (!result) break;
+    last = result;
+    for (const [id, amount] of Object.entries(result.consumed)) consumed[id] = (consumed[id] ?? 0) + amount;
+    if (result.status === 'success') {
+      items.push(result.item);
+      replacedEquipped ||= result.replacedEquipped;
+    } else if (result.reason === 'no-new-grade') noNewGrade++;
+    else failed++;
+  }
+  if (!attempts) return null;
+  const blueprint = getForgeRecipe(recipeId);
+  const next = previewForge(player, blueprint, {mode:options.mode, useBooster:options.useBooster});
+  const stopped = attempts === limit ? 'done' : next?.owned ? 'owned' : options.useBooster && !next?.usingBooster && next?.canCraft ? 'booster' : 'materials';
+  return {
+    status:'batch', requested:limit, attempts, items, succeeded:items.length, failed, noNewGrade,
+    consumed, replacedEquipped, stopped, nextChance:last.nextChance
+  };
 }
 
 export function forgeSalePrice(item) {

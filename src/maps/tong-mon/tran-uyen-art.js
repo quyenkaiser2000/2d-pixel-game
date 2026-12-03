@@ -290,7 +290,36 @@ function rockyGround(ctx,land) {
   }
 }
 
+/* Mặt núi đá: phiến đá lớn lộ ra xen cỏ khô, khe nứt, rêu; đường mòn giữ nguyên. */
+function rockMesa(ctx,land) {
+  const left=2400, top=980, w=960, h=800;
+  const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
+  art.width=w; art.height=h;
+  const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;
+  for(let j=0;j<h;j+=1) for(let i=0;i<w;i+=1) {
+    const x=left+i, y=top+j, m=land.marginAt(x,y);
+    if(m<=1 || land.onRoad(x,y) || sealPlazaEdge(x,y)>-2) continue;
+    if(x>=T.x-2 && x<=T.x+T.w+2 && y>=T.y-2 && y<T.bottom+2) continue;
+    const n=vnoise(x*.012,y*.018)*.75+vnoise(x*.04,y*.055)*.25;
+    if(n<.52) continue;                                    // chỗ thấp: để cỏ
+    const plate=vnoise(x*.035+7,y*.05+3), crack=Math.abs(vnoise(x*.09,y*.12)-.5);
+    let c=mix(rgb('#57516a'),rgb('#7c7690'),plate);
+    c=tint(c,(hash(x>>1,y>>1)-.5)*8);
+    if(crack<.006 && plate>.5) c=rgb('#3a3448');
+    if(n<.555) c=mix(c,rgb('#4a4a50'),.55);                  // mép phiến hòa vào cỏ
+    if(vnoise(x*.11+20,y*.11)>.78) c=mix(c,S.moss,.45);
+    const lift=vnoise(x*.012,(y-2)*.018)*.75+vnoise(x*.04,(y-2)*.055)*.25;
+    if(lift<.52) c=tint(c,20);                             // gờ sáng ở mép trên phiến
+    const drop=vnoise(x*.012,(y+3)*.018)*.75+vnoise(x*.04,(y+3)*.055)*.25;
+    if(drop<.52) c=tint(c,-24);                            // mặt cắt tối ở mép dưới
+    const p=(j*w+i)*4; d[p]=c[0];d[p+1]=c[1];d[p+2]=c[2];d[p+3]=255;
+  }
+  g.putImageData(img,0,0);
+  ctx.drawImage(art,left,top);
+}
+
 export function drawTranUyen(ctx,land) {
+  rockMesa(ctx,land);
   cliffLip(ctx,land);
   rockyGround(ctx,land);
   autumnShrubs(ctx,land);
@@ -344,4 +373,102 @@ export function drawSealBrazier(ctx,{x,y},time) {
   flame(4.6,15+f2,'#ffb44a',f*.6);
   flame(2.6,9,'#fff0b0',f*.3);
   for(let k=0;k<3;k++){const t=(time*1.3+k/3)%1;pixel(ctx,x+Math.sin(time*4+k*3)*5,fy-10-t*24,1,1,`rgba(255,220,140,${1-t})`);}
+}
+
+/* Cổng đá cổ Trấn Uyên vẽ lại: hai trụ vuông chạm phù văn phát sáng, hai xà, mái ngói cong vỡ một đầu,
+   dây leo lá đỏ, đá vụn dưới chân. Vẽ ở độ phân giải gấp đôi cho nét mảnh. */
+export function sealGateSprite(item) {
+  const W=230,H=200,K=2;
+  const image=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(W*K,H*K);
+  image.width=W*K; image.height=H*K;
+  const ctx=image.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+  ctx.scale(K,K);
+  ctx.translate(W/2,H-8);
+  const random=randomFrom(5150);
+  const stone=['#5d5870','#6c6680','#7b7590','#948eaa','#b4aec6'];
+  // nền bậc
+  ellipse(ctx,'#1c16284a',4,4,108,12);
+  for(const [w,y,c] of [[200,0,'#4c4660'],[184,-5,'#625c76'],[168,-10,'#7a748e']]) {
+    polygon(ctx,c,[[-w/2,y],[w/2,y],[w/2-4,y-6],[-w/2+4,y-6]]);
+    detailLine(ctx,-w/2+4,y-6,w/2-4,y-6,'#aaa4bc');
+    for(let x=-w/2+12;x<w/2-6;x+=22) detailLine(ctx,x,y-5,x,y-1,'#3e384e');
+  }
+  const pillar=(px)=>{
+    const top=-140, bot=-16, fw=30, side=7;
+    // chân và đầu trụ
+    polygon(ctx,'#3e384e',[[px-fw/2-5,bot+4],[px+fw/2+5+side,bot+4],[px+fw/2+5+side,bot-6],[px-fw/2-5,bot-6]]);
+    polygon(ctx,stone[3],[[px-fw/2-5,bot-6],[px+fw/2+5,bot-6],[px+fw/2+2,bot-10],[px-fw/2-2,bot-10]]);
+    // mặt bên tối
+    polygon(ctx,stone[0],[[px+fw/2,top],[px+fw/2+side,top+3],[px+fw/2+side,bot-6],[px+fw/2,bot-10]]);
+    // mặt trước
+    pixel(ctx,px-fw/2,top,fw,bot-10-top,stone[2]);
+    pixel(ctx,px-fw/2,top,3,bot-10-top,stone[3]);
+    pixel(ctx,px+fw/2-2,top,2,bot-10-top,stone[1]);
+    for(let y=top+18;y<bot-12;y+=22) detailLine(ctx,px-fw/2,y,px+fw/2,y,'#4e4862');
+    // khung chạm và phù văn phát sáng
+    pixel(ctx,px-10,top+24,20,74,'#4a445c');
+    pixel(ctx,px-9,top+25,18,72,'#58526c');
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    const glow=ctx.createRadialGradient(px,top+60,1,px,top+60,26);
+    glow.addColorStop(0,'rgba(255,120,70,.35)');glow.addColorStop(1,'rgba(255,120,70,0)');
+    ctx.fillStyle=glow;ctx.fillRect(px-26,top+30,52,62);ctx.restore();
+    const rune=[[0,-28],[-5,-22],[5,-18],[-5,-12],[0,-6],[0,4],[-6,10],[6,14],[0,20],[0,28]];
+    for(let k=0;k<rune.length-1;k++) detailLine(ctx,px+rune[k][0],top+61+rune[k][1],px+rune[k+1][0],top+61+rune[k+1][1],'#ff8a4a');
+    for(const dy of [-20,0,20]) {pixel(ctx,px-7,top+61+dy,3,1,'#ffb06a');pixel(ctx,px+4,top+61+dy,3,1,'#ffb06a');}
+    ellipse(ctx,'#ffcf8a',px,top+61,2,2);
+    // nứt, rêu
+    detailLine(ctx,px-fw/2+4,top+100,px-fw/2+9,top+114,'#3a3448');
+    detailLine(ctx,px+fw/2-6,top+8,px+fw/2-10,top+20,'#3a3448');
+    pixel(ctx,px-fw/2,bot-24,10,4,'#66785a');pixel(ctx,px-fw/2+2,bot-28,6,3,'#7f9466');
+    // đầu trụ
+    polygon(ctx,'#3e384e',[[px-fw/2-4,top+4],[px+fw/2+4+side,top+4],[px+fw/2+4+side,top-4],[px-fw/2-4,top-4]]);
+    polygon(ctx,stone[3],[[px-fw/2-4,top-4],[px+fw/2+4,top-4],[px+fw/2+1,top-8],[px-fw/2-1,top-8]]);
+  };
+  pillar(-55); pillar(55);
+  // xà dưới + biển tên
+  polygon(ctx,'#3e384e',[[-76,-114],[82,-114],[82,-124],[-76,-124]]);
+  pixel(ctx,-76,-124,158,8,stone[2]); pixel(ctx,-76,-124,158,2,stone[4]);
+  pixel(ctx,-28,-122,56,16,'#2e283c'); pixel(ctx,-26,-120,52,12,'#4a3a3e');
+  pixel(ctx,-26,-120,52,1,'#c9a75a'); pixel(ctx,-26,-109,52,1,'#7d6234');
+  ctx.fillStyle='#e9cf8a'; ctx.font='bold 8px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(item.name??'Trấn Uyên',0,-114);
+  // xà trên, đầu xà chạm cuộn
+  polygon(ctx,'#3a3448',[[-92,-140],[96,-140],[96,-150],[-92,-150]]);
+  pixel(ctx,-92,-150,188,8,stone[1]); pixel(ctx,-92,-150,188,2,stone[3]);
+  for(const s of [-1,1]) {ellipse(ctx,stone[3],s*93,-146,5,5);ellipse(ctx,stone[0],s*93,-146,2.5,2.5);}
+  // mái ngói cong, đầu phải vỡ
+  const roof=[[-106,-150],[-96,-156],[-60,-164],[0,-168],[60,-164],[86,-157],[100,-152],[110,-158],[104,-148]];
+  polygon(ctx,'#2c2638',[[-112,-158],[-104,-148],[104,-148],[112,-160],[96,-158],[60,-170],[0,-176],[-60,-170],[-96,-158]]);
+  polygon(ctx,'#4a4460',[[-104,-152],[-60,-164],[0,-168],[60,-164],[100,-153],[96,-149],[-100,-149]]);
+  for(let x=-96;x<96;x+=6) {
+    const yTop=-166+Math.abs(x)*.11;
+    if(x>58 && x<80) continue;                               // mảng ngói rơi
+    detailLine(ctx,x,yTop,x+1,-150,'#2a2436');
+    detailLine(ctx,x+2,yTop+1,x+3,-151,'#6a6482');
+  }
+  pixel(ctx,60,-162,20,10,'#3a3040'); detailLine(ctx,58,-160,82,-150,'#5a4a3c'); detailLine(ctx,62,-152,78,-163,'#5a4a3c');
+  detailLine(ctx,-100,-166,100,-166,'#2a2436');
+  polygon(ctx,'#6a6482',[[-60,-171],[0,-176],[60,-171],[60,-169],[0,-174],[-60,-169]]);
+  // đầu đao cong lên
+  polygon(ctx,'#2c2638',[[-112,-158],[-122,-170],[-114,-168],[-104,-156]]);
+  polygon(ctx,'#2c2638',[[112,-160],[120,-171],[124,-168],[108,-156]]);
+  // vật trang trí nóc
+  polygon(ctx,'#c9a75a',[[-5,-176],[0,-188],[5,-176]]); ellipse(ctx,'#e9cf8a',0,-189,2.5,2.5);
+  // dây leo lá đỏ rủ từ mái xuống trụ trái
+  for(let k=0;k<3;k++) {
+    let x=-80+k*16, y=-148;
+    for(let s=0;s<34+k*10;s++) {
+      x+=Math.sin(s*.45+k)*1.1; y+=1.6;
+      pixel(ctx,x,y,1,2,'#4a3a3a');
+      if(s%3===0) pixel(ctx,x-1,y,3,2,['#b8484e','#d6655e','#8a2e3a'][s%3]);
+    }
+  }
+  // đá vụn, ngói rơi dưới chân
+  for(let k=0;k<14;k++) {
+    const x=-90+random()*180, y=-2-random()*6, s=1.5+random()*3;
+    if(Math.abs(x)<30) continue;
+    polygon(ctx,k%3?'#6c6680':'#3e384e',[[x-s,y],[x,y-s],[x+s,y],[x,y+s*.5]]);
+  }
+  return {image,w:W,h:H,anchor:8};
 }

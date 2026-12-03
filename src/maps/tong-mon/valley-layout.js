@@ -13,14 +13,7 @@ export const herbBrook=[[539,1405],[540,1431],[548,1449],[530,1470],[525,1490],[
   [501,1559],[491,1568],[486,1577]];
 export const herbBrookCrossing={x:512,y:1481,w:32,h:22};
 
-export const sealOutcrops=[
-  {x:2560,y:1280,rx:40,ry:15,height:50,seed:81},
-  {x:2585,y:1305,rx:24,ry:10,height:32,seed:31},
-  {x:3150,y:1250,rx:44,ry:16,height:54,seed:903},
-  {x:3176,y:1272,rx:22,ry:9,height:30,seed:47},
-  {x:3120,y:1580,rx:36,ry:13,height:40,seed:613},
-  {x:2590,y:1560,rx:30,ry:12,height:36,seed:406}
-];
+export const sealOutcrops=[];
 
 const outcrops=[...herbOutcrops,...sealOutcrops];
 const brookSections=herbBrook.slice(1).map(([bx,by],i)=>{

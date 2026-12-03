@@ -1,3 +1,4 @@
+import {sealGateSprite} from './tran-uyen-art.js';
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {entranceGate,warmLantern} from './gate-art.js';
 
@@ -194,6 +195,7 @@ function paintedBuilding(item,image,cut) {
 
 export function buildingSprite(item,atlases={}) {
   if(item.type==='gate') return entranceGate(item);
+  if(item.type==='seal') return sealGateSprite(item);
   const selected=item.compound ? (item.style==='sword'?atlases.swordHall:atlases.libraryHall)
     : item.style==='citadel' ? atlases.sectHall
     : item.style==='moon' ? atlases.moonPavilion

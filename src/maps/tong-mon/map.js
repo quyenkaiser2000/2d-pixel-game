@@ -60,7 +60,7 @@ function spawnObjects(land,atlases) {
     insideCourt(x,y,herbGarden,18) ||
     onIslandCourt(x,y,36) || islandWaterAt(x,y,24) || behindIslandHall(x,y) ||
     (x>605 && x<978 && y>735 && y<1034) || (x>479 && x<1053 && y>1415 && y<1695) ||
-    (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2670 && x<3020 && y>1195 && y<1463) ||
+    (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2420 && x<3340 && y>1000 && y<1780) ||
     (x>1440 && x<1970 && y>1215 && y<1390) || insideCourt(x,y,entranceCourt,15) ||
     (Math.abs(x-1700)<108 && y>1330);
   function addPlant(x,y,biome,size,type,form) {
@@ -100,7 +100,7 @@ function spawnObjects(land,atlases) {
     [380,760,2,1.0,2],
     [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1,5],[2734+tangShift,655,4,1.18,7],[2394+tangShift,698,4,.98,9],[2619+tangShift,740,4,.82,5],
-    [2650,1575,5,1.0,5],[2665,1120,5,1.05,6],[3215,1320,5,.95,7]
+    [2650,1600,5,1.0,5],[2610,1120,5,1.05,6],[3215,1320,5,.95,7],[3140,1640,5,.9,8]
   ]) addPlant(x,y,biome,size,'tree',form);
   for(const [x,y,size] of [[1394,428,2.8],[1283,492,2.15],[1458,342,2.2],
     [1610,320,2.4],[1865,321,2.5],[1989,381,2.6],[2113,516,2.4],[2169,653,1.37],

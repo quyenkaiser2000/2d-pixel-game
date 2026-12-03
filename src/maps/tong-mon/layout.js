@@ -18,7 +18,7 @@ export const peaks=[
   {id:'van-kiem',name:'Vấn Kiếm Phong',x:728,y:805,rx:427,ry:345},
   {id:'linh-duoc',name:'Linh Dược Phong',x:692,y:1575,rx:495,ry:330},
   {id:'tang-van',name:'Tàng Vân Phong',x:3395,y:565,rx:448,ry:335},
-  {id:'tran-uyen',name:'Trấn Uyên Phong',x:2883,y:1360,rx:430,ry:360}
+  {id:'tran-uyen',name:'Trấn Uyên Phong',x:2875,y:1375,rx:470,ry:392}
 ];
 
 const {west,east,y:crossingY,width:crossingWidth}=skywalk;
@@ -58,8 +58,7 @@ export const roads=[
   {points:[[3478,724],[3482,665],[3482,610],[3499,551]],width:25,surface:'library'},
   {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
   {points:[[3155,551],[3070,525],[3125,448],[3174,405],[3270,388],[3438,366],[3628,380],[3742,449],[3761,585],[3754,644],[3700,692],[3665,719],[3616,724]],width:19,surface:'library'},
-  {points:[[2590,1130],[2726,1089],[2820,1175],[2845,1270]],width:31,surface:'seal'},
-  {points:[[2845,1388],[2744,1455],[2720,1535],[2797,1602],[2921,1640],[3082,1594],[3170,1500],[3127,1368],[3024,1329]],width:19,surface:'seal'}
+  {points:[[2590,1130],[2726,1089],[2800,1135],[2845,1150]],width:31,surface:'seal'}
 ];
 
 export const stairs=[
@@ -85,7 +84,7 @@ export const sites=[
   islandCompounds.sword.hall,
   {type:'hall',x:610,y:1461,width:185,style:'herb',name:'Linh Dược Các'},
   islandCompounds.library.hall,
-  {type:'seal',x:2845,y:1245,width:159,name:'Trấn Uyên'}
+  {type:'seal',x:2845,y:1196,width:170,name:'Trấn Uyên'}
 ];
 
 export const herbGarden={x:709,y:1456,w:364,h:293,axis:891};
@@ -108,10 +107,10 @@ export const guides=[
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
   {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
-  {id:'warden',name:'Hộ pháp',x:2792,y:1195,style:'red'}
+  {id:'warden',name:'Hộ pháp',x:2722,y:1190,style:'red'}
 ];
 export const trainingLocations=[[690,868],[785,852],[880,868]];
-export const runeLocations=[[2790,1285],[2900,1285],[2845,1354]];
+export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 
 export const signs=[
   {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},

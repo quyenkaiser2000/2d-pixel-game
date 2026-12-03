@@ -3,13 +3,14 @@ import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
 import {pineSprite} from './pine-art.js';
 import {drawKoi,drawWaterfall} from './van-kiem-art.js';
+import {drawSealBrazier,drawSpiritFlame} from './tran-uyen-art.js';
 import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
 import {createSceneryCollision,gateFootings} from './scenery-collision.js';
 import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
-  islandStructures,islandWaterAt,swordPlaza,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
+  islandStructures,islandWaterAt,sealPlaza,swordPlaza,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {drawIslandStructure} from './academy-art.js';
 import {herbKilnSprite,valleyRockSprite} from './valley-art.js';
@@ -99,7 +100,8 @@ function spawnObjects(land,atlases) {
     [380,760,2,1.0,2],
     [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1,5],[2734+tangShift,655,4,1.18,7],[2394+tangShift,698,4,.98,9],[2619+tangShift,740,4,.82,5],
-    [2685,1229,5,1.1],[3003,1229,5,1.06],[2691,1452,5,.9],[3001,1453,5,.97]
+    [2585,1205,3,1.1,4],[3110,1195,3,1.05,5],[2555,1425,3,1.15,6],[3145,1420,3,1.1,7],[2650,1575,5,1.0,5],[3050,1585,3,1.0,8],
+    [2665,1120,5,1.05,6],[3030,1120,3,.95,9],[2500,1310,3,.9,4],[3215,1320,5,.95,7]
   ]) addPlant(x,y,biome,size,'tree',form);
   for(const [x,y,size] of [[1394,428,2.8],[1283,492,2.15],[1458,342,2.2],
     [1610,320,2.4],[1865,321,2.5],[1989,381,2.6],[2113,516,2.4],[2169,653,1.37],
@@ -113,14 +115,17 @@ function spawnObjects(land,atlases) {
     [courtAxis,665,108],
 
     [3330,549,139],[3330,677,91],
-    [2845,1288,106],[2845,1402,99]
+    [2845,1179,124]
   ]) objects.push(...lampPairs(x,y,gap));
   for(const [x,y] of [[497,878],[497,960],[1073,878],[1073,960],[730,1092],[840,1092],[630,850],[940,850],[640,985],[930,985]]) objects.push({type:'lamp',x,y});
-  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912],[2705,1376],[2985,1376]]) {
+  for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912],[2672,1378],[3018,1378]]) {
     objects.push({type:'banner',x,y,muted:x>2600});
   }
   objects.push(...plazaPillars(),astrolabe,
     ...islandStructures,
+    ...sealPlaza.braziers.map(([x,y])=>({type:'seal-brazier',x,y})),
+    {type:'seal-brazier',x:2752,y:1226},{type:'seal-brazier',x:2938,y:1226},
+    {type:'spirit-flame',x:sealPlaza.x,y:sealPlaza.y,w:80,h:80},
     ...swordPlaza.spouts.flatMap(sp=>[
       {type:'waterfall',x:sp.x,y:sp.wall+8,w:5,length:13,h:20},
       {type:'waterfall',x:sp.x+Math.sin((sp.edge-sp.pool.y)*.07)*4,y:sp.edge,w:16,length:200,h:200}]),
@@ -223,6 +228,8 @@ export function createMap(ctx,atlases) {
     else if(type==='island-structure') drawIslandStructure(ctx,item,hero);
     else if(type==='waterfall') drawWaterfall(ctx,item,time);
     else if(type==='koi') drawKoi(ctx,item,time);
+    else if(type==='spirit-flame') drawSpiritFlame(ctx,item,time);
+    else if(type==='seal-brazier') drawSealBrazier(ctx,item,time);
     else if(item===moonPavilion) drawMoonPavilionUpper(ctx,item);
     else if(item.entranceLayers) {
       const depth=y-hero.y, side=Math.abs(hero.x-x)/item.w;

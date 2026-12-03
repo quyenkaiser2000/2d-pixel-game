@@ -2,6 +2,7 @@ import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/p
 import {herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
 import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
+import {drawTranUyen} from './tran-uyen-art.js';
 import {drawHerbValley,drawSealValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
@@ -325,10 +326,10 @@ const landmarks=[
     drawIslandCompound(ctx,'library',libraryBeds);
     drawSwordPaths(ctx,land,libraryConfig);
   }),
-  stamp(2480,1000,860,760,(ctx,land)=>{
+  stamp(2380,960,1000,820,(ctx,land)=>{
     drawSwordGround(ctx,land,sealConfig);
-    drawSealValley(ctx);
     drawSwordPaths(ctx,land,sealConfig);
+    drawTranUyen(ctx,land);
   }),];
 
 export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {

@@ -21,10 +21,10 @@ export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompound
   shades:[['#615f72','#878196','#b3a3b2'],['#566574','#7a8793','#a4a9b7'],['#6a6077','#897990','#bda7b8']],
   mat:'#54496635',pockets:[[3124,516,50,36],[3566,441,64,42],[3092,751,51,40],[3629,710,64,44]],
   flowers:['#c595b1','#dab4c4'],extra:()=>false};
-export const sealConfig={area:{x:2480,y:1000,w:860,h:760},court:islandCourts.seal,beds:sealBeds,
+export const sealConfig={area:{x:2380,y:960,w:1000,h:820},court:islandCourts.seal,beds:sealBeds,
   surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],
   shades:[['#4c4a58','#666274','#93909d'],['#4c5153','#666b60','#95917f'],['#58565c','#716e6e','#999183']],
-  mat:'#3e40543a',pockets:[[2622,1243,43,30],[3064,1220,45,38],[2579,1439,46,36],[3020,1490,46,30]],extra:()=>false};
+  mat:'#3e40543a',pockets:[],extra:()=>false};
 export const mainConfig={area:{x:1150,y:1340,w:1120,h:760},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
   surface:'meadow',seed:61127,edge:['#3a5432','#5a7c44','#68884c','#b8d08a'],moss:['#4a6a3c','#6a8c4c'],
   shades:[['#4c6e3e','#6f9450','#a8c878'],['#547644','#7a9e58','#b6d284'],['#46683a','#68904a','#9cc06e']],

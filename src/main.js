@@ -11,7 +11,7 @@ import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
-import { addCraftMaterials, craftEquipment as craftPlayerEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
+import { addCraftMaterials, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
@@ -119,7 +119,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
   craftEquipment(recipeId, options) {
     if (!game || pendingMap || !liveHero) return null;
     if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, applyForgeSave);
-    const result = craftPlayerEquipment(player, recipeId, {...options, roll:rollForge});
+    const craft = options?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
+    const result = craft(player, recipeId, {...options, roll:rollForge});
     if (result?.replacedEquipped) refreshForgedEquipment();
     return result;
   },

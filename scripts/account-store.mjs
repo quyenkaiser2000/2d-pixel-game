@@ -4,6 +4,16 @@ import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 
+const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')))";
+const appearanceSchema = `
+  CREATE TABLE IF NOT EXISTS character_appearances (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 24),
+    appearance TEXT NOT NULL CHECK (appearance IN ('male', 'female')),
+    skin TEXT NOT NULL DEFAULT 'default' ${skinCheck}
+  ) STRICT;
+`;
+
 const schema = `
   CREATE TABLE IF NOT EXISTS accounts (
     id INTEGER PRIMARY KEY,
@@ -28,12 +38,7 @@ const schema = `
     x REAL,
     y REAL
   ) STRICT;
-  CREATE TABLE IF NOT EXISTS character_appearances (
-    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
-    name TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 24),
-    appearance TEXT NOT NULL CHECK (appearance IN ('male', 'female')),
-    skin TEXT NOT NULL DEFAULT 'default' CHECK (skin = 'default' OR (appearance = 'female' AND skin = 'nguyet-hoa'))
-  ) STRICT;
+  ${appearanceSchema}
   CREATE TABLE IF NOT EXISTS character_health (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     hp REAL NOT NULL CHECK (hp >= 0 AND hp < 1e308),
@@ -131,6 +136,18 @@ export async function openAccountStore(file, legacyFile) {
   try {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     db.exec(schema);
+    transaction(() => {
+      // SQLite cannot alter a CHECK constraint on an existing table.
+      const {sql} = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'character_appearances'").get();
+      if (sql.includes(skinCheck)) return;
+      db.exec(`
+        ALTER TABLE character_appearances RENAME TO previous_character_appearances;
+        ${appearanceSchema}
+        INSERT INTO character_appearances (account_id, name, appearance, skin)
+          SELECT account_id, name, appearance, skin FROM previous_character_appearances;
+        DROP TABLE previous_character_appearances;
+      `);
+    });
 
     const lookup = db.prepare('SELECT id, username, salt, password_hash AS passwordHash FROM accounts WHERE username = ?');
     const session = db.prepare(`SELECT accounts.id, accounts.username FROM sessions JOIN accounts ON accounts.id = sessions.account_id

@@ -54,6 +54,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(submissions.map(response => response.status).sort(), [200, 201]);
   assert.deepEqual((await submissions[0].json()).character, {name:'Minh Hạ', appearance:'male', skin:'default'});
   assert.equal((await call('character', {...oldSetup, body:{name:'Linh Chi', appearance:'female'}})).status, 409);
+  assert.equal((await call('character/skin', {method:'PUT', token:oldToken, body:{skin:'truc-anh'}})).status, 400);
 
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});
@@ -63,6 +64,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const status = async (path, method, body) => (await call(path, {method, token, body})).status;
   assert.equal(await status('character', 'POST', {name:'Linh Vũ', appearance:'female'}), 201);
   assert.equal(await status('character/skin', 'PUT', {skin:'nguyet-hoa'}), 200);
+  assert.equal(await status('character/skin', 'PUT', {skin:'truc-anh'}), 200);
   const {accountId} = await api.identify({headers:{cookie:token}});
   assert.equal(await api.readHealth(accountId), null);
   const now = Date.now();
@@ -83,7 +85,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(login.status, 200);
   const {account} = await login.json();
   assert.equal(account.revision, 1);
-  assert.deepEqual(account.character, {name:'Linh Vũ', appearance:'female', skin:'nguyet-hoa'});
+  assert.deepEqual(account.character, {name:'Linh Vũ', appearance:'female', skin:'truc-anh'});
   assert.equal(account.progress.hp, undefined);
   assert.deepEqual(await openPostgresAccountStore(adapter).readHealth(accountId), health);
   const [privileges] = await adapter.query(`select

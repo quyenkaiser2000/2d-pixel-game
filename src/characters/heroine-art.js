@@ -19,11 +19,18 @@ const attackOffsetScale=swordsmanScale*.94;
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
 
-export function createHeroineArt(ctx, {heroine, heroineMoon, heroineAttack, heroineMoonAttack}, player) {
+export function createHeroineArt(ctx, atlases, player) {
+  const {heroine, heroineMoon, heroineBamboo, heroineAttack, heroineMoonAttack, heroineBambooAttack}=atlases;
+  const defaultArt={motion:heroine, attack:heroineAttack};
+  const skinArt=new Map([
+    ['nguyet-hoa', {motion:heroineMoon, attack:heroineMoonAttack}],
+    ['truc-anh', {motion:heroineBamboo, attack:heroineBambooAttack}]
+  ]);
+  const activeArt=()=>skinArt.get(player.skin) ?? defaultArt;
   const hasMoonSkin=()=>player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
-    const sheet=hasMoonSkin() ? heroineMoon : heroine;
+    const sheet=activeArt().motion;
     const row=rows[direction] ?? rows[2];
     const sourceHeight=sheet.naturalHeight/8;
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
@@ -65,7 +72,7 @@ export function createHeroineArt(ctx, {heroine, heroineMoon, heroineAttack, hero
       else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10);
     },
     drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
-      const sheet=hasMoonSkin() ? heroineMoonAttack : heroineAttack;
+      const sheet=activeArt().attack;
       const row=attackRows[direction]+combo;
       ctx.save();
       ctx.imageSmoothingEnabled=false;

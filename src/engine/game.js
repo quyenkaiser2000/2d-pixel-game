@@ -35,8 +35,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     activities?.update(dt);
   }
 
-  // render=false: cập nhật logic (máu, hồi phục, người chơi khác) nhưng bỏ bước vẽ khi bảng chức năng che màn hình.
-  function frame(now, resumed = false, render = true) {
+  function frame(now, resumed = false) {
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     last = now;
     advance(dt);
@@ -49,7 +48,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     }
     pvp.update(now, dt);
     combat.updateHUD();
-    if (render) draw(dt, now / 1000);
+    draw(dt, now / 1000);
   }
 
   function start() {

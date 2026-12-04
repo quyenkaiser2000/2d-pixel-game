@@ -743,27 +743,20 @@ function tick(now) {
   const hidden = document.hidden;
   const previousHiddenTick = lastHiddenTick;
   lastHiddenTick = hidden ? now : undefined;
-  const paused = mapDialog.open || (isDialogOpen() && !liveHero?.destination);
   try {
     if (previousHiddenTick !== undefined && game) {
       // Background timers can be delayed. Process elapsed time with the usual collision steps.
       let cursor = previousHiddenTick;
-      while (!paused && cursor < now && liveHero?.destination) {
+      while (cursor < now && liveHero?.destination) {
         const step = Math.min(50, now - cursor);
         game.advance(step / 1000);
         cursor += step;
       }
       // Movement steps already include ambient effects and restoration.
       game.advanceAmbient(Math.max(0,now-cursor)/1000);
-      if (!hidden && paused && liveHero) {
-        const {maxStamina} = liveHero.player.stats;
-        showHeroStamina(displayedStamina(liveHero.stamina,maxStamina),maxStamina);
-        showHeroHealth(liveHero.hp,liveHero.player.stats.maxHp);
-        showHeroQi(liveHero.qi,liveHero.player.stats.maxQi);
-      }
     }
-    // Mở bảng chỉ ngừng vẽ cảnh phía sau; thế giới (máu, hồi phục, người chơi khác) vẫn chạy như bình thường.
-    if (!hidden) game?.frame(now, previousHiddenTick !== undefined, !paused);
+    // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
+    if (!hidden) game?.frame(now, previousHiddenTick !== undefined);
   } catch (error) {
     console.error(error);
     game?.dispose?.();

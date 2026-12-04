@@ -2,6 +2,7 @@ import {maleCosmeticSkin} from './appearance.js';
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { drawOrbitingTalismans } from '../effects/talisman-orbit.js';
+import { drawTalismanPose, talismanPose, talismanWalkPose } from './talisman-poses.js';
 import { drawSwordQiTrail } from '../effects/sword-qi-fx.js';
 import { directions, directionReach } from './directions.js';
 import { getEquipmentItem } from './equipment.js';
@@ -33,13 +34,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   function drawHeroineMeditation(frame) {
     ctx.save();
     ctx.scale(1/swordsmanScale,1/swordsmanScale);
-    heroine.drawMeditation(hero.direction,frame,equippedSwordVisual());
+    heroine.drawMeditation(hero.direction,frame);
     ctx.restore();
   }
   const shadow=drawShadow ?? drawCourtShadow;
 
   function equippedSwordVisual() {
-    if (hero.talismanStance) return null;
     return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
   }
 
@@ -50,7 +50,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawDashGhosts() {
     if (reducedEffects.matches) return;
-    const weapon=equippedSwordVisual();
+    const weapon=hero.talismanStance ? undefined : equippedSwordVisual();
     for (const ghost of dashGhosts) {
       if (ghost.age>=ghost.life) continue;
       const alpha=1-ghost.age/ghost.life;
@@ -58,7 +58,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(ghost.x,ghost.y,ghost.z));
       ctx.globalAlpha=alpha*.23;
-      poses().drawDashPose(ghost.direction,.53,weapon);
+      if (hero.talismanStance) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash);
+      else poses().drawDashPose(ghost.direction,.53,weapon);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
       polygon(ctx,'#b4e6eb',[[-19,-3],[5,-4],[13,-2],[3,0],[-15,0],[-7,-2]]);
@@ -137,13 +138,40 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
 
+  function drawTalismanHero(now, walkLift) {
+    const orbit = hero.hp > 0 && !hero.ko;
+    const reduced = reducedEffects.matches;
+    if (orbit) drawOrbitingTalismans(ctx, now, 'back', hero, reduced);
+    const casting = hero.stride === 0 ? combat.talismanCastingDirection?.() : undefined;
+    let direction = hero.direction;
+    let pose = talismanWalkPose(hero.stride);
+    if (dash.active || hero.dashRecovery > .4) {
+      direction = dash.direction;
+      pose = talismanPose.dash;
+    } else if (hero.jumpProgress !== undefined) {
+      pose = talismanPose.leap;
+    } else if (hero.jumpLanding > .06) {
+      pose = talismanPose.dash;
+    } else if (hero.meditating) {
+      pose = talismanPose.meditate;
+    } else if (casting !== undefined && orbit) {
+      direction = casting;
+      pose = talismanPose.cast;
+    }
+    const drawPose = () => drawTalismanPose(ctx,atlases.talisman,hero.player,direction,pose);
+    if (hero.airDashing && dash.active) drawAirDashWind(direction,dash.age/dashDuration);
+    if (hero.meditating) meditation.draw(now,hero.meditationAge,drawPose);
+    else {
+      ctx.save();
+      ctx.translate(0, -walkLift);
+      drawPose();
+      ctx.restore();
+    }
+    if (orbit) drawOrbitingTalismans(ctx, now, 'front', hero, reduced);
+  }
+
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
-    const costume=costumeActive();
-    const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
-    const weapon=equippedSwordVisual();
-    const auraTime=weapon?now:undefined;
-    const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
     if (!hero.meditating) meditation.reset();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
@@ -159,8 +187,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
-    const orbit = hero.talismanStance && hero.hp > 0 && !hero.ko;
-    if (orbit) drawOrbitingTalismans(ctx, now, 'back', hero, reducedEffects.matches);
+    if (hero.talismanStance) drawTalismanHero(now,walkLift);
+    else drawSwordsman(now,walkLift);
+    ctx.restore();
+    if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+  }
+
+  function drawSwordsman(now, walkLift) {
+    const costume=costumeActive();
+    const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
+    const weapon=equippedSwordVisual();
+    const auraTime=weapon?now:undefined;
+    const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
     if (dash.active) {
       const progress=dash.age/dashDuration;
       if (hero.airDashing) drawAirDashWind(dash.direction,progress);
@@ -168,7 +206,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.jumpProgress!==undefined) {
       if (hero.dashRecovery>.4) drawDashRecovery(dash.direction,weapon,auraTime);
       else drawJumpPose(hero.direction,hero.jumpProgress,0,weapon,auraTime);
-    } else if (!hero.talismanStance && fight.index>=0) {
+    } else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
       const pose=attackFrame(technique);
       const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
@@ -184,11 +222,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       drawAnticipation(technique,tip);
       ctx.restore();
     } else if (hero.meditating) {
-      ctx.save();
       ctx.scale(swordsmanScale,swordsmanScale);
       meditation.draw(now,hero.meditationAge,costume ? drawHeroineMeditation : undefined);
-      ctx.restore();
-    } else if (!hero.talismanStance && casting?.type==='line') {
+    } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];
       drawAttackPose(direction,techniques[2].spriteRow,frame,Math.abs(axis.x)*lean*2,axis.y*lean*2,weapon,auraTime);
@@ -208,13 +244,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         ctx.transform(1,0,-axis.x*casting.lean*.094*amount,1-.045*Math.abs(casting.lean),0,0);
         drawWalkingHero(casting.direction,0,weapon,auraTime);
       } else drawWalkingHero(hero.direction,hero.stride,weapon,auraTime);
-      if (moonIdle && !hero.talismanStance && !reducedEffects.matches) heroine.drawIdleBladeGlint(hero.direction,now);
+      if (moonIdle && !reducedEffects.matches) heroine.drawIdleBladeGlint(hero.direction,now);
       ctx.restore();
       if (moonIdle) drawMoonSkinPetals(ctx,now,reducedEffects.matches);
     }
-    if (orbit) drawOrbitingTalismans(ctx, now, 'front', hero, reducedEffects.matches);
-    ctx.restore();
-    if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
   return { drawDashGhosts, drawAfterimages, drawHero };
 }

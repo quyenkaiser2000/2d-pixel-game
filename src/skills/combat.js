@@ -396,8 +396,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       Object.assign(impact, {age:0, life:.27, direction:hero.direction, force});
     }
   });
-  let talismanAim;
+  let talismanAim, talismanGesture;
   function castTalisman(skill, point) {
+    const {x,y} = hero;
     if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 ||
         hero.jumpProgress !== undefined || windingUp() || !talisman.cast(skill, point)) return false;
     stopSliding();
@@ -406,6 +407,14 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     meditation.markCombat();
     qiDelay = qiRecoveryDelay;
     spiritNotice = 1.4;
+    let target = point;
+    if (skill === returnTalisman) target = hero;
+    if (skill.id === 'truy-phu') {
+      const locked = talismanLock();
+      if (locked && Math.hypot(locked.x-x,locked.y-y) <= skill.range) target = locked;
+    }
+    const heading = target && directionFromVector(target.x-x,target.y-y);
+    talismanGesture = {direction:heading || hero.direction, until:clock() + (skill.area?.shape === 'triangle' ? .65 : .32)};
     showStatus(skill === returnTalisman ? 'Đã trở về điểm đặt phù' : skill.name);
     return true;
   }
@@ -1003,7 +1012,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     setTalismanAim(getAim) { talismanAim = getAim; },
-    clearTalismans() { talismanAim = undefined; talisman.clear(); },
+    talismanCastingDirection() {
+      if (talismanGesture?.until > clock()) return talismanGesture.direction;
+    },
+    clearTalismans() { talismanAim = talismanGesture = undefined; talisman.clear(); },
     drawSpiritEffects(ctx, project, layer) {
       talisman.draw(ctx, project, layer, layer === 'back' ? talismanAim?.(ctx) : undefined);
       spiritEffects.draw(ctx, project, layer);
@@ -1044,6 +1056,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { talisman.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
+    clearSpiritEffects() { talismanGesture = undefined; talisman.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

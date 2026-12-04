@@ -48,6 +48,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     },
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : undefined),
     announceFlyingSword:pvp.announceFlyingSword,
+    domainTargets:()=>{ const wolf=enemy.domainTarget(); return wolf ? [wolf] : []; },
+    announceSwordDomain:pvp.announceSwordDomain,
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
     meditateOnline:pvp.meditate,
@@ -126,6 +128,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (!combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
+    castSwordDomain(){
+      if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
       cancelRun();
       return true;
     },

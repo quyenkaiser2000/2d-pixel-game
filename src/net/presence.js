@@ -10,6 +10,8 @@ const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new 
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
 const flyingSwordListeners = new Set();
+const swordDomainListeners = new Set(), statusListeners = new Set();
+let swordDomainCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
 // Bấm thiền lúc đang nối lại máy chủ: giữ yêu cầu chờ tối đa vài giây rồi gửi, không báo lỗi ngay.
@@ -51,6 +53,14 @@ function connect() {
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
       for (const listener of hitListeners) listener(data);
+      return;
+    }
+    if (data.t === 'sdc') {
+      for (const listener of swordDomainListeners) listener(data);
+      return;
+    }
+    if (data.t === 'status') {
+      for (const listener of statusListeners) listener(data);
       return;
     }
     if (data.t === 'fsc') {
@@ -161,6 +171,12 @@ export const presence = {
     socket.send(JSON.stringify({t:'fsc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
+  sendSwordDomain(cast) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
+    const c = ++swordDomainCast;
+    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.point.x), y:Math.round(cast.point.y)}));
+    return c;
+  },
   sendFlyingSwordHit(c, blade, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
   },
@@ -200,6 +216,8 @@ export const presence = {
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
+  onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
+  onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
   onFlyingSword(listener) { flyingSwordListeners.add(listener); return () => flyingSwordListeners.delete(listener); },
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },

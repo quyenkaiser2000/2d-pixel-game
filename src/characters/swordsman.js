@@ -26,7 +26,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const speed=movementSpeedAt?.(x,y) ?? 1;
+    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1);
     const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);

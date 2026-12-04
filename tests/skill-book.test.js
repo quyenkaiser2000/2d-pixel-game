@@ -20,12 +20,15 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(basicSkill.action, 'basic-attack');
   assert.equal(basicSkill.qiCost, 0);
   assert.equal(basicSkill.cooldown, 0);
-  const [basic, flyingSword, ...rootEntries] = book.entries(cultivationTiers[0]);
+  const [basic, flyingSword, swordDomain, ...rootEntries] = book.entries(cultivationTiers[0]);
   assert.deepEqual(basic, {skill:basicSkill, learned:true, slot:1, canLearn:false});
   // Ngự Kiếm Phi Hồng: kỹ năng kiếm tu, chưa học, học được ngay ở cảnh giới đầu.
   assert.equal(flyingSword.skill.id, 'ngu-kiem-phi-hong');
   assert.equal(flyingSword.skill.action, 'flying-sword');
   assert.deepEqual([flyingSword.learned, flyingSword.slot, flyingSword.canLearn], [false, null, true]);
+  assert.equal(swordDomain.skill.id, 'kiem-vuc');
+  assert.equal(swordDomain.skill.action, 'sword-domain');
+  assert.deepEqual([swordDomain.learned, swordDomain.slot, swordDomain.canLearn], [false, null, true]);
   assert.equal(rootEntries.length, 5);
   assert.deepEqual(rootEntries.map(({skill}) => skill.requiredSpiritRoot), ['kim', 'moc', 'thuy', 'hoa', 'tho']);
   for (const {skill, learned, slot, canLearn} of rootEntries) {

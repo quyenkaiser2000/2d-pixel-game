@@ -56,6 +56,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat.addRemoteFlyingSword({id:event.c, x:event.x, y:event.y, direction:event.d, target});
   });
 
+  const offSwordDomain = presence.onSwordDomain(event => {
+    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y, point:{x:event.px, y:event.py}});
+  });
+  // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
+  const offStatus = presence.onStatus(event => combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction}));
+
   const offHit = presence.onHit(event => {
     if (!others) return;
     const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
@@ -65,7 +71,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
-      const verb = event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của') : '';
+      const verb = event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của') : event.s === 'kv' ? 'Kiếm Vực của' : '';
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
@@ -185,11 +191,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword,
+    announceSwordDomain:cast => presence.sendSwordDomain(cast),
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offStatus(); }};
 }

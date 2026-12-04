@@ -17,6 +17,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
+    announceSwordDomain:pvp.announceSwordDomain,
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
     meditateOnline:pvp.meditate
   });
@@ -79,6 +80,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
+    castSwordDomain(){
+      if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
       cancelRun();
       return true;
     },

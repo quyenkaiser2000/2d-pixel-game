@@ -9,6 +9,8 @@ import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
 import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
+import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainPoint } from './sword-domain.js';
+import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
 
 const staminaRecoveryDelay = 1;
@@ -21,7 +23,7 @@ const landingDuration = .12;
 const dashRecoveryDuration = .14;
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
-  canAct=()=>true,
+  canAct:canActBase=()=>true,
   targetDirection=()=>0,
   hitEnemy=()=>false,
   hitSpiritSkill=()=>{},
@@ -33,11 +35,18 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   flyingSwordTargets=()=>[],
   flyingSwordLock=()=>undefined,
   announceFlyingSword=()=>undefined,
+  // Kiếm Vực: mục tiêu tính tại chỗ (quái), và báo máy chủ khi thi triển (người chơi do máy chủ tính).
+  domainTargets=()=>[],
+  announceSwordDomain=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
   const {beginSwordWind, burst, scatterPowder, impact, reducedEffects} = effects;
   const {showStatus, showHero, dashButton, dashCountdown, comboCount, meditateButton, meditateCountdown} = hud;
+  // Choáng: không đi, không chạy nhảy, không đánh, không dùng chiêu nào. Chậm: giảm tốc độ đi.
+  const heroStatus = createStatus();
+  const clock = () => performance.now() / 1000;
+  const canAct = () => canActBase() && !heroStatus.stunned(clock());
   const meditation=createMeditation(hero,{canAct,send:meditateOnline,showStatus,idleTitle});
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
@@ -47,6 +56,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const spiritAttacks = [];
   const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
   const swordFx = createFlyingSwordFx(reducedEffects);
+  const domainCasts = [];
+  const domainFx = createSwordDomainFx(reducedEffects);
+  let localDomainId = 0;
   let swordFreeze = 0, localCastId = 0;
   let qiDelay = 0, spiritNotice = 0;
 
@@ -65,7 +77,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function windingUp() {
     return spiritAttacks.some(attack => attack.age < attack.release) ||
-      swordCasts.some(cast => cast.owner === 'local' && cast.busy());
+      swordCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
+      domainCasts.some(cast => cast.owner === 'local' && cast.busy());
   }
 
   function stepAlong(dx,dy,stepSize) {
@@ -359,6 +372,87 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
   }
 
+  function castSwordDomain() {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
+    const locked = flyingSwordLock();
+    if (locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > swordDomainEffect.range) {
+      spiritNotice = 1.6;
+      showStatus('Mục tiêu ở ngoài tầm Kiếm Vực');
+      return false;
+    }
+    meditation.stop();
+    const facing = directions[targetDirection() || directedInput() || hero.direction];
+    // Chưa khóa ai: tự đặt vào kẻ gần nhất phía trước (cọc tập, quái, người chơi) như Ngự Kiếm.
+    const aimed = locked ?? pickFlyingSwordTarget(hero, facing, domainTargetsFor().concat(flyingSwordTargets()), swordDomainEffect.range);
+    const point = swordDomainPoint(hero, facing, aimed);
+    hero.direction = directionFromVector(point.x - hero.x, point.y - hero.y) || hero.direction;
+    const cast = createSwordDomainCast({x:hero.x, y:hero.y, point, id:++localDomainId, owner:'local'});
+    cast.serverId = announceSwordDomain(cast);
+    domainCasts.push(cast);
+    meditation.markCombat();
+    hero.stride = 0;
+    stopSliding();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.6;
+    showStatus('Kiếm Vực');
+    return true;
+  }
+
+  function addRemoteSwordDomain({id, x, y, point}) {
+    domainCasts.push(Object.assign(createSwordDomainCast({x, y, point, id, owner:'remote'}), {startedAt:performance.now()}));
+    if (domainCasts.length > 6) domainCasts.shift();
+  }
+
+  function domainTargetsFor() {
+    return trainingPosts.map((post, index) => ({key:`post:${index}`, x:post.x, y:post.y, post})).concat(domainTargets());
+  }
+
+  function updateSwordDomains(dt) {
+    for (let index = domainCasts.length - 1; index >= 0; index--) {
+      const cast = domainCasts[index];
+      const local = cast.owner === 'local';
+      if (!local) {
+        const behind = (performance.now() - cast.startedAt) / 1000 - cast.t - dt;
+        for (let step = 0; step < 300 && behind - step / 60 > 1 / 60; step++) cast.update(1 / 60, [], {});
+      }
+      // Người chơi bị chém do máy chủ tính; ở đây chỉ cọc tập và quái (khi chính mình thi triển).
+      cast.update(dt, local ? domainTargetsFor() : [], {
+        pulse(target, index, first) {
+          impact.force += .25;
+          if (target.post) strikeTrainingTarget(target.post, {x:index % 2 ? 1 : -1, y:0});
+          else target.hit?.(swordDomainEffect.pulseMultiplier, first);
+        },
+        explode(caught) {
+          impact.force += local ? 5 : 2;
+          for (const target of caught) {
+            if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
+            else target.hit?.(swordDomainEffect.explosionMultiplier, false, true);
+          }
+        }
+      });
+      if (!local && cast.events.length && !cast.shook && cast.exploded) { cast.shook = true; impact.force += 2; }
+      seedEvents(cast);
+      if (cast.done()) domainCasts.splice(index, 1);
+    }
+  }
+
+  /** Máy chủ báo mình dính Kiếm Vực: choáng (giây) và chậm (giây). */
+  function applyStatus({stun = 0, slow = 0, fraction = swordDomainEffect.slowFraction} = {}) {
+    const now = clock();
+    if (stun > 0) {
+      heroStatus.stun(now, stun);
+      meditation.stop(false);
+      fight.index = -1;
+      fight.queued.length = 0;
+      dash.requested = 0;
+      dash.attacks.length = 0;
+      stopSliding();
+      if (hero.jumpProgress !== undefined) resetJump();
+      showStatus('Bị choáng');
+    }
+    if (slow > 0) heroStatus.slow(now, slow, fraction);
+  }
+
   function flyingSwordPose() {
     const cast = swordCasts.findLast(entry => entry.owner === 'local' && entry.busy());
     if (!cast) return;
@@ -513,6 +607,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function update(dt) {
     if (hero.meditating && directedInput()) meditation.stop();
     updateFlyingSwords(dt);
+    updateSwordDomains(dt);
+    hero.speedScale = heroStatus.speedScale(clock());
+    hero.stunned = heroStatus.stunned(clock());
     updateSpirit(dt);
     recoverStamina(dt);
     meditation.update(dt);
@@ -608,9 +705,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     drawSpiritEffects(ctx, project, layer) {
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
+      domainFx.draw(ctx, project, layer, domainCasts, hero.stunned && hero.hp > 0 ? [hero] : [], clock());
     },
     spiritCasterPose:() => flyingSwordPose() ?? spiritEffects.casterPose(),
-    castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; },
+    castFlyingSword, addRemoteFlyingSword, castSwordDomain, addRemoteSwordDomain, applyStatus,
+    applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first), spiritTargetRecoil:spiritEffects.targetRecoil,
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; domainCasts.length=0; heroStatus.clear(); },
     hasSpiritNotice:()=>spiritNotice>0};
 }

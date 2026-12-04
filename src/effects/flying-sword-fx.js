@@ -9,17 +9,17 @@
 import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, hex, ramp, seg} from './pixel-fx/painter.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
-const JADE = ramp(['#06161c', '#0b2f36', '#105552', '#17806f', '#2fb08f', '#74dcb6', '#c8fff0', '#ffffff']);
-const GOLD = ramp(['#2a1206', '#5a2a0c', '#9a5414', '#d88c24', '#f6c24a', '#ffe9a0', '#fffbe6']);
-const DUST = ramp(['#2c3440', '#56606c', '#8c96a0', '#c4ccd2']);
-const WARN = ramp(['#4a0c10', '#a01c1c', '#ff4a3a', '#ffb09a']);
+export const JADE = ramp(['#06161c', '#0b2f36', '#105552', '#17806f', '#2fb08f', '#74dcb6', '#c8fff0', '#ffffff']);
+export const GOLD = ramp(['#2a1206', '#5a2a0c', '#9a5414', '#d88c24', '#f6c24a', '#ffe9a0', '#fffbe6']);
+export const DUST = ramp(['#2c3440', '#56606c', '#8c96a0', '#c4ccd2']);
+export const WARN = ramp(['#4a0c10', '#a01c1c', '#ff4a3a', '#ffb09a']);
 const HILT = hex('#3a2a2a');
 const impactLife = .36, explosionLife = 1.15, maxSide = 640;
 
 // ---------- mảnh hình dùng lại
 
 // Một thanh kiếm nằm dọc trục x (mũi về +x), gốc ở giữa lưỡi; k phóng to cả thanh.
-function sword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0} = {}) {
+export function sword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0} = {}) {
   const tip = 13.5 * k - tipCut, shoulder = Math.min(9 * k, tip);
   if (glow > 0) {
     p.glowLine(-8 * k, 0, tip, 0, 6, JADE[5], .4 * glow);
@@ -36,7 +36,7 @@ function sword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0} = {}) {
 }
 
 // Ngôi sao gai nhọn: cols là [viền, thân, trong, lõi] (theo crit-hit của pixelfx).
-function star(p, x, y, spikes, size, cols, squash = .78) {
+export function star(p, x, y, spikes, size, cols, squash = .78) {
   for (const s of spikes) {
     const L = s.len * size, W = s.w * size * .9, c = Math.cos(s.a), n = Math.sin(s.a);
     const tip = [x + c * L, y + n * L * squash], left = [x - n * W, y + c * W * squash], right = [x + n * W, y - c * W * squash];
@@ -47,12 +47,12 @@ function star(p, x, y, spikes, size, cols, squash = .78) {
   p.circle(x, y, 1.9 * size, cols[3]);
 }
 
-function spikesFor(rng, count, short, long) {
+export function spikesFor(rng, count, short, long) {
   return Array.from({length:count}, (_, i) => ({a:(i / count) * TAU + rng.range(-.18, .18), len:rng.range(short, long), w:rng.range(1.4, 2.4)}));
 }
 
 // Tia lửa bay theo công thức kín: đầu trắng, thân màu, đuôi tối, kèm ánh sáng.
-function sparks(p, seed, count, x, y, t, {speed = [90, 260], life = [.18, .4], gravity = 260, drag = 3, aim = -Math.PI / 2, spread = Math.PI, colors = JADE} = {}) {
+export function sparks(p, seed, count, x, y, t, {speed = [90, 260], life = [.18, .4], gravity = 260, drag = 3, aim = -Math.PI / 2, spread = Math.PI, colors = JADE} = {}) {
   const rng = new Rng(seed), n = colors.length;
   for (let i = 0; i < count; i++) {
     const angle = aim + rng.range(-spread, spread), v = rng.range(...speed), L = rng.range(...life), delay = rng.range(0, .03);
@@ -71,7 +71,7 @@ function sparks(p, seed, count, x, y, t, {speed = [90, 260], life = [.18, .4], g
 }
 
 // Mảnh vỡ xoay rơi xuống, nảy nhẹ trên mặt đất.
-function shards(p, seed, count, x, y, groundY, t, colors, power = 1) {
+export function shards(p, seed, count, x, y, groundY, t, colors, power = 1) {
   const rng = new Rng(seed), n = colors.length;
   for (let i = 0; i < count; i++) {
     const angle = rng.range(-Math.PI * .95, -Math.PI * .05), v = rng.range(60, 170) * power, L = rng.range(.4, .7);
@@ -86,7 +86,7 @@ function shards(p, seed, count, x, y, groundY, t, colors, power = 1) {
 }
 
 // Bụi đá tung lên rồi tan.
-function dust(p, seed, count, x, y, t, spread = 14, life = .5) {
+export function dust(p, seed, count, x, y, t, spread = 14, life = .5) {
   const rng = new Rng(seed);
   for (let i = 0; i < count; i++) {
     const a = rng.range(0, TAU), d = rng.range(2, spread), L = life * rng.range(.6, 1);

@@ -8,6 +8,7 @@ import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {swordDomainEffect, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
+import {heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
@@ -31,6 +32,8 @@ const swordDomainSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === s
 const swordDomainCooldownMs = (swordDomainSkill.cooldown - .5) * 1000;
 const swordGuardSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === swordGuardSkillId);
 const swordGuardCooldownMs = (swordGuardSkill.cooldown - .5) * 1000;
+const heavenBladeSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === heavenBladeSkillId);
+const heavenBladeCooldownMs = (heavenBladeSkill.cooldown - .5) * 1000;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -91,7 +94,7 @@ export function attachPresence(server, identify, persistence) {
         stats, realm, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
-        swordDomainReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
+        swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -132,11 +135,12 @@ export function attachPresence(server, identify, persistence) {
         }
         if (input.t === 'hurt') hurt(player, input.dmg);
         // Đang choáng vì Kiếm Vực: máy chủ bỏ qua mọi đòn đánh, chiêu và ngồi thiền của người này.
-        if (player.stunUntil > now && ['hit', 'fsc', 'fsh', 'fsx', 'sdc', 'grc', 'spirit-heal'].includes(input.t)) return;
+        if (player.stunUntil > now && ['hit', 'fsc', 'fsh', 'fsx', 'sdc', 'tkc', 'grc', 'spirit-heal'].includes(input.t)) return;
         if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
         if (input.t === 'fsc' && input.m === player.map) castFlyingSword(ws, player, input, now);
         if (input.t === 'sdc' && input.m === player.map) castSwordDomain(ws, player, input, now);
+        if (input.t === 'tkc' && input.m === player.map) castHeavenBlade(ws, player, input, now);
         if (input.t === 'grc' && input.m === player.map) castGuard(ws, player, now);
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
@@ -439,6 +443,45 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
+  /* Thiên Kiếm Trảm. Khách báo hướng chém; máy chủ kiểm đã học, hồi chiêu, còn sống, rồi tự chém đúng lúc cự kiếm chạm đất
+     theo vị trí hiện tại của mọi người trong map (dải dài 170, rộng 30, gốc là chỗ người thi triển lúc ra chiêu). */
+  const heavenBlades = [];
+
+  function castHeavenBlade(ws, player, input, now) {
+    const c = input.c;
+    if (!Number.isSafeInteger(c) || c < 1 || !player.state || !player.map) return;
+    if (!player.learnedSkills.includes(heavenBladeSkillId) || player.health.deadUntil > now || now < player.heavenBladeReadyAt) return;
+    if (!finite(input.ax, -1000, 1000) || !finite(input.ay, -1000, 1000)) return;
+    const length = Math.hypot(input.ax, input.ay);
+    if (length < 500) return;
+    const aim = {x:input.ax / length, y:input.ay / length};
+    player.heavenBladeReadyAt = now + heavenBladeCooldownMs;
+    endMeditation(player.health, now);
+    player.health.lastCombatAt = now;
+    const x = player.state.x, y = player.state.y;
+    heavenBlades.push({ws, player, map:player.map, c, at:now, x, y, aim});
+    for (const [other] of inMap(player.map)) {
+      if (other === ws) continue;
+      send(other, {t:'tkc', m:player.map, a:player.id, c, x, y, ax:Math.round(aim.x * 1000), ay:Math.round(aim.y * 1000)});
+    }
+  }
+
+  function tickHeavenBlades(now) {
+    for (let index = heavenBlades.length - 1; index >= 0; index--) {
+      const blade = heavenBlades[index];
+      if (now - blade.at < heavenBladeTiming.strike * 1000) continue;
+      heavenBlades.splice(index, 1);
+      if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.health.deadUntil > now || safeMaps.has(blade.map)) continue;
+      for (const [socket, victim] of players) {
+        if (socket === blade.ws || victim.map !== blade.map || !victim.state || victim.health.deadUntil > now || victim.safeUntil > now) continue;
+        const multiplier = heavenBladeMultiplier(blade, blade.aim, victim.state, 6);    // chừa 6 cho trễ mạng
+        if (!multiplier) continue;
+        if (guarded(blade.player, victim, `tk:${blade.player.id}:${blade.c}`, now)) continue;
+        dealDamage(blade.ws, blade.player, socket, victim, multiplier, {i:-1, s:'tk'}, now);
+      }
+    }
+  }
+
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
   function hurt(player, damage) {
     const now = Date.now();
@@ -484,6 +527,7 @@ export function attachPresence(server, identify, persistence) {
     }
     const now = Date.now();
     tickSwordDomains(now);
+    tickHeavenBlades(now);
     for (const [account, lock] of spiritHealLocks) {
       if (lock.cooldownUntil <= now && lock.pvpUntil <= now) spiritHealLocks.delete(account);
     }

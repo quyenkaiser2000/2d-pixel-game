@@ -14,6 +14,8 @@ import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect } from './sword-guard.js';
 import { createSwordGuardFx } from '../effects/sword-guard-fx.js';
 import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
+import { createHeavenBladeCast, heavenBladeAim, heavenBladeTiming } from './heaven-blade.js';
+import { createHeavenBladeFx } from '../effects/heaven-blade-fx.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -44,6 +46,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   remoteGuards=()=>[],
   remoteStunned=()=>[],
   announceGuard=()=>undefined,
+  // Thiên Kiếm Trảm: báo máy chủ khi thi triển (người chơi do máy chủ tính).
+  announceHeavenBlade=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -65,6 +69,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const domainCasts = [];
   const domainFx = createSwordDomainFx(reducedEffects);
   let localDomainId = 0;
+  const bladeCasts = [];
+  const bladeFx = createHeavenBladeFx(reducedEffects);
+  let localBladeId = 0, bladeFreeze = 0;
   const guardFx = createSwordGuardFx(reducedEffects);
   let guardUntil = 0;
   let swordFreeze = 0, localCastId = 0;
@@ -86,7 +93,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function windingUp() {
     return spiritAttacks.some(attack => attack.age < attack.release) ||
       swordCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
-      domainCasts.some(cast => cast.owner === 'local' && cast.busy());
+      domainCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
+      bladeCasts.some(cast => cast.owner === 'local' && cast.busy());
   }
 
   function stepAlong(dx,dy,stepSize) {
@@ -462,6 +470,65 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
   }
 
+  // Thiên Kiếm Trảm: đứng yên vận chiêu, cự kiếm bổ xuống dải thẳng theo mục tiêu đang khóa hoặc hướng nhìn.
+  function castHeavenBlade() {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
+    meditation.stop();
+    const facing = directions[targetDirection() || directedInput() || hero.direction];
+    const locked = flyingSwordLock();
+    const aim = heavenBladeAim(hero, facing, locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > 4 ? locked : undefined);
+    hero.direction = directionFromVector(aim.x, aim.y) || hero.direction;
+    const cast = createHeavenBladeCast({x:hero.x, y:hero.y, aim, id:++localBladeId, owner:'local'});
+    cast.direction = hero.direction;
+    cast.serverId = announceHeavenBlade(cast);
+    bladeCasts.push(cast);
+    meditation.markCombat();
+    hero.stride = 0;
+    stopSliding();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.6;
+    showStatus('Thiên Kiếm Trảm');
+    return true;
+  }
+
+  function addRemoteHeavenBlade({id, x, y, aim}) {
+    bladeCasts.push(Object.assign(createHeavenBladeCast({x, y, aim, id, owner:'remote'}), {startedAt:performance.now()}));
+    if (bladeCasts.length > 4) bladeCasts.shift();
+  }
+
+  function updateHeavenBlades(dt) {
+    if (bladeFreeze > 0) { bladeFreeze -= dt; return; }       // khựng hình lúc cự kiếm chạm đất
+    for (let index = bladeCasts.length - 1; index >= 0; index--) {
+      const cast = bladeCasts[index];
+      const local = cast.owner === 'local';
+      if (!local) {
+        const behind = (performance.now() - cast.startedAt) / 1000 - cast.t - dt;
+        for (let step = 0; step < 300 && behind - step / 60 > 1 / 60; step++) cast.update(1 / 60, [], {});
+      }
+      const wasStruck = cast.struck;
+      cast.update(dt, local ? domainTargetsFor() : [], {
+        strike(target, multiplier) {
+          if (target.post) strikeTrainingTarget(target.post, {x:cast.aim.x, y:cast.aim.y});
+          else target.hit?.(multiplier);
+        }
+      });
+      if (!wasStruck && cast.struck) {
+        impact.force += local ? 9 : 3.5;
+        if (local) bladeFreeze = .1;
+      }
+      if (cast.done() || (local && hero.hp <= 0 && cast.busy())) bladeCasts.splice(index, 1);
+    }
+  }
+
+  function heavenBladePose() {
+    const cast = bladeCasts.findLast(entry => entry.owner === 'local' && entry.busy());
+    if (!cast) return;
+    const {gather, raised, strike} = heavenBladeTiming;
+    if (cast.t < raised) return {type:'line', direction:cast.direction, frame:cast.t < gather * .5 ? 0 : 1, lean:-(Math.min(1, cast.t / raised) ** 1.5)};
+    const follow = (cast.t - raised) / (strike - raised + .12);
+    return {type:'line', direction:cast.direction, frame:follow < .5 ? 2 : 3, lean:Math.max(0, 1 - follow) ** 2};
+  }
+
   /** Máy chủ báo mình dính Kiếm Vực: choáng (giây) và chậm (giây). */
   function applyStatus({stun = 0, slow = 0, fraction = swordDomainEffect.slowFraction} = {}) {
     const now = clock();
@@ -634,6 +701,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (hero.meditating && directedInput()) meditation.stop();
     updateFlyingSwords(dt);
     updateSwordDomains(dt);
+    updateHeavenBlades(dt);
     hero.speedScale = heroStatus.speedScale(clock());
     hero.stunned = heroStatus.stunned(clock());
     updateSpirit(dt);
@@ -734,13 +802,14 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       const now = clock();
       const stunned = remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []);
       domainFx.draw(ctx, project, layer, domainCasts, stunned, now);
+      bladeFx.draw(ctx, project, layer, bladeCasts);
       const guards = remoteGuards().map(other => ({x:other.x, y:other.y, until:now + 1}));
       if (guardUntil > now && hero.hp > 0) guards.push({x:hero.x, y:hero.y, until:guardUntil});
       guardFx.draw(ctx, project, layer, guards, now);
     },
-    spiritCasterPose:() => flyingSwordPose() ?? spiritEffects.casterPose(),
-    castFlyingSword, addRemoteFlyingSword, castSwordDomain, addRemoteSwordDomain, applyStatus, castSwordGuard, guardBroken,
+    spiritCasterPose:() => heavenBladePose() ?? flyingSwordPose() ?? spiritEffects.casterPose(),
+    castFlyingSword, addRemoteFlyingSword, castSwordDomain, addRemoteSwordDomain, applyStatus, castSwordGuard, guardBroken, castHeavenBlade, addRemoteHeavenBlade,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first), spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; domainCasts.length=0; heroStatus.clear(); guardUntil=0; },
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

@@ -49,7 +49,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : undefined),
     announceFlyingSword:pvp.announceFlyingSword,
     domainTargets:()=>{ const wolf=enemy.domainTarget(); return wolf ? [wolf] : []; },
-    announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard,
+    announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
@@ -135,6 +135,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
     castSwordDomain(){
       if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
+      cancelRun();
+      return true;
+    },
+    castHeavenBlade(){
+      if (pvp.knockedOut() || !combat.castHeavenBlade()) return false;
       cancelRun();
       return true;
     },

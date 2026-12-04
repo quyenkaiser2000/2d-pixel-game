@@ -2,6 +2,7 @@ import { techniques } from './sword-combo.js';
 import { spiritRootSkills } from './spirit-root-skills.js';
 import { flyingSwordEffect, flyingSwordSkillId } from './flying-sword.js';
 import { swordDomainEffect, swordDomainSkillId } from './sword-domain.js';
+import { heavenBladeEffect, heavenBladeSkillId } from './heaven-blade.js';
 import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 
 const swordStageDescriptions = {
@@ -72,6 +73,23 @@ const swordCultivatorSkills = Object.freeze([
     action:'sword-guard',
     qiCost:15,
     cooldown:20
+  }),
+  Object.freeze({
+    id:heavenBladeSkillId,
+    name:'Thiên Kiếm Trảm',
+    kind:'active',
+    icon:heavenBladeSkillId,
+    description:'46 thanh kiếm từ bốn phía bay về hội tụ trên đầu thành một cự kiếm rực sáng, ngả ra sau lấy đà rồi bổ xuống ' +
+      'một dải thẳng phía trước dài 170, rộng 30 (theo mục tiêu đang khóa hoặc hướng nhìn). Dải đất nổ nối tiếp từ gần ra xa. ' +
+      'Đứng yên vận chiêu khoảng 1 giây; dải báo hiện trên đất để đối thủ kịp né. Hộ thể đỡ được.',
+    damageStages:Object.freeze([
+      Object.freeze({name:'Nửa gần', damageMultiplier:heavenBladeEffect.multiplier + heavenBladeEffect.nearBonus, description:'Nửa dải sát người thi triển.'}),
+      Object.freeze({name:'Nửa xa', damageMultiplier:heavenBladeEffect.multiplier, description:'Nửa dải phía xa.'})
+    ]),
+    effect:heavenBladeEffect,
+    action:'heaven-blade',
+    qiCost:25,
+    cooldown:14
   })
 ]);
 

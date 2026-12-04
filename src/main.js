@@ -386,6 +386,9 @@ const input = createInput(hud, {
       if (skill.action === 'basic-attack') return game.attack();
       if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
       if (skill.action === 'flying-sword') return game.castFlyingSword?.() ?? false;
+      if (skill.action === 'sword-domain') return game.castSwordDomain?.() ?? false;
+      if (skill.action === 'sword-guard') return game.castSwordGuard?.() ?? false;
+      if (skill.action === 'heaven-blade') return game.castHeavenBlade?.() ?? false;
       return false;
     });
   },

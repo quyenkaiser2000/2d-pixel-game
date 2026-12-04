@@ -1,4 +1,5 @@
 import {Rng, TAU, WHITE, hex, ramp} from './painter.js';
+import {drawSwordSprite} from '../sword-sprite.js';
 
 export const JADE = ramp(['#06161c', '#0b2f36', '#105552', '#17806f', '#2fb08f', '#74dcb6', '#c8fff0', '#ffffff']);
 export const GOLD = ramp(['#2a1206', '#5a2a0c', '#9a5414', '#d88c24', '#f6c24a', '#ffe9a0', '#fffbe6']);
@@ -7,6 +8,13 @@ export const WARN = ramp(['#4a0c10', '#a01c1c', '#ff4a3a', '#ffb09a']);
 const HILT = hex('#3a2a2a');
 
 // ---------- mảnh hình dùng lại
+
+// Kiếm sprite pixel art (sword-sprite.js) tại gốc và hướng đang đặt trên bộ vẽ (p.place); dùng cho Ngự Kiếm,
+// Kiếm Vực. k cùng thang với sword() bên dưới (1 ≈ 28 điểm ảnh), tipCut bỏ phần mũi cho kiếm cắm xuống đất.
+export function spriteSword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0} = {}) {
+  const angle = Math.atan2(p.sn, p.cs * p.fx);
+  drawSwordSprite(p, p.tx, p.ty, angle, {scale:k * .6, a, ghost:ghost ? JADE[6] : 0, tipCut:tipCut / (k * .6), glow});
+}
 
 // Mũi kiếm về +x. k phóng to cả thanh, bladeLength chỉ kéo dài lưỡi từ chắn tay.
 export function sword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0, bladeLength = 1} = {}) {

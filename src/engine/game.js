@@ -17,6 +17,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
+    announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
+    remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
@@ -83,6 +85,17 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
+    castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
+    castSwordDomain(){
+      if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
+      cancelRun();
+      return true;
+    },
+    castHeavenBlade(){
+      if (pvp.knockedOut() || !combat.castHeavenBlade()) return false;
       cancelRun();
       return true;
     },

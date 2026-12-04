@@ -13,6 +13,8 @@ const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
 const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
+const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
+let swordDomainCast = 0, heavenBladeCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
 // Bấm thiền lúc đang nối lại máy chủ: giữ yêu cầu chờ tối đa vài giây rồi gửi, không báo lỗi ngay.
@@ -54,6 +56,22 @@ function connect() {
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
       for (const listener of hitListeners) listener(data);
+      return;
+    }
+    if (data.t === 'tkc') {
+      for (const listener of heavenBladeListeners) listener(data);
+      return;
+    }
+    if (data.t === 'sdc') {
+      for (const listener of swordDomainListeners) listener(data);
+      return;
+    }
+    if (data.t === 'grd') {
+      for (const listener of guardListeners) listener(data);
+      return;
+    }
+    if (data.t === 'status') {
+      for (const listener of statusListeners) listener(data);
       return;
     }
     if (data.t === 'moon-sword') {
@@ -190,6 +208,22 @@ export const presence = {
     socket.send(JSON.stringify({t:'fsc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
+  sendSwordDomain(cast) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
+    const c = ++swordDomainCast;
+    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.point.x), y:Math.round(cast.point.y)}));
+    return c;
+  },
+  // Thiên Kiếm Trảm: hướng chém gửi dạng số nguyên (×1000); máy chủ lấy vị trí của nó làm gốc.
+  sendHeavenBlade(cast) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
+    const c = ++heavenBladeCast;
+    socket.send(JSON.stringify({t:'tkc', m:mapId, c, ax:Math.round(cast.aim.x * 1000), ay:Math.round(cast.aim.y * 1000)}));
+    return c;
+  },
+  sendGuard() {
+    if (socket?.readyState === WebSocket.OPEN && meMap === mapId) socket.send(JSON.stringify({t:'grc', m:mapId}));
+  },
   sendFlyingSwordHit(c, blade, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
   },
@@ -229,6 +263,10 @@ export const presence = {
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
+  onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
+  onHeavenBlade(listener) { heavenBladeListeners.add(listener); return () => heavenBladeListeners.delete(listener); },
+  onGuard(listener) { guardListeners.add(listener); return () => guardListeners.delete(listener); },
+  onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
   onFlyingSword(listener) { flyingSwordListeners.add(listener); return () => flyingSwordListeners.delete(listener); },
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },

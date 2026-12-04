@@ -7,7 +7,7 @@
    điểm đã chốt (có vòng báo đỏ trên đất) -> rừng kiếm cắm trên đất -> kiếm trận nổ: cột sáng vàng, sóng xung kích,
    vết nứt, kiếm cắm vỡ tung. */
 import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
-import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, sword} from './pixel-fx/sword-art.js';
+import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, spriteSword as sword} from './pixel-fx/sword-art.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
 const impactLife = .36, explosionLife = 1.15, maxSide = 640;

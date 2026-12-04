@@ -418,6 +418,9 @@
 [data-skill-icon="liet-hoa-chuong"] { --skill-image: url("../../assets/ui/skills/liet-hoa-chuong.webp") }
 [data-skill-icon="thach-giap-quyet"] { --skill-image: url("../../assets/ui/skills/thach-giap-quyet.webp") }
 [data-skill-icon="ngu-kiem-phi-hong"] { --skill-image: url("../../assets/ui/skills/ngu-kiem-phi-hong.webp") }
+[data-skill-icon="kiem-vuc"] { --skill-image: url("../../assets/ui/skills/kiem-vuc.webp") }
+[data-skill-icon="thien-kiem-tram"] { --skill-image: url("../../assets/ui/skills/thien-kiem-tram.webp") }
+[data-skill-icon="kiem-khi-ho-the"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
 [data-skill-icon="thien-kiem-liet-dia"] { --skill-image: url("../../assets/ui/skills/thien-kiem-liet-dia.png") }
 [data-skill-icon="linh-kiem-ho-than"] { --skill-image: url("../../assets/ui/skills/linh-kiem-ho-than.png") }
 

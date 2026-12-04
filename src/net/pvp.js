@@ -75,6 +75,29 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat.addRemoteFlyingSword({id:event.c, x:event.x, y:event.y, direction:event.d, target});
   });
 
+  const offSwordDomain = presence.onSwordDomain(event => {
+    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y, point:{x:event.px, y:event.py}});
+  });
+  const offHeavenBlade = presence.onHeavenBlade(event => {
+    combat?.addRemoteHeavenBlade({id:event.c, x:event.x, y:event.y, aim:{x:event.ax / 1000, y:event.ay / 1000}});
+  });
+  // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
+  const offStatus = presence.onStatus(event => combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction}));
+
+  // Hộ thể vỡ: của mình hay của người khác cùng map.
+  const offGuard = presence.onGuard(event => {
+    if (!event.broke || !combat || !others) return;
+    const other = others.actor(event.a), from = {x:event.fx, y:event.fy};
+    combat.guardBroken(other ?? hero, from);
+    if (!other) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
+  });
+  const flagged = flag => () => {
+    if (!others) return [];
+    const list = [];
+    for (const [id, remote] of presence.remotes()) if (remote.state?.[flag]) { const actor = others.actor(id); if (actor && !actor.ko) list.push(actor); }
+    return list;
+  };
+
   const offHit = presence.onHit(event => {
     if (!others) return;
     const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
@@ -86,7 +109,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (event.ko) announced = true;
       const verb = event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
-        : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của') : '';
+        : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
+        : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
@@ -220,11 +244,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       presence.sendGuardianSword('start',safe() ? null : lockedId);
     },
     guardianPlayerLocked:() => Boolean(!safe() && lockedId),
+    announceSwordDomain:cast => presence.sendSwordDomain(cast),
+    announceGuard:() => presence.sendGuard(),
+    announceHeavenBlade:cast => presence.sendHeavenBlade(cast),
+    remoteGuards:flagged('gd'), remoteStunned:flagged('sn'),
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offMoonSword(); offHeavenSword(); offGuardianSword(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
+      offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

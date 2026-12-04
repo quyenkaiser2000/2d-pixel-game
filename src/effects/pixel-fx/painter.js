@@ -26,10 +26,21 @@
 export const TAU = Math.PI * 2;
 export const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 export const seg = (t, t0, t1) => clamp((t - t0) / (t1 - t0));
+export const smooth = (e0, e1, x) => { const t = seg(x, e0, e1); return t * t * (3 - 2 * t); };
+export const bump = (t, t0, t1) => (t <= t0 || t >= t1 ? 0 : Math.sin(Math.PI * seg(t, t0, t1)));
 export const ease = {
-  outCubic:t => 1 - (1 - t) ** 3,
+  linear:t => t,
+  inQuad:t => t * t,
+  outQuad:t => 1 - (1 - t) * (1 - t),
   inCubic:t => t ** 3,
-  outBack:t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
+  outCubic:t => 1 - (1 - t) ** 3,
+  inOutCubic:t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+  inQuart:t => t ** 4,
+  outQuart:t => 1 - (1 - t) ** 4,
+  inExpo:t => (t <= 0 ? 0 : Math.pow(2, 10 * t - 10)),
+  outExpo:t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
+  outSine:t => Math.sin((t * Math.PI) / 2),
+  outBack:(t, k = 1.70158) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + (k + 1) * Math.pow(t - 1, 3) + k * Math.pow(t - 1, 2))
 };
 
 // Màu là số 32 bit xếp như byte của ImageData (R, G, B, A trong bộ nhớ).
@@ -42,20 +53,46 @@ export function hex(h) {
 export const ramp = list => list.map(hex);
 export const scale = (c, k) => rgb(Math.min(255, (c & 255) * k), Math.min(255, ((c >>> 8) & 255) * k), Math.min(255, ((c >>> 16) & 255) * k));
 export const WHITE = rgb(255, 255, 255);
+export function mix(a, b, t) {
+  const ch = s => Math.round(((a >>> s) & 255) + (((b >>> s) & 255) - ((a >>> s) & 255)) * t);
+  return rgb(ch(0), ch(8), ch(16));
+}
+/** Kéo dãn hoặc lấy mẫu một thang màu cho đủ n bậc (pixelfx fit). */
+export function fit(list, n) {
+  const r = list.map(hex);
+  if (r.length === n) return r;
+  return Array.from({length:n}, (_, i) => r[Math.round((i / (n - 1)) * (r.length - 1))]);
+}
 
 // Số ngẫu nhiên có hạt giống: cùng hạt thì cùng hình, để hiệu ứng lặp lại giống hệt.
 export class Rng {
   constructor(seed = 1) { this.s = (seed >>> 0) || 1; }
-  next() {
-    let x = this.s;
-    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
-    this.s = x >>> 0;
-    return this.s / 4294967296;
+  next() {                                   // mulberry32, như pixelfx (src/core/math.js)
+    let t = (this.s = (this.s + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   }
   range(a, b) { return a + (b - a) * this.next(); }
+  int(a, b) { return Math.floor(this.range(a, b + 1)); }
   chance(p) { return this.next() < p; }
+  sign() { return this.next() < .5 ? -1 : 1; }
   pick(list) { return list[Math.floor(this.next() * list.length)]; }
 }
+
+/** Băm số nguyên 32 bit, và số ngẫu nhiên cố định [0, 1) từ các số nguyên (pixelfx src/core/math.js). */
+export function hash(...ns) {
+  let h = 0x9e3779b9;
+  for (const n of ns) {
+    h = Math.imul(h ^ (n | 0), 0x85ebca6b);
+    h ^= h >>> 13;
+    h = Math.imul(h, 0xc2b2ae35);
+    h ^= h >>> 16;
+  }
+  return h >>> 0;
+}
+export const rand = (...ns) => hash(...ns) / 4294967296;
+export const rng = (...ns) => new Rng(hash(...ns));
 
 // Ngưỡng dither Bayer 4x4: một điểm ở độ đậm a chỉ được vẽ khi a vượt ngưỡng của ô.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
@@ -111,6 +148,47 @@ export class Painter {
     const g = Math.min(255, ((d >>> 8) & 255) + ((c >>> 8) & 255) * k) | 0;
     const b = Math.min(255, ((d >>> 16) & 255) + ((c >>> 16) & 255) * k) | 0;
     this.L[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  }
+
+  /** Phủ màu trong mờ lên điểm đang có (khói, bụi, hơi): giữ alpha của kết quả. */
+  blendPx(sx, sy, c, a) {
+    a *= this.fade;
+    if (!c || a <= .004) return;
+    const x = sx - this.ox, y = sy - this.oy;
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+    const i = y * this.w + x, d = this.C[i], da = (d >>> 24) / 255, oa = a + da * (1 - a), k = a / oa;
+    const ch = s => ((((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255);
+    this.C[i] = ((((oa * 255) & 255) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0;
+  }
+  blend(x, y, c, a) { this.blendPx(this.cellX(x, y), this.cellY(x, y), c, a); }
+  disc(cx, cy, r, c, a) {
+    if (r < .5) return this.blend(cx, cy, call(c, 0, 0), call(a, 0, 0));
+    this.each(cx - r, cy - r, cx + r, cy + r, (x, y, sx, sy) => {
+      const dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
+      if (d2 > r * r) return;
+      const d = Math.sqrt(d2) / r, ang = Math.atan2(dy, dx);
+      this.blendPx(sx, sy, call(c, d, ang), call(a, d, ang));
+    });
+  }
+  ellipse(cx, cy, rx, ry, c, a = 1) {
+    if (rx <= 0 || ry <= 0) return;
+    this.shade(cx - rx, cy - ry, cx + rx, cy + ry, (x, y, o) => {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, d2 = dx * dx + dy * dy;
+      if (d2 > 1) return;
+      const d = Math.sqrt(d2), ang = Math.atan2(dy, dx);
+      o.c = call(c, d, ang);
+      o.a = call(a, d, ang);
+    });
+  }
+  ring(cx, cy, r, w, c, a = 1) {
+    const r0 = Math.max(0, r - w);
+    this.shade(cx - r, cy - r, cx + r, cy + r, (x, y, o) => {
+      const dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
+      if (d2 > r * r || d2 < r0 * r0) return;
+      const v = w > 0 ? (Math.sqrt(d2) - r0) / (r - r0 || 1) : 1, ang = Math.atan2(dy, dx);
+      o.c = call(c, v, ang);
+      o.a = call(a, v, ang);
+    });
   }
 
   px(x, y, c) { this.put(this.cellX(x, y), this.cellY(x, y), c, 1); }

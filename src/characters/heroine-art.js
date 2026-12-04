@@ -18,10 +18,12 @@ export function createHeroineArt(ctx, atlas, moonAtlas, player) {
   function draw(direction, column, offsetX=0, offsetY=0) {
     const sheet=hasMoonSkin() ? moonAtlas : atlas;
     const row=rows[direction] ?? rows[2];
-    if (column*frameWidth >= sheet.naturalWidth) column=12;
+    const sourceHeight=sheet.naturalHeight/8;
+    const sourceWidth=frameWidth*sourceHeight/frameHeight;
+    if (column*sourceWidth >= sheet.naturalWidth) column=12;
     ctx.save();
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sheet,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
+    ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
       (offsetX-anchorX)*scale,(offsetY-anchorY)*scale,frameWidth*scale,frameHeight*scale);
     ctx.restore();
   }

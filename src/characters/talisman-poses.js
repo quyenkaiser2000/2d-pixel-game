@@ -1,3 +1,5 @@
+import { walkCycleFrame } from './swordsman-walk-art.js';
+
 // Match one source texel to one canvas pixel at the game's default 3× render scale.
 const cellWidth = 144;
 const cellHeight = 162;
@@ -14,12 +16,12 @@ const views = {
 const costumeBlock = new Map([['nguyet-hoa',2], ['truc-anh',3], ['lam-phong',4]]);
 
 export const talismanPose = Object.freeze({
-  ready:0, walkLeft:1, walkRight:2, leap:3, dash:4, cast:5, meditate:6
+  ready:0, walkLeft:1, walkRight:2, leap:3, dash:4, cast:5, meditate:6, walkPassing:7
 });
-const walkCycle = [talismanPose.walkLeft, talismanPose.walkRight];
+const walkFrames = [talismanPose.ready, talismanPose.walkLeft, talismanPose.walkPassing, talismanPose.walkRight];
 
 export function talismanWalkPose(stride) {
-  return stride > 0 ? walkCycle[Math.floor(stride / 9) % walkCycle.length] : talismanPose.ready;
+  return walkFrames[walkCycleFrame(stride)];
 }
 
 export function drawTalismanPose(ctx, sheet, player, direction, pose) {

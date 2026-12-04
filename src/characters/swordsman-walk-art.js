@@ -3,6 +3,10 @@ const frameWidth=72, frameHeight=64;
 const feetX=36, feetY=60;
 const walkCycle=[1,2,3,2];
 
+export function walkCycleFrame(stride) {
+  return stride > 0 ? walkCycle[Math.floor(stride/7)%walkCycle.length] : 0;
+}
+
 const views={
   2: {row:0, near:true, angles:[2.10,2.03,2.13,2.17], hands:[[29,39.6],[28.7,39.6],[28.8,39.3],[28.9,40]]},
   3: {row:1, near:true, angles:[2.15,2.08,2.20,2.24], hands:[[29.7,39.9],[30.3,40.2],[29.3,40.5],[30.1,40.2]]},
@@ -19,7 +23,7 @@ export function createWalkArt(ctx,sheet,drawBlade,drawSwordAura) {
   const cellWidth=frameWidth*density, cellHeight=frameHeight*density;
   return function drawWalk(direction,stride,weapon,auraTime) {
     const {row,near,angles,hands}=views[direction];
-    const frame=stride>0 ? walkCycle[Math.floor(stride/7)%walkCycle.length] : 0;
+    const frame=walkCycleFrame(stride);
     const [handX,handY]=hands[frame];
     const x=handX-feetX, y=handY-feetY;
     const dx=Math.cos(angles[frame]), dy=Math.sin(angles[frame]);

@@ -9,8 +9,8 @@ export const flyingSwordEffect = Object.freeze({
   type:'flying-sword',
   range:150,              // tầm khóa và tầm cắm tính từ chỗ thi triển
   blades:20,
-  bladeMultiplier:.16,    // 20 thanh × 16% = 320% nếu đứng yên ăn trọn
-  explosionMultiplier:2.2,
+  bladeMultiplier:.32,    // 20 thanh × 32% = 640% nếu đứng yên ăn trọn
+  explosionMultiplier:4.4,
   summon:.55,             // kết kiếm luân trước nhát phóng đầu
   interval:.05,           // khoảng cách giữa các nhát phóng: tràng thưa, chạy thấy rõ kiếm cắm đuổi sau lưng
   flight:.45,             // từ lúc rời vòng đến lúc cắm xuống: đủ để thấy vòng báo rồi chạy

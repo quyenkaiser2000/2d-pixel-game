@@ -24,22 +24,22 @@ test('Bảng chỉ số và chiến lực gốc theo tầng khớp các mốc đ
     [685, 253, 140, 68, 20], [1240, 360, 145, 124, 28], [2250, 540, 160, 235, 40]
   ]);
   const scores = cultivationTiers.map(tier => calculateCombatPower(tier.stats));
-  assert.deepEqual(scores, [100, 110, 121, 224, 246, 278, 514, 575, 646, 722, 1383, 2774]);
+  assert.deepEqual(scores, [100, 110, 121, 224, 246, 278, 514, 575, 646, 723, 1382, 2774]);
   for (const index of [2, 5, 9, 10]) {
     const ratio = scores[index + 1] / scores[index];
     assert.ok(ratio >= 1.8 && ratio <= 2.1, cultivationTiers[index + 1].label);
   }
-  assert.equal(calculateSwordComboDamage(perfectedTier.stats), 918);
-  assert.equal(calculateSwordComboDamage(foundationTier.stats), 1739);
+  assert.equal(calculateSwordComboDamage(perfectedTier.stats), 184);
+  assert.equal(calculateSwordComboDamage(foundationTier.stats), 348);
   assert.equal(calculateHitDamage(1.95, 12, perfectedTier.stats.defense), 14);
   assert.equal(calculateHitDamage(1.95, 12, foundationTier.stats.defense), 12);
 });
 
-test('Kiếm Khí cần đến combo thứ ba để hạ mục tiêu đồng cảnh Trúc Cơ', () => {
+test('Kiếm Khí (một phần năm sát thương) cần 14 combo để hạ mục tiêu đồng cảnh Trúc Cơ', () => {
   const {stats} = foundationTier;
   const damage = calculateSwordComboDamage(stats, stats.defense);
-  assert.equal(damage, 870);
-  assert.equal(Math.ceil(stats.maxHp / damage), 3);
+  assert.equal(damage, 173);
+  assert.equal(Math.ceil(stats.maxHp / damage), 14);
 });
 
 test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và đặt lại tiến độ', () => {
@@ -82,7 +82,7 @@ test('Viên Mãn cần ổn định căn cơ, Trúc Cơ cần chính tuyến và
   assert.equal(cultivation.progress, 1);
   assert.equal(cultivation.breakthroughCount, 0);
   assert.equal(player.tier, perfectedTier);
-  assert.equal(calculateCombatPower(player.stats), 1383);
+  assert.equal(calculateCombatPower(player.stats), 1382);
 
   assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'breakthrough');
   assert.equal(player.tier, foundationTier);

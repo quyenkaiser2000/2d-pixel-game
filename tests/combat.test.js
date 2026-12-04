@@ -161,22 +161,28 @@ test('Lệnh lướt trong lúc chém chỉ trừ thể lực khi bắt đầu l
   assert.equal(hero.stamina, hero.player.stats.maxStamina - 20);
 });
 
-test('Kiếm Khí trừ 16, 21 và 28 máu của Tuyết Lang rồi hạ quái ở đòn thứ tư', () => {
+// Chém liên tục từng combo đến khi hạ sói (Kiếm Khí đã giảm còn một phần năm sát thương).
+function killWolf(combat, enemy, advanceFrames) {
+  for (let combo = 0; combo < 20 && enemy.encounter.outcome !== 'won'; combo++) {
+    for (let strike = 0; strike < 3; strike++) combat.attack();
+    advanceFrames(50);
+  }
+}
+
+test('Kiếm Khí trừ 3, 4 và 6 máu của Tuyết Lang, hạ quái ở đòn thứ 22', () => {
   const {combat, enemy, hero, advanceFrames} = prepareCombat([69, 292]);
   assert.equal(enemy.wolf.hp, 78);
   enemy.toggleTarget();
   for (let strike = 0; strike < 3; strike++) combat.attack();
 
-  for (const [index, remainingHp] of [62, 41, 13].entries()) {
+  for (const [index, remainingHp] of [75, 71, 65].entries()) {
     for (let frame = 0; frame < 30 && combat.fight.hits <= index; frame++) advanceFrames(1);
     assert.equal(combat.fight.hits, index + 1);
     assert.equal(enemy.wolf.hp, remainingHp);
   }
 
-  advanceFrames(15);
-  combat.attack();
-  advanceFrames(15);
-  assert.equal(combat.fight.hits, 4);
+  killWolf(combat, enemy, advanceFrames);
+  assert.equal(combat.fight.hits, 22);
   assert.equal(enemy.wolf.hp, 0);
   assert.equal(enemy.encounter.outcome, 'won');
   const {equipment} = hero.player;
@@ -200,8 +206,7 @@ test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị
     return .001;
   });
   enemy.toggleTarget();
-  combat.attack();
-  advanceFrames(30);
+  killWolf(combat, enemy, advanceFrames);
   assert.equal(enemy.wolf.hp, 0);
   assert.equal(rolls, 2);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
@@ -213,12 +218,11 @@ test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị
   assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
 });
 
-test('Tuyết Lang cần ba đòn ở tầng 3, hai ở tầng 4 và một ở tầng 7', () => {
-  for (const [level, hits] of [[3, 3], [4, 2], [7, 1]]) {
+test('Tuyết Lang cần 17 đòn ở tầng 3, 9 ở tầng 4 và 4 ở tầng 7', () => {
+  for (const [level, hits] of [[3, 17], [4, 9], [7, 4]]) {
     const {combat, enemy, advanceFrames} = prepareCombat([69, 292], cultivationTiers[level - 1]);
     enemy.toggleTarget();
-    for (let strike = 0; strike < 3; strike++) combat.attack();
-    advanceFrames(50);
+    killWolf(combat, enemy, advanceFrames);
     assert.equal(combat.fight.hits, hits, `Số đòn ở tầng ${level}`);
     assert.equal(enemy.encounter.outcome, 'won');
     assert.equal(enemy.wolf.hp, 0);
@@ -227,7 +231,7 @@ test('Tuyết Lang cần ba đòn ở tầng 3, hai ở tầng 4 và một ở t
 
 test('Tấn công từ trang bị và cường hóa tăng sát thương thực tế lẫn chiến lực trên HUD', () => {
   const sword = 'hoang-ha-weapon';
-  for (const [level, attack, wolfHp, power] of [[0, 12, 59, 111], [10, 14.32, 55, 124]]) {
+  for (const [level, attack, wolfHp, power] of [[0, 12, 74, 111], [10, 14.32, 73, 124]]) {
     const {combat, hero, enemy, heroHUD, advanceFrames} = prepareCombat([69, 292]);
     hero.player.equipment.inventory.push(sword);
     hero.player.equipment.enhancements[sword] = level;
@@ -451,12 +455,12 @@ test('Phòng ngự giảm sát thương theo tỷ lệ và đòn trúng gây ít
 
 test('Chiến lực tính theo sát thương combo, sức chịu đòn và số lượt lướt', () => {
   const {stats} = createPlayer();
-  assert.equal(calculateSwordComboDamage(stats), 74);
+  assert.equal(calculateSwordComboDamage(stats), 15);
   assert.equal(calculateCombatPower(stats), 100);
 
   const stronger = {...stats, attack:11};
-  assert.equal(calculateSwordComboDamage(stronger), 81);
-  assert.equal(calculateCombatPower(stronger), 105);
+  assert.equal(calculateSwordComboDamage(stronger), 16);
+  assert.equal(calculateCombatPower(stronger), 106);
   assert.equal(calculateCombatPower({...stats, maxHp:120}), 107);
   assert.equal(calculateCombatPower({...stats, maxStamina:119}), 100);
   assert.equal(calculateCombatPower({...stats, maxStamina:120}), 102);

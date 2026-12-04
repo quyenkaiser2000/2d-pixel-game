@@ -5,6 +5,8 @@ import {directions} from '../src/characters/directions.js';
 import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
+import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
+import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
 
@@ -20,6 +22,9 @@ const meditationCombatDelayMs = 5000;
 const spiritHealSkill = getSpiritRootSkill('moc');
 const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
 const spiritHealPvpLockMs = 8000;
+const flyingSwordSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === flyingSwordSkillId);
+const flyingSwordCooldownMs = (flyingSwordSkill.cooldown - .5) * 1000;    // chừa nửa giây cho trễ mạng
+const flyingSwordReachSlack = 40, flyingSwordLagMs = 800;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
@@ -78,7 +83,8 @@ export function attachPresence(server, identify, persistence) {
       players.set(ws, {id, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
         stats, realm, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
-        spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false});
+        spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
+        learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[]});
       ws.on('message', raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -96,6 +102,8 @@ export function attachPresence(server, identify, persistence) {
           const previous = player.state;
           player.state = clean(input, previous ?? {});
           player.stateAt = now;
+          player.trail.push({at:now, x:player.state.x, y:player.state.y});
+          while (player.trail.length > 2 && now - player.trail[0].at > 3000) player.trail.shift();
           if (player.state.f) player.technique = {index:player.state.f[0], at:now};
           if (health.meditator && (player.state.f || player.state.da || player.state.j || player.state.st ||
               (previous && (player.state.x !== previous.x || player.state.y !== previous.y)))) {
@@ -118,6 +126,9 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'hurt') hurt(player, input.dmg);
         if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
+        if (input.t === 'fsc' && input.m === player.map) castFlyingSword(ws, player, input, now);
+        if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
+        if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
       });
       ws.on('close', () => { void disconnect(ws); });
       ws.on('error', () => ws.terminate());
@@ -244,19 +255,93 @@ export function attachPresence(server, identify, persistence) {
       dodging = !inStrikeArea(attacker.state, directions[attacker.state.f[1]], technique, landing.x, landing.y, 8);
     }
     if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
+    dealDamage(attackerSocket, attacker, targetSocket, target, technique.damageMultiplier, {i:index}, now);
+  }
+
+  function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now) {
     markPvpCombat(attackerSocket, attacker, now);
     markPvpCombat(targetSocket, target, now);
-    const damage = calculateHitDamage(technique.damageMultiplier, attacker.stats.attack, target.stats.defense);
+    const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense);
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
     if (ko) target.health.deadUntil = now + respawnMs;
     for (const [ws] of inMap(attacker.map)) {
-      send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, i:index,
+      send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
+  }
+
+  /* Ngự Kiếm Phi Hồng. Khách báo lúc thi triển: máy chủ kiểm đã học, hồi chiêu, còn sống, rồi báo người cùng map
+     để họ thấy kiếm luân. Mỗi thanh chốt vị trí mục tiêu lúc rời vòng và cắm thẳng xuống đó, nên máy chủ kiểm theo
+     lịch sử vị trí: người bị trúng phải còn đứng gần chỗ mình đứng lúc thanh ấy rời vòng. Chạy hay lướt đi thì trượt. */
+  function positionAt(player, time) {
+    let found = player.trail[0];
+    for (const sample of player.trail) {
+      if (sample.at > time) break;
+      found = sample;
+    }
+    return found ?? (player.state ? {x:player.state.x, y:player.state.y} : undefined);
+  }
+
+  function castFlyingSword(ws, player, input, now) {
+    const c = input.c;
+    if (!Number.isSafeInteger(c) || c < 1 || player.flyingSwords.has(c) || !player.state) return;
+    if (!player.learnedSkills.includes(flyingSwordSkillId) || player.health.deadUntil > now) return;
+    if (now < player.flyingSwordReadyAt) return;
+    player.flyingSwordReadyAt = now + flyingSwordCooldownMs;
+    endMeditation(player.health, now);
+    player.health.lastCombatAt = now;
+    const direction = Object.hasOwn(directions, input.d) ? input.d : player.state.d;
+    const targetId = typeof input.tg === 'string' ? input.tg : null;
+    player.flyingSwords.set(c, {at:now, x:player.state.x, y:player.state.y, target:targetId, blades:new Set(), blasted:new Set()});
+    for (const key of player.flyingSwords.keys()) if (player.flyingSwords.size > 3) player.flyingSwords.delete(key);
+    for (const [other, watcher] of inMap(player.map)) {
+      if (other === ws) continue;
+      send(other, {t:'fsc', m:player.map, a:player.id, c, x:player.state.x, y:player.state.y, d:direction,
+        tg:targetId, mine:targetId === watcher.id});
+    }
+  }
+
+  function flyingSwordVictim(player, input, now) {
+    const [targetSocket, target] = [...players].find(([, other]) => other.id === input.v) ?? [];
+    if (!target || target === player || target.map !== player.map || safeMaps.has(player.map)) return [];
+    if (!player.state || !target.state || player.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return [];
+    return [targetSocket, target];
+  }
+
+  function flyingSwordHit(ws, player, input, now) {
+    const cast = player.flyingSwords.get(input.c), blade = input.b;
+    if (!cast || !Number.isInteger(blade) || blade < 0 || blade >= flyingSwordEffect.blades || cast.blades.has(blade)) return;
+    const impactAt = cast.at + flyingSwordTiming.impact(blade) * 1000;
+    if (now < impactAt - 150 || now > impactAt + flyingSwordLagMs) return;
+    const [targetSocket, target] = flyingSwordVictim(player, input, now);
+    if (!target) return;
+    const point = positionAt(target, cast.at + flyingSwordTiming.launch(blade) * 1000);
+    if (!point || Math.hypot(point.x - cast.x, point.y - cast.y) > flyingSwordEffect.range * 1.3 + flyingSwordReachSlack) return;
+    if (Math.hypot(target.state.x - point.x, target.state.y - point.y) > flyingSwordEffect.hitRadius + 14) return;
+    cast.blades.add(blade);
+    dealDamage(ws, player, targetSocket, target, flyingSwordEffect.bladeMultiplier, {i:-1, s:'fs', b:blade}, now);
+  }
+
+  function flyingSwordBlast(ws, player, input, now) {
+    const cast = player.flyingSwords.get(input.c);
+    if (!cast || cast.blasted.has(input.v) || !Number.isFinite(input.x) || !Number.isFinite(input.y)) return;
+    const blastAt = cast.at + flyingSwordTiming.explosion * 1000;
+    if (now < blastAt - 150 || now > blastAt + flyingSwordLagMs) return;
+    if (Math.hypot(input.x - cast.x, input.y - cast.y) > flyingSwordEffect.range * 1.3 + flyingSwordReachSlack) return;
+    // Đã khóa ai thì kiếm trận phải nổ đúng chỗ người đó đứng lúc thanh cuối rời vòng.
+    if (cast.target) {
+      const locked = [...players.values()].find(other => other.id === cast.target);
+      const anchor = locked && positionAt(locked, cast.at + flyingSwordTiming.launch(flyingSwordEffect.blades - 1) * 1000);
+      if (anchor && Math.hypot(anchor.x - input.x, anchor.y - input.y) > 30) return;
+    }
+    const [targetSocket, target] = flyingSwordVictim(player, input, now);
+    if (!target || Math.hypot(target.state.x - input.x, target.state.y - input.y) > flyingSwordEffect.explosionRadius + 12) return;
+    cast.blasted.add(input.v);
+    dealDamage(ws, player, targetSocket, target, flyingSwordEffect.explosionMultiplier, {i:-1, s:'fs', b:'x'}, now);
   }
 
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
@@ -272,13 +357,14 @@ export function attachPresence(server, identify, persistence) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, power, spiritRootIds}) {
+  function updateStats(account, {stats, realm, power, spiritRootIds, learnedSkills}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
       player.power = power;
       if (spiritRootIds) player.spiritRootIds = spiritRootIds;
+      if (learnedSkills) player.learnedSkills = learnedSkills;
       const gained = stats.maxHp - player.stats.maxHp;
       player.stats = stats;
       if (!updated.has(player.health)) {

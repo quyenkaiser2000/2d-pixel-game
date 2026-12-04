@@ -8,6 +8,8 @@ import { createSpiritRootEffects, spiritAttackTiming } from '../effects/spirit-r
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
+import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
+import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -26,6 +28,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   spiritTarget=()=>undefined,
   healOnline=()=>undefined,
   meditateOnline=()=>undefined,
+  // Ngự Kiếm Phi Hồng: mục tiêu ngoài cọc tập ({key,x,y,hit(multiplier,formation)}), mục tiêu đang khóa,
+  // và báo lên máy chủ khi thi triển (trả về mã lần thi triển, hoặc undefined khi chơi một mình).
+  flyingSwordTargets=()=>[],
+  flyingSwordLock=()=>undefined,
+  announceFlyingSword=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -38,6 +45,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const spiritEffects = createSpiritRootEffects(reducedEffects);
   const spiritDefense = createSpiritDefense(hero, spiritEffects.emit);
   const spiritAttacks = [];
+  const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
+  const swordFx = createFlyingSwordFx(reducedEffects);
+  let swordFreeze = 0, localCastId = 0;
   let qiDelay = 0, spiritNotice = 0;
 
   const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
@@ -54,7 +64,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function windingUp() {
-    return spiritAttacks.some(attack => attack.age < attack.release);
+    return spiritAttacks.some(attack => attack.age < attack.release) ||
+      swordCasts.some(cast => cast.owner === 'local' && cast.busy());
   }
 
   function stepAlong(dx,dy,stepSize) {
@@ -258,6 +269,98 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
+  function swordTargetsFor(cast) {
+    const posts = trainingPosts.map((post, index) => ({key:`post:${index}`, x:post.x, y:post.y - 2, radius:13, post}));
+    return cast.owner === 'local' ? posts.concat(flyingSwordTargets()) : cast.remoteTargets?.() ?? [];
+  }
+
+  function castFlyingSword() {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
+    meditation.stop();
+    const facing = directions[targetDirection() || directedInput() || hero.direction];
+    const origin = {x:hero.x, y:hero.y};
+    const probe = {owner:'local'};
+    const candidates = swordTargetsFor(probe);
+    const locked = flyingSwordLock();
+    const lockedInRange = locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) <= flyingSwordEffect.range * 1.25;
+    const chosen = lockedInRange ? locked : pickFlyingSwordTarget(origin, facing, candidates);
+    const chosenKey = chosen?.key;
+    const follow = () => {
+      if (!chosenKey) return undefined;
+      return swordTargetsFor(probe).find(candidate => candidate.key === chosenKey) ?? (locked?.key === chosenKey ? flyingSwordLock() : undefined);
+    };
+    const dx = chosen ? chosen.x - hero.x : facing.x, dy = chosen ? chosen.y - hero.y : facing.y;
+    hero.direction = directionFromVector(dx, dy) || hero.direction;
+    const cast = createFlyingSwordCast({x:hero.x, y:hero.y, axis:{x:dx, y:dy}, direction:hero.direction,
+      target:follow, id:++localCastId, owner:'local'});
+    cast.targetKey = chosenKey;
+    cast.serverId = announceFlyingSword(cast);
+    swordCasts.push(cast);
+    meditation.markCombat();
+    hero.stride = 0;
+    hero.dashRecovery = 0;
+    stopSliding();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.6;
+    showStatus('Ngự Kiếm Phi Hồng');
+    return true;
+  }
+
+  // Phi kiếm của người khác: chỉ để nhìn, sát thương do máy chủ tính.
+  function addRemoteFlyingSword({id, x, y, direction, axis, target}) {
+    const aim = axis ?? directions[direction] ?? directions[1];
+    const cast = createFlyingSwordCast({x, y, axis:aim, direction, target, id, owner:'remote'});
+    cast.remoteTargets = () => { const goal = target(); return goal ? [goal] : []; };
+    swordCasts.push(cast);
+    if (swordCasts.length > 8) swordCasts.shift();
+  }
+
+  function updateFlyingSwords(dt) {
+    if (!swordCasts.length) return;
+    if (swordFreeze > 0) { swordFreeze -= dt; return; }       // khựng hình khi trúng
+    for (let index = swordCasts.length - 1; index >= 0; index--) {
+      const cast = swordCasts[index];
+      const local = cast.owner === 'local';
+      cast.update(dt, swordTargetsFor(cast), {
+        hit(blade, target) {
+          swordFreeze = Math.max(swordFreeze, .018);
+          impact.force += local ? .7 : .3;
+          if (!local) return;
+          const axis = {x:blade.to.x - blade.from.x, y:blade.to.y - blade.from.y};
+          const length = Math.hypot(axis.x, axis.y) || 1;
+          axis.x /= length; axis.y /= length;
+          if (target.post) {
+            strikeTrainingTarget(target.post, axis);
+            target.post.hitDirection = directionFromVector(axis.x, axis.y);
+          } else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
+        },
+        explode(explosion, caught) {
+          swordFreeze = Math.max(swordFreeze, .12);
+          impact.force += local ? 6 : 2.5;
+          if (!local) return;
+          for (const target of caught) {
+            if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
+            else target.hit?.(flyingSwordEffect.explosionMultiplier, true, undefined, cast, explosion);
+          }
+        }
+      });
+      seedEvents(cast);
+      if (cast.done() || (local && hero.hp <= 0 && cast.busy())) swordCasts.splice(index, 1);
+    }
+  }
+
+  function flyingSwordPose() {
+    const cast = swordCasts.findLast(entry => entry.owner === 'local' && entry.busy());
+    if (!cast) return;
+    const {summon} = flyingSwordEffect;
+    if (cast.t < summon) {
+      const build = cast.t / summon;
+      return {type:'line', direction:cast.direction, frame:build < .42 ? 0 : 1, lean:-(build ** 1.5)};
+    }
+    const follow = (cast.t - summon) / .3;
+    return {type:'line', direction:cast.direction, frame:follow < .42 ? 2 : 3, lean:Math.max(0, 1 - follow) ** 2};
+  }
+
   function castSpiritSkill(skill) {
     if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
     meditation.stop();
@@ -399,6 +502,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function update(dt) {
     if (hero.meditating && directedInput()) meditation.stop();
+    updateFlyingSwords(dt);
     updateSpirit(dt);
     recoverStamina(dt);
     meditation.update(dt);
@@ -487,7 +591,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
-    drawSpiritEffects:spiritEffects.draw, spiritCasterPose:spiritEffects.casterPose, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); },
+    drawSpiritEffects(ctx, project, layer) {
+      spiritEffects.draw(ctx, project, layer);
+      swordFx.draw(ctx, project, layer, swordCasts);
+    },
+    spiritCasterPose:() => flyingSwordPose() ?? spiritEffects.casterPose(),
+    castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

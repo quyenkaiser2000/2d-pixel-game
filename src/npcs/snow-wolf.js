@@ -132,6 +132,16 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     return true;
   }
 
+  // Ngự Kiếm Phi Hồng: sói là một mục tiêu cho phi kiếm, sát thương tính tại chỗ như các chiêu khác.
+  function flyingSwordTarget() {
+    if (wolf.hp<=0 || encounter.outcome) return;
+    return {key:'wolf', x:wolf.x, y:wolf.y-4, radius:16, hit(multiplier) {
+      damageWolf(calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense));
+      wolf.recoil=.19;
+      burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?4:12,false);
+    }};
+  }
+
   function moveWolf(dx,dy,dt) {
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2.5));
     const stepX=dx/steps, stepY=dy/steps;
@@ -437,6 +447,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolf, encounter, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {wolf, encounter, flyingSwordTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

@@ -12,6 +12,11 @@ const meditationListeners = new Set();
 const flyingSwordListeners = new Set();
 let flyingSwordCast = 0;
 let meditationRequest = 0;
+// Bấm thiền lúc đang nối lại máy chủ: giữ yêu cầu chờ tối đa vài giây rồi gửi, không báo lỗi ngay.
+const meditationGraceMs = 5000;
+let pendingMeditation = null;          // {request, active, timer}
+let resumeMeditation = null;           // {timer, request?} khi mất kết nối giữa lúc đang thiền
+let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
@@ -34,6 +39,12 @@ function connect() {
     }
     if (data.m !== mapId) return;
     if (data.t === 'meditation-state') {
+      if (resumeMeditation && data.request === resumeMeditation.request) {
+        // Nối lại xong, máy chủ không cho thiền tiếp: dừng thiền ở máy mình, không báo lỗi.
+        resumeMeditation = null;
+        if (!data.active) for (const listener of meditationListeners) listener(false, null);
+        return;
+      }
       for (const listener of meditationListeners) listener(data.active, data.request, data.wait);
       return;
     }
@@ -58,6 +69,7 @@ function connect() {
     me = data.me ?? null;
     meMap = data.m;
     if (wasMeditating && !me?.meditating) for (const listener of meditationListeners) listener(false);
+    flushMeditation();
     if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
@@ -70,13 +82,51 @@ function connect() {
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
   });
   socket.addEventListener('close', () => {
+    const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
     remotes.clear();
     me = null;
     meMap = undefined;
-    for (const listener of meditationListeners) listener(false,null);
-    if (!closed) setTimeout(connect, Math.min(10000, 1000 * 2 ** retry++));
+    // Mất kết nối giữa lúc thiền: giữ tư thế thiền, nối lại được thì xin thiền tiếp; quá lâu mới dừng.
+    if (wasMeditating) {
+      clearTimeout(resumeMeditation?.timer);
+      resumeMeditation = {timer:setTimeout(() => {
+        resumeMeditation = null;
+        for (const listener of meditationListeners) listener(false, null);
+      }, meditationGraceMs)};
+    }
+    if (!closed) scheduleReconnect();
   });
+}
+
+function scheduleReconnect(delay = Math.min(3000, 300 * 2 ** retry++)) {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(() => { reconnectTimer = undefined; if (!socket) connect(); }, delay);
+}
+
+function ready() {
+  return meMap === mapId && me && socket?.readyState === WebSocket.OPEN;
+}
+
+function sendMeditationNow(active, request) {
+  socket.send(JSON.stringify({t:'meditate', m:mapId, active, request}));
+}
+
+// Gửi yêu cầu thiền đang chờ, hoặc xin thiền tiếp sau khi vừa nối lại.
+function flushMeditation() {
+  if (!ready()) return;
+  if (pendingMeditation) {
+    const {active, request, timer} = pendingMeditation;
+    clearTimeout(timer);
+    pendingMeditation = null;
+    sendMeditationNow(active, request);
+  }
+  if (resumeMeditation && resumeMeditation.request === undefined) {
+    clearTimeout(resumeMeditation.timer);
+    if (me.meditating) { resumeMeditation = null; return; }
+    resumeMeditation.request = ++meditationRequest;
+    sendMeditationNow(true, resumeMeditation.request);
+  }
 }
 
 export const presence = {
@@ -128,9 +178,23 @@ export const presence = {
   },
   sendMeditation(active) {
     if (!online()) return;
-    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return false;
     const request=++meditationRequest;
-    socket.send(JSON.stringify({t:'meditate', m:mapId, active, request}));
+    if (!active && resumeMeditation) {
+      clearTimeout(resumeMeditation.timer);
+      resumeMeditation = null;
+    }
+    if (ready()) {
+      sendMeditationNow(active, request);
+      return request;
+    }
+    // Chưa sẵn sàng (vừa đổi map hoặc đang nối lại): chờ, nối lại ngay nếu đang đứt.
+    clearTimeout(pendingMeditation?.timer);
+    pendingMeditation = {active, request, timer:setTimeout(() => {
+      if (pendingMeditation?.request !== request) return;
+      pendingMeditation = null;
+      for (const listener of meditationListeners) listener(false, request);
+    }, meditationGraceMs)};
+    if (!socket) scheduleReconnect(0);
     return request;
   },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },

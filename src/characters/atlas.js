@@ -5,6 +5,8 @@ export const swordsmanFiles = {
   heroDash: new URL('../../assets/characters/thanh-van-luot.png', import.meta.url).href,
   heroWalk: new URL('../../assets/characters/thanh-van-di-bo.webp', import.meta.url).href,
   heroMeditation: new URL('../../assets/characters/thanh-van-ngoi-thien.png', import.meta.url).href,
+  azureMotion: new URL('../../assets/characters/lam-phong/chuyen-dong.webp', import.meta.url).href,
+  azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,
   heroine: new URL('../../assets/characters/nu-kiem-tu/mac-dinh.webp', import.meta.url).href,
   heroineMoon: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa.webp', import.meta.url).href,
   heroineBamboo: new URL('../../assets/characters/nu-kiem-tu/truc-anh.webp', import.meta.url).href,

@@ -467,3 +467,9 @@
   .creation-heading h2 { font-size: 1.7rem }
   .creation-figurine { height: 37dvh }
 }
+
+
+.appearance-preview[data-preview-skin="lam-phong"] .appearance-stage {
+  background: radial-gradient(ellipse at 55% 76%, #556e9a62, transparent 63%),
+    linear-gradient(#172239, #253853 79%, #1a2939);
+}

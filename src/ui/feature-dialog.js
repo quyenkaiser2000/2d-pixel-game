@@ -56,7 +56,6 @@ export function bindFeatureDialog(dialog, actions) {
     setText(title, pageNames[page]);
     icon.dataset.hudPage = page;
     dialog.dataset.appearance = String(page === 'appearance');
-    appearanceLink.hidden = player.appearance !== 'female';
     for (const view of views) {
       view.hidden = view.dataset.hudPanel !== page;
       if (view.hidden) continue;

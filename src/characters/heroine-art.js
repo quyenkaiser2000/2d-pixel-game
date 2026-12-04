@@ -14,19 +14,22 @@ const attackRows={2:0,3:3,1:6,4:9,'-2':12,'-3':9,'-1':6,'-4':3};
 const attackWidth=216, attackHeight=192;
 const attackScale=1/3;
 const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
-const attackOffsetScale=swordsmanScale*.94;
 // Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
 
 export function createHeroineArt(ctx, atlases, player) {
+  const male=player.appearance==='male';
+  const motionScale=male ? .5 : scale;
+  const attackOffsetScale=swordsmanScale*(male ? 1 : .94);
   const {heroine, heroineMoon, heroineBamboo, heroineAttack, heroineMoonAttack, heroineBambooAttack}=atlases;
   const defaultArt={motion:heroine, attack:heroineAttack};
   const skinArt=new Map([
     ['nguyet-hoa', {motion:heroineMoon, attack:heroineMoonAttack}],
     ['truc-anh', {motion:heroineBamboo, attack:heroineBambooAttack}]
   ]);
-  const activeArt=()=>skinArt.get(player.skin) ?? defaultArt;
+  const azureArt={motion:atlases.azureMotion, attack:atlases.azureAttack};
+  const activeArt=()=>male ? azureArt : skinArt.get(player.skin) ?? defaultArt;
   const hasMoonSkin=()=>player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
@@ -38,7 +41,7 @@ export function createHeroineArt(ctx, atlases, player) {
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
-      -anchorX*scale,-anchorY*scale,frameWidth*scale,frameHeight*scale);
+      -anchorX*motionScale,-anchorY*motionScale,frameWidth*motionScale,frameHeight*motionScale);
     ctx.restore();
   }
 

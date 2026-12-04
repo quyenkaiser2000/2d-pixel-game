@@ -1,5 +1,5 @@
 import { clamp } from '../engine/pixels.js';
-import { heroinePreview } from '../characters/heroine-previews.js';
+import { characterSkinArtwork } from '../characters/heroine-previews.js';
 import {
   createCultivationEffects, cultivationBreakthroughDuration, cultivationOverflowThreshold
 } from './cultivation-effects.js';
@@ -12,7 +12,7 @@ export function bindCharacterPortrait(panel) {
   const target=panel.querySelector('.hud-portrait span');
   let shown;
   return player => {
-    const portrait=heroinePreview(player)?.portrait;
+    const portrait=characterSkinArtwork(player)?.portrait;
     if (shown===portrait) return;
     shown=portrait;
     if (portrait) target.style.setProperty('--character-portrait',`url("${portrait}")`);

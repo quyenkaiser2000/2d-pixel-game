@@ -1,6 +1,8 @@
 const defaultSkin = 'default';
 const femaleSkins = new Set(['nguyet-hoa', 'truc-anh']);
 
+export const maleCosmeticSkin = 'lam-phong';
+
 export const startingAppearance = Object.freeze({name:'Thanh Vân', appearance:'male', skin:defaultSkin});
 
 export function normalizeCharacterName(value) {
@@ -19,7 +21,8 @@ export function characterAppearance(value) {
 }
 
 export function isCharacterSkin(appearance, skin) {
-  return skin === defaultSkin || (appearance === 'female' && femaleSkins.has(skin));
+  return skin === defaultSkin || (appearance === 'female' && femaleSkins.has(skin)) ||
+    (appearance === 'male' && skin === maleCosmeticSkin);
 }
 
 export function restoreCharacterAppearance(value) {

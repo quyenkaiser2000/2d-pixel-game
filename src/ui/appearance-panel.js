@@ -1,4 +1,4 @@
-import { heroinePreview, heroineSkins } from '../characters/heroine-previews.js';
+import { characterSkins, wardrobePreview } from '../characters/heroine-previews.js';
 
 export function bindAppearancePanel(panel, {setAppearance}) {
   const list = panel.querySelector('[data-appearance-options]');
@@ -8,26 +8,31 @@ export function bindAppearancePanel(panel, {setAppearance}) {
   const name = panel.querySelector('[data-appearance-name]');
   const equip = panel.querySelector('[data-equip-skin]');
   const status = panel.querySelector('[data-appearance-status]');
-  const choices = heroineSkins.map(skin => {
-    const row = template.content.cloneNode(true);
-    const button = row.querySelector('button');
-    const worn = button.querySelector('[data-skin-state]');
-    button.dataset.skin = skin.id;
-    button.querySelector('.appearance-thumbnail').src = skin.portrait;
-    button.querySelector('.appearance-name').textContent = skin.name;
-    button.addEventListener('click', () => {
-      selected = skin;
-      status.textContent = '';
-      refresh();
-    });
-    list.append(row);
-    return {skin, button, worn};
-  });
+  let choices = [];
   let player, selected;
+
+  function buildChoices(appearance) {
+    list.replaceChildren();
+    choices = characterSkins[appearance].map(skin => {
+      const row = template.content.cloneNode(true);
+      const button = row.querySelector('button');
+      const worn = button.querySelector('[data-skin-state]');
+      button.dataset.skin = skin.id;
+      button.querySelector('.appearance-thumbnail').src = skin.portrait;
+      button.querySelector('.appearance-name').textContent = skin.name;
+      button.addEventListener('click', () => {
+        selected = skin;
+        status.textContent = '';
+        refresh();
+      });
+      list.append(row);
+      return {skin, button, worn};
+    });
+  }
   let pending = false;
 
   function refresh() {
-    const equipped = heroinePreview(player);
+    const equipped = wardrobePreview(player);
     for (const {skin, button, worn} of choices) {
       button.disabled = pending;
       button.setAttribute('aria-pressed', String(skin === selected));
@@ -35,7 +40,7 @@ export function bindAppearancePanel(panel, {setAppearance}) {
     }
     preview.dataset.previewSkin = selected.id;
     if (image.src !== selected.figure) image.src = selected.figure;
-    image.alt = `Kiếm tu nữ mặc ${selected.name}`;
+    image.alt = `Kiếm tu mặc ${selected.name}`;
     name.textContent = selected.name;
     equip.disabled = pending || selected === equipped;
     equip.textContent = pending ? 'Đang mặc…' : selected === equipped ? 'Đang mặc' : 'Mặc trang phục';
@@ -61,9 +66,10 @@ export function bindAppearancePanel(panel, {setAppearance}) {
   });
 
   return function showAppearance(hero) {
+    if (player?.appearance !== hero.player.appearance) buildChoices(hero.player.appearance);
     player = hero.player;
     if (!pending) {
-      selected = heroinePreview(player);
+      selected = wardrobePreview(player);
       status.textContent = '';
     }
     refresh();

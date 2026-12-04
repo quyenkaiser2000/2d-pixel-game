@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 
-const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')))";
+const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')) OR (appearance = 'male' AND skin = 'lam-phong'))";
 const appearanceSchema = `
   CREATE TABLE IF NOT EXISTS character_appearances (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,

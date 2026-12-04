@@ -2,7 +2,7 @@ import {
   bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentMaterials, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
 import { swordVisuals } from '../characters/sword-visuals.js';
-import { heroinePreview } from '../characters/heroine-previews.js';
+import { characterSkinArtwork } from '../characters/heroine-previews.js';
 import { showEnhancementLevel } from './enhancement-level.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatNumber } from './hud.js';
@@ -83,9 +83,9 @@ export function showItemImage(image, item) {
 }
 
 function renderCharacterWeapon(portrait, sword, grip, player, weapon) {
-  const heroine = heroinePreview(player);
-  const pose = heroine ? undefined : swordVisuals[weapon?.visualId];
-  const source = heroine?.figure ?? (pose ? armedCharacterPreview : characterPreview);
+  const skin = characterSkinArtwork(player);
+  const pose = skin ? undefined : swordVisuals[weapon?.visualId];
+  const source = skin?.figure ?? (pose ? armedCharacterPreview : characterPreview);
   if (portrait.src !== source) portrait.src = source;
   showItemImage(sword, pose && weapon);
   grip.hidden = !pose;

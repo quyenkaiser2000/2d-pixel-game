@@ -1,3 +1,4 @@
+import {maleCosmeticSkin} from './appearance.js';
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { directions, directionReach } from './directions.js';
@@ -21,9 +22,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
   const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases,hero.player) : undefined;
-  const heroineActive=()=>heroine && hero.player.appearance==='female';
+  const costumeActive=()=>heroine && (hero.player.appearance==='female' ||
+    (hero.player.skin===maleCosmeticSkin && atlases.azureMotion && atlases.azureAttack));
   let swordsman;
-  const poses=()=>heroineActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
+  const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
   const meditation=createMeditationArt(ctx,atlases.heroMeditation,reducedEffects);
   function drawHeroineMeditation(frame) {
@@ -195,7 +197,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
-    const female=heroineActive();
+    const costume=costumeActive();
     const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
     const weapon=equippedSwordVisual();
     const auraTime=weapon?now:undefined;
@@ -239,7 +241,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     } else if (hero.meditating) {
       ctx.scale(swordsmanScale,swordsmanScale);
-      meditation.draw(now,hero.meditationAge,female ? drawHeroineMeditation : undefined);
+      meditation.draw(now,hero.meditationAge,costume ? drawHeroineMeditation : undefined);
     } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];
@@ -249,11 +251,11 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.dashRecovery>0 && !casting) {
       drawDashRecovery(dash.direction,weapon,auraTime);
     } else {
-      const moonIdle=female && heroine.hasMoonSkin() && !casting && !hero.stride && !hero.ko;
+      const moonIdle=costume && heroine.hasMoonSkin() && !casting && !hero.stride && !hero.ko;
       if (moonIdle) drawMoonSkinGround(ctx,now,reducedEffects.matches);
       ctx.save();
       ctx.translate(0,-walkLift);
-      if (!female) ctx.scale(swordsmanScale,swordsmanScale);
+      if (!costume) ctx.scale(swordsmanScale,swordsmanScale);
       if (casting) {
         const axis=directions[casting.direction];
         const amount=casting.type==='cone' ? 1 : .6;

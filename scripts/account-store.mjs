@@ -310,7 +310,12 @@ export async function openAccountStore(file, legacyFile) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
-          const character = appearanceFor.get(account.id);
+          let character = appearanceFor.get(account.id);
+          // Tài khoản cũ (có tiến độ từ trước khi có bảng ngoại hình) chưa có dòng ngoại hình: tạo dòng mặc định rồi mới đổi skin.
+          if (!character && revisionFor.get(account.id)) {
+            insertAppearance.run(account.id, startingAppearance.name, startingAppearance.appearance);
+            character = appearanceFor.get(account.id);
+          }
           if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
           updateSkin.run(skin, account.id);
           return {status:200, character:{...character, skin}};

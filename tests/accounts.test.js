@@ -65,6 +65,11 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.deepEqual(account.character, {name:'Thanh Vân', appearance:'male', skin:'default', legacy:true});
   assert.equal(account.progress.hp, undefined);
   const newToken = login.headers.get('set-cookie').split(';')[0];
+  // Tài khoản cũ chưa có dòng ngoại hình vẫn đổi được ngoại trang nam Lam Phong.
+  const skinned = await call('character/skin', {method:'PUT', token:newToken, body:{skin:'lam-phong'}});
+  assert.equal(skinned.status, 200);
+  assert.deepEqual((await skinned.json()).character, {name:'Thanh Vân', appearance:'male', skin:'lam-phong'});
+  assert.equal((await call('character/skin', {method:'PUT', token:newToken, body:{skin:'truc-anh'}})).status, 400);
   const reopened = await api.identify({headers:{cookie:newToken}});
   assert.equal(reopened.accountId, accountId);
   assert.deepEqual(await api.readHealth(reopened.accountId), health);

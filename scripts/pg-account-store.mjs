@@ -141,7 +141,11 @@ export function openPostgresAccountStore(db) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
-        const character = await appearanceFor(q, account.id);
+        let character = await appearanceFor(q, account.id);
+        // Tài khoản cũ (có tiến độ từ trước khi có bảng ngoại hình) chưa có dòng ngoại hình: tạo dòng mặc định rồi mới đổi skin.
+        if (!character && (await q('select 1 from game.characters where account_id = $1', [account.id])).length) {
+          character = await insertAppearance(q, account.id, startingAppearance);
+        }
         if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
         await q('update game.character_appearances set skin = $1 where account_id = $2', [skin, account.id]);
         return {status:200, character:{...character, skin}};

@@ -9,11 +9,11 @@ export const flyingSwordEffect = Object.freeze({
   type:'flying-sword',
   range:150,              // tầm khóa và tầm cắm tính từ chỗ thi triển
   blades:20,
-  bladeMultiplier:.08,    // 20 thanh × 8% = 160% nếu đứng yên ăn trọn
-  explosionMultiplier:1.1,
+  bladeMultiplier:.16,    // 20 thanh × 16% = 320% nếu đứng yên ăn trọn
+  explosionMultiplier:2.2,
   summon:.55,             // kết kiếm luân trước nhát phóng đầu
-  interval:.03,           // khoảng cách giữa các nhát phóng
-  flight:.24,             // từ lúc rời vòng đến lúc cắm xuống
+  interval:.05,           // khoảng cách giữa các nhát phóng: tràng thưa, chạy thấy rõ kiếm cắm đuổi sau lưng
+  flight:.45,             // từ lúc rời vòng đến lúc cắm xuống: đủ để thấy vòng báo rồi chạy
   explosionDelay:.14,     // sau nhát cắm cuối
   hitRadius:13,           // vòng trúng của một thanh
   explosionRadius:42,
@@ -116,6 +116,8 @@ export function createFlyingSwordCast({x, y, axis, direction, target = () => und
       hooks.explode?.(cast.explosion, caught);
     }
   };
+  // Vòng báo sớm: trong lúc kết kiếm luân, đánh dấu chỗ mục tiêu đang đứng (thanh đầu sẽ chốt ở đó nếu không chạy).
+  cast.aimPoint = () => strikePoint(0);
   cast.busy = () => cast.t < flyingSwordTiming.busy;
   cast.done = () => cast.t >= flyingSwordTiming.life;
   return cast;

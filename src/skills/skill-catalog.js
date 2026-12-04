@@ -5,6 +5,10 @@ import { swordDomainEffect, swordDomainSkillId } from './sword-domain.js';
 import { heavenBladeEffect, heavenBladeSkillId } from './heaven-blade.js';
 import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 
+import {moonSwordSkill} from './moon-sword.js';
+import {heavenSwordSkill} from './heaven-sword.js';
+import {guardianSwordSkill} from './guardian-sword.js';
+
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
   'nghich-vu': 'Chém ngược ở tầm gần.',
@@ -90,7 +94,10 @@ const swordCultivatorSkills = Object.freeze([
     action:'heaven-blade',
     qiCost:25,
     cooldown:14
-  })
+  }),
+  moonSwordSkill,
+  heavenSwordSkill,
+  guardianSwordSkill
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);

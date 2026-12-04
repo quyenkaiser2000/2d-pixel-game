@@ -10,7 +10,7 @@ import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, seg}
 import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {slash, slashEnd, swing} from './pixel-fx/melee.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
-import {GOLD, JADE, WARN, sword} from './flying-sword-fx.js';
+import {GOLD, JADE, WARN, spriteSword as sword} from './pixel-fx/sword-art.js';
 import {swordDomainEffect, swordDomainFlight, swordDomainTiming} from '../skills/sword-domain.js';
 
 // Thang đỏ vàng tối -> sáng (theo bảng màu "Crit hit" của pixelfx) cho kiếm trận và kiếm khí.

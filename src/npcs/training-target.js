@@ -1,4 +1,5 @@
 import { ellipse, pixel, polygon } from '../engine/pixels.js';
+import { directionFromVector } from '../characters/directions.js';
 
 export function createTrainingTargets(positions) {
   return positions.map(([x, y]) => ({type:'target', x, y, recoil:0, kick:0}));
@@ -8,9 +9,11 @@ export function tickTrainingTargets(targets, dt) {
   for (const target of targets) target.recoil = Math.max(0, target.recoil - dt);
 }
 
-export function strikeTrainingTarget(target, axis) {
+export function strikeTrainingTarget(target, axis, techniqueIndex) {
   target.recoil = .29;
   target.kick = axis.x || axis.y * .35;
+  target.hitDirection = directionFromVector(axis.x,axis.y);
+  target.hitTechnique = techniqueIndex;
   target.hitCount = (target.hitCount ?? 0) + 1;
 }
 

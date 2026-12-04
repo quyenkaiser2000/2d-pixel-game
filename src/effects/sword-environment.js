@@ -3,6 +3,19 @@ import { directions, directionReach } from '../characters/directions.js';
 import { spareEffect } from './pool.js';
 import { createSwordMotes } from './sword-motes.js';
 
+export function drawSwordWake(ctx,x,y,spread,progress,color,reduced) {
+  const alpha = Math.sin(Math.PI*progress)**.7*(reduced ? .23 : .43);
+  const curl = Math.min(13,spread*.43);
+  ctx.globalAlpha=alpha;
+  polygon(ctx,color,[[x-23,y+curl],[x-9,y+curl*.4],[x+4,y-1],[x+10,y-1],
+    [x+4,y+1],[x-8,y+curl*.4+2]]);
+  if (!reduced) {
+    ctx.globalAlpha=alpha*.58;
+    polygon(ctx,'#c8fff0',[[x-29,y-curl*.65],[x-11,y-curl*.34],[x-2,y-curl*.44],
+      [x-12,y-curl*.34+1.5]]);
+  }
+}
+
 export function createSwordEffects(ctx, world, hero, reducedEffects) {
   const {mapWidth, mapHeight, ground, objects, terrainNoise, environment} = world;
   const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple,
@@ -81,11 +94,11 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
         if (px<0 || px>=mapWidth || !showsGroundTrace(px,py)) continue;
         const edge=((px-x)/rx)**2+((py-y)/ry)**2;
         const texture=terrainNoise(px,py)*.36+((row*113 ^ col*311)&7)*.043;
-        const strength=clamp((1-edge)*1.9+texture-.19,0,1)*(1-progress*.22);
+        const strength=clamp((1-edge)*1.9+texture-.19,0,1)*(.62-progress*.16);
         if (strength<.12) continue;
         const key=row*snowColumns+col;
         const old=exposedSnow.get(key);
-        exposedSnow.set(key,{amount:Math.max(strength,old?snowOpacity(old):0),until:snowClock+11});
+        exposedSnow.set(key,{amount:Math.max(strength,old?snowOpacity(old):0),until:snowClock+6.5});
       }
     }
   }
@@ -188,14 +201,14 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
           plant.snowLoss={amount:Math.min(1,previous+removed),until:snowClock+14};
           if (previous>=.97) continue;
           scatterPowder(plant.x-11*plant.size,plant.y,51*plant.size,wave.direction,
-            reducedEffects.matches?2:8,57);
+            reducedEffects.matches?1:4,57);
           scatterPowder(plant.x+13*plant.size,plant.y,75*plant.size,wave.direction,
-            reducedEffects.matches?2:6,36);
+            reducedEffects.matches?1:3,36);
         }
       }
       if (wave.tick%2===0) {
-        for (let n=-2;n<=2;n++) {
-          const span=n*spread*.42;
+        for (let n=-1;n<=1;n++) {
+          const span=n*spread*.53;
           const waterY=y+axis.ly*span, waterX=x+axis.lx*span;
           const point = rippleOrigin(waterX, waterY);
           if (point) kickWater(...point, wave.direction);
@@ -204,8 +217,8 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
       const side=wave.tick%2===0?1:-1;
       const launchX=x+axis.lx*side*spread*.61, launchY=y+axis.ly*side*spread*.61;
       if (emitsWindDust(launchX,launchY)) {
-        scatterPowder(launchX,launchY,0,wave.direction,reducedEffects.matches?1:5,shape.lift);
-        if (wave.tick%3!==0) billow(launchX,launchY,0,wave.direction,shape.cloudStyle, shape.cloudForce);
+        scatterPowder(launchX,launchY,0,wave.direction,reducedEffects.matches?1:2,shape.lift);
+        if (wave.tick%4===0) billow(launchX,launchY,0,wave.direction,shape.cloudStyle,shape.cloudForce);
       }
     }
   }
@@ -232,7 +245,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     ctx.translate(wave.x,wave.y);
     const axis=directions[wave.direction], length=directionReach(axis);
     ctx.transform(axis.x*length,axis.y*length,axis.lx,axis.ly,0,0);
-    const samples=29;
+    const samples=23;
     for (let n=0;n<samples*progress;n++) {
       const t=(n+.5)/samples, x=shape.start+(shape.reach-shape.start)*t;
       const center=shape.curve*Math.sin(t*Math.PI), spread=waveWidth(shape,t);
@@ -243,22 +256,19 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
         const py=wave.y+axis.y*x*length+axis.ly*lane;
         if (!showsWindTrace(px,py)) continue;
         const deep=offset===0;
-        const thick=spread*(deep?.23:.11);
-        ctx.globalAlpha=fade*(deep?.63:.42);
+        const thick=Math.max(1,spread*(deep?.14:.06));
+        ctx.globalAlpha=fade*(deep?.43:.23);
         polygon(ctx,deep?palette.traceDark:palette.traceMid,[[x-w/2,lane-thick*.5],[x+w/2,lane-thick*.69],
           [x+w/2,lane+thick*.42],[x-w/2,lane+thick*.56]]);
-        ctx.globalAlpha=fade*.80;
-        pixel(ctx,x-w/2,lane+thick*.55,w,deep?2:1,palette.traceLight);
-        if (!deep && n%2===0) pixel(ctx,x,lane-thick,3,2,palette.traceGrain);
+        ctx.globalAlpha=fade*(deep?.52:.29);
+        pixel(ctx,x-w/2,lane+thick*.55,w,1,palette.traceLight);
       }
     }
     if (progress<1) {
       const x=shape.start+(shape.reach-shape.start)*progress;
       const y=shape.curve*Math.sin(progress*Math.PI);
       const w=waveWidth(shape,progress);
-      ctx.globalAlpha=.75*(1-progress*.5);
-      polygon(ctx,wave.color,[[x-19,y-w*.83],[x-3,y-w*.55],[x+12,y],[x-3,y+w*.55],[x-19,y+w*.83],[x+2,y]]);
-      polygon(ctx,'#f9fff5',[[x-4,y-w*.57],[x+12,y],[x-3,y+w*.48],[x+7,y]]);
+      drawSwordWake(ctx,x,y,w,progress,wave.color,reducedEffects.matches);
     }
     ctx.restore();
   }

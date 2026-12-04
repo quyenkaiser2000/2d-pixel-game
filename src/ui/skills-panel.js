@@ -124,6 +124,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
   const damage = find('[data-skills-damage]');
   const damageHeading = find('[data-skills-damage-heading]');
   const damageTotal = find('[data-skills-damage-total]');
+  const damageTotalLabel = damageTotal.querySelector('th');
   const stages = find('[data-skill-stages]');
   const comboDamage = find('[data-skills-combo-damage]');
   const metadata = find('.skills-meta');
@@ -206,7 +207,8 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
         const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
         stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
         setText(damageHeading, root ? 'Đòn đánh' : 'Thức kiếm');
-        damageTotal.hidden = skill.damageStages.length === 1;
+        damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword';
+        setText(damageTotalLabel, skill.action === 'moon-sword' ? 'Tổng nếu trúng mọi nhịp' : 'Tổng sát thương');
         setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));
       }
       keysRow.hidden = !slot;

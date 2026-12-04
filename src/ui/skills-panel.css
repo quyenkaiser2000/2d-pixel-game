@@ -421,6 +421,8 @@
 [data-skill-icon="kiem-vuc"] { --skill-image: url("../../assets/ui/skills/kiem-vuc.webp") }
 [data-skill-icon="thien-kiem-tram"] { --skill-image: url("../../assets/ui/skills/thien-kiem-tram.webp") }
 [data-skill-icon="kiem-khi-ho-the"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
+[data-skill-icon="thien-kiem-liet-dia"] { --skill-image: url("../../assets/ui/skills/thien-kiem-liet-dia.png") }
+[data-skill-icon="linh-kiem-ho-than"] { --skill-image: url("../../assets/ui/skills/linh-kiem-ho-than.png") }
 
 .skills-art[data-skill-icon]:not([data-skill-icon="sword-qi"]),
 .hud-skill-art[data-skill-icon]:not([data-skill-icon="sword-qi"]) {
@@ -475,3 +477,4 @@
   .skills-hotbar { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   .skills-hotbar button { aspect-ratio: 1.7 }
 }
+[data-skill-icon="luong-nghi-hoi-kiem"] { --skill-image: url("../../assets/ui/skills/luong-nghi-hoi-kiem.png") }

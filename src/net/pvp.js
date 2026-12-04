@@ -3,6 +3,8 @@ import { techniques } from '../skills/sword-combo.js';
 import { directionFromVector, directionReach } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
 import { safeMaps } from './pvp-rules.js';
+import { heavenSwordSkill } from '../skills/heaven-sword.js';
+import { guardianSwordSkill } from '../skills/guardian-sword.js';
 
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
@@ -15,6 +17,7 @@ import { safeMaps } from './pvp-rules.js';
 export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true}) {
   let others, combat, wasKo = false, announced = false, holdUntil = 0;
   let lockedId = null, shownLock = false, viewMatrix = null;
+  let lastGuardianLock = null;
   const lockRange = 280, releaseRange = 420;
   const safe = () => safeMaps.has(presence.map());
 
@@ -46,6 +49,22 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       : cast.targetKey?.startsWith('p:') ? cast.targetKey.slice(2) : null);
   }
 
+  const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
+  const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
+  const offGuardianSword = presence.onGuardianSword(({phase,a,b,x,y,d,rank,mine,target,targetMine}) => {
+    if (!combat || !others) return;
+    if (phase === 'start') {
+      const report = {x,y,direction:d};
+      combat.addRemoteGuardianSword(a,() => others.actor(a) ?? report,rank);
+    } else if (phase === 'launch') {
+      const follow = () => {
+        const actor = targetMine ? hero : others.actor(target);
+        if (actor && !actor.ko && actor.hp > 0) return {x:actor.x,y:actor.y};
+      };
+      if (mine) combat.launchLocalGuardianSword(b,x,y,follow);
+      else combat.launchRemoteGuardianSword(a,b,x,y,follow);
+    } else if (phase === 'end') combat.removeRemoteGuardianSword(a);
+  });
   const offFlyingSword = presence.onFlyingSword(event => {
     if (!combat || !others) return;
     const target = () => {
@@ -88,7 +107,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
-      const verb = event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của') : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
+      const verb = event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
+        : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
+        : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
+        : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
@@ -198,6 +220,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (!target || target.ko || Math.hypot(target.x - hero.x, target.y - hero.y) > releaseRange) lockedId = null;
     }
     showLock();
+    const guardianLock = safe() ? null : lockedId;
+    if (guardianLock !== lastGuardianLock) {
+      lastGuardianLock = guardianLock;
+      presence.sendGuardianSword('target',guardianLock);
+    }
   }
 
   function hurt(damage, source) {
@@ -207,7 +234,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
-    flyingSwordTargets, flyingSwordLock, announceFlyingSword,
+    flyingSwordTargets, flyingSwordLock, announceFlyingSword, announceMoonSword:presence.sendMoonSword,
+    announceHeavenSword(cast) {
+      presence.publish(hero,combat,performance.now(),true);
+      presence.sendHeavenSword(cast);
+    },
+    announceGuardianSword() {
+      presence.publish(hero,combat,performance.now(),true);
+      presence.sendGuardianSword('start',safe() ? null : lockedId);
+    },
+    guardianPlayerLocked:() => Boolean(!safe() && lockedId),
     announceSwordDomain:cast => presence.sendSwordDomain(cast),
     announceGuard:() => presence.sendGuard(),
     announceHeavenBlade:cast => presence.sendHeavenBlade(cast),
@@ -218,5 +254,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
+      offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

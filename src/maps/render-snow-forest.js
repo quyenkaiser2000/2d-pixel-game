@@ -26,16 +26,13 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.save();
     ctx.translate(Math.round(hero.x),Math.round(hero.y-surfaceHeightAt(hero.x,hero.y)));
     ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
-    ctx.globalAlpha=.12+.14*t;
+    ctx.globalAlpha=.22+.25*t;
     if (fight.index===2) {
-      polygon(ctx,'#765333',[[9,-5],[length-14,-spread*.54],[length,0],[length-14,spread*.54],[9,5]]);
-      ctx.globalAlpha=.35+.26*t;
       detailLine(ctx,17,0,length-9,0,technique.color);
+      detailLine(ctx,length-16,-2,length-9,0,technique.color);
+      detailLine(ctx,length-16,2,length-9,0,technique.color);
     } else {
       const bend=(fight.index===0?1:-1)*spread*.52;
-      polygon(ctx,'#273949',[[9,-4],[length*.48,bend-spread*.38],[length,bend],
-        [length*.52,bend+spread*.41],[9,4]]);
-      ctx.globalAlpha=.33+.22*t;
       detailLine(ctx,length*.33,bend*.62,length*.66,bend,technique.color);
       detailLine(ctx,length*.66,bend,length*.93,bend*.95,technique.color);
     }
@@ -46,18 +43,18 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const t=(.29-item.recoil)/.15;
     if (t<0 || t>=1) return;
     const axis=directions[item.hitDirection];
-    const color=techniques[item.hitTechnique].color;
-    const size=(7+item.hitTechnique*2)*(1+t*.9);
+    const technique=techniques[item.hitTechnique];
+    if (!axis || !technique) return;
+    const color=technique.color;
+    const size=(6+item.hitTechnique*2)*(1+t*.48);
     ctx.save();
     ctx.translate(item.x,item.y-25);
     if (axis.y) ctx.rotate(axis.y*.55);
     else if (axis.x<0) ctx.scale(-1,1);
     ctx.globalAlpha=(1-t)*(reducedEffects.matches?.62:1);
-    polygon(ctx,'#3b3e50',[[-size,-2],[-3,-4],[3,-size*.72],[5,-3],[size,1],
-      [5,4],[1,size*.77],[-4,4]]);
-    polygon(ctx,color,[[-size*.66,0],[-2,-2],[3,-size*.54],[4,-1],[size*.77,1],
-      [3,3],[1,size*.55],[-3,2]]);
-    if (t<.42) pixel(ctx,-2,-2,6,4,'#fffbea');
+    detailLine(ctx,-size,2,size,-2,color);
+    detailLine(ctx,-size*.3,-size*.62,size*.35,size*.52,color);
+    if (t<.42) pixel(ctx,-2,-1,5,2,'#fffbea');
     ctx.restore();
   }
 

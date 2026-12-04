@@ -10,7 +10,7 @@
 import {Painter, Rng, TAU, WHITE, clamp, createCompositor, createFrame, ease, hex, seg, smooth} from './pixel-fx/painter.js';
 import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
-import {GOLD, JADE, WARN} from './flying-sword-fx.js';
+import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
 

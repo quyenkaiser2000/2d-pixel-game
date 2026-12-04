@@ -380,6 +380,9 @@ const input = createInput(hud, {
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     skillCasting.cast(liveHero, slot, skill => {
+      if (skill.action === 'guardian-sword') return game.castGuardianSword();
+      if (skill.action === 'heaven-sword') return game.castHeavenSword();
+      if (skill.action === 'moon-sword') return game.castMoonSword();
       if (skill.action === 'basic-attack') return game.attack();
       if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
       if (skill.action === 'flying-sword') return game.castFlyingSword?.() ?? false;

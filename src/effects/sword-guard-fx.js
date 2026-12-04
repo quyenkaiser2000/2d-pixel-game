@@ -9,7 +9,7 @@
 import {Painter, Rng, TAU, WHITE, clamp, createCompositor, createFrame, rand, seg, smooth} from './pixel-fx/painter.js';
 import {B, Bits, Lights, P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {star} from './pixel-fx/melee.js';
-import {GOLD, JADE} from './flying-sword-fx.js';
+import {GOLD, JADE} from './pixel-fx/sword-art.js';
 import {drawSwordSprite} from './sword-sprite.js';
 import {swordGuardEffect} from '../skills/sword-guard.js';
 

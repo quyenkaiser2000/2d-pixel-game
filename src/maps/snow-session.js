@@ -53,6 +53,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
+    announceMoonSword:pvp.announceMoonSword,
+    announceHeavenSword:pvp.announceHeavenSword,
+    announceGuardianSword:pvp.announceGuardianSword,
+    guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate,
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
   });
@@ -140,6 +144,17 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     },
     castHeavenBlade(){
       if (pvp.knockedOut() || !combat.castHeavenBlade()) return false;
+      cancelRun();
+      return true;
+    },
+    castGuardianSword:combat.castGuardianSword,
+    castHeavenSword(){
+      if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
+      cancelRun();
+      return true;
+    },
+    castMoonSword(){
+      if (pvp.knockedOut() || !combat.castMoonSword()) return false;
       cancelRun();
       return true;
     },

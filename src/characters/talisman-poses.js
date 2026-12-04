@@ -1,8 +1,9 @@
-const cellWidth = 96;
-const cellHeight = 108;
-const anchorX = 48;
-const anchorY = 96;
-const scale = .5;
+// Match one source texel to one canvas pixel at the game's default 3× render scale.
+const cellWidth = 144;
+const cellHeight = 162;
+const anchorX = 72;
+const anchorY = 144;
+const scale = 1 / 3;
 
 // Each costume uses the same five views. The three west-facing views mirror
 // the corresponding east-facing art, preserving the empty-hand silhouette.
@@ -27,6 +28,9 @@ export function drawTalismanPose(ctx, sheet, player, direction, pose) {
   const row = block * 5 + view;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
+  // Frame placement is snapped after the camera and jump/walk offsets are applied.
+  const {a, d, e, f} = ctx.getTransform();
+  ctx.translate((Math.round(e) - e) / a, (Math.round(f) - f) / d);
   if (mirror) ctx.scale(-1, 1);
   ctx.drawImage(sheet, pose*cellWidth,row*cellHeight,cellWidth,cellHeight,
     -anchorX*scale,-anchorY*scale,cellWidth*scale,cellHeight*scale);

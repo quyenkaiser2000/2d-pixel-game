@@ -20,7 +20,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 }={}) {
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
-  const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases.heroine,atlases.heroineMoon,hero.player) : undefined;
+  const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases,hero.player) : undefined;
   const heroineActive=()=>heroine && hero.player.appearance==='female';
   let swordsman;
   const poses=()=>heroineActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,

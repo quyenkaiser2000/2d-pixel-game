@@ -7,6 +7,8 @@ export const swordsmanFiles = {
   heroMeditation: new URL('../../assets/characters/thanh-van-ngoi-thien.png', import.meta.url).href,
   heroine: new URL('../../assets/characters/nu-kiem-tu/mac-dinh.webp', import.meta.url).href,
   heroineMoon: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa.webp', import.meta.url).href,
+  heroineAttack: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-chem.webp', import.meta.url).href,
+  heroineMoonAttack: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-chem.webp', import.meta.url).href,
   side: new URL('../../assets/characters/sword-side.png', import.meta.url).href,
   vertical: new URL('../../assets/characters/sword-vertical.png', import.meta.url).href,
   swordWood: new URL('../../assets/characters/sword-wood-overlay.png', import.meta.url).href,

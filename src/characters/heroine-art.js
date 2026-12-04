@@ -1,4 +1,5 @@
 import {clamp, pixel, polygon} from '../engine/pixels.js';
+import {swordsmanScale} from './swordsman-poses.js';
 
 const frameWidth=96;
 const frameHeight=112;
@@ -7,16 +8,22 @@ const anchorY=98;
 // An 84-pixel standing frame draws about 39 map pixels, just below Thanh Vân's 42.
 const scale=.47;
 const rows={2:0,3:1,1:2,4:3,'-2':4,'-3':5,'-1':6,'-4':7};
-const meditationFrames=[25,26,12,27];
+const meditationFrames=[13,14,12,15];
+// Attack atlases have three rows per heading, in combo order, and four phases per row.
+const attackRows={2:0,3:3,1:6,4:9,'-2':12,'-3':9,'-1':6,'-4':3};
+const attackWidth=216, attackHeight=192;
+const attackScale=1/3;
+const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
+const attackOffsetScale=swordsmanScale*.94;
 // Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
-  [64,75,70,89],[61,76,67,89],[58,78,63,90],[32,76,26,89]];
+  [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
 
-export function createHeroineArt(ctx, atlas, moonAtlas, player) {
+export function createHeroineArt(ctx, {heroine, heroineMoon, heroineAttack, heroineMoonAttack}, player) {
   const hasMoonSkin=()=>player.skin==='nguyet-hoa';
 
-  function draw(direction, column, offsetX=0, offsetY=0) {
-    const sheet=hasMoonSkin() ? moonAtlas : atlas;
+  function draw(direction, column) {
+    const sheet=hasMoonSkin() ? heroineMoon : heroine;
     const row=rows[direction] ?? rows[2];
     const sourceHeight=sheet.naturalHeight/8;
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
@@ -24,7 +31,7 @@ export function createHeroineArt(ctx, atlas, moonAtlas, player) {
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
-      (offsetX-anchorX)*scale,(offsetY-anchorY)*scale,frameWidth*scale,frameHeight*scale);
+      -anchorX*scale,-anchorY*scale,frameWidth*scale,frameHeight*scale);
     ctx.restore();
   }
 
@@ -58,7 +65,15 @@ export function createHeroineArt(ctx, atlas, moonAtlas, player) {
       else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10);
     },
     drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
-      draw(direction,13+4*combo+phase,offsetX,offsetY);
+      const sheet=hasMoonSkin() ? heroineMoonAttack : heroineAttack;
+      const row=attackRows[direction]+combo;
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      if (direction<0 && direction!==-2) ctx.scale(-1,1);
+      ctx.drawImage(sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
+        offsetX*attackOffsetScale-attackAnchorX,offsetY*attackOffsetScale-attackAnchorY,
+        attackWidth*attackScale,attackHeight*attackScale);
+      ctx.restore();
     },
     drawMeditation(direction,frame=0) {
       draw(direction,meditationFrames[frame]);

@@ -5,7 +5,7 @@ import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, hash
 import {band, flare, sparkle} from './pixel-fx/sim.js';
 import {slash, through} from './pixel-fx/melee.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
-import {drawSpiritHead, loadBodySpirits} from './body-spirit-art.js';
+import {drawSpiritBody, drawSpiritHead, drawWardScales, loadBodySpirits} from './body-spirit-art.js';
 
 const amber=fit(['#1c151d','#48252a','#783929','#c55b2b','#ff963a','#ffd06c','#fff1bd','#ffffff'],8);
 const ring=[amber[1],amber[3],amber[5],amber[6]];
@@ -84,20 +84,6 @@ const point=(p,axis,a,b=0)=>({x:p.x+axis.x*a-axis.y*b,y:p.y+axis.y*a+axis.x*b});
 const heading=axis=>directionFromVector(axis.x,axis.y) || 2;
 const radians=axis=>Math.atan2(axis.y,axis.x);
 const closeHitKinds=new Set(['fist','elbow','dragon-palm','horn','rush-stop']);
-
-function ribbon(p, points, width, alpha, glow, phase=0) {
-  for (let i=1;i<points.length;i++) {
-    const [ax,ay]=points[i-1], [bx,by]=points[i];
-    const u=(i-1)/(points.length-1), tail=(1-u)**1.18;
-    const opacity=alpha*tail;
-    const charge=(1+Math.cos(i*1.16-phase))* .5;
-    const w=Math.max(.7,width*(.22+.78*tail));
-    p.beam(ax,ay,bx,by,w,(_,v)=>v>.66?amber[2]:v>.30?amber[3]:amber[4],opacity*.68);
-    p.line(ax,ay,bx,by,charge>.63?amber[6]:amber[5],opacity);
-    if (glow && i%2===1) p.glowLine(ax,ay,bx,by,w+3,amber[4],opacity*(.17+.17*charge));
-    if (i%3===0) p.dot(ax,ay-1,amber[6],opacity*.56);
-  }
-}
 
 function trailDots(p,t,axis,seed,{count=15,speed=97,spread=1,life=.39,gravity=58,width=1}={}) {
   if (t>life) return;
@@ -183,9 +169,7 @@ function drawMelee(ctx,put,project,hit,reduced) {
         const u=i/13, swirl=Math.sin(u*5.9-t*15)*5*u*size;
         return [hx+(sx-hx)*u-axis.y*swirl,hy+(sy-hy)*u+axis.x*swirl];
       });
-      p.place(0,0);
-      ribbon(p,spine,8*size,k,!reduced,t*24);
-      p.place(x,y);
+      drawSpiritBody(ctx,spine,{width:19*size,alpha:k,time:t,reduced});
       if (t<.16) p.glow(axis.x*7,axis.y*7,16,amber[4],k*.50);
       drawSpiritHead(ctx,hx,hy,heading(axis),36*size,k*(.83+.17*extend));
     }
@@ -205,9 +189,9 @@ function rushTrail(put,ctx,project,hero,action,reduced) {
     for (const side of [-1,1]) {
       const points=Array.from({length:12},(_,i)=>{
         const u=i/11, b=side*(3+5*u)+Math.sin(u*8+action.age*30)*u*3;
-        return [-axis.x*u*length-axis.y*b,-axis.y*u*length+axis.x*b+u*6];
+        return [x-axis.x*u*length-axis.y*b,y-axis.y*u*length+axis.x*b+u*6];
       });
-      ribbon(p,points,6,.73*tailLast/.14,!reduced,action.age*30);
+      drawSpiritBody(ctx,points,{width:13,alpha:.73*tailLast/.14,time:action.age,reduced});
     }
     p.place(x-axis.x*length*.39,y-axis.y*length*.39+6);
     trailDots(p,(action.age*.73)% .29,{x:-axis.x,y:-axis.y},619,{count:reduced?4:9,speed:71,spread:.54,life:.30});
@@ -227,29 +211,14 @@ function drawWard(put,ctx,project,hero,state,reduced) {
   put(ctx,x,y,126,106,57,reduced,p=>{
     if (guard) {
       const k=smooth(0,.12,age)*(1-smooth(.35,bodyTiming.guard,age));
-      const w=12+4*k,h=24*k+3;
-      const shape=[[0,-h],[w*.83,-h*.64],[w,h*.12],[0,h*.65],[-w,h*.12],[-w*.83,-h*.64]];
-      p.place(x,y,false,side*.13);
-      p.poly(shape,amber[1],k*.54);
-      p.poly([[0,-h*.96],[w*.4,-h*.55],[0,h*.50],[-w*.4,-h*.55]],amber[2],k*.62);
-      for (let i=0;i<shape.length;i++) {
-        const [a,b]=shape[i], [c,d]=shape[(i+1)%shape.length];
-        p.line(a,b,c,d,amber[5+i%2],k);
-        p.glowLine(a,b,c,d,4,amber[4],k*.32);
-      }
-      for (let i=0;i<4;i++) {
-        const yy=h*(-.72+i*.3), pulse=smooth(i*.035,i*.035+.07,age);
-        p.line(-w*.57,yy,0,yy+h*.21,amber[4],k*pulse);
-        p.line(0,yy+h*.21,w*.57,yy,amber[6],k*pulse);
-      }
+      drawWardScales(ctx,x,y-7,31+14*k,k,side*.13);
+      p.glow(0,-7,17,amber[4],k*.35);
+      if (age<.17 && !reduced) sparkle(p,side*5,-14,4*k,amber[6],amber[4],k*.46);
     }
     if (empowered) {
-      p.place(x,y);
-      for (let i=0;i<4;i++) {
-        const off=(1+Math.cos(elapsed*9-i))* .5, dx=side*(i*2-4), dy=i*2;
-        p.poly([[dx,dy-3],[dx+3,dy],[dx,dy+3],[dx-3,dy]],amber[off>.55?6:4],.75);
-      }
-      p.glow(0,3,12,amber[4],.42);
+      const pulse=.68+.17*Math.cos(elapsed*8);
+      drawWardScales(ctx,x,y+3,16,pulse,side*.28);
+      p.glow(0,3,11,amber[4],.42);
     }
   });
 }
@@ -329,9 +298,9 @@ function drawHeavyImpact(put,ctx,project,hit,layer,reduced,cache) {
       if (!heavenly && hit.charged && t<.53) {
         const k=live(t,.53), spiral=Array.from({length:29},(_,i)=>{
           const u=i/28, a=t*11-u*TAU*.92, r=10+26*u;
-          return [Math.cos(a)*r,Math.sin(a)*r*.5-u*43*k];
+          return [x+Math.cos(a)*r,y+Math.sin(a)*r*.5-14-u*43*k];
         });
-        ribbon(p,spiral,8,k*.92,!reduced,t*25);
+        drawSpiritBody(ctx,spiral,{width:21,alpha:k*.92,time:t,reduced});
         drawSpiritHead(ctx,x+Math.cos(t*11)*10,y+Math.sin(t*11)*5-14,heading(hit.axis),53*(.78+.22*k),k);
       }
       if (heavenly && t<.22) {
@@ -353,13 +322,13 @@ function drawSlamWindup(put,ctx,project,hero,action,reduced) {
     chargeAt(p,age,bodyTiming.slamImpact,24,reduced);
     const points=Array.from({length:13},(_,i)=>{
       const u=i/12, a=age*15-u*5;
-      return [Math.cos(a)*(3+10*u),Math.sin(a)*6-u*(14+lift*.43)];
+      return [x+Math.cos(a)*(3+10*u),y+Math.sin(a)*6-u*(14+lift*.43)];
     });
-    ribbon(p,points,7,smooth(.05,.20,age)*.85,!reduced,age*30);
+    drawSpiritBody(ctx,points,{width:16,alpha:smooth(.05,.20,age)*.85,time:age,reduced});
   });
 }
 
-function dragonFlight(put,ctx,project,flight,reduced) {
+function dragonFlight(ctx,project,flight,reduced) {
   const {age,axis}=flight;
   const recent=flight.trail[0];
   const direction=recent?directionFromVector(flight.x-recent.x,flight.y-recent.y)||heading(axis):heading(axis);
@@ -382,21 +351,8 @@ function dragonFlight(put,ctx,project,flight,reduced) {
     lastX=last.x;
     lastY=last.y;
   }
-  put(ctx,x,y,300,304,152,reduced,p=>{
-    p.place(0,0);
-    ribbon(p,path,14,opacity,!reduced,age*36);
-    if (!reduced) {
-      for (let i=2;i<path.length;i+=2) {
-        const [px,py]=path[i], k=(1-i/path.length)*opacity;
-        const drift=4+(1+Math.sin(age*17-i))*4;
-        p.line(px,py+drift,px-4,py+drift+2,amber[4],k*.81);
-        p.dot(px+2,py-drift,amber[6],k*.8);
-      }
-    }
-    p.place(x,y);
-    p.glow(0,0,16,amber[4],opacity*.46);
-    drawSpiritHead(ctx,x,y,direction,50+8*Math.sin(age*5)**2,opacity*.98);
-  });
+  drawSpiritBody(ctx,path,{width:41,alpha:opacity,time:age,reduced});
+  drawSpiritHead(ctx,x,y,direction,74,opacity*.98);
 }
 
 function drawFlightBeat(put,ctx,project,hit,reduced) {
@@ -447,13 +403,9 @@ function drawAscent(put,ctx,project,action,layer,reduced) {
     const length=rising?Math.min(z,100):126+power*21;
     const trail=Array.from({length:17},(_,i)=>{
       const u=i/16, twist=Math.sin(u*9-t*21)*u*(rising?8:18)*power;
-      return [hx-bx+twist,hy-by+(rising?1:-1)*u*length];
+      return [hx+twist,hy+(rising?1:-1)*u*length];
     });
-    ribbon(p,trail,(rising?9:18)*power,opacity,!reduced,t*47);
-    for(const side of [-1,1]) {
-      const fork=trail.map(([px,py],i)=>[px+side*Math.sin(i/16*Math.PI)*16*power,py]);
-      ribbon(p,fork,(rising?3:7)*power,opacity*.70,!reduced,t*28);
-    }
+    drawSpiritBody(ctx,trail,{width:(rising?22:32)*power,alpha:opacity,time:t,reduced});
     p.glow(hx-bx,hy-by,(rising?16:26)*power,amber[4],opacity*.52);
     drawSpiritHead(ctx,hx,hy,rising?-2:2,(rising?44:54)*power,opacity,rising?0:Math.sin(t*8)*.085);
   });
@@ -472,17 +424,10 @@ function drawForm(put,ctx,project,hero,state,layer,reduced) {
   const axis=directions[hero.direction] ?? directions[2];
   const paths=Array.from({length:32},(_,i)=>{
     const u=i/31,a=phase-u*5.4, z=12+(1-u)**2*28;
-    return {x:Math.cos(a)*size,y:Math.sin(a)*size*.51-z,near:Math.sin(a)>0};
+    return [x+Math.cos(a)*size,y+Math.sin(a)*size*.51-z,Math.sin(a)>0];
   });
+  drawSpiritBody(ctx,paths,{width:full?24:16,alpha:fade,time:age,near:layer==='front',reduced});
   put(ctx,x,y,154,156,111,reduced,p=>{
-    for(let i=1;i<paths.length;i++){
-      const a=paths[i-1], b=paths[i];
-      if(a.near!==(layer==='front')) continue;
-      const k=(1-i/paths.length)*fade;
-      p.beam(a.x,a.y,b.x,b.y,(full?5:3)*k+.7,amber[3],k*.72);
-      p.line(a.x,a.y,b.x,b.y, i%3===0?amber[6]:amber[5],k*.90);
-      if(!reduced && i%2) p.glowLine(a.x,a.y,b.x,b.y,5,amber[4],k*.42);
-    }
     if (!full) return;
     for (let i=0;i<(reduced?7:14);i++) {
       const u=(age*.88+i*.211)%1, a=i*2.39996+age*.53, d=17+u*19;
@@ -517,7 +462,7 @@ function drawForm(put,ctx,project,hero,state,layer,reduced) {
     }
   });
   const lead=paths[0];
-  if (lead.near===(layer==='front')) drawSpiritHead(ctx,x+lead.x,y+lead.y,
+  if (lead[2]===(layer==='front')) drawSpiritHead(ctx,lead[0],lead[1],
     directionFromVector(-Math.sin(phase),Math.cos(phase)) || 2,full?48:34,fade*(full?.87:.68));
 }
 
@@ -556,7 +501,7 @@ export function createBodyCombatFx() {
     if (skill==='thang-long-giang-the') drawAscent(put,ctx,project,action,layer,reduced);
     drawForm(put,ctx,project,hero,state,layer,reduced);
     if (layer==='front') {
-      for (const flight of state.flights) dragonFlight(put,ctx,project,flight,reduced);
+      for (const flight of state.flights) dragonFlight(ctx,project,flight,reduced);
       if (skill==='tan-bo-chan-quyen') rushTrail(put,ctx,project,hero,action,reduced);
       if (skill==='tran-nhac') drawSlamWindup(put,ctx,project,hero,action,reduced);
       if (skill==='phi-long-quyen' && action.age<bodyTiming.flyingRelease) {

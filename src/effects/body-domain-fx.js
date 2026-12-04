@@ -161,8 +161,13 @@ function drawDragon(ctx, dragon, p, x, y, age, fade, reduced, direction) {
     const row=Math.round(i*rows/bands), next=Math.round((i+1)*rows/bands);
     const start=Math.round(i*height/bands), end=Math.round((i+1)*height/bands);
     const sway=reduced?0:Math.round(Math.sin(age*6-i*.53)*i*.67);
-    ctx.globalAlpha=fade*rise*settle*(.65+.35*surge)*(reduced?1:.93+.07*Math.sin(age*8-i*.61));
+    const alpha=fade*rise*settle*(.84+.16*surge)*(reduced?1:.96+.04*Math.sin(age*8-i*.61));
+    ctx.globalAlpha=alpha;
     ctx.drawImage(dragon,0,row,dragon.naturalWidth,next-row,sway,start,Math.round(width),end-start);
+    if (!reduced && i<6) {
+      ctx.globalAlpha=alpha*.25*(1-i/8);
+      ctx.drawImage(dragon,0,row,dragon.naturalWidth,next-row,sway,start,Math.round(width),end-start);
+    }
   }
   ctx.restore();
   p.place(dragonX,top+height*.27);

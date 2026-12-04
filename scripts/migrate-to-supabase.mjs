@@ -16,8 +16,8 @@ const remote = openPostgresAccountStore(await connectPostgres(url));
 let copied = 0;
 for (const {username} of names) {
   const account = local.lookup(username);
-  const {revision, progress} = local.publicAccount(account);
-  if (await remote.importAccount({...account, revision, progress})) copied++;
+  const {revision, progress, character} = local.publicAccount(account);
+  if (await remote.importAccount({...account, revision, progress, character})) copied++;
 }
 console.log(`Đã chép ${copied}/${names.length} tài khoản từ ${file}.`);
 local.close();

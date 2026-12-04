@@ -1,10 +1,23 @@
 import { clamp } from '../engine/pixels.js';
+import { heroinePreview } from '../characters/heroine-previews.js';
 import {
   createCultivationEffects, cultivationBreakthroughDuration, cultivationOverflowThreshold
 } from './cultivation-effects.js';
 
 export function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
+}
+
+export function bindCharacterPortrait(panel) {
+  const target=panel.querySelector('.hud-portrait span');
+  let shown;
+  return player => {
+    const portrait=heroinePreview(player)?.portrait;
+    if (shown===portrait) return;
+    shown=portrait;
+    if (portrait) target.style.setProperty('--character-portrait',`url("${portrait}")`);
+    else target.style.removeProperty('--character-portrait');
+  };
 }
 
 export const formatNumber = new Intl.NumberFormat('vi-VN').format;

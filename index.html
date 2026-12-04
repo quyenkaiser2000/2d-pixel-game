@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
   <link rel="stylesheet" href="./src/ui/skill-drag.css">
   <link rel="stylesheet" href="./src/ui/accounts.css">
+  <link rel="stylesheet" href="./src/ui/character-creation.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -261,7 +262,10 @@
       <button type="button" class="hud-dialog-close" aria-label="Đóng bảng thông tin" autofocus>×</button>
     </header>
     <section data-hud-panel="character" hidden>
-      <p class="hud-sheet-intro"><strong data-value="name"></strong> · <span data-value="path"></span></p>
+      <div class="character-sheet-heading">
+        <p class="hud-sheet-intro"><strong data-value="name"></strong> · <span data-value="path"></span></p>
+        <button type="button" class="character-appearance-link" data-open-appearance hidden>Ngoại trang</button>
+      </div>
       <dl class="hud-sheet-stats">
         <div><dt>Cảnh giới</dt><dd data-value="realm"></dd></div>
         <div><dt>Chiến lực</dt><dd data-value="power"></dd></div>
@@ -293,8 +297,35 @@
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
+    <section class="appearance-panel" data-hud-panel="appearance" hidden>
+      <div class="appearance-options" role="group" aria-label="Trang phục ngoại trang">
+        <button type="button" class="appearance-option" data-skin="default" aria-pressed="false">
+          <span class="appearance-stage">
+            <img src="./assets/characters/nu-kiem-tu/chon-mac-dinh.png" alt="" loading="lazy" decoding="async">
+          </span>
+          <span class="appearance-caption">
+            <strong>Pháp y mặc định</strong>
+            <span data-skin-state></span>
+          </span>
+        </button>
+        <button type="button" class="appearance-option" data-skin="nguyet-hoa" aria-pressed="false">
+          <span class="appearance-stage">
+            <img src="./assets/characters/nu-kiem-tu/chon-nguyet-hoa.png" alt="" loading="lazy" decoding="async">
+          </span>
+          <span class="appearance-caption">
+            <strong>Nguyệt Hoa</strong>
+            <span data-skin-state></span>
+          </span>
+        </button>
+      </div>
+      <div class="appearance-footer">
+        <button type="button" class="character-appearance-link" data-back-character>Về bảng nhân vật</button>
+        <p class="appearance-status" data-appearance-status role="status"></p>
+      </div>
+    </section>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
+    <span class="account-brand" aria-hidden="true">Luyện Kiếm</span>
     <h2 id="account-title">Tài khoản Luyện Kiếm</h2>
     <form>
       <label>Tên đăng nhập
@@ -310,6 +341,41 @@
     <button type="button" data-close-account hidden>Quay lại game</button>
     <button type="button" data-logout hidden>Đăng xuất</button>
     <button type="button" data-retry-account hidden>Tải lại game</button>
+  </dialog>
+  <dialog id="character-creation-dialog" class="hud-dialog" aria-labelledby="character-creation-title">
+    <form class="character-creation-form">
+      <header class="creation-heading">
+        <span class="creation-brand" aria-hidden="true">Luyện Kiếm</span>
+        <h2 id="character-creation-title">Tạo nhân vật</h2>
+      </header>
+      <fieldset class="creation-gallery">
+        <legend>Chọn nhân vật</legend>
+        <div class="creation-options">
+          <label class="creation-option">
+            <input type="radio" name="appearance" value="male" required>
+            <span class="creation-figurine">
+              <img src="./assets/ui/character-creation-thanh-van.webp" alt="" loading="lazy" decoding="async">
+            </span>
+            <span class="creation-choice">Kiếm tu nam</span>
+          </label>
+          <label class="creation-option">
+            <input type="radio" name="appearance" value="female" required>
+            <span class="creation-figurine">
+              <img src="./assets/characters/nu-kiem-tu/chon-mac-dinh.png" alt="" loading="lazy" decoding="async">
+            </span>
+            <span class="creation-choice">Kiếm tu nữ</span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="creation-details">
+        <label for="character-name">Tên nhân vật</label>
+        <input id="character-name" type="text" name="name" autocomplete="off" minlength="2" maxlength="24" enterkeyhint="go" required aria-describedby="character-name-hint">
+        <p id="character-name-hint" class="creation-hint">2–24 ký tự. Dùng chữ, số, dấu cách hoặc gạch nối giữa các từ.</p>
+        <p class="creation-status" data-creation-status role="status"></p>
+        <button class="creation-submit" type="submit" data-create-character>Tạo nhân vật</button>
+        <button class="creation-logout" type="button" data-creation-logout>Đăng xuất</button>
+      </div>
+    </form>
   </dialog>
 </main>
 <script src="./src/start.js"></script>

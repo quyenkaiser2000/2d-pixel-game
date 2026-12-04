@@ -13,14 +13,15 @@ import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, decomposeEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
-import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, startingCharacter } from './characters/player.js';
+import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
+import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
-import { bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
+import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindPowerNotice } from './ui/power-notice.js';
@@ -28,6 +29,7 @@ import { bindProgressionDebug } from './ui/progression-debug.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
+import { bindCharacterCreation } from './ui/character-creation.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -43,6 +45,7 @@ const targetButton = document.querySelector('#target-button');
 const retryEncounter = document.querySelector('#retry-encounter');
 const showTarget = bindTargetHud(encounterPanel, targetButton, document.querySelector('#encounter-notice'));
 const playerPanel = document.querySelector('#player-panel');
+const showCharacterPortrait = bindCharacterPortrait(playerPanel);
 const rewards = bindRewardToasts(document.querySelector('#reward-toasts'), view.closest('.game-shell'));
 const mapName = document.querySelector('#hud-map-name');
 const status = document.querySelector('#combat-status');
@@ -57,6 +60,7 @@ const featureDialog = document.querySelector('#feature-dialog');
 const meditateButton = document.querySelector('#meditate-button');
 const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
+const characterCreationDialog = document.querySelector('#character-creation-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
@@ -122,6 +126,13 @@ function applyForgeSave({equipment, currency, result}) {
 }
 
 const showFeature = bindFeatureDialog(featureDialog, {
+  async setAppearance(skin) {
+    if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
+    const character = await accounts.setCharacterSkin(skin);
+    player.skin = character.skin;
+    refreshHeroHud();
+    return true;
+  },
   changeEquipment(slot, itemId) {
     if (!game || pendingMap || !liveHero || accounts.forging() || !applyEquipment(liveHero, slot, itemId)) return false;
     refreshHeroHud();
@@ -207,7 +218,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
 });
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
-const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || settingsDialog.open || progressionDebugDialog?.open;
+const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+  || settingsDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
@@ -284,6 +296,7 @@ function showHero(hero, combatPower, noticeOptions) {
   if (liveCombatPower !== undefined && combatPower !== liveCombatPower) void saveProgressNow();
   liveCombatPower = combatPower;
   setText(heroName, name);
+  showCharacterPortrait(hero.player);
   setText(heroPath, cultivationPath);
   setText(heroRealm, tier.label);
   setText(heroPower, formatNumber(combatPower));
@@ -362,7 +375,7 @@ function resizeMap() {
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
-  allowTab: () => accountDialog.open,
+  allowTab: () => accountDialog.open || characterCreationDialog.open || (featureDialog.open && featureDialog.dataset.appearance === 'true'),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
@@ -550,7 +563,7 @@ function canvasPoint(event) {
   return game?.pointAt?.((event.clientX - left) * scaleX, (event.clientY - top) * scaleY);
 }
 view.closest('.game-shell').addEventListener('contextmenu', event => {
-  if (!event.target.matches('#account-dialog input')) event.preventDefault();
+  if (!event.target.matches('#account-dialog input, #character-creation-dialog input')) event.preventDefault();
 });
 view.addEventListener('pointerdown', async event => {
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') return;
@@ -802,7 +815,8 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   }
 }, openDialog);
 saveProgressNow = accounts.saveNow;
-accounts.init().then(({account, offline}) => {
+const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
+accounts.init().then(async ({account, offline}) => {
   if (offline) {
     player = createPlayer(undefined, {
       savedSkills:readPlayerData('skills', startingCharacter),
@@ -811,7 +825,9 @@ accounts.init().then(({account, offline}) => {
     });
   } else if (account) {
     onlineAccount = account;
+    const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);
     const restored = restorePlayer(account.progress, undefined, {
+      character:playerCharacter(appearance),
       onSpiritRootsAwakened:() => { void saveProgressNow(); }
     });
     player = restored.player;
@@ -819,6 +835,11 @@ accounts.init().then(({account, offline}) => {
   }
   showMapFromHash();
   rewards.scan(player);
+}).catch(error => {
+  console.error(error);
+  showStatus('Lỗi tải nhân vật');
+  loadError.textContent = 'Chưa thể tải nhân vật. Hãy tải lại trang để thử lại.';
+  loadError.hidden = false;
 });
 setInterval(() => rewards.scan(player), 120);
 requestAnimationFrame(frame);

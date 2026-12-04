@@ -4,6 +4,7 @@ import { directions, directionReach } from './directions.js';
 import { getEquipmentItem } from './equipment.js';
 import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
 import { createMeditationArt } from './swordsman-meditation-art.js';
+import { createHeroineArt, drawMoonSkinGround, drawMoonSkinPetals } from './heroine-art.js';
 import { techniques } from '../skills/sword-combo.js';
 
 const diagonalSockets={
@@ -19,9 +20,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 }={}) {
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
-  const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=createSwordsmanPoses(ctx,atlases,
+  const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases.heroine,atlases.heroineMoon,hero.player) : undefined;
+  const heroineActive=()=>heroine && hero.player.appearance==='female';
+  let swordsman;
+  const poses=()=>heroineActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
   const meditation=createMeditationArt(ctx,atlases.heroMeditation,reducedEffects);
+  function drawHeroineMeditation(frame) {
+    ctx.save();
+    ctx.scale(1/swordsmanScale,1/swordsmanScale);
+    heroine.drawMeditation(hero.direction,frame);
+    ctx.restore();
+  }
   const shadow=drawShadow ?? drawCourtShadow;
 
   function equippedSwordVisual() {
@@ -43,7 +53,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(ghost.x,ghost.y,ghost.z));
       ctx.globalAlpha=alpha*.23;
-      drawDashPose(ghost.direction,.53,weapon);
+      poses().drawDashPose(ghost.direction,.53,weapon);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
       polygon(ctx,'#b4e6eb',[[-19,-3],[5,-4],[13,-2],[3,0],[-15,0],[-7,-2]]);
@@ -164,9 +174,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(image.x,image.y));
       ctx.globalAlpha=fade*.21;
-      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8,weapon);
+      poses().drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8,weapon);
       ctx.globalAlpha=fade*.12;
-      drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3,weapon);
+      poses().drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3,weapon);
       ctx.restore();
     }
   }
@@ -185,6 +195,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
+    const female=heroineActive();
+    const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
     const weapon=equippedSwordVisual();
     const auraTime=weapon?now:undefined;
     const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
@@ -227,7 +239,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     } else if (hero.meditating) {
       ctx.scale(swordsmanScale,swordsmanScale);
-      meditation.draw(now,hero.meditationAge);
+      meditation.draw(now,hero.meditationAge,female ? drawHeroineMeditation : undefined);
     } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];
@@ -237,14 +249,20 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.dashRecovery>0 && !casting) {
       drawDashRecovery(dash.direction,weapon,auraTime);
     } else {
+      const moonIdle=female && heroine.hasMoonSkin() && !casting && !hero.stride && !hero.ko;
+      if (moonIdle) drawMoonSkinGround(ctx,now,reducedEffects.matches);
+      ctx.save();
       ctx.translate(0,-walkLift);
-      ctx.scale(swordsmanScale,swordsmanScale);
+      if (!female) ctx.scale(swordsmanScale,swordsmanScale);
       if (casting) {
         const axis=directions[casting.direction];
         const amount=casting.type==='cone' ? 1 : .6;
         ctx.transform(1,0,-axis.x*casting.lean*.094*amount,1-.045*Math.abs(casting.lean),0,0);
         drawWalkingHero(casting.direction,0,weapon,auraTime);
       } else drawWalkingHero(hero.direction,hero.stride,weapon,auraTime);
+      if (moonIdle && !reducedEffects.matches) heroine.drawIdleBladeGlint(hero.direction,now);
+      ctx.restore();
+      if (moonIdle) drawMoonSkinPetals(ctx,now,reducedEffects.matches);
     }
     ctx.restore();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');

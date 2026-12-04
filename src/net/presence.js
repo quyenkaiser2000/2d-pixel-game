@@ -1,8 +1,7 @@
 import { safeMaps } from './pvp-rules.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 
-/* Thấy người chơi khác trên cùng map: gửi trạng thái nhân vật lên server (WebSocket /ws)
-   khoảng 15 lần/giây, nhận lại trạng thái người khác và vẽ họ bằng cùng bộ hình kiếm khách. */
+/* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
@@ -154,6 +153,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       actor.lastX = hero.x = shown.x;
       actor.lastY = hero.y = shown.y;
       hero.direction = state.d ?? 2;
+      hero.player.appearance = state.appearance;
+      hero.player.skin = state.skin;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;

@@ -5,6 +5,7 @@ import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs'
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
+import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
 // Hồ sơ máy chủ dùng cho chỉ số giao đấu và quyền thi triển kỹ năng linh căn.
 export function publicProfile(progress) {
@@ -139,6 +140,25 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {});
         return;
       }
+      if ((req.method === 'POST' && path === '/api/character') ||
+          (req.method === 'PUT' && path === '/api/character/skin')) {
+        const account = await store.authenticated(digest);
+        if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const body = await readJson(req);
+        const creating = path === '/api/character';
+        const profile = creating ? characterAppearance(body) : null;
+        if (creating && !profile) {
+          throw new RequestError(400, 'Hãy chọn nhân vật và đặt tên từ 2–24 ký tự, gồm chữ, số, khoảng trắng hoặc dấu gạch nối.');
+        }
+        const {status, character} = creating ? await store.createCharacter(digest, profile)
+          : await store.setCharacterSkin(digest, body.skin);
+        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        if (status === 409) throw new RequestError(409, 'Tài khoản đã có nhân vật. Hãy tải lại game để tiếp tục.');
+        if (status === 400) throw new RequestError(400, 'Ngoại trang này chưa thể dùng cho nhân vật.');
+        send(res, status, {character});
+        accountApi.onCharacterSaved?.(account.username, character);
+        return;
+      }
       if (req.method === 'POST' && (path === '/api/forge' || path === '/api/forge/sell')) {
         const account = await store.authenticated(digest);
         if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
@@ -164,7 +184,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         accountApi.onProgressSaved?.(account.username, publicProfile(progress));
         if (!selling) {
           for (const item of result.items ?? [result.item]) {
-            if (item?.gradeId === 'thuong') accountApi.onUpperGradeCrafted?.(account.username, item.name);
+            if (item?.gradeId === 'thuong') {
+              const displayName = saved.character?.legacy ? account.username : saved.character?.name ?? account.username;
+              accountApi.onUpperGradeCrafted?.(displayName, item.name);
+            }
           }
         }
         return;
@@ -202,8 +225,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.identify = async req => {
     const account = await store.authenticated(sessionHash(req));
     if (!account) return undefined;
-    const {progress} = await store.publicAccount(account);
-    return {accountId:account.id, name:account.username, ...publicProfile(progress)};
+    const {progress, character} = await store.publicAccount(account);
+    const {appearance, skin} = character ?? startingAppearance;
+    const name = character?.legacy ? account.username : character?.name ?? account.username;
+    return {accountId:account.id, username:account.username, name, appearance, skin, ...publicProfile(progress)};
   };
   return accountApi;
 }

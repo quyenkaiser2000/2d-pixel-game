@@ -3,9 +3,16 @@ import { collectEquipmentStats, createEquipment, previewEquipment } from './equi
 import { awakenSpiritRoots, createSpiritRootProfile } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
+import { restoreCharacterAppearance, startingAppearance } from './appearance.js';
 
 export const startingTier = cultivationTiers[0];
-export const startingCharacter = Object.freeze({id:'thanh-van', name:'Thanh Vân', classId:'kiem-tu', cultivationPath:'Kiếm tu'});
+export const startingCharacter = Object.freeze({id:'thanh-van', classId:'kiem-tu', cultivationPath:'Kiếm tu', ...startingAppearance});
+
+export function playerCharacter(profile) {
+  const appearance = restoreCharacterAppearance(profile) ?? startingAppearance;
+  const id = appearance.appearance === 'female' ? 'nu-kiem-tu' : startingCharacter.id;
+  return {...startingCharacter, ...appearance, id};
+}
 
 export function createPlayer(tier = startingTier, {
   character = startingCharacter, savedSkills, savedSpiritRoots, onSpiritRootsAwakened

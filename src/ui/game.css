@@ -150,7 +150,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #213d44 url("../../assets/ui/hud-portrait.webp") center 32% / cover no-repeat;
+  background: #213d44 var(--character-portrait, url("../../assets/ui/hud-portrait.webp")) center 32% / cover no-repeat;
 }
 .hud-player-identity {
   min-width: 0;

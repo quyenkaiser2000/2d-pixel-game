@@ -34,7 +34,7 @@ node scripts/migrate-to-supabase.mjs
 
 ## Các lần sau
 
-Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước khi chạy `fly deploy`. Bản này thêm [migration Linh căn](../supabase/migrations/20261203070000_spirit_roots.sql). SQLite tạo bảng Linh căn khi khởi động server.
+Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước khi chạy `fly deploy`. [Migration tạo hình nhân vật](../supabase/migrations/20261204040000_character_appearances.sql) lưu tên nhân vật, lựa chọn nam hoặc nữ và ngoại trang đang mặc. SQLite tạo bảng này khi khởi động server.
 
 ## Chi phí
 

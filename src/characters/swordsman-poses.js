@@ -5,7 +5,7 @@ import {createWalkArt} from './swordsman-walk-art.js';
 import {swordVisuals} from './sword-visuals.js';
 
 const spriteScale=3;
-export const swordsmanScale=.75;
+export const swordsmanScale=.82;
 
 function sharpenSpritePixels(pixels,width,height,frameWidth,frameHeight) {
   const luminance=new Uint8Array(width*height);

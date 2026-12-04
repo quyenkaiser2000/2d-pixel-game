@@ -5,10 +5,11 @@ import { bindForgePanel } from './forge-panel.js';
 import { displayedStamina, formatMeterValue, formatNumber, setText } from './hud.js';
 import { bindSkillsPanel } from './skills-panel.js';
 import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
+import { bindAppearancePanel } from './appearance-panel.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
-  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn'
+  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang'
 };
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
@@ -22,8 +23,24 @@ export function bindFeatureDialog(dialog, actions) {
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
   const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'));
+  const appearanceLink = dialog.querySelector('[data-open-appearance]');
+  const backToCharacter = dialog.querySelector('[data-back-character]');
+  const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
+  let viewedHero, viewedCombatPower;
 
-  return function showFeature(page, hero, combatPower) {
+  appearanceLink.addEventListener('click', () => {
+    showFeature('appearance', viewedHero, viewedCombatPower);
+    dialog.querySelector('[data-skin][aria-pressed="true"]').focus();
+  });
+  backToCharacter.addEventListener('click', () => {
+    showFeature('character', viewedHero, viewedCombatPower);
+    appearanceLink.focus();
+  });
+  return showFeature;
+
+  function showFeature(page, hero, combatPower) {
+    viewedHero = hero;
+    viewedCombatPower = combatPower;
     const {hp, qi, stamina, player} = hero;
     const {name, tier, stats, cultivation} = player;
     const {maxHp, maxQi, maxStamina, attack, defense} = stats;
@@ -38,6 +55,8 @@ export function bindFeatureDialog(dialog, actions) {
 
     setText(title, pageNames[page]);
     icon.dataset.hudPage = page;
+    dialog.dataset.appearance = String(page === 'appearance');
+    appearanceLink.hidden = player.appearance !== 'female';
     for (const view of views) {
       view.hidden = view.dataset.hudPanel !== page;
       if (view.hidden) continue;
@@ -49,11 +68,12 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'craft') showCraft(hero);
     if (page === 'enhancement') showEnhancement(hero);
     if (page === 'skills') showSkills(hero);
+    if (page === 'appearance') showAppearance(hero);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing});
     }
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);
-  };
+  }
 }

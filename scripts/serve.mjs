@@ -69,6 +69,7 @@ for (const signal of ['SIGINT','SIGTERM']) {
   });
 }
 accounts.onProgressSaved = presence.updateStats;
+accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onUpperGradeCrafted = presence.announceForge;
 
 const host = process.env.HOST ?? '127.0.0.1';

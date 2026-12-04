@@ -1,0 +1,100 @@
+import {clamp, pixel, polygon} from '../engine/pixels.js';
+
+const frameWidth=96;
+const frameHeight=112;
+const anchorX=48;
+const anchorY=98;
+// An 84-pixel standing frame draws about 39 map pixels, just below Thanh Vân's 42.
+const scale=.47;
+const rows={2:0,3:1,1:2,4:3,'-2':4,'-3':5,'-1':6,'-4':7};
+const meditationFrames=[25,26,12,27];
+// Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
+const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
+  [64,75,70,89],[61,76,67,89],[58,78,63,90],[32,76,26,89]];
+
+export function createHeroineArt(ctx, atlas, moonAtlas, player) {
+  const hasMoonSkin=()=>player.skin==='nguyet-hoa';
+
+  function draw(direction, column, offsetX=0, offsetY=0) {
+    const sheet=hasMoonSkin() ? moonAtlas : atlas;
+    const row=rows[direction] ?? rows[2];
+    if (column*frameWidth >= sheet.naturalWidth) column=12;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(sheet,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
+      (offsetX-anchorX)*scale,(offsetY-anchorY)*scale,frameWidth*scale,frameHeight*scale);
+    ctx.restore();
+  }
+
+  return {
+    hasMoonSkin,
+    drawWalkingHero(direction,stride) {
+      const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
+      draw(direction,frame);
+    },
+    drawIdleBladeGlint(direction,now) {
+      const phase=(now%3.1)/.64;
+      if (phase>=1) return;
+      const [x1,y1,x2,y2]=moonBlade[rows[direction] ?? rows[2]];
+      const x=Math.round((x1+(x2-x1)*phase-anchorX)*scale);
+      const y=Math.round((y1+(y2-y1)*phase-anchorY)*scale);
+      ctx.save();
+      ctx.globalAlpha*=Math.sin(Math.PI*phase);
+      pixel(ctx,x-1,y,3,1,'#d8baec');
+      pixel(ctx,x,y-2,1,5,'#e9d3ff');
+      pixel(ctx,x,y,1,1,'#fff8ff');
+      ctx.restore();
+    },
+    drawDashPose(direction,progress) {
+      draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
+    },
+    drawDashRecovery(direction) {
+      draw(direction,7);
+    },
+    drawJumpPose(direction,progress,landing) {
+      if (progress===undefined) draw(direction,landing>.05 ? 11 : 7);
+      else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10);
+    },
+    drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
+      draw(direction,13+4*combo+phase,offsetX,offsetY);
+    },
+    drawMeditation(direction,frame=0) {
+      draw(direction,meditationFrames[frame]);
+    }
+  };
+}
+
+export function drawMoonSkinGround(ctx,now,reduced) {
+  const pulse=reduced ? 1 : .82+.18*Math.sin(now*2.2);
+  const points=Array.from({length:19},(_,index)=>{
+    const angle=.14+index*(Math.PI-.28)/18;
+    return [Math.cos(angle)*24*scale,(Math.sin(angle)*6-3)*scale];
+  });
+  ctx.save();
+  ctx.globalAlpha*=pulse;
+  for (let i=0;i<points.length-1;i++) {
+    const [x,y]=points[i];
+    const [nextX,nextY]=points[i+1];
+    const w=x-nextX+1;
+    pixel(ctx,nextX,(y+nextY)*.5+1,w,1,'#c8a2f07a');
+    pixel(ctx,nextX,(y+nextY)*.5,w,1,i>4 && i<14 ? '#f7e3ff' : '#d9b9f0');
+  }
+  ctx.restore();
+}
+
+export function drawMoonSkinPetals(ctx,now,reduced) {
+  if (reduced) return;
+  const opacity=ctx.globalAlpha;
+  ctx.save();
+  for (let i=0;i<5;i++) {
+    const phase=(now*.37+i*.23)%1;
+    const angle=now*.73+i*2.3;
+    const x=Math.round(Math.cos(angle)*(28+6*phase)*scale);
+    const y=Math.round((6-34*phase)*scale);
+    const sway=Math.sin(angle)*1.3;
+    ctx.globalAlpha=opacity*clamp(Math.sin(Math.PI*phase)*1.3,0,.86);
+    polygon(ctx,'#d5a6e9',[[x-2,y],[x+sway,y-2],[x+2,y-1],[x+1,y+1]]);
+    pixel(ctx,x-1+sway,y-1,2,1,'#f5d7ff');
+  }
+  ctx.restore();
+}

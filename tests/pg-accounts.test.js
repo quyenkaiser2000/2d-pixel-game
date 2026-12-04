@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readdir, readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {test} from 'node:test';
@@ -15,7 +16,17 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await pg.exec('create role anon; create role authenticated;');
   const migrations = new URL('../supabase/migrations/', import.meta.url);
   const files = (await readdir(migrations)).filter(file => file.endsWith('.sql')).sort();
-  for (const file of files) await pg.exec(await readFile(new URL(file, migrations), 'utf8'));
+  const oldSessionToken = 'bc'.repeat(32);
+  for (const file of files) {
+    if (file.endsWith('_character_appearances.sql')) {
+      const {rows:[old]} = await pg.query(`insert into game.accounts (username, salt, password_hash)
+        values ('pre_migration', 'fake-salt', 'fake-hash') returning id`);
+      const digest = createHash('sha256').update(oldSessionToken).digest('hex');
+      await pg.query('insert into game.sessions (account_id, hash, expires) values ($1,$2,$3)',
+        [old.id, digest, Date.now() + 60_000]);
+    }
+    await pg.exec(await readFile(new URL(file, migrations), 'utf8'));
+  }
   let chain = Promise.resolve();
   const adapter = {
     query:async (text, params) => (await pg.query(text, params)).rows,
@@ -34,11 +45,24 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
     body:body && JSON.stringify(body)
   });
 
+  const oldToken = 'luyen_kiem_session=' + oldSessionToken;
+  const oldAccount = (await (await call('account', {token:oldToken})).json()).account;
+  assert.equal(oldAccount.character, null);
+  assert.equal(oldAccount.progress, null);
+  const oldSetup = {method:'POST', token:oldToken, body:{name:'Minh Hạ', appearance:'male'}};
+  const submissions = await Promise.all([call('character', oldSetup), call('character', oldSetup)]);
+  assert.deepEqual(submissions.map(response => response.status).sort(), [200, 201]);
+  assert.deepEqual((await submissions[0].json()).character, {name:'Minh Hạ', appearance:'male', skin:'default'});
+  assert.equal((await call('character', {...oldSetup, body:{name:'Linh Chi', appearance:'female'}})).status, 409);
+
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});
   assert.equal(registered.status, 201);
   assert.equal((await call('register', {method:'POST', body:credentials})).status, 409);
   const token = registered.headers.get('set-cookie').split(';')[0];
+  const status = async (path, method, body) => (await call(path, {method, token, body})).status;
+  assert.equal(await status('character', 'POST', {name:'Linh Vũ', appearance:'female'}), 201);
+  assert.equal(await status('character/skin', 'PUT', {skin:'nguyet-hoa'}), 200);
   const {accountId} = await api.identify({headers:{cookie:token}});
   assert.equal(await api.readHealth(accountId), null);
   const now = Date.now();
@@ -59,12 +83,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(login.status, 200);
   const {account} = await login.json();
   assert.equal(account.revision, 1);
+  assert.deepEqual(account.character, {name:'Linh Vũ', appearance:'female', skin:'nguyet-hoa'});
   assert.equal(account.progress.hp, undefined);
   assert.deepEqual(await openPostgresAccountStore(adapter).readHealth(accountId), health);
   const [privileges] = await adapter.query(`select
     has_table_privilege('anon','game.character_health','select') as anon_reads,
-    has_table_privilege('authenticated','game.character_health','update') as client_updates`);
-  assert.deepEqual(privileges, {anon_reads:false, client_updates:false});
+    has_table_privilege('authenticated','game.character_health','update') as client_updates,
+    has_table_privilege('authenticated','game.character_appearances','update') as client_changes_appearance`);
+  assert.deepEqual(privileges, {anon_reads:false, client_updates:false, client_changes_appearance:false});
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);
@@ -96,13 +122,20 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(restored.skillBook.skillAt(2).id, 'liet-hoa-chuong');
 
   const importedProfile = {...progress, spiritRoots:roots, skills};
-  const imported = {username:'imported', salt:'fake-salt', passwordHash:'fake-hash', revision:1, progress:importedProfile};
-  assert.equal(await store.importAccount(imported), true);
-  assert.equal(await store.importAccount(imported), false);
+  const imported = {username:'imported', salt:'fake-salt', passwordHash:'fake-hash', revision:1, progress:importedProfile,
+    character:{name:'Lý Thanh', appearance:'male', skin:'default'}};
+  assert.deepEqual(await Promise.all([store.importAccount(imported), store.importAccount(imported)]), [true, false]);
   const importedAccount = await store.publicAccount(await store.lookup(imported.username));
+  assert.deepEqual(importedAccount.character, imported.character);
   assert.deepEqual(importedAccount.progress.spiritRoots, roots);
   assert.equal(importedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
   assert.equal(importedAccount.progress.skills.slots[2], null);
+  const namedWithoutProgress = {...imported, username:'imported_new', revision:0, progress:null,
+    character:{name:'Tuyết Linh', appearance:'female', skin:'nguyet-hoa'}};
+  assert.equal(await store.importAccount(namedWithoutProgress), true);
+  const importedNew = await store.publicAccount(await store.lookup(namedWithoutProgress.username));
+  assert.equal(importedNew.progress, null);
+  assert.deepEqual(importedNew.character, namedWithoutProgress.character);
   assert.equal((await call('login', {method:'POST', body:{...credentials, password:'wrong-password'}})).status, 401);
 
   const forgeInputs = {...resumedAccount.progress, equipment:{materials:{fang:2}}};

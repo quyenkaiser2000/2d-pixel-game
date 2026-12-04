@@ -1,4 +1,5 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
+import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {questRows, readQuests, readSpiritRoots} from './account-store.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
@@ -6,11 +7,27 @@ import {questRows, readQuests, readSpiritRoots} from './account-store.mjs';
 export function openPostgresAccountStore(db) {
   const lookup = async (username, q = db.query) => (await q(
     'select id, username, salt, password_hash as "passwordHash" from game.accounts where username = $1', [username]))[0];
-  const sessionAccount = async (hash, q = db.query) => hash ? (await q(
+  const sessionAccount = async (hash, q = db.query, forUpdate = false) => hash ? (await q(
     `select a.id, a.username from game.sessions s join game.accounts a on a.id = s.account_id
-     where s.hash = $1 and s.expires > $2`, [hash, Date.now()]))[0] : undefined;
+     where s.hash = $1 and s.expires > $2${forUpdate ? ' for update of s' : ''}`, [hash, Date.now()]))[0] : undefined;
   const rootsFor = async (q, id) => readSpiritRoots(await q(
     'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]));
+  const appearanceFor = async (q, id) => (await q(
+    'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
+
+  async function lockAccountSession(q, hash) {
+    const account = await sessionAccount(hash, q);
+    if (!account) return;
+    // Serialize writes even before a progress row exists.
+    await q('select id from game.accounts where id = $1 for update', [account.id]);
+    return sessionAccount(hash, q, true);
+  }
+
+  async function insertAppearance(q, id, {name, appearance, skin}) {
+    const [character] = await q(`insert into game.character_appearances (account_id, name, appearance, skin)
+      values ($1,$2,$3,$4) returning name, appearance, skin`, [id, name, appearance, skin]);
+    return character;
+  }
 
   async function writeProgress(q, id, revision, incoming) {
     const savedRoots = await rootsFor(q, id);
@@ -51,14 +68,15 @@ export function openPostgresAccountStore(db) {
   async function publicAccount({id, username}) {
     return db.transaction(async q => {
       const character = (await q('select * from game.characters where account_id = $1', [id]))[0];
-      if (!character) return {username, revision:0, progress:null};
+      const appearance = await appearanceFor(q, id) ?? (character ? {...startingAppearance, legacy:true} : null);
+      if (!character) return {username, character:appearance, revision:0, progress:null};
       const items = await q('select item, enhancement, slot from game.equipment where account_id = $1 order by ord', [id]);
       const skills = await q('select skill, slot from game.skills where account_id = $1 order by ord', [id]);
       const materials = await q('select material, quantity from game.inventory where account_id = $1 order by material', [id]);
       const quests = await q('select map, objective from game.quest_progress where account_id = $1 order by ord', [id]);
       const slots = Array(8).fill(null);
       for (const {skill, slot} of skills) if (slot !== null) slots[slot - 1] = skill;
-      return {username, revision:character.revision, progress:{
+      return {username, character:appearance, revision:character.revision, progress:{
         tier:character.tier,
         cultivation:{progress:character.cultivation, breakthroughCount:character.breakthroughs, breakthroughPills:character.pills},
         currency:{linhThach:Number(character.spirit_stones)},
@@ -107,13 +125,32 @@ export function openPostgresAccountStore(db) {
       });
     },
     closeSession:hash => db.query('delete from game.sessions where hash = $1', [hash]),
+    createCharacter(hash, data) {
+      return db.transaction(async q => {
+        const account = await lockAccountSession(q, hash);
+        if (!account) return {status:401};
+        const existing = await appearanceFor(q, account.id);
+        if (existing?.name === data.name && existing.appearance === data.appearance) return {status:200, character:existing};
+        if (existing || (await q('select 1 from game.characters where account_id = $1', [account.id])).length) {
+          return {status:409};
+        }
+        return {status:201, character:await insertAppearance(q, account.id, data)};
+      });
+    },
+    setCharacterSkin(hash, skin) {
+      return db.transaction(async q => {
+        const account = await lockAccountSession(q, hash);
+        if (!account) return {status:401};
+        const character = await appearanceFor(q, account.id);
+        if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
+        await q('update game.character_appearances set skin = $1 where account_id = $2', [skin, account.id]);
+        return {status:200, character:{...character, skin}};
+      });
+    },
     save(hash, expectedRevision, progress) {
       return db.transaction(async q => {
-        const account = await sessionAccount(hash, q);
+        const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
-        // The account row already exists on the first save, before a character row can be locked.
-        await q('select id from game.accounts where id = $1 for update', [account.id]);
-        if (!(await sessionAccount(hash, q))) return {status:401};
         const row = (await q('select revision from game.characters where account_id = $1', [account.id]))[0];
         const revision = row?.revision ?? 0;
         if (revision !== expectedRevision) return {status:409};
@@ -122,9 +159,12 @@ export function openPostgresAccountStore(db) {
       });
     },
     importAccount:record => db.transaction(async q => {
-      if (await lookup(record.username, q)) return false;
-      const [{id}] = await q('insert into game.accounts (username, salt, password_hash) values ($1,$2,$3) returning id',
-        [record.username, record.salt, record.passwordHash]);
+      const [account] = await q(`insert into game.accounts (username, salt, password_hash) values ($1,$2,$3)
+        on conflict (username) do nothing returning id`, [record.username, record.salt, record.passwordHash]);
+      if (!account) return false;
+      const {id} = account;
+      const character = !record.character?.legacy && restoreCharacterAppearance(record.character);
+      if (character) await insertAppearance(q, id, character);
       if (record.progress) await writeProgress(q, id, record.revision, record.progress);
       return true;
     }),

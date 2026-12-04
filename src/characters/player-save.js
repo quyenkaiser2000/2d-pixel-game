@@ -27,9 +27,10 @@ export function snapshotPlayer(player, location) {
   };
 }
 
-export function restorePlayer(save, legacySkills, {onSpiritRootsAwakened} = {}) {
+export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwakened} = {}) {
   const tier = cultivationTiers.find(tier => tier.id === save?.tier);
   const player = createPlayer(tier, {
+    character,
     savedSkills:save?.skills ?? legacySkills,
     savedSpiritRoots:save?.spiritRoots,
     onSpiritRootsAwakened

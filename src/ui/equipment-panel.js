@@ -2,6 +2,7 @@ import {
   bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentMaterials, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
 import { swordVisuals } from '../characters/sword-visuals.js';
+import { heroinePreview } from '../characters/heroine-previews.js';
 import { showEnhancementLevel } from './enhancement-level.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatNumber } from './hud.js';
@@ -81,9 +82,10 @@ export function showItemImage(image, item) {
   if (image.src !== source) image.src = source;
 }
 
-function renderCharacterWeapon(portrait, sword, grip, weapon) {
-  const pose = swordVisuals[weapon?.visualId];
-  const source = pose ? armedCharacterPreview : characterPreview;
+function renderCharacterWeapon(portrait, sword, grip, player, weapon) {
+  const heroine = heroinePreview(player);
+  const pose = heroine ? undefined : swordVisuals[weapon?.visualId];
+  const source = heroine?.figure ?? (pose ? armedCharacterPreview : characterPreview);
   if (portrait.src !== source) portrait.src = source;
   showItemImage(sword, pose && weapon);
   grip.hidden = !pose;
@@ -365,7 +367,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
     const {player} = hero;
     const {inventory, equipped} = player.equipment;
     const wornId = equipped[selectedSlot];
-    renderCharacterWeapon(characterImage, heldSword, swordGrip, getEquipmentItem(equipped.weapon));
+    renderCharacterWeapon(characterImage, heldSword, swordGrip, player, getEquipmentItem(equipped.weapon));
     panel.querySelector('[data-equipment-realm]').textContent = player.tier.label;
     panel.querySelector('[data-equipment-power]').textContent = formatNumber(calculateCombatPower(player.stats));
     characterName.textContent = player.name;

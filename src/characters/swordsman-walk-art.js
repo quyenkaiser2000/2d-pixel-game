@@ -15,21 +15,24 @@ const views={
 };
 
 export function createWalkArt(ctx,sheet,drawBlade,drawSwordAura) {
+  const density=sheet.naturalWidth/(4*frameWidth);
+  const cellWidth=frameWidth*density, cellHeight=frameHeight*density;
   return function drawWalk(direction,stride,weapon,auraTime) {
     const {row,near,angles,hands}=views[direction];
     const frame=stride>0 ? walkCycle[Math.floor(stride/7)%walkCycle.length] : 0;
     const [handX,handY]=hands[frame];
     const x=handX-feetX, y=handY-feetY;
     const dx=Math.cos(angles[frame]), dy=Math.sin(angles[frame]);
-    const sourceX=frame*frameWidth, sourceY=row*frameHeight;
+    const sourceX=frame*cellWidth, sourceY=row*cellHeight;
     ctx.imageSmoothingEnabled=false;
     if (!near) drawBlade(ctx,x,y,dx,dy,weapon);
-    ctx.drawImage(sheet,sourceX,sourceY,frameWidth,frameHeight,-feetX,-feetY,frameWidth,frameHeight);
+    ctx.drawImage(sheet,sourceX,sourceY,cellWidth,cellHeight,-feetX,-feetY,frameWidth,frameHeight);
     if (near) {
       drawBlade(ctx,x,y,dx,dy,weapon);
       // The hand is repainted over the handle only; the guard and blade stay visible.
       const fistX=Math.round(handX)-2, fistY=Math.round(handY)-2;
-      ctx.drawImage(sheet,sourceX+fistX,sourceY+fistY,4,4,fistX-feetX,fistY-feetY,4,4);
+      ctx.drawImage(sheet,sourceX+fistX*density,sourceY+fistY*density,4*density,4*density,
+        fistX-feetX,fistY-feetY,4,4);
     }
     if (auraTime!==undefined) drawSwordAura(weapon,x,y,x+dx*21,y+dy*21,auraTime);
   };

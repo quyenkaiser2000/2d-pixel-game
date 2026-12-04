@@ -2,6 +2,7 @@ import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
+import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 
 const schema = `
   CREATE TABLE IF NOT EXISTS accounts (
@@ -26,6 +27,12 @@ const schema = `
     map TEXT,
     x REAL,
     y REAL
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS character_appearances (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 24),
+    appearance TEXT NOT NULL CHECK (appearance IN ('male', 'female')),
+    skin TEXT NOT NULL DEFAULT 'default' CHECK (skin = 'default' OR (appearance = 'female' AND skin = 'nguyet-hoa'))
   ) STRICT;
   CREATE TABLE IF NOT EXISTS character_health (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -134,6 +141,9 @@ export async function openAccountStore(file, legacyFile) {
     const deleteSession = db.prepare('DELETE FROM sessions WHERE hash = ?');
     const revisionFor = db.prepare('SELECT revision FROM characters WHERE account_id = ?');
     const characterFor = db.prepare('SELECT * FROM characters WHERE account_id = ?');
+    const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
+    const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance) VALUES (?, ?, ?)');
+    const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
     const healthFor = db.prepare(`SELECT hp, dead_until AS deadUntil, hurt_at AS hurtAt, last_combat_at AS lastCombatAt
       FROM character_health WHERE account_id = ?`);
     const putHealth = db.prepare(`INSERT INTO character_health (account_id, hp, dead_until, hurt_at, last_combat_at)
@@ -196,7 +206,8 @@ export async function openAccountStore(file, legacyFile) {
     function publicAccount({id, username}) {
       return transaction(() => {
         const character = characterFor.get(id);
-        if (!character) return {username, revision:0, progress:null};
+        const appearance = appearanceFor.get(id) ?? (character ? {...startingAppearance, legacy:true} : null);
+        if (!character) return {username, character:appearance, revision:0, progress:null};
         const items = equipmentFor.all(id);
         const skills = skillsFor.all(id);
         const slots = Array(8).fill(null);
@@ -218,7 +229,7 @@ export async function openAccountStore(file, legacyFile) {
           journeys:readQuests(questsFor.all(id)),
           location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
         };
-        return {username, revision:character.revision, progress};
+        return {username, character:appearance, revision:character.revision, progress};
       }, true);
     }
 
@@ -267,6 +278,27 @@ export async function openAccountStore(file, legacyFile) {
         });
       },
       closeSession:hash => deleteSession.run(hash),
+      createCharacter(hash, {name, appearance}) {
+        return transaction(() => {
+          const account = session.get(hash, Date.now());
+          if (!account) return {status:401};
+          const existing = appearanceFor.get(account.id);
+          if (existing?.name === name && existing.appearance === appearance) return {status:200, character:existing};
+          if (existing || revisionFor.get(account.id)) return {status:409};
+          insertAppearance.run(account.id, name, appearance);
+          return {status:201, character:appearanceFor.get(account.id)};
+        });
+      },
+      setCharacterSkin(hash, skin) {
+        return transaction(() => {
+          const account = session.get(hash, Date.now());
+          if (!account) return {status:401};
+          const character = appearanceFor.get(account.id);
+          if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
+          updateSkin.run(skin, account.id);
+          return {status:200, character:{...character, skin}};
+        });
+      },
       save(hash, expectedRevision, progress) {
         return transaction(() => {
           const account = session.get(hash, Date.now());

@@ -76,7 +76,8 @@ export function attachPresence(server, identify, persistence) {
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
-      players.set(ws, {id, account:profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3), map:null, state:null, stateAt:0, budget:40,
+      players.set(ws, {id, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
+        appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
         stats, realm, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false});
       ws.on('message', raw => {
@@ -158,8 +159,8 @@ export function attachPresence(server, identify, persistence) {
     finally { player.spiritHealPending = false; }
 
     const now = Date.now();
-    if (players.get(ws) !== player || map !== player.map || profile?.name !== player.account
-        || !profile.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !canSpiritHeal(player, now)) return;
+    if (players.get(ws) !== player || map !== player.map || (profile?.username ?? profile?.name) !== player.account
+        || !profile?.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !canSpiritHeal(player, now)) return;
     const {fraction, ticks} = spiritHealSkill.effect;
     player.spiritHeal = {ticks, amount:player.stats.maxHp * fraction, next:now + spiritHealIntervalMs};
     healLockFor(player.account).cooldownUntil = now + spiritHealSkill.cooldown * 1000;
@@ -289,6 +290,12 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
+  function updateCharacter(account, {name, appearance, skin}) {
+    for (const player of players.values()) {
+      if (player.account === account) Object.assign(player, {name, appearance, skin});
+    }
+  }
+
   let budgetClock = 0;
   const timer = setInterval(() => {
     if ((budgetClock += tickMs) >= 1000) {
@@ -325,7 +332,8 @@ export function attachPresence(server, identify, persistence) {
       if (!byMap.has(player.map)) byMap.set(player.map, []);
       const {j, jl, ...state} = player.state;
       const age = now - player.stateAt;
-      byMap.get(player.map).push({id:player.id, n:player.name, r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
+      byMap.get(player.map).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
+        r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, meditating:player.health.meditator?.player === player,
         j:age < jumpPoseTimeoutMs ? j : undefined,
         jl:jl ? Math.max(0, jl - age / 1000) : undefined});
@@ -357,5 +365,5 @@ export function attachPresence(server, identify, persistence) {
     }
     return closing;
   }
-  return {updateStats, announceForge, close};
+  return {updateStats, updateCharacter, announceForge, close};
 }

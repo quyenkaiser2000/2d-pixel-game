@@ -32,7 +32,7 @@ export function createMeditationArt(ctx, sheet, reducedEffects) {
     ctx.restore();
   }
 
-  function draw(now, elapsed) {
+  function draw(now, elapsed, drawPose) {
     startedAt ??= now;
     const age = elapsed ?? Math.max(0,now-startedAt);
     const reduced = reducedEffects.matches;
@@ -40,7 +40,8 @@ export function createMeditationArt(ctx, sheet, reducedEffects) {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (!reduced) drawBreath(age,clamp((age-.10)/.42,0,1));
-    ctx.drawImage(sheet,frame*frameWidth,0,frameWidth,frameHeight,-anchorX,-anchorY,frameWidth,frameHeight);
+    if (drawPose) drawPose(frame);
+    else ctx.drawImage(sheet,frame*frameWidth,0,frameWidth,frameHeight,-anchorX,-anchorY,frameWidth,frameHeight);
     ctx.restore();
   }
 

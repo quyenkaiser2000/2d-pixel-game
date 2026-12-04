@@ -61,6 +61,7 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(login.status, 200);
   const {account} = await login.json();
   assert.equal(account.revision, 2);
+  assert.deepEqual(account.character, {name:'Thanh Vân', appearance:'male', skin:'default', legacy:true});
   assert.equal(account.progress.hp, undefined);
   const newToken = login.headers.get('set-cookie').split(';')[0];
   const reopened = await api.identify({headers:{cookie:newToken}});
@@ -84,11 +85,37 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(logout.status, 200);
   assert.equal((await (await call('account', {token:newToken})).json()).account, null);
 
-  const other = await call('register', {method:'POST', body:{...credentials, username:'another_player'}});
-  assert.equal((await other.json()).account.progress, null);
+  const otherCredentials = {...credentials, username:'another_player'};
+  const other = await call('register', {method:'POST', body:otherCredentials});
+  const pending = (await other.json()).account;
+  assert.equal(pending.progress, null);
+  assert.equal(pending.character, null);
   const otherToken = other.headers.get('set-cookie').split(';')[0];
   const otherIdentity = await api.identify({headers:{cookie:otherToken}});
   assert.equal(await api.readHealth(otherIdentity.accountId), null);
+  const setup = {method:'POST', token:otherToken, body:{name:'  Nhiệm   Nguyệt  ', appearance:'female'}};
+  assert.equal((await call('character', {...setup, token:undefined})).status, 401);
+  assert.equal((await call('character', {...setup, body:{...setup.body, name:'<b>x</b>'}})).status, 400);
+  const created = await call('character', setup);
+  assert.equal(created.status, 201);
+  assert.deepEqual((await created.json()).character, {name:'Nhiệm Nguyệt', appearance:'female', skin:'default'});
+  assert.equal((await call('character', setup)).status, 200);
+  assert.equal((await call('character', {...setup, body:{name:'Another Name', appearance:'male'}})).status, 409);
+  assert.equal((await call('character/skin', {method:'PUT', token:otherToken, body:{skin:'unknown'}})).status, 400);
+  assert.equal((await call('character/skin', {method:'PUT', token:otherToken, body:{skin:'nguyet-hoa'}})).status, 200);
+  assert.equal((await call('progress', {method:'PUT', token:otherToken, body})).status, 200);
+
+  api.close();
+  api = await createAccountApi(file);
+  const otherLogin = await call('login', {method:'POST', body:otherCredentials});
+  const otherAccount = (await otherLogin.json()).account;
+  assert.equal(otherAccount.revision, 1);
+  assert.equal(otherAccount.progress.currency.linhThach, 25);
+  assert.deepEqual(otherAccount.character, {name:'Nhiệm Nguyệt', appearance:'female', skin:'nguyet-hoa'});
+  const identity = await api.identify({headers:{cookie:otherLogin.headers.get('set-cookie').split(';')[0]}});
+  assert.equal(identity.username, otherCredentials.username);
+  assert.equal(identity.name, otherAccount.character.name);
+  assert.equal(identity.skin, 'nguyet-hoa');
 });
 
 test('SQLite imports a legacy account only once and preserves the original file', async t => {

@@ -97,17 +97,11 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     }
   });
   logout.addEventListener('click', async () => {
-    closing = true;
     logout.disabled = true;
     try {
-      // Flush again in case progress changed while an earlier save was in flight.
-      if (!await saveNow()) return;
-      await request('logout', 'POST', {});
-      location.reload();
+      await signOut();
     } catch (error) {
       message(error.message);
-    } finally {
-      closing = false;
       logout.disabled = false;
     }
   });
@@ -121,6 +115,20 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     return save();
   };
 
+  async function signOut() {
+    if (closing) return;
+    closing = true;
+    try {
+      // Flush again in case progress changed while an earlier save was in flight.
+      if (!await saveNow()) throw new Error(status.textContent);
+      await request('logout', 'POST', {});
+      location.reload();
+    } catch (error) {
+      closing = false;
+      throw error;
+    }
+  }
+
   function forge(path, details, apply) {
     if (!account || closing || forgeRequest) return null;
     forgeRequest = (async () => {
@@ -132,5 +140,16 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     })().finally(() => { forgeRequest = undefined; });
     return forgeRequest;
   }
-  return {init, saveNow, forge, forging:() => Boolean(forgeRequest)};
+
+  async function saveCharacter(path, method, fields) {
+    const {character} = await request(path, method, fields);
+    account.character = character;
+    return character;
+  }
+
+  return {
+    init, saveNow, signOut, forge, forging:() => Boolean(forgeRequest),
+    createCharacter:fields => saveCharacter('character', 'POST', fields),
+    setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin})
+  };
 }

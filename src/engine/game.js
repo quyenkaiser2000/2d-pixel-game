@@ -75,8 +75,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
-    setTalismanStance(active) { hero.talismanStance = active; },
-    setTalismanAim:combat.setTalismanAim, clearTalismans:combat.clearTalismans,
+    setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
+    setSkillAim:combat.setSkillAim, clearPracticeSkills:combat.clearPracticeSkills,
+    bodyEmpowered:combat.bodyEmpowered,
+    castBody(skill,point) {
+      if (pvp.knockedOut() || !combat.castBody(skill,point)) return false;
+      cancelRun();
+      return true;
+    },
     hasTalismanAnchor:combat.hasTalismanAnchor,
     castTalisman(skill, point) {
       if (pvp.knockedOut() || !combat.castTalisman(skill, point)) return false;

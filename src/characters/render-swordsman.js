@@ -1,3 +1,5 @@
+import {bodyArt,drawBodyFrame} from './body-poses.js';
+import {walkCycleFrame} from './swordsman-walk-art.js';
 import {maleCosmeticSkin} from './appearance.js';
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
@@ -50,7 +52,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawDashGhosts() {
     if (reducedEffects.matches) return;
-    const weapon=hero.talismanStance ? undefined : equippedSwordVisual();
+    const weapon=hero.talismanStance || hero.bodyStance ? undefined : equippedSwordVisual();
     for (const ghost of dashGhosts) {
       if (ghost.age>=ghost.life) continue;
       const alpha=1-ghost.age/ghost.life;
@@ -58,7 +60,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(ghost.x,ghost.y,ghost.z));
       ctx.globalAlpha=alpha*.23;
-      if (hero.talismanStance) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash);
+      if (hero.bodyStance) drawBodyFrame(ctx,atlases.body,ghost.direction,bodyArt.dash);
+      else if (hero.talismanStance) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash);
       else poses().drawDashPose(ghost.direction,.53,weapon);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
@@ -110,7 +113,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawAfterimages() {
-    if (hero.talismanStance || reducedEffects.matches) return;
+    if (hero.bodyStance || hero.talismanStance || reducedEffects.matches) return;
     const weapon=equippedSwordVisual();
     for (const image of afterimages) {
       if (image.age>=image.life) continue;
@@ -176,7 +179,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
-    const height=hero.jumpHeight ?? 0;
+    const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
+    const height=bodyPose?.lift ?? hero.jumpHeight ?? 0;
     ctx.translate(...ground);
     if (height>0) {
       ctx.save();
@@ -187,7 +191,17 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
-    if (hero.talismanStance) drawTalismanHero(now,walkLift);
+    if (hero.bodyStance) {
+      const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
+      const pose=bodyPose?.column ?? (hero.meditating ? bodyArt.meditate : dash.active ? bodyArt.dash :
+        hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));
+      const drawPose=()=>drawBodyFrame(ctx,atlases.body,direction,pose);
+      if (hero.meditating) meditation.draw(now,hero.meditationAge,drawPose);
+      else {
+        ctx.translate(0,-walkLift);
+        drawPose();
+      }
+    } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
     ctx.restore();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');

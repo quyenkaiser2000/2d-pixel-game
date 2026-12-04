@@ -208,7 +208,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
     ctx.save();
     ctx.translate(renderPixel(x+wolf.dx*snap+(spiritRecoil?.x ?? 0)),
-      renderPixel(y+wolf.dy*snap-jump+(spiritRecoil?.y ?? 0)));
+      renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)+(spiritRecoil?.y ?? 0)));
     ctx.scale(wolf.facing,breath*crouch);
     if (recoil>0) ctx.translate(-recoil,0);
     const usedWalk=walking && drawWolfWalk(Math.floor((walkCycle%1)*6));

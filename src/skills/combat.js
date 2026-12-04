@@ -1,3 +1,5 @@
+import {createBodyCombat} from './body-combat.js';
+import {drawBodyAim, drawBodyImpacts} from '../effects/body-combat-fx.js';
 import { createTalismanCombat, returnTalisman } from './talisman.js';
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
@@ -49,6 +51,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   // Kiếm Vực: mục tiêu tính tại chỗ (quái), và báo máy chủ khi thi triển (người chơi do máy chủ tính).
   domainTargets=()=>[],
   talismanMonster=()=>undefined,
+  bodyMonster=()=>undefined,
   talismanLock=()=>undefined,
   announceSwordDomain=()=>undefined,
   // Hộ thể và choáng của người khác (để vẽ), và báo máy chủ khi bật hộ thể.
@@ -131,6 +134,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function requestJump() {
+    if (body.busy()) return false;
     if (!canAct() || hero.hp<=0 || hero.jumpProgress!==undefined || hero.jumpLanding>.04 || dash.active || windingUp() ||
         (fight.index>=0 && (fight.freeze>0 || fight.age<techniques[fight.index].release))) return false;
     meditation.stop();
@@ -191,6 +195,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function requestDash() {
+    if (body.busy()) return;
     if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
     meditation.stop();
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
@@ -379,24 +384,36 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return swordTargetsFor({owner:'local'}).filter(target => !target.key.startsWith('p:'));
   }
 
-  function talismanTargets() {
+  function practiceTargets(monster) {
     const posts = trainingPosts.map((post, index) => ({
       key:`post:${index}`, x:post.x, y:post.y, radius:13,
-      hit:() => strikeTrainingTarget(post, directions[hero.direction], 0)
+      hit:(_multiplier,axis) => strikeTrainingTarget(post, axis ?? directions[hero.direction], 0)
     }));
-    const monster = talismanMonster();
     if (monster) posts.push(monster);
     return posts;
   }
 
-  const talisman = createTalismanCombat(hero, world, talismanTargets, talismanLock, {
-    reducedEffects,
-    onImpact(force) {
-      if (reducedEffects?.matches || (impact.age < impact.life && impact.force >= force)) return;
-      Object.assign(impact, {age:0, life:.27, direction:hero.direction, force});
-    }
-  });
-  let talismanAim, talismanGesture;
+  function practiceImpact(force) {
+    if (reducedEffects?.matches || (impact.age < impact.life && impact.force >= force)) return;
+    Object.assign(impact, {age:0, life:.27, direction:hero.direction, force});
+  }
+  const talisman = createTalismanCombat(hero, world, () => practiceTargets(talismanMonster()), talismanLock,
+    {reducedEffects, onImpact:practiceImpact});
+  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus});
+  let skillAim, talismanGesture;
+  function castBody(skill, point) {
+    if (!hero.bodyStance || !canAct() || hero.hp<=0 || dash.active || fight.index>=0 ||
+        hero.jumpProgress!==undefined || windingUp() || !body.cast(skill,point)) return false;
+    stopSliding();
+    hero.stride=0;
+    hero.dashRecovery=0;
+    dash.requested=0;
+    meditation.markCombat();
+    qiDelay=qiRecoveryDelay;
+    spiritNotice=.85;
+    showStatus(skill.name);
+    return true;
+  }
   function castTalisman(skill, point) {
     const {x,y} = hero;
     if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 ||
@@ -886,6 +903,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function advanceAmbient(dt) {
     if (!(dt>0)) return;
     talisman.update(dt, hero.hp > 0);
+    if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt,false);
     recoverStamina(dt);
     meditation.update(dt);
@@ -896,6 +914,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function toggleMeditation() {
+    if (body.busy()) return false;
     if (hero.meditating) return meditation.stop();
     if (!canAct() || hero.hp<=0 || dash.active || fight.index>=0 || hero.jumpProgress!==undefined || windingUp()) return false;
     if (directedInput()) {
@@ -910,6 +929,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function update(dt) {
     if (hero.meditating && directedInput()) meditation.stop();
     talisman.update(dt, hero.hp > 0);
+    if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt);
     updateHeavenSwords(dt);
     updateMoonSwords(dt);
@@ -926,6 +946,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     tickTrainingTargets(trainingPosts, dt);
     if (!canAct() && hero.jumpProgress!==undefined) resetJump();
     hero.dashRecovery=Math.max(0,(hero.dashRecovery ?? 0)-dt/dashRecoveryDuration);
+    if (body.busy()) return;
     const dashing=updateDash(dt);
     if (hero.jumpProgress!==undefined) {
       updateJump(dt,dashing);
@@ -1009,15 +1030,20 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
-    castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
+    castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
-    setTalismanAim(getAim) { talismanAim = getAim; },
+    castBody, bodyPose:body.pose, bodyEmpowered:body.empowered,
+    setSkillAim(getAim) { skillAim = getAim; },
     talismanCastingDirection() {
       if (talismanGesture?.until > clock()) return talismanGesture.direction;
     },
-    clearTalismans() { talismanAim = talismanGesture = undefined; talisman.clear(); },
+    clearPracticeSkills() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); },
     drawSpiritEffects(ctx, project, layer) {
-      talisman.draw(ctx, project, layer, layer === 'back' ? talismanAim?.(ctx) : undefined);
+      const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
+      if (hero.bodyStance) {
+        if (aim) drawBodyAim(ctx,project,hero,world,aim);
+        drawBodyImpacts(ctx,project,body.hits,layer,reducedEffects?.matches);
+      } else talisman.draw(ctx,project,layer,aim);
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
       const now = clock();
@@ -1056,6 +1082,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { talismanGesture = undefined; talisman.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
+    clearSpiritEffects() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

@@ -55,7 +55,7 @@ function damageRow(stage, damage) {
   return row;
 }
 
-export function bindSkillsPanel(panel, {assignSkill, learnSkill, talismanActive, setTalismanActive}) {
+export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, setPracticePath}) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
     <div class="skills-layout">
@@ -115,7 +115,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, talismanActive,
     </div>
   `;
 
-  const showTalisman = bindTalismanPanel(panel, {talismanActive, setTalismanActive});
+  const showTalisman = bindTalismanPanel(panel, {practicePath, setPracticePath});
   const find = selector => panel.querySelector(selector);
   const list = find('.skills-list');
   const details = find('[data-skills-detail]');
@@ -354,7 +354,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, talismanActive,
 
   return function showSkills(hero) {
     player = hero.player;
-    showTalisman();
+    showTalisman(hero);
     assigning = false;
     setText(status, '');
     render();

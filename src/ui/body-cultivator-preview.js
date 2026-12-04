@@ -1,14 +1,11 @@
+import {bodyAtlas, drawBodyFrame} from '../characters/body-poses.js';
 import { directions } from '../characters/directions.js';
+import { bodySkills } from '../skills/body-combat.js';
 import { walkCycleFrame } from '../characters/swordsman-walk-art.js';
 import { loadAtlases } from '../engine/assets.js';
 
-const files = {body:new URL('../../assets/characters/the-tu.webp', import.meta.url).href};
-const width = 144;
-const height = 162;
-const baseline = 144;
-const views = {2:0, 3:1, 1:2, 4:3, '-2':4, '-3':3, '-1':2, '-4':1};
+const files = {body:bodyAtlas};
 const headings = [2, 3, 1, 4, -2, -3, -1, -4];
-const mirrored = new Set([-3, -1, -4]);
 
 // A keyframe is [time in ms, sprite column, forward offset, elevation].
 const sequences = {
@@ -29,10 +26,10 @@ const moves = [
 ];
 
 const forms = [
-  ['combo', 'Phá Sơn Quyền', 'Đấm thẳng, thúc chỏ rồi đánh chưởng.'],
-  ['rush', 'Tấn Bộ Chấn Quyền', 'Lao tới, hạ trọng tâm rồi tung một cú đấm thẳng.'],
-  ['guard', 'Kim Cương Thể', 'Hạ gối và khép hai cẳng tay trước ngực để đỡ đòn.'],
-  ['slam', 'Trấn Nhạc', 'Bật lên rồi tiếp đất trong thế thấp, một quyền giáng sát mặt đất.']
+  ['combo', 'Phá Sơn Quyền', 'Bấm liên tiếp để nối đấm, chỏ và chưởng. Cú cuối đẩy nhẹ mục tiêu.'],
+  ['rush', 'Tấn Bộ Chấn Quyền', 'Chọn hướng để lao tới. Cú đấm dừng ở mục tiêu đầu tiên và làm choáng 0,4 giây.'],
+  ['guard', 'Kim Cương Thể', 'Đỡ trong 0,45 giây. Đỡ thành công giảm sát thương và cường hóa một lần Quyền hoặc Trấn Nhạc.'],
+  ['slam', 'Trấn Nhạc', 'Chọn điểm đáp để giáng quyền. Bản cường hóa hất tung mục tiêu ở tâm 0,6 giây và đẩy nhẹ ở rìa.']
 ];
 
 function sample(motion, elapsed) {
@@ -63,7 +60,7 @@ export function createBodyCultivatorPreview() {
     </div>
     <div class="body-cultivator-controls">
       <h3 id="body-cultivator-title">Thể Tu</h3>
-      <p class="body-cultivator-subtitle">Bản xem nhân vật nam · Quyền cước tay không</p>
+      <p class="body-cultivator-subtitle">Quyền cước tay không · Dùng thử với cọc tập và Tuyết Lang</p>
       <div class="body-cultivator-moves" role="group" aria-label="Di chuyển">
         ${moves.map(([id, label]) => `<button type="button" data-body-motion="${id}">${label}</button>`).join('')}
       </div>
@@ -71,6 +68,7 @@ export function createBodyCultivatorPreview() {
         ${forms.map(([id, label]) => `<button type="button" data-body-motion="${id}">${label}</button>`).join('')}
       </div>
       <p class="body-cultivator-caption" data-body-caption aria-live="polite"></p>
+      <button class="body-practice-toggle" type="button" data-body-toggle></button>
     </div>
   `;
   const canvas = section.querySelector('canvas');
@@ -80,6 +78,10 @@ export function createBodyCultivatorPreview() {
   const caption = section.querySelector('[data-body-caption]');
   const buttons = [...section.querySelectorAll('[data-body-motion]')];
   const motions = new Map([...moves, ...forms].map(([id, , text]) => [id, text]));
+  for (const [index,[id]] of forms.entries()) {
+    const {qiCost,cooldown}=bodySkills[index];
+    if (qiCost) motions.set(id,`${motions.get(id)} · ${qiCost} Chân khí · Hồi ${cooldown}s`);
+  }
   let motion = 'idle', started = 0, frame = 0, atlas;
   let active = false;
 
@@ -97,10 +99,8 @@ export function createBodyCultivatorPreview() {
     ctx.ellipse(originX,originY+3,29-lift*.18,7-lift*.09,0,0,Math.PI*2);
     ctx.fill();
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
     ctx.translate(originX, Math.round(originY-lift));
-    if (mirrored.has(heading)) ctx.scale(-1,1);
-    ctx.drawImage(atlas,sprite*width,views[heading]*height,width,height,-width,-baseline*2,width*2,height*2);
+    drawBodyFrame(ctx,atlas,heading,sprite,2);
     ctx.restore();
     if (animating) frame = requestAnimationFrame(draw);
   }
@@ -140,5 +140,12 @@ export function createBodyCultivatorPreview() {
     });
   }
 
-  return {section, setActive};
+  const toggle=section.querySelector('[data-body-toggle]');
+  function setPractice(active, eligible, onSwitch) {
+    toggle.disabled=!eligible;
+    toggle.textContent=!eligible ? 'Bản thử dành cho nhân vật nam' : active ? 'Quay về bộ Kiếm Tu' : 'Dùng thử bộ Thể Tu';
+    toggle.onclick=onSwitch;
+  }
+
+  return {section, setActive, setPractice};
 }

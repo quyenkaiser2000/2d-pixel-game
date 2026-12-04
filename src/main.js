@@ -1,3 +1,5 @@
+import { bodyBook, bodySkills } from './skills/body-combat.js';
+import { directions } from './characters/directions.js';
 import { respawnPoint } from './net/pvp-rules.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
@@ -26,7 +28,7 @@ import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
-import { groundPoint, validGroundAim } from './skills/ground-aim.js';
+import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
@@ -68,21 +70,22 @@ const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
 const aimHint = document.querySelector('#skill-aim-hint');
-let usingTalismans = false;
+let practicePath = 'sword';
+const practiceBooks = {talisman:talismanBook,body:bodyBook};
 let aimedSkill;
 let mousePoint;
 
 function showSkillHotbar(hero) {
-  renderSkillHotbar(hero, usingTalismans ? talismanBook : hero.player.skillBook, {
+  renderSkillHotbar(hero, practiceBooks[practicePath] ?? hero.player.skillBook, {
     returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
-    aimedSkill
+    aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
   });
 }
 
 function clearSkillAim() {
   if (!aimedSkill) return false;
   aimedSkill = undefined;
-  game?.setTalismanAim?.();
+  game?.setSkillAim?.();
   aimHint.hidden = true;
   view.removeAttribute('data-aiming');
   if (liveHero) showSkillHotbar(liveHero);
@@ -94,8 +97,10 @@ function beginSkillAim(skill) {
   setText(aimHint.querySelector('strong'), skill.name);
   aimHint.hidden = false;
   view.setAttribute('data-aiming', '');
-  const fallback = {x:liveHero.x, y:liveHero.y};
-  game.setTalismanAim(renderCtx => {
+  const axis=directions[liveHero.direction] ?? directions[2];
+  const offset=skill.aim==='direction' ? 32 : 0;
+  const fallback = {x:liveHero.x+axis.x*offset, y:liveHero.y+axis.y*offset};
+  game.setSkillAim(renderCtx => {
     if (!aimedSkill || liveHero.hp <= 0) return undefined;
     const point = mousePoint && renderCtx.getTransform().inverse().transformPoint(mousePoint);
     return {skill:aimedSkill, center:point ? groundPoint(game.world, point) : fallback};
@@ -103,18 +108,22 @@ function beginSkillAim(skill) {
   showSkillHotbar(liveHero);
 }
 
-function castTalismanSlot(slot) {
-  const skill = talismanBook.skillAt(slot);
+function castPracticeSkill(skill,point) {
+  return practicePath==='body' ? game.castBody(skill,point) : game.castTalisman(skill,point);
+}
+
+function castPracticeSlot(slot) {
+  const skill = practiceBooks[practicePath].skillAt(slot);
   if (!skill) return;
   if (aimedSkill === skill) {
     clearSkillAim();
     return;
   }
   clearSkillAim();
-  const active = slot === 4 && game.hasTalismanAnchor() ? returnTalisman : skill;
+  const active = practicePath==='talisman' && slot === 4 && game.hasTalismanAnchor() ? returnTalisman : skill;
   if (!skillCasting.canCast(liveHero, active)) return;
-  if (active.aim === 'ground') beginSkillAim(active);
-  else skillCasting.castSkill(liveHero, active, current => game.castTalisman(current));
+  if (active.aim !== 'instant') beginSkillAim(active);
+  else skillCasting.castSkill(liveHero, active, castPracticeSkill);
 }
 
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview);
@@ -178,14 +187,16 @@ function applyForgeSave({equipment, currency, result}) {
 }
 
 const showFeature = bindFeatureDialog(featureDialog, {
-  talismanActive:() => usingTalismans,
-  setTalismanActive(active) {
-    if (!game || pendingMap || !liveHero) return;
+  practicePath:() => practicePath,
+  setPracticePath(path) {
+    if (!game || pendingMap || !liveHero || (path==='body' && liveHero.player.appearance!=='male')) return;
     clearSkillAim();
-    game.clearTalismans();
-    usingTalismans = active;
-    game.setTalismanStance(active);
-    view.closest('.game-shell').toggleAttribute('data-talisman-mode', active);
+    game.clearPracticeSkills();
+    practicePath = path;
+    game.setPracticePath(path);
+    const shell = view.closest('.game-shell');
+    shell.toggleAttribute('data-talisman-mode', path==='talisman');
+    shell.toggleAttribute('data-body-mode', path==='body');
     showSkillHotbar(liveHero);
     featureDialog.close();
   },
@@ -360,7 +371,7 @@ function showHero(hero, combatPower, noticeOptions) {
   liveCombatPower = combatPower;
   setText(heroName, name);
   showCharacterPortrait(hero.player);
-  setText(heroPath, usingTalismans ? 'Phù tu' : cultivationPath);
+  setText(heroPath, ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
   setText(heroRealm, tier.label);
   setText(heroPower, formatNumber(combatPower));
   showHeroHealth(hero.hp, stats.maxHp);
@@ -442,7 +453,7 @@ const input = createInput(hud, {
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    if (usingTalismans) return castTalismanSlot(slot);
+    if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     skillCasting.cast(liveHero, slot, skill => {
       if (skill.action === 'guardian-sword') return game.castGuardianSword();
       if (skill.action === 'heaven-sword') return game.castHeavenSword();
@@ -650,8 +661,8 @@ view.addEventListener('pointerdown', async event => {
   if (aimedSkill && event.button === 0) {
     event.preventDefault();
     const center = point && groundPoint(game.world, point);
-    if (!validGroundAim(aimedSkill, liveHero, center, game.world)) return;
-    const accepted = skillCasting.castSkill(liveHero, aimedSkill, skill => game.castTalisman(skill, center));
+    if (!center) return;
+    const accepted = skillCasting.castSkill(liveHero, aimedSkill, skill => castPracticeSkill(skill, center));
     if (accepted) clearSkillAim();
     return;
   }
@@ -761,7 +772,7 @@ async function showMap(id) {
     try {
       showTarget(null);
       if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
-      nextGame.setTalismanStance(usingTalismans);
+      nextGame.setPracticePath(practicePath);
       nextGame.start();
       minimap.setWorld(nextGame.world);
       if (liveHero) minimap.draw(liveHero, false);

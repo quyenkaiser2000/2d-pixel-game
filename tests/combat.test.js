@@ -6,6 +6,7 @@ import { cultivationTiers, foundationTier } from '../src/characters/cultivation-
 import { createSwordsman } from '../src/characters/swordsman.js';
 import { applyEquipment, applyPlayerTier, createPlayer } from '../src/characters/player.js';
 import { createSnowWolf } from '../src/npcs/snow-wolf.js';
+import { bodyBook } from '../src/skills/body-combat.js';
 import { createCombat } from '../src/skills/combat.js';
 import { createSkillCasting } from '../src/skills/skill-casting.js';
 import { advanceHeavenSword, getHeavenSwordProfile } from '../src/skills/heaven-sword.js';
@@ -42,6 +43,7 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
   const combat = createCombat(character, world, input, effects, hud, {
     canAct: () => hero.hp > 0,
     targetDirection: () => enemy.targetDirection(),
+    bodyMonster: () => enemy.bodyTarget(),
     hitEnemy: (technique, axis) => enemy.hitWolf(technique, axis),
     hitSpiritSkill: (cast, start, end) => enemy.hitSpiritSkill(cast, start, end),
     flyingSwordTargets: () => {
@@ -697,4 +699,26 @@ test('Lần triệu hồi kế tiếp dùng số kiếm của đại cảnh gi�
   assert.ok(combat.castGuardianSword());
   advanceFrames(34);
   assert.equal(post.hitCount,3);
+});
+
+
+test('Kim Cương Thể chuyển sát thương quái thành cường hóa, Trấn Nhạc nhấc Tuyết Lang khỏi đất', () => {
+  const {combat,hero,enemy,advanceFrames}=prepareCombat([360,292],undefined,undefined,{mapWidth:900,mapHeight:600});
+  hero.bodyStance=true;
+  enemy.wolf.x=386;
+  enemy.wolf.y=292;
+  assert.equal(combat.castBody(bodyBook.skillAt(3)),true);
+  assert.equal(combat.absorbMonsterDamage(20),7);
+  assert.equal(combat.bodyEmpowered(),true);
+  advanceFrames(10);
+  const hp=enemy.wolf.hp;
+  assert.equal(combat.castBody(bodyBook.skillAt(4),{x:380,y:292}),true);
+  advanceFrames(10);
+  enemy.updateWolf(.125,false,hero.x,hero.y);
+  assert.ok(enemy.wolf.hp<hp);
+  assert.ok(enemy.wolf.bodyLift>10);
+  assert.equal(enemy.wolf.moving,false);
+  assert.equal(combat.bodyEmpowered(),false);
+  enemy.updateWolf(.55,false,hero.x,hero.y);
+  assert.equal(enemy.wolf.bodyLift,0);
 });

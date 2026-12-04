@@ -1,7 +1,7 @@
 import { talismanSkills } from '../skills/talisman.js';
 import { createBodyCultivatorPreview } from './body-cultivator-preview.js';
 
-export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
+export function bindTalismanPanel(panel, {practicePath, setPracticePath}) {
   const switcher = document.createElement('nav');
   switcher.className = 'skill-paths';
   switcher.setAttribute('aria-label', 'Bộ kỹ năng');
@@ -49,7 +49,7 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
   const fields = Object.fromEntries(['art', 'name', 'control', 'description', 'qi', 'cooldown'].map(key =>
     [key, talisman.querySelector(`[data-talisman-${key}]`)]));
   let selected = 0;
-  let path = 'sword';
+  let path = 'sword', player;
   const number = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:2});
 
   function render() {
@@ -57,6 +57,8 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
     sword.hidden = path !== 'sword';
     talisman.hidden = path !== 'talisman';
     body.setActive(path === 'body');
+    if (path === 'body') body.setPractice(practicePath()==='body',player?.appearance==='male',
+      () => setPracticePath(practicePath()==='body'?'sword':'body'));
     if (talisman.hidden) return;
     const skill = talismanSkills[selected];
     fields.art.dataset.skillIcon = skill.icon;
@@ -65,7 +67,7 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
     fields.description.textContent = skill.description;
     fields.qi.textContent = number.format(skill.qiCost);
     fields.cooldown.textContent = `${number.format(skill.cooldown)} giây`;
-    toggle.textContent = talismanActive() ? 'Quay về bộ Kiếm Tu' : 'Dùng thử bộ Phù Tu';
+    toggle.textContent = practicePath()==='talisman' ? 'Quay về bộ Kiếm Tu' : 'Dùng thử bộ Phù Tu';
     for (const [index, button] of slots.entries()) button.setAttribute('aria-pressed', String(index === selected));
   }
 
@@ -77,10 +79,11 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
     selected = index;
     render();
   });
-  toggle.addEventListener('click', () => setTalismanActive(!talismanActive()));
+  toggle.addEventListener('click', () => setPracticePath(practicePath()==='talisman'?'sword':'talisman'));
 
-  return () => {
-    path = talismanActive() ? 'talisman' : 'sword';
+  return hero => {
+    player=hero.player;
+    path=practicePath();
     render();
   };
 }

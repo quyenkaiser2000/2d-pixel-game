@@ -29,7 +29,7 @@ export function bindSkillHotbar(bar, remaining) {
   }));
   const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:1});
 
-  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill} = {}) {
+  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = []} = {}) {
     const {player} = hero;
     for (const binding of slots) {
       const {cell, slot, emptyKey, comboButton} = binding;
@@ -47,6 +47,7 @@ export function bindSkillHotbar(bar, remaining) {
       const {button, timer} = binding.controls;
       button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
       button.toggleAttribute('data-skill-return', skill === returnSkill);
+      button.toggleAttribute('data-skill-powered', powered.includes(skill));
       const time = remaining(player, skill.id);
       const cooling = time > 0 && skill !== returnSkill;
       const lowQi = skill !== returnSkill && hero.qi < (skill.qiCost ?? 0);

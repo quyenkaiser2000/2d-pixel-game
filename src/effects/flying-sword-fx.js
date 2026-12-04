@@ -6,33 +6,23 @@
    Nhịp chiêu: kiếm luân 20 thanh kết sau lưng và quay nhanh dần -> từng thanh rời vòng, vút lên rồi cắm chúi xuống
    điểm đã chốt (có vòng báo đỏ trên đất) -> rừng kiếm cắm trên đất -> kiếm trận nổ: cột sáng vàng, sóng xung kích,
    vết nứt, kiếm cắm vỡ tung. */
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, hex, ramp, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, ramp, seg} from './pixel-fx/painter.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
+import {drawSwordSprite} from './sword-sprite.js';
 
 export const JADE = ramp(['#06161c', '#0b2f36', '#105552', '#17806f', '#2fb08f', '#74dcb6', '#c8fff0', '#ffffff']);
 export const GOLD = ramp(['#2a1206', '#5a2a0c', '#9a5414', '#d88c24', '#f6c24a', '#ffe9a0', '#fffbe6']);
 export const DUST = ramp(['#2c3440', '#56606c', '#8c96a0', '#c4ccd2']);
 export const WARN = ramp(['#4a0c10', '#a01c1c', '#ff4a3a', '#ffb09a']);
-const HILT = hex('#3a2a2a');
 const impactLife = .36, explosionLife = 1.15, maxSide = 640;
 
 // ---------- mảnh hình dùng lại
 
-// Một thanh kiếm nằm dọc trục x (mũi về +x), gốc ở giữa lưỡi; k phóng to cả thanh.
+// Một thanh kiếm tại gốc và hướng đang đặt trên bộ vẽ (p.place), vẽ bằng sprite pixel art (sword-sprite.js).
+// k là cỡ so với hình kiếm cũ (1 ≈ 28 điểm ảnh), tipCut bỏ phần mũi cho kiếm cắm xuống đất, ghost là tàn ảnh.
 export function sword(p, {glow = 1, a = 1, ghost = false, k = 1.3, tipCut = 0} = {}) {
-  const tip = 13.5 * k - tipCut, shoulder = Math.min(9 * k, tip);
-  if (glow > 0) {
-    p.glowLine(-8 * k, 0, tip, 0, 6, JADE[5], .4 * glow);
-    p.glow(tip, 0, 6, JADE[6], .45 * glow);
-  }
-  p.poly([[-6 * k, -1.8 * k], [shoulder, -1.8 * k], [tip, 0], [shoulder, 1.8 * k], [-6 * k, 1.8 * k]],
-    (x, y) => (y < -.4 * k ? JADE[6] : y > .8 * k ? JADE[3] : ghost ? JADE[5] : JADE[4]), a);
-  p.line(-5 * k, 0, tip - 2, 0, WHITE, a);
-  if (ghost) return;
-  p.poly([[-8.2 * k, -4 * k], [-6 * k, -4 * k], [-6 * k, 4 * k], [-8.2 * k, 4 * k]], (x, y) => (y < 0 ? GOLD[5] : GOLD[3]), a);
-  p.beam(-13 * k, 0, -8.6 * k, 0, 2.4 * k, HILT, a);
-  p.circle(-14 * k, 0, 1.3 * k, GOLD[4], a);
-  p.light(-14 * k, 0, GOLD[5], .6 * glow);
+  const angle = Math.atan2(p.sn, p.cs * p.fx);
+  drawSwordSprite(p, p.tx, p.ty, angle, {scale:k * .6, a, ghost:ghost ? JADE[6] : 0, tipCut:tipCut / (k * .6), glow});
 }
 
 // Ngôi sao gai nhọn: cols là [viền, thân, trong, lõi] (theo crit-hit của pixelfx).

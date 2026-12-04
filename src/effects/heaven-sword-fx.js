@@ -1,11 +1,12 @@
 import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, hex, seg} from './pixel-fx/painter.js';
-import {DUST, GOLD, JADE, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
+import {DUST, GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
+import {drawFallenStarSword} from './fallen-star-sword-art.js';
 
 const flatProjection = (x,y,z=0) => [x,y-z];
 const EARTH = ['#211a24','#45303a','#725248','#bd8a62'].map(hex);
-const STEEL = ['#0a2028','#1b3b43','#315259','#52706f','#73958d','#a8c4b6','#e4eee2'].map(hex);
-const BRONZE = ['#382820','#65482f','#93734b','#bd9f69','#efdaa1'].map(hex);
 const STRIKE_COLORS = [GOLD[3], GOLD[4], GOLD[6], WHITE];
+const ASH = hex('#52646a'), SILVER = hex('#d5ddd6'), EMBER = hex('#cb7950');
+const SPIRIT = [hex('#548c89'), hex('#9ad9cc'), hex('#e0fff1')];
 
 function point(cast, project, x=0, y=0, z=0) {
   return project(cast.x+x,cast.y+y,z);
@@ -99,15 +100,15 @@ function drawSkySeal(p, cast, project, reduced) {
   if (fade<=0) return;
   const [x,y] = point(cast,project,0,0,height*.63);
   const r = (12+22*ease.outCubic(seg(cast.age,fallAt*.46,fallAt+.15)))*scale;
-  p.ellipseRing(x,y,r,r*.29,2.5*scale,JADE[5],fade);
-  p.ellipseRing(x,y,r*.67,r*.20,1.4*scale,GOLD[4],fade*.83);
+  p.ellipseRing(x,y,r,r*.29,1.9*scale,ASH,fade);
+  p.ellipseRing(x,y,r*.67,r*.20,1.4*scale,GOLD[3],fade*.83);
   for (let i=0;i<8;i++) {
     const a = i*TAU/8+cast.age*1.9, dx = Math.cos(a), dy = Math.sin(a)*.29;
-    p.line(x+dx*r*.83,y+dy*r*.83,x+dx*r*1.08,y+dy*r*1.08,GOLD[5],fade*.82);
+    p.line(x+dx*r*.83,y+dy*r*.83,x+dx*r*1.08,y+dy*r*1.08,i%2 ? SILVER : GOLD[5],fade*.82);
   }
   if (!reduced) {
-    p.glow(x,y,r,JADE[5],.45*fade*intensity);
-    p.glowLine(x,y-12*scale,x,y+21*scale,10*scale,JADE[6],.37*fade);
+    p.glow(x,y,r,GOLD[4],.27*fade*intensity);
+    p.glowLine(x,y-12*scale,x,y+21*scale,8*scale,GOLD[6],.28*fade);
   }
 }
 
@@ -116,56 +117,58 @@ function altitude(age, profile) {
   return profile.height*(1-fall**1.88);
 }
 
-// Lưỡi thẳng, thon như phi kiếm, với các mặt vát riêng ở kích thước đại kiếm.
-// Gốc ở mũi: ánh phản chiếu chạy trên mặt vát, không phủ kín thân kiếm.
-function drawGreatSword(p, x, y, scale, alpha, reflection, strength, wobble=0) {
-  p.place(x,y,false,wobble);
-  const form = (vertices,color) => p.poly(vertices.map(([u,v])=>[u*scale,v*scale]),color,alpha);
-  const line = (ax,ay,bx,by,color,opacity=1) => p.line(ax*scale,ay*scale,bx*scale,by*scale,color,alpha*opacity);
-
-  form([[0,0],[-6,-13],[-9,-31],[-11,-91],[-9,-99],[9,-99],[11,-91],[9,-31],[6,-13]],STEEL[0]);
-  form([[0,-2],[-8,-32],[-10,-91],[-8,-97],[0,-98]],STEEL[4]);
-  form([[0,-2],[0,-98],[8,-97],[10,-91],[8,-32]],STEEL[2]);
-  form([[0,-3],[-4,-32],[-5,-91],[-4,-97],[0,-98]],STEEL[5]);
-  form([[0,-3],[5,-31],[6,-91],[4,-97],[0,-98]],STEEL[3]);
-  form([[.9,-34],[1.2,-91],[3.6,-90],[2.8,-49]],STEEL[1]);
-  line(3.7,-89,2.8,-52,STEEL[4],.82);
-  line(-9,-88,-7.6,-33,STEEL[5]);
-  line(-7.6,-33,0,-2,STEEL[6],.88);
-  line(9,-89,7.6,-33,STEEL[3]);
-  line(7.6,-33,0,-2,STEEL[4]);
-  line(0,-92,0,-13,STEEL[6],.79);
-
-  form([[-3.9,-102],[-4.5,-121],[-3,-125],[3,-125],[4.5,-121],[3.9,-102]],STEEL[0]);
-  form([[-2.9,-103],[-3.4,-122],[2.7,-123],[2.9,-103]],hex('#2a3032'));
-  for (let i=0;i<5;i++) line(-3.2,-107-i*3.1,2.8,-109-i*3.1,STEEL[3],.72);
-  form([[-5,-124],[-3.5,-130],[2.5,-131],[5,-127],[3,-123],[-3,-123]],BRONZE[1]);
-  line(-3,-129,2,-130,BRONZE[4],.9);
-  form([[-15,-103],[-13,-107],[-7,-104],[7,-104],[13,-107],[15,-103],[11,-98],[-11,-98]],BRONZE[0]);
-  form([[-13,-103],[-12,-106],[-6,-103],[6,-103],[12,-106],[13,-103],[9,-100],[-9,-100]],BRONZE[2]);
-  line(-12,-105,-6,-102,BRONZE[4]);
-  line(-6,-102,6,-102,BRONZE[3]);
-  line(6,-102,12,-105,BRONZE[4],.81);
-  form([[-3,-102],[0,-105],[3,-102],[0,-98]],BRONZE[4]);
-
-  // Một vệt phản quang ngắn trượt xuống cạnh kiếm khi lao, rồi dịu dần khi đã cắm.
-  const start = Math.max(-92,reflection-15), end = Math.min(-7,reflection+15);
-  if (end > start && strength > 0) {
-    const shine = t=>Math.max(0,1-Math.abs(start+(end-start)*t-reflection)/16)*strength;
-    const edgeX = at=>at<-32 ? -8.1 : at*.23;
-    p.line(edgeX(start)*scale,start*scale,edgeX(end)*scale,end*scale,WHITE,t=>alpha*shine(t));
-    p.glowLine(edgeX(start)*scale,start*scale,edgeX(end)*scale,end*scale,3.8*scale,JADE[6],alpha*shine(.5)*.28);
+// Lấy vị trí lưỡi tại lúc hạt tách ra để hạt còn lơ lửng khi kiếm tiếp tục rơi.
+const fallingMoteLife = .26;
+function drawSwordMotes(p, cast, project, reduced) {
+  const {age,profile,seed} = cast;
+  const {fallAt,impactAt,scale} = profile;
+  const duration = age-fallAt;
+  if (duration<=0) return;
+  const [x,y] = point(cast,project);
+  const landed = age-impactAt;
+  const birthFade = 1-seg(landed,.29,.77);
+  const strikeLift = Math.exp(-Math.max(landed,0)/.20);
+  const rate = reduced ? 2 : 1;
+  for (const tip of [true,false]) {
+    const interval = rate*(tip ? .032 : .023);
+    const last = Math.floor(duration/interval);
+    const first = Math.max(0,Math.ceil((duration-.54)/interval));
+    for (let i=first;i<=last;i++) {
+      const born = fallAt+i*interval;
+      const rng = new Rng(seed+Math.imul(i+1,7919)+(tip ? 155 : 643));
+      const inAir = born<impactAt;
+      const life = inAir ? rng.range(.14,fallingMoteLife) : rng.range(.26,.54);
+      const t = (age-born)/life;
+      if (t>=1) continue;
+      const sourceY = inAir ? y-altitude(born,profile) : y;
+      const side = i%2===0 ? 1 : -1;
+      const rise = rng.range(tip ? 28 : 19,tip ? 59 : 42)*t;
+      const drift = (tip ? 1.6 : rng.range(6,10)) + rng.range(9,26)*t;
+      const px = x+side*(drift+3*Math.sin(t*Math.PI))*scale;
+      const py = sourceY-(rise+(tip ? 0 : rng.range(24,94)))*scale;
+      const fade = seg(t,0,.085)*(1-t)**.85;
+      const heat = inAir ? .75+.25*seg(born,fallAt,impactAt) : .86+.14*strikeLift;
+      const alpha = fade*heat*birthFade;
+      const color = tip ? GOLD[5] : SPIRIT[1];
+      const core = t<.72 ? (tip ? GOLD[6] : SPIRIT[2]) : color;
+      if (!reduced) p.glow(px,py,(tip ? 5.5 : 4.9)*scale,color,alpha*.93);
+      p.line(px-side*scale,py+2.1*scale,px,py,tip ? EMBER : SPIRIT[0],alpha*.91);
+      p.dot(px,py,core,alpha);
+      if (i%2===0 && !reduced) {
+        p.dot(px,py-scale,core,alpha*.86);
+        if (t<.38) p.dot(px+side*scale,py-scale,WHITE,alpha*.91);
+      }
+    }
   }
-  p.place(0,0);
 }
 
-// Vệt ngọc bám mũi, tách ra ngoài mặt thép rồi thuôn dần như đuôi phi kiếm.
+// Vệt bụi tro và tàn lửa kéo ngược dọc đường rơi, tách khỏi mặt thép.
 const wakeCurve = [[0,0],[.06,4],[.16,9],[.31,12.5],[.54,14],[.78,12],[1,7]];
 const wakeFadeTime = .09;
 
-function drawJadeWake(p, x, y, scale, speed, alpha, reduced, settle=0) {
+function drawMeteorWake(p, x, y, scale, speed, alpha, reduced, settle=0) {
   const length = (88+101*speed)*scale*(1-.57*settle);
-  const width = (2.3+2.1*speed)*scale;
+  const width = (2+1.6*speed)*scale;
   for (const side of reduced ? [-1] : [-1,1]) {
     const stretch = side<0 ? 1 : .79;
     const strength = alpha*(side<0 ? 1 : .56);
@@ -174,17 +177,12 @@ function drawJadeWake(p, x, y, scale, speed, alpha, reduced, settle=0) {
       const fromX = x+side*offset*scale, fromY = y-u*length*stretch;
       const toX = x+side*nextOffset*scale, toY = y-v*length*stretch;
       const opacity = t=>strength*(1-u-(v-u)*t)**1.65;
+      if (!reduced) p.beam(fromX,fromY,toX,toY,(9-6*u)*scale*stretch,ASH,t=>.25*opacity(t));
       p.beam(fromX,fromY,toX,toY,width*(1-.8*u)*stretch,
-        (t,edge)=>edge<.38 && u<.16 ? WHITE : u<.54 ? JADE[6] : JADE[5],opacity);
-      if (!reduced && u<.54) p.glowLine(fromX,fromY,toX,toY,4.8*scale,JADE[5],opacity(.5)*.34);
+        (t,edge)=>edge<.38 && u<.16 ? GOLD[6] : u<.54 ? EMBER : ASH,opacity);
+      if (!reduced && u<.54) p.glowLine(fromX,fromY,toX,toY,4.8*scale,GOLD[4],opacity(.5)*.30);
     }
   }
-}
-
-function drawJadeTip(p, x, y, scale, alpha, reduced) {
-  p.beam(x,y-6*scale,x,y+2*scale,2.8*scale,JADE[6],alpha);
-  p.line(x,y-3*scale,x,y+scale,WHITE,alpha);
-  if (!reduced) p.glow(x,y,7.5*scale,JADE[6],alpha*.66);
 }
 
 function drawFalling(p, cast, project, reduced) {
@@ -195,19 +193,18 @@ function drawFalling(p, cast, project, reduced) {
   const fade = seg(t,0,.17);
   const speed = t**.88;
   const bright = fade*Math.min(1,.31+.69*speed*intensity);
-  drawJadeWake(p,x,y,scale,speed,bright,reduced);
+  drawMeteorWake(p,x,y,scale,speed,bright,reduced);
   if (!reduced) {
     const rng = new Rng(cast.seed+55);
-    for (let i=0;i<8;i++) {
-      const side = rng.range(13,20)*scale*(i%2 ? -1 : 1);
+    for (let i=0;i<14;i++) {
+      const side = rng.range(13,27)*scale*(i%2 ? -1 : 1);
       const phase = (rng.next()+speed*2.3)%1;
       const sy = y-(21+phase*(92+44*speed))*scale;
       const len = (5+16*speed)*(1-phase)*scale;
-      p.line(x+side,sy,x+side*.89,sy-len,i%3 ? JADE[5] : JADE[6],bright*(1-phase)*.64);
+      p.line(x+side,sy,x+side*.89,sy-len,i%3 ? EMBER : SILVER,bright*(1-phase)*.72);
     }
   }
-  drawGreatSword(p,x,y,scale,fade,-92+79*speed,(reduced ? .51 : .92)*bright);
-  drawJadeTip(p,x,y,scale,bright,reduced);
+  drawFallenStarSword(p,x,y,scale,fade,.18+.82*speed,reduced);
 }
 
 function drawCracks(p, cast, project, terrain, elapsed, fade, reduced) {
@@ -246,7 +243,7 @@ function drawGroundShock(p, cast, project, elapsed, reduced) {
     const [x,y] = circlePoint(cast,project,a,r), [nx,ny] = circlePoint(cast,project,b,r);
     p.beam(x,y,nx,ny,width,(u,v)=>v<.41 && settle<.33 ? GOLD[6] : GOLD[4],fade);
     if (i%3===0) p.line(...circlePoint(cast,project,a,r+2.8*scale),
-      ...circlePoint(cast,project,b,r+2.8*scale),JADE[6],fade*.7);
+      ...circlePoint(cast,project,b,r+2.8*scale),EMBER,fade*.7);
     if (!reduced && i%2===0) p.glowLine(x,y,nx,ny,4.8*scale,GOLD[5],fade*.49*intensity);
   }
 }
@@ -337,12 +334,11 @@ function drawImpact(p, cast, project, terrain, reduced) {
   const sink = 9*scale*ease.outCubic(seg(elapsed,0,.09));
   const settle = seg(elapsed,0,wakeFadeTime);
   const wakeAlpha = (1-settle)**2.4;
-  if (wakeAlpha>0) drawJadeWake(p,x,y,scale,1,wakeAlpha,reduced,settle);
+  if (wakeAlpha>0) drawMeteorWake(p,x,y,scale,1,wakeAlpha,reduced,settle);
   if (swordFade>0) {
     const wobble = Math.sin(elapsed*71)*.044*(1-seg(elapsed,0,.19));
-    drawGreatSword(p,x,y+sink,scale,swordFade,-20-29*seg(elapsed,0,.22),.75*pop,wobble);
+    drawFallenStarSword(p,x,y+sink,scale,swordFade,.16+.84*pop,reduced,wobble);
   }
-  if (wakeAlpha>0) drawJadeTip(p,x,y,scale,wakeAlpha,reduced);
 
   drawThrownStones(p,cast,project,terrain,elapsed,reduced);
   if (elapsed<.125) {
@@ -379,8 +375,9 @@ export function createHeavenSwordFx(reducedEffects={}) {
       const falling = age<profile.impactAt;
       const [x,y] = point(cast,project);
       const pad = Math.ceil(profile.radius*1.56+28*profile.scale);
-      const overhead = back ? pad : Math.ceil((falling ? profile.height : 0)+200*profile.scale);
-      const kind = back ? 'ground' : falling ? 'sky' : 'impact';
+      const tracksFall = age < profile.impactAt+fallingMoteLife;
+      const overhead = back ? pad : Math.ceil((tracksFall ? profile.height : 0)+200*profile.scale);
+      const kind = back ? 'ground' : tracksFall ? 'sky' : 'impact';
       const w = 2*pad+1, h = pad+overhead+1;
       let buffer = buffers.get(kind);
       if (!buffer || buffer.frame.w!==w || buffer.frame.h!==h) {
@@ -409,6 +406,7 @@ export function createHeavenSwordFx(reducedEffects={}) {
         if (back) drawTerrain(p,cast,project,terrain,reduced);
         else drawImpact(p,cast,project,terrain,reduced);
       }
+      if (!back) drawSwordMotes(p,cast,project,reduced);
       blit(ctx,frame,reduced ? .52 : 1);
     }
   }

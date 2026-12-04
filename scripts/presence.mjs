@@ -2,7 +2,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directions} from '../src/characters/directions.js';
-import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
@@ -109,6 +109,15 @@ export function attachPresence(server, identify, persistence) {
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
         const now = Date.now();
+        // Vừa hồi sinh: máy chủ đã chuyển người này về Tông Môn. Tin vị trí cũ (tab bị khuất, nối lại mạng) bị bỏ qua
+        // và nhắc lại lệnh truyền tống, cho tới khi trình duyệt báo đã ở Tông Môn.
+        if (health.respawnTo && (input.t === 'map' || input.t === 's')) {
+          if (input.m === health.respawnTo.map) health.respawnTo = null;
+          else {
+            if (now - (player.respawnSentAt ?? 0) > 1000) sendRespawn(ws, player, now);
+            return;
+          }
+        }
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
           endGuardianSword(player);
           player.moonSword = null;
@@ -229,6 +238,23 @@ export function attachPresence(server, identify, persistence) {
     tickMeditation(health,now);
     health.meditator=null;
     return true;
+  }
+
+  function moveToRespawn(player, now) {
+    endGuardianSword(player);
+    player.moonSword = null;
+    player.heavenSword = null;
+    stopMeditation(player, now);
+    player.spiritHeal = null;
+    player.map = respawnPoint.map;
+    player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
+    player.trail = [];
+    player.stunUntil = 0;
+  }
+
+  function sendRespawn(ws, player, now) {
+    player.respawnSentAt = now;
+    send(ws, {t:'respawn', m:respawnPoint.map, x:respawnPoint.x, y:respawnPoint.y});
   }
 
   function stopMeditation(player,now) {
@@ -523,7 +549,7 @@ export function attachPresence(server, identify, persistence) {
   }
 
   /* Kiếm Vực. Khách báo điểm đặt kiếm trận; máy chủ kiểm đã học, hồi chiêu, tầm, rồi tự chạy cả lần thi triển:
-     mỗi nhịp xét ai đứng trong vùng để trừ máu, lần đầu bị chém thì choáng 1 giây rồi chậm 2 giây, cuối cùng nổ. */
+     mỗi nhịp xét ai đứng trong vùng để trừ máu, lần đầu bị chém thì choáng 3 giây rồi chậm 2 giây, cuối cùng nổ. */
   const domains = [];
 
   function castSwordDomain(ws, player, input, now) {
@@ -689,8 +715,14 @@ export function attachPresence(server, identify, persistence) {
       if (health.deadUntil && health.deadUntil<=now) {
         health.deadUntil=0;
         health.hp=player.stats.maxHp;
-        for (const connection of players.values()) {
-          if (connection.health===health) connection.safeUntil=now+protectMs;
+        // Hồi sinh ở Tông Môn do máy chủ quyết định: rời map đang đứng ngay lúc này, người khác thấy biến mất,
+        // không phụ thuộc trình duyệt của người đó có đang chạy game hay không.
+        health.respawnTo = {...respawnPoint};
+        for (const [socket, connection] of players) {
+          if (connection.health!==health) continue;
+          connection.safeUntil=now+protectMs;
+          moveToRespawn(connection, now);
+          sendRespawn(socket, connection, now);
         }
         void healthStore.flush(health);
       } else if (health.meditator) {

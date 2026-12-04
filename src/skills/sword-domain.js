@@ -1,6 +1,6 @@
 /* Kiếm Vực: phóng một thanh kiếm từ người lên cao rồi bay cong chúi xuống cắm đất tại điểm chọn,
    mở kiếm trận tròn quanh thanh kiếm, kiếm khí chém loạn trong vùng 3 giây rồi nổ.
-   Ai trong vùng: lần đầu bị chém thì choáng 1 giây (không làm gì được), sau đó chậm 2 giây; mỗi người chỉ bị
+   Ai trong vùng: lần đầu bị chém thì choáng 3 giây (không làm gì được), sau đó chậm 2 giây; mỗi người chỉ bị
    choáng một lần cho mỗi lần thi triển. Ở lại trong vùng thì vẫn bị chém và bị làm chậm tiếp.
    File này chỉ có luật và chuyển động, dùng chung cho người chơi, người khác trong map và máy chủ. */
 
@@ -17,7 +17,7 @@ export const swordDomainEffect = Object.freeze({
   pulse:.3,               // mỗi nhịp chém
   pulseMultiplier:.1,
   explosionMultiplier:1.2,
-  stunSeconds:1,
+  stunSeconds:3,
   slowSeconds:2,
   slowFraction:.4
 });

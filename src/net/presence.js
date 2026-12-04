@@ -42,6 +42,14 @@ function connect() {
       for (const listener of forgeListeners) listener(data);
       return;
     }
+    // Máy chủ truyền tống về Tông Môn khi hồi sinh (gửi kèm map đích nên đọc trước bộ lọc map).
+    if (data.t === 'respawn') {
+      const wasKo = Boolean(me?.ko);
+      if (mapId === data.m && !wasKo) return;          // đã ở Tông Môn rồi: bỏ qua lệnh nhắc lại
+      if (me) me = {...me, ko:0};
+      for (const listener of respawnListeners) listener(data);
+      return;
+    }
     if (data.m !== mapId) return;
     if (data.t === 'meditation-state') {
       if (resumeMeditation && data.request === resumeMeditation.request) {
@@ -103,7 +111,6 @@ function connect() {
     meMap = data.m;
     if (wasMeditating && !me?.meditating) for (const listener of meditationListeners) listener(false);
     flushMeditation();
-    if (wasKo && me && !me.ko) for (const listener of respawnListeners) listener();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
     for (const state of data.p) {

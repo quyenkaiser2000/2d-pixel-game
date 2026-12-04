@@ -143,7 +143,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     }};
   }
 
-  // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 1 giây rồi chậm.
+  // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 3 giây rồi chậm.
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
     return {key:'wolf', x:wolf.x, y:wolf.y, hit(multiplier, first) {

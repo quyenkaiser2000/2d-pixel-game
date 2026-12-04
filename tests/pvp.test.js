@@ -311,3 +311,45 @@ test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi t
   const changedMap = await player.next(event => event.t === 'w' && event.m === 'tong-mon');
   assert.equal(changedMap.me.meditating, false);
 });
+
+test('Hồi sinh do máy chủ truyền tống về Tông Môn, kể cả khi trình duyệt của người gục không chạy game', async t => {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const {port} = server.address();
+  const watcher = await open(port), victim = await open(port);
+  t.after(() => { watcher.ws.close(); victim.ws.close(); });
+  watcher.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0});
+  victim.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0});
+  await watcher.next(m => m.t === 'w' && m.p.length === 1);
+  victim.send({t:'hurt', dmg:1000000});
+  await victim.next(m => m.t === 'w' && m.me?.ko === 1);
+
+  // Hết 3 giây: lệnh truyền tống đến ngay, người cùng Sa Mạc không còn thấy người vừa hồi sinh.
+  offset = 3200;
+  const respawn = await victim.next(m => m.t === 'respawn');
+  assert.deepEqual([respawn.m, respawn.x, respawn.y], ['tong-mon', 1700, 1095]);
+  watcher.inbox.length = 0;
+  await watcher.next(m => m.t === 'w');
+  assert.equal((await watcher.next(m => m.t === 'w')).p.length, 0);
+
+  // Tab bị khuất rồi mở lại: tin vị trí cũ ở Sa Mạc bị bỏ qua và được nhắc truyền tống lần nữa.
+  offset = 4500;
+  victim.inbox.length = 0;
+  victim.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0});
+  await victim.next(m => m.t === 'respawn');
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(watcher.inbox.filter(m => m.t === 'w').at(-1).p.length, 0);
+
+  // Trình duyệt đã về Tông Môn: đi lại bình thường, sau đó vẫn sang Sa Mạc được.
+  victim.send({t:'map', m:'tong-mon'});
+  victim.send({t:'s', m:'tong-mon', x:1700, y:1095, d:1, st:0});
+  const home = await victim.next(m => m.t === 'w' && m.m === 'tong-mon');
+  assert.equal(home.me.ko, 0);
+  victim.send({t:'s', m:'sa-mac', x:600, y:500, d:1, st:0});
+  await watcher.next(m => m.t === 'w' && m.p.length === 1);
+});

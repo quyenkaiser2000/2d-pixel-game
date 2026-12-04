@@ -148,10 +148,10 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
 
   // Chém tiếp tới khi gục.
   let last = hit;
-  for (let round = 0; round < 20 && !last.ko; round++) {
+  for (let round = 0; round < 80 && !last.ko; round++) {
     const index = round % 3;
     a.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0, f:[index, 1, .15], da:0, w:null});
-    await new Promise(resolve => setTimeout(resolve, 270));
+    await new Promise(resolve => setTimeout(resolve, 100));
     a.send({t:'hit', v:victim.id, i:index});
     last = await b.next(m => m.t === 'hit');
   }

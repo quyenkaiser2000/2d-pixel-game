@@ -3,7 +3,7 @@ export const techniques = [
   {
     id: 'hoanh-tram', name: 'Hoành Trảm', spriteRow: 0,
     build: .050, cue: .083, strike: .153, release: .275, chain: .298, end: .365,
-    move: 9, reach: 95, lane: 30, damageMultiplier: 1.8, color: '#8be9da',
+    move: 9, reach: 95, lane: 30, damageMultiplier: .36, color: '#8be9da',
     sockets: { side: [-29,-29], up: [26,-32], down: [-16,-30] },
     hit: { freeze: .038, shake: 1, particles: 19 },
     glow: [61,-32,49],
@@ -14,7 +14,7 @@ export const techniques = [
   {
     id: 'nghich-vu', name: 'Nghịch Vũ', spriteRow: 1,
     build: .064, cue: .106, strike: .186, release: .325, chain: .345, end: .405,
-    move: 11, reach: 92, lane: 26, damageMultiplier: 2.4, color: '#d2c9ff',
+    move: 11, reach: 92, lane: 26, damageMultiplier: .48, color: '#d2c9ff',
     sockets: { side: [-29,-10], up: [24,-10], down: [-16,-16] },
     hit: { freeze: .052, shake: 1, particles: 24 },
     glow: [61,-56,49],
@@ -25,7 +25,7 @@ export const techniques = [
   {
     id: 'xuyen-tuyet', name: 'Xuyên Tuyết', spriteRow: 2, afterimage: true,
     build: .094, cue: .159, strike: .259, release: .418, chain: .52, end: .585,
-    move: 27, reach: 165, lane: 17, damageMultiplier: 3.2, color: '#ffe6a3',
+    move: 27, reach: 165, lane: 17, damageMultiplier: .64, color: '#ffe6a3',
     sockets: { side: [24,-22], up: [9,-46], down: [0,-7] },
     hit: { freeze: .084, shake: 3, particles: 31 },
     glow: [96,-32,69],

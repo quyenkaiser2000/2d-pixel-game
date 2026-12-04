@@ -130,6 +130,8 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
       });
+      ws.isAlive = true;
+      ws.on('pong', () => { ws.isAlive = true; });
       ws.on('close', () => { void disconnect(ws); });
       ws.on('error', () => ws.terminate());
     });
@@ -432,6 +434,16 @@ export function attachPresence(server, identify, persistence) {
     }
   }, tickMs);
 
+  // Nhịp kiểm tra kết nối: kết nối chết lặng (mạng rớt, proxy cắt) bị đóng hẳn để khách nối lại ngay.
+  const heartbeat = setInterval(() => {
+    for (const ws of players.keys()) {
+      if (ws.isAlive === false) { ws.terminate(); continue; }
+      ws.isAlive = false;
+      try { ws.ping(); } catch { ws.terminate(); }
+    }
+  }, 20000);
+  heartbeat.unref?.();
+
   function announceForge(username, item) {
     for (const ws of players.keys()) send(ws, {t:'forge-news', username, item});
   }
@@ -439,6 +451,7 @@ export function attachPresence(server, identify, persistence) {
   function close() {
     if (!closing) {
       clearInterval(timer);
+      clearInterval(heartbeat);
       const writes=[];
       for (const ws of players.keys()) {
         writes.push(disconnect(ws));

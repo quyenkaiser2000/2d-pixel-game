@@ -14,7 +14,7 @@ const GOLD = ramp(['#2a1206', '#5a2a0c', '#9a5414', '#d88c24', '#f6c24a', '#ffe9
 const DUST = ramp(['#2c3440', '#56606c', '#8c96a0', '#c4ccd2']);
 const WARN = ramp(['#4a0c10', '#a01c1c', '#ff4a3a', '#ffb09a']);
 const HILT = hex('#3a2a2a');
-const impactLife = .36, explosionLife = 1.15, maxSide = 560;
+const impactLife = .36, explosionLife = 1.15, maxSide = 640;
 
 // ---------- mảnh hình dùng lại
 
@@ -101,6 +101,20 @@ function dust(p, seed, count, x, y, t, spread = 14, life = .5) {
 function ringStrength(t) {
   const end = flyingSwordTiming.busy;
   return Math.min(seg(t, 0, .22), 1 - seg(t, end, end + .3));
+}
+
+// Vòng tầm trên đất quanh người thi triển: thấy rõ kiếm với tới đâu.
+function drawRange(p, project, cast) {
+  const k = ringStrength(cast.t);
+  if (k <= 0) return;
+  const [x, y] = project(cast.x, cast.y);
+  const r = flyingSwordEffect.range * ease.outCubic(seg(cast.t, 0, .3));
+  for (let i = 0; i < 48; i++) {
+    if (i % 2) continue;
+    const a0 = (i / 48) * TAU + cast.t * .4, a1 = a0 + TAU / 48;
+    p.line(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, JADE[5], .55 * k);
+  }
+  p.glowEllipse(x, y, r, r, 4, JADE[4], .12 * k);
 }
 
 function drawRing(p, project, cast) {
@@ -359,7 +373,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
       y0 = Math.min(y0, py - up); y1 = Math.max(y1, py + pad);
     };
     for (const cast of casts) {
-      if (ringStrength(cast.t) > 0) grow(cast.x, cast.y, 50, ringRadius * 2.1);
+      if (ringStrength(cast.t) > 0) { grow(cast.x, cast.y, 50, ringRadius * 2.1); grow(cast.x, cast.y, 0, flyingSwordEffect.range + 6); }
       for (const blade of cast.blades) if (blade.state !== 'ring') grow(blade.x, blade.y, blade.z, 30, 40);
       for (const event of cast.events) {
         if (event.type === 'explosion') grow(event.x, event.y, 0, 130, 150);
@@ -389,6 +403,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
     const p = prepare(region);
     for (const cast of casts) {
       if (layer === 'back') {
+        drawRange(p, project, cast);
         drawRing(p, project, cast);
         for (const event of cast.events) {
           if (event.type === 'mark') drawMark(p, project, event, cast.t);

@@ -51,8 +51,6 @@ export function ringSlot(cast, index, t) {
   };
 }
 
-const bezier = (a, b, c, u) => (1 - u) * (1 - u) * a + 2 * (1 - u) * u * b + u * u * c;
-
 /**
  * Một lần thi triển. options: {x, y, axis:{x,y}, direction, target:()=>{key,x,y}|undefined, id, owner}.
  * update(dt, targets, hooks): targets là {key, x, y, radius?}; hooks.hit(blade, target) mỗi thanh trúng,
@@ -85,11 +83,10 @@ export function createFlyingSwordCast({x, y, axis, direction, target = () => und
   function fly(blade, targets, hooks) {
     const u = Math.min(1, (cast.t - blade.at) / flight);
     const {from, to} = blade;
-    const e = u * u * (3 - 2 * u) * .35 + u * .65;           // lao nhanh dần
-    const peak = from.z + 46;
-    blade.x = bezier(from.x, to.x, to.x, e);
-    blade.y = bezier(from.y, to.y, to.y, e);
-    blade.z = Math.max(0, bezier(from.z, peak, 0, e));
+    const e = u * u * .55 + u * .45;                         // lao thẳng một đường chéo, nhanh dần
+    blade.x = from.x + (to.x - from.x) * e;
+    blade.y = from.y + (to.y - from.y) * e;
+    blade.z = Math.max(0, from.z * (1 - e));
     blade.trail.unshift({x:blade.x, y:blade.y, z:blade.z});
     if (blade.trail.length > 10) blade.trail.length = 10;
     if (u < 1) return;

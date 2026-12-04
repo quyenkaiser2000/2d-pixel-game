@@ -14,7 +14,11 @@ const sequences = {
   combo:[[0,11,0,0], [85,7,4,0], [230,8,8,0], [390,9,16,0], [560,0,16,0]],
   rush:[[0,11,0,0], [65,5,6,0], [215,10,38,0], [360,0,39,0]],
   guard:[[0,0,0,0], [70,11,0,0], [560,0,0,0]],
-  slam:[[0,11,0,0], [105,4,9,0], [240,4,20,34], [340,12,34,0], [620,0,34,0]]
+  slam:[[0,13,0,0], [105,4,9,0], [240,4,20,34], [340,12,34,0], [620,0,34,0]],
+  flying:[[0,13,0,0], [360,7,4,0], [565,0,4,0]],
+  domain:[[0,13,0,0], [155,15,0,0], [680,0,0,0]],
+  ascent:[[0,13,0,0], [290,14,0,0], [660,0,0,0]],
+  form:[[0,13,0,0], [250,16,0,0], [670,0,0,0]]
 };
 
 const moves = [
@@ -29,7 +33,11 @@ const forms = [
   ['combo', 'Phá Sơn Quyền', 'Bấm liên tiếp để nối đấm, chỏ và chưởng. Cú cuối đẩy nhẹ mục tiêu.'],
   ['rush', 'Tấn Bộ Chấn Quyền', 'Chọn hướng để lao tới. Cú đấm dừng ở mục tiêu đầu tiên và làm choáng 0,4 giây.'],
   ['guard', 'Kim Cương Thể', 'Đỡ trong 0,45 giây. Đỡ thành công giảm sát thương và cường hóa một lần Quyền hoặc Trấn Nhạc.'],
-  ['slam', 'Trấn Nhạc', 'Chọn điểm đáp để giáng quyền. Bản cường hóa hất tung mục tiêu ở tâm 0,6 giây và đẩy nhẹ ở rìa.']
+  ['slam', 'Trấn Nhạc', 'Chọn điểm đáp để giáng quyền. Bản cường hóa hất tung mục tiêu ở tâm 0,6 giây và đẩy nhẹ ở rìa.'],
+  ['flying', 'Phi Long Quyền', 'Phóng rồng cương xuyên mục tiêu. Rồng vòng lại và có thể đánh lần nữa trên đường về.'],
+  ['domain', 'Bàn Long Vực', 'Rồng cuộn quanh vùng trong 6 giây. Mục tiêu bị kéo, choáng rồi chậm.'],
+  ['ascent', 'Thăng Long Giáng Thế', 'Ngắm rồi dùng 3–5 Long Ấn để giáng rồng. Số ấn tăng phạm vi và sát thương.'],
+  ['form', 'Long Hóa', 'Trong 10 giây, tăng công thủ, tích gấp đôi Long Ấn và thêm đầu rồng vào cả ba thức quyền.']
 ];
 
 function sample(motion, elapsed) {

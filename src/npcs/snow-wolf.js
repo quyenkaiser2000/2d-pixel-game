@@ -156,13 +156,14 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const target=flyingSwordTarget();
     if (!target) return;
     return {...target,y:wolf.y,hit(multiplier,axis,control) {
-      target.hit(multiplier);
+      if (multiplier>0) target.hit(multiplier);
       if (!control || wolf.hp<=0) return;
       if (control.push) {
         moveWolf(axis.x*control.push,axis.y*control.push,0);
         stun=Math.max(stun,.12);
       }
       if (control.stun) stun=Math.max(stun,control.stun);
+      if (control.slow) slow={remaining:Math.max(slow?.remaining ?? 0,control.slow),multiplier:Math.min(slow?.multiplier ?? 1,.55)};
       if (control.launch) {
         stun=Math.max(stun,control.launch);
         launch={time:control.launch,total:control.launch};

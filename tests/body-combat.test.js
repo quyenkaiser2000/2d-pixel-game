@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bodyAim,bodyBook,createBodyCombat} from '../src/skills/body-combat.js';
-const [combo,rush,guard,slam]=[1,2,3,4].map(bodyBook.skillAt);
+const [combo,rush,guard,slam,flying,domain,ascent,form]=Array.from({length:8},(_,i)=>bodyBook.skillAt(i+1));
 const field={mapWidth:400,mapHeight:400,canWalk:()=>true};
 
 function practice(targets, world=field) {
@@ -11,6 +11,11 @@ function practice(targets, world=field) {
 }
 function advance(combat, seconds) {
   for (let elapsed=0; elapsed<seconds; elapsed+=.025) combat.update(Math.min(.025,seconds-elapsed),true);
+}
+
+function completeCombo(combat) {
+  for (let i=0;i<3;i++) assert.equal(combat.cast(combo),true);
+  combat.update(1,true);
 }
 
 test('Phá Sơn Quyền accepts two buffered presses and only its final hit pushes',()=>{
@@ -65,4 +70,70 @@ test('Trấn Nhạc rejects blocked landings, and only a successful guard empowe
   advance(combat,.8);
   assert.deepEqual(hits.slice(2).map(h=>h[2]),[{launch:.6},{push:10}]);
   assert.equal(combat.empowered(),false);
+});
+
+test('Phi Long Quyền can hit the same enemy once in each direction, including a hit at full outbound range',()=>{
+  const hits=[];
+  const {combat}=practice([
+    {key:'both',x:126,y:154,hit:power=>hits.push(['both',power])},
+    {key:'end',x:359,y:150,hit:power=>hits.push(['end',power])},
+    {key:'distant',x:183,y:232,hit:()=>assert.fail('outside the flight path')}
+  ]);
+  assert.equal(combat.cast(flying),true);
+  combat.update(2.4,true);
+  assert.deepEqual(hits,[['both',1.85],['end',1.85],['both',1.35]]);
+  assert.equal(combat.busy(),true);
+  combat.update(.5,true);
+  assert.equal(combat.busy(),false);
+});
+
+test('Bàn Long Vực applies control once to an enemy entering during its six-second lifetime',()=>{
+  const hits=[];
+  const enemy={key:'enemy',x:260,y:150,hit:(...args)=>hits.push(args)};
+  const {combat}=practice([enemy]);
+  assert.equal(combat.cast(domain),true);
+  combat.update(2,true);
+  assert.equal(hits.length,0);
+  enemy.x=190;
+  combat.update(1,true);
+  assert.deepEqual(hits,[[0,{x:-1,y:0},{push:16,stun:1.5,slow:2}]]);
+  assert.ok(combat.visual().hits.some(hit=>hit.kind==='field-stun'));
+  combat.update(4,true);
+  assert.equal(hits.length,1);
+  assert.equal(combat.visual().fields.length,0);
+});
+
+test('Long Hóa accelerates seal gain and five Long Ấn widen and strengthen Thăng Long Giáng Thế',()=>{
+  const hits=[];
+  const ringEnemy={key:'edge',x:320,y:150,hit:(_power,_axis,control)=>hits.push(control)};
+  const {combat}=practice([ringEnemy]);
+  assert.equal(combat.cast(ascent,{x:245,y:150}),false);
+  assert.equal(combat.cast(form),true);
+  combat.update(.6,true);
+  assert.equal(combat.guardDamage(100),78);
+  completeCombo(combat);
+  assert.equal(combat.seals(),2);
+  completeCombo(combat);
+  completeCombo(combat);
+  assert.equal(combat.seals(),5);
+  assert.equal(combat.cast(ascent,{x:245,y:150}),true);
+  assert.equal(combat.seals(),0);
+  combat.update(1,true);
+  assert.equal(hits.length,0);
+  combat.update(.6,true);
+  assert.deepEqual(hits,[{launch:1}]);
+  combat.update(9,true);
+  assert.equal(combat.guardDamage(100),100);
+});
+
+test('Tấn Bộ Chấn Quyền can pierce a second target after earning three Long Ấn',()=>{
+  const hits=[];
+  const enemies=[145,175].map(x=>({key:`enemy:${x}`,x,y:150,hit:(_,__,control)=>hits.push([x,control])}));
+  const {combat}=practice(enemies);
+  for (let i=0;i<3;i++) completeCombo(combat);
+  assert.equal(combat.seals(),3);
+  assert.equal(combat.cast(rush,{x:225,y:150}),true);
+  combat.update(1,true);
+  assert.deepEqual(hits,[[145,{stun:.4}],[175,{stun:.4}]]);
+  assert.equal(combat.seals(),4);
 });

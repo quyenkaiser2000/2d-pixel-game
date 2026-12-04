@@ -1,5 +1,6 @@
+import {playBodyCue} from '../effects/body-combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
-import {drawBodyAim, drawBodyImpacts} from '../effects/body-combat-fx.js';
+import {drawBodyAim, drawBodyEffects} from '../effects/body-combat-fx.js';
 import { createTalismanCombat, returnTalisman } from './talisman.js';
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
@@ -399,7 +400,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
   const talisman = createTalismanCombat(hero, world, () => practiceTargets(talismanMonster()), talismanLock,
     {reducedEffects, onImpact:practiceImpact});
-  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus});
+  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus,playCue:playBodyCue});
   let skillAim, talismanGesture;
   function castBody(skill, point) {
     if (!hero.bodyStance || !canAct() || hero.hp<=0 || dash.active || fight.index>=0 ||
@@ -1032,7 +1033,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
-    castBody, bodyPose:body.pose, bodyEmpowered:body.empowered,
+    castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals,
     setSkillAim(getAim) { skillAim = getAim; },
     talismanCastingDirection() {
       if (talismanGesture?.until > clock()) return talismanGesture.direction;
@@ -1041,8 +1042,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     drawSpiritEffects(ctx, project, layer) {
       const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
       if (hero.bodyStance) {
-        if (aim) drawBodyAim(ctx,project,hero,world,aim);
-        drawBodyImpacts(ctx,project,body.hits,layer,reducedEffects?.matches);
+        if (aim) drawBodyAim(ctx,project,hero,world,aim,body.seals(),body.empowered());
+        drawBodyEffects(ctx,project,hero,body.visual(),layer,reducedEffects?.matches);
       } else talisman.draw(ctx,project,layer,aim);
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);

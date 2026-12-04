@@ -1,3 +1,4 @@
+import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directions } from './characters/directions.js';
 import { respawnPoint } from './net/pvp-rules.js';
@@ -70,13 +71,18 @@ const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
 const aimHint = document.querySelector('#skill-aim-hint');
+const bodySealReadout = document.querySelector('#body-seals');
 let practicePath = 'sword';
 const practiceBooks = {talisman:talismanBook,body:bodyBook};
 let aimedSkill;
 let mousePoint;
 
 function showSkillHotbar(hero) {
+  const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
+  bodySealReadout.hidden=practicePath!=='body';
+  if (!bodySealReadout.hidden) setText(bodySealReadout,`Long Ấn ${seals}/5`);
   renderSkillHotbar(hero, practiceBooks[practicePath] ?? hero.player.skillBook, {
+    seals,
     returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
     aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
   });
@@ -109,7 +115,10 @@ function beginSkillAim(skill) {
 }
 
 function castPracticeSkill(skill,point) {
-  return practicePath==='body' ? game.castBody(skill,point) : game.castTalisman(skill,point);
+  if (practicePath!=='body') return game.castTalisman(skill,point);
+  const accepted=game.castBody(skill,point);
+  if (accepted) unlockBodyAudio();
+  return accepted;
 }
 
 function castPracticeSlot(slot) {
@@ -122,6 +131,10 @@ function castPracticeSlot(slot) {
   clearSkillAim();
   const active = practicePath==='talisman' && slot === 4 && game.hasTalismanAnchor() ? returnTalisman : skill;
   if (!skillCasting.canCast(liveHero, active)) return;
+  if (practicePath==='body' && (active.minimumSeals ?? 0)>game.bodySeals()) {
+    showStatus(`Cần ${active.minimumSeals} Long Ấn`);
+    return;
+  }
   if (active.aim !== 'instant') beginSkillAim(active);
   else skillCasting.castSkill(liveHero, active, castPracticeSkill);
 }

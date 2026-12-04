@@ -127,7 +127,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     stopMeditation:combat.stopMeditation,
     setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
     setSkillAim:combat.setSkillAim, clearPracticeSkills:combat.clearPracticeSkills,
-    bodyEmpowered:combat.bodyEmpowered,
+    bodyEmpowered:combat.bodyEmpowered, bodySeals:combat.bodySeals,
     castBody(skill,point) {
       if (pvp.knockedOut() || !combat.castBody(skill,point)) return false;
       cancelRun();

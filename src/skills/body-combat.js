@@ -7,16 +7,28 @@ export const bodySkills = [
     aim:'direction', range:94, halfWidth:12, qiCost:4, cooldown:5},
   {id:'kim-cuong-the', name:'Kim Cương Thể', icon:'kim-cuong-the', aim:'instant', qiCost:3, cooldown:8},
   {id:'tran-nhac', name:'Trấn Nhạc', icon:'tran-nhac',
-    aim:'ground', range:75, area:{shape:'circle',radius:43}, qiCost:9, cooldown:12}
+    aim:'ground', range:75, area:{shape:'circle',radius:43}, qiCost:9, cooldown:12},
+  {id:'phi-long-quyen', name:'Phi Long Quyền', icon:'phi-long-quyen', aim:'instant', qiCost:7, cooldown:9},
+  {id:'ban-long-vuc', name:'Bàn Long Vực', icon:'ban-long-vuc', aim:'instant', qiCost:12, cooldown:20},
+  {id:'thang-long-giang-the', name:'Thăng Long Giáng Thế', icon:'thang-long-giang-the',
+    aim:'ground', range:170, area:{shape:'circle',radius:54}, minimumSeals:3, qiCost:15, cooldown:16},
+  {id:'long-hoa', name:'Long Hóa', icon:'long-hoa', aim:'instant', qiCost:16, cooldown:45}
 ];
 export const bodyBook = {skillAt:slot => bodySkills[slot-1]};
-const [combo, rush, guard, slam] = bodySkills;
+const [combo, rush, guard, slam, flying, domain, ascent, form] = bodySkills;
 const comboSteps = [
   {strike:.10, next:.22, end:.36, multiplier:.75, reach:26},
   {strike:.11, next:.24, end:.39, multiplier:1, reach:28},
   {strike:.17, next:.36, end:.47, multiplier:1.45, reach:34}
 ];
-export const bodyTiming = Object.freeze({guard:.45, rushWindup:.12, slamImpact:.48, slamEnd:.72});
+const flightTurnStart=.70, flightTurnEnd=1.10, flightFinish=1.92;
+export const bodyTiming = Object.freeze({guard:.45, rushWindup:.12, slamImpact:.48, slamEnd:.72,
+  flyingRelease:.36, domainRelease:.36, ascentRelease:.29, ascentImpact:1.31, formRelease:.25
+});
+export const longDomainArea=Object.freeze({shape:'circle',radius:130});
+export function ascentArea(seals) {
+  return {shape:'circle',radius:54+Math.max(0,seals-3)*15};
+}
 
 export function travelOnGround(world, from, to) {
   const steps = Math.max(1, Math.ceil(Math.hypot(to.x-from.x,to.y-from.y)/2));
@@ -39,7 +51,9 @@ export function bodyAim(skill, hero, point, world) {
     const end=travelOnGround(world,origin,{x:hero.x+axis.x*skill.range,y:hero.y+axis.y*skill.range});
     return {axis,end,valid:Math.hypot(end.x-origin.x,end.y-origin.y)>3};
   }
-  if (skill !== slam || !validGroundAim(skill,hero,point,world)) return {end:point,valid:false};
+  if (!validGroundAim(skill,hero,point,world)) return {end:point,valid:false};
+  if (skill===ascent) return {end:point,valid:true};
+  if (skill!==slam) return {end:point,valid:false};
   const end=travelOnGround(world,hero,point);
   return {end:point,valid:world.canWalk(point.x,point.y) && Math.hypot(end.x-point.x,end.y-point.y)<.001};
 }
@@ -58,9 +72,11 @@ function contactAlong(targets, from, axis, max, halfWidth, min=0) {
   return first && {target:first,distance:firstDistance};
 }
 
-export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=()=>{}}={}) {
-  let action, empowered=0;
-  const hits=[];
+export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=()=>{}, playCue=()=>{}}={}) {
+  let action, empowered=false, seals=0, formTime=0, recall=0;
+  const hits=[], flights=[], fields=[];
+  const scaled=damage => damage*(formTime>0 ? 1.28 : 1);
+  const gain=()=>{ seals=Math.min(5,seals+(formTime>0 ? 2 : 1)); };
   const origin=()=>({x:hero.x,y:hero.y});
 
   function cast(skill, point) {
@@ -69,25 +85,31 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
       action.queued++;
       return true;
     }
+    if (recall>0 || seals<(skill.minimumSeals ?? 0)) return false;
     const aim=skill.aim==='instant' ? undefined : bodyAim(skill,hero,point,world);
     if (skill.aim!=='instant' && !aim?.valid) return false;
     const from=origin();
     const axis=aim?.axis ?? directions[hero.direction] ?? directions[2];
     if (aim) hero.direction=directionFromVector(aim.end.x-from.x,aim.end.y-from.y) || hero.direction;
-    action={skill,age:0,from,axis,end:aim?.end,direction:hero.direction};
+    action={skill,age:0,from,axis:aim?.axis ?? directions[hero.direction] ?? axis,end:aim?.end,direction:hero.direction};
+    if (skill===ascent) {
+      action.seals=seals;
+      seals=0;
+    }
     if (skill===combo) Object.assign(action,{step:0,queued:0});
     return true;
   }
 
   function power() {
-    if (empowered<=0) return false;
-    empowered=0;
-    return true;
+    const charged=empowered;
+    empowered=false;
+    return charged;
   }
 
-  function impact(point, kind, force, charged=false) {
-    hits.push({x:point.x,y:point.y,kind,age:0,charged});
-    onImpact(force);
+  function impact(point,kind,force,charged=false,extras={}) {
+    hits.push({x:point.x,y:point.y,kind,age:0,charged,seals,...extras});
+    if (force) onImpact(force);
+    playCue(kind);
   }
 
   function advanceCombo(previous) {
@@ -98,9 +120,12 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
       if (contact) {
         const charged=power();
         const target=contact.target;
-        target.hit(phase.multiplier*(charged?1.35:1),axis,step===2?{push:12}:undefined);
-        impact(target,'fist',step===2?4:2,charged);
+        target.hit(scaled(phase.multiplier*(charged?1.35:1)),axis,step===2?{push:12}:undefined);
       }
+      const point=contact?.target ?? {x:hero.x+axis.x*phase.reach,y:hero.y+axis.y*phase.reach};
+      impact(point,step===2||formTime>0?'dragon-palm':step===1?'elbow':'fist',contact?(step===2?4:2):0,
+        formTime>0,{axis,from:origin()});
+      if (step===2) gain();
     }
     if (action.queued && age>=phase.next) {
       action={...action,age:0,step:step+1,queued:action.queued-1};
@@ -121,8 +146,17 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
       if (contact) {
         const stop=Math.max(current,contact.distance-3);
         Object.assign(hero,travelOnGround(world,hero,{x:from.x+axis.x*stop,y:from.y+axis.y*stop}));
-        contact.target.hit(1.35,axis,{stun:.4});
-        impact(contact.target,'fist',4);
+        const pierce=seals>=3;
+        contact.target.hit(scaled(1.35),axis,{stun:.4});
+        let rear;
+        if (pierce) {
+          const behind=contact.distance+(contact.target.radius ?? 9)*2;
+          rear=contactAlong(targets().filter(target=>target.key!==contact.target.key && target!==contact.target &&
+            (target.x-contact.target.x)*axis.x+(target.y-contact.target.y)*axis.y>0),from,axis,behind+47,rush.halfWidth,behind);
+          rear?.target.hit(scaled(.9),axis,{stun:.4});
+        }
+        impact(contact.target,'horn',4,pierce,{axis,from:origin(),rear:rear?.target});
+        gain();
       } else Object.assign(hero,{x:reach.x,y:reach.y});
       if (contact || actual>=max-.001 || actual<distance-.001) action.struck=action.age;
     }
@@ -143,20 +177,143 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
           const dx=target.x-hero.x, dy=target.y-hero.y, distance=Math.hypot(dx,dy);
           const outward=distance ? {x:dx/distance,y:dy/distance} : axis;
           const control=charged ? distance<=20 ? {launch:.6} : {push:10} : undefined;
-          target.hit(charged?2.65:2.05,outward,control);
+          target.hit(scaled(charged?2.65:2.05),outward,control);
         }
-        impact(hero,'slam',charged?9:6,charged);
+        impact(hero,'slam',charged?9:6,charged,{axis,radius:slam.area.radius});
       }
     }
     if (age>=bodyTiming.slamEnd) action=undefined;
   }
 
+  function advanceSpecial(previous) {
+    const {skill,age,axis,from,end}=action;
+    const timing=skill===flying ? [bodyTiming.flyingRelease,.57] : skill===domain ? [bodyTiming.domainRelease,.68] :
+      skill===ascent ? [bodyTiming.ascentImpact,1.52] : [bodyTiming.formRelease,.58];
+    if (previous<timing[0] && age>=timing[0]) {
+      if (skill===flying) {
+        flights.push({from,axis,age:0,x:from.x,y:from.y,trail:[from],out:new Set(),back:new Set()});
+        impact(from,'dragon-launch',3,false,{axis});
+      } else if (skill===domain) {
+        fields.push({x:hero.x,y:hero.y,age:0,affected:new Set()});
+        impact(hero,'field-start',6,false,{radius:longDomainArea.radius,axis});
+      } else if (skill===ascent) {
+        const area=ascentArea(action.seals);
+        for (const target of targets()) {
+          if (inSkillArea(end,area,target)) target.hit(scaled(3.25+(action.seals-3)*.9),axis,{launch:1});
+        }
+        impact(end,'ascend',12,true,{seals:action.seals,radius:area.radius,axis});
+      } else {
+        formTime=10;
+        for (const target of targets()) {
+          const dx=target.x-hero.x,dy=target.y-hero.y,distance=Math.hypot(dx,dy);
+          if (distance>36) continue;
+          target.hit(0,distance?{x:dx/distance,y:dy/distance}:axis,{push:12});
+        }
+        impact(hero,'form-start',7,true,{axis,radius:42});
+      }
+    }
+    if (age>=timing[1]) action=undefined;
+  }
+
+  function advanceFlights(dt) {
+    for (let i=flights.length-1;i>=0;i--) {
+      const flight=flights[i], {axis,from}=flight;
+      const fromPoint={x:flight.x,y:flight.y};
+      flight.age+=dt;
+      const age=flight.age;
+      const side={x:-axis.y,y:axis.x};
+      const end={x:from.x+axis.x*260,y:from.y+axis.y*260};
+      const u=Math.min(1,age/flightTurnStart);
+      let pass;
+      if (age<=flightTurnStart) {
+        Object.assign(flight,{x:from.x+axis.x*260*u,y:from.y+axis.y*260*u});
+        pass=flight.out;
+      } else if (age<=flightTurnEnd) {
+        const t=(age-flightTurnStart)/(flightTurnEnd-flightTurnStart)*Math.PI;
+        Object.assign(flight,{x:end.x+axis.x*32*Math.sin(t)+side.x*32*(1-Math.cos(t)),
+          y:end.y+axis.y*32*Math.sin(t)+side.y*32*(1-Math.cos(t))});
+      } else {
+        const t=Math.min(1,(age-flightTurnEnd)/(flightFinish-flightTurnEnd)), rx=end.x+side.x*64, ry=end.y+side.y*64;
+        Object.assign(flight,{x:rx+(hero.x-rx)*t,y:ry+(hero.y-ry)*t});
+        pass=flight.back;
+      }
+      const length=Math.hypot(flight.x-fromPoint.x,flight.y-fromPoint.y);
+      if (length>.01) {
+        flight.trail.unshift(fromPoint);
+        if (flight.trail.length>48) flight.trail.pop();
+      }
+      if (pass && length>.01) {
+        const heading={x:(flight.x-fromPoint.x)/length,y:(flight.y-fromPoint.y)/length};
+        for (const target of targets()) {
+          const key=target.key ?? target;
+          const dx=target.x-fromPoint.x, dy=target.y-fromPoint.y;
+          const along=Math.max(0,Math.min(length,dx*heading.x+dy*heading.y));
+          if (pass.has(key) || Math.hypot(dx-heading.x*along,dy-heading.y*along)>13+(target.radius ?? 9)) continue;
+          pass.add(key);
+          target.hit(scaled(pass===flight.out?1.85:1.35),heading);
+          impact(target,'dragon-hit',3,false,{axis:heading});
+        }
+      }
+      if (age>=flightFinish) {
+        flights.splice(i,1);
+        recall=.5;
+        impact(hero,'dragon-return',0,true,{axis});
+      }
+    }
+  }
+
+  function advanceFields(dt) {
+    for (let i=fields.length-1;i>=0;i--) {
+      const field=fields[i];
+      field.age+=dt;
+      if (field.age>=6) {
+        fields.splice(i,1);
+        continue;
+      }
+      for (const target of targets()) {
+        const key=target.key ?? target;
+        if (field.affected.has(key) || !inSkillArea(field,longDomainArea,target)) continue;
+        field.affected.add(key);
+        const dx=field.x-target.x, dy=field.y-target.y, dist=Math.hypot(dx,dy)||1;
+        const push=Math.min(16,dist), axis={x:dx/dist,y:dy/dist};
+        target.hit(0,axis,{push,stun:1.5,slow:2});
+        impact(target,'field-stun',0,false,{targetKey:target.key});
+      }
+    }
+  }
+
   function update(dt, active) {
     if (!active) return clear();
-    empowered=Math.max(0,empowered-dt);
+    while (dt>0 && (action || flights.length || fields.length)) {
+      let step=Math.min(dt,1/30);
+      const age=flights[0]?.age;
+      if (age!==undefined) {
+        for (const boundary of [flightTurnStart,flightTurnEnd,flightFinish]) {
+          if (age<boundary) step=Math.min(step,boundary-age);
+        }
+      }
+      advance(step);
+      dt-=step;
+    }
+    if (dt>0) advance(dt);
+  }
+
+  function advance(dt) {
+    recall=Math.max(0,recall-dt);
+    const wasForm=formTime>0;
+    formTime=Math.max(0,formTime-dt);
+    if (wasForm && !formTime) impact(hero,'form-end',0,false,{radius:34});
+    if (flights.length) advanceFlights(dt);
+    if (fields.length) advanceFields(dt);
     for (let i=hits.length-1;i>=0;i--) {
       hits[i].age+=dt;
-      if (hits[i].age>=.52) hits.splice(i,1);
+      const hit=hits[i];
+      if (hit.kind==='field-stun' && hit.targetKey) {
+        const target=targets().find(target=>target.key===hit.targetKey);
+        if (target) Object.assign(hit,{x:target.x,y:target.y});
+      }
+      const life=hit.kind==='field-stun' ? 1.5 : hit.kind==='ascend' ? 1 : .60;
+      if (hit.age>=life) hits.splice(i,1);
     }
     if (!action) return;
     const previous=action.age;
@@ -164,23 +321,36 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
     if (action.skill===combo) advanceCombo(previous);
     else if (action.skill===rush) advanceRush();
     else if (action.skill===slam) advanceSlam(previous);
-    else if (action.age>=bodyTiming.guard) action=undefined;
+    else if (action.skill===guard) {
+      if (action.age>=bodyTiming.guard) action=undefined;
+    } else advanceSpecial(previous);
   }
 
   function guardDamage(damage) {
-    if (!action || action.skill!==guard || action.blocked || damage<=0) return damage;
+    const reduced=formTime>0 && damage>0 ? Math.max(1,Math.ceil(damage*.78)) : damage;
+    if (!action || action.skill!==guard || action.blocked || damage<=0) return reduced;
     action.blocked=true;
-    empowered=6;
+    empowered=true;
+    gain();
     notice('Kim Cương Thể · Sẵn sàng phản công');
-    impact(hero,'guard',2.5,true);
-    return Math.max(1,Math.ceil(damage*.35));
+    impact(hero,'guard',2.5,true,{radius:26});
+    return Math.max(1,Math.ceil(reduced*.35));
   }
 
   function pose() {
-    if (!action) return undefined;
+    if (!action) return recall>0 ? {column:13,direction:hero.direction,lift:0} : undefined;
     const {skill,age,direction,step,struck}=action;
-    const column=skill===combo ? 7+step : skill===guard ? 11 : skill===rush ?
-      struck!==undefined?10:age<bodyTiming.rushWindup?11:5 : age<bodyTiming.slamImpact?4:12;
+    let column;
+    if (skill===combo) {
+      const phase=comboSteps[step];
+      column=age<phase.strike*.68?13:age<phase.end-.06?7+step:0;
+    } else if (skill===guard) column=11;
+    else if (skill===rush) column=struck!==undefined?10:age<bodyTiming.rushWindup?13:5;
+    else if (skill===slam) column=age<.08?13:age<bodyTiming.slamImpact?4:12;
+    else if (skill===flying) column=age<bodyTiming.flyingRelease?13:7;
+    else if (skill===domain) column=age<.14?13:15;
+    else if (skill===ascent) column=age<bodyTiming.ascentRelease?13:age<.66?14:0;
+    else column=age<bodyTiming.formRelease?13:16;
     const phase=Math.max(0,Math.min(1,(age-.08)/(bodyTiming.slamImpact-.08)));
     const lift=skill===slam ? Math.sin(phase*Math.PI)*23 : 0;
     return {column,direction,lift};
@@ -188,9 +358,12 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
 
   function clear() {
     action=undefined;
-    empowered=0;
-    hits.length=0;
+    empowered=false;
+    seals=formTime=recall=0;
+    hits.length=flights.length=fields.length=0;
   }
 
-  return {cast,update,clear,guardDamage,pose,hits,busy:()=>Boolean(action),empowered:()=>empowered>0};
+  return {cast,update,clear,guardDamage,pose,busy:()=>Boolean(action)||recall>0,
+    empowered:()=>empowered,seals:()=>seals,
+    visual:()=>({action,empowered,seals,formTime,hits,flights,fields})};
 }

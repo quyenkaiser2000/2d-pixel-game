@@ -29,7 +29,7 @@ export function bindSkillHotbar(bar, remaining) {
   }));
   const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:1});
 
-  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = []} = {}) {
+  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0} = {}) {
     const {player} = hero;
     for (const binding of slots) {
       const {cell, slot, emptyKey, comboButton} = binding;
@@ -53,9 +53,10 @@ export function bindSkillHotbar(bar, remaining) {
       const lowQi = skill !== returnSkill && hero.qi < (skill.qiCost ?? 0);
       timer.hidden = !cooling;
       if (cooling) setText(timer, `${seconds.format(Math.ceil(time * 10) / 10)}s`);
-      const unavailable = String(cooling || lowQi);
+      const lowSeals = seals < (skill.minimumSeals ?? 0);
+      const unavailable = String(cooling || lowQi || lowSeals);
       if (button.getAttribute('aria-disabled') !== unavailable) button.setAttribute('aria-disabled', unavailable);
-      const title = skill === returnSkill ? 'Về điểm đặt phù' : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí` : skill.name;
+      const title = skill === returnSkill ? 'Về điểm đặt phù' : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn` : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí` : skill.name;
       if (button.title !== title) button.title = title;
     }
   };

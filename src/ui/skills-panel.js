@@ -19,14 +19,10 @@ function skillKind(skill, root) {
 }
 
 function skillState(entry) {
-  const isElemental = Boolean(entry.skill.requiredSpiritRoot);
-  if (!entry.learned) {
-    if (isElemental) return 'Chưa mở';
-    return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
-  }
+  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
   if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
   if (entry.slot) return `Ô ${entry.slot}`;
-  return isElemental ? 'Đã mở' : 'Đã học';
+  return entry.skill.requiredSpiritRoot ? 'Đã mở' : 'Đã học';
 }
 
 function canMoveSkill(entry) {
@@ -154,7 +150,8 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
   let entries = [];
 
   function render() {
-    entries = player.skillBook.entries(player.tier);
+    entries = player.skillBook.entries(player.tier)
+      .filter(({skill, learned}) => !skill.requiredSpiritRoot || learned);
     selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
     selectedId = selected?.skill.id;
     const {skill, learned, slot, canLearn} = selected ?? {};
@@ -223,7 +220,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
       if (!qiCostRow.hidden) setText(qiCost, formatNumber(skill.qiCost));
       if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
       note.hidden = learned || canLearn;
-      if (!note.hidden) setText(note, root ? `Thức tỉnh linh căn hệ ${root.name} để mở kỹ năng.` : 'Chưa đủ điều kiện học');
+      if (!note.hidden) setText(note, 'Chưa đủ điều kiện học');
       learn.hidden = learned || !canLearn;
       assign.hidden = !editable || assigning;
       cancel.hidden = !assigning;

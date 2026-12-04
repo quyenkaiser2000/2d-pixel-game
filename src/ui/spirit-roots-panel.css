@@ -87,16 +87,11 @@
   inset: auto 12px clamp(13px, 3dvh, 28px);
   display: grid;
   place-items: center;
-  width: clamp(44px, 5vw, 52px);
+  width: 48px;
   aspect-ratio: 1;
   margin-inline: auto;
-  border: 1px solid #d6b27a;
-  border-radius: 50%;
-  background: radial-gradient(circle at 44% 29%, var(--element-shade, #564a39), #182535 75%);
-  box-shadow: inset 0 0 0 2px #1d2838, inset 0 0 0 3px #ab8b567d, 0 3px 9px #080f1bab;
+  filter: drop-shadow(0 3px 3px #080f1b) drop-shadow(0 0 7px var(--element-shade));
 }
-
-.spirit-roots-stage-copy .spirit-root-glyph { width: 23px }
 
 .spirit-roots-library {
   grid-area: library;
@@ -135,42 +130,39 @@
 [data-root-element="kim"] {
   --element: #f3cf75;
   --element-shade: #6d5537;
-  --element-shape: polygon(50% 1%, 68% 32%, 97% 50%, 68% 68%, 50% 99%, 32% 68%, 3% 50%, 32% 32%);
+  --element-icon: url("../../assets/ui/linh-can/kim.png");
 }
 
 [data-root-element="moc"] {
   --element: #a7e295;
   --element-shade: #356143;
-  --element-shape: polygon(94% 7%, 92% 43%, 65% 71%, 35% 77%, 9% 98%, 4% 91%, 25% 65%, 28% 42%, 53% 19%);
+  --element-icon: url("../../assets/ui/linh-can/moc.png");
 }
 
 [data-root-element="thuy"] {
   --element: #9bd6fc;
   --element-shade: #365b7b;
-  --element-shape: polygon(50% 0, 79% 35%, 91% 61%, 83% 86%, 67% 98%, 33% 98%, 17% 86%, 9% 61%, 21% 35%);
+  --element-icon: url("../../assets/ui/linh-can/thuy.png");
 }
 
 [data-root-element="hoa"] {
   --element: #ffb386;
   --element-shade: #764034;
-  --element-shape: polygon(55% 0, 77% 30%, 73% 52%, 92% 41%, 96% 67%, 84% 90%, 60% 100%, 33% 96%, 12% 83%, 5% 61%, 26% 34%, 33% 56%, 47% 42%);
+  --element-icon: url("../../assets/ui/linh-can/hoa.png");
 }
 
 [data-root-element="tho"] {
   --element: #d7b68b;
   --element-shade: #68513c;
-  --element-shape: polygon(48% 13%, 70% 55%, 79% 36%, 100% 89%, 0 89%, 21% 44%, 30% 55%);
-}
-
-.spirit-root-glyph {
-  clip-path: var(--element-shape);
-  background: linear-gradient(145deg, #fff5d9, var(--element) 46%, var(--element-shade));
+  --element-icon: url("../../assets/ui/linh-can/tho.png");
 }
 
 .spirit-root-glyph {
   display: block;
-  width: clamp(16px, 3vw, 25px);
+  width: 100%;
   aspect-ratio: 1;
+  background: var(--element-icon, none) center / contain no-repeat;
+  image-rendering: pixelated;
 }
 
 .spirit-root-options {
@@ -180,17 +172,19 @@
 }
 
 .spirit-root-option {
+  --tablet-corner: #ac845982;
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
-  min-height: 60px;
-  padding: 5px 2px;
-  border: 1px solid #697685;
-  background: linear-gradient(155deg, #344052, #213040);
-  box-shadow: inset 0 0 0 2px #1d2b39;
+  min-height: 74px;
+  padding: 5px 3px 7px;
+  border: 1px solid #8a7258;
+  background: radial-gradient(ellipse at 50% 24%, #40505b, #24313e 72%, #202a36);
+  box-shadow: inset 0 0 0 2px #182532, inset 0 0 0 3px #9c78433b;
   color: #e0d8ca;
   font-size: clamp(.77rem, 2.5vw, .94rem);
   font-weight: 700;
@@ -198,28 +192,52 @@
   touch-action: manipulation;
 }
 
-.spirit-root-option[data-owned="false"] .spirit-root-glyph { opacity: .7 }
+.spirit-root-option::before {
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) top left / 6px 1px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) top left / 1px 6px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) top right / 6px 1px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) top right / 1px 6px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) bottom left / 6px 1px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) bottom left / 1px 6px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) bottom right / 6px 1px no-repeat,
+    linear-gradient(var(--tablet-corner), var(--tablet-corner)) bottom right / 1px 6px no-repeat;
+  content: '';
+}
+
+.spirit-root-option .spirit-root-glyph { width: min(100%, 48px) }
+
+.spirit-root-option[data-owned="false"] .spirit-root-glyph { opacity: .8 }
 
 .spirit-root-option[data-owned="true"]::after {
   position: absolute;
   inset: 5px 5px auto auto;
-  width: 7px;
+  width: 5px;
   aspect-ratio: 1;
   transform: rotate(45deg);
-  border: 1px solid #e6ddb3;
+  border: 1px solid #f9e3ae;
   background: var(--element);
+  box-shadow: 0 0 0 1px #372c24;
   pointer-events: none;
   content: '';
 }
 
 .spirit-root-option[aria-pressed="true"] {
+  --tablet-corner: #e4b97e;
   border-color: var(--element);
-  background: linear-gradient(148deg, var(--element-shade), #253647 82%);
-  box-shadow: inset 0 0 0 2px #252d3b, inset 0 -4px var(--element);
+  background: radial-gradient(ellipse at 50% 23%, var(--element-shade), #263444 82%);
+  box-shadow: inset 0 0 0 2px #29262c, inset 0 -3px var(--element);
   color: #fff3d9;
 }
 
-.spirit-root-option[aria-pressed="true"] .spirit-root-glyph { opacity: 1 }
+.spirit-root-option[aria-pressed="true"] .spirit-root-glyph {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--element) 57%, transparent));
+}
+
 .spirit-root-option:hover { border-color: #efd29a }
 .spirit-root-option:focus-visible { outline: 2px solid #fae3aa; outline-offset: 2px; z-index: 1 }
 
@@ -247,18 +265,11 @@
 .spirit-root-identity p { margin-top: 1px; color: var(--roots-muted); font-size: .84rem }
 
 .spirit-root-emblem {
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
-  width: 38px;
+  width: 40px;
   aspect-ratio: 1;
-  border: 1px solid var(--element);
-  border-radius: 50%;
-  background: linear-gradient(145deg, var(--element-shade), #1c293c);
-  box-shadow: inset 0 0 0 2px #1f2a39;
 }
-
-.spirit-root-emblem .spirit-root-glyph { width: 18px }
 
 [data-spirit-root-ownership] {
   margin-inline-start: auto;
@@ -333,7 +344,9 @@
     gap: 8px;
   }
   .spirit-roots-stage { min-height: clamp(174px, 59vw, 330px) }
-  .spirit-roots-stage-copy { bottom: 13px }
+  .spirit-roots-stage-copy { bottom: 13px; width: 42px }
+  .spirit-root-option { min-height: 65px }
+  .spirit-root-option .spirit-root-glyph { width: min(100%, 40px) }
 }
 
 @media (max-width: 420px) {
@@ -343,7 +356,8 @@
   }
   .spirit-roots-library { gap: 8px; padding: 12px }
   .spirit-root-abilities { grid-template-columns: 1fr }
-  .spirit-root-option { min-height: 49px }
+  .spirit-root-option { min-height: 58px }
+  .spirit-root-option .spirit-root-glyph { width: min(100%, 34px) }
 }
 
 @media (max-width: 350px) {

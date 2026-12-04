@@ -1,11 +1,12 @@
 import {clamp} from '../engine/pixels.js';
 import {spiritAttackArt} from './spirit-attack-art.js';
-import {drawSpiritCastAura} from './spirit-cast-aura.js';
+import {drawSpiritArtwork} from './spirit-artwork.js';
+import {spiritFireArt} from './spirit-fire-art.js';
 import {spiritSupportArt} from './spirit-support-art.js';
 
-const art = {...spiritAttackArt,...spiritSupportArt};
-const impactLifetimes = {hit:.46, burn:.54, heal:.61, blocked:.36, 'shield-end':.63};
-const supportRelease = {heal:.20, shield:.15};
+const art = {...spiritAttackArt,cone:spiritFireArt,...spiritSupportArt};
+const impactLifetimes = {hit:.72, burn:.66, heal:.72, blocked:.54, 'shield-end':.88};
+const supportRelease = {heal:.27, shield:.22};
 const maxEffects = 24;
 const identity = (x,y,z=0) => [x,y-z];
 
@@ -28,6 +29,7 @@ function createSpiritInk(ctx,reduced) {
   }
 
   return {
+    artwork(kind,options) { return drawSpiritArtwork(ctx,kind,options); },
     stroke(points,paint,width,opacity,closed=false) {
       if (!(opacity>0) || points.length<2) return;
       ctx.globalAlpha=clamp(opacity,0,1);
@@ -80,6 +82,19 @@ function createSpiritInk(ctx,reduced) {
       ctx.globalAlpha=clamp(opacity,0,1)*.27;
       ctx.fillStyle=gradient;
       ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+    },
+    light(x,y,radius,paint,opacity) {
+      if (reduced || !(opacity>0 && radius>0)) return;
+      radius=Math.min(24,radius);
+      const gradient=ctx.createRadialGradient(x,y,0,x,y,radius);
+      gradient.addColorStop(0,paint);
+      gradient.addColorStop(.31,`${paint}92`);
+      gradient.addColorStop(1,`${paint}00`);
+      ctx.globalCompositeOperation='screen';
+      ctx.globalAlpha=clamp(opacity,0,1)*.52;
+      ctx.fillStyle=gradient;
+      ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+      ctx.globalCompositeOperation='source-over';
     }
   };
 }
@@ -89,22 +104,19 @@ function castRelease(type) {
   return cue ? cue[0]*duration : supportRelease[type];
 }
 
-function contactTime(cast, hit) {
-  const {duration,cue:[start,end],reachAtRelease=0} = art[cast.type];
-  if (cast.type==='area') return duration*end;
-  const dx=hit.x-cast.x, dy=hit.y-cast.y;
-  const travel=cast.type==='line' ? dx*cast.axis.x+dy*cast.axis.y : Math.hypot(dx,dy);
-  const stride=Math.max(1,cast.effect.range-reachAtRelease);
-  return duration*(start+(end-start)*clamp((travel-reachAtRelease)/stride,0,1));
+export function spiritAttackTiming(effect) {
+  const {duration,cue:[start,end],reachAtRelease,radiusAtRelease}=art[effect.type];
+  return {release:duration*start, arrival:duration*end,
+    reach:effect.radius ?? effect.range, reachAtRelease:reachAtRelease ?? effect.radius*radiusAtRelease};
 }
 
 export function createSpiritRootEffects(reducedEffects = {}) {
   const visible = [];
 
-  function add(event,life,delay=0) {
+  function add(event,life) {
     if (!(life>0)) return;
     if (visible.length===maxEffects) visible.shift();
-    visible.push({...event,age:-delay,life});
+    visible.push({...event,age:0,life});
   }
 
   function emit(event) {
@@ -122,18 +134,16 @@ export function createSpiritRootEffects(reducedEffects = {}) {
       add(event,life);
       return;
     }
-    const recentCast=phase==='hit' && descriptor.cue && visible.findLast(active=>active.phase==='cast' && active.type===type);
-    const delay=recentCast ? Math.max(0,contactTime(recentCast,event)-recentCast.age) : 0;
-    const recoil=recentCast && type!=='area' ? recentCast.axis : undefined;
-    add({...event,recoil},impactLifetimes[phase],delay);
-    if (phase==='hit' && type==='area' && event.target) add({...event,phase:'chill'},(effect?.duration ?? 0)-delay,delay);
+    add(event,impactLifetimes[phase]);
+    if (phase==='hit' && type==='area' && event.target) add({...event,phase:'chill'},effect?.duration);
   }
 
   function ageEffects(dt, transientOnly = false) {
     for (let index=visible.length-1;index>=0;index--) {
       const event=visible[index];
-      const statusEffect=event.phase==='chill' || (event.phase==='cast' && Object.hasOwn(spiritSupportArt,event.type));
-      if (!transientOnly || !statusEffect) event.age+=dt;
+      // Casts and chill follow combat time, which pauses during background recovery.
+      const combatEffect=event.phase==='cast' || event.phase==='chill';
+      if (!transientOnly || !combatEffect) event.age+=dt;
       if (event.age>=event.life || event.hero?.hp<=0 || (event.phase==='chill' && event.target.hp<=0)) visible.splice(index,1);
     }
   }
@@ -152,10 +162,8 @@ export function createSpiritRootEffects(reducedEffects = {}) {
         const {phase,type,age,life}=event;
         if (age<0) continue;
         const descriptor=art[type];
-        if (phase==='cast') {
-          drawSpiritCastAura(ink,event,project,castRelease(type),reduced,layer);
-          descriptor.cast(ink,event,project,age/life,reduced,layer);
-        } else descriptor.impact(ink,event,project,age/life,reduced,layer);
+        const paint=phase==='cast' ? descriptor.cast : descriptor.impact;
+        paint(ink,event,project,age/life,reduced,layer);
       }
     } finally {
       ctx.restore();
@@ -167,10 +175,13 @@ export function createSpiritRootEffects(reducedEffects = {}) {
     if (!cast || cast.hero?.hp<=0) return;
     const {type,age,direction}=cast;
     const release=castRelease(type);
-    if (age<release) return {type,direction,frame:1,lean:-age/release};
-    const follow=(age-release)/.24;
+    if (age<release) {
+      const build=age/release;
+      return {type,direction,frame:build<.42 ? 0 : 1,lean:-(build**1.5)};
+    }
+    const follow=(age-release)/.33;
     if (follow>=1) return;
-    return {type,direction,frame:follow<.44 ? 2 : 3,lean:(1-follow)**2};
+    return {type,direction,frame:follow<.42 ? 2 : 3,lean:(1-follow)**2};
   }
 
   function targetRecoil(target) {

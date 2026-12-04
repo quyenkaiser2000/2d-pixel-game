@@ -5,18 +5,25 @@ export function spiritAreaCenter(effect, hero, axis, lockedTarget) {
   return {x:hero.x + axis.x * effect.offset, y:hero.y + axis.y * effect.offset};
 }
 
-export function spiritSkillHits(effect, hero, target, axis, center) {
-  if (effect.type === 'area') return Math.hypot(target.x - center.x, target.y - center.y) <= effect.radius;
-  const dx = target.x - hero.x;
-  const dy = target.y - hero.y;
-  const forward = dx * axis.x + dy * axis.y;
-  if (effect.type === 'line') {
+export function spiritSkillHits(cast, target, previous, start, end) {
+  const {type, effect, axis, center}=cast;
+  const origin=type==='area' ? center : cast;
+  const distance=(x,y)=>type==='line' ? (x-origin.x)*axis.x+(y-origin.y)*axis.y : Math.hypot(x-origin.x,y-origin.y);
+  const before=distance(previous.x,previous.y);
+  const after=distance(target.x,target.y);
+  if (before < start || after > end) return false;
+  if (type==='area') return true;
+
+  // The target may run past the wave between two updates. Test at their crossing.
+  const time=(before-start)/(end-start+before-after || 1);
+  const dx=previous.x+(target.x-previous.x)*time-origin.x;
+  const dy=previous.y+(target.y-previous.y)*time-origin.y;
+  const forward=dx*axis.x+dy*axis.y;
+  if (type==='line') {
     const sideways = dx * axis.lx + dy * axis.ly;
-    return forward >= 0 && forward <= effect.range && Math.abs(sideways) <= effect.lane;
+    return Math.abs(sideways) <= effect.lane;
   }
-  const distance = Math.hypot(dx, dy);
-  return effect.type === 'cone' && distance <= effect.range &&
-    forward >= distance * Math.cos(effect.angle * Math.PI / 180);
+  return forward >= Math.hypot(dx,dy)*Math.cos(effect.angle*Math.PI/180);
 }
 
 // Returns true while there are more ticks to apply.

@@ -101,22 +101,25 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     return true;
   }
 
-  function emitSpiritImpact(phase, effect) {
-    emitSpiritEffect({phase, type:effect.type, effect, x:wolf.x, y:wolf.y, target:wolf});
+  function emitSpiritImpact(phase, effect, recoil) {
+    emitSpiritEffect({phase, type:effect.type, effect, x:wolf.x, y:wolf.y, target:wolf, recoil});
   }
 
-  function hitSpiritSkill(effect, axis, center) {
-    if (encounter.outcome || !onWolfBank(hero.x,hero.y) ||
-        !spiritSkillHits(effect, hero, wolf, axis, center)) return;
-    const dx=hero.x-wolf.x, dy=hero.y-wolf.y;
+  function hitSpiritSkill(cast, start, end) {
+    const {effect, axis, x, y}=cast;
+    const previous=cast.previousTarget ?? wolf;
+    cast.previousTarget={x:wolf.x,y:wolf.y};
+    if (encounter.outcome || !onWolfBank(x,y) ||
+        !spiritSkillHits(cast,wolf,previous,start,end)) return false;
+    const dx=x-wolf.x, dy=y-wolf.y;
     const distance=Math.hypot(dx,dy) || 1;
-    if (!wolfPathClear(dx/distance,dy/distance,distance)) return;
+    if (!wolfPathClear(dx/distance,dy/distance,distance)) return false;
 
     const {attack}=hero.player.stats;
     const defense=wolfStats.defense*(1-(effect.defensePierce ?? 0));
     damageWolf(calculateHitDamage(effect.damageMultiplier,attack,defense));
-    emitSpiritImpact('hit',effect);
-    if (wolf.hp <= 0) return;
+    emitSpiritImpact('hit',effect,effect.type==='area' ? undefined : axis);
+    if (wolf.hp <= 0) return true;
     if (effect.slowFraction) slow={remaining:effect.duration,multiplier:1-effect.slowFraction};
     if (effect.burnMultiplier) {
       const damage=calculateHitDamage(effect.burnMultiplier,attack,defense);
@@ -126,6 +129,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
         emitSpiritImpact('burn',effect);
       });
     }
+    return true;
   }
 
   function moveWolf(dx,dy,dt) {

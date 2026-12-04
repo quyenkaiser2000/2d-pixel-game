@@ -27,7 +27,8 @@ OBSERVE_CANVAS = """() => {
     if (this.canvas.id === 'world' && window.desertCamera && image.dataset?.oasisLayer) {
       window.desertLayers.push(image.dataset.oasisLayer);
     }
-    if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') || image.dataset?.atlas === 'hero')) {
+    if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') ||
+        image.src?.endsWith('/thanh-van-di-bo.png') || image.dataset?.atlas === 'hero')) {
       const {e: x, f: y} = this.getTransform();
       window.heroPosition = {x, y};
       window.heroDraws = (window.heroDraws ?? 0) + 1;
@@ -420,23 +421,16 @@ def skills_hud(page, url, touch=False):
 
     dialog = page.locator('#feature-dialog')
     panel = dialog.locator('[data-hud-panel="skills"]')
-    activate(page.locator('#hud-shortcuts [data-hud-page="skills"]'))
+    shortcut = page.locator('#hud-shortcuts [data-hud-page="skills"]')
+    entries = panel.locator('[data-skill-entry]')
+    activate(shortcut)
     expect(dialog).to_be_visible()
     expect(dialog.locator('#feature-heading')).to_have_text('Kỹ năng')
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(panel.locator('[data-skill-entry]')).to_have_count(6)
-    for skill_id in ('kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'):
-        expect_skill_icon(panel.locator(f'[data-skill-entry="{skill_id}"] .skills-art'), skill_id)
+    expect(entries).to_have_count(1)
     fire = panel.locator('[data-skill-entry="liet-hoa-chuong"]')
-    expect(fire).to_have_attribute('data-learned', 'false')
-    activate(fire)
-    expect_skill_icon(panel.locator('[data-skills-seal]'), 'liet-hoa-chuong')
-    expect(panel.locator('[data-skills-qi-cost]')).to_have_text('16')
-    expect(panel.locator('[data-skills-cooldown]')).to_have_text('10 giây')
-    expect(panel.locator('[data-skill-stage-name]')).to_have_count(4)
-    expect(panel.locator('[data-skills-action="assign"]')).to_be_hidden()
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -514,14 +508,25 @@ def skills_hud(page, url, touch=False):
     activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
     activate(dialog.locator('#open-progression-admin'))
     admin = page.locator('#progression-debug-dialog')
-    admin.locator('#debug-spirit-root').select_option('hoa')
-    activate(admin.locator('#debug-add-spirit-root'))
+    root_option = admin.locator('#debug-spirit-root')
+    for root_id in ('hoa', 'thuy'):
+        root_option.select_option(root_id)
+        activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
-    activate(page.locator('#hud-shortcuts [data-hud-page="skills"]'))
+    activate(shortcut)
+    expect(entries).to_have_count(3)
+    expect(skill).to_be_visible()
+    water = panel.locator('[data-skill-entry="han-thuy-an"]')
+    expect(water).to_have_attribute('data-learned', 'true')
     expect(fire).to_have_attribute('data-learned', 'true')
+    expect_skill_icon(fire.locator('.skills-art'), 'liet-hoa-chuong')
+    activate(fire)
+    expect_skill_icon(panel.locator('[data-skills-seal]'), 'liet-hoa-chuong')
+    expect(panel.locator('[data-skills-qi-cost]')).to_have_text('16')
+    expect(panel.locator('[data-skills-cooldown]')).to_have_text('10 giây')
+    expect(panel.locator('[data-skill-stage-name]')).to_have_count(4)
     slot = panel.locator('[data-skill-slot="2"]')
     if touch:
-        activate(fire)
         activate(panel.locator('[data-skills-action="assign"]'))
         activate(slot)
     else:
@@ -538,9 +543,26 @@ def skills_hud(page, url, touch=False):
     expect(page.locator('#hero-qi-value')).to_have_text('44 / 60')
     expect(hotbar_skill.locator('.hud-skill-timer')).to_be_visible()
     expect(page.locator('#combat-status')).to_have_text('Liệt Hỏa Chưởng')
+
+    activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
+    activate(dialog.locator('#open-progression-admin'))
+    root_option.select_option('hoa')
+    activate(admin.locator('#debug-remove-spirit-root'))
+    activate(admin.locator('#debug-close'))
+    expect(hotbar_skill).to_have_count(0)
+    activate(shortcut)
+    expect(entries).to_have_count(2)
+    expect(fire).to_have_count(0)
+    expect(water).to_be_visible()
+    expect(panel.locator('[data-skills-name]')).to_have_text('Kiếm Khí')
+
     page.reload()
     ready(page, 'khe-truc')
     expect(hotbar_skill).to_have_count(0)
+    activate(shortcut)
+    expect(entries).to_have_count(1)
+    expect(skill).to_be_visible()
+    activate(dialog.locator('.hud-dialog-close'))
 
 
 def cultivation_admin(page):

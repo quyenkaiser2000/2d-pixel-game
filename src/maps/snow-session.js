@@ -41,7 +41,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       const wolfHit=enemy.hitWolf(technique,axis);
       return pvp.hitPlayers(technique,axis) || wolfHit;
     },
-    hitSpiritSkill:(effect,axis,center)=>enemy.hitSpiritSkill(effect,axis,center),
+    hitSpiritSkill:(attack,start,end)=>enemy.hitSpiritSkill(attack,start,end),
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
     meditateOnline:pvp.meditate,

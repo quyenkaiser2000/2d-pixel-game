@@ -4,7 +4,7 @@ import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-targ
 import { calculateCombatPower, dashStaminaCost } from './combat-stats.js';
 import { techniques } from './sword-combo.js';
 import { createSpiritDefense, spiritAreaCenter } from './spirit-root-combat.js';
-import { createSpiritRootEffects } from '../effects/spirit-root-effects.js';
+import { createSpiritRootEffects, spiritAttackTiming } from '../effects/spirit-root-effects.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
@@ -37,6 +37,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const dashGhosts = Array.from({length:12}, () => ({age:0, life:0}));
   const spiritEffects = createSpiritRootEffects(reducedEffects);
   const spiritDefense = createSpiritDefense(hero, spiritEffects.emit);
+  const spiritAttacks = [];
   let qiDelay = 0, spiritNotice = 0;
 
   const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
@@ -52,6 +53,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return directionFromVector(x,y);
   }
 
+  function windingUp() {
+    return spiritAttacks.some(attack => attack.age < attack.release);
+  }
+
   function stepAlong(dx,dy,stepSize) {
     const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/stepSize));
     for (let step=0; step<steps; step++) {
@@ -64,7 +69,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function requestJump() {
-    if (!canAct() || hero.hp<=0 || hero.jumpProgress!==undefined || hero.jumpLanding>.04 || dash.active ||
+    if (!canAct() || hero.hp<=0 || hero.jumpProgress!==undefined || hero.jumpLanding>.04 || dash.active || windingUp() ||
         (fight.index>=0 && (fight.freeze>0 || fight.age<techniques[fight.index].release))) return false;
     meditation.stop();
     stopSliding();
@@ -133,7 +138,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       return;
     }
     dash.requested=.55;
-    if (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0)) {
+    if (!windingUp() && (fight.index<0 || (fight.age>=techniques[fight.index].release && fight.freeze<=0))) {
       if (!dash.cooldown) startDash();
     }
   }
@@ -194,7 +199,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.cooldown=Math.max(0,dash.cooldown-dt);
     dash.requested=Math.max(0,dash.requested-dt);
     dash.resumeUntil=Math.max(0,dash.resumeUntil-dt);
-    if (!dash.active && dash.requested && !dash.cooldown && fight.freeze<=0
+    if (!dash.active && dash.requested && !dash.cooldown && fight.freeze<=0 && !windingUp()
         && (fight.index<0 || fight.age>=techniques[fight.index].release)) startDash();
     if (!dash.active) return false;
 
@@ -233,7 +238,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function attackInput() {
-    if (!canAct()) return false;
+    if (!canAct() || windingUp()) return false;
     meditation.stop();
     if (hero.jumpProgress!==undefined) {
       if (jump.attack!==undefined) return false;
@@ -254,7 +259,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function castSpiritSkill(skill) {
-    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined) return false;
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
     meditation.stop();
     const {effect} = skill;
     let axis, center;
@@ -281,11 +286,13 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       if (distance > 0) axis = {x:dx/distance, y:dy/distance, lx:-dy/distance, ly:dx/distance};
       if (effect.type === 'area') center = spiritAreaCenter(effect, hero, axis, target);
     }
-    spiritEffects.emit({phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
-      centerX:center?.x, centerY:center?.y});
+    const cast={phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
+      centerX:center?.x, centerY:center?.y};
+    spiritEffects.emit(cast);
     if (axis) {
       meditation.markCombat();
-      hitSpiritSkill(effect, axis, center);
+      spiritAttacks.push({...cast, ...spiritAttackTiming(effect), center, age:0, reached:0});
+      hero.stride=0;
     }
     hero.dashRecovery=0;
     stopSliding();
@@ -302,7 +309,22 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       spiritNotice = Math.max(0, spiritNotice - dt);
       if (!spiritNotice && !hero.meditating) showStatus(idleTitle());
     }
-    if (!canAct() || hero.hp <= 0 || hero.meditating) return;
+    if (!canAct() || hero.hp <= 0) {
+      spiritAttacks.length=0;
+      return;
+    }
+    for (let index=spiritAttacks.length-1;index>=0;index--) {
+      const attack=spiritAttacks[index];
+      attack.age+=dt;
+      if (attack.age < attack.release) continue;
+      const {arrival, release, reach, reachAtRelease}=attack;
+      const progress=clamp((attack.age-release)/(arrival-release),0,1);
+      const front=reachAtRelease+(reach-reachAtRelease)*progress;
+      const hit=hitSpiritSkill(attack,attack.reached,front);
+      if (hit || progress>=1) spiritAttacks.splice(index,1);
+      else attack.reached=front;
+    }
+    if (hero.meditating) return;
     const recoveryTime = Math.max(0, dt - qiDelay);
     qiDelay = Math.max(0, qiDelay - dt);
     const {maxQi} = hero.player.stats;
@@ -365,7 +387,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function toggleMeditation() {
     if (hero.meditating) return meditation.stop();
-    if (!canAct() || hero.hp<=0 || dash.active || fight.index>=0 || hero.jumpProgress!==undefined) return false;
+    if (!canAct() || hero.hp<=0 || dash.active || fight.index>=0 || hero.jumpProgress!==undefined || windingUp()) return false;
     if (directedInput()) {
       showStatus('Dừng di chuyển để ngồi thiền');
       return false;
@@ -392,7 +414,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
     hero.jumpLanding=Math.max(0,(hero.jumpLanding ?? 0)-dt);
     if (dashing) return;
-    if (!canAct() || hero.meditating) return;
+    if (!canAct() || hero.meditating || windingUp()) return;
     if (fight.index < 0) {
       move(dt);
       const direction=targetDirection() || directedInput();
@@ -466,6 +488,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
     drawSpiritEffects:spiritEffects.draw, spiritCasterPose:spiritEffects.casterPose, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritDefense.clear(); spiritEffects.clear(); },
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); },
     hasSpiritNotice:()=>spiritNotice>0};
 }

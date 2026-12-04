@@ -42,7 +42,7 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
     canAct: () => hero.hp > 0,
     targetDirection: () => enemy.targetDirection(),
     hitEnemy: (technique, axis) => enemy.hitWolf(technique, axis),
-    hitSpiritSkill: (effect, axis, center) => enemy.hitSpiritSkill(effect, axis, center),
+    hitSpiritSkill: (cast, start, end) => enemy.hitSpiritSkill(cast, start, end),
     spiritTarget: () => enemy.encounter.targeted ? enemy.wolf : undefined
   });
   const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects, lootRoll);
@@ -300,6 +300,10 @@ test('Kim Phong Trảm theo hướng khóa, xuyên phòng ngự và dùng Chân 
   const casting = createSkillCasting(() => 0);
   enemy.toggleTarget();
   assert.equal(casting.cast(hero, 2, combat.castSpiritSkill), true);
+  assert.equal(enemy.wolf.hp, 78);
+  advanceFrames(7);
+  assert.equal(enemy.wolf.hp, 78);
+  advanceFrames(1);
   assert.equal(enemy.wolf.hp, 61);
   assert.equal(hero.qi, 48);
   assert.equal(casting.remaining(hero.player, 'kim-phong-tram'), 7);
@@ -311,11 +315,50 @@ test('Kim Phong Trảm theo hướng khóa, xuyên phòng ngự và dùng Chân 
 });
 
 test('Linh nhận bám tọa độ mục tiêu đang khóa giữa hai hướng của sprite', () => {
-  const {combat, enemy} = prepareCombat([190, 318]);
+  const {combat, enemy, advanceFrames} = prepareCombat([190, 318]);
   enemy.toggleTarget();
   assert.equal(enemy.encounter.targeted, true);
   assert.equal(combat.castSpiritSkill(getSpiritRootSkill('kim')), true);
+  advanceFrames(10);
   assert.equal(enemy.wolf.hp, 61);
+});
+
+test('Có thể đệm lướt trong lúc tụ khí và linh nhận trượt nếu sói rời đường đánh', () => {
+  const {combat, enemy, hero, advanceFrames} = prepareCombat([202, 292]);
+  enemy.toggleTarget();
+  assert.equal(combat.castSpiritSkill(getSpiritRootSkill('kim')), true);
+  combat.requestDash();
+  advanceFrames(4);
+  assert.equal(combat.dash.active, false);
+  assert.equal(hero.stamina, hero.player.stats.maxStamina);
+  enemy.wolf.y += 32;
+  advanceFrames(1);
+  assert.equal(combat.dash.active, true);
+  assert.equal(hero.stamina, hero.player.stats.maxStamina - 20);
+  advanceFrames(12);
+  assert.equal(enemy.wolf.hp, 78);
+});
+
+test('Linh nhận vẫn trúng nếu sói băng qua mặt sóng giữa hai khung', () => {
+  const {combat, enemy, advanceFrames} = prepareCombat([202, 292]);
+  enemy.toggleTarget();
+  assert.equal(combat.castSpiritSkill(getSpiritRootSkill('kim')), true);
+  advanceFrames(6);
+  assert.equal(enemy.wolf.hp, 78);
+  enemy.wolf.x = 170;
+  advanceFrames(1);
+  assert.equal(enemy.wolf.hp, 61);
+});
+
+test('Hàn Thủy Ấn chỉ gây sát thương ở mép ấn sau khi vòng băng lan tới', () => {
+  const {combat, enemy, advanceFrames} = prepareCombat([196, 292]);
+  enemy.toggleTarget();
+  assert.equal(combat.castSpiritSkill(getSpiritRootSkill('thuy')), true);
+  enemy.wolf.y += 27;
+  advanceFrames(10);
+  assert.equal(enemy.wolf.hp, 78);
+  advanceFrames(3);
+  assert.equal(enemy.wolf.hp, 69);
 });
 
 test('Hàn Thủy Ấn làm chậm sói đang chạy. Liệt Hỏa Chưởng thiêu đốt và chỉ cấp chiến lợi phẩm một lần', () => {
@@ -323,15 +366,19 @@ test('Hàn Thủy Ấn làm chậm sói đang chạy. Liệt Hỏa Chưởng thi
   const chilled = prepareCombat([196, 292]);
   chilled.enemy.toggleTarget();
   assert.equal(chilled.combat.castSpiritSkill(getSpiritRootSkill('thuy')), true);
+  assert.equal(chilled.enemy.wolf.hp, 78);
+  chilled.advanceFrames(7);
   assert.equal(chilled.enemy.wolf.hp, 69);
   expected.advanceEncounterFrame();
   chilled.advanceEncounterFrame();
   assert.ok(Math.abs((chilled.enemy.wolf.x - 128) / (expected.enemy.wolf.x - 128) - .65) < 1e-9);
 
-  const {combat, enemy, hero} = prepareCombat([180, 292]);
+  const {combat, enemy, hero, advanceFrames} = prepareCombat([180, 292]);
   enemy.wolf.hp = 17;
   enemy.toggleTarget();
   assert.equal(combat.castSpiritSkill(getSpiritRootSkill('hoa')), true);
+  assert.equal(enemy.wolf.hp, 17);
+  advanceFrames(10);
   assert.equal(enemy.wolf.hp, 5);
   hero.x = 350;
   for (const hp of [3, 1, 0, 0]) {
@@ -339,6 +386,36 @@ test('Hàn Thủy Ấn làm chậm sói đang chạy. Liệt Hỏa Chưởng thi
     assert.equal(enemy.wolf.hp, hp);
   }
   assert.equal(getSpiritStones(hero.player), 12);
+});
+
+test('Liệt Hỏa Chưởng gây sát thương khi tới mép tầm 92 đơn vị', () => {
+  const inRange = prepareCombat([128, 384]);
+  const beyondRange = prepareCombat([128, 385]);
+  const skill = getSpiritRootSkill('hoa');
+  for (const encounter of [inRange, beyondRange]) {
+    encounter.enemy.toggleTarget();
+    assert.equal(encounter.combat.castSpiritSkill(skill), true);
+    encounter.advanceFrames(10);
+    assert.equal(encounter.enemy.wolf.hp, 78);
+  }
+  inRange.advanceFrames(1);
+  assert.equal(inRange.enemy.wolf.hp, 66);
+  beyondRange.advanceFrames(20);
+  assert.equal(beyondRange.enemy.wolf.hp, 78);
+});
+
+test('Liệt Hỏa Chưởng giữ đúng nhịp tụ lực khi game chạy nền', () => {
+  const {combat, enemy, advanceFrames} = prepareCombat([180, 292]);
+  enemy.toggleTarget();
+  assert.equal(combat.castSpiritSkill(getSpiritRootSkill('hoa')), true);
+  advanceFrames(3);
+  const pose = combat.spiritCasterPose();
+  assert.equal(pose.type, 'cone');
+  combat.advanceAmbient(10);
+  assert.deepEqual(combat.spiritCasterPose(), pose);
+  assert.equal(enemy.wolf.hp, 78);
+  advanceFrames(8);
+  assert.equal(enemy.wolf.hp, 66);
 });
 
 test('Thanh Mộc Hồi Nguyên hồi từng nhịp, Thạch Giáp hấp thụ cú cắn rồi vỡ khi hết giáp', () => {

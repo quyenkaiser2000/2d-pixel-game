@@ -1,237 +1,258 @@
 import {clamp} from '../engine/pixels.js';
 
-const turn = Math.PI * 2;
-const metal = {body:'#e88e31', edge:'#ffd568', core:'#fff7d0'};
-const flame = {body:'#e34424', edge:'#ffa431', core:'#fff0a2'};
-const frost = {body:'#459fc9', edge:'#8ce2f4', core:'#eaffff'};
-const palmStart = 9;
-const palmReach = 21;
-const palmReleaseScale = .86;
-const palmLean = .8;
-const timings = {
-  line:{duration:.64,cue:[.10,.29],reachAtRelease:9},
-  area:{duration:1.05,cue:[.17,.17]},
-  cone:{duration:.82,cue:[.12,.26],reachAtRelease:palmStart+palmReach*palmReleaseScale*palmLean}
-};
+const turn=Math.PI*2;
+const metal={shade:'#914732',body:'#d87a25',edge:'#ffca60',hot:'#ffeaa6',core:'#fffbe1'};
+const frost={shade:'#294c70',body:'#4b91bd',edge:'#78ddf3',hot:'#b4f1ff',core:'#f3ffff'};
+const metalTiming={duration:1.04,cue:[.22,.42],reachAtRelease:10};
+const waterTiming={duration:1.52,cue:[.23,.43],radiusAtRelease:.22};
 
-function progress(t, start, end) {
-  return clamp((t-start)/(end-start),0,1);
+const span=(t,start,end)=>clamp((t-start)/(end-start),0,1);
+const ease=t=>1-(1-t)**3;
+
+function ray(project,x,y,axis,anchor=0) {
+  const floorX=x+axis.x*anchor, floorY=y+axis.y*anchor;
+  return (f,s=0,z=0)=>project(x+axis.x*f-axis.y*s,y+axis.y*f+axis.x*s,z,floorX,floorY);
 }
 
-function ringPoints(project,x,y,radius,start,end,segments) {
-  return Array.from({length:segments+1},(_,i)=>{
-    const angle=start+(end-start)*i/segments;
-    return project(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius,0);
-  });
+function spark(ink,at,strength,rx,ry,palette) {
+  const [x,y]=at;
+  ink.ribbon([[x-rx,y+1],[x,y],[x+rx,y-1]],palette.edge,5,strength*.76);
+  ink.ribbon([[x-rx*.71,y],[x,y],[x+rx*.71,y]],palette.core,1.65,strength);
+  ink.ribbon([[x,y-ry],[x,y],[x,y+ry*.75]],palette.core,2.1,strength*.88);
+  ink.dot(x-.8,y-.8,1.6,1.6,palette.core,strength);
 }
 
-function axisPoint(project,x,y,axis,anchor) {
-  const groundX=anchor===undefined ? undefined : x+axis.x*anchor;
-  const groundY=anchor===undefined ? undefined : y+axis.y*anchor;
-  return (forward,side=0,height=0)=>project(
-    x+axis.x*forward-axis.y*side,y+axis.y*forward+axis.x*side,height,groundX,groundY
-  );
-}
-
-function spark(ink,x,y,rx,ry,palette,opacity) {
-  ink.ribbon([[x-rx,y+1],[x,y],[x+rx,y-1]],palette.edge,3,opacity*.75);
-  ink.ribbon([[x,y-ry],[x,y],[x,y+ry*.85]],palette.core,2.2,opacity*.85);
-  ink.dot(x-1,y-1,2,2,palette.core,opacity);
+function swordCharge(ink,at,t,reduced,layer) {
+  const pressure=ease(t);
+  if (layer==='back') {
+    const floor=[at(-11,11),at(-5,14),at(7,12),at(18,6)];
+    ink.ribbon(floor,metal.body,3.8,pressure*.54);
+    ink.ribbon(floor,metal.hot,1.8,pressure*.63);
+    return;
+  }
+  const aura=at(9,-1,18);
+  ink.light(...aura,15,metal.edge,pressure*.71);
+  const number=reduced ? 2 : 4;
+  for (let index=0;index<number;index++) {
+    const side=index%2 ? -1 : 1;
+    const pull=(1-pressure)*.63+.37;
+    const arm=(15+index*2)*pull;
+    const path=[at(-5-index,side*arm,9),at(3,side*arm,16+index),
+      at(6,side*arm*.42,20),aura];
+    ink.ribbon(path,metal.body,3.3,pressure*.72);
+    ink.ribbon(path.slice(1),metal.hot,1.5,pressure);
+  }
+  spark(ink,aura,pressure,.9+10*t*t,4.7+2*t,metal);
 }
 
 function metalCast(ink,{x,y,axis,effect},project,t,reduced,layer) {
-  const {cue:[windup,contact],reachAtRelease}=timings.line;
-  if (t<windup) return;
-  const travel=progress(t,windup,contact);
-  const drift=progress(t,contact,.74);
-  const opacity=(.55+.45*travel)*(1-drift)**1.62;
-  if (!opacity) return;
-  const tip=reachAtRelease+(effect.range-reachAtRelease)*travel;
-  const tail=Math.max(0,tip-(13+39*travel)*(1-.68*drift));
-  const ground=axisPoint(project,x,y,axis);
-  if (layer==='back') {
-    const reflected=[ground(tail),ground((tail+tip)*.5),ground(tip)];
-    ink.ribbon(reflected,metal.body,2.4,opacity*.44);
+  const {cue:[release,contact],reachAtRelease}=metalTiming;
+  const atOrigin=ray(project,x,y,axis);
+  if (t<release) {
+    swordCharge(ink,atOrigin,t/release,reduced,layer);
     return;
   }
-  const at=axisPoint(project,x,y,axis,tip);
-  const strands=reduced ? [0] : [-1,0,1];
-  for (const strand of strands) {
-    const points=Array.from({length:10},(_,i)=>{
+  const travel=span(t,release,contact);
+  const tip=reachAtRelease+(effect.range-reachAtRelease)*travel;
+  const fade=span(t,contact,1);
+  const opacity=(1-fade)**1.43;
+  const tail=Math.max(0,tip-(12+58*travel)*(1-.63*fade));
+  const point=ray(project,x,y,axis,tip);
+  const crest=span(t,release,release+.09)*(1-span(t,contact+.04,.71));
+
+  if (layer==='back') {
+    ink.light(...point(tip,0,9),17,metal.edge,opacity*.62);
+    const floor=Array.from({length:10},(_,i)=>{
       const p=i/9;
-      const spread=(1-p)*(5+5*drift);
-      return at(tail+(tip-tail)*p,strand*spread+4*Math.sin(p*Math.PI)*drift,13+4*p+strand);
+      const f=tail+(tip-tail)*p;
+      return project(x+axis.x*f,y+axis.y*f,.45);
     });
-    ink.ribbon(points,strand ? metal.body : metal.edge,strand ? 2 : 5,opacity*(strand ? .68 : .94));
-    if (!strand) ink.ribbon(points.slice(2),metal.core,2.4,opacity);
+    ink.ribbon(floor,metal.body,5.1,opacity*.52);
+    ink.ribbon(floor,metal.hot,1.7,opacity*.70);
+    return;
   }
+
+  const leading=point(tip+3,0,17.5);
+  const imageWidth=(35+71*ease(travel))*(1-.13*fade);
+  const art=ink.artwork('line',{
+    x:leading[0],y:leading[1],width:imageWidth,height:imageWidth*.57,
+    angle:Math.atan2(axis.y,axis.x),anchorX:.96,anchorY:.50,
+    tilt:1-Math.abs(axis.y)*.15,opacity:opacity*(.45+.53*travel),reveal:.43+.57*travel
+  });
+  const curl=reduced ? 0 : 1+fade*3.5;
+  const ribbon=Array.from({length:14},(_,index)=>{
+    const p=index/13;
+    return point(tail+(tip-tail)*p,Math.sin(p*Math.PI)*curl*(1-2*p),11+6.5*p);
+  });
+  const ribbonAlpha=opacity*(art ? .48 : 1);
+  ink.ribbon(ribbon,metal.shade,12.5,ribbonAlpha*.70);
+  ink.ribbon(ribbon,metal.body,10.2,ribbonAlpha*.88);
+  ink.ribbon(ribbon.slice(1),metal.edge,7.3,ribbonAlpha);
+  ink.ribbon(ribbon.slice(4),metal.hot,4.8,ribbonAlpha);
+  ink.ribbon(ribbon.slice(6),metal.core,2.5,ribbonAlpha*(.80+.20*crest));
+  const front=point(tip,0,17.5);
+  spark(ink,front,opacity*(.6+.4*crest),9+4*crest,4.2+1.6*crest,metal);
   if (reduced) return;
-  for (let i=0;i<5;i++) {
-    const speed=(i+1)/6;
-    ink.dot(...at(Math.max(0,tail-9*speed+15*drift),(-1)**i*(4+9*drift)*speed,13+6*drift),1.25,1.25,metal.edge,opacity*.78);
+
+  for (const side of [-1,1]) {
+    const w=Array.from({length:9},(_,index)=>{
+      const p=index/8;
+      const f=tail+(tip-tail)*p*.89;
+      return point(f,side*(3+8*Math.sin(p*Math.PI))*(.48+.52*travel+fade*.36),9+5*p+side*2);
+    });
+    ink.ribbon(w,metal.body,4,opacity*.72);
+    ink.ribbon(w.slice(2),side<0 ? metal.edge : metal.hot,1.9,opacity);
+  }
+  for (let i=0;i<8;i++) {
+    const lag=(i%4)*.048;
+    const life=span(t,release+lag,.70+lag);
+    if (!life || life>=1) continue;
+    const side=i%2 ? -1 : 1;
+    const f=clamp(tip-7-(i+1)*6+life*(i%3)*7,0,effect.range);
+    const beside=side*(4+life*(5+i%3*3));
+    const height=12+8*Math.sin(life*Math.PI);
+    const p=point(f,beside,height);
+    ink.ribbon([point(f-6,beside*.87,height+1),point(f-3,beside*.95,height+1),p],metal.edge,2.2,(1-life)*opacity);
+    ink.dot(...p,1.8,1.45,metal.hot,(1-life)*opacity);
   }
 }
 
-// Four separated fingers and one thumb. Local +forward follows the cast, with a slight rise toward the fingers.
-const palm = [[-7,-11],[-10,-7],[-12,-2],[-16,2],[-17,5],[-14,7],[-11,6],[-8,2],
-  [-9,12],[-9,16],[-6,18],[-3,16],[-3,7],[-2,7],[-2,18],[0,21],[3,20],
-  [4,18],[3,8],[4,8],[6,16],[9,17],[11,14],[9,6],[10,5],[13,11],[16,10],
-  [17,7],[13,0],[12,-5],[8,-10],[2,-13]];
-const palmCenter = [[-7,-1],[-4,4],[1,5],[6,4],[10,0],[7,-5],[2,-8],[-3,-7]];
-const palmCore = [[-5,-.5],[-2,3],[3,4],[6,2],[4,-1],[-1,-3]];
-const palmVeins = [
-  [[-12.5,4.7],[-9.8,2],[-7,-1],[-3,0]],
-  [[-6.5,15],[-5.8,9],[-6.3,5],[-3,2]],
-  [[1,17.5],[1,11],[.6,6],[1.7,2]],
-  [[8.9,13.7],[7.3,9],[5.3,5.1],[4,2]],
-  [[13.4,7.4],[10,5.3],[8,2.6],[5.2,.7]]
-];
-
-function fireCast(ink,{x,y,axis,effect},project,t,reduced,layer) {
-  if (layer==='back') return;
-  const {cue:[windup,contact],reachAtRelease}=timings.cone;
-  const travel=progress(t,windup,contact);
-  const linger=progress(t,contact,.73);
-  if (linger>=1) return;
-  const gather=progress(t,0,windup);
-  const size=(.32+(palmReleaseScale-.32)*gather+.12*travel)*(1-.24*linger);
-  const opacity=t<windup ? .54+.46*gather : 1-progress(linger,.30,1);
-  const tip=reachAtRelease+(effect.range-reachAtRelease)*travel;
-  const front=t<windup ? palmStart : tip-palmReach*size*palmLean;
-  const depth=10+3*travel;
-  const at=axisPoint(project,x,y,axis,front);
-  const point=([side,forward])=>{
-    const curl=reduced ? 0 : Math.sin((t*3+forward*.024)*turn)*(1+.95*linger);
-    return at(Math.max(0,front+forward*size*palmLean),side*size+curl,depth+forward*size*.19);
-  };
-
-  const reachFade=1-progress(t,contact,.54)**.63;
-  const alpha=opacity*reachFade;
-  const wrist=point([0,-11]);
-  const tail=[point([-3,-23]),point([2,-18]),point([-2,-14]),wrist];
-  if (!reduced) ink.ribbon(tail,flame.body,4,alpha*.51);
-  const silhouette=palm.map(point);
-  ink.fill(silhouette,flame.body,alpha*.31);
-  ink.stroke(silhouette,flame.edge,1.4,alpha*.67,true);
-  ink.fill(palmCenter.map(point),flame.edge,alpha*.51);
-  ink.fill(palmCore.map(point),flame.core,alpha*.78);
-  for (const [index,vein] of palmVeins.entries()) {
-    if (reduced && index%2) continue;
-    const pulse=.68+.32*Math.sin((t*6+index*.17)*turn);
-    ink.ribbon(vein.map(point),index%2 ? flame.edge : flame.core,2.2,alpha*pulse);
+function metalImpact(ink,event,project,t,reduced,layer) {
+  const {x,y}=event;
+  const at=ray(project,x,y,event.recoil ?? {x:1,y:0});
+  const flash=1-span(t,.028,.115);
+  const plume=(1-span(t,.075,.59))**1.23;
+  if (layer==='back') {
+    ink.light(...at(0,0,13),22,metal.edge,plume*.92);
+    const crease=[at(-7,-8*t),at(4+12*t,0),at(16+19*t,4*t)];
+    ink.ribbon(crease,metal.body,4.5,plume*.69);
+    ink.ribbon(crease,metal.hot,1.7,plume*.86);
+  } else {
+    const stroke=[at(-10,1,13),at(0,0,15),at(16+19*t,-4*t,18)];
+    ink.ribbon(stroke,metal.body,13,plume*.71);
+    ink.ribbon(stroke,metal.edge,8,plume*.93);
+    ink.ribbon(stroke,metal.hot,3.5,plume);
+    spark(ink,at(0,0,15),flash,16,10,metal);
   }
+  const count=reduced ? 3 : 9;
+  for (let i=0;i<count;i++) {
+    const side=i%2 ? -1 : 1;
+    if ((side<0)!==(layer==='back')) continue;
+    const life=span(t,(i%3)*.035,.62+(i%3)*.11);
+    if (life<=0 || life>=1) continue;
+    const move=ease(life);
+    const f=(14+i*2.6)*move, s=side*(4+2*i)*move;
+    const z=13+Math.sin(life*Math.PI)*(5+i%4*3)-9*life;
+    const p=at(f,s,z);
+    const trace=[at(f-6,s*.65,z+1),at(f-3,s*.85,z+1),p];
+    ink.ribbon(trace,i%3 ? metal.edge : metal.hot,2.6,(1-life)**1.1);
+    if (!reduced) ink.dot(...p,1.3,1.45,metal.core,(1-life)*.85);
+  }
+}
+
+function groundArc(project,x,y,radius,start,end,segments=16) {
+  return Array.from({length:segments+1},(_,i)=>{
+    const a=start+(end-start)*i/segments;
+    return project(x+Math.cos(a)*radius,y+Math.sin(a)*radius,.25);
+  });
+}
+
+function sliver(ink,project,x,y,z,width,height,lean,alpha) {
+  const [bx,by]=project(x,y,z), [cx,cy]=project(x,y,z+height,x,y);
+  const peak=[cx+lean,cy];
+  ink.fill([[bx-width,by],[bx-width*.6,by-height*.45],peak,[bx+width,by-height*.28],[bx+width*.65,by]],frost.shade,alpha*.90);
+  ink.fill([[bx-width,by],[bx-width*.6,by-height*.45],peak,[bx,by-height*.44],[bx+width*.13,by]],frost.edge,alpha);
+  ink.fill([[bx+width*.13,by],[bx,by-height*.44],peak,[bx+width,by-height*.28],[bx+width*.65,by]],frost.body,alpha*.94);
+  ink.stroke([[bx,by-height*.44],peak],frost.core,1.1,alpha*.91);
 }
 
 function waterCast(ink,{centerX:x,centerY:y,effect},project,t,reduced,layer) {
-  const snap=timings.area.cue[0];
-  const reach=effect.radius;
-  const focus=progress(t,0,snap);
-  const dissolve=progress(t,snap,.84);
-  const brightness=(.38+.62*focus)*(1-dissolve)**1.45;
+  const {cue:[release,arrival],radiusAtRelease}=waterTiming;
+  const focus=span(t,0,release), wave=span(t,release,arrival);
+  const drift=span(t,release+.17,1), opacity=(1-drift)**1.44;
   const rear=layer==='back';
+  if (t<release) {
+    const gather=ease(focus);
+    const seal=groundArc(project,x,y,effect.radius,-1.7,-1.7+turn*gather);
+    if (rear) {
+      ink.ribbon(seal,frost.shade,4,gather*.64);
+      ink.ribbon(seal,frost.edge,2.2,gather*.92);
+      ink.light(...project(x,y,5),16,frost.body,gather*.83);
+    } else {
+      const [cx,cy]=project(x,y,12+29*(1-gather)**2);
+      const r=3+5*gather;
+      const stamp=[[cx-r,cy],[cx,cy-r*1.35],[cx+r,cy],[cx,cy+r*.68]];
+      ink.fill(stamp,frost.shade,gather*.72);
+      ink.stroke(stamp,frost.edge,1.25,gather,true);
+      spark(ink,[cx,cy],gather,r+1.5,r,frost);
+    }
+    return;
+  }
+
+  const radius=effect.radius*(radiusAtRelease+(1-radiusAtRelease)*wave);
   if (rear) {
-    const radius=reach*(.61+.39*focus);
-    for (const offset of [0,Math.PI]) {
-      const lead=offset-1.8+focus*1.56+dissolve*1.28;
-      const sweep=.36+2.39*focus-1.12*dissolve;
-      const current=ringPoints(project,x,y,radius,lead-sweep,lead,16);
-      ink.ribbon(current,frost.body,3.9,brightness*.64);
-      ink.ribbon(current,frost.edge,1.8,brightness);
-      if (!reduced) {
-        const inner=ringPoints(project,x,y,radius*(.83+.10*dissolve),lead-sweep*.79,lead-.23,12);
-        ink.ribbon(inner,frost.core,1.35,brightness*.71);
-      }
-    }
+    const edge=groundArc(project,x,y,radius,-1.7,-1.7+turn);
+    const sparkle=groundArc(project,x,y,radius*.92,drift*3.3,drift*3.3+2.42);
+    ink.stroke(edge,frost.shade,4.6,opacity*.64,true);
+    ink.stroke(edge,frost.edge,2.65,opacity*.90,true);
+    ink.ribbon(sparkle,frost.hot,3,opacity);
+    const wash=1-span(t,release,release+.17);
+    ink.light(...project(x,y,5),23,frost.edge,wash);
   }
 
-  if (t<snap+.07) {
-    const [px,py]=project(x,y,5+24*(1-focus)**2);
-    const power=brightness*(1-progress(t,snap,snap+.07));
-    if (!rear) spark(ink,px,py,5+3*focus,9-4*focus,frost,power);
-    else ink.glow(px,py,10,frost.body,power*.75);
-  }
-  if (t<snap) return;
-
-  const shards=reduced ? 4 : 8;
-  for (let index=0;index<shards;index++) {
-    const a=(index+.32)*turn/shards;
-    if ((Math.sin(a)<0)!==rear) continue;
-    const drift=progress(t,snap+index*.004,snap+.37+index*.014);
-    const radius=reach*(.40+(index%3)*.10+drift*.42);
-    const px=x+Math.cos(a)*radius, py=y+Math.sin(a)*radius;
-    const peak=Math.sin(Math.PI*drift);
-    const z=4+13*peak;
-    const [sx,sy]=project(px,py,z);
-    const [bx,by]=project(px,py,z-5-6*peak);
-    const lean=2+3*drift;
-    const alpha=brightness*peak;
-    ink.fill([[bx,by],[sx-lean,sy+2],[sx+1,sy-3],[sx+lean,sy+3]],frost.body,alpha*.74);
-    ink.ribbon([[bx,by],[sx-1,sy+3],[sx+1,sy-3]],frost.core,2.1,alpha);
-    if (!reduced && index%2===0) ink.dot(sx+1,sy-4,1.4,1.4,frost.edge,alpha);
-  }
-}
-
-function frostHold(ink,event,project,t,reduced,layer) {
-  const {x,y}=event.target ?? event;
-  const opacity=.42*progress(t,0,.06)*(1-progress(t,.76,1));
-  const rear=layer==='back';
-  const sign=rear ? -1 : 1;
-  const fly=(event.age*(reduced ? .43 : .78)+(rear ? .47 : 0))%1;
-  const fade=Math.sin(fly*Math.PI)*opacity;
-  const points=Array.from({length:9},(_,i)=>{
-    const p=i/8;
-    const angle=(rear ? Math.PI : 0)+.18+p*2.16+fly*.49;
-    return project(x+Math.cos(angle)*(14+4*p),y+sign*3+7*Math.sin(angle),2+fly*14*p);
+  const bloom=ease(span(t,release,arrival));
+  const [stampX,stampY]=project(x,y,1);
+  ink.artwork('area',{
+    x:stampX,y:stampY,width:effect.radius*(1.23+1.35*bloom),height:effect.radius*(1.10+1.12*bloom),
+    anchorY:.60,portion:layer,opacity:(.20+.73*bloom)*opacity
   });
-  ink.ribbon(points,frost.body,3.5,fade*.86);
-  ink.ribbon(points.slice(2),frost.edge,1.45,fade);
-  if (!reduced) {
-    const [px,py]=points[7];
-    ink.dot(px,py-4,1.35,1.35,frost.core,fade);
-  }
-}
 
-function offensiveImpact(palette,ink,event,project,t,reduced,layer) {
-  if (layer==='back') return;
-  const burn=event.phase==='burn';
-  const {x,y}=burn ? event.target ?? event : event;
-  const [px,py]=project(x,y,burn ? 12+t*7 : 15);
-  const fade=(1-progress(t,0,1))**1.5;
-  if (burn) {
-    const flicker=[[px,py-10],[px+4,py-3],[px+5,py+1],[px+2,py+4],
-      [px-3,py+4],[px-5,py],[px-4,py-4],[px-2,py-2]];
-    ink.fill(flicker,flame.body,fade*.61);
-    ink.ribbon([[px-4,py+1],[px-3,py-4],[px-2,py-2],[px,py-10]],flame.edge,2.4,fade);
-    ink.fill([[px,py-4],[px+2,py],[px+1,py+3],[px-2,py+2]],flame.core,fade);
-    return;
-  }
-  spark(ink,px,py,11*(1-t*.55),8*(1-t*.50),palette,fade);
-  if (reduced || palette===flame) return;
-  if (event.recoil && palette===metal) {
-    const at=axisPoint(project,x,y,event.recoil,0);
-    for (const side of [-1,1]) {
-      const length=8+19*t;
-      const streak=[at(length*.28,side*(3+3*t),15),at(length*.61,side*(5+3*t),18),
-        at(length,side*(5+4*t),19-7*t)];
-      ink.ribbon(streak,metal.edge,2.2,fade*.84);
-      ink.ribbon(streak,metal.core,1.1,fade);
-    }
-    return;
-  }
-  for (const side of [-1,1]) {
-    const distance=7+12*t;
-    ink.dot(px+side*distance,py+side*(4+t*4),2.3,2,palette.body,fade);
-    ink.dot(px+side*(distance+4),py-side*(2+t*3),1.5,1.5,palette.edge,fade);
+  const shards=reduced ? 5 : 10;
+  for (let i=0;i<shards;i++) {
+    const angle=(i+.28)*turn/shards;
+    if ((Math.sin(angle)<0)!==rear) continue;
+    const cue=release+(i%4)*.025;
+    const rise=span(t,cue,cue+.14);
+    const melt=span(t,cue+.14,.77+i%3*.065);
+    if (!rise || melt===1) continue;
+    const r=effect.radius*(.33+(i%5)*.11+.14*rise);
+    const wx=x+Math.cos(angle)*r, wy=y+Math.sin(angle)*r;
+    const size=ease(rise)*(1-melt)**.8;
+    const h=(8+i%4*4)*size, width=(3+i%3*1.1)*(.46+.54*size);
+    sliver(ink,project,wx,wy,0,width,h,Math.cos(angle)*4.5*size,opacity*(1-melt));
+    if (reduced) continue;
+    const scatter=span(t,cue+.06,cue+.46);
+    if (!scatter || scatter===1) continue;
+    const delta=ease(scatter)*(8+i%3*4);
+    const [sx,sy]=project(wx+Math.cos(angle)*delta,wy+Math.sin(angle)*delta,4+12*Math.sin(scatter*Math.PI));
+    const alpha=(1-scatter)*opacity;
+    ink.fill([[sx-2,sy],[sx,sy-3],[sx+2.7,sy+.6],[sx+.4,sy+2]],frost.edge,alpha);
+    ink.dot(sx,sy-1,1.4,1.2,frost.core,alpha);
   }
 }
 
 function iceImpact(ink,event,project,t,reduced,layer) {
-  if (event.phase==='chill') frostHold(ink,event,project,t,reduced,layer);
-  else offensiveImpact(frost,ink,event,project,t,reduced,layer);
+  const {x,y}=event.phase==='chill' ? event.target ?? event : event;
+  if (event.phase==='hit') {
+    const scale=1-span(t,.06,.65);
+    const at=project(x,y,7+2*t);
+    if (layer==='back') ink.light(...at,18,frost.body,scale);
+    else spark(ink,at,scale,8+11*t,7+8*t,frost);
+    return;
+  }
+  const rear=layer==='back';
+  const motion=(event.age*(reduced ? .46 : .73)+(rear ? .5 : 0))%1;
+  const fade=Math.sin(motion*Math.PI)*.65*(1-span(t,.77,1));
+  const points=Array.from({length:9},(_,i)=>{
+    const p=i/8, angle=(rear ? Math.PI : 0)+.29+p*2.35+motion*.43;
+    return project(x+Math.cos(angle)*(13+5*p),y+8*Math.sin(angle),1+motion*16*p);
+  });
+  ink.ribbon(points,frost.shade,3.4,fade*.72);
+  ink.ribbon(points,frost.edge,2.1,fade);
+  if (!reduced) ink.dot(...points[7],1.6,1.6,frost.core,fade);
 }
 
-export const spiritAttackArt = {
-  line:{...timings.line,cast:metalCast,impact:offensiveImpact.bind(null,metal)},
-  area:{...timings.area,cast:waterCast,impact:iceImpact},
-  cone:{...timings.cone,cast:fireCast,impact:offensiveImpact.bind(null,flame)}
+export const spiritAttackArt={
+  line:{...metalTiming,cast:metalCast,impact:metalImpact},
+  area:{...waterTiming,cast:waterCast,impact:iceImpact}
 };

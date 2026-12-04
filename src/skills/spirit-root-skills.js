@@ -13,7 +13,7 @@ function skill(requiredSpiritRoot, definition) {
 const kim = {type:'line', range:104, lane:12, damageMultiplier:1.8, defensePierce:.35};
 const moc = {type:'heal', fraction:.03, ticks:4, interval:1};
 const thuy = {type:'area', range:88, offset:62, radius:32, damageMultiplier:1.05, slowFraction:.35, duration:3};
-const hoa = {type:'cone', range:64, angle:40, damageMultiplier:1.35, burnMultiplier:.25, ticks:3, interval:1};
+const hoa = {type:'cone', range:92, angle:40, damageMultiplier:1.35, burnMultiplier:.25, ticks:3, interval:1};
 const tho = {type:'shield', fraction:.15, duration:5};
 
 export const spiritRootSkills = Object.freeze([

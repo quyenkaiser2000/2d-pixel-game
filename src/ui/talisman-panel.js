@@ -1,4 +1,5 @@
 import { talismanSkills } from '../skills/talisman.js';
+import { createBodyCultivatorPreview } from './body-cultivator-preview.js';
 
 export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
   const switcher = document.createElement('nav');
@@ -7,6 +8,7 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
   switcher.innerHTML = `
     <button type="button" data-skill-path="sword">Kiếm Tu</button>
     <button type="button" data-skill-path="talisman">Phù Tu <small>Thử nghiệm</small></button>
+    <button type="button" data-skill-path="body">Thể Tu</button>
   `;
   const sword = panel.querySelector('.skills-layout');
   const talisman = document.createElement('section');
@@ -36,8 +38,10 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
       <small class="talisman-note">Dùng thử trên cọc tập và Tuyết Lang.</small>
     </div>
   `;
+  const body = createBodyCultivatorPreview();
   panel.prepend(switcher);
-  panel.append(talisman);
+  panel.append(talisman, body.section);
+  panel.closest('dialog')?.addEventListener('close', () => body.setActive(false));
 
   const paths = [...switcher.querySelectorAll('button')];
   const slots = [...talisman.querySelectorAll('[data-talisman-slot]')];
@@ -45,15 +49,15 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
   const fields = Object.fromEntries(['art', 'name', 'control', 'description', 'qi', 'cooldown'].map(key =>
     [key, talisman.querySelector(`[data-talisman-${key}]`)]));
   let selected = 0;
-  let showingTalisman = false;
+  let path = 'sword';
   const number = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:2});
 
   function render() {
-    paths[0].setAttribute('aria-pressed', String(!showingTalisman));
-    paths[1].setAttribute('aria-pressed', String(showingTalisman));
-    sword.hidden = showingTalisman;
-    talisman.hidden = !showingTalisman;
-    if (!showingTalisman) return;
+    for (const button of paths) button.setAttribute('aria-pressed', String(button.dataset.skillPath === path));
+    sword.hidden = path !== 'sword';
+    talisman.hidden = path !== 'talisman';
+    body.setActive(path === 'body');
+    if (talisman.hidden) return;
     const skill = talismanSkills[selected];
     fields.art.dataset.skillIcon = skill.icon;
     fields.name.textContent = skill.name;
@@ -65,8 +69,8 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
     for (const [index, button] of slots.entries()) button.setAttribute('aria-pressed', String(index === selected));
   }
 
-  for (const [index, button] of paths.entries()) button.addEventListener('click', () => {
-    showingTalisman = index === 1;
+  for (const button of paths) button.addEventListener('click', () => {
+    path = button.dataset.skillPath;
     render();
   });
   for (const [index, button] of slots.entries()) button.addEventListener('click', () => {
@@ -76,7 +80,7 @@ export function bindTalismanPanel(panel, {talismanActive, setTalismanActive}) {
   toggle.addEventListener('click', () => setTalismanActive(!talismanActive()));
 
   return () => {
-    showingTalisman = talismanActive();
+    path = talismanActive() ? 'talisman' : 'sword';
     render();
   };
 }

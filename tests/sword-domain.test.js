@@ -41,14 +41,15 @@ test('Kiếm khí chém 10 nhịp trong vùng, mỗi mục tiêu chỉ "lần đ
   assert.ok(swordDomainTiming.busy < .3);                       // người thi triển được đi lại ngay
 });
 
-test('Choáng 1 giây (không đi được) rồi chậm 2 giây; bị chém tiếp không choáng lại', () => {
+test('Choáng 3 giây (không đi được) rồi chậm 2 giây; bị chém tiếp không choáng lại', () => {
+  assert.equal(swordDomainEffect.stunSeconds, 3);
   const api = createStatus();
   applySwordDomainStatus(api, 10, true);
-  assert.equal(api.stunned(10.5), true);
-  assert.equal(api.speedScale(10.5), 0);
-  assert.equal(api.stunned(11.01), false);
-  assert.ok(Math.abs(api.speedScale(11.5) - (1 - swordDomainEffect.slowFraction)) < 1e-9);
-  assert.equal(api.speedScale(13.01), 1);
+  assert.equal(api.stunned(12.5), true);
+  assert.equal(api.speedScale(12.5), 0);
+  assert.equal(api.stunned(13.01), false);
+  assert.ok(Math.abs(api.speedScale(14) - (1 - swordDomainEffect.slowFraction)) < 1e-9);
+  assert.equal(api.speedScale(15.01), 1);
   applySwordDomainStatus(api, 20, false);
   assert.equal(api.stunned(20.1), false);
   assert.ok(api.speedScale(20.1) < 1);
@@ -139,8 +140,8 @@ test('Máy chủ chạy Kiếm Vực: đã học, tầm, choáng một lần, ch
   assert.deepEqual([relayed.px, relayed.py], [600, 500]);
   offset += swordDomainTiming.firstPulse * 1000 + 30;
   const status = await victim.next(event => event.t === 'status');
-  assert.equal(status.stun, 1000);
-  assert.equal(status.slow, 3000);
+  assert.equal(status.stun, 3000);
+  assert.equal(status.slow, 5000);
   const firstHit = await victim.next(event => event.t === 'hit' && event.s === 'kv');
   assert.ok(firstHit.dmg > 0);
   assert.equal(bystander.inbox.some(event => event.t === 'status'), false);   // ngoài vùng

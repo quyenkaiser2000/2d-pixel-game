@@ -88,7 +88,7 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   const start = offset;
   offset = start + swordDomainTiming.firstPulse * 1000 + 30;
   const status = await defender.next(event => event.t === 'status');
-  assert.equal(status.stun, 1000);
+  assert.equal(status.stun, 3000);
 
   // Hộ thể mới (sau hồi chiêu) chặn trọn Kiếm Vực: không trừ máu, không choáng, không chậm.
   offset = start + swordDomainTiming.explosion * 1000 + 30;   // để Kiếm Vực trước nổ xong

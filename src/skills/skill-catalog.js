@@ -55,7 +55,7 @@ const swordCultivatorSkills = Object.freeze([
     icon:swordDomainSkillId,
     description:'Phóng một thanh kiếm vút lên trên đầu rồi cong chúi xuống cắm đất tại mục tiêu đang khóa (hoặc phía trước), ' +
       'mở kiếm trận bát quái bán kính 52. Kiếm khí chém loạn trong vùng 3 giây, mỗi nhịp 10% Tấn công, rồi nổ 120% Tấn công. ' +
-      'Ai trong vùng lần đầu bị chém thì choáng 1 giây (không đi, không chạy nhảy, không dùng chiêu), sau đó chậm 2 giây.',
+      'Ai trong vùng lần đầu bị chém thì choáng 3 giây (không đi, không chạy nhảy, không dùng chiêu), sau đó chậm 2 giây.',
     damageStages:Object.freeze([
       Object.freeze({name:'Kiếm khí ×10', damageMultiplier:swordDomainEffect.pulseMultiplier, description:'Mỗi 0,3 giây trong vùng.'}),
       Object.freeze({name:'Kiếm trận nổ', damageMultiplier:swordDomainEffect.explosionMultiplier, description:'Khi vùng khép lại.'})

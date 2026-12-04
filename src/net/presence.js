@@ -9,6 +9,8 @@ const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
+const flyingSwordListeners = new Set();
+let flyingSwordCast = 0;
 let meditationRequest = 0;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
@@ -38,6 +40,10 @@ function connect() {
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
       for (const listener of hitListeners) listener(data);
+      return;
+    }
+    if (data.t === 'fsc') {
+      for (const listener of flyingSwordListeners) listener(data);
       return;
     }
     if (data.t === 'spirit-heal-effect') {
@@ -98,6 +104,19 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
+  // Ngự Kiếm Phi Hồng: báo lúc thi triển (máy chủ kiểm hồi chiêu và báo cho người cùng map), rồi báo từng kiếm trúng.
+  sendFlyingSwordCast(cast, targetId) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
+    const c = ++flyingSwordCast;
+    socket.send(JSON.stringify({t:'fsc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
+    return c;
+  },
+  sendFlyingSwordHit(c, blade, targetId) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
+  },
+  sendFlyingSwordBlast(c, point, targetId) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsx', c, x:Math.round(point.x), y:Math.round(point.y), v:targetId}));
+  },
   sendHurt(damage, source = '') {
     lastKiller = source;
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
@@ -117,6 +136,7 @@ export const presence = {
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
+  onFlyingSword(listener) { flyingSwordListeners.add(listener); return () => flyingSwordListeners.delete(listener); },
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },

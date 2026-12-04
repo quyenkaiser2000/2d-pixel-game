@@ -14,7 +14,8 @@ export function publicProfile(progress) {
     stats:player.stats,
     realm:player.tier.label,
     power:calculateCombatPower(player.stats),
-    spiritRootIds:player.spiritRoots.rootIds
+    spiritRootIds:player.spiritRoots.rootIds,
+    learnedSkills:player.skillBook.snapshot().learned
   };
 }
 

@@ -25,6 +25,37 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     return targets.length > 0;
   }
 
+  // Ngự Kiếm Phi Hồng: người chơi khác là mục tiêu của phi kiếm; sát thương và kiếm trận do máy chủ tính.
+  function flyingSwordTargets() {
+    if (!others || presence.me()?.ko || safe()) return [];
+    return others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
+      hit(multiplier, explosion, blade, cast, point) {
+        if (!cast?.serverId) return;
+        if (explosion) presence.sendFlyingSwordBlast(cast.serverId, point, id);
+        else presence.sendFlyingSwordHit(cast.serverId, blade.index, id);
+      }}));
+  }
+
+  function flyingSwordLock() {
+    const target = lockedHero();
+    return target ? {key:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
+  }
+
+  function announceFlyingSword(cast) {
+    return presence.sendFlyingSwordCast(cast, lockedId && cast.targetKey === `p:${lockedId}` ? lockedId
+      : cast.targetKey?.startsWith('p:') ? cast.targetKey.slice(2) : null);
+  }
+
+  const offFlyingSword = presence.onFlyingSword(event => {
+    if (!combat || !others) return;
+    const target = () => {
+      if (event.mine) return {key:'me', x:hero.x, y:hero.y - 2, radius:12};
+      const other = event.tg ? others.actor(event.tg) : undefined;
+      return other ? {key:`p:${event.tg}`, x:other.x, y:other.y - 2, radius:12} : undefined;
+    };
+    combat.addRemoteFlyingSword({id:event.c, x:event.x, y:event.y, direction:event.d, target});
+  });
+
   const offHit = presence.onHit(event => {
     if (!others) return;
     const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
@@ -34,7 +65,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
-      hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : `${event.an} chém trúng bạn −${event.dmg}`);
+      const verb = event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của') : '';
+      hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
   });
 
@@ -152,11 +184,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
+    flyingSwordTargets, flyingSwordLock, announceFlyingSword,
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); }};
 }

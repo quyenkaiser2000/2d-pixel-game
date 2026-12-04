@@ -382,6 +382,7 @@ const input = createInput(hud, {
     skillCasting.cast(liveHero, slot, skill => {
       if (skill.action === 'basic-attack') return game.attack();
       if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
+      if (skill.action === 'flying-sword') return game.castFlyingSword?.() ?? false;
       return false;
     });
   },

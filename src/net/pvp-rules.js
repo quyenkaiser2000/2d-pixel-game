@@ -19,3 +19,6 @@ export function inStrikeArea(from, axis, technique, x, y, slack = 0) {
   const reach = technique.reach * (1 - .2 * axis.y * axis.y);
   return forward >= 3 - slack && forward <= reach + slack && Math.abs(sideways) <= technique.lane + slack;
 }
+
+// Ngồi thiền hồi 10% máu tối đa mỗi giây.
+export const meditationHpFractionPerSecond = .1;

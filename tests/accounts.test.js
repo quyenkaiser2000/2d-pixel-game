@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {test} from 'node:test';
+import {openAccountStore} from '../scripts/account-store.mjs';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -116,6 +117,50 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(identity.username, otherCredentials.username);
   assert.equal(identity.name, otherAccount.character.name);
   assert.equal(identity.skin, 'nguyet-hoa');
+});
+
+test('SQLite upgrades an old appearance table and keeps the chosen female skin', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-appearance-'));
+  t.after(() => rm(folder, {recursive:true, force:true}));
+  const file = join(folder, 'game.sqlite');
+  const db = new DatabaseSync(file);
+  try {
+    db.exec(`
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY,
+        username TEXT NOT NULL UNIQUE,
+        salt TEXT NOT NULL,
+        password_hash TEXT NOT NULL
+      ) STRICT;
+      CREATE TABLE character_appearances (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        name TEXT NOT NULL CHECK (length(name) BETWEEN 2 AND 24),
+        appearance TEXT NOT NULL CHECK (appearance IN ('male', 'female')),
+        skin TEXT NOT NULL DEFAULT 'default' CHECK (skin = 'default' OR (appearance = 'female' AND skin = 'nguyet-hoa'))
+      ) STRICT;
+      INSERT INTO accounts VALUES (1, 'nguyet', 'salt', 'hash');
+      INSERT INTO character_appearances VALUES (1, 'Minh Nguyệt', 'female', 'nguyet-hoa');
+    `);
+  } finally {
+    db.close();
+  }
+
+  const store = await openAccountStore(file);
+  const expected = {name:'Minh Nguyệt', appearance:'female', skin:'truc-anh'};
+  try {
+    const account = store.openSession('nguyet', undefined, 'session', Date.now() + 60_000);
+    assert.deepEqual({...store.publicAccount(account).character}, {...expected, skin:'nguyet-hoa'});
+    assert.deepEqual(store.setCharacterSkin('session', 'truc-anh'), {status:200, character:expected});
+  } finally {
+    store.close();
+  }
+
+  const reopened = await openAccountStore(file);
+  try {
+    assert.deepEqual({...reopened.publicAccount(reopened.authenticated('session')).character}, expected);
+  } finally {
+    reopened.close();
+  }
 });
 
 test('SQLite imports a legacy account only once and preserves the original file', async t => {

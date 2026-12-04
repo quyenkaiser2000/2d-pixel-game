@@ -530,9 +530,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (dashing) return;
     if (!canAct() || hero.meditating || windingUp()) return;
     if (fight.index < 0) {
+      const fromX=hero.x, fromY=hero.y;
       move(dt);
-      // Đang đi thì quay theo hướng đi; đứng yên mới quay về phía mục tiêu đang khóa.
-      const direction=directedInput() || targetDirection();
+      // Đang đi (bằng phím, bấm chuột phải hay tự chạy trên bản đồ) thì giữ hướng đi mà move() vừa đặt;
+      // chỉ khi đứng yên mới quay về phía mục tiêu đang khóa.
+      const moving=hero.x!==fromX || hero.y!==fromY || Boolean(hero.destination);
+      const direction=moving ? hero.direction : directedInput() || targetDirection();
       if (direction) fight.direction=hero.direction=direction;
       return;
     }

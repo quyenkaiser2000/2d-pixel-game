@@ -522,3 +522,34 @@ test('Không bấm hướng (đi bằng chuột): lướt và chém theo hướn
   combat.attack();
   assert.equal(combat.fight.direction, -3);
 });
+
+test('Đang khóa mục tiêu: đi bằng phím hay bấm chuột chạy tới đều quay theo hướng đi, đứng yên mới quay về mục tiêu', () => {
+  const axes = {x: 0, y: 0};
+  const input = {axes: () => axes};
+  let waypoint;
+  const autoRun = {cancel() { waypoint = undefined; }, target: () => waypoint};
+  const character = createSwordsman([300, 300], () => true, () => false, input, undefined, createPlayer(), undefined, autoRun);
+  const {hero} = character;
+  const noEffect = () => {};
+  const effects = {update: noEffect, beginSwordWind: noEffect, scatterPowder: noEffect, burst: noEffect, impact: {force: 0}, reducedEffects: {matches: true}};
+  const hud = {showStatus: noEffect, showHero: noEffect, showTarget: noEffect,
+    dashButton: {getAttribute: noEffect, setAttribute: noEffect, classList: {toggle: noEffect}, style: {getPropertyValue: noEffect, setProperty: noEffect}},
+    dashCountdown: {}, comboCount: {}};
+  const world = {canWalk: () => true, leavesFootprint: () => false, trainingPosts: []};
+  // Mục tiêu đang khóa ở bên trái.
+  const combat = createCombat(character, world, input, effects, hud, {targetDirection: () => -1});
+
+  combat.update(.05);
+  assert.equal(hero.direction, -1);                 // đứng yên: nhìn về mục tiêu
+  axes.x = 1;
+  combat.update(.05);
+  assert.equal(hero.direction, 1);                  // đi phím sang phải: quay phải, không đi lùi
+  axes.x = 0;
+  waypoint = {x: hero.x + 200, y: hero.y};          // chuột phải bấm một điểm bên phải
+  combat.update(.05);
+  combat.update(.05);
+  assert.equal(hero.direction, 1);
+  waypoint = undefined;
+  combat.update(.05);
+  assert.equal(hero.direction, -1);
+});

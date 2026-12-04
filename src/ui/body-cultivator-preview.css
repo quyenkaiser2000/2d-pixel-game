@@ -99,20 +99,25 @@
 .body-practice-toggle:disabled { opacity: .6 }
 .hud-skill[data-skill-powered] { box-shadow: inset 0 0 0 2px #ffcc72, 0 0 9px #ff983da0 }
 #body-seals:not([hidden]) { color:#ffda83; font-size:.73em; white-space:nowrap }
-.hud-slot .hud-skill-art:is([data-skill-icon="pha-son-quyen"],[data-skill-icon="tan-bo-chan-quyen"],[data-skill-icon="kim-cuong-the"],[data-skill-icon="tran-nhac"],[data-skill-icon="phi-long-quyen"],[data-skill-icon="ban-long-vuc"],[data-skill-icon="thang-long-giang-the"],[data-skill-icon="long-hoa"]) {
-  --skill-image: url("../../assets/characters/the-tu.webp");
-  background-size: 1700% 800%;
-  background-position: var(--body-icon-column) 14.2857%;
+.hud-slot .hud-skill-art:is([data-skill-icon="pha-son-quyen"],[data-skill-icon="tan-bo-chan-quyen"],[data-skill-icon="kim-cuong-the"],[data-skill-icon="tran-nhac"],[data-skill-icon="phi-long-quyen"],[data-skill-icon="thang-long-giang-the"],[data-skill-icon="long-hoa"]) {
+  --skill-image: url("../../assets/effects/the-tu-ky-nang.webp");
+  background-size: 400% 200%;
+  background-position: var(--body-icon-x) var(--body-icon-y, 0%);
   image-rendering: pixelated;
 }
-[data-skill-icon="pha-son-quyen"] { --body-icon-column: 43.75% }
-[data-skill-icon="tan-bo-chan-quyen"] { --body-icon-column: 62.5% }
-[data-skill-icon="kim-cuong-the"] { --body-icon-column: 68.75% }
-[data-skill-icon="tran-nhac"] { --body-icon-column: 75% }
-[data-skill-icon="phi-long-quyen"] { --body-icon-column: 81.25% }
-[data-skill-icon="ban-long-vuc"] { --body-icon-column: 93.75% }
-[data-skill-icon="thang-long-giang-the"] { --body-icon-column: 87.5% }
-[data-skill-icon="long-hoa"] { --body-icon-column: 100% }
+[data-skill-icon="pha-son-quyen"] { --body-icon-x: 0% }
+[data-skill-icon="tan-bo-chan-quyen"] { --body-icon-x: 33.3333% }
+[data-skill-icon="kim-cuong-the"] { --body-icon-x: 66.6667% }
+[data-skill-icon="tran-nhac"] { --body-icon-x: 100% }
+[data-skill-icon="phi-long-quyen"] { --body-icon-x: 0%; --body-icon-y: 100% }
+.hud-slot .hud-skill-art[data-skill-icon="ban-long-vuc"] {
+  --skill-image: url("../../assets/effects/ban-long-vuc-icon.webp");
+  background-size: contain;
+  background-position: center;
+  image-rendering: pixelated;
+}
+[data-skill-icon="thang-long-giang-the"] { --body-icon-x: 66.6667%; --body-icon-y: 100% }
+[data-skill-icon="long-hoa"] { --body-icon-x: 100%; --body-icon-y: 100% }
 .game-shell[data-body-mode] .controls:not(.body-controls) { display: none }
 .game-shell[data-body-mode] .body-controls { display: block }
 @media (orientation: portrait) {

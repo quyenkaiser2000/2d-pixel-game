@@ -90,9 +90,18 @@ test('Phi Long Quyền can hit the same enemy once in each direction, including 
 test('Bàn Long Vực applies control once to an enemy entering during its six-second lifetime',()=>{
   const hits=[];
   const enemy={key:'enemy',x:260,y:150,hit:(...args)=>hits.push(args)};
-  const {combat}=practice([enemy]);
+  const {hero,combat}=practice([enemy]);
+  hero.direction=2;
   assert.equal(combat.cast(domain),true);
-  combat.update(2,true);
+  combat.update(.35,true);
+  assert.equal(combat.pose().column,11);
+  assert.equal(combat.visual().fields.length,0);
+  combat.update(.02,true);
+  assert.equal(combat.pose().column,15);
+  assert.equal(combat.visual().fields.length,1);
+  hero.direction=-1;
+  assert.equal(combat.visual().fields[0].direction,2);
+  combat.update(1.63,true);
   assert.equal(hits.length,0);
   enemy.x=190;
   combat.update(1,true);

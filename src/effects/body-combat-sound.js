@@ -4,6 +4,7 @@ const cues={
   elbow:[145,58,.13,.062,'triangle'],
   'dragon-palm':[128,38,.24,.078,'triangle'],
   horn:[96,32,.32,.105,'sawtooth'],
+  'rush-stop':[91,44,.13,.033,'triangle'],
   guard:[210,72,.28,.055,'triangle'],
   slam:[96,31,.42,.11,'triangle'],
   'dragon-launch':[138,48,.30,.072,'triangle'],

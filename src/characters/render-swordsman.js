@@ -195,7 +195,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
       const pose=bodyPose?.column ?? (hero.meditating ? bodyArt.meditate : dash.active ? bodyArt.dash :
         hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));
-      const drawPose=()=>drawBodyFrame(ctx,atlases.body,direction,pose);
+      const drawPose=()=>drawBodyFrame(ctx,atlases.body,direction,pose,1/3,combat.bodyForm?.());
       if (hero.meditating) meditation.draw(now,hero.meditationAge,drawPose);
       else {
         ctx.translate(0,-walkLift);

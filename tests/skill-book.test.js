@@ -20,7 +20,13 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(basicSkill.action, 'basic-attack');
   assert.equal(basicSkill.qiCost, 0);
   assert.equal(basicSkill.cooldown, 0);
-  const [basic, flyingSword, ...rootEntries] = book.entries(cultivationTiers[0]);
+  const [basic, flyingSword, moonSword, heavenSword, guardianSword, ...rootEntries] = book.entries(cultivationTiers[0]);
+  assert.equal(moonSword.skill.id, 'luong-nghi-hoi-kiem');
+  assert.equal(moonSword.canLearn, true);
+  assert.equal(heavenSword.skill.id, 'thien-kiem-liet-dia');
+  assert.equal(heavenSword.canLearn, true);
+  assert.equal(guardianSword.skill.id, 'linh-kiem-ho-than');
+  assert.equal(guardianSword.canLearn, true);
   assert.deepEqual(basic, {skill:basicSkill, learned:true, slot:1, canLearn:false});
   // Ngự Kiếm Phi Hồng: kỹ năng kiếm tu, chưa học, học được ngay ở cảnh giới đầu.
   assert.equal(flyingSword.skill.id, 'ngu-kiem-phi-hong');

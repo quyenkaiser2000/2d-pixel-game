@@ -8,6 +8,7 @@ import { applyEquipment, createPlayer } from '../src/characters/player.js';
 import { createSnowWolf } from '../src/npcs/snow-wolf.js';
 import { createCombat } from '../src/skills/combat.js';
 import { createSkillCasting } from '../src/skills/skill-casting.js';
+import { advanceHeavenSword, getHeavenSwordProfile } from '../src/skills/heaven-sword.js';
 import { getSpiritRootSkill } from '../src/skills/spirit-root-skills.js';
 import {
   calculateCombatPower, calculateDamageReduction, calculateHitDamage, calculateSwordComboDamage
@@ -43,6 +44,10 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
     targetDirection: () => enemy.targetDirection(),
     hitEnemy: (technique, axis) => enemy.hitWolf(technique, axis),
     hitSpiritSkill: (cast, start, end) => enemy.hitSpiritSkill(cast, start, end),
+    flyingSwordTargets: () => {
+      const target = enemy.flyingSwordTarget();
+      return target ? [target] : [];
+    },
     spiritTarget: () => enemy.encounter.targeted ? enemy.wolf : undefined
   });
   const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects, lootRoll);
@@ -556,4 +561,127 @@ test('Đang khóa mục tiêu: đi bằng phím hay bấm chuột chạy tới �
   waypoint = undefined;
   combat.update(.05);
   assert.equal(hero.direction, -1);
+});
+
+test('Lưỡng Nghi Hồi Kiếm giữ tâm tại chỗ, quét ba nhịp rồi phóng kiếm theo hướng', () => {
+  const posts = [
+    [0,0], [80,0], [0,80], [50,0], [110,0], [110,18], [117,0]
+  ].map(([dx,dy]) => ({x:100+dx, y:102+dy, recoil:0}));
+  Object.assign(posts[1], {hitTechnique:2, hitDirection:-1});
+  const {combat, hero, advanceFrames} = prepareCombat(undefined, undefined, undefined, {trainingPosts:posts});
+  const hits = () => posts.map(post => post.hitCount ?? 0);
+  const id = 'luong-nghi-hoi-kiem';
+  const casting = createSkillCasting(() => 0);
+  assert.ok(hero.player.skillBook.learn(id, cultivationTiers[0]));
+  assert.ok(hero.player.skillBook.assign(2, id));
+  hero.qi = 16;
+  assert.ok(casting.cast(hero, 2, () => combat.castMoonSword()));
+  assert.equal(hero.qi, 0);
+  assert.equal(casting.remaining(hero.player,id), 9);
+  advanceFrames(11);
+  assert.ok(posts.every(post => !post.hitCount));
+  assert.equal(combat.requestJump(), false);
+  advanceFrames(2);
+  assert.deepEqual(hits(), [0,1,1,1,0,0,0]);
+  assert.equal(posts[1].hitTechnique, undefined);
+  assert.equal(posts[1].hitDirection, 1);
+
+  // Tâm trận đứng yên khi người thi triển rời đi. Mục tiêu chạy vào tâm
+  // tránh được các nhịp xoay còn lại nhưng trúng lúc sáu kiếm thu về.
+  hero.x += 200;
+  posts[3].x = 110;
+  advanceFrames(5);
+  assert.deepEqual(hits(), [0,2,2,1,0,0,0]);
+  advanceFrames(4);
+  assert.deepEqual(hits(), [0,3,3,1,0,0,0]);
+  advanceFrames(10);
+  assert.deepEqual(hits(), [1,3,3,2,0,0,0]);
+
+  // Kiếm cần thời gian bay tới đích. Giữa hai hướng và ngoài tầm đều an toàn.
+  advanceFrames(4);
+  assert.deepEqual(hits(), [1,4,3,2,0,0,0]);
+  // Mục tiêu đã trúng chuyển tới hướng khác trước khi kiếm tới, không bị tính lần hai.
+  Object.assign(posts[1], {x:155,y:102 + 55*Math.sqrt(3)});
+  advanceFrames(3);
+  assert.deepEqual(hits(), [1,4,3,2,1,0,0]);
+  advanceFrames(15);
+  assert.deepEqual(hits(), [1,4,3,2,1,0,0]);
+});
+
+test('Lưỡng Nghi Hồi Kiếm tính phòng ngự của Tuyết Lang trên mỗi nhịp trúng', () => {
+  const {combat, hero, enemy, advanceFrames} = prepareCombat();
+  Object.assign(enemy.wolf, {x:180, y:104});
+  const {attack} = hero.player.stats;
+  const initialHp = enemy.wolf.hp;
+  const sweepDamage = calculateHitDamage(.60, attack, 5);
+  const launchDamage = calculateHitDamage(.90, attack, 5);
+
+  assert.ok(combat.castMoonSword());
+  advanceFrames(22);
+  assert.equal(enemy.wolf.hp, initialHp - 3*sweepDamage);
+  advanceFrames(18);
+  assert.equal(enemy.wolf.hp, initialHp - 3*sweepDamage - launchDamage);
+});
+
+test('Thiên Kiếm chốt điểm rơi lúc xuất chiêu và đánh tâm trước vành ngoài', () => {
+  const posts = [202,234,257,269].map(x => ({x,y:102,recoil:0}));
+  const {combat, hero, axes, advanceFrames} = prepareCombat(undefined,undefined,undefined,{trainingPosts:posts});
+  const id = 'thien-kiem-liet-dia';
+  const casting = createSkillCasting(() => 0);
+  assert.ok(hero.player.skillBook.learn(id,cultivationTiers[0]));
+  assert.ok(hero.player.skillBook.assign(2,id));
+  axes.x=1;
+  hero.qi=24;
+  assert.ok(casting.cast(hero,2,() => combat.castHeavenSword()));
+  assert.equal(hero.qi,0);
+  assert.equal(casting.remaining(hero.player,id),15);
+  advanceFrames(17);
+  assert.ok(hero.x>100);
+  assert.ok(posts.every(post => !post.hitCount));
+  advanceFrames(1);
+  assert.deepEqual(posts.map(post => post.hitCount ?? 0),[1,1,0,0]);
+  posts[1].x=250;
+  advanceFrames(6);
+  assert.deepEqual(posts.map(post => post.hitCount ?? 0),[1,1,1,0]);
+});
+
+test('Profile của lần thi triển quyết định cả vùng trúng và hệ số sát thương', () => {
+  const profile = {...getHeavenSwordProfile(),innerRadius:40,radius:80,impactMultiplier:4,shockMultiplier:2.3};
+  const cast = {x:0,y:0,profile};
+  const targets = [{key:'core',x:39,y:0},{key:'edge',x:78,y:0},{key:'miss',x:81,y:0}];
+  const hits = [];
+  const hit = (target,stage) => hits.push([target.key,stage.damageMultiplier]);
+  assert.equal(advanceHeavenSword(cast,profile.impactAt,() => targets,hit),false);
+  assert.deepEqual(hits,[['core',4]]);
+  targets[0].x=60;
+  assert.equal(advanceHeavenSword(cast,profile.shockAt,() => targets,hit),true);
+  assert.deepEqual(hits,[['core',4],['edge',2.3]]);
+});
+
+test('Linh Kiếm Hộ Thân theo người đang chạy và đánh trúng Tuyết Lang khi nó đổi chỗ', () => {
+  const {combat,hero,axes,enemy,advanceFrames} = prepareCombat();
+  Object.assign(enemy.wolf,{x:182,y:104});
+  const id = 'linh-kiem-ho-than';
+  const casting = createSkillCasting(() => 0);
+  assert.ok(hero.player.skillBook.learn(id,cultivationTiers[0]));
+  assert.ok(hero.player.skillBook.assign(2,id));
+  hero.qi = 20;
+  assert.ok(casting.cast(hero,2,()=>combat.castGuardianSword()));
+  assert.equal(hero.qi,0);
+  assert.equal(casting.remaining(hero.player,id),16);
+  assert.equal(combat.castGuardianSword(),false);
+  const before = enemy.wolf.hp;
+  const perHit = calculateHitDamage(.9,hero.player.stats.attack,5);
+  axes.x = 1;
+  advanceFrames(20);
+  assert.ok(hero.x>135);
+  assert.equal(enemy.wolf.hp,before);
+  enemy.wolf.x+=30;
+  enemy.wolf.y+=40;
+  axes.x = 0;
+  advanceFrames(46);
+  assert.equal(enemy.wolf.hp,before-2*perHit);
+  combat.clearSpiritEffects();
+  advanceFrames(50);
+  assert.equal(enemy.wolf.hp,before-2*perHit);
 });

@@ -2,6 +2,10 @@ import { techniques } from './sword-combo.js';
 import { spiritRootSkills } from './spirit-root-skills.js';
 import { flyingSwordEffect, flyingSwordSkillId } from './flying-sword.js';
 
+import {moonSwordSkill} from './moon-sword.js';
+import {heavenSwordSkill} from './heaven-sword.js';
+import {guardianSwordSkill} from './guardian-sword.js';
+
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
   'nghich-vu': 'Chém ngược ở tầm gần.',
@@ -40,7 +44,10 @@ const swordCultivatorSkills = Object.freeze([
     action:'flying-sword',
     qiCost:20,
     cooldown:12
-  })
+  }),
+  moonSwordSkill,
+  heavenSwordSkill,
+  guardianSwordSkill
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);

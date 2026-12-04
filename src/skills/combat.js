@@ -10,6 +10,12 @@ import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
 import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
 import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
+import { moonSwordSkill, moonSwordLife, moonSwordSweepStages, moonSwordRecallStage, advanceMoonSword } from './moon-sword.js';
+import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
+import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
+import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
+import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
+import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -33,6 +39,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   flyingSwordTargets=()=>[],
   flyingSwordLock=()=>undefined,
   announceFlyingSword=()=>undefined,
+  announceMoonSword=()=>{},
+  announceHeavenSword=()=>{},
+  announceGuardianSword=()=>{},
+  guardianPlayerLocked=()=>false,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -46,7 +56,14 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const spiritDefense = createSpiritDefense(hero, spiritEffects.emit);
   const spiritAttacks = [];
   const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
+  const moonCasts = [];
+  const heavenCasts = [];
+  let guardianCast;
+  const remoteGuardians = new Map();
   const swordFx = createFlyingSwordFx(reducedEffects);
+  const moonFx = createMoonSwordFx(reducedEffects);
+  const heavenFx = createHeavenSwordFx(reducedEffects);
+  const guardianFx = createGuardianSwordFx(reducedEffects);
   let swordFreeze = 0, localCastId = 0;
   let qiDelay = 0, spiritNotice = 0;
 
@@ -64,7 +81,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function windingUp() {
-    return spiritAttacks.some(attack => attack.age < attack.release) ||
+    return heavenCasts.some(cast => cast.local && cast.age < cast.profile.releaseAt) ||
+      moonCasts.some(cast => cast.local && cast.stage === 0) ||
+      spiritAttacks.some(attack => attack.age < attack.release) ||
       swordCasts.some(cast => cast.owner === 'local' && cast.busy());
   }
 
@@ -274,6 +293,135 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return cast.owner === 'local' ? posts.concat(flyingSwordTargets()) : cast.remoteTargets?.() ?? [];
   }
 
+  function castHeavenSword() {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress !== undefined || windingUp()) return false;
+    const profile = getHeavenSwordProfile();
+    const direction = directedInput() || hero.direction;
+    const facing = directions[direction];
+    const locked = flyingSwordLock();
+    if (locked && Math.hypot(locked.x-hero.x,locked.y-hero.y) > profile.range) {
+      spiritNotice = 1.6;
+      showStatus('Mục tiêu ở ngoài tầm Thiên Kiếm');
+      return false;
+    }
+    const x = clamp(locked?.x ?? hero.x+facing.x*profile.defaultReach,0,(world.mapWidth ?? Infinity)-1);
+    const y = clamp(locked?.y ?? hero.y+facing.y*profile.defaultReach,0,(world.mapHeight ?? Infinity)-1);
+    hero.direction = directionFromVector(x-hero.x,y-hero.y) || direction;
+    const cast = {x,y,profile,seed:heavenSwordSeed(x,y),age:0,local:true,direction:hero.direction};
+    heavenCasts.push(cast);
+    stopSliding();
+    meditation.markCombat();
+    hero.stride = 0;
+    hero.dashRecovery = 0;
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = profile.shockAt+.3;
+    announceHeavenSword(cast);
+    showStatus(heavenSwordSkill.name);
+    return true;
+  }
+
+  function updateHeavenSwords(dt) {
+    for (let i=heavenCasts.length-1;i>=0;i--) {
+      const cast = heavenCasts[i];
+      const {profile} = cast;
+      if (cast.local && (!canAct() || hero.hp <= 0)) {
+        heavenCasts.splice(i,1);
+        continue;
+      }
+      const previous = cast.age;
+      cast.age += dt;
+      if (cast.local) {
+        if (previous < profile.impactAt && cast.age >= profile.impactAt) {
+          Object.assign(impact,{age:0,life:.39,direction:cast.direction,force:8*profile.intensity});
+        }
+        advanceHeavenSword(cast,cast.age,pveSwordTargets,(target,stage) => {
+          if (target.post) strikeTrainingTarget(target.post,{x:0,y:-1});
+          else target.hit?.(stage.damageMultiplier);
+        });
+      }
+      if (cast.age >= profile.life) heavenCasts.splice(i,1);
+    }
+  }
+
+  function pveSwordTargets() {
+    return swordTargetsFor({owner:'local'}).filter(target => !target.key.startsWith('p:'));
+  }
+
+  function castGuardianSword() {
+    if (!canAct() || hero.hp<=0 || guardianCast) return false;
+    guardianCast = createGuardianSwordCast(hero);
+    meditation.markCombat();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.25;
+    announceGuardianSword();
+    showStatus(guardianSwordSkill.name);
+    return true;
+  }
+
+  function updateGuardianSwords(dt, active=true) {
+    if (guardianCast) {
+      const targetFor = blade => {
+        if (!active || (blade.phase==='hover' && (hero.meditating || guardianPlayerLocked()))) return [];
+        const locked = flyingSwordLock();
+        return pveSwordTargets().map(target=>target.key===locked?.key ? {...target,preferred:true} : target);
+      };
+      if (!canAct() || advanceGuardianSword(guardianCast,dt,targetFor,(target,blade) => {
+        meditation.markCombat();
+        if (target.post) {
+          const dx = target.x-blade.from.x, dy = target.y-blade.from.y;
+          const length = Math.hypot(dx,dy) || 1;
+          strikeTrainingTarget(target.post,{x:dx/length,y:dy/length});
+        } else target.hit?.(guardianCast.profile.damageMultiplier);
+      })) guardianCast = undefined;
+    }
+    for (const [id, remote] of remoteGuardians) {
+      const actor = remote.owner();
+      if (actor) Object.assign(remote.cast.owner,actor);
+      if (advanceGuardianSword(remote.cast,dt,()=>[])) remoteGuardians.delete(id);
+    }
+  }
+
+  function addRemoteGuardianSword(id, owner, rank, age=0) {
+    const actor = owner();
+    if (!actor) return;
+    const profile = getGuardianSwordProfile(rank);
+    const cast = createGuardianSwordCast({...actor},profile);
+    cast.age = Math.max(0,age);
+    remoteGuardians.set(id,{cast,owner});
+  }
+
+  function castMoonSword() {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress !== undefined || windingUp()) return false;
+    stopSliding();
+    meditation.markCombat();
+    hero.stride = 0;
+    hero.dashRecovery = 0;
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = moonSwordLife;
+    moonCasts.push({x:hero.x, y:hero.y, direction:hero.direction, stage:0, age:0, local:true});
+    announceMoonSword();
+    showStatus(moonSwordSkill.name);
+    return true;
+  }
+
+  function updateMoonSwords(dt) {
+    for (let i = moonCasts.length - 1; i >= 0; i--) {
+      const cast = moonCasts[i];
+      cast.age += dt;
+      if (cast.local && canAct() && hero.hp > 0) {
+        let force = 0;
+        advanceMoonSword(cast,cast.age,pveSwordTargets,(target,stage) => {
+          const dx = target.x - cast.x, dy = target.y - cast.y, length = Math.hypot(dx,dy) || 1;
+          if (target.post) strikeTrainingTarget(target.post, {x:dx/length, y:dy/length});
+          else target.hit?.(stage.damageMultiplier);
+          force = Math.max(force, stage === moonSwordRecallStage ? 4 : 2);
+        });
+        if (force) Object.assign(impact, {age:0, life:force===4 ? .23 : .16, direction:cast.direction, force});
+      }
+      if (cast.age >= moonSwordLife || (cast.local && hero.hp <= 0)) moonCasts.splice(i,1);
+    }
+  }
+
   function castFlyingSword() {
     if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
     meditation.stop();
@@ -339,10 +487,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
           const axis = {x:blade.to.x - blade.from.x, y:blade.to.y - blade.from.y};
           const length = Math.hypot(axis.x, axis.y) || 1;
           axis.x /= length; axis.y /= length;
-          if (target.post) {
-            strikeTrainingTarget(target.post, axis);
-            target.post.hitDirection = directionFromVector(axis.x, axis.y);
-          } else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
+          if (target.post) strikeTrainingTarget(target.post, axis);
+          else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
         },
         explode(explosion, caught) {
           swordFreeze = Math.max(swordFreeze, .12);
@@ -356,6 +502,27 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       });
       seedEvents(cast);
       if (cast.done() || (local && hero.hp <= 0 && cast.busy())) swordCasts.splice(index, 1);
+    }
+  }
+
+  function heavenSwordPose() {
+    const cast = heavenCasts.findLast(entry => entry.local && entry.age < entry.profile.releaseAt);
+    if (!cast) return;
+    const t = cast.age/cast.profile.releaseAt;
+    return {type:'line',direction:cast.direction,frame:t<.39 ? 0 : t<.72 ? 1 : 2,lean:-Math.sin(Math.PI*t)};
+  }
+
+  function moonSwordPose() {
+    const sweepAt = moonSwordSweepStages[0].at;
+    const cast = moonCasts.findLast(entry => entry.local);
+    if (!cast) return;
+    if (cast.age < sweepAt) {
+      const build = cast.age / sweepAt;
+      return {type:'line', direction:cast.direction, frame:build < .42 ? 0 : 1, lean:-(build ** 1.5)};
+    }
+    const follow = (cast.age - sweepAt) / .18;
+    if (follow < 1 && hero.x === cast.x && hero.y === cast.y && hero.direction === cast.direction) {
+      return {type:'line', direction:cast.direction, frame:follow < .42 ? 2 : 3, lean:(1 - follow) ** 2};
     }
   }
 
@@ -453,7 +620,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       image.age=0; image.life=.26; image.spriteRow=technique.spriteRow;
     }
     const axis=directions[fight.direction];
-    burst(hero.x+axis.x*12,hero.y+axis.y*12,0,fight.direction,12,true);
+    burst(hero.x+axis.x*12,hero.y+axis.y*12,0,fight.direction,reducedEffects.matches?3:7,true);
     if (hitEnemy(technique,axis)) {
       fight.hits++;
       fight.freeze=technique.hit.freeze;
@@ -464,13 +631,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       const forward=dx*axis.x+dy*axis.y;
       const sideways=dx*axis.lx+dy*axis.ly;
       if (forward<3 || forward>technique.reach*directionReach(axis) || Math.abs(sideways)>technique.lane) continue;
-      strikeTrainingTarget(target, axis);
-      target.hitDirection=fight.direction;
-      target.hitTechnique=fight.index;
+      strikeTrainingTarget(target, axis, fight.index);
       fight.hits++;
       fight.freeze = technique.hit.freeze;
       impact.force += technique.hit.shake;
-      scatterPowder(target.x,target.y,6,fight.direction,reducedEffects.matches?4:13,98);
+      scatterPowder(target.x,target.y,6,fight.direction,reducedEffects.matches?3:9,98);
       burst(target.x,target.y,25,fight.direction,technique.hit.particles,false);
     }
   }
@@ -490,6 +655,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function advanceAmbient(dt) {
     if (!(dt>0)) return;
+    updateGuardianSwords(dt,false);
     recoverStamina(dt);
     meditation.update(dt);
     recoverEnvironment(effects,dt);
@@ -512,6 +678,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function update(dt) {
     if (hero.meditating && directedInput()) meditation.stop();
+    updateGuardianSwords(dt);
+    updateHeavenSwords(dt);
+    updateMoonSwords(dt);
     updateFlyingSwords(dt);
     updateSpirit(dt);
     recoverStamina(dt);
@@ -608,9 +777,33 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     drawSpiritEffects(ctx, project, layer) {
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
+      moonFx.draw(ctx, project, layer, moonCasts);
+      heavenFx.draw(ctx, project, layer, heavenCasts);
+      if (guardianCast || remoteGuardians.size) {
+        const casts = [...remoteGuardians.values()].map(remote=>remote.cast);
+        if (guardianCast) casts.push(guardianCast);
+        guardianFx.draw(ctx,project,layer,casts);
+      }
     },
-    spiritCasterPose:() => flyingSwordPose() ?? spiritEffects.casterPose(),
+    spiritCasterPose:() => flyingSwordPose() ?? moonSwordPose() ?? heavenSwordPose() ?? spiritEffects.casterPose(),
+    castHeavenSword,
+    castGuardianSword, addRemoteGuardianSword,
+    launchLocalGuardianSword(index,x,y,follow) {
+      if (guardianCast) launchGuardianSword(guardianCast,index,{x,y},follow);
+    },
+    launchRemoteGuardianSword(id,index,x,y,follow) {
+      const remote = remoteGuardians.get(id);
+      if (remote) launchGuardianSword(remote.cast,index,{x,y},follow);
+    },
+    removeRemoteGuardianSword:id=>remoteGuardians.delete(id),
+    addRemoteHeavenSword(x,y,seed,rank) {
+      if (heavenCasts.filter(cast => !cast.local).length >= 8) {
+        heavenCasts.splice(heavenCasts.findIndex(cast => !cast.local),1);
+      }
+      heavenCasts.push({x,y,seed,age:0,profile:getHeavenSwordProfile(rank),local:false});
+    },
+    castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; },
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

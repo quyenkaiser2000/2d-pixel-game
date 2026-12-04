@@ -9,6 +9,9 @@ const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
+const moonSwordListeners = new Set();
+const heavenSwordListeners = new Set();
+const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 let flyingSwordCast = 0;
 let meditationRequest = 0;
@@ -51,6 +54,18 @@ function connect() {
     if (data.t === 'hit') {
       if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
       for (const listener of hitListeners) listener(data);
+      return;
+    }
+    if (data.t === 'moon-sword') {
+      for (const listener of moonSwordListeners) listener(data);
+      return;
+    }
+    if (data.t === 'heaven-sword') {
+      for (const listener of heavenSwordListeners) listener(data);
+      return;
+    }
+    if (data.t === 'guardian-sword') {
+      for (const listener of guardianSwordListeners) listener(data);
       return;
     }
     if (data.t === 'fsc') {
@@ -137,8 +152,8 @@ export const presence = {
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map', m:id}));
   },
-  publish(hero, combat, now) {
-    if (!socket || socket.readyState !== WebSocket.OPEN || now - lastSent < sendInterval) return;
+  publish(hero, combat, now, force = false) {
+    if (!socket || socket.readyState !== WebSocket.OPEN || (!force && now - lastSent < sendInterval)) return;
     lastSent = now;
     const {fight, dash} = combat;
     socket.send(JSON.stringify({
@@ -154,7 +169,21 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
-  // Ngự Kiếm Phi Hồng: báo lúc thi triển (máy chủ kiểm hồi chiêu và báo cho người cùng map), rồi báo từng kiếm trúng.
+  sendMoonSword() {
+    if (meMap === mapId && me && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'moon-sword',m:mapId}));
+  },
+  onMoonSword(listener) { moonSwordListeners.add(listener); return () => moonSwordListeners.delete(listener); },
+  sendHeavenSword({x,y}) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({t:'heaven-sword',m:mapId,x,y}));
+  },
+  onHeavenSword(listener) { heavenSwordListeners.add(listener); return () => heavenSwordListeners.delete(listener); },
+  sendGuardianSword(phase,target) {
+    if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({t:'guardian-sword',phase,m:mapId,target}));
+  },
+  onGuardianSword(listener) { guardianSwordListeners.add(listener); return () => guardianSwordListeners.delete(listener); },
+  // Ngự Kiếm Phi Hồng: báo lúc thi triển rồi báo từng kiếm trúng.
   sendFlyingSwordCast(cast, targetId) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++flyingSwordCast;

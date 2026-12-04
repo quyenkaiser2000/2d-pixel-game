@@ -6,6 +6,9 @@ import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSeco
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
+import {moonSwordSkill, advanceMoonSword} from '../src/skills/moon-sword.js';
+import {heavenSwordSkill, getHeavenSwordProfile, advanceHeavenSword, heavenSwordSeed} from '../src/skills/heaven-sword.js';
+import {guardianSwordSkill, getGuardianSwordProfile, createGuardianSwordCast, advanceGuardianSword} from '../src/skills/guardian-sword.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
@@ -25,10 +28,12 @@ const spiritHealPvpLockMs = 8000;
 const flyingSwordSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === flyingSwordSkillId);
 const flyingSwordCooldownMs = (flyingSwordSkill.cooldown - .5) * 1000;    // chừa nửa giây cho trễ mạng
 const flyingSwordReachSlack = 40, flyingSwordLagMs = 800;
+const heavenSwordReachSlack = 12;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
+const guardianTargetId = value => typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? value : null;
 
 function clean(input, previous) {
   if (!input || typeof input !== 'object') return previous;
@@ -56,6 +61,8 @@ export function attachPresence(server, identify, persistence) {
   const players = new Map();          // socket -> {id, name, map, state, budget}
   const healthStore = createPresenceHealth(persistence);
   const spiritHealLocks = new Map();  // shared by sockets authenticated as the same account
+  const heavenSwordLocks = new Map();
+  const guardianSwordLocks = new Map();
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -93,6 +100,9 @@ export function attachPresence(server, identify, persistence) {
         if (!input || typeof input !== 'object') return;
         const now = Date.now();
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
+          endGuardianSword(player);
+          player.moonSword = null;
+          player.heavenSword = null;
           player.map = input.m;
           player.state = null;
           stopMeditation(player,now);
@@ -126,6 +136,12 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'hurt') hurt(player, input.dmg);
         if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
+        if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
+        if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
+        if (input.t === 'guardian-sword' && input.m === player.map) {
+          if (input.phase === 'start') startGuardianSword(player, input.target, now);
+          if (input.phase === 'target' && player.guardianSword) player.guardianSword.targetId = guardianTargetId(input.target);
+        }
         if (input.t === 'fsc' && input.m === player.map) castFlyingSword(ws, player, input, now);
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
@@ -209,6 +225,7 @@ export function attachPresence(server, identify, persistence) {
     const player=players.get(ws);
     if (!player) return;
     players.delete(ws);
+    endGuardianSword(player);
     if (player.health.meditator?.player === player) endMeditation(player.health,Date.now());
     return healthStore.release(player.health);
   }
@@ -286,6 +303,123 @@ export function attachPresence(server, identify, persistence) {
       found = sample;
     }
     return found ?? (player.state ? {x:player.state.x, y:player.state.y} : undefined);
+  }
+
+  function startMoonSword(ws, player, now) {
+    if (!player.state || player.health.deadUntil || !player.learnedSkills.includes(moonSwordSkill.id)
+        || now < (player.moonSwordReadyAt ?? 0)) return;
+    const {x,y} = player.state;
+    player.moonSwordReadyAt = now + moonSwordSkill.cooldown * 1000;
+    player.moonSword = {x,y,at:now,stage:0};
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
+    for (const [peer] of inMap(player.map)) {
+      if (peer !== ws) send(peer,{t:'moon-sword',m:player.map,x,y});
+    }
+  }
+
+  function* areaSkillTargets(player, now) {
+    if (safeMaps.has(player.map)) return;
+    for (const [peer,target] of inMap(player.map)) {
+      if (target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
+      yield {key:target.health, x:target.state.x, y:target.state.y, peer, target};
+    }
+  }
+
+  function tickMoonSword(ws, player, now) {
+    const cast = player.moonSword;
+    if (!cast) return;
+    if (player.health.deadUntil) { player.moonSword = null; return; }
+    const done = advanceMoonSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target},stage) => {
+      dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'moon-sword'},now);
+    });
+    if (done) player.moonSword = null;
+  }
+
+  function startHeavenSword(ws, player, input, now) {
+    if (!player.map || !Number.isFinite(player.state?.x) || !Number.isFinite(player.state?.y)
+        || player.health.deadUntil || !player.learnedSkills.includes(heavenSwordSkill.id)) return;
+    const key = player.account ?? player.id;
+    if (now < (heavenSwordLocks.get(key) ?? 0)) return;
+    const profile = getHeavenSwordProfile();
+    const {x,y} = input;
+    if (!finite(x,0,20000) || !finite(y,0,20000)) return;
+    if (Math.hypot(x-player.state.x,y-player.state.y) > profile.range + heavenSwordReachSlack) return;
+
+    heavenSwordLocks.set(key, now + heavenSwordSkill.cooldown * 1000);
+    player.heavenSword = {x,y,at:now,profile};
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
+    const seed = heavenSwordSeed(x,y);
+    for (const [peer] of inMap(player.map)) {
+      if (peer !== ws) send(peer,{t:'heaven-sword',m:player.map,x,y,seed,rank:profile.rank});
+    }
+  }
+
+  function tickHeavenSword(ws, player, now) {
+    const cast = player.heavenSword;
+    if (!cast) return;
+    if (player.health.deadUntil) { player.heavenSword = null; return; }
+    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target},stage) => {
+      dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'heaven-sword'},now);
+    });
+    if (done) player.heavenSword = null;
+  }
+
+  function startGuardianSword(player, targetId, now) {
+    if (!player.map || !Number.isFinite(player.state?.x) || !Number.isFinite(player.state?.y)
+        || player.health.deadUntil || !player.learnedSkills.includes(guardianSwordSkill.id)) return;
+    const key = player.account ?? player.id;
+    if (now < (guardianSwordLocks.get(key) ?? 0)) return;
+    const {x,y,d} = player.state;
+    const owner = {x,y,direction:d ?? 2};
+    const profile = getGuardianSwordProfile();
+    player.guardianSword = {cast:createGuardianSwordCast(owner,profile),owner,targetId:guardianTargetId(targetId),at:now};
+    guardianSwordLocks.set(key,now+guardianSwordSkill.cooldown*1000);
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
+    for (const [peer,other] of inMap(player.map)) {
+      if (other!==player) send(peer,{t:'guardian-sword',phase:'start',m:player.map,a:player.id,x,y,d:owner.direction,rank:profile.rank});
+    }
+  }
+
+  function endGuardianSword(player) {
+    if (!player.guardianSword) return;
+    player.guardianSword = null;
+    for (const [peer,other] of inMap(player.map)) {
+      if (other!==player) send(peer,{t:'guardian-sword',phase:'end',m:player.map,a:player.id});
+    }
+  }
+
+  function tickGuardianSword(ws, player, now) {
+    const active = player.guardianSword;
+    if (!active) return;
+    if (player.health.deadUntil) { endGuardianSword(player); return; }
+    const {cast,owner} = active;
+    const dt = Math.max(0,(now-active.at)/1000);
+    active.at = now;
+    Object.assign(owner,{x:player.state.x,y:player.state.y,direction:player.state.d ?? owner.direction});
+    function targets(blade) {
+      // Khi kiếm đang bay, chỉ kiểm tra người mà kiếm đã nhắm lúc phóng.
+      const inFlight = blade.phase === 'out';
+      if (!inFlight && player.health.meditator) return [];
+      const key = inFlight ? blade.goal?.key : active.targetId;
+      if (!key) return [];
+      for (const candidate of areaSkillTargets(player,now)) {
+        if (candidate.target.id===key) return [{...candidate,key}];
+      }
+      return [];
+    }
+    const done = advanceGuardianSword(cast,dt,targets,({peer,target}) => {
+      dealDamage(ws,player,peer,target,cast.profile.damageMultiplier,{i:-1,s:'guardian-sword'},now);
+    },blade => {
+      const {x,y,key:target} = blade.goal;
+      for (const [peer,other] of inMap(player.map)) {
+        send(peer,{t:'guardian-sword',phase:'launch',m:player.map,a:player.id,b:blade.index,x,y,target,
+          mine:peer===ws,targetMine:other.id===target});
+      }
+    });
+    if (done) endGuardianSword(player);
   }
 
   function castFlyingSword(ws, player, input, now) {
@@ -393,8 +527,17 @@ export function attachPresence(server, identify, persistence) {
     for (const [account, lock] of spiritHealLocks) {
       if (lock.cooldownUntil <= now && lock.pvpUntil <= now) spiritHealLocks.delete(account);
     }
+    for (const [account, time] of heavenSwordLocks) {
+      if (time <= now) heavenSwordLocks.delete(account);
+    }
+    for (const [account, time] of guardianSwordLocks) {
+      if (time <= now) guardianSwordLocks.delete(account);
+    }
     const updated=new Set();
     for (const [ws, player] of players) {
+      tickMoonSword(ws, player, now);
+      tickHeavenSword(ws, player, now);
+      tickGuardianSword(ws, player, now);
       tickSpiritHeal(ws, player, now);
       const {health}=player;
       if (updated.has(health)) continue;

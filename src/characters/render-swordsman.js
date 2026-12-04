@@ -1,6 +1,7 @@
 import {maleCosmeticSkin} from './appearance.js';
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
+import { drawSwordQiTrail } from '../effects/sword-qi-fx.js';
 import { directions, directionReach } from './directions.js';
 import { getEquipmentItem } from './equipment.js';
 import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
@@ -85,82 +86,21 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     return 3;
   }
 
-  function crescent(arc,progress,offset,scale,material) {
-    const lead=Math.min(1,.20+progress*1.77);
-    const tail=Math.max(0,(progress-.44)*.91);
-    const outer=[], inner=[];
-    for (let i=0;i<=19;i++) {
-      const unit=i/19;
-      const t=tail+(lead-tail)*unit;
-      const angle=arc.start+(arc.end-arc.start)*t;
-      const width=arc.width*Math.sin(Math.PI*unit)**.77*scale;
-      const dx=Math.cos(angle),dy=Math.sin(angle);
-      const x=arc.x+dx*(arc.rx+offset),y=arc.y+dy*(arc.ry+offset);
-      outer.push([x+dx*width*.45,y+dy*width*.45]);
-      inner.unshift([x-dx*width*.57,y-dy*width*.57]);
-    }
-    polygon(ctx,material,outer.concat(inner));
-  }
-
-  function drawBladeTrail(technique) {
-    if (fight.age<technique.strike || fight.age>technique.release+.16) return;
-    const t=(fight.age-technique.strike)/(technique.release+.16-technique.strike);
-    ctx.save();
-    const fade=(1-t)**.77;
-    const [gx, gy, radius] = technique.glow;
-    if (!reducedEffects.matches) {
-      const glow=ctx.createRadialGradient(gx,gy,1,gx,gy,radius);
-      glow.addColorStop(0,technique.color+'a0');
-      glow.addColorStop(.47,technique.color+'44');
-      glow.addColorStop(1,technique.color+'00');
-      ctx.globalAlpha=fade*.84;
-      ctx.fillStyle=glow;
-      ctx.fillRect(gx-radius,gy-radius,radius*2,radius*2);
-    }
-    if (technique.arc) {
-      const arc=technique.arc;
-      ctx.globalAlpha=fade*.63;
-      crescent(arc,Math.max(0,t-.11),-15,.42,technique.color);
-      ctx.globalAlpha=fade*.95;
-      crescent(arc,t,0,1.34,arc.edge);
-      crescent(arc,t,1,.93,arc.body);
-      crescent(arc,t,2,.49,technique.color);
-      crescent(arc,t,4,.21,arc.core);
-      ctx.globalAlpha=fade*.54;
-      crescent(arc,Math.min(.97,t+.05),12,.23,arc.core);
-    } else {
-      const tip=42+165*Math.min(1,.23+t*2.7);
-      const tail=24+t*t*63;
-      const bend=tail+(tip-tail)*.43;
-      ctx.globalAlpha=fade*.77;
-      polygon(ctx,'#725137',[[tail,-31],[bend,-59],[tip,-33],[bend,-9],[tail,-22]]);
-      ctx.globalAlpha=fade;
-      polygon(ctx,'#efad64',[[tail,-32],[bend,-49],[tip,-33],[bend,-17],[tail,-25]]);
-      polygon(ctx,'#ffe6a3',[[tail,-33],[bend,-42],[tip,-33],[bend,-23],[tail,-30]]);
-      polygon(ctx,'#fffdee',[[tail,-33],[bend,-37],[tip,-33],[bend,-30],[tail,-31]]);
-      ctx.globalAlpha=fade*.66;
-      polygon(ctx,'#ffdfa5',[[tail+9,-43],[bend-5,-63],[tip-11,-41],[bend,-53]]);
-      polygon(ctx,'#fff0c3',[[tail+9,-16],[bend,-5],[tip-12,-23],[bend,-12]]);
-      polygon(ctx,'#d6f5ee',[[bend-13,-18],[tip*.89,-12],[tip-5,-20],[tip*.90,-15]]);
-    }
-    ctx.restore();
-  }
-
   function drawAnticipation(technique,socket) {
     if (fight.age<technique.cue || fight.age>=technique.strike) return;
     const t=(fight.age-technique.cue)/(technique.strike-technique.cue);
     const x=socket[0], y=socket[1];
     ctx.save();
     ctx.globalAlpha=.56+t*.39;
-    const span=5+8*t;
-    polygon(ctx,technique.color,[[x-span,y],[x-2,y-2],[x,y-span*.72],[x+2,y-2],
-      [x+span,y],[x+2,y+2],[x,y+span*.72],[x-2,y+2]]);
-    pixel(ctx,x-2,y-1,5,2,'#fffcea');
+    const span=4+5*t;
+    polygon(ctx,technique.color,[[x-span,y],[x-1,y-1],[x,y-span*.72],[x+1,y-1],
+      [x+span,y],[x+1,y+1],[x,y+span*.72],[x-1,y+1]]);
+    pixel(ctx,x-1,y,3,1,'#fffcea');
     if (!reducedEffects.matches) {
-      for (let i=0;i<5;i++) {
+      for (let i=0;i<3;i++) {
         const angle=i*2.4;
         const r=(1-t)*(10+i*4)+2;
-        pixel(ctx,x+Math.cos(angle)*r,y+Math.sin(angle)*r,2,1,technique.color);
+        pixel(ctx,x+Math.cos(angle)*r,y+Math.sin(angle)*r,1,1,technique.color);
       }
     }
     ctx.restore();
@@ -191,7 +131,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.scale(directionReach(axis)*.925,.91);
       ctx.translate(0,29);
     } else if (axis.x<0) ctx.scale(-1,1);
-    drawBladeTrail(technique);
+    drawSwordQiTrail(ctx,technique,fight.age,reducedEffects.matches);
     ctx.restore();
   }
 

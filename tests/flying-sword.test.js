@@ -4,6 +4,8 @@ import {createServer} from 'node:http';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
 import {createFlyingSwordCast, flyingSwordEffect, flyingSwordTiming, pickFlyingSwordTarget} from '../src/skills/flying-sword.js';
+import {getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill} from '../src/skills/heaven-sword.js';
+import {getGuardianSwordProfile,guardianSwordSkill} from '../src/skills/guardian-sword.js';
 
 function run(cast, seconds, targets, hooks, step = 1 / 60) {
   for (let t = 0; t < seconds; t += step) cast.update(step, typeof targets === 'function' ? targets(cast.t) : targets, hooks);
@@ -164,4 +166,147 @@ test('Máy chủ kiểm Ngự Kiếm Phi Hồng: đã học, hồi chiêu, vị 
   caster.send({t:'fsc', m:map, c:2, d:1, tg:victimId});
   await wait(120);
   assert.equal(victim.inbox.some(event => event.t === 'fsc'), false);
+});
+
+test('Máy chủ đồng bộ kiếm trận và tính sát thương xoay, thu kiếm, phóng kiếm', async t => {
+  const server = createServer();
+  const service = attachPresence(server, async req => {
+    const name = req.headers['x-test-account'];
+    return {name, learnedSkills:name === 'caster' ? ['luong-nghi-hoi-kiem'] : [],
+      stats:{maxHp:400,maxQi:60,maxStamina:100,attack:40,defense:0}};
+  });
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const [caster, parked, moving] = await Promise.all(['caster','parked','moving'].map(name => open(server.address().port,name)));
+  t.after(() => { for (const client of [caster,parked,moving]) client.ws.close(); service.close(); server.close(); });
+  const m='sa-mac';
+  const stand = (client,x) => client.send({t:'s',m,x,y:100,d:1,st:0});
+  const nextHit = (client,name) => client.next(e => e.t === 'hit' && e.s === 'moon-sword' && e.vn === name, 2000);
+  stand(caster,100);
+  stand(parked,180);
+  stand(moving,150);
+  await Promise.all([parked,moving].map(client => client.next(e => e.t === 'w' && !e.me.safe, 6000)));
+  caster.send({t:'moon-sword',m});
+  const ring = await parked.next(e => e.t === 'moon-sword');
+  assert.deepEqual([ring.x,ring.y],[100,100]);
+  caster.send({t:'moon-sword',m});
+  stand(caster,240);
+  const moveInside = async () => {
+    const first = await nextHit(moving,'moving');
+    stand(moving,100);
+    const recall = await nextHit(moving,'moving');
+    return [first.dmg,recall.dmg];
+  };
+  const watchOuter = async () => {
+    const hits = [];
+    for (let i = 0; i < 4; i++) hits.push((await nextHit(parked,'parked')).dmg);
+    return hits;
+  };
+  const [outerHits, innerHits] = await Promise.all([watchOuter(),moveInside()]);
+  assert.deepEqual(outerHits,[24,24,24,36]);
+  assert.deepEqual(innerHits,[24,60]);
+  await new Promise(resolve => setTimeout(resolve,350));
+  assert.equal(parked.inbox.some(e => e.t === 'moon-sword' || (e.t === 'hit' && e.vn === 'parked')),false);
+  assert.equal(moving.inbox.some(e => e.t === 'hit' && e.vn === 'moving'),false);
+});
+
+test('Thiên Kiếm Liệt Địa đồng bộ điểm rơi, chém tâm và quét vành ngoài một lần', async t => {
+  const server = createServer();
+  const service = attachPresence(server, async req => {
+    const name = req.headers['x-test-account'];
+    return {name,learnedSkills:name === 'caster' ? [heavenSwordSkill.id] : [],
+      stats:{maxHp:400,maxQi:60,maxStamina:100,attack:40,defense:0}};
+  });
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const [caster, inner, outer, dodger] = await Promise.all(['caster','inner','outer','dodger'].map(name => open(server.address().port,name)));
+  const clients = [caster,inner,outer,dodger];
+  t.after(() => { for (const client of clients) client.ws.close(); service.close(); server.close(); });
+  const m = 'sa-mac';
+  const point = {x:205.25,y:100};
+  const stand = (client,x,y) => client.send({t:'s',m,x,y,d:1,st:0});
+  const cast = (client,target=point) => client.send({t:'heaven-sword',m,...target});
+  const nextHit = (client,name) => client.next(e => e.t === 'hit' && e.s === 'heaven-sword' && e.vn === name);
+  stand(caster,100,100);
+  stand(inner,205,100);
+  stand(outer,251,100);
+  stand(dodger,206,111);
+  await caster.next(e => e.t === 'w' && e.p.length === 3 && !e.me.safe,6000);
+
+  cast(inner); // chưa học
+  cast(caster,{x:500,y:100}); // quá tầm
+  await new Promise(resolve => setTimeout(resolve,100));
+  assert.equal(outer.inbox.some(e => e.t === 'heaven-sword'),false);
+
+  cast(caster);
+  const warning = await outer.next(e => e.t === 'heaven-sword');
+  assert.deepEqual([warning.x,warning.y,warning.seed,warning.rank],
+    [point.x,point.y,heavenSwordSeed(point.x,point.y),getHeavenSwordProfile().rank]);
+  assert.equal(outer.inbox.some(e => e.t === 'hit'),false);
+  cast(caster); // còn hồi chiêu
+  stand(dodger,206,177); // đã rời khỏi vòng khi kiếm cắm
+  const direct = await nextHit(inner,'inner');
+  stand(inner,253,100); // cùng một mục tiêu không ăn thêm vành ngoài
+  assert.equal((await nextHit(outer,'inner')).dmg,direct.dmg);
+  const shock = await nextHit(outer,'outer');
+  assert.deepEqual([direct.dmg,shock.dmg],[128,66]);
+  await new Promise(resolve => setTimeout(resolve,150));
+  assert.equal(outer.inbox.some(e => e.t === 'heaven-sword' || e.t === 'hit'),false);
+});
+
+test('Linh Kiếm Hộ Thân bám mục tiêu đang di chuyển và đổi khóa từ lượt sau', async t => {
+  const server = createServer();
+  const service = attachPresence(server,async req => {
+    const name = req.headers['x-test-account'];
+    return {name,learnedSkills:name==='caster' ? [guardianSwordSkill.id] : [],
+      stats:{maxHp:400,maxQi:60,maxStamina:100,attack:40,defense:0}};
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const clients = await Promise.all(['caster','dodger','other'].map(name=>open(server.address().port,name)));
+  const [caster,dodger,other] = clients;
+  t.after(() => { for (const client of clients) client.ws.close(); service.close(); server.close(); });
+  const m='sa-mac';
+  const stand = (client,x,y=100) => client.send({t:'s',m,x,y,d:1,st:0});
+  const message = (client,phase,target=null) => client.send({t:'guardian-sword',m,phase,target});
+  const phaseEvent = phase => e => e.t==='guardian-sword' && e.phase===phase;
+  const hitEvent = e => e.t==='hit' && e.s==='guardian-sword';
+  const profile = getGuardianSwordProfile();
+
+  stand(caster,100);
+  stand(dodger,175);
+  stand(other,149);
+  const world = await caster.next(e=>e.t==='w' && e.p.length===2 && !e.me.safe,6000);
+  const dodgerId = world.p.find(player=>player.n==='dodger').id;
+  const otherId = world.p.find(player=>player.n==='other').id;
+  message(dodger,'start',otherId); // Chưa học.
+  message(caster,'start');
+  const summoned = await other.next(phaseEvent('start'));
+  assert.deepEqual([summoned.x,summoned.y,summoned.rank],[100,100,profile.rank]);
+  message(caster,'start',dodgerId); // Còn hồi chiêu, không được tạo thêm kiếm.
+  await new Promise(resolve=>setTimeout(resolve,(profile.firstShot+.13)*1000));
+  assert.equal(other.inbox.some(phaseEvent('launch')),false); // Chưa khóa, kiếm chỉ bay theo.
+  assert.equal(other.inbox.some(phaseEvent('start')),false);
+
+  message(caster,'target',dodgerId);
+  const first = await other.next(phaseEvent('launch'));
+  assert.deepEqual([first.b,first.x,first.y,first.target,first.mine,first.targetMine],[0,175,100,dodgerId,false,false]);
+  const ownerLaunch = await caster.next(phaseEvent('launch'));
+  assert.equal(ownerLaunch.mine,true);
+  const victimLaunch = await dodger.next(phaseEvent('launch'));
+  assert.equal(victimLaunch.targetMine,true);
+  stand(dodger,175,146); // Rời xa điểm lúc phóng nhưng linh kiếm vẫn bám theo.
+  message(caster,'target',otherId);
+  const firstHit = await other.next(hitEvent);
+  assert.deepEqual([firstHit.vn,firstHit.dmg],['dodger',Math.round(40*profile.damageMultiplier)]);
+  const second = await other.next(phaseEvent('launch'),(profile.interval+.6)*1000);
+  assert.deepEqual([second.x,second.y,second.target],[149,100,otherId]);
+  const hit = await other.next(hitEvent);
+  assert.deepEqual([hit.vn,hit.dmg],['other',Math.round(40*profile.damageMultiplier)]);
+
+  stand(other,139);
+  await dodger.next(e=>phaseEvent('launch')(e) && e.target===otherId && e.x===139,(profile.interval+.6)*1000);
+  other.send({t:'map',m:'tong-mon'});
+  await new Promise(resolve=>setTimeout(resolve,(profile.flight+.20)*1000));
+  assert.equal(caster.inbox.filter(hitEvent).length,2); // Không trúng người đã rời bản đồ.
+
+  caster.send({t:'map',m:'tong-mon'});
+  assert.equal((await dodger.next(phaseEvent('end'))).a,summoned.a);
 });

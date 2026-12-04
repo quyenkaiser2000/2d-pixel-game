@@ -18,6 +18,10 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
+    announceMoonSword:pvp.announceMoonSword,
+    announceHeavenSword:pvp.announceHeavenSword,
+    announceGuardianSword:pvp.announceGuardianSword,
+    guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
@@ -79,6 +83,17 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
+      cancelRun();
+      return true;
+    },
+    castGuardianSword:combat.castGuardianSword,
+    castHeavenSword(){
+      if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
+      cancelRun();
+      return true;
+    },
+    castMoonSword(){
+      if (pvp.knockedOut() || !combat.castMoonSword()) return false;
       cancelRun();
       return true;
     },

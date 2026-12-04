@@ -10,6 +10,8 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     keys.has(letter) || keys.has(arrow) || [...touches.values()].includes(arrow);
 
   function axes() {
+    // Phím đang giữ khi mở bảng không làm nhân vật tiếp tục đi phía sau bảng.
+    if (actions.isBlocked?.()) return {x:0, y:0};
     return {
       x: Number(pressed('KeyD','ArrowRight')) - Number(pressed('KeyA','ArrowLeft')),
       y: Number(pressed('KeyS','ArrowDown')) - Number(pressed('KeyW','ArrowUp'))

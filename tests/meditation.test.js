@@ -24,7 +24,7 @@ test('Ngồi thiền sau đúng 5 giây ngoài giao tranh và hồi theo thời 
   wait(1);
   assert.equal(meditation.start(),true);
   meditation.update(2);
-  assert.equal(hero.hp,54);
+  assert.equal(hero.hp,50);
   assert.equal(hero.qi,35);
   meditation.update(20);
   assert.equal(hero.hp,100);

@@ -1,5 +1,6 @@
 import { getSpiritRoot } from '../characters/spirit-roots.js';
 import { calculateHitDamage } from '../skills/combat-stats.js';
+import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { skillSlotCount } from '../skills/skill-book.js';
 import { formatNumber, setText } from './hud.js';
 import { bindSkillDrag } from './skill-drag.js';
@@ -199,7 +200,10 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
     details.hidden = !skill;
     if (skill) {
       setText(kind, skillKind(skill, root));
-      setText(description, skill.description ?? '');
+      const summary = skill.action === 'guardian-sword'
+        ? `Số linh kiếm ở cảnh giới hiện tại là ${getGuardianSwordProfileForTier(player.tier).bladeCount}. ${skill.description}`
+        : skill.description ?? '';
+      setText(description, summary);
       description.hidden = !skill.description;
       damage.hidden = !skill.damageStages?.length;
       if (!damage.hidden) {

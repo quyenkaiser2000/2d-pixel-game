@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getSpiritStones } from '../src/characters/currency.js';
 import { recordCultivationBreakthrough } from '../src/characters/cultivation.js';
-import { cultivationTiers } from '../src/characters/cultivation-tiers.js';
+import { cultivationTiers, foundationTier } from '../src/characters/cultivation-tiers.js';
 import { createSwordsman } from '../src/characters/swordsman.js';
-import { applyEquipment, createPlayer } from '../src/characters/player.js';
+import { applyEquipment, applyPlayerTier, createPlayer } from '../src/characters/player.js';
 import { createSnowWolf } from '../src/npcs/snow-wolf.js';
 import { createCombat } from '../src/skills/combat.js';
 import { createSkillCasting } from '../src/skills/skill-casting.js';
@@ -680,8 +680,21 @@ test('Linh Kiếm Hộ Thân theo người đang chạy và đánh trúng Tuyế
   enemy.wolf.y+=40;
   axes.x = 0;
   advanceFrames(46);
-  assert.equal(enemy.wolf.hp,before-2*perHit);
+  assert.equal(enemy.wolf.hp,before-3*perHit);
   combat.clearSpiritEffects();
   advanceFrames(50);
-  assert.equal(enemy.wolf.hp,before-2*perHit);
+  assert.equal(enemy.wolf.hp,before-3*perHit);
+});
+
+test('Lần triệu hồi kế tiếp dùng số kiếm của đại cảnh giới mới', () => {
+  const post = {x:165,y:102,recoil:0};
+  const {combat,hero,advanceFrames} = prepareCombat(undefined,undefined,undefined,{trainingPosts:[post]});
+  assert.ok(combat.castGuardianSword());
+  applyPlayerTier(hero,foundationTier);
+  advanceFrames(34);
+  assert.equal(post.hitCount,1);
+  combat.clearSpiritEffects();
+  assert.ok(combat.castGuardianSword());
+  advanceFrames(34);
+  assert.equal(post.hitCount,3);
 });

@@ -13,6 +13,7 @@ export function publicProfile(progress) {
   return {
     stats:player.stats,
     realm:player.tier.label,
+    realmId:player.tier.realmId,
     power:calculateCombatPower(player.stats),
     spiritRootIds:player.spiritRoots.rootIds,
     learnedSkills:player.skillBook.snapshot().learned

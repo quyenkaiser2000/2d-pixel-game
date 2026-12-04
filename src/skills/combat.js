@@ -20,7 +20,7 @@ import { moonSwordSkill, moonSwordLife, moonSwordSweepStages, moonSwordRecallSta
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
 import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
 import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
-import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
+import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
 import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 
 const staminaRecoveryDelay = 1;
@@ -378,7 +378,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function castGuardianSword() {
     if (!canAct() || hero.hp<=0 || guardianCast) return false;
-    guardianCast = createGuardianSwordCast(hero);
+    guardianCast = createGuardianSwordCast(hero,getGuardianSwordProfileForTier(hero.player.tier));
     meditation.markCombat();
     qiDelay = qiRecoveryDelay;
     spiritNotice = 1.25;

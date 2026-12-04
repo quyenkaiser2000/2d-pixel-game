@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import WebSocket from 'ws';
+import {publicProfile} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
+import {foundationTier} from '../src/characters/cultivation-tiers.js';
 import {createFlyingSwordCast, flyingSwordEffect, flyingSwordTiming, pickFlyingSwordTarget} from '../src/skills/flying-sword.js';
 import {getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill} from '../src/skills/heaven-sword.js';
 import {getGuardianSwordProfile,guardianSwordSkill} from '../src/skills/guardian-sword.js';
@@ -309,4 +311,46 @@ test('Linh Kiếm Hộ Thân bám mục tiêu đang di chuyển và đổi khóa
 
   caster.send({t:'map',m:'tong-mon'});
   assert.equal((await dodger.next(phaseEvent('end'))).a,summoned.a);
+});
+
+test('Linh Kiếm Hộ Thân ở Trúc Cơ phóng luân phiên hai kiếm trong mỗi giây', async t => {
+  const server = createServer();
+  const skills = {learned:[guardianSwordSkill.id]};
+  const stats = {maxHp:400,maxQi:60,maxStamina:100,attack:40,defense:0};
+  const perBladeDamage = Math.round(stats.attack*getGuardianSwordProfile(2).damageMultiplier);
+  const targetStats = {...stats,maxHp:2*perBladeDamage};
+  const service = attachPresence(server,async req => {
+    const name = req.headers['x-test-account'];
+    return {name,...publicProfile(name==='caster' ? {tier:'luyen-khi-10',skills} : null),
+      stats:name==='caster' ? stats : targetStats};
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const clients = await Promise.all(['caster','target'].map(name=>open(server.address().port,name)));
+  const [caster,target] = clients;
+  t.after(() => { for (const client of clients) client.ws.close(); service.close(); server.close(); });
+  const m = 'sa-mac';
+  caster.send({t:'s',m,x:100,y:100,d:1,st:0});
+  target.send({t:'s',m,x:175,y:100,d:-1,st:0});
+  const world = await caster.next(event=>event.t==='w' && event.p.length===1 && !event.me.safe,6000);
+  const {id:targetId} = world.p[0];
+  // Áp bản lưu Trúc Cơ vào kết nối đang mở. Cấp kiếm được chọn phía máy chủ.
+  const newProfile = publicProfile({tier:foundationTier.id,skills});
+  service.updateStats('caster',{...newProfile,stats});
+  caster.send({t:'guardian-sword',m,phase:'start',target:targetId});
+
+  const phase = name => event=>event.t==='guardian-sword' && event.phase===name;
+  const summoned = await target.next(phase('start'));
+  assert.equal(summoned.rank,2);
+  const first = await target.next(phase('launch'));
+  const second = await target.next(phase('launch'),950);
+  assert.deepEqual([first.b,second.b],[0,1]);
+  assert.equal(second.target,targetId);
+
+  const hit = event=>event.t==='hit' && event.s==='guardian-sword';
+  const hits = [await target.next(hit),await target.next(hit)];
+  assert.deepEqual(hits.map(event=>[event.dmg,event.hp,event.ko]),
+    [[perBladeDamage,perBladeDamage,false],[perBladeDamage,0,true]]);
+  await new Promise(resolve=>setTimeout(resolve,680));
+  assert.equal(target.inbox.some(phase('launch')),false);
+  assert.equal(target.inbox.some(hit),false);
 });

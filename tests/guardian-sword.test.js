@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile} from '../src/skills/guardian-sword.js';
+import {advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier} from '../src/skills/guardian-sword.js';
+import {cultivationTiers, foundationTier} from '../src/characters/cultivation-tiers.js';
+import {directions} from '../src/characters/directions.js';
 
 function step(cast,until,targets,onHit,onLaunch) {
   while (cast.age<until) advanceGuardianSword(cast,Math.min(.025,until-cast.age),()=>targets,onHit,onLaunch);
@@ -34,10 +36,10 @@ test('Linh kiếm theo người chơi, đổi hướng bám mục tiêu đang ch
   owner.x+=31;
   step(cast,1.71,[target,other],hit);
   assert.equal(blade.phase,'hover');
-  assert.ok(Math.abs(blade.x-(owner.x-21))<2);
-  step(cast,2.89,[target,other],hit);
+  assert.ok(Math.abs(blade.x-createGuardianSwordCast(owner).blades[0].x)<2);
+  step(cast,1.89,[target,other],hit);
   assert.equal(blade.phase,'out');
-  step(cast,3.25,[target,other],hit);
+  step(cast,2.15,[target,other],hit);
   assert.deepEqual(hits,['wolf','new-lock']);
 });
 
@@ -55,7 +57,30 @@ test('Linh kiếm quay về nếu mất mục tiêu đang bám',()=>{
   assert.deepEqual(hits,[]);
 });
 
-test('Cấu hình nhiều kiếm tạo điểm bám và nhịp phóng riêng',()=>{
+test('Chỉ đại cảnh giới tăng số Linh Kiếm',()=>{
+  for (const tier of cultivationTiers.filter(tier=>tier.realmId==='luyen-khi')) {
+    assert.equal(getGuardianSwordProfileForTier(tier).bladeCount,1);
+  }
+  assert.equal(getGuardianSwordProfileForTier(foundationTier).bladeCount,2);
+  assert.equal(getGuardianSwordProfileForTier(foundationTier),getGuardianSwordProfile(2));
+  assert.equal(getGuardianSwordProfileForTier(undefined),getGuardianSwordProfile(1));
+});
+
+test('Hai kiếm đứng đối xứng phía sau ở cả tám hướng',()=>{
+  for (const [direction,axis] of Object.entries(directions)) {
+    const owner = {x:100,y:100,direction,hp:100};
+    const cast = createGuardianSwordCast(owner,getGuardianSwordProfileForTier(foundationTier));
+    const across = cast.blades.map(blade=>{
+      const dx = blade.x-owner.x, dy = blade.y-owner.y;
+      assert.ok(dx*axis.x+dy*axis.y < -30);
+      return -dx*axis.y+dy*axis.x;
+    });
+    assert.ok(across[0]<-15 && across[1]>15);
+    assert.ok(Math.abs(across[0]+across[1])<2);
+  }
+});
+
+test('Nhiều kiếm phóng luân phiên, mỗi thanh một lượt mỗi giây',()=>{
   const owner = {x:100,y:100,direction:2,hp:100};
   const profile = {...getGuardianSwordProfile(),bladeCount:3};
   const cast = createGuardianSwordCast(owner,profile);
@@ -63,9 +88,11 @@ test('Cấu hình nhiều kiếm tạo điểm bám và nhịp phóng riêng',()
   const targets = [{key:'near',x:111,y:100},{key:'locked',x:160,y:100,preferred:true}];
   const launches=[];
   const launch = blade=>launches.push([blade.index,blade.goal.key,cast.age]);
-  step(cast,2.30,targets,undefined,launch);
-  assert.deepEqual(launches.map(([index,key])=>[index,key]),[[0,'locked'],[1,'locked'],[2,'locked']]);
-  assert.ok(launches.every(([, ,at],i)=>Math.abs(at-(profile.firstShot+i*profile.interval/3))<.026));
+  step(cast,2.62,targets,undefined,launch);
+  assert.equal(profile.interval,1);
+  assert.deepEqual(launches.map(([index,key])=>[index,key]),
+    [0,1,2,0,1,2].map(index=>[index,'locked']));
+  assert.ok(launches.every(([, ,at],i)=>Math.abs(at-(profile.firstShot+i/3))<.026));
   owner.hp = 0;
   assert.equal(advanceGuardianSword(cast,.025,()=>targets),true);
   const expired = createGuardianSwordCast({...owner,hp:100},profile);
@@ -79,6 +106,16 @@ test('Linh kiếm đợi khi chưa có mục tiêu trong tầm',()=>{
   step(cast,1.6,[target]);
   assert.equal(cast.blades[0].phase,'hover');
   target.x=134;
-  step(cast,1.81,[target]);
+  step(cast,1.89,[target]);
   assert.equal(cast.blades[0].phase,'out');
+});
+
+test('Kiếm giữ nhịp luân phiên sau khi chờ mục tiêu ngoài tầm',()=>{
+  const cast=createGuardianSwordCast({x:0,y:0,direction:1,hp:100},getGuardianSwordProfile(2));
+  step(cast,3.10,[]);
+  const launches=[];
+  step(cast,4.42,[{key:'target',x:80,y:0}],undefined,blade=>launches.push([blade.index,cast.age]));
+  assert.deepEqual(launches.map(([index])=>index),[1,0,1]);
+  assert.ok(Math.abs(launches[1][1]-launches[0][1]-.5)<.026);
+  assert.ok(Math.abs(launches[2][1]-launches[0][1]-1)<.026);
 });

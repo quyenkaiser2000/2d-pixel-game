@@ -8,7 +8,7 @@ import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {moonSwordSkill, advanceMoonSword} from '../src/skills/moon-sword.js';
 import {heavenSwordSkill, getHeavenSwordProfile, advanceHeavenSword, heavenSwordSeed} from '../src/skills/heaven-sword.js';
-import {guardianSwordSkill, getGuardianSwordProfile, createGuardianSwordCast, advanceGuardianSword} from '../src/skills/guardian-sword.js';
+import {guardianSwordSkill, getGuardianSwordProfileForTier, createGuardianSwordCast, advanceGuardianSword} from '../src/skills/guardian-sword.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {swordDomainEffect, swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.js';
 import {heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
@@ -22,7 +22,7 @@ const tickMs = 66;
 const jumpPoseTimeoutMs = 3 * tickMs;
 const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
-const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, power:calculateCombatPower(baseStats)};
+const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, realmId:basePlayer.tier.realmId, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
 const meditationCombatDelayMs = 5000;
 const spiritHealSkill = getSpiritRootSkill('moc');
@@ -98,7 +98,7 @@ export function attachPresence(server, identify, persistence) {
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
-        stats, realm, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
@@ -417,7 +417,7 @@ export function attachPresence(server, identify, persistence) {
     if (now < (guardianSwordLocks.get(key) ?? 0)) return;
     const {x,y,d} = player.state;
     const owner = {x,y,direction:d ?? 2};
-    const profile = getGuardianSwordProfile();
+    const profile = getGuardianSwordProfileForTier({realmId:player.realmId});
     player.guardianSword = {cast:createGuardianSwordCast(owner,profile),owner,targetId:guardianTargetId(targetId),at:now};
     guardianSwordLocks.set(key,now+guardianSwordSkill.cooldown*1000);
     endMeditation(player.health,now);
@@ -661,11 +661,12 @@ export function attachPresence(server, identify, persistence) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, power, spiritRootIds, learnedSkills}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRootIds, learnedSkills}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
+      if (realmId) player.realmId = realmId;
       player.power = power;
       if (spiritRootIds) player.spiritRootIds = spiritRootIds;
       if (learnedSkills) player.learnedSkills = learnedSkills;

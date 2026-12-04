@@ -1,23 +1,28 @@
 import {directions} from '../characters/directions.js';
+import {cultivationTiers} from '../characters/cultivation-tiers.js';
 
-const firstRank = Object.freeze({
-  rank:1, bladeCount:1, scale:1, duration:10, interval:2, firstShot:.85,
+const baseProfile = {
+  scale:1, duration:10, interval:1, firstShot:.85,
   range:135, flight:.22, returnTime:.49, damageMultiplier:.9
-});
-const profiles = Object.freeze([firstRank]);
+};
+const realmOrder = [...new Set(cultivationTiers.map(tier=>tier.realmId))];
+const profiles = realmOrder.map((_,index)=>Object.freeze({...baseProfile,rank:index+1,bladeCount:index+1}));
 
-// Tu vi can map into this table later. Every blade uses the same state machine.
 export function getGuardianSwordProfile(rank=1) {
-  return profiles[rank-1] ?? firstRank;
+  return profiles[rank-1] ?? profiles[0];
+}
+
+export function getGuardianSwordProfileForTier(tier) {
+  return getGuardianSwordProfile(realmOrder.indexOf(tier?.realmId)+1);
 }
 
 export const guardianSwordSkill = Object.freeze({
   id:'linh-kiem-ho-than', name:'Linh Kiếm Hộ Thân', action:'guardian-sword', kind:'active',
-  icon:'linh-kiem-ho-than', qiCost:20, cooldown:16, effect:firstRank,
-  description:'Triệu hồi một linh kiếm bay sau lưng trong 10 giây. Mỗi 2 giây kiếm phóng ra, bám theo mục tiêu đến khi trúng rồi quay về. ' +
+  icon:'linh-kiem-ho-than', qiCost:20, cooldown:16, effect:getGuardianSwordProfile(),
+  description:'Triệu hồi linh kiếm bay sau lưng trong 10 giây. Mỗi đại cảnh giới tăng thêm một thanh. Mỗi thanh phóng một lần mỗi giây, bám mục tiêu rồi quay về. ' +
     'Ưu tiên mục tiêu khóa, hoặc tự tìm quái và cọc tập trong tầm 135. Đấu người chơi chỉ khi khóa mục tiêu.',
   damageStages:Object.freeze([
-    Object.freeze({name:'Linh kiếm phóng',damageMultiplier:firstRank.damageMultiplier,
+    Object.freeze({name:'Linh kiếm phóng',damageMultiplier:baseProfile.damageMultiplier,
       description:'Mỗi lượt phóng gây sát thương một lần nếu mục tiêu còn hợp lệ khi kiếm chạm.'})
   ])
 });
@@ -37,15 +42,17 @@ function ownerHeading(owner) {
 
 function trailingSlot(owner, heading, age, index, count) {
   const forwardX = Math.cos(heading), forwardY = Math.sin(heading);
-  const across = (index-(count-1)/2)*16;
-  const drift = Math.sin(age*3.4+index*.8)*3;
-  const side = across+drift+10;
-  const back = 21+Math.abs(across)*.27;
+  // Một kiếm bám qua vai; nhiều kiếm mở thành cung cân xứng ở nửa sau.
+  const spread = Math.min(.87,(count-1)*.49);
+  const fan = count===1 ? .37 : (2*index/(count-1)-1)*spread;
+  const radius = count===1 ? 25 : 39+Math.max(0,count-3)*6;
+  const back = Math.cos(fan)*radius;
+  const side = Math.sin(fan)*radius+Math.sin(age*3.4+index*.8)*1.7;
   return {
     x:owner.x-forwardX*back-forwardY*side,
     y:owner.y-forwardY*back+forwardX*side,
-    z:27+(owner.jumpHeight ?? 0)*.82+Math.sin(age*4.1+index*.9)*3.2,
-    angle:-1.12+(forwardX-.35*forwardY)*.17+Math.sin(age*3+index)*.08
+    z:27+(1-Math.abs(fan))*3+(owner.jumpHeight ?? 0)*.82+Math.sin(age*4.1+index*.9)*2.5,
+    angle:-1.12+(forwardX-.35*forwardY)*.17+fan*.19+Math.sin(age*3+index)*.08
   };
 }
 
@@ -82,7 +89,10 @@ export function launchGuardianSword(cast, index, goal, follow) {
   blade.from = position(blade);
   blade.phase = 'out';
   blade.elapsed = 0;
-  blade.nextShot = cast.age+cast.profile.interval;
+  const {interval} = cast.profile;
+  const scheduled = cast.age-blade.nextShot;
+  // Giữ lệch pha ban đầu, nhưng không bắn dồn nếu một lượt bị lỡ.
+  blade.nextShot = scheduled>=0 && scheduled<.10 ? blade.nextShot+interval : cast.age+interval;
   blade.trail.length = 0;
   blade.angle = Math.atan2(goal.y-7-blade.y+blade.z,goal.x-blade.x);
   return true;
@@ -139,7 +149,7 @@ export function advanceGuardianSword(cast, dt, getTargets, onHit, onLaunch) {
       if (target) {
         launchGuardianSword(cast,blade.index,target);
         onLaunch?.(blade,cast);
-      } else blade.nextShot = cast.age+.16;
+      } else blade.nextShot += profile.interval;
       continue;
     }
 

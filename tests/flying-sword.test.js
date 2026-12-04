@@ -21,7 +21,7 @@ test('Kết kiếm luân 20 thanh sau lưng rồi phóng thành tràng, người
   const flying = cast.blades.filter(blade => blade.state !== 'ring').length;
   assert.ok(flying > 3 && flying < 20, `${flying} thanh đã rời vòng`);
   assert.equal(cast.busy(), true);
-  run(cast, .5, []);
+  run(cast, 1, []);
   assert.equal(cast.busy(), false);
   assert.ok(cast.blades.every(blade => blade.state !== 'ring'));
 });
@@ -30,7 +30,7 @@ test('Đứng yên thì ăn trọn 20 thanh và vụ nổ cuối', () => {
   let hits = 0, blasts = [];
   const target = {key:'wolf', x:200, y:120};
   const cast = createFlyingSwordCast({x:100, y:100, axis:{x:1, y:0}, direction:1, target:() => target});
-  run(cast, 2.4, [target], {hit:() => hits++, explode:(explosion, caught) => blasts.push(caught.map(c => c.key))});
+  run(cast, 3.2, [target], {hit:() => hits++, explode:(explosion, caught) => blasts.push(caught.map(c => c.key))});
   assert.equal(hits, 20);
   assert.deepEqual(blasts, [['wolf']]);
   const explosion = cast.events.find(event => event.type === 'explosion');
@@ -47,7 +47,7 @@ test('Mỗi thanh chốt vị trí lúc rời vòng: chạy liên tục thì ki�
     if (t > flyingSwordTiming.launch(0)) target.y = 100 + (t - flyingSwordTiming.launch(0)) * 140;
     return [target];
   };
-  run(cast, 2.4, running, {hit:() => hits++, explode:(explosion, caught) => { blasted = caught.length; }});
+  run(cast, 3.2, running, {hit:() => hits++, explode:(explosion, caught) => { blasted = caught.length; }});
   assert.equal(hits, 0);
   assert.equal(blasted, 0);
   // Điểm cắm nối thành vệt đuổi theo đường chạy.
@@ -57,7 +57,7 @@ test('Mỗi thanh chốt vị trí lúc rời vòng: chạy liên tục thì ki�
 
 test('Không có mục tiêu thì cả tràng cắm vào vùng phía trước rồi nổ ở đó', () => {
   const cast = createFlyingSwordCast({x:100, y:100, axis:{x:0, y:1}, direction:2});
-  run(cast, 2.4, []);
+  run(cast, 3.2, []);
   for (const blade of cast.blades) assert.ok(blade.to.y > 160 && blade.to.y < 220 && Math.abs(blade.to.x - 100) < 20);
   const explosion = cast.events.find(event => event.type === 'explosion');
   assert.ok(explosion.y > 160);
@@ -142,7 +142,7 @@ test('Máy chủ kiểm Ngự Kiếm Phi Hồng: đã học, hồi chiêu, vị 
   // Người bị nhắm chạy đi: các thanh sau đã chốt chỗ cũ nên trượt.
   victim.send({t:'s', m:map, x:600, y:560, d:2, st:3});
   await wait(60);
-  offset += 300;
+  offset = 3000 + flyingSwordTiming.impact(9) * 1000 + 20;
   caster.send({t:'fsh', c:1, b:9, v:victimId});
   await wait(80);
   assert.equal(victim.inbox.some(event => event.t === 'hit'), false);

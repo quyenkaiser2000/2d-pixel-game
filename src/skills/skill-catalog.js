@@ -30,8 +30,8 @@ const swordCultivatorSkills = Object.freeze([
     kind:'active',
     icon:flyingSwordSkillId,
     description:'Kết kiếm luân 20 thanh quay sau lưng, rồi phóng thành một tràng. Mỗi thanh chốt vị trí mục tiêu đang khóa ' +
-      '(hoặc vùng phía trước) lúc rời vòng và cắm thẳng xuống đó, gây 8% Tấn công. Thanh cuối cắm xong thì kiếm trận nổ, ' +
-      'gây 110% Tấn công trong vùng. Chạy hoặc lướt khỏi vòng báo đỏ là né được.',
+      '(hoặc vùng phía trước) lúc rời vòng và cắm thẳng xuống đó, gây 16% Tấn công. Thanh cuối cắm xong thì kiếm trận nổ, ' +
+      'gây 220% Tấn công trong vùng. Vòng báo đỏ hiện từ lúc kết kiếm luân; chạy hoặc lướt khỏi vòng là né được.',
     damageStages:Object.freeze([
       Object.freeze({name:'Phi kiếm ×20', damageMultiplier:flyingSwordEffect.bladeMultiplier, description:'Mỗi thanh cắm trúng một lần.'}),
       Object.freeze({name:'Kiếm trận nổ', damageMultiplier:flyingSwordEffect.explosionMultiplier, description:'Nổ tại điểm thanh cuối cắm xuống.'})

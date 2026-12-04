@@ -190,6 +190,21 @@ function drawMark(p, project, event, t) {
   p.light(x, y, WARN[2], .25 * u);
 }
 
+// Báo sớm trong lúc kết kiếm luân: vòng đỏ nhấp nháy dưới chân mục tiêu, sáng dần khi sắp phóng.
+function drawEarlyWarning(p, project, cast) {
+  const {summon} = flyingSwordEffect;
+  if (cast.t >= summon || !cast.aimPoint) return;
+  const point = cast.aimPoint();
+  const [x, y] = project(point.x, point.y);
+  const u = seg(cast.t, 0, summon), blink = .75 + .25 * Math.sin(cast.t * 26);
+  const r = 20 - 6 * u;
+  p.ellipseRing(x, y, r, r * .45, 2.2, WARN[2], (.65 + .35 * u) * blink);
+  p.glowEllipse(x, y, r, r * .45, 4, WARN[2], .3 * blink);
+  p.ellipseRing(x, y, r * .5, r * .22, 1, WARN[1], .5 * u);
+  for (const side of [-1, 1]) p.line(x + side * (r + 2), y, x + side * (r + 6), y, WARN[3], .6 * u);
+  p.light(x, y, WARN[2], .2 * u * blink);
+}
+
 function drawLaunch(p, project, event, t) {
   const age = t - event.t;
   if (age < 0 || age > .14) return;
@@ -405,6 +420,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
       if (layer === 'back') {
         drawRange(p, project, cast);
         drawRing(p, project, cast);
+        drawEarlyWarning(p, project, cast);
         for (const event of cast.events) {
           if (event.type === 'mark') drawMark(p, project, event, cast.t);
           else if (event.type === 'explosion') drawExplosionBack(p, project, event, cast.t, reduced);

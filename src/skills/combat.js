@@ -282,8 +282,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const probe = {owner:'local'};
     const candidates = swordTargetsFor(probe);
     const locked = flyingSwordLock();
-    const lockedInRange = locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) <= flyingSwordEffect.range * 1.25;
-    const chosen = lockedInRange ? locked : pickFlyingSwordTarget(origin, facing, candidates);
+    if (locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > flyingSwordEffect.range) {
+      spiritNotice = 1.6;
+      showStatus('Mục tiêu ở ngoài tầm Ngự Kiếm');
+      return false;                                // không tốn chân khí, không vào hồi chiêu
+    }
+    const chosen = locked ?? pickFlyingSwordTarget(origin, facing, candidates);
     const chosenKey = chosen?.key;
     const follow = () => {
       if (!chosenKey) return undefined;
@@ -311,6 +315,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const aim = axis ?? directions[direction] ?? directions[1];
     const cast = createFlyingSwordCast({x, y, axis:aim, direction, target, id, owner:'remote'});
     cast.remoteTargets = () => { const goal = target(); return goal ? [goal] : []; };
+    cast.startedAt = performance.now();
     swordCasts.push(cast);
     if (swordCasts.length > 8) swordCasts.shift();
   }
@@ -321,6 +326,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     for (let index = swordCasts.length - 1; index >= 0; index--) {
       const cast = swordCasts[index];
       const local = cast.owner === 'local';
+      // Chiêu của người khác chạy theo đồng hồ thật từ lúc nhận tin: tab bị ẩn hay khựng hình thì đuổi kịp, không tụt lại.
+      if (!local) {
+        const behind = (performance.now() - cast.startedAt) / 1000 - cast.t - dt;
+        for (let step = 0; step < 240 && behind - step / 60 > 1 / 60; step++) cast.update(1 / 60, swordTargetsFor(cast), {});
+      }
       cast.update(dt, swordTargetsFor(cast), {
         hit(blade, target) {
           swordFreeze = Math.max(swordFreeze, .018);
@@ -521,7 +531,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (!canAct() || hero.meditating || windingUp()) return;
     if (fight.index < 0) {
       move(dt);
-      const direction=targetDirection() || directedInput();
+      // Đang đi thì quay theo hướng đi; đứng yên mới quay về phía mục tiêu đang khóa.
+      const direction=directedInput() || targetDirection();
       if (direction) fight.direction=hero.direction=direction;
       return;
     }

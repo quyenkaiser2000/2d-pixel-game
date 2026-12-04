@@ -11,6 +11,8 @@ import { createMeditation, meditationCombatWait } from './meditation.js';
 import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
 import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainPoint } from './sword-domain.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
+import { swordGuardEffect } from './sword-guard.js';
+import { createSwordGuardFx } from '../effects/sword-guard-fx.js';
 import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
 
 const staminaRecoveryDelay = 1;
@@ -38,6 +40,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   // Kiếm Vực: mục tiêu tính tại chỗ (quái), và báo máy chủ khi thi triển (người chơi do máy chủ tính).
   domainTargets=()=>[],
   announceSwordDomain=()=>undefined,
+  // Hộ thể và choáng của người khác (để vẽ), và báo máy chủ khi bật hộ thể.
+  remoteGuards=()=>[],
+  remoteStunned=()=>[],
+  announceGuard=()=>undefined,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -59,6 +65,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const domainCasts = [];
   const domainFx = createSwordDomainFx(reducedEffects);
   let localDomainId = 0;
+  const guardFx = createSwordGuardFx(reducedEffects);
+  let guardUntil = 0;
   let swordFreeze = 0, localCastId = 0;
   let qiDelay = 0, spiritNotice = 0;
 
@@ -398,6 +406,24 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
+  // Kiếm Khí Hộ Thể: bật tức thì, vẫn đi lại và đánh bình thường; máy chủ quyết định đỡ, ở đây chỉ vẽ.
+  function castSwordGuard() {
+    if (!canAct() || hero.hp <= 0) return false;
+    guardUntil = clock() + swordGuardEffect.duration;
+    announceGuard();
+    spiritNotice = 1.2;
+    showStatus('Kiếm Khí Hộ Thể');
+    return true;
+  }
+
+  /** Hộ thể vỡ (đỡ được một chiêu): of là {x,y} người bị đánh, from là chỗ người ra chiêu. */
+  function guardBroken(of, from) {
+    if (of === hero) guardUntil = 0;
+    const aim = from && Number.isFinite(from.x) ? Math.atan2(from.y - of.y, from.x - of.x) : -Math.PI / 2;
+    guardFx.addBreak(of.x, of.y, aim, clock());
+    impact.force += of === hero ? 2.5 : 1;
+  }
+
   function addRemoteSwordDomain({id, x, y, point}) {
     domainCasts.push(Object.assign(createSwordDomainCast({x, y, point, id, owner:'remote'}), {startedAt:performance.now()}));
     if (domainCasts.length > 6) domainCasts.shift();
@@ -705,11 +731,16 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     drawSpiritEffects(ctx, project, layer) {
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
-      domainFx.draw(ctx, project, layer, domainCasts, hero.stunned && hero.hp > 0 ? [hero] : [], clock());
+      const now = clock();
+      const stunned = remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []);
+      domainFx.draw(ctx, project, layer, domainCasts, stunned, now);
+      const guards = remoteGuards().map(other => ({x:other.x, y:other.y, until:now + 1}));
+      if (guardUntil > now && hero.hp > 0) guards.push({x:hero.x, y:hero.y, until:guardUntil});
+      guardFx.draw(ctx, project, layer, guards, now);
     },
     spiritCasterPose:() => flyingSwordPose() ?? spiritEffects.casterPose(),
-    castFlyingSword, addRemoteFlyingSword, castSwordDomain, addRemoteSwordDomain, applyStatus,
+    castFlyingSword, addRemoteFlyingSword, castSwordDomain, addRemoteSwordDomain, applyStatus, castSwordGuard, guardBroken,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first), spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; domainCasts.length=0; heroStatus.clear(); },
+    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; domainCasts.length=0; heroStatus.clear(); guardUntil=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

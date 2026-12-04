@@ -2,6 +2,7 @@ import { techniques } from './sword-combo.js';
 import { spiritRootSkills } from './spirit-root-skills.js';
 import { flyingSwordEffect, flyingSwordSkillId } from './flying-sword.js';
 import { swordDomainEffect, swordDomainSkillId } from './sword-domain.js';
+import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
@@ -58,6 +59,19 @@ const swordCultivatorSkills = Object.freeze([
     action:'sword-domain',
     qiCost:25,
     cooldown:18
+  }),
+  Object.freeze({
+    id:swordGuardSkillId,
+    name:'Kiếm Khí Hộ Thể',
+    kind:'active',
+    icon:swordGuardSkillId,
+    description:'Sáu luồng kiếm khí xoay quanh người tối đa 4 giây. Kỹ năng đầu tiên của đối thủ trúng bạn bị chặn trọn cả lần thi triển ' +
+      '(mọi nhát, choáng, chậm và vụ nổ), rồi hộ thể vỡ. Chém thường không làm vỡ hộ thể. Không dùng được khi đang choáng.',
+    damageStages:Object.freeze([]),
+    effect:swordGuardEffect,
+    action:'sword-guard',
+    qiCost:15,
+    cooldown:20
   })
 ]);
 

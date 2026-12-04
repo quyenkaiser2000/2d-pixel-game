@@ -10,7 +10,7 @@ const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new 
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
 const flyingSwordListeners = new Set();
-const swordDomainListeners = new Set(), statusListeners = new Set();
+const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set();
 let swordDomainCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
@@ -57,6 +57,10 @@ function connect() {
     }
     if (data.t === 'sdc') {
       for (const listener of swordDomainListeners) listener(data);
+      return;
+    }
+    if (data.t === 'grd') {
+      for (const listener of guardListeners) listener(data);
       return;
     }
     if (data.t === 'status') {
@@ -177,6 +181,9 @@ export const presence = {
     socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.point.x), y:Math.round(cast.point.y)}));
     return c;
   },
+  sendGuard() {
+    if (socket?.readyState === WebSocket.OPEN && meMap === mapId) socket.send(JSON.stringify({t:'grc', m:mapId}));
+  },
   sendFlyingSwordHit(c, blade, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
   },
@@ -217,6 +224,7 @@ export const presence = {
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
+  onGuard(listener) { guardListeners.add(listener); return () => guardListeners.delete(listener); },
   onStatus(listener) { statusListeners.add(listener); return () => statusListeners.delete(listener); },
   onFlyingSword(listener) { flyingSwordListeners.add(listener); return () => flyingSwordListeners.delete(listener); },
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },

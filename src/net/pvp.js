@@ -62,6 +62,20 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
   const offStatus = presence.onStatus(event => combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction}));
 
+  // Hộ thể vỡ: của mình hay của người khác cùng map.
+  const offGuard = presence.onGuard(event => {
+    if (!event.broke || !combat || !others) return;
+    const other = others.actor(event.a), from = {x:event.fx, y:event.fy};
+    combat.guardBroken(other ?? hero, from);
+    if (!other) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
+  });
+  const flagged = flag => () => {
+    if (!others) return [];
+    const list = [];
+    for (const [id, remote] of presence.remotes()) if (remote.state?.[flag]) { const actor = others.actor(id); if (actor && !actor.ko) list.push(actor); }
+    return list;
+  };
+
   const offHit = presence.onHit(event => {
     if (!others) return;
     const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
@@ -192,11 +206,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword,
     announceSwordDomain:cast => presence.sendSwordDomain(cast),
+    announceGuard:() => presence.sendGuard(),
+    remoteGuards:flagged('gd'), remoteStunned:flagged('sn'),
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offStatus(); }};
+    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offStatus(); offGuard(); }};
 }

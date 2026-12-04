@@ -419,6 +419,7 @@
 [data-skill-icon="thach-giap-quyet"] { --skill-image: url("../../assets/ui/skills/thach-giap-quyet.webp") }
 [data-skill-icon="ngu-kiem-phi-hong"] { --skill-image: url("../../assets/ui/skills/ngu-kiem-phi-hong.webp") }
 [data-skill-icon="kiem-vuc"] { --skill-image: url("../../assets/ui/skills/kiem-vuc.webp") }
+[data-skill-icon="kiem-khi-ho-the"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
 
 .skills-art[data-skill-icon]:not([data-skill-icon="sword-qi"]),
 .hud-skill-art[data-skill-icon]:not([data-skill-icon="sword-qi"]) {

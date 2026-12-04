@@ -762,7 +762,8 @@ function tick(now) {
         showHeroQi(liveHero.qi,liveHero.player.stats.maxQi);
       }
     }
-    if (!hidden && !paused) game?.frame(now, previousHiddenTick !== undefined);
+    // Mở bảng chỉ ngừng vẽ cảnh phía sau; thế giới (máu, hồi phục, người chơi khác) vẫn chạy như bình thường.
+    if (!hidden) game?.frame(now, previousHiddenTick !== undefined, !paused);
   } catch (error) {
     console.error(error);
     game?.dispose?.();

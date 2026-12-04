@@ -77,7 +77,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
   }
 
-  function frame(now,resumed=false) {
+  function frame(now,resumed=false,render=true) {
     const dt=resumed || last===undefined?0:clamp((now-last)/1000,0,.05);
     last=now;
     advance(dt);
@@ -85,7 +85,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     enemy.updateEncounterHUD();
     combat.updateHUD();
     if (!hero.meditating && !dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
-    renderer.drawScene(dt,now/1000);
+    if (render) renderer.drawScene(dt,now/1000);
   }
 
   function updateLocation() {

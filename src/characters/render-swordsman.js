@@ -24,7 +24,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const swordAura=createEquippedSwordAura(ctx);
   const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases,hero.player) : undefined;
   const costumeActive=()=>heroine && (hero.player.appearance==='female' ||
-    (hero.player.skin===maleCosmeticSkin && atlases.azureMotion && atlases.azureAttack));
+    (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin && atlases.azureMotion && atlases.azureAttack));
   let swordsman;
   const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));

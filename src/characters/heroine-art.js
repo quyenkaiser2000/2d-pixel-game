@@ -19,9 +19,8 @@ const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
 
 export function createHeroineArt(ctx, atlases, player) {
-  const male=player.appearance==='male';
-  const motionScale=male ? .5 : scale;
-  const attackOffsetScale=swordsmanScale*(male ? 1 : .94);
+  // Remote actors receive their appearance after the renderer is constructed.
+  const isMale=()=>player.appearance==='male';
   const {heroine, heroineMoon, heroineBamboo, heroineAttack, heroineMoonAttack, heroineBambooAttack}=atlases;
   const defaultArt={motion:heroine, attack:heroineAttack};
   const skinArt=new Map([
@@ -29,11 +28,12 @@ export function createHeroineArt(ctx, atlases, player) {
     ['truc-anh', {motion:heroineBamboo, attack:heroineBambooAttack}]
   ]);
   const azureArt={motion:atlases.azureMotion, attack:atlases.azureAttack};
-  const activeArt=()=>male ? azureArt : skinArt.get(player.skin) ?? defaultArt;
-  const hasMoonSkin=()=>player.skin==='nguyet-hoa';
+  const activeArt=()=>isMale() ? azureArt : skinArt.get(player.skin) ?? defaultArt;
+  const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
     const sheet=activeArt().motion;
+    const motionScale=isMale() ? .5 : scale;
     const row=rows[direction] ?? rows[2];
     const sourceHeight=sheet.naturalHeight/8;
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
@@ -76,6 +76,7 @@ export function createHeroineArt(ctx, atlases, player) {
     },
     drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
       const sheet=activeArt().attack;
+      const attackOffsetScale=swordsmanScale*(isMale() ? 1 : .94);
       const row=attackRows[direction]+combo;
       ctx.save();
       ctx.imageSmoothingEnabled=false;

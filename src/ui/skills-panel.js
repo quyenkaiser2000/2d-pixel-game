@@ -3,6 +3,7 @@ import { calculateHitDamage } from '../skills/combat-stats.js';
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { skillSlotCount } from '../skills/skill-book.js';
 import { formatNumber, setText } from './hud.js';
+import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
@@ -54,7 +55,7 @@ function damageRow(stage, damage) {
   return row;
 }
 
-export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
+export function bindSkillsPanel(panel, {assignSkill, learnSkill, talismanActive, setTalismanActive}) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
     <div class="skills-layout">
@@ -114,6 +115,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
     </div>
   `;
 
+  const showTalisman = bindTalismanPanel(panel, {talismanActive, setTalismanActive});
   const find = selector => panel.querySelector(selector);
   const list = find('.skills-list');
   const details = find('[data-skills-detail]');
@@ -352,6 +354,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill}) {
 
   return function showSkills(hero) {
     player = hero.player;
+    showTalisman();
     assigning = false;
     setText(status, '');
     render();

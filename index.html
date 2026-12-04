@@ -17,12 +17,18 @@
   <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
   <link rel="stylesheet" href="./src/ui/skill-drag.css">
+  <link rel="stylesheet" href="./src/ui/talisman-panel.css">
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <div id="skill-aim-hint" role="status" hidden>
+    <strong></strong>
+    <span class="skill-aim-mouse">Bấm để đặt · Esc để hủy</span>
+    <span class="skill-aim-touch">Chạm để đặt · Chạm lại ô kỹ năng để hủy</span>
+  </div>
   <div id="map-transition" class="map-transition" hidden>
     <div class="map-transition-fog" aria-hidden="true"></div>
     <div class="map-transition-content" hidden>
@@ -128,10 +134,11 @@
   </div>
   <p id="load-error" role="alert" hidden></p>
   <p class="controls"><kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt</p>
+  <p class="controls talisman-controls" hidden><kbd>1–4</kbd> Thi triển phù · <kbd>2 / 3</kbd> Chọn điểm đặt</p>
   <footer class="hud-dock" aria-label="Kỹ năng và thao tác chiến đấu">
     <div class="hud-skill-bar">
       <ol class="hud-hotbar" aria-label="Tám ô kỹ năng">
-        <li class="hud-slot">
+        <li class="hud-slot" data-hotbar-slot="1">
           <button id="strike" class="hud-skill poised" type="button" data-cast-slot="1" aria-label="Ô 1, Kiếm Khí" aria-keyshortcuts="1 J" title="Kiếm Khí · Hoành Trảm → Nghịch Vũ → Xuyên Tuyết">
             <span class="hud-skill-art" aria-hidden="true"></span>
             <small id="combo-count" hidden></small>

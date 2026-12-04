@@ -143,6 +143,15 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     }};
   }
 
+  function talismanTarget() {
+    const target = flyingSwordTarget();
+    if (!target) return;
+    return {...target, y:wolf.y, bind() {
+      stun = Math.max(stun, 1);
+      if (!slow || slow.multiplier >= .55) slow = {remaining:Math.max(slow?.remaining ?? 0, 2), multiplier:.55};
+    }};
+  }
+
   // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 3 giây rồi chậm.
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
@@ -467,6 +476,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolf, encounter, flyingSwordTarget, domainTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

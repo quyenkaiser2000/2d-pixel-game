@@ -1,3 +1,4 @@
+import { createTalismanCombat, returnTalisman } from './talisman.js';
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
@@ -47,6 +48,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   announceFlyingSword=()=>undefined,
   // Kiếm Vực: mục tiêu tính tại chỗ (quái), và báo máy chủ khi thi triển (người chơi do máy chủ tính).
   domainTargets=()=>[],
+  talismanMonster=()=>undefined,
+  talismanLock=()=>undefined,
   announceSwordDomain=()=>undefined,
   // Hộ thể và choáng của người khác (để vẽ), và báo máy chủ khi bật hộ thể.
   remoteGuards=()=>[],
@@ -374,6 +377,37 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function pveSwordTargets() {
     return swordTargetsFor({owner:'local'}).filter(target => !target.key.startsWith('p:'));
+  }
+
+  function talismanTargets() {
+    const posts = trainingPosts.map((post, index) => ({
+      key:`post:${index}`, x:post.x, y:post.y, radius:13,
+      hit:() => strikeTrainingTarget(post, directions[hero.direction], 0)
+    }));
+    const monster = talismanMonster();
+    if (monster) posts.push(monster);
+    return posts;
+  }
+
+  const talisman = createTalismanCombat(hero, world, talismanTargets, talismanLock, {
+    reducedEffects,
+    onImpact(force) {
+      if (reducedEffects?.matches || (impact.age < impact.life && impact.force >= force)) return;
+      Object.assign(impact, {age:0, life:.27, direction:hero.direction, force});
+    }
+  });
+  let talismanAim;
+  function castTalisman(skill, point) {
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 ||
+        hero.jumpProgress !== undefined || windingUp() || !talisman.cast(skill, point)) return false;
+    stopSliding();
+    hero.stride = 0;
+    hero.dashRecovery = 0;
+    meditation.markCombat();
+    qiDelay = qiRecoveryDelay;
+    spiritNotice = 1.4;
+    showStatus(skill === returnTalisman ? 'Đã trở về điểm đặt phù' : skill.name);
+    return true;
   }
 
   function castGuardianSword() {
@@ -842,6 +876,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function advanceAmbient(dt) {
     if (!(dt>0)) return;
+    talisman.update(dt, hero.hp > 0);
     updateGuardianSwords(dt,false);
     recoverStamina(dt);
     meditation.update(dt);
@@ -865,6 +900,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function update(dt) {
     if (hero.meditating && directedInput()) meditation.stop();
+    talisman.update(dt, hero.hp > 0);
     updateGuardianSwords(dt);
     updateHeavenSwords(dt);
     updateMoonSwords(dt);
@@ -965,7 +1001,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:spiritDefense.absorb, emitSpiritEffect:spiritEffects.emit,
+    castTalisman, hasTalismanAnchor:talisman.hasAnchor,
+    setTalismanAim(getAim) { talismanAim = getAim; },
+    clearTalismans() { talismanAim = undefined; talisman.clear(); },
     drawSpiritEffects(ctx, project, layer) {
+      talisman.draw(ctx, project, layer, layer === 'back' ? talismanAim?.(ctx) : undefined);
       spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
       const now = clock();
@@ -1004,6 +1044,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
+    clearSpiritEffects() { talisman.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); guardUntil=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

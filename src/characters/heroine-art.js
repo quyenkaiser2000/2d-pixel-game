@@ -1,5 +1,6 @@
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
+import {unarmedCostumeFrame} from './unarmed-costume.js';
 
 const frameWidth=96;
 const frameHeight=112;
@@ -31,7 +32,7 @@ export function createHeroineArt(ctx, atlases, player) {
   const activeArt=()=>isMale() ? azureArt : skinArt.get(player.skin) ?? defaultArt;
   const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
-  function draw(direction, column) {
+  function draw(direction, column, weapon) {
     const sheet=activeArt().motion;
     const motionScale=isMale() ? .5 : scale;
     const row=rows[direction] ?? rows[2];
@@ -40,16 +41,18 @@ export function createHeroineArt(ctx, atlases, player) {
     if (column*sourceWidth >= sheet.naturalWidth) column=12;
     ctx.save();
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
+    const unarmed = weapon === null && unarmedCostumeFrame(sheet, isMale() ? 'lam-phong' : player.skin,
+      row, column, sourceWidth, sourceHeight);
+    ctx.drawImage(unarmed || sheet,unarmed ? 0 : column*sourceWidth,unarmed ? 0 : row*sourceHeight,sourceWidth,sourceHeight,
       -anchorX*motionScale,-anchorY*motionScale,frameWidth*motionScale,frameHeight*motionScale);
     ctx.restore();
   }
 
   return {
     hasMoonSkin,
-    drawWalkingHero(direction,stride) {
+    drawWalkingHero(direction,stride,weapon) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
-      draw(direction,frame);
+      draw(direction,frame,weapon);
     },
     drawIdleBladeGlint(direction,now) {
       const phase=(now%3.1)/.64;
@@ -64,15 +67,15 @@ export function createHeroineArt(ctx, atlases, player) {
       pixel(ctx,x,y,1,1,'#fff8ff');
       ctx.restore();
     },
-    drawDashPose(direction,progress) {
-      draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
+    drawDashPose(direction,progress,weapon) {
+      draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7,weapon);
     },
-    drawDashRecovery(direction) {
-      draw(direction,7);
+    drawDashRecovery(direction,weapon) {
+      draw(direction,7,weapon);
     },
-    drawJumpPose(direction,progress,landing) {
-      if (progress===undefined) draw(direction,landing>.05 ? 11 : 7);
-      else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10);
+    drawJumpPose(direction,progress,landing,weapon) {
+      if (progress===undefined) draw(direction,landing>.05 ? 11 : 7,weapon);
+      else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10,weapon);
     },
     drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
       const sheet=activeArt().attack;
@@ -86,8 +89,8 @@ export function createHeroineArt(ctx, atlases, player) {
         attackWidth*attackScale,attackHeight*attackScale);
       ctx.restore();
     },
-    drawMeditation(direction,frame=0) {
-      draw(direction,meditationFrames[frame]);
+    drawMeditation(direction,frame=0,weapon) {
+      draw(direction,meditationFrames[frame],weapon);
     }
   };
 }

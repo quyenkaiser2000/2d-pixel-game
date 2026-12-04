@@ -26,6 +26,8 @@ import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
+import { groundPoint, validGroundAim } from './skills/ground-aim.js';
+import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
 import { bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
@@ -64,7 +66,57 @@ const characterCreationDialog = document.querySelector('#character-creation-dial
 const shortcuts = document.querySelector('#hud-shortcuts');
 const skillBar = document.querySelector('.hud-hotbar');
 const skillCasting = createSkillCasting();
-const showSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
+const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
+const aimHint = document.querySelector('#skill-aim-hint');
+let usingTalismans = false;
+let aimedSkill;
+let mousePoint;
+
+function showSkillHotbar(hero) {
+  renderSkillHotbar(hero, usingTalismans ? talismanBook : hero.player.skillBook, {
+    returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
+    aimedSkill
+  });
+}
+
+function clearSkillAim() {
+  if (!aimedSkill) return false;
+  aimedSkill = undefined;
+  game?.setTalismanAim?.();
+  aimHint.hidden = true;
+  view.removeAttribute('data-aiming');
+  if (liveHero) showSkillHotbar(liveHero);
+  return true;
+}
+
+function beginSkillAim(skill) {
+  aimedSkill = skill;
+  setText(aimHint.querySelector('strong'), skill.name);
+  aimHint.hidden = false;
+  view.setAttribute('data-aiming', '');
+  const fallback = {x:liveHero.x, y:liveHero.y};
+  game.setTalismanAim(renderCtx => {
+    if (!aimedSkill || liveHero.hp <= 0) return undefined;
+    const point = mousePoint && renderCtx.getTransform().inverse().transformPoint(mousePoint);
+    return {skill:aimedSkill, center:point ? groundPoint(game.world, point) : fallback};
+  });
+  showSkillHotbar(liveHero);
+}
+
+function castTalismanSlot(slot) {
+  const skill = talismanBook.skillAt(slot);
+  if (!skill) return;
+  if (aimedSkill === skill) {
+    clearSkillAim();
+    return;
+  }
+  clearSkillAim();
+  const active = slot === 4 && game.hasTalismanAnchor() ? returnTalisman : skill;
+  if (!skillCasting.canCast(liveHero, active)) return;
+  if (active.aim === 'ground') beginSkillAim(active);
+  else skillCasting.castSkill(liveHero, active, current => game.castTalisman(current));
+}
+
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview);
 const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
 let mapRouteRequest;
@@ -126,6 +178,17 @@ function applyForgeSave({equipment, currency, result}) {
 }
 
 const showFeature = bindFeatureDialog(featureDialog, {
+  talismanActive:() => usingTalismans,
+  setTalismanActive(active) {
+    if (!game || pendingMap || !liveHero) return;
+    clearSkillAim();
+    game.clearTalismans();
+    usingTalismans = active;
+    game.setTalismanStance(active);
+    view.closest('.game-shell').toggleAttribute('data-talisman-mode', active);
+    showSkillHotbar(liveHero);
+    featureDialog.close();
+  },
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const character = await accounts.setCharacterSkin(skin);
@@ -297,7 +360,7 @@ function showHero(hero, combatPower, noticeOptions) {
   liveCombatPower = combatPower;
   setText(heroName, name);
   showCharacterPortrait(hero.player);
-  setText(heroPath, cultivationPath);
+  setText(heroPath, usingTalismans ? 'Phù tu' : cultivationPath);
   setText(heroRealm, tier.label);
   setText(heroPower, formatNumber(combatPower));
   showHeroHealth(hero.hp, stats.maxHp);
@@ -379,6 +442,7 @@ const input = createInput(hud, {
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
+    if (usingTalismans) return castTalismanSlot(slot);
     skillCasting.cast(liveHero, slot, skill => {
       if (skill.action === 'guardian-sword') return game.castGuardianSword();
       if (skill.action === 'heaven-sword') return game.castHeavenSword();
@@ -398,12 +462,14 @@ const input = createInput(hud, {
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
   cancelMovement: () => {
+    if (clearSkillAim()) return;
     game?.cancelRun?.();
     game?.stopMeditation();
   },
-  blur: () => game?.blur()
+  blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
 function openDialog(dialog) {
+  clearSkillAim();
   input.clear();
   game?.blur();
   dialog.showModal();
@@ -558,7 +624,7 @@ const settings = bindSettings(document.querySelector('#settings-button'), settin
 
 /* Điều khiển chuột (chọn trong Cài đặt): chuột phải chạy tới chỗ bấm, chuột trái khoá người chơi / quái
    được bấm trúng. Kỹ năng và lướt dùng phím, theo hướng nhân vật đang đi. */
-function canvasPoint(event) {
+function canvasPixels(event) {
   const rect = view.getBoundingClientRect();
   let scaleX = view.width / rect.width, scaleY = view.height / rect.height, left = rect.left, top = rect.top;
   if (getComputedStyle(view).objectFit === 'contain') {           // khung hình có viền đen hai bên
@@ -567,16 +633,29 @@ function canvasPoint(event) {
     top += (rect.height - view.height / scale) / 2;
     scaleX = scaleY = scale;
   }
-  return game?.pointAt?.((event.clientX - left) * scaleX, (event.clientY - top) * scaleY);
+  const x = (event.clientX - left) * scaleX, y = (event.clientY - top) * scaleY;
+  if (x >= 0 && x < view.width && y >= 0 && y < view.height) return {x, y};
 }
 view.closest('.game-shell').addEventListener('contextmenu', event => {
   if (!event.target.matches('#account-dialog input, #character-creation-dialog input')) event.preventDefault();
 });
+view.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'touch') mousePoint = canvasPixels(event);
+});
+view.addEventListener('pointerleave', () => { mousePoint = undefined; });
 view.addEventListener('pointerdown', async event => {
-  if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') return;
   if (!game || pendingMap || isDialogOpen() || !liveHero) return;
-  const point = canvasPoint(event);
-  if (!point) return;
+  const pixels = canvasPixels(event);
+  const point = pixels && game.pointAt(pixels.x, pixels.y);
+  if (aimedSkill && event.button === 0) {
+    event.preventDefault();
+    const center = point && groundPoint(game.world, point);
+    if (!validGroundAim(aimedSkill, liveHero, center, game.world)) return;
+    const accepted = skillCasting.castSkill(liveHero, aimedSkill, skill => game.castTalisman(skill, center));
+    if (accepted) clearSkillAim();
+    return;
+  }
+  if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch' || !point) return;
   event.preventDefault();
   if (event.button === 2) {
     const activeGame = game;
@@ -636,6 +715,7 @@ async function showMap(id) {
   if (id === pendingMap) return;
   if (id === activeMap && !pendingMap && loadError.hidden) return true;
   mapRouteRequest=undefined;
+  clearSkillAim();
   game?.cancelRun?.();
   game?.stopMeditation();
   game?.blur();
@@ -681,6 +761,7 @@ async function showMap(id) {
     try {
       showTarget(null);
       if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
+      nextGame.setTalismanStance(usingTalismans);
       nextGame.start();
       minimap.setWorld(nextGame.world);
       if (liveHero) minimap.draw(liveHero, false);
@@ -764,6 +845,7 @@ function tick(now) {
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) game?.frame(now, previousHiddenTick !== undefined);
+    if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
   } catch (error) {
     console.error(error);
     game?.dispose?.();

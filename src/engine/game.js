@@ -75,6 +75,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
+    setTalismanStance(active) { hero.talismanStance = active; },
+    setTalismanAim:combat.setTalismanAim, clearTalismans:combat.clearTalismans,
+    hasTalismanAnchor:combat.hasTalismanAnchor,
+    castTalisman(skill, point) {
+      if (pvp.knockedOut() || !combat.castTalisman(skill, point)) return false;
+      cancelRun();
+      return true;
+    },
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
       combat.stopMeditation();

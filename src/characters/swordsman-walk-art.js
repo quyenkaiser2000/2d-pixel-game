@@ -25,9 +25,9 @@ export function createWalkArt(ctx,sheet,drawBlade,drawSwordAura) {
     const dx=Math.cos(angles[frame]), dy=Math.sin(angles[frame]);
     const sourceX=frame*cellWidth, sourceY=row*cellHeight;
     ctx.imageSmoothingEnabled=false;
-    if (!near) drawBlade(ctx,x,y,dx,dy,weapon);
+    if (weapon!==null && !near) drawBlade(ctx,x,y,dx,dy,weapon);
     ctx.drawImage(sheet,sourceX,sourceY,cellWidth,cellHeight,-feetX,-feetY,frameWidth,frameHeight);
-    if (near) {
+    if (weapon!==null && near) {
       drawBlade(ctx,x,y,dx,dy,weapon);
       // The hand is repainted over the handle only; the guard and blade stay visible.
       const fistX=Math.round(handX)-2, fistY=Math.round(handY)-2;

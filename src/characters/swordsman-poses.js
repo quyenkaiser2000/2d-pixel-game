@@ -299,6 +299,7 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   }
 
   function drawBlade(ctx,x,y,dx,dy,weapon) {
+    if (weapon === null) return;
     const sword=readySwords[weapon];
     if (sword) {
       ctx.save();
@@ -331,6 +332,10 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   function drawJumpBase(direction,pose,weapon,auraTime) {
     const {frame,diagonal:diagonalFrame}=pose;
     const axis=directions[direction];
+    if (weapon === null && axis.x && axis.y) {
+      drawWalkingHero(direction, 7 * diagonalFrame, weapon);
+      return;
+    }
     ctx.save();
     if (axis.x<0) ctx.scale(-1,1);
     if (axis.x && axis.y) {

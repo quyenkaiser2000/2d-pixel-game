@@ -298,29 +298,33 @@
     </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
     <section class="appearance-panel" data-hud-panel="appearance" hidden>
-      <div class="appearance-options" role="group" aria-label="Trang phục ngoại trang">
-        <button type="button" class="appearance-option" data-skin="default" aria-pressed="false">
-          <span class="appearance-stage">
-            <img src="./assets/characters/nu-kiem-tu/chon-mac-dinh.png" alt="" loading="lazy" decoding="async">
-          </span>
-          <span class="appearance-caption">
-            <strong>Pháp y mặc định</strong>
-            <span data-skin-state></span>
-          </span>
-        </button>
-        <button type="button" class="appearance-option" data-skin="nguyet-hoa" aria-pressed="false">
-          <span class="appearance-stage">
-            <img src="./assets/characters/nu-kiem-tu/chon-nguyet-hoa.png" alt="" loading="lazy" decoding="async">
-          </span>
-          <span class="appearance-caption">
-            <strong>Nguyệt Hoa</strong>
-            <span data-skin-state></span>
-          </span>
-        </button>
+      <div class="appearance-layout">
+        <section class="appearance-library" aria-labelledby="appearance-list-title">
+          <h3 class="appearance-list-title" id="appearance-list-title">Trang phục</h3>
+          <ul class="appearance-options" data-appearance-options></ul>
+          <template data-appearance-option>
+            <li>
+              <button type="button" class="appearance-option" aria-pressed="false" aria-controls="appearance-preview">
+                <img class="appearance-thumbnail" alt="" loading="lazy" decoding="async">
+                <span class="appearance-name"></span>
+                <span class="appearance-worn" data-skin-state hidden>Đang mặc</span>
+              </button>
+            </li>
+          </template>
+        </section>
+        <section class="appearance-preview" id="appearance-preview" aria-labelledby="appearance-preview-name">
+          <div class="appearance-stage"><img data-appearance-image alt="" decoding="async"></div>
+          <div class="appearance-summary">
+            <div class="appearance-selection">
+              <h3 id="appearance-preview-name" data-appearance-name></h3>
+            </div>
+            <button type="button" class="appearance-equip" data-equip-skin>Mặc trang phục</button>
+            <p class="appearance-status" data-appearance-status role="status"></p>
+          </div>
+        </section>
       </div>
       <div class="appearance-footer">
         <button type="button" class="character-appearance-link" data-back-character>Về bảng nhân vật</button>
-        <p class="appearance-status" data-appearance-status role="status"></p>
       </div>
     </section>
   </dialog>

@@ -25,7 +25,7 @@ export const heavenBladeTiming = Object.freeze({
   strike:gather + raise + swing,          // lúc kiếm chạm đất và trừ máu
   busy:gather + raise + swing + .08,      // người thi triển đứng vận chiêu tới lúc này
   ripple:.28,                             // dải nổ chạy từ gần ra xa
-  life:gather + raise + swing + 1.3
+  life:gather + raise + swing + 1.7
 });
 
 /** Hướng chém (vectơ đơn vị) từ mục tiêu đang khóa hoặc hướng nhìn. */

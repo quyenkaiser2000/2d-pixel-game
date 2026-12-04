@@ -105,6 +105,13 @@ function rotated(angle, scale) {
  * tipCut (bỏ phần mũi, cho kiếm cắm xuống đất), glow (ánh sáng kiếm khí).
  */
 export function drawSwordSprite(p, x, y, angle, {scale = 1, a = 1, ghost = 0, tipCut = 0, glow = 1, glowColor = hex('#74dcb6')} = {}) {
+  // (x, y) là toạ độ màn hình: tạm bỏ phép đặt gốc của painter để cả sprite lẫn quầng sáng cùng hệ toạ độ.
+  const {tx, ty, fx, cs, sn} = p;
+  p.tx = 0; p.ty = 0; p.fx = 1; p.cs = 1; p.sn = 0;
+  try { drawSprite(p, x, y, angle, scale, a, ghost, tipCut, glow, glowColor); } finally { p.tx = tx; p.ty = ty; p.fx = fx; p.cs = cs; p.sn = sn; }
+}
+
+function drawSprite(p, x, y, angle, scale, a, ghost, tipCut, glow, glowColor) {
   const sprite = rotated(angle, scale);
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const limit = (W - pivotX - tipCut) * scale;

@@ -11,7 +11,8 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
   const side = find('work');
   const mainGroup = find('main-group');
   const sideGroup = find('work-group');
-  const essence = find('essence');
+  const guide = find('guide');
+  const tutorial = find('tutorial');
   const empty = find('empty');
   const travel = find('travel');
   const routeLabel = travel.querySelector('b');
@@ -51,6 +52,9 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
     const description = body.querySelector('.chapter-card-objective');
     const detail = body.querySelector('.chapter-card-detail');
     const badge = body.querySelector('.chapter-card-state');
+    const reward = body.querySelector('.chapter-card-reward');
+    reward.hidden = !quest.reward || quest.done;
+    if (!reward.hidden) setText(reward, `+${quest.reward} Linh thạch`);
 
     setText(heading, quest.title);
     setText(badge, state);
@@ -75,8 +79,9 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
       button.addEventListener('click', () => routeTo(route));
       description.id = `chapter-objective-${route.id}`;
       detail.id = `chapter-location-${route.id}`;
+      reward.id = `chapter-reward-${route.id}`;
       badge.id = `chapter-state-${route.id}`;
-      button.setAttribute('aria-describedby', [description, detail, badge].filter(field => !field.hidden).map(field => field.id).join(' '));
+      button.setAttribute('aria-describedby', [description, detail, reward, badge].filter(field => !field.hidden).map(field => field.id).join(' '));
     }
 
     body.dataset.icon = quest.icon || 'scroll';
@@ -98,7 +103,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
       if (completed) return stage.done ? [card(stage, 'Đã xong')] : [];
       if (stage.current) {
         const quest = {...stage, map:current.targetMap, objective:current.objective};
-        const state = current.canCultivate ? 'Đủ linh khí' : 'Đang tiến hành';
+        const state = current.tutorial?.step === current.step ? 'Hướng dẫn nhập môn' : 'Đang tiến hành';
         return [card(quest, state, currentRoute)];
       }
       return filter === 'main' && !stage.done ? [card({title:stage.title, icon:stage.icon}, 'Chưa mở')] : [];
@@ -133,6 +138,10 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
     footer.hidden = status.hidden && travel.hidden;
   }
 
+  tutorial.addEventListener('click', () => {
+    const step = current?.tutorial;
+    if (step) void routeTo({id:step.step, map:step.map, title:step.title});
+  });
   travel.addEventListener('click', () => routeTo(currentRoute));
   for (const button of filters) {
     button.addEventListener('click', () => {
@@ -148,8 +157,11 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
     current = chapterOneView(player, {journal:true});
     const {step, title, targetMap} = current;
     currentRoute = maps.has(targetMap) && step !== 'complete' ? {id:step, map:targetMap, title} : undefined;
-    essence.hidden = !current.active || !current.cost;
-    if (!essence.hidden) setText(essence, `Linh khí tích lũy ${current.essence}/${current.cost}`);
+    setText(guide, current.tutorial?.step === current.step
+      ? 'Thức tỉnh Linh căn, học khẩu quyết rồi thử vận công tại Sơn Môn.'
+      : 'Theo dấu vụ ấn môn. Về chỗ tĩnh tu để luyện hóa linh khí và tăng tu vi.');
+    tutorial.hidden = !current.tutorial || current.tutorial.step === step;
+    if (!tutorial.hidden) setText(tutorial, `Hướng dẫn tu luyện · ${current.tutorial.title}`);
     if (!pending) showStatus('');
     render();
     entries.scrollTop = 0;

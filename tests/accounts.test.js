@@ -38,9 +38,9 @@ test('Progress survives restarting the account service and belongs to the logged
   const health = {hp:43.75, deadUntil:0, hurtAt:Date.now(), lastCombatAt:Date.now()};
   await api.saveHealth(accountId, health);
   const spiritRoots = {awakened:true, rootIds:['kim']};
-  const chapter = {flags:['drill', 'camp/han-nha-thu/1'], essence:17, work:['gate-errand/1', 'accepted/sword-drill/1']};
+  const chapter = {flags:['drill'], work:['gate-errand/1', 'accepted/sword-drill/1']};
   const progress = {
-    cultivation:{progress:.4, breakthroughPills:2},
+    cultivation:{progress:.4, breakthroughPills:2, initiation:{learned:true, practiced:true, element:'kim', stoneTime:6}},
     currency:{linhThach:25},
     equipment:{materials:{frost:3}},
     spiritRoots,
@@ -81,6 +81,7 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(account.progress.skills.slots[2], null);
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.cultivation.breakthroughPills, 2);
+  assert.deepEqual(player.cultivation.initiation, progress.cultivation.initiation);
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);

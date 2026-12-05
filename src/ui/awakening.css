@@ -1,0 +1,132 @@
+.cultivation-dialog {
+  --root-light: #9fe5c7;
+  width: min(94vw, 33rem);
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid #678373;
+  border-radius: .9rem;
+  background: #11231f;
+  color: #ecf4e8;
+  box-shadow: 0 18px 70px #0009;
+  overflow: auto;
+}
+.cultivation-dialog::backdrop { background: #071711c9; }
+.cultivation-dialog [hidden] { display: none; }
+.cultivation-header, .cultivation-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: 1rem 1.25rem;
+}
+.cultivation-header { border-bottom: 1px solid #ffffff1a; }
+.cultivation-header :is(p, h2) { margin: 0; }
+.cultivation-header p { font-size: .78rem; color: #a9cfb5; }
+.cultivation-header h2 { font-size: 1.5rem; line-height: 1.25; }
+.cultivation-dialog button, .cultivation-dialog select {
+  border: 1px solid #8cb2a0;
+  border-radius: .45rem;
+  padding: .6rem .85rem;
+  font: inherit;
+}
+.cultivation-dialog button { background: #c5e6c9; color: #122a20; cursor: pointer; }
+.cultivation-dialog button:disabled { opacity: .47; cursor: default; }
+.cultivation-dialog .cultivation-close {
+  padding: .2rem .65rem;
+  background: #243a33;
+  color: #ecf4e8;
+  font-size: 1.25rem;
+}
+.cultivation-dialog :focus-visible { outline: 2px solid #ffdc9f; outline-offset: 3px; }
+#awakening-notice {
+  --root-light: #a9ffd7;
+  position: absolute;
+  z-index: 27;
+  inset: clamp(4.6rem, 10vh, 7.5rem) auto auto 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 1.5rem));
+  padding: .85rem 1.2rem .75rem;
+  text-align: center;
+  color: #fff6d1;
+  border: 1px solid #caa66a;
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--root-light) 23%, transparent), transparent 67%),
+    linear-gradient(140deg, #152b29f5, #111e25f7);
+  box-shadow: inset 0 0 0 3px #142629, inset 0 0 0 4px #caa66a6b, 0 8px 28px #0009;
+  animation: awakening-notice-in .45s ease-out both;
+}
+#awakening-notice::before, #awakening-notice::after {
+  content: '';
+  position: absolute;
+  inset: auto 24% 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--root-light), #fff6d1, var(--root-light), transparent);
+  filter: drop-shadow(0 0 6px var(--root-light));
+  pointer-events: none;
+}
+#awakening-notice::after { inset: 100% 24% auto; }
+#awakening-notice p {
+  margin: 0 0 .6rem;
+  font-size: clamp(1.05rem, 3.2vw, 1.45rem);
+  font-weight: 800;
+  text-shadow: 0 0 .9rem #f9d57e6e, 0 2px 3px #121718;
+}
+#awakening-notice ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  justify-content: center;
+  list-style: none;
+  margin: 0 0 .6rem;
+  padding: 0;
+}
+#awakening-notice li {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .2rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--element) 59%, #213731);
+  background: color-mix(in srgb, var(--element) 12%, #112022);
+  color: var(--element);
+}
+#awakening-notice img { width: 1.65rem; height: 1.65rem; object-fit: contain; }
+#awakening-notice button {
+  padding: .25rem .7rem;
+  border: 1px solid #caa66a8a;
+  background: #17272b;
+  color: #f1dfb2;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+#awakening-notice button:is(:hover, :focus-visible) { border-color: #f8dca5; }
+@keyframes awakening-notice-in {
+  from { transform: translate(-50%, -.6rem); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #awakening-notice { animation: none; }
+}
+.cultivation-body { padding: .95rem 1.25rem 0; }
+.cultivation-body p { margin: 0 0 .8rem; line-height: 1.5; }
+.practice-note { color: #bdd1c4; }
+.cultivation-footer { justify-content: flex-end; flex-wrap: wrap; }
+.cultivation-footer [data-practice-stone] { background: #253f36; color: #ecf4e8; }
+.practice-element, .practice-meter, .practice-resources div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .6rem;
+}
+.practice-element select { background: #243a33; color: #ecf4e8; }
+.practice-meter { margin-top: .8rem; }
+.practice-meter progress { width: 100%; accent-color: var(--root-light); }
+.practice-element + .practice-note { margin-top: .35rem; font-size: .85rem; }
+.practice-resources { border-block: 1px solid #ffffff1a; padding: .55rem 0; }
+.practice-resources dd { margin: 0; }
+@media (max-width: 420px) {
+  .cultivation-header, .cultivation-footer { padding: .78rem .9rem; }
+  .cultivation-body { padding-inline: .9rem; }
+}

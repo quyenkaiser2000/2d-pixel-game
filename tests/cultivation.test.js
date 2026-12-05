@@ -86,7 +86,9 @@ test('Viên Mãn cần ổn định căn cơ, Trúc Cơ cần chính tuyến và
 
   assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'breakthrough');
   assert.equal(player.tier, foundationTier);
-  assert.deepEqual(cultivation, {progress:0, breakthroughCount:1, breakthroughPills:0});
+  assert.equal(cultivation.progress, 0);
+  assert.equal(cultivation.breakthroughCount, 1);
+  assert.equal(cultivation.breakthroughPills, 0);
   assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'max-tier');
 });
 

@@ -1110,7 +1110,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     castSwordLunge,
-    advanceAmbient,toggleMeditation,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
+    advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,

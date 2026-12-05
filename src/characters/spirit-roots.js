@@ -22,6 +22,10 @@ export const spiritRoots = Object.freeze([
   })
 ]);
 
+export const spiritRootColors = Object.freeze({
+  kim:'#f3d68c', moc:'#b0e49e', thuy:'#98e4fa', hoa:'#ffad90', tho:'#e5bb8f'
+});
+
 export const spiritRootOdds = Object.freeze([
   {count:1, chance:70},
   {count:2, chance:23},

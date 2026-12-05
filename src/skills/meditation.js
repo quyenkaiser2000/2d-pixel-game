@@ -92,5 +92,5 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
     stop();
   }
 
-  return {start,stop,update,acknowledge,markCombat,remaining};
+  return {start,stop,update,acknowledge,markCombat,remaining, ready:()=>hero.meditating && request===undefined};
 }

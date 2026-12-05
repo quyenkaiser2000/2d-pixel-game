@@ -86,8 +86,13 @@ const schema = `
 
 const legacyMigration = 'import_accounts_json';
 
-export function questRows(journeys) {
+export function questRows(journeys, initiation) {
   const rows = [];
+  if (initiation?.learned) {
+    rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
+    if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
+    if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
+  }
   const sect = journeys['tong-mon'];
   if (sect) {
     rows.push(['tong-mon', 'started']);
@@ -107,7 +112,7 @@ export function questRows(journeys) {
   if (market) rows.push(['vong-trieu', market.stage]);
   const chapter = journeys[chapterOneKey];
   if (chapter) {
-    rows.push([chapterOneKey, `essence/${chapter.essence}`]);
+    rows.push([chapterOneKey, 'started']);
     for (const flag of chapter.flags) rows.push([chapterOneKey, `flag/${flag}`]);
     for (const work of chapter.work) rows.push([chapterOneKey, `work/${work}`]);
   }
@@ -117,7 +122,13 @@ export function questRows(journeys) {
 export function readQuests(rows) {
   const journeys = {};
   for (const {map, objective} of rows) {
-    if (map === 'tong-mon') {
+    if (map === 'tu-luyen') {
+      const initiation = journeys[map] ??= {};
+      const [field, value] = objective.split(':');
+      if (field === 'learned' || field === 'practiced') initiation[field] = true;
+      if (field === 'element') initiation.element = value;
+      if (field === 'stoneTime') initiation.stoneTime = Number(value);
+    } else if (map === 'tong-mon') {
       const sect = journeys[map] ??= {herbs:[], trainingHits:[], runeHits:[]};
       const [field, value] = objective.split(':');
       if (sectJourneyFlags.includes(field)) sect[field] = true;
@@ -130,13 +141,12 @@ export function readQuests(rows) {
       journeys[map] = {stage:objective};
     } else if (map === chapterOneKey) {
       const separator = objective.indexOf('/');
+      const chapter = journeys[map] ??= {flags:[], work:[]};
       if (separator < 0) continue;
       const field = objective.slice(0, separator);
       const value = objective.slice(separator + 1);
-      const chapter = journeys[map] ??= {flags:[], essence:0, work:[]};
       if (field === 'flag') chapter.flags.push(value);
       if (field === 'work') chapter.work.push(value);
-      if (field === 'essence' && /^\d+$/.test(value)) chapter.essence = Number(value);
     }
   }
   if (journeys[chapterOneKey]) journeys[chapterOneKey] = restoreChapterOne(journeys[chapterOneKey]);
@@ -231,7 +241,7 @@ export async function openAccountStore(file, legacyFile) {
         const index = skills.slots.indexOf(skill);
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
-      for (const [map, objective] of questRows(journeys)) insertQuest.run(id, map, objective);
+      for (const [map, objective] of questRows(journeys, cultivation.initiation)) insertQuest.run(id, map, objective);
       if (spiritRoots.awakened && !savedRoots.awakened) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
           insertRoot.run(id, rootId, index + 1);

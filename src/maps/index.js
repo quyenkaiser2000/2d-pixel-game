@@ -6,6 +6,8 @@ export const maps = new Map([
     highRes:true,
     load:()=>import('./tong-mon/map.js'),
     assets:{
+      spiritSmoke:new URL('../../assets/maps/tong-mon/ngu-hanh-khoi.webp',import.meta.url).href,
+      spiritStone:new URL('../../assets/maps/tong-mon/da-thu-linh.webp',import.meta.url).href,
       moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.webp',import.meta.url).href,
       courtPavilion:new URL('../../assets/maps/tong-mon/choi-minh-tam.webp',import.meta.url).href,
       bellArch:new URL('../../assets/maps/tong-mon/gac-chuong.webp',import.meta.url).href,

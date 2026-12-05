@@ -2,21 +2,28 @@
 
 Game luyện kiếm trên trình duyệt. **Tông Môn** là bản đồ khởi đầu, từ sơn môn nhỏ dưới chân núi đến đại điện và bốn đỉnh bao quanh. Dùng `#tong-mon`, `#rung-tuyet` hoặc `#khe-truc` để mở thẳng một bản đồ. Khi đổi map, nhân vật xuất hiện tại điểm bắt đầu của map mới.
 
-Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Tại Sơn Môn của **Tông Môn**, gặp đệ tử dẫn đường, nhấn **E** để mở hội thoại rồi chọn **Chạm Đá Thử Linh**. Sau khi thức tỉnh Linh căn, leo bậc đá tới quảng trường và theo hướng dẫn nhập môn. Dùng **E** hoặc nút tương tác khi đứng gần NPC, linh thảo hay ấn môn.
+Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Dùng **E** hoặc nút tương tác khi đứng gần NPC, Đá Thử Linh, chỗ tĩnh tu, linh thảo hay ấn môn.
 
 Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và chém chéo. Qua cầu phía tây để đấu Tuyết Lang. Dùng Shift né cú vồ và nối combo khi sói hồi sức.
 
-Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng Sơ kỳ từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở hội thoại nếu mục tiêu là NPC. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
+
+## Thức tỉnh và tu luyện
+
+Bấm mục tiêu trong Nhật ký để gặp Đệ tử dẫn đường ở Sơn Môn, rồi đến Đá Thử Linh trên Đài Minh Tâm giữa quảng trường. Đến gần rồi bấm trực tiếp vào viên đá hoặc nhấn **E** để thực hiện lễ trên bản đồ. Sau lễ thức tỉnh, gặp lại đệ tử để học khẩu quyết và nhận 3 Linh thạch. Tới chỗ tĩnh tu, nhấn **V** để vận công hoặc nhấn **E** để mở bảng tĩnh tu. Tại đây, linh khí thiên địa được luyện hóa thành tu vi. Dùng Linh thạch để đẩy nhanh một lượt luyện hóa, hoặc để dành cho rèn đồ.
+
+Khi đầy tu vi ở một tầng Luyện Khí thông thường, chọn **Tiến tầng** trong bảng tĩnh tu. Nhiệm vụ mở manh mối và cấp vật tư. Chặng điều tra ấn môn có thể tiếp tục từ tầng 1.
 
 ## Chạy project
 
 Cài Node.js 22.13 trở lên. Từ thư mục repo, chạy:
 
 ```bash
+npm ci
 npm start
 ```
 
-Mở [http://127.0.0.1:8000](http://127.0.0.1:8000), chọn **Đăng ký**, rồi vào game. Máy chủ có sẵn và không cần cài gói JavaScript. Bản trên GitHub Pages vẫn chạy ở chế độ khách.
+Mở [http://127.0.0.1:8000](http://127.0.0.1:8000), chọn **Đăng ký**, rồi vào game. Bản trên GitHub Pages vẫn chạy ở chế độ khách.
 
 Tiến độ được tự động lưu khi chơi và được gửi trước khi đăng xuất. SQLite tích hợp trong Node.js lưu tài khoản và bản lưu vào `~/.luyen-kiem/game.sqlite`, bên ngoài thư mục mã nguồn. Tắt server trước khi sao lưu hoặc chuyển DB sang máy khác. Nếu có `~/.luyen-kiem/accounts.json` từ bản cũ, server sẽ nhập dữ liệu một lần và giữ nguyên file cũ.
 

@@ -73,23 +73,20 @@
 .hud-chapter-view :is(h3, p) { margin: 0 }
 
 .chapter-meta {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 12px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: .35rem .65rem;
+  border-block: 1px solid #486863;
   color: #d9c49a;
   font-size: .89rem;
-  line-height: 1.4;
+  line-height: 1.45;
   text-align: center;
 }
 
-.chapter-meta [data-chapter-essence] {
-  padding-inline: 7px;
-  border-inline-start: 1px solid #7b7f59;
-  color: #c9e7d4;
-  font-weight: 650;
-}
+.chapter-meta [data-chapter-guide] { color: #c9e7d4; }
+.chapter-meta [data-chapter-tutorial] { min-height: 36px; }
+.chapter-meta [data-chapter-tutorial][hidden] { display: none; }
 
 .chapter-filters {
   display: grid;
@@ -321,6 +318,7 @@ button.chapter-card:is(:hover, :focus-visible) {
 }
 [aria-current="step"] .chapter-card-title { color: var(--journal-glint) }
 .chapter-card-objective { color: #f3ead7; font-size: .92rem; line-height: 1.45 }
+.chapter-card-reward { color: #f2d89a; }
 .chapter-card-detail { color: #abd1c3; font-size: .78rem; line-height: 1.4 }
 
 .chapter-card-state {
@@ -391,7 +389,6 @@ button.chapter-card:is(:hover, :focus-visible) {
   }
 
   .hud-chapter-view { gap: 8px }
-  .chapter-meta [data-chapter-essence] { border: 0 }
   .chapter-filters { gap: 4px }
   .chapter-filters button { gap: 4px; padding: 5px 3px }
   .chapter-filters button::after { width: 16px }

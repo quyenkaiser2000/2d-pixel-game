@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/chapter-journal.css">
   <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
+  <link rel="stylesheet" href="./src/ui/awakening.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
@@ -27,6 +28,11 @@
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <aside id="awakening-notice" aria-label="Kết quả thức tỉnh" hidden>
+    <p data-awakening-summary role="status"></p>
+    <ul data-awakening-roots aria-label="Linh căn"></ul>
+    <button type="button" data-awakening-view>Xem Linh căn</button>
+  </aside>
   <div id="skill-aim-hint" role="status" hidden>
     <strong></strong>
     <span class="skill-aim-mouse">Bấm để đặt · Esc để hủy</span>
@@ -330,7 +336,8 @@
         <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
       </dl>
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
-      <p>Ngồi thiền hồi máu và Chân khí khi đã rời giao tranh đủ 5 giây.</p>
+      <p>Vận công ở chỗ tĩnh tu để luyện hóa linh khí thành tu vi. Ngồi thiền ngoài chỗ tĩnh tu giúp hồi máu và Chân khí.</p>
+      <button id="open-cultivation-seat" type="button">Đến chỗ tĩnh tu</button>
       <button id="meditate-button" type="button" aria-keyshortcuts="V">Ngồi thiền · V</button>
       <button type="button" data-open-chapter-journal>Nhật ký nhiệm vụ</button>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
@@ -339,7 +346,8 @@
     <section class="hud-chapter-view" data-hud-panel="quests" hidden>
       <div class="chapter-meta">
         <p>Chương 1 · Vết Nứt Dưới Trận Nguyệt</p>
-        <p data-chapter-essence hidden></p>
+        <p data-chapter-guide></p>
+        <button type="button" class="chapter-action" data-chapter-tutorial hidden></button>
       </div>
       <div class="chapter-filters" role="group" aria-label="Lọc nhiệm vụ">
         <button type="button" data-chapter-filter="all" aria-pressed="true" aria-controls="chapter-entries">Tất cả</button>
@@ -369,6 +377,7 @@
             <span class="chapter-card-content">
               <strong class="chapter-card-title"></strong>
               <span class="chapter-card-objective" hidden></span>
+              <small class="chapter-card-reward" hidden></small>
               <small class="chapter-card-detail" hidden></small>
             </span>
             <span class="chapter-card-state"></span>
@@ -430,6 +439,31 @@
         <button class="quest-dialogue-confirm" type="button" data-quest-dialogue-confirm></button>
       </footer>
     </div>
+  </dialog>
+  <dialog id="quiet-seat-dialog" class="cultivation-dialog" aria-labelledby="quiet-seat-title">
+    <header class="cultivation-header">
+      <div><p>Sơn Môn</p><h2 id="quiet-seat-title">Chỗ tĩnh tu</h2></div>
+      <form method="dialog"><button class="cultivation-close" aria-label="Đóng bảng tĩnh tu" autofocus>×</button></form>
+    </header>
+    <div class="cultivation-body quiet-seat-body">
+      <p data-practice-state role="status"></p>
+      <label class="practice-element">Hệ dẫn khí <select data-practice-element></select></label>
+      <p class="practice-note" data-practice-hint></p>
+      <div class="practice-meter">
+        <label for="practice-progress">Tu vi trong tầng</label><strong data-practice-percent></strong>
+        <progress id="practice-progress" max="1"></progress>
+      </div>
+      <dl class="practice-resources">
+        <div><dt>Linh khí</dt><dd data-practice-source></dd></div>
+        <div><dt>Linh thạch</dt><dd data-practice-stones></dd></div>
+      </dl>
+      <p class="practice-note" data-practice-note></p>
+    </div>
+    <footer class="cultivation-footer">
+      <button type="button" data-practice-toggle>Vận công</button>
+      <button type="button" data-practice-advance hidden>Tiến tầng</button>
+      <button type="button" data-practice-stone>Dùng 1 Linh thạch</button>
+    </footer>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <span class="account-brand" aria-hidden="true">Luyện Kiếm</span>

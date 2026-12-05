@@ -76,7 +76,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await api.saveHealth(accountId, {hp:0, deadUntil:now + 3000, hurtAt:now, lastCombatAt:now});
   const health = {hp:56.375, deadUntil:0, hurtAt:now, lastCombatAt:now};
   await api.saveHealth(accountId, health);
-  const chapter = {flags:['drill', 'bridge', 'camp/tuyet-dinh-trung/2'], essence:28,
+  const chapter = {flags:['drill', 'bridge', 'camp/tuyet-dinh-trung/2'],
     work:['sword-drill/1', 'snow-tracks/2', 'accepted/gate-errand/2']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},

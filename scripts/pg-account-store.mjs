@@ -55,7 +55,7 @@ export function openPostgresAccountStore(db) {
       const index = skills.slots.indexOf(skill);
       await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
     }
-    for (const [map, objective] of questRows(journeys)) {
+    for (const [map, objective] of questRows(journeys, cultivation.initiation)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
     if (spiritRoots.awakened && !savedRoots.awakened) {

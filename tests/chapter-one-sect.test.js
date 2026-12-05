@@ -1,11 +1,14 @@
+import {awakeningDuration} from '../src/maps/tong-mon/awakening-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
+import {advanceFromPractice, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {createPlayer} from '../src/characters/player.js';
 import {createTrainingTargets, strikeTrainingTarget} from '../src/npcs/training-target.js';
 import {chapterOneKey, chapterOneView, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {createJourney, getJourneyState} from '../src/maps/tong-mon/activities.js';
-import {guides, runeLocations, trainingLocations} from '../src/maps/tong-mon/layout.js';
+import {guides, quietSeat, runeLocations, spiritStone, trainingLocations} from '../src/maps/tong-mon/layout.js';
 
 function sectFixture(tier, chapter, awakened=true) {
   const player=createPlayer(cultivationTiers[tier-1]);
@@ -26,7 +29,7 @@ function sectFixture(tier, chapter, awakened=true) {
   hud.onChapterProgress=()=>{ saves++; };
   const journey=createJourney(state,hero,hud,training,runes);
   function goTo(id) {
-    const {x,y}=guides.find(guide=>guide.id===id);
+    const {x,y}=[...guides, spiritStone, quietSeat].find(guide=>guide.id===id);
     Object.assign(hero,{x,y});
     journey.update(0);
     assert.equal(hud.interactButton.hidden,false);
@@ -34,112 +37,100 @@ function sectFixture(tier, chapter, awakened=true) {
   return {hero, player, hud, training, journey, goTo, saves:()=>saves};
 }
 
-test('Tông Môn nối ấn môn với bài thực hành ở sân kiếm và vận công lên tầng 2', () => {
-  const {player, hud, training, journey, goTo, saves}=sectFixture(1);
-  goTo('warden');
-  assert.equal(journey.activeGuide(),'warden');
-  assert.equal(hud.interactLabel.textContent,'Trình lại ba trụ');
+test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập với tiến độ truyện cũ', () => {
+  const {hero, player, hud, journey, goTo}=sectFixture(1,undefined,false);
+  let dialogue;
+  const results=[];
+  hud.openQuestDialogue=next=>{ dialogue=next; return true; };
+  hud.onAwakeningResult=(profile, earned)=>results.push({profile, earned});
+  assert.equal(journey.chapterDestination('awakening').npcId,'escort');
+  goTo('escort');
   journey.interact();
-  assert.equal(chapterOneView(player).essence,9);
-  assert.match(hud.journeyObjective.textContent,/Gom linh khí/);
+  assert.equal(player.spiritRoots.awakened,false);
+  dialogue.onConfirm();
+  assert.deepEqual(journey.chapterDestination('awakening'), {x:spiritStone.x,y:spiritStone.y,radius:16});
 
-  goTo('trainer');
+  goTo(spiritStone.id);
+  assert.equal(journey.openChapterDialogue('awakening'),false);
+  hero.x+=100;
+  assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),false);
+  goTo(spiritStone.id);
   journey.interact();
-  assert.equal(journey.activeGuide(),'trainer');
-  assert.match(hud.journeyObjective.textContent,/Gom linh khí/);
-  assert.match(journey.chapterWorkProgress('sword-drill'),/0\/3/);
-  strikeTrainingTarget(training[0],{x:1,y:0});
-  strikeTrainingTarget(training[0],{x:1,y:0});
-  journey.interact();
-  assert.equal(chapterOneView(player).essence,9);
-  assert.match(journey.chapterWorkProgress('sword-drill'),/1\/3/);
-  for(const post of training.slice(1)) strikeTrainingTarget(post,{x:1,y:0});
-  journey.interact();
-  assert.equal(chapterOneView(player).essence,16);
+  assert.equal(journey.awakeningAge(),0);
+  assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),false);
+  journey.update(awakeningDuration/2);
+  assert.equal(player.spiritRoots.awakened,false);
+  assert.equal(results.length,0);
+  journey.update(awakeningDuration/2);
+  const roots=player.spiritRoots;
+  assert.equal(roots.awakened,true);
+  assert.deepEqual(results,[{profile:roots,earned:true}]);
+  assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),true);
+  assert.strictEqual(player.spiritRoots,roots);
+  assert.deepEqual(results.at(-1),{profile:roots,earned:false});
+  assert.equal(chapterOneView(player).step,'sect-drill');
+  assert.equal(player.journeys['tong-mon'].sealed,true);
 
-  for(const id of ['escort','elder','librarian','warden']) {
-    goTo(id);
-    journey.interact();
-  }
-  assert.equal(chapterOneView(player).canCultivate,true);
-  assert.equal(hud.interactLabel.textContent,'Vận công lên tầng 2');
+  goTo('escort');
   journey.interact();
+  const confirm=dialogue.onConfirm;
+  confirm();
+  confirm();
+  assert.equal(player.currency.linhThach,3);
+  assert.equal(selectCultivationElement(player,'invalid'),false);
+  assert.equal(selectCultivationElement(player,roots.rootIds[0]),true);
+  assert.equal(player.cultivation.progress,0);
+  hero.meditating=true;
+  journey.update(1);
+  assert.equal(player.cultivation.progress,0);
+  goTo(quietSeat.id);
+  journey.update(1);
+  assert.equal(player.cultivation.progress,1/45);
+  assert.equal(startCultivationStone(player),true);
+  assert.equal(startCultivationStone(player),false);
+  journey.update(2);
+  assert.ok(Math.abs(player.cultivation.progress-5/45)<1e-12);
+  const {player:restored}=restorePlayer(snapshotPlayer(player));
+  assert.deepEqual(restored.cultivation,player.cultivation);
+  assert.equal(restored.currency.linhThach,2);
+  journey.update(45);
+  assert.equal(advanceFromPractice(hero),true);
   assert.equal(player.tier.level,2);
-  assert.equal(chapterOneView(player).step,'snow-patrol');
-  assert.match(hud.journeyObjective.textContent,/Rừng Tuyết/);
-  assert.equal(saves(),7);
+  assert.equal(player.cultivation.progress,0);
+  assert.equal(chapterOneView(player).step,'sect-drill');
 });
 
-test('Bài điều tức chỉ ghi nhận sau ba giây ngồi thiền liên tục gần Hộ pháp', () => {
-  const flags=['drill','bridge','wolf','ice','compare','camp','report'];
-  const {hero, player, hud, journey, goTo, saves}=sectFixture(3,{flags,essence:78});
+test('Báo Hộ pháp và nhận đầu mối dùng phần thưởng vật tư, không yêu cầu tầng tu vi', () => {
+  const {player,hud,hero,journey,goTo}=sectFixture(1);
+  let dialogue;
+  hud.openQuestDialogue=next=>{ dialogue=next; };
   goTo('warden');
   journey.interact();
-  assert.match(hud.journeyObjective.textContent,/ngồi thiền đủ 3 giây/);
-  hero.meditating=true;
-  journey.update(1.5);
   hero.x+=80;
-  journey.update(1.6);
+  dialogue.onConfirm();
+  assert.equal(player.currency.linhThach,0);
   goTo('warden');
-  journey.update(1.5);
-  assert.equal(chapterOneView(player).step,'sect-breath');
-  journey.update(1.5);
-  assert.equal(chapterOneView(player).step,'cultivate-4');
-  assert.equal(chapterOneView(player).essence,84);
-  assert.equal(saves(),1);
   journey.interact();
+  dialogue.onConfirm();
+  assert.equal(player.currency.linhThach,9);
+  assert.equal(player.cultivation.progress,0);
+  assert.equal(chapterOneView(player).step,'snow-patrol');
+
+  player.journeys[chapterOneKey].flags.push('bridge','wolf','ice','compare','camp','report');
+  goTo('warden');
+  journey.interact();
+  dialogue.onConfirm();
+  assert.equal(chapterOneView(player).step,'sect-tablet');
   goTo('librarian');
   journey.interact();
-  assert.equal(player.tier.level,4);
+  dialogue.onConfirm();
   assert.equal(chapterOneView(player).step,'complete');
-  assert.equal(saves(),3);
+  assert.equal(player.tier.level,1);
+  assert.equal(player.cultivation.progress,0);
 });
 
-test('Hồ sơ đã qua ấn môn vẫn giữ nhập môn và được thức tỉnh ở Sơn Môn', () => {
-  const {player, hud, journey, goTo}=sectFixture(1,undefined,false);
-  goTo('escort');
-  assert.equal(hud.interactLabel.textContent,'Chạm Đá Thử Linh');
-  journey.interact();
-  const rolled=player.spiritRoots;
-  assert.equal(rolled.awakened,true);
-  assert.equal(chapterOneView(player).step,'sect-drill');
-  journey.interact();
-  assert.strictEqual(player.spiritRoots,rolled);
-  assert.equal(player.journeys['tong-mon'].sealed,true);
-});
-
-test('Hội thoại Đá Thử Linh và trả nhiệm vụ chính chỉ ghi nhận khi người chơi xác nhận', () => {
-  const {player,hero,hud,journey,goTo,saves}=sectFixture(1,undefined,false);
-  let dialog;
-  hud.openQuestDialogue=next=>{ dialog=next; };
-  goTo('escort');
-  assert.equal(journey.questMarker('escort'),'!');
-  assert.equal(journey.questMarker('warden'),undefined);
-  journey.interact();
-  assert.equal(dialog.kind,'offer');
-  assert.equal(dialog.speaker,'Đệ tử dẫn đường');
-  assert.equal(player.spiritRoots.awakened,false);
-  dialog.onConfirm();
-  assert.equal(chapterOneView(player).step,'sect-drill');
-  assert.equal(journey.questMarker('warden'),'?');
-
-  goTo('warden');
-  journey.interact();
-  assert.equal(dialog.kind,'turn-in');
-  assert.equal(dialog.title,'Gõ cọc theo hồi chuông');
-  assert.equal(chapterOneView(player).essence,0);
-  hero.x+=80;
-  dialog.onConfirm();
-  assert.equal(chapterOneView(player).essence,0);
-  goTo('warden');
-  journey.interact();
-  dialog.onConfirm();
-  assert.equal(chapterOneView(player).essence,9);
-  assert.equal(saves(),1);
-});
-
-test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần đủ ba cọc mới nhận linh khí', () => {
-  const {player,hud,training,journey,goTo,saves}=sectFixture(1,{flags:['drill'],essence:9});
+test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần đủ ba cọc mới nhận Linh thạch', () => {
+  const {player,hud,training,journey,goTo,saves}=sectFixture(1,{flags:['drill']});
   let dialog;
   hud.openQuestDialogue=next=>{ dialog=next; };
   goTo('trainer');
@@ -149,7 +140,7 @@ test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần 
   assert.deepEqual(chapterOneView(player).acceptedWork,[]);
   dialog.onConfirm();
   assert.deepEqual(chapterOneView(player).acceptedWork,['sword-drill']);
-  assert.equal(chapterOneView(player).essence,9);
+  assert.equal(player.currency.linhThach,0);
   assert.equal(saves(),1);
   assert.equal(journey.questMarker('trainer'),undefined);
   assert.equal(journey.chapterDestination('sword-drill').npcId,undefined);
@@ -164,38 +155,14 @@ test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần 
   assert.equal(journey.chapterDestination('sword-drill').npcId,'trainer');
   journey.interact();
   assert.equal(dialog.kind,'turn-in');
-  assert.equal(chapterOneView(player).essence,9);
+  assert.equal(player.currency.linhThach,0);
   dialog.onConfirm();
-  assert.equal(chapterOneView(player).essence,16);
+  assert.equal(player.currency.linhThach,7);
+  assert.equal(player.cultivation.progress,0);
   assert.deepEqual(chapterOneView(player).acceptedWork,[]);
   assert.ok(!chapterOneView(player).availableWork.includes('sword-drill'));
   assert.equal(journey.questMarker('trainer'),undefined);
   assert.equal(saves(),2);
-});
-
-test('Ngồi thiền đủ nhịp mở hội thoại trả bài thay vì tự cộng linh khí', () => {
-  const flags=['drill','bridge','wolf','ice','compare','camp','report'];
-  const {hero,player,hud,journey,goTo,saves}=sectFixture(3,{flags,essence:78});
-  let dialog;
-  hud.openQuestDialogue=next=>{ dialog=next; };
-  goTo('warden');
-  journey.interact();
-  assert.equal(dialog.kind,'offer');
-  hero.meditating=true;
-  journey.update(3);
-  assert.equal(chapterOneView(player).essence,78);
-  dialog.onConfirm();
-  journey.update(3);
-  assert.equal(hud.interactLabel.textContent,'Báo kết quả điều tức');
-  assert.equal(journey.questMarker('warden'),'?');
-  assert.equal(chapterOneView(player).essence,78);
-  journey.interact();
-  assert.equal(dialog.kind,'turn-in');
-  assert.equal(chapterOneView(player).step,'sect-breath');
-  dialog.onConfirm();
-  assert.equal(chapterOneView(player).step,'cultivate-4');
-  assert.equal(chapterOneView(player).essence,84);
-  assert.equal(saves(),1);
 });
 
 test('Dẫn đường mở đúng nhiệm vụ được chọn kể cả khi NPC có nhiệm vụ khác để trả', () => {
@@ -219,7 +186,7 @@ test('Dẫn đường mở đúng nhiệm vụ được chọn kể cả khi NPC
 
   assert.equal(journey.openChapterDialogue('sect-drill'),true);
   assert.equal(dialog.title,'Gõ cọc theo hồi chuông');
-  assert.equal(chapterOneView(player).essence,0);
+  assert.equal(player.currency.linhThach,0);
   dialog.onConfirm();
   assert.equal(journey.openChapterDialogue('sect-drill'),false);
   assert.equal(journey.openChapterDialogue('watch-errand'),true);

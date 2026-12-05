@@ -1,3 +1,4 @@
+import {restoreIntroCultivation} from './intro-cultivation.js';
 import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
 import {cultivationTiers} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
@@ -8,7 +9,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 // Số ô túi mua thêm được lưu như một dòng nguyên liệu để không phải đổi cấu trúc bảng lưu.
 export const bagExtraKey = 'bag-extra';
-export const sectJourneyFlags = ['revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
+export const sectJourneyFlags = ['shownStone', 'revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
 
 function entries(values, allowed) {
   return Array.isArray(values) ? [...new Set(values.filter(value => allowed.includes(value)))] : [];
@@ -56,6 +57,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   cultivation.progress = fraction(save?.cultivation?.progress);
   cultivation.breakthroughCount = count(save?.cultivation?.breakthroughCount);
   cultivation.breakthroughPills = count(save?.cultivation?.breakthroughPills);
+  cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots);
   currency.linhThach = count(save?.currency?.linhThach);
   player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
 

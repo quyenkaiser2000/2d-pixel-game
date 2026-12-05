@@ -1,5 +1,5 @@
 import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
-  hallRidge,mainHallWidth,mainHallY,skywalk,terraces} from './plaza-layout.js';
+  hallRidge,mainHallWidth,mainHallY,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
@@ -110,6 +110,8 @@ export const guides=[
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}
 ];
+export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:ritual.x, y:ritual.y, h:136, w:118, label:'Đá Thử Linh'};
+export const quietSeat = {id:'quiet-seat', type:'quiet-seat', x:1819, y:2023, label:'Chỗ tĩnh tu'};
 export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 

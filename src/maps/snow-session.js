@@ -84,7 +84,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut());
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
-  const hasHunts=chapterOneView(player).active && (player.tier.realmId!=='luyen-khi' || player.tier.level>=2);
+  const hasHunts=chapterOneView(player).active;
   const camps=createSnowCamps({canWalk:world.canWalk,chapterCamps:hasHunts ? world.chapterCamps : undefined},hero,{
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp

@@ -1,3 +1,5 @@
+import { advanceFromPractice, canPracticeAdvance, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directions } from './characters/directions.js';
@@ -66,6 +68,35 @@ const mapRouteHint = document.querySelector('#map-route-hint');
 const featureDialog = document.querySelector('#feature-dialog');
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
+const quietSeatDialog = document.querySelector('#quiet-seat-dialog');
+const awakeningNotice = document.querySelector('#awakening-notice');
+const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
+  if (!liveHero || pendingMap || isDialogOpen()) return false;
+  showFeature('spirit-roots', liveHero, liveCombatPower);
+  openDialog(featureDialog);
+  return true;
+});
+const seat = bindQuietSeat(quietSeatDialog, openDialog, {
+  getHero:()=>liveHero,
+  isCultivating:()=>game?.world.isCultivating?.(),
+  selectElement(element) {
+    if (atCultivationSeat() && !liveHero.meditating && selectCultivationElement(player, element)) persistProgress();
+  },
+  toggle() {
+    if (atCultivationSeat() && player.cultivation.initiation.learned) {
+      if (game.toggleMeditation() && !liveHero.meditating) persistProgress();
+    }
+  },
+  boost() {
+    if (game?.world.isCultivating?.() && !accounts.forging() && startCultivationStone(player)) persistProgress();
+  },
+  advance() {
+    if (game?.world.isCultivating?.() && advanceFromPractice(liveHero)) {
+      showStatus(`Đã tiến tầng · ${player.tier.label}`);
+      hud.onChapterProgress();
+    }
+  }
+});
 const meditateButton = document.querySelector('#meditate-button');
 const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
@@ -330,7 +361,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
-  || questDialogue.open || settingsDialog.open || progressionDebugDialog?.open;
+  || questDialogue.open || quietSeatDialog.open || settingsDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
@@ -421,6 +452,7 @@ function showHero(hero, combatPower, noticeOptions) {
   }
   showSkillHotbar(hero);
   showCultivation(cultivation);
+  if (quietSeatDialog.open) seat.render();
   showPowerNotice(combatPower, noticeOptions);
   minimap.draw(hero, false);
 }
@@ -437,13 +469,17 @@ let sideQuest, trackedQuestId;
 
 const hud = {
   receiveRewards: rewards.show,
+  canTrain:()=>!document.hidden && !pendingMap && (quietSeatDialog.open || !isDialogOpen()),
+  onCultivationReady() {
+    showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng tĩnh tu để tiến tầng' : 'Tu vi tầng này đã đầy');
+    persistProgress();
+  },
   onChapterProgress() {
     if (pendingMap || !liveHero) return;
     if (!chapterRoute) setChapterRouteNotice('');
     refreshQuestTracker();
     refreshHeroHud();
-    if (onlineAccount) void saveProgressNow();
-    else saveGuestJourney();
+    persistProgress();
   },
   showStatus,
   showHero,
@@ -506,7 +542,7 @@ function resizeMap() {
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
-  allowTab: () => accountDialog.open || characterCreationDialog.open || questDialogue.open ||
+  allowTab: () => !awakeningNotice.hidden || quietSeatDialog.open || accountDialog.open || characterCreationDialog.open || questDialogue.open ||
     (featureDialog.open && (featureDialog.dataset.appearance === 'true' ||
       featureDialog.querySelector('[data-hud-panel="quests"]:not([hidden])'))),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
@@ -553,6 +589,42 @@ hud.openQuestDialogue = details => {
   if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   return showQuestDialogue(details);
 };
+
+function persistProgress() {
+  if (onlineAccount) void saveProgressNow();
+  else saveGuestJourney();
+}
+
+function atCultivationSeat() {
+  return !pendingMap && liveHero?.hp > 0 && game?.world.atCultivationSeat?.();
+}
+
+hud.onAwakeningStart = () => {
+  game?.cancelRun();
+  if (chapterRoute) clearChapterRoute();
+};
+hud.onAwakeningResult = showAwakening;
+
+hud.openCultivation = () => {
+  if (!atCultivationSeat() || isDialogOpen()) return false;
+  game.cancelRun?.();
+  seat.open();
+  return true;
+};
+
+const cultivationDestination = {id:'cultivation-seat',map:'tong-mon',title:'Chỗ tĩnh tu ở Sơn Môn'};
+document.querySelector('#open-cultivation-seat').addEventListener('click', async () => {
+  if (atCultivationSeat()) {
+    featureDialog.close();
+    hud.openCultivation();
+    return;
+  }
+  const result = await goToChapterObjective(cultivationDestination);
+  if (typeof result === 'string') {
+    featureDialog.close();
+    setChapterRouteNotice(result);
+  }
+});
 
 meditateButton.addEventListener('click', () => {
   if (pendingMap || !game) return;
@@ -763,6 +835,10 @@ view.addEventListener('pointerdown', async event => {
     if (accepted) clearSkillAim();
     return;
   }
+  if (event.button === 0 && point && game.world.touchSpiritStone?.(point.x, point.y)) {
+    event.preventDefault();
+    return;
+  }
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch' || !point) return;
   event.preventDefault();
   if (event.button === 2) {
@@ -844,8 +920,9 @@ function refreshQuestTracker() {
   const chapter = chapterDestinationFor(game) ? chapterOneView(player) : undefined;
   mainQuestButton.disabled = !chapter || chapter.step === 'complete';
   setText(mainQuestTitle, chapter?.title ?? '');
-  mainQuestProgress.hidden = !chapter?.hint;
-  if (chapter?.hint) setText(mainQuestProgress, `Linh khí ${chapter.essence}/${chapter.cost}`);
+  const tutorial = chapter && chapter.step === chapter.tutorial?.step;
+  mainQuestProgress.hidden = !tutorial;
+  if (tutorial) setText(mainQuestProgress, 'Nhập môn');
 
   const work = chapter?.work ?? [];
   trackedQuestId = trackedChapterWorkFor(game);
@@ -885,7 +962,8 @@ function checkChapterArrival() {
 
 function hasChapterObjective(id, map) {
   const current = chapterOneView(player);
-  return (current.step === id && current.targetMap === map && id !== 'complete') ||
+  return (id === cultivationDestination.id && map === cultivationDestination.map) ||
+    (current.tutorial?.step === id && current.tutorial.map === map) || (current.step === id && current.targetMap === map && id !== 'complete') ||
     current.work.some(job => job.id === id && job.map === map);
 }
 
@@ -1068,13 +1146,14 @@ function showMapFromHash() {
 
 function saveGuestJourney() {
   if (onlineAccount || !player?.journeys?.['tong-mon'] || !liveHero || !activeMap) return;
-  const {tier,cultivation,journeys} = snapshotPlayer(player);
-  savePlayerData('journey', player, {tier,cultivation,journeys});
+  const {tier,cultivation,journeys,currency} = snapshotPlayer(player);
+  savePlayerData('journey', player, {tier,cultivation,journeys,currency});
 }
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
 let lastHiddenTick;
+let lastPracticeSave = 0;
 
 function resetFrameSampling() {
   lastAnimationFrame = performance.now();
@@ -1101,6 +1180,10 @@ function tick(now) {
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
       game?.frame(now, previousHiddenTick !== undefined);
+      if (!onlineAccount && atCultivationSeat() && liveHero.meditating && now-lastPracticeSave >= 5000) {
+        lastPracticeSave = now;
+        saveGuestJourney();
+      }
       if (trackedQuestId !== trackedChapterWorkFor(game)) refreshQuestTracker();
       else refreshSideQuestDetail();
     }

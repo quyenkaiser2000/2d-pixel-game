@@ -25,7 +25,7 @@ import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './chara
 import { defaultMap, maps } from './maps/index.js';
 import { retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
-import { chapterOneView, recordInitiationLesson } from './quests/chapter-one.js';
+import { chapterOneKey, chapterOneView, recordInitiationLesson } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
@@ -293,12 +293,25 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   craftEquipment(recipeId, options) {
     if (!game || pendingMap || !liveHero) return null;
-    if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, response => {
+    const lesson = chapterOneView(player);
+    const trainingRecipe = recipeId === trainingForgeRecipe;
+    const training = trainingRecipe && lesson.step === 'lesson-craft';
+    if (trainingRecipe && lesson.step === 'lesson-wear-forged') {
+      const item = getEquipmentItem(lesson.forgeItem);
+      return item ? {status:'success', item, consumed:{}} : null;
+    }
+    const craftOptions = training ? {mode:'forge', useBooster:true} : options;
+    if (onlineAccount) return accounts.forge('forge', {recipeId, ...craftOptions}, response => {
       applyForgeSave(response);
-      if (response.result?.status === 'success') onTrainingAction('lesson-craft', response.result.item?.id);
+      if (response.chapter) {
+        player.journeys[chapterOneKey] = response.chapter;
+        refreshQuestTracker();
+      } else if (response.result?.status === 'success') {
+        onTrainingAction('lesson-craft', response.result.item?.id);
+      }
     });
-    const craft = options?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
-    const result = craft(player, recipeId, {...options, roll:rollForge});
+    const craft = craftOptions?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
+    const result = craft(player, recipeId, {...craftOptions, roll:rollForge});
     syncCraftRewards(result);
     if (result?.status === 'success') onTrainingAction('lesson-craft', result.item?.id);
     if (result?.replacedEquipped) refreshForgedEquipment();

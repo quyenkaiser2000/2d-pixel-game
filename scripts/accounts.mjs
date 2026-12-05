@@ -4,6 +4,9 @@ import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
+import {getEquipmentItem} from '../src/characters/equipment.js';
+import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
+import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
@@ -173,16 +176,29 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (!selling && !(Number.isSafeInteger(count) && count >= 1 && count <= maxBatchSize)) {
           throw new RequestError(400, 'Số lần chế không hợp lệ.');
         }
+        const trainingRecipe = !selling && body.recipeId === trainingForgeRecipe;
+        const lesson = trainingRecipe && chapterOneView(player);
+        if (lesson?.step === 'lesson-wear-forged' && lesson.forgeItem) {
+          const item = getEquipmentItem(lesson.forgeItem);
+          send(res, 200, {result:{status:'success', item, consumed:{}}, revision:saved.revision,
+            equipment:player.equipment, currency:player.currency, chapter:player.journeys[chapterOneKey]});
+          return;
+        }
+        const training = lesson?.step === 'lesson-craft';
         const options = {mode:body.mode, useBooster:body.useBooster === true};
         const result = selling ? sellForgedItem(player, body.itemId)
+          : training ? craftEquipment(player, trainingForgeRecipe, {mode:'forge', useBooster:true})
           : count === 1 ? craftEquipment(player, body.recipeId, options)
           : craftEquipmentBatch(player, body.recipeId, {...options, count});
+        const advanced = training && result?.status === 'success' &&
+          recordInitiationLesson(player, 'lesson-craft', result.item.id);
         if (!result) { send(res, 200, {result:null, revision:saved.revision}); return; }
         const progress = snapshotPlayer(player, location);
         const {revision, status} = await store.save(digest, saved.revision, progress);
         if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
-        send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency});
+        send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency,
+          ...(advanced ? {chapter:progress.journeys[chapterOneKey]} : {})});
         accountApi.onProgressSaved?.(account.username, publicProfile(progress));
         if (!selling) {
           for (const item of result.items ?? [result.item]) {

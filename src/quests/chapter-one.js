@@ -155,6 +155,13 @@ export function recordInitiationLesson(player, event, itemId) {
   return true;
 }
 
+// Old saves could contain the crafted armor without its quest record.
+export function recoverTrainingForgeItem(player) {
+  if (chapterOneView(player).step !== 'lesson-craft') return false;
+  const itemId = player.equipment.inventory.find(isTrainingArmor);
+  return itemId ? recordInitiationLesson(player, 'lesson-craft', itemId) : false;
+}
+
 export function chapterCampProgress(player, event) {
   const id = campByEvent.get(event);
   if (!id) return;

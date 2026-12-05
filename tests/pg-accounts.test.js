@@ -6,6 +6,8 @@ import {test} from 'node:test';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {chapterOneView} from '../src/quests/chapter-one.js';
+import {initiationLessons, trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 
 let PGlite;
@@ -167,4 +169,47 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await sale.json()).currency.linhThach, 45);
   const {account:afterSale} = await (await call('account', {token:loginToken})).json();
   assert.deepEqual(afterSale.progress.journeys['chuong-1'], chapter);
+  const forgedProgress = {
+    ...afterSale.progress,
+    tier:'pham-nhan',
+    equipment:{materials:{hide:8,'tung-moc-chi-tuy':2}},
+    cultivation:{progress:.1, initiation:{learned:true, practiced:true, element:'hoa'}},
+    journeys:{
+      'tong-mon':{guided:true, sealed:true},
+      'chuong-1':{flags:[...initiationLessons.map(({event})=>event), 'lesson-smith-supplies']}
+    }
+  };
+  assert.equal((await call('progress', {method:'PUT', token:loginToken,
+    body:{revision:afterSale.revision, progress:forgedProgress}})).status, 200);
+  const order = {recipeId:trainingForgeRecipe, mode:'forge', useBooster:true, count:2};
+  const trainForge = async revision => {
+    const response = await call('forge', {method:'POST', token:loginToken, body:{...order, revision}});
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  const trained = await trainForge(afterSale.revision + 1);
+  assert.equal(trained.result.status, 'success');
+  assert.equal(trained.chapter.forgeItem, trained.result.item.id);
+  assert.deepEqual(trained.equipment.inventory, [trained.result.item.id]);
+  assert.equal(trained.equipment.materials['tung-moc-chi-tuy'], 1);
+  // Read the committed data before any /api/progress request from the browser.
+  const {account:afterForge} = await (await call('account', {token:loginToken})).json();
+  assert.equal(afterForge.progress.journeys['chuong-1'].forgeItem, trained.result.item.id);
+  assert.equal(chapterOneView(restorePlayer(afterForge.progress).player).step, 'lesson-wear-forged');
+  const retried = await trainForge(trained.revision);
+  assert.equal(retried.revision, trained.revision);
+  assert.equal(retried.result.item.id, trained.result.item.id);
+  assert.deepEqual(retried.result.consumed, {});
+  assert.deepEqual(retried.equipment.inventory, trained.equipment.inventory);
+  assert.equal(retried.equipment.materials.hide, trained.equipment.materials.hide);
+
+  // Reproduce the old save format with a committed item and no quest marker yet.
+  const oldProgress = structuredClone(afterForge.progress);
+  delete oldProgress.journeys['chuong-1'].forgeItem;
+  oldProgress.journeys['chuong-1'].flags = oldProgress.journeys['chuong-1'].flags.filter(flag => flag !== 'lesson-craft');
+  const recovered = restorePlayer(oldProgress).player;
+  assert.equal(chapterOneView(recovered).step, 'lesson-wear-forged');
+  assert.equal(chapterOneView(recovered).forgeItem, trained.result.item.id);
+  assert.deepEqual(recovered.equipment.inventory, trained.equipment.inventory);
+  assert.equal(recovered.equipment.materials.hide, trained.equipment.materials.hide);
 });

@@ -4,7 +4,7 @@ import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equ
 import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {maps} from '../maps/index.js';
-import {chapterOneKey, restoreChapterOne} from '../quests/chapter-one.js';
+import {chapterOneKey, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
@@ -81,6 +81,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   }
   if (chapter && typeof chapter === 'object' && !Array.isArray(chapter)) {
     player.journeys[chapterOneKey] = restoreChapterOne(chapter);
+    recoverTrainingForgeItem(player);
   }
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)

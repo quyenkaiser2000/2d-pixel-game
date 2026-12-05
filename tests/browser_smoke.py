@@ -316,6 +316,182 @@ def chapter_quest_dialogues_and_journal(browser, url):
         page.close()
 
 
+def snow_loads_with_cached_sword_environment(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'luyen-khi-2',
+        journeys:{'tong-mon':{sealed:true}, 'chuong-1':{flags:['drill'], essence:0, work:[]}}}));
+    })()""")
+    source = (ROOT / 'src/effects/sword-environment.js').read_text()
+    legacy, removed = re.subn(r'^export \{drawSwordWake\};\n', '', source, flags=re.MULTILINE)
+    assert removed == 1
+    requests = []
+
+    def old_environment(route):
+        requests.append(route.request.url)
+        route.fulfill(body=legacy, content_type='text/javascript')
+
+    try:
+        page.route('**/src/effects/sword-environment.js', old_environment)
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon')
+        assert len(requests) == 1
+        page.locator('#journey-objective').click()
+        ready(page, 'rung-tuyet')
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Giữ mốc tuần', timeout=10000)
+        assert len(requests) == 1
+    finally:
+        page.close()
+
+
+def chapter_snow_camp_combat(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      const key = 'luyen-kiem:journey:v1:thanh-van';
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-2',journeys:{'tong-mon':{sealed:true},
+        'chuong-1':{flags:['drill'], essence:0, work:[]}}}));
+    })()""")
+    main = page.locator('#journey-objective')
+    progress = page.locator('#journey-main-detail')
+    target = page.locator('#hud-target-name')
+
+    def follow_patrol():
+        main.click()
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Giữ mốc tuần', timeout=10000)
+
+    try:
+        page.goto(url + '#rung-tuyet')
+        ready(page, 'rung-tuyet')
+        expect(progress).to_contain_text('0/3')
+        follow_patrol()
+        page.keyboard.press('KeyQ')
+        expect(target).to_have_text('Hàn Nha Thử')
+        for _ in range(65):
+            if '3/3' in progress.text_content():
+                break
+            if not target.is_visible() or target.text_content() != 'Hàn Nha Thử':
+                page.keyboard.press('KeyQ')
+            page.keyboard.press('KeyJ', delay=190)
+        expect(progress).to_contain_text('3/3')
+
+        page.reload()
+        ready(page, 'rung-tuyet')
+        expect(progress).to_contain_text('3/3')
+        follow_patrol()
+        expect(page.locator('#interact-label')).to_have_text('Giữ mốc tuần')
+        page.keyboard.press('KeyE')
+        expect(page.locator('#journey-main-title')).to_have_text('Tuần cầu Rừng Tuyết')
+    finally:
+        page.close()
+
+
+def chapter_route_retries_map_downloads(browser, url):
+    image_path = re.compile(r'/assets/maps/tong-mon/nguyet-dai\.webp(?:\?|$)')
+    cases = [(image_path, 1),
+             ('**/src/maps/tong-mon/map.js', 1),
+             (image_path, 2)]
+    for resource, failures in cases:
+        page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
+        page.add_init_script(f'({OBSERVE_CANVAS})()')
+        page.add_init_script("""(() => {
+          localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+          localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({journeys:{'tong-mon':{sealed:true},
+            'chuong-1':{flags:['drill'], essence:9, work:[]}}}));
+        })()""")
+        requests = []
+
+        def interrupt_download(route):
+            requests.append(route.request.url)
+            if len(requests) <= failures:
+                route.abort('connectionreset')
+            else:
+                route.continue_()
+
+        try:
+            page.route(resource, interrupt_download)
+            page.goto(url + '#rung-tuyet')
+            ready(page, 'rung-tuyet')
+            page.locator('#journey-side-objective').click()
+            error = page.locator('#load-error')
+            if failures == 2:
+                expect(error).to_contain_text('Chưa thể tải Tông Môn')
+                expect(error).to_contain_text('Không tải được ảnh nguyet-dai.webp')
+                expect(page.locator('[data-map="rung-tuyet"]')).to_have_attribute('aria-pressed', 'true')
+                expect(page.locator('#world')).not_to_have_attribute('aria-busy', 'true')
+                error.get_by_role('button', name='Thử lại').click()
+            ready(page, 'tong-mon')
+            expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Dấu giày dưới Sơn Môn', timeout=10000)
+            expect(page.locator('#npc-quest-dialog').get_by_role('heading', name='Dấu giày dưới Sơn Môn')).to_be_visible()
+            assert len(requests) == failures + 1, requests
+        finally:
+            page.close()
+
+
+def tong_mon_uses_loaded_images_if_explicit_decode_fails(browser, url):
+    page = browser.new_page(viewport={'width': 940, 'height': 872}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      window.mapDecodeFallbacks = 0;
+      const decode = HTMLImageElement.prototype.decode;
+      HTMLImageElement.prototype.decode = function () {
+        if (!new URL(this.src).pathname.endsWith('/tong-mon/nguyet-dai.webp')) return decode.call(this);
+        window.mapDecodeFallbacks++;
+        return Promise.reject(new DOMException('Explicit decoding unavailable', 'EncodingError'));
+      };
+    })()""")
+    try:
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon')
+        assert page.evaluate('mapDecodeFallbacks') == 1
+        expect(page.locator('#journey-main-title')).to_have_text('Lễ thức tỉnh Linh căn')
+    finally:
+        page.close()
+
+
+def tong_mon_starts_with_cached_engine_without_practice_path(browser, url):
+    page = browser.new_page(viewport={'width': 940, 'height': 872}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    source = (ROOT / 'src/engine/game.js').read_text()
+    legacy, removed = re.subn(r'^ +setPracticePath\(path\) \{[^\n]+\n', '', source, flags=re.MULTILINE)
+    assert removed == 1
+    engine = re.compile(r'/src/engine/game\.js(?:\?|$)')
+    page.route(engine, lambda route: route.fulfill(body=legacy, content_type='text/javascript'))
+    shell = page.locator('.game-shell')
+
+    def select_talisman():
+        page.locator('#hud-shortcuts [data-hud-page="skills"]').click()
+        page.locator('[data-skill-path="talisman"]').click()
+        page.locator('[data-talisman-toggle]').click()
+
+    try:
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon')
+        page.locator('#journey-objective').click()
+        dialogue = page.locator('#npc-quest-dialog')
+        expect(dialogue.get_by_role('button', name='Chạm Đá Thử Linh')).to_be_visible(timeout=10000)
+        dialogue.get_by_role('button', name='Đóng hội thoại').click()
+
+        select_talisman()
+        expect(page.locator('#combat-status')).to_have_text('Tải lại trang để dùng bộ kỹ năng này.')
+        expect(shell).not_to_have_attribute('data-talisman-mode', '')
+
+        choose_map(page, 'rung-tuyet')
+        ready(page, 'rung-tuyet')
+        select_talisman()
+        expect(shell).to_have_attribute('data-talisman-mode', '')
+        choose_map(page, 'tong-mon')
+        ready(page, 'tong-mon')
+        expect(shell).not_to_have_attribute('data-talisman-mode', '')
+        expect(page.get_by_role('button', name='Ô 1, Kiếm Khí')).to_be_visible()
+    finally:
+        page.close()
+
+
 def chapter_route_recovers_after_map_error(browser, url):
     page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
@@ -325,7 +501,8 @@ def chapter_route_recovers_after_map_error(browser, url):
     source = source.replace(frame, frame + "\n    if (window.failChapterMapFrame) {\n"
                             "      window.failChapterMapFrame = false;\n"
                             "      throw new Error('Temporary map frame failure');\n    }")
-    page.route('**/src/engine/game.js', lambda route: route.fulfill(body=source, content_type='text/javascript'))
+    page.route(re.compile(r'/src/engine/game\.js(?:\?|$)'),
+               lambda route: route.fulfill(body=source, content_type='text/javascript'))
     try:
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
@@ -2319,6 +2496,11 @@ def main():
                 tong_mon_start(desktop_page, url)
                 tong_mon_awakening(browser, url)
                 chapter_quest_dialogues_and_journal(browser, url)
+                snow_loads_with_cached_sword_environment(browser, url)
+                chapter_snow_camp_combat(browser, url)
+                chapter_route_retries_map_downloads(browser, url)
+                tong_mon_uses_loaded_images_if_explicit_decode_fails(browser, url)
+                tong_mon_starts_with_cached_engine_without_practice_path(browser, url)
                 chapter_route_recovers_after_map_error(browser, url)
                 cultivation_hud(desktop_page)
                 navigation_hud(desktop_page)

@@ -442,7 +442,13 @@ export function createMap(ctx, plantBend) {
     return true;
   }
 
-  return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise,
+  const chapterCamps = {
+    'han-nha-thu': {x:345, y:265, spawns:[[319,280], [353,284], [382,267]]},
+    'tuyet-dinh-trung': {x:668, y:174, spawns:[[635,154], [656,174], [679,149]]},
+    'suong-bi-tru': {x:1171, y:388, spawns:[[1148,378], [1163,401], [1201,402]]}
+  };
+
+  return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps,
     surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk,
     spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};
 }

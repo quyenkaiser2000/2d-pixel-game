@@ -1,18 +1,25 @@
 import { clamp, ellipse, polygon, renderScale } from '../engine/pixels.js';
+import { directionFromVector, directionReach } from '../characters/directions.js';
 import { createSwordsman } from '../characters/swordsman.js';
 import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { swordsmanScale } from '../characters/swordsman-poses.js';
 import { createSnowAtlases } from '../characters/snow-atlases.js';
 import { createSnowEffects } from '../effects/snow-effects.js';
 import { createCombat } from '../skills/combat.js';
+import { calculateHitDamage } from '../skills/combat-stats.js';
+import { spiritSkillHits } from '../skills/spirit-root-combat.js';
+import { createSnowCamps } from '../npcs/snow-camps.js';
 import { createSnowWolf } from '../npcs/snow-wolf.js';
 import { createMap } from './snow-forest.js';
 import { createSnowRenderer } from './render-snow-forest.js';
 import { createSnowStory } from './snow-story.js';
+import { chapterOneView } from '../quests/chapter-one.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
 
 export {createMap};
+
+const campLockRange = 122;
 
 export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
@@ -22,6 +29,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     world.movementSpeedAt,autoRun);
   const {hero}=character;
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
+  let lockedCamp, defeatedByCamp;
   const sprites=createSnowAtlases(ctx,atlases);
   const project=(x,y,z=0,groundX=x,groundY=y)=>[
     renderPixel(x),renderPixel(y-world.surfaceHeightAt(groundX,groundY)-z)
@@ -37,26 +45,28 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const pvp=createPvp({ctx,atlases,effects,hero,hud,renderOptions:{project,drawShadow},fadeLocal:false});
   const combat=createCombat(character,world,input,effects,hud,{
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
-    targetDirection:()=>pvp.targetDirection() || enemy.targetDirection(),
+    targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
+      (lockedCamp && directionFromVector(lockedCamp.x-hero.x,lockedCamp.y-hero.y)),
     hitEnemy:(technique,axis)=>{
       const wolfHit=enemy.hitWolf(technique,axis);
-      return pvp.hitPlayers(technique,axis) || wolfHit;
+      const campHit=hitCampWithSword(technique,axis);
+      return pvp.hitPlayers(technique,axis) || wolfHit || campHit;
     },
-    talismanMonster:() => enemy.talismanTarget(),
-    bodyMonster:() => enemy.bodyTarget(),
-    talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : undefined,
-    hitSpiritSkill:(attack,start,end)=>enemy.hitSpiritSkill(attack,start,end),
-    flyingSwordTargets:()=>{
-      const wolf=enemy.flyingSwordTarget();
-      return wolf ? [...pvp.flyingSwordTargets(),wolf] : pvp.flyingSwordTargets();
+    talismanMonster:() => monsterTargets(enemy.talismanTarget()),
+    bodyMonster:() => monsterTargets(enemy.bodyTarget()),
+    talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp),
+    hitSpiritSkill:(attack,start,end)=>{
+      const campHit=hitCampWithSpirit(attack,start,end);
+      return enemy.hitSpiritSkill(attack,start,end) || campHit;
     },
-    flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : undefined),
+    flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(enemy.flyingSwordTarget())),
+    flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
     announceSwordLunge:pvp.announceSwordLunge,
-    domainTargets:()=>{ const wolf=enemy.domainTarget(); return wolf ? [wolf] : []; },
+    domainTargets:()=>monsterTargets(enemy.domainTarget()),
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
-    spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : undefined,
+    spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : lockedCamp,
     healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
@@ -68,21 +78,117 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const {dash,fight}=combat;
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
-  const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
+  const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut());
   world.chapterDestination=story.chapterDestination;
+  world.chapterWorkProgress=story.chapterWorkProgress;
+  const hasHunts=chapterOneView(player).active && (player.tier.realmId!=='luyen-khi' || player.tier.level>=2);
+  const camps=createSnowCamps({canWalk:world.canWalk,chapterCamps:hasHunts ? world.chapterCamps : undefined},hero,{
+    onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
+    damageHero:hitByCamp
+  });
+  const spiritCampPositions=new WeakMap();
+
+  function damageCamp(mob,multiplier,defense=mob.defense) {
+    const damage=calculateHitDamage(multiplier,hero.player.stats.attack,defense);
+    if (!camps.hit(mob,damage)) return false;
+    effects.burst(mob.x,mob.y,8,hero.direction,reducedEffects.matches?2:5,false);
+    return true;
+  }
+
+  function campTarget(mob) {
+    if (!camps.active(mob)) return;
+    return {key:mob.id,x:mob.x,y:mob.y,radius:12,
+      hit(multiplier,_axis,control) {
+        damageCamp(mob,multiplier);
+        if (control?.stun || control?.launch) camps.stagger(mob,Math.max(control.stun ?? 0,control.launch ?? 0));
+      },
+      bind:()=>camps.stagger(mob,1)
+    };
+  }
+
+  function monsterTargets(wolf) {
+    const targets=camps.mobs.filter(camps.active).map(campTarget);
+    if (wolf) targets.push(wolf);
+    return targets;
+  }
+
+  function hitCampWithSword(technique,axis) {
+    let hit=false;
+    for (const mob of camps.mobs) {
+      if (!camps.active(mob)) continue;
+      const dx=mob.x-hero.x, dy=mob.y-hero.y;
+      const forward=dx*axis.x+dy*axis.y;
+      const side=dx*axis.lx+dy*axis.ly;
+      if (forward>=-4 && forward<=technique.reach*directionReach(axis) && Math.abs(side)<=technique.lane+4) {
+        hit=damageCamp(mob,technique.damageMultiplier) || hit;
+      }
+    }
+    return hit;
+  }
+
+  function hitCampWithSpirit(attack,start,end) {
+    const previous=spiritCampPositions.get(attack) ?? new Map();
+    spiritCampPositions.set(attack,previous);
+    let hit=false;
+    const {effect,axis}=attack;
+    for (const mob of camps.mobs) {
+      if (!camps.active(mob)) continue;
+      const lastPosition=previous.get(mob.id) ?? mob;
+      previous.set(mob.id,{x:mob.x,y:mob.y});
+      if (!spiritSkillHits(attack,mob,lastPosition,start,end)) continue;
+      if (!damageCamp(mob,effect.damageMultiplier,mob.defense*(1-(effect.defensePierce ?? 0)))) continue;
+      combat.emitSpiritEffect({phase:'hit',type:effect.type,effect,x:mob.x,y:mob.y,target:mob,
+        recoil:effect.type==='area' ? undefined : axis});
+      hit=true;
+    }
+    return hit;
+  }
+
+  function hitByCamp(attack,mob) {
+    if (hero.hp<=0 || pvp.knockedOut() || (dash.active && !dash.swordLunge) || hero.jumpHeight>7) return;
+    const damage=calculateHitDamage(1,attack,hero.player.stats.defense);
+    const remaining=Math.min(hero.hp,combat.absorbMonsterDamage(damage));
+    if (!remaining) return;
+    hero.hp-=remaining;
+    combat.markCombat();
+    pvp.hurt(remaining,mob.name);
+    if (hero.hp>0) return;
+    defeatedByCamp=mob;
+    fight.index=-1;
+    fight.queued.length=0;
+    blur();
+    combat.resetJump();
+    combat.clearSpiritEffects();
+  }
+
+  function updateTargetHud() {
+    if (lockedCamp && (!camps.active(lockedCamp) || Math.hypot(lockedCamp.x-hero.x,lockedCamp.y-hero.y)>campLockRange+48)) {
+      lockedCamp=undefined;
+    }
+    if (pvp.lockingPlayer()) return;
+    const mob=defeatedByCamp ?? lockedCamp;
+    if (!mob) return enemy.updateEncounterHUD();
+    const message=defeatedByCamp ? `Bạn đã gục trước ${mob.name}` : mob.state==='windup'
+      ? 'Quái sắp đánh · Shift để lướt né' : '';
+    hud.showTarget({name:mob.name,hp:mob.hp,maxHp:mob.maxHp,locked:mob===lockedCamp,
+      focusName:hero.hp>0 && ['chase','windup','strike'].includes(mob.state) ? hero.player.name : '',
+      message,canRetry:Boolean(defeatedByCamp) && !pvp.online()});
+  }
+
   const swordsman=pvp.attach(combat,createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{
     project,
     drawShadow,
     drawSpirit:false,
     opacity:()=>{
-      if (enemy.encounter.outcome==='lost' || pvp.knockedOut()) return .52;
+      if (hero.hp<=0 || pvp.knockedOut()) return .52;
       return enemy.encounter.hurt>.20 && !reducedEffects.matches ? .72 : 1;
     }
   }));
-  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel,project,story.markers);
+  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,
+    renderPixel,project,story.markers,{...camps,locked:()=>lockedCamp});
   let last;
 
   function advance(dt) {
@@ -94,6 +200,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       combat.markCombat();
       pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
     }
+    camps.update(dt);
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
     story.update(dt);
   }
@@ -103,7 +210,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     last=now;
     advance(dt);
     pvp.update(now,dt);
-    enemy.updateEncounterHUD();
+    updateTargetHud();
     combat.updateHUD();
     if (!hero.meditating && !dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
     renderer.drawScene(dt,now/1000);
@@ -116,7 +223,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   function start() {
     updateLocation();
     combat.updateHUD();
-    enemy.updateEncounterHUD();
+    updateTargetHud();
     story.update(0);
     renderer.drawScene(0,0);
   }
@@ -196,19 +303,50 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     jump(){ if (combat.requestJump()) cancelRun(); },
     pointAt:(px,py)=>pvp.toWorld(px,py),
     pick(x,y){
-      if (pvp.lockAt(x,y)) { if (enemy.encounter.targeted) enemy.toggleTarget(); return true; }
+      if (pvp.lockAt(x,y)) {
+        lockedCamp=undefined;
+        if (enemy.encounter.targeted) enemy.toggleTarget();
+        return true;
+      }
       const {wolf}=enemy;
       if (wolf.hp>0 && Math.hypot(wolf.x-x,wolf.y-12-y)<34 && enemy.canTarget()) {
+        lockedCamp=undefined;
         pvp.unlockPlayer();
         if (!enemy.encounter.targeted) enemy.toggleTarget();
         return true;
       }
+      const mob=camps.closest(x,y+6,16);
+      if (mob && hero.hp>0 && Math.hypot(mob.x-hero.x,mob.y-hero.y)<=campLockRange) {
+        if (enemy.encounter.targeted) enemy.toggleTarget();
+        pvp.unlockPlayer();
+        lockedCamp=mob;
+        updateTargetHud();
+        return true;
+      }
       return false;
     },
-    target:()=>pvp.cycleTarget({
-      available:enemy.canTarget,
-      locked:()=>enemy.encounter.targeted,
-      lock:on=>{ if (on!==enemy.encounter.targeted) enemy.toggleTarget(); }
-    }),
-    retry(){ if (pvp.online() && hero.hp<=0) return false; cancelRun(); return enemy.retry(); }};   // online: gục thì về Tông Môn   // online: gục thì về Tông Môn
+    target(){
+      const westBank=hero.x<world.riverX(hero.y)-world.riverHalfWidth;
+      const mob=hero.hp>0 && !(westBank && enemy.canTarget()) ? camps.closest(hero.x,hero.y,campLockRange) : undefined;
+      pvp.cycleTarget({
+        available:()=>Boolean(mob) || enemy.canTarget(),
+        locked:()=>Boolean(lockedCamp) || enemy.encounter.targeted,
+        lock(on){
+          lockedCamp=on ? mob : undefined;
+          if (Boolean(on && !mob)!==enemy.encounter.targeted) enemy.toggleTarget();
+        }
+      });
+      updateTargetHud();
+    },
+    retry(){
+      if (pvp.online() && hero.hp<=0) return false;
+      cancelRun();
+      if (!defeatedByCamp) return enemy.retry();
+      const {maxHp,maxQi,maxStamina}=hero.player.stats;
+      const [x,y]=world.spawn;
+      Object.assign(hero,{x,y,hp:maxHp,qi:maxQi,stamina:maxStamina,stride:0});
+      lockedCamp=defeatedByCamp=undefined;
+      updateTargetHud();
+      return true;
+    }};
 }

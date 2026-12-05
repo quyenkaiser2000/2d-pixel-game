@@ -2,7 +2,7 @@ import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixe
 import {directions, directionReach} from '../characters/directions.js';
 import {spareEffect} from './pool.js';
 import {createSwordMotes} from './sword-motes.js';
-import {drawSwordWake} from './sword-environment.js';
+import {drawSwordWake} from './sword-wake.js';
 
 export function createSnowEffects(ctx, world, hero, reducedEffects) {
   const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;

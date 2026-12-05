@@ -38,7 +38,7 @@ test('Progress survives restarting the account service and belongs to the logged
   const health = {hp:43.75, deadUntil:0, hurtAt:Date.now(), lastCombatAt:Date.now()};
   await api.saveHealth(accountId, health);
   const spiritRoots = {awakened:true, rootIds:['kim']};
-  const chapter = {flags:['drill'], essence:17, work:['gate-errand/1', 'accepted/sword-drill/1']};
+  const chapter = {flags:['drill', 'camp/han-nha-thu/1'], essence:17, work:['gate-errand/1', 'accepted/sword-drill/1']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
     currency:{linhThach:25},
@@ -46,7 +46,7 @@ test('Progress survives restarting the account service and belongs to the logged
     spiritRoots,
     skills:{slots:[null, 'kim-phong-tram']},
     journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0, 0, 9]},
-      'chuong-1':{...chapter, flags:['drill', 'drill', 'unknown-flag'], work:[...chapter.work, 'unknown-work', 'gate-errand/1']}},
+      'chuong-1':{...chapter, flags:[...chapter.flags, 'drill', 'unknown-flag'], work:[...chapter.work, 'unknown-work', 'gate-errand/1']}},
     location:{map:'tong-mon',x:1700,y:2001},
     hp:100
   };

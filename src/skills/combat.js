@@ -477,8 +477,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       key:`post:${index}`, x:post.x, y:post.y, radius:13,
       hit:(_multiplier,axis) => strikeTrainingTarget(post, axis ?? directions[hero.direction], 0)
     }));
-    if (monster) posts.push(monster);
-    return posts;
+    return monster ? posts.concat(monster) : posts;
   }
 
   function practiceImpact(force) {

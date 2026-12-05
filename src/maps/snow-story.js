@@ -1,4 +1,4 @@
-import {chapterOneView, recordChapterOne} from '../quests/chapter-one.js';
+import {chapterCampProgress, chapterOneView, recordChapterCampDefeat, recordChapterOne} from '../quests/chapter-one.js';
 
 const interactionRadius = 29;
 const mainMarks = {
@@ -7,7 +7,7 @@ const mainMarks = {
   'snow-camp': {event:'camp', x:1207, y:374, label:'Kiểm tra trạm tuần tắt lửa', main:true}
 };
 const workMarks = [
-  {event:'snow-tracks', x:347, y:290, label:'Khảo sát dấu chân dưới băng'},
+  {event:'snow-tracks', x:702, y:189, label:'Khảo sát vệt chân ven hồ'},
   {event:'snow-lantern', x:446, y:348, label:'Kéo rương tiếp tế'},
   {event:'snow-supply', x:543, y:319, label:'Nhóm bếp giữ ấm'}
 ];
@@ -22,6 +22,14 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
   let speech = '', speechTime = 0;
   let marks = [], nearby, trackedWork;
 
+  function activeMark(mark) {
+    const camp = chapterCampProgress(player, mark.event);
+    const center = camp && !camp.ready && world.chapterCamps?.[camp.id];
+    if (!center) return mark;
+    const {x, y} = center;
+    return {...mark, x, y, label:`${camp.name} · ${camp.count}/${camp.target}`, requiresCombat:true};
+  }
+
   function record(event) {
     const {changed, message} = recordChapterOne(player, event);
     if (changed && trackedWork === event) trackedWork = undefined;
@@ -32,6 +40,12 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
     if (changed) hud.onChapterProgress?.();
   }
 
+  function defeatCampCreature(campId, spawnId) {
+    if (!recordChapterCampDefeat(player, campId, spawnId)) return false;
+    hud.onChapterProgress?.();
+    return true;
+  }
+
   function update(dt) {
     let view = chapterOneView(player);
     if (view.step === 'snow-wolf' && encounter.outcome === 'won') {
@@ -40,14 +54,15 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
     }
     speechTime = Math.max(0, speechTime - dt);
     const goal = mainMarks[view.step];
-    marks = workMarks.filter(({event}) => view.availableWork?.includes(event));
-    if (goal) marks.unshift(goal);
+    marks = workMarks.filter(({event}) => view.availableWork.includes(event)).map(activeMark);
+    if (goal) marks.unshift(activeMark(goal));
     const active = view.active || Boolean(goal);
     if (journey.hidden === active) journey.hidden = !active;
     nearby = undefined;
     let distance = interactionRadius;
     if (active && canInteract()) {
       for (const mark of marks) {
+        if (mark.requiresCombat) continue;
         const gap = Math.hypot(hero.x - mark.x, hero.y - mark.y);
         if (gap >= distance) continue;
         distance = gap;
@@ -81,9 +96,17 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
       workMarks.find(({event})=>event===id);
     if(mark) {
       if(id!==view.step) trackedWork=id;
-      return {x:mark.x,y:mark.y,radius:14};
+      const target=activeMark(mark);
+      return {x:target.x,y:target.y,radius:target.requiresCombat ? 22 : 14};
     }
   }
 
-  return {update, interact, chapterDestination, trackedChapterWork:() => trackedWork, markers:() => marks};
+  function chapterWorkProgress(id) {
+    if (id !== 'snow-tracks') return;
+    const {name, count, target, ready} = chapterCampProgress(player, id);
+    return ready ? `${count}/${target} · Khảo sát vệt chân ven hồ` : `Hạ ${name} · ${count}/${target}`;
+  }
+
+  return {update, interact, chapterDestination, chapterWorkProgress, defeatCampCreature,
+    trackedChapterWork:() => trackedWork, markers:() => marks};
 }

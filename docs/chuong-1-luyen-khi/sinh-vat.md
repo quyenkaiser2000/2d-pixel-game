@@ -40,6 +40,8 @@ Vật phẩm ở cột cuối là nguyên liệu dự kiến cho Chế tạo, R�
 
 | Mã | Tên | Sinh cảnh và cách nhận ra nguy hiểm | Vật liệu hoặc tương tác |
 | --- | --- | --- | --- |
+| `han-nha-thu` | Hàn Nha Thử | Chuột rừng lông sẫm ở bờ đông cầu. Hạ thân trước cú cắn gần. | Dọn bãi để kiểm tra mốc tuần. |
+| `suong-bi-tru` | Sương Bì Trư | Lợn rừng da pha sương quanh đường vào trạm gác. Khựng trước cú húc ngắn. | Dọn bãi để khảo sát dấu Mạc Tầm. |
 | `tuyet-lang` | Tuyết Lang | Bên kia cầu. Đi, chạy áp sát, cắn tầm gần và lấy đà vồ theo hướng đã báo. | Nanh Tuyết Lang, Da Tuyết Lang, Hàn tinh và Linh Thiết theo nguồn hiện có. |
 | `bach-vu-ho` | Bạch Vụ Hồ | Ẩn sau màn tuyết thưa. Bóng trên tuyết xác định đường chạy thật trước cú lao chéo. | Bạch Vụ Nhung. |
 | `bang-giap-hung` | Băng Giáp Hùng | Giữ lối vào hang sâu. Dồn sức ở hai vai rồi đập thành vùng tròn gần chân. | Mảnh Băng Giáp. |

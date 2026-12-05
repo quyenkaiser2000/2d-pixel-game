@@ -54,7 +54,7 @@ export const maps = new Map([
   }],
   ['rung-tuyet', {
     name: 'Rừng Tuyết',
-    load: () => import('./snow-session.js'),
+    load: () => import('./snow-session.js?v=chapter-camps'),
     assets: {
       wolf: new URL('../../assets/npcs/tuyet-lang/tuyet-lang.png', import.meta.url).href,
       wolfWalk: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-di-bo.png', import.meta.url).href,

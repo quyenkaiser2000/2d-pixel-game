@@ -5,7 +5,7 @@ import { respawnPoint } from './net/pvp-rules.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
 import { loadAtlases } from './engine/assets.js';
-import { createGame } from './engine/game.js';
+import { createGame } from './engine/game.js?v=practice-path';
 import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
@@ -80,6 +80,22 @@ let practicePath = 'sword';
 const practiceBooks = {talisman:talismanBook,body:bodyBook};
 let aimedSkill;
 let mousePoint;
+
+function supportsPracticePath(scene, path) {
+  if (path === 'sword') return true;
+  if (typeof scene.setPracticePath !== 'function' || typeof scene.clearPracticeSkills !== 'function' ||
+      typeof scene.setSkillAim !== 'function') return false;
+  return path === 'body'
+    ? typeof scene.castBody === 'function' && typeof scene.bodySeals === 'function'
+    : path === 'talisman' && typeof scene.castTalisman === 'function' && typeof scene.hasTalismanAnchor === 'function';
+}
+
+function showPracticePath(path) {
+  practicePath = path;
+  const shell = view.closest('.game-shell');
+  shell.toggleAttribute('data-talisman-mode', path === 'talisman');
+  shell.toggleAttribute('data-body-mode', path === 'body');
+}
 
 function showSkillHotbar(hero) {
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
@@ -207,13 +223,15 @@ const showFeature = bindFeatureDialog(featureDialog, {
   practicePath:() => practicePath,
   setPracticePath(path) {
     if (!game || pendingMap || !liveHero || (path==='body' && liveHero.player.appearance!=='male')) return;
+    if (!supportsPracticePath(game, path)) {
+      featureDialog.close();
+      showStatus('Tải lại trang để dùng bộ kỹ năng này.');
+      return;
+    }
     clearSkillAim();
-    game.clearPracticeSkills();
-    practicePath = path;
-    game.setPracticePath(path);
-    const shell = view.closest('.game-shell');
-    shell.toggleAttribute('data-talisman-mode', path==='talisman');
-    shell.toggleAttribute('data-body-mode', path==='body');
+    game.clearPracticeSkills?.();
+    game.setPracticePath?.(path);
+    showPracticePath(path);
     showSkillHotbar(liveHero);
     featureDialog.close();
   },
@@ -791,6 +809,29 @@ function setChapterRouteNotice(message) {
   field.hidden = !message;
 }
 
+function showMapLoadError(id, route, phase, error) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Thử lại';
+  button.addEventListener('click', async () => {
+    if (pendingMap) return;
+    if (route && hasChapterObjective(route.id, id)) {
+      const result = await goToChapterObjective(route);
+      if (typeof result === 'string' && !chapterRoute) setChapterRouteNotice(result);
+    } else if (await showMap(id)) {
+      rememberMapInUrl(id);
+    }
+  });
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.textContent = 'Tải lại trang';
+  reload.addEventListener('click', () => location.reload());
+  const details = document.createElement('small');
+  details.textContent = `${phase} · ${error?.message ?? String(error)}`;
+  loadError.replaceChildren(`Chưa thể tải ${maps.get(id).name}. `, button, reload, details);
+  loadError.hidden = false;
+}
+
 function clearChapterRoute(message = '') {
   chapterRoute = undefined;
   setChapterRouteNotice(message);
@@ -863,7 +904,7 @@ async function goToChapterObjective({id,map,title}) {
     return message;
   };
   if (route.loadingMap) {
-    if (!await showMap(map, route)) return fail('Chưa thể đến bản đồ của nhiệm vụ.');
+    if (!await showMap(map, route)) return fail(`Chưa thể đến ${maps.get(map).name}.`);
     if (chapterRoute !== route) return false;
     rememberMapInUrl(map);
     if (!hasChapterObjective(id, map)) return fail('Nhiệm vụ đã chuyển bước. Bấm mục tiêu mới để dẫn đường.');
@@ -920,6 +961,10 @@ async function showMap(id, route) {
   if (questDialogue.open) questDialogue.close();
   const token = ++request;
   const map = maps.get(id);
+  const loadModule = () => map.load().catch(error => {
+    if (token !== request) throw error;
+    return map.load();
+  });
   const files = {...swordsmanFiles, ...map.assets};
   const total = Object.keys(files).length + 1;
   let loaded = 0;
@@ -931,14 +976,16 @@ async function showMap(id, route) {
   view.setAttribute('aria-busy', 'true');
   if (!game) showStatus('Đang tải bản đồ…');
   const covered = mapTransition.start(map.name, Boolean(game));
+  let phase = 'Tải dữ liệu';
 
   try {
     const [module, atlases] = await Promise.all([
-      map.load().then(module => { markLoaded(); return module; }),
+      loadModule().then(module => { markLoaded(); return module; }),
       loadAtlases(files, markLoaded),
       covered
     ]);
     if (token !== request) return;
+    phase = 'Khởi tạo bản đồ';
     mapTransition.prepare();
     if (!document.hidden) {
       // Yield before synchronous world creation so the preparation stage can paint.
@@ -953,19 +1000,26 @@ async function showMap(id, route) {
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects, player)
       : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player);
+    const nextPath = supportsPracticePath(nextGame, practicePath) ? practicePath : 'sword';
     try {
       showTarget(null);
       if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
-      nextGame.setPracticePath(practicePath);
+      nextGame.setPracticePath?.(nextPath);
       nextGame.start();
+      phase = 'Vẽ bản đồ nhỏ';
       minimap.setWorld(nextGame.world);
       if (liveHero) minimap.draw(liveHero, false);
     } catch (error) {
       nextGame.dispose?.();
       throw error;
     }
+    phase = 'Vào bản đồ';
     game?.dispose?.();
     game = nextGame;
+    if (practicePath !== nextPath) {
+      showPracticePath(nextPath);
+      if (liveHero) showSkillHotbar(liveHero);
+    }
     activeMap = id;
     refreshQuestTracker();
     initialPosition = undefined;
@@ -992,12 +1046,11 @@ async function showMap(id, route) {
     if (token !== request) return;
     await covered;
     if (token !== request) return;
-    console.error(error);
+    console.error(`Không thể mở bản đồ ${id} · ${phase}`, error);
     if (game) setResolution(activeMap);
     mapHud.hidden = false;
     if (!activeMap) setText(minimapTitle, 'Bản đồ');
-    loadError.textContent = 'Chưa thể vào bản đồ. Mở Bản đồ để thử lại.';
-    loadError.hidden = false;
+    showMapLoadError(id, route, phase, error);
     if (!game) showStatus('Lỗi tải bản đồ');
     mapTransition.finish(false);
   } finally {

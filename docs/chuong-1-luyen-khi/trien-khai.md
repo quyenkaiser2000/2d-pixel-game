@@ -4,6 +4,14 @@
 
 Chặng Sơ kỳ trong game kết thúc khi Kỷ Tàng giao đầu mối *Lệnh bài dưới tuyết* ở tầng 4. Luồng này dùng hai bản đồ thật, nhật ký nhiệm vụ, ba lần vận công và hệ thống lưu tiến độ. Việc phụ đang có gồm luyện cọc, giúp các NPC trong Tông Môn và tuần tra Rừng Tuyết. Các hồi từ Trung kỳ trở đi có trong thiết kế và bản mô phỏng.
 
+| Nhiệm vụ trong bản chơi | Bãi quái thường | Mục tiêu |
+| --- | --- | --- |
+| Chính · Giữ mốc tuần | Hàn Nha Thử ở bờ đông cầu, gần đường tuần | Hạ 3 con rồi kiểm tra mốc tuần. |
+| Phụ · Dấu chân dưới băng | Tuyết Đinh Trùng quanh vết rạn ven hồ | Hạ 3 con rồi khảo sát vết rạn. |
+| Chính · Trạm tuần tắt lửa | Sương Bì Trư ở đường vào trạm gác | Hạ 3 con rồi kiểm tra dấu của Mạc Tầm. |
+
+Các bãi mở khi đã qua nhập môn và đạt Luyện Khí tầng 2. Mỗi bãi hiện dùng sprite tạm, đòn đánh gần có báo trước và quái hồi sinh tại điểm đứng sau 18 giây. Tiến độ nhiệm vụ tính theo từng vị trí quái trong bãi và lưu sau mỗi lần hạ hợp lệ. Linh khí nhận khi hoàn tất mục tiêu nhiệm vụ.
+
 ## Thứ tự triển khai
 
 | Mốc | Công việc và phụ thuộc | Tiêu chí hoàn thành |

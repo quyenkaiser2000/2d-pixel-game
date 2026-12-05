@@ -3,10 +3,11 @@ import {directions, directionReach} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawTarget} from '../npcs/training-target.js';
+import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
 
-export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project, storyMarks = () => []) {
+export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project, storyMarks = () => [], camps) {
   const {hero,feet}=character;
   const {fight,drawSpiritEffects,spiritTargetRecoil}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
@@ -408,6 +409,14 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
     if (wolf.x>=cx-43 && wolf.x<=cx+width+43 && wolf.y>=cy-10 && wolf.y<=cy+height+45) {
       activeLayers.push({y:wolf.y,draw:drawWolf});
+    }
+    const selected = camps?.locked();
+    const nearest = selected ?? camps?.closest(hero.x,hero.y,82);
+    for (const mob of camps?.mobs ?? []) {
+      if (mob.state==='respawn' || mob.x<cx-40 || mob.x>cx+width+40 || mob.y<cy-15 || mob.y>cy+height+40) continue;
+      activeLayers.push({y:mob.y,draw:()=>drawSnowCampCreature(ctx,mob,project,time,{
+        showLabel:mob===nearest, targeted:mob===selected
+      })});
     }
     for (const wave of windWaves) {
       if (!wave.shape || wave.age>=wave.shape.travel) continue;

@@ -648,15 +648,31 @@ function requiresIntroductionStart() {
     !player.journeys[defaultMap]?.guided && !player.journeys[defaultMap]?.shownStone;
 }
 
+const lessonDialogueActions = {
+  awakening:'Đã hiểu',
+  'learn-qi':'Học pháp quyết',
+  'lesson-receive-sword':'Nhận kiếm tập',
+  'lesson-smith-supplies':'Nhận nguyên liệu rèn'
+};
+
 function trainingTarget() {
   if (!player || !liveHero || pendingMap || playBlocked || liveHero.hp <= 0 ||
-      !loadError.hidden || !awakeningNotice.hidden || readingAwakening || advancingCultivation) return;
+      !loadError.hidden || !awakeningNotice.hidden || readingAwakening || advancingCultivation ||
+      game?.world.awakeningInProgress?.()) return;
   const chapter = chapterOneView(player);
   const lesson = chapter.tutorial;
   if (!lesson || lesson.step === 'intro') return;
   const {step,page,hint} = lesson;
   const find = visibleTrainingControl;
+  if (questDialogue.open) {
+    const confirm = find('[data-quest-dialogue-confirm]',questDialogue);
+    return confirm?.textContent === lessonDialogueActions[step] ? confirm : undefined;
+  }
   if (featureDialog.open) {
+    if (step === 'lesson-retreat-practice') {
+      const cultivation = featureDialog.querySelector('[data-hud-panel="cultivation"]:not([hidden])');
+      if (cultivation) return find(atCultivationSeat() ? '#open-cultivation-seat' : '#go-to-spirit-pool',cultivation);
+    }
     const panel = featureDialog.querySelector(`[data-hud-panel="${page}"]:not([hidden])`);
     if (!panel) return;
     if (step === 'lesson-channel-root') return find('[data-select-training-root]',panel) ??
@@ -669,10 +685,13 @@ function trainingTarget() {
         choice || find('[data-equipment-slot-all]',panel);
     }
     if (step === 'lesson-craft') {
+      const collect = find('[data-forge-collect]',panel);
+      if (collect) return collect;
       const recipe = find(`[data-forge-select="${trainingForgeRecipe}"]`,panel);
       if (recipe && recipe.getAttribute('aria-pressed') !== 'true') return recipe;
-      return find('[data-forge-collect], [data-equipment-recipe]',panel) ?? recipe;
+      return find('[data-forge-booster]:not(:checked)',panel) ?? find('[data-equipment-recipe]',panel) ?? recipe;
     }
+    return;
   }
   if (mapDialog.open) return step === 'lesson-map-yard' ? find('#training-yard-marker') : undefined;
   if (quietSeatDialog.open) return step === 'lesson-retreat-practice'
@@ -681,13 +700,43 @@ function trainingTarget() {
   if (isDialogOpen() || chapterRoute) return;
   if (hint && lesson.atYard && atCombatTrainingYard()) return find(hint);
   const interaction = document.querySelector('#interact-label').textContent;
-  if (step === 'awakening' && player.journeys[defaultMap]?.guided &&
-      ['Đá Thử Linh','Đệ tử dẫn đường'].includes(interaction)) return find('#interact');
-  if (step === 'lesson-retreat-practice' && activeMap === retreatMapId) return find('#interact');
+  if ((step === 'awakening' && player.journeys[defaultMap]?.shownStone && interaction === 'Đá Thử Linh') ||
+      interaction === lessonDialogueActions[step] ||
+      (step === 'lesson-retreat-entrance' && interaction === retreatEntrance.label) ||
+      (step === 'lesson-retreat-practice' && activeMap === retreatMapId)) return find('#interact');
+  if (activeMap === lesson.map) {
+    if (page === 'map') return find('#minimap-button');
+    if (page) return find(`#hud-shortcuts [data-hud-page="${page}"]`);
+  }
   return find('#journey-objective');
 }
 
-const updateTrainingPointer = createTrainingPointer(trainingTarget, requiresIntroductionStart);
+function allowTrainingInteraction(event, target) {
+  if (requiresIntroductionStart()) return false;
+  const lesson = chapterOneView(player).tutorial;
+  const dialog = target.closest('dialog');
+  if (event.type === 'keydown') {
+    if (event.code === 'Escape') return true;
+    if (dialog) return false;
+    if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) return true;
+    if (event.code === 'KeyE') return target.id === 'interact';
+    if (lesson?.step === 'lesson-sword') return ['KeyJ','Digit1'].includes(event.code);
+    if (lesson?.step === 'lesson-dash') return event.code.startsWith('Shift');
+    if (lesson?.step === 'lesson-jump') return event.code === 'Space';
+    return false;
+  }
+  if (!(event.target instanceof Element)) return false;
+  if (event.target.closest('label')?.contains(target)) return true;
+  if (event.target.closest('#journey-objective') && !dialog) return true;
+  if (event.target.closest('.hud-dialog-close, [data-quest-dialogue-close], .cultivation-close')) return true;
+  if (!dialog && player.cultivation.initiation.learned && event.target.closest('#open-cultivation-hud')) return true;
+  if (lesson?.step === 'lesson-craft' && event.target.closest('[data-forge-jump]')) return true;
+  if (lesson?.step === 'lesson-channel-root' && event.target.closest('[data-spirit-root-option][data-owned="true"]')) return true;
+  if (lesson?.step === 'lesson-retreat-practice' && event.target.closest('[data-practice-element], [data-practice-stone], #open-cultivation-hud')) return true;
+  return !dialog && (event.target === view || Boolean(event.target.closest('[data-key]')));
+}
+
+const updateTrainingPointer = createTrainingPointer(trainingTarget, allowTrainingInteraction);
 
 function atCombatTrainingYard() {
   return activeMap === 'tong-mon' && liveHero && liveHero.x >= 600 && liveHero.x <= 995 && liveHero.y >= 770 && liveHero.y <= 1035;
@@ -1089,7 +1138,7 @@ mainQuestButton.addEventListener('click', () => {
     player.journeys[defaultMap].guided = true;
     hud.onChapterProgress();
   }
-  routeFromQuestTracker(mainQuestButton, {id,map,title,openNpc:!starting});
+  routeFromQuestTracker(mainQuestButton, {id,map,title});
 });
 sideQuestButton.addEventListener('click', () => {
   if (sideQuest && !pendingMap) routeFromQuestTracker(sideQuestButton, sideQuest);
@@ -1259,17 +1308,17 @@ function refreshSideQuestDetail() {
 
 function checkChapterArrival() {
   if (!chapterRoute?.walking || pendingMap || !liveHero) return;
-  const {id,map,point,title,end,onArrival,openNpc} = chapterRoute;
+  const {id,map,point,title,end,onArrival} = chapterRoute;
   if (liveHero.destination === end && end) return;
   const reachedEnd = !end || (liveHero.x === end.x && liveHero.y === end.y);
   const arrived = activeMap === map && liveHero.hp > 0 && !liveHero.destination && reachedEnd &&
     Math.hypot(liveHero.x - point.x, liveHero.y - point.y) < point.radius;
   if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
-  if ((onArrival || (point.npcId && openNpc)) && (document.hidden || isDialogOpen())) return;
+  if ((onArrival || point.npcId) && (document.hidden || isDialogOpen())) return;
   clearChapterRoute(`Đã đến · ${title}`);
   if (id === 'lesson-map-yard') onTrainingAction(id);
   if (onArrival) onArrival();
-  else if (openNpc && point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-smith-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
+  else if (point.npcId && hasChapterObjective(id,map)) game.world.openChapterDialogue?.(id);
 }
 
 function hasChapterObjective(id, map) {
@@ -1279,7 +1328,7 @@ function hasChapterObjective(id, map) {
     current.work.some(job => job.id === id && job.map === map);
 }
 
-async function goToChapterObjective({id,map,title,followMap = false,openNpc = true}) {
+async function goToChapterObjective({id,map,title,followMap = false}) {
   if (!liveHero || pendingMap || !maps.has(map)) return 'Đang tải bản đồ. Hãy thử lại sau.';
   if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
   if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
@@ -1310,7 +1359,7 @@ async function goToChapterObjective({id,map,title,followMap = false,openNpc = tr
     return true;
   }
   clearSkillAim();
-  const route = {id,map,title,openNpc,fromJournal:featureDialog.open,
+  const route = {id,map,title,fromJournal:featureDialog.open,
     loadingMap:activeMap !== map || !chapterDestinationFor(game) || !loadError.hidden};
   chapterRoute = route;
   game?.cancelRun?.();

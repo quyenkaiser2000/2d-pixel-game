@@ -3,7 +3,7 @@ export function visibleTrainingControl(selector, scope = document) {
     !element.closest('[hidden]') && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
 }
 
-export function createTrainingPointer(getTarget, requiresStart) {
+export function createTrainingPointer(getTarget, allowInteraction) {
   const overlay = document.createElement('div');
   overlay.className = 'training-overlay';
   overlay.hidden = true;
@@ -30,7 +30,8 @@ export function createTrainingPointer(getTarget, requiresStart) {
       target?.classList.remove('training-highlight');
       target = next;
       target?.classList.add('training-highlight');
-      if (target && requiresStart()) target.focus({preventScroll:true});
+      if (target?.closest('dialog')) target.scrollIntoView({block:'nearest',inline:'nearest'});
+      target?.focus({preventScroll:true});
       const container = target?.closest('dialog') ?? document.body;
       if (overlay.parentElement !== container) {
         hideOverlay();
@@ -60,21 +61,17 @@ export function createTrainingPointer(getTarget, requiresStart) {
     event.stopImmediatePropagation();
   }
 
-  // Only the entry step restricts input. The later cues must leave movement and gameplay available.
-  function lockedTarget() {
-    if (requiresStart()) return getTarget();
-  }
-
   for (const type of ['pointerdown','click','contextmenu']) {
     window.addEventListener(type, event => {
-      const current = lockedTarget();
-      if (current && !current.contains(event.target)) block(event);
+      const current = getTarget();
+      if (current && !current.contains(event.target) && !allowInteraction(event,current)) block(event);
     }, true);
   }
   window.addEventListener('keydown', event => {
-    const current = lockedTarget();
+    const current = getTarget();
     if (!current || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (current.contains(event.target) && ['Enter','Space'].includes(event.code) && !event.repeat) return;
+    if (current.contains(event.target) && ['Enter','Space'].includes(event.code)) return;
+    if (allowInteraction(event,current)) return;
     if (event.code === 'Tab') current.focus();
     block(event);
   }, true);

@@ -503,6 +503,7 @@ export function createMap(ctx,atlases) {
 
   return {
     title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,slideAlong,terrainNoise,
+    awakeningInProgress:()=>journey?.awakeningAge() !== undefined,
     touchSpiritStone:(x,y)=>journey?.touchStone(x,y),
     chapterDestination:id=>journey?.chapterDestination?.(id),
     openChapterDialogue:id=>journey?.openChapterDialogue?.(id),

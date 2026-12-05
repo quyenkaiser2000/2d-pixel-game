@@ -718,11 +718,10 @@ function allowTrainingInteraction(event, target) {
   if (event.type === 'keydown') {
     if (event.code === 'Escape') return true;
     if (dialog) return false;
-    if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) return true;
     if (event.code === 'KeyE') return target.id === 'interact';
-    if (lesson?.step === 'lesson-sword') return ['KeyJ','Digit1'].includes(event.code);
-    if (lesson?.step === 'lesson-dash') return event.code.startsWith('Shift');
-    if (lesson?.step === 'lesson-jump') return event.code === 'Space';
+    if (lesson?.step === 'lesson-sword' && target.matches(lesson.hint)) return ['KeyJ','Digit1'].includes(event.code);
+    if (lesson?.step === 'lesson-dash' && target.id === 'dash') return event.code.startsWith('Shift');
+    if (lesson?.step === 'lesson-jump' && target.id === 'jump') return event.code === 'Space';
     return false;
   }
   if (!(event.target instanceof Element)) return false;
@@ -733,10 +732,19 @@ function allowTrainingInteraction(event, target) {
   if (lesson?.step === 'lesson-craft' && event.target.closest('[data-forge-jump]')) return true;
   if (lesson?.step === 'lesson-channel-root' && event.target.closest('[data-spirit-root-option][data-owned="true"]')) return true;
   if (lesson?.step === 'lesson-retreat-practice' && event.target.closest('[data-practice-element], [data-practice-stone], #open-cultivation-hud')) return true;
-  return !dialog && (event.target === view || Boolean(event.target.closest('[data-key]')));
+  return false;
 }
 
-const updateTrainingPointer = createTrainingPointer(trainingTarget, allowTrainingInteraction);
+const updateTrainingPointer = createTrainingPointer(trainingTarget, allowTrainingInteraction, () => {
+  input.clear();
+  game?.cancelRun?.();
+  game?.blur();
+});
+
+function followingRequiredTrainingRoute() {
+  if (!chapterRoute || !player) return false;
+  return chapterOneView(player).tutorial?.step === chapterRoute.id;
+}
 
 function atCombatTrainingYard() {
   return activeMap === 'tong-mon' && liveHero && liveHero.x >= 600 && liveHero.x <= 995 && liveHero.y >= 770 && liveHero.y <= 1035;
@@ -834,7 +842,7 @@ function resizeMap() {
 }
 
 const input = createInput(hud, {
-  isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen(),
+  isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
@@ -1181,6 +1189,7 @@ view.addEventListener('pointermove', event => {
 view.addEventListener('pointerleave', () => { mousePoint = undefined; });
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
+  if (followingRequiredTrainingRoute()) return;
   const pixels = canvasPixels(event);
   const point = pixels && game.pointAt(pixels.x, pixels.y);
   if (aimedSkill && event.button === 0) {
@@ -1315,6 +1324,7 @@ function checkChapterArrival() {
     Math.hypot(liveHero.x - point.x, liveHero.y - point.y) < point.radius;
   if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
   if ((onArrival || point.npcId) && (document.hidden || isDialogOpen())) return;
+  if (point.facing) liveHero.direction = point.facing;
   clearChapterRoute(`Đã đến · ${title}`);
   if (id === 'lesson-map-yard') onTrainingAction(id);
   if (onArrival) onArrival();

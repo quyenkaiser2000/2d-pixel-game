@@ -3,7 +3,7 @@ export function visibleTrainingControl(selector, scope = document) {
     !element.closest('[hidden]') && element.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
 }
 
-export function createTrainingPointer(getTarget, allowInteraction) {
+export function createTrainingPointer(getTarget, allowInteraction, onLock) {
   const overlay = document.createElement('div');
   overlay.className = 'training-overlay';
   overlay.hidden = true;
@@ -29,6 +29,7 @@ export function createTrainingPointer(getTarget, allowInteraction) {
     if (next !== target) {
       target?.classList.remove('training-highlight');
       target = next;
+      if (target) onLock();
       target?.classList.add('training-highlight');
       if (target?.closest('dialog')) target.scrollIntoView({block:'nearest',inline:'nearest'});
       target?.focus({preventScroll:true});

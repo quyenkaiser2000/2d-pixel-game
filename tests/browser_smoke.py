@@ -193,6 +193,19 @@ def tong_mon_awakening(browser, url):
         escort_confirm.click()
         tracker.click()
         expect(page.locator('#interact-label')).to_have_text('Đá Thử Linh', timeout=25000)
+        expect(page.locator('#interact')).to_have_class(re.compile(r'training-highlight'))
+        page.evaluate("""() => {
+            window.trainingMovementKeys = [];
+            window.addEventListener('keydown', event => window.trainingMovementKeys.push(event.code));
+        }""")
+        page.keyboard.press('KeyD')
+        page.keyboard.press('ArrowUp')
+        assert page.evaluate('trainingMovementKeys') == []
+        for selector, button in (('#world', 2), ('[data-key="ArrowRight"]', 0)):
+            assert page.locator(selector).evaluate("""(element, button) =>
+                !element.dispatchEvent(new PointerEvent('pointerdown', {
+                  bubbles: true, cancelable: true, button, pointerType: button === 2 ? 'mouse' : 'touch'
+                }))""", button)
         page.locator('#minimap-button').evaluate('button => button.click()')
         expect(page.locator('#map-dialog')).to_be_hidden()
         page.keyboard.press('KeyE')

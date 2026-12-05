@@ -1,5 +1,6 @@
 import { addCraftMaterials } from '../../characters/equipment-crafting.js';
 import { bagFreeSlots } from '../../characters/equipment.js';
+import {directionFromVector} from '../../characters/directions.js';
 import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
 import {acceptChapterWork, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
@@ -495,6 +496,10 @@ export function createJourney(state,hero,hud,training,runes) {
       if(id==='awakening') return state.shownStone ? spiritStone : guides[0];
       if(id==='learn-qi') return guides.find(npc=>npc.id==='instructor');
       if(id==='lesson-map-yard') return {x:690,y:909,radius:25};
+      if(id==='lesson-sword') {
+        const [post]=training;
+        return {x:post.x,y:post.y+60,radius:4,facing:directionFromVector(0,-1)};
+      }
       if(lessonSupplies[id]) return guides.find(npc=>npc.id===lessonSupplies[id].guide);
       if(id==='sect-stability') return seal;
       if(current.atYard) return {x:690,y:909,radius:25};
@@ -516,6 +521,7 @@ export function createJourney(state,hero,hud,training,runes) {
     trackedWork=current?.work.some(job=>job.id===id) ? id : undefined;
     if(guideIdentity[point.id]) return {x:point.x,y:point.y,radius:16,npcId:point.id};
     if(point.type==='target' || point.type==='rune') return {x:point.x,y:point.y+20,radius:8};
+    if(point.facing) return point;
     return {x:point.x,y:point.y,radius:point.radius ?? 16};
   }
 

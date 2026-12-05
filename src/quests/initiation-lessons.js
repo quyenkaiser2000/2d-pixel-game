@@ -13,7 +13,7 @@ export const initiationLessons = Object.freeze([
   channelRootLesson, mapYardLesson,
   lesson('lesson-receive-sword', 'Nhận kiếm tập', 'Gặp Kiếm sư Hứa An tại Sân Kiếm và bấm Nhận kiếm tập.'),
   lesson('lesson-equip', 'Trang bị kiếm tập', 'Chọn kiếm tập trong Túi đồ rồi bấm Mặc để cầm kiếm.', 'equipment'),
-  lesson('lesson-sword', 'Ba thức liên hoàn', 'Đến sân của Hứa An. Đứng trước cọc và nối ba nhát Kiếm Khí bằng phím 1 hoặc J. Nhát cuối phải chạm cọc.', null, '[data-cast-slot="1"]', true),
+  lesson('lesson-sword', 'Ba thức liên hoàn', 'Bấm nhiệm vụ để vào vị trí trước cọc. Nhấn nhanh 1 hoặc J ba lần để nối Kiếm Khí. Nhát cuối phải chạm cọc.', null, '[data-cast-slot="1"]', true),
   lesson('lesson-dash', 'Lướt qua sân gỗ', 'Dùng Shift lướt ngang sân. Lướt giúp thoát khỏi đường đánh của quái.', null, '#dash', true),
   lesson('lesson-jump', 'Vượt bậc đá', 'Bấm nút Nhảy hoặc nhấn Space để thực hiện một cú nhảy.', null, '#jump', true)
 ]);

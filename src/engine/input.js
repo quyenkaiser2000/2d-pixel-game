@@ -70,6 +70,7 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
   for (const button of pad) {
     const key = button.dataset.key;
     button.addEventListener('pointerdown', event => {
+      if (actions.isBlocked?.()) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
       touches.set(event.pointerId, key);

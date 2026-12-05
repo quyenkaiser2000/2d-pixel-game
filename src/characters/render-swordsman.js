@@ -12,6 +12,7 @@ import { createSwordsmanPoses, swordsmanScale } from './swordsman-poses.js';
 import { createMeditationArt } from './swordsman-meditation-art.js';
 import { createHeroineArt, drawMoonSkinGround, drawMoonSkinPetals } from './heroine-art.js';
 import { techniques } from '../skills/sword-combo.js';
+import { phaPhongKiemEffect } from '../skills/pha-phong-kiem.js';
 
 const diagonalSockets={
   up:[[-24,-36],[23,-40],[20,-40]],
@@ -207,13 +208,40 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
 
+  function drawSwordLungeArrow(axis, progress) {
+    const reduced=reducedEffects.matches;
+    const flare=1-progress;
+    const length=(reduced ? 22 : 31)+flare*8;
+    const spread=(reduced ? 5 : 8)+flare*5;
+    ctx.save();
+    ctx.translate(0,-16);
+    ctx.transform(axis.x,axis.y,-axis.y,axis.x,0,0);
+    ctx.globalAlpha*=.9-.35*progress;
+    polygon(ctx,'#8fe9df',[[-length,-spread],[0,0],[-length,spread],[-length*.55,spread*.28],[-length*.18,0],[-length*.55,-spread*.28]]);
+    polygon(ctx,'#eafff5',[[-length*.72,-spread*.48],[2,0],[-length*.72,spread*.48],[-length*.3,0]]);
+    pixel(ctx,0,0,4,2,'#ffffff');
+    ctx.restore();
+  }
+
   function drawSwordsman(now, walkLift) {
     const costume=costumeActive();
-    const {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
+    const {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
     const weapon=equippedSwordVisual();
     const auraTime=weapon?now:undefined;
     const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
-    if (dash.active) {
+    if (dash.active && dash.swordLunge) {
+      const axis=dash.swordAim ?? directions[dash.direction];
+      const loading=dash.age<phaPhongKiemEffect.windup;
+      const progress=loading ? dash.age/phaPhongKiemEffect.windup :
+        (dash.age-phaPhongKiemEffect.windup)/(phaPhongKiemEffect.duration-phaPhongKiemEffect.windup);
+      const tip=drawSwordLungePose(dash.direction,loading,weapon,axis);
+      if (!loading) drawSwordLungeArrow(axis,Math.max(0,Math.min(1,progress)));
+      ctx.save();
+      ctx.translate(tip[0],tip[1]);
+      ctx.globalAlpha*=loading ? .55 : .9;
+      pixel(ctx,-1,0,4,2,'#f5ffff');
+      ctx.restore();
+    } else if (dash.active) {
       const progress=dash.age/dashDuration;
       if (hero.airDashing) drawAirDashWind(dash.direction,progress);
       drawDashPose(dash.direction,progress,weapon,auraTime);

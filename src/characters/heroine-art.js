@@ -1,5 +1,6 @@
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
+import {directions} from './directions.js';
 
 const frameWidth=96;
 const frameHeight=112;
@@ -14,6 +15,14 @@ const attackRows={2:0,3:3,1:6,4:9,'-2':12,'-3':9,'-1':6,'-4':3};
 const attackWidth=216, attackHeight=192;
 const attackScale=1/3;
 const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
+// Blade tips of the Xuyên Tuyết thrust, measured from the feet anchor.
+const swordLungeTips={
+  1:[[13,-17],[30,-20]],
+  2:[[0,0],[1,3]],
+  3:[[13,-16],[25,-12]],
+  4:[[16,-28],[27,-41]],
+  '-2':[[5,-35],[6,-48]]
+};
 // Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
@@ -45,6 +54,19 @@ export function createHeroineArt(ctx, atlases, player) {
     ctx.restore();
   }
 
+  function drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
+    const sheet=activeArt().attack;
+    const attackOffsetScale=swordsmanScale*(isMale() ? 1 : .94);
+    const row=attackRows[direction]+combo;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    if (direction<0 && direction!==-2) ctx.scale(-1,1);
+    ctx.drawImage(sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
+      offsetX*attackOffsetScale-attackAnchorX,offsetY*attackOffsetScale-attackAnchorY,
+      attackWidth*attackScale,attackHeight*attackScale);
+    ctx.restore();
+  }
+
   return {
     hasMoonSkin,
     drawWalkingHero(direction,stride) {
@@ -67,6 +89,19 @@ export function createHeroineArt(ctx, atlases, player) {
     drawDashPose(direction,progress) {
       draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
     },
+    drawSwordLungePose(direction,loading) {
+      const axis=directions[direction];
+      const phase=loading ? 1 : 2;
+      const key=direction===-2 ? direction : Math.abs(direction);
+      const [tipX,tipY]=swordLungeTips[key][phase-1];
+      const lean=loading ? .06 : .16;
+      const shear=-axis.x*lean, stretch=1-axis.y*lean*.5;
+      ctx.save();
+      ctx.transform(1,0,shear,stretch,0,0);
+      drawAttackPose(direction,2,phase);
+      ctx.restore();
+      return [(axis.x<0 ? -tipX : tipX)+tipY*shear,tipY*stretch];
+    },
     drawDashRecovery(direction) {
       draw(direction,7);
     },
@@ -74,18 +109,7 @@ export function createHeroineArt(ctx, atlases, player) {
       if (progress===undefined) draw(direction,landing>.05 ? 11 : 7);
       else draw(direction,progress<.12 ? 8 : progress<.58 ? 9 : 10);
     },
-    drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
-      const sheet=activeArt().attack;
-      const attackOffsetScale=swordsmanScale*(isMale() ? 1 : .94);
-      const row=attackRows[direction]+combo;
-      ctx.save();
-      ctx.imageSmoothingEnabled=false;
-      if (direction<0 && direction!==-2) ctx.scale(-1,1);
-      ctx.drawImage(sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
-        offsetX*attackOffsetScale-attackAnchorX,offsetY*attackOffsetScale-attackAnchorY,
-        attackWidth*attackScale,attackHeight*attackScale);
-      ctx.restore();
-    },
+    drawAttackPose,
     drawMeditation(direction,frame=0) {
       draw(direction,meditationFrames[frame]);
     }

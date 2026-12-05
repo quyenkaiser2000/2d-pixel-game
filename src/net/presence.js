@@ -1,5 +1,7 @@
 import { safeMaps } from './pvp-rules.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
+import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
+import {swordDomainCasterPose} from '../skills/sword-domain.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
@@ -75,6 +77,11 @@ function connect() {
       return;
     }
     if (data.t === 'grd') {
+      const remote = data.broke && remotes.get(data.a);
+      if (remote) {
+        delete remote.state.gd;
+        delete remote.state.gr;
+      }
       for (const listener of guardListeners) listener(data);
       return;
     }
@@ -184,7 +191,8 @@ export const presence = {
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:Math.round(hero.x), y:Math.round(hero.y), d:hero.direction, st:Math.round(hero.stride),
       f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
-      da:dash.active ? [dash.direction, +dash.age.toFixed(3)] : 0,
+      da:dash.active && !dash.swordLunge ? [dash.direction, +dash.age.toFixed(3)] : 0,
+      sl:dash.active && dash.swordLunge ? true : undefined,
       j:hero.jumpProgress === undefined ? undefined
         : [+hero.jumpHeight.toFixed(2), +hero.jumpProgress.toFixed(3), Boolean(hero.airDashing)],
       jl:hero.jumpLanding > 0 ? +hero.jumpLanding.toFixed(3) : undefined,
@@ -193,6 +201,9 @@ export const presence = {
   },
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
+  },
+  sendSwordLunge(direction, axis) {
+    if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y}));
   },
   sendMoonSword() {
     if (meMap === mapId && me && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'moon-sword',m:mapId}));
@@ -218,7 +229,7 @@ export const presence = {
   sendSwordDomain(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++swordDomainCast;
-    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.point.x), y:Math.round(cast.point.y)}));
+    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y)}));
     return c;
   },
   // Thiên Kiếm Trảm: hướng chém gửi dạng số nguyên (×1000); máy chủ lấy vị trí của nó làm gốc.
@@ -291,7 +302,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     if (actor) return actor;
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
-      dashDuration, afterimages:[], dashGhosts:[]};
+      dashDuration, afterimages:[], dashGhosts:[], spiritCasterPose:() => actor.domainPose};
     actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions), lastX:0, lastY:0};
     cache.set(id, actor);
     return actor;
@@ -316,28 +327,39 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
+      actor.domainPose = !hero.ko && !state.sn && state.sd
+        ? swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : undefined;
+      if (actor.domainPose) hero.stride = 0;
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.realm = state.r; hero.power = state.cp;
       combat.fight.index = state.f ? state.f[0] : -1;
       if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
       const wasDashing = combat.dash.active;
-      const dashAge = state.da?.[1];
+      const dashState = state.sl || state.da;
+      const dashAge = dashState?.[1];
+      const swordLunge = Boolean(state.sl);
+      const duration = swordLunge ? phaPhongKiemEffect.duration : dashDuration;
       // The server can send the same sample twice. Keep an expired dash from starting again.
-      const elapsed = dashAge === undefined ? dashDuration : Math.max(
-        dashAge + late, dashAge === actor.dashSampleAge ? combat.dash.age : 0);
+      const elapsed = dashAge === undefined ? duration : Math.max(
+        dashAge + late, dashAge === actor.dashSampleAge && swordLunge === combat.dash.swordLunge ? combat.dash.age : 0);
       actor.dashSampleAge = dashAge;
-      combat.dash.active = !hero.ko && combat.fight.index < 0 && elapsed < dashDuration;
-      if (state.da) {
-        combat.dash.direction = state.da[0];
-        combat.dash.age = Math.min(dashDuration, elapsed);
+      combat.dash.active = !hero.ko && combat.fight.index < 0 && elapsed < duration;
+      combat.dash.swordLunge = swordLunge;
+      combat.dash.duration = duration;
+      const xAim = state.sl?.[2], yAim = state.sl?.[3];
+      combat.dash.swordAim = combat.dash.active && Number.isFinite(xAim) && Number.isFinite(yAim)
+        ? {x:xAim,y:yAim} : undefined;
+      if (dashState) {
+        combat.dash.direction = dashState[0];
+        combat.dash.age = Math.min(duration, elapsed);
       }
       const jump = !hero.ko && state.j;
       const startingJump = jump && hero.jumpProgress === undefined;
       const height = hero.jumpHeight ?? 0;
       hero.jumpHeight = jump ? height + (jump[0] - height) * Math.min(1, dt * 24) : 0;
       hero.jumpProgress = jump ? jump[1] : undefined;
-      hero.airDashing = Boolean(jump && jump[2] && combat.dash.active);
+      hero.airDashing = Boolean(jump && jump[2] && combat.dash.active && !swordLunge);
       hero.jumpLanding = hero.ko ? 0 : Math.max(0, (state.jl ?? 0) - late);
       if (hero.ko || teleported || startingJump || combat.fight.index >= 0 || combat.dash.active) hero.dashRecovery = 0;
       else if (wasDashing) hero.dashRecovery = 1;

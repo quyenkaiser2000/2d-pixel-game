@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
-import {createGuardState, guardAgainst, raiseGuard} from '../src/skills/sword-guard.js';
+import {createGuardState, guardAgainst, raiseGuard, swordGuardEffect} from '../src/skills/sword-guard.js';
 import {flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {swordDomainTiming} from '../src/skills/sword-domain.js';
 
@@ -61,6 +61,7 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   await attacker.next(event => event.t === 'grd' && event.on);
   const flagged = await attacker.next(event => event.t === 'w' && event.p[0]?.gd === 1);
   assert.equal(flagged.p[0].gd, 1);
+  assert.ok(flagged.p[0].gr > 0 && flagged.p[0].gr <= swordGuardEffect.duration * 1000);
 
   // Chém thường không làm vỡ hộ thể.
   attacker.send({t:'s', m:map, x:500, y:500, d:1, st:0, f:[0, 1, .15]});
@@ -76,6 +77,10 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   attacker.send({t:'fsh', c:1, b:0, v:defenderId});
   const broke = await attacker.next(event => event.t === 'grd' && event.broke);
   assert.equal(broke.a, defenderId);
+  attacker.inbox.length = 0;
+  const dispelled = await attacker.next(event => event.t === 'w' && event.p[0]?.id === defenderId);
+  assert.equal(dispelled.p[0].gd, undefined);
+  assert.equal(dispelled.p[0].gr, undefined);
   offset = 3000 + flyingSwordTiming.impact(1) * 1000 + 20;
   attacker.send({t:'fsh', c:1, b:1, v:defenderId});
   offset = 3000 + flyingSwordTiming.explosion * 1000 + 20;
@@ -84,11 +89,12 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   assert.equal(defender.inbox.some(event => event.t === 'hit'), false);
 
   // Hộ thể đã vỡ: chiêu khác (Kiếm Vực) trúng và choáng như thường.
-  attacker.send({t:'sdc', m:map, c:1, x:560, y:500});
+  attacker.send({t:'sdc', m:map, c:1});
+  await defender.next(event => event.t === 'sdc' && event.c === 1);
   const start = offset;
   offset = start + swordDomainTiming.firstPulse * 1000 + 30;
   const status = await defender.next(event => event.t === 'status');
-  assert.equal(status.stun, 3000);
+  assert.equal(status.stun, 2000);
 
   // Hộ thể mới (sau hồi chiêu) chặn trọn Kiếm Vực: không trừ máu, không choáng, không chậm.
   offset = start + swordDomainTiming.explosion * 1000 + 30;   // để Kiếm Vực trước nổ xong
@@ -98,7 +104,8 @@ test('Máy chủ: hộ thể chặn cả 20 thanh Ngự Kiếm và vụ nổ, kh
   defender.inbox.length = 0;
   defender.send({t:'grc', m:map});
   await attacker.next(event => event.t === 'grd' && event.on);
-  attacker.send({t:'sdc', m:map, c:2, x:560, y:500});
+  attacker.send({t:'sdc', m:map, c:2});
+  await defender.next(event => event.t === 'sdc' && event.c === 2);
   const second = offset;
   offset = second + swordDomainTiming.firstPulse * 1000 + 30;
   await attacker.next(event => event.t === 'grd' && event.broke);

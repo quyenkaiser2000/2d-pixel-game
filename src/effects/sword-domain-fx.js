@@ -1,245 +1,349 @@
-/* Hiệu ứng Kiếm Vực. Vẽ bằng bộ vẽ pixel và hệ hạt viết lại theo pixelfx (MIT, xem pixel-fx/painter.js,
-   pixel-fx/sim.js, pixel-fx/melee.js); các nhát chém dùng công thức vệt lưỡi liềm của pixelfx (phỏng theo Sprite Fusion),
-   cú cắm đất và vụ nổ dùng pixel-fx/ground-impact.js (theo "Ground slam").
-
-   Nhịp: kiếm vút lên trên đầu rồi cong chúi xuống cắm đất (vòng báo đỏ trên đất) -> đất nứt, kiếm trận bát quái lan ra
-   trên nền tối (vành phù văn đỏ vàng, 8 thanh kiếm nằm hướng vào tâm, tia sáng bốc lên từ vành) -> kiếm khí chém loạn
-   khắp vùng 3 giây (vệt lưỡi liềm trắng nguội sang ngọc, có nhát chéo chữ X, tóe lửa ở cuối nhát) -> ánh sáng dồn về
-   thanh kiếm ở tâm, kiếm nổ tung, sóng xung kích, mảnh kiếm và đá văng. */
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, seg} from './pixel-fx/painter.js';
-import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
-import {slash, slashEnd, swing} from './pixel-fx/melee.js';
-import {GroundImpact} from './pixel-fx/ground-impact.js';
-import {GOLD, JADE, WARN, spriteSword as sword} from './pixel-fx/sword-art.js';
+import {Painter, TAU, WHITE, createCompositor, createFrame, ease, hex, mix, seg, smooth} from './pixel-fx/painter.js';
+import {sparkle} from './pixel-fx/sim.js';
+import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
+import {drawSwordDomainBlade} from './sword-domain-blade.js';
+import {createSwordDomainRain, drawSwordDomainRain} from './sword-domain-rain.js';
 import {swordDomainEffect, swordDomainFlight, swordDomainTiming} from '../skills/sword-domain.js';
 
-// Thang đỏ vàng tối -> sáng (theo bảng màu "Crit hit" của pixelfx) cho kiếm trận và kiếm khí.
-const RED = fit(['#2a0510', '#5c0a1c', '#a3142a', '#e0302c', '#ff7a2a', '#ffc23d', '#fff09a', '#ffffff'], 8);
-const BASE = RED[0];
-const sq = .45, maxSide = 640;
+const stunShade = hex('#2a0510');
+const phaseBands = [
+  {radius:.51,count:3,span:1.17,speed:1.16,height:3},
+  {radius:.88,count:4,span:1.04,speed:-.93,height:7}
+];
 
-// ---------- trạng thái mỗi lần thi triển
+function polar(project, point, radius, angle, z=0) {
+  return project(point.x+Math.cos(angle)*radius,point.y+Math.sin(angle)*radius,z);
+}
 
-function createState(cast) {
-  const R = new Rng(cast.id * 6151 + 29), {landed, firstPulse, explosion} = swordDomainTiming, {radius, pulse} = swordDomainEffect;
-  // Kiếm khí: mỗi nửa nhịp vài nhát lưỡi liềm ở chỗ ngẫu nhiên trong vùng, đôi khi thành cặp chéo chữ X.
-  const slashes = [];
-  for (let born = firstPulse - .05; born < explosion - .05; born += pulse / 2) {
-    for (let j = 0; j < 4; j++) {
-      const a = R.range(0, TAU), d = radius * .8 * Math.sqrt(R.next()), r = R.range(13, 24);
-      const base = {cx:Math.cos(a) * d, cy:Math.sin(a) * d * sq - R.range(6, 18), R:r, sy:R.range(.45, 1), rot:R.range(-.7, .7),
-        a0:R.range(0, TAU), dir:R.sign(), span:R.range(2.2, 3.3), W:R.range(5, 9), t0:born + R.range(0, .12),
-        sweep:.07, hold:.04, trail:.16, ramp:JADE, hot:R.chance(.35) ? 1 : 0, lens:R.chance(.5)};
-      slashes.push(swing(base));
-      if (R.chance(.3)) slashes.push(swing({...base, rot:base.rot + Math.PI / 2, dir:-base.dir, t0:base.t0 + .05, hot:0}));
+function lineVisible(p, a, b, pad) {
+  return Math.max(a[0],b[0])+pad>=p.ox && Math.min(a[0],b[0])-pad<p.ox+p.w &&
+    Math.max(a[1],b[1])+pad>=p.oy && Math.min(a[1],b[1])-pad<p.oy+p.h;
+}
+
+// Both the warning and the live boundary follow the hit check's world circle.
+function contour(p, project, point, radius, width, colors, opacity, reduced, glow=0) {
+  if (opacity<=0 || radius<1) return;
+  const steps = reduced ? 84 : 128;
+  const [rim,mid,core] = colors;
+  let a = polar(project,point,radius,0);
+  for (let index=1;index<=steps;index++) {
+    const b = polar(project,point,radius,index*TAU/steps);
+    if (lineVisible(p,a,b,width)) p.beam(...a,...b,width,(u,v)=>v<.34 ? core : v<.60 ? mid : rim,opacity);
+    if (glow>0 && lineVisible(p,a,b,5.5)) p.glowLine(...a,...b,5.5,mid,glow);
+    a = b;
+  }
+}
+
+function drawBoundary(p, project, point, t, reduced) {
+  const {release,firstPulse,explosion} = swordDomainTiming;
+  const {radius,pulse} = swordDomainEffect;
+  const formed = smooth(release,firstPulse,t);
+  const fade = 1-smooth(explosion+.06,explosion+.39,t);
+  if (fade<=0) return;
+  const beat = t>=firstPulse && t<explosion ? 1-smooth(0,.17,(t-firstPulse)%pulse) : 0;
+  const final = t<explosion ? 0 : 1-smooth(explosion,explosion+.22,t);
+  const settled = smooth(firstPulse+.04,firstPulse+.36,t)*(1-smooth(explosion-.18,explosion,t));
+  const core = mix(beat>.45 || final>.3 ? WHITE : JADE[6],JADE[5],settled*.54);
+  const colors = [mix(WARN[1],JADE[2],formed),mix(WARN[3],JADE[5],formed),
+    mix(WARN[4],core,formed)];
+  contour(p,project,point,radius,2.6+.7*formed-.36*settled,colors,(.91-.06*settled)*fade,reduced,
+    reduced ? 0 : formed*fade*((.10+.14*beat)*(1-.37*settled)+.28*final));
+
+  const ticks = reduced ? 12 : 24;
+  for (let index=0;index<ticks;index++) {
+    const angle = index*TAU/ticks;
+    const long = index%(ticks/4)===0;
+    const [ax,ay] = polar(project,point,radius-1,angle);
+    const [bx,by] = polar(project,point,radius-(long ? 9 : 5),angle);
+    p.line(ax,ay,bx,by,formed<.5 ? WARN[3] : long ? GOLD[5] : JADE[5],
+      fade*(long ? .87 : .52));
+    if (long && formed>.5) {
+      const [gx,gy] = polar(project,point,radius-13,angle);
+      p.dot(gx,gy,GOLD[5],fade*(.55+.25*beat));
     }
   }
-  for (const s of slashes) { const e = slashEnd(s); s.ex = e.x; s.ey = e.y; s.sparked = false; }
-  return {
-    t:0, R, slashes,
-    ps:new Particles({rng:R, ground:() => Infinity, sparks:[WHITE, JADE[6], JADE[5], JADE[4]]}),
-    land:new GroundImpact({seed:R.int(1, 1e9), at:landed, x:0, y:0, size:.45, hot:GOLD, pillars:1}),
-    blast:new GroundImpact({seed:R.int(1, 1e9), at:explosion, x:0, y:0, size:1.2, hot:GOLD, pillars:6, shards:{colors:[JADE[5], JADE[6], JADE[4]], count:16}})
-  };
 }
 
-function step(cast, state, dt, reduced) {
-  state.t += dt;
-  const t = state.t, R = state.R, {landed, explosion} = swordDomainTiming, radius = swordDomainEffect.radius;
-  const open = t > landed && t < explosion;
-  // tia sáng bốc lên từ vành kiếm trận
-  if (open && R.chance(reduced ? .25 : .7)) {
-    const a = R.range(0, TAU), r = radius * R.range(.86, 1);
-    state.ps.spawn(P.STREAK, Math.cos(a) * r, Math.sin(a) * r * sq, 0, -R.range(25, 60), R.range(.25, .45), R.chance(.6) ? RED[5] : GOLD[5]);
-  }
-  // sắp nổ: ánh sáng dồn về thanh kiếm ở tâm
-  if (t > explosion - .55 && t < explosion && R.chance(reduced ? .4 : .9)) {
-    const a = R.range(0, TAU), D = R.range(radius * .5, radius), T = R.range(.16, .24), v = (D * 3) / (Math.exp(3 * T) - 1);
-    state.ps.spawn(P.STREAK, Math.cos(a) * D, Math.sin(a) * D * sq - 14, -Math.cos(a) * v, -Math.sin(a) * v * sq, T, R.chance(.5) ? WHITE : RED[5]);
-  }
-  // cuối mỗi nhát chém tóe lửa
-  for (const s of state.slashes) if (!s.sparked && t >= s.t0 + s.sweep) {
-    s.sparked = true;
-    if (reduced && R.chance(.5)) continue;
-    for (let i = 0; i < 4; i++) {
-      const a = R.range(0, TAU), sp = R.range(60, 160);
-      state.ps.spawn(P.MOTE, s.ex, s.ey, Math.cos(a) * sp, Math.sin(a) * sp, R.range(.15, .3), R.pick([JADE[6], JADE[5], WHITE]), .6);
+function etchedLine(p, a, b, color, opacity) {
+  if (!lineVisible(p,a,b,2)) return;
+  p.line(a[0],a[1]+1,b[0],b[1]+1,JADE[1],opacity*.74);
+  p.line(...a,...b,color,opacity);
+}
+
+function drawSeal(p, project, point, radius, index, opacity) {
+  const angle = index*TAU/8;
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const place = (along,side) => project(point.x+(radius+along)*dx-side*dy,point.y+(radius+along)*dy+side*dx);
+  const line = (a,b,color,alpha) => etchedLine(p,place(...a),place(...b),color,alpha*opacity);
+
+  // The outward-facing sword and its open lozenge border share the same axis.
+  line([33,0],[19,5],JADE[5],.91);
+  line([19,5],[9,3],JADE[4],.75);
+  line([33,0],[19,-5],JADE[5],.91);
+  line([19,-5],[9,-3],JADE[4],.75);
+  line([9,-8],[9,8],GOLD[5],.86);
+  line([7,0],[28,0],JADE[6],.83);
+  line([30,-12],[9,-24],JADE[4],.63);
+  line([30,12],[9,24],JADE[4],.63);
+  line([7,-24],[-20,-12],JADE[4],.63);
+  line([7,24],[-20,12],JADE[4],.63);
+
+  for (let row=0;row<3;row++) {
+    const at = -4-row*5;
+    if ((index & (1<<row))===0) {
+      line([at,-12],[at,12],GOLD[5],.82);
+    } else {
+      line([at,-12],[at,-3],GOLD[5],.82);
+      line([at,3],[at,12],GOLD[5],.82);
     }
   }
-  for (const impact of [state.land, state.blast]) {
-    if (!impact.fired && t >= impact.at) impact.fire(reduced);
-    impact.update(dt);
-  }
-  state.ps.update(dt);
+  p.dot(...place(-24,0),JADE[6],opacity*.91);
 }
 
-// ---------- kiếm bay và vòng báo
-
-function drawThrow(p, project, cast) {
-  const {landed} = swordDomainTiming;
-  if (cast.t >= landed) return;
-  const at = time => { const f = swordDomainFlight(cast, Math.max(0, time)); return project(f.x, f.y, f.z); };
-  const [x, y] = at(cast.t), [px, py] = at(cast.t - .03), [qx, qy] = at(cast.t - .08);
-  const angle = Math.hypot(x - px, y - py) > .5 ? Math.atan2(y - py, x - px) : -Math.PI / 2;
-  p.line(qx, qy, px, py, JADE[4], .55);
-  p.line(px, py, x, y, JADE[6], .95);
-  p.glowLine(px, py, x, y, 8, JADE[5], .35);
-  p.place(x, y, false, angle);
-  sword(p, {k:1.7, glow:.6});
-  p.place(0, 0);
-  const [gx, gy] = project(cast.point.x, cast.point.y), u = cast.t / landed, r = 20 - 9 * u;
-  band(p, gx, gy, r, sq, 2, .6 + .4 * u, [WARN[0], WARN[1], WARN[2], WARN[3]]);
+function drawCenterSeal(p, project, point, radius, opacity, reduced) {
+  const steps = 8;
+  for (let i=0;i<steps;i++) {
+    const angle = i*TAU/steps;
+    const a = polar(project,point,radius,angle);
+    const b = polar(project,point,radius,angle+TAU/4);
+    const c = polar(project,point,radius*.59,angle);
+    const d = polar(project,point,radius*.59,angle+TAU/steps);
+    etchedLine(p,a,b,i%2===0 ? JADE[5] : GOLD[4],opacity*.80);
+    etchedLine(p,c,d,JADE[5],opacity*.73);
+    p.dot(...a,GOLD[5],opacity*.96);
+  }
+  contour(p,project,point,radius*.20,1.3,[JADE[3],JADE[4],GOLD[5]],opacity*.70,reduced);
 }
 
-// Thanh kiếm cắm ở tâm, rung khi cắm, rung mạnh dần lúc sắp nổ.
-function drawCenterSword(p, cast, x, y) {
-  const {landed, explosion} = swordDomainTiming;
-  if (cast.t < landed || cast.t > explosion + .02) return;
-  const age = cast.t - landed, charge = seg(cast.t, explosion - .55, explosion);
-  const quiver = (age < .15 ? Math.sin(age * 80) * .1 * (1 - age / .15) : 0) + Math.sin(cast.t * 70) * .06 * charge;
-  p.place(x, y - 6, false, Math.PI / 2 + .06 + quiver);
-  sword(p, {k:1.7, tipCut:10, glow:.4 + charge});
-  p.place(0, 0);
-  if (charge > 0) sparkle(p, x, y - 28, 2 + 7 * charge * (1 + .2 * Math.sin(cast.t * 60)), WHITE, RED[5], .3 + .4 * charge);
+function drawEtching(p, project, point, t, reduced) {
+  const {release,firstPulse,explosion} = swordDomainTiming;
+  if (t<release || t>=explosion+.37) return;
+  const radius = swordDomainEffect.radius;
+  const sweep = .10+.90*ease.outCubic(seg(t,release,firstPulse));
+  const fade = 1-smooth(explosion,explosion+.37,t);
+  const reveal = outer => smooth(outer-.15,outer,sweep)*fade;
+  const knot = reveal(.25), inner = reveal(.44), seals = reveal(.89), rim = reveal(.98);
+  if (knot>0) drawCenterSeal(p,project,point,radius*.22,knot,reduced);
+  if (inner>0) contour(p,project,point,radius*.42,1.4,[JADE[2],JADE[4],JADE[5]],inner*.59,reduced);
+  if (seals>0) {
+    for (let index=0;index<8;index++) {
+      const angle = index*TAU/8;
+      const a = polar(project,point,radius*.73,angle);
+      const b = polar(project,point,radius*.73,angle+TAU/8);
+      etchedLine(p,a,b,JADE[4],seals*.51);
+      for (const [lo,hi] of [[.27,.36],[.47,.54],[.59,.65]]) {
+        etchedLine(p,polar(project,point,radius*lo,angle),polar(project,point,radius*hi,angle),JADE[4],seals*.52);
+      }
+      drawSeal(p,project,point,radius*.71,index,seals*(reduced ? .74 : 1));
+    }
+  }
+  if (rim>0) {
+    contour(p,project,point,radius*.95,1.65,[JADE[2],JADE[4],GOLD[5]],rim*.76,reduced);
+    contour(p,project,point,radius*.91,1.18,[JADE[2],JADE[3],JADE[5]],rim*.63,reduced);
+  }
 }
 
-// ---------- kiếm trận bát quái trên đất (gốc ở tâm)
+function drawWave(p, project, point, t, reduced) {
+  const {release,firstPulse,explosion} = swordDomainTiming;
+  const radius = swordDomainEffect.radius;
+  const final = t>=explosion;
+  const start = final ? explosion : release;
+  const end = final ? explosion+.36 : firstPulse+.10;
+  if (t<start || t>=end) return;
+  const open = seg(t,start,final ? end : firstPulse);
+  const life = seg(t,start,end);
+  const opacity = smooth(0,.10,life)*(1-smooth(.39,1,life));
+  const head = radius*(.10+.90*ease.outCubic(open));
+  if (!reduced) contour(p,project,point,head-9,2.5,[JADE[2],JADE[4],JADE[5]],opacity*.65,false);
+  contour(p,project,point,head,reduced ? 3 : 4.5,[JADE[3],JADE[5],WHITE],opacity,reduced,
+    reduced ? 0 : opacity*.54);
+}
 
-function drawFormation(p, cast) {
-  const {landed, firstPulse, explosion} = swordDomainTiming, {radius, pulse, open} = swordDomainEffect;
-  if (cast.t < landed) return;
-  const fade = 1 - seg(cast.t, explosion, explosion + .12);
-  if (fade <= 0) return;
-  const R = radius * ease.outBack(seg(cast.t - landed, 0, open + .05)), spin = cast.t * .6, k = fade;
-  const beat = cast.t > firstPulse ? 1 - ((cast.t - firstPulse) % pulse) / pulse : 0;
-  const pulseIndex = Math.floor((cast.t - firstPulse) / pulse);
-  // nền tối đỏ trong mờ dưới cả vùng: kiếm trận nổi lên trên mọi loại sàn
-  p.each(-R, -R * sq, R, R * sq, (x, y, sx, sy) => {
-    const d = Math.hypot(x / R, y / (R * sq));
-    if (d <= 1) p.blendPx(sx, sy, BASE, k * (.42 - .18 * d));
-  });
-  // vành ngoài nhiều lớp, phù văn chạy vòng, vạch chia như la bàn
-  band(p, 0, 0, R, sq, 3, k, [RED[1], RED[3], RED[5], RED[6]]);
-  band(p, 0, 0, R * .87, sq, 1.5, k, [RED[1], RED[2], RED[4], RED[5]]);
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * TAU + spin, c = Math.cos(a), s = Math.sin(a), long = i % 6 === 0, r1 = R * (long ? .74 : .81);
-    p.line(c * R * .87, s * R * .87 * sq + 1, c * r1, s * r1 * sq + 1, RED[0], k);
-    p.line(c * R * .87, s * R * .87 * sq, c * r1, s * r1 * sq, long ? GOLD[5] : RED[4], k);
-  }
-  for (let i = 0; i < 24; i++) {
-    const a = -spin * 1.5 + (i / 24) * TAU, x = Math.cos(a) * R * .935, y = Math.sin(a) * R * .935 * sq;
-    p.dot(x, y + 1, RED[0], k);
-    p.dot(x, y, i % 3 ? RED[6] : WHITE, k);
-  }
-  // 8 thanh kiếm nằm phẳng xếp bát quái, mũi hướng vào tâm, sáng lần lượt theo nhịp chém
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU + spin * .5, cx = Math.cos(a) * R * .55, cy = Math.sin(a) * R * .55 * sq;
-    const tipX = Math.cos(a) * R * .3, tipY = Math.sin(a) * R * .3 * sq, lit = (pulseIndex % 8 + 8) % 8 === i ? beat : 0;
-    const ox = p.tx, oy = p.ty;
-    p.place(ox + cx, oy + cy, false, Math.atan2(tipY - cy, tipX - cx));
-    sword(p, {k:.85, glow:.2 + lit, a:k});
-    p.place(ox, oy);
-    const b = a + TAU / 16;                                   // vạch quẻ ba gạch giữa các thanh
-    for (let j = 0; j < 3; j++) {
-      const r0 = R * (.64 + j * .065), bx = Math.cos(b) * r0, by = Math.sin(b) * r0 * sq, tx = -Math.sin(b) * 3.4, ty = Math.cos(b) * 3.4 * sq;
-      const pieces = (i + j) % 2 ? [[-1, 1]] : [[-1, -.25], [.25, 1]];
-      for (const [u0, u1] of pieces) {
-        p.line(bx + tx * u0, by + ty * u0 + 1, bx + tx * u1, by + ty * u1 + 1, RED[0], k);
-        p.line(bx + tx * u0, by + ty * u0, bx + tx * u1, by + ty * u1, GOLD[4], k);
+function drawCurrents(p, project, point, t, reduced) {
+  const {release,firstPulse,explosion} = swordDomainTiming;
+  const radius = swordDomainEffect.radius;
+  if (t<release || t>=explosion+.29) return;
+  const age = t-release;
+  const open = ease.outCubic(seg(t,release,firstPulse));
+  const gather = smooth(explosion-.49,explosion,t);
+  const fade = smooth(release,release+.17,t)*(1-smooth(explosion,explosion+.29,t));
+  const steps = reduced ? 8 : 13;
+  for (const [bandIndex,band] of phaseBands.entries()) {
+    const count = reduced ? 2 : band.count;
+    for (let index=0;index<count;index++) {
+      const turn = age*band.speed+index*TAU/count+.38*bandIndex;
+      const span = band.span+.12*(index%2)-(reduced ? .15 : 0);
+      const orbit = radius*band.radius*(.25+.75*open)*(1-.19*gather);
+      const position = u => {
+        const r = orbit+Math.sin(u*Math.PI)*(4+2*(index%2))*open;
+        return polar(project,point,r,turn-Math.sign(band.speed)*(1-u)*span,
+          band.height+u*(bandIndex%2 ? 7 : 3));
+      };
+      let a = position(0);
+      for (let j=1;j<=steps;j++) {
+        const u = j/steps;
+        const b = position(u);
+        const swell = Math.sin(Math.PI*(u-.5/steps))**.76;
+        const shimmer = .84+.16*Math.sin(age*4.8-u*5.1+index);
+        const lead = smooth(.38,.81,u);
+        const alpha = fade*swell*shimmer*((reduced ? .59 : .72)+gather*.15+lead*.14);
+        const core = mix(JADE[6],WHITE,lead*(reduced ? .33 : .85));
+        p.beam(...a,...b,.75+swell*(reduced ? 2.12 : 4.04),
+          (s,v)=>v<.32+.10*lead ? core : v<.65 ? JADE[6] : JADE[4],
+          (s,v)=>alpha*(1-v*.47));
+        if (!reduced && j>steps*.52 && j<steps && lineVisible(p,a,b,4.8)) {
+          p.glowLine(...a,...b,4.8,JADE[5],alpha*.26);
+        }
+        a = b;
+      }
+      if (!reduced && index%2===0) {
+        const [x,y] = position(.92);
+        p.dot(x,y,bandIndex===0 ? GOLD[5] : JADE[6],fade*.66);
+        p.light(x,y,JADE[5],fade*.32);
+        const drift = (age*.74+index*.15+bandIndex*.27)%1;
+        const [fx,fy] = position(.79+.16*drift);
+        p.dot(fx,fy-3-5*drift,JADE[6],fade*Math.sin(Math.PI*drift)*.66);
       }
     }
   }
-  band(p, 0, 0, R * .27, sq, 1.5, k, [RED[2], RED[4], GOLD[5], GOLD[6]]);
-  p.glowEllipse(0, 0, R, R * sq, 6, RED[4], (.18 + .2 * beat) * k);
 }
 
-// ---------- nổ: kiếm trận vỡ, sao nổ, cột sáng (GroundImpact), thêm mảnh vành văng ra
+function drawAerialSword(p, project, cast, reduced) {
+  const {release,explosion,life} = swordDomainTiming;
+  const t = cast.t;
+  const unweave = smooth(explosion+.07,life-.09,t);
+  const opacity = smooth(0,.09,t)*(1-unweave);
+  if (opacity<=0) return;
+  const at = time => {
+    const {x,y,z} = swordDomainFlight(cast,Math.max(0,time));
+    return project(x,y,z);
+  };
+  const blade = swordDomainFlight(cast,t);
+  const [x,y] = project(blade.x,blade.y,blade.z);
+  if (t<release+.12) {
+    const a = at(t-.11), b = at(t-.05);
+    const fade = opacity*(1-smooth(release,release+.12,t));
+    p.beam(...a,...b,2.1,JADE[4],fade*.67);
+    p.beam(...b,x,y,3.1,(u,v)=>v<.48 ? JADE[6] : JADE[5],fade*.88);
+    if (!reduced) p.glowLine(...a,x,y,5.5,JADE[5],fade*.21);
+  }
+  const angle = blade.angle;
+  const charging = smooth(explosion-.48,explosion,t)*(1-smooth(explosion,explosion+.29,t));
+  p.place(x,y,false,angle);
+  p.fade = opacity;
+  drawSwordDomainBlade(p,t,charging,unweave,reduced);
+  p.place(0,0);
+  p.fade = 1;
+}
 
-function drawShatter(p, cast) {
-  const age = cast.t - swordDomainTiming.explosion;
-  if (age < 0 || age > .45) return;
-  const R = swordDomainEffect.radius, rng = new Rng(cast.id * 31 + 7), k = 1 - age / .45;
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * TAU + rng.range(-.1, .1), r = R * (1 + age * rng.range(1.2, 2.2)), arc = rng.range(.12, .22);
-    for (let u = -arc; u <= arc; u += .02) p.dot(Math.cos(a + u) * r, Math.sin(a + u) * r * sq - age * 30, Math.abs(u) < arc * .4 ? RED[6] : RED[4], k);
+function drawFinalFragments(p, project, point, age, reduced) {
+  if (age<0 || age>=.55) return;
+  const count = reduced ? 8 : 16;
+  const radius = swordDomainEffect.radius;
+  const fade = 1-smooth(.12,.55,age);
+  for (let index=0;index<count;index++) {
+    const angle = index*TAU/count+.16*Math.sin(index*4);
+    const r = radius*(.86+.12*Math.sin(index*1.9)**2)+age*13;
+    const rise = (6+6*(index%3))*ease.outQuad(seg(age,0,.48));
+    const a = polar(project,point,r-4,angle-.018,rise*.55);
+    const b = polar(project,point,r,angle,rise);
+    p.line(...a,...b,index%4===0 ? GOLD[5] : JADE[5],fade*.78);
+    p.dot(...b,index%3===0 ? WHITE : JADE[6],fade);
+    if (!reduced) p.light(...b,JADE[5],fade*.42);
   }
 }
 
 /** Sao choáng xoay quanh đầu nhân vật đang bị choáng. */
 export function drawStunStars(p, x, y, t) {
-  for (let i = 0; i < 3; i++) {
-    const a = t * 6 + (i / 3) * TAU, sx = x + Math.cos(a) * 9, sy = y + Math.sin(a) * 3, front = Math.sin(a) > 0;
-    p.dot(sx, sy + 1, RED[0], .8);
-    sparkle(p, sx, sy, front ? 2.4 : 1.6, GOLD[5], GOLD[3], .35);
+  for (let i=0;i<3;i++) {
+    const a = t*6+i*TAU/3, sx = x+Math.cos(a)*9, sy = y+Math.sin(a)*3, front = Math.sin(a)>0;
+    p.dot(sx,sy+1,stunShade,.8);
+    sparkle(p,sx,sy,front ? 2.4 : 1.6,GOLD[5],GOLD[3],.35);
   }
 }
 
-export function createSwordDomainFx(reducedEffects = {}) {
-  const blit = createCompositor();
-  const states = new WeakMap();
-  let frame, painter;
+const tileSize = 32;
+const tileFloor = value => Math.floor(value/tileSize)*tileSize;
+const tileCeil = value => Math.ceil(value/tileSize)*tileSize;
 
-  function stateOf(cast, reduced) {
-    let state = states.get(cast);
-    if (!state) states.set(cast, state = createState(cast));
-    let gap = cast.t - state.t;
-    for (let i = 0; gap > 1e-6 && i < 300; i++) {
-      const dt = Math.min(1 / 60, gap);
-      step(cast, state, dt, reduced);
-      gap -= dt;
+function viewport(ctx) {
+  const transform = ctx.getTransform?.();
+  if (!transform || !ctx.canvas || transform.a<=0 || transform.d<=0 || transform.b || transform.c) return undefined;
+  return {
+    left:tileFloor(-transform.e/transform.a), top:tileFloor(-transform.f/transform.d),
+    right:tileCeil((ctx.canvas.width-transform.e)/transform.a),
+    bottom:tileCeil((ctx.canvas.height-transform.f)/transform.d)
+  };
+}
+
+function domainBounds(x, y, front, view) {
+  const pad = swordDomainEffect.radius+45;
+  // Front layer includes the farthest rain and the full trail above the ground.
+  const topPad = pad+(front ? 250 : 0);
+  return {
+    left:Math.max(tileFloor(x-pad),view?.left ?? -Infinity),
+    top:Math.max(tileFloor(y-topPad),view?.top ?? -Infinity),
+    right:Math.min(tileCeil(x+pad),view?.right ?? Infinity),
+    bottom:Math.min(tileCeil(y+pad),view?.bottom ?? Infinity)
+  };
+}
+
+export function createSwordDomainFx(reducedEffects={}) {
+  const makeBuffer = () => ({frame:undefined,painter:undefined,blit:createCompositor()});
+  const buffers = {front:makeBuffer(),back:makeBuffer(),stars:makeBuffer()};
+  const rain = new WeakMap();
+
+  function paint(ctx, buffer, bounds, reduced, draw) {
+    const {left,top,right,bottom} = bounds;
+    const width = right-left, height = bottom-top;
+    if (width<=0 || height<=0) return;
+    if (buffer.frame?.w!==width || buffer.frame.h!==height) {
+      buffer.frame = createFrame(width,height);
+      buffer.painter = new Painter(buffer.frame);
     }
-    return state;
+    const {frame,painter,blit} = buffer;
+    frame.ox = left;
+    frame.oy = top;
+    frame.color.fill(0);
+    frame.light.fill(0);
+    draw(painter.reset());
+    blit(ctx,frame,reduced ? .53 : .87);
   }
 
-  function bounds(casts, stunned, project) {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    const grow = (x, y, z, pad, up = pad) => {
-      const [px, py] = project(x, y, z);
-      x0 = Math.min(x0, px - pad); x1 = Math.max(x1, px + pad);
-      y0 = Math.min(y0, py - up); y1 = Math.max(y1, py + pad);
-    };
+  function draw(ctx, project, layer, casts, stunned=[], time=0) {
+    if (layer!=='front' && layer!=='back') return;
+    const front = layer==='front', reduced = Boolean(reducedEffects.matches);
+    const view = casts.length ? viewport(ctx) : undefined;
     for (const cast of casts) {
-      if (cast.t < swordDomainTiming.landed) grow(cast.x, cast.y, 100, 40, 60);
-      grow(cast.point.x, cast.point.y, 0, swordDomainEffect.radius + 70, swordDomainEffect.radius + 110);
+      if (cast.t>=swordDomainTiming.life) continue;
+      const [x,y] = project(cast.point.x,cast.point.y);
+      paint(ctx,buffers[layer],domainBounds(x,y,front,view),reduced,p=>{
+        const {point,t} = cast;
+        if (!front) {
+          drawEtching(p,project,point,t,reduced);
+          drawBoundary(p,project,point,t,reduced);
+          drawWave(p,project,point,t,reduced);
+          drawCurrents(p,project,point,t,reduced);
+        }
+        if (t>=swordDomainTiming.release) {
+          let drops = rain.get(cast);
+          if (!drops) {
+            drops = createSwordDomainRain(cast);
+            rain.set(cast,drops);
+          }
+          drawSwordDomainRain(p,project,t,drops,reduced,front);
+        }
+        if (front) {
+          drawFinalFragments(p,project,point,t-swordDomainTiming.explosion,reduced);
+          drawAerialSword(p,project,cast,reduced);
+        }
+      });
     }
-    for (const target of stunned) grow(target.x, target.y, 48, 16);
-    x0 = Math.floor(x0); y0 = Math.floor(y0);
-    return {x0, y0, w:Math.min(maxSide, Math.ceil(x1) - x0), h:Math.min(maxSide, Math.ceil(y1) - y0)};
-  }
-
-  function draw(ctx, project, layer, casts, stunned = [], time = 0) {
-    if (!casts.length && !stunned.length) return;
-    const reduced = Boolean(reducedEffects.matches), region = bounds(casts, stunned, project);
-    if (!(region.w > 0 && region.h > 0)) return;
-    if (!frame || frame.w !== region.w || frame.h !== region.h) { frame = createFrame(region.w, region.h, region.x0, region.y0); painter = new Painter(frame); }
-    frame.ox = region.x0; frame.oy = region.y0; frame.color.fill(0); frame.light.fill(0);
-    const p = painter.reset();
-    for (const cast of casts) {
-      const state = stateOf(cast, reduced), [x, y] = project(cast.point.x, cast.point.y);
-      if (layer === 'back') {
-        p.place(x, y);
-        drawFormation(p, cast);
-        state.land.drawBack(p);
-        state.blast.drawBack(p);
-        p.place(0, 0);
-        continue;
-      }
-      p.place(0, 0);
-      drawThrow(p, project, cast);
-      drawCenterSword(p, cast, x, y);
-      p.place(x, y);
-      for (const s of state.slashes) if (cast.t >= s.t0 && cast.t < s.t0 + s.sweep + s.hold + s.trail + .25) slash(p, s, cast.t);
-      drawShatter(p, cast);
-      state.land.drawFront(p);
-      state.blast.drawFront(p);
-      state.ps.draw(p);
-      p.place(0, 0);
+    if (front) for (const target of stunned) {
+      const [x,y] = project(target.x,target.y,46+(target.jumpHeight ?? 0));
+      const left = Math.floor(x)-20, top = Math.floor(y)-20;
+      paint(ctx,buffers.stars,{left,top,right:left+41,bottom:top+41},reduced,p=>drawStunStars(p,x,y,time));
     }
-    if (layer === 'front') for (const target of stunned) {
-      const [sx, sy] = project(target.x, target.y, 46);
-      drawStunStars(p, sx, sy, time);
-    }
-    blit(ctx, frame, reduced ? .55 : .8);
   }
 
   return {draw};

@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import WebSocket from 'ws';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
+import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {phaPhongKiemEffect, phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
 
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
@@ -202,6 +204,73 @@ test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => 
   presence.updateStats('thanh_van', {stats:{maxHp:118, maxQi:66, maxStamina:120, attack:14, defense:11}, realm:'Luyện Khí', power:200});
   const updated = await a.next(m => m.t === 'w' && m.me?.mh === 118);
   assert.equal(updated.me.h, 118);
+});
+
+test('Phá Phong Kiếm dùng quãng lao đã đi, trúng một lần và có hồi chiêu trong PvP', async t => {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const stats = {maxHp:100, maxQi:60, maxStamina:100, attack:10, defense:3};
+  const profiles = {
+    attacker:{name:'attacker', stats, learnedSkills:[phaPhongKiemSkill.id]},
+    victim:{name:'victim', stats}
+  };
+  const server = createServer();
+  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']]);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => {
+    presence.close();
+    await new Promise(resolve => server.close(resolve));
+  });
+
+  const {port} = server.address();
+  const [attacker, victim] = await Promise.all([open(port,'attacker'), open(port,'victim')]);
+  const map = 'sa-mac';
+  const move = (client, x, sl = false, y = 500) => client.send({t:'s', m:map, x, y, d:1, sl});
+  const launch = (aim = {}) => attacker.send({t:'sword-lunge', m:map, d:1, ...aim});
+  const seen = (x, match = () => true) => victim.next(event => event.t === 'w' &&
+    event.p.some(other => other.n === 'attacker' && other.x === x && match(other)));
+  move(attacker,500);
+  move(victim,552);
+  await attacker.next(event => event.t === 'w' && event.p.length === 1);
+  offset = 3000;
+
+  move(attacker,500,true);
+  launch();
+  const started = await seen(500,other => other.sl);
+  assert.equal(started.p[0].da, 0);
+  assert.deepEqual(started.p[0].sl.slice(2), [1,0]);
+  offset += 80;
+  move(attacker,520,true);
+  assert.equal((await seen(520)).me.h, 100);
+
+  move(attacker,530,true);
+  const hit = await victim.next(event => event.t === 'hit');
+  assert.equal(hit.s, 'sword-lunge');
+  assert.equal(hit.dmg, calculateHitDamage(phaPhongKiemEffect.damageMultiplier,stats.attack,stats.defense));
+  move(attacker,550,true);
+  await seen(550);
+  move(attacker,578);
+  assert.equal((await seen(578,other => !other.sl)).me.h, hit.hp);
+
+  move(attacker,500,true);
+  launch();
+  offset += 80;
+  move(attacker,570,true);
+  assert.equal((await seen(570,other => !other.sl)).me.h, hit.hp);
+  assert.equal(victim.inbox.some(event => event.t === 'hit'), false);
+
+  offset += phaPhongKiemSkill.cooldown * 1000;
+  move(victim,649,false,543);
+  await attacker.next(event => event.t === 'w' && event.p.some(other => other.x === 649));
+  move(attacker,500,true);
+  launch({ax:.96,ay:.28});
+  const aimed = await seen(500,other => other.sl);
+  assert.deepEqual(aimed.p[0].sl.slice(2), [.96,.28]);
+  offset += 80;
+  move(attacker,630,false,538);
+  const aimedHit = await victim.next(event => event.t === 'hit');
+  assert.equal(aimedHit.hp, hit.hp - hit.dmg);
 });
 
 test('Mộc hồi máu theo đợt trên máy chủ và dừng khi giao đấu với người chơi', async t => {

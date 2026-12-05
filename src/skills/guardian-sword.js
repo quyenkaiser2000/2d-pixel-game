@@ -19,7 +19,7 @@ export function getGuardianSwordProfileForTier(tier) {
 export const guardianSwordSkill = Object.freeze({
   id:'linh-kiem-ho-than', name:'Linh Kiếm Hộ Thân', action:'guardian-sword', kind:'active',
   icon:'linh-kiem-ho-than', qiCost:20, cooldown:16, effect:getGuardianSwordProfile(),
-  description:'Triệu hồi linh kiếm bay sau lưng trong 10 giây. Mỗi đại cảnh giới tăng thêm một thanh. Mỗi thanh phóng một lần mỗi giây, bám mục tiêu rồi quay về. ' +
+  description:'Triệu hồi linh kiếm từ sau gáy, tỏa kiếm khí quanh người trong 10 giây. Mỗi đại cảnh giới tăng thêm một thanh. Mỗi thanh phóng một lần mỗi giây, bám mục tiêu rồi quay về. ' +
     'Ưu tiên mục tiêu khóa, hoặc tự tìm quái và cọc tập trong tầm 135. Đấu người chơi chỉ khi khóa mục tiêu.',
   damageStages:Object.freeze([
     Object.freeze({name:'Linh kiếm phóng',damageMultiplier:baseProfile.damageMultiplier,

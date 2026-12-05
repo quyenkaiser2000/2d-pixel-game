@@ -8,6 +8,7 @@ import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
 import {moonSwordSkill} from './moon-sword.js';
 import {heavenSwordSkill} from './heaven-sword.js';
 import {guardianSwordSkill} from './guardian-sword.js';
+import {phaPhongKiemSkill} from './pha-phong-kiem.js';
 
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
@@ -53,9 +54,10 @@ const swordCultivatorSkills = Object.freeze([
     name:'Kiếm Vực',
     kind:'active',
     icon:swordDomainSkillId,
-    description:'Phóng một thanh kiếm vút lên trên đầu rồi cong chúi xuống cắm đất tại mục tiêu đang khóa (hoặc phía trước), ' +
-      'mở kiếm trận bát quái bán kính 52. Kiếm khí chém loạn trong vùng 3 giây, mỗi nhịp 10% Tấn công, rồi nổ 120% Tấn công. ' +
-      'Ai trong vùng lần đầu bị chém thì choáng 3 giây (không đi, không chạy nhảy, không dùng chiêu), sau đó chậm 2 giây.',
+    description:`Bay lên và chỉ kiếm lên trời để mở Kiếm Vực bán kính ${swordDomainEffect.radius} tại vị trí thi triển. ` +
+      'Trận kiếm lơ lửng trên tâm, dẫn mưa kiếm khí ghim xuống trong 3 giây. Mỗi nhịp gây 10% Tấn công. ' +
+      'Khi khép trận, kiếm khí hội tụ rồi nổ 120% Tấn công. ' +
+      'Đòn trúng đầu tiên khiến mỗi mục tiêu choáng 2 giây, sau đó chậm 2 giây.',
     damageStages:Object.freeze([
       Object.freeze({name:'Kiếm khí ×10', damageMultiplier:swordDomainEffect.pulseMultiplier, description:'Mỗi 0,3 giây trong vùng.'}),
       Object.freeze({name:'Kiếm trận nổ', damageMultiplier:swordDomainEffect.explosionMultiplier, description:'Khi vùng khép lại.'})
@@ -70,7 +72,7 @@ const swordCultivatorSkills = Object.freeze([
     name:'Kiếm Khí Hộ Thể',
     kind:'active',
     icon:swordGuardSkillId,
-    description:'Sáu luồng kiếm khí xoay quanh người tối đa 4 giây. Kỹ năng đầu tiên của đối thủ trúng bạn bị chặn trọn cả lần thi triển ' +
+    description:'Một thanh kiếm hiện sau gáy, tỏa kiếm khí hộ thể quanh người tối đa 4 giây. Kỹ năng đầu tiên của đối thủ trúng bạn bị chặn trọn cả lần thi triển ' +
       '(mọi nhát, choáng, chậm và vụ nổ), rồi hộ thể vỡ. Chém thường không làm vỡ hộ thể. Không dùng được khi đang choáng.',
     damageStages:Object.freeze([]),
     effect:swordGuardEffect,
@@ -97,7 +99,8 @@ const swordCultivatorSkills = Object.freeze([
   }),
   moonSwordSkill,
   heavenSwordSkill,
-  guardianSwordSkill
+  guardianSwordSkill,
+  phaPhongKiemSkill
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);

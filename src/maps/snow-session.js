@@ -48,6 +48,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     },
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : undefined),
     announceFlyingSword:pvp.announceFlyingSword,
+    announceSwordLunge:pvp.announceSwordLunge,
     domainTargets:()=>{ const wolf=enemy.domainTarget(); return wolf ? [wolf] : []; },
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
@@ -79,7 +80,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   let last;
 
   function advance(dt) {
-    const wasDashing=dash.active, previousX=hero.x, previousY=hero.y;
+    const wasDashing=dash.active && !dash.swordLunge, previousX=hero.x, previousY=hero.y;
     combat.update(dt);
     const hpBefore=hero.hp;
     enemy.updateWolf(dt,wasDashing,previousX,previousY);
@@ -155,6 +156,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     },
     castMoonSword(){
       if (pvp.knockedOut() || !combat.castMoonSword()) return false;
+      cancelRun();
+      return true;
+    },
+    castSwordLunge(){
+      if (pvp.knockedOut() || !combat.castSwordLunge()) return false;
       cancelRun();
       return true;
     },

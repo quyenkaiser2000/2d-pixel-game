@@ -16,7 +16,8 @@ function icon() {
 
 function skillKind(skill, root) {
   const kind = skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
-  return root ? `${kind} · Hệ ${root.name}` : kind;
+  const classification = root ? `Hệ ${root.name}` : skill.gradeLabel;
+  return classification ? `${kind} · ${classification}` : kind;
 }
 
 function skillState(entry) {

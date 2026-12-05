@@ -5,6 +5,8 @@ import { formatNumber } from '../ui/hud.js';
 import { safeMaps } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
+import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
+import { swordGuardEffect } from '../skills/sword-guard.js';
 
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
@@ -76,7 +78,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   });
 
   const offSwordDomain = presence.onSwordDomain(event => {
-    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y, point:{x:event.px, y:event.py}});
+    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y});
   });
   const offHeavenBlade = presence.onHeavenBlade(event => {
     combat?.addRemoteHeavenBlade({id:event.c, x:event.x, y:event.y, aim:{x:event.ax / 1000, y:event.ay / 1000}});
@@ -91,12 +93,26 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat.guardBroken(other ?? hero, from);
     if (!other) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
   });
-  const flagged = flag => () => {
+  function remoteGuards() {
+    if (!others) return [];
+    const guards = [], now = performance.now() / 1000;
+    for (const [id, {state, receivedAt}] of presence.remotes()) {
+      if (!state?.gd) continue;
+      const actor = others.actor(id);
+      if (!actor || actor.ko) continue;
+      // Máy chủ phiên bản cũ chỉ gửi cờ hộ thể đang bật.
+      const until = Number.isFinite(state.gr) ? (receivedAt + state.gr) / 1000 : now + swordGuardEffect.duration / 2;
+      if (until > now) guards.push({x:actor.x,y:actor.y,direction:actor.direction,jumpHeight:actor.jumpHeight ?? 0,until});
+    }
+    return guards;
+  }
+
+  function remoteStunned() {
     if (!others) return [];
     const list = [];
-    for (const [id, remote] of presence.remotes()) if (remote.state?.[flag]) { const actor = others.actor(id); if (actor && !actor.ko) list.push(actor); }
+    for (const [id, remote] of presence.remotes()) if (remote.state?.sn) { const actor = others.actor(id); if (actor && !actor.ko) list.push(actor); }
     return list;
-  };
+  }
 
   const offHit = presence.onHit(event => {
     if (!others) return;
@@ -109,6 +125,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (event.ko) announced = true;
       const verb = event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
+        : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
         : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
@@ -235,6 +252,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword, announceMoonSword:presence.sendMoonSword,
+    announceSwordLunge(direction, axis) {
+      presence.publish(hero,combat,performance.now(),true);
+      if (direction !== null) presence.sendSwordLunge(direction,axis);
+    },
     announceHeavenSword(cast) {
       presence.publish(hero,combat,performance.now(),true);
       presence.sendHeavenSword(cast);
@@ -244,10 +265,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       presence.sendGuardianSword('start',safe() ? null : lockedId);
     },
     guardianPlayerLocked:() => Boolean(!safe() && lockedId),
-    announceSwordDomain:cast => presence.sendSwordDomain(cast),
+    announceSwordDomain(cast) {
+      presence.publish(hero,combat,performance.now(),true);
+      return presence.sendSwordDomain(cast);
+    },
     announceGuard:() => presence.sendGuard(),
     announceHeavenBlade:cast => presence.sendHeavenBlade(cast),
-    remoteGuards:flagged('gd'), remoteStunned:flagged('sn'),
+    remoteGuards, remoteStunned,
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },

@@ -17,6 +17,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
+    announceSwordLunge:pvp.announceSwordLunge,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
@@ -107,6 +108,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     },
     castMoonSword(){
       if (pvp.knockedOut() || !combat.castMoonSword()) return false;
+      cancelRun();
+      return true;
+    },
+    castSwordLunge(){
+      if (pvp.knockedOut() || !combat.castSwordLunge()) return false;
       cancelRun();
       return true;
     },

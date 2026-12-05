@@ -1,4 +1,4 @@
-/* Kiếm Khí Hộ Thể: 6 luồng kiếm khí xoay quanh người tối đa 4 giây. Kỹ năng đầu tiên của người khác trúng mình
+/* Kiếm Khí Hộ Thể: duy trì tối đa 4 giây. Kỹ năng đầu tiên của người khác trúng mình
    bị chặn trọn cả lần thi triển đó (mọi nhát, mọi trạng thái, cả vụ nổ), rồi hộ thể vỡ. Chém thường (Kiếm Khí)
    không làm vỡ hộ thể. Không phản đòn. Máy chủ là bên quyết định đỡ; máy khách chỉ vẽ. */
 
@@ -6,8 +6,7 @@ export const swordGuardSkillId = 'kiem-khi-ho-the';
 
 export const swordGuardEffect = Object.freeze({
   type:'sword-guard',
-  duration:4,
-  blades:6
+  duration:4
 });
 
 /** Hộ thể trên máy chủ: bật, đỡ một lần thi triển, và nhớ lần thi triển đã bị đỡ để chặn nốt các nhát còn lại. */

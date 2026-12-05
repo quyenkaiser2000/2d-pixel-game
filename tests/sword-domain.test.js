@@ -7,49 +7,66 @@ import {createSwordsman} from '../src/characters/swordsman.js';
 import {createPlayer} from '../src/characters/player.js';
 import {createCombat} from '../src/skills/combat.js';
 import {
-  applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainFlight, swordDomainPoint, swordDomainTiming
+  applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainCasterPose, swordDomainEffect,
+  swordDomainFlight, swordDomainTiming
 } from '../src/skills/sword-domain.js';
 
 function run(cast, seconds, targets, hooks, step = 1 / 60) {
   for (let t = 0; t < seconds; t += step) cast.update(step, typeof targets === 'function' ? targets(cast.t) : targets, hooks);
 }
 
-test('Kiếm vút lên trên đầu rồi cong chúi xuống đúng điểm cắm', () => {
-  const cast = {x:100, y:100, point:{x:200, y:150}};
-  const rising = swordDomainFlight(cast, .1);
-  assert.deepEqual([rising.x, rising.y], [100, 100]);
-  assert.ok(rising.z > 40);
-  const peak = Math.max(...Array.from({length:40}, (_, i) => swordDomainFlight(cast, i * swordDomainTiming.landed / 40).z));
-  assert.ok(peak > 80);
-  const landed = swordDomainFlight(cast, swordDomainTiming.landed);
-  assert.deepEqual([Math.round(landed.x), Math.round(landed.y), landed.z], [200, 150, 0]);
-  assert.deepEqual(swordDomainPoint({x:0, y:0}, {x:1, y:0}, {x:120, y:0}), {x:120, y:0});
-  assert.deepEqual(swordDomainPoint({x:0, y:0}, {x:1, y:0}, {x:400, y:0}), {x:90, y:0});
-  assert.deepEqual(swordDomainPoint({x:0, y:0}, {x:0, y:1}), {x:0, y:90});
+test('Người thi triển nâng kiếm rồi trở xuống, kiếm giữ tâm và lơ lửng trên trận', () => {
+  const cast = createSwordDomainCast({x:100, y:100, direction:-4});
+  const {release, busy, firstPulse} = swordDomainTiming;
+  assert.equal(release,.56);
+  assert.ok(Math.abs(firstPulse - .78) < 1e-9);
+  const raised = swordDomainCasterPose(cast.direction,release);
+  assert.equal(raised.type, 'domain');
+  assert.equal(raised.direction, -4);
+  assert.ok(raised.height > swordDomainCasterPose(cast.direction,.2).height);
+  assert.ok(raised.height > swordDomainCasterPose(cast.direction,.85).height);
+  assert.equal(swordDomainCasterPose(cast.direction,busy), undefined);
+  assert.ok(Math.sin(swordDomainFlight(cast,.1).angle)<-.95);
+  const released = swordDomainFlight(cast,release);
+  assert.equal(released.z,swordDomainEffect.swordHeight);
+  for (const t of [.1, release, busy, swordDomainTiming.explosion]) {
+    const sword = swordDomainFlight(cast,t);
+    assert.deepEqual([sword.x,sword.y],[100,100]);
+    if (t >= release) assert.ok(sword.z > 120);
+    if (t >= busy) assert.ok(Math.sin(sword.angle)>.95);
+  }
 });
 
-test('Kiếm khí chém 10 nhịp trong vùng, mỗi mục tiêu chỉ "lần đầu" một lần, rồi nổ', () => {
-  const inside = {key:'wolf', x:210, y:150}, outside = {key:'far', x:300, y:150};
+test('Kiếm khí chém 10 nhịp trong bán kính 248, mỗi mục tiêu chỉ "lần đầu" một lần, rồi nổ', () => {
+  assert.equal(swordDomainEffect.radius, 248);
+  const inside = {key:'wolf', x:348, y:100}, outside = {key:'far', x:349, y:100};
   const pulses = [], blasts = [];
-  const cast = createSwordDomainCast({x:100, y:100, point:{x:200, y:150}});
-  run(cast, 5, [inside, outside], {pulse:(target, index, first) => pulses.push([target.key, index, first]), explode:caught => blasts.push(caught.map(c => c.key))});
+  const cast = createSwordDomainCast({x:100, y:100});
+  const targets = [inside, outside];
+  const hooks = {pulse:(target, index, first) => pulses.push([target.key, index, first]), explode:caught => blasts.push(caught.map(c => c.key))};
+  cast.update(swordDomainTiming.firstPulse - .01,targets,hooks);
+  assert.equal(pulses.length, 0);
+  assert.equal(cast.busy(), true);
+  cast.update(.02,targets,hooks);
+  assert.deepEqual(pulses,[['wolf',0,true]]);
+  assert.equal(cast.busy(), true);
+  run(cast,5,targets,hooks);
   assert.equal(pulses.length, 10);
   assert.deepEqual(pulses[0], ['wolf', 0, true]);
   assert.ok(pulses.slice(1).every(([key, , first]) => key === 'wolf' && first === false));
   assert.deepEqual(blasts, [['wolf']]);
   assert.equal(cast.busy(), false);
-  assert.ok(swordDomainTiming.busy < .3);                       // người thi triển được đi lại ngay
 });
 
-test('Choáng 3 giây (không đi được) rồi chậm 2 giây; bị chém tiếp không choáng lại', () => {
-  assert.equal(swordDomainEffect.stunSeconds, 3);
+test('Choáng 2 giây rồi chậm 2 giây, bị chém tiếp không choáng lại', () => {
+  assert.equal(swordDomainEffect.stunSeconds, 2);
   const api = createStatus();
   applySwordDomainStatus(api, 10, true);
-  assert.equal(api.stunned(12.5), true);
-  assert.equal(api.speedScale(12.5), 0);
-  assert.equal(api.stunned(13.01), false);
-  assert.ok(Math.abs(api.speedScale(14) - (1 - swordDomainEffect.slowFraction)) < 1e-9);
-  assert.equal(api.speedScale(15.01), 1);
+  assert.equal(api.stunned(11.5), true);
+  assert.equal(api.speedScale(11.5), 0);
+  assert.equal(api.stunned(12.01), false);
+  assert.ok(Math.abs(api.speedScale(13) - (1 - swordDomainEffect.slowFraction)) < 1e-9);
+  assert.equal(api.speedScale(14.01), 1);
   applySwordDomainStatus(api, 20, false);
   assert.equal(api.stunned(20.1), false);
   assert.ok(api.speedScale(20.1) < 1);
@@ -107,7 +124,7 @@ function open(port, account) {
   })));
 }
 
-test('Máy chủ chạy Kiếm Vực: đã học, tầm, choáng một lần, chặn đòn khi đang choáng, nổ, hồi chiêu', async t => {
+test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư thế, xử lý sát thương và choáng', async t => {
   let offset = 0;
   const clock = Date.now.bind(Date);
   t.mock.method(Date, 'now', () => clock() + offset);
@@ -123,33 +140,41 @@ test('Máy chủ chạy Kiếm Vực: đã học, tầm, choáng một lần, ch
   const [caster, victim, bystander] = await Promise.all([open(port, 'kiem_tu'), open(port, 'tan_thu'), open(port, 'tan_thu')]);
   t.after(() => { for (const client of [caster, victim, bystander]) client.ws.close(); presence.close(); server.close(); });
   const map = 'sa-mac', wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  caster.send({t:'s', m:map, x:500, y:500, d:1, st:0});
-  victim.send({t:'s', m:map, x:600, y:500, d:-1, st:0});
-  bystander.send({t:'s', m:map, x:500, y:700, d:1, st:0});
+  caster.send({t:'s', m:map, x:500, y:500, d:-4, st:0});
+  victim.send({t:'s', m:map, x:748, y:500, d:-1, st:0});
+  bystander.send({t:'s', m:map, x:500, y:749, d:1, st:0});
   const seen = await caster.next(event => event.t === 'w' && event.p.length === 2);
-  const victimId = seen.p.find(other => other.x === 600).id;
+  const bystanderId = seen.p.find(other => other.y === 749).id;
   offset = 3000;
 
-  bystander.send({t:'sdc', m:map, c:1, x:520, y:700});        // chưa học
-  caster.send({t:'sdc', m:map, c:1, x:900, y:500});           // ngoài tầm
+  bystander.send({t:'sdc', m:map, c:1, x:520, y:749});        // chưa học
   await wait(120);
   assert.equal(victim.inbox.some(event => event.t === 'sdc'), false);
 
-  caster.send({t:'sdc', m:map, c:2, x:600, y:500});
+  caster.send({t:'sdc', m:map, c:2, x:1200, y:500});          // tọa độ từ bản cũ được bỏ qua
   const relayed = await victim.next(event => event.t === 'sdc');
-  assert.deepEqual([relayed.px, relayed.py], [600, 500]);
+  assert.deepEqual([relayed.x, relayed.y, relayed.px, relayed.py, relayed.d], [500, 500, 500, 500, -4]);
+  const casterId = relayed.a;
+  const casting = await victim.next(event => event.t === 'w' && event.p.some(other => other.id === casterId && other.sd));
+  const pose = casting.p.find(other => other.id === casterId);
+  assert.equal(pose.sd[0], -4);
+  assert.ok(pose.sd[1] >= 0 && pose.sd[1] < swordDomainTiming.busy);
+  assert.equal(pose.j, undefined);
+  caster.send({t:'s', m:map, x:500, y:800, d:2, st:0});
+  await victim.next(event => event.t === 'w' && event.p.some(other => other.id === casterId && other.y === 800));
   offset += swordDomainTiming.firstPulse * 1000 + 30;
   const status = await victim.next(event => event.t === 'status');
-  assert.equal(status.stun, 3000);
-  assert.equal(status.slow, 5000);
+  assert.equal(status.stun, 2000);
+  assert.equal(status.slow, 4000);
   const firstHit = await victim.next(event => event.t === 'hit' && event.s === 'kv');
   assert.ok(firstHit.dmg > 0);
   assert.equal(bystander.inbox.some(event => event.t === 'status'), false);   // ngoài vùng
+  assert.equal(bystander.inbox.some(event => event.t === 'hit' && event.v === bystanderId), false);
 
   // Đang choáng: đòn chém thường bị máy chủ bỏ qua.
-  victim.send({t:'s', m:map, x:600, y:500, d:-1, st:0, f:[0, -1, .1]});
+  caster.send({t:'s', m:map, x:500, y:500, d:1, st:0});
+  victim.send({t:'s', m:map, x:550, y:500, d:-1, st:0, f:[0, -1, .1]});
   await wait(60);
-  const casterId = (await victim.next(event => event.t === 'w' && event.p.some(o => o.x === 500 && o.y === 500))).p.find(o => o.x === 500 && o.y === 500).id;
   victim.send({t:'hit', v:casterId, i:0});
   await wait(100);
   assert.equal(caster.inbox.some(event => event.t === 'hit' && event.v === casterId), false);
@@ -161,8 +186,11 @@ test('Máy chủ chạy Kiếm Vực: đã học, tầm, choáng một lần, ch
   offset = 3000 + swordDomainTiming.explosion * 1000 + 30;
   const blast = await victim.next(event => event.t === 'hit' && event.b === 'x');
   assert.ok(blast.dmg > firstHit.dmg);
+  const laterPulses = victim.inbox.filter(event => event.t === 'hit' && event.s === 'kv' && Number.isInteger(event.b));
+  assert.deepEqual([firstHit,...laterPulses].map(event => event.b),[0,1,2,3,4,5,6,7,8,9]);
+  assert.equal(bystander.inbox.some(event => event.t === 'hit' && event.v === bystanderId), false);
 
-  caster.send({t:'sdc', m:map, c:3, x:600, y:500});           // còn hồi chiêu
+  caster.send({t:'sdc', m:map, c:3});                        // còn hồi chiêu
   await wait(120);
   assert.equal(victim.inbox.some(event => event.t === 'sdc'), false);
 });

@@ -370,6 +370,14 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
     ctx.restore();
   }
 
+  function drawSwordLungePose(direction,loading,weapon,aim) {
+    ctx.save();
+    ctx.scale(swordsmanScale,swordsmanScale);
+    const [x,y]=dashArt.lunge(direction,loading,weapon,swordVisuals[weapon]?.bladeLength ?? 24,aim);
+    ctx.restore();
+    return [x*swordsmanScale,y*swordsmanScale];
+  }
+
   function drawDashRecovery(direction,weapon,auraTime) {
     ctx.save();
     ctx.scale(swordsmanScale,swordsmanScale);
@@ -400,5 +408,5 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
     ctx.restore();
   }
 
-  return {drawWalkingHero,drawDashPose,drawDashRecovery,drawJumpPose,drawAttackPose};
+  return {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose};
 }

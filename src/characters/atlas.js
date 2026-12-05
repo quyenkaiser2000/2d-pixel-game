@@ -1,6 +1,9 @@
+import {bodyAtlas} from './body-poses.js';
 import { swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
+  body:bodyAtlas,
+  talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,
   heroDash: new URL('../../assets/characters/thanh-van-luot.png', import.meta.url).href,
   heroWalk: new URL('../../assets/characters/thanh-van-di-bo.webp', import.meta.url).href,

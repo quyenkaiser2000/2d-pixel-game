@@ -32,6 +32,11 @@ export function createMap(ctx, plantBend) {
     return bridgeHeight * clamp((bridgeHalfLength - Math.abs(x - bridgeX)) / 12, 0, 1);
   }
 
+  function groundPointAt(x, y) {
+    const bridgeGroundY = y + surfaceHeightAt(x, bridgeY);
+    return {x, y:Math.abs(bridgeGroundY - bridgeY) <= bridgeHalfWidth ? bridgeGroundY : y};
+  }
+
   function pathX(y) {
     return 538 - 62 * Math.sin((y - 115) / 115) + 27 * Math.sin(y / 49);
   }
@@ -438,6 +443,6 @@ export function createMap(ctx, plantBend) {
   }
 
   return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise,
-    surfaceHeightAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk,
+    surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk,
     spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};
 }

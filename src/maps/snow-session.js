@@ -41,6 +41,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       const wolfHit=enemy.hitWolf(technique,axis);
       return pvp.hitPlayers(technique,axis) || wolfHit;
     },
+    talismanMonster:() => enemy.talismanTarget(),
+    bodyMonster:() => enemy.bodyTarget(),
+    talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : undefined,
     hitSpiritSkill:(attack,start,end)=>enemy.hitSpiritSkill(attack,start,end),
     flyingSwordTargets:()=>{
       const wolf=enemy.flyingSwordTarget();
@@ -123,6 +126,20 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
+    setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
+    setSkillAim:combat.setSkillAim, clearPracticeSkills:combat.clearPracticeSkills,
+    bodyEmpowered:combat.bodyEmpowered, bodySeals:combat.bodySeals,
+    castBody(skill,point) {
+      if (pvp.knockedOut() || !combat.castBody(skill,point)) return false;
+      cancelRun();
+      return true;
+    },
+    hasTalismanAnchor:combat.hasTalismanAnchor,
+    castTalisman(skill, point) {
+      if (pvp.knockedOut() || !combat.castTalisman(skill, point)) return false;
+      cancelRun();
+      return true;
+    },
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); },
     goTo(x,y){ combat.stopMeditation(); return autoRun.goTo(hero,x,y); },
     restorePosition(x,y){

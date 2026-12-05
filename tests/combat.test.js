@@ -6,17 +6,16 @@ import { cultivationTiers, foundationTier } from '../src/characters/cultivation-
 import { createSwordsman } from '../src/characters/swordsman.js';
 import { applyEquipment, applyPlayerTier, createPlayer } from '../src/characters/player.js';
 import { createSnowWolf } from '../src/npcs/snow-wolf.js';
-import { createTrainingTargets } from '../src/npcs/training-target.js';
+import { bodyBook } from '../src/skills/body-combat.js';
 import { createCombat } from '../src/skills/combat.js';
 import { createSkillCasting } from '../src/skills/skill-casting.js';
 import { advanceHeavenSword, getHeavenSwordProfile } from '../src/skills/heaven-sword.js';
 import { getSpiritRootSkill } from '../src/skills/spirit-root-skills.js';
-import { phaPhongKiemEffect, phaPhongKiemSkill } from '../src/skills/pha-phong-kiem.js';
 import {
   calculateCombatPower, calculateDamageReduction, calculateHitDamage, calculateSwordComboDamage
 } from '../src/skills/combat-stats.js';
 
-function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = {}, {flyingSwordLock} = {}) {
+function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = {}) {
   const axes = {x: 0, y: 0};
   const input = {axes: () => axes};
   const canWalk = () => true;
@@ -44,13 +43,13 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
   const combat = createCombat(character, world, input, effects, hud, {
     canAct: () => hero.hp > 0,
     targetDirection: () => enemy.targetDirection(),
+    bodyMonster: () => enemy.bodyTarget(),
     hitEnemy: (technique, axis) => enemy.hitWolf(technique, axis),
     hitSpiritSkill: (cast, start, end) => enemy.hitSpiritSkill(cast, start, end),
     flyingSwordTargets: () => {
       const target = enemy.flyingSwordTarget();
       return target ? [target] : [];
     },
-    flyingSwordLock,
     spiritTarget: () => enemy.encounter.targeted ? enemy.wolf : undefined
   });
   const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects, lootRoll);
@@ -167,80 +166,6 @@ test('Lệnh lướt trong lúc chém chỉ trừ thể lực khi bắt đầu l
   advanceFrames(6);
   assert.equal(combat.dash.active, true);
   assert.equal(hero.stamina, hero.player.stats.maxStamina - 20);
-});
-
-test('Phá Phong Kiếm lấy đà rồi đâm thẳng, mỗi mục tiêu trên đường chỉ trúng một lần', () => {
-  const trainingPosts = createTrainingTargets([[155, 102], [196, 102], [158, 121], [90, 102]]);
-  const {combat, hero, advanceFrames} = prepareCombat(undefined, undefined, undefined, {trainingPosts});
-  const {player} = hero;
-  const casting = createSkillCasting(() => 1);
-  assert.ok(player.skillBook.learn(phaPhongKiemSkill.id, player.tier));
-  assert.ok(player.skillBook.assign(2, phaPhongKiemSkill.id));
-  hero.direction=1;
-  assert.ok(casting.cast(hero, 2, () => combat.castSwordLunge()));
-  assert.equal(hero.qi, player.stats.maxQi-phaPhongKiemSkill.qiCost);
-  assert.equal(hero.stamina, player.stats.maxStamina);
-  assert.equal(casting.remaining(player, phaPhongKiemSkill.id), phaPhongKiemSkill.cooldown);
-  assert.ok(combat.attack());
-  advanceFrames(1);
-  assert.deepEqual([hero.x,hero.y], [100,100]);
-  assert.ok(trainingPosts.every(post => post.hitCount === undefined));
-  advanceFrames(6);
-  assert.ok(Math.abs(hero.x-100-phaPhongKiemEffect.distance)<1e-6);
-  assert.equal(hero.y, 100);
-  assert.deepEqual(trainingPosts.map(post => post.hitCount ?? 0), [1,1,0,0]);
-  assert.equal(combat.fight.index, 0);
-});
-
-test('Phá Phong Kiếm lao qua mục tiêu khóa lệch hướng và chỉ đâm trúng một lần', () => {
-  const spawn = [100, 100];
-  const [x,y] = spawn;
-  const target = {x:x+110, y:y+30};
-  const [post] = createTrainingTargets([[target.x, target.y+2]]);
-  const {combat, hero, advanceFrames} = prepareCombat(spawn, undefined, undefined,
-    {trainingPosts:[post]}, {flyingSwordLock:() => target});
-
-  assert.ok(combat.castSwordLunge());
-  advanceFrames(7);
-
-  const targetDistance = Math.hypot(target.x-x, target.y-y);
-  const travel = Math.hypot(hero.x-x, hero.y-y);
-  const cross = (hero.x-x)*(target.y-y)-(hero.y-y)*(target.x-x);
-  assert.equal(combat.dash.active, false);
-  assert.ok(Math.abs(cross)<1e-6);
-  assert.ok(hero.x>target.x && hero.y>target.y);
-  assert.ok(travel>=targetDistance+phaPhongKiemEffect.passDistance-1e-6);
-  assert.ok(travel<=phaPhongKiemEffect.distance+phaPhongKiemEffect.passDistance+1e-6);
-  assert.equal(post.hitCount, 1);
-});
-
-test('Phá Phong Kiếm lao theo phím và không đâm xuyên vật cản', () => {
-  const trainingPosts = createTrainingTargets([[142, 102]]);
-  const {combat, hero, axes, advanceFrames} = prepareCombat(undefined, undefined, undefined, {
-    canWalk:x=>x<125 || x>129, trainingPosts
-  });
-  hero.direction=-1;
-  axes.x=1;
-  assert.ok(combat.castSwordLunge());
-  axes.x=0;
-  advanceFrames(6);
-  assert.equal(combat.dash.active, false);
-  assert.ok(hero.x>120 && hero.x<125);
-  assert.equal(hero.y, 100);
-  assert.equal(trainingPosts[0].hitCount, undefined);
-});
-
-test('Choáng dừng cú lao Phá Phong Kiếm và hủy đòn đã đặt trước', () => {
-  const {combat, hero, advanceFrames} = prepareCombat();
-  assert.ok(combat.castSwordLunge());
-  assert.ok(combat.attack());
-  advanceFrames(2);
-  const {x,y} = hero;
-  combat.applyStatus({stun:1});
-  advanceFrames(4);
-  assert.deepEqual([hero.x,hero.y], [x,y]);
-  assert.equal(combat.dash.active, false);
-  assert.equal(combat.fight.index, -1);
 });
 
 // Chém liên tục từng combo đến khi hạ sói (Kiếm Khí đã giảm còn một phần năm sát thương).
@@ -640,31 +565,6 @@ test('Đang khóa mục tiêu: đi bằng phím hay bấm chuột chạy tới �
   assert.equal(hero.direction, -1);
 });
 
-test('Kiếm Vực nhấc người thi triển và giữ tâm ở vị trí xuất chiêu khi họ bước đi', () => {
-  const trainingPosts=createTrainingTargets([[500,300],[52,300],[51,300]]);
-  const {combat,hero,axes,advanceFrames}=prepareCombat([300,300],undefined,undefined,{trainingPosts},
-    {flyingSwordLock:()=>({x:600,y:300})});
-  assert.ok(combat.castSwordDomain());
-  axes.x=1;
-  advanceFrames(11);
-  assert.equal(combat.spiritCasterPose()?.type,'domain');
-  assert.ok(combat.spiritCasterPose().height>40);
-  assert.equal(hero.x,300);
-  assert.equal(combat.attack(),false);
-  assert.equal(combat.requestJump(),false);
-  assert.ok(trainingPosts.every(post=>post.hitCount===undefined));
-
-  advanceFrames(5);
-  assert.deepEqual(trainingPosts.map(post=>post.hitCount ?? 0),[1,1,0]);
-  assert.equal(hero.x,300);
-  advanceFrames(6);
-  assert.ok(hero.x>300);
-  assert.equal(combat.spiritCasterPose(),undefined);
-  assert.deepEqual(trainingPosts.map(post=>post.hitCount ?? 0),[2,2,0]);
-  advanceFrames(60);
-  assert.deepEqual(trainingPosts.map(post=>post.hitCount ?? 0),[11,11,0]);
-});
-
 test('Lưỡng Nghi Hồi Kiếm giữ tâm tại chỗ, quét ba nhịp rồi phóng kiếm theo hướng', () => {
   const posts = [
     [0,0], [80,0], [0,80], [50,0], [110,0], [110,18], [117,0]
@@ -799,4 +699,26 @@ test('Lần triệu hồi kế tiếp dùng số kiếm của đại cảnh gi�
   assert.ok(combat.castGuardianSword());
   advanceFrames(34);
   assert.equal(post.hitCount,3);
+});
+
+
+test('Kim Cương Thể chuyển sát thương quái thành cường hóa, Trấn Nhạc nhấc Tuyết Lang khỏi đất', () => {
+  const {combat,hero,enemy,advanceFrames}=prepareCombat([360,292],undefined,undefined,{mapWidth:900,mapHeight:600});
+  hero.bodyStance=true;
+  enemy.wolf.x=386;
+  enemy.wolf.y=292;
+  assert.equal(combat.castBody(bodyBook.skillAt(3)),true);
+  assert.equal(combat.absorbMonsterDamage(20),7);
+  assert.equal(combat.bodyEmpowered(),true);
+  advanceFrames(10);
+  const hp=enemy.wolf.hp;
+  assert.equal(combat.castBody(bodyBook.skillAt(4),{x:380,y:292}),true);
+  advanceFrames(10);
+  enemy.updateWolf(.125,false,hero.x,hero.y);
+  assert.ok(enemy.wolf.hp<hp);
+  assert.ok(enemy.wolf.bodyLift>10);
+  assert.equal(enemy.wolf.moving,false);
+  assert.equal(combat.bodyEmpowered(),false);
+  enemy.updateWolf(.55,false,hero.x,hero.y);
+  assert.equal(enemy.wolf.bodyLift,0);
 });

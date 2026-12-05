@@ -1,0 +1,175 @@
+.skills-panel [hidden]:is(.skills-layout, .talisman-panel),
+#skill-aim-hint[hidden] { display: none }
+
+.skill-paths {
+  display: flex;
+  gap: 6px;
+}
+
+.skill-paths button,
+.talisman-library button {
+  border: 1px solid #718b88;
+  color: #d8e5dc;
+  background: #12313b;
+}
+
+.skill-paths button {
+  padding: 8px 16px;
+  font: 700 15px var(--ui-font);
+}
+
+.skill-paths small {
+  margin-inline-start: 4px;
+  color: #bed1ce;
+  font-size: .76em;
+}
+
+.skill-paths button[aria-pressed="true"],
+.talisman-library button[aria-pressed="true"] {
+  color: #ffe4a0;
+  border-color: #be9e5f;
+  background: linear-gradient(110deg, #565137, #233d3e);
+}
+
+.talisman-panel {
+  display: grid;
+  grid-template-columns: minmax(185px, 1fr) minmax(0, 1.52fr);
+  align-items: start;
+  gap: clamp(12px, 3vw, 38px);
+  padding: clamp(14px, 2.6vw, 34px);
+  background: radial-gradient(ellipse at 85% 0%, #245152, #122937 70%);
+}
+
+.talisman-library ol {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.talisman-library button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 37px 1fr auto;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  text-align: start;
+  line-height: 1.15;
+}
+
+.talisman-library kbd {
+  padding: 2px 5px;
+  color: #ecd7a7;
+  background: #0f2631;
+  border: 1px solid #947b56;
+}
+
+.talisman-detail {
+  min-width: 0;
+  color: #e1e7dd;
+}
+
+.talisman-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 94px;
+  padding: 12px;
+  border: 1px solid #ac956684;
+  background: linear-gradient(115deg, #5a5038a0, #173843);
+}
+
+.talisman-card h3 { margin-top: 5px }
+.talisman-card p,
+.talisman-note {
+  color: #bdcfcb;
+  font-size: .87em;
+}
+
+.talisman-card .skills-art,
+.talisman-library .skills-art {
+  position: static;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+
+.talisman-card .skills-art { flex: 0 0 clamp(54px, 8vw, 76px) }
+
+.talisman-detail [data-talisman-description] {
+  margin: 12px 0;
+  line-height: 1.5;
+}
+
+.talisman-detail button {
+  margin: 14px 0 8px;
+  min-height: 38px;
+  padding: 6px 16px;
+}
+
+.talisman-note { display: block }
+
+[data-skill-icon="truy-phu"] { --skill-image: url("../../assets/ui/skills/truy-phu.png") }
+[data-skill-icon="troi-anh-phu"] { --skill-image: url("../../assets/ui/skills/troi-anh-phu.png") }
+[data-skill-icon="tam-tai-phu-tran"] { --skill-image: url("../../assets/ui/skills/tam-tai-phu-tran.png") }
+[data-skill-icon="hoan-vi-phu"] { --skill-image: url("../../assets/ui/skills/hoan-vi-phu.png") }
+.hud-skill-art[data-skill-icon$="-phu"],
+.hud-skill-art[data-skill-icon="tam-tai-phu-tran"] { image-rendering: pixelated }
+
+.hud-skill[data-skill-aiming],
+.hud-skill[data-skill-return] {
+  box-shadow: inset 0 0 0 2px #e6cb82, 0 0 8px #ffe4aa95;
+}
+.hud-skill[data-skill-return] { box-shadow: inset 0 0 0 2px #c4a8fa, 0 0 8px #c4a8fa95 }
+
+#world[data-aiming] { cursor: crosshair }
+#skill-aim-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: clamp(85px, 13%, 148px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 68%;
+  padding: 6px 15px;
+  background: linear-gradient(90deg, transparent, #112e3aed 14% 86%, transparent);
+  text-align: center;
+  color: #f4ead8;
+  pointer-events: none;
+  font-size: clamp(10px, 1.1vw, 14px);
+}
+
+#skill-aim-hint strong {
+  display: block;
+  color: #ffe1a0;
+  font-size: 1.12em;
+}
+.skill-aim-touch { display: none }
+@media (pointer: coarse) {
+  .skill-aim-touch { display: inline }
+  .skill-aim-mouse { display: none }
+}
+@media (max-width: 610px) {
+  .talisman-panel { grid-template-columns: 1fr }
+  .talisman-library ol { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .talisman-library button { grid-template-columns: 26px 1fr auto; padding: 4px; gap: 4px }
+}
+
+.talisman-detail .skills-primary {
+  border: 1px solid #c1a16c;
+  background: linear-gradient(#eac17c, #bd8e4b);
+  color: #202221;
+  font-weight: 700;
+}
+.game-shell[data-talisman-mode] .controls:not(.talisman-controls) { display: none }
+.game-shell[data-talisman-mode] .talisman-controls { display: block }
+@media (orientation: portrait) {
+  #skill-aim-hint {
+    top: calc(50% + 28.125vw + 8px);
+    bottom: auto;
+  }
+  .game-shell[data-talisman-mode] .talisman-controls { display: none }
+}

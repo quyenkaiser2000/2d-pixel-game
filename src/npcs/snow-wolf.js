@@ -43,7 +43,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
   const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false};
-  let slow, burn, stun=0;
+  let slow, burn, stun=0, launch;
   function onWolfBank(x,y) {
     return x<riverX(y)-riverHalfWidth-2;
   }
@@ -143,7 +143,35 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     }};
   }
 
-  // Kiếm Vực: nhịp đầu trúng sói gây choáng rồi làm chậm.
+  function talismanTarget() {
+    const target = flyingSwordTarget();
+    if (!target) return;
+    return {...target, y:wolf.y, bind() {
+      stun = Math.max(stun, 1);
+      if (!slow || slow.multiplier >= .55) slow = {remaining:Math.max(slow?.remaining ?? 0, 2), multiplier:.55};
+    }};
+  }
+
+  function bodyTarget() {
+    const target=flyingSwordTarget();
+    if (!target) return;
+    return {...target,y:wolf.y,hit(multiplier,axis,control) {
+      if (multiplier>0) target.hit(multiplier);
+      if (!control || wolf.hp<=0) return;
+      if (control.push) {
+        moveWolf(axis.x*control.push,axis.y*control.push,0);
+        stun=Math.max(stun,.12);
+      }
+      if (control.stun) stun=Math.max(stun,control.stun);
+      if (control.slow) slow={remaining:Math.max(slow?.remaining ?? 0,control.slow),multiplier:Math.min(slow?.multiplier ?? 1,.55)};
+      if (control.launch) {
+        stun=Math.max(stun,control.launch);
+        launch={time:control.launch,total:control.launch};
+      }
+    }};
+  }
+
+  // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 3 giây rồi chậm.
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
     return {key:'wolf', x:wolf.x, y:wolf.y, hit(multiplier, first) {
@@ -285,7 +313,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   }
 
   function wolfHitsHero(damageMultiplier,wasDashing) {
-    if (wasDashing || (dash.active && !dash.swordLunge)) {
+    if (wasDashing || dash.active) {
       encounter.dodged=true;
       return;
     }
@@ -349,11 +377,16 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     if (encounter.outcome) return;
     if (burn && !burn(dt)) burn=undefined;
     if (encounter.outcome) return;
+    if (launch) {
+      launch.time=Math.max(0,launch.time-dt);
+      wolf.bodyLift=Math.sin(launch.time/launch.total*Math.PI)*25;
+      if (!launch.time) launch=undefined;
+    }
     if (stun>0) {
       // Đang choáng: đứng im tại chỗ, đòn đang vồ dở bị ngắt.
       stun-=dt;
       wolf.moving=wolf.running=false;
-      if (wolf.state==='windup' || wolf.state==='biteWindup' || wolf.state==='lunge') setWolfState('idle');
+      if (wolf.state==='windup' || wolf.state==='biteWindup' || wolf.state==='lunge' || wolf.state==='bite') setWolfState('idle');
       return;
     }
     const speedMultiplier=slow?.multiplier ?? 1;
@@ -455,7 +488,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
     Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false});
-    slow=burn=undefined; stun=0;
+    slow=burn=launch=undefined; stun=0; wolf.bodyLift=0;
     resetJump();
     clearSpiritEffects();
     fight.index=-1; fight.age=0; fight.freeze=0; fight.direction=-1; fight.queued.length=0;
@@ -467,6 +500,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolf, encounter, flyingSwordTarget, domainTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

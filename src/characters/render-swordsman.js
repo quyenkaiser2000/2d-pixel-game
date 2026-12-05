@@ -192,7 +192,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
-    if (hero.bodyStance) {
+    // Phá Phong Kiếm luôn dùng pose kiếm đâm, kể cả khi hồ sơ còn giữ stance khác.
+    if (dash.active && dash.swordLunge) {
+      drawSwordsman(now,walkLift);
+    } else if (hero.bodyStance) {
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
       const pose=bodyPose?.column ?? (hero.meditating ? bodyArt.meditate : dash.active ? bodyArt.dash :
         hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));

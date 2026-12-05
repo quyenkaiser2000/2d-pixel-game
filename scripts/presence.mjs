@@ -26,7 +26,7 @@ const swordLungeSampleWindowMs = swordLungeDurationMs + 3 * tickMs;
 const basePlayer = restorePlayer(null).player;
 const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, realmId:basePlayer.tier.realmId, power:calculateCombatPower(baseStats)};
-const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000;
+const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000, regenActiveMs = 3000;
 const meditationCombatDelayMs = 5000;
 const spiritHealSkill = getSpiritRootSkill('moc');
 const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
@@ -836,7 +836,7 @@ export function attachPresence(server, identify, persistence) {
         void healthStore.flush(health);
       } else if (health.meditator) {
         tickMeditation(health,now);
-      } else if (!health.deadUntil && health.hp<player.stats.maxHp && now-health.hurtAt>regenDelayMs) {
+      } else if (!health.deadUntil && health.hp<player.stats.maxHp && now-health.hurtAt>regenDelayMs && now-player.stateAt<regenActiveMs) {
         health.hp=Math.min(player.stats.maxHp,health.hp+player.stats.maxHp*.03*tickMs/1000);
       }
     }

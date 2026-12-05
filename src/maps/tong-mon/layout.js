@@ -1,5 +1,5 @@
 import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
-  hallRidge,mainHallWidth,mainHallY,skywalk,terraces} from './plaza-layout.js';
+  hallRidge,mainHallWidth,mainHallY,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
@@ -109,10 +109,10 @@ export const guides=[
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
   {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
-  {id:'instructor',name:'Giáo tập Nội môn',x:1625,y:1967,style:'gold'},
+  {id:'instructor',name:'Giáo tập Nội môn',x:1780,y:931,style:'gold'},
   {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}
 ];
-export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:1700, y:1925, h:136, w:118, label:'Đá Thử Linh'};
+export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:ritual.x, y:ritual.y, h:136, w:118, label:'Đá Thử Linh'};
 export const interactionRadius = 38;
 export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];

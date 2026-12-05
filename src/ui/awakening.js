@@ -91,7 +91,7 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, inPoo
     qi.hidden = !capacity;
     if (capacity) setText(qi, `${amount.format(progress * capacity)} / ${amount.format(capacity)} linh khí`);
 
-    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở sân Sơn Môn để học pháp quyết.' :
+    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học pháp quyết.' :
       ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
       !isRefining ? 'Đã đạt cảnh giới cao nhất hiện tại.' :
       !permitted ? 'Học Pháp quyết vận công để luyện hóa Linh khí.' :

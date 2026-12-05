@@ -95,7 +95,7 @@ const targetLesson = {step:'lesson-target',event:'lesson-target',hint:'#target-b
   objective:'Ở gần Tuyết Lang, bấm nút Khóa mục tiêu hoặc nhấn Q để thực sự khóa mục tiêu trước trận đánh.'};
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
 const guidance = {step:'learn-qi', title:'Học Pháp quyết vận công', map:sect,
-  objective:'Gặp Giáo tập Nội môn ở Sơn Môn để học cách luyện Linh khí thành Tu vi.'};
+  objective:'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học cách luyện Linh khí thành Tu vi.'};
 const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-retreat-entrance', title:'Đến Linh Trì', map:sect,
   objective:'Tới cổng Linh Trì ở quảng trường Thiên Môn Phong để chuẩn bị lên Luyện Khí tầng 1.'};
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
@@ -208,7 +208,7 @@ export function chapterOneView(player, {journal = false} = {}) {
     return !job.once || !state.work.some(key => key.startsWith(`${id}/`));
   }) : [];
   const acceptedWork = availableWork.filter(id => state.work.includes(acceptedKey(`${id}/${level}`)));
-  const objective = task === start && journey?.shownStone ? 'Đến Đá Thử Linh ở sân Sơn Môn. Chạm vào đá để thức tỉnh Linh Căn.' : currentObjective(player, task);
+  const objective = task === start && journey?.shownStone ? 'Đến Đá Thử Linh ở quảng trường Thiên Môn Phong. Chạm vào đá để thức tỉnh Linh Căn.' : currentObjective(player, task);
   const view = {step:task.step, title:task.title, objective, targetMap:task.map, page:task.page, hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], active, tutorial, availableWork, acceptedWork,
     work:availableWork.map(id => ({id,...jobs[id],objective:currentObjective(player, {event:id,objective:jobs[id].objective}),
       accepted:acceptedWork.includes(id),reward:workReward(level)}))

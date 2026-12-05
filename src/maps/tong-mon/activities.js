@@ -21,7 +21,7 @@ const guidance={
 
 const guideIdentity={
   escort:{role:'Sơn Môn'},
-  instructor:{speaker:'Giáo tập Nội môn',role:'Sơn Môn'},
+  instructor:{speaker:'Giáo tập Nội môn',role:'Thiên Môn Phong'},
   smith:{speaker:'Thợ rèn Tần Thiết',role:'Xưởng rèn · Vấn Kiếm Phong'},
   trainer:{speaker:'Kiếm sư Hứa An',role:'Vấn Kiếm Phong'},
   elder:{speaker:'Trưởng lão Từ Chiếu',role:'Thiên Môn Điện'},
@@ -366,8 +366,8 @@ export function createJourney(state,hero,hud,training,runes) {
     });
     if(id==='escort' && needsAwakening()) {
       return converse(npc,{title:'Lễ thức tỉnh Linh căn',actionLabel:'Đã hiểu',
-        text:'Đá Thử Linh ở ngay sân Sơn Môn. Tới gần và chạm vào đá để biết mình có thể dẫn được hệ Linh khí nào.',
-        objective:'Chạm vào Đá Thử Linh ở sân Sơn Môn.'},()=>{
+        text:'Qua cổng lớn, lên quảng trường Thiên Môn Phong. Chạm Đá Thử Linh ở giữa quảng trường để biết mình có thể dẫn được hệ Linh khí nào.',
+        objective:'Chạm vào Đá Thử Linh ở quảng trường Thiên Môn Phong.'},()=>{
         state.guided=true;
         state.shownStone=true;
         hud.onChapterProgress?.();
@@ -382,7 +382,7 @@ export function createJourney(state,hero,hud,training,runes) {
       });
     } else if(action) return interactChapter(npc,action,view);
     else if(requiresAwakening() && (id==='elder' || id==='librarian' || id==='warden')) {
-      return converse(npc,{text:'Hãy chạm Đá Thử Linh ở sân Sơn Môn trước khi nhập môn.'});
+      return converse(npc,{text:'Hãy chạm Đá Thử Linh ở quảng trường Thiên Môn Phong trước khi nhập môn.'});
     } else if(id==='elder' && !state.drilled) {
       return converse(npc,{text:'Trước hết hãy sang Vấn Kiếm Phong và chém đủ ba cọc.'});
     } else if(id==='elder' && !state.elder) {

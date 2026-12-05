@@ -16,7 +16,7 @@ function atSeat(location) {
 }
 
 export function applyPlayAction(previous, saved, {hash,tab,action,now,health,confirmedAt}) {
-  const state = previous && {...previous};
+  const state = previous && typeof previous==='object' && !Array.isArray(previous) ? {...previous} : undefined;
   const current = ownsPlay(state, hash, tab, now);
   const releasing = ['release','disconnect'].includes(action) && state?.hash===hash && state.tab===tab;
   const claim = action==='claim' || action==='takeover';

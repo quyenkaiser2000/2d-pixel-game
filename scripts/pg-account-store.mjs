@@ -16,7 +16,17 @@ export function openPostgresAccountStore(db) {
   const appearanceFor = async (q, id) => (await q(
     'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
 
-  const playFor = async (q,id) => (await q('select state from game.play_sessions where account_id = $1',[id]))[0]?.state;
+  // `state` phải là object. Dòng cũ lưu nhầm thành chuỗi JSON (thư viện postgres mã hóa jsonb hai lần) thì
+  // giải mã lại; chuỗi quá dài hoặc không đọc được coi như không có phiên, để máy chủ không bị kéo sập.
+  const playFor = async (q,id) => {
+    const state=(await q('select state from game.play_sessions where account_id = $1',[id]))[0]?.state;
+    if (typeof state!=='string') return state;
+    if (state.length>2048) return undefined;
+    try {
+      const parsed=JSON.parse(state);
+      return parsed && typeof parsed==='object' && !Array.isArray(parsed) ? parsed : undefined;
+    } catch { return undefined; }
+  };
   const allowed = async (q,id,hash,tab) => {
     const state=await playFor(q,id);
     return tab ? ownsPlay(state,hash,tab,Date.now()) : !state;
@@ -111,7 +121,7 @@ export function openPostgresAccountStore(db) {
         if (action==='verify') return {status:await allowed(q,account.id,hash,tab)?200:423};
         const previous=await playFor(q,account.id), now=Date.now();
         if (action==='pulse' && previous?.started===undefined && ownsPlay(previous,hash,tab,now)) {
-          await q('update game.play_sessions set state=$2::jsonb where account_id=$1',[account.id,JSON.stringify({...previous,seen:now})]);
+          await q('update game.play_sessions set state=$2::text::jsonb where account_id=$1',[account.id,JSON.stringify({...previous,seen:now})]);
           return {status:200};
         }
         const saved=await readAccount(q,account);
@@ -120,7 +130,7 @@ export function openPostgresAccountStore(db) {
         if (result.status!==200 || !result.view) return result;
         const revision=saved.revision+(result.progress && (action==='boost'||action==='advance')?1:0);
         if (result.progress) await writeProgress(q,account.id,revision,result.progress);
-        if (result.state) await q(`insert into game.play_sessions values ($1,$2::jsonb)
+        if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)
           on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);
         else await q('delete from game.play_sessions where account_id = $1',[account.id]);
         return {status:200,revision,view:result.view,previous,account};

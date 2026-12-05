@@ -1,5 +1,6 @@
 import { advanceFromPractice, canPracticeAdvance, fieldCultivationPerSecond, practiceCultivation, qiAbsorptionRate, stoneMultiplier, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
+import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
@@ -642,6 +643,52 @@ const sideQuestCount = document.querySelector('#journey-side-count');
 let sideQuest, trackedQuestId;
 const trainingPrompt = document.querySelector('#training-prompt');
 
+function requiresIntroductionStart() {
+  return activeMap === defaultMap && player?.tier === mortalTier && !player.spiritRoots.awakened &&
+    !player.journeys[defaultMap]?.guided && !player.journeys[defaultMap]?.shownStone;
+}
+
+function trainingTarget() {
+  if (!player || !liveHero || pendingMap || playBlocked || liveHero.hp <= 0 ||
+      !loadError.hidden || !awakeningNotice.hidden || readingAwakening || advancingCultivation) return;
+  const chapter = chapterOneView(player);
+  const lesson = chapter.tutorial;
+  if (!lesson || lesson.step === 'intro') return;
+  const {step,page,hint} = lesson;
+  const find = visibleTrainingControl;
+  if (featureDialog.open) {
+    const panel = featureDialog.querySelector(`[data-hud-panel="${page}"]:not([hidden])`);
+    if (!panel) return;
+    if (step === 'lesson-channel-root') return find('[data-select-training-root]',panel) ??
+      find('[data-spirit-root-option][data-owned="true"]',panel);
+    if (step === 'lesson-armor-defense') return find('[data-confirm-defense]',panel);
+    if (step === 'lesson-equip' || step === 'lesson-wear-forged') {
+      const item = step === 'lesson-equip' ? 'hoang-ha-weapon' : chapter.forgeItem;
+      const choice = item && find(`[data-equipment-item="${CSS.escape(item)}"]`,panel);
+      return choice?.getAttribute('aria-pressed') === 'true' ? find('[data-equipment-action="equip"]',panel) :
+        choice || find('[data-equipment-slot-all]',panel);
+    }
+    if (step === 'lesson-craft') {
+      const recipe = find(`[data-forge-select="${trainingForgeRecipe}"]`,panel);
+      if (recipe && recipe.getAttribute('aria-pressed') !== 'true') return recipe;
+      return find('[data-forge-collect], [data-equipment-recipe]',panel) ?? recipe;
+    }
+  }
+  if (mapDialog.open) return step === 'lesson-map-yard' ? find('#training-yard-marker') : undefined;
+  if (quietSeatDialog.open) return step === 'lesson-retreat-practice'
+    ? find('[data-practice-advance]') ?? (!isCultivating() ? find('[data-practice-toggle]') : undefined)
+    : undefined;
+  if (isDialogOpen() || chapterRoute) return;
+  if (hint && lesson.atYard && atCombatTrainingYard()) return find(hint);
+  const interaction = document.querySelector('#interact-label').textContent;
+  if (step === 'awakening' && player.journeys[defaultMap]?.guided &&
+      ['Đá Thử Linh','Đệ tử dẫn đường'].includes(interaction)) return find('#interact');
+  if (step === 'lesson-retreat-practice' && activeMap === retreatMapId) return find('#interact');
+  return find('#journey-objective');
+}
+
+const updateTrainingPointer = createTrainingPointer(trainingTarget, requiresIntroductionStart);
+
 function atCombatTrainingYard() {
   return activeMap === 'tong-mon' && liveHero && liveHero.x >= 600 && liveHero.x <= 995 && liveHero.y >= 770 && liveHero.y <= 1035;
 }
@@ -658,7 +705,9 @@ function onTrainingAction(event, itemId) {
 function showTrainingPrompt(chapter) {
   const lesson = chapter?.tutorial || chapter?.step === 'lesson-target';
   trainingPrompt.hidden = !lesson || readingAwakening || !awakeningNotice.hidden || advancingCultivation;
-  if (lesson) setText(trainingPrompt, chapter.objective);
+  if (lesson) setText(trainingPrompt, requiresIntroductionStart()
+    ? 'Bấm nhiệm vụ bên dưới để gặp Đệ tử dẫn đường và bắt đầu đo Linh Căn.'
+    : chapter.objective);
 }
 
 const hud = {
@@ -1035,7 +1084,12 @@ for (const button of document.querySelectorAll('[data-open-chapter-journal]')) {
 mainQuestButton.addEventListener('click', () => {
   if (!player || pendingMap) return;
   const {step:id,targetMap:map,title} = chapterOneView(player);
-  routeFromQuestTracker(mainQuestButton, {id,map,title});
+  const starting = requiresIntroductionStart();
+  if (starting) {
+    player.journeys[defaultMap].guided = true;
+    hud.onChapterProgress();
+  }
+  routeFromQuestTracker(mainQuestButton, {id,map,title,openNpc:!starting});
 });
 sideQuestButton.addEventListener('click', () => {
   if (sideQuest && !pendingMap) routeFromQuestTracker(sideQuestButton, sideQuest);
@@ -1446,7 +1500,6 @@ async function showMap(id, route) {
     if (token === request) {
       pendingMap = undefined;
       view.removeAttribute('aria-busy');
-      if (activeMap === id && loadError.hidden) beginRequiredIntroduction();
     }
   }
 }
@@ -1466,22 +1519,6 @@ async function showMapFromHash() {
     return;
   }
   if (await showMap(id) && fromServer) rememberMapInUrl(id, true);
-}
-
-function beginRequiredIntroduction() {
-  if (playBlocked || activeMap !== defaultMap || !liveHero || liveHero.hp <= 0 || isDialogOpen() ||
-      player.tier !== mortalTier || player.spiritRoots.awakened || player.journeys[defaultMap]?.guided) return;
-  const {step:id,targetMap:map,title,objective} = chapterOneView(player);
-  hud.openQuestDialogue({
-    kind:'offer', required:true, speaker:'Nhập môn', title, objective,
-    text:'Đệ tử dẫn đường sẽ chỉ cho bạn cách thức tỉnh Linh Căn. Biết mình có hệ Linh Căn nào là bước đầu để học Pháp quyết vận công.',
-    actionLabel:'Bắt đầu nhiệm vụ',
-    onConfirm() {
-      player.journeys[defaultMap].guided = true;
-      hud.onChapterProgress();
-      routeFromQuestTracker(mainQuestButton,{id,map,title,openNpc:false});
-    }
-  });
 }
 
 function saveGuestJourney() {
@@ -1579,6 +1616,7 @@ function frame(now) {
       mapTrainingYard.style.top = `${position.y-bounds.top}px`;
     }
   }
+  updateTrainingPointer();
   requestAnimationFrame(frame);
 }
 

@@ -2,6 +2,7 @@ import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equ
 import {cultivationTiers} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {maps} from '../maps/index.js';
+import {chapterOneKey, restoreChapterOne} from '../quests/chapter-one.js';
 
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
@@ -61,6 +62,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];
   const market = save?.journeys?.['vong-trieu'];
+  const chapter = save?.journeys?.[chapterOneKey];
   player.journeys = {};
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
@@ -72,6 +74,9 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (market && ['ferry','sluice','draining','bell','done'].includes(market.stage)) {
     const stage = market.stage === 'draining' ? 'bell' : market.stage;
     player.journeys['vong-trieu'] = {stage, drain:stage === 'bell' || stage === 'done' ? 1 : 0, resonance:0};
+  }
+  if (chapter && typeof chapter === 'object' && !Array.isArray(chapter)) {
+    player.journeys[chapterOneKey] = restoreChapterOne(chapter);
   }
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)

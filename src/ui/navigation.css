@@ -159,6 +159,9 @@
 [data-hud-page="spirit-roots"] .hud-shortcut-icon, #feature-icon[data-hud-page="spirit-roots"] {
   background: url("../../assets/ui/spirit-roots-shortcut.png") center / 100% 100% no-repeat;
 }
+#feature-icon[data-hud-page="quests"] {
+  background: url("../../assets/ui/hud-icons.png") 33.333% 50% / 400% 300% no-repeat;
+}
 
 .hud-dialog {
   position: fixed;

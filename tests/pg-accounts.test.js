@@ -76,11 +76,13 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await api.saveHealth(accountId, {hp:0, deadUntil:now + 3000, hurtAt:now, lastCombatAt:now});
   const health = {hp:56.375, deadUntil:0, hurtAt:now, lastCombatAt:now};
   await api.saveHealth(accountId, health);
+  const chapter = {flags:['drill', 'bridge'], essence:28, work:['sword-drill/1', 'snow-tracks/2', 'accepted/gate-errand/2']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
     currency:{linhThach:25},
     equipment:{materials:{frost:3}},
-    journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0]}},
+    journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0]},
+      'chuong-1':{...chapter, flags:[...chapter.flags, 'unknown-flag'], work:[...chapter.work, 'gate-errand/1/2']}},
     location:{map:'tong-mon', x:1700, y:2001}
   };
   assert.equal((await call('progress', {method:'PUT', token, body:{revision:0, progress}})).status, 200);
@@ -103,6 +105,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);
   assert.deepEqual([...getJourneyState(player).herbs], ['thanh-diep']);
+  assert.deepEqual(account.progress.journeys['chuong-1'], chapter);
+  assert.deepEqual(player.journeys['chuong-1'], chapter);
   assert.deepEqual(account.progress.spiritRoots, {awakened:false, rootIds:[]});
 
   const loginToken = login.headers.get('set-cookie').split(';')[0];
@@ -122,6 +126,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const {account:resumedAccount} = await resumed.json();
   assert.equal(resumedAccount.revision, 4);
   assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
+  assert.deepEqual(resumedAccount.progress.journeys['chuong-1'], chapter);
   assert.equal(resumedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
   assert.equal(resumedAccount.progress.skills.slots[2], null);
   const restored = restorePlayer(resumedAccount.progress).player;
@@ -135,6 +140,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const importedAccount = await store.publicAccount(await store.lookup(imported.username));
   assert.deepEqual(importedAccount.character, imported.character);
   assert.deepEqual(importedAccount.progress.spiritRoots, roots);
+  assert.deepEqual(importedAccount.progress.journeys['chuong-1'], chapter);
   assert.equal(importedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
   assert.equal(importedAccount.progress.skills.slots[2], null);
   const namedWithoutProgress = {...imported, username:'imported_new', revision:0, progress:null,
@@ -158,4 +164,6 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const sale = await call('forge/sell', {method:'POST', token:loginToken, body:{revision, itemId:result.item.id}});
   assert.equal(sale.status, 200);
   assert.equal((await sale.json()).currency.linhThach, 45);
+  const {account:afterSale} = await (await call('account', {token:loginToken})).json();
+  assert.deepEqual(afterSale.progress.journeys['chuong-1'], chapter);
 });

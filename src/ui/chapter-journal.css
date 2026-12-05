@@ -1,0 +1,419 @@
+#feature-dialog[open]:has(.hud-chapter-view:not([hidden])) {
+  --journal-glint: #ffe3a1;
+  --journal-cut: polygon(0 7px, 4px 7px, 4px 3px, 8px 3px, 8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 3px, calc(100% - 4px) 3px, calc(100% - 4px) 7px, 100% 7px,
+    100% calc(100% - 7px), calc(100% - 4px) calc(100% - 7px), calc(100% - 4px) calc(100% - 3px),
+    calc(100% - 8px) calc(100% - 3px), calc(100% - 8px) 100%, 8px 100%,
+    8px calc(100% - 3px), 4px calc(100% - 3px), 4px calc(100% - 7px), 0 calc(100% - 7px));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(calc(100% - 28px), 830px);
+  height: min(calc(100dvh - 28px), 790px);
+  padding: 15px clamp(12px, 2.3vw, 29px) 16px;
+  overflow: hidden;
+  border-image: var(--frame) 48 78 48 78 / 30px 46px / 0 stretch;
+  background:
+    linear-gradient(90deg, transparent 49%, #46696a0e 50%, transparent 51%) center / 26px 26px,
+    radial-gradient(ellipse at center top, #23464b 0%, transparent 61%),
+    linear-gradient(150deg, #122831, #0b2028 48%, #112c32);
+  box-shadow: inset 0 0 0 3px #102b32, inset 0 0 0 4px #486863, 0 12px 36px #060d14d9;
+}
+
+#feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 72px;
+  margin: 0;
+  padding: 8px min(11%, 48px);
+  border: 0;
+}
+
+#feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 max(34px, 16%) 0;
+  background: url("../../assets/ui/hud-hotbar-rail.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+#feature-dialog:has(.hud-chapter-view:not([hidden])) .hud-dialog-heading h2 {
+  padding-bottom: 2px;
+  color: #ffe5a9;
+  font-size: clamp(22px, 4.4vw, 40px);
+  text-shadow: 0 2px #6b441f, 0 4px 6px #041719;
+}
+
+#feature-dialog:has(.hud-chapter-view:not([hidden])) #feature-icon {
+  width: clamp(26px, 6.2vw, 48px);
+  filter: drop-shadow(0 2px 0 #091d20);
+}
+
+#feature-dialog:has(.hud-chapter-view:not([hidden])) .hud-dialog-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #ffe5ac;
+  background: linear-gradient(#362b29, #162d32);
+  border-color: #8e734a;
+  box-shadow: inset 0 0 0 2px #0b2027, inset 0 0 0 3px #5d5140;
+  font-size: 24px;
+}
+
+.hud-chapter-view {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: 11px;
+  min-height: 0;
+}
+
+.hud-chapter-view :is(h3, p) { margin: 0 }
+
+.chapter-meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  color: #d9c49a;
+  font-size: .89rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.chapter-meta [data-chapter-essence] {
+  padding-inline: 7px;
+  border-inline-start: 1px solid #7b7f59;
+  color: #c9e7d4;
+  font-weight: 650;
+}
+
+.chapter-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chapter-filters button, .chapter-action {
+  --bevel: #658d85;
+  --fill: linear-gradient(#25464b, #132b33 80%);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 7px 9px;
+  border: 0;
+  clip-path: var(--journal-cut);
+  background: var(--bevel);
+  color: #e2ebe1;
+  font: 700 clamp(.82rem, 1.8vw, 1.02rem)/1.15 var(--ui-font);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chapter-filters button::before, .chapter-action::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 2px;
+  clip-path: var(--journal-cut);
+  background: var(--fill);
+  box-shadow: inset 0 0 0 1px #fff2b32e, inset 0 -5px 9px #06161c44;
+}
+
+.chapter-filters button::after, .chapter-action span {
+  content: '';
+  order: -1;
+  flex: 0 0 auto;
+  width: 21px;
+  aspect-ratio: 1;
+  background: url("../../assets/ui/hud-icons.png") var(--sprite-pos, 33.333% 50%) / 400% 300% no-repeat;
+  image-rendering: pixelated;
+}
+
+.chapter-filters [data-chapter-filter="all"]::after {
+  width: 14px;
+  background: currentColor;
+  clip-path: polygon(0 0, 42% 0, 42% 42%, 0 42%, 0 0, 58% 0, 100% 0, 100% 42%, 58% 42%, 58% 0,
+    0 58%, 42% 58%, 42% 100%, 0 100%, 0 58%, 58% 58%, 100% 58%, 100% 100%, 58% 100%, 58% 58%);
+}
+.chapter-filters [data-chapter-filter="main"] { --sprite-pos: 0 0 }
+.chapter-filters [data-chapter-filter="done"]::after {
+  width: 14px;
+  background: currentColor;
+  clip-path: polygon(0 47%, 15% 32%, 41% 58%, 85% 14%, 100% 30%, 41% 88%);
+}
+
+.chapter-filters button[aria-pressed="true"] {
+  --bevel: #ffdc96;
+  --fill: linear-gradient(128deg, #fff1be, #dab47b 63%, #c99b5c);
+  color: #3e271b;
+}
+
+.chapter-filters button:is(:hover, :focus-visible), .chapter-action:is(:hover, :focus-visible) {
+  --bevel: #fff2c0;
+  box-shadow: inset 0 0 0 4px #ffdf85;
+}
+
+.chapter-entries {
+  min-height: 0;
+  padding: 13px clamp(8px, 1.6vw, 15px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #bea374 #102a32;
+  border: 1px solid #456c6a;
+  background: #091f2666;
+  box-shadow: inset 0 0 0 2px #172f35, inset 0 0 0 3px #597c6f33;
+}
+
+.chapter-group + .chapter-group { margin-top: 19px }
+.chapter-group {
+  --section-rim: #d8aa74;
+  --section-ink: #ffe1a2;
+  --section-fill: #61373a;
+  --section-icon: 0 0;
+}
+
+.chapter-group-side {
+  --section-rim: #88b4a7;
+  --section-ink: #d5ede1;
+  --section-fill: #2a5356;
+  --section-icon: 33.333% 50%;
+}
+
+.chapter-group h3 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 43px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--section-rim);
+  background: linear-gradient(105deg, var(--section-fill), #132a2f44 78%);
+  color: var(--section-ink);
+  font: 700 clamp(1.12rem, 2.8vw, 1.55rem)/1.2 var(--ui-font);
+  text-shadow: 0 2px #0b2228;
+}
+
+.chapter-group h3::after {
+  content: '';
+  width: 36px;
+  height: 7px;
+  margin-inline-start: auto;
+  background:
+    linear-gradient(var(--section-rim), var(--section-rim)) center / 100% 1px no-repeat,
+    linear-gradient(45deg, transparent 28%, var(--section-rim) 28% 72%, transparent 72%) center / 6px 6px no-repeat;
+}
+
+.chapter-seal {
+  flex: 0 0 30px;
+  aspect-ratio: 1;
+  background:
+    url("../../assets/ui/hud-icons.png") var(--section-icon) / 400% 300% no-repeat,
+    linear-gradient(#213b40, #14252a);
+  border: 1px solid var(--section-rim);
+  image-rendering: pixelated;
+}
+
+.chapter-group :is(ol, ul) {
+  display: grid;
+  gap: 8px;
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-card {
+  --row-rim: #527d7b;
+  --row-fill: linear-gradient(116deg, #1d3d42, #132d35 72%);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 71px;
+  padding: 10px 11px;
+  border: 0;
+  clip-path: var(--journal-cut);
+  background: var(--row-rim);
+  color: #e5eee5;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.chapter-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  clip-path: var(--journal-cut);
+  background: var(--row-fill);
+  box-shadow: inset 0 0 0 2px #a7c1a112;
+}
+
+button.chapter-card { cursor: pointer; touch-action: manipulation }
+button.chapter-card:is(:hover, :focus-visible) {
+  --row-rim: #ffe3a1;
+  --row-fill: linear-gradient(116deg, #395454, #18424b 72%);
+  box-shadow: inset 0 0 0 3px #ffd78b;
+}
+
+[aria-current="step"] .chapter-card {
+  --row-rim: #dfae6b;
+  --row-fill: linear-gradient(116deg, #573335, #3a282e 48%, #1e2d36);
+  min-height: 85px;
+}
+[aria-current="step"] .chapter-card:is(:hover, :focus-visible) {
+  --row-rim: #fff0b9;
+  --row-fill: linear-gradient(116deg, #73453f, #493039 48%, #263844);
+}
+
+.chapter-card-art {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 7vw, 53px);
+  aspect-ratio: 1;
+  padding: 4px;
+  border: 1px solid #b69768;
+  background: radial-gradient(ellipse at center 78%, #396660, #0e262e 65%);
+  box-shadow: inset 0 0 0 2px #213b40, inset 0 0 0 3px #95784c88;
+}
+
+.chapter-card-art span {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: url("../../assets/ui/hud-icons.png") var(--quest-sprite, 33.333% 50%) / 400% 300% no-repeat;
+  filter: drop-shadow(0 2px 1px #081519);
+  image-rendering: pixelated;
+}
+
+.chapter-card[data-icon="awakening"] { --quest-sprite: 0 100% }
+.chapter-card[data-icon="training"] { --quest-sprite: 0 0 }
+.chapter-card[data-icon="sect"] { --quest-sprite: 100% 0 }
+.chapter-card[data-icon="snow"] { --quest-sprite: 0 50% }
+.chapter-card[data-icon="meditation"] { --quest-sprite: 100% 50% }
+.chapter-card[data-icon="wolf"] .chapter-card-art span {
+  background: url("../../assets/ui/forge/fang.png") center / contain no-repeat;
+}
+.chapter-card[data-icon="ice"] .chapter-card-art span {
+  background: url("../../assets/ui/forge/frost.png") center / contain no-repeat;
+}
+.chapter-card[data-icon="herbs"] .chapter-card-art span {
+  background: url("../../assets/ui/linh-can/moc.png") center / contain no-repeat;
+}
+
+.chapter-card-content { display: grid; gap: 4px }
+.chapter-card-title {
+  color: #e6eee2;
+  font: 700 clamp(1rem, 2.2vw, 1.19rem)/1.25 var(--ui-font);
+}
+[aria-current="step"] .chapter-card-title { color: var(--journal-glint) }
+.chapter-card-objective { color: #f3ead7; font-size: .92rem; line-height: 1.45 }
+.chapter-card-detail { color: #abd1c3; font-size: .78rem; line-height: 1.4 }
+
+.chapter-card-state {
+  justify-self: start;
+  max-width: 150px;
+  padding: 4px 9px;
+  border: 1px solid #83a9a2;
+  background: #263f47;
+  color: #e3f1e7;
+  font-size: .76rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+[aria-current="step"] .chapter-card-state {
+  border-color: #d8aa75;
+  background: #633939;
+  color: #ffe5aa;
+}
+.is-done .chapter-card-state { border-color: #628875; background: #254237; color: #bcebd0 }
+.is-locked .chapter-card-state { border-color: #5e7778; background: #20363c; color: #c2cbc2 }
+
+.chapter-empty {
+  padding: 13px 8px;
+  color: #bfcbc0;
+  font-size: .89rem;
+  text-align: center;
+}
+
+.chapter-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px 12px;
+}
+
+.chapter-action {
+  --bevel: #d8a468;
+  --fill: linear-gradient(#75483f, #4d2b30);
+  padding-inline: 17px;
+  color: #ffedbd;
+}
+.chapter-action span { --sprite-pos: 100% 100%; width: 24px }
+.chapter-footer [data-chapter-route-status] { margin-inline-end: auto; color: #ffe0ac; font-size: .84rem }
+
+.hud-chapter-view[data-routing] :is([data-chapter-route], [data-chapter-travel]) { cursor: wait }
+.chapter-entries:focus-visible, .hud-chapter-view :is(button, [tabindex]):focus-visible {
+  outline: 2px solid #fff4c1;
+  outline-offset: -4px;
+}
+
+@media (max-width: 540px) {
+  #feature-dialog[open]:has(.hud-chapter-view:not([hidden])) {
+    width: calc(100% - 16px);
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 8px 8px 10px;
+    border-image-width: 24px 27px;
+  }
+  #feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading { min-height: 55px }
+  #feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading::before { inset-inline: 12% }
+  #feature-dialog:has(.hud-chapter-view:not([hidden])) .hud-dialog-close {
+    top: -2px;
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .hud-chapter-view { gap: 8px }
+  .chapter-meta [data-chapter-essence] { border: 0 }
+  .chapter-filters { gap: 4px }
+  .chapter-filters button { gap: 4px; padding: 5px 3px }
+  .chapter-filters button::after { width: 16px }
+  .chapter-filters [data-chapter-filter="all"]::after, .chapter-filters [data-chapter-filter="done"]::after { width: 10px }
+  .chapter-group + .chapter-group { margin-top: 14px }
+  .chapter-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 5px;
+    padding: 8px;
+  }
+  .chapter-card-state { grid-column: 2; padding: 3px 6px }
+  .chapter-card-objective { font-size: .83rem }
+}
+
+@media (max-width: 360px) {
+  .chapter-filters button::after { display: none }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #feature-dialog[open]:has(.hud-chapter-view:not([hidden])) { padding-block: 5px }
+  #feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading { min-height: 50px }
+  .hud-chapter-view { gap: 5px }
+  .chapter-meta { display: none }
+}

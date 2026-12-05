@@ -154,15 +154,28 @@ export function createAutoRun(world) {
     hero.destination=undefined;
   }
 
-  async function goTo(hero,x,y) {
+  async function goTo(hero,x,y,{arrivalRadius=0}={}) {
     cancel(hero);
     if(hero.hp<=0) return false;
+    const goal={x,y}, start={x:hero.x,y:hero.y};
+    if(arrivalRadius>0 && distance(start,goal)<arrivalRadius) return true;
     const pending=new AbortController();
     search=pending;
-    const next=await findWalkingRoute(world,{x:hero.x,y:hero.y},{x,y},pending.signal);
+    const next=await findWalkingRoute(world,start,goal,pending.signal);
     if(pending.signal.aborted) return false;
     search=undefined;
     if(!next || hero.hp<=0) return false;
+    if(arrivalRadius>0) {
+      const index=next.findIndex(point=>distance(point,goal)<arrivalRadius);
+      if(index<0) return false;
+      const point=next[index], previous=next[index-1] ?? start;
+      const setback=Math.min(distance(previous,point),Math.max(0,arrivalRadius-distance(point,goal)-1));
+      if(setback>0) {
+        const fraction=setback/distance(previous,point);
+        next[index]={x:point.x+(previous.x-point.x)*fraction,y:point.y+(previous.y-point.y)*fraction};
+      }
+      next.length=index+1;
+    }
     route=next;
     hero.destination=route.at(-1);
     return true;

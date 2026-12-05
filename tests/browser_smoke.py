@@ -28,7 +28,7 @@ OBSERVE_CANVAS = """() => {
       window.desertLayers.push(image.dataset.oasisLayer);
     }
     if (this.canvas.id === 'world' && (image.src?.endsWith('/hero.png') ||
-        image.src?.endsWith('/thanh-van-di-bo.png') || image.dataset?.atlas === 'hero')) {
+        image.src?.endsWith('/thanh-van-di-bo.webp') || image.dataset?.atlas === 'hero')) {
       const {e: x, f: y} = this.getTransform();
       window.heroPosition = {x, y};
       window.heroDraws = (window.heroDraws ?? 0) + 1;
@@ -142,7 +142,8 @@ def tong_mon_start(page, url):
     page.goto(url)
     ready(page, 'tong-mon')
     expect(page.locator('#journey-zone')).to_have_text('Sơn môn')
-    expect(page.locator('#journey-objective')).to_contain_text('leo bậc đá')
+    expect(page.locator('#journey-objective')).to_contain_text('thức tỉnh linh căn')
+    expect(page.locator('#journey .hud-quest-side')).to_be_hidden()
     expect(page.locator('#encounter')).to_be_hidden()
     blocked_bridges = page.evaluate("""async url => {
       const [{createMap},{bridges}]=await Promise.all([
@@ -167,6 +168,180 @@ def tong_mon_start(page, url):
     expect(page.locator('#cultivation-progress-value')).to_have_text('0%')
     expect(page.locator('#cultivation-progress')).to_have_attribute('aria-valuetext', '0%')
     expect(page.locator('.hud-cultivation-readout')).to_have_text('0%')
+
+
+def tong_mon_awakening(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 720})
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    objective = page.locator('#journey-objective')
+    label = page.locator('#interact-label')
+    dialogue = page.locator('#npc-quest-dialog')
+    saved_roots = 'luyen-kiem:spirit-roots:v1:thanh-van'
+
+    def approach_escort():
+        page.keyboard.down('KeyD')
+        page.keyboard.down('KeyW')
+        try:
+            expect(page.locator('#interact')).to_be_visible()
+        finally:
+            page.keyboard.up('KeyW')
+            page.keyboard.up('KeyD')
+
+    try:
+        page.goto(url + '?debug=1#tong-mon')
+        ready(page, 'tong-mon')
+        expect(objective).to_contain_text('thức tỉnh linh căn')
+
+        page.locator('#progression-debug-button').click()
+        admin = page.locator('#progression-debug-dialog')
+        admin.locator('#debug-spirit-root').select_option('hoa')
+        admin.locator('#debug-add-spirit-root').click()
+        admin.locator('#debug-close').click()
+        expect(objective).to_contain_text('thức tỉnh linh căn')
+        assert page.evaluate('key => localStorage.getItem(key)', saved_roots) is None
+
+        approach_escort()
+        expect(label).to_have_text('Chạm Đá Thử Linh')
+        page.keyboard.press('KeyE')
+        expect(dialogue).to_be_visible()
+        expect(dialogue.get_by_role('heading', name='Lễ thức tỉnh Linh căn')).to_be_visible()
+        assert page.evaluate('key => localStorage.getItem(key)', saved_roots) is None
+        page.keyboard.press('Escape')
+        expect(dialogue).to_be_hidden()
+        assert page.evaluate('key => localStorage.getItem(key)', saved_roots) is None
+        page.keyboard.press('KeyE')
+        dialogue.get_by_role('button', name='Chạm Đá Thử Linh').click()
+        expect(page.locator('#journey-speech')).to_contain_text('Đá Thử Linh đã thức tỉnh linh căn')
+        expect(page.locator('#journey-main-title')).to_have_text('Ấn môn vọng lạnh')
+        expect(objective).to_contain_text('leo bậc đá')
+        expect(label).to_have_text('Đệ tử dẫn đường')
+        profile = page.evaluate('key => JSON.parse(localStorage.getItem(key))', saved_roots)
+        assert profile['awakened'] is True and 1 <= len(profile['rootIds']) <= 5, profile
+
+        page.reload()
+        ready(page, 'tong-mon')
+        expect(objective).to_contain_text('leo bậc đá')
+        approach_escort()
+        expect(label).to_have_text('Đệ tử dẫn đường')
+        page.locator('#interact').click()
+        expect(dialogue).to_be_visible()
+        dialogue.get_by_role('button', name='Tạm biệt').click()
+        assert page.evaluate('key => JSON.parse(localStorage.getItem(key))', saved_roots) == profile
+        page.locator('#hud-shortcuts [data-hud-page="spirit-roots"]').click()
+        roots = page.locator('[data-spirit-roots-panel]')
+        expect(roots).to_have_attribute('data-awakened', 'true')
+        assert roots.locator('[data-spirit-root-option][data-owned="true"]').evaluate_all(
+            'elements => elements.map(element => element.dataset.spiritRootOption).sort()'
+        ) == sorted(profile['rootIds'])
+    finally:
+        page.close()
+
+
+def chapter_quest_dialogues_and_journal(browser, url):
+    page = browser.new_page(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True,
+                            reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      const journey = 'luyen-kiem:journey:v1:thanh-van';
+      if (localStorage.getItem(journey)) return;
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem(journey, JSON.stringify({journeys:{'tong-mon':{drilled:true, elder:true, library:true,
+        trialReady:true, warden:true, sealed:true}, 'chuong-1':{flags:['drill'], essence:9, work:[]}}}));
+    })()""")
+    journal = page.locator('[data-hud-panel="quests"]')
+    dialogue = page.locator('#npc-quest-dialog')
+    main_card = page.locator('#journey .hud-quest-main')
+    side_card = page.locator('#journey .hud-quest-side')
+    main_title = main_card.locator('#journey-main-title')
+    main_progress = main_card.locator('#journey-main-progress')
+    side_objective = side_card.locator('#journey-side-objective')
+    work = lambda: page.evaluate("JSON.parse(localStorage.getItem('luyen-kiem:journey:v1:thanh-van')).journeys['chuong-1'].work")
+
+    def open_journal():
+        page.locator('#journey [data-open-chapter-journal]').click()
+        expect(journal).to_be_visible()
+
+    def arrive_at_escort():
+        expect(journal).to_be_hidden()
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Dấu giày dưới Sơn Môn', timeout=10000)
+        expect(dialogue).to_be_visible()
+        expect(dialogue.get_by_role('heading', name='Dấu giày dưới Sơn Môn')).to_be_visible()
+
+    try:
+        page.goto(url + '#rung-tuyet')
+        ready(page, 'rung-tuyet')
+        expect(main_card.get_by_text('Nhiệm vụ chính', exact=True)).to_be_visible()
+        expect(side_card.get_by_text('Nhiệm vụ phụ', exact=True)).to_be_visible()
+        expect(main_title).to_have_text('Vận công lên tầng 2')
+        expect(side_objective).to_contain_text('Dấu giày dưới Sơn Môn')
+        open_journal()
+        expect(journal.get_by_role('heading', name='Nhiệm vụ chính')).to_be_visible()
+        expect(journal.get_by_role('heading', name='Nhiệm vụ phụ')).to_be_visible()
+        journal.get_by_role('button', name='Phụ', exact=True).click()
+        expect(journal.get_by_role('heading', name='Nhiệm vụ chính')).to_be_hidden()
+        expect(journal.get_by_text('Có thể nhận').first).to_be_visible()
+        journal.get_by_role('button', name='Dẫn đường tới Dấu giày dưới Sơn Môn').click()
+        arrive_at_escort()
+        expect(page).to_have_url(re.compile(r'#tong-mon$'))
+        expect(dialogue.locator('[data-quest-dialogue-reward]')).to_contain_text('linh khí')
+        assert work() == []
+        dialogue.get_by_role('button', name='Nhận nhiệm vụ').click()
+        assert work() == ['accepted/gate-errand/1']
+        expect(main_title).to_have_text('Vận công lên tầng 2')
+        expect(main_progress).to_have_text('Linh khí 9/44')
+        expect(side_objective).to_contain_text('Dấu giày dưới Sơn Môn')
+
+        page.reload()
+        ready(page, 'tong-mon')
+        open_journal()
+        journal.get_by_role('button', name='Phụ', exact=True).click()
+        expect(journal.get_by_role('button', name='Dẫn đường tới Dấu giày dưới Sơn Môn')).to_contain_text('Đang tiến hành')
+        page.keyboard.press('Escape')
+        expect(journal).to_be_hidden()
+        expect(side_objective).to_contain_text('Dấu giày dưới Sơn Môn')
+        expect(side_objective).to_contain_text('Đang thực hiện')
+        side_objective.tap()
+        arrive_at_escort()
+        expect(dialogue.locator('[data-quest-dialogue-status]')).to_have_text('Báo cáo nhiệm vụ')
+        dialogue.get_by_role('button', name='Hoàn thành', exact=True).click()
+        assert work() == ['gate-errand/1']
+        expect(main_title).to_have_text('Vận công lên tầng 2')
+        expect(main_progress).to_have_text('Linh khí 16/44')
+        expect(side_objective).to_contain_text('Một chiêu trên sân gỗ')
+        open_journal()
+        journal.get_by_role('button', name='Đã xong', exact=True).click()
+        expect(journal.get_by_text('Dấu giày dưới Sơn Môn', exact=True)).to_be_visible()
+        assert journal.evaluate('node => node.scrollWidth <= node.clientWidth')
+    finally:
+        page.close()
+
+
+def chapter_route_recovers_after_map_error(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    source = (ROOT / 'src/engine/game.js').read_text()
+    frame = 'function frame(now, resumed = false) {'
+    assert source.count(frame) == 1
+    source = source.replace(frame, frame + "\n    if (window.failChapterMapFrame) {\n"
+                            "      window.failChapterMapFrame = false;\n"
+                            "      throw new Error('Temporary map frame failure');\n    }")
+    page.route('**/src/engine/game.js', lambda route: route.fulfill(body=source, content_type='text/javascript'))
+    try:
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon')
+        page.evaluate('window.failChapterMapFrame = true')
+        load_error = page.locator('#load-error')
+        expect(load_error).to_contain_text('Trò chơi gặp lỗi')
+        expect(load_error).to_be_visible()
+
+        page.locator('#journey [data-open-chapter-journal]').click()
+        page.get_by_role('button', name='Dẫn đường tới Lễ thức tỉnh Linh căn').click()
+        expect(load_error).to_be_hidden()
+        expect(page.locator('#feature-dialog')).to_be_hidden()
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Lễ thức tỉnh Linh căn', timeout=10000)
+        expect(page.locator('#npc-quest-dialog').get_by_role('button', name='Chạm Đá Thử Linh')).to_be_visible()
+    finally:
+        page.close()
 
 
 def cultivation_hud(page):
@@ -2142,6 +2317,9 @@ def main():
                 for page in (desktop_page, touch_page):
                     page.route('**/favicon.ico', lambda route: route.fulfill(status=204))
                 tong_mon_start(desktop_page, url)
+                tong_mon_awakening(browser, url)
+                chapter_quest_dialogues_and_journal(browser, url)
+                chapter_route_recovers_after_map_error(browser, url)
                 cultivation_hud(desktop_page)
                 navigation_hud(desktop_page)
                 cultivation_admin(desktop_page)

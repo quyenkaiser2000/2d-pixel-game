@@ -6,10 +6,11 @@ import { displayedStamina, formatMeterValue, formatNumber, setText } from './hud
 import { bindSkillsPanel } from './skills-panel.js';
 import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 import { bindAppearancePanel } from './appearance-panel.js';
+import { bindChapterJournal } from './chapter-journal.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
-  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang'
+  skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang', quests: 'Nhiệm vụ'
 };
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
@@ -26,6 +27,7 @@ export function bindFeatureDialog(dialog, actions) {
   const appearanceLink = dialog.querySelector('[data-open-appearance]');
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
+  const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 
   appearanceLink.addEventListener('click', () => {
@@ -68,6 +70,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'enhancement') showEnhancement(hero);
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero);
+    if (page === 'quests') showChapterJournal(player);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing});

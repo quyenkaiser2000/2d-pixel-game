@@ -16,14 +16,16 @@ import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, decomposeEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
-import { applyEquipment, applyPlayerTier, clampPlayerResources, createPlayer, playerCharacter, startingCharacter } from './characters/player.js';
+import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
+import { chapterOneView } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
+import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
@@ -62,6 +64,8 @@ const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
 const featureDialog = document.querySelector('#feature-dialog');
+const questDialogue = document.querySelector('#npc-quest-dialog');
+const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
 const meditateButton = document.querySelector('#meditate-button');
 const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
@@ -213,6 +217,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
     showSkillHotbar(liveHero);
     featureDialog.close();
   },
+  getCurrentMap: () => activeMap,
+  goToChapterObjective,
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const character = await accounts.setCharacterSkin(skin);
@@ -306,7 +312,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
-  || settingsDialog.open || progressionDebugDialog?.open;
+  || questDialogue.open || settingsDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
@@ -401,8 +407,26 @@ function showHero(hero, combatPower, noticeOptions) {
   minimap.draw(hero, false);
 }
 
+const mainQuestButton = document.querySelector('#journey-objective');
+const mainQuestTitle = document.querySelector('#journey-main-title');
+const mainQuestProgress = document.querySelector('#journey-main-progress');
+const sideQuestButton = document.querySelector('#journey-side-objective');
+const sideQuestTitle = document.querySelector('#journey-side-title');
+const sideQuestDetail = document.querySelector('#journey-side-detail');
+const sideQuestCard = sideQuestButton.closest('.hud-quest-side');
+const sideQuestCount = document.querySelector('#journey-side-count');
+let sideQuest, trackedQuestId;
+
 const hud = {
   receiveRewards: rewards.show,
+  onChapterProgress() {
+    if (pendingMap || !liveHero) return;
+    if (!chapterRoute) setChapterRouteNotice('');
+    refreshQuestTracker();
+    refreshHeroHud();
+    if (onlineAccount) void saveProgressNow();
+    else saveGuestJourney();
+  },
   showStatus,
   showHero,
   showTarget,
@@ -415,7 +439,8 @@ const hud = {
   comboCount: document.querySelector('#combo-count'),
   journey: document.querySelector('#journey'),
   journeyZone: document.querySelector('#journey-zone'),
-  journeyObjective: document.querySelector('#journey-objective'),
+  journeyObjective: document.querySelector('#journey-main-detail'),
+  journeyRouteStatus: document.querySelector('#journey-route-status'),
   journeySpeech: document.querySelector('#journey-speech'),
   interactButton: document.querySelector('#interact'),
   interactLabel: document.querySelector('#interact-label'),
@@ -424,6 +449,7 @@ const hud = {
 let game;
 let activeMap;
 let pendingMap;
+let chapterRoute;
 let request = 0;
 let detailLimit = maximumDetailWidth;
 let detailFloor = standardWidth;
@@ -462,7 +488,9 @@ function resizeMap() {
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
-  allowTab: () => accountDialog.open || characterCreationDialog.open || (featureDialog.open && featureDialog.dataset.appearance === 'true'),
+  allowTab: () => accountDialog.open || characterCreationDialog.open || questDialogue.open ||
+    (featureDialog.open && (featureDialog.dataset.appearance === 'true' ||
+      featureDialog.querySelector('[data-hud-panel="quests"]:not([hidden])'))),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
@@ -489,6 +517,7 @@ const input = createInput(hud, {
     if (clearSkillAim()) return;
     game?.cancelRun?.();
     game?.stopMeditation();
+    if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   },
   blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
@@ -498,6 +527,13 @@ function openDialog(dialog) {
   game?.blur();
   dialog.showModal();
 }
+
+hud.openQuestDialogue = details => {
+  if (!game || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return false;
+  game.cancelRun?.();
+  if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
+  return showQuestDialogue(details);
+};
 
 meditateButton.addEventListener('click', () => {
   if (pendingMap || !game) return;
@@ -556,6 +592,7 @@ progressionDebugDialog = bindProgressionDebug({
     const tier = cultivationTiers.find(tier => tier.id === id);
     if (!tier || !applyPlayerTier(liveHero, tier)) return false;
     player.cultivation.progress = 0;
+    refreshQuestTracker();
     refreshHeroHud();
     return true;
   },
@@ -565,6 +602,7 @@ progressionDebugDialog = bindProgressionDebug({
   },
   attemptAdvance(breakthroughSucceeded) {
     const result = advanceCultivation(liveHero, {stabilized:true, storyReady:true, breakthroughSucceeded});
+    refreshQuestTracker();
     refreshHeroHud();
     return advanceMessages[result];
   },
@@ -643,6 +681,33 @@ for (const button of shortcuts.querySelectorAll('[data-hud-page]')) {
     openDialog(featureDialog);
   });
 }
+for (const button of document.querySelectorAll('[data-open-chapter-journal]')) {
+  button.addEventListener('click', () => {
+    if (!liveHero || pendingMap) return;
+    showFeature('quests', liveHero, liveCombatPower);
+    if (!featureDialog.open) openDialog(featureDialog);
+  });
+}
+mainQuestButton.addEventListener('click', () => {
+  if (!player || pendingMap) return;
+  const {step:id,targetMap:map,title} = chapterOneView(player);
+  routeFromQuestTracker(mainQuestButton, {id,map,title});
+});
+sideQuestButton.addEventListener('click', () => {
+  if (sideQuest && !pendingMap) routeFromQuestTracker(sideQuestButton, sideQuest);
+});
+
+function routeFromQuestTracker(button, quest) {
+  void goToChapterObjective(quest).then(result => {
+    if (typeof result === 'string' && !chapterRoute) setChapterRouteNotice(result);
+  });
+  button.blur();
+}
+featureDialog.addEventListener('close', () => {
+  if (featureDialog.open || !chapterRoute || chapterRoute.walking || chapterRoute.loadingMap || !chapterRoute.fromJournal) return;
+  game?.cancelRun?.();
+  clearChapterRoute('Đã dừng dẫn đường.');
+});
 const settings = bindSettings(document.querySelector('#settings-button'), settingsDialog, openDialog,
   document.querySelector('.controls'));
 
@@ -719,6 +784,108 @@ function rememberMapInUrl(id) {
   }
 }
 
+function setChapterRouteNotice(message) {
+  const field = hud.journeyRouteStatus;
+  setText(field, message);
+  field.hidden = !message;
+}
+
+function clearChapterRoute(message = '') {
+  chapterRoute = undefined;
+  setChapterRouteNotice(message);
+}
+
+const chapterDestinationFor = scene => scene?.world.chapterDestination ?? scene?.chapterDestination;
+const trackedChapterWorkFor = scene => scene?.world.trackedChapterWork?.() ?? scene?.trackedChapterWork?.();
+
+function refreshQuestTracker() {
+  const chapter = chapterDestinationFor(game) ? chapterOneView(player) : undefined;
+  mainQuestButton.disabled = !chapter || chapter.step === 'complete';
+  setText(mainQuestTitle, chapter?.title ?? '');
+  mainQuestProgress.hidden = !chapter?.hint;
+  if (chapter?.hint) setText(mainQuestProgress, `Linh khí ${chapter.essence}/${chapter.cost}`);
+
+  const work = chapter?.work ?? [];
+  trackedQuestId = trackedChapterWorkFor(game);
+  sideQuest = work.find(job => job.id === trackedQuestId) ?? work.find(job => job.accepted && job.map === activeMap) ??
+    work.find(job => job.accepted) ?? work.find(job => job.map === activeMap) ?? work[0];
+  sideQuestCard.hidden = !sideQuest;
+  if (!sideQuest) return;
+  setText(sideQuestTitle, sideQuest.title);
+  sideQuestButton.title = sideQuest.objective;
+  sideQuestCount.hidden = work.length <= 1;
+  if (work.length > 1) {
+    setText(sideQuestCount, `+${work.length - 1}`);
+    sideQuestCount.title = `Còn ${work.length - 1} nhiệm vụ phụ trong nhật ký`;
+  }
+  refreshSideQuestDetail();
+}
+
+function refreshSideQuestDetail() {
+  if (!sideQuest) return;
+  const progress = game?.world.chapterWorkProgress?.(sideQuest.id);
+  const status = sideQuest.accepted ? 'Đang thực hiện' : sideQuest.map === 'tong-mon' ? 'Có thể nhận' : 'Có thể làm';
+  setText(sideQuestDetail, progress ?? `${status} · ${sideQuest.contact}`);
+}
+
+function checkChapterArrival() {
+  if (!chapterRoute?.walking || pendingMap || !liveHero) return;
+  const {id,map,point,title,end} = chapterRoute;
+  if (liveHero.destination === end && end) return;
+  const reachedEnd = !end || (liveHero.x === end.x && liveHero.y === end.y);
+  const arrived = activeMap === map && liveHero.hp > 0 && !liveHero.destination && reachedEnd &&
+    Math.hypot(liveHero.x - point.x, liveHero.y - point.y) < point.radius;
+  if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
+  if (point.npcId && (document.hidden || isDialogOpen())) return;
+  clearChapterRoute(`Đã đến · ${title}`);
+  if (point.npcId && hasChapterObjective(id, map)) game.world.openChapterDialogue?.(id);
+}
+
+function hasChapterObjective(id, map) {
+  const current = chapterOneView(player);
+  return (current.step === id && current.targetMap === map && id !== 'complete') ||
+    current.work.some(job => job.id === id && job.map === map);
+}
+
+async function goToChapterObjective({id,map,title}) {
+  if (!liveHero || pendingMap || !maps.has(map)) return 'Đang tải bản đồ. Hãy thử lại sau.';
+  if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
+  if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
+  clearSkillAim();
+  const route = {id,map,title,fromJournal:featureDialog.open,
+    loadingMap:activeMap !== map || !chapterDestinationFor(game) || !loadError.hidden};
+  chapterRoute = route;
+  game?.cancelRun?.();
+  setChapterRouteNotice(`Đang tìm đường · ${title}`);
+  const fail = message => {
+    if (chapterRoute === route) clearChapterRoute(message);
+    return message;
+  };
+  if (route.loadingMap) {
+    if (!await showMap(map, route)) return fail('Chưa thể đến bản đồ của nhiệm vụ.');
+    if (chapterRoute !== route) return false;
+    rememberMapInUrl(map);
+    if (!hasChapterObjective(id, map)) return fail('Nhiệm vụ đã chuyển bước. Bấm mục tiêu mới để dẫn đường.');
+  }
+  const getDestination = chapterDestinationFor(game);
+  if (!getDestination) return fail('Bản đồ chưa tải dữ liệu dẫn đường. Tải lại game để cập nhật.');
+  const point = getDestination(id);
+  if (!point) return fail(`Chưa có điểm dẫn đường cho ${title}.`);
+  const found = await game.goTo(point.x, point.y, {arrivalRadius:point.radius}).catch(error => {
+    console.error(error);
+    return false;
+  });
+  if (chapterRoute !== route) return false;
+  if (!found) return fail('Không tìm thấy lối tới điểm nhiệm vụ.');
+  Object.assign(route, {point,walking:true,end:liveHero.destination});
+  refreshQuestTracker();
+  input.clear();
+  if (featureDialog.open) featureDialog.close();
+  setChapterRouteNotice(`Đang dẫn đường · ${title}`);
+  checkChapterArrival();
+  return true;
+}
+
 for (const [id, info] of maps) {
   const button = document.createElement('button');
   button.type = 'button';
@@ -734,12 +901,14 @@ for (const [id, info] of maps) {
   switcher.append(button);
 }
 
-async function showMap(id) {
+async function showMap(id, route) {
   if (!player) return;
   if (id === pendingMap) return;
-  if (id === activeMap && !pendingMap && loadError.hidden) return true;
+  if (id === activeMap && game && !pendingMap && loadError.hidden && (!route || chapterDestinationFor(game))) return true;
+  if (!onlineAccount && !pendingMap) saveGuestJourney();
   mapRouteRequest=undefined;
   clearSkillAim();
+  if (route !== chapterRoute || !route) clearChapterRoute();
   game?.cancelRun?.();
   game?.stopMeditation();
   game?.blur();
@@ -747,6 +916,7 @@ async function showMap(id) {
   if (mapDialog.open) mapDialog.close();
   if (progressionDebugDialog?.open) progressionDebugDialog.close();
   if (featureDialog.open) featureDialog.close();
+  if (questDialogue.open) questDialogue.close();
   const token = ++request;
   const map = maps.get(id);
   const files = {...swordsmanFiles, ...map.assets};
@@ -796,6 +966,7 @@ async function showMap(id) {
     game?.dispose?.();
     game = nextGame;
     activeMap = id;
+    refreshQuestTracker();
     initialPosition = undefined;
     presence.setMap(id);
     resetFrameSampling();
@@ -841,6 +1012,12 @@ function showMapFromHash() {
   showMap(maps.has(id) ? id : initialPosition?.map ?? defaultMap);
 }
 
+function saveGuestJourney() {
+  if (onlineAccount || !player?.journeys?.['tong-mon'] || !liveHero || !activeMap) return;
+  const {tier,cultivation,journeys} = snapshotPlayer(player);
+  savePlayerData('journey', player, {tier,cultivation,journeys});
+}
+
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
 let lastHiddenTick;
@@ -868,12 +1045,19 @@ function tick(now) {
       game.advanceAmbient(Math.max(0,now-cursor)/1000);
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
-    if (!hidden) game?.frame(now, previousHiddenTick !== undefined);
+    if (!hidden) {
+      game?.frame(now, previousHiddenTick !== undefined);
+      if (trackedQuestId !== trackedChapterWorkFor(game)) refreshQuestTracker();
+      else refreshSideQuestDetail();
+    }
     if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
+    checkChapterArrival();
   } catch (error) {
     console.error(error);
+    game?.cancelRun?.();
     game?.dispose?.();
     game = undefined;
+    clearChapterRoute();
     loadError.textContent = 'Trò chơi gặp lỗi. Mở Bản đồ để tải lại.';
     loadError.hidden = false;
   }
@@ -903,6 +1087,7 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => {
   resetFrameSampling();
   if (document.hidden) {
+    if (!pendingMap) saveGuestJourney();
     input.clear();
     game?.blur();
     lastHiddenTick = lastAnimationFrame;
@@ -925,17 +1110,26 @@ saveProgressNow = accounts.saveNow;
 const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
 accounts.init().then(async ({account, offline}) => {
   if (offline) {
-    player = createPlayer(undefined, {
-      savedSkills:readPlayerData('skills', startingCharacter),
-      savedSpiritRoots:readPlayerData('spirit-roots', startingCharacter),
-      onSpiritRootsAwakened:profile => savePlayerData('spirit-roots', startingCharacter, profile)
-    });
+    const guest = readPlayerData('journey', startingCharacter);
+    ({player} = restorePlayer({
+      ...guest,
+      skills:readPlayerData('skills', startingCharacter),
+      spiritRoots:readPlayerData('spirit-roots', startingCharacter)
+    }, undefined, {
+      onSpiritRootsAwakened:profile => {
+        savePlayerData('spirit-roots', startingCharacter, profile);
+        refreshQuestTracker();
+      }
+    }));
   } else if (account) {
     onlineAccount = account;
     const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);
     const restored = restorePlayer(account.progress, undefined, {
       character:playerCharacter(appearance),
-      onSpiritRootsAwakened:() => { void saveProgressNow(); }
+      onSpiritRootsAwakened:() => {
+        refreshQuestTracker();
+        void saveProgressNow();
+      }
     });
     player = restored.player;
     initialPosition = restored.location;

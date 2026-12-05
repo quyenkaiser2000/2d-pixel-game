@@ -2,9 +2,11 @@
 
 Game luyện kiếm trên trình duyệt. **Tông Môn** là bản đồ khởi đầu, từ sơn môn nhỏ dưới chân núi đến đại điện và bốn đỉnh bao quanh. Dùng `#tong-mon`, `#rung-tuyet` hoặc `#khe-truc` để mở thẳng một bản đồ. Khi đổi map, nhân vật xuất hiện tại điểm bắt đầu của map mới.
 
-Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Ở **Tông Môn**, leo bậc đá tới quảng trường rồi theo hướng dẫn nhập môn. Nhấn **E** hoặc chạm nút tương tác khi đứng gần NPC, linh thảo hay ấn môn.
+Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Tại Sơn Môn của **Tông Môn**, gặp đệ tử dẫn đường, nhấn **E** để mở hội thoại rồi chọn **Chạm Đá Thử Linh**. Sau khi thức tỉnh Linh căn, leo bậc đá tới quảng trường và theo hướng dẫn nhập môn. Dùng **E** hoặc nút tương tác khi đứng gần NPC, linh thảo hay ấn môn.
 
 Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và chém chéo. Qua cầu phía tây để đấu Tuyết Lang. Dùng Shift né cú vồ và nối combo khi sói hồi sức.
+
+Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng Sơ kỳ từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở hội thoại nếu mục tiêu là NPC. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 
 ## Chạy project
 

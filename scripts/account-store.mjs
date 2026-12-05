@@ -3,6 +3,7 @@ import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
+import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 
 const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')) OR (appearance = 'male' AND skin = 'lam-phong'))";
 const appearanceSchema = `
@@ -104,6 +105,12 @@ export function questRows(journeys) {
   }
   const market = journeys['vong-trieu'];
   if (market) rows.push(['vong-trieu', market.stage]);
+  const chapter = journeys[chapterOneKey];
+  if (chapter) {
+    rows.push([chapterOneKey, `essence/${chapter.essence}`]);
+    for (const flag of chapter.flags) rows.push([chapterOneKey, `flag/${flag}`]);
+    for (const work of chapter.work) rows.push([chapterOneKey, `work/${work}`]);
+  }
   return rows;
 }
 
@@ -119,8 +126,20 @@ export function readQuests(rows) {
     } else if (map === 'sa-mac') {
       const desert = journeys[map] ??= {explored:[]};
       if (objective !== 'started') desert.explored.push(objective);
-    } else if (map === 'vong-trieu') journeys[map] = {stage:objective};
+    } else if (map === 'vong-trieu') {
+      journeys[map] = {stage:objective};
+    } else if (map === chapterOneKey) {
+      const separator = objective.indexOf('/');
+      if (separator < 0) continue;
+      const field = objective.slice(0, separator);
+      const value = objective.slice(separator + 1);
+      const chapter = journeys[map] ??= {flags:[], essence:0, work:[]};
+      if (field === 'flag') chapter.flags.push(value);
+      if (field === 'work') chapter.work.push(value);
+      if (field === 'essence' && /^\d+$/.test(value)) chapter.essence = Number(value);
+    }
   }
+  if (journeys[chapterOneKey]) journeys[chapterOneKey] = restoreChapterOne(journeys[chapterOneKey]);
   return journeys;
 }
 

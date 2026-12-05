@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="./src/ui/map-transition.css">
   <link rel="stylesheet" href="./src/ui/reward-toasts.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
+  <link rel="stylesheet" href="./src/ui/chapter-journal.css">
+  <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
@@ -82,10 +84,36 @@
           </div>
         </div>
       </section>
-      <section id="journey" class="hud-journey" aria-label="Hành trình nhập môn" hidden>
-        <h2 class="hud-journey-heading"><span class="hud-icon icon-quests" aria-hidden="true"></span>Nhiệm vụ</h2>
+      <section id="journey" class="hud-journey" aria-label="Theo dõi nhiệm vụ" hidden>
+        <h2 class="hud-journey-heading">
+          <button type="button" class="hud-journey-journal" data-open-chapter-journal aria-haspopup="dialog" aria-controls="feature-dialog" aria-label="Mở nhật ký nhiệm vụ">
+            <span class="hud-icon icon-quests" aria-hidden="true"></span>Nhiệm vụ
+          </button>
+        </h2>
         <p id="journey-zone"></p>
-        <p id="journey-objective" aria-live="polite"></p>
+        <div class="hud-quest-list">
+          <section class="hud-quest-card hud-quest-main" aria-labelledby="journey-main-kind">
+            <div class="hud-quest-card-head">
+              <h3 class="hud-quest-kind" id="journey-main-kind">Nhiệm vụ chính</h3>
+              <span class="hud-quest-count" id="journey-main-progress" hidden></span>
+            </div>
+            <button type="button" id="journey-objective" aria-live="polite" disabled>
+              <span class="hud-quest-title" id="journey-main-title"></span>
+              <span class="hud-quest-detail" id="journey-main-detail"></span>
+            </button>
+          </section>
+          <section class="hud-quest-card hud-quest-side" aria-labelledby="journey-side-kind" hidden>
+            <div class="hud-quest-card-head">
+              <h3 class="hud-quest-kind" id="journey-side-kind">Nhiệm vụ phụ</h3>
+              <span class="hud-quest-count" id="journey-side-count" hidden></span>
+            </div>
+            <button type="button" id="journey-side-objective">
+              <span class="hud-quest-title" id="journey-side-title"></span>
+              <span class="hud-quest-detail" id="journey-side-detail"></span>
+            </button>
+          </section>
+        </div>
+        <p id="journey-route-status" role="status" hidden></p>
         <p id="journey-speech" aria-live="polite" hidden></p>
       </section>
     </div>
@@ -304,9 +332,50 @@
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
       <p>Ngồi thiền hồi máu và Chân khí khi đã rời giao tranh đủ 5 giây.</p>
       <button id="meditate-button" type="button" aria-keyshortcuts="V">Ngồi thiền · V</button>
+      <button type="button" data-open-chapter-journal>Nhật ký nhiệm vụ</button>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
+    <section class="hud-chapter-view" data-hud-panel="quests" hidden>
+      <div class="chapter-meta">
+        <p>Chương 1 · Vết Nứt Dưới Trận Nguyệt</p>
+        <p data-chapter-essence hidden></p>
+      </div>
+      <div class="chapter-filters" role="group" aria-label="Lọc nhiệm vụ">
+        <button type="button" data-chapter-filter="all" aria-pressed="true" aria-controls="chapter-entries">Tất cả</button>
+        <button type="button" data-chapter-filter="main" aria-pressed="false" aria-controls="chapter-entries">Chính</button>
+        <button type="button" data-chapter-filter="side" aria-pressed="false" aria-controls="chapter-entries">Phụ</button>
+        <button type="button" data-chapter-filter="done" aria-pressed="false" aria-controls="chapter-entries">Đã xong</button>
+      </div>
+      <div class="chapter-entries" id="chapter-entries" tabindex="0" aria-label="Danh sách nhiệm vụ">
+        <section class="chapter-group chapter-group-main" aria-labelledby="chapter-main-heading" data-chapter-main-group>
+          <h3 id="chapter-main-heading"><span class="chapter-seal" aria-hidden="true"></span>Nhiệm vụ chính</h3>
+          <ol data-chapter-main></ol>
+        </section>
+        <section class="chapter-group chapter-group-side" aria-labelledby="chapter-work-heading" data-chapter-work-group>
+          <h3 id="chapter-work-heading"><span class="chapter-seal" aria-hidden="true"></span>Nhiệm vụ phụ</h3>
+          <ul data-chapter-work></ul>
+        </section>
+        <p class="chapter-empty" data-chapter-empty hidden></p>
+      </div>
+      <footer class="chapter-footer" hidden>
+        <p data-chapter-route-status role="status" hidden></p>
+        <button type="button" class="chapter-action" data-chapter-travel hidden><span aria-hidden="true"></span><b></b></button>
+      </footer>
+      <template data-chapter-card>
+        <li>
+          <div class="chapter-card">
+            <span class="chapter-card-art" aria-hidden="true"><span></span></span>
+            <span class="chapter-card-content">
+              <strong class="chapter-card-title"></strong>
+              <span class="chapter-card-objective" hidden></span>
+              <small class="chapter-card-detail" hidden></small>
+            </span>
+            <span class="chapter-card-state"></span>
+          </div>
+        </li>
+      </template>
+    </section>
     <section class="appearance-panel" data-hud-panel="appearance" hidden>
       <div class="appearance-layout">
         <section class="appearance-library" aria-labelledby="appearance-list-title">
@@ -337,6 +406,30 @@
         <button type="button" class="character-appearance-link" data-back-character>Về bảng nhân vật</button>
       </div>
     </section>
+  </dialog>
+  <dialog id="npc-quest-dialog" aria-labelledby="npc-quest-speaker" aria-describedby="npc-quest-text">
+    <div class="quest-dialogue-plate">
+      <header class="quest-dialogue-heading">
+        <img class="quest-dialogue-portrait" data-quest-dialogue-portrait alt="" width="76" height="76" decoding="async" hidden>
+        <div class="quest-dialogue-identity">
+          <span class="quest-dialogue-status" data-quest-dialogue-status></span>
+          <h2 id="npc-quest-speaker" data-quest-dialogue-speaker></h2>
+          <p data-quest-dialogue-role hidden></p>
+        </div>
+        <button class="quest-dialogue-close" type="button" data-quest-dialogue-close aria-label="Đóng hội thoại" autofocus>×</button>
+      </header>
+      <div class="quest-dialogue-body">
+        <h3 data-quest-dialogue-title hidden></h3>
+        <p id="npc-quest-text" data-quest-dialogue-text></p>
+        <dl class="quest-dialogue-details" data-quest-dialogue-details hidden>
+          <div data-quest-dialogue-objective hidden><dt>Mục tiêu</dt><dd></dd></div>
+          <div data-quest-dialogue-reward hidden><dt>Phần thưởng</dt><dd></dd></div>
+        </dl>
+      </div>
+      <footer class="quest-dialogue-footer">
+        <button class="quest-dialogue-confirm" type="button" data-quest-dialogue-confirm></button>
+      </footer>
+    </div>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">
     <span class="account-brand" aria-hidden="true">Luyện Kiếm</span>

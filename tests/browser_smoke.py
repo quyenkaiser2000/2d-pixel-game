@@ -194,7 +194,16 @@ def tong_mon_awakening(browser, url):
         expect(title).to_have_text('Học Pháp quyết vận công')
         tracker.click()
         page.locator('#npc-quest-dialog[open]').get_by_role('button', name='Học pháp quyết').click(timeout=20000)
-        expect(title).to_have_text('Nhận kiếm tập')
+        expect(title).to_have_text('Chọn hệ dẫn khí')
+        tracker.click()
+        page.locator('#feature-dialog[open] [data-select-training-root]').click()
+        expect(title).to_have_text('Tìm đường tới Sân Kiếm')
+        page.locator('#feature-dialog .hud-dialog-close').click()
+        tracker.click()
+        expect(page.locator('#map-dialog[open] #training-yard-marker')).to_be_visible()
+        expect(title).to_have_text('Tìm đường tới Sân Kiếm')
+        page.locator('#training-yard-marker').click()
+        expect(title).to_have_text('Nhận kiếm tập', timeout=30000)
         expect(page.locator('.training-overlay')).to_have_count(0)
     finally:
         page.close()
@@ -206,7 +215,7 @@ def mandatory_cultivation_hud(browser, url):
     page.add_init_script("""(() => {
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
       localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'pham-nhan',
-        cultivation:{initiation:{learned:true,element:'kim'}},journeys:{'tong-mon':{shownStone:true}}}));
+        cultivation:{initiation:{learned:true,element:'kim'}},journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:['lesson-channel-root','lesson-map-yard'],work:[]}}}));
     })()""")
     try:
         page.goto(url + '#tong-mon')
@@ -234,9 +243,20 @@ def linh_tri_quest(browser, url):
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
       localStorage.setItem(key, JSON.stringify({tier:'pham-nhan',currency:{linhThach:2},
         cultivation:{progress:.8,initiation:{learned:true,element:'kim'}},
-        journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:['lesson-wear-forged'],work:[]}}}));
+        journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:['lesson-wear-forged','lesson-channel-root','lesson-map-yard'],forgeItem:'hoang-ha-armor',work:[]}},
+        equipment:{inventory:['hoang-ha-armor'],equipped:{armor:'hoang-ha-armor'}}}));
     })()""")
     try:
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon')
+        expect(page.locator('#journey-main-title')).to_have_text('Kiểm tra Phòng ngự')
+        page.locator('#journey-objective').click()
+        sheet = page.locator('#feature-dialog[open]')
+        expect(sheet.locator('[data-defense-comparison]')).to_contain_text('khi mặc áo')
+        expect(page.locator('#journey-main-title')).to_have_text('Kiểm tra Phòng ngự')
+        sheet.locator('[data-confirm-defense]').click()
+        expect(page.locator('#journey-main-title')).to_have_text('Đến Linh Trì')
+        sheet.locator('.hud-dialog-close').click()
         page.goto(url + '#tieu-vu')
         ready(page, 'tieu-vu')
         expect(page.locator('#journey-main-title')).to_have_text('Tiến lên Luyện Khí tầng 1')

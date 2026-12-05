@@ -1037,4 +1037,18 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   border-color: #efd18a;
   box-shadow: 0 0 14px #d8ffc776;
 }
-#cultivation-result:empty { display: none }
+#cultivation-result:empty, #cultivation-prerequisite:empty { display: none }
+
+.hud-map-space:has(#training-yard-marker:not([hidden])) { position: relative }
+#training-yard-marker {
+  position: absolute;
+  z-index: 1;
+  translate: -50% -50%;
+  min-height: 32px;
+  padding: .25rem .55rem;
+  color: #fff0c2;
+  background: #17353b;
+  border: 1px solid #e9c173;
+  border-radius: 4px;
+  white-space: nowrap;
+}

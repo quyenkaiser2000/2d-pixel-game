@@ -9,7 +9,7 @@ import {applyEquipment, createPlayer} from '../src/characters/player.js';
 import {craftEquipment} from '../src/characters/equipment-crafting.js';
 import {questRows, readQuests} from '../scripts/account-store.mjs';
 import {createTrainingTargets, strikeTrainingTarget} from '../src/npcs/training-target.js';
-import {canCultivateTier, chapterOneKey, chapterOneView, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {canCultivateTier, chapterOneKey, chapterOneView, recordChapterOne, recordInitiationLesson, restoreChapterOne, trainingArmorDefense} from '../src/quests/chapter-one.js';
 import {createJourney, getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {guides, runeLocations, spiritStone, trainingLocations} from '../src/maps/tong-mon/layout.js';
 
@@ -90,6 +90,14 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(recordInitiationLesson(player,'lesson-craft'),false);
   assert.equal(canEnterRetreat(player),true);
   assert.equal(canCultivateTier(player),true);
+  assert.equal(chapterOneView(player).step,'lesson-channel-root');
+  assert.equal(recordInitiationLesson(player,'lesson-channel-root','invalid'),false);
+  assert.equal(selectCultivationElement(player,roots.rootIds[0]),true);
+  assert.equal(recordInitiationLesson(player,'lesson-channel-root',roots.rootIds[0]),true);
+  assert.equal(chapterOneView(player).step,'lesson-map-yard');
+  assert.equal(recordInitiationLesson(player,'lesson-receive-sword'),false);
+  assert.deepEqual(journey.chapterDestination('lesson-map-yard'),{x:690,y:909,radius:25});
+  assert.equal(recordInitiationLesson(player,'lesson-map-yard'),true);
   assert.equal(chapterOneView(player).step,'lesson-receive-sword');
   goTo('trainer');
   journey.interact();
@@ -122,6 +130,13 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(applyEquipment(hero,'armor',item.id),true);
   assert.equal(recordInitiationLesson(player,'lesson-wear-forged'),true);
   assert.ok(player.equipment.inventory.includes(item.id));
+  assert.equal(chapterOneView(player).step,'lesson-armor-defense');
+  assert.equal(recordInitiationLesson(player,'lesson-retreat-entrance'),false);
+  assert.ok(trainingArmorDefense(player).wearing > trainingArmorDefense(player).without);
+  assert.equal(applyEquipment(hero,'armor',null),true);
+  assert.equal(recordInitiationLesson(player,'lesson-armor-defense'),false);
+  assert.equal(applyEquipment(hero,'armor',item.id),true);
+  assert.equal(recordInitiationLesson(player,'lesson-armor-defense'),true);
   assert.equal(chapterOneView(player).step,'lesson-retreat-entrance');
   assert.equal(recordInitiationLesson(player,'lesson-retreat-entrance'),true);
   assert.equal(chapterOneView(player).step,'lesson-retreat-practice');

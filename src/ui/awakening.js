@@ -1,5 +1,5 @@
 import { qiAbsorptionRate, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
-import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
+import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
 import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import { getSpiritRoot, spiritRootColors } from '../characters/spirit-roots.js';
@@ -81,7 +81,7 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, inPoo
     const ready = canAdvanceHere();
     const time = Math.ceil(initiation.stoneTime);
     const fullMessage = !canFinishCultivationTraining(player)
-      ? 'Tu vi đã đầy. Hoàn thành nhiệm vụ chính hiện tại để tiến tầng.'
+      ? `Tu vi đã đầy. Hoàn thành nhiệm vụ «${chapterOneView(player).title}» để tiến tầng.`
       : player.tier === perfectedTier
       ? 'Tu vi đã đầy. Đột phá Trúc Cơ cần chuẩn bị riêng.'
       : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
@@ -95,7 +95,7 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, inPoo
       ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
       !isRefining ? 'Đã đạt cảnh giới cao nhất hiện tại.' :
       !permitted ? 'Học Pháp quyết vận công để luyện hóa Linh khí.' :
-      (progress === 1 ? (player.tier.realmId === 'pham-nhan' && !pool ? 'Xuống vùng nước Linh Trì để lên Luyện Khí tầng 1.' : fullMessage) :
+      (progress === 1 ? (player.tier.realmId === 'pham-nhan' && !pool && canFinishCultivationTraining(player) ? 'Xuống vùng nước Linh Trì để lên Luyện Khí tầng 1.' : fullMessage) :
       active ? 'Đang hấp thu linh khí và luyện hóa thành tu vi.' :
       meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.'));
     if (element.options.length !== roots.length || roots.some((id,i)=>element.options[i]?.value !== id)) {

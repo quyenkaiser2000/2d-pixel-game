@@ -280,6 +280,7 @@
     </div>
     <div class="hud-map-space">
       <canvas id="map-overview" width="800" height="480" aria-label="Địa hình và vị trí hiện tại của nhân vật" aria-describedby="map-route-hint"></canvas>
+      <button type="button" id="training-yard-marker" hidden>Sân Kiếm</button>
     </div>
     <p id="map-route-hint" role="status"></p>
     <nav id="map-switcher" aria-label="Chọn khu vực">
@@ -324,6 +325,10 @@
         <div><dt>Phòng ngự</dt><dd><span data-value="defense"></span> <small class="hud-stat-detail" data-value="damageReduction"></small></dd></div>
         <div><dt>Sát thương combo <small class="hud-stat-detail">Mục tiêu 0 Phòng ngự</small></dt><dd data-value="comboDamage"></dd></div>
       </dl>
+      <div class="cultivation-footer" data-defense-lesson hidden>
+        <p data-defense-comparison></p>
+        <button type="button" data-confirm-defense>Xác nhận Phòng ngự</button>
+      </div>
     </section>
     <section data-hud-panel="equipment" hidden></section>
     <section data-hud-panel="craft" hidden></section>
@@ -341,6 +346,7 @@
       </dl>
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
       <p>Vận công ở bất kỳ đâu để tăng 0,001% Tu vi mỗi giây. Xuống vùng nước Linh Trì để hấp thu nhanh hơn.</p>
+      <p id="cultivation-prerequisite"></p>
       <p id="cultivation-result" role="status"></p>
       <div class="cultivation-footer"><button id="open-cultivation-seat" type="button">Vận công</button>
         <button id="go-to-spirit-pool" type="button">Đến Linh Trì</button></div>

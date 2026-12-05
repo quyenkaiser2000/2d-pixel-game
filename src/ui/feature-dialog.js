@@ -23,13 +23,21 @@ export function bindFeatureDialog(dialog, actions) {
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
-  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'));
+  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'), element => {
+    if (actions.selectTrainingRoot(element)) showFeature('spirit-roots', viewedHero, viewedCombatPower);
+  });
+  const defenseLesson = dialog.querySelector('[data-defense-lesson]');
+  const defenseComparison = defenseLesson.querySelector('[data-defense-comparison]');
+  const confirmDefense = defenseLesson.querySelector('[data-confirm-defense]');
   const appearanceLink = dialog.querySelector('[data-open-appearance]');
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 
+  confirmDefense.addEventListener('click', () => {
+    if (actions.inspectTrainingArmor()) showFeature('character', viewedHero, viewedCombatPower);
+  });
   appearanceLink.addEventListener('click', () => {
     showFeature('appearance', viewedHero, viewedCombatPower);
     dialog.querySelector('[data-skin][aria-pressed="true"]').focus();
@@ -76,6 +84,16 @@ export function bindFeatureDialog(dialog, actions) {
         setText(field, values[field.dataset.value]);
       }
     }
+    if (page === 'character') {
+      defenseLesson.hidden = actions.trainingLesson(player) !== 'lesson-armor-defense';
+      if (!defenseLesson.hidden) {
+        const comparison = actions.trainingArmorDefense(player);
+        confirmDefense.disabled = !comparison;
+        setText(defenseComparison, comparison
+          ? `Phòng ngự khi tháo áo ${formatNumber(comparison.without)} → khi mặc áo ${formatNumber(comparison.wearing)}.`
+          : 'Hãy mặc chiếc áo giáp vừa rèn để xem mức tăng Phòng ngự.');
+      }
+    }
     if (page === 'equipment') showEquipment(hero);
     if (page === 'craft') showCraft(hero);
     if (page === 'enhancement') showEnhancement(hero);
@@ -84,7 +102,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'quests') showChapterJournal(player);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
-      showSpiritRoots(profile, {testing});
+      showSpiritRoots(profile, {testing, trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root'});
     }
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);

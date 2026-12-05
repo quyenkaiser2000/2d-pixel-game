@@ -2,7 +2,15 @@ const lesson = (event, title, objective, page, hint, atYard = false) => Object.f
   step:event, event, title, objective, map:'tong-mon', page, hint, atYard
 });
 
+export const channelRootLesson = lesson('lesson-channel-root', 'Chọn hệ dẫn khí',
+  'Mở Linh Căn, đọc thông tin một hệ đã thức tỉnh rồi chọn hệ đó để dẫn khí khi vận công.', 'spirit-roots');
+export const mapYardLesson = lesson('lesson-map-yard', 'Tìm đường tới Sân Kiếm',
+  'Mở Bản đồ, chọn Sân Kiếm ở Vấn Kiếm Phong rồi theo đường đến gặp Hứa An.', 'map');
+export const armorDefenseLesson = lesson('lesson-armor-defense', 'Kiểm tra Phòng ngự',
+  'Mở Nhân vật để so sánh Phòng ngự khi có và khi tháo chiếc áo giáp vừa rèn.', 'character');
+
 export const initiationLessons = Object.freeze([
+  channelRootLesson, mapYardLesson,
   lesson('lesson-receive-sword', 'Nhận kiếm tập', 'Gặp Kiếm sư Hứa An tại Sân Kiếm và bấm Nhận kiếm tập.'),
   lesson('lesson-equip', 'Trang bị kiếm tập', 'Chọn kiếm tập trong Túi đồ rồi bấm Mặc để cầm kiếm.', 'equipment'),
   lesson('lesson-sword', 'Ba thức liên hoàn', 'Đến sân của Hứa An. Đứng trước cọc và nối ba nhát Kiếm Khí bằng phím 1 hoặc J. Nhát cuối phải chạm cọc.', null, '[data-cast-slot="1"]', true),
@@ -15,7 +23,8 @@ export const trainingForgeRecipe = 'hoang-tung-moc-armor';
 export const forgeLessons = Object.freeze([
   lesson('lesson-smith-supplies', 'Gặp thợ rèn', 'Đến Xưởng rèn ở Vấn Kiếm Phong. Gặp thợ rèn Tần Thiết để nhận nguyên liệu.', null),
   lesson('lesson-craft', 'Rèn áo giáp đầu tiên', 'Mở Chế tạo, chọn Áo giáp Tùng Mộc, bật Tùng Mộc Chi Tủy rồi bấm Chế phôi.', 'craft'),
-  lesson('lesson-wear-forged', 'Mặc áo giáp vừa rèn', 'Mở Trang bị, chọn đúng áo giáp vừa rèn trong túi rồi bấm Mặc.', 'equipment')
+  lesson('lesson-wear-forged', 'Mặc áo giáp vừa rèn', 'Mở Trang bị, chọn đúng áo giáp vừa rèn trong túi rồi bấm Mặc.', 'equipment'),
+  armorDefenseLesson
 ]);
 
 export const initiationLessonIds = [...initiationLessons, ...forgeLessons].map(({event}) => event);

@@ -1,7 +1,7 @@
 import { mortalTier, cultivationTiers, perfectedTier, foundationTier } from '../characters/cultivation-tiers.js';
-import { getEquipmentItem } from '../characters/equipment.js';
+import { getEquipmentItem, previewEquipment } from '../characters/equipment.js';
 import { retreatMapId } from '../maps/cultivation-retreat.js';
-import { forgeLessons, initiationLessons, initiationLessonIds, trainingForgeRecipe } from './initiation-lessons.js';
+import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
 
 export const chapterOneKey = 'chuong-1';
@@ -126,9 +126,20 @@ export function trainingForgeItem(player) {
   if (flags.includes('lesson-craft') && !forgeItem) return inventory.find(isTrainingArmor);
 }
 
+const newLessons = [channelRootLesson, mapYardLesson, armorDefenseLesson];
+
+export function trainingArmorDefense(player) {
+  const equippedArmor = player.equipment.equipped.armor;
+  if (!isTrainingArmor(equippedArmor)) return;
+  const item = trainingForgeItem(player);
+  if (item && equippedArmor !== item) return;
+  const without = previewEquipment(player,'armor',null);
+  return {without:without.stats.defense, wearing:player.stats.defense};
+}
+
 export function canFinishCultivationTraining(player) {
   const {flags} = chapterState(player);
-  if (player.tier === mortalTier) return flags.includes('lesson-wear-forged');
+  if (player.tier === mortalTier) return flags.includes('lesson-wear-forged') && newLessons.every(({event}) => flags.includes(event));
   const required = tasks.find(task => task.tier === player.tier.id);
   return Boolean(required && player.journeys?.[sect]?.sealed && flags.includes(required.event));
 }
@@ -137,14 +148,17 @@ export function canCultivateTier(player) {
   return Boolean(player.spiritRoots.awakened && player.cultivation.initiation.learned && player.tier.cultivationQi);
 }
 
-export function recordInitiationLesson(player, event, itemId) {
+export function recordInitiationLesson(player, event, choiceId) {
   const view = chapterOneView(player);
   if (view.step !== event || (view.tutorial?.event !== event && event !== targetLesson.event)) return false;
   const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
+  if (event === channelRootLesson.event &&
+      (player.cultivation.initiation.element !== choiceId || !player.spiritRoots.rootIds.includes(choiceId))) return false;
+  if (event === armorDefenseLesson.event && !trainingArmorDefense(player)) return false;
   if (event === 'lesson-equip' && player.equipment.equipped.weapon !== 'hoang-ha-weapon') return false;
   if (event === 'lesson-craft') {
-    if (!isTrainingArmor(itemId) || !player.equipment.inventory.includes(itemId)) return false;
-    state.forgeItem = itemId;
+    if (!isTrainingArmor(choiceId) || !player.equipment.inventory.includes(choiceId)) return false;
+    state.forgeItem = choiceId;
   } else if (event === 'lesson-wear-forged' && (!view.forgeItem || player.equipment.equipped.armor !== view.forgeItem)) {
     return false;
   }
@@ -184,15 +198,19 @@ export function chapterOneView(player, {journal = false} = {}) {
   const journey = player.journeys?.[sect];
   const active = awakened && Boolean(journey?.sealed);
   const forgeItem = trainingForgeItem(player);
-  const completed = task => task.event === 'lesson-craft' && !state.flags.includes('lesson-wear-forged')
-    ? Boolean(forgeItem) : state.flags.includes(task.event);
+  const woreTrainingArmor = state.flags.includes('lesson-wear-forged');
+  const completed = task => {
+    if (task.event === 'lesson-craft') return woreTrainingArmor || Boolean(forgeItem);
+    if (task.event === 'lesson-smith-supplies' && forgeItem) return true;
+    // An existing armor completion already implies the preceding combat and forge lessons.
+    if (woreTrainingArmor && !newLessons.includes(task) && (initiationLessons.includes(task) || forgeLessons.includes(task))) return true;
+    return state.flags.includes(task.event);
+  };
   const mortal = player.tier === mortalTier;
-  const lesson = mortal && !state.flags.includes('lesson-wear-forged') && initiationLessons.find(stage => !completed(stage));
-  const forgeLesson = mortal && !state.flags.includes('lesson-wear-forged') && forgeLessons.find(stage =>
-    !completed(stage) && (stage.event !== 'lesson-smith-supplies' || !forgeItem));
+  const lesson = mortal && [...initiationLessons, ...forgeLessons].find(stage => !completed(stage));
   const retreatLesson = mortal && (completed(retreatEntranceLesson) ? retreatPracticeLesson : retreatEntranceLesson);
   const tutorial = !awakened ? start : !initiation.learned ? guidance :
-    mortal ? lesson || forgeLesson || retreatLesson : !active ? intro : undefined;
+    mortal ? lesson || retreatLesson : !active ? intro : undefined;
   const tierIndex = player.tier === mortalTier ? -1 : cultivationTiers.indexOf(player.tier);
   // Old saves may already be several tiers ahead. Recover missing story objectives in order.
   const storyTask = tasks.find((entry,index) => index <= tierIndex && !completed(entry));

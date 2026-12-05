@@ -26,7 +26,7 @@ import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './chara
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
-import { canCultivateTier, chapterOneKey, chapterOneView, recordInitiationLesson } from './quests/chapter-one.js';
+import { canCultivateTier, canFinishCultivationTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -68,6 +68,7 @@ const mapDialog = document.querySelector('#map-dialog');
 const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
+const mapTrainingYard = document.querySelector('#training-yard-marker');
 const featureDialog = document.querySelector('#feature-dialog');
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
@@ -388,7 +389,15 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   getCurrentMap: () => activeMap,
   goToChapterObjective,
-  onTrainingAction,
+  selectTrainingRoot(element) {
+    if (!liveHero || pendingMap || isCultivating() || chapterOneView(player).step !== 'lesson-channel-root') return false;
+    return selectCultivationElement(player,element) && onTrainingAction('lesson-channel-root',element);
+  },
+  inspectTrainingArmor() {
+    return onTrainingAction('lesson-armor-defense');
+  },
+  trainingArmorDefense,
+  trainingLesson: player => chapterOneView(player).step,
   trainingInstruction(page) {
     const chapter=chapterOneView(player);
     return chapter.page===page ? chapter.objective : '';
@@ -605,6 +614,12 @@ function showHero(hero, combatPower, noticeOptions) {
     practicing ? 'Dừng vận công' : 'Vận công');
   practiceButton.disabled = learned && cultivation.progress === 1 && !canAdvanceHere() && !practicing;
   document.querySelector('#go-to-spirit-pool').hidden = !learned || atCultivationSeat();
+  if (featureDialog.open && !featureDialog.querySelector('[data-hud-panel="cultivation"]').hidden) {
+    const required = tier === mortalTier && learned && !canFinishCultivationTraining(hero.player);
+    setText(document.querySelector('#cultivation-prerequisite'), required
+      ? `Hoàn thành nhiệm vụ nhập môn trước khi lên tầng 1. Việc cần làm: ${chapterOneView(hero.player).title}.`
+      : '');
+  }
   const meditating = String(Boolean(hero.meditating));
   if (hudMeditateButton.getAttribute('aria-pressed') !== meditating) {
     hudMeditateButton.setAttribute('aria-pressed',meditating);
@@ -966,9 +981,19 @@ progressionDebugDialog = bindProgressionDebug({
 
 minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
-  setText(mapRouteHint, routeHint);
+  const yardLesson = player && activeMap === defaultMap && chapterOneView(player).step === 'lesson-map-yard';
+  mapTrainingYard.hidden = !yardLesson;
+  setText(mapRouteHint, yardLesson ? 'Chọn Sân Kiếm trên bản đồ để dẫn đường tới Hứa An.' : routeHint);
   openDialog(mapDialog);
   if (liveHero) minimap.draw(liveHero, true);
+});
+mapTrainingYard.addEventListener('click', () => {
+  const lesson = chapterOneView(player);
+  if (lesson.step !== 'lesson-map-yard' || activeMap !== defaultMap) return;
+  mapDialog.close();
+  void goToChapterObjective({id:lesson.step,map:lesson.targetMap,title:lesson.title,followMap:true}).then(result => {
+    if (typeof result === 'string') setChapterRouteNotice(result);
+  });
 });
 mapOverview.addEventListener('click',async event=>{
   if(!mapDialog.open || pendingMap || !game?.goTo) return;
@@ -1153,7 +1178,7 @@ function refreshQuestTracker() {
   if (activeMap === retreatMapId) setText(hud.journeyObjective, chapter?.objective ?? '');
   const tutorial = chapter && chapter.step === chapter.tutorial?.step;
   mainQuestProgress.hidden = !tutorial;
-  if (tutorial) setText(mainQuestProgress, 'Nhập môn');
+  if (tutorial) setText(mainQuestProgress, player.tier === mortalTier ? 'Bắt buộc' : 'Nhập môn');
 
   const work = chapter?.work ?? [];
   trackedQuestId = trackedChapterWorkFor(game);
@@ -1188,6 +1213,7 @@ function checkChapterArrival() {
   if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
   if ((point.npcId || onArrival) && (document.hidden || isDialogOpen())) return;
   clearChapterRoute(`Đã đến · ${title}`);
+  if (id === 'lesson-map-yard') onTrainingAction(id);
   if (onArrival) onArrival();
   else if (point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-smith-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
 }
@@ -1199,7 +1225,7 @@ function hasChapterObjective(id, map) {
     current.work.some(job => job.id === id && job.map === map);
 }
 
-async function goToChapterObjective({id,map,title}) {
+async function goToChapterObjective({id,map,title,followMap = false}) {
   if (!liveHero || pendingMap || !maps.has(map)) return 'Đang tải bản đồ. Hãy thử lại sau.';
   if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
   if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
@@ -1215,9 +1241,13 @@ async function goToChapterObjective({id,map,title}) {
     if (featureDialog.open) featureDialog.close();
     return openCultivationSheet();
   }
-  if (current.step===id && current.page) {
+  if (current.step===id && current.page && !followMap) {
     if (current.page==='map') {
       if (featureDialog.open) featureDialog.close();
+      if (activeMap !== map) {
+        if (!await showMap(map)) return 'Chưa thể về Tông Môn.';
+        rememberMapInUrl(map);
+      }
       minimapButton.click();
     } else {
       showFeature(current.page,liveHero,liveCombatPower);
@@ -1282,18 +1312,24 @@ hud.travelToMap = async id => {
   }
 };
 
+function mapEntryIssue(id) {
+  const map = maps.get(id);
+  if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
+}
+
 async function showMap(id, route) {
   if (playBlocked) return;
+  const map = maps.get(id);
+  if (!player || !map) return;
+  const issue = mapEntryIssue(id);
+  if (issue) {
+    showStatus(issue);
+    setChapterRouteNotice(issue);
+    return false;
+  }
   if (onlineAccount && game && id!==activeMap && (wasEligible || onlinePractice?.view.active)) {
     wasEligible=false;
     void accounts.play('stop');
-  }
-  const map = maps.get(id);
-  if (!player || !map) return;
-  if (map.canEnter && !map.canEnter(player)) {
-    showStatus(map.lockedMessage);
-    setChapterRouteNotice(map.lockedMessage);
-    return false;
   }
   if (id === pendingMap) return;
   if (id === activeMap && game && !pendingMap && loadError.hidden && (!route || chapterDestinationFor(game))) return true;
@@ -1420,12 +1456,12 @@ async function showMapFromHash() {
   // Tài khoản online: lần vào đầu tiên theo vị trí máy chủ đã lưu, không tin địa chỉ #bản-đồ (có thể cũ hoặc bị sửa tay).
   const fromServer = onlineAccount && !activeMap;
   const id = !fromServer && maps.has(hash) ? hash : initialPosition?.map ?? defaultMap;
-  const map = maps.get(id);
-  if (map.canEnter && !map.canEnter(player)) {
+  const issue = mapEntryIssue(id);
+  if (issue) {
     if (!activeMap && !await showMap(defaultMap)) return;
     rememberMapInUrl(activeMap, true);
-    showStatus(map.lockedMessage);
-    setChapterRouteNotice(map.lockedMessage);
+    showStatus(issue);
+    setChapterRouteNotice(issue);
     return;
   }
   if (await showMap(id) && fromServer) rememberMapInUrl(id, true);
@@ -1517,6 +1553,15 @@ function frame(now) {
   skipFrameSample = false;
   lastAnimationFrame = now;
   tick(now);
+  if (mapDialog.open && !mapTrainingYard.hidden) {
+    const point = chapterDestinationFor(game)?.('lesson-map-yard');
+    const position = point && minimap.overviewPosition(point);
+    if (position) {
+      const bounds = mapTrainingYard.parentElement.getBoundingClientRect();
+      mapTrainingYard.style.left = `${position.x-bounds.left}px`;
+      mapTrainingYard.style.top = `${position.y-bounds.top}px`;
+    }
+  }
   requestAnimationFrame(frame);
 }
 

@@ -375,10 +375,10 @@ export function createJourney(state,hero,hud,training,runes) {
     } else if(id==='instructor' && teaching()) {
       return converse(npc,{kind:'offer',title:'Pháp quyết vận công',actionLabel:'Học pháp quyết',
         text:'Dùng pháp quyết để luyện Linh khí thành Tu vi. Ngoài Linh Trì, mỗi giây vận công tăng 0,001% Tu vi. Linh Trì hấp thu nhanh hơn và đã mở cho con khi học xong.',
-        objective:'Có thể thử vận công ngay tại chỗ. Khi sẵn sàng, hãy gặp Kiếm sư Hứa An để nhận kiếm tập.',reward:`Khẩu quyết và ${starterStones} Linh thạch Hạ phẩm`},()=>{
+        objective:'Chọn hệ dẫn khí trong bảng Linh Căn. Con có thể thử vận công ngay tại chỗ sau khi chọn.',reward:`Khẩu quyết và ${starterStones} Linh thạch Hạ phẩm`},()=>{
         if(!learnIntroCultivation(hero.player)) return;
         hud.onChapterProgress?.();
-        say('Đã học Pháp quyết vận công. Hứa An đang chờ ở Vấn Kiếm Phong.');
+        say('Đã học Pháp quyết vận công. Hãy chọn hệ dẫn khí để bắt đầu.');
       });
     } else if(action) return interactChapter(npc,action,view);
     else if(requiresAwakening() && (id==='elder' || id==='librarian' || id==='warden')) {
@@ -494,6 +494,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(id===current.step || id===current.tutorial?.step) {
       if(id==='awakening') return state.shownStone ? spiritStone : guides[0];
       if(id==='learn-qi') return guides.find(npc=>npc.id==='instructor');
+      if(id==='lesson-map-yard') return {x:690,y:909,radius:25};
       if(lessonSupplies[id]) return guides.find(npc=>npc.id===lessonSupplies[id].guide);
       if(id==='sect-stability') return seal;
       if(current.atYard) return {x:690,y:909,radius:25};

@@ -1,7 +1,7 @@
 import { getSpiritRoot, spiritRoots } from '../characters/spirit-roots.js';
 import { formatNumber, setText } from './hud.js';
 
-export function bindSpiritRootsPanel(section, onInspect) {
+export function bindSpiritRootsPanel(section, selectTrainingRoot) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -57,6 +57,7 @@ export function bindSpiritRootsPanel(section, onInspect) {
           </div>
         </div>
         <p class="spirit-root-preview" data-spirit-root-skill-mode></p>
+        <div class="cultivation-footer"><button type="button" data-select-training-root hidden></button></div>
       </div>
     </div>
   `;
@@ -79,9 +80,11 @@ export function bindSpiritRootsPanel(section, onInspect) {
   const skillCooldown = find('data-spirit-root-skill-cooldown');
   const skillState = find('data-spirit-root-skill-state');
   const skillMode = find('data-spirit-root-skill-mode');
+  const choose = find('data-select-training-root');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
   let trialActive = false;
+  let training = false;
   let previousProfile;
   let selectedId;
 
@@ -98,6 +101,9 @@ export function bindSpiritRootsPanel(section, onInspect) {
     setText(name, root.name);
     setText(role, root.role);
     setText(ownership, owned ? 'Đã thức tỉnh' : 'Chưa thức tỉnh');
+    choose.hidden = !training;
+    choose.disabled = !owned || trialActive;
+    setText(choose, `Dẫn khí hệ ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
     skillArt.dataset.skillIcon = root.skill.icon;
@@ -118,10 +124,14 @@ export function bindSpiritRootsPanel(section, onInspect) {
     const button = event.target.closest('[data-spirit-root-option]');
     if (!button) return;
     showSelectedRoot(button.dataset.spiritRootOption);
-    if (ownedIds.has(selectedId) && !trialActive) onInspect?.();
   });
 
-  return function showSpiritRoots(profile, {testing = false} = {}) {
+  choose.addEventListener('click', () => {
+    if (training && ownedIds.has(selectedId) && !trialActive) selectTrainingRoot?.(selectedId);
+  });
+
+  return function showSpiritRoots(profile, {testing = false, trainingLesson = false} = {}) {
+    training = trainingLesson;
     ownedIds = new Set(profile?.awakened ? profile.rootIds : []);
     trialActive = testing;
     const awakened = ownedIds.size > 0;

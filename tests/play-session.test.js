@@ -84,6 +84,8 @@ test('Phàm Nhân chỉ tiến tầng sau khi hoàn tất nhập môn, đầy Tu
   progress.location={map:'tieu-vu',x:640,y:450};
   assert.equal(applyPlayAction(state,{progress},attempt).view.changed,false);
   progress.journeys['chuong-1'].flags.push('lesson-wear-forged','lesson-retreat-entrance');
+  assert.equal(applyPlayAction(state,{progress},attempt).view.changed,false);
+  progress.journeys['chuong-1'].flags.push('lesson-armor-defense');
   const promoted=applyPlayAction(state,{progress},attempt);
   assert.equal(promoted.view.changed,true);
   assert.equal(promoted.progress.tier,'luyen-khi-1');

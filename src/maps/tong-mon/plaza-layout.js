@@ -20,7 +20,7 @@ export const ritualPonds=[-181,181].map(dx=>{
   const pond={x:courtAxis+dx,y:972,rx:66,ry:101,chamfer:18};
   return {...pond,outline:ritualPondOutline(pond)};
 });
-export const ritualTablet={id:'ritual',x:courtAxis-93,y:897,label:'Đọc bia Minh Tâm'};
+export const ritualTablet={id:'ritual',x:courtAxis-93,y:897,label:'Đọc bia Thiên Môn'};
 export const ring={x:2082,y:966,rx:116,ry:74};
 export const gardens=[
   {x:1318,y:615,w:143,h:65},

@@ -57,7 +57,6 @@ export function bindFeatureDialog(dialog, actions) {
     };
 
     setText(title, pageNames[page]);
-    if (['character','cultivation'].includes(page)) actions.onTrainingAction?.(`lesson-${page}`);
     icon.dataset.hudPage = page;
     dialog.dataset.appearance = String(page === 'appearance');
     for (const view of views) {
@@ -86,7 +85,6 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing});
-      if (!testing && player.spiritRoots.rootIds.length) actions.onTrainingAction?.('lesson-roots');
     }
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);

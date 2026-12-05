@@ -11,11 +11,13 @@ test('Linh Trì is registered as a peaceful map', () => {
   assert.ok(safeMaps.has('tieu-vu'));
 });
 
-test('The map opens once the player reaches Luyện Khí tầng 1', () => {
+test('Phàm Nhân có thể vào Linh Trì ngay sau khi học pháp quyết', () => {
   const {canEnter} = maps.get('tieu-vu');
+  const cultivation = {initiation:{learned:true}};
   assert.equal(canEnter({tier:mortalTier}), false);
-  assert.equal(canEnter({tier:cultivationTiers[0]}), true);
-  assert.equal(canEnter({tier:cultivationTiers.at(-1)}), true);
+  assert.equal(canEnter({tier:mortalTier, cultivation}), true);
+  assert.equal(canEnter({tier:cultivationTiers[0]}), false);
+  assert.equal(canEnter({tier:cultivationTiers.at(-1), cultivation}), true);
 });
 
 test('Walkable water is surrounded by continuous dry pavement', () => {

@@ -254,6 +254,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const cancelRun=()=>autoRun.cancel(hero);
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
+    meditationReady:combat.meditationReady,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
     setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },

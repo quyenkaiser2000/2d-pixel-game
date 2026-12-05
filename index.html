@@ -280,7 +280,6 @@
     </div>
     <div class="hud-map-space">
       <canvas id="map-overview" width="800" height="480" aria-label="Địa hình và vị trí hiện tại của nhân vật" aria-describedby="map-route-hint"></canvas>
-      <button type="button" id="training-yard-marker" hidden>⚔ Sân Kiếm</button>
     </div>
     <p id="map-route-hint" role="status"></p>
     <nav id="map-switcher" aria-label="Chọn khu vực">
@@ -341,9 +340,10 @@
         <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
       </dl>
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
-      <p>Vận công ở chỗ tĩnh tu để luyện hóa Linh khí thành Tu vi.</p>
+      <p>Vận công ở bất kỳ đâu để tăng 0,001% Tu vi mỗi giây. Xuống vùng nước Linh Trì để hấp thu nhanh hơn.</p>
       <p id="cultivation-result" role="status"></p>
-      <div class="cultivation-footer"><button id="open-cultivation-seat" type="button">Đến chỗ tĩnh tu</button></div>
+      <div class="cultivation-footer"><button id="open-cultivation-seat" type="button">Vận công</button>
+        <button id="go-to-spirit-pool" type="button">Đến Linh Trì</button></div>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
@@ -446,7 +446,7 @@
   </dialog>
   <dialog id="quiet-seat-dialog" class="cultivation-dialog" aria-labelledby="quiet-seat-title">
     <header class="cultivation-header">
-      <div><p data-practice-location>Đài Minh Tâm</p><h2 id="quiet-seat-title">Chỗ tĩnh tu</h2></div>
+      <div><p data-practice-location>Vận công</p><h2 id="quiet-seat-title">Tu Vi</h2></div>
       <form method="dialog"><button class="cultivation-close" aria-label="Đóng bảng tĩnh tu" autofocus>×</button></form>
     </header>
     <div class="cultivation-body quiet-seat-body">

@@ -1,4 +1,4 @@
-import { canPracticeAdvance, qiAbsorptionRate, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
+import { qiAbsorptionRate, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
@@ -53,7 +53,7 @@ export function bindAwakeningNotice(notice, openRoots, onContinue) {
   };
 }
 
-export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, practiceGuide, selectElement, toggle, boost, advance}) {
+export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, inPool, canAdvanceHere, selectElement, toggle, boost, advance}) {
   const field = name => dialog.querySelector(`[data-practice-${name}]`);
   const element = field('element');
   const meter = dialog.querySelector('#practice-progress');
@@ -77,24 +77,25 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, pract
     const balance = getSpiritStones(player);
     const isRefining = player.tier !== foundationTier;
     const permitted = canCultivateTier(player);
-    const ready = canPracticeAdvance(player);
+    const pool = inPool();
+    const ready = canAdvanceHere();
     const time = Math.ceil(initiation.stoneTime);
     const fullMessage = !canFinishCultivationTraining(player)
       ? 'Tu vi đã đầy. Hoàn thành nhiệm vụ chính hiện tại để tiến tầng.'
       : player.tier === perfectedTier
       ? 'Tu vi đã đầy. Đột phá Trúc Cơ cần chuẩn bị riêng.'
       : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
-    const source = time ? `Thiên địa · hấp thu ×${stoneMultiplier} · còn ${time} giây vận công` : 'Thiên địa · Khẩu quyết nhập môn';
+    const source = !pool ? 'Ngoài Linh Trì · 0,001% Tu vi/giây' : time ? `Thiên địa · hấp thu ×${stoneMultiplier} · còn ${time} giây vận công` : 'Thiên địa · Khẩu quyết nhập môn';
     const capacity = player.tier.cultivationQi;
     const qi = field('qi');
     qi.hidden = !capacity;
     if (capacity) setText(qi, `${amount.format(progress * capacity)} / ${amount.format(capacity)} linh khí`);
 
-    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở Đài Minh Tâm để học khẩu quyết.' :
+    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở sân Sơn Môn để học pháp quyết.' :
       ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
-      !isRefining ? 'Khẩu quyết nhập môn dùng trong Luyện Khí.' :
-      !permitted ? 'Hoàn thành nhiệm vụ bắt buộc của cảnh giới này để mở vận công.' :
-      practiceGuide?.() || (progress === 1 ? fullMessage :
+      !isRefining ? 'Đã đạt cảnh giới cao nhất hiện tại.' :
+      !permitted ? 'Học Pháp quyết vận công để luyện hóa Linh khí.' :
+      (progress === 1 ? (player.tier.realmId === 'pham-nhan' && !pool ? 'Xuống vùng nước Linh Trì để lên Luyện Khí tầng 1.' : fullMessage) :
       active ? 'Đang hấp thu linh khí và luyện hóa thành tu vi.' :
       meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.'));
     if (element.options.length !== roots.length || roots.some((id,i)=>element.options[i]?.value !== id)) {
@@ -112,12 +113,13 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, pract
     setText(field('hint'), selected
       ? `Đang chọn ${selected.name}. Khẩu quyết nhập môn có cùng hiệu quả với cả năm hệ tại đây.`
       : 'Đá Thử Linh xác định hệ khí nhân vật có thể dẫn.');
-    setText(field('note'), `Hấp thu tự nhiên ${qiAbsorptionRate} linh khí/giây. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu ×${stoneMultiplier} trong ${stoneDuration} giây vận công.`);
+    setText(field('note'), pool ? `Hấp thu tự nhiên ${qiAbsorptionRate} linh khí/giây. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu ×${stoneMultiplier} trong ${stoneDuration} giây vận công.` : 'Vào vùng nước Linh Trì để hấp thu nhanh và dùng Linh thạch.');
     setText(start, meditating ? 'Dừng vận công' : 'Vận công');
-    start.disabled = !permitted || !isRefining;
+    start.disabled = !permitted || !isRefining || (progress === 1 && !meditating);
     setText(next, player.tier === perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
     next.hidden = !ready;
     next.disabled = !ready;
+    stone.hidden = !pool;
     stone.disabled = !active || !isRefining || !balance || time > 0 || progress >= 1;
   }
 

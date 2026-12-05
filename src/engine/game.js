@@ -74,6 +74,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
+    meditationReady:combat.meditationReady,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
     setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },

@@ -105,7 +105,7 @@ function setGradeBadge(bonus, preview = false) {
   return badge;
 }
 
-export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBagSlots, onTrainingAction}) {
+export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBagSlots}) {
   panel.classList.add('equipment-panel');
   panel.innerHTML = `
     <div class="equipment-summary">
@@ -413,8 +413,6 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
     if (!item) return;
     selectedItemId = item.dataset.equipmentItem;
     render(activeHero);
-    if (selectedItemId === 'hoang-ha-weapon') onTrainingAction?.('lesson-view-equipment');
-    if (selectedItemId === activeHero.player.equipment.equipped.armor) onTrainingAction?.('lesson-wear-forged');
   });
   function apply(itemId) {
     const item = getEquipmentItem(selectedItemId);

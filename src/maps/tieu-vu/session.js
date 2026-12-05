@@ -1,4 +1,3 @@
-import { bindCultivationPractice } from '../../characters/cultivation-practice.js';
 import { setText } from '../../ui/hud.js';
 import { retreatName } from '../cultivation-retreat.js';
 import { center, pool, radiusAt, waterAt } from './layout.js';
@@ -6,7 +5,7 @@ import { createMap as createPool } from './map.js';
 
 export function createMap(ctx, atlases) {
   const world = createPool(ctx, atlases);
-  let hero, cultivation;
+  let hero, hud;
 
   const atWater = () => Boolean(hero && waterAt(hero.x, hero.y));
   function waterDestination(x, y) {
@@ -18,17 +17,16 @@ export function createMap(ctx, atlases) {
   return Object.assign(world, {
     atCultivationSeat:atWater,
     waterDestination,
-    isCultivating:() => cultivation?.canPractice(),
-    createActivities(character, hud, combat) {
+    isCultivating:() => atWater() && hud?.isCultivating(),
+    createActivities(character, interfaceHud) {
+      hud = interfaceHud;
       hero = character.hero;
-      cultivation = bindCultivationPractice(hero, hud, atWater, combat.meditationReady);
       setText(hud.journeyZone, retreatName);
       hud.journeySpeech.hidden = true;
       return {
-        update(dt) {
-          cultivation.update(dt);
+        update() {
           hud.interactButton.hidden = hero.hp <= 0;
-          setText(hud.interactLabel, atWater() ? 'Tĩnh tu' : 'Xuống Linh Trì');
+          setText(hud.interactLabel, atWater() ? 'Mở Tu Vi' : 'Xuống Linh Trì');
         },
         interact:() => hud.openRetreatPractice()
       };

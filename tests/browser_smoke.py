@@ -175,87 +175,27 @@ def tong_mon_awakening(browser, url):
     page.add_init_script(f'({OBSERVE_CANVAS})()')
     tracker = page.locator('#journey-objective')
     title = page.locator('#journey-main-title')
-    npc = page.locator('#npc-quest-dialog')
     notice = page.locator('#awakening-notice')
-    feature = page.locator('#feature-dialog')
-    roots_key = 'luyen-kiem:spirit-roots:v1:thanh-van'
-
-    def expect_step(name):
-        expect(title).to_have_text(name, timeout=20000)
-
-    def open_page(name):
-        page.locator(f'#hud-shortcuts [data-hud-page="{name}"]').click()
-        expect(feature.locator(f'[data-hud-panel="{name}"]')).to_be_visible()
-        return feature.locator(f'[data-hud-panel="{name}"]')
-
-    def close_page():
-        feature.locator('.hud-dialog-close').click()
-
     try:
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
-        expect(page.locator('#training-prompt')).to_contain_text('bấm Nhiệm vụ chính')
-        expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
-        expect(page.locator('.training-pointer')).to_be_visible()
-        page.locator('#minimap-button').evaluate('button => button.click()')
-        expect(page.locator('#map-dialog')).to_be_hidden()
-        tracker.click()
-        npc.get_by_role('button', name='Đã hiểu').click(timeout=20000)
-        expect(page.locator('#interact-label')).to_have_text('Đá Thử Linh', timeout=25000)
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Lễ thức tỉnh Linh căn', timeout=10000)
-        page.locator('#interact').click()
-        expect(notice).to_be_visible(timeout=10000)
-        expect(notice.get_by_role('status')).to_have_text('Đã thức tỉnh Linh căn')
-        expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
-        assert notice.evaluate("node => Math.abs(node.getBoundingClientRect().top + node.offsetHeight/2 - innerHeight/2) < 24")
-        profile = page.evaluate('key => JSON.parse(localStorage.getItem(key))', roots_key)
-        assert 1 <= len(profile['rootIds']) <= 5
-        notice.get_by_role('button', name='Tiếp tục').click()
-        expect(npc.locator('[data-quest-dialogue-speaker]')).to_have_text('Giáo tập Nội môn', timeout=15000)
-        npc.get_by_role('button', name='Học khẩu quyết').click()
-        expect_step('Khai hồ sơ đệ tử')
-        opening = open_page('character')
-        opening.locator('[data-open-appearance]').click()
-        feature.locator('[data-skin]').first.click()
-        close_page()
-        expect_step('Nhận biết linh căn')
-        open_page('spirit-roots')
-        close_page()
-        expect_step('Ghi sổ nhập môn')
-        page.locator('#journey [data-open-chapter-journal]').click()
-        feature.locator('[data-chapter-filter="main"]').click()
-        expect(feature.get_by_text('Chưa mở', exact=True)).to_have_count(0)
-        close_page()
-        expect_step('Tìm đường tới sân kiếm')
         page.locator('#minimap-button').click()
-        page.locator('#training-yard-marker').click()
-        expect_step('Nhận kiếm tập')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Nhận kiếm tập', timeout=25000)
+        expect(page.locator('#map-dialog')).to_be_visible()
+        page.locator('#map-dialog .hud-dialog-close').click()
+        tracker.click()
+        page.locator('#npc-quest-dialog[open]').get_by_role('button', name='Đã hiểu').click(timeout=20000)
+        tracker.click()
+        expect(page.locator('#interact-label')).to_have_text('Đá Thử Linh', timeout=25000)
         page.locator('#interact').click()
-        npc.get_by_role('button', name='Nhận kiếm tập').click()
-        expect_step('Xem kiếm trong túi')
-        bag = open_page('equipment')
-        bag.locator('[data-equipment-item="hoang-ha-weapon"]').click()
-        expect_step('Trang bị kiếm tập')
-        bag.locator('[data-equipment-action="equip"]').click()
-        close_page()
-        expect_step('Ba thức liên hoàn')
-        strike = page.locator('#strike')
-        strike.click()
-        expect(page.locator('#combo-count')).to_have_text('1/3')
-        expect(page.locator('#combo-count')).to_be_hidden()
-        expect_step('Ba thức liên hoàn')
-        for _ in range(3):
-            strike.click()
-        expect_step('Lướt qua sân gỗ')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Lướt qua sân gỗ', timeout=12000)
-        page.locator('#dash').click()
-        expect_step('Vượt bậc đá')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Vượt bậc đá', timeout=12000)
-        page.locator('#jump').click()
-        expect_step('Ấn môn vọng lạnh')
-        expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
-        expect(page.locator('#cultivation-progress-value')).to_have_text('0%')
+        expect(notice.get_by_role('status')).to_have_text('Đã thức tỉnh Linh căn', timeout=10000)
+        expect(notice.locator('li small').first).to_be_visible()
+        notice.get_by_role('button', name='Tiếp tục').click()
+        expect(page.locator('#npc-quest-dialog')).to_be_hidden()
+        expect(title).to_have_text('Học Pháp quyết vận công')
+        tracker.click()
+        page.locator('#npc-quest-dialog[open]').get_by_role('button', name='Học pháp quyết').click(timeout=20000)
+        expect(title).to_have_text('Nhận kiếm tập')
+        expect(page.locator('.training-overlay')).to_have_count(0)
     finally:
         page.close()
 
@@ -263,70 +203,24 @@ def tong_mon_awakening(browser, url):
 def mandatory_cultivation_hud(browser, url):
     page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
-    lessons = re.findall(r"lesson\('([^']+)'", (ROOT / 'src/quests/initiation-lessons.js').read_text().split('export const trainingForgeRecipe')[0])
-    page.add_init_script(f"""(() => {{
-      const key='luyen-kiem:journey:v1:thanh-van';
-      if (localStorage.getItem(key)) return;
-      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({{awakened:true, rootIds:['kim']}}));
-      localStorage.setItem(key, JSON.stringify({{tier:'pham-nhan',currency:{{linhThach:3}},
-        cultivation:{{progress:.35,initiation:{{learned:true,element:'kim'}}}},
-        journeys:{{'tong-mon':{{guided:true,shownStone:true,sealed:true}},'chuong-1':{{flags:{lessons},work:[]}}}}
-      }}));
-    }})()""")
+    page.add_init_script("""(() => {
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'pham-nhan',
+        cultivation:{initiation:{learned:true,element:'kim'}},journeys:{'tong-mon':{shownStone:true}}}));
+    })()""")
     try:
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
-        expect(page.locator('#journey-main-title')).to_have_text('Lần đầu dẫn khí')
-        page.locator('#journey-objective').click()
+        title = page.locator('#journey-main-title')
+        expect(title).to_have_text('Nhận kiếm tập')
+        page.locator('#open-cultivation-hud').click()
+        page.locator('#open-cultivation-seat').click()
         seat = page.locator('#quiet-seat-dialog')
-        expect(seat).to_be_visible(timeout=25000)
-        expect(seat.locator('[data-practice-note]')).to_contain_text('10 linh khí/giây')
-        expect(seat.locator('[data-practice-note]')).to_contain_text('×2 trong 5 giây')
-        seat.get_by_role('button', name='Vận công', exact=True).click()
-        state = seat.locator('[data-practice-state]')
-        expect(state).to_contain_text('Đã hoàn thành lượt dẫn khí')
-        expect(page.locator('#journey-main-title')).to_have_text('Lần đầu dẫn khí')
-        expect(seat).to_be_visible()
+        expect(seat.locator('[data-practice-source]')).to_contain_text('0,001%')
+        expect(seat.locator('[data-practice-stone]')).to_be_hidden()
+        expect(seat.locator('[data-practice-percent]')).not_to_have_text('0%')
         seat.get_by_role('button', name='Dừng vận công').click()
-        expect(seat).to_be_hidden()
-        expect(page.locator('#journey-main-title')).to_have_text('Gặp thợ rèn')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Gặp thợ rèn', timeout=30000)
-        page.locator('#interact').click()
-        npc = page.locator('#npc-quest-dialog')
-        expect(npc.locator('[data-quest-dialogue-speaker]')).to_have_text('Thợ rèn Tần Thiết')
-        npc.get_by_role('button', name='Nhận nguyên liệu rèn').click()
-        expect(page.locator('#journey-main-title')).to_have_text('Rèn áo giáp đầu tiên')
-        page.locator('#hud-shortcuts [data-hud-page="craft"]').click()
-        feature = page.locator('#feature-dialog')
-        feature.locator('[data-forge-select="hoang-tung-moc-armor"]').click()
-        feature.locator('[data-forge-booster]').check()
-        feature.locator('[data-equipment-recipe="hoang-tung-moc-armor"]').click()
-        feature.locator('[data-forge-collect]').click()
-        expect(page.locator('#journey-main-title')).to_have_text('Mặc áo giáp vừa rèn')
-        forged_id = page.evaluate("""() =>
-          JSON.parse(localStorage.getItem('luyen-kiem:journey:v1:thanh-van')).journeys['chuong-1'].forgeItem
-        """)
-        assert forged_id
-        feature.locator('.hud-dialog-close').click()
-        page.reload()
-        ready(page, 'tong-mon')
-        expect(page.locator('#journey-main-title')).to_have_text('Mặc áo giáp vừa rèn')
-        page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
-        item = feature.locator(f'[data-equipment-item="{forged_id}"]')
-        if item.get_attribute('aria-pressed') != 'true':
-            item.click()
-        feature.locator('[data-equipment-action="equip"]').click()
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
-        feature.locator('.hud-dialog-close').click()
-        page.locator('#journey-objective').click()
-        expect(seat).to_be_visible(timeout=25000)
-        seat.get_by_role('button', name='Vận công', exact=True).click()
-        seat.get_by_role('button', name='Dùng 1 Linh thạch Hạ phẩm').click()
-        expect(seat.locator('[data-practice-stones]')).to_have_text('2')
-        seat.get_by_role('button', name='Tiến tầng').click(timeout=10000)
-        expect(seat).to_be_hidden()
-        expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Sơ kỳ · tầng 1')
-        expect(page.locator('#journey-main-title')).to_have_text('Gõ cọc theo hồi chuông')
+        expect(title).to_have_text('Nhận kiếm tập')
     finally:
         page.close()
 
@@ -338,37 +232,25 @@ def linh_tri_quest(browser, url):
       const key = 'luyen-kiem:journey:v1:thanh-van';
       if (localStorage.getItem(key)) return;
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
-      localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-1',currency:{linhThach:2},cultivation:{initiation:{learned:true,practiced:true,element:'kim'}},
-        location:{map:'tong-mon',x:1830,y:1113}, journeys:{'tong-mon':{guided:true,sealed:true},'chuong-1':{flags:['drill'],work:[]}}}));
+      localStorage.setItem(key, JSON.stringify({tier:'pham-nhan',currency:{linhThach:2},
+        cultivation:{progress:.8,initiation:{learned:true,element:'kim'}},
+        journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:['lesson-wear-forged'],work:[]}}}));
     })()""")
     try:
-        page.goto(url + '#tong-mon')
-        ready(page, 'tong-mon')
-        expect(page.locator('#journey-main-title')).to_have_text('Đến Linh Trì')
-        page.locator('#journey-objective').click()
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Đến Linh Trì', timeout=30000)
-        expect(page.locator('#interact-label')).to_have_text('Vào Linh Trì')
-        page.locator('#interact').click()
+        page.goto(url + '#tieu-vu')
         ready(page, 'tieu-vu')
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu tại Linh Trì')
+        expect(page.locator('#journey-main-title')).to_have_text('Tiến lên Luyện Khí tầng 1')
         expect(page.locator('#interact-label')).to_have_text('Xuống Linh Trì')
         page.locator('#interact').click()
         seat = page.locator('#quiet-seat-dialog')
-        expect(seat).to_be_visible()
         seat.get_by_role('button', name='Vận công', exact=True).click()
-        expect(seat.locator('[data-practice-qi]')).to_contain_text('/ 200 linh khí')
-        boost = seat.get_by_role('button', name='Dùng 1 Linh thạch Hạ phẩm')
-        boost.click()
-        expect(seat.locator('[data-practice-stones]')).to_have_text('1')
-        boost.click(timeout=9000)
-        expect(seat.locator('[data-practice-stones]')).to_have_text('0')
-        expect(seat.locator('[data-practice-percent]')).to_have_text('100%', timeout=9000)
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu tại Linh Trì')
-        seat.get_by_role('button', name='Dừng vận công').click()
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
-        page.reload()
-        ready(page, 'tieu-vu')
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
+        expect(seat.locator('[data-practice-qi]')).to_contain_text('/ 100 linh khí')
+        expect(seat.locator('[data-practice-percent]')).to_have_text('100%', timeout=8000)
+        expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
+        seat.get_by_role('button', name='Tiến tầng').click()
+        expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Sơ kỳ · tầng 1')
+        expect(page.locator('#feature-dialog #cultivation-result')).to_contain_text('thành công')
+        expect(page.locator('#journey-main-title')).to_have_text('Ấn môn vọng lạnh')
     finally:
         page.close()
 

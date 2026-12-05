@@ -128,11 +128,3 @@ export function drawAwakeningSky(ctx, smoke, x, y, age, reducedMotion) {
   drawHalo(ctx, smoke, size, .36, reducedMotion ? 0 : p * 2.3, fade);
   ctx.restore();
 }
-
-export function drawQuietSeat(ctx,x,y,hue) {
-  ellipse(ctx,'#243c33a0',x,y+4,24,9);
-  ellipse(ctx,'#75897a',x,y+1,23,10);
-  ellipse(ctx,hue ?? '#a7ba96',x,y,19,8);
-  ellipse(ctx,'#445c4c',x,y,13,5);
-  ellipse(ctx,'#879d6d',x,y-1,10,4);
-}

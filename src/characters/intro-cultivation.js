@@ -7,6 +7,7 @@ export const starterStones = 3;
 export const stoneDuration = 5;
 export const stoneMultiplier = 2;
 export const qiAbsorptionRate = 10;
+export const fieldCultivationPerSecond = .00001;
 // Mốc cũ: giữ thời gian còn lại của viên đã dùng trước khi đổi cân bằng.
 const maxSavedStoneTime = 15;
 
@@ -41,11 +42,17 @@ export function startCultivationStone(player) {
   return true;
 }
 
-export function practiceCultivation(player, dt) {
+export function practiceCultivation(player, dt, inPool = false) {
   const {cultivation} = player;
   const practice = cultivation.initiation;
   const capacity = player.tier.cultivationQi;
   if (!capacity || !canCultivateTier(player) || cultivation.progress >= 1 || !(dt > 0)) return false;
+  if (!inPool) {
+    const next = cultivation.progress + dt * fieldCultivationPerSecond;
+    cultivation.progress = next >= 1 - 1e-12 ? 1 : next;
+    practice.practiced = true;
+    return true;
+  }
   const remainingQi = (1 - cultivation.progress) * capacity;
   const boosted = Math.min(dt, practice.stoneTime, remainingQi / (qiAbsorptionRate * stoneMultiplier));
   practice.stoneTime = practice.stoneTime - boosted > 1e-9 ? practice.stoneTime - boosted : 0;
@@ -61,8 +68,8 @@ export function canPracticeAdvance(player) {
     (player.tier !== perfectedTier || player.cultivation.breakthroughPills >= 1);
 }
 
-export function advanceFromPractice(hero) {
-  if (!canPracticeAdvance(hero.player)) return false;
+export function advanceFromPractice(hero, inPool) {
+  if (!canPracticeAdvance(hero.player) || (hero.player.tier === mortalTier && !inPool)) return false;
   const result = advanceCultivation(hero, {stabilized:true, storyReady:true, breakthroughSucceeded:true});
   return result === 'advanced' || result === 'breakthrough';
 }

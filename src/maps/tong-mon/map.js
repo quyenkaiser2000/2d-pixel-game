@@ -1,5 +1,4 @@
-import { spiritRootColors } from '../../characters/spirit-roots.js';
-import { drawAwakeningSky, drawQuietSeat, drawSpiritStone } from './awakening-art.js';
+import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
@@ -21,7 +20,7 @@ import {herbKilnSprite,valleyRockSprite} from './valley-art.js';
 import {herbKiln,herbOutcrops,sealOutcrops,valleySceneryAt,valleySolidAt} from './valley-layout.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt,moonStairs,moonTerrainMargin,moonWalkableAt} from './moon-layout.js';
 import {drawAstrolabe,drawMoonLight,drawMoonPavilionBase,drawMoonPavilionUpper} from './moon-art.js';
-import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,quietSeat,runeLocations,spiritStone,
+import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
   signs,sites,spawn,stairAt,stairPitch,trainingLocations,tangShift} from './layout.js';
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {drawBrazier,drawGallery,drawPlazaPillar,drawRitualRipples,drawRitualTablet,plazaPillars} from './plaza-art.js';
@@ -229,9 +228,9 @@ export function createMap(ctx,atlases) {
   const runes=createTrainingTargets(runeLocations);
   const sparring=createTrainingTargets([[ring.x-59,ring.y-12],[ring.x+59,ring.y-12],[ring.x,ring.y+37]]);
   for(const rune of runes) rune.type='rune';
-  objects.push(...training,...runes,...sparring,spiritStone,quietSeat,retreatEntrance);
+  objects.push(...training,...runes,...sparring,spiritStone,retreatEntrance);
   objects.sort((a,b)=>a.y-b.y);
-  const guideObjects=objects.filter(({type})=>['guide','spirit-stone','quiet-seat'].includes(type));
+  const guideObjects=objects.filter(({type,id})=>['guide','spirit-stone'].includes(type) || id===retreatEntrance.id);
   const walls=sites.filter(site=>site.style!=='citadel' && !site.compound && (site.type==='hall' || site.type==='tower'));
   function canWalk(x,y) {
     if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
@@ -262,10 +261,6 @@ export function createMap(ctx,atlases) {
     } else if(type==='guide') drawGuide(ctx,item);
     else if(type==='spirit-stone') {
       drawSpiritStone(ctx,atlases?.spiritStone,atlases?.spiritSmoke,x,y,time,effects.reducedEffects.matches,hero.player.spiritRoots.awakened,journey?.awakeningAge());
-    }
-    else if(type==='quiet-seat') {
-      const hue=journey?.canPractice() ? spiritRootColors[hero.player.cultivation.initiation.element] : undefined;
-      drawQuietSeat(ctx,x,y,hue);
     }
     else if(type==='target') drawTarget(ctx,item);
     else if(type==='rune') drawRune(ctx,item);
@@ -496,7 +491,7 @@ export function createMap(ctx,atlases) {
       }
       // Keep the glyph above scenery and at a consistent size as the camera zooms.
       const markerMargin=25/camera.zoom;
-      for(const {id,x,y,type,h=type==='quiet-seat'?11:43} of guideObjects) {
+      for(const {id,x,y,h=43} of guideObjects) {
         const head=y-h-5;
         if(x<cx-markerMargin || x>cx+width+markerMargin || head<cy || head>cy+height+markerMargin) continue;
         const marker=journey?.questMarker?.(id);
@@ -509,8 +504,6 @@ export function createMap(ctx,atlases) {
   return {
     title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,slideAlong,terrainNoise,
     touchSpiritStone:(x,y)=>journey?.touchStone(x,y),
-    atCultivationSeat:()=>journey?.atSeat(),
-    isCultivating:()=>journey?.canPractice(),
     chapterDestination:id=>journey?.chapterDestination?.(id),
     openChapterDialogue:id=>journey?.openChapterDialogue?.(id),
     trackedChapterWork:()=>journey?.trackedChapterWork?.(),
@@ -521,9 +514,9 @@ export function createMap(ctx,atlases) {
       framingObserver?.disconnect();
       painter.dispose();
     },
-    createActivities:({hero},hud,combat)=>{
+    createActivities:({hero},hud)=>{
       if(hero.player) state=getJourneyState(hero.player);
-      journey=createJourney(state,hero,hud,training,runes,combat?.meditationReady);
+      journey=createJourney(state,hero,hud,training,runes);
       return journey;
     },
     environment:{

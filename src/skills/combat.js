@@ -944,7 +944,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function landStrike(technique) {
-    if(fight.index===techniques.length-1) hud.onTrainingAction?.('lesson-sword');
     meditation.markCombat();
     beginSwordWind(technique, fight.direction, fight.index);
     if (technique.afterimage && !reducedEffects.matches) {
@@ -965,6 +964,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       const sideways=dx*axis.lx+dy*axis.ly;
       if (forward<3 || forward>technique.reach*directionReach(axis) || Math.abs(sideways)>technique.lane) continue;
       strikeTrainingTarget(target, axis, fight.index);
+      if (fight.index === techniques.length - 1) hud.onTrainingAction?.('lesson-sword');
       fight.hits++;
       fight.freeze = technique.hit.freeze;
       impact.force += technique.hit.shake;

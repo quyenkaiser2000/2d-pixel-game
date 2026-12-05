@@ -113,6 +113,7 @@ export function questRows(journeys, initiation) {
   const chapter = journeys[chapterOneKey];
   if (chapter) {
     rows.push([chapterOneKey, 'started']);
+    if (chapter.forgeItem) rows.push([chapterOneKey, `forge-item/${chapter.forgeItem}`]);
     for (const flag of chapter.flags) rows.push([chapterOneKey, `flag/${flag}`]);
     for (const work of chapter.work) rows.push([chapterOneKey, `work/${work}`]);
   }
@@ -147,6 +148,7 @@ export function readQuests(rows) {
       const value = objective.slice(separator + 1);
       if (field === 'flag') chapter.flags.push(value);
       if (field === 'work') chapter.work.push(value);
+      if (field === 'forge-item') chapter.forgeItem = value;
     }
   }
   if (journeys[chapterOneKey]) journeys[chapterOneKey] = restoreChapterOne(journeys[chapterOneKey]);

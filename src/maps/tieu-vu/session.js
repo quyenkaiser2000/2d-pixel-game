@@ -27,6 +27,7 @@ export function createMap(ctx, atlases) {
       return {
         update(dt) {
           cultivation.update(dt);
+          if (dt > 0 && cultivation.canPractice() && hero.player.cultivation.progress > 0) hud.onRetreatPractice?.();
           hud.interactButton.hidden = hero.hp <= 0;
           setText(hud.interactLabel, atWater() ? 'Tĩnh tu' : 'Xuống Linh Trì');
         },

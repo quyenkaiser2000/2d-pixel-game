@@ -1,5 +1,5 @@
 import { canPracticeAdvance, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
-import { canCultivateTier } from '../quests/chapter-one.js';
+import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import { getSpiritRoot, spiritRootColors } from '../characters/spirit-roots.js';
@@ -71,7 +71,9 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
     const permitted = canCultivateTier(player);
     const ready = canPracticeAdvance(player);
     const time = Math.ceil(initiation.stoneTime);
-    const fullMessage = player.tier === perfectedTier
+    const fullMessage = !canFinishCultivationTraining(player)
+      ? 'Tu vi đã đầy. Hoàn thành nhiệm vụ chính hiện tại để tiến tầng.'
+      : player.tier === perfectedTier
       ? 'Tu vi đã đầy. Đột phá Trúc Cơ cần chuẩn bị riêng.'
       : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
     const source = time ? `Thiên địa và Linh thạch · hỗ trợ còn ${time} giây` : 'Thiên địa · Khẩu quyết nhập môn';

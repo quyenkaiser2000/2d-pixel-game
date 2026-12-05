@@ -1,6 +1,5 @@
 import { addCraftMaterials } from '../../characters/equipment-crafting.js';
-import { bagFreeSlots, enhancementMetalId } from '../../characters/equipment.js';
-import { grantSpiritStones } from '../../characters/currency.js';
+import { bagFreeSlots } from '../../characters/equipment.js';
 import { awakeningDuration } from './awakening-art.js';
 import {bindCultivationPractice} from '../../characters/cultivation-practice.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
@@ -11,6 +10,7 @@ import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 
 const guidance={
+  smith:'Đây là Xưởng rèn Vấn Kiếm Phong. Hãy mang nguyên liệu tới khi muốn rèn trang bị.',
   instructor:'Đọc chỉ dẫn ở bảng nhiệm vụ rồi thực hành từng việc tại Tông Môn.',
   escort:'Qua cổng nhỏ rồi men bậc đá. Sơn môn chính ở trên tầng mây.',
   trainer:'Giữ hai phím hướng để chém chéo. Dùng Shift để lướt tới mục tiêu, rồi chém đủ ba cọc.',
@@ -23,6 +23,7 @@ const guidance={
 const guideIdentity={
   escort:{role:'Sơn Môn'},
   instructor:{speaker:'Giáo tập Nội môn',role:'Đài Minh Tâm'},
+  smith:{speaker:'Thợ rèn Tần Thiết',role:'Xưởng rèn · Vấn Kiếm Phong'},
   trainer:{speaker:'Kiếm sư Hứa An',role:'Vấn Kiếm Phong'},
   elder:{speaker:'Trưởng lão Từ Chiếu',role:'Thiên Môn Điện'},
   herbalist:{speaker:'Dược sư Lục Uyển',role:'Linh Dược Các'},
@@ -32,8 +33,8 @@ const guideIdentity={
 
 const lessonSupplies = {
   'lesson-receive-sword': {guide:'trainer', label:'Nhận kiếm tập', reward:'Một kiếm tập', text:'Đây là kiếm tập. Mở Trang bị, chọn kiếm trong túi và bấm Mặc trước khi vào bài Kiếm Khí.'},
-  'lesson-craft-supplies': {guide:'herbalist', label:'Nhận nguyên liệu chế tạo', reward:'Nanh, da Tuyết Lang, Hàn tinh và Tùng Mộc Chi Tủy', text:'Dùng các vật tư này ở bảng Chế tạo. Chọn công thức Tùng Mộc và thêm Tùng Mộc Chi Tủy để luyện chế.'},
-  'lesson-enhance-supplies': {guide:'herbalist', label:'Nhận vật liệu rèn', reward:'Linh Thiết, Hàn tinh và Linh thạch Hạ phẩm', text:'Rèn đồ dùng Linh Thiết và Linh thạch để tăng chỉ số của trang bị. Hãy thử cường hóa kiếm tập.'}
+  'lesson-smith-supplies': {guide:'smith', label:'Nhận nguyên liệu rèn', reward:'Da Tuyết Lang và Tùng Mộc Chi Tủy',
+    text:'Da Tuyết Lang dùng để làm phôi áo giáp, còn Chi Tủy hỗ trợ mẻ rèn. Hãy mở Chế tạo, rèn áo giáp Tùng Mộc rồi mặc lên thử.'}
 };
 
 const chapterActions={
@@ -187,6 +188,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   function questMarker(npc) {
     if(npc===spiritStone.id && needsAwakening() && awakeningAge===undefined) return '!';
     if(npc===quietSeat.id && guideTutorial()?.step==='first-practice') return '!';
+    if(npc===retreatEntrance.id && guideTutorial()?.step==='lesson-retreat-entrance') return '!';
     if((npc==='escort' && needsAwakening() && !state.shownStone) || (npc==='instructor' && teaching())) return '!';
     if(lessonSupplies[currentChapter()?.step]?.guide===npc) return '!';
     if(story) return actionMarker(story,npc,chapterInteraction(story,npc));
@@ -364,11 +366,8 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
           if(!bagFreeSlots(equipment)) { say('Túi đầy. Cần một ô trống để nhận kiếm tập.'); return; }
           equipment.inventory.push('hoang-ha-weapon');
         }
-      } else if(chapter.step==='lesson-craft-supplies') {
-        addCraftMaterials(equipment,{fang:12,hide:8,frost:4,'tung-moc-chi-tuy':2});
       } else {
-        addCraftMaterials(equipment,{[enhancementMetalId]:3,frost:4});
-        grantSpiritStones(hero.player,60);
+        addCraftMaterials(equipment,{hide:8,'tung-moc-chi-tuy':2});
       }
       hud.onTrainingAction?.(chapter.step);
     });
@@ -463,7 +462,8 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     if(tutorial?.step==='awakening') return state.shownStone ? spiritStone.id : 'escort';
     if(tutorial?.step==='learn-qi') return 'instructor';
     if(lessonSupplies[tutorial?.step]) return lessonSupplies[tutorial.step].guide;
-    if(tutorial?.step==='first-practice' && !state.sealed) return quietSeat.id;
+    if(tutorial?.step==='first-practice') return quietSeat.id;
+    if(tutorial?.step==='lesson-retreat-entrance') return retreatEntrance.id;
     const selected=workGuide(trackedWork);
     if(selected) return selected.id;
     if(story) return chapterActions[story.step]?.guide;
@@ -508,6 +508,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
       if(id==='sect-stability') return seal;
       if(current.atYard) return {x:690,y:909,radius:25};
       if(id==='first-practice') return quietSeat;
+      if(id==='lesson-retreat-entrance') return retreatEntrance;
       const guide=chapterActions[id]?.guide;
       return id==='intro' ? introductionTarget() : guides.find(({id:npc})=>npc===guide);
     }

@@ -253,25 +253,7 @@ def tong_mon_awakening(browser, url):
         expect_step('Vượt bậc đá')
         expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Vượt bậc đá', timeout=12000)
         page.locator('#jump').click()
-        expect_step('Lĩnh nguyên liệu chế tạo')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Lĩnh nguyên liệu chế tạo', timeout=25000)
-        page.locator('#interact').click()
-        npc.get_by_role('button', name='Nhận nguyên liệu chế tạo').click()
-        expect_step('Chế tạo ở xưởng tập')
-        forge = open_page('craft')
-        forge.locator('[data-forge-select="hoang-tung-moc-armor"]').click()
-        forge.locator('[data-forge-booster]').check()
-        forge.locator('[data-equipment-recipe="hoang-tung-moc-armor"]').click()
-        forge.locator('[data-forge-close]').click()
-        close_page()
-        expect_step('Lĩnh vật liệu rèn')
-        page.locator('#interact').click()
-        npc.get_by_role('button', name='Nhận vật liệu rèn').click()
-        expect_step('Rèn món đầu tiên')
-        forge = open_page('enhancement')
-        forge.locator('[data-enhancement-item="hoang-ha-weapon"]').click()
-        forge.locator('[data-enhancement-action]').click()
-        expect_step('Đọc kiếm phổ')
+        expect_step('Ấn môn vọng lạnh')
         expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
         expect(page.locator('#cultivation-progress-value')).to_have_text('0%')
     finally:
@@ -281,7 +263,7 @@ def tong_mon_awakening(browser, url):
 def mandatory_cultivation_hud(browser, url):
     page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
-    lessons = re.findall(r"lesson\('([^']+)'", (ROOT / 'src/quests/initiation-lessons.js').read_text())
+    lessons = re.findall(r"lesson\('([^']+)'", (ROOT / 'src/quests/initiation-lessons.js').read_text().split('export const trainingForgeRecipe')[0])
     page.add_init_script(f"""(() => {{
       const key='luyen-kiem:journey:v1:thanh-van';
       if (localStorage.getItem(key)) return;
@@ -301,19 +283,78 @@ def mandatory_cultivation_hud(browser, url):
         expect(seat.locator('[data-practice-note]')).to_contain_text('0,01%/giây')
         expect(seat.locator('[data-practice-note]')).to_contain_text('0,02%/giây')
         seat.get_by_role('button', name='Vận công', exact=True).click()
+        expect(seat).to_be_hidden()
+        expect(page.locator('#journey-main-title')).to_have_text('Gặp thợ rèn')
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Gặp thợ rèn', timeout=30000)
+        page.locator('#interact').click()
+        npc = page.locator('#npc-quest-dialog')
+        expect(npc.locator('[data-quest-dialogue-speaker]')).to_have_text('Thợ rèn Tần Thiết')
+        npc.get_by_role('button', name='Nhận nguyên liệu rèn').click()
+        expect(page.locator('#journey-main-title')).to_have_text('Rèn áo giáp đầu tiên')
+        page.locator('#hud-shortcuts [data-hud-page="craft"]').click()
+        feature = page.locator('#feature-dialog')
+        feature.locator('[data-forge-select="hoang-tung-moc-armor"]').click()
+        feature.locator('[data-forge-booster]').check()
+        feature.locator('[data-equipment-recipe="hoang-tung-moc-armor"]').click()
+        feature.locator('[data-forge-collect]').click()
+        expect(page.locator('#journey-main-title')).to_have_text('Mặc áo giáp vừa rèn')
+        forged_id = page.evaluate("""() =>
+          JSON.parse(localStorage.getItem('luyen-kiem:journey:v1:thanh-van')).journeys['chuong-1'].forgeItem
+        """)
+        assert forged_id
+        feature.locator('.hud-dialog-close').click()
+        page.reload()
+        ready(page, 'tong-mon')
+        expect(page.locator('#journey-main-title')).to_have_text('Mặc áo giáp vừa rèn')
+        page.locator('#hud-shortcuts [data-hud-page="equipment"]').click()
+        item = feature.locator(f'[data-equipment-item="{forged_id}"]')
+        if item.get_attribute('aria-pressed') != 'true':
+            item.click()
+        feature.locator('[data-equipment-action="equip"]').click()
+        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
+        feature.locator('.hud-dialog-close').click()
+        page.locator('#journey-objective').click()
+        expect(seat).to_be_visible(timeout=25000)
+        seat.get_by_role('button', name='Vận công', exact=True).click()
         seat.get_by_role('button', name='Dùng 1 Linh thạch Hạ phẩm').click()
         expect(seat.locator('[data-practice-stones]')).to_have_text('2')
         seat.get_by_role('button', name='Tiến tầng').click(timeout=10000)
         expect(seat).to_be_hidden()
         expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Sơ kỳ · tầng 1')
         expect(page.locator('#journey-main-title')).to_have_text('Gõ cọc theo hồi chuông')
+    finally:
+        page.close()
+
+
+def linh_tri_quest(browser, url):
+    page = browser.new_page(viewport={'width':1280,'height':720}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      const key = 'luyen-kiem:journey:v1:thanh-van';
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-1',cultivation:{initiation:{learned:true,practiced:true,element:'kim'}},
+        location:{map:'tong-mon',x:1830,y:1113}, journeys:{'tong-mon':{guided:true,sealed:true},'chuong-1':{flags:['drill'],work:[]}}}));
+    })()""")
+    try:
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
-        page.locator('#hud-shortcuts [data-hud-page="cultivation"]').click()
-        page.locator('#open-cultivation-seat').click()
-        expect(seat).to_be_visible(timeout=25000)
-        expect(seat.locator('[data-practice-state]')).to_contain_text('Hoàn thành nhiệm vụ bắt buộc')
-        expect(seat.get_by_role('button', name='Vận công', exact=True)).to_be_disabled()
+        expect(page.locator('#journey-main-title')).to_have_text('Đến Linh Trì')
+        page.locator('#journey-objective').click()
+        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Đến Linh Trì', timeout=30000)
+        expect(page.locator('#interact-label')).to_have_text('Vào Linh Trì')
+        page.locator('#interact').click()
+        ready(page, 'tieu-vu')
+        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu tại Linh Trì')
+        expect(page.locator('#interact-label')).to_have_text('Xuống Linh Trì')
+        page.locator('#interact').click()
+        seat = page.locator('#quiet-seat-dialog')
+        expect(seat).to_be_visible()
+        seat.get_by_role('button', name='Vận công', exact=True).click()
+        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
+        page.reload()
+        ready(page, 'tieu-vu')
+        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
     finally:
         page.close()
 
@@ -473,7 +514,7 @@ def chapter_route_retries_map_downloads(browser, url):
           localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
           localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'luyen-khi-1',
             cultivation:{initiation:{learned:true, practiced:true, element:'kim'}}, journeys:{'tong-mon':{sealed:true},
-            'chuong-1':{flags:['drill'], essence:9, work:[]}}}));
+            'chuong-1':{flags:['drill','lesson-retreat-entrance','lesson-retreat-practice'], essence:9, work:[]}}}));
         })()""")
         requests = []
 
@@ -2568,6 +2609,7 @@ def main():
                 tong_mon_start(desktop_page, url)
                 tong_mon_awakening(browser, url)
                 mandatory_cultivation_hud(browser, url)
+                linh_tri_quest(browser, url)
                 chapter_quest_dialogues_and_journal(browser, url)
                 snow_loads_with_cached_sword_environment(browser, url)
                 chapter_snow_patrol(browser, url)

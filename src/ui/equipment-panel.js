@@ -414,6 +414,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
     selectedItemId = item.dataset.equipmentItem;
     render(activeHero);
     if (selectedItemId === 'hoang-ha-weapon') onTrainingAction?.('lesson-view-equipment');
+    if (selectedItemId === activeHero.player.equipment.equipped.armor) onTrainingAction?.('lesson-wear-forged');
   });
   function apply(itemId) {
     const item = getEquipmentItem(selectedItemId);

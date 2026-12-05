@@ -12,7 +12,9 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 
 Nhân vật bắt đầu là **Phàm Nhân**. Bấm **Nhiệm vụ chính** để gặp đệ tử ở Sơn Môn. Sau hội thoại, dẫn đường đưa bạn lên Đài Minh Tâm để chạm Đá Thử Linh. Lễ thức tỉnh mở Linh căn và hiện kết quả giữa màn hình. Giáo tập Nội môn và chỗ tĩnh tu đều nằm ở Đài Minh Tâm.
 
-Các bài bắt buộc lần lượt hướng dẫn xem hồ sơ, thử ngoại trang, xem Linh căn, lọc Nhật ký, đặt điểm đến trên bản đồ, nối ba đòn Kiếm Khí, lướt, nhảy, học và gán chiêu, mặc đồ, mở rộng túi, chế phôi, cường hóa, phân rã, bán đồ và xem tu vi. Tông Môn cấp đồ tập cùng vật tư để thực hành. Sau đó hoàn tất thử luyện Ấn môn vọng lạnh để mở vận công từ Phàm Nhân.
+Sau các bài kiếm cơ bản và thử luyện Ấn môn vọng lạnh, Phàm Nhân thực hành dẫn khí lần đầu ở Đài Minh Tâm. Sau đó gặp thợ rèn Tần Thiết ở Vấn Kiếm Phong, nhận nguyên liệu, rèn một áo giáp Tùng Mộc và mặc đúng món vừa rèn. Phân rã và bán đồ có thể dùng tùy ý trong giao diện trang bị và chế tạo.
+
+Ở **Luyện Khí tầng 1**, sau khi báo bài kiếm khí với Hộ pháp Yến Thạch, theo mục tiêu đến cổng **Linh Trì** cạnh Đài Minh Tâm. Bấm **Vào Linh Trì**, **Xuống Linh Trì** rồi **Vận công** để làm quen với chỗ tĩnh tu mới.
 
 Mỗi tầng có một mốc chính tuyến bắt buộc trước khi được tích tu vi tiếp. Nhấn **V** hoặc mở bảng tĩnh tu tại Đài Minh Tâm. Khí thiên địa tăng **0,01%/giây**. Linh thạch Hạ phẩm tăng **0,02%/giây** trong **15 giây vận công cho mỗi viên**. Khi đầy tu vi, bấm **Tiến tầng**. Luyện Khí Viên Mãn có nhiệm vụ lấy Trúc Cơ Đan và nút **Đột phá Trúc Cơ**.
 

@@ -104,6 +104,7 @@ export function herbBedAt(x,y,padding=0) {
 }
 export const guides=[
   {id:'escort',name:'Đệ tử dẫn đường',x:1760,y:1973,style:'jade'},
+  {id:'smith',name:'Thợ rèn Tần Thiết',x:931,y:955,style:'gold'},
   {id:'trainer',name:'Kiếm sư',x:662,y:943,style:'red'},
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
   {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
@@ -117,6 +118,7 @@ export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 
 export const signs=[
+  {x:946,y:934,text:'Xưởng rèn'},
   {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},
   {x:1736,y:1819,text:'← Bậc Tùng Nhai'},
   {x:1525,y:1514,text:'Vọng Vân →'},

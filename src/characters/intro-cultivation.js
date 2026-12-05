@@ -1,4 +1,4 @@
-import { canCultivateTier } from '../quests/chapter-one.js';
+import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { advanceCultivation } from './cultivation.js';
 import { cultivationTiers, mortalTier, perfectedTier } from './cultivation-tiers.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
@@ -53,7 +53,7 @@ export function practiceCultivation(player, dt) {
 
 export function canPracticeAdvance(player) {
   const next = player.tier === mortalTier ? cultivationTiers[0] : cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
-  return canCultivateTier(player) && player.cultivation.progress === 1 && Boolean(next) &&
+  return canCultivateTier(player) && canFinishCultivationTraining(player) && player.cultivation.progress === 1 && Boolean(next) &&
     (player.tier !== perfectedTier || player.cultivation.breakthroughPills >= 1);
 }
 

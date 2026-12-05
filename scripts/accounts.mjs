@@ -186,6 +186,21 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {});
         return;
       }
+      if (path === '/api/achievements' && (req.method === 'GET' || req.method === 'PUT')) {
+        if (!tab) playError(401);
+        const writing = req.method === 'PUT';
+        const id = writing ? (await readJson(req)).id : undefined;
+        if (writing && id !== null && (typeof id !== 'string' || !/^[a-z0-9-]{1,48}$/.test(id))) {
+          throw new RequestError(400, 'Thành tựu không hợp lệ.');
+        }
+        const {status, items, equipped, username} = await store.achievements(digest, tab, id);
+        playError(status);
+        if (status === 409) throw new RequestError(409, 'Hãy tạo nhân vật trước khi dùng thành tựu.');
+        if (status === 400) throw new RequestError(400, 'Thành tựu này chưa thể trang bị.');
+        if (writing) accountApi.onAchievementSaved?.(username, equipped);
+        send(res, 200, {items, equipped});
+        return;
+      }
       if ((req.method === 'POST' && path === '/api/character') ||
           (req.method === 'PUT' && path === '/api/character/skin')) {
         const account = await store.authenticated(digest);
@@ -302,7 +317,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const {progress, character} = await store.publicAccount(account);
     const {appearance, skin} = character ?? startingAppearance;
     const name = character?.legacy ? account.username : character?.name ?? account.username;
-    return {accountId:account.id, username:account.username, name, appearance, skin,
+    const achievement = await store.equippedAchievement(account.id);
+    return {accountId:account.id, username:account.username, name, appearance, skin, achievement,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };

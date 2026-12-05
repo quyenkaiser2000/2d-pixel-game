@@ -62,6 +62,26 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await azure.json()).character.skin, 'lam-phong');
   assert.equal((await (await call('account', {token:oldToken})).json()).account.character.skin, 'lam-phong');
 
+  const tab = 'a'.repeat(36);
+  const achievementHeaders = {'X-Game-Tab':tab, 'X-Game-Session':oldAccount.session};
+  const achievementCall = (method, body, headers = achievementHeaders) =>
+    call('achievements', {method, body, headers, token:oldToken});
+  assert.equal((await achievementCall('GET', undefined, {})).status, 401);
+  assert.equal((await call('play', {method:'POST', body:{action:'claim'}, headers:achievementHeaders, token:oldToken})).status, 200);
+  const catalog = await (await achievementCall('GET')).json();
+  assert.equal(catalog.items.length, 6);
+  assert.equal(catalog.equipped, null);
+  await adapter.query("update game.achievements set public_equip = false where rarity = 'limited'");
+  assert.equal((await achievementCall('PUT', {id:'nguyet-ha-kinh-hong'})).status, 400);
+  assert.equal((await achievementCall('PUT', {id:'song-long-chi-ton'}, {...achievementHeaders, 'X-Game-Tab':'b'.repeat(36)})).status, 423);
+  const mythic = catalog.items.find(item => item.rarity === 'mythic');
+  const equipped = await achievementCall('PUT', {id:mythic.id, name:'Giả', rarity:'common', accountId:123});
+  assert.deepEqual(await equipped.json(), {equipped:mythic});
+  const achievementAccount = await store.lookup('pre_migration');
+  assert.deepEqual(await openPostgresAccountStore(adapter).equippedAchievement(achievementAccount.id), mythic);
+  assert.deepEqual(await (await achievementCall('PUT', {id:null})).json(), {equipped:null});
+  assert.equal(await store.equippedAchievement(achievementAccount.id), undefined);
+
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});
   assert.equal(registered.status, 201);

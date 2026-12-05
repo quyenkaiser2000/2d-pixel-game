@@ -75,6 +75,7 @@ accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
+accounts.onAchievementSaved = presence.updateAchievement;
 accounts.onUpperGradeCrafted = presence.announceForge;
 
 const host = process.env.HOST ?? '127.0.0.1';

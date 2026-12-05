@@ -257,6 +257,8 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
   return {
     init, saveNow, signOut, forge, play, acceptPlay, loseControl, tab, forging:() => Boolean(forgeRequest),
     createCharacter:fields => saveCharacter('character', 'POST', fields),
-    setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin})
+    setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin}),
+    loadAchievements:() => boundRequest('achievements'),
+    equipAchievement:id => boundRequest('achievements', 'PUT', {id})
   };
 }

@@ -42,6 +42,24 @@ const schema = `
     y REAL
   ) STRICT;
   ${appearanceSchema}
+  CREATE TABLE IF NOT EXISTS achievements (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    rarity TEXT NOT NULL CHECK (rarity IN ('common','rare','epic','legendary','mythic','limited')),
+    display_order INTEGER NOT NULL,
+    public_equip INTEGER NOT NULL DEFAULT 0 CHECK (public_equip IN (0,1))
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS character_achievements (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL REFERENCES achievements(id)
+  ) STRICT;
+  INSERT OR IGNORE INTO achievements VALUES
+    ('van-kiem-tan-tu','Vấn Kiếm Tân Tú','common',1,1),
+    ('tram-yeu-kiem-khach','Trảm Yêu Kiếm Khách','rare',2,1),
+    ('do-kiep-tien-ton','Độ Kiếp Tiên Tôn','epic',3,1),
+    ('phuong-hoa-chien-than','Phượng Hỏa Chiến Thần','legendary',4,1),
+    ('song-long-chi-ton','Song Long Chí Tôn','mythic',5,1),
+    ('nguyet-ha-kinh-hong','Nguyệt Hạ Kinh Hồng','limited',6,1);
   CREATE TABLE IF NOT EXISTS character_health (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     hp REAL NOT NULL CHECK (hp >= 0 AND hp < 1e308),
@@ -214,6 +232,13 @@ export async function openAccountStore(file, legacyFile) {
     const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
     const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance) VALUES (?, ?, ?)');
     const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
+    const publicAchievements = db.prepare('SELECT id, name, rarity FROM achievements WHERE public_equip = 1 ORDER BY display_order');
+    const eligibleAchievement = db.prepare('SELECT id, name, rarity FROM achievements WHERE id = ? AND public_equip = 1');
+    const chosenAchievement = db.prepare(`SELECT a.id, a.name, a.rarity FROM character_achievements c
+      JOIN achievements a ON a.id = c.achievement_id WHERE c.account_id = ? AND a.public_equip = 1`);
+    const setAchievement = db.prepare(`INSERT INTO character_achievements VALUES (?, ?)
+      ON CONFLICT(account_id) DO UPDATE SET achievement_id = excluded.achievement_id`);
+    const clearAchievement = db.prepare('DELETE FROM character_achievements WHERE account_id = ?');
     const putLocation = db.prepare('UPDATE characters SET map = ?, x = ?, y = ? WHERE account_id = ?');
     const healthFor = db.prepare(`SELECT hp, dead_until AS deadUntil, hurt_at AS hurtAt, last_combat_at AS lastCombatAt
       FROM character_health WHERE account_id = ?`);
@@ -398,6 +423,21 @@ export async function openAccountStore(file, legacyFile) {
           if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
           updateSkin.run(skin, account.id);
           return {status:200, character:{...character, skin}};
+        });
+      },
+      equippedAchievement: id => chosenAchievement.get(id),
+      achievements(hash, tab, id) {
+        return transaction(() => {
+          const account = session.get(hash, Date.now());
+          if (!account) return {status:401};
+          if (!allowed(account.id, hash, tab)) return {status:423};
+          if (!appearanceFor.get(account.id) && !revisionFor.get(account.id)) return {status:409};
+          if (id === undefined) return {status:200, items:publicAchievements.all(), equipped:chosenAchievement.get(account.id) ?? null};
+          const equipped = id === null ? null : eligibleAchievement.get(id);
+          if (id !== null && !equipped) return {status:400};
+          if (equipped) setAchievement.run(account.id, equipped.id);
+          else clearAchievement.run(account.id);
+          return {status:200, equipped, username:account.username};
         });
       },
       awardWolf(id, encounter) {

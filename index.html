@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="./src/ui/body-cultivator-preview.css">
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
+  <link rel="stylesheet" href="./src/ui/achievements.css">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -156,6 +157,10 @@
       </div>
     </div>
     <div id="hud-navigator" class="hud-navigator" hidden>
+      <div class="minimap-tools" role="group" aria-label="Tính năng">
+        <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
+          aria-haspopup="dialog" aria-controls="feature-dialog"></button>
+      </div>
       <button id="minimap-button" class="hud-minimap" type="button" aria-label="Mở bản đồ" aria-haspopup="dialog" aria-controls="map-dialog" title="Mở bản đồ">
         <span class="hud-minimap-field"><canvas id="minimap-view" width="192" height="192" aria-hidden="true"></canvas></span>
         <span class="hud-minimap-bezel" aria-hidden="true"></span>
@@ -423,6 +428,30 @@
       </div>
       <div class="appearance-footer">
         <button type="button" class="character-appearance-link" data-back-character>Về bảng nhân vật</button>
+      </div>
+    </section>
+    <section class="achievement-panel" data-hud-panel="achievements" hidden>
+      <div class="appearance-layout">
+        <section class="appearance-library" aria-labelledby="achievement-list-title">
+          <h3 class="appearance-list-title" id="achievement-list-title">Danh hiệu</h3>
+          <ul class="appearance-options" data-achievement-list></ul>
+        </section>
+        <section class="appearance-preview" aria-labelledby="achievement-preview-title">
+          <h3 class="appearance-list-title" id="achievement-preview-title">Mô phỏng</h3>
+          <div class="appearance-stage achievement-stage">
+            <div class="achievement-preview-label">
+              <div class="achievement-frame" data-preview-frame hidden><b></b></div>
+              <strong data-preview-name></strong>
+              <small data-preview-realm></small>
+            </div>
+            <img data-preview-figure alt="" decoding="async">
+          </div>
+          <div class="appearance-summary">
+            <span data-preview-rarity></span>
+            <button class="appearance-equip" type="button" data-achievement-equip disabled>Trưng bày</button>
+            <p class="appearance-status" data-achievement-status role="status"></p>
+          </div>
+        </section>
       </div>
     </section>
   </dialog>

@@ -106,7 +106,7 @@ export function attachPresence(server, identify, persistence) {
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
@@ -119,6 +119,7 @@ export function attachPresence(server, identify, persistence) {
           players.delete(old);
           actor.disconnectUntil = undefined;
           actor.play = profile.play;
+          actor.achievement = profile.achievement;
           actor.lastReceivedAt = Date.now();
           players.set(ws, actor);
           void healthStore.release(health);
@@ -861,6 +862,12 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
+  function updateAchievement(account, achievement) {
+    for (const player of players.values()) {
+      if (player.account === account) player.achievement = achievement;
+    }
+  }
+
   let budgetClock = 0;
   const timer = setInterval(() => {
     if ((budgetClock += tickMs) >= 1000) {
@@ -960,7 +967,8 @@ export function attachPresence(server, identify, persistence) {
       if (domainAge >= swordDomainTiming.busy) player.domainPose = null;
       byMap.get(player.map).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
-        ko:player.health.deadUntil > now ? 1 : 0, ...state, meditating:player.health.meditator?.player === player,
+        ko:player.health.deadUntil > now ? 1 : 0, ...state, achievement:player.achievement ?? undefined,
+        meditating:player.health.meditator?.player === player,
         gd:guardRemaining > 0 ? 1 : undefined, gr:guardRemaining > 0 ? guardRemaining : undefined,
         sn:player.stunUntil > now ? 1 : undefined,
         sl:lungeAge < swordLungeDurationMs && player.stunUntil <= now && !player.health.deadUntil
@@ -976,7 +984,8 @@ export function attachPresence(server, identify, persistence) {
       ws.send(JSON.stringify({t:'w', m:player.map, p:others,
         wolf:player.map === wolfMap ? player.wolfBattle?.snapshot() : undefined,
         wolfReward:player.wolfReward,
-        me:{wolfHurtAt:player.wolfHurtAt, h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
+        me:{achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+          h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));
     }
@@ -1018,5 +1027,5 @@ export function attachPresence(server, identify, persistence) {
       if (player.accountId!=null && String(player.accountId)===String(accountId) && player.health.respawnTo) return {...player.health.respawnTo};
     }
   }
-  return {updateStats, updateCharacter, announceForge, revokePlay, pendingRespawn, close};
+  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, close};
 }

@@ -16,6 +16,8 @@ export function openPostgresAccountStore(db) {
     'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]));
   const appearanceFor = async (q, id) => (await q(
     'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
+  const equippedAchievement = async (q, id) => (await q(`select a.id, a.name, a.rarity from game.character_achievements c
+    join game.achievements a on a.id = c.achievement_id where c.account_id = $1 and a.public_equip`, [id]))[0];
 
   // `state` phải là object. Dòng cũ lưu nhầm thành chuỗi JSON (thư viện postgres mã hóa jsonb hai lần) thì
   // giải mã lại; chuỗi quá dài hoặc không đọc được coi như không có phiên, để máy chủ không bị kéo sập.
@@ -195,6 +197,28 @@ export function openPostgresAccountStore(db) {
         if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
         await q('update game.character_appearances set skin = $1 where account_id = $2', [skin, account.id]);
         return {status:200, character:{...character, skin}};
+      });
+    },
+    equippedAchievement: id => equippedAchievement(db.query, id),
+    achievements(hash, tab, id) {
+      return db.transaction(async q => {
+        const account = await lockAccountSession(q, hash);
+        if (!account) return {status:401};
+        if (!await allowed(q, account.id, hash, tab)) return {status:423};
+        if (!await appearanceFor(q, account.id) && !(await q('select 1 from game.characters where account_id = $1', [account.id])).length) {
+          return {status:409};
+        }
+        if (id === undefined) return {status:200,
+          items:await q('select id, name, rarity from game.achievements where public_equip order by display_order'),
+          equipped:await equippedAchievement(q, account.id) ?? null};
+        const equipped = id === null ? null :
+          (await q('select id, name, rarity from game.achievements where id = $1 and public_equip', [id]))[0];
+        if (id !== null && !equipped) return {status:400};
+        if (equipped) {
+          await q(`insert into game.character_achievements values ($1, $2)
+            on conflict (account_id) do update set achievement_id = excluded.achievement_id`, [account.id, equipped.id]);
+        } else await q('delete from game.character_achievements where account_id = $1', [account.id]);
+        return {status:200, equipped, username:account.username};
       });
     },
     awardWolf(id, encounter) {

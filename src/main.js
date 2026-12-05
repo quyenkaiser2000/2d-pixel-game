@@ -398,6 +398,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return onTrainingAction('lesson-armor-defense');
   },
   trainingArmorDefense,
+  loadAchievements:() => onlineAccount ? accounts.loadAchievements() : null,
+  equipAchievement:id => accounts.equipAchievement(id),
   trainingLesson: player => chapterOneView(player).step,
   trainingInstruction(page) {
     const chapter=chapterOneView(player);
@@ -1218,6 +1220,12 @@ document.addEventListener('close', () => {
   const active = document.activeElement;
   if (active instanceof HTMLButtonElement && !active.closest('dialog[open]')) active.blur();
 }, true);
+
+document.querySelector('#achievements-button').addEventListener('click', () => {
+  if (!liveHero || pendingMap || isDialogOpen()) return;
+  showFeature('achievements', liveHero, liveCombatPower);
+  openDialog(featureDialog);
+});
 
 for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());

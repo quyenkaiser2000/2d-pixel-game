@@ -1,4 +1,3 @@
-import { safeMaps } from './pvp-rules.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
 import {swordDomainCasterPose} from '../skills/sword-domain.js';
@@ -358,6 +357,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.skin = state.skin;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
+      hero.achievement = state.achievement;
       hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
       actor.domainPose = !hero.ko && !state.sn && state.sd
         ? swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : undefined;
@@ -399,23 +399,6 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     }
   }
 
-  function drawName(name, x, y, hp, maxHp) {
-    ctx.save();
-    if (maxHp) {
-      const w = 26, fill = Math.max(0, Math.min(1, hp / maxHp));
-      ctx.fillStyle = '#10181dcc'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y + 3), w + 2, 4);
-      ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(Math.round(x - w / 2), Math.round(y + 4), Math.round(w * fill), 2);
-    }
-    ctx.font = '600 7px Lora, serif';
-    ctx.textAlign = 'center';
-    const width = ctx.measureText(name).width + 6;
-    ctx.fillStyle = '#10181dcc';
-    ctx.fillRect(Math.round(x - width / 2), Math.round(y - 8), Math.round(width), 10);
-    ctx.fillStyle = '#e9f3c8';
-    ctx.fillText(name, Math.round(x), Math.round(y - 1));
-    ctx.restore();
-  }
-
   const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
   // Vòng đánh dấu dưới chân người đang bị mình khoá (Q).
   function drawLockRing(hero, now) {
@@ -438,9 +421,6 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       if (actor.hero.ko) ctx.globalAlpha *= .35;
       actor.renderer.drawHero(0);
       ctx.restore();
-      const peaceful = safeMaps.has(presence.map());
-      const [labelX, labelY] = project(actor.hero.x, actor.hero.y, actor.hero.jumpHeight);
-      drawName(actor.hero.name ?? 'Khách', labelX, labelY - 50, actor.hero.hp, peaceful ? 0 : actor.hero.maxHp);
     }
   }
   // Người chơi khác đứng trong tầm chém của một chiêu (cùng công thức với cọc tập).
@@ -455,7 +435,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     }
     return found;
   }
-  return {update, draw, inReach, actor:id => cache.get(id)?.hero,
+  return {update, draw, inReach, actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
       .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
 }

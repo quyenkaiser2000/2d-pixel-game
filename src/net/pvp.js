@@ -7,6 +7,7 @@ import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
+import {drawNameplate} from '../characters/nameplate.js';
 
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
@@ -159,6 +160,18 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
       others.draw(other => other.y > hero.y, lockedId);
+      const now = performance.now() / 1000;
+      const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
+      const reducedEffects = effects.reducedEffects.matches;
+      const showHealth = !safe();
+      for (const {hero:other} of others.actors()) {
+        const [x, y] = project(other.x, other.y, other.jumpHeight);
+        drawNameplate(ctx, {...other, skin:other.player.skin}, x, y, {showHealth, reducedEffects, now});
+      }
+      const [x, y] = project(hero.x, hero.y, hero.jumpHeight);
+      const {name, tier, skin} = hero.player;
+      drawNameplate(ctx, {name, realm:tier.label, skin, achievement:presence.me()?.achievement}, x, y,
+        {local:true, reducedEffects, now});
     }};
   }
 

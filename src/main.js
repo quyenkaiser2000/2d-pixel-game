@@ -500,6 +500,8 @@ presence.onRespawn(() => {
   const {map, x, y} = respawnPoint;
   if (activeMap === map && !pendingMap) game?.restorePosition(x, y);
   else { initialPosition = {map, x, y}; showMap(map); }
+  // Địa chỉ #bản-đồ quyết định nơi vào lại khi F5: phải đổi theo, nếu không sẽ quay về nơi vừa gục.
+  rememberMapInUrl(map, true);
   showStatus('Đã được truyền tống về Tông Môn');
 });
 
@@ -1480,7 +1482,9 @@ async function showMap(id, route) {
 async function showMapFromHash() {
   if (!player) return;
   const hash = location.hash.slice(1);
-  const id = maps.has(hash) ? hash : initialPosition?.map ?? defaultMap;
+  // Tài khoản online: lần vào đầu tiên theo vị trí máy chủ đã lưu, không tin địa chỉ #bản-đồ (có thể cũ hoặc bị sửa tay).
+  const fromServer = onlineAccount && !activeMap;
+  const id = !fromServer && maps.has(hash) ? hash : initialPosition?.map ?? defaultMap;
   const map = maps.get(id);
   if (map.canEnter && !map.canEnter(player)) {
     if (!activeMap && !await showMap(defaultMap)) return;
@@ -1489,7 +1493,7 @@ async function showMapFromHash() {
     setChapterRouteNotice(map.lockedMessage);
     return;
   }
-  await showMap(id);
+  if (await showMap(id) && fromServer) rememberMapInUrl(id, true);
 }
 
 function saveGuestJourney() {

@@ -140,7 +140,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
     dash(){ cancelRun(); combat.requestDash(); },
-    jump(){ if (combat.requestJump()) cancelRun(); },
+    jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); world.dispose?.(); }};
 }

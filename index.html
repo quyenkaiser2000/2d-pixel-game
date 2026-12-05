@@ -32,6 +32,7 @@
     <p data-awakening-summary role="status"></p>
     <ul data-awakening-roots aria-label="Linh căn"></ul>
     <button type="button" data-awakening-view>Xem Linh căn</button>
+    <button type="button" data-awakening-continue>Tiếp tục</button>
   </aside>
   <div id="skill-aim-hint" role="status" hidden>
     <strong></strong>
@@ -103,6 +104,7 @@
               <h3 class="hud-quest-kind" id="journey-main-kind">Nhiệm vụ chính</h3>
               <span class="hud-quest-count" id="journey-main-progress" hidden></span>
             </div>
+            <p id="training-prompt" hidden></p>
             <button type="button" id="journey-objective" aria-live="polite" disabled>
               <span class="hud-quest-title" id="journey-main-title"></span>
               <span class="hud-quest-detail" id="journey-main-detail"></span>
@@ -455,14 +457,14 @@
       </div>
       <dl class="practice-resources">
         <div><dt>Linh khí</dt><dd data-practice-source></dd></div>
-        <div><dt>Linh thạch</dt><dd data-practice-stones></dd></div>
+        <div><dt>Linh thạch Hạ phẩm</dt><dd data-practice-stones></dd></div>
       </dl>
       <p class="practice-note" data-practice-note></p>
     </div>
     <footer class="cultivation-footer">
       <button type="button" data-practice-toggle>Vận công</button>
       <button type="button" data-practice-advance hidden>Tiến tầng</button>
-      <button type="button" data-practice-stone>Dùng 1 Linh thạch</button>
+      <button type="button" data-practice-stone>Dùng 1 Linh thạch Hạ phẩm</button>
     </footer>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">

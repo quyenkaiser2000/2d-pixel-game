@@ -13,7 +13,7 @@ import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
-import { cultivationTiers } from './characters/cultivation-tiers.js';
+import { cultivationTiers, mortalTier } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, decomposeEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
@@ -23,7 +23,7 @@ import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
-import { chapterOneView } from './quests/chapter-one.js';
+import { chapterOneView, recordInitiationLesson } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -94,6 +94,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     if (game?.world.isCultivating?.() && advanceFromPractice(liveHero)) {
       showStatus(`Đã tiến tầng · ${player.tier.label}`);
       hud.onChapterProgress();
+      quietSeatDialog.close();
     }
   }
 });
@@ -268,6 +269,11 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   getCurrentMap: () => activeMap,
   goToChapterObjective,
+  onTrainingAction,
+  trainingInstruction(page) {
+    const chapter=chapterOneView(player);
+    return chapter.page===page ? chapter.objective : '';
+  },
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const character = await accounts.setCharacterSkin(skin);
@@ -278,14 +284,19 @@ const showFeature = bindFeatureDialog(featureDialog, {
   changeEquipment(slot, itemId) {
     if (!game || pendingMap || !liveHero || accounts.forging() || !applyEquipment(liveHero, slot, itemId)) return false;
     refreshHeroHud();
+    if (itemId) onTrainingAction('lesson-equip');
     return true;
   },
   craftEquipment(recipeId, options) {
     if (!game || pendingMap || !liveHero) return null;
-    if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, applyForgeSave);
+    if (onlineAccount) return accounts.forge('forge', {recipeId, ...options}, response => {
+      applyForgeSave(response);
+      onTrainingAction('lesson-craft');
+    });
     const craft = options?.count > 1 ? craftEquipmentBatch : craftPlayerEquipment;
     const result = craft(player, recipeId, {...options, roll:rollForge});
     syncCraftRewards(result);
+    if (result) onTrainingAction('lesson-craft');
     if (result?.replacedEquipped) refreshForgedEquipment();
     return result;
   },
@@ -295,6 +306,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
     const result = decomposeEquipment(player, itemId);
     if (result) {
       rewards.scan(player);
+      onTrainingAction('lesson-decompose');
       if (result.wasEquipped) {
         clampPlayerResources(liveHero);
         refreshHeroHud();
@@ -306,15 +318,22 @@ const showFeature = bindFeatureDialog(featureDialog, {
   buyBagSlots() {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
     const result = buyBagSlots(player);
-    if (result) void saveProgressNow();
+    if (result) {
+      onTrainingAction('lesson-bag');
+      void saveProgressNow();
+    }
     return result;
   },
   sellCraftedItem(itemId) {
-    if (onlineAccount) return accounts.forge('forge/sell', {itemId}, applyForgeSave);
+    if (onlineAccount) return accounts.forge('forge/sell', {itemId}, response => {
+      applyForgeSave(response);
+      onTrainingAction('lesson-sell');
+    });
     const result = sellForgedItem(player, itemId);
     if (result) {
       rewards.scan(player);
       refreshForgedEquipment();
+      onTrainingAction('lesson-sell');
     }
     return result;
   },
@@ -338,6 +357,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
   enhanceEquipment(itemId, options) {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
     const result = enhancePlayerEquipment(player, itemId, {...options, roll:rollForge});
+    if (result) onTrainingAction('lesson-enhance');
     if (result && player.equipment.equipped[result.item.slot] === itemId) {
       if (result.equippedChanged) clampPlayerResources(liveHero);
       refreshHeroHud({announceUnchanged:true});
@@ -348,11 +368,15 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (!player.skillBook.assign(slot, skillId)) return false;
     if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
     showSkillHotbar(liveHero);
+    if (!player.testSpiritRoots && skillId && slot >= 2) onTrainingAction('lesson-skill');
     return true;
   },
   learnSkill(skillId) {
     if (!player.skillBook.learn(skillId, player.tier)) return false;
-    if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
+    if (!player.testSpiritRoots) {
+      savePlayerData('skills', player, player.skillProgress);
+      onTrainingAction('lesson-learn');
+    }
     showSkillHotbar(liveHero);
     return true;
   },
@@ -439,7 +463,7 @@ function showHero(hero, combatPower, noticeOptions) {
   liveCombatPower = combatPower;
   setText(heroName, name);
   showCharacterPortrait(hero.player);
-  setText(heroPath, ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
+  setText(heroPath, tier===mortalTier ? 'Đệ tử tập sự' : ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
   setText(heroRealm, tier.label);
   setText(heroPower, formatNumber(combatPower));
   showHeroHealth(hero.hp, stats.maxHp);
@@ -465,10 +489,56 @@ const sideQuestTitle = document.querySelector('#journey-side-title');
 const sideQuestDetail = document.querySelector('#journey-side-detail');
 const sideQuestCard = sideQuestButton.closest('.hud-quest-side');
 const sideQuestCount = document.querySelector('#journey-side-count');
-let sideQuest, trackedQuestId;
+let sideQuest, trackedQuestId, lastMainRouteKey, nextMainRoute;
+const trainingPrompt=document.querySelector('#training-prompt');
+let trainingHighlight;
+
+function onTrainingAction(event) {
+  if (!liveHero || !player || pendingMap) return;
+  const lesson=chapterOneView(player);
+  if (lesson.atYard && (activeMap!=='tong-mon' || liveHero.x<600 || liveHero.x>995 || liveHero.y<770 || liveHero.y>1035)) return;
+  if (recordInitiationLesson(player,event)) hud.onChapterProgress();
+}
+
+function showTrainingPrompt(chapter) {
+  const guided=player?.journeys?.['tong-mon']?.guided;
+  const hasLesson=chapter?.tutorial?.step===chapter?.step || chapter?.step==='lesson-target';
+  const show=Boolean(chapter && ((!guided && chapter.step==='awakening') || hasLesson));
+  trainingPrompt.hidden=!show;
+  if (show) setText(trainingPrompt, !guided && chapter.step==='awakening' ? 'Bắt đầu nhập môn bằng cách bấm Nhiệm vụ chính ở bên trái.' : chapter.objective);
+  trainingHighlight?.classList.remove('training-highlight');
+  const selector = !show ? undefined : (!guided && chapter.step==='awakening') ? '#journey-objective' : chapter.hint ??
+    (chapter.page==='map' ? '#minimap-button' : chapter.page==='quests' ? '[data-open-chapter-journal]' :
+      chapter.page ? `#hud-shortcuts [data-hud-page="${chapter.page}"]` : undefined);
+  trainingHighlight=selector && document.querySelector(selector);
+  trainingHighlight?.classList.add('training-highlight');
+}
+
+function queueMainRoute(chapter) {
+  if (!chapter) return;
+  const state=player.journeys?.['tong-mon'];
+  const previous=lastMainRouteKey;
+  const extra=chapter.step==='awakening' ? state?.shownStone :
+    chapter.step==='intro' ? [state?.drilled,state?.elder,state?.library,state?.trialReady,state?.warden,
+      state?.herbs?.size ?? state?.herbs?.length,state?.trainingHits?.size,state?.runeHits?.size].join('/') : '';
+  lastMainRouteKey=`${chapter.step}:${extra}`;
+  if (!previous || previous===lastMainRouteKey || !state?.guided) return;
+  const sameSeat = previous.startsWith('first-practice:') && chapter.step==='cultivate-tier';
+  nextMainRoute = chapter.page || chapter.step==='complete' || sameSeat ? undefined :
+    {id:chapter.step,map:chapter.targetMap,title:chapter.title};
+}
+
+function followMainRoute() {
+  if (!nextMainRoute || pendingMap || !liveHero || isDialogOpen() || !awakeningNotice.hidden) return;
+  const next=nextMainRoute;
+  nextMainRoute=undefined;
+  if (hasChapterObjective(next.id,next.map)) routeFromQuestTracker(mainQuestButton,next);
+}
+
 
 const hud = {
   receiveRewards: rewards.show,
+  onTrainingAction,
   canTrain:()=>!document.hidden && !pendingMap && (quietSeatDialog.open || !isDialogOpen()),
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng tĩnh tu để tiến tầng' : 'Tu vi tầng này đã đầy');
@@ -542,14 +612,12 @@ function resizeMap() {
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
-  allowTab: () => !awakeningNotice.hidden || quietSeatDialog.open || accountDialog.open || characterCreationDialog.open || questDialogue.open ||
-    (featureDialog.open && (featureDialog.dataset.appearance === 'true' ||
-      featureDialog.querySelector('[data-hud-panel="quests"]:not([hidden])'))),
+  allowTab: () => !awakeningNotice.hidden || isDialogOpen(),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
-    skillCasting.cast(liveHero, slot, skill => {
+    const cast = skillCasting.cast(liveHero, slot, skill => {
       if (skill.action === 'guardian-sword') return game.castGuardianSword();
       if (skill.action === 'heaven-sword') return game.castHeavenSword();
       if (skill.action === 'moon-sword') return game.castMoonSword();
@@ -562,6 +630,7 @@ const input = createInput(hud, {
       if (skill.action === 'heaven-blade') return game.castHeavenBlade?.() ?? false;
       return false;
     });
+    if (cast && slot >= 2) onTrainingAction('lesson-cast');
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },
@@ -612,7 +681,7 @@ hud.openCultivation = () => {
   return true;
 };
 
-const cultivationDestination = {id:'cultivation-seat',map:'tong-mon',title:'Chỗ tĩnh tu ở Sơn Môn'};
+const cultivationDestination = {id:'cultivation-seat',map:'tong-mon',title:'Chỗ tĩnh tu ở Đài Minh Tâm'};
 document.querySelector('#open-cultivation-seat').addEventListener('click', async () => {
   if (atCultivationSeat()) {
     featureDialog.close();
@@ -648,9 +717,11 @@ function refreshHeroHud(noticeOptions) {
   showHero(liveHero, calculateCombatPower(player.stats), noticeOptions);
 }
 
+const progressionAdminButton = document.querySelector('#open-progression-admin');
+progressionAdminButton.hidden = new URLSearchParams(location.search).get('debug') !== '1';
 progressionDebugDialog = bindProgressionDebug({
-  adminButton: document.querySelector('#open-progression-admin'),
-  tiers: cultivationTiers,
+  adminButton: progressionAdminButton,
+  tiers: [mortalTier,...cultivationTiers],
   openDialog: dialog => {
     if (featureDialog.open) featureDialog.close();
     openDialog(dialog);
@@ -680,7 +751,7 @@ progressionDebugDialog = bindProgressionDebug({
     return true;
   },
   selectTier(id) {
-    const tier = cultivationTiers.find(tier => tier.id === id);
+    const tier = id === mortalTier.id ? mortalTier : cultivationTiers.find(tier => tier.id === id);
     if (!tier || !applyPlayerTier(liveHero, tier)) return false;
     player.cultivation.progress = 0;
     refreshQuestTracker();
@@ -738,7 +809,7 @@ progressionDebugDialog = bindProgressionDebug({
 
 minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
-  setText(mapRouteHint,routeHint);
+  setText(mapRouteHint, player && chapterOneView(player).step==='lesson-map' ? 'Bấm một điểm trên bản đồ để dẫn đường.' : routeHint);
   openDialog(mapDialog);
   if (liveHero) minimap.draw(liveHero, true);
 });
@@ -758,6 +829,7 @@ mapOverview.addEventListener('click',async event=>{
   }
   input.clear();
   mapDialog.close();
+  onTrainingAction('lesson-map');
 });
 mapDialog.addEventListener('close',()=>{
   if(!mapDialog.open && mapRouteRequest){
@@ -781,7 +853,13 @@ for (const button of document.querySelectorAll('[data-open-chapter-journal]')) {
 }
 mainQuestButton.addEventListener('click', () => {
   if (!player || pendingMap) return;
+  const state=(player.journeys ??= {})['tong-mon'] ??= {};
+  if (!state.guided) {
+    state.guided=true;
+    hud.onChapterProgress();
+  }
   const {step:id,targetMap:map,title} = chapterOneView(player);
+  nextMainRoute=undefined;
   routeFromQuestTracker(mainQuestButton, {id,map,title});
 });
 sideQuestButton.addEventListener('click', () => {
@@ -918,6 +996,8 @@ const trackedChapterWorkFor = scene => scene?.world.trackedChapterWork?.() ?? sc
 
 function refreshQuestTracker() {
   const chapter = chapterDestinationFor(game) ? chapterOneView(player) : undefined;
+  queueMainRoute(chapter);
+  showTrainingPrompt(chapter);
   mainQuestButton.disabled = !chapter || chapter.step === 'complete';
   setText(mainQuestTitle, chapter?.title ?? '');
   const tutorial = chapter && chapter.step === chapter.tutorial?.step;
@@ -971,6 +1051,17 @@ async function goToChapterObjective({id,map,title}) {
   if (!liveHero || pendingMap || !maps.has(map)) return 'Đang tải bản đồ. Hãy thử lại sau.';
   if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
   if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
+  const current=chapterOneView(player);
+  if (current.step===id && current.page) {
+    if (current.page==='map') {
+      if (featureDialog.open) featureDialog.close();
+      minimapButton.click();
+    } else {
+      showFeature(current.page,liveHero,liveCombatPower);
+      if (!featureDialog.open) openDialog(featureDialog);
+    }
+    return true;
+  }
   clearSkillAim();
   const route = {id,map,title,fromJournal:featureDialog.open,
     loadingMap:activeMap !== map || !chapterDestinationFor(game) || !loadError.hidden};
@@ -1146,8 +1237,8 @@ function showMapFromHash() {
 
 function saveGuestJourney() {
   if (onlineAccount || !player?.journeys?.['tong-mon'] || !liveHero || !activeMap) return;
-  const {tier,cultivation,journeys,currency} = snapshotPlayer(player);
-  savePlayerData('journey', player, {tier,cultivation,journeys,currency});
+  const {tier,cultivation,journeys,currency,equipment} = snapshotPlayer(player);
+  savePlayerData('journey', player, {tier,cultivation,journeys,currency,equipment});
 }
 
 let lastAnimationFrame = performance.now();
@@ -1189,6 +1280,7 @@ function tick(now) {
     }
     if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
     checkChapterArrival();
+    if (!hidden) followMainRoute();
   } catch (error) {
     console.error(error);
     game?.cancelRun?.();

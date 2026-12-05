@@ -366,7 +366,7 @@ export function drawPillarLantern(ctx,x,y) {
 }
 
 const guideCuts={
-  escort:[205,56,188,409],trainer:[657,49,223,417],elder:[1126,51,215,414],
+  escort:[205,56,188,409],instructor:[1126,51,215,414],trainer:[657,49,223,417],elder:[1126,51,215,414],
   herbalist:[212,570,209,407],librarian:[675,560,189,418],warden:[1117,560,218,418]
 };
 

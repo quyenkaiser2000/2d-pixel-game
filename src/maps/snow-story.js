@@ -88,7 +88,7 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
   function chapterDestination(id) {
     const view=chapterOneView(player);
     if(id===view.step) trackedWork=undefined;
-    if(id===view.step && id==='snow-wolf') {
+    if(id===view.step && (id==='snow-wolf' || id==='lesson-target')) {
       const {bridgeY:y,riverX,riverHalfWidth}=world;
       return {x:riverX(y)-riverHalfWidth-12,y,radius:7};
     }

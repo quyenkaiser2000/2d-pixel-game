@@ -12,7 +12,7 @@ const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang', quests: 'Nhiệm vụ'
 };
-const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
+const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
 
 export function bindFeatureDialog(dialog, actions) {
   const title = dialog.querySelector('#feature-heading');
@@ -23,7 +23,7 @@ export function bindFeatureDialog(dialog, actions) {
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
-  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'));
+  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'), () => actions.onTrainingAction?.('lesson-roots'));
   const appearanceLink = dialog.querySelector('[data-open-appearance]');
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
@@ -45,6 +45,7 @@ export function bindFeatureDialog(dialog, actions) {
     viewedCombatPower = combatPower;
     const {hp, qi, stamina, player} = hero;
     const {name, tier, stats, cultivation} = player;
+    const instruction=actions.trainingInstruction?.(page);
     const {maxHp, maxQi, maxStamina, attack, defense} = stats;
     const values = {
       name, realm:tier.label, path:player.cultivationPath, power:formatNumber(combatPower),
@@ -56,11 +57,22 @@ export function bindFeatureDialog(dialog, actions) {
     };
 
     setText(title, pageNames[page]);
+    if (['character','cultivation'].includes(page)) actions.onTrainingAction?.(`lesson-${page}`);
     icon.dataset.hudPage = page;
     dialog.dataset.appearance = String(page === 'appearance');
     for (const view of views) {
       view.hidden = view.dataset.hudPanel !== page;
       if (view.hidden) continue;
+      let tip=view.querySelector('p[data-feature-training]');
+      if (instruction && !tip) {
+        tip=document.createElement('p');
+        tip.dataset.featureTraining='';
+        view.prepend(tip);
+      }
+      if (tip) {
+        tip.hidden=!instruction;
+        if (instruction) setText(tip,instruction);
+      }
       for (const field of view.querySelectorAll('[data-value]')) {
         setText(field, values[field.dataset.value]);
       }

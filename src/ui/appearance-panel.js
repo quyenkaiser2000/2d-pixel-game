@@ -1,6 +1,6 @@
 import { characterSkins, wardrobePreview } from '../characters/heroine-previews.js';
 
-export function bindAppearancePanel(panel, {setAppearance}) {
+export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
   const list = panel.querySelector('[data-appearance-options]');
   const template = panel.querySelector('[data-appearance-option]');
   const preview = panel.querySelector('.appearance-preview');
@@ -22,6 +22,7 @@ export function bindAppearancePanel(panel, {setAppearance}) {
       button.querySelector('.appearance-name').textContent = skin.name;
       button.addEventListener('click', () => {
         selected = skin;
+        onTrainingAction?.('lesson-appearance');
         status.textContent = '';
         refresh();
       });

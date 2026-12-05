@@ -1,3 +1,4 @@
+import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createPlayer} from '../src/characters/player.js';
@@ -7,7 +8,7 @@ import {createTrainingTargets,strikeTrainingTarget} from '../src/npcs/training-t
 
 function enter(player) {
   const [x,y]=spawn;
-  const hero={x,y};
+  const hero={x,y,player,hp:100};
   const hud=Object.fromEntries(['journeyZone','journeyObjective','journeySpeech','interactButton',
     'interactLabel'].map(key=>[key,{}]));
   const state=getJourneyState(player);
@@ -31,7 +32,10 @@ function enter(player) {
 }
 
 test('Tông Môn restores partial and completed trial progress for the same shared player',()=>{
-  const player=createPlayer();
+  const player=createPlayer(cultivationTiers[0]);
+  player.awakenSpiritRoots(()=>0);
+  player.cultivation.initiation.learned=true;
+  player.cultivation.initiation.practiced=true;
   const [first,second,last]=herbs;
   const elder=guides.find(guide=>guide.id==='elder');
   const librarian=guides.find(guide=>guide.id==='librarian');
@@ -69,12 +73,12 @@ test('Tông Môn restores partial and completed trial progress for the same shar
   visit.interact({x:2845,y:1596});
 
   visit=enter(player);
-  assert.equal(visit.hud.journeyObjective.textContent,'Đã hoàn thành thử luyện nhập môn');
+  assert.equal(visit.hud.journeyObjective.textContent,'Gặp Hộ pháp Trấn Uyên để nghiệm bài kiếm khí.');
   assert.ok(visit.training.every(target=>target.hitCount===1));
   assert.ok(visit.runes.every(target=>target.hitCount===1));
 
   const independent=enter(createPlayer());
-  assert.match(independent.hud.journeyObjective.textContent,/Qua cổng nhỏ/);
+  assert.match(independent.hud.journeyObjective.textContent,/Đệ tử dẫn đường/);
   assert.equal(independent.state.herbs.size,0);
   assert.equal(independent.training[0].hitCount,undefined);
 });

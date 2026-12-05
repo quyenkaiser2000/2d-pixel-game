@@ -1,4 +1,4 @@
-import { cultivationTiers } from './cultivation-tiers.js';
+import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
 import { awakenSpiritRoots, createSpiritRootProfile } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
@@ -14,7 +14,7 @@ export function playerCharacter(profile) {
   return {...startingCharacter, ...appearance, id};
 }
 
-export function createPlayer(tier = startingTier, {
+export function createPlayer(tier = mortalTier, {
   character = startingCharacter, savedSkills, savedSpiritRoots, onSpiritRootsAwakened
 } = {}) {
   const equipment = createEquipment();

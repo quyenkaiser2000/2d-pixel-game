@@ -1,7 +1,7 @@
 import { getSpiritRoot, spiritRoots } from '../characters/spirit-roots.js';
 import { formatNumber, setText } from './hud.js';
 
-export function bindSpiritRootsPanel(section) {
+export function bindSpiritRootsPanel(section, onInspect) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -116,7 +116,9 @@ export function bindSpiritRootsPanel(section) {
 
   options.addEventListener('click', event => {
     const button = event.target.closest('[data-spirit-root-option]');
-    if (button) showSelectedRoot(button.dataset.spiritRootOption);
+    if (!button) return;
+    showSelectedRoot(button.dataset.spiritRootOption);
+    if (ownedIds.has(selectedId) && !trialActive) onInspect?.();
   });
 
   return function showSpiritRoots(profile, {testing = false} = {}) {

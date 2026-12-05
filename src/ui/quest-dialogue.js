@@ -1,4 +1,5 @@
 const portraits = {
+  instructor: new URL('../../assets/ui/npc-dialogue/elder.webp', import.meta.url).href,
   escort: new URL('../../assets/ui/npc-dialogue/escort.webp', import.meta.url).href,
   trainer: new URL('../../assets/ui/npc-dialogue/trainer.webp', import.meta.url).href,
   elder: new URL('../../assets/ui/npc-dialogue/elder.webp', import.meta.url).href,

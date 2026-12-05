@@ -25,6 +25,7 @@ const qiRefiningPhases = [
   ]}
 ];
 
+export const mortalTier = tier('pham-nhan', 'pham-nhan', 0, 'Phàm Nhân', [100, 60, 100, 10, 3]);
 export const perfectedTier = tier('luyen-khi-vien-man', 'luyen-khi', 10, 'Luyện Khí Viên Mãn', [1240, 360, 145, 124, 28]);
 export const foundationTier = tier('truc-co-1', 'truc-co', 1, 'Trúc Cơ tầng 1', [2250, 540, 160, 235, 40]);
 

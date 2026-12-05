@@ -9,6 +9,8 @@ import {chapterCampProgress, chapterOneKey, chapterOneView, recordChapterOne, re
 function snowPlayer(level, flags, work=[]) {
   const player = createPlayer(cultivationTiers[level - 1]);
   player.awakenSpiritRoots(() => 0);
+  player.cultivation.initiation.learned=true;
+  player.cultivation.initiation.practiced=true;
   player.journeys = {'tong-mon':{sealed:true}, [chapterOneKey]:restoreChapterOne({flags, work})};
   return player;
 }
@@ -30,22 +32,22 @@ function snowFixture(player) {
   return {hud, story, enter, saves:() => saves};
 }
 
-test('Mốc tuần có thể khảo sát ngay ở tầng 1 và trả phần thưởng Linh thạch', () => {
-  const player = snowPlayer(1, ['drill']);
+test('Mốc tuần có thể khảo sát ở tầng 2 và trả phần thưởng Linh thạch', () => {
+  const player = snowPlayer(2, ['drill']);
   const {hud, story, enter, saves} = snowFixture(player);
   const mark = story.chapterDestination('snow-patrol');
   assert.deepEqual(mark, {x:293,y:292,radius:14});
   enter(mark);
   assert.equal(hud.interactLabel.textContent, 'Giữ mốc tuần');
   story.interact();
-  assert.equal(chapterOneView(player).step, 'snow-wolf');
+  assert.equal(chapterOneView(player).step, 'cultivate-tier');
   assert.equal(player.currency.linhThach, 5);
   assert.equal(player.cultivation.progress, 0);
   assert.equal(saves(), 1);
 });
 
 test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng một lần trong Chương 1', () => {
-  const player = snowPlayer(2, ['drill','bridge']);
+  const player = snowPlayer(3, ['drill','bridge','lesson-target']);
   const {story, enter} = snowFixture(player);
   assert.equal(chapterOneView(player).step, 'snow-wolf');
   assert.deepEqual(story.chapterDestination('snow-tracks'), {x:668,y:174,radius:22});
@@ -61,7 +63,7 @@ test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng m
   enter(mark);
   story.interact();
   assert.equal(chapterOneView(player).step, 'snow-wolf');
-  assert.equal(player.currency.linhThach, 8);
+  assert.equal(player.currency.linhThach, 10);
   assert.equal(story.chapterDestination('snow-tracks'), undefined);
 
   const legacy = snowPlayer(3, ['drill','bridge','wolf','ice','compare'], ['snow-tracks/2']);
@@ -71,14 +73,14 @@ test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng m
 
 test('Trạm tuần có thể khảo sát trực tiếp và giữ tiến độ hồ sơ đã qua trạm', () => {
   const flags = ['drill','bridge','wolf','ice','compare'];
-  const player = snowPlayer(1, flags);
+  const player = snowPlayer(6, flags);
   const {story, enter} = snowFixture(player);
   assert.equal(chapterOneView(player).step, 'snow-camp');
   const mark = story.chapterDestination('snow-camp');
   assert.deepEqual(mark, {x:1207,y:374,radius:14});
   enter(mark);
   story.interact();
-  assert.equal(chapterOneView(player).step, 'sect-report');
+  assert.equal(chapterOneView(player).step, 'cultivate-tier');
   assert.equal(player.currency.linhThach, 7);
-  assert.equal(chapterOneView(snowPlayer(3, [...flags,'camp'])).step, 'sect-report');
+  assert.equal(chapterOneView(snowPlayer(7, [...flags,'camp'])).step, 'sect-report');
 });

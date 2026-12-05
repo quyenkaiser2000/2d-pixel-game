@@ -313,6 +313,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
         lockedCamp=undefined;
         pvp.unlockPlayer();
         if (!enemy.encounter.targeted) enemy.toggleTarget();
+        if (enemy.encounter.targeted) hud.onTrainingAction?.('lesson-target');
         return true;
       }
       const mob=camps.closest(x,y+6,16);
@@ -337,6 +338,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
         }
       });
       updateTargetHud();
+      if (enemy.encounter.targeted || lockedCamp) hud.onTrainingAction?.('lesson-target');
     },
     retry(){
       if (pvp.online() && hero.hp<=0) return false;

@@ -42,7 +42,7 @@ export function bindCultivationHud(panel, reducedEffects) {
   const meter = panel.querySelector('#cultivation-progress');
   const label = panel.querySelector('#cultivation-progress-value');
   const drawEffects = createCultivationEffects(panel.querySelector('.hud-cultivation-effects'));
-  const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
+  const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
   let previousCultivation;
   let previousBreakthroughCount;
   let breakthroughTime = null;

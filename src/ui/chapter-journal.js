@@ -2,7 +2,7 @@ import { maps } from '../maps/index.js';
 import { chapterOneView } from '../quests/chapter-one.js';
 import { setText } from './hud.js';
 
-export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective}) {
+export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, onTrainingAction}) {
   const find = name => panel.querySelector(`[data-chapter-${name}]`);
   const template = find('card');
   const entries = panel.querySelector('#chapter-entries');
@@ -145,6 +145,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective})
   travel.addEventListener('click', () => routeTo(currentRoute));
   for (const button of filters) {
     button.addEventListener('click', () => {
+      if (button.dataset.chapterFilter === 'main') onTrainingAction?.('lesson-journal');
       if (!current || filter === button.dataset.chapterFilter) return;
       filter = button.dataset.chapterFilter;
       for (const tab of filters) tab.setAttribute('aria-pressed', String(tab === button));

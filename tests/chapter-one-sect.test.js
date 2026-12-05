@@ -1,21 +1,26 @@
+import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 import {awakeningDuration} from '../src/maps/tong-mon/awakening-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
+import {cultivationTiers, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {advanceFromPractice, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {createPlayer} from '../src/characters/player.js';
 import {createTrainingTargets, strikeTrainingTarget} from '../src/npcs/training-target.js';
-import {chapterOneKey, chapterOneView, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {canCultivateTier, chapterOneKey, chapterOneView, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {createJourney, getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {guides, quietSeat, runeLocations, spiritStone, trainingLocations} from '../src/maps/tong-mon/layout.js';
 
 function sectFixture(tier, chapter, awakened=true) {
   const player=createPlayer(cultivationTiers[tier-1]);
-  if(awakened) player.awakenSpiritRoots(()=>0);
+  if(awakened) {
+    player.awakenSpiritRoots(()=>0);
+    player.cultivation.initiation.learned=true;
+    player.cultivation.initiation.practiced=true;
+  }
   const hero={player, x:0, y:0, hp:100, qi:60, stamina:100};
   const state=getJourneyState(player);
-  Object.assign(state,{drilled:true,elder:true,library:true,trialReady:true,warden:true,sealed:true});
+  Object.assign(state,{guided:true,drilled:true,elder:true,library:true,trialReady:true,warden:true,sealed:true});
   for(let index=0;index<3;index++) {
     state.trainingHits.add(index);
     state.runeHits.add(index);
@@ -38,7 +43,7 @@ function sectFixture(tier, chapter, awakened=true) {
 }
 
 test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập với tiến độ truyện cũ', () => {
-  const {hero, player, hud, journey, goTo}=sectFixture(1,undefined,false);
+  const {hero, player, hud, journey, goTo}=sectFixture(0,undefined,false);
   let dialogue;
   const results=[];
   hud.openQuestDialogue=next=>{ dialogue=next; return true; };
@@ -68,15 +73,20 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),true);
   assert.strictEqual(player.spiritRoots,roots);
   assert.deepEqual(results.at(-1),{profile:roots,earned:false});
-  assert.equal(chapterOneView(player).step,'sect-drill');
+  assert.equal(player.tier,mortalTier);
+  assert.equal(chapterOneView(player).step,'learn-qi');
   assert.equal(player.journeys['tong-mon'].sealed,true);
 
-  goTo('escort');
+  goTo('instructor');
   journey.interact();
   const confirm=dialogue.onConfirm;
   confirm();
   confirm();
-  assert.equal(player.currency.linhThach,3);
+  assert.equal(player.currency.linhThach,63);
+  assert.equal(recordInitiationLesson(player,'lesson-craft'),false);
+  assert.equal(canCultivateTier(player),false);
+  for(const id of initiationLessonIds) assert.equal(recordInitiationLesson(player,id),true);
+  assert.equal(canCultivateTier(player),true);
   assert.equal(selectCultivationElement(player,'invalid'),false);
   assert.equal(selectCultivationElement(player,roots.rootIds[0]),true);
   assert.equal(player.cultivation.progress,0);
@@ -85,22 +95,22 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(player.cultivation.progress,0);
   goTo(quietSeat.id);
   journey.update(1);
-  assert.equal(player.cultivation.progress,1/45);
+  assert.equal(player.cultivation.progress,.0001);
   assert.equal(startCultivationStone(player),true);
   assert.equal(startCultivationStone(player),false);
   journey.update(2);
-  assert.ok(Math.abs(player.cultivation.progress-5/45)<1e-12);
+  assert.ok(Math.abs(player.cultivation.progress-.0005)<1e-12);
   const {player:restored}=restorePlayer(snapshotPlayer(player));
   assert.deepEqual(restored.cultivation,player.cultivation);
-  assert.equal(restored.currency.linhThach,2);
-  journey.update(45);
+  assert.equal(restored.currency.linhThach,62);
+  journey.update(9999);
   assert.equal(advanceFromPractice(hero),true);
-  assert.equal(player.tier.level,2);
+  assert.equal(player.tier.level,1);
   assert.equal(player.cultivation.progress,0);
   assert.equal(chapterOneView(player).step,'sect-drill');
 });
 
-test('Báo Hộ pháp và nhận đầu mối dùng phần thưởng vật tư, không yêu cầu tầng tu vi', () => {
+test('Báo Hộ pháp mở tu luyện đúng tầng và nhiệm vụ kế tiếp đợi tiến tầng', () => {
   const {player,hud,hero,journey,goTo}=sectFixture(1);
   let dialogue;
   hud.openQuestDialogue=next=>{ dialogue=next; };
@@ -114,19 +124,14 @@ test('Báo Hộ pháp và nhận đầu mối dùng phần thưởng vật tư, 
   dialogue.onConfirm();
   assert.equal(player.currency.linhThach,9);
   assert.equal(player.cultivation.progress,0);
+  assert.equal(chapterOneView(player).step,'cultivate-tier');
+  assert.equal(canCultivateTier(player),true);
+  assert.equal(recordChapterOne(player,'bridge').changed,false);
+  player.cultivation.progress=1;
+  assert.equal(advanceFromPractice(hero),true);
   assert.equal(chapterOneView(player).step,'snow-patrol');
-
-  player.journeys[chapterOneKey].flags.push('bridge','wolf','ice','compare','camp','report');
-  goTo('warden');
-  journey.interact();
-  dialogue.onConfirm();
-  assert.equal(chapterOneView(player).step,'sect-tablet');
-  goTo('librarian');
-  journey.interact();
-  dialogue.onConfirm();
-  assert.equal(chapterOneView(player).step,'complete');
-  assert.equal(player.tier.level,1);
-  assert.equal(player.cultivation.progress,0);
+  assert.equal(canCultivateTier(player),false);
+  assert.equal(startCultivationStone(player),false);
 });
 
 test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần đủ ba cọc mới nhận Linh thạch', () => {
@@ -191,4 +196,27 @@ test('Dẫn đường mở đúng nhiệm vụ được chọn kể cả khi NPC
   assert.equal(journey.openChapterDialogue('sect-drill'),false);
   assert.equal(journey.openChapterDialogue('watch-errand'),true);
   assert.equal(dialog.kind,'turn-in');
+});
+
+test('Mỗi tầng Luyện Khí kiểm tra bằng chứng riêng trước vận công và tiến cảnh', () => {
+  const {player, hero}=sectFixture(1);
+  const mandatory = ['drill','bridge','wolf','ice','compare','camp','report','breath','tablet','stability','pill'];
+  for (const [index,event] of mandatory.entries()) {
+    assert.equal(player.tier,cultivationTiers[index]);
+    assert.equal(canCultivateTier(player),false);
+    player.cultivation.progress=1; // A retained full bar alone cannot skip the tier task.
+    assert.equal(advanceFromPractice(hero),false);
+    if (event==='wolf') {
+      assert.equal(recordChapterOne(player,event).changed,false);
+      assert.equal(recordInitiationLesson(player,'lesson-target'),true);
+    }
+    assert.equal(recordChapterOne(player,event).changed,true);
+    assert.equal(canCultivateTier(player),true);
+    assert.equal(advanceFromPractice(hero),true);
+    assert.equal(player.cultivation.progress,0);
+  }
+  assert.equal(player.tier.realmId,'truc-co');
+  assert.equal(player.cultivation.breakthroughCount,1);
+  assert.equal(player.cultivation.breakthroughPills,0);
+  assert.equal(canCultivateTier(player),false);
 });

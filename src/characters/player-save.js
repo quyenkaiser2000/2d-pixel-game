@@ -1,6 +1,7 @@
+import {forgeBoosters} from './equipment-crafting.js';
 import {restoreIntroCultivation} from './intro-cultivation.js';
 import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
-import {cultivationTiers} from './cultivation-tiers.js';
+import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {maps} from '../maps/index.js';
 import {chapterOneKey, restoreChapterOne} from '../quests/chapter-one.js';
@@ -9,7 +10,7 @@ const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 // Số ô túi mua thêm được lưu như một dòng nguyên liệu để không phải đổi cấu trúc bảng lưu.
 export const bagExtraKey = 'bag-extra';
-export const sectJourneyFlags = ['shownStone', 'revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
+export const sectJourneyFlags = ['guided', 'shownStone', 'revealed', 'reachedCourt', 'drilled', 'elder', 'library', 'trialReady', 'warden', 'sealed'];
 
 function entries(values, allowed) {
   return Array.isArray(values) ? [...new Set(values.filter(value => allowed.includes(value)))] : [];
@@ -30,7 +31,7 @@ export function snapshotPlayer(player, location) {
 }
 
 export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwakened} = {}) {
-  const tier = cultivationTiers.find(tier => tier.id === save?.tier);
+  const tier = save?.tier === mortalTier.id ? mortalTier : cultivationTiers.find(tier => tier.id === save?.tier);
   const player = createPlayer(tier, {
     character,
     savedSkills:save?.skills ?? legacySkills,
@@ -41,8 +42,9 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const savedEquipment = save?.equipment;
   equipment.inventory = Array.isArray(savedEquipment?.inventory)
     ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];
-  for (const id of Object.keys(equipment.materials)) {
-    equipment.materials[id] = count(savedEquipment?.materials?.[id]);
+  for (const id of [...Object.keys(equipment.materials), ...forgeBoosters.map(booster=>booster.id)]) {
+    const amount = count(savedEquipment?.materials?.[id]);
+    if (amount || id in equipment.materials) equipment.materials[id] = amount;
   }
   const extra = count(savedEquipment?.materials?.[bagExtraKey] ?? savedEquipment?.bagExtra);
   equipment.bagExtra = Math.min(bagMaxSize - bagBaseSize, Math.floor(extra / bagSlotsPerPurchase) * bagSlotsPerPurchase);

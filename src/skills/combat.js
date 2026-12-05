@@ -234,6 +234,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.resumeIndex=fight.index>=0 && fight.index<techniques.length-1 ? fight.index+1:0;
     dash.resumeUntil=.54;
     beginDash(dash.requestedDirection,inAir);
+    hud.onTrainingAction?.('lesson-dash');
     if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
     showStatus(`${inAir?'Lướt trên không':'Lướt'} · ${directions[dash.direction].label}`);
     return true;
@@ -939,6 +940,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function landStrike(technique) {
+    if(fight.index===techniques.length-1) hud.onTrainingAction?.('lesson-sword');
     meditation.markCombat();
     beginSwordWind(technique, fight.direction, fight.index);
     if (technique.afterimage && !reducedEffects.matches) {

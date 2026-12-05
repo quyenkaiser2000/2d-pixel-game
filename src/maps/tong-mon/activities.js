@@ -1,11 +1,15 @@
+import { addCraftMaterials } from '../../characters/equipment-crafting.js';
+import { bagFreeSlots, enhancementMetalId } from '../../characters/equipment.js';
+import { grantSpiritStones } from '../../characters/currency.js';
 import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, practiceCultivation, starterStones} from '../../characters/intro-cultivation.js';
-import {acceptChapterWork, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
+import {acceptChapterWork, canCultivateTier, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {guides, herbs, quietSeat, spiritStone, zoneAt} from './layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 
 const guidance={
+  instructor:'Đọc chỉ dẫn ở bảng nhiệm vụ rồi thực hành từng việc tại Tông Môn.',
   escort:'Qua cổng nhỏ rồi men bậc đá. Sơn môn chính ở trên tầng mây.',
   trainer:'Giữ hai phím hướng để chém chéo. Dùng Shift để lướt tới mục tiêu, rồi chém đủ ba cọc.',
   elder:'Tìm ba vị thuốc ở Linh Dược và gặp Thủ các tại Tàng Vân Các để nhận thử luyện của Hộ pháp Trấn Uyên.',
@@ -16,6 +20,7 @@ const guidance={
 
 const guideIdentity={
   escort:{role:'Sơn Môn'},
+  instructor:{speaker:'Giáo tập Nội môn',role:'Đài Minh Tâm'},
   trainer:{speaker:'Kiếm sư Hứa An',role:'Vấn Kiếm Phong'},
   elder:{speaker:'Trưởng lão Từ Chiếu',role:'Thiên Môn Điện'},
   herbalist:{speaker:'Dược sư Lục Uyển',role:'Linh Dược Các'},
@@ -24,6 +29,8 @@ const guideIdentity={
 };
 
 const chapterActions={
+  'sect-pill':{guide:'herbalist',label:'Nhận Trúc Cơ Đan',event:'pill',
+    text:'Kinh mạch đã ổn định. Hãy dùng viên đan này khi tu vi Viên Mãn đầy.'},
   'sect-drill':{guide:'warden', label:'Trình lại ba trụ', event:'drill',
     text:'Ba cọc đã nhận kiếm khí, ba trụ cũng đã sáng. Hãy trình lại cho ta luồng hàn khí ngươi thấy dưới ấn môn.'},
   'sect-compare':{guide:'herbalist', label:'Đối chứng mẫu băng', event:'compare',
@@ -107,7 +114,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   const inReach=npc=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<interactionRadius;
   const atSeat=()=>inReach(quietSeat);
   const atStone=()=>inReach(spiritStone);
-  const canPractice=()=>atSeat() && hero.hp>0 && hero.player?.cultivation.initiation.learned &&
+  const canPractice=()=>atSeat() && hero.hp>0 && hero.player?.cultivation.initiation.learned && canCultivateTier(hero.player) &&
     hero.meditating && (hud.canTrain?.() ?? true) && meditationReady();
   const guideTutorial=()=>currentChapter()?.tutorial;
   const teaching=()=>hero.player?.spiritRoots.awakened && !hero.player.cultivation.initiation.learned;
@@ -173,7 +180,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   function questMarker(npc) {
     if(npc===spiritStone.id && needsAwakening() && awakeningAge===undefined) return '!';
     if(npc===quietSeat.id && guideTutorial()?.step==='first-practice') return '!';
-    if(npc==='escort' && ((needsAwakening() && !state.shownStone) || teaching())) return '!';
+    if((npc==='escort' && needsAwakening() && !state.shownStone) || (npc==='instructor' && teaching())) return '!';
     if(story) return actionMarker(story,npc,chapterInteraction(story,npc));
     if(requiresAwakening()) return;
     if(npc==='elder' && state.drilled && !state.elder) return '!';
@@ -183,7 +190,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
 
   function objective() {
     if(awakeningAge!==undefined) return 'Đang trải qua lễ thức tỉnh Linh căn';
-    if(!state.sealed && guideTutorial()) return currentChapter().objective;
+    if(guideTutorial()?.step!=='intro') return currentChapter()?.objective ?? '';
     if(state.sealed) {
       return story?.objective || 'Đã hoàn thành thử luyện nhập môn';
     }
@@ -207,13 +214,13 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
         const profile=hero.player.awakenSpiritRoots();
         hud.onChapterProgress?.();
         hud.onAwakeningResult?.(profile, true);
-        say('Linh căn đã thức tỉnh. Gặp Đệ tử dẫn đường để học cách dẫn khí.');
+        say('Linh căn đã thức tỉnh. Gặp Giáo tập Nội môn để học cách dẫn khí.');
       }
     }
     const zone=zoneAt(hero.x,hero.y);
     state.reachedCourt ||= zone===moonIslet.name || [mainCourt,upperCourt].some(court=>insideCourt(hero.x,hero.y,court));
     state.revealed ||= state.reachedCourt || (hero.y<1380 && Math.abs(hero.x-1700)<190);
-    if(!requiresAwakening()) {
+    if(!requiresAwakening() && (state.sealed || currentChapter()?.step==='intro')) {
       const totalHits=trainingHits.size+runeHits.size;
       rememberHits(training,trainingHits);
       rememberHits(runes,runeHits);
@@ -222,6 +229,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     }
     if(!state.trialReady && state.elder && state.library && state.herbs.size===herbs.length) {
       state.trialReady=true;
+      hud.onChapterProgress?.();
       say('Bạn đã đủ điều kiện nhận thử luyện của Hộ pháp Trấn Uyên.');
     }
     story=state.sealed ? currentChapter() : undefined;
@@ -239,7 +247,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     speechTime=Math.max(0,speechTime-dt);
     const candidates=[...guides,spiritStone,quietSeat,ritualTablet,astrolabe];
     if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
-    if(state.warden) candidates.push(seal);
+    if(state.warden && (!state.sealed || currentChapter()?.step==='sect-stability')) candidates.push(seal);
     nearby=undefined;
     let closest=interactionRadius;
     for(const item of candidates) {
@@ -259,7 +267,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
         return;
       }
       const action=chapterInteraction(story,nearby.id);
-      const label=nearby.id==='escort' && teaching() ? 'Học khẩu quyết dẫn khí' :
+      const label=nearby.id==='instructor' && teaching() ? 'Học khẩu quyết dẫn khí' :
         action?.label ?? (nearby.id==='librarian' ? 'Nói chuyện với Thủ các' :
           nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name));
       if(interactLabel.textContent!==label) interactLabel.textContent=label;
@@ -329,6 +337,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
       hud.onAwakeningResult?.(hero.player.spiritRoots, false);
       return true;
     }
+    if(!state.shownStone) return false;
     hud.onAwakeningStart?.();
     awakeningAge=0;
     say('Ngũ hành đang tụ về Đá Thử Linh…');
@@ -345,19 +354,27 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   function interactGuide(npc,action,view=story) {
     const {id}=npc;
     if(id==='escort' && needsAwakening()) {
+      if(hero.player.tier.realmId==='pham-nhan' && !state.guided) return converse(npc,{text:'Hãy bấm mục Nhiệm vụ chính ở bên trái để ghi danh và bắt đầu.'});
       return converse(npc,{title:'Lễ thức tỉnh Linh căn',actionLabel:'Đã hiểu',
         text:'Qua cổng lớn, ngươi sẽ thấy Đá Thử Linh lơ lửng trên Đài Minh Tâm. Đến gần và chạm vào đá để thức tỉnh.',
         objective:'Tương tác với Đá Thử Linh ở giữa quảng trường Đài Minh Tâm.'},()=>{
         state.shownStone=true;
         hud.onChapterProgress?.();
       });
-    } else if(id==='escort' && teaching()) {
+    } else if(id==='instructor' && teaching()) {
       return converse(npc,{kind:'offer',title:'Khẩu quyết dẫn khí',actionLabel:'Học khẩu quyết',
-        text:'Điều hòa hơi thở rồi dẫn khí từ thiên địa vào kinh mạch. Hãy thử trên đệm đá bên cạnh. Ta gửi ngươi vài viên Linh thạch để thử dẫn khí nhanh hơn.',
-        objective:'Nhấn V ở chỗ tĩnh tu để vận công.',reward:`Khẩu quyết nhập môn và ${starterStones} Linh thạch`},()=>{
+        text:'Thức tỉnh chỉ mở linh căn. Ngươi vẫn là Phàm Nhân. Hãy tập kiếm, dùng hành trang và hoàn thành thử luyện của tông môn trước khi ngồi dẫn khí tại Đài Minh Tâm.',
+        objective:'Hoàn thành các bài thực hành nhập môn trong Tông Môn.',reward:`Khẩu quyết, đồ tập, nguyên liệu và ${starterStones+60} Linh thạch Hạ phẩm`},()=>{
         if(!learnIntroCultivation(hero.player)) return;
+        const {equipment}=hero.player;
+        for(const item of ['hoang-ha-weapon','hoang-ha-armor','hoang-ha-bracers']) {
+          if(bagFreeSlots(equipment)>0 && !equipment.inventory.includes(item)) equipment.inventory.push(item);
+        }
+        addCraftMaterials(equipment,{fang:12,hide:8,frost:4,[enhancementMetalId]:3,'tung-moc-chi-tuy':2});
+        // Cover the first bag expansion and first enhancement with a one-time stipend.
+        grantSpiritStones(hero.player,60);
         hud.onChapterProgress?.();
-        say('Đã học khẩu quyết. Hãy đến chỗ tĩnh tu để thử vận công.');
+        say('Đã học khẩu quyết. Hãy theo chỉ dẫn nhập môn trong Nhật ký.');
       });
     } else if(action) return interactChapter(npc,action,view);
     else if(requiresAwakening() && (id==='elder' || id==='librarian' || id==='warden')) {
@@ -411,6 +428,12 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     } else if(id==='ritual') {
       say('Đài Minh Tâm. Lên bậc phía bắc để đến chính điện. Võ đài ở cánh đông, cầu Vấn Kiếm ở cánh tây.');
     } else if(id==='seal') {
+      if(currentChapter()?.step==='sect-stability') {
+        completeChapterAction('stability');
+        update(0);
+        return;
+      }
+      if(state.sealed || currentChapter()?.step!=='intro') return;
       const sealed=state.sealed;
       state.sealed ||= runeHits.size===3;
       if(state.sealed && !sealed) hud.onChapterProgress?.();
@@ -422,7 +445,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   function activeGuide() {
     const tutorial=guideTutorial();
     if(tutorial?.step==='awakening') return state.shownStone ? spiritStone.id : 'escort';
-    if(tutorial?.step==='learn-qi') return 'escort';
+    if(tutorial?.step==='learn-qi') return 'instructor';
     if(tutorial?.step==='first-practice' && !state.sealed) return quietSeat.id;
     const selected=workGuide(trackedWork);
     if(selected) return selected.id;
@@ -458,11 +481,13 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   }
 
   function chapterTarget(id,current) {
-    if(id==='cultivation-seat') return quietSeat;
+    if(id==='cultivation-seat' || id==='cultivate-tier') return quietSeat;
     if(!current) return;
     if(id===current.step || id===current.tutorial?.step) {
       if(id==='awakening') return state.shownStone ? spiritStone : guides[0];
-      if(id==='learn-qi') return guides[0];
+      if(id==='learn-qi') return guides.find(npc=>npc.id==='instructor');
+      if(id==='sect-stability') return seal;
+      if(current.atYard) return {x:690,y:909,radius:25};
       if(id==='first-practice') return quietSeat;
       const guide=chapterActions[id]?.guide;
       return id==='intro' ? introductionTarget() : guides.find(({id:npc})=>npc===guide);
@@ -481,7 +506,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     trackedWork=current?.work.some(job=>job.id===id) ? id : undefined;
     if(guideIdentity[point.id] || point===quietSeat) return {x:point.x,y:point.y,radius:16,npcId:point.id};
     if(point.type==='target' || point.type==='rune') return {x:point.x,y:point.y+20,radius:8};
-    return {x:point.x,y:point.y,radius:16};
+    return {x:point.x,y:point.y,radius:point.radius ?? 16};
   }
 
   function openChapterDialogue(id) {

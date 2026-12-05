@@ -1,10 +1,12 @@
+import { canCultivateTier } from '../quests/chapter-one.js';
 import { advanceCultivation } from './cultivation.js';
-import { cultivationTiers, perfectedTier } from './cultivation-tiers.js';
+import { cultivationTiers, mortalTier, perfectedTier } from './cultivation-tiers.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 
 export const starterStones = 3;
 export const stoneDuration = 15;
 export const stoneMultiplier = 2;
+export const cultivationRate = .0001;
 
 export function restoreIntroCultivation(saved, roots) {
   const learned = roots.awakened && saved?.learned === true;
@@ -31,34 +33,32 @@ export function selectCultivationElement(player, element) {
 
 export function startCultivationStone(player) {
   const practice = player.cultivation.initiation;
-  if (!practice.learned || practice.stoneTime > 0 || player.cultivation.progress >= 1 || player.tier.realmId !== 'luyen-khi') return false;
+  if (!canCultivateTier(player) || practice.stoneTime > 0 || player.cultivation.progress >= 1) return false;
   if (!spendSpiritStones(player, 1)) return false;
   practice.stoneTime = stoneDuration;
   return true;
 }
 
-export function cultivationSeconds(tier) {
-  return 45 + 20 * (tier.level - 1);
-}
-
 export function practiceCultivation(player, dt) {
-  const {cultivation, tier} = player;
+  const {cultivation} = player;
   const practice = cultivation.initiation;
-  if (!practice.learned || tier.realmId !== 'luyen-khi' || cultivation.progress >= 1 || !(dt > 0)) return false;
-  const required = cultivationSeconds(tier);
-  const boosted = Math.min(dt, practice.stoneTime, (1-cultivation.progress)*required/stoneMultiplier);
+  if (!canCultivateTier(player) || cultivation.progress >= 1 || !(dt > 0)) return false;
+  const boosted = Math.min(dt, practice.stoneTime, (1-cultivation.progress)/cultivationRate/stoneMultiplier);
   practice.stoneTime -= boosted;
-  cultivation.progress = Math.min(1, cultivation.progress + (dt + boosted*(stoneMultiplier-1))/required);
+  const progress = cultivation.progress + (dt + boosted*(stoneMultiplier-1))*cultivationRate;
+  cultivation.progress = progress >= 1-1e-9 ? 1 : progress;
   practice.practiced = true;
   return true;
 }
 
 export function canPracticeAdvance(player) {
-  const next = cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
-  return player.cultivation.initiation.learned && player.cultivation.progress === 1 &&
-    next?.realmId === 'luyen-khi' && next !== perfectedTier;
+  const next = player.tier === mortalTier ? cultivationTiers[0] : cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
+  return canCultivateTier(player) && player.cultivation.progress === 1 && Boolean(next) &&
+    (player.tier !== perfectedTier || player.cultivation.breakthroughPills >= 1);
 }
 
 export function advanceFromPractice(hero) {
-  return canPracticeAdvance(hero.player) && advanceCultivation(hero) === 'advanced';
+  if (!canPracticeAdvance(hero.player)) return false;
+  const result = advanceCultivation(hero, {stabilized:true, storyReady:true, breakthroughSucceeded:true});
+  return result === 'advanced' || result === 'breakthrough';
 }

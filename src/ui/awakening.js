@@ -1,5 +1,6 @@
 import { canPracticeAdvance, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
-import { perfectedTier } from '../characters/cultivation-tiers.js';
+import { canCultivateTier } from '../quests/chapter-one.js';
+import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import { getSpiritRoot, spiritRootColors } from '../characters/spirit-roots.js';
 import { setText } from './hud.js';
@@ -8,6 +9,7 @@ export function bindAwakeningNotice(notice, openRoots) {
   const summary = notice.querySelector('[data-awakening-summary]');
   const roots = notice.querySelector('[data-awakening-roots]');
   const view = notice.querySelector('[data-awakening-view]');
+  const next = notice.querySelector('[data-awakening-continue]');
   let timer;
 
   function hide() {
@@ -16,6 +18,7 @@ export function bindAwakeningNotice(notice, openRoots) {
   }
 
   view.addEventListener('click', () => { if (openRoots()) hide(); });
+  next.addEventListener('click', hide);
   notice.addEventListener('focusin', () => clearTimeout(timer));
   notice.addEventListener('focusout', () => { if (!notice.hidden) timer = setTimeout(hide, 8500); });
 
@@ -35,6 +38,7 @@ export function bindAwakeningNotice(notice, openRoots) {
     roots.replaceChildren(...cards);
     notice.style.setProperty('--root-light', spiritRootColors[rootIds[0]]);
     notice.hidden = true;
+    notice.dataset.earned = String(earned);
     // Restart the presentation on later visits to the stone.
     void notice.offsetWidth;
     notice.hidden = false;
@@ -50,7 +54,7 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
   const start = field('toggle');
   const stone = field('stone');
   const next = field('advance');
-  const percent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:1});
+  const percent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:3});
   element.addEventListener('change', () => { selectElement(element.value); render(); });
   start.addEventListener('click', () => { toggle(); render(); });
   stone.addEventListener('click', () => { boost(); render(); });
@@ -63,7 +67,8 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
     const active = isCultivating();
     const roots = player.spiritRoots.rootIds;
     const balance = getSpiritStones(player);
-    const isRefining = player.tier.realmId === 'luyen-khi';
+    const isRefining = player.tier !== foundationTier;
+    const permitted = canCultivateTier(player);
     const ready = canPracticeAdvance(player);
     const time = Math.ceil(initiation.stoneTime);
     const fullMessage = player.tier === perfectedTier
@@ -71,9 +76,10 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
       : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
     const source = time ? `Thiên địa và Linh thạch · hỗ trợ còn ${time} giây` : 'Thiên địa · Khẩu quyết nhập môn';
 
-    setText(field('state'), !initiation.learned ? 'Học khẩu quyết từ Đệ tử dẫn đường ở Sơn Môn để bắt đầu.' :
-      ready ? 'Tu vi đã đầy. Chọn Tiến tầng khi đang vận công.' :
+    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở Đài Minh Tâm để học khẩu quyết.' :
+      ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
       !isRefining ? 'Khẩu quyết nhập môn dùng trong Luyện Khí.' :
+      !permitted ? 'Hoàn thành nhiệm vụ bắt buộc của cảnh giới này để mở vận công.' :
       progress === 1 ? fullMessage :
       active ? 'Đang hấp thu linh khí và luyện hóa thành tu vi.' :
       meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.');
@@ -92,9 +98,10 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
     setText(field('hint'), selected
       ? `Đang chọn ${selected.name}. Khẩu quyết nhập môn có cùng hiệu quả với cả năm hệ tại đây.`
       : 'Đá Thử Linh xác định hệ khí nhân vật có thể dẫn.');
-    setText(field('note'), `1 Linh thạch tăng gấp ${stoneMultiplier} tốc độ luyện hóa trong ${stoneDuration} giây vận công. Chân khí dùng để thi triển kỹ năng.`);
+    setText(field('note'), `Thiên địa tăng 0,01%/giây. Một Linh thạch Hạ phẩm tăng gấp ${stoneMultiplier} lên 0,02%/giây trong ${stoneDuration} giây vận công.`);
     setText(start, meditating ? 'Dừng vận công' : 'Vận công');
-    start.disabled = !initiation.learned || !isRefining;
+    start.disabled = !permitted || !isRefining;
+    setText(next, player.tier === perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
     next.hidden = !ready;
     next.disabled = !active;
     stone.disabled = !active || !isRefining || !balance || time > 0 || progress >= 1;

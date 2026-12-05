@@ -256,6 +256,42 @@ def mandatory_cultivation_hud(browser, url):
         page.close()
 
 
+def mandatory_forge_booster(browser, url):
+    page = browser.new_page(viewport={'width': 1280, 'height': 800}, reduced_motion='reduce')
+    page.add_init_script("""(() => {
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+      localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'pham-nhan',
+        cultivation:{initiation:{learned:true,element:'kim'}},
+        journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:[
+          'lesson-channel-root','lesson-map-yard','lesson-receive-sword','lesson-equip',
+          'lesson-sword','lesson-dash','lesson-jump','lesson-smith-supplies'
+        ],work:[]}},
+        equipment:{materials:{hide:8,'tung-moc-chi-tuy':2}}
+      }));
+    })()""")
+    try:
+        page.goto(url + '#tong-mon')
+        title = page.locator('#journey-main-title')
+        expect(title).to_have_text('Rèn áo giáp đầu tiên', timeout=25000)
+        page.locator('#journey-objective').click()
+        panel = page.locator('#feature-dialog [data-hud-panel="craft"]')
+        recipe = panel.locator('[data-forge-select="hoang-tung-moc-armor"]')
+        recipe.click()
+        booster = panel.locator('[data-forge-booster]')
+        expect(booster).to_have_class(re.compile(r'training-highlight'))
+        expect(panel.locator('[data-forge-chance]')).to_have_text('90%')
+        booster.click()
+        expect(booster).to_be_checked()
+        expect(panel.locator('[data-forge-chance]')).to_have_text('100%')
+        craft = panel.locator('[data-equipment-recipe]')
+        expect(craft).to_have_class(re.compile(r'training-highlight'))
+        craft.click()
+        panel.locator('[data-forge-collect]').click(timeout=12000)
+        expect(title).to_have_text('Mặc áo giáp vừa rèn')
+    finally:
+        page.close()
+
+
 def linh_tri_quest(browser, url):
     page = browser.new_page(viewport={'width':1280,'height':720}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
@@ -2547,6 +2583,7 @@ def main():
                 tong_mon_start(desktop_page, url)
                 tong_mon_awakening(browser, url)
                 mandatory_cultivation_hud(browser, url)
+                mandatory_forge_booster(browser, url)
                 linh_tri_quest(browser, url)
                 chapter_quest_dialogues_and_journal(browser, url)
                 snow_loads_with_cached_sword_environment(browser, url)

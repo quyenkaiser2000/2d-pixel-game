@@ -326,6 +326,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     oddsPanel.dataset.guaranteed = String(odds.chance === 100);
     setText(baseChance, `${odds.baseChance}%`);
     booster.checked = odds.usingBooster;
+    booster.dataset.applied = String(odds.usingBooster);
     booster.disabled = !odds.canUseBooster;
     setText(boosterName, odds.booster.label);
     setText(boosterCount, formatNumber(odds.boosterCount));

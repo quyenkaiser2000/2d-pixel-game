@@ -689,7 +689,8 @@ function trainingTarget() {
       if (collect) return collect;
       const recipe = find(`[data-forge-select="${trainingForgeRecipe}"]`,panel);
       if (recipe && recipe.getAttribute('aria-pressed') !== 'true') return recipe;
-      return find('[data-forge-booster]:not(:checked)',panel) ?? find('[data-equipment-recipe]',panel) ?? recipe;
+      // The browser toggles :checked before the click reaches the tutorial's capture listener.
+      return find('[data-forge-booster][data-applied="false"]',panel) ?? find('[data-equipment-recipe]',panel) ?? recipe;
     }
     return;
   }

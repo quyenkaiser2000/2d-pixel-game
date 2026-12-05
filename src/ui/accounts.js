@@ -1,9 +1,10 @@
 import {setText} from './hud.js';
 
-async function request(path, method = 'GET', data, keepalive = false) {
+async function request(path, method = 'GET', data, keepalive = false, binding) {
   const response = await fetch(new URL('./api/' + path, document.baseURI), {
     method, keepalive, cache:'no-store',
-    ...(data && {headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)})
+    headers:{...binding,...(data && {'Content-Type':'application/json'})},
+    ...(data && {body:JSON.stringify(data)})
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {
@@ -12,14 +13,79 @@ async function request(path, method = 'GET', data, keepalive = false) {
   return result;
 }
 
-export function bindAccounts(dialog, button, capture, openDialog) {
+export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=>{}, onPlay=()=>{}}={}) {
   const form = dialog.querySelector('form');
   const close = dialog.querySelector('[data-close-account]');
   const status = dialog.querySelector('[data-account-status]');
   const logout = dialog.querySelector('[data-logout]');
   const retry = dialog.querySelector('[data-retry-account]');
   let account, saved, pending, blocked, forgeRequest;
-  let closing = false;
+  const takeover = dialog.querySelector('[data-takeover-account]');
+  const transferred=sessionStorage.getItem('luyen-kiem:transferred-tab');
+  if (transferred) sessionStorage.removeItem('luyen-kiem:transferred-tab');
+  const tab = transferred || Array.from(crypto.getRandomValues(new Uint8Array(18)), n=>n.toString(16).padStart(2,'0')).join('');
+  let reloading=false;
+  const channel = typeof BroadcastChannel==='undefined' ? undefined : new BroadcastChannel('luyen-kiem-session');
+  let closing = false, control=false, playRequest, waitingForControl, lastPlayAt=0;
+  const boundRequest = (path,method,body,keepalive) => request(path,method,body,keepalive,
+    {'X-Game-Session':account.session,'X-Game-Tab':tab});
+
+  function loseControl(code) {
+    control=false;
+    blocked=true;
+    message(code===423 ? 'Nhân vật đang hoạt động ở tab khác.' : 'Tài khoản đã đổi ở tab khác hoặc phiên đã hết. Tải lại để tiếp tục.');
+    form.hidden=true;
+    close.hidden=true;
+    logout.hidden=true;
+    retry.hidden=code===423;
+    takeover.hidden=code!==423;
+    onBlocked();
+    if (!dialog.open) openDialog(dialog);
+  }
+
+  channel?.addEventListener('message', ({data})=>{
+    if (!account || data.tab===tab) return;
+    if (data.type==='login') void request('account').then(({account:current})=>{
+      if (current?.session!==account.session) loseControl(401);
+    }).catch(()=>{});
+    if (data.type==='takeover' && data.session===account.session) loseControl(423);
+  });
+
+  function acceptPlay(data) {
+    if (!control || !data.view || data.view.at<lastPlayAt || data.revision<account.revision) return;
+    lastPlayAt=data.view.at;
+    if (Number.isSafeInteger(data.revision)) account.revision=Math.max(account.revision,data.revision);
+    onPlay(data.view);
+  }
+
+  async function claim(action) {
+    const result=await boundRequest('play','POST',{action});
+    blocked=false;
+    control=true;
+    takeover.hidden=true;
+    retry.hidden=true;
+    close.hidden=false;
+    logout.hidden=false;
+    acceptPlay(result);
+    return result;
+  }
+
+  takeover?.addEventListener('click',async ()=>{
+    takeover.disabled=true;
+    try {
+      await claim('takeover');
+      channel?.postMessage({type:'takeover',session:account.session,tab});
+      const loaded=await request('account');
+      if (loaded.account?.session!==account.session) {loseControl(401);return;}
+      Object.assign(account,loaded.account);
+      if (waitingForControl) { waitingForControl(); waitingForControl=undefined; dialog.close(); }
+      else { reloading=true; sessionStorage.setItem('luyen-kiem:transferred-tab',tab); location.reload(); }
+    } catch (error) {
+      if (error.status===401) loseControl(401);
+      else message(error.message);
+    } finally { takeover.disabled=false; }
+  });
+
 
   function message(text) {
     setText(status, text);
@@ -27,20 +93,21 @@ export function bindAccounts(dialog, button, capture, openDialog) {
   }
 
   async function save() {
-    if (!account || blocked) return !blocked;
+    if (!account || !control || blocked) return !blocked;
     if (pending) return pending;
     const progress = capture();
     if (!progress) return true;
     const serialized = JSON.stringify(progress);
     if (serialized === saved) return true;
-    pending = request('progress', 'PUT', {revision:account.revision, progress}, true)
+    pending = boundRequest('progress', 'PUT', {revision:account.revision, progress}, true)
       .then(({revision}) => {
         account.revision = revision;
         saved = serialized;
         message('Đã lưu tiến độ.');
         return true;
       }).catch(error => {
-        blocked = error.status === 401 || error.status === 409;
+        if (error.status===401 || error.status===423) { loseControl(error.status); return false; }
+        blocked = error.status === 409;
         message(blocked ? error.message : 'Mất kết nối. Game sẽ thử lưu lại.');
         retry.hidden = !blocked;
         if (blocked) {
@@ -68,15 +135,20 @@ export function bindAccounts(dialog, button, capture, openDialog) {
       setText(button, account.username);
       form.hidden = true;
       close.hidden = false;
-      logout.hidden = false;
+      try { await claim('claim'); }
+      catch (error) {
+        if (error.status!==423) { loseControl(error.status); return {}; }
+        loseControl(423);
+        await new Promise(resolve=>{ waitingForControl=resolve; });
+      }
       message('Đã đăng nhập.');
-      setInterval(() => { if (!closing && !forgeRequest) void save(); }, 2500);
+      setInterval(() => { if (!closing && !forgeRequest && !playRequest) void save(); }, 2500);
     } else openDialog(dialog);
     return {account};
   }
 
   dialog.addEventListener('cancel', event => {
-    if (!account) event.preventDefault();
+    if (!account || !control) event.preventDefault();
   });
   close.addEventListener('click', () => dialog.close());
   button.addEventListener('click', () => openDialog(dialog));
@@ -90,6 +162,7 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     message('Đang kết nối…');
     try {
       await request(action, 'POST', Object.fromEntries(fields));
+      channel?.postMessage({type:'login',tab});
       location.reload();
     } catch (error) {
       message(error.message);
@@ -105,11 +178,44 @@ export function bindAccounts(dialog, button, capture, openDialog) {
       logout.disabled = false;
     }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) void saveNow(); });
-  window.addEventListener('pagehide', () => { void saveNow(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) void saveNow();
+    else if (control) void play('sync');
+  });
+  window.addEventListener('pagehide', () => {
+    if (!control || reloading) return;
+    const release=()=>boundRequest('play','POST',{action:'release'},true).catch(()=>{});
+    void saveNow().finally(release);
+  });
+  window.addEventListener('pageshow',event=>{
+    if (event.persisted) location.reload();
+  });
+
+  function play(action) {
+    if (!control || blocked || closing) return Promise.resolve();
+    const waiting=playRequest;
+    const operation=(async ()=>{
+      if (waiting) await waiting;
+      if (pending && !await pending) return;
+      if (forgeRequest) await forgeRequest.catch(()=>{});
+      if (!control || blocked) return;
+      if (['start','boost','advance'].includes(action) && !await save()) return;
+      try {
+        const result=await boundRequest('play','POST',{action});
+        acceptPlay(result);
+        return result.view;
+      } catch (error) {
+        if (error.status===401 || error.status===423) loseControl(error.status);
+        else message(error.message);
+      }
+    })().finally(()=>{ if (playRequest===operation) playRequest=undefined; });
+    playRequest=operation;
+    return operation;
+  }
 
   // Lưu ngay (ví dụ chiến lực vừa đổi), không chờ lượt tự lưu; đang lưu dở thì lưu tiếp sau đó.
   const saveNow = async () => {
+    if (playRequest) await playRequest;
     if (forgeRequest) await forgeRequest.catch(() => {});
     if (pending && !await pending) return false;
     return save();
@@ -121,7 +227,8 @@ export function bindAccounts(dialog, button, capture, openDialog) {
     try {
       // Flush again in case progress changed while an earlier save was in flight.
       if (!await saveNow()) throw new Error(status.textContent);
-      await request('logout', 'POST', {});
+      await boundRequest('logout', 'POST', {});
+      channel?.postMessage({type:'login',tab});
       location.reload();
     } catch (error) {
       closing = false;
@@ -130,10 +237,10 @@ export function bindAccounts(dialog, button, capture, openDialog) {
   }
 
   function forge(path, details, apply) {
-    if (!account || closing || forgeRequest) return null;
+    if (!account || !control || closing || forgeRequest || playRequest) return null;
     forgeRequest = (async () => {
       if (pending && !await pending || !await save()) throw new Error(status.textContent);
-      const response = await request(path, 'POST', {...details, revision:account.revision});
+      const response = await boundRequest(path, 'POST', {...details, revision:account.revision});
       account.revision = response.revision;
       if (response.result) apply(response);
       return response.result;
@@ -142,13 +249,13 @@ export function bindAccounts(dialog, button, capture, openDialog) {
   }
 
   async function saveCharacter(path, method, fields) {
-    const {character} = await request(path, method, fields);
+    const {character} = await boundRequest(path, method, fields);
     account.character = character;
     return character;
   }
 
   return {
-    init, saveNow, signOut, forge, forging:() => Boolean(forgeRequest),
+    init, saveNow, signOut, forge, play, acceptPlay, loseControl, tab, forging:() => Boolean(forgeRequest),
     createCharacter:fields => saveCharacter('character', 'POST', fields),
     setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin})
   };

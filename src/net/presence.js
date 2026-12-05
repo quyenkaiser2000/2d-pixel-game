@@ -19,6 +19,7 @@ const swordDomainListeners = new Set(), statusListeners = new Set(), guardListen
 let swordDomainCast = 0, heavenBladeCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
+let playIdentity, playState, playBlocked;
 // Bấm thiền lúc đang nối lại máy chủ: giữ yêu cầu chờ tối đa vài giây rồi gửi, không báo lỗi ngay.
 const meditationGraceMs = 5000;
 let pendingMeditation = null;          // {request, active, timer}
@@ -34,12 +35,14 @@ function online() {
 
 function connect() {
   if (!online() || closed) return;
-  const url = location.origin.replace(/^http/, 'ws') + '/ws';
+  const url = new URL(location.origin.replace(/^http/, 'ws') + '/ws');
+  if (playIdentity) url.search=new URLSearchParams(playIdentity);
   socket = new WebSocket(url);
   socket.addEventListener('open', () => { retry = 0; if (mapId) socket.send(JSON.stringify({t:'map', m:mapId})); });
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t==='cultivation-state') { playState?.(data); return; }
     if (data.t === 'forge-news') {
       for (const listener of forgeListeners) listener(data);
       return;
@@ -128,7 +131,7 @@ function connect() {
     }
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
   });
-  socket.addEventListener('close', () => {
+  socket.addEventListener('close', event => {
     const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
     remotes.clear();
@@ -141,6 +144,10 @@ function connect() {
         resumeMeditation = null;
         for (const listener of meditationListeners) listener(false, null);
       }, meditationGraceMs)};
+    }
+    if (event.code===4001 || event.code===4002) {
+      closed=true;
+      playBlocked?.(event.code===4001?401:423);
     }
     if (!closed) scheduleReconnect();
   });
@@ -177,6 +184,17 @@ function flushMeditation() {
 }
 
 export const presence = {
+  configurePlay(identity,onState,onBlocked) {
+    closed=false;
+    playIdentity=identity;
+    playState=onState;
+    playBlocked=onBlocked;
+  },
+  suspend() {
+    closed=true;
+    clearTimeout(reconnectTimer);
+    socket?.close();
+  },
   setMap(id) {
     if (mapId !== id) meMap = undefined;
     mapId = id;

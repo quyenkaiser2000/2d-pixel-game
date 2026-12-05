@@ -1,3 +1,4 @@
+import {isPlayTab} from './play-session.mjs';
 import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
@@ -27,6 +28,9 @@ const scrypt = promisify(deriveKey);
 const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
+const binding = digest => digest ? hash('play:'+digest) : undefined;
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','release']);
+const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 
 class RequestError extends Error {
@@ -116,17 +120,35 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
 
     const token = randomBytes(32).toString('hex');
     const registration = register ? {salt, passwordHash:key.toString('hex')} : undefined;
+    const old = sessionHash(req);
+    const previous = old && await store.authenticated(old);
+    const replacing = !register && previous?.username === username;
+    if (replacing) await revoke(old);
     const account = await store.openSession(username, registration, hash(token), Date.now() + sessionDuration * 1000);
     if (!account) throw new RequestError(409, 'Tên đăng nhập đã được dùng.');
+    if (previous && !replacing) await revoke(old);
     return {account:await store.publicAccount(account), token};
+  }
+
+  async function revoke(digest) {
+    await store.play(digest,undefined,'revoke');
+    await store.closeSession(digest);
+    accountApi.onPlayRevoked?.(digest,undefined,4001);
+  }
+
+  function playError(status) {
+    if (status===423) throw new RequestError(423,playingElsewhere);
+    if (status===401) throw new RequestError(401,'Tài khoản đã đổi hoặc phiên đã hết. Hãy tải lại game.');
   }
 
   async function accountApi(req, res, path) {
     try {
       const digest = sessionHash(req);
+      const tab=req.headers['x-game-tab'], bound=req.headers['x-game-session'];
+      if ((tab || bound) && (!isPlayTab(tab) || !digest || bound!==binding(digest))) playError(401);
       if (req.method === 'GET' && path === '/api/account') {
         const account = await store.authenticated(digest);
-        send(res, 200, {account:account ? await store.publicAccount(account) : null});
+        send(res, 200, {account:account ? {...await store.publicAccount(account),session:binding(digest)} : null});
         return;
       }
       const site = req.headers['sec-fetch-site'];
@@ -138,9 +160,28 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, register ? 201 : 200, {account});
         return;
       }
+      if (req.method==='POST' && path==='/api/play') {
+        const {action}=await readJson(req);
+        if (!tab || !playActions.has(action)) throw new RequestError(400,'Yêu cầu điều khiển không hợp lệ.');
+        const result=await store.play(digest,tab,action);
+        playError(result.status);
+        const {previous,view,revision,account}=result;
+        if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {
+          accountApi.onPlayRevoked?.(previous.hash,previous.tab,4002);
+        }
+        if (action==='advance' && view.changed && accountApi.onProgressSaved) {
+          const current=await store.publicAccount(account);
+          accountApi.onProgressSaved(account.username,publicProfile(current.progress));
+        }
+        send(res,200,{view,revision});
+        return;
+      }
       if (req.method === 'POST' && path === '/api/logout') {
         await readJson(req);
-        if (digest) await store.closeSession(digest);
+        if (digest) {
+          playError((await store.play(digest,tab,'verify')).status);
+          await revoke(digest);
+        }
         res.setHeader('Set-Cookie', sessionCookie(req));
         send(res, 200, {});
         return;
@@ -155,9 +196,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (creating && !profile) {
           throw new RequestError(400, 'Hãy chọn nhân vật và đặt tên từ 2–24 ký tự, gồm chữ, số, khoảng trắng hoặc dấu gạch nối.');
         }
-        const {status, character} = creating ? await store.createCharacter(digest, profile)
-          : await store.setCharacterSkin(digest, body.skin);
-        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const {status, character} = creating ? await store.createCharacter(digest, profile, tab)
+          : await store.setCharacterSkin(digest, body.skin, tab);
+        playError(status);
         if (status === 409) throw new RequestError(409, 'Tài khoản đã có nhân vật. Hãy tải lại game để tiếp tục.');
         if (status === 400) throw new RequestError(400, 'Ngoại trang này chưa thể dùng cho nhân vật.');
         send(res, status, {character});
@@ -168,6 +209,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const account = await store.authenticated(digest);
         if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         const body = await readJson(req);
+        if (tab) playError((await store.play(digest,tab,'verify')).status);
         const saved = await store.publicAccount(account);
         if (body.revision !== saved.revision) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         const {player, location} = restorePlayer(saved.progress);
@@ -194,8 +236,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
           recordInitiationLesson(player, 'lesson-craft', result.item.id);
         if (!result) { send(res, 200, {result:null, revision:saved.revision}); return; }
         const progress = snapshotPlayer(player, location);
-        const {revision, status} = await store.save(digest, saved.revision, progress);
-        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const {revision, status} = await store.save(digest, saved.revision, progress, tab);
+        playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency,
           ...(advanced ? {chapter:progress.journeys[chapterOneKey]} : {})});
@@ -216,8 +258,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const body = await readJson(req);
         if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
             Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
-        const {revision, status} = await store.save(digest, body.revision, body.progress);
-        if (status === 401) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
+        const {revision, status} = await store.save(digest, body.revision, body.progress, tab);
+        playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});
         if (accountApi.onProgressSaved) {
@@ -240,13 +282,23 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
+  accountApi.play = (hash,tab,action,confirmedAt) => store.play(hash,tab,action,confirmedAt);
   accountApi.identify = async req => {
-    const account = await store.authenticated(sessionHash(req));
+    const digest=sessionHash(req);
+    const params=new URL(req.url ?? '/', 'http://localhost').searchParams;
+    const tab=params.get('tab'), key=params.get('session');
+    if (tab || key) {
+      if (!isPlayTab(tab) || !digest || key!==binding(digest)) playError(401);
+      playError((await store.play(digest,tab,'verify')).status);
+    }
+    const account = await store.authenticated(digest);
     if (!account) return undefined;
+    if (!tab) playError((await store.play(digest,undefined,'verify')).status);
     const {progress, character} = await store.publicAccount(account);
     const {appearance, skin} = character ?? startingAppearance;
     const name = character?.legacy ? account.username : character?.name ?? account.username;
-    return {accountId:account.id, username:account.username, name, appearance, skin, ...publicProfile(progress)};
+    return {accountId:account.id, username:account.username, name, appearance, skin,
+      ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };
   return accountApi;
 }

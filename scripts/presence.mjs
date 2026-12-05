@@ -18,7 +18,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
-   Chỉ một máy Fly chạy (fly scale count 1) nên mọi người cùng chung một phòng trong bộ nhớ. */
+   Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
 const jumpPoseTimeoutMs = 3 * tickMs;
 const swordLungeDurationMs = phaPhongKiemEffect.duration * 1000;
@@ -88,6 +88,9 @@ export function attachPresence(server, identify, persistence) {
       stats = profile?.stats ?? baseStats;
       health = await healthStore.acquire(profile?.accountId,stats.maxHp);
     } catch (error) {
+      if (error.status===401 || error.status===423) {
+        return wss.handleUpgrade(req,socket,head,ws=>ws.close(error.status===401?4001:4002));
+      }
       console.error('Không tải được HP nhân vật',error);
       socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
@@ -102,17 +105,22 @@ export function attachPresence(server, identify, persistence) {
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
-        stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
-      ws.on('message', raw => {
+      ws.on('message', async raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
         let input;
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
+        if (player.play && input.t!=='s' && input.t!=='map') {
+          const valid=await checkPlay(ws,player,'verify');
+          if (!valid || players.get(ws)!==player) return;
+        }
         const now = Date.now();
+        player.lastReceivedAt=now;
         // Vừa hồi sinh: máy chủ đã chuyển người này về Tông Môn. Tin vị trí cũ (tab bị khuất, nối lại mạng) bị bỏ qua
         // và nhắc lại lệnh truyền tống, cho tới khi trình duyệt báo đã ở Tông Môn.
         if (health.respawnTo && (input.t === 'map' || input.t === 's')) {
@@ -152,7 +160,7 @@ export function attachPresence(server, identify, persistence) {
             if (input.active === false) stopMeditation(player,now);
             if (input.active === true && !health.meditator && player.stunUntil <= now) {
               wait = Math.max(0,health.lastCombatAt + meditationCombatDelayMs - now);
-              if (!wait && canMeditate(player,now)) health.meditator={player,at:now};
+              if (!wait && canMeditate(player,now)) health.meditator={player,ws,at:now};
             }
           }
           const request = Number.isSafeInteger(input.request) && input.request >= 0 ? input.request : undefined;
@@ -180,8 +188,15 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
       });
       ws.isAlive = true;
-      ws.on('pong', () => { ws.isAlive = true; });
-      ws.on('close', () => { void disconnect(ws); });
+      ws.on('pong', () => {
+        ws.isAlive = true;
+        const player=players.get(ws);
+        if (player?.play) {
+          player.lastReceivedAt=Date.now();
+          void checkPlay(ws,player,'pulse');
+        }
+      });
+      ws.on('close', code => { void disconnect(ws,code===1000 || code===1001); });
       ws.on('error', () => ws.terminate());
     });
   });
@@ -241,10 +256,12 @@ export function attachPresence(server, identify, persistence) {
     meditating.at=now;
   }
 
-  function endMeditation(health,now) {
-    if (!health.meditator) return false;
+  function endMeditation(health,now,stopPractice=true) {
+    const meditation=health.meditator;
+    if (!meditation) return false;
     tickMeditation(health,now);
     health.meditator=null;
+    if (stopPractice && meditation.player.play) void checkPlay(meditation.ws,meditation.player,'stop');
     return true;
   }
 
@@ -273,13 +290,37 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
-  function disconnect(ws) {
+  async function checkPlay(ws,player,action) {
+    const {hash,tab}=player.play;
+    try {
+      const {status,view,revision}=await persistence.play(hash,tab,action,player.lastReceivedAt);
+      if (status!==200) { ws.close(status===401?4001:4002); return false; }
+      if (view) send(ws,{t:'cultivation-state',view,revision});
+      return true;
+    } catch (error) {
+      console.error('Không kiểm tra được phiên vận công',error);
+      return false;
+    }
+  }
+
+  function revokePlay(hash,tab,code) {
+    for (const [ws,player] of players) {
+      if (player.play?.hash===hash && (!tab || player.play.tab===tab)) {
+        void disconnect(ws);
+        ws.close(code);
+      }
+    }
+  }
+
+  function disconnect(ws,cleanClose=false) {
     const player=players.get(ws);
     if (!player) return;
     players.delete(ws);
     endGuardianSword(player);
-    if (player.health.meditator?.player === player) endMeditation(player.health,Date.now());
-    return healthStore.release(player.health);
+    if (player.health.meditator?.player === player) endMeditation(player.health,Date.now(),false);
+    const release=healthStore.release(player.health);
+    if (!player.play) return release;
+    return Promise.all([release,checkPlay(ws,player,cleanClose?'release':'disconnect')]);
   }
 
   function markPvpCombat(ws, player, now) {
@@ -856,5 +897,5 @@ export function attachPresence(server, identify, persistence) {
     }
     return closing;
   }
-  return {updateStats, updateCharacter, announceForge, close};
+  return {updateStats, updateCharacter, announceForge, revokePlay, close};
 }

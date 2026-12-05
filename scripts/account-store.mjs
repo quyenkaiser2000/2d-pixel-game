@@ -1,3 +1,4 @@
+import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -80,6 +81,10 @@ const schema = `
     map TEXT NOT NULL,
     objective TEXT NOT NULL,
     PRIMARY KEY (account_id, map, objective)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS play_sessions (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    state TEXT NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY) STRICT;
 `;
@@ -180,6 +185,14 @@ export async function openAccountStore(file, legacyFile) {
       `);
     });
 
+    const readPlay = db.prepare('SELECT state FROM play_sessions WHERE account_id = ?');
+    const putPlay = db.prepare('INSERT INTO play_sessions VALUES (?, ?) ON CONFLICT(account_id) DO UPDATE SET state=excluded.state');
+    const deletePlay = db.prepare('DELETE FROM play_sessions WHERE account_id = ?');
+    const playFor = id => JSON.parse(readPlay.get(id)?.state ?? 'null');
+    const allowed = (id,hash,tab) => {
+      const state=playFor(id);
+      return tab ? ownsPlay(state,hash,tab,Date.now()) : !state;
+    };
     const lookup = db.prepare('SELECT id, username, salt, password_hash AS passwordHash FROM accounts WHERE username = ?');
     const session = db.prepare(`SELECT accounts.id, accounts.username FROM sessions JOIN accounts ON accounts.id = sessions.account_id
       WHERE sessions.hash = ? AND sessions.expires > ?`);
@@ -251,8 +264,7 @@ export async function openAccountStore(file, legacyFile) {
       }
     }
 
-    function publicAccount({id, username}) {
-      return transaction(() => {
+    function readAccount({id, username}) {
         const character = characterFor.get(id);
         const appearance = appearanceFor.get(id) ?? (character ? {...startingAppearance, legacy:true} : null);
         if (!character) return {username, character:appearance, revision:0, progress:null};
@@ -278,8 +290,8 @@ export async function openAccountStore(file, legacyFile) {
           location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
         };
         return {username, character:appearance, revision:character.revision, progress};
-      }, true);
     }
+    const publicAccount = account => transaction(() => readAccount(account), true);
 
     const imported = db.prepare('SELECT name FROM migrations WHERE name = ?');
     if (legacyFile && !imported.get(legacyMigration)) {
@@ -306,6 +318,26 @@ export async function openAccountStore(file, legacyFile) {
       lookup:username => lookup.get(username),
       authenticated:hash => session.get(hash, Date.now()),
       publicAccount,
+      async play(hash,tab,action,confirmedAt) {
+        return transaction(() => {
+          const now=Date.now(), account=session.get(hash,now);
+          if (!account) return {status:401};
+          const previous=playFor(account.id);
+          if (action==='verify') return {status:allowed(account.id,hash,tab)?200:423};
+          if (action==='pulse' && previous?.started===undefined && ownsPlay(previous,hash,tab,now)) {
+            putPlay.run(account.id,JSON.stringify({...previous,seen:now}));
+            return {status:200};
+          }
+          const saved=readAccount(account);
+          const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt});
+          if (result.status!==200 || !result.view) return result;
+          const revision=saved.revision+(result.progress && (action==='boost'||action==='advance')?1:0);
+          if (result.progress) writeProgress(account.id,revision,result.progress);
+          if (result.state) putPlay.run(account.id,JSON.stringify(result.state));
+          else deletePlay.run(account.id);
+          return {status:200,revision,view:result.view,previous,account};
+        });
+      },
       readHealth(accountId) {
         const health = healthFor.get(accountId);
         return health ? {...health} : null;
@@ -326,10 +358,11 @@ export async function openAccountStore(file, legacyFile) {
         });
       },
       closeSession:hash => deleteSession.run(hash),
-      createCharacter(hash, {name, appearance}) {
+      createCharacter(hash, {name, appearance}, tab) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
           const existing = appearanceFor.get(account.id);
           if (existing?.name === name && existing.appearance === appearance) return {status:200, character:existing};
           if (existing || revisionFor.get(account.id)) return {status:409};
@@ -337,10 +370,11 @@ export async function openAccountStore(file, legacyFile) {
           return {status:201, character:appearanceFor.get(account.id)};
         });
       },
-      setCharacterSkin(hash, skin) {
+      setCharacterSkin(hash, skin, tab) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
           let character = appearanceFor.get(account.id);
           // Tài khoản cũ (có tiến độ từ trước khi có bảng ngoại hình) chưa có dòng ngoại hình: tạo dòng mặc định rồi mới đổi skin.
           if (!character && revisionFor.get(account.id)) {
@@ -352,13 +386,14 @@ export async function openAccountStore(file, legacyFile) {
           return {status:200, character:{...character, skin}};
         });
       },
-      save(hash, expectedRevision, progress) {
+      save(hash, expectedRevision, progress, tab) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
           const revision = revisionFor.get(account.id)?.revision ?? 0;
           if (revision !== expectedRevision) return {status:409};
-          writeProgress(account.id, revision + 1, progress);
+          writeProgress(account.id, revision + 1, tab ? protectCultivation(readAccount(account).progress,progress) : progress);
           return {status:200, revision:revision + 1};
         });
       },

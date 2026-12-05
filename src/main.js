@@ -1,4 +1,4 @@
-import { advanceFromPractice, canPracticeAdvance, qiAbsorptionRate, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { advanceFromPractice, canPracticeAdvance, qiAbsorptionRate, stoneMultiplier, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
@@ -79,7 +79,44 @@ const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
   openDialog(featureDialog);
   return true;
 });
-let practiceLesson;
+let practiceLesson, onlinePractice, wasEligible=false, resumingPractice=false, playBlocked=false, checkingFull=false;
+
+function projectOnlinePractice() {
+  if (!player || !onlinePractice?.view.active) return;
+  const {view,at}=onlinePractice, capacity=player.tier.cultivationQi;
+  if (!capacity) return;
+  const elapsed=Math.max(0,(performance.now()-at)/1000);
+  const boosted=Math.min(elapsed,view.stoneTime,(1-view.progress)*capacity/(qiAbsorptionRate*stoneMultiplier));
+  player.cultivation.progress=Math.min(1,view.progress+qiAbsorptionRate*(elapsed+boosted*(stoneMultiplier-1))/capacity);
+  player.cultivation.initiation.stoneTime=Math.max(0,view.stoneTime-boosted);
+  if (player.cultivation.progress===1 && !checkingFull) {
+    checkingFull=true;
+    void accounts.play('sync').finally(()=>{ checkingFull=false; });
+  }
+}
+
+function applyOnlinePractice(view) {
+  if (!view) return;
+  onlinePractice={view,at:performance.now()};
+  if (!player) return;
+  const {cultivation}=player;
+  cultivation.progress=view.progress;
+  Object.assign(cultivation.initiation,{stoneTime:view.stoneTime,practiced:view.practiced});
+  if (view.balance!==undefined) player.currency.linhThach=view.balance;
+  if (view.reason) showStatus(view.reason);
+}
+
+function syncOnlinePractice() {
+  if (!onlineAccount || !game || pendingMap || resumingPractice) return;
+  const eligible=Boolean(game.world.isCultivating?.());
+  if (eligible!==wasEligible) {
+    wasEligible=eligible;
+    if (eligible && !onlinePractice?.view.active) void accounts.play('start');
+    else if (!eligible) void accounts.play('stop');
+  }
+  projectOnlinePractice();
+}
+
 const guidedPracticeStep = () => ['first-practice','lesson-retreat-practice'].includes(activeTraining?.step) ? activeTraining.step : undefined;
 const learnedTrainingPractice = () => Boolean(practiceLesson && (
   player.cultivation.progress >= 1 || (player.cultivation.progress - practiceLesson.start) * player.tier.cultivationQi >= qiAbsorptionRate - 1e-8
@@ -96,13 +133,17 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
   selectElement(element) {
     if (atCultivationSeat() && !liveHero.meditating && selectCultivationElement(player, element)) persistProgress();
   },
-  toggle() {
+  async toggle() {
     if (!atCultivationSeat() || !player.cultivation.initiation.learned) return;
     const step = guidedPracticeStep();
     if (!game.toggleMeditation()) return;
     if (liveHero.meditating) {
       practiceLesson = step ? {step, start:player.cultivation.progress} : undefined;
       return;
+    }
+    if (onlineAccount) {
+      wasEligible=false;
+      await accounts.play('stop');
     }
     const completed = practiceLesson?.step === step && learnedTrainingPractice();
     practiceLesson = undefined;
@@ -113,10 +154,24 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     }
   },
   boost() {
-    if (game?.world.isCultivating?.() && !accounts.forging() && startCultivationStone(player)) persistProgress();
+    if (!game?.world.isCultivating?.() || accounts.forging()) return;
+    if (onlineAccount) void accounts.play('boost');
+    else if (startCultivationStone(player)) persistProgress();
   },
-  advance() {
-    if (atCultivationSeat() && advanceFromPractice(liveHero)) {
+  async advance() {
+    if (!atCultivationSeat()) return;
+    let advanced;
+    if (onlineAccount) {
+      const result=await accounts.play('advance');
+      const tier=cultivationTiers.find(candidate=>candidate.id===result?.tier);
+      if (result?.changed && tier) {
+        player.cultivation.breakthroughCount=result.breakthroughCount;
+        player.cultivation.breakthroughPills=result.pills;
+        applyPlayerTier(liveHero,tier);
+        advanced=true;
+      }
+    } else advanced=advanceFromPractice(liveHero);
+    if (advanced) {
       game.stopMeditation();
       showStatus(`Đã tiến tầng · ${player.tier.label}`);
       hud.onChapterProgress();
@@ -647,7 +702,8 @@ function followMainRoute() {
 const hud = {
   receiveRewards: rewards.show,
   onTrainingAction,
-  canTrain:()=>!document.hidden && !pendingMap && (quietSeatDialog.open || !isDialogOpen()),
+  serverCultivation:()=>Boolean(onlineAccount),
+  canTrain:()=>!pendingMap && (onlineAccount || (!document.hidden && (quietSeatDialog.open || !isDialogOpen()))),
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng tĩnh tu để tiến tầng' : 'Tu vi tầng này đã đầy');
     persistProgress();
@@ -719,7 +775,7 @@ function resizeMap() {
 }
 
 const input = createInput(hud, {
-  isBlocked: () => Boolean(pendingMap) || isDialogOpen(),
+  isBlocked: () => playBlocked || Boolean(pendingMap) || isDialogOpen(),
   allowTab: () => !awakeningNotice.hidden || isDialogOpen(),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
@@ -1287,6 +1343,11 @@ hud.travelToMap = async id => {
 };
 
 async function showMap(id, route) {
+  if (playBlocked) return;
+  if (onlineAccount && game && id!==activeMap && (wasEligible || onlinePractice?.view.active)) {
+    wasEligible=false;
+    void accounts.play('stop');
+  }
   const map = maps.get(id);
   if (!player || !map) return;
   if (map.canEnter && !map.canEnter(player)) {
@@ -1449,6 +1510,7 @@ function resetFrameSampling() {
 }
 
 function tick(now) {
+  if (playBlocked) return;
   const hidden = document.hidden;
   const previousHiddenTick = lastHiddenTick;
   lastHiddenTick = hidden ? now : undefined;
@@ -1466,6 +1528,7 @@ function tick(now) {
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
+      syncOnlinePractice();
       game?.frame(now, previousHiddenTick !== undefined);
       if (!onlineAccount && atCultivationSeat() && liveHero.meditating && now-lastPracticeSave >= 5000) {
         lastPracticeSave = now;
@@ -1540,9 +1603,20 @@ window.addEventListener('resize', resizeMap);
 const accounts = bindAccounts(accountDialog, document.querySelector('#account-button'), () => {
   if (game && liveHero && !pendingMap) {
     const {x,y} = liveHero;
-    return snapshotPlayer(player, {map:activeMap,x,y});
+    const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
+    const {initiation,breakthroughPills}=snapshot.cultivation;
+    snapshot.cultivation={breakthroughPills,initiation:{learned:initiation.learned,element:initiation.element}};
+    return snapshot;
   }
-}, openDialog);
+},openDialog,{
+  onPlay:applyOnlinePractice,
+  onBlocked() {
+    playBlocked=true;
+    input.clear();
+    presence.suspend();
+    for (const dialog of document.querySelectorAll('dialog[open]')) if (dialog!==accountDialog) dialog.close();
+  }
+});
 saveProgressNow = accounts.saveNow;
 const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
 accounts.init().then(async ({account, offline}) => {
@@ -1560,6 +1634,8 @@ accounts.init().then(async ({account, offline}) => {
     }));
   } else if (account) {
     onlineAccount = account;
+    playBlocked=false;
+    presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.loseControl);
     const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);
     const restored = restorePlayer(account.progress, undefined, {
       character:playerCharacter(appearance),
@@ -1569,9 +1645,18 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;
   }
-  showMapFromHash();
+  if (!player) return;
+  if (onlinePractice?.view.active && onlineAccount) {
+    resumingPractice=true;
+    try {
+      await showMapFromHash();
+      if (atCultivationSeat() && game.toggleMeditation()) wasEligible=false;
+      else await accounts.play('stop');
+    } finally { resumingPractice=false; }
+  } else await showMapFromHash();
   rewards.scan(player);
 }).catch(error => {
   console.error(error);

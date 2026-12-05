@@ -6,7 +6,7 @@ export function bindCultivationPractice(hero, hud, atSeat, meditationReady = () 
     hero.player && canCultivateTier(hero.player) && (hud.canTrain?.() ?? true) && meditationReady();
 
   function update(dt) {
-    if (!canPractice()) return;
+    if (hud.serverCultivation?.() || !canPractice()) return;
     const {player} = hero;
     const {progress, initiation} = player.cultivation;
     const first = !initiation.practiced;

@@ -42,8 +42,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => { await new Promise(resolve => server.close(resolve)); await pg.close(); });
   const base = 'http://127.0.0.1:' + server.address().port + '/api/';
-  const call = (path, {method = 'GET', token, body} = {}) => fetch(base + path, {
-    method, headers:{...(token && {Cookie:token}), ...(body && {'Content-Type':'application/json'})},
+  const call = (path, {method = 'GET', token, body, headers = {}} = {}) => fetch(base + path, {
+    method, headers:{...headers, ...(token && {Cookie:token}), ...(body && {'Content-Type':'application/json'})},
     body:body && JSON.stringify(body)
   });
 
@@ -212,4 +212,26 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(chapterOneView(recovered).forgeItem, trained.result.item.id);
   assert.deepEqual(recovered.equipment.inventory, trained.equipment.inventory);
   assert.equal(recovered.equipment.materials.hide, trained.equipment.materials.hide);
+
+  const positioned={...afterForge.progress,location:{map:'tong-mon',x:1760,y:1039}};
+  await api.saveHealth(accountId,{...health,lastCombatAt:0});
+  const positionedRevision=afterForge.revision+1;
+  assert.equal((await call('progress',{method:'PUT',token:loginToken,
+    body:{revision:afterForge.revision,progress:positioned}})).status,200);
+  const bound = tab => ({'X-Game-Session':afterForge.session,'X-Game-Tab':tab.repeat(36)});
+  const play=(action,tab)=>call('play',{method:'POST',token:loginToken,body:{action},headers:bound(tab)});
+  const claims=(await Promise.all([play('claim','a'),play('claim','b')])).map(response=>response.status);
+  assert.deepEqual([...claims].sort(),[200,423]);
+  const [owner, standby]=claims[0]===200?['a','b']:['b','a'];
+  assert.equal((await (await play('start',owner)).json()).view.active,true);
+  assert.equal((await (await play('takeover',standby)).json()).view.active,true);
+  assert.equal((await play('release',owner)).status,423);
+  assert.equal((await call('progress',{method:'PUT',token:loginToken,headers:bound(owner),
+    body:{revision:positionedRevision,progress:positioned}})).status,423);
+  const stop=await (await play('stop',standby)).json();
+  assert.ok(stop.view.progress>.1);
+  assert.equal((await call('progress',{method:'PUT',token:loginToken,headers:bound(standby),
+    body:{revision:positionedRevision,progress:{...positioned,cultivation:{...positioned.cultivation,progress:1}}}})).status,200);
+  const {account:afterPractice}=await (await call('account',{token:loginToken})).json();
+  assert.equal(afterPractice.progress.cultivation.progress,stop.view.progress);
 });

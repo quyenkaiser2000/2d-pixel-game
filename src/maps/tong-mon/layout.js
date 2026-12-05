@@ -113,6 +113,7 @@ export const guides=[
   {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}
 ];
 export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:ritual.x, y:ritual.y, h:136, w:118, label:'Đá Thử Linh'};
+export const interactionRadius = 38;
 export const quietSeat = {id:'quiet-seat', type:'quiet-seat', x:1760, y:1039, label:'Chỗ tĩnh tu · Đài Minh Tâm'};
 export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];

@@ -1,3 +1,4 @@
+import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {questRows, readQuests, readSpiritRoots} from './account-store.mjs';
@@ -14,6 +15,12 @@ export function openPostgresAccountStore(db) {
     'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]));
   const appearanceFor = async (q, id) => (await q(
     'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
+
+  const playFor = async (q,id) => (await q('select state from game.play_sessions where account_id = $1',[id]))[0]?.state;
+  const allowed = async (q,id,hash,tab) => {
+    const state=await playFor(q,id);
+    return tab ? ownsPlay(state,hash,tab,Date.now()) : !state;
+  };
 
   async function lockAccountSession(q, hash) {
     const account = await sessionAccount(hash, q);
@@ -65,8 +72,7 @@ export function openPostgresAccountStore(db) {
     }
   }
 
-  async function publicAccount({id, username}) {
-    return db.transaction(async q => {
+  async function readAccount(q,{id, username}) {
       const character = (await q('select * from game.characters where account_id = $1', [id]))[0];
       const appearance = await appearanceFor(q, id) ?? (character ? {...startingAppearance, legacy:true} : null);
       if (!character) return {username, character:appearance, revision:0, progress:null};
@@ -91,13 +97,35 @@ export function openPostgresAccountStore(db) {
         journeys:readQuests(quests),
         location:character.map === null ? undefined : {map:character.map, x:character.x, y:character.y}
       }};
-    });
   }
+  const publicAccount = account => db.transaction(q=>readAccount(q,account));
 
   return {
     lookup:username => lookup(username),
     authenticated:hash => sessionAccount(hash),
     publicAccount,
+    play(hash,tab,action,confirmedAt) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (action==='verify') return {status:await allowed(q,account.id,hash,tab)?200:423};
+        const previous=await playFor(q,account.id), now=Date.now();
+        if (action==='pulse' && previous?.started===undefined && ownsPlay(previous,hash,tab,now)) {
+          await q('update game.play_sessions set state=$2::jsonb where account_id=$1',[account.id,JSON.stringify({...previous,seen:now})]);
+          return {status:200};
+        }
+        const saved=await readAccount(q,account);
+        const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
+        const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt});
+        if (result.status!==200 || !result.view) return result;
+        const revision=saved.revision+(result.progress && (action==='boost'||action==='advance')?1:0);
+        if (result.progress) await writeProgress(q,account.id,revision,result.progress);
+        if (result.state) await q(`insert into game.play_sessions values ($1,$2::jsonb)
+          on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);
+        else await q('delete from game.play_sessions where account_id = $1',[account.id]);
+        return {status:200,revision,view:result.view,previous,account};
+      });
+    },
     async readHealth(accountId) {
       const [health] = await db.query(`select hp, dead_until, hurt_at, last_combat_at
         from game.character_health where account_id = $1`, [accountId]);
@@ -125,10 +153,11 @@ export function openPostgresAccountStore(db) {
       });
     },
     closeSession:hash => db.query('delete from game.sessions where hash = $1', [hash]),
-    createCharacter(hash, data) {
+    createCharacter(hash, data, tab) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
         const existing = await appearanceFor(q, account.id);
         if (existing?.name === data.name && existing.appearance === data.appearance) return {status:200, character:existing};
         if (existing || (await q('select 1 from game.characters where account_id = $1', [account.id])).length) {
@@ -137,10 +166,11 @@ export function openPostgresAccountStore(db) {
         return {status:201, character:await insertAppearance(q, account.id, data)};
       });
     },
-    setCharacterSkin(hash, skin) {
+    setCharacterSkin(hash, skin, tab) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
         let character = await appearanceFor(q, account.id);
         // Tài khoản cũ (có tiến độ từ trước khi có bảng ngoại hình) chưa có dòng ngoại hình: tạo dòng mặc định rồi mới đổi skin.
         if (!character && (await q('select 1 from game.characters where account_id = $1', [account.id])).length) {
@@ -151,14 +181,15 @@ export function openPostgresAccountStore(db) {
         return {status:200, character:{...character, skin}};
       });
     },
-    save(hash, expectedRevision, progress) {
+    save(hash, expectedRevision, progress, tab) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
         const row = (await q('select revision from game.characters where account_id = $1', [account.id]))[0];
         const revision = row?.revision ?? 0;
         if (revision !== expectedRevision) return {status:409};
-        await writeProgress(q, account.id, revision + 1, progress);
+        await writeProgress(q, account.id, revision + 1, tab ? protectCultivation((await readAccount(q,account)).progress,progress) : progress);
         return {status:200, revision:revision + 1};
       });
     },

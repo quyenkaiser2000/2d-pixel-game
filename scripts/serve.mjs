@@ -58,7 +58,8 @@ const server = createServer(async (req, res) => {
 });
 const presence = attachPresence(server, accounts.identify, {
   readHealth:accounts.readHealth,
-  saveHealth:accounts.saveHealth
+  saveHealth:accounts.saveHealth,
+  play:accounts.play
 });
 server.on('close', () => { void presence.close().finally(accounts.close); });
 for (const signal of ['SIGINT','SIGTERM']) {
@@ -68,6 +69,7 @@ for (const signal of ['SIGINT','SIGTERM']) {
     server.close();
   });
 }
+accounts.onPlayRevoked = presence.revokePlay;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onUpperGradeCrafted = presence.announceForge;

@@ -5,7 +5,7 @@ import {bindCultivationPractice} from '../../characters/cultivation-practice.js'
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
 import {acceptChapterWork, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
-import {guides, herbs, quietSeat, spiritStone, zoneAt} from './layout.js';
+import {guides, herbs, interactionRadius, quietSeat, spiritStone, zoneAt} from './layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 
@@ -73,7 +73,6 @@ const chapterWork={
     turnIn:'Thứ tự phát lạnh đã rõ. Xác nhận ghi chép này để người trực sau biết phải nhìn trụ nào trước.'}
 };
 
-const interactionRadius=38;
 
 function workAction(view,npc) {
   const work=chapterWork[npc];

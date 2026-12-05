@@ -49,10 +49,10 @@ export function createMap(ctx, plantBend) {
   }
 
   const sceneryScale = 2;
-  const ground = canvas(mapWidth*sceneryScale, mapHeight*sceneryScale);
-  ground.dataset.map='rung-tuyet';
-  const land = ground.getContext('2d');
-  land.scale(sceneryScale,sceneryScale);
+  const ground = ctx ? canvas(mapWidth*sceneryScale, mapHeight*sceneryScale) : undefined;
+  if (ground) ground.dataset.map='rung-tuyet';
+  const land = ground?.getContext('2d');
+  land?.scale(sceneryScale,sceneryScale);
 
   function drawTerrain() {
     const picture = land.createImageData(mapWidth, mapHeight);
@@ -137,15 +137,19 @@ export function createMap(ctx, plantBend) {
     terrain.getContext('2d').putImageData(picture,0,0);
     land.drawImage(terrain,0,0);
 
+  }
+
+  function scatterTerrain() {
+    const paint = land ? (...args) => pixel(land, ...args) : () => {};
     for (let i = 0; i < 3200; i++) {
       const x = range(0, mapWidth), y = range(0, mapHeight);
       if (!leavesFootprint(x,y)) continue;
-      pixel(land, x, y, range(1, 6), range(1, 2), pick(['#bed0d32c', '#9cafbf28', '#ffffff70', '#edf4ef']));
+      paint(x, y, range(1, 6), range(1, 2), pick(['#bed0d32c', '#9cafbf28', '#ffffff70', '#edf4ef']));
     }
     for (let i = 0; i < 375; i++) {
       const y = range(0, mapHeight), x = riverX(y) + range(-openRiverHalfWidth+4,openRiverHalfWidth-4);
       if (!atOpenRiver(x,y)) continue;
-      pixel(land, x, y, range(1, 8), 1, pick(['#adcbd147', '#d0e2dc61', '#2d5a7787']));
+      paint(x, y, range(1, 8), 1, pick(['#adcbd147', '#d0e2dc61', '#2d5a7787']));
     }
   }
 
@@ -156,7 +160,7 @@ export function createMap(ctx, plantBend) {
     [111,119,81],[600,83,67],[1130,147,101],[1205,335,97]];
 
   const treeCoverLevels=8;
-  const treeSprites=Array.from({length:18},(_,i)=>{
+  const treeSprites=ctx ? Array.from({length:18},(_,i)=>{
     const seed=i*113+7;
     const snowy=coniferArt(seed,true,sceneryScale), bare=coniferArt(seed,false,sceneryScale);
     const covers=[snowy];
@@ -171,7 +175,7 @@ export function createMap(ctx, plantBend) {
     }
     covers.push(bare);
     return covers;
-  });
+  }) : Array(18).fill(undefined);
 
   function addTree(x, y, size) {
     const item = { type: 'tree', x, y, size, covers: pick(treeSprites), ry: 9 * size, rx: 9 * size, widthScale: range(.89,1.13) };
@@ -375,7 +379,7 @@ export function createMap(ctx, plantBend) {
     return deck;
   }
 
-  const bridgeDeck = makeBridgeDeck();
+  const bridgeDeck = ctx ? makeBridgeDeck() : undefined;
 
   function drawBridgeDeck() {
     ellipse(ctx,'#172b4b55',bridgeX+6,bridgeY+7,bridgeHalfLength,12);
@@ -401,17 +405,20 @@ export function createMap(ctx, plantBend) {
       pixel(ctx,x-2,foot-14,6,2,'#f3f1e7');
     }
   }
-  drawTerrain();
+  if (ctx) drawTerrain();
+  scatterTerrain();
   placeObjects();
-  drawForestFloor();
-  for (const tree of trees) drawTreeShadow(tree);
-  for (const rock of rocks) ellipse(land, '#7f98ae55', rock.x + 9*rock.size, rock.y, 20*rock.size, 5*rock.size);
-  for (const tree of trees) drawGrass(tree.x + range(-7, 10), tree.y + 2, 26, 20 * tree.size, false);
-  for (let i = 0; i < 360; i++) {
-    const x = range(8, mapWidth - 8), y = range(8, mapHeight - 8);
-    if (Math.abs(x - pathX(y)) > 24 && Math.abs(y-bridgeY) > 18) drawGrass(x,y, range(3, 15), range(5, 13), true);
+  if (ctx) {
+    drawForestFloor();
+    for (const tree of trees) drawTreeShadow(tree);
+    for (const rock of rocks) ellipse(land, '#7f98ae55', rock.x + 9*rock.size, rock.y, 20*rock.size, 5*rock.size);
+    for (const tree of trees) drawGrass(tree.x + range(-7, 10), tree.y + 2, 26, 20 * tree.size, false);
+    for (let i = 0; i < 360; i++) {
+      const x = range(8, mapWidth - 8), y = range(8, mapHeight - 8);
+      if (Math.abs(x - pathX(y)) > 24 && Math.abs(y-bridgeY) > 18) drawGrass(x,y, range(3, 15), range(5, 13), true);
+    }
+    drawExpansionFloor();
   }
-  drawExpansionFloor();
   for (const [x,y,size] of [[382,270,.9],[411,356,1.1],[467,319,.88],[513,345,.84],
     [500,247,1.1],[325,285,.92],[552,292,.7],[198,310,1],[321,226,1],[594,330,1],
     [561,456,1.2],[625,222,1.1],[143,313,.84],[281,362,.9],[356,470,.86],

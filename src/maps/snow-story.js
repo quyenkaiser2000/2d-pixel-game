@@ -16,7 +16,7 @@ function setText(element, message) {
   if (element.textContent !== message) element.textContent = message;
 }
 
-export function createSnowStory(world, hero, hud, encounter, canInteract) {
+export function createSnowStory(world, hero, hud, encounter, canInteract, {serverWolf = false} = {}) {
   const {player} = hero;
   const {journey, journeyZone, journeyObjective, journeySpeech, interactButton, interactLabel} = hud;
   let speech = '', speechTime = 0;
@@ -48,7 +48,7 @@ export function createSnowStory(world, hero, hud, encounter, canInteract) {
 
   function update(dt) {
     let view = chapterOneView(player);
-    if (view.step === 'snow-wolf' && encounter.outcome === 'won') {
+    if (!serverWolf && view.step === 'snow-wolf' && encounter.outcome === 'won') {
       record('wolf');
       view = chapterOneView(player);
     }

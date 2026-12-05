@@ -60,6 +60,7 @@ const presence = attachPresence(server, accounts.identify, {
   readHealth:accounts.readHealth,
   saveHealth:accounts.saveHealth,
   saveLocation:accounts.saveLocation,
+  awardWolf:accounts.awardWolf,
   play:accounts.play
 });
 server.on('close', () => { void presence.close().finally(accounts.close); });

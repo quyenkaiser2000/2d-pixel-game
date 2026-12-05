@@ -221,3 +221,39 @@
   white-space: nowrap;
 }
 .hud-map-space:has(#training-yard-marker:not([hidden])) { position: relative }
+
+#awakening-notice[data-earned="true"] {
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+}
+#awakening-notice[data-earned="true"] li {
+  flex: 1 1 11rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: .45rem .65rem;
+  text-align: left;
+}
+#awakening-notice li small {
+  grid-column: 1 / -1;
+  color: #e9e2c9;
+  line-height: 1.35;
+}
+
+#cultivation-rite-notice:not(:empty) {
+  position: absolute;
+  z-index: 26;
+  top: 20%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: .6rem 1.35rem;
+  text-align: center;
+  border-block: 1px solid #e4c178;
+  background: linear-gradient(90deg, transparent, #112829f5 12% 88%, transparent);
+  color: #ffedb4;
+  font-size: clamp(1rem, 3vw, 1.55rem);
+  text-shadow: 0 0 .6rem #f9b3577a;
+  pointer-events: none;
+}

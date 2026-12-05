@@ -28,6 +28,7 @@ let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
+let wolfState, wolfReward;
 
 function online() {
   return typeof document !== 'undefined' && document.querySelector('meta[name="luyen-kiem-online"]');
@@ -115,6 +116,9 @@ function connect() {
       return;
     }
     if (data.t !== 'w') return;
+    if (data.wolf) wolfState = {...data.wolf, receivedAt:performance.now()};
+    wolfReward = data.wolfReward ?? wolfReward;
+    if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
     const wasKo = Boolean(me?.ko);
     const wasMeditating = Boolean(me?.meditating);
     me = data.me ?? null;
@@ -185,6 +189,7 @@ function flushMeditation() {
 
 export const presence = {
   configurePlay(identity,onState,onBlocked) {
+    wolfState = wolfReward = undefined;
     closed=false;
     playIdentity=identity;
     playState=onState;
@@ -196,7 +201,10 @@ export const presence = {
     socket?.close();
   },
   setMap(id) {
-    if (mapId !== id) meMap = undefined;
+    if (mapId !== id) {
+      meMap = undefined;
+      wolfState = undefined;
+    }
     mapId = id;
     remotes.clear();
     if (!socket) connect();
@@ -216,6 +224,9 @@ export const presence = {
       jl:hero.jumpLanding > 0 ? +hero.jumpLanding.toFixed(3) : undefined,
       w:hero.player.equipment.equipped.weapon ?? null
     }));
+  },
+  sendPveCast(skill, point, lock) {
+    if (ready()) socket.send(JSON.stringify({t:'pve-cast',m:mapId,skill,x:point?.x,y:point?.y,lock}));
   },
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
@@ -268,7 +279,7 @@ export const presence = {
   },
   sendHurt(damage, source = '') {
     lastKiller = source;
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage)}));
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage), n:source}));
   },
   sendSpiritHeal() {
     if (meMap !== mapId || !me?.spiritHeal || socket?.readyState !== WebSocket.OPEN) return false;
@@ -307,6 +318,9 @@ export const presence = {
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
+  wolf:() => wolfState,
+  wolfReward:() => wolfReward,
+  hasPlaySession:() => Boolean(playIdentity),
   map:() => mapId,
   me:() => me,
   remotes:() => remotes

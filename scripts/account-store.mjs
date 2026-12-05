@@ -1,3 +1,4 @@
+import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
@@ -86,6 +87,11 @@ const schema = `
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     state TEXT NOT NULL
   ) STRICT;
+  CREATE TABLE IF NOT EXISTS wolf_victories (
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    encounter TEXT NOT NULL,
+    PRIMARY KEY (account_id, encounter)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY) STRICT;
 `;
 
@@ -115,6 +121,7 @@ export function questRows(journeys, initiation) {
   }
   const market = journeys['vong-trieu'];
   if (market) rows.push(['vong-trieu', market.stage]);
+  if (journeys[wolfRewardKey]) rows.push([wolfRewardKey,JSON.stringify(journeys[wolfRewardKey])]);
   const chapter = journeys[chapterOneKey];
   if (chapter) {
     rows.push([chapterOneKey, 'started']);
@@ -145,6 +152,8 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
+    } else if (map === wolfRewardKey) {
+      try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
     } else if (map === chapterOneKey) {
       const separator = objective.indexOf('/');
       const chapter = journeys[map] ??= {flags:[], work:[]};
@@ -215,6 +224,7 @@ export async function openAccountStore(file, legacyFile) {
     const equipmentFor = db.prepare('SELECT item, enhancement, slot FROM equipment WHERE account_id = ? ORDER BY rowid');
     const skillsFor = db.prepare('SELECT skill, slot FROM skills WHERE account_id = ? ORDER BY rowid');
     const rootsFor = db.prepare('SELECT root_id FROM spirit_roots WHERE account_id = ? ORDER BY ord');
+    const putWolfVictory = db.prepare('INSERT INTO wolf_victories VALUES (?, ?) ON CONFLICT DO NOTHING');
     const questsFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? ORDER BY rowid');
     const insertCharacter = db.prepare(`INSERT INTO characters VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id) DO UPDATE SET revision=excluded.revision, tier=excluded.tier,
@@ -390,6 +400,16 @@ export async function openAccountStore(file, legacyFile) {
           return {status:200, character:{...character, skin}};
         });
       },
+      awardWolf(id, encounter) {
+        return transaction(() => {
+          const saved = readAccount({id});
+          if (!saved.progress) return;
+          if (!putWolfVictory.run(id,encounter).changes) return saved.progress.journeys[wolfRewardKey];
+          const result = awardWolf(saved, encounter);
+          if (result?.progress) writeProgress(id,saved.revision,result.progress);
+          return result?.receipt;
+        });
+      },
       save(hash, expectedRevision, progress, tab) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
@@ -397,7 +417,9 @@ export async function openAccountStore(file, legacyFile) {
           if (!allowed(account.id,hash,tab)) return {status:423};
           const revision = revisionFor.get(account.id)?.revision ?? 0;
           if (revision !== expectedRevision) return {status:409};
-          writeProgress(account.id, revision + 1, tab ? protectCultivation(readAccount(account).progress,progress) : progress);
+          const saved = readAccount(account).progress;
+          const updated = preserveWolfReward(saved,progress);
+          writeProgress(account.id, revision + 1, tab ? protectCultivation(saved,updated) : updated);
           return {status:200, revision:revision + 1};
         });
       },

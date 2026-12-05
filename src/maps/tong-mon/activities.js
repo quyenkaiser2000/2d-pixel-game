@@ -221,9 +221,8 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
       else if(awakeningAge>=awakeningDuration) {
         awakeningAge=undefined;
         const profile=hero.player.awakenSpiritRoots();
-        hud.onChapterProgress?.();
         hud.onAwakeningResult?.(profile, true);
-        say('Linh căn đã thức tỉnh. Gặp Giáo tập Nội môn để học cách dẫn khí.');
+        hud.onChapterProgress?.();
       }
     }
     const zone=zoneAt(hero.x,hero.y);

@@ -55,6 +55,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   domainTargets=()=>[],
   talismanMonster=()=>undefined,
   bodyMonster=()=>undefined,
+  announcePveCast=()=>{},
   talismanLock=()=>undefined,
   announceSwordDomain=()=>undefined,
   // Hộ thể và choáng của người khác (để vẽ), và báo máy chủ khi bật hộ thể.
@@ -499,6 +500,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     meditation.markCombat();
     qiDelay=qiRecoveryDelay;
     spiritNotice=.85;
+    announcePveCast(skill.id, point);
     showStatus(skill.name);
     return true;
   }
@@ -520,6 +522,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
     const heading = target && directionFromVector(target.x-x,target.y-y);
     talismanGesture = {direction:heading || hero.direction, until:clock() + (skill.area?.shape === 'triangle' ? .65 : .32)};
+    announcePveCast(skill.id, point, talismanLock()?.key === 'wolf');
     showStatus(skill === returnTalisman ? 'Đã trở về điểm đặt phù' : skill.name);
     return true;
   }
@@ -906,6 +909,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     stopSliding();
     qiDelay = qiRecoveryDelay;
     spiritNotice = 1.6;
+    if (effect.type !== 'heal') announcePveCast(skill.id, undefined, talismanLock()?.key === 'wolf');
     showStatus(skill.name);
     return true;
   }

@@ -16,10 +16,12 @@ import {heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../s
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
+import {createWolfBattle, wolfMap} from './pve-wolf.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
+const combatDisconnectMs = 10_000;
 const jumpPoseTimeoutMs = 3 * tickMs;
 const swordLungeDurationMs = phaPhongKiemEffect.duration * 1000;
 const swordLungeSampleWindowMs = swordLungeDurationMs + 3 * tickMs;
@@ -45,7 +47,7 @@ const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
-const guardianTargetId = value => typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? value : null;
+const guardianTargetId = value => typeof value === 'string' && (/^[0-9a-f]{8}$/.test(value) || value === 'wolf') ? value : null;
 
 function clean(input, previous) {
   if (!input || typeof input !== 'object') return previous;
@@ -109,6 +111,21 @@ export function attachPresence(server, identify, persistence) {
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
+      if (profile?.accountId != null) {
+        const previous = [...players].find(([old, actor]) => old !== ws && actor.disconnectUntil &&
+          actor.accountId === profile.accountId);
+        if (previous) {
+          const [old, actor] = previous;
+          players.delete(old);
+          actor.disconnectUntil = undefined;
+          actor.play = profile.play;
+          actor.lastReceivedAt = Date.now();
+          players.set(ws, actor);
+          void healthStore.release(health);
+        }
+        const current = players.get(ws);
+        current.wolfReward ??= profile.wolfReward;
+      }
       ws.on('message', async raw => {
         const player = players.get(ws);
         if (!player || --player.budget < 0) return;      // tối đa ~40 tin mỗi giây
@@ -136,6 +153,7 @@ export function attachPresence(server, identify, persistence) {
           player.heavenSword = null;
           player.swordLunge = null;
           player.domainPose = null;
+          if (player.map === wolfMap) player.wolfBattle = undefined;
           player.map = input.m;
           player.state = null;
           stopMeditation(player,now);
@@ -167,12 +185,18 @@ export function attachPresence(server, identify, persistence) {
           send(ws, {t:'meditation-state', m:player.map, active:health.meditator?.player === player, request,
             reason:wait ? 'combat' : undefined, wait:wait || undefined});
         }
-        if (input.t === 'hurt') hurt(player, input.dmg);
+        if (input.t === 'hurt' && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
         // Đang choáng vì Kiếm Vực: máy chủ bỏ qua mọi đòn đánh, chiêu và ngồi thiền của người này.
-        if (player.stunUntil > now && ['hit', 'fsc', 'fsh', 'fsx', 'sdc', 'tkc', 'grc', 'spirit-heal', 'moon-sword', 'heaven-sword', 'sword-lunge'].includes(input.t)) return;
+        if (player.stunUntil > now && ['hit', 'pve-cast', 'fsc', 'fsh', 'fsx', 'sdc', 'tkc', 'grc', 'spirit-heal', 'moon-sword', 'heaven-sword', 'sword-lunge'].includes(input.t)) return;
         if (player.stunUntil > now && input.t === 'guardian-sword' && input.phase === 'start') return;
+        if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
+            player.wolfBattle?.cast(input,now)) markWolfCombat(player,now);
         if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
-        if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) strike(ws, player, input.v, input.i);
+        if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) {
+          if (input.v === 'wolf' && player.map === wolfMap && player.wolfBattle?.strike(input.i, now)) {
+            markWolfCombat(player,now);
+          } else if (input.v !== 'wolf') strike(ws, player, input.v, input.i);
+        }
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
         if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, now);
@@ -196,7 +220,16 @@ export function attachPresence(server, identify, persistence) {
           void checkPlay(ws,player,'pulse');
         }
       });
-      ws.on('close', code => { void disconnect(ws,code===1000 || code===1001); });
+      ws.on('close', code => {
+        const player = players.get(ws);
+        const battle = player?.wolfBattle?.snapshot();
+        if (!closing && player?.accountId != null && (battle?.tracking || player.wolfVictory || player.health.deadUntil > Date.now())) {
+          player.disconnectUntil = Date.now() + combatDisconnectMs;
+          player.cleanClose = code === 1000 || code === 1001;
+          return;
+        }
+        void disconnect(ws,code===1000 || code===1001);
+      });
       ws.on('error', () => ws.terminate());
     });
   });
@@ -273,6 +306,7 @@ export function attachPresence(server, identify, persistence) {
     player.domainPose = null;
     stopMeditation(player, now);
     player.spiritHeal = null;
+    player.wolfBattle = undefined;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
     player.trail = [];
@@ -321,6 +355,11 @@ export function attachPresence(server, identify, persistence) {
     const release=healthStore.release(player.health);
     if (!player.play) return release;
     return Promise.all([release,checkPlay(ws,player,cleanClose?'release':'disconnect')]);
+  }
+
+  function markWolfCombat(player, now) {
+    endMeditation(player.health,now);
+    player.health.lastCombatAt = now;
   }
 
   function markPvpCombat(ws, player, now) {
@@ -413,6 +452,8 @@ export function attachPresence(server, identify, persistence) {
 
   function* areaSkillTargets(player, now) {
     if (safeMaps.has(player.map)) return;
+    const wolf = player.wolfBattle?.target();
+    if (wolf) yield {...wolf,key:player.wolfBattle,hitWolf:wolf.hit};
     for (const [peer,target] of inMap(player.map)) {
       if (target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
       yield {key:target.health, x:target.state.x, y:target.state.y, peer, target};
@@ -457,6 +498,7 @@ export function attachPresence(server, identify, persistence) {
       for (const candidate of areaSkillTargets(player,now)) {
         if (cast.hit.has(candidate.key) || !swordLungeHits(cast.from,to,axis,candidate,3)) continue;
         cast.hit.add(candidate.key);
+        if (candidate.hitWolf) { candidate.hitWolf(phaPhongKiemEffect.damageMultiplier); continue; }
         if (guarded(player,candidate.target,`sl:${player.id}:${cast.at}`,now)) continue;
         dealDamage(ws,player,candidate.peer,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge'},now);
       }
@@ -470,7 +512,8 @@ export function attachPresence(server, identify, persistence) {
     const cast = player.moonSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.moonSword = null; return; }
-    const done = advanceMoonSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target},stage) => {
+    const done = advanceMoonSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target,hitWolf},stage) => {
+      if (hitWolf) { hitWolf(stage.damageMultiplier); return; }
       if (guarded(player, target, `ms:${player.id}:${cast.at}`, now)) return;
       dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'moon-sword'},now);
     });
@@ -501,7 +544,8 @@ export function attachPresence(server, identify, persistence) {
     const cast = player.heavenSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.heavenSword = null; return; }
-    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target},stage) => {
+    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target,hitWolf},stage) => {
+      if (hitWolf) { hitWolf(stage.damageMultiplier); return; }
       if (guarded(player, target, `hs:${player.id}:${cast.at}`, now)) return;
       dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'heaven-sword'},now);
     });
@@ -546,13 +590,18 @@ export function attachPresence(server, identify, persistence) {
       const inFlight = blade.phase === 'out';
       if (!inFlight && player.health.meditator) return [];
       const key = inFlight ? blade.goal?.key : active.targetId;
+      if (key === 'wolf' || (!key && !inFlight)) {
+        const wolf = player.wolfBattle?.target();
+        if (wolf) return [{...wolf,hitWolf:wolf.hit}];
+      }
       if (!key) return [];
       for (const candidate of areaSkillTargets(player,now)) {
-        if (candidate.target.id===key) return [{...candidate,key}];
+        if ((candidate.hitWolf ? 'wolf' : candidate.target.id) === key) return [{...candidate,key}];
       }
       return [];
     }
-    const done = advanceGuardianSword(cast,dt,targets,({peer,target}) => {
+    const done = advanceGuardianSword(cast,dt,targets,({peer,target,hitWolf}) => {
+      if (hitWolf) { hitWolf(cast.profile.damageMultiplier); return; }
       // Mỗi lượt linh kiếm phóng trúng là một chiêu riêng với Hộ Thể.
       active.hits = (active.hits ?? 0) + 1;
       if (guarded(player, target, `gs:${player.id}:${active.hits}`, now)) return;
@@ -598,6 +647,15 @@ export function attachPresence(server, identify, persistence) {
     if (!cast || !Number.isInteger(blade) || blade < 0 || blade >= flyingSwordEffect.blades || cast.blades.has(blade)) return;
     const impactAt = cast.at + flyingSwordTiming.impact(blade) * 1000;
     if (now < impactAt - 150 || now > impactAt + flyingSwordLagMs) return;
+    if (input.v === 'wolf') {
+      const wolf = player.wolfBattle?.target();
+      const point = player.wolfBattle?.targetAt(cast.at + flyingSwordTiming.launch(blade) * 1000);
+      if (!wolf || !point || Math.hypot(point.x-cast.x,point.y-cast.y) > flyingSwordEffect.range + flyingSwordReachSlack ||
+          Math.hypot(wolf.x-point.x,wolf.y-point.y) > flyingSwordEffect.hitRadius + 14) return;
+      cast.blades.add(blade);
+      wolf.hit(flyingSwordEffect.bladeMultiplier);
+      return;
+    }
     const [targetSocket, target] = flyingSwordVictim(player, input, now);
     if (!target) return;
     const point = positionAt(target, cast.at + flyingSwordTiming.launch(blade) * 1000);
@@ -617,8 +675,16 @@ export function attachPresence(server, identify, persistence) {
     // Đã khóa ai thì kiếm trận phải nổ đúng chỗ người đó đứng lúc thanh cuối rời vòng.
     if (cast.target) {
       const locked = [...players.values()].find(other => other.id === cast.target);
-      const anchor = locked && positionAt(locked, cast.at + flyingSwordTiming.launch(flyingSwordEffect.blades - 1) * 1000);
+      const launchAt = cast.at + flyingSwordTiming.launch(flyingSwordEffect.blades - 1) * 1000;
+      const anchor = cast.target === 'wolf' ? player.wolfBattle?.targetAt(launchAt) : locked && positionAt(locked,launchAt);
       if (anchor && Math.hypot(anchor.x - input.x, anchor.y - input.y) > 30) return;
+    }
+    if (input.v === 'wolf') {
+      const wolf = player.wolfBattle?.target();
+      if (!wolf || Math.hypot(wolf.x-input.x,wolf.y-input.y) > flyingSwordEffect.explosionRadius + 12) return;
+      cast.blasted.add(input.v);
+      wolf.hit(flyingSwordEffect.explosionMultiplier);
+      return;
     }
     const [targetSocket, target] = flyingSwordVictim(player, input, now);
     if (!target || Math.hypot(target.state.x - input.x, target.state.y - input.y) > flyingSwordEffect.explosionRadius + 12) return;
@@ -681,6 +747,11 @@ export function attachPresence(server, identify, persistence) {
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
+        const wolf = domain.player.wolfBattle?.domain();
+        if (wolf && swordDomainContains(domain,wolf)) {
+          wolf.hit(swordDomainEffect.pulseMultiplier,!domain.wolfStruck);
+          domain.wolfStruck = true;
+        }
         for (const [socket, victim] of domainVictims(domain, now)) {
           if (guarded(domain.player, victim, `kv:${domain.player.id}:${domain.c}`, now)) continue;
           const first = !domain.struck.has(victim.id);
@@ -698,6 +769,8 @@ export function attachPresence(server, identify, persistence) {
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
+        const wolf = alive && domain.player.wolfBattle?.domain();
+        if (wolf && swordDomainContains(domain,wolf)) wolf.hit(swordDomainEffect.explosionMultiplier,!domain.wolfStruck);
         if (alive) for (const [socket, victim] of domainVictims(domain, now)) {
           if (guarded(domain.player, victim, `kv:${domain.player.id}:${domain.c}`, now)) continue;
           dealDamage(domain.ws, domain.player, socket, victim, swordDomainEffect.explosionMultiplier, {i:-1, s:'kv', b:'x'}, now);
@@ -736,6 +809,9 @@ export function attachPresence(server, identify, persistence) {
       if (now - blade.at < heavenBladeTiming.strike * 1000) continue;
       heavenBlades.splice(index, 1);
       if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.health.deadUntil > now || safeMaps.has(blade.map)) continue;
+      const wolf = blade.player.wolfBattle?.target();
+      const wolfMultiplier = wolf && heavenBladeMultiplier(blade, blade.aim, wolf, 6);
+      if (wolfMultiplier) wolf.hit(wolfMultiplier);
       for (const [socket, victim] of players) {
         if (socket === blade.ws || victim.map !== blade.map || !victim.state || victim.health.deadUntil > now || victim.safeUntil > now) continue;
         const multiplier = heavenBladeMultiplier(blade, blade.aim, victim.state, 6);    // chừa 6 cho trễ mạng
@@ -749,13 +825,14 @@ export function attachPresence(server, identify, persistence) {
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
   function hurt(player, damage) {
     const now = Date.now();
-    if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return;
+    if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
     player.health.hp = Math.max(0, player.health.hp - damage);
     player.health.hurtAt = now;
     if (player.health.hp === 0) player.health.deadUntil = now + respawnMs;
     void healthStore.flush(player.health);
+    return true;
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
@@ -807,6 +884,34 @@ export function attachPresence(server, identify, persistence) {
     }
     const updated=new Set();
     for (const [ws, player] of players) {
+      if (player.disconnectUntil <= now) {
+        void disconnect(ws, player.cleanClose);
+        continue;
+      }
+      if (player.accountId != null && player.map === wolfMap && player.state?.x !== undefined && player.state.y !== undefined) {
+        if (!player.wolfBattle && !player.wolfVictory) player.wolfBattle = createWolfBattle(player, {
+          hurt(damage) {
+            if (player.safeUntil > Date.now() || !hurt(player,damage)) return false;
+            player.wolfHurtAt = player.health.hurtAt;
+            return true;
+          },
+          defeated() { player.wolfVictory = randomBytes(16).toString('hex'); }
+        });
+        player.wolfBattle?.tick(tickMs/1000,now);
+      }
+      if (player.wolfVictory && !player.wolfAwardPending &&
+          player.accountId != null && persistence?.awardWolf && now >= (player.wolfAwardRetryAt ?? 0)) {
+        player.wolfAwardRetryAt = now + 1000;
+        const encounter = player.wolfVictory;
+        player.wolfAwardPending = Promise.resolve().then(() => persistence.awardWolf(player.accountId,encounter))
+          .then(receipt => {
+            if (!receipt) return;
+            player.wolfReward = receipt;
+            if (player.wolfVictory === encounter) player.wolfVictory = undefined;
+          })
+          .catch(error => console.error('Không lưu được thưởng Tuyết Lang',error))
+          .finally(() => { player.wolfAwardPending = undefined; });
+      }
       tickMoonSword(ws, player, now);
       tickHeavenSword(ws, player, now);
       tickGuardianSword(ws, player, now);
@@ -869,7 +974,9 @@ export function attachPresence(server, identify, persistence) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, p:others,
-        me:{h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
+        wolf:player.map === wolfMap ? player.wolfBattle?.snapshot() : undefined,
+        wolfReward:player.wolfReward,
+        me:{wolfHurtAt:player.wolfHurtAt, h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));
     }
@@ -878,6 +985,7 @@ export function attachPresence(server, identify, persistence) {
   // Nhịp kiểm tra kết nối: kết nối chết lặng (mạng rớt, proxy cắt) bị đóng hẳn để khách nối lại ngay.
   const heartbeat = setInterval(() => {
     for (const ws of players.keys()) {
+      if (players.get(ws)?.disconnectUntil) continue;
       if (ws.isAlive === false) { ws.terminate(); continue; }
       ws.isAlive = false;
       try { ws.ping(); } catch { ws.terminate(); }
@@ -895,7 +1003,7 @@ export function attachPresence(server, identify, persistence) {
       clearInterval(heartbeat);
       const writes=[];
       for (const ws of players.keys()) {
-        writes.push(disconnect(ws));
+        writes.push(players.get(ws)?.wolfAwardPending, disconnect(ws));
         ws.terminate();
       }
       wss.close();

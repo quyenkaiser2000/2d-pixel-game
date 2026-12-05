@@ -1,4 +1,5 @@
 import { advanceFromPractice, canPracticeAdvance, qiAbsorptionRate, stoneMultiplier, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { applyWolfReward } from './characters/wolf-reward.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
@@ -13,7 +14,7 @@ import { createInput } from './engine/input.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
-import { cultivationTiers, mortalTier } from './characters/cultivation-tiers.js';
+import { cultivationTiers, mortalTier, perfectedTier } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
 import { collectEquipmentStats, enhancementMetalId, enhancementProtectionId, equipmentMaterials, getEquipmentItem, refinementMaterialId } from './characters/equipment.js';
 import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment, craftEquipmentBatch, decomposeEquipment, forgeBoosters, sellForgedItem } from './characters/equipment-crafting.js';
@@ -73,11 +74,29 @@ const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
 const quietSeatDialog = document.querySelector('#quiet-seat-dialog');
 const awakeningNotice = document.querySelector('#awakening-notice');
+let readingAwakening = false;
+let showingCultivationResult = false;
+const riteNotice = document.querySelector('#cultivation-rite-notice');
+featureDialog.addEventListener('close', () => {
+  if (!showingCultivationResult) return;
+  showingCultivationResult = false;
+  if (liveHero) refreshQuestTracker();
+});
 const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
   if (!liveHero || pendingMap || isDialogOpen()) return false;
+  readingAwakening = true;
   showFeature('spirit-roots', liveHero, liveCombatPower);
   openDialog(featureDialog);
   return true;
+}, () => {
+  readingAwakening = false;
+  hud.onChapterProgress();
+});
+featureDialog.addEventListener('close', () => {
+  if (readingAwakening) {
+    awakeningNotice.hidden = false;
+    awakeningNotice.querySelector('[data-awakening-view]').focus();
+  }
 });
 let practiceLesson, onlinePractice, wasEligible=false, resumingPractice=false, playBlocked=false, checkingFull=false;
 
@@ -136,7 +155,9 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
   async toggle() {
     if (!atCultivationSeat() || !player.cultivation.initiation.learned) return;
     const step = guidedPracticeStep();
+    if (liveHero.meditating && !liveHero.cultivationIntent) game.stopMeditation();
     if (!game.toggleMeditation()) return;
+    liveHero.cultivationIntent = Boolean(liveHero.meditating);
     if (liveHero.meditating) {
       practiceLesson = step ? {step, start:player.cultivation.progress} : undefined;
       return;
@@ -159,27 +180,52 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     else if (startCultivationStone(player)) persistProgress();
   },
   async advance() {
-    if (!atCultivationSeat()) return;
-    let advanced;
-    if (onlineAccount) {
-      const result=await accounts.play('advance');
-      const tier=cultivationTiers.find(candidate=>candidate.id===result?.tier);
-      if (result?.changed && tier) {
-        player.cultivation.breakthroughCount=result.breakthroughCount;
-        player.cultivation.breakthroughPills=result.pills;
-        applyPlayerTier(liveHero,tier);
-        advanced=true;
+    if (advancingCultivation || !atCultivationSeat() || !canPracticeAdvance(player)) return;
+    const hero = liveHero;
+    const breakthrough = hero.player.tier === perfectedTier;
+    advancingCultivation = true;
+    quietSeatDialog.close();
+    game.cancelRun?.();
+    input.clear();
+    hero.cultivationRite = {phase:'gather', start:performance.now(), breakthrough};
+    const wait = ms => new Promise(resolve => setTimeout(resolve, reducedEffects.matches ? Math.min(ms, 100) : ms));
+    let advanced = false, reason;
+    try {
+      const [result] = await Promise.all([onlineAccount ? accounts.play('advance') : null, wait(breakthrough ? 1500 : 950)]);
+      if (liveHero !== hero) return;
+      if (onlineAccount) {
+        reason = result?.reason;
+        const tier = cultivationTiers.find(candidate => candidate.id === result?.tier);
+        if (result?.changed && tier) {
+          player.cultivation.breakthroughCount = result.breakthroughCount;
+          player.cultivation.breakthroughPills = result.pills;
+          applyPlayerTier(hero, tier);
+          advanced = true;
+        }
+      } else advanced = advanceFromPractice(hero);
+      if (advanced) {
+        game.stopMeditation();
+        hero.cultivationRite = {phase:'release', start:performance.now(), breakthrough};
+        setText(riteNotice, `${breakthrough ? 'Đột phá' : 'Tiến tầng'} thành công · ${player.tier.label}`);
+        hud.onChapterProgress();
+        await wait(950);
       }
-    } else advanced=advanceFromPractice(liveHero);
-    if (advanced) {
-      game.stopMeditation();
-      showStatus(`Đã tiến tầng · ${player.tier.label}`);
-      hud.onChapterProgress();
-      quietSeatDialog.close();
+    } finally {
+      setText(riteNotice, '');
+      delete hero.cultivationRite;
+      advancingCultivation = false;
+      if (liveHero === hero && !isDialogOpen() && !pendingMap) {
+        showingCultivationResult = true;
+        openCultivationSheet();
+        const message = advanced
+          ? `${breakthrough ? 'Đột phá' : 'Tiến tầng'} thành công · ${player.tier.label}`
+          : reason ?? 'Chưa thể tiến tầng. Kiểm tra điều kiện tu luyện và kết nối rồi thử lại.';
+        setText(document.querySelector('#cultivation-result'), message);
+      }
     }
   }
 });
-const meditateButton = document.querySelector('#meditate-button');
+let advancingCultivation = false;
 const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
 const characterCreationDialog = document.querySelector('#character-creation-dialog');
@@ -559,7 +605,10 @@ function showHero(hero, combatPower, noticeOptions) {
   showHeroHealth(hero.hp, stats.maxHp);
   showHeroQi(hero.qi, stats.maxQi);
   showHeroStamina(displayedStamina(hero.stamina, stats.maxStamina), stats.maxStamina);
-  setText(meditateButton, hero.meditating ? 'Dừng ngồi thiền · V' : 'Ngồi thiền · V');
+  const practiceButton = document.querySelector('#open-cultivation-seat');
+  setText(practiceButton, atCultivationSeat()
+    ? canPracticeAdvance(player) ? hero.player.tier === perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng' : hero.meditating && hero.cultivationIntent ? 'Dừng vận công' : 'Vận công'
+    : 'Đến chỗ tĩnh tu');
   const meditating = String(Boolean(hero.meditating));
   if (hudMeditateButton.getAttribute('aria-pressed') !== meditating) {
     hudMeditateButton.setAttribute('aria-pressed',meditating);
@@ -586,15 +635,16 @@ const yardMarker = document.querySelector('#training-yard-marker');
 let yardDestination;
 
 function selectTrainingTarget() {
-  if (!activeTraining || pendingMap || liveHero?.hp <= 0 || !loadError.hidden) return;
+  if (readingAwakening || !awakeningNotice.hidden || advancingCultivation || showingCultivationResult || !activeTraining || pendingMap || liveHero?.hp <= 0 || !loadError.hidden) return;
   const {step,page,hint} = activeTraining;
   const open = [...document.querySelectorAll('dialog[open]')].at(-1);
   const find = selector => selector && visibleTrainingControl(selector, open ?? document);
   if (open === questDialogue) return find('[data-quest-dialogue-confirm]');
-  if (open === quietSeatDialog) return find('[data-practice-toggle]');
+  if (open === quietSeatDialog) return find('[data-practice-advance]') ?? find('[data-practice-toggle]');
   if (open === mapDialog) return step === 'lesson-map' ? find('#training-yard-marker') : find('.hud-dialog-close');
   if (open === featureDialog) {
     const panel = featureDialog.querySelector('[data-hud-panel]:not([hidden])');
+    if (panel?.dataset.hudPanel === 'cultivation') return;
     const close = () => find('.hud-dialog-close');
     if (step === 'lesson-appearance' && panel.dataset.hudPanel === 'character') return find('[data-open-appearance]');
     if (panel.dataset.hudPanel !== page) return close();
@@ -622,7 +672,6 @@ function selectTrainingTarget() {
   }
   if (open) return find('[data-forge-collect]') ?? find('[data-forge-close]');
   if (step === 'lesson-retreat-practice' && activeMap === retreatMapId) return chapterRoute ? undefined : find('#interact');
-  if (!awakeningNotice.hidden) return find('[data-awakening-continue]');
   if (activeMap !== activeTraining.targetMap) return find('#journey-objective');
   if (page === 'map') return find('#minimap-button');
   if (page === 'quests') return find('[data-open-chapter-journal]');
@@ -647,7 +696,7 @@ function atCombatTrainingYard() {
 }
 
 const updateTrainingPointer = createTrainingPointer(selectTrainingTarget, event =>
-  (!awakeningNotice.hidden && event.target.closest('[data-awakening-view]')) ||
+  event.target.closest('#open-cultivation-hud') ||
   (quietSeatDialog.open && guidedPracticeStep() && event.target.closest('[data-practice-element], [data-practice-stone]')) ||
   (activeTraining?.step === 'awakening' && event.target === view && event.button === 0 &&
     document.querySelector('#interact-label').textContent === 'Đá Thử Linh'));
@@ -668,7 +717,7 @@ function showTrainingPrompt(chapter) {
   const guided=player?.journeys?.['tong-mon']?.guided;
   const hasLesson=chapter?.tutorial?.step===chapter?.step || chapter?.step==='lesson-target';
   const show=Boolean(chapter && ((!guided && chapter.step==='awakening') || hasLesson));
-  trainingPrompt.hidden=!show;
+  trainingPrompt.hidden=!show || readingAwakening || !awakeningNotice.hidden || advancingCultivation;
   if (show) setText(trainingPrompt, !guided && chapter.step==='awakening' ? 'Bắt đầu nhập môn bằng cách bấm Nhiệm vụ chính ở bên trái.' : chapter.objective);
   activeTraining = show && chapter.step !== 'intro' ? chapter : undefined;
   const tip = featureDialog.querySelector('[data-hud-panel]:not([hidden]) [data-feature-training]');
@@ -694,7 +743,7 @@ function queueMainRoute(chapter) {
 }
 
 function followMainRoute() {
-  if (!nextMainRoute || pendingMap || !liveHero || isDialogOpen() || !awakeningNotice.hidden) return;
+  if (!nextMainRoute || pendingMap || !liveHero || advancingCultivation || readingAwakening || isDialogOpen() || !awakeningNotice.hidden) return;
   const next=nextMainRoute;
   nextMainRoute=undefined;
   if (hasChapterObjective(next.id,next.map)) routeFromQuestTracker(mainQuestButton,next);
@@ -705,7 +754,7 @@ const hud = {
   receiveRewards: rewards.show,
   onTrainingAction,
   serverCultivation:()=>Boolean(onlineAccount),
-  canTrain:()=>!pendingMap && (onlineAccount || (!document.hidden && (quietSeatDialog.open || !isDialogOpen()))),
+  canTrain:()=>!pendingMap && liveHero?.cultivationIntent && (onlineAccount || (!document.hidden && (quietSeatDialog.open || !isDialogOpen()))),
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng tĩnh tu để tiến tầng' : 'Tu vi tầng này đã đầy');
     persistProgress();
@@ -777,7 +826,7 @@ function resizeMap() {
 }
 
 const input = createInput(hud, {
-  isBlocked: () => playBlocked || Boolean(pendingMap) || isDialogOpen(),
+  isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen(),
   allowTab: () => !awakeningNotice.hidden || isDialogOpen(),
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
@@ -800,9 +849,9 @@ const input = createInput(hud, {
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },
   meditate: () => {
-    if (pendingMap) return;
-    if (activeMap === retreatMapId) void enterRetreatWater(() => game?.toggleMeditation());
-    else game?.toggleMeditation();
+    if (pendingMap || !liveHero) return;
+    liveHero.cultivationIntent = false;
+    game?.toggleMeditation();
   },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
@@ -841,7 +890,10 @@ hud.onAwakeningStart = () => {
   game?.cancelRun();
   if (chapterRoute) clearChapterRoute();
 };
-hud.onAwakeningResult = showAwakening;
+hud.onAwakeningResult = (profile, earned) => {
+  showAwakening(profile, earned);
+  refreshQuestTracker();
+};
 
 hud.openCultivation = () => {
   if (!atCultivationSeat() || isDialogOpen()) return false;
@@ -880,14 +932,15 @@ hud.openRetreatPractice = () => enterRetreatWater(hud.openCultivation);
 
 const cultivationDestination = {id:'cultivation-seat',map:'tong-mon',title:'Chỗ tĩnh tu ở Đài Minh Tâm'};
 document.querySelector('#open-cultivation-seat').addEventListener('click', async () => {
+  if (atCultivationSeat()) {
+    featureDialog.close();
+    if (canPracticeAdvance(player)) void seat.advance();
+    else if (hud.openCultivation()) void seat.toggle();
+    return;
+  }
   if (activeMap === retreatMapId) {
     featureDialog.close();
     return hud.openRetreatPractice();
-  }
-  if (atCultivationSeat()) {
-    featureDialog.close();
-    hud.openCultivation();
-    return;
   }
   const result = await goToChapterObjective(cultivationDestination);
   if (typeof result === 'string') {
@@ -896,12 +949,14 @@ document.querySelector('#open-cultivation-seat').addEventListener('click', async
   }
 });
 
-meditateButton.addEventListener('click', () => {
-  if (pendingMap || !game) return;
-  featureDialog.close();
-  if (activeMap === retreatMapId) void enterRetreatWater(() => game?.toggleMeditation());
-  else game.toggleMeditation();
-});
+function openCultivationSheet() {
+  if (!liveHero || pendingMap || isDialogOpen() || advancingCultivation) return;
+  setText(document.querySelector('#cultivation-result'), '');
+  showFeature('cultivation', liveHero, liveCombatPower);
+  openDialog(featureDialog);
+}
+
+document.querySelector('#open-cultivation-hud').addEventListener('click', openCultivationSheet);
 
 const advanceMessages = {
   'max-tier': 'Đã đến mốc Trúc Cơ tầng 1 của bản thử.',
@@ -1112,7 +1167,7 @@ view.addEventListener('pointermove', event => {
 });
 view.addEventListener('pointerleave', () => { mousePoint = undefined; });
 view.addEventListener('pointerdown', async event => {
-  if (!game || pendingMap || isDialogOpen() || !liveHero) return;
+  if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
   const pixels = canvasPixels(event);
   const point = pixels && game.pointAt(pixels.x, pixels.y);
   if (aimedSkill && event.button === 0) {
@@ -1532,6 +1587,7 @@ function tick(now) {
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
+      if (onlineAccount && player && applyWolfReward(player, presence.wolfReward())) hud.onChapterProgress();
       syncOnlinePractice();
       game?.frame(now, previousHiddenTick !== undefined);
       if (!onlineAccount && atCultivationSeat() && liveHero.meditating && now-lastPracticeSave >= 5000) {
@@ -1657,8 +1713,10 @@ accounts.init().then(async ({account, offline}) => {
     resumingPractice=true;
     try {
       await showMapFromHash();
-      if (atCultivationSeat() && game.toggleMeditation()) wasEligible=false;
-      else await accounts.play('stop');
+      if (atCultivationSeat() && game.toggleMeditation()) {
+        liveHero.cultivationIntent = true;
+        wasEligible = false;
+      } else await accounts.play('stop');
     } finally { resumingPractice=false; }
   } else await showMapFromHash();
   rewards.scan(player);

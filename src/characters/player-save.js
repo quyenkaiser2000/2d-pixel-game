@@ -83,6 +83,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
     player.journeys[chapterOneKey] = restoreChapterOne(chapter);
     recoverTrainingForgeItem(player);
   }
+  const wolfReward = save?.journeys?.['tuyet-lang-reward'];
+  if (wolfReward && typeof wolfReward === 'object') player.journeys['tuyet-lang-reward'] = wolfReward;
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
     ? {map:location.map, x:location.x, y:location.y} : undefined};

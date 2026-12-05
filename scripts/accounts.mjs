@@ -282,6 +282,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
   };
   accountApi.close = store.close;
+  accountApi.awardWolf = (accountId, encounter) => store.awardWolf(accountId, encounter);
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
@@ -302,6 +303,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const {appearance, skin} = character ?? startingAppearance;
     const name = character?.legacy ? account.username : character?.name ?? account.username;
     return {accountId:account.id, username:account.username, name, appearance, skin,
+      wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };
   return accountApi;

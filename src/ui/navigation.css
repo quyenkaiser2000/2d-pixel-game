@@ -251,15 +251,6 @@
 #map-list button[aria-pressed="true"] { border-color: var(--nav-rim); background: #2c4e46; color: #fff0bb }
 
 .hud-sheet-intro { margin: 4px 0 14px; color: var(--muted) }
-#meditate-button {
-  min-height: 44px;
-  padding: 5px 12px;
-  border: 1px solid var(--nav-rim);
-  border-radius: 3px;
-  color: #d7faeb;
-  background: linear-gradient(#305853,#1b383b);
-}
-#meditate-button:hover { border-color: var(--jade) }
 .hud-sheet-stats { margin: 0 }
 .hud-sheet-stats > div {
   display: grid;

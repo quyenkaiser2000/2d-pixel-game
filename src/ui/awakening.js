@@ -5,7 +5,7 @@ import { getSpiritStones } from '../characters/currency.js';
 import { getSpiritRoot, spiritRootColors } from '../characters/spirit-roots.js';
 import { setText } from './hud.js';
 
-export function bindAwakeningNotice(notice, openRoots) {
+export function bindAwakeningNotice(notice, openRoots, onContinue) {
   const summary = notice.querySelector('[data-awakening-summary]');
   const roots = notice.querySelector('[data-awakening-roots]');
   const view = notice.querySelector('[data-awakening-view]');
@@ -18,7 +18,7 @@ export function bindAwakeningNotice(notice, openRoots) {
   }
 
   view.addEventListener('click', () => { if (openRoots()) hide(); });
-  next.addEventListener('click', hide);
+  next.addEventListener('click', () => { hide(); onContinue(); });
   notice.addEventListener('focusin', () => clearTimeout(timer));
   notice.addEventListener('focusout', () => { if (!notice.hidden && notice.dataset.earned !== 'true') timer = setTimeout(hide, 8500); });
 
@@ -31,8 +31,14 @@ export function bindAwakeningNotice(notice, openRoots) {
       icon.src = new URL(`../../assets/ui/linh-can/${id}.png`, import.meta.url).href;
       icon.alt = '';
       const name = document.createElement('span');
-      name.textContent = getSpiritRoot(id).name;
+      const root = getSpiritRoot(id);
+      name.textContent = root.name;
       item.append(icon, name);
+      if (earned) {
+        const description = document.createElement('small');
+        description.textContent = root.talent.description;
+        item.append(description);
+      }
       return item;
     });
     roots.replaceChildren(...cards);
@@ -63,7 +69,8 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, pract
 
   function render() {
     if (!dialog.open) return;
-    const {player, meditating} = getHero();
+    const {player, meditating: seated, cultivationIntent} = getHero();
+    const meditating = seated && cultivationIntent;
     const {progress, initiation} = player.cultivation;
     const active = isCultivating();
     const roots = player.spiritRoots.rootIds;
@@ -114,5 +121,5 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, pract
     stone.disabled = !active || !isRefining || !balance || time > 0 || progress >= 1;
   }
 
-  return {render, open() { openDialog(dialog); render(); }};
+  return {render, advance, toggle, open() { openDialog(dialog); render(); }};
 }

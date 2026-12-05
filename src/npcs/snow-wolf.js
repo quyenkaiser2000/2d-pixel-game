@@ -14,10 +14,10 @@ const wolfStats = {maxHp:78, attack:12, defense:5};
 const wolfBiteMultiplier = 1.05;
 const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
-const wolfSpiritStones = 12;
+export const wolfSpiritStones = 12;
 const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang} Nanh, ${wolfMaterials.hide} Da và ${wolfMaterials.frost} Hàn tinh · Linh Thiết ×${wolfMaterials[enhancementMetalId]} · Linh Thạch ×${wolfSpiritStones}`;
 
-export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot) {
+export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,emitSpiritEffect,resetJump}=combat;
@@ -85,6 +85,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       wolf.state='down';
       wolf.age=0;
       encounter.outcome='won';
+      if (onDefeat) { onDefeat(); return; }
       const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
       addCraftMaterials(hero.player.equipment, loot);
       grantSpiritStones(hero.player, wolfSpiritStones);
@@ -320,6 +321,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense);
     const remaining=absorbMonsterDamage(damage);
     if (!remaining) return;
+    if (onHurt && !onHurt(remaining)) return;
     hero.hp=Math.max(0,hero.hp-remaining);
     encounter.hurt=.30;
     if (hero.hp) return;

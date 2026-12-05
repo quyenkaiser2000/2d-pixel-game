@@ -28,6 +28,7 @@
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
   <canvas id="world" width="1920" height="1080" aria-label="Dùng WASD hoặc phím mũi tên để di chuyển."></canvas>
+  <p id="cultivation-rite-notice" role="status"></p>
   <aside id="awakening-notice" aria-label="Kết quả thức tỉnh" hidden>
     <p data-awakening-summary role="status"></p>
     <ul data-awakening-roots aria-label="Linh căn"></ul>
@@ -193,6 +194,7 @@
         <li class="hud-slot" data-hotbar-slot="8" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
       </ol>
       <section id="hud-cultivation" class="hud-cultivation" aria-label="Tu luyện">
+        <button id="open-cultivation-hud" type="button" aria-label="Mở bảng Tu Vi" aria-haspopup="dialog" aria-controls="feature-dialog" title="Tu Vi"></button>
         <canvas class="hud-cultivation-effects" width="360" height="360" aria-hidden="true"></canvas>
         <progress id="cultivation-progress" max="1" aria-label="Tiến độ tu luyện"></progress>
         <span class="hud-cultivation-readout" aria-hidden="true">
@@ -339,10 +341,9 @@
         <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
       </dl>
       <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
-      <p>Vận công ở chỗ tĩnh tu để luyện hóa linh khí thành tu vi. Ngồi thiền ngoài chỗ tĩnh tu giúp hồi máu và Chân khí.</p>
-      <button id="open-cultivation-seat" type="button">Đến chỗ tĩnh tu</button>
-      <button id="meditate-button" type="button" aria-keyshortcuts="V">Ngồi thiền · V</button>
-      <button type="button" data-open-chapter-journal>Nhật ký nhiệm vụ</button>
+      <p>Vận công ở chỗ tĩnh tu để luyện hóa Linh khí thành Tu vi.</p>
+      <p id="cultivation-result" role="status"></p>
+      <div class="cultivation-footer"><button id="open-cultivation-seat" type="button">Đến chỗ tĩnh tu</button></div>
       <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
     </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>

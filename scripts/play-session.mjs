@@ -1,6 +1,7 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {advanceFromPractice, practiceCultivation, startCultivationStone} from '../src/characters/intro-cultivation.js';
-import {canCultivateTier} from '../src/quests/chapter-one.js';
+import {canCultivateTier, canFinishCultivationTraining} from '../src/quests/chapter-one.js';
+import {foundationTier, perfectedTier} from '../src/characters/cultivation-tiers.js';
 import {quietSeat, interactionRadius} from '../src/maps/tong-mon/layout.js';
 import {waterAt} from '../src/maps/tieu-vu/layout.js';
 import {retreatMapId} from '../src/maps/cultivation-retreat.js';
@@ -45,7 +46,17 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   }
   if (action==='boost' && active && startCultivationStone(player)) changed=true;
   if (action==='boost' && active) state.started=now;
-  if (action==='advance' && validSeat) changed=advanceFromPractice({player,hp:player.stats.maxHp,qi:player.stats.maxQi,stamina:player.stats.maxStamina}) || changed;
+  let advanceReason;
+  if (action === 'advance') {
+    if (!atSeat(location)) advanceReason = 'Hãy đến chỗ tĩnh tu để tiến tầng.';
+    else if (Number(health?.deadUntil) > now) advanceReason = 'Hãy hồi sinh trước khi tiến tầng.';
+    else if (!validSeat) advanceReason = 'Hãy đợi hết trạng thái giao tranh.';
+    else if (player.tier === foundationTier) advanceReason = 'Đã đạt cảnh giới cao nhất hiện tại.';
+    else if (player.cultivation.progress < 1) advanceReason = 'Cần đầy Tu vi để tiến tầng.';
+    else if (!canCultivateTier(player) || !canFinishCultivationTraining(player)) advanceReason = 'Hãy hoàn thành nhiệm vụ chính của tầng hiện tại.';
+    else if (player.tier === perfectedTier && player.cultivation.breakthroughPills < 1) advanceReason = 'Cần một Trúc Cơ Đan để đột phá.';
+    else changed = advanceFromPractice({player,hp:player.stats.maxHp,qi:player.stats.maxQi,stamina:player.stats.maxStamina}) || changed;
+  }
 
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
@@ -55,7 +66,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     ...(action==='boost'||action==='advance'?{changed:action==='advance'?player.tier.id!==saved.progress?.tier:changed,
       balance:player.currency.linhThach}:{}),
     ...(action==='advance'?{tier:player.tier.id,breakthroughCount:player.cultivation.breakthroughCount,
-      pills:player.cultivation.breakthroughPills}:{}),
+      pills:player.cultivation.breakthroughPills,reason:advanceReason}:{}),
     ...(starting && !active?{reason:original===1?'Tu vi tầng này đã đầy.':'Chưa đủ điều kiện vận công tại đây.'}:{})
   }};
 }

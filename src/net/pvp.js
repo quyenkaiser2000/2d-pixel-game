@@ -23,6 +23,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const lockRange = 280, releaseRange = 420;
   const safe = () => safeMaps.has(presence.map());
 
+  function announcePveCast(skill, point, lock) {
+    presence.publish(hero,combat,performance.now(),true);
+    presence.sendPveCast(skill, point, lock);
+  }
+
+  function hitWolf(technique) {
+    presence.publish(hero,combat,performance.now(),true);
+    presence.sendHit('wolf',techniques.indexOf(technique));
+  }
+
   function hitPlayers(technique, axis) {
     if (!others || presence.me()?.ko || safeMaps.has(presence.map())) return false;
     const targets = others.inReach(hero, axis, technique, directionReach(axis));
@@ -48,7 +58,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function announceFlyingSword(cast) {
     return presence.sendFlyingSwordCast(cast, lockedId && cast.targetKey === `p:${lockedId}` ? lockedId
-      : cast.targetKey?.startsWith('p:') ? cast.targetKey.slice(2) : null);
+      : cast.targetKey?.startsWith('p:') ? cast.targetKey.slice(2) : cast.targetKey === 'wolf' ? 'wolf' : null);
   }
 
   const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
@@ -250,7 +260,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     holdUntil = performance.now() + 500;
   }
 
-  return {hitPlayers, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
+  return {hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, targetDirection, toWorld, lockAt,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword, announceMoonSword:presence.sendMoonSword,
     announceSwordLunge(direction, axis) {
       presence.publish(hero,combat,performance.now(),true);

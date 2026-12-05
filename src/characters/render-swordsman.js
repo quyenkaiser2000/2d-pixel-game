@@ -156,7 +156,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       pose = talismanPose.leap;
     } else if (hero.jumpLanding > .06) {
       pose = talismanPose.dash;
-    } else if (hero.meditating) {
+    } else if (hero.meditating || hero.cultivationRite) {
       pose = talismanPose.meditate;
     } else if (casting !== undefined && orbit) {
       direction = casting;
@@ -164,7 +164,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     const drawPose = () => drawTalismanPose(ctx,atlases.talisman,hero.player,direction,pose);
     if (hero.airDashing && dash.active) drawAirDashWind(direction,dash.age/dashDuration);
-    if (hero.meditating) meditation.draw(now,hero.meditationAge,drawPose);
+    if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.meditationAge ?? 0,drawPose);
     else {
       ctx.save();
       ctx.translate(0, -walkLift);
@@ -172,6 +172,37 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     }
     if (orbit) drawOrbitingTalismans(ctx, now, 'front', hero, reduced);
+  }
+
+  function drawCultivationRite(now, front) {
+    const rite = hero.cultivationRite;
+    if (!rite) return;
+    const age = Math.max(0, now - rite.start / 1000);
+    const release = rite.phase === 'release';
+    const life = release ? Math.max(0, 1 - age / .95) : 1;
+    const radius = release ? 18 + age * (rite.breakthrough ? 105 : 66) : 20 + Math.sin(age * 6) * 2;
+    ctx.save();
+    ctx.globalAlpha *= life;
+    ctx.strokeStyle = rite.breakthrough ? '#ffe19b' : '#b0ffe6';
+    ctx.fillStyle = rite.breakthrough ? '#fff4bb' : '#defff1';
+    if (!front) {
+      for (let ring = 0; ring < (rite.breakthrough ? 3 : 2); ring++) {
+        ctx.beginPath();
+        ctx.ellipse(0, -1, radius + ring * 6, (radius + ring * 6) * .43, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    if (!reducedEffects.matches) {
+      for (let i = 0; i < 30; i++) {
+        const angle = i * 2.39996 + age * 3;
+        const travel = (i * .37 + age * 1.3) % 1;
+        const spread = release ? radius * (.75 + travel * .4) : 8 + (1 - travel) * 31;
+        const y = Math.sin(angle) * spread * .38 - travel * (release ? 84 : 45);
+        if ((Math.sin(angle) >= 0) !== front) continue;
+        ctx.fillRect(Math.round(Math.cos(angle) * spread), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 2 : 5);
+      }
+    }
+    ctx.restore();
   }
 
   function drawHero(walkLift=0) {
@@ -192,21 +223,23 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
+    drawCultivationRite(now, false);
     // Phá Phong Kiếm luôn dùng pose kiếm đâm, kể cả khi hồ sơ còn giữ stance khác.
     if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
     } else if (hero.bodyStance) {
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
-      const pose=bodyPose?.column ?? (hero.meditating ? bodyArt.meditate : dash.active ? bodyArt.dash :
+      const pose=bodyPose?.column ?? (hero.meditating || hero.cultivationRite ? bodyArt.meditate : dash.active ? bodyArt.dash :
         hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));
       const drawPose=()=>drawBodyFrame(ctx,atlases.body,direction,pose,1/3,combat.bodyForm?.());
-      if (hero.meditating) meditation.draw(now,hero.meditationAge,drawPose);
+      if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.meditationAge ?? 0,drawPose);
       else {
         ctx.translate(0,-walkLift);
         drawPose();
       }
     } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
+    drawCultivationRite(now, true);
     ctx.restore();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
@@ -267,9 +300,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
       drawAnticipation(technique,tip);
       ctx.restore();
-    } else if (hero.meditating) {
+    } else if (hero.meditating || hero.cultivationRite) {
       ctx.scale(swordsmanScale,swordsmanScale);
-      meditation.draw(now,hero.meditationAge,costume ? drawHeroineMeditation : undefined);
+      meditation.draw(now,hero.meditationAge ?? 0,costume ? drawHeroineMeditation : undefined);
     } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];

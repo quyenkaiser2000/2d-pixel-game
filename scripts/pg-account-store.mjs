@@ -1,3 +1,4 @@
+import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -196,6 +197,20 @@ export function openPostgresAccountStore(db) {
         return {status:200, character:{...character, skin}};
       });
     },
+    awardWolf(id, encounter) {
+      return db.transaction(async q => {
+        const [account] = await q('select id, username from game.accounts where id = $1 for update',[id]);
+        if (!account) return;
+        const saved = await readAccount(q,account);
+        if (!saved.progress) return;
+        const [win] = await q('insert into game.wolf_victories values ($1,$2) on conflict do nothing returning encounter',
+          [id,encounter]);
+        if (!win) return saved.progress.journeys[wolfRewardKey];
+        const result = awardWolf(saved, encounter);
+        if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
+        return result?.receipt;
+      });
+    },
     save(hash, expectedRevision, progress, tab) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
@@ -204,7 +219,9 @@ export function openPostgresAccountStore(db) {
         const row = (await q('select revision from game.characters where account_id = $1', [account.id]))[0];
         const revision = row?.revision ?? 0;
         if (revision !== expectedRevision) return {status:409};
-        await writeProgress(q, account.id, revision + 1, tab ? protectCultivation((await readAccount(q,account)).progress,progress) : progress);
+        const saved = (await readAccount(q,account)).progress;
+        const updated = preserveWolfReward(saved,progress);
+        await writeProgress(q, account.id, revision + 1, tab ? protectCultivation(saved,updated) : updated);
         return {status:200, revision:revision + 1};
       });
     },

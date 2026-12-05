@@ -1021,3 +1021,20 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 /* Tên vùng hiện vài giây rồi mờ đi để không che đường đi; hiện lại khi có thông báo. */
 .hud-location { transition: opacity .9s ease }
 .hud-location.is-quiet { opacity: 0 }
+
+#open-cultivation-hud {
+  position: absolute;
+  inset: 8%;
+  z-index: 1;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#open-cultivation-hud:is(:hover, :focus-visible) {
+  border-color: #efd18a;
+  box-shadow: 0 0 14px #d8ffc776;
+}
+#cultivation-result:empty { display: none }

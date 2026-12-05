@@ -1,3 +1,4 @@
+import {presence} from '../net/presence.js';
 import { clamp, ellipse, polygon, renderScale } from '../engine/pixels.js';
 import { directionFromVector, directionReach } from '../characters/directions.js';
 import { createSwordsman } from '../characters/swordsman.js';
@@ -28,6 +29,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player,
     world.movementSpeedAt,autoRun);
   const {hero}=character;
+  const serverWolf = presence.hasPlaySession();
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   let lockedCamp, defeatedByCamp;
   const project=(x,y,z=0,groundX=x,groundY=y)=>[
@@ -48,22 +50,24 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
       (lockedCamp && directionFromVector(lockedCamp.x-hero.x,lockedCamp.y-hero.y)),
     hitEnemy:(technique,axis)=>{
-      const wolfHit=enemy.hitWolf(technique,axis);
+      if (serverWolf) pvp.hitWolf(technique);
+      const wolfHit=!serverWolf && enemy.hitWolf(technique,axis);
       const campHit=hitCampWithSword(technique,axis);
       return pvp.hitPlayers(technique,axis) || wolfHit || campHit;
     },
-    talismanMonster:() => monsterTargets(enemy.talismanTarget()),
-    bodyMonster:() => monsterTargets(enemy.bodyTarget()),
+    announcePveCast:serverWolf ? (...args) => pvp.announcePveCast(...args) : undefined,
+    talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),
+    bodyMonster:() => monsterTargets(serverWolf ? undefined : enemy.bodyTarget()),
     talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp),
     hitSpiritSkill:(attack,start,end)=>{
       const campHit=hitCampWithSpirit(attack,start,end);
-      return enemy.hitSpiritSkill(attack,start,end) || campHit;
+      return (!serverWolf && enemy.hitSpiritSkill(attack,start,end)) || campHit;
     },
-    flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(enemy.flyingSwordTarget())),
-    flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? enemy.flyingSwordTarget() : campTarget(lockedCamp)),
+    flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(flyingWolf())),
+    flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
     announceSwordLunge:pvp.announceSwordLunge,
-    domainTargets:()=>monsterTargets(enemy.domainTarget()),
+    domainTargets:()=>monsterTargets(serverWolf ? undefined : enemy.domainTarget()),
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
     spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : lockedCamp,
@@ -81,7 +85,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
-  const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut());
+  const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut(),{serverWolf});
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
   const hasHunts=chapterOneView(player).active;
@@ -189,14 +193,27 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   }));
   const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,
     renderPixel,project,story.markers,{...camps,locked:()=>lockedCamp});
-  let last;
+  let last, displayedWolf;
 
   function advance(dt) {
     const wasDashing=dash.active && !dash.swordLunge, previousX=hero.x, previousY=hero.y;
     combat.update(dt);
     const hpBefore=hero.hp;
-    enemy.updateWolf(dt,wasDashing,previousX,previousY);
-    if (hero.hp<hpBefore) {
+    if (serverWolf) {
+      const remote = presence.wolf();
+      if (remote) {
+        const {outcome,hurt,dodged,tracking,receivedAt,...state} = remote;
+        const blend = displayedWolf ? Math.min(1,dt*20) : 1;
+        const x = enemy.wolf.x + (state.x-enemy.wolf.x)*blend;
+        const y = enemy.wolf.y + (state.y-enemy.wolf.y)*blend;
+        Object.assign(enemy.wolf,state,{x,y,target:tracking ? hero : null,
+          age:state.age + Math.min(.1,(performance.now()-receivedAt)/1000)});
+        displayedWolf = true;
+        Object.assign(enemy.encounter,{outcome,hurt,dodged});
+
+      }
+    } else enemy.updateWolf(dt,wasDashing,previousX,previousY);
+    if (!serverWolf && hero.hp<hpBefore) {
       combat.markCombat();
       pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
     }

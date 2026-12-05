@@ -23,7 +23,7 @@ export function bindFeatureDialog(dialog, actions) {
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
-  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'), () => actions.onTrainingAction?.('lesson-roots'));
+  const showSpiritRoots = bindSpiritRootsPanel(dialog.querySelector('[data-spirit-roots-panel]'));
   const appearanceLink = dialog.querySelector('[data-open-appearance]');
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
@@ -86,6 +86,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing});
+      if (!testing && player.spiritRoots.rootIds.length) actions.onTrainingAction?.('lesson-roots');
     }
     meter.value = cultivation.progress;
     meter.setAttribute('aria-valuetext', values.cultivation);

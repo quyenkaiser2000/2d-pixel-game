@@ -20,7 +20,7 @@ export function bindAwakeningNotice(notice, openRoots) {
   view.addEventListener('click', () => { if (openRoots()) hide(); });
   next.addEventListener('click', hide);
   notice.addEventListener('focusin', () => clearTimeout(timer));
-  notice.addEventListener('focusout', () => { if (!notice.hidden) timer = setTimeout(hide, 8500); });
+  notice.addEventListener('focusout', () => { if (!notice.hidden && notice.dataset.earned !== 'true') timer = setTimeout(hide, 8500); });
 
   return ({rootIds}, earned) => {
     clearTimeout(timer);
@@ -43,7 +43,7 @@ export function bindAwakeningNotice(notice, openRoots) {
     void notice.offsetWidth;
     notice.hidden = false;
     setText(summary, earned ? 'Đã thức tỉnh Linh căn' : 'Linh căn của bạn');
-    timer = setTimeout(hide, 8500);
+    if (!earned) timer = setTimeout(hide, 8500);
   };
 }
 

@@ -63,9 +63,9 @@
   font-size: 24px;
 }
 
-.hud-chapter-view {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+.hud-chapter-view:not([hidden]) {
+  display: flex;
+  flex-direction: column;
   gap: 11px;
   min-height: 0;
 }
@@ -89,6 +89,7 @@
 .chapter-meta [data-chapter-tutorial][hidden] { display: none; }
 
 .chapter-filters {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
@@ -159,6 +160,7 @@
 }
 
 .chapter-entries {
+  flex: 1 1 0;
   min-height: 0;
   padding: 13px clamp(8px, 1.6vw, 15px);
   overflow: auto;
@@ -388,7 +390,7 @@ button.chapter-card:is(:hover, :focus-visible) {
     min-height: 38px;
   }
 
-  .hud-chapter-view { gap: 8px }
+  .hud-chapter-view:not([hidden]) { gap: 8px }
   .chapter-filters { gap: 4px }
   .chapter-filters button { gap: 4px; padding: 5px 3px }
   .chapter-filters button::after { width: 16px }
@@ -411,6 +413,6 @@ button.chapter-card:is(:hover, :focus-visible) {
 @media (max-height: 500px) and (orientation: landscape) {
   #feature-dialog[open]:has(.hud-chapter-view:not([hidden])) { padding-block: 5px }
   #feature-dialog:has(.hud-chapter-view:not([hidden])) > .hud-dialog-heading { min-height: 50px }
-  .hud-chapter-view { gap: 5px }
+  .hud-chapter-view:not([hidden]) { gap: 5px }
   .chapter-meta { display: none }
 }

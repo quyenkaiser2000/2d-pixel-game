@@ -82,7 +82,8 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   const confirm=dialogue.onConfirm;
   confirm();
   confirm();
-  assert.equal(player.currency.linhThach,63);
+  assert.equal(player.currency.linhThach,3);
+  assert.deepEqual(player.equipment.inventory,[]);
   assert.equal(recordInitiationLesson(player,'lesson-craft'),false);
   assert.equal(canCultivateTier(player),false);
   for(const id of initiationLessonIds) assert.equal(recordInitiationLesson(player,id),true);
@@ -102,7 +103,7 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.ok(Math.abs(player.cultivation.progress-.0005)<1e-12);
   const {player:restored}=restorePlayer(snapshotPlayer(player));
   assert.deepEqual(restored.cultivation,player.cultivation);
-  assert.equal(restored.currency.linhThach,62);
+  assert.equal(restored.currency.linhThach,2);
   journey.update(9999);
   assert.equal(advanceFromPractice(hero),true);
   assert.equal(player.tier.level,1);

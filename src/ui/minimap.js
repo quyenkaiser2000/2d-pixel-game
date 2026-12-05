@@ -164,5 +164,17 @@ export function createMinimap(miniCanvas, mapCanvas) {
     return point.x>=0 && point.y>=0 && point.x<world.mapWidth && point.y<world.mapHeight ? point : null;
   }
 
-  return {setWorld, draw, pointOnOverview};
+  function overviewPosition(point) {
+    if (!world) return;
+    const box = mapCanvas.getBoundingClientRect();
+    const {width,height} = mapCanvas;
+    const displayScale = Math.min(box.width/width,box.height/height);
+    const {x,y,scale} = overviewProjection(width,height,world);
+    return {
+      x:box.left + (box.width-width*displayScale)/2 + (x+point.x*scale)*displayScale,
+      y:box.top + (box.height-height*displayScale)/2 + (y+point.y*scale)*displayScale
+    };
+  }
+
+  return {setWorld, draw, pointOnOverview, overviewPosition};
 }

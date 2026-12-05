@@ -28,6 +28,12 @@ const guideIdentity={
   warden:{speaker:'Hộ pháp Yến Thạch',role:'Trấn Uyên'}
 };
 
+const lessonSupplies = {
+  'lesson-receive-sword': {guide:'trainer', label:'Nhận kiếm tập', reward:'Một kiếm tập', text:'Đây là kiếm tập. Mở Trang bị, chọn kiếm trong túi và bấm Mặc trước khi vào bài Kiếm Khí.'},
+  'lesson-craft-supplies': {guide:'herbalist', label:'Nhận nguyên liệu chế tạo', reward:'Nanh, da Tuyết Lang, Hàn tinh và Tùng Mộc Chi Tủy', text:'Dùng các vật tư này ở bảng Chế tạo. Chọn công thức Tùng Mộc và thêm Tùng Mộc Chi Tủy để luyện chế.'},
+  'lesson-enhance-supplies': {guide:'herbalist', label:'Nhận vật liệu rèn', reward:'Linh Thiết, Hàn tinh và Linh thạch Hạ phẩm', text:'Rèn đồ dùng Linh Thiết và Linh thạch để tăng chỉ số của trang bị. Hãy thử cường hóa kiếm tập.'}
+};
+
 const chapterActions={
   'sect-pill':{guide:'herbalist',label:'Nhận Trúc Cơ Đan',event:'pill',
     text:'Kinh mạch đã ổn định. Hãy dùng viên đan này khi tu vi Viên Mãn đầy.'},
@@ -181,6 +187,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     if(npc===spiritStone.id && needsAwakening() && awakeningAge===undefined) return '!';
     if(npc===quietSeat.id && guideTutorial()?.step==='first-practice') return '!';
     if((npc==='escort' && needsAwakening() && !state.shownStone) || (npc==='instructor' && teaching())) return '!';
+    if(lessonSupplies[currentChapter()?.step]?.guide===npc) return '!';
     if(story) return actionMarker(story,npc,chapterInteraction(story,npc));
     if(requiresAwakening()) return;
     if(npc==='elder' && state.drilled && !state.elder) return '!';
@@ -267,7 +274,8 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
         return;
       }
       const action=chapterInteraction(story,nearby.id);
-      const label=nearby.id==='instructor' && teaching() ? 'Học khẩu quyết dẫn khí' :
+      const supply=lessonSupplies[currentChapter()?.step];
+      const label=supply?.guide===nearby.id ? supply.label : nearby.id==='instructor' && teaching() ? 'Học khẩu quyết dẫn khí' :
         action?.label ?? (nearby.id==='librarian' ? 'Nói chuyện với Thủ các' :
           nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name));
       if(interactLabel.textContent!==label) interactLabel.textContent=label;
@@ -353,6 +361,24 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
 
   function interactGuide(npc,action,view=story) {
     const {id}=npc;
+    const chapter=currentChapter();
+    const supply=lessonSupplies[chapter?.step];
+    if(supply?.guide===id) return converse(npc,{kind:'offer',title:chapter.title,actionLabel:supply.label,text:supply.text,reward:supply.reward},()=>{
+      if(currentChapter()?.step!==chapter.step) return;
+      const equipment=hero.player.equipment;
+      if(chapter.step==='lesson-receive-sword') {
+        if(!equipment.inventory.includes('hoang-ha-weapon')) {
+          if(!bagFreeSlots(equipment)) { say('Túi đầy. Cần một ô trống để nhận kiếm tập.'); return; }
+          equipment.inventory.push('hoang-ha-weapon');
+        }
+      } else if(chapter.step==='lesson-craft-supplies') {
+        addCraftMaterials(equipment,{fang:12,hide:8,frost:4,'tung-moc-chi-tuy':2});
+      } else {
+        addCraftMaterials(equipment,{[enhancementMetalId]:3,frost:4});
+        grantSpiritStones(hero.player,60);
+      }
+      hud.onTrainingAction?.(chapter.step);
+    });
     if(id==='escort' && needsAwakening()) {
       if(hero.player.tier.realmId==='pham-nhan' && !state.guided) return converse(npc,{text:'Hãy bấm mục Nhiệm vụ chính ở bên trái để ghi danh và bắt đầu.'});
       return converse(npc,{title:'Lễ thức tỉnh Linh căn',actionLabel:'Đã hiểu',
@@ -363,16 +389,9 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
       });
     } else if(id==='instructor' && teaching()) {
       return converse(npc,{kind:'offer',title:'Khẩu quyết dẫn khí',actionLabel:'Học khẩu quyết',
-        text:'Thức tỉnh chỉ mở linh căn. Ngươi vẫn là Phàm Nhân. Hãy tập kiếm, dùng hành trang và hoàn thành thử luyện của tông môn trước khi ngồi dẫn khí tại Đài Minh Tâm.',
-        objective:'Hoàn thành các bài thực hành nhập môn trong Tông Môn.',reward:`Khẩu quyết, đồ tập, nguyên liệu và ${starterStones+60} Linh thạch Hạ phẩm`},()=>{
+        text:'Khẩu quyết là cách đưa linh khí vào cơ thể khi ngồi vận công. Con vẫn là Phàm Nhân. Sau khi thực hành nhập môn, con mới được ngồi tĩnh tu để tích tu vi.',
+        objective:'Bấm Học khẩu quyết, sau đó làm theo chỉ dẫn từng bước.',reward:`Khẩu quyết và ${starterStones} Linh thạch Hạ phẩm`},()=>{
         if(!learnIntroCultivation(hero.player)) return;
-        const {equipment}=hero.player;
-        for(const item of ['hoang-ha-weapon','hoang-ha-armor','hoang-ha-bracers']) {
-          if(bagFreeSlots(equipment)>0 && !equipment.inventory.includes(item)) equipment.inventory.push(item);
-        }
-        addCraftMaterials(equipment,{fang:12,hide:8,frost:4,[enhancementMetalId]:3,'tung-moc-chi-tuy':2});
-        // Cover the first bag expansion and first enhancement with a one-time stipend.
-        grantSpiritStones(hero.player,60);
         hud.onChapterProgress?.();
         say('Đã học khẩu quyết. Hãy theo chỉ dẫn nhập môn trong Nhật ký.');
       });
@@ -446,6 +465,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     const tutorial=guideTutorial();
     if(tutorial?.step==='awakening') return state.shownStone ? spiritStone.id : 'escort';
     if(tutorial?.step==='learn-qi') return 'instructor';
+    if(lessonSupplies[tutorial?.step]) return lessonSupplies[tutorial.step].guide;
     if(tutorial?.step==='first-practice' && !state.sealed) return quietSeat.id;
     const selected=workGuide(trackedWork);
     if(selected) return selected.id;
@@ -486,6 +506,8 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     if(id===current.step || id===current.tutorial?.step) {
       if(id==='awakening') return state.shownStone ? spiritStone : guides[0];
       if(id==='learn-qi') return guides.find(npc=>npc.id==='instructor');
+      if(id==='lesson-map') return guides.find(npc=>npc.id==='trainer');
+      if(lessonSupplies[id]) return guides.find(npc=>npc.id===lessonSupplies[id].guide);
       if(id==='sect-stability') return seal;
       if(current.atYard) return {x:690,y:909,radius:25};
       if(id==='first-practice') return quietSeat;

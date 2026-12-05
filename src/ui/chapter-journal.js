@@ -106,13 +106,13 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
         const state = current.tutorial?.step === current.step ? 'Hướng dẫn nhập môn' : 'Đang tiến hành';
         return [card(quest, state, currentRoute)];
       }
-      return filter === 'main' && !stage.done ? [card({title:stage.title, icon:stage.icon}, 'Chưa mở')] : [];
+      return [];
     });
     if (filter === 'all' && current.step === 'complete') {
       stageRows.push(card({...current, done:true, icon:'scroll'}, 'Đã xong'));
     }
 
-    const sideRows = filter === 'main' ? [] : (completed ? current.completedWork ?? [] : current.work).map(job => {
+    const sideRows = filter === 'main' ? [] : (completed ? current.completedWork ?? [] : current.work.filter(job => job.accepted)).map(job => {
       if (completed) return card({...job, done:true}, 'Đã xong');
       return card(job, job.accepted ? 'Đang tiến hành' : 'Có thể nhận', maps.has(job.map) ? job : undefined);
     });
@@ -124,7 +124,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
     const emptyMessage = completed && !stageRows.length && !sideRows.length ? 'Chưa hoàn thành nhiệm vụ nào.' :
       filter === 'main' && !stageRows.length ? 'Đã hoàn thành chính tuyến hiện tại. Xem lại trong mục Đã xong.' :
       (filter === 'side' || filter === 'all') && !sideRows.length
-        ? current.active ? 'Chưa có nhiệm vụ phụ mới ở tầng hiện tại.' : 'Nhiệm vụ phụ mở sau thử luyện nhập môn.'
+        ? current.active ? 'Bạn chưa nhận nhiệm vụ phụ nào.' : 'Nhiệm vụ phụ mở sau thử luyện nhập môn.'
         : '';
     empty.hidden = !emptyMessage;
     if (emptyMessage) setText(empty, emptyMessage);
@@ -159,7 +159,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
     const {step, title, targetMap} = current;
     currentRoute = maps.has(targetMap) && step !== 'complete' ? {id:step, map:targetMap, title} : undefined;
     setText(guide, current.tutorial?.step === current.step
-      ? 'Thức tỉnh Linh căn, học khẩu quyết rồi thử vận công tại Sơn Môn.'
+      ? 'Hoàn thành từng bài nhập môn tại Tông Môn để mở cách vận công.'
       : 'Theo dấu vụ ấn môn. Về chỗ tĩnh tu để luyện hóa linh khí và tăng tu vi.');
     tutorial.hidden = !current.tutorial || current.tutorial.step === step;
     if (!tutorial.hidden) setText(tutorial, `Hướng dẫn tu luyện · ${current.tutorial.title}`);

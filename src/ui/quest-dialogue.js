@@ -29,7 +29,13 @@ export function bindQuestDialogue(dialog, openDialog) {
   const confirm = field('confirm');
   let pending;
 
-  field('close').addEventListener('click', () => dialog.close());
+  const close = field('close');
+  close.addEventListener('click', () => {
+    if (!close.hidden) dialog.close();
+  });
+  dialog.addEventListener('cancel', event => {
+    if (close.hidden) event.preventDefault();
+  });
   dialog.addEventListener('close', () => {
     if (!dialog.open) pending = undefined;
   });
@@ -65,7 +71,9 @@ export function bindQuestDialogue(dialog, openDialog) {
     writeDetail(reward, data.reward);
     confirm.textContent = data.actionLabel ?? step.action;
     pending = data.onConfirm;
+    close.hidden = Boolean(data.required && pending);
     openDialog(dialog);
+    if (close.hidden) confirm.focus();
     return true;
   };
 }

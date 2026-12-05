@@ -1205,17 +1205,17 @@ function refreshSideQuestDetail() {
 
 function checkChapterArrival() {
   if (!chapterRoute?.walking || pendingMap || !liveHero) return;
-  const {id,map,point,title,end,onArrival} = chapterRoute;
+  const {id,map,point,title,end,onArrival,openNpc} = chapterRoute;
   if (liveHero.destination === end && end) return;
   const reachedEnd = !end || (liveHero.x === end.x && liveHero.y === end.y);
   const arrived = activeMap === map && liveHero.hp > 0 && !liveHero.destination && reachedEnd &&
     Math.hypot(liveHero.x - point.x, liveHero.y - point.y) < point.radius;
   if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
-  if ((point.npcId || onArrival) && (document.hidden || isDialogOpen())) return;
+  if ((onArrival || (point.npcId && openNpc)) && (document.hidden || isDialogOpen())) return;
   clearChapterRoute(`Đã đến · ${title}`);
   if (id === 'lesson-map-yard') onTrainingAction(id);
   if (onArrival) onArrival();
-  else if (point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-smith-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
+  else if (openNpc && point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-smith-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
 }
 
 function hasChapterObjective(id, map) {
@@ -1225,7 +1225,7 @@ function hasChapterObjective(id, map) {
     current.work.some(job => job.id === id && job.map === map);
 }
 
-async function goToChapterObjective({id,map,title,followMap = false}) {
+async function goToChapterObjective({id,map,title,followMap = false,openNpc = true}) {
   if (!liveHero || pendingMap || !maps.has(map)) return 'Đang tải bản đồ. Hãy thử lại sau.';
   if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
   if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
@@ -1256,7 +1256,7 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
     return true;
   }
   clearSkillAim();
-  const route = {id,map,title,fromJournal:featureDialog.open,
+  const route = {id,map,title,openNpc,fromJournal:featureDialog.open,
     loadingMap:activeMap !== map || !chapterDestinationFor(game) || !loadError.hidden};
   chapterRoute = route;
   game?.cancelRun?.();
@@ -1446,6 +1446,7 @@ async function showMap(id, route) {
     if (token === request) {
       pendingMap = undefined;
       view.removeAttribute('aria-busy');
+      if (activeMap === id && loadError.hidden) beginRequiredIntroduction();
     }
   }
 }
@@ -1465,6 +1466,22 @@ async function showMapFromHash() {
     return;
   }
   if (await showMap(id) && fromServer) rememberMapInUrl(id, true);
+}
+
+function beginRequiredIntroduction() {
+  if (playBlocked || activeMap !== defaultMap || !liveHero || liveHero.hp <= 0 || isDialogOpen() ||
+      player.tier !== mortalTier || player.spiritRoots.awakened || player.journeys[defaultMap]?.guided) return;
+  const {step:id,targetMap:map,title,objective} = chapterOneView(player);
+  hud.openQuestDialogue({
+    kind:'offer', required:true, speaker:'Nhập môn', title, objective,
+    text:'Đệ tử dẫn đường sẽ chỉ cho bạn cách thức tỉnh Linh Căn. Biết mình có hệ Linh Căn nào là bước đầu để học Pháp quyết vận công.',
+    actionLabel:'Bắt đầu nhiệm vụ',
+    onConfirm() {
+      player.journeys[defaultMap].guided = true;
+      hud.onChapterProgress();
+      routeFromQuestTracker(mainQuestButton,{id,map,title,openNpc:false});
+    }
+  });
 }
 
 function saveGuestJourney() {

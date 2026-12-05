@@ -15,6 +15,19 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
   let choices = [];
   let equipped, selected, pending, view = 0, loading;
 
+  function fitTitles() {
+    for (const title of panel.querySelectorAll('.achievement-frame b')) {
+      const available = title.parentElement.clientWidth * .46 - 4;
+      const width = title.offsetWidth;
+      if (available > 0 && width > 0) title.style.setProperty('--title-scale', Math.min(1, available / width));
+    }
+  }
+
+  const titleObserver = new ResizeObserver(fitTitles);
+  titleObserver.observe(list);
+  titleObserver.observe(frame);
+  void document.fonts.ready.then(fitTitles);
+
   function refresh() {
     for (const {item, button, worn} of choices) {
       button.setAttribute('aria-pressed', String(item.id === selected?.id));
@@ -27,6 +40,7 @@ export function bindAchievementPanel(panel, {loadAchievements, equipAchievement}
     rarity.textContent = rarityNames[selected?.rarity] ?? '';
     equip.disabled = !selected || loading || Boolean(pending);
     equip.textContent = pending ? 'Đang lưu…' : selected && selected.id === equipped?.id ? 'Bỏ trưng bày' : 'Trưng bày';
+    fitTitles();
   }
 
   function buildChoices(items) {

@@ -3,6 +3,8 @@ const colors = {
   mythic:'#ffe38b', limited:'#a4caff'
 };
 const frames = new Map();
+const titleArea = .46;
+const titleFontSize = 6.5;
 
 function frameFor(rarity) {
   if (!Object.hasOwn(colors, rarity)) return;
@@ -17,7 +19,7 @@ function frameFor(rarity) {
 export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {
   const {achievement, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
-  const overhead = skin && skin !== 'default' ? 55 : 49;
+  const overhead = (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y - overhead));
   ctx.textAlign = 'center';
@@ -43,13 +45,17 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   if (achievement) {
     const image = frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
-      ctx.font = '700 6.5px Lora, serif';
-      const width = Math.max(73, Math.min(108, ctx.measureText(achievement.name).width / .62));
+      ctx.font = `700 ${titleFontSize}px Lora, serif`;
+      const text = ctx.measureText(achievement.name);
+      const inkWidth = 2 * Math.max(text.actualBoundingBoxLeft, text.actualBoundingBoxRight, text.width / 2);
+      const width = Math.max(82, Math.min(118, (inkWidth + 2) / titleArea));
       const height = width / 4;
       const top = -14 - height;
       ctx.drawImage(image, -width / 2, top, width, height);
+      const scale = Math.min(1, (width * titleArea - 2) / inkWidth);
+      ctx.font = `700 ${titleFontSize * scale}px Lora, serif`;
       ctx.fillStyle = '#fff2cd';
-      ctx.fillText(achievement.name, 0, top + height * .60, width * .62);
+      ctx.fillText(achievement.name, 0, top + height * .60, width * titleArea - 2);
       if (!reducedEffects) {
         const pulse = Math.max(0, Math.sin(now * 2.5)) ** 3;
         ctx.globalAlpha *= pulse;

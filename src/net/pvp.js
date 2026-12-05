@@ -169,9 +169,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         drawNameplate(ctx, {...other, skin:other.player.skin}, x, y, {showHealth, reducedEffects, now});
       }
       const [x, y] = project(hero.x, hero.y, hero.jumpHeight);
-      const {name, tier, skin} = hero.player;
-      drawNameplate(ctx, {name, realm:tier.label, skin, achievement:presence.me()?.achievement}, x, y,
-        {local:true, reducedEffects, now});
+      const {name, tier, skin, stats} = hero.player;
+      drawNameplate(ctx, {name, realm:tier.label, skin, achievement:presence.me()?.achievement,
+        hp:hero.hp, maxHp:stats.maxHp}, x, y, {local:true, showHealth:true, reducedEffects, now});
     }};
   }
 

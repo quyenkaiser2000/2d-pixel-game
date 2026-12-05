@@ -486,7 +486,8 @@ def chapter_route_retries_map_downloads(browser, url):
         page.add_init_script(f'({OBSERVE_CANVAS})()')
         page.add_init_script("""(() => {
           localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
-          localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({journeys:{'tong-mon':{sealed:true},
+          localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'luyen-khi-1',
+            cultivation:{initiation:{learned:true, practiced:true, element:'kim'}}, journeys:{'tong-mon':{sealed:true},
             'chuong-1':{flags:['drill'], essence:9, work:[]}}}));
         })()""")
         requests = []

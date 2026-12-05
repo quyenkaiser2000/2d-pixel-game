@@ -11,6 +11,7 @@ import {slideAlongBridge} from './bridges.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
   drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
+import {retreatEntrance} from '../cultivation-retreat.js';
 import {createSceneryCollision,gateFootings} from './scenery-collision.js';
 import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
   islandStructures,islandWaterAt,sealPlaza,swordPlaza,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
@@ -228,7 +229,7 @@ export function createMap(ctx,atlases) {
   const runes=createTrainingTargets(runeLocations);
   const sparring=createTrainingTargets([[ring.x-59,ring.y-12],[ring.x+59,ring.y-12],[ring.x,ring.y+37]]);
   for(const rune of runes) rune.type='rune';
-  objects.push(...training,...runes,...sparring,spiritStone,quietSeat);
+  objects.push(...training,...runes,...sparring,spiritStone,quietSeat,retreatEntrance);
   objects.sort((a,b)=>a.y-b.y);
   const guideObjects=objects.filter(({type})=>['guide','spirit-stone','quiet-seat'].includes(type));
   const walls=sites.filter(site=>site.style!=='citadel' && !site.compound && (site.type==='hall' || site.type==='tower'));

@@ -258,7 +258,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const body = await readJson(req);
         if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
             Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
-        const {revision, status} = await store.save(digest, body.revision, body.progress, tab);
+        // Máy chủ đã đưa người này về Tông Môn mà trình duyệt chưa kịp chuyển: không để bản lưu cũ ghi đè vị trí.
+        const respawn = accountApi.pendingRespawn?.(account.id);
+        const progress = respawn && body.progress.location ? {...body.progress, location:{...respawn}} : body.progress;
+        const {revision, status} = await store.save(digest, body.revision, progress, tab);
         playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision});
@@ -281,6 +284,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.close = store.close;
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
+  accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
   // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
   accountApi.play = (hash,tab,action,confirmedAt) => store.play(hash,tab,action,confirmedAt);
   accountApi.identify = async req => {

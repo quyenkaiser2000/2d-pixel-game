@@ -422,3 +422,37 @@ test('Hồi sinh do máy chủ truyền tống về Tông Môn, kể cả khi tr
   victim.send({t:'s', m:'sa-mac', x:600, y:500, d:1, st:0});
   await watcher.next(m => m.t === 'w' && m.p.length === 1);
 });
+
+test('Hồi sinh ghi vị trí Tông Môn xuống kho và chặn bản lưu cũ ghi đè khi trình duyệt chưa chuyển', async t => {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const saved = [];
+  const server = createServer();
+  const presence = attachPresence(server, async () => ({accountId:7, username:'nan_nhan', name:'Nạn Nhân'}), {
+    readHealth:async () => null,
+    saveHealth:async () => {},
+    saveLocation:async (accountId, location) => { saved.push([accountId, {...location}]); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const victim = await open(server.address().port);
+  t.after(() => victim.ws.close());
+  victim.send({t:'s', m:'rung-tuyet', x:560, y:500, d:1, st:0});
+  await victim.next(m => m.t === 'w');
+  assert.equal(presence.pendingRespawn(7), undefined);
+  victim.send({t:'hurt', dmg:1000000});
+  await victim.next(m => m.t === 'w' && m.me?.ko === 1);
+
+  offset = 3200;
+  await victim.next(m => m.t === 'respawn');
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.deepEqual(saved, [[7, {map:'tong-mon', x:1700, y:1095}]]);
+  // Chưa xác nhận về Tông Môn: bản lưu từ trình duyệt cũ phải bị ghi đè vị trí.
+  assert.deepEqual(presence.pendingRespawn(7), {map:'tong-mon', x:1700, y:1095});
+  assert.equal(presence.pendingRespawn(8), undefined);
+  victim.send({t:'map', m:'tong-mon'});
+  victim.send({t:'s', m:'tong-mon', x:1700, y:1095, d:1, st:0});
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.equal(presence.pendingRespawn(7), undefined);
+});

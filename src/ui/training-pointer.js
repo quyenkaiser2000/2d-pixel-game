@@ -4,13 +4,25 @@ export function visibleTrainingControl(selector, scope = document) {
 }
 
 export function createTrainingPointer(getTarget, allowInteraction) {
+  const overlay = document.createElement('div');
+  overlay.className = 'training-overlay';
+  overlay.hidden = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  if (overlay.showPopover) overlay.setAttribute('popover', 'manual');
+
+  const spotlight = document.createElement('div');
+  spotlight.className = 'training-spotlight';
   const pointer = document.createElement('span');
   pointer.className = 'training-pointer';
-  pointer.setAttribute('aria-hidden', 'true');
   pointer.textContent = '➤';
-  pointer.hidden = true;
-  document.body.append(pointer);
+  overlay.append(spotlight, pointer);
+  document.body.append(overlay);
   let target;
+
+  function hideOverlay() {
+    if (overlay.hidePopover && overlay.matches(':popover-open')) overlay.hidePopover();
+    overlay.hidden = true;
+  }
 
   function update() {
     const next = getTarget();
@@ -19,15 +31,28 @@ export function createTrainingPointer(getTarget, allowInteraction) {
       target = next;
       target?.classList.add('training-highlight');
       if (target?.closest('dialog')) target.scrollIntoView({block:'nearest', inline:'nearest'});
-      (target?.closest('dialog') ?? document.body).append(pointer);
+      const container = target?.closest('dialog') ?? document.body;
+      if (overlay.parentElement !== container) {
+        hideOverlay();
+        container.append(overlay);
+      }
     }
     const bounds = target?.getBoundingClientRect();
-    pointer.hidden = !bounds || bounds.bottom <= 0 || bounds.top >= innerHeight;
-    if (pointer.hidden) return;
+    if (!bounds || bounds.bottom <= 0 || bounds.top >= innerHeight || bounds.right <= 0 || bounds.left >= innerWidth) {
+      hideOverlay();
+      return;
+    }
+    const padding = 5;
+    spotlight.style.inset = [
+      Math.max(0, bounds.top - padding), Math.max(0, innerWidth - bounds.right - padding),
+      Math.max(0, innerHeight - bounds.bottom - padding), Math.max(0, bounds.left - padding)
+    ].map(value => `${value}px`).join(' ');
     const left = bounds.left > 53;
     pointer.classList.toggle('points-left', !left);
     pointer.style.left = `${left ? bounds.left - 48 : Math.min(innerWidth - 32, bounds.right + 10)}px`;
     pointer.style.top = `${Math.max(4, bounds.top + bounds.height / 2 - 17)}px`;
+    overlay.hidden = false;
+    if (overlay.showPopover && !overlay.matches(':popover-open')) overlay.showPopover();
   }
 
   function block(event) {

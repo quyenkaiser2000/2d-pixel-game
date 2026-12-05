@@ -1,12 +1,11 @@
 const species = {
-  'han-nha-thu': {name:'Hàn Nha Thử', maxHp:22, attack:5, defense:1, speed:68, reach:22, windup:.42, recovery:.64},
-  'tuyet-dinh-trung': {name:'Tuyết Đinh Trùng', maxHp:26, attack:4, defense:3, speed:56, reach:20, windup:.48, recovery:.68},
-  'suong-bi-tru': {name:'Sương Bì Trư', maxHp:34, attack:7, defense:4, speed:60, reach:26, windup:.62, recovery:.84}
+  'han-nha-thu': {name:'Hàn Nha Thử', maxHp:22, attack:5, defense:1, speed:68, reach:22, windup:.42, recovery:.64, defeatDuration:.44},
+  'tuyet-dinh-trung': {name:'Tuyết Đinh Trùng', maxHp:26, attack:4, defense:3, speed:56, reach:20, windup:.48, recovery:.68, defeatDuration:.55},
+  'suong-bi-tru': {name:'Sương Bì Trư', maxHp:34, attack:7, defense:4, speed:60, reach:26, windup:.62, recovery:.84, defeatDuration:.64}
 };
 const noticeRange = 68;
 const leashRange = 114;
 const strikeDuration = .16;
-const fadeDuration = .36;
 const respawnDelay = 18;
 const respawnGrace = .88;
 const staggerDuration = .19;
@@ -27,7 +26,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
       const spawnId = String(index + 1);
       return {
         ...stats, campId, id:`${campId}:${spawnId}`, spawnId, camp, home:{x, y}, x, y, hp:stats.maxHp,
-        faceX:index === 1 ? -1 : 1, state:'idle', age:0, hurt:0, moving:false, gait:0,
+        faceX:index === 1 ? -1 : 1, state:'idle', age:0, hurt:0, moving:false, gait:0, strikeDuration,
         cooldown:0, detourSide:index === 1 ? -1 : 1
       };
     });
@@ -116,7 +115,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
     mob.age += dt;
     mob.moving = false;
     if (mob.state === 'down') {
-      if (mob.age >= fadeDuration) setState(mob, 'respawn');
+      if (mob.age >= mob.defeatDuration) setState(mob, 'respawn');
       return;
     }
     if (mob.state === 'respawn') {
@@ -141,6 +140,9 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
         break;
       case 'windup':
         if (mob.age < mob.windup) break;
+        faceToward(mob,hero.x);
+        mob.attackX=(hero.x-mob.x)/(gap || 1);
+        mob.attackY=(hero.y-mob.y)/(gap || 1);
         setState(mob, 'strike');
         if (gap <= mob.reach + 3 && clearPath(mob.x, mob.y, hero.x, hero.y)) damageHero?.(mob.attack, mob);
         break;

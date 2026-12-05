@@ -30,10 +30,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const {hero}=character;
   const effects=createSnowEffects(ctx,world,hero,reducedEffects);
   let lockedCamp, defeatedByCamp;
-  const sprites=createSnowAtlases(ctx,atlases);
   const project=(x,y,z=0,groundX=x,groundY=y)=>[
     renderPixel(x),renderPixel(y-world.surfaceHeightAt(groundX,groundY)-z)
   ];
+  const sprites={...createSnowAtlases(ctx,atlases),campAtlases:atlases};
   const drawShadow=()=>{
     ctx.save();
     ctx.scale(swordsmanScale,swordsmanScale);

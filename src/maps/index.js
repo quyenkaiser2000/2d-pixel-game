@@ -54,12 +54,15 @@ export const maps = new Map([
   }],
   ['rung-tuyet', {
     name: 'Rừng Tuyết',
-    load: () => import('./snow-session.js?v=chapter-camps'),
+    load: () => import('./snow-session.js?v=camp-sprites'),
     assets: {
       wolf: new URL('../../assets/npcs/tuyet-lang/tuyet-lang.png', import.meta.url).href,
       wolfWalk: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-di-bo.png', import.meta.url).href,
       wolfMotion: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-chuyen-dong.png', import.meta.url).href,
-      wolfTween: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-khung-trung-gian.png', import.meta.url).href
+      wolfTween: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-khung-trung-gian.png', import.meta.url).href,
+      campRat: new URL('../../assets/npcs/snow-camps/han-nha-thu.png', import.meta.url).href,
+      campBeetle: new URL('../../assets/npcs/snow-camps/tuyet-dinh-trung.png', import.meta.url).href,
+      campBoar: new URL('../../assets/npcs/snow-camps/suong-bi-tru.png', import.meta.url).href
     }
   }],
   ['khe-truc', {

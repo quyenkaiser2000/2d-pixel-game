@@ -14,7 +14,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
   const {wolf,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
-  const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween}=sprites;
+  const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween,campAtlases}=sprites;
 
   function drawSwordTelegraph() {
     if (fight.index<0) return;
@@ -415,7 +415,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     for (const mob of camps?.mobs ?? []) {
       if (mob.state==='respawn' || mob.x<cx-40 || mob.x>cx+width+40 || mob.y<cy-15 || mob.y>cy+height+40) continue;
       activeLayers.push({y:mob.y,draw:()=>drawSnowCampCreature(ctx,mob,project,time,{
-        showLabel:mob===nearest, targeted:mob===selected
+        atlases:campAtlases, reduced:reducedEffects.matches, showLabel:mob===nearest, targeted:mob===selected
       })});
     }
     for (const wave of windWaves) {

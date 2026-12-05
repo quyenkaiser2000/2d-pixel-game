@@ -103,7 +103,7 @@ export function attachPresence(server, identify, persistence) {
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
-      players.set(ws, {id, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
+      players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, map:null, state:null, stateAt:0, budget:40,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
@@ -820,11 +820,18 @@ export function attachPresence(server, identify, persistence) {
         // Hồi sinh ở Tông Môn do máy chủ quyết định: rời map đang đứng ngay lúc này, người khác thấy biến mất,
         // không phụ thuộc trình duyệt của người đó có đang chạy game hay không.
         health.respawnTo = {...respawnPoint};
+        let accountId;
         for (const [socket, connection] of players) {
           if (connection.health!==health) continue;
+          accountId ??= connection.accountId;
           connection.safeUntil=now+protectMs;
           moveToRespawn(connection, now);
           sendRespawn(socket, connection, now);
+        }
+        // Ghi vị trí mới xuống kho: tải lại game (hoặc tab bị khuất) không đưa họ về nơi vừa gục.
+        if (accountId!=null && persistence?.saveLocation) {
+          void Promise.resolve().then(()=>persistence.saveLocation(accountId,respawnPoint))
+            .catch(error=>console.error('Không lưu được vị trí hồi sinh',error));
         }
         void healthStore.flush(health);
       } else if (health.meditator) {
@@ -897,5 +904,11 @@ export function attachPresence(server, identify, persistence) {
     }
     return closing;
   }
-  return {updateStats, updateCharacter, announceForge, revokePlay, close};
+  // Người có lệnh truyền tống về Tông Môn mà trình duyệt chưa xác nhận: bản lưu tiến độ không được ghi đè vị trí.
+  function pendingRespawn(accountId) {
+    for (const player of players.values()) {
+      if (player.accountId!=null && String(player.accountId)===String(accountId) && player.health.respawnTo) return {...player.health.respawnTo};
+    }
+  }
+  return {updateStats, updateCharacter, announceForge, revokePlay, pendingRespawn, close};
 }

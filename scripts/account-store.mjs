@@ -205,6 +205,7 @@ export async function openAccountStore(file, legacyFile) {
     const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
     const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance) VALUES (?, ?, ?)');
     const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
+    const putLocation = db.prepare('UPDATE characters SET map = ?, x = ?, y = ? WHERE account_id = ?');
     const healthFor = db.prepare(`SELECT hp, dead_until AS deadUntil, hurt_at AS hurtAt, last_combat_at AS lastCombatAt
       FROM character_health WHERE account_id = ?`);
     const putHealth = db.prepare(`INSERT INTO character_health (account_id, hp, dead_until, hurt_at, last_combat_at)
@@ -341,6 +342,9 @@ export async function openAccountStore(file, legacyFile) {
       readHealth(accountId) {
         const health = healthFor.get(accountId);
         return health ? {...health} : null;
+      },
+      saveLocation(accountId, {map, x, y}) {
+        putLocation.run(map, x, y, accountId);
       },
       saveHealth(accountId, {hp, deadUntil, hurtAt, lastCombatAt}) {
         putHealth.run(accountId, hp, deadUntil, hurtAt, lastCombatAt);

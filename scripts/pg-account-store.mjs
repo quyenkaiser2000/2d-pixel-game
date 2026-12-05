@@ -142,6 +142,11 @@ export function openPostgresAccountStore(db) {
       return health ? {hp:Number(health.hp), deadUntil:Number(health.dead_until),
         hurtAt:Number(health.hurt_at), lastCombatAt:Number(health.last_combat_at)} : null;
     },
+    // Máy chủ đưa người gục về Tông Môn: ghi luôn vị trí để tải lại game không đưa họ về chỗ cũ.
+    async saveLocation(accountId, {map, x, y}) {
+      await db.query('update game.characters set map = $2, x = $3, y = $4, updated_at = now() where account_id = $1',
+        [accountId, map, x, y]);
+    },
     async saveHealth(accountId, {hp, deadUntil, hurtAt, lastCombatAt}) {
       await db.query(`insert into game.character_health (account_id, hp, dead_until, hurt_at, last_combat_at)
         values ($1,$2,$3,$4,$5) on conflict (account_id) do update set

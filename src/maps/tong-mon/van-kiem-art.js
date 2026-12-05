@@ -182,7 +182,7 @@ function emblem(ctx) {
   }
 }
 
-function lily(ctx,x,y,r,flower,random) {
+export function drawPondLily(ctx,x,y,r,flower,random) {
   ellipse(ctx,'#173c3a',x+1,y+1.6,r,r*.55);
   ellipse(ctx,'#2f7a57',x,y,r,r*.55);
   ellipse(ctx,'#4ea06b',x-r*.18,y-r*.12,r*.66,r*.34);
@@ -207,7 +207,7 @@ function pondPlants(ctx) {
     const cluster=1+Math.floor(random()*3);
     for(let c=0;c<cluster;c++) {
       const lx=x+(random()-.5)*16, ly=y+(random()-.5)*6;
-      if(swordPondAt(lx,ly,-6)) lily(ctx,lx,ly,4+random()*3.4,c===0&&random()<.5,random);
+      if(swordPondAt(lx,ly,-6)) drawPondLily(ctx,lx,ly,4+random()*3.4,c===0&&random()<.5,random);
     }
   }
   for(const [x,y,s] of [[PL.x+18,PL.y+20,1],[PR-18,PL.y+20,-1],[PL.x+18,PB-20,1],[PR-18,PB-20,-1]]) {

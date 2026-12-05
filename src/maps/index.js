@@ -1,3 +1,5 @@
+import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
+
 export const defaultMap = 'tong-mon';
 
 export const maps = new Map([
@@ -19,6 +21,14 @@ export const maps = new Map([
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href
     }
+  }],
+  [retreatMapId,{
+    name:retreatName,
+    highRes:true,
+    canEnter:canEnterRetreat,
+    lockedMessage:retreatRequirement,
+    load:()=>import('./tieu-vu/session.js'),
+    assets:{}
   }],
   ['lien-vu',{
     name:'Liên Vụ Đàm',

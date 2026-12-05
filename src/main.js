@@ -23,6 +23,7 @@ import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
+import { retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { chapterOneView, recordInitiationLesson } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
@@ -596,7 +597,7 @@ function queueMainRoute(chapter) {
   lastMainRouteKey=`${chapter.step}:${extra}`;
   if (!previous || previous===lastMainRouteKey || !state?.guided) return;
   const sameSeat = previous.startsWith('first-practice:') && chapter.step==='cultivate-tier';
-  nextMainRoute = chapter.page || chapter.step==='complete' || sameSeat ? undefined :
+  nextMainRoute = chapter.page || chapter.step==='complete' || sameSeat || activeMap===retreatMapId ? undefined :
     {id:chapter.step,map:chapter.targetMap,title:chapter.title};
 }
 
@@ -654,7 +655,7 @@ let slowFrames = 0;
 function setResolution(id) {
   const {clientWidth, clientHeight} = view;
   if (!clientWidth || !clientHeight) return;
-  const aspect = portrait.matches ? viewWidth / viewHeight : clientWidth / clientHeight;
+  const aspect = portrait.matches && id !== retreatMapId ? viewWidth / viewHeight : clientWidth / clientHeight;
   // Keep the logical view within the width of Võ Quán Khê Trúc, the smallest map.
   const worldWidth = Math.min(1280, viewHeight * aspect);
   let scale = renderScale;
@@ -706,7 +707,11 @@ const input = createInput(hud, {
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },
-  meditate: () => { if (!pendingMap) game?.toggleMeditation(); },
+  meditate: () => {
+    if (pendingMap) return;
+    if (activeMap === retreatMapId) void enterRetreatWater(() => game?.toggleMeditation());
+    else game?.toggleMeditation();
+  },
   target: () => { if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
   cancelMovement: () => {
@@ -749,12 +754,44 @@ hud.onAwakeningResult = showAwakening;
 hud.openCultivation = () => {
   if (!atCultivationSeat() || isDialogOpen()) return false;
   game.cancelRun?.();
+  setText(quietSeatDialog.querySelector('[data-practice-location]'),
+    activeMap === retreatMapId ? maps.get(retreatMapId).name : 'Đài Minh Tâm');
   seat.open();
   return true;
 };
 
+async function enterRetreatWater(onArrival) {
+  if (activeMap !== retreatMapId || !game || pendingMap || !liveHero || liveHero.hp <= 0 || isDialogOpen()) return;
+  if (atCultivationSeat()) {
+    if (chapterRoute?.onArrival) {
+      game.cancelRun();
+      clearChapterRoute();
+    }
+    return onArrival();
+  }
+  const position = game.world.waterDestination(liveHero.x, liveHero.y);
+  const point = {...position, radius:3};
+  const route = {map:retreatMapId, title:maps.get(retreatMapId).name, point, onArrival};
+  chapterRoute = route;
+  input.clear();
+  const found = await game.goTo(point.x, point.y).catch(error => {
+    console.error(error);
+    return false;
+  });
+  if (chapterRoute !== route) return;
+  if (!found) return clearChapterRoute();
+  Object.assign(route, {walking:true, end:liveHero.destination});
+  checkChapterArrival();
+}
+
+hud.openRetreatPractice = () => enterRetreatWater(hud.openCultivation);
+
 const cultivationDestination = {id:'cultivation-seat',map:'tong-mon',title:'Chỗ tĩnh tu ở Đài Minh Tâm'};
 document.querySelector('#open-cultivation-seat').addEventListener('click', async () => {
+  if (activeMap === retreatMapId) {
+    featureDialog.close();
+    return hud.openRetreatPractice();
+  }
   if (atCultivationSeat()) {
     featureDialog.close();
     hud.openCultivation();
@@ -770,7 +807,8 @@ document.querySelector('#open-cultivation-seat').addEventListener('click', async
 meditateButton.addEventListener('click', () => {
   if (pendingMap || !game) return;
   featureDialog.close();
-  game.toggleMeditation();
+  if (activeMap === retreatMapId) void enterRetreatWater(() => game?.toggleMeditation());
+  else game.toggleMeditation();
 });
 
 const advanceMessages = {
@@ -1027,10 +1065,11 @@ hud.interactButton.addEventListener('click', () => {
   hud.interactButton.blur();
 });
 
-function rememberMapInUrl(id) {
+function rememberMapInUrl(id, replace = false) {
   if (location.hash === '#' + id) return;
   try {
-    history.pushState(null, '', '#' + id);
+    if (replace) history.replaceState(null, '', '#' + id);
+    else history.pushState(null, '', '#' + id);
   } catch (error) {
     // An embedded preview can restrict history updates while the game is still playable.
     if (error.name !== 'SecurityError') throw error;
@@ -1075,11 +1114,12 @@ const chapterDestinationFor = scene => scene?.world.chapterDestination ?? scene?
 const trackedChapterWorkFor = scene => scene?.world.trackedChapterWork?.() ?? scene?.trackedChapterWork?.();
 
 function refreshQuestTracker() {
-  const chapter = chapterDestinationFor(game) ? chapterOneView(player) : undefined;
+  const chapter = chapterDestinationFor(game) || activeMap === retreatMapId ? chapterOneView(player) : undefined;
   queueMainRoute(chapter);
   showTrainingPrompt(chapter);
   mainQuestButton.disabled = !chapter || chapter.step === 'complete';
   setText(mainQuestTitle, chapter?.title ?? '');
+  if (activeMap === retreatMapId) setText(hud.journeyObjective, chapter?.objective ?? '');
   const tutorial = chapter && chapter.step === chapter.tutorial?.step;
   mainQuestProgress.hidden = !tutorial;
   if (tutorial) setText(mainQuestProgress, 'Nhập môn');
@@ -1109,15 +1149,16 @@ function refreshSideQuestDetail() {
 
 function checkChapterArrival() {
   if (!chapterRoute?.walking || pendingMap || !liveHero) return;
-  const {id,map,point,title,end} = chapterRoute;
+  const {id,map,point,title,end,onArrival} = chapterRoute;
   if (liveHero.destination === end && end) return;
   const reachedEnd = !end || (liveHero.x === end.x && liveHero.y === end.y);
   const arrived = activeMap === map && liveHero.hp > 0 && !liveHero.destination && reachedEnd &&
     Math.hypot(liveHero.x - point.x, liveHero.y - point.y) < point.radius;
   if (!arrived) return clearChapterRoute('Đã dừng dẫn đường.');
-  if (point.npcId && (document.hidden || isDialogOpen())) return;
+  if ((point.npcId || onArrival) && (document.hidden || isDialogOpen())) return;
   clearChapterRoute(`Đã đến · ${title}`);
-  if (point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-craft-supplies','lesson-enhance-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
+  if (onArrival) onArrival();
+  else if (point.npcId && hasChapterObjective(id, map) && !['lesson-receive-sword','lesson-craft-supplies','lesson-enhance-supplies'].includes(id)) game.world.openChapterDialogue?.(id);
 }
 
 function hasChapterObjective(id, map) {
@@ -1132,6 +1173,10 @@ async function goToChapterObjective({id,map,title}) {
   if (!hasChapterObjective(id, map)) return 'Nhiệm vụ này hiện chưa thể dẫn đường.';
   if (liveHero.hp <= 0) return 'Hồi sinh để tiếp tục dẫn đường.';
   const current=chapterOneView(player);
+  if (activeMap === retreatMapId && id === 'cultivate-tier' && current.step === id) {
+    if (featureDialog.open) featureDialog.close();
+    return hud.openRetreatPractice();
+  }
   if (current.step===id && current.page) {
     if (current.page==='map') {
       if (featureDialog.open) featureDialog.close();
@@ -1192,8 +1237,19 @@ for (const [id, info] of maps) {
   switcher.append(button);
 }
 
+hud.travelToMap = async id => {
+  if (!game || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return;
+  if (await showMap(id)) rememberMapInUrl(id);
+};
+
 async function showMap(id, route) {
-  if (!player) return;
+  const map = maps.get(id);
+  if (!player || !map) return;
+  if (map.canEnter && !map.canEnter(player)) {
+    showStatus(map.lockedMessage);
+    setChapterRouteNotice(map.lockedMessage);
+    return false;
+  }
   if (id === pendingMap) return;
   if (id === activeMap && game && !pendingMap && loadError.hidden && (!route || chapterDestinationFor(game))) return true;
   if (!onlineAccount && !pendingMap) saveGuestJourney();
@@ -1209,7 +1265,6 @@ async function showMap(id, route) {
   if (featureDialog.open) featureDialog.close();
   if (questDialogue.open) questDialogue.close();
   const token = ++request;
-  const map = maps.get(id);
   const loadModule = () => map.load().catch(error => {
     if (token !== request) throw error;
     return map.load();
@@ -1253,6 +1308,9 @@ async function showMap(id, route) {
     try {
       showTarget(null);
       if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
+      else if (id === defaultMap && activeMap === retreatMapId) {
+        nextGame.restorePosition(retreatEntrance.x, retreatEntrance.y + 22);
+      }
       nextGame.setPracticePath?.(nextPath);
       nextGame.start();
       phase = 'Vẽ bản đồ nhỏ';
@@ -1268,6 +1326,10 @@ async function showMap(id, route) {
     if (practicePath !== nextPath) {
       showPracticePath(nextPath);
       if (liveHero) showSkillHotbar(liveHero);
+    }
+    if (activeMap === retreatMapId && id !== retreatMapId) {
+      lastMainRouteKey = undefined;
+      nextMainRoute = undefined;
     }
     activeMap = id;
     refreshQuestTracker();
@@ -1310,9 +1372,19 @@ async function showMap(id, route) {
   }
 }
 
-function showMapFromHash() {
-  const id = location.hash.slice(1);
-  showMap(maps.has(id) ? id : initialPosition?.map ?? defaultMap);
+async function showMapFromHash() {
+  if (!player) return;
+  const hash = location.hash.slice(1);
+  const id = maps.has(hash) ? hash : initialPosition?.map ?? defaultMap;
+  const map = maps.get(id);
+  if (map.canEnter && !map.canEnter(player)) {
+    if (!activeMap && !await showMap(defaultMap)) return;
+    rememberMapInUrl(activeMap, true);
+    showStatus(map.lockedMessage);
+    setChapterRouteNotice(map.lockedMessage);
+    return;
+  }
+  await showMap(id);
 }
 
 function saveGuestJourney() {
@@ -1412,6 +1484,9 @@ document.addEventListener('visibilitychange', () => {
   } else {
     tick(lastAnimationFrame);
   }
+});
+window.addEventListener('pagehide', () => {
+  if (activeMap === retreatMapId) saveGuestJourney();
 });
 window.addEventListener('hashchange', showMapFromHash);
 window.addEventListener('popstate', showMapFromHash);

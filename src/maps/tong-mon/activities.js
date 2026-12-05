@@ -2,8 +2,10 @@ import { addCraftMaterials } from '../../characters/equipment-crafting.js';
 import { bagFreeSlots, enhancementMetalId } from '../../characters/equipment.js';
 import { grantSpiritStones } from '../../characters/currency.js';
 import { awakeningDuration } from './awakening-art.js';
-import {learnIntroCultivation, practiceCultivation, starterStones} from '../../characters/intro-cultivation.js';
-import {acceptChapterWork, canCultivateTier, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
+import {bindCultivationPractice} from '../../characters/cultivation-practice.js';
+import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
+import {acceptChapterWork, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
+import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {guides, herbs, quietSeat, spiritStone, zoneAt} from './layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
@@ -120,8 +122,7 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
   const inReach=npc=>Math.hypot(hero.x-npc.x,hero.y-npc.y)<interactionRadius;
   const atSeat=()=>inReach(quietSeat);
   const atStone=()=>inReach(spiritStone);
-  const canPractice=()=>atSeat() && hero.hp>0 && hero.player?.cultivation.initiation.learned && canCultivateTier(hero.player) &&
-    hero.meditating && (hud.canTrain?.() ?? true) && meditationReady();
+  const cultivation=bindCultivationPractice(hero,hud,atSeat,meditationReady);
   const guideTutorial=()=>currentChapter()?.tutorial;
   const teaching=()=>hero.player?.spiritRoots.awakened && !hero.player.cultivation.initiation.learned;
   restoreHits(training,trainingHits);
@@ -242,17 +243,9 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     story=state.sealed ? currentChapter() : undefined;
     if(practice && practice.tier!==hero.player.tier.id) practice=undefined;
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
-    if(canPractice()) {
-      const {player}=hero;
-      const {progress, initiation}=player.cultivation;
-      const first=!initiation.practiced;
-      if(practiceCultivation(player,dt)) {
-        if(first) hud.onChapterProgress?.();
-        else if(progress<1 && player.cultivation.progress===1) hud.onCultivationReady?.();
-      }
-    }
+    cultivation.update(dt);
     speechTime=Math.max(0,speechTime-dt);
-    const candidates=[...guides,spiritStone,quietSeat,ritualTablet,astrolabe];
+    const candidates=[...guides,spiritStone,quietSeat,ritualTablet,astrolabe,retreatEntrance];
     if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(state.warden && (!state.sealed || currentChapter()?.step==='sect-stability')) candidates.push(seal);
     nearby=undefined;
@@ -434,6 +427,10 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     const {id,name,kind}=nearby;
     if(id===spiritStone.id) interactStone();
     else if(id===quietSeat.id) hud.openCultivation?.();
+    else if(id===retreatEntrance.id) {
+      if(canEnterRetreat(hero.player)) hud.travelToMap?.(retreatMapId);
+      else say(retreatRequirement);
+    }
     else if(guideIdentity[id]) {
       interactGuide(nearby,chapterInteraction(story,id));
     } else if(kind!==undefined) {
@@ -543,6 +540,6 @@ export function createJourney(state,hero,hud,training,runes,meditationReady=()=>
     return Boolean(action ? interactChapter(npc,action,current) : interactGuide(npc,undefined,current));
   }
 
-  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,atSeat,canPractice,
+  return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,atSeat,canPractice:cultivation.canPractice,
     touchStone, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

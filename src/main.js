@@ -1,4 +1,4 @@
-import { advanceFromPractice, canPracticeAdvance, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { advanceFromPractice, canPracticeAdvance, qiAbsorptionRate, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockBodyAudio } from './effects/body-combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
@@ -79,22 +79,45 @@ const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
   openDialog(featureDialog);
   return true;
 });
+let practiceLesson;
+const guidedPracticeStep = () => ['first-practice','lesson-retreat-practice'].includes(activeTraining?.step) ? activeTraining.step : undefined;
+const learnedTrainingPractice = () => Boolean(practiceLesson && (
+  player.cultivation.progress >= 1 || (player.cultivation.progress - practiceLesson.start) * player.tier.cultivationQi >= qiAbsorptionRate - 1e-8
+));
 const seat = bindQuietSeat(quietSeatDialog, openDialog, {
   getHero:()=>liveHero,
   isCultivating:()=>game?.world.isCultivating?.(),
+  practiceGuide() {
+    if (!guidedPracticeStep()) return '';
+    if (!liveHero.meditating) return 'Bấm Vận công rồi quan sát tu vi tăng.';
+    if (learnedTrainingPractice()) return 'Đã hoàn thành lượt dẫn khí. Bấm Dừng vận công khi muốn kết thúc bài.';
+    return 'Cứ ngồi vận công và quan sát thanh tu vi tăng.';
+  },
   selectElement(element) {
     if (atCultivationSeat() && !liveHero.meditating && selectCultivationElement(player, element)) persistProgress();
   },
   toggle() {
-    if (atCultivationSeat() && player.cultivation.initiation.learned) {
-      if (game.toggleMeditation() && !liveHero.meditating) persistProgress();
+    if (!atCultivationSeat() || !player.cultivation.initiation.learned) return;
+    const step = guidedPracticeStep();
+    if (!game.toggleMeditation()) return;
+    if (liveHero.meditating) {
+      practiceLesson = step ? {step, start:player.cultivation.progress} : undefined;
+      return;
+    }
+    const completed = practiceLesson?.step === step && learnedTrainingPractice();
+    practiceLesson = undefined;
+    if (completed && onTrainingAction(step)) {
+      if (step === 'first-practice') quietSeatDialog.close();
+    } else {
+      persistProgress();
     }
   },
   boost() {
     if (game?.world.isCultivating?.() && !accounts.forging() && startCultivationStone(player)) persistProgress();
   },
   advance() {
-    if (game?.world.isCultivating?.() && advanceFromPractice(liveHero)) {
+    if (atCultivationSeat() && advanceFromPractice(liveHero)) {
+      game.stopMeditation();
       showStatus(`Đã tiến tầng · ${player.tier.label}`);
       hud.onChapterProgress();
       quietSeatDialog.close();
@@ -568,6 +591,7 @@ function atCombatTrainingYard() {
 
 const updateTrainingPointer = createTrainingPointer(selectTrainingTarget, event =>
   (!awakeningNotice.hidden && event.target.closest('[data-awakening-view]')) ||
+  (quietSeatDialog.open && guidedPracticeStep() && event.target.closest('[data-practice-element], [data-practice-stone]')) ||
   (activeTraining?.step === 'awakening' && event.target === view && event.button === 0 &&
     document.querySelector('#interact-label').textContent === 'Đá Thử Linh'));
 
@@ -580,6 +604,7 @@ function onTrainingAction(event, itemId) {
     recordInitiationLesson(player,'lesson-equip');
   }
   hud.onChapterProgress();
+  return true;
 }
 
 function showTrainingPrompt(chapter) {
@@ -622,14 +647,6 @@ function followMainRoute() {
 const hud = {
   receiveRewards: rewards.show,
   onTrainingAction,
-  onRetreatPractice() {
-    if (activeTraining?.step === 'lesson-retreat-practice') onTrainingAction('lesson-retreat-practice');
-  },
-  onFirstPractice() {
-    if (player.tier !== mortalTier) return;
-    game?.stopMeditation();
-    if (quietSeatDialog.open) quietSeatDialog.close();
-  },
   canTrain:()=>!document.hidden && !pendingMap && (quietSeatDialog.open || !isDialogOpen()),
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng tĩnh tu để tiến tầng' : 'Tu vi tầng này đã đầy');

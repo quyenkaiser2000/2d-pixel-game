@@ -3,7 +3,7 @@ import {awakeningDuration} from '../src/maps/tong-mon/awakening-art.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {cultivationTiers, mortalTier} from '../src/characters/cultivation-tiers.js';
-import {advanceFromPractice, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
+import {advanceFromPractice, practiceCultivation, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {applyEquipment, createPlayer} from '../src/characters/player.js';
 import {craftEquipment} from '../src/characters/equipment-crafting.js';
@@ -99,7 +99,10 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(player.cultivation.progress,0);
   goTo(quietSeat.id);
   journey.update(1);
-  assert.equal(player.cultivation.progress,.0001);
+  assert.equal(player.cultivation.progress,.1);
+  assert.equal(chapterOneView(player).step,'first-practice');
+  hero.meditating=false;
+  assert.equal(recordInitiationLesson(player,'first-practice'),true);
   assert.equal(chapterOneView(player).step,'lesson-smith-supplies');
   assert.equal(journey.chapterDestination('lesson-smith-supplies').npcId,'smith');
   goTo('smith');
@@ -117,11 +120,12 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(recordInitiationLesson(player,'lesson-wear-forged'),true);
   assert.ok(player.equipment.inventory.includes(item.id));
   goTo(quietSeat.id);
+  hero.meditating=true;
 
   assert.equal(startCultivationStone(player),true);
   assert.equal(startCultivationStone(player),false);
   journey.update(2);
-  assert.ok(Math.abs(player.cultivation.progress-.0005)<1e-12);
+  assert.ok(Math.abs(player.cultivation.progress-.5)<1e-12);
   const {player:restored}=restorePlayer(snapshotPlayer(player));
   assert.deepEqual(restored.cultivation,player.cultivation);
   assert.equal(restored.currency.linhThach,2);
@@ -144,7 +148,7 @@ test('Báo Hộ pháp mở tu luyện đúng tầng và nhiệm vụ kế tiếp
   goTo('warden');
   journey.interact();
   dialogue.onConfirm();
-  assert.equal(player.currency.linhThach,9);
+  assert.equal(player.currency.linhThach,2);
   assert.equal(player.cultivation.progress,0);
   assert.equal(chapterOneView(player).step,'lesson-retreat-entrance');
   assert.equal(canCultivateTier(player),true);
@@ -249,4 +253,28 @@ test('Mỗi tầng Luyện Khí kiểm tra bằng chứng riêng trước vận 
   assert.equal(player.cultivation.breakthroughCount,1);
   assert.equal(player.cultivation.breakthroughPills,0);
   assert.equal(canCultivateTier(player),false);
+});
+
+test('Luyện Khí tầng 1 cần hai viên Hạ phẩm trong đúng mười giây vận công', () => {
+  assert.deepEqual(cultivationTiers.slice(0,-1).map(tier=>tier.cultivationQi),
+    [200,400,800,2000,4000,8000,20000,40000,80000,160000,200000]);
+  const {player,hero}=sectFixture(1,{flags:['drill','lesson-retreat-entrance','lesson-retreat-practice']});
+  player.currency.linhThach=2;
+  assert.equal(startCultivationStone(player),true);
+  assert.equal(practiceCultivation(player,5),true);
+  assert.equal(player.cultivation.progress,.5);
+  assert.equal(player.cultivation.initiation.stoneTime,0);
+  assert.equal(startCultivationStone(player),true);
+  assert.equal(practiceCultivation(player,5),true);
+  assert.equal(player.cultivation.progress,1);
+  assert.equal(player.currency.linhThach,0);
+  assert.equal(advanceFromPractice(hero),true);
+  assert.equal(player.tier.level,2);
+  assert.equal(player.cultivation.progress,0);
+
+  const {player:late}=sectFixture(9,{flags:['tablet']});
+  assert.equal(practiceCultivation(late,10),true);
+  assert.equal(late.cultivation.progress,100/80000);
+  const restored = restorePlayer(snapshotPlayer(late)).player;
+  assert.equal(restored.cultivation.progress,late.cultivation.progress);
 });

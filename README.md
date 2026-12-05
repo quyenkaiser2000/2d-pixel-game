@@ -16,7 +16,7 @@ Sau các bài kiếm cơ bản và thử luyện Ấn môn vọng lạnh, Phàm 
 
 Ở **Luyện Khí tầng 1**, sau khi báo bài kiếm khí với Hộ pháp Yến Thạch, theo mục tiêu đến cổng **Linh Trì** cạnh Đài Minh Tâm. Bấm **Vào Linh Trì**, **Xuống Linh Trì** rồi **Vận công** để làm quen với chỗ tĩnh tu mới.
 
-Mỗi tầng có một mốc chính tuyến bắt buộc trước khi được tích tu vi tiếp. Nhấn **V** hoặc mở bảng tĩnh tu tại Đài Minh Tâm. Khí thiên địa tăng **0,01%/giây**. Linh thạch Hạ phẩm tăng **0,02%/giây** trong **15 giây vận công cho mỗi viên**. Khi đầy tu vi, bấm **Tiến tầng**. Luyện Khí Viên Mãn có nhiệm vụ lấy Trúc Cơ Đan và nút **Đột phá Trúc Cơ**.
+Mỗi tầng có một mốc chính tuyến bắt buộc trước khi được tích tu vi tiếp. Nhấn **V** hoặc mở bảng tĩnh tu tại Đài Minh Tâm. Mỗi tầng cần tích một lượng linh khí riêng. Tốc độ cơ bản là **10 linh khí/giây**. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu **gấp đôi trong 5 giây vận công**. Luyện Khí tầng 1 cần **200 linh khí**, vừa đủ với hai viên dùng nối tiếp trong 10 giây. Khi đầy tu vi, bấm **Tiến tầng**. Luyện Khí Viên Mãn có nhiệm vụ lấy Trúc Cơ Đan và nút **Đột phá Trúc Cơ**.
 
 ## Chạy project
 

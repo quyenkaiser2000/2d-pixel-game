@@ -11,10 +11,7 @@ export function bindCultivationPractice(hero, hud, atSeat, meditationReady = () 
     const {progress, initiation} = player.cultivation;
     const first = !initiation.practiced;
     if (!practiceCultivation(player, dt)) return;
-    if (first) {
-      hud.onFirstPractice?.();
-      hud.onChapterProgress?.();
-    }
+    if (first) hud.onChapterProgress?.();
     else if (progress < 1 && player.cultivation.progress === 1) hud.onCultivationReady?.();
   }
 

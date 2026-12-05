@@ -4,9 +4,11 @@ import { cultivationTiers, mortalTier, perfectedTier } from './cultivation-tiers
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 
 export const starterStones = 3;
-export const stoneDuration = 15;
+export const stoneDuration = 5;
 export const stoneMultiplier = 2;
-export const cultivationRate = .0001;
+export const qiAbsorptionRate = 10;
+// Mốc cũ: giữ thời gian còn lại của viên đã dùng trước khi đổi cân bằng.
+const maxSavedStoneTime = 15;
 
 export function restoreIntroCultivation(saved, roots) {
   const learned = roots.awakened && saved?.learned === true;
@@ -14,7 +16,7 @@ export function restoreIntroCultivation(saved, roots) {
     learned,
     practiced: learned && saved?.practiced === true,
     element: roots.rootIds.includes(saved?.element) ? saved.element : roots.rootIds[0],
-    stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.min(stoneDuration, Math.max(0, saved.stoneTime)) : 0
+    stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.min(maxSavedStoneTime, Math.max(0, saved.stoneTime)) : 0
   };
 }
 
@@ -42,11 +44,13 @@ export function startCultivationStone(player) {
 export function practiceCultivation(player, dt) {
   const {cultivation} = player;
   const practice = cultivation.initiation;
-  if (!canCultivateTier(player) || cultivation.progress >= 1 || !(dt > 0)) return false;
-  const boosted = Math.min(dt, practice.stoneTime, (1-cultivation.progress)/cultivationRate/stoneMultiplier);
-  practice.stoneTime -= boosted;
-  const progress = cultivation.progress + (dt + boosted*(stoneMultiplier-1))*cultivationRate;
-  cultivation.progress = progress >= 1-1e-9 ? 1 : progress;
+  const capacity = player.tier.cultivationQi;
+  if (!capacity || !canCultivateTier(player) || cultivation.progress >= 1 || !(dt > 0)) return false;
+  const remainingQi = (1 - cultivation.progress) * capacity;
+  const boosted = Math.min(dt, practice.stoneTime, remainingQi / (qiAbsorptionRate * stoneMultiplier));
+  practice.stoneTime = practice.stoneTime - boosted > 1e-9 ? practice.stoneTime - boosted : 0;
+  const absorbedQi = (dt + boosted * (stoneMultiplier - 1)) * qiAbsorptionRate;
+  cultivation.progress = absorbedQi >= remainingQi - 1e-8 ? 1 : cultivation.progress + absorbedQi / capacity;
   practice.practiced = true;
   return true;
 }

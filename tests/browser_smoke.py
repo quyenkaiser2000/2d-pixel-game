@@ -269,7 +269,7 @@ def mandatory_cultivation_hud(browser, url):
       if (localStorage.getItem(key)) return;
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({{awakened:true, rootIds:['kim']}}));
       localStorage.setItem(key, JSON.stringify({{tier:'pham-nhan',currency:{{linhThach:3}},
-        cultivation:{{progress:.9994,initiation:{{learned:true,element:'kim'}}}},
+        cultivation:{{progress:.35,initiation:{{learned:true,element:'kim'}}}},
         journeys:{{'tong-mon':{{guided:true,shownStone:true,sealed:true}},'chuong-1':{{flags:{lessons},work:[]}}}}
       }}));
     }})()""")
@@ -280,9 +280,14 @@ def mandatory_cultivation_hud(browser, url):
         page.locator('#journey-objective').click()
         seat = page.locator('#quiet-seat-dialog')
         expect(seat).to_be_visible(timeout=25000)
-        expect(seat.locator('[data-practice-note]')).to_contain_text('0,01%/giây')
-        expect(seat.locator('[data-practice-note]')).to_contain_text('0,02%/giây')
+        expect(seat.locator('[data-practice-note]')).to_contain_text('10 linh khí/giây')
+        expect(seat.locator('[data-practice-note]')).to_contain_text('×2 trong 5 giây')
         seat.get_by_role('button', name='Vận công', exact=True).click()
+        state = seat.locator('[data-practice-state]')
+        expect(state).to_contain_text('Đã hoàn thành lượt dẫn khí')
+        expect(page.locator('#journey-main-title')).to_have_text('Lần đầu dẫn khí')
+        expect(seat).to_be_visible()
+        seat.get_by_role('button', name='Dừng vận công').click()
         expect(seat).to_be_hidden()
         expect(page.locator('#journey-main-title')).to_have_text('Gặp thợ rèn')
         expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Gặp thợ rèn', timeout=30000)
@@ -333,7 +338,7 @@ def linh_tri_quest(browser, url):
       const key = 'luyen-kiem:journey:v1:thanh-van';
       if (localStorage.getItem(key)) return;
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
-      localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-1',cultivation:{initiation:{learned:true,practiced:true,element:'kim'}},
+      localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-1',currency:{linhThach:2},cultivation:{initiation:{learned:true,practiced:true,element:'kim'}},
         location:{map:'tong-mon',x:1830,y:1113}, journeys:{'tong-mon':{guided:true,sealed:true},'chuong-1':{flags:['drill'],work:[]}}}));
     })()""")
     try:
@@ -351,6 +356,15 @@ def linh_tri_quest(browser, url):
         seat = page.locator('#quiet-seat-dialog')
         expect(seat).to_be_visible()
         seat.get_by_role('button', name='Vận công', exact=True).click()
+        expect(seat.locator('[data-practice-qi]')).to_contain_text('/ 200 linh khí')
+        boost = seat.get_by_role('button', name='Dùng 1 Linh thạch Hạ phẩm')
+        boost.click()
+        expect(seat.locator('[data-practice-stones]')).to_have_text('1')
+        boost.click(timeout=9000)
+        expect(seat.locator('[data-practice-stones]')).to_have_text('0')
+        expect(seat.locator('[data-practice-percent]')).to_have_text('100%', timeout=9000)
+        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu tại Linh Trì')
+        seat.get_by_role('button', name='Dừng vận công').click()
         expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
         page.reload()
         ready(page, 'tieu-vu')

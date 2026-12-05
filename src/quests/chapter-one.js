@@ -7,7 +7,7 @@ import { grantSpiritStones } from '../characters/currency.js';
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
 const forest = 'rung-tuyet';
-const rewards = {drill:9, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:0, stability:0, pill:0};
+const rewards = {drill:2, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:0, stability:0, pill:0};
 const jobs = {
   'gate-errand': {title:'Dấu giày dưới Sơn Môn', map:sect, contact:'Đệ tử dẫn đường', min:1, icon:'sect',
     objective:'Gặp Đệ tử dẫn đường để kiểm tra lối tuần qua Sơn Môn.'},
@@ -36,7 +36,7 @@ const campIds = Object.keys(camps);
 const campSpawns = ['1', '2', '3'];
 const campFlag = (id, spawn) => `camp/${id}/${spawn}`;
 const campByEvent = new Map(campIds.map(id => [camps[id].event, id]));
-const validFlags = [...Object.keys(rewards), ...initiationLessonIds, 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => campSpawns.map(spawn => campFlag(id, spawn)))];
+const validFlags = [...Object.keys(rewards), ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => campSpawns.map(spawn => campFlag(id, spawn)))];
 const validWork = Object.entries(jobs).flatMap(([id, {min}]) =>
   [1, 2, 3].filter(level => level >= min).map(level => `${id}/${level}`));
 const acceptedKey = work => `accepted/${work}`;
@@ -56,7 +56,7 @@ export function restoreChapterOne(saved) {
 const tasks = [
   {step:'sect-drill', event:'drill', title:'Gõ cọc theo hồi chuông', map:sect,
     objective:'Gặp Hộ pháp Trấn Uyên để nghiệm bài kiếm khí.',
-    done:'Yến Thạch xác nhận hàn khí dưới ấn môn. Hãy tới Linh Trì tập giữ nhịp thở trước khi sang Rừng Tuyết.'},
+    done:'Yến Thạch xác nhận hàn khí dưới ấn môn. Mang hai Linh thạch Hạ phẩm tới Linh Trì để vận công trước khi sang Rừng Tuyết.'},
   {step:'snow-patrol', event:'bridge', title:'Giữ mốc tuần', map:forest,
     objective:'Kiểm tra mốc tuần ở đầu cầu Rừng Tuyết.',
     done:'Đã buộc lại dây báo và xác định đường rút. Qua cầu tìm Tuyết Lang.'},
@@ -95,12 +95,12 @@ const targetLesson = {step:'lesson-target',event:'lesson-target',hint:'#target-b
   objective:'Ở gần Tuyết Lang, bấm nút Khóa mục tiêu hoặc nhấn Q để thực sự khóa mục tiêu trước trận đánh.'};
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
 const guidance = {step:'learn-qi', title:'Khẩu quyết dẫn khí', map:sect, objective:'Gặp Giáo tập Nội môn ở Đài Minh Tâm để học khẩu quyết và nhận Linh thạch.'};
-const firstPractice = {step:'first-practice', title:'Lần đầu dẫn khí', map:sect,
-  objective:'Đến chỗ tĩnh tu trong Tông Môn. Nhấn V hoặc mở bảng Tĩnh tu, rồi vận công để luyện hóa linh khí.'};
+const firstPractice = {step:'first-practice', event:'first-practice', title:'Lần đầu dẫn khí', map:sect,
+  objective:'Đến chỗ tĩnh tu ở Đài Minh Tâm. Bấm Vận công, quan sát tu vi tăng rồi bấm Dừng vận công để kết thúc bài.'};
 const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-retreat-entrance', title:'Đến Linh Trì', map:sect,
   objective:'Tới bảng Linh Trì cạnh Đài Minh Tâm rồi bấm Vào Linh Trì.'};
 const retreatPracticeLesson = {step:'lesson-retreat-practice', event:'lesson-retreat-practice', title:'Tĩnh tu tại Linh Trì', map:retreatMapId,
-  objective:'Bấm Xuống Linh Trì. Khi đã xuống nước, bấm Vận công để thử tĩnh tu tại đây.'};
+  objective:'Bấm Xuống Linh Trì, vận công trong nước rồi tự bấm Dừng vận công để hoàn thành bài.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
 const end = {step:'complete', title:'Đã xong Băng ngược dòng', map:sect, objective:'Đã nhận đầu mối Lệnh bài dưới tuyết. Hoàn thành chặng điều tra đầu tiên.'};
 const stageIcons = {
@@ -145,6 +145,7 @@ export function recordInitiationLesson(player, event, itemId) {
   const view = chapterOneView(player);
   if (view.step !== event || (view.tutorial?.event !== event && event !== targetLesson.event)) return false;
   const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
+  if (event === firstPractice.event && !player.cultivation.initiation.practiced && player.cultivation.progress < 1) return false;
   if (event === 'lesson-craft') {
     if (!isTrainingArmor(itemId) || !player.equipment.inventory.includes(itemId)) return false;
     state.forgeItem = itemId;
@@ -184,6 +185,7 @@ export function chapterOneView(player, {journal = false} = {}) {
   const state = chapterState(player);
   const awakened = player.spiritRoots.awakened;
   const initiation = player.cultivation.initiation;
+  const firstPracticeDone = state.flags.includes(firstPractice.event) || forgeLessons.some(({event}) => state.flags.includes(event));
   const journey = player.journeys?.[sect];
   const active = awakened && Boolean(journey?.sealed);
   const forgeItem = trainingForgeItem(player);
@@ -196,7 +198,7 @@ export function chapterOneView(player, {journal = false} = {}) {
   const retreatLesson = player.tier === cultivationTiers[0] && state.flags.includes('drill') &&
     [retreatEntranceLesson, retreatPracticeLesson].find(stage => !completed(stage));
   const tutorial = !awakened ? start : !initiation.learned ? guidance : lesson || (!active ? intro :
-    mortal ? (!initiation.practiced ? firstPractice : forgeLesson) : retreatLesson);
+    mortal ? (!firstPracticeDone ? firstPractice : forgeLesson) : retreatLesson);
   const tierIndex = player.tier === mortalTier ? -1 : cultivationTiers.indexOf(player.tier);
   // Old saves may already be several tiers ahead. Recover missing story objectives in order.
   const storyTask = tasks.find((entry,index) => index <= tierIndex && !completed(entry));
@@ -221,7 +223,7 @@ export function chapterOneView(player, {journal = false} = {}) {
   const stages = [start, guidance, ...initiationLessons, intro, firstPractice, ...forgeLessons, tasks[0], retreatEntranceLesson, retreatPracticeLesson, tasks[1], targetLesson, ...tasks.slice(2), ...(task===t && t!==end ? [t] : [])].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
     objective:stage === task ? objective : stage.objective,icon:stageIcons[stage.step],reward:rewards[stage.event],
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
-      stage === firstPractice ? initiation.practiced : stage === intro ? active :
+      stage === firstPractice ? firstPracticeDone || !mortal : stage === intro ? active :
       stage === targetLesson ? completed(stage) || state.flags.includes('wolf') : completed(stage), current:stage === task}));
   const completedWork = state.work.filter(key => !key.startsWith('accepted/')).map(key => {
     const [id,rank] = key.split('/');

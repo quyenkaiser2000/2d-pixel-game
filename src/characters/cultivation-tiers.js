@@ -1,6 +1,6 @@
-function tier(id, realmId, level, label, [maxHp, maxQi, maxStamina, attack, defense]) {
+function tier(id, realmId, level, label, [maxHp, maxQi, maxStamina, attack, defense], cultivationQi) {
   return Object.freeze({
-    id, realmId, level, label,
+    id, realmId, level, label, cultivationQi,
     stats: Object.freeze({maxHp, maxQi, maxStamina, attack, defense})
   });
 }
@@ -25,14 +25,17 @@ const qiRefiningPhases = [
   ]}
 ];
 
-export const mortalTier = tier('pham-nhan', 'pham-nhan', 0, 'Phàm Nhân', [100, 60, 100, 10, 3]);
-export const perfectedTier = tier('luyen-khi-vien-man', 'luyen-khi', 10, 'Luyện Khí Viên Mãn', [1240, 360, 145, 124, 28]);
-export const foundationTier = tier('truc-co-1', 'truc-co', 1, 'Trúc Cơ tầng 1', [2250, 540, 160, 235, 40]);
+// Linh khí cần tích để rời mỗi tầng Luyện Khí, theo thứ tự tầng 1 đến 10.
+const qiRefiningRequirements = [200, 400, 800, 2000, 4000, 8000, 20000, 40000, 80000, 160000];
+
+export const mortalTier = tier('pham-nhan', 'pham-nhan', 0, 'Phàm Nhân', [100, 60, 100, 10, 3], 100);
+export const perfectedTier = tier('luyen-khi-vien-man', 'luyen-khi', 10, 'Luyện Khí Viên Mãn', [1240, 360, 145, 124, 28], 200000);
+export const foundationTier = tier('truc-co-1', 'truc-co', 1, 'Trúc Cơ tầng 1', [2250, 540, 160, 235, 40], null);
 
 export const cultivationTiers = Object.freeze([
   ...qiRefiningPhases.flatMap(({label, firstLevel, stats}) => stats.map((values, index) => {
     const level = firstLevel + index;
-    return tier(`luyen-khi-${level}`, 'luyen-khi', level, `Luyện Khí ${label} · tầng ${level}`, values);
+    return tier(`luyen-khi-${level}`, 'luyen-khi', level, `Luyện Khí ${label} · tầng ${level}`, values, qiRefiningRequirements[level - 1]);
   })),
   perfectedTier,
   foundationTier

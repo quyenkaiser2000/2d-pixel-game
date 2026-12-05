@@ -1,4 +1,4 @@
-import { canPracticeAdvance, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
+import { canPracticeAdvance, qiAbsorptionRate, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
@@ -47,7 +47,7 @@ export function bindAwakeningNotice(notice, openRoots) {
   };
 }
 
-export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selectElement, toggle, boost, advance}) {
+export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, practiceGuide, selectElement, toggle, boost, advance}) {
   const field = name => dialog.querySelector(`[data-practice-${name}]`);
   const element = field('element');
   const meter = dialog.querySelector('#practice-progress');
@@ -55,6 +55,7 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
   const stone = field('stone');
   const next = field('advance');
   const percent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:3});
+  const amount = new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
   element.addEventListener('change', () => { selectElement(element.value); render(); });
   start.addEventListener('click', () => { toggle(); render(); });
   stone.addEventListener('click', () => { boost(); render(); });
@@ -76,15 +77,19 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
       : player.tier === perfectedTier
       ? 'Tu vi đã đầy. Đột phá Trúc Cơ cần chuẩn bị riêng.'
       : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
-    const source = time ? `Thiên địa và Linh thạch · hỗ trợ còn ${time} giây` : 'Thiên địa · Khẩu quyết nhập môn';
+    const source = time ? `Thiên địa · hấp thu ×${stoneMultiplier} · còn ${time} giây vận công` : 'Thiên địa · Khẩu quyết nhập môn';
+    const capacity = player.tier.cultivationQi;
+    const qi = field('qi');
+    qi.hidden = !capacity;
+    if (capacity) setText(qi, `${amount.format(progress * capacity)} / ${amount.format(capacity)} linh khí`);
 
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở Đài Minh Tâm để học khẩu quyết.' :
       ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
       !isRefining ? 'Khẩu quyết nhập môn dùng trong Luyện Khí.' :
       !permitted ? 'Hoàn thành nhiệm vụ bắt buộc của cảnh giới này để mở vận công.' :
-      progress === 1 ? fullMessage :
+      practiceGuide?.() || (progress === 1 ? fullMessage :
       active ? 'Đang hấp thu linh khí và luyện hóa thành tu vi.' :
-      meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.');
+      meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.'));
     if (element.options.length !== roots.length || roots.some((id,i)=>element.options[i]?.value !== id)) {
       element.replaceChildren(...roots.map(id=>new Option(getSpiritRoot(id).name,id)));
     }
@@ -100,12 +105,12 @@ export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, selec
     setText(field('hint'), selected
       ? `Đang chọn ${selected.name}. Khẩu quyết nhập môn có cùng hiệu quả với cả năm hệ tại đây.`
       : 'Đá Thử Linh xác định hệ khí nhân vật có thể dẫn.');
-    setText(field('note'), `Thiên địa tăng 0,01%/giây. Một Linh thạch Hạ phẩm tăng gấp ${stoneMultiplier} lên 0,02%/giây trong ${stoneDuration} giây vận công.`);
+    setText(field('note'), `Hấp thu tự nhiên ${qiAbsorptionRate} linh khí/giây. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu ×${stoneMultiplier} trong ${stoneDuration} giây vận công.`);
     setText(start, meditating ? 'Dừng vận công' : 'Vận công');
     start.disabled = !permitted || !isRefining;
     setText(next, player.tier === perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
     next.hidden = !ready;
-    next.disabled = !active;
+    next.disabled = !ready;
     stone.disabled = !active || !isRefining || !balance || time > 0 || progress >= 1;
   }
 

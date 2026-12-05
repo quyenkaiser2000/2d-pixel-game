@@ -1,0 +1,141 @@
+#npc-quest-dialog {
+  --dialogue-brass: #ba9259;
+  --dialogue-gold: #ffe0a0;
+  --dialogue-jade: #a9d8ca;
+  position: fixed;
+  inset: auto 0 clamp(30px, 12dvh, 116px);
+  width: min(36rem, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - clamp(62px, 18dvh, 154px));
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 5px;
+  color: #f0e6d1;
+  border: 2px solid var(--dialogue-brass);
+  background: #183536;
+  box-shadow: 0 0 0 2px #1d2624, inset 0 0 0 2px #705435, 0 12px 40px #050e10c9;
+}
+
+#npc-quest-dialog::backdrop {
+  background: linear-gradient(180deg, #060e0e46, #060e0ea6);
+}
+
+.quest-dialogue-plate {
+  position: relative;
+  border: 1px solid #4b6a63;
+  background: linear-gradient(153deg, #214448, #132d31 64%, #142b2e);
+}
+
+.quest-dialogue-plate::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  pointer-events: none;
+  border: 8px solid transparent;
+  border-image: var(--frame) 48 78 48 78 / 16px 26px stretch;
+  image-rendering: pixelated;
+}
+
+.quest-dialogue-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 15px;
+  border-bottom: 1px solid #a28c565e;
+  background: linear-gradient(98deg, #285253a6, #12313328);
+}
+
+.quest-dialogue-portrait {
+  display: block;
+  flex: none;
+  width: clamp(52px, 13vw, 76px);
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  color: var(--dialogue-gold);
+  clip-path: polygon(12% 0, 88% 0, 100% 12%, 100% 88%, 88% 100%, 12% 100%, 0 88%, 0 12%);
+  background: radial-gradient(ellipse at 50% 36%, #456b63, #142b31 75%);
+  border: 2px solid #be9858;
+  box-shadow: inset 0 0 0 2px #192d29;
+}
+
+.quest-dialogue-identity { min-width: 0; flex: 1; }
+.quest-dialogue-status {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid #598782;
+  color: var(--dialogue-jade);
+  background: #112d30;
+  font-size: .7rem;
+  font-weight: 700;
+}
+
+#npc-quest-dialog[data-kind='turn-in'] .quest-dialogue-status {
+  color: #ffe0a0;
+  background: #54332b;
+  border-color: #ba9259;
+}
+
+.quest-dialogue-identity h2, .quest-dialogue-body h3 {
+  margin: 3px 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  color: var(--dialogue-gold);
+  line-height: 1.14;
+}
+
+.quest-dialogue-identity h2 { font-size: clamp(1.24rem, 4vw, 1.7rem); }
+.quest-dialogue-identity p { margin: 2px 0 0; color: #bcd7cb; font-size: .78rem; }
+.quest-dialogue-body { padding: 13px 15px 4px; }
+.quest-dialogue-body h3 { margin: 0 0 7px; font-size: 1.12rem; }
+.quest-dialogue-body p { margin: 0; font-size: .94rem; line-height: 1.5; }
+.quest-dialogue-details { margin: 12px 0 0; border: 1px solid #52736b; background: #0c242985; }
+
+.quest-dialogue-details > div {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  gap: 8px;
+  padding: 6px 9px;
+  font-size: .82rem;
+  line-height: 1.36;
+}
+
+.quest-dialogue-details > div + div:not([hidden]) { border-top: 1px solid #41615b; }
+.quest-dialogue-details dt { color: var(--dialogue-jade); font-weight: 700; }
+.quest-dialogue-details dd { margin: 0; }
+.quest-dialogue-details [data-quest-dialogue-reward] dd { color: var(--dialogue-gold); }
+.quest-dialogue-footer { display: flex; justify-content: flex-end; padding: 9px 15px 13px; }
+.quest-dialogue-close, .quest-dialogue-confirm { cursor: pointer; font: inherit; }
+
+.quest-dialogue-close {
+  align-self: flex-start;
+  flex: none;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  border: 1px solid #8a784e;
+  color: var(--dialogue-gold);
+  background: #132e32;
+  font-size: 1.25rem;
+}
+
+.quest-dialogue-confirm {
+  min-height: 40px;
+  padding: 6px 17px;
+  border: 2px solid #c8a566;
+  color: #fff0be;
+  background: linear-gradient(#804a35, #482c29);
+  box-shadow: inset 0 0 0 1px #68422b, 0 2px #222522;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+}
+
+.quest-dialogue-close:hover, .quest-dialogue-confirm:hover { filter: brightness(1.2); }
+.quest-dialogue-close:focus-visible, .quest-dialogue-confirm:focus-visible { outline: 2px solid #fff0b6; outline-offset: 2px; }
+#npc-quest-dialog [hidden] { display: none; }
+
+@media (max-width: 460px) {
+  #npc-quest-dialog { inset-block-end: 18px; max-height: calc(100dvh - 36px); }
+  .quest-dialogue-heading, .quest-dialogue-body, .quest-dialogue-footer { padding-inline: 10px; }
+  .quest-dialogue-heading { gap: 9px; }
+}

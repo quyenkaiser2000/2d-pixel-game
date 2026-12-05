@@ -41,6 +41,36 @@ function lampPairs(x,y,gap) {
   return [-gap,gap].map(dx=>({type:'lamp',x:x+dx,y}));
 }
 
+function drawQuestMarker(ctx,x,head,marker,zoom) {
+  const offer=marker==='!';
+  const rim=offer?'#d5a561':'#75bca5';
+  const ink=offer?'#ffe8a5':'#c7ffe6';
+  ctx.save();
+  ctx.translate(x,head);
+  ctx.scale(1/zoom,1/zoom);
+  pixel(ctx,-8,-25,16,20,'#102027');
+  pixel(ctx,-10,-22,20,14,'#102027');
+  pixel(ctx,-4,-6,8,3,'#102027');
+  pixel(ctx,-2,-3,4,2,'#102027');
+  pixel(ctx,-7,-24,14,18,rim);
+  pixel(ctx,-9,-21,18,12,rim);
+  pixel(ctx,-3,-7,6,3,rim);
+  pixel(ctx,-6,-23,12,16,'#1a343b');
+  pixel(ctx,-8,-20,16,10,'#1a343b');
+  if(offer) {
+    pixel(ctx,-2,-21,4,6,ink);
+    pixel(ctx,-1,-15,2,2,ink);
+  } else {
+    pixel(ctx,-2,-21,5,2,ink);
+    pixel(ctx,-4,-19,2,2,ink);
+    pixel(ctx,2,-19,2,4,ink);
+    pixel(ctx,-1,-16,4,2,ink);
+    pixel(ctx,-2,-15,2,2,ink);
+  }
+  pixel(ctx,-2,-11,4,3,ink);
+  ctx.restore();
+}
+
 let plantModels,rockModels,overview;
 
 function spawnObjects(land,atlases) {
@@ -167,6 +197,7 @@ export function createMap(ctx,atlases) {
   const cliffImage=atlases?.sectHallMountain;
   const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
   let state=getJourneyState();
+  let journey;
   const objects=spawnObjects(land,atlases).filter(item=>{
     const {type,x,y,w,h,anchor}=item;
     if(type!=='rock' && type!=='tree') return true;
@@ -197,6 +228,7 @@ export function createMap(ctx,atlases) {
   for(const rune of runes) rune.type='rune';
   objects.push(...training,...runes,...sparring);
   objects.sort((a,b)=>a.y-b.y);
+  const guideObjects=objects.filter(({type})=>type==='guide');
   const walls=sites.filter(site=>site.style!=='citadel' && !site.compound && (site.type==='hall' || site.type==='tower'));
   function canWalk(x,y) {
     if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
@@ -448,12 +480,24 @@ export function createMap(ctx,atlases) {
       if(!heroDrawn) {actor.drawAfterimages();actor.drawHero(lift);}
       effects.drawCombatMotes();
       effects.drawPowder();
+      // Keep the glyph above scenery and at a consistent size as the camera zooms.
+      const markerMargin=25/camera.zoom;
+      for(const {id,x,y,h=43} of guideObjects) {
+        const head=y-h-5;
+        if(x<cx-markerMargin || x>cx+width+markerMargin || head<cy || head>cy+height+markerMargin) continue;
+        const marker=journey?.questMarker?.(id);
+        if(marker) drawQuestMarker(ctx,x,head,marker,camera.zoom);
+      }
       ctx.restore();
     };
   }
 
   return {
     title:'Tông Môn',mapWidth,mapHeight,spawn,objects,trainingPosts:[...training,...runes,...sparring],canWalk,slideAlong,terrainNoise,
+    chapterDestination:id=>journey?.chapterDestination?.(id),
+    openChapterDialogue:id=>journey?.openChapterDialogue?.(id),
+    trackedChapterWork:()=>journey?.trackedChapterWork?.(),
+    chapterWorkProgress:id=>journey?.chapterWorkProgress(id),
     createOverview:()=>overview??=createTerrainOverview(land),
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
     dispose() {
@@ -462,7 +506,8 @@ export function createMap(ctx,atlases) {
     },
     createActivities:({hero},hud)=>{
       if(hero.player) state=getJourneyState(hero.player);
-      return createJourney(state,hero,hud,training,runes);
+      journey=createJourney(state,hero,hud,training,runes);
+      return journey;
     },
     environment:{
       palette:{

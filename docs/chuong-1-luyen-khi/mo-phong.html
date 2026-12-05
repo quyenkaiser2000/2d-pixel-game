@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Vết Nứt Dưới Trận Nguyệt · Mô phỏng Chương 1</title>
+  <style>
+    @font-face { font-family: Lora; src: url('../../assets/fonts/lora.woff2') format('woff2'); font-display: swap }
+    :root {
+      color-scheme: dark;
+      --gold: #eed5a3;
+      --text: #ebebdf;
+      --muted: #b6c1bd;
+      --jade: #9eddc0;
+      --rim: #827454;
+      --dark: #172936;
+      --base: #121e28;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: radial-gradient(ellipse at 50% 0, #263c4b 0, #131f29 45%, #0c151d 100%);
+    }
+    h1, h2, h3 { margin: 0; color: var(--gold); font-family: Lora, Georgia, serif; font-weight: 720; line-height: 1.17 }
+    p { margin: 0 }
+    .sheet { width: min(1120px, calc(100% - 32px)); margin: 30px auto 38px }
+    .panel {
+      border: 1px solid var(--rim);
+      position: relative;
+      background: linear-gradient(150deg, #293d4bd9, #162733 58%, #16242f);
+      box-shadow: inset 0 0 0 3px #14212c, inset 0 0 0 4px #d5ab632b;
+    }
+    .hero {
+      min-height: 225px; padding: 26px clamp(18px, 4vw, 42px) 25px; display: grid; align-content: center; gap: 10px;
+      background:
+        linear-gradient(90deg, #121d28 6%, #172837ed 39%, #1728371a 82%),
+        linear-gradient(0deg, #111e2ab2, transparent 70%),
+        url('../../assets/ui/spirit-roots-sanctum.webp') right 44% / cover no-repeat, #233645;
+    }
+    .hero h1 { font-size: clamp(29px, 5vw, 50px); max-width: 720px; text-shadow: 0 2px 3px #10242b }
+    .hero .kicker { color: #a9e3ca; letter-spacing: .07em; font-weight: 700; font-size: .79rem }
+    .hero p:last-child { color: #f0eadc; max-width: 520px }
+    .progress { margin: 12px 0; padding: 10px; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px }
+    .progress li { min-width: 0; padding: 7px; border: 1px solid #6c735278; color: var(--muted); font-size: .83rem; background: #12222c }
+    .progress strong { display: block; color: var(--gold); line-height: 1.23; margin-bottom: 4px }
+    .progress [aria-current] { border-color: #9cc9aa; background: #213e42; color: #d3eee3 }
+    .progress .passed { color: var(--jade) }
+    .columns { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr); align-items: start }
+    .ledger, .sidebar > section { padding: clamp(13px, 2.4vw, 23px) }
+    .sidebar { display: grid; gap: 12px }
+    .kicker { color: var(--jade); font-weight: 690; font-size: .82rem }
+    .ledger h2 { font-size: clamp(22px, 4vw, 30px); margin-block: 4px 8px }
+    .ledger h3, .sidebar h2 { font-size: 1.15rem }
+    .ledger .intro { color: #dadfdc; min-height: 3em }
+    .gate {
+      display: flex; flex-wrap: wrap; gap: 5px 9px; align-items: baseline; margin: 14px 0; padding: 9px 11px;
+      border-left: 3px solid #b6a075; background: #121f29; font-size: .84rem;
+    }
+    .gate strong { color: var(--gold) }
+    .gate.open { border-color: #7bbb9d }
+    .gate.open strong { color: var(--jade) }
+    .journal { margin: 10px 0 14px; padding: 0; list-style: none; display: grid; gap: 5px }
+    .journal li { display: flex; align-items: baseline; gap: 8px; padding: 7px 8px; color: #c1ccc8; border-bottom: 1px solid #83765446 }
+    .journal li::before { content: '◇'; color: #c5b692 }
+    .journal li.done::before { content: '✓'; color: #9bd8aa }
+    .journal li.current { color: #fff2d6; background: #92876227; border-color: #bda66d80 }
+    .journal li.current::before { content: '◆'; color: #f0cd8b }
+    .objective {
+      padding: 11px; display: grid; gap: 8px; border: 1px solid #aa93647a; background: #12222d;
+    }
+    .objective p, .sidebar p { color: var(--muted); font-size: .92rem }
+    .objective .kicker { color: var(--jade) }
+    .sidebar h2 { margin-bottom: 10px }
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center }
+    button, select {
+      font: inherit; border: 1px solid #84714d; min-height: 41px; padding: 6px 11px; color: #f7e9c9;
+      background: linear-gradient(#334a51, #243945); border-radius: 2px; font-size: .89rem;
+    }
+    button { cursor: pointer; font-weight: 680 }
+    button:not([disabled]):hover { background: linear-gradient(#3c5558, #2d4854); border-color: #dfc086 }
+    button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #c0edd7; outline-offset: 3px }
+    button[disabled] { cursor: default; opacity: .53 }
+    button.primary { background: linear-gradient(#d2b178, #ad854a); border-color: #ffda95; color: #201911 }
+    button.primary:not([disabled]):hover { background: #f2cf89 }
+    .sidebar .status { display: grid; gap: 8px; margin: 0 }
+    .status div:not([hidden]) { display: flex; gap: 10px; justify-content: space-between; align-items: baseline }
+    .status dt { color: var(--muted); font-size: .87rem }
+    .status dd { margin: 0; text-align: right; color: #f1e4c4; font-weight: 700 }
+    .roots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px }
+    .root { display: inline-flex; gap: 4px; align-items: center; padding: 2px 6px; border: 1px solid #827454; background: #12222c; font-size: .8rem }
+    .root img { display: block; width: 20px; height: 20px; image-rendering: pixelated }
+    .meter { height: 7px; width: 100%; margin-top: 8px; accent-color: #8ed3ad; vertical-align: middle }
+    .training .train-help { margin: 8px 0 12px }
+    .trial { display: grid; gap: 8px; border-top: 1px solid #827454; margin-top: 14px; padding-top: 12px }
+    .trial h3 { font-size: 1rem }
+    .trial .actions { align-items: stretch }
+    .trial .actions button { text-align: left }
+    .trial-status { color: var(--jade); font-size: .83rem; font-weight: 690 }
+    .job-kind { color: var(--jade); font-size: .76rem }
+    .job-group { margin-top: 12px }
+    .job-group summary { color: var(--gold); cursor: pointer; margin-bottom: 6px }
+    .activities { display: grid; gap: 8px }
+    .activity {
+      display: grid; gap: 4px; padding: 8px 9px; background: #14232b; border-left: 2px solid #668276;
+    }
+    .activity strong { color: #eadbb4; font-size: .92rem }
+    .activity button { justify-self: start; margin-top: 4px }
+    .repeat { display: grid; gap: 6px; margin-top: 14px }
+    .repeat h3 { font-size: 1rem }
+    .repeat button { display: flex; justify-content: space-between; gap: 10px; text-align: left }
+    .repeat button span { flex-shrink: 0; font-size: .78rem }
+    .combat {
+      padding: 12px; display: grid; gap: 8px; background: linear-gradient(140deg, #253541, #152533 80%);
+      border: 1px solid #85684f;
+    }
+    .combat header { display: flex; align-items: center; gap: 9px }
+    .combat .sigil { font-size: 1.6rem; color: var(--gold); width: 34px; text-align: center }
+    .combat h3 { margin-block: 1px 5px }
+    .combat p { font-size: .91rem }
+    .health { display: grid; gap: 7px; grid-template-columns: 1fr 1fr }
+    .health label { color: #e4dcc7; font-size: .78rem }
+    .health label:last-child .meter { accent-color: #d29073 }
+    .telegraph { border-left: 3px solid #b58265; background: #17252f; padding: 8px 9px }
+    .telegraph.danger { background: #4a2d2b; border-color: #f0a179 }
+    .telegraph strong { color: #fff0cd; display: block }
+    .feedback { margin-top: 11px; min-height: 1.4em; color: var(--jade); font-size: .9rem }
+    .tools { margin-top: 12px; padding: 12px 14px }
+    .tools summary { cursor: pointer; color: var(--gold) }
+    .tools > div { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 9px }
+    footer { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 11px; color: var(--muted); font-size: .78rem }
+    footer a { color: var(--jade) }
+    @media (max-width: 720px) {
+      .sheet { width: calc(100% - 20px); margin-top: 10px }
+      .columns { grid-template-columns: minmax(0, 1fr) }
+      .hero {
+        background:
+          linear-gradient(90deg, #121d28ef, #152734bb 66%, #14243057),
+          url('../../assets/ui/spirit-roots-sanctum.webp') 66% center / cover no-repeat, #233645;
+      }
+    }
+    @media (max-width: 380px) {
+      .actions button { padding-inline: 8px }
+      .hero { min-height: 185px; padding-inline: 12px }
+      .progress { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="hero panel">
+      <p class="kicker">Chương 1 · Luyện Khí · Mô phỏng</p>
+      <h1>Vết Nứt Dưới Trận Nguyệt</h1>
+      <p>Theo dấu linh mạch chảy ngược từ sơn môn tới trận trấn dưới Nguyệt Đài.</p>
+    </header>
+    <ol class="progress panel" id="progress" aria-label="Các chặng chính tuyến"></ol>
+    <div class="columns">
+      <section class="ledger panel" aria-labelledby="stage-name">
+        <p class="kicker" id="location"></p>
+        <h2 id="stage-name"></h2>
+        <p class="intro" id="stage-intro"></p>
+        <p class="gate" id="gate"></p>
+        <h3>Chính tuyến</h3>
+        <ol class="journal" id="journal"></ol>
+        <div id="objective"></div>
+        <div id="battle"></div>
+        <p class="feedback" id="feedback" role="status" aria-atomic="true"></p>
+      </section>
+      <aside class="sidebar" aria-label="Tu luyện và nhiệm vụ phụ">
+        <section class="training panel" aria-labelledby="training-title">
+          <h2 id="training-title">Tu luyện</h2>
+          <dl class="status">
+            <div><dt>Cảnh giới</dt><dd id="realm"></dd></div>
+            <div><dt>Linh căn</dt><dd class="roots" id="roots">Chưa thức tỉnh</dd></div>
+            <div><dt>Linh khí tích lũy</dt><dd id="essence"></dd></div>
+            <div><dt>Tu vi</dt><dd id="cultivation"></dd></div>
+            <div id="pill-row" hidden><dt>Trúc Cơ Đan</dt><dd id="pill"></dd></div>
+          </dl>
+          <progress class="meter" id="essence-meter" aria-label="Linh khí cho lần vận công kế tiếp"></progress>
+          <p class="train-help" id="train-help"></p>
+          <button type="button" data-action="train" id="train">Vận công</button>
+          <div class="trial" id="trial-panel"></div>
+        </section>
+        <section class="panel" aria-labelledby="activities-title">
+          <h2 id="activities-title">Nhiệm vụ phụ</h2>
+          <div class="activities" id="tier-jobs"></div>
+          <details class="job-group">
+            <summary>Nhiệm vụ phụ của chặng</summary>
+            <div class="activities" id="activities"></div>
+          </details>
+          <details class="job-group">
+            <summary>Việc giang hồ</summary>
+            <div class="repeat" id="repeat"></div>
+          </details>
+        </section>
+      </aside>
+    </div>
+    <details class="tools panel">
+      <summary>Thử nhanh một chặng</summary>
+      <div>
+        <label for="stage-select">Chặng cần xem</label>
+        <select id="stage-select"></select>
+        <button type="button" data-action="jump">Tới chặng</button>
+        <button type="button" data-action="reset">Chơi lại từ tầng 1</button>
+      </div>
+    </details>
+    <footer>
+      <p>Mô phỏng chạy tại chỗ, tiến độ riêng trong phiên mở này. Linh khí, Sinh lực và nhịp đánh dùng để thử luồng.</p>
+      <a href="./cot-truyen.md">Cốt truyện và nhiệm vụ</a>
+      <a href="./sinh-vat.md">Danh mục sinh vật</a>
+      <a href="./trien-khai.md">Kế hoạch triển khai</a>
+    </footer>
+  </main>
+  <script>
+    const action = (name, description, reward = 0, extra = {}) => ({name, description, reward, ...extra});
+    const foe = (name, health, telegraphs, seals = []) => ({name, health, telegraphs, seals});
+    const strike = (name, tell, damage) => ({name, tell, damage});
+    const wolf = foe('Tuyết Lang', 78, [
+      strike('Cú cắn thấp', 'Tuyết Lang hạ mõm và áp sát.', 12),
+      strike('Lấy đà vồ', 'Hai chân sau ghì xuống tuyết. Lướt ngang khỏi đường vồ rồi phản công khi nó chạm đất.', 32),
+      strike('Tiếp đất', 'Tuyết Lang cần lấy lại thăng bằng.', 0)
+    ]);
+    const vine = foe('Thanh Đằng Yêu Tướng', 99, [
+      strike('Bện rễ', 'Ba cụm rễ nhô lên. Đường khô ở giữa giúp bạn áp sát.', 8),
+      strike('Đằng quất', 'Dây leo kéo căng và chỉ đúng đường quất. Lướt ngang khỏi vệt đó.', 31),
+      strike('Trụi lá', 'Gốc dây leo lộ ra sau đòn quất.', 2)
+    ]);
+    const stone = foe('Xích Sa Thạch Khôi', 106, [
+      strike('Khôi giáp cát', 'Giáp tụ quanh vai. Khe đá ở sườn bắt đầu lộ ra.', 10),
+      strike('Dậm Sa Trụ', 'Ba cột cát dâng cùng nhịp. Lướt ra ngoài và đợi khe giáp mở.', 34),
+      strike('Rạn lõi', 'Cát rút khỏi thân khôi, để lộ khe đá.', 2)
+    ]);
+    const serpent = foe('Triều Tịch Xà Quân', 123, [
+      strike('Cuộn triều', 'Bọt nước dồn vào mép bờ, báo trước một đợt sóng.', 10),
+      strike('Triều Nha', 'Dải nước dâng vạch đường đối diện. Lướt ngang tới bệ đá.', 36),
+      strike('Hụp nước', 'Xà Quân hạ đầu quá thấp, để lộ điểm phản công.', 4)
+    ]);
+    const guardian = foe('Hàn Nguyệt Trấn Linh', 135, [
+      strike('Trấn mạch động', 'Ba trụ ấn rung nhẹ khi linh lưu đổ ngược vào trận.', 11),
+      strike('Hàn Nguyệt Toàn Quang', 'Vệt sáng quét dần theo vòng. Lướt chéo tới vùng vừa tắt.', 38),
+      strike('Trụ ấn tạm lắng', 'Ấn dưới nền lắng xuống một nhịp, đủ để áp sát trụ.', 3)
+    ], ['Dấu Băng Nghịch Lưu ở Trụ Dẫn', 'ấn thật ở Trụ Hồi', 'Bản Ghi Đổi Dòng ở Trụ Định']);
+    const chapters = [
+      {
+        short:'Ấn môn', title:'Ấn môn vọng lạnh', level:1, place:'Tông Môn · Khê Trúc · Rừng Tuyết',
+        intro:'Người mới tới Sơn Môn trước hết làm lễ ở Đá Thử Linh. Ngoài cổng, lính tuần vừa nghe tiếng chuông canh vọng ngược từ dưới suối.',
+        steps:[
+          action('Lễ thức tỉnh Linh căn', 'Đệ tử dẫn đường mời bạn đặt tay lên Đá Thử Linh ở Sơn Môn. Đá sẽ ghi nhận các linh căn của bạn vào sổ nhập môn.', 0, {awakens:true,npc:'Đệ tử dẫn đường · Đá Thử Linh',label:'Chạm Đá Thử Linh'}),
+          action('Ba vết kiếm trên gỗ', 'Gặp Hứa An tại Vấn Kiếm Phong và chém ba cọc để được trình diện Trưởng lão.', 2, {npc:'Hứa An',label:'Thử ba cọc'}),
+          action('Luống thuốc ngậm sương', 'Thu ba vị thuốc, so sánh luống đọng sương với luống còn ấm và mang mẫu đến Kỷ Tàng.', 2, {npc:'Lục Uyển',label:'Chuyển mẫu thuốc'}),
+          action('Ấn môn vọng lạnh', 'Đánh thức ba trụ canh ở Trấn Uyên. Trụ cuối có sương trắng kết ở mặt đón nắng.', 2, {npc:'Yến Thạch',label:'Thử ba trụ và xin lệnh tuần'}),
+          action('Giữ mốc tuần', 'Cắm lại cọc sơn đỏ và ghi hướng dòng nước trước khi tuần cầu. Kiểm tra lối trở về trạm nghỉ.', 2, {level:2,npc:'Hứa An',label:'Kiểm tra mốc tuần'}),
+          action('Tuần cầu Rừng Tuyết', 'Qua cầu tìm Mạc Tầm. Tuyết Lang đã rời bãi săn và canh nguồn nước. Đọc cú vồ trước khi áp sát rồi lấy mẫu băng.', 4, {level:2,battle:wolf}),
+          action('Trạm tuần tắt lửa', 'Thắp lại trạm cũ và tìm dấu khuyết khắc sau bảng tiếp tế.', 2, {level:3,label:'Nhóm đèn trạm tuần'}),
+          action('Băng ngược dòng', 'Lớp băng non bám vào đá quay mũi về đầu nguồn. Ghi dấu ấn dưới tuyết và trình báo.', 3, {level:3,label:'Nộp báo cáo'}),
+          action('Một vòng qua mạch tuyết', 'Về Trấn Uyên tập điều tức ở ba điểm theo nhịp do Yến Thạch chỉ dẫn.', 3, {level:3,npc:'Yến Thạch',label:'Hoàn tất bài điều tức'})
+        ],
+        sides:[
+          action('Giỏ thuốc bỏ quên', 'Tìm giỏ thuốc của đệ tử tuần cầu và đưa về trạm nghỉ.', 2),
+          action('Ba nhịp kiếm', 'Luyện combo Kiếm Khí ở Khê Trúc rồi thử né theo nhịp.', 3),
+          action('Lá trúc nghe gió', 'Đọc hướng lá xao động để tìm Trúc Diệp Ly quanh chân dốc.', 2),
+          action('Dấu chân dưới băng', 'Theo Mai Tuyết Lộc ra khỏi khe để đánh dấu chỗ tuyết còn chịu lực.', 4, {level:2}),
+          action('Đàn sói rời ổ', 'Ghi hai lối đàn sói dùng khi rời bãi săn, rồi báo Kiếm sư.', 4, {level:3})
+        ],
+        contracts:['Tuần đường qua cầu', 'Thu linh thảo cho trạm nghỉ', 'Tập phản công ở sân trúc']
+      },
+      {
+        short:'Lệnh bài', title:'Lệnh bài dưới tuyết', level:4, place:'Rừng Tuyết · Liên Vụ Đàm', requires:'Đã nộp Băng ngược dòng',
+        intro:'Lệnh bài nhặt được dưới tuyết thiếu một góc, trong khi dấu đóng ở sổ trực vẫn nguyên. Mạc Tầm còn mang mảnh ấn thật đi cầu viện.',
+        steps:[
+          action('Dấu ấn kép', 'Theo dấu băng quay về bờ suối. Nhặt Lệnh Bài Khuyết và ghi vị trí tìm thấy để đối chiếu với sổ giao ca.', 5, {label:'Thu Lệnh Bài Khuyết'}),
+          action('Tìm người giữ sổ', 'Lần theo các vạch vỏ cây vào Liên Vụ Đàm. Mạc Tầm ở phía sau bãi rễ.', 4, {level:5,label:'Theo dấu tới bãi rễ'}),
+          action('Cọc lũ mất dấu', 'Đối chiếu các cọc lũ ở Liên Vụ Đàm để tìm một lối tiếp cận khô và đường đưa người bị thương trở ra.', 4, {level:5,label:'Đánh dấu đường rút'}),
+          action('Ống tre trên cọc lũ', 'Mạc Tầm bị kẹt sau bãi rễ. Có thể đấu Thanh Đằng Yêu Tướng hoặc mở lạch tràn ở đường vòng để dẫn nó về ổ.', 6, {battle:vine,alternate:'Mở lạch dẫn dụ'}),
+          action('Hai bản sổ cùng một giờ', 'Đưa Mạc Tầm về chỗ an toàn. Mang mảnh ấn thật và lệnh bài đến Tàng Vân Các để đối chiếu sổ trực.', 5, {level:6,npc:'Kỷ Tàng',label:'Đối chiếu và ghi lời chứng'}),
+          action('Một hơi giữa gió lạnh', 'Vận công quanh trụ Trấn Uyên, đối chiếu nhịp thở khi đứng yên và lúc thoát khỏi luồng hàn khí.', 5, {level:6,npc:'Yến Thạch',label:'Chứng thực điều tức'})
+        ],
+        sides:[
+          action('Thắp lại đèn bến', 'Đặt ba ngọn đèn để người hái dược nhận ra đường cọc gỗ.', 5),
+          action('Lạch sen cũ', 'Dọn lối cho Bạch Liên Tinh và đánh dấu lạch tràn bên ngoài bãi rễ.', 6),
+          action('Mực son Tàng Vân', 'Tìm bản sao còn nguyên và giúp Kỷ Tàng khôi phục những hàng số bị mờ.', 5),
+          action('Đầm lặng lúc đổi ca', 'Dẫn phu đò qua bờ an toàn khi Âm Vụ Thủy Trĩ rời bãi lau.', 6, {level:5}),
+          action('Bột đỏ trên dấu triện', 'Theo dấu bột khắc ấn đến kho dưới vòm đá Xích Phong Sa Mạc. Xích Sa Thạch Khôi đang giữ cửa.', 7, {level:6,battle:stone})
+        ],
+        contracts:['Đưa dược liệu qua bến', 'Khảo sát mép đầm', 'Giữ lối cho người chép sổ']
+      },
+      {
+        short:'Con nước', title:'Người giữ con nước', level:7, place:'Trấn Vọng Triều', requires:'Đã xác minh lệnh bài và lời chứng',
+        intro:'Bản đổi ca chỉ ra một trạm phụ trách giải dòng. Đỗ Vọng giữ sổ mực nước ở hạ lưu và nhận cùng một tín hiệu giả trong nhiều đêm.',
+        steps:[
+          action('Sổ con nước', 'Gặp Đỗ Vọng và đối chiếu sổ mực nước với giờ chuông báo. Dữ liệu chỉ ra một van nhánh bị mở nhiều lần.', 6, {npc:'Đỗ Vọng',label:'Đối chiếu sổ'}),
+          action('Sơ đồ tuyến van', 'Theo sổ của Đỗ Vọng tới trạm phụ để chép sơ đồ và xác định lối đưa dân ra khỏi vùng ngập.', 7, {label:'Chép sơ đồ'}),
+          action('Đèn dọc bờ cao', 'Đặt đèn ở ba đoạn khuất và thử đường lên Quảng trường Bến Đèn trước khi đưa dân đi.', 8, {level:8,label:'Đánh dấu lối sơ tán'}),
+          action('Ba nhà còn đèn', 'Dẫn ba nhóm dân lên đường kè. Gặp Tạ Hành tại Lầu Canh Tây và nhận Bản Ghi Đổi Dòng.', 9, {level:8,label:'Dẫn dân tới điểm an toàn'})
+        ],
+        sides:[
+          action('Nước sạch đổi ca', 'Mang nước đến người trông trạm và nghe lời chứng của chuyến đò cuối trước khi lũ tới.', 7),
+          action('Đèn gửi người ngoài đê', 'Giao dầu và đèn dự phòng cho đội thợ kè trước khi trời tối.', 7),
+          action('Càng bạc dưới kè', 'Dẫn ngư dân vòng qua bãi Triều Văn Giải và thu lại dây neo mắc đá.', 8),
+          action('Chuyến đò cất thư', 'Đưa nhật ký của gia đình Đỗ Vọng lên Tàng Vân Các để tránh bị ướt.', 8, {level:8})
+        ],
+        contracts:['Gác điểm sơ tán', 'Thu cọc đánh dấu vùng ngập', 'Mang cơm tới Lầu Canh Tây']
+      },
+      {
+        short:'Van nhánh', title:'Đóng van hạ lưu', level:9, place:'Trấn Vọng Triều', requires:'Có sơ đồ tuyến van và đã sơ tán dân',
+        intro:'Dòng sai hướng dồn sinh vật ra ngoài vùng triều. Một yêu xà chiếm bãi nước sâu ngay trước tay quay của van nhánh.',
+        steps:[
+          action('Thử tời lúc triều rút', 'Đỗ Vọng nhấc tời từng nấc. Đánh dấu các bệ còn trụ được và vị trí phải rút khi sóng tới.', 9, {npc:'Đỗ Vọng',label:'Thử tời với người giữ đập'}),
+          action('Triều dưới bệ đá', 'Dọn lối vào căn van. Quan sát bọt nước trước khi Triều Tịch Xà Quân phun dòng xiết.', 11, {battle:serpent}),
+          action('Đóng van nhánh', 'Giữ tay quay tới khi mực nước hạ, rồi ghi biên bản với người giữ bến.', 9, {label:'Đóng van và lập biên bản'}),
+          action('Giữ mạch qua ba lần triều', 'Kiểm tra ba mép kè sau khi đóng van. Đem mẫu nước và biên bản về Thiên Môn Điện để xin lên Nguyệt Đài.', 8, {label:'Nộp biên bản hạ lưu'})
+        ],
+        sides:[
+          action('Đò về mái cũ', 'Đưa người chài tới bến cao đã an toàn theo hướng dẫn của người gác.', 9),
+          action('Giỏ thuốc bờ bên kia', 'Chuyển thuốc và lương thực cho các hộ vừa rời vùng ngập.', 8),
+          action('Neo trên nền đá', 'Bện lại dây neo cho thuyền cứu hộ để dòng nước xoáy không kéo thuyền xuống bãi sâu.', 8),
+          action('Mật hiệu bên chuông', 'Tập ba hồi chuông để đội trên kè biết lúc giữ vị trí và lúc rút.', 9)
+        ],
+        contracts:['Kiểm tra mực nước trên cọc triều', 'Chuyển dây neo dự phòng', 'Tuần bờ trên lúc triều xuống']
+      },
+      {
+        short:'Nguyệt Đài', title:'Ba trụ dưới trăng', level:10, place:'Tông Môn · Nguyệt Đài', requires:'Đã đóng van nhánh và mang đủ bằng chứng',
+        intro:'Ba bản ghi chỉ vào đúng đường linh lưu, nhưng hộ vệ vẫn nhìn mọi đệ tử qua linh ấn canh sai. Cần cho trận nhận lại lệnh hợp thức để mạch chảy ổn định.',
+        steps:[
+          action('Trình ba chứng tích', 'Đưa mẫu băng, ấn thật và Bản Ghi Đổi Dòng cho Yến Thạch trước khi vào trận.', 10, {label:'Trình bằng chứng'}),
+          action('Mạch hồi Nguyệt Đài', 'Theo Yến Thạch tới chân đài. Đọc chiều linh lưu, xem nhịp trụ và đánh dấu lối lui trước khi mở trận.', 11, {label:'Đọc nhịp ba trụ'}),
+          action('Phục hồi Hàn Nguyệt Trấn Linh', 'Lướt né đường quét của hộ vệ để tiếp cận các trụ. Hoàn tất ba xác minh để trận nhận lại lệnh đúng.', 12, {battle:guardian}),
+          action('Điều tức qua ba vòng', 'Về Trấn Uyên gặp Yến Thạch. Khi đủ tu vi tầng 10, dẫn linh khí qua ba điểm và hoàn tất một vòng điều tức.', 0, {perfect:true,label:'Vượt bài ổn định căn cơ'})
+        ],
+        sides:[
+          action('Trả chuông về gác', 'Phụ đệ tử trực kiểm lại chuông canh theo nhịp của Yến Thạch.', 10),
+          action('Một nhịp tĩnh tâm', 'Điều tức ở sân Trấn Uyên để cảm nhận sai khác giữa chân khí của mình và linh khí dội từ ngoài.', 10),
+          action('Lời nhắn của đội thợ', 'Mang bản ghi giờ xả có xác nhận tới Mạc Tầm trước khi đội thợ về trấn.', 10),
+          action('Bóng trăng trên vách', 'Vẽ lại vùng bóng chuyển trên bậc đá để xác định vị trí chuẩn bị khi hộ vệ thức dậy.', 11)
+        ],
+        contracts:['Kiểm tra lối lui khỏi đài', 'Ghi nhịp sau mỗi hồi chuông', 'Hộ tống người giữ ấn']
+      },
+      {
+        short:'Viên Mãn', title:'Một lò, một lời hẹn', level:10, perfected:true, place:'Tông Môn · Linh Dược Các', requires:'Đã phục hồi hộ vệ và ổn định căn cơ',
+        intro:'Mạch đã ổn định. Người chơi khép việc giang hồ, trở lại Tông Môn chuẩn bị Trúc Cơ Đan và có thể dành thời gian quyết định lúc bước sang cảnh giới mới.',
+        steps:[action('Gặp Lục Uyển', 'Trình kết quả ổn định căn cơ tại Linh Dược Các, sau đó chọn đường công trạng hoặc đường tự luyện.', 0, {npc:'Lục Uyển',label:'Xin chỉ dẫn'})],
+        sides:[
+          action('Dư âm ở bến', 'Hỏi thăm các hộ đã về nhà và ghi những việc còn cần chăm lo.', 12),
+          action('Sổ người canh đêm', 'Chép tên đội thợ và đệ tử từng giữ các nhánh mạch rồi giao lại cho Kỷ Tàng.', 12),
+          action('Hoa đăng trên nước yên', 'Đưa đèn về bến cũ và cùng dân trấn kiểm tra từng lối xuống sông.', 13),
+          action('Đá dẫn linh sau mưa', 'Cùng Yến Thạch đo lại nhịp dẫn khí của ba trụ bằng các mẫu đá đã nguội.', 13)
+        ],
+        contracts:['Tuần lại nhánh mạch vừa phục hồi', 'Đưa đơn thuốc đến thợ kè', 'Đối chứng sổ ca ngày đầu nước yên']
+      }
+    ];
+
+    const trialPlans = [
+      {
+        name:'Gõ cọc theo hồi chuông',
+        steps:[
+          {prompt:'Hứa An dặn cọc tre buộc vải trắng dành cho lượt làm quen đầu tiên. Bạn chọn cọc nào?', options:['Cọc buộc vải trắng','Cọc cắm cờ đỏ','Cọc phủ bùa đen'], answer:0},
+          {prompt:'Hồi chuông ngắn khóa thế kiếm. Hồi chuông dài mới báo được xuất chiêu.', options:['Chém ngay hồi chuông ngắn','Đợi hồi chuông dài rồi chém','Bỏ kiếm để chạy qua sân'], answer:1}
+        ],
+        jobs:[
+          ['Dấu giày dưới Sơn Môn','Xem bùn bám ở ba bậc đá để tìm lối đệ tử tuần sớm đi qua.','Khảo sát'],
+          ['Hòm thuốc lên dốc','Đưa dược đồng và hòm thuốc dễ vỡ lên sân bằng đường tránh bậc rêu.','Hộ tống'],
+          ['Mộc khôi ba thế','Đấu mộc khôi ở Khê Trúc, đợi nó đổi thế rồi phản công vào khớp vai.','Giao chiến'],
+          ['Thở dưới mái hiên','Theo tiếng nước rơi đều ở mái hiên để hoàn thành một vòng dẫn khí.','Điều tức']
+        ]
+      },
+      {
+        name:'Giữ chân trên cầu tuyết',
+        steps:[
+          {prompt:'Giữa cầu có ván nứt và lan can phía bắc còn nguyên dây đỡ.', options:['Bước lên ván nứt','Nhảy xuống nước','Men theo lan can phía bắc'], answer:2},
+          {prompt:'Tuyết Lang hạ thấp vai, chĩa mõm thẳng vào vệt chân cũ rồi gom sức để vồ.', options:['Lướt ngang khỏi vệt vồ','Đứng trong vệt chờ phản công','Lùi dọc vệt chân cũ'], answer:0},
+          {prompt:'Sói vừa đáp đất, còn bờ cầu phía tây đủ rộng để đón một nhịp chém.', options:['Chạy theo đến mép băng','Chém một nhịp từ bờ rộng rồi lùi','Bỏ vị trí để đuổi lên ván cầu'], answer:1}
+        ],
+        jobs:[
+          ['Vết dây phai dưới tuyết','Tìm đầu dây neo bị vùi bằng cách lần những đoạn lan can còn mốc sơn.','Khảo sát'],
+          ['Người quét cầu trở gót','Dẫn người quét cầu về trạm khi đàn sói rời bờ và gió giảm.','Hộ tống'],
+          ['Tuyết Đinh ngoài ván','Dụ Tuyết Đinh Trùng trồi khỏi chân mố rồi đánh trên nền đất chắc.','Giao chiến'],
+          ['Hơi ấm trong gác tuần','Chọn chỗ khuất gió và giữ hơi đều sau chặng vượt cầu.','Điều tức']
+        ]
+      },
+      {
+        name:'Băng còn giữ thớ',
+        steps:[
+          {prompt:'Dược sư cần mẫu băng nhìn rõ chiều kết, còn lớp ngoài đã tan vì nắng.', options:['Cạo bọt nước ngoài mặt','Bẻ phần lõi ở bờ khuất nắng','Hơ cả tảng cho dễ đập'], answer:1},
+          {prompt:'Các thớ băng đồng loạt hướng về nguồn, trong khi cành khô vẫn trôi về hạ lưu.', options:['Ghi thớ băng cùng chiều cành trôi','Ghi hướng theo gió','Ghi thớ băng ngược chiều nước chảy'], answer:2},
+          {prompt:'Trạm gửi mẫu chỉ nhận băng đóng kín và có ghi giờ lấy.', options:['Bọc mẫu, đề giờ rồi nộp','Nộp mẫu trần lúc còn ướt','Trộn với băng lấy ở giờ khác'], answer:0}
+        ],
+        jobs:[
+          ['Hai mặt bờ sương','Đánh dấu điểm có băng ở cả bờ đón nắng và bờ núp bóng để đối chiếu.','Khảo sát'],
+          ['Cáng mây qua dốc','Đưa người tuần bị trẹo chân xuống đường ít dốc và đặt hai chốt nghỉ giữa đường.','Hộ tống'],
+          ['Đàn con ở mép rừng','Chặn hai đợt Tuyết Lang con quấy rương sưởi, giữ lối lui về gác.','Giao chiến'],
+          ['Lấy hơi bên hỏa bồn','Ổn định nhịp thở ngay sau khi mang mẫu băng qua đoạn gió xiết.','Điều tức']
+        ]
+      },
+      {
+        name:'Nét ấn thiếu một góc',
+        steps:[
+          {prompt:'Khung lệnh bài thật có góc khuyết và nét dọc. Chọn bản dập giữ đúng cả hai dấu.', options:['Bản vuông đủ góc, nét dọc','Bản khuyết góc, nét ngang','Bản khuyết góc, nét dọc'], answer:2},
+          {prompt:'Mảnh giấy của đội tuần và lệnh bài mới tìm được có cùng vết khuyết.', options:['Xếp trùng góc khuyết trước khi so nét','Xoay giấy tùy ý rồi so màu','Cắt bỏ góc khuyết để dễ ghép'], answer:0},
+          {prompt:'Bản ấn đóng trong sổ lại đủ góc, dù ca tuần dùng đúng chiếc lệnh bài đã khuyết.', options:['Kết luận hai dấu trùng nhau','Ghi dấu trong sổ cần đối chiếu bản lưu','Gạt bỏ bản dập thật'], answer:1}
+        ],
+        jobs:[
+          ['Sáng dấu trên giấy bản','Dập hình từ ba vật chứng và ghi lại nét nào còn sau khi thay giấy.','Khảo sát'],
+          ['Đường khô cho người đưa thư','Đưa thư đồng qua bờ băng bằng lối đã đánh dấu rồi giao phong thư còn nguyên.','Hộ tống'],
+          ['Vảy lạnh trong khe hẹp','Đọc hướng phun của Hàn Tinh Tích trước khi đổi sang sườn đá trống.','Giao chiến'],
+          ['Dẫn khí cạnh bản dập','Vận công dưới hiên Tàng Vân để giữ tay vững khi mực còn ướt.','Điều tức']
+        ]
+      },
+      {
+        name:'Mở đường qua bãi rễ',
+        steps:[
+          {prompt:'Bè sen trôi về tây, nhưng đường cọc lũ phía đông vẫn có ba tảng đá nhô.', options:['Theo bè sen vào vùng sâu','Men theo ba tảng đá phía đông','Bước vào giữa đám lau ngập'], answer:1},
+          {prompt:'Rễ phía trước căng về bên trái, bên phải có bãi đá khô đủ chỗ tránh cú quất.', options:['Đứng bên trái chặn rễ','Tiến vào giữa bãi rễ','Chuyển sang bãi đá khô bên phải'], answer:2},
+          {prompt:'Lạch tràn đưa nước ra khỏi bãi cứu người, còn lạch dưới chân cọc lũ đưa nước vào chỗ Mạc Tầm.', options:['Mở lạch tràn về hướng ổ rễ','Mở lạch dưới chân cọc lũ','Mở cả hai lạch cùng lúc'], answer:0}
+        ],
+        jobs:[
+          ['Ba bè sen lệch dòng','Đọc hướng trôi của ba bè sen ở những khoảng cách khác nhau để khoanh lối khô.','Khảo sát'],
+          ['Qua đầm trước tiếng còi','Đưa phu đò lên bờ trước khi gió đổi, dùng cọc triều làm chỗ dừng.','Hộ tống'],
+          ['Nang ếch ở luống bạc','Đợi Lam Tâm Oa vừa tiếp đất rồi đẩy đàn ra khỏi bãi thuốc.','Giao chiến'],
+          ['Thu hơi trên bè trúc','Giữ hơi đều qua các nhịp bè dập dềnh để tránh mất thăng bằng.','Điều tức']
+        ]
+      },
+      {
+        name:'Hai hồi sổ cũ',
+        steps:[
+          {prompt:'Sổ lưu có giờ chuông và giờ giao lệnh ghi riêng. Sổ trực đang bị cạo ở mục giao lệnh.', options:['So hai giờ giao lệnh với nhau','So giờ giao lệnh với giờ chuông','So theo độ mới của bìa sổ'], answer:0},
+          {prompt:'Bản lưu giữ nguyên tên người ghi trước khi mực mới phủ lên tên trong sổ trực.', options:['Lấy tên ở nét mực mới làm chuẩn','Chép cả hai tên và đánh dấu vết sửa','Xóa tên ở bản lưu để hai bản trùng nhau'], answer:1},
+          {prompt:'Bản Ghi Đổi Dòng chưa có ở đây. Đỗ Vọng giữ sổ nước độc lập tại trấn.', options:['Tự điền giờ xả để hoàn tất báo cáo','Xin Tạ Hành ký vào sổ còn trống','Mang bản sao đi đối chiếu với sổ nước'], answer:2}
+        ],
+        jobs:[
+          ['Chữ chìm sau gáy sổ','Nghiêng bìa theo ánh đèn để tìm con số lún trên tờ gáy cũ.','Khảo sát'],
+          ['Ghế cáng bên Tàng Vân','Đưa người làm chứng lên các, chọn chỗ nghỉ trước đoạn bậc dốc.','Hộ tống'],
+          ['Thạch Khôi đổi thế','Đọc lúc khôi giáp đổi màu để chọn nhịp đánh ở vòm đá Xích Phong.','Giao chiến'],
+          ['Giữ nhịp qua hiên hàn','Dẫn khí qua hai khoảng gió mạnh và thả lỏng ở đoạn hành lang kín.','Điều tức']
+        ]
+      },
+      {
+        name:'Đọc mực nước đêm',
+        steps:[
+          {prompt:'Mực nước đêm đã qua vạch đỏ, còn nét phấn trắng đánh dấu lần triều thấp.', options:['Chép vạch phấn làm mực cao nhất','Ghi vạch đỏ là dấu nước đã vượt','Xóa cả hai vạch rồi đo lại'], answer:1},
+          {prompt:'Đỗ Vọng dặn hồi chuông dài báo nước lên. Một hồi ngắn vừa vang để đổi ca.', options:['Ghi đổi ca và giữ vị trí','Ghi nước lên theo hồi ngắn','Rời trạm theo đường sát nước'], answer:0},
+          {prompt:'Sơ đồ cũ vẽ lối ven nước, nhưng đoạn đó đã nằm dưới vạch đỏ.', options:['Giữ nguyên đường vì sơ đồ có dấu triện','Đi sát mép để thử độ sâu','Gạch lối ven nước và chọn đường kè'], answer:2}
+        ],
+        jobs:[
+          ['Mốc đỏ sau Lầu Canh','Đi vòng chân kè để đo ba dấu nước dâng và báo mốc nguy hiểm sớm nhất.','Khảo sát'],
+          ['Bếp trấn chuyển lên cao','Giúp hai nhà mang than khô và nồi thuốc lên gian bếp tránh lũ.','Hộ tống'],
+          ['Giải bò vào chân cọc','Đẩy Triều Văn Giải khỏi cọc đo trước khi chúng kéo đổ dây mốc.','Giao chiến'],
+          ['Ngưng hơi sau hồi còi','Dẫn khí đều giữa tín hiệu đổi ca và nhịp sóng vọng dưới lầu.','Điều tức']
+        ]
+      },
+      {
+        name:'Đưa đèn qua bờ cao',
+        steps:[
+          {prompt:'Đoạn rẽ có vách chắn che trung tâm bến. Người sơ tán sẽ thấy đèn đặt ở góc trên bậc đá.', options:['Đặt đèn sau vách','Đặt đèn sát mặt nước','Treo đèn ở góc trên bậc'], answer:2},
+          {prompt:'Nhà thứ hai còn một người đi chậm, đường kè chưa có dấu sạt.', options:['Ghép người dẫn hai đầu và đi theo đường kè','Bảo người đi chậm tự theo sau','Rẽ vào đường ngắn dưới bến'], answer:0},
+          {prompt:'Qua ngã đèn, đoàn tới địa điểm an toàn nhưng còn thiếu nhóm cuối.', options:['Rút đèn vì đã có người tới','Giữ đèn và báo số người còn thiếu','Mở lại lối ven nước để đón nhanh'], answer:1}
+        ],
+        jobs:[
+          ['Chân đèn sau bức tường','Kiểm tầm nhìn tại ba góc rẽ và ghi vị trí ngọn đèn không bị vách che.','Khảo sát'],
+          ['Mành xanh về quảng trường','Dẫn gia đình thợ dệt đi theo đường kè, chờ người cuối ở mỗi đèn.','Hộ tống'],
+          ['Thủy Âm dưới chân bè','Đợi dấu cổ Thủy Âm Xà nổi rồi kéo chiến đấu ra xa lối sơ tán.','Giao chiến'],
+          ['Khoảng yên giữa hai nhóm','Điều tức ở điểm tập kết rồi kiểm tra mình còn đủ sức đón nhóm sau.','Điều tức']
+        ]
+      },
+      {
+        name:'Giữ tời giữa ba đợt sóng',
+        steps:[
+          {prompt:'Cọc giữa vừa ngập. Bệ đá phía cao vẫn còn dấu sơn và tay vịn nguyên.', options:['Rút lên bệ đá cao có tay vịn','Đứng lại cạnh cọc vừa ngập','Tạt qua bờ bùn thấp'], answer:0},
+          {prompt:'Đỗ Vọng kéo tời lên một nấc, nhưng dây neo đang rung vì sóng quay lại.', options:['Nâng hết tời ngay','Giữ nguyên tời đến khi dây yên','Tháo dây neo cho khỏi rung'], answer:1},
+          {prompt:'Xà Quân đang rướn cổ làm mặt nước phồng, cửa van chưa lộ tay quay.', options:['Chạy thẳng về cửa van','Bơi vòng quanh Xà Quân','Trú sau bệ rồi đợi nó hụp'], answer:2},
+          {prompt:'Sau khi đóng van, cọc hạ lưu và cọc giữa đã yên, cọc thượng lưu chưa đọc.', options:['Báo ổn định sau khi kiểm cọc còn lại','Ghi cả ba đã ổn định ngay','Mở van để thử lại toàn bộ'], answer:0}
+        ],
+        jobs:[
+          ['Độ lún dưới tời','So chỗ tời đã kê với vết lún mới và đánh dấu nấc an toàn cuối cùng.','Khảo sát'],
+          ['Người cầm sổ qua kè','Dắt người giữ biên bản qua bệ cao và tránh nhịp sóng dội vào đường rút.','Hộ tống'],
+          ['Thạch nhân ở hốc van','Canh lúc Diêm Tinh Thạch Nhân ném xong rồi dọn đường tiếp cận khóa van.','Giao chiến'],
+          ['Giữ hơi theo dấu cọc','Chuyển chỗ giữa ba cọc và chỉ vận công khi nước xuống khỏi vạch.','Điều tức']
+        ]
+      },
+      {
+        name:'Hồi âm ba trụ',
+        steps:[
+          {prompt:'Yến Thạch dặn Trụ Dẫn xác nhận chiều mạch bằng vật đã lấy ở Rừng Tuyết.', options:['Đặt Bản Ghi Đổi Dòng','Đặt Mẫu Băng Nghịch Lưu','Đặt mảnh ấn thật'], answer:1},
+          {prompt:'Trụ Hồi sáng theo nhịp rồi tắt. Vệt sáng quét cắt ngang hướng chạy vừa chọn.', options:['Chạy thẳng qua vệt đang sáng','Gõ vào trụ để làm vệt ngắn lại','Đợi vùng tắt rồi đi vào từ sườn'], answer:2},
+          {prompt:'Ấn thật đã yên ở Trụ Hồi. Trụ Định còn nhiễu, phải mở một nhịp để đối Bản Ghi Đổi Dòng.', options:['Dùng Kiếm Khí ngắt nhiễu rồi đối bản ghi','Gỡ ấn thật ở Trụ Hồi','Chờ nhiễu tự tăng để thấy rõ'], answer:0},
+          {prompt:'Ba trụ đã tắt nhiễu. Hộ vệ hạ cánh tay và rút khỏi đường linh lưu.', options:['Đánh tiếp cho đến khi hộ vệ gục','Thu tay và kiểm lại dòng ở bệ','Nhổ một trụ để thử phản ứng'], answer:1}
+        ],
+        jobs:[
+          ['Dấu xoáy cạnh chân đài','Đọc vết khí xoáy trên ba phiến đá để xác định hướng linh lưu hồi.','Khảo sát'],
+          ['Người giữ ấn qua bậc tối','Hộ tống người giữ ấn theo nhịp giao việc giữa bậc đài và Thiên Môn Điện.','Hộ tống'],
+          ['Thạch vệ ở vòng ngoài','Luyện né quét sau vạch ấn trước khi vào vùng hộ vệ thật.','Giao chiến'],
+          ['Bảy nhịp giữ Ấn An Mạch','Điều tức ở bệ kiểm sau khi cả ba trụ giữ cùng chiều linh lưu.','Điều tức']
+        ]
+      },
+      {
+        name:'Giữ hơi qua vòng tĩnh thất',
+        steps:[
+          {prompt:'Yến Thạch báo căn cơ vừa đủ. Hơi thở còn gấp do lên bậc, đàn hương đã cháy đều.', options:['Ngồi đợi hơi thở đều rồi vào vòng','Đưa khí lên ngay khi còn thở gấp','Đổi chỗ để ra gần cửa gió'], answer:0},
+          {prompt:'Dòng khí qua điểm dẫn thứ hai hơi lệch, nhưng điểm đầu đang yên.', options:['Dồn khí vào điểm thứ ba','Đẩy nhanh gấp đôi qua điểm lệch','Giảm nhịp và dẫn lại điểm thứ hai'], answer:2},
+          {prompt:'Vòng thứ ba khép thuận. Lục Uyển dặn thuốc và buổi xác nhận là hai việc riêng.', options:['Dùng đan ngay khi vòng vừa khép','Hoàn thành kiểm tra rồi tự chọn buổi dùng đan','Nhờ người khác xác nhận thay khi còn vận công'], answer:1},
+          {prompt:'Đèn tĩnh thất còn sáng đều. Khay đựng đan đã đặt bên tay thuận.', options:['Dừng ở thế ổn định chờ xác nhận','Mở cửa để khí ngoài tràn vào','Chuyển khay vào giữa vòng dẫn khí'], answer:0}
+        ],
+        jobs:[
+          ['Dòng yên qua bãi sen','Đối dấu linh khí ở đầm với mẫu nước cũ và ghi nơi vừa hồi dòng.','Khảo sát'],
+          ['Thuyền chở gỗ về bến','Đưa đội thợ quay lại sửa cầu sau khi đèn báo hạ lưu chuyển màu.','Hộ tống'],
+          ['Tàn Phù quanh trạm vắng','Dẹp tàn phù còn lệch nhịp ở trạm cũ mà giữ nguyên phù thật.','Giao chiến'],
+          ['Vòng tĩnh sau tiếng chuông','Chọn gian kín gió và tự hoàn tất một vòng vận công trước lần thử đột phá.','Điều tức']
+        ]
+      }
+    ];
+
+    const byId = id => document.getElementById(id);
+    const fresh = () => ({
+      stage: 0, step: 0, level: 1, roots: [], essence: 0, readyToStabilize: false,
+      perfected: false, breakthroughReady: false, route: null, routeStep: 0, pills: 0, attempts: 0,
+      outcome: null, battle: null, trial: null, trialsPassed: new Set(),
+      sides: new Set(), tierJobs: new Set(), completedContracts: new Set(), message: ''
+    });
+    let state = fresh();
+
+    const rootNames = {kim:'Kim', moc:'Mộc', thuy:'Thủy', hoa:'Hỏa', tho:'Thổ'};
+    // The standalone preview mirrors the game's cumulative odds as basis points.
+    function rollRoots(roll = Math.random) {
+      const draw = roll();
+      const count = [7000, 9300, 9900, 9990, 10000].findIndex(limit => draw < limit / 10000) + 1;
+      const available = Object.keys(rootNames);
+      return Array.from({length:count}, () => available.splice(Math.floor(roll() * available.length), 1)[0]);
+    }
+
+    const trainingCosts = [44, 62, 84, 104, 128, 156, 184, 218, 254, 300, 350];
+    // A trial can refer to scenes the player has already completed in this story stage.
+    const trialAfter = [2, 5, 7, 1, 4, 6, 2, 4, 4, 3, 1];
+    const trialIndex = () => state.perfected ? 10 : state.level - 1;
+    const trainingCost = () => trainingCosts[trialIndex()];
+    const awakened = () => state.roots.length > 0;
+    const ended = () => state.outcome === 'success';
+    function realm() {
+      if (state.outcome === 'success') return 'Trúc Cơ tầng 1';
+      if (state.perfected) return 'Luyện Khí Viên Mãn';
+      const period = state.level <= 3 ? 'Sơ kỳ' : state.level <= 6 ? 'Trung kỳ' : 'Hậu kỳ';
+      return `Luyện Khí ${period} · tầng ${state.level}`;
+    }
+    const route = () => routes.find(route => route.id === state.route);
+    const gateIsOpen = stage => stage.perfected ? state.perfected : state.level >= stage.level;
+    const meetsLevel = item => state.level >= (item.level || 1);
+    const canStart = item => meetsLevel(item) && (item.awakens || awakened()) && (!item.perfect || state.readyToStabilize);
+    const currentItem = stage => stage.steps[state.step];
+    const sideKey = index => `${state.stage}-${index}`;
+    const trainingReady = () => state.perfected ? state.breakthroughReady : state.readyToStabilize;
+    const trialPassed = () => state.trialsPassed.has(trialIndex());
+    const nextChapterPending = () => state.stage < chapters.length - 1 && gateIsOpen(chapters[state.stage + 1]);
+    const canTakeExtraWork = () => awakened() && !state.battle && state.trial === null && !ended();
+    const trialUnlocked = () => state.step >= trialAfter[trialIndex()];
+    const canStartTrial = () => canTakeExtraWork() && trialUnlocked() && !trialPassed() && !nextChapterPending();
+    const canTrain = () => awakened() && !trainingReady() && !ended() &&
+      trialPassed() && !nextChapterPending() && state.essence >= trainingCost() && !state.battle;
+
+    function earnEssence(amount) {
+      const nextCost = trainingCosts[trialIndex() + 1] ?? 0;
+      const reserve = Math.floor(nextCost * .20);
+      const cap = trainingReady() ? reserve : trainingCost() + reserve;
+      const earned = Math.max(0, Math.min(amount, cap - state.essence));
+      state.essence += earned;
+      return earned;
+    }
+
+    function rewardMessage(amount) {
+      if (!amount) return '';
+      const earned = earnEssence(amount);
+      return earned === amount ? ` Nhận ${earned} linh khí.` :
+        ` Nhận ${earned}/${amount} linh khí. Túi linh khí đã đầy.`;
+    }
+
+    function contractReward(index) {
+      const key = `${state.stage}-${state.perfected ? 'vien-man' : state.level}-${index}`;
+      const claimed = state.completedContracts.has(key);
+      const reward = Math.round(trainingCost() * .12);
+      return {key, claimed, reward:claimed ? Math.max(1, Math.floor(reward / 3)) : reward};
+    }
+
+    const tierJobKey = index => `${trialIndex()}-${index}`;
+    const tierJobReward = () => Math.round(trainingCost() * .16);
+    const routes = [
+      {id:'merit',name:'Đường công trạng',steps:[
+        'Trình thành tích cứu dân và phục hồi mạch với chấp sự, sau đó nhận phiếu kiểm tra tuyến nước.',
+        'Kiểm tra các trạm ấn sau khi dòng linh khí ổn định. Nộp kết quả để nhận một viên Trúc Cơ Đan.'
+      ],retrySteps:[
+        'Nhận lượt kiểm tra lại các cọc triều sau kỳ con nước mới.',
+        'Nộp bản ghi mới của ba cọc triều, xác nhận công trạng bổ sung và nhận một viên Trúc Cơ Đan.'
+      ]},
+      {id:'alchemy',name:'Đường tự luyện',steps:[
+        'Nhận công thức và tìm một Nguyệt Lộ Tinh ở điểm mạch trên Nguyệt Đài.',
+        'Thu một Thanh Liên Nhụy ở bãi đã hồi dòng tại Liên Vụ Đàm.',
+        'Thu một Địa Mạch Tủy ở hốc đá lộ tại Vọng Triều. Dùng đủ ba dược liệu và luyện một viên Trúc Cơ Đan.'
+      ],retrySteps:[
+        'Theo lời Đan Phòng, thu Nguyệt Lộ Tinh tại một điểm đã hồi linh khí trên Nguyệt Đài.',
+        'Lấy Thanh Liên Nhụy ở bãi Liên Vụ khác và Địa Mạch Tủy tại khe đá vừa lộ ở Vọng Triều.',
+        'Dùng lượng dược liệu vừa thu để luyện một viên Trúc Cơ Đan mới.'
+      ]}
+    ];
+    const routeSteps = selected => state.attempts ? selected.retrySteps : selected.steps;
+
+    function train() {
+      if (!canTrain()) return;
+      state.essence -= trainingCost();
+      if (state.perfected) {
+        state.breakthroughReady = true;
+        state.message = 'Tu vi Viên Mãn đã đủ 100%. Khi có Trúc Cơ Đan, bạn có thể thử đột phá.';
+      } else if (state.level === 10) {
+        state.readyToStabilize = true;
+        state.message = 'Tu vi tầng 10 đã đầy. Hoàn tất ba trụ rồi tới bài ổn định căn cơ.';
+      } else {
+        state.level++;
+        state.message = `Vận công hoàn tất. Đạt ${realm()}.`;
+      }
+    }
+
+    function complete(item, message = '') {
+      state.step++;
+      if (item.awakens && !awakened()) {
+        state.roots = rollRoots();
+        message = `Đã thức tỉnh Linh căn ${state.roots.map(id => rootNames[id]).join(' · ')}. Hãy lên Vấn Kiếm Phong.`;
+      }
+      state.perfected ||= Boolean(item.perfect);
+      state.message = (message || `Đã hoàn thành ${item.name}.`) + rewardMessage(item.reward);
+    }
+
+    function completeActivity(index) {
+      const activity = chapters[state.stage].sides[index];
+      state.sides.add(sideKey(index));
+      state.message = `Đã hoàn thành ${activity.name}.` + rewardMessage(activity.reward);
+    }
+
+    function answerTrial(index) {
+      const plan = trialPlans[trialIndex()];
+      const step = plan.steps[state.trial];
+      if (index !== step.answer) {
+        state.trial = null;
+        state.message = 'Thử thách chưa đạt. Linh khí được giữ, bạn có thể đọc lại dấu hiệu và thử lại.';
+        return;
+      }
+      state.trial++;
+      if (state.trial < plan.steps.length) {
+        state.message = 'Đã xử lý đúng. Tiếp tục quan sát ở bước sau.';
+        return;
+      }
+      state.trial = null;
+      state.trialsPassed.add(trialIndex());
+      state.message = `Đã vượt ${plan.name}. Đủ linh khí thì có thể vận công.`;
+    }
+
+    function startBattle(encounter, side) {
+      state.battle = {foe: encounter, side, hp: 100, enemyHP: encounter.health, turn: 0, opening: false, fell: false, sealed: 0};
+      state.message = `Đã vào trận gặp ${encounter.name}.`;
+    }
+
+    function settleBattle(message) {
+      const {side} = state.battle;
+      if (side === undefined) complete(currentItem(chapters[state.stage]), message);
+      else completeActivity(side);
+      state.battle = null;
+    }
+
+    function takeTurn(move) {
+      const match = state.battle;
+      if (!match || match.fell) return;
+      const announced = nextStrike(match);
+      const {seals} = match.foe;
+      let message;
+      if (move === 'attack') {
+        const damage = match.opening ? 41 : 23;
+        match.opening = false;
+        match.enemyHP = Math.max(0, match.enemyHP - damage);
+        if (!match.enemyHP && !seals.length) {
+          settleBattle(`Đã vượt qua ${match.foe.name}.`);
+          return;
+        }
+        match.hp = Math.max(0, match.hp - announced.damage);
+        const attackResult = seals.length ? 'Đã hạ nhiễu trận bằng Kiếm Khí.' : `Kiếm Khí gây ${damage} sát thương.`;
+        const damageResult = announced.damage ? ` Trúng ${announced.name}, mất ${announced.damage} Sinh lực.` : '';
+        message = attackResult + damageResult;
+      } else if (move === 'seal') {
+        if (!canSeal(match)) return;
+        message = `Đã xác minh ${seals[match.sealed]}.`;
+        match.opening = false;
+        match.sealed++;
+        if (match.sealed >= seals.length) {
+          settleBattle(`${message} ${match.foe.name} đã nhận ra trận lệnh hợp thức.`);
+          return;
+        }
+      } else {
+        match.opening = true;
+        message = `Đã lướt né ${announced.name}. ${seals.length ? 'Có thể tới trụ ấn.' : 'Đòn Kiếm Khí tiếp theo được tăng lực.'}`;
+      }
+      match.turn++;
+      match.fell = match.hp === 0;
+      state.message = match.fell ? 'Đã thua trận. Có thể thử lại từ đầu trận này.' : message;
+    }
+
+    function canSeal(match) {
+      return match.sealed < match.foe.seals.length && (match.opening || match.enemyHP <= match.foe.health / 2);
+    }
+
+    function nextStrike(match) {
+      return match.foe.telegraphs[match.turn % match.foe.telegraphs.length];
+    }
+
+    function renderBattle() {
+      const target = byId('battle');
+      const match = state.battle;
+      target.hidden = !match;
+      if (!match) {
+        target.replaceChildren();
+        return;
+      }
+      const announced = nextStrike(match);
+      target.innerHTML = `
+        <section class="combat" aria-label="Mô phỏng giao chiến">
+          <header><span class="sigil" aria-hidden="true">✦</span><div><h3>${match.foe.name}</h3>
+            <p>Hiệp ${match.turn + 1} · Mô phỏng theo lượt</p></div></header>
+          <div class="health">
+            <label>Sinh lực người chơi ${match.hp}/100<progress class="meter" max="100" value="${match.hp}"></progress></label>
+            <label>${match.foe.seals.length ? 'Nhiễu trận' : 'Sinh lực đối thủ'} ${match.enemyHP}/${match.foe.health}<progress class="meter" max="${match.foe.health}" value="${match.enemyHP}"></progress></label>
+          </div>
+          ${match.fell ? `
+            <div class="actions"><button type="button" data-action="retry">Thử lại trận này</button><button type="button" data-action="retreat">Rút lui</button></div>
+          ` : `
+            <div class="telegraph ${announced.damage > 20 ? 'danger' : ''}"><strong>${announced.name}</strong>
+              <p>${announced.tell}</p></div>
+            ${match.foe.seals.length ? `<p>Đã xác minh ${match.sealed}/${match.foe.seals.length} trụ ấn.</p>` : ''}
+            <div class="actions">
+              <button type="button" class="primary" data-action="attack">${match.opening ? 'Phản công Kiếm Khí' : 'Thi triển Kiếm Khí'}</button>
+              <button type="button" data-action="dodge">Lướt né</button>
+              ${match.foe.seals.length ? `<button type="button" data-action="seal" ${canSeal(match) ? '' : 'disabled'}>Xác minh trụ ${match.sealed + 1}</button>` : ''}
+              <button type="button" data-action="retreat">Rút lui</button>
+            </div>`}
+        </section>`;
+    }
+
+    function renderFinale() {
+      const locked = state.trial === null ? '' : 'disabled';
+      if (state.outcome === 'success') {
+        return '<h3>Đã khép Chương 1</h3><p>Đột phá thành công và ghi nhận Trúc Cơ tầng 1. Chuông dưới Nguyệt Đài vang thuận chiều, còn một dấu ấn trên lệnh bài hướng về thượng nguồn.</p>';
+      }
+      if (state.pills) {
+        if (!state.breakthroughReady) {
+          return '<h3>Đã có Trúc Cơ Đan</h3><p>Cần vận công tới 100% tu vi Viên Mãn trước khi dùng đan. Hoàn thành nhiệm vụ phụ hoặc việc giang hồ để thu linh khí.</p>';
+        }
+        return '<h3>Đã có Trúc Cơ Đan</h3><p>Bạn có thể dừng tại Viên Mãn hoặc chọn thử một kết quả đột phá. Mỗi lần dùng đúng một viên.</p>' +
+          '<div class="actions"><button type="button" class="primary" data-action="breakthrough" data-id="success">Thử thành công</button>' +
+          '<button type="button" data-action="breakthrough" data-id="failure">Thử thất bại</button></div>';
+      }
+      const selected = route();
+      if (selected) {
+        return `<h3>${selected.name}</h3><p>${routeSteps(selected)[state.routeStep]}</p>
+          <div class="actions"><button type="button" class="primary" data-action="route-step" ${locked}>Hoàn thành việc này</button></div>`;
+      }
+      const note = state.outcome === 'failure' ? 'Đã mất một viên. Tu vi Viên Mãn và nhiệm vụ đã xong vẫn được giữ. Chọn một đợt công trạng hoặc nguyên liệu mới để chuẩn bị lại.' :
+        'Chọn con đường phù hợp với nhân vật. Mỗi đường có thể tự hoàn tất.';
+      return `<h3>${state.outcome === 'failure' ? 'Đột phá thất bại' : 'Đường chuẩn bị Trúc Cơ Đan'}</h3><p>${note}</p>
+        <div class="actions">${routes.map(entry => `<button type="button" data-action="route" data-id="${entry.id}" ${locked}>${entry.name}</button>`).join('')}</div>`;
+    }
+
+    function renderMain(stage, gateOpen) {
+      const item = currentItem(stage);
+      const journal = stage.steps.map(({name, level}, index) =>
+        `<li class="${index < state.step ? 'done' : index === state.step && gateOpen ? 'current' : 'queued'}"
+          ${index === state.step && gateOpen ? 'aria-current="step"' : ''}>${name}${level ? ` · tầng ${level}` : ''}</li>`);
+      byId('journal').innerHTML = journal.join('');
+      let content = '';
+      if (!gateOpen) {
+        content = '<p>Hoàn thành nhiệm vụ phụ hoặc việc giang hồ rồi vận công để đạt tầng yêu cầu.</p>';
+      } else if (item) {
+        const alternate = item.alternate;
+        content = `<p class="kicker">${item.npc || stage.place}</p>
+          <p>${item.description}</p>
+          ${meetsLevel(item) ? '' : `<p>Cần đạt Luyện Khí tầng ${item.level} để nhận việc này.</p>`}
+          ${item.perfect && !state.readyToStabilize ? '<p>Còn thiếu 100% tu vi ở tầng 10. Có thể làm việc giang hồ rồi vận công.</p>' : ''}
+          <div class="actions"><button class="primary" type="button" data-action="main" ${canStart(item) && state.trial === null ? '' : 'disabled'}>${item.battle ? 'Vào trận' : item.label || 'Thực hiện'}</button>
+            ${alternate ? `<button type="button" data-action="alternate" ${meetsLevel(item) && state.trial === null ? '' : 'disabled'}>${alternate}</button>` : ''}</div>`;
+      } else if (state.stage < chapters.length - 1) {
+        const next = chapters[state.stage + 1];
+        const unlocked = gateIsOpen(next);
+        content = `<p>${unlocked ? 'Đã đủ điều kiện mở chặng tiếp theo.' :
+          `Đã xong chính tuyến chặng này. Còn thiếu ${next.perfected ? 'Luyện Khí Viên Mãn' : `Luyện Khí tầng ${next.level}`} để đi tiếp.`}</p>
+          <div class="actions"><button class="primary" type="button" data-action="next" ${unlocked && state.trial === null ? '' : 'disabled'}>Sang chặng tiếp theo</button></div>`;
+      } else {
+        content = renderFinale();
+      }
+      byId('objective').innerHTML = state.battle ? '' : `<div class="objective">${content}</div>`;
+      renderBattle();
+    }
+
+    function renderActivity(stage) {
+      byId('tier-jobs').innerHTML = nextChapterPending() || ended() ? '' : trialPlans[trialIndex()].jobs.map(([name, objective, kind], index) => {
+        const completed = state.tierJobs.has(tierJobKey(index));
+        return `<article class="activity"><span class="job-kind">${kind}</span><strong>${name}</strong><p>${objective}</p>
+          <button type="button" data-action="tier-job" data-id="${index}" ${completed || !canTakeExtraWork() ? 'disabled' : ''}>
+            ${completed ? 'Đã hoàn thành' : `Ghi kết quả · +${tierJobReward()} linh khí`}
+          </button></article>`;
+      }).join('');
+      byId('activities').innerHTML = stage.sides.map((entry, index) => {
+        const completed = state.sides.has(sideKey(index));
+        let label = entry.battle ? 'Vào trận tùy chọn' : entry.reward ? `Làm việc · +${entry.reward} linh khí` : 'Làm việc';
+        if (completed) label = 'Đã hoàn thành';
+        else if (!awakened()) label = 'Cần thức tỉnh Linh căn';
+        else if (!meetsLevel(entry)) label = `Cần Luyện Khí tầng ${entry.level}`;
+        return `<article class="activity"><strong>${entry.name}</strong><p>${entry.description}</p>
+          <button type="button" data-action="side" data-id="${index}" ${completed || !canTakeExtraWork() || !meetsLevel(entry) ? 'disabled' : ''}>${label}</button></article>`;
+      }).join('');
+      byId('repeat').innerHTML = '<p>Lượt đầu của mỗi việc trong tầng hiện tại có thưởng đầy đủ. Làm lại nhận ít linh khí hơn.</p>' +
+        stage.contracts.map((name, index) => {
+          const {claimed, reward} = contractReward(index);
+          const label = claimed ? 'Làm lại' : 'Lượt đầu';
+          return `<button type="button" data-action="repeat" data-id="${index}" ${canTakeExtraWork() ? '' : 'disabled'}>${name}<span>${label} · +${reward}</span></button>`;
+        }).join('');
+    }
+
+    function renderTrial() {
+      const panel = byId('trial-panel');
+      panel.hidden = nextChapterPending() || ended();
+      if (panel.hidden) return;
+      const plan = trialPlans[trialIndex()];
+      const step = plan.steps[state.trial];
+      const required = chapters[state.stage].steps[trialAfter[trialIndex()] - 1]?.name;
+      const trialStatus = trialPassed() ? 'Đã vượt thử thách' : trialUnlocked() ? 'Cần vượt trước khi vận công' : `Mở sau ${required}`;
+      panel.innerHTML = `<h3>${plan.name}</h3>
+        ${step ? `<p class="trial-status">Thử thách · Bước ${state.trial + 1}/${plan.steps.length}</p><p>${step.prompt}</p>
+          <div class="actions">${step.options.map((option, index) =>
+            `<button type="button" data-action="trial-answer" data-id="${index}">${option}</button>`).join('')}
+            <button type="button" data-action="trial-exit">Tạm dừng</button>
+          </div>` : `<p class="trial-status">${trialStatus}</p>
+            ${trialPassed() ? '' : `<div class="actions"><button type="button" data-action="trial-start" ${canStartTrial() ? '' : 'disabled'}>Vào thử thách</button></div>`}`}
+        ${state.message.startsWith('Thử thách chưa đạt') ? `<p>${state.message}</p>` : ''}`;
+    }
+
+    function render() {
+      const stage = chapters[state.stage];
+      const gateOpen = gateIsOpen(stage);
+      byId('progress').innerHTML = chapters.map(({short, level, perfected}, index) =>
+        `<li class="${index < state.stage ? 'passed' : ''}" ${index === state.stage ? 'aria-current="step"' : ''}>
+          <strong>${short}</strong>${perfected ? 'Viên Mãn' : `Tầng ${level}`}
+        </li>`).join('');
+      byId('location').textContent = stage.place;
+      byId('stage-name').textContent = stage.title;
+      byId('stage-intro').textContent = stage.intro;
+      const gate = byId('gate');
+      gate.classList.toggle('open', gateOpen);
+      gate.innerHTML = `<strong>${gateOpen ? 'Đã mở chặng' : 'Chưa đủ điều kiện'}</strong>
+        <span>${stage.perfected ? 'Luyện Khí Viên Mãn' : `Luyện Khí tầng ${stage.level}`}${stage.requires ? ` · ${stage.requires}` : ''}</span>`;
+      byId('realm').textContent = realm();
+      byId('roots').innerHTML = state.roots.length ? state.roots.map(id =>
+        `<span class="root"><img src="../../assets/ui/linh-can/${id}.png" alt="" width="20" height="20">${rootNames[id]}</span>`
+      ).join('') : 'Chưa thức tỉnh';
+      byId('pill-row').hidden = !state.perfected;
+      byId('pill').textContent = String(state.pills);
+      const needed = trainingCost();
+      byId('essence').textContent = trainingReady() || ended() ? String(state.essence) : `${state.essence} / ${needed}`;
+      byId('cultivation').textContent = trainingReady() && !ended() ? '100%' : '0%';
+      byId('essence-meter').max = needed;
+      byId('essence-meter').value = state.essence;
+      byId('essence-meter').hidden = trainingReady() || ended();
+      byId('train').disabled = !canTrain();
+      if (ended()) byId('train-help').textContent = 'Chương 1 đã hoàn thành.';
+      else if (!awakened()) byId('train-help').textContent = 'Chạm Đá Thử Linh tại Sơn Môn để bắt đầu.';
+      else if (nextChapterPending()) byId('train-help').textContent = 'Hoàn tất chính tuyến hiện tại để sang chặng tu luyện kế tiếp.';
+      else if (!trialPassed()) byId('train-help').textContent = 'Tích linh khí và vượt thử thách của tầng này để vận công.';
+      else if (state.perfected) byId('train-help').textContent = state.breakthroughReady ?
+        'Tu vi Viên Mãn đã đầy. Cần một viên Trúc Cơ Đan để thử đột phá.' : 'Tích linh khí và vận công để đạt 100% tu vi Viên Mãn.';
+      else if (state.level === 10) byId('train-help').textContent = 'Cần đủ 100% tu vi tầng 10 và vượt bài ổn định căn cơ để đạt Viên Mãn.';
+      else byId('train-help').textContent = 'Hoàn thành nhiệm vụ để thu linh khí, sau đó vận công để lên tầng.';
+      renderMain(stage, gateOpen);
+      renderActivity(stage);
+      renderTrial();
+      byId('stage-select').value = String(state.stage);
+      byId('feedback').textContent = state.message;
+    }
+
+    byId('stage-select').innerHTML = chapters.map(({short}, index) => `<option value="${index}">${short}</option>`).join('');
+
+    function interact(button) {
+      const stage = chapters[state.stage];
+      const item = currentItem(stage);
+      switch (button.dataset.action) {
+        case 'train': train(); break;
+        case 'trial-start':
+          if (!canStartTrial()) return;
+          state.trial = 0;
+          state.message = '';
+          break;
+        case 'trial-answer':
+          if (state.trial === null) return;
+          answerTrial(Number(button.dataset.id));
+          break;
+        case 'trial-exit':
+          state.trial = null;
+          state.message = 'Đã tạm dừng. Khi trở lại, bạn bắt đầu thử thách từ bước đầu.';
+          break;
+        case 'main':
+          if (!gateIsOpen(stage) || !item || !canStart(item) || state.battle || state.trial !== null) return;
+          if (item.battle) startBattle(item.battle);
+          else complete(item);
+          break;
+        case 'alternate':
+          if (!item?.alternate || !meetsLevel(item) || state.battle || state.trial !== null) return;
+          complete(item, 'Đã dẫn dây leo khỏi lối đi và đưa Mạc Tầm ra bãi khô.');
+          break;
+        case 'retry': startBattle(state.battle.foe, state.battle.side); break;
+        case 'retreat':
+          state.battle = null;
+          state.message = 'Đã rút lui. Tiến độ của chặng vẫn còn.';
+          break;
+        case 'attack': takeTurn('attack'); break;
+        case 'dodge': takeTurn('dodge'); break;
+        case 'seal': takeTurn('seal'); break;
+        case 'next':
+          if (item || state.trial !== null || !gateIsOpen(chapters[state.stage + 1])) return;
+          state.stage++;
+          state.step = 0;
+          state.message = `Đã mở ${chapters[state.stage].title}.`;
+          break;
+        case 'side': {
+          const index = Number(button.dataset.id);
+          const activity = stage.sides[index];
+          if (!canTakeExtraWork() || state.sides.has(sideKey(index)) || !meetsLevel(activity)) return;
+          if (activity.battle) startBattle(activity.battle,index);
+          else completeActivity(index);
+          break;
+        }
+        case 'tier-job': {
+          const index = Number(button.dataset.id), key = tierJobKey(index);
+          if (!canTakeExtraWork() || nextChapterPending() || state.tierJobs.has(key)) return;
+          state.tierJobs.add(key);
+          const [name] = trialPlans[trialIndex()].jobs[index];
+          state.message = `Đã hoàn thành ${name}.` + rewardMessage(tierJobReward());
+          break;
+        }
+        case 'repeat': {
+          if (!canTakeExtraWork()) return;
+          const index = Number(button.dataset.id);
+          const {key, reward} = contractReward(index);
+          state.completedContracts.add(key);
+          state.message = `Đã hoàn thành ${stage.contracts[index]}.` + rewardMessage(reward);
+          break;
+        }
+        case 'route':
+          if (state.trial !== null) return;
+          state.route = button.dataset.id;
+          state.routeStep = 0;
+          state.outcome = null;
+          state.message = `Đã chọn ${route().name}.`;
+          break;
+        case 'route-step': {
+          if (state.trial !== null) return;
+          const steps = routeSteps(route());
+          state.routeStep++;
+          if (state.routeStep === steps.length) state.pills++;
+          state.message = state.pills ? 'Đã nhận một viên Trúc Cơ Đan.' : 'Đã ghi nhận một bước chuẩn bị.';
+          if (!state.breakthroughReady) state.message += rewardMessage(24);
+          break;
+        }
+        case 'breakthrough': {
+          if (!state.perfected || !state.breakthroughReady || !state.pills || ended()) return;
+          state.pills--;
+          state.attempts++;
+          state.outcome = button.dataset.id;
+          state.route = null;
+          state.message = state.outcome === 'success' ? 'Đã dùng một viên Trúc Cơ Đan. Chạm ngưỡng Trúc Cơ tầng 1.' :
+            'Đã dùng một viên Trúc Cơ Đan. Tu vi Viên Mãn và tiến độ chính tuyến được giữ.';
+          break;
+        }
+        case 'jump': {
+          const index = Number(byId('stage-select').value);
+          const target = chapters[index];
+          state = {...fresh(), stage:index, level:target.level, perfected:Boolean(target.perfected),
+            roots:index ? rollRoots() : [],
+            message:`Đang thử chặng ${target.short}. Mốc trước được giả lập là đã hoàn thành.`};
+          break;
+        }
+        case 'reset': state = fresh(); break;
+        default: return;
+      }
+      const {action, id} = button.dataset;
+      render();
+      if (!button.isConnected) {
+        const matching = Array.from(document.querySelectorAll(`[data-action="${action}"]:not([disabled])`))
+          .find(next => next.dataset.id === id);
+        const trialControls = action.startsWith('trial-') && document.querySelector('#trial-panel button:not([disabled]), #train:not([disabled])');
+        (matching || trialControls || document.querySelector('#battle button:not([disabled]), #objective button:not([disabled])'))?.focus({preventScroll:true});
+      }
+    }
+
+    document.addEventListener('click', event => {
+      const button = event.target.closest('button[data-action]');
+      if (button && !button.disabled) interact(button);
+    });
+
+    render();
+  </script>
+</body>
+</html>

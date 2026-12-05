@@ -96,7 +96,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       combat.resetJump();
       Object.assign(hero,{x,y});
     },
-    goTo(x,y){ combat.stopMeditation(); return autoRun.goTo(hero,x,y); },
+    goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
     attack(){ cancelRun(); return combat.attack(); },
     castSpiritSkill(skill){
       if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;

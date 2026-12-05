@@ -1,5 +1,7 @@
 # Kế hoạch triển khai cốt truyện Luyện Khí
 
+Thiết kế Chương 1 đang dùng nằm ở [Vết Nứt Dưới Trận Nguyệt](chuong-1-luyen-khi/cot-truyen.md), cùng [lộ trình từng bước](chuong-1-luyen-khi/trien-khai.md), [danh mục sinh vật](chuong-1-luyen-khi/sinh-vat.md) và [bản mô phỏng](chuong-1-luyen-khi/mo-phong.html). Bản đề cương ban đầu được lưu bên dưới.
+
 ## Mục tiêu và phạm vi
 
 Triển khai **Hàn Mạch dưới Nguyệt Đài** thành một phần truyện chơi được, từ lúc kiếm khách nhập môn ở Tông Môn đến khi đóng van nhánh, cứu thôn hạ lưu, đạt Luyện Khí Viên Mãn và thử đột phá. Cảnh giới lên chậm và khó. Mỗi nút thắt lớn cần cho người chơi thấy mình đang chuẩn bị để đi đâu, học gì hoặc nhận trách nhiệm nào.

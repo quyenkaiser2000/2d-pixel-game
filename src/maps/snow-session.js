@@ -8,6 +8,7 @@ import { createCombat } from '../skills/combat.js';
 import { createSnowWolf } from '../npcs/snow-wolf.js';
 import { createMap } from './snow-forest.js';
 import { createSnowRenderer } from './render-snow-forest.js';
+import { createSnowStory } from './snow-story.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
 
@@ -70,6 +71,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
+  const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut());
+  world.chapterDestination=story.chapterDestination;
   const swordsman=pvp.attach(combat,createSwordsmanRenderer(ctx,atlases,hero,combat,effects,{
     project,
     drawShadow,
@@ -79,7 +82,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       return enemy.encounter.hurt>.20 && !reducedEffects.matches ? .72 : 1;
     }
   }));
-  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel,project);
+  const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,renderPixel,project,story.markers);
   let last;
 
   function advance(dt) {
@@ -92,6 +95,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
     }
     if(hero.hp<=0 && hero.destination) autoRun.cancel(hero);
+    story.update(dt);
   }
 
   function frame(now,resumed=false) {
@@ -113,6 +117,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     updateLocation();
     combat.updateHUD();
     enemy.updateEncounterHUD();
+    story.update(0);
     renderer.drawScene(0,0);
   }
 
@@ -124,6 +129,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
+    interact:story.interact, trackedChapterWork:story.trackedChapterWork,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
     setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
@@ -141,7 +147,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       return true;
     },
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); },
-    goTo(x,y){ combat.stopMeditation(); return autoRun.goTo(hero,x,y); },
+    goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
       combat.stopMeditation();

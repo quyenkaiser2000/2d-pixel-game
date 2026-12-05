@@ -47,6 +47,21 @@ test('A separated area with no opening does not create a route',async()=>{
   assert.equal(route,null);
 });
 
+test('Quest routes stop within reach and reject a fallback outside interaction range', async()=>{
+  const autoRun=createAutoRun(world);
+  const character=createSwordsman([40,124],world.canWalk,()=>false,{axes:()=>({x:0,y:0})},
+    undefined,undefined,undefined,autoRun);
+  const {hero}=character;
+  assert.ok(await autoRun.goTo(hero,112,124,{arrivalRadius:16}));
+  assert.deepEqual(hero.destination,{x:97,y:124});
+  for(let i=0;i<120 && hero.destination;i++) character.move(1/60);
+  assert.deepEqual([hero.x,hero.y],[97,124]);
+  assert.ok(await autoRun.goTo(hero,112,124,{arrivalRadius:16}));
+  assert.equal(hero.destination,undefined);
+  assert.equal(await autoRun.goTo(hero,97,40,{arrivalRadius:6}),false);
+  assert.equal(hero.destination,undefined);
+});
+
 test('Auto-run clears the outer footing at the great Tông Môn gate',async()=>{
   const gate=sites.find(site=>site.type==='gate' && site.style==='great');
   const solid=createSceneryCollision([gate]);

@@ -211,17 +211,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
 
-  function drawSwordLungeArrow(axis, progress) {
+  function drawSwordLungeArrow(axis, progress, tip) {
     const reduced=reducedEffects.matches;
     const flare=1-progress;
     const length=(reduced ? 22 : 31)+flare*8;
     const spread=(reduced ? 5 : 8)+flare*5;
     ctx.save();
-    ctx.translate(0,-16);
+    ctx.translate(tip[0],tip[1]);
     ctx.transform(axis.x,axis.y,-axis.y,axis.x,0,0);
     ctx.globalAlpha*=.9-.35*progress;
-    polygon(ctx,'#8fe9df',[[-length,-spread],[0,0],[-length,spread],[-length*.55,spread*.28],[-length*.18,0],[-length*.55,-spread*.28]]);
-    polygon(ctx,'#eafff5',[[-length*.72,-spread*.48],[2,0],[-length*.72,spread*.48],[-length*.3,0]]);
+    polygon(ctx,'#5ccfcf',[[-length,-spread],[0,0],[-length,spread],[-length*.55,spread*.28],[-length*.18,0],[-length*.55,-spread*.28]]);
+    polygon(ctx,'#b8fff3',[[-length*.72,-spread*.48],[3,0],[-length*.72,spread*.48],[-length*.3,0]]);
+    polygon(ctx,'#eafff5',[[-length*.5,-spread*.25],[1,0],[-length*.5,spread*.25],[-length*.2,0]]);
     pixel(ctx,0,0,4,2,'#ffffff');
     ctx.restore();
   }
@@ -238,7 +239,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const progress=loading ? dash.age/phaPhongKiemEffect.windup :
         (dash.age-phaPhongKiemEffect.windup)/(phaPhongKiemEffect.duration-phaPhongKiemEffect.windup);
       const tip=drawSwordLungePose(dash.direction,loading,weapon,axis);
-      if (!loading) drawSwordLungeArrow(axis,Math.max(0,Math.min(1,progress)));
+      if (!loading) drawSwordLungeArrow(axis,Math.max(0,Math.min(1,progress)),tip);
       ctx.save();
       ctx.translate(tip[0],tip[1]);
       ctx.globalAlpha*=loading ? .55 : .9;

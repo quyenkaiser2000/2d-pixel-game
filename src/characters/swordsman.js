@@ -1,4 +1,5 @@
 import {getMount} from './mounts.js';
+import {snowWolfId, wolfMountRunDistance} from './snow-wolf-motion.js';
 import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
@@ -28,7 +29,8 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
     const mountPace = getMount(hero.mounted)?.speedMultiplier ?? 1;
-    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate*mountPace;
+    const mountAcceleration = hero.mounted === snowWolfId ? .52 + .48 * Math.min(1, hero.stride/wolfMountRunDistance) : 1;
+    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate*mountPace*mountAcceleration;
     const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);

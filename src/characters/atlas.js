@@ -1,8 +1,10 @@
+import {snowWolfFiles} from './snow-wolf-motion.js';
 import {bodyAtlas} from './body-poses.js';
 import { swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
   body:bodyAtlas,
+  ...snowWolfFiles,
   longLanRider: new URL('../../assets/mounts/long-lan-ky-si-tam-huong.webp', import.meta.url).href,
   longLan: new URL('../../assets/mounts/long-lan-sau-nhip.webp', import.meta.url).href,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,

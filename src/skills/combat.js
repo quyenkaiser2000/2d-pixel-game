@@ -145,7 +145,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
-  function toggleMount(id = hero.mounted ?? defaultMount.id) {
+  let lastMountId = defaultMount.id;
+
+  function toggleMount(id = hero.mounted ?? lastMountId) {
     const mount = getMount(id);
     if (!mount) return false;
     if (hero.mounted === id) {
@@ -156,6 +158,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (!canAct() || hero.hp <= 0 || hero.meditating || hero.cultivationRite || hero.jumpProgress !== undefined ||
         dash.active || dash.requested || fight.index >= 0 || windingUp() || body.busy()) return false;
     hero.mounted = id;
+    lastMountId = id;
     hero.stride = 0;
     showStatus(`Đang cưỡi ${mount.name}`);
     return true;

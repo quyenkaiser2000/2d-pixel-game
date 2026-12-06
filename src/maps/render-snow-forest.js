@@ -1,3 +1,4 @@
+import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, viewWidth, viewHeight} from '../engine/pixels.js';
 import {directions, directionReach} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
@@ -100,7 +101,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   }
 
   // Cycle from reach to forepaw contact, gather, hindpaw contact, then push-off.
-  const wolfGallop = [[3,-1],[-1,0],[4,-1],[-1,1],[-1,2]];
 
   const wolfDissolveDuration = 1.12;
   const wolfShards = [
@@ -169,12 +169,10 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const running=wolf.moving && wolf.running;
     const walking=wolf.moving && !running;
     const gait=wolf.gait/(running?8:11);
-    const walkCycle=wolf.gait/26.4;
     const jump=pounce?Math.sin(Math.PI*wolf.traveled/wolf.range)*11:
-      running?1.1*(1+Math.cos(gait*Math.PI*2/wolfGallop.length)):
-      walking && !reducedEffects.matches?.25*(1-Math.cos(walkCycle*Math.PI*4)):0;
+      wolf.moving?wolfGaitLift(wolf.gait,running,reducedEffects.matches):0;
     let frame=0, motionFrame=-1, tweenFrame=-1;
-    if (running) [motionFrame,tweenFrame]=wolfGallop[Math.floor(gait)%wolfGallop.length];
+    if (running) [motionFrame,tweenFrame]=wolfRunPose(wolf.gait);
     else if (wolf.moving) motionFrame=Math.floor(gait)%3;
     else if (state==='lunge') frame=3;
     else if (state==='windup') {
@@ -212,7 +210,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)+(spiritRecoil?.y ?? 0)));
     ctx.scale(wolf.facing,breath*crouch);
     if (recoil>0) ctx.translate(-recoil,0);
-    const usedWalk=walking && drawWolfWalk(Math.floor((walkCycle%1)*6));
+    const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait));
     if (!usedWalk && !drawWolfTween(tweenFrame) && !drawWolfMotion(motionFrame)) {
       const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3);
       if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0));

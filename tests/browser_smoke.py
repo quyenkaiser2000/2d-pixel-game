@@ -2526,8 +2526,66 @@ def mobile_landscape_hud(browser, url):
         expect(desktop_page.locator('#hud-shortcuts')).to_be_visible()
         expect(desktop_page.locator('.hud-hotbar .hud-slot:visible')).to_have_count(8)
         expect(desktop_page.locator('.pad')).to_be_hidden()
+        assert desktop_page.locator('#account-dialog input').evaluate_all("""inputs =>
+            inputs.every(input => parseFloat(getComputedStyle(input).fontSize) < 16)""")
     finally:
         desktop_page.close()
+
+
+def mobile_landscape_zoom(browser, url):
+    page = browser.new_page(viewport={'width': 844, 'height': 390}, has_touch=True, is_mobile=True,
+                            reduced_motion='reduce')
+    try:
+        page.add_init_script(f'({OBSERVE_CANVAS})()')
+        page.goto(url + '#khe-truc')
+        ready(page, 'khe-truc', timeout=20000)
+        cdp = page.context.new_cdp_session(page)
+
+        def zoom(scale):
+            cdp.send('Emulation.setPageScaleFactor', {'pageScaleFactor': scale})
+            page.wait_for_function('scale => Math.abs(visualViewport.scale - scale) < .01', arg=scale)
+
+        def expect_fit(selectors):
+            page.wait_for_function("""selectors => {
+              const {offsetLeft, offsetTop, width, height} = visualViewport;
+              const shell = document.querySelector('.game-shell').getBoundingClientRect();
+              if (Math.abs(shell.width - width) > 1 || Math.abs(shell.height - height) > 1) return false;
+              return selectors.every(selector => {
+                const rect = document.querySelector(selector).getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0 &&
+                  rect.left >= offsetLeft - 1 && rect.top >= offsetTop - 1 &&
+                  rect.right <= offsetLeft + width + 1 && rect.bottom <= offsetTop + height + 1;
+              });
+            }""", arg=['.game-shell', '#world', *selectors], timeout=5000)
+
+        controls = ['.pad', '#open-cultivation-hud', '#mobile-primary-skill', '#dash', '#jump',
+                    '#minimap-button', '#mobile-feature-toggle']
+        zoom(1.33)
+        expect_fit(controls)
+        toggle = page.locator('#mobile-feature-toggle')
+        toggle.tap()
+        expect(toggle).to_have_attribute('aria-expanded', 'true')
+        expect_fit([*controls, '#hud-shortcuts'])
+        page.locator('#hud-shortcuts [data-hud-page="equipment"]').tap()
+        dialog = page.locator('#feature-dialog[open]')
+        expect(dialog.locator('[data-hud-panel="equipment"]')).to_be_visible()
+        expect_fit(['#feature-dialog', '#feature-dialog .hud-dialog-close'])
+        dialog.locator('.hud-dialog-close').tap()
+        page.locator('#mobile-primary-skill').tap()
+        expect(page.locator('#combat-status')).to_contain_text('Hoành Trảm')
+
+        zoom(1)
+        expect_fit(controls)
+        assert page.locator('#account-dialog input').evaluate_all("""inputs =>
+            inputs.every(input => parseFloat(getComputedStyle(input).fontSize) >= 16)""")
+        page.set_viewport_size({'width': 390, 'height': 844})
+        expect(toggle).to_be_hidden()
+        zoom(1.33)
+        expect(page.locator('.game-shell')).to_have_css('transform', 'none')
+        zoom(1)
+        expect_fit(['.pad', '#minimap-button', '#hud-shortcuts'])
+    finally:
+        page.close()
 
 
 def touch_equipment_hud(page, url):
@@ -2780,6 +2838,7 @@ def main():
                 progression_hud(desktop_page, url)
                 touch(touch_page, url)
                 mobile_landscape_hud(browser, url)
+                mobile_landscape_zoom(browser, url)
                 spirit_roots_hud(touch_page, url, touch=True)
                 skills_hud(touch_page, url, touch=True)
                 touch_equipment_hud(touch_page, url)

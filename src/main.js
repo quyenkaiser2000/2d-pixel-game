@@ -36,6 +36,7 @@ import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, di
 import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindMobileFeatureMenu, mobileLandscapeQuery } from './ui/mobile-feature-menu.js';
+import { bindMobileViewport } from './ui/mobile-viewport.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
@@ -226,6 +227,7 @@ const accountDialog = document.querySelector('#account-dialog');
 const characterCreationDialog = document.querySelector('#character-creation-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
 const mobileLandscape = matchMedia(mobileLandscapeQuery);
+bindMobileViewport(view.closest('.game-shell'), mobileLandscape);
 const mobileFeatureToggle = document.querySelector('#mobile-feature-toggle');
 const mobileFeatureMenu = bindMobileFeatureMenu(mobileFeatureToggle, shortcuts, mobileLandscape);
 const skillBar = document.querySelector('.hud-hotbar');

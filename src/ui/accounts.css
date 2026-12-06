@@ -47,3 +47,7 @@
 }
 
 #account-dialog p { margin: .8rem 0; }
+
+@media (pointer: coarse) {
+  #account-dialog input, #character-name { font-size: max(16px, 1rem) }
+}

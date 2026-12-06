@@ -18,6 +18,26 @@
     text-size-adjust: 100%;
   }
 
+  .game-shell[data-mobile-viewport-fit] {
+    position: absolute;
+    left: var(--mobile-viewport-left);
+    top: var(--mobile-viewport-top);
+    width: var(--mobile-viewport-width);
+    height: var(--mobile-viewport-height);
+    transform: scale(var(--mobile-viewport-scale));
+    transform-origin: top left;
+  }
+
+  .game-shell[data-mobile-viewport-fit] dialog:modal {
+    inset: var(--mobile-viewport-center-y) auto auto var(--mobile-viewport-center-x) !important;
+    margin: 0;
+    max-width: calc(var(--mobile-viewport-width) - 24px) !important;
+    max-height: calc(var(--mobile-viewport-height) - 24px) !important;
+    transform-origin: top left;
+    translate: calc(-50% * var(--mobile-viewport-scale)) calc(-50% * var(--mobile-viewport-scale));
+    scale: var(--mobile-viewport-scale);
+  }
+
   .hud-sidebar {
     top: var(--mobile-top);
     left: var(--mobile-left);

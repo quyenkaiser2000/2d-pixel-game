@@ -22,11 +22,14 @@ function createSkillButton(slot, skill) {
   return {button, timer};
 }
 
-export function bindSkillHotbar(bar, remaining) {
+export function bindSkillHotbar(bar, remaining, primaryButton) {
   const slots = Array.from(bar.querySelectorAll('[data-hotbar-slot]'), cell => ({
     cell, slot:Number(cell.dataset.hotbarSlot), emptyKey:cell.querySelector(':scope > kbd'),
     comboButton:cell.querySelector('#strike'), skill:null, controls:null
   }));
+  const primaryArt = primaryButton.querySelector('.hud-skill-art');
+  const primaryLabel = primaryButton.querySelector('.hud-action-label');
+  const primaryControls = {button:primaryButton, timer:primaryButton.querySelector('.hud-skill-timer')};
   const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:1});
 
   return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0} = {}) {
@@ -34,6 +37,7 @@ export function bindSkillHotbar(bar, remaining) {
     for (const binding of slots) {
       const {cell, slot, emptyKey, comboButton} = binding;
       const skill = book.skillAt(slot);
+      const isPrimary = slot === 1;
       if (binding.skill !== skill) {
         binding.skill = skill;
         binding.controls = skill && skill.action !== 'basic-attack' ? createSkillButton(slot, skill) : null;
@@ -41,23 +45,34 @@ export function bindSkillHotbar(bar, remaining) {
         cell.replaceChildren(button);
         if (skill) cell.removeAttribute('aria-label');
         else cell.setAttribute('aria-label', `Ô ${slot} trống`);
+        if (isPrimary) {
+          const label = skill?.action === 'basic-attack' ? 'Chém' : 'Ô 1';
+          primaryButton.hidden = !skill;
+          primaryButton.setAttribute('aria-label', skill ? `${label} · ${skill.name}` : label);
+          primaryArt.dataset.skillIcon = skill?.icon ?? '';
+          setText(primaryLabel, label);
+        }
       }
-      if (!binding.controls) continue;
+      if (!binding.controls && !(isPrimary && skill)) continue;
 
-      const {button, timer} = binding.controls;
-      button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
-      button.toggleAttribute('data-skill-return', skill === returnSkill);
-      button.toggleAttribute('data-skill-powered', powered.includes(skill));
       const time = remaining(player, skill.id);
       const cooling = time > 0 && skill !== returnSkill;
       const lowQi = skill !== returnSkill && hero.qi < (skill.qiCost ?? 0);
-      timer.hidden = !cooling;
-      if (cooling) setText(timer, `${seconds.format(Math.ceil(time * 10) / 10)}s`);
       const lowSeals = seals < (skill.minimumSeals ?? 0);
       const unavailable = String(cooling || lowQi || lowSeals);
-      if (button.getAttribute('aria-disabled') !== unavailable) button.setAttribute('aria-disabled', unavailable);
       const title = skill === returnSkill ? 'Về điểm đặt phù' : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn` : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí` : skill.name;
-      if (button.title !== title) button.title = title;
+      const controls = isPrimary ? [primaryControls, binding.controls] : [binding.controls];
+      for (const control of controls) {
+        if (!control) continue;
+        const {button, timer} = control;
+        button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
+        button.toggleAttribute('data-skill-return', skill === returnSkill);
+        button.toggleAttribute('data-skill-powered', powered.includes(skill));
+        timer.hidden = !cooling;
+        if (cooling) setText(timer, `${seconds.format(Math.ceil(time * 10) / 10)}s`);
+        if (button.getAttribute('aria-disabled') !== unavailable) button.setAttribute('aria-disabled', unavailable);
+        if (button.title !== title) button.title = title;
+      }
     }
   };
 }

@@ -1,0 +1,379 @@
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px) {
+  .game-shell {
+    --mobile-margin: clamp(8px, 1.3cqw, 14px);
+    --mobile-left: max(var(--mobile-margin), calc(env(safe-area-inset-left) + 4px));
+    --mobile-right: max(var(--mobile-margin), calc(env(safe-area-inset-right) + 4px));
+    --mobile-top: max(var(--mobile-margin), calc(env(safe-area-inset-top) + 4px));
+    --mobile-bottom: max(var(--mobile-margin), calc(env(safe-area-inset-bottom) + 4px));
+    --mobile-sidebar-width: clamp(174px, 23cqw, 224px);
+    --mobile-control-gap: clamp(8px, 1.15cqw, 11px);
+    --mobile-pad-size: clamp(96px, min(15cqw, 31dvh), 132px);
+    --slot: clamp(40px, min(5.2cqw, 14.3dvh), 43px);
+    --action-size: var(--slot);
+    --mobile-primary-size: clamp(58px, min(8.2cqw, 20dvh), 68px);
+    --mobile-combat-width: calc(6.6 * var(--slot));
+    --mobile-combat-height: calc(4.2 * var(--slot));
+    --cultivation-size: clamp(46px, 6cqw, 54px);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  .hud-sidebar {
+    top: var(--mobile-top);
+    left: var(--mobile-left);
+    grid-auto-flow: row;
+    gap: 5px;
+  }
+
+  .hud-player, .hud-journey { width: var(--mobile-sidebar-width) }
+
+  .hud-player {
+    --plaque-offset: 0px;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 6px 8px;
+    column-gap: 5px;
+    row-gap: 2px;
+  }
+  .hud-player::before { border-image-width: 19px 25px }
+  .hud-portrait { grid-row: span 2; width: clamp(38px, 5.8cqw, 52px) }
+  .hud-player-identity { gap: 1px; padding-bottom: 2px }
+  .hud-player-heading, .hud-player-meta { gap: 1px 4px; padding-inline-end: 0 }
+  #hero-name {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: clamp(13px, 1.75cqw, 17px);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #hero-path, .hud-player-meta { font-size: clamp(8px, 1.15cqw, 11px) }
+  #hero-path, .hud-player-power { padding: 2px 4px }
+  .hud-player-meta { display: grid; grid-template-columns: minmax(0, 1fr) max-content }
+  #hero-realm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .hud-player-power { --power-cut: 4px; gap: 2px; font-size: 0 }
+  .hud-player-power b, .hud-player-power .hud-power-swords { font-size: clamp(9px, 1.3cqw, 12px) }
+  .hud-vitals { grid-column: 2; column-gap: 3px; row-gap: 1px }
+  .hud-vitals .hud-meter { font-size: clamp(8px, 1.1cqw, 10px) }
+  .hud-vitals .hud-meter-track { min-height: 12px }
+  .hud-vitals .hud-life .hud-meter-track { --track-inset: 2px; --track-corner: 5px; min-height: 14px }
+  .hud-life .hud-meter-track::after { inset-inline-start: 4px; width: 4px; height: 4px }
+  .hud-vitals .hud-meter-value { margin-inline: 2px; font-size: inherit }
+
+  .hud-journey { padding: 2px; border-width: 4px; border-image-width: 13px 19px }
+  .hud-journey-journal { min-height: 31px; gap: 4px; padding: 2px 7px }
+  .hud-journey-journal .hud-icon { width: 16px }
+  #journey-zone, .hud-quest-detail { display: none }
+  .hud-quest-list { margin-top: 2px; gap: 3px }
+  .hud-quest-card {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .hud-quest-card-head {
+    justify-content: center;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+    margin: 1px;
+    padding: 1px 4px;
+    border-bottom: 0;
+  }
+  .hud-quest-kind { gap: 3px }
+  .hud-quest-card button { min-height: 36px; align-content: center; padding: 3px 5px }
+  .hud-quest-card button:not(:disabled) { padding-inline-end: 14px }
+  .hud-quest-card button:not(:disabled)::after {
+    inset-block-start: 50%;
+    inset-inline-end: 2px;
+    width: 10px;
+    transform: translateY(-50%);
+  }
+  .hud-quest-card:has(#training-prompt:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud-quest-card:has(#training-prompt:not([hidden])) .hud-quest-card-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #training-prompt {
+    margin: 0 1px;
+    padding: 3px 5px;
+    font-size: clamp(10px, 1.24cqw, 12px);
+    line-height: 1.23;
+  }
+  #journey-route-status, #journey-speech {
+    position: absolute;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    inset-inline-start: calc(100% + 8px);
+    top: 2px;
+    width: clamp(110px, 20cqw, 165px);
+    margin: 0;
+    padding: 3px 5px;
+    overflow: hidden;
+    border: 1px solid #587b74;
+    background: #132a33f5;
+    line-height: 1.24;
+  }
+  #journey-route-status:not([hidden]) + #journey-speech {
+    inset-inline-start: calc(100% + 8px);
+    top: 34px;
+  }
+
+  .hud-center {
+    top: var(--mobile-top);
+    left: calc(var(--mobile-left) + var(--mobile-sidebar-width) + 8px);
+    right: calc(var(--mobile-right) + max(70px, var(--minimap-size)) + 8px);
+    width: auto;
+    max-width: none;
+    gap: 4px;
+    transform: none;
+  }
+  .hud-location {
+    justify-content: center;
+    min-height: 0;
+    max-width: 100%;
+    gap: 4px;
+    border-width: 7px 12px;
+    border-image-width: 10px 17px;
+  }
+  .hud-location strong { font-size: clamp(12px, 1.65cqw, 17px); overflow-wrap: anywhere }
+  .hud-location .hud-region-icon { width: 15px; height: 15px }
+  #combat-status { margin: 1px 0 0; font-size: clamp(9px, 1.14cqw, 12px); white-space: normal }
+  .hud-location.is-quiet { opacity: 1 }
+  .hud-location.is-quiet #combat-status { display: none }
+  .hud-target, .hud-target[data-rank="boss"] {
+    width: min(100%, clamp(160px, 32cqw, 300px));
+    padding: 4px 8px;
+  }
+  .hud-target-heading { gap: 2px 4px; margin-bottom: 3px }
+  #hud-target-name, .hud-target[data-rank="boss"] #hud-target-name { font-size: clamp(11px, 1.5cqw, 15px) }
+  .hud-target .hud-enemy-health { min-height: 13px; font-size: 10px }
+  #hud-target-detail, #hud-target-focus { margin-block: 2px; font-size: 9px }
+  #retry-encounter { min-height: 36px }
+
+  .hud-dock { bottom: var(--mobile-bottom); display: block; padding: 0 }
+  .hud-skill-bar, .hud-actions { display: contents }
+  .hud-hotbar { display: block }
+  .hud-skill-bar::before, .hud-skill-bar::after, .hud-actions::before { content: none }
+  .hud-dock :is(.hud-slot, .hud-actions > button) {
+    --control-size: var(--slot);
+    position: absolute;
+    right: calc(var(--mobile-right) + var(--control-right) * var(--slot) - var(--control-size) / 2);
+    bottom: calc(var(--control-up) * var(--slot) - var(--control-size) / 2);
+  }
+  .hud-hotbar [data-hotbar-slot="1"] { display: none }
+  /* Centers are measured in slot diameters from the safe right and bottom edges. */
+  [data-hotbar-slot="2"] { --control-right: .6; --control-up: 2.2 }
+  [data-hotbar-slot="3"] { --control-right: 1.9; --control-up: 2.625 }
+  [data-hotbar-slot="4"] { --control-right: 3.25; --control-up: 2.2 }
+  [data-hotbar-slot="5"] { --control-right: 3.7; --control-up: .9 }
+  [data-hotbar-slot="6"] { --control-right: .825; --control-up: 3.65 }
+  [data-hotbar-slot="7"] { --control-right: 3.4; --control-up: 3.5 }
+  [data-hotbar-slot="8"] { --control-right: 4.775; --control-up: 1.825 }
+  .hud-hotbar :is(.hud-slot, .hud-skill, .hud-skill-art) { border-radius: 50% }
+  .hud-hotbar .hud-skill { overflow: hidden }
+  .hud-hotbar .hud-slot:not(:has(button)) { background: #142832bd }
+  .hud-dock kbd, #interact kbd { display: none }
+  .hud-hotbar .hud-slot > kbd {
+    display: block;
+    position: static;
+    transform: none;
+    border: 0;
+    background: transparent;
+    color: #c6ad82;
+    font-size: 11px;
+  }
+  .game-shell .controls, .game-shell:is([data-talisman-mode], [data-body-mode]) .controls { display: none }
+  .hud-cultivation {
+    left: calc(var(--mobile-left) + var(--mobile-pad-size) + var(--mobile-control-gap));
+    bottom: 0;
+    transform: none;
+  }
+  #open-cultivation-hud { inset: 0 }
+  .hud-cultivation-readout {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    bottom: -2px;
+    padding: 3px 5px;
+    border: 1px solid #9d865c;
+    border-radius: 6px;
+    background: #132c2eef;
+    clip-path: none;
+    font-size: 10px;
+    pointer-events: none;
+  }
+  .hud-cultivation-readout::before {
+    content: "Tu vi";
+    position: static;
+    background: none;
+  }
+  .hud-power-notice:popover-open:not([data-over-dialog]) {
+    left: max(var(--power-notice-x), calc(var(--mobile-left) + 105px));
+  }
+  #skill-aim-hint {
+    --hint-left: calc(var(--mobile-left) + var(--mobile-pad-size) + var(--cultivation-size) + 2 * var(--mobile-control-gap));
+    --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + var(--mobile-control-gap));
+    left: calc((100% + var(--hint-left) - var(--hint-right)) / 2);
+    bottom: var(--mobile-bottom);
+    max-width: clamp(84px, calc(100% - var(--hint-left) - var(--hint-right)), 360px);
+    padding: 5px 7px;
+    overflow-wrap: anywhere;
+  }
+
+  .pad {
+    bottom: var(--mobile-bottom);
+    left: var(--mobile-left);
+    width: var(--mobile-pad-size);
+    height: var(--mobile-pad-size);
+    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+    gap: 0;
+    border: 1px solid #d7b475;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, #15343791, #142b34da);
+    box-shadow: inset 0 0 0 2px #38524c, 0 2px 7px #08191cab;
+  }
+  .pad::before {
+    content: "";
+    grid-area: 2 / 2;
+    margin: 1px;
+    border: 1px solid #b59865;
+    border-radius: 50%;
+    background: radial-gradient(circle, #3f605baf, #213d42);
+    pointer-events: none;
+  }
+  .pad button {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 45%;
+    background: transparent;
+    box-shadow: none;
+    color: #ffe7b5;
+    font: 700 clamp(19px, 2.7cqw, 26px)/1 var(--ui-font);
+    text-shadow: 0 2px 4px #0b1b1b;
+  }
+  .pad [data-key="ArrowUp"] { grid-area: 1 / 2 }
+  .pad [data-key="ArrowLeft"] { grid-area: 2 / 1 }
+  .pad [data-key="ArrowDown"] { grid-area: 3 / 2 }
+  .pad [data-key="ArrowRight"] { grid-area: 2 / 3 }
+  .pad button:active { background: #537f6ba6 }
+
+  .hud-actions > button {
+    padding: 0;
+    border: 1px solid #d2ad68;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, #4a6456, #18383b 64%, #132429);
+    box-shadow: inset 0 0 0 2px #5c6a56, 0 3px 5px #081b21b0;
+    overflow: hidden;
+  }
+  #hud-meditate { position: absolute; --control-right: 5.95; --control-up: 1.725 }
+  #target-button { --control-right: 6.075; --control-up: .575 }
+  #jump { --control-right: 4.925; --control-up: .525 }
+  #dash { --control-right: .525; --control-up: .625 }
+  #mobile-primary-skill {
+    --control-size: var(--mobile-primary-size);
+    --control-right: 1.9;
+    --control-up: .85;
+    display: grid;
+    width: var(--mobile-primary-size);
+    height: var(--mobile-primary-size);
+    border: 2px solid #ebc780;
+    background: radial-gradient(circle at 50% 32%, #806439, #263c37 65%, #1a292b);
+    box-shadow: inset 0 0 0 2px #92754c, 0 3px 7px #101a1abe;
+    touch-action: none;
+  }
+  .hud-actions :is(.hud-skill-art, .hud-jump-art, .hud-meditate-art) { border-radius: inherit }
+  #mobile-primary-skill .hud-skill-art { inset: 4px; background-color: transparent }
+  #mobile-primary-skill[aria-disabled="true"] .hud-skill-art { filter: brightness(.55) }
+  #mobile-primary-skill #combo-count { top: 4px; left: 50%; transform: translateX(-50%); pointer-events: none }
+  .hud-actions :is(.hud-action-label, .hud-jump-touch) {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    display: block;
+    transform: none;
+    padding: 7px 0 3px;
+    border: 0;
+    background: linear-gradient(transparent, #122022ea 57%);
+    color: #ffedc6;
+    font-size: clamp(9px, 1.13cqw, 11px);
+    font-weight: 700;
+    line-height: 1.1;
+    text-shadow: 0 1px 2px #0a191a;
+    pointer-events: none;
+  }
+  #mobile-primary-skill .hud-action-label { padding-bottom: 5px; font-size: clamp(11px, 1.45cqw, 14px) }
+
+  #interact {
+    left: auto;
+    right: var(--mobile-right);
+    bottom: calc(var(--mobile-bottom) + var(--mobile-combat-height) + 8px);
+    min-height: 44px;
+    max-width: min(50%, 220px);
+    gap: 4px;
+    padding: 0 5px;
+    border-width: 5px 9px;
+    border-image-width: 10px 17px;
+    font-size: 11px;
+    text-align: left;
+    transform: none;
+  }
+  #interact .hud-icon { width: 17px; height: 17px }
+  .game-shell:has(.hud-power-notice:not([hidden])) #interact { transform: none }
+  .game-shell:not(:has(dialog[open])) .reward-toasts {
+    left: var(--mobile-left);
+    bottom: calc(var(--mobile-bottom) + var(--mobile-pad-size) + 6px);
+    width: min(var(--mobile-sidebar-width), 160px);
+    height: min(80px, 19dvh);
+  }
+  .reward-toasts li { min-height: 27px; padding: 2px 5px; font-size: 10px }
+  .reward-toasts img { width: 18px; height: 18px }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 365px) {
+  .hud-player { padding-block: 5px }
+  #hero-path { display: none }
+  .hud-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .hud-vitals .hud-life { grid-template-columns: max-content minmax(0, 1fr) }
+  .hud-vitals :is(.hud-qi, .hud-stamina) {
+    grid-column: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud-vitals :is(.hud-qi, .hud-stamina) label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  #interact {
+    right: calc(var(--mobile-right) + var(--mobile-combat-width) + var(--mobile-control-gap));
+    bottom: calc(var(--mobile-bottom) + var(--mobile-primary-size) + var(--mobile-control-gap));
+    max-width: min(220px, calc(100% - var(--mobile-left) - var(--mobile-right) - var(--mobile-combat-width)
+      - var(--mobile-pad-size) - 2 * var(--mobile-control-gap)));
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 300px) {
+  .game-shell {
+    --mobile-sidebar-width: clamp(112px, calc((100cqw - var(--mobile-left) - var(--mobile-right)
+      - var(--mobile-combat-width) - 14px) / 2), 174px);
+  }
+  .hud-sidebar { grid-auto-flow: column; align-items: start }
+  .hud-center { left: calc(var(--mobile-left) + 2 * var(--mobile-sidebar-width) + 13px) }
+
+  @media (max-width: 600px) {
+    .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-cultivation {
+      left: var(--mobile-left);
+      bottom: calc(var(--mobile-pad-size) + var(--mobile-control-gap));
+    }
+  }
+}

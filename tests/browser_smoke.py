@@ -3,7 +3,8 @@ import re
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from itertools import groupby
+from itertools import combinations, groupby
+from math import atan2, hypot, pi
 from pathlib import Path
 from threading import Thread
 
@@ -105,8 +106,8 @@ class BrowserTestServer(ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def ready(page, id):
-    expect(page.locator(f'[data-map="{id}"]')).to_have_attribute('aria-pressed', 'true')
+def ready(page, id, *, timeout=5000):
+    expect(page.locator(f'[data-map="{id}"]')).to_have_attribute('aria-pressed', 'true', timeout=timeout)
     page.wait_for_function('window.heroDraws > 0')
     if id == 'khe-truc':
         page.wait_for_function('window.courtyardVisible === true')
@@ -2364,6 +2365,171 @@ def touch(page, url):
     expect(page.locator('#hero-stamina-value')).to_have_text('80 / 100')
 
 
+def mobile_landscape_hud(browser, url):
+    wide = {'width': 844, 'height': 390}
+    viewports = (wide, {'width': 667, 'height': 375}, {'width': 568, 'height': 320}, {'width': 568, 'height': 280})
+    touch_page = browser.new_page(viewport=wide, has_touch=True, is_mobile=True, reduced_motion='reduce')
+    try:
+        touch_page.add_init_script(f'({OBSERVE_CANVAS})()')
+        touch_page.goto(url + '#tong-mon')
+        ready(touch_page, 'tong-mon', timeout=20000)
+        quest = touch_page.locator('#journey-objective')
+        hotbar = touch_page.locator('.hud-hotbar')
+        slots = hotbar.locator('.hud-slot:visible')
+        primary = touch_page.locator('#mobile-primary-skill')
+        cultivation = touch_page.locator('#open-cultivation-hud')
+        toggle = touch_page.locator('#mobile-feature-toggle')
+        shortcuts = touch_page.locator('#hud-shortcuts')
+
+        def onscreen(locator):
+            expect(locator).to_be_visible()
+            box = locator.bounding_box()
+            size = touch_page.viewport_size
+            assert 0 <= box['x'] and box['x'] + box['width'] <= size['width'], box
+            assert 0 <= box['y'] and box['y'] + box['height'] <= size['height'], box
+            return box
+
+        def disjoint(first, second):
+            return any(
+                a[axis] + a[size] <= b[axis]
+                for a, b in ((first, second), (second, first))
+                for axis, size in (('x', 'width'), ('y', 'height'))
+            )
+
+        def center(box):
+            return box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+
+        for viewport in viewports:
+            touch_page.set_viewport_size(viewport)
+            quest_box = onscreen(quest)
+            onscreen(toggle)
+            expect(shortcuts).to_be_hidden()
+            expect(slots).to_have_count(7)
+            expect(hotbar.locator('[data-hotbar-slot="1"]')).to_be_hidden()
+            pad_box = onscreen(touch_page.locator('.pad'))
+            cultivation_box = onscreen(cultivation)
+            primary_box = onscreen(primary)
+            slot_boxes = [onscreen(slot) for slot in slots.all()]
+            control_boxes = slot_boxes + [onscreen(button) for button in touch_page.locator('.hud-actions > button:visible').all()]
+            assert all(center(box)[0] >= viewport['width'] / 2 for box in [primary_box, *slot_boxes]), (viewport, slot_boxes)
+            assert pad_box['x'] + pad_box['width'] <= cultivation_box['x'] < viewport['width'] / 2, cultivation_box
+            assert min(cultivation_box['width'], cultivation_box['height']) >= 40, cultivation_box
+            assert slots.evaluate_all('slots => slots.every(slot => getComputedStyle(slot).borderRadius === "50%")')
+            assert all(36 <= box['width'] < primary_box['width'] and abs(box['width'] - box['height']) < 1 for box in slot_boxes)
+
+            strike_x, strike_y = center(primary_box)
+            offsets = [(strike_x - x, strike_y - y) for x, y in map(center, slot_boxes)]
+            angles = [atan2(y, x) for x, y in offsets]
+            assert max(angles) - min(angles) >= pi / 4, (viewport, offsets)
+            assert len({round(y / 4) for _, y in offsets}) >= 4, (viewport, offsets)
+            assert max(hypot(x, y) for x, y in offsets) <= 3 * primary_box['width'], (viewport, offsets)
+
+            obstacles = [quest_box, pad_box, cultivation_box]
+            for first, second in combinations(obstacles, 2):
+                assert disjoint(first, second), (viewport, first, second)
+            for control in control_boxes:
+                assert all(disjoint(control, obstacle) for obstacle in obstacles), (viewport, control, obstacles)
+            # Adjacent circles may share a rectangle corner without touching.
+            for first, second in combinations(control_boxes, 2):
+                x1, y1 = center(first)
+                x2, y2 = center(second)
+                assert hypot(x1 - x2, y1 - y2) >= (first['width'] + second['width']) / 2 - .5, (viewport, first, second)
+
+        quest.tap(timeout=5000)
+        expect(touch_page.locator('#journey-route-status')).to_have_text(
+            re.compile(r'^(Đang (tìm|dẫn) đường|Đã đến)'))
+
+        touch_page.set_viewport_size(wide)
+        touch_page.evaluate("""() => {
+          const learned = ['ngu-kiem-phi-hong','kiem-vuc','thien-kiem-tram','kiem-khi-ho-the',
+            'linh-kiem-ho-than','tang-phong-bo'];
+          localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+          localStorage.setItem('luyen-kiem:skills:v1:thanh-van', JSON.stringify({learned, slots:[null,'kim-phong-tram',...learned]}));
+        }""")
+        touch_page.goto(url + 'index.html#khe-truc')
+        ready(touch_page, 'khe-truc', timeout=20000)
+        skill_buttons = slots.locator('button')
+        expect(skill_buttons).to_have_count(7)
+        for viewport in (wide, viewports[-1]):
+            touch_page.set_viewport_size(viewport)
+            assert skill_buttons.evaluate_all("""buttons => buttons.every(button => {
+              const {x: left, y: top, width, height} = button.getBoundingClientRect();
+              const x = left + width / 2, y = top + height / 2;
+              return [[0,0], [.35,0], [-.35,0], [0,.35], [0,-.35]].every(([dx,dy]) =>
+                button.contains(document.elementFromPoint(x + dx * width, y + dy * height)));
+            })"""), viewport
+        touch_page.set_viewport_size(wide)
+        primary.tap()
+        expect(touch_page.locator('#combat-status')).to_contain_text('Hoành Trảm')
+        expect(touch_page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
+        secondary = hotbar.locator('[data-cast-slot="2"]')
+        secondary.tap()
+        expect(secondary.locator('.hud-skill-timer')).to_be_visible()
+
+        feature = touch_page.locator('#feature-dialog[open]')
+        cultivation.tap()
+        expect(feature.locator('[data-hud-panel="cultivation"]')).to_be_visible()
+        feature.locator('.hud-dialog-close').tap()
+
+        toggle.tap()
+        expect(toggle).to_have_attribute('aria-expanded', 'true')
+        feature_buttons = shortcuts.locator('[data-hud-page]:visible')
+        expect(feature_buttons).to_have_count(7)
+        row_box = onscreen(shortcuts)
+        map_box = onscreen(touch_page.locator('#minimap-button'))
+        assert row_box['x'] + row_box['width'] <= map_box['x'], (row_box, map_box)
+        assert row_box['y'] < map_box['y'] + map_box['height'] and map_box['y'] < row_box['y'] + row_box['height']
+        assert feature_buttons.evaluate_all('buttons => new Set(buttons.map(button => button.getBoundingClientRect().top)).size === 1')
+        expect(shortcuts.get_by_role('button', name='Thành tựu')).to_be_visible()
+        expect(shortcuts.get_by_role('button', name='Cài đặt')).to_be_visible()
+        shortcuts.get_by_role('button', name='Trang bị').tap()
+        expect(feature.locator('[data-hud-panel="equipment"]')).to_be_visible()
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+        feature.locator('.hud-dialog-close').tap()
+
+        toggle.tap()
+        touch_page.set_viewport_size({'width': 390, 'height': 844})
+        expect(toggle).to_be_hidden()
+        expect(primary).to_be_hidden()
+        expect(slots).to_have_count(8)
+        expect(shortcuts).to_be_visible()
+        touch_page.set_viewport_size(wide)
+        expect(toggle).to_have_attribute('aria-expanded', 'false')
+        expect(shortcuts).to_be_hidden()
+
+        touch_page.add_init_script("""(() => {
+          localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
+          localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'pham-nhan',
+            cultivation:{initiation:{learned:true,element:'kim'}},journeys:{'tong-mon':{shownStone:true}}}));
+        })()""")
+        touch_page.set_viewport_size(viewports[-1])
+        touch_page.goto(url + 'index.html?training-check=1#tong-mon')
+        ready(touch_page, 'tong-mon', timeout=20000)
+        expect(touch_page.locator('#journey-main-title')).to_have_text('Chọn hệ dẫn khí')
+        expect(toggle).to_have_class(re.compile(r'training-highlight'))
+        toggle.tap()
+        roots_shortcut = shortcuts.locator('[data-hud-page="spirit-roots"]')
+        expect(roots_shortcut).to_have_class(re.compile(r'training-highlight'))
+        expect(roots_shortcut).to_be_in_viewport(ratio=1)
+        roots_shortcut.tap()
+        expect(feature.locator('[data-hud-panel="spirit-roots"]')).to_be_visible()
+    finally:
+        touch_page.close()
+
+    desktop_page = browser.new_page(viewport=wide)
+    try:
+        desktop_page.add_init_script(f'({OBSERVE_CANVAS})()')
+        desktop_page.goto(url + '#khe-truc')
+        ready(desktop_page, 'khe-truc', timeout=20000)
+        expect(desktop_page.locator('#mobile-feature-toggle')).to_be_hidden()
+        expect(desktop_page.locator('#mobile-primary-skill')).to_be_hidden()
+        expect(desktop_page.locator('#hud-shortcuts')).to_be_visible()
+        expect(desktop_page.locator('.hud-hotbar .hud-slot:visible')).to_have_count(8)
+        expect(desktop_page.locator('.pad')).to_be_hidden()
+    finally:
+        desktop_page.close()
+
+
 def touch_equipment_hud(page, url):
     page.goto(url + '?debug=1#khe-truc')
     ready(page, 'khe-truc')
@@ -2613,6 +2779,7 @@ def main():
                 equipment_hud(desktop_page, url)
                 progression_hud(desktop_page, url)
                 touch(touch_page, url)
+                mobile_landscape_hud(browser, url)
                 spirit_roots_hud(touch_page, url, touch=True)
                 skills_hud(touch_page, url, touch=True)
                 touch_equipment_hud(touch_page, url)

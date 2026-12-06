@@ -2,7 +2,7 @@ const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput({dashButton, jumpButton, meditateButton, skillBar, pad}, actions) {
+export function createInput({dashButton, jumpButton, meditateButton, skillBar, primarySkillButton, pad}, actions) {
   const keys = new Set();
   const touches = new Map();
 
@@ -80,16 +80,18 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     }
   }
 
-  skillBar.addEventListener('pointerdown', event => {
-    const button = event.target.closest('button[data-cast-slot]');
-    if (!button || event.button !== 0 || actions.isBlocked?.()) return;
-    event.preventDefault();
-    actions.useSkill(Number(button.dataset.castSlot));
-  });
-  skillBar.addEventListener('click', event => {
-    const button = event.target.closest('button[data-cast-slot]');
-    if (button && event.detail === 0 && !actions.isBlocked?.()) actions.useSkill(Number(button.dataset.castSlot));
-  });
+  for (const control of [skillBar, primarySkillButton]) {
+    control.addEventListener('pointerdown', event => {
+      const button = event.target.closest('button[data-cast-slot]');
+      if (!button || event.button !== 0 || actions.isBlocked?.()) return;
+      event.preventDefault();
+      actions.useSkill(Number(button.dataset.castSlot));
+    });
+    control.addEventListener('click', event => {
+      const button = event.target.closest('button[data-cast-slot]');
+      if (button && event.detail === 0 && !actions.isBlocked?.()) actions.useSkill(Number(button.dataset.castSlot));
+    });
+  }
   for (const [button, action] of [[dashButton, actions.dash], [jumpButton, actions.jump], [meditateButton, actions.meditate]]) {
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0 || actions.isBlocked?.()) return;

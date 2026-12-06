@@ -340,3 +340,102 @@
 .settings-option b { display: block; color: #ffe6ab }
 .settings-option small { display: block; margin-top: 2px; color: #bfd5cb; font-size: 13px; line-height: 1.4 }
 body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
+
+#mobile-feature-toggle, .mobile-achievements-label { display: none }
+
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px) {
+  .game-shell {
+    --minimap-size: clamp(56px, 8.5cqw, 76px);
+    --mobile-feature-gap: 5px;
+    --mobile-feature-toggle-size: 50px;
+    --mobile-feature-height: 58px;
+    --mobile-feature-right: calc(var(--mobile-right) + var(--minimap-size)
+      + var(--mobile-feature-toggle-size) + 2 * var(--mobile-feature-gap));
+    --mobile-feature-left: calc(var(--mobile-left) + var(--mobile-sidebar-width) + var(--mobile-feature-gap));
+    --mobile-feature-bottom: calc(var(--mobile-top) + max(var(--minimap-size), var(--mobile-feature-height)) + 5px);
+  }
+  .hud-navigator {
+    inset-block-start: var(--mobile-top);
+    inset-inline-end: var(--mobile-right);
+    grid-template-columns: var(--mobile-feature-toggle-size) var(--minimap-size);
+    max-width: none;
+    align-items: center;
+    gap: var(--mobile-feature-gap);
+  }
+  .hud-navigator :is(#minimap-title, .minimap-tools) { display: none }
+  .hud-navigator .hud-minimap { grid-area: 1 / 2 }
+  #mobile-feature-toggle {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    gap: 1px;
+    width: var(--mobile-feature-toggle-size);
+    min-height: 44px;
+    padding: 3px 2px;
+    border: 1px solid var(--nav-rim);
+    border-radius: 7px;
+    background: var(--nav-fill);
+    color: var(--ink);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.1;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+  #mobile-feature-toggle .hud-icon { width: 16px; height: 16px }
+  #mobile-feature-toggle[aria-expanded="true"] {
+    border-color: #ffe3a6;
+    background: linear-gradient(#436051, #223b41);
+  }
+
+  .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-center {
+    top: var(--mobile-feature-bottom);
+  }
+
+  .hud-shortcuts {
+    display: none;
+    z-index: 3;
+    inset: calc(var(--mobile-top) + max(0px, (var(--minimap-size) - var(--mobile-feature-height)) / 2))
+      var(--mobile-feature-right) auto auto;
+    width: max-content;
+    max-width: calc(100% - var(--mobile-feature-left) - var(--mobile-feature-right));
+    height: var(--mobile-feature-height);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--nav-rim) #13232b;
+    touch-action: pan-x;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--nav-rim);
+    border-radius: 8px;
+    background: #142931f5;
+    box-shadow: 0 4px 14px #070f17af;
+  }
+  .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-shortcuts { display: flex }
+  .hud-shortcuts > button,
+  .hud-shortcuts > :is(#account-button, #settings-button, #achievements-button) {
+    flex: 0 0 51px;
+    width: 51px;
+    min-height: 44px;
+    padding: 3px 1px;
+    font-size: 10px;
+    touch-action: pan-x;
+  }
+  .hud-shortcuts .hud-shortcut-icon { width: 20px }
+  .hud-shortcuts > #achievements-button {
+    align-content: end;
+    aspect-ratio: auto;
+    background: url("../../assets/ui/achievements/icon.webp") center 3px / 22px no-repeat, var(--nav-fill);
+  }
+  .hud-shortcuts .mobile-achievements-label { display: block }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 300px) {
+  .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-journey {
+    margin-block-start: calc(var(--mobile-feature-bottom) - var(--mobile-top));
+    width: min(var(--mobile-sidebar-width), calc(100cqw - var(--mobile-left) - var(--mobile-right)
+      - var(--mobile-sidebar-width) - var(--mobile-combat-width) - 2 * var(--mobile-feature-gap)));
+  }
+}

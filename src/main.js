@@ -35,6 +35,7 @@ import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
+import { bindMobileFeatureMenu, mobileLandscapeQuery } from './ui/mobile-feature-menu.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
@@ -224,15 +225,31 @@ const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
 const characterCreationDialog = document.querySelector('#character-creation-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
+const mobileLandscape = matchMedia(mobileLandscapeQuery);
+const mobileFeatureToggle = document.querySelector('#mobile-feature-toggle');
+const mobileFeatureMenu = bindMobileFeatureMenu(mobileFeatureToggle, shortcuts, mobileLandscape);
 const skillBar = document.querySelector('.hud-hotbar');
+const wideSkillBarLabel = skillBar.getAttribute('aria-label');
+const primarySkillButton = document.querySelector('#mobile-primary-skill');
+const comboCount = document.querySelector('#combo-count');
+const strikeButton = comboCount.parentElement;
+const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
-const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining);
+const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
 const aimHint = document.querySelector('#skill-aim-hint');
 const bodySealReadout = document.querySelector('#body-seals');
 let practicePath = 'sword';
 const practiceBooks = {talisman:talismanBook,body:bodyBook};
 let aimedSkill;
 let mousePoint;
+
+function syncMobileSkillLayout() {
+  if (mobileLandscape.matches) primarySkillButton.append(comboCount);
+  else strikeButton.insertBefore(comboCount, strikeKeyLabel);
+  skillBar.setAttribute('aria-label', mobileLandscape.matches ? 'Ô kỹ năng 2 đến 8' : wideSkillBarLabel);
+}
+
+if (mobileLandscape.matches) syncMobileSkillLayout();
 
 function supportsPracticePath(scene, path) {
   if (path === 'sword') return true;
@@ -701,7 +718,10 @@ function trainingTarget() {
     ? find('[data-practice-advance]') ?? (!isCultivating() ? find('[data-practice-toggle]') : undefined)
     : undefined;
   if (isDialogOpen() || chapterRoute) return;
-  if (hint && lesson.atYard && atCombatTrainingYard()) return find(hint);
+  if (hint && lesson.atYard && atCombatTrainingYard()) {
+    const control = find(hint);
+    return control?.dataset.castSlot === '1' ? find('#mobile-primary-skill') ?? control : control;
+  }
   const interaction = document.querySelector('#interact-label').textContent;
   if ((step === 'awakening' && player.journeys[defaultMap]?.shownStone && interaction === 'Đá Thử Linh') ||
       interaction === lessonDialogueActions[step] ||
@@ -709,7 +729,9 @@ function trainingTarget() {
       (step === 'lesson-retreat-practice' && activeMap === retreatMapId)) return find('#interact');
   if (activeMap === lesson.map) {
     if (page === 'map') return find('#minimap-button');
-    if (page) return find(`#hud-shortcuts [data-hud-page="${page}"]`);
+    if (page) return mobileFeatureMenu.collapsed
+      ? mobileFeatureToggle
+      : find(`#hud-shortcuts [data-hud-page="${page}"]`);
   }
   return find('#journey-objective');
 }
@@ -728,6 +750,7 @@ function allowTrainingInteraction(event, target) {
     return false;
   }
   if (!(event.target instanceof Element)) return false;
+  if (target === primarySkillButton && event.target.closest('.hud-hotbar [data-cast-slot="1"]')) return true;
   if (event.target.closest('label')?.contains(target)) return true;
   if (event.target.closest('#journey-objective') && !dialog) return true;
   if (event.target.closest('.hud-dialog-close, [data-quest-dialogue-close], .cultivation-close')) return true;
@@ -762,12 +785,18 @@ function onTrainingAction(event, itemId) {
   return true;
 }
 
+const mobileTrainingPrompts = {
+  'lesson-sword': 'Chạm nhiệm vụ để đến trước cọc. Chạm Chém liên tiếp ba lần để nối Kiếm Khí. Nhát cuối phải chạm cọc.',
+  'lesson-dash': 'Chạm Lướt để lướt ngang sân và né đòn.',
+  'lesson-jump': 'Chạm Nhảy để vượt qua bậc đá.'
+};
+
 function showTrainingPrompt(chapter) {
   const lesson = chapter?.tutorial || chapter?.step === 'lesson-target';
   trainingPrompt.hidden = !lesson || readingAwakening || !awakeningNotice.hidden || advancingCultivation;
   if (lesson) setText(trainingPrompt, requiresIntroductionStart()
     ? 'Bấm nhiệm vụ bên dưới để gặp Đệ tử dẫn đường và bắt đầu đo Linh Căn.'
-    : chapter.objective);
+    : (mobileLandscape.matches && mobileTrainingPrompts[chapter.step]) || chapter.objective);
 }
 
 const hud = {
@@ -794,7 +823,8 @@ const hud = {
   dashCountdown: document.querySelector('#dash-countdown'),
   meditateCountdown: document.querySelector('#meditate-countdown'),
   skillBar,
-  comboCount: document.querySelector('#combo-count'),
+  comboCount,
+  primarySkillButton,
   journey: document.querySelector('#journey'),
   journeyZone: document.querySelector('#journey-zone'),
   journeyObjective: document.querySelector('#journey-main-detail'),
@@ -882,7 +912,13 @@ const input = createInput(hud, {
   },
   blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
+mobileLandscape.addEventListener('change', () => {
+  syncMobileSkillLayout();
+  input.clear();
+  if (!trainingPrompt.hidden) showTrainingPrompt(chapterOneView(player));
+});
 function openDialog(dialog) {
+  mobileFeatureMenu.close();
   clearSkillAim();
   input.clear();
   game?.blur();

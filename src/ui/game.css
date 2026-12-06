@@ -716,6 +716,8 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   background: #142d35 url("../../assets/ui/skills/nhay.webp") center / cover no-repeat;
 }
 .hud-jump-touch { display: none }
+#mobile-primary-skill, .hud-action-label { display: none }
+#mobile-primary-skill { touch-action: none }
 .hud-meditate-art {
   position: absolute;
   inset: 2px;

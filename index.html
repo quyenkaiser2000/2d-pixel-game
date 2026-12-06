@@ -25,6 +25,7 @@
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
   <link rel="stylesheet" href="./src/ui/achievements.css">
+  <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
 <body>
 <main class="game-shell" aria-label="Luyện kiếm">
@@ -159,7 +160,7 @@
     <div id="hud-navigator" class="hud-navigator" hidden>
       <div class="minimap-tools" role="group" aria-label="Tính năng">
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
-          aria-haspopup="dialog" aria-controls="feature-dialog"></button>
+          aria-haspopup="dialog" aria-controls="feature-dialog"><span class="mobile-achievements-label">Thành tựu</span></button>
       </div>
       <button id="minimap-button" class="hud-minimap" type="button" aria-label="Mở bản đồ" aria-haspopup="dialog" aria-controls="map-dialog" title="Mở bản đồ">
         <span class="hud-minimap-field"><canvas id="minimap-view" width="192" height="192" aria-hidden="true"></canvas></span>
@@ -169,6 +170,9 @@
       <span id="minimap-title"></span>
       <button id="account-button" type="button" aria-haspopup="dialog" hidden>Tài khoản</button>
       <button id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Cài đặt</button>
+      <button id="mobile-feature-toggle" type="button" aria-controls="hud-shortcuts" aria-expanded="false">
+        <span class="hud-icon icon-quests" aria-hidden="true"></span>Tính năng
+      </button>
     </div>
   </div>
   <div id="death-screen" role="alert" hidden>
@@ -216,6 +220,11 @@
       </section>
     </div>
     <div class="hud-actions">
+      <button id="mobile-primary-skill" class="hud-skill" type="button" data-cast-slot="1" aria-label="Chém" hidden>
+        <span class="hud-skill-art" aria-hidden="true"></span>
+        <small class="hud-skill-timer" aria-hidden="true" hidden></small>
+        <span class="hud-action-label">Chém</span>
+      </button>
       <button id="jump" class="hud-utility" type="button" aria-label="Nhảy" aria-keyshortcuts="Space" title="Nhảy">
         <span class="hud-jump-art" aria-hidden="true"></span>
         <kbd aria-hidden="true">Space</kbd>
@@ -225,6 +234,7 @@
         <span class="hud-skill-art" aria-hidden="true"></span>
         <small id="dash-countdown" aria-hidden="true" hidden></small>
         <kbd aria-hidden="true">Shift</kbd>
+        <span class="hud-action-label" aria-hidden="true">Lướt</span>
       </button>
       <button id="hud-meditate" class="hud-utility" type="button" aria-label="Ngồi thiền" aria-keyshortcuts="V" aria-pressed="false" title="Ngồi thiền">
         <span class="hud-meditate-art" aria-hidden="true"></span>

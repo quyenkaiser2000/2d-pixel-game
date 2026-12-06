@@ -212,9 +212,16 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
+    ctx.translate(...ground);
+    if (hero.mounted && !hero.ko && hero.hp > 0 && atlases.longLan && atlases.longLanRider) {
+      ctx.globalAlpha*=opacity();
+      drawLongLan(ctx, atlases, hero);
+      ctx.restore();
+      if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+      return;
+    }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const height=bodyPose?.lift ?? hero.jumpHeight ?? 0;
-    ctx.translate(...ground);
     if (height>0) {
       ctx.save();
       ctx.globalAlpha*=1-Math.min(.45,height/65);
@@ -224,12 +231,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
-    if (hero.mounted && !hero.ko && hero.hp > 0 && atlases.longLan && atlases.longLanRider) {
-      drawLongLan(ctx, atlases, hero, now, reducedEffects.matches);
-      ctx.restore();
-      if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
-      return;
-    }
     const reaction = hero.pvpReaction;
     const remaining = (reaction?.until ?? 0) - now * 1000;
     if (remaining > 0 && reaction.type === 'hit' && !dash.active && !reducedEffects.matches) {

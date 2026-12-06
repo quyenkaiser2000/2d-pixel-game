@@ -1,4 +1,4 @@
-import {playBodyCue} from '../effects/body-combat-sound.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
 import {createBodyCombatFx, drawBodyAim} from '../effects/body-combat-fx.js';
 import {createBodyDomainFx} from '../effects/body-domain-fx.js';
@@ -28,6 +28,8 @@ import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
 import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
 import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 import { phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits } from './pha-phong-kiem.js';
+import { traceWalk } from '../engine/walk-collision.js';
+import { dashDistance, dashDodgeSeconds, dashProgress } from '../net/pvp-rules.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -69,6 +71,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
   announceDash=()=>{},
+  fluidSwordMovement=()=>false,
   guardianPlayerLocked=()=>false,
   idleTitle=()=>world.title
 }={}) {
@@ -109,7 +112,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   let qiDelay = 0, spiritNotice = 0;
   const lungeHits = new Set();
 
-  const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
+  const dashDuration=dashDodgeSeconds, dashCooldown=.58, dashAttackWindow=.115;
 
   const dash={
     active:false,age:0,cooldown:0,direction:1,requested:0,requestedDirection:0,
@@ -133,14 +136,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function stepAlong(dx,dy,stepSize) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/stepSize));
-    for (let step=0; step<steps; step++) {
-      const x=hero.x+dx/steps, y=hero.y+dy/steps;
-      if (!canWalk(x,y)) return false;
-      hero.x=x;
-      hero.y=y;
-    }
-    return true;
+    const next = traceWalk(canWalk, hero.x, hero.y, dx, dy, stepSize);
+    hero.x = next.x;
+    hero.y = next.y;
+    return !next.blocked;
   }
 
   function requestJump() {
@@ -322,14 +321,13 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (ordinaryDash) announceDash();
   }
 
-  function dashProgress(age) {
+  function activeDashProgress(age) {
     if (dash.swordLunge) {
       const {windup,duration}=phaPhongKiemEffect;
       const launch=clamp((age-windup)/(duration-windup),0,1);
       return 1-(1-launch)**2;
     }
-    const t=clamp(age/dash.duration,0,1);
-    return t*t*(3-2*t);
+    return dashProgress(age);
   }
 
   function swordPathClear(from,target) {
@@ -368,9 +366,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const previous=dash.age;
     const inAir=hero.airDashing;
     dash.age+=inAir ? Math.min(dt,(1-hero.jumpProgress)*jumpDuration) : dt;
+    if (dash.swordLunge && previous < phaPhongKiemEffect.windup &&
+        dash.age >= phaPhongKiemEffect.windup && fluidSwordMovement()) playCombatCue('sword-swish');
     const axis=dash.swordAim ?? directions[dash.direction];
-    const distance=dash.swordLunge ? dash.swordTravel : 65-16*axis.y*axis.y;
-    const length=distance*(dashProgress(dash.age)-dashProgress(previous))*(inAir?jump.speed:1);
+    const distance=dash.swordLunge ? dash.swordTravel : dashDistance(axis);
+    const length=distance*(activeDashProgress(dash.age)-activeDashProgress(previous))*(inAir?jump.speed:1);
     const from=dash.swordLunge && length>0 ? {x:hero.x,y:hero.y} : undefined;
     const blocked=!stepAlong(axis.x*length,axis.y*length,inAir?1:2.5);
     if (from && (hero.x!==from.x || hero.y!==from.y)) strikeAlongLunge(from,axis);
@@ -498,7 +498,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
   const talisman = createTalismanCombat(hero, world, () => practiceTargets(talismanMonster()), talismanLock,
     {reducedEffects, onImpact:practiceImpact});
-  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus,playCue:playBodyCue});
+  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus,playCue:playCombatCue});
   let skillAim, talismanGesture;
   function castBody(skill, point) {
     if (!hero.bodyStance || !canAct() || hero.hp<=0 || dash.active || fight.index>=0 ||
@@ -955,6 +955,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function landStrike(technique) {
     meditation.markCombat();
+    if (fluidSwordMovement()) playCombatCue('sword-swish');
     beginSwordWind(technique, fight.direction, fight.index);
     if (technique.afterimage && !reducedEffects.matches) {
       const image=spareEffect(afterimages);
@@ -1062,21 +1063,27 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       return;
     }
     if (fight.freeze > 0) { fight.freeze -= dt; return; }
-    const technique = techniques[fight.index];
+    const technique = techniques[fight.index], fluid = fluidSwordMovement();
     const previous = fight.age;
     fight.age += dt;
     const start=Math.max(0,(previous-technique.strike)/(technique.release-technique.strike));
     const finish=clamp((fight.age-technique.strike)/(technique.release-technique.strike),0,1);
     const eased=finish>start ? (1-start)**2-(1-finish)**2 : 0;
     const axis=directions[fight.direction];
-    const advance=technique.move*eased*directionReach(axis);
-    const x=hero.x+axis.x*advance, y=hero.y+axis.y*advance;
-    if (canWalk(x,y)) { hero.x=x; hero.y=y; }
+    const prep = age => clamp((age - technique.cue) / (technique.strike - technique.cue),0,1)**2;
+    const progress = fluid ? .78*eased + .22*(prep(fight.age)-prep(previous)) : eased;
+    const advance=technique.move*progress*directionReach(axis);
+    if (advance > 0) stepAlong(axis.x*advance,axis.y*advance);
     if (previous < technique.strike && fight.age >= technique.strike) landStrike(technique);
     if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0 && startDash()) return;
     if (fight.queued.length && fight.age>=technique.chain) {
       beginAttack(fight.index+1,fight.queued.shift());
       return;
+    }
+    if (fluid && fight.age > technique.release && (directedInput() || hero.destination)) {
+      const recoveryTime = fight.age - Math.max(previous,technique.release);
+      const recovery = clamp((fight.age-technique.release)/(technique.end-technique.release),0,1);
+      move(recoveryTime,.35+.65*recovery,true);
     }
     if (fight.age<technique.end) return;
     fight.index=-1;

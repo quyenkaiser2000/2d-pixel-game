@@ -19,6 +19,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash,
+    fluidSwordMovement:pvp.active,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,

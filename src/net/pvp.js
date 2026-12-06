@@ -8,6 +8,7 @@ import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate} from '../characters/nameplate.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
@@ -101,9 +102,24 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Hộ thể vỡ: của mình hay của người khác cùng map.
   const offGuard = presence.onGuard(event => {
     if (!event.broke || !combat || !others) return;
+    const me = presence.me();
     const other = others.actor(event.a), from = {x:event.fx, y:event.fy};
-    combat.guardBroken(other ?? hero, from);
-    if (!other) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
+    const ownGuard = me?.id ? event.a === me.id : !other;
+    if (ownGuard || other) combat.guardBroken(ownGuard ? hero : other, from);
+    if (ownGuard || event.by === me?.id) playCombatCue('sword-guard');
+    if (ownGuard) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
+    else if (event.by === me?.id) hud.showStatus('Đối thủ đã đỡ chiêu');
+  });
+  const offMeleeResult = presence.onMeleeResult(({result,i}) => {
+    if (!combat || !others || hero.hp <= 0) return;
+    const technique = techniques[i];
+    if (result === 'dodge') {
+      playCombatCue('sword-dodge');
+      if (combat.dash.active) hud.showStatus('Đã lướt né đòn');
+    } else if (result === 'miss' && technique && combat.fight.index === i && !combat.dash.active &&
+        others.near(hero.x,hero.y,technique.reach+70).length) {
+      hud.showStatus(`${technique.name} · Trượt`);
+    }
   });
   function remoteGuards() {
     if (!others) return [];
@@ -133,6 +149,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const ownHit = me?.id ? event.v === me.id : !victim;
     const at = ownHit ? hero : victim ?? event;
     const technique = techniques[event.i];
+    if ((technique || event.s === 'sword-lunge') && (ownHit || event.a === me?.id)) playCombatCue('sword-hit');
     const direction = event.d ?? others.actor(event.a)?.direction ?? combat.fight.direction;
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? 10, false);
@@ -316,6 +333,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
     active:() => Boolean(presence.me() && !safe()),
-    dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
+    dispose() { offHit(); offMeleeResult(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
       offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

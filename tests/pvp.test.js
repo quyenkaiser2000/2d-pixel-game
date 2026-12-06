@@ -11,6 +11,9 @@ import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
 import {createPresenceTimeline} from '../src/net/presence-timeline.js';
 import {techniques} from '../src/skills/sword-combo.js';
+import {dashLanding} from '../src/net/pvp-rules.js';
+import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
+import {directions} from '../src/characters/directions.js';
 
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
@@ -41,6 +44,16 @@ test('Snapshot PvP nội suy theo nhịp máy chủ, đứng yên khi thiếu m�
   assert.deepEqual(timeline.sample(370), {state:second, age:.02, x:118, y:56});
   timeline.push({x:2000,y:60}, 1120, 390);
   assert.equal(timeline.sample(390).x, 2000);
+});
+
+test('Lướt tại Liên Vụ Đàm dừng trước mép bản đồ và chân đình', () => {
+  const shore = dashLanding(35,900,directions[-1],0,lakeCanWalk);
+  assert.equal(shore.blocked,true);
+  assert.ok(shore.x >= 16 && shore.x < 19);
+  const pavilion = dashLanding(407,1455,directions[2],0,lakeCanWalk);
+  assert.equal(pavilion.blocked,true);
+  assert.ok(pavilion.y >= 1466 && pavilion.y <= 1469);
+  assert.deepEqual(dashLanding(1000,970,directions[1],0,lakeCanWalk),{x:1065,y:970,blocked:false});
 });
 
 test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không tính lặp một đòn', async t => {
@@ -81,7 +94,8 @@ test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không 
   await attacker.next(message => message.t === 'w' && message.p.some(player => player.da));
   move(attacker, 500, 500, {f:[1,1,techniques[1].strike]});
   melee();
-  await delay(100);
+  await attacker.next(message => message.t === 'melee-result' && message.result === 'miss' && message.i === 1);
+  await front.next(message => message.t === 'melee-result' && message.result === 'dodge' && message.i === 1);
   assert.equal(attacker.inbox.some(message => message.t === 'hit'), false);
 
   move(front, 600, 500, {da:[-1,0]});
@@ -91,6 +105,14 @@ test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không 
   const enteringHit = await front.next(message => message.t === 'hit');
   assert.equal(enteringHit.v, hit.v);
   assert.ok(enteringHit.hp < hit.hp);
+
+  move(front, 35, 900, {da:[-1,0]});
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.x === 35 && player.da));
+  move(attacker, 100, 900, {f:[0,-1,techniques[0].strike]});
+  melee();
+  const wallHit = await front.next(message => message.t === 'hit');
+  assert.equal(wallHit.v, hit.v);
+  assert.equal(wallHit.d,-1);
 });
 
 test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và không lặp lại khi gửi lại', async t => {

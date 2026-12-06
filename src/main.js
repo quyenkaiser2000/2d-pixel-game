@@ -2,7 +2,7 @@ import { advanceFromPractice, canPracticeAdvance, fieldCultivationPerSecond, pra
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import { unlockBodyAudio } from './effects/body-combat-sound.js';
+import { unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directions } from './characters/directions.js';
 import { respawnPoint } from './net/pvp-rules.js';
@@ -309,7 +309,7 @@ function beginSkillAim(skill) {
 function castPracticeSkill(skill,point) {
   if (practicePath!=='body') return game.castTalisman(skill,point);
   const accepted=game.castBody(skill,point);
-  if (accepted) unlockBodyAudio();
+  if (accepted) unlockCombatAudio();
   return accepted;
 }
 
@@ -876,6 +876,8 @@ function resizeMap() {
   setResolution(activeMap);
 }
 
+window.addEventListener('keydown', unlockCombatAudio, {once:true});
+window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
 const input = createInput(hud, {
   isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,

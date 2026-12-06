@@ -295,11 +295,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
       const pose=attackFrame(technique);
-      const brace=pose<2 ? Math.round(-3*clamp(fight.age/technique.cue,0,1)) : 0;
-      const recovery=pose===3 ? Math.round(2*(1-clamp((fight.age-technique.release)/(technique.end-technique.release),0,1))) : 0;
+      const windup = clamp(fight.age/technique.strike,0,1);
+      const followThrough = clamp((fight.age-technique.strike)/(technique.end-technique.strike),0,1);
+      const lean = Math.round(-3*Math.sin(Math.PI*windup)+2*Math.sin(Math.PI*followThrough));
       if (axis.y<=0) drawDirectionalTrail(technique,axis);
       drawAttackPose(fight.direction,technique.spriteRow,pose,
-        Math.abs(axis.x)*(brace+recovery),axis.y*(brace+recovery),weapon,auraTime);
+        Math.abs(axis.x)*lean,axis.y*lean,weapon,auraTime);
       if (axis.y>0) drawDirectionalTrail(technique,axis);
       ctx.save();
       ctx.scale(swordsmanScale,swordsmanScale);

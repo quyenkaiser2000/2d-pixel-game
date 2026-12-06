@@ -1,5 +1,6 @@
 // Luật PvP dùng chung cho server và client.
 import { retreatMapId } from '../maps/cultivation-retreat.js';
+import { traceWalk } from '../engine/walk-collision.js';
 
 export const safeMaps = new Set(['tong-mon', retreatMapId]);           // vùng an toàn: không PK
 export const respawnPoint = {map:'tong-mon', x:1700, y:1095};   // giữa quảng trường Tông Môn, trước tế đàn
@@ -7,11 +8,15 @@ export const respawnSeconds = 3;
 export const dashDodgeSeconds = .225;                   // đang lướt (bằng thời gian lướt trong combat.js) thì né được đòn PK
 
 // Điểm dừng của cú lướt (cùng quãng đường và đường cong với combat.js), từ trạng thái gửi lên mạng.
-const dashSeconds = .225;
-const dashProgress = age => { const t = Math.min(1, Math.max(0, age / dashSeconds)); return t * t * (3 - 2 * t); };
-export function dashLanding(x, y, axis, age) {
-  const left = (65 - 16 * axis.y * axis.y) * (1 - dashProgress(age));
-  return {x:x + axis.x * left, y:y + axis.y * left};
+export const dashDistance = axis => 65 - 16 * axis.y * axis.y;
+export function dashProgress(age) {
+  const t = Math.min(1, Math.max(0, age / dashDodgeSeconds));
+  return t * t * (3 - 2 * t);
+}
+export function dashLanding(x, y, axis, age, canWalk) {
+  const left = dashDistance(axis) * (1 - dashProgress(age));
+  const dx = axis.x * left, dy = axis.y * left;
+  return canWalk ? traceWalk(canWalk, x, y, dx, dy) : {x:x + dx, y:y + dy};
 }
 
 // Điểm (x, y) có nằm trong vùng chém của chiêu không (cùng công thức với cọc tập); slack bù độ trễ mạng.

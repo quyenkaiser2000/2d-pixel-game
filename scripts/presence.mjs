@@ -16,7 +16,10 @@ import {heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../s
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
-import {createWolfBattle, wolfMap} from './pve-wolf.mjs';
+import {createWolfBattle, snowCanWalk, wolfMap} from './pve-wolf.mjs';
+import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
+import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
+import {traceWalk} from '../src/engine/walk-collision.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
@@ -45,6 +48,7 @@ const heavenBladeCooldownMs = (heavenBladeSkill.cooldown - .5) * 1000;
 const heavenSwordReachSlack = 12;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk]]);
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 const guardianTargetId = value => typeof value === 'string' && (/^[0-9a-f]{8}$/.test(value) || value === 'wolf') ? value : null;
@@ -137,6 +141,7 @@ export function attachPresence(server, identify, persistence) {
         const melee = input.t === 'melee' && {
           state:player.state, swing:player.technique, age:Date.now() - player.stateAt
         };
+        const lungeOrigin = input.t === 'sword-lunge' ? player.state : undefined;
         if (player.play && input.t!=='s' && input.t!=='map') {
           const valid=await checkPlay(ws,player,'verify');
           if (!valid || players.get(ws)!==player) return;
@@ -213,7 +218,7 @@ export function attachPresence(server, identify, persistence) {
         if (melee && input.m === player.map) resolveMelee(ws, player, melee, now);
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
-        if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, now);
+        if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, lungeOrigin, now);
         if (input.t === 'guardian-sword' && input.m === player.map) {
           if (input.phase === 'start') startGuardianSword(player, input.target, now);
           if (input.phase === 'target' && player.guardianSword) player.guardianSword.targetId = guardianTargetId(input.target);
@@ -417,7 +422,8 @@ export function attachPresence(server, identify, persistence) {
     const dashAge = target.state.da ? target.state.da[1] + (now - target.stateAt) / 1000 : Infinity;
     let dodging = false;
     if (dashAge < dashDodgeSeconds + .05 && attacker.state.f) {
-      const landing = dashLanding(target.state.x, target.state.y, directions[target.state.da[0]], dashAge);
+      const landing = dashLanding(target.state.x, target.state.y, directions[target.state.da[0]], target.state.da[1],
+        walkableByMap.get(attacker.map));
       dodging = !inStrikeArea(attacker.state, directions[attacker.state.f[1]], technique, landing.x, landing.y, 8);
     }
     if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
@@ -432,17 +438,27 @@ export function attachPresence(server, identify, persistence) {
     const technique = techniques[index];
     if (!technique || age < technique.strike || age > technique.strike + .06) return;
     swing.resolved = true;
-    const axis = directions[facing];
+    const axis = directions[facing], canWalk = walkableByMap.get(map);
+    let contacted = false;
     for (const [peer, target] of inMap(map)) {
       if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > now ||
           now - target.stateAt > 500 || now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
       const {state:position} = target;
       const dashAge = position.da ? position.da[1] + (now - target.stateAt) / 1000 : Infinity;
-      const point = dashAge < dashDodgeSeconds ? dashLanding(position.x, position.y, directions[position.da[0]], position.da[1]) : position;
-      if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) continue;
+      const point = dashAge < dashDodgeSeconds ?
+        dashLanding(position.x, position.y, directions[position.da[0]], position.da[1], canWalk) : position;
+      if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) {
+        if (point !== position && inStrikeArea(state, axis, technique, position.x, position.y, 4)) {
+          send(peer, {t:'melee-result', m:map, result:'dodge', i:index});
+        }
+        continue;
+      }
+      if (canWalk && traceWalk(canWalk, state.x, state.y, point.x - state.x, point.y - state.y).blocked) continue;
+      contacted = true;
       attacker.lastHits.set(target.id + ':' + index, now);
       dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing}, now);
     }
+    if (!contacted) send(ws, {t:'melee-result', m:map, result:'miss', i:index});
   }
 
   function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now) {
@@ -496,9 +512,9 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
-  function startSwordLunge(player, {d,ax,ay}, now) {
-    if (!player.map || !Number.isFinite(player.state?.x) || !Number.isFinite(player.state?.y)
-        || player.health.deadUntil || player.state.j || player.state.da || player.state.f
+  function startSwordLunge(player, {d,ax,ay}, position, now) {
+    if (!player.map || !Number.isFinite(position?.x) || !Number.isFinite(position?.y)
+        || player.health.deadUntil || position.j || position.da || position.f
         || !direction(d) || !player.learnedSkills.includes(phaPhongKiemSkill.id)) return;
     let axis = directions[d];
     if (ax !== undefined || ay !== undefined) {
@@ -510,7 +526,7 @@ export function attachPresence(server, identify, persistence) {
     const key = player.account ?? player.id;
     if (now < (swordLungeLocks.get(key) ?? 0)) return;
     swordLungeLocks.set(key, now + phaPhongKiemSkill.cooldown * 1000);
-    const {x,y} = player.state;
+    const {x,y} = position;
     player.swordLunge = {at:now, direction:d, axis, origin:{x,y}, from:{x,y}, distance:0, hit:new Set()};
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
@@ -530,15 +546,19 @@ export function attachPresence(server, identify, persistence) {
     const maxDistance = phaPhongKiemEffect.distance + phaPhongKiemEffect.passDistance;
     const distance = Math.min(maxDistance,dx*axis.x+dy*axis.y);
     if (distance > cast.distance && Math.abs(dx*axis.y-dy*axis.x) <= 3 && age + tickMs >= phaPhongKiemEffect.windup * 1000) {
-      const to = {x:cast.origin.x + axis.x*distance, y:cast.origin.y + axis.y*distance};
+      const canWalk = walkableByMap.get(player.map);
+      const advance = distance - cast.distance;
+      const dx = axis.x*advance, dy = axis.y*advance;
+      const to = canWalk ? traceWalk(canWalk,cast.from.x,cast.from.y,dx,dy) : {x:cast.from.x+dx, y:cast.from.y+dy};
       for (const candidate of areaSkillTargets(player,now)) {
         if (cast.hit.has(candidate.key) || !swordLungeHits(cast.from,to,axis,candidate,3)) continue;
+        if (canWalk && traceWalk(canWalk,cast.from.x,cast.from.y,candidate.x-cast.from.x,candidate.y-cast.from.y).blocked) continue;
         cast.hit.add(candidate.key);
         if (candidate.hitWolf) { candidate.hitWolf(phaPhongKiemEffect.damageMultiplier); continue; }
         if (guarded(player,candidate.target,`sl:${player.id}:${cast.at}`,now)) continue;
         dealDamage(ws,player,candidate.peer,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge',d:cast.direction},now);
       }
-      cast.distance = distance;
+      cast.distance += Math.hypot(to.x-cast.from.x,to.y-cast.from.y);
       cast.from = to;
     }
     if (!active) player.swordLunge = null;
@@ -742,7 +762,7 @@ export function attachPresence(server, identify, persistence) {
     const {blocked, broke} = guardAgainst(victim.guard, castKey, now);
     if (broke) {
       for (const [ws] of inMap(victim.map)) {
-        send(ws, {t:'grd', m:victim.map, a:victim.id, broke:true, an:attacker.name, fx:attacker.state?.x, fy:attacker.state?.y});
+        send(ws, {t:'grd', m:victim.map, a:victim.id, by:attacker.id, broke:true, an:attacker.name, fx:attacker.state?.x, fy:attacker.state?.y});
       }
     }
     return blocked;

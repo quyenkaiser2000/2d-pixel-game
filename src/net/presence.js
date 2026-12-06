@@ -10,6 +10,7 @@ const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
+const meleeResultListeners = new Set();
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
 const moonSwordListeners = new Set();
@@ -74,6 +75,10 @@ function connect() {
         if (me) me = {...me, h:data.hp};
       }
       for (const listener of hitListeners) listener(data);
+      return;
+    }
+    if (data.t === 'melee-result') {
+      for (const listener of meleeResultListeners) listener(data);
       return;
     }
     if (data.t === 'tkc') {
@@ -319,6 +324,7 @@ export const presence = {
     return request;
   },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },

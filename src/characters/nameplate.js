@@ -16,7 +16,7 @@ function frameFor(rarity) {
   return frames.get(rarity);
 }
 
-export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {
+export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now, compact}) {
   const {achievement, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
   const overhead = (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
@@ -31,7 +31,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   ctx.fillStyle = local ? '#c6f5d8' : '#fff0c9';
   ctx.strokeText(name, 0, -9, 102);
   ctx.fillText(name, 0, -9, 102);
-  if (realm) {
+  if (realm && !compact) {
     ctx.font = '600 6px Lora, serif';
     ctx.fillStyle = '#b8dacd';
     ctx.strokeText(realm, 0, -1, 102);
@@ -42,7 +42,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     ctx.fillStyle = '#10181dcc'; ctx.fillRect(-14, 4, 28, 4);
     ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(-13, 5, Math.round(26 * fill), 2);
   }
-  if (achievement) {
+  if (achievement && !compact) {
     const image = frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
       ctx.font = `700 ${titleFontSize}px Lora, serif`;

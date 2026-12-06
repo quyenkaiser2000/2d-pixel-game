@@ -11,10 +11,14 @@ const cues={
   'dragon-hit':[112,44,.15,.058,'triangle'],
   'field-start':[84,37,.34,.067,'triangle'],
   ascend:[108,28,.54,.13,'triangle'],
-  'form-start':[94,39,.48,.079,'sawtooth']
+  'form-start':[94,39,.48,.079,'sawtooth'],
+  'sword-swish':[480,160,.10,.023,'triangle'],
+  'sword-hit':[290,85,.14,.060,'sawtooth'],
+  'sword-guard':[920,375,.18,.047,'triangle'],
+  'sword-dodge':[220,490,.12,.033,'triangle']
 };
 
-export function unlockBodyAudio() {
+export function unlockCombatAudio() {
   const Audio=globalThis.AudioContext ?? globalThis.webkitAudioContext;
   if (!Audio) return;
   try {
@@ -25,7 +29,7 @@ export function unlockBodyAudio() {
   }
 }
 
-export function playBodyCue(kind) {
+export function playCombatCue(kind) {
   const cue=cues[kind];
   if (!cue || audio?.state!=='running' || document.hidden) return;
   const [start,end,life,volume,type]=cue, now=audio.currentTime;
@@ -33,7 +37,7 @@ export function playBodyCue(kind) {
   tone.type=type;
   tone.frequency.setValueAtTime(start,now);
   tone.frequency.exponentialRampToValueAtTime(end,now+life*.83);
-  filter.frequency.setValueAtTime(type==='sawtooth'?650:1100,now);
+  filter.frequency.setValueAtTime(Math.max(start*2,type==='sawtooth'?650:1100),now);
   filter.frequency.exponentialRampToValueAtTime(95,now+life);
   gain.gain.setValueAtTime(.001,now);
   gain.gain.exponentialRampToValueAtTime(volume,now+.019);

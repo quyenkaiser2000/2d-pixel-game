@@ -103,6 +103,16 @@ export function createFrame(w, h, ox = 0, oy = 0) {
   return {w, h, ox, oy, color:new Uint32Array(w * h), light:new Uint32Array(w * h)};
 }
 
+export function canvasViewport(ctx, tile = 32) {
+  const transform = ctx.getTransform?.();
+  if (!transform || !ctx.canvas || transform.a<=0 || transform.d<=0 || transform.b || transform.c) return;
+  return {
+    left:Math.floor(-transform.e/transform.a/tile)*tile, top:Math.floor(-transform.f/transform.d/tile)*tile,
+    right:Math.ceil((ctx.canvas.width-transform.e)/transform.a/tile)*tile,
+    bottom:Math.ceil((ctx.canvas.height-transform.f)/transform.d/tile)*tile
+  };
+}
+
 export class Painter {
   constructor(frame) {
     this.frame = frame;
@@ -304,7 +314,8 @@ export class Painter {
   glow(x, y, r, c, k = .5) {
     if (r < 1 || k <= .004) return;
     const cx = this.toX(x, y), cy = this.toY(x, y);
-    const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+    const x0 = Math.max(Math.floor(cx-r),this.ox), x1 = Math.min(Math.ceil(cx+r),this.ox+this.w-1);
+    const y0 = Math.max(Math.floor(cy-r),this.oy), y1 = Math.min(Math.ceil(cy+r),this.oy+this.h-1);
     for (let sy = y0; sy <= y1; sy++) {
       const dy = (sy + .5 - cy) / r;
       for (let sx = x0; sx <= x1; sx++) {
@@ -319,8 +330,8 @@ export class Painter {
     if (r < 1 || k <= .004) return;
     const ax = this.toX(x0, y0), ay = this.toY(x0, y0), bx = this.toX(x1, y1), by = this.toY(x1, y1);
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
-    const X0 = Math.floor(Math.min(ax, bx) - r), X1 = Math.ceil(Math.max(ax, bx) + r);
-    const Y0 = Math.floor(Math.min(ay, by) - r), Y1 = Math.ceil(Math.max(ay, by) + r);
+    const X0 = Math.max(Math.floor(Math.min(ax,bx)-r),this.ox), X1 = Math.min(Math.ceil(Math.max(ax,bx)+r),this.ox+this.w-1);
+    const Y0 = Math.max(Math.floor(Math.min(ay,by)-r),this.oy), Y1 = Math.min(Math.ceil(Math.max(ay,by)+r),this.oy+this.h-1);
     for (let sy = Y0; sy <= Y1; sy++)
       for (let sx = X0; sx <= X1; sx++) {
         const px = sx + .5, py = sy + .5, u = clamp(((px - ax) * dx + (py - ay) * dy) / L2);
@@ -349,6 +360,7 @@ export class Painter {
    Mỗi điểm của bộ đệm là một đơn vị thế giới, nên hiệu ứng giữ đúng độ thô pixel của game. */
 export function createCompositor() {
   let colorCanvas, lightCanvas, colorCtx, lightCtx, colorImage, lightImage;
+  let colorPixels, lightPixels;
 
   function ensure(w, h) {
     if (!colorCanvas) {
@@ -364,6 +376,8 @@ export function createCompositor() {
     if (!colorImage || colorImage.width !== w || colorImage.height !== h) {
       colorImage = new ImageData(w, h);
       lightImage = new ImageData(w, h);
+      colorPixels = new Uint32Array(colorImage.data.buffer);
+      lightPixels = new Uint32Array(lightImage.data.buffer);
     }
   }
 
@@ -371,9 +385,9 @@ export function createCompositor() {
     const {w, h, ox, oy, color, light} = frame;
     if (w < 1 || h < 1 || typeof OffscreenCanvas === 'undefined') return;
     ensure(w, h);
-    new Uint32Array(colorImage.data.buffer).set(color);
+    colorPixels.set(color);
     // Ánh sáng trên nền trong suốt: alpha là kênh sáng nhất, màu chia lại theo alpha, để "lighter" cộng đúng.
-    const out = new Uint32Array(lightImage.data.buffer);
+    const out = lightPixels;
     let lit = false;
     for (let i = 0; i < light.length; i++) {
       const l = light[i];
@@ -385,7 +399,6 @@ export function createCompositor() {
       out[i] = ((a << 24) | ((b * f) << 16) | ((g * f) << 8) | (r * f)) >>> 0;
       lit = true;
     }
-    colorCtx.clearRect(0, 0, w, h);
     colorCtx.putImageData(colorImage, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -393,7 +406,6 @@ export function createCompositor() {
     ctx.globalCompositeOperation = 'source-over';
     ctx.drawImage(colorCanvas, 0, 0, w, h, ox, oy, w, h);
     if (lit) {
-      lightCtx.clearRect(0, 0, w, h);
       lightCtx.putImageData(lightImage, 0, 0);
       ctx.globalCompositeOperation = 'lighter';
       ctx.drawImage(lightCanvas, 0, 0, w, h, ox, oy, w, h);

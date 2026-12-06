@@ -1,6 +1,9 @@
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
 import {swordDomainCasterPose} from '../skills/sword-domain.js';
+import {techniques} from '../skills/sword-combo.js';
+import {createPresenceTimeline} from './presence-timeline.js';
+import {directionFromVector} from '../characters/directions.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
@@ -8,6 +11,7 @@ const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
+const meleeResultListeners = new Set();
 const spiritHealListeners = new Set();
 const meditationListeners = new Set();
 const moonSwordListeners = new Set();
@@ -67,11 +71,18 @@ function connect() {
       return;
     }
     if (data.t === 'hit') {
-      if (!remotes.has(data.v)) lastKiller = data.an;          // mình là người bị chém
+      if (me?.id ? me.id === data.v : !remotes.has(data.v)) {
+        lastKiller = data.an;
+        if (me) me = {...me, h:data.hp};
+      }
       for (const listener of hitListeners) listener(data);
       return;
     }
-    if (data.t === 'tkc') {
+    if (data.t === 'melee-result') {
+      for (const listener of meleeResultListeners) listener(data);
+      return;
+    }
+    if (data.t === 'tkc' || data.t === 'tkc-result') {
       for (const listener of heavenBladeListeners) listener(data);
       return;
     }
@@ -128,9 +139,13 @@ function connect() {
     const now = performance.now(), seen = new Set();
     for (const state of data.p) {
       seen.add(state.id);
-      const remote = remotes.get(state.id);
-      if (remote) Object.assign(remote, {state, receivedAt:now});
-      else remotes.set(state.id, {state, receivedAt:now, shown:{x:state.x, y:state.y}});
+      let remote = remotes.get(state.id);
+      if (!remote) {
+        remote = {timeline:createPresenceTimeline(), shown:{x:state.x, y:state.y}};
+        remotes.set(state.id, remote);
+      }
+      remote.timeline.push(state, data.at, now);
+      Object.assign(remote, {state, receivedAt:now});
     }
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
   });
@@ -230,6 +245,9 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
+  sendMelee() {
+    if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId}));
+  },
   sendSwordLunge(direction, axis) {
     if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y}));
   },
@@ -251,20 +269,22 @@ export const presence = {
   sendFlyingSwordCast(cast, targetId) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++flyingSwordCast;
-    socket.send(JSON.stringify({t:'fsc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
+    socket.send(JSON.stringify({t:'fsc', m:mapId, c, pvp:cast.pvp || undefined,
+      x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
   sendSwordDomain(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++swordDomainCast;
-    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y)}));
+    socket.send(JSON.stringify({t:'sdc', m:mapId, c, pvp:cast.pvp || undefined,x:Math.round(cast.x), y:Math.round(cast.y)}));
     return c;
   },
   // Thiên Kiếm Trảm: hướng chém gửi dạng số nguyên (×1000); máy chủ lấy vị trí của nó làm gốc.
   sendHeavenBlade(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++heavenBladeCast;
-    socket.send(JSON.stringify({t:'tkc', m:mapId, c, ax:Math.round(cast.aim.x * 1000), ay:Math.round(cast.aim.y * 1000)}));
+    socket.send(JSON.stringify({t:'tkc', m:mapId, c, pvp:cast.pvp || undefined,
+      ax:Math.round(cast.aim.x * 1000), ay:Math.round(cast.aim.y * 1000)}));
     return c;
   },
   sendGuard() {
@@ -307,6 +327,7 @@ export const presence = {
     return request;
   },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
+  onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
   onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
@@ -326,14 +347,14 @@ export const presence = {
 };
 
 /* Bộ vẽ người chơi khác: mỗi người một "hero" và "combat" giả, cập nhật từ trạng thái nhận được. */
-export function createRemoteRenderer(ctx, atlases, effects, dashDuration, renderOptions = {}) {
+export function createRemoteRenderer(ctx, atlases, effects, dashDuration, renderOptions = {}, pvpMotion, remoteCasterPose) {
   const cache = new Map();
   function actorFor(id) {
     let actor = cache.get(id);
     if (actor) return actor;
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
-      dashDuration, afterimages:[], dashGhosts:[], spiritCasterPose:() => actor.domainPose};
+      dashDuration, afterimages:[], dashGhosts:[], pvpMotion, spiritCasterPose:() => actor.castingPose};
     actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions), lastX:0, lastY:0};
     cache.set(id, actor);
     return actor;
@@ -342,13 +363,16 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
   function update(dt, now) {
     for (const id of cache.keys()) if (!presence.remotes().has(id)) cache.delete(id);
     for (const [id, remote] of presence.remotes()) {
-      const {state, shown, receivedAt} = remote, actor = actorFor(id);
-      const k = Math.min(1, dt * 12);
-      const teleported = Math.hypot(state.x - shown.x, state.y - shown.y) > 160;
-      shown.x = teleported ? state.x : shown.x + (state.x - shown.x) * k;
-      shown.y = teleported ? state.y : shown.y + (state.y - shown.y) * k;
-      const {hero, combat} = actor, late = (now - receivedAt) / 1000;
-      const moved = Math.hypot(shown.x - actor.lastX, shown.y - actor.lastY);
+      const {shown, state:latest} = remote, actor = actorFor(id);
+      const {state, x, y, age:late} = remote.timeline.sample(now);
+      const teleported = Math.hypot(x - shown.x, y - shown.y) > 160;
+      shown.x = x;
+      shown.y = y;
+      const {hero, combat} = actor;
+      const previousStride = hero.stride;
+      const dx = shown.x-actor.lastX, dy = shown.y-actor.lastY;
+      const moved = teleported ? 0 : Math.hypot(dx,dy);
+      if (moved > .05) combat.fight.stepOut = directionFromVector(dx,dy);
       hero.stride = moved > .05 ? hero.stride + moved : 0;
       actor.lastX = hero.x = shown.x;
       actor.lastY = hero.y = shown.y;
@@ -358,15 +382,21 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.achievement = state.achievement;
-      hero.hp = state.h; hero.maxHp = state.mh; hero.ko = state.ko;
-      actor.domainPose = !hero.ko && !state.sn && state.sd
-        ? swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : undefined;
-      if (actor.domainPose) hero.stride = 0;
+      hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;
+      actor.castingPose = !hero.ko && !state.sn && (state.sd ?
+        swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : remoteCasterPose?.(id));
+      if (actor.castingPose) hero.stride = 0;
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.realm = state.r; hero.power = state.cp;
-      combat.fight.index = state.f ? state.f[0] : -1;
-      if (state.f) { combat.fight.direction = state.f[1]; combat.fight.age = state.f[2] + late; }
+      const fightAge = state.f ? state.f[2] + late : 0;
+      const previousAttack = combat.fight.index;
+      combat.fight.index = !hero.ko && state.f && fightAge < techniques[state.f[0]]?.end ? state.f[0] : -1;
+      if (combat.fight.index >= 0) {
+        if (combat.fight.index !== previousAttack) combat.fight.stepIn = previousAttack < 0 ? previousStride : 0;
+        combat.fight.direction = state.f[1];
+        combat.fight.age = fightAge;
+      }
       const wasDashing = combat.dash.active;
       const dashState = state.sl || state.da;
       const dashAge = dashState?.[1];
@@ -423,19 +453,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       ctx.restore();
     }
   }
-  // Người chơi khác đứng trong tầm chém của một chiêu (cùng công thức với cọc tập).
-  function inReach(from, axis, technique, reachScale) {
-    const found = [];
-    for (const [id, actor] of cache) {
-      const {hero} = actor;
-      if (hero.ko) continue;
-      const dx = hero.x - from.x, dy = hero.y - from.y;
-      const forward = dx * axis.x + dy * axis.y, sideways = dx * axis.lx + dy * axis.ly;
-      if (forward >= 3 && forward <= technique.reach * reachScale && Math.abs(sideways) <= technique.lane + 6) found.push({id, hero});
-    }
-    return found;
-  }
-  return {update, draw, inReach, actors:() => cache.values(), actor:id => cache.get(id)?.hero,
+  return {update, draw, actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
       .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
 }

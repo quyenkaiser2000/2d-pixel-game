@@ -5,11 +5,12 @@ import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 import { createAutoRun } from './walking-route.js';
 import { createPvp } from '../net/pvp.js';
+import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
-    undefined, player, world.movementSpeedAt, autoRun, world.slideAlong);
+    undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active());
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
@@ -17,7 +18,9 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
-    announceSwordLunge:pvp.announceSwordLunge,
+    announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash,
+    fluidSwordMovement:pvp.active,
+    hasPvpOpponent:pvp.hasPvpOpponent,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
@@ -28,23 +31,28 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
+  const swordActions = createSwordActionBuffer(combat, () => pvp.active() && !pvp.knockedOut());
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
 
   let last, displayedZone;
   function advance(dt) {
     if (pvp.knockedOut()) {
+      swordActions.clear();
       autoRun.cancel(hero);
       combat.resetJump();
       combat.advanceAmbient(dt);
       return;
     }
-    combat.update(dt);
+    const steps = pvp.active() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
+    for (let step = 0; step < steps; step++) combat.update(dt / steps);
+    swordActions.flush();
     activities?.update(dt);
   }
 
   function frame(now, resumed = false) {
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
+    if (!resumed) combat.sampleRenderFrame(now-last);
     last = now;
     advance(dt);
     if (world.zoneAt && !hero.meditating && !pvp.knockedOut() && !combat.hasSpiritNotice() && !combat.dash.active && combat.fight.index < 0) {
@@ -68,6 +76,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   function blur() {
+    swordActions.clear();
     combat.dash.requested = 0;
     combat.dash.attacks.length = 0;
   }
@@ -131,6 +140,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       cancelRun();
       return true;
     },
+    swordActions,
     castFlyingSword(){
       if (pvp.knockedOut() || !combat.castFlyingSword()) return false;
       cancelRun();
@@ -140,7 +150,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
-    dash(){ cancelRun(); combat.requestDash(); },
+    dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); world.dispose?.(); }};

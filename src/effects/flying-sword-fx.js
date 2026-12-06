@@ -6,7 +6,7 @@
    Nhịp chiêu: kiếm luân 20 thanh kết sau lưng và quay nhanh dần -> từng thanh rời vòng, vút lên rồi cắm chúi xuống
    điểm đã chốt (có vòng báo đỏ trên đất) -> rừng kiếm cắm trên đất -> kiếm trận nổ: cột sáng vàng, sóng xung kích,
    vết nứt, kiếm cắm vỡ tung. */
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
 import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, spriteSword as sword} from './pixel-fx/sword-art.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
@@ -296,7 +296,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
   const blit = createCompositor();
   let frame, painter;
 
-  function bounds(casts, project) {
+  function bounds(casts, project, view) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const grow = (x, y, z, pad, up = pad) => {
       const [px, py] = project(x, y, z);
@@ -311,8 +311,12 @@ export function createFlyingSwordFx(reducedEffects = {}) {
         else if (event.type === 'impact' || event.type === 'mark') grow(event.x, event.y, 0, 30, 40);
       }
     }
-    x0 = Math.floor(x0); y0 = Math.floor(y0);
-    return {x0, y0, w:Math.min(maxSide, Math.ceil(x1) - x0), h:Math.min(maxSide, Math.ceil(y1) - y0)};
+    const tile = 32;
+    x0 = Math.max(Math.floor(x0/tile)*tile,view?.left ?? -Infinity);
+    y0 = Math.max(Math.floor(y0/tile)*tile,view?.top ?? -Infinity);
+    x1 = Math.min(Math.ceil(x1/tile)*tile,view?.right ?? Infinity);
+    y1 = Math.min(Math.ceil(y1/tile)*tile,view?.bottom ?? Infinity);
+    return {x0, y0, w:Math.min(maxSide, x1-x0), h:Math.min(maxSide, y1-y0)};
   }
 
   function prepare(region) {
@@ -329,7 +333,7 @@ export function createFlyingSwordFx(reducedEffects = {}) {
   function draw(ctx, project, layer, casts) {
     if (!casts.length) return;
     const reduced = Boolean(reducedEffects.matches);
-    const region = bounds(casts, project);
+    const region = bounds(casts, project, canvasViewport(ctx));
     if (!(region.w > 0 && region.h > 0)) return;
     const p = prepare(region);
     for (const cast of casts) {

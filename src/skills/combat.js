@@ -1,4 +1,4 @@
-import {playBodyCue} from '../effects/body-combat-sound.js';
+import {playCombatCue} from '../effects/combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
 import {createBodyCombatFx, drawBodyAim} from '../effects/body-combat-fx.js';
 import {createBodyDomainFx} from '../effects/body-domain-fx.js';
@@ -13,13 +13,13 @@ import { createSpiritRootEffects, spiritAttackTiming } from '../effects/spirit-r
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
-import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
+import { createFlyingSwordCast, flyingSwordEffect, flyingSwordTiming, pickFlyingSwordTarget } from './flying-sword.js';
 import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainCasterPose, swordDomainEffect, swordDomainTiming } from './sword-domain.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect } from './sword-guard.js';
 import { createSwordGuardFx } from '../effects/sword-guard-fx.js';
 import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
-import { createHeavenBladeCast, heavenBladeAim, heavenBladeTiming } from './heaven-blade.js';
+import { createHeavenBladeCast, heavenBladeAim, heavenBladeLockEnd, heavenBladeTiming } from './heaven-blade.js';
 import { createHeavenBladeFx } from '../effects/heaven-blade-fx.js';
 import { moonSwordSkill, moonSwordLife, moonSwordSweepStages, moonSwordRecallStage, advanceMoonSword } from './moon-sword.js';
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
@@ -28,6 +28,8 @@ import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
 import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
 import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 import { phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits } from './pha-phong-kiem.js';
+import { traceWalk } from '../engine/walk-collision.js';
+import { dashDistance, dashDodgeSeconds, dashProgress } from '../net/pvp-rules.js';
 
 const staminaRecoveryDelay = 1;
 const staminaPerSecond = 20;
@@ -37,6 +39,10 @@ const jumpDuration = .48;
 const jumpApex = 22;
 const landingDuration = .12;
 const dashRecoveryDuration = .14;
+const swordActionBuffers = new Map([
+  ['sword-lunge',.15], ['sword-domain',.16], ['heaven-blade',.18],
+  ['heaven-sword',.16], ['flying-sword',.15], ['moon-sword',.12]
+]);
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct:canActBase=()=>true,
@@ -68,6 +74,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   announceHeavenSword=()=>{},
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
+  announceDash=()=>{},
+  fluidSwordMovement=()=>false,
+  hasPvpOpponent=()=>false,
   guardianPlayerLocked=()=>false,
   idleTitle=()=>world.title
 }={}) {
@@ -90,9 +99,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const heavenCasts = [];
   let guardianCast;
   const remoteGuardians = new Map();
-  const swordFx = createFlyingSwordFx(reducedEffects);
+  let slowAbilityFrames = 0;
+  const abilityDetail = {get matches() { return reducedEffects.matches || slowAbilityFrames >= 4; }};
+  const swordFx = createFlyingSwordFx(abilityDetail);
   const domainCasts = [];
-  const domainFx = createSwordDomainFx(reducedEffects);
+  const domainFx = createSwordDomainFx(abilityDetail);
   const bodyDomainFx = createBodyDomainFx();
   const bodyFx = createBodyCombatFx();
   let localDomainId = 0;
@@ -108,7 +119,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   let qiDelay = 0, spiritNotice = 0;
   const lungeHits = new Set();
 
-  const dashDuration=.225, dashCooldown=.58, dashAttackWindow=.115;
+  const dashDuration=dashDodgeSeconds, dashCooldown=.58, dashAttackWindow=.115;
 
   const dash={
     active:false,age:0,cooldown:0,direction:1,requested:0,requestedDirection:0,
@@ -116,6 +127,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     swordLunge:false,duration:dashDuration
   };
   const jump = {direction:0, speed:1, usedDash:false, attack:undefined};
+
+  function sampleRenderFrame(elapsed) {
+    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length)) slowAbilityFrames = 0;
+    else if (elapsed > 29) slowAbilityFrames = Math.min(16,slowAbilityFrames+1);
+    else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
+  }
 
   function directedInput() {
     const {x,y}=input.axes();
@@ -132,14 +149,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function stepAlong(dx,dy,stepSize) {
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx,dy)/stepSize));
-    for (let step=0; step<steps; step++) {
-      const x=hero.x+dx/steps, y=hero.y+dy/steps;
-      if (!canWalk(x,y)) return false;
-      hero.x=x;
-      hero.y=y;
-    }
-    return true;
+    const next = traceWalk(canWalk, hero.x, hero.y, dx, dy, stepSize);
+    hero.x = next.x;
+    hero.y = next.y;
+    return !next.blocked;
   }
 
   function requestJump() {
@@ -207,6 +220,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function requestDash() {
     if (body.busy()) return;
     if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
+    if (fluidSwordMovement() && castLockLeft() > .18) return;
     meditation.stop();
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
     dash.requestedDirection=directedInput() || hero.direction || fight.direction;
@@ -235,6 +249,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.resumeIndex=fight.index>=0 && fight.index<techniques.length-1 ? fight.index+1:0;
     dash.resumeUntil=.54;
     beginDash(dash.requestedDirection,inAir);
+    announceDash();
     hud.onTrainingAction?.('lesson-dash');
     if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
     showStatus(`${inAir?'Lướt trên không':'Lướt'} · ${directions[dash.direction].label}`);
@@ -289,6 +304,26 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
+  function castLockLeft() {
+    let remaining = 0;
+    for (const cast of heavenCasts) if (cast.local) remaining = Math.max(remaining, cast.profile.releaseAt-cast.age);
+    for (const cast of moonCasts) if (cast.local && cast.stage === 0) remaining = Math.max(remaining, moonSwordSweepStages[0].at-cast.age);
+    for (const cast of spiritAttacks) remaining = Math.max(remaining, cast.release-cast.age);
+    for (const cast of swordCasts) if (cast.owner === 'local') remaining = Math.max(remaining, flyingSwordTiming.busy-cast.t);
+    for (const cast of domainCasts) if (cast.owner === 'local') remaining = Math.max(remaining, swordDomainTiming.busy-cast.t);
+    for (const cast of bladeCasts) if (cast.owner === 'local') remaining = Math.max(remaining, heavenBladeLockEnd(cast)-cast.t);
+    return remaining;
+  }
+
+  function swordActionBuffer(action) {
+    const window = swordActionBuffers.get(action);
+    if (!window || !canAct() || hero.hp <= 0 || hero.jumpProgress !== undefined || body.busy()) return 0;
+    const technique = techniques[fight.index];
+    const remaining = Math.max(castLockLeft(), dash.active ? dash.duration-dash.age : 0, technique ?
+      (action === 'sword-lunge' ? technique.release : technique.end)-fight.age+Math.max(0,fight.freeze) : 0);
+    return remaining > 0 && remaining <= window ? window : 0;
+  }
+
   function endSwordLunge() {
     if (!dash.swordLunge) return;
     dash.active=false;
@@ -299,6 +334,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function finishDash() {
+    const ordinaryDash = !dash.swordLunge;
     endSwordLunge();
     dash.active=false;
     hero.airDashing=false;
@@ -310,16 +346,16 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       dash.attacks.length=0;
       dash.resumeUntil=0;
     } else showStatus(idleTitle());
+    if (ordinaryDash) announceDash();
   }
 
-  function dashProgress(age) {
+  function activeDashProgress(age) {
     if (dash.swordLunge) {
       const {windup,duration}=phaPhongKiemEffect;
       const launch=clamp((age-windup)/(duration-windup),0,1);
       return 1-(1-launch)**2;
     }
-    const t=clamp(age/dash.duration,0,1);
-    return t*t*(3-2*t);
+    return dashProgress(age);
   }
 
   function swordPathClear(from,target) {
@@ -358,9 +394,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const previous=dash.age;
     const inAir=hero.airDashing;
     dash.age+=inAir ? Math.min(dt,(1-hero.jumpProgress)*jumpDuration) : dt;
+    if (dash.swordLunge && previous < phaPhongKiemEffect.windup &&
+        dash.age >= phaPhongKiemEffect.windup && fluidSwordMovement()) playCombatCue('sword-swish');
     const axis=dash.swordAim ?? directions[dash.direction];
-    const distance=dash.swordLunge ? dash.swordTravel : 65-16*axis.y*axis.y;
-    const length=distance*(dashProgress(dash.age)-dashProgress(previous))*(inAir?jump.speed:1);
+    const distance=dash.swordLunge ? dash.swordTravel : dashDistance(axis);
+    const length=distance*(activeDashProgress(dash.age)-activeDashProgress(previous))*(inAir?jump.speed:1);
     const from=dash.swordLunge && length>0 ? {x:hero.x,y:hero.y} : undefined;
     const blocked=!stepAlong(axis.x*length,axis.y*length,inAir?1:2.5);
     if (from && (hero.x!==from.x || hero.y!==from.y)) strikeAlongLunge(from,axis);
@@ -386,6 +424,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     stopSliding();
     spiritNotice=0;
     fight.direction=targetDirection() || direction || directedInput() || hero.direction || fight.direction;
+    fight.stepIn = fight.index < 0 ? hero.stride : 0;
+    fight.stepOut = 0;
     fight.index = index;
     fight.age = 0;
     hero.stride = 0;
@@ -488,7 +528,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
   const talisman = createTalismanCombat(hero, world, () => practiceTargets(talismanMonster()), talismanLock,
     {reducedEffects, onImpact:practiceImpact});
-  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus,playCue:playBodyCue});
+  const body = createBodyCombat(hero,world,() => practiceTargets(bodyMonster()),{onImpact:practiceImpact,notice:showStatus,playCue:playCombatCue});
   let skillAim, talismanGesture;
   function castBody(skill, point) {
     if (!hero.bodyStance || !canAct() || hero.hp<=0 || dash.active || fight.index>=0 ||
@@ -626,6 +666,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     const cast = createFlyingSwordCast({x:hero.x, y:hero.y, axis:{x:dx, y:dy}, direction:hero.direction,
       target:follow, id:++localCastId, owner:'local'});
     cast.targetKey = chosenKey;
+    cast.pvp = fluidSwordMovement() && Boolean(chosenKey?.startsWith('p:'));
     cast.serverId = announceFlyingSword(cast);
     swordCasts.push(cast);
     meditation.markCombat();
@@ -639,10 +680,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   // Phi kiếm của người khác: chỉ để nhìn, sát thương do máy chủ tính.
-  function addRemoteFlyingSword({id, x, y, direction, axis, target}) {
+  function addRemoteFlyingSword({id, x, y, direction, axis, target, caster, pvp}) {
     const aim = axis ?? directions[direction] ?? directions[1];
     const cast = createFlyingSwordCast({x, y, axis:aim, direction, target, id, owner:'remote'});
     cast.remoteTargets = () => { const goal = target(); return goal ? [goal] : []; };
+    cast.caster = caster;
+    cast.pvp = pvp;
     cast.startedAt = performance.now();
     swordCasts.push(cast);
     if (swordCasts.length > 8) swordCasts.shift();
@@ -661,8 +704,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       }
       cast.update(dt, swordTargetsFor(cast), {
         hit(blade, target) {
-          swordFreeze = Math.max(swordFreeze, .018);
-          impact.force += local ? .7 : .3;
+          if (!cast.pvp) {
+            swordFreeze = Math.max(swordFreeze, .018);
+            impact.force += local ? .7 : .3;
+          }
           if (!local) return;
           const axis = {x:blade.to.x - blade.from.x, y:blade.to.y - blade.from.y};
           const length = Math.hypot(axis.x, axis.y) || 1;
@@ -671,8 +716,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
           else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
         },
         explode(explosion, caught) {
-          swordFreeze = Math.max(swordFreeze, .12);
-          impact.force += local ? 6 : 2.5;
+          if (!cast.pvp) {
+            swordFreeze = Math.max(swordFreeze, .12);
+            impact.force += local ? 6 : 2.5;
+          }
           if (!local) return;
           for (const target of caught) {
             if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
@@ -690,6 +737,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     meditation.stop();
     hero.direction = directedInput() || hero.direction;
     const cast = createSwordDomainCast({x:hero.x, y:hero.y, direction:hero.direction, id:++localDomainId});
+    cast.pvp = fluidSwordMovement() && hasPvpOpponent(swordDomainEffect.radius+65);
     domainCasts.push(cast);
     meditation.markCombat();
     hero.stride = 0;
@@ -719,8 +767,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     impact.force += of === hero ? 2.5 : 1;
   }
 
-  function addRemoteSwordDomain({id, x, y}) {
-    domainCasts.push(Object.assign(createSwordDomainCast({x, y, id, owner:'remote'}), {startedAt:performance.now()}));
+  function addRemoteSwordDomain({id, x, y, pvp}) {
+    domainCasts.push(Object.assign(createSwordDomainCast({x, y, id, owner:'remote'}), {pvp, startedAt:performance.now()}));
     if (domainCasts.length > 6) domainCasts.shift();
   }
 
@@ -769,6 +817,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     hero.direction = directionFromVector(aim.x, aim.y) || hero.direction;
     const cast = createHeavenBladeCast({x:hero.x, y:hero.y, aim, id:++localBladeId, owner:'local'});
     cast.direction = hero.direction;
+    cast.pvp = fluidSwordMovement() && hasPvpOpponent(240);
     cast.serverId = announceHeavenBlade(cast);
     bladeCasts.push(cast);
     meditation.markCombat();
@@ -780,8 +829,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
-  function addRemoteHeavenBlade({id, x, y, aim}) {
-    bladeCasts.push(Object.assign(createHeavenBladeCast({x, y, aim, id, owner:'remote'}), {startedAt:performance.now()}));
+  function addRemoteHeavenBlade({id, x, y, aim, pvp, caster}) {
+    bladeCasts.push(Object.assign(createHeavenBladeCast({x, y, aim, id, owner:'remote'}),
+      {pvp, caster, direction:directionFromVector(aim.x,aim.y), startedAt:performance.now()}));
     if (bladeCasts.length > 4) bladeCasts.shift();
   }
 
@@ -802,15 +852,15 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
         }
       });
       if (!wasStruck && cast.struck) {
-        impact.force += local ? 9 : 3.5;
-        if (local) bladeFreeze = .1;
+        impact.force += cast.pvp ? 1.8 : local ? 9 : 3.5;
+        if (local && !cast.pvp) bladeFreeze = .1;
       }
       if (cast.done() || (local && hero.hp <= 0 && cast.busy())) bladeCasts.splice(index, 1);
     }
   }
 
-  function heavenBladePose() {
-    const cast = bladeCasts.findLast(entry => entry.owner === 'local' && entry.busy());
+  function heavenBladePose(caster) {
+    const cast = bladeCasts.findLast(entry => entry.busy() && (caster ? entry.pvp && entry.caster === caster : entry.owner === 'local'));
     if (!cast) return;
     const {gather, raised, strike} = heavenBladeTiming;
     if (cast.t < raised) return {type:'line', direction:cast.direction, frame:cast.t < gather * .5 ? 0 : 1, lean:-(Math.min(1, cast.t / raised) ** 1.5)};
@@ -849,7 +899,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     if (!cast) return;
     if (cast.age < sweepAt) {
       const build = cast.age / sweepAt;
-      return {type:'line', direction:cast.direction, frame:build < .42 ? 0 : 1, lean:-(build ** 1.5)};
+      return {type:'line', direction:cast.direction, frame:build < .42 ? 0 : 1, lean:-(build ** 1.5), articulated:cast.pvp};
     }
     const follow = (cast.age - sweepAt) / .18;
     if (follow < 1 && hero.x === cast.x && hero.y === cast.y && hero.direction === cast.direction) {
@@ -857,13 +907,19 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     }
   }
 
-  function flyingSwordPose() {
-    const cast = swordCasts.findLast(entry => entry.owner === 'local' && entry.busy());
+  function flyingSwordPose(caster) {
+    const cast = swordCasts.findLast(entry => entry.busy() && (caster ? entry.pvp && entry.caster === caster : entry.owner === 'local'));
     if (!cast) return;
     const {summon} = flyingSwordEffect;
     if (cast.t < summon) {
       const build = cast.t / summon;
       return {type:'line', direction:cast.direction, frame:build < .42 ? 0 : 1, lean:-(build ** 1.5)};
+    }
+    if (cast.pvp) {
+      const elapsed = cast.t - summon;
+      const settle = clamp((flyingSwordTiming.busy-cast.t)/.18,0,1);
+      const beat = Math.sin(Math.PI*clamp(elapsed/.13,0,1)/2) * (.7+.3*Math.cos(elapsed/.18*Math.PI*2));
+      return {type:'line', direction:cast.direction, frame:settle < .65 ? 3 : 2, lean:beat*settle, articulated:true};
     }
     const follow = (cast.t - summon) / .3;
     return {type:'line', direction:cast.direction, frame:follow < .42 ? 2 : 3, lean:Math.max(0, 1 - follow) ** 2};
@@ -945,6 +1001,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   function landStrike(technique) {
     meditation.markCombat();
+    if (fluidSwordMovement()) playCombatCue('sword-swish');
     beginSwordWind(technique, fight.direction, fight.index);
     if (technique.afterimage && !reducedEffects.matches) {
       const image=spareEffect(afterimages);
@@ -1052,21 +1109,28 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       return;
     }
     if (fight.freeze > 0) { fight.freeze -= dt; return; }
-    const technique = techniques[fight.index];
+    const technique = techniques[fight.index], fluid = fluidSwordMovement();
     const previous = fight.age;
     fight.age += dt;
     const start=Math.max(0,(previous-technique.strike)/(technique.release-technique.strike));
     const finish=clamp((fight.age-technique.strike)/(technique.release-technique.strike),0,1);
     const eased=finish>start ? (1-start)**2-(1-finish)**2 : 0;
     const axis=directions[fight.direction];
-    const advance=technique.move*eased*directionReach(axis);
-    const x=hero.x+axis.x*advance, y=hero.y+axis.y*advance;
-    if (canWalk(x,y)) { hero.x=x; hero.y=y; }
+    const prep = age => clamp((age - technique.cue) / (technique.strike - technique.cue),0,1)**2;
+    const progress = fluid ? .78*eased + .22*(prep(fight.age)-prep(previous)) : eased;
+    const advance=technique.move*progress*directionReach(axis);
+    if (advance > 0) stepAlong(axis.x*advance,axis.y*advance);
     if (previous < technique.strike && fight.age >= technique.strike) landStrike(technique);
     if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0 && startDash()) return;
     if (fight.queued.length && fight.age>=technique.chain) {
       beginAttack(fight.index+1,fight.queued.shift());
       return;
+    }
+    if (fluid && fight.age > technique.release && (directedInput() || hero.destination)) {
+      const recoveryTime = fight.age - Math.max(previous,technique.release);
+      const recovery = clamp((fight.age-technique.release)/(technique.end-technique.release),0,1);
+      move(recoveryTime,.35+.65*recovery,true);
+      fight.stepOut = directedInput();
     }
     if (fight.age<technique.end) return;
     fight.index=-1;
@@ -1115,7 +1179,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
-    castSwordLunge,
+    castSwordLunge, swordActionBuffer, sampleRenderFrame,
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
@@ -1152,6 +1216,18 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       }
     },
     spiritCasterPose:() => swordDomainPose() ?? heavenBladePose() ?? flyingSwordPose() ?? moonSwordPose() ?? heavenSwordPose() ?? spiritEffects.casterPose(),
+    remoteCasterPose:id => heavenBladePose(id) ?? flyingSwordPose(id),
+    pvpMotion:fluidSwordMovement,
+    settleHeavenBlade(id,result,caster) {
+      const cast = bladeCasts.find(entry => entry.pvp && (caster ?
+        entry.owner === 'remote' && entry.caster === caster && entry.id === id :
+        entry.owner === 'local' && entry.serverId === id));
+      if (!cast) return;
+      cast.result = result;
+      if (!caster && cast.busy() && result !== 'hit') {
+        showStatus(result === 'blocked' ? 'Thiên Kiếm Trảm · Bị đỡ · Hở thế' : 'Thiên Kiếm Trảm · Trượt · Hở thế');
+      }
+    },
     castHeavenSword,
     castGuardianSword, addRemoteGuardianSword,
     launchLocalGuardianSword(index,x,y,follow) {

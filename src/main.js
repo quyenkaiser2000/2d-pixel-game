@@ -2,7 +2,7 @@ import { advanceFromPractice, canPracticeAdvance, fieldCultivationPerSecond, pra
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import { unlockBodyAudio } from './effects/body-combat-sound.js';
+import { unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directions } from './characters/directions.js';
 import { respawnPoint } from './net/pvp-rules.js';
@@ -309,7 +309,7 @@ function beginSkillAim(skill) {
 function castPracticeSkill(skill,point) {
   if (practicePath!=='body') return game.castTalisman(skill,point);
   const accepted=game.castBody(skill,point);
-  if (accepted) unlockBodyAudio();
+  if (accepted) unlockCombatAudio();
   return accepted;
 }
 
@@ -876,6 +876,8 @@ function resizeMap() {
   setResolution(activeMap);
 }
 
+window.addEventListener('keydown', unlockCombatAudio, {once:true});
+window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
 const input = createInput(hud, {
   isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
@@ -883,19 +885,25 @@ const input = createInput(hud, {
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
-    skillCasting.cast(liveHero, slot, skill => {
-      if (skill.action === 'guardian-sword') return game.castGuardianSword();
-      if (skill.action === 'heaven-sword') return game.castHeavenSword();
-      if (skill.action === 'moon-sword') return game.castMoonSword();
-      if (skill.action === 'sword-lunge') return game.castSwordLunge();
-      if (skill.action === 'basic-attack') return game.attack();
-      if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
-      if (skill.action === 'flying-sword') return game.castFlyingSword?.() ?? false;
-      if (skill.action === 'sword-domain') return game.castSwordDomain?.() ?? false;
-      if (skill.action === 'sword-guard') return game.castSwordGuard?.() ?? false;
-      if (skill.action === 'heaven-blade') return game.castHeavenBlade?.() ?? false;
+    const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
+    if (!skillCasting.canCast(hero, selected)) return;
+    const perform = skill => {
+      if (skill.action === 'sword-lunge') return session.castSwordLunge();
+      if (skill.action === 'guardian-sword') return session.castGuardianSword();
+      if (skill.action === 'heaven-sword') return session.castHeavenSword();
+      if (skill.action === 'moon-sword') return session.castMoonSword();
+      if (skill.action === 'basic-attack') return session.attack();
+      if (skill.action === 'spirit-root') return session.castSpiritSkill(skill);
+      if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
+      if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
+      if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
+      if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
       return false;
-    });
+    };
+    const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
+      hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, perform);
+    if (cast()) session.swordActions?.clear();
+    else session.swordActions?.queue(selected.action, cast);
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },

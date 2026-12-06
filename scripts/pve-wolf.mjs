@@ -10,6 +10,7 @@ import {createTalismanCombat, returnTalisman, talismanSkills} from '../src/skill
 import {techniques} from '../src/skills/sword-combo.js';
 
 const world = createMap();
+export const snowCanWalk = world.canWalk;
 const noop = () => {};
 const reducedEffects = {matches:true};
 const spiritById = new Map(spiritRootSkills.filter(skill=>skill.effect.type !== 'heal').map(skill=>[skill.id,skill]));

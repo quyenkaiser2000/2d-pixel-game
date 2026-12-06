@@ -2,7 +2,7 @@ import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
-  player = createPlayer(), movementSpeedAt, autoRun, slideAlong) {
+  player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false) {
   const {maxHp, maxQi, maxStamina} = player.stats;
   const hero = {
     player,
@@ -16,7 +16,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     vx=0;
     vy=0;
   }
-  function move(dt) {
+  function move(dt, rate = 1, preserveFacing = false) {
     let {x: dx, y: dy} = axes();
     if(dx || dy) autoRun?.cancel(hero);
     const waypoint=dx || dy ? undefined : autoRun?.target(hero);
@@ -26,7 +26,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1);
+    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate;
     const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);
@@ -49,6 +49,10 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
       vx+=(targetX-vx)*grip;
       vy+=(targetY-vy)*grip;
       if (!(dx || dy) && Math.hypot(vx,vy)<2) stopSliding();
+    } else if ((dx || dy) && smoothMovement()) {
+      const response = 1 - Math.exp(-dt / .035);
+      vx += (targetX - vx) * response;
+      vy += (targetY - vy) * response;
     } else {
       vx=targetX;
       vy=targetY;
@@ -65,7 +69,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
         if(step && canWalk(...step) && canWalk((x+step[0])/2,(y+step[1])/2)) [hero.x,hero.y]=step;
       }
     }
-    if (dx || dy) hero.direction=directionFromVector(dx,dy);
+    if (!preserveFacing && (dx || dy)) hero.direction=directionFromVector(dx,dy);
     const traveled = Math.hypot(hero.x-x, hero.y-y);
     if (!traveled) { hero.stride = 0; return; }
     hero.stride += traveled;

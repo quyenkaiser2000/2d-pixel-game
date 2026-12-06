@@ -1,3 +1,4 @@
+import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
 
 export const defaultMap = 'tong-mon';
@@ -68,6 +69,7 @@ export const maps = new Map([
     name: 'Rừng Tuyết',
     load: () => import('./snow-session.js?v=camp-sprites'),
     assets: {
+      ...snowWolfFiles,
       campRat: new URL('../../assets/npcs/snow-camps/han-nha-thu.png', import.meta.url).href,
       campBeetle: new URL('../../assets/npcs/snow-camps/tuyet-dinh-trung.png', import.meta.url).href,
       campBoar: new URL('../../assets/npcs/snow-camps/suong-bi-tru.png', import.meta.url).href

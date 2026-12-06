@@ -1,6 +1,3 @@
-import {drawLongLan} from './long-lan.js';
-import {createWolfMountRenderer} from './snow-wolf-mount.js';
-import {defaultMount, snowWolfMount} from './mounts.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
 import {walkCycleFrame} from './swordsman-walk-art.js';
 import {maleCosmeticSkin} from './appearance.js';
@@ -44,11 +41,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
   const shadow=drawShadow ?? drawCourtShadow;
-  const drawWolfMount = createWolfMountRenderer(ctx, atlases, reducedEffects);
-  const mountRenderers = {
-    [defaultMount.id]:atlases.longLan && atlases.longLanRider ? () => drawLongLan(ctx, atlases, hero) : undefined,
-    [snowWolfMount.id]:drawWolfMount
-  };
 
   function equippedSwordVisual() {
     return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
@@ -220,14 +212,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
-    const drawMount = mountRenderers[hero.mounted];
-    if (drawMount && !hero.ko && hero.hp > 0) {
-      ctx.globalAlpha*=opacity();
-      drawMount(hero);
-      ctx.restore();
-      if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
-      return;
-    }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const height=bodyPose?.lift ?? hero.jumpHeight ?? 0;
     if (height>0) {

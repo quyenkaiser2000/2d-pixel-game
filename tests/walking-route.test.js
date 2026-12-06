@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
-import {defaultMount} from '../src/characters/mounts.js';
 import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
 import {sites} from '../src/maps/tong-mon/layout.js';
 import {createSceneryCollision} from '../src/maps/tong-mon/scenery-collision.js';
@@ -42,7 +41,7 @@ test('Clicking an obstacle selects nearby ground, while manual movement cancels 
   assert.ok(hero.x<40);
 });
 
-test('Long Lân tăng 25% tốc độ di chuyển tay và tự chạy, xuống thú trở về tốc độ đi bộ', async()=>{
+test('Manual movement and auto-run use the same terrain speed', async()=>{
   const autoRun=createAutoRun(world);
   let dx=1;
   const character=createSwordsman([40,124],world.canWalk,()=>false,{axes:()=>({x:dx,y:0})},
@@ -54,12 +53,9 @@ test('Long Lân tăng 25% tốc độ di chuyển tay và tự chạy, xuống t
     return hero.x-x;
   };
   const walking=step();
-  hero.mounted=defaultMount.id;
-  assert.ok(Math.abs(step()-walking*1.25)<1e-8);
+  assert.ok(Math.abs(walking-91*.8*.1)<1e-8);
   dx=0;
   assert.ok(await autoRun.goTo(hero,150,124));
-  assert.ok(Math.abs(step()-walking*1.25)<1e-8);
-  hero.mounted=undefined;
   assert.ok(Math.abs(step()-walking)<1e-8);
   for(let i=0;i<120 && hero.destination;i++) character.move(1/60);
   assert.deepEqual([hero.x,hero.y],[150,124]);

@@ -182,7 +182,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? 2, impact.force * .5)});
     }
     if (ownHit) {
-      combat.dismount?.();
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
@@ -223,10 +222,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
-      const [x, y] = project(hero.x, hero.y, hero.mounted ? 38 : hero.jumpHeight);
+      const [x, y] = project(hero.x, hero.y, hero.jumpHeight);
       let nameplatesOverlap = false;
       for (const {hero:other} of others.actors()) {
-        const [otherX, otherY] = project(other.x, other.y, other.mounted ? 38 : other.jumpHeight);
+        const [otherX, otherY] = project(other.x, other.y, other.jumpHeight);
         const compact = !other.ko && combat.pvpMotion() && Math.abs(x-otherX)<28 && Math.abs(y-otherY)<20;
         nameplatesOverlap ||= compact;
         drawNameplate(ctx, {...other, skin:other.player.skin}, otherX, otherY, {showHealth, reducedEffects, now, compact});
@@ -315,7 +314,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (now >= holdUntil) hero.hp = me.h;        // vừa bị quái cắn thì chờ server xác nhận rồi mới đồng bộ
       if (me.ko && !wasKo && !announced) hud.showStatus('Bạn đã gục');
       if (!me.ko) announced = false;
-      else combat.dismount?.();
       wasKo = Boolean(me.ko);
     }
     presence.reconcileArena(hero, canWalk, dt);

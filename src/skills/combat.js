@@ -1,4 +1,3 @@
-import {defaultMount, getMount} from '../characters/mounts.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
 import {createBodyCombatFx, drawBodyAim} from '../effects/body-combat-fx.js';
@@ -137,35 +136,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
   }
 
-  function dismount() {
-    if (!hero.mounted) return false;
-    hero.mounted = undefined;
-    hero.stride = 0;
-    stopSliding();
-    return true;
-  }
-
-  let lastMountId = defaultMount.id;
-
-  function toggleMount(id = hero.mounted ?? lastMountId) {
-    const mount = getMount(id);
-    if (!mount) return false;
-    if (hero.mounted === id) {
-      dismount();
-      showStatus(`Đã xuống ${mount.name}`);
-      return true;
-    }
-    if (!canAct() || hero.hp <= 0 || hero.meditating || hero.cultivationRite || hero.jumpProgress !== undefined ||
-        dash.active || dash.requested || fight.index >= 0 || windingUp() || body.busy()) return false;
-    hero.mounted = id;
-    lastMountId = id;
-    hero.stride = 0;
-    showStatus(`Đang cưỡi ${mount.name}`);
-    return true;
-  }
-
   function markCombat() {
-    dismount();
     meditation.markCombat();
   }
 
@@ -196,7 +167,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
         (fight.index>=0 && (fight.freeze>0 || fight.age<techniques[fight.index].release))) return false;
     meditation.stop();
     stopSliding();
-    dismount();
     jump.direction=directedInput();
     jump.speed=movementSpeedAt?.(hero.x,hero.y) ?? 1;
     jump.usedDash=false;
@@ -293,7 +263,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function beginDash(direction,inAir,swordLunge=false) {
-    dismount();
     stopSliding();
     dash.active=true;
     dash.swordLunge=swordLunge;
@@ -789,7 +758,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   // Kiếm Khí Hộ Thể: bật tức thì, vẫn đi lại và đánh bình thường; máy chủ quyết định đỡ, ở đây chỉ vẽ.
   function castSwordGuard() {
     if (!canAct() || hero.hp <= 0) return false;
-    dismount();
     guardUntil = clock() + swordGuardEffect.duration;
     announceGuard();
     spiritNotice = 1.2;
@@ -916,7 +884,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function applyStatus({stun = 0, slow = 0, fraction = swordDomainEffect.slowFraction} = {}) {
     const now = clock();
     if (stun > 0) {
-      dismount();
       heroStatus.stun(now, stun);
       endSwordLunge();
       meditation.stop(false);
@@ -998,7 +965,6 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       if (distance > 0) axis = {x:dx/distance, y:dy/distance, lx:-dy/distance, ly:dx/distance};
       if (effect.type === 'area') center = spiritAreaCenter(effect, hero, axis, target);
     }
-    dismount();
     const cast={phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
       centerX:center?.x, centerY:center?.y};
     spiritEffects.emit(cast);
@@ -1113,12 +1079,10 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     stopSliding();
     dash.requested=0;
     if (!meditation.start()) return false;
-    dismount();
     return true;
   }
 
   function update(dt) {
-    if (hero.hp <= 0 || hero.cultivationRite) dismount();
     if (hero.meditating && directedInput()) meditation.stop();
     talisman.update(dt, hero.hp > 0);
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
@@ -1229,7 +1193,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     castSwordLunge, swordActionBuffer, sampleRenderFrame,
-    advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat, toggleMount, dismount,
+    advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,

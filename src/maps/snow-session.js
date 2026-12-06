@@ -263,7 +263,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
     meditationReady:combat.meditationReady,
-    toggleMount:combat.toggleMount,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
     setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },

@@ -1,5 +1,3 @@
-export const snowWolfId = 'tuyet-lang';
-
 export const snowWolfFiles = {
   wolf: new URL('../../assets/npcs/tuyet-lang/tuyet-lang.png', import.meta.url).href,
   wolfWalk: new URL('../../assets/npcs/tuyet-lang/tuyet-lang-di-bo.png', import.meta.url).href,
@@ -15,7 +13,7 @@ export function wolfWalkFrame(distance) {
   return Math.floor(distance % walkDistance / walkDistance * 6);
 }
 
-export function wolfGallopFrame(distance) {
+function wolfGallopFrame(distance) {
   return Math.floor(distance / runStepDistance) % gallop.length;
 }
 
@@ -27,5 +25,3 @@ export function wolfGaitLift(distance, running, reduced) {
   if (running) return 1.1 * (1 + Math.cos(distance / (runStepDistance * gallop.length) * Math.PI * 2));
   return reduced ? 0 : .25 * (1 - Math.cos(distance / walkDistance * Math.PI * 4));
 }
-
-export const wolfMountRunDistance = walkDistance;

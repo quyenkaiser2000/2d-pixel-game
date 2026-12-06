@@ -52,9 +52,6 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     } else if (event.code === 'KeyV') {
       event.preventDefault();
       if (!event.repeat) actions.meditate?.();
-    } else if (event.code === 'KeyR' && actions.mount) {
-      event.preventDefault();
-      if (!event.repeat) actions.mount();
     } else if (event.code === 'ShiftLeft' || event.code === 'ShiftRight') {
       event.preventDefault();
       if (!event.repeat) actions.dash();

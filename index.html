@@ -277,7 +277,7 @@
     <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
     </button>
-    <button id="mount-button" type="button" aria-haspopup="dialog" aria-controls="feature-dialog" title="Thú cưỡi" hidden>
+    <button id="mount-button" type="button" data-hud-page="mounts" aria-haspopup="dialog" aria-controls="feature-dialog" title="Thú cưỡi">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Thú cưỡi</span>
     </button>
   </nav>
@@ -491,27 +491,11 @@
       <div class="appearance-layout">
         <section class="appearance-library" aria-labelledby="mount-list-title">
           <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi đã có</h3>
-          <ul class="appearance-options" data-mount-list></ul>
-          <template data-mount-option>
-            <li>
-              <button type="button" class="appearance-option" aria-controls="mount-preview" aria-pressed="false">
-                <img class="appearance-thumbnail" alt="" decoding="async">
-                <span class="appearance-name"></span>
-                <span class="appearance-worn" data-mount-worn hidden>Đang cưỡi</span>
-              </button>
-            </li>
-          </template>
-          <div class="mount-details">
-            <p data-mount-description></p>
-            <dl><dt>Tốc độ khi cưỡi</dt><dd data-mount-speed></dd></dl>
-            <button type="button" class="appearance-equip" data-mount-toggle>Cưỡi</button>
-            <p class="appearance-status" data-mount-status role="status"></p>
-            <small>Phím <kbd>R</kbd> để cưỡi hoặc xuống thú</small>
-          </div>
+          <p class="mount-empty">Chưa có thú cưỡi.</p>
         </section>
         <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
-          <h3 id="mount-preview-name" class="appearance-list-title" data-mount-name></h3>
-          <div class="appearance-stage mount-stage"><img data-mount-image alt="" decoding="async"></div>
+          <h3 id="mount-preview-name" class="appearance-list-title">Xem trước</h3>
+          <div class="appearance-stage mount-stage" aria-hidden="true"></div>
         </section>
       </div>
     </section>

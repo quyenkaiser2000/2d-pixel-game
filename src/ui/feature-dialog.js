@@ -8,7 +8,6 @@ import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 import { bindAppearancePanel } from './appearance-panel.js';
 import { bindChapterJournal } from './chapter-journal.js';
 import { bindAchievementPanel } from './achievement-panel.js';
-import { bindMountPanel } from './mount-panel.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
@@ -36,7 +35,6 @@ export function bindFeatureDialog(dialog, actions) {
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showAchievements = bindAchievementPanel(dialog.querySelector('[data-hud-panel="achievements"]'), actions);
-  const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions.toggleMount);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 
@@ -105,7 +103,6 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero);
     if (page === 'achievements') void showAchievements(hero);
-    if (page === 'mounts') showMounts(hero);
     if (page === 'quests') showChapterJournal(player);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);

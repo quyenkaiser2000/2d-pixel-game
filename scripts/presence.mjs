@@ -1,4 +1,3 @@
-import {defaultMount, getMount} from '../src/characters/mounts.js';
 import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
@@ -78,8 +77,6 @@ function clean(input, previous) {
   state.j = Array.isArray(input.j) && finite(input.j[0], 0, 28) && finite(input.j[1], 0, 1)
     ? [input.j[0], input.j[1], input.j[2] === true && Boolean(state.da)] : undefined;
   state.jl = !state.j && finite(input.jl, 0, .12) ? input.jl : undefined;
-  const mount = input.mt === 1 ? defaultMount : getMount(input.mt);
-  state.mt = !state.f && !state.da && !state.j && !input.sl ? mount?.id : undefined;
   state.w = typeof input.w === 'string' && input.w.length <= 64 ? input.w : null;
   return state;
 }

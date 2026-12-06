@@ -37,6 +37,19 @@ test('Một lần thi triển chỉ chém một lần, đúng lúc cự kiếm c
   assert.equal(cast.busy(), false);
 });
 
+test('Thiên Kiếm PvP hở thế lâu hơn khi hụt hoặc bị đỡ', () => {
+  const cast = createHeavenBladeCast({x:0,y:0,aim:{x:1,y:0}});
+  cast.t = heavenBladeTiming.strike+.22;
+  assert.equal(cast.busy(),false);
+  cast.pvp = true;
+  for (const result of ['miss','blocked']) {
+    cast.result = result;
+    assert.equal(cast.busy(),true);
+  }
+  cast.result = 'hit';
+  assert.equal(cast.busy(),false);
+});
+
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
   const inbox = [];
@@ -76,7 +89,7 @@ test('Máy chủ: Thiên Kiếm Trảm chém người trong dải lúc chạm đ
   await attacker.next(event => event.t === 'w' && event.p.length === 2);
   offset = 3000;
 
-  attacker.send({t:'tkc', m:map, c:1, ax:1000, ay:0});
+  attacker.send({t:'tkc', m:map, c:1, ax:1000, ay:0, pvp:true});
   const seen = await near.next(event => event.t === 'tkc');
   assert.deepEqual([seen.x, seen.y, seen.ax, seen.ay], [500, 500, 1000, 0]);
   await wait(100);
@@ -84,6 +97,7 @@ test('Máy chủ: Thiên Kiếm Trảm chém người trong dải lúc chạm đ
   offset += heavenBladeTiming.strike * 1000 + 30;
   const hit = await near.next(event => event.t === 'hit' && event.s === 'tk');
   assert.ok(hit.dmg > 0);
+  assert.equal((await attacker.next(event => event.t === 'tkc-result' && event.c === 1)).result,'hit');
   await wait(120);
   assert.equal(aside.inbox.some(event => event.t === 'hit' && event.v !== hit.v), false);   // đứng ngoài dải
 
@@ -97,10 +111,27 @@ test('Máy chủ: Thiên Kiếm Trảm chém người trong dải lúc chạm đ
   near.inbox.length = 0;
   near.send({t:'grc', m:map});
   await attacker.next(event => event.t === 'grd' && event.on);
-  attacker.send({t:'tkc', m:map, c:3, ax:1000, ay:0});
+  attacker.send({t:'tkc', m:map, c:3, ax:1000, ay:0, pvp:true});
   await near.next(event => event.t === 'tkc' && event.c === 3);
   offset += heavenBladeTiming.strike * 1000 + 30;
   await attacker.next(event => event.t === 'grd' && event.broke);
+  assert.equal((await attacker.next(event => event.t === 'tkc-result' && event.c === 3)).result,'blocked');
   await wait(120);
   assert.equal(near.inbox.some(event => event.t === 'hit' && event.s === 'tk'), false);
+
+  offset += 15_000;
+  attacker.send({t:'tkc', m:map, c:4, ax:0, ay:1000, pvp:true});
+  await near.next(event => event.t === 'tkc' && event.c === 4);
+  offset += heavenBladeTiming.strike*1000+30;
+  assert.equal((await attacker.next(event => event.t === 'tkc-result' && event.c === 4)).result,'miss');
+  const nearId = (await attacker.next(event => event.t === 'w' && event.p.some(player => player.n === 'b')))
+    .p.find(player => player.n === 'b').id;
+  attacker.send({t:'s', m:map, x:500, y:500, d:1, f:[0,1,.16]});
+  attacker.send({t:'hit', v:nearId, i:0});
+  await wait(75);
+  assert.equal(near.inbox.some(event => event.t === 'hit' && event.v === nearId),false);
+  offset += 360;
+  attacker.send({t:'s', m:map, x:500, y:500, d:1, f:[0,1,.16]});
+  attacker.send({t:'hit', v:nearId, i:0});
+  await near.next(event => event.t === 'hit' && event.v === nearId && event.i === 0);
 });

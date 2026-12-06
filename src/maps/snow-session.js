@@ -70,6 +70,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     announceSwordLunge:pvp.announceSwordLunge,
     announceDash:pvp.announceDash,
     fluidSwordMovement:pvp.lockingPlayer,
+    hasPvpOpponent:pvp.hasPvpOpponent,
     domainTargets:()=>monsterTargets(serverWolf ? undefined : enemy.domainTarget()),
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),

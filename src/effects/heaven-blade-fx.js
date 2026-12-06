@@ -101,12 +101,18 @@ function drawLane(p, cast) {
   const {strike} = heavenBladeTiming, {aim} = cast, {length, halfWidth} = heavenBladeEffect;
   if (cast.t > strike + .05) return;
   const u = ease.outCubic(seg(cast.t, 0, strike * .7)), k = clamp(cast.t / .12) * (1 - seg(cast.t, strike, strike + .05));
-  const reach = length * u, c = (s, w) => groundAt(aim, s, w);
+  const reach = cast.pvp ? length : length * u, c = (s, w) => groundAt(aim, s, w);
   const a = c(0, -halfWidth), b = c(reach, -halfWidth), cc = c(reach, halfWidth), d = c(0, halfWidth);
-  p.poly([a, b, cc, d], WARN[0], .3 * k);
-  p.poly([a, b, cc, d], WARN[1], .14 * k);
+  const fill = cast.pvp ? .13+.13*seg(cast.t, strike-.18, strike) : .3;
+  p.poly([a, b, cc, d], WARN[0], fill * k);
+  p.poly([a, b, cc, d], WARN[1], (cast.pvp ? .11 : .14) * k);
   for (const [s0, s1] of [[a, b], [d, cc]]) { p.line(s0[0], s0[1] + 1, s1[0], s1[1] + 1, WARN[0], .8 * k); p.line(s0[0], s0[1], s1[0], s1[1], WARN[2], k); }
   p.line(b[0], b[1], cc[0], cc[1], WARN[3], k);
+  if (cast.pvp && cast.t<strike) {
+    const left = c(reach*seg(cast.t,0,strike),-halfWidth);
+    const right = c(reach*seg(cast.t,0,strike),halfWidth);
+    p.line(...left,...right,WHITE,k);
+  }
   const pulse = (cast.t * 2.2) % 1;
   for (let i = 0; i < 6; i++) {
     const s = ((i / 6 + pulse) % 1) * reach, f = Math.sin(Math.PI * s / Math.max(1, reach)) * k;

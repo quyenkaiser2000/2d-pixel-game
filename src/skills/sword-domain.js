@@ -19,6 +19,9 @@ export const swordDomainEffect = Object.freeze({
 });
 
 const {release, open, duration, pulse} = swordDomainEffect;
+export const swordDomainPvpControl = Object.freeze({
+  stunMs:650, slowMs:1500, fraction:.30, dodgeStartMs:50, dodgeEndMs:160
+});
 const firstPulse = release + open;
 const explosion = firstPulse + duration;
 const unit = value => Math.min(1,Math.max(0,value));

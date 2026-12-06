@@ -87,17 +87,28 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const other = event.tg ? others.actor(event.tg) : undefined;
       return other ? {key:`p:${event.tg}`, x:other.x, y:other.y - 2, radius:12} : undefined;
     };
-    combat.addRemoteFlyingSword({id:event.c, x:event.x, y:event.y, direction:event.d, target});
+    combat.addRemoteFlyingSword({id:event.c, x:event.x, y:event.y, direction:event.d, target,caster:event.a,pvp:event.pvp});
   });
 
   const offSwordDomain = presence.onSwordDomain(event => {
-    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y});
+    combat?.addRemoteSwordDomain({id:event.c, x:event.x, y:event.y,pvp:event.pvp});
   });
   const offHeavenBlade = presence.onHeavenBlade(event => {
-    combat?.addRemoteHeavenBlade({id:event.c, x:event.x, y:event.y, aim:{x:event.ax / 1000, y:event.ay / 1000}});
+    if (event.t === 'tkc-result') {
+      const caster = event.a === presence.me()?.id ? undefined : event.a;
+      combat?.settleHeavenBlade(event.c,event.result,caster);
+      return;
+    }
+    combat?.addRemoteHeavenBlade({id:event.c, x:event.x, y:event.y, pvp:event.pvp,caster:event.a,
+      aim:{x:event.ax / 1000, y:event.ay / 1000}});
   });
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
-  const offStatus = presence.onStatus(event => combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction}));
+  const offStatus = presence.onStatus(event => {
+    if (event.dodged) {
+      playCombatCue('sword-dodge');
+      hud.showStatus('Đã lướt qua nhịp khóa của Kiếm Vực');
+    } else combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction});
+  });
 
   // Hộ thể vỡ: của mình hay của người khác cùng map.
   const offGuard = presence.onGuard(event => {
@@ -149,12 +160,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const ownHit = me?.id ? event.v === me.id : !victim;
     const at = ownHit ? hero : victim ?? event;
     const technique = techniques[event.i];
-    if ((technique || event.s === 'sword-lunge') && (ownHit || event.a === me?.id)) playCombatCue('sword-hit');
+    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk';
+    if (contact && (ownHit || event.a === me?.id)) playCombatCue('sword-hit');
     const direction = event.d ?? others.actor(event.a)?.direction ?? combat.fight.direction;
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? 10, false);
     }
-    if ((technique || event.s === 'sword-lunge') && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
+    if (contact && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
       const {impact} = effects;
       Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? 2, impact.force * .5)});
     }
@@ -179,7 +191,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
   function attach(nextCombat, localRenderer) {
     combat = nextCombat;
-    others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions);
+    others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,
+      () => !safe() && Boolean(presence.me()), combat.remoteCasterPose);
     return {...localRenderer, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       drawDestination(performance.now() / 1000);
@@ -192,14 +205,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
-      for (const {hero:other} of others.actors()) {
-        const [x, y] = project(other.x, other.y, other.jumpHeight);
-        drawNameplate(ctx, {...other, skin:other.player.skin}, x, y, {showHealth, reducedEffects, now});
-      }
       const [x, y] = project(hero.x, hero.y, hero.jumpHeight);
-      const {name, tier, skin, stats} = hero.player;
-      drawNameplate(ctx, {name, realm:tier.label, skin, achievement:presence.me()?.achievement,
-        hp:hero.hp, maxHp:stats.maxHp}, x, y, {local:true, showHealth:true, reducedEffects, now});
+      let nameplatesOverlap = false;
+      for (const {hero:other} of others.actors()) {
+        const [otherX, otherY] = project(other.x, other.y, other.jumpHeight);
+        const compact = !other.ko && combat.pvpMotion() && Math.abs(x-otherX)<28 && Math.abs(y-otherY)<20;
+        nameplatesOverlap ||= compact;
+        drawNameplate(ctx, {...other, skin:other.player.skin}, otherX, otherY, {showHealth, reducedEffects, now, compact});
+      }
+      if (!nameplatesOverlap) {
+        const {name, tier, skin, stats} = hero.player;
+        drawNameplate(ctx, {name, realm:tier.label, skin, achievement:presence.me()?.achievement,
+          hp:hero.hp, maxHp:stats.maxHp}, x, y, {local:true, showHealth:true, reducedEffects, now});
+      }
     }};
   }
 
@@ -324,7 +342,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       return presence.sendSwordDomain(cast);
     },
     announceGuard:() => presence.sendGuard(),
-    announceHeavenBlade:cast => presence.sendHeavenBlade(cast),
+    announceHeavenBlade(cast) {
+      presence.publish(hero,combat,performance.now(),true);
+      return presence.sendHeavenBlade(cast);
+    },
+    hasPvpOpponent:range => Boolean(!safe() && others?.near(hero.x,hero.y,range).length),
     remoteGuards, remoteStunned,
     meditate:presence.sendMeditation,
     spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),

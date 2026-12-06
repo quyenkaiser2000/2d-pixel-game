@@ -70,8 +70,36 @@ export function createHeroineArt(ctx, atlases, player) {
     ctx.restore();
   }
 
+  function drawBambooCombatPose(direction,combo,phase,lean,weight) {
+    const sheet = heroineBambooAttack;
+    const axis = directions[direction];
+    const row = attackRows[direction]+combo;
+    const mirror = direction < 0 && direction !== -2 ? -1 : 1;
+    const hip = 111, seam = 7;
+    const footX = -attackAnchorX, footY = -attackAnchorY;
+    const hipY = footY+hip*attackScale;
+    const shift = lean*(axis.x ? 3.1 : 1.1);
+    const shear = -lean*.095, compression = 1-.10*weight;
+    const sy = row*attackHeight, sx = phase*attackWidth;
+    const lowerStart = hip-seam, lowerHeight = attackHeight-lowerStart;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    ctx.scale(mirror,1);
+    ctx.drawImage(sheet,sx,sy+lowerStart,attackWidth,lowerHeight,
+      footX,footY+lowerStart*attackScale,attackWidth*attackScale,lowerHeight*attackScale);
+    ctx.translate(shift,hipY+.8*weight);
+    ctx.transform(1,0,shear,compression,0,0);
+    ctx.drawImage(sheet,sx,sy,attackWidth,hip,footX,footY-hipY,attackWidth*attackScale,hip*attackScale);
+    ctx.restore();
+    const [x,y] = bambooBladeTips[row];
+    if (y >= hipY) return [mirror*x,y];
+    return [mirror*(x+shift+(y-hipY)*shear),hipY+.8*weight+(y-hipY)*compression];
+  }
+
   return {
     hasMoonSkin,
+    hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(heroineBambooAttack),
+    drawBambooCombatPose,
     drawWalkingHero(direction,stride) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
       draw(direction,frame);
@@ -115,6 +143,9 @@ export function createHeroineArt(ctx, atlases, player) {
     },
     drawDashRecovery(direction) {
       draw(direction,7);
+    },
+    drawBambooLanding(direction, remaining) {
+      draw(direction,remaining>.78 ? 7 : remaining>.43 ? 11 : 1);
     },
     drawJumpPose(direction,progress,landing) {
       if (progress===undefined) draw(direction,landing>.05 ? 11 : 7);

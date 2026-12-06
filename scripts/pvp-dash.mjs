@@ -1,5 +1,6 @@
 import {directions} from '../src/characters/directions.js';
 import {dashDodgeSeconds, dashLanding} from '../src/net/pvp-rules.js';
+import {swordDomainPvpControl} from '../src/skills/sword-domain.js';
 
 export function observeGroundDash(state, prior, previous, at, canWalk) {
   const {da} = state;
@@ -21,4 +22,10 @@ export function meleeTargetAt(history, at) {
     point:dash?.landing ?? sample,
     dodging:Boolean(dash && at < dash.endsAt)
   };
+}
+
+export function dodgesDomainControl(dash, at) {
+  if (!dash || dash.landing.blocked) return false;
+  const elapsed = at - (dash.endsAt - dashDodgeSeconds*1000);
+  return elapsed >= swordDomainPvpControl.dodgeStartMs && elapsed <= swordDomainPvpControl.dodgeEndMs;
 }

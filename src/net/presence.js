@@ -82,7 +82,7 @@ function connect() {
       for (const listener of meleeResultListeners) listener(data);
       return;
     }
-    if (data.t === 'tkc') {
+    if (data.t === 'tkc' || data.t === 'tkc-result') {
       for (const listener of heavenBladeListeners) listener(data);
       return;
     }
@@ -269,20 +269,22 @@ export const presence = {
   sendFlyingSwordCast(cast, targetId) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++flyingSwordCast;
-    socket.send(JSON.stringify({t:'fsc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
+    socket.send(JSON.stringify({t:'fsc', m:mapId, c, pvp:cast.pvp || undefined,
+      x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
   sendSwordDomain(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++swordDomainCast;
-    socket.send(JSON.stringify({t:'sdc', m:mapId, c, x:Math.round(cast.x), y:Math.round(cast.y)}));
+    socket.send(JSON.stringify({t:'sdc', m:mapId, c, pvp:cast.pvp || undefined,x:Math.round(cast.x), y:Math.round(cast.y)}));
     return c;
   },
   // Thiên Kiếm Trảm: hướng chém gửi dạng số nguyên (×1000); máy chủ lấy vị trí của nó làm gốc.
   sendHeavenBlade(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++heavenBladeCast;
-    socket.send(JSON.stringify({t:'tkc', m:mapId, c, ax:Math.round(cast.aim.x * 1000), ay:Math.round(cast.aim.y * 1000)}));
+    socket.send(JSON.stringify({t:'tkc', m:mapId, c, pvp:cast.pvp || undefined,
+      ax:Math.round(cast.aim.x * 1000), ay:Math.round(cast.aim.y * 1000)}));
     return c;
   },
   sendGuard() {
@@ -345,14 +347,14 @@ export const presence = {
 };
 
 /* Bộ vẽ người chơi khác: mỗi người một "hero" và "combat" giả, cập nhật từ trạng thái nhận được. */
-export function createRemoteRenderer(ctx, atlases, effects, dashDuration, renderOptions = {}) {
+export function createRemoteRenderer(ctx, atlases, effects, dashDuration, renderOptions = {}, pvpMotion, remoteCasterPose) {
   const cache = new Map();
   function actorFor(id) {
     let actor = cache.get(id);
     if (actor) return actor;
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
-      dashDuration, afterimages:[], dashGhosts:[], spiritCasterPose:() => actor.domainPose};
+      dashDuration, afterimages:[], dashGhosts:[], pvpMotion, spiritCasterPose:() => actor.castingPose};
     actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions), lastX:0, lastY:0};
     cache.set(id, actor);
     return actor;
@@ -381,9 +383,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.name = state.n;
       hero.achievement = state.achievement;
       hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;
-      actor.domainPose = !hero.ko && !state.sn && state.sd
-        ? swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : undefined;
-      if (actor.domainPose) hero.stride = 0;
+      actor.castingPose = !hero.ko && !state.sn && (state.sd ?
+        swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : remoteCasterPose?.(id));
+      if (actor.castingPose) hero.stride = 0;
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.realm = state.r; hero.power = state.cp;

@@ -34,10 +34,10 @@ function contour(p, project, point, radius, width, colors, opacity, reduced, glo
   }
 }
 
-function drawBoundary(p, project, point, t, reduced) {
+function drawBoundary(p, project, point, t, reduced, pvp) {
   const {release,firstPulse,explosion} = swordDomainTiming;
   const {radius,pulse} = swordDomainEffect;
-  const formed = smooth(release,firstPulse,t);
+  const formed = pvp ? Number(t>=firstPulse) : smooth(release,firstPulse,t);
   const fade = 1-smooth(explosion+.06,explosion+.39,t);
   if (fade<=0) return;
   const beat = t>=firstPulse && t<explosion ? 1-smooth(0,.17,(t-firstPulse)%pulse) : 0;
@@ -55,8 +55,10 @@ function drawBoundary(p, project, point, t, reduced) {
     const long = index%(ticks/4)===0;
     const [ax,ay] = polar(project,point,radius-1,angle);
     const [bx,by] = polar(project,point,radius-(long ? 9 : 5),angle);
+    const charging = pvp && t<firstPulse;
+    const lit = !charging || index/ticks <= t/firstPulse;
     p.line(ax,ay,bx,by,formed<.5 ? WARN[3] : long ? GOLD[5] : JADE[5],
-      fade*(long ? .87 : .52));
+      fade*(lit ? (long ? .87 : .62) : .24));
     if (long && formed>.5) {
       const [gx,gy] = polar(project,point,radius-13,angle);
       p.dot(gx,gy,GOLD[5],fade*(.55+.25*beat));
@@ -310,10 +312,10 @@ export function createSwordDomainFx(reducedEffects={}) {
       paint(ctx,buffers[layer],domainBounds(x,y,front,view),reduced,p=>{
         const {point,t} = cast;
         if (!front) {
-          if (!reduced) drawEtching(p,project,point,t,reduced);
-          drawBoundary(p,project,point,t,reduced);
+          if (!reduced && !cast.pvp) drawEtching(p,project,point,t,reduced);
+          drawBoundary(p,project,point,t,reduced,cast.pvp);
           drawWave(p,project,point,t,reduced);
-          if (!reduced) drawCurrents(p,project,point,t,reduced);
+          if (!reduced && !cast.pvp) drawCurrents(p,project,point,t,reduced);
         }
         if (t>=swordDomainTiming.release) {
           let drops = rain.get(cast);
@@ -321,7 +323,7 @@ export function createSwordDomainFx(reducedEffects={}) {
             drops = createSwordDomainRain(cast);
             rain.set(cast,drops);
           }
-          drawSwordDomainRain(p,project,t,drops,reduced,front);
+          drawSwordDomainRain(p,project,t,drops,reduced || cast.pvp,front);
         }
         if (front) {
           drawFinalFragments(p,project,point,t-swordDomainTiming.explosion,reduced);

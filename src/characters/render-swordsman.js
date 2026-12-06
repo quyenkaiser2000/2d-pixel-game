@@ -262,7 +262,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawSwordsman(now, walkLift) {
     const costume=costumeActive();
-    const {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose,attackBladeTip}=poses();
+    const {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose,attackBladeTip,
+      hasBambooPose,drawBambooCombatPose,drawBambooLanding}=poses();
+    const bambooPvp = combat.pvpMotion?.() && hasBambooPose?.();
     const weapon=equippedSwordVisual();
     const auraTime=weapon?now:undefined;
     function drawStep(direction, stride, plant = 0) {
@@ -318,10 +320,16 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.transform(1,0,axis.x*lean*.025,1-Math.abs(lean)*.014,0,0);
       if (axis.y<=0) drawDirectionalTrail(technique,axis);
       const shiftX = Math.abs(axis.x)*lean, shiftY = axis.y*lean;
-      drawAttackPose(fight.direction,technique.spriteRow,pose,shiftX,shiftY,weapon,auraTime);
+      let bladeTip;
+      if (bambooPvp) {
+        const load = Math.sin(Math.PI*windup);
+        const turn = .9*Math.sin(Math.PI*followThrough)-load;
+        bladeTip = drawBambooCombatPose(fight.direction,technique.spriteRow,pose,turn,
+          .65*load+.35*Math.sin(Math.PI*followThrough));
+      } else drawAttackPose(fight.direction,technique.spriteRow,pose,shiftX,shiftY,weapon,auraTime);
       if (axis.y>0) drawDirectionalTrail(technique,axis);
       const blade = pose===2 && !reducedEffects.matches &&
-        attackBladeTip?.(fight.direction,technique.spriteRow,shiftX,shiftY);
+        (bladeTip ?? attackBladeTip?.(fight.direction,technique.spriteRow,shiftX,shiftY));
       if (blade) {
         const [x,y] = blade;
         const phase = clamp((fight.age-technique.strike)/(technique.release-technique.strike),0,1);
@@ -345,7 +353,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (casting?.type==='line') {
       const {direction,frame,lean}=casting;
       const axis=directions[direction];
-      drawAttackPose(direction,techniques[2].spriteRow,frame,Math.abs(axis.x)*lean*2,axis.y*lean*2,weapon,auraTime);
+      if (bambooPvp && casting.articulated) {
+        const tip = drawBambooCombatPose(direction,techniques[2].spriteRow,frame,lean,Math.abs(lean)*.62);
+        if (frame === 2 && !reducedEffects.matches) pixel(ctx,tip[0]-1,tip[1],2,1,'#d8fff4');
+      } else drawAttackPose(direction,techniques[2].spriteRow,frame,Math.abs(axis.x)*lean*2,axis.y*lean*2,weapon,auraTime);
     } else if (hero.jumpLanding>0) {
       drawJumpPose(hero.direction,undefined,hero.jumpLanding,weapon,auraTime);
     } else if (hero.dashRecovery>0 && !casting) {
@@ -353,7 +364,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else {
         ctx.save();
         ctx.scale(1+hero.dashRecovery*.07,1-hero.dashRecovery*.10);
-        drawDashRecovery(dash.direction,weapon,auraTime);
+        if (bambooPvp) drawBambooLanding(dash.direction,hero.dashRecovery);
+        else drawDashRecovery(dash.direction,weapon,auraTime);
         ctx.restore();
       }
     } else {

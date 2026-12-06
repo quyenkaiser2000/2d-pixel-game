@@ -28,6 +28,11 @@ export const heavenBladeTiming = Object.freeze({
   life:gather + raise + swing + 1.7
 });
 
+export function heavenBladeLockEnd(cast) {
+  if (!cast.pvp) return heavenBladeTiming.busy;
+  return heavenBladeTiming.strike + (cast.result === 'hit' ? .14 : .34);
+}
+
 /** Hướng chém (vectơ đơn vị) từ mục tiêu đang khóa hoặc hướng nhìn. */
 export function heavenBladeAim(origin, facing, target) {
   const dx = target ? target.x - origin.x : facing.x, dy = target ? target.y - origin.y : facing.y;
@@ -61,7 +66,7 @@ export function createHeavenBladeCast({x, y, aim, id = 0, owner = 'local'}) {
       }
     }
   };
-  cast.busy = () => cast.t < heavenBladeTiming.busy;
+  cast.busy = () => cast.t < heavenBladeLockEnd(cast);
   cast.done = () => cast.t >= heavenBladeTiming.life;
   return cast;
 }

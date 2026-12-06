@@ -125,9 +125,9 @@ function open(port, account) {
 }
 
 test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư thế, xử lý sát thương và choáng', async t => {
-  let offset = 0;
+  let offset = 0, fixedTime;
   const clock = Date.now.bind(Date);
-  t.mock.method(Date, 'now', () => clock() + offset);
+  t.mock.method(Date, 'now', () => fixedTime ?? clock() + offset);
   const stats = {maxHp:800, maxQi:60, maxStamina:100, attack:40, defense:5};
   const profiles = {
     kiem_tu:{name:'kiem_tu', stats, learnedSkills:['kiem-khi', 'kiem-vuc']},
@@ -164,8 +164,9 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   await victim.next(event => event.t === 'w' && event.p.some(other => other.id === casterId && other.y === 800));
   offset += swordDomainTiming.firstPulse * 1000 + 30;
   const status = await victim.next(event => event.t === 'status');
-  assert.equal(status.stun, 2000);
-  assert.equal(status.slow, 4000);
+  assert.equal(status.stun, 650);
+  assert.equal(status.slow, 1500);
+  assert.equal(status.fraction, .30);
   const firstHit = await victim.next(event => event.t === 'hit' && event.s === 'kv');
   assert.ok(firstHit.dmg > 0);
   assert.equal(bystander.inbox.some(event => event.t === 'status'), false);   // ngoài vùng
@@ -179,18 +180,33 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
   await wait(100);
   assert.equal(caster.inbox.some(event => event.t === 'hit' && event.v === casterId), false);
 
-  // Nhịp sau: vẫn trừ máu, không choáng lại.
-  offset += swordDomainEffect.pulse * 1000;
-  const second = await victim.next(event => event.t === 'status');
-  assert.equal(second.stun, 0);
+  // Qua hai nhịp sát thương, cửa khống chế đã hết dù còn đứng giữa trận.
+  offset += swordDomainEffect.pulse * 2000;
+  await victim.next(event => event.t === 'hit' && event.s === 'kv' && event.b === 2);
+  victim.send({t:'s', m:map, x:550, y:500, d:-1, st:0, f:[0,-1,.16]});
+  victim.send({t:'hit', v:casterId, i:0});
+  await caster.next(event => event.t === 'hit' && event.v === casterId);
+  assert.equal(victim.inbox.some(event => event.t === 'status'), false);
   offset = 3000 + swordDomainTiming.explosion * 1000 + 30;
   const blast = await victim.next(event => event.t === 'hit' && event.b === 'x');
   assert.ok(blast.dmg > firstHit.dmg);
   const laterPulses = victim.inbox.filter(event => event.t === 'hit' && event.s === 'kv' && Number.isInteger(event.b));
-  assert.deepEqual([firstHit,...laterPulses].map(event => event.b),[0,1,2,3,4,5,6,7,8,9]);
+  assert.deepEqual([firstHit,...laterPulses].map(event => event.b),[0,1,3,4,5,6,7,8,9]);
   assert.equal(bystander.inbox.some(event => event.t === 'hit' && event.v === bystanderId), false);
 
   caster.send({t:'sdc', m:map, c:3});                        // còn hồi chiêu
   await wait(120);
   assert.equal(victim.inbox.some(event => event.t === 'sdc'), false);
+
+  // Lướt đúng nhịp đầu vẫn ăn sát thương vùng nhưng không bị giữ chân.
+  fixedTime = Date.now()+30_000;
+  caster.send({t:'sdc', m:map, c:4});
+  await victim.next(event => event.t === 'sdc' && event.c === 4);
+  const pulseMs = swordDomainTiming.firstPulse*1000;
+  fixedTime += pulseMs-105;
+  victim.send({t:'s', m:map, x:550, y:500, d:1, da:[1,0]});
+  await caster.next(event => event.t === 'w' && event.p.some(other => other.x === 550 && other.da));
+  fixedTime += 185;
+  assert.equal((await victim.next(event => event.t === 'status')).dodged, true);
+  await victim.next(event => event.t === 'hit' && event.s === 'kv' && event.b === 0);
 });

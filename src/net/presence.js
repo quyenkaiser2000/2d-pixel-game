@@ -3,6 +3,7 @@ import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
 import {swordDomainCasterPose} from '../skills/sword-domain.js';
 import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
+import {directionFromVector} from '../characters/directions.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
@@ -366,7 +367,10 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       shown.x = x;
       shown.y = y;
       const {hero, combat} = actor;
-      const moved = teleported ? 0 : Math.hypot(shown.x - actor.lastX, shown.y - actor.lastY);
+      const previousStride = hero.stride;
+      const dx = shown.x-actor.lastX, dy = shown.y-actor.lastY;
+      const moved = teleported ? 0 : Math.hypot(dx,dy);
+      if (moved > .05) combat.fight.stepOut = directionFromVector(dx,dy);
       hero.stride = moved > .05 ? hero.stride + moved : 0;
       actor.lastX = hero.x = shown.x;
       actor.lastY = hero.y = shown.y;
@@ -384,8 +388,13 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.realm = state.r; hero.power = state.cp;
       const fightAge = state.f ? state.f[2] + late : 0;
+      const previousAttack = combat.fight.index;
       combat.fight.index = !hero.ko && state.f && fightAge < techniques[state.f[0]]?.end ? state.f[0] : -1;
-      if (combat.fight.index >= 0) { combat.fight.direction = state.f[1]; combat.fight.age = fightAge; }
+      if (combat.fight.index >= 0) {
+        if (combat.fight.index !== previousAttack) combat.fight.stepIn = previousAttack < 0 ? previousStride : 0;
+        combat.fight.direction = state.f[1];
+        combat.fight.age = fightAge;
+      }
       const wasDashing = combat.dash.active;
       const dashState = state.sl || state.da;
       const dashAge = dashState?.[1];

@@ -13,7 +13,7 @@ import { createSpiritRootEffects, spiritAttackTiming } from '../effects/spirit-r
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
-import { createFlyingSwordCast, flyingSwordEffect, pickFlyingSwordTarget } from './flying-sword.js';
+import { createFlyingSwordCast, flyingSwordEffect, flyingSwordTiming, pickFlyingSwordTarget } from './flying-sword.js';
 import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainCasterPose, swordDomainEffect, swordDomainTiming } from './sword-domain.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect } from './sword-guard.js';
@@ -39,6 +39,10 @@ const jumpDuration = .48;
 const jumpApex = 22;
 const landingDuration = .12;
 const dashRecoveryDuration = .14;
+const swordActionBuffers = new Map([
+  ['sword-lunge',.15], ['sword-domain',.16], ['heaven-blade',.18],
+  ['heaven-sword',.16], ['flying-sword',.15], ['moon-sword',.12]
+]);
 
 export function createCombat({hero, move, stopSliding}, world, input, effects, hud, {
   canAct:canActBase=()=>true,
@@ -94,9 +98,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   const heavenCasts = [];
   let guardianCast;
   const remoteGuardians = new Map();
-  const swordFx = createFlyingSwordFx(reducedEffects);
+  let slowAbilityFrames = 0;
+  const abilityDetail = {get matches() { return reducedEffects.matches || slowAbilityFrames >= 4; }};
+  const swordFx = createFlyingSwordFx(abilityDetail);
   const domainCasts = [];
-  const domainFx = createSwordDomainFx(reducedEffects);
+  const domainFx = createSwordDomainFx(abilityDetail);
   const bodyDomainFx = createBodyDomainFx();
   const bodyFx = createBodyCombatFx();
   let localDomainId = 0;
@@ -120,6 +126,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     swordLunge:false,duration:dashDuration
   };
   const jump = {direction:0, speed:1, usedDash:false, attack:undefined};
+
+  function sampleRenderFrame(elapsed) {
+    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length)) slowAbilityFrames = 0;
+    else if (elapsed > 29) slowAbilityFrames = Math.min(16,slowAbilityFrames+1);
+    else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
+  }
 
   function directedInput() {
     const {x,y}=input.axes();
@@ -207,6 +219,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function requestDash() {
     if (body.busy()) return;
     if (!canAct() || hero.stamina < dashStaminaCost || dash.active || dash.cooldown>.12) return;
+    if (fluidSwordMovement() && castLockLeft() > .18) return;
     meditation.stop();
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
     dash.requestedDirection=directedInput() || hero.direction || fight.direction;
@@ -290,10 +303,24 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
-  function canBufferSwordLunge(window) {
-    if (!canAct() || hero.hp <= 0 || hero.jumpProgress !== undefined || windingUp()) return false;
-    if (dash.active) return !dash.swordLunge && dash.duration - dash.age <= window;
-    return fight.index >= 0 && techniques[fight.index].release - fight.age + Math.max(0, fight.freeze) <= window;
+  function castLockLeft() {
+    let remaining = 0;
+    for (const cast of heavenCasts) if (cast.local) remaining = Math.max(remaining, cast.profile.releaseAt-cast.age);
+    for (const cast of moonCasts) if (cast.local && cast.stage === 0) remaining = Math.max(remaining, moonSwordSweepStages[0].at-cast.age);
+    for (const cast of spiritAttacks) remaining = Math.max(remaining, cast.release-cast.age);
+    for (const cast of swordCasts) if (cast.owner === 'local') remaining = Math.max(remaining, flyingSwordTiming.busy-cast.t);
+    for (const cast of domainCasts) if (cast.owner === 'local') remaining = Math.max(remaining, swordDomainTiming.busy-cast.t);
+    for (const cast of bladeCasts) if (cast.owner === 'local') remaining = Math.max(remaining, heavenBladeTiming.busy-cast.t);
+    return remaining;
+  }
+
+  function swordActionBuffer(action) {
+    const window = swordActionBuffers.get(action);
+    if (!window || !canAct() || hero.hp <= 0 || hero.jumpProgress !== undefined || body.busy()) return 0;
+    const technique = techniques[fight.index];
+    const remaining = Math.max(castLockLeft(), dash.active ? dash.duration-dash.age : 0, technique ?
+      (action === 'sword-lunge' ? technique.release : technique.end)-fight.age+Math.max(0,fight.freeze) : 0);
+    return remaining > 0 && remaining <= window ? window : 0;
   }
 
   function endSwordLunge() {
@@ -396,6 +423,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     stopSliding();
     spiritNotice=0;
     fight.direction=targetDirection() || direction || directedInput() || hero.direction || fight.direction;
+    fight.stepIn = fight.index < 0 ? hero.stride : 0;
+    fight.stepOut = 0;
     fight.index = index;
     fight.age = 0;
     hero.stride = 0;
@@ -1084,6 +1113,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       const recoveryTime = fight.age - Math.max(previous,technique.release);
       const recovery = clamp((fight.age-technique.release)/(technique.end-technique.release),0,1);
       move(recoveryTime,.35+.65*recovery,true);
+      fight.stepOut = directedInput();
     }
     if (fight.age<technique.end) return;
     fight.index=-1;
@@ -1132,7 +1162,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
-    castSwordLunge, canBufferSwordLunge,
+    castSwordLunge, swordActionBuffer, sampleRenderFrame,
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,

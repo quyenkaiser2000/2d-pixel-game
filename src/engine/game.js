@@ -5,9 +5,9 @@ import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 import { createAutoRun } from './walking-route.js';
 import { createPvp } from '../net/pvp.js';
+import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
-  const lungeBufferSeconds = .15;
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
     undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active());
@@ -30,13 +30,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
+  const swordActions = createSwordActionBuffer(combat, () => pvp.active() && !pvp.knockedOut());
   const draw = world.createRenderer(character, renderer, effects);
   const activities = world.createActivities?.(character, hud, combat);
 
-  let last, displayedZone, bufferedLunge;
+  let last, displayedZone;
   function advance(dt) {
     if (pvp.knockedOut()) {
-      bufferedLunge = undefined;
+      swordActions.clear();
       autoRun.cancel(hero);
       combat.resetJump();
       combat.advanceAmbient(dt);
@@ -44,14 +45,13 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     }
     const steps = pvp.active() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
     for (let step = 0; step < steps; step++) combat.update(dt / steps);
-    if (bufferedLunge && (!pvp.active() || performance.now() >= bufferedLunge.until || bufferedLunge.cast())) {
-      bufferedLunge = undefined;
-    }
+    swordActions.flush();
     activities?.update(dt);
   }
 
   function frame(now, resumed = false) {
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
+    if (!resumed) combat.sampleRenderFrame(now-last);
     last = now;
     advance(dt);
     if (world.zoneAt && !hero.meditating && !pvp.knockedOut() && !combat.hasSpiritNotice() && !combat.dash.active && combat.fight.index < 0) {
@@ -75,7 +75,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   function blur() {
-    bufferedLunge = undefined;
+    swordActions.clear();
     combat.dash.requested = 0;
     combat.dash.attacks.length = 0;
   }
@@ -139,11 +139,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       cancelRun();
       return true;
     },
-    bufferSwordLunge(cast) {
-      if (pvp.active() && combat.canBufferSwordLunge(lungeBufferSeconds)) {
-        bufferedLunge = {cast, until:performance.now() + lungeBufferSeconds * 1000};
-      }
-    },
+    swordActions,
     castFlyingSword(){
       if (pvp.knockedOut() || !combat.castFlyingSword()) return false;
       cancelRun();
@@ -153,7 +149,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
-    dash(){ bufferedLunge = undefined; cancelRun(); combat.requestDash(); },
+    dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); world.dispose?.(); }};

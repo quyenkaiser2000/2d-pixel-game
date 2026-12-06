@@ -262,16 +262,23 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawSwordsman(now, walkLift) {
     const costume=costumeActive();
-    const {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose}=poses();
+    const {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose,attackBladeTip}=poses();
     const weapon=equippedSwordVisual();
     const auraTime=weapon?now:undefined;
+    function drawStep(direction, stride, plant = 0) {
+      ctx.save();
+      ctx.transform(1+plant*.03,0,-directions[direction].x*plant*.09,1-plant*.07,0,-walkLift*(1-plant));
+      if (!costume) ctx.scale(swordsmanScale,swordsmanScale);
+      drawWalkingHero(direction,stride,weapon,auraTime);
+      ctx.restore();
+    }
     const casting=hero.stride===0 && !hero.meditating && !reducedEffects.matches ? combat.spiritCasterPose?.() : undefined;
     if (dash.active && dash.swordLunge) {
       const axis=dash.swordAim ?? directions[dash.direction];
       const loading=dash.age<phaPhongKiemEffect.windup;
       const progress=loading ? dash.age/phaPhongKiemEffect.windup :
         (dash.age-phaPhongKiemEffect.windup)/(phaPhongKiemEffect.duration-phaPhongKiemEffect.windup);
-      const tip=drawSwordLungePose(dash.direction,loading,weapon,axis);
+      const tip=drawSwordLungePose(dash.direction,loading,weapon,axis,clamp(progress,0,1));
       if (!loading) drawSwordLungeArrow(axis,Math.max(0,Math.min(1,progress)),tip);
       ctx.save();
       ctx.translate(tip[0],tip[1]);
@@ -298,15 +305,39 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const windup = clamp(fight.age/technique.strike,0,1);
       const followThrough = clamp((fight.age-technique.strike)/(technique.end-technique.strike),0,1);
       const lean = Math.round(-3*Math.sin(Math.PI*windup)+2*Math.sin(Math.PI*followThrough));
+      if (fight.stepIn && fight.age < technique.build*.72) {
+        drawStep(fight.direction,fight.stepIn,clamp(fight.age/technique.build,0,1));
+        return;
+      }
+      const recovery = clamp((fight.age-technique.release)/(technique.end-technique.release),0,1);
+      if (hero.stride && recovery > .66) {
+        drawStep(fight.stepOut || fight.direction,hero.stride,1-recovery);
+        return;
+      }
+      ctx.save();
+      ctx.transform(1,0,axis.x*lean*.025,1-Math.abs(lean)*.014,0,0);
       if (axis.y<=0) drawDirectionalTrail(technique,axis);
-      drawAttackPose(fight.direction,technique.spriteRow,pose,
-        Math.abs(axis.x)*lean,axis.y*lean,weapon,auraTime);
+      const shiftX = Math.abs(axis.x)*lean, shiftY = axis.y*lean;
+      drawAttackPose(fight.direction,technique.spriteRow,pose,shiftX,shiftY,weapon,auraTime);
       if (axis.y>0) drawDirectionalTrail(technique,axis);
+      const blade = pose===2 && !reducedEffects.matches &&
+        attackBladeTip?.(fight.direction,technique.spriteRow,shiftX,shiftY);
+      if (blade) {
+        const [x,y] = blade;
+        const phase = clamp((fight.age-technique.strike)/(technique.release-technique.strike),0,1);
+        const tailX = x-axis.x*(5+phase*7), tailY = y-(technique.spriteRow===2 ? axis.y : technique.spriteRow===0 ? 1 : -1)*(5+phase*7);
+        ctx.save();
+        ctx.globalAlpha*=1-phase;
+        polygon(ctx,technique.color,[[tailX,tailY],[x,y-2],[x+axis.x*2,y],[x,y+1]]);
+        pixel(ctx,x-1,y,2,1,'#fffcea');
+        ctx.restore();
+      }
       ctx.save();
       ctx.scale(swordsmanScale,swordsmanScale);
       if (axis.x<0) ctx.scale(-1,1);
       const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
       drawAnticipation(technique,tip);
+      ctx.restore();
       ctx.restore();
     } else if (hero.meditating || hero.cultivationRite) {
       ctx.scale(swordsmanScale,swordsmanScale);
@@ -318,7 +349,13 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.jumpLanding>0) {
       drawJumpPose(hero.direction,undefined,hero.jumpLanding,weapon,auraTime);
     } else if (hero.dashRecovery>0 && !casting) {
-      drawDashRecovery(dash.direction,weapon,auraTime);
+      if (hero.stride && hero.dashRecovery < .62) drawStep(hero.direction,hero.stride,hero.dashRecovery);
+      else {
+        ctx.save();
+        ctx.scale(1+hero.dashRecovery*.07,1-hero.dashRecovery*.10);
+        drawDashRecovery(dash.direction,weapon,auraTime);
+        ctx.restore();
+      }
     } else {
       const moonIdle=costume && heroine.hasMoonSkin() && !casting && !hero.stride && !hero.ko;
       if (moonIdle) drawMoonSkinGround(ctx,now,reducedEffects.matches);

@@ -14,6 +14,8 @@ import {techniques} from '../src/skills/sword-combo.js';
 import {dashLanding} from '../src/net/pvp-rules.js';
 import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
 import {directions} from '../src/characters/directions.js';
+import {meleeTargetAt, observeGroundDash} from '../scripts/pvp-dash.mjs';
+import {createSwordActionBuffer} from '../src/skills/sword-action-buffer.js';
 
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
@@ -44,6 +46,52 @@ test('Snapshot PvP nội suy theo nhịp máy chủ, đứng yên khi thiếu m�
   assert.deepEqual(timeline.sample(370), {state:second, age:.02, x:118, y:56});
   timeline.push({x:2000,y:60}, 1120, 390);
   assert.equal(timeline.sample(390).x, 2000);
+});
+
+test('Mẫu PvP đến muộn chỉ tăng đệm hiển thị, không tua vị trí nhân vật ngược lại', () => {
+  const timeline = createPresenceTimeline();
+  timeline.push({x:100,y:0},1000,200);
+  timeline.push({x:110,y:0},1060,260);
+  const before = timeline.sample(345).x;
+  timeline.push({x:130,y:0},1180,355);
+  assert.ok(timeline.sample(355).x >= before);
+  assert.equal(timeline.sample(540).x,130);
+});
+
+test('Server giữ đường lướt đã tính nếu mất mẫu giữa đường và xét đòn theo lúc lệnh đến', () => {
+  const first = {x:80,y:900,da:[-1,0]};
+  const dash = observeGroundDash(first,undefined,undefined,1000,lakeCanWalk);
+  const next = {x:74,y:900,da:[-1,.09]};
+  assert.equal(observeGroundDash(next,first,dash,1090,lakeCanWalk),dash);
+  const history = [{at:1000,x:first.x,y:first.y,dash},{at:1090,x:next.x,y:next.y,dash},
+    {at:1240,x:45,y:900}];
+  assert.deepEqual(meleeTargetAt(history,1130),{position:history[1],point:dash.landing,dodging:true});
+  assert.deepEqual(meleeTargetAt(history,1226),{position:history[1],point:dash.landing,dodging:false});
+  assert.equal(meleeTargetAt(history,1240).point,history[2]);
+});
+
+test('Hàng đợi kỹ năng thử lại trong cửa thi triển và huỷ khi quá hạn hoặc rời PvP', () => {
+  let now = 0, attempts = 0, ready = false, online = true;
+  const actions = createSwordActionBuffer({swordActionBuffer:action => action === 'sword-domain' ? .16 : 0},
+    () => online, () => now);
+  const cast = () => { attempts++; return ready; };
+  actions.queue('basic-attack',cast);
+  actions.flush();
+  assert.equal(attempts,0);
+  actions.queue('sword-domain',cast);
+  actions.flush();
+  ready = true;
+  now = 90;
+  actions.flush();
+  actions.flush();
+  assert.equal(attempts,2);
+  actions.queue('sword-domain',cast);
+  now = 250;
+  actions.flush();
+  actions.queue('sword-domain',cast);
+  online = false;
+  actions.flush();
+  assert.equal(attempts,2);
 });
 
 test('Lướt tại Liên Vụ Đàm dừng trước mép bản đồ và chân đình', () => {

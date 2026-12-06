@@ -885,26 +885,25 @@ const input = createInput(hud, {
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
-    const selected = liveHero.player.skillBook.skillAt(slot);
-    if (selected?.action === 'sword-lunge') {
-      const session = game, hero = liveHero;
-      const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
-        hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, () => session.castSwordLunge());
-      if (skillCasting.canCast(hero, selected) && !cast()) session.bufferSwordLunge?.(cast);
-      return;
-    }
-    skillCasting.cast(liveHero, slot, skill => {
-      if (skill.action === 'guardian-sword') return game.castGuardianSword();
-      if (skill.action === 'heaven-sword') return game.castHeavenSword();
-      if (skill.action === 'moon-sword') return game.castMoonSword();
-      if (skill.action === 'basic-attack') return game.attack();
-      if (skill.action === 'spirit-root') return game.castSpiritSkill(skill);
-      if (skill.action === 'flying-sword') return game.castFlyingSword?.() ?? false;
-      if (skill.action === 'sword-domain') return game.castSwordDomain?.() ?? false;
-      if (skill.action === 'sword-guard') return game.castSwordGuard?.() ?? false;
-      if (skill.action === 'heaven-blade') return game.castHeavenBlade?.() ?? false;
+    const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
+    if (!skillCasting.canCast(hero, selected)) return;
+    const perform = skill => {
+      if (skill.action === 'sword-lunge') return session.castSwordLunge();
+      if (skill.action === 'guardian-sword') return session.castGuardianSword();
+      if (skill.action === 'heaven-sword') return session.castHeavenSword();
+      if (skill.action === 'moon-sword') return session.castMoonSword();
+      if (skill.action === 'basic-attack') return session.attack();
+      if (skill.action === 'spirit-root') return session.castSpiritSkill(skill);
+      if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
+      if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
+      if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
+      if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
       return false;
-    });
+    };
+    const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
+      hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, perform);
+    if (cast()) session.swordActions?.clear();
+    else session.swordActions?.queue(selected.action, cast);
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },

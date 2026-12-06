@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, createCompositor, createFrame, ease, hex, mix, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, createCompositor, createFrame, ease, hex, mix, seg, smooth} from './pixel-fx/painter.js';
 import {sparkle} from './pixel-fx/sim.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
 import {drawSwordDomainBlade} from './sword-domain-blade.js';
@@ -266,16 +266,6 @@ const tileSize = 32;
 const tileFloor = value => Math.floor(value/tileSize)*tileSize;
 const tileCeil = value => Math.ceil(value/tileSize)*tileSize;
 
-function viewport(ctx) {
-  const transform = ctx.getTransform?.();
-  if (!transform || !ctx.canvas || transform.a<=0 || transform.d<=0 || transform.b || transform.c) return undefined;
-  return {
-    left:tileFloor(-transform.e/transform.a), top:tileFloor(-transform.f/transform.d),
-    right:tileCeil((ctx.canvas.width-transform.e)/transform.a),
-    bottom:tileCeil((ctx.canvas.height-transform.f)/transform.d)
-  };
-}
-
 function domainBounds(x, y, front, view) {
   const pad = swordDomainEffect.radius+45;
   // Front layer includes the farthest rain and the full trail above the ground.
@@ -313,17 +303,17 @@ export function createSwordDomainFx(reducedEffects={}) {
   function draw(ctx, project, layer, casts, stunned=[], time=0) {
     if (layer!=='front' && layer!=='back') return;
     const front = layer==='front', reduced = Boolean(reducedEffects.matches);
-    const view = casts.length ? viewport(ctx) : undefined;
+    const view = casts.length ? canvasViewport(ctx,tileSize) : undefined;
     for (const cast of casts) {
       if (cast.t>=swordDomainTiming.life) continue;
       const [x,y] = project(cast.point.x,cast.point.y);
       paint(ctx,buffers[layer],domainBounds(x,y,front,view),reduced,p=>{
         const {point,t} = cast;
         if (!front) {
-          drawEtching(p,project,point,t,reduced);
+          if (!reduced) drawEtching(p,project,point,t,reduced);
           drawBoundary(p,project,point,t,reduced);
           drawWave(p,project,point,t,reduced);
-          drawCurrents(p,project,point,t,reduced);
+          if (!reduced) drawCurrents(p,project,point,t,reduced);
         }
         if (t>=swordDomainTiming.release) {
           let drops = rain.get(cast);

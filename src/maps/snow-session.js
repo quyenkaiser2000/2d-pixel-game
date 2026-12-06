@@ -17,6 +17,7 @@ import { createSnowStory } from './snow-story.js';
 import { chapterOneView } from '../quests/chapter-one.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
+import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
 
 export {createMap};
 
@@ -82,6 +83,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
   });
   const {dash,fight}=combat;
+  const swordActions = createSwordActionBuffer(combat, () => pvp.lockingPlayer() && !pvp.knockedOut());
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
@@ -200,6 +202,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   function advance(dt) {
     const wasDashing=dash.active && !dash.swordLunge, previousX=hero.x, previousY=hero.y;
     combat.update(dt);
+    swordActions.flush();
     const hpBefore=hero.hp;
     if (serverWolf) {
       const remote = presence.wolf();
@@ -226,6 +229,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
 
   function frame(now,resumed=false) {
     const dt=resumed || last===undefined?0:clamp((now-last)/1000,0,.05);
+    if (!resumed) combat.sampleRenderFrame(now-last);
     last=now;
     advance(dt);
     pvp.update(now,dt);
@@ -248,6 +252,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   }
 
   function blur() {
+    swordActions.clear();
     dash.requested=0;
     dash.attacks.length=0;
     character.stopSliding();
@@ -319,7 +324,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       cancelRun();
       return true;
     },
-    dash(){ cancelRun(); combat.requestDash(); },
+    swordActions,
+    dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) cancelRun(); },
     pointAt:(px,py)=>pvp.toWorld(px,py),
     pick(x,y){

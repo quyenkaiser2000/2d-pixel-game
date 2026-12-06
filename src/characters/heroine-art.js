@@ -15,6 +15,9 @@ const attackRows={2:0,3:3,1:6,4:9,'-2':12,'-3':9,'-1':6,'-4':3};
 const attackWidth=216, attackHeight=192;
 const attackScale=1/3;
 const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
+// Trúc Ảnh blade tips relative to the foot anchor in the active frame of each attack row.
+const bambooBladeTips=[[7,2],[18,-44],[22,-23],[20,-2],[21,-43],[25,-23],
+  [26,-3],[20,-41],[29,-24],[25,-6],[18,-43],[25,-25],[19,-7],[15,-41],[16,-25]];
 // Blade tips of the Xuyên Tuyết thrust, measured from the feet anchor.
 const swordLungeTips={
   1:[[13,-17],[30,-20]],
@@ -89,18 +92,26 @@ export function createHeroineArt(ctx, atlases, player) {
     drawDashPose(direction,progress) {
       draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
     },
-    drawSwordLungePose(direction,loading) {
+    drawSwordLungePose(direction,loading,_weapon,aim,progress=0) {
       const axis=directions[direction];
       const phase=loading ? 1 : 2;
       const key=direction===-2 ? direction : Math.abs(direction);
       const [tipX,tipY]=swordLungeTips[key][phase-1];
-      const lean=loading ? .06 : .16;
-      const shear=-axis.x*lean, stretch=1-axis.y*lean*.5;
+      const forward=aim ?? axis;
+      const lean=loading ? .035+.065*progress : .10+.075*Math.sin(Math.PI*progress);
+      const shear=-forward.x*lean, stretch=1-forward.y*lean*.5;
       ctx.save();
       ctx.transform(1,0,shear,stretch,0,0);
       drawAttackPose(direction,2,phase);
       ctx.restore();
       return [(axis.x<0 ? -tipX : tipX)+tipY*shear,tipY*stretch];
+    },
+    attackBladeTip(direction,combo,offsetX,offsetY) {
+      if (player.skin !== 'truc-anh') return;
+      const [x,y] = bambooBladeTips[attackRows[direction]+combo];
+      const scale = swordsmanScale*.94;
+      const mirror = direction < 0 && direction !== -2 ? -1 : 1;
+      return [(x+offsetX*scale)*mirror,y+offsetY*scale];
     },
     drawDashRecovery(direction) {
       draw(direction,7);

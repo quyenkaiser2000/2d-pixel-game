@@ -20,6 +20,7 @@ import {createWolfBattle, snowCanWalk, wolfMap} from './pve-wolf.mjs';
 import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
 import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
+import {meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
@@ -139,7 +140,7 @@ export function attachPresence(server, identify, persistence) {
         if (!input || typeof input !== 'object') return;
         // Giữ mẫu đi kèm lúc nhận đòn. Một gói vị trí mới có thể đến khi đang xác minh phiên.
         const melee = input.t === 'melee' && {
-          state:player.state, swing:player.technique, age:Date.now() - player.stateAt
+          state:player.state, swing:player.technique, at:Date.now(), stateAt:player.stateAt
         };
         const lungeOrigin = input.t === 'sword-lunge' ? player.state : undefined;
         if (player.play && input.t!=='s' && input.t!=='map') {
@@ -167,6 +168,7 @@ export function attachPresence(server, identify, persistence) {
           player.map = input.m;
           player.state = null;
           player.trail.length = 0;
+          player.groundDash = undefined;
           player.technique = null;
           stopMeditation(player,now);
           player.spiritHeal = null;
@@ -175,7 +177,13 @@ export function attachPresence(server, identify, persistence) {
           const previous = player.state;
           player.state = clean(input, previous ?? {});
           player.stateAt = now;
-          player.trail.push({at:now, x:player.state.x, y:player.state.y});
+          if (Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
+            const {x,y,j,da} = player.state, canWalk = walkableByMap.get(player.map);
+            player.groundDash = observeGroundDash(player.state,previous,player.groundDash,now,canWalk);
+            const airDash = j && da && {endsAt:now+(dashDodgeSeconds-da[1])*1000,
+              landing:dashLanding(x,y,directions[da[0]],da[1],canWalk)};
+            player.trail.push({at:now, x,y, dash:player.groundDash, airDash});
+          }
           while (player.trail.length > 2 && now - player.trail[0].at > 3000) player.trail.shift();
           const pose = player.state.f, prior = previous?.f;
           if (pose) {
@@ -328,6 +336,7 @@ export function attachPresence(server, identify, persistence) {
     player.wolfBattle = undefined;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
+    player.groundDash = undefined;
     player.technique = null;
     player.trail = [];
     player.stunUntil = 0;
@@ -430,10 +439,10 @@ export function attachPresence(server, identify, persistence) {
     dealDamage(attackerSocket, attacker, targetSocket, target, technique.damageMultiplier, {i:index}, now);
   }
 
-  function resolveMelee(ws, attacker, {state, swing, age:sampleAge}, now) {
+  function resolveMelee(ws, attacker, {state, swing, at, stateAt}, now) {
     const {map} = attacker;
     if (!swing || swing.resolved || !state?.f || safeMaps.has(map) ||
-        attacker.health.deadUntil || sampleAge > tickMs * 2) return;
+        attacker.health.deadUntil || at - stateAt > tickMs * 2) return;
     const [index, facing, age] = state.f;
     const technique = techniques[index];
     if (!technique || age < technique.strike || age > technique.strike + .06) return;
@@ -441,14 +450,13 @@ export function attachPresence(server, identify, persistence) {
     const axis = directions[facing], canWalk = walkableByMap.get(map);
     let contacted = false;
     for (const [peer, target] of inMap(map)) {
-      if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > now ||
-          now - target.stateAt > 500 || now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
-      const {state:position} = target;
-      const dashAge = position.da ? position.da[1] + (now - target.stateAt) / 1000 : Infinity;
-      const point = dashAge < dashDodgeSeconds ?
-        dashLanding(position.x, position.y, directions[position.da[0]], position.da[1], canWalk) : position;
+      if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
+          now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
+      const movement = meleeTargetAt(target.trail,at);
+      if (!movement) continue;
+      const {point,position,dodging} = movement;
       if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) {
-        if (point !== position && inStrikeArea(state, axis, technique, position.x, position.y, 4)) {
+        if (dodging && inStrikeArea(state, axis, technique, position.x, position.y, 4)) {
           send(peer, {t:'melee-result', m:map, result:'dodge', i:index});
         }
         continue;

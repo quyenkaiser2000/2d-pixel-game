@@ -1,0 +1,22 @@
+{
+  "name": "Luyện Kiếm",
+  "short_name": "Luyện Kiếm",
+  "lang": "vi",
+  "start_url": "../#tong-mon",
+  "scope": "../",
+  "display": "fullscreen",
+  "background_color": "#101c25",
+  "theme_color": "#101c25",
+  "icons": [
+    {
+      "src": "./ui/skills/thien-kiem-liet-dia.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./ui/game-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

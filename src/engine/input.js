@@ -1,10 +1,13 @@
+import {bindJoystick} from './joystick.js';
+
 const movementKeys = new Set([
   'KeyD','ArrowRight','KeyA','ArrowLeft','KeyS','ArrowDown','KeyW','ArrowUp'
 ]);
 
-export function createInput({dashButton, jumpButton, meditateButton, skillBar, primarySkillButton, pad}, actions) {
+export function createInput({dashButton, jumpButton, meditateButton, skillBar, primarySkillButton, pad, joystick}, actions) {
   const keys = new Set();
   const touches = new Map();
+  const movementStick = joystick && bindJoystick(joystick, actions.isBlocked);
 
   const pressed = (letter, arrow) =>
     keys.has(letter) || keys.has(arrow) || [...touches.values()].includes(arrow);
@@ -12,6 +15,8 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
   function axes() {
     // Phím đang giữ khi mở bảng không làm nhân vật tiếp tục đi phía sau bảng.
     if (actions.isBlocked?.()) return {x:0, y:0};
+    const direction = movementStick?.direction();
+    if (direction) return direction;
     return {
       x: Number(pressed('KeyD','ArrowRight')) - Number(pressed('KeyA','ArrowLeft')),
       y: Number(pressed('KeyS','ArrowDown')) - Number(pressed('KeyW','ArrowUp'))
@@ -21,6 +26,7 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
   function clear() {
     keys.clear();
     touches.clear();
+    movementStick?.clear();
   }
 
   window.addEventListener('keydown', event => {

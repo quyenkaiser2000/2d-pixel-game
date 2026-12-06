@@ -36,6 +36,7 @@ import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, di
 import { createMinimap } from './ui/minimap.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindMobileFeatureMenu, mobileLandscapeQuery } from './ui/mobile-feature-menu.js';
+import { bindMobileFullscreen } from './ui/mobile-fullscreen.js';
 import { bindMobileViewport } from './ui/mobile-viewport.js';
 import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
@@ -229,6 +230,8 @@ const shortcuts = document.querySelector('#hud-shortcuts');
 const mobileLandscape = matchMedia(mobileLandscapeQuery);
 bindMobileViewport(view.closest('.game-shell'), mobileLandscape);
 const mobileFeatureToggle = document.querySelector('#mobile-feature-toggle');
+const mobileFullscreenButton = document.querySelector('#mobile-fullscreen-button');
+const mobileFullscreenDialog = document.querySelector('#mobile-fullscreen-dialog');
 const mobileFeatureMenu = bindMobileFeatureMenu(mobileFeatureToggle, shortcuts, mobileLandscape);
 const skillBar = document.querySelector('.hud-hotbar');
 const wideSkillBarLabel = skillBar.getAttribute('aria-label');
@@ -542,7 +545,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
-  || questDialogue.open || quietSeatDialog.open || settingsDialog.open || progressionDebugDialog?.open;
+  || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
@@ -739,6 +742,8 @@ function trainingTarget() {
 }
 
 function allowTrainingInteraction(event, target) {
+  if (event.target instanceof Element && mobileFullscreenButton.contains(event.target) &&
+      (event.type !== 'keydown' || ['Enter','Space'].includes(event.code))) return true;
   if (requiresIntroductionStart()) return false;
   const lesson = chapterOneView(player).tutorial;
   const dialog = target.closest('dialog');
@@ -834,7 +839,8 @@ const hud = {
   journeySpeech: document.querySelector('#journey-speech'),
   interactButton: document.querySelector('#interact'),
   interactLabel: document.querySelector('#interact-label'),
-  pad: document.querySelectorAll('[data-key]')
+  pad: document.querySelectorAll('[data-key]'),
+  joystick: document.querySelector('#mobile-joystick')
 };
 let game;
 let activeMap;
@@ -922,6 +928,7 @@ const input = createInput(hud, {
   },
   blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
+bindMobileFullscreen(mobileFullscreenButton, mobileFullscreenDialog, mobileLandscape, openDialog, input.clear);
 mobileLandscape.addEventListener('change', () => {
   syncMobileSkillLayout();
   input.clear();

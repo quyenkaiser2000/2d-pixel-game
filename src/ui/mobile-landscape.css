@@ -1,5 +1,9 @@
 @media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px) {
   .game-shell {
+    justify-self: start;
+    align-self: start;
+    width: var(--mobile-viewport-width, 100vw);
+    height: var(--mobile-viewport-height, 100dvh);
     --mobile-margin: clamp(8px, 1.3cqw, 14px);
     --mobile-left: max(var(--mobile-margin), calc(env(safe-area-inset-left) + 4px));
     --mobile-right: max(var(--mobile-margin), calc(env(safe-area-inset-right) + 4px));
@@ -22,8 +26,6 @@
     position: absolute;
     left: var(--mobile-viewport-left);
     top: var(--mobile-viewport-top);
-    width: var(--mobile-viewport-width);
-    height: var(--mobile-viewport-height);
     transform: scale(var(--mobile-viewport-scale));
     transform-origin: top left;
   }
@@ -250,38 +252,47 @@
     left: var(--mobile-left);
     width: var(--mobile-pad-size);
     height: var(--mobile-pad-size);
-    grid-template: repeat(3, 1fr) / repeat(3, 1fr);
-    gap: 0;
-    border: 1px solid #d7b475;
-    border-radius: 50%;
-    background: radial-gradient(circle at center, #15343791, #142b34da);
-    box-shadow: inset 0 0 0 2px #38524c, 0 2px 7px #08191cab;
-  }
-  .pad::before {
-    content: "";
-    grid-area: 2 / 2;
-    margin: 1px;
-    border: 1px solid #b59865;
-    border-radius: 50%;
-    background: radial-gradient(circle, #3f605baf, #213d42);
+    display: block;
     pointer-events: none;
   }
-  .pad button {
+  .pad button { display: none }
+  #mobile-joystick {
+    display: block;
+    position: relative;
     width: 100%;
     height: 100%;
-    border: 0;
-    border-radius: 45%;
-    background: transparent;
-    box-shadow: none;
-    color: #ffe7b5;
-    font: 700 clamp(19px, 2.7cqw, 26px)/1 var(--ui-font);
-    text-shadow: 0 2px 4px #0b1b1b;
+    border: 1px solid #d7b475;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, #1a3539aa, #122a31df);
+    box-shadow: inset 0 0 0 2px #38524c, 0 2px 7px #08191cab;
+    pointer-events: auto;
+    touch-action: none;
   }
-  .pad [data-key="ArrowUp"] { grid-area: 1 / 2 }
-  .pad [data-key="ArrowLeft"] { grid-area: 2 / 1 }
-  .pad [data-key="ArrowDown"] { grid-area: 3 / 2 }
-  .pad [data-key="ArrowRight"] { grid-area: 2 / 3 }
-  .pad button:active { background: #537f6ba6 }
+  #mobile-joystick::before {
+    content: "";
+    position: absolute;
+    inset: 10%;
+    border: 1px solid #b5986560;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .joystick-knob {
+    position: absolute;
+    left: calc(50% + var(--joystick-x, 0%));
+    top: calc(50% + var(--joystick-y, 0%));
+    width: 38%;
+    aspect-ratio: 1;
+    border: 1px solid #efce86;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #6b866e, #2b4a45 68%, #24383c);
+    box-shadow: inset 0 0 0 2px #c3a96c43, 0 2px 6px #071317ad;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  #mobile-joystick[data-active] .joystick-knob {
+    border-color: #ffe3a6;
+    background: radial-gradient(circle at 40% 35%, #83a481, #365e53 68%, #2b4749);
+  }
 
   .hud-actions > button {
     padding: 0;

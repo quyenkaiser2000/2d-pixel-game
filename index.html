@@ -4,7 +4,11 @@
   <!-- ACCOUNT_SERVER -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Luyện Kiếm · Game Pixel 2D</title>
+  <link rel="manifest" href="./assets/game.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/ui/skills/thien-kiem-liet-dia.png">
   <link rel="stylesheet" href="./src/ui/game.css">
   <link rel="stylesheet" href="./src/ui/map-transition.css">
   <link rel="stylesheet" href="./src/ui/reward-toasts.css">
@@ -173,6 +177,9 @@
       <button id="mobile-feature-toggle" type="button" aria-controls="hud-shortcuts" aria-expanded="false">
         <span class="hud-icon icon-quests" aria-hidden="true"></span>Tính năng
       </button>
+      <button id="mobile-fullscreen-button" type="button" aria-label="Toàn màn hình" title="Toàn màn hình" hidden>
+        <span aria-hidden="true"></span>
+      </button>
     </div>
   </div>
   <div id="death-screen" role="alert" hidden>
@@ -280,6 +287,9 @@
     <button type="button" data-key="ArrowLeft" aria-label="Trái">←</button>
     <button type="button" data-key="ArrowDown" aria-label="Xuống">↓</button>
     <button type="button" data-key="ArrowRight" aria-label="Phải">→</button>
+    <div id="mobile-joystick" role="group" aria-label="Kéo cần để di chuyển">
+      <span class="joystick-knob" aria-hidden="true"></span>
+    </div>
   </div>
   <dialog id="map-dialog" class="hud-dialog hud-map-dialog" aria-labelledby="map-dialog-title">
     <header class="hud-dialog-heading">
@@ -301,6 +311,15 @@
     <nav id="map-switcher" aria-label="Chọn khu vực">
       <div id="map-list"></div>
     </nav>
+  </dialog>
+  <dialog id="mobile-fullscreen-dialog" class="hud-dialog" aria-labelledby="mobile-fullscreen-title">
+    <header class="hud-dialog-heading">
+      <h2 id="mobile-fullscreen-title">Chơi toàn màn hình</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng hướng dẫn" autofocus>×</button>
+    </header>
+    <p><b>iPhone</b> · Mở game trong Safari, chạm <b>Chia sẻ</b> rồi chọn <b>Thêm vào MH chính</b>.</p>
+    <p><b>Android</b> · Mở menu trình duyệt rồi chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.</p>
+    <p>Mở Luyện Kiếm từ biểu tượng vừa thêm để chơi.</p>
   </dialog>
   <dialog id="settings-dialog" class="hud-dialog" aria-labelledby="settings-title">
     <header class="hud-dialog-heading">

@@ -41,12 +41,17 @@ OBSERVE_CANVAS = """() => {
       if (image.dataset?.atlas === 'hero' && window.snowCamera) {
         window.snowHero = {x: x/3+window.snowCamera.x, y: y/3+window.snowCamera.y};
       }
+      if (window.courtyardCamera) {
+        const {x: cx, y: cy, scale} = window.courtyardCamera;
+        window.courtyardHero = {x: x/scale+cx, y: y/scale+cy};
+      }
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'rung-tuyet' && args.length === 8) {
       window.snowCamera = {x: args[0]/2, y: args[1]/2, width: args[6], height: args[7]};
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'khe-truc' && args.length === 8) {
       const [x,y,w,h,dx,dy,dw,dh] = args;
+      window.courtyardCamera = {x, y, scale: this.getTransform().a};
       window.courtyardVisible = x>=0 && y>=0 && x+w<=image.width && y+h<=image.height &&
         dx===0 && dy===0 && dw===this.canvas.width/3 && dh===this.canvas.height/3;
     }
@@ -2365,6 +2370,74 @@ def touch(page, url):
     expect(page.locator('#hero-stamina-value')).to_have_text('80 / 100')
 
 
+def mobile_landscape_joystick(page):
+    joystick = page.locator('#mobile-joystick')
+    knob = joystick.locator('.joystick-knob')
+    expect(joystick).to_be_visible()
+    bounds = joystick.bounding_box()
+    x = bounds['x'] + bounds['width'] / 2
+    y = bounds['y'] + bounds['height'] / 2
+    attack = page.locator('#mobile-primary-skill').bounding_box()
+    attack_point = {'x': attack['x'] + attack['width'] / 2, 'y': attack['y'] + attack['height'] / 2, 'id': 2}
+    diagonal = {'x': x + bounds['width'] * .28, 'y': y + bounds['height'] * .28, 'id': 1}
+    cdp = page.context.new_cdp_session(page)
+
+    def dispatch(event, *points):
+        cdp.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': list(points)})
+
+    initial_knob = knob.bounding_box()
+    initial_hero = page.evaluate('courtyardHero')
+    dispatch('touchStart', {'x': x, 'y': y, 'id': 1})
+    try:
+        expect(page.locator('#mobile-joystick[data-active]')).to_be_visible()
+        dispatch('touchMove', {'x': x + bounds['width'] * .36, 'y': y, 'id': 1})
+        page.wait_for_function('x => courtyardHero.x > x + 1', arg=initial_hero['x'])
+        assert knob.bounding_box()['x'] > initial_knob['x']
+        before_diagonal = page.evaluate('courtyardHero')
+        dispatch('touchMove', diagonal)
+        page.wait_for_function('p => courtyardHero.x > p.x + 1 && courtyardHero.y > p.y + 1', arg=before_diagonal)
+        assert knob.bounding_box()['y'] > initial_knob['y']
+
+        dispatch('touchStart', diagonal, attack_point)
+        expect(page.locator('#combat-status')).to_contain_text('Hoành Trảm')
+        expect(page.locator('#mobile-joystick[data-active]')).to_be_visible()
+    finally:
+        dispatch('touchEnd')
+        cdp.detach()
+
+    expect(page.locator('#mobile-joystick[data-active]')).to_have_count(0)
+    expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
+    end_knob = knob.bounding_box()
+    assert abs(end_knob['x'] - initial_knob['x']) < 1 and abs(end_knob['y'] - initial_knob['y']) < 1
+    stopped = page.evaluate('({frame: heroDraws, point: courtyardHero})')
+    page.wait_for_function('frame => heroDraws >= frame + 5', arg=stopped['frame'])
+    position = page.evaluate('courtyardHero')
+    assert hypot(position['x'] - stopped['point']['x'], position['y'] - stopped['point']['y']) < .5, (stopped, position)
+
+
+def mobile_landscape_fullscreen(page):
+    button = page.locator('#mobile-fullscreen-button')
+    expect(button).to_be_visible()
+    if page.evaluate('document.fullscreenEnabled'):
+        button.tap()
+        page.wait_for_function('document.fullscreenElement === document.documentElement')
+        expect(button).to_be_hidden()
+        page.evaluate('document.exitFullscreen()')
+        expect(button).to_be_visible()
+
+    page.evaluate("""() => {
+      document.documentElement.requestFullscreen = () => Promise.reject(new Error('Fullscreen unavailable'));
+    }""")
+    try:
+        button.tap()
+        dialog = page.locator('#mobile-fullscreen-dialog')
+        expect(dialog).to_be_visible()
+        dialog.locator('.hud-dialog-close').tap()
+        expect(dialog).to_be_hidden()
+    finally:
+        page.evaluate('delete document.documentElement.requestFullscreen')
+
+
 def mobile_landscape_hud(browser, url):
     wide = {'width': 844, 'height': 390}
     viewports = (wide, {'width': 667, 'height': 375}, {'width': 568, 'height': 320}, {'width': 568, 'height': 280})
@@ -2380,6 +2453,9 @@ def mobile_landscape_hud(browser, url):
         cultivation = touch_page.locator('#open-cultivation-hud')
         toggle = touch_page.locator('#mobile-feature-toggle')
         shortcuts = touch_page.locator('#hud-shortcuts')
+        joystick = touch_page.locator('#mobile-joystick')
+        fullscreen = touch_page.locator('#mobile-fullscreen-button')
+        right_arrow = touch_page.locator('[data-key="ArrowRight"]')
 
         def onscreen(locator):
             expect(locator).to_be_visible()
@@ -2403,6 +2479,9 @@ def mobile_landscape_hud(browser, url):
             touch_page.set_viewport_size(viewport)
             quest_box = onscreen(quest)
             onscreen(toggle)
+            onscreen(fullscreen)
+            onscreen(joystick)
+            expect(right_arrow).to_be_hidden()
             expect(shortcuts).to_be_hidden()
             expect(slots).to_have_count(7)
             expect(hotbar.locator('[data-hotbar-slot="1"]')).to_be_hidden()
@@ -2491,11 +2570,16 @@ def mobile_landscape_hud(browser, url):
         touch_page.set_viewport_size({'width': 390, 'height': 844})
         expect(toggle).to_be_hidden()
         expect(primary).to_be_hidden()
+        expect(fullscreen).to_be_hidden()
+        expect(joystick).to_be_hidden()
+        expect(right_arrow).to_be_visible()
         expect(slots).to_have_count(8)
         expect(shortcuts).to_be_visible()
         touch_page.set_viewport_size(wide)
         expect(toggle).to_have_attribute('aria-expanded', 'false')
         expect(shortcuts).to_be_hidden()
+        mobile_landscape_joystick(touch_page)
+        mobile_landscape_fullscreen(touch_page)
 
         touch_page.add_init_script("""(() => {
           localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
@@ -2523,6 +2607,8 @@ def mobile_landscape_hud(browser, url):
         ready(desktop_page, 'khe-truc', timeout=20000)
         expect(desktop_page.locator('#mobile-feature-toggle')).to_be_hidden()
         expect(desktop_page.locator('#mobile-primary-skill')).to_be_hidden()
+        expect(desktop_page.locator('#mobile-fullscreen-button')).to_be_hidden()
+        expect(desktop_page.locator('#mobile-joystick')).to_be_hidden()
         expect(desktop_page.locator('#hud-shortcuts')).to_be_visible()
         expect(desktop_page.locator('.hud-hotbar .hud-slot:visible')).to_have_count(8)
         expect(desktop_page.locator('.pad')).to_be_hidden()
@@ -2558,8 +2644,8 @@ def mobile_landscape_zoom(browser, url):
               });
             }""", arg=['.game-shell', '#world', *selectors], timeout=5000)
 
-        controls = ['.pad', '#open-cultivation-hud', '#mobile-primary-skill', '#dash', '#jump',
-                    '#minimap-button', '#mobile-feature-toggle']
+        controls = ['.pad', '#mobile-joystick', '#open-cultivation-hud', '#mobile-primary-skill', '#dash', '#jump',
+                    '#minimap-button', '#mobile-feature-toggle', '#mobile-fullscreen-button']
         zoom(1.33)
         expect_fit(controls)
         toggle = page.locator('#mobile-feature-toggle')

@@ -341,16 +341,18 @@
 .settings-option small { display: block; margin-top: 2px; color: #bfd5cb; font-size: 13px; line-height: 1.4 }
 body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
 
-#mobile-feature-toggle, .mobile-achievements-label { display: none }
+#mobile-feature-toggle, #mobile-fullscreen-button, .mobile-achievements-label { display: none }
 
 @media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px) {
   .game-shell {
     --minimap-size: clamp(56px, 8.5cqw, 76px);
     --mobile-feature-gap: 5px;
     --mobile-feature-toggle-size: 50px;
+    --mobile-fullscreen-size: 44px;
+    --mobile-fullscreen-space: 0px;
     --mobile-feature-height: 58px;
     --mobile-feature-right: calc(var(--mobile-right) + var(--minimap-size)
-      + var(--mobile-feature-toggle-size) + 2 * var(--mobile-feature-gap));
+      + var(--mobile-feature-toggle-size) + var(--mobile-fullscreen-space) + 2 * var(--mobile-feature-gap));
     --mobile-feature-left: calc(var(--mobile-left) + var(--mobile-sidebar-width) + var(--mobile-feature-gap));
     --mobile-feature-bottom: calc(var(--mobile-top) + max(var(--minimap-size), var(--mobile-feature-height)) + 5px);
   }
@@ -364,24 +366,51 @@ body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
   }
   .hud-navigator :is(#minimap-title, .minimap-tools) { display: none }
   .hud-navigator .hud-minimap { grid-area: 1 / 2 }
+  .game-shell:has(#mobile-fullscreen-button:not([hidden])) {
+    --mobile-fullscreen-space: calc(var(--mobile-fullscreen-size) + var(--mobile-feature-gap));
+  }
+  .game-shell:has(#mobile-fullscreen-button:not([hidden])) .hud-navigator {
+    grid-template-columns: var(--mobile-feature-toggle-size) var(--mobile-fullscreen-size) var(--minimap-size);
+  }
+  .game-shell:has(#mobile-fullscreen-button:not([hidden])) .hud-minimap { grid-area: 1 / 3 }
+  .game-shell:has(#mobile-fullscreen-button:not([hidden])) .hud-center { right: var(--mobile-feature-right) }
   #mobile-feature-toggle {
     grid-area: 1 / 1;
-    display: grid;
-    place-items: center;
     gap: 1px;
     width: var(--mobile-feature-toggle-size);
     min-height: 44px;
     padding: 3px 2px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  #mobile-feature-toggle, #mobile-fullscreen-button {
+    display: grid;
+    place-items: center;
     border: 1px solid var(--nav-rim);
     border-radius: 7px;
     background: var(--nav-fill);
     color: var(--ink);
-    font-size: 10px;
-    font-weight: 700;
-    line-height: 1.1;
     pointer-events: auto;
     touch-action: manipulation;
   }
+  #mobile-fullscreen-button {
+    grid-area: 1 / 2;
+    width: var(--mobile-fullscreen-size);
+    height: var(--mobile-fullscreen-size);
+    padding: 0;
+  }
+  #mobile-fullscreen-button span {
+    --corners: currentColor 5px, transparent 5px 11px, currentColor 11px;
+    width: 16px;
+    height: 16px;
+    background:
+      linear-gradient(to right, var(--corners)) top / 100% 2px no-repeat,
+      linear-gradient(to right, var(--corners)) bottom / 100% 2px no-repeat,
+      linear-gradient(to bottom, var(--corners)) left / 2px 100% no-repeat,
+      linear-gradient(to bottom, var(--corners)) right / 2px 100% no-repeat;
+  }
+  #mobile-fullscreen-dialog p { margin: 8px 0 0 }
   #mobile-feature-toggle .hud-icon { width: 16px; height: 16px }
   #mobile-feature-toggle[aria-expanded="true"] {
     border-color: #ffe3a6;

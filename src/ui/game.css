@@ -878,6 +878,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #load-error button:hover { background: #335552 }
 #load-error small { display: block; margin-top: 5px; color: var(--muted); overflow-wrap: anywhere }
 .pad { display: none }
+#mobile-joystick { display: none }
 @media (max-width: 1120px) {
   .hud-player { --plaque-offset: 0px; width: clamp(174px, 23cqw, 250px); gap: 6px; padding: 12px }
   .hud-portrait { grid-row: 1; width: clamp(36px, 5.4cqw, 61px) }

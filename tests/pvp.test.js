@@ -14,8 +14,10 @@ import {techniques} from '../src/skills/sword-combo.js';
 import {dashLanding} from '../src/net/pvp-rules.js';
 import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
 import {directions} from '../src/characters/directions.js';
-import {meleeTargetAt, observeGroundDash} from '../scripts/pvp-dash.mjs';
+import {arenaTargetAt, meleeTargetAt, observeGroundDash} from '../scripts/pvp-dash.mjs';
 import {createSwordActionBuffer} from '../src/skills/sword-action-buffer.js';
+import {arenaPosition, createArenaPrediction} from '../src/net/arena-motion.js';
+import {createSwordsman} from '../src/characters/swordsman.js';
 
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
@@ -68,6 +70,56 @@ test('Server giữ đường lướt đã tính nếu mất mẫu giữa đườ
   assert.deepEqual(meleeTargetAt(history,1130),{position:history[1],point:dash.landing,dodging:true});
   assert.deepEqual(meleeTargetAt(history,1226),{position:history[1],point:dash.landing,dodging:false});
   assert.equal(meleeTargetAt(history,1240).point,history[2]);
+});
+
+test('Liên Vụ Đàm: đổi hướng không trôi thêm theo hướng cũ, thả phím dừng trong vài pixel', () => {
+  let x = 1;
+  const {hero, move} = createSwordsman([1000,970], lakeCanWalk, () => false, {axes:() => ({x,y:0})},
+    undefined, undefined, undefined, undefined, undefined, undefined, () => true);
+  for (let frame = 0; frame < 12; frame++) move(1/60);
+  const before = hero.x;
+  x = -1;
+  move(1/60);
+  assert.ok(hero.x < before);
+  assert.equal(hero.direction,-1);
+  for (let frame = 0; frame < 12; frame++) move(1/60);
+  const release = hero.x;
+  x = 0;
+  for (let frame = 0; frame < 40; frame++) move(1/60);
+  assert.ok(release - hero.x > 0 && release - hero.x < 3);
+  assert.equal(hero.stride,0);
+});
+
+test('Liên Vụ Đàm: tọa độ xác nhận giữ người chơi trước tường, bù vị trí một lần', () => {
+  const blocked = arenaPosition(lakeCanWalk,{x:407,y:1455},{x:407,y:1502},[1310,1848]);
+  assert.ok(blocked.y >= 1466 && blocked.y <= 1469 && lakeCanWalk(blocked.x,blocked.y));
+  assert.deepEqual(arenaPosition(lakeCanWalk,{x:1000,y:970},{x:1065,y:970},[1310,1848]),{x:1065,y:970});
+  const prediction = createArenaPrediction(), hero = {x:1050,y:970};
+  const first = prediction.sent(hero.x,hero.y);
+  const second = prediction.sent(hero.x,hero.y);
+  prediction.acknowledge([first,1045,970]);
+  for (let frame = 0; frame < 30; frame++) prediction.correct(hero,lakeCanWalk,1/60);
+  prediction.acknowledge([second,1045,970]);
+  for (let frame = 0; frame < 30; frame++) prediction.correct(hero,lakeCanWalk,1/60);
+  assert.ok(Math.abs(hero.x - 1045) < .3);
+});
+
+test('Liên Vụ Đàm: chốt tại nhịp va chạm, lướt sau nhịp hoặc lướt về phía đòn vẫn trúng', () => {
+  const stand = {at:1000,x:1060,y:970};
+  const start = {at:1050,x:1060,y:970};
+  const dash = observeGroundDash({...start,da:[-2,0]},undefined,undefined,start.at,lakeCanWalk);
+  const move = {at:1120,x:1060,y:958,dash};
+  const history = [stand,{...start,dash},move];
+  assert.deepEqual(arenaTargetAt(history,1040,lakeCanWalk).point,stand);
+  const early = arenaTargetAt(history,1140,lakeCanWalk);
+  assert.equal(early.dodging,true);
+  assert.deepEqual(early.origin,{x:1060,y:970});
+  assert.ok(early.point.y < 955);
+  const incoming = observeGroundDash({x:1060,y:945,da:[2,0]},undefined,undefined,start.at,lakeCanWalk);
+  const into = arenaTargetAt([{at:1050,x:1060,y:945,dash:incoming}],1110,lakeCanWalk);
+  assert.ok(Math.abs(into.point.y - 980) <= 15);
+  const run = arenaTargetAt([stand,{at:1060,x:1060,y:990}],1030,lakeCanWalk);
+  assert.deepEqual(run.point,{x:1060,y:980});
 });
 
 test('Hàng đợi kỹ năng thử lại trong cửa thi triển và huỷ khi quá hạn hoặc rời PvP', () => {

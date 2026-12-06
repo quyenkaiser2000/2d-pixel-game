@@ -10,11 +10,11 @@ import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
-    undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active());
+    undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active(), () => pvp.arena());
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
-  const pvp = createPvp({ctx, atlases, effects, hero, hud});
+  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
@@ -22,6 +22,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     fluidSwordMovement:pvp.active,
     hasPvpOpponent:pvp.hasPvpOpponent,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
+    arenaCombat:pvp.arena, arenaNow:pvp.arenaNow,
     remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
     healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
     announceMoonSword:pvp.announceMoonSword,

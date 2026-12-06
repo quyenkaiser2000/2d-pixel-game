@@ -102,7 +102,8 @@ function drawLane(p, cast) {
   if (cast.t > strike + .05) return;
   const u = ease.outCubic(seg(cast.t, 0, strike * .7)), k = clamp(cast.t / .12) * (1 - seg(cast.t, strike, strike + .05));
   const reach = cast.pvp ? length : length * u, c = (s, w) => groundAt(aim, s, w);
-  const a = c(0, -halfWidth), b = c(reach, -halfWidth), cc = c(reach, halfWidth), d = c(0, halfWidth);
+  const start = Number.isFinite(cast.startAt) ? -6 : 0;
+  const a = c(start, -halfWidth), b = c(reach, -halfWidth), cc = c(reach, halfWidth), d = c(start, halfWidth);
   const fill = cast.pvp ? .13+.13*seg(cast.t, strike-.18, strike) : .3;
   p.poly([a, b, cc, d], WARN[0], fill * k);
   p.poly([a, b, cc, d], WARN[1], (cast.pvp ? .11 : .14) * k);
@@ -112,6 +113,19 @@ function drawLane(p, cast) {
     const left = c(reach*seg(cast.t,0,strike),-halfWidth);
     const right = c(reach*seg(cast.t,0,strike),halfWidth);
     p.line(...left,...right,WHITE,k);
+  }
+  if (Number.isFinite(cast.startAt)) {
+    const close = ease.inQuad(seg(cast.t, strike - .3, strike));
+    for (const side of [-1, 1]) {
+      const left = c(0, side * (halfWidth + 3));
+      const right = c(reach, side * (halfWidth + 3));
+      p.line(...left, ...right, ST.dark, (.45 + close * .4) * k);
+      for (const s of [18, reach * .5, reach - 8]) {
+        const outside = c(s, side * (halfWidth + 5 - close * 4));
+        const inside = c(s + 4, side * (halfWidth - 4));
+        p.line(...outside, ...inside, close > .55 ? WHITE : WARN[3], k);
+      }
+    }
   }
   const pulse = (cast.t * 2.2) % 1;
   for (let i = 0; i < 6; i++) {

@@ -1,6 +1,6 @@
 import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
-import { directionFromVector } from '../characters/directions.js';
+import { directionFromVector, directions } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
 import { safeMaps } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
@@ -9,6 +9,7 @@ import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {playCombatCue} from '../effects/combat-sound.js';
+import {arenaMap} from './arena-motion.js';
 
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
@@ -18,12 +19,13 @@ import {playCombatCue} from '../effects/combat-sound.js';
    - hurt(damage) khi quái đánh trúng mình (máu do server giữ)
    - dispose() khi rời map
    Gục ở đâu cũng được truyền tống về quảng trường Tông Môn (main.js nghe presence.onRespawn). */
-export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true}) {
+export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true, canWalk}) {
   let others, combat, wasKo = false, announced = false, holdUntil = 0;
   let lockedId = null, shownLock = false, viewMatrix = null;
   let lastGuardianLock = null;
   const lockRange = 280, releaseRange = 420;
   const safe = () => safeMaps.has(presence.map());
+  const arena = () => presence.map() === arenaMap && Boolean(presence.me());
 
   function announcePveCast(skill, point, lock) {
     presence.publish(hero,combat,performance.now(),true);
@@ -99,8 +101,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat?.settleHeavenBlade(event.c,event.result,caster);
       return;
     }
-    combat?.addRemoteHeavenBlade({id:event.c, x:event.x, y:event.y, pvp:event.pvp,caster:event.a,
-      aim:{x:event.ax / 1000, y:event.ay / 1000}});
+    const cast = {id:event.c, x:event.x, y:event.y, pvp:event.pvp, caster:event.a,
+      aim:{x:event.ax / 1000, y:event.ay / 1000}, startAt:event.at};
+    if (event.a === presence.me()?.id) combat?.syncHeavenBlade(cast);
+    else combat?.addRemoteHeavenBlade(cast);
   });
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
   const offStatus = presence.onStatus(event => {
@@ -121,12 +125,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (ownGuard) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
     else if (event.by === me?.id) hud.showStatus('Đối thủ đã đỡ chiêu');
   });
-  const offMeleeResult = presence.onMeleeResult(({result,i}) => {
+  const offMeleeResult = presence.onMeleeResult(({result,i,skill}) => {
     if (!combat || !others || hero.hp <= 0) return;
     const technique = techniques[i];
     if (result === 'dodge') {
       playCombatCue('sword-dodge');
-      if (combat.dash.active) hud.showStatus('Đã lướt né đòn');
+      if (arena()) {
+        hero.pvpReaction = {until:performance.now()+210, type:'dodge'};
+        hud.showStatus(skill === 'tk' ? 'Đã lướt né Thiên Kiếm Trảm' : 'Đã lướt né Kiếm Khí');
+      } else if (combat.dash.active) hud.showStatus('Đã lướt né đòn');
     } else if (result === 'miss' && technique && combat.fight.index === i && !combat.dash.active &&
         others.near(hero.x,hero.y,technique.reach+70).length) {
       hud.showStatus(`${technique.name} · Trượt`);
@@ -163,6 +170,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const contact = technique || event.s === 'sword-lunge' || event.s === 'tk';
     if (contact && (ownHit || event.a === me?.id)) playCombatCue('sword-hit');
     const direction = event.d ?? others.actor(event.a)?.direction ?? combat.fight.direction;
+    if (arena() && contact && (ownHit || victim)) {
+      const actor = ownHit ? hero : victim;
+      actor.pvpReaction = {until:performance.now()+145, type:'hit', axis:directions[direction] ?? directions[2]};
+    }
     if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
       effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? 10, false);
     }
@@ -181,6 +192,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
+    else if (arena() && event.a === me?.id && contact) {
+      hud.showStatus(`${technique?.name ?? (event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
+    }
   });
 
   const offSpiritHeal = presence.onSpiritHeal(phase => {
@@ -193,7 +207,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat = nextCombat;
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,
       () => !safe() && Boolean(presence.me()), combat.remoteCasterPose);
-    return {...localRenderer, drawHero(...args) {
+    return {...localRenderer, drawDashGhosts() {
+      others.drawDashGhosts();
+      localRenderer.drawDashGhosts();
+    }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       drawDestination(performance.now() / 1000);
       others.draw(other => other.y <= hero.y, lockedId);
@@ -299,6 +316,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (!me.ko) announced = false;
       wasKo = Boolean(me.ko);
     }
+    presence.reconcileArena(hero, canWalk, dt);
     presence.publish(hero, combat, now);
     others.update(dt, now);
     if (lockedId) {
@@ -355,6 +373,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
     active:() => Boolean(presence.me() && !safe()),
+    arena, arenaNow:presence.arenaNow,
     dispose() { offHit(); offMeleeResult(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
       offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

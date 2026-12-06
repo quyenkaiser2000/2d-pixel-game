@@ -2,7 +2,7 @@ import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
-  player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false) {
+  player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false, arenaMovement = () => false) {
   const {maxHp, maxQi, maxStamina} = player.stats;
   const hero = {
     player,
@@ -49,6 +49,14 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
       vx+=(targetX-vx)*grip;
       vy+=(targetY-vy)*grip;
       if (!(dx || dy) && Math.hypot(vx,vy)<2) stopSliding();
+    } else if (arenaMovement()) {
+      const driven = Boolean(dx || dy);
+      // Discard opposing momentum before starting the new step, then blend in speed.
+      if (driven && vx * targetX + vy * targetY < 0) stopSliding();
+      const response = 1 - Math.exp(-dt / (driven ? .025 : .032));
+      vx += (targetX - vx) * response;
+      vy += (targetY - vy) * response;
+      if (!driven && Math.hypot(vx, vy) < 3) stopSliding();
     } else if ((dx || dy) && smoothMovement()) {
       const response = 1 - Math.exp(-dt / .035);
       vx += (targetX - vx) * response;

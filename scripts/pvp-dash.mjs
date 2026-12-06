@@ -9,6 +9,7 @@ export function observeGroundDash(state, prior, previous, at, canWalk) {
       Math.hypot(state.x-prior.x,state.y-prior.y) < 160) return previous;
   return {
     endsAt:at + (dashDodgeSeconds-da[1])*1000,
+    origin:{x:state.x, y:state.y},
     landing:dashLanding(state.x,state.y,directions[da[0]],da[1],canWalk)
   };
 }
@@ -22,6 +23,19 @@ export function meleeTargetAt(history, at) {
     point:dash?.landing ?? sample,
     dodging:Boolean(dash && at < dash.endsAt)
   };
+}
+
+export function arenaTargetAt(history, at, canWalk) {
+  const before = history.findLastIndex(entry => entry.at <= at);
+  const sample = history[before];
+  if (!sample || at - sample.at > 250) return;
+  const dash = sample.dash ?? sample.airDash;
+  if (dash?.endsAt > at) return {position:sample, origin:dash.origin, point:dash.landing, dodging:true};
+  const next = history[before + 1];
+  if (!next || next.dash || next.airDash || next.at - sample.at > 150) return {position:sample, point:sample};
+  const fraction = (at - sample.at) / (next.at - sample.at);
+  const point = {x:sample.x + (next.x - sample.x) * fraction, y:sample.y + (next.y - sample.y) * fraction};
+  return {position:sample, point:canWalk(point.x, point.y) ? point : sample};
 }
 
 export function dodgesDomainControl(dash, at) {

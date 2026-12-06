@@ -4,6 +4,7 @@ import {swordDomainCasterPose} from '../skills/sword-domain.js';
 import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
+import {arenaMap, createArenaPrediction} from './arena-motion.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
@@ -32,6 +33,14 @@ let lastKiller = '';                   // ai đánh mình gần nhất (người
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
 let wolfState, wolfReward;
+const arenaPrediction = createArenaPrediction();
+let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
+
+function resetArena() {
+  arenaPrediction.reset();
+  arenaOffset = arenaRtt = Infinity;
+  lastClock = -Infinity;
+}
 
 function online() {
   return typeof document !== 'undefined' && document.querySelector('meta[name="luyen-kiem-online"]');
@@ -60,6 +69,16 @@ function connect() {
       return;
     }
     if (data.m !== mapId) return;
+    if (data.t === 'arena-clock') {
+      const now = performance.now(), rtt = now - data.sent;
+      if (data.sent === lastClock && Number.isFinite(data.at) && rtt >= 0 && rtt < 1500 &&
+          (rtt <= arenaRtt + 12 || !Number.isFinite(arenaRtt))) {
+        const offset = data.at - (now + data.sent) / 2;
+        arenaOffset = Number.isFinite(arenaRtt) ? arenaOffset + (offset - arenaOffset) * .25 : offset;
+        arenaRtt = rtt;
+      }
+      return;
+    }
     if (data.t === 'meditation-state') {
       if (resumeMeditation && data.request === resumeMeditation.request) {
         // Nối lại xong, máy chủ không cho thiền tiếp: dừng thiền ở máy mình, không báo lỗi.
@@ -137,6 +156,13 @@ function connect() {
     flushMeditation();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
     const now = performance.now(), seen = new Set();
+    if (mapId === arenaMap && Number.isFinite(data.at)) {
+      if (!Number.isFinite(arenaRtt)) arenaOffset = Math.max(Number.isFinite(arenaOffset) ? arenaOffset : -Infinity, data.at-now);
+      if (now - lastClock > (Number.isFinite(arenaRtt) ? 3000 : 750)) {
+        lastClock = now;
+        socket.send(JSON.stringify({t:'arena-clock', m:arenaMap, sent:now}));
+      }
+    }
     for (const state of data.p) {
       seen.add(state.id);
       let remote = remotes.get(state.id);
@@ -152,6 +178,7 @@ function connect() {
   socket.addEventListener('close', event => {
     const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
+    resetArena();
     remotes.clear();
     me = null;
     meMap = undefined;
@@ -216,6 +243,7 @@ export const presence = {
   },
   setMap(id) {
     if (mapId !== id) {
+      resetArena();
       meMap = undefined;
       wolfState = undefined;
     }
@@ -228,8 +256,11 @@ export const presence = {
     if (!socket || socket.readyState !== WebSocket.OPEN || (!force && now - lastSent < sendInterval)) return;
     lastSent = now;
     const {fight, dash} = combat;
+    const arena = mapId === arenaMap;
+    const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
     socket.send(JSON.stringify({
-      t:'s', m:mapId, x:Math.round(hero.x), y:Math.round(hero.y), d:hero.direction, st:Math.round(hero.stride),
+      t:'s', m:mapId, x, y, q:arena ? arenaPrediction.sent(x, y) : undefined,
+      at:arena && Number.isFinite(arenaOffset) ? now + arenaOffset : undefined, d:hero.direction, st:Math.round(hero.stride),
       f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
       da:dash.active && !dash.swordLunge ? [dash.direction, +dash.age.toFixed(3)] : 0,
       sl:dash.active && dash.swordLunge ? true : undefined,
@@ -239,6 +270,12 @@ export const presence = {
       w:hero.player.equipment.equipped.weapon ?? null
     }));
   },
+  reconcileArena(hero, canWalk, dt) {
+    if (mapId !== arenaMap || meMap !== mapId || me?.ko || !canWalk) return;
+    arenaPrediction.acknowledge(me?.motion);
+    arenaPrediction.correct(hero, canWalk, dt);
+  },
+  arenaNow:() => performance.now() + arenaOffset,
   sendPveCast(skill, point, lock) {
     if (ready()) socket.send(JSON.stringify({t:'pve-cast',m:mapId,skill,x:point?.x,y:point?.y,lock}));
   },
@@ -288,7 +325,10 @@ export const presence = {
     return c;
   },
   sendGuard() {
-    if (socket?.readyState === WebSocket.OPEN && meMap === mapId) socket.send(JSON.stringify({t:'grc', m:mapId}));
+    if (socket?.readyState === WebSocket.OPEN && meMap === mapId) {
+      socket.send(JSON.stringify({t:'grc', m:mapId, at:mapId === arenaMap && Number.isFinite(arenaOffset)
+        ? performance.now() + arenaOffset : undefined}));
+    }
   },
   sendFlyingSwordHit(c, blade, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
@@ -369,6 +409,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       shown.x = x;
       shown.y = y;
       const {hero, combat} = actor;
+      const ghosts = combat.dashGhosts;
+      for (const ghost of ghosts) ghost.age += dt;
       const previousStride = hero.stride;
       const dx = shown.x-actor.lastX, dy = shown.y-actor.lastY;
       const moved = teleported ? 0 : Math.hypot(dx,dy);
@@ -422,6 +464,12 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.jumpHeight = jump ? height + (jump[0] - height) * Math.min(1, dt * 24) : 0;
       hero.jumpProgress = jump ? jump[1] : undefined;
       hero.airDashing = Boolean(jump && jump[2] && combat.dash.active && !swordLunge);
+      if (presence.map() === arenaMap && !effects.reducedEffects.matches && combat.dash.active && !swordLunge &&
+          moved > 0 && (!ghosts.length || Math.hypot(hero.x-ghosts.at(-1).x,hero.y-ghosts.at(-1).y) >= 8)) {
+        ghosts.push({x:hero.x, y:hero.y, z:hero.jumpHeight, direction:combat.dash.direction, age:0, life:.17});
+        if (ghosts.length > 9) ghosts.shift();
+      }
+      if (teleported || hero.ko) ghosts.length = 0;
       hero.jumpLanding = hero.ko ? 0 : Math.max(0, (state.jl ?? 0) - late);
       if (hero.ko || teleported || startingJump || combat.fight.index >= 0 || combat.dash.active) hero.dashRecovery = 0;
       else if (wasDashing) hero.dashRecovery = 1;
@@ -453,7 +501,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       ctx.restore();
     }
   }
-  return {update, draw, actors:() => cache.values(), actor:id => cache.get(id)?.hero,
+  return {update, draw, drawDashGhosts() { for (const actor of cache.values()) actor.renderer.drawDashGhosts(); },
+    actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
       .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
 }

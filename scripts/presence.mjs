@@ -17,14 +17,17 @@ import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../
 import {restorePlayer} from '../src/characters/player-save.js';
 import {createPresenceHealth} from './presence-health.mjs';
 import {createWolfBattle, snowCanWalk, wolfMap} from './pve-wolf.mjs';
-import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
+import {canWalk as lakeCanWalk, spawn as lakeSpawn} from '../src/maps/lien-vu/layout.js';
 import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
-import {dodgesDomainControl, meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
+import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
+import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
+const arenaCastLeadMs = 120;
+const arenaImpactGraceMs = 125;
 const combatDisconnectMs = 10_000;
 const jumpPoseTimeoutMs = 3 * tickMs;
 const swordLungeDurationMs = phaPhongKiemEffect.duration * 1000;
@@ -49,6 +52,8 @@ const heavenBladeCooldownMs = (heavenBladeSkill.cooldown - .5) * 1000;
 const heavenSwordReachSlack = 12;
 const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpactGraceMs)
+  ? Math.max(now - arenaImpactGraceMs, Math.min(now, reported)) : now;
 const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk]]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc','spirit-heal',
   'moon-sword','heaven-sword','sword-lunge']);
@@ -85,6 +90,7 @@ export function attachPresence(server, identify, persistence) {
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
   const swordLungeLocks = new Map();
+  const pendingMelee = [];
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -140,9 +146,14 @@ export function attachPresence(server, identify, persistence) {
         let input;
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
+        if (input.t === 'arena-clock' && player.map === arenaMap && input.m === arenaMap && finite(input.sent, 0, 1e12)) {
+          send(ws, {t:'arena-clock', m:arenaMap, sent:input.sent, at:Date.now()});
+          return;
+        }
         // Giữ mẫu đi kèm lúc nhận đòn. Một gói vị trí mới có thể đến khi đang xác minh phiên.
         const melee = input.t === 'melee' && {
-          state:player.state, swing:player.technique, at:Date.now(), stateAt:player.stateAt
+          state:player.state, swing:player.technique, receivedAt:Date.now(), stateAt:player.stateAt,
+          at:player.arenaSequence ? player.trail.at(-1)?.at : undefined, map:player.map, arena:Boolean(player.arenaSequence)
         };
         const lungeOrigin = input.t === 'sword-lunge' ? player.state : undefined;
         const bladeOrigin = input.t === 'tkc' ? player.state : undefined;
@@ -171,6 +182,7 @@ export function attachPresence(server, identify, persistence) {
           if (player.map === wolfMap) player.wolfBattle = undefined;
           player.map = input.m;
           player.state = null;
+          player.arenaSequence = 0;
           player.trail.length = 0;
           player.groundDash = undefined;
           player.technique = null;
@@ -179,14 +191,22 @@ export function attachPresence(server, identify, persistence) {
         }
         if (input.t === 's' && input.m === player.map) {
           const previous = player.state;
+          const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
+          if (player.arenaSequence && (!arena || input.q <= player.arenaSequence)) return;
           player.state = clean(input, previous ?? {});
+          if (arena && finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
+            player.arenaSequence = input.q;
+            Object.assign(player.state, arenaPosition(lakeCanWalk, previous, {x:input.x, y:input.y}, lakeSpawn));
+          }
           player.stateAt = now;
           if (Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
             const {x,y,j,da} = player.state, canWalk = walkableByMap.get(player.map);
-            player.groundDash = observeGroundDash(player.state,previous,player.groundDash,now,canWalk);
-            const airDash = j && da && {endsAt:now+(dashDodgeSeconds-da[1])*1000,
+            const at = arena ? Math.max(player.trail.at(-1)?.at ?? 0, arenaSampleTime(input.at, now)) : now;
+            player.groundDash = observeGroundDash(player.state,previous,player.groundDash,at,canWalk);
+            const airDash = j && (!arena || j[2]) && da && {endsAt:at+(dashDodgeSeconds-da[1])*1000,
+              origin:previous?.j?.[2] ? player.trail.at(-1)?.airDash?.origin : {x,y},
               landing:dashLanding(x,y,directions[da[0]],da[1],canWalk)};
-            player.trail.push({at:now, x,y, dash:player.groundDash, airDash});
+            player.trail.push({at, x,y, dash:player.groundDash, airDash});
           }
           while (player.trail.length > 2 && now - player.trail[0].at > 3000) player.trail.shift();
           const pose = player.state.f, prior = previous?.f;
@@ -228,7 +248,11 @@ export function attachPresence(server, identify, persistence) {
             markWolfCombat(player,now);
           } else if (input.v !== 'wolf') strike(ws, player, input.v, input.i);
         }
-        if (melee && input.m === player.map) resolveMelee(ws, player, melee, now);
+        if (melee && input.m === player.map && melee.map === player.map) {
+          melee.at ??= melee.receivedAt;
+          if (melee.arena) pendingMelee.push({ws, player, melee});
+          else resolveMelee(ws, player, melee, now);
+        }
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
         if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, lungeOrigin, now);
@@ -239,7 +263,7 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'fsc' && input.m === player.map) castFlyingSword(ws, player, input, now);
         if (input.t === 'sdc' && input.m === player.map) castSwordDomain(ws, player, input, now);
         if (input.t === 'tkc' && input.m === player.map) castHeavenBlade(ws, player, input, bladeOrigin, now);
-        if (input.t === 'grc' && input.m === player.map) castGuard(ws, player, now);
+        if (input.t === 'grc' && input.m === player.map) castGuard(ws, player, now, input.at);
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
       });
@@ -342,6 +366,7 @@ export function attachPresence(server, identify, persistence) {
     player.wolfBattle = undefined;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
+    player.arenaSequence = 0;
     player.groundDash = undefined;
     player.technique = null;
     player.trail = [];
@@ -445,10 +470,20 @@ export function attachPresence(server, identify, persistence) {
     dealDamage(attackerSocket, attacker, targetSocket, target, technique.damageMultiplier, {i:index}, now);
   }
 
-  function resolveMelee(ws, attacker, {state, swing, at, stateAt}, now) {
+  function arenaImpactReady(player, at, now) {
+    if (now < at) return false;
+    if (now >= at + arenaImpactGraceMs) return true;
+    for (const [, target] of inMap(player.map)) {
+      if (target.health !== player.health && target.state && !target.health.deadUntil && target.safeUntil <= at &&
+          !(target.trail.at(-1)?.at >= at)) return false;
+    }
+    return true;
+  }
+
+  function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena}, now) {
     const {map} = attacker;
     if (!swing || swing.resolved || !state?.f || safeMaps.has(map) ||
-        attacker.health.deadUntil || at - stateAt > tickMs * 2) return;
+        attacker.health.deadUntil || receivedAt - stateAt > tickMs * 2) return;
     const [index, facing, age] = state.f;
     const technique = techniques[index];
     if (!technique || age < technique.strike || age > technique.strike + .06) return;
@@ -458,24 +493,25 @@ export function attachPresence(server, identify, persistence) {
     for (const [peer, target] of inMap(map)) {
       if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
           now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
-      const movement = meleeTargetAt(target.trail,at);
+      const movement = arena ? arenaTargetAt(target.trail, at, canWalk) : meleeTargetAt(target.trail,at);
       if (!movement) continue;
-      const {point,position,dodging} = movement;
+      const {point, position, origin = position, dodging} = movement;
       if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) {
-        if (dodging && inStrikeArea(state, axis, technique, position.x, position.y, 4)) {
-          send(peer, {t:'melee-result', m:map, result:'dodge', i:index});
+        if (dodging && inStrikeArea(state, axis, technique, origin.x, origin.y, 4)) {
+          send(peer, {t:'melee-result', m:map, result:'dodge', i:index, at});
         }
         continue;
       }
       if (canWalk && traceWalk(canWalk, state.x, state.y, point.x - state.x, point.y - state.y).blocked) continue;
       contacted = true;
       attacker.lastHits.set(target.id + ':' + index, now);
-      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing}, now);
+      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing},
+        now, arena ? {point, at} : undefined);
     }
     if (!contacted) send(ws, {t:'melee-result', m:map, result:'miss', i:index});
   }
 
-  function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now) {
+  function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now, contact) {
     markPvpCombat(attackerSocket, attacker, now);
     markPvpCombat(targetSocket, target, now);
     const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense);
@@ -485,7 +521,8 @@ export function attachPresence(server, identify, persistence) {
     if (ko) target.health.deadUntil = now + respawnMs;
     for (const [ws] of inMap(attacker.map)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
-        x:target.state?.x, y:target.state?.y, dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
+        x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
+        dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
@@ -764,10 +801,10 @@ export function attachPresence(server, identify, persistence) {
   }
 
   /* Kiếm Khí Hộ Thể: bật hộ thể 4 giây; kỹ năng đầu tiên trúng thì chặn trọn lần thi triển đó rồi vỡ. */
-  function castGuard(ws, player, now) {
+  function castGuard(ws, player, now, inputAt) {
     if (!player.learnedSkills.includes(swordGuardSkillId) || player.health.deadUntil > now || now < player.guardReadyAt || !player.state) return;
     player.guardReadyAt = now + swordGuardCooldownMs;
-    raiseGuard(player.guard, now);
+    raiseGuard(player.guard, player.arenaSequence ? arenaSampleTime(inputAt, now) : now);
     for (const [other] of inMap(player.map)) if (other !== ws) send(other, {t:'grd', m:player.map, a:player.id, on:true});
   }
 
@@ -869,12 +906,14 @@ export function attachPresence(server, identify, persistence) {
     endMeditation(player.health, now);
     player.health.lastCombatAt = now;
     const {x,y} = origin;
-    const blade = {ws, player, map:player.map, c, at:now, x, y, aim,pvp:input.pvp === true && !safeMaps.has(player.map)};
+    const arena = player.map === arenaMap && Boolean(player.arenaSequence);
+    const at = now + (arena ? arenaCastLeadMs : 0);
+    const blade = {ws, player, map:player.map, c, at, arena, x, y, aim,pvp:arena || input.pvp === true && !safeMaps.has(player.map)};
     heavenBlades.push(blade);
-    if (blade.pvp) player.bladeLock = {cast:blade, until:now + heavenBladeLockEnd(blade)*1000};
+    if (blade.pvp) player.bladeLock = {cast:blade, until:at + heavenBladeLockEnd(blade)*1000};
     for (const [other] of inMap(player.map)) {
-      if (other === ws) continue;
-      send(other, {t:'tkc', m:player.map, a:player.id, c, x, y, pvp:blade.pvp,
+      if (other === ws && !arena) continue;
+      send(other, {t:'tkc', m:player.map, a:player.id, c, x, y, pvp:blade.pvp, at:arena ? at : undefined,
         ax:Math.round(aim.x * 1000), ay:Math.round(aim.y * 1000)});
     }
   }
@@ -882,7 +921,8 @@ export function attachPresence(server, identify, persistence) {
   function tickHeavenBlades(now) {
     for (let index = heavenBlades.length - 1; index >= 0; index--) {
       const blade = heavenBlades[index];
-      if (now - blade.at < heavenBladeTiming.strike * 1000) continue;
+      const impactAt = blade.at + heavenBladeTiming.strike * 1000;
+      if (blade.arena ? !arenaImpactReady(blade.player, impactAt, now) : now < impactAt) continue;
       heavenBlades.splice(index, 1);
       if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.health.deadUntil > now || safeMaps.has(blade.map)) continue;
       const wolf = blade.player.wolfBattle?.target();
@@ -890,20 +930,32 @@ export function attachPresence(server, identify, persistence) {
       if (wolfMultiplier) wolf.hit(wolfMultiplier);
       let result = 'miss';
       for (const [socket, victim] of players) {
-        if (socket === blade.ws || victim.map !== blade.map || !victim.state || victim.health.deadUntil > now || victim.safeUntil > now) continue;
-        const multiplier = heavenBladeMultiplier(blade, blade.aim, victim.state, blade.pvp ? 0 : 6);
-        if (!multiplier) continue;
-        if (guarded(blade.player, victim, `tk:${blade.player.id}:${blade.c}`, now)) {
+        if (socket === blade.ws || victim.health === blade.player.health || victim.map !== blade.map ||
+            !victim.state || victim.health.deadUntil > now || victim.safeUntil > (blade.arena ? impactAt : now)) continue;
+        const motion = blade.arena ? arenaTargetAt(victim.trail, impactAt, lakeCanWalk) : {point:victim.state};
+        if (!motion) continue;
+        const multiplier = heavenBladeMultiplier(blade, blade.aim, motion.point, blade.pvp ? 0 : 6);
+        if (!multiplier) {
+          if (motion.dodging && heavenBladeMultiplier(blade, blade.aim, motion.origin ?? motion.position)) {
+            send(socket, {t:'melee-result', m:blade.map, result:'dodge', skill:'tk', at:impactAt});
+          }
+          continue;
+        }
+        if (blade.arena && traceWalk(lakeCanWalk, blade.x, blade.y, motion.point.x-blade.x, motion.point.y-blade.y).blocked) continue;
+        if (guarded(blade.player, victim, `tk:${blade.player.id}:${blade.c}`, blade.arena ? impactAt : now)) {
           if (result !== 'hit') result = 'blocked';
           continue;
         }
         result = 'hit';
-        dealDamage(blade.ws, blade.player, socket, victim, multiplier, {i:-1, s:'tk'}, now);
+        dealDamage(blade.ws, blade.player, socket, victim, multiplier,
+          {i:-1, s:'tk', d:blade.arena ? directionFromVector(blade.aim.x,blade.aim.y) : undefined}, now,
+          blade.arena ? {point:motion.point, at:impactAt} : undefined);
       }
       if (blade.pvp) {
         blade.result = result;
         if (blade.player.bladeLock?.cast === blade) blade.player.bladeLock.until = blade.at+heavenBladeLockEnd(blade)*1000;
-        for (const [socket] of inMap(blade.map)) send(socket, {t:'tkc-result', m:blade.map, a:blade.player.id, c:blade.c, result});
+        for (const [socket] of inMap(blade.map)) send(socket, {t:'tkc-result', m:blade.map, a:blade.player.id, c:blade.c, result,
+          at:blade.arena ? impactAt : undefined});
       }
     }
   }
@@ -960,6 +1012,13 @@ export function attachPresence(server, identify, persistence) {
       for (const player of players.values()) player.budget = 40;
     }
     const now = Date.now();
+    // Wait one sample for movement to bracket the strike, then resolve at its original time.
+    for (const entry of pendingMelee.splice(0)) {
+      const {ws, player, melee} = entry;
+      if (!players.has(ws) || player.map !== melee.map) continue;
+      if (!arenaImpactReady(player, melee.at, now)) pendingMelee.push(entry);
+      else resolveMelee(ws, player, melee, now);
+    }
     tickSwordDomains(now);
     tickHeavenBlades(now);
     for (const [account, lock] of spiritHealLocks) {
@@ -1043,7 +1102,7 @@ export function attachPresence(server, identify, persistence) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
       const {f, da, j, jl, ...state} = player.state;
-      const age = now - player.stateAt;
+      const age = now - (player.arenaSequence ? player.trail.at(-1)?.at ?? player.stateAt : player.stateAt);
       const fightAge = f ? f[2] + age / 1000 : 0;
       const dashAge = da ? da[1] + age / 1000 : 0;
       const guardRemaining = player.guard.until - now;
@@ -1074,6 +1133,7 @@ export function attachPresence(server, identify, persistence) {
         wolf:player.map === wolfMap ? player.wolfBattle?.snapshot() : undefined,
         wolfReward:player.wolfReward,
         me:{id:player.id, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+          motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));

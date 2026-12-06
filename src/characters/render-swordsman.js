@@ -223,6 +223,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
+    const reaction = hero.pvpReaction;
+    const remaining = (reaction?.until ?? 0) - now * 1000;
+    if (remaining > 0 && reaction.type === 'hit' && !dash.active && !reducedEffects.matches) {
+      const kick = 5 * Math.sin(Math.PI * clamp(remaining / 145, 0, 1)) * remaining / 145;
+      ctx.translate(reaction.axis.x * kick, reaction.axis.y * kick);
+    }
     drawCultivationRite(now, false);
     // Phá Phong Kiếm luôn dùng pose kiếm đâm, kể cả khi hồ sơ còn giữ stance khác.
     if (dash.active && dash.swordLunge) {
@@ -239,9 +245,32 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       }
     } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
+    if (remaining > 0) drawPvpReaction(reaction, remaining);
     drawCultivationRite(now, true);
     ctx.restore();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+  }
+
+  function drawPvpReaction({type, axis}, remaining) {
+    ctx.save();
+    if (type === 'dodge') {
+      const age = 1 - remaining / 210;
+      ctx.globalAlpha *= .7 * (1 - age);
+      ctx.strokeStyle = '#9bf8ef';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.ellipse(0, 1, 11 + 15 * age, 4 + 5 * age, 0, .12, Math.PI * 1.62);
+      ctx.stroke();
+    } else if (!reducedEffects.matches) {
+      const age = 1 - remaining / 145;
+      ctx.translate(2 * axis.x, -22 + 3 * axis.y);
+      ctx.rotate(Math.atan2(axis.y, axis.x));
+      ctx.scale(1 + age * .75, 1 + age * .5);
+      ctx.globalAlpha *= (1 - age) ** 2;
+      polygon(ctx, '#fff4be', [[-11,0],[-2,-2],[1,-9],[3,-2],[13,0],[2,2],[0,8],[-2,2]]);
+      pixel(ctx, 0, 0, 2, 2, '#ffffff');
+    }
+    ctx.restore();
   }
 
   function drawSwordLungeArrow(axis, progress, tip) {

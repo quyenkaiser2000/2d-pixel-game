@@ -151,15 +151,15 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     return true;
   }
 
-  function beginSwordWind(technique, direction) {
+  function beginSwordWind(technique, direction, _index, arena = false) {
     const wave=spareEffect(windWaves);
-    wave.age=0; wave.life=technique.wind.lifetime;
+    wave.age=0; wave.life=arena ? .42 : technique.wind.lifetime;
     wave.x=hero.x; wave.y=hero.y; wave.direction=direction;
     wave.shape=technique.wind;
     wave.color=technique.color;
     wave.tick=0; wave.stamp=++windStamp;
     impact.age=0; impact.life=.29; impact.direction=direction;
-    impact.force=technique.wind.shake;
+    impact.force=technique.wind.shake * (arena ? .35 : 1);
     advanceWind(wave);
   }
 

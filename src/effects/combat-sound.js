@@ -15,6 +15,7 @@ const cues={
   'sword-swish':[480,160,.10,.023,'triangle'],
   'sword-hit':[290,85,.14,.060,'sawtooth'],
   'sword-guard':[920,375,.18,.047,'triangle'],
+  'heaven-blade-land':[138,41,.23,.051,'triangle'],
   'sword-dodge':[220,490,.12,.033,'triangle']
 };
 

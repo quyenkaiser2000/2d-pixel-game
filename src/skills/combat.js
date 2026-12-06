@@ -70,6 +70,8 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   announceGuard=()=>undefined,
   // Thiên Kiếm Trảm: báo máy chủ khi thi triển (người chơi do máy chủ tính).
   announceHeavenBlade=()=>undefined,
+  arenaCombat=()=>false,
+  arenaNow=()=>NaN,
   announceMoonSword=()=>{},
   announceHeavenSword=()=>{},
   announceGuardianSword=()=>{},
@@ -817,8 +819,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     hero.direction = directionFromVector(aim.x, aim.y) || hero.direction;
     const cast = createHeavenBladeCast({x:hero.x, y:hero.y, aim, id:++localBladeId, owner:'local'});
     cast.direction = hero.direction;
-    cast.pvp = fluidSwordMovement() && hasPvpOpponent(240);
+    cast.pvp = arenaCombat() || fluidSwordMovement() && hasPvpOpponent(240);
     cast.serverId = announceHeavenBlade(cast);
+    if (cast.serverId && arenaCombat()) cast.awaitStartUntil = clock() + .45;
     bladeCasts.push(cast);
     meditation.markCombat();
     hero.stride = 0;
@@ -829,10 +832,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
-  function addRemoteHeavenBlade({id, x, y, aim, pvp, caster}) {
+  function addRemoteHeavenBlade({id, x, y, aim, pvp, caster, startAt}) {
     bladeCasts.push(Object.assign(createHeavenBladeCast({x, y, aim, id, owner:'remote'}),
-      {pvp, caster, direction:directionFromVector(aim.x,aim.y), startedAt:performance.now()}));
-    if (bladeCasts.length > 4) bladeCasts.shift();
+      {pvp, caster, startAt, direction:directionFromVector(aim.x,aim.y), startedAt:performance.now()}));
+    const oldestRemote = bladeCasts.findIndex(cast => cast.owner === 'remote');
+    if (bladeCasts.length > 4 && oldestRemote >= 0) bladeCasts.splice(oldestRemote, 1);
   }
 
   function updateHeavenBlades(dt) {
@@ -840,12 +844,13 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     for (let index = bladeCasts.length - 1; index >= 0; index--) {
       const cast = bladeCasts[index];
       const local = cast.owner === 'local';
-      if (!local) {
-        const behind = (performance.now() - cast.startedAt) / 1000 - cast.t - dt;
-        for (let step = 0; step < 300 && behind - step / 60 > 1 / 60; step++) cast.update(1 / 60, [], {});
-      }
+      const syncedAge = (arenaNow() - cast.startAt) / 1000;
+      let elapsed = dt;
+      if (Number.isFinite(syncedAge)) elapsed = Math.max(0, syncedAge - cast.t);
+      else if (cast.awaitStartUntil > clock()) elapsed = Math.max(0, Math.min(dt, .08 - cast.t));
+      else if (!local) elapsed = Math.max(dt, (performance.now() - cast.startedAt) / 1000 - cast.t);
       const wasStruck = cast.struck;
-      cast.update(dt, local ? domainTargetsFor() : [], {
+      cast.update(elapsed, local && !Number.isFinite(cast.startAt) ? domainTargetsFor() : [], {
         strike(target, multiplier) {
           if (target.post) strikeTrainingTarget(target.post, {x:cast.aim.x, y:cast.aim.y});
           else target.hit?.(multiplier);
@@ -853,6 +858,9 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       });
       if (!wasStruck && cast.struck) {
         impact.force += cast.pvp ? 1.8 : local ? 9 : 3.5;
+        if (Number.isFinite(cast.startAt) && (local || Math.hypot(hero.x-cast.x,hero.y-cast.y) < 280)) {
+          playCombatCue('heaven-blade-land');
+        }
         if (local && !cast.pvp) bladeFreeze = .1;
       }
       if (cast.done() || (local && hero.hp <= 0 && cast.busy())) bladeCasts.splice(index, 1);
@@ -1002,7 +1010,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   function landStrike(technique) {
     meditation.markCombat();
     if (fluidSwordMovement()) playCombatCue('sword-swish');
-    beginSwordWind(technique, fight.direction, fight.index);
+    beginSwordWind(technique, fight.direction, fight.index, arenaCombat());
     if (technique.afterimage && !reducedEffects.matches) {
       const image=spareEffect(afterimages);
       image.x=hero.x; image.y=hero.y; image.direction=fight.direction;
@@ -1218,6 +1226,11 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     spiritCasterPose:() => swordDomainPose() ?? heavenBladePose() ?? flyingSwordPose() ?? moonSwordPose() ?? heavenSwordPose() ?? spiritEffects.casterPose(),
     remoteCasterPose:id => heavenBladePose(id) ?? flyingSwordPose(id),
     pvpMotion:fluidSwordMovement,
+    syncHeavenBlade({id, x, y, aim, startAt}) {
+      const cast = bladeCasts.find(entry => entry.owner === 'local' && entry.serverId === id);
+      if (!cast || !Number.isFinite(startAt) || cast.struck) return;
+      Object.assign(cast, {x, y, aim, startAt, direction:directionFromVector(aim.x, aim.y)});
+    },
     settleHeavenBlade(id,result,caster) {
       const cast = bladeCasts.find(entry => entry.pvp && (caster ?
         entry.owner === 'remote' && entry.caster === caster && entry.id === id :

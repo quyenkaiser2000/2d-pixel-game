@@ -11,10 +11,11 @@ export const swordGuardEffect = Object.freeze({
 
 /** Hộ thể trên máy chủ: bật, đỡ một lần thi triển, và nhớ lần thi triển đã bị đỡ để chặn nốt các nhát còn lại. */
 export function createGuardState() {
-  return {until:0, blocked:new Map()};       // blocked: khóa lần thi triển -> hết hạn (ms)
+  return {since:0, until:0, blocked:new Map()};       // blocked: khóa lần thi triển -> hết hạn (ms)
 }
 
 export function raiseGuard(guard, now) {
+  guard.since = now;
   guard.until = now + swordGuardEffect.duration * 1000;
 }
 
@@ -22,7 +23,7 @@ export function raiseGuard(guard, now) {
 export function guardAgainst(guard, castKey, now) {
   for (const [key, expires] of guard.blocked) if (expires <= now) guard.blocked.delete(key);
   if (guard.blocked.has(castKey)) return {blocked:true, broke:false};
-  if (guard.until <= now) return {blocked:false, broke:false};
+  if (guard.since > now || guard.until <= now) return {blocked:false, broke:false};
   guard.until = 0;
   guard.blocked.set(castKey, now + 8000);
   return {blocked:true, broke:true};

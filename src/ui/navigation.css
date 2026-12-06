@@ -159,6 +159,14 @@
 [data-hud-page="spirit-roots"] .hud-shortcut-icon, #feature-icon[data-hud-page="spirit-roots"] {
   background: url("../../assets/ui/spirit-roots-shortcut.png") center / 100% 100% no-repeat;
 }
+#mount-button .hud-shortcut-icon {
+  background: url("../../assets/mounts/long-lan-xich-ngoc.webp") 0 center / 400% auto no-repeat;
+}
+#mount-button[data-mounted="true"] {
+  border-color: #f9d797;
+  color: #fff4ce;
+  background: linear-gradient(#526549, #25454a 70%);
+}
 #feature-icon[data-hud-page="quests"] {
   background: url("../../assets/ui/hud-icons.png") 33.333% 50% / 400% 300% no-repeat;
 }

@@ -1,3 +1,4 @@
+import {drawLongLan} from './long-lan.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
 import {walkCycleFrame} from './swordsman-walk-art.js';
 import {maleCosmeticSkin} from './appearance.js';
@@ -223,6 +224,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
+    if (hero.mounted && !hero.ko && hero.hp > 0 && atlases.longLan && atlases.longLanRider) {
+      drawLongLan(ctx, atlases, hero, now, reducedEffects.matches);
+      ctx.restore();
+      if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+      return;
+    }
     const reaction = hero.pvpReaction;
     const remaining = (reaction?.until ?? 0) - now * 1000;
     if (remaining > 0 && reaction.type === 'hit' && !dash.active && !reducedEffects.matches) {

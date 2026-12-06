@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
   <link rel="stylesheet" href="./src/ui/achievements.css">
+  <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
 <body>
@@ -276,6 +277,9 @@
     <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
     </button>
+    <button id="mount-button" type="button" aria-haspopup="dialog" aria-controls="feature-dialog" title="Thú cưỡi" hidden>
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Thú cưỡi</span>
+    </button>
   </nav>
   <button id="interact" type="button" aria-keyshortcuts="E" hidden>
     <span class="hud-icon icon-talk" aria-hidden="true"></span>
@@ -480,6 +484,34 @@
             <button class="appearance-equip" type="button" data-achievement-equip disabled>Trưng bày</button>
             <p class="appearance-status" data-achievement-status role="status"></p>
           </div>
+        </section>
+      </div>
+    </section>
+    <section class="mount-panel" data-hud-panel="mounts" hidden>
+      <div class="appearance-layout">
+        <section class="appearance-library" aria-labelledby="mount-list-title">
+          <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi đã có</h3>
+          <ul class="appearance-options" data-mount-list></ul>
+          <template data-mount-option>
+            <li>
+              <button type="button" class="appearance-option" aria-controls="mount-preview" aria-pressed="false">
+                <img class="appearance-thumbnail" alt="" decoding="async">
+                <span class="appearance-name"></span>
+                <span class="appearance-worn" data-mount-worn hidden>Đang cưỡi</span>
+              </button>
+            </li>
+          </template>
+          <div class="mount-details">
+            <p data-mount-description></p>
+            <dl><dt>Tốc độ khi cưỡi</dt><dd data-mount-speed></dd></dl>
+            <button type="button" class="appearance-equip" data-mount-toggle>Cưỡi</button>
+            <p class="appearance-status" data-mount-status role="status"></p>
+            <small>Phím <kbd>R</kbd> để cưỡi hoặc xuống thú</small>
+          </div>
+        </section>
+        <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
+          <h3 id="mount-preview-name" class="appearance-list-title" data-mount-name></h3>
+          <div class="appearance-stage mount-stage"><img data-mount-image alt="" decoding="async"></div>
         </section>
       </div>
     </section>

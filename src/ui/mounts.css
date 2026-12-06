@@ -1,0 +1,73 @@
+#feature-icon[data-hud-page="mounts"] {
+  background: url("../../assets/mounts/long-lan-chan-dung.webp") center / contain no-repeat;
+}
+
+.mount-panel .appearance-preview {
+  display: flex;
+  flex-direction: column;
+}
+
+.mount-stage {
+  flex: 1;
+  min-height: clamp(175px, 37dvh, 330px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 52% 56%, #a1734057, transparent 68%),
+    linear-gradient(#182c32, #38504a 78%, #243637);
+}
+
+.mount-stage img {
+  display: block;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  image-rendering: auto;
+  filter: drop-shadow(0 7px 8px #0b1717a0);
+}
+
+.mount-details {
+  display: grid;
+  gap: 11px;
+  padding: 0 clamp(7px, 1.5vw, 13px) 13px;
+}
+
+.mount-details p, .mount-details dl { margin: 0 }
+.mount-details p { color: #d3e5df; font-size: .86rem; line-height: 1.45 }
+.mount-details dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 9px;
+  padding: 8px 0;
+  border-block: 1px solid #536d66;
+  color: #d3e5df;
+  font-size: .85rem;
+}
+.mount-details dd { margin: 0; color: #b6f3c3; font-weight: 700 }
+.mount-details small { color: #aecac0; line-height: 1.4 }
+.mount-details [role="status"]:empty { display: none }
+.mount-details .appearance-equip { justify-self: stretch }
+
+@media (pointer: coarse) and (hover: none) {
+  .mount-details small { display: none }
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  .mount-panel .appearance-list-title { padding: 6px 10px }
+  .mount-panel .appearance-options { padding: 5px 8px }
+  .mount-panel .appearance-option { min-height: 42px; padding: 3px 6px }
+  .mount-panel .appearance-thumbnail { height: 32px }
+  .mount-details { gap: 6px; padding-bottom: 8px }
+  .mount-details p { line-height: 1.28 }
+  .mount-details dl { padding: 5px 0 }
+  .mount-stage {
+    flex: 0 0 auto;
+    height: clamp(105px, 53dvh, 245px);
+    min-height: 0;
+    padding: 7px;
+  }
+  .mount-stage img { max-height: min(100%, 49dvh) }
+}

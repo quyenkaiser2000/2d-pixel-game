@@ -1,3 +1,4 @@
+import {getMount} from './mounts.js';
 import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
@@ -26,7 +27,8 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate;
+    const mountPace = getMount(hero.mounted)?.speedMultiplier ?? 1;
+    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate*mountPace;
     const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);
@@ -84,7 +86,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     hero.moved += traveled;
     if (hero.moved < 8) return;
     hero.moved = 0;
-    if (!leavesFootprint(hero.x,hero.y)) return;
+    if (hero.mounted || !leavesFootprint(hero.x,hero.y)) return;
     feet.push({ x: x + (feet.length % 2 ? 2 : -2), y: y + 2, age: 0, angle: Math.atan2(dy, dx) - Math.PI/2 });
     if (feet.length > 80) feet.shift();
   }

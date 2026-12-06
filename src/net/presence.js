@@ -1,3 +1,4 @@
+import {defaultMount, getMount} from '../characters/mounts.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
 import {swordDomainCasterPose} from '../skills/sword-domain.js';
@@ -261,6 +262,7 @@ export const presence = {
     socket.send(JSON.stringify({
       t:'s', m:mapId, x, y, q:arena ? arenaPrediction.sent(x, y) : undefined,
       at:arena && Number.isFinite(arenaOffset) ? now + arenaOffset : undefined, d:hero.direction, st:Math.round(hero.stride),
+      mt:hero.mounted === defaultMount.id ? 1 : hero.mounted,
       f:fight.index >= 0 ? [fight.index, fight.direction, +fight.age.toFixed(3)] : 0,
       da:dash.active && !dash.swordLunge ? [dash.direction, +dash.age.toFixed(3)] : 0,
       sl:dash.active && dash.swordLunge ? true : undefined,
@@ -430,6 +432,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       if (actor.castingPose) hero.stride = 0;
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
+      const mount = state.mt === 1 ? defaultMount : getMount(state.mt);
+      hero.mounted = !hero.ko && !hero.meditating && !state.sn && !actor.castingPose ? mount?.id : undefined;
       hero.realm = state.r; hero.power = state.cp;
       const fightAge = state.f ? state.f[2] + late : 0;
       const previousAttack = combat.fight.index;

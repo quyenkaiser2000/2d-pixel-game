@@ -8,11 +8,12 @@ import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 import { bindAppearancePanel } from './appearance-panel.js';
 import { bindChapterJournal } from './chapter-journal.js';
 import { bindAchievementPanel } from './achievement-panel.js';
+import { bindMountPanel } from './mount-panel.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
-  quests: 'Nhiệm vụ', achievements: 'Thành tựu'
+  quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Thú cưỡi'
 };
 const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
 
@@ -35,6 +36,7 @@ export function bindFeatureDialog(dialog, actions) {
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showAchievements = bindAchievementPanel(dialog.querySelector('[data-hud-panel="achievements"]'), actions);
+  const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions.toggleMount);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 
@@ -69,7 +71,7 @@ export function bindFeatureDialog(dialog, actions) {
 
     setText(title, pageNames[page]);
     icon.dataset.hudPage = page;
-    dialog.dataset.appearance = String(page === 'appearance' || page === 'achievements');
+    dialog.dataset.appearance = String(page === 'appearance' || page === 'achievements' || page === 'mounts');
     for (const view of views) {
       view.hidden = view.dataset.hudPanel !== page;
       if (view.hidden) continue;
@@ -103,6 +105,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero);
     if (page === 'achievements') void showAchievements(hero);
+    if (page === 'mounts') showMounts(hero);
     if (page === 'quests') showChapterJournal(player);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);

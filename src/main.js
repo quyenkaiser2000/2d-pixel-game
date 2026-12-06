@@ -74,6 +74,7 @@ const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
 const mapTrainingYard = document.querySelector('#training-yard-marker');
 const featureDialog = document.querySelector('#feature-dialog');
+const mountPanel = featureDialog.querySelector('[data-hud-panel="mounts"]');
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
 const quietSeatDialog = document.querySelector('#quiet-seat-dialog');
@@ -227,6 +228,7 @@ const hudMeditateButton = document.querySelector('#hud-meditate');
 const accountDialog = document.querySelector('#account-dialog');
 const characterCreationDialog = document.querySelector('#character-creation-dialog');
 const shortcuts = document.querySelector('#hud-shortcuts');
+const mountButton = document.querySelector('#mount-button');
 const mobileLandscape = matchMedia(mobileLandscapeQuery);
 bindMobileViewport(view.closest('.game-shell'), mobileLandscape);
 const mobileFeatureToggle = document.querySelector('#mobile-feature-toggle');
@@ -420,6 +422,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return onTrainingAction('lesson-armor-defense');
   },
   trainingArmorDefense,
+  toggleMount: id => toggleMount(id, true),
   loadAchievements:() => onlineAccount ? accounts.loadAchievements() : null,
   equipAchievement:id => accounts.equipAchievement(id),
   trainingLesson: player => chapterOneView(player).step,
@@ -620,6 +623,12 @@ function showHero(hero, combatPower, noticeOptions) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
   liveHero = hero;
+  const mounted = String(Boolean(hero.mounted));
+  if (mountButton.dataset.mounted !== mounted) {
+    mountButton.dataset.mounted = mounted;
+    mountButton.title = hero.mounted ? 'Thú cưỡi · R để xuống thú' : 'Thú cưỡi · R để cưỡi';
+    if (featureDialog.open && !mountPanel.hidden) showFeature('mounts', hero, combatPower);
+  }
   // Chiến lực đổi (thay đồ, cường hoá, đột phá): lưu ngay để chỉ số PK trên server cập nhật luôn.
   if (liveCombatPower !== undefined && combatPower !== liveCombatPower) void saveProgressNow();
   liveCombatPower = combatPower;
@@ -884,6 +893,20 @@ function resizeMap() {
 
 window.addEventListener('keydown', unlockCombatAudio, {once:true});
 window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
+function toggleMount(id, fromPanel = false) {
+  if (pendingMap || playBlocked || advancingCultivation ||
+      (fromPanel ? !featureDialog.open || mountPanel.hidden : isDialogOpen()) ||
+      followingRequiredTrainingRoute() || trainingPrompt.matches(':not([hidden])') ||
+      !game?.toggleMount?.(id)) return false;
+  if (fromPanel) featureDialog.close();
+  mobileFeatureMenu.close();
+  return true;
+}
+mountButton.addEventListener('click', () => {
+  if (!liveHero || pendingMap || isDialogOpen()) return;
+  showFeature('mounts', liveHero, liveCombatPower);
+  openDialog(featureDialog);
+});
 const input = createInput(hud, {
   isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
@@ -913,6 +936,7 @@ const input = createInput(hud, {
   },
   dash: () => { if (!pendingMap) game?.dash(); },
   jump: () => { if (!pendingMap) game?.jump(); },
+  mount:() => toggleMount(),
   meditate: () => {
     if (pendingMap || !liveHero) return;
     liveHero.cultivationIntent = false;
@@ -1597,6 +1621,7 @@ async function showMap(id, route) {
     playerPanel.hidden = false;
     mapHud.hidden = false;
     shortcuts.hidden = false;
+    mountButton.hidden = !nextGame.toggleMount;
     targetButton.hidden = !nextGame.target;
     hud.journey.hidden = !nextGame.interact;
     if (!nextGame.interact) hud.interactButton.hidden = true;

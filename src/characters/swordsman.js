@@ -1,6 +1,6 @@
 import {getMount} from './mounts.js';
 import {snowWolfId, wolfMountRunDistance} from './snow-wolf-motion.js';
-import {directionFromVector} from './directions.js';
+import {directionFromVector, directions} from './directions.js';
 import {createPlayer} from './player.js';
 
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
@@ -14,10 +14,26 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
   const feet = [];
   const { axes } = input;
   let vx=0, vy=0;
+  let pendingFacing=0, pendingFacingAge=0;
   function stopSliding() {
     vx=0;
     vy=0;
   }
+  function updateFacing(direction, dt, autoMoving) {
+    const previous = directions[hero.direction], next = directions[direction];
+    const releasingDiagonal = hero.mounted === snowWolfId && !autoMoving && previous?.x && previous.y &&
+      next && (!next.x || !next.y) && previous.x*next.x + previous.y*next.y > 0;
+    if (releasingDiagonal) {
+      // The two keyup events can arrive on different frames when stopping a diagonal move.
+      pendingFacingAge = pendingFacing === direction ? pendingFacingAge + dt : dt;
+      pendingFacing = direction;
+      if (pendingFacingAge < .05) return;
+    }
+    pendingFacing = 0;
+    pendingFacingAge = 0;
+    if (direction) hero.direction = direction;
+  }
+
   function move(dt, rate = 1, preserveFacing = false) {
     let {x: dx, y: dy} = axes();
     if(dx || dy) autoRun?.cancel(hero);
@@ -69,6 +85,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
       vx=targetX;
       vy=targetY;
     }
+    if (preserveFacing || (!dx && !dy)) updateFacing(0, dt, Boolean(waypoint));
     if(!waypoint) {
       if (!vx && !vy) { hero.stride = 0; return; }
       const nx=x+vx*dt, ny=y+vy*dt;
@@ -81,7 +98,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
         if(step && canWalk(...step) && canWalk((x+step[0])/2,(y+step[1])/2)) [hero.x,hero.y]=step;
       }
     }
-    if (!preserveFacing && (dx || dy)) hero.direction=directionFromVector(dx,dy);
+    if (!preserveFacing && (dx || dy)) updateFacing(directionFromVector(dx,dy), dt, Boolean(waypoint));
     const traveled = Math.hypot(hero.x-x, hero.y-y);
     if (!traveled) { hero.stride = 0; return; }
     hero.stride += traveled;

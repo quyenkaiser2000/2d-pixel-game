@@ -5,6 +5,7 @@ import { swordVisuals } from './sword-visuals.js';
 export const swordsmanFiles = {
   body:bodyAtlas,
   ...snowWolfFiles,
+  wolfDirections: new URL('../../assets/mounts/tuyet-lang-tam-huong.webp', import.meta.url).href,
   longLanRider: new URL('../../assets/mounts/long-lan-ky-si-tam-huong.webp', import.meta.url).href,
   longLan: new URL('../../assets/mounts/long-lan-sau-nhip.webp', import.meta.url).href,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,

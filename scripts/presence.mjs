@@ -133,6 +133,10 @@ export function attachPresence(server, identify, persistence) {
         let input;
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
+        // Giữ mẫu đi kèm lúc nhận đòn. Một gói vị trí mới có thể đến khi đang xác minh phiên.
+        const melee = input.t === 'melee' && {
+          state:player.state, swing:player.technique, age:Date.now() - player.stateAt
+        };
         if (player.play && input.t!=='s' && input.t!=='map') {
           const valid=await checkPlay(ws,player,'verify');
           if (!valid || players.get(ws)!==player) return;
@@ -157,6 +161,8 @@ export function attachPresence(server, identify, persistence) {
           if (player.map === wolfMap) player.wolfBattle = undefined;
           player.map = input.m;
           player.state = null;
+          player.trail.length = 0;
+          player.technique = null;
           stopMeditation(player,now);
           player.spiritHeal = null;
         }
@@ -166,7 +172,13 @@ export function attachPresence(server, identify, persistence) {
           player.stateAt = now;
           player.trail.push({at:now, x:player.state.x, y:player.state.y});
           while (player.trail.length > 2 && now - player.trail[0].at > 3000) player.trail.shift();
-          if (player.state.f) player.technique = {index:player.state.f[0], at:now};
+          const pose = player.state.f, prior = previous?.f;
+          if (pose) {
+            if (!prior || prior[0] !== pose[0] || prior[2] > pose[2] + .08) {
+              player.technique = {index:pose[0], resolved:false};
+            }
+            player.technique.at = now;
+          } else player.technique = null;
           if (health.meditator && (player.state.f || player.state.da || player.state.j || player.state.st ||
               (previous && (player.state.x !== previous.x || player.state.y !== previous.y)))) {
             if (endMeditation(health,now)) void healthStore.flush(health);
@@ -188,7 +200,7 @@ export function attachPresence(server, identify, persistence) {
         }
         if (input.t === 'hurt' && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
         // Đang choáng vì Kiếm Vực: máy chủ bỏ qua mọi đòn đánh, chiêu và ngồi thiền của người này.
-        if (player.stunUntil > now && ['hit', 'pve-cast', 'fsc', 'fsh', 'fsx', 'sdc', 'tkc', 'grc', 'spirit-heal', 'moon-sword', 'heaven-sword', 'sword-lunge'].includes(input.t)) return;
+        if (player.stunUntil > now && ['hit', 'melee', 'pve-cast', 'fsc', 'fsh', 'fsx', 'sdc', 'tkc', 'grc', 'spirit-heal', 'moon-sword', 'heaven-sword', 'sword-lunge'].includes(input.t)) return;
         if (player.stunUntil > now && input.t === 'guardian-sword' && input.phase === 'start') return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
             player.wolfBattle?.cast(input,now)) markWolfCombat(player,now);
@@ -198,6 +210,7 @@ export function attachPresence(server, identify, persistence) {
             markWolfCombat(player,now);
           } else if (input.v !== 'wolf') strike(ws, player, input.v, input.i);
         }
+        if (melee && input.m === player.map) resolveMelee(ws, player, melee, now);
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
         if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, now);
@@ -310,6 +323,7 @@ export function attachPresence(server, identify, persistence) {
     player.wolfBattle = undefined;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
+    player.technique = null;
     player.trail = [];
     player.stunUntil = 0;
   }
@@ -393,7 +407,7 @@ export function attachPresence(server, identify, persistence) {
     const [targetSocket, target] = [...players].find(([, other]) => other.id === targetId) ?? [];
     if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
     if (!attacker.state || !target.state || attacker.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
-    if (!attacker.technique || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
+    if (!attacker.technique || attacker.technique.resolved || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
     const key = targetId + ':' + index;
     if (now - (attacker.lastHits.get(key) ?? 0) < 250) return;
     const distance = Math.hypot(target.state.x - attacker.state.x, target.state.y - attacker.state.y);
@@ -410,6 +424,27 @@ export function attachPresence(server, identify, persistence) {
     dealDamage(attackerSocket, attacker, targetSocket, target, technique.damageMultiplier, {i:index}, now);
   }
 
+  function resolveMelee(ws, attacker, {state, swing, age:sampleAge}, now) {
+    const {map} = attacker;
+    if (!swing || swing.resolved || !state?.f || safeMaps.has(map) ||
+        attacker.health.deadUntil || sampleAge > tickMs * 2) return;
+    const [index, facing, age] = state.f;
+    const technique = techniques[index];
+    if (!technique || age < technique.strike || age > technique.strike + .06) return;
+    swing.resolved = true;
+    const axis = directions[facing];
+    for (const [peer, target] of inMap(map)) {
+      if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > now ||
+          now - target.stateAt > 500 || now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
+      const {state:position} = target;
+      const dashAge = position.da ? position.da[1] + (now - target.stateAt) / 1000 : Infinity;
+      const point = dashAge < dashDodgeSeconds ? dashLanding(position.x, position.y, directions[position.da[0]], position.da[1]) : position;
+      if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) continue;
+      attacker.lastHits.set(target.id + ':' + index, now);
+      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing}, now);
+    }
+  }
+
   function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now) {
     markPvpCombat(attackerSocket, attacker, now);
     markPvpCombat(targetSocket, target, now);
@@ -420,7 +455,7 @@ export function attachPresence(server, identify, persistence) {
     if (ko) target.health.deadUntil = now + respawnMs;
     for (const [ws] of inMap(attacker.map)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
-        dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
+        x:target.state?.x, y:target.state?.y, dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
@@ -501,7 +536,7 @@ export function attachPresence(server, identify, persistence) {
         cast.hit.add(candidate.key);
         if (candidate.hitWolf) { candidate.hitWolf(phaPhongKiemEffect.damageMultiplier); continue; }
         if (guarded(player,candidate.target,`sl:${player.id}:${cast.at}`,now)) continue;
-        dealDamage(ws,player,candidate.peer,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge'},now);
+        dealDamage(ws,player,candidate.peer,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge',d:cast.direction},now);
       }
       cast.distance = distance;
       cast.from = to;
@@ -957,8 +992,10 @@ export function attachPresence(server, identify, persistence) {
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
-      const {j, jl, ...state} = player.state;
+      const {f, da, j, jl, ...state} = player.state;
       const age = now - player.stateAt;
+      const fightAge = f ? f[2] + age / 1000 : 0;
+      const dashAge = da ? da[1] + age / 1000 : 0;
       const guardRemaining = player.guard.until - now;
       const lungeAge = player.swordLunge ? now - player.swordLunge.at : swordLungeSampleWindowMs;
       if (lungeAge >= swordLungeSampleWindowMs) player.swordLunge = null;
@@ -968,6 +1005,8 @@ export function attachPresence(server, identify, persistence) {
       byMap.get(player.map).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, achievement:player.achievement ?? undefined,
+        f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],fightAge] : 0,
+        da:da && dashAge < dashDodgeSeconds ? [da[0],dashAge] : 0,
         meditating:player.health.meditator?.player === player,
         gd:guardRemaining > 0 ? 1 : undefined, gr:guardRemaining > 0 ? guardRemaining : undefined,
         sn:player.stunUntil > now ? 1 : undefined,
@@ -981,10 +1020,10 @@ export function attachPresence(server, identify, persistence) {
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
-      ws.send(JSON.stringify({t:'w', m:player.map, p:others,
+      ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
         wolf:player.map === wolfMap ? player.wolfBattle?.snapshot() : undefined,
         wolfReward:player.wolfReward,
-        me:{achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+        me:{id:player.id, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));

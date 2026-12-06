@@ -68,6 +68,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   announceHeavenSword=()=>{},
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
+  announceDash=()=>{},
   guardianPlayerLocked=()=>false,
   idleTitle=()=>world.title
 }={}) {
@@ -235,6 +236,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     dash.resumeIndex=fight.index>=0 && fight.index<techniques.length-1 ? fight.index+1:0;
     dash.resumeUntil=.54;
     beginDash(dash.requestedDirection,inAir);
+    announceDash();
     hud.onTrainingAction?.('lesson-dash');
     if (!inAir) dashDust(hero.x,hero.y,dash.direction,reducedEffects.matches?2:9);
     showStatus(`${inAir?'Lướt trên không':'Lướt'} · ${directions[dash.direction].label}`);
@@ -289,6 +291,12 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
     return true;
   }
 
+  function canBufferSwordLunge(window) {
+    if (!canAct() || hero.hp <= 0 || hero.jumpProgress !== undefined || windingUp()) return false;
+    if (dash.active) return !dash.swordLunge && dash.duration - dash.age <= window;
+    return fight.index >= 0 && techniques[fight.index].release - fight.age + Math.max(0, fight.freeze) <= window;
+  }
+
   function endSwordLunge() {
     if (!dash.swordLunge) return;
     dash.active=false;
@@ -299,6 +307,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   function finishDash() {
+    const ordinaryDash = !dash.swordLunge;
     endSwordLunge();
     dash.active=false;
     hero.airDashing=false;
@@ -310,6 +319,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
       dash.attacks.length=0;
       dash.resumeUntil=0;
     } else showStatus(idleTitle());
+    if (ordinaryDash) announceDash();
   }
 
   function dashProgress(age) {
@@ -1115,7 +1125,7 @@ export function createCombat({hero, move, stopSliding}, world, input, effects, h
   }
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
-    castSwordLunge,
+    castSwordLunge, canBufferSwordLunge,
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat:meditation.markCombat,
     castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,

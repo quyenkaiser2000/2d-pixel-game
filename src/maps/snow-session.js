@@ -67,6 +67,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
     announceSwordLunge:pvp.announceSwordLunge,
+    announceDash:pvp.announceDash,
     domainTargets:()=>monsterTargets(serverWolf ? undefined : enemy.domainTarget()),
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),

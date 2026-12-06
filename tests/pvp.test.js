@@ -9,6 +9,8 @@ import {createAccountApi} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
+import {createPresenceTimeline} from '../src/net/presence-timeline.js';
+import {techniques} from '../src/skills/sword-combo.js';
 
 function open(port, account) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, account ? {headers:{'X-Test-Account':account}} : undefined);
@@ -28,6 +30,68 @@ function open(port, account) {
     })
   })));
 }
+
+test('Snapshot PvP nội suy theo nhịp máy chủ, đứng yên khi thiếu mẫu và đặt lại khi dịch chuyển tức thời', () => {
+  const timeline = createPresenceTimeline();
+  const first = {x:100,y:50, f:0};
+  const second = {x:118,y:56, f:[0,1,.04]};
+  timeline.push(first, 1000, 200);
+  timeline.push(second, 1060, 280);
+  assert.deepEqual(timeline.sample(320), {state:first, age:.03, x:109, y:53});
+  assert.deepEqual(timeline.sample(370), {state:second, age:.02, x:118, y:56});
+  timeline.push({x:2000,y:60}, 1120, 390);
+  assert.equal(timeline.sample(390).x, 2000);
+});
+
+test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không tính lặp một đòn', async t => {
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const clients = await Promise.all(Array.from({length:3}, () => open(server.address().port)));
+  t.after(() => { for (const client of clients) client.ws.close(); });
+  const [attacker, front, side] = clients;
+  const m = 'lien-vu';
+  const move = (client, x, y, extra) => client.send({t:'s', m,x,y,d:1,...extra});
+  const melee = () => attacker.send({t:'melee', m});
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  for (const client of clients) client.send({t:'map',m});
+  await delay(2550);
+  move(front, 550, 500);
+  move(side, 521, 550);
+  move(attacker, 500, 500, {f:[0,1,.08]});
+  await attacker.next(message => message.t === 'w' && message.p.length === 2);
+  melee();
+  await delay(90);
+  assert.equal(attacker.inbox.some(message => message.t === 'hit'), false);
+
+  move(front, 550, 500);
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.x === 550));
+  move(attacker, 500, 500, {f:[0,1,techniques[0].strike]});
+  melee();
+  melee();
+  const hit = await front.next(message => message.t === 'hit');
+  const confirmed = await attacker.next(message => message.t === 'hit');
+  assert.equal(confirmed.v, hit.v);
+  assert.equal(hit.d, 1);
+  await delay(100);
+  assert.equal(attacker.inbox.some(message => message.t === 'hit'), false);
+
+  move(front, 550, 500, {da:[1,0]});
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.da));
+  move(attacker, 500, 500, {f:[1,1,techniques[1].strike]});
+  melee();
+  await delay(100);
+  assert.equal(attacker.inbox.some(message => message.t === 'hit'), false);
+
+  move(front, 600, 500, {da:[-1,0]});
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.x === 600 && player.da));
+  move(attacker, 500, 500, {f:[2,1,techniques[2].strike]});
+  melee();
+  const enteringHit = await front.next(message => message.t === 'hit');
+  assert.equal(enteringHit.v, hit.v);
+  assert.ok(enteringHit.hp < hit.hp);
+});
 
 test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và không lặp lại khi gửi lại', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-forge-'));

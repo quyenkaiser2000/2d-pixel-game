@@ -275,6 +275,13 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       if (!loading) drawSwordLungeArrow(axis,Math.max(0,Math.min(1,progress)),tip);
       ctx.save();
       ctx.translate(tip[0],tip[1]);
+      if (loading && !reducedEffects.matches) {
+        ctx.save();
+        ctx.transform(axis.x,axis.y,-axis.y,axis.x,0,0);
+        const spark = 3 + 6 * progress;
+        polygon(ctx,'#68dcca',[[-spark,0],[0,-2],[spark,0],[0,2]]);
+        ctx.restore();
+      }
       ctx.globalAlpha*=loading ? .55 : .9;
       pixel(ctx,-1,0,4,2,'#f5ffff');
       ctx.restore();

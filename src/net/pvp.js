@@ -1,6 +1,6 @@
 import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
-import { directionFromVector, directionReach } from '../characters/directions.js';
+import { directionFromVector } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
 import { safeMaps } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
@@ -34,11 +34,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     presence.sendHit('wolf',techniques.indexOf(technique));
   }
 
-  function hitPlayers(technique, axis) {
+  function hitPlayers() {
     if (!others || presence.me()?.ko || safeMaps.has(presence.map())) return false;
-    const targets = others.inReach(hero, axis, technique, directionReach(axis));
-    for (const {id} of targets) presence.sendHit(id, techniques.indexOf(technique));
-    return targets.length > 0;
+    presence.publish(hero,combat,performance.now(),true);
+    presence.sendMelee();
+    // Chỉ dùng phản hồi va chạm sau khi server báo trúng.
+    return false;
   }
 
   // Ngự Kiếm Phi Hồng: người chơi khác là mục tiêu của phi kiếm; sát thương và kiếm trận do máy chủ tính.
@@ -127,10 +128,20 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   const offHit = presence.onHit(event => {
     if (!others) return;
-    const victim = others.actor(event.v);          // không có trong danh sách người khác => chính mình
-    const at = victim ?? hero;
-    effects.burst(at.x, at.y, 25, combat.fight.direction, techniques[event.i]?.hit.particles ?? 10, false);
-    if (!victim) {
+    const me = presence.me();
+    const victim = others.actor(event.v);
+    const ownHit = me?.id ? event.v === me.id : !victim;
+    const at = ownHit ? hero : victim ?? event;
+    const technique = techniques[event.i];
+    const direction = event.d ?? others.actor(event.a)?.direction ?? combat.fight.direction;
+    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
+      effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? 10, false);
+    }
+    if ((technique || event.s === 'sword-lunge') && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
+      const {impact} = effects;
+      Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? 2, impact.force * .5)});
+    }
+    if (ownHit) {
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.ko) announced = true;
@@ -279,6 +290,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       presence.publish(hero,combat,performance.now(),true);
       if (direction !== null) presence.sendSwordLunge(direction,axis);
     },
+    announceDash() {
+      if (!safe()) presence.publish(hero,combat,performance.now(),true);
+    },
     announceHeavenSword(cast) {
       presence.publish(hero,combat,performance.now(),true);
       presence.sendHeavenSword(cast);
@@ -301,6 +315,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
+    active:() => Boolean(presence.me() && !safe()),
     dispose() { offHit(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
       offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

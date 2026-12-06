@@ -1,19 +1,19 @@
 import {ellipse, pixel} from '../engine/pixels.js';
+import {walkSockets} from './long-lan-walk.js';
 
-const frameWidth = 128;
-const frameHeight = 110;
-const walkFrames = 12;
-const cycleDistance = 32;
+const frameWidth = 152;
+const frameHeight = 114;
+const cycleDistance = 38;
 const scale = .86;
 const atlasDensity = 2;
 const ground = 102;
 
-// Mirror the side and diagonal views. Straight ahead and straight back have their own artwork.
-const right = {column:0, rider:0, saddle:[67,50], shadow:[68,98,37,6], bit:[117,40]};
-const rearDiagonal = {column:1, rider:1, saddle:[53,47], shadow:[50,91,26,10]};
-const frontDiagonal = {column:2, rider:2, saddle:[65,45], shadow:[69,93,30,10], foreground:[73,14,40,68]};
-const front = {column:3, rider:3, saddle:[64,39], shadow:[64,93,21,10], foreground:[45,25,38,48]};
-const rear = {column:4, rider:1, saddle:[64,49], shadow:[63,91,22,10]};
+// Each view plays painted whole-body poses. The opposite side and diagonals are mirrored.
+const right = {column:0, rider:0, originX:79, shadow:[80,98,37,6], reins:true};
+const rearDiagonal = {column:1, rider:1, originX:53, shadow:[50,94,26,9]};
+const frontDiagonal = {column:2, rider:2, originX:65, shadow:[69,94,29,9], foreground:[-14,-22,38,56]};
+const front = {column:3, rider:3, originX:64, shadow:[64,96,20,8], foreground:[-17,-13,34,50]};
+const rear = {column:4, rider:1, originX:64, shadow:[63,95,20,8]};
 const poses = {
   1:right, '-1':{...right, flip:true},
   2:front, '-2':rear,
@@ -30,33 +30,42 @@ function drawSlice(ctx, image, sx, sy, w, h, x, y) {
 }
 
 export function drawLongLan(ctx, {longLan, longLanRider}, {direction, stride, player}) {
-  const {column, rider, saddle:[seatX, seatY], shadow, flip, foreground, bit} = poses[direction] ?? front;
-  const frame = stride > 0 ? 1 + Math.floor(stride % cycleDistance / cycleDistance * walkFrames) : 0;
+  const {column, rider, originX, shadow, flip, foreground, reins} = poses[direction] ?? front;
+  const frames = walkSockets[column];
+  const phase = stride % cycleDistance / cycleDistance;
+  const frame = stride > 0 ? 1 + Math.floor(phase * (frames.length - 1)) : 0;
+  const [seatX, seatY, headX, headY] = frames[frame];
   const sourceX = column * frameWidth;
   const sourceY = frame * frameHeight;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.scale(flip ? -scale : scale, scale);
-  ctx.translate(-seatX, -ground);
+  ctx.translate(-originX, -ground);
   ellipse(ctx, '#29201738', ...shadow);
   drawSlice(ctx, longLan, sourceX, sourceY, frameWidth, frameHeight, 0, 0);
 
-  if (bit) {
+  if (reins) {
     const handX = seatX + 8, handY = seatY - 5;
     ctx.beginPath();
     ctx.moveTo(handX, handY);
-    ctx.quadraticCurveTo((handX+bit[0])/2, Math.max(handY,bit[1])+8, bit[0], bit[1]);
+    ctx.quadraticCurveTo((handX + headX)/2, Math.max(handY,headY)+8, headX, headY);
     ctx.strokeStyle = '#62402b';
     ctx.lineWidth = 1.4;
     ctx.stroke();
-    pixel(ctx, bit[0]-1, bit[1]-1, 2, 2, '#b68644');
+    pixel(ctx, headX-1, headY-1, 2, 2, '#b68644');
   }
   const riderRow = riderSkins[player.skin] ?? (player.appearance === 'female' ? 0 : 1);
-  drawSlice(ctx, longLanRider, rider*riderSize, riderRow*riderSize, riderSize, riderSize, seatX-32, seatY-34);
+  ctx.save();
+  ctx.translate(seatX, seatY);
+  if (frame) ctx.rotate(.035 * Math.sin((frame-1)/(frames.length-1)*2*Math.PI));
+  drawSlice(ctx, longLanRider, rider*riderSize, riderRow*riderSize, riderSize, riderSize, -32, -34);
+  ctx.restore();
   if (foreground) {
-    const [x, y, w, h] = foreground;
-    drawSlice(ctx, longLan, sourceX+x, sourceY+y, w, h, x, y);
+    const [dx, dy, w, h] = foreground;
+    const x = Math.max(0, Math.round(headX + dx));
+    const y = Math.max(0, Math.round(headY + dy));
+    drawSlice(ctx, longLan, sourceX+x, sourceY+y, Math.min(w,frameWidth-x), h, x, y);
   }
   ctx.restore();
 }

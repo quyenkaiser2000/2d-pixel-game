@@ -7,6 +7,7 @@ import {drawTarget} from '../npcs/training-target.js';
 import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
+import {createMountZoom} from './mount-camera.js';
 
 export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project, storyMarks = () => [], camps) {
   const {hero,feet}=character;
@@ -226,7 +227,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
   }
 
-  let {width,height}=canvasViewport(ctx);
+  let {width:screenWidth,height:screenHeight}=canvasViewport(ctx);
+  let width=screenWidth, height=screenHeight;
+  const mountZoom=createMountZoom(hero);
 
   function drawObject(item, cameraCenter) {
     if (item.type === 'tree') {
@@ -287,11 +290,11 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   }
 
   function newSnowflake() {
-    return {x: range(0,width), y: range(0,height), speed: range(9,26),
+    return {x: range(0,screenWidth), y: range(0,screenHeight), speed: range(9,26),
       opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)};
   }
 
-  const snowCount=()=>Math.max(1,Math.round(180*width*height/(viewWidth*viewHeight)));
+  const snowCount=()=>Math.max(1,Math.round(180*screenWidth*screenHeight/(viewWidth*viewHeight)));
   const snow = Array.from({length: snowCount()}, newSnowflake);
   const waterLights = Array.from({length: 76}, () => ({
     y:range(0,mapHeight), offset:range(-riverHalfWidth*.53,riverHalfWidth*.53), phase:range(0,6.28)
@@ -300,7 +303,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   let vignette=createVignette();
 
   function createVignette() {
-    const gradient=ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
+    const gradient=ctx.createRadialGradient(screenWidth*.51,screenHeight*.47,screenHeight*.45,screenWidth*.51,screenHeight*.47,screenWidth*.62);
     gradient.addColorStop(0,'#263f5900');
     gradient.addColorStop(1,'#23384e52');
     return gradient;
@@ -308,14 +311,12 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function resizeViewport() {
     const next=canvasViewport(ctx);
-    if (next.width===width && next.height===height) return;
+    if (next.width===screenWidth && next.height===screenHeight) return;
     for (const flake of snow) {
-      flake.x*=next.width/width;
-      flake.y*=next.height/height;
+      flake.x*=next.width/screenWidth;
+      flake.y*=next.height/screenHeight;
     }
-    camera.x+=(width-next.width)/2;
-    camera.y+=(height-next.height)/2;
-    ({width,height}=next);
+    ({width:screenWidth,height:screenHeight}=next);
     const count=snowCount();
     if (snow.length>count) snow.length=count;
     while (snow.length<count) snow.push(newSnowflake());
@@ -333,10 +334,10 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
         + recoil.x*windKick*gust*dt-scrollX*parallax;
       flake.y += drift*flake.speed*(.48+flake.size*.095)*dt
         + recoil.y*windKick*gust*dt-scrollY*parallax;
-      if (flake.y < -4) flake.y += height+8;
-      if (flake.x < -4) flake.x += width+8;
-      if (flake.x > width+4) flake.x -= width+8;
-      if (flake.y > height+4) flake.y -= height+8;
+      if (flake.y < -4) flake.y += screenHeight+8;
+      if (flake.x < -4) flake.x += screenWidth+8;
+      if (flake.x > screenWidth+4) flake.x -= screenWidth+8;
+      if (flake.y > screenHeight+4) flake.y -= screenHeight+8;
       if (near) {
         ctx.globalAlpha=flake.opacity*.25;
         pixel(ctx,flake.x-1,flake.y-1,flake.size+2,flake.size+1,'#eff6f0');
@@ -349,6 +350,12 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function drawScene(dt, time) {
     resizeViewport();
+    const zoom=Math.max(mountZoom(dt),screenWidth/mapWidth,screenHeight/mapHeight);
+    const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
+    camera.x+=(width-nextWidth)/2;
+    camera.y+=(height-nextHeight)/2;
+    width=nextWidth;
+    height=nextHeight;
     const previousX=camera.x, previousY=camera.y;
     camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
     camera.y += (clamp(hero.y-height/2-11,0,mapHeight-height)-camera.y) * Math.min(1,dt*5);
@@ -359,8 +366,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const cy=renderPixel(clamp(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)),0,mapHeight-height));
     const scrollX=camera.x-previousX, scrollY=camera.y-previousY;
     ctx.drawImage(ground,cx*sceneryScale,cy*sceneryScale,
-      width*sceneryScale,height*sceneryScale,0,0,width,height);
+      width*sceneryScale,height*sceneryScale,0,0,screenWidth,screenHeight);
     ctx.save();
+    ctx.scale(zoom,zoom);
     ctx.translate(-cx,-cy);
     drawExposedGround(cx,cy,width,height);
     if (!reducedEffects.matches && cx<1140 && cx+width>1090 && cy<154) drawWaterfallFlow(ctx,time);
@@ -395,8 +403,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
     ctx.restore();
 
-    drawSnowLayer(false,dt,time,scrollX,scrollY,hero.y-cy,recoil,kick);
+    drawSnowLayer(false,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil,kick);
     ctx.save();
+    ctx.scale(zoom,zoom);
     ctx.translate(-cx,-cy);
     drawDashGhosts();
     const activeLayers = [{ y:hero.y, draw:() => { drawAfterimages(); drawHero(); } }];
@@ -435,9 +444,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     drawPowder();
     ctx.restore();
 
-    drawSnowLayer(true,dt,time,scrollX,scrollY,hero.y-cy,recoil,kick);
+    drawSnowLayer(true,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil,kick);
     ctx.fillStyle = vignette;
-    ctx.fillRect(0,0,width,height);
+    ctx.fillRect(0,0,screenWidth,screenHeight);
   }
 
   return {drawScene};

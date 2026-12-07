@@ -1,3 +1,4 @@
+import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
 import {canWalk,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
@@ -204,14 +205,14 @@ export function createMap(ctx,atlases) {
       const courtTop=ideal+(court.top-139-ideal)*courtView;
       return clamp(Math.max(ideal,courtTop,hero.y-height*.84),0,mapHeight-height);
     };
-    const cameraZoom=()=>.92-.31*monumentFraming();
-    let zoom=cameraZoom();
+    const cameraZoom=()=>(.92-.31*monumentFraming())*mountZoomTarget(hero);
+    let zoom=Math.max(cameraZoom(),initial.width/mapWidth,initial.height/mapHeight);
     let width=initial.width/zoom,height=initial.height/zoom;
     let cx=cameraLeft(width),cy=cameraTop(height);
     return (dt,time)=>{
       const viewport=canvasViewport(ctx);
       const ease=-Math.expm1(-6*dt);
-      zoom+=(cameraZoom()-zoom)*ease;
+      zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,zoom+(cameraZoom()-zoom)*ease);
       const nextWidth=viewport.width/zoom,nextHeight=viewport.height/zoom;
       cx+=(width-nextWidth)/2;
       cy+=(height-nextHeight)/2;

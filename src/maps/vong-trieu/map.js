@@ -1,3 +1,4 @@
+import {createMountZoom} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
 import {banners,bell,buildings,district,landmarks,lampPosts,mapHeight,mapWidth,planters,riverAt,riverRocks,spawn,
@@ -162,7 +163,7 @@ export function createMap(ctx,atlases,player) {
   }
 
   function createRenderer({hero,feet},actor,effects) {
-    const zoom=.89;
+    const mountZoom=createMountZoom(hero);
     const frame=(width,height)=>{
       const dockLook=clamp(1-Math.abs(hero.y-655)/136,0,1);
       const gateLook=clamp((350-hero.y)/150,0,1);
@@ -172,10 +173,12 @@ export function createMap(ctx,atlases,player) {
       ];
     };
     const initial=canvasViewport(ctx);
-    let [cx,cy]=frame(initial.width/zoom,initial.height/zoom);
+    const initialZoom=Math.max(.89*mountZoom(0),initial.width/mapWidth,initial.height/mapHeight);
+    let [cx,cy]=frame(initial.width/initialZoom,initial.height/initialZoom);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
+      const zoom=Math.max(.89*mountZoom(dt),view.width/mapWidth,view.height/mapHeight);
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
       const [targetX,targetY]=frame(width,height);
       const ease=-Math.expm1(-6*dt);

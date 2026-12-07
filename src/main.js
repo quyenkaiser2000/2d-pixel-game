@@ -1,5 +1,5 @@
 import {isMounted} from './characters/mounts.js';
-import {preloadLamPhongCon} from './characters/lam-phong-con.js';
+import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, canPracticeAdvance, fieldCultivationPerSecond, practiceCultivation, qiAbsorptionRate, stoneMultiplier, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
@@ -24,7 +24,7 @@ import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment,
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
-import { isCharacterSkin, maleCosmeticSkin } from './characters/appearance.js';
+import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
@@ -434,9 +434,11 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
-    const mountedArt = skin === maleCosmeticSkin ? preloadLamPhongCon() : undefined;
+    const selectedPlayer = player;
+    const mountedArt = isMounted(liveHero.mounted) ? preloadConPair({...player,skin}) : undefined;
     const character = await accounts.setCharacterSkin(skin);
     await mountedArt;
+    if (player !== selectedPlayer) return false;
     player.skin = character.skin;
     refreshHeroHud();
     return true;
@@ -897,10 +899,28 @@ function resizeMap() {
 
 window.addEventListener('keydown', unlockCombatAudio, {once:true});
 window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
-function toggleMount(fromPanel = false) {
-  if (!game?.toggleMount || pendingMap || playBlocked || advancingCultivation || followingRequiredTrainingRoute() ||
-      trainingTarget() || (fromPanel ? !featureDialog.open || mountPanel.hidden : isDialogOpen())) return false;
-  if (!game.toggleMount()) return false;
+let mounting = false;
+
+function canToggleMount(fromPanel) {
+  return Boolean(game?.toggleMount) && !pendingMap && !playBlocked && !advancingCultivation &&
+    !followingRequiredTrainingRoute() && !trainingTarget() &&
+    (fromPanel ? featureDialog.open && !mountPanel.hidden : !isDialogOpen());
+}
+
+async function toggleMount(fromPanel = false) {
+  if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
+  const session = game, avatar = liveHero.player, skin = avatar.skin;
+  if (!isMounted(liveHero.mounted)) {
+    mounting = true;
+    try {
+      if (!await preloadConPair(avatar)) return false;
+    } finally {
+      mounting = false;
+    }
+    if (game !== session || liveHero?.player !== avatar || avatar.skin !== skin ||
+        !canToggleMount(fromPanel)) return false;
+  }
+  if (!session.toggleMount()) return false;
   if (fromPanel) featureDialog.close();
   return true;
 }
@@ -1564,8 +1584,7 @@ async function showMap(id, route) {
     const [module, atlases] = await Promise.all([
       loadModule().then(module => { markLoaded(); return module; }),
       loadAtlases(files, markLoaded),
-      covered,
-      player.skin === maleCosmeticSkin ? preloadLamPhongCon() : undefined
+      covered
     ]);
     if (token !== request) return;
     phase = 'Khởi tạo bản đồ';

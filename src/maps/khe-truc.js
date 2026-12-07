@@ -2,6 +2,7 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
+import { createMountZoom } from './mount-camera.js';
 
 export function createMap(ctx, atlases) {
   const mapWidth = 1280, mapHeight = 900;
@@ -788,9 +789,11 @@ export function createMap(ctx, atlases) {
   function createRenderer({hero, feet}, character, effects) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
     const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
-    let {width, height} = canvasViewport(ctx);
+    let {width:screenWidth,height:screenHeight} = canvasViewport(ctx);
+    let width=screenWidth, height=screenHeight;
+    const mountZoom=createMountZoom(hero);
     const snow = Array.from({length: 34}, () => ({
-      x: range(0,width), y: range(0,height), speed: range(9,26),
+      x: range(0,screenWidth), y: range(0,screenHeight), speed: range(9,26),
       opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)
     }));
 
@@ -800,7 +803,7 @@ export function createMap(ctx, atlases) {
     let vignette = createVignette();
 
     function createVignette() {
-      const shade = ctx.createRadialGradient(width*.51,height*.47,height*.45,width*.51,height*.47,width*.62);
+      const shade = ctx.createRadialGradient(screenWidth*.51,screenHeight*.47,screenHeight*.45,screenWidth*.51,screenHeight*.47,screenWidth*.62);
       shade.addColorStop(0,'#263f5900');
       shade.addColorStop(1,'#23384e1c');
       return shade;
@@ -808,16 +811,20 @@ export function createMap(ctx, atlases) {
 
     function drawScene(dt, time) {
       const viewport = canvasViewport(ctx);
-      if (viewport.width !== width || viewport.height !== height) {
-        camera.x += (width - viewport.width) / 2;
-        camera.y += (height - viewport.height) / 2;
+      if (viewport.width !== screenWidth || viewport.height !== screenHeight) {
         for (const flake of snow) {
-          flake.x *= viewport.width / width;
-          flake.y *= viewport.height / height;
+          flake.x *= viewport.width / screenWidth;
+          flake.y *= viewport.height / screenHeight;
         }
-        ({width, height} = viewport);
+        ({width:screenWidth,height:screenHeight} = viewport);
         vignette = createVignette();
       }
+      const zoom=Math.max(mountZoom(dt),screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
+      const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
+      camera.x+=(width-nextWidth)/2;
+      camera.y+=(height-nextHeight)/2;
+      width=nextWidth;
+      height=nextHeight;
       camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
       camera.y += (clamp(hero.y-height/2-76,layout.northView,mapHeight-height)-camera.y) * Math.min(1,dt*5);
       const kick=(!reducedEffects.matches && impact.age<impact.life)
@@ -826,8 +833,9 @@ export function createMap(ctx, atlases) {
       const cx=clamp(Math.round(camera.x+recoil.x*kick*Math.cos(impact.age*47)),0,mapWidth-width);
       const cy=clamp(Math.round(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58))),layout.northView,mapHeight-height);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(ground,cx,cy,width,height,0,0,width,height);
+      ctx.drawImage(ground,cx,cy,width,height,0,0,screenWidth,screenHeight);
       ctx.save();
+      ctx.scale(zoom,zoom);
       ctx.translate(-cx,-cy);
       drawExposedGround(cx,cy,width,height);
       for (const glint of waterLights) {
@@ -870,15 +878,15 @@ export function createMap(ctx, atlases) {
       if(!reducedEffects.matches) {
       const windKick=reducedEffects.matches?0:kick*10;
       for (const flake of snow) {
-        const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy))/109);
+        const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy)*zoom)/109);
         flake.x += recoil.x*windKick*near*dt;
         flake.y += recoil.y*windKick*near*dt;
-        if (flake.y < -4) flake.y += height+8;
-        if (flake.x < -4) flake.x += width+8;
+        if (flake.y < -4) flake.y += screenHeight+8;
+        if (flake.x < -4) flake.x += screenWidth+8;
         flake.x += (flake.speed + Math.sin(time*.95+flake.phase)*8 + Math.sin(time*.6)*7) * dt;
         flake.y += flake.speed * (.48 + flake.size*.095) * dt;
-        if (flake.x > width+4) flake.x -= width+8;
-        if (flake.y > height+4) flake.y -= height+8;
+        if (flake.x > screenWidth+4) flake.x -= screenWidth+8;
+        if (flake.y > screenHeight+4) flake.y -= screenHeight+8;
         ctx.globalAlpha = flake.opacity;
         if (flake.size > 2) {
           ctx.globalAlpha = flake.opacity*.32;
@@ -890,7 +898,7 @@ export function createMap(ctx, atlases) {
       ctx.globalAlpha = 1;
       }
       ctx.fillStyle = vignette;
-      ctx.fillRect(0,0,width,height);
+      ctx.fillRect(0,0,screenWidth,screenHeight);
     }
 
     return drawScene;

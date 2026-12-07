@@ -1,3 +1,4 @@
+import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {createTerrain} from './terrain.js';
@@ -52,7 +53,7 @@ export function createMap(ctx) {
 
   function createRenderer({hero},actor,effects) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
-    const zoomTarget=()=>.86-.06*dockView();
+    const zoomTarget=()=>(.86-.06*dockView())*mountZoomTarget(hero);
     const frame=(width,height)=>{
       const vista=dockView();
       return [

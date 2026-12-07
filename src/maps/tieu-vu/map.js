@@ -1,3 +1,4 @@
+import {createMountZoom} from '../mount-camera.js';
 import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
 import {canWalk, center, mapHeight, mapWidth, pool, spawn, waterAt} from './layout.js';
@@ -64,6 +65,7 @@ export function createMap(ctx) {
 
   function createRenderer({hero},actor,effects) {
     let camera;
+    const mountZoom=createMountZoom(hero);
     const followOutside = (distance, deadZone) => Math.sign(distance)*Math.max(0,Math.abs(distance)-deadZone);
 
     return (dt,time)=>{
@@ -71,7 +73,7 @@ export function createMap(ctx) {
       const compact=!portrait && ctx.canvas.clientHeight<480;
       const usableWidth=view.width*(portrait ? 1.46 : 1.23);
       const usableHeight=view.height*(compact ? .855 : .87);
-      const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2));
+      const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2))*mountZoom(dt);
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
       const anchorX=portrait ? .385 : .5;

@@ -1,3 +1,4 @@
+import {mountZoomTarget} from '../mount-camera.js';
 import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {plantBend} from '../../effects/plant-motion.js';
@@ -388,7 +389,8 @@ export function createMap(ctx,atlases) {
       const baseZoom=1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18);
       const hallRoof=hallBottom-hall.h;
       const hallZoom=viewport.height*(safeFeet-safeRoof)/Math.max(1,hero.y-hallRoof);
-      const zoom=baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall;
+      const zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,
+        (baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall)*mountZoomTarget(hero));
       const lead=32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46;
       const arrival=clamp((hero.x-2200)/140,0,1)*clamp((2520-hero.x)/181,0,1)*
         clamp((hero.y-526)/53,0,1)*clamp((747-hero.y)/85,0,1);
@@ -422,7 +424,7 @@ export function createMap(ctx,atlases) {
       const viewport=canvasViewport(ctx);
       const {zoom,eastLead,lookAhead}=framing(viewport);
       const ease=-Math.expm1(-dt*5);
-      camera.zoom+=(zoom-camera.zoom)*ease;
+      camera.zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,camera.zoom+(zoom-camera.zoom)*ease);
       const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
       const cxTarget=clamp(hero.x-width/2+eastLead,0,mapWidth-width);
       const cyTarget=clamp(hero.y-height/2-lookAhead,0,mapHeight-height);

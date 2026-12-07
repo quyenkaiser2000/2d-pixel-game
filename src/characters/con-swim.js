@@ -1,11 +1,11 @@
 import {directions} from './directions.js';
-import {maleCosmeticSkin} from './appearance.js';
 import {isMounted} from './mounts.js';
 import {drawConSaddle} from './con-saddle.js';
-import {lamPhongConImage} from './lam-phong-con.js';
-import {lamPhongAtlasOrigin, lamPhongBounds, lamPhongDensity} from './lam-phong-con-frames.js';
+import {conPairImage} from './con-pair-art.js';
+import {conPairAtlasOrigin, conPairBounds, conPairDensity} from './con-pair-frames.js';
+import {conSwimFrames, createConMotion} from './con-pair-motion.js';
 import {conRiderCell, crestBox, riderCell, riderDensity, riderDirections, riderHip, riderSkinRows, seatPose,
-  swimAtlasOrigin, swimBounds, swimDensity, swimFrames, swimSeats} from './con-seat-motion.js';
+  swimAtlasOrigin, swimBounds, swimDensity, swimSeats} from './con-seat-motion.js';
 
 export const conSeatHeight = 81;
 
@@ -22,7 +22,6 @@ const views = {
 };
 
 const artScale = .88;
-const turn = 2 * Math.PI;
 const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
@@ -30,7 +29,7 @@ export function mountNameplateHeight(hero) {
 }
 
 export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
-  let last, phase = 0, moving = 0;
+  const motion = createConMotion();
 
   function drawRider(direction, frame, player) {
     const skin = Object.hasOwn(riderSkinRows, player.skin) ? riderSkinRows[player.skin] :
@@ -44,39 +43,35 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     const {direction, stride, player} = hero;
     const {row,shadow,flip,forelock} = views[direction] ?? south;
     const axis = directions[direction] ?? directions[2];
-    const dt = last === undefined ? 0 : Math.min(.05, Math.max(0, now - last));
-    last = now;
-    moving += ((stride > 0 ? 1 : 0) - moving) * (1 - Math.exp(-11 * dt));
-    phase = (phase + dt * (.30 + .67 * moving)) % 1;
-    const frame = reduced ? 0 : Math.floor(phase * swimFrames);
-    const bob = Math.sin(phase * turn) * (reduced ? .5 : 1.8 + 1.1 * moving);
+    const frame = motion(now,stride>0,reduced);
     const [shadowX,shadowY] = shadow;
 
     ctx.save();
     ctx.fillStyle = '#182d4a32';
     ctx.beginPath();
-    ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, turn);
+    ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, Math.PI*2);
     ctx.fill();
-    ctx.translate(0, -Math.round(conSeatHeight + bob));
+    ctx.translate(0,-conSeatHeight);
     ctx.scale(flip ? -artScale : artScale, artScale);
     const {a,b} = ctx.getTransform();
     const screenScale = Math.hypot(a,b);
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
-    const paired = player.skin === maleCosmeticSkin && lamPhongConImage();
+    const paired = conPairImage(player);
     if (paired) {
-      const [left,top,width,height] = lamPhongBounds[row];
-      const [sourceX,sourceY] = lamPhongAtlasOrigin(row,frame);
-      ctx.imageSmoothingEnabled = screenScale < lamPhongDensity;
-      ctx.drawImage(paired,sourceX,sourceY,width*lamPhongDensity,height*lamPhongDensity,
+      const [left,top,width,height] = conPairBounds[row];
+      const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);
+      ctx.imageSmoothingEnabled = screenScale < conPairDensity;
+      ctx.drawImage(paired,sourceX,sourceY,width*conPairDensity,height*conPairDensity,
         left,top,width,height);
       ctx.restore();
       return;
     }
+    const fallback = frame < conSwimFrames ? frame : 0;
     const [seatX,seatY] = swimSeats[row];
     const [left,top,width,height] = swimBounds[row];
-    const [sourceX,sourceY] = swimAtlasOrigin(row,frame);
-    const seat = seatPose(row,frame);
+    const [sourceX,sourceY] = swimAtlasOrigin(row,fallback);
+    const seat = seatPose(row,fallback);
     ctx.imageSmoothingEnabled = screenScale < swimDensity;
     ctx.drawImage(conSwim,sourceX,sourceY,width*swimDensity,height*swimDensity,
       left-seatX,top-seatY,width,height);
@@ -86,15 +81,14 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row);
     ctx.scale(flip ? -1 : 1, 1);
-    ctx.rotate(reduced || row > 2 ? 0 : moving*.038*(flip ? -1 : 1));
     ctx.imageSmoothingEnabled = screenScale < riderDensity;
-    drawRider(direction,frame,player);
+    drawRider(direction,fallback,player);
     ctx.restore();
 
     // Only the blue center horn occludes the rider, using its painted silhouette.
     if (forelock) {
       const [x,y,w,h] = crestBox;
-      ctx.drawImage(conCrest,frame*w*swimDensity,0,w*swimDensity,h*swimDensity,x-seatX,y-seatY,w,h);
+      ctx.drawImage(conCrest,fallback*w*swimDensity,0,w*swimDensity,h*swimDensity,x-seatX,y-seatY,w,h);
     }
     ctx.restore();
   };

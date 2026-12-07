@@ -40,3 +40,28 @@ export function writeSample(image, w, h, x, y, target, index) {
   target[index+2] = Math.round(b/alpha);
   target[index+3] = Math.round(alpha);
 }
+
+export function restoreDetail(data, width, height) {
+  const original = data.slice();
+  const luminance = Buffer.alloc(width*height);
+  for (let i = 0; i < luminance.length; i++) {
+    const p = i*4;
+    luminance[i] = (54*original[p] + 183*original[p+1] + 19*original[p+2]) >> 8;
+  }
+  // Strengthen the painted gold lines and scales using neighbors on the same
+  // opaque surface. Transparent edges do not add a dark fringe to the fins.
+  for (let y=2;y<height-2;y++) for(let x=2;x<width-2;x++) {
+    const i = y*width+x, p = i*4;
+    if (original[p+3] < 56) continue;
+    let sum = 0, weight = 0;
+    for (const n of [i-2,i+2,i-2*width,i+2*width]) {
+      const alpha = original[n*4+3];
+      sum += luminance[n]*alpha;
+      weight += alpha;
+    }
+    const detail = weight ? (luminance[i] - sum/weight)*.8 : 0;
+    const tone = (luminance[i]-155)*.16;
+    const gain = clamp(detail + tone,-29,28);
+    for (let j=0;j<3;j++) data[p+j] = clamp(Math.round(original[p+j]+gain),0,255);
+  }
+}

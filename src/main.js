@@ -1,4 +1,5 @@
 import {isMounted} from './characters/mounts.js';
+import {preloadLamPhongCon} from './characters/lam-phong-con.js';
 import { advanceFromPractice, canPracticeAdvance, fieldCultivationPerSecond, practiceCultivation, qiAbsorptionRate, stoneMultiplier, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
@@ -23,7 +24,7 @@ import { addCraftMaterials, buyBagSlots, craftEquipment as craftPlayerEquipment,
 import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipment-enhancement.js';
 import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
-import { isCharacterSkin } from './characters/appearance.js';
+import { isCharacterSkin, maleCosmeticSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
@@ -433,7 +434,9 @@ const showFeature = bindFeatureDialog(featureDialog, {
   },
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
+    const mountedArt = skin === maleCosmeticSkin ? preloadLamPhongCon() : undefined;
     const character = await accounts.setCharacterSkin(skin);
+    await mountedArt;
     player.skin = character.skin;
     refreshHeroHud();
     return true;
@@ -1561,7 +1564,8 @@ async function showMap(id, route) {
     const [module, atlases] = await Promise.all([
       loadModule().then(module => { markLoaded(); return module; }),
       loadAtlases(files, markLoaded),
-      covered
+      covered,
+      player.skin === maleCosmeticSkin ? preloadLamPhongCon() : undefined
     ]);
     if (token !== request) return;
     phase = 'Khởi tạo bản đồ';

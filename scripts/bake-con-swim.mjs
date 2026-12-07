@@ -1,7 +1,7 @@
 import {fileURLToPath} from 'node:url';
-import {swimWidth as width, swimHeight as height, swimFrames as frames, swimSeats,
-  crestBox, seatPose, swimAngle} from '../src/characters/con-seat-motion.js';
-import {imageMagick, cleanAlpha, packWebp, smoothEdge, writeSample} from './sprite-pixels.mjs';
+import {swimFrames as frames, swimSeats, swimDensity as density, swimAtlasSize, swimBounds,
+  swimAtlasOrigin, crestBox, seatPose, swimAngle} from '../src/characters/con-seat-motion.js';
+import {imageMagick, cleanAlpha, packWebp, restoreDetail, smoothEdge, writeSample} from './sprite-pixels.mjs';
 
 // Pack the five hand-drawn angles into a loop of texture poses.
 // Each control sets the center, radius, horizontal/vertical amplitude, and phase delay.
@@ -67,29 +67,29 @@ if (sources.length !== 2) throw new Error('Usage: node scripts/bake-con-swim.mjs
 
 const asset = name => fileURLToPath(new URL(`../assets/mounts/${name}`, import.meta.url));
 const [crestX, crestY, crestWidth, crestHeight] = crestBox;
-const crest = Buffer.alloc(crestWidth * crestHeight * frames * 4);
+const crest = Buffer.alloc(crestWidth * crestHeight * density**2 * frames * 4);
+const [atlasWidth,atlasHeight] = swimAtlasSize;
 
 function texture(view) {
   const [w, h] = view.size;
   const [x,y] = view.crop ?? [0,0];
-  const tw = Math.round(w * view.scale), th = Math.round(h * view.scale);
+  const tw = Math.round(w * view.scale * density), th = Math.round(h * view.scale * density);
   const data = imageMagick([sources[view.source], '-crop', `${w}x${h}+${x}+${y}`, '+repage',
-    '-filter', 'Mitchell', '-resize', `${tw}x${th}!`, '-depth', '8', 'rgba:-']);
+    '-filter', 'Lanczos2Sharp', '-resize', `${tw}x${th}!`, '-depth', '8', 'rgba:-']);
   cleanAlpha(data,24);
   const origin = view.seat.map((v,i) => v - view.anchor[i] * view.scale);
   return {data, tw, th, origin};
 }
 
-function writeCrest(atlas, index, x, y, frame, rawX, rawY) {
-  if (x < crestX || x >= crestX+crestWidth || y < crestY || y >= crestY+crestHeight) return;
+function writeCrest(sprite, index, x, y, frame, rawX, rawY) {
   // Extract the center blue horn from its painted contour. The pale head stays behind the rider.
-  const red = atlas[index], green = atlas[index+1], blue = atlas[index+2];
+  const red = sprite[index], green = sprite[index+1], blue = sprite[index+2];
   const color = smoothEdge((blue-red-30)/58) * smoothEdge((blue-green-17)/28);
   const band = smoothEdge((32-Math.abs(rawX-324))/14) *
     smoothEdge((rawY-192)/18) * smoothEdge((335-rawY)/18);
-  const alpha = Math.round(atlas[index+3]*color*band);
+  const alpha = Math.round(sprite[index+3]*color*band);
   if (alpha < 5) return;
-  const dest = ((y-crestY)*crestWidth*frames + frame*crestWidth + x-crestX)*4;
+  const dest = (y*crestWidth*frames*density + frame*crestWidth*density + x)*4;
   crest[dest] = red;
   crest[dest+1] = green;
   crest[dest+2] = blue;
@@ -125,22 +125,38 @@ function pose(view, {data, tw, th, origin}, target, row, frame) {
       dy*scale + brace*(motion.y + sin*sx + (cos-1)*sy)
     ];
   }
-  for (let y = 0; y < height; y++) for(let x = 0; x < width; x++) {
+  function sourcePoint(x,y) {
     const [dx,dy] = flow(x,y);
     const [dx2,dy2] = flow(x-dx,y-dy);
-    const u = x-dx2-ox, v = y-dy2-oy;
-    const index = ((row*height+y)*width*frames+frame*width+x)*4;
-    writeSample(data,tw,th,u,v,target,index);
-    if (row === 3) writeCrest(target,index,x,y,frame,u/view.scale,v/view.scale);
+    return [x-dx2-ox, y-dy2-oy];
+  }
+
+  const [left,top,width,height] = swimBounds[row];
+  const pixelWidth = width*density, pixelHeight = height*density;
+  const sprite = Buffer.alloc(pixelWidth*pixelHeight*4);
+  for (let y=0;y<pixelHeight;y++) for(let x=0;x<pixelWidth;x++) {
+    const [u,v] = sourcePoint(left+x/density,top+y/density);
+    writeSample(data,tw,th,u*density,v*density,sprite,(y*pixelWidth+x)*4);
+  }
+  restoreDetail(sprite,pixelWidth,pixelHeight);
+  const [atlasX,atlasY] = swimAtlasOrigin(row,frame);
+  for (let y=0;y<pixelHeight;y++) {
+    sprite.copy(target,((atlasY+y)*atlasWidth+atlasX)*4,y*pixelWidth*4,(y+1)*pixelWidth*4);
+  }
+  if (row !== 3) return;
+  for (let y=0;y<crestHeight*density;y++) for(let x=0;x<crestWidth*density;x++) {
+    const [u,v] = sourcePoint(crestX+x/density,crestY+y/density);
+    const i = (((crestY-top)*density+y)*pixelWidth+(crestX-left)*density+x)*4;
+    writeCrest(sprite,i,x,y,frame,u/view.scale,v/view.scale);
   }
 }
-const atlas = Buffer.alloc(width * height * views.length * frames * 4);
+const atlas = Buffer.alloc(atlasWidth*atlasHeight*4);
 for (const [row,view] of views.entries()) {
   const sprite = texture(view);
   for (let frame = 0; frame < frames; frame++) {
     pose(view,sprite,atlas,row,frame);
   }
 }
-packWebp(asset('con-swim.webp'),width*frames,height*views.length,atlas);
-packWebp(asset('con-crest.webp'),crestWidth*frames,crestHeight,crest);
+packWebp(asset('con-swim.webp'),atlasWidth,atlasHeight,atlas);
+packWebp(asset('con-crest.webp'),crestWidth*frames*density,crestHeight*density,crest);
 imageMagick([sources[0], '-resize', '560x', '-define', 'webp:lossless=true', '-quality', '85', asset('con-portrait.webp')]);

@@ -1,3 +1,4 @@
+import {bindMountPanel} from './mount-panel.js';
 import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { bindEquipmentPanel } from './equipment-panel.js';
 import { bindEnhancementPanel } from './enhancement-panel.js';
@@ -35,6 +36,7 @@ export function bindFeatureDialog(dialog, actions) {
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showAchievements = bindAchievementPanel(dialog.querySelector('[data-hud-panel="achievements"]'), actions);
+  const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions.toggleMount);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 
@@ -104,6 +106,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'appearance') showAppearance(hero);
     if (page === 'achievements') void showAchievements(hero);
     if (page === 'quests') showChapterJournal(player);
+    if (page === 'mounts') showMounts(hero);
     if (page === 'spirit-roots') {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root'});

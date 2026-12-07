@@ -1,7 +1,9 @@
+import {mountFiles} from './mounts.js';
 import {bodyAtlas} from './body-poses.js';
 import { swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
+  ...mountFiles,
   body:bodyAtlas,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,

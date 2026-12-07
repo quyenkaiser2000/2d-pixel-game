@@ -1,3 +1,4 @@
+import {isMounted} from '../src/characters/mounts.js';
 import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
@@ -77,6 +78,7 @@ function clean(input, previous) {
   state.j = Array.isArray(input.j) && finite(input.j[0], 0, 28) && finite(input.j[1], 0, 1)
     ? [input.j[0], input.j[1], input.j[2] === true && Boolean(state.da)] : undefined;
   state.jl = !state.j && finite(input.jl, 0, .12) ? input.jl : undefined;
+  state.mt = isMounted(input.mt) && !state.f && !state.da && !state.j && !input.sl ? input.mt : undefined;
   state.w = typeof input.w === 'string' && input.w.length <= 64 ? input.w : null;
   return state;
 }
@@ -1101,7 +1103,7 @@ export function attachPresence(server, identify, persistence) {
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(player.map)) byMap.set(player.map, []);
-      const {f, da, j, jl, ...state} = player.state;
+      const {f, da, j, jl, mt, ...state} = player.state;
       const age = now - (player.arenaSequence ? player.trail.at(-1)?.at ?? player.stateAt : player.stateAt);
       const fightAge = f ? f[2] + age / 1000 : 0;
       const dashAge = da ? da[1] + age / 1000 : 0;
@@ -1117,6 +1119,8 @@ export function attachPresence(server, identify, persistence) {
         f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],fightAge] : 0,
         da:da && dashAge < dashDodgeSeconds ? [da[0],dashAge] : 0,
         meditating:player.health.meditator?.player === player,
+        mt:player.health.deadUntil <= now && player.stunUntil <= now &&
+          player.health.meditator?.player !== player ? mt : undefined,
         gd:guardRemaining > 0 ? 1 : undefined, gr:guardRemaining > 0 ? guardRemaining : undefined,
         sn:player.stunUntil > now ? 1 : undefined,
         sl:lungeAge < swordLungeDurationMs && player.stunUntil <= now && !player.health.deadUntil

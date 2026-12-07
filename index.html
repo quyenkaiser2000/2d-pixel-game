@@ -491,11 +491,22 @@
       <div class="appearance-layout">
         <section class="appearance-library" aria-labelledby="mount-list-title">
           <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi đã có</h3>
-          <p class="mount-empty">Chưa có thú cưỡi.</p>
+          <div class="mount-entry">
+            <strong data-mount-name></strong>
+            <span data-mount-riding hidden>Đang cưỡi</span>
+            <p>Thú cưỡi biết bay, tăng <b data-mount-speed></b> tốc độ di chuyển.</p>
+          </div>
         </section>
         <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
           <h3 id="mount-preview-name" class="appearance-list-title">Xem trước</h3>
-          <div class="appearance-stage mount-stage" aria-hidden="true"></div>
+          <div class="appearance-stage mount-stage">
+            <img data-mount-image width="560" height="280" alt="" decoding="async">
+          </div>
+          <div class="appearance-summary">
+            <span class="mount-hotkey">Phím <kbd>R</kbd> để cưỡi hoặc xuống</span>
+            <button class="appearance-equip" type="button" data-mount-toggle>Cưỡi</button>
+            <p class="appearance-status" data-mount-status role="status"></p>
+          </div>
         </section>
       </div>
     </section>

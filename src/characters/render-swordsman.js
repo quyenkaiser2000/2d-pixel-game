@@ -1,3 +1,5 @@
+import {createConRenderer} from './con-swim.js';
+import {isMounted} from './mounts.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
 import {walkCycleFrame} from './swordsman-walk-art.js';
 import {maleCosmeticSkin} from './appearance.js';
@@ -41,6 +43,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
   const shadow=drawShadow ?? drawCourtShadow;
+  const drawMount = atlases.conSwim && atlases.conRiders && atlases.conCrest
+    ? createConRenderer(ctx, atlases) : null;
 
   function equippedSwordVisual() {
     return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
@@ -212,6 +216,13 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
+    if (drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
+      ctx.globalAlpha *= opacity();
+      drawMount(hero, now, reducedEffects.matches);
+      ctx.restore();
+      if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
+      return;
+    }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const height=bodyPose?.lift ?? hero.jumpHeight ?? 0;
     if (height>0) {

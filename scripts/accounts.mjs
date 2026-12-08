@@ -72,6 +72,13 @@ function sessionCookie(req, token = '') {
   ].join('; ');
 }
 
+// Sau proxy (Railway) địa chỉ kết nối luôn là của proxy: lấy IP thật ở cuối chuỗi X-Forwarded-For (do proxy thêm vào).
+function clientAddress(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  const last = typeof forwarded === 'string' ? forwarded.split(',').at(-1).trim() : '';
+  return /^[0-9a-fA-F:.]{3,45}$/.test(last) ? last : req.socket.remoteAddress;
+}
+
 function sessionHash(req) {
   const token = req.headers.cookie?.split(';').map(value => value.trim())
     .find(value => value.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
@@ -90,7 +97,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     for (const [address, attempt] of attempts) {
       if (attempt.until <= now) attempts.delete(address);
     }
-    const address = req.socket.remoteAddress;
+    const address = clientAddress(req);
     const previous = attempts.get(address);
     if (activePasswordChecks >= 4 || previous?.count >= 20) {
       throw new RequestError(429, 'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.');
@@ -164,7 +171,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {action, count, recipe, element}=await readJson(req);
         if (!tab || !playActions.has(action)) throw new RequestError(400,'Yêu cầu điều khiển không hợp lệ.');
         if (action==='boost' && count!==undefined && (!Number.isSafeInteger(count) || count<1)) throw new RequestError(400,'Số Linh thạch không hợp lệ.');
-        const result=await store.play(digest,tab,action,undefined,{count,recipe,element});
+        const live=accountApi.livePosition?.({hash:digest});
+        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live});
         playError(result.status);
         const {previous,view,revision,account}=result;
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {
@@ -252,7 +260,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
           recordInitiationLesson(player, 'lesson-craft', result.item.id);
         if (!result) { send(res, 200, {result:null, revision:saved.revision}); return; }
         const progress = snapshotPlayer(player, location);
-        const {revision, status} = await store.save(digest, saved.revision, progress, tab);
+        const {revision, status} = await store.save(digest, saved.revision, progress, tab, {trusted:true});
         playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency,
@@ -275,8 +283,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (!Number.isSafeInteger(body.revision) || !body.progress || typeof body.progress !== 'object' ||
             Array.isArray(body.progress)) throw new RequestError(400, 'Bản lưu không hợp lệ.');
         // Máy chủ đã đưa người này về Tông Môn mà trình duyệt chưa kịp chuyển: không để bản lưu cũ ghi đè vị trí.
+        // Vị trí lấy từ máy chủ (lệnh hồi sinh, hoặc vị trí thấy qua kết nối trực tiếp); không có thì giữ vị trí đã lưu.
         const respawn = accountApi.pendingRespawn?.(account.id);
-        const progress = respawn && body.progress.location ? {...body.progress, location:{...respawn}} : body.progress;
+        const live = accountApi.livePosition?.({accountId:account.id});
+        const progress = {...body.progress, location:respawn ? {...respawn} : live ?? null};
         const {revision, status} = await store.save(digest, body.revision, progress, tab);
         playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');

@@ -23,7 +23,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   if (!claim && !current && !releasing && action!=='revoke') return {status:423};
   if (action==='revoke' && state?.hash!==hash) return {status:200};
 
-  const {player,location}=restorePlayer(saved.progress);
+  const {player,location:savedLocation}=restorePlayer(saved.progress);
+  // Ưu tiên vị trí máy chủ đang thấy qua kết nối trực tiếp; bản lưu chỉ là dự phòng.
+  const live = details.live;
+  const location = live && typeof live.map === 'string' && Number.isFinite(live.x) && Number.isFinite(live.y)
+    ? {map:live.map, x:live.x, y:live.y} : savedLocation;
   const original=player.cultivation.progress;
   const {initiation}=player.cultivation;
   const starting=action==='start';

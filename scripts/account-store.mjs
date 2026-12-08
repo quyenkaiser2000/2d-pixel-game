@@ -1,5 +1,6 @@
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
+import {guardProgress} from './progress-guard.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -458,7 +459,7 @@ export async function openAccountStore(file, legacyFile) {
           return result?.receipt;
         });
       },
-      save(hash, expectedRevision, progress, tab) {
+      save(hash, expectedRevision, progress, tab, {trusted = false} = {}) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
@@ -467,7 +468,10 @@ export async function openAccountStore(file, legacyFile) {
           if (revision !== expectedRevision) return {status:409};
           const saved = readAccount(account).progress;
           const updated = preserveWolfReward(saved,progress);
-          writeProgress(account.id, revision + 1, tab ? protectCultivation(saved,updated) : updated);
+          // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
+        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
+        if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
+        writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
           return {status:200, revision:revision + 1};
         });
       },

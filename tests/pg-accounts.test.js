@@ -47,6 +47,9 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
     body:body && JSON.stringify(body)
   });
 
+  // Bản lưu từ trình duyệt bị cắt phần không hợp lệ: muốn có sẵn tài sản thì ghi thẳng vào kho như máy chủ tự tính.
+  const seed = (cookie, revision, progress) => store.save(
+    createHash('sha256').update(cookie.split('=')[1]).digest('hex'), revision, progress, undefined, {trusted:true});
   const oldToken = 'luyen_kiem_session=' + oldSessionToken;
   const oldAccount = (await (await call('account', {token:oldToken})).json()).account;
   assert.equal(oldAccount.character, null);
@@ -108,7 +111,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
       'chuong-1':{...chapter, flags:[...chapter.flags, 'unknown-flag'], work:[...chapter.work, 'gate-errand/1/2']}},
     location:{map:'tong-mon', x:1700, y:2001}
   };
-  assert.equal((await call('progress', {method:'PUT', token, body:{revision:0, progress}})).status, 200);
+  assert.equal((await seed(token, 0, progress)).status, 200);
   assert.equal((await call('progress', {method:'PUT', token, body:{revision:0, progress}})).status, 409);
 
   const login = await call('login', {method:'POST', body:credentials});
@@ -137,7 +140,9 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const storeRoots = async (revision, update) => (await call('progress', {
     method:'PUT', token:loginToken, body:{revision, progress:{...progress, ...update}}
   })).status;
-  assert.equal(await storeRoots(1, {spiritRoots:{awakened:true, rootIds:['hoa', 'kim', 'hoa', 'unknown']}}), 200);
+  // Linh căn chỉ do máy chủ cấp: nạp thẳng vào kho, còn trình duyệt tự gửi thì không đổi được.
+  assert.equal((await seed(loginToken, 1, {...progress, spiritRoots:{awakened:true, rootIds:['hoa', 'kim', 'hoa', 'unknown']},
+    skills:{learned:['liet-hoa-chuong'], slots:[null, 'liet-hoa-chuong']}})).status, 200);
   const skills = {learned:['liet-hoa-chuong','han-thuy-an'],slots:[null, 'liet-hoa-chuong', 'han-thuy-an']};
   assert.equal(await storeRoots(2, {skills, spiritRoots:{awakened:true, rootIds:['thuy']}}), 200);
   const afterMismatch = await (await call('account', {token:loginToken})).json();
@@ -175,8 +180,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await call('login', {method:'POST', body:{...credentials, password:'wrong-password'}})).status, 401);
 
   const forgeInputs = {...resumedAccount.progress, equipment:{materials:{fang:2}}};
-  assert.equal((await call('progress', {method:'PUT', token:loginToken,
-    body:{revision:4, progress:forgeInputs}})).status, 200);
+  assert.equal((await seed(loginToken, 4, forgeInputs)).status, 200);
   const rolls = [0, .99];
   t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
   const forged = await call('forge', {method:'POST', token:loginToken,
@@ -199,8 +203,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
       'chuong-1':{flags:[...initiationLessons.map(({event})=>event), 'lesson-smith-supplies']}
     }
   };
-  assert.equal((await call('progress', {method:'PUT', token:loginToken,
-    body:{revision:afterSale.revision, progress:forgedProgress}})).status, 200);
+  assert.equal((await seed(loginToken, afterSale.revision, forgedProgress)).status, 200);
   const order = {recipeId:trainingForgeRecipe, mode:'forge', useBooster:true, count:2};
   const trainForge = async revision => {
     const response = await call('forge', {method:'POST', token:loginToken, body:{...order, revision}});
@@ -238,8 +241,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
       initiation:{...afterForge.progress.journeys['tu-luyen'],rootFragments:3}}};
   await api.saveHealth(accountId,{...health,lastCombatAt:0});
   const positionedRevision=afterForge.revision+1;
-  assert.equal((await call('progress',{method:'PUT',token:loginToken,
-    body:{revision:afterForge.revision,progress:positioned}})).status,200);
+  assert.equal((await seed(loginToken,afterForge.revision,positioned)).status,200);
   const bound = tab => ({'X-Game-Session':afterForge.session,'X-Game-Tab':tab.repeat(36)});
   const play=(action,tab)=>call('play',{method:'POST',token:loginToken,body:{action},headers:bound(tab)});
   const claims=(await Promise.all([play('claim','a'),play('claim','b')])).map(response=>response.status);

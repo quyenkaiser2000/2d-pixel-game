@@ -10,11 +10,28 @@ import {openAccountStore} from '../scripts/account-store.mjs';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {hashPassword, seedLegacyAccounts} from './helpers/seed.js';
 
 test('Progress survives restarting the account service and belongs to the logged-in account', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-'));
   const file = join(folder, 'game.sqlite');
-  let api = await createAccountApi(file);
+  const credentials = {username:'thanh_van', password:'test-password-123'};
+  const spiritRoots = {awakened:true, rootIds:['kim']};
+  const chapter = {flags:['drill'], work:['gate-errand/1', 'accepted/sword-drill/1']};
+  const progress = {
+    cultivation:{progress:.4, breakthroughPills:2, initiation:{learned:true, practiced:true, element:'kim', stoneTime:6}},
+    currency:{linhThach:25},
+    equipment:{materials:{frost:3}},
+    spiritRoots,
+    skills:{learned:['kim-phong-tram'],slots:[null, 'kim-phong-tram']},
+    journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0, 0, 9]},
+      'chuong-1':{...chapter, flags:[...chapter.flags, 'drill', 'unknown-flag'], work:[...chapter.work, 'unknown-work', 'gate-errand/1']}},
+    location:{map:'tong-mon',x:1700,y:2001},
+    hp:100
+  };
+  // Tài sản có sẵn được nạp thẳng vào kho, giống lúc di chuyển dữ liệu cũ; trình duyệt không tự gửi lên được.
+  const seeded = await seedLegacyAccounts(folder, [{username:credentials.username, password:credentials.password, progress, revision:1}]);
+  let api = await createAccountApi(file, seeded.file);
   const server = createServer((req, res) => api(req, res, req.url));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
@@ -29,32 +46,16 @@ test('Progress survives restarting the account service and belongs to the logged
     headers:{...(token && {Cookie:token}), ...(body && {'Content-Type':'application/json'})},
     body:body && JSON.stringify(body)
   });
-  const credentials = {username:'thanh_van', password:'test-password-123'};
-  const registered = await call('register', {method:'POST', body:credentials});
-  assert.equal(registered.status, 201);
-  const token = registered.headers.get('set-cookie').split(';')[0];
+  const token = seeded.cookies[credentials.username];
   const {accountId} = await api.identify({headers:{cookie:token}});
   assert.equal(await api.readHealth(accountId), null);
   const health = {hp:43.75, deadUntil:0, hurtAt:Date.now(), lastCombatAt:Date.now()};
   await api.saveHealth(accountId, health);
-  const spiritRoots = {awakened:true, rootIds:['kim']};
-  const chapter = {flags:['drill'], work:['gate-errand/1', 'accepted/sword-drill/1']};
-  const progress = {
-    cultivation:{progress:.4, breakthroughPills:2, initiation:{learned:true, practiced:true, element:'kim', stoneTime:6}},
-    currency:{linhThach:25},
-    equipment:{materials:{frost:3}},
-    spiritRoots,
-    skills:{learned:['kim-phong-tram'],slots:[null, 'kim-phong-tram']},
-    journeys:{'tong-mon':{elder:true, herbs:['thanh-diep'], trainingHits:[0, 0, 9]},
-      'chuong-1':{...chapter, flags:[...chapter.flags, 'drill', 'unknown-flag'], work:[...chapter.work, 'unknown-work', 'gate-errand/1']}},
-    location:{map:'tong-mon',x:1700,y:2001},
-    hp:100
-  };
-  const body = {revision:0, progress};
+  const body = {revision:1, progress};
   assert.equal((await call('progress', {method:'PUT', body})).status, 401);
   const saves = await Promise.all([1,2].map(() => call('progress', {method:'PUT', token, body})));
   assert.deepEqual(saves.map(response => response.status).sort(), [200,409]);
-  const changedRoots = {revision:1, progress:{...progress, spiritRoots:{awakened:true, rootIds:['hoa']},
+  const changedRoots = {revision:2, progress:{...progress, spiritRoots:{awakened:true, rootIds:['hoa']},
     skills:{learned:['kim-phong-tram','liet-hoa-chuong'],slots:[null, 'kim-phong-tram', 'liet-hoa-chuong']}}};
   assert.equal((await call('progress', {method:'PUT', token, body:changedRoots})).status, 200);
 
@@ -63,7 +64,7 @@ test('Progress survives restarting the account service and belongs to the logged
   const login = await call('login', {method:'POST', body:credentials});
   assert.equal(login.status, 200);
   const {account} = await login.json();
-  assert.equal(account.revision, 2);
+  assert.equal(account.revision, 3);
   assert.deepEqual(account.character, {name:'Thanh Vân', appearance:'male', skin:'default', legacy:true});
   assert.equal(account.progress.hp, undefined);
   const newToken = login.headers.get('set-cookie').split(';')[0];
@@ -115,14 +116,17 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal((await call('character', {...setup, body:{name:'Another Name', appearance:'male'}})).status, 409);
   assert.equal((await call('character/skin', {method:'PUT', token:otherToken, body:{skin:'unknown'}})).status, 400);
   assert.equal((await call('character/skin', {method:'PUT', token:otherToken, body:{skin:'nguyet-hoa'}})).status, 200);
-  assert.equal((await call('progress', {method:'PUT', token:otherToken, body})).status, 200);
+  // Nhân vật mới tự gửi bản lưu: Linh thạch chỉ còn phần thưởng việc đã hoàn thành, nguyên liệu tự thêm bị bỏ.
+  assert.equal((await call('progress', {method:'PUT', token:otherToken, body:{...body, revision:0}})).status, 200);
 
   api.close();
   api = await createAccountApi(file);
   const otherLogin = await call('login', {method:'POST', body:otherCredentials});
   const otherAccount = (await otherLogin.json()).account;
   assert.equal(otherAccount.revision, 1);
-  assert.equal(otherAccount.progress.currency.linhThach, 25);
+  // Nhân vật mới chưa nhận việc nào: khai việc đã xong cũng không được Linh thạch.
+  assert.equal(otherAccount.progress.currency.linhThach, 0);
+  assert.equal(otherAccount.progress.equipment.materials.frost ?? 0, 0);
   assert.deepEqual(otherAccount.character, {name:'Nhiệm Nguyệt', appearance:'female', skin:'nguyet-hoa'});
   const identity = await api.identify({headers:{cookie:otherLogin.headers.get('set-cookie').split(';')[0]}});
   assert.equal(identity.username, otherCredentials.username);
@@ -202,7 +206,7 @@ test('SQLite imports a legacy account only once and preserves the original file'
   assert.equal(account.revision, 7);
   assert.equal(account.progress.equipment.materials.frost, 8);
   assert.equal((await fetch(base + 'progress', {
-    method:'PUT', headers, body:JSON.stringify({revision:7, progress:{currency:{linhThach:300}}})
+    method:'PUT', headers, body:JSON.stringify({revision:7, progress:{currency:{linhThach:240}}})
   })).status, 200);
 
   api.close();
@@ -213,10 +217,10 @@ test('SQLite imports a legacy account only once and preserves the original file'
   assert.equal(login.status, 200);
   const updated = (await login.json()).account;
   assert.equal(updated.revision, 8);
-  assert.equal(updated.progress.currency.linhThach, 300);
+  assert.equal(updated.progress.currency.linhThach, 240);
   const db = new DatabaseSync(file, {readOnly:true});
   try {
-    assert.equal(db.prepare('SELECT spirit_stones FROM characters').get().spirit_stones, 300);
+    assert.equal(db.prepare('SELECT spirit_stones FROM characters').get().spirit_stones, 240);
     assert.equal(db.prepare('SELECT count(*) AS total FROM accounts').get().total, 1);
   } finally {
     db.close();

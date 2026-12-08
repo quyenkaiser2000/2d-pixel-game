@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import WebSocket from 'ws';
 import {createAccountApi} from '../scripts/accounts.mjs';
+import {seedLegacyAccounts} from './helpers/seed.js';
 import {attachPresence} from '../scripts/presence.mjs';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
@@ -158,7 +159,7 @@ test('Lướt tại Liên Vụ Đàm dừng trước mép bản đồ và chân 
 
 test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không tính lặp một đòn', async t => {
   const server = createServer();
-  const presence = attachPresence(server, async () => undefined);
+  const presence = attachPresence(server, async () => undefined, undefined, {movementLimit:false});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { presence.close(); server.close(); });
   const clients = await Promise.all(Array.from({length:3}, () => open(server.address().port)));
@@ -239,7 +240,8 @@ test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không 
 
 test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và không lặp lại khi gửi lại', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-forge-'));
-  const api = await createAccountApi(join(folder, 'game.sqlite'), undefined, {databaseUrl:null});
+  const seeded = await seedLegacyAccounts(folder, [{username:'kiem_thu', progress:{equipment:{materials:{fang:4}}}}]);
+  const api = await createAccountApi(join(folder, 'game.sqlite'), seeded.file, {databaseUrl:null});
   const server = createServer((req, res) => api(req, res, req.url));
   const presence = attachPresence(server, api.identify);
   api.onUpperGradeCrafted = presence.announceForge;
@@ -255,16 +257,11 @@ test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và khô
   first.send({t:'map', m:'tong-mon'});
   second.send({t:'map', m:'rung-tuyet'});
   await Promise.all([first.next(event => event.m === 'tong-mon'), second.next(event => event.m === 'rung-tuyet')]);
-  let cookie;
+  const cookie = seeded.cookies.kiem_thu;
   const call = (path, method, body) => fetch(`http://127.0.0.1:${port}/api/${path}`, {
     method, headers:{'Content-Type':'application/json', ...(cookie && {Cookie:cookie})},
     body:body && JSON.stringify(body)
   });
-  const registered = await call('register', 'POST', {username:'kiem_thu', password:'test-password-123'});
-  assert.equal(registered.status, 201);
-  cookie = registered.headers.get('set-cookie').split(';')[0];
-  const saved = await call('progress', 'PUT', {revision:0, progress:{equipment:{materials:{fang:4}}}});
-  assert.equal(saved.status, 200);
 
   const rolls = [0, .99];
   t.mock.method(Math, 'random', () => rolls.shift() ?? 0);
@@ -286,7 +283,7 @@ test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và khô
 
 test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   const server = createServer();
-  const presence = attachPresence(server, async () => undefined);
+  const presence = attachPresence(server, async () => undefined, undefined, {movementLimit:false});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { presence.close(); server.close(); });
   const {port} = server.address();
@@ -663,4 +660,21 @@ test('Hồi sinh ghi vị trí Tông Môn xuống kho và chặn bản lưu cũ 
   victim.send({t:'s', m:'tong-mon', x:1700, y:1095, d:1, st:0});
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(presence.pendingRespawn(7), undefined);
+});
+
+test('Máy chủ không cho dịch chuyển tức thời ngoài trường đấu', async t => {
+  const server = createServer();
+  const presence = attachPresence(server, async () => undefined);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { presence.close(); server.close(); });
+  const [runner, watcher] = await Promise.all([open(server.address().port), open(server.address().port)]);
+  t.after(() => { runner.ws.close(); watcher.ws.close(); });
+  for (const client of [runner, watcher]) client.send({t:'map', m:'sa-mac'});
+  runner.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0});
+  watcher.send({t:'s', m:'sa-mac', x:300, y:300, d:1, st:0});
+  await watcher.next(m => m.t === 'w' && m.p.some(p => p.x === 500));
+  runner.send({t:'s', m:'sa-mac', x:1900, y:500, d:1, st:0});
+  const seen = await watcher.next(m => m.t === 'w' && m.p.some(p => p.x !== 500));
+  const x = seen.p.find(p => p.x !== 500).x;
+  assert.ok(x > 500 && x <= 500 + 260, `x = ${x}`);
 });

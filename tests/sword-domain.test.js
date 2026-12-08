@@ -134,7 +134,7 @@ test('Máy chủ chạy Kiếm Vực tại tâm xuất chiêu, đồng bộ tư 
     tan_thu:{name:'tan_thu', stats, learnedSkills:['kiem-khi']}
   };
   const server = createServer();
-  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']]);
+  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']], undefined, {movementLimit:false});
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const {port} = server.address();
   const [caster, victim, bystander] = await Promise.all([open(port, 'kiem_tu'), open(port, 'tan_thu'), open(port, 'tan_thu')]);

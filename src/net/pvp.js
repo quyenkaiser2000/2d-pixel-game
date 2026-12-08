@@ -87,7 +87,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function flyingSwordLock() {
     const target = lockedHero();
-    return target ? {key:isBossLock(lockedId)?lockedId:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
+    if (target && isBossLock(lockedId)) {
+      // Boss rất to: kiểm tầm theo điểm gần nhất trong vùng đánh trúng, không phải tâm thân.
+      const radius=bossRules().hitRadius*.9, distance=Math.hypot(target.x-hero.x,target.y-hero.y);
+      const ratio=distance>radius ? (distance-radius)/distance : 0;
+      return {key:lockedId, x:hero.x+(target.x-hero.x)*ratio, y:hero.y+(target.y-hero.y)*ratio};
+    }
+    return target ? {key:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
   }
 
   function announceFlyingSword(cast) {

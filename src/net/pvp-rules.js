@@ -40,3 +40,13 @@ export function nearestInArea(from, center, radius) {
   const ratio = distance > inside ? (distance - inside) / distance : 0;
   return {x:from.x + (center.x - from.x) * ratio, y:from.y + (center.y - from.y) * ratio};
 }
+
+// Chiêu tính trúng theo điểm: lấy mẫu cả vùng đánh trúng (điểm gần nhất, tâm, hai vành) để chiêu chạm tới vùng ở đâu cũng trúng.
+export function areaSamples(from, center, radius) {
+  const points = [nearestInArea(from, center, radius), {x:center.x, y:center.y}];
+  for (const scale of [.9,.5]) for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4;
+    points.push({x:center.x + Math.cos(angle) * radius * scale, y:center.y + Math.sin(angle) * radius * scale});
+  }
+  return points;
+}

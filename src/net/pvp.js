@@ -38,7 +38,25 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function announcePveCast(skill, point, lock) {
     presence.publish(hero,combat,performance.now(),true);
-    presence.sendPveCast(skill, point, lock);
+    presence.sendPveCast(skill, point, lock ?? (isBossLock(lockedId) ? true : undefined));
+  }
+
+  // Vòng đỏ dưới thân boss thế giới khi đang khoá nó.
+  function drawBossLockRing(now, project) {
+    if (!isBossLock(lockedId)) return;
+    const boss=presence.worldBoss(), rules=bossRules();
+    if (!boss?.hp) return;
+    const [x,y]=project(boss.x,boss.y), rx=Math.max(rules.bodyHalfLength ?? 0,rules.hitRadius ?? 40)*1.05, pulse=1+.04*Math.sin(now*6);
+    ctx.save();
+    ctx.translate(Math.round(x),Math.round(y));
+    ctx.scale(pulse,pulse);
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#ff3a2fcc';
+    ctx.beginPath(); ctx.ellipse(0,0,rx,rx*.3,0,0,Math.PI*2); ctx.stroke();
+    ctx.lineWidth=2;
+    ctx.strokeStyle='#ff9a4f88';
+    ctx.beginPath(); ctx.ellipse(0,0,rx*1.12,rx*.34,0,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
   }
 
   function hitWolf(technique) {
@@ -255,6 +273,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       drawDestination(performance.now() / 1000);
+      drawBossLockRing(performance.now() / 1000, renderOptions.project ?? ((x, y, height = 0) => [x, y - height]));
       others.draw(other => other.y <= hero.y && visible(other), lockedId);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();

@@ -33,7 +33,8 @@ test('Côn only takes server-checked hits in the arena and respawns on the serve
   const coast=hero('Coast',530,1110,10_000_000);
   const fighter=hero('Fighter',x-155,y,10_000_000);
   assert.equal(boss.hit(coast,1,900),false);
-  assert.equal(boss.melee(fighter,fighter.state,directions[-1],techniques[0],950),false);
+  const far=hero('Far',x-155,y+420,10_000_000);
+  assert.equal(boss.melee(far,far.state,directions[2],techniques[0],940),false);
   assert.equal(boss.hit(fighter,1,1000),true);
   assert.equal(boss.snapshot(1000).phase,'defeated');
   assert.equal(boss.target(),undefined);

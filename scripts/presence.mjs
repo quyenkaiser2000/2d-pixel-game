@@ -30,6 +30,7 @@ import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {createIceBoss} from './pve-ice-boss.mjs';
 import {createKunBoss} from './pve-kun-boss.mjs';
+import {createBossSkills} from './pve-boss-skills.mjs';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {createPveMotion} from './pve-motion.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
@@ -330,6 +331,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.bladeLock = null;
           player.domainPose = null;
           player.worldBossFlyingSword = undefined;
+          player.bossSkills = undefined;
           if (player.map === wolfMap) { player.wolfBattle = undefined; player.wolfRespawnAt = 0; }
           player.map = input.m;
           player.state = null;
@@ -431,6 +433,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (startsCombat && player.bladeLock?.until > now + 40) return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
             player.wolfBattle?.cast(input,now)) markCombat(player,now);
+        // Thể Tu và Phù Tu đánh boss thế giới: máy chủ dựng bộ chiêu riêng cho người này ở bản đồ boss.
+        if (input.t === 'pve-cast' && input.m === player.map && sharedPveMaps.has(player.map) && inWorldBossFight(player)) {
+          bossSkillsOf(player,now).cast(input,now) && markCombat(player,now);
+        }
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) {
           if (input.v === 'wolf' && player.map === wolfMap && player.wolfBattle?.strike(input.i, now)) {
             markCombat(player,now);
@@ -498,6 +504,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (now<(timer[key]??0)) return false;
     timer[key]=now+duration;
     return true;
+  }
+
+  function bossSkillsOf(player,now) {
+    player.bossNow=now;
+    player.bossSkills ??= createBossSkills(player,{
+      world:{canWalk:sharedPveMaps.get(player.map).canWalk,mapWidth:sharedPveMaps.get(player.map).mapWidth,
+        mapHeight:sharedPveMaps.get(player.map).mapHeight},
+      bossTarget:()=>worldBossTarget(player,player.bossNow)
+    });
+    return player.bossSkills;
   }
 
   function worldBossTarget(player,now) {
@@ -1396,6 +1412,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       tickHeavenSword(player, now);
       tickGuardianSword(ws, player, now);
       tickWorldBossFlyingSword(player,now);
+      if (player.bossSkills) { player.bossNow=now; player.bossSkills.tick(tickMs/1000); }
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);

@@ -227,7 +227,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDefeat}) {
     const dx=from.x-state.x,dy=from.y-state.y, distance=Math.hypot(dx,dy);
     const ratio=distance?Math.min(.85,iceBoss.hitRadius/distance):0;
     const edge={x:state.x+dx*ratio,y:state.y+dy*ratio};
-    return inStrikeArea(from,axis,technique,edge.x,edge.y,5) && clear(from,edge) &&
+    return inStrikeArea(from,axis,technique,edge.x,edge.y,36) && clear(from,edge) &&
       hit(player,technique.damageMultiplier,now);
   }
 

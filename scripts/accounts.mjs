@@ -330,6 +330,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
   accountApi.dungeonRun = (accountId,id) => store.dungeonRun(accountId,id);
   accountApi.enterDungeonRun = (runId,accountId,now=Date.now()) => store.enterDungeonRun(runId,accountId,now);
+  accountApi.loadWorldBoss = id => store.loadWorldBoss(id);
+  accountApi.saveWorldBoss = (id,state,now) => store.saveWorldBoss(id,state,now);
+  accountApi.addWorldBossDamage = (id,lifeId,entries) => store.addWorldBossDamage(id,lifeId,entries);
+  accountApi.worldBossContributions = (id,lifeId) => store.worldBossContributions(id,lifeId);
   accountApi.eliminateDungeonRun = (runId,accountId,now=Date.now()) => store.eliminateDungeonRun(runId,accountId,now);
   accountApi.finishDungeonRun = (id,now) => store.finishDungeonRun(id,now);
   accountApi.saveDungeonPosition = (id,accountId,position) => store.saveDungeonPosition(id,accountId,position);

@@ -336,6 +336,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await store.dungeonRun(accountId,dungeonId)).enteredAt,undefined);
   assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:1,limit:3,active:true}]);
   assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).enteredAt>0,true);
+  assert.equal(await store.loadWorldBoss('kun-boss'),undefined);
+  await store.saveWorldBoss('kun-boss',{lifeId:'life-1',hp:12000,respawnAt:0},1000);
+  await store.saveWorldBoss('kun-boss',{lifeId:'life-1',hp:0,respawnAt:181000},2000);
+  assert.deepEqual(await store.loadWorldBoss('kun-boss'),{lifeId:'life-1',hp:0,respawnAt:181000,updatedAt:2000});
+  await store.addWorldBossDamage('kun-boss','life-1',[{accountId,damage:1500.5},{accountId:achievementAccount.id,damage:700}]);
+  await store.addWorldBossDamage('kun-boss','life-1',[{accountId,damage:500}]);
+  assert.deepEqual(await store.worldBossContributions('kun-boss','life-1'),
+    [{accountId,damage:2000.5},{accountId:achievementAccount.id,damage:700}]);
   await store.eliminateDungeonRun(run.id,achievementAccount.id,Date.now());
   assert.equal(await store.dungeonRun(achievementAccount.id,dungeonId),undefined);
   assert.equal((await store.dungeonRun(accountId,dungeonId)).id,run.id);

@@ -70,3 +70,35 @@ test('Côn keeps its anchor through all four attacks',()=>{
   }
   assert.deepEqual([...attacks],['tail','surge','breach','tide']);
 });
+
+test('Côn báo sát thương thực tế từng người và khôi phục máu, đời, giờ hồi sinh sau khởi động lại',()=>{
+  const dealt=[];
+  let defeats=0;
+  const boss=createKunBoss({onHitPlayer:()=> 'hit',onDamage:(player,amount)=>dealt.push([player.name,amount]),onDefeat:()=>{defeats++;}});
+  const life=boss.life();
+  const fighter=hero('Fighter',x-155,y,1);
+  assert.equal(boss.hit(fighter,1,1000),true);
+  assert.equal(dealt.length,1);
+  assert.equal(dealt[0][0],'Fighter');
+  assert.equal(boss.snapshot(1000).hp,kunBoss.maxHp-dealt[0][1]);
+  // Đòn kết liễu chỉ tính phần máu còn lại.
+  const killer=hero('Killer',x-155,y,10_000_000);
+  assert.equal(boss.hit(killer,1,1100),true);
+  assert.equal(defeats,1);
+  assert.equal(dealt.reduce((sum,[,amount])=>sum+amount,0),kunBoss.maxHp);
+
+  const restored=createKunBoss({onHitPlayer:()=> 'hit'});
+  assert.equal(restored.restore({lifeId:life,hp:0,respawnAt:5000},2000),true);
+  assert.equal(restored.life(),life);
+  assert.equal(restored.snapshot(2000).phase,'defeated');
+  assert.equal(restored.snapshot(2000).respawnMs,3000);
+  restored.tick(.066,5000,[]);
+  assert.equal(restored.snapshot(5000).hp,kunBoss.maxHp);
+  assert.notEqual(restored.life(),life);
+
+  const wounded=createKunBoss({onHitPlayer:()=> 'hit'});
+  assert.equal(wounded.restore({lifeId:life,hp:1234,respawnAt:0},2000),true);
+  assert.equal(wounded.snapshot(2000).hp,1234);
+  assert.equal(wounded.life(),life);
+  assert.equal(createKunBoss({onHitPlayer:()=> 'hit'}).restore({lifeId:life,hp:0,respawnAt:1000},2000),false);
+});

@@ -30,6 +30,7 @@ import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {createIceBoss} from './pve-ice-boss.mjs';
 import {createKunBoss} from './pve-kun-boss.mjs';
+import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {createPveMotion} from './pve-motion.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 
@@ -103,7 +104,7 @@ function clean(input, previous) {
   return state;
 }
 
-export function attachPresence(server, identify, persistence, {movementLimit = true} = {}) {
+export function attachPresence(server, identify, persistence, {movementLimit = true, bossSchedule = worldBossSchedule} = {}) {
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
@@ -138,7 +139,20 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   const {boss:kunRules}=sharedPveMaps.get(seaMapId);
+  // Sát thương mới chưa ghi, theo từng đời boss: Map<lifeId, Map<accountId, damage>>.
+  const kunPending=new Map();
+  let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
+    onDamage(player,dealt) {
+      if (player.accountId==null || !(dealt>0)) return;
+      const life=kunEncounter.life();
+      const byAccount=kunPending.get(life) ?? new Map();
+      kunPending.set(life,byAccount);
+      byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
+    },
+    onDefeat() { kunNextSave=0; },
+    // Đã bị hạ thì nằm yên đến hết khung giờ; khung sau boss quay lại đầy máu.
+    respawnAt:now=>bossSchedule(now).closesAt ?? now+180_000,
     onHitPlayer(player,damage,now,_kind,attackId) {
       if (player.safeUntil>now) return 'protected';
       if (player.state.da) return 'dodge';
@@ -153,6 +167,42 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
     }
   });
+  // Ghi máu boss và sát thương từng người định kỳ để deploy lại không làm mất tiến độ.
+  function persistKun(now=Date.now()) {
+    // Chưa nạp xong thì không ghi, để trạng thái mới khởi tạo không đè lên bản đã lưu.
+    if (!persistence?.saveWorldBoss || !kunLoaded) return Promise.resolve();
+    if (kunSaving) return kunSaving;
+    const lifeId=kunEncounter.life(), {hp,phase,respawnMs}=kunEncounter.snapshot(now);
+    if (!kunPending.size && kunSaved.lifeId===lifeId && kunSaved.hp===hp) return Promise.resolve();
+    const batch=[...kunPending];
+    kunPending.clear();
+    kunSaving=(async()=>{
+      try {
+        for (const [life,byAccount] of batch) {
+          await persistence.addWorldBossDamage?.(kunRules.id,life,[...byAccount].map(([accountId,damage])=>({accountId,damage})));
+        }
+        await persistence.saveWorldBoss(kunRules.id,{lifeId,hp,respawnAt:phase==='defeated'?now+(respawnMs??0):0},now);
+        kunSaved={lifeId,hp};
+      } catch (error) {
+        // Trả lại phần chưa ghi để lần sau thử tiếp.
+        for (const [life,byAccount] of batch) {
+          const current=kunPending.get(life) ?? new Map();
+          kunPending.set(life,current);
+          for (const [accountId,damage] of byAccount) current.set(accountId,(current.get(accountId) ?? 0)+damage);
+        }
+        console.error('Không lưu được trạng thái boss thế giới',error);
+      } finally { kunSaving=undefined; }
+    })();
+    return kunSaving;
+  }
+  void Promise.resolve(persistence?.loadWorldBoss?.(kunRules.id)).then(row=>{
+    const now=Date.now(), schedule=bossSchedule(now);
+    // Chỉ khôi phục bản lưu thuộc khung giờ đang mở; khung cũ thì boss bắt đầu lại đầy máu.
+    if (row && schedule.open && row.updatedAt>=schedule.windowStart && kunEncounter.restore(row,now)) {
+      kunSaved={lifeId:row.lifeId,hp:row.hp};
+      kunWindow=schedule.windowStart;
+    }
+  }).catch(error=>console.error('Không nạp được trạng thái boss thế giới',error)).finally(()=>{ kunLoaded=true; });
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -240,7 +290,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const mapRequest=input.t==='map' ? Symbol() : undefined;
         if (mapRequest) player.mapRequest=mapRequest;
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
-          if (input.t==='s' && (dungeons.has(input.m) || dungeons.has(player.map))) return;
+          if (input.t==='s' && (dungeons.has(input.m) || dungeons.has(player.map) || input.m===seaMapId || player.map===seaMapId)) return;
+          if (input.m===seaMapId && !bossSchedule(now).open) {
+            send(ws,{t:'dungeon-denied',m:input.m});
+            return;
+          }
           let room;
           if (dungeons.has(input.m)) {
             let run;
@@ -1249,8 +1303,23 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           });
       }
     }
+    const schedule=bossSchedule(now);
+    // Sang khung giờ mới: boss quay lại đầy máu và bắt đầu một đời mới.
+    if (schedule.open && kunWindow!==schedule.windowStart) {
+      kunWindow=schedule.windowStart;
+      kunEncounter.renew(now);
+    }
     const seaVisitors=[];
-    for (const player of players.values()) {
+    for (const [ws,player] of players) {
+      if (player.map===seaMapId && !schedule.open) {
+        // Hết khung giờ: mời mọi người ra khỏi biển Bắc Minh.
+        endGuardianSword(player);
+        player.map=null;
+        player.state=null;
+        player.caveMotion=undefined;
+        send(ws,{t:'dungeon-denied',m:seaMapId});
+        continue;
+      }
       if (player.map!==seaMapId || !player.caveMotion || !player.state) continue;
       player.caveMotion.advance(now);
       Object.assign(player.state,player.caveMotion.snapshot());
@@ -1258,8 +1327,17 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
       if (inWorldBossFight(player)) seaVisitors.push(player);
     }
-    kunEncounter.tick(tickMs/1000,now,seaVisitors);
+    if (schedule.open) kunEncounter.tick(tickMs/1000,now,seaVisitors);
+    if (now>=kunInfoAt) {
+      kunInfoAt=now+2000;
+      const {hp,phase}=kunEncounter.snapshot(now);
+      const info={t:'world-boss',now,open:schedule.open,opensAt:schedule.opensAt,closesAt:schedule.closesAt,nextStart:schedule.nextStart,
+        hp:schedule.open?hp:kunRules.maxHp,maxHp:kunRules.maxHp,defeated:schedule.open && phase==='defeated',
+        fighters:schedule.open?seaVisitors.length:0};
+      for (const ws of players.keys()) send(ws,info);
+    }
     const kunSnapshot=kunEncounter.snapshot(now);
+    if (now>=kunNextSave) { kunNextSave=now+5000; void persistKun(now); }
     for (const entry of pendingMelee.splice(0)) {
       const {ws, player, melee} = entry;
       if (!players.has(ws) || player.map !== melee.map) continue;
@@ -1426,7 +1504,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ws.terminate();
       }
       wss.close();
-      writes.push(healthStore.flushAll());
+      writes.push(healthStore.flushAll(), (async()=>{ await kunSaving; await persistKun(); })());
       closing=Promise.all(writes);
     }
     return closing;

@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="./src/ui/character-creation.css">
   <link rel="stylesheet" href="./src/ui/achievements.css">
   <link rel="stylesheet" href="./src/ui/dungeons.css">
+  <link rel="stylesheet" href="./src/ui/world-boss.css">
   <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
@@ -166,6 +167,8 @@
     </div>
     <div id="hud-navigator" class="hud-navigator" hidden>
       <div class="minimap-tools" role="group" aria-label="Tính năng">
+        <button id="world-boss-button" type="button" aria-label="Boss thế giới" title="Boss thế giới"
+          aria-haspopup="dialog" aria-controls="world-boss-dialog"><span>Boss</span></button>
         <button id="dungeons-button" type="button" aria-label="Bí cảnh" title="Bí cảnh"
           aria-haspopup="dialog" aria-controls="dungeons-dialog"><span>Bí cảnh</span></button>
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
@@ -325,6 +328,29 @@
     <nav id="map-switcher" aria-label="Chọn khu vực">
       <div id="map-list"></div>
     </nav>
+  </dialog>
+  <dialog id="world-boss-dialog" class="hud-dialog" aria-labelledby="world-boss-heading" data-phase="closed">
+    <header class="hud-dialog-heading">
+      <h2 id="world-boss-heading">Boss thế giới</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng boss thế giới" autofocus>×</button>
+    </header>
+    <div class="world-boss-layout">
+      <div class="world-boss-art"><img data-wb-art alt=""></div>
+      <div class="world-boss-info">
+        <h3 data-wb-name></h3>
+        <span class="world-boss-state" data-wb-state></span>
+        <p class="world-boss-countdown" data-wb-countdown></p>
+        <div class="world-boss-hp" role="img" aria-label="Máu boss"><i data-wb-hp></i></div>
+        <p class="world-boss-hp-text" data-wb-hp-text></p>
+        <p class="world-boss-fighters" data-wb-fighters></p>
+        <ul class="world-boss-schedule" data-wb-schedule aria-label="Khung giờ mở (giờ Việt Nam)"></ul>
+        <p class="world-boss-note">Mở hai khung mỗi ngày theo giờ Việt Nam. Boss bị hạ sẽ nằm yên đến hết khung, khung sau quay lại đầy máu. Hết giờ, mọi người được mời ra khỏi Biển Bắc Minh.</p>
+      </div>
+    </div>
+    <div class="world-boss-footer">
+      <span class="world-boss-message" data-wb-message role="status"></span>
+      <button type="button" class="world-boss-action" data-wb-action></button>
+    </div>
   </dialog>
   <dialog id="dungeons-dialog" class="hud-dialog" aria-labelledby="dungeons-heading">
     <header class="hud-dialog-heading">

@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {clamp} from '../src/engine/pixels.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {inKunWaters,kunArena,kunAttackContains,kunBoss} from '../src/maps/bac-minh/boss-rules.js';
@@ -34,7 +35,8 @@ function attackGeometry(kind,point) {
   return {...origin,dx:-Math.cos(angle),dy:Math.sin(angle),length:kunBoss[kind].range};
 }
 
-export function createKunBoss({onHitPlayer,onResult=()=>{}}) {
+export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDefeat,respawnAt=now=>now+respawnMs}) {
+  let lifeId;
   let state, phaseAt, deadline, attack, registered, activeAt, flashAt, turn, lastProgress;
   let generation=0, attackSequence=0;
 
@@ -44,8 +46,26 @@ export function createKunBoss({onHitPlayer,onResult=()=>{}}) {
     deadline=turn=lastProgress=0;
     attack=registered=activeAt=flashAt=undefined;
     generation++;
+    lifeId=randomUUID();
   }
   reset(0);
+
+  // Khôi phục sau khi khởi động lại: máu còn lại, đời hiện tại và giờ hồi sinh nếu boss đang chết.
+  function restore({lifeId:savedLife,hp,respawnAt=0},now) {
+    if (!savedLife || !Number.isFinite(hp)) return false;
+    if (hp<=0) {
+      if (respawnAt<=now) return false;
+      state={...kunBoss.home,hp:0,phase:'defeated',direction:-1,target:''};
+      phaseAt=now;
+      deadline=respawnAt;
+      attack=registered=activeAt=flashAt=undefined;
+    } else {
+      reset(now);
+      state.hp=Math.min(kunBoss.maxHp,hp);
+    }
+    lifeId=savedLife;
+    return true;
+  }
 
   function phase(next,now,duration=0) {
     if (state.phase!==next) phaseAt=now;
@@ -109,12 +129,15 @@ export function createKunBoss({onHitPlayer,onResult=()=>{}}) {
     const damage=calculateHitDamage(multiplier,player.stats.attack,stats.defense,{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:kunBoss.maxHp,direct,opening
     });
+    const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
     flashAt=activeAt=now;
+    onDamage(player,dealt,now);
     if (!state.hp) {
       state.target='';
       attack=registered=undefined;
-      phase('defeated',now,respawnMs);
+      phase('defeated',now,Math.max(0,respawnAt(now)-now));
+      onDefeat?.(now);
     }
     return true;
   }
@@ -135,7 +158,7 @@ export function createKunBoss({onHitPlayer,onResult=()=>{}}) {
     return inStrikeArea(from,axis,technique,contact.x,contact.y,6) && hit(player,technique.damageMultiplier,now);
   }
 
-  return {tick,hit,melee,target,snapshot:now=>({...state,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
+  return {tick,hit,melee,target,restore,renew:reset,life:()=>lifeId,deadline:()=>deadline,snapshot:now=>({...state,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
     respawnMs:state.phase==='defeated'?Math.max(0,deadline-now):undefined,
     flash:flashAt!==undefined && now-flashAt<160})};
 }

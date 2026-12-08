@@ -1,0 +1,102 @@
+#world-boss-button {
+  --tool-size: clamp(35px, 3.7vw, 48px);
+  --tool-art: url("../../assets/ui/world-boss/icon.webp");
+  position: relative;
+  width: var(--tool-size);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #ac8c58;
+  border-radius: 8px;
+  background: var(--tool-art) center / 86% no-repeat, #12303b;
+  box-shadow: inset 0 0 0 2px #223734, 0 2px 5px #070e16a8;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#world-boss-button:is(:hover, :focus-visible) { background-color: #1f4a58; border-color: #f7d68b }
+#world-boss-button > span {
+  position: absolute;
+  inset: calc(100% + 3px) auto auto 50%;
+  translate: -50%;
+  width: max-content;
+  color: #ffe6ae;
+  text-shadow: 0 1px 3px #060b12;
+  font: 700 11px/1.2 var(--ui-font);
+}
+/* Chấm báo khi boss đang mở. */
+#world-boss-button[data-open]::after {
+  content: "";
+  position: absolute;
+  inset: -3px -3px auto auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #5fe0a1;
+  border: 2px solid #0c222d;
+  animation: world-boss-pulse 1.6s ease-in-out infinite;
+}
+@keyframes world-boss-pulse { 50% { transform: scale(1.25); opacity: .7 } }
+@media (prefers-reduced-motion: reduce) { #world-boss-button[data-open]::after { animation: none } }
+
+#world-boss-dialog {
+  width: min(760px, calc(100% - 28px));
+  background: linear-gradient(160deg,#10303d,#0b2230 48%,#081822);
+}
+.world-boss-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 16px }
+.world-boss-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid #6e5c3d;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 38%,#1c5568,#0a2230 72%);
+}
+.world-boss-art img { width: 108%; max-width: none; image-rendering: pixelated; filter: drop-shadow(0 6px 10px #02080e) }
+#world-boss-dialog[data-phase="closed"] .world-boss-art img { filter: grayscale(.85) brightness(.55) }
+#world-boss-dialog[data-phase="defeated"] .world-boss-art img { filter: grayscale(1) brightness(.45) }
+.world-boss-info { display: grid; align-content: start; gap: 12px }
+.world-boss-info h3 { margin: 0; color: #ffe6ae; font-size: clamp(20px,2.6vw,28px) }
+.world-boss-state {
+  justify-self: start;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font: 700 12px/1.4 var(--ui-font);
+  color: #0c222d;
+  background: #5fe0a1;
+}
+#world-boss-dialog[data-phase="closed"] .world-boss-state { background: #d6b46a }
+#world-boss-dialog[data-phase="defeated"] .world-boss-state { background: #b8c3cc }
+.world-boss-countdown { margin: 0; color: #f3e4bd; font: 700 15px/1.3 var(--ui-font); font-variant-numeric: tabular-nums }
+.world-boss-hp { height: 14px; overflow: hidden; border: 1px solid #6e5c3d; border-radius: 7px; background: #07151d }
+.world-boss-hp > i { display: block; height: 100%; width: 100%; background: linear-gradient(#e0705e,#a63f3a); transition: width .4s }
+.world-boss-hp-text, .world-boss-fighters { margin: 0; color: #c9d7dc; font: 12px/1.4 var(--ui-font) }
+.world-boss-schedule { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none }
+.world-boss-schedule li {
+  padding: 5px 10px;
+  border: 1px solid #5b6f73;
+  border-radius: 6px;
+  color: #dfe9ea;
+  font: 700 13px/1 var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+.world-boss-schedule li[data-live] { border-color: #5fe0a1; color: #5fe0a1 }
+.world-boss-note { margin: 0; color: #a8bcc1; font: 12px/1.5 var(--ui-font) }
+.world-boss-footer { display: flex; align-items: center; gap: 12px; margin-top: 14px }
+.world-boss-action {
+  margin-left: auto;
+  min-height: 42px;
+  padding: 0 20px;
+  color: #1b1408;
+  background: linear-gradient(#f4d98f,#cfa24f);
+  border: 1px solid #fff0c0;
+  border-radius: 8px;
+  font: 800 14px/1 var(--ui-font);
+  cursor: pointer;
+}
+.world-boss-action:disabled { opacity: .5; cursor: default; filter: grayscale(.6) }
+.world-boss-message { color: #ffb3a6; font: 12px/1.4 var(--ui-font) }
+@media (max-width: 640px) {
+  .world-boss-layout { grid-template-columns: 1fr }
+  .world-boss-art { min-height: 150px }
+}

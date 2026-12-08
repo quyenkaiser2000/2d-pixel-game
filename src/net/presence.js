@@ -34,7 +34,7 @@ let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
-let wolfState, wolfReward, worldBossState;
+let wolfState, wolfReward, worldBossState, worldBossInfo;
 const arenaPrediction = createArenaPrediction();
 const cavePrediction = createArenaPrediction();
 let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
@@ -60,6 +60,8 @@ function connect() {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
     if (data.t==='cultivation-state') { playState?.(data); return; }
+    // Lịch và trạng thái boss thế giới gửi cho mọi người, ở bất kỳ bản đồ nào.
+    if (data.t==='world-boss') { worldBossInfo={...data,offset:data.now-Date.now()}; return; }
     if (data.t === 'forge-news') {
       for (const listener of forgeListeners) listener(data);
       return;
@@ -399,6 +401,7 @@ export const presence = {
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
   worldBoss:() => worldBossState,
+  worldBossInfo:() => worldBossInfo,
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),
   map:() => mapId,

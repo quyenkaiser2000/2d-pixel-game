@@ -15,7 +15,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
   const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
-  const {wolf,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
+  const {wolf,wolfHome,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
   const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween,campAtlases}=sprites;
 
   function drawSwordTelegraph() {
@@ -160,10 +160,34 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.restore();
   }
 
+  // Mộ Tuyết Lang: bia đá đặt cố định ở giữa hồ, đúng nơi nó sẽ hồi sinh; số giây còn lại hiện trên đầu mộ.
+  function drawWolfGrave(x,y) {
+    const gx=renderPixel(x), gy=renderPixel(y);
+    ellipse(ctx,'#2a3a4c55',gx,gy+1,13,4);
+    polygon(ctx,'#5d6b7c',[[gx-8,gy],[gx-8,gy-18],[gx-5,gy-24],[gx+5,gy-24],[gx+8,gy-18],[gx+8,gy]]);
+    polygon(ctx,'#8a98a8',[[gx-6,gy-1],[gx-6,gy-18],[gx-4,gy-22],[gx+4,gy-22],[gx+6,gy-18],[gx+6,gy-1]]);
+    pixel(ctx,gx-1,gy-19,2,8,'#47535f');
+    pixel(ctx,gx-4,gy-16,8,2,'#47535f');
+    pixel(ctx,gx-10,gy-1,4,2,'#e9f1f8');
+    pixel(ctx,gx+5,gy-1,5,2,'#e9f1f8');
+    const wait=Math.max(0,Math.ceil((encounter.respawnAt-performance.now())/1000));
+    ctx.save();
+    ctx.font='bold 9px system-ui, sans-serif';
+    ctx.textAlign='center';
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#162331';
+    ctx.fillStyle='#f2f7fb';
+    const label=`${wait}s`;
+    ctx.strokeText(label,gx,gy-31);
+    ctx.fillText(label,gx,gy-31);
+    ctx.restore();
+  }
+
   function drawWolf() {
     const {x,y,state,age}=wolf;
     if (state==='down') {
       if (age<wolfDissolveDuration) drawWolfDissolve(x,y,age);
+      if (age>=wolfDissolveDuration*.7 && encounter.respawnAt !== undefined) drawWolfGrave(wolfHome.x,wolfHome.y);
       return;
     }
     const pounce=state==='lunge' && wolf.range>0;

@@ -455,7 +455,7 @@ export async function openAccountStore(file, legacyFile) {
           if (!saved.progress) return;
           if (!putWolfVictory.run(id,encounter).changes) return saved.progress.journeys[wolfRewardKey];
           const result = awardWolf(saved, encounter);
-          if (result?.progress) writeProgress(id,saved.revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
+          if (result?.progress) writeProgress(id,saved.revision,result.progress);
           return result?.receipt;
         });
       },
@@ -472,7 +472,8 @@ export async function openAccountStore(file, legacyFile) {
         const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-          return {status:200, revision:revision + 1};
+          return {status:200, revision:revision + 1,
+          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
         });
       },
       close:() => db.close()

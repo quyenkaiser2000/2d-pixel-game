@@ -10,6 +10,8 @@ import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {seedLegacyAccounts} from './helpers/seed.js';
 import {chapterOneView} from '../src/quests/chapter-one.js';
+import {applyWolfReward} from '../src/characters/wolf-reward.js';
+import {learnIntroCultivation, starterStones} from '../src/characters/intro-cultivation.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 
 const sword = 'hoang-tung-moc-trung-weapon';
@@ -97,7 +99,10 @@ test('Nhiệm vụ chương 1 chỉ tiến theo đúng thứ tự, không tự k
   const active = saved({tier:'luyen-khi-1', spiritRoots:{awakened:true, rootIds:['kim']}, cultivation:{initiation:{learned:true, element:'kim'}},
     currency:{linhThach:10}});
   const claimed = guardProgress(active, {...active, currency:{linhThach:999}, journeys:{'chuong-1':{flags:[], work:['gate-errand/1']}}});
-  assert.equal(restorePlayer(claimed.progress).player.currency.linhThach, 10);       // chưa nhận việc ở lần lưu trước
+  // Nhận và xong trong cùng một lần lưu (trình duyệt lưu mỗi 2,5 giây) vẫn được thưởng đúng một việc.
+  assert.equal(restorePlayer(claimed.progress).player.currency.linhThach, 17);
+  const twice = guardProgress(active, {...active, currency:{linhThach:999}, journeys:{'chuong-1':{flags:[], work:['gate-errand/1','sword-drill/1']}}});
+  assert.equal(restorePlayer(twice.progress).player.currency.linhThach, 17);          // mỗi lần lưu chỉ một việc
   const accepted = guardProgress(active, {...active, journeys:{'chuong-1':{flags:[], work:['accepted/gate-errand/1']}}}).progress;
   const done = guardProgress(accepted, {...accepted, currency:{linhThach:999}, journeys:{'chuong-1':{flags:[], work:['gate-errand/1']}}});
   assert.equal(restorePlayer(done.progress).player.currency.linhThach, 17);
@@ -158,4 +163,67 @@ test('Vị trí lưu lấy từ máy chủ, trình duyệt không tự khai đư
   api.livePosition = () => ({map:'rung-tuyet', x:300, y:420});
   assert.equal((await put(2, {map:'tieu-vu', x:640, y:450})).status, 200);
   assert.deepEqual(await where(), {map:'rung-tuyet', x:300, y:420});
+});
+
+test('Học Pháp quyết vận công được Linh thạch khởi đầu đúng một lần', () => {
+  const before = saved({tier:'pham-nhan', spiritRoots:{awakened:true, rootIds:['kim']}});
+  const player = restorePlayer(before).player;
+  assert.equal(learnIntroCultivation(player), true);
+  const learned = snapshotPlayer(player);
+  const first = guardProgress(before, learned);
+  assert.equal(restorePlayer(first.progress).player.currency.linhThach, starterStones);
+  // Đã học rồi: tự cộng thêm Linh thạch thì bị cắt.
+  const again = guardProgress(first.progress, {...first.progress, currency:{linhThach:starterStones + 50}});
+  assert.equal(restorePlayer(again.progress).player.currency.linhThach, starterStones);
+  // Chưa thức tỉnh Linh căn thì không có quà.
+  const unawakened = saved({tier:'pham-nhan'});
+  const claim = guardProgress(unawakened, {...unawakened, currency:{linhThach:3}, cultivation:{initiation:{learned:true}}});
+  assert.equal(restorePlayer(claim.progress).player.currency.linhThach, 0);
+});
+
+test('Lưu tiến độ báo lại số Linh thạch thật khi máy chủ cắt bớt', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-corrected-'));
+  const start = owned({tier:'pham-nhan', spiritRoots:{awakened:true, rootIds:['kim']}});
+  const seeded = await seedLegacyAccounts(folder, [{username:'bao_lai', progress:start, revision:1}]);
+  const api = await createAccountApi(join(folder, 'game.sqlite'), seeded.file, {databaseUrl:null});
+  const server = createServer((req, res) => api(req, res, req.url));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); api.close(); await rm(folder, {recursive:true, force:true}); });
+  const base = `http://127.0.0.1:${server.address().port}/api/`;
+  const headers = {Cookie:seeded.cookies.bao_lai, 'Content-Type':'application/json'};
+  const put = (revision, currency) => fetch(base + 'progress', {method:'PUT', headers,
+    body:JSON.stringify({revision, progress:{...saved(start), currency:{linhThach:currency}}})}).then(response => response.json());
+  assert.equal((await put(1, 400)).corrected, undefined);
+  assert.deepEqual((await put(2, 9999)).corrected, {currency:{linhThach:400}});     // 400 là số đã lưu ở lần trước
+});
+
+test('Thưởng Tuyết Lang được máy chủ ghi, và bản lưu của trình duyệt sau đó không bị cắt', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-wolf-'));
+  const start = saved({tier:'luyen-khi-1', spiritRoots:{awakened:true, rootIds:['kim']}, currency:{linhThach:5},
+    cultivation:{initiation:{learned:true, element:'kim'}}});
+  const seeded = await seedLegacyAccounts(folder, [{username:'soi_tuyet', progress:start, revision:1}]);
+  const api = await createAccountApi(join(folder, 'game.sqlite'), seeded.file, {databaseUrl:null});
+  const server = createServer((req, res) => api(req, res, req.url));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { await new Promise(resolve => server.close(resolve)); api.close(); await rm(folder, {recursive:true, force:true}); });
+  const base = `http://127.0.0.1:${server.address().port}/api/`;
+  const headers = {Cookie:seeded.cookies.soi_tuyet, 'Content-Type':'application/json'};
+  const {accountId} = await api.identify({headers:{cookie:seeded.cookies.soi_tuyet}});
+  const receipt = await api.awardWolf(accountId, 'tran-1');
+  assert.equal(receipt.count, 1);
+  assert.deepEqual(await api.awardWolf(accountId, 'tran-1'), receipt);          // cùng một trận: không thưởng lần hai
+  const read = async () => (await (await fetch(base + 'account', {headers})).json()).account;
+  const rewarded = await read();
+  assert.equal(rewarded.progress.currency.linhThach, 5 + receipt.stones);
+  assert.equal(rewarded.progress.journeys['tu-luyen'].rootFragments, 1);
+  // Trình duyệt áp biên nhận rồi lưu: không bị cắt, số liệu giữ nguyên.
+  const player = restorePlayer(start).player;
+  applyWolfReward(player, receipt);
+  const response = await fetch(base + 'progress', {method:'PUT', headers,
+    body:JSON.stringify({revision:rewarded.revision, progress:snapshotPlayer(player)})});
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).corrected, undefined);
+  const after = await read();
+  assert.equal(after.progress.currency.linhThach, 5 + receipt.stones);
+  for (const [id, amount] of Object.entries(receipt.materials)) assert.equal(after.progress.equipment.materials[id], amount);
 });

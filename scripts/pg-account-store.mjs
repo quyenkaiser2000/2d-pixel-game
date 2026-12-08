@@ -233,7 +233,7 @@ export function openPostgresAccountStore(db) {
           [id,encounter]);
         if (!win) return saved.progress.journeys[wolfRewardKey];
         const result = awardWolf(saved, encounter);
-        if (result?.progress) await writeProgress(q,id,saved.revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
+        if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
         return result?.receipt;
       });
     },
@@ -251,7 +251,8 @@ export function openPostgresAccountStore(db) {
         const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-        return {status:200, revision:revision + 1};
+        return {status:200, revision:revision + 1,
+          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
       });
     },
     importAccount:record => db.transaction(async q => {

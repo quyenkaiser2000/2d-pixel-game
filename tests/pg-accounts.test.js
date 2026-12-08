@@ -267,4 +267,11 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const {account:afterUnlock}=await (await call('account',{token:loginToken})).json();
   assert.deepEqual(afterUnlock.progress.spiritRoots.rootIds,['hoa','kim','moc']);
   assert.equal(afterUnlock.progress.journeys['tu-luyen'].rootTiers.moc,1);
+  // Thưởng Tuyết Lang phải ghi được vào Postgres và chỉ trao một lần cho mỗi trận.
+  const receipt = await store.awardWolf(accountId, 'tran-pg-1');
+  assert.equal(receipt.count, 1);
+  assert.deepEqual(await store.awardWolf(accountId, 'tran-pg-1'), receipt);
+  const {account:afterWolf}=await (await call('account',{token:loginToken})).json();
+  assert.equal(afterWolf.progress.journeys['tuyet-lang-reward'].count, 1);
+  assert.equal(afterWolf.progress.currency.linhThach, afterUnlock.progress.currency.linhThach + receipt.stones);
 });

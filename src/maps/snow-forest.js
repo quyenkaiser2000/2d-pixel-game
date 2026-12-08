@@ -457,5 +457,6 @@ export function createMap(ctx, plantBend) {
 
   return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps,
     surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk,
+    wolfArena:{home:{x:885,y:172}, start:{x:700,y:172}, patrol:[{x:920,y:158},{x:850,y:186}], contains:(x,y)=>lakeEdge(x,y)<1},
     spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};
 }

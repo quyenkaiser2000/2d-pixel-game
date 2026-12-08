@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAccountApi } from '../scripts/accounts.mjs';
+import {seedLegacyAccounts} from './helpers/seed.js';
 import { createPlayer } from '../src/characters/player.js';
 import { forgeRecipes, getEquipmentItem } from '../src/characters/equipment.js';
 import { addCraftMaterials, craftEquipmentBatch, forgeBoosters, previewForge } from '../src/characters/equipment-crafting.js';
@@ -84,7 +85,8 @@ test('Chế nhiều lần dừng khi hết nguyên liệu', () => {
 
 test('Máy chủ chế nhiều lần, kiểm tra số lần và báo phẩm Thượng cho mọi người', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-batch-'));
-  const api = await createAccountApi(join(folder, 'game.sqlite'), undefined, {databaseUrl:null});
+  const seeded = await seedLegacyAccounts(folder, [{username:'che_nhieu', progress:{equipment:{materials:{fang:12}}}}]);
+  const api = await createAccountApi(join(folder, 'game.sqlite'), seeded.file, {databaseUrl:null});
   const announced = [];
   api.onUpperGradeCrafted = (username, item) => announced.push([username, item]);
   const server = createServer((req, res) => api(req, res, req.url));
@@ -95,13 +97,10 @@ test('Máy chủ chế nhiều lần, kiểm tra số lần và báo phẩm Thư
     await rm(folder, {recursive:true, force:true});
   });
   const {port} = server.address();
-  let cookie;
+  const cookie = seeded.cookies.che_nhieu;
   const call = (path, method, body) => fetch(`http://127.0.0.1:${port}/api/${path}`, {
     method, headers:{'Content-Type':'application/json', ...(cookie && {Cookie:cookie})}, body:body && JSON.stringify(body)
   });
-  const registered = await call('register', 'POST', {username:'che_nhieu', password:'test-password-123'});
-  cookie = registered.headers.get('set-cookie').split(';')[0];
-  assert.equal((await call('progress', 'PUT', {revision:0, progress:{equipment:{materials:{fang:12}}}})).status, 200);
 
   const request = {revision:1, recipeId:blueprint.id, mode:'forge'};
   for (const count of [0, 100, 1.5, '3']) {

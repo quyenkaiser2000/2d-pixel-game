@@ -1,5 +1,6 @@
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
+import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, questRows, readQuests, readSpiritRoots} from './account-store.mjs';
@@ -244,7 +245,7 @@ export function openPostgresAccountStore(db) {
         return result?.receipt;
       });
     },
-    save(hash, expectedRevision, progress, tab) {
+    save(hash, expectedRevision, progress, tab, {trusted = false} = {}) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
@@ -254,7 +255,10 @@ export function openPostgresAccountStore(db) {
         if (revision !== expectedRevision) return {status:409};
         const saved = (await readAccount(q,account)).progress;
         const updated = preserveWolfReward(saved,progress);
-        await writeProgress(q, account.id, revision + 1, tab ? protectCultivation(saved,updated) : updated);
+        // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
+        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
+        if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
+        await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
         return {status:200, revision:revision + 1};
       });
     },

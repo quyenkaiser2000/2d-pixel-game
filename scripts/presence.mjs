@@ -1,4 +1,5 @@
 import {isMounted} from '../src/characters/mounts.js';
+import {maps} from '../src/maps/index.js';
 import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
@@ -28,6 +29,8 @@ import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
 const arenaCastLeadMs = 120;
+// Giới hạn di chuyển ngoài trường đấu: tốc độ đi khi cưỡi thú (136.5 × 1.5) có dư, cộng một khoản bộc phát cho lướt và Phá Phong Kiếm.
+const moveRate = 280, moveBurst = 260;
 const arenaImpactGraceMs = 125;
 const combatDisconnectMs = 10_000;
 const jumpPoseTimeoutMs = 3 * tickMs;
@@ -87,7 +90,7 @@ function clean(input, previous) {
   return state;
 }
 
-export function attachPresence(server, identify, persistence) {
+export function attachPresence(server, identify, persistence, {movementLimit = true} = {}) {
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
@@ -205,6 +208,17 @@ export function attachPresence(server, identify, persistence) {
           if (arena && finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
             player.arenaSequence = input.q;
             Object.assign(player.state, arenaPosition(lakeCanWalk, previous, down ? previous : {x:input.x, y:input.y}, lakeSpawn));
+          }
+          if (movementLimit && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
+            const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
+            const budget = Math.min(moveBurst, (player.moveBudget ?? moveBurst) + moveRate * dt);
+            const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
+            if (distance > budget) {
+              // Nhảy xa quá sức: máy chủ chỉ cho đi tới mức tối đa, phần còn lại đuổi dần theo các gói sau.
+              player.state.x = Math.round(previous.x + dx * budget / distance);
+              player.state.y = Math.round(previous.y + dy * budget / distance);
+              player.moveBudget = 0;
+            } else player.moveBudget = budget - distance;
           }
           player.stateAt = now;
           if (Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
@@ -1147,10 +1161,18 @@ export function attachPresence(server, identify, persistence) {
     return closing;
   }
   // Người có lệnh truyền tống về Tông Môn mà trình duyệt chưa xác nhận: bản lưu tiến độ không được ghi đè vị trí.
+  // Vị trí máy chủ đang thấy qua kết nối trực tiếp (đã qua giới hạn tốc độ). Bản lưu và thao tác tu luyện dùng vị trí này.
+  function livePosition({accountId, hash} = {}) {
+    for (const player of players.values()) {
+      const match = (accountId != null && String(player.accountId) === String(accountId)) || (hash && player.play?.hash === hash);
+      if (!match || player.disconnectUntil || !maps.has(player.map) || !Number.isFinite(player.state?.x) || !Number.isFinite(player.state?.y)) continue;
+      return {map:player.map, x:player.state.x, y:player.state.y};
+    }
+  }
   function pendingRespawn(accountId) {
     for (const player of players.values()) {
       if (player.accountId!=null && String(player.accountId)===String(accountId) && player.health.respawnTo) return {...player.health.respawnTo};
     }
   }
-  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, close};
+  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, close};
 }

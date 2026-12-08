@@ -74,6 +74,7 @@ for (const signal of ['SIGINT','SIGTERM']) {
 }
 accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
+accounts.livePosition = presence.livePosition;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createServer} from 'node:http';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {once} from 'node:events';
+import WebSocket from 'ws';
+import {createAccountApi} from '../scripts/accounts.mjs';
+import {dungeonView,nextDungeonAdmission} from '../scripts/dungeon-admission.mjs';
+import {attachPresence} from '../scripts/presence.mjs';
+import {seedLegacyAccounts} from './helpers/seed.js';
+
+const id='dong-bang-mach';
+const dungeon={id,dailyLimit:3};
+
+test('Lượt bí cảnh sang ngày mới lúc 00:00 giờ Việt Nam',()=>{
+  const before=Date.parse('2026-12-08T16:59:59Z');
+  const admitted=nextDungeonAdmission(dungeon,undefined,before);
+  assert.equal(dungeonView(dungeon,admitted,before).used,1);
+  const after=before+1000;
+  assert.deepEqual(dungeonView(dungeon,admitted,after),{id,limit:3,used:0,active:true});
+  assert.equal(nextDungeonAdmission(dungeon,admitted,after),undefined);
+  assert.equal(nextDungeonAdmission(dungeon,{...admitted,admitted_until:0},after).day,'2026-12-09');
+});
+
+test('Tổ đội trừ lượt chung, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
+  const folder=await mkdtemp(join(tmpdir(),'party-dungeon-'));
+  const file=join(folder,'game.sqlite');
+  const names=['leader','member','third','outsider'];
+  const {file:legacy,cookies}=await seedLegacyAccounts(folder,names.map(username=>({username,progress:{tier:'luyen-khi-1'}})));
+  const api=await createAccountApi(file,legacy,{databaseUrl:null});
+  const db=new DatabaseSync(file);
+  const server=createServer((req,res)=>api(req,res,req.url));
+  const presence=attachPresence(server,api.identify,api);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    await presence.close();
+    await new Promise(resolve=>server.close(resolve));
+    api.close();
+    db.close();
+    await rm(folder,{recursive:true,force:true});
+  });
+  const origin='127.0.0.1:'+server.address().port;
+  const clients=new Map();
+  for (const [index,name] of names.entries()) {
+    const headers={Cookie:cookies[name],'Content-Type':'application/json'};
+    const call=(path,body)=>fetch('http://'+origin+'/api/'+path,{headers,
+      method:body?'POST':'GET',body:body&&JSON.stringify(body)});
+    const {account}=await (await call('account')).json();
+    Object.assign(headers,{'X-Game-Session':account.session,'X-Game-Tab':String(index).repeat(36)});
+    assert.equal((await call('play',{action:'claim'})).status,200);
+    const accountId=db.prepare('select id from accounts where username=?').get(name).id;
+    const connect=async()=>{
+      const socket=new WebSocket('ws://'+origin+'/ws?tab='+headers['X-Game-Tab']+'&session='+account.session,{headers});
+      await once(socket,'open');
+      return socket;
+    };
+    clients.set(name,{accountId,call,connect,enter:()=>call('dungeons/enter',{id})});
+  }
+
+  const leader=clients.get('leader'),member=clients.get('member'),third=clients.get('third'),outsider=clients.get('outsider');
+  assert.equal((await leader.call('party',{action:'create'})).status,200);
+  assert.equal((await leader.enter()).status,409);
+  assert.equal((await leader.call('party',{action:'join',accountId:member.accountId})).status,400);
+  // Membership is provisioned by trusted test setup, just like a future accepted invitation.
+  const {party_id:partyId}=db.prepare('select party_id from party_members where account_id=?').get(leader.accountId);
+  const add=db.prepare('insert into party_members(account_id,party_id) values (?,?)');
+  for (const player of [member,third]) add.run(player.accountId,partyId);
+  for (const player of [leader,member]) assert.equal((await player.call('party',{action:'ready'})).status,200);
+  assert.equal((await leader.enter()).status,409);
+  assert.deepEqual((await (await leader.call('dungeons')).json()).items,[{id,used:0,limit:3,active:false}]);
+  assert.equal((await third.call('party',{action:'ready'})).status,200);
+  assert.equal((await member.enter()).status,409);
+  const results=await Promise.all([leader.enter(),leader.enter()]);
+  for (const result of results) {
+    assert.equal(result.status,200);
+    assert.deepEqual((await result.json()).items,[{id,used:1,limit:3,active:true}]);
+  }
+  const run=api.dungeonRun(leader.accountId,id);
+  assert.ok(run?.id);
+  assert.deepEqual(api.dungeonRun(member.accountId,id),run);
+  assert.deepEqual(api.dungeonRun(third.accountId,id),run);
+  assert.equal(api.dungeonRun(outsider.accountId,id),undefined);
+
+  async function mapReply(socket,match) {
+    const reply=new Promise(resolve=>socket.on('message',buffer=>{
+      const message=JSON.parse(buffer);
+      if (match(message)) resolve(message);
+    }));
+    socket.send(JSON.stringify({t:'map',m:id,runId:run.id}));
+    return reply;
+  }
+  const outsiderSocket=await outsider.connect();
+  assert.equal((await mapReply(outsiderSocket,m=>m.t==='dungeon-denied')).m,id);
+  outsiderSocket.close();
+  let memberSocket=await member.connect();
+  const roomMessage=m=>m.m===id && m.iceBoss;
+  assert.ok(await mapReply(memberSocket,roomMessage));
+  const closed=once(memberSocket,'close');
+  memberSocket.terminate();
+  await closed;
+  assert.equal((await member.call('play',{action:'claim'})).status,200);
+  memberSocket=await member.connect();
+  assert.ok(await mapReply(memberSocket,roomMessage));
+  memberSocket.close();
+  assert.deepEqual((await (await member.enter()).json()).items,[{id,used:1,limit:3,active:true}]);
+
+  await api.finishDungeonRun(run.id,Date.now());
+  assert.equal(api.dungeonRun(member.accountId,id),undefined);
+  assert.equal((await leader.enter()).status,409);
+});

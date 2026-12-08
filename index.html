@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
   <link rel="stylesheet" href="./src/ui/achievements.css">
+  <link rel="stylesheet" href="./src/ui/dungeons.css">
   <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
@@ -165,6 +166,8 @@
     </div>
     <div id="hud-navigator" class="hud-navigator" hidden>
       <div class="minimap-tools" role="group" aria-label="Tính năng">
+        <button id="dungeons-button" type="button" aria-label="Bí cảnh" title="Bí cảnh"
+          aria-haspopup="dialog" aria-controls="dungeons-dialog"><span>Bí cảnh</span></button>
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
           aria-haspopup="dialog" aria-controls="feature-dialog"><span class="mobile-achievements-label">Thành tựu</span></button>
       </div>
@@ -320,6 +323,54 @@
     <nav id="map-switcher" aria-label="Chọn khu vực">
       <div id="map-list"></div>
     </nav>
+  </dialog>
+  <dialog id="dungeons-dialog" class="hud-dialog" aria-labelledby="dungeons-heading">
+    <header class="hud-dialog-heading">
+      <h2 id="dungeons-heading">Bí cảnh</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng bí cảnh" autofocus>×</button>
+    </header>
+    <div class="dungeons-layout">
+      <nav class="dungeons-list" aria-label="Chọn bí cảnh" data-dungeons-list></nav>
+      <div class="dungeons-detail">
+        <header class="dungeon-banner" data-dungeon-banner>
+          <img class="dungeon-boss-art" data-dungeon-boss-art alt="">
+          <div class="dungeon-banner-copy">
+            <h3 data-dungeon-name></h3>
+            <p data-dungeon-boss></p>
+          </div>
+        </header>
+        <div class="dungeon-daily">
+          <span>Lượt đã đi hôm nay</span>
+          <strong data-dungeon-count>—</strong>
+          <span data-dungeon-mode></span>
+        </div>
+        <section class="dungeon-party" aria-label="Tổ đội" data-dungeon-party>
+          <div class="dungeon-party-heading">
+            <strong data-party-title>Tổ đội</strong>
+            <div class="dungeon-party-actions">
+              <button type="button" class="dungeon-enter" data-party-action="create">Lập tổ đội</button>
+              <button type="button" class="dungeon-enter" data-party-invite>Mời tổ đội</button>
+              <button type="button" class="dungeon-enter" data-party-action="ready" hidden>Sẵn sàng</button>
+              <button type="button" class="dungeon-enter" data-party-action="leave" hidden>Rời đội</button>
+            </div>
+          </div>
+          <ul data-party-members></ul>
+        </section>
+        <h4 class="dungeon-reward-heading">Phần thưởng dự kiến</h4>
+        <div class="dungeon-footer">
+          <ul class="dungeon-rewards" data-dungeon-rewards></ul>
+          <button type="button" class="dungeon-enter" data-dungeon-enter>Vào bí cảnh</button>
+        </div>
+        <p class="dungeon-status" role="status" data-dungeon-status hidden></p>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="party-invite-dialog" class="hud-dialog" aria-labelledby="party-invite-title">
+    <header class="hud-dialog-heading">
+      <h2 id="party-invite-title">Mời tổ đội</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng mời tổ đội" autofocus>×</button>
+    </header>
+    <p>Danh sách người chơi online và lời mời sẽ có ở bản sau.</p>
   </dialog>
   <dialog id="mobile-fullscreen-dialog" class="hud-dialog" aria-labelledby="mobile-fullscreen-title">
     <header class="hud-dialog-heading">

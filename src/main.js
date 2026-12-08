@@ -29,6 +29,7 @@ import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
+import { dungeons } from './maps/dungeons.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
@@ -50,6 +51,7 @@ import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
+import { bindDungeons } from './ui/dungeons.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -73,6 +75,8 @@ const mapHud = document.querySelector('#hud-navigator');
 const minimapButton = document.querySelector('#minimap-button');
 const minimapTitle = document.querySelector('#minimap-title');
 const mapDialog = document.querySelector('#map-dialog');
+const dungeonDialog = document.querySelector('#dungeons-dialog');
+const partyInviteDialog = document.querySelector('#party-invite-dialog');
 const mapZone = document.querySelector('#map-zone-title');
 const mapOverview = document.querySelector('#map-overview');
 const mapRouteHint = document.querySelector('#map-route-hint');
@@ -660,9 +664,9 @@ const showFeature = bindFeatureDialog(featureDialog, {
 });
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
-const isDialogOpen = () => mapDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
-let player, initialPosition, onlineAccount;
+let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
 const forgeNewsQueue = [];
@@ -1609,6 +1613,7 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
 }
 
 for (const [id, info] of maps) {
+  if (dungeons.has(id)) continue;
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.map = id;
@@ -1632,6 +1637,7 @@ hud.travelToMap = async id => {
 
 function mapEntryIssue(id) {
   const map = maps.get(id);
+  if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào Động Băng Mạch.';
   if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
 }
 
@@ -1660,6 +1666,8 @@ async function showMap(id, route) {
   game?.blur();
   input.clear();
   if (mapDialog.open) mapDialog.close();
+  if (partyInviteDialog.open) partyInviteDialog.close();
+  if (dungeonDialog.open) dungeonDialog.close();
   if (progressionDebugDialog?.open) progressionDebugDialog.close();
   if (featureDialog.open) featureDialog.close();
   if (questDialogue.open) questDialogue.close();
@@ -1726,6 +1734,7 @@ async function showMap(id, route) {
       showPracticePath(nextPath);
       if (liveHero) showSkillHotbar(liveHero);
     }
+    if (dungeons.has(activeMap) && activeMap!==id) dungeonAdmission=undefined;
     activeMap = id;
     if (id === retreatMapId && recordInitiationLesson(player,'lesson-retreat-entrance')) persistProgress();
     refreshQuestTracker();
@@ -1930,6 +1939,38 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   }
 });
 saveProgressNow = accounts.saveNow;
+const dungeonPanel=bindDungeons(dungeonDialog,{
+  openDialog,inviteDialog:partyInviteDialog,activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
+  load:accounts.loadDungeons,updateParty:accounts.updateParty,
+  async enter(id) {
+    if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
+    const result=await accounts.enterDungeon(id);
+    if (result.items.some(item=>item.id===id && item.active)) {
+      dungeonReturnMap=activeMap;
+      dungeonAdmission=id;
+      if (await showMap(id)) rememberMapInUrl(id);
+    }
+    return result;
+  },
+  async leave() {
+    const destination=dungeonReturnMap ?? defaultMap;
+    if (await showMap(destination)) {
+      dungeonReturnMap=undefined;
+      rememberMapInUrl(destination);
+    }
+  }
+});
+document.querySelector('#dungeons-button').addEventListener('click',()=>{
+  if (liveHero && !pendingMap && !isDialogOpen()) dungeonPanel.open();
+});
+presence.onDungeonDenied(async id=>{
+  if (activeMap!==id) return;
+  dungeonAdmission=undefined;
+  if (await showMap(defaultMap)) {
+    rememberMapInUrl(defaultMap,true);
+    showStatus('Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
+  }
+});
 const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
 accounts.init().then(async ({account, offline}) => {
   if (offline) {
@@ -1959,6 +2000,12 @@ accounts.init().then(async ({account, offline}) => {
     player = restored.player;
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;
+    if (dungeons.has(initialPosition?.map)) {
+      const id=initialPosition.map;
+      const {items}=await accounts.loadDungeons().catch(()=>({items:[]}));
+      if (items.some(item=>item.id===id && item.active)) dungeonAdmission=id;
+      else initialPosition=undefined;
+    }
   }
   if (!player) return;
   if (onlinePractice?.view.active && onlineAccount) {

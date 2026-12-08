@@ -3,6 +3,7 @@ export const mobileLandscapeQuery = '(orientation: landscape) and (pointer: coar
 export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
   const navigator = toggle.parentElement;
   const achievements = navigator.querySelector('#achievements-button');
+  const dungeons = navigator.querySelector('#dungeons-button');
   const achievementTools = achievements.parentElement;
   const account = navigator.querySelector('#account-button');
   const settings = navigator.querySelector('#settings-button');
@@ -17,9 +18,9 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
 
   function updateLayout({matches}) {
     close(false);
-    if (matches) shortcuts.append(achievements, account, settings);
+    if (matches) shortcuts.append(dungeons, achievements, account, settings);
     else {
-      achievementTools.append(achievements);
+      achievementTools.append(dungeons, achievements);
       toggle.before(account, settings);
     }
   }

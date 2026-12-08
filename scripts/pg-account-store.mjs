@@ -4,6 +4,7 @@ import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
+import {findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -212,6 +213,24 @@ export function openPostgresAccountStore(db) {
       });
     },
     equippedAchievement: id => equippedAchievement(db.query, id),
+    dungeonRun: (id,dungeonId) => runPostgres(db.query,findDungeonRun(id,dungeonId)),
+    finishDungeonRun: (id,now) => runPostgres(db.query,finishDungeonRun(id,now)),
+    saveDungeonPosition: (id,accountId,position) => runPostgres(db.query,saveDungeonPosition(id,accountId,position)),
+    partyDungeons(hash,tab,command) {
+      return db.transaction(async q=>{
+        let account=await sessionAccount(hash,q);
+        if (!account) return {status:401};
+        // This also serializes party creation. Foreign keys for roster members can still acquire KEY SHARE.
+        await q('select id from game.accounts where id=$1 for no key update',[account.id]);
+        account=await sessionAccount(hash,q,true);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (!await appearanceFor(q,account.id) && !(await q('select 1 from game.characters where account_id=$1',[account.id])).length) {
+          return {status:409};
+        }
+        return runPostgres(q,managePartyDungeons(account.id,command));
+      });
+    },
     achievements(hash, tab, id) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);

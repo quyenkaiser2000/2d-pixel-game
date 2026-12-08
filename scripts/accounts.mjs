@@ -11,6 +11,7 @@ import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
+
 // Hồ sơ máy chủ dùng cho chỉ số giao đấu, nội tại Linh căn và võ kỹ đã học.
 export function publicProfile(progress) {
   const {player} = restorePlayer(progress);
@@ -210,6 +211,21 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {items, equipped});
         return;
       }
+      if ((path==='/api/dungeons' && req.method==='GET') ||
+          (['/api/dungeons/enter','/api/party'].includes(path) && req.method==='POST')) {
+        if (!tab) playError(401);
+        const body=req.method==='POST' ? await readJson(req) : {};
+        const action=path==='/api/dungeons/enter' ? 'enter' : body.action;
+        if (path==='/api/party' && !['create','ready','leave'].includes(action)) {
+          throw new RequestError(400,'Thao tác tổ đội không hợp lệ.');
+        }
+        const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id});
+        playError(status);
+        if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
+        if (status===400) throw new RequestError(400,message);
+        send(res,200,{items,party});
+        return;
+      }
       if ((req.method === 'POST' && path === '/api/character') ||
           (req.method === 'PUT' && path === '/api/character/skin')) {
         const account = await store.authenticated(digest);
@@ -312,6 +328,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
+  accountApi.dungeonRun = (accountId,id) => store.dungeonRun(accountId,id);
+  accountApi.finishDungeonRun = (id,now) => store.finishDungeonRun(id,now);
+  accountApi.saveDungeonPosition = (id,accountId,position) => store.saveDungeonPosition(id,accountId,position);
   // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").
   accountApi.play = (hash,tab,action,confirmedAt) => store.play(hash,tab,action,confirmedAt);
   accountApi.identify = async req => {

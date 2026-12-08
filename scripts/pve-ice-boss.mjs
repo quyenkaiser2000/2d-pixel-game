@@ -34,7 +34,7 @@ function nearest(state, players, radius) {
   return best && {player:best,distance};
 }
 
-export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
+export function createIceBoss({onHitPlayer,onResult=()=>{},onDefeat}) {
   let state, deadline, phaseAt, lastEnemyAt, attack, participants, lastHitAt, victim, generation=0, attackSequence=0;
   let cooldowns, bites, chaseMs, specialAt, previousSpecial;
 
@@ -134,7 +134,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
 
   function tick(dt, now, players) {
     if (state.phase==='defeated') {
-      if (now>=deadline) reset();
+      if (!onDefeat && now>=deadline) reset();
       return;
     }
     const nearestPlayer=nearest(state,players,lastEnemyAt?Infinity:aggroRange);
@@ -214,6 +214,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
     lastHitAt=lastEnemyAt=now;
     if (!state.hp) {
       setPhase('defeated',now,respawnMs);
+      onDefeat?.(now);
       state.target='';
       state.lift=0;
       attack=participants=undefined;

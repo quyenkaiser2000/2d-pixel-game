@@ -16,6 +16,7 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
+const dungeonDeniedListeners = new Set();
 const meditationListeners = new Set();
 const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
@@ -73,6 +74,10 @@ function connect() {
       return;
     }
     if (data.m !== mapId) return;
+    if (data.t==='dungeon-denied') {
+      for (const listener of dungeonDeniedListeners) listener(data.m);
+      return;
+    }
     if (data.t === 'arena-clock') {
       const now = performance.now(), rtt = now - data.sent;
       if (data.sent === lastClock && Number.isFinite(data.at) && rtt >= 0 && rtt < 1500 &&
@@ -388,6 +393,7 @@ export const presence = {
   onMeditation(listener) { meditationListeners.add(listener); return () => meditationListeners.delete(listener); },
   onKnockout(listener) { koListeners.add(listener); return () => koListeners.delete(listener); },
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
+  onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
   iceBoss:() => iceBossState,
   wolfReward:() => wolfReward,

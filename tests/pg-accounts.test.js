@@ -86,6 +86,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(await (await achievementCall('PUT', {id:null})).json(), {equipped:null});
   assert.equal(await store.equippedAchievement(achievementAccount.id), undefined);
 
+  const dungeonId = 'dong-bang-mach';
+  const enterDungeon = () => call('dungeons/enter', {
+    method:'POST', token:oldToken, headers:achievementHeaders, body:{id:dungeonId}
+  });
+  assert.equal((await enterDungeon()).status, 409);
+  const dungeonCatalog = await call('dungeons', {token:oldToken, headers:achievementHeaders});
+  assert.deepEqual((await dungeonCatalog.json()).items, [{id:dungeonId, used:0, limit:3, active:false}]);
+
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const registered = await call('register', {method:'POST', body:credentials});
   assert.equal(registered.status, 201);
@@ -310,4 +318,20 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await store.saveLocation(accountId,{...cavePosition,x:2737.5});
   const [row]=await adapter.query('select x from game.characters where account_id = $1',[accountId]);
   assert.equal(Number(row.x),1368.75);
+  const leaderParty = (action) => call('party',{token:oldToken,headers:achievementHeaders,method:'POST',body:{action}});
+  assert.equal((await leaderParty('create')).status,200);
+  const [partyRow]=await adapter.query('select party_id from game.party_members where account_id=$1',[achievementAccount.id]);
+  await adapter.query('insert into game.party_members (account_id,party_id) values ($1,$2)',[accountId,partyRow.party_id]);
+  assert.equal((await leaderParty('ready')).status,200);
+  assert.equal((await call('party',{token:loginToken,headers:bound(standby),method:'POST',body:{action:'ready'}})).status,200);
+  assert.equal((await enterDungeon()).status,200);
+  const run=await store.dungeonRun(accountId,dungeonId);
+  assert.ok(run?.id);
+  assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).id,run.id);
+  await store.saveDungeonPosition(run.id,accountId,{x:1900,y:950});
+  assert.deepEqual((await store.dungeonRun(accountId,dungeonId)).position,{x:1900,y:950});
+  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:1,limit:3,active:true}]);
+  await store.finishDungeonRun(run.id,Date.now());
+  assert.equal(await store.dungeonRun(accountId,dungeonId),undefined);
+
 });

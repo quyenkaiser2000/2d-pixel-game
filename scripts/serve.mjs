@@ -61,6 +61,9 @@ const presence = attachPresence(server, accounts.identify, {
   readHealth:accounts.readHealth,
   saveHealth:accounts.saveHealth,
   saveLocation:accounts.saveLocation,
+  dungeonRun:accounts.dungeonRun,
+  finishDungeonRun:accounts.finishDungeonRun,
+  saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
   play:accounts.play
 });

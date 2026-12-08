@@ -2,23 +2,25 @@
   position: absolute;
   inset-block-start: 12%;
   inset-inline-end: calc(100% + clamp(4px, .8vw, 10px));
-  display: grid;
+  display: flex;
   gap: 5px;
   pointer-events: none;
 }
-#achievements-button {
+#achievements-button,
+#dungeons-button {
   --tool-size: clamp(35px, 3.7vw, 48px);
   width: var(--tool-size);
   aspect-ratio: 1;
   padding: 0;
   border: 1px solid #ac8c58;
   border-radius: 8px;
-  background: url("../../assets/ui/achievements/icon.webp") center / 92% no-repeat, #153039;
+  background: var(--tool-art) center / 92% no-repeat, #153039;
   box-shadow: inset 0 0 0 2px #223734, 0 2px 5px #070e16a8;
   pointer-events: auto;
   cursor: pointer;
 }
-#achievements-button:is(:hover, :focus-visible) { background-color: #31534c; border-color: #f7d68b }
+#achievements-button { --tool-art: url("../../assets/ui/achievements/icon.webp") }
+:is(#achievements-button, #dungeons-button):is(:hover, :focus-visible) { background-color: #31534c; border-color: #f7d68b }
 #feature-icon[data-hud-page="achievements"] { background: url("../../assets/ui/achievements/icon.webp") center / contain no-repeat }
 
 .achievement-frame {

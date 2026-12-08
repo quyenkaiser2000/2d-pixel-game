@@ -28,6 +28,7 @@ import {iceVeinMapId, canWalk as iceCanWalk, isBossRoom, spawn as iceSpawn} from
 import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {createIceBoss} from './pve-ice-boss.mjs';
 import {createPveMotion} from './pve-motion.mjs';
+import {dungeons} from '../src/maps/dungeons.js';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
@@ -105,20 +106,31 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const guardianSwordLocks = new Map();
   const swordLungeLocks = new Map();
   const pendingMelee = [];
-  const cavernBoss=createIceBoss({
-    onHitPlayer(player,damage,now,_kind,attackId) {
-      if (player.safeUntil>now) return 'protected';
-      if (guarded({id:iceBoss.id,name:iceBoss.name},player,iceBoss.id+':'+attackId,now)) return 'block';
-      if (!hurt(player,damage)) return 'protected';
-      player.iceBossHurtAt=now;
-      return 'hit';
-    },
-    onResult(player,result) {
-      for (const [socket,watcher] of inMap(iceVeinMapId)) if (watcher===player) {
-        send(socket,{t:'ice-boss-result',m:iceVeinMapId,...result});
-      }
-    }
-  });
+  const dungeonRooms=new Map();
+
+  function openDungeonRoom(run) {
+    const existing=dungeonRooms.get(run.id);
+    if (existing) return existing;
+    const room={id:run.id,expiresAt:run.expiresAt,positions:new Map()};
+    room.boss=createIceBoss({
+      onHitPlayer(player,damage,now,_kind,attackId) {
+        if (player.safeUntil>now) return 'protected';
+        if (guarded({id:iceBoss.id,name:iceBoss.name},player,iceBoss.id+':'+attackId,now)) return 'block';
+        if (!hurt(player,damage)) return 'protected';
+        player.iceBossHurtAt=now;
+        return 'hit';
+      },
+      onResult(player,result) {
+        for (const [socket,watcher] of inPlayerRoom(player)) if (watcher===player) {
+          send(socket,{t:'ice-boss-result',m:iceVeinMapId,...result});
+        }
+      },
+      onDefeat(now) { room.defeatedAt=now; }
+    });
+    dungeonRooms.set(run.id,room);
+    return room;
+  }
+
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -149,7 +161,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
-        spiritRoots:profile?.spiritRoots, initialLocation:profile?.location,
+        spiritRoots:profile?.spiritRoots,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       if (profile?.accountId != null) {
@@ -202,8 +214,31 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             return;
           }
         }
+        const mapRequest=input.t==='map' ? Symbol() : undefined;
+        if (mapRequest) player.mapRequest=mapRequest;
         if ((input.t === 'map' || input.t === 's') && typeof input.m === 'string' && mapPattern.test(input.m) && input.m !== player.map) {
+          if (input.t==='s' && (dungeons.has(input.m) || dungeons.has(player.map))) return;
+          let room;
+          if (dungeons.has(input.m)) {
+            let run;
+            try {
+              if (player.accountId!=null && player.play && !health.deadUntil) {
+                run=await persistence?.dungeonRun?.(player.accountId,input.m);
+              }
+            } catch (error) {
+              console.error('Không đọc được phòng bí cảnh',error);
+            }
+            if (players.get(ws)!==player || player.mapRequest!==mapRequest) return;
+            if (!run || run.expiresAt<=Date.now() || health.deadUntil) {
+              send(ws,{t:'dungeon-denied',m:input.m});
+              return;
+            }
+            room=openDungeonRoom(run);
+            if (run.position && !room.positions.has(player.accountId)) room.positions.set(player.accountId,run.position);
+          }
+          saveRoomPosition(player);
           endGuardianSword(player);
+          player.dungeonRoom=room;
           player.moonSword = null;
           player.heavenSword = null;
           player.swordLunge = null;
@@ -219,7 +254,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.technique = null;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
-          if (player.map!==iceVeinMapId) player.initialLocation=undefined;
           stopMeditation(player,now);
         }
         if (input.t === 's' && input.m === player.map) {
@@ -230,9 +264,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           const down = previous && player.knockdownUntil > now;
           if (cave) {
             if (!player.caveMotion) {
-              const saved=player.initialLocation;
-              player.initialLocation=undefined;
-              const origin=saved?.map===iceVeinMapId && iceCanWalk(saved.x,saved.y) ? saved : {x:iceSpawn[0],y:iceSpawn[1]};
+              const saved=player.dungeonRoom.positions.get(player.accountId);
+              const origin=saved && iceCanWalk(saved.x,saved.y) ? saved : {x:iceSpawn[0],y:iceSpawn[1]};
               player.caveMotion=createPveMotion(player,{origin,canWalk:iceCanWalk,now});
             }
             if (!player.caveMotion.input(input,now)) return;
@@ -358,10 +391,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
-  const inMap = map => [...players].filter(([, other]) => other.map === map);
+  const roomKey = player => player.dungeonRoom?.id ?? player.map;
+  const inPlayerRoom = player => [...players].filter(([,other]) => roomKey(other)===roomKey(player));
 
   function inIceFight(player) {
-    return player?.map===iceVeinMapId && player.accountId!=null && !player.health.deadUntil &&
+    return player?.dungeonRoom && player.accountId!=null && !player.health.deadUntil &&
       player.state && isBossRoom(player.state.x,player.state.y);
   }
 
@@ -373,10 +407,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function iceTarget(player,now) {
-    const target=inIceFight(player) && cavernBoss.target();
+    const boss=player.dungeonRoom?.boss;
+    const target=inIceFight(player) && boss.target();
     if (!target) return;
     function hit(multiplier,direct=false,opening=direct) {
-      if (cavernBoss.hit(player,multiplier,now,{direct,opening})) markCombat(player,now);
+      if (boss.hit(player,multiplier,now,{direct,opening})) markCombat(player,now);
     }
     return {...target,key:iceBoss.id,hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
   }
@@ -408,6 +443,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function moveToRespawn(player, now) {
     endGuardianSword(player);
+    if (player.dungeonRoom) {
+      const {id,positions}=player.dungeonRoom;
+      const position={x:iceSpawn[0],y:iceSpawn[1]};
+      positions.set(player.accountId,position);
+      void Promise.resolve().then(()=>persistence?.saveDungeonPosition?.(id,player.accountId,position))
+        .catch(error=>console.error('Không lưu được vị trí hồi sinh trong bí cảnh',error));
+    }
+    player.dungeonRoom=undefined;
     player.moonSword = null;
     player.heavenSword = null;
     player.swordLunge = null;
@@ -460,9 +503,20 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
+  function saveRoomPosition(player) {
+    const {dungeonRoom,state,health,accountId}=player;
+    if (dungeonRoom && state && !health.deadUntil && iceCanWalk(state.x,state.y)) {
+      const position={x:state.x,y:state.y};
+      dungeonRoom.positions.set(accountId,position);
+      void Promise.resolve().then(()=>persistence?.saveDungeonPosition?.(dungeonRoom.id,accountId,position))
+        .catch(error=>console.error('Không lưu được vị trí trong bí cảnh',error));
+    }
+  }
+
   function disconnect(ws,cleanClose=false) {
     const player=players.get(ws);
     if (!player) return;
+    saveRoomPosition(player);
     players.delete(ws);
     endGuardianSword(player);
     if (player.health.meditator?.player === player) endMeditation(player.health,Date.now(),false);
@@ -503,7 +557,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function arenaImpactReady(player, at, now) {
     if (now < at) return false;
     if (now >= at + arenaImpactGraceMs) return true;
-    for (const [, target] of inMap(player.map)) {
+    for (const [, target] of inPlayerRoom(player)) {
       if (target.health !== player.health && target.state && !target.health.deadUntil && target.safeUntil <= at &&
           !(target.trail.at(-1)?.at >= at)) return false;
     }
@@ -524,11 +578,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (!inIceFight(attacker) || state.mt || state.da || state.j || swing.index!==index || swing.initialAge>.105 ||
           at-swing.startedAt<Math.max(55,technique.strike*1000-120) || at-(attacker.health.lastIceStrikeAt??0)<225) return;
       attacker.health.lastIceStrikeAt=at;
-      if (cavernBoss.melee(attacker,state,axis,technique,now)) markCombat(attacker,now);
+      if (attacker.dungeonRoom.boss.melee(attacker,state,axis,technique,now)) markCombat(attacker,now);
       return;
     }
     let contacted = false;
-    for (const [peer, target] of inMap(map)) {
+    for (const [peer, target] of inPlayerRoom(attacker)) {
       if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
           now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
       const movement = arena ? arenaTargetAt(target.trail, at, canWalk) : meleeTargetAt(target.trail,at);
@@ -573,7 +627,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       target.bladeLock = null;
       Object.assign(target.state, {f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
     } else if (detail.down) detail = {...detail, down:undefined};
-    for (const [ws] of inMap(attacker.map)) {
+    for (const [ws] of inPlayerRoom(attacker)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
         dmg:damage, hp:target.health.hp, mh:target.stats.maxHp, ko});
@@ -602,7 +656,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.moonSword = {x,y,at:now,stage:0};
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
-    for (const [peer] of inMap(player.map)) {
+    for (const [peer] of inPlayerRoom(player)) {
       if (peer !== ws) send(peer,{t:'moon-sword',m:player.map,x,y});
     }
   }
@@ -613,7 +667,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (safeMaps.has(player.map)) return;
     const wolf = player.wolfBattle?.target();
     if (wolf) yield {...wolf,key:player.wolfBattle,hitWolf:wolf.hit};
-    for (const [,target] of inMap(player.map)) {
+    for (const [,target] of inPlayerRoom(player)) {
       if (target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
       yield {key:target.health, x:target.state.x, y:target.state.y, target};
     }
@@ -634,7 +688,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (now < (swordLungeLocks.get(key) ?? 0)) return;
     swordLungeLocks.set(key, now + phaPhongKiemSkill.cooldown * 1000);
     const {x,y} = position;
-    const boss=player.map===iceVeinMapId && cavernBoss.target();
+    const boss=player.dungeonRoom?.boss.target();
     const aimDistance=boss?Math.hypot(boss.x-x,boss.y-y):Infinity;
     const {distance,passDistance}=phaPhongKiemEffect;
     const travel=aimDistance<=distance?Math.max(distance,aimDistance+passDistance):distance;
@@ -702,7 +756,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
     const seed = heavenSwordSeed(x,y);
-    for (const [peer] of inMap(player.map)) {
+    for (const [peer] of inPlayerRoom(player)) {
       if (peer !== ws) send(peer,{t:'heaven-sword',m:player.map,x,y,seed,rank:profile.rank});
     }
   }
@@ -735,7 +789,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     guardianSwordLocks.set(key,now+guardianSwordSkill.cooldown*1000);
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
-    for (const [peer,other] of inMap(player.map)) {
+    for (const [peer,other] of inPlayerRoom(player)) {
       if (other!==player) send(peer,{t:'guardian-sword',phase:'start',m:player.map,a:player.id,x,y,d:owner.direction,rank:profile.rank});
     }
   }
@@ -743,7 +797,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function endGuardianSword(player) {
     if (!player.guardianSword) return;
     player.guardianSword = null;
-    for (const [peer,other] of inMap(player.map)) {
+    for (const [peer,other] of inPlayerRoom(player)) {
       if (other!==player) send(peer,{t:'guardian-sword',phase:'end',m:player.map,a:player.id});
     }
   }
@@ -779,7 +833,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       dealDamage(player,target,cast.profile.damageMultiplier,{i:-1,s:'guardian-sword'},now);
     },blade => {
       const {x,y,key:target} = blade.goal;
-      for (const [peer,other] of inMap(player.map)) {
+      for (const [peer,other] of inPlayerRoom(player)) {
         send(peer,{t:'guardian-sword',phase:'launch',m:player.map,a:player.id,b:blade.index,x,y,target,
           mine:peer===ws,targetMine:other.id===target});
       }
@@ -799,11 +853,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player.map===iceVeinMapId && inIceFight(player)) {
       const {x,y}=player.state;
       player.iceFlyingSword=createFlyingSwordCast({x,y,axis:directions[direction]??directions[2],direction,
-        target:()=>targetId===iceBoss.id?cavernBoss.target():undefined});
+        target:()=>targetId===iceBoss.id?player.dungeonRoom?.boss.target():undefined});
     }
     player.flyingSwords.set(c, {at:now, x:player.state.x, y:player.state.y, target:targetId, blades:new Set(), blasted:new Set()});
     for (const key of player.flyingSwords.keys()) if (player.flyingSwords.size > 3) player.flyingSwords.delete(key);
-    for (const [other, watcher] of inMap(player.map)) {
+    for (const [other, watcher] of inPlayerRoom(player)) {
       if (other === ws) continue;
       send(other, {t:'fsc', m:player.map, a:player.id, c, x:player.state.x, y:player.state.y, d:direction,
         pvp:input.pvp === true && player.map!==iceVeinMapId && targetId !== 'wolf', tg:targetId, mine:targetId === watcher.id});
@@ -885,14 +939,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!player.learnedSkills.includes(swordGuardSkillId) || player.health.deadUntil > now || !player.state) return;
     if (!startSkillCooldown(player,'guardReadyAt',swordGuardCooldownMs,now)) return;
     raiseGuard(player.guard, player.arenaSequence ? arenaSampleTime(inputAt, now) : now);
-    for (const [other] of inMap(player.map)) if (other !== ws) send(other, {t:'grd', m:player.map, a:player.id, on:true});
+    for (const [other] of inPlayerRoom(player)) if (other !== ws) send(other, {t:'grd', m:player.map, a:player.id, on:true});
   }
 
   // Nhát kỹ năng castKey của attacker trúng victim: đã bị hộ thể đỡ thì không trừ máu, không gắn trạng thái.
   function guarded(attacker, victim, castKey, now) {
     const {blocked, broke} = guardAgainst(victim.guard, castKey, now);
     if (broke) {
-      for (const [ws] of inMap(victim.map)) {
+      for (const [ws] of inPlayerRoom(victim)) {
         send(ws, {t:'grd', m:victim.map, a:victim.id, by:attacker.id, broke:true, an:attacker.name, fx:attacker.state?.x, fy:attacker.state?.y});
       }
     }
@@ -912,8 +966,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.domainPose = {direction:d, at:now};
     endMeditation(player.health, now);
     player.health.lastCombatAt = now;
-    domains.push({ws, player, map:player.map, c, at:now, x, y, pulsed:0, struck:new Set(), exploded:false});
-    for (const [other] of inMap(player.map)) {
+    domains.push({ws, player, map:player.map, room:player.dungeonRoom, c, at:now, x, y, pulsed:0, struck:new Set(), exploded:false});
+    for (const [other] of inPlayerRoom(player)) {
       if (other === ws) continue;
       send(other, {t:'sdc', m:player.map, a:player.id, c, x, y, d, px:x, py:y,pvp:input.pvp === true});
     }
@@ -930,7 +984,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (let index = domains.length - 1; index >= 0; index--) {
       const domain = domains[index];
       const elapsed = (now - domain.at) / 1000;
-      const alive = players.has(domain.ws) && domain.player.map === domain.map;
+      const alive = players.has(domain.ws) && domain.player.map === domain.map && domain.player.dungeonRoom===domain.room;
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
@@ -998,10 +1052,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const {x,y} = origin;
     const arena = player.map === arenaMap && Boolean(player.arenaSequence);
     const at = now + (arena ? arenaCastLeadMs : 0);
-    const blade = {ws, player, map:player.map, c, at, arena, x, y, aim,pvp:arena || input.pvp === true && !safeMaps.has(player.map)};
+    const blade = {ws, player, map:player.map, room:player.dungeonRoom, c, at, arena, x, y, aim,pvp:arena || input.pvp === true && !safeMaps.has(player.map)};
     heavenBlades.push(blade);
     if (blade.pvp) player.bladeLock = {cast:blade, until:at + heavenBladeLockEnd(blade)*1000};
-    for (const [other] of inMap(player.map)) {
+    for (const [other] of inPlayerRoom(player)) {
       if (other === ws && !arena) continue;
       send(other, {t:'tkc', m:player.map, a:player.id, c, x, y, pvp:blade.pvp, at:arena ? at : undefined,
         ax:Math.round(aim.x * 1000), ay:Math.round(aim.y * 1000)});
@@ -1014,7 +1068,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const impactAt = blade.at + heavenBladeTiming.strike * 1000;
       if (blade.arena ? !arenaImpactReady(blade.player, impactAt, now) : now < impactAt) continue;
       heavenBlades.splice(index, 1);
-      if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.health.deadUntil > now) continue;
+      if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.dungeonRoom!==blade.room || blade.player.health.deadUntil > now) continue;
       const boss=iceTarget(blade.player,now);
       if (boss) {
         const multiplier=heavenBladeMultiplier(blade,blade.aim,boss,boss.radius);
@@ -1050,7 +1104,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (blade.pvp) {
         blade.result = result;
         if (blade.player.bladeLock?.cast === blade) blade.player.bladeLock.until = blade.at+heavenBladeLockEnd(blade)*1000;
-        for (const [socket] of inMap(blade.map)) send(socket, {t:'tkc-result', m:blade.map, a:blade.player.id, c:blade.c, result,
+        for (const [socket] of inPlayerRoom(blade.player)) send(socket, {t:'tkc-result', m:blade.map, a:blade.player.id, c:blade.c, result,
           at:blade.arena ? impactAt : undefined});
       }
     }
@@ -1108,15 +1162,41 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     const now = Date.now();
     // Wait one sample for movement to bracket the strike, then resolve at its original time.
-    const cavernPlayers=inMap(iceVeinMapId).map(([,player])=>player);
-    for (const player of cavernPlayers) {
+    const roomPlayers=new Map();
+    for (const [ws,player] of players) {
+      const room=player.dungeonRoom;
+      if (!room) continue;
+      if (room.expiresAt<=now) {
+        endGuardianSword(player);
+        player.dungeonRoom=undefined;
+        player.map=null;
+        player.state=null;
+        player.caveMotion=undefined;
+        send(ws,{t:'dungeon-denied',m:iceVeinMapId});
+        continue;
+      }
+      if (!roomPlayers.has(room)) roomPlayers.set(room,[]);
       if (!player.caveMotion || !player.state) continue;
+      roomPlayers.get(room).push(player);
       player.caveMotion.advance(now);
       Object.assign(player.state,player.caveMotion.snapshot());
       const lunge=player.swordLunge;
-      if (lunge) sweepSwordLunge(player, now, !lunge.blocked && now-lunge.at<swordLungeDurationMs);
+      if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
     }
-    cavernBoss.tick(tickMs/1000,now,cavernPlayers.filter(inIceFight));
+    for (const [id,room] of dungeonRooms) {
+      if (room.expiresAt<=now) { dungeonRooms.delete(id); continue; }
+      const members=roomPlayers.get(room);
+      if (members?.length) room.boss.tick(tickMs/1000,now,members.filter(inIceFight));
+      if (room.defeatedAt && !room.completed && now>=(room.nextCompletionWrite??0)) {
+        room.nextCompletionWrite=Infinity;
+        void Promise.resolve().then(()=>persistence?.finishDungeonRun?.(id,room.defeatedAt))
+          .then(()=>{room.completed=true;})
+          .catch(error=>{
+            room.nextCompletionWrite=Date.now()+1000;
+            console.error('Không lưu được kết quả bí cảnh',error);
+          });
+      }
+    }
     for (const entry of pendingMelee.splice(0)) {
       const {ws, player, melee} = entry;
       if (!players.has(ws) || player.map !== melee.map) continue;
@@ -1212,7 +1292,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const byMap = new Map();
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
-      if (!byMap.has(player.map)) byMap.set(player.map, []);
+      if (!byMap.has(roomKey(player))) byMap.set(roomKey(player), []);
       const {f, da, j, jl, mt, ...state} = player.state;
       const age = now - (player.arenaSequence ? player.trail.at(-1)?.at ?? player.stateAt : player.stateAt);
       const fightAge = f ? f[2] + age / 1000 : 0;
@@ -1223,7 +1303,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const domainPose = player.domainPose;
       const domainAge = domainPose ? (now - domainPose.at) / 1000 : swordDomainTiming.busy;
       if (domainAge >= swordDomainTiming.busy) player.domainPose = null;
-      byMap.get(player.map).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
+      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, achievement:player.achievement ?? undefined,
         f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],fightAge] : 0,
@@ -1242,9 +1322,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
-      const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
+      const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
-        iceBoss:player.map===iceVeinMapId ? cavernBoss.snapshot(now) : undefined,
+        iceBoss:player.dungeonRoom?.boss.snapshot(now),
         wolf:player.map === wolfMap && player.wolfBattle ? {...player.wolfBattle.snapshot(),
           ...(player.wolfRespawnAt > now && {respawnMs:player.wolfRespawnAt - now})} : undefined,
         wolfReward:player.wolfReward,

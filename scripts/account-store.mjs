@@ -9,6 +9,7 @@ import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
+import {findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
 
 // Keep Ice Vein locations in the original coordinate units on disk.
 export function scaleStoredLocation(location, reading=false) {
@@ -62,6 +63,14 @@ const schema = `
   CREATE TABLE IF NOT EXISTS character_achievements (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
     achievement_id TEXT NOT NULL REFERENCES achievements(id)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS dungeon_admissions (
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    dungeon_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    used INTEGER NOT NULL CHECK (used >= 0),
+    admitted_until INTEGER NOT NULL CHECK (admitted_until >= 0),
+    PRIMARY KEY (account_id, dungeon_id)
   ) STRICT;
   INSERT OR IGNORE INTO achievements VALUES
     ('van-kiem-tan-tu','Vấn Kiếm Tân Tú','common',1,1),
@@ -220,6 +229,7 @@ export async function openAccountStore(file, legacyFile) {
   try {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     db.exec(schema);
+    db.exec(sqlitePartySchema);
     transaction(() => {
       // SQLite cannot alter a CHECK constraint on an existing table.
       const {sql} = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'character_appearances'").get();
@@ -458,6 +468,18 @@ export async function openAccountStore(file, legacyFile) {
         });
       },
       equippedAchievement: id => chosenAchievement.get(id),
+      dungeonRun: (id,dungeonId) => runSqlite(db,findDungeonRun(id,dungeonId)),
+      finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
+      saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),
+      partyDungeons(hash,tab,command) {
+        return transaction(() => {
+          const account=session.get(hash,Date.now());
+          if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
+          if (!appearanceFor.get(account.id) && !revisionFor.get(account.id)) return {status:409};
+          return runSqlite(db,managePartyDungeons(account.id,command));
+        });
+      },
       achievements(hash, tab, id) {
         return transaction(() => {
           const account = session.get(hash, Date.now());

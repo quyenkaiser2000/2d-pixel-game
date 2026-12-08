@@ -675,27 +675,38 @@ test('Máy chủ không cho dịch chuyển tức thời ngoài trường đấu
   assert.ok(x > 500 && x <= 500 + 260, `x = ${x}`);
 });
 
-test('Hồ Lõi: boss chia sẻ HP giữa các kết nối và máy chủ bỏ qua sát thương do client khai', async t => {
+const testDungeonRooms=positionFor=>({
+  play:async()=>({status:200}),
+  dungeonRun:async account=>({id:account==='other'?'second-room':'first-room',
+    expiresAt:Date.now()+60_000,position:positionFor(account)})
+});
+
+test('Hồ Lõi: boss chia sẻ HP trong cùng phòng, cách ly đội khác và bỏ sát thương client khai', async t => {
   const map='dong-bang-mach';
   const {home,maxHp}= (await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
   const {spawn}=await import('../src/maps/dong-bang-mach/layout.js');
   const server=createServer();
+  const positionFor=name=>name==='teleport' ? undefined : name==='fighter'
+    ? {x:home.x-100,y:home.y} : {x:home.x,y:home.y+330};
   const profile=req=>{
     const name=req.headers['x-test-account'];
-    const point=name==='fighter'?{x:home.x-100,y:home.y}:{x:home.x,y:home.y+330};
-    return name && {accountId:name,name,location:name==='teleport'?undefined:{map,...point},
+    const point=positionFor(name);
+    return name && {accountId:name,name,play:{},location:name==='teleport'?undefined:{map,...point},
       stats:{attack:64,defense:25,maxHp:360,maxQi:120,maxStamina:120}};
   };
-  const multiplayer=attachPresence(server,profile);
+  const multiplayer=attachPresence(server,profile,testDungeonRooms(positionFor));
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
   const port=server.address().port;
-  const [fighter,watcher,teleport]=await Promise.all(['fighter','watcher','teleport'].map(name=>open(port,name)));
+  const [fighter,watcher,teleport,other]=await Promise.all(['fighter','watcher','teleport','other'].map(name=>open(port,name)));
+  for (const peer of [fighter,watcher,teleport,other]) peer.send({t:'map',m:map});
+  await Promise.all([fighter,watcher,teleport,other].map(peer=>peer.next(m=>m.iceBoss)));
   let sequence=0;
   const pose=(x,y,f=0,move)=>({t:'s',m:map,q:++sequence,x,y,d:1,f,move});
   fighter.send(pose(home.x-100,home.y));
   watcher.send(pose(home.x,home.y+330));
   teleport.send(pose(home.x,home.y));
+  other.send(pose(home.x,home.y));
   const initial=await watcher.next(m=>m.iceBoss && m.p.some(actor=>actor.n==='teleport'));
   assert.equal(initial.iceBoss.hp,maxHp);
   assert.equal(initial.p.find(actor=>actor.n==='teleport').x,spawn[0]);
@@ -717,6 +728,9 @@ test('Hồ Lõi: boss chia sẻ HP giữa các kết nối và máy chủ bỏ q
   const [left,right]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.iceBoss?.hp!==undefined && m.iceBoss.hp<maxHp)));
   assert.equal(left.iceBoss.hp,maxHp-damage);
   assert.equal(right.iceBoss.hp,left.iceBoss.hp);
+  const isolated=await other.next(m=>m.iceBoss && m.at>=right.at);
+  assert.equal(isolated.iceBoss.hp,maxHp);
+  assert.deepEqual(isolated.p,[]);
   const hit=await fighter.next(m=>m.t==='ice-boss-result' && m.result==='hit',5500);
   assert.ok(hit.damage>0);
   assert.ok((await fighter.next(m=>m.iceBoss && m.me.h<360,4000)).me.h<360);
@@ -728,13 +742,15 @@ test('Hồ Lõi: ba người cùng trận nhận đúng kết quả riêng của
   const spots={tank:{x:1565,y:660},guard:{x:1410,y:690},dodge:{x:1610,y:880}};
   const multiplayer=attachPresence(server,req=>{
     const name=req.headers['x-test-account'];
-    return {accountId:name,name,location:{map,...spots[name]},learnedSkills:['kiem-khi-ho-the'],
+    return {accountId:name,name,play:{},location:{map,...spots[name]},learnedSkills:['kiem-khi-ho-the'],
       stats:{attack:55,defense:35,maxHp:800,maxQi:100,maxStamina:110}};
-  });
+  },testDungeonRooms(account=>spots[account]));
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
   const port=server.address().port;
   const [tank,guard,dodge]=await Promise.all(Object.keys(spots).map(name=>open(port,name)));
+  for (const peer of [tank,guard,dodge]) peer.send({t:'map',m:map});
+  await Promise.all([tank,guard,dodge].map(peer=>peer.next(m=>m.iceBoss)));
   const move=(peer,q,move)=>peer.send({t:'s',m:map,q,move,d:2});
   move(tank,1,[0,0]); move(guard,1,[0,0]); move(dodge,1,[0,0]);
   const first=await tank.next(m=>m.iceBoss?.phase==='windup');

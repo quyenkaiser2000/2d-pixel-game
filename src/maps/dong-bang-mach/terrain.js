@@ -1,5 +1,5 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
-import {beds, cell, floorAt, mapHeight, mapWidth, rooms, stairs} from './layout.js';
+import {beds, cell, floorAt, mapHeight, mapWidth, rooms, stairs, toWorldPoint} from './layout.js';
 import {drawGardenFloor, drawMineRails} from './branch-details.js';
 
 const colors = [
@@ -23,10 +23,10 @@ function drawAbyss(g,random) {
   g.fillRect(0,0,mapWidth,mapHeight);
   const outside = [[117,147],[238,294],[1392,122],[1550,283],[232,487],[1512,498],
     [83,625],[1574,666],[596,744],[1084,759],[583,1012],[1089,1014],[1501,1041],[230,1060]];
-  for (const [cx,cy] of outside) {
-    for (let i=0;i<28;i++) {
+  for (const [cx,cy] of outside.map(toWorldPoint)) {
+    for (let i=0;i<58;i++) {
       const angle=random()*Math.PI*2, spread=Math.sqrt(random());
-      const x=Math.round(cx+Math.cos(angle)*spread*126), y=Math.round(cy+Math.sin(angle)*spread*72);
+      const x=Math.round(cx+Math.cos(angle)*spread*205), y=Math.round(cy+Math.sin(angle)*spread*115);
       const w=16+Math.floor(random()*34), h=20+Math.floor(random()*48);
       polygon(g,'#101a2b',[[x-w,y],[x+w,y],[x+w-6,y+h],[x+10,y+h+8],[x-w+3,y+h-5]]);
       polygon(g,i%3===0?'#273953':'#1c2b42',[[x-w,y],[x-w+9,y-9],[x+w-10,y-12],[x+w,y-1],[x+6,y+8]]);
@@ -34,7 +34,7 @@ function drawAbyss(g,random) {
       if (random()<.16) pixel(g,x+4,y+8,2,12,'#39657f');
     }
   }
-  for (const [x,y] of [[155,250],[1466,200],[134,974],[1518,996]]) {
+  for (const [x,y] of [[155,250],[1466,200],[134,974],[1518,996]].map(toWorldPoint)) {
     ellipse(g,'#113245',x,y,88,40);
     ellipse(g,'#184555',x,y,60,25);
     for (let i=0;i<27;i++) {
@@ -107,7 +107,7 @@ function drawIceCracks(g,random) {
   g.beginPath();
   g.ellipse(x,y,rx-16,ry-16,0,0,Math.PI*2);
   g.clip();
-  for (let i=0;i<102;i++) {
+  for (let i=0;i<315;i++) {
     const sx=x-rx+random()*rx*2,sy=y-ry+random()*ry*2;
     const dx=12+random()*32,dy=14+random()*21;
     const tint=i%3===0?'#8bd3ea':'#65b3d0';
@@ -116,12 +116,12 @@ function drawIceCracks(g,random) {
     if(i%3===0) detailLine(g,sx+dx*.38,sy-dy*.6,sx+dx*.17,sy-dy,'#589bbf');
   }
   g.restore();
-  for (const [radius,height,color] of [[67,42,'#1d425f'],[61,38,'#49738c'],[51,31,'#335873'],[38,23,'#557e97'],[33,19,'#355c79']]) {
+  for (const [radius,height,color] of [[106,66,'#1d425f'],[100,62,'#49738c'],[83,52,'#335873'],[64,39,'#557e97'],[58,34,'#355c79']]) {
     ellipse(g,color,x,y,radius,height);
   }
   for (let n=0;n<12;n++) {
     const angle=n*Math.PI/6;
-    detailLine(g,x+Math.cos(angle)*43,y+Math.sin(angle)*27,x+Math.cos(angle)*60,y+Math.sin(angle)*37,'#1d405c');
+    detailLine(g,x+Math.cos(angle)*69,y+Math.sin(angle)*43,x+Math.cos(angle)*98,y+Math.sin(angle)*61,'#1d405c');
   }
 }
 

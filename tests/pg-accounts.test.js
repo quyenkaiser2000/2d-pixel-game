@@ -301,4 +301,13 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(afterWolf.progress.journeys['tuyet-lang-reward'].count, 2);
   assert.equal(afterWolf.progress.currency.linhThach,
     afterUnlock.progress.currency.linhThach + (receipt.stones - firstWolfReward.stones));
+
+  const cavePosition={map:'dong-bang-mach',x:2736,y:1578};
+  await adapter.query('update game.characters set map = $2, x = 1368, y = 789 where account_id = $1',
+    [accountId,cavePosition.map]);
+  const {account:oldCaveAccount}=await (await call('account',{token:loginToken})).json();
+  assert.deepEqual(oldCaveAccount.progress.location,cavePosition);
+  await store.saveLocation(accountId,{...cavePosition,x:2737.5});
+  const [row]=await adapter.query('select x from game.characters where account_id = $1',[accountId]);
+  assert.equal(Number(row.x),1368.75);
 });

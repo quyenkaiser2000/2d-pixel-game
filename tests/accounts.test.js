@@ -100,6 +100,20 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(restorePlayer(afterWolf.progress).player.cultivation.initiation.rootFragments, 1);
   assert.equal((await (await call('account', {token})).json()).account, null);
 
+  const cavePosition={map:'dong-bang-mach',x:1680,y:2112};
+  const rawDb=new DatabaseSync(file);
+  try {
+    rawDb.prepare('UPDATE characters SET map = ?, x = ?, y = ? WHERE account_id = ?')
+      .run(cavePosition.map,840,1056,accountId);
+    const {account:oldCaveAccount}=await (await call('account',{token:newToken})).json();
+    assert.deepEqual(oldCaveAccount.progress.location,cavePosition);
+    await api.saveLocation(accountId,{...cavePosition,x:1681.5});
+    const row=rawDb.prepare('SELECT x FROM characters WHERE account_id = ?').get(accountId);
+    assert.equal(row.x,840.75);
+  } finally {
+    rawDb.close();
+  }
+
   const logout = await call('logout', {method:'POST', token:newToken, body:{}});
   assert.equal(logout.status, 200);
   assert.equal((await (await call('account', {token:newToken})).json()).account, null);

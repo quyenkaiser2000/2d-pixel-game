@@ -1,6 +1,13 @@
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
 
+import {iceVeinMapId} from './dong-bang-mach/layout.js';
+
+const iceVeinAssets = Object.fromEntries(Object.entries({
+  pillar:'pillar', crystals:'crystals', herb:'herb', fire:'fire', boulder:'boulder', wall:'wall',
+  lantern:'lantern', crates:'crates', orePurple:'ore-purple', oreGold:'ore-gold', oreIce:'ore-ice', valve:'valve'
+}).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
+
 export const defaultMap = 'tong-mon';
 
 export const maps = new Map([
@@ -74,6 +81,12 @@ export const maps = new Map([
       campBeetle: new URL('../../assets/npcs/snow-camps/tuyet-dinh-trung.png', import.meta.url).href,
       campBoar: new URL('../../assets/npcs/snow-camps/suong-bi-tru.png', import.meta.url).href
     }
+  }],
+  [iceVeinMapId,{
+    name:'Động Băng Mạch',
+    highRes:true,
+    load:()=>import('./dong-bang-mach/map.js'),
+    assets:iceVeinAssets
   }],
   ['khe-truc', {
     name: 'Võ Quán Khê Trúc',

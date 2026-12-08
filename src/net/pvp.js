@@ -1,4 +1,5 @@
 import {mountNameplateHeight} from '../characters/con-swim.js';
+import {bossLock} from './boss-lock.js';
 import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
 import { directionFromVector, directions } from '../characters/directions.js';
@@ -39,24 +40,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function announcePveCast(skill, point, lock) {
     presence.publish(hero,combat,performance.now(),true);
     presence.sendPveCast(skill, point, lock ?? (isBossLock(lockedId) ? true : undefined));
-  }
-
-  // Vòng đỏ dưới thân boss thế giới khi đang khoá nó.
-  function drawBossLockRing(now, project) {
-    if (!isBossLock(lockedId)) return;
-    const boss=presence.worldBoss(), rules=bossRules();
-    if (!boss?.hp) return;
-    const focus=rules.focus ?? boss, [x,y]=project(focus.x,focus.y), rx=rules.hitRadius ?? 40, pulse=1+.04*Math.sin(now*6);
-    ctx.save();
-    ctx.translate(Math.round(x),Math.round(y));
-    ctx.scale(pulse,pulse);
-    ctx.lineWidth=3;
-    ctx.strokeStyle='#ff3a2fcc';
-    ctx.beginPath(); ctx.ellipse(0,0,rx,rx*.5,0,0,Math.PI*2); ctx.stroke();
-    ctx.lineWidth=2;
-    ctx.strokeStyle='#ff9a4f88';
-    ctx.beginPath(); ctx.ellipse(0,0,rx*1.06,rx*.53,0,0,Math.PI*2); ctx.stroke();
-    ctx.restore();
   }
 
   function hitWolf(technique) {
@@ -279,7 +262,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       drawDestination(performance.now() / 1000);
-      drawBossLockRing(performance.now() / 1000, renderOptions.project ?? ((x, y, height = 0) => [x, y - height]));
+      bossLock.active=isBossLock(lockedId) && Boolean(presence.worldBoss()?.hp);
       others.draw(other => other.y <= hero.y && visible(other), lockedId);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();

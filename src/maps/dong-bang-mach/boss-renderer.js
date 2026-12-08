@@ -1,3 +1,4 @@
+import {drawBossLockRing} from '../../net/boss-lock.js';
 import {clamp,ellipse,pixel} from '../../engine/pixels.js';
 import {presence} from '../../net/presence.js';
 import {iceBoss} from './boss-rules.js';
@@ -132,6 +133,7 @@ export function createIceBossRenderer(image, motion, reducedEffects) {
     ctx.globalAlpha=(hp?1:fall)*shadow;
     ellipse(ctx,'#0d2b457d',x,y+4,95*shadow,22*shadow);
     ellipse(ctx,'#132d4749',x,y+7,110*shadow,27*shadow);
+    drawBossLockRing(ctx,x,y+6,118*shadow,30*shadow,time);
     ctx.globalAlpha=hp?1:fall;
     ctx.translate(Math.round(x),Math.round(y-lift));
     ctx.scale(facing,1);

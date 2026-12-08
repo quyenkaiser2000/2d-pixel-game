@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {dungeons} from '../src/maps/dungeons.js';
-import {dungeonView,nextDungeonAdmission} from './dungeon-admission.mjs';
+import {admissionDuration,dungeonView,nextDungeonAdmission} from './dungeon-admission.mjs';
 
 export const sqlitePartySchema = `
   create table if not exists parties (
@@ -26,6 +26,7 @@ export const sqlitePartySchema = `
     account_id integer not null references accounts(id) on delete cascade,
     x integer,
     y integer,
+    entered_at integer,
     check ((x is null) = (y is null)),
     primary key (run_id, account_id)
   ) strict;
@@ -34,7 +35,7 @@ export const sqlitePartySchema = `
 
 const query = (sql,...params) => ({sql,params});
 const activeRun = (accountId,id,now) => query(`
-  select r.id, r.expires_at, m.x, m.y from @dungeon_run_members m join @dungeon_runs r on r.id=m.run_id
+  select r.id, r.expires_at, r.dungeon_id, m.x, m.y, m.entered_at from @dungeon_run_members m join @dungeon_runs r on r.id=m.run_id
   where m.account_id=? and r.dungeon_id=? and r.expires_at>? and r.completed_at is null
   order by r.expires_at desc limit 1`,accountId,id,now);
 const admission = (accountId,id) => query(
@@ -43,13 +44,32 @@ const failure = message => ({status:409,message});
 
 export function* findDungeonRun(accountId,id,now=Date.now()) {
   const [run]=yield activeRun(accountId,id,now);
-  if (run) return {id:run.id,expiresAt:Number(run.expires_at),
+  if (run) return {id:run.id,expiresAt:Number(run.expires_at),...(run.entered_at!=null && {enteredAt:Number(run.entered_at)}),
     ...(run.x!=null && run.y!=null && {position:{x:run.x,y:run.y}})};
 }
 
 export function* saveDungeonPosition(id,accountId,{x,y}) {
   yield query('update @dungeon_run_members set x=?, y=? where run_id=? and account_id=?',
     Math.round(x),Math.round(y),id,accountId);
+}
+
+// Trừ lượt trong ngày của riêng người chơi vào lần đầu bước vào lượt này; vào lại không trừ thêm.
+export function* enterDungeonRun(runId,accountId,now=Date.now()) {
+  const [member]=yield query(`select m.entered_at, r.dungeon_id from @dungeon_run_members m
+    join @dungeon_runs r on r.id=m.run_id
+    where m.run_id=? and m.account_id=? and r.expires_at>? and r.completed_at is null @lock`,runId,accountId,now);
+  if (!member) return false;
+  if (member.entered_at!=null) return true;
+  const dungeon=dungeons.get(member.dungeon_id);
+  if (!dungeon) return false;
+  const [row]=yield admission(accountId,member.dungeon_id);
+  const next=nextDungeonAdmission(dungeon,{...row,admitted_until:0},now);
+  if (!next) return false;
+  yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
+    values (?,?,?,?,0) on conflict (account_id,dungeon_id)
+    do update set day=excluded.day,used=excluded.used,admitted_until=0`,accountId,member.dungeon_id,next.day,next.used);
+  yield query('update @dungeon_run_members set entered_at=? where run_id=? and account_id=?',now,runId,accountId);
+  return true;
 }
 
 export function* finishDungeonRun(id,now) {
@@ -105,17 +125,14 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
       if (current.used>=current.limit) return failure(member.name+' đã hết lượt hôm nay.');
       if (yield* findDungeonRun(memberId,id,now)) return failure(member.name+' đang có một lượt bí cảnh mở.');
       if (Number(member.ready_until)<=now) return failure(member.name+' chưa sẵn sàng.');
-      reservations.push({memberId,...nextDungeonAdmission(listed,{...row,admitted_until:0},now)});
+      reservations.push(memberId);
     }
 
     const runId=randomUUID();
     yield query('insert into @dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)',
-      runId,partyId,id,reservations[0].admitted_until);
-    for (const {memberId,day,used} of reservations) {
-      // Only active dungeon_runs grant access. A legacy admission row only supplies the daily counter.
-      yield query(`insert into @dungeon_admissions (account_id,dungeon_id,day,used,admitted_until)
-        values (?,?,?,?,0) on conflict (account_id,dungeon_id)
-        do update set day=excluded.day,used=excluded.used,admitted_until=0`,memberId,id,day,used);
+      runId,partyId,id,now+admissionDuration);
+    // Chưa trừ lượt: mỗi người chỉ bị trừ khi thật sự bước vào (enterDungeonRun).
+    for (const memberId of reservations) {
       yield query('insert into @dungeon_run_members (run_id,account_id) values (?,?)',runId,memberId);
     }
     yield query('update @party_members set ready_until=0 where party_id=?',partyId);

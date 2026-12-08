@@ -677,6 +677,7 @@ test('Máy chủ không cho dịch chuyển tức thời ngoài trường đấu
 
 const testDungeonRooms=positionFor=>({
   play:async()=>({status:200}),
+  enterDungeonRun:async()=>true,
   dungeonRun:async account=>({id:account==='other'?'second-room':'first-room',
     expiresAt:Date.now()+60_000,position:positionFor(account)})
 });

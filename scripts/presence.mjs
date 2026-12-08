@@ -229,7 +229,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               console.error('Không đọc được phòng bí cảnh',error);
             }
             if (players.get(ws)!==player || player.mapRequest!==mapRequest) return;
-            if (!run || run.expiresAt<=Date.now() || health.deadUntil) {
+            let charged=Boolean(run?.enteredAt);
+            try {
+              if (run && !charged && !health.deadUntil) charged=Boolean(await persistence?.enterDungeonRun?.(run.id,player.accountId,Date.now()));
+            } catch (error) {
+              console.error('Không ghi nhận lượt bí cảnh',error);
+            }
+            if (players.get(ws)!==player || player.mapRequest!==mapRequest) return;
+            if (!run || !charged || run.expiresAt<=Date.now() || health.deadUntil) {
               send(ws,{t:'dungeon-denied',m:input.m});
               return;
             }

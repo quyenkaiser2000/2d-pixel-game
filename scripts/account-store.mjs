@@ -9,7 +9,7 @@ import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
-import {findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
+import {enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
 
 // Keep Ice Vein locations in the original coordinate units on disk.
 export function scaleStoredLocation(location, reading=false) {
@@ -230,6 +230,9 @@ export async function openAccountStore(file, legacyFile) {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     db.exec(schema);
     db.exec(sqlitePartySchema);
+    if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name='entered_at'").get()) {
+      db.exec('alter table dungeon_run_members add column entered_at integer');
+    }
     transaction(() => {
       // SQLite cannot alter a CHECK constraint on an existing table.
       const {sql} = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'character_appearances'").get();
@@ -469,6 +472,7 @@ export async function openAccountStore(file, legacyFile) {
       },
       equippedAchievement: id => chosenAchievement.get(id),
       dungeonRun: (id,dungeonId) => runSqlite(db,findDungeonRun(id,dungeonId)),
+      enterDungeonRun: (runId,accountId,now) => runSqlite(db,enterDungeonRun(runId,accountId,now)),
       finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
       saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),
       partyDungeons(hash,tab,command) {

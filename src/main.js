@@ -52,6 +52,10 @@ import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
 import { bindDungeons } from './ui/dungeons.js';
+import { bindWorldBoss } from './ui/world-boss.js';
+import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
+import { kunBoss } from './maps/bac-minh/boss-rules.js';
+import { seaMapId } from './maps/bac-minh/layout.js';
 
 const view = document.querySelector('#world');
 const ctx = view.getContext('2d', {alpha: false});
@@ -666,7 +670,7 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
-let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap;
+let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
 const forgeNewsQueue = [];
@@ -1613,7 +1617,7 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
 }
 
 for (const [id, info] of maps) {
-  if (dungeons.has(id)) continue;
+  if (dungeons.has(id) || id===seaMapId) continue;
   const button = document.createElement('button');
   button.type = 'button';
   button.dataset.map = id;
@@ -1637,6 +1641,7 @@ hud.travelToMap = async id => {
 
 function mapEntryIssue(id) {
   const map = maps.get(id);
+  if (id===seaMapId && (!onlineAccount || !worldBossEntry)) return 'Mở Boss thế giới cạnh Bí cảnh để vào Biển Bắc Minh.';
   if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào Động Băng Mạch.';
   if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
 }
@@ -1735,6 +1740,7 @@ async function showMap(id, route) {
       if (liveHero) showSkillHotbar(liveHero);
     }
     if (dungeons.has(activeMap) && activeMap!==id) dungeonAdmission=undefined;
+    if (activeMap===seaMapId && activeMap!==id) worldBossEntry=false;
     activeMap = id;
     if (id === retreatMapId && recordInitiationLesson(player,'lesson-retreat-entrance')) persistProgress();
     refreshQuestTracker();
@@ -1963,7 +1969,11 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
 });
 // Nút "Rời bí cảnh" luôn hiện trên HUD và trong bản đồ khi đang ở trong bí cảnh.
 function syncDungeonLeave() {
-  for (const button of document.querySelectorAll('.dungeon-leave')) button.hidden=!dungeons.has(activeMap);
+  const inside=dungeons.has(activeMap) || activeMap===seaMapId;
+  for (const button of document.querySelectorAll('.dungeon-leave')) {
+    button.hidden=!inside;
+    button.textContent=activeMap===seaMapId ? 'Rời Bắc Minh' : 'Rời bí cảnh';
+  }
 }
 for (const button of document.querySelectorAll('.dungeon-leave')) {
   button.addEventListener('click',async()=>{
@@ -1979,15 +1989,45 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
     } finally { button.disabled=false; syncDungeonLeave(); }
   });
 }
+const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
+  openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('./assets/ui/world-boss/kun.webp',import.meta.url).href},
+  online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
+  async enter() {
+    if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào lúc này.');
+    dungeonReturnMap=activeMap;
+    worldBossEntry=true;
+    if (await showMap(seaMapId)) { rememberMapInUrl(seaMapId); document.querySelector('#world-boss-dialog').close(); }
+    else worldBossEntry=false;
+  },
+  async leave() {
+    const destination=dungeonReturnMap ?? defaultMap;
+    if (await showMap(destination)) {
+      dungeonReturnMap=undefined;
+      rememberMapInUrl(destination);
+      document.querySelector('#world-boss-dialog').close();
+    }
+  }
+});
+document.querySelector('#world-boss-button').addEventListener('click',()=>{
+  if (liveHero && !pendingMap && !isDialogOpen()) worldBossPanel.open();
+});
+// Chấm xanh trên nút khi boss đang mở.
+setInterval(()=>{
+  const info=presence.worldBossInfo();
+  const button=document.querySelector('#world-boss-button');
+  button.toggleAttribute('data-open',Boolean(info?.open && !info.defeated));
+},1000);
 document.querySelector('#dungeons-button').addEventListener('click',()=>{
   if (liveHero && !pendingMap && !isDialogOpen()) dungeonPanel.open();
 });
 presence.onDungeonDenied(async id=>{
   if (activeMap!==id) return;
   dungeonAdmission=undefined;
+  worldBossEntry=false;
   if (await showMap(defaultMap)) {
     rememberMapInUrl(defaultMap,true);
-    showStatus('Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
+    showStatus(id===seaMapId ? 'Biển Bắc Minh đã đóng. Mở Boss thế giới để xem giờ mở tiếp theo.'
+      : 'Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
   }
 });
 const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
@@ -2019,6 +2059,11 @@ accounts.init().then(async ({account, offline}) => {
     player = restored.player;
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;
+    if (initialPosition?.map===seaMapId) {
+      // Server vẫn kiểm tra lại giờ mở; ở đây chỉ để khỏi bị chặn bởi cổng nhập cảnh của máy khách.
+      if (worldBossSchedule(Date.now()).open) worldBossEntry=true;
+      else initialPosition=undefined;
+    }
     if (dungeons.has(initialPosition?.map)) {
       const id=initialPosition.map;
       const {items}=await accounts.loadDungeons().catch(()=>({items:[]}));

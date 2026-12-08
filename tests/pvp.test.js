@@ -780,12 +780,15 @@ test('Biển Bắc Minh: hai kết nối cùng nhận HP Côn, server bỏ qua v
     const name=req.headers['x-test-account'];
     const location=name==='fighter'?{map,x:home.x-151,y:home.y}:undefined;
     return {accountId:name,name,location,stats:{attack:64,defense:25,maxHp:360,maxQi:120,maxStamina:120}};
-  });
+  },undefined,{bossSchedule:()=>({open:true,windowStart:0,closesAt:Date.now()+3_600_000,nextStart:0})});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
   const [fighter,watcher]=await Promise.all(['fighter','watcher'].map(name=>open(server.address().port,name)));
   let q=0;
   const pose=(f=0)=>({t:'s',m:map,q:++q,x:home.x-151,y:home.y,d:1,f});
+  fighter.send({t:'map',m:map});
+  watcher.send({t:'map',m:map});
+  await new Promise(resolve=>setTimeout(resolve,100));
   fighter.send(pose());
   watcher.send(pose());
   const initial=await fighter.next(m=>m.kunBoss && m.p.some(actor=>actor.n==='watcher'));

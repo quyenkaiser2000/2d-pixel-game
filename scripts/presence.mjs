@@ -31,6 +31,8 @@ const tickMs = 66;
 const arenaCastLeadMs = 120;
 // Giới hạn di chuyển ngoài trường đấu: tốc độ đi khi cưỡi thú (136.5 × 1.5) có dư, cộng một khoản bộc phát cho lướt và Phá Phong Kiếm.
 const moveRate = 280, moveBurst = 260;
+// Tuyết Lang đã bị hạ sẽ xuất hiện lại sau chừng này (tính từ lúc thưởng đã được ghi xong).
+const wolfRespawnMs = 30_000;
 const arenaImpactGraceMs = 125;
 const combatDisconnectMs = 10_000;
 const jumpPoseTimeoutMs = 3 * tickMs;
@@ -188,7 +190,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.swordLunge = null;
           player.bladeLock = null;
           player.domainPose = null;
-          if (player.map === wolfMap) player.wolfBattle = undefined;
+          if (player.map === wolfMap) { player.wolfBattle = undefined; player.wolfRespawnAt = 0; }
           player.map = input.m;
           player.state = null;
           player.arenaSequence = 0;
@@ -351,6 +353,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.domainPose = null;
     stopMeditation(player, now);
     player.wolfBattle = undefined;
+    player.wolfRespawnAt = 0;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
     player.arenaSequence = 0;
@@ -1030,9 +1033,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             return true;
           },
           onCombat() { markCombat(player,Date.now()); },
-          defeated() { player.wolfVictory = randomBytes(16).toString('hex'); }
+          defeated() { player.wolfVictory = randomBytes(16).toString('hex'); player.wolfRespawnAt = 0; }
         });
         player.wolfBattle?.tick(tickMs/1000,now);
+      }
+      // Thưởng đã ghi xong thì bắt đầu đếm; hết giờ thì dựng trận mới ngay tại bãi sói.
+      if (player.wolfBattle && !player.wolfVictory && !player.wolfAwardPending && player.wolfBattle.snapshot().outcome === 'won') {
+        player.wolfRespawnAt ||= now + wolfRespawnMs;
+        if (now >= player.wolfRespawnAt) { player.wolfBattle = undefined; player.wolfRespawnAt = 0; }
       }
       if (player.wolfVictory && !player.wolfAwardPending &&
           player.accountId != null && persistence?.awardWolf && now >= (player.wolfAwardRetryAt ?? 0)) {
@@ -1120,7 +1128,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(player.map) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
-        wolf:player.map === wolfMap ? player.wolfBattle?.snapshot() : undefined,
+        wolf:player.map === wolfMap && player.wolfBattle ? {...player.wolfBattle.snapshot(),
+          ...(player.wolfRespawnAt > now && {respawnMs:player.wolfRespawnAt - now})} : undefined,
         wolfReward:player.wolfReward,
         me:{id:player.id, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,

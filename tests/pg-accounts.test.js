@@ -247,7 +247,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await api.saveHealth(accountId,{...health,lastCombatAt:0});
   const positionedRevision=afterForge.revision+1;
   assert.equal((await seed(loginToken,afterForge.revision,positioned)).status,200);
-  assert.equal((await api.awardWolf(accountId, 'postgres-wolf-test')).count,1);
+  const firstWolfReward = await api.awardWolf(accountId, 'postgres-wolf-test');
+  assert.equal(firstWolfReward.count,1);
   const bound = tab => ({'X-Game-Session':afterForge.session,'X-Game-Tab':tab.repeat(36)});
   const play=(action,tab)=>call('play',{method:'POST',token:loginToken,body:{action},headers:bound(tab)});
   const claims=(await Promise.all([play('claim','a'),play('claim','b')])).map(response=>response.status);
@@ -292,4 +293,12 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const {account:afterUnlock}=await (await call('account',{token:loginToken})).json();
   assert.deepEqual(afterUnlock.progress.spiritRoots,{awakened:true,rootIds:['hoa','kim','moc'],primaryId:'kim'});
   assert.equal(afterUnlock.progress.journeys['tu-luyen'].rootTiers.moc,1);
+  // Trận thứ hai phải được ghi vào Postgres và chỉ trao thưởng một lần.
+  const receipt = await store.awardWolf(accountId, 'tran-pg-1');
+  assert.equal(receipt.count, 2);
+  assert.deepEqual(await store.awardWolf(accountId, 'tran-pg-1'), receipt);
+  const {account:afterWolf}=await (await call('account',{token:loginToken})).json();
+  assert.equal(afterWolf.progress.journeys['tuyet-lang-reward'].count, 2);
+  assert.equal(afterWolf.progress.currency.linhThach,
+    afterUnlock.progress.currency.linhThach + (receipt.stones - firstWolfReward.stones));
 });

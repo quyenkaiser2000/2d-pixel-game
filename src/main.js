@@ -1912,6 +1912,12 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   }
 },openDialog,{
   onPlay:applyOnlinePractice,
+  // Máy chủ đã cắt phần không hợp lệ khỏi bản lưu: số Linh thạch hiển thị không được cao hơn số thật.
+  onCorrected({currency}) {
+    if (player && Number.isSafeInteger(currency?.linhThach) && player.currency.linhThach > currency.linhThach) {
+      player.currency.linhThach = currency.linhThach;
+    }
+  },
   onBlocked() {
     playBlocked=true;
     input.clear();

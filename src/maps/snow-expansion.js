@@ -12,7 +12,7 @@ export const landmarks = [
 ];
 
 export const trailSigns = [
-  {type:'sign', x:482, y:291, boards:[['Hồ băng','↑'],['Trạm gác','→'],['Tuyết Lang','←']]},
+  {type:'sign', x:482, y:291, boards:[['Hồ băng · Tuyết Lang','↑'],['Trạm gác','→']]},
   {type:'sign', x:567, y:132, boards:[['Miếu đá','↑'],['Hồ băng','→']]},
   {type:'sign', x:1075, y:249, boards:[['Thác băng','↑'],['Trạm gác','→']]},
   {type:'sign', x:177, y:231, boards:[['Hang sói','↑']]},

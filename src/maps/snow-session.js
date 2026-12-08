@@ -82,7 +82,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
-    ? {...target,canRetry:hero.hp>0,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
+    ? {...target,canRetry:false,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut(),{serverWolf});
   world.chapterDestination=story.chapterDestination;
@@ -193,14 +193,14 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     if (serverWolf) {
       const remote = presence.wolf();
       if (remote) {
-        const {outcome,hurt,dodged,tracking,receivedAt,...state} = remote;
+        const {outcome,hurt,dodged,tracking,receivedAt,respawnMs,...state} = remote;
         const blend = displayedWolf ? Math.min(1,dt*20) : 1;
         const x = enemy.wolf.x + (state.x-enemy.wolf.x)*blend;
         const y = enemy.wolf.y + (state.y-enemy.wolf.y)*blend;
         Object.assign(enemy.wolf,state,{x,y,target:tracking ? hero : null,
           age:state.age + Math.min(.1,(performance.now()-receivedAt)/1000)});
         displayedWolf = true;
-        Object.assign(enemy.encounter,{outcome,hurt,dodged});
+        Object.assign(enemy.encounter,{outcome,hurt,dodged,respawnAt:respawnMs === undefined ? undefined : receivedAt + respawnMs});
 
       }
     } else enemy.updateWolf(dt,wasDashing,previousX,previousY);

@@ -14,7 +14,6 @@ const wolfBiteMultiplier = 1.05;
 const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
 export const wolfSpiritStones = 12;
-const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang} Nanh, ${wolfMaterials.hide} Da và ${wolfMaterials.frost} Hàn tinh · Linh Thiết ×${wolfMaterials[enhancementMetalId]} · Linh Thạch ×${wolfSpiritStones}`;
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
@@ -23,8 +22,10 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   const spiritRoots=()=>combat.activeSpiritRoots?.() ?? hero.player.spiritRoots;
   const {showStatus,showTarget}=hud;
 
-  const wolfHome = {x:128,y:bridgeY};
-  const encounterStart = {x:riverX(bridgeY)-riverHalfWidth-12,y:bridgeY};
+  // Bản đồ thật cho Tuyết Lang canh Hồ đóng băng (world.wolfArena); thế giới giả trong test dùng bờ tây sông.
+  const arena = world.wolfArena;
+  const wolfHome = arena?.home ?? {x:128,y:bridgeY};
+  const encounterStart = arena?.start ?? {x:riverX(bridgeY)-riverHalfWidth-12,y:bridgeY};
   const wolfMaxHealth = wolfStats.maxHp;
   const wolfWindup = .64;
   const wolfLungeRange = 83;
@@ -35,7 +36,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   const wolfBiteReach = 39;
   const wolfBiteRecovery = .52;
   const wolfBrakeTime = .14;
-  const wolfPatrol = [{x:150,y:298},{x:118,y:284}];
+  const wolfPatrol = arena?.patrol ?? [{x:150,y:298},{x:118,y:284}];
 
   const wolf = {x:wolfHome.x,y:wolfHome.y,hp:wolfMaxHealth,state:'idle',age:0,target:null,
     dx:1,dy:0,facing:1,recoil:0,range:wolfLungeRange,traveled:0,struck:false,
@@ -45,7 +46,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false};
   let slow, stun=0, launch;
   function onWolfBank(x,y) {
-    return x<riverX(y)-riverHalfWidth-2;
+    return arena ? arena.contains(x,y) : x<riverX(y)-riverHalfWidth-2;
   }
 
   function wolfCanStand(x,y) {
@@ -449,9 +450,9 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     if (encounter.targeted && !canTargetWolf(lockReleaseRange)) encounter.targeted=false;
     let message='Qua cầu phía tây để gặp Tuyết Lang';
     if (encounter.outcome==='won') {
-      const rareLoot = encounter.rareLoot ? ' · Cực Linh Tủy ×1' : '';
-      const protectionLoot = encounter.protectionLoot ? ' · Phù Hộ Rèn ×1' : '';
-      message = wolfDefeatNotice + rareLoot + protectionLoot;
+      // Vật phẩm nhận được hiện ở góc dưới trái như khi phân rã trang bị; ở đây chỉ báo giờ Tuyết Lang quay lại.
+      const wait = encounter.respawnAt === undefined ? undefined : Math.max(0,Math.ceil((encounter.respawnAt-performance.now())/1000));
+      message = wait === undefined ? 'Đã hạ Tuyết Lang' : `Đã hạ Tuyết Lang · Xuất hiện lại sau ${wait} giây`;
     }
     else if (encounter.outcome==='lost') message='Bạn đã gục trước Tuyết Lang';
     else if (wolf.state==='biteWindup') message='Tuyết Lang sắp cắn · Lùi khỏi tầm cắn';
@@ -477,7 +478,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       gait:0,moving:false,running:false,vx:0,vy:0,brakeX:0,brakeY:0,
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
-    Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false});
+    Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false,respawnAt:undefined});
     slow=launch=undefined; stun=0; wolf.bodyLift=0;
     resetJump();
     clearSpiritEffects();
@@ -490,6 +491,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {wolfHome, wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

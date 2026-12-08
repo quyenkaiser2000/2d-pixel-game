@@ -13,7 +13,7 @@ async function request(path, method = 'GET', data, keepalive = false, binding) {
   return result;
 }
 
-export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=>{}, onPlay=()=>{}}={}) {
+export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=>{}, onPlay=()=>{}, onCorrected=()=>{}}={}) {
   const form = dialog.querySelector('form');
   const close = dialog.querySelector('[data-close-account]');
   const status = dialog.querySelector('[data-account-status]');
@@ -100,9 +100,10 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     const serialized = JSON.stringify(progress);
     if (serialized === saved) return true;
     pending = boundRequest('progress', 'PUT', {revision:account.revision, progress}, true)
-      .then(({revision}) => {
+      .then(({revision, corrected}) => {
         account.revision = revision;
         saved = serialized;
+        if (corrected) onCorrected(corrected);
         message('Đã lưu tiến độ.');
         return true;
       }).catch(error => {

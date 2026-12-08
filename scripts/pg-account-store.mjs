@@ -259,7 +259,8 @@ export function openPostgresAccountStore(db) {
         const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-        return {status:200, revision:revision + 1};
+        return {status:200, revision:revision + 1,
+          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
       });
     },
     importAccount:record => db.transaction(async q => {

@@ -3,6 +3,7 @@ import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
 import {acceptChapterWork, chapterOneKey, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
+import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
 
 /* Bản lưu do trình duyệt gửi chỉ được "tiêu" hoặc đổi chỗ tài sản, không được tự sinh thêm.
@@ -55,7 +56,9 @@ export function guardProgress(saved, incoming) {
   }
 
   // Nhiệm vụ chương 1: máy chủ chạy lại từng bước mới bằng chính hàm kiểm tra của game; bước không hợp lệ bị bỏ.
-  const reward = replayChapter(base, player, incoming?.journeys?.[chapterOneKey], notes);
+  let reward = replayChapter(base, player, incoming?.journeys?.[chapterOneKey], notes);
+  // Học Pháp quyết vận công lần đầu được tặng Linh thạch khởi đầu (chỉ một lần, đã thức tỉnh Linh căn).
+  if (!base.cultivation.initiation.learned && player.cultivation.initiation.learned && base.spiritRoots.awakened) reward += starterStones;
   // Linh thạch: chỉ tăng bằng thưởng việc mới hoàn thành.
   const stoneLimit = base.currency.linhThach + reward;
   if (player.currency.linhThach > stoneLimit) {
@@ -146,7 +149,9 @@ function replayChapter(base, player, claimed, notes) {
       let ok = false;
       if (key.startsWith('accepted/')) ok = acceptChapterWork(player, id).changed && player.journeys[chapterOneKey].work.includes(key);
       // Mỗi lần lưu chỉ nhận một việc hoàn thành; việc ở Tông Môn phải được nhận từ lần lưu trước.
-      else if (!finished && (savedAccepted.has('accepted/' + key) || !isSectJob(player, id))) {
+      else if (!finished) {
+        // Nhận việc và làm xong trong cùng một lần lưu (trình duyệt lưu mỗi 2,5 giây): nhận hộ rồi mới ghi hoàn thành.
+        if (isSectJob(player, id) && !savedAccepted.has('accepted/' + key)) acceptChapterWork(player, id);
         ok = recordChapterOne(player, id).changed && player.journeys[chapterOneKey].work.includes(key);
         if (ok) finished++;
       }

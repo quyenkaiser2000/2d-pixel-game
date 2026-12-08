@@ -485,7 +485,8 @@ export async function openAccountStore(file, legacyFile) {
         const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-          return {status:200, revision:revision + 1};
+          return {status:200, revision:revision + 1,
+          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
         });
       },
       close:() => db.close()

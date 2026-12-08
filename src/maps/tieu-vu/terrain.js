@@ -1,4 +1,4 @@
-import {canvas, clamp, pixel, randomFrom} from '../../engine/pixels.js';
+import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawPondLily} from '../tong-mon/van-kiem-art.js';
 import {center, mapHeight, mapWidth, paving, pool, radiusAt, spring} from './layout.js';
 
@@ -6,6 +6,7 @@ const step = 3;
 const smooth = t => t*t*(3-2*t);
 const blend = (a,b,t) => a+(b-a)*t;
 const squared = (x,y) => x*x+y*y;
+const waterLeft=center.x-pool.rx-step, waterTop=center.y-pool.ry-step;
 
 function hash(x,y) {
   const n=Math.imul(x,374761393)+Math.imul(y,668265263);
@@ -35,79 +36,127 @@ function causticEdge(x,y) {
 }
 
 function paintWater() {
-  const art=canvas(Math.ceil(mapWidth/step),Math.ceil(mapHeight/step)), g=art.getContext('2d');
+  const art=canvas(Math.ceil(pool.rx*2/step)+2,Math.ceil(pool.ry*2/step)+2), g=art.getContext('2d');
   const image=g.createImageData(art.width,art.height), data=image.data;
   const sheen=canvas(art.width,art.height), layer=sheen.getContext('2d');
   const lightImage=layer.createImageData(art.width,art.height), lightData=lightImage.data;
   for(let row=0;row<art.height;row++) for(let col=0;col<art.width;col++) {
-    const x=col*step, y=row*step;
+    const x=waterLeft+col*step, y=waterTop+row*step;
+    const u=(x-center.x)/pool.rx, v=(y-center.y)/pool.ry;
+    const radius=Math.hypot(u,v);
     const slow=noise(x/165+21,y/115+8), broad=noise(x/367+27,y/267+12);
     const drift=noise(x/56+122,y/46+77);
     const fine=noise(x/23+6,y/29+452);
     const current=Math.sin(x*.0031-y*.009+slow*2.7)*.5+.5;
-    const basin=squared((x-spring.x)/570,(y-spring.y)/450);
     const cloudX=(slow-.5)*72, cloudY=(broad-.5)*51;
-    const westDepth=Math.exp(-squared((x-413+cloudX)/155,(y-452+cloudY)/122));
-    const eastDepth=Math.exp(-squared((x-852+cloudX)/171,(y-566+cloudY)/128));
-    const shallows=Math.exp(-squared((x-780+cloudX)/336,(y-396+cloudY)/141))*.11+
-      Math.exp(-squared((x-552+cloudX)/196,(y-645+cloudY)/153))*.18;
+    const shelf=smooth(clamp((radius-.43+(slow-.5)*.29)/.54,0,1));
+    const shaft=Math.exp(-squared((x-540+cloudX-(y-399)*.67)/108,(y-399+cloudY)/198));
     const upwelling=Math.exp(-squared((x-spring.x+cloudX*.46)/110,(y-spring.y+cloudY*.46)/70));
     const source=Math.exp(-squared((x-spring.x)/37,(y-spring.y)/20));
-    const depth=smooth(clamp(.28+broad*.43+slow*.28+current*.17-basin*.18-
-      westDepth*.26-eastDepth*.31+shallows,0,1));
+    // The north-west lip blocks the light in a narrow band directly beneath the stairs.
+    const lipShade=clamp((radius-.89)/.11,0,1)*clamp(.55-u*.44-v*.61,0,1);
+    const bankDistance=(1-radius)*pool.ry;
+    const waterline=Math.exp(-bankDistance*bankDistance/10)*(.4+drift*.6);
     const edge=causticEdge(x/43+(drift-.5)*.78,y/29+(fine-.5)*.68);
     const edgeLight=Math.pow(Math.max(0,1-edge*5.8),2);
     const broken=smooth(clamp((noise(x/73+34,y/44+9)-.20)*1.42,0,1));
-    const sheet=edgeLight*broken*(.4+.7*depth);
+    const sheet=edgeLight*broken*(.22+shelf*.86+shaft*.36)*(1-lipShade*.78);
     const grain=(hash(col+429,row-71)-.5)*2;
-    const light=depth*30+upwelling*15+grain;
+    const texture=(slow-.5)*14+(broad-.5)*13+(current-.5)*8+grain;
     const i=(row*art.width+col)*4;
-    data[i]=15+light+upwelling*12+source*14;
-    data[i+1]=59+light*2.02+upwelling*20+source*18;
-    data[i+2]=59+light*1.52+upwelling*21+source*16+current*3;
+    data[i]=13+shelf*36+shaft*14+texture*.47+upwelling*13+source*26-lipShade*19+waterline*42;
+    data[i+1]=69+shelf*76+shaft*29+texture+upwelling*23+source*27-lipShade*43+waterline*36;
+    data[i+2]=83+shelf*45+shaft*18+texture*.86+upwelling*19+source*17-lipShade*32+waterline*30;
     data[i+3]=255;
-    lightData[i]=136;
-    lightData[i+1]=209;
-    lightData[i+2]=178;
-    lightData[i+3]=sheet*74;
+    lightData[i]=163;
+    lightData[i+1]=235;
+    lightData[i+2]=204;
+    lightData[i+3]=sheet*91;
   }
   g.putImageData(image,0,0);
   layer.putImageData(lightImage,0,0);
   return {art,sheen};
 }
 
-const stoneColors=[[180,181,161],[192,191,171],[175,181,165],[188,188,166],[183,185,173]];
+const stoneColors=[[180,184,169],[195,195,176],[168,180,169],[189,191,171],[172,182,178]];
 const treadCuts=[1,1.068,1.137,1.206];
-const treadColors=[[148,159,145],[165,172,157],[178,180,163]];
+const treadColors=[[128,157,147],[158,176,161],[182,188,169]];
 const tileCuts=[.83,.896,.966];
 const tileCounts=[56,64];
 const tau=Math.PI*2;
 
-function paintCourtyard() {
-  const tileWidth=62, tileHeight=25, tilesAcross=12, tilesDown=16;
-  const art=canvas(tileWidth*tilesAcross,tileHeight*tilesDown), g=art.getContext('2d');
+function paintGardenFloor() {
+  const art=canvas(320,256), g=art.getContext('2d');
   const image=g.createImageData(art.width,art.height), data=image.data;
+  // Wrap the noise lattice so the garden floor also continues beyond the camera limits.
   for(let y=0;y<art.height;y++) for(let x=0;x<art.width;x++) {
-    const row=Math.floor(y/tileHeight), py=y%tileHeight;
-    const shifted=x+(row%2)*tileWidth/2;
-    const col=Math.floor(shifted/tileWidth)%tilesAcross, px=shifted%tileWidth;
-    const color=stoneColors[Math.floor(hash(col+42,row+48)*stoneColors.length)];
-    let tone=(noise((col*47+px)*.10,(row*29+py)*.15)-.5)*14;
-    const crack=hash(col+5,row+24)>.77 && px>3 && px<tileWidth-8 &&
-      Math.abs(py-5-(px-21)*.24-noise(px*.15,col+row)*4)<.5;
-    if(py===0 || px===0) tone-=47;
-    else if(py===1 || px===1) tone+=21;
-    else if(py===tileHeight-1 || px===tileWidth-1) tone-=17;
-    if(crack) tone-=21;
-    if(hash(px+col*62,py+row*25)>.991) tone-=15;
-    const i=(y*art.width+x)*4;
-    data[i]=color[0]+tone-4;
-    data[i+1]=color[1]+tone-3;
-    data[i+2]=color[2]+tone-4;
+    const u=x/32, v=y/32, ix=Math.floor(u), iy=Math.floor(v);
+    const tx=smooth(u-ix), ty=smooth(v-iy);
+    const patch=blend(blend(hash(ix,iy),hash((ix+1)%10,iy),tx),
+      blend(hash(ix,(iy+1)%8),hash((ix+1)%10,(iy+1)%8),tx),ty);
+    const grain=(hash(x,y)-.5)*10, i=(y*art.width+x)*4;
+    data[i]=72+patch*32+grain;
+    data[i+1]=99+patch*29+grain;
+    data[i+2]=86+patch*15+grain*.8;
     data[i+3]=255;
   }
   g.putImageData(image,0,0);
+  const random=randomFrom(73615);
+  for(let i=0;i<180;i++) {
+    const x=4+random()*(art.width-8), y=5+random()*(art.height-10);
+    const shade=random()>.55?'#667f68':'#587563';
+    pixel(g,x,y,4,1,shade);
+    if(i%3===0) {
+      pixel(g,x,y-2,1,2,shade);
+      pixel(g,x+2,y-3,1,3,'#839973');
+    } else pixel(g,x+1,y-1,2,1,'#85947a');
+  }
   return art;
+}
+
+function paintGardenPixel(data,i,x,y,distance) {
+  const broad=noise(x/193+8,y/143+21), fleck=noise(x/22+18,y/19+35);
+  const grain=hash(x,y)-.5;
+  const bank=(distance-1)*paving.ry;
+  const boundary=Math.min(x,y,mapWidth-x,mapHeight-y);
+  const edgeFade=smooth(clamp(boundary/48,0,1));
+  // The wide south approach and the narrow side alleys flare out at the pool.
+  const shoulder=12*Math.max(0,1-bank/64);
+  const walkX=Math.abs(x-center.x-Math.sin((y-center.y)*.006)*8);
+  const walkY=Math.abs(y-center.y-Math.sin((x-center.x)*.009)*13);
+  const path=Math.min(walkX-(y>center.y?48:34),walkY-19)-shoulder;
+  const gravelEdge=14+(fleck-.5)*16+(broad-.5)*25;
+  const lawn=Math.min(bank,path)-gravelEdge;
+  if(path<-.8+(fleck-.5)*3) {
+    const row=Math.floor(y/18), py=y%18;
+    const shifted=x+(row%2)*21, col=Math.floor(shifted/42), px=shifted%42;
+    const color=stoneColors[Math.floor(hash(col+11,row+87)*stoneColors.length)];
+    const seam=px<2 || py<2;
+    let tone=(fleck-.5)*13+(broad-.5)*16+grain*6;
+    if(seam) tone-=41;
+    else if(px<4 || py<4) tone+=15;
+    else if(px>38 || py>15) tone-=12;
+    if(path>-4) tone-=12;
+    data[i]=color[0]+tone-7;
+    data[i+1]=color[1]+tone-5;
+    data[i+2]=color[2]+tone-6;
+    // Terminate in irregular flagstones at the edge of the playable garden.
+    data[i+3]=255*clamp((boundary-4-hash(col,row)*18)/14,0,1);
+  } else if(lawn<7) {
+    const wet=clamp(1-bank/6,0,1);
+    const tone=(fleck-.5)*23+grain*24+(broad-.5)*16-wet*34;
+    data[i]=158+tone;
+    data[i+1]=163+tone;
+    data[i+2]=137+tone;
+    data[i+3]=235*smooth(clamp((7-lawn)/12,0,1))*edgeFade;
+  } else {
+    const sun=broad*.75+noise(x/78-y/157+67,y/65+4)*.25;
+    const lit=sun>.50;
+    data[i]=lit?189:32;
+    data[i+1]=lit?182:66;
+    data[i+2]=lit?121:64;
+    data[i+3]=Math.abs(sun-.5)*235*edgeFade*smooth(clamp((lawn-7)/18,0,1));
+  }
 }
 
 function paintPaving() {
@@ -118,13 +167,17 @@ function paintPaving() {
     const depth=radiusAt(x,y,pool);
     if(depth<1) continue;
     const distance=radiusAt(x,y,paving);
-    if(distance>1) continue;
+    if(distance>1) {
+      paintGardenPixel(data,(row*art.width+col)*4,x,y,distance);
+      continue;
+    }
 
     const angle=(Math.atan2((y-center.y)/paving.ry,(x-center.x)/paving.rx)+tau)/tau;
     const near=(y-center.y)/paving.ry;
+    const sunlight=-(x-center.x)/paving.rx*.48-near*.64;
     const speck=noise(x*.105+5,y*.118+17);
     const marks=hash(col+241,row+63);
-    let color, tone;
+    let color, tone, moss=0;
     if(depth<treadCuts.at(-1)) {
       const tread=treadCuts.findIndex(limit=>depth<limit)-1;
       const inner=depth-treadCuts[tread], outer=treadCuts[tread+1]-depth;
@@ -132,20 +185,33 @@ function paintPaving() {
       const segment=Math.floor(position);
       const face=.011+Math.max(0,-near)*.023;
       color=treadColors[tread];
-      tone=(speck-.5)*10+(hash(segment,44+tread)*10-5)+near*7;
+      tone=(speck-.5)*10+(hash(segment,44+tread)*10-5)+sunlight*6;
       // The inside tread edges drop toward the water. More of each face is visible on the far side.
       if(tread===0 && inner<.014) tone-=40;
       else if(inner<.009) tone+=20;
-      if(outer<face) tone-=26+22*(1-outer/face);
+      if(outer<face) tone-=30+23*(1-outer/face)+sunlight*10;
       else if(outer<face+.009) tone-=8;
       if(fraction<.033) tone-=22;
       else if(fraction<.063 && outer>=face) tone+=8;
+      if(tread<2 && (inner<.013 || Math.min(fraction,1-fraction)<.14)) {
+        const damp=noise(x*.063+8,y*.085+30);
+        moss=clamp((damp+speck*.45-.7)*2.8,0,.68)*(1-tread*.4);
+      }
     } else if(distance>.965) {
       const position=angle*88, fraction=position%1;
       color=stoneColors[Math.floor(hash(Math.floor(position),53)*stoneColors.length)];
-      tone=distance>.995?-13:distance>.981?1:5;
+      tone=distance>.994?-21:distance>.987?10:3;
       if(fraction<.051) tone-=10;
-      tone-=near*4;
+      // Two thin brass rails surround a chain of worn jade and ochre lozenges.
+      const across=(distance-.965)/.035;
+      const lozenge=Math.abs(fraction-.5)*2+Math.abs(across-.5)*1.8;
+      if(Math.abs(across-.19)<.054 || Math.abs(across-.80)<.054) {
+        color=[165,145,100];
+        tone+=speck*9;
+      } else if(lozenge<.43) {
+        color=lozenge<.28?[91,130,116]:[184,161,108];
+      }
+      tone+=sunlight*9;
     } else if(depth<1.225) {
       const position=angle*110;
       color=[151,142,113];
@@ -162,12 +228,12 @@ function paintPaving() {
       else if((distance-tileCuts[course])<.008 || fraction<.061) tone+=17;
       else if(seam<.008 || fraction>.965) tone-=19;
       if(marks>.985 && seam>.011) tone-=23;
-      tone-=near*4;
+      tone+=sunlight*7;
     }
     const i=(row*art.width+col)*4;
-    data[i]=color[0]+tone;
-    data[i+1]=color[1]+tone;
-    data[i+2]=color[2]+tone;
+    data[i]=blend(color[0]+tone+sunlight*3,83+speck*24,moss);
+    data[i+1]=blend(color[1]+tone,113+speck*30,moss);
+    data[i+2]=blend(color[2]+tone-sunlight*4,87+speck*21,moss);
     data[i+3]=255;
   }
   g.putImageData(image,0,0);
@@ -259,6 +325,31 @@ const hornwort=[
   [814,553,21],[575,604,11],[589,609,58],[683,517,10]
 ];
 
+function paintSubmergedStones(g) {
+  const random=randomFrom(50914);
+  for(let cluster=0;cluster<33;cluster++) {
+    const angle=(cluster+random()*.72)*tau/33;
+    const radius=.68+random()*.22;
+    const x=center.x+Math.cos(angle)*pool.rx*radius;
+    const y=center.y+Math.sin(angle)*pool.ry*radius;
+    const count=3+Math.floor(random()*5);
+    for(let i=0;i<count;i++) {
+      const px=Math.round(x+(random()-.5)*35), py=Math.round(y+(random()-.5)*15);
+      const w=1.8+random()**2*7, h=w*(.35+random()*.24);
+      // The offset shadow and broken upper face remain visible through the shallow water.
+      ellipse(g,'rgba(10,61,67,.28)',px+2,py+2,w*1.16,h*.91);
+      polygon(g,'rgba(53,106,100,.65)',[
+        [px-w,py],[px-w*.49,py-h],[px+w*.37,py-h*1.14],
+        [px+w,py-h*.31],[px+w*.67,py+h*.63],[px-w*.48,py+h*.48]
+      ]);
+      polygon(g,'rgba(157,187,146,.48)',[
+        [px-w,py],[px-w*.49,py-h],[px+w*.37,py-h*1.14],
+        [px+w*.56,py-h*.61],[px-w*.41,py-h*.21]
+      ]);
+    }
+  }
+}
+
 export function drawWaterRing(g,x,y,rx,ry,start,end,color) {
   const angleStep=Math.min(.15,1.6/Math.max(rx,1));
   for(let a=start;a<end;a+=angleStep) {
@@ -293,10 +384,17 @@ function drawSpring(g,time) {
 
 export function createTerrain() {
   const {art,sheen}=paintWater(), lotus=paintLotuses(), mist=paintMist();
-  const stone=paintPaving(), courtyard=paintCourtyard();
+  const stone=paintPaving(), garden=paintGardenFloor();
   const patterns=new WeakMap();
-  const plants=canvas(mapWidth,mapHeight), plantPaint=plants.getContext('2d');
-  for (const [x,y,seed] of hornwort) drawHornwort(plantPaint,x,y,seed);
+  const bed=canvas(art.width*step,art.height*step), bedPaint=bed.getContext('2d');
+  bedPaint.imageSmoothingEnabled=false;
+  bedPaint.drawImage(art,0,0,bed.width,bed.height);
+  bedPaint.save();
+  bedPaint.translate(-waterLeft,-waterTop);
+  paintSubmergedStones(bedPaint);
+  for (const [x,y,seed] of hornwort) drawHornwort(bedPaint,x,y,seed);
+  bedPaint.restore();
+  bedPaint.drawImage(sheen,0,0,bed.width,bed.height);
   const random=randomFrom(84127);
   const motes=Array.from({length:107},()=>({
     x:180+random()*924,y:170+random()*615,phase:random(),
@@ -304,9 +402,7 @@ export function createTerrain() {
   }));
 
   function drawWater(g) {
-    g.drawImage(art,0,0,mapWidth,mapHeight);
-    g.drawImage(plants,0,0);
-    g.drawImage(sheen,0,0,mapWidth,mapHeight);
+    g.drawImage(bed,waterLeft,waterTop);
   }
 
   function drawWaterLife(g,time) {
@@ -333,7 +429,7 @@ export function createTerrain() {
   }
 
   function drawPaving(g, bounds) {
-    if(!patterns.has(g)) patterns.set(g,g.createPattern(courtyard,'repeat'));
+    if(!patterns.has(g)) patterns.set(g,g.createPattern(garden,'repeat'));
     g.fillStyle=patterns.get(g);
     g.fillRect(bounds.x-2,bounds.y-2,bounds.width+4,bounds.height+4);
     g.drawImage(stone,0,0,mapWidth,mapHeight);

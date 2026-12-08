@@ -3,6 +3,9 @@ import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
 import {canWalk, center, mapHeight, mapWidth, pool, spawn, waterAt} from './layout.js';
 import {createTerrain, drawWaterRing} from './terrain.js';
+import {createAtmosphere} from './atmosphere.js';
+import {createRetreatScenery} from './scenery.js';
+import {createUnderwaterLife} from './water-life.js';
 
 function drawWaterContact(g,hero,time) {
   if(hero.jumpHeight>3 || !waterAt(hero.x,hero.y)) return;
@@ -42,6 +45,9 @@ function drawCultivation(g,hero,time) {
 
 export function createMap(ctx) {
   const {drawWater,drawWaterLife,drawPaving}=createTerrain();
+  const drawUnderwater=createUnderwaterLife();
+  const scenery=createRetreatScenery();
+  const drawAir=createAtmosphere();
 
   function drawBasin(g,bounds,time,drawRipples) {
     drawPaving(g,bounds);
@@ -50,16 +56,21 @@ export function createMap(ctx) {
     g.ellipse(center.x,center.y,pool.rx,pool.ry,0,0,Math.PI*2);
     g.clip();
     drawWater(g);
+    drawUnderwater(g,time);
     drawWaterLife(g,time);
     drawRipples?.();
     g.restore();
+    scenery.drawGround(g,bounds);
   }
 
   function createOverview() {
     const overview=canvas(480,360), g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
-    drawBasin(g,{x:0,y:0,width:mapWidth,height:mapHeight},0);
+    const bounds={x:0,y:0,width:mapWidth,height:mapHeight};
+    drawBasin(g,bounds,0);
+    scenery.drawObjects(g,bounds,0);
+    drawAir(g,bounds,0);
     return overview;
   }
 
@@ -76,7 +87,7 @@ export function createMap(ctx) {
       const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2))*mountZoom(dt);
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
-      const anchorX=portrait ? .385 : .5;
+      const anchorX=portrait ? .565 : .5;
       const anchorY=portrait ? .425 : compact ? .31 : .42;
       const horizontalDeadZone=width*(portrait ? .085 : .19);
       const verticalDeadZone=height*(portrait ? .115 : compact ? .17 : .21);
@@ -95,12 +106,16 @@ export function createMap(ctx) {
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-cameraX,-cameraY);
-      drawBasin(ctx,{x:cameraX/density,y:cameraY/density,width,height},animationTime,effects.drawWaterRipples);
+      const bounds={x:cameraX/density,y:cameraY/density,width,height};
+      drawBasin(ctx,bounds,animationTime,effects.drawWaterRipples);
+      scenery.drawObjects(ctx,bounds,animationTime,-Infinity,hero.y);
       actor.drawDashGhosts();
       actor.drawAfterimages();
       actor.drawHero();
       drawWaterContact(ctx,hero,animationTime);
       if (hero.meditating && world.isCultivating?.()) drawCultivation(ctx,hero,animationTime);
+      scenery.drawObjects(ctx,bounds,animationTime,hero.y,Infinity);
+      drawAir(ctx,bounds,animationTime);
       effects.drawCombatMotes();
       effects.drawPowder();
       ctx.restore();

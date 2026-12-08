@@ -115,7 +115,7 @@ export function* managePartyDungeons(accountId,{action,id},now=Date.now()) {
     where m.party_id=? order by m.account_id`,partyId) : [];
 
   if (action==='enter' && !(yield* findDungeonRun(accountId,id,now))) {
-    if (!party || members.length<2 || members.length>3) return failure('Động Băng Mạch cần tổ đội 2–3 người.');
+    if (!party || members.length<1 || members.length>3) return failure('Động Băng Mạch cho tổ đội tối đa 3 người.');
     if (!leader) return failure('Trưởng đội mở lượt bí cảnh.');
     const reservations=[];
     for (const member of members) {

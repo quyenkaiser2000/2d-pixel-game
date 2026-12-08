@@ -75,6 +75,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
   announceDash=()=>{},
+  announceJump=()=>{},
+  stepInOnStrike=()=>true,
   fluidSwordMovement=()=>false,
   hasPvpOpponent=()=>false,
   guardianPlayerLocked=()=>false,
@@ -215,6 +217,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     fight.index=-1;
     fight.freeze=0;
     fight.queued.length=0;
+    announceJump(jump.direction);
     return true;
   }
 
@@ -1149,7 +1152,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     const prep = age => clamp((age - technique.cue) / (technique.strike - technique.cue),0,1)**2;
     const progress = fluid ? .78*eased + .22*(prep(fight.age)-prep(previous)) : eased;
     const advance=technique.move*progress*directionReach(axis);
-    if (advance > 0) stepAlong(axis.x*advance,axis.y*advance);
+    if (advance > 0 && stepInOnStrike()) stepAlong(axis.x*advance,axis.y*advance);
     if (previous < technique.strike && fight.age >= technique.strike) landStrike(technique);
     if (dash.requested && !dash.cooldown && fight.age>=technique.release && fight.freeze<=0 && startDash()) return;
     if (fight.queued.length && fight.age>=technique.chain) {

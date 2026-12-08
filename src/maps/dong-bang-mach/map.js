@@ -1,9 +1,10 @@
 import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
 import {createMountZoom} from '../mount-camera.js';
-import {beds, canWalk, fixtures, iceVeinMapId, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
+import {beds, canWalk, fixtures, iceVeinMapId, isBossRoom, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
 import {createTerrain, footingPalette} from './terrain.js';
 import {drawGardenWater, drawMineCart} from './branch-details.js';
 import {createExploration, createFog} from './fog.js';
+import {createIceBossRenderer} from './boss-renderer.js';
 
 const explorationByPlayer=new WeakMap();
 
@@ -108,22 +109,31 @@ export function createMap(ctx, atlases, player) {
   }
 
   function createRenderer({hero},actor,effects) {
-    let camera;
+    let camera, arenaBlend;
     const mountZoom=createMountZoom(hero);
+    const boss=createIceBossRenderer(atlases.iceBoss,effects.reducedEffects);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
-      const zoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454))*mountZoom(dt);
+      const followZoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454))*mountZoom(dt);
+      const lake=rooms.lake;
+      const arenaZoom=Math.min(followZoom,view.width/(lake.rx*2+100),view.height/(lake.ry*2+112));
+      const arenaTarget=Number(isBossRoom(hero.x,hero.y));
+      const transition=effects.reducedEffects.matches ? 1 : -Math.expm1(-5*dt);
+      arenaBlend ??= arenaTarget;
+      arenaBlend+=(arenaTarget-arenaBlend)*transition;
+      const zoom=followZoom+(arenaZoom-followZoom)*arenaBlend;
       const density=ctx.canvas.width/(view.width/zoom);
-      const anchorY=portrait ? .48 : .46;
       camera ??= {x:hero.x,y:hero.y};
       const ease=-Math.expm1(-9*dt);
       camera.x+=(hero.x-camera.x)*ease;
       camera.y+=(hero.y-camera.y)*ease;
       const width=ctx.canvas.width/density, height=ctx.canvas.height/density;
-      const left=clamp(camera.x-width/2,0,Math.max(0,mapWidth-width));
-      const top=clamp(camera.y-height*anchorY,0,Math.max(0,mapHeight-height));
+      const followLeft=clamp(camera.x-width/2,0,Math.max(0,mapWidth-width));
+      const followTop=clamp(camera.y-height*(portrait ? .48 : .46),0,Math.max(0,mapHeight-height));
+      const left=followLeft+(lake.x-width/2-followLeft)*arenaBlend;
+      const top=followTop+(lake.y-height/2-followTop)*arenaBlend;
       const right=left+width, bottom=top+height;
       const garden=rooms.garden;
       const inView=item=>item.x+item.w>left && item.x-item.w<right && item.y>top && item.y-item.h<bottom;
@@ -136,6 +146,8 @@ export function createMap(ctx, atlases, player) {
       ctx.fillStyle='#0e1727';
       ctx.fillRect(left-2,top-2,right-left+4,bottom-top+4);
       ctx.drawImage(ground,0,0);
+      boss.update(dt);
+      boss.telegraph(ctx,time);
       if (left<garden.x+garden.rx && right>garden.x-garden.rx &&
           top<garden.y+garden.ry && bottom>garden.y-garden.ry-40) drawGardenWater(ctx,effects.reducedEffects.matches?0:time);
       drawLights(ctx,effects.reducedEffects.matches?0:time);
@@ -144,9 +156,11 @@ export function createMap(ctx, atlases, player) {
       }
       drawSigns(ctx);
       fog.draw(ctx,0,0,mapWidth,mapHeight);
+      if (boss.y<=hero.y) boss.draw(ctx,time);
       actor.drawDashGhosts();
       actor.drawAfterimages();
       actor.drawHero();
+      if (boss.y>hero.y) boss.draw(ctx,time);
       for (const item of objects) {
         if (inView(item) && inFront(item)) drawProp(ctx,item);
       }
@@ -166,7 +180,7 @@ export function createMap(ctx, atlases, player) {
         traceDark:'#243750',traceMid:'#557593',traceLight:'#a1c8dc',traceGrain:'#7ea7c1',
         dustShadow:'#334c65',dustLight:'#a6cce0'
       },
-      showsGroundTrace:()=>false,emitsWindDust:()=>false,showsWindTrace:()=>false,showsRipple:()=>false
+      rippleOrigin:()=>undefined,showsGroundTrace:()=>false,emitsWindDust:()=>false,showsWindTrace:()=>false,showsRipple:()=>false
     }
   };
 }

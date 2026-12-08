@@ -329,7 +329,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const {appearance, skin} = character ?? startingAppearance;
     const name = character?.legacy ? account.username : character?.name ?? account.username;
     const achievement = await store.equippedAchievement(account.id);
-    return {accountId:account.id, username:account.username, name, appearance, skin, achievement,
+    return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location:progress?.location,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };

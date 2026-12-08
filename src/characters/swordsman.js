@@ -14,7 +14,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
   };
   const feet = [];
   const { axes } = input;
-  let vx=0, vy=0;
+  let vx=0, vy=0, walkIntent;
   function stopSliding() {
     vx=0;
     vy=0;
@@ -23,6 +23,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     let {x: dx, y: dy} = axes();
     if(dx || dy) autoRun?.cancel(hero);
     const waypoint=dx || dy ? undefined : autoRun?.target(hero);
+    walkIntent=waypoint ? {to:[waypoint.x,waypoint.y]} : {move:[dx,dy]};
     if(waypoint){
       dx=(waypoint.x-hero.x)/walkSpeedX;
       dy=(waypoint.y-hero.y)/walkSpeedY;
@@ -91,5 +92,6 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     feet.push({ x: x + (feet.length % 2 ? 2 : -2), y: y + 2, age: 0, angle: Math.atan2(dy, dx) - Math.PI/2 });
     if (feet.length > 80) feet.shift();
   }
-  return { hero, feet, move, stopSliding, cancelRun:() => autoRun?.cancel(hero) };
+  return {hero, feet, move, stopSliding, cancelRun:()=>autoRun?.cancel(hero),
+    get walkIntent(){return walkIntent;}, clearWalkIntent(){walkIntent=undefined;}};
 }

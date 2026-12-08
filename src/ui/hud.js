@@ -95,8 +95,9 @@ export function bindTargetHud(panel, lockButton, notice) {
       lockButton.title = label;
     }
     const hideLock = !locked;
+    const hidePanel = !locked && !target?.visible;
     if (lockIndicator.hidden !== hideLock) lockIndicator.hidden = hideLock;
-    if (panel.hidden !== hideLock) panel.hidden = hideLock;
+    if (panel.hidden !== hidePanel) panel.hidden = hidePanel;
 
     const message = target?.message ?? '';
     const hideRetry = !target?.canRetry;
@@ -106,7 +107,7 @@ export function bindTargetHud(panel, lockButton, notice) {
     if (status.hidden !== hideStatus) status.hidden = hideStatus;
     if (retry.hidden !== hideRetry) retry.hidden = hideRetry;
     if (notice.hidden !== hideNotice) notice.hidden = hideNotice;
-    if (!locked) return;
+    if (hidePanel) return;
 
     // Both ranks use the same live data. A boss selects the ornate frame and larger meter.
     const {name: targetName, rank: targetRank = 'normal', hp, maxHp, focusName: aimedAt = '', detail: about = ''} = target;

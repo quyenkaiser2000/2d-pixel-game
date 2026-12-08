@@ -23,6 +23,10 @@ Map có trận đánh riêng có thể export thêm `createSession(ctx, atlases,
 - **Nhân vật chơi.** Tham khảo `characters/swordsman.js` cho trạng thái và di chuyển, `characters/swordsman-poses.js` cho sprite và tư thế theo tám hướng, và `characters/atlas.js` cho đường dẫn sprite dùng chung.
 - **NPC tương tác.** Tạo module có hàm khởi tạo, cập nhật và vẽ trong `npcs/`. Map khai báo vị trí của NPC. Hệ thống hội thoại hoặc AI có thể được lắp vào vòng cập nhật chung trong `engine/game.js`. Bản hiện tại có NPC dạng bù nhìn tập đánh.
 
+## Quái và boss PvE mới
+
+Mỗi quái hoặc boss mới có một trạng thái chung cho mọi người trong cùng khu vực online. Máy chủ tính di chuyển, máu, mục tiêu, nhịp ra đòn và hồi sinh. Client gửi lệnh điều khiển và dùng trạng thái máy chủ để vẽ. Khi báo đòn, giữ mục tiêu tới khi đòn kết thúc và gửi kết quả riêng cho từng người có mặt trong trận. Tham khảo [boss Hồ Lõi](../scripts/pve-ice-boss.mjs) và [di chuyển phía máy chủ](../scripts/pve-motion.mjs).
+
 ## Thêm chiêu và hệ thống mới
 
 - **Bộ chiêu kiếm.** `skills/sword-combo.js` giữ ID, tầm đánh và các mốc chuẩn bị, ra đòn, hồi chiêu và nối đòn. `skills/combat.js` giữ bộ đệm nhập liệu, va chạm và thời điểm tác động. Các hiệu ứng đọc hồ sơ gió của từng đòn.

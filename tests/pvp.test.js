@@ -674,3 +674,81 @@ test('Máy chủ không cho dịch chuyển tức thời ngoài trường đấu
   const x = seen.p.find(p => p.x !== 500).x;
   assert.ok(x > 500 && x <= 500 + 260, `x = ${x}`);
 });
+
+test('Hồ Lõi: boss chia sẻ HP giữa các kết nối và máy chủ bỏ qua sát thương do client khai', async t => {
+  const map='dong-bang-mach';
+  const {home,maxHp}= (await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
+  const {spawn}=await import('../src/maps/dong-bang-mach/layout.js');
+  const server=createServer();
+  const profile=req=>{
+    const name=req.headers['x-test-account'];
+    const point=name==='fighter'?{x:home.x-100,y:home.y}:{x:home.x,y:home.y+330};
+    return name && {accountId:name,name,location:name==='teleport'?undefined:{map,...point},
+      stats:{attack:64,defense:25,maxHp:360,maxQi:120,maxStamina:120}};
+  };
+  const multiplayer=attachPresence(server,profile);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const port=server.address().port;
+  const [fighter,watcher,teleport]=await Promise.all(['fighter','watcher','teleport'].map(name=>open(port,name)));
+  let sequence=0;
+  const pose=(x,y,f=0,move)=>({t:'s',m:map,q:++sequence,x,y,d:1,f,move});
+  fighter.send(pose(home.x-100,home.y));
+  watcher.send(pose(home.x,home.y+330));
+  teleport.send(pose(home.x,home.y));
+  const initial=await watcher.next(m=>m.iceBoss && m.p.some(actor=>actor.n==='teleport'));
+  assert.equal(initial.iceBoss.hp,maxHp);
+  assert.equal(initial.p.find(actor=>actor.n==='teleport').x,spawn[0]);
+  assert.equal(initial.p.find(actor=>actor.n==='teleport').y,spawn[1]);
+
+  fighter.send({t:'hit',v:'ice-boss',i:0,damage:99999});
+  fighter.send({t:'hurt',dmg:99999,n:'Hàn Băng Huyền Thú'});
+  fighter.send(pose(home.x-100,home.y,[0,1,.158]));
+  fighter.send({t:'melee',m:map});
+  assert.equal((await fighter.next(m=>m.iceBoss && m.at>initial.at)).me.h,360);
+  assert.equal((await watcher.next(m=>m.iceBoss && m.at>initial.at)).iceBoss.hp,maxHp);
+  fighter.send(pose(home.x-100,home.y,0));
+  fighter.send(pose(home.x-100,home.y,[0,1,.02]));
+  await new Promise(resolve=>setTimeout(resolve,95));
+  fighter.send(pose(home.x-100,home.y,[0,1,.159]));
+  fighter.send({t:'melee',m:map});
+  fighter.send({t:'melee',m:map});
+  const damage=calculateHitDamage(.36,64,16,{direct:true});
+  const [left,right]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.iceBoss?.hp!==undefined && m.iceBoss.hp<maxHp)));
+  assert.equal(left.iceBoss.hp,maxHp-damage);
+  assert.equal(right.iceBoss.hp,left.iceBoss.hp);
+  const hit=await fighter.next(m=>m.t==='ice-boss-result' && m.result==='hit',5500);
+  assert.ok(hit.damage>0);
+  assert.ok((await fighter.next(m=>m.iceBoss && m.me.h<360,4000)).me.h<360);
+});
+
+test('Hồ Lõi: ba người cùng trận nhận đúng kết quả riêng của cùng một đòn', async t => {
+  const map='dong-bang-mach';
+  const server=createServer();
+  const spots={tank:{x:1565,y:660},guard:{x:1410,y:690},dodge:{x:1610,y:880}};
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,location:{map,...spots[name]},learnedSkills:['kiem-khi-ho-the'],
+      stats:{attack:55,defense:35,maxHp:800,maxQi:100,maxStamina:110}};
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const port=server.address().port;
+  const [tank,guard,dodge]=await Promise.all(Object.keys(spots).map(name=>open(port,name)));
+  const move=(peer,q,move)=>peer.send({t:'s',m:map,q,move,d:2});
+  move(tank,1,[0,0]); move(guard,1,[0,0]); move(dodge,1,[0,0]);
+  const first=await tank.next(m=>m.iceBoss?.phase==='windup');
+  assert.equal(first.iceBoss.target,'tank');
+  await new Promise(resolve=>setTimeout(resolve,2500));
+  const report=await tank.next(m=>m.iceBoss?.phase==='windup' && m.at>first.at+2500,5000);
+  assert.equal(report.iceBoss.target,'tank');
+  const attackId=report.iceBoss.attack.id;
+  guard.send({t:'grc',m:map});
+  move(dodge,2,[0,1]);
+  const verdicts=await Promise.all([tank,guard,dodge].map(peer=>peer.next(m=>m.t==='ice-boss-result' &&
+    m.attackId===attackId,2400)));
+  assert.deepEqual(verdicts.map(m=>m.result),['hit','block','dodge']);
+  assert.ok(verdicts[0].damage>0 && !verdicts[1].damage && !verdicts[2].damage);
+  const observed=await tank.next(m=>m.at>=report.at && m.p?.some(actor=>actor.n==='dodge' && actor.y>spots.dodge.y));
+  assert.ok(observed.p.find(actor=>actor.n==='dodge').y<spots.dodge.y+35);
+});

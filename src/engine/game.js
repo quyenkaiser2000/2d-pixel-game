@@ -14,11 +14,13 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
-  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored});
+  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored,
+    walkIntent:()=>character.walkIntent});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
-    announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash,
+    announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash, announceJump:pvp.announceJump,
+    stepInOnStrike:()=>!pvp.serverMotion(),
     fluidSwordMovement:pvp.active,
     hasPvpOpponent:pvp.hasPvpOpponent,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
@@ -38,6 +40,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   let last, displayedZone;
   function advance(dt) {
+    character.clearWalkIntent();
     if (pvp.knockedOut()) {
       swordActions.clear();
       autoRun.cancel(hero);

@@ -112,6 +112,13 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   memberSocket.close();
   assert.deepEqual((await (await member.enter()).json()).items,[{id,used:1,limit:3,active:true}]);
 
+  // Chết là mất lượt: người đã vào bị loại, không vào lại được; người chưa vào thì không bị ảnh hưởng.
+  await api.eliminateDungeonRun(run.id,leader.accountId,Date.now());
+  assert.equal(api.dungeonRun(leader.accountId,id)?.id,run.id);
+  await api.eliminateDungeonRun(run.id,member.accountId,Date.now());
+  assert.equal(api.dungeonRun(member.accountId,id),undefined);
+  assert.equal(api.dungeonRun(third.accountId,id)?.id,run.id);
+
   await api.finishDungeonRun(run.id,Date.now());
   assert.equal(api.dungeonRun(member.accountId,id),undefined);
   assert.equal((await leader.enter()).status,409);

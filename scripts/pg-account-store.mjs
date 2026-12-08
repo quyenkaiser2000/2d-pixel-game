@@ -4,7 +4,7 @@ import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
-import {enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
+import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -215,6 +215,7 @@ export function openPostgresAccountStore(db) {
     equippedAchievement: id => equippedAchievement(db.query, id),
     dungeonRun: (id,dungeonId) => runPostgres(db.query,findDungeonRun(id,dungeonId)),
     enterDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,enterDungeonRun(runId,accountId,now))),
+    eliminateDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,eliminateDungeonRun(runId,accountId,now))),
     finishDungeonRun: (id,now) => runPostgres(db.query,finishDungeonRun(id,now)),
     saveDungeonPosition: (id,accountId,position) => runPostgres(db.query,saveDungeonPosition(id,accountId,position)),
     partyDungeons(hash,tab,command) {

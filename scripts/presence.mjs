@@ -246,6 +246,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           saveRoomPosition(player);
           endGuardianSword(player);
           player.dungeonRoom=room;
+          player.dungeonEliminated=undefined;
           player.moonSword = null;
           player.heavenSword = null;
           player.swordLunge = null;
@@ -1181,6 +1182,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         player.caveMotion=undefined;
         send(ws,{t:'dungeon-denied',m:iceVeinMapId});
         continue;
+      }
+      // Chết trong bí cảnh là mất lượt: ghi lại để không vào lại được (phần tổng kết thưởng sẽ gắn ở đây).
+      if (player.health.deadUntil>now && player.accountId!=null && player.dungeonEliminated!==room.id) {
+        player.dungeonEliminated=room.id;
+        void Promise.resolve().then(()=>persistence?.eliminateDungeonRun?.(room.id,player.accountId,now)).catch(error=>{
+          if (player.dungeonEliminated===room.id) player.dungeonEliminated=undefined;
+          console.error('Không ghi nhận người rời bí cảnh',error);
+        });
       }
       if (!roomPlayers.has(room)) roomPlayers.set(room,[]);
       if (!player.caveMotion || !player.state) continue;

@@ -1,4 +1,4 @@
-import { getSpiritRoot, spiritRoots } from '../characters/spirit-roots.js';
+import { getSpiritRoot, spiritRoots, spiritRootUnlockCost } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { setText } from './hud.js';
 
@@ -11,7 +11,7 @@ const effectText = {
   tho:({damageReduction}) => `Giảm ${percent.format(damageReduction)} sát thương nhận vào`
 };
 
-export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimaryRoot}) {
+export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot}) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -57,6 +57,7 @@ export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimary
           <p data-spirit-root-talent-effect></p>
         </div>
         <p class="spirit-root-preview" data-primary-root-hint hidden></p>
+        <p class="spirit-root-preview" data-spirit-root-requirement hidden></p>
         <div class="cultivation-footer spirit-root-actions">
           <button type="button" data-select-primary-root hidden>Chọn làm chủ căn</button>
           <button type="button" data-select-training-root hidden></button>
@@ -80,13 +81,14 @@ export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimary
   const weight = find('data-spirit-root-weight');
   const primary = find('data-select-primary-root');
   const primaryHint = find('data-primary-root-hint');
+  const requirement = find('data-spirit-root-requirement');
   const choose = find('data-select-training-root');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
   let trialActive = false;
   let training = false;
   let canChoosePrimary = false;
-  let changingPrimary = false;
+  let choosing = false, madeChoice = false, fragments = 0, canUnlock = false, busy = false;
   let previousProfile;
   let selectedId;
 
@@ -112,46 +114,70 @@ export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimary
     const rank = rootRank(id);
     info.dataset.rootRank = rank;
     setText(ownership, rankLabel[rank]);
-    choose.hidden = !training;
-    choose.disabled = !owned || trialActive;
-    setText(choose, `Dẫn khí hệ ${root.name}`);
+    const showUnlock = !owned && canUnlock && !choosing && !training && !trialActive;
+    choose.hidden = !choosing && !training && !showUnlock;
+    choose.disabled = busy || trialActive || (choosing ? !madeChoice : training ? !owned : fragments < spiritRootUnlockCost);
+    setText(choose, choosing ? `Xác nhận chọn ${root.name}` : training ? `Dẫn khí hệ ${root.name}` : `Mở Linh căn ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
     setText(weight, owned ? `${percent.format(spiritRootWeight(previousProfile,id))} hiệu lực` : 'Xem trước · 100%');
     const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id};
     setText(effect, effectText[id](spiritRootModifiers(reference)));
-    primary.hidden = rank !== 'secondary';
-    primary.disabled = changingPrimary || !canChoosePrimary;
-    primaryHint.hidden = rank !== 'secondary' || canChoosePrimary;
+    primary.hidden = choosing || rank !== 'secondary';
+    primary.disabled = busy || !canChoosePrimary;
+    primaryHint.hidden = primary.hidden || canChoosePrimary;
     setText(primaryHint, 'Đến cạnh Đá Thử Linh ở Tông Môn để đổi chủ căn.');
+    requirement.hidden = !showUnlock;
+    setText(requirement, showUnlock ? `Mảnh Linh Căn · ${fragments}/${spiritRootUnlockCost} · Săn Tuyết Lang tại Rừng Tuyết.` : '');
   }
+
+  section.closest('dialog')?.addEventListener('close', () => { choosing = madeChoice = false; });
 
   options.addEventListener('click', event => {
     const button = event.target.closest('[data-spirit-root-option]');
-    if (!button) return;
+    if (!button || busy) return;
+    if (choosing) madeChoice = true;
     showSelectedRoot(button.dataset.spiritRootOption);
   });
 
-  choose.addEventListener('click', () => {
-    if (training && ownedIds.has(selectedId) && !trialActive) selectTrainingRoot?.(selectedId);
+  choose.addEventListener('click', async () => {
+    if (choose.hidden || choose.disabled || busy) return;
+    busy = true;
+    showSelectedRoot(selectedId);
+    try {
+      if (choosing) await chooseFirst(selectedId);
+      else if (training) selectTrainingRoot(selectedId);
+      else await unlockRoot(selectedId);
+    } finally {
+      busy = false;
+      showSelectedRoot(selectedId);
+    }
   });
 
   primary.addEventListener('click', async () => {
-    if (!canChoosePrimary || changingPrimary || rootRank(selectedId) !== 'secondary') return;
+    if (primary.hidden || !canChoosePrimary || busy || rootRank(selectedId) !== 'secondary') return;
     const id = selectedId;
-    changingPrimary = primary.disabled = true;
+    busy = true;
+    showSelectedRoot(id);
     try {
       if (await selectPrimaryRoot(id) && id === selectedId && !section.hidden) {
         buttons.find(button => button.dataset.spiritRootOption === id)?.focus();
       }
     } finally {
-      changingPrimary = false;
+      busy = false;
       showSelectedRoot(selectedId);
     }
   });
 
-  return function showSpiritRoots(profile, {testing = false, trainingLesson = false, canSelectPrimary = false} = {}) {
+  return function showSpiritRoots(profile, {
+    testing = false, trainingLesson = false, canSelectPrimary = false,
+    choosingRoot = false, rootFragments = 0, unlockable = false
+  } = {}) {
     training = trainingLesson;
+    if (choosingRoot && !choosing) madeChoice = false;
+    choosing = choosingRoot;
+    fragments = rootFragments;
+    canUnlock = unlockable;
     ownedIds = new Set(profile?.awakened ? profile.rootIds : []);
     trialActive = testing;
     canChoosePrimary = canSelectPrimary;
@@ -160,7 +186,7 @@ export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimary
     const awakened = ownedIds.size > 0;
     section.dataset.awakened = String(awakened);
     test.hidden = !testing;
-    setText(count, awakened ? `${ownedIds.size} linh căn` : 'Chưa thức tỉnh');
+    setText(count, awakened ? `${ownedIds.size} linh căn` : choosing ? 'Chọn một Linh căn để thức tỉnh' : 'Chưa thức tỉnh');
     for (const button of buttons) {
       const root = getSpiritRoot(button.dataset.spiritRootOption);
       const rank = rootRank(root.id);

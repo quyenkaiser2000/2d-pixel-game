@@ -27,7 +27,7 @@ export function createPlayer(tier = mortalTier, {
     ...character,
     tier,
     stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements),
-    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootProgress:{}, alchemy:restoreAlchemy()}},
+    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootTiers:{}, rootFragments:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
     get spiritRoots() { return spiritRoots; },
@@ -48,9 +48,12 @@ export function createPlayer(tier = mortalTier, {
       spiritRoots = selected;
       return true;
     }},
+    setSpiritRootProfile: {value(profile) {
+      spiritRoots = createSpiritRootProfile(profile);
+    }},
     awakenSpiritRoots: {value(roll) {
       const awakened = awakenSpiritRoots(spiritRoots, roll);
-      if (awakened !== spiritRoots) {
+      if (awakened.awakened && awakened !== spiritRoots) {
         spiritRoots = awakened;
         onSpiritRootsAwakened?.(spiritRoots);
       }

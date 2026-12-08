@@ -946,7 +946,7 @@ export function attachPresence(server, identify, persistence) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -959,7 +959,7 @@ export function attachPresence(server, identify, persistence) {
       player.stats = stats;
       if (!updated.has(player.health)) {
         updated.add(player.health);
-        if (!player.health.deadUntil) player.health.hp = Math.max(1, Math.min(stats.maxHp, player.health.hp + Math.max(0, gained)));
+        if (!player.health.deadUntil) player.health.hp = Math.max(1, Math.min(stats.maxHp, player.health.hp + (preserveCurrentHp ? 0 : Math.max(0, gained))));
         void healthStore.flush(player.health);
       }
     }

@@ -1,8 +1,8 @@
-import {brewPill, gatherAlchemyHerb} from './characters/alchemy.js';
+import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {isMounted} from './characters/mounts.js';
 import {preloadConPair} from './characters/con-pair-art.js';
-import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
@@ -27,7 +27,7 @@ import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipme
 import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
-import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, withPrimarySpiritRoot } from './characters/spirit-roots.js';
+import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
@@ -85,6 +85,7 @@ const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
 const quietSeatDialog = document.querySelector('#quiet-seat-dialog');
 const awakeningNotice = document.querySelector('#awakening-notice');
 let readingAwakening = false;
+let firstRootRite;
 const riteNotice = document.querySelector('#cultivation-rite-notice');
 const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
   if (!liveHero || pendingMap || isDialogOpen()) return false;
@@ -97,6 +98,7 @@ const showAwakening = bindAwakeningNotice(awakeningNotice, () => {
   hud.onChapterProgress();
 });
 featureDialog.addEventListener('close', () => {
+  if (!featureDialog.open) firstRootRite = undefined;
   if (readingAwakening) {
     awakeningNotice.hidden = false;
     awakeningNotice.querySelector('[data-awakening-view]').focus();
@@ -124,10 +126,14 @@ function applyOnlinePractice(view) {
   onlinePractice={view,at:performance.now()};
   if (!player) return;
   const {cultivation}=player;
+  if (view.spiritRoots && (view.spiritRoots.primaryId !== player.spiritRoots.primaryId ||
+      view.spiritRoots.rootIds.join() !== player.spiritRoots.rootIds.join())) {
+    player.setSpiritRootProfile(view.spiritRoots);
+  }
   cultivation.progress=view.progress;
   Object.assign(cultivation.initiation,{
     stoneTime:view.stoneTime, practiced:view.practiced, element:view.element,
-    rootProgress:{...view.roots}, alchemy:view.alchemy
+    rootProgress:{...view.roots}, rootTiers:{...view.rootTiers}, rootFragments:view.rootFragments ?? 0, alchemy:view.alchemy
   });
   cultivation.breakthroughPills=view.pills;
   if (view.balance!==undefined) player.currency.linhThach=view.balance;
@@ -199,7 +205,9 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
   async advance() {
     if (advancingCultivation || !liveHero || !canAdvanceHere()) return;
     const hero = liveHero;
-    const breakthrough = hero.player.tier === perfectedTier;
+    const plan = practiceAdvancePlan(hero.player);
+    const breakthrough = !plan.catchUp && hero.player.tier === perfectedTier;
+    const promotion = plan.catchUp ? 'Tu đuổi' : breakthrough ? 'Đột phá' : 'Tiến tầng';
     advancingCultivation = true;
     quietSeatDialog.close();
     game.cancelRun?.();
@@ -224,7 +232,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
         hero.cultivationIntent = false;
         game.stopMeditation();
         hero.cultivationRite = {phase:'release', start:performance.now(), breakthrough};
-        setText(riteNotice, `${breakthrough ? 'Đột phá' : 'Tiến tầng'} thành công · ${player.tier.label}`);
+        setText(riteNotice, `${promotion} thành công · ${plan.next.label}`);
         hud.onChapterProgress();
         await wait(950);
       }
@@ -235,7 +243,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
       if (liveHero === hero && !isDialogOpen() && !pendingMap) {
         openCultivationSheet();
         const message = advanced
-          ? `${breakthrough ? 'Đột phá' : 'Tiến tầng'} thành công · ${player.tier.label}`
+          ? `${promotion} thành công · ${plan.next.label}`
           : reason ?? 'Chưa thể tiến tầng. Kiểm tra điều kiện tu luyện và kết nối rồi thử lại.';
         setText(document.querySelector('#cultivation-result'), message);
       }
@@ -426,17 +434,44 @@ async function gatherNearbyAlchemyHerb() {
     return 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.';
   }
   if (!canStartAlchemyTraining(player)) return 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.';
+  const wait = Math.ceil((player.cultivation.initiation.alchemy?.lastHarvest + herbHarvestCooldown - Date.now()) / 1000);
+  if (!onlineAccount && wait > 0) return `Linh thảo đang mọc lại, chờ ${wait} giây.`;
   if (onlineAccount) {
+    // Máy chủ kiểm khoảng cách theo vị trí đã lưu: đẩy vị trí hiện tại lên trước khi hái.
+    await saveProgressNow();
     const result = await accounts.play('gather');
     if (result?.changed) refreshQuestTracker();
     return result?.reason;
   }
-  if (!gatherAlchemyHerb(player,Date.now())) return 'Hãy chờ linh thảo mọc lại.';
+  if (!gatherAlchemyHerb(player,Date.now())) return 'Linh thảo đang mọc lại.';
   hud.onChapterProgress();
   return 'Đã hái 1 Linh thảo.';
 }
 
 const showFeature = bindFeatureDialog(featureDialog, {
+  choosingRoot:()=>Boolean(firstRootRite),
+  async chooseFirstRoot(element) {
+    const start = firstRootRite;
+    if (!start || !liveHero || !getSpiritRoot(element)) return;
+    if (onlineAccount) {
+      if (!(await accounts.play('awaken-root',{element}))?.changed) return;
+    } else player.awakenSpiritRoots(element);
+    firstRootRite = undefined;
+    featureDialog.close();
+    start();
+  },
+  async unlockRoot(element) {
+    if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;
+    if (onlineAccount) {
+      const result = await accounts.play('unlock-root',{element});
+      if (!result?.changed) return false;
+    } else {
+      if (!unlockSpiritRoot(player,element)) return false;
+      savePlayerData('spirit-roots',player,player.spiritRoots);
+    }
+    hud.onChapterProgress();
+    return true;
+  },
   async brew(recipe) {
     if (!canStartAlchemyTraining(player)) return 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.';
     if (onlineAccount) {
@@ -1056,6 +1091,14 @@ function atCultivationSeat() {
   return !pendingMap && liveHero?.hp > 0 && game?.world.atCultivationSeat?.();
 }
 
+hud.chooseFirstSpiritRoot = startRite => {
+  if (!liveHero || pendingMap || isDialogOpen()) return false;
+  firstRootRite = startRite;
+  showFeature('spirit-roots',liveHero,liveCombatPower);
+  openDialog(featureDialog);
+  return true;
+};
+
 hud.onAwakeningStart = () => {
   game?.cancelRun();
   if (chapterRoute) clearChapterRoute();
@@ -1173,6 +1216,7 @@ progressionDebugDialog = bindProgressionDebug({
     if (!tier || !applyPlayerTier(liveHero, tier)) return false;
     player.cultivation.progress = 0;
     player.cultivation.initiation.rootProgress = {};
+    player.cultivation.initiation.rootTiers = {};
     refreshQuestTracker();
     refreshHeroHud();
     return true;
@@ -1184,7 +1228,10 @@ progressionDebugDialog = bindProgressionDebug({
   },
   attemptAdvance(breakthroughSucceeded) {
     const result = advanceCultivation(liveHero, {stabilized:true, storyReady:true, breakthroughSucceeded});
-    if (result === 'advanced' || result === 'breakthrough') player.cultivation.initiation.rootProgress = {};
+    if (result === 'advanced' || result === 'breakthrough') {
+      player.cultivation.initiation.rootProgress = {};
+      player.cultivation.initiation.rootTiers = {};
+    }
     refreshQuestTracker();
     refreshHeroHud();
     return advanceMessages[result];

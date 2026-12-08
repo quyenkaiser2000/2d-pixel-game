@@ -82,7 +82,7 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(account.progress.skills.slots[3], 'ngu-kiem-phi-hong');
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.cultivation.breakthroughPills, 2);
-  assert.deepEqual(player.cultivation.initiation, {...progress.cultivation.initiation, rootProgress:{kim:.4},
+  assert.deepEqual(player.cultivation.initiation, {...progress.cultivation.initiation, rootProgress:{kim:.4},rootTiers:{kim:0},rootFragments:0,
     alchemy:{materials:{herb:0,core:0,frost:0},pills:{'nhap-mon':0,'so-ky':0,'trung-ky':0,'hau-ky':0},lastHarvest:0}});
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);
@@ -92,6 +92,11 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.deepEqual([...journey.trainingHits], [0]);
   assert.deepEqual(account.progress.journeys['chuong-1'], chapter);
   assert.deepEqual(player.journeys['chuong-1'], chapter);
+  const wolfReceipt = await api.awardWolf(accountId, 'sqlite-wolf-test');
+  assert.equal(wolfReceipt.count, 1);
+  assert.deepEqual(await api.awardWolf(accountId, 'sqlite-wolf-test'), wolfReceipt);
+  const {account:afterWolf} = await (await call('account', {token:newToken})).json();
+  assert.equal(restorePlayer(afterWolf.progress).player.cultivation.initiation.rootFragments, 1);
   assert.equal((await (await call('account', {token})).json()).account, null);
 
   const logout = await call('logout', {method:'POST', token:newToken, body:{}});

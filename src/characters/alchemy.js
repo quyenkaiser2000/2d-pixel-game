@@ -1,4 +1,4 @@
-import {mortalTier, perfectedTier, foundationTier} from './cultivation-tiers.js';
+import {mortalTier, perfectedTier, foundationTier, cultivationTiers} from './cultivation-tiers.js';
 
 export const alchemyMaterials = {
   herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn tinh luyện đan'
@@ -24,7 +24,9 @@ export function requiredPill(tier) {
   if (tier === foundationTier) return;
   if (tier === mortalTier) return pillRecipes[0];
   if (tier === perfectedTier) return pillRecipes[4];
-  return pillRecipes[tier.level <= 3 ? 1 : tier.level <= 6 ? 2 : 3];
+  const next = cultivationTiers[cultivationTiers.indexOf(tier) + 1];
+  const targetLevel = next?.level ?? tier.level;
+  return pillRecipes[targetLevel <= 3 ? 1 : targetLevel <= 6 ? 2 : 3];
 }
 
 export function pillCount(player, id) {

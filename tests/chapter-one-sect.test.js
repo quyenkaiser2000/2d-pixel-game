@@ -51,6 +51,11 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   const results=[];
   hud.onTrainingAction=event=>recordInitiationLesson(player,event);
   hud.openQuestDialogue=next=>{ dialogue=next; return true; };
+  let completeChoice;
+  hud.chooseFirstSpiritRoot = startRite => { completeChoice = () => {
+    player.awakenSpiritRoots('kim');
+    startRite();
+  }; return true; };
   hud.onAwakeningResult=(profile, earned)=>results.push({profile, earned});
   assert.equal(journey.chapterDestination('awakening').npcId,'escort');
   goTo('escort');
@@ -65,10 +70,11 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),false);
   goTo(spiritStone.id);
   journey.interact();
+  completeChoice();
   assert.equal(journey.awakeningAge(),0);
   assert.equal(journey.touchStone(spiritStone.x,spiritStone.y-80),false);
   journey.update(awakeningDuration/2);
-  assert.equal(player.spiritRoots.awakened,false);
+  assert.equal(player.spiritRoots.awakened,true);
   assert.equal(results.length,0);
   journey.update(awakeningDuration/2);
   const roots=player.spiritRoots;
@@ -221,7 +227,7 @@ test('Sau nhập môn, dẫn đường vẫn mở đúng việc phụ tại Hộ
 
 test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhiệm vụ cũ chặn tiến tầng', () => {
   const {player, hero}=sectFixture(1);
-  for (const tier of cultivationTiers.slice(0,-1)) {
+  for (const [index,tier] of cultivationTiers.slice(0,-1).entries()) {
     assert.equal(player.tier,tier);
     assert.equal(canCultivateTier(player),true);
     player.cultivation.progress=1;
@@ -229,7 +235,7 @@ test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhi�
     assert.equal(advanceFromPractice(hero),false);
     const {id}=requiredPill(tier);
     if (id==='truc-co') player.cultivation.breakthroughPills=1;
-    else player.cultivation.initiation.alchemy.pills[id]=1;
+    else player.cultivation.initiation.alchemy.pills[id]=index < 8 ? ((index + 1) % 3 + 1) * player.spiritRoots.rootIds.length : 1;
     assert.equal(advanceFromPractice(hero),true);
     assert.equal(player.cultivation.progress,0);
     assert.equal(chapterOneView(player).step,'complete');

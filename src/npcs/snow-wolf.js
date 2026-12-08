@@ -91,6 +91,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       addCraftMaterials(hero.player.equipment, loot);
       hero.player.cultivation.initiation.alchemy.materials.core++;
       hero.player.cultivation.initiation.alchemy.materials.frost++;
+      hero.player.cultivation.initiation.rootFragments++;
       grantSpiritStones(hero.player, wolfSpiritStones);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);

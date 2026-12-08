@@ -207,7 +207,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
         const attack = player.stats?.attack ?? 0;
         const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
         stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
-        setText(damageHeading, root ? 'Đòn đánh' : 'Thức kiếm');
+        setText(damageHeading, 'Thức kiếm');
         damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword';
         setText(damageTotalLabel, skill.action === 'moon-sword' ? 'Tổng nếu trúng mọi nhịp' : 'Tổng sát thương');
         setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));

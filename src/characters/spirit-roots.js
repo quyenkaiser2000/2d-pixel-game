@@ -77,5 +77,19 @@ export function rollSpiritRoots(roll = Math.random) {
 }
 
 export function awakenSpiritRoots(profile, roll = Math.random) {
-  return profile?.awakened ? profile : rollSpiritRoots(roll);
+  return profile?.awakened ? profile : typeof roll === 'string' ? createSpiritRootProfile({awakened:true,rootIds:[roll]}) : rollSpiritRoots(roll);
+}
+
+export const spiritRootUnlockCost = 3;
+
+export function unlockSpiritRoot(player, id) {
+  if (!getSpiritRoot(id) || player.tier.realmId === 'pham-nhan' || !player.spiritRoots.awakened ||
+      player.spiritRoots.rootIds.includes(id)) return false;
+  const practice = player.cultivation.initiation;
+  if (!(practice.rootFragments >= spiritRootUnlockCost)) return false;
+  player.setSpiritRootProfile({...player.spiritRoots,rootIds:[...player.spiritRoots.rootIds,id]});
+  practice.rootFragments -= spiritRootUnlockCost;
+  (practice.rootTiers ??= {})[id] = 1;
+  (practice.rootProgress ??= {})[id] = 0;
+  return true;
 }

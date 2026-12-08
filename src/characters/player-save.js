@@ -59,7 +59,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   cultivation.progress = fraction(save?.cultivation?.progress);
   cultivation.breakthroughCount = count(save?.cultivation?.breakthroughCount);
   cultivation.breakthroughPills = count(save?.cultivation?.breakthroughPills);
-  cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots, cultivation.progress);
+  cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots, cultivation.progress, player.tier);
   cultivation.progress = cultivation.initiation.rootProgress[cultivation.initiation.element] ?? 0;
   currency.linhThach = count(save?.currency?.linhThach);
   player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);

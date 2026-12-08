@@ -238,11 +238,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(recovered.equipment.inventory, trained.equipment.inventory);
   assert.equal(recovered.equipment.materials.hide, trained.equipment.materials.hide);
 
-  const positioned={...afterForge.progress,location:{map:'tong-mon',x:1760,y:1039}};
+  const positioned={...afterForge.progress,tier:'luyen-khi-3',location:{map:'tong-mon',x:1760,y:1039},
+    cultivation:{...afterForge.progress.cultivation,
+      initiation:{...afterForge.progress.journeys['tu-luyen'],rootFragments:2}}};
   await api.saveHealth(accountId,{...health,lastCombatAt:0});
   const positionedRevision=afterForge.revision+1;
   assert.equal((await call('progress',{method:'PUT',token:loginToken,
     body:{revision:afterForge.revision,progress:positioned}})).status,200);
+  assert.equal((await api.awardWolf(accountId, 'postgres-wolf-test')).count,1);
   const bound = tab => ({'X-Game-Session':afterForge.session,'X-Game-Tab':tab.repeat(36)});
   const play=(action,tab)=>call('play',{method:'POST',token:loginToken,body:{action},headers:bound(tab)});
   const claims=(await Promise.all([play('claim','a'),play('claim','b')])).map(response=>response.status);
@@ -259,7 +262,6 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
     body:{revision:positionedRevision,progress:{...positioned,cultivation:{...positioned.cultivation,progress:1}}}})).status,200);
   const {account:afterPractice}=await (await call('account',{token:loginToken})).json();
   assert.equal(afterPractice.progress.cultivation.progress,stop.view.progress);
-
   const {x,y}=spiritStone;
   const byStone={...afterPractice.progress,location:{map:'tong-mon',x,y}};
   assert.equal((await call('progress',{method:'PUT',token:loginToken,headers:bound(standby),
@@ -277,4 +279,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const {player:afterSwitch}=restorePlayer(withPrimary.progress);
   assert.equal(afterSwitch.cultivation.initiation.element,'hoa');
   assert.equal(afterSwitch.cultivation.progress,stop.view.progress);
+  const unlock = () => call('play',{method:'POST',token:loginToken,headers:bound(standby),body:{action:'unlock-root',element:'moc'}});
+  assert.equal(afterSwitch.cultivation.initiation.rootFragments,3);
+  const opened = await (await unlock()).json();
+  assert.equal(opened.view.changed,true,opened.view.reason);
+  assert.equal(opened.view.rootTiers.moc,1);
+  assert.equal(opened.view.rootFragments,0);
+  assert.equal((await (await unlock()).json()).view.changed,false);
+  const {account:afterUnlock}=await (await call('account',{token:loginToken})).json();
+  assert.deepEqual(afterUnlock.progress.spiritRoots,{awakened:true,rootIds:['hoa','kim','moc'],primaryId:'kim'});
+  assert.equal(afterUnlock.progress.journeys['tu-luyen'].rootTiers.moc,1);
 });

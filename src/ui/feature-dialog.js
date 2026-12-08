@@ -29,11 +29,17 @@ export function bindFeatureDialog(dialog, actions) {
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
   const rootPanel = dialog.querySelector('[data-spirit-roots-panel]');
   const showSpiritRoots = bindSpiritRootsPanel(rootPanel, {
+    chooseFirst:actions.chooseFirstRoot,
     selectTrainingRoot(element) {
       if (actions.selectTrainingRoot(element)) showFeature('spirit-roots', viewedHero, viewedCombatPower);
     },
     async selectPrimaryRoot(element) {
       const changed = await actions.selectPrimaryRoot(element);
+      if (changed && dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
+      return changed;
+    },
+    async unlockRoot(element) {
+      const changed = await actions.unlockRoot(element);
       if (changed && dialog.open && !rootPanel.hidden) showFeature('spirit-roots', viewedHero, viewedCombatPower);
       return changed;
     }
@@ -117,9 +123,11 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'quests') showChapterJournal(player);
     if (page === 'mounts') showMounts(hero);
     if (page === 'spirit-roots') {
-      const {profile, testing} = actions.getSpiritRootView(player);
+      const choosingRoot = actions.choosingRoot();
+      const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
-        trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root'});
+        trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
+        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, unlockable:profile.awakened && player.tier.level > 0});
     }
   }
 }

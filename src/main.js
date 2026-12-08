@@ -1990,7 +1990,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
   });
 }
 const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
-  openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('./assets/ui/world-boss/kun.webp',import.meta.url).href},
+  openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('../assets/ui/world-boss/kun.webp',import.meta.url).href},
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
   async enter() {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào lúc này.');

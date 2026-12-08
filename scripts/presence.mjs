@@ -151,7 +151,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
     },
     onDefeat() { kunNextSave=0; },
-    // Đã bị hạ thì nằm yên đến hết khung giờ; khung sau boss quay lại đầy máu.
+    // Mở theo lịch: bị hạ thì nằm yên đến hết khung giờ. Mở 24/24 thì hồi sinh sau 3 phút.
     respawnAt:now=>bossSchedule(now).closesAt ?? now+180_000,
     onHitPlayer(player,damage,now,_kind,attackId) {
       if (player.safeUntil>now) return 'protected';
@@ -1330,9 +1330,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (schedule.open) kunEncounter.tick(tickMs/1000,now,seaVisitors);
     if (now>=kunInfoAt) {
       kunInfoAt=now+2000;
-      const {hp,phase}=kunEncounter.snapshot(now);
+      const {hp,phase,respawnMs}=kunEncounter.snapshot(now);
       const info={t:'world-boss',now,open:schedule.open,opensAt:schedule.opensAt,closesAt:schedule.closesAt,nextStart:schedule.nextStart,
         hp:schedule.open?hp:kunRules.maxHp,maxHp:kunRules.maxHp,defeated:schedule.open && phase==='defeated',
+        respawnAt:phase==='defeated' && respawnMs!==undefined ? now+respawnMs : undefined,
         fighters:schedule.open?seaVisitors.length:0};
       for (const ws of players.keys()) send(ws,info);
     }

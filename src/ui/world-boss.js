@@ -1,4 +1,4 @@
-import {worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
+import {scheduledWindows,worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
 
 const pad = value => String(value).padStart(2,'0');
 const clock = ms => {
@@ -19,8 +19,9 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
   let timer, busy = false;
 
   find('[data-wb-name]').textContent = boss.name;
+  if (worldBossWindows) find('[data-wb-note]').textContent = 'Mở theo khung giờ cố định (giờ Việt Nam). Boss bị hạ nằm yên đến hết khung, khung sau quay lại đầy máu. Hết giờ, mọi người được mời ra khỏi Biển Bắc Minh.';
   find('[data-wb-art]').src = boss.art;
-  for (const {hour,minute,minutes} of worldBossWindows) {
+  for (const {hour,minute,minutes} of worldBossWindows ?? []) {
     const item = document.createElement('li');
     const start = hour*60+minute, end = start+minutes;
     item.textContent = `${pad(Math.floor(start/60))}:${pad(start%60)} – ${pad(Math.floor(end/60)%24)}:${pad(end%60)}`;
@@ -35,7 +36,7 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
     const local = worldBossSchedule(now);
     const open = server ? (server.closesAt ?? Infinity)>now && server.open : local.open;
     return {now,open,closesAt:server?.closesAt ?? local.closesAt,opensAt:server?.opensAt ?? local.opensAt ?? local.nextStart,
-      hp:server?.hp ?? boss.maxHp,defeated:Boolean(server?.defeated),fighters:server?.fighters ?? 0,known:Boolean(server)};
+      hp:server?.hp ?? boss.maxHp,defeated:Boolean(server?.defeated),respawnAt:server?.respawnAt,fighters:server?.fighters ?? 0,known:Boolean(server)};
   }
 
   function render() {
@@ -45,20 +46,22 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
     dialog.dataset.phase = phase;
     state.textContent = phase === 'closed' ? 'Chưa mở' : phase === 'defeated' ? 'Đã bị hạ' : 'Đang mở';
     countdown.textContent = phase === 'closed' ? `Mở sau ${clock(status.opensAt-status.now)} · ${vietnamTime(status.opensAt)} giờ VN`
-      : `Đóng sau ${clock(status.closesAt-status.now)}`;
+      : phase === 'defeated' ? (status.respawnAt ? `Hồi sinh sau ${clock(status.respawnAt-status.now)}` : 'Chờ khung giờ sau')
+      : status.closesAt ? `Đóng sau ${clock(status.closesAt-status.now)}` : 'Mở cửa 24/24';
     const ratio = phase === 'open' ? Math.max(0,Math.min(1,status.hp/boss.maxHp)) : phase === 'defeated' ? 0 : 1;
     bar.style.width = `${ratio*100}%`;
     hpText.textContent = phase === 'closed' ? 'Chờ mở cửa' : `${Math.ceil(status.hp).toLocaleString('vi-VN')} / ${boss.maxHp.toLocaleString('vi-VN')}`;
     fighters.textContent = phase === 'open' ? `${status.fighters} người đang giao chiến` : '';
     const minutes = new Date(status.now+7*3600*1000);
     const nowMinute = minutes.getUTCHours()*60+minutes.getUTCMinutes();
+    schedule.hidden = !worldBossWindows;
     for (const item of schedule.children) {
       const start = Number(item.dataset.start);
       item.toggleAttribute('data-live',status.open && nowMinute>=start && nowMinute<start+60);
     }
     action.textContent = busy ? 'Đang chuyển…' : here ? 'Rời biển Bắc Minh'
       : !online() ? 'Đăng nhập để tham gia' : phase === 'closed' ? 'Chưa mở cửa'
-      : phase === 'defeated' ? 'Đã bị hạ trong khung này' : 'Tiến vào Biển Bắc Minh';
+      : phase === 'defeated' ? 'Đã bị hạ · chờ hồi sinh' : 'Tiến vào Biển Bắc Minh';
     action.disabled = busy || (!here && (!online() || phase !== 'open'));
     message.textContent = here ? '' : !online() ? 'Cần đăng nhập tài khoản để vào.' : '';
   }

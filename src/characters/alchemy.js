@@ -14,11 +14,10 @@ export const pillRecipes = [
 
 const quantity = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
-export function restoreAlchemy(saved, starter = false) {
+export function restoreAlchemy(saved) {
   const materials = Object.fromEntries(Object.keys(alchemyMaterials).map(id => [id, quantity(saved?.materials?.[id])]));
   const pills = Object.fromEntries(pillRecipes.slice(0, -1).map(({id}) => [id, quantity(saved?.pills?.[id])]));
-  if (starter && !saved) pills['nhap-mon'] = 1;
-  return {materials, pills, lastHarvest:quantity(saved?.lastHarvest)};
+  return {materials, pills, lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
 }
 
 export function requiredPill(tier) {
@@ -36,12 +35,14 @@ export function brewPill(player, id) {
   const recipe = pillRecipes.find(item => item.id === id);
   const {initiation} = player.cultivation;
   if (!recipe || !initiation.learned) return false;
-  const {materials, pills} = initiation.alchemy;
+  const {materials, pills, lastHarvest} = initiation.alchemy;
+  if (player.tier === mortalTier && id === 'nhap-mon' && !lastHarvest) return false;
   if (!Object.entries(recipe.costs).every(([key, cost]) => materials[key] >= cost) ||
       !Number.isSafeInteger(pillCount(player, id) + 1)) return false;
   for (const [key, cost] of Object.entries(recipe.costs)) materials[key] -= cost;
   if (id === 'truc-co') player.cultivation.breakthroughPills++;
   else pills[id]++;
+  if (id === 'nhap-mon' && lastHarvest > 0) initiation.alchemy.introBrewed = true;
   return true;
 }
 

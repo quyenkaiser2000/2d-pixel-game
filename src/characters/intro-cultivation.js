@@ -12,7 +12,7 @@ export const fieldCultivationPerSecond = .00001;
 export const formatCultivationPercent = progress => `${progress === 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-10))}%`;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
 
-export function restoreIntroCultivation(saved, roots, legacyProgress = 0, mortal = false) {
+export function restoreIntroCultivation(saved, roots, legacyProgress = 0) {
   const learned = roots.awakened && saved?.learned === true;
   const element = roots.rootIds.includes(saved?.element) ? saved.element : roots.rootIds[0];
   return {
@@ -20,14 +20,14 @@ export function restoreIntroCultivation(saved, roots, legacyProgress = 0, mortal
     rootProgress: Object.fromEntries(roots.rootIds.map(id => [id,
       fraction(saved?.rootProgress ? saved.rootProgress[id] : id === element ? legacyProgress : 0)])),
     stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, saved.stoneTime)) : 0,
-    alchemy: restoreAlchemy(saved?.alchemy, learned && mortal)
+    alchemy: restoreAlchemy(saved?.alchemy)
   };
 }
 
 export function learnIntroCultivation(player) {
   if (!player.spiritRoots.awakened || player.cultivation.initiation.learned) return false;
   if (!grantSpiritStones(player, starterStones)) return false;
-  player.cultivation.initiation = restoreIntroCultivation({learned:true}, player.spiritRoots, 0, player.tier === mortalTier);
+  player.cultivation.initiation = restoreIntroCultivation({learned:true}, player.spiritRoots);
   return true;
 }
 
@@ -79,7 +79,8 @@ export function practiceCultivation(player, dt, inPool = false) {
 
 export function canPracticeAdvance(player) {
   const pill = requiredPill(player.tier);
-  return canCultivateTier(player) && canFinishCultivationTraining(player) && allCultivationRootsFull(player) &&
+  return canCultivateTier(player) && canFinishCultivationTraining(player) &&
+    (player.tier === mortalTier || allCultivationRootsFull(player)) &&
     Boolean(pill && pillCount(player, pill.id) >= 1);
 }
 
@@ -87,7 +88,7 @@ export function advanceFromPractice(hero, inPool) {
   const {player} = hero;
   if (!canPracticeAdvance(player) || (player.tier === mortalTier && !inPool)) return false;
   const pill = requiredPill(player.tier);
-  const result = advanceCultivation(hero, {stabilized:true, storyReady:true, breakthroughSucceeded:true});
+  const result = advanceCultivation(hero, {stabilized:true, storyReady:true, breakthroughSucceeded:true, introPillUsed:player.tier === mortalTier});
   if (result !== 'advanced' && result !== 'breakthrough') return false;
   if (pill.id !== 'truc-co') player.cultivation.initiation.alchemy.pills[pill.id]--;
   player.cultivation.initiation.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, 0]));

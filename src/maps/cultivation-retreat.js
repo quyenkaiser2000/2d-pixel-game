@@ -1,8 +1,9 @@
-import { waterAt } from './tieu-vu/layout.js';
+import {retreatMapId, waterAt} from './tieu-vu/layout.js';
+import {canFinishCultivationTraining} from '../quests/chapter-one.js';
 
-export const retreatMapId = 'tieu-vu';
+export {retreatMapId};
 export const retreatName = 'Linh Trì';
-export const retreatRequirement = 'Học Pháp quyết vận công để vào Linh Trì.';
+export const retreatRequirement = 'Hoàn tất hướng dẫn luyện Nhập Môn Đan để vào Linh Trì.';
 
 export const retreatEntrance = {
   id:'tieu-vu-entrance', type:'sign', x:1830, y:1091,
@@ -10,7 +11,7 @@ export const retreatEntrance = {
 };
 
 export function canEnterRetreat(player) {
-  return player?.cultivation?.initiation?.learned === true;
+  return player?.cultivation?.initiation?.learned === true && canFinishCultivationTraining(player);
 }
 
 export function insideSpiritPool(map, x, y) {

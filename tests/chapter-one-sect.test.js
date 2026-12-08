@@ -1,4 +1,4 @@
-import {requiredPill} from '../src/characters/alchemy.js';
+import {brewPill, gatherAlchemyHerb, requiredPill} from '../src/characters/alchemy.js';
 import {canEnterRetreat} from '../src/maps/cultivation-retreat.js';
 import {awakeningDuration} from '../src/maps/tong-mon/awakening-art.js';
 import assert from 'node:assert/strict';
@@ -89,7 +89,7 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(player.currency.linhThach,3);
   assert.deepEqual(player.equipment.inventory,[]);
   assert.equal(recordInitiationLesson(player,'lesson-craft'),false);
-  assert.equal(canEnterRetreat(player),true);
+  assert.equal(canEnterRetreat(player),false);
   assert.equal(canCultivateTier(player),true);
   assert.equal(chapterOneView(player).step,'lesson-channel-root');
   assert.equal(recordInitiationLesson(player,'lesson-channel-root','invalid'),false);
@@ -138,6 +138,13 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(recordInitiationLesson(player,'lesson-armor-defense'),false);
   assert.equal(applyEquipment(hero,'armor',item.id),true);
   assert.equal(recordInitiationLesson(player,'lesson-armor-defense'),true);
+  assert.equal(chapterOneView(player).step,'lesson-gather-herb');
+  assert.equal(canEnterRetreat(player),false);
+  assert.equal(gatherAlchemyHerb(player,60_001),true);
+  assert.equal(chapterOneView(player).step,'lesson-brew-pill');
+  assert.equal(brewPill(player,'nhap-mon'),true);
+  assert.equal(player.cultivation.initiation.alchemy.pills['nhap-mon'],1);
+  assert.equal(canEnterRetreat(player),true);
   assert.equal(chapterOneView(player).step,'lesson-retreat-entrance');
   assert.equal(recordInitiationLesson(player,'lesson-retreat-entrance'),true);
   assert.equal(chapterOneView(player).step,'lesson-retreat-practice');
@@ -149,10 +156,6 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   const {player:restored}=restorePlayer(snapshotPlayer(player));
   assert.deepEqual(restored.cultivation,player.cultivation);
   assert.equal(restored.currency.linhThach,2);
-  for (const id of roots.rootIds) {
-    assert.equal(selectCultivationElement(player,id),true);
-    assert.equal(practiceCultivation(player,1000,true),true);
-  }
   assert.equal(chapterOneView(player).step,'lesson-retreat-practice');
   assert.equal(advanceFromPractice(hero,false),false);
   assert.equal(advanceFromPractice(hero,true),true);

@@ -1,6 +1,6 @@
 import { mortalTier } from '../characters/cultivation-tiers.js';
 import { getEquipmentItem, previewEquipment } from '../characters/equipment.js';
-import { retreatMapId } from '../maps/cultivation-retreat.js';
+import { retreatMapId } from '../maps/tieu-vu/layout.js';
 import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
 
@@ -95,14 +95,18 @@ const targetLesson = {step:'lesson-target',event:'lesson-target',hint:'#target-b
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
 const guidance = {step:'learn-qi', title:'Học Pháp quyết vận công', map:sect,
   objective:'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học cách luyện Linh khí thành Tu vi.'};
+const gatherHerbLesson = {step:'lesson-gather-herb', title:'Hái Linh thảo', map:sect,
+  objective:'Đến Linh Dược Các, đứng cạnh luống thuốc và bấm Hái Linh thảo.'};
+const brewPillLesson = {step:'lesson-brew-pill', title:'Luyện Nhập Môn Đan', map:sect, page:'alchemy',
+  objective:'Mở Đan Phòng và dùng Linh thảo vừa hái để luyện một viên Nhập Môn Đan.'};
 const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-retreat-entrance', title:'Đến Linh Trì', map:sect,
   objective:'Tới cổng Linh Trì ở quảng trường Thiên Môn Phong để chuẩn bị lên Luyện Khí tầng 1.'};
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
-  objective:'Xuống vùng nước Linh Trì, vận công đến 100% ở từng Linh căn và dùng Nhập Môn Đan để tiến tầng.'};
+  objective:'Xuống vùng nước Linh Trì rồi bấm Dùng Nhập Môn Đan trong bảng Tu Vi để lên Luyện Khí tầng 1.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
 const end = {step:'complete', title:'Đã hoàn thành nhập môn', map:sect, objective:'Chọn hoạt động tiếp theo trong Nhật ký.'};
 const stageIcons = {
-  awakening:'awakening', 'learn-qi':'scroll', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
+  awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
   'snow-patrol':'snow', 'snow-wolf':'wolf', 'snow-ice':'ice', 'sect-compare':'herbs',
   'snow-camp':'snow', 'sect-report':'scroll', 'sect-breath':'meditation',
   'sect-tablet':'scroll'
@@ -136,10 +140,16 @@ export function trainingArmorDefense(player) {
   return {without:without.stats.defense, wearing:player.stats.defense};
 }
 
-export function canFinishCultivationTraining(player) {
+export function canStartAlchemyTraining(player) {
+  if (player.tier !== mortalTier) return true;
   const {flags} = chapterState(player);
-  if (player.tier === mortalTier) return flags.includes('lesson-wear-forged') && newLessons.every(({event}) => flags.includes(event));
-  return true;
+  return flags.includes('lesson-wear-forged') && newLessons.every(({event}) => flags.includes(event));
+}
+
+export function canFinishCultivationTraining(player) {
+  if (player.tier !== mortalTier) return true;
+  const {alchemy} = player.cultivation.initiation;
+  return canStartAlchemyTraining(player) && alchemy?.lastHarvest > 0 && alchemy.introBrewed === true;
 }
 
 export function canCultivateTier(player) {
@@ -199,13 +209,15 @@ export function chapterOneView(player, {journal = false} = {}) {
   const forgeItem = trainingForgeItem(player);
   const woreTrainingArmor = state.flags.includes('lesson-wear-forged');
   const completed = task => {
+    if (task === gatherHerbLesson) return !mortal || initiation.alchemy.lastHarvest > 0;
+    if (task === brewPillLesson) return !mortal || initiation.alchemy.introBrewed === true;
     if (task.event === 'lesson-craft') return woreTrainingArmor || Boolean(forgeItem);
     if (task.event === 'lesson-smith-supplies' && forgeItem) return true;
     // An existing armor completion already implies the preceding combat and forge lessons.
     if (woreTrainingArmor && !newLessons.includes(task) && (initiationLessons.includes(task) || forgeLessons.includes(task))) return true;
     return state.flags.includes(task.event);
   };
-  const lesson = mortal && [...initiationLessons, ...forgeLessons].find(stage => !completed(stage));
+  const lesson = mortal && [...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson].find(stage => !completed(stage));
   const retreatLesson = mortal && (completed(retreatEntranceLesson) ? retreatPracticeLesson : retreatEntranceLesson);
   const tutorial = !awakened ? start : !initiation.learned ? guidance : mortal ? lesson || retreatLesson : undefined;
   const task = tutorial || end;
@@ -221,7 +233,7 @@ export function chapterOneView(player, {journal = false} = {}) {
       accepted:acceptedWork.includes(id),reward:workReward(level)}))
   };
   if (!journal) return view;
-  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, retreatEntranceLesson, retreatPracticeLesson, intro, tasks[0], tasks[1], targetLesson, ...tasks.slice(2)].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
+  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, tasks[0], tasks[1], targetLesson, ...tasks.slice(2)].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
     objective:stage === task ? objective : stage.objective,icon:stageIcons[stage.step],reward:rewards[stage.event],
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
       stage === retreatEntranceLesson ? !mortal || completed(stage) : stage === retreatPracticeLesson ? !mortal : stage === intro ? Boolean(journey?.sealed) :

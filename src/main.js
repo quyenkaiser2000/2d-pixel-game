@@ -31,7 +31,7 @@ import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './chara
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
-import { canCultivateTier, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
+import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -221,6 +221,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
         }
       } else advanced = advanceFromPractice(hero, atCultivationSeat());
       if (advanced) {
+        hero.cultivationIntent = false;
         game.stopMeditation();
         hero.cultivationRite = {phase:'release', start:performance.now(), breakthrough};
         setText(riteNotice, `${breakthrough ? 'Đột phá' : 'Tiến tầng'} thành công · ${player.tier.label}`);
@@ -413,22 +414,35 @@ function applyForgeSave({equipment, currency, result}) {
   refreshForgedEquipment();
 }
 
+async function gatherNearbyAlchemyHerb() {
+  if (pendingMap || !liveHero || liveHero.hp <= 0 || activeMap !== defaultMap ||
+      !herbs.some(({x,y}) => Math.hypot(liveHero.x-x,liveHero.y-y) <= 35)) {
+    return 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.';
+  }
+  if (!canStartAlchemyTraining(player)) return 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.';
+  if (onlineAccount) {
+    const result = await accounts.play('gather');
+    if (result?.changed) refreshQuestTracker();
+    return result?.reason;
+  }
+  if (!gatherAlchemyHerb(player,Date.now())) return 'Hãy chờ linh thảo mọc lại.';
+  hud.onChapterProgress();
+  return 'Đã hái 1 Linh thảo.';
+}
+
 const showFeature = bindFeatureDialog(featureDialog, {
   async brew(recipe) {
-    if (onlineAccount) return (await accounts.play('brew',{recipe}))?.reason;
+    if (!canStartAlchemyTraining(player)) return 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.';
+    if (onlineAccount) {
+      const result = await accounts.play('brew',{recipe});
+      if (result?.changed) refreshQuestTracker();
+      return result?.reason;
+    }
     if (!brewPill(player,recipe)) return 'Chưa đủ nguyên liệu luyện đan.';
-    persistProgress();
+    hud.onChapterProgress();
     return 'Luyện đan thành công.';
   },
-  async gather() {
-    if (activeMap !== defaultMap || !herbs.some(({x,y}) => Math.hypot(liveHero.x-x,liveHero.y-y) <= 35)) {
-      return 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.';
-    }
-    if (onlineAccount) return (await accounts.play('gather'))?.reason;
-    if (!gatherAlchemyHerb(player,Date.now())) return 'Hãy chờ linh thảo mọc lại.';
-    persistProgress();
-    return 'Đã hái 1 Linh thảo.';
-  },
+  gather:gatherNearbyAlchemyHerb,
 
   practicePath:() => practicePath,
   setPracticePath(path) {
@@ -730,6 +744,7 @@ function trainingTarget() {
     if (step === 'lesson-channel-root') return find('[data-select-training-root]',panel) ??
       find('[data-spirit-root-option][data-owned="true"]',panel);
     if (step === 'lesson-armor-defense') return find('[data-confirm-defense]',panel);
+    if (step === 'lesson-brew-pill') return find('[data-alchemy-brew]',panel);
     if (step === 'lesson-equip' || step === 'lesson-wear-forged') {
       const item = step === 'lesson-equip' ? 'hoang-ha-weapon' : chapter.forgeItem;
       const choice = item && find(`[data-equipment-item="${CSS.escape(item)}"]`,panel);
@@ -748,7 +763,7 @@ function trainingTarget() {
   }
   if (mapDialog.open) return step === 'lesson-map-yard' ? find('#training-yard-marker') : undefined;
   if (quietSeatDialog.open) return step === 'lesson-retreat-practice'
-    ? (atCultivationSeat() ? find('[data-practice-advance]') ?? (!isCultivating() ? find('[data-practice-toggle]') : undefined) : find('#go-to-spirit-pool'))
+    ? (atCultivationSeat() ? find('[data-practice-advance]') : find('#go-to-spirit-pool'))
     : undefined;
   if (isDialogOpen() || chapterRoute) return;
   if (hint && lesson.atYard && atCombatTrainingYard()) {
@@ -758,6 +773,7 @@ function trainingTarget() {
   const interaction = document.querySelector('#interact-label').textContent;
   if ((step === 'awakening' && player.journeys[defaultMap]?.shownStone && interaction === 'Đá Thử Linh') ||
       interaction === lessonDialogueActions[step] ||
+      (step === 'lesson-gather-herb' && interaction === 'Hái Linh thảo') ||
       (step === 'lesson-retreat-entrance' && interaction === retreatEntrance.label) ||
       (step === 'lesson-retreat-practice' && activeMap === retreatMapId)) return find('#interact');
   if (activeMap === lesson.map) {
@@ -837,6 +853,7 @@ function showTrainingPrompt(chapter) {
 const hud = {
   receiveRewards: rewards.show,
   onTrainingAction,
+  gatherAlchemyHerb:gatherNearbyAlchemyHerb,
   isCultivating,
   onCultivationReady() {
     showStatus(canPracticeAdvance(player) ? 'Tu vi đã đầy · Mở bảng Tu Vi để tiến tầng' :

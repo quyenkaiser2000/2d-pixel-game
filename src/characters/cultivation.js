@@ -9,12 +9,12 @@ export function recordCultivationBreakthrough(cultivation) {
   return true;
 }
 
-export function advanceCultivation(hero, {stabilized = false, storyReady = false, breakthroughSucceeded} = {}) {
+export function advanceCultivation(hero, {stabilized = false, storyReady = false, breakthroughSucceeded, introPillUsed = false} = {}) {
   const {tier, cultivation} = hero.player;
   const tierIndex = cultivationTiers.indexOf(tier);
   const nextTier = tier === mortalTier ? cultivationTiers[0] : tierIndex < 0 ? undefined : cultivationTiers[tierIndex + 1];
   if (!nextTier) return 'max-tier';
-  if (cultivation.progress !== 1) return 'need-progress';
+  if (cultivation.progress !== 1 && !(tier === mortalTier && introPillUsed)) return 'need-progress';
   if (nextTier === perfectedTier && !stabilized) return 'need-stability';
 
   if (tier !== mortalTier && nextTier.realmId !== tier.realmId) {

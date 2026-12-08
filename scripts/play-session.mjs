@@ -1,6 +1,6 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {advanceFromPractice, allCultivationRootsFull, practiceCultivation, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
-import {canCultivateTier, canFinishCultivationTraining} from '../src/quests/chapter-one.js';
+import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {brewPill, gatherAlchemyHerb, pillCount, requiredPill} from '../src/characters/alchemy.js';
@@ -56,11 +56,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     if (!applied) reason = 'Dừng vận công và chọn một Linh căn đã thức tỉnh.';
   }
   if (action==='brew') {
-    applied = canAct && brewPill(player, details.recipe);
+    applied = canAct && canStartAlchemyTraining(player) && brewPill(player, details.recipe);
     reason = applied ? 'Luyện đan thành công.' : 'Chưa thể luyện đan. Hãy kiểm tra nguyên liệu và trạng thái giao tranh.';
   }
   if (action==='gather') {
-    applied = canAct && location.map === 'tong-mon' &&
+    applied = canAct && canStartAlchemyTraining(player) && location.map === 'tong-mon' &&
       herbs.some(({x,y}) => Math.hypot(location.x-x,location.y-y) <= 35) && gatherAlchemyHerb(player,now);
     reason = applied ? 'Đã hái 1 Linh thảo.' : 'Hãy đến bên luống linh thảo hoặc chờ cây mọc lại.';
   }
@@ -71,7 +71,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     else if (Number(health?.deadUntil) > now) reason = 'Hãy hồi sinh trước khi tiến tầng.';
     else if (!canAct) reason = 'Hãy đợi hết trạng thái giao tranh.';
     else if (player.tier === foundationTier) reason = 'Đã đạt cảnh giới cao nhất hiện tại.';
-    else if (!allCultivationRootsFull(player)) reason = 'Cần đầy 100% Tu vi ở tất cả Linh căn.';
+    else if (player.tier !== mortalTier && !allCultivationRootsFull(player)) reason = 'Cần đầy 100% Tu vi ở tất cả Linh căn.';
     else if (!canCultivateTier(player) || !canFinishCultivationTraining(player)) reason = 'Hãy hoàn thành bài nhập môn trước khi tiến tầng.';
     else if (pillCount(player, requiredPill(player.tier).id) < 1) reason = `Cần 1 ${requiredPill(player.tier).name} để tiến cảnh.`;
     else changed = advanceFromPractice({player,hp:player.stats.maxHp,qi:player.stats.maxQi,stamina:player.stats.maxStamina},inPool) || changed;

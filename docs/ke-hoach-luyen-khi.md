@@ -29,7 +29,7 @@ Kiểm tra cả lần đầu lên tầng 1, người chơi đã qua nhập môn,
 
 #### Luyện Đan
 
-Mỗi lần tiến tầng cần tiêu **một viên đan tương ứng** khi máy chủ xác nhận thành công. Đề xuất Phàm Nhân nhận viên nhập môn đầu tiên từ Giáo tập hoặc Đan Phòng. Sau đó Luyện Khí Sơ kỳ, Trung kỳ và Hậu kỳ có công thức riêng. **Trúc Cơ Đan** dành cho đột phá từ Viên Mãn lên Trúc Cơ. Bảng Tu vi hiện tên viên đan cần và số đang có ngay cạnh nút Tiến tầng.
+Mỗi lần tiến tầng cần tiêu **một viên đan tương ứng** khi máy chủ xác nhận thành công. Sau bài rèn và kiểm tra Phòng ngự, Phàm Nhân hái Linh thảo tại Linh Dược Các rồi luyện Nhập Môn Đan trong Đan Phòng. Khi đứng dưới nước Linh Trì, bấm **Dùng Nhập Môn Đan** trong bảng Tu Vi để lên thẳng Luyện Khí tầng 1 từ bất kỳ mức Tu Vi nào. Yêu cầu đầy từng Linh căn bắt đầu từ lần tiến lên tầng 2. Sau đó Luyện Khí Sơ kỳ, Trung kỳ và Hậu kỳ có công thức riêng. **Trúc Cơ Đan** dành cho đột phá từ Viên Mãn lên Trúc Cơ. Bảng Tu vi hiện tên viên đan cần và số đang có ngay cạnh nút Tiến tầng.
 
 **Đan Phòng** có nút riêng trên thanh chức năng. Bảng Tu Vi chỉ hiển thị viên đan cần dùng và số lượng đang có. Đan Phòng dùng luồng quen thuộc của Chế tạo trang bị. Chọn công thức, kiểm tra tồn kho, xem nguồn nguyên liệu và xác nhận luyện. Linh dược lấy từ thu thập và ủy thác. Yêu đan lấy từ quái đủ điều kiện. Phụ liệu đến từ bãi săn, phó bản hoặc trao đổi. Đề xuất cho công thức đan tiến tầng bản đầu thành công khi nộp đủ nguyên liệu.
 

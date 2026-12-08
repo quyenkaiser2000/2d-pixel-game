@@ -1,4 +1,3 @@
-import {mortalTier} from '../../characters/cultivation-tiers.js';
 import { addCraftMaterials } from '../../characters/equipment-crafting.js';
 import { bagFreeSlots } from '../../characters/equipment.js';
 import {directionFromVector} from '../../characters/directions.js';
@@ -244,7 +243,8 @@ export function createJourney(state,hero,hud,training,runes) {
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
     speechTime=Math.max(0,speechTime-dt);
     const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance];
-    if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
+    if(chapter?.step==='lesson-gather-herb') candidates.push(...herbs);
+    else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(state.warden && (!state.sealed || currentChapter()?.step==='sect-stability')) candidates.push(seal);
     nearby=undefined;
     let closest=interactionRadius;
@@ -266,7 +266,7 @@ export function createJourney(state,hero,hud,training,runes) {
       }
       const action=chapterInteraction(story,nearby.id);
       const supply=lessonSupplies[currentChapter()?.step];
-      const label=supply?.guide===nearby.id ? supply.label : nearby.id==='instructor' && teaching() ? 'Học Pháp quyết vận công' :
+      const label=chapter?.step==='lesson-gather-herb' && nearby.kind!==undefined ? 'Hái Linh thảo' : supply?.guide===nearby.id ? supply.label : nearby.id==='instructor' && teaching() ? 'Học Pháp quyết vận công' :
         action?.label ?? (nearby.id==='librarian' ? 'Nói chuyện với Thủ các' :
           nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name));
       if(interactLabel.textContent!==label) interactLabel.textContent=label;
@@ -377,8 +377,8 @@ export function createJourney(state,hero,hud,training,runes) {
       });
     } else if(id==='instructor' && teaching()) {
       return converse(npc,{kind:'offer',title:'Pháp quyết vận công',actionLabel:'Học pháp quyết',
-        text:'Dùng pháp quyết để luyện Linh khí thành Tu vi. Ngoài Linh Trì, mỗi giây vận công tăng 0,001% Tu vi. Linh Trì hấp thu nhanh hơn và đã mở cho con khi học xong.',
-        objective:'Chọn hệ dẫn khí trong bảng Linh Căn. Con có thể thử vận công ngay tại chỗ sau khi chọn.',reward:`Pháp quyết và ${starterStones} Linh thạch Hạ phẩm${hero.player.tier===mortalTier ? ' · 1 Nhập Môn Đan' : ''}`},()=>{
+        text:'Dùng pháp quyết để luyện Linh khí thành Tu vi. Ngoài Linh Trì, mỗi giây vận công tăng 0,001% Tu vi. Con sẽ tới Linh Trì sau bài luyện Nhập Môn Đan.',
+        objective:'Chọn hệ dẫn khí trong bảng Linh Căn. Con có thể thử vận công ngay tại chỗ sau khi chọn.',reward:`Pháp quyết và ${starterStones} Linh thạch Hạ phẩm`},()=>{
         if(!learnIntroCultivation(hero.player)) return;
         hud.onChapterProgress?.();
         say('Đã học Pháp quyết vận công. Hãy chọn hệ dẫn khí để bắt đầu.');
@@ -428,6 +428,13 @@ export function createJourney(state,hero,hud,training,runes) {
     else if(guideIdentity[id]) {
       interactGuide(nearby,chapterInteraction(story,id));
     } else if(kind!==undefined) {
+      if(currentChapter()?.step==='lesson-gather-herb') {
+        void hud.gatherAlchemyHerb?.().then(message => {
+          if(message) say(message);
+          update(0);
+        });
+        return;
+      }
       if(state.herbs.has(id)) return;
       state.herbs.add(id);
       hud.onChapterProgress?.();
@@ -497,6 +504,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(id===current.step || id===current.tutorial?.step) {
       if(id==='awakening') return state.shownStone ? spiritStone : guides[0];
       if(id==='learn-qi') return guides.find(npc=>npc.id==='instructor');
+      if(id==='lesson-gather-herb') return nearest(herbs,()=>true);
       if(id==='lesson-map-yard') return {x:690,y:909,radius:25};
       if(id==='lesson-sword') {
         const [post]=training;

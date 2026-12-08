@@ -11,11 +11,14 @@ test('Linh Trì is registered as a peaceful map', () => {
   assert.ok(safeMaps.has('tieu-vu'));
 });
 
-test('Phàm Nhân có thể vào Linh Trì ngay sau khi học pháp quyết', () => {
+test('Phàm Nhân mở Linh Trì sau khi hoàn tất bài luyện Nhập Môn Đan', () => {
   const {canEnter} = maps.get('tieu-vu');
   const cultivation = {initiation:{learned:true}};
   assert.equal(canEnter({tier:mortalTier}), false);
-  assert.equal(canEnter({tier:mortalTier, cultivation}), true);
+  assert.equal(canEnter({tier:mortalTier, cultivation}), false);
+  const journeys={'chuong-1':{flags:['lesson-channel-root','lesson-map-yard','lesson-wear-forged','lesson-armor-defense']}};
+  const trained={initiation:{learned:true,alchemy:{lastHarvest:60_001,introBrewed:true}}};
+  assert.equal(canEnter({tier:mortalTier, cultivation:trained, journeys}), true);
   assert.equal(canEnter({tier:cultivationTiers[0]}), false);
   assert.equal(canEnter({tier:cultivationTiers.at(-1), cultivation}), true);
 });

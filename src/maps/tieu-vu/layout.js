@@ -1,3 +1,4 @@
+export const retreatMapId = 'tieu-vu';
 export const mapWidth = 1280;
 export const mapHeight = 960;
 export const center = {x:640,y:450};

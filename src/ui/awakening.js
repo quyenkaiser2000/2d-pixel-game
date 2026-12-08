@@ -1,3 +1,4 @@
+import {canEnterRetreat} from '../maps/cultivation-retreat.js';
 import {pillCount, requiredPill} from '../characters/alchemy.js';
 import { allCultivationRootsFull, cultivationRootProgress, formatCultivationPercent, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
@@ -113,6 +114,8 @@ export function bindQuietSeat(dialog, openDialog, {
     const meditating = seated && cultivationIntent;
     const {progress, initiation} = player.cultivation;
     const active = isCultivating(), pool = inPool(), ready = canAdvanceHere();
+    const firstTier = player.tier === mortalTier;
+    const introRite = firstTier && chapterOneView(player).step === 'lesson-retreat-practice';
     const full = allCultivationRootsFull(player);
     const allowed = canCultivateTier(player);
     const balance = getSpiritStones(player);
@@ -123,7 +126,8 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('source'), pool ? '1% mỗi 10 giây trong Linh Trì' : '0,001% mỗi giây ngoài Linh Trì');
     const nextTier = cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
-      player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' : ready ? `Đủ điều kiện lên ${nextTier.label}.` :
+      player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' : ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : `Đủ điều kiện lên ${nextTier.label}.`) :
+      introRite ? (pool ? 'Cần 1 Nhập Môn Đan. Luyện thêm trong Đan Phòng.' : 'Xuống vùng nước Linh Trì để dùng Nhập Môn Đan.') :
       full && !canFinishCultivationTraining(player) ? `Còn bài nhập môn «${chapterOneView(player).title}».` :
       full && pills===0 ? 'Cần thêm đan dược để tiến tầng.' :
       full && player.tier===mortalTier && !pool ? 'Xuống vùng nước Linh Trì để tiến tầng.' :
@@ -142,12 +146,12 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(field('stone-note'),`×1,5 · 60 giây mỗi viên${validCount ? ` · Nạp thêm ${amount * stoneDuration} giây` : ''}${initiation.stoneTime > 0 ? ` · Còn ${Math.ceil(initiation.stoneTime)} giây` : ''}`);
     stone.disabled = busy || !active || !validCount || progress>=1;
     setText(start, !initiation.learned ? 'Tìm Giáo tập Nội môn' : meditating ? 'Dừng vận công' : 'Vận công');
-    start.hidden = ready;
+    start.hidden = ready || introRite;
     start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating));
-    setText(next,player.tier===perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
+    setText(next,firstTier ? 'Dùng Nhập Môn Đan' : player.tier===perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
     next.hidden = !ready;
     next.disabled = busy;
-    route.hidden = pool || !allowed;
+    route.hidden = pool || !allowed || !canEnterRetreat(player);
     setText(route,inRetreat() ? 'Xuống Linh Trì' : 'Đến Linh Trì');
   }
 

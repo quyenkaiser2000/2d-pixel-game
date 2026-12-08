@@ -1,3 +1,4 @@
+import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 import {alchemyMaterials, pillCount, pillRecipes, requiredPill} from '../characters/alchemy.js';
 import {setText} from './hud.js';
 
@@ -51,6 +52,7 @@ export function bindAlchemyPanel(panel, {brew, gather}) {
 
   function render() {
     const {learned, alchemy:{materials}} = player.cultivation.initiation;
+    const available = learned && canStartAlchemyTraining(player);
     const hasIngredients = ({costs}) => Object.entries(costs).every(([material,required]) => materials[material] >= required);
     for (const {recipe,button,availability,color} of recipes) {
       const ready = hasIngredients(recipe);
@@ -80,8 +82,8 @@ export function bindAlchemyPanel(panel, {brew, gather}) {
       row.append(icon,info,amount);
       return row;
     }));
-    brewButton.disabled = busy || !learned || !hasIngredients(selected);
-    gatherButton.disabled = busy || !learned;
+    brewButton.disabled = busy || !available || !hasIngredients(selected);
+    gatherButton.disabled = busy || !available;
   }
 
   for (const [button,action] of [[brewButton,()=>brew(selected.id)],[gatherButton,gather]]) {

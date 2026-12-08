@@ -1,3 +1,4 @@
+import {herbs} from '../src/maps/tong-mon/layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {applyPlayAction} from '../scripts/play-session.mjs';
@@ -94,21 +95,31 @@ test('Vận công ngoài Linh Trì cộng 0,001% mỗi giây và chốt theo nh�
   assert.ok(Math.abs(play('sync',30000).view.progress-.00003)<1e-12);
 });
 
-test('Phàm Nhân chỉ tiến tầng sau khi hoàn tất nhập môn, đầy Tu vi và đang ở vùng nước', () => {
-  const progress={...fixture(),cultivation:{progress:1,initiation:{learned:true,element:'kim'}}};
-  const claim={action:'claim',hash:'login',tab:'first',now:1000};
-  const attempt={...claim,action:'advance',now:2000};
-  const state=applyPlayAction(undefined,{progress},claim).state;
-  const outside=applyPlayAction(state,{progress},attempt);
-  assert.equal(outside.view.changed,false);
-  assert.match(outside.view.reason,/Linh Trì/);
-  progress.location={map:'tieu-vu',x:640,y:450};
-  assert.equal(applyPlayAction(state,{progress},attempt).view.changed,false);
-  progress.journeys['chuong-1'].flags.push('lesson-wear-forged','lesson-retreat-entrance');
-  assert.equal(applyPlayAction(state,{progress},attempt).view.changed,false);
-  progress.journeys['chuong-1'].flags.push('lesson-armor-defense');
-  const promoted=applyPlayAction(state,{progress},attempt);
+test('Phàm Nhân phải tự hái và luyện Nhập Môn Đan rồi dùng trong Linh Trì dù Tu Vi ở 0%', () => {
+  const progress=fixture();
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['chuong-1'].flags.push('lesson-wear-forged','lesson-armor-defense');
+  const {x,y}=herbs[0];
+  progress.location={map:'tong-mon',x,y};
+  const request={hash:'login',tab:'first',now:60_001};
+  let saved={progress};
+  let state=applyPlayAction(undefined,saved,{...request,action:'claim'}).state;
+  const play=(action,details)=>{
+    const result=applyPlayAction(state,saved,{...request,action,details});
+    state=result.state;
+    if(result.progress) saved={progress:result.progress};
+    return result;
+  };
+  assert.equal(play('brew',{recipe:'nhap-mon'}).view.changed,false);
+  assert.equal(play('gather').view.changed,true);
+  assert.equal(play('brew',{recipe:'nhap-mon'}).view.changed,true);
+  assert.equal(play('advance').view.changed,false);
+  saved.progress.location={map:'tieu-vu',x:640,y:450};
+  assert.equal(saved.progress.cultivation.progress,0);
+  const promoted=play('advance');
   assert.equal(promoted.view.changed,true);
   assert.equal(promoted.progress.tier,'luyen-khi-1');
-  assert.equal(promoted.progress.cultivation.progress,0);
+  assert.deepEqual(promoted.view.roots,{kim:0,moc:0});
+  assert.equal(promoted.view.alchemy.pills['nhap-mon'],0);
+  assert.equal(play('advance').view.changed,false);
 });

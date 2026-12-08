@@ -17,6 +17,7 @@ import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,island
   islandStructures,islandWaterAt,sealPlaza,swordPlaza,nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {drawIslandStructure} from './academy-art.js';
+import {canStartAlchemyTraining} from '../../quests/chapter-one.js';
 import {herbKilnSprite,valleyRockSprite} from './valley-art.js';
 import {herbKiln,herbOutcrops,sealOutcrops,valleySceneryAt,valleySolidAt} from './valley-layout.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt,moonStairs,moonTerrainMargin,moonWalkableAt} from './moon-layout.js';
@@ -256,7 +257,7 @@ export function createMap(ctx,atlases) {
   function drawObject(item,hero,effects,time) {
     const {x,y,type}=item;
     if(type==='herb') {
-      if(state.herbs.has(item.id)) return;
+      if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
       drawHerb(ctx,x,y,item.kind,1.16);
       ellipse(ctx,'#f1d88a43',x,y-12,5,2);
     } else if(type==='guide') drawGuide(ctx,item);

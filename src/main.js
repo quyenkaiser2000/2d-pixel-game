@@ -1,4 +1,4 @@
-import {brewPill, gatherAlchemyHerb} from './characters/alchemy.js';
+import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs} from './maps/tong-mon/layout.js';
 import {isMounted} from './characters/mounts.js';
 import {preloadConPair} from './characters/con-pair-art.js';
@@ -427,12 +427,16 @@ async function gatherNearbyAlchemyHerb() {
     return 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.';
   }
   if (!canStartAlchemyTraining(player)) return 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.';
+  const wait = Math.ceil((player.cultivation.initiation.alchemy?.lastHarvest + herbHarvestCooldown - Date.now()) / 1000);
+  if (!onlineAccount && wait > 0) return `Linh thảo đang mọc lại, chờ ${wait} giây.`;
   if (onlineAccount) {
+    // Máy chủ kiểm khoảng cách theo vị trí đã lưu: đẩy vị trí hiện tại lên trước khi hái.
+    await saveProgressNow();
     const result = await accounts.play('gather');
     if (result?.changed) refreshQuestTracker();
     return result?.reason;
   }
-  if (!gatherAlchemyHerb(player,Date.now())) return 'Hãy chờ linh thảo mọc lại.';
+  if (!gatherAlchemyHerb(player,Date.now())) return 'Linh thảo đang mọc lại.';
   hud.onChapterProgress();
   return 'Đã hái 1 Linh thảo.';
 }

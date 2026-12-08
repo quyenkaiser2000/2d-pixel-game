@@ -11,6 +11,10 @@ const alchemyLabels = Object.fromEntries([
   ['manh-linh-can','Mảnh Linh Căn']
 ]);
 const materialIcons = new Set(equipmentMaterials.map(({id}) => id));
+// Nguyên liệu và đan luyện đan dùng biểu tượng riêng trong Đan Phòng (Hàn tinh dùng chung biểu tượng của Chế tạo).
+const alchemyIcons = new Map([...['herb','core','nhap-mon','so-ky','trung-ky','hau-ky','truc-co'].map(id =>
+  [`alchemy-${id}`, new URL(`../../assets/ui/alchemy/${id}.png`, import.meta.url).href]),
+  ['alchemy-frost', new URL('../../assets/ui/forge/frost.png', import.meta.url).href]]);
 const visibleMs = 4000;
 const entryDelay = 150;
 
@@ -112,7 +116,7 @@ export function bindRewardToasts(region, shell) {
       const currency = id === 'linh-thach';
       const label = currency ? 'Linh Thạch' : id === 'truc-co-dan' ? 'Trúc Cơ Đan' : materials.get(id) ?? alchemyLabels[id] ?? id;
       const icon = currency || materialIcons.has(id)
-        ? new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href : undefined;
+        ? new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href : alchemyIcons.get(id);
       rewards.push({label, amount:gained, icon, tone:currency ? 'currency' : 'material'});
     }
     for (const id of inventory) {

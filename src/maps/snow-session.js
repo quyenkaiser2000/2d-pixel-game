@@ -7,7 +7,7 @@ import { swordsmanScale } from '../characters/swordsman-poses.js';
 import { createSnowAtlases } from '../characters/snow-atlases.js';
 import { createSnowEffects } from '../effects/snow-effects.js';
 import { createCombat } from '../skills/combat.js';
-import { calculateHitDamage } from '../skills/combat-stats.js';
+import { calculateCombatHit } from '../skills/combat-stats.js';
 import { spiritSkillHits } from '../skills/spirit-root-combat.js';
 import { createSnowCamps } from '../npcs/snow-camps.js';
 import { createSnowWolf } from '../npcs/snow-wolf.js';
@@ -100,8 +100,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
   });
   const spiritCampPositions=new WeakMap();
 
-  function damageCamp(mob,multiplier,defense=mob.defense) {
-    const damage=calculateHitDamage(multiplier,hero.player.stats.attack,defense);
+  function damageCamp(mob,multiplier,defense=mob.defense,skill=true) {
+    const damage=calculateCombatHit(multiplier,hero.player.stats,{defense},skill);
     if (!camps.hit(mob,damage)) return false;
     effects.burst(mob.x,mob.y,8,hero.direction,reducedEffects.matches?2:5,false);
     return true;
@@ -132,7 +132,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       const forward=dx*axis.x+dy*axis.y;
       const side=dx*axis.lx+dy*axis.ly;
       if (forward>=-4 && forward<=technique.reach*directionReach(axis) && Math.abs(side)<=technique.lane+4) {
-        hit=damageCamp(mob,technique.damageMultiplier) || hit;
+        hit=damageCamp(mob,technique.damageMultiplier,mob.defense,false) || hit;
       }
     }
     return hit;
@@ -158,7 +158,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
 
   function hitByCamp(attack,mob) {
     if (hero.hp<=0 || pvp.knockedOut() || (dash.active && !dash.swordLunge) || hero.jumpHeight>7) return;
-    const damage=calculateHitDamage(1,attack,hero.player.stats.defense);
+    const damage=calculateCombatHit(1,{attack},hero.player.stats);
     const remaining=Math.min(hero.hp,combat.absorbMonsterDamage(damage));
     if (!remaining) return;
     hero.hp-=remaining;

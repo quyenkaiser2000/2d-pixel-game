@@ -6,19 +6,19 @@ function root(id, name, role, talent) {
 
 export const spiritRoots = Object.freeze([
   root('kim', 'Kim', 'Xuyên giáp', {
-    id:'kim-cot', name:'Kim Cốt', description:'Ngưng linh lực thành phong mang, tăng khả năng xuyên phòng ngự.'
+    id:'kim-cot', name:'Phá Giáp', description:'Đòn đánh bỏ qua 8% Phòng ngự của mục tiêu.'
   }),
-  root('moc', 'Mộc', 'Hồi phục', {
-    id:'sinh-tuc', name:'Sinh Tức', description:'Hấp thu sinh khí để tăng hiệu quả hồi phục theo thời gian.'
+  root('moc', 'Mộc', 'Sinh mệnh', {
+    id:'sinh-tuc', name:'Sinh Tức', description:'Tăng 8% Máu tối đa.'
   }),
-  root('thuy', 'Thủy', 'Khống chế', {
-    id:'thuy-mach', name:'Thủy Mạch', description:'Điều hòa kinh mạch để hồi Chân khí đều hơn.'
+  root('thuy', 'Thủy', 'Tiết kiệm Chân khí', {
+    id:'thuy-mach', name:'Hồi Lưu', description:'Giảm 8% Chân khí tiêu hao khi tung kỹ năng.'
   }),
   root('hoa', 'Hỏa', 'Bộc phát', {
-    id:'chich-tam', name:'Chích Tâm', description:'Tụ hỏa trong đan điền, khuếch đại sát thương lên mục tiêu đang bị thiêu đốt.'
+    id:'chich-tam', name:'Cường Viêm', description:'Tăng 5% sát thương kỹ năng.'
   }),
   root('tho', 'Thổ', 'Chống chịu', {
-    id:'thach-cot', name:'Thạch Cốt', description:'Ổn định thân thể, giảm sức đẩy lùi từ đòn nặng.'
+    id:'thach-cot', name:'Hộ Thể', description:'Giảm 5% sát thương nhận từ đòn đánh.'
   })
 ]);
 
@@ -72,5 +72,31 @@ export function rollSpiritRoots(roll = Math.random) {
 }
 
 export function awakenSpiritRoots(profile, roll = Math.random) {
-  return profile?.awakened ? profile : rollSpiritRoots(roll);
+  return profile?.awakened ? profile : typeof roll === 'string' ? createSpiritRootProfile({awakened:true,rootIds:[roll]}) : rollSpiritRoots(roll);
+}
+
+export const spiritRootUnlockCost = 3;
+
+export function unlockSpiritRoot(player, id) {
+  if (!getSpiritRoot(id) || player.tier.realmId === 'pham-nhan' || !player.spiritRoots.awakened ||
+      player.spiritRoots.rootIds.includes(id)) return false;
+  const practice = player.cultivation.initiation;
+  if (!(practice.rootFragments >= spiritRootUnlockCost)) return false;
+  player.setSpiritRootProfile({awakened:true,rootIds:[...player.spiritRoots.rootIds,id]});
+  practice.rootFragments -= spiritRootUnlockCost;
+  (practice.rootTiers ??= {})[id] = 1;
+  (practice.rootProgress ??= {})[id] = 0;
+  return true;
+}
+
+export function spiritRootCombatEffects(profile) {
+  const ids = profile?.rootIds;
+  if (!ids?.length) return {};
+  const effects = {};
+  if (ids.includes('kim')) effects.armorPenetration = .08;
+  if (ids.includes('moc')) effects.bonusMaxHp = .08;
+  if (ids.includes('thuy')) effects.qiCostReduction = .08;
+  if (ids.includes('hoa')) effects.skillDamageBonus = .05;
+  if (ids.includes('tho')) effects.hitDamageReduction = .05;
+  return effects;
 }

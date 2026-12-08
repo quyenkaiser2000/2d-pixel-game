@@ -4,7 +4,7 @@ import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
 import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
-import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
+import {calculateCombatPower, calculateCombatHit} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {moonSwordSkill, advanceMoonSword} from '../src/skills/moon-sword.js';
@@ -317,7 +317,7 @@ export function attachPresence(server, identify, persistence) {
 
   function canSpiritHeal(player, now) {
     const lock = spiritHealLocks.get(player.account);
-    return Boolean(player.account && player.spiritRootIds.includes(spiritHealSkill.requiredSpiritRoot)
+    return Boolean(player.account && player.spiritRootIds.includes(spiritHealSkill.requiredSpiritRoot) && player.learnedSkills.includes(spiritHealSkill.id)
       && !player.health.deadUntil && !player.spiritHealPending && Number.isFinite(player.state?.x)
       && Math.ceil(player.health.hp) < player.stats.maxHp
       && (!lock || (lock.cooldownUntil <= now && lock.pvpUntil <= now)));
@@ -333,7 +333,7 @@ export function attachPresence(server, identify, persistence) {
 
     const now = Date.now();
     if (players.get(ws) !== player || map !== player.map || (profile?.username ?? profile?.name) !== player.account
-        || !profile?.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !canSpiritHeal(player, now)) return;
+        || !profile?.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !profile?.learnedSkills?.includes(spiritHealSkill.id) || !canSpiritHeal(player, now)) return;
     const {fraction, ticks} = spiritHealSkill.effect;
     player.spiritHeal = {ticks, amount:player.stats.maxHp * fraction, next:now + spiritHealIntervalMs};
     healLockFor(player.account).cooldownUntil = now + spiritHealSkill.cooldown * 1000;
@@ -528,7 +528,7 @@ export function attachPresence(server, identify, persistence) {
   function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now, contact) {
     markPvpCombat(attackerSocket, attacker, now);
     markPvpCombat(targetSocket, target, now);
-    const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense);
+    const damage = calculateCombatHit(multiplier, attacker.stats, target.stats, detail.i === -1);
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
@@ -998,7 +998,7 @@ export function attachPresence(server, identify, persistence) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRootIds, learnedSkills}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRootIds, learnedSkills, preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1011,7 +1011,7 @@ export function attachPresence(server, identify, persistence) {
       player.stats = stats;
       if (!updated.has(player.health)) {
         updated.add(player.health);
-        if (!player.health.deadUntil) player.health.hp = Math.max(1, Math.min(stats.maxHp, player.health.hp + Math.max(0, gained)));
+        if (!player.health.deadUntil) player.health.hp = Math.max(1, Math.min(stats.maxHp, player.health.hp + (preserveCurrentHp ? 0 : Math.max(0, gained))));
         void healthStore.flush(player.health);
       }
     }

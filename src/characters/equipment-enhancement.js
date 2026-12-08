@@ -46,8 +46,8 @@ export function previewEnhancement(player, itemId, {useProtection = false, useFr
     stoneCost, stoneBalance, costs, materials, levelOnFailure,
     statsBefore:getEnhancedItemStats(equipment, item, level),
     statsAfter:getEnhancedItemStats(equipment, item, nextLevel),
-    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements)),
-    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded))
+    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, player.spiritRoots)),
+    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, player.spiritRoots))
   };
 }
 

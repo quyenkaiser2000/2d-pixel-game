@@ -1,3 +1,4 @@
+import {calculateCombatHit, skillQiCost} from '../src/skills/combat-stats.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { restorePlayer, snapshotPlayer } from '../src/characters/player-save.js';
@@ -37,7 +38,7 @@ test('Hồ sơ lọc kỹ năng linh căn chưa sở hữu và bảng thử khô
   const profile = {awakened:true, rootIds:['kim']};
   const {player} = restorePlayer({
     spiritRoots:profile,
-    skills:{learned:[fireSkill], slots:[null, 'kim-phong-tram', fireSkill]}
+    skills:{learned:['kim-phong-tram',fireSkill], slots:[null, 'kim-phong-tram', fireSkill]}
   });
   assert.equal(player.skillBook.skillAt(2).id, 'kim-phong-tram');
   assert.equal(player.skillBook.skillAt(3), null);
@@ -57,4 +58,16 @@ test('Hồ sơ lọc kỹ năng linh căn chưa sở hữu và bảng thử khô
   assert.equal(player.skillBook.skillAt(2).id, 'kim-phong-tram');
   assert.equal(player.skillBook.assign(3, fireSkill), false);
   assert.deepEqual(player.skillProgress, savedSkills);
+});
+
+test('Hồ sơ mới dùng đồng thời bị động của cả năm căn đã mở', () => {
+  const {player} = restorePlayer({spiritRoots:{awakened:true,rootIds:['kim','moc','thuy','hoa','tho']}});
+  assert.equal(player.stats.maxHp,108);
+  assert.equal(player.stats.armorPenetration,.08);
+  assert.equal(player.stats.skillDamageBonus,.05);
+  assert.equal(player.stats.hitDamageReduction,.05);
+  assert.equal(skillQiCost({qiCost:25},player.stats),23);
+  assert.deepEqual(player.skillProgress.learned,['kiem-khi']);
+  assert.equal(calculateCombatHit(1,{...player.stats,attack:100},{defense:40},true),55);
+  assert.equal(calculateCombatHit(1,{attack:100},{defense:0,hitDamageReduction:player.stats.hitDamageReduction}),95);
 });

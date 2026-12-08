@@ -1,5 +1,5 @@
 import { getSpiritRoot } from '../characters/spirit-roots.js';
-import { calculateHitDamage } from '../skills/combat-stats.js';
+import { calculateCombatHit, skillQiCost } from '../skills/combat-stats.js';
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { skillSlotCount } from '../skills/skill-book.js';
 import { formatNumber, setText } from './hud.js';
@@ -210,8 +210,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       description.hidden = !skill.description;
       damage.hidden = !skill.damageStages?.length;
       if (!damage.hidden) {
-        const attack = player.stats?.attack ?? 0;
-        const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
+        const hitValues = skill.damageStages.map(hit => calculateCombatHit(hit.damageMultiplier, player.stats, {defense:0}, skill.qiCost > 0));
         stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
         setText(damageHeading, root ? 'Đòn đánh' : 'Thức kiếm');
         damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword';
@@ -226,7 +225,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
       cooldownRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.cooldown);
       metadata.hidden = keysRow.hidden && qiCostRow.hidden && cooldownRow.hidden;
-      if (!qiCostRow.hidden) setText(qiCost, formatNumber(skill.qiCost));
+      if (!qiCostRow.hidden) setText(qiCost, formatNumber(skillQiCost(skill,player.stats)));
       if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
       note.hidden = learned || canLearn;
       if (!note.hidden) setText(note, 'Chưa đủ điều kiện học');

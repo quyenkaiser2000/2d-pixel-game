@@ -1,5 +1,6 @@
+import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {alchemyMaterials, pillCount, pillRecipes, requiredPill} from '../characters/alchemy.js';
+import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
 import {setText} from './hud.js';
 
 const pillColors = ['#b9ecc5','#b4e6fa','#e3bef8','#ffbe99','#ffe19a'];
@@ -103,7 +104,7 @@ export function bindAlchemyPanel(panel, {brew, gather}) {
 
   return current => {
     player = current;
-    selected = requiredPill(player.tier) ?? pillRecipes.at(-1);
+    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.at(-1);
     if (!busy) setText(status,player.cultivation.initiation.learned ? '' : 'Học Pháp quyết vận công để mở luyện đan.');
     render();
     requestAnimationFrame(() => {

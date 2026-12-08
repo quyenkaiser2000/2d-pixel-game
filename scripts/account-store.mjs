@@ -121,6 +121,8 @@ export function questRows(journeys, initiation) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
     if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
     if (initiation.rootProgress) rows.push(['tu-luyen', 'roots:' + JSON.stringify(initiation.rootProgress)]);
+    if (initiation.rootTiers) rows.push(['tu-luyen', 'rootTiers:' + JSON.stringify(initiation.rootTiers)]);
+    if (initiation.rootFragments) rows.push(['tu-luyen', `rootFragments:${initiation.rootFragments}`]);
     if (initiation.alchemy) rows.push(['tu-luyen', 'alchemy:' + JSON.stringify(initiation.alchemy)]);
     if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
   }
@@ -160,9 +162,9 @@ export function readQuests(rows) {
       const [field, value] = objective.split(':');
       if (field === 'learned' || field === 'practiced') initiation[field] = true;
       if (field === 'element') initiation.element = value;
-      if (field === 'stoneTime') initiation.stoneTime = Number(value);
-      if (field === 'roots' || field === 'alchemy') {
-        try { initiation[field === 'roots' ? 'rootProgress' : 'alchemy'] = JSON.parse(objective.slice(field.length + 1)); }
+      if (field === 'stoneTime' || field === 'rootFragments') initiation[field] = Number(value);
+      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers') {
+        try { initiation[field === 'roots' ? 'rootProgress' : field] = JSON.parse(objective.slice(field.length + 1)); }
         catch {}
       }
     } else if (map === 'tong-mon') {
@@ -281,9 +283,9 @@ export async function openAccountStore(file, legacyFile) {
       }
     }
 
-    function writeProgress(id, revision, incoming) {
+    function writeProgress(id, revision, incoming, allowRoots = false) {
       const savedRoots = readSpiritRoots(rootsFor.all(id));
-      const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
+      const {player, location} = restorePlayer(savedRoots.awakened && !allowRoots ? {...incoming, spiritRoots:savedRoots} : incoming);
       const progress = snapshotPlayer(player, location);
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
@@ -299,9 +301,9 @@ export async function openAccountStore(file, legacyFile) {
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
       for (const [map, objective] of questRows(journeys, cultivation.initiation)) insertQuest.run(id, map, objective);
-      if (spiritRoots.awakened && !savedRoots.awakened) {
+      if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
-          insertRoot.run(id, rootId, index + 1);
+          if (!savedRoots.rootIds.includes(rootId)) insertRoot.run(id, rootId, index + 1);
         }
       }
     }
@@ -373,8 +375,8 @@ export async function openAccountStore(file, legacyFile) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
-          if (result.progress) writeProgress(account.id,revision,result.progress);
+          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','awaken-root','unlock-root'].includes(action)?1:0);
+          if (result.progress) writeProgress(account.id,revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
           if (result.state) putPlay.run(account.id,JSON.stringify(result.state));
           else deletePlay.run(account.id);
           return {status:200,revision,view:result.view,previous,account};
@@ -452,7 +454,7 @@ export async function openAccountStore(file, legacyFile) {
           if (!saved.progress) return;
           if (!putWolfVictory.run(id,encounter).changes) return saved.progress.journeys[wolfRewardKey];
           const result = awardWolf(saved, encounter);
-          if (result?.progress) writeProgress(id,saved.revision,result.progress);
+          if (result?.progress) writeProgress(id,saved.revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
           return result?.receipt;
         });
       },

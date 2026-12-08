@@ -133,7 +133,7 @@ export function craftEquipment(player, recipeId, {
     const replacedEquipped = Boolean(sourceItem && equipment.equipped[item.slot] === sourceItem.id);
     if (replacedEquipped) {
       equipment.equipped[item.slot] = instance;
-      player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+      player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, player.spiritRoots);
     }
     return {status:'success', chance, consumed, nextChance:null, item, replacedEquipped};
   }
@@ -185,7 +185,7 @@ export function sellForgedItem(player, itemId) {
   delete equipment.enhancements[itemId];
   if (equipment.equipped[item.slot] === itemId) {
     delete equipment.equipped[item.slot];
-    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, player.spiritRoots);
   }
   return {item, price};
 }
@@ -212,7 +212,7 @@ export function decomposeEquipment(player, itemId) {
   const wasEquipped = equipment.equipped[preview.item.slot] === itemId;
   if (wasEquipped) {
     delete equipment.equipped[preview.item.slot];
-    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, player.spiritRoots);
   }
   addCraftMaterials(equipment, preview.refunds);
   return {...preview, wasEquipped};

@@ -1,3 +1,4 @@
+import {skillQiCost} from '../src/skills/combat-stats.js';
 import {createSpiritDefense, spiritAreaCenter} from '../src/skills/spirit-root-combat.js';
 import {spiritRootSkills} from '../src/skills/spirit-root-skills.js';
 import {spiritAttackTiming} from '../src/effects/spirit-root-effects.js';
@@ -43,11 +44,12 @@ export function createWolfBattle(player, {hurt, defeated}) {
     const bodySkill = bodyById.get(id), spirit = spiritById.get(id);
     const skill = bodySkill ?? spirit ?? talismanById.get(id);
     const state = player.state;
+    const cost = skillQiCost(skill,player.stats);
     if (!skill || !state || player.health.deadUntil || now - player.stateAt > 350 ||
-        state.f || state.j || state.da || hero.qi < skill.qiCost || now < (cooldowns.get(id) ?? 0)) return false;
+        state.f || state.j || state.da || hero.qi < cost || now < (cooldowns.get(id) ?? 0)) return false;
     const point = Number.isFinite(x) && Number.isFinite(y) ? {x,y} : undefined;
     if (skill.aim && skill.aim !== 'instant' && !point) return false;
-    if (spirit && !player.spiritRootIds.includes(spirit.requiredSpiritRoot)) return false;
+    if (spirit && (!player.spiritRootIds.includes(spirit.requiredSpiritRoot) || (player.learnedSkills && !player.learnedSkills.includes(id)))) return false;
     Object.assign(hero,{x:state.x,y:state.y,direction:state.d ?? 2});
     locked = lock === true;
     if (spirit) {
@@ -63,7 +65,7 @@ export function createWolfBattle(player, {hurt, defeated}) {
         spirits.push({type:effect.type,effect,axis,center,x:hero.x,y:hero.y,age:0,reached:0,...spiritAttackTiming(effect)});
       }
     } else if (!(bodySkill ? body.cast(skill,point) : talisman.cast(skill,point))) return false;
-    hero.qi -= skill.qiCost;
+    hero.qi -= cost;
     qiDelay = 3;
     cooldowns.set(id,now + skill.cooldown * 1000);
     return true;

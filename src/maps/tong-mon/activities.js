@@ -217,7 +217,7 @@ export function createJourney(state,hero,hud,training,runes) {
       if(hero.hp<=0) awakeningAge=undefined;
       else if(awakeningAge>=awakeningDuration) {
         awakeningAge=undefined;
-        const profile=hero.player.awakenSpiritRoots();
+        const {spiritRoots:profile}=hero.player;
         hud.onAwakeningResult?.(profile, true);
         hud.onChapterProgress?.();
       }
@@ -337,10 +337,12 @@ export function createJourney(state,hero,hud,training,runes) {
       return true;
     }
     if(!state.shownStone) return false;
-    hud.onAwakeningStart?.();
-    awakeningAge=0;
-    say('Ngũ hành đang tụ về Đá Thử Linh…');
-    return true;
+    const startRite = () => {
+      hud.onAwakeningStart?.();
+      awakeningAge=0;
+      say('Ngũ hành đang tụ về Đá Thử Linh…');
+    };
+    return hud.chooseFirstSpiritRoot?.(startRite) ?? false;
   }
 
   function touchStone(x,y) {

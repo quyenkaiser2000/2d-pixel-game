@@ -199,7 +199,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
       if (pending && !await pending) return;
       if (forgeRequest) await forgeRequest.catch(()=>{});
       if (!control || blocked) return;
-      if (['start','boost','advance','gather','select-root','brew'].includes(action) && !await save()) return;
+      if (['start','boost','advance','gather','select-root','brew','awaken-root','unlock-root'].includes(action) && !await save()) return;
       try {
         const result=await boundRequest('play','POST',{action,...details});
         acceptPlay(result);

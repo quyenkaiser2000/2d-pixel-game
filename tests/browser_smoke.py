@@ -215,6 +215,10 @@ def tong_mon_awakening(browser, url):
         page.locator('#minimap-button').evaluate('button => button.click()')
         expect(page.locator('#map-dialog')).to_be_hidden()
         page.keyboard.press('KeyE')
+        roots = page.locator('#feature-dialog [data-hud-panel="spirit-roots"]')
+        expect(roots.locator('[data-spirit-root-option]')).to_have_count(5)
+        roots.locator('[data-spirit-root-option=thuy]').click()
+        roots.get_by_role('button',name='Xác nhận chọn Thủy').click()
         expect(notice.get_by_role('status')).to_have_text('Đã thức tỉnh Linh căn', timeout=10000)
         expect(notice.locator('li small').first).to_be_visible()
         expect(page.locator('.training-overlay')).to_be_hidden()
@@ -269,14 +273,14 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim','moc']}));
       localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'luyen-khi-1',
         cultivation:{progress:1,initiation:{learned:true,element:'kim',rootProgress:{kim:1,moc:1},
-          alchemy:{materials:{herb:1,core:1},pills:{}}}}}));
+          alchemy:{materials:{herb:1,core:1},pills:{'so-ky':3}}}}}));
     })()""")
     try:
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon', timeout=20000)
         page.locator('#open-cultivation-hud').click()
         seat = page.locator('#quiet-seat-dialog')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/1)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(3/4)')
         expect(seat.get_by_role('button', name='Luyện đan')).to_have_count(0)
         expect(seat.get_by_role('button', name='Hái linh thảo')).to_have_count(0)
         seat.locator('.hud-dialog-close').click()
@@ -298,16 +302,16 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
             page.screenshot(path=str(captures / 'dan-phong-rieng.png'))
         panel.get_by_role('button', name='Luyện đan', exact=True).click()
         expect(panel.locator('[data-alchemy-status]')).to_have_text('Luyện đan thành công.')
-        expect(panel.locator('[data-alchemy-owned]')).to_contain_text('1')
+        expect(panel.locator('[data-alchemy-owned]')).to_contain_text('4')
         feature.locator('.hud-dialog-close').click()
 
         page.locator('#open-cultivation-hud').click()
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(1/1)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(4/4)')
         if captures:
             page.screenshot(path=str(captures / 'tu-vi-dung-dan.png'))
         seat.get_by_role('button', name='Tiến tầng', exact=True).click()
         expect(seat.locator('#cultivation-result')).to_contain_text('Tiến tầng thành công')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/1)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/6)')
     finally:
         page.close()
 

@@ -21,13 +21,16 @@ export function createPlayer(tier = mortalTier, {
   const equipment = createEquipment();
   let spiritRoots = createSpiritRootProfile(savedSpiritRoots);
   const catalog = getSkillCatalog(character.classId);
-  const skillBook = createSkillBook(catalog, savedSkills, () => spiritRoots.rootIds);
+  const legacyRootIds = new Set(catalog.filter(skill => skill.requiredSpiritRoot &&
+    savedSkills?.learned?.includes(skill.id) && spiritRoots.rootIds.includes(skill.requiredSpiritRoot))
+    .map(skill => skill.requiredSpiritRoot));
+  const skillBook = createSkillBook(catalog, savedSkills, () => [...legacyRootIds]);
   let testSpiritRoots, testSkillBook;
   const player = {
     ...character,
     tier,
-    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements),
-    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootProgress:{}, alchemy:restoreAlchemy()}},
+    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements, spiritRoots),
+    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootTiers:{}, rootFragments:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
     get spiritRoots() { return spiritRoots; },
@@ -42,10 +45,15 @@ export function createPlayer(tier = mortalTier, {
       testSpiritRoots = profile;
       testSkillBook = profile ? createSkillBook(catalog, layout, () => profile.rootIds) : undefined;
     }},
+    setSpiritRootProfile: {value(profile) {
+      spiritRoots = createSpiritRootProfile(profile);
+      player.stats = collectEquipmentStats(player.tier,equipment.equipped,equipment.enhancements,spiritRoots);
+    }},
     awakenSpiritRoots: {value(roll) {
       const awakened = awakenSpiritRoots(spiritRoots, roll);
-      if (awakened !== spiritRoots) {
-        spiritRoots = awakened;
+      if (awakened.awakened && awakened !== spiritRoots) {
+        if (typeof roll === 'function') for (const id of awakened.rootIds) legacyRootIds.add(id);
+        player.setSpiritRootProfile(awakened);
         onSpiritRootsAwakened?.(spiritRoots);
       }
       return spiritRoots;
@@ -71,7 +79,7 @@ export function applyPlayerTier(hero, tier) {
   if (player.tier === tier) return false;
   player.tier = tier;
   const {equipped, enhancements} = player.equipment;
-  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements));
+  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements, player.spiritRoots));
   return true;
 }
 

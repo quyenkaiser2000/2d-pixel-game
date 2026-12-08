@@ -485,8 +485,8 @@ test('Mộc hồi máu theo đợt trên máy chủ và dừng khi giao đấu v
   const server = createServer();
   const stats = {maxHp:100, maxQi:60, maxStamina:100, attack:10, defense:3};
   const profiles = {
-    thanh_van:{name:'thanh_van', stats, spiritRootIds:['moc']},
-    mac_linh:{name:'mac_linh', stats, spiritRootIds:['moc']}
+    thanh_van:{name:'thanh_van', stats, spiritRootIds:['moc'], learnedSkills:['thanh-moc-hoi-nguyen']},
+    mac_linh:{name:'mac_linh', stats, spiritRootIds:['moc'], learnedSkills:['thanh-moc-hoi-nguyen']}
   };
   const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']]);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

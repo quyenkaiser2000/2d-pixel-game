@@ -25,6 +25,7 @@ export function awardWolf(saved, encounter) {
   applyWolfReward(player, receipt);
   player.cultivation.initiation.alchemy.materials.core++;
   player.cultivation.initiation.alchemy.materials.frost++;
+  player.cultivation.initiation.rootFragments++;
   return {receipt, progress:snapshotPlayer(player,location)};
 }
 

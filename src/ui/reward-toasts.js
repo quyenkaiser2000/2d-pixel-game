@@ -7,7 +7,8 @@ import {formatNumber} from './hud.js';
 const materials = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const alchemyLabels = Object.fromEntries([
   ...Object.entries(alchemyMaterials).map(([id,label]) => [`alchemy-${id}`, label]),
-  ...pillRecipes.map(({id,name}) => [`alchemy-${id}`, name])
+  ...pillRecipes.map(({id,name}) => [`alchemy-${id}`, name]),
+  ['manh-linh-can','Mảnh Linh Căn']
 ]);
 const materialIcons = new Set(equipmentMaterials.map(({id}) => id));
 const visibleMs = 4000;
@@ -96,6 +97,7 @@ export function bindRewardToasts(region, shell) {
     inventory = new Set(player.equipment.inventory);
     balances = new Map(Object.entries(player.equipment.materials));
     balances.set('linh-thach', player.currency.linhThach);
+    balances.set('manh-linh-can', player.cultivation.initiation.rootFragments ?? 0);
     balances.set('truc-co-dan', player.cultivation.breakthroughPills);
     const {alchemy} = player.cultivation.initiation;
     for (const [id, amount] of Object.entries({...alchemy.materials, ...alchemy.pills})) balances.set(`alchemy-${id}`, amount);

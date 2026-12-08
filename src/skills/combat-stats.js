@@ -18,6 +18,17 @@ export function calculateHitDamage(damageMultiplier, attack, defense) {
   return attack > 0 && damageMultiplier > 0 ? Math.max(1, damage) : 0;
 }
 
+export function calculateCombatHit(multiplier, attacker, defender, skill = false) {
+  const damage = multiplier * (skill ? 1 + (attacker.skillDamageBonus ?? 0) : 1) *
+    (1 - (defender.hitDamageReduction ?? 0));
+  const defense = defender.defense * (1 - (attacker.armorPenetration ?? 0));
+  return calculateHitDamage(damage,attacker.attack,defense);
+}
+
+export function skillQiCost(skill, stats) {
+  return Math.round((skill?.qiCost ?? 0) * (1 - (stats?.qiCostReduction ?? 0)) * 100) / 100;
+}
+
 export function calculateSwordComboDamage(stats, targetDefense = 0) {
   return techniques.reduce((total, {damageMultiplier}) =>
     total + calculateHitDamage(damageMultiplier, stats.attack, targetDefense), 0);

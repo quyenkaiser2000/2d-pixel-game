@@ -1,3 +1,4 @@
+import {spiritRootCombatEffects} from './spirit-roots.js';
 import { roundEquipmentStat, scaleEnhancedStats } from './equipment-growth.js';
 
 export const equipmentSlots = Object.freeze([
@@ -229,7 +230,7 @@ export function collectEquipmentSets(equipped) {
   return activeSetBonuses(wornItems(equipped));
 }
 
-export function collectEquipmentStats(tier, equipped, enhancements) {
+export function collectEquipmentStats(tier, equipped, enhancements, spiritRoots) {
   const stats = {...tier.stats};
   const items = wornItems(equipped);
   const enhancementState = {enhancements};
@@ -240,7 +241,9 @@ export function collectEquipmentStats(tier, equipped, enhancements) {
       stats[stat] = roundEquipmentStat(stats[stat] + amount);
     }
   }
-  return stats;
+  const {bonusMaxHp = 0, ...effects} = spiritRootCombatEffects(spiritRoots);
+  if (bonusMaxHp) stats.maxHp = roundEquipmentStat(stats.maxHp * (1 + bonusMaxHp));
+  return {...stats,...effects};
 }
 
 export function previewEquipment(player, slot, itemId) {
@@ -256,5 +259,5 @@ export function previewEquipment(player, slot, itemId) {
     if (item?.slot !== slot || !equipment.inventory.includes(itemId)) return null;
     equipped[slot] = itemId;
   }
-  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements)};
+  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, player.spiritRoots)};
 }

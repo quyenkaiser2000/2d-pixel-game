@@ -49,9 +49,9 @@ export function openPostgresAccountStore(db) {
     return character;
   }
 
-  async function writeProgress(q, id, revision, incoming) {
+  async function writeProgress(q, id, revision, incoming, allowRoots = false) {
     const savedRoots = await rootsFor(q, id);
-    const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
+    const {player, location} = restorePlayer(savedRoots.awakened && !allowRoots ? {...incoming, spiritRoots:savedRoots} : incoming);
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = snapshotPlayer(player, location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -78,8 +78,9 @@ export function openPostgresAccountStore(db) {
     for (const [map, objective] of questRows(journeys, cultivation.initiation)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
-    if (spiritRoots.awakened && !savedRoots.awakened) {
+    if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
       for (const [index, rootId] of spiritRoots.rootIds.entries()) {
+        if (savedRoots.rootIds.includes(rootId)) continue;
         await q('insert into game.spirit_roots (account_id, root_id, ord) values ($1,$2,$3)', [id, rootId, index + 1]);
       }
     }
@@ -131,8 +132,8 @@ export function openPostgresAccountStore(db) {
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
         const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
-        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
-        if (result.progress) await writeProgress(q,account.id,revision,result.progress);
+        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','awaken-root','unlock-root'].includes(action)?1:0);
+        if (result.progress) await writeProgress(q,account.id,revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
         if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)
           on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);
         else await q('delete from game.play_sessions where account_id = $1',[account.id]);
@@ -231,7 +232,7 @@ export function openPostgresAccountStore(db) {
           [id,encounter]);
         if (!win) return saved.progress.journeys[wolfRewardKey];
         const result = awardWolf(saved, encounter);
-        if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
+        if (result?.progress) await writeProgress(q,id,saved.revision,result.progress, action === 'awaken-root' || action === 'unlock-root');
         return result?.receipt;
       });
     },

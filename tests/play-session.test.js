@@ -65,11 +65,11 @@ test('Máy chủ luyện đan và chỉ tiến tầng khi mọi căn đầy, ti�
   progress.tier='luyen-khi-1';
   progress.spiritRoots.rootIds.push('moc');
   progress.journeys['tu-luyen'].rootProgress={kim:1,moc:.99};
-  progress.journeys['tu-luyen'].alchemy={materials:{herb:1,core:1},pills:{}};
+  progress.journeys['tu-luyen'].alchemy={materials:{herb:1,core:1},pills:{'so-ky':3}};
   const play=settle(undefined,progress);
   play('claim',1000);
   assert.equal(play('advance',1001).view.changed,false);
-  assert.equal(play('brew',1002,'first','login',{recipe:'so-ky'}).view.alchemy.pills['so-ky'],1);
+  assert.equal(play('brew',1002,'first','login',{recipe:'so-ky'}).view.alchemy.pills['so-ky'],4);
   assert.equal(play('brew',1003,'first','login',{recipe:'so-ky'}).view.changed,false);
   assert.equal(play('select-root',1004,'first','login',{element:'moc'}).view.progress,.99);
   play('start',1010);
@@ -121,5 +121,42 @@ test('Phàm Nhân phải tự hái và luyện Nhập Môn Đan rồi dùng tron
   assert.equal(promoted.progress.tier,'luyen-khi-1');
   assert.deepEqual(promoted.view.roots,{kim:0,moc:0});
   assert.equal(promoted.view.alchemy.pills['nhap-mon'],0);
+  assert.equal(play('advance').view.changed,false);
+});
+
+test('Linh căn mở thêm bắt đầu ở tầng 1, tu đuổi riêng và chỉ trừ một giao dịch tiến tầng chung', () => {
+  const progress=fixture();
+  progress.tier='luyen-khi-3';
+  progress.journeys['tu-luyen'].rootFragments=3;
+  progress.journeys['tu-luyen'].rootProgress={kim:1};
+  progress.journeys['tu-luyen'].alchemy={pills:{'so-ky':5,'trung-ky':2}};
+  let saved={progress},state;
+  const play=(action,details)=>{
+    const result=applyPlayAction(state,saved,{action,details,hash:'login',tab:'first',now:1000});
+    state=result.state;
+    if (result.progress) saved={progress:result.progress};
+    return result;
+  };
+  play('claim');
+  assert.equal(play('unlock-root',{element:'thuy'}).view.changed,true);
+  assert.equal(play('unlock-root',{element:'thuy'}).view.changed,false);
+  assert.equal(play('advance').view.changed,false);
+  play('select-root',{element:'thuy'});
+  for (const [target,cost] of [[2,2],[3,3]]) {
+    saved.progress.cultivation.progress=1;
+    saved.progress.cultivation.initiation.rootProgress.thuy=1;
+    assert.equal(play('advance').view.catchUp,true);
+    assert.equal(saved.progress.tier,'luyen-khi-3');
+    assert.equal(saved.progress.cultivation.initiation.rootTiers.thuy,target);
+    assert.equal(saved.progress.cultivation.initiation.rootProgress.kim,1);
+    assert.equal(saved.progress.cultivation.initiation.alchemy.pills['so-ky'],target===2 ? 5-cost : 0);
+  }
+  saved.progress.cultivation.progress=1;
+  saved.progress.cultivation.initiation.rootProgress.thuy=1;
+  const advance=play('advance');
+  assert.equal(advance.view.catchUp,false);
+  assert.equal(advance.view.tier,'luyen-khi-4');
+  assert.deepEqual(advance.view.rootTiers,{kim:4,thuy:4});
+  assert.equal(advance.view.alchemy.pills['trung-ky'],0);
   assert.equal(play('advance').view.changed,false);
 });

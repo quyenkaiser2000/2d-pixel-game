@@ -3,7 +3,7 @@ import {grantSpiritStones} from '../characters/currency.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
 import {addCraftMaterials, rollEquipmentDrops} from '../characters/equipment-crafting.js';
 import {enhancementMetalId, enhancementProtectionId, equipmentMaterialDrops, refinementMaterialId} from '../characters/equipment.js';
-import {calculateHitDamage} from '../skills/combat-stats.js';
+import {calculateCombatHit} from '../skills/combat-stats.js';
 import {createSpiritPulse, spiritSkillHits} from '../skills/spirit-root-combat.js';
 import {techniques} from '../skills/sword-combo.js';
 import {swordDomainEffect} from '../skills/sword-domain.js';
@@ -90,6 +90,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       addCraftMaterials(hero.player.equipment, loot);
       hero.player.cultivation.initiation.alchemy.materials.core++;
       hero.player.cultivation.initiation.alchemy.materials.frost++;
+      hero.player.cultivation.initiation.rootFragments++;
       grantSpiritStones(hero.player, wolfSpiritStones);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);
@@ -98,7 +99,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   function hitWolf(technique,axis) {
     if (!wolfInReach(technique,axis)) return false;
-    damageWolf(calculateHitDamage(technique.damageMultiplier,hero.player.stats.attack,wolfStats.defense));
+    damageWolf(calculateCombatHit(technique.damageMultiplier,hero.player.stats,wolfStats));
     wolf.recoil=.19;
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
     burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?5:16,false);
@@ -119,14 +120,13 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const distance=Math.hypot(dx,dy) || 1;
     if (!wolfPathClear(dx/distance,dy/distance,distance)) return false;
 
-    const {attack}=hero.player.stats;
     const defense=wolfStats.defense*(1-(effect.defensePierce ?? 0));
-    damageWolf(calculateHitDamage(effect.damageMultiplier,attack,defense));
+    damageWolf(calculateCombatHit(effect.damageMultiplier,hero.player.stats,{defense},true));
     emitSpiritImpact('hit',effect,effect.type==='area' ? undefined : axis);
     if (wolf.hp <= 0) return true;
     if (effect.slowFraction) slow={remaining:effect.duration,multiplier:1-effect.slowFraction};
     if (effect.burnMultiplier) {
-      const damage=calculateHitDamage(effect.burnMultiplier,attack,defense);
+      const damage=calculateCombatHit(effect.burnMultiplier,hero.player.stats,{defense},true);
       burn=createSpiritPulse(effect,()=>{
         if (wolf.hp<=0) return;
         damageWolf(damage);
@@ -140,7 +140,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function flyingSwordTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
     return {key:'wolf', x:wolf.x, y:wolf.y-4, radius:16, hit(multiplier) {
-      damageWolf(calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense));
+      damageWolf(calculateCombatHit(multiplier,hero.player.stats,wolfStats,true));
       wolf.recoil=.19;
       burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?4:12,false);
     }};
@@ -178,7 +178,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
     return {key:'wolf', x:wolf.x, y:wolf.y, hit(multiplier, first) {
-      damageWolf(calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense));
+      damageWolf(calculateCombatHit(multiplier,hero.player.stats,wolfStats,true));
       wolf.recoil=.12;
       if (first) stun=Math.max(stun,swordDomainEffect.stunSeconds);
       slow={remaining:Math.max(slow?.remaining ?? 0,(first?swordDomainEffect.stunSeconds:0)+swordDomainEffect.slowSeconds),
@@ -320,7 +320,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       encounter.dodged=true;
       return;
     }
-    const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense);
+    const damage=calculateCombatHit(damageMultiplier,wolfStats,hero.player.stats);
     const remaining=absorbMonsterDamage(damage);
     if (!remaining) return;
     if (onHurt && !onHurt(remaining)) return;

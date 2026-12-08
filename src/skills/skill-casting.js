@@ -1,3 +1,4 @@
+import {skillQiCost} from './combat-stats.js';
 export function createSkillCasting(clock = () => performance.now() / 1000) {
   const cooldowns = new WeakMap();
 
@@ -8,13 +9,13 @@ export function createSkillCasting(clock = () => performance.now() / 1000) {
 
   // The action returns true when its effect is accepted by the combat session.
   function canCast(hero, skill) {
-    return Boolean(skill && hero.hp > 0 && remaining(hero.player, skill.id) === 0 && hero.qi >= (skill.qiCost ?? 0));
+    return Boolean(skill && hero.hp > 0 && remaining(hero.player, skill.id) === 0 && hero.qi >= skillQiCost(skill,hero.player.stats));
   }
 
   function castSkill(hero, skill, perform) {
     if (!canCast(hero, skill) || !perform(skill)) return false;
     const {player} = hero;
-    const cost = skill.qiCost ?? 0;
+    const cost = skillQiCost(skill,player.stats);
 
     hero.qi -= cost;
     if (skill.cooldown > 0) {

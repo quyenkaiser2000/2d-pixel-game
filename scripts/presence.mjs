@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
-import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, nearestInArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {comboKnockdownMs, dashDodgeSeconds, dashLanding, areaSamples, inStrikeArea, nearestInArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
@@ -775,7 +775,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function* areaSkillTargets(player, now) {
     const boss=worldBossTarget(player,now);
-    if (boss) yield {...boss,hitWolf:multiplier=>boss.hitWolf(multiplier)};
+    if (boss) for (const point of areaSamples(player.state,boss,boss.radius)) yield {...boss,...point,hitWolf:multiplier=>boss.hitWolf(multiplier)};
     if (safeMaps.has(player.map)) return;
     const wolf = player.wolfBattle?.target();
     if (wolf) yield {...wolf,key:player.wolfBattle,hitWolf:wolf.hit};
@@ -1107,7 +1107,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const pulse = domain.pulsed++;
         if (!alive) continue;
         const boss=worldBossTarget(domain.player,now);
-        if (boss && swordDomainContains(domain,boss)) {
+        if (boss && areaSamples(domain,boss,boss.radius).some(point => swordDomainContains(domain,point))) {
           if (domain.bossStruck) boss.hitWolf(swordDomainEffect.pulseMultiplier);
           else boss.hitDirect(swordDomainEffect.pulseMultiplier);
           domain.bossStruck=true;

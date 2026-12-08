@@ -1,9 +1,12 @@
 import { calculateHitDamage } from '../skills/combat-stats.js';
+import { getSpiritRoot } from '../characters/spirit-roots.js';
+import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { skillSlotCount } from '../skills/skill-book.js';
 import { formatNumber, setText } from './hud.js';
 import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
+import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
 
@@ -53,6 +56,33 @@ function damageRow(stage, damage) {
   value.textContent = formatNumber(damage);
   row.append(stageInfo, multiplier, value);
   return row;
+}
+
+function rootPassiveChip(profile, id, primaryId, modifiers) {
+  const {talent} = getSpiritRoot(id);
+  const chip = document.createElement('li');
+  chip.className = 'skills-root-chip';
+  chip.dataset.rootElement = id;
+  chip.dataset.rootRank = id === primaryId ? 'primary' : 'secondary';
+  const role = id === primaryId ? 'Chủ căn' : 'Phụ căn';
+  chip.title = `${role} · ${formatRootPercent(spiritRootWeight(profile,id))} hiệu lực · ${spiritRootEffectText(id,modifiers)}. ${talent.description}`;
+
+  const glyph = document.createElement('span');
+  glyph.className = 'spirit-root-glyph';
+  glyph.setAttribute('aria-hidden', 'true');
+  const label = document.createElement('div');
+  label.className = 'skills-root-chip-label';
+  const name = document.createElement('strong');
+  name.textContent = talent.name;
+  const rank = document.createElement('span');
+  rank.className = 'skills-root-rank';
+  rank.textContent = role;
+  const effect = document.createElement('span');
+  effect.className = 'skills-root-effect';
+  effect.textContent = spiritRootEffectText(id,modifiers,true);
+  label.append(name,rank,effect);
+  chip.append(glyph,label);
+  return chip;
 }
 
 export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, setPracticePath}) {
@@ -116,7 +146,15 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   `;
 
   const showTalisman = bindTalismanPanel(panel, {practicePath, setPracticePath});
+  panel.insertAdjacentHTML('beforeend', `
+    <section class="skills-root-passives skills-frame" data-skills-root-passives aria-labelledby="skills-root-passives-heading" hidden>
+      <h3 id="skills-root-passives-heading">Nội tại Linh căn</h3>
+      <ul class="skills-root-list"></ul>
+    </section>
+  `);
   const find = selector => panel.querySelector(selector);
+  const passives = find('[data-skills-root-passives]');
+  const rootList = passives.querySelector('.skills-root-list');
   const list = find('.skills-list');
   const details = find('[data-skills-detail]');
   const seal = find('[data-skills-seal]');
@@ -350,6 +388,13 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   return function showSkills(hero) {
     player = hero.player;
     showTalisman(hero);
+    const {spiritRoots:profile} = player;
+    const ids = profile?.awakened ? profile.rootIds : [];
+    const primary = profile?.primaryId ?? ids[0];
+    const ordered = ids.includes(primary) ? [primary,...ids.filter(id=>id!==primary)] : ids;
+    const modifiers = spiritRootModifiers(profile);
+    rootList.replaceChildren(...ordered.map(id=>rootPassiveChip(profile,id,primary,modifiers)));
+    passives.hidden = ordered.length === 0;
     assigning = false;
     setText(status, '');
     render();

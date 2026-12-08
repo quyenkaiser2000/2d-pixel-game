@@ -1,15 +1,7 @@
 import { getSpiritRoot, spiritRoots, spiritRootUnlockCost } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { setText } from './hud.js';
-
-const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:4});
-const effectText = {
-  kim:({defensePierce}) => `Xuyên ${percent.format(defensePierce)} Phòng ngự`,
-  moc:({healingBonus, combatHealingRate}) => `+${percent.format(healingBonus)} tốc độ hồi Máu khi thiền · Hồi ${percent.format(combatHealingRate)} Máu tối đa/giây trong giao tranh`,
-  thuy:({qiRecoveryBonus}) => `+${percent.format(qiRecoveryBonus)} tốc độ hồi Chân khí tự nhiên`,
-  hoa:({openingBonus}) => `+${percent.format(openingBonus)} sát thương mở đòn`,
-  tho:({damageReduction}) => `Giảm ${percent.format(damageReduction)} sát thương nhận vào`
-};
+import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
 export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot}) {
   section.classList.add('spirit-roots-panel');
@@ -120,9 +112,9 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     setText(choose, choosing ? `Xác nhận chọn ${root.name}` : training ? `Dẫn khí hệ ${root.name}` : `Mở Linh căn ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
-    setText(weight, owned ? `${percent.format(spiritRootWeight(previousProfile,id))} hiệu lực` : 'Xem trước · 100%');
+    setText(weight, owned ? `${formatRootPercent(spiritRootWeight(previousProfile,id))} hiệu lực` : 'Xem trước · 100%');
     const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id};
-    setText(effect, effectText[id](spiritRootModifiers(reference)));
+    setText(effect, spiritRootEffectText(id,spiritRootModifiers(reference)));
     primary.hidden = choosing || rank !== 'secondary';
     primary.disabled = busy || !canChoosePrimary;
     primaryHint.hidden = primary.hidden || canChoosePrimary;

@@ -199,6 +199,7 @@ def tong_mon_awakening(browser, url):
         escort_confirm.click()
         tracker.click()
         expect(page.locator('#interact-label')).to_have_text('Đá Thử Linh', timeout=25000)
+        expect(page.locator('#journey-route-status')).to_contain_text('Đã đến', timeout=25000)
         expect(page.locator('#interact')).to_have_class(re.compile(r'training-highlight'))
         page.evaluate("""() => {
             window.trainingMovementKeys = [];
@@ -217,10 +218,14 @@ def tong_mon_awakening(browser, url):
         page.keyboard.press('KeyE')
         roots = page.locator('#feature-dialog [data-hud-panel="spirit-roots"]')
         expect(roots.locator('[data-spirit-root-option]')).to_have_count(5)
+        expect(roots.locator('[data-select-training-root]')).to_be_disabled()
         roots.locator('[data-spirit-root-option=thuy]').click()
         roots.get_by_role('button',name='Xác nhận chọn Thủy').click()
         expect(notice.get_by_role('status')).to_have_text('Đã thức tỉnh Linh căn', timeout=10000)
         expect(notice.locator('li small').first).to_be_visible()
+        assert page.evaluate("JSON.parse(localStorage.getItem('luyen-kiem:spirit-roots:v1:thanh-van'))") == {
+            'awakened': True, 'rootIds': ['thuy'], 'primaryId': 'thuy',
+        }
         expect(page.locator('.training-overlay')).to_be_hidden()
         notice.get_by_role('button', name='Tiếp tục').click()
         expect(page.locator('#npc-quest-dialog')).to_be_hidden()

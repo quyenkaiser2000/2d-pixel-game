@@ -179,6 +179,9 @@
 
   .hud-dock { bottom: var(--mobile-bottom); display: block; padding: 0 }
   .hud-skill-bar, .hud-actions { display: contents }
+  .hud-root-passives {
+    right: calc(var(--mobile-right) + var(--mobile-combat-width) + 6px);
+  }
   .hud-hotbar { display: block }
   .hud-skill-bar::before, .hud-skill-bar::after, .hud-actions::before { content: none }
   .hud-dock :is(.hud-slot, .hud-actions > button) {
@@ -245,6 +248,9 @@
     max-width: clamp(84px, calc(100% - var(--hint-left) - var(--hint-right)), 360px);
     padding: 5px 7px;
     overflow-wrap: anywhere;
+  }
+  .game-shell:has(.hud-root-passives:not([hidden])) #skill-aim-hint {
+    --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + var(--root-badge-size) + 6px + var(--mobile-control-gap));
   }
 
   .pad {

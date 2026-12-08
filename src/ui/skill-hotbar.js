@@ -1,4 +1,7 @@
 import { setText } from './hud.js';
+import { getSpiritRoot } from '../characters/spirit-roots.js';
+import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
+import { spiritRootEffectText } from './spirit-root-text.js';
 
 function createSkillButton(slot, skill) {
   const button = document.createElement('button');
@@ -74,5 +77,31 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
         if (button.title !== title) button.title = title;
       }
     }
+  };
+}
+
+export function bindHotbarPassives(list) {
+  let previousProfile;
+  return profile => {
+    if (previousProfile === profile) return;
+    previousProfile = profile;
+    const ids = profile?.awakened ? profile.rootIds : [];
+    const primary = ids.includes(profile?.primaryId) ? profile.primaryId : ids[0];
+    const ordered = primary ? [primary, ...ids.filter(id => id !== primary)] : [];
+    const modifiers = spiritRootModifiers(profile);
+    list.replaceChildren(...ordered.map(id => {
+      const item = document.createElement('li');
+      const root = getSpiritRoot(id);
+      const isPrimary = id === primary;
+      item.dataset.rootElement = id;
+      item.dataset.rootRank = isPrimary ? 'primary' : 'secondary';
+      item.setAttribute('aria-label', `${root.talent.name}, ${isPrimary ? 'Chủ căn' : 'Phụ căn'}. ${spiritRootEffectText(id,modifiers)}`);
+      const glyph = document.createElement('span');
+      glyph.className = 'spirit-root-glyph';
+      glyph.setAttribute('aria-hidden','true');
+      item.append(glyph);
+      return item;
+    }));
+    list.hidden = ordered.length === 0;
   };
 }

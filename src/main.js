@@ -46,7 +46,7 @@ import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
-import { bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
@@ -269,6 +269,7 @@ const strikeButton = comboCount.parentElement;
 const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
+const renderHotbarPassives = bindHotbarPassives(document.querySelector('.hud-root-passives'));
 const aimHint = document.querySelector('#skill-aim-hint');
 const bodySealReadout = document.querySelector('#body-seals');
 let practicePath = 'sword';
@@ -301,6 +302,7 @@ function showPracticePath(path) {
 }
 
 function showSkillHotbar(hero) {
+  renderHotbarPassives(hero.player.spiritRoots);
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
   bodySealReadout.hidden=practicePath!=='body';
   if (!bodySealReadout.hidden) setText(bodySealReadout,`Long Ấn ${seals}/5`);

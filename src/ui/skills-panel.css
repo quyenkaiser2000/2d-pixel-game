@@ -41,6 +41,54 @@
   font: 700 clamp(17px, 1.7vw, 22px)/1.2 var(--ui-font);
 }
 
+.skills-root-passives:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  background: linear-gradient(110deg, #1b3540, #112936);
+}
+
+.skills-root-passives h3 { font-size: .88rem }
+
+.skills-root-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0;
+  list-style: none;
+}
+
+.skills-root-chip {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 7px;
+  border: 1px solid color-mix(in srgb, var(--element) 35%, #365159);
+  background: #102733;
+  font-size: .76rem;
+  line-height: 1.18;
+}
+
+.skills-root-chip[data-root-rank="primary"] {
+  border-color: var(--skills-gold);
+  background: #273b3e;
+}
+
+.skills-root-chip-label {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.skills-root-chip strong { color: var(--element) }
+.skills-root-rank { color: var(--skills-muted); font-size: .84em; white-space: nowrap }
+.skills-root-chip[data-root-rank="primary"] .skills-root-rank { color: var(--skills-gold) }
+.skills-root-effect { flex: 0 0 100%; color: #d7e8e4; font-size: .9em }
+
 .skills-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);

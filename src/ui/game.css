@@ -30,6 +30,8 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   --inset: clamp(8px, 1.1vw, 22px);
   --slot: clamp(29px, 4.1vw, 65px);
   --slot-gap: clamp(3px, .42vw, 7px);
+  /* A square with half the area of a skill slot has sides scaled by 1/√2. */
+  --root-badge-size: calc(var(--slot) * .7071);
   --action-size: clamp(36px, 3.5vw, 58px);
   --cultivation-size: clamp(78px, 10.9vw, 168px);
   --cultivation-gap: calc(.88 * var(--cultivation-size));
@@ -669,6 +671,36 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   list-style: none;
 }
 .hud-hotbar .hud-slot:nth-child(5) { grid-column: 6 }
+
+.hud-root-passives {
+  position: absolute;
+  z-index: 2;
+  right: calc(100% + 8px);
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.hud-root-passives > li {
+  width: var(--root-badge-size);
+  height: var(--root-badge-size);
+  padding: 1px;
+  border: 1px solid color-mix(in srgb, var(--element) 66%, #425855);
+  border-radius: 4px;
+  background: #11282cee;
+  box-shadow: 0 1px 2px #071521;
+}
+
+.hud-root-passives > [data-root-rank="primary"] {
+  border-color: #ffe3a2;
+  box-shadow: 0 0 0 1px #927042, 0 1px 4px #081a25;
+}
+
 .hud-actions {
   grid-column: 3;
   justify-self: start;

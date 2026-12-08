@@ -52,7 +52,8 @@
   border-radius: 10px;
   background: radial-gradient(circle at 50% 38%,#1c5568,#0a2230 72%);
 }
-.world-boss-art img { width: 108%; max-width: none; image-rendering: pixelated; filter: drop-shadow(0 6px 10px #02080e) }
+.world-boss-art { padding: 14px }
+.world-boss-art img { display: block; width: 100%; max-width: 100%; max-height: 100%; height: auto; object-fit: contain; filter: drop-shadow(0 6px 10px #02080e) }
 #world-boss-dialog[data-phase="closed"] .world-boss-art img { filter: grayscale(.85) brightness(.55) }
 #world-boss-dialog[data-phase="defeated"] .world-boss-art img { filter: grayscale(1) brightness(.45) }
 .world-boss-info { display: grid; align-content: start; gap: 12px }

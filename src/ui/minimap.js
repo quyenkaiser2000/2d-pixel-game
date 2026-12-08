@@ -10,6 +10,29 @@ const landmarkNames = {
 };
 const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost']);
 
+const bossIcon = new Image();
+bossIcon.src = new URL('../../assets/ui/world-boss/icon.webp', import.meta.url).href;
+
+// Biểu tượng boss: vòng tròn tối có viền vàng, con Côn nằm giữa.
+function drawBossMarker(ctx, x, y, size) {
+  ctx.beginPath();
+  ctx.arc(x, y, size/2+2, 0, Math.PI*2);
+  ctx.fillStyle = '#10303bf0';
+  ctx.fill();
+  ctx.strokeStyle = '#f3d586';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  if (bossIcon.complete && bossIcon.naturalWidth) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.beginPath();
+    ctx.arc(x, y, size/2, 0, Math.PI*2);
+    ctx.clip();
+    ctx.drawImage(bossIcon, x-size/2, y-size/2, size, size);
+    ctx.restore();
+  }
+}
+
 function overviewProjection(width,height,{mapWidth,mapHeight}) {
   const scale=Math.min(width/mapWidth,height/mapHeight);
   return {scale,x:(width-mapWidth*scale)/2,y:(height-mapHeight*scale)/2};
@@ -105,10 +128,11 @@ function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
   }
 }
 
-export function createMinimap(miniCanvas, mapCanvas) {
+export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   const mini = {ctx:miniCanvas.getContext('2d')};
   const overview = {ctx:mapCanvas.getContext('2d')};
   let world, raster, landmarks;
+  bossIcon.addEventListener('load', () => { mini.previous = null; overview.previous = null; });
 
   function setWorld(next) {
     if (next === world) return;
@@ -128,10 +152,12 @@ export function createMinimap(miniCanvas, mapCanvas) {
     const {ctx, previous} = view;
     const {width, height} = ctx.canvas;
     const fogRevision=world.fog?.revision;
+    const markers=getMarkers();
+    const markerKey=markers.map(item=>`${item.x|0},${item.y|0}`).join(';');
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
       previous.width === width && previous.height === height && previous.destination === hero.destination &&
-      previous.fogRevision === fogRevision) return;
-    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination,fogRevision};
+      previous.fogRevision === fogRevision && previous.markerKey === markerKey) return;
+    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination,fogRevision,markerKey};
 
     const {mapWidth, mapHeight} = world;
     const span = Math.max(360, Math.min(520, Math.min(mapWidth, mapHeight) / 4));
@@ -146,6 +172,10 @@ export function createMinimap(miniCanvas, mapCanvas) {
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
     drawLandmarks(ctx, visibleLandmarks, x, y, scale, showWholeMap);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
+    for (const marker of markers) {
+      const px=x+marker.x*scale, py=y+marker.y*scale;
+      if (px>=-20 && px<=width+20 && py>=-20 && py<=height+20) drawBossMarker(ctx, px, py, showWholeMap ? 26 : 16);
+    }
     drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);
   }
 

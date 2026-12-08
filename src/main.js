@@ -372,7 +372,12 @@ function castPracticeSlot(slot) {
   else skillCasting.castSkill(liveHero, active, castPracticeSkill);
 }
 
-const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview);
+// Boss thế giới hiện trên bản đồ nhỏ và bản đồ lớn ngay tại vị trí của nó khi còn sống.
+const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
+  if (activeMap !== seaMapId) return [];
+  const boss = presence.worldBoss();
+  return boss && boss.hp > 0 && Number.isFinite(boss.x) && Number.isFinite(boss.y) ? [{x:boss.x, y:boss.y}] : [];
+});
 const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
 let mapRouteRequest;
 let forgeTestRoll = 'natural';

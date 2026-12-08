@@ -1,13 +1,17 @@
 // Côn Tổ Bắc Minh chỉ xuất hiện theo khung giờ, tính theo giờ Việt Nam (UTC+7).
-export const worldBossWindows = [
+// Các khung giờ mở theo lịch. Muốn quay lại mở theo giờ thì đặt worldBossWindows = scheduledWindows.
+export const scheduledWindows = [
   {hour:12, minute:0, minutes:60},
   {hour:20, minute:0, minutes:60}
 ];
+// null: mở 24/24 (boss hồi sinh sau mỗi lần bị hạ). Hiện tại đang mở liên tục.
+export const worldBossWindows = null;
 
 const hourMs = 60*60*1000, dayMs = 24*hourMs, offsetMs = 7*hourMs;
 
 // Trả về khung đang mở (nếu có) và lần mở tiếp theo.
 export function worldBossSchedule(now = Date.now(), windows = worldBossWindows) {
+  if (!windows) return {open:true, windowStart:0, closesAt:undefined, opensAt:undefined, nextStart:now};
   const dayStart = Math.floor((now+offsetMs)/dayMs)*dayMs-offsetMs;
   const list = [];
   for (let day=-1; day<=2; day++) {

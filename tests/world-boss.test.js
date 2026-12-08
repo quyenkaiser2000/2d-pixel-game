@@ -8,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
 import {kunBoss} from '../src/maps/bac-minh/boss-rules.js';
-import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
+import {scheduledWindows,worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {seedLegacyAccounts} from './helpers/seed.js';
 
 const bossId=kunBoss.id;
@@ -64,22 +64,27 @@ test('Presence ghi trạng thái boss ban đầu sau khi nạp xong khi chưa c�
   assert.equal(saved.at(-1).id,bossId);
 });
 
-test('Lịch Côn Tổ: mở hai khung mỗi ngày theo giờ Việt Nam',()=>{
+test('Mặc định Côn Tổ mở 24/24',()=>{
+  assert.equal(worldBossSchedule(Date.parse('2026-12-08T03:00:00Z')).open,true);
+  assert.equal(worldBossSchedule(Date.parse('2026-12-08T03:00:00Z')).closesAt,undefined);
+});
+
+test('Lịch Côn Tổ khi bật khung giờ: hai khung mỗi ngày theo giờ Việt Nam',()=>{
   const at=iso=>Date.parse(iso);
   // 12:00 giờ VN = 05:00 UTC.
-  let status=worldBossSchedule(at('2026-12-08T04:59:59Z'));
+  let status=worldBossSchedule(at('2026-12-08T04:59:59Z'),scheduledWindows);
   assert.equal(status.open,false);
   assert.equal(status.opensAt,at('2026-12-08T05:00:00Z'));
-  status=worldBossSchedule(at('2026-12-08T05:00:00Z'));
+  status=worldBossSchedule(at('2026-12-08T05:00:00Z'),scheduledWindows);
   assert.equal(status.open,true);
   assert.equal(status.closesAt,at('2026-12-08T06:00:00Z'));
   assert.equal(status.windowStart,at('2026-12-08T05:00:00Z'));
-  assert.equal(worldBossSchedule(at('2026-12-08T06:00:00Z')).open,false);
+  assert.equal(worldBossSchedule(at('2026-12-08T06:00:00Z'),scheduledWindows).open,false);
   // Khung tối 20:00 VN = 13:00 UTC; sau 21:00 VN mở lại 12:00 VN hôm sau.
-  assert.equal(worldBossSchedule(at('2026-12-08T13:30:00Z')).open,true);
-  assert.equal(worldBossSchedule(at('2026-12-08T14:00:00Z')).opensAt,at('2026-12-09T05:00:00Z'));
+  assert.equal(worldBossSchedule(at('2026-12-08T13:30:00Z'),scheduledWindows).open,true);
+  assert.equal(worldBossSchedule(at('2026-12-08T14:00:00Z'),scheduledWindows).opensAt,at('2026-12-09T05:00:00Z'));
   // Qua nửa đêm giờ VN vẫn đúng ngày.
-  assert.equal(worldBossSchedule(at('2026-12-08T17:30:00Z')).opensAt,at('2026-12-09T05:00:00Z'));
+  assert.equal(worldBossSchedule(at('2026-12-08T17:30:00Z'),scheduledWindows).opensAt,at('2026-12-09T05:00:00Z'));
 });
 
 test('Đóng cửa biển Bắc Minh ngoài khung giờ',async t=>{

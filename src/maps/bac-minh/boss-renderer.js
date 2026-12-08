@@ -1,3 +1,4 @@
+import {drawBossLockRing} from '../../net/boss-lock.js';
 import {clamp,ellipse} from '../../engine/pixels.js';
 import {presence} from '../../net/presence.js';
 import {createKunSprite} from './boss-motion.js';
@@ -42,6 +43,7 @@ export function createKunBossRenderer(atlases,reducedEffects) {
     g.save();
     g.globalAlpha=1-sinking;
     ellipse(g,'#061d3654',x-39,y+104,346,94);
+    drawBossLockRing(g,x-39,y+104,372,104,time);
     g.translate(Math.round(x),Math.round(y+sinking*46));
     if (state.flash && !reduced) g.filter='brightness(1.10)';
     sprite(g,time,state,age,reduced);

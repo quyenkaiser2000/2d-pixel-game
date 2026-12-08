@@ -2,6 +2,8 @@ import {isMounted, mountTravelRate} from './mounts.js';
 import {directionFromVector} from './directions.js';
 import {createPlayer} from './player.js';
 
+const walkSpeedX = 136.5, walkSpeedY = 102;
+
 export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlippery,
   player = createPlayer(), movementSpeedAt, autoRun, slideAlong, smoothMovement = () => false, arenaMovement = () => false) {
   const {maxHp, maxQi, maxStamina} = player.stats;
@@ -22,13 +24,13 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     if(dx || dy) autoRun?.cancel(hero);
     const waypoint=dx || dy ? undefined : autoRun?.target(hero);
     if(waypoint){
-      dx=(waypoint.x-hero.x)/91;
-      dy=(waypoint.y-hero.y)/68;
+      dx=(waypoint.x-hero.x)/walkSpeedX;
+      dy=(waypoint.y-hero.y)/walkSpeedY;
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
     const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*rate*mountTravelRate(hero);
-    const targetX=dx/length*91*speed, targetY=dy/length*68*speed;
+    const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);
       const endX=fraction===1 ? waypoint.x : x+(waypoint.x-x)*fraction;
@@ -54,7 +56,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
       const driven = Boolean(dx || dy);
       // Discard opposing momentum before starting the new step, then blend in speed.
       if (driven && vx * targetX + vy * targetY < 0) stopSliding();
-      const response = 1 - Math.exp(-dt / (driven ? .025 : .032));
+      const response = 1 - Math.exp(-dt / (driven ? .025 : .024));
       vx += (targetX - vx) * response;
       vy += (targetY - vy) * response;
       if (!driven && Math.hypot(vx, vy) < 3) stopSliding();
@@ -89,5 +91,5 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     feet.push({ x: x + (feet.length % 2 ? 2 : -2), y: y + 2, age: 0, angle: Math.atan2(dy, dx) - Math.PI/2 });
     if (feet.length > 80) feet.shift();
   }
-  return { hero, feet, move, stopSliding };
+  return { hero, feet, move, stopSliding, cancelRun:() => autoRun?.cancel(hero) };
 }

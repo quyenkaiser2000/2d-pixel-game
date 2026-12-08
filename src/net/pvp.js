@@ -3,7 +3,7 @@ import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
 import { directionFromVector, directions } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
-import { safeMaps } from './pvp-rules.js';
+import { safeMaps, knockdownRecoveryMs } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
@@ -112,7 +112,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (event.dodged) {
       playCombatCue('sword-dodge');
       hud.showStatus('Đã lướt qua nhịp khóa của Kiếm Vực');
-    } else combat?.applyStatus({stun:event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction});
+    } else combat?.applyStatus({stun:event.down ? 0 : event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction});
   });
 
   // Hộ thể vỡ: của mình hay của người khác cùng map.
@@ -132,7 +132,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (result === 'dodge') {
       playCombatCue('sword-dodge');
       if (arena()) {
-        hero.pvpReaction = {until:performance.now()+210, type:'dodge'};
+        if (!hero.pvpReaction?.down || hero.pvpReaction.until <= performance.now()) {
+          hero.pvpReaction = {until:performance.now()+210, type:'dodge'};
+        }
         hud.showStatus(skill === 'tk' ? 'Đã lướt né Thiên Kiếm Trảm' : 'Đã lướt né Kiếm Khí');
       } else if (combat.dash.active) hud.showStatus('Đã lướt né đòn');
     } else if (result === 'miss' && technique && combat.fight.index === i && !combat.dash.active &&
@@ -166,26 +168,40 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const me = presence.me();
     const victim = others.actor(event.v);
     const ownHit = me?.id ? event.v === me.id : !victim;
-    const at = ownHit ? hero : victim ?? event;
+    const actor = ownHit ? hero : victim;
+    const at = Number.isFinite(event.x) && Number.isFinite(event.y) ? event : actor;
     const technique = techniques[event.i];
     const contact = technique || event.s === 'sword-lunge' || event.s === 'tk';
-    if (contact && (ownHit || event.a === me?.id)) playCombatCue('sword-hit');
-    const direction = event.d ?? others.actor(event.a)?.direction ?? combat.fight.direction;
-    if (arena() && contact && (ownHit || victim)) {
-      const actor = ownHit ? hero : victim;
-      actor.pvpReaction = {until:performance.now()+145, type:'hit', axis:directions[direction] ?? directions[2]};
+    const heavy = Boolean(event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
+      ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
+    const pulse = (event.s === 'fs' || event.s === 'kv') && !heavy;
+    if ((ownHit || event.a === me?.id) && !pulse) playCombatCue('sword-hit');
+    const attacker = event.a === me?.id ? hero : others.actor(event.a);
+    const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
+    const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
+    if (actor) {
+      const now = performance.now();
+      const existingDown = actor.pvpReaction?.down && actor.pvpReaction.until > now;
+      if (existingDown && !event.down) actor.pvpReaction.flashAt = now;
+      else {
+        const down = event.down || 0;
+        actor.pvpReaction = {
+          type:'hit', axis:directions[direction] ?? directions[2], at:now, flashAt:now,
+          until: now + (down ? down + knockdownRecoveryMs : heavy ? 215 : pulse ? 112 : 165),
+          down, heavy, pulse
+        };
+      }
     }
-    if (Number.isFinite(at.x) && Number.isFinite(at.y)) {
-      effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? 10, false);
-    }
-    if (contact && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
+    if (at) effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? (pulse ? 4 : 10), false);
+    if (!pulse && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
       const {impact} = effects;
-      Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? 2, impact.force * .5)});
+      Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? (heavy ? 3 : 1), impact.force * .5)});
     }
     if (ownHit) {
       combat.dismount();
       combat.stopMeditation(false);
       hero.hp = event.hp;
+      if (event.down) combat.applyKnockdown(event.down / 1000);
       if (event.ko) announced = true;
       const verb = event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`

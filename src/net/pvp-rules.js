@@ -5,6 +5,8 @@ import { traceWalk } from '../engine/walk-collision.js';
 export const safeMaps = new Set(['tong-mon', retreatMapId]);           // vùng an toàn: không PK
 export const respawnPoint = {map:'tong-mon', x:1700, y:1095};   // giữa quảng trường Tông Môn, trước tế đàn
 export const respawnSeconds = 3;
+export const comboKnockdownMs = 400;
+export const knockdownRecoveryMs = 100;
 export const dashDodgeSeconds = .225;                   // đang lướt (bằng thời gian lướt trong combat.js) thì né được đòn PK
 
 // Điểm dừng của cú lướt (cùng quãng đường và đường cong với combat.js), từ trạng thái gửi lên mạng.

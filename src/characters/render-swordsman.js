@@ -15,6 +15,8 @@ import { createMeditationArt } from './swordsman-meditation-art.js';
 import { createHeroineArt, drawMoonSkinGround, drawMoonSkinPetals } from './heroine-art.js';
 import { techniques } from '../skills/sword-combo.js';
 import { phaPhongKiemEffect } from '../skills/pha-phong-kiem.js';
+import { createHitPoseRenderer } from './hit-poses.js';
+import { costumeSwordVisuals, createHeldSwordArt } from './sword-visuals.js';
 
 const diagonalSockets={
   up:[[-24,-36],[23,-40],[20,-40]],
@@ -29,12 +31,14 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 }={}) {
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
+  const drawBlade=createHeldSwordArt(atlases);
+  const drawHitPose=createHitPoseRenderer(ctx,atlases.hitPoses,hero,drawBlade);
   const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases,hero.player) : undefined;
   const costumeActive=()=>heroine && (hero.player.appearance==='female' ||
     (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin && atlases.azureMotion && atlases.azureAttack));
   let swordsman;
   const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
-    (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches));
+    (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches),drawBlade);
   const meditation=createMeditationArt(ctx,atlases.heroMeditation,reducedEffects);
   function drawHeroineMeditation(frame) {
     ctx.save();
@@ -48,6 +52,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function equippedSwordVisual() {
     return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
+  }
+
+  function visibleSwordVisual() {
+    if (!costumeActive()) return equippedSwordVisual();
+    const skinSword=`skin-${hero.player.skin}`;
+    return Object.hasOwn(costumeSwordVisuals,skinSword) ? skinSword : 'skin-female';
   }
 
   function drawCourtShadow() {
@@ -211,12 +221,15 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
+    const reaction = hero.pvpReaction;
+    const remaining = (reaction?.until ?? 0) - now * 1000;
+    const hit = remaining > 0 && reaction.type === 'hit' ? reaction : undefined;
     if (!hero.meditating) meditation.reset();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
-    if (drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
+    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
       ctx.globalAlpha *= opacity();
       drawMount(hero, now, reducedEffects.matches);
       ctx.restore();
@@ -234,15 +247,14 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     ctx.globalAlpha*=opacity();
-    const reaction = hero.pvpReaction;
-    const remaining = (reaction?.until ?? 0) - now * 1000;
-    if (remaining > 0 && reaction.type === 'hit' && !dash.active && !reducedEffects.matches) {
-      const kick = 5 * Math.sin(Math.PI * clamp(remaining / 145, 0, 1)) * remaining / 145;
-      ctx.translate(reaction.axis.x * kick, reaction.axis.y * kick);
-    }
+    const age = hit ? now * 1000 - hit.at : 0;
+    const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
+    const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
     drawCultivationRite(now, false);
-    // Phá Phong Kiếm luôn dùng pose kiếm đâm, kể cả khi hồ sơ còn giữ stance khác.
-    if (dash.active && dash.swordLunge) {
+    ctx.save();
+    // Keep input and ground position live while the posed sprite reacts to contact.
+    if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
+    else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
     } else if (hero.bodyStance) {
       const direction=bodyPose?.direction ?? (dash.active ? dash.direction : hero.direction);
@@ -256,31 +268,22 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       }
     } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
-    if (remaining > 0) drawPvpReaction(reaction, remaining);
+    ctx.restore();
+    if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
     drawCultivationRite(now, true);
     ctx.restore();
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
 
-  function drawPvpReaction({type, axis}, remaining) {
+  function drawPvpDodge(remaining) {
     ctx.save();
-    if (type === 'dodge') {
-      const age = 1 - remaining / 210;
-      ctx.globalAlpha *= .7 * (1 - age);
-      ctx.strokeStyle = '#9bf8ef';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(0, 1, 11 + 15 * age, 4 + 5 * age, 0, .12, Math.PI * 1.62);
-      ctx.stroke();
-    } else if (!reducedEffects.matches) {
-      const age = 1 - remaining / 145;
-      ctx.translate(2 * axis.x, -22 + 3 * axis.y);
-      ctx.rotate(Math.atan2(axis.y, axis.x));
-      ctx.scale(1 + age * .75, 1 + age * .5);
-      ctx.globalAlpha *= (1 - age) ** 2;
-      polygon(ctx, '#fff4be', [[-11,0],[-2,-2],[1,-9],[3,-2],[13,0],[2,2],[0,8],[-2,2]]);
-      pixel(ctx, 0, 0, 2, 2, '#ffffff');
-    }
+    const age = 1 - remaining / 210;
+    ctx.globalAlpha *= .7 * (1 - age);
+    ctx.strokeStyle = '#9bf8ef';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 11 + 15 * age, 4 + 5 * age, 0, .12, Math.PI * 1.62);
+    ctx.stroke();
     ctx.restore();
   }
 

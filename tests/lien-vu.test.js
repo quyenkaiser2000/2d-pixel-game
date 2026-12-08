@@ -38,9 +38,9 @@ test('Walking speed is standard on land and drops in the visibly deeper channels
     const character=createSwordsman(start,canWalk,()=>false,{axes},undefined,undefined,movementSpeedAt);
     assert.equal(waterDepthAt(...start),depth);
     character.move(.05);
-    assert.ok(Math.abs(character.hero.x-start[0]-91*.05*scale)<1e-8);
+    assert.ok(Math.abs(character.hero.x-start[0]-136.5*.05*scale)<1e-8);
   }
   const character=createSwordsman(spawn,canWalk,()=>false,{axes});
   character.move(.05);
-  assert.ok(Math.abs(character.hero.x-spawn[0]-91*.05)<1e-8);
+  assert.ok(Math.abs(character.hero.x-spawn[0]-136.5*.05)<1e-8);
 });

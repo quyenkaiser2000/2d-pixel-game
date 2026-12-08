@@ -66,6 +66,30 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
   return {combat, hero, enemy, axes, heroHUD, advanceFrames, advanceEncounterFrame};
 }
 
+test('Chỉ đệm lướt hoặc nhảy trong 100 ms cuối khi nằm, thực hiện lệnh lúc đứng dậy', t => {
+  let now = 1000;
+  t.mock.method(performance,'now',() => now);
+  for (const action of ['requestDash','requestJump']) {
+    const {combat,hero,axes} = prepareCombat();
+    combat.applyKnockdown(.4);
+    axes.x = 1;
+    combat[action]();
+    now += 310;
+    combat.update(.016);
+    assert.equal(hero.x,100);
+    assert.equal(combat.dash.active,false);
+    assert.equal(hero.jumpProgress,undefined);
+    combat[action]();
+    combat.update(.016);
+    assert.equal(combat.dash.active,false);
+    assert.equal(hero.jumpProgress,undefined);
+    now += 91;
+    combat.update(.016);
+    if (action === 'requestDash') assert.equal(combat.dash.active,true);
+    else assert.ok(hero.jumpProgress > 0);
+  }
+});
+
 test('Nhảy tại chỗ, lướt trên không theo hướng mới và nối đòn khi tiếp đất', () => {
   const {combat, hero, axes, advanceFrames} = prepareCombat();
   assert.equal(combat.requestJump(), true);

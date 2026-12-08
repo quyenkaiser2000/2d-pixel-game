@@ -1,8 +1,8 @@
-import {canvas, clamp, detailLine, polygon} from '../engine/pixels.js';
+import {canvas, clamp} from '../engine/pixels.js';
 import {directions} from './directions.js';
 import {createDashArt} from './swordsman-dash-art.js';
 import {createWalkArt} from './swordsman-walk-art.js';
-import {swordVisuals} from './sword-visuals.js';
+import {createHeldSwordArt, swordVisuals} from './sword-visuals.js';
 
 const spriteScale=3;
 export const swordsmanScale=.82;
@@ -121,7 +121,6 @@ const swordAngle={
   side:[.56,.83],
   up:[.74,.67]
 };
-const woodenBlade=['#523824','#ba8146','#ebc181'];
 const bladeTintCache=new WeakMap();
 
 function swordBladeOverlay(mask,weapon) {
@@ -266,7 +265,7 @@ function posePoint(shape,x,y) {
   return [x+offsetX+lean*localY,offsetY+localY];
 }
 
-export function createSwordsmanPoses(ctx,images,drawSwordAura) {
+export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHeldSwordArt(images)) {
   const heroAtlas=sharpenAtlas(images.hero,48,58,'hero');
   const sideAttack=sharpenAtlas(images.side,80,66,'sword-side');
   const verticalAttack=sharpenAtlas(images.vertical,80,76,'sword-vertical');
@@ -276,17 +275,9 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
   const diagonalWalk={image:images.diagonalWalk,frameWidth:68,frameHeight:66};
   images.swordWood.dataset.atlas='hero-sword:wood';
   const bladeLayer=(weapon,x,y,scale,row)=>({image:swordBladeOverlay(images.swordWood,weapon),x,y,scale,row});
-  const readySwords=Object.fromEntries(Object.entries(swordVisuals).map(([id,visual])=>{
-    const image=images[id];
-    const [gripX,gripY]=visual.grip;
-    const tipX=visual.tip[0]-gripX, tipY=visual.tip[1]-gripY;
-    image.dataset.atlas=`hero-sword:${id}`;
-    return [id,{image,gripX,gripY,angle:Math.atan2(tipY,tipX),scale:visual.bladeLength/Math.hypot(tipX,tipY)}];
-  }));
-
   function drawArmedFrame(atlas,column,row,x,y,layer,weapon,auraTime,shape) {
     drawSpriteFrame(ctx,atlas,column,row,x,y,false,layer,shape);
-    if (auraTime===undefined || !readySwords[weapon]) return;
+    if (auraTime===undefined || !swordVisuals[weapon]) return;
     const width=atlas.frameWidth*layer.scale;
     const height=atlas.frameHeight*layer.scale;
     const segment=bladeSegment(images.swordWood,
@@ -296,29 +287,6 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
     const grip=posePoint(shape,gripX/layer.scale,gripY/layer.scale);
     const tip=posePoint(shape,tipX/layer.scale,tipY/layer.scale);
     drawSwordAura(weapon,x+grip[0],y+grip[1],x+tip[0],y+tip[1],auraTime);
-  }
-
-  function drawBlade(ctx,x,y,dx,dy,weapon) {
-    const sword=readySwords[weapon];
-    if (sword) {
-      ctx.save();
-      ctx.imageSmoothingEnabled=false;
-      ctx.translate(x,y);
-      ctx.rotate(Math.atan2(dy,dx)-sword.angle);
-      ctx.scale(sword.scale,sword.scale);
-      ctx.drawImage(sword.image,-sword.gripX,-sword.gripY);
-      ctx.restore();
-      return;
-    }
-    const [edge,body,highlight]=woodenBlade;
-    const point=(forward,side)=>[x+dx*forward-dy*side,y+dy*forward+dx*side];
-    polygon(ctx,'#263440',[point(-5,-1.7),point(5,-1.7),point(5,1.7),point(-5,1.7)]);
-    detailLine(ctx,...point(-4,0),...point(4,0),'#96755a');
-    polygon(ctx,edge,[point(3,-2.6),point(20,-2.6),point(24,0),point(20,2.4),point(3,2.4)]);
-    polygon(ctx,body,[point(5,-1.5),point(20,-1.5),point(23,0),point(20,1.3),point(5,1.3)]);
-    detailLine(ctx,...point(5,-1),...point(22,-.6),highlight);
-    detailLine(ctx,...point(3,-3),...point(3,3),'#523f37');
-    detailLine(ctx,...point(4,-2.5),...point(4,2.5),'#d8af6d');
   }
 
   function drawReadySword(facing,x,y,weapon) {
@@ -354,7 +322,7 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura) {
           (row*heroAtlas.frameHeight+handY-1)*spriteScale,width*spriteScale,height*spriteScale,
           x-1,y-1,width,height);
       }
-      if (auraTime!==undefined && readySwords[weapon]) {
+      if (auraTime!==undefined && swordVisuals[weapon]) {
         const [dx,dy]=swordAngle[facing];
         const reach=swordVisuals[weapon].bladeLength/Math.hypot(dx,dy);
         drawSwordAura(weapon,x,y,x+dx*reach,y+dy*reach,auraTime);

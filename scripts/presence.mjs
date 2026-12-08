@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
-import {dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
@@ -188,6 +188,7 @@ export function attachPresence(server, identify, persistence) {
           player.trail.length = 0;
           player.groundDash = undefined;
           player.technique = null;
+          player.knockdownUntil = 0;
           stopMeditation(player,now);
           player.spiritHeal = null;
         }
@@ -195,10 +196,12 @@ export function attachPresence(server, identify, persistence) {
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
           if (player.arenaSequence && (!arena || input.q <= player.arenaSequence)) return;
+          const down = previous && player.knockdownUntil > now;
           player.state = clean(input, previous ?? {});
+          if (down) Object.assign(player.state, {x:previous.x, y:previous.y, f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
           if (arena && finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
             player.arenaSequence = input.q;
-            Object.assign(player.state, arenaPosition(lakeCanWalk, previous, {x:input.x, y:input.y}, lakeSpawn));
+            Object.assign(player.state, arenaPosition(lakeCanWalk, previous, down ? previous : {x:input.x, y:input.y}, lakeSpawn));
           }
           player.stateAt = now;
           if (Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
@@ -214,7 +217,10 @@ export function attachPresence(server, identify, persistence) {
           const pose = player.state.f, prior = previous?.f;
           if (pose) {
             if (!prior || prior[0] !== pose[0] || prior[2] > pose[2] + .08) {
-              player.technique = {index:pose[0], resolved:false};
+              const priorSwing = player.technique;
+              const previousSwing = priorSwing?.index === pose[0] - 1 && prior && prior[2] <= techniques[prior[0]]?.end
+                ? priorSwing : undefined;
+              player.technique = {index:pose[0], resolved:false, previousSwing, comboHits:new Set()};
             }
             player.technique.at = now;
           } else player.technique = null;
@@ -222,7 +228,7 @@ export function attachPresence(server, identify, persistence) {
               (previous && (player.state.x !== previous.x || player.state.y !== previous.y)))) {
             if (endMeditation(health,now)) void healthStore.flush(health);
           }
-          sweepSwordLunge(ws, player, now, input.sl === true);
+          sweepSwordLunge(ws, player, now, !down && input.sl === true);
         }
         if (input.t === 'meditate') {
           let wait = 0;
@@ -373,6 +379,7 @@ export function attachPresence(server, identify, persistence) {
     player.technique = null;
     player.trail = [];
     player.stunUntil = 0;
+    player.knockdownUntil = 0;
   }
 
   function sendRespawn(ws, player, now) {
@@ -485,11 +492,12 @@ export function attachPresence(server, identify, persistence) {
   function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena}, now) {
     const {map} = attacker;
     if (!swing || swing.resolved || !state?.f || safeMaps.has(map) ||
-        attacker.health.deadUntil || receivedAt - stateAt > tickMs * 2) return;
+        attacker.health.deadUntil || attacker.knockdownUntil > receivedAt || receivedAt - stateAt > tickMs * 2) return;
     const [index, facing, age] = state.f;
     const technique = techniques[index];
     if (!technique || age < technique.strike || age > technique.strike + .06) return;
     swing.resolved = true;
+    swing.hitAt = at;
     const axis = directions[facing], canWalk = walkableByMap.get(map);
     let contacted = false;
     for (const [peer, target] of inMap(map)) {
@@ -507,7 +515,11 @@ export function attachPresence(server, identify, persistence) {
       if (canWalk && traceWalk(canWalk, state.x, state.y, point.x - state.x, point.y - state.y).blocked) continue;
       contacted = true;
       attacker.lastHits.set(target.id + ':' + index, now);
-      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing},
+      const previous = swing.previousSwing;
+      const chained = previous?.comboHits.has(target.id) && at >= previous.hitAt && at - previous.hitAt <= 750;
+      if (index === 0 || chained) swing.comboHits.add(target.id);
+      const down = index === techniques.length - 1 && chained ? comboKnockdownMs : undefined;
+      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing,down},
         now, arena ? {point, at} : undefined);
     }
     if (!contacted) send(ws, {t:'melee-result', m:map, result:'miss', i:index});
@@ -521,6 +533,15 @@ export function attachPresence(server, identify, persistence) {
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
     if (ko) target.health.deadUntil = now + respawnMs;
+    if (detail.down && !ko && !(target.knockdownUntil > now)) {
+      target.knockdownUntil = now + detail.down;
+      target.stunUntil = Math.max(target.stunUntil, target.knockdownUntil);
+      target.technique = null;
+      target.groundDash = undefined;
+      target.swordLunge = null;
+      target.bladeLock = null;
+      Object.assign(target.state, {f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
+    } else if (detail.down) detail = {...detail, down:undefined};
     for (const [ws] of inMap(attacker.map)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
@@ -865,18 +886,19 @@ export function attachPresence(server, identify, persistence) {
           if (guarded(domain.player, victim, `kv:${domain.player.id}:${domain.c}`, now)) continue;
           const first = !domain.struck.has(victim.id);
           domain.struck.add(victim.id);
-          dealDamage(domain.ws, domain.player, socket, victim, swordDomainEffect.pulseMultiplier, {i:-1, s:'kv', b:pulse}, now);
-          if (!first || victim.health.deadUntil > now) continue;
           const pulseAt = domain.at + swordDomainTiming.pulseAt(pulse)*1000;
-          const dash = meleeTargetAt(victim.trail,pulseAt)?.position.dash;
-          if (dodgesDomainControl(dash,pulseAt)) {
-            send(socket, {t:'status', m:domain.map, dodged:true});
-            continue;
-          }
+          const dash = first && meleeTargetAt(victim.trail,pulseAt)?.position.dash;
+          const dodged = first && dodgesDomainControl(dash,pulseAt);
           const {stunMs, slowMs, fraction} = swordDomainPvpControl;
-          victim.stunUntil = Math.max(victim.stunUntil, now + stunMs);
-          if (endMeditation(victim.health, now)) void healthStore.flush(victim.health);
-          send(socket, {t:'status', m:domain.map, stun:stunMs, slow:slowMs, fraction});
+          const down = first && !dodged && !(victim.knockdownUntil > now) ? stunMs : undefined;
+          dealDamage(domain.ws, domain.player, socket, victim, swordDomainEffect.pulseMultiplier,
+            {i:-1, s:'kv', b:pulse, down, d:directionFromVector(victim.state.x-domain.x,victim.state.y-domain.y)}, now);
+          if (!first || victim.health.deadUntil > now) continue;
+          if (dodged) send(socket, {t:'status', m:domain.map, dodged:true});
+          else {
+            victim.stunUntil = Math.max(victim.stunUntil, now + stunMs);
+            send(socket, {t:'status', m:domain.map, stun:stunMs, slow:slowMs, fraction, down:Boolean(down)});
+          }
         }
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {

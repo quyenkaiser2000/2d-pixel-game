@@ -1,9 +1,12 @@
 import {mountFiles} from './mounts.js';
 import {bodyAtlas} from './body-poses.js';
-import { swordVisuals } from './sword-visuals.js';
+import { costumeSwordVisuals, swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
   ...mountFiles,
+  ...Object.fromEntries(Object.keys(costumeSwordVisuals).map(id =>
+    [id,new URL(`../../assets/characters/costume-swords/${id.slice(5)}.png`,import.meta.url).href])),
+  hitPoses: new URL('../../assets/characters/pvp-hit-poses.webp', import.meta.url).href,
   body:bodyAtlas,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   hero: new URL('../../assets/characters/hero.png', import.meta.url).href,

@@ -1,0 +1,80 @@
+import {canvas, clamp} from '../engine/pixels.js';
+
+// Complete illustrated frames in pvp-hit-poses.webp, in the order used by pack-hit-sprites.py.
+const frameWidth=96, frameHeight=64, anchorX=42, anchorY=55;
+const density=2;
+const costumeRows={'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
+
+// Six right-hand sockets per costume: recoil, stumble, prone, sit, kneel, rise.
+// In the left-facing master art the anatomical right arm is on the far side.
+// The mirrored drawing uses the other arm on screen so the sword stays right-handed.
+const farHand=[
+  [[-8,-26],[-2,-26],[9,-10],[-9,-19],[-10,-17],[-12,-12]],
+  [[-4,-26],[1,-23],[10,-10],[-9,-16],[-9,-16],[-11,-14]],
+  [[-7,-27],[2,-23],[9,-10],[-8,-18],[-10,-17],[-11,-13]],
+  [[-7,-25],[-4,-25],[11,-10],[-8,-16],[-8,-15],[-14,-13]],
+  [[-5,-28],[-2,-28],[11,-11],[-9,-16],[-9,-17],[-10,-15]]
+];
+const nearHand=[
+  [[14,-23],[22,-7.5],[9,-2],[14,-2],[-1.5,-2],[13,-16]],
+  [[14,-18],[20,-5],[9,-2],[13,-1.5],[3,-1],[1.5,-11.5]],
+  [[10.5,-18],[20,-5],[12.5,-2.5],[12.5,-2.5],[.5,-1],[1,-12]],
+  [[10,-17],[20,-5],[11,-3],[12,-3],[3.5,-2],[3,-10]],
+  [[11,-19],[20,-5],[10,-3],[14,-2],[3,-2],[9,-10]]
+];
+const farAngles=[2.65,2.72,4.12,2.70,2.61,2.51];
+const nearAngles=[.52,.19,2.92,-.12,2.91,.42];
+
+function reactionFrame(hit, age, remaining) {
+  if (!hit.down) return age < (hit.pulse ? 58 : 90) ? 0 : 5;
+  if (age < 34) return 0;
+  if (age < 80) return 1;
+  if (remaining >= 150) return 2;
+  if (remaining > 106) return 3;
+  return remaining > 54 ? 4 : 5;
+}
+
+export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
+  let tint;
+  return function drawHitPose(hit, age, remaining, flashAge, reduced, weapon) {
+    const {appearance,skin}=hero.player;
+    const costume=costumeRows[skin] ?? (appearance === 'female' ? 1 : 0);
+    const style=hero.bodyStance ? 5 : costume;
+    const column=reactionFrame(hit,age,remaining);
+    const sx=column*frameWidth*density, sy=style*frameHeight*density;
+    const width=frameWidth*density, height=frameHeight*density;
+
+    const distance=hit.down ? (remaining<150 ? 18*remaining/150 : 8+10*Math.min(1,age/65))
+      : (hit.heavy ? 19 : hit.pulse ? 8 : 13)*Math.min(1,.55+age/52)*clamp(remaining/100,0,1);
+    const move=distance*(reduced ? .6 : 1);
+    ctx.save();
+    ctx.translate(Math.round(hit.axis.x*move),Math.round(hit.axis.y*move));
+    const flip=(hit.axis.x || hit.axis.y)<0;
+    if (flip) ctx.scale(-1,1);
+    ctx.imageSmoothingEnabled=false;
+    if (!hero.bodyStance && !hero.talismanStance) {
+      const [x,y]=(flip ? nearHand : farHand)[costume][column];
+      const angle=(flip ? nearAngles : farAngles)[column];
+      // Draw beneath the whole sprite so the painted hand covers the hilt.
+      drawBlade(ctx,x,y,Math.cos(angle),Math.sin(angle),weapon);
+    }
+    ctx.drawImage(atlas,sx,sy,width,height,-anchorX,-anchorY,frameWidth,frameHeight);
+
+    const flashDuration=hit.heavy ? 105 : hit.pulse ? 72 : 83;
+    if (flashAge<flashDuration) {
+      tint ??= canvas(width,height).getContext('2d');
+      tint.clearRect(0,0,width,height);
+      tint.drawImage(atlas,sx,sy,width,height,0,0,width,height);
+      tint.globalCompositeOperation='source-in';
+      tint.fillStyle=flashAge<36 ? '#fff9e5' : '#ffd099';
+      tint.fillRect(0,0,width,height);
+      tint.globalCompositeOperation='source-over';
+
+      const peak=reduced ? .34 : hit.pulse ? .65 : .98;
+      const strength=flashAge<36 ? 1 : .72*(1-(flashAge-36)/(flashDuration-36));
+      ctx.globalAlpha*=peak*strength;
+      ctx.drawImage(tint.canvas,-anchorX,-anchorY,frameWidth,frameHeight);
+    }
+    ctx.restore();
+  };
+}

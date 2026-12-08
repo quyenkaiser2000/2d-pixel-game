@@ -1,7 +1,7 @@
 export const conMount = Object.freeze({
   id: 'con-bac-minh',
   name: 'Côn Bắc Minh',
-  speedMultiplier: 1.25,
+  speedMultiplier: 1.5,
   portrait: new URL('../../assets/mounts/con-portrait.webp', import.meta.url).href
 });
 

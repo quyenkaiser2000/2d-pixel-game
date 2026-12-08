@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {conMount} from '../src/characters/mounts.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
 import {sites} from '../src/maps/tong-mon/layout.js';
@@ -53,12 +54,15 @@ test('Manual movement and auto-run use the same terrain speed', async()=>{
     return hero.x-x;
   };
   const walking=step();
-  assert.ok(Math.abs(walking-91*.8*.1)<1e-8);
+  assert.ok(Math.abs(walking-136.5*.8*.1)<1e-8);
   dx=0;
   assert.ok(await autoRun.goTo(hero,150,124));
   assert.ok(Math.abs(step()-walking)<1e-8);
   for(let i=0;i<120 && hero.destination;i++) character.move(1/60);
   assert.deepEqual([hero.x,hero.y],[150,124]);
+  hero.mounted=conMount.id;
+  dx=-1;
+  assert.ok(Math.abs(step()+walking*1.5)<1e-8);
 });
 
 test('A separated area with no opening does not create a route',async()=>{

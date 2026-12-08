@@ -205,6 +205,7 @@ test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không 
   const enteringHit = await front.next(message => message.t === 'hit');
   assert.equal(enteringHit.v, hit.v);
   assert.ok(enteringHit.hp < hit.hp);
+  assert.equal(enteringHit.down,undefined);
 
   move(front, 35, 900, {da:[-1,0]});
   await attacker.next(message => message.t === 'w' && message.p.some(player => player.x === 35 && player.da));
@@ -213,6 +214,27 @@ test('Kiếm Khí xét vùng chém trên server, giữ đúng nhịp và không 
   const wallHit = await front.next(message => message.t === 'hit');
   assert.equal(wallHit.v, hit.v);
   assert.equal(wallHit.d,-1);
+
+  // The next two swings connect with the same player as the first one.
+  for (const i of [1,2]) {
+    await delay(i === 1 ? 200 : 360);
+    move(front,35,900,{da:0});
+    await attacker.next(message => message.t === 'w' && message.p.some(player => player.id === hit.v && !player.da));
+    move(attacker,100,900,{f:[i,-1,techniques[i].strike]});
+    melee();
+    const result = await front.next(message => message.t === 'hit' && message.i === i);
+    assert.equal(result.down,i === 2 ? 400 : undefined);
+  }
+  attacker.inbox.length = 0;
+  move(front,45,900,{da:[1,0],j:[4,.1]});
+  const down = await attacker.next(message => message.t === 'w' && message.p.some(player => player.id === hit.v && player.sn));
+  const downPlayer = down.p.find(player => player.id === hit.v);
+  assert.equal(downPlayer.x,35);
+  assert.equal(downPlayer.da,0);
+  assert.equal(downPlayer.j,undefined);
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.id === hit.v && !player.sn));
+  move(front,45,900,{da:[1,0]});
+  await attacker.next(message => message.t === 'w' && message.p.some(player => player.id === hit.v && player.x === 45 && player.da));
 });
 
 test('Thông báo phẩm Thượng đến mọi map sau khi server lưu và không lặp lại khi gửi lại', async t => {

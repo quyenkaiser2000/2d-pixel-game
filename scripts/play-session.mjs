@@ -3,7 +3,7 @@ import {advanceFromPractice, allCultivationRootsFull, practiceAdvancePlan, pract
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
-import {brewPill, gatherAlchemyHerb, pillCount} from '../src/characters/alchemy.js';
+import {brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
 import {getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {spiritRootSkills} from '../src/skills/spirit-root-skills.js';
 import {herbs, spiritStone} from '../src/maps/tong-mon/layout.js';
@@ -63,9 +63,15 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     reason = applied ? 'Luyện đan thành công.' : 'Chưa thể luyện đan. Hãy kiểm tra nguyên liệu và trạng thái giao tranh.';
   }
   if (action==='gather') {
-    applied = canAct && canStartAlchemyTraining(player) && location.map === 'tong-mon' &&
-      herbs.some(({x,y}) => Math.hypot(location.x-x,location.y-y) <= 35) && gatherAlchemyHerb(player,now);
-    reason = applied ? 'Đã hái 1 Linh thảo.' : 'Hãy đến bên luống linh thảo hoặc chờ cây mọc lại.';
+    const ready = canStartAlchemyTraining(player);
+    const nearHerb = location?.map === 'tong-mon' && herbs.some(({x,y}) => Math.hypot(location.x-x,location.y-y) <= 38);
+    const wait = Math.ceil((initiation.alchemy?.lastHarvest + herbHarvestCooldown - now) / 1000);
+    applied = canAct && ready && nearHerb && gatherAlchemyHerb(player,now);
+    reason = applied ? 'Đã hái 1 Linh thảo.'
+      : !ready ? 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.'
+      : !nearHerb ? 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.'
+      : !canAct ? 'Hãy đợi hết trạng thái giao tranh.'
+      : wait > 0 ? `Linh thảo đang mọc lại, chờ ${wait} giây.` : 'Chưa thể hái Linh thảo.';
   }
   if (action==='awaken-root') {
     applied = canAct && !player.spiritRoots.awakened && !!getSpiritRoot(details.element) &&

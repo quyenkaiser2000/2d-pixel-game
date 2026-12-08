@@ -160,3 +160,28 @@ test('Linh căn mở thêm bắt đầu ở tầng 1, tu đuổi riêng và ch�
   assert.equal(advance.view.alchemy.pills['trung-ky'],0);
   assert.equal(play('advance').view.changed,false);
 });
+
+test('Hái Linh thảo báo rõ lý do: chưa tới luống, đang chờ mọc lại, hay chưa đủ điều kiện', () => {
+  const progress=fixture();
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['chuong-1'].flags.push('lesson-wear-forged','lesson-armor-defense');
+  const {x,y}=herbs[0];
+  let saved={progress:{...progress,location:{map:'tong-mon',x:x+300,y}}};
+  const request={hash:'login',tab:'first',now:120_000};
+  let state=applyPlayAction(undefined,saved,{...request,action:'claim'}).state;
+  const play=(now=request.now)=>{
+    const result=applyPlayAction(state,saved,{...request,now,action:'gather'});
+    state=result.state;
+    if(result.progress) saved={progress:result.progress};
+    return result.view;
+  };
+  assert.match(play().reason,/Hãy đứng cạnh luống linh thảo/);
+  saved.progress.location={map:'tong-mon',x,y};
+  const first=play();
+  assert.equal(first.changed,true);
+  assert.equal(first.reason,'Đã hái 1 Linh thảo.');
+  const early=play(request.now+20_000);
+  assert.equal(early.changed,false);
+  assert.match(early.reason,/chờ 40 giây/);
+  assert.equal(play(request.now+60_001).changed,true);
+});

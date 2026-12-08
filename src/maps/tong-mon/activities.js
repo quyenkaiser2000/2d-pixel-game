@@ -3,7 +3,7 @@ import { bagFreeSlots } from '../../characters/equipment.js';
 import {directionFromVector} from '../../characters/directions.js';
 import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
-import {acceptChapterWork, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
+import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
@@ -243,7 +243,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
     speechTime=Math.max(0,speechTime-dt);
     const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance];
-    if(chapter?.step==='lesson-gather-herb') candidates.push(...herbs);
+    if(gathersAlchemyHerb()) candidates.push(...herbs);
     else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(state.warden && (!state.sealed || currentChapter()?.step==='sect-stability')) candidates.push(seal);
     nearby=undefined;
@@ -266,11 +266,19 @@ export function createJourney(state,hero,hud,training,runes) {
       }
       const action=chapterInteraction(story,nearby.id);
       const supply=lessonSupplies[currentChapter()?.step];
-      const label=chapter?.step==='lesson-gather-herb' && nearby.kind!==undefined ? 'Hái Linh thảo' : supply?.guide===nearby.id ? supply.label : nearby.id==='instructor' && teaching() ? 'Học Pháp quyết vận công' :
+      const label=nearby.kind!==undefined && gathersAlchemyHerb(nearby) ? 'Hái Linh thảo' : supply?.guide===nearby.id ? supply.label : nearby.id==='instructor' && teaching() ? 'Học Pháp quyết vận công' :
         action?.label ?? (nearby.id==='librarian' ? 'Nói chuyện với Thủ các' :
           nearby.label ?? (nearby.kind===undefined?nearby.name:'Hái '+nearby.name));
       if(interactLabel.textContent!==label) interactLabel.textContent=label;
     }
+  }
+
+  // Linh thảo luyện đan hái được bất cứ lúc nào sau bài rèn nhập môn (mỗi lần cách nhau theo thời gian mọc lại).
+  // Riêng luống nào còn nằm trong nhiệm vụ thu thập của Trưởng lão thì vẫn thu theo nhiệm vụ đó.
+  function gathersAlchemyHerb(herb) {
+    if(currentChapter()?.step==='lesson-gather-herb') return true;
+    if(!hero.player || !canStartAlchemyTraining(hero.player)) return false;
+    return !(herb && state.elder && !state.herbs.has(herb.id));
   }
 
   function startSwordDrill() {
@@ -430,7 +438,7 @@ export function createJourney(state,hero,hud,training,runes) {
     else if(guideIdentity[id]) {
       interactGuide(nearby,chapterInteraction(story,id));
     } else if(kind!==undefined) {
-      if(currentChapter()?.step==='lesson-gather-herb') {
+      if(gathersAlchemyHerb(nearby)) {
         void hud.gatherAlchemyHerb?.().then(message => {
           if(message) say(message);
           update(0);

@@ -144,18 +144,15 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
 
   function melee(player,from,axis,technique,now) {
     if (!inKunWaters(from.x,from.y)) return false;
-    const x=clamp(from.x,kunBoss.home.x-kunBoss.bodyHalfLength,kunBoss.home.x+kunBoss.bodyHalfLength);
-    const y=kunBoss.home.y;
-    const distance=Math.hypot(from.x-x,from.y-y);
-    const radius=kunBoss.hitRadius*.9;
+    const {focus,hitRadius}=kunBoss;
+    const distance=Math.hypot(from.x-focus.x,from.y-focus.y);
     let contact;
-    if (distance<=radius) {
-      const dx=kunBoss.home.x-from.x, dy=kunBoss.home.y-from.y;
+    if (distance<=hitRadius) {
+      const dx=focus.x-from.x, dy=focus.y-from.y;
       const length=Math.hypot(dx,dy);
-      contact=length?{x:from.x+dx/length*16,y:from.y+dy/length*16}:
-        {x:from.x+axis.x*16,y:from.y+axis.y*16};
-    } else contact={x:x+(from.x-x)*radius/distance,y:y+(from.y-y)*radius/distance};
-    return inStrikeArea(from,axis,technique,contact.x,contact.y,70) && hit(player,technique.damageMultiplier,now);
+      contact=length?{x:from.x+dx/length*16,y:from.y+dy/length*16}:{x:from.x+axis.x*16,y:from.y+axis.y*16};
+    } else contact={x:focus.x+(from.x-focus.x)*hitRadius/distance,y:focus.y+(from.y-focus.y)*hitRadius/distance};
+    return inStrikeArea(from,axis,technique,contact.x,contact.y,40) && hit(player,technique.damageMultiplier,now);
   }
 
   return {tick,hit,melee,target,restore,renew:reset,life:()=>lifeId,deadline:()=>deadline,snapshot:now=>({...state,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),

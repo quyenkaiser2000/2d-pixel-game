@@ -46,16 +46,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (!isBossLock(lockedId)) return;
     const boss=presence.worldBoss(), rules=bossRules();
     if (!boss?.hp) return;
-    const [x,y]=project(boss.x,boss.y), rx=Math.max(rules.bodyHalfLength ?? 0,rules.hitRadius ?? 40)*1.05, pulse=1+.04*Math.sin(now*6);
+    const focus=rules.focus ?? boss, [x,y]=project(focus.x,focus.y), rx=rules.hitRadius ?? 40, pulse=1+.04*Math.sin(now*6);
     ctx.save();
     ctx.translate(Math.round(x),Math.round(y));
     ctx.scale(pulse,pulse);
     ctx.lineWidth=3;
     ctx.strokeStyle='#ff3a2fcc';
-    ctx.beginPath(); ctx.ellipse(0,0,rx,rx*.3,0,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0,0,rx,rx*.5,0,0,Math.PI*2); ctx.stroke();
     ctx.lineWidth=2;
     ctx.strokeStyle='#ff9a4f88';
-    ctx.beginPath(); ctx.ellipse(0,0,rx*1.12,rx*.34,0,0,Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0,0,rx*1.06,rx*.53,0,0,Math.PI*2); ctx.stroke();
     ctx.restore();
   }
 

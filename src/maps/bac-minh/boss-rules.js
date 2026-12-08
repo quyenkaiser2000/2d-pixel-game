@@ -9,7 +9,7 @@ export const kunBoss = {
   flank:{x:home.x-180,y:home.y+81},
   focus:{x:home.x-145,y:home.y},
   maxHp:32_000,
-  hitRadius:192,
+  hitRadius:360,
   bodyHalfLength:220,
   lockRange:1180,
   tail:{name:'Vẫy Đuôi Triều',windup:1260,duration:650,recovery:1400,range:610,halfAngle:.93,damage:1.30},

@@ -215,9 +215,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }
   });
 
-  const offSpiritHeal = presence.onSpiritHeal(phase => {
-    combat?.emitSpiritEffect?.({phase, type:'heal', hero, x:hero.x, y:hero.y});
-  });
   const offMeditation=presence.onMeditation((active,sequence,wait) => combat?.acknowledgeMeditation(active,sequence,wait));
 
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
@@ -386,13 +383,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     hasPvpOpponent:range => Boolean(!safe() && others?.near(hero.x,hero.y,range).length),
     remoteGuards, remoteStunned,
     meditate:presence.sendMeditation,
-    spiritHeal:() => Boolean(hero.player.spiritRoots?.rootIds.includes('moc') && presence.sendSpiritHeal()),
     unlockPlayer:() => { lockedId = null; showLock(); },
     lockingPlayer:() => Boolean(lockedHero()),
     knockedOut:() => Boolean(presence.me()?.ko),
     online:() => Boolean(presence.me()),
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
-    dispose() { offHit(); offMeleeResult(); offSpiritHeal(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
+    dispose() { offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
       offMoonSword(); offHeavenSword(); offGuardianSword(); }};
 }

@@ -209,6 +209,8 @@
 }
 
 .spirit-root-option .spirit-root-glyph { width: min(100%, 48px) }
+.spirit-root-option small { color: var(--roots-muted); font-size: clamp(.61rem, 1.8vw, .72rem) }
+.spirit-root-option[data-root-rank="primary"] small { color: #f4d49a }
 
 .spirit-root-option[data-owned="false"] .spirit-root-glyph { opacity: .8 }
 
@@ -287,55 +289,46 @@
   color: #d3eccc;
 }
 
-.spirit-root-abilities {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 6px;
+.spirit-root-info[data-root-rank="primary"] [data-spirit-root-ownership] {
+  border-color: #bda56d;
+  background: #413928;
+  color: #f4d49a;
 }
 
-.spirit-root-abilities > div {
+.spirit-root-talent-card {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  padding: 9px;
-  border: 1px solid #85948266;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--element) 60%, #334350);
   background: #192938e8;
 }
 
-.spirit-root-abilities h5 { color: #f7e7c3; font-size: 1.03rem }
-.spirit-root-abilities p { color: #d8e2e2; font-size: .81rem; line-height: 1.4 }
-.spirit-root-abilities .spirit-root-label { color: var(--element); font-weight: 700 }
-.spirit-root-abilities .spirit-root-skill-card { border-color: color-mix(in srgb, var(--element) 60%, #334350) }
-.spirit-root-skill-heading { display: flex; align-items: center; gap: 9px }
-.spirit-root-skill-heading h5 { line-height: 1.18 }
-
-.spirit-root-skill-art {
-  flex: none;
-  width: clamp(44px, 8vw, 58px);
-  aspect-ratio: 1;
-  border: 1px solid color-mix(in srgb, var(--element) 76%, #334350);
-  background: #101f2a var(--skill-image, none) center / cover no-repeat;
-  image-rendering: pixelated;
+.spirit-root-talent-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 9px }
+.spirit-root-talent-heading h5 { color: #f7e7c3; font-size: 1.03rem; line-height: 1.18 }
+.spirit-root-talent-card p { color: #d8e2e2; font-size: .81rem; line-height: 1.4 }
+.spirit-root-talent-card .spirit-root-label { color: var(--element); font-weight: 700 }
+[data-spirit-root-weight] { color: var(--roots-muted); font-size: .75rem }
+.spirit-root-talent-card [data-spirit-root-talent-effect] {
+  border-inline-start: 2px solid var(--element);
+  padding: 4px 7px;
+  background: #112233a6; color: #f7e7c3; font-weight: 700;
 }
-.spirit-root-skill-costs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  margin: 3px 0 0;
-}
-
-.spirit-root-skill-costs > div {
-  padding: 4px 5px;
-  border: 1px solid #79969457;
-  background: #112233a6;
-}
-
-.spirit-root-skill-costs dt { color: var(--roots-muted); font-size: .72rem }
-.spirit-root-skill-costs dd { margin: 1px 0 0; color: #f7e7c3; font-size: .84rem; font-weight: 700 }
-.spirit-root-abilities .spirit-root-skill-state { color: var(--roots-muted); font-size: .75rem }
-.spirit-root-info[data-owned="true"] .spirit-root-skill-state { color: #c9eccd }
 .spirit-root-preview { color: var(--roots-muted); font-size: .77rem; line-height: 1.42 }
+.spirit-root-actions:has(> button:not([hidden])) { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 }
+.spirit-root-actions:not(:has(> button:not([hidden]))) { display: none }
+.spirit-root-actions button {
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid #b49b6d;
+  background: linear-gradient(#3a4350, #202e39);
+  color: #ffe6b8;
+  font: inherit;
+  font-size: .79rem;
+}
+.spirit-root-actions button:disabled { opacity: .6 }
+.spirit-root-actions button:not(:disabled):is(:hover, :focus-visible) { border-color: var(--element); color: #fff4d9 }
 
 @media (max-width: 760px) {
   .spirit-roots-panel {
@@ -355,7 +348,6 @@
     padding: 8px;
   }
   .spirit-roots-library { gap: 8px; padding: 12px }
-  .spirit-root-abilities { grid-template-columns: 1fr }
   .spirit-root-option { min-height: 58px }
   .spirit-root-option .spirit-root-glyph { width: min(100%, 34px) }
 }

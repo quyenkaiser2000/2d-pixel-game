@@ -24,7 +24,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     arenaCombat:pvp.arena, arenaNow:pvp.arenaNow,
     remoteGuards:() => pvp.remoteGuards(), remoteStunned:() => pvp.remoteStunned(),
-    healOnline:() => pvp.online() ? pvp.spiritHeal() : undefined,
+    onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
     announceGuardianSword:pvp.announceGuardianSword,
@@ -85,6 +85,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
     meditationReady:combat.meditationReady,
+    combatRecovery:combat.combatRecovery,
     toggleMount:combat.toggleMount,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
@@ -110,11 +111,6 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
     attack(){ cancelRun(); return combat.attack(); },
-    castSpiritSkill(skill){
-      if (pvp.knockedOut() || !combat.castSpiritSkill(skill)) return false;
-      cancelRun();
-      return true;
-    },
     castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
     castSwordDomain(){
       if (pvp.knockedOut() || !combat.castSwordDomain()) return false;

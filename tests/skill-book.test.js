@@ -20,7 +20,7 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(basicSkill.action, 'basic-attack');
   assert.equal(basicSkill.qiCost, 0);
   assert.equal(basicSkill.cooldown, 0);
-  const [basic, flyingSword, swordDomain, swordGuard, heavenBlade, moonSword, heavenSword, guardianSword, swordLunge, ...rootEntries] = book.entries(cultivationTiers[0]);
+  const [basic, flyingSword, swordDomain, swordGuard, heavenBlade, moonSword, heavenSword, guardianSword, swordLunge] = book.entries(cultivationTiers[0]);
   assert.equal(moonSword.skill.id, 'luong-nghi-hoi-kiem');
   assert.equal(moonSword.canLearn, true);
   assert.equal(heavenSword.skill.id, 'thien-kiem-liet-dia');
@@ -43,41 +43,27 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(heavenBlade.skill.id, 'thien-kiem-tram');
   assert.equal(heavenBlade.skill.action, 'heaven-blade');
   assert.deepEqual([heavenBlade.skill.qiCost, heavenBlade.skill.cooldown, heavenBlade.canLearn], [25, 14, true]);
-  assert.equal(rootEntries.length, 5);
-  assert.deepEqual(rootEntries.map(({skill}) => skill.requiredSpiritRoot), ['kim', 'moc', 'thuy', 'hoa', 'tho']);
-  for (const {skill, learned, slot, canLearn} of rootEntries) {
-    assert.equal(skill.kind, 'active');
-    assert.equal(skill.action, 'spirit-root');
-    assert.equal(learned, false);
-    assert.equal(slot, null);
-    assert.equal(canLearn, false);
-  }
+  assert.equal(book.entries(cultivationTiers[0]).length, 9);
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {
     learned:['kiem-khi'], slots:['kiem-khi', null, null, null, null, null, null, null]
   });
-  assert.deepEqual(getSkillCatalog('future-class'), rootEntries.map(({skill}) => skill));
+  assert.deepEqual(getSkillCatalog('future-class'), []);
 });
 
-test('Thức tỉnh nhiều linh căn mở đúng kỹ năng và cho gán vào các ô linh hoạt', () => {
-  let owned = [];
-  const book = createSkillBook(swordCatalog, undefined, () => owned);
-  const kim = 'kim-phong-tram';
-  const tho = 'thach-giap-quyet';
-  const thuy = 'han-thuy-an';
-  const tier = cultivationTiers[0];
-  assert.equal(book.learn(kim, foundationTier), false);
-  assert.equal(book.assign(2, kim), false);
-
-  owned = ['kim', 'tho'];
-  assert.deepEqual(book.entries(tier).filter(({learned}) => learned).map(({skill}) => skill.id), ['kiem-khi', kim, tho]);
-  assert.equal(book.learn(kim, foundationTier), false);
-  assert.equal(book.assign(1, kim), false);
-  assert.equal(book.assign(2, thuy), false);
-  assert.equal(book.assign(2, kim), true);
-  assert.equal(book.assign(3, tho), true);
-  assert.equal(book.skillAt(2).id, kim);
-  assert.equal(book.skillAt(3).id, tho);
+test('Bản lưu cũ bỏ cả năm chiêu linh căn và giữ nguyên ô võ kỹ môn phái', () => {
+  const removed = ['kim-phong-tram','thanh-moc-hoi-nguyen','han-thuy-an','liet-hoa-chuong','thach-giap-quyet'];
+  const schoolSkill = 'ngu-kiem-phi-hong';
+  const book = createSkillBook(swordCatalog, {
+    learned:[schoolSkill, ...removed], slots:[null, ...removed, schoolSkill]
+  });
+  assert.deepEqual(book.snapshot(), {
+    learned:['kiem-khi', schoolSkill], slots:['kiem-khi', null, null, null, null, null, schoolSkill, null]
+  });
+  for (const id of removed) {
+    assert.equal(book.learn(id, foundationTier), false);
+    assert.equal(book.assign(2, id), false);
+  }
 });
 
 test('Học kỹ năng kiểm tra cả mốc cảnh giới và kỹ năng tiên quyết', () => {

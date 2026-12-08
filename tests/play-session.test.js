@@ -1,4 +1,4 @@
-import {herbs} from '../src/maps/tong-mon/layout.js';
+import {herbs, spiritStone} from '../src/maps/tong-mon/layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {applyPlayAction} from '../scripts/play-session.mjs';
@@ -10,8 +10,8 @@ function fixture() {
     journeys:{'tong-mon':{sealed:true},'chuong-1':{flags:initiationLessons.map(({event})=>event)},'tu-luyen':{learned:true,element:'kim'}},
     location:{map:'tong-mon',x:1760,y:1039}};
 }
-function settle(location = {map:'tieu-vu',x:640,y:450}, profile = fixture()) {
-  let state,saved={progress:{...profile,location}};
+function settle(location = {map:'tieu-vu',x:640,y:450}, profile = fixture(), initialState) {
+  let state=initialState,saved={progress:{...profile,location}};
 
   return (action,now,tab='first',hash='login',details) => {
     const response=applyPlayAction(state,saved,{action,now,tab,hash,details});
@@ -60,6 +60,25 @@ test('Nạp nhiều viên áp dụng ×1,5 cho đủ 60 giây mỗi viên, chỉ
   assert.equal(play('sync',30000).view.stoneTime,110);
 });
 
+test('Chọn chủ căn tại Đá Thử Linh không đổi căn dẫn khí hoặc Tu Vi', () => {
+  const progress = fixture();
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['tu-luyen'].rootProgress = {kim:.2, moc:.41};
+  const {x,y} = spiritStone;
+  const nearStone = settle({map:'tong-mon', x,y}, progress);
+  const away = settle({map:'tong-mon', x:x+100,y}, progress);
+  for (const play of [nearStone, away]) play('claim',1000);
+
+  const action = 'select-primary-root';
+  assert.equal(away(action,1001,'first','login',{element:'moc'}).view.changed, false);
+  assert.equal(nearStone(action,1001,'first','login',{element:'thuy'}).view.changed, false);
+  const selected = nearStone(action,1002,'first','login',{element:'moc'});
+  assert.deepEqual(selected.progress.spiritRoots, {awakened:true,rootIds:['kim','moc'],primaryId:'moc'});
+  assert.equal(selected.view.primaryId, 'moc');
+  assert.equal(selected.view.element, 'kim');
+  assert.deepEqual(selected.view.roots, {kim:.2,moc:.41});
+});
+
 test('Máy chủ luyện đan và chỉ tiến tầng khi mọi căn đầy, tiêu đan đúng một lần', () => {
   const progress=fixture();
   progress.tier='luyen-khi-1';
@@ -93,6 +112,74 @@ test('Vận công ngoài Linh Trì cộng 0,001% mỗi giây và chốt theo nh�
   play('pulse',4000);
   assert.ok(Math.abs(play('disconnect',20000).progress.cultivation.progress-.00003)<1e-12);
   assert.ok(Math.abs(play('sync',30000).view.progress-.00003)<1e-12);
+});
+
+test('Máy chủ tăng tốc theo số căn thật và giữ nguyên Tu Vi cũ của căn chưa luyện', () => {
+  const progress = fixture();
+  progress.tier = 'luyen-khi-1';
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['tu-luyen'].rootProgress = {kim:.2, moc:.4154321};
+  const play = settle(undefined, progress);
+  const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} ≈ ${expected}`);
+  const claim = play('claim', 1000);
+  assert.equal(claim.view.rootCount, 2);
+  assert.deepEqual(claim.view.roots, {kim:.2, moc:.4154321});
+
+  const started = play('start', 1000, 'first', 'login', {rootCount:5, progress:.95});
+  assert.equal(started.view.rootCount, 2);
+  assert.equal(started.view.progress, .2);
+  closeTo(play('sync', 3000).view.progress, .2 + 2 / 550);
+  const boost = play('boost', 4000, 'first', 'login', {count:1});
+  assert.equal(boost.view.stoneTime, 60);
+  closeTo(boost.view.progress, .2 + 3 / 550);
+  const stopped = play('stop', 14000);
+  closeTo(stopped.view.progress, .2 + 18 / 550);
+  assert.equal(stopped.view.stoneTime, 50);
+
+  const switched = play('select-root', 15000, 'first', 'login', {element:'moc'});
+  assert.equal(switched.view.progress, .4154321);
+  assert.deepEqual(switched.progress.cultivation.initiation.rootProgress, stopped.view.roots);
+  assert.equal(switched.progress.spiritRoots.primaryId, 'kim');
+  play('start', 16000);
+  const moc = play('stop', 26000);
+  closeTo(moc.view.progress, .4154321 + 15 / 550);
+  assert.equal(moc.view.roots.kim, stopped.view.roots.kim);
+
+  const field = settle({map:'tong-mon', x:1700, y:2020}, progress);
+  field('claim', 1000);
+  assert.equal(field('start', 1000).view.inPool, false);
+  closeTo(field('stop', 11000).view.progress, .2 + 10 / 55000);
+});
+
+test('Phàm Nhân đa căn dùng tốc độ vận công nhập môn hiện hành', () => {
+  const progress = fixture();
+  progress.spiritRoots.rootIds.push('moc', 'thuy');
+  const play = settle(undefined, progress);
+  play('claim', 1000);
+  assert.equal(play('start', 1000).view.rootCount, 1);
+  const stopped = play('stop', 11000);
+  assert.deepEqual(stopped.view.roots, {kim:.01, moc:0, thuy:0});
+});
+
+test('Phiên vận công cũ chốt thời gian đã qua theo tốc độ cũ rồi tiếp tục ở tốc độ đa căn', () => {
+  const progress = fixture();
+  progress.tier = 'luyen-khi-1';
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['tu-luyen'].rootProgress = {kim:.2, moc:.41};
+  const play = settle(undefined, progress, {
+    hash:'login', tab:'first', started:1000, seen:1000, element:'kim', inPool:true
+  });
+
+  const checkpoint = play('sync', 7000);
+  assert.equal(checkpoint.view.active, true);
+  assert.equal(checkpoint.view.rootCount, 2);
+  assert.equal(checkpoint.state.rateRootCount, 2);
+  const stored = checkpoint.progress.cultivation.initiation.rootProgress;
+  assert.ok(Math.abs(stored.kim - .206) < 1e-12);
+  assert.equal(stored.moc, .41);
+  const stopped = play('stop', 12000);
+  assert.ok(Math.abs(stopped.view.progress - (.206 + 5 / 550)) < 1e-12);
+  assert.equal(stopped.view.roots.moc, .41);
 });
 
 test('Phàm Nhân phải tự hái và luyện Nhập Môn Đan rồi dùng trong Linh Trì dù Tu Vi ở 0%', () => {

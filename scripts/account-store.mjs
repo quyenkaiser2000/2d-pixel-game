@@ -1,4 +1,5 @@
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
+import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
@@ -114,9 +115,11 @@ const schema = `
 `;
 
 const legacyMigration = 'import_accounts_json';
+export const primaryRootRow = 'linh-can';
 
-export function questRows(journeys, initiation) {
+export function questRows(journeys, initiation, spiritRoots) {
   const rows = [];
+  if (spiritRoots?.primaryId) rows.push([primaryRootRow, spiritRoots.primaryId]);
   if (initiation?.learned) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
     if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
@@ -193,8 +196,9 @@ export function readQuests(rows) {
   return journeys;
 }
 
-export function readSpiritRoots(rows) {
-  return {awakened:rows.length > 0, rootIds:rows.map(({root_id}) => root_id)};
+export function readSpiritRoots(rows, quests = []) {
+  const primaryId = quests.find(({map}) => map === primaryRootRow)?.objective;
+  return createSpiritRootProfile({awakened:rows.length > 0, rootIds:rows.map(({root_id}) => root_id), primaryId});
 }
 
 export async function openAccountStore(file, legacyFile) {
@@ -257,6 +261,7 @@ export async function openAccountStore(file, legacyFile) {
     const rootsFor = db.prepare('SELECT root_id FROM spirit_roots WHERE account_id = ? ORDER BY ord');
     const putWolfVictory = db.prepare('INSERT INTO wolf_victories VALUES (?, ?) ON CONFLICT DO NOTHING');
     const questsFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? ORDER BY rowid');
+    const rootChoiceFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? AND map = ?');
     const insertCharacter = db.prepare(`INSERT INTO characters VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id) DO UPDATE SET revision=excluded.revision, tier=excluded.tier,
       cultivation=excluded.cultivation, breakthroughs=excluded.breakthroughs, pills=excluded.pills,
@@ -281,9 +286,10 @@ export async function openAccountStore(file, legacyFile) {
       }
     }
 
-    function writeProgress(id, revision, incoming) {
-      const savedRoots = readSpiritRoots(rootsFor.all(id));
-      const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
+    function writeProgress(id, revision, incoming, selectedRoot) {
+      const savedRoots = readSpiritRoots(rootsFor.all(id), rootChoiceFor.all(id,primaryRootRow));
+      const {player, location} = restorePlayer(savedRoots.awakened
+        ? {...incoming, spiritRoots:{...savedRoots, primaryId:selectedRoot ?? savedRoots.primaryId}} : incoming);
       const progress = snapshotPlayer(player, location);
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
@@ -298,7 +304,7 @@ export async function openAccountStore(file, legacyFile) {
         const index = skills.slots.indexOf(skill);
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
-      for (const [map, objective] of questRows(journeys, cultivation.initiation)) insertQuest.run(id, map, objective);
+      for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots)) insertQuest.run(id, map, objective);
       if (spiritRoots.awakened && !savedRoots.awakened) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
           insertRoot.run(id, rootId, index + 1);
@@ -312,6 +318,7 @@ export async function openAccountStore(file, legacyFile) {
         if (!character) return {username, character:appearance, revision:0, progress:null};
         const items = equipmentFor.all(id);
         const skills = skillsFor.all(id);
+        const quests = questsFor.all(id);
         const slots = Array(8).fill(null);
         for (const {skill, slot} of skills) {
           if (slot !== null) slots[slot - 1] = skill;
@@ -327,8 +334,8 @@ export async function openAccountStore(file, legacyFile) {
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
           skills:{learned:skills.map(({skill}) => skill), slots},
-          spiritRoots:readSpiritRoots(rootsFor.all(id)),
-          journeys:readQuests(questsFor.all(id)),
+          spiritRoots:readSpiritRoots(rootsFor.all(id), quests),
+          journeys:readQuests(quests),
           location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
         };
         return {username, character:appearance, revision:character.revision, progress};
@@ -373,8 +380,8 @@ export async function openAccountStore(file, legacyFile) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
-          if (result.progress) writeProgress(account.id,revision,result.progress);
+          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root'].includes(action)?1:0);
+          if (result.progress) writeProgress(account.id,revision,result.progress,result.view.primaryId);
           if (result.state) putPlay.run(account.id,JSON.stringify(result.state));
           else deletePlay.run(account.id);
           return {status:200,revision,view:result.view,previous,account};

@@ -11,7 +11,7 @@ import {createMountZoom} from './mount-camera.js';
 
 export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project, storyMarks = () => [], camps) {
   const {hero,feet}=character;
-  const {fight,drawSpiritEffects,spiritTargetRecoil}=combat;
+  const {fight,drawSpiritEffects}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
   const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
@@ -192,7 +192,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       else if (age<.53) tweenFrame=3;
     }
     const recoil=3*wolf.recoil/.19;
-    const spiritRecoil=spiritTargetRecoil(wolf);
     const snap=motionFrame===5?Math.sin(Math.min(age/.20,1)*Math.PI)*5:0;
     const breath=state==='idle' || state==='recover'?1+.022*Math.sin(age*6):1;
     const crouch=state==='biteWindup'?1-.05*clamp(age/wolfBiteWindup,0,1):1;
@@ -207,8 +206,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       ctx.restore();
     }
     ctx.save();
-    ctx.translate(renderPixel(x+wolf.dx*snap+(spiritRecoil?.x ?? 0)),
-      renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)+(spiritRecoil?.y ?? 0)));
+    ctx.translate(renderPixel(x+wolf.dx*snap),renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)));
     ctx.scale(wolf.facing,breath*crouch);
     if (recoil>0) ctx.translate(-recoil,0);
     const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait));

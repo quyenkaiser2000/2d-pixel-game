@@ -5,7 +5,7 @@ import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
 import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
-import {getSpiritRootSkill} from '../src/skills/spirit-root-skills.js';
+import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {moonSwordSkill, advanceMoonSword} from '../src/skills/moon-sword.js';
 import {heavenSwordSkill, getHeavenSwordProfile, advanceHeavenSword, heavenSwordSeed} from '../src/skills/heaven-sword.js';
@@ -38,9 +38,6 @@ const baseStats = basePlayer.stats;
 const baseProfile = {stats:baseStats, realm:basePlayer.tier.label, realmId:basePlayer.tier.realmId, power:calculateCombatPower(baseStats)};
 const respawnMs = respawnSeconds * 1000, protectMs = 2500, regenDelayMs = 5000, regenActiveMs = 3000;
 const meditationCombatDelayMs = 5000;
-const spiritHealSkill = getSpiritRootSkill('moc');
-const spiritHealIntervalMs = spiritHealSkill.effect.interval * 1000;
-const spiritHealPvpLockMs = 8000;
 const flyingSwordSkill = getSkillCatalog('kiem-tu').find(skill => skill.id === flyingSwordSkillId);
 const flyingSwordCooldownMs = (flyingSwordSkill.cooldown - .5) * 1000;    // chừa nửa giây cho trễ mạng
 const flyingSwordReachSlack = 40, flyingSwordLagMs = 800;
@@ -56,11 +53,18 @@ const finite = (value, min, max) => typeof value === 'number' && Number.isFinite
 const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpactGraceMs)
   ? Math.max(now - arenaImpactGraceMs, Math.min(now, reported)) : now;
 const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk]]);
-const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc','spirit-heal',
+const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
   'moon-sword','heaven-sword','sword-lunge']);
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 const guardianTargetId = value => typeof value === 'string' && (/^[0-9a-f]{8}$/.test(value) || value === 'wolf') ? value : null;
+
+function firstDirectHit(cast, target) {
+  const hits = cast.directHits ??= new Set();
+  if (hits.has(target)) return false;
+  hits.add(target);
+  return true;
+}
 
 function clean(input, previous) {
   if (!input || typeof input !== 'object') return previous;
@@ -88,7 +92,6 @@ export function attachPresence(server, identify, persistence) {
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
   const healthStore = createPresenceHealth(persistence);
-  const spiritHealLocks = new Map();  // shared by sockets authenticated as the same account
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
   const swordLungeLocks = new Map();
@@ -123,7 +126,7 @@ export function attachPresence(server, identify, persistence) {
       players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
-        spiritRootIds:profile?.spiritRootIds ?? [], spiritHeal:null, spiritHealPending:false,
+        spiritRoots:profile?.spiritRoots,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       if (profile?.accountId != null) {
@@ -135,6 +138,7 @@ export function attachPresence(server, identify, persistence) {
           actor.disconnectUntil = undefined;
           actor.play = profile.play;
           actor.achievement = profile.achievement;
+          actor.spiritRoots = profile.spiritRoots;
           actor.lastReceivedAt = Date.now();
           players.set(ws, actor);
           void healthStore.release(health);
@@ -190,7 +194,6 @@ export function attachPresence(server, identify, persistence) {
           player.technique = null;
           player.knockdownUntil = 0;
           stopMeditation(player,now);
-          player.spiritHeal = null;
         }
         if (input.t === 's' && input.m === player.map) {
           const previous = player.state;
@@ -228,7 +231,7 @@ export function attachPresence(server, identify, persistence) {
               (previous && (player.state.x !== previous.x || player.state.y !== previous.y)))) {
             if (endMeditation(health,now)) void healthStore.flush(health);
           }
-          sweepSwordLunge(ws, player, now, !down && input.sl === true);
+          sweepSwordLunge(player, now, !down && input.sl === true);
         }
         if (input.t === 'meditate') {
           let wait = 0;
@@ -249,12 +252,11 @@ export function attachPresence(server, identify, persistence) {
         if (player.stunUntil > now && (startsCombat || input.t === 'fsh' || input.t === 'fsx')) return;
         if (startsCombat && player.bladeLock?.until > now + 40) return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
-            player.wolfBattle?.cast(input,now)) markWolfCombat(player,now);
-        if (input.t === 'spirit-heal' && input.m === player.map) void startSpiritHeal(ws, player, req);
+            player.wolfBattle?.cast(input,now)) markCombat(player,now);
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) {
           if (input.v === 'wolf' && player.map === wolfMap && player.wolfBattle?.strike(input.i, now)) {
-            markWolfCombat(player,now);
-          } else if (input.v !== 'wolf') strike(ws, player, input.v, input.i);
+            markCombat(player,now);
+          } else if (input.v !== 'wolf') strike(player, input.v, input.i);
         }
         if (melee && input.m === player.map && melee.map === player.map) {
           melee.at ??= melee.receivedAt;
@@ -272,8 +274,8 @@ export function attachPresence(server, identify, persistence) {
         if (input.t === 'sdc' && input.m === player.map) castSwordDomain(ws, player, input, now);
         if (input.t === 'tkc' && input.m === player.map) castHeavenBlade(ws, player, input, bladeOrigin, now);
         if (input.t === 'grc' && input.m === player.map) castGuard(ws, player, now, input.at);
-        if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(ws, player, input, now);
-        if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(ws, player, input, now);
+        if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(player, input, now);
+        if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(player, input, now);
       });
       ws.isAlive = true;
       ws.on('pong', () => {
@@ -306,50 +308,14 @@ export function attachPresence(server, identify, persistence) {
       && (now - player.stateAt >= jumpPoseTimeoutMs || !(player.state.f || player.state.da || player.state.j));
   }
 
-  function healLockFor(account) {
-    let lock = spiritHealLocks.get(account);
-    if (!lock) {
-      lock = {cooldownUntil:0, pvpUntil:0};
-      spiritHealLocks.set(account, lock);
-    }
-    return lock;
-  }
-
-  function canSpiritHeal(player, now) {
-    const lock = spiritHealLocks.get(player.account);
-    return Boolean(player.account && player.spiritRootIds.includes(spiritHealSkill.requiredSpiritRoot)
-      && !player.health.deadUntil && !player.spiritHealPending && Number.isFinite(player.state?.x)
-      && Math.ceil(player.health.hp) < player.stats.maxHp
-      && (!lock || (lock.cooldownUntil <= now && lock.pvpUntil <= now)));
-  }
-
-  async function startSpiritHeal(ws, player, req) {
-    if (!canSpiritHeal(player, Date.now())) return;
-    const map = player.map;
-    player.spiritHealPending = true;
-    let profile;
-    try { profile = await identify(req); } catch { return; }
-    finally { player.spiritHealPending = false; }
-
-    const now = Date.now();
-    if (players.get(ws) !== player || map !== player.map || (profile?.username ?? profile?.name) !== player.account
-        || !profile?.spiritRootIds?.includes(spiritHealSkill.requiredSpiritRoot) || !canSpiritHeal(player, now)) return;
-    const {fraction, ticks} = spiritHealSkill.effect;
-    player.spiritHeal = {ticks, amount:player.stats.maxHp * fraction, next:now + spiritHealIntervalMs};
-    healLockFor(player.account).cooldownUntil = now + spiritHealSkill.cooldown * 1000;
-  }
-
-  function cancelSpiritHeal(ws, player) {
-    if (!player.spiritHeal) return;
-    player.spiritHeal = null;
-    send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal-end'});
-  }
-
   function tickMeditation(health,now) {
     const meditating=health.meditator;
     if (!meditating) return;
     const elapsed=Math.max(0,now-meditating.at)/1000;
-    health.hp=Math.min(meditating.player.stats.maxHp,health.hp+elapsed*meditating.player.stats.maxHp*meditationHpFractionPerSecond);
+    const {stats,spiritRoots}=meditating.player;
+    const {healingBonus}=spiritRootModifiers(spiritRoots);
+    const recovery=stats.maxHp*meditationHpFractionPerSecond*(1+healingBonus);
+    health.hp=Math.min(stats.maxHp,health.hp+elapsed*recovery);
     meditating.at=now;
   }
 
@@ -370,7 +336,6 @@ export function attachPresence(server, identify, persistence) {
     player.bladeLock = null;
     player.domainPose = null;
     stopMeditation(player, now);
-    player.spiritHeal = null;
     player.wolfBattle = undefined;
     player.map = respawnPoint.map;
     player.state = null;              // hiện lại khi trình duyệt gửi vị trí ở Tông Môn
@@ -426,39 +391,15 @@ export function attachPresence(server, identify, persistence) {
     return Promise.all([release,checkPlay(ws,player,cleanClose?'release':'disconnect')]);
   }
 
-  function markWolfCombat(player, now) {
+  function markCombat(player, now) {
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
-  }
-
-  function markPvpCombat(ws, player, now) {
-    endMeditation(player.health,now);
-    player.health.lastCombatAt = now;
-    cancelSpiritHeal(ws, player);
-    if (player.account) healLockFor(player.account).pvpUntil = now + spiritHealPvpLockMs;
-  }
-
-  function tickSpiritHeal(ws, player, now) {
-    const heal = player.spiritHeal;
-    if (!heal) return;
-    if (player.health.deadUntil || spiritHealLocks.get(player.account)?.pvpUntil > now) {
-      cancelSpiritHeal(ws, player);
-      return;
-    }
-    while (heal.ticks > 0 && heal.next <= now) {
-      const previousHp = player.health.hp;
-      player.health.hp = Math.min(player.stats.maxHp, player.health.hp + heal.amount);
-      if (player.health.hp > previousHp) send(ws, {t:'spirit-heal-effect', m:player.map, phase:'heal'});
-      heal.ticks--;
-      heal.next += spiritHealIntervalMs;
-    }
-    if (!heal.ticks) player.spiritHeal = null;
   }
 
   /* Đòn đánh do người chơi báo, server kiểm tra lại rồi mới trừ máu (chống sửa code ở máy người chơi). */
-  function strike(attackerSocket, attacker, targetId, index) {
+  function strike(attacker, targetId, index) {
     const now = Date.now(), technique = techniques[index];
-    const [targetSocket, target] = [...players].find(([, other]) => other.id === targetId) ?? [];
+    const target = [...players.values()].find(other => other.id === targetId);
     if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
     if (!attacker.state || !target.state || attacker.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
     if (!attacker.technique || attacker.technique.resolved || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
@@ -476,7 +417,7 @@ export function attachPresence(server, identify, persistence) {
       dodging = !inStrikeArea(attacker.state, directions[attacker.state.f[1]], technique, landing.x, landing.y, 8);
     }
     if (dodging) return;                          // đang lướt: đòn trượt, không báo gì
-    dealDamage(attackerSocket, attacker, targetSocket, target, technique.damageMultiplier, {i:index}, now);
+    dealDamage(attacker, target, technique.damageMultiplier, {i:index,direct:true}, now);
   }
 
   function arenaImpactReady(player, at, now) {
@@ -519,16 +460,19 @@ export function attachPresence(server, identify, persistence) {
       const chained = previous?.comboHits.has(target.id) && at >= previous.hitAt && at - previous.hitAt <= 750;
       if (index === 0 || chained) swing.comboHits.add(target.id);
       const down = index === techniques.length - 1 && chained ? comboKnockdownMs : undefined;
-      dealDamage(ws, attacker, peer, target, technique.damageMultiplier, {i:index,d:facing,down},
+      dealDamage(attacker, target, technique.damageMultiplier, {i:index,d:facing,down,direct:true},
         now, arena ? {point, at} : undefined);
     }
     if (!contacted) send(ws, {t:'melee-result', m:map, result:'miss', i:index});
   }
 
-  function dealDamage(attackerSocket, attacker, targetSocket, target, multiplier, detail, now, contact) {
-    markPvpCombat(attackerSocket, attacker, now);
-    markPvpCombat(targetSocket, target, now);
-    const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense);
+  function dealDamage(attacker, target, multiplier, {direct=false, opening=direct, ...detail}, now, contact) {
+    markCombat(attacker, now);
+    markCombat(target, now);
+    const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense, {
+      attackerRoots:attacker.spiritRoots, defenderRoots:target.spiritRoots,
+      targetHp:target.health.hp, targetMaxHp:target.stats.maxHp, direct, opening
+    });
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
@@ -580,9 +524,9 @@ export function attachPresence(server, identify, persistence) {
     if (safeMaps.has(player.map)) return;
     const wolf = player.wolfBattle?.target();
     if (wolf) yield {...wolf,key:player.wolfBattle,hitWolf:wolf.hit};
-    for (const [peer,target] of inMap(player.map)) {
+    for (const [,target] of inMap(player.map)) {
       if (target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
-      yield {key:target.health, x:target.state.x, y:target.state.y, peer, target};
+      yield {key:target.health, x:target.state.x, y:target.state.y, target};
     }
   }
 
@@ -606,7 +550,7 @@ export function attachPresence(server, identify, persistence) {
     player.health.lastCombatAt = now;
   }
 
-  function sweepSwordLunge(ws, player, now, active) {
+  function sweepSwordLunge(player, now, active) {
     const cast = player.swordLunge;
     if (!cast) return;
     const age = now - cast.at;
@@ -628,9 +572,9 @@ export function attachPresence(server, identify, persistence) {
         if (cast.hit.has(candidate.key) || !swordLungeHits(cast.from,to,axis,candidate,3)) continue;
         if (canWalk && traceWalk(canWalk,cast.from.x,cast.from.y,candidate.x-cast.from.x,candidate.y-cast.from.y).blocked) continue;
         cast.hit.add(candidate.key);
-        if (candidate.hitWolf) { candidate.hitWolf(phaPhongKiemEffect.damageMultiplier); continue; }
+        if (candidate.hitWolf) { candidate.hitDirect(phaPhongKiemEffect.damageMultiplier); continue; }
         if (guarded(player,candidate.target,`sl:${player.id}:${cast.at}`,now)) continue;
-        dealDamage(ws,player,candidate.peer,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge',d:cast.direction},now);
+        dealDamage(player,candidate.target,phaPhongKiemEffect.damageMultiplier,{i:-1,s:'sword-lunge',d:cast.direction,direct:true},now);
       }
       cast.distance += Math.hypot(to.x-cast.from.x,to.y-cast.from.y);
       cast.from = to;
@@ -638,14 +582,14 @@ export function attachPresence(server, identify, persistence) {
     if (!active) player.swordLunge = null;
   }
 
-  function tickMoonSword(ws, player, now) {
+  function tickMoonSword(player, now) {
     const cast = player.moonSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.moonSword = null; return; }
-    const done = advanceMoonSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target,hitWolf},stage) => {
-      if (hitWolf) { hitWolf(stage.damageMultiplier); return; }
+    const done = advanceMoonSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({key,target,hitWolf,hitDirect},stage) => {
+      if (hitWolf) { hitDirect(stage.damageMultiplier,firstDirectHit(cast,key)); return; }
       if (guarded(player, target, `ms:${player.id}:${cast.at}`, now)) return;
-      dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'moon-sword'},now);
+      dealDamage(player,target,stage.damageMultiplier,{i:-1,s:'moon-sword',direct:true,opening:firstDirectHit(cast,key)},now);
     });
     if (done) player.moonSword = null;
   }
@@ -670,14 +614,18 @@ export function attachPresence(server, identify, persistence) {
     }
   }
 
-  function tickHeavenSword(ws, player, now) {
+  function tickHeavenSword(player, now) {
     const cast = player.heavenSword;
     if (!cast) return;
     if (player.health.deadUntil) { player.heavenSword = null; return; }
-    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({peer,target,hitWolf},stage) => {
-      if (hitWolf) { hitWolf(stage.damageMultiplier); return; }
+    const done = advanceHeavenSword(cast,(now-cast.at)/1000,() => areaSkillTargets(player,now),({target,hitWolf,hitDirect},stage) => {
+      const {damageMultiplier,isShock} = stage;
+      if (hitWolf) {
+        (isShock ? hitWolf : hitDirect)(damageMultiplier);
+        return;
+      }
       if (guarded(player, target, `hs:${player.id}:${cast.at}`, now)) return;
-      dealDamage(ws,player,peer,target,stage.damageMultiplier,{i:-1,s:'heaven-sword'},now);
+      dealDamage(player,target,damageMultiplier,{i:-1,s:'heaven-sword',direct:!isShock},now);
     });
     if (done) player.heavenSword = null;
   }
@@ -730,12 +678,12 @@ export function attachPresence(server, identify, persistence) {
       }
       return [];
     }
-    const done = advanceGuardianSword(cast,dt,targets,({peer,target,hitWolf}) => {
+    const done = advanceGuardianSword(cast,dt,targets,({target,hitWolf}) => {
       if (hitWolf) { hitWolf(cast.profile.damageMultiplier); return; }
       // Mỗi lượt linh kiếm phóng trúng là một chiêu riêng với Hộ Thể.
       active.hits = (active.hits ?? 0) + 1;
       if (guarded(player, target, `gs:${player.id}:${active.hits}`, now)) return;
-      dealDamage(ws,player,peer,target,cast.profile.damageMultiplier,{i:-1,s:'guardian-sword'},now);
+      dealDamage(player,target,cast.profile.damageMultiplier,{i:-1,s:'guardian-sword'},now);
     },blade => {
       const {x,y,key:target} = blade.goal;
       for (const [peer,other] of inMap(player.map)) {
@@ -766,13 +714,13 @@ export function attachPresence(server, identify, persistence) {
   }
 
   function flyingSwordVictim(player, input, now) {
-    const [targetSocket, target] = [...players].find(([, other]) => other.id === input.v) ?? [];
-    if (!target || target === player || target.map !== player.map || safeMaps.has(player.map)) return [];
-    if (!player.state || !target.state || player.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return [];
-    return [targetSocket, target];
+    const target = [...players.values()].find(other => other.id === input.v);
+    if (!target || target === player || target.map !== player.map || safeMaps.has(player.map)) return;
+    if (!player.state || !target.state || player.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
+    return target;
   }
 
-  function flyingSwordHit(ws, player, input, now) {
+  function flyingSwordHit(player, input, now) {
     const cast = player.flyingSwords.get(input.c), blade = input.b;
     if (!cast || !Number.isInteger(blade) || blade < 0 || blade >= flyingSwordEffect.blades || cast.blades.has(blade)) return;
     const impactAt = cast.at + flyingSwordTiming.impact(blade) * 1000;
@@ -783,20 +731,21 @@ export function attachPresence(server, identify, persistence) {
       if (!wolf || !point || Math.hypot(point.x-cast.x,point.y-cast.y) > flyingSwordEffect.range + flyingSwordReachSlack ||
           Math.hypot(wolf.x-point.x,wolf.y-point.y) > flyingSwordEffect.hitRadius + 14) return;
       cast.blades.add(blade);
-      wolf.hit(flyingSwordEffect.bladeMultiplier);
+      wolf.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,'wolf'));
       return;
     }
-    const [targetSocket, target] = flyingSwordVictim(player, input, now);
+    const target = flyingSwordVictim(player, input, now);
     if (!target) return;
     const point = positionAt(target, cast.at + flyingSwordTiming.launch(blade) * 1000);
     if (!point || Math.hypot(point.x - cast.x, point.y - cast.y) > flyingSwordEffect.range * 1.3 + flyingSwordReachSlack) return;
     if (Math.hypot(target.state.x - point.x, target.state.y - point.y) > flyingSwordEffect.hitRadius + 14) return;
     cast.blades.add(blade);
     if (guarded(player, target, `fs:${player.id}:${input.c}`, now)) return;
-    dealDamage(ws, player, targetSocket, target, flyingSwordEffect.bladeMultiplier, {i:-1, s:'fs', b:blade}, now);
+    dealDamage(player,target,flyingSwordEffect.bladeMultiplier,
+      {i:-1,s:'fs',b:blade,direct:true,opening:firstDirectHit(cast,target.health)},now);
   }
 
-  function flyingSwordBlast(ws, player, input, now) {
+  function flyingSwordBlast(player, input, now) {
     const cast = player.flyingSwords.get(input.c);
     if (!cast || cast.blasted.has(input.v) || !Number.isFinite(input.x) || !Number.isFinite(input.y)) return;
     const blastAt = cast.at + flyingSwordTiming.explosion * 1000;
@@ -816,11 +765,11 @@ export function attachPresence(server, identify, persistence) {
       wolf.hit(flyingSwordEffect.explosionMultiplier);
       return;
     }
-    const [targetSocket, target] = flyingSwordVictim(player, input, now);
+    const target = flyingSwordVictim(player, input, now);
     if (!target || Math.hypot(target.state.x - input.x, target.state.y - input.y) > flyingSwordEffect.explosionRadius + 12) return;
     cast.blasted.add(input.v);
     if (guarded(player, target, `fs:${player.id}:${input.c}`, now)) return;
-    dealDamage(ws, player, targetSocket, target, flyingSwordEffect.explosionMultiplier, {i:-1, s:'fs', b:'x'}, now);
+    dealDamage(player,target,flyingSwordEffect.explosionMultiplier,{i:-1,s:'fs',b:'x'},now);
   }
 
   /* Kiếm Khí Hộ Thể: bật hộ thể 4 giây; kỹ năng đầu tiên trúng thì chặn trọn lần thi triển đó rồi vỡ. */
@@ -891,8 +840,8 @@ export function attachPresence(server, identify, persistence) {
           const dodged = first && dodgesDomainControl(dash,pulseAt);
           const {stunMs, slowMs, fraction} = swordDomainPvpControl;
           const down = first && !dodged && !(victim.knockdownUntil > now) ? stunMs : undefined;
-          dealDamage(domain.ws, domain.player, socket, victim, swordDomainEffect.pulseMultiplier,
-            {i:-1, s:'kv', b:pulse, down, d:directionFromVector(victim.state.x-domain.x,victim.state.y-domain.y)}, now);
+          dealDamage(domain.player,victim,swordDomainEffect.pulseMultiplier,
+            {i:-1,s:'kv',b:pulse,down,d:directionFromVector(victim.state.x-domain.x,victim.state.y-domain.y),direct:first},now);
           if (!first || victim.health.deadUntil > now) continue;
           if (dodged) send(socket, {t:'status', m:domain.map, dodged:true});
           else {
@@ -904,10 +853,10 @@ export function attachPresence(server, identify, persistence) {
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
         const wolf = alive && domain.player.wolfBattle?.domain();
-        if (wolf && swordDomainContains(domain,wolf)) wolf.hit(swordDomainEffect.explosionMultiplier,!domain.wolfStruck);
-        if (alive) for (const [socket, victim] of domainVictims(domain, now)) {
+        if (wolf && swordDomainContains(domain,wolf)) wolf.hit(swordDomainEffect.explosionMultiplier,!domain.wolfStruck,false);
+        if (alive) for (const [, victim] of domainVictims(domain, now)) {
           if (guarded(domain.player, victim, `kv:${domain.player.id}:${domain.c}`, now)) continue;
-          dealDamage(domain.ws, domain.player, socket, victim, swordDomainEffect.explosionMultiplier, {i:-1, s:'kv', b:'x'}, now);
+          dealDamage(domain.player,victim,swordDomainEffect.explosionMultiplier,{i:-1,s:'kv',b:'x'},now);
         }
       }
       if (domain.exploded) domains.splice(index, 1);
@@ -951,7 +900,7 @@ export function attachPresence(server, identify, persistence) {
       if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.health.deadUntil > now || safeMaps.has(blade.map)) continue;
       const wolf = blade.player.wolfBattle?.target();
       const wolfMultiplier = wolf && heavenBladeMultiplier(blade, blade.aim, wolf, 6);
-      if (wolfMultiplier) wolf.hit(wolfMultiplier);
+      if (wolfMultiplier) wolf.hitDirect(wolfMultiplier);
       let result = 'miss';
       for (const [socket, victim] of players) {
         if (socket === blade.ws || victim.health === blade.player.health || victim.map !== blade.map ||
@@ -971,8 +920,8 @@ export function attachPresence(server, identify, persistence) {
           continue;
         }
         result = 'hit';
-        dealDamage(blade.ws, blade.player, socket, victim, multiplier,
-          {i:-1, s:'tk', d:blade.arena ? directionFromVector(blade.aim.x,blade.aim.y) : undefined}, now,
+        dealDamage(blade.player,victim,multiplier,
+          {i:-1,s:'tk',d:blade.arena ? directionFromVector(blade.aim.x,blade.aim.y) : undefined,direct:true},now,
           blade.arena ? {point:motion.point, at:impactAt} : undefined);
       }
       if (blade.pvp) {
@@ -988,8 +937,7 @@ export function attachPresence(server, identify, persistence) {
   function hurt(player, damage) {
     const now = Date.now();
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
-    endMeditation(player.health,now);
-    player.health.lastCombatAt = now;
+    markCombat(player,now);
     player.health.hp = Math.max(0, player.health.hp - damage);
     player.health.hurtAt = now;
     if (player.health.hp === 0) player.health.deadUntil = now + respawnMs;
@@ -998,14 +946,14 @@ export function attachPresence(server, identify, persistence) {
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRootIds, learnedSkills}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
       if (realmId) player.realmId = realmId;
       player.power = power;
-      if (spiritRootIds) player.spiritRootIds = spiritRootIds;
+      if (spiritRoots) player.spiritRoots = spiritRoots;
       if (learnedSkills) player.learnedSkills = learnedSkills;
       const gained = stats.maxHp - player.stats.maxHp;
       player.stats = stats;
@@ -1045,9 +993,6 @@ export function attachPresence(server, identify, persistence) {
     }
     tickSwordDomains(now);
     tickHeavenBlades(now);
-    for (const [account, lock] of spiritHealLocks) {
-      if (lock.cooldownUntil <= now && lock.pvpUntil <= now) spiritHealLocks.delete(account);
-    }
     for (const [account, time] of heavenSwordLocks) {
       if (time <= now) heavenSwordLocks.delete(account);
     }
@@ -1070,6 +1015,7 @@ export function attachPresence(server, identify, persistence) {
             player.wolfHurtAt = player.health.hurtAt;
             return true;
           },
+          onCombat() { markCombat(player,Date.now()); },
           defeated() { player.wolfVictory = randomBytes(16).toString('hex'); }
         });
         player.wolfBattle?.tick(tickMs/1000,now);
@@ -1087,10 +1033,9 @@ export function attachPresence(server, identify, persistence) {
           .catch(error => console.error('Không lưu được thưởng Tuyết Lang',error))
           .finally(() => { player.wolfAwardPending = undefined; });
       }
-      tickMoonSword(ws, player, now);
-      tickHeavenSword(ws, player, now);
+      tickMoonSword(player, now);
+      tickHeavenSword(player, now);
       tickGuardianSword(ws, player, now);
-      tickSpiritHeal(ws, player, now);
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);
@@ -1116,8 +1061,13 @@ export function attachPresence(server, identify, persistence) {
         void healthStore.flush(health);
       } else if (health.meditator) {
         tickMeditation(health,now);
-      } else if (!health.deadUntil && health.hp<player.stats.maxHp && now-health.hurtAt>regenDelayMs && now-player.stateAt<regenActiveMs) {
-        health.hp=Math.min(player.stats.maxHp,health.hp+player.stats.maxHp*.03*tickMs/1000);
+      } else if (!health.deadUntil && health.hp<player.stats.maxHp && now-player.stateAt<regenActiveMs) {
+        let recovery = 0;
+        if (now-health.hurtAt>regenDelayMs) recovery = .03;
+        else if (now-health.lastCombatAt<meditationCombatDelayMs) {
+          recovery = spiritRootModifiers(player.spiritRoots).combatHealingRate;
+        }
+        health.hp=Math.min(player.stats.maxHp,health.hp+player.stats.maxHp*recovery*tickMs/1000);
       }
     }
     healthStore.tick(now);
@@ -1161,7 +1111,7 @@ export function attachPresence(server, identify, persistence) {
         me:{id:player.id, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
-          spiritHeal:canSpiritHeal(player, now), meditating:player.health.meditator?.player === player,
+          meditating:player.health.meditator?.player === player,
           guard:player.guard.until > now ? 1 : 0}}));
     }
   }, tickMs);

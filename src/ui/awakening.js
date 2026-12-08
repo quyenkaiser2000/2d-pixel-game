@@ -1,11 +1,22 @@
 import {canEnterRetreat} from '../maps/cultivation-retreat.js';
 import {pillCount, requiredPill} from '../characters/alchemy.js';
-import { allCultivationRootsFull, cultivationRootProgress, formatCultivationPercent, stoneDuration } from '../characters/intro-cultivation.js';
+import { allCultivationRootsFull, cultivationRate, cultivationRootCount, cultivationRootProgress,
+  cultivationTimeMultiplier, formatCultivationPercent, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
 import { cultivationTiers, foundationTier, mortalTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
 import { setText } from './hud.js';
+
+const ratePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:5});
+
+function practiceSource(player, pool) {
+  const roots = cultivationRootCount(player);
+  if (roots === 1) return pool ? '1% mỗi 10 giây trong Linh Trì' : '0,001% mỗi giây ngoài Linh Trì';
+  const rate = ratePercent.format(cultivationRate(pool,roots));
+  const extra = ratePercent.format(cultivationTimeMultiplier(roots)-1);
+  return `${rate}/giây cho căn đang luyện ${pool ? 'trong' : 'ngoài'} Linh Trì · Tổng thời gian mỗi tầng +${extra}`;
+}
 
 export function bindAwakeningNotice(notice, openRoots, onContinue) {
   const summary = notice.querySelector('[data-awakening-summary]');
@@ -123,7 +134,7 @@ export function bindQuietSeat(dialog, openDialog, {
     const pills = pill ? pillCount(player,pill.id) : 0;
     setText(field('tier'),player.tier.label);
     setText(field('location'),pool ? 'Trong vùng nước Linh Trì' : inRetreat() ? 'Trên bờ Linh Trì' : 'Ngoài Linh Trì');
-    setText(field('source'), pool ? '1% mỗi 10 giây trong Linh Trì' : '0,001% mỗi giây ngoài Linh Trì');
+    setText(field('source'),practiceSource(player,pool));
     const nextTier = cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
       player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' : ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : `Đủ điều kiện lên ${nextTier.label}.`) :

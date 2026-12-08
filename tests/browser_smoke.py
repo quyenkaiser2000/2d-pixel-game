@@ -828,8 +828,8 @@ def spirit_roots_hud(page, url, touch=False):
     expect(dormant_fire).to_have_attribute('aria-pressed', 'true')
     expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Hỏa')
     expect(roots.locator('[data-spirit-root-talent-description]')).to_be_visible()
-    expect(roots.locator('[data-spirit-root-skill-description]')).to_be_visible()
-    expect_skill_icon(roots.locator('[data-spirit-root-skill-art]'), 'liet-hoa-chuong')
+    expect(roots.locator('[data-spirit-root-talent]')).to_have_text('Chích Tâm')
+    expect(dormant_fire).to_have_attribute('data-root-rank', 'locked')
     expect(roots).to_have_attribute('data-awakened', 'false')
     expect(owned).to_have_count(0)
     open_admin()
@@ -844,16 +844,24 @@ def spirit_roots_hud(page, url, touch=False):
     expect(roots).to_have_attribute('data-awakened', 'true')
     expect(badge).to_be_visible()
     expect(owned).to_have_count(2)
-    activate(roots.locator('[data-spirit-root-option="kim"]'))
+    kim = roots.locator('[data-spirit-root-option="kim"]')
+    water = roots.locator('[data-spirit-root-option="thuy"]')
+    activate(kim)
     expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Kim')
     kim_talent = roots.locator('[data-spirit-root-talent]').inner_text()
-    kim_skill = roots.locator('[data-spirit-root-skill]').inner_text()
-    activate(roots.locator('[data-spirit-root-option="thuy"]'))
+    expect(kim).to_have_attribute('data-root-rank', 'primary')
+    expect(roots.locator('[data-spirit-root-weight]')).to_contain_text('80%')
+    activate(water)
     expect(roots.locator('[data-spirit-root-name]')).to_contain_text('Thủy')
     expect(roots.locator('[data-spirit-root-talent]')).not_to_have_text(kim_talent)
-    expect(roots.locator('[data-spirit-root-skill]')).not_to_have_text(kim_skill)
     expect(roots.locator('[data-spirit-root-talent-description]')).to_be_visible()
-    expect(roots.locator('[data-spirit-root-skill-description]')).to_be_visible()
+    expect(roots.locator('[data-spirit-root-talent-effect]')).to_be_visible()
+    expect(water).to_have_attribute('data-root-rank', 'secondary')
+    expect(roots.locator('[data-spirit-root-weight]')).to_contain_text('30%')
+    activate(roots.locator('[data-select-primary-root]'))
+    expect(kim).to_have_attribute('data-root-rank', 'secondary')
+    expect(water).to_have_attribute('data-root-rank', 'primary')
+    expect(roots.locator('[data-spirit-root-weight]')).to_contain_text('80%')
     assert feature.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
     open_admin()
     activate(admin.locator('#debug-remove-spirit-root'))
@@ -924,8 +932,7 @@ def skills_hud(page, url, touch=False):
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(entries).to_have_count(1)
-    fire = panel.locator('[data-skill-entry="liet-hoa-chuong"]')
+    expect(entries).to_have_count(9)
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -939,13 +946,13 @@ def skills_hud(page, url, touch=False):
     )
     expect(panel.locator('.skills-combo')).to_be_visible()
     expect(panel.locator('[data-skill-stage-name]')).to_have_text(['Hoành Trảm', 'Nghịch Vũ', 'Xuyên Tuyết'])
-    expect(panel.locator('[data-skill-stage-multiplier]')).to_have_text(['×1,8', '×2,4', '×3,2'])
-    expect(panel.locator('[data-skill-stage-damage]')).to_have_text(['18', '24', '32'])
+    expect(panel.locator('[data-skill-stage-multiplier]')).to_have_text(['×0,36', '×0,48', '×0,64'])
+    expect(panel.locator('[data-skill-stage-damage]')).to_have_text(['4', '5', '6'])
     damage_note = panel.locator('[data-skills-damage-note]')
     expect(damage_note).to_be_visible()
     expect(damage_note).to_have_text('Ước tính với mục tiêu có 0 phòng ngự.')
     for selector, value in [
-        ('[data-skills-combo-damage]', '74'),
+        ('[data-skills-combo-damage]', '15'),
         ('[data-skills-qi-cost]', '0'),
         ('[data-skills-cooldown]', '0 giây'),
     ]:
@@ -1009,55 +1016,38 @@ def skills_hud(page, url, touch=False):
         activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
     activate(shortcut)
-    expect(entries).to_have_count(3)
+    expect(entries).to_have_count(9)
     expect(skill).to_be_visible()
-    water = panel.locator('[data-skill-entry="han-thuy-an"]')
-    expect(water).to_have_attribute('data-learned', 'true')
-    expect(fire).to_have_attribute('data-learned', 'true')
-    expect_skill_icon(fire.locator('.skills-art'), 'liet-hoa-chuong')
-    activate(fire)
-    expect_skill_icon(panel.locator('[data-skills-seal]'), 'liet-hoa-chuong')
-    expect(panel.locator('[data-skills-qi-cost]')).to_have_text('16')
-    expect(panel.locator('[data-skills-cooldown]')).to_have_text('10 giây')
-    expect(panel.locator('[data-skill-stage-name]')).to_have_count(4)
-    slot = panel.locator('[data-skill-slot="2"]')
-    if touch:
-        activate(panel.locator('[data-skills-action="assign"]'))
-        activate(slot)
-    else:
-        fire.drag_to(slot)
-    expect(slot).to_have_attribute('data-slot-state', 'filled')
+    for skill_id in (
+        'kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'
+    ):
+        expect(panel.locator(f'[data-skill-entry="{skill_id}"]')).to_have_count(0)
+    expect(panel.locator('[data-skill-slot="2"]')).to_have_attribute('data-slot-state', 'empty')
     activate(dialog.locator('.hud-dialog-close'))
-    hotbar_skill = page.locator('[data-cast-slot="2"]')
-    expect(hotbar_skill).to_have_accessible_name('Ô 2, Liệt Hỏa Chưởng')
-    expect_skill_icon(hotbar_skill.locator('.hud-skill-art'), 'liet-hoa-chuong')
-    if touch:
-        activate(hotbar_skill)
-    else:
-        page.keyboard.press('Digit2')
-    expect(page.locator('#hero-qi-value')).to_have_text('44 / 60')
-    expect(hotbar_skill.locator('.hud-skill-timer')).to_be_visible()
-    expect(page.locator('#combat-status')).to_have_text('Liệt Hỏa Chưởng')
+    expect(page.locator('[data-cast-slot="2"]')).to_have_count(0)
 
-    activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
-    activate(page.locator('#open-progression-admin'))
-    root_option.select_option('hoa')
-    activate(admin.locator('#debug-remove-spirit-root'))
-    activate(admin.locator('#debug-close'))
-    expect(hotbar_skill).to_have_count(0)
-    activate(shortcut)
-    expect(entries).to_have_count(2)
-    expect(fire).to_have_count(0)
-    expect(water).to_be_visible()
-    expect(panel.locator('[data-skills-name]')).to_have_text('Kiếm Khí')
-
-    page.reload()
-    ready(page, 'khe-truc')
-    expect(hotbar_skill).to_have_count(0)
-    activate(shortcut)
-    expect(entries).to_have_count(1)
-    expect(skill).to_be_visible()
-    activate(dialog.locator('.hud-dialog-close'))
+    roots_key = 'luyen-kiem:spirit-roots:v1:thanh-van'
+    skills_key = 'luyen-kiem:skills:v1:thanh-van'
+    previous = page.evaluate('keys => keys.map(key => localStorage.getItem(key))', [roots_key, skills_key])
+    try:
+        page.evaluate("""([roots, skills]) => {
+          localStorage.setItem(roots, JSON.stringify({awakened:true, rootIds:['hoa','thuy']}));
+          localStorage.setItem(skills, JSON.stringify({
+            learned:['liet-hoa-chuong','ngu-kiem-phi-hong'],
+            slots:[null,'liet-hoa-chuong','ngu-kiem-phi-hong']
+          }));
+        }""", [roots_key, skills_key])
+        page.reload()
+        ready(page, 'khe-truc')
+        expect(page.locator('[data-cast-slot="2"]')).to_have_count(0)
+        expect(page.locator('[data-cast-slot="3"]')).to_have_accessible_name('Ô 3, Ngự Kiếm Phi Hồng')
+    finally:
+        page.evaluate("""entries => entries.forEach(([key, value]) => {
+          if (value === null) localStorage.removeItem(key);
+          else localStorage.setItem(key, value);
+        })""", list(zip([roots_key, skills_key], previous)))
+        page.reload()
+        ready(page, 'khe-truc')
 
 
 def cultivation_admin(page):
@@ -2571,9 +2561,9 @@ def mobile_landscape_hud(browser, url):
         touch_page.set_viewport_size(wide)
         touch_page.evaluate("""() => {
           const learned = ['ngu-kiem-phi-hong','kiem-vuc','thien-kiem-tram','kiem-khi-ho-the',
-            'linh-kiem-ho-than','tang-phong-bo'];
+            'linh-kiem-ho-than','tang-phong-bo','luong-nghi-hoi-kiem'];
           localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
-          localStorage.setItem('luyen-kiem:skills:v1:thanh-van', JSON.stringify({learned, slots:[null,'kim-phong-tram',...learned]}));
+          localStorage.setItem('luyen-kiem:skills:v1:thanh-van', JSON.stringify({learned, slots:[null,...learned]}));
         }""")
         touch_page.goto(url + 'index.html#khe-truc')
         ready(touch_page, 'khe-truc', timeout=20000)

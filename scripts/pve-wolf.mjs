@@ -1,7 +1,5 @@
-import {createSpiritDefense, spiritAreaCenter} from '../src/skills/spirit-root-combat.js';
-import {spiritRootSkills} from '../src/skills/spirit-root-skills.js';
-import {spiritAttackTiming} from '../src/effects/spirit-root-effects.js';
 import {directions} from '../src/characters/directions.js';
+import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {createMap} from '../src/maps/snow-forest.js';
 import {createSnowWolf} from '../src/npcs/snow-wolf.js';
 import {dashDodgeSeconds} from '../src/net/pvp-rules.js';
@@ -13,24 +11,21 @@ const world = createMap();
 export const snowCanWalk = world.canWalk;
 const noop = () => {};
 const reducedEffects = {matches:true};
-const spiritById = new Map(spiritRootSkills.filter(skill=>skill.effect.type !== 'heal').map(skill=>[skill.id,skill]));
 const bodyById = new Map(bodySkills.map(skill=>[skill.id,skill]));
 const talismanById = new Map([...talismanSkills,returnTalisman].map(skill=>[skill.id,skill]));
 export const wolfMap = 'rung-tuyet';
 
-export function createWolfBattle(player, {hurt, defeated}) {
+export function createWolfBattle(player, {hurt, defeated, onCombat}) {
   const hero = {x:player.state.x, y:player.state.y, hp:player.health.hp, qi:player.stats.maxQi, direction:player.state.d ?? 2,
-    player:{name:player.name, stats:player.stats}};
+    player:{name:player.name, get stats() { return player.stats; }, get spiritRoots() { return player.spiritRoots; }}};
   const fight = {index:-1, queued:[]};
   const dash = {attacks:[]};
   const enemy = createSnowWolf(world, hero, fight, {
-    dash, absorbMonsterDamage:damage => spiritDefense.absorb(body.guardDamage(damage)), burst:noop, resetJump:noop, emitSpiritEffect:noop
+    dash, absorbMonsterDamage:damage => body.guardDamage(damage), burst:noop, resetJump:noop, markCombat:onCombat
   }, {scatterPowder:noop}, {showStatus:noop}, null, {matches:true}, undefined, {onHurt:hurt, onDefeat:defeated});
   let lastStrike = -Infinity, qiDelay = 0, locked = false;
   const cooldowns = new Map();
-  const spirits = [];
   const trail = [];
-  const spiritDefense = createSpiritDefense(hero,noop);
   const targets = select => {
     const target = select();
     return target ? [target] : [];
@@ -40,29 +35,16 @@ export function createWolfBattle(player, {hurt, defeated}) {
     ()=>locked ? enemy.talismanTarget() : undefined,{reducedEffects});
 
   function cast({skill:id, x, y, lock}, now) {
-    const bodySkill = bodyById.get(id), spirit = spiritById.get(id);
-    const skill = bodySkill ?? spirit ?? talismanById.get(id);
+    const bodySkill = bodyById.get(id);
+    const skill = bodySkill ?? talismanById.get(id);
     const state = player.state;
     if (!skill || !state || player.health.deadUntil || now - player.stateAt > 350 ||
         state.f || state.j || state.da || hero.qi < skill.qiCost || now < (cooldowns.get(id) ?? 0)) return false;
     const point = Number.isFinite(x) && Number.isFinite(y) ? {x,y} : undefined;
     if (skill.aim && skill.aim !== 'instant' && !point) return false;
-    if (spirit && !player.spiritRootIds.includes(spirit.requiredSpiritRoot)) return false;
     Object.assign(hero,{x:state.x,y:state.y,direction:state.d ?? 2});
     locked = lock === true;
-    if (spirit) {
-      const {effect} = spirit;
-      if (effect.type === 'shield') spiritDefense.cast(effect);
-      else {
-        const target = locked ? enemy.flyingSwordTarget() : undefined;
-        const dx = target ? target.x-hero.x : 0, dy = target ? target.y-hero.y : 0;
-        const length = Math.hypot(dx,dy);
-        const axis = length && length <= effect.range ? {x:dx/length,y:dy/length,lx:-dy/length,ly:dx/length} :
-          directions[hero.direction];
-        const center = effect.type === 'area' ? spiritAreaCenter(effect,hero,axis,target) : undefined;
-        spirits.push({type:effect.type,effect,axis,center,x:hero.x,y:hero.y,age:0,reached:0,...spiritAttackTiming(effect)});
-      }
-    } else if (!(bodySkill ? body.cast(skill,point) : talisman.cast(skill,point))) return false;
+    if (!(bodySkill ? body.cast(skill,point) : talisman.cast(skill,point))) return false;
     hero.qi -= skill.qiCost;
     qiDelay = 3;
     cooldowns.set(id,now + skill.cooldown * 1000);
@@ -76,20 +58,14 @@ export function createWolfBattle(player, {hurt, defeated}) {
     const previousX = hero.x, previousY = hero.y;
     const age = (now - player.stateAt) / 1000;
     Object.assign(hero, {x,y,hp:player.health.hp,jumpHeight:age <= .2 ? j?.[0] ?? 0 : 0});
-    hero.player.stats = player.stats;
     Object.assign(fight, {index:f && age < .2 ? f[0] : -1, direction:f?.[1], age:(f?.[2] ?? 0) + age});
     dash.active = Boolean(da && da[1] + age < dashDodgeSeconds);
+    const recoveryTime = Math.max(0,dt-qiDelay);
     qiDelay = Math.max(0,qiDelay-dt);
-    if (!qiDelay) hero.qi = Math.min(player.stats.maxQi,hero.qi + player.stats.maxQi * .035 * dt);
-    spiritDefense.update(dt);
-    for (let index = spirits.length - 1; index >= 0; index--) {
-      const attack = spirits[index];
-      attack.age += dt;
-      if (attack.age < attack.release) continue;
-      const progress = Math.min(1,(attack.age-attack.release)/(attack.arrival-attack.release));
-      const front = attack.reachAtRelease + (attack.reach-attack.reachAtRelease)*progress;
-      if (enemy.hitSpiritSkill(attack,attack.reached,front) || progress >= 1) spirits.splice(index,1);
-      else attack.reached = front;
+    const {maxQi} = player.stats;
+    if (recoveryTime && hero.qi < maxQi) {
+      const {qiRecoveryBonus} = spiritRootModifiers(player.spiritRoots);
+      hero.qi = Math.min(maxQi,hero.qi + maxQi * .035 * (1+qiRecoveryBonus) * recoveryTime);
     }
     body.update(dt,true);
     talisman.update(dt,true);
@@ -115,7 +91,6 @@ export function createWolfBattle(player, {hurt, defeated}) {
         now - player.stateAt > 250 || now - lastStrike < 225 ||
         pose[2] < technique.strike - .08 || pose[2] > technique.strike + .2) return;
     Object.assign(hero, {x:player.state.x,y:player.state.y});
-    hero.player.stats = player.stats;
     lastStrike = now;
     return enemy.hitWolf(technique, directions[pose[1]]);
   }

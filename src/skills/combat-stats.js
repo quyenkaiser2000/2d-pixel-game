@@ -1,4 +1,5 @@
 import { startingTier } from '../characters/player.js';
+import { spiritRootPassiveValues, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { techniques } from './sword-combo.js';
 
 export const dashStaminaCost = 20;
@@ -13,8 +14,18 @@ export function calculateDamageReduction(defense) {
   return 1 - damageTakenRatio(defense);
 }
 
-export function calculateHitDamage(damageMultiplier, attack, defense) {
-  const damage = Math.round(damageMultiplier * attack * damageTakenRatio(defense));
+export function calculateHitDamage(damageMultiplier, attack, defense, {
+  attackerRoots, defenderRoots, targetHp, targetMaxHp, direct = false, opening = direct
+} = {}) {
+  const values = spiritRootPassiveValues;
+  if (direct) {
+    defense *= 1 - values.defensePierce * spiritRootWeight(attackerRoots, 'kim');
+    if (opening && targetMaxHp > 0 && targetHp >= targetMaxHp * values.openingHealthThreshold) {
+      damageMultiplier *= 1 + values.openingBonus * spiritRootWeight(attackerRoots, 'hoa');
+    }
+  }
+  const resistance = 1 - values.damageReduction * spiritRootWeight(defenderRoots, 'tho');
+  const damage = Math.round(damageMultiplier * attack * damageTakenRatio(defense) * resistance);
   return attack > 0 && damageMultiplier > 0 ? Math.max(1, damage) : 0;
 }
 

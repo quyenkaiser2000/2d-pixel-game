@@ -79,7 +79,8 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
         }).sort((a,b) => a.along - b.along);
         const hit = hits[0]?.target;
         if (hit) {
-          hit.hit(.75);
+          if (hit.hitDirect) hit.hitDirect(.75);
+          else hit.hit(.75);
           marks.set(hit.key, {time:5});
           spell.impactPoint = {x:hit.x, y:hit.y};
         }
@@ -91,7 +92,8 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
         const target = targets.find(candidate => inSkillArea(center, skill.area, candidate));
         if (target) {
           target.bind?.();
-          target.hit(.25);
+          if (target.hitDirect) target.hitDirect(.25);
+          else target.hit(.25);
           spell.impactPoint = {x:target.x, y:target.y};
           onImpact(2);
         }
@@ -101,7 +103,9 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
       } else if (spell.age >= .65) {
         for (const target of targets) {
           if (!inSkillArea(center, skill.area, target)) continue;
-          target.hit(marks.delete(target.key) ? 2.1 : 1.4);
+          const multiplier=marks.delete(target.key) ? 2.1 : 1.4;
+          if (target.hitDirect) target.hitDirect(multiplier);
+          else target.hit(multiplier);
         }
         spell.fired = true;
         spell.impactAt = spell.age;

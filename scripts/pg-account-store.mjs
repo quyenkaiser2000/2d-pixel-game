@@ -2,7 +2,7 @@ import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {questRows, readQuests, readSpiritRoots} from './account-store.mjs';
+import {primaryRootRow, questRows, readQuests, readSpiritRoots} from './account-store.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -12,8 +12,8 @@ export function openPostgresAccountStore(db) {
   const sessionAccount = async (hash, q = db.query, forUpdate = false) => hash ? (await q(
     `select a.id, a.username from game.sessions s join game.accounts a on a.id = s.account_id
      where s.hash = $1 and s.expires > $2${forUpdate ? ' for update of s' : ''}`, [hash, Date.now()]))[0] : undefined;
-  const rootsFor = async (q, id) => readSpiritRoots(await q(
-    'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]));
+  const rootsFor = async (q, id, quests) => readSpiritRoots(await q(
+    'select root_id from game.spirit_roots where account_id = $1 order by ord', [id]), quests);
   const appearanceFor = async (q, id) => (await q(
     'select name, appearance, skin from game.character_appearances where account_id = $1', [id]))[0];
   const equippedAchievement = async (q, id) => (await q(`select a.id, a.name, a.rarity from game.character_achievements c
@@ -49,9 +49,11 @@ export function openPostgresAccountStore(db) {
     return character;
   }
 
-  async function writeProgress(q, id, revision, incoming) {
-    const savedRoots = await rootsFor(q, id);
-    const {player, location} = restorePlayer(savedRoots.awakened ? {...incoming, spiritRoots:savedRoots} : incoming);
+  async function writeProgress(q, id, revision, incoming, selectedRoot) {
+    const rootChoice = await q('select map, objective from game.quest_progress where account_id = $1 and map = $2', [id, primaryRootRow]);
+    const savedRoots = await rootsFor(q, id, rootChoice);
+    const {player, location} = restorePlayer(savedRoots.awakened
+      ? {...incoming, spiritRoots:{...savedRoots, primaryId:selectedRoot ?? savedRoots.primaryId}} : incoming);
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = snapshotPlayer(player, location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -75,7 +77,7 @@ export function openPostgresAccountStore(db) {
       const index = skills.slots.indexOf(skill);
       await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
     }
-    for (const [map, objective] of questRows(journeys, cultivation.initiation)) {
+    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
     if (spiritRoots.awakened && !savedRoots.awakened) {
@@ -106,7 +108,7 @@ export function openPostgresAccountStore(db) {
           enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
         },
         skills:{learned:skills.map(({skill}) => skill), slots},
-        spiritRoots:await rootsFor(q, id),
+        spiritRoots:await rootsFor(q, id, quests),
         journeys:readQuests(quests),
         location:character.map === null ? undefined : {map:character.map, x:character.x, y:character.y}
       }};
@@ -131,8 +133,8 @@ export function openPostgresAccountStore(db) {
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
         const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
-        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
-        if (result.progress) await writeProgress(q,account.id,revision,result.progress);
+        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root'].includes(action)?1:0);
+        if (result.progress) await writeProgress(q,account.id,revision,result.progress,result.view.primaryId);
         if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)
           on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);
         else await q('delete from game.play_sessions where account_id = $1',[account.id]);

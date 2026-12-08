@@ -9,6 +9,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
 import {chapterOneView} from '../src/quests/chapter-one.js';
 import {initiationLessons, trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
+import {spiritStone} from '../src/maps/tong-mon/layout.js';
 
 let PGlite;
 try { ({PGlite} = await import('@electric-sql/pglite')); } catch {}
@@ -133,16 +134,18 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(account.progress.spiritRoots, {awakened:false, rootIds:[]});
 
   const loginToken = login.headers.get('set-cookie').split(';')[0];
-  const roots = {awakened:true, rootIds:['hoa', 'kim']};
+  const roots = {awakened:true, rootIds:['hoa', 'kim'], primaryId:'hoa'};
   const storeRoots = async (revision, update) => (await call('progress', {
     method:'PUT', token:loginToken, body:{revision, progress:{...progress, ...update}}
   })).status;
   assert.equal(await storeRoots(1, {spiritRoots:{awakened:true, rootIds:['hoa', 'kim', 'hoa', 'unknown']}}), 200);
-  const skills = {slots:[null, 'liet-hoa-chuong', 'han-thuy-an']};
-  assert.equal(await storeRoots(2, {skills, spiritRoots:{awakened:true, rootIds:['thuy']}}), 200);
+  const skills = {learned:['ngu-kiem-phi-hong','liet-hoa-chuong'],
+    slots:[null, 'liet-hoa-chuong', 'han-thuy-an', 'ngu-kiem-phi-hong']};
+  assert.equal(await storeRoots(2, {skills, spiritRoots:{awakened:true, rootIds:['thuy'], primaryId:'thuy'}}), 200);
   const afterMismatch = await (await call('account', {token:loginToken})).json();
-  assert.equal(afterMismatch.account.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(afterMismatch.account.progress.skills.slots[1], null);
   assert.equal(afterMismatch.account.progress.skills.slots[2], null);
+  assert.equal(afterMismatch.account.progress.skills.slots[3], 'ngu-kiem-phi-hong');
   assert.equal(await storeRoots(3, {skills}), 200);
   const resumed = await call('account', {token:loginToken});
   assert.equal(resumed.status, 200);
@@ -150,11 +153,12 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(resumedAccount.revision, 4);
   assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
   assert.deepEqual(resumedAccount.progress.journeys['chuong-1'], chapter);
-  assert.equal(resumedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(resumedAccount.progress.skills.slots[1], null);
   assert.equal(resumedAccount.progress.skills.slots[2], null);
   const restored = restorePlayer(resumedAccount.progress).player;
   assert.deepEqual(restored.spiritRoots, roots);
-  assert.equal(restored.skillBook.skillAt(2).id, 'liet-hoa-chuong');
+  assert.equal(restored.skillBook.skillAt(2), null);
+  assert.equal(restored.skillBook.skillAt(4).id, 'ngu-kiem-phi-hong');
 
   const importedProfile = {...progress, spiritRoots:roots, skills};
   const imported = {username:'imported', salt:'fake-salt', passwordHash:'fake-hash', revision:1, progress:importedProfile,
@@ -164,8 +168,9 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(importedAccount.character, imported.character);
   assert.deepEqual(importedAccount.progress.spiritRoots, roots);
   assert.deepEqual(importedAccount.progress.journeys['chuong-1'], chapter);
-  assert.equal(importedAccount.progress.skills.slots[1], 'liet-hoa-chuong');
+  assert.equal(importedAccount.progress.skills.slots[1], null);
   assert.equal(importedAccount.progress.skills.slots[2], null);
+  assert.equal(importedAccount.progress.skills.slots[3], 'ngu-kiem-phi-hong');
   const namedWithoutProgress = {...imported, username:'imported_new', revision:0, progress:null,
     character:{name:'Tuyết Linh', appearance:'female', skin:'nguyet-hoa'}};
   assert.equal(await store.importAccount(namedWithoutProgress), true);
@@ -254,4 +259,22 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
     body:{revision:positionedRevision,progress:{...positioned,cultivation:{...positioned.cultivation,progress:1}}}})).status,200);
   const {account:afterPractice}=await (await call('account',{token:loginToken})).json();
   assert.equal(afterPractice.progress.cultivation.progress,stop.view.progress);
+
+  const {x,y}=spiritStone;
+  const byStone={...afterPractice.progress,location:{map:'tong-mon',x,y}};
+  assert.equal((await call('progress',{method:'PUT',token:loginToken,headers:bound(standby),
+    body:{revision:afterPractice.revision,progress:byStone}})).status,200);
+  const choosePrimary=element=>call('play',{method:'POST',token:loginToken,headers:bound(standby),
+    body:{action:'select-primary-root',element}});
+  assert.equal((await (await choosePrimary('thuy')).json()).view.changed,false);
+  const primarySwitch=await (await choosePrimary('kim')).json();
+  assert.equal(primarySwitch.view.changed,true);
+  assert.equal(primarySwitch.view.primaryId,'kim');
+  assert.equal((await call('progress',{method:'PUT',token:loginToken,headers:bound(standby),
+    body:{revision:primarySwitch.revision,progress:{...byStone,spiritRoots:roots}}})).status,200);
+  const {account:withPrimary}=await (await call('account',{token:loginToken})).json();
+  assert.deepEqual(withPrimary.progress.spiritRoots, {...roots,primaryId:'kim'});
+  const {player:afterSwitch}=restorePlayer(withPrimary.progress);
+  assert.equal(afterSwitch.cultivation.initiation.element,'hoa');
+  assert.equal(afterSwitch.cultivation.progress,stop.view.progress);
 });

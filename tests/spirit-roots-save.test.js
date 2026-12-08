@@ -16,45 +16,54 @@ test('Tiến độ tài khoản giữ linh căn qua lưu và nạp lại', () =>
 
   const values = [.93, 0, 0, .99].values();
   const profile = player.awakenSpiritRoots(() => values.next().value);
-  assert.deepEqual(profile, {awakened:true, rootIds:['kim', 'moc', 'tho']});
+  assert.deepEqual(profile, {awakened:true, rootIds:['kim', 'moc', 'tho'], primaryId:'kim'});
   assert.deepEqual(updates, [profile]);
   assert.strictEqual(player.awakenSpiritRoots(() => assert.fail('Linh căn đã thức tỉnh')), profile);
-  assert.equal(player.skillBook.assign(2, 'kim-phong-tram'), true);
+  assert.equal(player.skillBook.assign(2, 'kim-phong-tram'), false);
 
   const saved = JSON.parse(JSON.stringify(snapshotPlayer(player, location)));
   assert.deepEqual(saved.spiritRoots, profile);
   const restored = restorePlayer(saved, undefined, options);
   assert.deepEqual(restored.location, location);
   assert.deepEqual(restored.player.spiritRoots, profile);
-  assert.equal(restored.player.skillBook.skillAt(2).id, 'kim-phong-tram');
+  assert.equal(restored.player.skillBook.skillAt(2), null);
   assert.strictEqual(restored.player.awakenSpiritRoots(() => assert.fail('Linh căn đã có trong tài khoản')),
     restored.player.spiritRoots);
   assert.deepEqual(updates, [profile]);
 });
 
-test('Hồ sơ lọc kỹ năng linh căn chưa sở hữu và bảng thử không đổi tiến độ thật', () => {
-  const fireSkill = 'liet-hoa-chuong';
-  const profile = {awakened:true, rootIds:['kim']};
+test('Lọc chiêu linh căn cũ và giữ chủ căn, Tu Vi từng căn, ô võ kỹ môn phái', () => {
+  const schoolSkill = 'ngu-kiem-phi-hong';
+  const profile = {awakened:true, rootIds:['kim', 'moc'], primaryId:'moc'};
+  const rootProgress = {kim:.32, moc:.71};
   const {player} = restorePlayer({
+    tier:'luyen-khi-1',
     spiritRoots:profile,
-    skills:{learned:[fireSkill], slots:[null, 'kim-phong-tram', fireSkill]}
+    skills:{learned:[schoolSkill, 'kim-phong-tram', 'liet-hoa-chuong'],
+      slots:[null, 'kim-phong-tram', schoolSkill, 'liet-hoa-chuong']},
+    cultivation:{progress:.32, initiation:{learned:true, element:'kim', rootProgress}}
   });
-  assert.equal(player.skillBook.skillAt(2).id, 'kim-phong-tram');
-  assert.equal(player.skillBook.skillAt(3), null);
-  assert.equal(player.skillBook.assign(3, fireSkill), false);
+  assert.equal(player.skillBook.skillAt(2), null);
+  assert.equal(player.skillBook.skillAt(3).id, schoolSkill);
+  assert.equal(player.skillBook.skillAt(4), null);
   const savedSkills = player.skillProgress;
-  assert.equal(savedSkills.learned.includes(fireSkill), false);
+  assert.deepEqual(savedSkills.learned, ['kiem-khi', schoolSkill]);
 
   player.setTestSpiritRoots({awakened:true, rootIds:['hoa']});
   assert.equal(player.skillBook.skillAt(2), null);
-  assert.equal(player.skillBook.assign(2, fireSkill), true);
-  assert.equal(player.skillBook.skillAt(2).id, fireSkill);
+  assert.equal(player.skillBook.assign(2, 'liet-hoa-chuong'), false);
   const snapshot = snapshotPlayer(player);
   assert.deepEqual(snapshot.spiritRoots, profile);
   assert.deepEqual(snapshot.skills, savedSkills);
+  assert.deepEqual(snapshot.cultivation.initiation.rootProgress, rootProgress);
+  const {player: restored} = restorePlayer(JSON.parse(JSON.stringify(snapshot)));
+  assert.deepEqual(restored.spiritRoots, profile);
+  assert.equal(restored.cultivation.initiation.element, 'kim');
+  assert.equal(restored.cultivation.progress, .32);
+  assert.deepEqual(restored.cultivation.initiation.rootProgress, rootProgress);
 
   player.setTestSpiritRoots(undefined);
-  assert.equal(player.skillBook.skillAt(2).id, 'kim-phong-tram');
-  assert.equal(player.skillBook.assign(3, fireSkill), false);
+  assert.equal(player.skillBook.skillAt(2), null);
+  assert.equal(player.skillBook.skillAt(3).id, schoolSkill);
   assert.deepEqual(player.skillProgress, savedSkills);
 });

@@ -1,5 +1,4 @@
 import { techniques } from './sword-combo.js';
-import { spiritRootSkills } from './spirit-root-skills.js';
 import { flyingSwordEffect, flyingSwordSkillId } from './flying-sword.js';
 import { swordDomainEffect, swordDomainSkillId } from './sword-domain.js';
 import { heavenBladeEffect, heavenBladeSkillId } from './heaven-blade.js';
@@ -104,8 +103,8 @@ const swordCultivatorSkills = Object.freeze([
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);
+const emptyCatalog = Object.freeze([]);
 
 export function getSkillCatalog(classId) {
-  const classSkills = catalogsByClass.get(classId);
-  return classSkills ? Object.freeze([...classSkills, ...spiritRootSkills]) : spiritRootSkills;
+  return catalogsByClass.get(classId) ?? emptyCatalog;
 }

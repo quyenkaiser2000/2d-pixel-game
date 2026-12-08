@@ -8,7 +8,6 @@ import { createSnowAtlases } from '../characters/snow-atlases.js';
 import { createSnowEffects } from '../effects/snow-effects.js';
 import { createCombat } from '../skills/combat.js';
 import { calculateHitDamage } from '../skills/combat-stats.js';
-import { spiritSkillHits } from '../skills/spirit-root-combat.js';
 import { createSnowCamps } from '../npcs/snow-camps.js';
 import { createSnowWolf } from '../npcs/snow-wolf.js';
 import { createMap } from './snow-forest.js';
@@ -60,10 +59,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),
     bodyMonster:() => monsterTargets(serverWolf ? undefined : enemy.bodyTarget()),
     talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp),
-    hitSpiritSkill:(attack,start,end)=>{
-      const campHit=hitCampWithSpirit(attack,start,end);
-      return (!serverWolf && enemy.hitSpiritSkill(attack,start,end)) || campHit;
-    },
     flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(flyingWolf())),
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
@@ -71,11 +66,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     announceDash:pvp.announceDash,
     fluidSwordMovement:pvp.lockingPlayer,
     hasPvpOpponent:pvp.hasPvpOpponent,
-    domainTargets:()=>monsterTargets(serverWolf ? undefined : enemy.domainTarget()),
+    domainTargets:()=>monsterTargets(serverWolf ? undefined : enemy.domainTarget(), domainCampTarget),
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
     remoteGuards:()=>pvp.remoteGuards(), remoteStunned:()=>pvp.remoteStunned(),
-    spiritTarget:()=>enemy.encounter.targeted && enemy.wolf.hp>0 ? enemy.wolf : lockedCamp,
-    healOnline:()=>pvp.online() ? pvp.spiritHeal() : undefined,
+    onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
     announceGuardianSword:pvp.announceGuardianSword,
@@ -98,28 +92,37 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp
   });
-  const spiritCampPositions=new WeakMap();
-
-  function damageCamp(mob,multiplier,defense=mob.defense) {
-    const damage=calculateHitDamage(multiplier,hero.player.stats.attack,defense);
+  function damageCamp(mob,multiplier,direct=false,opening=direct) {
+    const damage=calculateHitDamage(multiplier,hero.player.stats.attack,mob.defense,{
+      attackerRoots:direct ? combat.activeSpiritRoots() : undefined,
+      targetHp:mob.hp,targetMaxHp:mob.maxHp,direct,opening
+    });
     if (!camps.hit(mob,damage)) return false;
+    combat.markCombat(true);
     effects.burst(mob.x,mob.y,8,hero.direction,reducedEffects.matches?2:5,false);
     return true;
   }
 
   function campTarget(mob) {
     if (!camps.active(mob)) return;
+    function hit(multiplier,control,direct=false,opening=direct) {
+      damageCamp(mob,multiplier,direct,opening);
+      if (control?.stun || control?.launch) camps.stagger(mob,Math.max(control.stun ?? 0,control.launch ?? 0));
+    }
     return {key:mob.id,x:mob.x,y:mob.y,radius:12,
-      hit(multiplier,_axis,control) {
-        damageCamp(mob,multiplier);
-        if (control?.stun || control?.launch) camps.stagger(mob,Math.max(control.stun ?? 0,control.launch ?? 0));
-      },
+      hit:(multiplier,_axis,control)=>hit(multiplier,control),
+      hitDirect:(multiplier,opening,_axis,control)=>hit(multiplier,control,true,opening),
       bind:()=>camps.stagger(mob,1)
     };
   }
 
-  function monsterTargets(wolf) {
-    const targets=camps.mobs.filter(camps.active).map(campTarget);
+  function domainCampTarget(mob) {
+    const target=campTarget(mob);
+    return {...target,hit:(multiplier,first,pulse=true)=>damageCamp(mob,multiplier,pulse && Boolean(first))};
+  }
+
+  function monsterTargets(wolf, makeCampTarget = campTarget) {
+    const targets=camps.mobs.filter(camps.active).map(makeCampTarget);
     if (wolf) targets.push(wolf);
     return targets;
   }
@@ -132,37 +135,19 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       const forward=dx*axis.x+dy*axis.y;
       const side=dx*axis.lx+dy*axis.ly;
       if (forward>=-4 && forward<=technique.reach*directionReach(axis) && Math.abs(side)<=technique.lane+4) {
-        hit=damageCamp(mob,technique.damageMultiplier) || hit;
+        hit=damageCamp(mob,technique.damageMultiplier,true) || hit;
       }
-    }
-    return hit;
-  }
-
-  function hitCampWithSpirit(attack,start,end) {
-    const previous=spiritCampPositions.get(attack) ?? new Map();
-    spiritCampPositions.set(attack,previous);
-    let hit=false;
-    const {effect,axis}=attack;
-    for (const mob of camps.mobs) {
-      if (!camps.active(mob)) continue;
-      const lastPosition=previous.get(mob.id) ?? mob;
-      previous.set(mob.id,{x:mob.x,y:mob.y});
-      if (!spiritSkillHits(attack,mob,lastPosition,start,end)) continue;
-      if (!damageCamp(mob,effect.damageMultiplier,mob.defense*(1-(effect.defensePierce ?? 0)))) continue;
-      combat.emitSpiritEffect({phase:'hit',type:effect.type,effect,x:mob.x,y:mob.y,target:mob,
-        recoil:effect.type==='area' ? undefined : axis});
-      hit=true;
     }
     return hit;
   }
 
   function hitByCamp(attack,mob) {
     if (hero.hp<=0 || pvp.knockedOut() || (dash.active && !dash.swordLunge) || hero.jumpHeight>7) return;
-    const damage=calculateHitDamage(1,attack,hero.player.stats.defense);
+    const damage=calculateHitDamage(1,attack,hero.player.stats.defense,{defenderRoots:combat.activeSpiritRoots()});
     const remaining=Math.min(hero.hp,combat.absorbMonsterDamage(damage));
     if (!remaining) return;
     hero.hp-=remaining;
-    combat.markCombat();
+    combat.markCombat(true);
     pvp.hurt(remaining,mob.name);
     if (hero.hp>0) return;
     defeatedByCamp=mob;
@@ -220,7 +205,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       }
     } else enemy.updateWolf(dt,wasDashing,previousX,previousY);
     if (!serverWolf && hero.hp<hpBefore) {
-      combat.markCombat();
       pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
     }
     camps.update(dt);
@@ -289,11 +273,6 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
       Object.assign(hero,{x,y});
     },
     attack(){ cancelRun(); return combat.attack(); },
-    castSpiritSkill(skill){
-      if (!combat.castSpiritSkill(skill)) return false;
-      cancelRun();
-      return true;
-    },
     castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
     castSwordDomain(){
       if (pvp.knockedOut() || !combat.castSwordDomain()) return false;

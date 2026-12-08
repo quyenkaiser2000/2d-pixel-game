@@ -1,4 +1,5 @@
 import { meditationHpFractionPerSecond } from '../net/pvp-rules.js';
+import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
 
 const qiPerSecond = 15;
 const combatWaitMs = 5000;
@@ -6,7 +7,8 @@ const lastCombat = new WeakMap();
 
 export const meditationCombatWait = combatWaitMs / 1000;
 
-export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>performance.now()}) {
+export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>performance.now(),
+  spiritRoots=()=>hero.player.spiritRoots}) {
   let request;
   let waitingTime=0;
   let online = false;
@@ -81,7 +83,11 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
       return;
     }
     hero.meditationAge+=dt;
-    if (!online) hero.hp=Math.min(hero.player.stats.maxHp,hero.hp+hero.player.stats.maxHp*meditationHpFractionPerSecond*dt);
+    if (!online) {
+      const {maxHp}=hero.player.stats;
+      const {healingBonus}=spiritRootModifiers(spiritRoots());
+      hero.hp=Math.min(maxHp,hero.hp+maxHp*meditationHpFractionPerSecond*(1+healingBonus)*dt);
+    }
     // A suspended tab can process its elapsed time before receiving the server response.
     if (request===undefined) recoverQi(dt);
     else waitingTime+=dt;

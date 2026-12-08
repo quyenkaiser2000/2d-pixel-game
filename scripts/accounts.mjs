@@ -11,7 +11,7 @@ import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
-// Hồ sơ máy chủ dùng cho chỉ số giao đấu và quyền thi triển kỹ năng linh căn.
+// Hồ sơ máy chủ dùng cho chỉ số giao đấu, nội tại Linh căn và võ kỹ đã học.
 export function publicProfile(progress) {
   const {player} = restorePlayer(progress);
   return {
@@ -19,7 +19,7 @@ export function publicProfile(progress) {
     realm:player.tier.label,
     realmId:player.tier.realmId,
     power:calculateCombatPower(player.stats),
-    spiritRootIds:player.spiritRoots.rootIds,
+    spiritRoots:player.spiritRoots,
     learnedSkills:player.skillBook.snapshot().learned
   };
 }
@@ -29,7 +29,7 @@ const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
 const binding = digest => digest ? hash('play:'+digest) : undefined;
-const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','gather','select-root','release']);
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','gather','select-root','select-primary-root','release']);
 const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 
@@ -170,7 +170,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {
           accountApi.onPlayRevoked?.(previous.hash,previous.tab,4002);
         }
-        if (action==='advance' && view.changed && accountApi.onProgressSaved) {
+        if ((action==='advance' || action==='select-primary-root') && view.changed && accountApi.onProgressSaved) {
           const current=await store.publicAccount(account);
           accountApi.onProgressSaved(account.username,publicProfile(current.progress));
         }

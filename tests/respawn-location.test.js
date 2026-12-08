@@ -31,9 +31,12 @@ async function scenario(store, hash) {
 
 test('SQLite: máy chủ ghi vị trí hồi sinh vào nhân vật đã lưu', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'luyen-kiem-'));
-  t.after(() => rm(folder, {recursive:true, force:true}));
-  const store = await openAccountStore(join(folder, 'game.sqlite'), join(folder, 'accounts.json'));
-  t.after(() => store.close());
+  let store;
+  t.after(async () => {
+    await store?.close();
+    await rm(folder, {recursive:true, force:true});
+  });
+  store = await openAccountStore(join(folder, 'game.sqlite'), join(folder, 'accounts.json'));
   await scenario(store, 'a'.repeat(64));
 });
 

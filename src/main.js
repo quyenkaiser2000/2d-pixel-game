@@ -1,5 +1,5 @@
 import {brewPill, gatherAlchemyHerb} from './characters/alchemy.js';
-import {herbs} from './maps/tong-mon/layout.js';
+import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {isMounted} from './characters/mounts.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -27,7 +27,7 @@ import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipme
 import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
-import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots } from './characters/spirit-roots.js';
+import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
@@ -108,7 +108,7 @@ function projectOnlinePractice() {
   if (!player || !onlinePractice?.view.active) return;
   const {view,at}=onlinePractice;
   const elapsed=Math.max(0,(performance.now()-at)/1000);
-  const {progress,stoneTime}=cultivationTick(view.progress,view.stoneTime,elapsed,view.inPool);
+  const {progress,stoneTime}=cultivationTick(view.progress,view.stoneTime,elapsed,view.inPool,view.rootCount);
   player.cultivation.progress=progress;
   player.cultivation.initiation.rootProgress[view.element]=progress;
   player.cultivation.initiation.stoneTime=stoneTime;
@@ -385,6 +385,12 @@ function getSpiritRootView(player) {
   return {profile:test ?? player.spiritRoots, testing:Boolean(test)};
 }
 
+function canSelectPrimaryRoot(actor) {
+  if (!liveHero || !game || pendingMap || actor !== liveHero.player || liveHero.hp <= 0) return false;
+  return Boolean(actor.testSpiritRoots || (activeMap === defaultMap && !liveHero.cultivationIntent && game.combatRecovery() === 0 &&
+    Math.hypot(liveHero.x-spiritStone.x,liveHero.y-spiritStone.y) < interactionRadius));
+}
+
 function rollForge() {
   const mode = forgeTestRoll;
   forgeTestRoll = 'natural';
@@ -464,6 +470,25 @@ const showFeature = bindFeatureDialog(featureDialog, {
   selectTrainingRoot(element) {
     if (!liveHero || pendingMap || isCultivating() || chapterOneView(player).step !== 'lesson-channel-root') return false;
     return selectCultivationElement(player,element) && onTrainingAction('lesson-channel-root',element);
+  },
+  canSelectPrimaryRoot,
+  async selectPrimaryRoot(id) {
+    const actor = liveHero?.player;
+    if (!canSelectPrimaryRoot(actor)) return false;
+    const {profile, testing} = getSpiritRootView(actor);
+    const selected = withPrimarySpiritRoot(profile,id);
+    if (selected === profile) return false;
+    if (testing) actor.setTestSpiritRoots(selected);
+    else if (onlineAccount) {
+      const result = await accounts.play('select-primary-root', {element:id});
+      if (!result?.changed) return false;
+      actor.selectPrimarySpiritRoot(result.primaryId);
+    } else {
+      if (!actor.selectPrimarySpiritRoot(id)) return false;
+      savePlayerData('spirit-roots', actor, actor.spiritRoots);
+    }
+    showStatus(`${getSpiritRoot(id).name} đã trở thành chủ căn${testing ? ' thử nghiệm' : ''}.`);
+    return true;
   },
   inspectTrainingArmor() {
     return onTrainingAction('lesson-armor-defense');
@@ -972,7 +997,6 @@ const input = createInput(hud, {
       if (skill.action === 'heaven-sword') return session.castHeavenSword();
       if (skill.action === 'moon-sword') return session.castMoonSword();
       if (skill.action === 'basic-attack') return session.attack();
-      if (skill.action === 'spirit-root') return session.castSpiritSkill(skill);
       if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
       if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
       if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
@@ -1136,12 +1160,12 @@ progressionDebugDialog = bindProgressionDebug({
       return true;
     }
     if (!getSpiritRoot(id)) return false;
-    const {rootIds} = getSpiritRootView(activePlayer).profile;
+    const {rootIds, primaryId} = getSpiritRootView(activePlayer).profile;
     let updated;
     if (action === 'add' && !rootIds.includes(id)) updated = [...rootIds, id];
     if (action === 'remove' && rootIds.includes(id)) updated = rootIds.filter(rootId => rootId !== id);
     if (!updated) return false;
-    activePlayer.setTestSpiritRoots(createSpiritRootProfile({awakened:true, rootIds:updated}));
+    activePlayer.setTestSpiritRoots(createSpiritRootProfile({awakened:true, rootIds:updated, primaryId}));
     return true;
   },
   selectTier(id) {

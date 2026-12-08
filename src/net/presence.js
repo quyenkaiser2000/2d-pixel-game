@@ -14,7 +14,6 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
-const spiritHealListeners = new Set();
 const meditationListeners = new Set();
 const moonSwordListeners = new Set();
 const heavenSwordListeners = new Set();
@@ -137,12 +136,6 @@ function connect() {
     }
     if (data.t === 'fsc') {
       for (const listener of flyingSwordListeners) listener(data);
-      return;
-    }
-    if (data.t === 'spirit-heal-effect') {
-      if (data.phase === 'heal' || data.phase === 'heal-end') {
-        for (const listener of spiritHealListeners) listener(data.phase);
-      }
       return;
     }
     if (data.t !== 'w') return;
@@ -342,11 +335,6 @@ export const presence = {
     lastKiller = source;
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage), n:source}));
   },
-  sendSpiritHeal() {
-    if (meMap !== mapId || !me?.spiritHeal || socket?.readyState !== WebSocket.OPEN) return false;
-    socket.send(JSON.stringify({t:'spirit-heal', m:mapId}));
-    return true;
-  },
   sendMeditation(active) {
     if (!online()) return;
     const request=++meditationRequest;
@@ -371,7 +359,6 @@ export const presence = {
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },
-  onSpiritHeal(listener) { spiritHealListeners.add(listener); return () => spiritHealListeners.delete(listener); },
   onSwordDomain(listener) { swordDomainListeners.add(listener); return () => swordDomainListeners.delete(listener); },
   onHeavenBlade(listener) { heavenBladeListeners.add(listener); return () => heavenBladeListeners.delete(listener); },
   onGuard(listener) { guardListeners.add(listener); return () => guardListeners.delete(listener); },

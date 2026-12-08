@@ -1,7 +1,7 @@
 import {restoreAlchemy} from './alchemy.js';
 import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
-import { awakenSpiritRoots, createSpiritRootProfile } from './spirit-roots.js';
+import { awakenSpiritRoots, createSpiritRootProfile, withPrimarySpiritRoot } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
 import { restoreCharacterAppearance, startingAppearance } from './appearance.js';
@@ -21,7 +21,7 @@ export function createPlayer(tier = mortalTier, {
   const equipment = createEquipment();
   let spiritRoots = createSpiritRootProfile(savedSpiritRoots);
   const catalog = getSkillCatalog(character.classId);
-  const skillBook = createSkillBook(catalog, savedSkills, () => spiritRoots.rootIds);
+  const skillBook = createSkillBook(catalog, savedSkills);
   let testSpiritRoots, testSkillBook;
   const player = {
     ...character,
@@ -40,7 +40,13 @@ export function createPlayer(tier = mortalTier, {
     setTestSpiritRoots: {value(profile) {
       const layout = (testSkillBook ?? skillBook).snapshot();
       testSpiritRoots = profile;
-      testSkillBook = profile ? createSkillBook(catalog, layout, () => profile.rootIds) : undefined;
+      testSkillBook = profile ? createSkillBook(catalog, layout) : undefined;
+    }},
+    selectPrimarySpiritRoot: {value(id) {
+      const selected = withPrimarySpiritRoot(spiritRoots, id);
+      if (selected === spiritRoots) return false;
+      spiritRoots = selected;
+      return true;
     }},
     awakenSpiritRoots: {value(roll) {
       const awakened = awakenSpiritRoots(spiritRoots, roll);

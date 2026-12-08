@@ -1,4 +1,3 @@
-import { getSpiritRoot } from '../characters/spirit-roots.js';
 import { calculateHitDamage } from '../skills/combat-stats.js';
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { skillSlotCount } from '../skills/skill-book.js';
@@ -15,9 +14,9 @@ function icon() {
   return element;
 }
 
-function skillKind(skill, root) {
+function skillKind(skill) {
   const kind = skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
-  const classification = root ? `Hệ ${root.name}` : skill.gradeLabel;
+  const classification = skill.gradeLabel;
   return classification ? `${kind} · ${classification}` : kind;
 }
 
@@ -25,7 +24,7 @@ function skillState(entry) {
   if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
   if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
   if (entry.slot) return `Ô ${entry.slot}`;
-  return entry.skill.requiredSpiritRoot ? 'Đã mở' : 'Đã học';
+  return 'Đã học';
 }
 
 function canMoveSkill(entry) {
@@ -123,7 +122,6 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   const seal = find('[data-skills-seal]');
   const name = find('[data-skills-name]');
   const kind = find('[data-skills-kind]');
-  const stage = find('.skills-stage');
   const description = find('[data-skills-description]');
   const damage = find('[data-skills-damage]');
   const damageHeading = find('[data-skills-damage-heading]');
@@ -155,12 +153,10 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   let entries = [];
 
   function render() {
-    entries = player.skillBook.entries(player.tier)
-      .filter(({skill, learned}) => !skill.requiredSpiritRoot || learned);
+    entries = player.skillBook.entries(player.tier);
     selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
     selectedId = selected?.skill.id;
     const {skill, learned, slot, canLearn} = selected ?? {};
-    const root = getSpiritRoot(skill?.requiredSpiritRoot);
     const editable = canMoveSkill(selected);
     if (!editable) assigning = false;
 
@@ -176,7 +172,6 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       button.dataset.skillEntry = listed.id;
       button.dataset.learned = String(learned);
       button.dataset.skillDraggable = String(draggable);
-      button.toggleAttribute('data-elemental', Boolean(listed.requiredSpiritRoot));
       button.setAttribute('aria-pressed', String(listed.id === selectedId));
       art.dataset.skillIcon = listed.icon ?? '';
       label.textContent = listed.name;
@@ -197,12 +192,11 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
 
     seal.dataset.skillIcon = skill?.icon ?? '';
     seal.parentElement.hidden = !skill;
-    stage.toggleAttribute('data-elemental', Boolean(root));
     setText(name, skill?.name ?? 'Chưa có kỹ năng');
     kind.hidden = !skill;
     details.hidden = !skill;
     if (skill) {
-      setText(kind, skillKind(skill, root));
+      setText(kind, skillKind(skill));
       const summary = skill.action === 'guardian-sword'
         ? `Số linh kiếm ở cảnh giới hiện tại là ${getGuardianSwordProfileForTier(player.tier).bladeCount}. ${skill.description}`
         : skill.description ?? '';

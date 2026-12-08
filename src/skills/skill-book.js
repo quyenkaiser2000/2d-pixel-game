@@ -8,9 +8,9 @@ function isSkillSlot(slot) {
   return Number.isInteger(slot) && slot >= 1 && slot <= skillSlotCount;
 }
 
-export function createSkillBook(catalog, saved, getRootIds = () => []) {
+export function createSkillBook(catalog, saved) {
   const skills = new Map(catalog.map(skill => [skill.id, skill]));
-  const learned = new Set(catalog.filter(skill => skill.startsLearned && !skill.requiredSpiritRoot).map(skill => skill.id));
+  const learned = new Set(catalog.filter(skill => skill.startsLearned).map(skill => skill.id));
   const fixedSkills = new Map(catalog
     .filter(skill => skill.kind === 'active' && isSkillSlot(skill.fixedSlot))
     .map(skill => [skill.fixedSlot, skill.id]));
@@ -22,7 +22,7 @@ export function createSkillBook(catalog, saved, getRootIds = () => []) {
 
   function isLearned(skill) {
     if (!skill) return false;
-    return skill.requiredSpiritRoot ? getRootIds().includes(skill.requiredSpiritRoot) : learned.has(skill.id);
+    return learned.has(skill.id);
   }
 
   function canAssignSkill(id) {
@@ -37,7 +37,7 @@ export function createSkillBook(catalog, saved, getRootIds = () => []) {
   if (Array.isArray(saved?.learned)) {
     for (const id of saved.learned) {
       const skill = skills.get(id);
-      if (skill && !skill.requiredSpiritRoot) learned.add(id);
+      if (skill) learned.add(id);
     }
   }
   for (const id of learned) placeFixedSkill(skills.get(id));
@@ -49,7 +49,7 @@ export function createSkillBook(catalog, saved, getRootIds = () => []) {
   }
 
   function canLearn(skill, tier) {
-    if (!skill || skill.requiredSpiritRoot || isLearned(skill)) return false;
+    if (!skill || isLearned(skill)) return false;
     const meetsTier = !skill.minTierId || tierOrder.get(tier?.id) >= tierOrder.get(skill.minTierId);
     return meetsTier && (skill.prerequisites ?? []).every(id => isLearned(skills.get(id)));
   }
@@ -91,8 +91,7 @@ export function createSkillBook(catalog, saved, getRootIds = () => []) {
   }
 
   function snapshot() {
-    const rootSkills = catalog.filter(skill => skill.requiredSpiritRoot && isLearned(skill));
-    return {learned:[...learned, ...rootSkills.map(({id}) => id)], slots:slots.map((_, index) => skillAt(index + 1)?.id ?? null)};
+    return {learned:[...learned], slots:slots.map((_, index) => skillAt(index + 1)?.id ?? null)};
   }
 
   return {entries, skillAt, canAssignSlot, assign, learn, snapshot};

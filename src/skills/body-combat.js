@@ -113,6 +113,11 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
     playCue(kind);
   }
 
+  function strike(target,multiplier,axis,control,opening=true) {
+    if (target.hitDirect) target.hitDirect(scaled(multiplier),opening,axis,control);
+    else target.hit(scaled(multiplier),axis,control);
+  }
+
   function advanceCombo(previous) {
     const {age,step,axis}=action;
     const phase=comboSteps[step];
@@ -121,7 +126,7 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
       const charged=contact ? power() : false;
       if (contact) {
         const target=contact.target;
-        target.hit(scaled(phase.multiplier*(charged?1.35:1)),axis,step===2?{push:12}:undefined);
+        strike(target,phase.multiplier*(charged?1.35:1),axis,step===2?{push:12}:undefined);
       }
       const point=contact?.target ?? {x:hero.x+axis.x*phase.reach,y:hero.y+axis.y*phase.reach};
       impact(point,step===2||formTime>0?'dragon-palm':step===1?'elbow':'fist',contact?(step===2?4:2):0,
@@ -148,13 +153,13 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
         const stop=Math.max(current,contact.distance-3);
         Object.assign(hero,travelOnGround(world,hero,{x:from.x+axis.x*stop,y:from.y+axis.y*stop}));
         const pierce=seals>=3;
-        contact.target.hit(scaled(1.35),axis,{stun:.4});
+        strike(contact.target,1.35,axis,{stun:.4});
         let rear;
         if (pierce) {
           const behind=contact.distance+(contact.target.radius ?? 9)*2;
           rear=contactAlong(targets().filter(target=>target.key!==contact.target.key && target!==contact.target &&
             (target.x-contact.target.x)*axis.x+(target.y-contact.target.y)*axis.y>0),from,axis,behind+47,rush.halfWidth,behind);
-          rear?.target.hit(scaled(.9),axis,{stun:.4});
+          if (rear) strike(rear.target,.9,axis,{stun:.4});
         }
         impact(contact.target,'horn',4,pierce,{axis,from:origin(),rear:rear?.target});
         gain();
@@ -181,7 +186,7 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
           const dx=target.x-hero.x, dy=target.y-hero.y, distance=Math.hypot(dx,dy);
           const outward=distance ? {x:dx/distance,y:dy/distance} : axis;
           const control=charged ? distance<=20 ? {launch:.6} : {push:10} : undefined;
-          target.hit(scaled(charged?2.65:2.05),outward,control);
+          strike(target,charged?2.65:2.05,outward,control);
         }
         impact(hero,'slam',charged?9:6,charged,{axis,radius:slam.area.radius});
       }
@@ -204,7 +209,7 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
       } else if (skill===ascent) {
         const area=ascentArea(action.seals);
         for (const target of targets()) {
-          if (inSkillArea(end,area,target)) target.hit(scaled(3.25+(action.seals-3)*.9),axis,{launch:1});
+          if (inSkillArea(end,area,target)) strike(target,3.25+(action.seals-3)*.9,axis,{launch:1});
         }
         impact(end,'ascend',12,true,{seals:action.seals,radius:area.radius,axis});
       } else {
@@ -255,7 +260,8 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
           const along=Math.max(0,Math.min(length,dx*heading.x+dy*heading.y));
           if (pass.has(key) || Math.hypot(dx-heading.x*along,dy-heading.y*along)>13+(target.radius ?? 9)) continue;
           pass.add(key);
-          target.hit(scaled(pass===flight.out?1.85:1.35),heading);
+          const outbound=pass===flight.out;
+          strike(target,outbound?1.85:1.35,heading,undefined,outbound || !flight.out.has(key));
           impact(target,'dragon-hit',3,false,{axis:heading});
         }
       }

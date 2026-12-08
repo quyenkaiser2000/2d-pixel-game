@@ -1,24 +1,22 @@
-import { getSpiritRootSkill } from '../skills/spirit-root-skills.js';
-
 function root(id, name, role, talent) {
-  return Object.freeze({id, name, role, talent:Object.freeze(talent), skill:getSpiritRootSkill(id)});
+  return Object.freeze({id, name, role, talent:Object.freeze(talent)});
 }
 
 export const spiritRoots = Object.freeze([
   root('kim', 'Kim', 'Xuyên giáp', {
-    id:'kim-cot', name:'Kim Cốt', description:'Ngưng linh lực thành phong mang, tăng khả năng xuyên phòng ngự.'
+    id:'kim-cot', name:'Kim Cốt', description:'Đòn trực tiếp xuyên một phần Phòng ngự của mục tiêu. Có lợi khi đánh kẻ địch giáp dày.'
   }),
   root('moc', 'Mộc', 'Hồi phục', {
-    id:'sinh-tuc', name:'Sinh Tức', description:'Hấp thu sinh khí để tăng hiệu quả hồi phục theo thời gian.'
+    id:'sinh-tuc', name:'Sinh Tức', description:'Hồi Máu chậm trong giao tranh và tăng tốc hồi Máu khi ngồi thiền.'
   }),
-  root('thuy', 'Thủy', 'Khống chế', {
-    id:'thuy-mach', name:'Thủy Mạch', description:'Điều hòa kinh mạch để hồi Chân khí đều hơn.'
+  root('thuy', 'Thủy', 'Hồi Chân khí', {
+    id:'thuy-mach', name:'Thủy Mạch', description:'Hồi Chân khí tự nhiên nhanh hơn sau 3 giây không tiêu Chân khí.'
   }),
   root('hoa', 'Hỏa', 'Bộc phát', {
-    id:'chich-tam', name:'Chích Tâm', description:'Tụ hỏa trong đan điền, khuếch đại sát thương lên mục tiêu đang bị thiêu đốt.'
+    id:'chich-tam', name:'Chích Tâm', description:'Tăng sát thương nhịp trực tiếp đầu tiên của mỗi đòn lên mục tiêu đang có từ 70% Máu trở lên.'
   }),
   root('tho', 'Thổ', 'Chống chịu', {
-    id:'thach-cot', name:'Thạch Cốt', description:'Ổn định thân thể, giảm sức đẩy lùi từ đòn nặng.'
+    id:'thach-cot', name:'Thạch Cốt', description:'Giảm sát thương nhận vào sau khi tính Phòng ngự, trước khi tính lớp giáp bảo hộ.'
   })
 ]);
 
@@ -40,15 +38,22 @@ export function getSpiritRoot(id) {
   return rootsById.get(id);
 }
 
-function profileWithRoots(rootIds) {
-  return Object.freeze({awakened:rootIds.length > 0, rootIds:Object.freeze(rootIds)});
+function profileWithRoots(rootIds, primaryId) {
+  const awakened = rootIds.length > 0;
+  const primary = rootIds.includes(primaryId) ? primaryId : rootIds[0];
+  return Object.freeze({awakened, rootIds:Object.freeze(rootIds), ...(awakened && {primaryId:primary})});
 }
 
 export function createSpiritRootProfile(saved) {
   const rootIds = saved?.awakened === true && Array.isArray(saved.rootIds)
     ? [...new Set(saved.rootIds.filter(id => rootsById.has(id)))]
     : [];
-  return profileWithRoots(rootIds);
+  return profileWithRoots(rootIds, saved?.primaryId);
+}
+
+export function withPrimarySpiritRoot(profile, id) {
+  if (!profile?.awakened || !profile.rootIds.includes(id) || profile.primaryId === id) return profile;
+  return profileWithRoots(profile.rootIds, id);
 }
 
 function rollRootCount(value) {

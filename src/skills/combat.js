@@ -1,4 +1,5 @@
 import {conMount, isMounted} from '../characters/mounts.js';
+import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
 import {createBodyCombatFx, drawBodyAim} from '../effects/body-combat-fx.js';
@@ -9,8 +10,6 @@ import { directions, directionFromVector, directionReach } from '../characters/d
 import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
 import { calculateCombatPower, dashStaminaCost } from './combat-stats.js';
 import { techniques } from './sword-combo.js';
-import { createSpiritDefense, spiritAreaCenter } from './spirit-root-combat.js';
-import { createSpiritRootEffects, spiritAttackTiming } from '../effects/spirit-root-effects.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
@@ -49,9 +48,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   canAct:canActBase=()=>true,
   targetDirection=()=>0,
   hitEnemy=()=>false,
-  hitSpiritSkill=()=>{},
-  spiritTarget=()=>undefined,
-  healOnline=()=>undefined,
+  onlineHealth=()=>false,
   meditateOnline=()=>undefined,
   // Ngự Kiếm Phi Hồng: mục tiêu ngoài cọc tập ({key,x,y,hit(multiplier,formation)}), mục tiêu đang khóa,
   // và báo lên máy chủ khi thi triển (trả về mã lần thi triển, hoặc undefined khi chơi một mình).
@@ -91,13 +88,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const clock = () => performance.now() / 1000;
   let knockedDown = false, recoveryAction;
   const canAct = () => canActBase() && !heroStatus.stunned(clock());
-  const meditation=createMeditation(hero,{canAct,send:meditateOnline,showStatus,idleTitle});
+  const spiritRoots=()=>onlineHealth() ? hero.player.spiritRoots : hero.player.testSpiritRoots ?? hero.player.spiritRoots;
+  const meditation=createMeditation(hero,{canAct,send:meditateOnline,showStatus,idleTitle,spiritRoots});
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   const afterimages = Array.from({length:4}, () => ({age:0, life:0}));
   const dashGhosts = Array.from({length:12}, () => ({age:0, life:0}));
-  const spiritEffects = createSpiritRootEffects(reducedEffects);
-  const spiritDefense = createSpiritDefense(hero, spiritEffects.emit);
-  const spiritAttacks = [];
   const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
   const moonCasts = [];
   const heavenCasts = [];
@@ -120,7 +115,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const heavenFx = createHeavenSwordFx(reducedEffects);
   const guardianFx = createGuardianSwordFx(reducedEffects);
   let swordFreeze = 0, localCastId = 0;
-  let qiDelay = 0, spiritNotice = 0;
+  let qiDelay = 0, spiritNotice = 0, healingWindow = 0;
   const lungeHits = new Set();
 
   const dashDuration=dashDodgeSeconds, dashCooldown=.58, dashAttackWindow=.115;
@@ -163,9 +158,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
-  function markCombat() {
+  function markCombat(contact = false) {
     dismount();
     meditation.markCombat();
+    if (contact) healingWindow = meditationCombatWait;
   }
 
   function directedInput() {
@@ -176,7 +172,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function windingUp() {
     return heavenCasts.some(cast => cast.local && cast.age < cast.profile.releaseAt) ||
       moonCasts.some(cast => cast.local && cast.stage === 0) ||
-      spiritAttacks.some(attack => attack.age < attack.release) ||
       swordCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
       domainCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
       bladeCasts.some(cast => cast.owner === 'local' && cast.busy());
@@ -353,7 +348,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     let remaining = 0;
     for (const cast of heavenCasts) if (cast.local) remaining = Math.max(remaining, cast.profile.releaseAt-cast.age);
     for (const cast of moonCasts) if (cast.local && cast.stage === 0) remaining = Math.max(remaining, moonSwordSweepStages[0].at-cast.age);
-    for (const cast of spiritAttacks) remaining = Math.max(remaining, cast.release-cast.age);
     for (const cast of swordCasts) if (cast.owner === 'local') remaining = Math.max(remaining, flyingSwordTiming.busy-cast.t);
     for (const cast of domainCasts) if (cast.owner === 'local') remaining = Math.max(remaining, swordDomainTiming.busy-cast.t);
     for (const cast of bladeCasts) if (cast.owner === 'local') remaining = Math.max(remaining, heavenBladeLockEnd(cast)-cast.t);
@@ -417,6 +411,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (lungeHits.has(target.key) || !swordLungeHits(from,hero,axis,target) || !swordPathClear(from,target)) continue;
       lungeHits.add(target.key);
       if (target.post) strikeTrainingTarget(target.post,axis);
+      else if (target.hitDirect) target.hitDirect(phaPhongKiemEffect.damageMultiplier);
       else target.hit?.(phaPhongKiemEffect.damageMultiplier);
       impact.force+=1.9;
       burst(target.x,target.y,18,dash.direction,reducedEffects.matches?3:8,true);
@@ -548,6 +543,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         }
         advanceHeavenSword(cast,cast.age,pveSwordTargets,(target,stage) => {
           if (target.post) strikeTrainingTarget(target.post,{x:0,y:-1});
+          else if (!stage.isShock && target.hitDirect) target.hitDirect(stage.damageMultiplier);
           else target.hit?.(stage.damageMultiplier);
         });
       }
@@ -678,6 +674,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         advanceMoonSword(cast,cast.age,pveSwordTargets,(target,stage) => {
           const dx = target.x - cast.x, dy = target.y - cast.y, length = Math.hypot(dx,dy) || 1;
           if (target.post) strikeTrainingTarget(target.post, {x:dx/length, y:dy/length});
+          else if (target.hitDirect) hitFromCast(cast,target,stage.damageMultiplier);
           else target.hit?.(stage.damageMultiplier);
           force = Math.max(force, stage === moonSwordRecallStage ? 4 : 2);
         });
@@ -685,6 +682,12 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       }
       if (cast.age >= moonSwordLife || (cast.local && hero.hp <= 0)) moonCasts.splice(i,1);
     }
+  }
+
+  function hitFromCast(cast,target,multiplier) {
+    const hit = cast.directHits ??= new Set();
+    target.hitDirect(multiplier,!hit.has(target.key));
+    hit.add(target.key);
   }
 
   function castFlyingSword() {
@@ -758,6 +761,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           const length = Math.hypot(axis.x, axis.y) || 1;
           axis.x /= length; axis.y /= length;
           if (target.post) strikeTrainingTarget(target.post, axis);
+          else if (target.hitDirect) hitFromCast(cast,target,flyingSwordEffect.bladeMultiplier);
           else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
         },
         explode(explosion, caught) {
@@ -838,7 +842,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         explode(caught) {
           for (const target of caught) {
             if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
-            else target.hit?.(swordDomainEffect.explosionMultiplier, false, true);
+            else target.hit?.(swordDomainEffect.explosionMultiplier, false, false);
           }
         }
       });
@@ -897,6 +901,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       cast.update(elapsed, local && !Number.isFinite(cast.startAt) ? domainTargetsFor() : [], {
         strike(target, multiplier) {
           if (target.post) strikeTrainingTarget(target.post, {x:cast.aim.x, y:cast.aim.y});
+          else if (target.hitDirect) target.hitDirect(multiplier);
           else target.hit?.(multiplier);
         }
       });
@@ -989,79 +994,29 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return {type:'line', direction:cast.direction, frame:follow < .42 ? 2 : 3, lean:Math.max(0, 1 - follow) ** 2};
   }
 
-  function castSpiritSkill(skill) {
-    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress!==undefined || windingUp()) return false;
-    meditation.stop();
-    const {effect} = skill;
-    let axis, center;
-    if (effect.type === 'heal') {
-      if (hero.hp >= hero.player.stats.maxHp) {
-        spiritNotice = 1.6;
-        showStatus('Sinh lực đã đầy');
-        return false;
-      }
-      const online = healOnline();
-      if (!(online ?? spiritDefense.cast(effect))) {
-        spiritNotice = 1.6;
-        showStatus('Chưa thể hồi máu bằng Linh căn ở trạng thái hiện tại');
-        return false;
-      }
-    } else if (effect.type === 'shield') spiritDefense.cast(effect);
-    else {
-      const target = spiritTarget();
-      const dx = target ? target.x - hero.x : 0;
-      const dy = target ? target.y - hero.y : 0;
-      const distance = Math.hypot(dx,dy);
-      hero.direction = directionFromVector(dx,dy) || targetDirection() || directedInput() || hero.direction;
-      axis = directions[hero.direction];
-      if (distance > 0) axis = {x:dx/distance, y:dy/distance, lx:-dy/distance, ly:dx/distance};
-      if (effect.type === 'area') center = spiritAreaCenter(effect, hero, axis, target);
-    }
-    dismount();
-    const cast={phase:'cast', type:effect.type, effect, hero, x:hero.x, y:hero.y, axis, direction:hero.direction,
-      centerX:center?.x, centerY:center?.y};
-    spiritEffects.emit(cast);
-    if (axis) {
-      markCombat();
-      spiritAttacks.push({...cast, ...spiritAttackTiming(effect), center, age:0, reached:0});
-      hero.stride=0;
-    }
-    hero.dashRecovery=0;
-    stopSliding();
-    qiDelay = qiRecoveryDelay;
-    spiritNotice = 1.6;
-    if (effect.type !== 'heal') announcePveCast(skill.id, undefined, talismanLock()?.key === 'wolf');
-    showStatus(skill.name);
-    return true;
-  }
-
-  function updateSpirit(dt) {
-    spiritDefense.update(dt);
-    spiritEffects.update(dt);
+  function updateResources(dt, ambient = false) {
     if (spiritNotice > 0) {
       spiritNotice = Math.max(0, spiritNotice - dt);
       if (!spiritNotice && !hero.meditating) showStatus(idleTitle());
     }
-    if (!canAct() || hero.hp <= 0) {
-      spiritAttacks.length=0;
+    if (hero.hp <= 0) {
+      healingWindow = 0;
       return;
     }
-    for (let index=spiritAttacks.length-1;index>=0;index--) {
-      const attack=spiritAttacks[index];
-      attack.age+=dt;
-      if (attack.age < attack.release) continue;
-      const {arrival, release, reach, reachAtRelease}=attack;
-      const progress=clamp((attack.age-release)/(arrival-release),0,1);
-      const front=reachAtRelease+(reach-reachAtRelease)*progress;
-      const hit=hitSpiritSkill(attack,attack.reached,front);
-      if (hit || progress>=1) spiritAttacks.splice(index,1);
-      else attack.reached=front;
-    }
+    const healingTime = Math.min(dt, healingWindow);
+    healingWindow = Math.max(0, healingWindow - dt);
     if (hero.meditating) return;
+    const {maxHp, maxQi} = hero.player.stats;
+    const {combatHealingRate, qiRecoveryBonus} = spiritRootModifiers(spiritRoots());
+    if (healingTime > 0 && combatHealingRate > 0 && !onlineHealth() && hero.hp < maxHp) {
+      hero.hp = Math.min(maxHp, hero.hp + maxHp * combatHealingRate * healingTime);
+    }
+    if (ambient || !canAct()) return;
     const recoveryTime = Math.max(0, dt - qiDelay);
     qiDelay = Math.max(0, qiDelay - dt);
-    const {maxQi} = hero.player.stats;
-    if (hero.qi < maxQi) hero.qi = Math.min(maxQi, hero.qi + maxQi * qiRecoveryPerSecond * recoveryTime);
+    if (hero.qi < maxQi) {
+      hero.qi = Math.min(maxQi, hero.qi + maxQi * qiRecoveryPerSecond * (1 + qiRecoveryBonus) * recoveryTime);
+    }
   }
 
   function landStrike(technique) {
@@ -1114,9 +1069,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt,false);
     recoverStamina(dt);
+    // Suspended tabs must also age the finite combat recovery window.
+    updateResources(dt,true);
     meditation.update(dt);
     recoverEnvironment(effects,dt);
-    spiritEffects.recoverEnvironment(dt);
     ageTrails(dt);
     tickTrainingTargets(trainingPosts,dt);
   }
@@ -1149,7 +1105,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     updateHeavenBlades(dt);
     hero.speedScale = heroStatus.speedScale(clock());
     hero.stunned = heroStatus.stunned(clock());
-    updateSpirit(dt);
+    updateResources(dt);
     recoverStamina(dt);
     meditation.update(dt);
     effects.update(dt);
@@ -1253,9 +1209,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
+    activeSpiritRoots:spiritRoots,
     castSwordLunge, swordActionBuffer, sampleRenderFrame,
-    advanceAmbient,toggleMeditation,meditationReady:meditation.ready,stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,toggleMount,dismount,
-    castSpiritSkill, absorbMonsterDamage:damage=>body.guardDamage(spiritDefense.absorb(damage)), emitSpiritEffect:spiritEffects.emit,
+    advanceAmbient,toggleMeditation,meditationReady:meditation.ready,combatRecovery:meditation.remaining,
+    stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,toggleMount,dismount,
+    absorbMonsterDamage:body.guardDamage,
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,
     setSkillAim(getAim) { skillAim = getAim; },
@@ -1271,7 +1229,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         bodyDomainFx.draw(ctx,project,layer,state,reducedEffects?.matches);
         bodyFx.draw(ctx,project,hero,state,layer,reducedEffects?.matches);
       } else talisman.draw(ctx,project,layer,aim);
-      spiritEffects.draw(ctx, project, layer);
       swordFx.draw(ctx, project, layer, swordCasts);
       const now = clock();
       const stunned = remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []);
@@ -1289,7 +1246,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         guardianFx.draw(ctx,project,layer,casts);
       }
     },
-    spiritCasterPose:() => swordDomainPose() ?? heavenBladePose() ?? flyingSwordPose() ?? moonSwordPose() ?? heavenSwordPose() ?? spiritEffects.casterPose(),
+    spiritCasterPose:() => swordDomainPose() ?? heavenBladePose() ?? flyingSwordPose() ?? moonSwordPose() ?? heavenSwordPose(),
     remoteCasterPose:id => heavenBladePose(id) ?? flyingSwordPose(id),
     pvpMotion:fluidSwordMovement,
     syncHeavenBlade({id, x, y, aim, startAt}) {
@@ -1326,7 +1283,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     castSwordDomain, addRemoteSwordDomain, applyStatus, applyKnockdown, castSwordGuard, guardBroken, castHeavenBlade, addRemoteHeavenBlade,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
-    castFlyingSword, addRemoteFlyingSword, spiritTargetRecoil:spiritEffects.targetRecoil,
-    clearSpiritEffects() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); spiritAttacks.length=0; spiritDefense.clear(); spiritEffects.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); knockedDown=false; recoveryAction=undefined; guardUntil=0; },
+    castFlyingSword, addRemoteFlyingSword,
+    clearSpiritEffects() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); knockedDown=false; recoveryAction=undefined; guardUntil=0; healingWindow=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

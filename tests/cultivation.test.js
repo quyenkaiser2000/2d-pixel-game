@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { advanceCultivation } from '../src/characters/cultivation.js';
 import { cultivationTiers, foundationTier, perfectedTier } from '../src/characters/cultivation-tiers.js';
+import { allCultivationRootsFull, practiceCultivation, selectCultivationElement } from '../src/characters/intro-cultivation.js';
 import { applyPlayerTier, createPlayer } from '../src/characters/player.js';
+import { restorePlayer } from '../src/characters/player-save.js';
 import { calculateCombatPower, calculateHitDamage, calculateSwordComboDamage } from '../src/skills/combat-stats.js';
 
 const startingTier = cultivationTiers[0];
@@ -60,6 +62,25 @@ test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và �
   }
   assert.equal(cultivation.breakthroughCount, 0);
   assert.equal(hero.hp, 100);
+});
+
+test('Luyện đủ mọi căn ở Linh Trì tốn thêm 10% thời gian mỗi căn kể từ Luyện Khí', () => {
+  const elements = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
+  for (const [index, totalSeconds] of [1000, 1100, 1200, 1300, 1400].entries()) {
+    const rootIds = elements.slice(0, index + 1);
+    const {player} = restorePlayer({tier:startingTier.id,
+      spiritRoots:{awakened:true, rootIds}, cultivation:{initiation:{learned:true, element:'kim'}}});
+    const secondsPerRoot = totalSeconds / rootIds.length;
+    for (const element of rootIds) {
+      assert.equal(selectCultivationElement(player, element), true);
+      assert.equal(player.cultivation.progress, 0);
+      assert.equal(practiceCultivation(player, secondsPerRoot - 1, true), true);
+      assert.ok(player.cultivation.progress < 1, `${element} đầy sớm khi có ${rootIds.length} căn`);
+      assert.equal(practiceCultivation(player, 1, true), true);
+      assert.equal(player.cultivation.progress, 1, `${element} chưa đầy khi có ${rootIds.length} căn`);
+    }
+    assert.equal(allCultivationRootsFull(player), true);
+  }
 });
 
 test('Viên Mãn cần ổn định căn cơ, Trúc Cơ cần chính tuyến và tiêu hao đúng một viên đan mỗi lần thử', () => {

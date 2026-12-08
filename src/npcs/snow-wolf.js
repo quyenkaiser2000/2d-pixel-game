@@ -4,7 +4,6 @@ import {directions, directionFromVector, directionReach} from '../characters/dir
 import {addCraftMaterials, rollEquipmentDrops} from '../characters/equipment-crafting.js';
 import {enhancementMetalId, enhancementProtectionId, equipmentMaterialDrops, refinementMaterialId} from '../characters/equipment.js';
 import {calculateHitDamage} from '../skills/combat-stats.js';
-import {createSpiritPulse, spiritSkillHits} from '../skills/spirit-root-combat.js';
 import {techniques} from '../skills/sword-combo.js';
 import {swordDomainEffect} from '../skills/sword-domain.js';
 
@@ -20,7 +19,8 @@ const wolfDefeatNotice = `Đã hạ Tuyết Lang · Nhận ${wolfMaterials.fang}
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
-  const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,emitSpiritEffect,resetJump}=combat;
+  const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,resetJump}=combat;
+  const spiritRoots=()=>combat.activeSpiritRoots?.() ?? hero.player.spiritRoots;
   const {showStatus,showTarget}=hud;
 
   const wolfHome = {x:128,y:bridgeY};
@@ -43,7 +43,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
   const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false};
-  let slow, burn, stun=0, launch;
+  let slow, stun=0, launch;
   function onWolfBank(x,y) {
     return x<riverX(y)-riverHalfWidth-2;
   }
@@ -79,6 +79,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function damageWolf(damage) {
     if (wolf.hp <= 0 || encounter.outcome) return;
     wolf.hp=Math.max(0,wolf.hp-damage);
+    if (damage > 0) combat.markCombat?.(true);
     if (!wolf.hp) {
       wolf.target=null;
       wolf.defeatFrame=wolf.state==='lunge'?3:wolf.state==='windup'?2:wolf.moving?1:0;
@@ -98,52 +99,29 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   function hitWolf(technique,axis) {
     if (!wolfInReach(technique,axis)) return false;
-    damageWolf(calculateHitDamage(technique.damageMultiplier,hero.player.stats.attack,wolfStats.defense));
+    damageWolf(wolfDamage(technique.damageMultiplier,true));
     wolf.recoil=.19;
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
     burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?5:16,false);
     return true;
   }
 
-  function emitSpiritImpact(phase, effect, recoil) {
-    emitSpiritEffect({phase, type:effect.type, effect, x:wolf.x, y:wolf.y, target:wolf, recoil});
-  }
-
-  function hitSpiritSkill(cast, start, end) {
-    const {effect, axis, x, y}=cast;
-    const previous=cast.previousTarget ?? wolf;
-    cast.previousTarget={x:wolf.x,y:wolf.y};
-    if (encounter.outcome || !onWolfBank(x,y) ||
-        !spiritSkillHits(cast,wolf,previous,start,end)) return false;
-    const dx=x-wolf.x, dy=y-wolf.y;
-    const distance=Math.hypot(dx,dy) || 1;
-    if (!wolfPathClear(dx/distance,dy/distance,distance)) return false;
-
-    const {attack}=hero.player.stats;
-    const defense=wolfStats.defense*(1-(effect.defensePierce ?? 0));
-    damageWolf(calculateHitDamage(effect.damageMultiplier,attack,defense));
-    emitSpiritImpact('hit',effect,effect.type==='area' ? undefined : axis);
-    if (wolf.hp <= 0) return true;
-    if (effect.slowFraction) slow={remaining:effect.duration,multiplier:1-effect.slowFraction};
-    if (effect.burnMultiplier) {
-      const damage=calculateHitDamage(effect.burnMultiplier,attack,defense);
-      burn=createSpiritPulse(effect,()=>{
-        if (wolf.hp<=0) return;
-        damageWolf(damage);
-        emitSpiritImpact('burn',effect);
-      });
-    }
-    return true;
+  function wolfDamage(multiplier, direct = false, opening = direct) {
+    return calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense,{
+      attackerRoots:direct ? spiritRoots() : undefined, targetHp:wolf.hp, targetMaxHp:wolfMaxHealth, direct, opening
+    });
   }
 
   // Ngự Kiếm Phi Hồng: sói là một mục tiêu cho phi kiếm, sát thương tính tại chỗ như các chiêu khác.
   function flyingSwordTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
-    return {key:'wolf', x:wolf.x, y:wolf.y-4, radius:16, hit(multiplier) {
-      damageWolf(calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense));
+    function strike(multiplier,direct,opening) {
+      damageWolf(wolfDamage(multiplier,direct,opening));
       wolf.recoil=.19;
       burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?4:12,false);
-    }};
+    }
+    return {key:'wolf', x:wolf.x, y:wolf.y-4, radius:16, hit:multiplier=>strike(multiplier,false),
+      hitDirect:(multiplier,opening=true)=>strike(multiplier,true,opening)};
   }
 
   function talismanTarget() {
@@ -158,8 +136,11 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function bodyTarget() {
     const target=flyingSwordTarget();
     if (!target) return;
-    return {...target,y:wolf.y,hit(multiplier,axis,control) {
-      if (multiplier>0) target.hit(multiplier);
+    function strike(multiplier,axis,control,direct=false,opening=true) {
+      if (multiplier>0) {
+        if (direct) target.hitDirect(multiplier,opening);
+        else target.hit(multiplier);
+      }
       if (!control || wolf.hp<=0) return;
       if (control.push) {
         moveWolf(axis.x*control.push,axis.y*control.push,0);
@@ -171,19 +152,24 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
         stun=Math.max(stun,control.launch);
         launch={time:control.launch,total:control.launch};
       }
-    }};
+    }
+    return {...target,y:wolf.y,hit:strike,
+      hitDirect:(multiplier,opening,axis,control)=>strike(multiplier,axis,control,true,opening)};
   }
 
   // Kiếm Vực: sói trong vùng bị chém, lần đầu choáng 3 giây rồi chậm.
   function domainTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
-    return {key:'wolf', x:wolf.x, y:wolf.y, hit(multiplier, first) {
-      damageWolf(calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense));
+    function strike(multiplier,first,direct = false,opening = direct) {
+      damageWolf(wolfDamage(multiplier,direct,opening));
       wolf.recoil=.12;
       if (first) stun=Math.max(stun,swordDomainEffect.stunSeconds);
       slow={remaining:Math.max(slow?.remaining ?? 0,(first?swordDomainEffect.stunSeconds:0)+swordDomainEffect.slowSeconds),
         multiplier:1-swordDomainEffect.slowFraction};
-    }};
+    }
+    return {key:'wolf', x:wolf.x, y:wolf.y,
+      hit(multiplier,first,pulse=true) { strike(multiplier,first,pulse && Boolean(first)); },
+      hitDirect(multiplier,opening=true) { strike(multiplier,false,true,opening); }};
   }
 
   function moveWolf(dx,dy,dt) {
@@ -320,11 +306,12 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       encounter.dodged=true;
       return;
     }
-    const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense);
+    const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense,{defenderRoots:spiritRoots()});
     const remaining=absorbMonsterDamage(damage);
     if (!remaining) return;
     if (onHurt && !onHurt(remaining)) return;
     hero.hp=Math.max(0,hero.hp-remaining);
+    combat.markCombat?.(true);
     encounter.hurt=.30;
     if (hero.hp) return;
     wolf.target=null;
@@ -378,8 +365,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     encounter.hurt=Math.max(0,encounter.hurt-dt);
     wolf.pounceCooldown=Math.max(0,wolf.pounceCooldown-dt);
     wolf.evadeCooldown=Math.max(0,wolf.evadeCooldown-dt);
-    if (encounter.outcome) return;
-    if (burn && !burn(dt)) burn=undefined;
     if (encounter.outcome) return;
     if (launch) {
       launch.time=Math.max(0,launch.time-dt);
@@ -492,7 +477,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
     Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false});
-    slow=burn=launch=undefined; stun=0; wolf.bodyLift=0;
+    slow=launch=undefined; stun=0; wolf.bodyLift=0;
     resetJump();
     clearSpiritEffects();
     fight.index=-1; fight.age=0; fight.freeze=0; fight.direction=-1; fight.queued.length=0;
@@ -504,6 +489,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, hitSpiritSkill, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

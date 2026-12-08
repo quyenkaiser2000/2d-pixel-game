@@ -1,10 +1,10 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {advanceFromPractice, allCultivationRootsFull, practiceCultivation, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
+import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, practiceCultivation, selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {brewPill, gatherAlchemyHerb, pillCount, requiredPill} from '../src/characters/alchemy.js';
-import {herbs} from '../src/maps/tong-mon/layout.js';
+import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
 
 const leaseMs = 45_000;
 export const isPlayTab = value => typeof value==='string' && /^[a-f0-9-]{36}$/.test(value);
@@ -21,6 +21,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   if (action==='revoke' && state?.hash!==hash) return {status:200};
 
   const {player,location}=restorePlayer(saved.progress);
+  const rootCount = cultivationRootCount(player);
   const original=player.cultivation.progress;
   const {initiation}=player.cultivation;
   const starting=action==='start';
@@ -34,8 +35,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const until = interrupted ? Math.min(end,combatAt) : end;
   if (active && state.element) selectCultivationElement(player,state.element);
   const edits = ['boost','brew','gather','select-root'].includes(action);
-  const gained=active && practiceCultivation(player,Math.max(0,until-state.started)/1000,state.inPool ?? true);
-  const commitGain=active && (expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
+  // Old sessions accrued at the single-root rate. Settle that time before changing their rate.
+  const priorRootCount = active ? state.rateRootCount ?? 1 : rootCount;
+  const rateChanged = active && priorRootCount !== rootCount;
+  const gained=active && practiceCultivation(player,Math.max(0,until-state.started)/1000,state.inPool ?? true,priorRootCount);
+  const commitGain=active && (rateChanged || expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
     player.cultivation.progress===1);
   let changed=commitGain && gained;
   if (commitGain) delete state.started;
@@ -45,6 +49,10 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     state.started=now;
     state.inPool=inPool;
     state.element=initiation.element;
+    state.rateRootCount=rootCount;
+  } else if (active && rateChanged) {
+    state.started=now;
+    state.rateRootCount=rootCount;
   }
   let reason, applied = false;
   if (action==='boost') {
@@ -54,6 +62,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   if (action==='select-root') {
     applied = !active && typeof details.element === 'string' && selectCultivationElement(player, details.element);
     if (!applied) reason = 'Dừng vận công và chọn một Linh căn đã thức tỉnh.';
+  }
+  if (action==='select-primary-root') {
+    const atStone = location?.map === 'tong-mon' && Math.hypot(location.x-spiritStone.x,location.y-spiritStone.y)<interactionRadius;
+    applied = !active && canAct && atStone && player.selectPrimarySpiritRoot(details.element);
+    if (!applied) reason = 'Đến cạnh Đá Thử Linh, kết thúc giao tranh và chọn một phụ căn đã thức tỉnh.';
   }
   if (action==='brew') {
     applied = canAct && canStartAlchemyTraining(player) && brewPill(player, details.recipe);
@@ -81,9 +94,12 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
   return {status:200,state:next,progress,view:{
-    at:now, active, element:initiation.element, roots:initiation.rootProgress, alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false, progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
+    at:now, active, element:initiation.element, roots:initiation.rootProgress, rootCount:cultivationRootCount(player),
+    alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
+    progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
     ...(edits || action==='advance'?{changed:action==='advance'?player.tier.id!==saved.progress?.tier:applied,
       balance:player.currency.linhThach}:{}),
+    ...(action==='select-primary-root'?{changed:applied,primaryId:player.spiritRoots.primaryId}:{}),
     ...(action==='advance'?{tier:player.tier.id,breakthroughCount:player.cultivation.breakthroughCount,
       }:{}),
     ...(reason ? {reason} : {}),

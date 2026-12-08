@@ -9,8 +9,23 @@ export const stoneDuration = 60;
 export const stoneMultiplier = 1.5;
 export const poolCultivationPerSecond = .001;
 export const fieldCultivationPerSecond = .00001;
+const extraTimePerRoot = .10;
 export const formatCultivationPercent = progress => `${progress === 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-10))}%`;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+
+export function cultivationRootCount(player) {
+  return player.tier === mortalTier ? 1 : Math.max(1, player.spiritRoots.rootIds.length);
+}
+
+export function cultivationTimeMultiplier(rootCount) {
+  return 1 + (rootCount - 1) * extraTimePerRoot;
+}
+
+export function cultivationRate(inPool, rootCount = 1) {
+  const baseRate = inPool ? poolCultivationPerSecond : fieldCultivationPerSecond;
+  // Divide the layer's time budget evenly across its roots.
+  return baseRate * rootCount / cultivationTimeMultiplier(rootCount);
+}
 
 export function restoreIntroCultivation(saved, roots, legacyProgress = 0) {
   const learned = roots.awakened && saved?.learned === true;
@@ -57,19 +72,19 @@ export function startCultivationStone(player, count = 1) {
   return true;
 }
 
-export function cultivationTick(progress, stoneTime, dt, inPool) {
-  const rate = inPool ? poolCultivationPerSecond : fieldCultivationPerSecond;
+export function cultivationTick(progress, stoneTime, dt, inPool, rootCount = 1) {
+  const rate = cultivationRate(inPool, rootCount);
   const boosted = inPool ? Math.min(dt, stoneTime, (1 - progress) / (rate * stoneMultiplier)) : 0;
   const next = progress + (dt + boosted * (stoneMultiplier - 1)) * rate;
   return {progress:next >= 1 - 1e-12 ? 1 : next, stoneTime:Math.max(0, stoneTime - boosted)};
 }
 
-export function practiceCultivation(player, dt, inPool = false) {
+export function practiceCultivation(player, dt, inPool = false, rootCount = cultivationRootCount(player)) {
   const {cultivation} = player;
   const practice = cultivation.initiation;
   if (!canCultivateTier(player) || !player.spiritRoots.rootIds.includes(practice.element) ||
       cultivation.progress >= 1 || !(dt > 0)) return false;
-  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool);
+  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool, rootCount);
   cultivation.progress = next.progress;
   (practice.rootProgress ??= {})[practice.element] = next.progress;
   practice.stoneTime = next.stoneTime;

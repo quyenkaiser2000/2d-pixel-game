@@ -1,7 +1,17 @@
 import { getSpiritRoot, spiritRoots } from '../characters/spirit-roots.js';
-import { formatNumber, setText } from './hud.js';
+import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
+import { setText } from './hud.js';
 
-export function bindSpiritRootsPanel(section, selectTrainingRoot) {
+const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:4});
+const effectText = {
+  kim:({defensePierce}) => `Xuyên ${percent.format(defensePierce)} Phòng ngự`,
+  moc:({healingBonus, combatHealingRate}) => `+${percent.format(healingBonus)} tốc độ hồi Máu khi thiền · Hồi ${percent.format(combatHealingRate)} Máu tối đa/giây trong giao tranh`,
+  thuy:({qiRecoveryBonus}) => `+${percent.format(qiRecoveryBonus)} tốc độ hồi Chân khí tự nhiên`,
+  hoa:({openingBonus}) => `+${percent.format(openingBonus)} sát thương mở đòn`,
+  tho:({damageReduction}) => `Giảm ${percent.format(damageReduction)} sát thương nhận vào`
+};
+
+export function bindSpiritRootsPanel(section, {selectTrainingRoot, selectPrimaryRoot}) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -22,6 +32,7 @@ export function bindSpiritRootsPanel(section, selectTrainingRoot) {
               data-spirit-root-option="${id}" aria-pressed="false" aria-controls="spirit-root-info">
             <span class="spirit-root-glyph" aria-hidden="true"></span>
             <span>${name}</span>
+            <small data-spirit-root-rank></small>
           </button>
         `).join('')}
       </div>
@@ -34,30 +45,22 @@ export function bindSpiritRootsPanel(section, selectTrainingRoot) {
           </div>
           <span data-spirit-root-ownership></span>
         </div>
-        <div class="spirit-root-abilities">
-          <div class="spirit-root-skill-card">
-            <header class="spirit-root-skill-heading">
-              <span class="spirit-root-skill-art" data-spirit-root-skill-art aria-hidden="true"></span>
-              <div>
-                <p class="spirit-root-label">Kỹ năng linh căn</p>
-                <h5 data-spirit-root-skill></h5>
-              </div>
-            </header>
-            <p data-spirit-root-skill-description></p>
-            <dl class="spirit-root-skill-costs">
-              <div><dt>Chân khí</dt><dd data-spirit-root-skill-qi></dd></div>
-              <div><dt>Hồi chiêu</dt><dd data-spirit-root-skill-cooldown></dd></div>
-            </dl>
-            <p class="spirit-root-skill-state" data-spirit-root-skill-state></p>
-          </div>
-          <div>
-            <p class="spirit-root-label">Thiên phú · Dự kiến</p>
-            <h5 data-spirit-root-talent></h5>
-            <p data-spirit-root-talent-description></p>
-          </div>
+        <div class="spirit-root-talent-card">
+          <header class="spirit-root-talent-heading">
+            <div>
+              <p class="spirit-root-label">Thiên phú</p>
+              <h5 data-spirit-root-talent></h5>
+            </div>
+            <span data-spirit-root-weight></span>
+          </header>
+          <p data-spirit-root-talent-description></p>
+          <p data-spirit-root-talent-effect></p>
         </div>
-        <p class="spirit-root-preview" data-spirit-root-skill-mode></p>
-        <div class="cultivation-footer"><button type="button" data-select-training-root hidden></button></div>
+        <p class="spirit-root-preview" data-primary-root-hint hidden></p>
+        <div class="cultivation-footer spirit-root-actions">
+          <button type="button" data-select-primary-root hidden>Chọn làm chủ căn</button>
+          <button type="button" data-select-training-root hidden></button>
+        </div>
       </div>
     </div>
   `;
@@ -73,20 +76,26 @@ export function bindSpiritRootsPanel(section, selectTrainingRoot) {
   const ownership = find('data-spirit-root-ownership');
   const talent = find('data-spirit-root-talent');
   const talentDescription = find('data-spirit-root-talent-description');
-  const skill = find('data-spirit-root-skill');
-  const skillArt = find('data-spirit-root-skill-art');
-  const skillDescription = find('data-spirit-root-skill-description');
-  const skillQi = find('data-spirit-root-skill-qi');
-  const skillCooldown = find('data-spirit-root-skill-cooldown');
-  const skillState = find('data-spirit-root-skill-state');
-  const skillMode = find('data-spirit-root-skill-mode');
+  const effect = find('data-spirit-root-talent-effect');
+  const weight = find('data-spirit-root-weight');
+  const primary = find('data-select-primary-root');
+  const primaryHint = find('data-primary-root-hint');
   const choose = find('data-select-training-root');
   const buttons = Array.from(options.querySelectorAll('button'));
   let ownedIds = new Set();
   let trialActive = false;
   let training = false;
+  let canChoosePrimary = false;
+  let changingPrimary = false;
   let previousProfile;
   let selectedId;
+
+  function rootRank(id) {
+    if (!ownedIds.has(id)) return 'locked';
+    return id === (previousProfile?.primaryId ?? previousProfile?.rootIds?.[0]) ? 'primary' : 'secondary';
+  }
+
+  const rankLabel = {primary:'Chủ căn', secondary:'Phụ căn', locked:'Chưa thức tỉnh'};
 
   function showSelectedRoot(id) {
     const root = getSpiritRoot(id);
@@ -100,24 +109,21 @@ export function bindSpiritRootsPanel(section, selectTrainingRoot) {
     info.dataset.owned = String(owned);
     setText(name, root.name);
     setText(role, root.role);
-    setText(ownership, owned ? 'Đã thức tỉnh' : 'Chưa thức tỉnh');
+    const rank = rootRank(id);
+    info.dataset.rootRank = rank;
+    setText(ownership, rankLabel[rank]);
     choose.hidden = !training;
     choose.disabled = !owned || trialActive;
     setText(choose, `Dẫn khí hệ ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
-    skillArt.dataset.skillIcon = root.skill.icon;
-    setText(skill, root.skill.name);
-    setText(skillDescription, root.skill.description);
-    setText(skillQi, formatNumber(root.skill.qiCost));
-    setText(skillCooldown, `${formatNumber(root.skill.cooldown)} giây`);
-    setText(skillState, owned ? 'Gán vào ô 2–8 trong bảng Kỹ năng.' : `Tự mở khi thức tỉnh linh căn hệ ${root.name}.`);
-    let mode = 'Kỹ năng dùng trong PvE.';
-    if (root.id === 'moc') {
-      mode = 'Chơi online cần linh căn Mộc đã thức tỉnh và 8 giây ngoài giao tranh PvP.';
-      if (owned && trialActive) mode += ' Linh căn Mộc thử nghiệm dùng khi chơi cục bộ.';
-    }
-    setText(skillMode, mode);
+    setText(weight, owned ? `${percent.format(spiritRootWeight(previousProfile,id))} hiệu lực` : 'Xem trước · 100%');
+    const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id};
+    setText(effect, effectText[id](spiritRootModifiers(reference)));
+    primary.hidden = rank !== 'secondary';
+    primary.disabled = changingPrimary || !canChoosePrimary;
+    primaryHint.hidden = rank !== 'secondary' || canChoosePrimary;
+    setText(primaryHint, 'Đến cạnh Đá Thử Linh ở Tông Môn để đổi chủ căn.');
   }
 
   options.addEventListener('click', event => {
@@ -130,24 +136,42 @@ export function bindSpiritRootsPanel(section, selectTrainingRoot) {
     if (training && ownedIds.has(selectedId) && !trialActive) selectTrainingRoot?.(selectedId);
   });
 
-  return function showSpiritRoots(profile, {testing = false, trainingLesson = false} = {}) {
+  primary.addEventListener('click', async () => {
+    if (!canChoosePrimary || changingPrimary || rootRank(selectedId) !== 'secondary') return;
+    const id = selectedId;
+    changingPrimary = primary.disabled = true;
+    try {
+      if (await selectPrimaryRoot(id) && id === selectedId && !section.hidden) {
+        buttons.find(button => button.dataset.spiritRootOption === id)?.focus();
+      }
+    } finally {
+      changingPrimary = false;
+      showSelectedRoot(selectedId);
+    }
+  });
+
+  return function showSpiritRoots(profile, {testing = false, trainingLesson = false, canSelectPrimary = false} = {}) {
     training = trainingLesson;
     ownedIds = new Set(profile?.awakened ? profile.rootIds : []);
     trialActive = testing;
+    canChoosePrimary = canSelectPrimary;
+    const profileChanged = previousProfile !== profile;
+    previousProfile = profile;
     const awakened = ownedIds.size > 0;
     section.dataset.awakened = String(awakened);
     test.hidden = !testing;
     setText(count, awakened ? `${ownedIds.size} linh căn` : 'Chưa thức tỉnh');
     for (const button of buttons) {
       const root = getSpiritRoot(button.dataset.spiritRootOption);
-      const owned = ownedIds.has(root.id);
-      button.dataset.owned = String(owned);
-      button.setAttribute('aria-label', `${root.name} · ${owned ? 'Đã thức tỉnh' : 'Chưa thức tỉnh'}`);
+      const rank = rootRank(root.id);
+      button.dataset.owned = String(rank !== 'locked');
+      button.dataset.rootRank = rank;
+      setText(button.querySelector('[data-spirit-root-rank]'), rank === 'locked' ? '—' : rankLabel[rank]);
+      button.setAttribute('aria-label', `${root.name} · ${rankLabel[rank]}`);
     }
-    if (!selectedId || (previousProfile !== profile && !ownedIds.has(selectedId))) {
-      selectedId = ownedIds.values().next().value ?? spiritRoots[0].id;
+    if (!selectedId || (profileChanged && !ownedIds.has(selectedId))) {
+      selectedId = profile?.primaryId ?? ownedIds.values().next().value ?? spiritRoots[0].id;
     }
-    previousProfile = profile;
     showSelectedRoot(selectedId);
   };
 }

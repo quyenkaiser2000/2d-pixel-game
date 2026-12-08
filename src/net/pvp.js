@@ -58,7 +58,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Ngự Kiếm Phi Hồng: người chơi khác là mục tiêu của phi kiếm; sát thương và kiếm trận do máy chủ tính.
   function flyingSwordTargets() {
     const boss=nearbyWorldBoss();
-    if (boss) return [{key:bossRules().id,x:boss.x,y:boss.y,radius:bossRules().hitRadius}];
+    if (boss) {
+      const point=bossRules().bodyPoint?.(hero.x) ?? boss;
+      return [{key:bossRules().id,x:point.x,y:point.y,radius:bossRules().hitRadius}];
+    }
     if (!others || presence.me()?.ko || safe()) return [];
     return others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
       hit(multiplier, explosion, blade, cast, point) {
@@ -71,10 +74,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function flyingSwordLock() {
     const target = lockedHero();
     if (target && isBossLock(lockedId)) {
-      // Boss rất to: kiểm tầm theo điểm gần nhất trong vùng đánh trúng, không phải tâm thân.
-      const radius=bossRules().hitRadius*.9, distance=Math.hypot(target.x-hero.x,target.y-hero.y);
-      const ratio=distance>radius ? (distance-radius)/distance : 0;
-      return {key:lockedId, x:hero.x+(target.x-hero.x)*ratio, y:hero.y+(target.y-hero.y)*ratio};
+      // Boss rất to: kiểm tầm và rơi chiêu theo điểm gần nhất trên thân, không phải tâm hay rìa vòng.
+      const point=bossRules().bodyPoint?.(hero.x) ?? target;
+      return {key:lockedId, x:point.x, y:point.y};
     }
     return target ? {key:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
   }

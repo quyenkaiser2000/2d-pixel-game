@@ -12,6 +12,8 @@ export const kunBoss = {
   hitRadius:360,
   bodyHalfLength:220,
   lockRange:1180,
+  // Điểm gần nhất trên thân (đầu tới giữa lưng) để chiêu khoá kiểm tầm và rơi trúng thân, không rơi xuống nước trống.
+  bodyPoint(x) { return {x:Math.max(this.focus.x-160,Math.min(this.focus.x+345,x)),y:this.focus.y}; },
   tail:{name:'Vẫy Đuôi Triều',windup:1260,duration:650,recovery:1400,range:610,halfAngle:.93,damage:1.30},
   surge:{name:'Côn Xuyên Hải',windup:1450,duration:1640,recovery:1550,range:1050,halfWidth:46,depth:66,damage:1.68},
   breach:{name:'Trồi Khỏi Vực',windup:1600,duration:980,recovery:1860,radius:162,damage:1.85},

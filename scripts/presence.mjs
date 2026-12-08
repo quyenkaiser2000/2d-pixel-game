@@ -982,7 +982,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const cast=player.worldBossFlyingSword;
     if (!cast) return;
     if (!inWorldBossFight(player) || cast.done()) { player.worldBossFlyingSword=undefined; return; }
-    const boss=worldBossTarget(player,now);
+    const found=worldBossTarget(player,now);
+    const body=found && sharedPveMaps.get(player.map).boss.bodyPoint?.(cast.x);
+    const boss=found && (body ? {...found,x:body.x,y:body.y} : found);
     cast.update(tickMs/1000,boss?[boss]:[],{
       hit:()=>boss.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,boss.key)),
       explode:(_center,caught)=>{ if (caught.length) boss.hitWolf(flyingSwordEffect.explosionMultiplier); }

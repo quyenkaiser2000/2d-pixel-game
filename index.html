@@ -171,6 +171,7 @@
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
           aria-haspopup="dialog" aria-controls="feature-dialog"><span class="mobile-achievements-label">Thành tựu</span></button>
       </div>
+      <button id="dungeon-leave-button" class="dungeon-leave" type="button" hidden>Rời bí cảnh</button>
       <button id="minimap-button" class="hud-minimap" type="button" aria-label="Mở bản đồ" aria-haspopup="dialog" aria-controls="map-dialog" title="Mở bản đồ">
         <span class="hud-minimap-field"><canvas id="minimap-view" width="192" height="192" aria-hidden="true"></canvas></span>
         <span class="hud-minimap-bezel" aria-hidden="true"></span>
@@ -306,6 +307,7 @@
   <dialog id="map-dialog" class="hud-dialog hud-map-dialog" aria-labelledby="map-dialog-title">
     <header class="hud-dialog-heading">
       <h2 id="map-dialog-title">Bản đồ</h2>
+      <button type="button" id="map-dungeon-leave" class="dungeon-leave" hidden>Rời bí cảnh</button>
       <button type="button" class="hud-dialog-close" aria-label="Đóng bản đồ" autofocus>×</button>
     </header>
     <div class="hud-map-caption">

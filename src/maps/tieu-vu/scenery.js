@@ -1,4 +1,5 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
+import {retreatScenery} from './layout.js';
 
 // All sprites share a foot origin. The same silhouette can cast a shadow and
 // be sorted against a character without baking either into the ground tiles.
@@ -219,18 +220,15 @@ function sprite(draw) {
 
 export function createRetreatScenery() {
   const lamp=sprite(lantern);
-  const gardens=[731,256,933].map(seed=>sprite(g=>planting(g,seed)));
-  const rocks=sprite(g=>planting(g,574,false));
   const plum=sprite(g=>floweringPlum(g,358,false));
   const youngPlum=sprite(g=>floweringPlum(g,981,true));
-  const objects=[
-    [342,308,1.58,plum], [968,267,1.05,gardens[1]],
-    [192,488,.98,rocks], [1075,494,1.2,gardens[0]],
-    [312,695,1.13,gardens[1]], [939,718,1.22,youngPlum],
-    [523,132,.85,rocks], [793,142,.93,gardens[2]],
-    [355,873,.98,rocks], [920,896,.82,rocks],
-    [421,233,.95,lamp], [859,233,.95,lamp], [427,681,1.02,lamp], [853,681,1.02,lamp]
-  ].sort((a,b)=>a[1]-b[1]);
+  const sprites={
+    lamp:[lamp],plum:[plum],youngPlum:[youngPlum],
+    rocks:[sprite(g=>planting(g,574,false))],
+    bamboo:[731,256,933].map(seed=>sprite(g=>planting(g,seed)))
+  };
+  const objects=retreatScenery.map(([x,y,scale,kind,variant=0])=>
+    [x,y,scale,sprites[kind][variant]]);
   function visible(x,y,scale,b) {
     return x+192*scale>b.x && x-98*scale<b.x+b.width && y+64*scale>b.y && y-166*scale<b.y+b.height;
   }

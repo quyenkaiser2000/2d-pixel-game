@@ -4,7 +4,7 @@ import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
 import { directionFromVector, directions } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
-import { safeMaps, knockdownRecoveryMs } from './pvp-rules.js';
+import { safeMaps, knockdownRecoveryMs, nearestInArea } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
@@ -58,7 +58,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Ngự Kiếm Phi Hồng: người chơi khác là mục tiêu của phi kiếm; sát thương và kiếm trận do máy chủ tính.
   function flyingSwordTargets() {
     const boss=nearbyWorldBoss();
-    if (boss) return [{key:bossRules().id,x:boss.x,y:boss.y,radius:bossRules().hitRadius}];
+    if (boss) return [{key:bossRules().id,...nearestInArea(hero,boss,bossRules().hitRadius),radius:bossRules().hitRadius}];
     if (!others || presence.me()?.ko || safe()) return [];
     return others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
       hit(multiplier, explosion, blade, cast, point) {
@@ -72,9 +72,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const target = lockedHero();
     if (target && isBossLock(lockedId)) {
       // Boss rất to: kiểm tầm theo điểm gần nhất trong vùng đánh trúng, không phải tâm thân.
-      const radius=bossRules().hitRadius*.9, distance=Math.hypot(target.x-hero.x,target.y-hero.y);
-      const ratio=distance>radius ? (distance-radius)/distance : 0;
-      return {key:lockedId, x:hero.x+(target.x-hero.x)*ratio, y:hero.y+(target.y-hero.y)*ratio};
+      return {key:lockedId, ...nearestInArea(hero,target,bossRules().hitRadius)};
     }
     return target ? {key:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
   }

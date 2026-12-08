@@ -1743,6 +1743,7 @@ async function showMap(id, route) {
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;
+    syncDungeonLeave();
     wakeLocation();
     setText(minimapTitle, map.name);
     showStatus(status.textContent);
@@ -1960,6 +1961,24 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
     }
   }
 });
+// Nút "Rời bí cảnh" luôn hiện trên HUD và trong bản đồ khi đang ở trong bí cảnh.
+function syncDungeonLeave() {
+  for (const button of document.querySelectorAll('.dungeon-leave')) button.hidden=!dungeons.has(activeMap);
+}
+for (const button of document.querySelectorAll('.dungeon-leave')) {
+  button.addEventListener('click',async()=>{
+    if (pendingMap || button.disabled) return;
+    button.disabled=true;
+    try {
+      if (mapDialog.open) mapDialog.close();
+      const destination=dungeonReturnMap ?? defaultMap;
+      if (await showMap(destination)) {
+        dungeonReturnMap=undefined;
+        rememberMapInUrl(destination);
+      }
+    } finally { button.disabled=false; syncDungeonLeave(); }
+  });
+}
 document.querySelector('#dungeons-button').addEventListener('click',()=>{
   if (liveHero && !pendingMap && !isDialogOpen()) dungeonPanel.open();
 });

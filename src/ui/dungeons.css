@@ -204,3 +204,17 @@
 }
 .dungeon-party li span { color: #ffe0a7; text-align: right }
 #party-invite-dialog { width: min(calc(100% - 24px), 430px) }
+
+.dungeon-leave {
+  min-height: 34px;
+  padding: 0 12px;
+  color: #ffe6ae;
+  background: #5b2f2f;
+  border: 1px solid #f7d68b;
+  border-radius: 6px;
+  font: 700 12px/1 var(--ui-font);
+  cursor: pointer;
+}
+.dungeon-leave:is(:hover, :focus-visible) { background: #7a3a3a }
+.dungeon-leave:disabled { opacity: .55; cursor: default }
+.dungeon-leave[hidden] { display: none }

@@ -25,7 +25,7 @@ test('Lượt bí cảnh sang ngày mới lúc 00:00 giờ Việt Nam',()=>{
   assert.equal(nextDungeonAdmission(dungeon,{...admitted,admitted_until:0},after).day,'2026-12-09');
 });
 
-test('Tổ đội trừ lượt chung, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
+test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ phòng khi kết nối lại và chặn người ngoài', {timeout:10000}, async t=>{
   const folder=await mkdtemp(join(tmpdir(),'party-dungeon-'));
   const file=join(folder,'game.sqlite');
   const names=['leader','member','third','outsider'];
@@ -76,7 +76,7 @@ test('Tổ đội trừ lượt chung, giữ phòng khi kết nối lại và ch
   const results=await Promise.all([leader.enter(),leader.enter()]);
   for (const result of results) {
     assert.equal(result.status,200);
-    assert.deepEqual((await result.json()).items,[{id,used:1,limit:3,active:true}]);
+    assert.deepEqual((await result.json()).items,[{id,used:0,limit:3,active:true}]);
   }
   const run=api.dungeonRun(leader.accountId,id);
   assert.ok(run?.id);
@@ -98,12 +98,17 @@ test('Tổ đội trừ lượt chung, giữ phòng khi kết nối lại và ch
   let memberSocket=await member.connect();
   const roomMessage=m=>m.m===id && m.iceBoss;
   assert.ok(await mapReply(memberSocket,roomMessage));
+  const used=async player=>(await (await player.call('dungeons')).json()).items[0].used;
+  assert.equal(await used(member),1);
+  assert.equal(await used(leader),0);
+  assert.equal(await used(third),0);
   const closed=once(memberSocket,'close');
   memberSocket.terminate();
   await closed;
   assert.equal((await member.call('play',{action:'claim'})).status,200);
   memberSocket=await member.connect();
   assert.ok(await mapReply(memberSocket,roomMessage));
+  assert.equal(await used(member),1);
   memberSocket.close();
   assert.deepEqual((await (await member.enter()).json()).items,[{id,used:1,limit:3,active:true}]);
 

@@ -330,7 +330,12 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).id,run.id);
   await store.saveDungeonPosition(run.id,accountId,{x:1900,y:950});
   assert.deepEqual((await store.dungeonRun(accountId,dungeonId)).position,{x:1900,y:950});
+  assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:0,limit:3,active:true}]);
+  assert.equal(await store.enterDungeonRun(run.id,achievementAccount.id,Date.now()),true);
+  assert.equal(await store.enterDungeonRun(run.id,achievementAccount.id,Date.now()),true);
+  assert.equal((await store.dungeonRun(accountId,dungeonId)).enteredAt,undefined);
   assert.deepEqual((await (await enterDungeon()).json()).items,[{id:dungeonId,used:1,limit:3,active:true}]);
+  assert.equal((await store.dungeonRun(achievementAccount.id,dungeonId)).enteredAt>0,true);
   await store.finishDungeonRun(run.id,Date.now());
   assert.equal(await store.dungeonRun(accountId,dungeonId),undefined);
 

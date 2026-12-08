@@ -329,6 +329,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
   accountApi.dungeonRun = (accountId,id) => store.dungeonRun(accountId,id);
+  accountApi.enterDungeonRun = (runId,accountId,now=Date.now()) => store.enterDungeonRun(runId,accountId,now);
   accountApi.finishDungeonRun = (id,now) => store.finishDungeonRun(id,now);
   accountApi.saveDungeonPosition = (id,accountId,position) => store.saveDungeonPosition(id,accountId,position);
   // Tên người chơi theo cookie đăng nhập (dùng cho kết nối "thấy nhau").

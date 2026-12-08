@@ -27,6 +27,7 @@ export const sqlitePartySchema = `
     x integer,
     y integer,
     entered_at integer,
+    eliminated_at integer,
     check ((x is null) = (y is null)),
     primary key (run_id, account_id)
   ) strict;
@@ -36,7 +37,7 @@ export const sqlitePartySchema = `
 const query = (sql,...params) => ({sql,params});
 const activeRun = (accountId,id,now) => query(`
   select r.id, r.expires_at, r.dungeon_id, m.x, m.y, m.entered_at from @dungeon_run_members m join @dungeon_runs r on r.id=m.run_id
-  where m.account_id=? and r.dungeon_id=? and r.expires_at>? and r.completed_at is null
+  where m.account_id=? and r.dungeon_id=? and r.expires_at>? and r.completed_at is null and m.eliminated_at is null
   order by r.expires_at desc limit 1`,accountId,id,now);
 const admission = (accountId,id) => query(
   'select day,used,admitted_until from @dungeon_admissions where account_id=? and dungeon_id=?',accountId,id);
@@ -57,7 +58,7 @@ export function* saveDungeonPosition(id,accountId,{x,y}) {
 export function* enterDungeonRun(runId,accountId,now=Date.now()) {
   const [member]=yield query(`select m.entered_at, r.dungeon_id from @dungeon_run_members m
     join @dungeon_runs r on r.id=m.run_id
-    where m.run_id=? and m.account_id=? and r.expires_at>? and r.completed_at is null @lock`,runId,accountId,now);
+    where m.run_id=? and m.account_id=? and r.expires_at>? and r.completed_at is null and m.eliminated_at is null @lock`,runId,accountId,now);
   if (!member) return false;
   if (member.entered_at!=null) return true;
   const dungeon=dungeons.get(member.dungeon_id);
@@ -70,6 +71,14 @@ export function* enterDungeonRun(runId,accountId,now=Date.now()) {
     do update set day=excluded.day,used=excluded.used,admitted_until=0`,accountId,member.dungeon_id,next.day,next.used);
   yield query('update @dungeon_run_members set entered_at=? where run_id=? and account_id=?',now,runId,accountId);
   return true;
+}
+
+// Chết trong bí cảnh là mất lượt: không vào lại được. Hết người còn trụ thì lượt kết thúc để đội giải tán được.
+export function* eliminateDungeonRun(runId,accountId,now=Date.now()) {
+  yield query('update @dungeon_run_members set eliminated_at=? where run_id=? and account_id=? and entered_at is not null and eliminated_at is null',
+    now,runId,accountId);
+  const standing=yield query('select 1 as alive from @dungeon_run_members where run_id=? and eliminated_at is null limit 1',runId);
+  if (!standing.length) yield query('update @dungeon_runs set completed_at=? where id=? and completed_at is null',now,runId);
 }
 
 export function* finishDungeonRun(id,now) {

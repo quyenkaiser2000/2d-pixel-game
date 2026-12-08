@@ -60,7 +60,7 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,activeMap,online,lo
   }
 
   function entryNotice() {
-    if (online() && selected.partyOnly && !party && activeMap()!==selected.id) return 'Cần tổ đội 2–3 người để vào.';
+    if (online() && selected.partyOnly && !party && activeMap()!==selected.id) return 'Cần lập tổ đội (tối đa 3 người) để vào.';
     return online() ? '' : 'Đăng nhập để xem lượt và vào bí cảnh.';
   }
 
@@ -74,7 +74,7 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,activeMap,online,lo
     const inside=activeMap()===selected.id;
     const exhausted=visit && visit.used>=visit.limit && !visit.active;
     const members=party?.members ?? [];
-    const canStart=party?.leader && members.length>=2 && members.length<=3 && members.every(member=>member.ready);
+    const canStart=party?.leader && members.length>=1 && members.length<=3 && members.every(member=>member.ready);
     count.textContent=`${visit?.used??'—'} / ${visit?.limit??selected.dailyLimit}`;
     action.textContent=busy ? 'Đang tải…' : inside ? 'Rời bí cảnh' : loadError ? 'Thử lại' :
       visit?.active ? 'Vào phòng của đội' : exhausted ? 'Hết lượt hôm nay' : 'Mở bí cảnh';

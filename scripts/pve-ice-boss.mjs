@@ -5,13 +5,28 @@ import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 
 const stats={attack:32,defense:16};
-const aggroRange=470, respawnMs=45_000, leashGraceMs=6500;
+const aggroRange=610, respawnMs=45_000, leashGraceMs=6500;
+const chaseSpeed=151, biteTrigger=91, specialPauseMs=4400;
+
+function leapLanding(from,to) {
+  const distance=Math.hypot(to.x-from.x,to.y-from.y);
+  const dx=distance?(to.x-from.x)/distance:from.facing, dy=distance?(to.y-from.y)/distance:0;
+  const reach=Math.min(Math.max(distance,148),iceBoss.leap.range);
+  for (let setback=0;setback<=108;setback+=18) {
+    for (const offset of [0,-32,32]) {
+      const forward=reach-setback;
+      if (forward<100 || Math.hypot(forward,offset)>iceBoss.leap.range) continue;
+      const x=from.x+dx*forward-dy*offset, y=from.y+dy*forward+dx*offset;
+      if (stand(x,y)) return {x,y};
+    }
+  }
+}
 
 const stand=(x,y)=>isBossRoom(x,y) && canWalk(x,y);
 const clear=(from,to)=>!traceWalk(canWalk,from.x,from.y,to.x-from.x,to.y-from.y).blocked;
 
-function nearest(state, players) {
-  let best, distance=aggroRange;
+function nearest(state, players, radius) {
+  let best, distance=radius;
   for (const player of players) {
     const d=Math.hypot(player.state.x-state.x,player.state.y-state.y);
     if (d<distance) { best=player; distance=d; }
@@ -20,27 +35,38 @@ function nearest(state, players) {
 }
 
 export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
-  let state, deadline, lastEnemyAt, attack, participants, lastHitAt, generation=0, attackSequence=0;
+  let state, deadline, phaseAt, lastEnemyAt, attack, participants, lastHitAt, victim, generation=0, attackSequence=0;
+  let cooldowns, bites, chaseMs, specialAt, previousSpecial;
 
   function reset() {
-    state={...iceBoss.home,hp:iceBoss.maxHp,phase:'idle',facing:1,target:''};
-    deadline=lastEnemyAt=0;
-    attack=participants=lastHitAt=undefined;
+    state={...iceBoss.home,hp:iceBoss.maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
+    deadline=lastEnemyAt=phaseAt=bites=chaseMs=specialAt=0;
+    attack=participants=lastHitAt=victim=previousSpecial=undefined;
+    cooldowns=new Map();
     generation++;
   }
   reset();
 
-  function recovery(now, duration) {
+  function setPhase(phase, now, duration=0) {
+    if (phase!==state.phase) phaseAt=now;
+    state.phase=phase;
+    deadline=now+duration;
+  }
+
+  function recovery(now) {
     for (const {player,result} of participants.values()) {
       if (!result) onResult(player,{attackId:attack.id,kind:attack.kind,result:'dodge'});
     }
-    state.phase='recovery';
-    attack=participants=undefined;
-    deadline=now+duration;
+    const kind=attack.kind;
+    if (kind!=='bite') specialAt=now+specialPauseMs;
+    setPhase('recovery',now,iceBoss[kind].recovery);
+    state.lift=0;
+    participants=undefined;
   }
 
   function track(players) {
     for (const player of players) {
+      if (attack.kind==='bite' && player.health!==victim) continue;
       const entry=participants.get(player.health);
       if (entry) entry.player=player;
       else participants.set(player.health,{player});
@@ -49,10 +75,11 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
 
   function applyAttack(players, now) {
     for (const player of players) {
+      if (attack.kind==='bite' && player.health!==victim) continue;
       const entry=participants.get(player.health);
-      if (entry.result || !iceBossHits(attack,player.state,state.x,state.y) ||
+      if (!entry || entry.result || !iceBossHits(attack,player.state,state.x,state.y) ||
           !clear(state,player.state)) continue;
-      const damage=calculateHitDamage(attack.kind==='swipe'?1.12:1.66,stats.attack,player.stats.defense,
+      const damage=calculateHitDamage(iceBoss[attack.kind].multiplier,stats.attack,player.stats.defense,
         {defenderRoots:player.spiritRoots});
       const verdict=onHitPlayer(player,damage,now,attack.kind,attack.id);
       entry.result=verdict==='block' || verdict==='protected'?verdict:'hit';
@@ -68,9 +95,41 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
       if (!stand(state.x+x*distance*2,state.y+y*distance*2)) continue;
       const next=traceWalk(stand,state.x,state.y,x*distance,y*distance);
       if (Math.hypot(next.x-state.x,next.y-state.y)<distance*.5) continue;
+      state.gait+=Math.hypot(next.x-state.x,next.y-state.y);
       state.x=next.x; state.y=next.y;
       return;
     }
+  }
+
+  function begin(kind,player,dx,dy,players,now,landing) {
+    const rule=iceBoss[kind];
+    const end=kind==='charge' && traceWalk(stand,state.x,state.y,dx*rule.range,dy*rule.range);
+    attack={id:++attackSequence,kind,x:state.x,y:state.y,dx,dy,
+      length:end?Math.hypot(end.x-state.x,end.y-state.y):undefined,landing};
+    victim=player.health;
+    participants=new Map();
+    track(players);
+    cooldowns.set(kind,now+rule.cooldown);
+    if (kind==='bite') bites++;
+    else {
+      bites=chaseMs=0;
+      previousSpecial=kind;
+    }
+    setPhase('windup',now,rule.windup);
+  }
+
+  function selectSpecial(distance, player, now, lineOfSight) {
+    if (now<specialAt || (bites<2 && chaseMs<3300)) return;
+    const ready=kind=>now>=(cooldowns.get(kind)??0);
+    const landing=ready('leap') && distance<=iceBoss.leap.range+65
+      ? leapLanding(state,player.state) : undefined;
+    const candidates=[];
+    if (distance<230 && ready('swipe') && lineOfSight) candidates.push({kind:'swipe'});
+    const canCharge=distance>=185 && ready('charge') && lineOfSight;
+    if (distance>=300 && canCharge) candidates.push({kind:'charge'});
+    if (landing) candidates.push({kind:'leap',landing});
+    if (distance<300 && canCharge) candidates.push({kind:'charge'});
+    return candidates.find(choice=>choice.kind!==previousSpecial) ?? candidates[0];
   }
 
   function tick(dt, now, players) {
@@ -78,7 +137,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
       if (now>=deadline) reset();
       return;
     }
-    const nearestPlayer=nearest(state,players);
+    const nearestPlayer=nearest(state,players,lastEnemyAt?Infinity:aggroRange);
     if (nearestPlayer) lastEnemyAt=now;
     else if (lastEnemyAt && now-lastEnemyAt>=leashGraceMs) {
       reset();
@@ -86,11 +145,12 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
     }
     if (state.phase==='windup') {
       track(players);
-      if (now>=deadline) {
-        if (attack.kind==='swipe') {
-          applyAttack(players,now);
-          recovery(now,950);
-        } else state.phase='charge';
+      if (now<deadline) return;
+      if (attack.kind==='charge') setPhase('charge',now);
+      else if (attack.kind==='leap') setPhase('pounce',now,iceBoss.leap.duration);
+      else {
+        applyAttack(players,now);
+        recovery(now);
       }
       return;
     }
@@ -99,33 +159,50 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
       const remaining=attack.length-Math.hypot(state.x-attack.x,state.y-attack.y);
       const distance=Math.min(Math.max(0,remaining),iceBoss.charge.speed*dt);
       const next=traceWalk(stand,state.x,state.y,attack.dx*distance,attack.dy*distance);
+      state.gait+=Math.hypot(next.x-state.x,next.y-state.y);
       state.x=next.x; state.y=next.y;
       applyAttack(players,now);
-      if (next.blocked || remaining<=distance) recovery(now,1250);
+      if (next.blocked || remaining<=distance) recovery(now);
+      return;
+    }
+    if (state.phase==='pounce') {
+      track(players);
+      const progress=Math.min(1,(now-phaseAt)/iceBoss.leap.duration);
+      state.x=attack.x+(attack.landing.x-attack.x)*progress;
+      state.y=attack.y+(attack.landing.y-attack.y)*progress;
+      state.lift=4*iceBoss.leap.height*progress*(1-progress);
+      if (progress===1) {
+        applyAttack(players,now);
+        recovery(now);
+      }
       return;
     }
     if (state.phase==='recovery' && now<deadline) return;
-    state.phase='idle';
+    attack=undefined;
     state.target=nearestPlayer?.player.name ?? '';
-    if (!nearestPlayer) return;
+    if (!nearestPlayer) {
+      setPhase('idle',now);
+      chaseMs=0;
+      return;
+    }
 
     const {player,distance}=nearestPlayer;
     const dx=distance?(player.state.x-state.x)/distance:state.facing;
     const dy=distance?(player.state.y-state.y)/distance:0;
     if (Math.abs(dx)>.06) state.facing=Math.sign(dx);
-    if (!clear(state,player.state) || distance>iceBoss.charge.range-18) {
-      state.phase='chase';
-      moveToward(dx,dy,105*dt);
-      return;
+    const lineOfSight=clear(state,player.state);
+    const special=selectSpecial(distance,player,now,lineOfSight);
+    if (special) {
+      begin(special.kind,player,dx,dy,players,now,special.landing);
+    } else if (distance<=biteTrigger && lineOfSight) {
+      if (now>=(cooldowns.get('bite')??0)) begin('bite',player,dx,dy,players,now);
+      else setPhase('idle',now);
+    } else {
+      setPhase('chase',now);
+      chaseMs+=dt*1000;
+      const travel=lineOfSight?distance-biteTrigger+8:distance;
+      moveToward(dx,dy,Math.min(chaseSpeed*dt,travel));
     }
-    const kind=distance<130?'swipe':'charge';
-    const range=iceBoss.charge.range;
-    const end=traceWalk(stand,state.x,state.y,dx*range,dy*range);
-    attack={id:++attackSequence,kind,x:state.x,y:state.y,dx,dy,length:Math.hypot(end.x-state.x,end.y-state.y)};
-    participants=new Map();
-    track(players);
-    state.phase='windup';
-    deadline=now+iceBoss[kind].windup;
   }
 
   function hit(player, multiplier, now, {direct=true,opening=direct}={}) {
@@ -136,16 +213,16 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
     state.hp=Math.max(0,state.hp-damage);
     lastHitAt=lastEnemyAt=now;
     if (!state.hp) {
-      state.phase='defeated';
+      setPhase('defeated',now,respawnMs);
       state.target='';
+      state.lift=0;
       attack=participants=undefined;
-      deadline=now+respawnMs;
     }
     return true;
   }
 
   function melee(player, from, axis, technique, now) {
-    if (!stand(from.x,from.y)) return false;
+    if (!stand(from.x,from.y) || state.lift>58) return false;
     const dx=from.x-state.x,dy=from.y-state.y, distance=Math.hypot(dx,dy);
     const ratio=distance?Math.min(.85,iceBoss.hitRadius/distance):0;
     const edge={x:state.x+dx*ratio,y:state.y+dy*ratio};
@@ -154,7 +231,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{}}) {
   }
 
   return {tick, hit, melee, target:()=>state.hp?{x:state.x,y:state.y,radius:iceBoss.hitRadius}:undefined,
-    snapshot:now=>({...state,generation,attack,
+    snapshot:now=>({...state,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
       windupMs:state.phase==='windup'?Math.max(0,deadline-now):undefined,
       respawnMs:state.phase==='defeated'?Math.max(0,deadline-now):undefined,
       flash:lastHitAt!==undefined && now-lastHitAt<180})};

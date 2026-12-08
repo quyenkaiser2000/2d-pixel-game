@@ -111,14 +111,15 @@ export function createMap(ctx, atlases, player) {
   function createRenderer({hero},actor,effects) {
     let camera, arenaBlend;
     const mountZoom=createMountZoom(hero);
-    const boss=createIceBossRenderer(atlases.iceBoss,effects.reducedEffects);
+    const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
       const followZoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454))*mountZoom(dt);
       const lake=rooms.lake;
-      const arenaZoom=Math.min(followZoom,view.width/(lake.rx*2+100),view.height/(lake.ry*2+112));
+      const arenaFit=Math.min(view.width/(lake.rx*2+100),view.height/(lake.ry*2+112));
+      const arenaZoom=Math.min(followZoom,arenaFit*1.46);
       const arenaTarget=Number(isBossRoom(hero.x,hero.y));
       const transition=effects.reducedEffects.matches ? 1 : -Math.expm1(-5*dt);
       arenaBlend ??= arenaTarget;
@@ -132,8 +133,10 @@ export function createMap(ctx, atlases, player) {
       const width=ctx.canvas.width/density, height=ctx.canvas.height/density;
       const followLeft=clamp(camera.x-width/2,0,Math.max(0,mapWidth-width));
       const followTop=clamp(camera.y-height*(portrait ? .48 : .46),0,Math.max(0,mapHeight-height));
-      const left=followLeft+(lake.x-width/2-followLeft)*arenaBlend;
-      const top=followTop+(lake.y-height/2-followTop)*arenaBlend;
+      const arenaLeft=clamp(lake.x-width/2,camera.x-width*.8,camera.x-width*.2);
+      const arenaTop=clamp(lake.y-height/2,camera.y-height*.76,camera.y-height*.24);
+      const left=followLeft+(arenaLeft-followLeft)*arenaBlend;
+      const top=followTop+(arenaTop-followTop)*arenaBlend;
       const right=left+width, bottom=top+height;
       const garden=rooms.garden;
       const inView=item=>item.x+item.w>left && item.x-item.w<right && item.y>top && item.y-item.h<bottom;

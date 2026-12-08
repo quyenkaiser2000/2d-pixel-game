@@ -14,6 +14,8 @@ import {arenaMap} from './arena-motion.js';
 import {iceVeinMapId, isBossRoom} from '../maps/dong-bang-mach/layout.js';
 import {iceBoss} from '../maps/dong-bang-mach/boss-rules.js';
 
+const iceBossWarnings={bite:'Sắp cắn',swipe:'Sắp vồ',charge:'Sắp lao tới',leap:'Sắp nhảy bổ'};
+
 /* Gắn PvP vào vòng lặp của một map. Map nào cũng chỉ cần:
    - hitPlayers(technique, axis) trong hitEnemy của combat
    - attach(combat, localRenderer) để có renderer vẽ kèm người khác
@@ -344,8 +346,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const boss=presence.iceBoss();
     if (boss && isBossRoom(hero.x,hero.y)) {
       shownLock=true;
-      const detail=boss.phase==='windup' ? (boss.attack?.kind==='charge'?'Sắp lao tới':'Sắp vồ') :
-        boss.phase==='recovery' ? 'Đang hồi thế' : boss.phase==='defeated' ? `Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây` : '';
+      const detail=boss.phase==='windup' ? iceBossWarnings[boss.attack?.kind] : boss.phase==='pounce' ? 'Đang nhảy bổ' :
+        boss.phase==='recovery' && boss.attack?.kind!=='bite' ? 'Đang hồi thế' :
+          boss.phase==='defeated' ? `Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây` : '';
       hud.showTarget({name:iceBoss.name,rank:'boss',hp:boss.hp,maxHp:iceBoss.maxHp,visible:true,
         locked:lockedId===iceBoss.id,detail,focusName:boss.target});
       return;

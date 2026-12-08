@@ -3,9 +3,25 @@ import {presence} from '../../net/presence.js';
 import {iceBoss} from './boss-rules.js';
 import {rooms} from './layout.js';
 
-export function createIceBossRenderer(image, reducedEffects) {
+const frameWidth=336, frameHeight=184, frameBase=175;
+const runFrames=[0,1,2,1];
+
+function poseFor({phase,attack,gait},age) {
+  if (phase==='chase' || phase==='charge') return [runFrames[Math.floor(gait/27)%runFrames.length],0];
+  if (phase==='pounce') return [1,2];
+  if (phase==='windup') {
+    if (attack.kind==='leap' || attack.kind==='charge') return [0,2];
+    return [age/iceBoss[attack.kind].windup<.58?0:1,1];
+  }
+  if (phase==='recovery') {
+    if (attack.kind==='leap' && age<380) return [2,2];
+    if (attack.kind==='charge' && age<240) return [0,2];
+    if (attack.kind!=='leap' && attack.kind!=='charge' && age<340) return [age<110?1:2,1];
+  }
+}
+
+export function createIceBossRenderer(image, motion, reducedEffects) {
   let state;
-  const shouldReduce=()=>reducedEffects.matches;
 
   function update(dt) {
     const next=presence.iceBoss();
@@ -15,20 +31,73 @@ export function createIceBossRenderer(image, reducedEffects) {
       return;
     }
     const blend=-Math.expm1(-22*dt);
-    state={...next,x:state.x+(next.x-state.x)*blend,y:state.y+(next.y-state.y)*blend};
+    state={...next,x:state.x+(next.x-state.x)*blend,y:state.y+(next.y-state.y)*blend,
+      gait:state.gait+(next.gait-state.gait)*blend,lift:state.lift+(next.lift-state.lift)*blend};
+  }
+
+  function phaseAge(time) {
+    return state.phaseAgeMs+Math.max(0,time*1000-state.receivedAt);
+  }
+
+  function landingEffect(ctx,attack,age) {
+    if (age>430) return;
+    const progress=clamp(age/430,0,1);
+    const {x,y}=attack.landing;
+    const spread=iceBoss.leap.radius*(.43+progress*.57);
+    ctx.save();
+    ctx.globalAlpha=.9*(1-progress);
+    ctx.beginPath();
+    ctx.arc(x,y,spread,0,Math.PI*2);
+    ctx.strokeStyle='#aff5ff';
+    ctx.lineWidth=3;
+    ctx.stroke();
+    if (!reducedEffects.matches) {
+      for(let i=0;i<16;i++) {
+        const angle=i*Math.PI/8;
+        const drift=spread*(.88+.10*Math.cos(i*2));
+        const px=x+Math.cos(angle)*drift, py=y+Math.sin(angle)*drift;
+        ctx.beginPath();
+        ctx.moveTo(px,py);
+        ctx.lineTo(px+Math.cos(angle+.26)*16,py+Math.sin(angle+.26)*16);
+        ctx.lineTo(px+Math.cos(angle)*33,py+Math.sin(angle)*33);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
 
   function telegraph(ctx,time) {
     const attack=state?.attack;
-    if (!attack || state.phase!=='windup') return;
+    if (!attack || attack.kind==='bite') return;
+    const age=phaseAge(time);
+    if (state.phase==='recovery' && attack.kind==='leap') {
+      landingEffect(ctx,attack,age);
+      return;
+    }
+    if (state.phase!=='windup' && state.phase!=='pounce') return;
     const rule=iceBoss[attack.kind];
-    const remaining=Math.max(0,state.windupMs-(time*1000-state.receivedAt));
-    const charge=1-clamp(remaining/rule.windup,0,1);
+    const progress=state.phase==='pounce'?1:clamp(age/rule.windup,0,1);
     ctx.save();
     const lake=rooms.lake;
     ctx.beginPath();
     ctx.ellipse(lake.x,lake.y,lake.rx,lake.ry,0,0,Math.PI*2);
     ctx.clip();
+    if (attack.kind==='leap') {
+      const {x,y}=attack.landing;
+      ctx.beginPath();
+      ctx.arc(x,y,rule.radius,0,Math.PI*2);
+      ctx.fillStyle='rgba(180,42,55,'+(.17+progress*.22)+')';
+      ctx.fill();
+      ctx.strokeStyle='#ffc197';
+      ctx.lineWidth=2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x,y,Math.max(1,rule.radius*progress),0,Math.PI*2);
+      ctx.strokeStyle='#ffb788a0';
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
     ctx.translate(attack.x,attack.y);
     ctx.rotate(Math.atan2(attack.dy,attack.dx));
     ctx.beginPath();
@@ -39,7 +108,7 @@ export function createIceBossRenderer(image, reducedEffects) {
     } else {
       ctx.rect(-18,-rule.halfWidth,attack.length+iceBoss.hitRadius+18,rule.halfWidth*2);
     }
-    ctx.fillStyle='rgba(189,46,53,'+(.18+charge*.24)+')';
+    ctx.fillStyle='rgba(189,46,53,'+(.18+progress*.24)+')';
     ctx.fill();
     ctx.strokeStyle='#ffc197';
     ctx.lineWidth=2;
@@ -47,29 +116,37 @@ export function createIceBossRenderer(image, reducedEffects) {
     ctx.clip();
     ctx.fillStyle='#ffab6545';
     const width=attack.kind==='swipe'?rule.range:rule.halfWidth;
-    ctx.fillRect(-18,-width,charge*(attack.kind==='swipe'?rule.range:attack.length+iceBoss.hitRadius)+18,width*2);
+    ctx.fillRect(-18,-width,progress*(attack.kind==='swipe'?rule.range:attack.length+iceBoss.hitRadius)+18,width*2);
     ctx.restore();
   }
 
   function draw(ctx,time) {
     if (!state || !image || (!state.hp && state.respawnMs<43_000)) return;
-    const {x,y,facing,phase,flash,hp}=state;
+    const {x,y,lift,facing,phase,flash,hp}=state;
     const moving=phase==='chase'||phase==='charge';
-    const wave=shouldReduce()?0:Math.sin(time*(moving?15:3));
-    const crouch=phase==='windup'? .84 : phase==='charge'? .87 : 1;
+    const pose=hp && motion && poseFor(state,phaseAge(time));
+    const wave=reducedEffects.matches?0:Math.sin(time*3);
     const fall=hp?1:clamp((state.respawnMs-43_500)/1500,0,1);
-    const w=295+(moving?wave*6:wave*2);
-    const h=w*image.height/image.width*crouch*(.52+fall*.48);
+    const shadow=Math.max(.48,1-lift/280);
     ctx.save();
+    ctx.globalAlpha=(hp?1:fall)*shadow;
+    ellipse(ctx,'#0d2b457d',x,y+4,95*shadow,22*shadow);
+    ellipse(ctx,'#132d4749',x,y+7,110*shadow,27*shadow);
     ctx.globalAlpha=hp?1:fall;
-    ellipse(ctx,'#0d2b457d',x,y+4,95,22);
-    ellipse(ctx,'#132d4749',x,y+7,110,27);
-    ctx.translate(Math.round(x),Math.round(y-wave*(moving?4:1.3)));
+    ctx.translate(Math.round(x),Math.round(y-lift));
     ctx.scale(facing,1);
-    if (flash && !shouldReduce()) ctx.filter='brightness(1.34)';
-    ctx.drawImage(image,-w*.56,-h+9,w,h);
+    if (flash && !reducedEffects.matches) ctx.filter='brightness(1.34)';
+    if (pose) {
+      const [column,row]=pose;
+      ctx.drawImage(motion,column*frameWidth,row*frameHeight,frameWidth,frameHeight,
+        -frameWidth/2,9-frameBase,frameWidth,frameHeight);
+    } else {
+      const w=295+wave*2;
+      const h=w*image.height/image.width*(.52+fall*.48);
+      ctx.drawImage(image,-w*.56,-h+9,w,h);
+    }
     ctx.restore();
-    if (hp && moving && !shouldReduce()) {
+    if (hp && moving && !reducedEffects.matches) {
       for (let i=0;i<8;i++) {
         const t=(time*(phase==='charge'?3.5:2)+i/8)%1;
         ctx.save();

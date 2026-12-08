@@ -740,7 +740,7 @@ test('Hồ Lõi: ba người cùng trận nhận đúng kết quả riêng của
   const first=await tank.next(m=>m.iceBoss?.phase==='windup');
   assert.equal(first.iceBoss.target,'tank');
   await new Promise(resolve=>setTimeout(resolve,2500));
-  const report=await tank.next(m=>m.iceBoss?.phase==='windup' && m.at>first.at+2500,5000);
+  const report=await tank.next(m=>m.iceBoss?.phase==='windup' && m.iceBoss.attack?.kind==='swipe' && m.at>first.at+2200,5000);
   assert.equal(report.iceBoss.target,'tank');
   const attackId=report.iceBoss.attack.id;
   guard.send({t:'grc',m:map});

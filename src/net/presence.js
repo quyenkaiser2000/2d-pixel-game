@@ -6,8 +6,7 @@ import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
-import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
-import {iceBoss} from '../maps/dong-bang-mach/boss-rules.js';
+import {sharedPveMaps} from '../maps/shared-pve.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
@@ -35,7 +34,7 @@ let reconnectTimer;
 let lastKiller = '';                   // ai đánh mình gần nhất (người chơi hoặc quái)
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
-let wolfState, wolfReward, iceBossState;
+let wolfState, wolfReward, worldBossState;
 const arenaPrediction = createArenaPrediction();
 const cavePrediction = createArenaPrediction();
 let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
@@ -147,16 +146,19 @@ function connect() {
       for (const listener of flyingSwordListeners) listener(data);
       return;
     }
-    if (data.t==='ice-boss-result') {
-      for (const listener of statusListeners) listener({iceBossResult:data});
+    if (data.t==='ice-boss-result' || data.t==='kun-boss-result') {
+      for (const listener of statusListeners) listener({worldBossResult:data});
       return;
     }
     if (data.t !== 'w') return;
     if (data.wolf) wolfState = {...data.wolf, receivedAt:performance.now()};
-    iceBossState=data.iceBoss && {...data.iceBoss,receivedAt:performance.now()};
+    const worldBoss=data.iceBoss ?? data.kunBoss;
+    worldBossState=worldBoss && {...worldBoss,receivedAt:performance.now()};
     wolfReward = data.wolfReward ?? wolfReward;
     if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
-    if (data.me?.iceBossHurtAt && data.me.iceBossHurtAt !== me?.iceBossHurtAt) lastKiller=iceBoss.name;
+    if (data.me?.worldBossHurtAt && data.me.worldBossHurtAt !== me?.worldBossHurtAt) {
+      lastKiller=sharedPveMaps.get(data.m)?.boss.name;
+    }
     const wasKo = Boolean(me?.ko);
     const wasMeditating = Boolean(me?.meditating);
     me = data.me ?? null;
@@ -191,6 +193,7 @@ function connect() {
     remotes.clear();
     me = null;
     meMap = undefined;
+    worldBossState=undefined;
     // Mất kết nối giữa lúc thiền: giữ tư thế thiền, nối lại được thì xin thiền tiếp; quá lâu mới dừng.
     if (wasMeditating) {
       clearTimeout(resumeMeditation?.timer);
@@ -239,7 +242,7 @@ function flushMeditation() {
 
 export const presence = {
   configurePlay(identity,onState,onBlocked) {
-    wolfState = wolfReward = iceBossState = undefined;
+    wolfState = wolfReward = worldBossState = undefined;
     closed=false;
     playIdentity=identity;
     playState=onState;
@@ -254,7 +257,7 @@ export const presence = {
     if (mapId !== id) {
       resetArena();
       meMap = undefined;
-      wolfState = iceBossState = undefined;
+      wolfState = worldBossState = undefined;
     }
     mapId = id;
     remotes.clear();
@@ -266,7 +269,7 @@ export const presence = {
     lastSent = now;
     const {fight, dash} = combat;
     const arena = mapId === arenaMap;
-    const cave = mapId===iceVeinMapId;
+    const cave = sharedPveMaps.has(mapId);
     const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:cave?undefined:x, y:cave?undefined:y,
@@ -284,7 +287,7 @@ export const presence = {
     }));
   },
   reconcileArena(hero, canWalk, dt) {
-    if (mapId===iceVeinMapId && meMap===mapId && !me?.ko && canWalk) {
+    if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);
       cavePrediction.correct(hero,canWalk,dt);
     }
@@ -293,9 +296,9 @@ export const presence = {
     arenaPrediction.correct(hero, canWalk, dt);
   },
   arenaNow:() => performance.now() + arenaOffset,
-  serverMotion:()=>mapId===iceVeinMapId && Boolean(online()),
+  serverMotion:()=>sharedPveMaps.has(mapId) && Boolean(online()),
   sendMotionAction(action,direction) {
-    if (mapId===iceVeinMapId && ready()) socket.send(JSON.stringify({t:'cave-action',m:mapId,a:action,d:direction}));
+    if (sharedPveMaps.has(mapId) && ready()) socket.send(JSON.stringify({t:'cave-action',m:mapId,a:action,d:direction}));
   },
   sendPveCast(skill, point, lock) {
     if (ready()) socket.send(JSON.stringify({t:'pve-cast',m:mapId,skill,x:point?.x,y:point?.y,lock}));
@@ -395,7 +398,7 @@ export const presence = {
   onRespawn(listener) { respawnListeners.add(listener); return () => respawnListeners.delete(listener); },
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
-  iceBoss:() => iceBossState,
+  worldBoss:() => worldBossState,
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),
   map:() => mapId,

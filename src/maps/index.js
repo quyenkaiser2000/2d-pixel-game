@@ -2,6 +2,7 @@ import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
 
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
+import {seaMapId, seaName} from './bac-minh/layout.js';
 
 const iceVeinAssets = Object.fromEntries(Object.entries({
   pillar:'pillar', crystals:'crystals', herb:'herb', fire:'fire', boulder:'boulder', wall:'wall',
@@ -88,6 +89,22 @@ export const maps = new Map([
     highRes:true,
     load:()=>import('./dong-bang-mach/map.js'),
     assets:iceVeinAssets
+  }],
+  [seaMapId,{
+    name:seaName,
+    highRes:true,
+    load:()=>import('./bac-minh/map.js'),
+    assets:{
+      seaLanding:new URL('../../assets/maps/bac-minh/ben-da.webp',import.meta.url).href,
+      kunAncestor:new URL('../../assets/maps/bac-minh/kun-ancestor.webp',import.meta.url).href,
+      kunRest:new URL('../../assets/maps/bac-minh/kun-ancestor-rest.webp',import.meta.url).href,
+      kunFront:new URL('../../assets/maps/bac-minh/kun-ancestor-front.webp',import.meta.url).href,
+      kunRear:new URL('../../assets/maps/bac-minh/kun-ancestor-rear.webp',import.meta.url).href,
+      kunWave:new URL('../../assets/maps/bac-minh/vfx/wave-crash.webp',import.meta.url).href,
+      kunGeyser:new URL('../../assets/maps/bac-minh/vfx/geyser.webp',import.meta.url).href,
+      kunSplash:new URL('../../assets/maps/bac-minh/vfx/splash.webp',import.meta.url).href,
+      kunWhirlpool:new URL('../../assets/maps/bac-minh/vfx/whirlpool.webp',import.meta.url).href
+    }
   }],
   ['khe-truc', {
     name: 'Võ Quán Khê Trúc',

@@ -769,3 +769,39 @@ test('Hồ Lõi: ba người cùng trận nhận đúng kết quả riêng của
   const observed=await tank.next(m=>m.at>=report.at && m.p?.some(actor=>actor.n==='dodge' && actor.y>spots.dodge.y));
   assert.ok(observed.p.find(actor=>actor.n==='dodge').y<spots.dodge.y+35);
 });
+
+test('Biển Bắc Minh: hai kết nối cùng nhận HP Côn, server bỏ qua vị trí và sát thương client tự khai', async t => {
+  const map='bac-minh';
+  const {kunBoss}=await import('../src/maps/bac-minh/boss-rules.js');
+  const {spawn}=await import('../src/maps/bac-minh/layout.js');
+  const {home,maxHp}=kunBoss;
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    const location=name==='fighter'?{map,x:home.x-151,y:home.y}:undefined;
+    return {accountId:name,name,location,stats:{attack:64,defense:25,maxHp:360,maxQi:120,maxStamina:120}};
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const [fighter,watcher]=await Promise.all(['fighter','watcher'].map(name=>open(server.address().port,name)));
+  let q=0;
+  const pose=(f=0)=>({t:'s',m:map,q:++q,x:home.x-151,y:home.y,d:1,f});
+  fighter.send(pose());
+  watcher.send(pose());
+  const initial=await fighter.next(m=>m.kunBoss && m.p.some(actor=>actor.n==='watcher'));
+  const observer=initial.p.find(actor=>actor.n==='watcher');
+  assert.deepEqual([observer.x,observer.y],spawn);
+  fighter.send({t:'hit',v:kunBoss.id,i:0,damage:99999});
+  fighter.send({t:'hurt',dmg:99999,n:kunBoss.name});
+  assert.equal((await fighter.next(m=>m.kunBoss && m.at>initial.at)).me.h,360);
+  assert.equal((await watcher.next(m=>m.kunBoss && m.at>initial.at)).kunBoss.hp,maxHp);
+  fighter.send(pose([0,1,.02]));
+  await new Promise(resolve=>setTimeout(resolve,95));
+  fighter.send(pose([0,1,.159]));
+  fighter.send({t:'melee',m:map});
+  fighter.send({t:'melee',m:map});
+  const [a,b]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.kunBoss?.hp<maxHp)));
+  assert.equal(a.kunBoss.hp,maxHp-calculateHitDamage(.36,64,19,{direct:true}));
+  assert.equal(a.kunBoss.hp,b.kunBoss.hp);
+  assert.equal(a.kunBoss.attack.id,b.kunBoss.attack.id);
+});

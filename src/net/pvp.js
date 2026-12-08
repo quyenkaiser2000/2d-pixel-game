@@ -11,8 +11,7 @@ import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {arenaMap} from './arena-motion.js';
-import {iceVeinMapId, isBossRoom} from '../maps/dong-bang-mach/layout.js';
-import {iceBoss} from '../maps/dong-bang-mach/boss-rules.js';
+import {sharedPveMaps} from '../maps/shared-pve.js';
 
 const iceBossWarnings={bite:'Sắp cắn',swipe:'Sắp vồ',charge:'Sắp lao tới',leap:'Sắp nhảy bổ'};
 
@@ -31,6 +30,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   let lastGuardianLock = null;
   const lockRange = 280, releaseRange = 420;
   const safe = () => safeMaps.has(presence.map());
+  const worldEncounter = () => sharedPveMaps.get(presence.map());
+  const bossRules = () => worldEncounter()?.boss;
+  const isBossLock = key => Boolean(key && key===bossRules()?.id);
+  const bossRange = () => Math.max(releaseRange,bossRules()?.lockRange ?? 0);
   const arena = () => presence.map() === arenaMap && Boolean(presence.me());
 
   function announcePveCast(skill, point, lock) {
@@ -44,7 +47,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function hitPlayers() {
-    if (!others || presence.me()?.ko || (safe() && presence.map()!==iceVeinMapId)) return false;
+    if (!others || presence.me()?.ko || (safe() && !worldEncounter())) return false;
     presence.publish(hero,combat,performance.now(),true);
     presence.sendMelee();
     // Chỉ dùng phản hồi va chạm sau khi server báo trúng.
@@ -53,8 +56,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   // Ngự Kiếm Phi Hồng: người chơi khác là mục tiêu của phi kiếm; sát thương và kiếm trận do máy chủ tính.
   function flyingSwordTargets() {
-    const boss=nearbyIceBoss();
-    if (boss) return [{key:iceBoss.id,x:boss.x,y:boss.y,radius:iceBoss.hitRadius}];
+    const boss=nearbyWorldBoss();
+    if (boss) return [{key:bossRules().id,x:boss.x,y:boss.y,radius:bossRules().hitRadius}];
     if (!others || presence.me()?.ko || safe()) return [];
     return others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
       hit(multiplier, explosion, blade, cast, point) {
@@ -66,11 +69,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function flyingSwordLock() {
     const target = lockedHero();
-    return target ? {key:lockedId===iceBoss.id?iceBoss.id:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
+    return target ? {key:isBossLock(lockedId)?lockedId:`p:${lockedId}`, x:target.x, y:target.y - 2} : undefined;
   }
 
   function announceFlyingSword(cast) {
-    return presence.sendFlyingSwordCast(cast, cast.targetKey===iceBoss.id?iceBoss.id:lockedId && cast.targetKey === `p:${lockedId}` ? lockedId
+    return presence.sendFlyingSwordCast(cast, isBossLock(cast.targetKey)?cast.targetKey:lockedId && cast.targetKey === `p:${lockedId}` ? lockedId
       : cast.targetKey?.startsWith('p:') ? cast.targetKey.slice(2) : cast.targetKey === 'wolf' ? 'wolf' : null);
   }
 
@@ -83,7 +86,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat.addRemoteGuardianSword(a,() => others.actor(a) ?? report,rank);
     } else if (phase === 'launch') {
       const follow = () => {
-        const actor = target===iceBoss.id ? presence.iceBoss() : targetMine ? hero : others.actor(target);
+        const actor = isBossLock(target) ? nearbyWorldBoss() : targetMine ? hero : others.actor(target);
         if (actor && !actor.ko && actor.hp > 0) return {x:actor.x,y:actor.y};
       };
       if (mine) combat.launchLocalGuardianSword(b,x,y,follow);
@@ -93,9 +96,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offFlyingSword = presence.onFlyingSword(event => {
     if (!combat || !others) return;
     const target = () => {
-      if (event.tg===iceBoss.id) {
-        const boss=presence.iceBoss();
-        return boss?.hp ? {key:iceBoss.id,x:boss.x,y:boss.y,radius:iceBoss.hitRadius} : undefined;
+      if (isBossLock(event.tg)) {
+        const boss=presence.worldBoss();
+        const {focus,hitRadius,id}=bossRules();
+        return boss?.hp ? {key:id,x:(focus??boss).x,y:(focus??boss).y,radius:hitRadius} : undefined;
       }
       if (event.mine) return {key:'me', x:hero.x, y:hero.y - 2, radius:12};
       const other = event.tg ? others.actor(event.tg) : undefined;
@@ -120,15 +124,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   });
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
   const offStatus = presence.onStatus(event => {
-    if (event.iceBossResult) {
-      const {result,damage}=event.iceBossResult;
+    if (event.worldBossResult) {
+      const {result,damage}=event.worldBossResult;
       if (result==='hit') {
         combat?.dismount();
         combat?.stopMeditation(false);
         effects.burst(hero.x,hero.y,25,hero.direction,12,false);
-        hud.showStatus(`${iceBoss.name} đánh trúng −${damage} Máu`);
-      } else if (result==='block') hud.showStatus(`Đã đỡ đòn của ${iceBoss.name}`);
-      else if (result==='dodge') hud.showStatus(`Đã né đòn của ${iceBoss.name}`);
+        hud.showStatus(`${bossRules()?.name ?? "Boss"} đánh trúng −${damage} Máu`);
+      } else if (result==='block') hud.showStatus(`Đã đỡ đòn của ${bossRules()?.name ?? "Boss"}`);
+      else if (result==='dodge') hud.showStatus(`Đã né đòn của ${bossRules()?.name ?? "Boss"}`);
       return;
     }
     if (event.dodged) {
@@ -302,11 +306,16 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   // Chuột trái bấm trúng người chơi khác thì khoá người đó.
   function lockAt(x, y) {
-    const boss=nearbyIceBoss();
-    if (boss && Math.hypot(boss.x-x,boss.y-55-y)<108) {
-      lockedId=iceBoss.id;
-      showLock();
-      return true;
+    const boss=nearbyWorldBoss();
+    if (boss) {
+      const {hitRadius,bodyHalfLength}=bossRules();
+      const worldX=presence.worldBoss().x;
+      const pickX=bodyHalfLength?Math.max(worldX-bodyHalfLength,Math.min(worldX+bodyHalfLength,x)):boss.x;
+      if (Math.hypot(pickX-x,boss.y-55-y)<Math.max(108,hitRadius)) {
+        lockedId=bossRules().id;
+        showLock();
+        return true;
+      }
     }
     const hit = others?.near(x, y + 20, 26)[0];      // thân nhân vật nằm khoảng 20 đơn vị trên chân
     if (!hit) return false;
@@ -320,7 +329,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
      Ở Tông Môn vẫn khoá được để xem thông tin, chỉ không PK. */
   function cycleTarget(extra) {
     const order = others.near(hero.x, hero.y, lockRange).map(entry => entry.id);
-    if (nearbyIceBoss()) order.unshift(iceBoss.id);
+    if (nearbyWorldBoss()) order.unshift(bossRules().id);
     if (extra?.available() || extra?.locked()) order.push('extra');
     const current = lockedId ?? (extra?.locked() ? 'extra' : null);
     const next = order[order.indexOf(current) + 1] ?? null;
@@ -331,26 +340,28 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function lockedHero() {
-    if (lockedId===iceBoss.id) return nearbyIceBoss();
+    if (isBossLock(lockedId)) return nearbyWorldBoss();
     return lockedId ? others?.actor(lockedId) : undefined;
   }
 
-  function nearbyIceBoss() {
-    const boss=presence.iceBoss();
-    return boss?.hp && !presence.me()?.ko && isBossRoom(hero.x,hero.y) &&
-      Math.hypot(boss.x-hero.x,boss.y-hero.y)<=releaseRange ? boss : undefined;
+  function nearbyWorldBoss() {
+    const boss=presence.worldBoss();
+    if (!boss?.hp || presence.me()?.ko || !worldEncounter()?.arena(hero.x,hero.y)) return;
+    const focus=bossRules().focus ?? boss;
+    if (Math.hypot(focus.x-hero.x,focus.y-hero.y)<=bossRange()) return {...boss,...focus};
   }
 
   function showLock() {
     const target = lockedHero();
-    const boss=presence.iceBoss();
-    if (boss && isBossRoom(hero.x,hero.y)) {
+    const boss=presence.worldBoss();
+    if (boss && worldEncounter()?.arena(hero.x,hero.y)) {
       shownLock=true;
-      const detail=boss.phase==='windup' ? iceBossWarnings[boss.attack?.kind] : boss.phase==='pounce' ? 'Đang nhảy bổ' :
-        boss.phase==='recovery' && boss.attack?.kind!=='bite' ? 'Đang hồi thế' :
+      const rules=bossRules(), kind=boss.attack?.kind;
+      const detail=boss.phase==='windup' ? rules[kind]?.name ?? iceBossWarnings[kind] : boss.phase==='pounce' ? 'Đang nhảy bổ' :
+        boss.phase==='attack' ? rules[kind]?.name : boss.phase==='recovery' && kind!=='bite' ? 'Đang hồi thế' :
           boss.phase==='defeated' ? `Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây` : '';
-      hud.showTarget({name:iceBoss.name,rank:'boss',hp:boss.hp,maxHp:iceBoss.maxHp,visible:true,
-        locked:lockedId===iceBoss.id,detail,focusName:boss.target});
+      hud.showTarget({name:rules.name,rank:'boss',hp:boss.hp,maxHp:rules.maxHp,visible:true,
+        locked:isBossLock(lockedId),detail,focusName:boss.target});
       return;
     }
     if (!target) {
@@ -367,7 +378,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Đã khoá thì chém tự quay về phía người đó (không áp dụng ở vùng an toàn).
   function targetDirection() {
     const target = lockedHero();
-    if (!target || (safe() && lockedId!==iceBoss.id)) return 0;
+    if (!target || (safe() && !isBossLock(lockedId))) return 0;
     return directionFromVector(target.x - hero.x, target.y - hero.y);
   }
 
@@ -385,10 +396,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     others.update(dt, now);
     if (lockedId) {
       const target = lockedHero();
-      if (!target || target.ko || Math.hypot(target.x - hero.x, target.y - hero.y) > releaseRange) lockedId = null;
+      if (!target || target.ko || Math.hypot(target.x - hero.x, target.y - hero.y) > (isBossLock(lockedId)?bossRange():releaseRange)) lockedId = null;
     }
     showLock();
-    const guardianLock = safe() && lockedId!==iceBoss.id ? null : lockedId;
+    const guardianLock = safe() && !isBossLock(lockedId) ? null : lockedId;
     if (guardianLock !== lastGuardianLock) {
       lastGuardianLock = guardianLock;
       presence.sendGuardianSword('target',guardianLock);
@@ -420,7 +431,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     },
     announceGuardianSword() {
       presence.publish(hero,combat,performance.now(),true);
-      presence.sendGuardianSword('start',safe() && lockedId!==iceBoss.id ? null : lockedId);
+      presence.sendGuardianSword('start',safe() && !isBossLock(lockedId) ? null : lockedId);
     },
     guardianPlayerLocked:() => Boolean(!safe() && lockedId),
     announceSwordDomain(cast) {

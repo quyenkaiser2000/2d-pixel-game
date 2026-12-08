@@ -24,7 +24,7 @@ export function createIceBossRenderer(image, motion, reducedEffects) {
   let state;
 
   function update(dt) {
-    const next=presence.iceBoss();
+    const next=presence.worldBoss();
     if (!next) { state=undefined; return; }
     if (!state || state.generation!==next.generation || Math.hypot(next.x-state.x,next.y-state.y)>140) {
       state={...next};

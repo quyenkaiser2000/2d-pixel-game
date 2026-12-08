@@ -24,9 +24,12 @@ import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
 import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
-import {iceVeinMapId, canWalk as iceCanWalk, isBossRoom, spawn as iceSpawn} from '../src/maps/dong-bang-mach/layout.js';
+import {iceVeinMapId,canWalk as iceCanWalk,spawn as iceSpawn} from '../src/maps/dong-bang-mach/layout.js';
+import {seaMapId} from '../src/maps/bac-minh/layout.js';
+import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {createIceBoss} from './pve-ice-boss.mjs';
+import {createKunBoss} from './pve-kun-boss.mjs';
 import {createPveMotion} from './pve-motion.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 
@@ -62,12 +65,15 @@ const mapPattern = /^[a-z][a-z-]{1,23}$/;
 const finite = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
 const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpactGraceMs)
   ? Math.max(now - arenaImpactGraceMs, Math.min(now, reported)) : now;
-const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk],[iceVeinMapId,iceCanWalk]]);
+const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk],
+  ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
   'moon-sword','heaven-sword','sword-lunge']);
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
-const guardianTargetId = value => typeof value === 'string' && (/^[0-9a-f]{8}$/.test(value) || value === 'wolf' || value===iceBoss.id) ? value : null;
+const worldBossIds=new Set([...sharedPveMaps.values()].map(({boss})=>boss.id));
+const guardianTargetId = value => typeof value === 'string' &&
+  (/^[0-9a-f]{8}$/.test(value) || value === 'wolf' || worldBossIds.has(value)) ? value : null;
 
 function firstDirectHit(cast, target) {
   const hits = cast.directHits ??= new Set();
@@ -117,7 +123,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (player.safeUntil>now) return 'protected';
         if (guarded({id:iceBoss.id,name:iceBoss.name},player,iceBoss.id+':'+attackId,now)) return 'block';
         if (!hurt(player,damage)) return 'protected';
-        player.iceBossHurtAt=now;
+        player.worldBossHurtAt=now;
         return 'hit';
       },
       onResult(player,result) {
@@ -131,6 +137,22 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return room;
   }
 
+  const {boss:kunRules}=sharedPveMaps.get(seaMapId);
+  const kunEncounter=createKunBoss({
+    onHitPlayer(player,damage,now,_kind,attackId) {
+      if (player.safeUntil>now) return 'protected';
+      if (player.state.da) return 'dodge';
+      if (guarded(kunRules,player,kunRules.id+':'+attackId,now)) return 'block';
+      if (!hurt(player,damage)) return 'protected';
+      player.worldBossHurtAt=now;
+      return 'hit';
+    },
+    onResult(player,result) {
+      for (const [socket,watcher] of inPlayerRoom(player)) if (watcher===player) {
+        send(socket,{t:'kun-boss-result',m:seaMapId,...result});
+      }
+    }
+  });
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -160,6 +182,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
+        initialLocation:profile?.location,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
@@ -252,7 +275,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.swordLunge = null;
           player.bladeLock = null;
           player.domainPose = null;
-          player.iceFlyingSword = undefined;
+          player.worldBossFlyingSword = undefined;
           if (player.map === wolfMap) { player.wolfBattle = undefined; player.wolfRespawnAt = 0; }
           player.map = input.m;
           player.state = null;
@@ -262,19 +285,23 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.technique = null;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
+          if (player.map!==seaMapId) player.initialLocation=undefined;
           stopMeditation(player,now);
         }
         if (input.t === 's' && input.m === player.map) {
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
-          const cave=player.map===iceVeinMapId;
+          const cave=sharedPveMaps.get(player.map);
           if (player.arenaSequence && (!arena || input.q <= player.arenaSequence)) return;
           const down = previous && player.knockdownUntil > now;
           if (cave) {
             if (!player.caveMotion) {
-              const saved=player.dungeonRoom.positions.get(player.accountId);
-              const origin=saved && iceCanWalk(saved.x,saved.y) ? saved : {x:iceSpawn[0],y:iceSpawn[1]};
-              player.caveMotion=createPveMotion(player,{origin,canWalk:iceCanWalk,now});
+              const saved=player.dungeonRoom ? player.dungeonRoom.positions.get(player.accountId) :
+                player.initialLocation?.map===seaMapId ? player.initialLocation : undefined;
+              player.initialLocation=undefined;
+              const {canWalk,spawn}=cave;
+              const origin=saved && canWalk(saved.x,saved.y) ? saved : {x:spawn[0],y:spawn[1]};
+              player.caveMotion=createPveMotion(player,{origin,canWalk,now});
             }
             if (!player.caveMotion.input(input,now)) return;
           }
@@ -326,7 +353,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (!cave) sweepSwordLunge(player, now, !down && input.sl === true);
         }
-        if (input.t==='cave-action' && input.m===iceVeinMapId && player.map===iceVeinMapId && player.caveMotion && !player.health.deadUntil) {
+        if (input.t==='cave-action' && input.m===player.map && sharedPveMaps.has(player.map) && player.caveMotion && !player.health.deadUntil) {
           if (player.caveMotion.action(input.a,input.d,now)) Object.assign(player.state,player.caveMotion.snapshot());
         }
         if (input.t === 'meditate') {
@@ -342,10 +369,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           send(ws, {t:'meditation-state', m:player.map, active:health.meditator?.player === player, request,
             reason:wait ? 'combat' : undefined, wait:wait || undefined});
         }
-        if (input.t === 'hurt' && player.map!==iceVeinMapId && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
+        if (input.t === 'hurt' && !sharedPveMaps.has(player.map) && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
         // Đang choáng vì Kiếm Vực: máy chủ bỏ qua mọi đòn đánh, chiêu và ngồi thiền của người này.
         const startsCombat = newCombatInputs.has(input.t) || (input.t === 'guardian-sword' && input.phase === 'start');
-        if (startsCombat && player.map===iceVeinMapId && !inIceFight(player)) return;
+        if (startsCombat && sharedPveMaps.has(player.map) && !inWorldBossFight(player)) return;
         if (player.stunUntil > now && (startsCombat || input.t === 'fsh' || input.t === 'fsx')) return;
         if (startsCombat && player.bladeLock?.until > now + 40) return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
@@ -387,7 +414,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const player = players.get(ws);
         const battle = player?.wolfBattle?.snapshot();
         if (!closing && player?.accountId != null && (battle?.tracking || player.wolfVictory ||
-            (inIceFight(player) && Date.now()-player.health.lastCombatAt<combatDisconnectMs) || player.health.deadUntil > Date.now())) {
+            (inWorldBossFight(player) && Date.now()-player.health.lastCombatAt<combatDisconnectMs) || player.health.deadUntil > Date.now())) {
           player.disconnectUntil = Date.now() + combatDisconnectMs;
           player.cleanClose = code === 1000 || code === 1001;
           return;
@@ -402,26 +429,33 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const roomKey = player => player.dungeonRoom?.id ?? player.map;
   const inPlayerRoom = player => [...players].filter(([,other]) => roomKey(other)===roomKey(player));
 
-  function inIceFight(player) {
-    return player?.dungeonRoom && player.accountId!=null && !player.health.deadUntil &&
-      player.state && isBossRoom(player.state.x,player.state.y);
+  function bossEncounter(player) {
+    return player.map===seaMapId ? kunEncounter : player.dungeonRoom?.boss;
+  }
+
+  function inWorldBossFight(player) {
+    const map=sharedPveMaps.get(player.map);
+    return map && bossEncounter(player) && player.accountId!=null && !player.health.deadUntil &&
+      player.state && map.arena(player.state.x,player.state.y);
   }
 
   function startSkillCooldown(player,key,duration,now) {
-    const timer=player.map===iceVeinMapId ? player.health : player;
+    const timer=sharedPveMaps.has(player.map) ? player.health : player;
     if (now<(timer[key]??0)) return false;
     timer[key]=now+duration;
     return true;
   }
 
-  function iceTarget(player,now) {
-    const boss=player.dungeonRoom?.boss;
-    const target=inIceFight(player) && boss.target();
+  function worldBossTarget(player,now) {
+    if (!inWorldBossFight(player)) return;
+    const encounter=bossEncounter(player);
+    const target=encounter.target();
     if (!target) return;
+    const {boss}=sharedPveMaps.get(player.map);
     function hit(multiplier,direct=false,opening=direct) {
-      if (boss.hit(player,multiplier,now,{direct,opening})) markCombat(player,now);
+      if (encounter.hit(player,multiplier,now,{direct,opening})) markCombat(player,now);
     }
-    return {...target,key:iceBoss.id,hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
+    return {...target,key:boss.id,hitWolf:hit,hitDirect:(multiplier,opening)=>hit(multiplier,true,opening)};
   }
 
   function canMeditate(player, now) {
@@ -574,7 +608,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena}, now) {
     const {map} = attacker;
-    if (!swing || swing.resolved || !state?.f || (safeMaps.has(map) && map!==iceVeinMapId) ||
+    if (!swing || swing.resolved || !state?.f || (safeMaps.has(map) && !sharedPveMaps.has(map)) ||
         attacker.health.deadUntil || attacker.knockdownUntil > receivedAt || receivedAt - stateAt > tickMs * 2) return;
     const [index, facing, age] = state.f;
     const technique = techniques[index];
@@ -582,11 +616,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     swing.resolved = true;
     swing.hitAt = at;
     const axis = directions[facing], canWalk = walkableByMap.get(map);
-    if (map===iceVeinMapId) {
-      if (!inIceFight(attacker) || state.mt || state.da || state.j || swing.index!==index || swing.initialAge>.105 ||
-          at-swing.startedAt<Math.max(55,technique.strike*1000-120) || at-(attacker.health.lastIceStrikeAt??0)<225) return;
-      attacker.health.lastIceStrikeAt=at;
-      if (attacker.dungeonRoom.boss.melee(attacker,state,axis,technique,now)) markCombat(attacker,now);
+    if (sharedPveMaps.has(map)) {
+      if (!inWorldBossFight(attacker) || state.mt || state.da || state.j || swing.index!==index || swing.initialAge>.105 ||
+          at-swing.startedAt<Math.max(55,technique.strike*1000-120) || at-(attacker.health.lastWorldBossStrikeAt??0)<225) return;
+      attacker.health.lastWorldBossStrikeAt=at;
+      if (bossEncounter(attacker).melee(attacker,state,axis,technique,now)) markCombat(attacker,now);
       return;
     }
     let contacted = false;
@@ -670,7 +704,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function* areaSkillTargets(player, now) {
-    const boss=iceTarget(player,now);
+    const boss=worldBossTarget(player,now);
     if (boss) yield {...boss,hitWolf:multiplier=>boss.hitWolf(multiplier)};
     if (safeMaps.has(player.map)) return;
     const wolf = player.wolfBattle?.target();
@@ -696,7 +730,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (now < (swordLungeLocks.get(key) ?? 0)) return;
     swordLungeLocks.set(key, now + phaPhongKiemSkill.cooldown * 1000);
     const {x,y} = position;
-    const boss=player.dungeonRoom?.boss.target();
+    const boss=bossEncounter(player)?.target();
     const aimDistance=boss?Math.hypot(boss.x-x,boss.y-y):Infinity;
     const {distance,passDistance}=phaPhongKiemEffect;
     const travel=aimDistance<=distance?Math.max(distance,aimDistance+passDistance):distance;
@@ -829,7 +863,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!key) return [];
       for (const candidate of areaSkillTargets(player,now)) {
-        if ((candidate.hitWolf ? (candidate.key===iceBoss.id?iceBoss.id:'wolf') : candidate.target.id) === key) return [{...candidate,key}];
+        if ((candidate.hitWolf ? (worldBossIds.has(candidate.key)?candidate.key:'wolf') : candidate.target.id) === key) return [{...candidate,key}];
       }
       return [];
     }
@@ -858,27 +892,29 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.health.lastCombatAt = now;
     const direction = Object.hasOwn(directions, input.d) ? input.d : player.state.d;
     const targetId = typeof input.tg === 'string' ? input.tg : null;
-    if (player.map===iceVeinMapId && inIceFight(player)) {
+    if (inWorldBossFight(player)) {
       const {x,y}=player.state;
-      player.iceFlyingSword=createFlyingSwordCast({x,y,axis:directions[direction]??directions[2],direction,
-        target:()=>targetId===iceBoss.id?player.dungeonRoom?.boss.target():undefined});
+      const {boss}=sharedPveMaps.get(player.map);
+      const encounter=bossEncounter(player);
+      player.worldBossFlyingSword=createFlyingSwordCast({x,y,axis:directions[direction]??directions[2],direction,
+        target:()=>targetId===boss.id?encounter.target():undefined});
     }
     player.flyingSwords.set(c, {at:now, x:player.state.x, y:player.state.y, target:targetId, blades:new Set(), blasted:new Set()});
     for (const key of player.flyingSwords.keys()) if (player.flyingSwords.size > 3) player.flyingSwords.delete(key);
     for (const [other, watcher] of inPlayerRoom(player)) {
       if (other === ws) continue;
       send(other, {t:'fsc', m:player.map, a:player.id, c, x:player.state.x, y:player.state.y, d:direction,
-        pvp:input.pvp === true && player.map!==iceVeinMapId && targetId !== 'wolf', tg:targetId, mine:targetId === watcher.id});
+        pvp:input.pvp === true && !sharedPveMaps.has(player.map) && targetId !== 'wolf', tg:targetId, mine:targetId === watcher.id});
     }
   }
 
-  function tickIceFlyingSword(player,now) {
-    const cast=player.iceFlyingSword;
+  function tickWorldBossFlyingSword(player,now) {
+    const cast=player.worldBossFlyingSword;
     if (!cast) return;
-    if (!inIceFight(player) || cast.done()) { player.iceFlyingSword=undefined; return; }
-    const boss=iceTarget(player,now);
+    if (!inWorldBossFight(player) || cast.done()) { player.worldBossFlyingSword=undefined; return; }
+    const boss=worldBossTarget(player,now);
     cast.update(tickMs/1000,boss?[boss]:[],{
-      hit:()=>boss.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,iceBoss.id)),
+      hit:()=>boss.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,boss.key)),
       explode:(_center,caught)=>{ if (caught.length) boss.hitWolf(flyingSwordEffect.explosionMultiplier); }
     });
   }
@@ -996,7 +1032,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       while (domain.pulsed < swordDomainTiming.pulses && elapsed >= swordDomainTiming.pulseAt(domain.pulsed)) {
         const pulse = domain.pulsed++;
         if (!alive) continue;
-        const boss=iceTarget(domain.player,now);
+        const boss=worldBossTarget(domain.player,now);
         if (boss && swordDomainContains(domain,boss)) {
           if (domain.bossStruck) boss.hitWolf(swordDomainEffect.pulseMultiplier);
           else boss.hitDirect(swordDomainEffect.pulseMultiplier);
@@ -1028,7 +1064,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!domain.exploded && elapsed >= swordDomainTiming.explosion) {
         domain.exploded = true;
-        const boss=alive && iceTarget(domain.player,now);
+        const boss=alive && worldBossTarget(domain.player,now);
         if (boss && swordDomainContains(domain,boss)) boss.hitWolf(swordDomainEffect.explosionMultiplier);
         const wolf = alive && domain.player.wolfBattle?.domain();
         if (wolf && swordDomainContains(domain,wolf)) wolf.hit(swordDomainEffect.explosionMultiplier,!domain.wolfStruck,false);
@@ -1049,7 +1085,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const c = input.c;
     if (!Number.isSafeInteger(c) || c < 1 || !Number.isFinite(origin?.x) || !Number.isFinite(origin?.y) || !player.map) return;
     if (!player.learnedSkills.includes(heavenBladeSkillId) || player.health.deadUntil > now ||
-        (player.map===iceVeinMapId && !isBossRoom(origin.x,origin.y))) return;
+        (sharedPveMaps.has(player.map) && !sharedPveMaps.get(player.map).arena(origin.x,origin.y))) return;
     if (!finite(input.ax, -1000, 1000) || !finite(input.ay, -1000, 1000)) return;
     const length = Math.hypot(input.ax, input.ay);
     if (length < 500) return;
@@ -1077,7 +1113,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (blade.arena ? !arenaImpactReady(blade.player, impactAt, now) : now < impactAt) continue;
       heavenBlades.splice(index, 1);
       if (!players.has(blade.ws) || blade.player.map !== blade.map || blade.player.dungeonRoom!==blade.room || blade.player.health.deadUntil > now) continue;
-      const boss=iceTarget(blade.player,now);
+      const boss=worldBossTarget(blade.player,now);
       if (boss) {
         const multiplier=heavenBladeMultiplier(blade,blade.aim,boss,boss.radius);
         if (multiplier) boss.hitDirect(multiplier);
@@ -1202,7 +1238,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [id,room] of dungeonRooms) {
       if (room.expiresAt<=now) { dungeonRooms.delete(id); continue; }
       const members=roomPlayers.get(room);
-      if (members?.length) room.boss.tick(tickMs/1000,now,members.filter(inIceFight));
+      if (members?.length) room.boss.tick(tickMs/1000,now,members.filter(inWorldBossFight));
       if (room.defeatedAt && !room.completed && now>=(room.nextCompletionWrite??0)) {
         room.nextCompletionWrite=Infinity;
         void Promise.resolve().then(()=>persistence?.finishDungeonRun?.(id,room.defeatedAt))
@@ -1213,6 +1249,17 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           });
       }
     }
+    const seaVisitors=[];
+    for (const player of players.values()) {
+      if (player.map!==seaMapId || !player.caveMotion || !player.state) continue;
+      player.caveMotion.advance(now);
+      Object.assign(player.state,player.caveMotion.snapshot());
+      const lunge=player.swordLunge;
+      if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
+      if (inWorldBossFight(player)) seaVisitors.push(player);
+    }
+    kunEncounter.tick(tickMs/1000,now,seaVisitors);
+    const kunSnapshot=kunEncounter.snapshot(now);
     for (const entry of pendingMelee.splice(0)) {
       const {ws, player, melee} = entry;
       if (!players.has(ws) || player.map !== melee.map) continue;
@@ -1269,7 +1316,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       tickMoonSword(player, now);
       tickHeavenSword(player, now);
       tickGuardianSword(ws, player, now);
-      tickIceFlyingSword(player,now);
+      tickWorldBossFlyingSword(player,now);
       const {health}=player;
       if (updated.has(health)) continue;
       updated.add(health);
@@ -1341,11 +1388,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
         iceBoss:player.dungeonRoom?.boss.snapshot(now),
+        kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
         wolf:player.map === wolfMap && player.wolfBattle ? {...player.wolfBattle.snapshot(),
           ...(player.wolfRespawnAt > now && {respawnMs:player.wolfRespawnAt - now})} : undefined,
         wolfReward:player.wolfReward,
         me:{id:player.id, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
-          iceBossHurtAt:player.iceBossHurtAt,caveMotion:player.caveMotion?.ack(),
+          worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           meditating:player.health.meditator?.player === player,

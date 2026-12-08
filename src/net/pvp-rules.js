@@ -33,3 +33,10 @@ export function inStrikeArea(from, axis, technique, x, y, slack = 0) {
 
 // Ngồi thiền hồi 10% máu tối đa mỗi giây.
 export const meditationHpFractionPerSecond = .1;
+
+// Điểm nằm trong vùng đánh trúng (tâm, bán kính) gần người ra chiêu nhất; chiêu khoá nhắm vào đây để vừa tầm vừa trúng.
+export function nearestInArea(from, center, radius) {
+  const distance = Math.hypot(center.x - from.x, center.y - from.y), inside = radius * .9;
+  const ratio = distance > inside ? (distance - inside) / distance : 0;
+  return {x:from.x + (center.x - from.x) * ratio, y:from.y + (center.y - from.y) * ratio};
+}

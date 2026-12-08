@@ -4,7 +4,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
-import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {comboKnockdownMs, dashDodgeSeconds, dashLanding, inStrikeArea, nearestInArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
@@ -967,7 +967,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const {boss}=sharedPveMaps.get(player.map);
       const encounter=bossEncounter(player);
       player.worldBossFlyingSword=createFlyingSwordCast({x,y,axis:directions[direction]??directions[2],direction,
-        target:()=>targetId===boss.id?encounter.target():undefined});
+        target:()=>{
+          const found=targetId===boss.id?encounter.target(player.state):undefined;
+          return found && {...found,...nearestInArea({x,y},found,found.radius)};
+        }});
     }
     player.flyingSwords.set(c, {at:now, x:player.state.x, y:player.state.y, target:targetId, blades:new Set(), blasted:new Set()});
     for (const key of player.flyingSwords.keys()) if (player.flyingSwords.size > 3) player.flyingSwords.delete(key);
@@ -982,7 +985,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const cast=player.worldBossFlyingSword;
     if (!cast) return;
     if (!inWorldBossFight(player) || cast.done()) { player.worldBossFlyingSword=undefined; return; }
-    const boss=worldBossTarget(player,now);
+    const found=worldBossTarget(player,now);
+    const boss=found && {...found,...nearestInArea({x:cast.x,y:cast.y},found,found.radius)};
     cast.update(tickMs/1000,boss?[boss]:[],{
       hit:()=>boss.hitDirect(flyingSwordEffect.bladeMultiplier,firstDirectHit(cast,boss.key)),
       explode:(_center,caught)=>{ if (caught.length) boss.hitWolf(flyingSwordEffect.explosionMultiplier); }

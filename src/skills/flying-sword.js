@@ -93,7 +93,7 @@ export function createFlyingSwordCast({x, y, axis, direction, target = () => und
     blade.state = 'stuck';
     blade.x = to.x; blade.y = to.y; blade.z = 0;
     const struck = targets.filter(candidate =>
-      Math.hypot(candidate.x - to.x, candidate.y - to.y) <= flyingSwordEffect.hitRadius);
+      Math.hypot(candidate.x - to.x, candidate.y - to.y) <= flyingSwordEffect.hitRadius + (candidate.radius ?? 0));
     cast.events.push({type:'impact', blade:blade.index, x:to.x, y:to.y, z:0, t:cast.t, hit:struck.length > 0});
     for (const candidate of struck) hooks.hit?.(blade, candidate);
   }

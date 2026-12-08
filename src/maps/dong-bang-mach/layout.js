@@ -8,8 +8,8 @@ export const rooms = {
   vault: {x:840,y:79,rx:112,ry:56,name:'Phòng cuối'},
   lake: {x:840,y:330,rx:426,ry:177,name:'Hồ Lõi'},
   camp: {x:840,y:604,rx:198,ry:92,name:'Bãi Nghỉ'},
-  garden: {x:328,y:789,rx:215,ry:164,name:'Dược Cốc'},
-  mine: {x:1352,y:789,rx:215,ry:164,name:'Mỏ Hàn Tinh'},
+  garden: {x:312,y:789,rx:252,ry:170,name:'Dược Cốc'},
+  mine: {x:1368,y:789,rx:252,ry:170,name:'Mỏ Hàn Tinh'},
   entrance: {x:840,y:1016,rx:124,ry:107,name:'Cửa Động'}
 };
 
@@ -37,8 +37,12 @@ export const beds = [
   {x:364,y:827,w:123,h:44}
 ];
 
-export const gardenStream = [[236,651],[225,695],[259,727],[249,777],[225,829],[255,877],[250,918]];
-export const gardenBridges = [717,880];
+export const gardenStream = [[211,647],[206,672],[210,693],[233,714],[249,733],[250,751],
+  [238,778],[222,807],[222,827],[237,851],[251,871],[254,897],[249,926],[240,954]];
+export const gardenBridges = [{x:254,y:884,w:76,h:26},{x:229,y:711,w:73,h:26}];
+export const mineRail = [[1246,885],[1219,865],[1209,835],[1209,767],[1223,733],[1268,698],
+  [1326,678],[1410,685],[1489,709],[1531,746],[1546,788],[1540,835],[1514,865],
+  [1465,897],[1405,916],[1322,916],[1267,899]];
 
 export const orePlatforms = [
   {x:1360,y:731,sprite:'oreIce'},
@@ -47,11 +51,11 @@ export const orePlatforms = [
 ];
 
 export const fixtures = [
+  {x:1360,y:916,w:45,h:32,rx:17,ry:8,sprite:'mineCart'},
   ...pillars.map(({x,y})=>({x,y,w:64,h:112,sprite:'pillar',rx:29,ry:16})),
   ...orePlatforms.map(entry=>({...entry,w:79,h:62,rx:31,ry:19})),
   {x:840,y:602,w:71,h:60,sprite:'fire',rx:27,ry:15},
   {x:937,y:637,w:56,h:47,sprite:'crates',rx:24,ry:12},
-  {x:185,y:832,w:48,h:51,sprite:'valve',rx:17,ry:10},
   ...[[779,1057],[901,1057],[780,564],[900,564],[818,152],[862,152],[356,642],[1324,642]]
     .map(([x,y])=>({x,y,w:27,h:52,sprite:'lantern',rx:8,ry:6}))
 ];
@@ -87,9 +91,13 @@ export function floorAt(x,y) {
   return floor[Math.floor(y/cell)*cols+Math.floor(x/cell)];
 }
 
+export function gardenStreamAt(x,y,radius) {
+  return gardenStream.some((point,index)=>index>0 && nearSegment(x,y,gardenStream[index-1],point,radius));
+}
+
 export const rocks=[
-  [169,723,57],[177,853,53],[498,795,46],
-  [1177,775,44],[1505,724,49],[1511,845,54],
+  [128,716,57],[115,816,53],[498,795,46],
+  [1167,758,44],[1555,728,49],[1589,806,42],
   [758,1051,49],[922,1051,51],
   [697,566,44],[983,566,43],[985,638,45],[695,637,43],
   [488,381,55],[1188,382,56]
@@ -98,7 +106,7 @@ export const rocks=[
 export const crystals=[
   [490,344,32],[516,413,29],[555,442,22],[470,293,31],[1202,349,30],[1155,427,25],
   [518,233,27],[1158,243,31],[781,84,36],[900,83,35],
-  [1190,870,23],[1485,749,24],[1464,876,23],[1119,581,17],[523,568,17]
+  [1180,843,23],[1492,752,24],[1556,848,26],[1119,581,17],[523,568,17]
 ].map(([x,y,w])=>({x,y,w,h:w*.85,sprite:'crystals',rx:w*.37,ry:7}));
 
 export const archPosts=[
@@ -112,8 +120,8 @@ const bodyClearance=5;
 export function canWalk(x,y) {
   if (!floorAt(x-bodyClearance,y) || !floorAt(x+bodyClearance,y) ||
       !floorAt(x,y-bodyClearance) || !floorAt(x,y+bodyClearance)) return false;
-  if (!gardenBridges.some(top=>y>top && y<top+14) &&
-      gardenStream.some((point,index)=>index>0 && nearSegment(x,y,gardenStream[index-1],point,13))) return false;
+  if (!gardenBridges.some(bridge=>Math.abs(x-bridge.x)<bridge.w/2 && Math.abs(y-bridge.y)<bridge.h/2) &&
+      gardenStreamAt(x,y,15)) return false;
   if (beds.some(bed=>Math.abs(x-bed.x)<bed.w/2+bodyClearance && Math.abs(y-bed.y)<bed.h/2+bodyClearance)) return false;
   return !obstacles.some(({x:cx,y:cy,rx,ry})=>
     ((x-cx)/(rx+bodyClearance))**2+((y-cy)/(ry+bodyClearance))**2<1);

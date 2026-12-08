@@ -2,6 +2,10 @@ import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
 import {createMountZoom} from '../mount-camera.js';
 import {beds, canWalk, fixtures, iceVeinMapId, landmarks, mapHeight, mapWidth, obstacles, spawn, zoneAt} from './layout.js';
 import {createTerrain, footingPalette} from './terrain.js';
+import {drawGardenWater, drawMineCart} from './branch-details.js';
+import {createExploration, createFog} from './fog.js';
+
+const explorationByPlayer=new WeakMap();
 
 const plants=beds.flatMap(({x,y})=>[-43,-14,14,43].flatMap((offset,index)=>[
   {x:x+offset,y:y+8,w:29,h:31,sprite:'herb'},
@@ -11,8 +15,6 @@ const objects=[...obstacles,...plants].sort((a,b)=>a.y-b.y);
 const vendorLights=fixtures.filter(({sprite})=>sprite==='lantern' || sprite==='fire');
 const signs=[
   {x:840,y:1105,label:'Cửa Động'},
-  {x:328,y:867,label:'Dược Cốc'},
-  {x:1352,y:875,label:'Mỏ Hàn Tinh'},
   {x:840,y:668,label:'Bãi Nghỉ'},
   {x:840,y:470,label:'Hồ Lõi'}
 ];
@@ -36,7 +38,10 @@ function drawSigns(g) {
   g.restore();
 }
 
-export function createMap(ctx, atlases) {
+export function createMap(ctx, atlases, player) {
+  const exploration=explorationByPlayer.get(player) ?? createExploration();
+  if (player) explorationByPlayer.set(player,exploration);
+  const fog=createFog(exploration);
   const ground=createTerrain(objects);
   const rockVariants=new Map();
   for (const item of obstacles) {
@@ -60,6 +65,7 @@ export function createMap(ctx, atlases) {
 
   function drawProp(g,item) {
     const {x,y,w,h,sprite}=item;
+    if (sprite==='mineCart') return drawMineCart(g,item);
     const [,stone,highlight]=footingPalette(item);
     const image=rockVariants.get(sprite+stone) ?? atlases[sprite];
     if (!image) return;
@@ -90,6 +96,7 @@ export function createMap(ctx, atlases) {
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
     g.drawImage(ground,0,0);
+    drawGardenWater(g,0);
     drawLights(g,0);
     for (const item of objects) drawProp(g,item);
     return overview;
@@ -120,6 +127,7 @@ export function createMap(ctx, atlases) {
       ctx.fillStyle='#0e1727';
       ctx.fillRect(left-2,top-2,right-left+4,bottom-top+4);
       ctx.drawImage(ground,0,0);
+      if (left<570 && top<964 && bottom>620) drawGardenWater(ctx,effects.reducedEffects.matches?0:time);
       drawLights(ctx,effects.reducedEffects.matches?0:time);
       actor.drawDashGhosts();
       for (const item of objects) {
@@ -135,13 +143,14 @@ export function createMap(ctx, atlases) {
       effects.drawCombatMotes();
       effects.drawPowder();
       drawSigns(ctx);
+      fog.draw(ctx,0,0,mapWidth,mapHeight);
       ctx.restore();
     };
   }
 
   return {
     title:'Động Băng Mạch',id:iceVeinMapId,mapWidth,mapHeight,spawn,canWalk,zoneAt,
-    objects:landmarks, trainingPosts:[], createOverview,createRenderer,
+    objects:landmarks, trainingPosts:[], fog, createOverview,createRenderer,
     leavesFootprint:()=>false,emitsDashDust:()=>false,
     environment:{
       palette:{

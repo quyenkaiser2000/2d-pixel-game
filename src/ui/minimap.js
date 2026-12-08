@@ -127,9 +127,11 @@ export function createMinimap(miniCanvas, mapCanvas) {
   function drawView(view, hero, showWholeMap) {
     const {ctx, previous} = view;
     const {width, height} = ctx.canvas;
+    const fogRevision=world.fog?.revision;
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
-      previous.width === width && previous.height === height && previous.destination === hero.destination) return;
-    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination};
+      previous.width === width && previous.height === height && previous.destination === hero.destination &&
+      previous.fogRevision === fogRevision) return;
+    view.previous = {x:hero.x, y:hero.y, direction:hero.direction, width, height,destination:hero.destination,fogRevision};
 
     const {mapWidth, mapHeight} = world;
     const span = Math.max(360, Math.min(520, Math.min(mapWidth, mapHeight) / 4));
@@ -140,8 +142,10 @@ export function createMinimap(miniCanvas, mapCanvas) {
     ctx.fillRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
-    drawLandmarks(ctx, landmarks, x, y, scale, showWholeMap);
-    if(hero.destination) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
+    world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
+    const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
+    drawLandmarks(ctx, visibleLandmarks, x, y, scale, showWholeMap);
+    if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);
   }
 
@@ -176,5 +180,9 @@ export function createMinimap(miniCanvas, mapCanvas) {
     };
   }
 
-  return {setWorld, draw, pointOnOverview, overviewPosition};
+  function isExplored({x,y}) {
+    return !world?.fog || world.fog.isExplored(x,y);
+  }
+
+  return {setWorld, draw, pointOnOverview, overviewPosition, isExplored};
 }

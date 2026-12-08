@@ -5,7 +5,7 @@ import {iceVeinMapId} from './dong-bang-mach/layout.js';
 
 const iceVeinAssets = Object.fromEntries(Object.entries({
   pillar:'pillar', crystals:'crystals', herb:'herb', fire:'fire', boulder:'boulder', wall:'wall',
-  lantern:'lantern', crates:'crates', orePurple:'ore-purple', oreGold:'ore-gold', oreIce:'ore-ice', valve:'valve'
+  lantern:'lantern', crates:'crates', orePurple:'ore-purple', oreGold:'ore-gold', oreIce:'ore-ice'
 }).map(([key,file])=>[key,new URL(`../../assets/maps/dong-bang-mach/${file}.webp`,import.meta.url).href]));
 
 export const defaultMap = 'tong-mon';

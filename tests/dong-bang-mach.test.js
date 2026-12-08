@@ -3,7 +3,8 @@ import test from 'node:test';
 import {findWalkingRoute} from '../src/engine/walking-route.js';
 import {maps} from '../src/maps/index.js';
 import {safeMaps} from '../src/net/pvp-rules.js';
-import {canWalk, floorAt, iceVeinMapId, mapWidth, mapHeight, obstacles, pillars, rooms, spawn} from '../src/maps/dong-bang-mach/layout.js';
+import {createExploration} from '../src/maps/dong-bang-mach/fog.js';
+import {canWalk, floorAt, gardenBridges, iceVeinMapId, mapWidth, mapHeight, obstacles, pillars, rooms, spawn} from '../src/maps/dong-bang-mach/layout.js';
 
 test('Cửa Động nối Hồ Lõi qua mỗi nhánh, còn vực giữa ngã rẽ và Bãi Nghỉ chặn đường thẳng',async()=>{
   assert.equal(maps.get(iceVeinMapId)?.name,'Động Băng Mạch');
@@ -44,4 +45,26 @@ test('Chân đá, tinh thể và cảnh trí đều nằm trên nền hang',()=>
     }
     assert.equal(canWalk(x,y),false);
   }
+});
+
+test('Hai cầu đá nối hai bờ còn nước giữa cầu vẫn chặn nhân vật',()=>{
+  for (const {x,y,w} of gardenBridges) {
+    for (let dx=-w/2; dx<=w/2; dx+=2) assert.ok(canWalk(x+dx,y),`Mặt cầu · ${x+dx},${y}`);
+  }
+  assert.equal(canWalk(238,778),false);
+});
+
+test('Sương mở quanh người chơi, dừng ở bờ vực và giữ vùng đã khám phá',()=>{
+  const exploration=createExploration(x=>x<448 || x>472);
+  exploration.reveal(416,408);
+  assert.ok(exploration.isExplored(380,406));
+  assert.equal(exploration.isExplored(488,408),false);
+  assert.equal(exploration.isExplored(307,201),false);
+  const firstRevision=exploration.revision;
+  exploration.reveal(416,408);
+  assert.equal(exploration.revision,firstRevision);
+  exploration.reveal(513,410);
+  assert.ok(exploration.isExplored(488,408));
+  assert.ok(exploration.isExplored(380,406));
+  assert.ok(exploration.revision>firstRevision);
 });

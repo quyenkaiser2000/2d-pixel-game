@@ -1,5 +1,6 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
-import {beds, cell, floorAt, gardenBridges, gardenStream, mapHeight, mapWidth, rooms, stairs} from './layout.js';
+import {beds, cell, floorAt, mapHeight, mapWidth, rooms, stairs} from './layout.js';
+import {drawGardenFloor, drawMineRails} from './branch-details.js';
 
 const colors = [
   [],
@@ -7,7 +8,7 @@ const colors = [
   ['#46546e','#53647f','#566984','#485c77'],
   ['#286b95','#2b729b','#347aa5','#397fac','#4389b3','#37739d'],
   ['#5a5465','#6b5b64','#766566','#645b63'],
-  ['#374f36','#425b38','#4e6640','#596d43'],
+  ['#415939','#47603e','#4b6440','#506941'],
   ['#424964','#4e5573','#585d7d','#515772'],
   ['#91afc4','#a6c2d4','#b4cbdc','#83a2bb']
 ];
@@ -64,7 +65,10 @@ function drawFloor(g,random) {
     const kind=floorAt(cx,cy);
     if (!kind) continue;
     const palette=colors[kind];
-    const shade=palette[Math.floor(random()*palette.length)];
+    const grain=random();
+    const shade=kind===5
+      ? palette[Math.floor((1.5+Math.sin(x*.024+y*.017)*.65+Math.cos(y*.034-x*.014)*.75+grain*.6))]
+      : palette[Math.floor(grain*palette.length)];
     pixel(g,x,y,cell,cell,shade);
     if (kind===3) {
       if (random()<.57) polygon(g,palette[(x+y)%palette.length],[[x,y+2],[x+7,y],[x+12,y+5],[x+9,y+9],[x+2,y+8]]);
@@ -121,38 +125,21 @@ function drawIceCracks(g,random) {
   }
 }
 
-function drawGarden(g,random) {
-  const stream=gardenStream;
-  for (let i=1;i<stream.length;i++) {
-    const [x,y]=stream[i-1], [nx,ny]=stream[i];
-    detailLine(g,x-12,y,nx-12,ny,'#244d49',26);
-    detailLine(g,x-8,y,nx-8,ny,'#2c8b91',16);
-    detailLine(g,x,y,nx,ny,'#4badad',4);
-  }
-  for(const y of gardenBridges) {
-    pixel(g,218,y,61,14,'#33494a');
-    for(let row=0;row<3;row++) pixel(g,221,y+row*4,55,3,'#78827a');
-  }
+function drawBeds(g,random) {
   for(const {x,y,w,h} of beds) {
-    pixel(g,x-w/2-3,y-h/2-3,w+6,h+8,'#263937');
-    pixel(g,x-w/2,y-h/2,w,h,'#91a483');
-    pixel(g,x-w/2+5,y-h/2+4,w-10,h-8,'#283c2d');
-    for(let n=0;n<47;n++) pixel(g,x-w/2+8+random()*(w-16),y-h/2+6+random()*(h-12),2,1,'#58694b');
-  }
-}
-
-function drawRails(g) {
-  const rails=[[1193,883],[1210,865],[1210,756],[1255,710],[1449,710],[1505,764],[1505,862],[1468,895],[1244,895]];
-  for(let n=1;n<rails.length;n++) {
-    const [x,y]=rails[n-1],[nx,ny]=rails[n];
-    const length=Math.hypot(nx-x,ny-y);
-    for(let d=0;d<length;d+=12) {
-      const cx=x+(nx-x)*d/length, cy=y+(ny-y)*d/length;
-      pixel(g,cx-5,cy-4,12,10,'#302932');
-      pixel(g,cx-6,cy-4,15,2,'#795d56');
+    const l=x-w/2, r=x+w/2, t=y-h/2, b=y+h/2;
+    polygon(g,'#293f34',[[l-4,t+7],[l+6,t-3],[r-8,t-3],[r+4,t+5],[r+3,b-1],[r-5,b+5],[l+5,b+5],[l-4,b-2]]);
+    polygon(g,'#394537',[[l,t+6],[l+8,t],[r-8,t],[r,t+8],[r,b-6],[r-7,b],[l+7,b],[l,b-7]]);
+    for (const edge of [t,b-4]) for(let px=l+7;px<r-5;px+=10) {
+      const top=edge+Math.floor(random()*3)-1;
+      polygon(g,'#64725c',[[px-2,top+1],[px+2,top-2],[px+7,top-1],[px+9,top+2],[px+6,top+4],[px-2,top+3]]);
+      pixel(g,px+1,top-1,5,1,'#899077');
     }
-    detailLine(g,x-4,y-3,nx-4,ny-3,'#a49b91',2);
-    detailLine(g,x+4,y+3,nx+4,ny+3,'#a78f83',2);
+    for(const edge of [l,r-5]) for(let py=t+7;py<b-4;py+=8) {
+      ellipse(g,'#566752',edge+2,py,4,4);
+      pixel(g,edge,py-2,3,1,'#7d896e');
+    }
+    for(let n=0;n<47;n++) pixel(g,x-w/2+8+random()*(w-16),y-h/2+6+random()*(h-12),2,1,'#58694b');
   }
 }
 
@@ -214,8 +201,9 @@ export function createTerrain(objects) {
   drawCliffs(g,random);
   drawFloor(g,random);
   drawIceCracks(g,random);
-  drawGarden(g,random);
-  drawRails(g);
+  drawGardenFloor(g,random);
+  drawBeds(g,random);
+  drawMineRails(g,random);
   for(const {x,y,w,h} of stairs) {
     const left=x-w/2, top=y-h/2;
     pixel(g,left-4,top-2,w+8,h+4,'#26334e');

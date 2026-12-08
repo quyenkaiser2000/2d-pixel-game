@@ -1297,6 +1297,10 @@ mapOverview.addEventListener('click',async event=>{
   if(!mapDialog.open || pendingMap || !game?.goTo) return;
   const point=minimap.pointOnOverview(event.clientX,event.clientY);
   if(!point) return;
+  if(!minimap.isExplored(point)) {
+    setText(mapRouteHint,'Đi bộ đến vùng này để mở đường trên bản đồ.');
+    return;
+  }
   const activeGame=game, token=Symbol();
   mapRouteRequest=token;
   setText(mapRouteHint,'Đang tìm đường…');

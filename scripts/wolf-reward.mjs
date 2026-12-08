@@ -23,6 +23,8 @@ export function awardWolf(saved, encounter) {
   const receipt = {encounter, count:(previous?.count ?? 0) + 1, materials,
     stones:(previous?.stones ?? 0) + wolfSpiritStones + chapterStones, chapter:chapter || Boolean(previous?.chapter)};
   applyWolfReward(player, receipt);
+  player.cultivation.initiation.alchemy.materials.core++;
+  player.cultivation.initiation.alchemy.materials.frost++;
   return {receipt, progress:snapshotPlayer(player,location)};
 }
 

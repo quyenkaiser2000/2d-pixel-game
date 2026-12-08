@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
   <link rel="stylesheet" href="./src/ui/forge-panel.css">
+  <link rel="stylesheet" href="./src/ui/alchemy-panel.css">
   <link rel="stylesheet" href="./src/ui/forge-dialog.css">
   <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
@@ -271,8 +272,11 @@
     <button type="button" data-hud-page="skills" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Kỹ năng</span>
     </button>
-    <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="feature-dialog">
+    <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="quiet-seat-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
+    </button>
+    <button type="button" data-hud-page="alchemy" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Phòng</span>
     </button>
     <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
@@ -370,26 +374,40 @@
     </section>
     <section data-hud-panel="equipment" hidden></section>
     <section data-hud-panel="craft" hidden></section>
+    <section data-hud-panel="alchemy" class="forge-panel alchemy-panel" hidden>
+      <div class="forge-workspace alchemy-workspace">
+        <div class="forge-library">
+          <section class="forge-recipes" aria-labelledby="alchemy-recipes-heading">
+            <h3 id="alchemy-recipes-heading">Công thức luyện đan</h3>
+            <div class="forge-list alchemy-recipes" role="group" aria-label="Công thức luyện đan" data-alchemy-recipes></div>
+          </section>
+        </div>
+        <div class="forge-bench">
+          <div class="forge-hearth alchemy-hearth">
+            <figure class="alchemy-preview" data-alchemy-preview>
+              <img alt="" width="108" height="108" data-alchemy-product>
+              <figcaption class="forge-hearth-caption">
+                <h3 id="alchemy-product-name" data-alchemy-name></h3>
+                <p class="forge-item-quality" data-alchemy-owned></p>
+              </figcaption>
+            </figure>
+          </div>
+          <section class="forge-plan" aria-labelledby="alchemy-product-name">
+            <div class="forge-required">
+              <h4>Nguyên liệu cần</h4>
+              <ul data-alchemy-ingredients></ul>
+            </div>
+            <p class="forge-muted" data-alchemy-status role="status"></p>
+            <div class="forge-action alchemy-actions">
+              <button class="alchemy-secondary" type="button" data-alchemy-gather>Hái linh thảo</button>
+              <button class="alchemy-brew" type="button" data-alchemy-brew>Luyện đan</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
     <section data-hud-panel="enhancement" hidden></section>
     <section data-hud-panel="skills" hidden></section>
-    <section data-hud-panel="cultivation" hidden>
-      <p class="hud-sheet-intro"><strong data-value="realm"></strong></p>
-      <div class="hud-sheet-meter">
-        <label for="sheet-cultivation-progress">Tiến độ tu vi</label>
-        <progress id="sheet-cultivation-progress" max="1"></progress>
-        <strong data-value="cultivation"></strong>
-      </div>
-      <dl class="hud-sheet-stats">
-        <div><dt>Lần đột phá thành công</dt><dd data-value="breakthroughs"></dd></div>
-      </dl>
-      <p>Đột phá Trúc Cơ cần Luyện Khí Viên Mãn và Trúc Cơ Đan.</p>
-      <p>Vận công ở bất kỳ đâu để tăng 0,001% Tu vi mỗi giây. Xuống vùng nước Linh Trì để hấp thu nhanh hơn.</p>
-      <p id="cultivation-prerequisite"></p>
-      <p id="cultivation-result" role="status"></p>
-      <div class="cultivation-footer"><button id="open-cultivation-seat" type="button">Vận công</button>
-        <button id="go-to-spirit-pool" type="button">Đến Linh Trì</button></div>
-      <button id="open-progression-admin" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
-    </section>
     <section data-hud-panel="spirit-roots" data-spirit-roots-panel hidden></section>
     <section class="hud-chapter-view" data-hud-panel="quests" hidden>
       <div class="chapter-meta">
@@ -535,30 +553,37 @@
       </footer>
     </div>
   </dialog>
-  <dialog id="quiet-seat-dialog" class="cultivation-dialog" aria-labelledby="quiet-seat-title">
-    <header class="cultivation-header">
-      <div><p data-practice-location>Vận công</p><h2 id="quiet-seat-title">Tu Vi</h2></div>
-      <form method="dialog"><button class="cultivation-close" aria-label="Đóng bảng tĩnh tu" autofocus>×</button></form>
+  <dialog id="quiet-seat-dialog" class="hud-dialog cultivation-dialog cultivation-sheet" aria-labelledby="quiet-seat-title">
+    <header class="hud-dialog-heading" data-hud-page="cultivation">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span>
+      <div><h2 id="quiet-seat-title">Tu Vi</h2><p data-practice-location></p></div>
+      <form method="dialog"><button class="hud-dialog-close cultivation-close" aria-label="Đóng Tu Vi" autofocus>×</button></form>
     </header>
-    <div class="cultivation-body quiet-seat-body">
-      <p data-practice-state role="status"></p>
+    <div class="cultivation-body">
+      <strong data-practice-tier></strong>
+      <p data-practice-source></p>
       <label class="practice-element">Hệ dẫn khí <select data-practice-element></select></label>
-      <p class="practice-note" data-practice-hint></p>
       <div class="practice-meter">
-        <label for="practice-progress">Tu vi trong tầng</label><strong data-practice-percent></strong>
-        <progress id="practice-progress" max="1" aria-describedby="practice-qi"></progress>
-        <small id="practice-qi" data-practice-qi></small>
+        <label for="practice-progress">Tu vi căn đang luyện</label><strong data-practice-percent></strong>
+        <progress id="practice-progress" max="1"></progress>
       </div>
-      <dl class="practice-resources">
-        <div><dt>Linh khí</dt><dd data-practice-source></dd></div>
-        <div><dt>Linh thạch Hạ phẩm</dt><dd data-practice-stones></dd></div>
-      </dl>
-      <p class="practice-note" data-practice-note></p>
+      <ul class="cultivation-roots" data-practice-roots></ul>
+      <p data-practice-state role="status"></p>
+      <p id="cultivation-result" role="status"></p>
+      <p data-practice-pill></p>
+      <div class="cultivation-stones" data-practice-stone-controls hidden>
+        <label>Linh thạch Hạ phẩm <span data-practice-stones></span>
+          <input type="number" data-practice-stone-count min="1" step="1" value="1" inputmode="numeric">
+        </label>
+        <button type="button" class="practice-secondary" data-practice-stone>Dùng Linh thạch</button>
+        <p data-practice-stone-note></p>
+      </div>
     </div>
     <footer class="cultivation-footer">
-      <button type="button" data-practice-toggle>Vận công</button>
-      <button type="button" data-practice-advance hidden>Tiến tầng</button>
-      <button type="button" data-practice-stone>Dùng 1 Linh thạch Hạ phẩm</button>
+      <button id="open-progression-admin" class="practice-secondary" type="button" aria-haspopup="dialog" aria-controls="progression-debug-dialog">Bảng admin</button>
+      <button id="go-to-spirit-pool" class="practice-secondary" type="button">Đến Linh Trì</button>
+      <button class="appearance-equip" type="button" data-practice-toggle>Vận công</button>
+      <button class="appearance-equip" type="button" data-practice-advance hidden>Tiến tầng</button>
     </footer>
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title">

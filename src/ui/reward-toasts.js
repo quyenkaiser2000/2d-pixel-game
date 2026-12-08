@@ -1,9 +1,14 @@
+import {alchemyMaterials, pillRecipes} from '../characters/alchemy.js';
 import {equipmentMaterials, getEquipmentItem} from '../characters/equipment.js';
 import {forgeBoosters} from '../characters/equipment-crafting.js';
 import {showItemImage} from './equipment-panel.js';
 import {formatNumber} from './hud.js';
 
 const materials = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
+const alchemyLabels = Object.fromEntries([
+  ...Object.entries(alchemyMaterials).map(([id,label]) => [`alchemy-${id}`, label]),
+  ...pillRecipes.map(({id,name}) => [`alchemy-${id}`, name])
+]);
 const materialIcons = new Set(equipmentMaterials.map(({id}) => id));
 const visibleMs = 4000;
 const entryDelay = 150;
@@ -92,6 +97,8 @@ export function bindRewardToasts(region, shell) {
     balances = new Map(Object.entries(player.equipment.materials));
     balances.set('linh-thach', player.currency.linhThach);
     balances.set('truc-co-dan', player.cultivation.breakthroughPills);
+    const {alchemy} = player.cultivation.initiation;
+    for (const [id, amount] of Object.entries({...alchemy.materials, ...alchemy.pills})) balances.set(`alchemy-${id}`, amount);
     if (observedPlayer !== player) {
       observedPlayer = player;
       return;
@@ -101,7 +108,7 @@ export function bindRewardToasts(region, shell) {
       const gained = amount - (previousBalances.get(id) ?? 0);
       if (gained <= 0) continue;
       const currency = id === 'linh-thach';
-      const label = currency ? 'Linh Thạch' : id === 'truc-co-dan' ? 'Trúc Cơ Đan' : materials.get(id) ?? id;
+      const label = currency ? 'Linh Thạch' : id === 'truc-co-dan' ? 'Trúc Cơ Đan' : materials.get(id) ?? alchemyLabels[id] ?? id;
       const icon = currency || materialIcons.has(id)
         ? new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href : undefined;
       rewards.push({label, amount:gained, icon, tone:currency ? 'currency' : 'material'});

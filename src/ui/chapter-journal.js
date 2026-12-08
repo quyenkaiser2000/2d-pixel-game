@@ -112,7 +112,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
       stageRows.push(card({...current, done:true, icon:'scroll'}, 'Đã xong'));
     }
 
-    const sideRows = filter === 'main' ? [] : (completed ? current.completedWork ?? [] : current.work.filter(job => job.accepted)).map(job => {
+    const sideRows = filter === 'main' ? [] : (completed ? current.completedWork ?? [] : current.work).map(job => {
       if (completed) return card({...job, done:true}, 'Đã xong');
       return card(job, job.accepted ? 'Đang tiến hành' : 'Có thể nhận', maps.has(job.map) ? job : undefined);
     });
@@ -160,7 +160,7 @@ export function bindChapterJournal(panel, {getCurrentMap, goToChapterObjective, 
     currentRoute = maps.has(targetMap) && step !== 'complete' ? {id:step, map:targetMap, title} : undefined;
     setText(guide, current.tutorial?.step === current.step
       ? 'Hoàn thành từng bài nhập môn tại Tông Môn để mở cách vận công.'
-      : 'Theo dấu vụ ấn môn. Về chỗ tĩnh tu để luyện hóa linh khí và tăng tu vi.');
+      : 'Chọn nhiệm vụ phụ hoặc mở Tu Vi để tiếp tục tu luyện.');
     tutorial.hidden = !current.tutorial || current.tutorial.step === step;
     if (!tutorial.hidden) setText(tutorial, `Hướng dẫn tu luyện · ${current.tutorial.title}`);
     if (!pending) showStatus('');

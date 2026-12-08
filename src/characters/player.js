@@ -1,3 +1,4 @@
+import {restoreAlchemy} from './alchemy.js';
 import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
 import { awakenSpiritRoots, createSpiritRootProfile } from './spirit-roots.js';
@@ -26,7 +27,7 @@ export function createPlayer(tier = mortalTier, {
     ...character,
     tier,
     stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements),
-    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0}},
+    cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
     get spiritRoots() { return spiritRoots; },

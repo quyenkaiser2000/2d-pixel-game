@@ -9,11 +9,11 @@ function fixture() {
     journeys:{'tong-mon':{sealed:true},'chuong-1':{flags:initiationLessons.map(({event})=>event)},'tu-luyen':{learned:true,element:'kim'}},
     location:{map:'tong-mon',x:1760,y:1039}};
 }
-function settle(location = {map:'tieu-vu',x:640,y:450}) {
-  let state,saved={progress:{...fixture(),location}};
+function settle(location = {map:'tieu-vu',x:640,y:450}, profile = fixture()) {
+  let state,saved={progress:{...profile,location}};
 
-  return (action,now,tab='first',hash='login') => {
-    const response=applyPlayAction(state,saved,{action,now,tab,hash});
+  return (action,now,tab='first',hash='login',details) => {
+    const response=applyPlayAction(state,saved,{action,now,tab,hash,details});
     if (response.status===200 && response.view) {
       state=response.state;
       if (response.progress) saved={progress:response.progress};
@@ -26,11 +26,11 @@ test('The server projects practice, resumes it at takeover, and settles only onc
   const play=settle();
   play('claim',1000);
   assert.equal(play('start',1000).view.active,true);
-  assert.equal(play('sync',3000).view.progress,.2);
+  assert.equal(play('sync',3000).view.progress,.002);
   assert.equal(play('claim',3100,'second').status,423);
-  assert.equal(play('takeover',4000,'second').view.progress,.3);
+  assert.equal(play('takeover',4000,'second').view.progress,.003);
   assert.equal(play('release',4100).status,423);
-  assert.equal(play('stop',6000,'second').progress.cultivation.progress,.5);
+  assert.equal(play('stop',6000,'second').progress.cultivation.progress,.005);
   assert.equal(play('stop',7000,'second').progress,undefined);
 });
 
@@ -39,26 +39,47 @@ test('Disconnected accounts accrue up to the last confirmed heartbeat and keep a
   play('claim',1000);
   play('start',1000);
   play('pulse',3000);
-  assert.equal(play('disconnect',6000).view.progress,.2);
-  assert.equal(play('sync',8000).view.progress,.2);
+  assert.equal(play('disconnect',6000).view.progress,.002);
+  assert.equal(play('sync',8000).view.progress,.002);
   assert.equal(play('revoke',9000).view.active,false);
-  assert.equal(play('claim',9500,'other','replacement').view.progress,.2);
+  assert.equal(play('claim',9500,'other','replacement').view.progress,.002);
 });
 
-test('Using a stone costs one and applies only its allotted seconds of boost',()=>{
+test('Nạp nhiều viên áp dụng ×1,5 cho đủ 60 giây mỗi viên, chỉ tính khi đang vận công',()=>{
   const play=settle();
   play('claim',1000);
   play('start',1000);
-  const boost=play('boost',2000);
-  assert.equal(boost.view.balance,2);
-  assert.equal(boost.view.stoneTime,5);
-  const stopped=play('stop',5000);
-  assert.equal(stopped.view.progress,.7);
-  assert.equal(stopped.view.stoneTime,2);
-  play('start',6000);
-  const full=play('pulse',10000);
-  assert.equal(full.view.progress,1);
-  assert.equal(full.view.active,false);
+  const boost=play('boost',2000,'first','login',{count:2});
+  assert.equal(boost.view.balance,1);
+  assert.equal(boost.view.stoneTime,120);
+  assert.equal(play('boost',2000,'first','login',{count:3}).view.changed,false);
+  const stopped=play('stop',12000);
+  assert.equal(stopped.view.progress,.016);
+  assert.equal(stopped.view.stoneTime,110);
+  assert.equal(play('sync',30000).view.stoneTime,110);
+});
+
+test('Máy chủ luyện đan và chỉ tiến tầng khi mọi căn đầy, tiêu đan đúng một lần', () => {
+  const progress=fixture();
+  progress.tier='luyen-khi-1';
+  progress.spiritRoots.rootIds.push('moc');
+  progress.journeys['tu-luyen'].rootProgress={kim:1,moc:.99};
+  progress.journeys['tu-luyen'].alchemy={materials:{herb:1,core:1},pills:{}};
+  const play=settle(undefined,progress);
+  play('claim',1000);
+  assert.equal(play('advance',1001).view.changed,false);
+  assert.equal(play('brew',1002,'first','login',{recipe:'so-ky'}).view.alchemy.pills['so-ky'],1);
+  assert.equal(play('brew',1003,'first','login',{recipe:'so-ky'}).view.changed,false);
+  assert.equal(play('select-root',1004,'first','login',{element:'moc'}).view.progress,.99);
+  play('start',1010);
+  const filled=play('sync',11010);
+  assert.deepEqual(filled.view.roots,{kim:1,moc:1});
+  assert.equal(filled.view.active,false);
+  const advanced=play('advance',11011);
+  assert.equal(advanced.view.tier,'luyen-khi-2');
+  assert.deepEqual(advanced.view.roots,{kim:0,moc:0});
+  assert.equal(advanced.view.alchemy.pills['so-ky'],0);
+  assert.equal(play('advance',11012).view.changed,false);
 });
 
 test('Vận công ngoài Linh Trì cộng 0,001% mỗi giây và chốt theo nhịp kết nối', () => {

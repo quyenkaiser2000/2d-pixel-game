@@ -251,13 +251,63 @@ def mandatory_cultivation_hud(browser, url):
         title = page.locator('#journey-main-title')
         expect(title).to_have_text('Nhận kiếm tập')
         page.locator('#open-cultivation-hud').click()
-        page.locator('#open-cultivation-seat').click()
+        page.locator('#quiet-seat-dialog [data-practice-toggle]').click()
         seat = page.locator('#quiet-seat-dialog')
         expect(seat.locator('[data-practice-source]')).to_contain_text('0,001%')
         expect(seat.locator('[data-practice-stone]')).to_be_hidden()
-        expect(seat.locator('[data-practice-percent]')).not_to_have_text('0%')
+        expect(seat.locator('[data-practice-percent]')).to_have_text('0%')
         seat.get_by_role('button', name='Dừng vận công').click()
         expect(title).to_have_text('Nhận kiếm tập')
+    finally:
+        page.close()
+
+
+def alchemy_separate_from_cultivation(browser, url, captures=None):
+    page = browser.new_page(viewport={'width':1280,'height':800}, reduced_motion='reduce')
+    page.add_init_script(f'({OBSERVE_CANVAS})()')
+    page.add_init_script("""(() => {
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim','moc']}));
+      localStorage.setItem('luyen-kiem:journey:v1:thanh-van', JSON.stringify({tier:'luyen-khi-1',
+        cultivation:{progress:1,initiation:{learned:true,element:'kim',rootProgress:{kim:1,moc:1},
+          alchemy:{materials:{herb:1,core:1},pills:{}}}}}));
+    })()""")
+    try:
+        page.goto(url + '#tong-mon')
+        ready(page, 'tong-mon', timeout=20000)
+        page.locator('#open-cultivation-hud').click()
+        seat = page.locator('#quiet-seat-dialog')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/1)')
+        expect(seat.get_by_role('button', name='Luyện đan')).to_have_count(0)
+        expect(seat.get_by_role('button', name='Hái linh thảo')).to_have_count(0)
+        seat.locator('.hud-dialog-close').click()
+
+        page.locator('#hud-shortcuts [data-hud-page="alchemy"]').click()
+        feature = page.locator('#feature-dialog')
+        expect(feature.get_by_role('heading', name='Đan Phòng')).to_be_visible()
+        panel = feature.locator('[data-hud-panel="alchemy"]')
+        expect(panel.locator('[data-alchemy-recipe="so-ky"]')).to_have_attribute('aria-pressed','true')
+        expect(panel.locator('[data-alchemy-product]')).to_have_attribute('src',re.compile(r'/so-ky\.png$'))
+        expect(panel.locator('[data-alchemy-ingredients] img')).to_have_count(2)
+        panel.locator('[data-alchemy-recipe="truc-co"]').click()
+        expect(panel.locator('[data-alchemy-product]')).to_have_attribute('src',re.compile(r'/truc-co\.png$'))
+        expect(panel.get_by_role('button',name='Luyện đan',exact=True)).to_be_disabled()
+        if captures:
+            page.screenshot(path=str(captures / 'truc-co-dan.png'))
+        panel.locator('[data-alchemy-recipe="so-ky"]').click()
+        if captures:
+            page.screenshot(path=str(captures / 'dan-phong-rieng.png'))
+        panel.get_by_role('button', name='Luyện đan', exact=True).click()
+        expect(panel.locator('[data-alchemy-status]')).to_have_text('Luyện đan thành công.')
+        expect(panel.locator('[data-alchemy-owned]')).to_contain_text('1')
+        feature.locator('.hud-dialog-close').click()
+
+        page.locator('#open-cultivation-hud').click()
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(1/1)')
+        if captures:
+            page.screenshot(path=str(captures / 'tu-vi-dung-dan.png'))
+        seat.get_by_role('button', name='Tiến tầng', exact=True).click()
+        expect(seat.locator('#cultivation-result')).to_contain_text('Tiến tầng thành công')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/1)')
     finally:
         page.close()
 
@@ -306,7 +356,7 @@ def linh_tri_quest(browser, url):
       if (localStorage.getItem(key)) return;
       localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true, rootIds:['kim']}));
       localStorage.setItem(key, JSON.stringify({tier:'pham-nhan',currency:{linhThach:2},
-        cultivation:{progress:.8,initiation:{learned:true,element:'kim'}},
+        cultivation:{progress:.999,initiation:{learned:true,element:'kim'}},
         journeys:{'tong-mon':{shownStone:true},'chuong-1':{flags:['lesson-wear-forged','lesson-channel-root','lesson-map-yard'],forgeItem:'hoang-ha-armor',work:[]}},
         equipment:{inventory:['hoang-ha-armor'],equipped:{armor:'hoang-ha-armor'}}}));
     })()""")
@@ -328,13 +378,13 @@ def linh_tri_quest(browser, url):
         page.locator('#interact').click()
         seat = page.locator('#quiet-seat-dialog')
         seat.get_by_role('button', name='Vận công', exact=True).click()
-        expect(seat.locator('[data-practice-qi]')).to_contain_text('/ 100 linh khí')
+        expect(seat.locator('[data-practice-source]')).to_contain_text('1% mỗi 10 giây')
         expect(seat.locator('[data-practice-percent]')).to_have_text('100%', timeout=8000)
         expect(page.locator('#hero-realm')).to_have_text('Phàm Nhân')
         seat.get_by_role('button', name='Tiến tầng').click()
         expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Sơ kỳ · tầng 1')
-        expect(page.locator('#feature-dialog #cultivation-result')).to_contain_text('thành công')
-        expect(page.locator('#journey-main-title')).to_have_text('Ấn môn vọng lạnh')
+        expect(page.locator('#quiet-seat-dialog #cultivation-result')).to_contain_text('thành công')
+        expect(page.locator('#journey-main-title')).to_have_text('Mở nhật ký hoạt động')
     finally:
         page.close()
 
@@ -372,17 +422,16 @@ def chapter_quest_dialogues_and_journal(browser, url):
     try:
         page.goto(url + '#rung-tuyet')
         ready(page, 'rung-tuyet')
-        expect(main_card.get_by_text('Nhiệm vụ chính', exact=True)).to_be_visible()
+        expect(main_card.get_by_text('Hoạt động', exact=True)).to_be_visible()
         expect(side_card.get_by_text('Nhiệm vụ phụ', exact=True)).to_be_visible()
-        expect(main_title).to_have_text('Giữ mốc tuần')
+        expect(main_title).to_have_text('Mở nhật ký hoạt động')
         expect(side_objective).to_contain_text('Dấu chân dưới băng')
         open_journal()
         expect(journal.get_by_role('heading', name='Nhiệm vụ chính')).to_be_visible()
-        expect(journal.get_by_role('heading', name='Nhiệm vụ phụ')).to_be_hidden()
+        expect(journal.get_by_role('heading', name='Nhiệm vụ phụ')).to_be_visible()
         journal.get_by_role('button', name='Phụ', exact=True).click()
         expect(journal.get_by_role('heading', name='Nhiệm vụ chính')).to_be_hidden()
-        expect(journal.get_by_text('Bạn chưa nhận nhiệm vụ phụ nào.')).to_be_visible()
-        expect(journal.get_by_role('button', name='Dẫn đường tới Dấu giày dưới Sơn Môn')).to_have_count(0)
+        expect(journal.get_by_role('button', name='Dẫn đường tới Dấu giày dưới Sơn Môn')).to_contain_text('Có thể nhận')
         page.keyboard.press('Escape')
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
@@ -393,7 +442,7 @@ def chapter_quest_dialogues_and_journal(browser, url):
         assert work() == []
         dialogue.get_by_role('button', name='Nhận nhiệm vụ').click()
         assert work() == ['accepted/gate-errand/2']
-        expect(main_title).to_have_text('Giữ mốc tuần')
+        expect(main_title).to_have_text('Mở nhật ký hoạt động')
         expect(main_progress).to_be_hidden()
         expect(side_objective).to_contain_text('Dấu giày dưới Sơn Môn')
 
@@ -411,7 +460,7 @@ def chapter_quest_dialogues_and_journal(browser, url):
         expect(dialogue.locator('[data-quest-dialogue-status]')).to_have_text('Báo cáo nhiệm vụ')
         dialogue.get_by_role('button', name='Hoàn thành', exact=True).click()
         assert work() == ['gate-errand/2']
-        expect(main_title).to_have_text('Giữ mốc tuần')
+        expect(main_title).to_have_text('Mở nhật ký hoạt động')
         expect(main_progress).to_be_hidden()
         assert page.evaluate("JSON.parse(localStorage.getItem('luyen-kiem:journey:v1:thanh-van')).currency.linhThach") == 8
         expect(side_objective).to_contain_text('Một chiêu trên sân gỗ')
@@ -445,9 +494,8 @@ def snow_loads_with_cached_sword_environment(browser, url):
         page.goto(url + '#tong-mon')
         ready(page, 'tong-mon')
         assert len(requests) == 1
-        page.locator('#journey-objective').click()
+        choose_map(page, 'rung-tuyet')
         ready(page, 'rung-tuyet')
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Giữ mốc tuần', timeout=10000)
         assert len(requests) == 1
     finally:
         page.close()
@@ -463,21 +511,14 @@ def chapter_snow_patrol(browser, url):
       localStorage.setItem(key, JSON.stringify({tier:'luyen-khi-2',cultivation:{initiation:{learned:true, practiced:true, element:'kim'}},journeys:{'tong-mon':{sealed:true},
         'chuong-1':{flags:['drill'], essence:0, work:[]}}}));
     })()""")
-    main = page.locator('#journey-objective')
-    progress = page.locator('#journey-main-detail')
-
-    def follow_patrol():
-        main.click()
-        expect(page.locator('#journey-route-status')).to_have_text('Đã đến · Giữ mốc tuần', timeout=10000)
-
     try:
         page.goto(url + '#rung-tuyet')
         ready(page, 'rung-tuyet')
-        expect(progress).to_contain_text('Kiểm tra mốc tuần')
-        follow_patrol()
-        expect(page.locator('#interact-label')).to_have_text('Giữ mốc tuần')
-        page.keyboard.press('KeyE')
-        expect(page.locator('#journey-main-title')).to_have_text('Tĩnh tu và tiến cảnh')
+        expect(page.locator('#journey-objective')).to_contain_text('Mở nhật ký hoạt động')
+        page.locator('#journey-objective').click()
+        journal = page.locator('[data-hud-panel="quests"]')
+        expect(journal).to_be_visible()
+        expect(journal.get_by_text('Giữ mốc tuần', exact=True)).to_have_count(0)
     finally:
         page.close()
 
@@ -708,7 +749,7 @@ def spirit_roots_hud(page, url, touch=False):
     shortcuts = page.locator('#hud-shortcuts')
     shortcut = shortcuts.get_by_role('button', name='Linh căn', exact=True)
     expect(shortcut).to_have_attribute('data-hud-page', 'spirit-roots')
-    expect(shortcuts.locator('button')).to_have_count(7)
+    expect(shortcuts.locator('button')).to_have_count(9)
     cultivation = shortcuts.locator('[data-hud-page="cultivation"]')
     close = feature.locator('.hud-dialog-close')
     select_root = admin.locator('#debug-spirit-root')
@@ -723,7 +764,7 @@ def spirit_roots_hud(page, url, touch=False):
                 box.left >= 0 && box.right <= window.innerWidth && box.width > 0 &&
                 Math.abs(box.top - bounds[0].top) <= 1 &&
                 (!index || box.left >= bounds[index - 1].right - 1));
-            }"""), 'Bảy nút HUD vừa một hàng ở 320 px'
+            }"""), 'Chín nút HUD vừa một hàng ở 320 px'
         finally:
             page.set_viewport_size(viewport)
 
@@ -735,16 +776,16 @@ def spirit_roots_hud(page, url, touch=False):
         else:
             expect(page.locator('#progression-debug-button')).to_be_hidden()
             activate(cultivation)
-            expect(feature.locator('#feature-heading')).to_have_text('Tu vi')
-            expect(feature.locator('[data-hud-panel="cultivation"] [data-spirit-roots-panel]')).to_have_count(0)
+            seat = page.locator('#quiet-seat-dialog')
+            expect(seat.get_by_role('heading', name='Tu Vi')).to_be_visible()
             expect(roots).to_be_hidden()
-            activate(feature.locator('#open-progression-admin'))
+            activate(seat.locator('#open-progression-admin'))
         expect(admin).to_be_visible()
 
     activate(shortcut)
     expect(feature.locator('#feature-heading')).to_have_text('Linh căn')
     expect(roots).to_be_visible()
-    expect(feature.locator('#open-progression-admin')).to_be_hidden()
+    expect(page.locator('#open-progression-admin')).to_be_hidden()
     for icon in (shortcut.locator('.hud-shortcut-icon'), feature.locator('#feature-icon')):
         assert icon.evaluate(r"""async element => {
           const source = getComputedStyle(element).backgroundImage.match(/url\("([^"]+spirit-roots-shortcut\.png)"\)/)?.[1];
@@ -951,7 +992,7 @@ def skills_hud(page, url, touch=False):
     expect(page.locator('#dash')).not_to_have_class(COOLDOWN)
 
     activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
-    activate(dialog.locator('#open-progression-admin'))
+    activate(page.locator('#open-progression-admin'))
     admin = page.locator('#progression-debug-dialog')
     root_option = admin.locator('#debug-spirit-root')
     for root_id in ('hoa', 'thuy'):
@@ -990,7 +1031,7 @@ def skills_hud(page, url, touch=False):
     expect(page.locator('#combat-status')).to_have_text('Liệt Hỏa Chưởng')
 
     activate(page.locator('#hud-shortcuts [data-hud-page="cultivation"]'))
-    activate(dialog.locator('#open-progression-admin'))
+    activate(page.locator('#open-progression-admin'))
     root_option.select_option('hoa')
     activate(admin.locator('#debug-remove-spirit-root'))
     activate(admin.locator('#debug-close'))
@@ -1012,7 +1053,7 @@ def skills_hud(page, url, touch=False):
 
 def cultivation_admin(page):
     shortcut = page.locator('#hud-shortcuts [data-hud-page="cultivation"]')
-    feature = page.locator('#feature-dialog')
+    feature = page.locator('#quiet-seat-dialog')
     admin = page.locator('#progression-debug-dialog')
     expect(page.locator('#progression-debug-button')).to_be_hidden()
 
@@ -1593,7 +1634,7 @@ def equipment_hud(page, url):
 
     def open_admin():
         page.locator('#hud-shortcuts [data-hud-page="cultivation"]').click()
-        dialog.locator('#open-progression-admin').click()
+        page.locator('#open-progression-admin').click()
         admin = page.locator('#progression-debug-dialog')
         expect(admin).to_be_visible()
         return admin
@@ -2139,7 +2180,7 @@ def snow_encounter(page, url):
 
     dialog = page.locator('#feature-dialog')
     page.locator('#hud-shortcuts [data-hud-page="cultivation"]').click()
-    dialog.locator('#open-progression-admin').click()
+    page.locator('#open-progression-admin').click()
     admin = page.locator('#progression-debug-dialog')
     admin.locator('#debug-tier').select_option('luyen-khi-7')
     admin.locator('#debug-apply').click()
@@ -2547,13 +2588,14 @@ def mobile_landscape_hud(browser, url):
 
         feature = touch_page.locator('#feature-dialog[open]')
         cultivation.tap()
-        expect(feature.locator('[data-hud-panel="cultivation"]')).to_be_visible()
-        feature.locator('.hud-dialog-close').tap()
+        seat = touch_page.locator('#quiet-seat-dialog')
+        expect(seat).to_be_visible()
+        seat.locator('.hud-dialog-close').tap()
 
         toggle.tap()
         expect(toggle).to_have_attribute('aria-expanded', 'true')
         feature_buttons = shortcuts.locator('[data-hud-page]:visible')
-        expect(feature_buttons).to_have_count(7)
+        expect(feature_buttons).to_have_count(9)
         row_box = onscreen(shortcuts)
         map_box = onscreen(touch_page.locator('#minimap-button'))
         assert row_box['x'] + row_box['width'] <= map_box['x'], (row_box, map_box)
@@ -2893,6 +2935,7 @@ def main():
                 tong_mon_start(desktop_page, url)
                 tong_mon_awakening(browser, url)
                 mandatory_cultivation_hud(browser, url)
+                alchemy_separate_from_cultivation(browser, url)
                 mandatory_forge_booster(browser, url)
                 linh_tri_quest(browser, url)
                 chapter_quest_dialogues_and_journal(browser, url)

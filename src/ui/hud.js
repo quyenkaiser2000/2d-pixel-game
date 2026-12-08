@@ -1,3 +1,4 @@
+import {formatCultivationPercent} from '../characters/intro-cultivation.js';
 import { clamp } from '../engine/pixels.js';
 import { characterSkinArtwork } from '../characters/heroine-previews.js';
 import {
@@ -42,7 +43,6 @@ export function bindCultivationHud(panel, reducedEffects) {
   const meter = panel.querySelector('#cultivation-progress');
   const label = panel.querySelector('#cultivation-progress-value');
   const drawEffects = createCultivationEffects(panel.querySelector('.hud-cultivation-effects'));
-  const percent = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:3});
   let previousCultivation;
   let previousBreakthroughCount;
   let breakthroughTime = null;
@@ -66,7 +66,7 @@ export function bindCultivationHud(panel, reducedEffects) {
     if (panel.dataset.state !== state) panel.dataset.state = state;
     if (!meter.hasAttribute('value') || meter.value !== shownProgress) {
       meter.value = shownProgress;
-      setText(label, percent.format(shownProgress));
+      setText(label, formatCultivationPercent(shownProgress));
       meter.setAttribute('aria-valuetext', label.textContent);
     }
     drawEffects(shownProgress, now, age, reducedEffects.matches);

@@ -191,7 +191,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     if (event.persisted) location.reload();
   });
 
-  function play(action) {
+  function play(action, details) {
     if (!control || blocked || closing) return Promise.resolve();
     const waiting=playRequest;
     const operation=(async ()=>{
@@ -199,9 +199,9 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
       if (pending && !await pending) return;
       if (forgeRequest) await forgeRequest.catch(()=>{});
       if (!control || blocked) return;
-      if (['start','boost','advance'].includes(action) && !await save()) return;
+      if (['start','boost','advance','gather','select-root','brew'].includes(action) && !await save()) return;
       try {
-        const result=await boundRequest('play','POST',{action});
+        const result=await boundRequest('play','POST',{action,...details});
         acceptPlay(result);
         return result.view;
       } catch (error) {

@@ -81,7 +81,8 @@ test('Progress survives restarting the account service and belongs to the logged
   assert.equal(account.progress.skills.slots[2], null);
   const {player, location} = restorePlayer(account.progress);
   assert.equal(player.cultivation.breakthroughPills, 2);
-  assert.deepEqual(player.cultivation.initiation, progress.cultivation.initiation);
+  assert.deepEqual(player.cultivation.initiation, {...progress.cultivation.initiation, rootProgress:{kim:.4},
+    alchemy:{materials:{herb:0,core:0,frost:0},pills:{'nhap-mon':1,'so-ky':0,'trung-ky':0,'hau-ky':0},lastHarvest:0}});
   assert.equal(player.currency.linhThach, 25);
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);

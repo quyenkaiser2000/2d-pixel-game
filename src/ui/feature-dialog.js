@@ -1,3 +1,4 @@
+import {bindAlchemyPanel} from './alchemy-panel.js';
 import {bindMountPanel} from './mount-panel.js';
 import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { bindEquipmentPanel } from './equipment-panel.js';
@@ -11,7 +12,7 @@ import { bindChapterJournal } from './chapter-journal.js';
 import { bindAchievementPanel } from './achievement-panel.js';
 
 const pageNames = {
-  character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', enhancement: 'Rèn đồ',
+  character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
   quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Thú cưỡi'
 };
@@ -21,8 +22,8 @@ export function bindFeatureDialog(dialog, actions) {
   const title = dialog.querySelector('#feature-heading');
   const icon = dialog.querySelector('#feature-icon');
   const views = Array.from(dialog.querySelectorAll('[data-hud-panel]'));
-  const meter = dialog.querySelector('#sheet-cultivation-progress');
   const showEquipment = bindEquipmentPanel(dialog.querySelector('[data-hud-panel="equipment"]'), actions);
+  const showAlchemy = bindAlchemyPanel(dialog.querySelector('[data-hud-panel="alchemy"]'), actions);
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
@@ -57,7 +58,7 @@ export function bindFeatureDialog(dialog, actions) {
     viewedHero = hero;
     viewedCombatPower = combatPower;
     const {hp, qi, stamina, player} = hero;
-    const {name, tier, stats, cultivation} = player;
+    const {name, tier, stats} = player;
     const instruction=actions.trainingInstruction?.(page);
     const {maxHp, maxQi, maxStamina, attack, defense} = stats;
     const values = {
@@ -65,8 +66,7 @@ export function bindFeatureDialog(dialog, actions) {
       health:formatMeterValue(hp, maxHp), qi:formatMeterValue(qi, maxQi),
       stamina:formatMeterValue(displayedStamina(stamina, maxStamina), maxStamina),
       attack:formatNumber(attack), defense:formatNumber(defense), comboDamage:formatNumber(calculateSwordComboDamage(stats)),
-      damageReduction:`Giảm ${percent.format(calculateDamageReduction(defense))}`,
-      cultivation:percent.format(cultivation.progress), breakthroughs:String(cultivation.breakthroughCount)
+      damageReduction:`Giảm ${percent.format(calculateDamageReduction(defense))}`
     };
 
     setText(title, pageNames[page]);
@@ -101,6 +101,7 @@ export function bindFeatureDialog(dialog, actions) {
     }
     if (page === 'equipment') showEquipment(hero);
     if (page === 'craft') showCraft(hero);
+    if (page === 'alchemy') showAlchemy(player);
     if (page === 'enhancement') showEnhancement(hero);
     if (page === 'skills') showSkills(hero);
     if (page === 'appearance') showAppearance(hero);
@@ -111,7 +112,5 @@ export function bindFeatureDialog(dialog, actions) {
       const {profile, testing} = actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root'});
     }
-    meter.value = cultivation.progress;
-    meter.setAttribute('aria-valuetext', values.cultivation);
   }
 }

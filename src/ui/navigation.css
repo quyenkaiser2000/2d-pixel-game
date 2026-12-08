@@ -1,7 +1,7 @@
 .game-shell {
   --minimap-size: clamp(82px, 10.7cqw, 174px);
   --shortcut-gap: clamp(3px, .42cqw, 7px);
-  --shortcut-size: min(clamp(49px, 5.1cqw, 77px), calc((100cqw - 2 * var(--inset) - 6 * var(--shortcut-gap)) / 7));
+  --shortcut-size: min(clamp(49px, 5.1cqw, 77px), calc((100cqw - 2 * var(--inset) - 8 * var(--shortcut-gap)) / 9));
   --shortcut-height: max(44px, calc(var(--shortcut-size) - 3px));
   --nav-rim: #ad8956;
   --nav-fill: linear-gradient(#29433f, #182e36 60%, #13262f);
@@ -150,6 +150,9 @@
 [data-hud-page="craft"] .hud-shortcut-icon, #feature-icon[data-hud-page="craft"] {
   background: url("../../assets/ui/craft-shortcut-v2.png") center / 100% 100% no-repeat;
 }
+[data-hud-page="alchemy"] .hud-shortcut-icon, #feature-icon[data-hud-page="alchemy"] {
+  background: url("../../assets/ui/alchemy/truc-co.png") center / contain no-repeat;
+}
 [data-hud-page="enhancement"] .hud-shortcut-icon, #feature-icon[data-hud-page="enhancement"] {
   background: url("../../assets/ui/forge-shortcut.png") center 62% / 183% auto no-repeat;
 }
@@ -292,7 +295,7 @@
   .hud-shortcuts > button { font-size: clamp(9px, 2.63cqw, 10px) }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 410px) {
   .game-shell { --shortcut-height: 52px }
   .hud-shortcuts > button {
     grid-template-rows: 22px minmax(0, 1fr);

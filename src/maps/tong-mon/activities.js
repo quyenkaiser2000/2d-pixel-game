@@ -1,3 +1,4 @@
+import {mortalTier} from '../../characters/cultivation-tiers.js';
 import { addCraftMaterials } from '../../characters/equipment-crafting.js';
 import { bagFreeSlots } from '../../characters/equipment.js';
 import {directionFromVector} from '../../characters/directions.js';
@@ -237,7 +238,8 @@ export function createJourney(state,hero,hud,training,runes) {
       hud.onChapterProgress?.();
       say('Bạn đã đủ điều kiện nhận thử luyện của Hộ pháp Trấn Uyên.');
     }
-    story=state.sealed ? currentChapter() : undefined;
+    const chapter=currentChapter();
+    story=chapter?.active ? chapter : undefined;
     if(practice && practice.tier!==hero.player.tier.id) practice=undefined;
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
     speechTime=Math.max(0,speechTime-dt);
@@ -376,7 +378,7 @@ export function createJourney(state,hero,hud,training,runes) {
     } else if(id==='instructor' && teaching()) {
       return converse(npc,{kind:'offer',title:'Pháp quyết vận công',actionLabel:'Học pháp quyết',
         text:'Dùng pháp quyết để luyện Linh khí thành Tu vi. Ngoài Linh Trì, mỗi giây vận công tăng 0,001% Tu vi. Linh Trì hấp thu nhanh hơn và đã mở cho con khi học xong.',
-        objective:'Chọn hệ dẫn khí trong bảng Linh Căn. Con có thể thử vận công ngay tại chỗ sau khi chọn.',reward:`Khẩu quyết và ${starterStones} Linh thạch Hạ phẩm`},()=>{
+        objective:'Chọn hệ dẫn khí trong bảng Linh Căn. Con có thể thử vận công ngay tại chỗ sau khi chọn.',reward:`Pháp quyết và ${starterStones} Linh thạch Hạ phẩm${hero.player.tier===mortalTier ? ' · 1 Nhập Môn Đan' : ''}`},()=>{
         if(!learnIntroCultivation(hero.player)) return;
         hud.onChapterProgress?.();
         say('Đã học Pháp quyết vận công. Hãy chọn hệ dẫn khí để bắt đầu.');

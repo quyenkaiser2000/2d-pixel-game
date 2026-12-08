@@ -88,6 +88,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       if (onDefeat) { onDefeat(); return; }
       const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
       addCraftMaterials(hero.player.equipment, loot);
+      hero.player.cultivation.initiation.alchemy.materials.core++;
+      hero.player.cultivation.initiation.alchemy.materials.frost++;
       grantSpiritStones(hero.player, wolfSpiritStones);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);

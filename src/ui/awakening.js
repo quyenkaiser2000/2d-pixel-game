@@ -1,8 +1,9 @@
-import { qiAbsorptionRate, stoneDuration, stoneMultiplier } from '../characters/intro-cultivation.js';
+import {pillCount, requiredPill} from '../characters/alchemy.js';
+import { allCultivationRootsFull, cultivationRootProgress, formatCultivationPercent, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
-import { foundationTier, perfectedTier } from '../characters/cultivation-tiers.js';
+import { cultivationTiers, foundationTier, mortalTier, perfectedTier } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
-import { getSpiritRoot, spiritRootColors } from '../characters/spirit-roots.js';
+import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
 import { setText } from './hud.js';
 
 export function bindAwakeningNotice(notice, openRoots, onContinue) {
@@ -53,74 +54,101 @@ export function bindAwakeningNotice(notice, openRoots, onContinue) {
   };
 }
 
-export function bindQuietSeat(dialog, openDialog, {getHero, isCultivating, inPool, canAdvanceHere, selectElement, toggle, boost, advance}) {
+export function bindQuietSeat(dialog, openDialog, {
+  getHero, isCultivating, inPool, inRetreat, canAdvanceHere, selectElement, toggle, boost, advance
+}) {
   const field = name => dialog.querySelector(`[data-practice-${name}]`);
   const element = field('element');
   const meter = dialog.querySelector('#practice-progress');
   const start = field('toggle');
   const stone = field('stone');
+  const count = field('stone-count');
   const next = field('advance');
-  const percent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:3});
-  const amount = new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
-  element.addEventListener('change', () => { selectElement(element.value); render(); });
-  start.addEventListener('click', () => { toggle(); render(); });
-  stone.addEventListener('click', () => { boost(); render(); });
-  next.addEventListener('click', () => { advance(); render(); });
+  const route = dialog.querySelector('#go-to-spirit-pool');
+  const rootList = field('roots');
+  let busy = false;
+  let rootRows = [];
+
+  element.addEventListener('change', async () => { await selectElement(element.value); render(); });
+  count.addEventListener('input', render);
+  for (const [button, action] of [[start,toggle],[stone,()=>boost(count.valueAsNumber)],[next,advance]]) {
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      render();
+      try { await action(); }
+      finally { busy = false; render(); }
+    });
+  }
+
+  function renderRoots(player) {
+    const ids = player.spiritRoots.rootIds;
+    const {element:selected} = player.cultivation.initiation;
+    if (ids.length !== rootRows.length || ids.some((id,index) => rootRows[index]?.id !== id)) {
+      rootRows = ids.map(id => {
+        const row = document.createElement('li');
+        const label = document.createElement('span');
+        const progress = document.createElement('progress');
+        const value = document.createElement('strong');
+        label.textContent = getSpiritRoot(id).name;
+        progress.max = 1;
+        progress.setAttribute('aria-label', `Tu vi ${label.textContent}`);
+        row.append(label,progress,value);
+        return {id,row,progress,value};
+      });
+      rootList.replaceChildren(...rootRows.map(({row})=>row));
+      element.replaceChildren(...ids.map(id=>new Option(getSpiritRoot(id).name,id)));
+    }
+    for (const {id,row,progress,value} of rootRows) {
+      row.toggleAttribute('data-selected',id === selected);
+      progress.value = cultivationRootProgress(player,id);
+      setText(value,formatCultivationPercent(progress.value));
+    }
+    if (element.value !== selected && selected) element.value = selected;
+  }
 
   function render() {
     if (!dialog.open) return;
-    const {player, meditating: seated, cultivationIntent} = getHero();
+    const {player, meditating:seated, cultivationIntent} = getHero();
     const meditating = seated && cultivationIntent;
     const {progress, initiation} = player.cultivation;
-    const active = isCultivating();
-    const roots = player.spiritRoots.rootIds;
+    const active = isCultivating(), pool = inPool(), ready = canAdvanceHere();
+    const full = allCultivationRootsFull(player);
+    const allowed = canCultivateTier(player);
     const balance = getSpiritStones(player);
-    const isRefining = player.tier !== foundationTier;
-    const permitted = canCultivateTier(player);
-    const pool = inPool();
-    const ready = canAdvanceHere();
-    const time = Math.ceil(initiation.stoneTime);
-    const fullMessage = !canFinishCultivationTraining(player)
-      ? `Tu vi đã đầy. Hoàn thành nhiệm vụ «${chapterOneView(player).title}» để tiến tầng.`
-      : player.tier === perfectedTier
-      ? 'Tu vi đã đầy. Đột phá Trúc Cơ cần chuẩn bị riêng.'
-      : 'Tu vi đã đầy. Mốc kế tiếp cần ổn định căn cơ.';
-    const source = !pool ? 'Ngoài Linh Trì · 0,001% Tu vi/giây' : time ? `Thiên địa · hấp thu ×${stoneMultiplier} · còn ${time} giây vận công` : 'Thiên địa · Khẩu quyết nhập môn';
-    const capacity = player.tier.cultivationQi;
-    const qi = field('qi');
-    qi.hidden = !capacity;
-    if (capacity) setText(qi, `${amount.format(progress * capacity)} / ${amount.format(capacity)} linh khí`);
-
-    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học pháp quyết.' :
-      ready ? 'Tu vi đã đầy. Có thể tiến cảnh.' :
-      !isRefining ? 'Đã đạt cảnh giới cao nhất hiện tại.' :
-      !permitted ? 'Học Pháp quyết vận công để luyện hóa Linh khí.' :
-      (progress === 1 ? (player.tier.realmId === 'pham-nhan' && !pool && canFinishCultivationTraining(player) ? 'Xuống vùng nước Linh Trì để lên Luyện Khí tầng 1.' : fullMessage) :
-      active ? 'Đang hấp thu linh khí và luyện hóa thành tu vi.' :
-      meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ linh căn, rồi vận công để bắt đầu.'));
-    if (element.options.length !== roots.length || roots.some((id,i)=>element.options[i]?.value !== id)) {
-      element.replaceChildren(...roots.map(id=>new Option(getSpiritRoot(id).name,id)));
-    }
-    if (initiation.element && element.value !== initiation.element) element.value = initiation.element;
-    element.disabled = !initiation.learned || Boolean(meditating);
+    const pill = requiredPill(player.tier);
+    const pills = pill ? pillCount(player,pill.id) : 0;
+    setText(field('tier'),player.tier.label);
+    setText(field('location'),pool ? 'Trong vùng nước Linh Trì' : inRetreat() ? 'Trên bờ Linh Trì' : 'Ngoài Linh Trì');
+    setText(field('source'), pool ? '1% mỗi 10 giây trong Linh Trì' : '0,001% mỗi giây ngoài Linh Trì');
+    const nextTier = cultivationTiers[cultivationTiers.indexOf(player.tier) + 1];
+    setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
+      player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' : ready ? `Đủ điều kiện lên ${nextTier.label}.` :
+      full && !canFinishCultivationTraining(player) ? `Còn bài nhập môn «${chapterOneView(player).title}».` :
+      full && pills===0 ? 'Cần thêm đan dược để tiến tầng.' :
+      full && player.tier===mortalTier && !pool ? 'Xuống vùng nước Linh Trì để tiến tầng.' :
+      progress===1 && !full ? 'Căn này đã đầy. Chọn Linh căn tiếp theo.' :
+      active ? 'Đang vận công.' : meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ dẫn khí và bắt đầu vận công.');
+    renderRoots(player);
+    element.disabled = busy || !initiation.learned || Boolean(meditating);
     meter.value = progress;
-    setText(field('percent'), percent.format(progress));
-    setText(field('source'), initiation.learned ? source : 'Chưa học khẩu quyết');
-    setText(field('stones'), String(balance));
-    const selected = getSpiritRoot(initiation.element);
-    if (selected) dialog.style.setProperty('--root-light', spiritRootColors[selected.id]);
-    else dialog.style.removeProperty('--root-light');
-    setText(field('hint'), selected
-      ? `Đang chọn ${selected.name}. Khẩu quyết nhập môn có cùng hiệu quả với cả năm hệ tại đây.`
-      : 'Đá Thử Linh xác định hệ khí nhân vật có thể dẫn.');
-    setText(field('note'), pool ? `Hấp thu tự nhiên ${qiAbsorptionRate} linh khí/giây. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu ×${stoneMultiplier} trong ${stoneDuration} giây vận công.` : 'Vào vùng nước Linh Trì để hấp thu nhanh và dùng Linh thạch.');
-    setText(start, meditating ? 'Dừng vận công' : 'Vận công');
-    start.disabled = !permitted || !isRefining || (progress === 1 && !meditating);
-    setText(next, player.tier === perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
+    setText(field('percent'),formatCultivationPercent(progress));
+    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/1)` : '');
+    setText(field('stones'),`· Có ${balance}`);
+    count.max = balance;
+    const amount = count.valueAsNumber;
+    const validCount = Number.isSafeInteger(amount) && amount>0 && amount<=balance;
+    field('stone-controls').hidden = !pool || !allowed;
+    setText(field('stone-note'),`×1,5 · 60 giây mỗi viên${validCount ? ` · Nạp thêm ${amount * stoneDuration} giây` : ''}${initiation.stoneTime > 0 ? ` · Còn ${Math.ceil(initiation.stoneTime)} giây` : ''}`);
+    stone.disabled = busy || !active || !validCount || progress>=1;
+    setText(start, !initiation.learned ? 'Tìm Giáo tập Nội môn' : meditating ? 'Dừng vận công' : 'Vận công');
+    start.hidden = ready;
+    start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating));
+    setText(next,player.tier===perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
     next.hidden = !ready;
-    next.disabled = !ready;
-    stone.hidden = !pool;
-    stone.disabled = !active || !isRefining || !balance || time > 0 || progress >= 1;
+    next.disabled = busy;
+    route.hidden = pool || !allowed;
+    setText(route,inRetreat() ? 'Xuống Linh Trì' : 'Đến Linh Trì');
   }
 
   return {render, advance, toggle, open() { openDialog(dialog); render(); }};

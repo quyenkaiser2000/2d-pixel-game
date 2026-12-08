@@ -1,0 +1,87 @@
+.alchemy-panel .alchemy-workspace {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-rows: auto;
+  grid-template-areas: "bench library";
+}
+
+.alchemy-panel .alchemy-hearth {
+  display: grid;
+  place-items: center;
+  height: clamp(205px, 37dvh, 350px);
+  background:
+    linear-gradient(0deg, #172308a6, transparent 52%),
+    url("../../assets/ui/alchemy/workshop.webp") center 57% / cover no-repeat,
+    #243a34;
+}
+
+.alchemy-preview {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  place-items: center;
+  padding: 10px 10px 15px;
+  text-align: center;
+}
+
+.alchemy-preview img {
+  width: clamp(80px, 9vw, 125px);
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 7px var(--pill-accent, #ffdf96)) drop-shadow(0 4px 3px #081610);
+}
+
+.alchemy-preview .forge-hearth-caption { width: min(310px, 100%); }
+.alchemy-preview .forge-hearth-caption h3 { color: var(--pill-accent, var(--craft-gold)); }
+
+.alchemy-panel .alchemy-recipes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-block-size: none;
+}
+
+.alchemy-panel [data-alchemy-recipe] img,
+.alchemy-panel .forge-material-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.alchemy-panel [data-alchemy-recipe] img {
+  width: 40px;
+  height: 40px;
+  border: 1px solid color-mix(in srgb, var(--pill-accent) 50%, #3a5345);
+  background: #162923;
+}
+
+.alchemy-panel [data-alchemy-recipe] strong { color: var(--pill-accent); }
+.alchemy-panel [data-alchemy-ingredients] small { display: block; margin-top: 2px; color: var(--craft-muted); }
+
+.alchemy-panel [data-alchemy-status]:empty { display: none; }
+.alchemy-panel .alchemy-actions { justify-content: flex-end; }
+.alchemy-panel .alchemy-actions button { padding: 4px 14px; }
+.alchemy-panel .alchemy-actions .alchemy-brew {
+  min-width: min(100%, 170px);
+  min-height: 48px;
+  border: 0;
+  background: url("../../assets/ui/enhancement-reference-action.webp") center / 100% 100% no-repeat;
+  color: #642319;
+  font: 700 clamp(16px, 1.5vw, 21px)/1.14 var(--ui-font);
+}
+.alchemy-panel .alchemy-actions button:disabled { opacity: .57; }
+.alchemy-panel .alchemy-actions .alchemy-brew:enabled:hover { filter: brightness(1.13); }
+
+@media (max-width: 760px) {
+  .alchemy-panel .alchemy-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "library" "bench";
+  }
+
+  .alchemy-panel .alchemy-recipes {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(145px, 40%);
+    grid-template-columns: none;
+    overflow-x: auto;
+  }
+
+  .alchemy-panel .alchemy-hearth { height: clamp(170px, 47vw, 235px); }
+}

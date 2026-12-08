@@ -120,6 +120,8 @@ export function questRows(journeys, initiation) {
   if (initiation?.learned) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
     if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
+    if (initiation.rootProgress) rows.push(['tu-luyen', 'roots:' + JSON.stringify(initiation.rootProgress)]);
+    if (initiation.alchemy) rows.push(['tu-luyen', 'alchemy:' + JSON.stringify(initiation.alchemy)]);
     if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
   }
   const sect = journeys['tong-mon'];
@@ -159,6 +161,10 @@ export function readQuests(rows) {
       if (field === 'learned' || field === 'practiced') initiation[field] = true;
       if (field === 'element') initiation.element = value;
       if (field === 'stoneTime') initiation.stoneTime = Number(value);
+      if (field === 'roots' || field === 'alchemy') {
+        try { initiation[field === 'roots' ? 'rootProgress' : 'alchemy'] = JSON.parse(objective.slice(field.length + 1)); }
+        catch {}
+      }
     } else if (map === 'tong-mon') {
       const sect = journeys[map] ??= {herbs:[], trainingHits:[], runeHits:[]};
       const [field, value] = objective.split(':');
@@ -354,7 +360,7 @@ export async function openAccountStore(file, legacyFile) {
       lookup:username => lookup.get(username),
       authenticated:hash => session.get(hash, Date.now()),
       publicAccount,
-      async play(hash,tab,action,confirmedAt) {
+      async play(hash,tab,action,confirmedAt,details) {
         return transaction(() => {
           const now=Date.now(), account=session.get(hash,now);
           if (!account) return {status:401};
@@ -365,9 +371,9 @@ export async function openAccountStore(file, legacyFile) {
             return {status:200};
           }
           const saved=readAccount(account);
-          const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt});
+          const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && (action==='boost'||action==='advance')?1:0);
+          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress);
           if (result.state) putPlay.run(account.id,JSON.stringify(result.state));
           else deletePlay.run(account.id);

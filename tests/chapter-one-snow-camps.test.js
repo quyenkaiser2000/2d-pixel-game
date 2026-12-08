@@ -32,24 +32,18 @@ function snowFixture(player) {
   return {hud, story, enter, saves:() => saves};
 }
 
-test('Mốc tuần có thể khảo sát ở tầng 2 và trả phần thưởng Linh thạch', () => {
+test('Mốc tuần cũ không còn tự giao cho người chơi đã nhập môn', () => {
   const player = snowPlayer(2, ['drill']);
-  const {hud, story, enter, saves} = snowFixture(player);
-  const mark = story.chapterDestination('snow-patrol');
-  assert.deepEqual(mark, {x:293,y:292,radius:14});
-  enter(mark);
-  assert.equal(hud.interactLabel.textContent, 'Giữ mốc tuần');
-  story.interact();
-  assert.equal(chapterOneView(player).step, 'cultivate-tier');
-  assert.equal(player.currency.linhThach, 5);
-  assert.equal(player.cultivation.progress, 0);
-  assert.equal(saves(), 1);
+  const {story} = snowFixture(player);
+  assert.equal(story.chapterDestination('snow-patrol'), undefined);
+  assert.equal(chapterOneView(player).step, 'complete');
+  assert.equal(player.currency.linhThach, 0);
 });
 
 test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng một lần trong Chương 1', () => {
   const player = snowPlayer(3, ['drill','bridge','lesson-target']);
   const {story, enter} = snowFixture(player);
-  assert.equal(chapterOneView(player).step, 'snow-wolf');
+  assert.equal(chapterOneView(player).step, 'complete');
   assert.deepEqual(story.chapterDestination('snow-tracks'), {x:668,y:174,radius:22});
   assert.match(story.chapterWorkProgress('snow-tracks'), /0\/3/);
   assert.equal(story.defeatCampCreature('tuyet-dinh-trung', '1'), true);
@@ -62,7 +56,7 @@ test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng m
   assert.deepEqual(mark, {x:702,y:189,radius:14});
   enter(mark);
   story.interact();
-  assert.equal(chapterOneView(player).step, 'snow-wolf');
+  assert.equal(chapterOneView(player).step, 'complete');
   assert.equal(player.currency.linhThach, 10);
   assert.equal(story.chapterDestination('snow-tracks'), undefined);
 
@@ -71,16 +65,11 @@ test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng m
   assert.equal(chapterOneView(legacy, {journal:true}).completedWork.find(work => work.id === 'snow-tracks')?.level, 2);
 });
 
-test('Trạm tuần có thể khảo sát trực tiếp và giữ tiến độ hồ sơ đã qua trạm', () => {
-  const flags = ['drill','bridge','wolf','ice','compare'];
-  const player = snowPlayer(6, flags);
-  const {story, enter} = snowFixture(player);
-  assert.equal(chapterOneView(player).step, 'snow-camp');
-  const mark = story.chapterDestination('snow-camp');
-  assert.deepEqual(mark, {x:1207,y:374,radius:14});
-  enter(mark);
-  story.interact();
-  assert.equal(chapterOneView(player).step, 'cultivate-tier');
-  assert.equal(player.currency.linhThach, 7);
-  assert.equal(chapterOneView(snowPlayer(7, [...flags,'camp'])).step, 'sect-report');
+test('Hồ sơ đã qua trạm giữ mục hoàn thành trong lịch sử, không mở nhiệm vụ kế tiếp', () => {
+  const player = snowPlayer(7, ['drill','bridge','wolf','ice','compare','camp']);
+  const {story} = snowFixture(player);
+  assert.equal(story.chapterDestination('snow-camp'), undefined);
+  const journal=chapterOneView(player,{journal:true});
+  assert.equal(journal.step, 'complete');
+  assert.equal(journal.stages.find(stage => stage.id==='snow-camp').done,true);
 });

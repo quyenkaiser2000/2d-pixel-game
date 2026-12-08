@@ -117,7 +117,7 @@ export function openPostgresAccountStore(db) {
     lookup:username => lookup(username),
     authenticated:hash => sessionAccount(hash),
     publicAccount,
-    play(hash,tab,action,confirmedAt) {
+    play(hash,tab,action,confirmedAt,details) {
       return db.transaction(async q=>{
         const account=await lockAccountSession(q,hash);
         if (!account) return {status:401};
@@ -129,9 +129,9 @@ export function openPostgresAccountStore(db) {
         }
         const saved=await readAccount(q,account);
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
-        const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt});
+        const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
-        const revision=saved.revision+(result.progress && (action==='boost'||action==='advance')?1:0);
+        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root'].includes(action)?1:0);
         if (result.progress) await writeProgress(q,account.id,revision,result.progress);
         if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)
           on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);

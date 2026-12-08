@@ -3,7 +3,7 @@ import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs'
 import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {primaryRootRow, questRows, readQuests, readSpiritRoots} from './account-store.mjs';
+import {primaryRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
    `db` là bộ chuyển đổi: {query(text, params) -> rows, transaction(fn(query)) -> kết quả, close()}. */
@@ -59,13 +59,14 @@ export function openPostgresAccountStore(db) {
       : incoming.spiritRoots;
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = snapshotPlayer(player, location);
+    const stored=scaleStoredLocation(location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
       on conflict (account_id) do update set revision=excluded.revision, tier=excluded.tier, cultivation=excluded.cultivation,
       breakthroughs=excluded.breakthroughs, pills=excluded.pills, spirit_stones=excluded.spirit_stones,
       map=excluded.map, x=excluded.x, y=excluded.y, updated_at=now()`,
       [id, revision, tier, cultivation.progress, cultivation.breakthroughCount, cultivation.breakthroughPills,
-        currency.linhThach, location?.map ?? null, location?.x ?? null, location?.y ?? null]);
+        currency.linhThach, stored?.map ?? null, stored?.x ?? null, stored?.y ?? null]);
     for (const table of ['inventory', 'equipment', 'skills', 'quest_progress']) {
       await q(`delete from game.${table} where account_id = $1`, [id]);
     }
@@ -115,7 +116,7 @@ export function openPostgresAccountStore(db) {
         skills:{learned:skills.map(({skill}) => skill), slots},
         spiritRoots:await rootsFor(q, id, quests),
         journeys:readQuests(quests),
-        location:character.map === null ? undefined : {map:character.map, x:character.x, y:character.y}
+        location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
       }};
   }
   const publicAccount = account => db.transaction(q=>readAccount(q,account));
@@ -156,7 +157,8 @@ export function openPostgresAccountStore(db) {
         hurtAt:Number(health.hurt_at), lastCombatAt:Number(health.last_combat_at)} : null;
     },
     // Máy chủ đưa người gục về Tông Môn: ghi luôn vị trí để tải lại game không đưa họ về chỗ cũ.
-    async saveLocation(accountId, {map, x, y}) {
+    async saveLocation(accountId, location) {
+      const {map,x,y}=scaleStoredLocation(location);
       await db.query('update game.characters set map = $2, x = $3, y = $4, updated_at = now() where account_id = $1',
         [accountId, map, x, y]);
     },

@@ -8,6 +8,14 @@ import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
+
+// Keep Ice Vein locations in the original coordinate units on disk.
+export function scaleStoredLocation(location, reading=false) {
+  if (location?.map!==iceVeinMapId || !Number.isFinite(location.x) || !Number.isFinite(location.y)) return location;
+  const scale=reading ? positionScale : 1/positionScale;
+  return {map:location.map,x:location.x*scale,y:location.y*scale};
+}
 
 const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')) OR (appearance = 'male' AND skin = 'lam-phong'))";
 const appearanceSchema = `
@@ -298,8 +306,9 @@ export async function openAccountStore(file, legacyFile) {
       const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
       const progress = snapshotPlayer(player, location);
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
+      const stored = scaleStoredLocation(location);
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
-        cultivation.breakthroughPills, currency.linhThach, location?.map ?? null, location?.x ?? null, location?.y ?? null);
+        cultivation.breakthroughPills, currency.linhThach, stored?.map ?? null, stored?.x ?? null, stored?.y ?? null);
       for (const clear of clearProgress) clear.run(id);
       for (const [material, quantity] of Object.entries(equipment.materials)) {
         if (quantity) insertMaterial.run(id, material, quantity);
@@ -342,7 +351,7 @@ export async function openAccountStore(file, legacyFile) {
           skills:{learned:skills.map(({skill}) => skill), slots},
           spiritRoots:readSpiritRoots(rootsFor.all(id), quests),
           journeys:readQuests(quests),
-          location:character.map === null ? undefined : {map:character.map,x:character.x,y:character.y}
+          location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
         };
         return {username, character:appearance, revision:character.revision, progress};
     }
@@ -362,7 +371,7 @@ export async function openAccountStore(file, legacyFile) {
         for (const record of legacy) {
           if (lookup.get(record.username)) continue;
           const id = insertAccount.run(record.username, record.salt, record.passwordHash).lastInsertRowid;
-          if (record.progress) writeProgress(id, record.revision, record.progress);
+          if (record.progress) writeProgress(id, record.revision, {...record.progress,location:scaleStoredLocation(record.progress.location,true)});
           if (record.session?.expires > Date.now()) putSession.run(id, record.session.hash, record.session.expires);
         }
         db.prepare('INSERT INTO migrations VALUES (?)').run(legacyMigration);
@@ -400,7 +409,8 @@ export async function openAccountStore(file, legacyFile) {
         const health = healthFor.get(accountId);
         return health ? {...health} : null;
       },
-      saveLocation(accountId, {map, x, y}) {
+      saveLocation(accountId, location) {
+        const {map,x,y}=scaleStoredLocation(location);
         putLocation.run(map, x, y, accountId);
       },
       saveHealth(accountId, {hp, deadUntil, hurtAt, lastCombatAt}) {

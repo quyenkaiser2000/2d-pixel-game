@@ -1,6 +1,6 @@
 import {detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
 import {drawWaterfall} from '../tong-mon/van-kiem-art.js';
-import {beds, floorAt, gardenBridges, gardenStream, gardenStreamAt, mineRail, rooms} from './layout.js';
+import {beds, cell, floorAt, gardenBridges, gardenStream, gardenStreamAt, mineRail, rooms, toWorldPoint} from './layout.js';
 
 function samplePath(points,closed) {
   const route=[...points];
@@ -47,7 +47,8 @@ function roundedPath(points,closed=false) {
 const streamCourse=roundedPath(gardenStream);
 const river=samplePath(streamCourse,false);
 const rails=samplePath(roundedPath(mineRail,true),true);
-const streamSource={x:211,y:640,w:17,length:24};
+const [sourceX,sourceY]=toWorldPoint([211,639]);
+const streamSource={x:sourceX,y:sourceY,w:25,length:36};
 
 function onBridge(x,y) {
   return gardenBridges.some(bridge=>Math.abs(x-bridge.x)<bridge.w/2 &&
@@ -98,18 +99,19 @@ export function drawGardenFloor(g,random) {
   const {x,y,rx,ry}=rooms.garden;
   g.save();
   g.beginPath();
-  for(let py=y-ry-12;py<y+ry+12;py+=12) for(let px=x-rx-12;px<x+rx+12;px+=12) {
-    const left=Math.floor(px/12)*12, top=Math.floor(py/12)*12;
-    if(floorAt(left+6,top+6)===5) g.rect(left,top,12,12);
+  for(let top=Math.floor((y-ry)/cell)*cell;top<y+ry;top+=cell) {
+    for(let left=Math.floor((x-rx)/cell)*cell;left<x+rx;left+=cell) {
+      if(floorAt(left+cell/2,top+cell/2)===5) g.rect(left,top,cell,cell);
+    }
   }
   g.clip();
 
-  const trails=[[[331,943],[312,906],[304,884],[285,813],[287,758],[280,711],[332,693]],
-    [[126,825],[146,849],[174,877],[215,884],[304,884]],
-    [[139,757],[164,725],[187,712],[229,711],[280,711]]];
+  const trails=[[[331,943],[313,910],[298,881],[289,814],[287,755],[281,711],[300,677],[332,648]],
+    [[125,792],[166,792],[180,758],[192,724],[210,711],[281,711]],
+    [[112,853],[152,854],[180,866],[213,884],[298,881]]].map(trail=>trail.map(toWorldPoint));
+  for(const trail of trails) stroke(g,trail,'#3f513a',30);
+  for(const trail of trails) stroke(g,trail,'#586149',22);
   for(const trail of trails) {
-    stroke(g,trail,'#3f513a',24);
-    stroke(g,trail,'#586149',16);
     const track=samplePath(trail,false);
     for(let d=4;d<track.length;d+=4) {
       const [px,py]=track.at(d,(random()-.5)*23);
@@ -117,7 +119,7 @@ export function drawGardenFloor(g,random) {
     }
   }
 
-  for (let i=0; i<930; i++) {
+  for (let i=0; i<3450; i++) {
     const gx=x+(random()*2-1)*rx, gy=y+(random()*2-1)*ry;
     if (floorAt(gx,gy)!==5 || gardenStreamAt(gx,gy,27) ||
       beds.some(bed=>Math.abs(gx-bed.x)<bed.w/2+8 && Math.abs(gy-bed.y)<bed.h/2+8)) continue;
@@ -140,14 +142,14 @@ export function drawGardenFloor(g,random) {
     }
   }
 
-  stroke(g,streamCourse,'#344f3f',46);
-  stroke(g,streamCourse,'#4b6651',39);
-  stroke(g,streamCourse,'#325d51',34);
-  stroke(g,streamCourse,'#235d65',30);
-  stroke(g,streamCourse,'#2c7784',21);
-  stroke(g,streamCourse,'#348a91',11);
+  stroke(g,streamCourse,'#344f3f',61);
+  stroke(g,streamCourse,'#4b6651',52);
+  stroke(g,streamCourse,'#325d51',47);
+  stroke(g,streamCourse,'#235d65',42);
+  stroke(g,streamCourse,'#2c7784',30);
+  stroke(g,streamCourse,'#348a91',16);
   for(let d=3;d<river.length;d+=3) {
-    const side=(random()<.5?-1:1)*(15+random()*7);
+    const side=(random()<.5?-1:1)*(21+random()*9);
     const [px,py]=river.at(d,side);
     ellipse(g,random()<.35?'#869778':'#344e49',px,py,2+random()*4,1+random()*1.4);
     if(d%12===0) {
@@ -158,11 +160,12 @@ export function drawGardenFloor(g,random) {
   g.restore();
 
   for(const bridge of gardenBridges) drawStoneBridge(g,bridge,random);
-  polygon(g,'#2d423d',[[186,643],[196,632],[223,631],[235,640],[230,653],[221,657],[202,655],[189,653]]);
-  polygon(g,'#627066',[[186,644],[196,632],[222,631],[235,640],[229,645],[220,640],[202,641],[194,651]]);
-  pixel(g,197,633,23,2,'#778c72');
-  pixel(g,190,642,7,3,'#587958');
-  pixel(g,225,638,6,3,'#829076');
+  polygon(g,'#2d423d',[[-32,5],[-24,-10],[14,-11],[32,1],[23,14],[10,17],[-23,15]]
+    .map(([dx,dy])=>[sourceX+dx,sourceY+dy]));
+  polygon(g,'#627066',[[-32,5],[-24,-10],[14,-11],[32,1],[24,6],[14,-1],[-15,0],[-22,10]]
+    .map(([dx,dy])=>[sourceX+dx,sourceY+dy]));
+  pixel(g,sourceX-22,sourceY-9,34,2,'#778c72');
+  pixel(g,sourceX+17,sourceY-3,7,3,'#829076');
 }
 
 function nearTrail(x,y,[ax,ay],bx,by) {
@@ -172,9 +175,9 @@ function nearTrail(x,y,[ax,ay],bx,by) {
 }
 
 export function drawGardenWater(g,time) {
-  for(let i=0;i<54;i++) {
+  for(let i=0;i<101;i++) {
     const d=(i*19+time*(28+i%4*6))%river.length;
-    const side=(i*17)%23-11;
+    const side=(i*17)%31-15;
     const [x,y]=river.at(d,side);
     const [ex,ey]=river.at(d+3+i%6,side);
     if(onBridge(x,y)||onBridge(ex,ey)||floorAt(x,y)!==5||floorAt(ex,ey)!==5) continue;

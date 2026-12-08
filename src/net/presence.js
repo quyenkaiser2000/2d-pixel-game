@@ -492,7 +492,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       ctx.restore();
     }
   }
-  return {update, draw, drawDashGhosts() { for (const actor of cache.values()) actor.renderer.drawDashGhosts(); },
+  return {update, draw, drawDashGhosts(filter) {
+    for (const actor of cache.values()) if (!filter || filter(actor.hero)) actor.renderer.drawDashGhosts();
+  },
     actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
       .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};

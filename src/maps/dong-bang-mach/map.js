@@ -1,23 +1,28 @@
 import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
 import {createMountZoom} from '../mount-camera.js';
-import {beds, canWalk, fixtures, iceVeinMapId, landmarks, mapHeight, mapWidth, obstacles, spawn, zoneAt} from './layout.js';
+import {beds, canWalk, fixtures, iceVeinMapId, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
 import {createTerrain, footingPalette} from './terrain.js';
 import {drawGardenWater, drawMineCart} from './branch-details.js';
 import {createExploration, createFog} from './fog.js';
 
 const explorationByPlayer=new WeakMap();
 
-const plants=beds.flatMap(({x,y})=>[-43,-14,14,43].flatMap((offset,index)=>[
-  {x:x+offset,y:y+8,w:29,h:31,sprite:'herb'},
-  {x:x+offset+4,y:y-5-(index%2)*4,w:26,h:28,sprite:'herb'}
-]));
+const plants=beds.flatMap(({x,y,w,h},bedIndex)=>{
+  const plants=[];
+  const columns=Math.floor((w-10)/25);
+  for (const row of [-1,1]) for (let column=0;column<columns;column++) {
+    const offset=(column-(columns-1)/2)*25+(row<0?4:-3);
+    const size=24+(bedIndex+column*3+(row+1)*2)%8;
+    plants.push({x:x+offset,y:y+row*h*.24+(column%2)*3,w:size,h:size+2,sprite:'herb'});
+  }
+  return plants;
+});
 const objects=[...obstacles,...plants].sort((a,b)=>a.y-b.y);
 const vendorLights=fixtures.filter(({sprite})=>sprite==='lantern' || sprite==='fire');
-const signs=[
-  {x:840,y:1105,label:'Cửa Động'},
-  {x:840,y:668,label:'Bãi Nghỉ'},
-  {x:840,y:470,label:'Hồ Lõi'}
-];
+const signs=[[840,1105,'Cửa Động'],[840,668,'Bãi Nghỉ'],[840,470,'Hồ Lõi']].map(([sx,sy,label])=>{
+  const [x,y]=toWorldPoint([sx,sy]);
+  return {x,y,label};
+});
 
 function drawSigns(g) {
   g.save();
@@ -120,6 +125,10 @@ export function createMap(ctx, atlases, player) {
       const left=clamp(camera.x-width/2,0,Math.max(0,mapWidth-width));
       const top=clamp(camera.y-height*anchorY,0,Math.max(0,mapHeight-height));
       const right=left+width, bottom=top+height;
+      const garden=rooms.garden;
+      const inView=item=>item.x+item.w>left && item.x-item.w<right && item.y>top && item.y-item.h<bottom;
+      const inFront=item=>item.y>hero.y && item.y-item.h<hero.y &&
+        Math.abs(item.x-hero.x)<item.w/2+130 && fog.isExplored(item.x,item.y);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
@@ -127,23 +136,22 @@ export function createMap(ctx, atlases, player) {
       ctx.fillStyle='#0e1727';
       ctx.fillRect(left-2,top-2,right-left+4,bottom-top+4);
       ctx.drawImage(ground,0,0);
-      if (left<570 && top<964 && bottom>620) drawGardenWater(ctx,effects.reducedEffects.matches?0:time);
+      if (left<garden.x+garden.rx && right>garden.x-garden.rx &&
+          top<garden.y+garden.ry && bottom>garden.y-garden.ry-40) drawGardenWater(ctx,effects.reducedEffects.matches?0:time);
       drawLights(ctx,effects.reducedEffects.matches?0:time);
-      actor.drawDashGhosts();
       for (const item of objects) {
-        if (item.y>hero.y) break;
-        if (item.x+item.w>left && item.x-item.w<right && item.y>top && item.y-item.h<bottom) drawProp(ctx,item);
+        if (inView(item) && !inFront(item)) drawProp(ctx,item);
       }
+      drawSigns(ctx);
+      fog.draw(ctx,0,0,mapWidth,mapHeight);
+      actor.drawDashGhosts();
       actor.drawAfterimages();
       actor.drawHero();
       for (const item of objects) {
-        if (item.y<=hero.y) continue;
-        if (item.x+item.w>left && item.x-item.w<right && item.y>top && item.y-item.h<bottom) drawProp(ctx,item);
+        if (inView(item) && inFront(item)) drawProp(ctx,item);
       }
       effects.drawCombatMotes();
       effects.drawPowder();
-      drawSigns(ctx);
-      fog.draw(ctx,0,0,mapWidth,mapHeight);
       ctx.restore();
     };
   }

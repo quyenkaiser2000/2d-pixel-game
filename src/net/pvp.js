@@ -20,7 +20,7 @@ import {arenaMap} from './arena-motion.js';
    - hurt(damage) khi quái đánh trúng mình (máu do server giữ)
    - dispose() khi rời map
    Gục ở đâu cũng được truyền tống về quảng trường Tông Môn (main.js nghe presence.onRespawn). */
-export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true, canWalk}) {
+export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true, canWalk, canSee = () => true}) {
   let others, combat, wasKo = false, announced = false, holdUntil = 0;
   let lockedId = null, shownLock = false, viewMatrix = null;
   let lastGuardianLock = null;
@@ -222,17 +222,18 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     combat = nextCombat;
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,
       () => !safe() && Boolean(presence.me()), combat.remoteCasterPose);
+    const visible=other=>canSee(other.x,other.y);
     return {...localRenderer, drawDashGhosts() {
-      others.drawDashGhosts();
+      others.drawDashGhosts(visible);
       localRenderer.drawDashGhosts();
     }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       drawDestination(performance.now() / 1000);
-      others.draw(other => other.y <= hero.y, lockedId);
+      others.draw(other => other.y <= hero.y && visible(other), lockedId);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
-      others.draw(other => other.y > hero.y, lockedId);
+      others.draw(other => other.y > hero.y && visible(other), lockedId);
       const now = performance.now() / 1000;
       const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
       const reducedEffects = effects.reducedEffects.matches;
@@ -240,6 +241,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const [x, y] = project(hero.x, hero.y, mountNameplateHeight(hero));
       let nameplatesOverlap = false;
       for (const {hero:other} of others.actors()) {
+        if (!visible(other)) continue;
         const [otherX, otherY] = project(other.x, other.y, mountNameplateHeight(other));
         const compact = !other.ko && combat.pvpMotion() && Math.abs(x-otherX)<28 && Math.abs(y-otherY)<20;
         nameplatesOverlap ||= compact;

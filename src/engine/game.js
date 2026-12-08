@@ -14,7 +14,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const {hero} = character;
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
-  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk});
+  const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,

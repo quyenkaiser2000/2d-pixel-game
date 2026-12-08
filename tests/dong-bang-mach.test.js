@@ -4,7 +4,7 @@ import {findWalkingRoute} from '../src/engine/walking-route.js';
 import {maps} from '../src/maps/index.js';
 import {safeMaps} from '../src/net/pvp-rules.js';
 import {createExploration} from '../src/maps/dong-bang-mach/fog.js';
-import {canWalk, floorAt, gardenBridges, iceVeinMapId, mapWidth, mapHeight, obstacles, pillars, rooms, spawn} from '../src/maps/dong-bang-mach/layout.js';
+import {beds, canWalk, floorAt, gardenBridges, iceVeinMapId, mapWidth, mapHeight, obstacles, pillars, rooms, spawn} from '../src/maps/dong-bang-mach/layout.js';
 
 test('Cửa Động nối Hồ Lõi qua mỗi nhánh, còn vực giữa ngã rẽ và Bãi Nghỉ chặn đường thẳng',async()=>{
   assert.equal(maps.get(iceVeinMapId)?.name,'Động Băng Mạch');
@@ -13,15 +13,15 @@ test('Cửa Động nối Hồ Lõi qua mỗi nhánh, còn vực giữa ngã r�
   const start={x,y};
   const lake={x:rooms.lake.x,y:rooms.lake.y};
   for(const [branch,withinBranch] of [
-    ['garden',x=>x<1050],
-    ['mine',x=>x>630]
+    ['garden',x=>x<2100],
+    ['mine',x=>x>1260]
   ]) {
     const world={mapWidth,mapHeight,canWalk:(x,y)=>withinBranch(x) && canWalk(x,y)};
     const route=await findWalkingRoute(world,start,lake);
-    assert.ok(route?.some(p=>Math.abs(p.x-rooms[branch].x)<135),`Đi được qua nhánh ${branch}`);
+    assert.ok(route?.some(p=>Math.abs(p.x-rooms[branch].x)<270),`Đi được qua nhánh ${branch}`);
     assert.deepEqual(route.at(-1),lake);
   }
-  const middle={mapWidth,mapHeight,canWalk:(x,y)=>Math.abs(x-840)<140 && canWalk(x,y)};
+  const middle={mapWidth,mapHeight,canWalk:(x,y)=>Math.abs(x-spawn[0])<280 && canWalk(x,y)};
   assert.equal(await findWalkingRoute(middle,start,lake),null);
   assert.ok(await findWalkingRoute({mapWidth,mapHeight,canWalk},lake,rooms.vault));
 });
@@ -51,7 +51,30 @@ test('Hai cầu đá nối hai bờ còn nước giữa cầu vẫn chặn nhân
   for (const {x,y,w} of gardenBridges) {
     for (let dx=-w/2; dx<=w/2; dx+=2) assert.ok(canWalk(x+dx,y),`Mặt cầu · ${x+dx},${y}`);
   }
-  assert.equal(canWalk(238,778),false);
+  assert.equal(canWalk(476,1556),false);
+});
+
+test('Kích thước map tăng gấp đôi, các luống dược nằm trên nền và thay đá trang trí',()=>{
+  assert.deepEqual([mapWidth,mapHeight],[3360,2304]);
+  const gardenFloor=floorAt(rooms.garden.x,rooms.garden.y);
+  assert.ok(beds.length>=10);
+  assert.ok(!obstacles.some(({x,y,sprite})=>sprite==='boulder' && floorAt(x,y)===gardenFloor));
+  for (const {x,y,w,h} of beds) for (const dx of [-w/2,w/2]) for (const dy of [-h/2,h/2]) {
+    assert.equal(floorAt(x+dx,y+dy),gardenFloor,`Luống dược · ${x},${y}`);
+  }
+});
+
+test('Vào Hồ Lõi sẽ mở hết bản đồ đến cuối phiên khám phá',()=>{
+  const exploration=createExploration();
+  exploration.reveal(...spawn);
+  assert.equal(exploration.fullyRevealed,false);
+  assert.equal(exploration.isExplored(rooms.mine.x,rooms.mine.y),false);
+  exploration.reveal(rooms.lake.x,rooms.lake.y+rooms.lake.ry-24);
+  assert.equal(exploration.fullyRevealed,true);
+  const revision=exploration.revision;
+  exploration.reveal(...spawn);
+  assert.equal(exploration.revision,revision);
+  for (const {x,y} of Object.values(rooms)) assert.ok(exploration.isExplored(x,y));
 });
 
 test('Sương mở quanh người chơi, dừng ở bờ vực và giữ vùng đã khám phá',()=>{

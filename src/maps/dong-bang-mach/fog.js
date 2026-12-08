@@ -1,14 +1,15 @@
 import {canvas} from '../../engine/pixels.js';
-import {floorAt, mapWidth, mapHeight} from './layout.js';
+import {floorAt, isBossRoom, mapWidth, mapHeight} from './layout.js';
 
 const step = 8;
 const columns = Math.ceil(mapWidth/step), rows = Math.ceil(mapHeight/step);
-const radius = 168;
+const radius = 224;
 const rim = 24;
 
 export function createExploration(terrainAt = floorAt) {
   const cells = new Uint8Array(columns*rows);
   let lastCol, lastRow, revision = 0;
+  let fullyRevealed=false;
 
   function visibleFrom(x,y,targetX,targetY) {
     const dx=targetX-x, dy=targetY-y;
@@ -26,6 +27,12 @@ export function createExploration(terrainAt = floorAt) {
   }
 
   function reveal(x,y) {
+    if (fullyRevealed) return;
+    if (isBossRoom(x,y)) {
+      fullyRevealed=true;
+      revision++;
+      return;
+    }
     const col=Math.floor(x/step), row=Math.floor(y/step);
     if (col===lastCol && row===lastRow) return;
     if (!terrainAt(x,y)) return;
@@ -49,10 +56,10 @@ export function createExploration(terrainAt = floorAt) {
 
   function isExplored(x,y) {
     return x>=0 && y>=0 && x<mapWidth && y<mapHeight &&
-      cells[Math.floor(y/step)*columns+Math.floor(x/step)]===1;
+      (fullyRevealed || cells[Math.floor(y/step)*columns+Math.floor(x/step)]===1);
   }
 
-  return {cells, reveal, isExplored, get revision(){ return revision; }};
+  return {cells, reveal, isExplored, get revision(){ return revision; }, get fullyRevealed(){ return fullyRevealed; }};
 }
 
 export function createFog(exploration) {
@@ -72,6 +79,7 @@ export function createFog(exploration) {
   }
 
   function draw(ctx,x,y,width,height) {
+    if (exploration.fullyRevealed) return;
     if (drawnRevision!==exploration.revision) {
       for (let i=0; i<exploration.cells.length; i++) {
         pixels.data[i*4+3]=exploration.cells[i] ? 0 : 255;

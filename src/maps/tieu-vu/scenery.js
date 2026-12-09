@@ -1,61 +1,10 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
+import {createLampLight, drawLampRim, drawLampStone} from './lamp.js';
 import {retreatScenery} from './layout.js';
 
 // All sprites share a foot origin. The same silhouette can cast a shadow and
 // be sorted against a character without baking either into the ground tiles.
 const tileWidth=198, tileHeight=178, footX=96, footY=166;
-
-function pedestal(g,y,r,thickness) {
-  const corners=[[-r,y],[-r*.58,y-4],[r*.54,y-4],[r,y],[r*.58,y+5],[-r*.58,y+5]];
-  const shades=['#82948a','#97aa97','#6c847b','#405e61','#657e78','#82958a'];
-  for(let i=0;i<corners.length;i++) {
-    const [x1,y1]=corners[i], [x2,y2]=corners[(i+1)%corners.length];
-    polygon(g,shades[i],[[x1,y1],[x2,y2],[x2,y2+thickness],[x1,y1+thickness]]);
-  }
-  polygon(g,'#bdc5ab',corners);
-  detailLine(g,-r,y,-r*.58,y-4,'#d8d8b8');
-  detailLine(g,-r*.58,y+5,r*.58,y+5,'#91a494');
-}
-
-function petal(g,x,y,dx,dy,halfWidth,light,fold) {
-  const mx=x+dx*.50, my=y+dy*.42;
-  const left=[mx-halfWidth,my-2], right=[mx+halfWidth,my+1];
-  const tip=[x+dx,y+dy], ridge=[mx-1,my];
-  polygon(g,light,[[x,y],left,tip,ridge]);
-  polygon(g,fold,[[x,y],ridge,tip,right]);
-  detailLine(g,...left,...tip,'#e1d8af');
-}
-
-function lantern(g) {
-  pedestal(g,-6,24,5);
-  pedestal(g,-11,22,4);
-  pedestal(g,-15,17,3);
-  // Carved jade column, with the chisel cuts on the face in shadow.
-  polygon(g,'#5d7771',[[-12,-13],[-10,-23],[-12,-38],[12,-38],[10,-23],[12,-13],[6,-10],[-6,-10]]);
-  polygon(g,'#91a794',[[-12,-14],[-10,-25],[-12,-38],[-5,-37],[-5,-12]]);
-  polygon(g,'#405d5c',[[5,-12],[6,-37],[12,-38],[10,-23],[12,-14]]);
-  polygon(g,'#395e60',[[-3,-30],[0,-33],[3,-30],[0,-26]]);
-  pixel(g,-1,-30,2,2,'#bfa979');
-  pedestal(g,-40,15,3);
-  pedestal(g,-44,19,2);
-  for(const side of [-1,1]) petal(g,side*2,-44,side*11,-24,5,'#92aa9e','#607e7e');
-  petal(g,0,-45,2,-27,5,'#a9bab0','#6d8b84');
-
-  const glow=g.createRadialGradient(0,-64,2,0,-62,27);
-  glow.addColorStop(0,'#fff1a7a8');
-  glow.addColorStop(.4,'#ffc78064');
-  glow.addColorStop(1,'#f7bb7100');
-  ellipse(g,glow,0,-62,27,27);
-  polygon(g,'#e5a35e',[[-5,-54],[-6,-60],[-3,-64],[-3,-68],[1,-71],[3,-77],[5,-70],[4,-65],[7,-61],[6,-56],[2,-52]]);
-  polygon(g,'#fff3b9',[[-3,-55],[-3,-60],[0,-63],[2,-69],[3,-63],[4,-59],[2,-55]]);
-  for(const side of [-1,1]) {
-    petal(g,0,-42,side*24,-16,6,side===-1?'#bec8ad':'#a5b8a2','#69877e');
-    petal(g,side*2,-42,side*12,-17,6,'#b2be9e','#708b7f');
-  }
-  petal(g,0,-41,-1,-16,6,'#c6c9a8','#8b9e88');
-  detailLine(g,-13,-9,-7,-8,'#b7b98c');
-  pixel(g,-14,-8,5,1,'#73876c');
-}
 
 function bamboo(g,x,y,height,lean,random,back) {
   const stem=t=>x+lean*(.24*t+.76*t*t);
@@ -206,20 +155,28 @@ function floweringPlum(g,seed,sparse) {
   }
 }
 
-function sprite(draw) {
+function layer(draw) {
   const art=canvas(tileWidth,tileHeight), g=art.getContext('2d');
   g.translate(footX,footY);
   draw(g);
+  return art;
+}
+
+function sprite(draw,drawFront) {
+  const art=layer(draw);
+  const front=drawFront && layer(drawFront);
   const shadow=canvas(tileWidth,tileHeight), s=shadow.getContext('2d');
   s.drawImage(art,0,0);
+  if(front) s.drawImage(front,0,0);
   s.globalCompositeOperation='source-in';
   s.fillStyle='#243e4e';
   s.fillRect(0,0,tileWidth,tileHeight);
-  return {art,shadow};
+  return {art,front,shadow};
 }
 
 export function createRetreatScenery() {
-  const lamp=sprite(lantern);
+  const lamp=sprite(drawLampStone,drawLampRim);
+  const lampLight=createLampLight();
   const plum=sprite(g=>floweringPlum(g,358,false));
   const youngPlum=sprite(g=>floweringPlum(g,981,true));
   const sprites={
@@ -228,18 +185,19 @@ export function createRetreatScenery() {
     bamboo:[731,256,933].map(seed=>sprite(g=>planting(g,seed)))
   };
   const objects=retreatScenery.map(([x,y,scale,kind,variant=0])=>
-    [x,y,scale,sprites[kind][variant]]);
+    [x,y,scale,sprites[kind][variant],x*.013+y*.007]);
   function visible(x,y,scale,b) {
     return x+192*scale>b.x && x-98*scale<b.x+b.width && y+64*scale>b.y && y-166*scale<b.y+b.height;
   }
-  function drawGround(g,bounds) {
+  function drawGround(g,bounds,time=0) {
     g.save();
-    for(const [x,y,scale,s] of objects) {
+    for(const [x,y,scale,s,phase] of objects) {
       if(!visible(x,y,scale,bounds)) continue;
       g.save();
       g.translate(x,y);
       g.scale(scale,scale);
-      ellipse(g,'#293e4636',2,2,s===lamp?24:43,s===lamp?8:10);
+      if(s===lamp) lampLight.drawGround(g,time+phase);
+      else ellipse(g,'#293e4636',2,2,43,10);
       g.transform(1,0,-.62,-.29,0,0);
       g.globalAlpha=.26;
       g.drawImage(s.shadow,-footX,-footY);
@@ -248,9 +206,19 @@ export function createRetreatScenery() {
     g.restore();
   }
   function drawObjects(g,bounds,time,minY=-Infinity,maxY=Infinity) {
-    for(const [x,y,scale,s] of objects) {
+    for(const [x,y,scale,s,phase] of objects) {
       if(y<minY || y>=maxY || !visible(x,y,scale,bounds)) continue;
-      g.drawImage(s.art,Math.round(x-footX*scale),Math.round(y-footY*scale),tileWidth*scale,tileHeight*scale);
+      const left=Math.round(x-footX*scale), top=Math.round(y-footY*scale);
+      g.drawImage(s.art,left,top,tileWidth*scale,tileHeight*scale);
+      if(s===lamp) {
+        g.save();
+        g.translate(left+footX*scale,top+footY*scale);
+        g.scale(scale,scale);
+        lampLight.drawFire(g,time+phase);
+        g.drawImage(lamp.front,-footX,-footY);
+        lampLight.drawRimLight(g,time+phase);
+        g.restore();
+      }
       if(s===plum || s===youngPlum) {
         const breeze=s===plum?1:-1;
         g.save();
@@ -266,14 +234,6 @@ export function createRetreatScenery() {
         }
         g.restore();
       }
-      if(s!==lamp) continue;
-      g.save();
-      for(let i=0;i<3;i++) {
-        const age=(time*.34+i/3+x*.013)%1;
-        g.globalAlpha=Math.sin(age*Math.PI)*.76;
-        pixel(g,x+(Math.sin(age*5+i+x)*3+age*4)*scale,y-(72+age*17)*scale,1.6,2,'#fff1bd');
-      }
-      g.restore();
     }
   }
   return {drawGround,drawObjects};

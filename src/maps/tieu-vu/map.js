@@ -60,7 +60,7 @@ export function createMap(ctx) {
     drawWaterLife(g,time);
     drawRipples?.();
     g.restore();
-    scenery.drawGround(g,bounds);
+    scenery.drawGround(g,bounds,time);
   }
 
   function createOverview() {

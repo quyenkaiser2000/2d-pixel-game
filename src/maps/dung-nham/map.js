@@ -58,6 +58,7 @@ export function createMap(ctx,{calderaOriginal}) {
   }
   stencil.putImageData(coverage,0,0);
   layer.imageSmoothingEnabled=false;
+  let liquidFrame;
 
   function drawGround(g,bounds,time,hero,reduced) {
     const right=bounds.x+bounds.width, bottom=bounds.y+bounds.height;
@@ -68,19 +69,26 @@ export function createMap(ctx,{calderaOriginal}) {
     else g.drawImage(terrain,x,y,width,height,x,y,width,height);
     if (bounds.x>=basin.x+basin.width || right<=basin.x ||
         bounds.y>=basin.y+basin.height || bottom<=basin.y) return;
-    layer.clearRect(0,0,basin.width,basin.height);
-    layer.save();
-    layer.translate(-basin.x,-basin.y);
-    lava.surface(layer,time,bounds);
-    lava.streams(layer,time,bounds);
-    if (!reduced) {
-      lava.bubbles(layer,time,hero,false,Boolean(hero),bounds);
-      island.drawSurface(layer,bounds,time);
+    const frame=Math.floor(time*18);
+    if (liquidFrame?.frame!==frame || liquidFrame.reduced!==reduced ||
+        bounds.x<liquidFrame.x || bounds.y<liquidFrame.y ||
+        right>liquidFrame.x+liquidFrame.width || bottom>liquidFrame.y+liquidFrame.height) {
+      liquidFrame={frame,reduced,x:bounds.x-32,y:bounds.y-32,
+        width:bounds.width+64,height:bounds.height+64};
+      layer.clearRect(0,0,basin.width,basin.height);
+      layer.save();
+      layer.translate(-basin.x,-basin.y);
+      lava.surface(layer,time,liquidFrame);
+      lava.streams(layer,time,liquidFrame);
+      if (!reduced) {
+        lava.bubbles(layer,time,hero,false,Boolean(hero),liquidFrame);
+        island.drawSurface(layer,liquidFrame,time);
+      }
+      layer.restore();
+      layer.globalCompositeOperation='destination-in';
+      layer.drawImage(mask,0,0);
+      layer.globalCompositeOperation='source-over';
     }
-    layer.restore();
-    layer.globalCompositeOperation='destination-in';
-    layer.drawImage(mask,0,0);
-    layer.globalCompositeOperation='source-over';
     g.drawImage(liquid,basin.x,basin.y);
     drawBridgeLight(g,bounds,time);
     if (x<1174 && right>1073 && y<277 && bottom>153) drawWaterfall(g,time,reduced);
@@ -99,16 +107,15 @@ export function createMap(ctx,{calderaOriginal}) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
+  function createRenderer({hero},actor,effects) {
     let focus;
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
       const reduced=effects.reducedEffects.matches;
       const ease=reduced?1:-Math.expm1(-7*dt);
-      const baseZoom=portrait ? Math.max(view.width/590,view.height/748)*1.30 :
+      const zoom=portrait ? Math.max(view.width/590,view.height/748)*1.30 :
         Math.min(view.width/930,view.height/570)*1.45;
-      const zoom=baseZoom*manualZoom(dt,reduced);
       const density=zoom*ctx.canvas.width/view.width;
       const w=ctx.canvas.width/density, h=ctx.canvas.height/density;
       focus ??= {x:hero.x,y:hero.y};

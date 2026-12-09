@@ -134,7 +134,7 @@ export function createLavaCrustSampler() {
 }
 
 function createSurface(channels,{x:originX,y:originY,width,height},highDetail) {
-  const scale=highDetail?1.5:5, framesPerSecond=highDetail?24:17;
+  const scale=highDetail?2.25:5, framesPerSecond=18;
   const art=canvas(Math.ceil(width/scale),Math.ceil(height/scale)), ctx=art.getContext('2d');
   const img=ctx.createImageData(art.width,art.height), data=img.data;
   const {colors,seams}=lavaCrust();

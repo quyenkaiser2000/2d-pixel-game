@@ -1,6 +1,6 @@
 import {canvas,clamp} from '../../engine/pixels.js';
 
-const tileSize=128, samples=3, cacheLimit=32;
+const tileSize=128, samples=2, cacheLimit=48;
 const textureSize=1024, textureMask=textureSize-1;
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
@@ -125,17 +125,32 @@ export function createTerrainDetail(source) {
     const top=Math.max(0,Math.floor(bounds.y/tileSize));
     const right=Math.min(columns,Math.ceil((bounds.x+bounds.width)/tileSize));
     const bottom=Math.min(rows,Math.ceil((bounds.y+bounds.height)/tileSize));
+    // Keep the whole visible area resident. Draw the base tile while detailed tiles warm up.
+    let canBake=true;
     for (let row=top;row<bottom;row++) {
       for (let col=left;col<right;col++) {
         const x=col*tileSize, y=row*tileSize;
         const w=Math.min(source.width-x,tileSize), h=Math.min(source.height-y,tileSize);
         const key=row*columns+col;
-        const tile=cache.get(key) ?? bakeTile(x,y,w,h);
-        cache.delete(key);
-        cache.set(key,tile);
-        if (cache.size>cacheLimit) cache.delete(cache.keys().next().value);
-        g.drawImage(tile,x,y,w,h);
+        let tile=cache.get(key);
+        if (!tile && canBake) {
+          tile=bakeTile(x,y,w,h);
+          canBake=false;
+        }
+        if (tile) {
+          cache.delete(key);
+          cache.set(key,tile);
+          g.drawImage(tile,x,y,w,h);
+        } else {
+          g.drawImage(source,x,y,w,h,x,y,w,h);
+        }
       }
+    }
+    if (cache.size<=cacheLimit) return;
+    for (const key of cache.keys()) {
+      const col=key%columns, row=Math.floor(key/columns);
+      if (col<left || col>=right || row<top || row>=bottom) cache.delete(key);
+      if (cache.size<=cacheLimit) break;
     }
   };
 }

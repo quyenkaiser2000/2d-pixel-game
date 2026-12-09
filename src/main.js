@@ -66,7 +66,6 @@ const maximumDetailWidth = 2560;
 const portrait = matchMedia('(orientation: portrait)');
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
 const cameraZoom = createCameraZoom();
-let activeCameraZoom = cameraZoom;
 const mapTransition = bindMapTransition(document.querySelector('#map-transition'), reducedEffects);
 const switcher = document.querySelector('#map-list');
 const loadError = document.querySelector('#load-error');
@@ -1426,7 +1425,7 @@ view.addEventListener('wheel', event => {
   // Ctrl-wheel includes browser pinch gestures and should keep its browser behavior.
   if (!game || pendingMap || playBlocked || isDialogOpen() || event.ctrlKey || event.metaKey || !event.deltaY) return;
   event.preventDefault();
-  activeCameraZoom.zoomBy(event.deltaY,event.deltaMode);
+  if (!maps.get(activeMap)?.fixedCamera) cameraZoom.zoomBy(event.deltaY,event.deltaMode);
 }, {passive:false});
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
@@ -1744,10 +1743,9 @@ async function showMap(id, route) {
       detailLimit = map.renderResolution?.maxWidth ?? maximumDetailWidth;
     }
     setResolution(id);
-    const nextCameraZoom = map.resetCameraOnEnter ? createCameraZoom() : cameraZoom;
     const nextGame = module.createSession
-      ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, nextCameraZoom.update)
-      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, nextCameraZoom.update);
+      ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, cameraZoom.update)
+      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update);
     const nextPath = supportsPracticePath(nextGame, practicePath) ? practicePath : 'sword';
     try {
       showTarget(null);
@@ -1767,7 +1765,6 @@ async function showMap(id, route) {
     phase = 'Vào bản đồ';
     game?.dispose?.();
     game = nextGame;
-    activeCameraZoom = nextCameraZoom;
     if (practicePath !== nextPath) {
       showPracticePath(nextPath);
       if (liveHero) showSkillHotbar(liveHero);

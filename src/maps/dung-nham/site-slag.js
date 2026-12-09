@@ -39,15 +39,15 @@ function paintShelf(g,[x,y,width,height,angle],random) {
     Math.round(u*width+(random()-.5)*7),
     Math.round(v*height+(random()-.5)*6)
   ]);
-  polygon(g,'#32282d96',points);
+  polygon(g,'#372d31ef',points);
   g.save();
   g.beginPath();
   for(const [px,py] of points) g.lineTo(px,py);
   g.closePath();
   g.clip();
   const weathered=randomFrom(x*521+y*193);
-  polygon(g,'#89665330',[points[0],points[1],points[2],points[3],[-width*.05,height*.12],points[10]]);
-  polygon(g,'#20191e48',[points[8],points[9],points[10],[-width*.08,height*.04],[width*.33,-height*.04]]);
+  polygon(g,'#71524691',[points[0],points[1],points[2],points[3],[-width*.05,height*.12],points[10]]);
+  polygon(g,'#20191e91',[points[8],points[9],points[10],[-width*.08,height*.04],[width*.33,-height*.04]]);
   for(let i=0;i<width*1.4;i++) {
     const px=(weathered()-.5)*width, py=(weathered()-.5)*height;
     g.fillStyle=i%3===0?'#bb87674f':'#211a215e';
@@ -56,8 +56,8 @@ function paintShelf(g,[x,y,width,height,angle],random) {
   g.restore();
   const fold=[[-.45,.01],[-.25,-.16],[-.09,-.19],[.11,-.34],[.30,-.19],[.39,-.01]];
   line(g,fold.map(([u,v])=>[u*width,v*height]),'#85605480');
-  line(g,[points[0],points[1],points[2],points[3]],'#ad7a5b4d');
-  line(g,[points[8],points[9],points[10]],'#2018209c');
+  line(g,[points[0],points[1],points[2],points[3]],'#a88165a8',.85);
+  line(g,[points[6],points[7],points[8],points[9],points[10]],'#211a21db',1.5);
   // Ripples follow the direction of the old lava where the crust cooled in place.
   for(let i=0;i<3;i++) {
     const ax=-width*(.16+random()*.16), bx=width*(.07+random()*.24);

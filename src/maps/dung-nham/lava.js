@@ -134,7 +134,7 @@ export function createLavaCrustSampler() {
 }
 
 function createSurface(channels,{x:originX,y:originY,width,height},highDetail) {
-  const scale=highDetail?3:5, framesPerSecond=highDetail?24:17;
+  const scale=highDetail?1.5:5, framesPerSecond=highDetail?24:17;
   const art=canvas(Math.ceil(width/scale),Math.ceil(height/scale)), ctx=art.getContext('2d');
   const img=ctx.createImageData(art.width,art.height), data=img.data;
   const {colors,seams}=lavaCrust();
@@ -183,43 +183,57 @@ function createSurface(channels,{x:originX,y:originY,width,height},highDetail) {
       data[i*4+3]=255;
     }
   }
-  let frame;
-  return (g,t)=>{
+  const sx=art.width/width, sy=art.height/height;
+  let frame, rendered;
+  return (g,t,bounds)=>{
     const update=Math.floor(t*framesPerSecond);
-    if (frame!==update) {
+    // Render only the visible surface, with enough padding to reuse the patch while the camera moves.
+    const left=bounds?clamp(Math.floor((bounds.x-originX)*sx)-2,0,art.width):0;
+    const top=bounds?clamp(Math.floor((bounds.y-originY)*sy)-2,0,art.height):0;
+    const right=bounds?clamp(Math.ceil((bounds.x+bounds.width-originX)*sx)+2,0,art.width):art.width;
+    const bottom=bounds?clamp(Math.ceil((bounds.y+bounds.height-originY)*sy)+2,0,art.height):art.height;
+    if (left>=right || top>=bottom) return;
+    if (frame!==update || left<rendered.x || top<rendered.y || right>rendered.right || bottom>rendered.bottom) {
       frame=update;
+      const x=Math.max(0,left-12), y=Math.max(0,top-12);
+      const endX=Math.min(art.width,right+12), endY=Math.min(art.height,bottom+12);
+      rendered={x,y,right:endX,bottom:endY};
       const at=update/framesPerSecond;
       // Two staggered advection samples cross-fade when one reaches the end of its local displacement.
       const a=(at*.46)%1;
-      for (let i=0;i<count;i++) {
-        const phase=a+swirl[i];
-        const phaseA=phase<0?phase+1:phase>=1?phase-1:phase;
-        const phaseB=phaseA<.5?phaseA+.5:phaseA-.5;
-        const fade=smooth(Math.abs(phaseA*2-1));
-        const ax=u[i]-dx[i]*phaseA*1.65, ay=v[i]-dy[i]*phaseA*1.65;
-        const bx=u[i]-dx[i]*phaseB*1.65, by=v[i]-dy[i]*phaseB*1.65;
-        const axFloor=Math.floor(ax), ayFloor=Math.floor(ay);
-        const bxFloor=Math.floor(bx), byFloor=Math.floor(by);
-        const ax0=axFloor&textureMask, ax1=(axFloor+1)&textureMask;
-        const bx0=bxFloor&textureMask, bx1=(bxFloor+1)&textureMask;
-        const ay0=(ayFloor&textureMask)*textureSize, ay1=((ayFloor+1)&textureMask)*textureSize;
-        const by0=(byFloor&textureMask)*textureSize, by1=((byFloor+1)&textureMask)*textureSize;
-        const sampleAU=ax-axFloor, sampleAV=ay-ayFloor, sampleBU=bx-bxFloor, sampleBV=by-byFloor;
-        const grainA=sampleTexture(colors,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
-        const grainB=sampleTexture(colors,bx0,bx1,by0,by1,sampleBU,sampleBV);
-        const brightA=sampleTexture(seams,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
-        const brightB=sampleTexture(seams,bx0,bx1,by0,by1,sampleBU,sampleBV);
-        const grain=grainA+(grainB-grainA)*fade;
-        const bright=brightA+(brightB-brightA)*fade;
-        const molten=base[i]+grain*.50+bright*radiance[i];
-        const c=shades[clamp(Math.round(molten),0,255)];
-        const n=i*4;
-        data[n]=c[0]; data[n+1]=c[1]; data[n+2]=c[2];
+      for (let row=y;row<endY;row++) {
+        const start=row*art.width;
+        for (let i=start+x;i<start+endX;i++) {
+          const phase=a+swirl[i];
+          const phaseA=phase<0?phase+1:phase>=1?phase-1:phase;
+          const phaseB=phaseA<.5?phaseA+.5:phaseA-.5;
+          const fade=smooth(Math.abs(phaseA*2-1));
+          const ax=u[i]-dx[i]*phaseA*1.65, ay=v[i]-dy[i]*phaseA*1.65;
+          const bx=u[i]-dx[i]*phaseB*1.65, by=v[i]-dy[i]*phaseB*1.65;
+          const axFloor=Math.floor(ax), ayFloor=Math.floor(ay);
+          const bxFloor=Math.floor(bx), byFloor=Math.floor(by);
+          const ax0=axFloor&textureMask, ax1=(axFloor+1)&textureMask;
+          const bx0=bxFloor&textureMask, bx1=(bxFloor+1)&textureMask;
+          const ay0=(ayFloor&textureMask)*textureSize, ay1=((ayFloor+1)&textureMask)*textureSize;
+          const by0=(byFloor&textureMask)*textureSize, by1=((byFloor+1)&textureMask)*textureSize;
+          const sampleAU=ax-axFloor, sampleAV=ay-ayFloor, sampleBU=bx-bxFloor, sampleBV=by-byFloor;
+          const grainA=sampleTexture(colors,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
+          const grainB=sampleTexture(colors,bx0,bx1,by0,by1,sampleBU,sampleBV);
+          const brightA=sampleTexture(seams,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
+          const brightB=sampleTexture(seams,bx0,bx1,by0,by1,sampleBU,sampleBV);
+          const grain=grainA+(grainB-grainA)*fade;
+          const bright=brightA+(brightB-brightA)*fade;
+          // A darker crust and a tight luminous core stay distinct when viewed up close.
+          const molten=base[i]+grain*.57+bright*(.53+bright/255)*radiance[i];
+          const c=shades[clamp(Math.round(molten),0,255)];
+          const n=i*4;
+          data[n]=c[0]; data[n+1]=c[1]; data[n+2]=c[2];
+        }
       }
-      ctx.putImageData(img,0,0);
+      ctx.putImageData(img,0,0,x,y,endX-x,endY-y);
     }
     g.save();
-    g.imageSmoothingEnabled=true;
+    g.imageSmoothingEnabled=!highDetail;
     g.drawImage(art,originX,originY,width,height);
     g.restore();
   };

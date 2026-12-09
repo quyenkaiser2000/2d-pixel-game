@@ -158,12 +158,14 @@ export function createCombatSiteScenery(source) {
       sprites:props.map(prop=>bakeProp(prop,paintProp,shadow,cast))};
   });
   const sprites=sites.flatMap(site=>site.sprites).sort((a,b)=>a.prop.y-b.prop.y);
+  // Patch the archive before the new ground material is baked so old pixels cannot reappear around props.
+  const terrain=source.getContext('2d');
+  for (const site of sites) {
+    for (const patch of site.patches) terrain.drawImage(patch.art,patch.x,patch.y);
+  }
 
   function drawGround(g,view,time,reduced) {
     for (const site of sites) {
-      for (const patch of site.patches) {
-        if (visible(patch,view)) g.drawImage(patch.art,patch.x,patch.y);
-      }
       if (!visible(site.bounds,view)) continue;
       g.save();
       g.clip(site.path);

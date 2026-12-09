@@ -29,11 +29,11 @@ export function createMap(ctx,{calderaOriginal}) {
     surfaceBounds:basin
   });
   const terrain=createReadableTerrain(calderaOriginal);
-  const drawTerrainDetail=createTerrainDetail(terrain);
   const island=createBasaltIsland(calderaOriginal);
   const drawBridgeLight=createBridgeLight(calderaOriginal,caldera);
   const drawWaterfall=createWaterfall();
   const siteScenery=createCombatSiteScenery(terrain);
+  const drawTerrainDetail=createTerrainDetail(terrain);
 
   const liquid=canvas(basin.width,basin.height), layer=liquid.getContext('2d');
   const mask=canvas(basin.width,basin.height), stencil=mask.getContext('2d',{willReadFrequently:true});
@@ -71,7 +71,7 @@ export function createMap(ctx,{calderaOriginal}) {
     layer.clearRect(0,0,basin.width,basin.height);
     layer.save();
     layer.translate(-basin.x,-basin.y);
-    lava.surface(layer,time);
+    lava.surface(layer,time,bounds);
     lava.streams(layer,time,bounds);
     if (!reduced) {
       lava.bubbles(layer,time,hero,false,Boolean(hero),bounds);

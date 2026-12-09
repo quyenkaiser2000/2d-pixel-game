@@ -1069,6 +1069,7 @@ const input = createInput(hud, {
       if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
       if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
       if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
+      if (skill.action === 'golden-wolf') return session.castGoldenWolf?.() ?? false;
       return false;
     };
     const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&

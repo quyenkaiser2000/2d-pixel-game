@@ -1,3 +1,4 @@
+import {goldenWolfSkill} from '../skills/golden-wolf.js';
 import {mountNameplateHeight} from '../characters/con-swim.js';
 import {bossLock} from './boss-lock.js';
 import { createRemoteRenderer, presence } from './presence.js';
@@ -92,6 +93,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
+  const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
   const offGuardianSword = presence.onGuardianSword(({phase,a,b,x,y,d,rank,mine,target,targetMine}) => {
     if (!combat || !others) return;
@@ -222,11 +224,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const actor = ownHit ? hero : victim;
     const at = Number.isFinite(event.x) && Number.isFinite(event.y) ? event : actor;
     const technique = techniques[event.i];
-    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk';
-    const heavy = Boolean(event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
+    const wolfBite = event.s === 'golden-wolf';
+    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || wolfBite;
+    const heavy = Boolean(wolfBite || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
     const pulse = (event.s === 'fs' || event.s === 'kv') && !heavy;
-    if ((ownHit || event.a === me?.id) && !pulse) playCombatCue('sword-hit');
+    if ((ownHit || event.a === me?.id) && !pulse && !wolfBite) playCombatCue('sword-hit');
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
@@ -254,7 +257,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       hero.hp = event.hp;
       if (event.down) combat.applyKnockdown(event.down / 1000);
       if (event.ko) announced = true;
-      const verb = event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
+      const verb = wolfBite ? `${goldenWolfSkill.name} của` : event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
@@ -262,7 +265,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
     else if (arena() && event.a === me?.id && contact) {
-      hud.showStatus(`${technique?.name ?? (event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
+      hud.showStatus(`${technique?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
     }
   });
 
@@ -491,6 +494,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     },
     announceJump:direction=>presence.sendMotionAction('jump',direction),
     serverMotion:presence.serverMotion,
+    announceGoldenWolf(cast) {
+      presence.publish(hero,combat,performance.now(),true);
+      return presence.sendGoldenWolf(cast);
+    },
     announceHeavenSword(cast) {
       presence.publish(hero,combat,performance.now(),true);
       presence.sendHeavenSword(cast);
@@ -519,5 +526,5 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
     dispose() { bossLock.targetId=null; offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
-      offMoonSword(); offHeavenSword(); offGuardianSword(); }};
+      offMoonSword(); offGoldenWolf(); offHeavenSword(); offGuardianSword(); }};
 }

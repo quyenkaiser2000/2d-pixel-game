@@ -20,7 +20,7 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(basicSkill.action, 'basic-attack');
   assert.equal(basicSkill.qiCost, 0);
   assert.equal(basicSkill.cooldown, 0);
-  const [basic, flyingSword, swordDomain, swordGuard, heavenBlade, moonSword, heavenSword, guardianSword, swordLunge] = book.entries(cultivationTiers[0]);
+  const [basic, flyingSword, swordDomain, swordGuard, heavenBlade, moonSword, heavenSword, guardianSword, swordLunge, goldenWolf] = book.entries(cultivationTiers[0]);
   assert.equal(moonSword.skill.id, 'luong-nghi-hoi-kiem');
   assert.equal(moonSword.canLearn, true);
   assert.equal(heavenSword.skill.id, 'thien-kiem-liet-dia');
@@ -43,7 +43,9 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.equal(heavenBlade.skill.id, 'thien-kiem-tram');
   assert.equal(heavenBlade.skill.action, 'heaven-blade');
   assert.deepEqual([heavenBlade.skill.qiCost, heavenBlade.skill.cooldown, heavenBlade.canLearn], [25, 14, true]);
-  assert.equal(book.entries(cultivationTiers[0]).length, 9);
+  assert.equal(goldenWolf.skill.id, 'kim-lang-phe');
+  assert.deepEqual([goldenWolf.learned,goldenWolf.slot,goldenWolf.canLearn],[false,null,true]);
+  assert.equal(book.entries(cultivationTiers[0]).length, 10);
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {
     learned:['kiem-khi'], slots:['kiem-khi', null, null, null, null, null, null, null]

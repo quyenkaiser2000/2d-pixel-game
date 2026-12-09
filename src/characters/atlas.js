@@ -4,6 +4,9 @@ import { costumeSwordVisuals, swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
   ...mountFiles,
+  goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,
+  goldenWolfSeal: new URL('../../assets/effects/kim-lang-phe/seal.png',import.meta.url).href,
+  goldenWolfImpact: new URL('../../assets/effects/kim-lang-phe/impact.png',import.meta.url).href,
   ...Object.fromEntries(Object.keys(costumeSwordVisuals).map(id =>
     [id,new URL(`../../assets/characters/costume-swords/${id.slice(5)}.png`,import.meta.url).href])),
   hitPoses: new URL('../../assets/characters/pvp-hit-poses.webp', import.meta.url).href,

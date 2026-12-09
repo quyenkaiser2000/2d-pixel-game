@@ -15,6 +15,7 @@ const cues={
   'sword-swish':[480,160,.10,.023,'triangle'],
   'sword-hit':[290,85,.14,.060,'sawtooth'],
   'sword-guard':[920,375,.18,.047,'triangle'],
+  'golden-wolf-bite':[185,46,.22,.065,'sawtooth'],
   'heaven-blade-land':[138,41,.23,.051,'triangle'],
   'sword-dodge':[220,490,.12,.033,'triangle'],
   'lava-crackle':[720,180,.055,.012,'sawtooth'],

@@ -72,6 +72,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
+    announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
+    goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
     announceGuardianSword:pvp.announceGuardianSword,
     guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate,
@@ -119,6 +121,16 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   function domainCampTarget(mob) {
     const target=campTarget(mob);
     return {...target,hit:(multiplier,first,pulse=true)=>damageCamp(mob,multiplier,pulse && Boolean(first))};
+  }
+
+  function flyingWolf() {
+    const target=enemy.flyingSwordTarget();
+    if (!serverWolf || !target) return target;
+    return {...target,hitDirect:undefined,hit(_multiplier,explosion,blade,cast,point) {
+      if (!cast?.serverId) return;
+      if (explosion) presence.sendFlyingSwordBlast(cast.serverId,point,'wolf');
+      else presence.sendFlyingSwordHit(cast.serverId,blade.index,'wolf');
+    }};
   }
 
   function monsterTargets(wolf, makeCampTarget = campTarget) {
@@ -285,6 +297,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       return true;
     },
     castGuardianSword:combat.castGuardianSword,
+    castGoldenWolf(){
+      if (pvp.knockedOut() || !combat.castGoldenWolf()) return false;
+      cancelRun();
+      return true;
+    },
     castHeavenSword(){
       if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
       cancelRun();

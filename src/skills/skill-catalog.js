@@ -8,6 +8,7 @@ import {moonSwordSkill} from './moon-sword.js';
 import {heavenSwordSkill} from './heaven-sword.js';
 import {guardianSwordSkill} from './guardian-sword.js';
 import {phaPhongKiemSkill} from './pha-phong-kiem.js';
+import {goldenWolfSkill} from './golden-wolf.js';
 
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
@@ -99,7 +100,8 @@ const swordCultivatorSkills = Object.freeze([
   moonSwordSkill,
   heavenSwordSkill,
   guardianSwordSkill,
-  phaPhongKiemSkill
+  phaPhongKiemSkill,
+  goldenWolfSkill
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);

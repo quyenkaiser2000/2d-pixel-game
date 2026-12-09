@@ -31,6 +31,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
+    announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
+    goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
     announceGuardianSword:pvp.announceGuardianSword,
     guardianPlayerLocked:pvp.guardianPlayerLocked,
     meditateOnline:pvp.meditate
@@ -130,6 +132,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       return true;
     },
     castGuardianSword:combat.castGuardianSword,
+    castGoldenWolf(){
+      if (pvp.knockedOut() || !combat.castGoldenWolf()) return false;
+      cancelRun();
+      return true;
+    },
     castHeavenSword(){
       if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
       cancelRun();

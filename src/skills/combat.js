@@ -25,6 +25,8 @@ import { moonSwordSkill, moonSwordLife, moonSwordSweepStages, moonSwordRecallSta
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
 import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
 import { createHeavenSwordFx } from '../effects/heaven-sword-fx.js';
+import {advanceGoldenWolf, goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from './golden-wolf.js';
+import {drawGoldenWolf} from '../effects/golden-wolf-fx.js';
 import { advanceGuardianSword, createGuardianSwordCast, getGuardianSwordProfile, getGuardianSwordProfileForTier, guardianSwordSkill, launchGuardianSword } from './guardian-sword.js';
 import { createGuardianSwordFx } from '../effects/guardian-sword-fx.js';
 import { phaPhongKiemEffect, phaPhongKiemSkill, swordLungeHits } from './pha-phong-kiem.js';
@@ -40,7 +42,7 @@ const jumpApex = 22;
 const landingDuration = .12;
 const dashRecoveryDuration = .14;
 const swordActionBuffers = new Map([
-  ['sword-lunge',.15], ['sword-domain',.16], ['heaven-blade',.18],
+  ['sword-lunge',.15], ['golden-wolf',.16], ['sword-domain',.16], ['heaven-blade',.18],
   ['heaven-sword',.16], ['flying-sword',.15], ['moon-sword',.12]
 ]);
 
@@ -73,6 +75,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   arenaNow=()=>NaN,
   announceMoonSword=()=>{},
   announceHeavenSword=()=>{},
+  announceGoldenWolf=()=>undefined, goldenWolfArt, goldenWolfSeal, goldenWolfImpact,
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
   announceDash=()=>{},
@@ -99,6 +102,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
   const moonCasts = [];
   const heavenCasts = [];
+  const goldenWolves = [];
+  const goldenWolfSprites = {wolf:goldenWolfArt,seal:goldenWolfSeal,impact:goldenWolfImpact};
   let guardianCast;
   const remoteGuardians = new Map();
   let slowAbilityFrames = 0;
@@ -173,7 +178,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function windingUp() {
-    return heavenCasts.some(cast => cast.local && cast.age < cast.profile.releaseAt) ||
+    return goldenWolves.some(cast => cast.local && cast.age < goldenWolfEffect.recoveryAt) ||
+      heavenCasts.some(cast => cast.local && cast.age < cast.profile.releaseAt) ||
       moonCasts.some(cast => cast.local && cast.stage === 0) ||
       swordCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
       domainCasts.some(cast => cast.owner === 'local' && cast.busy()) ||
@@ -350,6 +356,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function castLockLeft() {
     let remaining = 0;
+    for (const cast of goldenWolves) if (cast.local) remaining = Math.max(remaining,goldenWolfEffect.recoveryAt-cast.age);
     for (const cast of heavenCasts) if (cast.local) remaining = Math.max(remaining, cast.profile.releaseAt-cast.age);
     for (const cast of moonCasts) if (cast.local && cast.stage === 0) remaining = Math.max(remaining, moonSwordSweepStages[0].at-cast.age);
     for (const cast of swordCasts) if (cast.owner === 'local') remaining = Math.max(remaining, flyingSwordTiming.busy-cast.t);
@@ -503,6 +510,72 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function swordTargetsFor(cast) {
     const posts = trainingPosts.map((post, index) => ({key:`post:${index}`, x:post.x, y:post.y - 2, radius:13, post}));
     return cast.owner === 'local' ? posts.concat(flyingSwordTargets()) : cast.remoteTargets?.() ?? [];
+  }
+
+  function castGoldenWolf() {
+    if (hero.player.classId !== 'kiem-tu' || hero.bodyStance || hero.talismanStance) return false;
+    if (!canAct() || hero.hp <= 0 || dash.active || fight.index >= 0 || hero.jumpProgress !== undefined || windingUp()) return false;
+    const {range,defaultReach,life} = goldenWolfEffect;
+    const direction = directedInput() || hero.direction || 2;
+    const facing = directions[direction];
+    const locked = flyingSwordLock();
+    if (locked && Math.hypot(locked.x-hero.x,locked.y-hero.y) > range) {
+      spiritNotice=1.6;
+      showStatus('Mục tiêu ở ngoài tầm Kim Lang Phệ');
+      return false;
+    }
+    const x=Math.round(clamp(locked?.x ?? hero.x+facing.x*defaultReach,0,(world.mapWidth ?? Infinity)-1));
+    const y=Math.round(clamp(locked?.y ?? hero.y+facing.y*defaultReach,0,(world.mapHeight ?? Infinity)-1));
+    const cast={x,y,age:0,local:true,direction:directionFromVector(x-hero.x,y-hero.y) || direction};
+    hero.direction=cast.direction;
+    goldenWolves.push(cast);
+    stopSliding();
+    markCombat();
+    hero.stride=0;
+    hero.dashRecovery=0;
+    qiDelay=qiRecoveryDelay;
+    spiritNotice=life;
+    cast.serverId=announceGoldenWolf(cast);
+    if (cast.serverId && arenaCombat()) cast.awaitStartUntil=clock()+.5;
+    showStatus(goldenWolfSkill.name);
+    return true;
+  }
+
+  function syncGoldenWolf(event, local) {
+    if (local) {
+      const cast=goldenWolves.find(entry => entry.local && entry.serverId === event.c);
+      if (cast && Number.isFinite(event.at)) Object.assign(cast,{startAt:event.at,awaitStartUntil:0});
+      return;
+    }
+    if (goldenWolves.filter(cast => !cast.local).length >= 12) {
+      goldenWolves.splice(goldenWolves.findIndex(cast => !cast.local),1);
+    }
+    goldenWolves.push({x:event.x,y:event.y,direction:event.d,age:0,startAt:event.at});
+  }
+
+  function updateGoldenWolves(dt, active=true) {
+    for (let i=goldenWolves.length-1;i>=0;i--) {
+      const cast=goldenWolves[i];
+      if (cast.local && hero.hp <= 0) {
+        goldenWolves.splice(i,1);
+        continue;
+      }
+      const syncedAge=(arenaNow()-cast.startAt)/1000;
+      if (Number.isFinite(syncedAge)) cast.age=Math.max(0,syncedAge);
+      else if (!(cast.awaitStartUntil > clock())) cast.age+=dt;
+      advanceGoldenWolf(cast,cast.age,() => {
+        if (!active) return;
+        if (Math.hypot(hero.x-cast.x,hero.y-cast.y) < 280) playCombatCue('golden-wolf-bite');
+        if (!cast.local) return;
+        for (const target of domainTargetsFor()) {
+          if (!goldenWolfContains(cast,target)) continue;
+          if (target.post) strikeTrainingTarget(target.post,directions[cast.direction]);
+          else if (target.hitDirect) target.hitDirect(goldenWolfEffect.damageMultiplier);
+          else target.hit?.(goldenWolfEffect.damageMultiplier);
+        }
+      });
+      if (cast.age >= goldenWolfEffect.life) goldenWolves.splice(i,1);
+    }
   }
 
   function castHeavenSword() {
@@ -1073,6 +1146,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     talisman.update(dt, hero.hp > 0);
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt,false);
+    updateGoldenWolves(dt,false);
     recoverStamina(dt);
     // Suspended tabs must also age the finite combat recovery window.
     updateResources(dt,true);
@@ -1104,6 +1178,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt);
     updateHeavenSwords(dt);
+    updateGoldenWolves(dt);
     updateMoonSwords(dt);
     updateFlyingSwords(dt);
     updateSwordDomains(dt);
@@ -1245,6 +1320,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       guardFx.draw(ctx, project, layer, guards, now);
       moonFx.draw(ctx, project, layer, moonCasts);
       heavenFx.draw(ctx, project, layer, heavenCasts);
+      drawGoldenWolf(ctx,project,layer,goldenWolves,goldenWolfSprites,reducedEffects?.matches);
       if (guardianCast || remoteGuardians.size) {
         const casts = [...remoteGuardians.values()].map(remote=>remote.cast);
         if (guardianCast) casts.push(guardianCast);
@@ -1269,7 +1345,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         showStatus(result === 'blocked' ? 'Thiên Kiếm Trảm · Bị đỡ · Hở thế' : 'Thiên Kiếm Trảm · Trượt · Hở thế');
       }
     },
-    castHeavenSword,
+    castHeavenSword, castGoldenWolf, syncGoldenWolf,
     castGuardianSword, addRemoteGuardianSword,
     launchLocalGuardianSword(index,x,y,follow) {
       if (guardianCast) launchGuardianSword(guardianCast,index,{x,y},follow);
@@ -1289,6 +1365,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword,
-    clearSpiritEffects() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); knockedDown=false; recoveryAction=undefined; guardUntil=0; healingWindow=0; },
+    clearSpiritEffects() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; goldenWolves.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); knockedDown=false; recoveryAction=undefined; guardUntil=0; healingWindow=0; },
     hasSpiritNotice:()=>spiritNotice>0};
 }

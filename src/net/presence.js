@@ -24,7 +24,8 @@ const heavenSwordListeners = new Set();
 const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
-let swordDomainCast = 0, heavenBladeCast = 0;
+const goldenWolfListeners = new Set();
+let swordDomainCast = 0, heavenBladeCast = 0, goldenWolfCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
 let playIdentity, playState, playBlocked;
@@ -119,6 +120,10 @@ function connect() {
     }
     if (data.t === 'tkc' || data.t === 'tkc-result') {
       for (const listener of heavenBladeListeners) listener(data);
+      return;
+    }
+    if (data.t === 'golden-wolf') {
+      for (const listener of goldenWolfListeners) listener(data);
       return;
     }
     if (data.t === 'sdc') {
@@ -354,6 +359,13 @@ export const presence = {
       x:Math.round(cast.x), y:Math.round(cast.y), d:cast.direction, tg:targetId ?? null}));
     return c;
   },
+  sendGoldenWolf({x,y}) {
+    if (!ready()) return undefined;
+    const c=++goldenWolfCast;
+    socket.send(JSON.stringify({t:'golden-wolf',m:mapId,c,x,y}));
+    return c;
+  },
+  onGoldenWolf(listener) { goldenWolfListeners.add(listener); return () => goldenWolfListeners.delete(listener); },
   sendSwordDomain(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++swordDomainCast;

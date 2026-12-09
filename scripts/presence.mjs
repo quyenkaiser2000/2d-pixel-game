@@ -1,3 +1,4 @@
+import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
 import {isMounted} from '../src/characters/mounts.js';
 import {maps} from '../src/maps/index.js';
 import {randomBytes} from 'node:crypto';
@@ -74,7 +75,7 @@ const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpact
 const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk],
   [lavaMapId,lavaCanWalk], ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
-  'moon-sword','heaven-sword','sword-lunge']);
+  'moon-sword','heaven-sword','sword-lunge','golden-wolf']);
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 const worldBossIds=new Set([...iceBatIds,...[...sharedPveMaps.values()].map(({boss})=>boss.id)]);
@@ -287,6 +288,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         };
         const lungeOrigin = input.t === 'sword-lunge' ? player.state : undefined;
         const bladeOrigin = input.t === 'tkc' ? player.state : undefined;
+        const wolfOrigin = input.t === 'golden-wolf' && player.state ? {...player.state} : undefined;
         if (player.play && input.t!=='s' && input.t!=='map') {
           const valid=await checkPlay(ws,player,'verify');
           if (!valid || players.get(ws)!==player) return;
@@ -446,7 +448,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             reason:wait ? 'combat' : undefined, wait:wait || undefined});
         }
         if (input.t === 'hurt' && !sharedPveMaps.has(player.map) && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
-        // Đang choáng vì Kiếm Vực: máy chủ bỏ qua mọi đòn đánh, chiêu và ngồi thiền của người này.
+        // Máy chủ bỏ qua các đòn đánh và kỹ năng khi người chơi đang choáng.
         const startsCombat = newCombatInputs.has(input.t) || (input.t === 'guardian-sword' && input.phase === 'start');
         if (startsCombat && sharedPveMaps.has(player.map) && !inWorldBossFight(player)) return;
         if (player.stunUntil > now && (startsCombat || input.t === 'fsh' || input.t === 'fsx')) return;
@@ -469,6 +471,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         if (input.t === 'moon-sword' && input.m === player.map) startMoonSword(ws, player, now);
         if (input.t === 'heaven-sword' && input.m === player.map) startHeavenSword(ws, player, input, now);
+        if (input.t === 'golden-wolf' && input.m === player.map) castGoldenWolf(ws,player,input,wolfOrigin,now);
         if (input.t === 'sword-lunge' && input.m === player.map) startSwordLunge(player, input, lungeOrigin, now);
         if (input.t === 'guardian-sword' && input.m === player.map) {
           if (input.phase === 'start') startGuardianSword(player, input.target, now);
@@ -889,6 +892,56 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       dealDamage(player,target,stage.damageMultiplier,{i:-1,s:'moon-sword',direct:true,opening:firstDirectHit(cast,key)},now);
     });
     if (done) player.moonSword = null;
+  }
+
+  const goldenWolves = [];
+
+  function castGoldenWolf(ws, player, {c,x,y}, origin, now) {
+    if (!origin || player.health.deadUntil || !player.learnedSkills.includes(goldenWolfSkill.id) ||
+        !Number.isSafeInteger(c) || c <= 0 || !finite(x,0,20000) || !finite(y,0,20000)) return;
+    if (Math.hypot(x-origin.x,y-origin.y) > goldenWolfEffect.range+2) return;
+    const map = sharedPveMaps.get(player.map);
+    if (map && (!inWorldBossFight(player,origin) || x >= map.mapWidth || y >= map.mapHeight)) return;
+    if (!startSkillCooldown(player,'goldenWolfReadyAt',goldenWolfSkill.cooldown*1000,now)) return;
+    markCombat(player,now);
+    const arena = player.map === arenaMap && Boolean(player.arenaSequence);
+    const at = now+(arena ? arenaCastLeadMs : 0);
+    const d = directionFromVector(x-origin.x,y-origin.y) || origin.d || 2;
+    goldenWolves.push({ws,player,map:player.map,room:player.dungeonRoom,c,x,y,d,at,arena});
+    for (const [peer] of inPlayerRoom(player)) {
+      if (peer === ws && !arena) continue;
+      send(peer,{t:'golden-wolf',m:player.map,a:player.id,c,x,y,d,at:arena ? at : undefined});
+    }
+  }
+
+  function tickGoldenWolves(now) {
+    const {biteAt,damageMultiplier,knockdownMs} = goldenWolfEffect;
+    for (let index=goldenWolves.length-1;index>=0;index--) {
+      const cast=goldenWolves[index], {player}=cast;
+      if (!players.has(cast.ws) || player.map !== cast.map || player.dungeonRoom !== cast.room || player.health.deadUntil) {
+        goldenWolves.splice(index,1);
+        continue;
+      }
+      const impactAt=cast.at + biteAt*1000;
+      if (cast.arena ? !arenaImpactReady(player,impactAt,now) : now < impactAt) continue;
+      goldenWolves.splice(index,1);
+      for (const boss of worldBossTargets(player,now)) {
+        if (goldenWolfContains(cast,boss,boss.radius)) boss.hitDirect(damageMultiplier);
+      }
+      if (safeMaps.has(cast.map)) continue;
+      const wolf=player.wolfBattle?.target();
+      if (wolf && goldenWolfContains(cast,wolf)) wolf.hitDirect(damageMultiplier);
+      for (const [,victim] of inPlayerRoom(player)) {
+        if (victim.health === player.health || !victim.state || victim.health.deadUntil ||
+            victim.safeUntil > (cast.arena ? impactAt : now)) continue;
+        const point=cast.arena ? arenaTargetAt(victim.trail,impactAt,lakeCanWalk)?.point : victim.state;
+        if (!point || !goldenWolfContains(cast,point)) continue;
+        if (guarded(player,victim,`gw:${player.id}:${cast.at}`,cast.arena ? impactAt : now)) continue;
+        const d=directionFromVector(point.x-cast.x,point.y-cast.y) || cast.d;
+        dealDamage(player,victim,damageMultiplier,{i:-1,s:'golden-wolf',d,down:knockdownMs,direct:true},now,
+          {point,at:cast.arena ? impactAt : undefined});
+      }
+    }
   }
 
   function startHeavenSword(ws, player, input, now) {
@@ -1413,6 +1466,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     tickSwordDomains(now);
     tickHeavenBlades(now);
+    tickGoldenWolves(now);
     for (const [account, time] of heavenSwordLocks) {
       if (time <= now) heavenSwordLocks.delete(account);
     }

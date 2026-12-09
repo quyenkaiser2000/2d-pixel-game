@@ -1,0 +1,136 @@
+import {canvas,canvasViewport,clamp} from '../../engine/pixels.js';
+import {createAtmosphere} from './atmosphere.js';
+import {
+  caldera,canWalk,combatSites,isMagma,lavaBasin,lavaMapId,magmaBubbles,magmaChannels,mapHeight,mapWidth,spawn,zoneAt
+} from './expedition-layout.js';
+import {createLava} from './lava.js';
+
+// The new lava reaches only into this strip below the archived caldera.
+const extension=[
+  [798,736],[842,727],[891,735],[944,749],[1002,760],[1050,771],[1112,774],
+  [1171,766],[1230,763],[1291,750],[1351,741],[1415,723],[1467,725],
+  [1463,756],[1434,782],[1402,794],[1384,826],[1347,835],[1316,859],
+  [1273,869],[1233,890],[1186,892],[1144,913],[1101,908],[1070,918],
+  [1024,902],[979,903],[940,884],[897,885],[867,862],[833,850],
+  [810,825],[787,803],[782,776]
+];
+
+export function createMap(ctx,{calderaOriginal}) {
+  const atmosphere=createAtmosphere();
+  const lava=createLava({
+    width:mapWidth,height:mapHeight,channels:magmaChannels,bubbleSites:magmaBubbles,isLiquid:isMagma
+  });
+
+  const basin={x:caldera.x+100,y:caldera.y+60,width:915,height:775};
+  const liquid=canvas(basin.width,basin.height), layer=liquid.getContext('2d');
+  const mask=canvas(basin.width,basin.height), stencil=mask.getContext('2d',{willReadFrequently:true});
+  stencil.drawImage(calderaOriginal,basin.x,basin.y,basin.width,basin.height,0,0,basin.width,basin.height);
+  const original=stencil.getImageData(0,0,basin.width,basin.height);
+  stencil.clearRect(0,0,basin.width,basin.height);
+  stencil.save();
+  stencil.translate(-basin.x,-basin.y);
+  stencil.beginPath();
+  for (const [x,y] of extension) stencil.lineTo(x,y);
+  stencil.closePath();
+  stencil.fill();
+  stencil.restore();
+  const coverage=stencil.getImageData(0,0,basin.width,basin.height);
+  for (let i=0;i<coverage.data.length;i+=4) {
+    const r=original.data[i], g=original.data[i+1], b=original.data[i+2];
+    const existing=r>101 && r>g*1.36 && r>b*1.95;
+    const y=basin.y+Math.floor(i/4/basin.width);
+    const blend=clamp((y-725)/58,0,1);
+    const added=coverage.data[i+3]*blend;
+    coverage.data[i+3]=Math.round(existing?65+added*.74:added);
+  }
+  stencil.putImageData(coverage,0,0);
+  layer.imageSmoothingEnabled=false;
+
+  function drawGround(g,bounds,time,hero,reduced) {
+    const right=bounds.x+bounds.width, bottom=bounds.y+bounds.height;
+    const x=Math.max(0,Math.floor(bounds.x)), y=Math.max(0,Math.floor(bounds.y));
+    const width=Math.min(mapWidth,Math.ceil(right))-x;
+    const height=Math.min(mapHeight,Math.ceil(bottom))-y;
+    g.drawImage(calderaOriginal,x,y,width,height,x,y,width,height);
+    if (bounds.x>=basin.x+basin.width || right<=basin.x ||
+        bounds.y>=basin.y+basin.height || bottom<=basin.y) return;
+    layer.clearRect(0,0,basin.width,basin.height);
+    layer.save();
+    layer.translate(-basin.x,-basin.y);
+    lava.surface(layer,time);
+    lava.streams(layer,time,bounds);
+    if (!reduced) lava.bubbles(layer,time,hero,false,Boolean(hero),bounds);
+    layer.restore();
+    layer.globalCompositeOperation='destination-in';
+    layer.drawImage(mask,0,0);
+    layer.globalCompositeOperation='source-over';
+    g.drawImage(liquid,basin.x,basin.y);
+  }
+
+  function createOverview() {
+    const overview=canvas(800,Math.round(800*mapHeight/mapWidth));
+    const g=overview.getContext('2d');
+    g.imageSmoothingEnabled=false;
+    g.scale(overview.width/mapWidth,overview.height/mapHeight);
+    const bounds={x:0,y:0,width:mapWidth,height:mapHeight};
+    drawGround(g,bounds,0,undefined,true);
+    return overview;
+  }
+
+  function createRenderer({hero},actor,effects) {
+    let focus;
+    return (dt,time)=>{
+      const view=canvasViewport(ctx);
+      const portrait=view.width<view.height;
+      const reduced=effects.reducedEffects.matches;
+      const ease=reduced?1:-Math.expm1(-7*dt);
+      const zoom=portrait ? Math.max(view.width/590,view.height/748) :
+        Math.min(view.width/930,view.height/570);
+      const density=zoom*ctx.canvas.width/view.width;
+      const w=ctx.canvas.width/density, h=ctx.canvas.height/density;
+      focus ??= {x:hero.x,y:hero.y};
+      focus.x+=(hero.x-focus.x)*ease;
+      focus.y+=(hero.y-focus.y)*ease;
+      const left=w>=mapWidth?(mapWidth-w)/2:clamp(focus.x-w/2,0,mapWidth-w);
+      const top=h>=mapHeight?(mapHeight-h)/2:clamp(focus.y-h*.52,0,mapHeight-h);
+      const bounds={x:left,y:top,width:w,height:h};
+
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.setTransform(density,0,0,density,-Math.round(left*density),-Math.round(top*density));
+      ctx.fillStyle='#260d17';
+      ctx.fillRect(left-2,top-2,w+4,h+4);
+      drawGround(ctx,bounds,reduced?0:time,hero,reduced);
+      actor.drawDashGhosts();
+      actor.drawAfterimages();
+      actor.drawHero();
+      if (!reduced && left<caldera.x+caldera.width && left+w>caldera.x &&
+          top<caldera.y+caldera.height && top+h>caldera.y) {
+        ctx.save();
+        ctx.translate(caldera.x,caldera.y);
+        atmosphere.drawEmbers(ctx,time);
+        ctx.restore();
+      }
+      effects.drawCombatMotes();
+      effects.drawPowder();
+      ctx.restore();
+    };
+  }
+
+  const objects=combatSites.map(({name,center:[x,y]})=>({type:'area',name,x,y}));
+  objects.push({type:'area',name:'Miệng núi lửa',x:caldera.x+caldera.width*.49,y:caldera.y+caldera.height*.43});
+
+  return {
+    id:lavaMapId,title:'Dung Nham',mapWidth,mapHeight,spawn,canWalk,zoneAt,
+    objects,trainingPosts:[],createOverview,createRenderer,
+    leavesFootprint:()=>false,emitsDashDust:()=>false,
+    environment:{
+      palette:{
+        cloudLight:['#92716a','#b69280'],cloudShadow:'#4b3539',cloudMid:'#705359',
+        traceDark:'#45343d',traceMid:'#82615e',traceLight:'#bf8a71',traceGrain:'#795758',
+        dustShadow:'#4e383d',dustLight:'#a17b70'
+      },
+      showsGroundTrace:()=>false,emitsWindDust:()=>false,showsWindTrace:()=>false,showsRipple:()=>false
+    }
+  };
+}

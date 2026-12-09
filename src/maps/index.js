@@ -1,6 +1,7 @@
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
 
+import {lavaMapId} from './dung-nham/layout.js';
 import {iceVeinMapId} from './dong-bang-mach/layout.js';
 import {seaMapId, seaName} from './bac-minh/layout.js';
 
@@ -35,6 +36,7 @@ export const maps = new Map([
   [retreatMapId,{
     name:retreatName,
     highRes:true,
+    portraitView:true,
     canEnter:canEnterRetreat,
     lockedMessage:retreatRequirement,
     load:()=>import('./tieu-vu/session.js'),
@@ -83,6 +85,13 @@ export const maps = new Map([
       campBeetle: new URL('../../assets/npcs/snow-camps/tuyet-dinh-trung.png', import.meta.url).href,
       campBoar: new URL('../../assets/npcs/snow-camps/suong-bi-tru.png', import.meta.url).href
     }
+  }],
+  [lavaMapId,{
+    name:'Dung Nham',
+    highRes:true,
+    portraitView:true,
+    load:()=>import('./dung-nham/map.js'),
+    assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}
   }],
   [iceVeinMapId,{
     name:'Động Băng Mạch',

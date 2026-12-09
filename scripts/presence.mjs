@@ -21,6 +21,7 @@ import {createPresenceHealth} from './presence-health.mjs';
 import {createWolfBattle, snowCanWalk, wolfMap} from './pve-wolf.mjs';
 import {canWalk as lakeCanWalk, spawn as lakeSpawn} from '../src/maps/lien-vu/layout.js';
 import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
+import {canWalk as lavaCanWalk, lavaMapId} from '../src/maps/dung-nham/expedition-layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
 import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
@@ -71,7 +72,7 @@ const finite = (value, min, max) => typeof value === 'number' && Number.isFinite
 const arenaSampleTime = (reported, now) => finite(reported, 0, now + arenaImpactGraceMs)
   ? Math.max(now - arenaImpactGraceMs, Math.min(now, reported)) : now;
 const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],[wolfMap,snowCanWalk],
-  ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
+  [lavaMapId,lavaCanWalk], ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
   'moon-sword','heaven-sword','sword-lunge']);
 

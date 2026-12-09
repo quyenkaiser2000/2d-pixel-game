@@ -8,7 +8,7 @@ const landmarkNames = {
   hall: 'Võ quán',
   gateTop: 'Cổng võ quán'
 };
-const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost']);
+const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost', 'area']);
 
 const bossIcon = new Image();
 bossIcon.src = new URL('../../assets/ui/world-boss/icon.webp', import.meta.url).href;

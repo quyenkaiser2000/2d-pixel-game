@@ -978,11 +978,12 @@ let slowFrames = 0;
 function setResolution(id) {
   const {clientWidth, clientHeight} = view;
   if (!clientWidth || !clientHeight) return;
-  const aspect = portrait.matches && id !== retreatMapId ? viewWidth / viewHeight : clientWidth / clientHeight;
+  const map=maps.get(id);
+  const aspect = portrait.matches && !map?.portraitView ? viewWidth / viewHeight : clientWidth / clientHeight;
   // Keep the logical view within the width of Võ Quán Khê Trúc, the smallest map.
   const worldWidth = Math.min(1280, viewHeight * aspect);
   let scale = renderScale;
-  if (maps.get(id)?.highRes) {
+  if (map?.highRes) {
     const cssWidth = Math.min(clientWidth, clientHeight * aspect);
     const preferredWidth = Math.round(cssWidth * window.devicePixelRatio / 16) * 16;
     const normalWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));

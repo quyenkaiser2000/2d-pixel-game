@@ -1,10 +1,11 @@
 import {seaMapId} from '../maps/bac-minh/layout.js';
 import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
+import {lavaMapId} from '../maps/dung-nham/layout.js';
 // Luật PvP dùng chung cho server và client.
 import { retreatMapId } from '../maps/cultivation-retreat.js';
 import { traceWalk } from '../engine/walk-collision.js';
 
-export const safeMaps = new Set(['tong-mon', retreatMapId, iceVeinMapId, seaMapId]);           // vùng an toàn: không PK
+export const safeMaps = new Set(['tong-mon', retreatMapId, iceVeinMapId, seaMapId, lavaMapId]); // vùng an toàn: không PK
 export const respawnPoint = {map:'tong-mon', x:1700, y:1095};   // giữa quảng trường Tông Môn, trước tế đàn
 export const respawnSeconds = 3;
 export const comboKnockdownMs = 400;

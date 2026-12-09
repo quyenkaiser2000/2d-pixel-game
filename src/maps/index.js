@@ -90,6 +90,7 @@ export const maps = new Map([
     name:'Dung Nham',
     highRes:true,
     portraitView:true,
+    resetCameraOnEnter:true,
     renderResolution:{supersample:1.5,maxWidth:3200,maxHeight:3520,maxPixels:4_900_000},
     load:()=>import('./dung-nham/map.js'),
     assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}

@@ -106,8 +106,8 @@ export function createMap(ctx,{calderaOriginal}) {
       const portrait=view.width<view.height;
       const reduced=effects.reducedEffects.matches;
       const ease=reduced?1:-Math.expm1(-7*dt);
-      const baseZoom=portrait ? Math.max(view.width/590,view.height/748)*2 :
-        Math.min(view.width/930,view.height/570)*2.25;
+      const baseZoom=portrait ? Math.max(view.width/590,view.height/748)*1.30 :
+        Math.min(view.width/930,view.height/570)*1.45;
       const zoom=baseZoom*manualZoom(dt,reduced);
       const density=zoom*ctx.canvas.width/view.width;
       const w=ctx.canvas.width/density, h=ctx.canvas.height/density;

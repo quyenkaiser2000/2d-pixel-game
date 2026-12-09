@@ -352,7 +352,7 @@ export function createMap(ctx,atlases) {
   }
 
   let framingObserver;
-  function createRenderer({hero,feet},actor,effects) {
+  function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
     const overlay=ctx.canvas.parentElement;
     const medallion=overlay?.querySelector('#hud-cultivation');
     const location=overlay?.querySelector('.hud-location');
@@ -375,7 +375,7 @@ export function createMap(ctx,atlases) {
       framingObserver.observe(medallion);
       if(location) framingObserver.observe(location);
     }
-    function framing(viewport) {
+    function framing(viewport, userZoom) {
       const central=clamp(1-Math.max(0,Math.abs(hero.x-courtAxis)-180)/245,0,1);
       const reveal=central*clamp((1500-hero.y)/120,0,1)*clamp((hero.y-1180)/105,0,1);
       const inCourt=central*clamp((greatGateY-hero.y)/170,0,1)*clamp((hero.y-440)/180,0,1);
@@ -391,7 +391,7 @@ export function createMap(ctx,atlases) {
       const hallRoof=hallBottom-hall.h;
       const hallZoom=viewport.height*(safeFeet-safeRoof)/Math.max(1,hero.y-hallRoof);
       const zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,
-        (baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall)*mountZoomTarget(hero));
+        (baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall)*mountZoomTarget(hero)*userZoom);
       const lead=32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46;
       const arrival=clamp((hero.x-2200)/140,0,1)*clamp((2520-hero.x)/181,0,1)*
         clamp((hero.y-526)/53,0,1)*clamp((747-hero.y)/85,0,1);
@@ -399,7 +399,8 @@ export function createMap(ctx,atlases) {
       return {zoom,eastLead,lookAhead:Math.min(lead,(safeFeet-.5)*viewport.height/zoom)};
     }
     const viewport=canvasViewport(ctx);
-    const opening=framing(viewport), initialW=viewport.width/opening.zoom, initialH=viewport.height/opening.zoom;
+    const opening=framing(viewport,manualZoom(0,effects.reducedEffects.matches));
+    const initialW=viewport.width/opening.zoom, initialH=viewport.height/opening.zoom;
     const camera={x:clamp(hero.x-initialW/2+opening.eastLead,0,mapWidth-initialW),
       y:clamp(hero.y-initialH/2-opening.lookAhead,0,mapHeight-initialH),zoom:opening.zoom};
     let lastFootX=hero.x,lastFootY=hero.y,headingX=0,headingY=-1;
@@ -423,8 +424,9 @@ export function createMap(ctx,atlases) {
         }
       }
       const viewport=canvasViewport(ctx);
-      const {zoom,eastLead,lookAhead}=framing(viewport);
-      const ease=-Math.expm1(-dt*5);
+      const reduced=effects.reducedEffects.matches;
+      const {zoom,eastLead,lookAhead}=framing(viewport,manualZoom(dt,reduced));
+      const ease=reduced ? 1 : -Math.expm1(-dt*5);
       camera.zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,camera.zoom+(zoom-camera.zoom)*ease);
       const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
       const cxTarget=clamp(hero.x-width/2+eastLead,0,mapWidth-width);

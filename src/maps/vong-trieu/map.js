@@ -162,7 +162,7 @@ export function createMap(ctx,atlases,player) {
     return overview;
   }
 
-  function createRenderer({hero,feet},actor,effects) {
+  function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
     const mountZoom=createMountZoom(hero);
     const frame=(width,height)=>{
       const dockLook=clamp(1-Math.abs(hero.y-655)/136,0,1);
@@ -173,12 +173,14 @@ export function createMap(ctx,atlases,player) {
       ];
     };
     const initial=canvasViewport(ctx);
-    const initialZoom=Math.max(.89*mountZoom(0),initial.width/mapWidth,initial.height/mapHeight);
+    const initialZoom=Math.max(.89*mountZoom(0)*manualZoom(0,effects.reducedEffects.matches),
+      initial.width/mapWidth,initial.height/mapHeight);
     let [cx,cy]=frame(initial.width/initialZoom,initial.height/initialZoom);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
-      const zoom=Math.max(.89*mountZoom(dt),view.width/mapWidth,view.height/mapHeight);
+      const zoom=Math.max(.89*mountZoom(dt)*manualZoom(dt,effects.reducedEffects.matches),
+        view.width/mapWidth,view.height/mapHeight);
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
       const [targetX,targetY]=frame(width,height);
       const ease=-Math.expm1(-6*dt);

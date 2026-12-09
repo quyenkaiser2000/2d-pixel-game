@@ -33,7 +33,7 @@ export function createMap(ctx,atlases) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     let camera, arenaBlend, closeView;
     const mountZoom=createMountZoom(hero);
     const boss=createKunBossRenderer(atlases,effects.reducedEffects);
@@ -50,7 +50,9 @@ export function createMap(ctx,atlases) {
       const travelZoom=Math.min(view.width/920,view.height/528)*mountZoom(dt);
       const arenaZoom=Math.min(view.width/(kunArena.right-kunArena.left),view.height/(kunArena.bottom-kunArena.top))
         *(1+.28*closeView);
-      const zoom=Math.max(travelZoom+(arenaZoom-travelZoom)*arenaBlend,view.width/mapWidth,view.height/mapHeight);
+      const userZoom=manualZoom(dt,effects.reducedEffects.matches);
+      const zoom=Math.max((travelZoom+(arenaZoom-travelZoom)*arenaBlend)*userZoom,
+        view.width/mapWidth,view.height/mapHeight);
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
       const stageX=(kunArena.left+kunArena.right)/2;
@@ -64,8 +66,10 @@ export function createMap(ctx,atlases) {
       const ease=effects.reducedEffects.matches?1:-Math.expm1(-8*dt);
       camera.x+=(aimX-camera.x)*ease;
       camera.y+=(aimY-camera.y)*ease;
-      const x=clamp(Math.round((camera.x-width/2)*density)/density,0,mapWidth-width);
-      const y=clamp(Math.round((camera.y-height/2)*density)/density,0,mapHeight-height);
+      const centerX=userZoom>1 ? clamp(camera.x,hero.x-width*.40,hero.x+width*.40) : camera.x;
+      const centerY=userZoom>1 ? clamp(camera.y,hero.y-height*.37,hero.y+height*.37) : camera.y;
+      const x=clamp(Math.round((centerX-width/2)*density)/density,0,mapWidth-width);
+      const y=clamp(Math.round((centerY-height/2)*density)/density,0,mapHeight-height);
       const bounds={x,y,width,height};
       const animationTime=effects.reducedEffects.matches?0:time;
 

@@ -16,6 +16,7 @@ import { loadAtlases } from './engine/assets.js';
 import { createGame } from './engine/game.js?v=practice-path';
 import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
+import { createCameraZoom } from './engine/camera-zoom.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
 import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
@@ -64,6 +65,7 @@ const standardWidth = view.width;
 const maximumDetailWidth = 2560;
 const portrait = matchMedia('(orientation: portrait)');
 const reducedEffects = matchMedia('(prefers-reduced-motion: reduce)');
+const cameraZoom = createCameraZoom();
 const mapTransition = bindMapTransition(document.querySelector('#map-transition'), reducedEffects);
 const switcher = document.querySelector('#map-list');
 const loadError = document.querySelector('#load-error');
@@ -985,12 +987,25 @@ function setResolution(id) {
   let scale = renderScale;
   if (map?.highRes) {
     const cssWidth = Math.min(clientWidth, clientHeight * aspect);
-    const preferredWidth = Math.round(cssWidth * window.devicePixelRatio / 16) * 16;
+    const resolution = map.renderResolution;
     const normalWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));
-    detailFloor = id === 'tong-mon'
-      ? Math.min(normalWidth, Math.max(Math.round(cssWidth), Math.round(worldWidth * 2)))
-      : standardWidth;
-    scale = Math.min(Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit)) / worldWidth;
+    const nativeWidth = cssWidth * window.devicePixelRatio;
+    const requestedWidth = resolution ? Math.max(normalWidth, nativeWidth) * resolution.supersample : nativeWidth;
+    const preferredWidth = Math.round(requestedWidth / 16) * 16;
+    let maximumWidth = maximumDetailWidth;
+    if (resolution) {
+      maximumWidth = Math.min(resolution.maxWidth, resolution.maxHeight * aspect,
+        Math.sqrt(resolution.maxPixels * aspect));
+      maximumWidth = Math.max(1, Math.floor(maximumWidth / 16) * 16);
+      if (maximumWidth * Math.round(maximumWidth / aspect) > resolution.maxPixels) maximumWidth -= 16;
+      detailFloor = Math.min(maximumWidth, Math.max(normalWidth, Math.round(cssWidth)));
+    } else {
+      detailFloor = id === 'tong-mon'
+        ? Math.min(normalWidth, Math.max(Math.round(cssWidth), Math.round(worldWidth * 2)))
+        : standardWidth;
+    }
+    const width = Math.min(maximumWidth, Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit));
+    scale = width / worldWidth;
   }
   const width = Math.round(worldWidth * scale);
   const height = Math.max(1, Math.round(worldWidth / aspect * scale));
@@ -1405,6 +1420,12 @@ view.addEventListener('pointermove', event => {
   if (event.pointerType !== 'touch') mousePoint = canvasPixels(event);
 });
 view.addEventListener('pointerleave', () => { mousePoint = undefined; });
+view.addEventListener('wheel', event => {
+  // Ctrl-wheel includes browser pinch gestures and should keep its browser behavior.
+  if (!game || pendingMap || playBlocked || isDialogOpen() || event.ctrlKey || event.metaKey || !event.deltaY) return;
+  event.preventDefault();
+  cameraZoom.zoomBy(event.deltaY,event.deltaMode);
+}, {passive:false});
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
   if (followingRequiredTrainingRoute()) return;
@@ -1718,12 +1739,12 @@ async function showMap(id, route) {
     }
     input.clear();
     if (map.highRes && activeMap !== id) {
-      detailLimit = maximumDetailWidth;
+      detailLimit = map.renderResolution?.maxWidth ?? maximumDetailWidth;
     }
     setResolution(id);
     const nextGame = module.createSession
-      ? module.createSession(ctx, atlases, input, hud, reducedEffects, player)
-      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player);
+      ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, cameraZoom.update)
+      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update);
     const nextPath = supportsPracticePath(nextGame, practicePath) ? practicePath : 'sword';
     try {
       showTarget(null);
@@ -1758,7 +1779,7 @@ async function showMap(id, route) {
     initialPosition = undefined;
     presence.setMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
     resetFrameSampling();
-    view.classList.toggle('pixelated-map', Boolean(map.highRes));
+    view.classList.toggle('pixelated-map', Boolean(map.highRes && !map.renderResolution));
     mapName.textContent = map.name;
     syncDungeonLeave();
     wakeLocation();

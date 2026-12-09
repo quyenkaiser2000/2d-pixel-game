@@ -786,7 +786,7 @@ export function createMap(ctx, atlases) {
     showsRipple: (x,y) => waterAt(x,y,-2)
   };
 
-  function createRenderer({hero, feet}, character, effects) {
+  function createRenderer({hero, feet}, character, effects, manualZoom=()=>1) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
     const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
     let {width:screenWidth,height:screenHeight} = canvasViewport(ctx);
@@ -819,7 +819,8 @@ export function createMap(ctx, atlases) {
         ({width:screenWidth,height:screenHeight} = viewport);
         vignette = createVignette();
       }
-      const zoom=Math.max(mountZoom(dt),screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
+      const zoom=Math.max(mountZoom(dt)*manualZoom(dt,reducedEffects.matches),screenWidth/mapWidth,
+        screenHeight/(mapHeight-layout.northView));
       const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
       camera.x+=(width-nextWidth)/2;
       camera.y+=(height-nextHeight)/2;

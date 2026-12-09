@@ -61,15 +61,20 @@ export const trails=[
     [1867,719],[1890,684]]
 ];
 
-export const landmarks=[
+const featureHeights={109:64,207:94,302:67};
+export const combatSiteProps=[
   [141,436,32,42,'ash',108],[254,398,27,30,'ash',109],[111,550,24,33,'ash',112],
   [176,641,25,30,'ash',115],[386,647,28,37,'ash',116],[473,560,31,39,'ash',117],
   [1795,410,26,52,'column',206],[1890,378,33,55,'column',207],[2028,375,31,56,'column',209],
   [2150,500,26,47,'column',211],[2124,571,26,43,'column',212],[1979,640,29,49,'column',213],
   [984,1008,25,30,'slag',301],[1228,997,23,37,'slag',302],[1326,1048,28,40,'slag',303],
-  [1348,1173,29,35,'slag',304],[1219,1277,26,33,'slag',305],[1008,1264,25,34,'slag',306],
-  [1016,1433,29,38,'column',404],[1250,1443,26,37,'column',406]
-];
+  [1348,1173,29,35,'slag',304],[1219,1277,26,33,'slag',305],[1008,1264,25,34,'slag',306]
+].map(([x,y,rx,archiveHeight,kind,seed])=>({
+  x,y,rx,ry:11,kind,seed,archiveHeight,
+  height:featureHeights[seed] ?? archiveHeight,
+  feature:Object.hasOwn(featureHeights,seed)
+}));
+const landmarks=[...combatSiteProps,{x:1016,y:1433,rx:29,ry:11},{x:1250,y:1443,rx:26,ry:11}];
 
 export function isInside(x,y,polygon) {
   let hit=false;
@@ -137,7 +142,7 @@ export const magmaBubbles=[
 export function canWalk(x,y) {
   if (x<=12 || x>=mapWidth-12 || y<=12 || y>=mapHeight-12) return false;
   if (!isSolidLand(x,y)) return false;
-  return !landmarks.some(([cx,cy,rx])=>Math.hypot((x-cx)/rx,(y-cy+2)/11)<1);
+  return !landmarks.some(prop=>Math.hypot((x-prop.x)/prop.rx,(y-prop.y+2)/prop.ry)<1);
 }
 
 export function zoneAt(x,y) {

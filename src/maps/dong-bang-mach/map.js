@@ -124,7 +124,7 @@ export function createMap(ctx, atlases, player) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     let camera, arenaBlend;
     const mountZoom=createMountZoom(hero);
     const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects);
@@ -141,7 +141,7 @@ export function createMap(ctx, atlases, player) {
       const transition=effects.reducedEffects.matches ? 1 : -Math.expm1(-5*dt);
       arenaBlend ??= arenaTarget;
       arenaBlend+=(arenaTarget-arenaBlend)*transition;
-      const zoom=followZoom+(arenaZoom-followZoom)*arenaBlend;
+      const zoom=(followZoom+(arenaZoom-followZoom)*arenaBlend)*manualZoom(dt,effects.reducedEffects.matches);
       const density=ctx.canvas.width/(view.width/zoom);
       camera ??= {x:hero.x,y:hero.y};
       const ease=-Math.expm1(-9*dt);

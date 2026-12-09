@@ -1,9 +1,15 @@
 import {canvas,canvasViewport,clamp} from '../../engine/pixels.js';
 import {createAtmosphere} from './atmosphere.js';
+import {createBasaltIsland} from './basalt-island.js';
+import {createBridgeLight} from './bridge-light.js';
+import {createCombatSiteScenery} from './combat-site-scenery.js';
 import {
-  caldera,canWalk,combatSites,isMagma,lavaBasin,lavaMapId,magmaBubbles,magmaChannels,mapHeight,mapWidth,spawn,zoneAt
+  caldera,canWalk,combatSites,isMagma,lavaMapId,magmaBubbles,magmaChannels,mapHeight,mapWidth,spawn,zoneAt
 } from './expedition-layout.js';
 import {createLava} from './lava.js';
+import {createReadableTerrain} from './terrain.js';
+import {createTerrainDetail} from './terrain-detail.js';
+import {createWaterfall} from './waterfall.js';
 
 // The new lava reaches only into this strip below the archived caldera.
 const extension=[
@@ -17,11 +23,18 @@ const extension=[
 
 export function createMap(ctx,{calderaOriginal}) {
   const atmosphere=createAtmosphere();
-  const lava=createLava({
-    width:mapWidth,height:mapHeight,channels:magmaChannels,bubbleSites:magmaBubbles,isLiquid:isMagma
-  });
-
   const basin={x:caldera.x+100,y:caldera.y+60,width:915,height:775};
+  const lava=createLava({
+    width:mapWidth,height:mapHeight,channels:magmaChannels,bubbleSites:magmaBubbles,isLiquid:isMagma,
+    surfaceBounds:basin
+  });
+  const terrain=createReadableTerrain(calderaOriginal);
+  const drawTerrainDetail=createTerrainDetail(terrain);
+  const island=createBasaltIsland(calderaOriginal);
+  const drawBridgeLight=createBridgeLight(calderaOriginal,caldera);
+  const drawWaterfall=createWaterfall();
+  const siteScenery=createCombatSiteScenery(terrain);
+
   const liquid=canvas(basin.width,basin.height), layer=liquid.getContext('2d');
   const mask=canvas(basin.width,basin.height), stencil=mask.getContext('2d',{willReadFrequently:true});
   stencil.drawImage(calderaOriginal,basin.x,basin.y,basin.width,basin.height,0,0,basin.width,basin.height);
@@ -41,7 +54,7 @@ export function createMap(ctx,{calderaOriginal}) {
     const y=basin.y+Math.floor(i/4/basin.width);
     const blend=clamp((y-725)/58,0,1);
     const added=coverage.data[i+3]*blend;
-    coverage.data[i+3]=Math.round(existing?65+added*.74:added);
+    coverage.data[i+3]=Math.round(existing?89+added*.65:added);
   }
   stencil.putImageData(coverage,0,0);
   layer.imageSmoothingEnabled=false;
@@ -51,7 +64,8 @@ export function createMap(ctx,{calderaOriginal}) {
     const x=Math.max(0,Math.floor(bounds.x)), y=Math.max(0,Math.floor(bounds.y));
     const width=Math.min(mapWidth,Math.ceil(right))-x;
     const height=Math.min(mapHeight,Math.ceil(bottom))-y;
-    g.drawImage(calderaOriginal,x,y,width,height,x,y,width,height);
+    if (hero) drawTerrainDetail(g,bounds);
+    else g.drawImage(terrain,x,y,width,height,x,y,width,height);
     if (bounds.x>=basin.x+basin.width || right<=basin.x ||
         bounds.y>=basin.y+basin.height || bottom<=basin.y) return;
     layer.clearRect(0,0,basin.width,basin.height);
@@ -59,12 +73,18 @@ export function createMap(ctx,{calderaOriginal}) {
     layer.translate(-basin.x,-basin.y);
     lava.surface(layer,time);
     lava.streams(layer,time,bounds);
-    if (!reduced) lava.bubbles(layer,time,hero,false,Boolean(hero),bounds);
+    if (!reduced) {
+      lava.bubbles(layer,time,hero,false,Boolean(hero),bounds);
+      island.drawSurface(layer,bounds,time);
+    }
     layer.restore();
     layer.globalCompositeOperation='destination-in';
     layer.drawImage(mask,0,0);
     layer.globalCompositeOperation='source-over';
     g.drawImage(liquid,basin.x,basin.y);
+    drawBridgeLight(g,bounds,time);
+    if (x<1174 && right>1073 && y<277 && bottom>153) drawWaterfall(g,time,reduced);
+    island.draw(g,bounds,time,reduced);
   }
 
   function createOverview() {
@@ -74,18 +94,21 @@ export function createMap(ctx,{calderaOriginal}) {
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
     const bounds={x:0,y:0,width:mapWidth,height:mapHeight};
     drawGround(g,bounds,0,undefined,true);
+    siteScenery.drawGround(g,bounds,0,true);
+    siteScenery.drawProps(g,bounds);
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     let focus;
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
       const reduced=effects.reducedEffects.matches;
       const ease=reduced?1:-Math.expm1(-7*dt);
-      const zoom=portrait ? Math.max(view.width/590,view.height/748) :
-        Math.min(view.width/930,view.height/570);
+      const baseZoom=portrait ? Math.max(view.width/590,view.height/748)*2 :
+        Math.min(view.width/930,view.height/570)*2.25;
+      const zoom=baseZoom*manualZoom(dt,reduced);
       const density=zoom*ctx.canvas.width/view.width;
       const w=ctx.canvas.width/density, h=ctx.canvas.height/density;
       focus ??= {x:hero.x,y:hero.y};
@@ -101,9 +124,12 @@ export function createMap(ctx,{calderaOriginal}) {
       ctx.fillStyle='#260d17';
       ctx.fillRect(left-2,top-2,w+4,h+4);
       drawGround(ctx,bounds,reduced?0:time,hero,reduced);
+      siteScenery.drawGround(ctx,bounds,reduced?0:time,reduced);
+      siteScenery.drawProps(ctx,bounds,-Infinity,hero.y);
       actor.drawDashGhosts();
       actor.drawAfterimages();
       actor.drawHero();
+      siteScenery.drawProps(ctx,bounds,hero.y);
       if (!reduced && left<caldera.x+caldera.width && left+w>caldera.x &&
           top<caldera.y+caldera.height && top+h>caldera.y) {
         ctx.save();

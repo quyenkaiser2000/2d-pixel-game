@@ -22,7 +22,7 @@ export {createMap};
 
 const campLockRange = 122;
 
-export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
+export function createSession(ctx,atlases,input,hud,reducedEffects,player,manualZoom) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
   const world=createMap(ctx,item=>effects.plantBend(item));
   const autoRun=createAutoRun(world);
@@ -182,7 +182,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player) {
     }
   }));
   const renderer=createSnowRenderer(ctx,world,character,combat,effects,enemy,swordsman,sprites,reducedEffects,
-    renderPixel,project,story.markers,{...camps,locked:()=>lockedCamp});
+    renderPixel,project,story.markers,{...camps,locked:()=>lockedCamp},manualZoom);
   let last, displayedWolf;
 
   function advance(dt) {

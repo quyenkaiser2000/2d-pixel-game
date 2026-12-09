@@ -192,11 +192,15 @@ export function createMap(ctx,atlases) {
     return art;
   }
 
-  function createRenderer({hero,feet},actor,effects) {
+  function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
     const initial=canvasViewport(ctx);
     const monumentFraming=()=>clamp((court.bottom+150-hero.y)/328,0,1)*
       clamp((480-Math.abs(hero.x-monument.x))/175,0,1);
-    const cameraLeft=width=>clamp(hero.x-(hero.x-monument.x)*monumentFraming()*.74-width/2,0,mapWidth-width);
+    const cameraLeft=(width,userZoom)=>{
+      const lead=(hero.x-monument.x)*monumentFraming()*.74;
+      const offset=userZoom>1 ? clamp(lead,-width*.39,width*.39) : lead;
+      return clamp(hero.x-offset-width/2,0,mapWidth-width);
+    };
     const cameraTop=height=>{
       const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-gate.y-59)/220),0,1);
       const ideal=(hero.y-height/2-42-78*nearGate)*(1-monumentFraming());
@@ -206,18 +210,21 @@ export function createMap(ctx,atlases) {
       return clamp(Math.max(ideal,courtTop,hero.y-height*.84),0,mapHeight-height);
     };
     const cameraZoom=()=>(.92-.31*monumentFraming())*mountZoomTarget(hero);
-    let zoom=Math.max(cameraZoom(),initial.width/mapWidth,initial.height/mapHeight);
+    let userZoom=manualZoom(0,effects.reducedEffects.matches);
+    let zoom=Math.max(cameraZoom()*userZoom,initial.width/mapWidth,initial.height/mapHeight);
     let width=initial.width/zoom,height=initial.height/zoom;
-    let cx=cameraLeft(width),cy=cameraTop(height);
+    let cx=cameraLeft(width,userZoom),cy=cameraTop(height);
     return (dt,time)=>{
       const viewport=canvasViewport(ctx);
-      const ease=-Math.expm1(-6*dt);
-      zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,zoom+(cameraZoom()-zoom)*ease);
+      const reduced=effects.reducedEffects.matches;
+      const ease=reduced ? 1 : -Math.expm1(-6*dt);
+      userZoom=manualZoom(dt,reduced);
+      zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,zoom+(cameraZoom()*userZoom-zoom)*ease);
       const nextWidth=viewport.width/zoom,nextHeight=viewport.height/zoom;
       cx+=(width-nextWidth)/2;
       cy+=(height-nextHeight)/2;
       width=nextWidth;height=nextHeight;
-      cx+=(cameraLeft(width)-cx)*ease;
+      cx+=(cameraLeft(width,userZoom)-cx)*ease;
       cy+=(cameraTop(height)-cy)*ease;
       const density=ctx.canvas.width/viewport.width*zoom;
       const {impact}=effects;

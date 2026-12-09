@@ -74,7 +74,7 @@ export function createMap(ctx) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     let camera;
     const mountZoom=createMountZoom(hero);
     const followOutside = (distance, deadZone) => Math.sign(distance)*Math.max(0,Math.abs(distance)-deadZone);
@@ -84,7 +84,8 @@ export function createMap(ctx) {
       const compact=!portrait && ctx.canvas.clientHeight<480;
       const usableWidth=view.width*(portrait ? 1.46 : 1.23);
       const usableHeight=view.height*(compact ? .855 : .87);
-      const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2))*mountZoom(dt);
+      const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2))*mountZoom(dt)*
+        manualZoom(dt,effects.reducedEffects.matches);
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
       const anchorX=portrait ? .565 : .5;

@@ -196,12 +196,10 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
             reducedEffects.matches?1:3,36);
         }
       }
-      if (wave.tick%2===0) {
+      if (rippleOrigin && wave.tick%2===0) {
         for (let n=-1;n<=1;n++) {
           const span=n*spread*.53;
-          const waterY=y+axis.ly*span, waterX=x+axis.lx*span;
-          const point = rippleOrigin(waterX, waterY);
-          if (point) kickWater(...point, wave.direction);
+          splashAt(x+axis.lx*span,y+axis.ly*span,wave.direction);
         }
       }
       const side=wave.tick%2===0?1:-1;

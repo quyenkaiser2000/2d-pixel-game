@@ -7,7 +7,7 @@ import { createAutoRun } from './walking-route.js';
 import { createPvp } from '../net/pvp.js';
 import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
 
-export function createGame(ctx, world, atlases, input, hud, reducedEffects, player) {
+export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom) {
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
     undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active(), () => pvp.arena());
@@ -37,7 +37,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const swordActions = createSwordActionBuffer(combat, () => pvp.active() && !pvp.knockedOut());
-  const draw = world.createRenderer(character, renderer, effects);
+  const draw = world.createRenderer(character, renderer, effects, manualZoom);
   const activities = world.createActivities?.(character, hud, combat);
 
   let last, displayedZone;

@@ -75,6 +75,10 @@ const shades=Array.from({length:256},(_,i)=>{
   return colorStops[cell].map((v,k)=>Math.round(v+(colorStops[cell+1][k]-v)*(at-cell)));
 });
 
+export const lavaTemperatureColor=heat=>shades[clamp(Math.round(heat),0,255)];
+let crust;
+const lavaCrust=()=>crust ??= createCrustTexture();
+
 function createCrustTexture() {
   const cells=16, cellSize=textureSize/cells, mask=cells-1;
   const colors=new Uint8Array(textureSize*textureSize);
@@ -101,28 +105,49 @@ function createCrustTexture() {
     const cellEdge=Math.sqrt(second)-Math.sqrt(first);
     const seam=1-smooth(clamp(cellEdge/(.095+fine*.13),0,1));
     const opening=clamp((broad+fine*.47-.43)*2.35,.15,1);
+    const pores=noise(x/2+22,y/2+9,127);
+    const fold=noise(x/4+(broad-.5)*1.6,y/9+14,63);
+    const hairline=(1-smooth(clamp(Math.abs(fold-.52)/.085,0,1)))*fine**1.45;
+    const cooled=smooth(clamp((.64-broad)*2.25,0,1))*(1-seam);
     const i=y*textureSize+x;
-    colors[i]=clamp(21+tone*41+broad*28+fine*31+(hash(x,y)-.5)*11,0,255);
-    seams[i]=seam*(.53+.47*seam)*opening*235;
+    colors[i]=clamp(14+tone*49+broad*29+fine*25+pores*27+(hash(x,y)-.5)*13-cooled*16,0,255);
+    seams[i]=clamp((seam*(.53+.47*seam)*235+hairline*(1-seam)*133)*opening,0,255);
   }
   return {colors,seams};
 }
 
-function createSurface(channels,width,height) {
-  const scale=5, framesPerSecond=17;
+function sampleTexture(texture,x0,x1,y0,y1,u,v) {
+  const a=texture[y0+x0], b=texture[y1+x0];
+  const top=a+(texture[y0+x1]-a)*u, bottom=b+(texture[y1+x1]-b)*u;
+  return top+(bottom-top)*v;
+}
+
+export function createLavaCrustSampler() {
+  const {colors,seams}=lavaCrust();
+  return (x,y)=>{
+    const ix=Math.floor(x), iy=Math.floor(y);
+    const x0=ix&textureMask, x1=(ix+1)&textureMask;
+    const y0=(iy&textureMask)*textureSize, y1=((iy+1)&textureMask)*textureSize;
+    const u=x-ix, v=y-iy;
+    return sampleTexture(colors,x0,x1,y0,y1,u,v)*.54+sampleTexture(seams,x0,x1,y0,y1,u,v)*.64;
+  };
+}
+
+function createSurface(channels,{x:originX,y:originY,width,height},highDetail) {
+  const scale=highDetail?3:5, framesPerSecond=highDetail?24:17;
   const art=canvas(Math.ceil(width/scale),Math.ceil(height/scale)), ctx=art.getContext('2d');
   const img=ctx.createImageData(art.width,art.height), data=img.data;
-  const {colors,seams}=createCrustTexture();
+  const {colors,seams}=lavaCrust();
   const count=art.width*art.height;
   const u=new Float32Array(count), v=new Float32Array(count);
   const dx=new Float32Array(count), dy=new Float32Array(count);
   const base=new Float32Array(count), radiance=new Float32Array(count), swirl=new Float32Array(count);
   for (let row=0;row<art.height;row++) {
-    const y=row*scale;
+    const y=originY+(row+.5)*height/art.height;
     const nearby=channels.filter(channel=>y>=channel.top && y<=channel.bottom);
     for (let col=0;col<art.width;col++) {
       const i=row*art.width+col;
-      const x=col*scale;
+      const x=originX+(col+.5)*width/art.width;
       let best=0, hottest=0, vx=0, vy=0, total=0;
       for (const channel of nearby) {
         if (x<channel.left || x>channel.right) continue;
@@ -171,11 +196,21 @@ function createSurface(channels,width,height) {
         const phaseA=phase<0?phase+1:phase>=1?phase-1:phase;
         const phaseB=phaseA<.5?phaseA+.5:phaseA-.5;
         const fade=smooth(Math.abs(phaseA*2-1));
-        const ux=u[i], vy=v[i];
-        const p=((Math.floor(vy-dy[i]*phaseA*1.65)&textureMask)*textureSize)+(Math.floor(ux-dx[i]*phaseA*1.65)&textureMask);
-        const q=((Math.floor(vy-dy[i]*phaseB*1.65)&textureMask)*textureSize)+(Math.floor(ux-dx[i]*phaseB*1.65)&textureMask);
-        const grain=colors[p]+(colors[q]-colors[p])*fade;
-        const bright=seams[p]+(seams[q]-seams[p])*fade;
+        const ax=u[i]-dx[i]*phaseA*1.65, ay=v[i]-dy[i]*phaseA*1.65;
+        const bx=u[i]-dx[i]*phaseB*1.65, by=v[i]-dy[i]*phaseB*1.65;
+        const axFloor=Math.floor(ax), ayFloor=Math.floor(ay);
+        const bxFloor=Math.floor(bx), byFloor=Math.floor(by);
+        const ax0=axFloor&textureMask, ax1=(axFloor+1)&textureMask;
+        const bx0=bxFloor&textureMask, bx1=(bxFloor+1)&textureMask;
+        const ay0=(ayFloor&textureMask)*textureSize, ay1=((ayFloor+1)&textureMask)*textureSize;
+        const by0=(byFloor&textureMask)*textureSize, by1=((byFloor+1)&textureMask)*textureSize;
+        const sampleAU=ax-axFloor, sampleAV=ay-ayFloor, sampleBU=bx-bxFloor, sampleBV=by-byFloor;
+        const grainA=sampleTexture(colors,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
+        const grainB=sampleTexture(colors,bx0,bx1,by0,by1,sampleBU,sampleBV);
+        const brightA=sampleTexture(seams,ax0,ax1,ay0,ay1,sampleAU,sampleAV);
+        const brightB=sampleTexture(seams,bx0,bx1,by0,by1,sampleBU,sampleBV);
+        const grain=grainA+(grainB-grainA)*fade;
+        const bright=brightA+(brightB-brightA)*fade;
         const molten=base[i]+grain*.50+bright*radiance[i];
         const c=shades[clamp(Math.round(molten),0,255)];
         const n=i*4;
@@ -183,7 +218,10 @@ function createSurface(channels,width,height) {
       }
       ctx.putImageData(img,0,0);
     }
-    g.drawImage(art,0,0,width,height);
+    g.save();
+    g.imageSmoothingEnabled=true;
+    g.drawImage(art,originX,originY,width,height);
+    g.restore();
   };
 }
 
@@ -329,10 +367,10 @@ function createBubbles(sites,isLiquid) {
   };
 }
 
-export function createLava({width,height,channels,bubbleSites,isLiquid}) {
+export function createLava({width,height,channels,bubbleSites,isLiquid,surfaceBounds}) {
   const prepared=channels.map(prepareChannel);
   return {
-    surface:createSurface(prepared,width,height),
+    surface:createSurface(prepared,surfaceBounds??{x:0,y:0,width,height},Boolean(surfaceBounds)),
     streams:createStreams(prepared),
     bubbles:createBubbles(bubbleSites,isLiquid)
   };

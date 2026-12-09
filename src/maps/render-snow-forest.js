@@ -9,7 +9,8 @@ import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
 import {createMountZoom} from './mount-camera.js';
 
-export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects, renderPixel, project, storyMarks = () => [], camps) {
+export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects,
+  renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
   const {hero,feet}=character;
   const {fight,drawSpiritEffects}=combat;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
@@ -372,7 +373,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function drawScene(dt, time) {
     resizeViewport();
-    const zoom=Math.max(mountZoom(dt),screenWidth/mapWidth,screenHeight/mapHeight);
+    const zoom=Math.max(mountZoom(dt)*manualZoom(dt,reducedEffects.matches),screenWidth/mapWidth,screenHeight/mapHeight);
     const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
     camera.x+=(width-nextWidth)/2;
     camera.y+=(height-nextHeight)/2;

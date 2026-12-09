@@ -51,7 +51,7 @@ export function createMap(ctx) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
     const zoomTarget=()=>(.86-.06*dockView())*mountZoomTarget(hero);
     const frame=(width,height)=>{
@@ -62,7 +62,8 @@ export function createMap(ctx) {
       ];
     };
     const initial=canvasViewport(ctx);
-    let zoom=Math.max(zoomTarget(),initial.width/mapWidth,initial.height/mapHeight);
+    let zoom=Math.max(zoomTarget()*manualZoom(0,effects.reducedEffects.matches),
+      initial.width/mapWidth,initial.height/mapHeight);
     let [cx,cy]=frame(initial.width/zoom,initial.height/zoom);
 
     function drawHero() {
@@ -73,9 +74,10 @@ export function createMap(ctx) {
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
-      const ease=-Math.expm1(-6*dt);
+      const reduced=effects.reducedEffects.matches;
+      const ease=reduced ? 1 : -Math.expm1(-6*dt);
       const minimumZoom=Math.max(view.width/mapWidth,view.height/mapHeight);
-      zoom=Math.max(minimumZoom,zoom+(zoomTarget()-zoom)*ease);
+      zoom=Math.max(minimumZoom,zoom+(zoomTarget()*manualZoom(dt,reduced)-zoom)*ease);
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
       const [targetX,targetY]=frame(width,height);
       cx+=(targetX-cx)*ease;

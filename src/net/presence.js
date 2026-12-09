@@ -7,11 +7,13 @@ import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
+import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 
 /* Gửi trạng thái nhân vật lên WebSocket khoảng 15 lần/giây và vẽ người chơi trên cùng map. */
 const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
+let mapPreview=false;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
@@ -35,6 +37,7 @@ let lastKiller = '';                   // ai đánh mình gần nhất (người
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
 let wolfState, wolfReward, worldBossState, worldBossInfo;
+let iceBats=[];
 const arenaPrediction = createArenaPrediction();
 const cavePrediction = createArenaPrediction();
 let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
@@ -55,7 +58,10 @@ function connect() {
   const url = new URL(location.origin.replace(/^http/, 'ws') + '/ws');
   if (playIdentity) url.search=new URLSearchParams(playIdentity);
   socket = new WebSocket(url);
-  socket.addEventListener('open', () => { retry = 0; if (mapId) socket.send(JSON.stringify({t:'map', m:mapId})); });
+  socket.addEventListener('open', () => {
+    retry=0;
+    if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
+  });
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
@@ -153,22 +159,30 @@ function connect() {
       return;
     }
     if (data.t !== 'w') return;
-    if (data.wolf) wolfState = {...data.wolf, receivedAt:performance.now()};
+    const now = performance.now();
+    if (data.wolf) wolfState = {...data.wolf, receivedAt:now};
     const worldBoss=data.iceBoss ?? data.kunBoss;
-    worldBossState=worldBoss && {...worldBoss,receivedAt:performance.now()};
+    worldBossState=worldBoss && {...worldBoss,receivedAt:now};
+    iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;
     if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
     if (data.me?.worldBossHurtAt && data.me.worldBossHurtAt !== me?.worldBossHurtAt) {
       lastKiller=sharedPveMaps.get(data.m)?.boss.name;
     }
+    const batHit=data.me?.iceBatHit;
+    const newBatHit=batHit && batHit.at !== me?.iceBatHit?.at && batHit.ageMs<450;
+    if (newBatHit) lastKiller=iceBatName;
     const wasKo = Boolean(me?.ko);
     const wasMeditating = Boolean(me?.meditating);
     me = data.me ?? null;
     meMap = data.m;
+    if (me?.iceBatHit) me.iceBatHit={...me.iceBatHit,receivedAt:now};
+    if (me?.iceBatBleed) me.iceBatBleed={...me.iceBatBleed,receivedAt:now};
+    if (newBatHit) for (const listener of statusListeners) listener({iceBatHit:me.iceBatHit});
     if (wasMeditating && !me?.meditating) for (const listener of meditationListeners) listener(false);
     flushMeditation();
     if (!wasKo && me?.ko) for (const listener of koListeners) listener(lastKiller);
-    const now = performance.now(), seen = new Set();
+    const seen = new Set();
     if (mapId === arenaMap && Number.isFinite(data.at)) {
       if (!Number.isFinite(arenaRtt)) arenaOffset = Math.max(Number.isFinite(arenaOffset) ? arenaOffset : -Infinity, data.at-now);
       if (now - lastClock > (Number.isFinite(arenaRtt) ? 3000 : 750)) {
@@ -196,6 +210,7 @@ function connect() {
     me = null;
     meMap = undefined;
     worldBossState=undefined;
+    iceBats=[];
     // Mất kết nối giữa lúc thiền: giữ tư thế thiền, nối lại được thì xin thiền tiếp; quá lâu mới dừng.
     if (wasMeditating) {
       clearTimeout(resumeMeditation?.timer);
@@ -245,6 +260,7 @@ function flushMeditation() {
 export const presence = {
   configurePlay(identity,onState,onBlocked) {
     wolfState = wolfReward = worldBossState = undefined;
+    iceBats=[];
     closed=false;
     playIdentity=identity;
     playState=onState;
@@ -255,16 +271,18 @@ export const presence = {
     clearTimeout(reconnectTimer);
     socket?.close();
   },
-  setMap(id) {
+  setMap(id,{preview=false}={}) {
     if (mapId !== id) {
       resetArena();
       meMap = undefined;
       wolfState = worldBossState = undefined;
+      iceBats=[];
     }
     mapId = id;
+    mapPreview=preview;
     remotes.clear();
     if (!socket) connect();
-    else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map', m:id}));
+    else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
   },
   publish(hero, combat, now, force = false, walkIntent) {
     if (!socket || socket.readyState !== WebSocket.OPEN || (!force && now - lastSent < sendInterval)) return;
@@ -401,6 +419,7 @@ export const presence = {
   onDungeonDenied(listener) { dungeonDeniedListeners.add(listener); return () => dungeonDeniedListeners.delete(listener); },
   wolf:() => wolfState,
   worldBoss:() => worldBossState,
+  iceBats:() => iceBats,
   worldBossInfo:() => worldBossInfo,
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),

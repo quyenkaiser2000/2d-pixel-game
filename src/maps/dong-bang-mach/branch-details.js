@@ -1,4 +1,4 @@
-import {detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
+import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawWaterfall} from '../tong-mon/van-kiem-art.js';
 import {beds, cell, floorAt, gardenBridges, gardenStream, gardenStreamAt, mineRail, rooms, toWorldPoint} from './layout.js';
 
@@ -53,6 +53,10 @@ const streamSource={x:sourceX,y:sourceY,w:25,length:36};
 function onBridge(x,y) {
   return gardenBridges.some(bridge=>Math.abs(x-bridge.x)<bridge.w/2 &&
     y>bridge.y-bridge.h/2-3 && y<bridge.y+bridge.h/2+9);
+}
+
+function streamVisible(x,y) {
+  return floorAt(x,y)===5 && !onBridge(x,y);
 }
 
 function drawStoneBridge(g,{x,y,w,h},random) {
@@ -145,16 +149,24 @@ export function drawGardenFloor(g,random) {
   stroke(g,streamCourse,'#344f3f',61);
   stroke(g,streamCourse,'#4b6651',52);
   stroke(g,streamCourse,'#325d51',47);
-  stroke(g,streamCourse,'#235d65',42);
-  stroke(g,streamCourse,'#2c7784',30);
-  stroke(g,streamCourse,'#348a91',16);
+  stroke(g,streamCourse,'#184753',42);
+  stroke(g,streamCourse,'#24616f',33);
+  stroke(g,streamCourse,'#2b7785',20);
+  stroke(g,streamCourse,'#378391',7);
+  for (const [side,color] of [[-19,'#83b0a778'],[20,'#163d49a8']]) {
+    const bank=[];
+    for(let d=0;d<river.length;d+=6) bank.push(river.at(d,side));
+    stroke(g,bank,color,2);
+  }
   for(let d=3;d<river.length;d+=3) {
     const side=(random()<.5?-1:1)*(21+random()*9);
     const [px,py]=river.at(d,side);
     ellipse(g,random()<.35?'#869778':'#344e49',px,py,2+random()*4,1+random()*1.4);
     if(d%12===0) {
-      const [sx,sy]=river.at(d,(random()-.5)*17);
-      pixel(g,sx,sy,4+random()*6,1,'#82c6bd77');
+      const [sx,sy]=river.at(d,(random()-.5)*32);
+      const width=1+random()*3;
+      ellipse(g,'#153f4c66',sx+1,sy+2,width+1,1.8);
+      ellipse(g,'#6ba5a158',sx,sy,width,1.3);
     }
   }
   g.restore();
@@ -174,16 +186,109 @@ function nearTrail(x,y,[ax,ay],bx,by) {
   return Math.hypot(x-ax-t*dx,y-ay-t*dy)<8;
 }
 
-export function drawGardenWater(g,time) {
-  for(let i=0;i<101;i++) {
-    const d=(i*19+time*(28+i%4*6))%river.length;
-    const side=(i*17)%31-15;
-    const [x,y]=river.at(d,side);
-    const [ex,ey]=river.at(d+3+i%6,side);
-    if(onBridge(x,y)||onBridge(ex,ey)||floorAt(x,y)!==5||floorAt(ex,ey)!==5) continue;
-    detailLine(g,x,y,ex,ey,i%6===0?'#bdebe0a8':'#65bdc277');
-  }
+const streamRandom=randomFrom(491776);
+const streamThreads=Array.from({length:43},(_,i)=>{
+  const side=streamRandom()*33-16.5;
+  return {d:i*river.length/43,side,speed:48-Math.abs(side)*1.17,
+    length:8+streamRandom()*17,phase:streamRandom()*Math.PI*2};
+});
+
+function drawFallingWater(g,time) {
   drawWaterfall(g,streamSource,time);
+  const {x,y,length}=streamSource;
+  const surfaceY=y+length-1;
+  for(let i=0;i<8;i++) {
+    // Droplets leave the falling sheet on short ballistic arcs and disappear on impact.
+    const age=(time*(.81+i*.025)+i*.231)%1;
+    const side=i%2===0?-1:1;
+    const px=x+side*(4+age*(7+i*.4));
+    const py=surfaceY-2-i%4+age*(4+i%4)-24*age*(1-age);
+    g.globalAlpha=.68*Math.sin(Math.PI*age);
+    pixel(g,px,py,1+i%2,1+(age>.72?1:0),'#d9fbf7');
+  }
+  for(let i=0;i<3;i++) {
+    const age=(time*.75+i/3)%1;
+    g.globalAlpha=.57*Math.sin(Math.PI*age);
+    g.beginPath();
+    g.ellipse(x-1+age*3,surfaceY+3+age*8,6+age*11,1.6+age*4,0,.12,Math.PI-.1);
+    g.strokeStyle='#9ce4e4';
+    g.lineWidth=1.2;
+    g.stroke();
+  }
+}
+
+export function drawGardenWater(g,time) {
+  g.save();
+  for(const {d,side,speed,length,phase} of streamThreads) {
+    const head=(d+time*speed)%river.length;
+    const width=side*.04+Math.sin(head/26+phase)*1.25;
+    const first=river.at(head-length,side+width);
+    const middle=river.at(head-length*.42,side+width);
+    const last=river.at(head,side+width);
+    if(![first,middle,last].every(([x,y])=>streamVisible(x,y))) continue;
+    g.globalAlpha=.35+.18*Math.sin(head*.071+phase);
+    stroke(g,[first,middle,last],'#74c5c6',1.6);
+    g.globalAlpha=.24+.17*Math.sin(head*.093+phase);
+    stroke(g,[middle,last],'#d0f2e5',1);
+  }
+  g.globalAlpha=1;
+  drawFallingWater(g,time);
+  g.restore();
+}
+
+const lakeReflections=[
+  {dx:-504,dy:-63,w:260,h:88,angle:-.24,phase:.08},
+  {dx:482,dy:51,w:286,h:107,angle:-.22,phase:.42},
+  {dx:-201,dy:201,w:289,h:73,angle:-.25,phase:.7},
+  {dx:215,dy:-209,w:244,h:81,angle:-.22,phase:.84}
+];
+const lightFrameCount=12;
+let iceLightFrames;
+
+function paintIceLightFrames() {
+  return Array.from({length:lightFrameCount},(_,index)=>{
+    const w=120,h=46, art=canvas(w,h), g=art.getContext('2d');
+    const light=g.createImageData(w,h);
+    const phase=index/lightFrameCount*Math.PI*2;
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+      const u=(x+.5)/w*2-1,v=(y+.5)/h*2-1;
+      const falloff=Math.max(0,1-u*u-v*v);
+      const bend=u*15 + Math.sin(v*3+phase)*.74;
+      const band=.5+.5*Math.sin(bend+v*2.2+Math.sin(u*8-v*3)*.57);
+      const focus=.30+.70*(.5+.5*Math.cos(v*7+phase+u*6))**2;
+      const i=(y*w+x)*4;
+      light.data[i]=161;
+      light.data[i+1]=234;
+      light.data[i+2]=255;
+      light.data[i+3]=falloff**2*focus*(18+band**4*49);
+    }
+    g.putImageData(light,0,0);
+    return art;
+  });
+}
+
+export function drawLakeIce(g,time,bounds) {
+  const lake=rooms.lake;
+  if(bounds && (bounds.left>lake.x+lake.rx || bounds.right<lake.x-lake.rx ||
+      bounds.top>lake.y+lake.ry || bounds.bottom<lake.y-lake.ry)) return;
+  iceLightFrames ??= paintIceLightFrames();
+  g.save();
+  g.imageSmoothingEnabled=true;
+  // Reflected light drifts through fixed pockets in the ice, leaving the arena center clear.
+  for(const {dx,dy,w,h,angle,phase} of lakeReflections) {
+    const frame=((time*.11+phase)%1)*lightFrameCount;
+    const before=Math.floor(frame);
+    const blend=frame-before;
+    g.save();
+    g.translate(lake.x+dx,lake.y+dy);
+    g.rotate(angle);
+    g.globalAlpha=.66*(1-blend);
+    g.drawImage(iceLightFrames[before],-w/2,-h/2,w,h);
+    g.globalAlpha=.66*blend;
+    g.drawImage(iceLightFrames[(before+1)%lightFrameCount],-w/2,-h/2,w,h);
+    g.restore();
+  }
+  g.restore();
 }
 
 export function drawMineRails(g,random) {

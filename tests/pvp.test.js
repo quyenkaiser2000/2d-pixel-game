@@ -682,6 +682,45 @@ const testDungeonRooms=positionFor=>({
     expiresAt:Date.now()+60_000,position:positionFor(account)})
 });
 
+test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gây chảy máu và không mở cổng Hồ Lõi', async t=>{
+  const map='dong-bang-mach';
+  const origin={x:2454,y:1777};
+  const positionFor=name=>name==='observer'?{x:2290,y:1834}:origin;
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,play:{},location:{map,...positionFor(name)},
+      stats:{attack:64,defense:12,maxHp:600,maxQi:120,maxStamina:120}};
+  },testDungeonRooms(positionFor));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const [fighter,observer,other]=await Promise.all(['fighter','observer','other'].map(name=>open(server.address().port,name)));
+  for(const peer of [fighter,observer,other]) peer.send({t:'map',m:map});
+  await Promise.all([fighter,observer,other].map(peer=>peer.next(m=>m.iceBats?.length===3)));
+  const pose=(q,f=0)=>({t:'s',m:map,q,f,d:1,move:[0,0]});
+  fighter.send(pose(1));
+  observer.send(pose(1));
+  other.send(pose(1));
+  await fighter.next(m=>m.iceBats?.[0].phase==='windup').catch(()=>assert.fail('Thiếu nhịp báo đòn dơi'));
+  fighter.send(pose(2,[0,1,.02]));
+  await new Promise(resolve=>setTimeout(resolve,95));
+  fighter.send(pose(3,[0,1,.159]));
+  fighter.send({t:'melee',m:map});
+  const hurtBat=m=>m.iceBats && m.iceBats[0].hp<m.iceBats[0].maxHp;
+  const [local,shared]=await Promise.all([fighter,observer].map(peer=>peer.next(hurtBat)))
+    .catch(()=>assert.fail('Thiếu sát thương đòn chém trong gói bãi dơi'));
+  assert.equal(local.iceBats[0].hp,shared.iceBats[0].hp);
+  assert.equal(local.iceBoss.phase,'idle');
+  const isolated=await other.next(m=>m.iceBats && m.at>=local.at);
+  assert.equal(isolated.iceBats[0].hp,isolated.iceBats[0].maxHp);
+  const strike=await fighter.next(m=>m.me?.iceBatHit?.damage && m.me.iceBatBleed,4500)
+    .catch(()=>assert.fail('Thiếu hiệu ứng trúng đòn dơi'));
+  assert.equal(strike.me.iceBatHit.x,origin.x);
+  assert.ok(Math.hypot(strike.me.iceBatHit.dx,strike.me.iceBatHit.dy)>.99 && strike.me.h<600);
+  const bleed=await fighter.next(m=>m.me?.iceBatBleed && m.me.h<strike.me.h && m.at>=strike.at+700);
+  assert.ok(bleed.me.iceBatBleed.remainingMs<strike.me.iceBatBleed.remainingMs);
+});
+
 test('Hồ Lõi: boss chia sẻ HP trong cùng phòng, cách ly đội khác và bỏ sát thương client khai', async t => {
   const map='dong-bang-mach';
   const {home,maxHp}= (await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;

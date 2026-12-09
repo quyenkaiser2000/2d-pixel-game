@@ -147,7 +147,8 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,activeMap,online,lo
   dialog.addEventListener('close',()=>clearInterval(polling));
 
   find('.hud-dialog-close').addEventListener('click',()=>dialog.close());
-  return {open() {
+  return {open(id) {
+    selected=dungeons.get(id) ?? selected;
     visits.clear();
     party=undefined;
     say(entryNotice());

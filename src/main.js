@@ -30,6 +30,7 @@ import { isCharacterSkin } from './characters/appearance.js';
 import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { dungeons } from './maps/dungeons.js';
+import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
@@ -676,6 +677,7 @@ const settingsDialog = document.querySelector('#settings-dialog');
 const isDialogOpen = () => mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
+let localDungeonEntry=false;
 createDeathScreen(document.querySelector('#world'), document.querySelector('#death-screen'));
 const forgeNews = document.querySelector('#forge-news');
 const forgeNewsQueue = [];
@@ -1744,13 +1746,16 @@ async function showMap(id, route) {
       showPracticePath(nextPath);
       if (liveHero) showSkillHotbar(liveHero);
     }
-    if (dungeons.has(activeMap) && activeMap!==id) dungeonAdmission=undefined;
+    if (dungeons.has(activeMap) && activeMap!==id) {
+      dungeonAdmission=undefined;
+      localDungeonEntry=false;
+    }
     if (activeMap===seaMapId && activeMap!==id) worldBossEntry=false;
     activeMap = id;
     if (id === retreatMapId && recordInitiationLesson(player,'lesson-retreat-entrance')) persistProgress();
     refreshQuestTracker();
     initialPosition = undefined;
-    presence.setMap(id);
+    presence.setMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
     resetFrameSampling();
     view.classList.toggle('pixelated-map', Boolean(map.highRes));
     mapName.textContent = map.name;
@@ -1762,7 +1767,7 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
-    hud.journey.hidden = !nextGame.interact;
+    hud.journey.hidden = !nextGame.interact || dungeons.has(id);
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
     for (const button of switcher.children) {
@@ -1951,6 +1956,15 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   }
 });
 saveProgressNow = accounts.saveNow;
+async function leaveIceDungeon() {
+  if (pendingMap || !dungeons.has(activeMap)) return;
+  const destination=dungeonReturnMap ?? defaultMap;
+  if (await showMap(destination)) {
+    dungeonReturnMap=undefined;
+    rememberMapInUrl(destination);
+  }
+}
+hud.leaveIceDungeon=leaveIceDungeon;
 const dungeonPanel=bindDungeons(dungeonDialog,{
   openDialog,inviteDialog:partyInviteDialog,activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
@@ -1964,13 +1978,7 @@ const dungeonPanel=bindDungeons(dungeonDialog,{
     }
     return result;
   },
-  async leave() {
-    const destination=dungeonReturnMap ?? defaultMap;
-    if (await showMap(destination)) {
-      dungeonReturnMap=undefined;
-      rememberMapInUrl(destination);
-    }
-  }
+  leave:leaveIceDungeon
 });
 // Nút "Rời bí cảnh" luôn hiện trên HUD và trong bản đồ khi đang ở trong bí cảnh.
 function syncDungeonLeave() {
@@ -1986,6 +1994,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
     button.disabled=true;
     try {
       if (mapDialog.open) mapDialog.close();
+      if (dungeons.has(activeMap)) return await leaveIceDungeon();
       const destination=dungeonReturnMap ?? defaultMap;
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
@@ -2025,9 +2034,31 @@ setInterval(()=>{
 document.querySelector('#dungeons-button').addEventListener('click',()=>{
   if (liveHero && !pendingMap && !isDialogOpen()) dungeonPanel.open();
 });
+const iceVeinShortcut=document.querySelector('#settings-ice-vein');
+const localDungeonPreview=Boolean(document.querySelector('meta[name="luyen-kiem-dungeon-preview"]'));
+if (localDungeonPreview) iceVeinShortcut.firstChild.textContent='Vào thẳng Động Băng Mạch ';
+iceVeinShortcut.addEventListener('click',async()=>{
+  if (!liveHero || pendingMap || dungeonDialog.open) return;
+  settingsDialog.close();
+  if (!localDungeonPreview || !onlineAccount) {
+    dungeonPanel.open(iceVeinMapId);
+    return;
+  }
+  if (activeMap===iceVeinMapId) return;
+  localDungeonEntry=true;
+  dungeonAdmission=iceVeinMapId;
+  dungeonReturnMap=activeMap;
+  if (await showMap(iceVeinMapId)) rememberMapInUrl(iceVeinMapId);
+  else {
+    localDungeonEntry=false;
+    dungeonAdmission=undefined;
+    dungeonReturnMap=undefined;
+  }
+});
 presence.onDungeonDenied(async id=>{
   if (activeMap!==id) return;
   dungeonAdmission=undefined;
+  localDungeonEntry=false;
   worldBossEntry=false;
   if (await showMap(defaultMap)) {
     rememberMapInUrl(defaultMap,true);

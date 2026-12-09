@@ -18,6 +18,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     walkIntent:()=>character.walkIntent});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
+    acquireBasicAttackTarget:pvp.acquireBasicAttackTarget,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     announcePveCast:(...args)=>pvp.announcePveCast(...args),
     announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash, announceJump:pvp.announceJump,

@@ -345,6 +345,8 @@
 .settings-option input { margin-top: 3px; accent-color: #c8a46a }
 .settings-option b { display: block; color: #ffe6ab }
 .settings-option small { display: block; margin-top: 2px; color: #bfd5cb; font-size: 13px; line-height: 1.4 }
+.settings-shortcut { width: 100%; margin: 8px 0 0; justify-content: space-between; color: #ffe6ab; font: inherit; font-weight: 700 }
+.settings-shortcut:is(:hover,:focus-visible) { border-color: #c8a46a; background: #1d3a3c }
 body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
 
 #mobile-feature-toggle, #mobile-fullscreen-button, .mobile-achievements-label { display: none }

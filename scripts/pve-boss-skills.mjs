@@ -8,15 +8,13 @@ const talismanById = new Map([...talismanSkills,returnTalisman].map(skill=>[skil
 
 // Kỹ năng Thể Tu và Phù Tu đánh boss thế giới. Máy chủ chạy lại đúng bộ chiêu của máy khách;
 // boss là mục tiêu miễn khống chế nên chỉ nhận sát thương (đẩy, choáng, chậm, hất tung bị bỏ qua).
-export function createBossSkills(player, {world, bossTarget}) {
+export function createBossSkills(player, {world, pveTargets}) {
   const hero = {x:player.state.x, y:player.state.y, direction:player.state.d ?? 2, qi:player.stats.maxQi,
     hp:player.health.hp, player:{name:player.name, get stats() { return player.stats; }, get spiritRoots() { return player.spiritRoots; }}};
   const cooldowns = new Map();
-  let qiDelay = 0, locked = false;
+  let qiDelay = 0, locked;
 
-  function target() {
-    const boss = bossTarget();
-    if (!boss) return;
+  function target(boss) {
     function strike(multiplier, _axis, _control, direct = false, opening = true) {
       if (!(multiplier > 0)) return;
       if (direct) boss.hitDirect(multiplier, opening);
@@ -26,9 +24,10 @@ export function createBossSkills(player, {world, bossTarget}) {
       hitDirect:(multiplier, opening, axis, control) => strike(multiplier, axis, control, true, opening),
       hitBoss:boss.hitWolf, bind() {}};
   }
-  const targets = () => { const found = target(); return found ? [found] : []; };
+  const targets = () => Array.from(pveTargets(),target);
   const body = createBodyCombat(hero, world, targets);
-  const talisman = createTalismanCombat(hero, world, targets, () => locked ? target() : undefined, {reducedEffects:{matches:true}});
+  const talisman = createTalismanCombat(hero, world, targets, () => locked && targets().find(found=>found.key===locked),
+    {reducedEffects:{matches:true}});
 
   function cast({skill:id, x, y, lock}, now) {
     const bodySkill = bodyById.get(id);
@@ -39,7 +38,8 @@ export function createBossSkills(player, {world, bossTarget}) {
     const point = Number.isFinite(x) && Number.isFinite(y) ? {x,y} : undefined;
     if (skill.aim && skill.aim !== 'instant' && !point) return false;
     Object.assign(hero, {x:state.x, y:state.y, direction:state.d ?? 2});
-    locked = lock === true;
+    const available=[...pveTargets()];
+    locked = lock===true ? available[0]?.key : available.find(found=>found.key===lock)?.key;
     if (!(bodySkill ? body.cast(skill, point) : talisman.cast(skill, point))) return false;
     hero.qi -= skill.qiCost;
     qiDelay = 3;

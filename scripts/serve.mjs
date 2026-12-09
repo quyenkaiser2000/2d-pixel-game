@@ -9,6 +9,8 @@ import { createAccountApi } from './accounts.mjs';
 import { attachPresence } from './presence.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const host = process.env.HOST ?? '127.0.0.1';
+const localDungeonPreview = host === '127.0.0.1' && process.env.GAME_LOCAL_DUNGEON_PREVIEW === '1';
 const dataDirectory = resolve(homedir(), '.luyen-kiem');
 const legacyFile = resolve(process.env.GAME_DATA_FILE ?? resolve(dataDirectory, 'accounts.json'));
 const defaultDatabase = process.env.GAME_DATA_FILE
@@ -47,7 +49,9 @@ const server = createServer(async (req, res) => {
     if (homePage && req.method === 'GET') {
       const html = await readFile(filename, 'utf8');
       res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache'});
-      return res.end(html.replace('<!-- ACCOUNT_SERVER -->', '<meta name="luyen-kiem-online" content="true">'));
+      const online = '<meta name="luyen-kiem-online" content="true">';
+      const preview = localDungeonPreview ? '<meta name="luyen-kiem-dungeon-preview" content="true">' : '';
+      return res.end(html.replace('<!-- ACCOUNT_SERVER -->', online + preview));
     }
     res.writeHead(200, {'Content-Type': type, 'Content-Length': file.size, 'Cache-Control': 'no-cache'});
     if (req.method === 'HEAD') return res.end();
@@ -71,7 +75,7 @@ const presence = attachPresence(server, accounts.identify, {
   saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
   play:accounts.play
-});
+}, {localDungeonPreview});
 server.on('close', () => { void presence.close().finally(accounts.close); });
 for (const signal of ['SIGINT','SIGTERM']) {
   process.once(signal, () => {
@@ -88,7 +92,6 @@ accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;
 accounts.onUpperGradeCrafted = presence.announceForge;
 
-const host = process.env.HOST ?? '127.0.0.1';
 server.listen(Number(process.env.PORT ?? 8000), host, () => {
   console.log(`http://${host}:${server.address().port}`);
 });

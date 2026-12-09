@@ -47,6 +47,7 @@ const swordActionBuffers = new Map([
 export function createCombat({hero, move, stopSliding, cancelRun}, world, input, effects, hud, {
   canAct:canActBase=()=>true,
   targetDirection=()=>0,
+  acquireBasicAttackTarget=()=>{},
   hitEnemy=()=>false,
   onlineHealth=()=>false,
   meditateOnline=()=>undefined,
@@ -463,6 +464,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function beginAttack(index,direction) {
+    acquireBasicAttackTarget();
     markCombat();
     stopSliding();
     spiritNotice=0;

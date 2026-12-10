@@ -1,3 +1,4 @@
+import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {drawConvergence,loadConvergenceArt,syncFiveElements} from '../effects/five-elements-fx.js';
 import {convergence} from '../skills/five-elements.js';
 import {goldenWolfSkill} from '../skills/golden-wolf.js';
@@ -7,7 +8,7 @@ import { createRemoteRenderer, presence } from './presence.js';
 import { techniques } from '../skills/sword-combo.js';
 import { directionFromVector, directions } from '../characters/directions.js';
 import { formatNumber } from '../ui/hud.js';
-import { safeMaps, knockdownRecoveryMs, nearestInArea } from './pvp-rules.js';
+import { safeMaps, knockdownRecoveryMs, nearestInArea, pvpMeleeContactRadius } from './pvp-rules.js';
 import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
@@ -407,6 +408,35 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));
   }
 
+  function canAutoCombat() {
+    return Boolean(worldEncounter() || presence.me() && !safe());
+  }
+
+  function autoCandidates() {
+    const targets=nearbyBats(batLockRange);
+    const boss=nearbyWorldBoss();
+    if (boss) targets.push({...boss,id:bossRules().id,radius:bossRules().hitRadius});
+    if (presence.me() && !safe()) {
+      for (const {id,hero:target} of others?.near(hero.x,hero.y,lockRange) ?? []) {
+        if (canSee(target.x,target.y)) {
+          const {x,y,hp,ko,protected:spawnProtected}=target;
+          targets.push({id,x,y,hp,ko,radius:pvpMeleeContactRadius,protected:spawnProtected,playerTarget:true});
+        }
+      }
+    }
+    return targets;
+  }
+
+  function lockAutoTarget(target) {
+    lockedId=target.id;
+  }
+
+  function autoTarget(preferred,excluded) {
+    const target=chooseAutoTarget(hero,autoCandidates(),preferred,excluded);
+    if (target) lockAutoTarget(target);
+    return target;
+  }
+
   function acquireBasicAttackTarget() {
     if (presence.map()!==iceVeinMapId || presence.me()?.ko) return;
     if (lockedHero() && (!safe() || isPveLock(lockedId))) return;
@@ -505,6 +535,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   return {hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
+    canAutoCombat, autoTarget, autoCandidates, lockAutoTarget,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword, announceMoonSword:presence.sendMoonSword,
     announceSwordLunge(direction, axis) {
       presence.publish(hero,combat,performance.now(),true);

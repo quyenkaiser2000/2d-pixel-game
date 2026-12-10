@@ -7,7 +7,7 @@ import {randomBytes} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
-import {comboKnockdownMs, dashDodgeSeconds, dashLanding, areaSamples, inStrikeArea, nearestInArea, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
+import {comboKnockdownMs, dashDodgeSeconds, dashLanding, areaSamples, inStrikeArea, nearestInArea, pvpMeleeContactRadius, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
@@ -770,8 +770,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const movement = arena ? arenaTargetAt(target.trail, at, canWalk) : meleeTargetAt(target.trail,at);
       if (!movement) continue;
       const {point, position, origin = position, dodging} = movement;
-      if (!inStrikeArea(state, axis, technique, point.x, point.y, 4)) {
-        if (dodging && inStrikeArea(state, axis, technique, origin.x, origin.y, 4)) {
+      if (!inStrikeArea(state, axis, technique, point.x, point.y, pvpMeleeContactRadius)) {
+        if (dodging && inStrikeArea(state, axis, technique, origin.x, origin.y, pvpMeleeContactRadius)) {
           send(peer, {t:'melee-result', m:map, result:'dodge', i:index, at});
         }
         continue;
@@ -1605,7 +1605,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (domainAge >= swordDomainTiming.busy) player.domainPose = null;
       byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
-        ko:player.health.deadUntil > now ? 1 : 0, ...state, achievement:player.achievement ?? undefined,
+        ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
         f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],fightAge] : 0,
         da:da && dashAge < dashDodgeSeconds ? [da[0],dashAge] : 0,

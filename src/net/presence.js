@@ -482,6 +482,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.name = state.n;
       hero.achievement = state.achievement;
       hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;
+      hero.protected = Boolean(latest.safe);
       actor.castingPose = !hero.ko && !state.sn && (state.sd ?
         swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : remoteCasterPose?.(id));
       if (actor.castingPose) hero.stride = 0;

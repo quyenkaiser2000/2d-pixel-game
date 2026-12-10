@@ -1102,3 +1102,23 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   border-radius: 4px;
   white-space: nowrap;
 }
+
+.auto-combat-controls {
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+}
+.auto-combat-controls button {
+  padding: 4px 7px;
+  border: 1px solid #aa875b;
+  background: #112830ee;
+  color: #f3ddae;
+  font-size: clamp(.67rem,1cqw,.85rem);
+  white-space: nowrap;
+}
+.auto-combat-controls [aria-pressed="true"] {
+  border-color: #a5e7c8;
+  background: #24564a;
+  color: #e2fff3;
+}
+.auto-combat-controls button:disabled { opacity: .52 }

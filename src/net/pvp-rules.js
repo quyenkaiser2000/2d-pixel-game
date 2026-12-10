@@ -24,6 +24,8 @@ export function dashLanding(x, y, axis, age, canWalk) {
   return canWalk ? traceWalk(canWalk, x, y, dx, dy) : {x:x + dx, y:y + dy};
 }
 
+export const pvpMeleeContactRadius = 4;
+
 // Điểm (x, y) có nằm trong vùng chém của chiêu không (cùng công thức với cọc tập); slack bù độ trễ mạng.
 export function inStrikeArea(from, axis, technique, x, y, slack = 0) {
   const dx = x - from.x, dy = y - from.y;

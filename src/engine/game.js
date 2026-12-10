@@ -93,6 +93,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
+    autoTarget:pvp.autoTarget, canAutoCombat:pvp.canAutoCombat, clearAutoTarget:pvp.unlockPlayer,
     meditationReady:combat.meditationReady,
     combatRecovery:combat.combatRecovery,
     toggleMount:combat.toggleMount,

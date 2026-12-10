@@ -1,3 +1,4 @@
+import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {presence} from '../net/presence.js';
 import { clamp, ellipse, polygon, renderScale } from '../engine/pixels.js';
 import { directionFromVector, directionReach } from '../characters/directions.js';
@@ -103,6 +104,32 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     combat.markCombat(true);
     effects.burst(mob.x,mob.y,8,hero.direction,reducedEffects.matches?2:5,false);
     return true;
+  }
+
+  function clearAutoTarget() {
+    lockedCamp=undefined;
+    enemy.encounter.targeted=false;
+    pvp.unlockPlayer();
+  }
+
+  function autoTarget(preferred,excluded) {
+    const candidates=camps.mobs.filter(mob=>camps.active(mob) && Math.hypot(mob.x-hero.x,mob.y-hero.y)<=campLockRange+48);
+    const {wolf}=enemy;
+    if (enemy.canTarget() && (!serverWolf || displayedWolf)) {
+      candidates.push({...wolf,id:'wolf',radius:enemy.wolfHitRadius});
+    }
+    const target=chooseAutoTarget(hero,candidates.concat(pvp.autoCandidates()),preferred,excluded);
+    if (!target) return;
+    if (target.playerTarget) {
+      lockedCamp=undefined;
+      enemy.encounter.targeted=false;
+      pvp.lockAutoTarget(target);
+    } else {
+      if (pvp.lockingPlayer()) pvp.unlockPlayer();
+      lockedCamp=target.id==='wolf'?undefined:target;
+      enemy.encounter.targeted=target.id==='wolf';
+    }
+    return target;
   }
 
   function campTarget(mob) {
@@ -257,6 +284,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
+    autoTarget, clearAutoTarget, canAutoCombat:()=>true,
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
     meditationReady:combat.meditationReady,
     toggleMount:combat.toggleMount,

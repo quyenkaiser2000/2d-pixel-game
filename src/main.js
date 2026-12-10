@@ -1,3 +1,4 @@
+import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {isMounted} from './characters/mounts.js';
@@ -8,8 +9,9 @@ import { createTrainingPointer, visibleTrainingControl } from './ui/training-poi
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
-import { directions } from './characters/directions.js';
-import { respawnPoint } from './net/pvp-rules.js';
+import { directionFromVector, directions } from './characters/directions.js';
+import { nearestInArea, respawnPoint, safeMaps } from './net/pvp-rules.js';
+import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
 import { loadAtlases } from './engine/assets.js';
@@ -1062,50 +1064,110 @@ async function toggleMount(fromPanel = false) {
   return true;
 }
 
+const autoButton=document.querySelector('#auto-combat-button');
+const autoCombat=createAutoCombat(active=>autoButton.setAttribute('aria-pressed',String(active)));
+
+autoButton.addEventListener('click',()=>{
+  if (pendingMap || isDialogOpen() || playBlocked || !liveHero || liveHero.hp<=0) return;
+  if (autoCombat.toggle(game)) {
+    clearSkillAim();
+    game.swordActions?.clear();
+    game.stopMeditation();
+    game.cancelRun?.();
+    showStatus('Đã bật Auto');
+  }
+  autoButton.blur();
+});
+
+const swordAutoRanges={
+  'sword-lunge':112,'guardian-sword':100,'heaven-sword':155,'moon-sword':82,
+  'flying-sword':145,'sword-domain':230,'heaven-blade':145,'golden-wolf':150
+};
+
+function castAutoSkill(target,distance) {
+  const hero=liveHero, session=game;
+  // Player combat uses the sword skill set validated by the server.
+  if (target.playerTarget && practiceBooks[practicePath]) {
+    session.clearPracticeSkills?.();
+    session.setPracticePath?.('sword');
+    showPracticePath('sword');
+  }
+  const practice=practiceBooks[practicePath];
+  const book=practice || hero.player.skillBook;
+  const aimPoint=nearestInArea(hero,target,target.radius??0);
+  const aimDistance=Math.hypot(aimPoint.x-hero.x,aimPoint.y-hero.y);
+  const facing=directionFromVector(target.x-hero.x,target.y-hero.y);
+  for (let slot=1;slot<=8;slot++) {
+    const skill=book.skillAt(slot);
+    if (!skillCasting.canCast(hero,skill)) continue;
+    if (practice) {
+      if (['kim-cuong-the','long-hoa','hoan-vi-phu'].includes(skill.id)) continue;
+      if ((skill.minimumSeals??0)>(session.bodySeals?.()??0)) continue;
+      const range=skill.range ?? (skill.id==='ban-long-vuc'?82:42);
+      const aimed=skill.aim!=='instant';
+      if ((aimed?aimDistance:distance)>range) continue;
+      if (facing) hero.direction=facing;
+      const aim=aimed?aimPoint:undefined;
+      if (skillCasting.castSkill(hero,skill,selected=>castPracticeSkill(selected,aim))) return true;
+    } else {
+      const range=swordAutoRanges[skill.action];
+      const usesLockedPoint=['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
+      if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
+      if (facing) hero.direction=facing;
+      if (skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected))) return true;
+    }
+  }
+  return false;
+}
+
+function performSwordSkill(session,skill) {
+  if (skill.action === 'sword-lunge') return session.castSwordLunge();
+  if (skill.action === 'guardian-sword') return session.castGuardianSword();
+  if (skill.action === 'heaven-sword') return session.castHeavenSword();
+  if (skill.action === 'moon-sword') return session.castMoonSword();
+  if (skill.action === 'basic-attack') return session.attack();
+  if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
+  if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
+  if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
+  if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
+  if (skill.action === 'golden-wolf') return session.castGoldenWolf?.() ?? false;
+  return false;
+}
+
 const input = createInput(hud, {
   isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
+    autoCombat.stop();
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
     if (!skillCasting.canCast(hero, selected)) return;
-    const perform = skill => {
-      if (skill.action === 'sword-lunge') return session.castSwordLunge();
-      if (skill.action === 'guardian-sword') return session.castGuardianSword();
-      if (skill.action === 'heaven-sword') return session.castHeavenSword();
-      if (skill.action === 'moon-sword') return session.castMoonSword();
-      if (skill.action === 'basic-attack') return session.attack();
-      if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
-      if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
-      if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
-      if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
-      if (skill.action === 'golden-wolf') return session.castGoldenWolf?.() ?? false;
-      return false;
-    };
     const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
-      hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, perform);
+      hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, skill=>performSwordSkill(session,skill));
     if (cast()) session.swordActions?.clear();
     else session.swordActions?.queue(selected.action, cast);
   },
-  dash: () => { if (!pendingMap) game?.dash(); },
-  jump: () => { if (!pendingMap) game?.jump(); },
+  dash: () => { autoCombat.stop(); if (!pendingMap) game?.dash(); },
+  jump: () => { autoCombat.stop(); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
   meditate: () => {
+    autoCombat.stop();
     if (pendingMap || !liveHero) return;
     liveHero.cultivationIntent = false;
     game?.toggleMeditation();
   },
-  target: () => { if (!pendingMap) game?.target?.(); },
+  target: () => { autoCombat.stop(); if (!pendingMap) game?.target?.(); },
   interact: () => { if (!pendingMap) game?.interact?.(); },
   cancelMovement: () => {
+    autoCombat.stop();
     if (clearSkillAim()) return;
     game?.cancelRun?.();
     game?.stopMeditation();
     if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   },
-  blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
+  blur: () => { autoCombat.stop(); clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
 bindMobileFullscreen(mobileFullscreenButton, mobileFullscreenDialog, mobileLandscape, openDialog, input.clear);
 mobileLandscape.addEventListener('change', () => {
@@ -1458,6 +1520,7 @@ view.addEventListener('pointerdown', async event => {
   }
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch' || !point) return;
   event.preventDefault();
+  autoCombat.stop();
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y) && game === activeGame) showStatus('Không có lối tới chỗ này');
@@ -1480,6 +1543,7 @@ for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
 }
 targetButton.addEventListener('click', () => {
+  autoCombat.stop();
   if (!pendingMap) game?.target?.();
   targetButton.blur();
 });
@@ -1689,6 +1753,7 @@ function mapEntryIssue(id) {
 }
 
 async function showMap(id, route) {
+  autoCombat.stop();
   if (playBlocked) return;
   const map = maps.get(id);
   if (!player || !map) return;
@@ -1802,6 +1867,7 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
+    autoButton.disabled=safeMaps.has(id) && !sharedPveMaps.has(id);
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
@@ -1890,6 +1956,9 @@ function tick(now) {
         void accounts.play('sync');
       }
       syncOnlinePractice();
+      const axes=input.axes();
+      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
+        followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
       game?.frame(now, previousHiddenTick !== undefined);
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
         if (player.cultivation.progress === 1) {
@@ -1951,6 +2020,7 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => {
   resetFrameSampling();
   if (document.hidden) {
+    autoCombat.stop();
     if (!pendingMap) saveGuestJourney();
     input.clear();
     game?.blur();

@@ -48,10 +48,6 @@ export function createSnowStory(world, hero, hud, encounter, canInteract, {serve
 
   function update(dt) {
     let view = chapterOneView(player);
-    if (!serverWolf && view.step === 'snow-wolf' && encounter.outcome === 'won') {
-      record('wolf');
-      view = chapterOneView(player);
-    }
     speechTime = Math.max(0, speechTime - dt);
     const goal = mainMarks[view.step];
     marks = workMarks.filter(({event}) => view.availableWork.includes(event)).map(activeMark);
@@ -88,10 +84,6 @@ export function createSnowStory(world, hero, hud, encounter, canInteract, {serve
   function chapterDestination(id) {
     const view=chapterOneView(player);
     if(id===view.step) trackedWork=undefined;
-    if(id===view.step && (id==='snow-wolf' || id==='lesson-target')) {
-      const {bridgeY:y,riverX,riverHalfWidth}=world;
-      return {x:riverX(y)-riverHalfWidth-12,y,radius:7};
-    }
     const mark=id===view.step ? mainMarks[id] : view.availableWork.includes(id) &&
       workMarks.find(({event})=>event===id);
     if(mark) {

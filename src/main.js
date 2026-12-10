@@ -1,3 +1,5 @@
+import {travelPoint,atTravelPoint} from './maps/travel.js';
+import {nearKheDrill} from './maps/khe-truc-drill.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
@@ -55,6 +57,11 @@ import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
+import {bindLootPanel} from './ui/loot-panel.js';
+import {bindSmithSupplies} from './ui/smith-supplies-panel.js';
+import {bindSuppliesPanel} from './ui/supplies-panel.js';
+import {kheDrillHarvest,nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
+import {huntSpecies} from './maps/regional-hunts.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
@@ -614,15 +621,16 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return result;
   },
   collectCraftedItems: rewards.collect,
-  decomposeItem(itemId) {
+  async decomposeItem(itemId) {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
+    if (onlineAccount) {
+      const item=getEquipmentItem(itemId);
+      const result=await submitLoot({action:'salvage',id:itemId});
+      return result ? {item,refunds:Object.fromEntries(result.gifts.map(({id,count})=>[id,count]))} : null;
+    }
     const result = decomposeEquipment(player, itemId);
     if (result) {
       rewards.scan(player);
-      if (result.wasEquipped) {
-        clampPlayerResources(liveHero);
-        refreshHeroHud();
-      }
       void saveProgressNow();
     }
     return result;
@@ -1159,7 +1167,7 @@ const input = createInput(hud, {
     game?.toggleMeditation();
   },
   target: () => { autoCombat.stop(); if (!pendingMap) game?.target?.(); },
-  interact: () => { if (!pendingMap) game?.interact?.(); },
+  interact: () => { if (!pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     autoCombat.stop();
     if (clearSkillAim()) return;
@@ -1552,7 +1560,7 @@ retryEncounter.addEventListener('click', () => {
   retryEncounter.blur();
 });
 hud.interactButton.addEventListener('click', () => {
-  if (!pendingMap) game?.interact?.();
+  if (!pendingMap && !tryLootInteract()) game?.interact?.();
   hud.interactButton.blur();
 });
 
@@ -1722,6 +1730,17 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
   return true;
 }
 
+async function walkToDeparture(id) {
+  const point=travelPoint(activeMap,id);
+  if (!onlineAccount || !game || !point || atTravelPoint(activeMap,id,liveHero)) return true;
+  if (await game.goTo(...point,{arrivalRadius:42})) {
+    showStatus('Đang đi tới điểm chuyển bản đồ. Chọn bản đồ lại khi tới nơi.');
+    return false;
+  }
+  showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
+  return false;
+}
+
 for (const [id, info] of maps) {
   if (dungeons.has(id) || id===seaMapId) continue;
   const button = document.createElement('button');
@@ -1733,7 +1752,7 @@ for (const [id, info] of maps) {
     mapDialog.close();
     // Return keyboard shortcuts to the game after making a selection.
     if (document.activeElement === button) button.blur();
-    if (await showMap(id)) rememberMapInUrl(id);
+    if (await walkToDeparture(id) && await showMap(id)) rememberMapInUrl(id);
   });
   switcher.append(button);
 }
@@ -1823,10 +1842,24 @@ async function showMap(id, route) {
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, cameraZoom.update)
       : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update);
+    let authorizedPosition;
+    if (onlineAccount && id!==activeMap) {
+      try {
+        authorizedPosition=await presence.requestMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
+      } catch (error) {
+        nextGame.dispose?.();
+        if (activeMap) setResolution(activeMap);
+        showStatus(error.message);
+        setChapterRouteNotice(error.message);
+        mapTransition.finish(false);
+        return false;
+      }
+    }
     const nextPath = supportsPracticePath(nextGame, practicePath) ? practicePath : 'sword';
     try {
       showTarget(null);
-      if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
+      if (authorizedPosition) nextGame.restorePosition(authorizedPosition.x,authorizedPosition.y);
+      else if (initialPosition?.map === id) nextGame.restorePosition(initialPosition.x, initialPosition.y);
       else if (id === defaultMap && activeMap === retreatMapId) {
         nextGame.restorePosition(retreatEntrance.x, retreatEntrance.y + 22);
       }
@@ -2070,6 +2103,93 @@ async function leaveIceDungeon() {
   }
 }
 hud.leaveIceDungeon=leaveIceDungeon;
+async function submitLoot(command) {
+  const result=await accounts.forge('loot',command,response=>{
+    applyForgeSave(response);
+    if (response.cultivation && ['brew','use','claim'].includes(command.action)) {
+      Object.assign(player.cultivation,response.cultivation);
+    }
+  });
+  if (!result?.effect || !liveHero) return result;
+  const {effect}=result;
+  if (effect==='qi') liveHero.qi=result.qi??liveHero.qi+player.stats.maxQi*.3;
+  else if (effect==='stamina') liveHero.stamina=result.stamina??liveHero.stamina+player.stats.maxStamina*.35;
+  else if (effect==='light') liveHero.lootLightUntil=performance.now()+60_000;
+  else if (effect==='home' || effect==='entrance') {
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    if (effect==='entrance') {
+      const landing=result.relocation;
+      if (landing?.map===activeMap) {
+        input.clear();
+        game?.cancelRun?.();
+        game?.blur?.();
+        presence.resetPvePrediction();
+        game?.restorePosition(landing.x,landing.y);
+      }
+    } else if (await showMap(defaultMap)) rememberMapInUrl(defaultMap);
+  }
+  clampPlayerResources(liveHero);
+  refreshHeroHud();
+  return result;
+}
+let harvesting=false;
+function tryLootInteract() {
+  if (onlineAccount && nearTideExchange(activeMap,liveHero) && !isDialogOpen()) {
+    worldBossPanel.open();
+    const panel=document.querySelector('[data-loot-kun] details');
+    panel.open=true;
+    return true;
+  }
+  if (!onlineAccount) return false;
+  const atDrill=nearKheDrill(activeMap,liveHero);
+  if (atDrill && presence.me()?.kheDrill?.phase!=='complete') {
+    presence.startKheDrill();
+    return true;
+  }
+  const site=atDrill ? kheDrillHarvest : nearHarvest(activeMap,liveHero);
+  if (!site) return false;
+  if (!harvesting) {
+    harvesting=true;
+    void submitLoot({action:'harvest',id:site.id}).then(result=>{
+      if (result) hud.showStatus('Đã thu thập '+site.name+'.');
+    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
+  }
+  return true;
+}
+const lootActions={
+  online:()=>Boolean(onlineAccount),load:accounts.loadLoot,
+  balance:id=>player?.equipment.materials[id]??0,submit:submitLoot,getPlayer:()=>player
+};
+bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...lootActions,sources:['ice-bat','ice-boss']});
+bindLootPanel(document.querySelector('[data-loot-kun]'),{...lootActions,sources:['kun-boss']});
+const huntLootDialog=document.querySelector('#hunt-loot-dialog');
+bindLootPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{...lootActions,sources:[...huntSpecies.keys(),'tuyet-lang','pvp-victory']});
+bindSuppliesPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
+bindSmithSupplies(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
+bindSuppliesPanel(document.querySelector('[data-supplies-alchemy]'),{getPlayer:()=>player,submit:submitLoot});
+document.querySelector('#hunt-loot-button').addEventListener('click',()=>{
+  document.querySelector('#world-boss-dialog').close();
+  openDialog(huntLootDialog);
+});
+huntLootDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>huntLootDialog.close());
+document.querySelector('#loot-gather-nearby').addEventListener('click',async event=>{
+  const status=document.querySelector('#loot-gather-status');
+  const atDrill=nearKheDrill(activeMap,liveHero);
+  const nearby=atDrill ? kheDrillHarvest : nearHarvest(activeMap,liveHero);
+  if (!onlineAccount || !nearby) { status.textContent='Hãy đăng nhập và đứng cạnh một điểm thu thập.'; return; }
+  if (atDrill && presence.me()?.kheDrill?.phase!=='complete') {
+    huntLootDialog.close();
+    presence.startKheDrill();
+    return;
+  }
+  const button=event.currentTarget;
+  button.disabled=true;
+  try {
+    const result=await submitLoot({action:'harvest',id:nearby.id});
+    status.textContent=result?'Đã thu thập '+nearby.name+'.':'Đang lưu tiến độ. Hãy thử lại.';
+  } catch (error) { status.textContent=error.message; }
+  finally { button.disabled=false; }
+});
 const dungeonPanel=bindDungeons(dungeonDialog,{
   openDialog,inviteDialog:partyInviteDialog,activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
@@ -2100,7 +2220,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
     try {
       if (mapDialog.open) mapDialog.close();
       if (dungeons.has(activeMap)) return await leaveIceDungeon();
-      const destination=dungeonReturnMap ?? defaultMap;
+      const destination='vong-trieu';
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
         rememberMapInUrl(destination);
@@ -2113,13 +2233,14 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
   async enter() {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào lúc này.');
+    if (activeMap!=='vong-trieu') throw new Error('Lối vào Bắc Minh ở Quầy đổi tại Trấn Vọng Triều.');
     dungeonReturnMap=activeMap;
     worldBossEntry=true;
     if (await showMap(seaMapId)) { rememberMapInUrl(seaMapId); document.querySelector('#world-boss-dialog').close(); }
     else worldBossEntry=false;
   },
   async leave() {
-    const destination=dungeonReturnMap ?? defaultMap;
+    const destination='vong-trieu';
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);

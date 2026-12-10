@@ -1,13 +1,17 @@
+import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
 import {
-  enhancementMetalId, enhancementProtectionId, equipmentLadder, equipmentMaterials,
+  enhancementMetalId, enhancementProtectionId, refinementMaterialId, equipmentLadder, equipmentMaterials,
   bagCapacity, equipmentSlots, forgeRecipes, getEnhancedItemStats, getEnhancementLevel, getForgeRecipe
 } from '../characters/equipment.js';
 import { forgeBoosters, forgeSalePrice, previewForge } from '../characters/equipment-crafting.js';
 import { formatEquipmentBonuses, showItemImage } from './equipment-panel.js';
 import { formatNumber, setText } from './hud.js';
 import { playForgeStriking } from './forge-striking.js';
+import {materialIconUrl} from './loot-icons.js';
 
-const craftMaterials = equipmentMaterials.filter(({id}) => id !== enhancementMetalId && id !== enhancementProtectionId);
+const recipeMaterials=new Set(forgeRecipes.flatMap(({recipe})=>Object.keys(recipe)));
+const craftMaterials = equipmentMaterials.filter(({id}) =>
+  id!==enhancementMetalId && id!==enhancementProtectionId && (recipeMaterials.has(id) || id===refinementMaterialId));
 const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 const slotNames = new Map(equipmentSlots.map(({id, label}) => [id, label]));
@@ -24,7 +28,7 @@ const recipeSearchNames = new Map(forgeRecipes.map(({id, name, slot}) =>
   [id, normalizeSearch(`${name} ${slotNames.get(slot)}`)]));
 
 function materialIconMarkup(id) {
-  const src = new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href;
+  const src=materialIconUrl(id);
   return `<img class="forge-material-icon" alt="" src="${src}" width="32" height="32">`;
 }
 
@@ -35,8 +39,8 @@ function formatMaterials(amounts) {
 function materialSourceMarkup({label, source, available}) {
   return `<details class="forge-origin">
     <summary>${label}</summary>
-    <p>${source}${available ? ' · Rừng Tuyết, bờ tây cầu gỗ' : ' · Chưa có nguồn trong game'}</p>
-    ${available ? '<button type="button" data-forge-travel>Chạy tới Tuyết Lang</button>' : ''}
+    <p>${source}${available ? '' : ' · Chưa có nguồn thu thập'}</p>
+    ${available && source.startsWith('Tuyết Lang') ? '<button type="button" data-forge-travel>Chạy tới Tuyết Lang</button>' : ''}
   </details>`;
 }
 
@@ -131,7 +135,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
                   <small id="forge-booster-summary"><span data-forge-booster-bonus></span> · Có <strong data-forge-booster-count></strong></small>
                 </span>
               </label>
-              <details class="forge-origin forge-booster-origin"><summary>Nguồn trợ rèn</summary><p>Vật phẩm trợ rèn chưa có nguồn thu thập trong game.</p></details>
+              <details class="forge-origin forge-booster-origin"><summary>Nguồn trợ rèn</summary><p>Kiếm từ hướng dẫn, săn thủ lĩnh và bí cảnh. Xem bảng đồ rơi trong mục Thưởng săn quái.</p></details>
               <div class="forge-risk" data-forge-risk>
                 <p><strong>Mất nếu hỏng</strong> <span data-forge-failure-costs></span></p>
                 <p data-forge-protected-row hidden><strong>Giữ lại</strong> <span data-forge-protected></span></p>
@@ -369,6 +373,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
   }
 
   function renderDetail() {
+    hearthPreview.toggleAttribute('data-spirit-hammer',Boolean(equippedHuntLook(player,'forge')));
     detail.hidden = !selectedItem;
     hearthPreview.hidden = !selectedItem;
     jumpToPlan.hidden = !selectedItem;
@@ -388,7 +393,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     else delete hearthPreview.dataset.grade;
     showItemImage(itemImage, target);
     setText(name, selectedItem.name);
-    setText(quality, refining ? `${selectedRank.label} cấp · Thượng → Cực phẩm` : `${selectedRank.label} cấp`);
+    setText(quality, !odds.tierReady ? 'Chưa đủ cảnh giới' : refining ? `${selectedRank.label} cấp · Thượng → Cực phẩm` : `${selectedRank.label} cấp`);
     source.hidden = !refining;
     const transferLevel = refining && odds.hasSource ? getEnhancementLevel(equipment, odds.sourceItem.id) : 0;
     if (!source.hidden) {
@@ -427,6 +432,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     const forgeLabel = refining ? 'Tinh luyện lên Cực' : 'Chế phôi';
     setText(forge, batchCount > 1 && !quantity.hidden ? `${forgeLabel} ×${formatNumber(batchCount)}` : forgeLabel);
     if (odds.canCraft) setText(state, `Đủ nguyên liệu. Túi: ${equipment.inventory.length}/${bagCapacity(equipment)} ô.`);
+    else if (!odds.tierReady) setText(state,'Cảnh giới hiện tại chưa đủ để chế món này.');
     else if (odds.bagFull) setText(state, `Túi đồ đã đầy (${equipment.inventory.length}/${bagCapacity(equipment)}). Phân rã món cũ hoặc mua thêm ô túi.`);
     else if (refining && !odds.hasSource) setText(state, 'Cần món Thượng phẩm cùng bộ và cùng ô.');
     else setText(state, 'Cần thêm nguyên liệu.');

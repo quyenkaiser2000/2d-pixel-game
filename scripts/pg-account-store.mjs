@@ -1,3 +1,4 @@
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
@@ -214,6 +215,27 @@ export function openPostgresAccountStore(db) {
         return {status:200, character:{...character, skin}};
       });
     },
+    purgeLoot:now=>runPostgres(db.query,purgeLoot(now)),
+    rewardPvpVictory:(...args)=>db.transaction(q=>runPostgres(q,rewardPvpVictory(...args))),
+    rewardHuntDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardHuntDefeat(...args))),
+    rewardBatDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardBatDefeat(...args))),
+    settleIceDungeon: (...args) => db.transaction(q=>runPostgres(q,settleIceDungeon(...args))),
+    persistBossLoot: (...args) => db.transaction(q=>runPostgres(q,persistBossLoot(...args))),
+    loot(hash,tab,command) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (!command) return {status:200,...await runPostgres(q,lootView(account.id))};
+        const saved=await readAccount(q,account);
+        const result=await runPostgres(q,applyLoot(account.id,saved,command,Date.now()));
+        if (result.status!==200) return result;
+        const revision=saved.revision+1;
+        await writeProgress(q,account.id,revision,result.progress);
+        verifyLootCommit(command);
+        return {...result,revision};
+      }).catch(lootTransactionError);
+    },
     equippedAchievement: id => equippedAchievement(db.query, id),
     dungeonRun: (id,dungeonId) => runPostgres(db.query,findDungeonRun(id,dungeonId)),
     enterDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,enterDungeonRun(runId,accountId,now))),
@@ -260,7 +282,7 @@ export function openPostgresAccountStore(db) {
         return {status:200, equipped, username:account.username};
       });
     },
-    awardWolf(id, encounter) {
+    awardWolf(id, encounter,now=Date.now()) {
       return db.transaction(async q => {
         const [account] = await q('select id, username from game.accounts where id = $1 for update',[id]);
         if (!account) return;
@@ -269,6 +291,7 @@ export function openPostgresAccountStore(db) {
         const [win] = await q('insert into game.wolf_victories values ($1,$2) on conflict do nothing returning encounter',
           [id,encounter]);
         if (!win) return saved.progress.journeys[wolfRewardKey];
+        if (!await runPostgres(q,putLoot(id,'wolf:'+encounter,'tuyet-lang',now,undefined,{markerOnly:true}))) return;
         const result = awardWolf(saved, encounter);
         if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
         return result?.receipt;

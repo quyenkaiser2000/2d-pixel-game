@@ -690,3 +690,7 @@
   .forge-batch-list li { grid-template-columns: auto minmax(0, 1fr) }
   .forge-batch-list li button { grid-column: 1 / -1 }
 }
+
+.forge-hearth-preview[data-spirit-hammer] {
+  box-shadow: inset 0 0 22px #da823766, 0 0 14px #f8a65055;
+}

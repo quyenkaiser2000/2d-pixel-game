@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
+import {createSharedWolf} from '../scripts/pve-wolf.mjs';
+import {createPveMotion} from '../scripts/pve-motion.mjs';
+import {createBossSkills} from '../scripts/pve-boss-skills.mjs';
+
+const actor=(id,x,y,attack=14)=>({accountId:id,stats:{attack,defense:12,maxHp:240,maxQi:20,maxStamina:100},
+  map:'rung-tuyet',state:{x,y,d:1},stateAt:Date.now(),trail:[],health:{hp:240,deadUntil:0,lastCombatAt:0}});
+
+test('Quái vùng nhận sát thương chung, chỉ kết liễu có thưởng và chờ DB trước khi hồi sinh',async ()=>{
+  const recorded=[];
+  let finish;
+  const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{
+    store:(source,event,ids)=>{recorded.push({source,event,ids});return new Promise(resolve=>{finish=resolve;});},
+    notify(){},hitPlayer(){}
+  });
+  const now=Date.now(), a=actor(1,324,280),b=actor(2,321,280,100);
+  const hunt=hunts.nearby(a.map,a.state).find(entry=>entry.key==='han-nha-thu:1');
+  const max=hunt.snapshot(now).hp;
+  assert.ok(hunt.hit(a,.36,now));
+  assert.ok(hunts.nearby(b.map,b.state).find(entry=>entry.key===hunt.key).snapshot(now).hp<max);
+  assert.ok(hunt.hit(b,2,now+1));
+  assert.equal(hunt.snapshot(now).hp,0);
+  const settled=hunts.flush(now+1);
+  hunts.tick([],now+20_000,.1);
+  assert.equal(hunt.snapshot(now).hp,0);
+  assert.equal(hunts.lure(a.map,a.state),undefined);
+  assert.deepEqual(recorded.map(r=>r.ids),[[2]]);
+  finish();
+  await settled;
+  hunts.tick([],now+20_001,.1);
+  assert.equal(hunt.snapshot(now).hp,max);
+});
+
+test('Hai người cùng đánh một Tuyết Lang và chỉ người kết liễu được ghi nhận',()=>{
+  const winners=[];
+  const wolf=createSharedWolf({hurt(){},onCombat(){},defeated:p=>winners.push(p.accountId)},()=>true);
+  const at=Date.now(), a=actor(1,855,172),b=actor(2,857,172,100);
+  const left=wolf.forPlayer(a),right=wolf.forPlayer(b);
+  left.target().hitDirect(.36);
+  assert.ok(wolf.snapshot(at).hp>0 && wolf.snapshot(at).hp<78);
+  right.target().hitDirect(5);
+  assert.equal(wolf.snapshot(at).hp,0);
+  assert.equal(left.target(),undefined);
+  assert.deepEqual(winners,[2]);
+});
+
+test('Hồi Chân khí trong mô phỏng kỹ năng boss, đồng bộ lượng hồi và chặn tràn',()=>{
+  const player=actor(1,2600,1130);
+  const combat=createBossSkills(player,{world:{canWalk:()=>true},pveTargets:()=>[],strikeCast:(_cast,hit)=>hit()});
+  assert.ok(combat.cast({skill:'long-hoa'},player.stateAt));
+  assert.equal(combat.qi(),4);
+  combat.tick(1);
+  player.stateAt+=1000;
+  assert.equal(combat.cast({skill:'phi-long-quyen'},player.stateAt),false);
+  combat.restoreQi(player.stats.maxQi*.3);
+  assert.equal(combat.qi(),10);
+  assert.ok(combat.cast({skill:'phi-long-quyen'},player.stateAt));
+  assert.equal(combat.qi(),3);
+  combat.restoreQi(100);
+  assert.equal(combat.qi(),20);
+});
+
+
+test('Dưỡng Tức Tán hồi thể lực dùng cho lần lướt kế tiếp trong bí cảnh',()=>{
+  const t=Date.now(), player=actor(1,200,200);
+  player.health.pveStamina=0;
+  const motion=createPveMotion(player,{canWalk:()=>true,origin:player.state,now:t});
+  assert.equal(motion.action('dash',1,t),false);
+  motion.recoverStamina(35);
+  assert.equal(motion.stamina(),35);
+  assert.equal(motion.action('dash',1,t),true);
+  assert.ok(motion.stamina()<35);
+});

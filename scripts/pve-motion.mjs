@@ -1,4 +1,5 @@
 import {createSwordsman} from '../src/characters/swordsman.js';
+import {fieldSpeedActive} from '../src/characters/field-supplies.js';
 import {directions} from '../src/characters/directions.js';
 import {isMounted} from '../src/characters/mounts.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -68,6 +69,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
         step(jump.axis.x*91*duration,jump.axis.y*68*duration);
       } else if (!jump && !player.health.meditator && time>=movingUntil) {
         hero.mounted=mounted;
+        hero.lootSpeedBoost=fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,time);
         character.move(dt);
       }
       if (jump) {
@@ -120,7 +122,23 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       j:jump?[4*22*jumpProgress*(1-jumpProgress),jumpProgress,Boolean(dash)]:undefined};
   }
 
-  return {input,action,advance,snapshot,ack:()=>acknowledgment,
+  function relocate({x,y},now) {
+    if (!canWalk(x,y)) return false;
+    advance(now);
+    Object.assign(hero,{x,y,stride:0,mounted:undefined});
+    axes=idle;
+    waypoint=dash=jump=mounted=undefined;
+    activeUntil=now;
+    acknowledgment=undefined;
+    return true;
+  }
+
+  function recoverStamina(amount) {
+    hero.stamina=Math.min(player.stats.maxStamina,hero.stamina+amount);
+    if (player.health) player.health.pveStamina=hero.stamina;
+  }
+
+  return {input,action,advance,snapshot,relocate,recoverStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
     holdWalking:until=>{ movingUntil=Math.max(movingUntil,until); },
     resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=undefined; }};
 }

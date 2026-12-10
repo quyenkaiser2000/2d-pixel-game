@@ -54,7 +54,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     }
     const steps = pvp.active() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
     for (let step = 0; step < steps; step++) combat.update(dt / steps);
-    world.fog?.reveal(hero.x,hero.y);
+    world.fog?.reveal(hero.x,hero.y,performance.now()<hero.lootLightUntil);
     swordActions.flush();
     activities?.update(dt);
   }
@@ -77,7 +77,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   function start() {
-    world.fog?.reveal(hero.x,hero.y);
+    world.fog?.reveal(hero.x,hero.y,performance.now()<hero.lootLightUntil);
     displayedZone = idleTitle();
     hud.showStatus(displayedZone);
     combat.updateHUD();

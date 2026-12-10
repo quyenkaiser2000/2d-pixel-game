@@ -1,8 +1,10 @@
+import {lootSources,rollLoot} from './loot-catalog.js';
+import {studyPlans,learnedPlanKey} from './collections.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import {
-  bagCapacity, bagFreeSlots, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId, enhancementProtectionDropChance,
+  bagCapacity, bagFreeSlots, canUseEquipment, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId,
   enhancementProtectionId, equipmentMaterialDrops, getEnhancementLevel, getEquipmentItem, getForgeRecipe,
-  newItemInstanceId, refinementDropChance, refinementMaterialId
+  newItemInstanceId, refinementMaterialId
 } from './equipment.js';
 
 const gradeWeights = [65, 30, 5];
@@ -33,10 +35,7 @@ export function rollEquipmentDrops(monsterId, roll = Math.random) {
   const materials = equipmentMaterialDrops[monsterId] ?? {};
   if (monsterId !== 'tuyet-lang') return materials;
 
-  const loot = {...materials};
-  if (roll() < refinementDropChance) loot[refinementMaterialId] = 1;
-  if (roll() < enhancementProtectionDropChance) loot[enhancementProtectionId] = 1;
-  return loot;
+  return Object.fromEntries(rollLoot(lootSources[monsterId],roll).map(({id,count})=>[id,count]));
 }
 
 // Tinh luyện lấy Thượng phẩm đúng công thức, ưu tiên bản chưa mặc và cường hóa thấp nhất.
@@ -53,11 +52,13 @@ function findRefineSource(equipment, blueprint) {
 
 export function previewForge(player, blueprint, {mode = 'forge', useBooster = false} = {}) {
   const rule = blueprint && forgeRules.get(`${blueprint.rankId}-${blueprint.nativeGradeId}`);
-  if (!rule || (mode !== 'forge' && mode !== 'refine')) return null;
+  if (!rule || blueprint.dropOnly || (mode !== 'forge' && mode !== 'refine')) return null;
 
   const refining = mode === 'refine';
   const {booster} = rule;
-  const baseChance = refining ? 40 : rule.baseChance;
+  const plan=studyPlans.find(({recipe})=>recipe===blueprint.id);
+  const blueprintBonus=plan && player.equipment.materials[learnedPlanKey(plan.id)] ? 5 : 0;
+  const baseChance = Math.min(100,(refining ? 40 : rule.baseChance)+blueprintBonus);
   const {inventory, materials} = player.equipment;
   const sourceItem = refining ? findRefineSource(player.equipment, blueprint) : null;
   const hasSource = !refining || Boolean(sourceItem);
@@ -78,7 +79,8 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
     if (id === protectedId) protectedCosts[id] = amount;
     else failureCosts[id] = Math.ceil(amount / 2);
   }
-  const canCraft = !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
+  const tierReady=canUseEquipment(player.tier,blueprint);
+  const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
   const chance = baseChance + boosterBonus;
   // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất) và ô trống trong túi.
   const maxBatch = !canCraft ? 0 : Math.min(maxBatchSize, refining ? 1 : bagFreeSlots(player.equipment),
@@ -87,7 +89,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   return {
     chance, maxBatch, baseChance,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
-    canCraft, bagFull, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
+    canCraft, tierReady, bagFull, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
   };
 }
 
@@ -171,7 +173,7 @@ export function craftEquipmentBatch(player, recipeId, {count = 1, ...options} = 
 }
 
 export function forgeSalePrice(item) {
-  return salePrices[item.gradeId];
+  return getForgeRecipe(item.blueprintId)?.dropOnly ? Math.floor(salePrices[item.gradeId]*.6) : salePrices[item.gradeId];
 }
 
 export function sellForgedItem(player, itemId) {
@@ -190,32 +192,35 @@ export function sellForgedItem(player, itemId) {
   return {item, price};
 }
 
-/** Nguyên liệu trả lại khi phân rã: toàn bộ nguyên liệu chế (cực phẩm: cả tinh luyện) và kim loại đã cường hóa. */
+// Công thức cũ giữ mức thu hồi hiện hành. Đồ vùng dùng phần thu hồi thấp hơn và có lựa chọn tháo lấy vụn ở xưởng.
 export function previewDecompose(player, itemId) {
   const item = getEquipmentItem(itemId);
   if (!item || !player.equipment.inventory.includes(itemId)) return null;
   const blueprint = getForgeRecipe(item.blueprintId);
   if (!blueprint) return null;
-  const refunds = {...blueprint.recipe};
-  if (item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
+  const refunds = blueprint.dropOnly ? {} : {...blueprint.recipe};
+  if (!blueprint.dropOnly && item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
   const level = getEnhancementLevel(player.equipment, itemId);
   if (level) refunds[enhancementMetalId] = (refunds[enhancementMetalId] ?? 0) + level * (level + 1) / 2;
-  return {item, refunds, level};
+  if (!blueprint.minimumTier) return {item,refunds,level};
+  const recovered=Object.fromEntries(Object.entries(refunds).map(([id,amount])=>[
+    id,Math.floor(amount*(id===enhancementMetalId?0.5:0.7))
+  ]).filter(([,amount])=>amount>0));
+  if (blueprint.dropOnly) recovered['vun-linh-thiet']={ha:2,trung:3,thuong:4,cuc:5}[item.gradeId];
+  else if (!Object.keys(recovered).length) recovered['vun-linh-thiet']=1;
+  return {item,refunds:recovered,level};
 }
 
 export function decomposeEquipment(player, itemId) {
   const preview = previewDecompose(player, itemId);
   if (!preview) return null;
   const {equipment} = player;
+  // Không phân rã món đang mặc: phải tháo ra trước.
+  if (equipment.equipped[preview.item.slot] === itemId) return null;
   equipment.inventory.splice(equipment.inventory.indexOf(itemId), 1);
   delete equipment.enhancements[itemId];
-  const wasEquipped = equipment.equipped[preview.item.slot] === itemId;
-  if (wasEquipped) {
-    delete equipment.equipped[preview.item.slot];
-    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
-  }
   addCraftMaterials(equipment, preview.refunds);
-  return {...preview, wasEquipped};
+  return {...preview, wasEquipped:false};
 }
 
 /** Mua thêm ô túi bằng Linh Thạch (mỗi lần +5 ô, giá tăng dần). Trả null khi thiếu Linh Thạch hoặc túi đã tối đa. */

@@ -1,3 +1,4 @@
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
@@ -235,6 +236,7 @@ export async function openAccountStore(file, legacyFile) {
     db.exec(schema);
     db.exec(sqlitePartySchema);
     db.exec(sqliteWorldBossSchema);
+    db.exec(sqliteLootSchema);
     for (const column of ['entered_at','eliminated_at']) {
       if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name=?").get(column)) {
         db.exec(`alter table dungeon_run_members add column ${column} integer`);
@@ -478,6 +480,27 @@ export async function openAccountStore(file, legacyFile) {
           return {status:200, character:{...character, skin}};
         });
       },
+      purgeLoot:now=>transaction(()=>runSqlite(db,purgeLoot(now))),
+      rewardPvpVictory:(...args)=>transaction(()=>runSqlite(db,rewardPvpVictory(...args))),
+      rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
+      rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
+      settleIceDungeon: (...args) => transaction(()=>runSqlite(db,settleIceDungeon(...args))),
+      persistBossLoot: (...args) => transaction(()=>runSqlite(db,persistBossLoot(...args))),
+      loot(hash,tab,command) {
+        try { return transaction(()=>{
+          const account=session.get(hash,Date.now());
+          if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
+          if (!command) return {status:200,...runSqlite(db,lootView(account.id))};
+          const saved=readAccount(account);
+          const result=runSqlite(db,applyLoot(account.id,saved,command,Date.now()));
+          if (result.status!==200) return result;
+          const revision=saved.revision+1;
+          writeProgress(account.id,revision,result.progress);
+          verifyLootCommit(command);
+          return {...result,revision};
+        }); } catch (error) { return lootTransactionError(error); }
+      },
       equippedAchievement: id => chosenAchievement.get(id),
       dungeonRun: (id,dungeonId) => runSqlite(db,findDungeonRun(id,dungeonId)),
       enterDungeonRun: (runId,accountId,now) => runSqlite(db,enterDungeonRun(runId,accountId,now)),
@@ -511,11 +534,12 @@ export async function openAccountStore(file, legacyFile) {
           return {status:200, equipped, username:account.username};
         });
       },
-      awardWolf(id, encounter) {
+      awardWolf(id, encounter,now=Date.now()) {
         return transaction(() => {
           const saved = readAccount({id});
           if (!saved.progress) return;
           if (!putWolfVictory.run(id,encounter).changes) return saved.progress.journeys[wolfRewardKey];
+          if (!runSqlite(db,putLoot(id,'wolf:'+encounter,'tuyet-lang',now,undefined,{markerOnly:true}))) return;
           const result = awardWolf(saved, encounter);
           if (result?.progress) writeProgress(id,saved.revision,result.progress);
           return result?.receipt;

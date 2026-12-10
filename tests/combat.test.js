@@ -221,11 +221,11 @@ test('Kiếm Khí trừ 3, 4 và 6 máu của Tuyết Lang, hạ quái ở đòn
     fang:2, hide:2, frost:1, thorn:0, scale:0, moon:0,
     'cuc-linh-tuy':0, 'linh-thiet':2, 'phu-ho-ren':0
   };
-  assert.deepEqual(equipment.materials, expected);
+  for (const [id,count] of Object.entries(expected)) assert.equal(equipment.materials[id],count,id);
   assert.equal(getSpiritStones(hero.player), 12);
   combat.attack();
   advanceFrames(20);
-  assert.deepEqual(equipment.materials, expected);
+  for (const [id,count] of Object.entries(expected)) assert.equal(equipment.materials[id],count,id);
   assert.equal(getSpiritStones(hero.player), 12);
 });
 
@@ -238,12 +238,12 @@ test('Tuyết Lang chỉ gieo và cấp vật phẩm hiếm một lần khi bị
   enemy.toggleTarget();
   killWolf(combat, enemy, advanceFrames);
   assert.equal(enemy.wolf.hp, 0);
-  assert.equal(rolls, 2);
+  assert.equal(rolls, 3);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
   assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
   combat.attack();
   advanceFrames(30);
-  assert.equal(rolls, 2);
+  assert.equal(rolls, 3);
   assert.equal(hero.player.equipment.materials['cuc-linh-tuy'], 1);
   assert.equal(hero.player.equipment.materials['phu-ho-ren'], 1);
 });

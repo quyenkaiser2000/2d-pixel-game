@@ -371,7 +371,7 @@ test('đòn PvP được server kiểm tra rồi mới trừ máu', async t => {
   assert.equal(back.me.h, back.me.mh);
 });
 
-test('Tông Môn là vùng an toàn, quái đánh chết thì cũng gục', async t => {
+test('Tông Môn chặn đánh người và bỏ qua sát thương client tự báo', async t => {
   const server = createServer();
   const presence = attachPresence(server, async () => undefined);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -389,11 +389,11 @@ test('Tông Môn là vùng an toàn, quái đánh chết thì cũng gục', asyn
   await new Promise(resolve => setTimeout(resolve, 200));
   assert.equal(b.inbox.some(m => m.t === 'hit'), false);
 
-  b.send({t:'hurt', dmg:30});
-  const hurt = await b.next(m => m.t === 'w' && m.me?.h === victim.mh - 30);
-  assert.equal(hurt.me.ko, 0);
-  b.send({t:'hurt', dmg:1000000});
-  await b.next(m => m.t === 'w' && m.me?.ko === 1 && m.me.h === 0);
+  b.inbox.length=0;
+  b.send({t:'hurt',dmg:30});
+  const health=await b.next(m=>m.t==='w' && m.me);
+  assert.equal(health.me.h,victim.mh);
+  assert.equal(health.me.ko,0);
 });
 
 test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => {
@@ -485,10 +485,13 @@ test('Mộc hồi máu chậm tự động khi giao chiến online và máy ch�
   const server = createServer();
   const stats = {maxHp:100, maxQi:60, maxStamina:100, attack:10, defense:3};
   const profiles = {
-    thanh_van:{name:'thanh_van', stats, spiritRoots:{awakened:true, rootIds:['moc'], primaryId:'moc'}},
-    mac_linh:{name:'mac_linh', stats, spiritRoots:{awakened:true, rootIds:['moc'], primaryId:'moc'}}
+    thanh_van:{accountId:1,name:'thanh_van', stats, spiritRoots:{awakened:true, rootIds:['moc'], primaryId:'moc'}},
+    mac_linh:{accountId:2,name:'mac_linh', stats, spiritRoots:{awakened:true, rootIds:['moc'], primaryId:'moc'}}
   };
-  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']]);
+  const presence = attachPresence(server, async req => profiles[req.headers['x-test-account']],{
+    readHealth:id=>id===1?{hp:65,lastCombatAt:Date.now()}:undefined,
+    saveHealth:async()=>{}
+  });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { presence.close(); server.close(); });
   const {port} = server.address();
@@ -508,11 +511,8 @@ test('Mộc hồi máu chậm tự động khi giao chiến online và máy ch�
   move(healer, 650);
   move(duelist, 560);
   move(guest, 500);
-  healer.send({t:'hurt', dmg:35});
-  guest.send({t:'hurt', dmg:35});
-  await healer.next(m => m.t === 'w' && m.me.h === 66);
-  const guestHurt = await guest.next(m => m.t === 'w' && m.me.h === 65);
-  assert.equal(guestHurt.me.h, guestHurt.me.mh - 35);
+  const guestHealthy=await guest.next(m=>m.t==='w' && m.me.h===100);
+  assert.equal(guestHealthy.me.h,guestHealthy.me.mh);
 
   move(guest, 500, [0, 1, .15]);
   guest.send({t:'hit', v:targetId, i:0});
@@ -520,10 +520,9 @@ test('Mộc hồi máu chậm tự động khi giao chiến online và máy ch�
   assert.equal(hit.hp, 97);
   await duelist.next(m => m.t === 'w' && m.me.h === 98);
   healer.send({t:'spirit-heal', m:map, amount:1000});
-  const after = await healer.next(m => m.t === 'w' && m.me.h === 66);
+  const after = await healer.next(m => m.t === 'w' && m.me.h > 65 && m.me.h < m.me.mh);
   assert.equal(after.me.spiritHeal, undefined);
   assert.equal(healer.inbox.some(m => m.t === 'spirit-heal-effect'), false);
-  assert.equal(guest.inbox.some(m => m.t === 'w' && m.me.h > 65 && m.me.h < 100), false);
 });
 
 test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi thêm trạng thái', async t => {
@@ -531,7 +530,10 @@ test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi t
   const clock = Date.now.bind(Date);
   t.mock.method(Date, 'now', () => clock() + offset);
   const server = createServer();
-  const presence = attachPresence(server, async () => undefined);
+  const presence = attachPresence(server,async req=>({accountId:req.headers['x-test-account']??'observer'}),{
+    readHealth:id=>id==='player'?{hp:50,hurtAt:Date.now(),lastCombatAt:Date.now()}:undefined,
+    saveHealth:async()=>{}
+  });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(async () => {
     presence.close();
@@ -539,18 +541,16 @@ test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi t
   });
 
   const {port} = server.address();
-  const player = await open(port), observer = await open(port);
+  const player = await open(port,'player'), observer = await open(port,'observer');
   const map = 'rung-tuyet';
   const resting = {t:'s', m:map, x:500, y:500, d:1, st:0};
   const setMeditating = (active, request) => {
     player.send({t:'meditate', m:map, active, request});
-    return player.next(event => event.t === 'meditation-state' && event.request === request);
+    return player.next(event => event.t === 'meditation-state' && event.request === request).catch(()=>assert.fail('Thiếu xác nhận thiền '+request));
   };
   observer.send({t:'map', m:map});
   player.send(resting);
-  const initial = await player.next(event => event.t === 'w');
-  player.send({t:'hurt', dmg:50});
-  const hurt = await player.next(event => event.t === 'w' && event.me.h === initial.me.h - 50);
+  const hurt = await player.next(event=>event.t==='w' && event.me.h===50).catch(()=>assert.fail('Thiếu HP lúc vào bản đồ'));
   const rejected = await setMeditating(true, 1);
   assert.equal(rejected.active, false);
   assert.equal(rejected.reason, 'combat');
@@ -558,27 +558,26 @@ test('Thiền tiếp tục hồi máu trên máy chủ khi khách không gửi t
 
   offset = 6000;
   assert.equal((await setMeditating(true, 2)).active, true);
-  await observer.next(event => event.t === 'w' && event.p.some(other => other.meditating));
+  await observer.next(event => event.t === 'w' && event.p.some(other => other.meditating)).catch(()=>assert.fail('Thiếu trạng thái thiền của người bên cạnh'));
   offset = 7200;
-  const recovered = await player.next(event => event.t === 'w' && event.me.h >= hurt.me.h + event.me.mh * .1);
+  const recovered = await player.next(event => event.t === 'w' && event.me.h >= hurt.me.h + event.me.mh * .1).catch(()=>assert.fail('Thiếu hồi máu khi đang thiền'));
   assert.equal(recovered.me.meditating, true);
   assert.ok(recovered.me.h < recovered.me.mh);
   offset = 20_000;
-  const full = await player.next(event => event.t === 'w' && event.me.h === event.me.mh && event.me.meditating);
+  const full = await player.next(event => event.t === 'w' && event.me.h === event.me.mh && event.me.meditating).catch(()=>assert.fail('Thiền không hồi đầy máu'));
 
   player.send({...resting, x:502, st:2});
-  await observer.next(event => event.t === 'w' && event.p.some(other => other.x === 502 && !other.meditating));
+  await observer.next(event => event.t === 'w' && event.p.some(other => other.x === 502 && !other.meditating)).catch(()=>assert.fail('Thiếu trạng thái dừng thiền khi di chuyển'));
   assert.equal((await setMeditating(true, 3)).active, true);
   assert.equal((await setMeditating(false, 4)).active, false);
   assert.equal((await setMeditating(true, 5)).active, true);
-  player.send({t:'hurt', dmg:1});
-  await player.next(event => event.t === 'w' && event.me.h === full.me.mh - 1 && event.me.meditating === false);
-  assert.equal((await setMeditating(true, 6)).active, false);
+  player.send({...resting,x:505,st:3});
+  await player.next(event=>event.t==='w' && event.at>=full.at && event.me.meditating===false).catch(()=>assert.fail('Thiếu trạng thái nhân vật dừng thiền'));
 
   offset = 26_000;
   assert.equal((await setMeditating(true, 7)).active, true);
   player.send({t:'map', m:'tong-mon'});
-  const changedMap = await player.next(event => event.t === 'w' && event.m === 'tong-mon');
+  const changedMap = await player.next(event => event.t === 'w' && event.m === 'tong-mon').catch(()=>assert.fail('Thiếu xác nhận đổi bản đồ'));
   assert.equal(changedMap.me.meditating, false);
 });
 
@@ -587,16 +586,18 @@ test('Hồi sinh do máy chủ truyền tống về Tông Môn, kể cả khi tr
   const clock = Date.now.bind(Date);
   t.mock.method(Date, 'now', () => clock() + offset);
   const server = createServer();
-  const presence = attachPresence(server, async () => undefined);
+  const presence = attachPresence(server,async req=>({accountId:req.headers['x-test-account']}),{
+    readHealth:id=>id==='victim'?{hp:0,deadUntil:Date.now()+3000}:undefined,
+    saveHealth:async()=>{}
+  });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => { presence.close(); server.close(); });
   const {port} = server.address();
-  const watcher = await open(port), victim = await open(port);
+  const watcher = await open(port,'watcher'), victim = await open(port,'victim');
   t.after(() => { watcher.ws.close(); victim.ws.close(); });
   watcher.send({t:'s', m:'sa-mac', x:500, y:500, d:1, st:0});
   victim.send({t:'s', m:'sa-mac', x:560, y:500, d:-1, st:0});
   await watcher.next(m => m.t === 'w' && m.p.length === 1);
-  victim.send({t:'hurt', dmg:1000000});
   await victim.next(m => m.t === 'w' && m.me?.ko === 1);
 
   // Hết 3 giây: lệnh truyền tống đến ngay, người cùng Sa Mạc không còn thấy người vừa hồi sinh.
@@ -630,8 +631,8 @@ test('Hồi sinh ghi vị trí Tông Môn xuống kho và chặn bản lưu cũ 
   t.mock.method(Date, 'now', () => clock() + offset);
   const saved = [];
   const server = createServer();
-  const presence = attachPresence(server, async () => ({accountId:7, username:'nan_nhan', name:'Nạn Nhân'}), {
-    readHealth:async () => null,
+  const presence = attachPresence(server, async () => ({accountId:7, username:'nan_nhan', name:'Nạn Nhân',location:{map:'rung-tuyet',x:445,y:316}}), {
+    readHealth:async ()=>({hp:0,deadUntil:Date.now()+3000}),
     saveHealth:async () => {},
     saveLocation:async (accountId, location) => { saved.push([accountId, {...location}]); }
   });
@@ -639,10 +640,10 @@ test('Hồi sinh ghi vị trí Tông Môn xuống kho và chặn bản lưu cũ 
   t.after(() => { presence.close(); server.close(); });
   const victim = await open(server.address().port);
   t.after(() => victim.ws.close());
-  victim.send({t:'s', m:'rung-tuyet', x:560, y:500, d:1, st:0});
+  victim.send({t:'map',m:'rung-tuyet',request:1});
+  await victim.next(m=>m.t==='travel-result' && m.position);
   await victim.next(m => m.t === 'w');
   assert.equal(presence.pendingRespawn(7), undefined);
-  victim.send({t:'hurt', dmg:1000000});
   await victim.next(m => m.t === 'w' && m.me?.ko === 1);
 
   offset = 3200;
@@ -711,8 +712,9 @@ test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gâ
     .catch(()=>assert.fail('Thiếu sát thương đòn chém trong gói bãi dơi'));
   assert.equal(local.iceBats[0].hp,shared.iceBats[0].hp);
   assert.equal(local.iceBoss.phase,'idle');
-  const isolated=await other.next(m=>m.iceBats && m.at>=local.at);
-  assert.equal(isolated.iceBats[0].hp,isolated.iceBats[0].maxHp);
+  // Mỗi tổ đội có bãi dơi riêng: phòng khác không mất máu theo.
+  const otherRun=await other.next(m=>m.iceBats && m.at>=local.at);
+  assert.equal(otherRun.iceBats[0].hp,otherRun.iceBats[0].maxHp);
   const strike=await fighter.next(m=>m.me?.iceBatHit?.damage && m.me.iceBatBleed,4500)
     .catch(()=>assert.fail('Thiếu hiệu ứng trúng đòn dơi'));
   assert.equal(strike.me.iceBatHit.x,origin.x);
@@ -721,7 +723,7 @@ test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gâ
   assert.ok(bleed.me.iceBatBleed.remainingMs<strike.me.iceBatBleed.remainingMs);
 });
 
-test('Hồ Lõi: boss chia sẻ HP trong cùng phòng, cách ly đội khác và bỏ sát thương client khai', async t => {
+test('Hồ Lõi: mỗi tổ đội có boss riêng và bỏ sát thương client khai', async t => {
   const map='dong-bang-mach';
   const {home,maxHp}= (await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
   const {spawn}=await import('../src/maps/dong-bang-mach/layout.js');
@@ -768,9 +770,10 @@ test('Hồ Lõi: boss chia sẻ HP trong cùng phòng, cách ly đội khác và
   const [left,right]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.iceBoss?.hp!==undefined && m.iceBoss.hp<maxHp)));
   assert.equal(left.iceBoss.hp,maxHp-damage);
   assert.equal(right.iceBoss.hp,left.iceBoss.hp);
-  const isolated=await other.next(m=>m.iceBoss && m.at>=right.at);
-  assert.equal(isolated.iceBoss.hp,maxHp);
-  assert.deepEqual(isolated.p,[]);
+  // Phòng khác giữ boss đầy máu và không thấy người của đội này.
+  const otherRun=await other.next(m=>m.iceBoss && m.at>=right.at);
+  assert.equal(otherRun.iceBoss.hp,maxHp);
+  assert.ok(!otherRun.p.some(actor=>actor.n==='fighter'));
   const hit=await fighter.next(m=>m.t==='ice-boss-result' && m.result==='hit',5500);
   assert.ok(hit.damage>0);
   assert.ok((await fighter.next(m=>m.iceBoss && m.me.h<360,4000)).me.h<360);

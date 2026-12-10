@@ -16,26 +16,101 @@ const bodyById = new Map(bodySkills.map(skill=>[skill.id,skill]));
 const talismanById = new Map([...talismanSkills,returnTalisman].map(skill=>[skill.id,skill]));
 export const wolfMap = 'rung-tuyet';
 
-export function createWolfBattle(player, {hurt, defeated, onCombat}) {
+export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
+  let actor, aiTarget, clock=0, respawnAt=0, enemy;
+  const hero={x:world.wolfArena.home.x,y:world.wolfArena.home.y,hp:100,direction:2,
+    player:{get stats(){return actor.stats;},get spiritRoots(){return actor.spiritRoots;}}};
+  const fight = {index:-1,queued:[]};
+  const dash = {attacks:[]};
+  const trail=[];
+  function reset() {
+    const life=createSnowWolf(world,hero,fight,{
+      dash,burst:noop,resetJump:noop,absorbMonsterDamage:damage=>actor?.wolfBattle?.guardDamage(damage)??damage,markCombat:()=>{if (actor) onCombat(actor,clock);}
+    },{scatterPowder:noop},{showStatus:noop},null,reducedEffects,undefined,{
+      onHurt:damage=>actor && hurt(actor,damage,clock),
+      onDefeat:()=>{respawnAt=clock+30_000;if(actor) defeated(actor,clock);},
+      onElementHit(burn,calculate) {
+        const source=actor;
+        return elementHit(source,(amount,at)=>{
+          if (enemy===life && alive(source)) withActor(source,at,()=>burn(amount));
+        },calculate);
+      }
+    });
+    enemy=life;
+    trail.length=0;
+  }
+  reset();
+
+  function withActor(player,now,action) {
+    const saved=actor,previous={...hero};
+    actor=player;
+    clock=now;
+    Object.assign(hero,player.state,{hp:player.health.hp,direction:player.state.d??2,
+      jumpHeight:now-player.stateAt<=200 ? player.state.j?.[0]??0 : 0});
+    try { return action(); }
+    finally { actor=saved;Object.assign(hero,previous); }
+  }
+  const alive=player=>player.state && !player.health.deadUntil && player.health.hp>0 && world.canWalk(player.state.x,player.state.y);
+  function tick(players,dt,now) {
+    if (!enemy.wolf.hp) {
+      if (now>=respawnAt && canRespawn()) reset();
+      else return;
+    }
+    const living=players.filter(alive);
+    const {wolf}=enemy;
+    const locked=['windup','lunge','biteWindup'].includes(wolf.state);
+    aiTarget=locked && living.includes(aiTarget) ? aiTarget : living
+      .filter(player=>!player.state.mt && world.wolfArena.contains(player.state.x,player.state.y))
+      .sort((a,b)=>Math.hypot(a.state.x-wolf.x,a.state.y-wolf.y)-Math.hypot(b.state.x-wolf.x,b.state.y-wolf.y))[0];
+    if (aiTarget) {
+      const player=aiTarget, age=(now-player.stateAt)/1000, {da,f}=player.state;
+      Object.assign(fight,{index:f && age<.2?f[0]:-1,direction:f?.[1],age:(f?.[2]??0)+age});
+      dash.active=Boolean(da && da[1]+age<dashDodgeSeconds);
+      withActor(player,now,()=>enemy.updateWolf(dt,dash.active,player.trail.at(-2)?.x??hero.x,player.trail.at(-2)?.y??hero.y));
+    } else {
+      hero.x=world.spawn[0];hero.y=world.spawn[1];
+      dash.active=false;
+      enemy.updateWolf(dt,false,hero.x,hero.y);
+    }
+    if (wolf.hp) trail.push({x:wolf.x,y:wolf.y-4,at:now});
+    while(trail.length>1 && now-trail[0].at>3000) trail.shift();
+  }
+  function targetAt(time) {
+    const index = trail.findIndex(point => point.at >= time);
+    if (index < 0) return trail.at(-1);
+    const next = trail[index], previous = trail[index-1];
+    if (!previous) return next;
+    const fraction = (time-previous.at)/(next.at-previous.at || 1);
+    return {x:previous.x+(next.x-previous.x)*fraction,y:previous.y+(next.y-previous.y)*fraction};
+  }
+  function targetFor(player,kind) {
+    if (!alive(player)) return;
+    const life=enemy;
+    const target=life[kind]();
+    if (!target) return;
+    const bind=fn=>(...args)=>enemy===life && alive(player) && withActor(player,Date.now(),()=>fn(...args));
+    return {...target,hit:bind(target.hit),hitDirect:bind(target.hitDirect),...(target.bind && {bind:bind(target.bind)})};
+  }
+  function snapshot(now) {
+    const {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift} = enemy.wolf;
+    const {outcome,hurt,dodged}=enemy.encounter;
+    return {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
+      outcome,hurt,dodged,tracking:Boolean(enemy.wolf.target),...(!hp && {respawnMs:Math.max(0,respawnAt-now)})};
+  }
+  return {tick,snapshot,forPlayer:player=>createWolfBattle(player,{withActor,targetFor,targetAt,enemy:()=>enemy})};
+}
+
+function createWolfBattle(player,{withActor,targetFor,targetAt,enemy}) {
   const hero = {x:player.state.x, y:player.state.y, hp:player.health.hp, qi:player.stats.maxQi, direction:player.state.d ?? 2,
     player:{name:player.name, get stats() { return player.stats; }, get spiritRoots() { return player.spiritRoots; }}};
-  const fight = {index:-1, queued:[]};
-  const dash = {attacks:[]};
-  const enemy = createSnowWolf(world, hero, fight, {
-    dash, absorbMonsterDamage:damage => body.guardDamage(damage), burst:noop, resetJump:noop, markCombat:onCombat
-  }, {scatterPowder:noop}, {showStatus:noop}, null, {matches:true}, undefined, {onHurt:hurt, onDefeat:defeated,onElementHit:(burn,calculate)=>elementHit(player,burn,calculate)});
-  let lastStrike = -Infinity, qiDelay = 0, locked = false;
-  const cooldowns = new Map();
-  const trail = [];
-  const targets = select => {
-    const target = select();
-    return target ? [target] : [];
-  };
+  let lastStrike=-Infinity,qiDelay=0,locked=false,clock=0;
+  const cooldowns=new Map();
+  const select=kind=>targetFor(player,kind);
+  const targets=kind=>{const target=select(kind);return target?[target]:[];};
   const strikeCast=(cast,action)=>duringElementCast(player,cast,clock,action);
-  let clock=0;
-  const body = createBodyCombat(hero,world,()=>targets(enemy.bodyTarget),{strikeCast});
-  const talisman = createTalismanCombat(hero,world,()=>targets(enemy.talismanTarget),
-    ()=>locked ? enemy.talismanTarget() : undefined,{reducedEffects,strikeCast});
+  const body=createBodyCombat(hero,world,()=>targets('bodyTarget'),{strikeCast});
+  const talisman=createTalismanCombat(hero,world,()=>targets('talismanTarget'),
+    ()=>locked ? select('talismanTarget') : undefined,{reducedEffects,strikeCast});
 
   function cast({skill:id, x, y, lock}, now) {
     const bodySkill = bodyById.get(id);
@@ -57,13 +132,8 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
   function tick(dt, now) {
     clock=now;
     if (!player.state || player.health.deadUntil || !player.health.hp) return;
-    const {x,y,da,j,f} = player.state;
-    if (!Number.isFinite(x) || !Number.isFinite(y) || !world.canWalk(x,y)) return;
-    const previousX = hero.x, previousY = hero.y;
-    const age = (now - player.stateAt) / 1000;
-    Object.assign(hero, {x,y,hp:player.health.hp,jumpHeight:age <= .2 ? j?.[0] ?? 0 : 0});
-    Object.assign(fight, {index:f && age < .2 ? f[0] : -1, direction:f?.[1], age:(f?.[2] ?? 0) + age});
-    dash.active = Boolean(da && da[1] + age < dashDodgeSeconds);
+    const {x,y}=player.state;
+    Object.assign(hero,{x,y,hp:player.health.hp});
     const recoveryTime = Math.max(0,dt-qiDelay);
     qiDelay = Math.max(0,qiDelay-dt);
     const {maxQi} = player.stats;
@@ -73,19 +143,6 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
     }
     body.update(dt,true);
     talisman.update(dt,true);
-    enemy.updateWolf(dt, dash.active, previousX, previousY);
-    const target = enemy.flyingSwordTarget();
-    if (target) trail.push({x:target.x,y:target.y,at:now});
-    while (trail.length > 1 && now-trail[0].at > 3000) trail.shift();
-  }
-
-  function targetAt(time) {
-    const index = trail.findIndex(point => point.at >= time);
-    if (index < 0) return trail.at(-1);
-    const next = trail[index], previous = trail[index-1];
-    if (!previous) return next;
-    const fraction = (time-previous.at)/(next.at-previous.at || 1);
-    return {x:previous.x+(next.x-previous.x)*fraction,y:previous.y+(next.y-previous.y)*fraction};
   }
 
   function strike(index, now) {
@@ -96,16 +153,9 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
         pose[2] < technique.strike - .08 || pose[2] > technique.strike + .2) return;
     Object.assign(hero, {x:player.state.x,y:player.state.y});
     lastStrike = now;
-    return enemy.hitWolf(technique, directions[pose[1]]);
+    return withActor(player,now,()=>enemy().hitWolf(technique,directions[pose[1]]));
   }
 
-  function snapshot() {
-    const {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift} = enemy.wolf;
-    const {outcome,hurt,dodged} = enemy.encounter;
-    return {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
-      outcome,hurt,dodged,tracking:Boolean(enemy.wolf.target)};
-  }
-
-  return {tick,strike,snapshot,cast,targetAt,stun:enemy.stun,target:enemy.flyingSwordTarget, domain:enemy.domainTarget,
-    restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
+  return {tick,strike,cast,targetAt,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),target:()=>select('flyingSwordTarget'),
+    domain:()=>select('domainTarget'),qi:()=>hero.qi,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

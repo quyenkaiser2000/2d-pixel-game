@@ -35,7 +35,8 @@ export function createSceneryCollision(objects) {
   for(const item of objects){
     for(const footing of gateFootings(item)) add(footing);
     if(item.type==='tree') {
-      add({x:item.x,y:item.y,rx:5*item.size+1.5,ry:4*item.size+1.5},true);
+      const {rx,ry,dy=0}=item.planter??item.footprint??{rx:5*item.size+1.5,ry:4*item.size+1.5};
+      add({x:item.x,y:item.y+dy,rx,ry},true);
     } else if(item.type==='rock') {
       add({x:item.x,y:item.y-2*item.size,rx:item.w*.29,ry:7*item.size+1},true);
     }

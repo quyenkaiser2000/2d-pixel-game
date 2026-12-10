@@ -346,19 +346,15 @@ export function drawTranUyen(ctx,land) {
 }
 
 /* Ngọn lửa linh trên bệ, lửa xanh lam lay động. */
-export function drawSpiritFlame(ctx,{x,y},time) {
+export function drawSpiritFlame(ctx,{x,y},time,reduced) {
   const fy=y-9;
-  ctx.save();
-  ctx.globalCompositeOperation='lighter';
-  const g=ctx.createRadialGradient(x,fy-10,2,x,fy-10,46);
-  g.addColorStop(0,'rgba(120,230,240,.42)');g.addColorStop(1,'rgba(120,230,240,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,fy-10,46,30,0,0,Math.PI*2);ctx.fill();
-  ctx.restore();
+  const phase=reduced?0:time;
   for(let k=0;k<5;k++) {
-    const t=(time*1.6+k/5)%1, sway=Math.sin(time*5+k*1.7)*3*(1-t);
+    const t=(phase*1.6+k/5)%1, sway=Math.sin(phase*5+k*1.7)*3*(1-t);
     const h=26*(1-t*.3), w=7*(1-t);
     polygon(ctx,k%2?'#8ff0f0cc':'#d8ffffdd',[[x-w+sway*.4,fy],[x+sway,fy-h*(.6+t*.4)],[x+w+sway*.4,fy]]);
   }
+  if(reduced) return;
   for(let k=0;k<4;k++) {
     const t=(time*.9+k/4)%1;
     pixel(ctx,x+Math.sin(time*3+k*2)*8,fy-12-t*34,2,2,`rgba(190,250,255,${1-t})`);
@@ -366,7 +362,7 @@ export function drawSpiritFlame(ctx,{x,y},time) {
 }
 
 /* Lư lửa đá tím: chân bát giác, bát đồng, lửa lay động. */
-export function drawSealBrazier(ctx,{x,y},time) {
+export function drawSealBrazier(ctx,{x,y},time,reduced) {
   ellipse(ctx,'#1e182a66',x+3,y+3,16,6);
   polygon(ctx,'#4e485e',[[x-13,y+2],[x+13,y+2],[x+11,y-4],[x-11,y-4]]);
   polygon(ctx,'#8c8698',[[x-12,y-4],[x+12,y-4],[x+9,y-7],[x-9,y-7]]);
@@ -376,17 +372,14 @@ export function drawSealBrazier(ctx,{x,y},time) {
   pixel(ctx,x-10,y-28,20,4,'#c9a75a');
   ellipse(ctx,'#3a2418',x,y-28,9,2.6);
   const fy=y-29;
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  const g=ctx.createRadialGradient(x,fy-8,1,x,fy-8,34);
-  g.addColorStop(0,'rgba(255,170,80,.45)');g.addColorStop(1,'rgba(255,170,80,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,fy-8,34,22,0,0,Math.PI*2);ctx.fill();ctx.restore();
   // ngọn lửa nhiều lớp hình giọt, lay động
-  const f=Math.sin(time*9+x)*1.2, f2=Math.sin(time*13+x*.7)*1;
+  const f=reduced?0:Math.sin(time*9+x)*1.2, f2=reduced?0:Math.sin(time*13+x*.7);
   const flame=(w,h,col,dx)=>polygon(ctx,col,[[x-w+dx*.3,fy],[x-w*.8+dx*.5,fy-h*.4],[x+dx,fy-h],[x+w*.8+dx*.5,fy-h*.45],[x+w+dx*.3,fy],[x,fy+2]]);
   flame(8,24+f2*2,'#c8401ccc',f);
   flame(6.4,20+f*2,'#ff7a2a',f*.8);
   flame(4.6,15+f2,'#ffb44a',f*.6);
   flame(2.6,9,'#fff0b0',f*.3);
+  if(reduced) return;
   for(let k=0;k<3;k++){const t=(time*1.3+k/3)%1;pixel(ctx,x+Math.sin(time*4+k*3)*5,fy-10-t*24,1,1,`rgba(255,220,140,${1-t})`);}
 }
 

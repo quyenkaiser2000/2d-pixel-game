@@ -38,8 +38,8 @@ export const moonWestLanding=[
 
 export const moonGroves=[
   {x:2357,y:548,seed:76481,size:1.11},{x:2336,y:769,seed:16231,size:1.12},
-  {x:2577,y:815,seed:11868,size:1.01},{x:2698,y:784,seed:86272,size:.93},
-  {x:2780,y:716,seed:78211,size:1.10},{x:2817,y:576,seed:76017,size:.85}
+  {x:2577,y:815,seed:11868,size:1.01},
+  {x:2817,y:576,seed:76017,size:.85}
 ];
 export const moonLights=[
   [2322,624],[2377,585],[2373,661],[2417,745],[2513,801],

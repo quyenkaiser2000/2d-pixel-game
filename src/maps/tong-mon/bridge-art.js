@@ -10,6 +10,12 @@ const deckFlags={
 };
 const bridgeSurfaces={southwest:'garden','west-loop':'garden',library:'moon','moon-link':'moon',
   eastern:'distant','east-loop':'distant'};
+const spiritStone={
+  cloud:['#477871','#8fc6b3','#daf5ce'],
+  garden:['#657e4a','#c4cc7f','#f2edb5'],
+  moon:['#4d6d89','#93bfd3','#d7e9fc'],
+  distant:['#61567c','#ae91c3','#e0c7f0']
+};
 const masonry=['#5b6a7c','#637485','#657789','#71808d','#54677d','#637788'];
 const approachStone={
   meadow:['#a6b0a2','#929f93','#b5bba9'],
@@ -159,7 +165,7 @@ export function drawBridgePaths(ctx,{along,length,width,start,end,entries},color
   }
 }
 
-function drawRail(ctx,along,{lateral,first,last}) {
+function drawRail(ctx,along,{lateral,first,last},stone) {
   if(last<=first) return;
   const points=sample(along,first,last);
   const courses=[[2,2.4,'#5f7889'],[0,2.5,'#b5c3bf'],[-8,2,'#647e8e'],[-11,2.15,'#d4d8cb']];
@@ -193,6 +199,13 @@ function drawRail(ctx,along,{lateral,first,last}) {
         [x+3,y-height-5],[x+3,y-height-3]]);
       pixel(ctx,x-2,y-height+4,4,6,'#697e8d');
       pixel(ctx,x-1,y-height+5,2,4,'#a8b6ad');
+    }
+    if(stone && (end || i%3===0)) {
+      const [dark,gem,light]=stone, dot=y-height-(end?9:4);
+      polygon(ctx,dark,[[x-5,dot],[x,dot-8],[x+5,dot],[x,dot+4]]);
+      polygon(ctx,gem,[[x-4,dot],[x,dot-7],[x+3,dot-1],[x,dot+3]]);
+      detailLine(ctx,x-2,dot,x,dot-5,light);
+      pixel(ctx,x-1,dot,2,1,light);
     }
   }
 }
@@ -237,5 +250,21 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
       }
     }
   }
-  for(const rail of rails) drawRail(ctx,along,rail);
+  // Carve the route into the side flags, leaving the whole central lane clear.
+  const stone=marginAt?spiritStone[bridgeSurfaces[id]??'cloud']:undefined;
+  if(stone) {
+    const [dark,gem,light]=stone;
+    for(const side of [-1,1]) {
+      const lane=half-10;
+      ribbon(ctx,exposed,side*lane-1.6,side*lane+1.6,dark);
+      ribbon(ctx,exposed,side*lane-.55,side*lane+.55,gem);
+    }
+    for(let d=start+19;d<end-13;d+=35) {
+      const foot=along(d);
+      polygon(ctx,dark,[offset(foot,0,-7),offset(foot,5),offset(foot,0,7),offset(foot,-5)]);
+      polygon(ctx,gem,[offset(foot,0,-5),offset(foot,3),offset(foot,0,5),offset(foot,-3)]);
+      pixel(ctx,foot.x-1,foot.y,2,1,light);
+    }
+  }
+  for(const rail of rails) drawRail(ctx,along,rail,stone);
 }

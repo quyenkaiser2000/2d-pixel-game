@@ -2,19 +2,19 @@ import {canvas,detailLine,pixel,polygon,randomFrom} from '../../engine/pixels.js
 import {gateFootings} from './scenery-collision.js';
 
 const styles={
-  small:{
-    tiles:['#233d3d','#364f4b','#46615a','#60796a','#899780'],
-    wood:['#3e3430','#594136','#765942','#a77c55','#c69363'],
-    metal:['#51463b','#856747','#b79260','#dcc18b'],
-    stone:['#414f4b','#5e6b62','#7e8877','#aeb39b','#c9c7aa'],
-    enamel:'#364846'
+  jade:{
+    tiles:['#132a34','#20454b','#2e5f60','#527f77','#95ad8c'],
+    wood:['#362829','#603831','#934d38','#c2784c','#edbb78'],
+    metal:['#574532','#a87a44','#d4a75d','#ffe0a0'],
+    stone:['#344548','#4b6260','#6d8279','#9eaa92','#d4ccb0'],
+    enamel:'#203f43'
   },
   great:{
-    tiles:['#232b42','#313e55','#405570','#58728b','#83969e'],
-    wood:['#392b31','#563139','#824543','#ad5c4b','#d28a62'],
-    metal:['#553b3c','#875941','#c09357','#f0cf92'],
-    stone:['#51535a','#6f7477','#909594','#b7b9ad','#d4cfc0'],
-    enamel:'#2f4649'
+    tiles:['#1d243d','#303e63','#425980','#607fa7','#a4b8c5'],
+    wood:['#38212a','#5b3039','#9c493f','#c36d4c','#e49e65'],
+    metal:['#554037','#a16f41','#d9aa63','#ffe2a1'],
+    stone:['#424d5c','#627181','#879898','#b1bbaf','#ded5bf'],
+    enamel:'#253e52'
   }
 };
 
@@ -193,7 +193,8 @@ function gateInscription(g,name,y,style) {
 }
 
 export function entranceGate(item) {
-  const great=item.style==='great', style=great?styles.great:styles.small, w=item.width,h=great?168:115,anchor=5;
+  const great=item.style==='great',style=great?styles.great:styles.jade;
+  const w=item.width,h=great?168:158,anchor=5;
   const base=canvas(w*2,h*2),upper=canvas(w*2,h*2),image=canvas(w*2,h*2);
   const ground=base.getContext('2d'),g=upper.getContext('2d');
   for(const ctx of [ground,g]) ctx.setTransform(2,0,0,2,w,(h-anchor)*2);
@@ -231,11 +232,31 @@ export function entranceGate(item) {
     }
     entranceRoof(g,147,y-51,15,style,true);
   }
+  if(!great) {
+    // A second roof and carved frieze sit above the existing gate opening.
+    polygon(g,style.wood[0],[[-50,y-26],[-44,y-55],[44,y-55],[50,y-26]]);
+    rail(g,y-50,-47,47,style.wood,style.metal);
+    for(let x=-36;x<=36;x+=12) {
+      pixel(g,x-4,y-42,8,9,style.tiles[0]);
+      polygon(g,style.metal[2],[[x,y-42],[x+3,y-38],[x,y-34],[x-3,y-38]]);
+    }
+    entranceRoof(g,120,y-50,22,style,true);
+    for(const side of [-1,1]) {
+      const x=side*59;
+      pixel(ground,x-5,-50,10,27,style.wood[0]);
+      pixel(ground,x-4,-49,8,25,style.metal[1]);
+      pixel(ground,x-3,-47,6,21,style.enamel);
+      for(let i=0;i<3;i++) {
+        const py=-43+6*i;
+        polygon(ground,style.metal[2],[[x,py-2],[x+2,py],[x,py+2],[x-2,py]]);
+      }
+    }
+  }
   gateInscription(g,item.name,y+3,style);
   for(const side of [-1,1]) {
     const x=side*(great?64:45);
     pixel(g,x,y+5,1,10,style.metal[2]);
-    warmLantern(g,x,y+20,great?.77:.62);
+    warmLantern(g,x,y+20,great?1.02:.89);
   }
   const composite=image.getContext('2d');
   composite.drawImage(base,0,0);

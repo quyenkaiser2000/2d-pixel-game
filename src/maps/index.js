@@ -29,6 +29,10 @@ export const maps = new Map([
       sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.webp',import.meta.url).href,
       herbHall:new URL('../../assets/maps/tong-mon/linh-duoc-cac.webp',import.meta.url).href,
       sealGate:new URL('../../assets/maps/tong-mon/cong-tran-uyen.webp',import.meta.url).href,
+      huyetPhong:new URL('../../assets/maps/tong-mon/huyet-phong-tran-mach.webp',import.meta.url).href,
+      thanhTam:new URL('../../assets/maps/tong-mon/thanh-tam-co-tung.webp',import.meta.url).href,
+      vanDiep:new URL('../../assets/maps/tong-mon/van-diep-duoc-thu.webp',import.meta.url).href,
+      nganNguyet:new URL('../../assets/maps/tong-mon/ngan-nguyet-linh-thu.webp',import.meta.url).href,
       sectGuides:new URL('../../assets/maps/tong-mon/de-tu.webp',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href

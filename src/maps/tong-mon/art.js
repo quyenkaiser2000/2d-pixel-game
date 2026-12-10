@@ -230,47 +230,6 @@ export function buildingSprite(item,atlases={}) {
   return item.type==='bell-arch' ? splitEntrance(sprite,'fallback') : sprite;
 }
 
-export function groveTreeSprite(seed,kind) {
-  const image=canvas(103,120),ctx=image.getContext('2d'),random=randomFrom(seed);
-  ctx.translate(51,111);
-  const shade=kind==='autumn'?['#715c54','#8f784f','#af944f','#cfac5c','#dbc17d']
-    :kind==='cloud'?['#545268','#716382','#8a7898','#b398aa','#c8b0bf']
-    :kind==='silver'?['#455f6c','#748e9c','#a3bdc5','#cadee0','#eef3eb']
-    :kind==='jade'?['#32545c','#41776f','#5cb9a0','#a5e0b8','#ccedd0']
-    :kind==='coral'?['#694f50','#a06f5a','#d58565','#e6b163','#ffe0a5']
-    :kind==='crimson'?['#3b2830','#6e2634','#a83a44','#d6655e','#f29a86']
-    :kind==='plum'?['#40283a','#7a3452','#b05474','#de8aa4','#f6c2d0']
-    :kind==='orchid'?['#493754','#74547c','#a87eb2','#d6a1c9','#edcbdf']
-      :['#4c4655','#675c6c','#847487'];
-  ellipse(ctx,'#25383a43',12,0,37,6);
-  polygon(ctx,shade[0],[[-5,2],[-2,-16],[-5,-42],[-1,-58],[2,-93],[6,-97],[4,-66],
-    [4,-53],[8,-37],[4,-17],[7,3]]);
-  detailLine(ctx,-3,0,2,-53,shade[1],2);
-  for(const [x,y,tipX,tipY] of [[0,-39,-28,-68],[4,-47,29,-72],[0,-56,-20,-85],
-    [2,-65,21,-93],[4,-76,6,-108]]) {
-    detailLine(ctx,x,y,(x+tipX)/2,tipY+10,shade[0],3);
-    detailLine(ctx,(x+tipX)/2,tipY+10,tipX,tipY,shade[1]);
-    if(kind==='withered') {
-      detailLine(ctx,tipX,tipY,tipX-4,tipY-9,shade[1]);
-      detailLine(ctx,(x+tipX)/2,tipY+10,tipX+8,tipY-5,shade[2]);
-      ellipse(ctx,'#a18c9b4c',tipX-2,tipY,3,1);
-      continue;
-    }
-    const radius=9+random()*9;
-    polygon(ctx,shade[1],[[tipX-radius,tipY],[tipX-radius+3,tipY-radius*.49],[tipX-3,tipY-radius*.88],
-      [tipX+radius*.51,tipY-radius*.62],[tipX+radius,tipY-2],[tipX+radius*.74,tipY+6],
-      [tipX,tipY+radius*.68],[tipX-radius*.70,tipY+radius*.48]]);
-    for(let i=0;i<68;i++) {
-      const angle=random()*Math.PI*2, distance=Math.sqrt(random())*radius;
-      const px=tipX+Math.cos(angle)*distance,py=tipY+Math.sin(angle)*distance*.63;
-      const color=shade[py<tipY?2+i%3:1+i%3];
-      pixel(ctx,px,py,1+random()*4,1+random()*3,color);
-      if(i%7===0) pixel(ctx,px-1,py-1,2,1,shade[4]);
-    }
-  }
-  return image;
-}
-
 export function createRockSprite(seed,palette) {
   const image=canvas(188,158),ctx=image.getContext('2d'),random=randomFrom(seed);
   ctx.scale(2,2);

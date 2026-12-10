@@ -3,12 +3,12 @@ import {mapWidth} from './layout.js';
 import {ascentFlights} from './ascent-layout.js';
 
 const grass=[
-  [104,129,82],[147,151,120],[82,127,112],
-  [113,138,73],[131,108,144],[91,85,103],[132,156,172]
+  [84,115,86],[137,144,120],[66,108,104],
+  [98,124,70],[103,89,133],[75,65,93],[116,143,166]
 ];
 const slate=[
-  [77,88,79],[95,110,119],[75,104,103],
-  [85,105,71],[98,83,121],[70,67,87],[91,116,145]
+  [59,80,82],[76,95,109],[58,89,91],
+  [68,91,69],[84,73,111],[62,53,84],[75,99,135]
 ];
 const drops=[6,14,25,39,57,79,106,139,177,221,274,332];
 
@@ -50,8 +50,16 @@ function cloudsAt(x,y) {
   const strand=clamp((field(x/160,(y+drift*48)/21,9)-.54)*1.3,0,.38)*(1-bank);
   const haze=clamp((y-100)/1800,0,1);
   const ridge=distantRidge(x,y,176,238,1)*10+distantRidge(x+290,y,315,120,3)*13;
-  const gray=bank*71+light*22+strand*31;
-  return [103+haze*26+gray-ridge,137+haze*19+gray*.86-ridge*.80,163+haze*15+gray*.68-ridge*.49,bank];
+  const gray=bank*75+light*27+strand*34;
+  const jade=field(x/960,(y+x*.11)/430,17);
+  const veil=field(x/270,(y-x*.08)/37,21);
+  const banks=clamp((veil-.49)*1.7,0,.72)*bank;
+  return [
+    54+haze*21+gray+banks*34+(1-jade)*19-ridge,
+    75+haze*18+gray*1.18+banks*43+jade*20-ridge*.80,
+    114+haze*12+gray*.96+banks*37+jade*12-ridge*.49,
+    bank
+  ];
 }
 
 // Columns have their own fracture, shade and reach below the rim. World-space

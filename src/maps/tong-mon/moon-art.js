@@ -319,10 +319,6 @@ export function drawAstrolabe(ctx,{x,y},time,reducedMotion,ringOpacity=1) {
   ctx.save();
   ctx.globalAlpha*=ringOpacity;
   const cy=y-61, phase=reducedMotion?.5:time*.65;
-  const light=ctx.createRadialGradient(x,cy,3,x,cy,48);
-  light.addColorStop(0,'#daf9ff5c');light.addColorStop(.56,'#72cbe331');light.addColorStop(1,'#5bb9d900');
-  ctx.fillStyle=light;
-  ctx.fillRect(x-50,cy-50,100,100);
   const orbit=(rx,ry,tilt,color,width)=>{
     ctx.beginPath();
     ctx.ellipse(x,cy,rx,ry,tilt,0,2*Math.PI);

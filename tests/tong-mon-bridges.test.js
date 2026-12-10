@@ -2,6 +2,7 @@ import {arenaStairs,gatePavilions,hitsArenaEdge,hitsPavilionBase,pavilionPlatfor
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
+import {traceWalk} from '../src/engine/walk-collision.js';
 import {bridgeOffset,slideAlongBridge} from '../src/maps/tong-mon/bridges.js';
 import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
 import {islandPools} from '../src/maps/tong-mon/island-layout.js';
@@ -144,6 +145,24 @@ test('Scenery collision is confined to tree roots and boulder bases',()=>{
   assert.equal(solid(195,198),true);
   assert.equal(solid(182,198),true);
   assert.equal(solid(195,183),false);
+});
+
+test('A sacred tree blocks movement across its planted bed up to the stone rim',()=>{
+  const solid=createSceneryCollision([
+    {type:'tree',x:95,y:100,size:1,planter:{rx:61,ry:27,dy:-1}}
+  ]);
+  assert.equal(solid(34,99),true);
+  assert.equal(solid(156,99),true);
+  assert.equal(solid(95,126),true);
+  assert.equal(solid(157,99),false);
+  assert.equal(solid(95,127),false);
+  assert.equal(solid(152,118),false);
+
+  const walk=(x,y)=>!solid(x,y);
+  const intoRim=traceWalk(walk,145,140,0,-85);
+  assert.equal(intoRim.blocked,true);
+  assert.ok(intoRim.y>112 && intoRim.y<118);
+  assert.equal(traceWalk(walk,161,140,0,-85).blocked,false);
 });
 
 test('The Moon Terrace stops at its visible rim, with its stairway and bridge landings open',()=>{

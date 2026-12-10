@@ -3,13 +3,16 @@ import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget} from '../../npcs/training-target.js';
-import {pineSprite} from './pine-art.js';
+import {createForestEffects} from './forest-effects.js';
+import {forestObject,plantSacredTrees,understory,wildTree} from './forest-layout.js';
+import {drawHuyetFrontQi} from './huyet-phong.js';
+import {drawGroveFrontQi} from './sacred-tree-qi.js';
 import {drawKoi,drawWaterfall} from './van-kiem-art.js';
 import {drawSealBrazier,drawSpiritFlame} from './tran-uyen-art.js';
 import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {slideAlongBridge} from './bridges.js';
 import {buildingSprite,createRockSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
-  drawRune,drawSign,groveTreeSprite,guideSprite} from './art.js';
+  drawRune,drawSign,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
 import {retreatEntrance} from '../cultivation-retreat.js';
 import {createSceneryCollision,gateFootings} from './scenery-collision.js';
@@ -25,16 +28,11 @@ import {drawAstrolabe,drawMoonLight,drawMoonPavilionBase,drawMoonPavilionUpper} 
 import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
   signs,sites,spawn,stairAt,stairPitch,trainingLocations,tangShift} from './layout.js';
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
+import {createSectAmbience} from './ambience.js';
 import {drawBrazier,drawGallery,drawPlazaPillar,drawRitualRipples,drawRitualTablet,plazaPillars} from './plaza-art.js';
 import {braziers,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
   inRitualWater,insideCourt,plazaObstacles,ring,ritual,ritualTablet,skywalk,terraces} from './plaza-layout.js';
 
-const treePalettes=[
-  ['#243e35','#395c40','#57784b','#779559'],['#223e37','#355748','#4e7860','#739476'],
-  ['#283f48','#35595c','#517d72','#799789'],['#334536','#4c6342','#708658','#8e9f62'],
-  ['#38394f','#50546b','#696982','#8980a1'],['#323244','#484858','#5e5e6c','#807987']
-];
-const pineLights=['#9aab68','#9db087','#a6b7a1','#a5b375','#a597b2','#8a8797'];
 const rockPalettes=[
   ['#58645a','#7c8c78','#a6a78c'],['#65766e','#879b8b','#b9bda5'],
   ['#526d72','#779397','#a7b6af'],['#59765b','#829878','#aabb95'],
@@ -75,18 +73,10 @@ function drawQuestMarker(ctx,x,head,marker,zoom) {
   ctx.restore();
 }
 
-let plantModels,rockModels,overview;
+let rockModels,overview;
 
 function spawnObjects(land,atlases) {
   const random=randomFrom(15377);
-  const models=plantModels??=treePalettes.map((colors,i)=>Array.from({length:11},(_,n)=>{
-    const seed=33461+i*887+n*547;
-    if(n>=5 && i===2) return {image:groveTreeSprite(seed,'jade'),density:1,anchor:9};
-    if(n>=4 && i===3) return {image:groveTreeSprite(seed,n%2?'autumn':'coral'),density:1,anchor:9};
-    if(n>=4 && i===4) return {image:groveTreeSprite(seed,n%2?'orchid':'cloud'),density:1,anchor:9};
-    if(n>=5 && i===5) return {image:groveTreeSprite(seed,'withered'),density:1,anchor:9};
-    return {image:pineSprite(seed,colors,pineLights[i],n%3!==0),density:2,anchor:6};
-  }));
   const rocks=rockModels??=rockPalettes.map((colors,i)=>Array.from({length:7},(_,n)=>({
     ...createRockSprite(1873+i*267+n*601,colors),density:2,anchor:9
   })));
@@ -99,10 +89,14 @@ function spawnObjects(land,atlases) {
     (x>1440 && x<1970 && y>1215 && y<1390) || insideCourt(x,y,entranceCourt,15) ||
     (Math.abs(x-1700)<108 && y>1330);
   function addPlant(x,y,biome,size,type,form) {
-    const variants=type==='tree'?models[biome]:rocks[biome];
-    const variant=Math.floor(random()*variants.length);
-    const {image,density,anchor,outline}=variants[form ?? variant];
+    const count=type==='tree'?11:rocks[biome].length;
+    const variant=Math.floor(random()*count);
     const widthScale=.79+random()*.42;
+    if(type==='tree') {
+      objects.push(wildTree(x,y,biome,form??variant,size,widthScale));
+      return;
+    }
+    const {image,density,anchor,outline}=rocks[biome][form??variant];
     objects.push({type,x,y,size,image,outline,anchor:anchor*size,w:image.width*size*widthScale/density,
       h:image.height*size/density});
   }
@@ -140,14 +134,12 @@ function spawnObjects(land,atlases) {
   for(const [x,y,size] of [[1394,428,2.8],[1283,492,2.15],[1458,342,2.2],
     [1610,320,2.4],[1865,321,2.5],[1989,381,2.6],[2113,516,2.4],[2169,653,1.37],
     [1222,709,1.66],[1350,438,1.57]]) addPlant(x,y,1,size,'rock');
-  for(const [x,y,kind,size,seed] of [[2585,1205,'crimson',1.15,71],[3110,1195,'plum',1.1,72],[2550,1430,'crimson',1.2,73],
-    [3150,1425,'crimson',1.1,74],[3050,1590,'plum',1.0,75],[3030,1118,'crimson',1.0,76],[2500,1310,'plum',.95,77],[2620,1345,'crimson',.85,78]]) {
-    const image=groveTreeSprite(seed*131,kind);
-    objects.push({type:'tree',x,y,image,w:image.width*size,h:image.height*size,size,anchor:8});
+  for(const [x,y,kind,size,seed] of [[2585,1205,'ember',1.02,71],[3110,1195,'purple',.96,72],[2550,1430,'ember',.95,73],
+    [3050,1590,'purple',.89,75],[3030,1118,'ember',.95,76],[2500,1310,'purple',.85,77],[2620,1345,'ember',.72,78]]) {
+    objects.push(forestObject(x,y,kind,seed%3===0?'ancient':'mature',seed*131,size));
   }
   for(const {x,y,seed,size=1.12} of [...gardenTrees,...moonGroves]) {
-    const image=groveTreeSprite(seed,'silver');
-    objects.push({type:'tree',x,y,image,w:image.width*size,h:image.height*size,size,anchor:8});
+    objects.push(forestObject(x,y,'silver','mature',seed,size*.92));
   }
   for(const [x,y,gap] of [
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
@@ -178,7 +170,7 @@ function spawnObjects(land,atlases) {
     ...galleries.map(bounds=>({type:'gallery',x:bounds.x+bounds.w/2,y:bounds.y+bounds.h,bounds})),
     ...braziers,
     {type:'sign',x:ring.x+66,y:ring.y+99,text:'Võ đài luyện kiếm'},
-    {type:'sign',x:1338,y:1054,text:'Vườn tĩnh tu'},
+    {type:'sign',x:1295,y:1067,text:'Vườn tĩnh tu'},
     ...signs.map(item=>({...item,type:'sign'})),
     ...guides.map(item=>guideSprite({...item,type:'guide'},atlases?.sectGuides)),
     ...herbs.map(item=>({...item,type:'herb'})));
@@ -202,7 +194,7 @@ export function createMap(ctx,atlases) {
   const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
   let state=getJourneyState();
   let journey;
-  const objects=spawnObjects(land,atlases).filter(item=>{
+  const scenery=spawnObjects(land,atlases).filter(item=>{
     const {type,x,y,w,h,anchor}=item;
     if(type!=='rock' && type!=='tree') return true;
     if(overlapsAscent(x-w*.47,y-h*.85,x+w*.47,y+anchor+3)) return false;
@@ -219,11 +211,17 @@ export function createMap(ctx,atlases) {
     if(type==='tree' && x>2180 && x<=skywalk.west.x+skywalk.west.w && y<718 && y>skywalk.y) return false;
     return !insideCourt(x,y,skywalk.west,31) && !insideCourt(x,y,skywalk.east,12);
   });
+  const objects=plantSacredTrees(scenery,atlases);
+  objects.push(...understory(land,objects));
   objects.push(herbKilnSprite(herbKiln),...herbOutcrops.map(rock=>valleyRockSprite(rock,false)),
     ...sealOutcrops.map(rock=>valleyRockSprite(rock,true)));
   const scenerySolidAt=createSceneryCollision(objects);
   const hall=objects.find(item=>item.style==='citadel');
   const moonPavilion=objects.find(item=>item.style==='moon');
+  const ambience=createSectAmbience(land,moonPavilion);
+  const forestEffects=createForestEffects(land,objects);
+  const greatMaple=objects.find(item=>item.huyetPhong);
+  const greatGroves=objects.filter(item=>item.drawCanopyBody && !item.huyetPhong);
   const [moonStair]=moonStairs;
   const hallLeft=hall.x-hall.w/2, hallBottom=hall.y+hall.anchor;
   const training=createTrainingTargets(trainingLocations);
@@ -276,8 +274,8 @@ export function createMap(ctx,atlases) {
     else if(type==='island-structure') drawIslandStructure(ctx,item,hero);
     else if(type==='waterfall') drawWaterfall(ctx,item,time);
     else if(type==='koi') drawKoi(ctx,item,time);
-    else if(type==='spirit-flame') drawSpiritFlame(ctx,item,time);
-    else if(type==='seal-brazier') drawSealBrazier(ctx,item,time);
+    else if(type==='spirit-flame') drawSpiritFlame(ctx,item,time,effects.reducedEffects.matches);
+    else if(type==='seal-brazier') drawSealBrazier(ctx,item,time,effects.reducedEffects.matches);
     else if(item===moonPavilion) drawMoonPavilionUpper(ctx,item);
     else if(item.entranceLayers) {
       const depth=y-hero.y, side=Math.abs(hero.x-x)/item.w;
@@ -302,13 +300,27 @@ export function createMap(ctx,atlases) {
       drawGallery(ctx,item.bounds);
       ctx.restore();
     }
-    else {
-      const {image,w,h}=item;
-      const anchor=item.anchor ?? (type==='tree'?7:8)*item.size;
-      const lean=type==='tree'?plantBend(item,effects.reducedEffects.matches)*.18:0;
+    else if(item.drawCanopyBody) {
+      const px=hero.x-x,py=hero.y-y;
       ctx.save();
-      if(y>hero.y && y-h<hero.y-15 && Math.abs(hero.x-x)<w*.36) {
-        ctx.globalAlpha=.54;
+      ctx.translate(x,y);
+      ctx.imageSmoothingEnabled=false;
+      const reduced=effects.reducedEffects.matches;
+      item.drawCanopyBody(ctx,px,py,time,reduced);
+      if(item.huyetPhong) drawHuyetFrontQi(ctx,px,py,time,reduced);
+      else if(!reduced) drawGroveFrontQi(ctx,item,px,py,time);
+      ctx.restore();
+    }
+    else {
+      const {image,w,h,age}=item;
+      const anchor=item.anchor ?? (type==='tree'?7:8)*item.size;
+      const plant=type==='tree' || type==='shrub',reduced=effects.reducedEffects.matches;
+      const breeze=plant && !reduced?Math.sin(time*.78+x*.061+y*.034)*(age==='sacred'?.009:.023):0;
+      const lean=plant?breeze+plantBend(item,reduced)*(age==='sacred'?.072:.135):0;
+      ctx.save();
+      if(y>hero.y && y-h<hero.y-15) {
+        const cover=clamp((w*.46-Math.abs(hero.x-x))/(w*.14),0,1);
+        ctx.globalAlpha=1-cover*(type==='tree'?.67:.46);
       }
       ctx.translate(x,y);
       ctx.imageSmoothingEnabled=false;
@@ -324,13 +336,14 @@ export function createMap(ctx,atlases) {
     [48,21],[38,20],[33,16],[22,15],[12,10],[4,6]];
   const onTop=(x,y)=>moonWalkableAt(x,y,land.crossings) ?? land.marginAt(x,y)>2;
   const treeShadows=new Map(shadowObjects.filter(({type})=>type==='tree').map(item=>{
-    const {x,y,size}=item;
+    const {x,y,size,age}=item;
+    const reach=size*(age==='sacred'?1.6:age==='ancient'?1.17:1);
     const points=treePoints.map(([a,b])=>{
       let span=1;
-      while(span>.125 && !onTop(x+a*size*span,y+b*size*span)) span/=2;
-      return [x+a*size*span,y+b*size*span];
+      while(span>.125 && !onTop(x+a*reach*span,y+b*reach*span)) span/=2;
+      return [x+a*reach*span,y+b*reach*span];
     });
-    return [item,{points,radius:Math.min(10*size,Math.max(3,land.marginAt(x,y)))}];
+    return [item,{points,radius:Math.min(10*reach,Math.max(3,land.marginAt(x,y)))}];
   }));
 
   function drawSceneryShadow(item) {
@@ -387,12 +400,16 @@ export function createMap(ctx,atlases) {
       const gardenCenterY=herbGarden.y+herbGarden.h/2;
       const atGarden=clamp(1-Math.max(0,Math.abs(hero.x-herbGarden.axis)-100)/130,0,1)*
         clamp(1-Math.max(0,Math.abs(hero.y-gardenCenterY)-100)/110,0,1);
-      const baseZoom=1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18);
+      const atMaple=greatMaple?clamp((322-Math.hypot(hero.x-greatMaple.x,hero.y-greatMaple.y))/205,0,1):0;
+      const groveDistance=greatGroves.reduce((nearest,{x,y})=>
+        Math.min(nearest,Math.hypot((hero.x-x)*.86,hero.y-y+60)),Infinity);
+      const atGrove=clamp((310-groveDistance)/200,0,1);
+      const baseZoom=1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18,atMaple*.25,atGrove*.28);
       const hallRoof=hallBottom-hall.h;
       const hallZoom=viewport.height*(safeFeet-safeRoof)/Math.max(1,hero.y-hallRoof);
       const zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,
         (baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall)*mountZoomTarget(hero)*userZoom);
-      const lead=32+reveal*39+inCourt*24+atMoon*91+atHall*182+atIsland*46;
+      const lead=32+reveal*39+inCourt*24+atHall*182+atIsland*46+atMaple*61+Math.max(atMoon*91,atGrove*96);
       const arrival=clamp((hero.x-2200)/140,0,1)*clamp((2520-hero.x)/181,0,1)*
         clamp((hero.y-526)/53,0,1)*clamp((747-hero.y)/85,0,1);
       const eastLead=arrival*Math.min(118,viewport.width*.15/zoom);
@@ -448,6 +465,7 @@ export function createMap(ctx,atlases) {
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
       painter.drawGround(ctx,cx,cy,width,height,headingX,headingY);
+      ambience.drawGround(ctx,cx,cy,width,height,time,reduced);
       // The main stairs are part of the hall sprite and sit behind the actor.
       if(cx<hallLeft+hall.w && cx+width>hallLeft && cy<hallBottom && cy+height>hallBottom-hall.h) {
         ctx.drawImage(hall.image,hallLeft,hallBottom-hall.h,hall.w,hall.h);
@@ -461,6 +479,7 @@ export function createMap(ctx,atlases) {
       }
       if(!effects.reducedEffects.matches && Math.abs(hero.x-ritual.x)<width/2+ritual.rx &&
           Math.abs(hero.y-ritual.y)<height/2+ritual.ry+90) drawRitualRipples(ctx,time);
+      forestEffects(ctx,cx,cy,width,height,time,reduced);
       for(const item of shadowObjects) {
         if(item.x>=cx-65 && item.x<cx+width+65 && item.y>=cy-6 && item.y<cy+height+38) {
           drawSceneryShadow(item);
@@ -482,9 +501,11 @@ export function createMap(ctx,atlases) {
       for(const item of objects) {
         if(item===hall || (item===moonPavilion && onMoonStair)) continue;
         if(!heroDrawn && item.y>hero.y) {actor.drawAfterimages();actor.drawHero(lift);heroDrawn=true;}
-        const margin=Math.max(80,(item.w ?? item.bounds?.w ?? 0)/2);
-        if(item.x<cx-margin || item.x>cx+width+margin || item.y<cy-14 ||
-            item.y>cy+height+(item.h ?? item.bounds?.h ?? 60)) continue;
+        const margin=item.drawCanopyBody?Math.max(-item.spriteLeft,item.w+item.spriteLeft)+85:
+          Math.max(80,(item.w ?? item.bounds?.w ?? 0)/2);
+        const overhang=item.drawCanopyBody?item.anchor+12:14;
+        const above=item.drawCanopyBody?item.h-item.anchor+40:item.h ?? item.bounds?.h ?? 60;
+        if(item.x<cx-margin || item.x>cx+width+margin || item.y<cy-overhang || item.y>cy+height+above) continue;
         drawObject(item,hero,effects,time);
       }
       if(!heroDrawn) {actor.drawAfterimages();actor.drawHero(lift);}

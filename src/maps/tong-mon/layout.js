@@ -120,7 +120,7 @@ export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 export const signs=[
   {x:946,y:934,text:'Xưởng rèn'},
   {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},
-  {x:1736,y:1819,text:'← Bậc Tùng Nhai'},
+  {x:1736,y:1801,text:'← Bậc Tùng Nhai'},
   {x:1525,y:1514,text:'Vọng Vân →'},
   {x:1765,y:1360,text:'↑ Cổng lớn'},
   {x:1197,y:895,text:'← Vấn Kiếm'},

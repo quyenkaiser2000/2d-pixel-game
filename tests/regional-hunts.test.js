@@ -73,3 +73,14 @@ test('Dưỡng Tức Tán hồi thể lực dùng cho lần lướt kế tiếp 
   assert.equal(motion.action('dash',1,t),true);
   assert.ok(motion.stamina()<35);
 });
+
+test('Quái vùng không đánh người đứng ở điểm chuyển bản đồ Rừng Tuyết',()=>{
+  const hits=[];
+  const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer:player=>hits.push(player.accountId)});
+  const landing=actor(1,445,316), outside=actor(2,334,280);   // cạnh Hàn Nha Thử, cách điểm chuyển 116 px
+  let now=Date.now();
+  for (let i=0;i<120;i++) { hunts.tick([landing],now,.066); now+=66; }
+  assert.deepEqual(hits,[]);
+  for (let i=0;i<120;i++) { hunts.tick([outside],now,.066); now+=66; }
+  assert.ok(hits.includes(2));
+});

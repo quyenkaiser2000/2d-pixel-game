@@ -1,5 +1,13 @@
 import {huntSpecies} from './regional-hunts.js';
 
+// Quái thường Rừng Tuyết dùng lại sprite sheet của trại cũ: 6 khung × 4 hàng (đứng, đi, đánh, gục), mỗi khung 64×48.
+const sheet={cellWidth:64,cellHeight:48,frames:6,rows:{idle:0,walk:1,attack:2}};
+function sheetFrame(hunt,now) {
+  if (hunt.phase==='windup' || hunt.phase==='recovery') return [sheet.rows.attack,hunt.phase==='windup'?Math.floor(now/150)%3:3];
+  if (hunt.phase==='chase') return [sheet.rows.walk,Math.floor(now/110)%sheet.frames];
+  return [sheet.rows.idle,Math.floor(now/260)%sheet.frames];
+}
+
 const hardColors={
   'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'bac-minh':'#99e8ff'
 };
@@ -20,7 +28,7 @@ export function createHuntRenderer(ctx) {
       }
       const color=hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
-      const size=species.elite?64:34;
+      const size=species.elite?64:existing?46:34;
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       ctx.fillStyle='#12232a70';
@@ -50,22 +58,32 @@ export function createHuntRenderer(ctx) {
         ctx.imageSmoothingEnabled=false;
         if (hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
-        const height=existing?size:Math.round(size*image.naturalHeight/image.naturalWidth);
-        ctx.drawImage(image,-size/2,-height+bob,size,height);
+        if (existing) {
+          // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
+          const [row,frame]=sheetFrame(hunt,now);
+          const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
+          ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
+            -size/2,-height+bob+6,size,height);
+        } else {
+          const height=Math.round(size*image.naturalHeight/image.naturalWidth);
+          ctx.drawImage(image,-size/2,-height+bob,size,height);
+        }
         ctx.restore();
       }
+      // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
+      const top=existing?-30:-size-5;
       ctx.fillStyle='#15232d';
-      ctx.fillRect(-size*.35,-size-5,size*.7,4);
+      ctx.fillRect(-size*.35,top,size*.7,4);
       ctx.fillStyle=locked===hunt.id?'#ffcb83':'#c85b59';
-      ctx.fillRect(-size*.35+1,-size-4,(size*.7-2)*hunt.hp/hunt.maxHp,2);
+      ctx.fillRect(-size*.35+1,top+1,(size*.7-2)*hunt.hp/hunt.maxHp,2);
       if (locked===hunt.id || species.elite) {
         ctx.textAlign='center';
         ctx.font='bold 11px system-ui';
         ctx.strokeStyle='#13232e';
         ctx.lineWidth=3;
-        ctx.strokeText(species.name,0,-size-9);
+        ctx.strokeText(species.name,0,top-4);
         ctx.fillStyle=color;
-        ctx.fillText(species.name,0,-size-9);
+        ctx.fillText(species.name,0,top-4);
       }
       ctx.restore();
     }

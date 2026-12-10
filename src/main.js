@@ -1730,15 +1730,29 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
   return true;
 }
 
+// Máy chủ chỉ cho đổi bản đồ khi đứng ở điểm chuyển của bản đồ hiện tại.
+// Đang ở xa thì tự chạy tới đó; tới nơi là đổi bản đồ luôn, không phải chọn lại.
+let departureToken=0;
 async function walkToDeparture(id) {
   const point=travelPoint(activeMap,id);
   if (!onlineAccount || !game || !point || atTravelPoint(activeMap,id,liveHero)) return true;
-  if (await game.goTo(...point,{arrivalRadius:42})) {
-    showStatus('Đang đi tới điểm chuyển bản đồ. Chọn bản đồ lại khi tới nơi.');
+  const token=++departureToken, session=game, from=activeMap, hero=liveHero;
+  if (!await game.goTo(...point,{arrivalRadius:42})) {
+    showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
     return false;
   }
-  showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
-  return false;
+  showStatus(`Đang đi tới điểm chuyển bản đồ để sang ${maps.get(id)?.name ?? id}…`);
+  for (;;) {
+    await new Promise(resolve=>setTimeout(resolve,120));
+    // Chọn đích khác, đổi bản đồ hoặc phiên chơi mới: bỏ chuyến này.
+    if (token!==departureToken || game!==session || activeMap!==from || liveHero!==hero || pendingMap) return false;
+    if (atTravelPoint(activeMap,id,liveHero)) return true;
+    // Hết đường mà chưa tới (người chơi tự di chuyển hoặc nhân vật bị hạ): dừng, không đổi bản đồ.
+    if (!liveHero.destination || liveHero.hp<=0) {
+      showStatus('Đã dừng đi tới điểm chuyển bản đồ.');
+      return false;
+    }
+  }
 }
 
 for (const [id, info] of maps) {
@@ -1759,7 +1773,7 @@ for (const [id, info] of maps) {
 
 hud.travelToMap = async id => {
   if (!game || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return;
-  if (await showMap(id)) {
+  if (await walkToDeparture(id) && await showMap(id)) {
     rememberMapInUrl(id);
   }
 };

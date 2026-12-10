@@ -132,5 +132,19 @@ test('Hạ quái vùng trả về đồ vừa rơi để báo người chơi, h�
   for (const gift of first[0].gifts) assert.ok(gift.id && gift.name && gift.count>0);
   for (let i=1;i<lootSources[source].limit;i++) await store.rewardHuntDefeat(source,'hunt:'+i,[who.id],at+i);
   const limited=await store.rewardHuntDefeat(source,'hunt:over',[who.id],at+999);
-  assert.deepEqual(limited,[{accountId:who.id,gifts:null}]);
+  assert.deepEqual(limited,[{accountId:who.id,source,event:'hunt:over',gifts:null}]);
+});
+
+test('Rương Hàn Băng Huyền Thú và dơi trả về đồ của từng người đã vào lượt để báo và tự nhận',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('vao_bi_canh'), outsider=await playerAccount('ngoai_bi_canh');
+  const at=Date.UTC(2026,11,11,4,0,0);
+  db.prepare('insert into dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)').run('run-1',null,'dong-bang-mach',at+3_600_000);
+  db.prepare('insert into dungeon_run_members (run_id,account_id,entered_at) values (?,?,?)').run('run-1',who.id,at);
+  const bats=await store.rewardBatDefeat('run-1','life:bat-0:1',[who.id,outsider.id],at);
+  assert.deepEqual(bats.map(({accountId,source})=>[accountId,source]),[[who.id,'ice-bat']]);
+  const chest=await store.settleIceDungeon('run-1',[who.id,outsider.id],at+1);
+  assert.equal(chest.length,1);
+  assert.equal(chest[0].event,'clear:run-1');
+  assert.ok(chest[0].gifts.some(({id})=>id==='bang-mach-tinh-hach'));
 });

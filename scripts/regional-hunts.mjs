@@ -145,7 +145,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered})
         for (const [key,{source,event,killer,now}] of pending) {
           const results=await store(source,event,[killer],now);
           pending.delete(key);
-          for (const {accountId,gifts} of results??[]) delivered?.({source,event,accountId,gifts});
+          for (const result of results??[]) delivered?.(result);
         }
       } catch (error) {
         nextWrite=Date.now()+1000;

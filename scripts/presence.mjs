@@ -252,7 +252,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       try {
         const state={lifeId,hp,respawnAt:phase==='defeated'?now+(respawnMs??0):0};
         const batches=batch.map(([lifeId,byAccount])=>({lifeId,entries:[...byAccount].map(([accountId,damage])=>({accountId,damage}))}));
-        if (persistence.persistBossLoot) await persistence.persistBossLoot(kunRules.id,state,batches,defeats,now);
+        if (persistence.persistBossLoot) for (const result of await persistence.persistBossLoot(kunRules.id,state,batches,defeats,now) ?? []) deliverLoot(result);
         else {
           for (const {lifeId,entries} of batches) await persistence.addWorldBossDamage?.(kunRules.id,lifeId,entries);
           await persistence.saveWorldBoss(kunRules.id,state,now);
@@ -286,12 +286,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       try {
         while (room.batRewards.length) {
           const {bat,encounter,ids,at}=room.batRewards[0];
-          await persistence.rewardBatDefeat(room.id,encounter,ids,at);
+          for (const result of await persistence.rewardBatDefeat(room.id,encounter,ids,at) ?? []) deliverLoot(result);
           room.batRewards.shift();
           room.batPending?.delete(bat);
         }
         if (room.defeatedAt && !room.completed) {
-          if (persistence?.settleIceDungeon) await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt);
+          if (persistence?.settleIceDungeon) for (const result of await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt) ?? []) deliverLoot(result);
           else await persistence?.finishDungeonRun?.(room.id,room.defeatedAt);
           room.completed=true;
         }
@@ -422,9 +422,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??(from===seaMapId?'vong-trieu':'tong-mon'))) {
                 return deny('Hãy trở lại bản đồ lúc vào.');
               }
-              // Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không qua cổng trên bản đồ:
-              // không bắt đứng ở điểm xuất phát (lượt vào, lịch mở và giao tranh vẫn được kiểm).
-              const panelEntry=dungeons.has(input.m) || (input.m===seaMapId && from==='vong-trieu');
+              // Bí cảnh và Biển Bắc Minh (boss thế giới) vào và ra qua bảng giao diện, không qua cổng trên bản đồ:
+              // không bắt đứng ở điểm xuất phát. Biển vào được từ mọi bản đồ thường; lượt vào bí cảnh,
+              // lịch mở biển và trạng thái giao tranh vẫn được kiểm.
+              const panelEntry=dungeons.has(input.m) || input.m===seaMapId || from===seaMapId;
               if (!panelEntry && !atTravelPoint(from,input.m,player.state) &&
                   !atTravelPoint(from,input.m,player.state,{iceCleared:Boolean(player.dungeonRoom?.defeatedAt)})) {
                 return deny('Hãy đi tới điểm xuất phát hoặc cổng trên bản đồ.');
@@ -676,14 +677,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
+  // Báo người nhận đồ vừa rơi (quái vùng, dơi, rương bí cảnh, Côn Tổ); client tự nhận vào túi.
+  // gifts null nghĩa là đã hết lượt thưởng của nguồn này trong khung giờ hoặc ngày.
+  function deliverLoot({source,event,accountId,gifts}) {
+    for (const [ws,player] of players) if (Number(player.accountId)===Number(accountId)) {
+      send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
+    }
+  }
   const hunts=createRegionalHunts(walkableByMap,{
     store:persistence?.rewardHuntDefeat,
-    // Báo người kết liễu đồ vừa rơi (đã vào mục chờ nhận) hoặc đã hết lượt thưởng trong giờ.
-    delivered({source,event,accountId,gifts}) {
-      for (const [ws,player] of players) if (Number(player.accountId)===Number(accountId)) {
-        send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
-      }
-    },
+    delivered:deliverLoot,
     notify(species,key,ids) {
       for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});

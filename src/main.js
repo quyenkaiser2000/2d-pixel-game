@@ -63,6 +63,7 @@ import {bindSuppliesPanel} from './ui/supplies-panel.js';
 import {kheDrillHarvest,nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
 import {huntSpecies} from './maps/regional-hunts.js';
 import {materialIconUrl} from './ui/loot-icons.js';
+import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
@@ -2206,14 +2207,27 @@ async function claimHuntLoot() {
     }
   } finally { claimingHunts=false; }
 }
-presence.onHuntDefeat(({t,kind,event,gifts,limited})=>{
-  if (t!=='hunt-loot') return;
-  const name=huntSpecies.get(kind)?.name ?? 'quái';
-  if (limited) { showStatus(`Hạ ${name}: đã hết lượt thưởng của loài này trong giờ.`); return; }
-  if (!gifts?.length || !event) return;
+function queueLootClaim(event,gifts,name) {
+  if (!event || !gifts?.length || huntClaims.some(claim=>claim.event===event)) return;
   huntClaims.push({event,gifts,name});
   void claimHuntLoot();
+}
+// Đồ rơi từ quái vùng, dơi Băng Mạch, rương bí cảnh và Côn Tổ: nhận thẳng vào túi.
+presence.onHuntDefeat(({t,kind,event,gifts,limited})=>{
+  if (t!=='hunt-loot') return;
+  const source=lootSources[kind];
+  const name=source?.name ?? huntSpecies.get(kind)?.name ?? 'quái';
+  if (limited) {
+    showStatus(`${name}: đã hết lượt thưởng ${source?.window==='hour'?'trong giờ':'hôm nay'}.`);
+    return;
+  }
+  queueLootClaim(event,gifts,name);
 });
+// Đồ phát khi người chơi đang thoát game (ví dụ rương bí cảnh chốt sau khi rời): nhận khi vào lại.
+async function sweepPendingLoot() {
+  const view=await accounts.loadLoot().catch(()=>undefined);
+  for (const {id,source,gifts} of view?.receipts ?? []) queueLootClaim(id,gifts,lootSources[source]?.name ?? 'Phần thưởng');
+}
 document.querySelector('#hunt-loot-button').addEventListener('click',()=>{
   document.querySelector('#world-boss-dialog').close();
   openDialog(huntLootDialog);
@@ -2267,7 +2281,8 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
     try {
       if (mapDialog.open) mapDialog.close();
       if (dungeons.has(activeMap)) return await leaveIceDungeon();
-      const destination='vong-trieu';
+      // Rời biển: về bản đồ lúc vào (máy chủ cũng chỉ cho về đó); tải lại trang thì về Vọng Triều.
+      const destination=dungeonReturnMap ?? 'vong-trieu';
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
         rememberMapInUrl(destination);
@@ -2280,14 +2295,15 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
   async enter() {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào lúc này.');
-    if (activeMap!=='vong-trieu') throw new Error('Lối vào Bắc Minh ở Quầy đổi tại Trấn Vọng Triều.');
+    // Boss thế giới: vào thẳng Biển Bắc Minh từ mọi bản đồ thường, rời biển thì về lại bản đồ lúc vào.
+    if (dungeons.has(activeMap)) throw new Error('Hãy rời bí cảnh trước khi ra Biển Bắc Minh.');
     dungeonReturnMap=activeMap;
     worldBossEntry=true;
     if (await showMap(seaMapId)) { rememberMapInUrl(seaMapId); document.querySelector('#world-boss-dialog').close(); }
     else worldBossEntry=false;
   },
   async leave() {
-    const destination='vong-trieu';
+    const destination=dungeonReturnMap ?? 'vong-trieu';
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);
@@ -2381,6 +2397,7 @@ accounts.init().then(async ({account, offline}) => {
     }
   }
   if (!player) return;
+  if (onlineAccount) setTimeout(()=>void sweepPendingLoot(),3000);
   if (onlinePractice?.view.active && onlineAccount) {
     resumingPractice=true;
     try {

@@ -12,6 +12,7 @@ const vietnamTime = ms => {
 };
 
 export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,leave}) {
+  let failure = '';
   const find = selector => dialog.querySelector(selector);
   const state = find('[data-wb-state]'), countdown = find('[data-wb-countdown]');
   const bar = find('[data-wb-hp]'), hpText = find('[data-wb-hp-text]'), fighters = find('[data-wb-fighters]');
@@ -63,16 +64,17 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
       : !online() ? 'Đăng nhập để tham gia' : phase === 'closed' ? 'Chưa mở cửa'
       : phase === 'defeated' ? 'Đã bị hạ · chờ hồi sinh' : 'Tiến vào Biển Bắc Minh';
     action.disabled = busy || (!here && (!online() || phase !== 'open'));
-    message.textContent = here ? '' : !online() ? 'Cần đăng nhập tài khoản để vào.' : '';
+    // Giữ lại lỗi của lần bấm trước cho tới khi bấm lại; render chạy mỗi 0,5 giây.
+    message.textContent = !online() && !here ? 'Cần đăng nhập tài khoản để vào.' : failure;
   }
 
   async function perform(operation) {
     if (busy) return;
     busy = true;
-    message.textContent = '';
+    failure = '';
     render();
     try { await operation(); }
-    catch (error) { message.textContent = error.message; }
+    catch (error) { failure = error.message; }
     finally { busy = false; render(); }
   }
 

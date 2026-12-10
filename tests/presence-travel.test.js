@@ -104,7 +104,9 @@ test('Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không bắt
   const [x,y]=mapLandings.get('vong-trieu');
   const sea=await enter({map:'vong-trieu',x,y},'bac-minh');
   assert.equal(sea.message,undefined);
-  // Biển chỉ vào từ Vọng Triều.
+  // Biển Bắc Minh là bản đồ boss thế giới: vào thẳng từ mọi bản đồ thường.
   const elsewhere=await enter({map:'tong-mon',x:1700,y:1095},'bac-minh');
-  assert.ok(elsewhere.message);
+  assert.equal(elsewhere.message,undefined);
+  const desert=await enter({map:'sa-mac',x:900,y:900},'bac-minh');
+  assert.equal(desert.message,undefined);
 });

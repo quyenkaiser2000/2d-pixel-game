@@ -119,33 +119,41 @@ function* dungeonRecipients(runId,ids) {
   return [...new Set(ids)].filter(id=>eligible.has(id)).sort((a,b)=>a-b);
 }
 
-// Trả về đồ vừa rơi của từng người: gifts null là đã hết lượt thưởng trong khung giờ.
-export function* rewardHuntDefeat(source,event,ids,now) {
+// Ghi thưởng cho từng người và trả về đồ vừa rơi để báo họ:
+// {accountId,source,event,gifts}; gifts null là đã hết lượt thưởng trong khung giờ hoặc ngày.
+function* rewardEach(ids,source,event,now,windowKey) {
   const results=[];
-  for (const id of [...new Set(ids)].sort((a,b)=>a-b)) {
-    results.push({accountId:id,gifts:(yield* putLoot(id,event,source,now)) ?? null});
+  for (const id of ids) {
+    results.push({accountId:id,source,event,gifts:(yield* putLoot(id,event,source,now,windowKey)) ?? null});
   }
   return results;
 }
 
+export function* rewardHuntDefeat(source,event,ids,now) {
+  return yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+}
+
 export function* rewardBatDefeat(runId,encounter,ids,now) {
-  for (const id of yield* dungeonRecipients(runId,ids)) yield* putLoot(id,`bat:${runId}:${encounter}`,'ice-bat',now,runId);
+  return yield* rewardEach(yield* dungeonRecipients(runId,ids),'ice-bat',`bat:${runId}:${encounter}`,now,runId);
 }
 
 export function* settleIceDungeon(runId,ids,now) {
-  for (const id of yield* dungeonRecipients(runId,ids)) yield* putLoot(id,`clear:${runId}`,'ice-boss',now,runId);
+  const results=yield* rewardEach(yield* dungeonRecipients(runId,ids),'ice-boss',`clear:${runId}`,now,runId);
   yield* finishDungeonRun(runId,now);
+  return results;
 }
 
 export function* persistBossLoot(bossId,state,batches,defeats,now) {
+  const results=[];
   for (const {lifeId,entries} of batches) yield* addWorldBossDamage(bossId,lifeId,entries);
   for (const {lifeId,at} of defeats) {
     const contributions=yield* worldBossContributions(bossId,lifeId);
     const ids=contributions.filter(({damage})=>damage>=lootSources['kun-boss'].minDamage)
       .map(({accountId})=>accountId).sort((a,b)=>a-b);
-    for (const id of ids) yield* putLoot(id,`boss:${bossId}:${lifeId}`,'kun-boss',at);
+    results.push(...yield* rewardEach(ids,'kun-boss',`boss:${bossId}:${lifeId}`,at));
   }
   yield* saveWorldBoss(bossId,state,now);
+  return results;
 }
 
 const failure=(message,status=409)=>({status,message});

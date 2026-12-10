@@ -422,7 +422,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??(from===seaMapId?'vong-trieu':'tong-mon'))) {
                 return deny('Hãy trở lại bản đồ lúc vào.');
               }
-              if (!atTravelPoint(from,input.m,player.state) &&
+              // Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không qua cổng trên bản đồ:
+              // không bắt đứng ở điểm xuất phát (lượt vào, lịch mở và giao tranh vẫn được kiểm).
+              const panelEntry=dungeons.has(input.m) || (input.m===seaMapId && from==='vong-trieu');
+              if (!panelEntry && !atTravelPoint(from,input.m,player.state) &&
                   !atTravelPoint(from,input.m,player.state,{iceCleared:Boolean(player.dungeonRoom?.defeatedAt)})) {
                 return deny('Hãy đi tới điểm xuất phát hoặc cổng trên bản đồ.');
               }

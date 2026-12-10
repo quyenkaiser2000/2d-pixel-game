@@ -1,6 +1,10 @@
 import { characterSkins, wardrobePreview } from '../characters/heroine-previews.js';
 
-export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
+import {huntCosmetics,huntLookKey} from '../characters/hunt-cosmetics.js';
+import {describeItem} from './item-detail.js';
+import {materialIcon} from './loot-icons.js';
+
+export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, submitLoot, online}) {
   const list = panel.querySelector('[data-appearance-options]');
   const template = panel.querySelector('[data-appearance-option]');
   const preview = panel.querySelector('.appearance-preview');
@@ -8,6 +12,9 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
   const name = panel.querySelector('[data-appearance-name]');
   const equip = panel.querySelector('[data-equip-skin]');
   const status = panel.querySelector('[data-appearance-status]');
+  const trophies = document.createElement('section');
+  trophies.className = 'hunt-appearances';
+  panel.append(trophies);
   let choices = [];
   let player, selected;
 
@@ -66,6 +73,45 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
     }
   });
 
+  function renderHuntLooks() {
+    const stock = player.equipment.materials;
+    const heading = document.createElement('h3');
+    heading.textContent = 'Ngoại trang sưu tầm';
+    const rows = huntCosmetics.filter(({id})=>stock[id]).map(({id,name})=>{
+      const row = document.createElement('div');
+      row.className = 'item-workspace-row';
+      const copy = document.createElement('span');
+      const label = document.createElement('strong');
+      label.textContent = name;
+      const slot = document.createElement('small');
+      slot.textContent = describeItem(id).kind;
+      copy.append(label,slot);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = stock[huntLookKey(id)] ? 'Gỡ' : 'Trang bị';
+      button.disabled = !online();
+      button.addEventListener('click',async ()=>{
+        if (pending) return;
+        pending = true;
+        button.disabled = true;
+        try {
+          if (!await submitLoot({action:'appearance',id})) throw new Error('Chưa thể đổi ngoại trang. Hãy thử lại.');
+          status.textContent = '';
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          pending = false;
+          renderHuntLooks();
+        }
+      });
+      row.append(materialIcon(id),copy,button);
+      return row;
+    });
+    const empty = document.createElement('p');
+    empty.textContent = 'Chưa có ngoại trang từ săn quái và đổi thưởng.';
+    trophies.replaceChildren(heading,...(rows.length?rows:[empty]));
+  }
+
   return function showAppearance(hero) {
     if (player?.appearance !== hero.player.appearance) buildChoices(hero.player.appearance);
     player = hero.player;
@@ -74,5 +120,6 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
       status.textContent = '';
     }
     refresh();
+    renderHuntLooks();
   };
 }

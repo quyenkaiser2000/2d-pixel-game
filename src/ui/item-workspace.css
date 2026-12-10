@@ -1,0 +1,344 @@
+#item-workspace {
+  width: min(1100px, calc(100% - 28px));
+  max-height: min(92dvh, 850px);
+  padding: clamp(14px, 2.4vw, 30px);
+  border: 1px solid #a08252;
+  background: radial-gradient(ellipse at 70% 30%, #203c45, #132936 58%, #101d2b);
+  box-shadow: inset 0 0 0 4px #101f2a, inset 0 0 0 5px #b59a5b60, 0 18px 55px #050c15b8;
+  color: #f1e4c7;
+}
+
+.item-workspace-tabs,
+.activity-loot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+
+.item-workspace-tabs[hidden],
+.item-mode-hidden {
+  display: none !important;
+}
+
+.item-workspace-tabs button,
+.item-workspace-pane button,
+.activity-loot-actions button,
+.item-feature-mode button,
+.hunt-appearances button {
+  padding: 8px 14px;
+  border: 1px solid #91794e;
+  border-radius: 3px;
+  background: linear-gradient(#304d53, #1c333f);
+  color: #f1dfb2;
+  font: inherit;
+  cursor: pointer;
+}
+
+.item-workspace-tabs button[aria-pressed="true"],
+.item-workspace-pane > button:not(:disabled):hover,
+.item-workspace-tabs button:hover {
+  border-color: #e1bb74;
+  background: linear-gradient(#6b583a, #3d3d33);
+  color: #fff1ca;
+}
+
+.item-workspace button:disabled,
+.item-feature-mode button:disabled,
+.hunt-appearances button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+.item-workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 36%) minmax(0,1fr);
+  gap: 14px;
+  min-height: min(425px, 52vh);
+}
+
+.item-workspace-list,
+.item-workspace-pane {
+  max-height: 57dvh;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #92784e74;
+  background: #0d1e29b8;
+  scrollbar-color: #8a774d #162a34;
+}
+
+.item-workspace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-workspace-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 7px 12px;
+  border: 1px solid #52616b;
+  border-radius: 3px;
+  background: linear-gradient(115deg, #253945, #172a38);
+  color: #efdfbf;
+  font: inherit;
+  text-align: left;
+}
+
+button.item-workspace-row {
+  width: 100%;
+  cursor: pointer;
+}
+
+.item-workspace-row[aria-pressed="true"] {
+  border-color: #dbb674;
+  background: linear-gradient(115deg, #564a38, #263d45);
+  box-shadow: inset 3px 0 #d4b778;
+}
+
+.item-workspace-row img,
+.item-workspace-gifts img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  flex: none;
+}
+
+.item-workspace-row strong,
+.item-workspace-row small {
+  display: block;
+}
+
+.item-workspace-row small {
+  margin-top: 3px;
+  color: #bfd0cd;
+}
+
+.item-workspace-pane {
+  padding: clamp(12px,2vw,24px);
+}
+
+.item-workspace-preview {
+  display: grid;
+  grid-template-columns: 96px minmax(0,1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: end;
+  gap: 4px 18px;
+  padding: 15px;
+  border: 1px solid #85744b88;
+  background: radial-gradient(ellipse at 12% 50%, #55787980, #243849 48%, #142734);
+}
+
+.item-workspace-preview img {
+  grid-row: span 2;
+  width: 96px;
+  height: 85px;
+  object-fit: contain;
+  align-self: center;
+  filter: drop-shadow(0 4px 6px #050a13aa);
+}
+
+.item-workspace-preview h3 {
+  margin: 0;
+  font-size: clamp(18px, 2.2vw, 29px);
+  color: #f7daa3;
+}
+
+.item-workspace-preview p {
+  margin: 0;
+  align-self: start;
+  color: #bdd2d5;
+}
+
+.item-workspace-facts {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border: 1px solid #67716a66;
+  background: #20333f9c;
+}
+
+.item-workspace-facts h4 {
+  margin: 0 0 5px;
+  color: #f4d792;
+}
+
+.item-workspace-facts ul,
+.item-workspace-gifts {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.item-workspace-gifts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-workspace-gifts li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.item-workspace-pane > :is(button,select) {
+  margin: 6px 8px 0 0;
+}
+
+.item-workspace-pane select,
+.item-feature-mode select {
+  padding: 8px;
+  color: #f1dfb2;
+  background: #172d3b;
+  border: 1px solid #8d794e;
+}
+
+.item-workspace-empty {
+  color: #b9cecb;
+  margin: 24px 8px;
+}
+
+.item-workspace-status {
+  margin: 10px 0 0;
+  min-height: 1.2em;
+  color: #f3d796;
+}
+
+.item-feature-mode,
+.hunt-appearances {
+  padding: 12px 0;
+}
+
+.item-plan-list,
+.hunt-appearances {
+  display: grid;
+  gap: 8px;
+}
+
+.item-plan-list .item-workspace-row > span,
+.hunt-appearances .item-workspace-row > span {
+  flex: 1;
+}
+
+.hud-shortcuts > [data-item-open] {
+  position: relative;
+}
+
+.hud-shortcuts .item-bag-icon { background: url('../../assets/ui/loot/ban-ve.png') center / contain no-repeat; }
+.hud-shortcuts .item-hunt-icon { background: url('../../assets/ui/forge/fang.png') center / contain no-repeat; }
+.hud-shortcuts .item-reward-icon { background: url('../../assets/ui/loot/bang-mach-tinh-hach.png') center / contain no-repeat; }
+
+[data-item-reward-count] {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  border: 1px solid #e7b96e;
+  border-radius: 9px;
+  padding: 1px 4px;
+  background: #673b2b;
+  color: #fff2c5;
+  font-size: 11px;
+}
+
+@media (max-width: 620px) {
+  #item-workspace { padding: 12px; }
+  .item-workspace-layout { grid-template-columns: 1fr; }
+  .item-workspace-list { max-height: 29dvh; }
+  .item-workspace-pane { max-height: none; }
+  .item-workspace-preview { grid-template-columns: 64px minmax(0,1fr); }
+  .item-workspace-preview img { width: 64px; height: 58px; }
+  .item-workspace-tabs button { padding: 6px 8px; }
+}
+.hud-shortcuts .item-exchange-icon { background: url('../../assets/ui/loot/trieu-ngoc.png') center / contain no-repeat; }
+
+#item-workspace[data-item-page="bag"] {
+  width: min(610px, calc(100% - 24px));
+  padding: clamp(14px, 2.4vw, 24px);
+  border-color: #a78157;
+  background: radial-gradient(ellipse at 16% 0%, #382b40, #241e2e 65%, #1d1927);
+  box-shadow: inset 0 0 0 4px #1a1523, inset 0 0 0 5px #b58c5f70, 0 20px 58px #05080db8;
+}
+
+#item-workspace[data-item-page="bag"] .item-workspace-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 5px;
+}
+
+#item-workspace[data-item-page="bag"] .enhancement-filters button {
+  min-height: 46px;
+  padding: 5px;
+}
+
+#item-workspace[data-item-page="bag"] .enhancement-filters button span {
+  display: block;
+  margin-bottom: 2px;
+}
+
+#item-workspace[data-item-page="bag"] .item-workspace-layout {
+  display: block;
+  min-height: 0;
+  padding: 12px;
+}
+
+#item-workspace[data-item-page="bag"] .item-workspace-list {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 5px;
+  padding: 2px;
+  border: 0;
+  background: none;
+  max-height: min(59dvh, 510px);
+}
+
+.item-bag-count {
+  margin-left: auto;
+  color: #dac5ba;
+  font-size: clamp(11px,1.6vw,14px);
+}
+
+.bag-stock-button { padding: 0; cursor: pointer; }
+.bag-stock-button:is(:hover,:focus-visible) { border-color: #ffe1a1; }
+#item-workspace[data-item-page="bag"] .enhancement-vacancy { border: 1px solid #503f57; background: #211b2a; }
+
+.item-detail header img {
+  width: 92px;
+  height: 92px;
+  padding: 5px;
+  object-fit: contain;
+  box-sizing: border-box;
+  border: 1px solid #947952;
+  background: radial-gradient(ellipse, #46596a, #201b30 76%);
+}
+
+.item-detail:has(.item-workspace-facts) {
+  width: min(520px,calc(100% - 24px));
+  max-height: 82dvh;
+  padding: 16px;
+  border-color: #ba915e;
+  background: linear-gradient(145deg,#292437,#1d2330);
+  box-shadow: 0 14px 40px #080611bb,inset 0 0 0 3px #120f1b55;
+}
+
+.item-detail h3 { font-size: clamp(17px, 2.4vw, 24px); }
+.item-detail .item-workspace-facts { margin: 10px 0; }
+.item-detail button { cursor: pointer; }
+.item-detail > div button {
+  margin: 5px 6px 0 0;
+  padding: 7px 11px;
+  border: 1px solid #92734a;
+  border-radius: 3px;
+  background: #2c3b47;
+  color: #ffebc4;
+  font: inherit;
+}
+.item-detail > div button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 420px) {
+  #item-workspace[data-item-page="bag"] .enhancement-filters button { font-size: .72rem; }
+  #item-workspace[data-item-page="bag"] .item-workspace-layout { padding: 8px; }
+}

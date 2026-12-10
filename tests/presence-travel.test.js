@@ -65,3 +65,46 @@ test('Rời đúng cửa map và đến điểm xuất phát do máy chủ chọ
   const [sx,sy]=mapLandings.get('tong-mon');
   assert.deepEqual(arrived.position,{x:sx,y:sy});
 });
+
+test('Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không bắt đứng ở điểm xuất phát',async t=>{
+  let offset=0;
+  const clock=Date.now.bind(Date);
+  t.mock.method(Date,'now',()=>clock()+offset);
+  async function enter(start,target) {
+    const server=createServer();
+    const presence=attachPresence(server,()=>({accountId:7,play:{hash:'actor',tab:'a'.repeat(36)},location:start}),
+      {play:async()=>({status:200}),dungeonRun:async()=>({id:'run',expiresAt:clock()+3_600_000}),enterDungeonRun:async()=>true},
+      {strictTravel:true,bossSchedule:()=>({open:true})});
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+    t.after(async()=>{socket.terminate();await presence.close();await new Promise(resolve=>server.close(resolve));});
+    const messages=[];
+    socket.on('message',raw=>messages.push(JSON.parse(raw)));
+    await new Promise(resolve=>socket.once('open',resolve));
+    const send=msg=>socket.send(JSON.stringify(msg));
+    async function result(request) {
+      for (let i=0;i<100;i++) {
+        const found=messages.find(m=>m.t==='travel-result' && m.request===request);
+        if (found) return found;
+        await wait(10);
+      }
+      assert.fail('Thiếu kết quả chuyển bản đồ');
+    }
+    send({t:'map',m:start.map,request:1});
+    await result(1);
+    offset+=6000;
+    send({t:'map',m:target,request:2});
+    return result(2);
+  }
+  // Giữa quảng trường Tông Môn, xa điểm xuất phát của bản đồ.
+  const dungeon=await enter({map:'tong-mon',x:1700,y:1095},'dong-bang-mach');
+  assert.equal(dungeon.message,undefined);
+  assert.deepEqual(dungeon.position,{x:mapLandings.get('dong-bang-mach')[0],y:mapLandings.get('dong-bang-mach')[1]});
+  // Vừa tới Vọng Triều, còn cách Quầy đổi hơn 64 px.
+  const [x,y]=mapLandings.get('vong-trieu');
+  const sea=await enter({map:'vong-trieu',x,y},'bac-minh');
+  assert.equal(sea.message,undefined);
+  // Biển chỉ vào từ Vọng Triều.
+  const elsewhere=await enter({map:'tong-mon',x:1700,y:1095},'bac-minh');
+  assert.ok(elsewhere.message);
+});

@@ -85,7 +85,8 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
   const gifts=markerOnly?[]:rollLoot(source);
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
-  return true;
+  // Danh sách đồ vừa quay (có thể rỗng). undefined nghĩa là không ghi: đã ghi trước đó hoặc hết lượt.
+  return gifts;
 }
 
 export function* purgeLoot(now=Date.now()) {
@@ -118,8 +119,13 @@ function* dungeonRecipients(runId,ids) {
   return [...new Set(ids)].filter(id=>eligible.has(id)).sort((a,b)=>a-b);
 }
 
+// Trả về đồ vừa rơi của từng người: gifts null là đã hết lượt thưởng trong khung giờ.
 export function* rewardHuntDefeat(source,event,ids,now) {
-  for (const id of [...new Set(ids)].sort((a,b)=>a-b)) yield* putLoot(id,event,source,now);
+  const results=[];
+  for (const id of [...new Set(ids)].sort((a,b)=>a-b)) {
+    results.push({accountId:id,gifts:(yield* putLoot(id,event,source,now)) ?? null});
+  }
+  return results;
 }
 
 export function* rewardBatDefeat(runId,encounter,ids,now) {

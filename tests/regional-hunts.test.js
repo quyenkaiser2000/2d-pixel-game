@@ -44,6 +44,11 @@ test('Hai người cùng đánh một Tuyết Lang và chỉ người kết li�
   assert.equal(wolf.snapshot(at).hp,0);
   assert.equal(left.target(),undefined);
   assert.deepEqual(winners,[2]);
+  // Sau khi gục, tuổi trạng thái 'down' vẫn tăng để client chạy hết hoạt ảnh tan biến.
+  assert.equal(wolf.snapshot(at).state,'down');
+  for (let i=0;i<30;i++) wolf.tick([a,b],.066,at+i*66);
+  assert.ok(wolf.snapshot(at).age>1.5);
+  assert.equal(wolf.snapshot(at).hp,0);
 });
 
 test('Hồi Chân khí trong mô phỏng kỹ năng boss, đồng bộ lượng hồi và chặn tràn',()=>{
@@ -72,4 +77,15 @@ test('Dưỡng Tức Tán hồi thể lực dùng cho lần lướt kế tiếp 
   assert.equal(motion.stamina(),35);
   assert.equal(motion.action('dash',1,t),true);
   assert.ok(motion.stamina()<35);
+});
+
+test('Quái vùng không đánh người đứng ở điểm chuyển bản đồ Rừng Tuyết',()=>{
+  const hits=[];
+  const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer:player=>hits.push(player.accountId)});
+  const landing=actor(1,445,316), outside=actor(2,334,280);   // cạnh Hàn Nha Thử, cách điểm chuyển 116 px
+  let now=Date.now();
+  for (let i=0;i<120;i++) { hunts.tick([landing],now,.066); now+=66; }
+  assert.deepEqual(hits,[]);
+  for (let i=0;i<120;i++) { hunts.tick([outside],now,.066); now+=66; }
+  assert.ok(hits.includes(2));
 });

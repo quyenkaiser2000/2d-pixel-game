@@ -422,7 +422,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??(from===seaMapId?'vong-trieu':'tong-mon'))) {
                 return deny('Hãy trở lại bản đồ lúc vào.');
               }
-              if (!atTravelPoint(from,input.m,player.state) &&
+              // Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không qua cổng trên bản đồ:
+              // không bắt đứng ở điểm xuất phát (lượt vào, lịch mở và giao tranh vẫn được kiểm).
+              const panelEntry=dungeons.has(input.m) || (input.m===seaMapId && from==='vong-trieu');
+              if (!panelEntry && !atTravelPoint(from,input.m,player.state) &&
                   !atTravelPoint(from,input.m,player.state,{iceCleared:Boolean(player.dungeonRoom?.defeatedAt)})) {
                 return deny('Hãy đi tới điểm xuất phát hoặc cổng trên bản đồ.');
               }
@@ -675,6 +678,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   const hunts=createRegionalHunts(walkableByMap,{
     store:persistence?.rewardHuntDefeat,
+    // Báo người kết liễu đồ vừa rơi (đã vào mục chờ nhận) hoặc đã hết lượt thưởng trong giờ.
+    delivered({source,event,accountId,gifts}) {
+      for (const [ws,player] of players) if (Number(player.accountId)===Number(accountId)) {
+        send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
+      }
+    },
     notify(species,key,ids) {
       for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});

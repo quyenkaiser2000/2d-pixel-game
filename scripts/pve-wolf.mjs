@@ -54,7 +54,12 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   function tick(players,dt,now) {
     if (!enemy.wolf.hp) {
       if (now>=respawnAt && canRespawn()) reset();
-      else return;
+      else {
+        // Vẫn tăng tuổi trạng thái 'down' để client chạy hết hoạt ảnh tan biến rồi hiện mộ,
+        // thay vì lặp mãi khung đầu (updateWolf tự dừng mọi hành vi khác khi trận đã kết thúc).
+        enemy.updateWolf(dt,false,enemy.wolf.x,enemy.wolf.y);
+        return;
+      }
     }
     const living=players.filter(alive);
     const {wolf}=enemy;

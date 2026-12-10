@@ -4,10 +4,18 @@ import {inStrikeArea} from '../src/net/pvp-rules.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {elementHit} from './five-elements.mjs';
+import {mapLandings} from '../src/maps/travel.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const radiusFor=species=>species.elite?27:13;
 const leash=155;
+// Vùng an toàn quanh điểm chuyển bản đồ (máy chủ cho đổi bản đồ trong 64 px): quái vùng không nhắm
+// người đứng đây, để vừa tới nơi không bị kéo vào giao tranh và luôn rời bản đồ được.
+export const landingSafeRadius=72;
+const atLanding=(map,state)=>{
+  const point=mapLandings.get(map);
+  return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
+};
 
 function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward) {
   const key=species.id+':'+(index+1), radius=radiusFor(species);
@@ -102,7 +110,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,ring:sequence%2===0})};
 }
 
-export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
+export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered}) {
   const byMap=new Map();
   const pending=new Map();
   let saving,nextWrite=0;
@@ -120,7 +128,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
     const groups=new Map();
     for (const player of players) {
       if (!byMap.has(player.map) || !player.state || player.health.deadUntil || player.accountId==null ||
-          player.disconnectUntil || player.state.mt) continue;
+          player.disconnectUntil || player.state.mt || atLanding(player.map,player.state)) continue;
       if (!groups.has(player.map)) groups.set(player.map,[]);
       groups.get(player.map).push(player);
     }
@@ -135,8 +143,9 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
     saving=(async()=>{
       try {
         for (const [key,{source,event,killer,now}] of pending) {
-          await store(source,event,[killer],now);
+          const results=await store(source,event,[killer],now);
           pending.delete(key);
+          for (const {accountId,gifts} of results??[]) delivered?.({source,event,accountId,gifts});
         }
       } catch (error) {
         nextWrite=Date.now()+1000;

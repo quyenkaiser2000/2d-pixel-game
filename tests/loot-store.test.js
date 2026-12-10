@@ -120,3 +120,17 @@ test('Kiểm tra lại hiệu lực trước khi tiêu đồ và lưu hồi chi�
   assert.equal(db.prepare('select source from loot_action_clock').get().source,'use:combat');
   assert.equal(db.prepare('select count(*) as total from loot_receipts').get().total,0);
 });
+
+test('Hạ quái vùng trả về đồ vừa rơi để báo người chơi, hết lượt trong giờ thì báo null',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('san_quai');
+  const source='han-nha-thu', at=Date.UTC(2026,11,11,3,0,0);
+  const first=await store.rewardHuntDefeat(source,'hunt:first',[who.id],at);
+  assert.equal(first.length,1);
+  assert.equal(first[0].accountId,who.id);
+  assert.ok(Array.isArray(first[0].gifts));
+  for (const gift of first[0].gifts) assert.ok(gift.id && gift.name && gift.count>0);
+  for (let i=1;i<lootSources[source].limit;i++) await store.rewardHuntDefeat(source,'hunt:'+i,[who.id],at+i);
+  const limited=await store.rewardHuntDefeat(source,'hunt:over',[who.id],at+999);
+  assert.deepEqual(limited,[{accountId:who.id,gifts:null}]);
+});

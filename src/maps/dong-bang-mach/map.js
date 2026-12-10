@@ -20,6 +20,8 @@ const explorationByPlayer=new WeakMap();
 const portalReadyAge=2;
 
 function portalAge() {
+  const exitAge=presence.me()?.iceExitAge;
+  if (Number.isFinite(exitAge)) return exitAge/1000;
   const boss=presence.worldBoss();
   if (boss?.phase!=='defeated' || boss.hp!==0) return -1;
   return (boss.phaseAgeMs+Math.max(0,performance.now()-boss.receivedAt))/1000;

@@ -29,14 +29,14 @@ export const regionalMaterials=Object.freeze([
 const reward=(id,name,count=1)=>Object.freeze({id,name,count});
 const chance=(odds,gift)=>Object.freeze({odds,gift});
 const token=(id,name)=>reward(id,name);
-const ordinary=(name,main,side)=>({name,separate:[chance(65,main),chance(12,side)]});
-const leader=(name,core,common,booster,plan,gear)=>({name,
+const ordinary=(name,main,side)=>({name,limit:60,window:'hour',separate:[chance(65,main),chance(12,side)]});
+const leader=(name,core,common,booster,plan,gear)=>({name,limit:4,window:'hour',
   guaranteed:[core,common],
   bonus:[chance(5,booster),chance(3,plan),chance(2,gear)]
 });
 export const lootSources=Object.freeze({
   'han-nha-thu':ordinary('Hàn Nha Thử',reward('fang','Nanh Tuyết Lang'),reward('linh-thiet','Linh Thiết')),
-  'tuyet-dinh-tinh-anh':{name:'Tuyết Đinh Tinh Anh',
+  'tuyet-dinh-tinh-anh':{name:'Tuyết Đinh Tinh Anh',limit:8,window:'hour',
     guaranteed:[reward('frost','Hàn tinh'),reward('linh-thiet','Linh Thiết')],
     bonus:[chance(15,reward('alchemy:frost','Hàn Tinh Luyện Đan')),chance(4,reward('phu-ho-ren','Phù Hộ Rèn')),
       chance(1,token('ban-ve-phap-y-suong-liep','Bản Vẽ Pháp Y Sương Liệp'))]},
@@ -59,9 +59,9 @@ export const lootSources=Object.freeze({
     reward('gear:hoang-xich-lo-armor','Pháp Y Xích Lô')),
   'nguyet-anh-chu':ordinary('Nguyệt Ảnh Chu',reward('moon','Tơ Nguyệt Ảnh'),reward('nguyet-hoa-linh-lo','Nguyệt Hoa Linh Lộ')),
   'hai-giap-trung':ordinary('Hải Giáp Trùng',reward('lam-trieu-sa','Lam Triều Sa'),reward('hai-linh-chau','Hải Linh Châu')),
-  'tuyet-lang':{name:'Tuyết Lang',guaranteed:[reward('fang','Nanh Tuyết Lang',2),reward('hide','Da Tuyết Lang',2),
+  'tuyet-lang':{name:'Tuyết Lang',limit:12,window:'hour',guaranteed:[reward('fang','Nanh Tuyết Lang',2),reward('hide','Da Tuyết Lang',2),
     reward('frost','Hàn tinh'),reward('linh-thiet','Linh Thiết',2)],
-    separate:[chance(12,reward('phu-ho-ren','Phù Hộ Rèn')),chance(.5,reward('cuc-linh-tuy','Cực Linh Tủy')),
+    separate:[chance(.5,reward('cuc-linh-tuy','Cực Linh Tủy')),chance(12,reward('phu-ho-ren','Phù Hộ Rèn')),
       chance(.5,token('kiem-bach-nha','Kiếm Bạch Nha'))]},
   'pvp-victory':{name:'Đấu Kiếm',limit:3,guaranteed:[reward('an-kiem-dau','Ấn Kiếm Đấu')]},
   'ice-bat':{

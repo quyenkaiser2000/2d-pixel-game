@@ -75,12 +75,17 @@ const presence = attachPresence(server, accounts.identify, {
   saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
   rewardHuntDefeat:accounts.rewardHuntDefeat,
+  rewardPvpVictory:accounts.rewardPvpVictory,
   rewardBatDefeat:accounts.rewardBatDefeat,
   settleIceDungeon:accounts.settleIceDungeon,
   persistBossLoot:accounts.persistBossLoot,
   play:accounts.play
 }, {localDungeonPreview});
-server.on('close', () => { void presence.close().finally(accounts.close); });
+const purgeLoot=()=>Promise.resolve().then(()=>accounts.purgeLoot(Date.now()))
+  .catch(error=>console.error('Không dọn được biên nhận đồ rơi',error));
+void purgeLoot();
+const lootMaintenance=setInterval(purgeLoot,60*60_000).unref();
+server.on('close', () => { clearInterval(lootMaintenance);void presence.close().finally(accounts.close); });
 for (const signal of ['SIGINT','SIGTERM']) {
   process.once(signal, () => {
     // Close WebSockets and start the final HP writes before the HTTP listener shuts down.
@@ -91,8 +96,7 @@ for (const signal of ['SIGINT','SIGTERM']) {
 accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
-accounts.canUseLoot = presence.canUseLoot;
-accounts.useLoot = presence.useLoot;
+accounts.beginLootUse = presence.beginLootUse;
 accounts.lootContext = presence.lootContext;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;

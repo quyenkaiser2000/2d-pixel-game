@@ -438,7 +438,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
       : 'Chưa thể mua thêm ô túi. Kiểm tra Linh Thạch hoặc giới hạn ' + formatNumber(bagMaxSize) + ' ô.';
     render(activeHero);
   });
-  decompose.addEventListener('click', () => {
+  decompose.addEventListener('click', async () => {
     if (!selectedItemId) return;
     if (decompose.dataset.confirm !== 'true') {
       decompose.dataset.confirm = 'true';
@@ -446,13 +446,17 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
       return;
     }
     const itemId = selectedItemId;
-    const result = decomposeItem?.(itemId);
+    decompose.disabled=true;
+    let result,error;
+    try { result=await decomposeItem?.(itemId); }
+    catch (failure) { error=failure.message; }
+    finally { decompose.disabled=false; }
     selectedItemId = undefined;
     render(activeHero);
     bagFeedback.hidden = false;
     bagFeedback.textContent = result
       ? `Đã phân rã ${result.item.name}: nhận ${Object.entries(result.refunds).map(([id, amount]) => `${formatNumber(amount)} ${materialLabels.get(id) ?? id}`).join(', ')}.`
-      : 'Chưa thể phân rã món này.';
+      : error??'Chưa thể phân rã món này.';
   });
   equip.addEventListener('click', () => apply(selectedItemId));
   unequip.addEventListener('click', () => apply(null));

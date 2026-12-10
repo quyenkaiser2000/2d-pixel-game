@@ -1,9 +1,10 @@
+import {lootSources,rollLoot} from './loot-catalog.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import {
-  bagCapacity, bagFreeSlots, canUseEquipment, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId, enhancementProtectionDropChance,
+  bagCapacity, bagFreeSlots, canUseEquipment, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId,
   enhancementProtectionId, equipmentMaterialDrops, getEnhancementLevel, getEquipmentItem, getForgeRecipe,
-  newItemInstanceId, refinementDropChance, refinementMaterialId
+  newItemInstanceId, refinementMaterialId
 } from './equipment.js';
 
 const gradeWeights = [65, 30, 5];
@@ -34,11 +35,7 @@ export function rollEquipmentDrops(monsterId, roll = Math.random) {
   const materials = equipmentMaterialDrops[monsterId] ?? {};
   if (monsterId !== 'tuyet-lang') return materials;
 
-  const loot = {...materials};
-  if (roll() < refinementDropChance) loot[refinementMaterialId] = 1;
-  if (roll() < enhancementProtectionDropChance) loot[enhancementProtectionId] = 1;
-  if (roll() < .005) loot['kiem-bach-nha'] = 1;
-  return loot;
+  return Object.fromEntries(rollLoot(lootSources[monsterId],roll).map(({id,count})=>[id,count]));
 }
 
 // Tinh luyện lấy Thượng phẩm đúng công thức, ưu tiên bản chưa mặc và cường hóa thấp nhất.
@@ -200,16 +197,17 @@ export function previewDecompose(player, itemId) {
   const item = getEquipmentItem(itemId);
   if (!item || !player.equipment.inventory.includes(itemId)) return null;
   const blueprint = getForgeRecipe(item.blueprintId);
-  if (!blueprint || blueprint.dropOnly) return null;
-  const refunds = {...blueprint.recipe};
-  if (item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
+  if (!blueprint) return null;
+  const refunds = blueprint.dropOnly ? {} : {...blueprint.recipe};
+  if (!blueprint.dropOnly && item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
   const level = getEnhancementLevel(player.equipment, itemId);
   if (level) refunds[enhancementMetalId] = (refunds[enhancementMetalId] ?? 0) + level * (level + 1) / 2;
   if (!blueprint.minimumTier) return {item,refunds,level};
   const recovered=Object.fromEntries(Object.entries(refunds).map(([id,amount])=>[
     id,Math.floor(amount*(id===enhancementMetalId?0.5:0.7))
   ]).filter(([,amount])=>amount>0));
-  if (!Object.keys(recovered).length) recovered['vun-linh-thiet']=1;
+  if (blueprint.dropOnly) recovered['vun-linh-thiet']={ha:2,trung:3,thuong:4,cuc:5}[item.gradeId];
+  else if (!Object.keys(recovered).length) recovered['vun-linh-thiet']=1;
   return {item,refunds:recovered,level};
 }
 

@@ -14,7 +14,7 @@ import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
-let mapPreview=false;
+let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
@@ -65,11 +65,26 @@ function connect() {
   socket = new WebSocket(url);
   socket.addEventListener('open', () => {
     retry=0;
-    if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
+    if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
+    else if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
   });
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t==='travel-result') {
+      if (pendingTravel && data.request===pendingTravel.packet.request) {
+        const {resolve,reject,timer}=pendingTravel;
+        pendingTravel=undefined;
+        clearTimeout(timer);
+        if (data.message) reject(new Error(data.message));
+        else resolve(data.position);
+      } else if (data.m===mapId && data.position) positionCorrection=data.position;
+      return;
+    }
+    if (data.t==='position-correction') {
+      if (data.m===mapId) positionCorrection=data;
+      return;
+    }
     if (data.t==='cultivation-state') { playState?.(data); return; }
     // Lịch và trạng thái boss thế giới gửi cho mọi người, ở bất kỳ bản đồ nào.
     if (data.t==='world-boss') { worldBossInfo={...data,offset:data.now-Date.now()}; return; }
@@ -221,6 +236,11 @@ function connect() {
     const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
     resetArena();
+    if (pendingTravel) {
+      clearTimeout(pendingTravel.timer);
+      pendingTravel.reject(new Error('Đã mất kết nối với máy chủ.'));
+      pendingTravel=undefined;
+    }
     remotes.clear();
     hunts=[];
     me = null;
@@ -287,9 +307,24 @@ export const presence = {
     clearTimeout(reconnectTimer);
     socket?.close();
   },
+  requestMap(id,{preview=false}={}) {
+    if (!online() || !playIdentity) return Promise.resolve();
+    if (pendingTravel) return Promise.reject(new Error('Đang chuyển bản đồ.'));
+    return new Promise((resolve,reject)=>{
+      const packet={t:'map',m:id,request:++travelSequence,preview:preview||undefined};
+      const timer=setTimeout(()=>{
+        pendingTravel=undefined;
+        reject(new Error('Máy chủ chưa xác nhận chuyển bản đồ. Hãy thử lại.'));
+      },8000);
+      pendingTravel={packet,resolve,reject,timer};
+      if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify(packet));
+      else if (!socket) connect();
+    });
+  },
   setMap(id,{preview=false}={}) {
     if (mapId !== id) {
       resetArena();
+      positionCorrection=undefined;
       meMap = undefined;
       wolfState = worldBossState = undefined;
       iceBats=[];
@@ -324,6 +359,11 @@ export const presence = {
     }));
   },
   reconcileArena(hero, canWalk, dt) {
+    if (positionCorrection) {
+      const {x,y}=positionCorrection;
+      positionCorrection=undefined;
+      if (canWalk?.(x,y)) Object.assign(hero,{x,y});
+    }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);
       cavePrediction.correct(hero,canWalk,dt);
@@ -406,10 +446,7 @@ export const presence = {
   sendFlyingSwordBlast(c, point, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsx', c, x:Math.round(point.x), y:Math.round(point.y), v:targetId}));
   },
-  sendHurt(damage, source = '') {
-    lastKiller = source;
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage), n:source}));
-  },
+
   sendMeditation(active) {
     if (!online()) return;
     const request=++meditationRequest;

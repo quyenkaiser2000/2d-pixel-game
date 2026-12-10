@@ -65,7 +65,7 @@ export function bindSmithSupplies(host,{getPlayer,submit}) {
     if (!targets.includes(targetId)) targetId='';
     options.replaceChildren(
       toSelect('Món tháo / chuyển rèn',loose,sourceId,value=>{sourceId=value;}),
-      button('Tháo lấy vụn',{action:'salvage',id:sourceId},!sourceId),
+      button('Phân rã',{action:'salvage',id:sourceId},!sourceId),
       toSelect('Món nhận cấp rèn',targets,targetId,value=>{targetId=value;}),
       button('Chuyển rèn',{action:'transfer',id:sourceId,targetId},!targetId || !materials['an-chuyen-ren'])
     );

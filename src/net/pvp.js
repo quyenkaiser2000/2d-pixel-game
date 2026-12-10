@@ -38,7 +38,7 @@ const iceBossWarnings={bite:'Sắp cắn',swipe:'Sắp vồ',charge:'Sắp lao t
    Gục ở đâu cũng được truyền tống về quảng trường Tông Môn (main.js nghe presence.onRespawn). */
 export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {}, fadeLocal = true, canWalk,
   canSee = () => true, walkIntent}) {
-  let others, combat, wasKo = false, announced = false, holdUntil = 0;
+  let others, combat, wasKo = false, announced = false;
   let lockedId = null, shownLock = false, viewMatrix = null;
   let lastGuardianLock = null;
   const lockRange = 280, releaseRange = 420;
@@ -556,7 +556,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       hero.ngQiTicks=ticks;
     }
     if (me) {
-      if (now >= holdUntil) hero.hp = me.h;        // vừa bị quái cắn thì chờ server xác nhận rồi mới đồng bộ
+      hero.hp = me.h;
       if (me.ko && !wasKo && !announced) hud.showStatus('Bạn đã gục');
       if (!me.ko) announced = false;
       if (me.ko) combat.dismount();
@@ -578,11 +578,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }
   }
 
-  function hurt(damage, source) {
-    if (!(damage > 0) || !presence.me()) return;
-    presence.sendHurt(damage, source);
-    holdUntil = performance.now() + 500;
-  }
+  function hurt() {}
 
   return {hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
     canAutoCombat, autoTarget, autoCandidates, lockAutoTarget,

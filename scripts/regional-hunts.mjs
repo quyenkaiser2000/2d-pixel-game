@@ -9,15 +9,13 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const radiusFor=species=>species.elite?27:13;
 const leash=155;
 
-function createHunt(species,home,index,canWalk,defeated,hitPlayer) {
+function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward) {
   const key=species.id+':'+(index+1), radius=radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
-  const contributors=new Set();
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0;
 
   function reset() {
     Object.assign(state,home,{hp:species.hp,phase:'idle',dx:0,dy:1});
-    contributors.clear();
     generation++;
   }
 
@@ -30,7 +28,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer) {
   }
 
   function tick(players,now,dt) {
-    if (!state.hp) { if (now>=respawnAt) reset(); return; }
+    if (!state.hp) { if (now>=respawnAt && !awaitingReward(key)) reset(); return; }
     if (state.phase==='windup') {
       if (now<deadline) return;
       for (const player of players) {
@@ -78,13 +76,12 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer) {
     const life=generation;
     const apply=(damage,at)=>{
       if (generation!==life || !state.hp || damage<=0) return;
-      contributors.add(Number(player.accountId));
       hitAt=at;
       state.hp=Math.max(0,state.hp-damage);
       if (!state.hp) {
         state.phase='down';
         respawnAt=at+(species.elite?75_000:18_000);
-        defeated(species,key,[...contributors],at);
+        defeated(species,key,Number(player.accountId),at);
       }
     };
     const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier,player.stats.attack,species.defense*(1-pierce),{
@@ -100,24 +97,24 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer) {
     return inStrikeArea(from,axis,technique,x,y,5) && hit(player,technique.damageMultiplier,now,{from});
   }
 
-  return {key,home,tick,hit,melee,lureReady:()=>!species.elite && !state.hp,lure:reset,generation:()=>generation,
+  return {key,home,tick,hit,melee,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:reset,generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,ring:sequence%2===0})};
 }
 
 export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
   const byMap=new Map();
-  const pending=[];
+  const pending=new Map();
   let saving,nextWrite=0;
-  const defeated=(species,key,ids,now)=>{
-    if (store) pending.push({source:species.id,event:'hunt:'+randomUUID(),ids,now});
-    notify(species,key,ids);
+  const defeated=(species,key,killer,now)=>{
+    if (store) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),killer,now});
+    notify(species,key,[killer]);
   };
   for (const [map,camps] of huntCamps) {
     const canWalk=walkable.get(map);
     if (!canWalk) continue;
     byMap.set(map,camps.flatMap(species=>species.points.flatMap(([x,y],index)=>canWalk(x,y)?
-      [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer)]:[])));
+      [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer,key=>pending.has(key))]:[])));
   }
   function tick(players,now,dt) {
     const groups=new Map();
@@ -134,13 +131,12 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
     void flush(now);
   }
   function flush(now=Date.now()) {
-    if (saving || !pending.length || now<nextWrite) return saving;
+    if (saving || !pending.size || now<nextWrite) return saving;
     saving=(async()=>{
       try {
-        while (pending.length) {
-          const {source,event,ids,now}=pending[0];
-          await store(source,event,ids,now);
-          pending.shift();
+        for (const [key,{source,event,killer,now}] of pending) {
+          await store(source,event,[killer],now);
+          pending.delete(key);
         }
       } catch (error) {
         nextWrite=Date.now()+1000;

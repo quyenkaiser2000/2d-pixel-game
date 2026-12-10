@@ -1,3 +1,6 @@
+import {dungeons} from '../src/maps/dungeons.js';
+import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
+import {canEnterRetreat} from '../src/maps/cultivation-retreat.js';
 import {activeHuntLooks} from '../src/characters/hunt-cosmetics.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {isPlayTab} from './play-session.mjs';
@@ -22,6 +25,8 @@ export function publicProfile(progress) {
     realm:player.tier.label,
     realmId:player.tier.realmId,
     power:calculateCombatPower(player.stats),
+    retreatReady:canEnterRetreat(player),
+    marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
     huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
@@ -206,20 +211,24 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
-        let effect;
+        let lease, outcome;
         if (command) {
-          command.live=accountApi.lootContext?.(digest) ?? accountApi.livePosition?.({hash:digest});
+          command.getLive=()=>accountApi.lootContext ? accountApi.lootContext(digest) : accountApi.livePosition?.({hash:digest});
           if (command.action==='use') {
-            effect=fieldSupplyById.get(command.id)?.effect;
-            if (command.live) command.live.useAllowed=Boolean(effect && accountApi.canUseLoot?.(digest,effect));
+            lease=accountApi.beginLootUse?.(digest,fieldSupplyById.get(command.id)?.effect);
+            command.getLive=undefined;
+            command.live=lease?.live;
+            command.validateUse=lease?.validate;
           }
         }
-        const {status,message,progress,...response}=await store.loot(digest,tab,command);
+        try {
+          outcome=await store.loot(digest,tab,command);
+          if (outcome.status===200 && lease) Object.assign(outcome.result,lease.commit());
+        } finally { lease?.release(); }
+        const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        const relocation=effect ? accountApi.useLoot?.(digest,effect,command.live) : undefined;
-        if (relocation) response.result.relocation=relocation;
-        if (progress && ['appearance','exchange','transfer'].includes(command.action)) {
+        if (progress && ['appearance','exchange','transfer','salvage'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});
         }
@@ -358,9 +367,11 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.rewardBatDefeat = (...args) => store.rewardBatDefeat(...args);
   accountApi.settleIceDungeon = (...args) => store.settleIceDungeon(...args);
   accountApi.persistBossLoot = (...args) => store.persistBossLoot(...args);
-  accountApi.awardWolf = (accountId, encounter) => store.awardWolf(accountId, encounter);
+  accountApi.awardWolf = (...args) => store.awardWolf(...args);
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
+  accountApi.purgeLoot = now => store.purgeLoot(now);
+  accountApi.rewardPvpVictory = (...args) => store.rewardPvpVictory(...args);
   accountApi.saveLocation = (accountId, location) => store.saveLocation(accountId, location);
   accountApi.dungeonRun = (accountId,id) => store.dungeonRun(accountId,id);
   accountApi.enterDungeonRun = (runId,accountId,now=Date.now()) => store.enterDungeonRun(runId,accountId,now);
@@ -388,7 +399,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const {appearance, skin} = character ?? startingAppearance;
     const name = character?.legacy ? account.username : character?.name ?? account.username;
     const achievement = await store.equippedAchievement(account.id);
-    return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location:progress?.location,
+    let location=progress?.location;
+    if ((location?.map==='bac-minh' && !worldBossSchedule(Date.now()).open) ||
+        (dungeons.has(location?.map) && !await store.dungeonRun(account.id,location.map))) location=undefined;
+    return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };

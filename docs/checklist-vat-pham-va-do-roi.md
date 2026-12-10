@@ -15,6 +15,15 @@
 
 **Khi phát hành lên Supabase.** Áp dụng migration `supabase/migrations/20261210233000_loot_receipts.sql` trước khi chạy phiên bản này nếu dự án chưa áp dụng migration. Bản PostgreSQL kiểm tra đã giữ được tài khoản có từ trước migration. Bản chơi thử vẫn dùng dữ liệu SQLite riêng. Cân rơi theo giờ bên dưới dùng mô hình cấu hình, hiện chưa có số liệu người chơi thật.
 
+## Bản sửa sau review
+
+- Quái vùng, Tuyết Lang, dơi Băng Mạch, Hàn Băng Huyền Thú và Côn Tổ dùng một trạng thái chung trong tiến trình game. Quái thường, dơi, tinh anh và thủ lĩnh vùng trả phần thưởng cho người kết liễu. Boss Băng Mạch giữ điều kiện vào cửa theo tổ đội và trả rương cho người đủ sát thương trong lượt. Côn giữ ngưỡng 160 sát thương và hai lượt thưởng mỗi ngày.
+- Đi tới điểm xuất phát của khu hiện tại để chuyển bản đồ. Cổng Linh Trì nằm ở Tông Môn. Lối Biển Bắc Minh nằm gần Quầy đổi tại Trấn Vọng Triều. Server xác nhận điểm đến, đường đi qua địa hình và loại bỏ báo sát thương tự khai. Hồi Tông Phù cấp một lượt truyền tống về Tông Môn. Độn Hành Phù đưa về cửa của khu đang đứng.
+- Cả hai nút Phân rã dùng cùng công thức. Trang bị vùng rơi trực tiếp trả Vụn Linh Thiết và 50% Linh Thiết tích theo cấp rèn. Quầy Bắc Minh yêu cầu chọn đúng món Vọng Triều sẽ dùng làm phôi. Tỷ lệ Tuyết Lang đọc cùng bảng với danh mục đồ rơi.
+- Giới hạn thưởng theo loại cho mỗi tài khoản, tính theo giờ. Quái thường tối đa 60, Tuyết Đinh Tinh Anh tối đa 8, Tuyết Lang tối đa 12 và thủ lĩnh vùng tối đa 4. Ấn Kiếm Đấu chỉ tính ở Liên Vụ Đàm, mỗi cặp tài khoản có một lượt hợp lệ mỗi ngày, với trần ba ấn mỗi nhân vật.
+- Biên nhận đã nhận được giữ 30 ngày. Hồi chiêu và dấu mốc thu thập một lần nằm trong bảng riêng. Quái có phần thưởng chưa ghi sẽ chờ trước khi hồi sinh. Bí cảnh hết hạn sẽ đóng ngay và giữ phần chờ ghi riêng để thử lại. Các phần thưởng đang chờ mất nếu tiến trình chết trong lúc cơ sở dữ liệu ngừng hoạt động.
+- Khi nâng cấp Supabase, chạy thêm `20261211010000_loot_action_clock.sql`. Bảng nội bộ dùng kết nối PostgreSQL của backend có quyền BYPASSRLS. Máy khách gọi API của game. Dùng một tiến trình game có thẩm quyền để tất cả người chơi cùng vào một vòng boss.
+
 ## 1. Danh mục, kho và dữ liệu
 
 - [x] Có Linh Thạch, túi trang bị, sáu ô mặc đồ, Chế tạo, Rèn đồ, tinh luyện, bán và phân rã.
@@ -144,7 +153,7 @@ Mỗi mục cần có ít nhất một nguồn kiếm và một công dụng. Ư
 |---|---|
 | Kiếm hoặc pháp y Sương Liệp | 4 Da Sương Bì. Với tỷ lệ 65%, trung bình 6,15 Sương Bì Trư. Da thuộc nhóm được bảo toàn khi chế thất bại. |
 | Trang bị chỉ định từ thủ lĩnh Liên Vụ, Trấn Sa và Dung Nham | Mỗi lần thắng cho 1 lõi. Đổi một món chỉ định sau đúng 3 lần, có thêm cơ hội rơi thẳng 2% mỗi trận. |
-| Kiếm Linh Thạch và Linh Thiết ở Tuyết Lang | 12 Linh Thạch và 2 Linh Thiết mỗi lần thắng. Giả sử 60 lần thắng/giờ thì được 720 Linh Thạch và 120 Linh Thiết, chưa tính thưởng nhiệm vụ. |
+| Kiếm Linh Thạch và Linh Thiết ở Tuyết Lang | 12 Linh Thạch và 2 Linh Thiết mỗi lần có thưởng. Trần 12 lần/giờ cho 144 Linh Thạch và 24 Linh Thiết, chưa tính nhiệm vụ. |
 | Quái thường có thêm ô Linh Thiết | Ở mức 60 lần hạ đủ điều kiện/giờ, kỳ vọng 39 nguyên liệu chính và 7,2 Linh Thiết nếu bảng rơi của loài dùng ô 12% cho Linh Thiết. |
 | Rèn từ +0 đến +3 | 50 Linh Thạch và 6 Linh Thiết nếu cả ba lần đều thành công, trước khi cộng chi phí rèn lại. |
 | Bán, phân rã, chuyển rèn | Đồ boss bán bằng 60% giá chuẩn cùng phẩm. Đồ vùng tự chế hoàn 70% nguyên liệu chế và 50% Linh Thiết đã tích theo cấp rèn, làm tròn xuống. Đồ cùng ô giữ 75% số cấp rèn, làm tròn xuống. |

@@ -292,7 +292,7 @@ test('Tuyết Lang cấp nguyên liệu Tùng Mộc, ba bộ sau cần nguyên l
   ];
   for (const [setId, material, monster, source] of sources) {
     const blueprint = getForgeRecipe(`hoang-${setId}-weapon`);
-    assert.ok(equipmentMaterials.some(entry => entry.id === material && entry.source === source && !entry.available));
+    assert.ok(equipmentMaterials.some(entry => entry.id === material && entry.available));
     assert.ok(forgeRecipes.filter(recipe => recipe.setId === setId).every(recipe => recipe.recipe[material] === 1));
     addCraftMaterials(player.equipment, {fang:5, frost:3});
     assert.equal(previewForge(player, blueprint).canCraft, false);

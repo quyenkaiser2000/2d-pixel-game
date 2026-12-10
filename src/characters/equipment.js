@@ -33,10 +33,11 @@ const gradeIndexById = new Map(grades.map(({id}, index) => [id, index]));
 
 export const equipmentLadder = Object.freeze(ranks.map(rank => Object.freeze({...rank, grades})));
 export const refinementMaterialId = 'cuc-linh-tuy';
-export const refinementDropChance = .005;
+const wolfOdds=id=>lootSources['tuyet-lang'].separate.find(({gift})=>gift.id===id).odds/100;
+export const refinementDropChance = wolfOdds(refinementMaterialId);
 export const enhancementMetalId = 'linh-thiet';
 export const enhancementProtectionId = 'phu-ho-ren';
-export const enhancementProtectionDropChance = .12;
+export const enhancementProtectionDropChance = wolfOdds(enhancementProtectionId);
 const formatDropChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
 
 const materialSources=new Map();
@@ -68,7 +69,7 @@ export const equipmentMaterials = Object.freeze([
 ].map(Object.freeze));
 
 export const equipmentMaterialDrops = Object.freeze({
-  'tuyet-lang':Object.freeze({fang:2, hide:2, frost:1, [enhancementMetalId]:2}),
+  'tuyet-lang':Object.freeze(Object.fromEntries(lootSources['tuyet-lang'].guaranteed.map(({id,count})=>[id,count]))),
   'phong-nha-tru':Object.freeze({thorn:1}),
   'han-tinh-tich':Object.freeze({scale:1}),
   'nguyet-anh-chu':Object.freeze({moon:1})

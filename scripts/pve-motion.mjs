@@ -138,7 +138,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     if (player.health) player.health.pveStamina=hero.stamina;
   }
 
-  return {input,action,advance,snapshot,relocate,recoverStamina,ack:()=>acknowledgment,
+  return {input,action,advance,snapshot,relocate,recoverStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
     holdWalking:until=>{ movingUntil=Math.max(movingUntil,until); },
     resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=undefined; }};
 }

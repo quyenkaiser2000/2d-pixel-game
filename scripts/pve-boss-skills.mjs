@@ -62,5 +62,5 @@ export function createBossSkills(player, {world, pveTargets, strikeCast}) {
     talisman.update(dt, true);
   }
 
-  return {cast,tick,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
+  return {cast,tick,qi:()=>hero.qi,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

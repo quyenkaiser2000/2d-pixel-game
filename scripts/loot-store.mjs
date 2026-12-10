@@ -8,7 +8,7 @@ import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
 import {bagFreeSlots, canUseEquipment, getEnhancementLevel, equipmentMaterials, getEquipmentItem, newItemInstanceId} from '../src/characters/equipment.js';
-import {forgeBoosters} from '../src/characters/equipment-crafting.js';
+import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {addWorldBossDamage,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
@@ -25,11 +25,25 @@ export const sqliteLootSchema=`
     primary key(account_id,event_id)
   ) strict;
   create index if not exists loot_receipts_window on loot_receipts(account_id,source,window_key);
+  create index if not exists loot_receipts_claimed on loot_receipts(claimed_at) where claimed_at is not null;
+  create unique index if not exists loot_pvp_pair on loot_receipts(event_id) where source='pvp-victory' and event_id like 'pvp-pair:%';
+  create table if not exists loot_action_clock (
+    account_id integer not null references accounts(id) on delete cascade,
+    source text not null,
+    used_at integer not null,
+    primary key(account_id,source)
+  ) strict;
+  insert into loot_action_clock(account_id,source,used_at)
+    select account_id,source,max(rolled_at) from loot_receipts
+    where source like 'harvest:%' or source like 'collection:%' or source like 'use:%'
+    group by account_id,source
+    on conflict(account_id,source) do update set used_at=max(excluded.used_at,loot_action_clock.used_at);
+  delete from loot_receipts where source like 'harvest:%' or source like 'collection:%' or source like 'use:%';
 `;
 
 const query=(sql,...params)=>({sql,params});
 const materialIds=new Set([...equipmentMaterials,...forgeBoosters].map(({id})=>id));
-const dayAt=now=>new Date(now+7*60*60*1000).toISOString().slice(0,10);
+export const dayAt=now=>new Date(now+7*60*60*1000).toISOString().slice(0,10);
 function mergeGifts(rows) {
   const result=new Map();
   for (const row of rows) for (const gift of JSON.parse(row.gifts)) {
@@ -55,9 +69,10 @@ function displayReceipts(rows) {
   return separate.sort((a,b)=>a.at-b.at);
 }
 
-export function* putLoot(accountId,eventId,sourceId,now,windowKey=dayAt(now)) {
+export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false}={}) {
   const source=lootSources[sourceId];
   if (!source || accountId==null) return;
+  windowKey??=source.window==='hour' ? 'hour:'+Math.floor(now/3_600_000) : dayAt(now);
   const [account]=yield query('select id from @accounts where id=? @lock',accountId);
   if (!account) return;
   const [prior]=yield query('select event_id from @loot_receipts where account_id=? and event_id=?',accountId,eventId);
@@ -67,9 +82,26 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey=dayAt(now)) {
       accountId,sourceId,windowKey);
     if (Number(row.total)>=source.limit) return;
   }
-  const gifts=rollLoot(source);
+  const gifts=markerOnly?[]:rollLoot(source);
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
+  return true;
+}
+
+export function* purgeLoot(now=Date.now()) {
+  const cutoff=now-30*24*60*60_000;
+  yield query('delete from @loot_receipts where claimed_at<?',cutoff);
+}
+
+export function* rewardPvpVictory(winner,loser,now) {
+  const lower=Math.min(winner,loser),upper=Math.max(winner,loser);
+  if (lower===upper) return;
+  const [account]=yield query('select id from @accounts where id=? @lock',lower);
+  if (!account) return;
+  const event='pvp-pair:'+dayAt(now)+':'+lower+':'+upper;
+  const [prior]=yield query("select 1 as found from @loot_receipts where source='pvp-victory' and (event_id=? or (account_id=? and event_id=?) or (account_id=? and event_id=?))",
+    event,lower,'pvp:'+dayAt(now)+':'+upper,upper,'pvp:'+dayAt(now)+':'+lower);
+  if (!prior) yield* putLoot(winner,event,'pvp-victory',now);
 }
 
 export function* lootView(accountId,now=Date.now()) {
@@ -112,6 +144,17 @@ export function* persistBossLoot(bossId,state,batches,defeats,now) {
 
 const failure=(message,status=409)=>({status,message});
 
+class LootContextChanged extends Error {}
+
+export function verifyLootCommit(command) {
+  if (command.validateUse && !command.validateUse()) throw new LootContextChanged();
+}
+
+export function lootTransactionError(error) {
+  if (error instanceof LootContextChanged) return failure('Trạng thái đã đổi. Hãy thử lại.');
+  throw error;
+}
+
 function addGifts(player,gifts) {
   const gear=gifts.filter(({id})=>id.startsWith('gear:'));
   if (bagFreeSlots(player.equipment)<gear.length) return failure('Túi đồ đã đầy. Hãy dọn túi để nhận trang bị.');
@@ -134,9 +177,10 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,validateUse,getLive},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
+  if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
   let gifts,exchange,claimedIds,marker,supply,exchangeSource;
@@ -153,8 +197,8 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     if (id==='truc-vot' && player.journeys['vong-trieu']?.stage!=='done') {
       return failure('Hãy giúp người giữ đập và khảo sát Chuông Trấn Triều trước.');
     }
-    const [prior]=yield query('select max(rolled_at) as last from @loot_receipts where account_id=? and source=?',accountId,'harvest:'+id);
-    if (prior.last!==null && Number(prior.last)+site.cooldown>now) {
+    const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,'harvest:'+id);
+    if (prior && Number(prior.last)+site.cooldown>now) {
       return failure(Number.isFinite(site.cooldown)?'Điểm thu thập đang hồi lại.':'Bạn đã thu thập di vật hoặc bản vẽ ở đây.');
     }
     marker='harvest:'+id;
@@ -180,7 +224,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
   } else if (action==='salvage' || action==='transfer') {
     const source=getEquipmentItem(id);
     if (!source || !player.equipment.inventory.includes(id)) return failure('Trang bị không còn trong túi.');
-    if (player.equipment.equipped[source.slot]===id) return failure('Tháo món đang mặc trước.');
+    if (action==='transfer' && player.equipment.equipped[source.slot]===id) return failure('Tháo món đang mặc trước.');
     const level=getEnhancementLevel(player.equipment,id);
     if (action==='transfer') {
       const target=getEquipmentItem(targetId);
@@ -195,9 +239,11 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
       player.equipment.enhancements[targetId]=next;
       gifts=[];
     } else {
-      player.equipment.inventory.splice(player.equipment.inventory.indexOf(id),1);
-      delete player.equipment.enhancements[id];
-      gifts=[{id:'vun-linh-thiet',name:'Vụn Linh Thiết',count:{ha:2,trung:3,thuong:4,cuc:5}[source.gradeId]}];
+      const dismantled=decomposeEquipment(player,id);
+      if (!dismantled) return failure('Món này không thể phân rã.');
+      gifts=[];
+      return {status:200,progress:snapshotPlayer(player,location),result:{action,id,items:[],
+        gifts:Object.entries(dismantled.refunds).map(([id,count])=>({id,count,name:equipmentMaterials.find(m=>m.id===id)?.label??id}))}};
     }
   } else if (action==='study') {
     const plan=studyPlans.find(plan=>plan.id===id);
@@ -211,7 +257,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     if (id!=='tang-van-cac' || live?.map!=='tong-mon' || Math.hypot(live.x-3490,live.y-573)>55 ||
         !relicIds.every(relic=>player.equipment.materials[relic])) return failure('Mang đủ bốn di vật tới Thủ các tại Tàng Vân Các.');
     marker='collection:'+id;
-    const [prior]=yield query('select 1 as found from @loot_receipts where account_id=? and source=?',accountId,marker);
+    const [prior]=yield query('select 1 as found from @loot_action_clock where account_id=? and source=?',accountId,marker);
     if (prior) return failure('Bạn đã nhận thưởng bộ sưu tầm.');
     gifts=[{id:'linh-thach',name:'Linh Thạch',count:75}];
   } else if (action==='appearance') {
@@ -226,10 +272,12 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     if (!supply || !player.equipment.materials[id] || !live?.useAllowed) return failure('Chưa thể dùng vật phẩm lúc này.');
     const kind=['hp','qi','stamina','bleed','cold','heat','poison'].includes(supply.effect)?'combat':'utility';
     marker='use:'+kind;
-    const [prior]=yield query('select max(rolled_at) as last from @loot_receipts where account_id=? and source=?',accountId,marker);
+    const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
     const cooldown=kind==='combat'?30_000:45_000;
-    if (prior.last!==null && Number(prior.last)+cooldown>now) return failure('Vật phẩm đang hồi chiêu.');
+    if (prior && Number(prior.last)+cooldown>now) return failure('Vật phẩm đang hồi chiêu.');
+    if (validateUse && !validateUse()) return failure('Trạng thái đã đổi. Hãy thử lại.');
     if (supply.effect==='cultivation' && !practiceCultivation(player,12,true)) return failure('Tu vi đã đầy hoặc chưa thể tĩnh tu.');
+    if (supply.effect==='home') destination={map:'tong-mon',x:1700,y:1095};
     if (supply.effect==='entrance') {
       const spawn=sharedPveMaps.get(live.map)?.spawn;
       if (!spawn) return failure('Chỉ dùng được trong bí cảnh hoặc Biển Bắc Minh.');
@@ -260,11 +308,10 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     if (exchange.requires) {
       const target=getEquipmentItem(exchange.gift.id.slice(5));
       if (!canUseEquipment(player.tier,target)) return failure('Cần đạt Trúc Cơ tầng 1 để nâng đồ Bắc Minh.');
-      exchangeSource=player.equipment.inventory.find(itemId=>{
-        const item=getEquipmentItem(itemId);
-        return item?.blueprintId===exchange.requires;
-      });
-      if (!exchangeSource) return failure('Cần một món Vọng Triều cùng ô để nâng.');
+      if (player.equipment.inventory.includes(targetId) && getEquipmentItem(targetId)?.blueprintId===exchange.requires) {
+        exchangeSource=targetId;
+      }
+      if (!exchangeSource) return failure('Hãy chọn món Vọng Triều cùng ô để nâng.');
     }
     gifts=[exchange.gift];
   }
@@ -283,8 +330,14 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     spend(exchange.cost.id,exchange.cost.count);
     if (exchange.extra) spend(exchange.extra.id,exchange.extra.count);
   }
-  if (marker) yield query('insert into @loot_receipts values (?,?,?,?,?,?,?)',
-    accountId,`${marker}:${now}`,marker,dayAt(now),now,now,'[]');
+  if (getLive && ['harvest','collection','exchange'].includes(action)) {
+    const latest=getLive();
+    if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
+      return failure('Vị trí đã đổi. Hãy thử lại.');
+    }
+  }
+  if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
+    on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:added.items,action,id,
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};

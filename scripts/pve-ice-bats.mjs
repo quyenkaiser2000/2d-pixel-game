@@ -25,10 +25,9 @@ function inRange(from,to,radius) {
   return Math.hypot(from.x-to.x,from.y-to.y)<=radius;
 }
 
-function createIceBat(home,index,onStrike,onDefeat) {
+function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
   const id=iceBatIds[index];
   const {maxHp,radius}=home;
-  const attackers=new Set();
   let state,phaseAt,deadline,diveReadyAt,biteReadyAt,flashAt,generation=0,attack,hitPlayers,sequence=0;
   let stunnedUntil=0;
   let trackedHealth,route=[],routeGoal,pathSearch,nextSearchAt=0;
@@ -57,7 +56,6 @@ function createIceBat(home,index,onStrike,onDefeat) {
     trackedHealth=undefined;
     clearRoute();
     generation++;
-    attackers.clear();
   }
   reset(0);
 
@@ -207,7 +205,7 @@ function createIceBat(home,index,onStrike,onDefeat) {
 
   function tick(dt,now,players) {
     if(state.phase==='defeated') {
-      if(now>=deadline) reset(now);
+      if(now>=deadline && canRespawn(id)) reset(now);
       return;
     }
     if(now<stunnedUntil) return;
@@ -257,12 +255,11 @@ function createIceBat(home,index,onStrike,onDefeat) {
 
   function applyDamage(player,damage,now) {
     if (!state.hp) return;
-    if (damage>0 && player.accountId!=null) attackers.add(Number(player.accountId));
     state.hp=Math.max(0,state.hp-damage);
     flashAt=now;
     if(!state.hp) {
       phase('defeated',now,respawnMs);
-      onDefeat?.(id,generation,[...attackers],now);
+      onDefeat?.(id,generation,player,now);
       attack=hitPlayers=undefined;
       state.lift=0;
       clearRoute();
@@ -296,7 +293,7 @@ function createIceBat(home,index,onStrike,onDefeat) {
   };
 }
 
-export const createIceBatCamp=(onStrike,onDefeat)=>roosts.map((home,index)=>createIceBat(home,index,onStrike,onDefeat));
+export const createIceBatCamp=(onStrike,onDefeat,canRespawn=()=>true)=>roosts.map((home,index)=>createIceBat(home,index,onStrike,onDefeat,canRespawn));
 
 export function applyIceBatBleed(previous,damage,now) {
   return {at:now,nextAt:previous?.nextAt ?? now+bleedTickMs,ticks:bleedTicks,

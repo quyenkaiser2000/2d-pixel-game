@@ -1,5 +1,6 @@
 import {getEquipmentItem,getEnhancementLevel} from '../characters/equipment.js';
 import {materialIcon} from './loot-icons.js';
+import {itemDetailButton} from './item-detail.js';
 import {lootExchanges,lootSources} from '../characters/loot-catalog.js';
 
 const number=new Intl.NumberFormat('vi-VN');
@@ -52,7 +53,8 @@ export function bindLootPanel(container,{sources,online,load,submit,balance,getP
     button.textContent=action.label;
     button.disabled=disabled || busy;
     button.addEventListener('click',()=>void change(action));
-    if (iconId) item.append(materialIcon(iconId));
+    if (iconId?.startsWith('gear:')) item.append(materialIcon(iconId));
+    else if (iconId) item.append(itemDetailButton(iconId,()=>getPlayer?.()));
     item.append(copy);
     if (select) item.append(select);
     item.append(button);

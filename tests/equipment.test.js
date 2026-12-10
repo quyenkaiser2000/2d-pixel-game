@@ -248,8 +248,12 @@ test('Phân rã trả lại nguyên liệu chế và kim loại cường hóa c�
   player.equipment.enhancements[b.id] = 3;
   assert.ok(applyEquipment(hero, 'weapon', b.id));
   assert.equal(player.equipment.materials.fang, 0);
+  // Món đang mặc không được phân rã; tháo ra rồi mới rã.
+  assert.equal(decomposeEquipment(player, b.id), null);
+  assert.deepEqual(player.equipment.inventory, [a.id, b.id]);
+  assert.ok(applyEquipment(hero, 'weapon', null));
   const result = decomposeEquipment(player, b.id);
-  assert.equal(result.wasEquipped, true);
+  assert.equal(result.wasEquipped, false);
   assert.deepEqual(result.refunds, {fang:2, [enhancementMetalId]:6});   // 1 + 2 + 3 Linh Thiết
   assert.equal(player.equipment.materials.fang, 2);
   assert.equal(player.equipment.materials[enhancementMetalId], 6);

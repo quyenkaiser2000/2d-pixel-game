@@ -339,7 +339,8 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
     const refund = previewDecompose(player, selectedItem.id);
     decompose.dataset.confirm = 'false';
     decompose.textContent = 'Phân rã';
-    decomposeInfo.textContent = refund
+    decompose.disabled = worn;
+    decomposeInfo.textContent = worn ? 'Tháo món này ra trước khi phân rã.' : refund
       ? `Phân rã trả lại: ${Object.entries(refund.refunds).map(([id, amount]) => `${formatNumber(amount)} ${materialLabels.get(id) ?? id}`).join(', ')}.`
       : '';
     equip.hidden = worn;

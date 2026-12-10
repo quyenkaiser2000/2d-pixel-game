@@ -712,8 +712,9 @@ test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gâ
     .catch(()=>assert.fail('Thiếu sát thương đòn chém trong gói bãi dơi'));
   assert.equal(local.iceBats[0].hp,shared.iceBats[0].hp);
   assert.equal(local.iceBoss.phase,'idle');
-  const sharedAcrossRuns=await other.next(m=>m.iceBats && m.at>=local.at);
-  assert.equal(sharedAcrossRuns.iceBats[0].hp,local.iceBats[0].hp);
+  // Mỗi tổ đội có bãi dơi riêng: phòng khác không mất máu theo.
+  const otherRun=await other.next(m=>m.iceBats && m.at>=local.at);
+  assert.equal(otherRun.iceBats[0].hp,otherRun.iceBats[0].maxHp);
   const strike=await fighter.next(m=>m.me?.iceBatHit?.damage && m.me.iceBatBleed,4500)
     .catch(()=>assert.fail('Thiếu hiệu ứng trúng đòn dơi'));
   assert.equal(strike.me.iceBatHit.x,origin.x);
@@ -722,7 +723,7 @@ test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gâ
   assert.ok(bleed.me.iceBatBleed.remainingMs<strike.me.iceBatBleed.remainingMs);
 });
 
-test('Hồ Lõi: boss chia sẻ HP giữa các đội và bỏ sát thương client khai', async t => {
+test('Hồ Lõi: mỗi tổ đội có boss riêng và bỏ sát thương client khai', async t => {
   const map='dong-bang-mach';
   const {home,maxHp}= (await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
   const {spawn}=await import('../src/maps/dong-bang-mach/layout.js');
@@ -769,9 +770,10 @@ test('Hồ Lõi: boss chia sẻ HP giữa các đội và bỏ sát thương cli
   const [left,right]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.iceBoss?.hp!==undefined && m.iceBoss.hp<maxHp)));
   assert.equal(left.iceBoss.hp,maxHp-damage);
   assert.equal(right.iceBoss.hp,left.iceBoss.hp);
-  const sharedAcrossRuns=await other.next(m=>m.iceBoss && m.at>=right.at);
-  assert.equal(sharedAcrossRuns.iceBoss.hp,left.iceBoss.hp);
-  assert.ok(sharedAcrossRuns.p.some(actor=>actor.n==='fighter'));
+  // Phòng khác giữ boss đầy máu và không thấy người của đội này.
+  const otherRun=await other.next(m=>m.iceBoss && m.at>=right.at);
+  assert.equal(otherRun.iceBoss.hp,maxHp);
+  assert.ok(!otherRun.p.some(actor=>actor.n==='fighter'));
   const hit=await fighter.next(m=>m.t==='ice-boss-result' && m.result==='hit',5500);
   assert.ok(hit.damage>0);
   assert.ok((await fighter.next(m=>m.iceBoss && m.me.h<360,4000)).me.h<360);

@@ -1,7 +1,7 @@
-import {materialIcon} from './loot-icons.js';
 import {huntCosmetics,huntLookKey} from '../characters/hunt-cosmetics.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {equipmentMaterials} from '../characters/equipment.js';
+import {itemDetailButton} from './item-detail.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../characters/collections.js';
 import {alchemyMaterials} from '../characters/alchemy.js';
 
@@ -51,7 +51,9 @@ export function bindSuppliesPanel(host,{getPlayer,submit}) {
     const herb=player.cultivation.initiation.alchemy.materials.herb;
     inventory.replaceChildren(...equipmentMaterials.filter(({id})=>stock[id]>0).map(({id,label,source})=>{
       const item=element('li');
-      item.append(materialIcon(id),element('span',label+' ×'+stock[id]),element('small',source));
+      const name=element('span',label+' ×'+stock[id]);
+      name.append(element('small',source));
+      item.append(itemDetailButton(id,getPlayer,name));
       return item;
     }));
     const rows=fieldSupplies.map(({id,name,description,costs})=>{
@@ -60,19 +62,19 @@ export function bindSuppliesPanel(host,{getPlayer,submit}) {
       const recipe=Object.entries(costs).map(([key,num])=>`${num} ${materialName.get(key)??key}`).join(' + ');
       label.append(element('small',recipe));
       const canBrew=player.cultivation.initiation.learned && Object.entries(costs).every(([key,num])=>(key==='herb'?herb:stock[key]??0)>=num);
-      item.append(materialIcon(id),label,actionButton('Luyện','brew',id,name,!canBrew),actionButton('Dùng','use',id,name,!stock[id]));
+      item.append(itemDetailButton(id,getPlayer,label),actionButton('Luyện','brew',id,name,!canBrew),actionButton('Dùng','use',id,name,!stock[id]));
       return item;
     });
     for (const {id,name} of studyPlans) {
       const learned=Boolean(stock[learnedPlanKey(id)]);
       const item=element('li');
-      item.append(materialIcon(id),element('span',name+(learned?' · Đã học':stock[id]?' · Sẵn sàng học':' · Chưa có')),
+      item.append(itemDetailButton(id,getPlayer,element('span',name+(learned?' · Đã học':stock[id]?' · Sẵn sàng học':' · Chưa có'))),
         actionButton('Học','study',id,name,learned||!stock[id]));
       rows.push(item);
     }
     for (const {id,name} of huntCosmetics.filter(({id})=>stock[id])) {
       const item=element('li');
-      item.append(materialIcon(id),element('span',name),actionButton(stock[huntLookKey(id)]?'Gỡ':'Trang bị','appearance',id,name));
+      item.append(itemDetailButton(id,getPlayer,element('span',name)),actionButton(stock[huntLookKey(id)]?'Gỡ':'Trang bị','appearance',id,name));
       rows.push(item);
     }
     const relicCount=relicIds.filter(id=>stock[id]>0).length;

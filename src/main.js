@@ -631,10 +631,6 @@ const showFeature = bindFeatureDialog(featureDialog, {
     const result = decomposeEquipment(player, itemId);
     if (result) {
       rewards.scan(player);
-      if (result.wasEquipped) {
-        clampPlayerResources(liveHero);
-        refreshHeroHud();
-      }
       void saveProgressNow();
     }
     return result;

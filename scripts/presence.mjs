@@ -143,7 +143,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
 
   const retiredDungeonRewards=new Map();
-  const iceBatPending=new Set();
   function createIceEncounter(preview=false) {
     const damageByRoom=new Map();
     const encounter={};
@@ -178,10 +177,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         damageByRoom.clear();
       },
-      respawns:!preview
+      respawns:false
     });
     const batLife=randomUUID();
-    encounter.forgetRoom=room=>damageByRoom.delete(room);
+    const batPending=encounter.batPending=new Set();
     encounter.bats=createIceBatCamp((player,damage,now,id,attack)=>{
       if(player.safeUntil>now || guarded({id,name:iceBatName},player,`bat:${id}:${attack.id}`,now) ||
           !hurt(player,damage,'cold')) return;
@@ -193,19 +192,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     },(bat,generation,killer,now)=>{
       const room=killer.dungeonRoom;
       if (room && !room.preview && persistence?.rewardBatDefeat) {
-        iceBatPending.add(bat);
+        batPending.add(bat);
         room.batRewards.push({bat,encounter:`${batLife}:${bat}:${generation}`,ids:[Number(killer.accountId)],at:now});
       }
-    },bat=>preview || !iceBatPending.has(bat));
+    },bat=>preview || !batPending.has(bat));
     return encounter;
   }
-  const iceEncounter=createIceEncounter();
   function openDungeonRoom(run) {
     const existing=dungeonRooms.get(run.id);
     if (existing) return existing;
-    const {boss,bats}=run.preview ? createIceEncounter(true) : iceEncounter;
+    // Mỗi lượt bí cảnh (một tổ đội) có boss và dơi riêng.
+    const {boss,bats,batPending}=createIceEncounter(run.preview===true);
     const room={id:run.id,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
-      attackers:new Set(),batRewards:[],boss,bats};
+      attackers:new Set(),batRewards:[],boss,bats,batPending};
     dungeonRooms.set(run.id,room);
     return room;
   }
@@ -289,7 +288,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           const {bat,encounter,ids,at}=room.batRewards[0];
           await persistence.rewardBatDefeat(room.id,encounter,ids,at);
           room.batRewards.shift();
-          iceBatPending.delete(bat);
+          room.batPending?.delete(bat);
         }
         if (room.defeatedAt && !room.completed) {
           if (persistence?.settleIceDungeon) await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt);
@@ -714,7 +713,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }).catch(error=>console.error('Không lưu được thưởng Tuyết Lang',error)).finally(()=>{wolfWriting=false;});
   }
   let wolfWrite;
-  const roomKey = player => player.dungeonRoom?.preview ? player.dungeonRoom.id : player.map;
+  const roomKey = player => player.dungeonRoom?.id ?? player.map;
   const inPlayerRoom = player => [...players].filter(([,other]) => roomKey(other)===roomKey(player));
 
   function bossEncounter(player) {
@@ -1657,7 +1656,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const lunge=player.swordLunge;
       if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
     }
-    const iceVisitors=[];
     const tickIce=(encounter,members)=>{
       const arena=sharedPveMaps.get(iceVeinMapId).arena;
       const living=members.filter(player=>!player.health.deadUntil);
@@ -1668,7 +1666,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [id,room] of dungeonRooms) {
       if (room.expiresAt<=now) {
         dungeonRooms.delete(id);
-        iceEncounter.forgetRoom(room);
         if (room.batRewards.length || room.defeatedAt && !room.completed) {
           room.positions.clear();
           delete room.boss;
@@ -1678,11 +1675,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         continue;
       }
       const members=roomPlayers.get(room)??[];
-      if (room.preview) tickIce(room,members);
-      else iceVisitors.push(...members);
+      if (members.length) tickIce(room,members);
       void persistDungeonLoot(room,now);
     }
-    tickIce(iceEncounter,iceVisitors);
     for (const [id,room] of retiredDungeonRewards) {
       if (!room.saving && !room.batRewards.length && (!room.defeatedAt || room.completed)) retiredDungeonRewards.delete(id);
       else void persistDungeonLoot(room,now);

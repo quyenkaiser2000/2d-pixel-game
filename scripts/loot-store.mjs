@@ -224,7 +224,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   } else if (action==='salvage' || action==='transfer') {
     const source=getEquipmentItem(id);
     if (!source || !player.equipment.inventory.includes(id)) return failure('Trang bị không còn trong túi.');
-    if (action==='transfer' && player.equipment.equipped[source.slot]===id) return failure('Tháo món đang mặc trước.');
+    if (player.equipment.equipped[source.slot]===id) return failure('Tháo món đang mặc trước.');
     const level=getEnhancementLevel(player.equipment,id);
     if (action==='transfer') {
       const target=getEquipmentItem(targetId);

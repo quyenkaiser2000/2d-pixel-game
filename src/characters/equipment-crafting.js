@@ -215,15 +215,12 @@ export function decomposeEquipment(player, itemId) {
   const preview = previewDecompose(player, itemId);
   if (!preview) return null;
   const {equipment} = player;
+  // Không phân rã món đang mặc: phải tháo ra trước.
+  if (equipment.equipped[preview.item.slot] === itemId) return null;
   equipment.inventory.splice(equipment.inventory.indexOf(itemId), 1);
   delete equipment.enhancements[itemId];
-  const wasEquipped = equipment.equipped[preview.item.slot] === itemId;
-  if (wasEquipped) {
-    delete equipment.equipped[preview.item.slot];
-    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
-  }
   addCraftMaterials(equipment, preview.refunds);
-  return {...preview, wasEquipped};
+  return {...preview, wasEquipped:false};
 }
 
 /** Mua thêm ô túi bằng Linh Thạch (mỗi lần +5 ô, giá tăng dần). Trả null khi thiếu Linh Thạch hoặc túi đã tối đa. */

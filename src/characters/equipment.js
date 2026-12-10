@@ -159,9 +159,10 @@ const hoangBlueprints = hoangSets.flatMap((set, setIndex) => {
       qualityLabel:`${hoang.label} cấp · ${grade.label}`,
       stats:scaleStats(set.stats[slot], grade, nativeGrade)
     }));
-    const recipeMaterials=recipeForSlot(slot,set.grade??setIndex,set.material);
+    const recipeMaterials=set.id==='suong-liep'
+      ? Object.freeze({'da-suong-bi':slot==='weapon' || slot==='armor'?4:3})
+      : recipeForSlot(slot,set.grade??setIndex,set.material);
     const extras={
-      'suong-liep':{ 'tung-moc-tam':1 },
       'tran-sa':{ 'sa-thiet':2 },
       'xich-lo':slot==='armor'?{'hoa-toi-thach':1,'giap-xich-nham':1}:
         {'hoa-toi-thach':1,'hac-dieu-thach':1}

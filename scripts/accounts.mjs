@@ -208,7 +208,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         }
         let effect;
         if (command) {
-          command.live=accountApi.livePosition?.({hash:digest});
+          command.live=accountApi.lootContext?.(digest) ?? accountApi.livePosition?.({hash:digest});
           if (command.action==='use') {
             effect=fieldSupplyById.get(command.id)?.effect;
             if (command.live) command.live.useAllowed=Boolean(effect && accountApi.canUseLoot?.(digest,effect));
@@ -217,7 +217,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=await store.loot(digest,tab,command);
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        if (effect) accountApi.useLoot?.(digest,effect);
+        const relocation=effect ? accountApi.useLoot?.(digest,effect,command.live) : undefined;
+        if (relocation) response.result.relocation=relocation;
         if (progress && ['appearance','exchange','transfer'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});

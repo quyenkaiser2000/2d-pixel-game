@@ -1,3 +1,4 @@
+import {materialIcon} from './loot-icons.js';
 import {lootExchanges,lootSources} from '../characters/loot-catalog.js';
 
 const number=new Intl.NumberFormat('vi-VN');
@@ -39,7 +40,7 @@ export function bindLootPanel(container,{sources,online,load,submit,balance}) {
   container.append(details);
 
   let state,busy=false;
-  function row(label,action,disabled=false) {
+  function row(label,action,disabled=false,iconId) {
     const item=document.createElement('li');
     const copy=document.createElement('span');
     copy.textContent=label;
@@ -48,6 +49,7 @@ export function bindLootPanel(container,{sources,online,load,submit,balance}) {
     button.textContent=action.label;
     button.disabled=disabled || busy;
     button.addEventListener('click',()=>void change(action));
+    if (iconId) item.append(materialIcon(iconId));
     item.append(copy,button);
     return item;
   }
@@ -57,12 +59,12 @@ export function bindLootPanel(container,{sources,online,load,submit,balance}) {
     if (!state) { actions.replaceChildren(); return; }
     const coins=new Set(sources.flatMap(id=>lootSources[id].guaranteed??[]).map(({id})=>id));
     const claims=state.receipts.filter(({source})=>sources.includes(source)).map(({id,source,gifts})=>
-      row(`${lootSources[source].name} · ${giftsText(gifts)}`,{id,label:'Nhận',action:'claim'}));
+      row(`${lootSources[source].name} · ${giftsText(gifts)}`,{id,label:'Nhận',action:'claim'},false,gifts[0]?.id));
     const exchanges=lootExchanges.filter(({cost})=>coins.has(cost.id)).map(({id,cost,gift,unique,extra})=>{
       const held=balance(cost.id), owned=unique&&balance(gift.id)>0;
       const extraCost=extra?` + ${balance(extra.id)}/${extra.count} ${extra.name}`:'';
       return row(`${gift.name} · ${held}/${cost.count} ${cost.name}${extraCost}`,
-        {id,label:owned?'Đã sở hữu':'Đổi',action:'exchange'},owned || held<cost.count || Boolean(extra && balance(extra.id)<extra.count));
+        {id,label:owned?'Đã sở hữu':'Đổi',action:'exchange'},owned || held<cost.count || Boolean(extra && balance(extra.id)<extra.count),gift.id.startsWith('gear:')?cost.id:gift.id);
     });
     actions.replaceChildren(...claims,...exchanges);
   }

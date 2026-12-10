@@ -1,3 +1,5 @@
+import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
+import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
@@ -9,7 +11,7 @@ import {bagFreeSlots, canUseEquipment, getEnhancementLevel, equipmentMaterials, 
 import {forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {addWorldBossDamage,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
-import {finishDungeonRun} from './party-dungeons.mjs';
+import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 
 export const sqliteLootSchema=`
   create table if not exists loot_receipts (
@@ -136,14 +138,17 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   const {player,location}=restorePlayer(saved.progress);
+  let destination=location;
   let gifts,exchange,claimedIds,marker,supply,exchangeSource;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
-    if (!site || live?.map!==site.map || Math.hypot(live.x-site.x,live.y-site.y)>40) return failure('Hãy đến gần điểm thu thập.');
-    if (id==='ban-ve-tung-moc-kiem' &&
-        !['lesson-sword','lesson-dash'].every(flag=>player.journeys['chuong-1']?.flags?.includes(flag))) {
-      return failure('Hãy hoàn thành bài Ba thức liên hoàn và Lướt qua sân gỗ.');
+    const drill=id===kheDrillSite;
+    const near=drill ? nearKheDrill(live?.map,live) :
+      site && live?.map===site.map && Math.hypot(live.x-site.x,live.y-site.y)<=40;
+    if (!near) return failure('Hãy đến gần điểm thu thập.');
+    if (drill && !live.kheDrillPassed) {
+      return failure('Hãy lướt né đường kiếm rồi chém phản kích vào bia.');
     }
     if (id==='truc-vot' && player.journeys['vong-trieu']?.stage!=='done') {
       return failure('Hãy giúp người giữ đập và khảo sát Chuông Trấn Triều trước.');
@@ -225,6 +230,12 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
     const cooldown=kind==='combat'?30_000:45_000;
     if (prior.last!==null && Number(prior.last)+cooldown>now) return failure('Vật phẩm đang hồi chiêu.');
     if (supply.effect==='cultivation' && !practiceCultivation(player,12,true)) return failure('Tu vi đã đầy hoặc chưa thể tĩnh tu.');
+    if (supply.effect==='entrance') {
+      const spawn=sharedPveMaps.get(live.map)?.spawn;
+      if (!spawn) return failure('Chỉ dùng được trong bí cảnh hoặc Biển Bắc Minh.');
+      destination={map:live.map,x:spawn[0],y:spawn[1]};
+      if (live.runId) yield* saveDungeonPosition(live.runId,accountId,destination);
+    }
     spend(id,1);
     gifts=[];
   } else if (action==='claim') {
@@ -275,6 +286,6 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId},no
   if (marker) yield query('insert into @loot_receipts values (?,?,?,?,?,?,?)',
     accountId,`${marker}:${now}`,marker,dayAt(now),now,now,'[]');
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
-  return {status:200,progress:snapshotPlayer(player,location),result:{gifts,items:added.items,action,id,
+  return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:added.items,action,id,
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

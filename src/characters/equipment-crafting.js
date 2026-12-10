@@ -92,7 +92,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
   return {
     chance, maxBatch, baseChance,
     booster, boosterCount, boosterBonus, usingBooster, canUseBooster,
-    canCraft, bagFull, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
+    canCraft, tierReady, bagFull, recipe, sourceItem, hasSource, outcomes, failureCosts, protectedCosts
   };
 }
 
@@ -176,7 +176,7 @@ export function craftEquipmentBatch(player, recipeId, {count = 1, ...options} = 
 }
 
 export function forgeSalePrice(item) {
-  return salePrices[item.gradeId];
+  return getForgeRecipe(item.blueprintId)?.dropOnly ? Math.floor(salePrices[item.gradeId]*.6) : salePrices[item.gradeId];
 }
 
 export function sellForgedItem(player, itemId) {
@@ -195,7 +195,7 @@ export function sellForgedItem(player, itemId) {
   return {item, price};
 }
 
-/** Nguyên liệu trả lại khi phân rã: toàn bộ nguyên liệu chế (cực phẩm: cả tinh luyện) và kim loại đã cường hóa. */
+// Công thức cũ giữ mức thu hồi hiện hành. Đồ vùng dùng phần thu hồi thấp hơn và có lựa chọn tháo lấy vụn ở xưởng.
 export function previewDecompose(player, itemId) {
   const item = getEquipmentItem(itemId);
   if (!item || !player.equipment.inventory.includes(itemId)) return null;
@@ -205,7 +205,12 @@ export function previewDecompose(player, itemId) {
   if (item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
   const level = getEnhancementLevel(player.equipment, itemId);
   if (level) refunds[enhancementMetalId] = (refunds[enhancementMetalId] ?? 0) + level * (level + 1) / 2;
-  return {item, refunds, level};
+  if (!blueprint.minimumTier) return {item,refunds,level};
+  const recovered=Object.fromEntries(Object.entries(refunds).map(([id,amount])=>[
+    id,Math.floor(amount*(id===enhancementMetalId?0.5:0.7))
+  ]).filter(([,amount])=>amount>0));
+  if (!Object.keys(recovered).length) recovered['vun-linh-thiet']=1;
+  return {item,refunds:recovered,level};
 }
 
 export function decomposeEquipment(player, itemId) {

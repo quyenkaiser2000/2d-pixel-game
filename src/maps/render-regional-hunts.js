@@ -1,9 +1,7 @@
 import {huntSpecies} from './regional-hunts.js';
 
-const palette={
-  'rung-tuyet':['#d3ebff','none'], 'lien-vu':['#8be6c8','hue-rotate(95deg) saturate(.85)'],
-  'sa-mac':['#f9cf8a','sepia(.7) saturate(1.5)'], 'dung-nham':['#ffac79','sepia(.6) saturate(2.2)'],
-  'bac-minh':['#99e8ff','hue-rotate(25deg) saturate(1.4)']
+const hardColors={
+  'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'bac-minh':'#99e8ff'
 };
 
 export function createHuntRenderer(ctx) {
@@ -12,12 +10,15 @@ export function createHuntRenderer(ctx) {
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
       if (!species || !hunt.hp) continue;
-      const image=images.get(species.art)??new Image();
-      if (!images.has(species.art)) {
-        image.src=new URL(`../../assets/npcs/snow-camps/${species.art}.png`,import.meta.url).href;
-        images.set(species.art,image);
+      const existing=species.area==='rung-tuyet' && !species.elite;
+      const key=existing?species.art:species.id;
+      let image=images.get(key);
+      if (!image) {
+        image=new Image();
+        image.src=new URL(`../../assets/npcs/${existing?'snow-camps':'regional-hunts'}/${key}.png`,import.meta.url).href;
+        images.set(key,image);
       }
-      const [color,filter]=palette[species.area];
+      const color=hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
       const size=species.elite?64:34;
       ctx.save();
@@ -45,11 +46,12 @@ export function createHuntRenderer(ctx) {
       }
       if (image.complete && image.naturalWidth) {
         ctx.save();
-        ctx.filter=hunt.flash?'brightness(1.65)':filter;
+        ctx.filter=hunt.flash?'brightness(1.65)':'none';
         ctx.imageSmoothingEnabled=false;
         if (hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
-        ctx.drawImage(image,-size/2,-size+bob,size,size);
+        const height=existing?size:Math.round(size*image.naturalHeight/image.naturalWidth);
+        ctx.drawImage(image,-size/2,-height+bob,size,height);
         ctx.restore();
       }
       ctx.fillStyle='#15232d';

@@ -1,3 +1,4 @@
+import {kheDrillSite,kheDrillMap,kheDrillTarget} from './khe-truc-drill.js';
 const node=(id,name,map,x,y,gifts,cooldown=90_000)=>Object.freeze({id,name,map,x,y,gifts,cooldown});
 const item=(id,name,count=1)=>({id,name,count});
 const once=Infinity;
@@ -14,7 +15,7 @@ export const harvestSites=[
   node('vay-han-tinh','Vảy hàn tinh bên vách hang','dong-bang-mach',2496,1777,[item('scale','Vảy Hàn Tinh')]),
   node('hoa-tinh','Tinh thể Miệng Núi','dung-nham',306,522,[item('hoa-tinh','Hỏa Tinh',2),item('hac-dieu-thach','Hắc Diệu Thạch')]),
   node('lam-trieu','Bãi cát triều','bac-minh',606,1109,[item('lam-trieu-sa','Lam Triều Sa',2)]),
-  node('ban-ve-tung-moc-kiem','Giá binh khí Võ Quán','khe-truc',642,380,[item('ban-ve-tung-moc-kiem','Bản Vẽ Tùng Mộc Kiếm'),item('kiem-truc-tap','Kiếm Trúc Tập')],once),
+  node(kheDrillSite,'Bia luyện phản kích',kheDrillMap,kheDrillTarget.x,kheDrillTarget.y,[item('ban-ve-tung-moc-kiem','Bản Vẽ Tùng Mộc Kiếm'),item('kiem-truc-tap','Kiếm Trúc Tập')],once),
   node('ban-ve-suong-liep','Dấu tích thợ săn','rung-tuyet',1171,388,[item('ban-ve-phap-y-suong-liep','Bản Vẽ Pháp Y Sương Liệp')],once),
   node('ban-ve-vong-trieu','Sổ hàng bến cảng','vong-trieu',735,282,[item('ban-ve-hai-vong-trieu','Bản Vẽ Hài Vọng Triều')],once),
   node('ban-ve-thanh-phong','Ghi chép trên đá','sa-mac',648,1028,[item('ban-ve-kiem-thanh-phong','Bản Vẽ Kiếm Thanh Phong')],once),
@@ -25,6 +26,7 @@ export const harvestSites=[
 ];
 export const nearHarvest=(map,position,range=30)=>position && harvestSites.find(site=>
   site.map===map && Math.hypot(position.x-site.x,position.y-site.y)<=range);
+export const kheDrillHarvest=harvestSites.find(site=>site.id===kheDrillSite);
 
 export const tideExchange={map:'vong-trieu',x:731,y:307,name:'Quầy đổi Bắc Minh'};
 export const nearTideExchange=(map,position,range=38)=>position && map===tideExchange.map &&

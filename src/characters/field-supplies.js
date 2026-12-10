@@ -7,7 +7,7 @@ export const fieldSupplies=[
   supply('on-mach-dan','Ôn Mạch Đan','Giảm 20% sát thương quái ở Rừng Tuyết và Băng Mạch trong 60 giây.',{herb:1,frost:1},'cold'),
   supply('thanh-nhiet-dan','Thanh Nhiệt Đan','Giảm 20% sát thương quái ở Dung Nham trong 60 giây.',{herb:1,'hoa-tinh':1},'heat'),
   supply('ti-doc-dan','Tị Độc Đan','Giảm 20% sát thương của Sa Giáp Hạt và Nguyệt Ảnh Chu trong 60 giây.',{herb:2,'xich-sa-thach':1},'poison'),
-  supply('don-hanh-phu','Độn Hành Phù','Về cửa đầu của bí cảnh khi đã rời giao tranh.',{'truc-bi':1,'vo-hai-loa':1,'hai-diem':1},'entrance'),
+  supply('don-hanh-phu','Độn Hành Phù','Về điểm vào trong cùng bí cảnh hoặc Biển Bắc Minh khi đã rời giao tranh.',{'truc-bi':1,'vo-hai-loa':1,'hai-diem':1},'entrance'),
   supply('hoi-tong-phu','Hồi Tông Phù','Trở về Tông Môn khi đã rời giao tranh.',{'truc-bi':2,'trieu-ngoc':1},'home'),
   supply('linh-hoa-dang','Linh Hỏa Đăng','Soi sáng lối trong Động Băng Mạch trong 60 giây.',{'truc-bi':1,'hoa-tinh':1},'light'),
   supply('khinh-hanh-phu','Khinh Hành Phù','Tăng tốc chạy ngoài giao tranh trong 45 giây.',{'truc-bi':1,'day-hai-dang':2},'speed'),
@@ -15,3 +15,6 @@ export const fieldSupplies=[
   supply('dan-yeu-huong','Dẫn Yêu Hương','Gọi lại một quái thường đã bị hạ ở bãi săn gần bạn.',{herb:2,'hai-diem':1},'lure')
 ];
 export const fieldSupplyById=new Map(fieldSupplies.map(item=>[item.id,item]));
+
+export const fieldPeaceMs=5000;
+export const fieldSpeedActive=(until,lastCombatAt,now)=>until>now && now-lastCombatAt>=fieldPeaceMs;

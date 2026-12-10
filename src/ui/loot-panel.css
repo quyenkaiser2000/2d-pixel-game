@@ -16,3 +16,6 @@
 .loot-panel li small { display: block; opacity: .78; }
 #hunt-loot-dialog { overflow: auto; max-height: 86vh; width: min(680px, 95vw); }
 #hunt-loot-dialog .loot-panel { margin: .45rem 0; }
+
+.loot-item-icon { flex: none; object-fit: contain; image-rendering: pixelated; }
+.loot-panel li > .loot-item-icon + span { flex: 1; min-width: 0; }

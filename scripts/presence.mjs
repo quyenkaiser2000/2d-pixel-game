@@ -1,3 +1,6 @@
+import {advanceKheDrill,counterKheDrill,startKheDrill} from './khe-truc-drill.mjs';
+import {kheDrillMap} from '../src/maps/khe-truc-drill.js';
+import {fieldPeaceMs,fieldSpeedActive} from '../src/characters/field-supplies.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {createRegionalHunts} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
@@ -404,6 +407,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.trail.length = 0;
           player.groundDash = undefined;
           player.technique = null;
+          player.kheDrill=undefined;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
           if (player.map!==seaMapId) player.initialLocation=undefined;
@@ -477,6 +481,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (input.t==='cave-action' && input.m===player.map && sharedPveMaps.has(player.map) && player.caveMotion && !player.health.deadUntil) {
           if (player.caveMotion.action(input.a,input.d,now)) Object.assign(player.state,player.caveMotion.snapshot());
         }
+        if (input.t==='khe-drill' && player.map===kheDrillMap) startKheDrill(player,now);
         if (input.t === 'meditate') {
           let wait = 0;
           if (player.map && input.m === player.map) {
@@ -825,6 +830,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (duringElementCast(attacker,swing,now,()=>encounter.melee(attacker,state,axis,technique,now),{accumulates:false})) markCombat(attacker,now);
       }
     }
+    if (map===kheDrillMap && !state.da && !state.j && !state.mt && swing.initialAge<=.105 &&
+        at-swing.startedAt>=Math.max(55,technique.strike*1000-120) && counterKheDrill(attacker,state,axis,technique,at)) return;
     if (safeMaps.has(map)) return;
     let contacted = false;
     for (const [peer, target] of inPlayerRoom(attacker)) {
@@ -1529,6 +1536,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kunWindow=schedule.windowStart;
       kunEncounter.renew(now);
     }
+    for (const player of players.values()) if (player.map===kheDrillMap && !player.health.deadUntil) advanceKheDrill(player,now);
     hunts.tick(players.values(),now,tickMs/1000);
     const seaVisitors=[];
     for (const [ws,player] of players) {
@@ -1709,7 +1717,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         wolfReward:player.wolfReward,
         me:{id:player.id, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
            ...batEffectsSnapshot(player,now),
-          huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
+          kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
+          lootSpeed:fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           meditating:player.health.meditator?.player === player,
@@ -1770,10 +1779,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function canUseLoot(hash,effect) {
     const player=activeLootPlayer(hash), now=Date.now();
     if (!player || player.health.deadUntil>now || player.state.mt || player.health.meditator) return false;
-    const peaceful=now-player.health.lastCombatAt>=5000;
+    const peaceful=now-player.health.lastCombatAt>=fieldPeaceMs;
     if (effect==='home' || effect==='entrance' || effect==='speed' || effect==='cultivation' || effect==='lure') {
       if (!peaceful) return false;
-      if (effect==='entrance') return Boolean(player.dungeonRoom) || player.map===seaMapId;
+      if (effect==='entrance') return Boolean(player.caveMotion && (player.dungeonRoom || player.map===seaMapId));
       if (effect==='cultivation') return insideSpiritPool(player.map,player.state.x,player.state.y);
       if (effect==='lure') return Boolean(hunts.lure(player.map,player.state));
       return true;
@@ -1788,16 +1797,39 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         now-(player.huntHurt?.at??0)>5000 && now-(player.wolfHurtAt??0)>5000) return false;
     return effect==='hp'?player.health.hp<player.stats.maxHp:['qi','stamina'].includes(effect);
   }
-  function useLoot(hash,effect) {
+  function useLoot(hash,effect,origin) {
     const player=activeLootPlayer(hash);
-    if (!player || player.health.deadUntil>Date.now()) return;
+    if (!player || player.map!==origin?.map || player.health.deadUntil>Date.now()) return;
     if (effect==='hp') {
       const {maxHp}=player.stats;
       player.health.hp=Math.min(maxHp,player.health.hp+Math.ceil(maxHp*.25));
       void healthStore.flush(player.health);
-    } else if (effect==='bleed') player.iceBatBleed=undefined;
+    } else if (effect==='speed') player.lootSpeedUntil=Date.now()+45_000;
+    else if (effect==='stamina') player.caveMotion?.recoverStamina(player.stats.maxStamina*.35);
+    else if (effect==='bleed') player.iceBatBleed=undefined;
     else if (['cold','heat','poison'].includes(effect)) player.lootWard={kind:effect,expires:Date.now()+60_000};
     else if (effect==='lure') hunts.lure(player.map,player.state)?.lure();
+    else if (effect==='entrance') {
+      if (origin.runId && player.dungeonRoom?.id!==origin.runId) return;
+      const spawn=sharedPveMaps.get(player.map)?.spawn;
+      if (!spawn) return;
+      const position={map:player.map,x:spawn[0],y:spawn[1]};
+      endGuardianSword(player);
+      player.swordLunge=player.technique=player.groundDash=undefined;
+      player.trail.length=0;
+      if (!player.caveMotion?.relocate(position,Date.now())) return;
+      Object.assign(player.state,player.caveMotion.snapshot(),{f:0,jl:undefined});
+      player.dungeonRoom?.positions.set(player.accountId,position);
+      return position;
+    }
   }
-  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, canUseLoot, useLoot, close};
+  function lootContext(hash) {
+    const position=livePosition({hash});
+    if (!position) return;
+    const player=activeLootPlayer(hash), room=player?.dungeonRoom;
+    return {...position, runId:room && !room.preview ? room.id : undefined,
+      kheDrillPassed:player?.kheDrill?.phase==='complete'};
+  }
+  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
+    lootContext, canUseLoot, useLoot, close};
 }

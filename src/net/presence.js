@@ -333,6 +333,8 @@ export const presence = {
     arenaPrediction.correct(hero, canWalk, dt);
   },
   arenaNow:() => performance.now() + arenaOffset,
+  startKheDrill() { if (ready()) socket.send(JSON.stringify({t:'khe-drill',m:mapId})); },
+  resetPvePrediction:()=>cavePrediction.reset(),
   serverMotion:()=>sharedPveMaps.has(mapId) && Boolean(online()),
   sendMotionAction(action,direction) {
     if (sharedPveMaps.has(mapId) && ready()) socket.send(JSON.stringify({t:'cave-action',m:mapId,a:action,d:direction}));

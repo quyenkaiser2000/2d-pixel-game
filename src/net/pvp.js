@@ -1,5 +1,7 @@
+import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
+import {drawKheDrill} from '../maps/render-khe-drill.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
-import {harvestSites,nearHarvest,tideExchange,nearTideExchange} from '../maps/harvest-sites.js';
+import {harvestSites,kheDrillHarvest,nearHarvest,tideExchange,nearTideExchange} from '../maps/harvest-sites.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {createHuntRenderer} from '../maps/render-regional-hunts.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
@@ -291,8 +293,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (presence.me()) {
         const project=renderOptions.project??((x,y)=>[x,y]);
         const near=nearHarvest(presence.map(),hero);
+        if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
         for (const site of [...harvestSites,tideExchange]) {
-          if (site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
+          if (site===kheDrillHarvest || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
           const [x,y]=project(site.x,site.y);
           ctx.save();
           ctx.translate(Math.round(x),Math.round(y));
@@ -525,6 +528,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   // Đã khoá thì chém tự quay về phía người đó (không áp dụng ở vùng an toàn).
   function targetDirection() {
+    if (presence.map()===kheDrillMap && presence.me()?.kheDrill?.phase==='counter') {
+      return directionFromVector(kheDrillTarget.x-hero.x,kheDrillTarget.y-hero.y);
+    }
     const target = lockedHero();
     if (!target || (safe() && !isPveLock(lockedId))) return 0;
     return directionFromVector(target.x - hero.x, target.y - hero.y);
@@ -532,6 +538,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function update(now, dt) {
     const me = presence.me();
+    hero.lootSpeedBoost=me?.lootSpeed===true;
     if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();
     syncFiveElements(hero,me,now);
     if (hero.ngTimerSnapshot!==me) {

@@ -1,3 +1,4 @@
+import {nearKheDrill} from './maps/khe-truc-drill.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
@@ -58,7 +59,7 @@ import { bindCharacterCreation } from './ui/character-creation.js';
 import {bindLootPanel} from './ui/loot-panel.js';
 import {bindSmithSupplies} from './ui/smith-supplies-panel.js';
 import {bindSuppliesPanel} from './ui/supplies-panel.js';
-import {nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
+import {kheDrillHarvest,nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
 import {huntSpecies} from './maps/regional-hunts.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
@@ -2087,14 +2088,18 @@ async function submitLoot(command) {
   if (effect==='qi') liveHero.qi+=player.stats.maxQi*.3;
   else if (effect==='stamina') liveHero.stamina+=player.stats.maxStamina*.35;
   else if (effect==='light') liveHero.lootLightUntil=performance.now()+60_000;
-  else if (effect==='speed') liveHero.lootSpeedUntil=performance.now()+45_000;
   else if (effect==='home' || effect==='entrance') {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
-    if (effect==='entrance' && dungeons.has(activeMap)) await leaveIceDungeon();
-    else {
-      const destination=effect==='home'?defaultMap:dungeonReturnMap??defaultMap;
-      if (await showMap(destination)) rememberMapInUrl(destination);
-    }
+    if (effect==='entrance') {
+      const landing=result.relocation;
+      if (landing?.map===activeMap) {
+        input.clear();
+        game?.cancelRun?.();
+        game?.blur?.();
+        presence.resetPvePrediction();
+        game?.restorePosition(landing.x,landing.y);
+      }
+    } else if (await showMap(defaultMap)) rememberMapInUrl(defaultMap);
   }
   clampPlayerResources(liveHero);
   refreshHeroHud();
@@ -2108,8 +2113,14 @@ function tryLootInteract() {
     panel.open=true;
     return true;
   }
-  const site=nearHarvest(activeMap,liveHero);
-  if (!site || !onlineAccount) return false;
+  if (!onlineAccount) return false;
+  const atDrill=nearKheDrill(activeMap,liveHero);
+  if (atDrill && presence.me()?.kheDrill?.phase!=='complete') {
+    presence.startKheDrill();
+    return true;
+  }
+  const site=atDrill ? kheDrillHarvest : nearHarvest(activeMap,liveHero);
+  if (!site) return false;
   if (!harvesting) {
     harvesting=true;
     void submitLoot({action:'harvest',id:site.id}).then(result=>{
@@ -2136,8 +2147,14 @@ document.querySelector('#hunt-loot-button').addEventListener('click',()=>{
 huntLootDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>huntLootDialog.close());
 document.querySelector('#loot-gather-nearby').addEventListener('click',async event=>{
   const status=document.querySelector('#loot-gather-status');
-  const nearby=nearHarvest(activeMap,liveHero);
+  const atDrill=nearKheDrill(activeMap,liveHero);
+  const nearby=atDrill ? kheDrillHarvest : nearHarvest(activeMap,liveHero);
   if (!onlineAccount || !nearby) { status.textContent='Hãy đăng nhập và đứng cạnh một điểm thu thập.'; return; }
+  if (atDrill && presence.me()?.kheDrill?.phase!=='complete') {
+    huntLootDialog.close();
+    presence.startKheDrill();
+    return;
+  }
   const button=event.currentTarget;
   button.disabled=true;
   try {

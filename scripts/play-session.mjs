@@ -5,7 +5,7 @@ import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining}
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
-import {getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
+import {awakenConvergence, getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
 
 const leaseMs = 45_000;
@@ -100,6 +100,10 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     applied = canAct && !active && unlockSpiritRoot(player,details.element);
     reason = applied ? 'Đã mở Linh căn mới.' : 'Chưa thể mở Linh căn. Kiểm tra Mảnh Linh Căn và trạng thái giao tranh.';
   }
+  if (action==='awaken-convergence') {
+    applied = canAct && !active && awakenConvergence(player);
+    if (!applied) reason = 'Cần đủ năm Linh căn, dừng vận công và kết thúc giao tranh.';
+  }
   changed ||= applied;
   if (edits && active) state.started=now;
   let advanced = false;
@@ -125,7 +129,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
     progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
-    ...(edits || action==='advance'?{changed:action==='advance'?advanced:applied,
+    ...(edits || action==='advance' || action==='awaken-convergence'?{changed:action==='advance'?advanced:applied,
       balance:player.currency.linhThach}:{}),
     ...(action==='select-primary-root'?{changed:applied,primaryId:player.spiritRoots.primaryId}:{}),
     ...(action==='advance'?{tier:player.tier.id,catchUp:Boolean(advanced && plan.catchUp),breakthroughCount:player.cultivation.breakthroughCount,

@@ -1,8 +1,9 @@
-import {drawConvergence,loadConvergenceArt} from '../effects/five-elements-fx.js';
 import {convergence,fiveElements} from '../skills/five-elements.js';
 
 const art=new URL('../../assets/ui/ngu-hanh/',import.meta.url);
 const asset=file=>new URL(file,art).href;
+const growthFrames=[510,820,1160,1510,1850,2190];
+const lastFrame=growthFrames.length-1;
 const flowers=[
   {x:78,y:31,w:9,h:8,path:'shape(from 78% 34%, curve to 63% 45% with 79% 56% / 68% 42%, curve to 51% 58% with 57% 43% / 54% 49%)'},
   {x:21,y:31,w:9,h:8,path:'shape(from 21% 34%, curve to 35% 47% with 22% 45% / 26% 48%, curve to 51% 58% with 42% 45% / 40% 55%)'},
@@ -15,7 +16,7 @@ export const fiveElementsMarkup=`
   <article class="convergence-card" aria-labelledby="convergence-heading">
     <header>
       <h3 id="convergence-heading">Ngũ Hành Quy Nguyên</h3>
-      <span data-convergence-status></span>
+      <span data-convergence-status aria-live="polite"></span>
     </header>
     <div class="convergence-art">
       <div class="convergence-scene">
@@ -27,9 +28,12 @@ export const fiveElementsMarkup=`
             return `<span class="convergence-flower" data-convergence-flower="${id}" style="--flower-x:${x}%;--flower-y:${y}%;--flower-w:${w}%;--flower-h:${h}%"></span>
               <span class="convergence-light" data-flow="${id}" style="--path:${path};--shine:${color};--delay:-${(index*.47).toFixed(2)}s" hidden><i></i><i></i></span>`;
           }).join('')}
+          <div class="convergence-tree">
+            ${growthFrames.map((_,index)=>`<img src="${asset(`cay-linh-can-${index+1}.webp`)}" alt="" data-tree-frame="${index}">`).join('')}
+          </div>
           <img src="${asset('seed.webp')}" class="convergence-seed" alt="">
+          <span class="convergence-root-light"></span>
         </div>
-        <canvas class="convergence-replay" width="640" height="400" aria-hidden="true" hidden></canvas>
       </div>
       <ol aria-label="Thứ tự kích hoạt khi giao chiến">
         ${fiveElements.map(({id,name,effect})=>`
@@ -41,7 +45,7 @@ export const fiveElementsMarkup=`
     <footer>
       <p data-convergence-hint></p>
       <p><strong>${convergence.damage*100}% Công kích</strong> · Tầm Kiếm Vực · Choáng quái thường 2 giây</p>
-      <button type="button" data-convergence-replay hidden>Xem thức tỉnh</button>
+      <button type="button" data-convergence-replay hidden>Thức tỉnh</button>
     </footer>
     <details>
       <summary>Hiệu ứng từng hành</summary>
@@ -50,55 +54,63 @@ export const fiveElementsMarkup=`
     </details>
   </article>`;
 
-export function bindFiveElementsPanel(stage) {
-  const canvas=stage.querySelector('canvas');
-  const g=canvas.getContext('2d');
+export function bindFiveElementsPanel(stage, awaken) {
   const status=stage.querySelector('[data-convergence-status]');
   const hint=stage.querySelector('[data-convergence-hint]');
   const replay=stage.querySelector('[data-convergence-replay]');
   const list=[...stage.querySelectorAll('ol li')];
   const motes=[...stage.querySelectorAll('[data-flow]')];
   const petals=[...stage.querySelectorAll('[data-convergence-flower]')];
+  const treeFrames=[...stage.querySelectorAll('[data-tree-frame]')];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let signature, frame;
+  let roots, awakened=false, pending=false, frameId, treeFrame=-1;
 
-  function stop() {
-    cancelAnimationFrame(frame);
-    frame=undefined;
-    canvas.hidden=true;
+  function showTreeFrame(index) {
+    if (treeFrame===index) return;
+    treeFrames[treeFrame]?.removeAttribute('data-visible');
+    treeFrames[index]?.setAttribute('data-visible','');
+    treeFrame=index;
   }
 
-  replay.addEventListener('click',()=>{
-    stop();
-    loadConvergenceArt();
-    const start=performance.now();
-    const hero={ngBurst:{x:0,y:0,at:start+140}};
-    canvas.hidden=false;
-    function animate(now) {
-      if (!stage.getClientRects().length || !hero.ngBurst) { stop(); return; }
-      g.clearRect(0,0,canvas.width,canvas.height);
-      if (now>=hero.ngBurst.at) {
-        g.save();
-        g.translate(canvas.width*.5,canvas.height*.55);
-        g.scale(.91,.77);
-        drawConvergence(g,hero,()=>[0,0],now/1000,reduced.matches,()=>{});
-        g.restore();
-      }
-      frame=requestAnimationFrame(animate);
-    }
-    frame=requestAnimationFrame(animate);
-  });
+  function finishRitual() {
+    if (!stage.dataset.convergenceRitual) return;
+    cancelAnimationFrame(frameId);
+    showTreeFrame(lastFrame);
+    delete stage.dataset.convergenceRitual;
+    update(roots,awakened);
+  }
 
-  return owned=>{
-    const next=fiveElements.map(({id})=>+owned.has(id)).join('');
-    if (next===signature) return;
-    signature=next;
-    stop();
-    const ready=owned.size===5;
-    stage.dataset.convergenceReady=String(ready);
-    status.textContent=ready?'Đã thức tỉnh':`${owned.size}/5 linh căn`;
-    hint.textContent=ready?'Đòn trúng quái tích từng hành. Đủ năm hành, sen nổ ngay dưới chân.':'Mở đủ năm linh căn để thức tỉnh.';
-    replay.hidden=!ready;
+  function playRitual() {
+    if (!stage.getClientRects().length || reduced.matches) return;
+    stage.dataset.convergenceRitual='growing';
+    replay.disabled=true;
+    status.textContent='Đang thức tỉnh';
+    showTreeFrame(-1);
+    const start=performance.now();
+
+    function advance(now) {
+      if (!stage.getClientRects().length || now-start>=3050) { finishRitual(); return; }
+      const index=growthFrames.findLastIndex(at=>now-start>=at);
+      showTreeFrame(index);
+      frameId=requestAnimationFrame(advance);
+    }
+
+    frameId=requestAnimationFrame(advance);
+  }
+
+  stage.closest('dialog')?.addEventListener('close',finishRitual);
+
+  function update(owned, active=false, testing=false) {
+    roots=owned;
+    awakened=Boolean(active && owned.size===5);
+    stage.dataset.convergenceReady=String(awakened);
+    if (!stage.dataset.convergenceRitual) showTreeFrame(awakened?lastFrame:-1);
+    status.textContent=stage.dataset.convergenceRitual?'Đang thức tỉnh':awakened?'Đã thức tỉnh':owned.size===5?'Đủ 5 linh căn':`${owned.size}/5 linh căn`;
+    hint.textContent=awakened?'Kỹ năng trúng quái tích từng hành. Đủ năm hành, sen nổ ngay dưới chân.'
+      :owned.size===5?'Bấm Thức tỉnh để kích hoạt Ngũ Hành Quy Nguyên.':'Mở đủ năm linh căn để thức tỉnh.';
+    replay.hidden=owned.size!==5 || testing;
+    replay.disabled=pending || Boolean(stage.dataset.convergenceRitual);
+    replay.textContent=awakened?'Xem lại thức tỉnh':'Thức tỉnh';
     for (const [index,entry] of fiveElements.entries()) {
       const lit=owned.has(entry.id);
       list[index].dataset.owned=String(lit);
@@ -106,6 +118,25 @@ export function bindFiveElementsPanel(stage) {
       motes[index].hidden=!lit;
       petals[index].dataset.owned=String(lit);
     }
-    if (ready) loadConvergenceArt();
-  };
+  }
+
+  replay.addEventListener('click',async()=>{
+    if (pending || stage.dataset.convergenceRitual || roots?.size!==5) return;
+    if (awakened) { playRitual(); return; }
+    pending=true;
+    stage.dataset.convergenceCharging='true';
+    replay.disabled=true;
+    status.textContent='Đang hội tụ';
+    try {
+      if (!await awaken?.()) return;
+      update(roots,true);
+      playRitual();
+    } finally {
+      pending=false;
+      delete stage.dataset.convergenceCharging;
+      update(roots,awakened);
+    }
+  });
+
+  return update;
 }

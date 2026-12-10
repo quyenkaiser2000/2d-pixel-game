@@ -38,22 +38,30 @@ export function getSpiritRoot(id) {
   return rootsById.get(id);
 }
 
-function profileWithRoots(rootIds, primaryId) {
+function profileWithRoots(rootIds, primaryId, convergenceAwakened) {
   const awakened = rootIds.length > 0;
   const primary = rootIds.includes(primaryId) ? primaryId : rootIds[0];
-  return Object.freeze({awakened, rootIds:Object.freeze(rootIds), ...(awakened && {primaryId:primary})});
+  return Object.freeze({awakened, rootIds:Object.freeze(rootIds), ...(awakened && {primaryId:primary}),
+    ...(convergenceAwakened && rootIds.length===spiritRoots.length && {convergenceAwakened:true})});
 }
 
 export function createSpiritRootProfile(saved) {
   const rootIds = saved?.awakened === true && Array.isArray(saved.rootIds)
     ? [...new Set(saved.rootIds.filter(id => rootsById.has(id)))]
     : [];
-  return profileWithRoots(rootIds, saved?.primaryId);
+  return profileWithRoots(rootIds, saved?.primaryId, saved?.convergenceAwakened === true);
+}
+
+export function awakenConvergence(player) {
+  const profile=player.spiritRoots;
+  if (!profile?.awakened || profile.rootIds.length!==spiritRoots.length || profile.convergenceAwakened) return false;
+  player.setSpiritRootProfile({...profile,convergenceAwakened:true});
+  return true;
 }
 
 export function withPrimarySpiritRoot(profile, id) {
   if (!profile?.awakened || !profile.rootIds.includes(id) || profile.primaryId === id) return profile;
-  return profileWithRoots(profile.rootIds, id);
+  return profileWithRoots(profile.rootIds, id, profile.convergenceAwakened);
 }
 
 function rollRootCount(value) {

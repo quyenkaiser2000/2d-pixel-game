@@ -135,9 +135,11 @@ const schema = `
 
 const legacyMigration = 'import_accounts_json';
 export const primaryRootRow = 'linh-can';
+export const convergenceRootRow = 'ngu-hanh-quy-nguyen';
 
 export function questRows(journeys, initiation, spiritRoots) {
   const rows = [];
+  if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
   if (spiritRoots?.primaryId) rows.push([primaryRootRow, spiritRoots.primaryId]);
   if (initiation?.rootFragments) rows.push(['tu-luyen', `rootFragments:${initiation.rootFragments}`]);
   if (initiation?.learned) {
@@ -219,7 +221,8 @@ export function readQuests(rows) {
 
 export function readSpiritRoots(rows, quests = []) {
   const primaryId = quests.find(({map}) => map === primaryRootRow)?.objective;
-  return createSpiritRootProfile({awakened:rows.length > 0, rootIds:rows.map(({root_id}) => root_id), primaryId});
+  return createSpiritRootProfile({awakened:rows.length > 0, rootIds:rows.map(({root_id}) => root_id), primaryId,
+    convergenceAwakened:quests.some(({map,objective})=>map===convergenceRootRow && objective==='awakened')});
 }
 
 export async function openAccountStore(file, legacyFile) {
@@ -289,7 +292,7 @@ export async function openAccountStore(file, legacyFile) {
     const rootsFor = db.prepare('SELECT root_id FROM spirit_roots WHERE account_id = ? ORDER BY ord');
     const putWolfVictory = db.prepare('INSERT INTO wolf_victories VALUES (?, ?) ON CONFLICT DO NOTHING');
     const questsFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? ORDER BY rowid');
-    const rootChoiceFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? AND map = ?');
+    const rootChoiceFor = db.prepare('SELECT map, objective FROM quest_progress WHERE account_id = ? AND map IN (?, ?)');
     const insertCharacter = db.prepare(`INSERT INTO characters VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(account_id) DO UPDATE SET revision=excluded.revision, tier=excluded.tier,
       cultivation=excluded.cultivation, breakthroughs=excluded.breakthroughs, pills=excluded.pills,
@@ -314,10 +317,10 @@ export async function openAccountStore(file, legacyFile) {
       }
     }
 
-    function writeProgress(id, revision, incoming, {allowRoots = false, selectedRoot} = {}) {
-      const savedRoots = readSpiritRoots(rootsFor.all(id), rootChoiceFor.all(id,primaryRootRow));
+    function writeProgress(id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false} = {}) {
+      const savedRoots = readSpiritRoots(rootsFor.all(id), rootChoiceFor.all(id,primaryRootRow,convergenceRootRow));
       const roots = savedRoots.awakened
-        ? {...savedRoots, primaryId:selectedRoot ?? savedRoots.primaryId,
+        ? {...savedRoots, convergenceAwakened:savedRoots.convergenceAwakened || awaken, primaryId:selectedRoot ?? savedRoots.primaryId,
           rootIds:allowRoots ? [...savedRoots.rootIds, ...incoming.spiritRoots.rootIds] : savedRoots.rootIds}
         : incoming.spiritRoots;
       const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
@@ -412,9 +415,10 @@ export async function openAccountStore(file, legacyFile) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root'].includes(action)?1:0);
+          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress,{
             allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
+            awaken:action==='awaken-convergence' && result.view.changed,
             selectedRoot:action === 'select-primary-root' && result.view.changed ? result.progress.spiritRoots.primaryId : undefined
           });
           if (result.state) putPlay.run(account.id,JSON.stringify(result.state));

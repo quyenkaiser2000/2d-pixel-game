@@ -121,6 +121,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
   const swordLungeLocks = new Map();
+  const elementCooldowns = new Map();
   const pendingMelee = [];
   const dungeonRooms=new Map();
 
@@ -252,7 +253,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
-        spiritRoots:profile?.spiritRoots,
+        spiritRoots:profile?.spiritRoots, elementCooldowns,
         learnedSkills:profile?.learnedSkills ?? [], flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       if (profile?.accountId != null) {
@@ -463,7 +464,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           bossSkillsOf(player,now).cast(input,now) && markCombat(player,now);
         }
         if (input.t === 'hit' && typeof input.v === 'string' && Number.isInteger(input.i)) {
-          if (input.v === 'wolf' && player.map === wolfMap && player.wolfBattle && duringElementCast(player, player.technique, now, () => player.wolfBattle.strike(input.i,now))) {
+          if (input.v === 'wolf' && player.map === wolfMap && player.wolfBattle && duringElementCast(player, player.technique, now, () => player.wolfBattle.strike(input.i,now), {accumulates:false})) {
             markCombat(player,now);
           } else if (input.v !== 'wolf') strike(player, input.v, input.i);
         }
@@ -758,7 +759,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           at-swing.startedAt<Math.max(55,technique.strike*1000-120) || at-(attacker.health.lastWorldBossStrikeAt??0)<225) return;
       attacker.health.lastWorldBossStrikeAt=at;
       for(const {encounter} of pveEncounters(attacker,state)) {
-        if (duringElementCast(attacker,swing,now,()=>encounter.melee(attacker,state,axis,technique,now))) markCombat(attacker,now);
+        if (duringElementCast(attacker,swing,now,()=>encounter.melee(attacker,state,axis,technique,now), {accumulates:false})) markCombat(attacker,now);
       }
       return;
     }
@@ -1507,6 +1508,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [account, time] of swordLungeLocks) {
       if (time <= now) swordLungeLocks.delete(account);
     }
+    for (const [account, time] of elementCooldowns) {
+      if (time<=now) elementCooldowns.delete(account);
+    }
     const updated=new Set();
     for (const [ws, player] of players) {
       if (player.disconnectUntil <= now) {
@@ -1631,7 +1635,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         wolf:player.map === wolfMap && player.wolfBattle ? {...player.wolfBattle.snapshot(),
           ...(player.wolfRespawnAt > now && {respawnMs:player.wolfRespawnAt - now})} : undefined,
         wolfReward:player.wolfReward,
-        me:{id:player.id, ...elementSnapshot(player,now),ngQi:player.elementCycle?.qiAt, achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+        me:{id:player.id, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
            ...batEffectsSnapshot(player,now),
           worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,

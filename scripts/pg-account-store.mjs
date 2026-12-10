@@ -3,7 +3,7 @@ import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs'
 import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {primaryRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
+import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
 import {addWorldBossDamage,loadWorldBoss,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
@@ -52,11 +52,11 @@ export function openPostgresAccountStore(db) {
     return character;
   }
 
-  async function writeProgress(q, id, revision, incoming, {allowRoots = false, selectedRoot} = {}) {
-    const rootChoice = await q('select map, objective from game.quest_progress where account_id = $1 and map = $2', [id, primaryRootRow]);
+  async function writeProgress(q, id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false} = {}) {
+    const rootChoice = await q('select map, objective from game.quest_progress where account_id = $1 and map in ($2,$3)', [id, primaryRootRow, convergenceRootRow]);
     const savedRoots = await rootsFor(q, id, rootChoice);
     const roots = savedRoots.awakened
-      ? {...savedRoots, primaryId:selectedRoot ?? savedRoots.primaryId,
+      ? {...savedRoots, convergenceAwakened:savedRoots.convergenceAwakened || awaken, primaryId:selectedRoot ?? savedRoots.primaryId,
         rootIds:allowRoots ? [...savedRoots.rootIds, ...incoming.spiritRoots.rootIds] : savedRoots.rootIds}
       : incoming.spiritRoots;
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
@@ -141,9 +141,10 @@ export function openPostgresAccountStore(db) {
         const [health]=await q('select dead_until as "deadUntil", last_combat_at as "lastCombatAt" from game.character_health where account_id = $1',[account.id]);
         const result=applyPlayAction(previous,saved,{hash,tab,action,now:Date.now(),health,confirmedAt,details});
         if (result.status!==200 || !result.view) return result;
-        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root'].includes(action)?1:0);
+        const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
         if (result.progress) await writeProgress(q,account.id,revision,result.progress,{
           allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
+          awaken:action==='awaken-convergence' && result.view.changed,
           selectedRoot:action === 'select-primary-root' && result.view.changed ? result.progress.spiritRoots.primaryId : undefined
         });
         if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)

@@ -380,8 +380,7 @@
 .convergence-illustration,
 .convergence-awakened,
 .convergence-dormant,
-.convergence-flower,
-.convergence-replay {
+.convergence-flower {
   position: absolute;
   inset: 0;
   display: block;
@@ -406,6 +405,7 @@
 [data-convergence-ready="true"] :is(.convergence-seed, .convergence-dormant, .convergence-flower),
 [data-convergence-ready="false"] .convergence-awakened { display: none }
 .convergence-light i {
+  z-index: 2;
   position: absolute;
   inset: 0 auto auto 0;
   offset-path: var(--path);
@@ -420,12 +420,62 @@
   mix-blend-mode: screen;
 }
 .convergence-light i+i { animation-delay: calc(var(--delay) - 1.4s) }
-.convergence-replay {
-  z-index: 4;
-  background: #07111cc7;
+.convergence-tree {
+  position: absolute;
+  z-index: 1;
+  left: 51%;
+  top: 59%;
+  width: 54%;
+  aspect-ratio: 1;
+  transform: translate(-50%,-90%);
   pointer-events: none;
 }
-.convergence-replay[hidden] { display: none }
+.convergence-tree img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.convergence-tree img[data-visible] { opacity: 1 }
+[data-convergence-ritual] .convergence-tree img { transition: opacity .12s linear }
+.convergence-root-light { display: none }
+[data-convergence-ritual] :is(.convergence-dormant,.convergence-seed,.convergence-flower,.convergence-root-light) { display: block }
+[data-convergence-ritual] .convergence-light i,
+[data-convergence-charging] .convergence-light i { animation-duration: 1.4s }
+[data-convergence-charging] .convergence-seed { animation-duration: .6s }
+[data-convergence-ritual] .convergence-seed { animation: convergence-sprout .84s ease-in-out both }
+[data-convergence-ritual] .convergence-root-light {
+  position: absolute;
+  z-index: 2;
+  left: 51%;
+  top: 59%;
+  width: 22%;
+  aspect-ratio: 1;
+  background: #e6fbff;
+  mask: url("../../assets/ui/ngu-hanh/mote.webp") center / contain no-repeat;
+  mix-blend-mode: screen;
+  animation: convergence-root-glow 1.56s .48s ease-out both;
+}
+[data-convergence-ritual] .convergence-awakened {
+  z-index: 1;
+  animation: convergence-reveal .82s 1.9s ease-in-out both;
+}
+@keyframes convergence-sprout {
+  0% { opacity: 1; transform: translateY(3px) scale(1); }
+  49% { opacity: 1; transform: translateY(-5px) scale(1.2); filter: drop-shadow(0 0 15px #ecfaff); }
+  100% { opacity: 0; transform: translateY(17px) scale(.55); }
+}
+@keyframes convergence-root-glow {
+  0% { opacity: 0; transform: translate(-50%,-50%) scale(.38); }
+  34% { opacity: .9; transform: translate(-50%,-50%) scale(.76); }
+  67% { opacity: .38; transform: translate(-50%,-50%) scale(1.25,.79); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.42,.84); }
+}
+@keyframes convergence-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 .convergence-art ol {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

@@ -4,7 +4,7 @@ import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root
 import { setText } from './hud.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
-export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot}) {
+export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot, awakenFiveElements}) {
   section.classList.add('spirit-roots-panel');
   section.setAttribute('aria-labelledby', 'spirit-roots-heading');
   section.innerHTML = `
@@ -60,7 +60,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
   const test = find('data-spirit-roots-testing');
   const options = find('data-spirit-roots-options');
   const stage = section.querySelector('.spirit-roots-stage');
-  const showConvergence=bindFiveElementsPanel(stage);
+  const showConvergence=bindFiveElementsPanel(stage, awakenFiveElements);
   const info = section.querySelector('#spirit-root-info');
   const name = find('data-spirit-root-name');
   const role = find('data-spirit-root-role');
@@ -169,7 +169,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     fragments = rootFragments;
     canUnlock = unlockable;
     ownedIds = new Set(profile?.awakened ? profile.rootIds : []);
-    showConvergence(ownedIds);
+    showConvergence(ownedIds, profile?.convergenceAwakened, testing);
     trialActive = testing;
     canChoosePrimary = canSelectPrimary;
     const profileChanged = previousProfile !== profile;

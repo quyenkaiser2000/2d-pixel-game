@@ -108,6 +108,11 @@ function lotus(g,name,scale,opacity=1) {
   blit(g,sprite(name),-w/2,-h*.78,w,h,opacity);
 }
 
+function easeBloom(t) {
+  const u=strength(t);
+  return u*u*(3-2*u);
+}
+
 export function drawConvergence(g,hero,project,now,reduced,onImpact) {
   const effect=hero.ngBurst;
   if (!effect) return;
@@ -115,6 +120,7 @@ export function drawConvergence(g,hero,project,now,reduced,onImpact) {
   if (elapsed>=convergence.lifeMs) { hero.ngBurst=undefined; return; }
   const progress=strength(elapsed/convergence.windupMs);
   const impact=(elapsed-convergence.windupMs)/(convergence.lifeMs-convergence.windupMs);
+  const bloom=easeBloom((progress-.55)/.45);
   const [x,y]=project(effect.x,effect.y);
   const radius=convergence.radius;
   g.save();
@@ -127,12 +133,10 @@ export function drawConvergence(g,hero,project,now,reduced,onImpact) {
       const xx=Math.cos(angle)*reach, yy=Math.sin(angle)*reach*.59;
       blit(g,colored('mote',entry.color),xx-9,yy-9,18,18,.8);
     }
-    if (progress<.53) lotus(g,'bud',.64+progress,Math.min(1,progress*5));
-    else {
-      const open=strength((progress-.53)/.34);
-      lotus(g,'bud',1.12,1-open);
-      lotus(g,'half',.83+open*.21,open);
-    }
+    const open=easeBloom((progress-.18)/.46);
+    lotus(g,'bud',.68+progress*.55,(1-open)*easeBloom(progress/.17));
+    lotus(g,'half',.64+progress*.56,open*(1-bloom));
+    lotus(g,'lotus',.72+bloom*.59,bloom);
     g.restore();
     return;
   }
@@ -144,7 +148,7 @@ export function drawConvergence(g,hero,project,now,reduced,onImpact) {
       onImpact();
     }
   }
-  const reach=radius*strength(1-(1-strength(impact/.52))**2+.13);
+  const reach=radius*strength(1-(1-strength(impact/.52))**2);
   const fade=1-impact, flash=Math.max(0,1-impact*7);
   blit(g,sprite('shock'),-reach,-reach,reach*2,reach*2,fade*.84);
   g.globalCompositeOperation='lighter';
@@ -162,6 +166,6 @@ export function drawConvergence(g,hero,project,now,reduced,onImpact) {
   }
   if (!reduced) blit(g,sprite('mote'),-36,-38,72,72,flash*.74);
   g.globalCompositeOperation='source-over';
-  lotus(g,'lotus',.93+Math.min(1,impact*7)*.24,Math.max(0,1-impact**1.45));
+  lotus(g,'lotus',1.31+.21*easeBloom(impact/.25),1-easeBloom((impact-.23)/.77));
   g.restore();
 }

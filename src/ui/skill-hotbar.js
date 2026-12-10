@@ -1,7 +1,8 @@
 import { setText } from './hud.js';
-import { getSpiritRoot } from '../characters/spirit-roots.js';
-import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
-import { spiritRootEffectText } from './spirit-root-text.js';
+import {convergence,fiveElements,hasAwakenedConvergence} from '../skills/five-elements.js';
+
+const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
+const countdownText=ms=>`${seconds.format(Math.ceil(ms/100)/10)}s`;
 
 function createSkillButton(slot, skill) {
   const button = document.createElement('button');
@@ -33,7 +34,6 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
   const primaryArt = primaryButton.querySelector('.hud-skill-art');
   const primaryLabel = primaryButton.querySelector('.hud-action-label');
   const primaryControls = {button:primaryButton, timer:primaryButton.querySelector('.hud-skill-timer')};
-  const seconds = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:1});
 
   return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0} = {}) {
     const {player} = hero;
@@ -72,7 +72,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
         button.toggleAttribute('data-skill-return', skill === returnSkill);
         button.toggleAttribute('data-skill-powered', powered.includes(skill));
         timer.hidden = !cooling;
-        if (cooling) setText(timer, `${seconds.format(Math.ceil(time * 10) / 10)}s`);
+        if (cooling) setText(timer, countdownText(time*1000));
         if (button.getAttribute('aria-disabled') !== unavailable) button.setAttribute('aria-disabled', unavailable);
         if (button.title !== title) button.title = title;
       }
@@ -80,28 +80,51 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
   };
 }
 
+const convergenceIcons={
+  moc:'thanh-moc-hoi-nguyen',hoa:'liet-hoa-chuong',tho:'thach-giap-quyet',
+  kim:'kim-phong-tram',thuy:'han-thuy-an'
+};
+
 export function bindHotbarPassives(list) {
-  let previousProfile;
-  return profile => {
-    if (previousProfile === profile) return;
-    previousProfile = profile;
-    const ids = profile?.awakened ? profile.rootIds : [];
-    const primary = ids.includes(profile?.primaryId) ? profile.primaryId : ids[0];
-    const ordered = primary ? [primary, ...ids.filter(id => id !== primary)] : [];
-    const modifiers = spiritRootModifiers(profile);
-    list.replaceChildren(...ordered.map(id => {
-      const item = document.createElement('li');
-      const root = getSpiritRoot(id);
-      const isPrimary = id === primary;
-      item.dataset.rootElement = id;
-      item.dataset.rootRank = isPrimary ? 'primary' : 'secondary';
-      item.setAttribute('aria-label', `${root.talent.name}, ${isPrimary ? 'Chủ căn' : 'Phụ căn'}. ${spiritRootEffectText(id,modifiers)}`);
-      const glyph = document.createElement('span');
-      glyph.className = 'spirit-root-glyph';
-      glyph.setAttribute('aria-hidden','true');
-      item.append(glyph);
-      return item;
-    }));
-    list.hidden = ordered.length === 0;
+  const skills=[{id:'quy-nguyen',name:'Ngũ Hành Quy Nguyên',color:'#ffe3a2',
+    effect:`${convergence.damage*100}% Công kích · Hồi ${convergence.cooldownMs/1000} giây`,
+    icon:new URL('../../assets/ui/ngu-hanh/lotus.webp',import.meta.url)},...fiveElements.map(element=>({
+      ...element,icon:new URL(`../../assets/ui/skills/${convergenceIcons[element.id]}.webp`,import.meta.url)
+    }))];
+  const controls=skills.map(({id,name,color,effect,icon})=>{
+    const item=document.createElement('li');
+    const art=document.createElement('span');
+    const timer=document.createElement('small');
+    const label=`${name} · ${effect}`;
+    item.dataset.convergencePassive=id;
+    item.style.setProperty('--element',color);
+    item.setAttribute('aria-label',label);
+    item.title=label;
+    art.className='hud-convergence-art';
+    art.style.backgroundImage=`url("${icon.href}")`;
+    art.setAttribute('aria-hidden','true');
+    timer.className='hud-skill-timer';
+    timer.hidden=true;
+    timer.setAttribute('aria-hidden','true');
+    item.append(art,timer);
+    return {item,timer};
+  });
+  list.replaceChildren(...controls.map(({item})=>item));
+
+  return hero=>{
+    const visible=hasAwakenedConvergence(hero.player.spiritRoots);
+    if (list.hidden===visible) list.hidden=!visible;
+    if (!visible) return;
+    const now=performance.now();
+    const cooldown=(hero.ngCooldownUntil??0)-now;
+    for (const [index,{item,timer}] of controls.entries()) {
+      const active=index>0?(hero.ngEffectUntil?.[index-1]??0)-now:0;
+      const time=active>0?active:cooldown;
+      const state=active>0?'active':cooldown>0?'cooldown':
+        index===0 || index-1===(hero.ngCount??0)?'ready':'waiting';
+      if (item.dataset.state!==state) item.dataset.state=state;
+      if (timer.hidden===(time>0)) timer.hidden=!(time>0);
+      if (time>0) setText(timer,countdownText(time));
+    }
   };
 }

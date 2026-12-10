@@ -28,7 +28,7 @@ import { enhanceEquipment as enhancePlayerEquipment } from './characters/equipme
 import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter, startingCharacter } from './characters/player.js';
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
-import { createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
+import { awakenConvergence, createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
 import { defaultMap, maps } from './maps/index.js';
 import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
@@ -138,6 +138,7 @@ function applyOnlinePractice(view) {
   if (!player) return;
   const {cultivation}=player;
   if (view.spiritRoots && (view.spiritRoots.primaryId !== player.spiritRoots.primaryId ||
+      view.spiritRoots.convergenceAwakened !== player.spiritRoots.convergenceAwakened ||
       view.spiritRoots.rootIds.join() !== player.spiritRoots.rootIds.join())) {
     player.setSpiritRootProfile(view.spiritRoots);
   }
@@ -313,7 +314,7 @@ function showPracticePath(path) {
 }
 
 function showSkillHotbar(hero) {
-  renderHotbarPassives(hero.player.spiritRoots);
+  renderHotbarPassives(hero);
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
   bodySealReadout.hidden=practicePath!=='body';
   if (!bodySealReadout.hidden) setText(bodySealReadout,`Long Ấn ${seals}/5`);
@@ -477,6 +478,17 @@ const showFeature = bindFeatureDialog(featureDialog, {
     firstRootRite = undefined;
     featureDialog.close();
     start();
+  },
+  async awakenFiveElements() {
+    if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;
+    if (onlineAccount) {
+      const view=await accounts.play('awaken-convergence');
+      if (!view?.changed && view?.reason) showStatus(view.reason);
+      return Boolean(view?.changed);
+    }
+    if (!awakenConvergence(player)) return false;
+    savePlayerData('spirit-roots',player,player.spiritRoots);
+    return true;
   },
   async unlockRoot(element) {
     if (!liveHero || pendingMap || isCultivating() || liveHero.hp <= 0) return false;

@@ -461,9 +461,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const me = presence.me();
     if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();
     syncFiveElements(hero,me,now);
-    if (me?.ngQi && me.ngQi!==hero.ngQiAt) {
-      hero.ngQiAt=me.ngQi;
-      hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+hero.player.stats.maxQi*convergence.qi);
+    if (hero.ngTimerSnapshot!==me) {
+      hero.ngTimerSnapshot=me;
+      hero.ngCooldownUntil=now+(me?.ngCooldown ?? 0);
+      hero.ngEffectUntil=me?.ngEffects?.map(ms=>now+ms);
+    }
+    if (me?.ngQi) {
+      const [at,ticks]=me.ngQi;
+      const previous=hero.ngQiAt===at?hero.ngQiTicks:0;
+      if (ticks>previous) {
+        hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+(ticks-previous)*convergence.qi);
+      }
+      hero.ngQiAt=at;
+      hero.ngQiTicks=ticks;
     }
     if (me) {
       if (now >= holdUntil) hero.hp = me.h;        // vừa bị quái cắn thì chờ server xác nhận rồi mới đồng bộ

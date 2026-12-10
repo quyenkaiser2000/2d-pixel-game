@@ -30,7 +30,7 @@ const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
 const binding = digest => digest ? hash('play:'+digest) : undefined;
-const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','release']);
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
 const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 
@@ -179,7 +179,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {
           accountApi.onPlayRevoked?.(previous.hash,previous.tab,4002);
         }
-        if (['advance','select-primary-root','awaken-root','unlock-root'].includes(action) && view.changed && accountApi.onProgressSaved) {
+        if (['advance','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action) && view.changed && accountApi.onProgressSaved) {
           const current=await store.publicAccount(account);
           accountApi.onProgressSaved(account.username,{...publicProfile(current.progress), preserveCurrentHp:action!=='advance'});
         }

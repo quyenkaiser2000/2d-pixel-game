@@ -858,7 +858,7 @@ test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận,
     const name=req.headers['x-test-account'];
     return {accountId:name,name,location:name==='fighter'?{map,x,y}:undefined,
       stats:{attack:64,defense:90,maxHp:2000,maxQi:120,maxStamina:120},
-      spiritRoots:{awakened:true,rootIds:fiveElements.map(({id})=>id)}};
+      spiritRoots:{awakened:true,convergenceAwakened:true,rootIds:fiveElements.map(({id})=>id)}};
   },undefined,{bossSchedule:()=>({open:true,windowStart:0,closesAt:Date.now()+3_600_000,nextStart:0})});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
@@ -872,11 +872,16 @@ test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận,
   fighter.send(pose());
   watcher.send(pose());
   await fighter.next(m=>m.kunBoss?.hp===maxHp && m.p.some(actor=>actor.n==='watcher'));
+  fighter.send(pose([0,1,.02]));
+  await wait(95);
+  fighter.send(pose([0,1,.159]));
+  fighter.send({t:'melee',m:map});
+  const normalHit=await fighter.next(m=>m.kunBoss?.hp<maxHp);
+  assert.equal(normalHit.me.ng,undefined);
+  fighter.send(pose());
   for (let step=1;step<=5;step++) {
-    fighter.send(pose([0,1,.02]));
-    await wait(95);
-    fighter.send(pose([0,1,.159]));
-    fighter.send({t:'melee',m:map});
+    fighter.send(pose());
+    fighter.send({t:'pve-cast',m:map,skill:'truy-phu',lock:true});
     const state=await fighter.next(m=>m.me?.ng===step,2500).catch(error=>{
       throw new Error(`Không nhận hành ${step}`,{cause:error});
     });
@@ -885,11 +890,13 @@ test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận,
       assert.deepEqual(burst.slice(0,2),[x,y]);
       const shared=await watcher.next(m=>m.p?.some(actor=>actor.ngBurst?.[2]===burst[2]));
       assert.deepEqual(shared.p.find(actor=>actor.ngBurst?.[2]===burst[2]).ngBurst.slice(0,3),burst.slice(0,3));
-      const result=await fighter.next(m=>m.kunBoss?.hp<state.kunBoss.hp && m.me?.ngBurst?.[2]===burst[2],convergence.lifeMs);
-      assert.equal(result.kunBoss.hp,state.kunBoss.hp-calculateHitDamage(convergence.damage,64,19,{direct:false}));
+      const before=await fighter.next(m=>m.me?.ng===5 && m.me.ngBurst?.[2]===burst[2] && m.me.ngBurst[3]>=300);
+      const result=await fighter.next(m=>m.me?.ngCooldown>0 && m.kunBoss?.hp<before.kunBoss.hp && m.me?.ngBurst?.[2]===burst[2],convergence.lifeMs);
+      assert.equal(result.kunBoss.hp,before.kunBoss.hp-calculateHitDamage(convergence.damage,64,19,{direct:false}));
+      assert.ok(result.me.ngCooldown>29_700 && result.me.ngCooldown<=30_000);
     } else {
-      fighter.send(pose());
-      await wait(convergence.stepMs+35);
+      // Allow the last Hỏa tick to land before the fifth hit, so the HP difference is the burst alone.
+      await wait(convergence.stepMs+(step===4?650:35));
     }
   }
 });

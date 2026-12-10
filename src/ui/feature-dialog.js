@@ -30,6 +30,7 @@ export function bindFeatureDialog(dialog, actions) {
   const rootPanel = dialog.querySelector('[data-spirit-roots-panel]');
   const showSpiritRoots = bindSpiritRootsPanel(rootPanel, {
     chooseFirst:actions.chooseFirstRoot,
+    awakenFiveElements:actions.awakenFiveElements,
     selectTrainingRoot(element) {
       if (actions.selectTrainingRoot(element)) showFeature('spirit-roots', viewedHero, viewedCombatPower);
     },

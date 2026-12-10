@@ -687,18 +687,33 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 
 .hud-root-passives > li {
+  position: relative;
   width: var(--root-badge-size);
   height: var(--root-badge-size);
-  padding: 1px;
   border: 1px solid color-mix(in srgb, var(--element) 66%, #425855);
   border-radius: 4px;
+  overflow: hidden;
   background: #11282cee;
   box-shadow: 0 1px 2px #071521;
 }
-
-.hud-root-passives > [data-root-rank="primary"] {
-  border-color: #ffe3a2;
-  box-shadow: 0 0 0 1px #927042, 0 1px 4px #081a25;
+.hud-convergence-art {
+  position: absolute;
+  inset: 2px;
+  background: center / contain no-repeat;
+}
+.hud-root-passives > [data-convergence-passive="quy-nguyen"],
+.hud-root-passives > [data-state="active"] {
+  border-color: var(--element);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--element) 40%, #071521);
+}
+.hud-root-passives [data-state="waiting"] .hud-convergence-art { filter: brightness(.66) }
+.hud-root-passives [data-state="cooldown"] .hud-convergence-art { filter: brightness(.39) }
+.hud-root-passives .hud-skill-timer {
+  inset: auto 0 0;
+  text-align: center;
+  font-size: clamp(8px, 1cqw, 12px);
+  line-height: 1.24;
+  background: #081320a6;
 }
 
 .hud-actions {

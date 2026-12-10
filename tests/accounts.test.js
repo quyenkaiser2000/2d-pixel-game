@@ -247,3 +247,27 @@ test('SQLite imports a legacy account only once and preserves the original file'
   }
   assert.equal(await readFile(legacy, 'utf8'), contents);
 });
+
+test('Ngũ Hành Quy Nguyên chỉ lưu sau lệnh thức tỉnh và giữ qua bản lưu cũ',async t=>{
+  const folder=await mkdtemp(join(tmpdir(),'quy-nguyen-'));
+  const rootIds=['kim','moc','thuy','hoa','tho'];
+  const seeded=await seedLegacyAccounts(folder,[{username:'thuc_tinh',progress:{location:{map:'tong-mon',x:1700,y:2001},spiritRoots:{awakened:true,rootIds}}}]);
+  const file=join(folder,'game.sqlite');
+  let store=await openAccountStore(file,seeded.file);
+  t.after(async()=>{ store.close(); await rm(folder,{recursive:true,force:true}); });
+  const hash=createHash('sha256').update(seeded.cookies.thuc_tinh.split('=')[1]).digest('hex');
+  const tab='aa000000-0000-4000-8000-000000000001';
+  const account=await store.authenticated(hash);
+  const {progress}=await store.publicAccount(account);
+  assert.equal((await store.play(hash,tab,'claim')).view.spiritRoots.convergenceAwakened,undefined);
+  await store.save(hash,1,{...progress,spiritRoots:{...progress.spiritRoots,convergenceAwakened:true}},tab);
+  assert.equal((await store.play(hash,tab,'sync')).view.spiritRoots.convergenceAwakened,undefined);
+  const activated=await store.play(hash,tab,'awaken-convergence');
+  assert.equal(activated.view.changed,true);
+  assert.equal(activated.view.spiritRoots.convergenceAwakened,true);
+  assert.equal((await store.play(hash,tab,'awaken-convergence')).revision,activated.revision);
+  assert.equal((await store.save(hash,activated.revision,progress,tab)).status,200);
+  store.close();
+  store=await openAccountStore(file,seeded.file);
+  assert.equal((await store.publicAccount(account)).progress.spiritRoots.convergenceAwakened,true);
+});

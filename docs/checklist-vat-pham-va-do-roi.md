@@ -65,7 +65,7 @@
 - [x] **Xích Phong Sa Mạc** — Mở nguồn Gai Phong Nha, quặng và Sa Giáp Hạch. Thêm Sa Giáp Thủ Lĩnh cho tuyến Thanh Phong và Trấn Sa.
 - [x] **Động Băng Mạch** — Nối thưởng dơi, nguồn Vảy Hàn Tinh và rương Hàn Băng Huyền Thú. Hoàn thiện đường chế Hàn Sương và đổi Băng Mạch.
 - [x] **Dung Nham** — Thêm Hỏa Nham Tích, Xích Giáp Trùng, điểm thu Hỏa Tinh và Dung Nham Hỏa Tích. Nối với Xích Lô, Thanh Nhiệt Đan và chuyển rèn.
-- [x] **Biển Bắc Minh** — Thêm tuyến săn ven bờ, nguồn Tơ Nguyệt Ảnh và di vật ngoài khơi. Nối Côn Tổ với Vảy, phụ kiện và ngoại hình thú cưỡi.
+- [x] **Biển Bắc Minh** — Côn Tổ, bãi cát triều và di vật ngoài khơi. Nguyệt Ảnh Chu rơi Tơ Nguyệt Ảnh tại Liên Vụ Đàm. Hải Giáp Trùng xuất hiện ở bến Trấn Vọng Triều.
 
 ## 4. Danh mục 150 mục
 

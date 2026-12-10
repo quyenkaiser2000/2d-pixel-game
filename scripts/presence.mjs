@@ -684,7 +684,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
     }
   }
-  const hunts=createRegionalHunts(walkableByMap,{
+  const huntWalkability=new Map(walkableByMap);
+  huntWalkability.set('vong-trieu',(x,y)=>marketWalk(x,y,false));
+  const hunts=createRegionalHunts(huntWalkability,{
     store:persistence?.rewardHuntDefeat,
     delivered:deliverLoot,
     notify(species,key,ids) {

@@ -9,7 +9,7 @@ function sheetFrame(hunt,now) {
 }
 
 const hardColors={
-  'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'bac-minh':'#99e8ff'
+  'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
 
 export function createHuntRenderer(ctx) {

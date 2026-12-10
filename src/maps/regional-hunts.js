@@ -11,7 +11,8 @@ export const huntCamps=new Map([
   ['lien-vu',[
     camp('thuy-tuc-oa','Thủy Tức Oa','han-nha-thu','lien-vu',82,13,6,[[1281,1660],[1432,1704]]),
     camp('vu-lan-ngu','Vụ Lân Ngư','tuyet-dinh-trung','lien-vu',108,16,7,[[1170,1530],[1352,1519]]),
-    camp('lien-dam-yeu-ngu','Liên Đàm Yêu Ngư','tuyet-dinh-trung','lien-vu',440,24,10,[[1048,1411]],true)
+    camp('lien-dam-yeu-ngu','Liên Đàm Yêu Ngư','tuyet-dinh-trung','lien-vu',440,24,10,[[1048,1411]],true),
+    camp('nguyet-anh-chu','Nguyệt Ảnh Chu','tuyet-dinh-trung','lien-vu',620,61,24,[[1960,1280],[2040,1310]])
   ]],
   ['sa-mac',[
     camp('phong-nha-tru','Phong Nha Trư','suong-bi-tru','sa-mac',174,22,12,[[380,1040],[420,1040],[460,1020]]),
@@ -25,9 +26,8 @@ export const huntCamps=new Map([
       [[combatSites[1].center[0]+36,combatSites[1].center[1]],combatSites[1].center]),
     camp('dung-nham-hoa-tich','Dung Nham Hỏa Tích','suong-bi-tru','dung-nham',2075,92,34,[combatSites.at(-1).center],true)
   ]],
-  ['bac-minh',[
-    camp('nguyet-anh-chu','Nguyệt Ảnh Chu','tuyet-dinh-trung','bac-minh',620,61,24,[[664,1018],[713,1120]]),
-    camp('hai-giap-trung','Hải Giáp Trùng','tuyet-dinh-trung','bac-minh',740,72,30,[[819,1217],[834,1320]])
+  ['vong-trieu',[
+    camp('hai-giap-trung','Hải Giáp Trùng','tuyet-dinh-trung','vong-trieu',740,72,30,[[1190,632],[1280,642]])
   ]]
 ]);
 export const huntSpecies=new Map([...huntCamps.values()].flat().map(species=>[species.id,species]));

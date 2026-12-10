@@ -2215,15 +2215,7 @@ const itemWorkspace=bindItemWorkspace(itemDialog,{
   harvest:tryLootInteract,
   goToExchange:()=>guideToItemPoint(tideExchange),
   goToRelics:()=>guideToItemPoint(relicCounter),
-  goToHunt:(map,[x,y])=>{
-    if (map===seaMapId && activeMap!==seaMapId) {
-      itemWorkspace.close();
-      worldBossPanel.open();
-      hud.showStatus('Vào Biển Bắc Minh từ bảng Boss thế giới.');
-      return;
-    }
-    void guideToItemPoint({map,x,y,name:'bãi săn'});
-  }
+  goToHunt:(map,[x,y])=>guideToItemPoint({map,x,y,name:'bãi săn'})
 });
 for (const button of document.querySelectorAll('[data-item-open]')) {
   button.addEventListener('click',()=>{

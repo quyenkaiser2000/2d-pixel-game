@@ -62,7 +62,7 @@ export const equipmentMaterials = Object.freeze([
   {id:'frost', label:'Hàn tinh', source:'Tuyết Lang', available:true},
   {id:'thorn', label:'Gai Phong Nha', source:'Phong Nha Trư · Xích Phong Sa Mạc', available:true},
   {id:'scale', label:'Vảy Hàn Tinh', source:'Điểm thu bên hang dơi · Động Băng Mạch', available:true},
-  {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu · Bắc Minh', available:true},
+  {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu · Liên Vụ Đàm', available:true},
   {id:refinementMaterialId, label:'Cực Linh Tủy', source:`Tuyết Lang · ${formatDropChance.format(refinementDropChance)}`, available:true},
   {id:enhancementMetalId, label:'Linh Thiết', source:'Tuyết Lang', available:true},
   {id:enhancementProtectionId, label:'Phù Hộ Rèn', source:`Tuyết Lang · ${formatDropChance.format(enhancementProtectionDropChance)}`, available:true}

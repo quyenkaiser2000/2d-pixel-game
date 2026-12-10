@@ -10,6 +10,7 @@ import {alchemyMaterials,pillRecipes} from '../characters/alchemy.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
 import {forgeBoosters} from '../characters/equipment-crafting.js';
 import {maps} from '../maps/index.js';
+import {huntSpecies} from '../maps/regional-hunts.js';
 import {materialIcon} from './loot-icons.js';
 
 const percent=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
@@ -49,14 +50,16 @@ export function describeItem(id,player) {
     const again=Number.isFinite(site.cooldown) ? `mọc lại sau ${Math.round(site.cooldown/1000)} giây` : 'nhặt một lần';
     sources.push(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`);
   }
-  for (const source of Object.values(lootSources)) {
+  for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
     for (const gift of source.guaranteed??[]) if (gift.id===id) notes.push(`chắc chắn ×${gift.count}`);
     for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (gift.id===id) notes.push(`${percent.format(odds)}%`);
     if (!notes.length) continue;
     const extra=[limitText(source),source.minDamage?`cần ${source.minDamage} sát thương`:'',
       source.window==='hour'?'chỉ người kết liễu':''].filter(Boolean);
-    sources.push(`${source.name} · ${notes.join(', ')}${extra.length?' · '+extra.join(', '):''}`);
+    const area=huntSpecies.get(key)?.area;
+    const location=area?` · ${mapName(area)}`:'';
+    sources.push(`${source.name}${location} · ${notes.join(', ')}${extra.length?' · '+extra.join(', '):''}`);
   }
   const brewed=fieldSupplyById.get(id);
   if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);

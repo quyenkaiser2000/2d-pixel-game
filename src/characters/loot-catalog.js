@@ -21,8 +21,8 @@ export const regionalMaterials=Object.freeze([
   material('hac-dieu-thach','Hắc Diệu Thạch','Dung Nham'),
   material('giap-xich-nham','Giáp Xích Nham','Dung Nham'),
   material('dung-hoa-tam','Dung Hỏa Tâm','Dung Nham'),
-  material('lam-trieu-sa','Lam Triều Sa','Biển Bắc Minh'),
-  material('hai-linh-chau','Hải Linh Châu','Biển Bắc Minh'),
+  material('lam-trieu-sa','Lam Triều Sa','Trấn Vọng Triều · Biển Bắc Minh'),
+  material('hai-linh-chau','Hải Linh Châu','Trấn Vọng Triều · Côn Tổ Bắc Minh'),
   material('vay-con-to','Vảy Côn Tổ','Biển Bắc Minh')
 ]);
 

@@ -1,3 +1,4 @@
+import {drawSpiritSmoke as drawSmoke} from '../../effects/spirit-smoke.js';
 import { clamp, ellipse } from '../../engine/pixels.js';
 
 const orbits = [
@@ -11,23 +12,6 @@ const skySmoke = orbits.length;
 const turn = Math.PI * 2;
 const releaseAt = 1.22;
 export const awakeningDuration = 2.75;
-
-function drawSmoke(ctx, atlas, element, radius, depth, angle, opacity) {
-  if (!atlas?.naturalWidth || opacity <= 0) return;
-  const tile = atlas.naturalHeight;
-  ctx.save();
-  ctx.globalAlpha = opacity;
-  ctx.imageSmoothingEnabled = true;
-  ctx.scale(1, depth);
-  ctx.rotate(angle);
-  const sourceX = element * tile;
-  ctx.drawImage(atlas, sourceX, 0, tile, tile, -radius, -radius, radius * 2, radius * 2);
-  // Reuse the smoke alpha for the emitted light so the fringes stay soft.
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = opacity * .15;
-  ctx.drawImage(atlas, sourceX, 0, tile, tile, -radius, -radius, radius * 2, radius * 2);
-  ctx.restore();
-}
 
 // The leading arc and its dimmer reverse complete the halo without a hard seam.
 function drawHalo(ctx, atlas, radius, depth, angle, opacity) {

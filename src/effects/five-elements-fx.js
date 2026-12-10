@@ -1,6 +1,7 @@
 import {canvas,clamp} from '../engine/pixels.js';
 import {convergence,fiveElements} from '../skills/five-elements.js';
 import {playCombatCue} from './combat-sound.js';
+import {drawSpiritSmoke,spiritSmokeTiles,spiritSmokeUrl} from './spirit-smoke.js';
 
 const tau=Math.PI*2;
 const assets=new Map();
@@ -12,14 +13,14 @@ function sprite(name) {
   if (typeof Image==='undefined') return;
   if (!assets.has(name)) {
     const image=new Image();
-    image.src=new URL(`../../assets/ui/ngu-hanh/${name}.webp`,import.meta.url).href;
+    image.src=name==='spirit-smoke'?spiritSmokeUrl:new URL(`../../assets/ui/ngu-hanh/${name}.webp`,import.meta.url).href;
     assets.set(name,image);
   }
   return assets.get(name);
 }
 
 export function loadConvergenceArt() {
-  for (const name of ['bud','half','lotus','stream','shock','wisp','ring','mote']) sprite(name);
+  for (const name of ['bud','half','lotus','stream','shock','spirit-smoke','ring','mote']) sprite(name);
 }
 
 function colored(name,color) {
@@ -53,29 +54,44 @@ export function syncFiveElements(hero,snapshot,now) {
   }
 }
 
-export function drawFiveElementsAura(g,hero,project,now,reduced) {
+const meditationOrbits=[
+  {height:20,radius:24},
+  {height:15,radius:28},
+  {height:11,radius:30},
+  {height:7,radius:31},
+  {height:3,radius:28}
+];
+
+export function drawFiveElementsAura(g,hero,project,now,reduced,front=false) {
   if (hero.ko || hero.hp<=0) return;
   const roots=hero.meditating ? (hero.ngRoots ?? hero.player?.spiritRoots?.rootIds ?? []) : undefined;
   const count=roots?.length ?? hero.ngCount ?? 0;
-  if (!count || (!roots && count===5 && hero.ngBurst)) return;
+  if (!count || (!roots && (front || count===5 && hero.ngBurst))) return;
   const [x,y]=project(hero.x,hero.y);
   const time=reduced?0:now;
   g.save();
   g.translate(x,y+2);
   g.imageSmoothingEnabled=true;
-  blit(g,sprite('ring'),-33,-15,66,30,.83+.13*Math.sin(time*2.6));
-  for (const [index,entry] of fiveElements.entries()) {
-    if (roots ? !roots.includes(entry.id) : index>=count) continue;
-    const angle=time*(roots ? .7 : 2.3)+index*tau/5;
-    const rx=Math.cos(angle)*26, ry=Math.sin(angle)*10;
-    if (roots) {
-      const rise=48+Math.sin(time*2.8+index)*11;
-      g.globalCompositeOperation='lighter';
-      blit(g,colored('wisp',entry.color),rx-11,ry-rise,22,rise+3,.85);
-      blit(g,colored('mote',entry.color),rx-5,ry-rise-5,10,10,.57+.25*Math.cos(time*3+index));
-      g.globalCompositeOperation='source-over';
-    } else {
-      const dot=colored('mote',entry.color);
+  if (!front) blit(g,sprite('ring'),-33,-15,66,30,.83+.13*Math.sin(time*2.6));
+  if (roots) {
+    const smoke=sprite('spirit-smoke');
+    for (const [index,{id}] of fiveElements.entries()) {
+      if (!roots.includes(id)) continue;
+      const {height,radius}=meditationOrbits[index];
+      const angle=.58+time*(1.12+index*.015)+index*tau/5;
+      g.save();
+      g.translate(0,-height);
+      g.beginPath();
+      g.rect(-radius,front?0:-radius,radius*2,radius);
+      g.clip();
+      drawSpiritSmoke(g,smoke,spiritSmokeTiles[id],radius,.41,angle,front ? .82 : .64);
+      g.restore();
+    }
+  } else {
+    for (let index=0;index<Math.min(count,fiveElements.length);index++) {
+      const angle=time*2.3+index*tau/5;
+      const rx=Math.cos(angle)*26, ry=Math.sin(angle)*10;
+      const dot=colored('mote',fiveElements[index].color);
       blit(g,dot,rx-6,ry-6,12,12);
       if (!reduced) {
         const a=angle-.24;

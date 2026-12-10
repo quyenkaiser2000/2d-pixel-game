@@ -274,6 +274,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
     drawCultivationRite(now, true);
     ctx.restore();
+    if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
   }
 

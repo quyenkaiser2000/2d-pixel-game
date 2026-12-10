@@ -88,6 +88,8 @@ function connect() {
     if (data.t==='cultivation-state') { playState?.(data); return; }
     // Lịch và trạng thái boss thế giới gửi cho mọi người, ở bất kỳ bản đồ nào.
     if (data.t==='world-boss') { worldBossInfo={...data,offset:data.now-Date.now()}; return; }
+    // Đồ rơi khi hạ quái vùng: báo cả khi người chơi vừa đổi bản đồ, nên đọc trước bộ lọc map.
+    if (data.t==='hunt-loot') { for (const listener of huntDefeatListeners) listener(data); return; }
     if (data.t === 'forge-news') {
       for (const listener of forgeListeners) listener(data);
       return;

@@ -95,7 +95,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp
   });
-  const offHuntDefeat=presence.onHuntDefeat(({kind,key})=>story.defeatCampCreature(kind,key.split(':').at(-1)));
+  const offHuntDefeat=presence.onHuntDefeat(({t,kind,key})=>{ if (t==='hunt-defeat') story.defeatCampCreature(kind,key.split(':').at(-1)); });
   function damageCamp(mob,multiplier,direct=false,opening=direct) {
     const damage=calculateHitDamage(multiplier,hero.player.stats.attack,mob.defense,{
       attackerRoots:direct ? combat.activeSpiritRoots() : undefined,

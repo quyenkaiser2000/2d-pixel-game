@@ -44,6 +44,11 @@ test('Hai người cùng đánh một Tuyết Lang và chỉ người kết li�
   assert.equal(wolf.snapshot(at).hp,0);
   assert.equal(left.target(),undefined);
   assert.deepEqual(winners,[2]);
+  // Sau khi gục, tuổi trạng thái 'down' vẫn tăng để client chạy hết hoạt ảnh tan biến.
+  assert.equal(wolf.snapshot(at).state,'down');
+  for (let i=0;i<30;i++) wolf.tick([a,b],.066,at+i*66);
+  assert.ok(wolf.snapshot(at).age>1.5);
+  assert.equal(wolf.snapshot(at).hp,0);
 });
 
 test('Hồi Chân khí trong mô phỏng kỹ năng boss, đồng bộ lượng hồi và chặn tràn',()=>{

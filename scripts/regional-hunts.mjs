@@ -110,7 +110,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,ring:sequence%2===0})};
 }
 
-export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
+export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered}) {
   const byMap=new Map();
   const pending=new Map();
   let saving,nextWrite=0;
@@ -143,8 +143,9 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer}) {
     saving=(async()=>{
       try {
         for (const [key,{source,event,killer,now}] of pending) {
-          await store(source,event,[killer],now);
+          const results=await store(source,event,[killer],now);
           pending.delete(key);
+          for (const {accountId,gifts} of results??[]) delivered?.({source,event,accountId,gifts});
         }
       } catch (error) {
         nextWrite=Date.now()+1000;

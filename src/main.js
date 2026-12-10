@@ -62,6 +62,7 @@ import {bindSmithSupplies} from './ui/smith-supplies-panel.js';
 import {bindSuppliesPanel} from './ui/supplies-panel.js';
 import {kheDrillHarvest,nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
 import {huntSpecies} from './maps/regional-hunts.js';
+import {materialIconUrl} from './ui/loot-icons.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
@@ -2181,6 +2182,38 @@ bindLootPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{...lootActions,
 bindSuppliesPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
 bindSmithSupplies(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
 bindSuppliesPanel(document.querySelector('[data-supplies-alchemy]'),{getPlayer:()=>player,submit:submitLoot});
+// Hạ quái vùng: máy chủ quay thưởng rồi báo lại; đồ vào thẳng túi. Chỉ khi không nhận được
+// (túi đầy với trang bị) đồ mới nằm lại ở Boss → Thưởng săn quái.
+const huntClaims=[];
+let claimingHunts=false;
+async function claimHuntLoot() {
+  if (claimingHunts) return;
+  claimingHunts=true;
+  try {
+    for (let busy=0;huntClaims.length && busy<40;) {
+      const {event,gifts,name}=huntClaims[0];
+      let result;
+      try { result=await submitLoot({action:'claim',id:event}); }
+      catch (error) {
+        huntClaims.shift();
+        rewards.show(gifts.map(({id,name:label,count})=>({label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
+        showStatus(`${error.message} Đồ của ${name} đang chờ ở Boss → Thưởng săn quái.`);
+        continue;
+      }
+      if (result===null || result===undefined) { busy++; await new Promise(resolve=>setTimeout(resolve,500)); continue; }
+      huntClaims.shift();
+      // Đồ đã vào túi: bộ thông báo nhận đồ tự hiện theo số lượng tăng thêm.
+    }
+  } finally { claimingHunts=false; }
+}
+presence.onHuntDefeat(({t,kind,event,gifts,limited})=>{
+  if (t!=='hunt-loot') return;
+  const name=huntSpecies.get(kind)?.name ?? 'quái';
+  if (limited) { showStatus(`Hạ ${name}: đã hết lượt thưởng của loài này trong giờ.`); return; }
+  if (!gifts?.length || !event) return;
+  huntClaims.push({event,gifts,name});
+  void claimHuntLoot();
+});
 document.querySelector('#hunt-loot-button').addEventListener('click',()=>{
   document.querySelector('#world-boss-dialog').close();
   openDialog(huntLootDialog);

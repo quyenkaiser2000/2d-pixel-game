@@ -678,6 +678,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   const hunts=createRegionalHunts(walkableByMap,{
     store:persistence?.rewardHuntDefeat,
+    // Báo người kết liễu đồ vừa rơi (đã vào mục chờ nhận) hoặc đã hết lượt thưởng trong giờ.
+    delivered({source,event,accountId,gifts}) {
+      for (const [ws,player] of players) if (Number(player.accountId)===Number(accountId)) {
+        send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
+      }
+    },
     notify(species,key,ids) {
       for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});

@@ -8,7 +8,7 @@ const talismanById = new Map([...talismanSkills,returnTalisman].map(skill=>[skil
 
 // Kỹ năng Thể Tu và Phù Tu đánh boss thế giới. Máy chủ chạy lại đúng bộ chiêu của máy khách;
 // boss là mục tiêu miễn khống chế nên chỉ nhận sát thương (đẩy, choáng, chậm, hất tung bị bỏ qua).
-export function createBossSkills(player, {world, pveTargets}) {
+export function createBossSkills(player, {world, pveTargets, strikeCast}) {
   const hero = {x:player.state.x, y:player.state.y, direction:player.state.d ?? 2, qi:player.stats.maxQi,
     hp:player.health.hp, player:{name:player.name, get stats() { return player.stats; }, get spiritRoots() { return player.spiritRoots; }}};
   const cooldowns = new Map();
@@ -25,9 +25,9 @@ export function createBossSkills(player, {world, pveTargets}) {
       hitBoss:boss.hitWolf, bind() {}};
   }
   const targets = () => Array.from(pveTargets(),target);
-  const body = createBodyCombat(hero, world, targets);
+  const body = createBodyCombat(hero, world, targets, {strikeCast});
   const talisman = createTalismanCombat(hero, world, targets, () => locked && targets().find(found=>found.key===locked),
-    {reducedEffects:{matches:true}});
+    {reducedEffects:{matches:true},strikeCast});
 
   function cast({skill:id, x, y, lock}, now) {
     const bodySkill = bodyById.get(id);
@@ -62,5 +62,5 @@ export function createBossSkills(player, {world, pveTargets}) {
     talisman.update(dt, true);
   }
 
-  return {cast, tick};
+  return {cast,tick,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

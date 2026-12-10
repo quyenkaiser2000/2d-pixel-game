@@ -21,7 +21,7 @@ export const talismanSkills = [
 export const talismanBook = {skillAt: slot => talismanSkills[slot - 1]};
 export const returnTalisman = {...talismanSkills[3], id:'hoan-vi-tro-ve', name:'Về điểm đặt phù', qiCost:0, cooldown:0};
 
-export function createTalismanCombat(hero, world, getTargets, getLock, {reducedEffects, onImpact = () => {}} = {}) {
+export function createTalismanCombat(hero, world, getTargets, getLock, {reducedEffects, onImpact = () => {}, strikeCast=(_cast,hit)=>hit()} = {}) {
   const fx = createTalismanFx(reducedEffects);
   let seed = 0;
   let casts = [], anchor;
@@ -55,6 +55,13 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
     return true;
   }
 
+  function strike(spell,target,multiplier) {
+    strikeCast(spell,()=>{
+      if (target.hitDirect) target.hitDirect(multiplier);
+      else target.hit(multiplier);
+    });
+  }
+
   function update(dt, active) {
     if (!active) {
       clear();
@@ -79,8 +86,7 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
         }).sort((a,b) => a.along - b.along);
         const hit = hits[0]?.target;
         if (hit) {
-          if (hit.hitDirect) hit.hitDirect(.75);
-          else hit.hit(.75);
+          strike(spell,hit,.75);
           marks.set(hit.key, {time:5});
           spell.impactPoint = {x:hit.x, y:hit.y};
         }
@@ -92,8 +98,7 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
         const target = targets.find(candidate => inSkillArea(center, skill.area, candidate));
         if (target) {
           target.bind?.();
-          if (target.hitDirect) target.hitDirect(.25);
-          else target.hit(.25);
+          strike(spell,target,.25);
           spell.impactPoint = {x:target.x, y:target.y};
           onImpact(2);
         }
@@ -104,8 +109,7 @@ export function createTalismanCombat(hero, world, getTargets, getLock, {reducedE
         for (const target of targets) {
           if (!inSkillArea(center, skill.area, target)) continue;
           const multiplier=marks.delete(target.key) ? 2.1 : 1.4;
-          if (target.hitDirect) target.hitDirect(multiplier);
-          else target.hit(multiplier);
+          strike(spell,target,multiplier);
         }
         spell.fired = true;
         spell.impactAt = spell.age;

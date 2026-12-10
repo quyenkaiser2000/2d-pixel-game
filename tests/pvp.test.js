@@ -847,3 +847,49 @@ test('Biển Bắc Minh: hai kết nối cùng nhận HP Côn, server bỏ qua v
   assert.equal(a.kunBoss.hp,b.kunBoss.hp);
   assert.equal(a.kunBoss.attack.id,b.kunBoss.attack.id);
 });
+
+test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận, hai người thấy cùng tâm nổ', async t=>{
+  const map='bac-minh';
+  const {kunBoss:{home,maxHp}}=await import('../src/maps/bac-minh/boss-rules.js');
+  const {convergence,fiveElements}=await import('../src/skills/five-elements.js');
+  const x=home.x-151,y=home.y;
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,location:name==='fighter'?{map,x,y}:undefined,
+      stats:{attack:64,defense:90,maxHp:2000,maxQi:120,maxStamina:120},
+      spiritRoots:{awakened:true,rootIds:fiveElements.map(({id})=>id)}};
+  },undefined,{bossSchedule:()=>({open:true,windowStart:0,closesAt:Date.now()+3_600_000,nextStart:0})});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const [fighter,watcher]=await Promise.all(['fighter','watcher'].map(name=>open(server.address().port,name)));
+  let q=0;
+  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  const pose=(f=0)=>({t:'s',m:map,q:++q,x,y,d:1,f});
+  fighter.send({t:'map',m:map});
+  watcher.send({t:'map',m:map});
+  await wait(100);
+  fighter.send(pose());
+  watcher.send(pose());
+  await fighter.next(m=>m.kunBoss?.hp===maxHp && m.p.some(actor=>actor.n==='watcher'));
+  for (let step=1;step<=5;step++) {
+    fighter.send(pose([0,1,.02]));
+    await wait(95);
+    fighter.send(pose([0,1,.159]));
+    fighter.send({t:'melee',m:map});
+    const state=await fighter.next(m=>m.me?.ng===step,2500).catch(error=>{
+      throw new Error(`Không nhận hành ${step}`,{cause:error});
+    });
+    if (step===5) {
+      const burst=state.me.ngBurst;
+      assert.deepEqual(burst.slice(0,2),[x,y]);
+      const shared=await watcher.next(m=>m.p?.some(actor=>actor.ngBurst?.[2]===burst[2]));
+      assert.deepEqual(shared.p.find(actor=>actor.ngBurst?.[2]===burst[2]).ngBurst.slice(0,3),burst.slice(0,3));
+      const result=await fighter.next(m=>m.kunBoss?.hp<state.kunBoss.hp && m.me?.ngBurst?.[2]===burst[2],convergence.lifeMs);
+      assert.equal(result.kunBoss.hp,state.kunBoss.hp-calculateHitDamage(convergence.damage,64,19,{direct:false}));
+    } else {
+      fighter.send(pose());
+      await wait(convergence.stepMs+35);
+    }
+  }
+});

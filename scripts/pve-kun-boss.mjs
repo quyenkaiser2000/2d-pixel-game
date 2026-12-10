@@ -1,3 +1,4 @@
+import {elementHit} from './five-elements.mjs';
 import {randomUUID} from 'node:crypto';
 import {clamp} from '../src/engine/pixels.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
@@ -124,11 +125,20 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (state.hp>0) return {...kunBoss.focus,radius:kunBoss.hitRadius};
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct}={}) {
-    if (!target() || !player.state || player.health.deadUntil || !inKunWaters(player.state.x,player.state.y)) return false;
-    const damage=calculateHitDamage(multiplier,player.stats.attack,stats.defense,{
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+    if (!target() || !from || player.health.deadUntil || !inKunWaters(from.x,from.y)) return false;
+    const life=generation;
+    const damage=elementHit(player,(amount,at)=>{
+      if (life===generation) applyDamage(player,amount,at);
+    },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:kunBoss.maxHp,direct,opening
-    });
+    }));
+    applyDamage(player,damage,now);
+    return true;
+  }
+
+  function applyDamage(player,damage,now) {
+    if (!state.hp) return;
     const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
     flashAt=activeAt=now;
@@ -139,7 +149,7 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       phase('defeated',now,Math.max(0,respawnAt(now)-now));
       onDefeat?.(now);
     }
-    return true;
+
   }
 
   function melee(player,from,axis,technique,now) {

@@ -15,7 +15,7 @@ const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
 export const wolfSpiritStones = 12;
 
-export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt} = {}) {
+export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,resetJump}=combat;
@@ -109,9 +109,11 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   }
 
   function wolfDamage(multiplier, direct = false, opening = direct) {
-    return calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense,{
+    if (!wolf.hp || encounter.outcome) return 0;
+    const calculate=pierce=>calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense*(1-pierce),{
       attackerRoots:direct ? spiritRoots() : undefined, targetHp:wolf.hp, targetMaxHp:wolfMaxHealth, direct, opening
     });
+    return onElementHit ? onElementHit(amount=>damageWolf(amount),calculate) : calculate(0);
   }
 
   // Ngự Kiếm Phi Hồng: sói là một mục tiêu cho phi kiếm, sát thương tính tại chỗ như các chiêu khác.
@@ -491,6 +493,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {wolfHome, wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {stun:seconds=>{ if (wolf.hp) stun=Math.max(stun,seconds); },wolfHome, wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, wolfMaxHealth, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

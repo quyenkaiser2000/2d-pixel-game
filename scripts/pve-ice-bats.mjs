@@ -1,3 +1,4 @@
+import {elementHit} from './five-elements.mjs';
 import {canWalk,mapWidth,mapHeight} from '../src/maps/dong-bang-mach/layout.js';
 import {iceBatIds,inIceBatCamp} from '../src/maps/dong-bang-mach/bat-rules.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -28,6 +29,7 @@ function createIceBat(home,index,onStrike) {
   const id=iceBatIds[index];
   const {maxHp,radius}=home;
   let state,phaseAt,deadline,diveReadyAt,biteReadyAt,flashAt,generation=0,attack,hitPlayers,sequence=0;
+  let stunnedUntil=0;
   let trackedHealth,route=[],routeGoal,pathSearch,nextSearchAt=0;
   const canFly=(x,y)=>stand(x,y) && inRange(home,{x,y},leash);
   const initialFacing=index===0?1:-1;
@@ -49,6 +51,7 @@ function createIceBat(home,index,onStrike) {
     phaseAt=now;
     diveReadyAt=biteReadyAt=now;
     flashAt=-Infinity;
+    stunnedUntil=0;
     attack=hitPlayers=undefined;
     trackedHealth=undefined;
     clearRoute();
@@ -205,6 +208,7 @@ function createIceBat(home,index,onStrike) {
       if(now>=deadline) reset(now);
       return;
     }
+    if(now<stunnedUntil) return;
     if(state.phase==='bite-windup') {
       if(now>=deadline) bite(players,now);
       return;
@@ -237,11 +241,20 @@ function createIceBat(home,index,onStrike) {
     } else pursue(home,dt,now,clear(state,home));
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct}={}) {
-    if(!state.hp || !player.state || player.health.deadUntil || !stand(player.state.x,player.state.y)) return false;
-    const damage=calculateHitDamage(multiplier,player.stats.attack,10,{
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+    if(!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
+    const life=generation;
+    const damage=elementHit(player,(amount,at)=>{
+      if (life===generation) applyDamage(player,amount,at);
+    },pierce=>calculateHitDamage(multiplier,player.stats.attack,10*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:maxHp,direct,opening
-    });
+    }));
+    applyDamage(player,damage,now);
+    return true;
+  }
+
+  function applyDamage(player,damage,now) {
+    if (!state.hp) return;
     state.hp=Math.max(0,state.hp-damage);
     flashAt=now;
     if(!state.hp) {
@@ -250,7 +263,15 @@ function createIceBat(home,index,onStrike) {
       state.lift=0;
       clearRoute();
     }
-    return true;
+
+  }
+
+  function stun(now,duration) {
+    if (!state.hp) return;
+    stunnedUntil=Math.max(stunnedUntil,now+duration);
+    attack=hitPlayers=undefined;
+    clearRoute();
+    phase('stunned',now,duration);
   }
 
   function melee(player,from,axis,technique,now) {
@@ -262,7 +283,7 @@ function createIceBat(home,index,onStrike) {
       clear(from,edge) && hit(player,technique.damageMultiplier,now);
   }
 
-  return {id,tick,hit,melee,generation:()=>generation,
+  return {id,tick,hit,melee,stun,generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({id,...state,maxHp,radius,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
       windupMs:state.phase==='windup' || state.phase==='bite-windup'?Math.max(0,deadline-now):undefined,

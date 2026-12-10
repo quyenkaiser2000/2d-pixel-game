@@ -1,3 +1,4 @@
+import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {isMounted} from '../characters/mounts.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
@@ -473,6 +474,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       actor.lastX = hero.x = shown.x;
       actor.lastY = hero.y = shown.y;
       hero.direction = state.d ?? 2;
+      hero.ngRoots=latest.ngRoots;
+      syncFiveElements(hero,latest,now);
       hero.player.appearance = state.appearance;
       hero.player.skin = state.skin;
       hero.player.equipment.equipped.weapon = state.w;
@@ -553,6 +556,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       if (id === markedId) drawLockRing(actor.hero, performance.now() / 1000);
       ctx.save();
       if (actor.hero.ko) ctx.globalAlpha *= .35;
+      drawConvergence(ctx,actor.hero,project,performance.now()/1000,effects.reducedEffects.matches);
       actor.renderer.drawHero(0);
       ctx.restore();
     }

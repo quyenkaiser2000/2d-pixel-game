@@ -1,5 +1,6 @@
 let audio;
 const cues={
+  convergence:[92,31,.55,.15,'sawtooth'],
   fist:[118,48,.11,.052,'triangle'],
   elbow:[145,58,.13,.062,'triangle'],
   'dragon-palm':[128,38,.24,.078,'triangle'],

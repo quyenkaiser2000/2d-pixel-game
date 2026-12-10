@@ -1,3 +1,4 @@
+import {duringElementCast,elementHit} from './five-elements.mjs';
 import {directions} from '../src/characters/directions.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
 import {createMap} from '../src/maps/snow-forest.js';
@@ -22,7 +23,7 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
   const dash = {attacks:[]};
   const enemy = createSnowWolf(world, hero, fight, {
     dash, absorbMonsterDamage:damage => body.guardDamage(damage), burst:noop, resetJump:noop, markCombat:onCombat
-  }, {scatterPowder:noop}, {showStatus:noop}, null, {matches:true}, undefined, {onHurt:hurt, onDefeat:defeated});
+  }, {scatterPowder:noop}, {showStatus:noop}, null, {matches:true}, undefined, {onHurt:hurt, onDefeat:defeated,onElementHit:(burn,calculate)=>elementHit(player,burn,calculate)});
   let lastStrike = -Infinity, qiDelay = 0, locked = false;
   const cooldowns = new Map();
   const trail = [];
@@ -30,9 +31,11 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
     const target = select();
     return target ? [target] : [];
   };
-  const body = createBodyCombat(hero,world,()=>targets(enemy.bodyTarget));
+  const strikeCast=(cast,action)=>duringElementCast(player,cast,clock,action);
+  let clock=0;
+  const body = createBodyCombat(hero,world,()=>targets(enemy.bodyTarget),{strikeCast});
   const talisman = createTalismanCombat(hero,world,()=>targets(enemy.talismanTarget),
-    ()=>locked ? enemy.talismanTarget() : undefined,{reducedEffects});
+    ()=>locked ? enemy.talismanTarget() : undefined,{reducedEffects,strikeCast});
 
   function cast({skill:id, x, y, lock}, now) {
     const bodySkill = bodyById.get(id);
@@ -52,6 +55,7 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
   }
 
   function tick(dt, now) {
+    clock=now;
     if (!player.state || player.health.deadUntil || !player.health.hp) return;
     const {x,y,da,j,f} = player.state;
     if (!Number.isFinite(x) || !Number.isFinite(y) || !world.canWalk(x,y)) return;
@@ -102,5 +106,6 @@ export function createWolfBattle(player, {hurt, defeated, onCombat}) {
       outcome,hurt,dodged,tracking:Boolean(enemy.wolf.target)};
   }
 
-  return {tick,strike,snapshot,cast,targetAt, target:enemy.flyingSwordTarget, domain:enemy.domainTarget};
+  return {tick,strike,snapshot,cast,targetAt,stun:enemy.stun,target:enemy.flyingSwordTarget, domain:enemy.domainTarget,
+    restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

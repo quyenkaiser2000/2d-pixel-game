@@ -64,33 +64,8 @@
 
 .spirit-roots-stage {
   grid-area: stage;
-  min-height: clamp(386px, 46dvh, 500px);
   overflow: hidden;
-  background: #172b37 url("../../assets/ui/spirit-roots-sanctum.webp") center / cover no-repeat;
-  box-shadow: inset 0 0 38px #0b1521b0;
-}
-
-.spirit-roots-stage::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 50% 37%, color-mix(in srgb, var(--element, #a1dac1) 28%, transparent), transparent 47%),
-    linear-gradient(to top, #0d1726cb, transparent 43%);
-  content: '';
-}
-
-.spirit-roots-stage-copy {
-  position: absolute;
-  z-index: 1;
-  inset: auto 12px clamp(13px, 3dvh, 28px);
-  display: grid;
-  place-items: center;
-  width: 48px;
-  aspect-ratio: 1;
-  margin-inline: auto;
-  filter: drop-shadow(0 3px 3px #080f1b) drop-shadow(0 0 7px var(--element-shade));
+  background: #121e30;
 }
 
 .spirit-roots-library {
@@ -336,8 +311,6 @@
     grid-template-areas: "library" "stage";
     gap: 8px;
   }
-  .spirit-roots-stage { min-height: clamp(174px, 59vw, 330px) }
-  .spirit-roots-stage-copy { bottom: 13px; width: 42px }
   .spirit-root-option { min-height: 65px }
   .spirit-root-option .spirit-root-glyph { width: min(100%, 40px) }
 }
@@ -354,4 +327,184 @@
 
 @media (max-width: 350px) {
   .spirit-root-options { gap: 3px }
+}
+
+.convergence-card {
+  position: relative;
+  z-index: 1;
+  min-height: 100%;
+  background: #121e30;
+  box-shadow: inset 0 0 0 3px #101828, inset 0 0 0 4px #52606a;
+}
+
+.convergence-card header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #907d5b;
+  background: linear-gradient(100deg, #283b4a, #172439);
+}
+.convergence-card header h3 { font-size: clamp(1.15rem, 2.5vw, 1.55rem) }
+.convergence-card header span {
+  padding: 2px 7px;
+  color: #d2deed;
+  border: 1px solid #66748c;
+  background: #111b2a;
+  font-size: .77rem;
+  white-space: nowrap;
+}
+[data-convergence-ready="true"] header span {
+  color: #d3f3d6;
+  border-color: #70977f;
+  background: #1a3934;
+}
+.convergence-art { background: #080e1f }
+.convergence-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: #0b1c25;
+}
+.convergence-scene::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 30px 8px #08132396;
+}
+.convergence-illustration,
+.convergence-awakened,
+.convergence-dormant,
+.convergence-flower,
+.convergence-replay {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.convergence-awakened, .convergence-dormant { object-fit: cover }
+.convergence-flower {
+  background: url("../../assets/ui/ngu-hanh/tranh-ngu-hanh.webp") center / cover;
+  mask: radial-gradient(ellipse var(--flower-w) var(--flower-h) at var(--flower-x) var(--flower-y), #000 67%, transparent);
+  filter: grayscale(1) brightness(.62);
+}
+.convergence-flower[data-owned="true"] { filter: none }
+.convergence-seed {
+  position: absolute;
+  top: 42%;
+  left: 46%;
+  width: 8%;
+  filter: drop-shadow(0 0 11px #ccf5ff90);
+  animation: convergence-seed 3.6s ease-in-out infinite alternate;
+}
+[data-convergence-ready="true"] :is(.convergence-seed, .convergence-dormant, .convergence-flower),
+[data-convergence-ready="false"] .convergence-awakened { display: none }
+.convergence-light i {
+  position: absolute;
+  inset: 0 auto auto 0;
+  offset-path: var(--path);
+  offset-rotate: 0deg;
+  color: var(--shine);
+  width: 20px;
+  aspect-ratio: 1;
+  background: currentColor;
+  mask: url("../../assets/ui/ngu-hanh/mote.webp") center / contain no-repeat;
+  animation: convergence-flow 2.85s linear var(--delay) infinite;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+.convergence-light i+i { animation-delay: calc(var(--delay) - 1.4s) }
+.convergence-replay {
+  z-index: 4;
+  background: #07111cc7;
+  pointer-events: none;
+}
+.convergence-replay[hidden] { display: none }
+.convergence-art ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px;
+  margin: 0;
+  list-style: none;
+}
+@keyframes convergence-seed {
+  to { transform: translateY(-8px); filter: drop-shadow(0 0 19px #ccf5ff); }
+}
+@keyframes convergence-flow {
+  0% { offset-distance: 0%; opacity: 0; }
+  15%, 72% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .convergence-light i, .convergence-seed { animation: none; }
+}
+
+.convergence-art li {
+  display: grid;
+  grid-template-columns: 1fr;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 52px;
+  border: 1px solid color-mix(in srgb, var(--element) 48%, #273044);
+  background: #10192bdc;
+  color: var(--element);
+  font-size: .76rem;
+  font-weight: 700;
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--element) 45%, transparent);
+}
+.convergence-art li[data-owned="false"] {
+  filter: grayscale(1);
+  color: #c0c3ce;
+  border-color: #465067;
+}
+.convergence-art .spirit-root-glyph { width: 25px }
+.convergence-card footer {
+  display: grid;
+  gap: 5px;
+  padding: 10px 16px;
+  border-top: 1px solid #816f56;
+  color: #d5dce2;
+  font-size: .8rem;
+  line-height: 1.4;
+}
+.convergence-card footer strong { color: #f7d793 }
+.convergence-card button {
+  justify-self: start;
+  padding: 5px 12px;
+  border: 1px solid #c19e66;
+  background: linear-gradient(#394b55, #263543);
+  color: #ffe9b9;
+  font: inherit;
+  font-weight: 700;
+}
+.convergence-card button:is(:hover, :focus-visible) {
+  border-color: #f9d99c;
+  background: #405460;
+}
+.convergence-card details {
+  padding: 2px 16px 13px;
+  color: #c8d4e0;
+  font-size: .8rem;
+}
+.convergence-card summary { cursor: pointer }
+.convergence-card ul {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  margin: 7px 0 0;
+  list-style: none;
+}
+.convergence-card li b { color: var(--element); margin-right: 4px }
+
+@media (max-width: 420px) {
+  .convergence-art li { min-height: 35px; font-size: .65rem }
+  .convergence-art .spirit-root-glyph { width: 18px }
 }

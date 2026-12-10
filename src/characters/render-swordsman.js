@@ -1,3 +1,4 @@
+import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
@@ -225,6 +226,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const remaining = (reaction?.until ?? 0) - now * 1000;
     const hit = remaining > 0 && reaction.type === 'hit' ? reaction : undefined;
     if (!hero.meditating) meditation.reset();
+    drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);

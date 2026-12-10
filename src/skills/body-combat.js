@@ -73,7 +73,7 @@ function contactAlong(targets, from, axis, max, halfWidth, min=0) {
   return first && {target:first,distance:firstDistance};
 }
 
-export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=()=>{}, playCue=()=>{}}={}) {
+export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=()=>{}, playCue=()=>{},strikeCast=(_cast,hit)=>hit()}={}) {
   let action, empowered=false, seals=0, formTime=0, recall=0;
   const hits=[], flights=[], fields=[];
   const scaled=damage => damage*(formTime>0 ? 1.28 : 1);
@@ -113,9 +113,11 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
     playCue(kind);
   }
 
-  function strike(target,multiplier,axis,control,opening=true) {
-    if (target.hitDirect) target.hitDirect(scaled(multiplier),opening,axis,control);
-    else target.hit(scaled(multiplier),axis,control);
+  function strike(target,multiplier,axis,control,opening=true,cast=action) {
+    strikeCast(cast,()=>{
+      if (target.hitDirect) target.hitDirect(scaled(multiplier),opening,axis,control);
+      else target.hit(scaled(multiplier),axis,control);
+    });
   }
 
   function advanceCombo(previous) {
@@ -261,7 +263,7 @@ export function createBodyCombat(hero, world, targets, {onImpact=()=>{}, notice=
           if (pass.has(key) || Math.hypot(dx-heading.x*along,dy-heading.y*along)>13+(target.radius ?? 9)) continue;
           pass.add(key);
           const outbound=pass===flight.out;
-          strike(target,outbound?1.85:1.35,heading,undefined,outbound || !flight.out.has(key));
+          strike(target,outbound?1.85:1.35,heading,undefined,outbound || !flight.out.has(key),flight);
           impact(target,'dragon-hit',3,false,{axis:heading});
         }
       }

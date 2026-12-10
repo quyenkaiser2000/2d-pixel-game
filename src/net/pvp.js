@@ -1,3 +1,5 @@
+import {drawConvergence,loadConvergenceArt,syncFiveElements} from '../effects/five-elements-fx.js';
+import {convergence} from '../skills/five-elements.js';
 import {goldenWolfSkill} from '../skills/golden-wolf.js';
 import {mountNameplateHeight} from '../characters/con-swim.js';
 import {bossLock} from './boss-lock.js';
@@ -282,7 +284,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       localRenderer.drawDashGhosts();
     }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
-      drawDestination(performance.now() / 1000);
+      const drawAt=performance.now();
+      const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
+      drawDestination(drawAt / 1000);
+      drawConvergence(ctx,hero,project,drawAt / 1000,effects.reducedEffects.matches,()=>{
+        if (effects.reducedEffects.matches) return;
+        Object.assign(effects.impact,{age:0,life:.24,direction:hero.direction,force:5});
+      });
       bossLock.active=isBossLock(lockedId) && Boolean(presence.worldBoss()?.hp);
       bossLock.targetId=isBatLock(lockedId) ? lockedId : null;
       others.draw(other => other.y <= hero.y && visible(other), lockedId);
@@ -291,7 +299,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       } else localRenderer.drawHero(...args);
       others.draw(other => other.y > hero.y && visible(other), lockedId);
       const now = performance.now() / 1000;
-      const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
       const [x, y] = project(hero.x, hero.y, mountNameplateHeight(hero));
@@ -452,6 +459,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function update(now, dt) {
     const me = presence.me();
+    if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();
+    syncFiveElements(hero,me,now);
+    if (me?.ngQi && me.ngQi!==hero.ngQiAt) {
+      hero.ngQiAt=me.ngQi;
+      hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+hero.player.stats.maxQi*convergence.qi);
+    }
     if (me) {
       if (now >= holdUntil) hero.hp = me.h;        // vừa bị quái cắn thì chờ server xác nhận rồi mới đồng bộ
       if (me.ko && !wasKo && !announced) hud.showStatus('Bạn đã gục');

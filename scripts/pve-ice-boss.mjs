@@ -1,3 +1,4 @@
+import {elementHit} from './five-elements.mjs';
 import {iceBoss, iceBossHits} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {canWalk,isBossRoom} from '../src/maps/dong-bang-mach/layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -205,11 +206,20 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDefeat}) {
     }
   }
 
-  function hit(player, multiplier, now, {direct=true,opening=direct}={}) {
-    if (!state.hp || !player.state || player.health.deadUntil || !stand(player.state.x,player.state.y)) return false;
-    const damage=calculateHitDamage(multiplier,player.stats.attack,stats.defense,{
+  function hit(player, multiplier, now, {direct=true,opening=direct,from=player.state}={}) {
+    if (!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
+    const life=generation;
+    const damage=elementHit(player,(amount,at)=>{
+      if (life===generation) applyDamage(player,amount,at);
+    },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:iceBoss.maxHp,direct,opening
-    });
+    }));
+    applyDamage(player,damage,now);
+    return true;
+  }
+
+  function applyDamage(player,damage,now) {
+    if (!state.hp) return;
     state.hp=Math.max(0,state.hp-damage);
     lastHitAt=lastEnemyAt=now;
     if (!state.hp) {
@@ -219,7 +229,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDefeat}) {
       state.lift=0;
       attack=participants=undefined;
     }
-    return true;
+
   }
 
   function melee(player, from, axis, technique, now) {

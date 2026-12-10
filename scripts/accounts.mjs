@@ -1,3 +1,5 @@
+import {activeHuntLooks} from '../src/characters/hunt-cosmetics.js';
+import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {isPlayTab} from './play-session.mjs';
 import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
@@ -21,6 +23,7 @@ export function publicProfile(progress) {
     realmId:player.tier.realmId,
     power:calculateCombatPower(player.stats),
     spiritRoots:player.spiritRoots,
+    huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
   };
 }
@@ -196,7 +199,33 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {});
         return;
       }
-      if (path === '/api/achievements' && (req.method === 'GET' || req.method === 'PUT')) {
+      if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
+        if (!tab) playError(401);
+        const command=req.method==='POST'?await readJson(req):undefined;
+        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+            typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
+          throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
+        }
+        let effect;
+        if (command) {
+          command.live=accountApi.livePosition?.({hash:digest});
+          if (command.action==='use') {
+            effect=fieldSupplyById.get(command.id)?.effect;
+            if (command.live) command.live.useAllowed=Boolean(effect && accountApi.canUseLoot?.(digest,effect));
+          }
+        }
+        const {status,message,progress,...response}=await store.loot(digest,tab,command);
+        playError(status);
+        if (status!==200) throw new RequestError(status,message);
+        if (effect) accountApi.useLoot?.(digest,effect);
+        if (progress && ['appearance','exchange','transfer'].includes(command.action)) {
+          const account=await store.authenticated(digest);
+          if (account) accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});
+        }
+        send(res,200,progress?{...response,equipment:progress.equipment,currency:progress.currency}:response);
+        return;
+      }
+      if (path === '/api/achievements'  && (req.method === 'GET' || req.method === 'PUT')) {
         if (!tab) playError(401);
         const writing = req.method === 'PUT';
         const id = writing ? (await readJson(req)).id : undefined;
@@ -324,6 +353,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
   };
   accountApi.close = store.close;
+  accountApi.rewardHuntDefeat = (...args) => store.rewardHuntDefeat(...args);
+  accountApi.rewardBatDefeat = (...args) => store.rewardBatDefeat(...args);
+  accountApi.settleIceDungeon = (...args) => store.settleIceDungeon(...args);
+  accountApi.persistBossLoot = (...args) => store.persistBossLoot(...args);
   accountApi.awardWolf = (accountId, encounter) => store.awardWolf(accountId, encounter);
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);

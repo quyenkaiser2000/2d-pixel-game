@@ -1,9 +1,12 @@
+import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
+import {createRegionalHunts} from './regional-hunts.mjs';
+import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
 import {isMounted} from '../src/characters/mounts.js';
 import {maps} from '../src/maps/index.js';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
@@ -82,7 +85,7 @@ const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 const worldBossIds=new Set([...iceBatIds,...[...sharedPveMaps.values()].map(({boss})=>boss.id)]);
 const guardianTargetId = value => typeof value === 'string' &&
-  (/^[0-9a-f]{8}$/.test(value) || value === 'wolf' || worldBossIds.has(value)) ? value : null;
+  (/^[0-9a-f]{8}$/.test(value) || value === 'wolf' || worldBossIds.has(value) || huntSpecies.has(value.split(':')[0])) ? value : null;
 
 function firstDirectHit(cast, target) {
   const hits = cast.directHits ??= new Set();
@@ -128,12 +131,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function openDungeonRoom(run) {
     const existing=dungeonRooms.get(run.id);
     if (existing) return existing;
-    const room={id:run.id,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map()};
+    const room={id:run.id,preview:run.preview===true,expiresAt:run.expiresAt,positions:new Map(),
+      attackers:new Set(),batRewards:[],batLife:randomUUID()};
     room.boss=createIceBoss({
       onHitPlayer(player,damage,now,_kind,attackId) {
         if (player.safeUntil>now) return 'protected';
         if (guarded({id:iceBoss.id,name:iceBoss.name},player,iceBoss.id+':'+attackId,now)) return 'block';
-        if (!hurt(player,damage)) return 'protected';
+        if (!hurt(player,damage,'cold')) return 'protected';
         player.worldBossHurtAt=now;
         return 'hit';
       },
@@ -142,15 +146,20 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           send(socket,{t:'ice-boss-result',m:iceVeinMapId,...result});
         }
       },
+      onDamage(player) { if (player.accountId!=null) room.attackers.add(Number(player.accountId)); },
       onDefeat(now) { room.defeatedAt=now; }
     });
     room.bats=createIceBatCamp((player,damage,now,id,attack)=>{
       if(player.safeUntil>now || guarded({id,name:iceBatName},player,`bat:${id}:${attack.id}`,now) ||
-          !hurt(player,damage)) return;
+          !hurt(player,damage,'cold')) return;
       player.iceBatHit={at:now,x:player.state.x,y:player.state.y,dx:attack.dx,dy:attack.dy,damage};
       if(!player.health.deadUntil) {
         // A fresh wound refreshes a single bleed; a pair of bats cannot stack it.
         player.iceBatBleed=applyIceBatBleed(player.iceBatBleed,damage,now);
+      }
+    },(bat,generation,ids,now)=>{
+      if (!room.preview && ids.length && persistence?.rewardBatDefeat) {
+        room.batRewards.push({encounter:`${room.batLife}:${bat}:${generation}`,ids,at:now});
       }
     });
     dungeonRooms.set(run.id,room);
@@ -159,7 +168,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   const {boss:kunRules}=sharedPveMaps.get(seaMapId);
   // Sát thương mới chưa ghi, theo từng đời boss: Map<lifeId, Map<accountId, damage>>.
-  const kunPending=new Map();
+  const kunPending=new Map(), kunDefeats=[];
   let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
     onDamage(player,dealt) {
@@ -169,7 +178,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kunPending.set(life,byAccount);
       byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
     },
-    onDefeat() { kunNextSave=0; },
+    onDefeat(at) { kunDefeats.push({lifeId:kunEncounter.life(),at}); kunNextSave=0; },
     // Mở theo lịch: bị hạ thì nằm yên đến hết khung giờ. Mở 24/24 thì hồi sinh sau 3 phút.
     respawnAt:now=>bossSchedule(now).closesAt ?? now+180_000,
     onHitPlayer(player,damage,now,_kind,attackId) {
@@ -192,17 +201,22 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!persistence?.saveWorldBoss || !kunLoaded) return Promise.resolve();
     if (kunSaving) return kunSaving;
     const lifeId=kunEncounter.life(), {hp,phase,respawnMs}=kunEncounter.snapshot(now);
-    if (!kunPending.size && kunSaved.lifeId===lifeId && kunSaved.hp===hp) return Promise.resolve();
+    if (!kunPending.size && !kunDefeats.length && kunSaved.lifeId===lifeId && kunSaved.hp===hp) return Promise.resolve();
     const batch=[...kunPending];
+    const defeats=kunDefeats.splice(0);
     kunPending.clear();
     kunSaving=(async()=>{
       try {
-        for (const [life,byAccount] of batch) {
-          await persistence.addWorldBossDamage?.(kunRules.id,life,[...byAccount].map(([accountId,damage])=>({accountId,damage})));
+        const state={lifeId,hp,respawnAt:phase==='defeated'?now+(respawnMs??0):0};
+        const batches=batch.map(([lifeId,byAccount])=>({lifeId,entries:[...byAccount].map(([accountId,damage])=>({accountId,damage}))}));
+        if (persistence.persistBossLoot) await persistence.persistBossLoot(kunRules.id,state,batches,defeats,now);
+        else {
+          for (const {lifeId,entries} of batches) await persistence.addWorldBossDamage?.(kunRules.id,lifeId,entries);
+          await persistence.saveWorldBoss(kunRules.id,state,now);
         }
-        await persistence.saveWorldBoss(kunRules.id,{lifeId,hp,respawnAt:phase==='defeated'?now+(respawnMs??0):0},now);
         kunSaved={lifeId,hp};
       } catch (error) {
+        kunDefeats.unshift(...defeats);
         // Trả lại phần chưa ghi để lần sau thử tiếp.
         for (const [life,byAccount] of batch) {
           const current=kunPending.get(life) ?? new Map();
@@ -222,6 +236,31 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kunWindow=schedule.windowStart;
     }
   }).catch(error=>console.error('Không nạp được trạng thái boss thế giới',error)).finally(()=>{ kunLoaded=true; });
+  function persistDungeonLoot(room,now) {
+    if (room.preview || room.saving || now<(room.nextCompletionWrite??0)) return room.saving;
+    if (!room.batRewards.length && (!room.defeatedAt || room.completed)) return;
+    room.saving=(async()=>{
+      try {
+        while (room.batRewards.length) {
+          const {encounter,ids,at}=room.batRewards[0];
+          await persistence.rewardBatDefeat(room.id,encounter,ids,at);
+          room.batRewards.shift();
+        }
+        if (room.defeatedAt && !room.completed) {
+          if (persistence?.settleIceDungeon) await persistence.settleIceDungeon(room.id,[...room.attackers],room.defeatedAt);
+          else await persistence?.finishDungeonRun?.(room.id,room.defeatedAt);
+          room.completed=true;
+        }
+      } catch (error) {
+        room.nextCompletionWrite=Date.now()+1000;
+        console.error('Không lưu được phần thưởng bí cảnh',error);
+      } finally {
+        room.saving=undefined;
+      }
+    })();
+    return room.saving;
+  }
+
   let closing;
 
   server.on('upgrade', async (req, socket, head) => {
@@ -250,7 +289,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, map:null, state:null, stateAt:0, budget:40,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -454,7 +493,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (input.t === 'hurt' && !sharedPveMaps.has(player.map) && !(player.accountId != null && player.map === wolfMap && input.n === 'Tuyết Lang')) hurt(player, input.dmg);
         // Máy chủ bỏ qua các đòn đánh và kỹ năng khi người chơi đang choáng.
         const startsCombat = newCombatInputs.has(input.t) || (input.t === 'guardian-sword' && input.phase === 'start');
-        if (startsCombat && sharedPveMaps.has(player.map) && !inWorldBossFight(player)) return;
+        if (startsCombat && sharedPveMaps.has(player.map) && !inWorldBossFight(player) && !hunts.nearby(player.map,player.state).length) return;
         if (player.stunUntil > now && (startsCombat || input.t === 'fsh' || input.t === 'fsx')) return;
         if (startsCombat && player.bladeLock?.until > now + 40) return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
@@ -513,6 +552,21 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
+  const hunts=createRegionalHunts(walkableByMap,{
+    store:persistence?.rewardHuntDefeat,
+    notify(species,key,ids) {
+      for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
+        send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});
+      }
+    },
+    hitPlayer(player,species) {
+      if (player.safeUntil>Date.now() || player.state.da || player.state.j?.[0]>7) return;
+      const damage=calculateHitDamage(1,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
+      const element=species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
+        ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
+      if (hurt(player,damage,element)) player.huntHurt={name:species.name,at:Date.now()};
+    }
+  });
   const roomKey = player => player.dungeonRoom?.id ?? player.map;
   const inPlayerRoom = player => [...players].filter(([,other]) => roomKey(other)===roomKey(player));
 
@@ -527,6 +581,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function* pveEncounters(player,position=player.state) {
+    for (const encounter of hunts.nearby(player.map,position)) yield {key:encounter.key,encounter};
     if (!inWorldBossFight(player,position)) return;
     const {arena,boss}=sharedPveMaps.get(player.map);
     if (arena(position.x,position.y)) yield {key:boss.id,encounter:bossEncounter(player)};
@@ -746,7 +801,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena}, now) {
     const {map} = attacker;
-    if (!swing || swing.resolved || !state?.f || (safeMaps.has(map) && !sharedPveMaps.has(map)) ||
+    if (!swing || swing.resolved || !state?.f || (safeMaps.has(map) && !sharedPveMaps.has(map) && !hunts.nearby(map,state).length) ||
         attacker.health.deadUntil || attacker.knockdownUntil > receivedAt || receivedAt - stateAt > tickMs * 2) return;
     const [index, facing, age] = state.f;
     const technique = techniques[index];
@@ -755,7 +810,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     swing.hitAt = at;
     const axis = directions[facing], canWalk = walkableByMap.get(map);
     if (sharedPveMaps.has(map)) {
-      if (!inWorldBossFight(attacker) || state.mt || state.da || state.j || swing.index!==index || swing.initialAge>.105 ||
+      if ((!inWorldBossFight(attacker) && !hunts.nearby(map,state).length) || state.mt || state.da || state.j || swing.index!==index || swing.initialAge>.105 ||
           at-swing.startedAt<Math.max(55,technique.strike*1000-120) || at-(attacker.health.lastWorldBossStrikeAt??0)<225) return;
       attacker.health.lastWorldBossStrikeAt=at;
       for(const {encounter} of pveEncounters(attacker,state)) {
@@ -763,6 +818,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       return;
     }
+    if (!state.mt && !state.da && !state.j && swing.initialAge<=.105 &&
+        at-swing.startedAt>=Math.max(55,technique.strike*1000-120) && at-(attacker.health.lastHuntStrikeAt??0)>=225) {
+      attacker.health.lastHuntStrikeAt=at;
+      for (const encounter of hunts.nearby(map,state)) {
+        if (duringElementCast(attacker,swing,now,()=>encounter.melee(attacker,state,axis,technique,now),{accumulates:false})) markCombat(attacker,now);
+      }
+    }
+    if (safeMaps.has(map)) return;
     let contacted = false;
     for (const [peer, target] of inPlayerRoom(attacker)) {
       if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
@@ -790,6 +853,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function dealDamage(attacker, target, multiplier, {direct=false, opening=direct, ...detail}, now, contact) {
+    attacker.health.lastPvpAt=target.health.lastPvpAt=now;
     markCombat(attacker, now);
     markCombat(target, now);
     const damage = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense, {
@@ -799,6 +863,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
+    if (ko && persistence?.rewardHuntDefeat && attacker.accountId!=null && target.accountId!=null &&
+        attacker.accountId!==target.accountId && attacker.realmId===target.realmId &&
+        Math.min(attacker.power,target.power)*2>=Math.max(attacker.power,target.power)) {
+      const day=new Date(now+7*60*60*1000).toISOString().slice(0,10);
+      const event=`pvp:${day}:${target.accountId}`;
+      void persistence.rewardHuntDefeat('pvp-victory',event,[Number(attacker.accountId)],now)
+        .catch(error=>console.error('Không lưu được Ấn Kiếm Đấu',error));
+    }
     if (ko) target.health.deadUntil = now + respawnMs;
     if (detail.down && !ko && !(target.knockdownUntil > now)) {
       target.knockdownUntil = now + detail.down;
@@ -1054,7 +1126,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (!key) return [];
       for (const candidate of areaSkillTargets(player,now,cast)) {
-        if ((candidate.hitWolf ? (worldBossIds.has(candidate.key)?candidate.key:'wolf') : candidate.target.id) === key) return [{...candidate,key}];
+        if ((candidate.hitWolf ? (guardianTargetId(candidate.key)?candidate.key:'wolf') : candidate.target.id) === key) return [{...candidate,key}];
       }
       return [];
     }
@@ -1083,7 +1155,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.health.lastCombatAt = now;
     const direction = Object.hasOwn(directions, input.d) ? input.d : player.state.d;
     const targetId = typeof input.tg === 'string' ? input.tg : null;
-    if (inWorldBossFight(player)) {
+    if (inWorldBossFight(player) || targetId && huntSpecies.has(targetId.split(':')[0])) {
       const {x,y}=player.state;
       const selected=[...pveEncounters(player)].find(({key})=>key===targetId)?.encounter;
       const generation=selected?.generation?.();
@@ -1105,7 +1177,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   function tickWorldBossFlyingSword(player,now) {
     const cast=player.worldBossFlyingSword;
     if (!cast) return;
-    if (!inWorldBossFight(player) || cast.done()) { player.worldBossFlyingSword=undefined; return; }
+    if ((!inWorldBossFight(player) && !hunts.nearby(player.map,player.state).length) || cast.done()) { player.worldBossFlyingSword=undefined; return; }
     const targets=[...worldBossTargets(player,now,cast)].map(target=>({...target,
       ...nearestInArea({x:cast.x,y:cast.y},target,target.radius)}));
     cast.update(tickMs/1000,targets,{
@@ -1349,11 +1421,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
-  function hurt(player, damage) {
+  function hurt(player, damage, element) {
     const now = Date.now();
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     markCombat(player,now);
-    player.health.hp = Math.max(0, player.health.hp - absorbElementShield(player,damage,now));
+    const ward=element && player.lootWard?.kind===element && player.lootWard.expires>now;
+    player.health.hp = Math.max(0, player.health.hp - absorbElementShield(player,ward?Math.max(1,Math.round(damage*.8)):damage,now));
     player.health.hurtAt = now;
     if (player.health.hp === 0) player.health.deadUntil = now + respawnMs;
     void healthStore.flush(player.health);
@@ -1361,13 +1434,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
       player.realm = realm;
       if (realmId) player.realmId = realmId;
       player.power = power;
+      if (huntLooks) player.huntLooks=huntLooks;
       if (spiritRoots) player.spiritRoots = spiritRoots;
       if (learnedSkills) player.learnedSkills = learnedSkills;
       const gained = stats.maxHp - player.stats.maxHp;
@@ -1434,7 +1508,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (lunge) sweepSwordLunge(player,now,!lunge.blocked && now-lunge.at<swordLungeDurationMs);
     }
     for (const [id,room] of dungeonRooms) {
-      if (room.expiresAt<=now) { dungeonRooms.delete(id); continue; }
+      if (room.expiresAt<=now) {
+        if (room.batRewards.length || room.defeatedAt && !room.completed) void persistDungeonLoot(room,now);
+        else dungeonRooms.delete(id);
+        continue;
+      }
       const members=roomPlayers.get(room);
       if (members?.length) {
         const arena=sharedPveMaps.get(iceVeinMapId).arena;
@@ -1443,15 +1521,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const camp=living.filter(({state})=>inIceBatCamp(state.x,state.y));
         for(const bat of room.bats) bat.tick(tickMs/1000,now,camp);
       }
-      if (!room.preview && room.defeatedAt && !room.completed && now>=(room.nextCompletionWrite??0)) {
-        room.nextCompletionWrite=Infinity;
-        void Promise.resolve().then(()=>persistence?.finishDungeonRun?.(id,room.defeatedAt))
-          .then(()=>{room.completed=true;})
-          .catch(error=>{
-            room.nextCompletionWrite=Date.now()+1000;
-            console.error('Không lưu được kết quả bí cảnh',error);
-          });
-      }
+      void persistDungeonLoot(room,now);
     }
     const schedule=bossSchedule(now);
     // Sang khung giờ mới: boss quay lại đầy máu và bắt đầu một đời mới.
@@ -1459,6 +1529,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kunWindow=schedule.windowStart;
       kunEncounter.renew(now);
     }
+    hunts.tick(players.values(),now,tickMs/1000);
     const seaVisitors=[];
     for (const [ws,player] of players) {
       if (player.map===seaMapId && !schedule.open) {
@@ -1520,7 +1591,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (player.accountId != null && player.map === wolfMap && player.state?.x !== undefined && player.state.y !== undefined) {
         if (!player.wolfBattle && !player.wolfVictory) player.wolfBattle = createWolfBattle(player, {
           hurt(damage) {
-            if (player.safeUntil > Date.now() || !hurt(player,damage)) return false;
+            if (player.safeUntil > Date.now() || !hurt(player,damage,'cold')) return false;
             player.wolfHurtAt = player.health.hurtAt;
             return true;
           },
@@ -1603,7 +1674,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const domainPose = player.domainPose;
       const domainAge = domainPose ? (now - domainPose.at) / 1000 : swordDomainTiming.busy;
       if (domainAge >= swordDomainTiming.busy) player.domainPose = null;
-      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,
+      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
@@ -1629,6 +1700,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const room=player.dungeonRoom;
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,
+         hunts:hunts.snapshots(player.map,player.state,now),
          iceBoss:room?.boss.snapshot(now),
          iceBats:batsByRoom.get(room),
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
@@ -1637,7 +1709,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         wolfReward:player.wolfReward,
         me:{id:player.id, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
            ...batEffectsSnapshot(player,now),
-          worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
+          huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
           meditating:player.health.meditator?.player === player,
@@ -1670,6 +1742,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ws.terminate();
       }
       wss.close();
+      writes.push(hunts.flush(Infinity));
+      for (const room of dungeonRooms.values()) writes.push((async()=>{
+        await room.saving;
+        await persistDungeonLoot(room,Infinity);
+      })());
       writes.push(healthStore.flushAll(), (async()=>{ await kunSaving; await persistKun(); })());
       closing=Promise.all(writes);
     }
@@ -1689,5 +1766,38 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (player.accountId!=null && String(player.accountId)===String(accountId) && player.health.respawnTo) return {...player.health.respawnTo};
     }
   }
-  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, close};
+  const activeLootPlayer=hash=>[...players.values()].find(player=>player.play?.hash===hash && player.state && !player.disconnectUntil);
+  function canUseLoot(hash,effect) {
+    const player=activeLootPlayer(hash), now=Date.now();
+    if (!player || player.health.deadUntil>now || player.state.mt || player.health.meditator) return false;
+    const peaceful=now-player.health.lastCombatAt>=5000;
+    if (effect==='home' || effect==='entrance' || effect==='speed' || effect==='cultivation' || effect==='lure') {
+      if (!peaceful) return false;
+      if (effect==='entrance') return Boolean(player.dungeonRoom) || player.map===seaMapId;
+      if (effect==='cultivation') return insideSpiritPool(player.map,player.state.x,player.state.y);
+      if (effect==='lure') return Boolean(hunts.lure(player.map,player.state));
+      return true;
+    }
+    if (effect==='light') return player.map===iceVeinMapId;
+    if (effect==='bleed') return Boolean(player.iceBatBleed);
+    if (effect==='cold') return [wolfMap,iceVeinMapId].includes(player.map);
+    if (effect==='heat') return player.map===lavaMapId;
+    if (effect==='poison') return ['sa-mac',seaMapId].includes(player.map);
+    if (now-(player.health.lastPvpAt??0)<12_000) return false;
+    if (!safeMaps.has(player.map) && !peaceful && !inWorldBossFight(player) &&
+        now-(player.huntHurt?.at??0)>5000 && now-(player.wolfHurtAt??0)>5000) return false;
+    return effect==='hp'?player.health.hp<player.stats.maxHp:['qi','stamina'].includes(effect);
+  }
+  function useLoot(hash,effect) {
+    const player=activeLootPlayer(hash);
+    if (!player || player.health.deadUntil>Date.now()) return;
+    if (effect==='hp') {
+      const {maxHp}=player.stats;
+      player.health.hp=Math.min(maxHp,player.health.hp+Math.ceil(maxHp*.25));
+      void healthStore.flush(player.health);
+    } else if (effect==='bleed') player.iceBatBleed=undefined;
+    else if (['cold','heat','poison'].includes(effect)) player.lootWard={kind:effect,expires:Date.now()+60_000};
+    else if (effect==='lure') hunts.lure(player.map,player.state)?.lure();
+  }
+  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition, canUseLoot, useLoot, close};
 }

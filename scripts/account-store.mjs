@@ -1,3 +1,4 @@
+import {applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
@@ -235,6 +236,7 @@ export async function openAccountStore(file, legacyFile) {
     db.exec(schema);
     db.exec(sqlitePartySchema);
     db.exec(sqliteWorldBossSchema);
+    db.exec(sqliteLootSchema);
     for (const column of ['entered_at','eliminated_at']) {
       if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name=?").get(column)) {
         db.exec(`alter table dungeon_run_members add column ${column} integer`);
@@ -476,6 +478,24 @@ export async function openAccountStore(file, legacyFile) {
           if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
           updateSkin.run(skin, account.id);
           return {status:200, character:{...character, skin}};
+        });
+      },
+      rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
+      rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
+      settleIceDungeon: (...args) => transaction(()=>runSqlite(db,settleIceDungeon(...args))),
+      persistBossLoot: (...args) => transaction(()=>runSqlite(db,persistBossLoot(...args))),
+      loot(hash,tab,command) {
+        return transaction(()=>{
+          const account=session.get(hash,Date.now());
+          if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
+          if (!command) return {status:200,...runSqlite(db,lootView(account.id))};
+          const saved=readAccount(account);
+          const result=runSqlite(db,applyLoot(account.id,saved,command,Date.now()));
+          if (result.status!==200) return result;
+          const revision=saved.revision+1;
+          writeProgress(account.id,revision,result.progress);
+          return {...result,revision};
         });
       },
       equippedAchievement: id => chosenAchievement.get(id),

@@ -1,3 +1,4 @@
+import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
@@ -231,6 +232,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
+    const trail=equippedHuntLook(hero.player,'trail');
+    if (trail && hero.stride && !reducedEffects.matches && !hero.ko) {
+      const axis=directions[hero.direction]??directions[2];
+      ctx.save();
+      for (let i=0;i<4;i++) {
+        const delay=(now*4+i*.23)%1;
+        ctx.globalAlpha=(1-delay)*.68;
+        ctx.fillStyle=trail.color;
+        ctx.fillRect(Math.round(-axis.x*delay*29+(i%2?3:-3)),Math.round(-axis.y*delay*22+2),2,1);
+      }
+      ctx.restore();
+    }
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
       ctx.globalAlpha *= opacity();
       drawMount(hero, now, reducedEffects.matches);
@@ -252,6 +265,23 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
+    const cloak=equippedHuntLook(hero.player,'cloak');
+    if (cloak && !hero.ko && !hero.meditating) {
+      const axis=directions[hero.direction]??directions[2];
+      const swing=hero.stride && !reducedEffects.matches ? Math.sin(now*10)*2 : 0;
+      polygon(ctx,'#424a60',[[-5,-24],[4,-25],[8-axis.x*5+swing,-8],[-6-axis.x*5+swing,-5],[-9,-14]]);
+      polygon(ctx,cloak.color,[[-5,-24],[3,-24],[6-axis.x*5+swing,-9],[-6-axis.x*5+swing,-7],[-7,-14]]);
+    }
+    const bladeLook=equippedHuntLook(hero.player,'sword');
+    if (bladeLook && !hero.ko && fight.index>=0 && !hero.bodyStance && !hero.talismanStance) {
+      const axis=directions[fight.direction]??directions[hero.direction]??directions[2];
+      ctx.save();
+      ctx.translate(0,-16);
+      ctx.rotate(Math.atan2(axis.y,axis.x));
+      ctx.globalAlpha=.6;
+      polygon(ctx,bladeLook.color,[[7,-2],[22,-7],[32,-3],[19,0],[11,2]]);
+      ctx.restore();
+    }
     drawCultivationRite(now, false);
     ctx.save();
     // Keep input and ground position live while the posed sprite reacts to contact.

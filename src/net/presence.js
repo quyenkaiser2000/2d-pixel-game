@@ -39,6 +39,8 @@ let lastKiller = '';                   // ai đánh mình gần nhất (người
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
 let wolfState, wolfReward, worldBossState, worldBossInfo;
+let hunts=[];
+const huntDefeatListeners=new Set();
 let iceBats=[];
 const arenaPrediction = createArenaPrediction();
 const cavePrediction = createArenaPrediction();
@@ -57,7 +59,8 @@ function online() {
 
 function connect() {
   if (!online() || closed) return;
-  const url = new URL(location.origin.replace(/^http/, 'ws') + '/ws');
+  const url=new URL('./ws',document.baseURI);
+  url.protocol=location.protocol==='https:'?'wss:':'ws:';
   if (playIdentity) url.search=new URLSearchParams(playIdentity);
   socket = new WebSocket(url);
   socket.addEventListener('open', () => {
@@ -76,7 +79,8 @@ function connect() {
     }
     // Máy chủ truyền tống về Tông Môn khi hồi sinh (gửi kèm map đích nên đọc trước bộ lọc map).
     if (data.t === 'respawn') {
-      const wasKo = Boolean(me?.ko);
+      if (data.me?.huntHurt?.at && data.me.huntHurt.at!==me?.huntHurt?.at) lastKiller=data.me.huntHurt.name;
+    const wasKo = Boolean(me?.ko);
       if (mapId === data.m && !wasKo) return;          // đã ở Tông Môn rồi: bỏ qua lệnh nhắc lại
       if (me) me = {...me, ko:0};
       for (const listener of respawnListeners) listener(data);
@@ -164,11 +168,16 @@ function connect() {
       for (const listener of statusListeners) listener({worldBossResult:data});
       return;
     }
+    if (data.t==='hunt-defeat') {
+      for (const listener of huntDefeatListeners) listener(data);
+      return;
+    }
     if (data.t !== 'w') return;
     const now = performance.now();
     if (data.wolf) wolfState = {...data.wolf, receivedAt:now};
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
+    hunts=data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;
     if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
@@ -213,6 +222,7 @@ function connect() {
     socket = undefined;
     resetArena();
     remotes.clear();
+    hunts=[];
     me = null;
     meMap = undefined;
     worldBossState=undefined;
@@ -287,6 +297,7 @@ export const presence = {
     mapId = id;
     mapPreview=preview;
     remotes.clear();
+    hunts=[];
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
   },
@@ -433,6 +444,8 @@ export const presence = {
   wolf:() => wolfState,
   worldBoss:() => worldBossState,
   iceBats:() => iceBats,
+  hunts:()=>hunts,
+  onHuntDefeat(listener) { huntDefeatListeners.add(listener); return ()=>huntDefeatListeners.delete(listener); },
   worldBossInfo:() => worldBossInfo,
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),
@@ -478,6 +491,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       syncFiveElements(hero,latest,now);
       hero.player.appearance = state.appearance;
       hero.player.skin = state.skin;
+      hero.player.huntLooks=state.huntLooks;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.achievement = state.achievement;

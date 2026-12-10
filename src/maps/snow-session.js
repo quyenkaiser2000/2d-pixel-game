@@ -91,10 +91,11 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
   const hasHunts=chapterOneView(player).active;
-  const camps=createSnowCamps({canWalk:world.canWalk,chapterCamps:hasHunts ? world.chapterCamps : undefined},hero,{
+  const camps=createSnowCamps({canWalk:world.canWalk,chapterCamps:hasHunts && !serverWolf ? world.chapterCamps : undefined},hero,{
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp
   });
+  const offHuntDefeat=presence.onHuntDefeat(({kind,key})=>story.defeatCampCreature(kind,key.split(':').at(-1)));
   function damageCamp(mob,multiplier,direct=false,opening=direct) {
     const damage=calculateHitDamage(multiplier,hero.player.stats.attack,mob.defense,{
       attackerRoots:direct ? combat.activeSpiritRoots() : undefined,
@@ -120,7 +121,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     }
     const target=chooseAutoTarget(hero,candidates.concat(pvp.autoCandidates()),preferred,excluded);
     if (!target) return;
-    if (target.playerTarget) {
+    if (target.playerTarget || target.huntTarget) {
       lockedCamp=undefined;
       enemy.encounter.targeted=false;
       pvp.lockAutoTarget(target);
@@ -304,7 +305,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       cancelRun();
       return true;
     },
-    dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); },
+    dispose(){ offHuntDefeat(); cancelRun(); combat.stopMeditation(); pvp.dispose(); },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;

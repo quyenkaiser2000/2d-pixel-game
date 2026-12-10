@@ -26,7 +26,8 @@ export function createExploration(terrainAt = floorAt) {
     return !hasSeenEdge || !terrainAt(targetX,targetY);
   }
 
-  function reveal(x,y) {
+  let boosted=false;
+  function reveal(x,y,lit=false) {
     if (fullyRevealed) return;
     if (isBossRoom(x,y)) {
       fullyRevealed=true;
@@ -34,19 +35,21 @@ export function createExploration(terrainAt = floorAt) {
       return;
     }
     const col=Math.floor(x/step), row=Math.floor(y/step);
-    if (col===lastCol && row===lastRow) return;
+    if (col===lastCol && row===lastRow && lit===boosted) return;
+    boosted=lit;
     if (!terrainAt(x,y)) return;
     lastCol=col;
     lastRow=row;
 
     let changed=false;
-    const reach=Math.ceil(radius/step);
+    const sight=radius*(lit?1.42:1);
+    const reach=Math.ceil(sight/step);
     for (let r=Math.max(0,row-reach); r<=Math.min(rows-1,row+reach); r++) {
       for (let c=Math.max(0,col-reach); c<=Math.min(columns-1,col+reach); c++) {
         const i=r*columns+c;
         if (cells[i]) continue;
         const px=(c+.5)*step, py=(r+.5)*step;
-        if (Math.hypot(px-x,py-y)>radius || !visibleFrom(x,y,px,py)) continue;
+        if (Math.hypot(px-x,py-y)>sight || !visibleFrom(x,y,px,py)) continue;
         cells[i]=1;
         changed=true;
       }

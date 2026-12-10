@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="./src/ui/game.css">
   <link rel="stylesheet" href="./src/ui/map-transition.css">
   <link rel="stylesheet" href="./src/ui/reward-toasts.css">
+  <link rel="stylesheet" href="./src/ui/loot-panel.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/chapter-journal.css">
   <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
@@ -332,6 +333,15 @@
       <div id="map-list"></div>
     </nav>
   </dialog>
+  <dialog id="hunt-loot-dialog" class="hud-dialog" aria-labelledby="hunt-loot-heading">
+    <header class="hud-dialog-heading">
+      <h2 id="hunt-loot-heading">Săn quái</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng phần thưởng săn quái" autofocus>×</button>
+    </header>
+    <button type="button" id="loot-gather-nearby">Thu thập gần đây</button>
+    <p id="loot-gather-status" role="status"></p>
+    <div data-loot-hunts></div>
+  </dialog>
   <dialog id="world-boss-dialog" class="hud-dialog" aria-labelledby="world-boss-heading" data-phase="closed">
     <header class="hud-dialog-heading">
       <h2 id="world-boss-heading">Boss thế giới</h2>
@@ -346,10 +356,12 @@
         <div class="world-boss-hp" role="img" aria-label="Máu boss"><i data-wb-hp></i></div>
         <p class="world-boss-hp-text" data-wb-hp-text></p>
         <p class="world-boss-fighters" data-wb-fighters></p>
+        <button type="button" id="hunt-loot-button">Thưởng săn quái</button>
         <ul class="world-boss-schedule" data-wb-schedule aria-label="Khung giờ mở (giờ Việt Nam)"></ul>
         <p class="world-boss-note" data-wb-note>Boss mở cửa liên tục. Bị hạ thì hồi sinh sau ít phút với đầy máu.</p>
       </div>
     </div>
+    <div data-loot-kun></div>
     <div class="world-boss-footer">
       <span class="world-boss-message" data-wb-message role="status"></span>
       <button type="button" class="world-boss-action" data-wb-action></button>
@@ -387,7 +399,8 @@
           </div>
           <ul data-party-members></ul>
         </section>
-        <h4 class="dungeon-reward-heading">Phần thưởng dự kiến</h4>
+        <h4 class="dungeon-reward-heading">Phần thưởng</h4>
+        <div data-loot-dungeon></div>
         <div class="dungeon-footer">
           <ul class="dungeon-rewards" data-dungeon-rewards></ul>
           <button type="button" class="dungeon-enter" data-dungeon-enter>Vào bí cảnh</button>
@@ -463,6 +476,7 @@
       <div class="forge-workspace alchemy-workspace">
         <div class="forge-library">
           <section class="forge-recipes" aria-labelledby="alchemy-recipes-heading">
+            <div data-supplies-alchemy></div>
             <h3 id="alchemy-recipes-heading">Công thức luyện đan</h3>
             <div class="forge-list alchemy-recipes" role="group" aria-label="Công thức luyện đan" data-alchemy-recipes></div>
           </section>

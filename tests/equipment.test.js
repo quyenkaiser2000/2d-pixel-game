@@ -27,7 +27,7 @@ function grantTestItem(player, id) {
   player.equipment.inventory.push(id);
 }
 
-test('Hoàng cấp có 24 phôi và 96 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
+test('Hoàng cấp có 54 công thức và 264 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
   const {equipment} = createPlayer();
   assert.deepEqual(equipmentLadder.map(rank => rank.id), ['hoang', 'huyen', 'dia', 'thien']);
   for (const rank of equipmentLadder) {
@@ -36,8 +36,8 @@ test('Hoàng cấp có 24 phôi và 96 biến thể, giữ nguyên ID và diện
   assert.equal(equipmentSlots.length, 6);
   assert.deepEqual(equipment.inventory, []);
   for (const {id} of equipmentMaterials) assert.equal(equipment.materials[id], 0);
-  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 24);
-  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 96);
+  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 54);
+  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 264);
 
   for (const {id:slot} of equipmentSlots) {
     hoangSets.forEach((setId, index) => {

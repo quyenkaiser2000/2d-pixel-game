@@ -261,6 +261,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin}),
     loadAchievements:() => boundRequest('achievements'),
     equipAchievement:id => boundRequest('achievements', 'PUT', {id}),
+    loadLoot:()=>boundRequest('loot'),
     loadDungeons:()=>boundRequest('dungeons'),
     updateParty:action=>boundRequest('party','POST',{action}),
     enterDungeon:id=>boundRequest('dungeons/enter','POST',{id})

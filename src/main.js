@@ -55,6 +55,11 @@ import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
+import {bindLootPanel} from './ui/loot-panel.js';
+import {bindSmithSupplies} from './ui/smith-supplies-panel.js';
+import {bindSuppliesPanel} from './ui/supplies-panel.js';
+import {nearHarvest,nearTideExchange} from './maps/harvest-sites.js';
+import {huntSpecies} from './maps/regional-hunts.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
@@ -1159,7 +1164,7 @@ const input = createInput(hud, {
     game?.toggleMeditation();
   },
   target: () => { autoCombat.stop(); if (!pendingMap) game?.target?.(); },
-  interact: () => { if (!pendingMap) game?.interact?.(); },
+  interact: () => { if (!pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     autoCombat.stop();
     if (clearSkillAim()) return;
@@ -1552,7 +1557,7 @@ retryEncounter.addEventListener('click', () => {
   retryEncounter.blur();
 });
 hud.interactButton.addEventListener('click', () => {
-  if (!pendingMap) game?.interact?.();
+  if (!pendingMap && !tryLootInteract()) game?.interact?.();
   hud.interactButton.blur();
 });
 
@@ -2070,6 +2075,77 @@ async function leaveIceDungeon() {
   }
 }
 hud.leaveIceDungeon=leaveIceDungeon;
+async function submitLoot(command) {
+  const result=await accounts.forge('loot',command,response=>{
+    applyForgeSave(response);
+    if (response.cultivation && ['brew','use','claim'].includes(command.action)) {
+      Object.assign(player.cultivation,response.cultivation);
+    }
+  });
+  if (!result?.effect || !liveHero) return result;
+  const {effect}=result;
+  if (effect==='qi') liveHero.qi+=player.stats.maxQi*.3;
+  else if (effect==='stamina') liveHero.stamina+=player.stats.maxStamina*.35;
+  else if (effect==='light') liveHero.lootLightUntil=performance.now()+60_000;
+  else if (effect==='speed') liveHero.lootSpeedUntil=performance.now()+45_000;
+  else if (effect==='home' || effect==='entrance') {
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    if (effect==='entrance' && dungeons.has(activeMap)) await leaveIceDungeon();
+    else {
+      const destination=effect==='home'?defaultMap:dungeonReturnMap??defaultMap;
+      if (await showMap(destination)) rememberMapInUrl(destination);
+    }
+  }
+  clampPlayerResources(liveHero);
+  refreshHeroHud();
+  return result;
+}
+let harvesting=false;
+function tryLootInteract() {
+  if (onlineAccount && nearTideExchange(activeMap,liveHero) && !isDialogOpen()) {
+    worldBossPanel.open();
+    const panel=document.querySelector('[data-loot-kun] details');
+    panel.open=true;
+    return true;
+  }
+  const site=nearHarvest(activeMap,liveHero);
+  if (!site || !onlineAccount) return false;
+  if (!harvesting) {
+    harvesting=true;
+    void submitLoot({action:'harvest',id:site.id}).then(result=>{
+      if (result) hud.showStatus('Đã thu thập '+site.name+'.');
+    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
+  }
+  return true;
+}
+const lootActions={
+  online:()=>Boolean(onlineAccount),load:accounts.loadLoot,
+  balance:id=>player?.equipment.materials[id]??0,submit:submitLoot
+};
+bindLootPanel(document.querySelector('[data-loot-dungeon]'),{...lootActions,sources:['ice-bat','ice-boss']});
+bindLootPanel(document.querySelector('[data-loot-kun]'),{...lootActions,sources:['kun-boss']});
+const huntLootDialog=document.querySelector('#hunt-loot-dialog');
+bindLootPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{...lootActions,sources:[...huntSpecies.keys(),'tuyet-lang','pvp-victory']});
+bindSuppliesPanel(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
+bindSmithSupplies(huntLootDialog.querySelector('[data-loot-hunts]'),{getPlayer:()=>player,submit:submitLoot});
+bindSuppliesPanel(document.querySelector('[data-supplies-alchemy]'),{getPlayer:()=>player,submit:submitLoot});
+document.querySelector('#hunt-loot-button').addEventListener('click',()=>{
+  document.querySelector('#world-boss-dialog').close();
+  openDialog(huntLootDialog);
+});
+huntLootDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>huntLootDialog.close());
+document.querySelector('#loot-gather-nearby').addEventListener('click',async event=>{
+  const status=document.querySelector('#loot-gather-status');
+  const nearby=nearHarvest(activeMap,liveHero);
+  if (!onlineAccount || !nearby) { status.textContent='Hãy đăng nhập và đứng cạnh một điểm thu thập.'; return; }
+  const button=event.currentTarget;
+  button.disabled=true;
+  try {
+    const result=await submitLoot({action:'harvest',id:nearby.id});
+    status.textContent=result?'Đã thu thập '+nearby.name+'.':'Đang lưu tiến độ. Hãy thử lại.';
+  } catch (error) { status.textContent=error.message; }
+  finally { button.disabled=false; }
+});
 const dungeonPanel=bindDungeons(dungeonDialog,{
   openDialog,inviteDialog:partyInviteDialog,activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,

@@ -1,3 +1,4 @@
+import {applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
@@ -212,6 +213,24 @@ export function openPostgresAccountStore(db) {
         if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};
         await q('update game.character_appearances set skin = $1 where account_id = $2', [skin, account.id]);
         return {status:200, character:{...character, skin}};
+      });
+    },
+    rewardHuntDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardHuntDefeat(...args))),
+    rewardBatDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardBatDefeat(...args))),
+    settleIceDungeon: (...args) => db.transaction(q=>runPostgres(q,settleIceDungeon(...args))),
+    persistBossLoot: (...args) => db.transaction(q=>runPostgres(q,persistBossLoot(...args))),
+    loot(hash,tab,command) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (!command) return {status:200,...await runPostgres(q,lootView(account.id))};
+        const saved=await readAccount(q,account);
+        const result=await runPostgres(q,applyLoot(account.id,saved,command,Date.now()));
+        if (result.status!==200) return result;
+        const revision=saved.revision+1;
+        await writeProgress(q,account.id,revision,result.progress);
+        return {...result,revision};
       });
     },
     equippedAchievement: id => equippedAchievement(db.query, id),

@@ -1,3 +1,5 @@
+import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
+import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
@@ -53,6 +55,15 @@ export function guardProgress(saved, incoming) {
       notes.push(`nguyen-lieu:${material}:${amount}>${limit}`);
       equipment.materials[material] = limit;
     }
+  }
+
+  for (const {id} of huntCosmetics) {
+    const key=huntLookKey(id);
+    if (before.materials[key]) equipment.materials[key]=1;
+  }
+  for (const {id} of studyPlans) {
+    const key=learnedPlanKey(id);
+    if (before.materials[key]) equipment.materials[key]=1;
   }
 
   // Nhiệm vụ chương 1: máy chủ chạy lại từng bước mới bằng chính hàm kiểm tra của game; bước không hợp lệ bị bỏ.

@@ -74,6 +74,10 @@ const presence = attachPresence(server, accounts.identify, {
   finishDungeonRun:accounts.finishDungeonRun,
   saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
+  rewardHuntDefeat:accounts.rewardHuntDefeat,
+  rewardBatDefeat:accounts.rewardBatDefeat,
+  settleIceDungeon:accounts.settleIceDungeon,
+  persistBossLoot:accounts.persistBossLoot,
   play:accounts.play
 }, {localDungeonPreview});
 server.on('close', () => { void presence.close().finally(accounts.close); });
@@ -87,6 +91,8 @@ for (const signal of ['SIGINT','SIGTERM']) {
 accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
+accounts.canUseLoot = presence.canUseLoot;
+accounts.useLoot = presence.useLoot;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;

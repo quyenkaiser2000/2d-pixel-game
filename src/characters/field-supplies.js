@@ -1,0 +1,17 @@
+const supply=(id,name,description,costs,effect)=>Object.freeze({id,name,description,costs,effect});
+export const fieldSupplies=[
+  supply('hoi-xuan-tan','Hồi Xuân Tán','Hồi 25% máu tối đa trong PvE.',{herb:2,'thanh-lien-tu':1},'hp'),
+  supply('hoi-khi-tan','Hồi Khí Tán','Hồi 30% chân khí tối đa trong PvE.',{herb:1,'thuy-tuc-nang':2},'qi'),
+  supply('duong-tuc-tan','Dưỡng Tức Tán','Hồi 35% thể lực tối đa trong PvE.',{herb:1,'da-suong-bi':1},'stamina'),
+  supply('chi-huyet-tan','Chỉ Huyết Tán','Cắt chảy máu của dơi trong Động Băng Mạch.',{herb:2,'vu-lan':1},'bleed'),
+  supply('on-mach-dan','Ôn Mạch Đan','Giảm 20% sát thương quái ở Rừng Tuyết và Băng Mạch trong 60 giây.',{herb:1,frost:1},'cold'),
+  supply('thanh-nhiet-dan','Thanh Nhiệt Đan','Giảm 20% sát thương quái ở Dung Nham trong 60 giây.',{herb:1,'hoa-tinh':1},'heat'),
+  supply('ti-doc-dan','Tị Độc Đan','Giảm 20% sát thương của Sa Giáp Hạt và Nguyệt Ảnh Chu trong 60 giây.',{herb:2,'xich-sa-thach':1},'poison'),
+  supply('don-hanh-phu','Độn Hành Phù','Về cửa đầu của bí cảnh khi đã rời giao tranh.',{'truc-bi':1,'vo-hai-loa':1,'hai-diem':1},'entrance'),
+  supply('hoi-tong-phu','Hồi Tông Phù','Trở về Tông Môn khi đã rời giao tranh.',{'truc-bi':2,'trieu-ngoc':1},'home'),
+  supply('linh-hoa-dang','Linh Hỏa Đăng','Soi sáng lối trong Động Băng Mạch trong 60 giây.',{'truc-bi':1,'hoa-tinh':1},'light'),
+  supply('khinh-hanh-phu','Khinh Hành Phù','Tăng tốc chạy ngoài giao tranh trong 45 giây.',{'truc-bi':1,'day-hai-dang':2},'speed'),
+  supply('tu-linh-huong','Tụ Linh Hương','Tích thêm linh khí bằng một nhịp tĩnh tu ngắn ở Linh Trì.',{herb:2,'linh-lo':2},'cultivation'),
+  supply('dan-yeu-huong','Dẫn Yêu Hương','Gọi lại một quái thường đã bị hạ ở bãi săn gần bạn.',{herb:2,'hai-diem':1},'lure')
+];
+export const fieldSupplyById=new Map(fieldSupplies.map(item=>[item.id,item]));

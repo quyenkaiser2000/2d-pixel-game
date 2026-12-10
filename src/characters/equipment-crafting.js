@@ -1,6 +1,7 @@
+import {studyPlans,learnedPlanKey} from './collections.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
 import {
-  bagCapacity, bagFreeSlots, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId, enhancementProtectionDropChance,
+  bagCapacity, bagFreeSlots, canUseEquipment, bagSlotPrice, bagSlotsPerPurchase, baseItemId, collectEquipmentStats, enhancementMetalId, enhancementProtectionDropChance,
   enhancementProtectionId, equipmentMaterialDrops, getEnhancementLevel, getEquipmentItem, getForgeRecipe,
   newItemInstanceId, refinementDropChance, refinementMaterialId
 } from './equipment.js';
@@ -36,6 +37,7 @@ export function rollEquipmentDrops(monsterId, roll = Math.random) {
   const loot = {...materials};
   if (roll() < refinementDropChance) loot[refinementMaterialId] = 1;
   if (roll() < enhancementProtectionDropChance) loot[enhancementProtectionId] = 1;
+  if (roll() < .005) loot['kiem-bach-nha'] = 1;
   return loot;
 }
 
@@ -53,11 +55,13 @@ function findRefineSource(equipment, blueprint) {
 
 export function previewForge(player, blueprint, {mode = 'forge', useBooster = false} = {}) {
   const rule = blueprint && forgeRules.get(`${blueprint.rankId}-${blueprint.nativeGradeId}`);
-  if (!rule || (mode !== 'forge' && mode !== 'refine')) return null;
+  if (!rule || blueprint.dropOnly || (mode !== 'forge' && mode !== 'refine')) return null;
 
   const refining = mode === 'refine';
   const {booster} = rule;
-  const baseChance = refining ? 40 : rule.baseChance;
+  const plan=studyPlans.find(({recipe})=>recipe===blueprint.id);
+  const blueprintBonus=plan && player.equipment.materials[learnedPlanKey(plan.id)] ? 5 : 0;
+  const baseChance = Math.min(100,(refining ? 40 : rule.baseChance)+blueprintBonus);
   const {inventory, materials} = player.equipment;
   const sourceItem = refining ? findRefineSource(player.equipment, blueprint) : null;
   const hasSource = !refining || Boolean(sourceItem);
@@ -78,7 +82,8 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
     if (id === protectedId) protectedCosts[id] = amount;
     else failureCosts[id] = Math.ceil(amount / 2);
   }
-  const canCraft = !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
+  const tierReady=canUseEquipment(player.tier,blueprint);
+  const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
   const chance = baseChance + boosterBonus;
   // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất) và ô trống trong túi.
   const maxBatch = !canCraft ? 0 : Math.min(maxBatchSize, refining ? 1 : bagFreeSlots(player.equipment),
@@ -195,7 +200,7 @@ export function previewDecompose(player, itemId) {
   const item = getEquipmentItem(itemId);
   if (!item || !player.equipment.inventory.includes(itemId)) return null;
   const blueprint = getForgeRecipe(item.blueprintId);
-  if (!blueprint) return null;
+  if (!blueprint || blueprint.dropOnly) return null;
   const refunds = {...blueprint.recipe};
   if (item.gradeId === 'cuc') for (const [id, amount] of Object.entries(refinementCosts)) refunds[id] = (refunds[id] ?? 0) + amount;
   const level = getEnhancementLevel(player.equipment, itemId);

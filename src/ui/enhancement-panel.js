@@ -56,7 +56,7 @@ function createMaterialCell(id, quantity) {
   return cell;
 }
 
-function createItemButton(item, equipment, selected) {
+export function createItemButton(item, equipment, selected) {
   const button = document.createElement('button');
   const frame = document.createElement('span');
   const image = document.createElement('img');

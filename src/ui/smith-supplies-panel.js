@@ -4,14 +4,14 @@ import {equipmentMaterials,getEquipmentItem,getEnhancementLevel} from '../charac
 const names=new Map(equipmentMaterials.map(({id,label})=>[id,label]));
 const el=(name,text='')=>Object.assign(document.createElement(name),{textContent:text});
 
-export function bindSmithSupplies(host,{getPlayer,submit}) {
-  const details=el('details');
+export function bindSmithSupplies(host,{getPlayer,submit,online}) {
+  const details=el('section');
   details.className='loot-panel';
   const status=el('p');
   status.setAttribute('role','status');
   const list=el('ul');
   const options=el('div');
-  details.append(el('summary','Vật tư, tháo đồ và chuyển rèn'),status,list,options);
+  details.append(el('h3','Vật tư rèn'),list,el('h3','Chuyển cấp rèn'),options,status);
   host.append(details);
   let busy=false,sourceId='',targetId='';
   async function run(command) {
@@ -36,7 +36,7 @@ export function bindSmithSupplies(host,{getPlayer,submit}) {
 
   function render() {
     const player=getPlayer();
-    if (!details.open || !player) return;
+    if (!player) return;
     const {materials,inventory,equipped}=player.equipment;
     const toSelect=(placeholder,items,value,change)=>{
       const select=document.createElement('select');
@@ -64,11 +64,10 @@ export function bindSmithSupplies(host,{getPlayer,submit}) {
     const targets=source?inventory.filter(id=>id!==sourceId && getEquipmentItem(id)?.slot===source.slot):[];
     if (!targets.includes(targetId)) targetId='';
     options.replaceChildren(
-      toSelect('Món tháo / chuyển rèn',loose,sourceId,value=>{sourceId=value;}),
-      button('Phân rã',{action:'salvage',id:sourceId},!sourceId),
+      toSelect('Món chuyển cấp rèn',loose,sourceId,value=>{sourceId=value;}),
       toSelect('Món nhận cấp rèn',targets,targetId,value=>{targetId=value;}),
       button('Chuyển rèn',{action:'transfer',id:sourceId,targetId},!targetId || !materials['an-chuyen-ren'])
     );
   }
-  details.addEventListener('toggle',render);
+  return render;
 }

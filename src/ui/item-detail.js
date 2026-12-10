@@ -130,23 +130,30 @@ function section(title,lines,empty) {
   return block;
 }
 
-export function openItemDetail(id,player) {
-  const info=describeItem(id,player);
+export function closeItemDetail() {
+  if (dialog?.open) dialog.close();
+}
+
+export function openItemDetail(id,player,options={}) {
+  const info=options.info ?? describeItem(id,player);
   const box=ensureDialog();
   const header=document.createElement('header');
-  const icon=materialIcon(id);
-  icon.width=icon.height=48;
+  const icon=options.image ?? materialIcon(id);
+  icon.width=icon.height=96;
   const copy=document.createElement('div');
   const name=Object.assign(document.createElement('h3'),{id:'item-detail-name',textContent:info.name});
-  const kind=Object.assign(document.createElement('p'),{textContent:`${info.kind} · Đang có ${info.stock}`});
+  const kind=Object.assign(document.createElement('p'),{textContent:info.subtitle ?? `${info.kind} · Đang có ${info.stock}`});
   copy.append(name,kind);
   const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Đóng'});
   close.addEventListener('click',()=>box.close());
   header.append(icon,copy,close);
-  box.replaceChildren(header,
+  const body = document.createElement('div');
+  if (options.content) options.content(body);
+  else body.append(
     section('Nguồn kiếm',info.sources,'Chưa có nguồn kiếm trong bản này.'),
     section('Công dụng',info.uses,'Chưa có công dụng.'),
     ...(info.exchanges.length ? [section('Nơi đổi',info.exchanges,'')] : []));
+  box.replaceChildren(header,body);
   if (!box.open) box.showModal();
   close.focus();
 }

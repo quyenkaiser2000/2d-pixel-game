@@ -1,15 +1,13 @@
 import {
-  bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentMaterials, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
+  bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
 import { swordVisuals } from '../characters/sword-visuals.js';
 import { characterSkinArtwork } from '../characters/heroine-previews.js';
 import { showEnhancementLevel } from './enhancement-level.js';
 import { calculateCombatPower, calculateSwordComboDamage } from '../skills/combat-stats.js';
 import { formatNumber } from './hud.js';
-import { previewDecompose } from '../characters/equipment-crafting.js';
 import { getSpiritStones } from '../characters/currency.js';
 
-const materialLabels = new Map(equipmentMaterials.map(({id, label}) => [id, label]));
 
 const characterPreview = new URL('../../assets/ui/equipment/thanh-van-dung.png', import.meta.url).href;
 const armedCharacterPreview = new URL('../../assets/ui/equipment/thanh-van-nam-kiem.png', import.meta.url).href;
@@ -105,7 +103,7 @@ function setGradeBadge(bonus, preview = false) {
   return badge;
 }
 
-export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBagSlots}) {
+export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
   panel.classList.add('equipment-panel');
   panel.innerHTML = `
     <div class="equipment-summary">
@@ -160,9 +158,7 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
           <div class="equipment-actions">
             <button type="button" data-equipment-action="equip">Mặc</button>
             <button type="button" data-equipment-action="unequip" hidden>Tháo</button>
-            <button type="button" data-equipment-action="decompose">Phân rã</button>
           </div>
-          <p class="equipment-muted" data-equipment-decompose-info></p>
           <div data-equipment-preview hidden>
             <h4 data-equipment-preview-heading></h4>
             <table class="equipment-stats">
@@ -198,8 +194,6 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
   const bagCount = panel.querySelector('[data-equipment-bag-count]');
   const bagBuy = panel.querySelector('[data-equipment-bag-buy]');
   const bagFeedback = panel.querySelector('[data-equipment-bag-feedback]');
-  const decompose = panel.querySelector('[data-equipment-action="decompose"]');
-  const decomposeInfo = panel.querySelector('[data-equipment-decompose-info]');
   const statRows = Array.from(panel.querySelectorAll('[data-equipment-stat]'));
   const slotChoices = equipmentSlots.map(slot => {
     const choice = createChoice();
@@ -336,13 +330,6 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
     panel.querySelector('[data-equipment-bonuses]').textContent = formatEquipmentBonuses(getEnhancedItemStats(player.equipment, selectedItem));
     preview.hidden = !candidate;
     feedback.hidden = true;
-    const refund = previewDecompose(player, selectedItem.id);
-    decompose.dataset.confirm = 'false';
-    decompose.textContent = 'Phân rã';
-    decompose.disabled = worn;
-    decomposeInfo.textContent = worn ? 'Tháo món này ra trước khi phân rã.' : refund
-      ? `Phân rã trả lại: ${Object.entries(refund.refunds).map(([id, amount]) => `${formatNumber(amount)} ${materialLabels.get(id) ?? id}`).join(', ')}.`
-      : '';
     equip.hidden = worn;
     equip.disabled = !candidate;
     unequip.hidden = !worn;
@@ -438,26 +425,6 @@ export function bindEquipmentPanel(panel, {changeEquipment, decomposeItem, buyBa
       ? `Đã mua thêm ${bagSlotsPerPurchase} ô túi (${formatNumber(result.price)} Linh Thạch). Túi giờ có ${formatNumber(result.capacity)} ô.`
       : 'Chưa thể mua thêm ô túi. Kiểm tra Linh Thạch hoặc giới hạn ' + formatNumber(bagMaxSize) + ' ô.';
     render(activeHero);
-  });
-  decompose.addEventListener('click', async () => {
-    if (!selectedItemId) return;
-    if (decompose.dataset.confirm !== 'true') {
-      decompose.dataset.confirm = 'true';
-      decompose.textContent = 'Xác nhận phân rã';
-      return;
-    }
-    const itemId = selectedItemId;
-    decompose.disabled=true;
-    let result,error;
-    try { result=await decomposeItem?.(itemId); }
-    catch (failure) { error=failure.message; }
-    finally { decompose.disabled=false; }
-    selectedItemId = undefined;
-    render(activeHero);
-    bagFeedback.hidden = false;
-    bagFeedback.textContent = result
-      ? `Đã phân rã ${result.item.name}: nhận ${Object.entries(result.refunds).map(([id, amount]) => `${formatNumber(amount)} ${materialLabels.get(id) ?? id}`).join(', ')}.`
-      : error??'Chưa thể phân rã món này.';
   });
   equip.addEventListener('click', () => apply(selectedItemId));
   unequip.addEventListener('click', () => apply(null));

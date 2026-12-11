@@ -1,4 +1,3 @@
-import {drawHuntSword} from '../characters/hunt-cosmetics.js';
 import {swordsmanFiles} from '../characters/atlas.js';
 import {createConRenderer} from '../characters/con-swim.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
@@ -6,6 +5,7 @@ import {mountFiles} from '../characters/mounts.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {loadAtlases} from '../engine/assets.js';
+import {techniques} from '../skills/sword-combo.js';
 import {drawFrostPrint,preloadHuntIllustration} from '../effects/hunt-appearance.js';
 import {drawForgeStrike} from './forge-striking.js';
 
@@ -15,7 +15,7 @@ let mountAtlases, characterAtlases;
 export const huntLookNotes={
   title:'Danh hiệu hiện phía trên tên nhân vật.',
   frame:'Khung bao quanh bảng tên nhân vật.',
-  sword:'Hiệu ứng kiếm xuất hiện khi chém thường.',
+  sword:'Vệt hiệu ứng đi theo ba thức chém thường của Kiếm Khí.',
   trail:'Dấu chân băng để lại trên đường đi. Ẩn khi bật giảm chuyển động.',
   mountWake:'Vệt sóng mở rộng phía sau khi cưỡi Côn di chuyển.',
   mountFin:'Vây ngọc chuyển động theo nhịp bơi khi cưỡi Côn.',
@@ -42,7 +42,9 @@ function bindHuntAppearancePreview(canvas,look,player) {
   const {slot}=look;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const onMount=slot==='mountWake' || slot==='mountFin';
+  const sword=slot==='sword';
   const actor={player:{...player,huntLooks:[look.id]},hp:1,x:0,y:0,direction:2,stride:0};
+  const fight={index:-1,direction:1,age:0};
   let mount, character, animation, stopped=false, visible=false;
   const start=performance.now();
   function draw(now) {
@@ -69,25 +71,26 @@ function bindHuntAppearancePreview(canvas,look,player) {
     if (!character) return;
     const walking=slot==='trail' && !still;
     ctx.save();
-    ctx.translate(240,190);
-    ctx.scale(2,2);
+    ctx.translate(sword?133:240,sword?157:190);
+    ctx.scale(sword?1.9:2,sword?1.9:2);
     if (walking) for (let step=0;step<8;step++) {
       const age=(time*.92+step*.125)%1;
       drawFrostPrint(ctx,-age*61,0,1,step%2?1:-1,age);
     }
-    actor.direction=walking?1:2;
+    actor.direction=walking || sword?1:2;
     actor.stride=walking?1+time*32:0;
+    if (sword) {
+      const section=1.25;
+      const index=still?0:Math.floor(time/section)%techniques.length;
+      fight.age=still?techniques[index].strike+.045:time%section;
+      fight.index=fight.age<techniques[index].end?index:-1;
+    }
     character.drawHero(walking?Math.sin(time*13)**2*1.4:0);
     if (slot==='title' || slot==='frame') drawNameplate(ctx,{
       name:player.name||'Kiếm tu', skin:player.skin, realm:player.tier.label,
       achievement:slot==='title'?look:undefined,
       frame:slot==='frame'?look:undefined
     },0,-4,{now:time,reducedEffects:still});
-    if (slot==='sword') {
-      ctx.translate(4,-25);
-      ctx.rotate(still?-.2:Math.sin(time*4)*.65-.2);
-      drawHuntSword(ctx,look);
-    }
     ctx.restore();
   }
 
@@ -120,7 +123,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
     characterAtlases??=loadAtlases(swordsmanFiles).catch(()=>{ characterAtlases=undefined; });
     void characterAtlases.then(atlases=>{
       if (!stopped && atlases) {
-        character=createSwordsmanRenderer(ctx,atlases,actor,{fight:{index:-1},dash:{}},{reducedEffects:reduced},
+        character=createSwordsmanRenderer(ctx,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},
           {drawSpirit:false});
         schedule();
       }

@@ -20,10 +20,11 @@ const scheme = {
 };
 
 const illustrations=new Map();
+const wornCloakUrl=new URL('../../assets/characters/hunt-looks/ao-choang-da-soi.png',import.meta.url).href;
 function getIllustration(id) {
   if (!illustrations.has(id)) {
     const image=new Image();
-    image.src=new URL(`../../assets/ui/loot/${id}.png`,import.meta.url).href;
+    image.src=id==='ao-choang-da-soi'?wornCloakUrl:new URL(`../../assets/ui/loot/${id}.png`,import.meta.url).href;
     illustrations.set(id,image);
   }
   return illustrations.get(id);
@@ -79,7 +80,10 @@ export function drawHuntFrame(ctx,look,width,y,time) {
     ctx.restore();
   }
   const art=illustration(look.id);
-  if (art) ctx.drawImage(art,-x-13,-13,2*x+26,26);
+  if (art) {
+    ctx.drawImage(art,0,0,49,160,-x-6,-11,11,22);
+    ctx.drawImage(art,111,0,49,160,x-5,-11,11,22);
+  }
   shine(ctx,theme,width,time);
   ctx.restore();
 }
@@ -91,7 +95,7 @@ export function drawHuntTitle(ctx,look,y,time) {
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   ctx.font='700 7px Lora, serif';
-  const width=Math.max(67,Math.min(112,Math.ceil(ctx.measureText(look.name).width)+26));
+  const width=Math.max(54,Math.min(100,Math.ceil(ctx.measureText(look.name).width)+19));
   const x=Math.round(width/2);
   polygon(ctx,theme.edge,[[-x-3,0],[-x-1,-4],[-x+7,-8],[x-7,-8],[x+1,-4],[x+3,0],[x+1,4],[x-7,8],[-x+7,8],[-x-1,4]]);
   polygon(ctx,theme.dark,[[-x-1,0],[-x+8,-7],[x-8,-7],[x+1,0],[x-8,7],[-x+8,7]]);
@@ -106,71 +110,37 @@ export function drawHuntTitle(ctx,look,y,time) {
   }
   const art=illustration(look.id);
   if (art) {
-    ctx.drawImage(art,-x-9,-10,19,19);
-    ctx.drawImage(art,x-10,-10,19,19);
+    ctx.drawImage(art,-x-7,-7,14,14);
+    ctx.drawImage(art,x-7,-7,14,14);
   }
   ctx.fillStyle=theme.light;
-  ctx.fillText(look.name,0,.4,width-22);
+  ctx.fillText(look.name,0,.4,width-15);
   shine(ctx,theme,width,time);
   ctx.restore();
 }
 
+const cloakViews = {
+  2:0, 1:1, '-1':1, 3:2, '-4':2, 4:3, '-3':3, '-2':4
+};
+
 export function drawWolfCloak(ctx,direction,time,stride,reduced,{front=false,fall=0}={}) {
-  const axis=directions[direction]??directions[2];
-  const back=axis.y<-.4;
-  const side=axis.x;
-  const sway=reduced?0:Math.sin(time*(stride?11:3.2))*(stride?3.5:1.1);
-  const hem=Math.min(0,fall);
   const art=illustration('ao-choang-da-soi');
-  if (front) {
-    if (back) {
-      if (art) {
-        ctx.save();
-        ctx.transform(1,0,-sway/32,1,0,hem*.4);
-        ctx.drawImage(art,-16,-34,32,34);
-        ctx.restore();
-        return;
-      }
-      polygon(ctx,'#334c65',[[-8,-29],[6,-30],[8,-25],[7+sway,-12+hem],[-7+sway,-12+hem],[-9,-24]]);
-      polygon(ctx,'#7399ad',[[-6,-28],[5,-29],[6,-24],[5+sway,-14+hem],[-6+sway,-14+hem],[-7,-23]]);
-      polygon(ctx,'#dbe8ea',[[-4,-25],[-1,-23],[3,-25],[4,-21],[2,-17],[-1,-16],[-4,-18],[-5,-21]]);
-      polygon(ctx,'#52728a',[[-3,-21],[-1,-20],[2,-21],[1,-18],[-1,-17],[-2,-18]]);
-      return;
-    }
-    if (art) {
-      for (const shoulder of [-1,1]) {
-        const far=shoulder*side<-.4;
-        ctx.save();
-        ctx.translate(shoulder*(far?5:4),-31);
-        ctx.scale(-shoulder*(far?.62:1),far?.78:1);
-        ctx.drawImage(art,25,22,60,39,-9,0,10,8);
-        ctx.restore();
-      }
-      return;
-    }
-    polygon(ctx,'#2d394e',[[-12,-29],[-7,-34],[-3,-29],[-6,-24],[-13,-23]]);
-    polygon(ctx,'#bbcddd',[[-12,-29],[-7,-33],[-4,-29],[-7,-26],[-12,-25]]);
-    polygon(ctx,'#2d394e',[[5,-32],[10,-31],[13,-26],[11,-23],[6,-25],[4,-28]]);
-    polygon(ctx,'#d6e4ed',[[6,-31],[10,-30],[12,-26],[9,-25],[6,-27]]);
-    polygon(ctx,'#eee1b7',[[1,-28],[4,-27],[3,-24],[0,-25]]);
-    return;
+  if (!art) return;
+  const axis=directions[direction]??directions[2];
+  const view=cloakViews[direction]??0;
+  if (!front && view>=3) return;
+
+  const sway=reduced?0:Math.sin(time*(stride?10:3))*(stride?.12:.045);
+  ctx.save();
+  ctx.translate(0,-27);
+  ctx.scale(axis.x<0?-1:1,1);
+  ctx.imageSmoothingEnabled=false;
+  if (!front || view>=3) {
+    // Movement bends the hem around the shoulder anchor.
+    ctx.transform(1,0,sway,1+Math.min(0,fall)/65,0,0);
   }
-  const end=-side*8+sway;
-  if (art) {
-    ctx.save();
-    ctx.transform(1,0,end/30,1,0,hem*.35);
-    ctx.drawImage(art,-20,-35,40,37);
-    ctx.restore();
-    return;
-  }
-  const span=back?13:11;
-  polygon(ctx,'#233043',[[-10,-31],[7,-33],[11,-26],[end+span+4,-4+hem],
-    [end+5,-1+hem],[end-3,-4+hem],[end-span-5,-1+hem],[-13,-15]]);
-  polygon(ctx,'#59768d',[[-8,-29],[7,-31],[9,-26],[end+span+2,-6+hem],
-    [end+5,-4+hem],[end-3,-7+hem],[end-span-3,-4+hem],[-12,-16]]);
-  polygon(ctx,'#a9c2d3',[[-8,-28],[-2,-28],[end-6,-8+hem],[end-span-2,-5+hem],[-11,-15]]);
-  polygon(ctx,'#3e546e',[[0,-28],[6,-30],[end+span,-7+hem],[end+4,-6+hem]]);
-  polygon(ctx,'#d4e2eb',[[-11,-30],[-7,-34],[6,-35],[11,-30],[7,-28],[3,-29],[-1,-26],[-7,-28]]);
+  ctx.drawImage(art,view*44,front?40:0,44,40,-22,-8,44,40);
+  ctx.restore();
 }
 
 export function drawFrostPrint(ctx,x,y,direction,foot,age) {
@@ -210,15 +180,17 @@ export function drawTideWake(ctx,axis,time,reduced) {
 }
 
 const jadeAnchors=[
-  [[-24,14,-1,.72],[-37,38,-1,1]],
-  [[-26,19,-1,1],[24,22,1,.74]],
-  [[-26,21,-1,1],[25,23,1,.72]],
-  [[-32,17,-1,1],[32,17,1,1]],
-  [[-27,17,-1,1],[27,17,1,1]]
+  [[-36,24,-1,.68],[-44,41,-1,.83]],
+  [[25,25,1,.69],[-31,26,-1,.84]],
+  [[28,28,1,.65],[-34,28,-1,.83]],
+  [[-36,22,-1,.86],[36,22,1,.86]],
+  [[-34,25,-1,.82],[34,25,1,.82]]
 ];
 
-export function drawJadeFins(ctx,row,time,reduced) {
-  for (const [x,y,side,scale] of jadeAnchors[row]) {
+export function drawJadeFins(ctx,row,time,reduced,{behind=false}={}) {
+  const anchors=jadeAnchors[row];
+  for (const [index,[x,y,side,scale]] of anchors.entries()) {
+    if (behind !== (index===0 && row<3)) continue;
     const flap=reduced?0:Math.sin(time*6+side*.7)*.085;
     ctx.save();
     ctx.translate(x,y);

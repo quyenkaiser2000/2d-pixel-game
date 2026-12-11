@@ -62,6 +62,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     const screenScale = Math.hypot(a,b);
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
+    if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
     const paired = conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];

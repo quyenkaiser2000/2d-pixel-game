@@ -1,15 +1,17 @@
 import {drawHuntSword} from '../characters/hunt-cosmetics.js';
-import {wardrobePreview} from '../characters/heroine-previews.js';
+import {swordsmanFiles} from '../characters/atlas.js';
 import {createConRenderer} from '../characters/con-swim.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {mountFiles} from '../characters/mounts.js';
 import {drawNameplate} from '../characters/nameplate.js';
+import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {loadAtlases} from '../engine/assets.js';
-import {drawFrostPrint,drawWolfCloak,preloadHuntIllustration} from '../effects/hunt-appearance.js';
+import {drawFrostPrint,preloadHuntIllustration} from '../effects/hunt-appearance.js';
 import {drawForgeStrike} from './forge-striking.js';
 
 const width=480, height=222;
-let mountAtlases;
+const cloakPreviewHeadings=[2,3,1,4,-2,-3,-1,-4];
+let mountAtlases, characterAtlases;
 export const huntLookNotes={
   title:'Danh hiệu hiện phía trên tên nhân vật.',
   frame:'Khung bao quanh bảng tên nhân vật.',
@@ -40,18 +42,18 @@ function bindHuntAppearancePreview(canvas,look,player) {
 
   const {slot}=look;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const portrait=new Image();
   const onMount=slot==='mountWake' || slot==='mountFin';
-  let mount, animation, stopped=false, visible=false;
+  const actor={player:{...player,huntLooks:[look.id]},hp:1,x:0,y:0,direction:2,stride:0};
+  let mount, character, animation, stopped=false, visible=false;
   const start=performance.now();
   function draw(now) {
-    const time=(now-start)/1000, still=reduced.matches;
+    const time=Math.max(0,now-start)/1000, still=reduced.matches;
     ctx.clearRect(0,0,width,height);
     if (slot==='forge') {
       ctx.save();
       ctx.translate(91,0);
       ctx.scale(.62,.62);
-      drawForgeStrike(ctx,still?520:((now-start)%2700),900,true,still);
+      drawForgeStrike(ctx,still?520:((time*1000)%2700),900,true,still);
       ctx.restore();
       return;
     }
@@ -59,11 +61,13 @@ function bindHuntAppearancePreview(canvas,look,player) {
       if (!mount) return;
       ctx.save();
       ctx.translate(265,147);
-      mount({direction:1,stride:1,player:{...player,huntLooks:[look.id]}},time,still);
+      const direction=slot==='mountFin' && !still?cloakPreviewHeadings[Math.floor(time/1.4)%8]:1;
+      mount({direction,stride:1,player:actor.player},time,still);
       ctx.restore();
       return;
     }
 
+    if (!character) return;
     const walking=slot==='trail' && !still;
     ctx.save();
     ctx.translate(240,190);
@@ -72,17 +76,11 @@ function bindHuntAppearancePreview(canvas,look,player) {
       const age=(time*.92+step*.125)%1;
       drawFrostPrint(ctx,-age*61,0,1,step%2?1:-1,age);
     }
-    const lift=walking?Math.sin(time*13)**2*1.4:0;
-    ctx.translate(0,-lift);
-    if (slot==='cloak') drawWolfCloak(ctx,2,time,1,still);
-    if (portrait.naturalWidth) {
-      const h=61,w=portrait.naturalWidth*h/portrait.naturalHeight;
-      ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(portrait,-w/2,-h,w,h);
-    }
-    if (slot==='cloak') drawWolfCloak(ctx,2,time,1,still,{front:true});
+    actor.direction=walking?1:slot==='cloak' && !still?cloakPreviewHeadings[Math.floor(time/1.4)%8]:2;
+    actor.stride=walking?1+time*32:0;
+    character.drawHero(walking?Math.sin(time*13)**2*1.4:0);
     if (slot==='title' || slot==='frame') drawNameplate(ctx,{
-      name:player.name||'Kiếm tu',
+      name:player.name||'Kiếm tu', skin:player.skin,
       achievement:slot==='title'?look:undefined,
       frame:slot==='frame'?look:undefined
     },0,-4,{now:time,reducedEffects:still});
@@ -120,8 +118,14 @@ function bindHuntAppearancePreview(canvas,look,player) {
       }
     });
   } else if (slot!=='forge') {
-    portrait.addEventListener('load',schedule,{once:true});
-    portrait.src=wardrobePreview(player).figure;
+    characterAtlases??=loadAtlases(swordsmanFiles).catch(()=>{ characterAtlases=undefined; });
+    void characterAtlases.then(atlases=>{
+      if (!stopped && atlases) {
+        character=createSwordsmanRenderer(ctx,atlases,actor,{fight:{index:-1},dash:{}},{reducedEffects:reduced},
+          {drawSpirit:false});
+        schedule();
+      }
+    });
   }
   return ()=>{
     stopped=true;

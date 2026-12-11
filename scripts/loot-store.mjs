@@ -10,7 +10,7 @@ import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catal
 import {bagFreeSlots, canUseEquipment, getEnhancementLevel, equipmentMaterials, getEquipmentItem, newItemInstanceId} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {addWorldBossDamage,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
+import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 
 export const sqliteLootSchema=`
@@ -149,23 +149,24 @@ export function* settleIceDungeon(runId,ids,now) {
 }
 
 export function* persistBossLoot(bossId,state,batches,defeats,now) {
-  const results=[];
+  const rewards=[];
   for (const {lifeId,entries} of batches) yield* addWorldBossDamage(bossId,lifeId,entries);
   for (const {lifeId,at} of defeats) {
-    const contributions=yield* worldBossContributions(bossId,lifeId);
+    const contributions=yield* worldBossContributions(bossId,lifeId,{names:true});
+    yield* saveWorldBossResult(bossId,{lifeId,at,entries:contributions});
     const threshold=lootSources['kun-boss'].minDamage;
     const damageByAccount=new Map(contributions.map(({accountId,damage})=>[accountId,Math.floor(damage)]));
     const event=`boss:${bossId}:${lifeId}`;
     const ids=contributions.filter(({damage})=>damage>=threshold)
       .map(({accountId})=>accountId).sort((a,b)=>a-b);
     const rewarded=yield* rewardEach(ids,'kun-boss',event,at);
-    results.push(...rewarded.map(result=>({...result,damage:damageByAccount.get(result.accountId)})));
+    rewards.push(...rewarded.map(result=>({...result,damage:damageByAccount.get(result.accountId)})));
     for (const {accountId,damage} of contributions) {
-      if (damage<threshold) results.push({accountId,source:'kun-boss',event,gifts:[],damage:Math.floor(damage),ineligible:true});
+      if (damage<threshold) rewards.push({accountId,source:'kun-boss',event,gifts:[],damage:Math.floor(damage),ineligible:true});
     }
   }
   yield* saveWorldBoss(bossId,state,now);
-  return results;
+  return {rewards,result:defeats.length ? yield* loadWorldBossResult(bossId) : undefined};
 }
 
 const failure=(message,status=409)=>({status,message});

@@ -2367,6 +2367,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
 const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
   openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('../assets/ui/world-boss/kun.webp',import.meta.url).href},
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
+  ranking:presence.kunRanking, watchRanking:presence.watchKunRanking,
   async enter() {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào lúc này.');
     // Boss thế giới: vào thẳng Biển Bắc Minh từ mọi bản đồ thường, rời biển thì về lại bản đồ lúc vào.

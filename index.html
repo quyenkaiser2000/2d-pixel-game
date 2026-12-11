@@ -377,6 +377,24 @@
         <p class="world-boss-note" data-wb-note>Boss mở cửa liên tục. Bị hạ thì hồi sinh sau ít phút với đầy máu.</p>
       </div>
     </div>
+    <section class="kun-ranking" aria-labelledby="kun-ranking-title">
+      <header class="kun-ranking-header">
+        <h3 id="kun-ranking-title">Xếp hạng sát thương</h3>
+        <div class="kun-ranking-views" role="group" aria-label="Chọn bảng xếp hạng">
+          <button type="button" data-kun-view="current" aria-pressed="true">Trận hiện tại</button>
+          <button type="button" data-kun-view="last" aria-pressed="false">Kết quả gần nhất</button>
+        </div>
+      </header>
+      <p class="kun-ranking-status" data-kun-ranking-status role="status"></p>
+      <p class="kun-own-rank" data-kun-own-rank hidden></p>
+      <ol class="kun-ranking-top" data-kun-ranking-top aria-label="Top 3 sát thương" hidden></ol>
+      <div class="kun-ranking-scroll" data-kun-ranking-list role="region" aria-label="Thứ hạng của tất cả người đã đánh" tabindex="0" hidden>
+        <table>
+          <thead><tr><th scope="col">Hạng</th><th scope="col">Nhân vật</th><th scope="col">Sát thương</th></tr></thead>
+          <tbody data-kun-ranking-rows></tbody>
+        </table>
+      </div>
+    </section>
     <div data-loot-kun></div>
     <div class="world-boss-footer">
       <span data-wb-contribution hidden></span>

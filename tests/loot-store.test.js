@@ -188,12 +188,18 @@ test('Côn Tổ ghi đóng góp, chỉ cấp Ấn Săn Côn theo lượt đủ �
   const a=await playerAccount('san_con_dat'),b=await playerAccount('san_con_thieu');
   const state={lifeId:'con-1',hp:0},at=Date.now(),defeats=[{lifeId:state.lifeId,at}];
   const batches=[{lifeId:state.lifeId,entries:[{accountId:a.id,damage:160},{accountId:b.id,damage:159}]}];
-  const results=await store.persistBossLoot('kun-ancestor',state,batches,defeats,at);
+  const {rewards:results,result}=await store.persistBossLoot('kun-ancestor',state,batches,defeats,at);
+  assert.deepEqual(result,{lifeId:state.lifeId,at,entries:[
+    {accountId:a.id,name:'Thanh Van',damage:160},
+    {accountId:b.id,name:'Thanh Van',damage:159}
+  ]});
   const eligible=results.find(({accountId})=>accountId===a.id);
   assert.equal(eligible.damage,160);
   assert.ok(eligible.gifts.some(({id,count})=>id==='an-san-con'&&count===1));
   const below=results.find(({accountId})=>accountId===b.id);
   assert.deepEqual({ineligible:below.ineligible,damage:below.damage,gifts:below.gifts},{ineligible:true,damage:159,gifts:[]});
-  const retry=await store.persistBossLoot('kun-ancestor',state,[],defeats,at);
+  const {rewards:retry}=await store.persistBossLoot('kun-ancestor',state,[],defeats,at);
+  await store.persistBossLoot('kun-ancestor',{lifeId:'con-2',hp:32000},[],[],at+180000);
+  assert.deepEqual(await store.loadWorldBossResult('kun-ancestor'),result);
   assert.ok(!retry.some(({accountId})=>accountId===a.id));
 });

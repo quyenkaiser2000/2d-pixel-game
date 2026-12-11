@@ -39,6 +39,7 @@ let lastKiller = '';                   // ai đánh mình gần nhất (người
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
 let wolfState, wolfReward, worldBossState, worldBossInfo;
+let kunRankingView, kunRanking;
 let hunts=[];
 const huntDefeatListeners=new Set();
 let iceBats=[];
@@ -67,6 +68,7 @@ function connect() {
     retry=0;
     if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
     else if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
+    if (kunRankingView) socket.send(JSON.stringify({t:'kun-ranking',view:kunRankingView}));
   });
   socket.addEventListener('message', event => {
     let data;
@@ -88,6 +90,10 @@ function connect() {
     if (data.t==='cultivation-state') { playState?.(data); return; }
     // Lịch và trạng thái boss thế giới gửi cho mọi người, ở bất kỳ bản đồ nào.
     if (data.t==='world-boss') { worldBossInfo={...data,offset:data.now-Date.now()}; return; }
+    if (data.t==='kun-ranking') {
+      if (data.view===kunRankingView) kunRanking=data;
+      return;
+    }
     // Đồ rơi khi hạ quái vùng: báo cả khi người chơi vừa đổi bản đồ, nên đọc trước bộ lọc map.
     if (data.t==='hunt-loot') { for (const listener of huntDefeatListeners) listener(data); return; }
     if (data.t === 'forge-news') {
@@ -248,6 +254,7 @@ function connect() {
     me = null;
     meMap = undefined;
     worldBossState=undefined;
+    kunRanking=undefined;
     iceBats=[];
     // Mất kết nối giữa lúc thiền: giữ tư thế thiền, nối lại được thì xin thiền tiếp; quá lâu mới dừng.
     if (wasMeditating) {
@@ -488,6 +495,13 @@ export const presence = {
   hunts:()=>hunts,
   onHuntDefeat(listener) { huntDefeatListeners.add(listener); return ()=>huntDefeatListeners.delete(listener); },
   worldBossInfo:() => worldBossInfo,
+  kunRanking:()=>kunRanking,
+  watchKunRanking(view) {
+    if (kunRankingView===view) return;
+    kunRankingView=view;
+    kunRanking=undefined;
+    if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({t:'kun-ranking',view}));
+  },
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),
   map:() => mapId,

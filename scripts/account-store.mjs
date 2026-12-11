@@ -10,7 +10,7 @@ import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
-import {addWorldBossDamage,loadWorldBoss,saveWorldBoss,sqliteWorldBossSchema,worldBossContributions} from './world-boss.mjs';
+import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,sqliteWorldBossSchema,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
 
 // Keep Ice Vein locations in the original coordinate units on disk.
@@ -507,7 +507,8 @@ export async function openAccountStore(file, legacyFile) {
       loadWorldBoss: id => runSqlite(db,loadWorldBoss(id)),
       saveWorldBoss: (id,state,now) => runSqlite(db,saveWorldBoss(id,state,now)),
       addWorldBossDamage: (id,lifeId,entries) => transaction(() => runSqlite(db,addWorldBossDamage(id,lifeId,entries))),
-      worldBossContributions: (id,lifeId) => runSqlite(db,worldBossContributions(id,lifeId)),
+      loadWorldBossResult: id => runSqlite(db,loadWorldBossResult(id)),
+      worldBossContributions: (id,lifeId,options) => runSqlite(db,worldBossContributions(id,lifeId,options)),
       eliminateDungeonRun: (runId,accountId,now) => runSqlite(db,eliminateDungeonRun(runId,accountId,now)),
       finishDungeonRun: (id,now) => runSqlite(db,finishDungeonRun(id,now)),
       saveDungeonPosition: (id,accountId,position) => runSqlite(db,saveDungeonPosition(id,accountId,position)),

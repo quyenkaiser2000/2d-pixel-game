@@ -1,3 +1,4 @@
+import {rankWorldBossDamage} from './world-boss.mjs';
 import {mapLandings,mapLanding,atTravelPoint} from '../src/maps/travel.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
@@ -213,7 +214,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // Sát thương mới chưa ghi, theo từng đời boss: Map<lifeId, Map<accountId, damage>>.
   const kunPending=new Map(), kunDefeats=[];
   const kunContribution=new Map();
-  let kunContributionLife;
+  let kunContributionLife, kunRanking, kunFinal, kunRankingAt=0;
+  let kunResultLoaded=!persistence?.loadWorldBossResult;
+  const emptyKunRanking=rankWorldBossDamage([]);
   let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
     onDamage(player,dealt) {
@@ -224,12 +227,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         kunContributionLife=life;
       }
       const accountId=Number(player.accountId);
-      kunContribution.set(accountId,(kunContribution.get(accountId)??0)+dealt);
+      const damage=(kunContribution.get(accountId)?.damage??0)+dealt;
+      kunContribution.set(accountId,{accountId,name:player.name,damage});
+      kunRanking=undefined;
       const byAccount=kunPending.get(life) ?? new Map();
       kunPending.set(life,byAccount);
       byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
     },
-    onDefeat(at) { kunDefeats.push({lifeId:kunEncounter.life(),at}); kunNextSave=0; },
+    onDefeat(at) {
+      const lifeId=kunEncounter.life();
+      if (persistence?.persistBossLoot) kunDefeats.push({lifeId,at});
+      else cacheKunResult({lifeId,at,entries:kunContribution.values()});
+      kunRankingAt=kunNextSave=0;
+    },
     // Mở theo lịch: bị hạ thì nằm yên đến hết khung giờ. Mở 24/24 thì hồi sinh sau 3 phút.
     respawnAt:now=>bossSchedule(now).closesAt ?? now+180_000,
     onHitPlayer(player,damage,now,_kind,attackId) {
@@ -246,6 +256,38 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
     }
   });
+  function cacheKunResult({lifeId,at,entries}) {
+    if (kunFinal && kunFinal.at>=at) return;
+    kunFinal={lifeId,at,...rankWorldBossDamage(entries)};
+    kunRankingAt=0;
+  }
+
+  function sendKunRanking(ws,player,now) {
+    const view=player.kunRankingView;
+    if (!view) return;
+    const lifeId=kunEncounter.life(), {phase}=kunEncounter.snapshot(now);
+    const final=view==='last' ? kunFinal : kunFinal?.lifeId===lifeId ? kunFinal : undefined;
+    let ranking=final??emptyKunRanking;
+    let status;
+    if (view==='last') status=final?'final':kunResultLoaded?'empty':'loading';
+    else if (!kunLoaded) status='loading';
+    else if (final) status='final';
+    else if (!bossSchedule(now).open) status='closed';
+    else {
+      status=phase==='defeated'?'settling':'live';
+      if (kunContributionLife===lifeId) ranking=kunRanking??=rankWorldBossDamage(kunContribution.values());
+    }
+    if (player.kunSentRanking===ranking && player.kunSentStatus===status && player.kunSentView===view &&
+        player.kunSentLife===lifeId && player.kunSentFinal===kunFinal) return;
+    player.kunSentRanking=ranking;
+    player.kunSentStatus=status;
+    player.kunSentView=view;
+    player.kunSentLife=lifeId;
+    player.kunSentFinal=kunFinal;
+    send(ws,{t:'kun-ranking',view,status,at:final?.at,rows:ranking.rows,
+      ownIndex:ranking.positions.get(Number(player.accountId)),hasFinal:Boolean(kunFinal)});
+  }
+
   // Ghi máu boss và sát thương từng người định kỳ để deploy lại không làm mất tiến độ.
   function persistKun(now=Date.now()) {
     // Chưa nạp xong thì không ghi, để trạng thái mới khởi tạo không đè lên bản đã lưu.
@@ -260,8 +302,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       try {
         const state={lifeId,hp,respawnAt:phase==='defeated'?now+(respawnMs??0):0};
         const batches=batch.map(([lifeId,byAccount])=>({lifeId,entries:[...byAccount].map(([accountId,damage])=>({accountId,damage}))}));
-        if (persistence.persistBossLoot) for (const result of await persistence.persistBossLoot(kunRules.id,state,batches,defeats,now) ?? []) deliverLoot(result);
-        else {
+        if (persistence.persistBossLoot) {
+          const {rewards,result}=await persistence.persistBossLoot(kunRules.id,state,batches,defeats,now);
+          if (result) cacheKunResult(result);
+          for (const reward of rewards) deliverLoot(reward);
+        } else {
           for (const {lifeId,entries} of batches) await persistence.addWorldBossDamage?.(kunRules.id,lifeId,entries);
           await persistence.saveWorldBoss(kunRules.id,state,now);
         }
@@ -279,17 +324,29 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     })();
     return kunSaving;
   }
+  const loadKunResult=Promise.resolve(persistence?.loadWorldBossResult?.(kunRules.id))
+    .then(result=>{ if (result) cacheKunResult(result); })
+    .catch(error=>console.error('Không nạp được kết quả Côn Tổ',error))
+    .finally(()=>{ kunResultLoaded=true; kunRankingAt=0; });
   void Promise.resolve(persistence?.loadWorldBoss?.(kunRules.id)).then(async row=>{
     const now=Date.now(), schedule=bossSchedule(now);
     // Chỉ khôi phục bản lưu thuộc khung giờ đang mở; khung cũ thì boss bắt đầu lại đầy máu.
     if (row && schedule.open && row.updatedAt>=schedule.windowStart && kunEncounter.restore(row,now)) {
       kunSaved={lifeId:row.lifeId,hp:row.hp};
       kunWindow=schedule.windowStart;
-      const contributions=await persistence.worldBossContributions?.(kunRules.id,row.lifeId);
+      const contributions=await persistence.worldBossContributions?.(kunRules.id,row.lifeId,{names:true});
       if (kunEncounter.life()!==row.lifeId) return;
       kunContributionLife=row.lifeId;
-      for (const {accountId,damage} of contributions??[]) {
-        kunContribution.set(accountId,(kunContribution.get(accountId)??0)+damage);
+      for (const {accountId,name,damage} of contributions??[]) {
+        const live=kunContribution.get(accountId);
+        kunContribution.set(accountId,{accountId,name:live?.name??name??'Kiếm tu',damage:(live?.damage??0)+damage});
+      }
+      kunRanking=undefined;
+      if (row.hp===0) {
+        await loadKunResult;
+        if (!kunFinal || kunFinal.lifeId!==row.lifeId && kunFinal.at<row.updatedAt) {
+          cacheKunResult({lifeId:row.lifeId,at:row.updatedAt,entries:kunContribution.values()});
+        }
       }
     }
   }).catch(error=>console.error('Không nạp được trạng thái boss thế giới',error)).finally(()=>{ kunLoaded=true; });
@@ -364,6 +421,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.achievement = profile.achievement;
           actor.spiritRoots = profile.spiritRoots;
           actor.caveMotion?.resetSequence();
+          actor.kunRankingView=actor.kunSentView=undefined;
           actor.lastReceivedAt = Date.now();
           players.set(ws, actor);
           void healthStore.release(health);
@@ -377,6 +435,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         let input;
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
+        if (input.t==='kun-ranking') {
+          player.kunRankingView=['current','last'].includes(input.view) ? input.view : undefined;
+          player.kunSentView=undefined;
+          sendKunRanking(ws,player,Date.now());
+          return;
+        }
         if (input.t === 'arena-clock' && player.map === arenaMap && input.m === arenaMap && finite(input.sent, 0, 1e12)) {
           send(ws, {t:'arena-clock', m:arenaMap, sent:input.sent, at:Date.now()});
           return;
@@ -1745,6 +1809,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (inWorldBossFight(player)) seaVisitors.push(player);
     }
     if (schedule.open) kunEncounter.tick(tickMs/1000,now,seaVisitors);
+    if (now>=kunRankingAt) {
+      kunRankingAt=now+1000;
+      for (const [ws,player] of players) sendKunRanking(ws,player,now);
+    }
     if (now>=kunInfoAt) {
       kunInfoAt=now+2000;
       const {hp,phase,respawnMs}=kunEncounter.snapshot(now);
@@ -1753,7 +1821,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         respawnAt:phase==='defeated' && respawnMs!==undefined ? now+respawnMs : undefined,
         fighters:schedule.open?seaVisitors.length:0};
       for (const [ws,player] of players) {
-        const damage=kunContributionLife===kunEncounter.life() ? kunContribution.get(Number(player.accountId))??0 : 0;
+        const damage=kunContributionLife===kunEncounter.life() ? kunContribution.get(Number(player.accountId))?.damage??0 : 0;
         send(ws,{...info,damage:Math.floor(damage)});
       }
     }

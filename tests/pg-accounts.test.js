@@ -344,6 +344,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await store.addWorldBossDamage('kun-boss','life-1',[{accountId,damage:500}]);
   assert.deepEqual(await store.worldBossContributions('kun-boss','life-1'),
     [{accountId,damage:2000.5},{accountId:achievementAccount.id,damage:700}]);
+  const completion=await store.persistBossLoot('kun-boss',{lifeId:'life-1',hp:0,respawnAt:181000},
+    [],[{lifeId:'life-1',at:2000}],2000);
+  assert.equal(completion.result.lifeId,'life-1');
+  assert.deepEqual(completion.result.entries.map(({accountId,damage})=>({accountId,damage})),
+    [{accountId,damage:2000.5},{accountId:achievementAccount.id,damage:700}]);
+  assert.ok(completion.result.entries.every(({name})=>typeof name==='string' && name.length>0));
+  await store.saveWorldBoss('kun-boss',{lifeId:'life-2',hp:32000},181000);
+  assert.deepEqual(await store.loadWorldBossResult('kun-boss'),completion.result);
   await store.eliminateDungeonRun(run.id,achievementAccount.id,Date.now());
   assert.equal(await store.dungeonRun(achievementAccount.id,dungeonId),undefined);
   assert.equal((await store.dungeonRun(accountId,dungeonId)).id,run.id);

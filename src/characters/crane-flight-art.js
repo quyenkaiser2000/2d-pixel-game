@@ -1,69 +1,120 @@
-import {directions} from './directions.js';
-import {conRiderCell,riderCell,riderDensity,riderDirections,riderHip,riderSkinRows} from './con-seat-motion.js';
+import {conRiderCell, riderCell, riderDensity, riderDirections, riderHip, riderSkinRows} from './con-seat-motion.js';
 import {craneFlightHeight} from './crane.js';
-import {ellipse,polygon} from '../engine/pixels.js';
+import {craneGroundSeats, craneLinhSeats} from './crane-sprite-seats.js';
+import {ellipse} from '../engine/pixels.js';
 
-const rows=[2,3,1,4,-2,-3,-1,-4];
-const poses=new WeakMap();
+const rows = [2, 3, 1, 4, -2, -3, -1, -4];
+const width = 160, height = 154;
+const originX = 80, originY = 123;
+const poses = new WeakMap();
+const launch = [1, 2, 3, 4];
+const flap = [5, 6, 7, 8, 9, 10];
+const glide = [11, 12];
+const land = [13, 14, 15, 16];
+const wind = [17, 18, 19, 20, 21];
+const launchStep = .082, landStep = .088;
+const riderTile = riderCell * riderDensity;
+const riderScale = .86;
+const riderFrames = [0, 0, 2, 4, 5, 5, 4, 2, 1, 3, 5, 3, 2, 3, 4, 2, 0, 3, 4, 5, 4, 3];
 
-function wing(ctx,side,spread,lift,bright) {
-  ctx.save();
-  ctx.scale(side,1);
-  ctx.translate(0,-42);
-  for (let i=4;i>=0;i--) {
-    const t=i/4;
-    const x=spread*(.39+t*.61),y=lift*(.35+t*.65)-t*9;
-    const rootX=spread*(.27+t*.43);
-    polygon(ctx,'#304350',[[rootX,y-5],[x+5,y-2],[x+3,y+4],[x-2,y+9],[rootX-4,y+4]]);
-    polygon(ctx,bright?'#c8f4e7':'#dbe1de',[[rootX,y-4],[x+4,y-2],[x+1,y+4],[x-2,y+7],[rootX-3,y+3]]);
-    polygon(ctx,bright?'#468487':'#718994',[[x-3,y+3],[x+4,y-2],[x+1,y+4],[x-2,y+7]]);
+function windFrame(progress, reduced) {
+  if (progress < .27) return wind[Math.min(2, Math.floor(progress / .09))];
+  if (progress < .78) return reduced ? wind[3] : wind[3 + (Math.floor((progress - .27) * 8) % 2)];
+  return land[Math.min(3, Math.floor((progress - .78) * 4 / .22))];
+}
+
+function frameFor(hero, time, reduced, evolved) {
+  let pose = poses.get(hero);
+  if (!pose || time - pose.time > .65 || pose.mount !== hero.mounted) {
+    pose = {phase:'stand', since:time, time, mount:hero.mounted};
+    poses.set(hero, pose);
   }
-  polygon(ctx,'#344c58',[[0,5],[8,-5],[spread*.56,-7+lift*.62],[spread*.72,-5+lift*.7],[spread*.44,3+lift*.45],[7,10]]);
-  polygon(ctx,bright?'#e2f7eb':'#edf0e8',[[0,5],[8,-4],[spread*.56,-6+lift*.62],[spread*.68,-5+lift*.7],[spread*.43,2+lift*.45],[7,8]]);
+  pose.time = time;
+  if (evolved && Number.isFinite(hero.craneFlight)) {
+    pose.phase = 'wind';
+    return windFrame(Math.max(0, hero.craneFlight), reduced);
+  }
+  const moving = hero.stride > 0;
+  if (pose.phase === 'wind') {
+    pose.phase = moving ? 'flap' : 'stand';
+    pose.since = time;
+  }
+  if (pose.phase === 'stand' && moving) {
+    pose.phase = 'launch';
+    pose.since = time;
+  }
+  if (pose.phase === 'launch') {
+    const frame = Math.floor((time - pose.since) / launchStep);
+    if (frame < launch.length) return launch[frame];
+    pose.phase = 'flap';
+    pose.since = time;
+  }
+  if (pose.phase === 'flap') {
+    if (moving) {
+      if (reduced) return glide[0];
+      const frame = Math.floor((time - pose.since) / .086) % (flap.length + glide.length);
+      return frame < flap.length ? flap[frame] : glide[frame - flap.length];
+    }
+    pose.phase = 'land';
+    pose.since = time;
+  }
+  if (pose.phase === 'land') {
+    const frame = Math.floor((time - pose.since) / landStep);
+    if (moving) {
+      pose.phase = frame < 2 ? 'flap' : 'launch';
+      pose.since = time;
+      return frame < 2 ? flap[0] : launch[0];
+    }
+    if (frame < land.length) return land[frame];
+    pose.phase = 'stand';
+  }
+  return 0;
+}
+
+export function craneNameplateHeight(hero) {
+  return poses.get(hero)?.nameplate ?? 31;
+}
+
+function sprite(ctx, image, row, frame) {
+  ctx.drawImage(image, frame * width, row * height, width, height,
+    -originX, -originY, width, height);
+}
+
+export function drawWildCrane(ctx, art, x, y, direction, wounded) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.imageSmoothingEnabled = false;
+  ctx.scale(.66, .66);
+  sprite(ctx, art, rows.indexOf(direction), wounded ? 18 : 17);
   ctx.restore();
 }
 
-export function drawCrane(ctx,atlases,hero,time,reduced) {
-  const row=Math.max(0,rows.indexOf(hero.direction));
-  const axis=directions[rows[row]];
-  const flight=hero.craneFlight;
-  let pose=poses.get(hero);
-  if (!pose || time-pose.time>.2) {
-    pose={time,started:time,lift:0};
-    poses.set(hero,pose);
-  }
-  const flying=hero.stride>0 || time-pose.started<.46 || Number.isFinite(flight);
-  pose.lift+=(Number(flying)-pose.lift)*Math.min(1,(time-pose.time)*9);
-  pose.time=time;
-  const airborne=flying || pose.lift>.07;
-  const glide=Number.isFinite(flight)?craneFlightHeight(flight):0;
-  const beat=reduced?0:Math.sin(time*13);
-  const lift=glide+(11+beat*1.5)*pose.lift;
-  const wingLift=beat*(Number.isFinite(flight)?10:14)*pose.lift;
-  const spread=(axis.x===0?42:34)+(Number.isFinite(flight)?9:0);
-  const evolved=hero.mounted==='linh-hac';
-  const near=axis.x<0?-1:1;
+export function drawCrane(ctx, atlases, hero, time, reduced) {
+  const row = Math.max(0, rows.indexOf(hero.direction));
+  const evolved = hero.mounted === 'linh-hac';
+  const art = evolved ? atlases.linhCraneBody : atlases.craneBody;
+  const frame = frameFor(hero, time, reduced, evolved);
+  const [seatX, seatY] = (evolved ? craneLinhSeats : craneGroundSeats)[row][frame];
+  const routeLift = Number.isFinite(hero.craneFlight) ? craneFlightHeight(hero.craneFlight) : 0;
+  const pose = poses.get(hero);
+  pose.nameplate = -seatY + routeLift - 15;
 
   ctx.save();
-  ellipse(ctx,'#17273358',0,2,airborne?25:17,airborne?6:4);
-  ctx.translate(0,-lift);
-  ctx.scale(evolved?1.1:1,evolved?1.1:1);
-  ctx.imageSmoothingEnabled=false;
-  if (airborne) wing(ctx,-near,spread,wingLift,evolved);
-  const x=row%4*110,y=Math.floor(row/4)*102;
-  const art=evolved ? atlases.linhCraneBody??atlases.craneBody : atlases.craneBody;
-  ctx.drawImage(art,x,y,110,76,-55,-94,110,76);
-  ctx.drawImage(art,x,y+76,110,26,-55,-18,110,26-pose.lift*10);
+  const shadowScale = Math.max(.56, 1 - routeLift / 140);
+  ellipse(ctx, '#17273355', 0, 2, (frame === 0 ? 18 : 24) * shadowScale, 5 * shadowScale);
+  ctx.translate(0, -routeLift);
+  ctx.imageSmoothingEnabled = false;
+  sprite(ctx, art, row, frame);
 
-  const {player}=hero;
-  const skin=riderSkinRows[player.skin]??(player.appearance==='female'?0:1);
-  const [col,line]=conRiderCell(skin,riderDirections.indexOf(rows[row]),0);
-  const size=riderCell*riderDensity;
-  const mountedY=-46;
-  ctx.drawImage(atlases.conRiders,col*size,line*size,size,size,-riderHip[0]*.84,mountedY-riderHip[1]*.84,riderCell*.84,riderCell*.84);
-  // Let the head and neck sit in front when viewing the crane head-on.
-  if (axis.y>.6) ctx.drawImage(art,x,y,110,49,-55,-94,110,49);
-  if (airborne) wing(ctx,near,spread*.82,wingLift*.86,evolved);
-  if (evolved) ellipse(ctx,'#92eed50c',0,-40,25,9);
+  const {player} = hero;
+  const skin = riderSkinRows[player.skin] ?? (player.appearance === 'female' ? 0 : 1);
+  const [column, line] = conRiderCell(skin, riderDirections.indexOf(rows[row]), riderFrames[frame] * 2);
+  ctx.drawImage(atlases.conRiders, column * riderTile, line * riderTile, riderTile, riderTile,
+    seatX - riderHip[0] * riderScale, seatY - riderHip[1] * riderScale,
+    riderCell * riderScale, riderCell * riderScale);
+
+  // This layer is a depth mask from the same painted pose, including neck
+  // and feathers facing the camera where they actually cover the rider.
+  sprite(ctx, art, row + rows.length, frame);
   ctx.restore();
 }

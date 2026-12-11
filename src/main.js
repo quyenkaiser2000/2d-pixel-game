@@ -2029,7 +2029,7 @@ function tick(now) {
         followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
       if (flyingCrane && liveHero) {
         const flight=flyingCrane;
-        const progress=Math.min(1,(now-flight.at)/craneFlightMs);
+        const progress=Math.max(0,Math.min(1,(now-flight.at)/craneFlightMs));
         Object.assign(liveHero,craneFlightPosition(flight,progress),{direction:1,craneFlight:progress});
         if (progress===1 || liveHero.hp<=0 || !isCrane(liveHero.mounted)) {
           liveHero.craneFlight=undefined;

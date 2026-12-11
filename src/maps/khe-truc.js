@@ -4,6 +4,7 @@ import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
 import {craneFlightEntry,craneFlightExit,craneSites} from '../characters/crane.js';
+import {drawWildCrane} from '../characters/crane-flight-art.js';
 import { createMountZoom } from './mount-camera.js';
 
 export function createMap(ctx, atlases) {
@@ -698,13 +699,8 @@ export function createMap(ctx, atlases) {
 
   function drawObject(item, time, hero, snowOpacity, reducedEffects) {
     if (item.type==='wild-crane') {
-      const art=atlases.craneBody;
-      const col=item.trait===3?3:2;
       ellipse(ctx,'#283e4560',item.x,item.y,15,4);
-      ctx.save();
-      ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(art,col*110,0,110,102,item.x-36,item.y-61,72,67);
-      ctx.restore();
+      drawWildCrane(ctx,atlases.craneBody,item.x,item.y,item.trait===3?-4:1,item.id==='hac-linh-vu');
       return;
     }
     if(item.type==='target') {drawTarget(ctx, item);return;}

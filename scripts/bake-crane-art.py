@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter, ImageOps
-from scipy.ndimage import label
+from scipy.ndimage import find_objects, label
 
 WIDTH, HEIGHT = 208, 198
 ORIGIN = (104, 155)
@@ -51,7 +51,7 @@ def sprite_sheet(path, columns, rows):
     return image, [[(round(col*w/columns),round(row*h/rows),round((col+1)*w/columns),round((row+1)*h/rows))
                     for col in range(columns)] for row in range(rows)]
 
-def painted_pose(sheet, boxes, row, key, landmark=None):
+def painted_pose(sheet, boxes, row, key):
     x0,y0,x1,y1 = boxes[row][key]
     image = sheet.crop((x0,y0,x1,y1))
     pixels=np.array(image)
@@ -63,22 +63,31 @@ def painted_pose(sheet, boxes, row, key, landmark=None):
     pixels[groups!=areas.argmax()]=0
     image=Image.fromarray(pixels)
     bbox=image.getbbox()
-    if landmark is None:
-        sx, sy = SEATS[row][key]
-        factor = sheet.width/900
-        landmark = (sx*factor, sy*factor)
-    return image.crop(bbox), (landmark[0]-x0-bbox[0],landmark[1]-y0-bbox[1])
+    sx, sy = SEATS[row][key]
+    factor = sheet.width/900
+    return image.crop(bbox), (sx*factor-x0-bbox[0],sy*factor-y0-bbox[1])
 
 def rear_flight_poses(path, original):
-    sheet, boxes = sprite_sheet(path,4,1)
+    pixels = np.array(Image.open(path).convert("RGBA"))
+    groups,_ = label(pixels[:,:,3]>0,structure=np.ones((3,3)))
+    bounds = find_objects(groups)
     poses = [original[0]]
-    for key, landmark in enumerate(REAR_FLIGHT_SEATS, 1):
-        pose, (x,y) = painted_pose(sheet,boxes,0,key,landmark)
+    for key, (sx,sy) in enumerate(REAR_FLIGHT_SEATS,1):
+        group = groups[sy,sx]
+        if group == 0:
+            raise ValueError(f'Missing saddle in rear flight pose {key}')
+        rows,columns = bounds[group-1]
+        left,right = sx-columns.start,columns.stop-1-sx
+        if min(left,right)<max(left,right)*.90:
+            raise ValueError(f'Uneven wing spans in rear flight pose {key}')
+        sprite = pixels[rows,columns].copy()
+        sprite[groups[rows,columns]!=group] = 0
+        pose = Image.fromarray(sprite)
         old, (_,old_y) = original[key]
         horizontal = old.width/pose.width
-        vertical = old_y/y
+        vertical = old_y/(sy-rows.start)
         pose = pose.resize((old.width,round(pose.height*vertical)),Image.Resampling.LANCZOS)
-        poses.append((pose,(x*horizontal,old_y)))
+        poses.append((pose,(left*horizontal,old_y)))
     return poses
 
 def spirit_colors(image, tier, wild=False):

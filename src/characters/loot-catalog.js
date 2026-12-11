@@ -99,7 +99,6 @@ const cosmeticExchange=(id,cost)=>({
 export const lootExchanges=Object.freeze([
   cosmeticExchange('tho-san-tuyet-lam',reward('fang','Nanh Tuyết Lang',12)),
   cosmeticExchange('khung-tuyet-nha',reward('fang','Nanh Tuyết Lang',20)),
-  cosmeticExchange('ao-choang-da-soi',reward('hide','Da Tuyết Lang',18)),
   cosmeticExchange('pha-bang',reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',4)),
   cosmeticExchange('khung-huyen-bang',reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',6)),
   cosmeticExchange('han-vu',reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',5)),

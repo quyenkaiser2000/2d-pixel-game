@@ -1,5 +1,5 @@
 import {drawHuntSword,equippedHuntLook} from './hunt-cosmetics.js';
-import {drawFrostPrint,drawWolfCloak} from '../effects/hunt-appearance.js';
+import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
@@ -285,14 +285,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
-    const cloak=equippedHuntLook(hero.player,'cloak') && !hero.ko && !hero.meditating;
-    const cloakDirection=fight.index>=0 ? fight.direction : dash.active ? dash.direction : hero.direction;
-    if (cloak) {
-      ctx.save();
-      ctx.translate(0,-walkLift);
-      drawWolfCloak(ctx,cloakDirection,now,hero.stride,reducedEffects.matches,{fall:dash.active?-5:0});
-      ctx.restore();
-    }
     const bladeLook=equippedHuntLook(hero.player,'sword');
     if (bladeLook && !hero.ko && fight.index>=0 && !hero.bodyStance && !hero.talismanStance) {
       const axis=directions[fight.direction]??directions[hero.direction]??directions[2];
@@ -322,12 +314,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
     ctx.restore();
-    if (cloak && !showHitPose) {
-      ctx.save();
-      ctx.translate(0,-walkLift);
-      drawWolfCloak(ctx,cloakDirection,now,hero.stride,reducedEffects.matches,{front:true});
-      ctx.restore();
-    }
     if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
     drawCultivationRite(now, true);
     ctx.restore();

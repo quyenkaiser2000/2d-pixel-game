@@ -10,12 +10,11 @@ import {drawFrostPrint,preloadHuntIllustration} from '../effects/hunt-appearance
 import {drawForgeStrike} from './forge-striking.js';
 
 const width=480, height=222;
-const cloakPreviewHeadings=[2,3,1,4,-2,-3,-1,-4];
+const mountPreviewHeadings=[2,3,1,4,-2,-3,-1,-4];
 let mountAtlases, characterAtlases;
 export const huntLookNotes={
   title:'Danh hiệu hiện phía trên tên nhân vật.',
   frame:'Khung bao quanh bảng tên nhân vật.',
-  cloak:'Áo choàng đổi hướng theo nhân vật và đung đưa khi di chuyển.',
   sword:'Hiệu ứng kiếm xuất hiện khi chém thường.',
   trail:'Dấu chân băng để lại trên đường đi. Ẩn khi bật giảm chuyển động.',
   mountWake:'Vệt sóng mở rộng phía sau khi cưỡi Côn di chuyển.',
@@ -61,7 +60,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       if (!mount) return;
       ctx.save();
       ctx.translate(265,147);
-      const direction=slot==='mountFin' && !still?cloakPreviewHeadings[Math.floor(time/1.4)%8]:1;
+      const direction=slot==='mountFin' && !still?mountPreviewHeadings[Math.floor(time/1.4)%8]:1;
       mount({direction,stride:1,player:actor.player},time,still);
       ctx.restore();
       return;
@@ -76,7 +75,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       const age=(time*.92+step*.125)%1;
       drawFrostPrint(ctx,-age*61,0,1,step%2?1:-1,age);
     }
-    actor.direction=walking?1:slot==='cloak' && !still?cloakPreviewHeadings[Math.floor(time/1.4)%8]:2;
+    actor.direction=walking?1:2;
     actor.stride=walking?1+time*32:0;
     character.drawHero(walking?Math.sin(time*13)**2*1.4:0);
     if (slot==='title' || slot==='frame') drawNameplate(ctx,{
@@ -106,7 +105,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
   });
   observer.observe(canvas);
   reduced.addEventListener('change',schedule);
-  if (slot==='cloak' || slot==='title' || slot==='frame' || slot==='mountFin' || slot==='forge') {
+  if (slot==='title' || slot==='frame' || slot==='mountFin' || slot==='forge') {
     void preloadHuntIllustration(look.id).then(schedule,()=>{});
   }
   if (onMount) {

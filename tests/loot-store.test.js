@@ -8,7 +8,7 @@ import {openAccountStore} from '../scripts/account-store.mjs';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equipment.js';
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
-import {huntLookById} from '../src/characters/hunt-cosmetics.js';
+import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
 
 async function fixture(t) {
@@ -64,13 +64,38 @@ test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy v�
 });
 
 test('Quầy chỉ đổi ngoại trang, bảng rơi và công thức không cấp trang bị Băng Mạch hoặc Bắc Minh',()=>{
-  assert.equal(lootExchanges.length,13);
+  assert.equal(lootExchanges.length,12);
   assert.ok(lootExchanges.every(({gift})=>huntLookById.has(gift.id)));
   const rewardIds=Object.values(lootSources).flatMap(source=>[
     ...source.guaranteed??[],...source.extraRewards??[],...[...source.separate??[],...source.bonus??[]].map(({gift})=>gift)
   ].map(({id})=>id));
   assert.ok(!rewardIds.some(id=>id.startsWith('gear:') || id==='ban-ve-bang-mach'));
   assert.ok(!forgeRecipes.some(({setId})=>['bang-mach','bac-minh'].includes(setId)));
+});
+
+test('Áo Choàng Da Sói đã đổi trước đây tự gỡ khi đọc bản lưu và không thể đổi lại',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const cloak='ao-choang-da-soi';
+  const wearer=await playerAccount('ao_choang_cu',({equipment})=>{
+    Object.assign(equipment.materials,{hide:18,fang:12});
+  });
+  const insert=db.prepare('insert into inventory(account_id,material,quantity) values (?,?,1)');
+  insert.run(wearer.id,cloak);
+  insert.run(wearer.id,huntLookKey(cloak));
+
+  const {materials}=wearer.read().progress.equipment;
+  assert.ok(!activeHuntLooks(materials).includes(cloak));
+  const {player}=restorePlayer(wearer.read().progress);
+  assert.ok(!Object.hasOwn(player.equipment.materials,cloak));
+  assert.ok(!Object.hasOwn(player.equipment.materials,huntLookKey(cloak)));
+
+  const act=(action,id)=>store.loot(wearer.hash,wearer.tab,{action,id,revision:1});
+  assert.equal((await act('exchange','doi-'+cloak)).status,400);
+  assert.equal((await act('appearance',cloak)).status,409);
+  assert.equal((await act('exchange','doi-tho-san-tuyet-lam')).status,200);
+  assert.equal(wearer.read().progress.equipment.materials.hide,18);
+  assert.equal(wearer.read().progress.equipment.materials['tho-san-tuyet-lam'],1);
+  assert.ok(!Object.hasOwn(wearer.read().progress.equipment.materials,cloak));
 });
 
 test('Giới hạn theo giờ, mỗi lần hạ chỉ ghi một biên nhận và cặp đấu chỉ nhận một lần mỗi ngày',async t=>{

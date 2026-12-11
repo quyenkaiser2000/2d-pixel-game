@@ -20,11 +20,10 @@ const scheme = {
 };
 
 const illustrations=new Map();
-const wornCloakUrl=new URL('../../assets/characters/hunt-looks/ao-choang-da-soi.png',import.meta.url).href;
 function getIllustration(id) {
   if (!illustrations.has(id)) {
     const image=new Image();
-    image.src=id==='ao-choang-da-soi'?wornCloakUrl:new URL(`../../assets/ui/loot/${id}.png`,import.meta.url).href;
+    image.src=new URL(`../../assets/ui/loot/${id}.png`,import.meta.url).href;
     illustrations.set(id,image);
   }
   return illustrations.get(id);
@@ -116,30 +115,6 @@ export function drawHuntTitle(ctx,look,y,time) {
   ctx.fillStyle=theme.light;
   ctx.fillText(look.name,0,.4,width-15);
   shine(ctx,theme,width,time);
-  ctx.restore();
-}
-
-const cloakViews = {
-  2:0, 1:1, '-1':1, 3:2, '-4':2, 4:3, '-3':3, '-2':4
-};
-
-export function drawWolfCloak(ctx,direction,time,stride,reduced,{front=false,fall=0}={}) {
-  const art=illustration('ao-choang-da-soi');
-  if (!art) return;
-  const axis=directions[direction]??directions[2];
-  const view=cloakViews[direction]??0;
-  if (!front && view>=3) return;
-
-  const sway=reduced?0:Math.sin(time*(stride?10:3))*(stride?.12:.045);
-  ctx.save();
-  ctx.translate(0,-27);
-  ctx.scale(axis.x<0?-1:1,1);
-  ctx.imageSmoothingEnabled=false;
-  if (!front || view>=3) {
-    // Movement bends the hem around the shoulder anchor.
-    ctx.transform(1,0,sway,1+Math.min(0,fall)/65,0,0);
-  }
-  ctx.drawImage(art,view*44,front?40:0,44,40,-22,-8,44,40);
   ctx.restore();
 }
 

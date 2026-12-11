@@ -2,7 +2,6 @@ const look=(id,name,slot,color,rarity='rare')=>Object.freeze({id,name,slot,color
 export const huntCosmetics=[
   look('tho-san-tuyet-lam','Thợ Săn Tuyết Lâm','title','#d7ebfc'),
   look('khung-tuyet-nha','Khung Tuyết Nha','frame','#97cde8'),
-  look('ao-choang-da-soi','Áo Choàng Da Sói','cloak','#a9bbcd'),
   look('kiem-bach-nha','Kiếm Bạch Nha','sword','#dcecf6','epic'),
   look('pha-bang','Phá Băng','title','#88eaff'),
   look('khung-huyen-bang','Khung Huyền Băng','frame','#71d4ed'),

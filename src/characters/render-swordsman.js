@@ -1,4 +1,4 @@
-import {drawHuntSword,equippedHuntLook} from './hunt-cosmetics.js';
+import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
@@ -110,21 +110,21 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     return 3;
   }
 
-  function drawAnticipation(technique,socket) {
+  function drawAnticipation(technique,socket,color=technique.color) {
     if (fight.age<technique.cue || fight.age>=technique.strike) return;
     const t=(fight.age-technique.cue)/(technique.strike-technique.cue);
     const x=socket[0], y=socket[1];
     ctx.save();
     ctx.globalAlpha=.56+t*.39;
     const span=4+5*t;
-    polygon(ctx,technique.color,[[x-span,y],[x-1,y-1],[x,y-span*.72],[x+1,y-1],
+    polygon(ctx,color,[[x-span,y],[x-1,y-1],[x,y-span*.72],[x+1,y-1],
       [x+span,y],[x+1,y+1],[x,y+span*.72],[x-1,y+1]]);
     pixel(ctx,x-1,y,3,1,'#fffcea');
     if (!reducedEffects.matches) {
       for (let i=0;i<3;i++) {
         const angle=i*2.4;
         const r=(1-t)*(10+i*4)+2;
-        pixel(ctx,x+Math.cos(angle)*r,y+Math.sin(angle)*r,1,1,technique.color);
+        pixel(ctx,x+Math.cos(angle)*r,y+Math.sin(angle)*r,1,1,color);
       }
     }
     ctx.restore();
@@ -147,7 +147,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
   }
 
-  function drawDirectionalTrail(technique,axis) {
+  function drawDirectionalTrail(technique,axis,look) {
     ctx.save();
     if (axis.y) {
       ctx.translate(0,-29);
@@ -155,7 +155,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.scale(directionReach(axis)*.925,.91);
       ctx.translate(0,29);
     } else if (axis.x<0) ctx.scale(-1,1);
-    drawSwordQiTrail(ctx,technique,fight.age,reducedEffects.matches);
+    drawSwordQiTrail(ctx,technique,fight.age,reducedEffects.matches,look);
     ctx.restore();
   }
 
@@ -285,16 +285,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
-    const bladeLook=equippedHuntLook(hero.player,'sword');
-    if (bladeLook && !hero.ko && fight.index>=0 && !hero.bodyStance && !hero.talismanStance) {
-      const axis=directions[fight.direction]??directions[hero.direction]??directions[2];
-      ctx.save();
-      ctx.translate(0,-16);
-      ctx.rotate(Math.atan2(axis.y,axis.x));
-      ctx.globalAlpha=.6;
-      drawHuntSword(ctx,bladeLook);
-      ctx.restore();
-    }
     drawCultivationRite(now, false);
     ctx.save();
     // Keep input and ground position live while the posed sprite reacts to contact.
@@ -392,6 +382,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else drawJumpPose(hero.direction,hero.jumpProgress,0,weapon,auraTime);
     } else if (fight.index>=0) {
       const technique=techniques[fight.index], axis=directions[fight.direction];
+      const look=equippedHuntLook(hero.player,'sword');
       const pose=attackFrame(technique);
       const windup = clamp(fight.age/technique.strike,0,1);
       const followThrough = clamp((fight.age-technique.strike)/(technique.end-technique.strike),0,1);
@@ -407,7 +398,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       }
       ctx.save();
       ctx.transform(1,0,axis.x*lean*.025,1-Math.abs(lean)*.014,0,0);
-      if (axis.y<=0) drawDirectionalTrail(technique,axis);
+      if (axis.y<=0) drawDirectionalTrail(technique,axis,look);
       const shiftX = Math.abs(axis.x)*lean, shiftY = axis.y*lean;
       let bladeTip;
       if (bambooPvp) {
@@ -416,7 +407,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         bladeTip = drawBambooCombatPose(fight.direction,technique.spriteRow,pose,turn,
           .65*load+.35*Math.sin(Math.PI*followThrough));
       } else drawAttackPose(fight.direction,technique.spriteRow,pose,shiftX,shiftY,weapon,auraTime);
-      if (axis.y>0) drawDirectionalTrail(technique,axis);
+      if (axis.y>0) drawDirectionalTrail(technique,axis,look);
       const blade = pose===2 && !reducedEffects.matches &&
         (bladeTip ?? attackBladeTip?.(fight.direction,technique.spriteRow,shiftX,shiftY));
       if (blade) {
@@ -425,7 +416,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         const tailX = x-axis.x*(5+phase*7), tailY = y-(technique.spriteRow===2 ? axis.y : technique.spriteRow===0 ? 1 : -1)*(5+phase*7);
         ctx.save();
         ctx.globalAlpha*=1-phase;
-        polygon(ctx,technique.color,[[tailX,tailY],[x,y-2],[x+axis.x*2,y],[x,y+1]]);
+        polygon(ctx,look?.color??technique.color,[[tailX,tailY],[x,y-2],[x+axis.x*2,y],[x,y+1]]);
         pixel(ctx,x-1,y,2,1,'#fffcea');
         ctx.restore();
       }
@@ -433,7 +424,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.scale(swordsmanScale,swordsmanScale);
       if (axis.x<0) ctx.scale(-1,1);
       const tip=axis.x && axis.y?diagonalSockets[axis.y<0?'up':'down'][fight.index]:technique.sockets[axis.face];
-      drawAnticipation(technique,tip);
+      drawAnticipation(technique,tip,look?.color);
       ctx.restore();
       ctx.restore();
     } else if (hero.meditating || hero.cultivationRite) {

@@ -4,6 +4,7 @@ const home=Object.freeze({x:2800,y:1130});
 export const kunBoss = {
   id:'kun-boss',
   name:'Côn Tổ Bắc Minh',
+  damageRanking:true,
   home,
   mouth:{x:home.x-361,y:home.y-23},
   flank:{x:home.x-180,y:home.y+81},

@@ -15,6 +15,50 @@ const vietnamTime = ms => {
 const formatDamage=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const vietnamDate=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Ho_Chi_Minh'});
 
+function cell(tag,text) {
+  const node=document.createElement(tag);
+  node.textContent=text;
+  return node;
+}
+
+function bindLiveRanking(panel) {
+  const find=selector=>panel.querySelector(selector);
+  const name=find('[data-boss-rank-name]');
+  const status=find('[data-boss-rank-status]');
+  const list=find('[data-boss-rank-list]');
+  const body=find('[data-boss-rank-rows]');
+  const own=find('[data-boss-rank-own]');
+  let shownBoss, shownBoard;
+
+  return function render(boss,board) {
+    if (shownBoss===boss && shownBoard===board) return;
+    if (shownBoss!==boss) list.scrollTop=0;
+    shownBoss=boss;
+    shownBoard=board;
+    panel.hidden=!boss;
+    if (!boss) return;
+    name.textContent=boss.name;
+    const rows=board?.rows??[];
+    status.hidden=Boolean(rows.length);
+    status.textContent=board?.status==='live' ? 'Chưa có ai gây sát thương.' : 'Đang tải bảng xếp hạng…';
+    list.hidden=!rows.length;
+    const player=rows[board?.ownIndex];
+    own.textContent=player ? `#${player.rank} · ${formatDamage.format(player.damage)}` : '—';
+    const scrollTop=list.scrollTop;
+    body.replaceChildren(...rows.map(({rank,name,damage},index)=>{
+      const row=document.createElement('tr');
+      const fighter=cell('th',name);
+      fighter.scope='row';
+      row.toggleAttribute('data-own',index===board.ownIndex);
+      if (rank<=3) row.dataset.podium=rank;
+      row.style.setProperty('--damage-share',`${100*damage/rows[0].damage}%`);
+      row.append(cell('td',`#${rank}`),fighter,cell('td',formatDamage.format(damage)));
+      return row;
+    }));
+    list.scrollTop=scrollTop;
+  };
+}
+
 function bindKunRanking(dialog,read,watch,online) {
   const controls=[...dialog.querySelectorAll('[data-kun-view]')];
   const status=dialog.querySelector('[data-kun-ranking-status]');
@@ -23,12 +67,6 @@ function bindKunRanking(dialog,read,watch,online) {
   const list=dialog.querySelector('[data-kun-ranking-list]');
   const body=dialog.querySelector('[data-kun-ranking-rows]');
   let view='current', shown, painted=false;
-
-  function cell(tag,text) {
-    const node=document.createElement(tag);
-    node.textContent=text;
-    return node;
-  }
 
   function render() {
     const board=read();
@@ -85,15 +123,22 @@ function bindKunRanking(dialog,read,watch,online) {
   return {open:()=>select('current'),close:()=>watch(undefined),render};
 }
 
-export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,leave,ranking,watchRanking}) {
+export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,leave,ranking,watchRanking,rankingHud}) {
   let failure = '';
   const find = selector => dialog.querySelector(selector);
   const state = find('[data-wb-state]'), countdown = find('[data-wb-countdown]');
   const bar = find('[data-wb-hp]'), hpText = find('[data-wb-hp-text]'), fighters = find('[data-wb-fighters]');
   const contribution=find('[data-wb-contribution]');
   const action = find('[data-wb-action]'), message = find('[data-wb-message]'), schedule = find('[data-wb-schedule]');
-  let timer, busy = false;
-  const leaderboard=bindKunRanking(dialog,ranking,watchRanking,online);
+  let timer, busy = false, dialogView, hudBoss;
+  const renderHud=bindLiveRanking(rankingHud);
+  function syncRanking() {
+    watchRanking(dialogView ?? (hudBoss ? 'current' : undefined));
+  }
+  const leaderboard=bindKunRanking(dialog,ranking,view=>{
+    dialogView=view;
+    syncRanking();
+  },online);
 
   find('[data-wb-name]').textContent = boss.name;
   if (worldBossWindows) find('[data-wb-note]').textContent = 'Mở theo khung giờ cố định (giờ Việt Nam). Boss bị hạ nằm yên đến hết khung, khung sau quay lại đầy máu. Hết giờ, mọi người được mời ra khỏi Biển Bắc Minh.';
@@ -166,7 +211,16 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
     leaderboard.close();
   });
 
-  return {open() {
+  return {updateHud(mapBoss) {
+    const server=info();
+    hudBoss=mapBoss?.damageRanking && online() && server?.open && !server.defeated &&
+      (server.closesAt ?? Infinity)>Date.now()+(server.offset ?? 0) ? mapBoss : undefined;
+    syncRanking();
+    const board=hudBoss && ranking();
+    const liveBoard=board?.view==='current' ? board : undefined;
+    const finished=['settling','final','closed'].includes(liveBoard?.status);
+    renderHud(finished ? undefined : hudBoss,finished ? undefined : liveBoard);
+  }, open() {
     leaderboard.open();
     render();
     openDialog(dialog);

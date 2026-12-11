@@ -2070,6 +2070,7 @@ function frame(now) {
     }
   }
   updateTrainingPointer();
+  worldBossPanel.updateHud(!pendingMap && game ? sharedPveMaps.get(activeMap)?.boss : undefined);
   requestAnimationFrame(frame);
 }
 
@@ -2365,6 +2366,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
   });
 }
 const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),{
+  rankingHud:document.querySelector('#boss-ranking-hud'),
   openDialog,boss:{name:kunBoss.name,maxHp:kunBoss.maxHp,art:new URL('../assets/ui/world-boss/kun.webp',import.meta.url).href},
   online:()=>Boolean(onlineAccount),info:()=>presence.worldBossInfo(),inside:()=>activeMap===seaMapId,
   ranking:presence.kunRanking, watchRanking:presence.watchKunRanking,

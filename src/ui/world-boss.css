@@ -161,3 +161,109 @@
 .kun-ranking :is(td,th):last-child { text-align: right; font-variant-numeric: tabular-nums }
 .kun-ranking tr[data-own] { background: #163948; color: #bff4d8 }
 .kun-ranking tbody small { margin-left: 6px; color: #a1f0cb }
+
+.hud-sidebar:has(.hud-boss-ranking:not([hidden])) > .hud-journey { display: none }
+
+.hud-boss-ranking {
+  --ranking-edge: #8f734a;
+  display: grid;
+  gap: 8px;
+  width: clamp(234px, 22cqw, 425px);
+  padding: 12px;
+  border: 1px solid var(--ranking-edge);
+  border-radius: 9px;
+  color: #e5f0ee;
+  background: radial-gradient(ellipse at top left, #254d57 0%, #102b37 58%, #0b202b 100%);
+  box-shadow: inset 0 0 0 2px #0c1a25, inset 0 0 0 3px #6b604344, 0 4px 14px #06121ab0;
+  font: 500 clamp(12px, .78cqw, 15px)/1.35 var(--ui-font);
+}
+.hud-boss-ranking header { padding: 0 3px 7px; border-bottom: 1px solid #b299654d }
+.hud-boss-ranking h2 {
+  margin: 0;
+  color: #ffe5ae;
+  font-size: clamp(15px, 1.12cqw, 22px);
+}
+.hud-boss-ranking header p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  color: #b3d2d3;
+}
+.hud-boss-ranking header p::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #83e5b2;
+  box-shadow: 0 0 7px #55c99173;
+}
+.hud-boss-ranking-status { margin: 2px 3px; color: #c1d9d9 }
+.hud-boss-ranking-list {
+  max-height: min(30dvh, 278px);
+  overflow: auto;
+  border: 1px solid #53798155;
+  border-radius: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: #55767a #102a35;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  touch-action: pan-y;
+}
+.hud-boss-ranking-list:focus-visible { outline: 1px solid var(--jade) }
+.hud-boss-ranking table { width: 100%; border-spacing: 0; table-layout: fixed }
+.hud-boss-ranking :is(th,td) { padding: 6px 7px; text-align: left }
+.hud-boss-ranking thead { position: sticky; top: 0; color: #b9d9da; background: #163642 }
+.hud-boss-ranking thead th { font-size: .9em; font-weight: 600 }
+.hud-boss-ranking th:first-child { width: 3.6em }
+.hud-boss-ranking th:last-child { width: 7.1em }
+.hud-boss-ranking :is(th,td):last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hud-boss-ranking tbody th { overflow-wrap: anywhere; font-weight: 600 }
+.hud-boss-ranking tbody tr {
+  background: linear-gradient(90deg, #519eaa19 var(--damage-share), transparent var(--damage-share)), #0e2632;
+}
+.hud-boss-ranking tbody td:first-child { color: #a9c5cc; font-variant-numeric: tabular-nums }
+.hud-boss-ranking tbody tr + tr > * { border-top: 1px solid #47606a45 }
+.hud-boss-ranking tbody tr[data-podium="1"] td:first-child { color: #ffd987; font-weight: 700 }
+.hud-boss-ranking tbody tr[data-podium="2"] td:first-child { color: #d4eaf2; font-weight: 700 }
+.hud-boss-ranking tbody tr[data-podium="3"] td:first-child { color: #e5ae8a; font-weight: 700 }
+.hud-boss-ranking tbody tr[data-own] { color: #c4fae1; background: #214b48 }
+.hud-boss-ranking footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 9px;
+  padding: 5px 7px;
+  border: 1px solid #55776280;
+  border-radius: 5px;
+  color: #d0ebe5;
+  background: #143a3c;
+}
+.hud-boss-ranking footer strong { color: #beffde; font-variant-numeric: tabular-nums; text-align: end }
+
+@media (max-width: 1120px) {
+  .hud-boss-ranking { width: clamp(174px, 23cqw, 250px); padding: 8px }
+  .hud-boss-ranking :is(th,td) { padding-inline: 4px }
+  .hud-boss-ranking th:first-child { width: 2.9em }
+  .hud-boss-ranking th:last-child { width: 5.8em }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .hud-boss-ranking { grid-area: 6 / 1; width: 100%; min-width: 0; gap: 5px; font-size: 11px }
+  .hud-boss-ranking h2 { font-size: 13px }
+  .hud-boss-ranking-list { max-height: 110px }
+  .hud-boss-ranking :is(th,td) { padding-block: 4px }
+}
+@media (pointer: coarse) and (orientation: landscape) and (hover: none) and (max-height: 540px) {
+  .hud-boss-ranking { width: var(--mobile-sidebar-width); padding: 6px; gap: 3px; font-size: 10px }
+  .hud-boss-ranking h2 { font-size: 13px }
+  .hud-boss-ranking header { padding-bottom: 2px }
+  .hud-boss-ranking header p { margin-top: 2px }
+  .hud-boss-ranking-list { max-height: clamp(42px, calc(100dvh - 338px), 115px) }
+  .hud-boss-ranking :is(th,td) { padding-block: 3px }
+  .hud-boss-ranking footer { padding-block: 2px }
+}

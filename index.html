@@ -104,6 +104,23 @@
           </div>
         </div>
       </section>
+      <section id="boss-ranking-hud" class="hud-boss-ranking" aria-labelledby="boss-ranking-hud-title" hidden>
+        <header>
+          <h2 id="boss-ranking-hud-title">Xếp hạng sát thương</h2>
+          <p data-boss-rank-name></p>
+        </header>
+        <p class="hud-boss-ranking-status" data-boss-rank-status>Đang tải bảng xếp hạng…</p>
+        <div class="hud-boss-ranking-list" data-boss-rank-list role="region" aria-label="Thứ hạng sát thương trong trận" tabindex="0" hidden>
+          <table>
+            <thead><tr><th scope="col">Hạng</th><th scope="col">Nhân vật</th><th scope="col">Sát thương</th></tr></thead>
+            <tbody data-boss-rank-rows></tbody>
+          </table>
+        </div>
+        <footer>
+          <span>Hạng của bạn</span>
+          <strong data-boss-rank-own>—</strong>
+        </footer>
+      </section>
       <section id="journey" class="hud-journey" aria-label="Theo dõi nhiệm vụ" hidden>
         <h2 class="hud-journey-heading">
           <button type="button" class="hud-journey-journal" data-open-chapter-journal aria-haspopup="dialog" aria-controls="feature-dialog" aria-label="Mở nhật ký nhiệm vụ">

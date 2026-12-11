@@ -13,7 +13,7 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
-import {craneProfile} from '../src/characters/crane.js';
+import {craneBait,craneJourney,craneProfile,wildCraneSite} from '../src/characters/crane.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -31,6 +31,8 @@ export function publicProfile(progress) {
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
     crane:craneProfile(player)??null,
+    craneCaptureReady:Boolean(player.equipment.materials[craneBait] &&
+      (player.journeys[craneJourney]?.slots.includes(null)??true)),
     huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
   };
@@ -214,7 +216,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
-        let lease, outcome;
+        let lease, capture, outcome;
         if (command) {
           command.getLive=()=>accountApi.lootContext ? accountApi.lootContext(digest) : accountApi.livePosition?.({hash:digest});
           if (command.action==='use') {
@@ -223,11 +225,26 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             command.live=lease?.live;
             command.validateUse=lease?.validate;
           }
+          const wild=command.action==='crane' && wildCraneSite(command.id);
+          if (wild) {
+            capture=accountApi.beginCraneCapture?.(digest,tab,wild);
+            if (!capture?.ready) throw new RequestError(409,capture?.error??'Hãy đến gần Hạc để thuần hóa.');
+            res.once('close',capture.cancel);
+          }
+          command.validateCapture=capture?.validate;
         }
         try {
+          if (capture && !await capture.ready) throw new RequestError(409,'Đã hủy thuần hóa Hạc.');
           outcome=await store.loot(digest,tab,command);
           if (outcome.status===200 && lease) Object.assign(outcome.result,lease.commit());
-        } finally { lease?.release(); }
+          if (outcome.status===200 && capture) capture.commit();
+        } finally {
+          lease?.release();
+          if (capture) {
+            res.off('close',capture.cancel);
+            capture.release();
+          }
+        }
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);

@@ -83,11 +83,18 @@ function sprite(ctx, image, row, frame) {
     -originX, -originY, width, height);
 }
 
+function snapOrigin(ctx) {
+  const transform=ctx.getTransform();
+  ctx.setTransform(transform.a,transform.b,transform.c,transform.d,
+    Math.round(transform.e),Math.round(transform.f));
+}
+
 export function drawWildCrane(ctx, art, x, y, direction, wounded) {
   ctx.save();
   ctx.translate(x, y);
   ctx.imageSmoothingEnabled = false;
   ctx.scale(.66, .66);
+  snapOrigin(ctx);
   sprite(ctx, art, rows.indexOf(direction), wounded ? 18 : 17);
   ctx.restore();
 }
@@ -117,6 +124,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
     }
   }
   ctx.imageSmoothingEnabled = false;
+  snapOrigin(ctx);
   sprite(ctx, art, row, frame);
 
   const {player}=hero;
@@ -146,6 +154,7 @@ export function drawCraneCompanion(ctx,atlases,rank,direction,moving,time,reduce
   ctx.translate(0,-10);
   ctx.imageSmoothingEnabled=false;
   ctx.scale(.47,.47);
+  snapOrigin(ctx);
   sprite(ctx,art,row,frame);
   ctx.restore();
 }
@@ -173,6 +182,7 @@ export function drawCraneEscort(ctx,atlases,hero,time,reduced) {
     }
     ctx.imageSmoothingEnabled=false;
     ctx.scale(.43,.43);
+    snapOrigin(ctx);
     const frame=landing?17:reduced?glide[0]:flap[(phase+(side>0?2:0))%flap.length];
     sprite(ctx,art,landing?(side>0?1:7):row,frame);
     ctx.restore();

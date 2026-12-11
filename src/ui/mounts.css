@@ -22,6 +22,10 @@
 [data-mount-riding][hidden],
 [data-mount-status]:empty { display: none; }
 
+.mount-summary > * { min-width: 0; }
+.mount-summary .appearance-equip { justify-self: end; max-width: 100%; }
+.mount-summary .crane-controls { grid-column: 1 / -1; }
+.mount-summary:has([data-mount-toggle][hidden]) .mount-hotkey { display: none; }
 .mount-hotkey kbd { color: #ffe3a8; }
 
 .mount-stage {
@@ -40,6 +44,26 @@
   object-fit: contain;
   max-height: clamp(175px, 37dvh, 330px);
 }
+.mount-stage img[src*="crane-"], .mount-slot-icon[src*="crane-"] { image-rendering: pixelated; }
+
+.crane-capture {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--inset) + var(--cultivation-size) + 42px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(300px, calc(100% - 22px));
+  display: grid;
+  gap: 5px;
+  padding: 8px 12px;
+  text-align: center;
+  color: #ffe8b3;
+  background: #122c35f2;
+  border: 1px solid #b7955b;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.crane-capture progress { width: 100%; height: 12px; accent-color: #e6bd75; }
 
 #mount-button[data-riding="true"] {
   outline: 1px solid #83c9bb;
@@ -50,6 +74,7 @@
   .mount-panel .appearance-list-title { padding: 6px 10px; }
   .mount-panel .appearance-summary { padding: 6px 8px; }
   .mount-hotkey { display: none; }
+  .mount-summary .appearance-equip { grid-column: 1 / -1; }
   .mount-stage img { max-height: 100%; }
   .mount-stage {
     flex: 0 0 auto;
@@ -57,6 +82,11 @@
     min-height: 0;
     padding: 7px;
   }
+}
+
+@media (max-width: 530px) {
+  .mount-summary .appearance-equip { justify-self: stretch; }
+  .crane-rename { width: 100%; }
 }
 
 .crane-controls { display: flex; flex-wrap: wrap; gap: 6px; }

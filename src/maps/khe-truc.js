@@ -5,6 +5,7 @@ import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
 import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
+import {presence} from '../net/presence.js';
 import { createMountZoom } from './mount-camera.js';
 
 export function createMap(ctx, atlases) {
@@ -867,7 +868,9 @@ export function createMap(ctx, atlases) {
 
       drawDashGhosts();
       let heroDrawn = false;
+      const absentCranes=presence.me()?.wildCranes?.gone;
       for (const item of objects) {
+        if (item.type==='wild-crane' && absentCranes?.includes(item.id)) continue;
         if (!heroDrawn && item.y > hero.y) { drawAfterimages(); drawHero(); heroDrawn = true; }
         const halfWidth=(item.w||35)/2;
         if(item.x+halfWidth<cx||item.x-halfWidth>cx+width||item.y<cy-6||item.y-(item.h||50)>cy+height) continue;

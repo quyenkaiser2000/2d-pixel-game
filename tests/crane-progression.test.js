@@ -63,11 +63,15 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   const reloaded=restorePlayer({...saved,journeys}).player;
   assert.deepEqual(craneProfile(reloaded),craneProfile(player));
   const edited=structuredClone(saved);
-  edited.journeys.hac.name='Sửa ngoài';
-  edited.journeys.hac.gear.vu=4;
-  edited.journeys.hac.attributes.agility=49;
+  const editedBird=edited.journeys.hac.slots[0];
+  editedBird.name='Sửa ngoài';
+  editedBird.gear.vu=4;
+  editedBird.attributes.agility=49;
+  editedBird.potential.fill(544);
+  edited.journeys.hac.slots[1]={...editedBird,id:'e9e137b6-3a5e-44bf-91cd-a01172d28220'};
   const result=restorePlayer(guardProgress(saved,edited).progress).player;
   assert.deepEqual(craneProfile(result),craneProfile(player));
+  assert.equal(result.journeys.hac.slots[1],null);
 });
 
 test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến bay và chủ Hạc có thể nối lại',async t=>{

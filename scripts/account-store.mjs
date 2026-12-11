@@ -488,7 +488,7 @@ export async function openAccountStore(file, legacyFile) {
       purgeLoot:now=>transaction(()=>runSqlite(db,purgeLoot(now))),
       rewardPvpVictory:(...args)=>transaction(()=>runSqlite(db,rewardPvpVictory(...args))),
       rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
-      readCranePending: id => runSqlite(db,readCranePending(id)),
+      readCranePending: (id,birdId) => runSqlite(db,readCranePending(id,birdId)),
       recordCraneLanding: (...args) => transaction(()=>runSqlite(db,recordCraneLanding(...args))),
       rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
       settleIceDungeon: (...args) => transaction(()=>runSqlite(db,settleIceDungeon(...args))),

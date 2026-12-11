@@ -370,7 +370,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   };
   accountApi.close = store.close;
   accountApi.rewardHuntDefeat = (...args) => store.rewardHuntDefeat(...args);
-  accountApi.readCranePending = id => store.readCranePending(id);
+  accountApi.readCranePending = (...args) => store.readCranePending(...args);
   accountApi.recordCraneLanding = (...args) => store.recordCraneLanding(...args);
   accountApi.rewardBatDefeat = (...args) => store.rewardBatDefeat(...args);
   accountApi.settleIceDungeon = (...args) => store.settleIceDungeon(...args);

@@ -1,4 +1,4 @@
-import {craneJourney,craneProgress} from '../src/characters/crane.js';
+import {craneJourney} from '../src/characters/crane.js';
 import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
@@ -60,11 +60,6 @@ export function guardProgress(saved, incoming) {
 
   if (base.journeys?.[craneJourney]) player.journeys[craneJourney]=structuredClone(base.journeys[craneJourney]);
   else delete player.journeys[craneJourney];
-  for (const key of Object.values(craneProgress)) {
-    if (Object.hasOwn(before.materials,key)) equipment.materials[key]=before.materials[key];
-    else delete equipment.materials[key];
-  }
-
   for (const {id} of huntCosmetics) {
     const key=huntLookKey(id);
     if (before.materials[key]) equipment.materials[key]=1;

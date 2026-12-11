@@ -59,8 +59,13 @@
   }
 }
 
-.mount-options, .crane-controls { display: flex; flex-wrap: wrap; gap: 6px; }
-.mount-options { padding: 9px 11px; }
+.crane-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.mount-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 9px 11px;
+}
 .mount-options button, .crane-controls button {
   padding: 5px 9px;
   border: 1px solid #947c50;
@@ -97,3 +102,40 @@
   border-top: 1px solid #806844;
 }
 .crane-workshop[hidden] { display: none; }
+
+.mount-options button {
+  min-height: 46px;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  text-align: start;
+  column-gap: 8px;
+}
+.mount-options button small,
+.mount-entry small {
+  display: block;
+  color: #bdd9cf;
+  font-size: .76rem;
+}
+.mount-slot-icon {
+  width: 46px;
+  height: 32px;
+  object-fit: contain;
+  display: grid;
+  place-items: center;
+  color: #b6cbbf;
+  background: #122e36;
+  border-radius: 3px;
+}
+[data-mount-aptitude] b { color: #ffe4a4; }
+
+@media (max-height: 420px) and (orientation: landscape) {
+  .mount-options { gap: 4px; padding-block: 5px; }
+  .mount-options button {
+    min-height: 34px;
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 2px 6px;
+    column-gap: 6px;
+  }
+  .mount-slot-icon { width: 34px; height: 25px; }
+}

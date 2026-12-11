@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
-import {craneBait,craneFlightMs,craneFlightPosition,craneProfile,craneQuill,craneSites,craneJourney,craneEvolutions,craneSkills} from './characters/crane.js';
+import {craneBait,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2157,13 +2157,15 @@ async function leaveIceDungeon() {
 hud.leaveIceDungeon=leaveIceDungeon;
 async function submitLoot(command) {
   const result=await accounts.forge('loot',command,response=>{
-    if (command.action==='crane' && response.result.crane) {
-      player.journeys[craneJourney]=response.result.crane;
+    if (command.action==='crane') {
+      const previous=craneProfile(player)?.id;
+      if (response.result.crane) player.journeys[craneJourney]=response.result.crane;
+      const current=craneProfile(player);
+      if (isCrane(liveHero?.mounted)) {
+        liveHero.mounted=current&&current.id===previous?craneMounts[current.tier-1].id:undefined;
+      }
     }
     applyForgeSave(response);
-    if (command.action==='crane' && isCrane(liveHero?.mounted)) {
-      liveHero.mounted=craneMounts[craneProfile(player).tier-1].id;
-    }
     if (response.cultivation && ['brew','use','claim'].includes(command.action)) {
       Object.assign(player.cultivation,response.cultivation);
     }
@@ -2208,17 +2210,18 @@ function tryLootInteract() {
 function availableItemPoints() {
   const profile=craneProfile(player);
   const stock=player.equipment.materials;
+  const vacant=player.journeys[craneJourney]?.slots.includes(null)??true;
   return nearbyItemPoints(activeMap,liveHero).filter(site=>{
     if (!craneSites.includes(site)) return true;
     if (site.route) return !flyingCrane && isNearItemPoint(site,activeMap,liveHero,22) && isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
-    if (site.id==='hac-ba-o') return !profile && !stock[craneBait];
-    if (site.trait) return !profile && Boolean(stock[craneBait]);
+    if (site.id==='hac-ba-o') return vacant && !stock[craneBait];
+    if (site.trait) return vacant && Boolean(stock[craneBait]);
     if (site.id==='hac-bai-dap') {
       const next=craneEvolutions[(profile?.tier??0)-1];
-      return Boolean(next && stock[next.item]);
+      return Boolean(next && stock[next.item] && craneEvolutionTrialDone(profile));
     }
-    if (site.id==='hac-linh-vu') return profile?.tier===1 && profile.level>=5 && !stock[craneQuill];
+    if (site.id==='hac-linh-vu') return profile?.tier===1 && profile.level>=5 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
     if (site.id==='hac-ho-tong') return profile?.tier===4 && profile.level>=35 && !profile.escort;
     if (site.id==='hac-bao-ve-bai-dap') return profile?.escort===3;
@@ -2226,14 +2229,14 @@ function availableItemPoints() {
   });
 }
 
-presence.onCraneFlight(({from,to,ms,direction,landed,message})=>{
+presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
   if (message) { hud.showStatus(message); return; }
   if (!liveHero || !isCrane(liveHero.mounted) || pendingMap) return;
   if (landed) {
     const bird=craneProfile(player);
     const site=craneSites.find(site=>site.id===landed);
-    if (!site || !bird || (site.route.escort ? bird.escort!==site.route.escort : bird.routes.includes(landed))) return;
-    void submitLoot({action:'crane',id:'land-'+landed}).then(result=>{
+    if (!site || !bird || birdId!==bird.id || (site.route.escort ? bird.escort!==site.route.escort : bird.routes.includes(landed))) return;
+    void submitLoot({action:'crane',id:'land-'+landed,birdId}).then(result=>{
       hud.showStatus(result?.message??'Ghi nhận tuyến gió trong bảng Thú cưỡi.');
     }).catch(()=>hud.showStatus('Ghi nhận tuyến gió trong bảng Thú cưỡi.'));
     return;
@@ -2284,7 +2287,7 @@ function interactWithItemPoint(site) {
   if (craneSites.includes(site)) {
     if (harvesting) return;
     harvesting=true;
-    void submitLoot({action:'crane',id:site.id}).then(result=>{
+    void submitLoot({action:'crane',id:site.id,birdId:craneProfile(player)?.id}).then(result=>{
       if (!result) return;
       hud.showStatus(result.message);
     }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});

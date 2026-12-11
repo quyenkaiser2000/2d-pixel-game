@@ -1,4 +1,4 @@
-import {craneJourney,craneNames,craneProgress,craneXpThresholds,restoreCrane} from './crane.js';
+import {craneJourney,restoreCraneRoster} from './crane.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import {forgeBoosters} from './equipment-crafting.js';
@@ -49,17 +49,6 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
     const amount = count(savedEquipment?.materials?.[id]);
     if (amount || id in equipment.materials) equipment.materials[id] = amount;
   }
-  const savedMaterials=savedEquipment?.materials;
-  const trait=count(savedMaterials?.[craneProgress.trait]);
-  if (trait>=1 && trait<=3) {
-    equipment.materials[craneProgress.trait]=trait;
-    equipment.materials[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),count(savedMaterials[craneProgress.xp]));
-    const tier=Math.max(1,Math.min(craneNames.length,count(savedMaterials[craneProgress.tier])));
-    equipment.materials[craneProgress.tier]=tier;
-    if (tier>=2 && [1,2].includes(savedMaterials[craneProgress.talent])) {
-      equipment.materials[craneProgress.talent]=savedMaterials[craneProgress.talent];
-    }
-  }
   const extra = count(savedEquipment?.materials?.[bagExtraKey] ?? savedEquipment?.bagExtra);
   equipment.bagExtra = Math.min(bagMaxSize - bagBaseSize, Math.floor(extra / bagSlotsPerPurchase) * bagSlotsPerPurchase);
   for (const id of equipment.inventory) {
@@ -84,7 +73,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const market = save?.journeys?.['vong-trieu'];
   const chapter = save?.journeys?.[chapterOneKey];
   player.journeys = {};
-  if (trait>=1 && trait<=3) player.journeys[craneJourney]=restoreCrane(save?.journeys?.[craneJourney]);
+  const stable=restoreCraneRoster(save?.journeys?.[craneJourney],savedEquipment?.materials);
+  if (stable) player.journeys[craneJourney]=stable;
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

@@ -15,7 +15,7 @@ import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
 import {isCrane,isMounted,craneMounts} from '../src/characters/mounts.js';
 import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
-  craneSkills,craneGearLevel,craneEscortLanding} from '../src/characters/crane.js';
+  craneSkills,craneGearLevel,craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
@@ -432,7 +432,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         const current = players.get(ws);
         current.wolfReward ??= profile.wolfReward;
-        if (profile.crane) void refreshCranePending(profile.accountId);
+        if (current.crane) void refreshCranePending(profile.accountId);
       }
       ws.on('message', async raw => {
         const player = players.get(ws);
@@ -495,7 +495,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           const to=bird.talent===1?route.long:route.to;
           if (!kheTrucCanWalk(to.x,to.y)) return;
-          const flight=player.craneFlight={at:now,from:{x:state.x,y:state.y},to,ms:route.ms??craneFlightMs,route:route.id,
+          const flight=player.craneFlight={at:now,from:{x:state.x,y:state.y},to,ms:route.ms??craneFlightMs,route:route.id,birdId:bird.id??legacyCraneId,
             direction:directionFromVector(to.x-state.x,to.y-state.y)};
           player.craneReadyAt=now+(bird.talent===2?9000:craneFlightCooldown)-(bird.trait===2?1500:0);
           player.trail.length=0;
@@ -814,9 +814,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!persistence?.readCranePending) return;
     const previous=craneReads.get(accountId);
     const read=Promise.resolve(previous).then(async()=>{
-      if (![...players.values()].some(player=>player.accountId===accountId)) return;
-      const pending=await persistence.readCranePending(accountId);
-      for (const player of players.values()) if (player.accountId===accountId) player.cranePending=pending;
+      const actor=[...players.values()].find(player=>player.accountId===accountId && player.crane);
+      if (!actor) return;
+      const birdId=actor.crane.id??legacyCraneId;
+      const pending=await persistence.readCranePending(accountId,birdId);
+      for (const player of players.values()) {
+        if (player.accountId===accountId && player.crane && (player.crane.id??legacyCraneId)===birdId) player.cranePending=pending;
+      }
     }).catch(error=>console.error('Không cập nhật được tiến độ Hạc đang chờ',error)).finally(()=>{
       if (craneReads.get(accountId)===read) craneReads.delete(accountId);
     });
@@ -826,12 +830,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   const pendingCraneLandings=new Map();
   let savingCraneLandings,nextCraneWrite=0;
-  function saveCraneLanding(player,route,now) {
+  function saveCraneLanding(player,{route,birdId},now) {
     const bird=player.crane, site=craneRouteById(route);
     if (!persistence?.recordCraneLanding || player.accountId==null || !bird || !site ||
-        bird.routes?.includes(route) || site.escort && bird.escort!==site.escort) return;
-    const key=player.accountId+':'+route;
-    pendingCraneLandings.set(key,{accountId:player.accountId,route,now});
+        (bird.id??legacyCraneId)!==birdId || bird.routes?.includes(route) || site.escort && bird.escort!==site.escort) return;
+    const key=player.accountId+':'+birdId+':'+route;
+    pendingCraneLandings.set(key,{accountId:player.accountId,route,now,birdId});
     void flushCraneLandings(now);
   }
 
@@ -840,11 +844,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     savingCraneLandings=(async()=>{
       try {
         for (const [key,landing] of pendingCraneLandings) {
-          await persistence.recordCraneLanding(landing.accountId,landing.route,landing.now);
+          await persistence.recordCraneLanding(landing.accountId,landing.route,landing.now,landing.birdId);
           pendingCraneLandings.delete(key);
           await refreshCranePending(landing.accountId);
-          for (const [ws,player] of players) if (player.accountId===landing.accountId && player.map===craneMap) {
-            send(ws,{t:'crane-flight',m:player.map,landed:landing.route});
+          for (const [ws,player] of players) if (player.accountId===landing.accountId && player.map===craneMap &&
+              player.crane && (player.crane.id??legacyCraneId)===landing.birdId) {
+            send(ws,{t:'crane-flight',m:player.map,landed:landing.route,birdId:landing.birdId});
           }
         }
       } catch (error) {
@@ -865,13 +870,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return result;
     }),
     delivered:deliverLoot,
-    playerMultiplier:player=>activeCrane(player,Date.now())?1+(player.crane.attributes.power??0)*.004:1,
+    playerMultiplier:player=>activeCrane(player,Date.now())?1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04:1,
     craneProof(species,player,now) {
       if (species.area!==craneMap || player.map!==craneMap || !activeCrane(player,now)) return;
       const trial=species.id===craneElite && !player.crane.elite?'hac-tran-gio'
         : species.id===craneEscortGuard && nearCraneEscort(player) && player.craneLandingWatch?.hp>0?'hac-bao-ve-bai-dap'
         : undefined;
-      return {accountId:player.accountId,trial};
+      return {accountId:player.accountId,birdId:player.crane.id,trial};
     },
     notify(species,key,ids) {
       for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
@@ -1876,7 +1881,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
-      if (crane!==undefined) player.crane=crane;
+      if (crane!==undefined) {
+        const changed=player.crane?.id!==crane?.id;
+        player.crane=crane;
+        if (changed) {
+          if (isCrane(player.state?.mt)) player.state.mt=undefined;
+          player.cranePending=undefined;
+          player.craneLandingWatch=undefined;
+          player.craneReturn=undefined;
+          player.craneShield=undefined;
+          player.craneBoostUntil=0;
+          if (crane) void refreshCranePending(player.accountId);
+        }
+      }
       if (spiritRoots) player.spiritRoots = spiritRoots;
       if (learnedSkills) player.learnedSkills = learnedSkills;
       const gained = stats.maxHp - player.stats.maxHp;
@@ -2103,7 +2120,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.craneFlight=undefined;
           player.state.st=0;
           player.state.cf=undefined;
-          if (!player.health.deadUntil) saveCraneLanding(player,flight.route,now);
+          if (!player.health.deadUntil) saveCraneLanding(player,flight,now);
         }
       }
       if (nearCraneEscort(player) && !player.health.deadUntil &&

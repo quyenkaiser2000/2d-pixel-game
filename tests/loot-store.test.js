@@ -10,7 +10,7 @@ import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equi
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
-import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites} from '../src/characters/crane.js';
+import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,mountSlotCount} from '../src/characters/crane.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 
 async function fixture(t) {
@@ -70,6 +70,58 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   Object.assign(changed.equipment.materials,{[craneProgress.trait]:1,[craneProgress.tier]:1,[craneProgress.xp]:0});
   const {progress}=guardProgress(snapshot,changed);
   assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
+});
+
+test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư chất và tuyến gió khi đổi hoặc thả',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('hac-nam-o',({equipment})=>{ equipment.materials[craneFood]=4; });
+  const at=id=>craneSites.find(site=>site.id===id);
+  const command=(id,args={})=>store.loot(who.hash,who.tab,{action:'crane',id,live:at(id)??{},...args,revision:who.read().revision});
+  const read=()=>restorePlayer(who.read().progress).player;
+  const slots=()=>read().journeys[craneJourney].slots;
+  const catchBird=async()=>{
+    assert.equal((await command('hac-ba-o')).status,200);
+    const capture=await command('hac-ngo-tinh');
+    assert.equal(capture.status,200);
+    assert.match(capture.result.message,/Tư chất \d+/);
+  };
+  for (let i=1;i<mountSlotCount;i++) await catchBird();
+  const birds=slots();
+  assert.equal(birds.length,4);
+  assert.equal(new Set(birds.map(bird=>bird.id)).size,4);
+  assert.equal(new Set(birds.map(craneAptitude)).size,4);
+  assert.ok(birds.every(bird=>bird.potential.every(score=>score>=480 && score<=544)));
+  assert.equal((await command('hac-ba-o')).status,409);
+  assert.equal((await command('hac-ngo-tinh')).status,409);
+  const old=birds[0], other=birds[1];
+  assert.equal(craneProfile(read()).id,old.id);
+  assert.equal((await command('feed')).status,200);
+  assert.equal((await command('rename',{targetId:'Bạch Vũ'})).status,200);
+  assert.equal((await command('select-crane',{targetId:other.id,live:{mounted:true}})).status,409);
+  assert.equal((await command('select-crane',{targetId:other.id})).status,200);
+  assert.equal(craneProfile(read()).xp,0);
+  assert.equal(craneProfile(read()).name,'');
+  assert.equal((await command('feed',{birdId:old.id})).status,409);
+  await store.recordCraneLanding(who.id,'hac-luong-gio',Date.now(),old.id);
+  await store.rewardHuntDefeat('truc-nha-thu','hunt:proof-slot',[who.id],Date.now(),{accountId:who.id,birdId:old.id});
+  assert.equal((await command('train')).status,409);
+  assert.deepEqual((await store.readCranePending(who.id,other.id)).craneLandings,[]);
+  assert.deepEqual((await store.readCranePending(who.id,old.id)).craneLandings,['hac-luong-gio']);
+  assert.equal((await command('select-crane',{targetId:old.id})).status,200);
+  assert.equal(craneProfile(read()).name,'Bạch Vũ');
+  assert.equal(craneProfile(read()).xp,36);
+  assert.equal((await command('train')).result.training,1);
+  assert.equal((await command('release-crane',{targetId:old.id,live:{mounted:true}})).status,409);
+  assert.equal((await command('release-crane',{targetId:old.id})).status,200);
+  assert.equal(slots()[0],null);
+  assert.equal(craneProfile(read()).id,other.id);
+  assert.equal((await store.readCranePending(who.id,old.id)).craneTraining,0);
+  assert.deepEqual((await store.readCranePending(who.id,old.id)).craneLandings,[]);
+  await catchBird();
+  assert.notEqual(slots()[0].id,old.id);
+  assert.equal(slots()[0].xp,0);
+  assert.deepEqual(slots().slice(1),birds.slice(1));
+  assert.ok(db.prepare("select objective from quest_progress where account_id=? and map='hac'").get(who.id));
 });
 
 test('Chứng nhận Hạc lưu qua các phiên và chỉ đổi được đúng một lần',async t=>{

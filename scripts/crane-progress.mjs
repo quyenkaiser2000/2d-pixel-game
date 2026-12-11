@@ -1,5 +1,7 @@
+import {randomInt,randomUUID} from 'node:crypto';
 import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,craneProfile,
-  craneProgress,craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane} from '../src/characters/crane.js';
+  craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane,
+  activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster} from '../src/characters/crane.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
@@ -7,30 +9,60 @@ const gift=(id,name,count=1)=>({id,name,count});
 
 export function applyCraneAction(player,{id,site,live,targetId,proof}) {
   const stock=player.equipment.materials;
-  const profile=craneProfile(player);
+  const stable=player.journeys[craneJourney];
+  const bird=activeCraneRecord(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
+  const vacant=stable?.slots.indexOf(null)??0;
   if (id==='hac-ba-o') {
-    if (profile || stock[craneBait]) return fail('Bạn đã có Hạc hoặc đang giữ mồi.');
+    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con Hạc trước.');
+    if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
     return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
   }
   if (site?.trait) {
-    if (profile || !stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
+    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi.');
+    if (!stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
     spend(craneBait,1);
-    stock[craneProgress.trait]=site.trait;
-    stock[craneProgress.tier]=1;
-    player.journeys[craneJourney]=restoreCrane({selected:'hac'});
-    return ok('Đã thuần hóa Dã Hạc. Mở bảng Thú cưỡi để lên Hạc.');
+    const roster=stable??(player.journeys[craneJourney]=restoreCraneRoster({slots:[]}));
+    const heldScores=new Set(roster.slots.filter(Boolean).map(craneAptitude));
+    const captured=restoreCrane({id:randomUUID(),trait:site.trait});
+    do {
+      captured.potential=Array.from({length:cranePotentialParts},()=>randomInt(cranePotentialMin,cranePotentialMax+1));
+    } while (heldScores.has(craneAptitude(captured)));
+    roster.slots[vacant]=captured;
+    if (!bird) {
+      roster.activeId=captured.id;
+      roster.selected='hac';
+    }
+    return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)}.`);
   }
-  if (!profile) return fail('Hãy thuần hóa Hạc trước.');
-  const bird=player.journeys[craneJourney];
-  const addXp=amount=>{ stock[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),profile.xp+amount); };
+  if (id==='select-crane' || id==='release-crane') {
+    const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
+    if (index<0) return fail('Hạc này không còn trong danh sách.');
+    if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    const slot=stable.slots[index];
+    if (id==='select-crane') {
+      if (bird.id!==slot.id) bird.deployed=false;
+      stable.activeId=slot.id;
+      return ok('Đã chọn '+(slot.name||'Hạc ở ô '+(index+2))+'.');
+    }
+    if (slot.deployed) return fail('Hãy thu Hạc về trước khi thả.');
+    const next=craneEvolutions[slot.tier-1];
+    if (next && slot.tier!==3 && craneEvolutionTrialDone(slot) && stock[next.item]>0) spend(next.item,1);
+    stable.slots[index]=null;
+    if (stable.activeId===slot.id) stable.activeId=stable.slots.find(Boolean)?.id??null;
+    if (!stable.activeId) stable.selected='con';
+    return {...ok(`Đã thả Hạc. Ô ${index+2} đã trống.`),released:slot.id};
+  }
+  if (!bird) return fail('Hãy thuần hóa Hạc trước.');
+  const profile=craneProfile(player);
+  const addXp=amount=>{ bird.xp=Math.min(craneXpThresholds.at(-1),bird.xp+amount); };
   const practice=amount=>{ bird.practice=Math.min(100,bird.practice+amount*(profile.trait===3?2:1)); };
   if (id==='hac-bai-lau') {
     if (profile.tier>=2) addXp(profile.tier>=4?24:12);
     return ok('Đã gom thức ăn và lông Hạc.',[gift(craneFood,'Thức Ăn Linh Thú'),gift(craneFeather,'Lông Hạc Rụng',2)]);
   }
   if (id==='hac-linh-vu') {
-    if (profile.level<5 || profile.tier!==1 || stock[craneQuill] || bird.healed || !stock[craneFood]) {
+    if (profile.level<5 || profile.tier!==1 || bird.healed || !stock[craneFood]) {
       return fail('Đưa Dã Hạc cấp 5 và một Thức Ăn Linh Thú đến chỗ Hạc bị thương.');
     }
     spend(craneFood,1);
@@ -41,19 +73,19 @@ export function applyCraneAction(player,{id,site,live,targetId,proof}) {
     if (!stock[craneFood] || (profile.level===50 && bird.bond===100)) return fail('Cần Thức Ăn Linh Thú và Hạc còn có thể tăng cấp hoặc thân mật.');
     spend(craneFood,1);
     bird.bond=Math.min(100,bird.bond+5);
-    if (profile.tier===1) stock[craneProgress.xp]=Math.min(craneXpThresholds[4],profile.xp+(profile.trait===3?36:30));
+    if (profile.tier===1) bird.xp=Math.min(craneXpThresholds[4],profile.xp+(profile.trait===3?36:30));
     else addXp(profile.trait===3?72:60);
     return ok('Đã cho Hạc ăn.');
   }
   if (id==='hac-bai-dap') {
     const next=craneEvolutions[profile.tier-1];
     if (!next || profile.level<next.level || (stock[craneFeather]??0)<next.feathers || !stock[next.item] ||
-        profile.tier===3 && !bird.elite || profile.tier===4 && bird.escort!==4) {
+        !craneEvolutionTrialDone(bird)) {
       return fail('Hạc chưa đủ cấp, nguyên liệu hoặc thử thách tiến hóa.');
     }
     spend(craneFeather,next.feathers);
     spend(next.item,1);
-    stock[craneProgress.tier]++;
+    bird.tier++;
     if (profile.tier===2) {
       bird.skills.push('thanh-phong');
       bird.support='thanh-phong';
@@ -113,7 +145,7 @@ export function applyCraneAction(player,{id,site,live,targetId,proof}) {
     return ok('Đã đặt tên cho Hạc.');
   }
   if (id==='select-con' || id==='select-hac') {
-    bird.selected=id.slice(7);
+    stable.selected=id.slice(7);
     return ok('Đã đổi thú cưỡi mặc định.');
   }
   if (id==='deploy' || id==='recall') {
@@ -129,7 +161,7 @@ export function applyCraneAction(player,{id,site,live,targetId,proof}) {
   }
   if (id==='talent-1' || id==='talent-2') {
     if (profile.tier<2) return fail('Cần Linh Hạc.');
-    stock[craneProgress.talent]=Number(id.at(-1));
+    bird.talent=Number(id.at(-1));
     return ok('Đã chọn thiên phú Đạp Gió.');
   }
   if (id==='high-talent-1' || id==='high-talent-2') {

@@ -6,6 +6,12 @@ export const craneFood = 'thuc-an-linh-thu';
 export const craneFeather = 'long-hac-rung';
 export const craneQuill = 'linh-vu-so-khai';
 export const craneJourney = 'hac';
+export const mountSlotCount=5;
+export const legacyCraneId='legacy';
+export const cranePotentialMin=480;
+export const cranePotentialMax=544;
+export const cranePotentialParts=4;
+const validCraneId=id=>id===legacyCraneId || typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
 export const craneProgress = Object.freeze({
   trait:'hac-to-chat', xp:'hac-kinh-nghiem', tier:'hac-bac', talent:'hac-thien-phu'
 });
@@ -83,35 +89,80 @@ export function restoreCrane(data) {
   const gear=Object.fromEntries(craneGear.map(({id})=>[id,cap(data?.gear?.[id],4)]));
   const gearOn=validList(data?.gearOn,craneGear.map(item=>item.id)).filter(id=>gear[id]>0);
   const attributes=Object.fromEntries(Object.keys(craneAttributes).map(id=>[id,cap(data?.attributes?.[id],49)]));
+  const tier=Math.max(1,cap(data?.tier,craneNames.length));
+  const potential=Array.from({length:cranePotentialParts},(_,index)=>
+    Math.max(cranePotentialMin,cap(data?.potential?.[index],cranePotentialMax)));
   return {
-    name:craneCustomName(data?.name), bond:cap(data?.bond,100), attributes, gear, gearOn,
+    id:validCraneId(data?.id)?data.id:legacyCraneId,
+    trait:[1,2,3].includes(data?.trait)?data.trait:0,
+    tier,xp:cap(data?.xp,craneXpThresholds.at(-1)),
+    talent:tier>=2 && [1,2].includes(data?.talent)?data.talent:0,
+    potential,name:craneCustomName(data?.name), bond:cap(data?.bond,100), attributes, gear, gearOn,
     skills:validList(data?.skills,craneSkills.map(skill=>skill.id)),
     manuals:validList(data?.manuals,craneSkills.map(skill=>skill.id)),
     support:craneSkills.some(skill=>skill.id===data?.support)?data.support:'',
     practice:cap(data?.practice,100), deployed:data?.deployed===true,
-    selected:craneMountIds.includes(data?.selected)?'hac':data?.selected==='hac'?'hac':'con',
     routes:validList(data?.routes,craneRoutes.map(route=>route.id)), highTalent:cap(data?.highTalent,2),
     healed:data?.healed===true, elite:data?.elite===true,
     escort:[0,1,2,3,4].includes(data?.escort)?data.escort:0,
     ribbon:data?.ribbon===true
   };
 }
-export function craneProfile(player) {
-  const stock=player?.equipment?.materials;
-  const trait=stock?.[craneProgress.trait];
+export function restoreCraneRoster(saved,materials) {
+  if (Array.isArray(saved?.slots)) {
+    const ids=new Set();
+    const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
+      const record=saved.slots[index];
+      if (!validCraneId(record?.id) || ![1,2,3].includes(record?.trait) || ids.has(record.id)) return null;
+      ids.add(record.id);
+      return restoreCrane(record);
+    });
+    const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
+    for (const bird of slots) if (bird && bird!==active) bird.deployed=false;
+    return {slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
+  }
+  const trait=materials?.[craneProgress.trait];
   if (![1,2,3].includes(trait)) return;
-  const xp=stock[craneProgress.xp]??0;
-  const level=craneXpThresholds.filter(amount=>xp>=amount).length;
-  const tier=Math.min(craneNames.length,Math.max(1,stock[craneProgress.tier]??1));
-  const bird=restoreCrane(player.journeys?.[craneJourney]);
-  const points=Math.max(0,level-1-Object.values(bird.attributes).reduce((sum,count)=>sum+count,0));
-  return {...bird,trait,xp,level,tier,talent:stock[craneProgress.talent]??0,points};
+  // Earlier saves stored the active Hạc's level and talent in the materials table.
+  const bird=restoreCrane({...saved,id:legacyCraneId,trait,xp:materials[craneProgress.xp],
+    tier:materials[craneProgress.tier],talent:materials[craneProgress.talent]});
+  const selected=saved?.selected==='hac' || craneMountIds.includes(saved?.selected)?'hac':'con';
+  return {activeId:bird.id,selected,slots:[bird,...Array(mountSlotCount-2).fill(null)]};
 }
+
+export function activeCraneRecord(player) {
+  const stable=player?.journeys?.[craneJourney];
+  return stable?.slots?.find(bird=>bird?.id===stable.activeId);
+}
+
+export function craneEvolutionTrialDone(bird) {
+  if (bird.tier===1) return bird.healed;
+  if (bird.tier===2) return craneRoutes.filter(route=>route.tier===2).every(route=>bird.routes.includes(route.id));
+  if (bird.tier===3) return bird.elite;
+  return bird.escort===4;
+}
+
+export function craneAptitude(bird) {
+  return bird.potential.reduce((total,point)=>total+point,0);
+}
+
+export function craneProfile(player,bird=activeCraneRecord(player)) {
+  if (!bird) return;
+  const level=craneXpThresholds.filter(amount=>bird.xp>=amount).length;
+  const points=Math.max(0,level-1-Object.values(bird.attributes).reduce((sum,count)=>sum+count,0));
+  return {...bird,level,points,aptitude:craneAptitude(bird),selected:player.journeys[craneJourney].selected};
+}
+
+export function craneAptitudeFactor(profile) {
+  const floor=cranePotentialParts*cranePotentialMin;
+  return ((profile?.aptitude??floor)-floor)/(cranePotentialParts*(cranePotentialMax-cranePotentialMin));
+}
+
 export function craneGearLevel(profile,id) {
   return profile?.gearOn?.includes(id)?profile.gear[id]:0;
 }
 export function craneSpeedBonus(profile) {
-  return (profile?.trait===1?.02:0)+craneGearLevel(profile,'yen')*.008+(profile?.attributes?.agility??0)*.001;
+  return (profile?.trait===1?.02:0)+craneGearLevel(profile,'yen')*.008+(profile?.attributes?.agility??0)*.001+craneAptitudeFactor(profile)*.012;
 }
 export function craneFlightPosition({from,to},progress) {
   return {x:from.x+(to.x-from.x)*progress,y:from.y+(to.y-from.y)*progress};

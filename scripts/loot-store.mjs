@@ -1,9 +1,9 @@
-import {isCraneProof,recordCraneHunt,findCraneProof} from './crane-proof-store.mjs';
+import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
-import {craneSites,craneJourney} from '../src/characters/crane.js';
+import {craneSites,craneJourney,activeCraneRecord} from '../src/characters/crane.js';
 import {applyCraneAction} from './crane-progress.mjs';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
@@ -203,13 +203,13 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,validateUse,getLive},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,getLive},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
-  let gifts,claimedIds,marker,supply,message,training;
+  let gifts,claimedIds,marker,supply,message,training,released;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
@@ -219,10 +219,12 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
       if (prior && Number(prior.last)+20_000>now) return failure('Bãi lau đang hồi lại.');
     }
-    const pending=isCraneProof(id)?yield* findCraneProof(accountId,id):undefined;
+    const active=activeCraneRecord(player);
+    if (birdId!==undefined && birdId!==active?.id) return failure('Bạn đã đổi Hạc. Hãy thao tác lại.');
+    const pending=active && isCraneProof(id)?yield* findCraneProof(accountId,id,active.id):undefined;
     const result=applyCraneAction(player,{id,site,live,targetId,proof:pending?.proof});
     if (result.error) return failure(result.error);
-    ({gifts,message,training}=result);
+    ({gifts,message,training,released}=result);
     claimedIds=pending?.events;
   } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
@@ -355,6 +357,11 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
+  if (getLive && action==='crane' && (id==='select-crane' || id==='release-crane')) {
+    const latest=getLive();
+    if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
+  }
+  if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);

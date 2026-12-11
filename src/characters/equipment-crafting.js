@@ -56,7 +56,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
 
   const refining = mode === 'refine';
   const {booster} = rule;
-  const plan=studyPlans.find(({recipe})=>recipe===blueprint.id);
+  const plan=studyPlans.find(({recipe,exchange})=>!exchange && recipe===blueprint.id);
   const blueprintBonus=plan && player.equipment.materials[learnedPlanKey(plan.id)] ? 5 : 0;
   const baseChance = Math.min(100,(refining ? 40 : rule.baseChance)+blueprintBonus);
   const {inventory, materials} = player.equipment;

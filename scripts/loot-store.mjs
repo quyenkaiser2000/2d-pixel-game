@@ -3,7 +3,7 @@ import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
-import {harvestSites,nearTideExchange} from '../src/maps/harvest-sites.js';
+import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
@@ -124,7 +124,12 @@ function* dungeonRecipients(runId,ids) {
 function* rewardEach(ids,source,event,now,windowKey) {
   const results=[];
   for (const id of ids) {
-    results.push({accountId:id,source,event,gifts:(yield* putLoot(id,event,source,now,windowKey)) ?? null});
+    const gifts=yield* putLoot(id,event,source,now,windowKey);
+    if (!gifts) {
+      const [existing]=yield query('select event_id from @loot_receipts where account_id=? and event_id=?',id,event);
+      if (existing) continue;
+    }
+    results.push({accountId:id,source,event,gifts:gifts??null});
   }
   return results;
 }
@@ -148,9 +153,16 @@ export function* persistBossLoot(bossId,state,batches,defeats,now) {
   for (const {lifeId,entries} of batches) yield* addWorldBossDamage(bossId,lifeId,entries);
   for (const {lifeId,at} of defeats) {
     const contributions=yield* worldBossContributions(bossId,lifeId);
-    const ids=contributions.filter(({damage})=>damage>=lootSources['kun-boss'].minDamage)
+    const threshold=lootSources['kun-boss'].minDamage;
+    const damageByAccount=new Map(contributions.map(({accountId,damage})=>[accountId,Math.floor(damage)]));
+    const event=`boss:${bossId}:${lifeId}`;
+    const ids=contributions.filter(({damage})=>damage>=threshold)
       .map(({accountId})=>accountId).sort((a,b)=>a-b);
-    results.push(...yield* rewardEach(ids,'kun-boss',`boss:${bossId}:${lifeId}`,at));
+    const rewarded=yield* rewardEach(ids,'kun-boss',event,at);
+    results.push(...rewarded.map(result=>({...result,damage:damageByAccount.get(result.accountId)})));
+    for (const {accountId,damage} of contributions) {
+      if (damage<threshold) results.push({accountId,source:'kun-boss',event,gifts:[],damage:Math.floor(damage),ineligible:true});
+    }
   }
   yield* saveWorldBoss(bossId,state,now);
   return results;
@@ -203,7 +215,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
     const near=drill ? nearKheDrill(live?.map,live) :
-      site && live?.map===site.map && Math.hypot(live.x-site.x,live.y-site.y)<=40;
+      site && isNearItemPoint(site,live?.map,live);
     if (!near) return failure('Hãy đến gần điểm thu thập.');
     if (drill && !live.kheDrillPassed) {
       return failure('Hãy lướt né đường kiếm rồi chém phản kích vào bia.');
@@ -268,7 +280,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     spend(id,1);
     gifts=[];
   } else if (action==='collection') {
-    if (id!=='tang-van-cac' || live?.map!=='tong-mon' || Math.hypot(live.x-3490,live.y-573)>55 ||
+    if (id!=='tang-van-cac' || !isNearItemPoint(relicCounter,live?.map,live,relicCounterRange) ||
         !relicIds.every(relic=>player.equipment.materials[relic])) return failure('Mang đủ bốn di vật tới Thủ các tại Tàng Vân Các.');
     marker='collection:'+id;
     const [prior]=yield query('select 1 as found from @loot_action_clock where account_id=? and source=?',accountId,marker);
@@ -312,20 +324,23 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   } else {
     exchange=lootExchanges.find(option=>option.id===id);
     if (!exchange) return failure('Món đổi không hợp lệ.',400);
-    if (exchange.cost.id==='vay-con-to' && !nearTideExchange(live?.map,live,52)) {
+    if (exchange.counter==='tide' && !nearTideExchange(live?.map,live)) {
       return failure('Hãy đến quầy đổi Bắc Minh tại Trấn Vọng Triều.');
     }
     if (exchange.unique && player.equipment.materials[exchange.gift.id]) return failure('Bạn đã có phần thưởng này.');
     if ([exchange.cost,exchange.extra].filter(Boolean).some(({id,count})=>(player.equipment.materials[id]??0)<count)) {
       return failure('Bạn chưa đủ nguyên liệu để đổi.');
     }
+    if (exchange.plan && !player.equipment.materials[learnedPlanKey(exchange.plan)]) return failure('Hãy học Bản Vẽ Băng Mạch trước.');
     if (exchange.requires) {
       const target=getEquipmentItem(exchange.gift.id.slice(5));
-      if (!canUseEquipment(player.tier,target)) return failure('Cần đạt Trúc Cơ tầng 1 để nâng đồ Bắc Minh.');
-      if (player.equipment.inventory.includes(targetId) && getEquipmentItem(targetId)?.blueprintId===exchange.requires) {
+      if (!canUseEquipment(player.tier,target)) return failure('Chưa đạt cảnh giới cần để nâng trang bị này.');
+      const source=getEquipmentItem(targetId);
+      if (player.equipment.inventory.includes(targetId) && source?.blueprintId===exchange.requires &&
+          (!exchange.fromGrade || source.gradeId===exchange.fromGrade)) {
         exchangeSource=targetId;
       }
-      if (!exchangeSource) return failure('Hãy chọn món Vọng Triều cùng ô để nâng.');
+      if (!exchangeSource) return failure('Hãy chọn đúng phôi trang bị để nâng.');
     }
     gifts=[exchange.gift];
   }
@@ -337,7 +352,8 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     const upgraded=added.items[0];
     const level=player.equipment.enhancements[exchangeSource]??0;
     delete player.equipment.enhancements[exchangeSource];
-    if (level>1) player.equipment.enhancements[upgraded.id]=Math.floor(level*.75);
+    const keptLevel=Math.floor(level*(exchange.keepEnhancement??.75));
+    if (keptLevel) player.equipment.enhancements[upgraded.id]=keptLevel;
     if (player.equipment.equipped[upgraded.slot]===exchangeSource) player.equipment.equipped[upgraded.slot]=upgraded.id;
   }
   if (exchange) {

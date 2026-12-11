@@ -1,12 +1,13 @@
+import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
 import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js';
-import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
+import {bagCapacity,canUseEquipment, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
 import {lootExchanges, lootSources} from '../characters/loot-catalog.js';
 import {huntCamps} from '../maps/regional-hunts.js';
 import {maps} from '../maps/index.js';
-import {closeItemDetail, describeItem, itemName, openItemDetail} from './item-detail.js';
+import {closeItemDetail, describeItem, itemName, lootEligibility, openItemDetail} from './item-detail.js';
 import {formatEquipmentBonuses, showItemImage} from './equipment-panel.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
 import {materialIconUrl} from './loot-icons.js';
@@ -144,7 +145,7 @@ export function bindItemWorkspace(dialog, actions) {
     const relics = relicIds.map(id=>stockRow(id,itemName(id),amount(id),'relics'));
     const excluded = new Set([...relicIds,...studyPlans.map(({id})=>id),...fieldSupplies.map(({id})=>id)]);
     const ingredients = Object.entries(player.cultivation.initiation.alchemy.materials).map(([id,count]) =>
-      stockRow(id==='frost'?'alchemy:frost':id,alchemyMaterials[id],count,'materials'));
+      stockRow(id==='herb'?id:`alchemy:${id}`,alchemyMaterials[id],count,'materials'));
     const materialRows = equipmentMaterials.filter(({id})=>!excluded.has(id) && !huntLookById.has(id))
       .map(({id,label})=>stockRow(id,label,materials[id],'materials'));
     return [...gear,...materialRows,...ingredients,...supplies,...plans,...relics].filter(row=>
@@ -208,8 +209,8 @@ export function bindItemWorkspace(dialog, actions) {
       return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
         {camp,icon:lootSources[camp.id].guaranteed?.[0]?.id??lootSources[camp.id].separate?.[0]?.gift.id, sprite:camp.id==='tuyet-lang'?undefined:sprite});
     });
-    return lootExchanges.filter(({cost}) => {
-      const type = cost.id==='vay-con-to'?'tide':cost.id==='bang-mach-tinh-hach'?'ice':
+    return lootExchanges.filter(({cost,counter}) => {
+      const type = counter==='tide'?'tide':cost.id==='bang-mach-tinh-hach'?'ice':
         ['lien-tam-chau','sa-giap-hach','dung-hoa-tam'].includes(cost.id)?'region':'other';
       return tab==='all' || tab===type;
     }).map(exchange=>entry(exchange.id,exchange.gift.name,`${amount(exchange.cost.id)} / ${exchange.cost.count} ${exchange.cost.name}`,
@@ -275,10 +276,14 @@ export function bindItemWorkspace(dialog, actions) {
       },!actions.account()||!amount(row.id));
       pane.append(use,feedback);
     }
-    if (lootExchanges.some(({cost})=>cost.id===row.id)) {
-      pane.append(button('Mở Đổi thưởng',()=>workspace.open('exchange',row.id==='vay-con-to'?'tide':undefined)));
+    const currencyExchanges=lootExchanges.filter(({cost})=>cost.id===row.id);
+    const tideCurrency=currencyExchanges.some(({counter})=>counter==='tide');
+    if (currencyExchanges.length) {
+      pane.append(button('Mở Đổi thưởng',()=>workspace.open('exchange',tideCurrency?'tide':undefined)));
     }
-    if (row.id==='vay-con-to') pane.append(button('Chỉ đường đến quầy',()=>actions.goToExchange()));
+    if (tideCurrency) {
+      pane.append(button('Chỉ đường đến quầy',()=>actions.goToExchange()));
+    }
     if (row.category==='plans') pane.append(button('Mở Chế tạo',()=>actions.openFeature('craft')));
     if (page==='relics') {
       const count = relicIds.filter(id=>amount(id)).length;
@@ -302,40 +307,78 @@ export function bindItemWorkspace(dialog, actions) {
 
   function showHunt({camp}) {
     const source = lootSources[camp.id];
-    const guaranteed = (source.guaranteed??[]).map(({name,count})=>`${name} ×${count}`);
+    const guaranteed = [...source.guaranteed??[],...source.extraRewards??[]].map(({name,count})=>`${name} ×${count}`);
     const chances = [...source.separate??[],...source.bonus??[]].map(({odds,gift})=>`${gift.name} ×${gift.count} · ${odds.toLocaleString('vi-VN')}%`);
-    if (source.limit) detail.append(node('p',`Thưởng cho người kết liễu · Tối đa ${source.limit} lượt/giờ`));
+    const eligibility=lootEligibility(source);
+    if (eligibility) detail.append(node('p',eligibility));
+    const suggested=cultivationTiers.find(tier=>tier.id===camp.suggestedTier);
+    if (suggested) detail.append(node('p',`Cảnh giới gợi ý · ${suggested.label}`));
+    if (camp.attacks) detail.append(itemList('Chiêu của quái',camp.attacks.map(({name})=>name)));
     if (guaranteed.length) detail.append(itemList('Rơi bảo đảm',guaranteed));
     if (chances.length) detail.append(itemList('Có thể rơi',chances));
-    if (camp.points.length) detail.append(button('Chỉ đường đến bãi săn',()=>actions.goToHunt(tab,camp.points[0])));
+    if (camp.points.length) detail.append(button('Chỉ đường đến bãi săn',()=>actions.goToHunt(tab,camp)));
+    if (camp.id==='suong-bi-tru') {
+      detail.append(node('p',`Kiếm hoặc Pháp Y Sương Liệp cần 4 Da Sương Bì · Đang có ${amount('da-suong-bi')}/4`),
+        button('Mở Chế tạo',()=>actions.openFeature('craft')));
+    }
   }
 
   function showExchange({exchange}) {
-    const {id,cost,gift,extra,requires,unique} = exchange;
-    const costs = [cost,extra].filter(Boolean);
+    const {id,cost,gift,extra,requires,unique,plan,fromGrade,keepEnhancement=.75} = exchange;
+    const costs=[cost,extra].filter(Boolean);
+    const player=actions.player();
     detail.append(itemList('Vật phẩm cần',costs.map(({id,name,count})=>`${name} · ${amount(id)} / ${count}`)));
-    const atCounter = cost.id!=='vay-con-to' || actions.nearExchange();
+    const atCounter=exchange.counter!=='tide' || actions.nearExchange();
     if (!atCounter) detail.append(button('Chỉ đường đến quầy Bắc Minh',()=>actions.goToExchange()));
+    const learned=!plan || Boolean(amount(learnedPlanKey(plan)));
+    if (!learned) detail.append(node('p','Cần học Bản Vẽ Băng Mạch trước.'));
+    const target=requires && getEquipmentItem(gift.id.slice(5));
+    const ready=!target || canUseEquipment(player.tier,target);
+    if (!ready) detail.append(node('p','Chưa đạt cảnh giới để nâng món này.'));
     let picker;
-    const unavailable = !actions.account() || !atCounter || costs.some(({id,count})=>amount(id)<count) || unique && amount(gift.id)>0;
-    const trade = button(requires?'Nâng trang bị':'Đổi',()=>submit({action:'exchange',id,targetId:picker?.value},`Đã nhận ${gift.name}.`),unavailable||Boolean(requires));
+    const unavailable=!actions.account() || !atCounter || !learned || !ready ||
+      costs.some(({id,count})=>amount(id)<count) || unique && amount(gift.id)>0;
+    const trade=button(requires?'Xác nhận nâng':'Đổi',
+      ()=>submit({action:'exchange',id,targetId:picker?.value},`Đã nhận ${gift.name}.`),unavailable||Boolean(requires));
     if (requires) {
-      picker = node('select');
-      picker.setAttribute('aria-label','Chọn trang bị Vọng Triều dùng để nâng');
-      picker.append(new Option('Chọn món Vọng Triều',''));
-      const {equipment} = actions.player();
+      picker=node('select');
+      picker.setAttribute('aria-label','Chọn phôi trang bị để nâng');
+      picker.append(new Option('Chọn phôi trang bị',''));
+      const {equipment}=player;
       for (const itemId of equipment.inventory) {
-        const item = getEquipmentItem(itemId);
-        if (item?.blueprintId===requires) picker.append(new Option(`${item.name} · ${item.qualityLabel} +${getEnhancementLevel(equipment,itemId)}`,itemId));
+        const item=getEquipmentItem(itemId);
+        if (item?.blueprintId===requires && (!fromGrade || item.gradeId===fromGrade)) {
+          picker.append(new Option(`${item.name} · ${item.qualityLabel} +${getEnhancementLevel(equipment,itemId)}`,itemId));
+        }
       }
-      picker.addEventListener('change',()=>{ trade.disabled=unavailable||!picker.value; });
-      detail.append(picker);
+      const preview=node('section');
+      preview.setAttribute('aria-live','polite');
+      picker.addEventListener('change',()=>{
+        trade.disabled=unavailable||!picker.value;
+        preview.replaceChildren();
+        if (!picker.value) return;
+        const source=getEquipmentItem(picker.value);
+        const current=getEnhancementLevel(equipment,picker.value);
+        const kept=Math.floor(current*keepEnhancement);
+        const fromStats=getEnhancedItemStats(equipment,source);
+        const toStats=getEnhancedItemStats(equipment,target,kept);
+        preview.append(itemList('Kết quả nâng',[
+          `Tiêu ${source.name} · ${source.qualityLabel} +${current}`,
+          `Nhận ${target.name} · ${target.qualityLabel} +${kept}`,
+          `Chỉ số phôi · ${formatEquipmentBonuses(fromStats)}`,
+          `Chỉ số sau nâng · ${formatEquipmentBonuses(toStats)}`
+        ]));
+      });
+      if (picker.options.length===1) preview.textContent='Chưa có phôi phù hợp trong túi.';
+      detail.append(picker,preview);
     }
     detail.append(trade);
+    if (unique && amount(gift.id)>0) detail.append(button('Mở trong Ngoại trang',()=>actions.openAppearance(gift.id)));
   }
 
   function render() {
     if (!page || !actions.player()) return;
+    if (page==='interaction') return;
     const isBag = page==='bag';
     dialog.dataset.itemPage = page;
     bagCount.hidden = !isBag;
@@ -391,12 +434,27 @@ export function bindItemWorkspace(dialog, actions) {
   }
 
   const workspace = {
-    open(next, filter) {
+    chooseInteraction(choices) {
+      page='interaction';
+      dialog.dataset.itemPage=page;
+      title.textContent='Chọn điểm tương tác';
+      status.textContent='';
+      bagCount.hidden=tabBar.hidden=detail.hidden=true;
+      layout.classList.remove('enhancement-bag');
+      list.classList.remove('enhancement-gallery');
+      list.replaceChildren(...choices.map(({label,run})=>{
+        const control=button(label,()=>{ dialog.close(); run(); });
+        control.className='item-workspace-row';
+        return control;
+      }));
+      if (!dialog.open) actions.openDialog(dialog);
+    },
+    open(next, filter, highlight) {
       if (!actions.player()) return;
       closeItemDetail();
       page = next;
       tab = filter ?? (page==='hunts'?camps.has(actions.map())?actions.map():'rung-tuyet':tabs[page]?.[0][0]);
-      selected = undefined;
+      selected = highlight;
       status.textContent = '';
       title.textContent = titles[page];
       render();
@@ -409,7 +467,7 @@ export function bindItemWorkspace(dialog, actions) {
   return workspace;
 }
 
-export function bindStudyPlans(host, {submitLoot,online}) {
+export function bindStudyPlans(host, {submitLoot,online,openLootExchange}) {
   const list = node('div',null,'item-plan-list');
   const status = node('p');
   status.setAttribute('role','status');
@@ -419,7 +477,7 @@ export function bindStudyPlans(host, {submitLoot,online}) {
   function render(current = player) {
     player = current;
     const stock = player.equipment.materials;
-    list.replaceChildren(...studyPlans.map(({id,name})=>{
+    list.replaceChildren(...studyPlans.map(({id,name,exchange})=>{
       const learned = Boolean(stock[learnedPlanKey(id)]);
       const row = node('section',null,'item-workspace-row');
       const copy = node('span');
@@ -444,6 +502,12 @@ export function bindStudyPlans(host, {submitLoot,online}) {
       info.type = 'button';
       info.addEventListener('click',()=>openItemDetail(id,player));
       row.append(art(id),copy,info,control);
+      if (learned && exchange) {
+        const upgrade=node('button','Mở nâng cấp tại quầy');
+        upgrade.type='button';
+        upgrade.addEventListener('click',()=>openLootExchange(lootExchanges.find(option=>option.id===exchange)));
+        row.append(upgrade);
+      }
       return row;
     }));
   }

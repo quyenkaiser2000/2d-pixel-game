@@ -1,4 +1,4 @@
-import {kheDrillSite,kheDrillMap,kheDrillTarget} from './khe-truc-drill.js';
+import {kheDrillSite,kheDrillMap,kheDrillTarget,nearKheDrill} from './khe-truc-drill.js';
 const node=(id,name,map,x,y,gifts,cooldown=90_000)=>Object.freeze({id,name,map,x,y,gifts,cooldown});
 const item=(id,name,count=1)=>({id,name,count});
 const once=Infinity;
@@ -24,10 +24,25 @@ export const harvestSites=[
   node('di-vat-sa-mac','Ấn cát','sa-mac',622,1043,[item('an-cat','Ấn Cát Xích Phong')],once),
   node('di-vat-bac-minh','Vảy hóa thạch','bac-minh',1053,1154,[item('vay-hoa-thach','Vảy Hóa Thạch Bắc Minh')],once)
 ];
-export const nearHarvest=(map,position,range=30)=>position && harvestSites.find(site=>
-  site.map===map && Math.hypot(position.x-site.x,position.y-site.y)<=range);
+export const harvestRange=40;
+export const tideExchangeRange=40;
+export const relicCounterRange=48;
 export const kheDrillHarvest=harvestSites.find(site=>site.id===kheDrillSite);
+export const tideExchange={id:'tide-exchange',map:'vong-trieu',x:731,y:307,name:'Quầy đổi Bắc Minh'};
+export const relicCounter={id:'relic-counter',map:'tong-mon',x:3490,y:573,name:'Tàng Vân Các'};
+export const itemPoints=[...harvestSites,tideExchange,relicCounter];
 
-export const tideExchange={map:'vong-trieu',x:731,y:307,name:'Quầy đổi Bắc Minh'};
-export const nearTideExchange=(map,position,range=38)=>position && map===tideExchange.map &&
-  Math.hypot(position.x-tideExchange.x,position.y-tideExchange.y)<=range;
+export function isNearItemPoint(site,map,position,range=harvestRange) {
+  return Boolean(position && site.map===map && Math.hypot(site.x-position.x,site.y-position.y)<=range);
+}
+
+export const nearTideExchange=(map,position)=>isNearItemPoint(tideExchange,map,position,tideExchangeRange);
+
+export function nearbyItemPoints(map,position) {
+  if (!position) return [];
+  return itemPoints.filter(site=>{
+    if (site===kheDrillHarvest) return nearKheDrill(map,position);
+    const range=site===relicCounter?relicCounterRange:site===tideExchange?tideExchangeRange:harvestRange;
+    return isNearItemPoint(site,map,position,range);
+  }).sort((a,b)=>Math.hypot(a.x-position.x,a.y-position.y)-Math.hypot(b.x-position.x,b.y-position.y));
+}

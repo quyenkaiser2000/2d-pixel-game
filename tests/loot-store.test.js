@@ -148,3 +148,52 @@ test('Rương Hàn Băng Huyền Thú và dơi trả về đồ của từng ng�
   assert.equal(chest[0].event,'clear:run-1');
   assert.ok(chest[0].gifts.some(({id})=>id==='bang-mach-tinh-hach'));
 });
+
+test('Bản vẽ đã học mở nâng Hộ Uyển Băng Mạch và giữ rèn cùng ô đang mặc', async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const phoi='hoang-bang-mach-bracers', refined='hoang-bang-mach-cuc-bracers';
+  const who=await playerAccount('nang_bang_mach',player=>{
+    player.equipment.inventory.push(phoi);
+    player.equipment.equipped.bracers=phoi;
+    player.equipment.enhancements[phoi]=8;
+    Object.assign(player.equipment.materials,{'ban-ve-bang-mach':1,'bang-mach-tinh-hach':3,'bang-toi-thach':1});
+  });
+  const act=(revision)=>store.loot(who.hash,who.tab,{action:'exchange',id:'bang-mach-bracers-upgrade',targetId:phoi,revision});
+  assert.equal((await act(1)).status,409);
+  assert.equal((await store.loot(who.hash,who.tab,{action:'study',id:'ban-ve-bang-mach',revision:1})).status,200);
+  assert.equal((await act(2)).status,200);
+  const {equipment}=who.read().progress;
+  assert.equal(equipment.equipped.bracers,refined);
+  assert.equal(equipment.enhancements[refined],8);
+  assert.ok(!equipment.inventory.includes(phoi));
+});
+
+test('Đổi Vây Lam Ngọc bằng ấn săn tại quầy, chỉ nhận một lần',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('vay_lam_ngoc',player=>{
+    Object.assign(player.equipment.materials,{'an-san-con':60,'vay-con-to':10});
+  });
+  const act=(revision,live)=>store.loot(who.hash,who.tab,{action:'exchange',id:'doi-vay-lam-ngoc',revision,live});
+  assert.equal((await act(1,{map:'bac-minh',x:0,y:0})).status,409);
+  assert.equal((await act(1,tideExchange)).status,200);
+  assert.equal((await act(2,tideExchange)).status,409);
+  const {materials}=who.read().progress.equipment;
+  assert.equal(materials['an-san-con'],30);
+  assert.equal(materials['vay-con-to'],10);
+  assert.equal(materials['vay-lam-ngoc'],1);
+});
+
+test('Côn Tổ ghi đóng góp, chỉ cấp Ấn Săn Côn theo lượt đủ điều kiện và không ghi trùng',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const a=await playerAccount('san_con_dat'),b=await playerAccount('san_con_thieu');
+  const state={lifeId:'con-1',hp:0},at=Date.now(),defeats=[{lifeId:state.lifeId,at}];
+  const batches=[{lifeId:state.lifeId,entries:[{accountId:a.id,damage:160},{accountId:b.id,damage:159}]}];
+  const results=await store.persistBossLoot('kun-ancestor',state,batches,defeats,at);
+  const eligible=results.find(({accountId})=>accountId===a.id);
+  assert.equal(eligible.damage,160);
+  assert.ok(eligible.gifts.some(({id,count})=>id==='an-san-con'&&count===1));
+  const below=results.find(({accountId})=>accountId===b.id);
+  assert.deepEqual({ineligible:below.ineligible,damage:below.damage,gifts:below.gifts},{ineligible:true,damage:159,gifts:[]});
+  const retry=await store.persistBossLoot('kun-ancestor',state,[],defeats,at);
+  assert.ok(!retry.some(({accountId})=>accountId===a.id));
+});

@@ -77,7 +77,7 @@ export function bindFeatureDialog(dialog, actions) {
   });
   return showFeature;
 
-  function showFeature(page, hero, combatPower) {
+  function showFeature(page, hero, combatPower, highlight) {
     viewedHero = hero;
     viewedCombatPower = combatPower;
     const {hp, qi, stamina, player} = hero;
@@ -127,7 +127,7 @@ export function bindFeatureDialog(dialog, actions) {
     if (page === 'alchemy') showAlchemy(player);
     if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }
     if (page === 'skills') showSkills(hero);
-    if (page === 'appearance') showAppearance(hero);
+    if (page === 'appearance') showAppearance(hero,highlight);
     if (page === 'achievements') void showAchievements(hero);
     if (page === 'quests') showChapterJournal(player);
     if (page === 'mounts') showMounts(hero);

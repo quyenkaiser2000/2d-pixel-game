@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
+import {nearbyItemPoints} from '../src/maps/harvest-sites.js';
 import {createSharedWolf} from '../scripts/pve-wolf.mjs';
 import {createPveMotion} from '../scripts/pve-motion.mjs';
 import {createBossSkills} from '../scripts/pve-boss-skills.mjs';
@@ -88,4 +89,37 @@ test('Quái vùng không đánh người đứng ở điểm chuyển bản đ�
   assert.deepEqual(hits,[]);
   for (let i=0;i<120;i++) { hunts.tick([outside],now,.066); now+=66; }
   assert.ok(hits.includes(2));
+});
+
+test('Điểm tương tác gần nhất lên trước và các điểm chồng lấn vẫn chọn được',()=>{
+  const port=nearbyItemPoints('vong-trieu',{x:755,y:291}).map(({id})=>id);
+  assert.equal(port[0],'di-vat-vong-trieu');
+  assert.ok(port.includes('tide-exchange'));
+  assert.equal(nearbyItemPoints('tong-mon',{x:904,y:1571})[0].id,'truc-bi');
+});
+
+test('Thủ lĩnh trả thưởng theo đóng góp và không cộng sát thương vượt máu còn lại',async ()=>{
+  let recipients;
+  const hunts=createRegionalHunts(new Map([['lien-vu',()=>true]]),{
+    async store(_source,_event,ids){recipients=ids;},notify(){},hitPlayer(){}
+  });
+  const time=Date.now();
+  const a=actor(1,1048,1411,120), b=actor(2,1048,1412,2000);
+  const leader=hunts.nearby('lien-vu',a.state).find(({key})=>key.startsWith('lien-dam-yeu-ngu:'));
+  assert.ok(leader.hit(a,1,time));
+  assert.ok(leader.hit(b,1,time+1));
+  await hunts.flush(time+2);
+  assert.deepEqual(recipients,[1,2]);
+});
+
+test('Bầy Hàn Nha Thử giới hạn hai con ra đòn cùng lúc',()=>{
+  const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer(){}});
+  const a=actor(1,351,278);
+  const time=Date.now();
+  for (let step=0;step<70;step++) {
+    const now=time+step*66;
+    hunts.tick([a],now,.066);
+    assert.ok(hunts.snapshots(a.map,a.state,now)
+      .filter(mob=>mob.species==='han-nha-thu' && mob.phase==='windup').length<=2);
+  }
 });

@@ -1,5 +1,4 @@
 import {travelPoint,atTravelPoint} from './maps/travel.js';
-import {nearKheDrill} from './maps/khe-truc-drill.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
@@ -59,8 +58,8 @@ import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
 import {bindLootPanel} from './ui/loot-panel.js';
 import {bindItemWorkspace} from './ui/item-workspace.js';
-import {kheDrillHarvest,nearHarvest,nearTideExchange,tideExchange} from './maps/harvest-sites.js';
-import {huntSpecies} from './maps/regional-hunts.js';
+import {kheDrillHarvest,nearbyItemPoints,nearTideExchange,tideExchange,relicCounter,isNearItemPoint,relicCounterRange} from './maps/harvest-sites.js';
+import {huntCamps,huntLeash,huntSpecies} from './maps/regional-hunts.js';
 import {materialIconUrl} from './ui/loot-icons.js';
 import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
@@ -494,6 +493,10 @@ async function decomposeItem(itemId) {
 
 const showFeature = bindFeatureDialog(featureDialog, {
   submitLoot,
+  openLootExchange(exchange) {
+    featureDialog.close();
+    itemWorkspace.open('exchange',exchange.counter==='tide'?'tide':exchange.cost.id==='bang-mach-tinh-hach'?'ice':'other',exchange.id);
+  },
   online:()=>Boolean(onlineAccount),
   choosingRoot:()=>Boolean(firstRootRite),
   async chooseFirstRoot(element) {
@@ -1919,7 +1922,7 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
-    autoButton.disabled=safeMaps.has(id) && !sharedPveMaps.has(id);
+    autoButton.disabled=safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id);
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
@@ -2153,48 +2156,71 @@ async function submitLoot(command) {
   return result;
 }
 let harvesting=false;
-function tryLootInteract() {
-  if (onlineAccount && nearTideExchange(activeMap,liveHero) && !isDialogOpen()) {
-    itemWorkspace.open('exchange','tide');
-    return true;
-  }
-  if (!onlineAccount) return false;
-  if (nearItemPoint(relicCounter) && !isDialogOpen()) {
-    itemWorkspace.open('relics');
-    return true;
-  }
-  const atDrill=nearKheDrill(activeMap,liveHero);
-  if (atDrill && presence.me()?.kheDrill?.phase!=='complete') {
-    presence.startKheDrill();
-    return true;
-  }
-  const site=atDrill ? kheDrillHarvest : nearHarvest(activeMap,liveHero);
-  if (!site) return false;
-  if (!harvesting) {
-    harvesting=true;
-    void submitLoot({action:'harvest',id:site.id}).then(result=>{
-      if (result) hud.showStatus('Đã thu thập '+site.name+'.');
-    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
-  }
-  return true;
+function itemPointLabel(site) {
+  if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
+  if (site===relicCounter) return 'Sưu tầm di vật';
+  return site.name;
 }
-const relicCounter={map:'tong-mon',x:3490,y:573,name:'Tàng Vân Các'};
-const nearItemPoint=point=>Boolean(liveHero && activeMap===point.map && Math.hypot(liveHero.x-point.x,liveHero.y-point.y)<=48);
-async function guideToItemPoint(point) {
+function tryLootInteract() {
+  if (!onlineAccount || !liveHero || liveHero.hp<=0 || isDialogOpen()) return false;
+  const points=nearbyItemPoints(activeMap,liveHero);
+  if (points.length>1) itemWorkspace.chooseInteraction(points.map(site=>({
+    label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
+  })));
+  else if (points.length) interactWithItemPoint(points[0]);
+  return points.length>0;
+}
+function interactWithItemPoint(site) {
+  if (!nearbyItemPoints(activeMap,liveHero).includes(site) || liveHero.hp<=0) return;
+  if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
+  if (site===relicCounter) { itemWorkspace.open('relics'); return; }
+  if (site===kheDrillHarvest && presence.me()?.kheDrill?.phase!=='complete') {
+    presence.startKheDrill();
+    return;
+  }
+  if (harvesting) return;
+  harvesting=true;
+  void submitLoot({action:'harvest',id:site.id}).then(result=>{
+    if (result) hud.showStatus('Đã thu thập '+site.name+'.');
+  }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
+}
+async function guideToItemPoint(point, hunt) {
   itemWorkspace.close();
   if (point.map!==activeMap) {
     if (!await walkToDeparture(point.map) || !await showMap(point.map)) return;
     rememberMapInUrl(point.map);
   }
-  if (!await game?.goTo?.(point.x,point.y,{arrivalRadius:30})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
+  if (!game) return;
+  if (hunt) {
+    const radius=huntLeash+26;
+    const candidates=hunt.points.flatMap(([x,y])=>Array.from({length:12},(_,index)=>({
+      x:Math.round(x+radius*Math.cos(index*Math.PI/6)),y:Math.round(y+radius*Math.sin(index*Math.PI/6))
+    }))).filter(({x,y})=>game.world.canWalk(x,y) &&
+      (huntCamps.get(point.map)??[]).every(camp=>camp.points.every(([a,b])=>Math.hypot(x-a,y-b)>huntLeash+12)))
+      .sort((a,b)=>Math.hypot(a.x-liveHero.x,a.y-liveHero.y)-Math.hypot(b.x-liveHero.x,b.y-liveHero.y));
+    for (const candidate of candidates.slice(0,6)) {
+      if (await game.goTo(candidate.x,candidate.y,{arrivalRadius:9})) {
+        hud.showStatus('Đang dẫn đến lối tiếp cận '+point.name+'.');
+        return;
+      }
+    }
+    hud.showStatus('Chưa tìm được lối tiếp cận an toàn cho '+point.name+'.');
+    return;
+  }
+  if (!await game.goTo(point.x,point.y,{arrivalRadius:24})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
   else hud.showStatus('Đang dẫn đường đến '+point.name+'.');
 }
+let itemInteractionLabel;
 function showItemInteraction() {
-  if (!onlineAccount || !liveHero || pendingMap || liveHero.hp<=0) return;
-  const label = nearTideExchange(activeMap,liveHero) ? 'Đổi thưởng Bắc Minh' : nearItemPoint(relicCounter) ? 'Sưu tầm di vật' : '';
-  if (!label) return;
-  hud.interactButton.hidden = false;
-  setText(hud.interactLabel,label);
+  const points=onlineAccount && liveHero && !pendingMap && liveHero.hp>0 ? nearbyItemPoints(activeMap,liveHero) : [];
+  if (!points.length) {
+    if (itemInteractionLabel && hud.interactLabel.textContent===itemInteractionLabel) hud.interactButton.hidden=true;
+    itemInteractionLabel=undefined;
+    return;
+  }
+  itemInteractionLabel=points.length===1?itemPointLabel(points[0]):'Chọn điểm tương tác';
+  hud.interactButton.hidden=false;
+  setText(hud.interactLabel,itemInteractionLabel);
 }
 function openItemFeature(page) {
   if (!liveHero || pendingMap) return;
@@ -2209,13 +2235,18 @@ function openItemFeature(page) {
 const itemWorkspace=bindItemWorkspace(itemDialog,{
   player:()=>player, account:()=>onlineAccount, map:()=>activeMap, openDialog,
   submit:submitLoot, decompose:decomposeItem, load:accounts.loadLoot, openFeature:openItemFeature,
-  nearExchange:()=>Boolean(nearTideExchange(activeMap,liveHero,48)),
-  nearRelics:()=>nearItemPoint(relicCounter),
-  nearHarvest:()=>nearKheDrill(activeMap,liveHero)||nearHarvest(activeMap,liveHero),
+  nearExchange:()=>nearTideExchange(activeMap,liveHero),
+  nearRelics:()=>isNearItemPoint(relicCounter,activeMap,liveHero,relicCounterRange),
+  nearHarvest:()=>nearbyItemPoints(activeMap,liveHero).some(site=>site.gifts),
   harvest:tryLootInteract,
   goToExchange:()=>guideToItemPoint(tideExchange),
   goToRelics:()=>guideToItemPoint(relicCounter),
-  goToHunt:(map,[x,y])=>guideToItemPoint({map,x,y,name:'bãi săn'})
+  goToHunt:(map,camp)=>guideToItemPoint({map,name:lootSources[camp.id].name},camp),
+  openAppearance(id) {
+    itemWorkspace.close();
+    showFeature('appearance',liveHero,liveCombatPower,id);
+    openDialog(featureDialog);
+  }
 });
 for (const button of document.querySelectorAll('[data-item-open]')) {
   button.addEventListener('click',()=>{
@@ -2235,15 +2266,23 @@ bindLootPanel(document.querySelector('[data-loot-kun]'),{...activityLoot,sources
 const huntClaims=[];
 let claimingHunts=false;
 async function claimHuntLoot() {
-  if (claimingHunts) return;
+  if (claimingHunts || playBlocked) return;
   claimingHunts=true;
   try {
     for (let busy=0;huntClaims.length && busy<40;) {
-      const {event,gifts,name}=huntClaims[0];
+      const claim=huntClaims[0];
+      const {event,gifts,name}=claim;
       let result;
       try { result=await submitLoot({action:'claim',id:event}); }
       catch (error) {
+        if ((!error.status || error.status>=500) && (claim.retries??0)<3) {
+          claim.retries=(claim.retries??0)+1;
+          busy++;
+          await new Promise(resolve=>setTimeout(resolve,650*claim.retries));
+          continue;
+        }
         huntClaims.shift();
+        if (error.message==='Phần thưởng đã nhận hoặc chưa có.') continue;
         rewards.show(gifts.map(({id,name:label,count})=>({label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
         showStatus(`${error.message} Đồ của ${name} đang ở Thưởng chờ nhận.`);
         continue;
@@ -2254,6 +2293,7 @@ async function claimHuntLoot() {
     }
   } finally {
     claimingHunts=false;
+    if (huntClaims.length && !playBlocked) setTimeout(()=>void claimHuntLoot(),1000);
     void itemWorkspace.refresh();
   }
 }
@@ -2263,15 +2303,20 @@ function queueLootClaim(event,gifts,name) {
   void claimHuntLoot();
 }
 // Đồ rơi từ quái vùng, dơi Băng Mạch, rương bí cảnh và Côn Tổ: nhận thẳng vào túi.
-presence.onHuntDefeat(({t,kind,event,gifts,limited})=>{
+presence.onHuntDefeat(({t,kind,event,gifts,limited,damage,ineligible})=>{
   if (t!=='hunt-loot') return;
   const source=lootSources[kind];
   const name=source?.name ?? huntSpecies.get(kind)?.name ?? 'quái';
-  if (limited) {
-    showStatus(`${name}: đã hết lượt thưởng ${source?.window==='hour'?'trong giờ':'hôm nay'}.`);
-    return;
+  const contribution=Number.isFinite(damage)?` · ${damage.toLocaleString('vi-VN')} sát thương`:'';
+  if (ineligible) showStatus(`${name}${contribution} · Chưa đủ ${source.minDamage} sát thương để nhận thưởng.`);
+  else if (limited) {
+    const period=source?.window==='hour'?'trong giờ':source?.window==='run'?'trong lượt bí cảnh':'hôm nay';
+    showStatus(`${name}${contribution} · Đã hết lượt thưởng ${period}.`);
+  } else if (!gifts?.length) showStatus(`${name} không rơi vật phẩm lần này.`);
+  else {
+    if (contribution) showStatus(`${name}${contribution} · Đủ điều kiện nhận thưởng.`);
+    queueLootClaim(event,gifts,name);
   }
-  queueLootClaim(event,gifts,name);
 });
 // Đồ phát khi người chơi đang thoát game (ví dụ rương bí cảnh chốt sau khi rời): nhận khi vào lại.
 async function sweepPendingLoot() {

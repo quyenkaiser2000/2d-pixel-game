@@ -1,7 +1,7 @@
 import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
 import {drawKheDrill} from '../maps/render-khe-drill.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
-import {harvestSites,kheDrillHarvest,nearHarvest,tideExchange,nearTideExchange} from '../maps/harvest-sites.js';
+import {itemPoints,kheDrillHarvest,nearbyItemPoints} from '../maps/harvest-sites.js';
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {createHuntRenderer} from '../maps/render-regional-hunts.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
@@ -292,9 +292,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawHunts(presence.hunts().filter(visible),renderOptions.project??((x,y)=>[x,y]),lockedId,performance.now());
       if (presence.me()) {
         const project=renderOptions.project??((x,y)=>[x,y]);
-        const near=nearHarvest(presence.map(),hero);
+        const nearby=nearbyItemPoints(presence.map(),hero);
         if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
-        for (const site of [...harvestSites,tideExchange]) {
+        for (const site of itemPoints) {
           if (site===kheDrillHarvest || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
           const [x,y]=project(site.x,site.y);
           ctx.save();
@@ -303,9 +303,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           ctx.fillRect(-2,-4,4,4);
           ctx.fillStyle='#ffecc2';
           ctx.fillRect(-1,-5,2,6);
-          if (site===near || site===tideExchange && nearTideExchange(presence.map(),hero)) {
+          if (site===nearby[0]) {
             ctx.textAlign='center'; ctx.font='bold 11px system-ui'; ctx.strokeStyle='#13232e'; ctx.lineWidth=3;
-            const label='E · '+site.name;
+            const label='E · '+(nearby.length>1?'Chọn điểm tương tác':site.name);
             ctx.strokeText(label,0,-12); ctx.fillText(label,0,-12);
           }
           ctx.restore();

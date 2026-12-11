@@ -212,11 +212,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const {boss:kunRules}=sharedPveMaps.get(seaMapId);
   // Sát thương mới chưa ghi, theo từng đời boss: Map<lifeId, Map<accountId, damage>>.
   const kunPending=new Map(), kunDefeats=[];
+  const kunContribution=new Map();
+  let kunContributionLife;
   let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
     onDamage(player,dealt) {
       if (player.accountId==null || !(dealt>0)) return;
       const life=kunEncounter.life();
+      if (kunContributionLife!==life) {
+        kunContribution.clear();
+        kunContributionLife=life;
+      }
+      const accountId=Number(player.accountId);
+      kunContribution.set(accountId,(kunContribution.get(accountId)??0)+dealt);
       const byAccount=kunPending.get(life) ?? new Map();
       kunPending.set(life,byAccount);
       byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
@@ -271,12 +279,18 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     })();
     return kunSaving;
   }
-  void Promise.resolve(persistence?.loadWorldBoss?.(kunRules.id)).then(row=>{
+  void Promise.resolve(persistence?.loadWorldBoss?.(kunRules.id)).then(async row=>{
     const now=Date.now(), schedule=bossSchedule(now);
     // Chỉ khôi phục bản lưu thuộc khung giờ đang mở; khung cũ thì boss bắt đầu lại đầy máu.
     if (row && schedule.open && row.updatedAt>=schedule.windowStart && kunEncounter.restore(row,now)) {
       kunSaved={lifeId:row.lifeId,hp:row.hp};
       kunWindow=schedule.windowStart;
+      const contributions=await persistence.worldBossContributions?.(kunRules.id,row.lifeId);
+      if (kunEncounter.life()!==row.lifeId) return;
+      kunContributionLife=row.lifeId;
+      for (const {accountId,damage} of contributions??[]) {
+        kunContribution.set(accountId,(kunContribution.get(accountId)??0)+damage);
+      }
     }
   }).catch(error=>console.error('Không nạp được trạng thái boss thế giới',error)).finally(()=>{ kunLoaded=true; });
   function persistDungeonLoot(room,now) {
@@ -679,9 +693,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
   // Báo người nhận đồ vừa rơi (quái vùng, dơi, rương bí cảnh, Côn Tổ); client tự nhận vào túi.
   // gifts null nghĩa là đã hết lượt thưởng của nguồn này trong khung giờ hoặc ngày.
-  function deliverLoot({source,event,accountId,gifts}) {
+  function deliverLoot({source,event,accountId,gifts,damage,ineligible}) {
     for (const [ws,player] of players) if (Number(player.accountId)===Number(accountId)) {
-      send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null});
+      send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null,damage,ineligible});
     }
   }
   const huntWalkability=new Map(walkableByMap);
@@ -694,12 +708,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});
       }
     },
-    hitPlayer(player,species) {
+    hitPlayer(player,species,multiplier=1) {
       if (player.safeUntil>Date.now() || player.state.da || player.state.j?.[0]>7) return;
-      const damage=calculateHitDamage(1,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
+      const damage=calculateHitDamage(multiplier,species.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
       const element=species.area===lavaMapId?'heat':species.area===wolfMap?'cold':
         ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
-      if (hurt(player,damage,element)) player.huntHurt={name:species.name,at:Date.now()};
+      if (!hurt(player,damage,element)) return false;
+      player.huntHurt={name:species.name,at:Date.now()};
+      return true;
     }
   });
   let wolfPending,wolfWriting=false,wolfRetryAt=0;
@@ -1736,7 +1752,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         hp:schedule.open?hp:kunRules.maxHp,maxHp:kunRules.maxHp,defeated:schedule.open && phase==='defeated',
         respawnAt:phase==='defeated' && respawnMs!==undefined ? now+respawnMs : undefined,
         fighters:schedule.open?seaVisitors.length:0};
-      for (const ws of players.keys()) send(ws,info);
+      for (const [ws,player] of players) {
+        const damage=kunContributionLife===kunEncounter.life() ? kunContribution.get(Number(player.accountId))??0 : 0;
+        send(ws,{...info,damage:Math.floor(damage)});
+      }
     }
     const kunSnapshot=kunEncounter.snapshot(now);
     if (now>=kunNextSave) { kunNextSave=now+5000; void persistKun(now); }

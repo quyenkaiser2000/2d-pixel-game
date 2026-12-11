@@ -1,5 +1,5 @@
 import {lootSources} from '../characters/loot-catalog.js';
-import {itemDetailButton} from './item-detail.js';
+import {itemDetailButton,lootEligibility} from './item-detail.js';
 
 export function bindLootPanel(container,{sources,filter,rewards,exchange,player,load,online}) {
   const details = document.createElement('details');
@@ -25,7 +25,14 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
       row.append(chance);
       list.append(row);
     }
-    details.append(heading,list);
+    details.append(heading);
+    const rule=lootEligibility(source);
+    if ((rule && filter!=='boss') || id==='ice-boss') {
+      const note=document.createElement('p');
+      note.textContent=rule || 'Rương dành cho thành viên đã vào và gây sát thương lên boss trong lượt.';
+      details.append(note);
+    }
+    details.append(list);
   }
   const controls = document.createElement('div');
   controls.className = 'activity-loot-actions';
@@ -44,16 +51,20 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
   if (filter==='boss') {
     const source = lootSources['kun-boss'];
     const eligibility = document.createElement('p');
-    const text = `Cần gây ${source.minDamage} sát thương · Tối đa ${source.limit} lượt thưởng mỗi ngày.`;
-    eligibility.textContent = text;
-    summary.after(eligibility);
-    details.addEventListener('toggle',async ()=>{
-      if (!details.open || !online()) return;
+    const text=lootEligibility(source);
+    eligibility.textContent=text;
+    container.prepend(eligibility);
+    async function refresh() {
+      if (!online()) return;
       try {
         const {kunLeft}=await load();
-        eligibility.textContent=`${text} Hôm nay còn ${kunLeft} lượt.`;
+        eligibility.textContent=`${text} · Hôm nay còn ${kunLeft} lượt.`;
       } catch { eligibility.textContent=text; }
-    });
+    }
+    const dialog=container.closest('dialog');
+    const observer=new MutationObserver(()=>{ if (dialog.open) void refresh(); });
+    observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+    details.addEventListener('toggle',()=>{ if (details.open) void refresh(); });
     link('Xem quầy đổi Bắc Minh',()=>exchange('tide'));
   }
   container.append(details,controls);

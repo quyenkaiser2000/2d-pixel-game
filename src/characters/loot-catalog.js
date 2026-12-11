@@ -1,5 +1,8 @@
 import {huntLookById} from './hunt-cosmetics.js';
 const material=(id,name,area)=>Object.freeze({id,name,area});
+export const iceBracersPlan='ban-ve-bang-mach';
+export const kunFinMarks='an-san-con';
+export const wolfEncounterExtras=Object.freeze({stones:12,core:1,frost:1,fragments:1});
 export const regionalMaterials=Object.freeze([
   material('tung-moc-tam','Tùng Mộc Tâm','Tông Môn'),
   material('truc-bi','Trúc Bì','Khê Trúc'),
@@ -23,6 +26,7 @@ export const regionalMaterials=Object.freeze([
   material('dung-hoa-tam','Dung Hỏa Tâm','Dung Nham'),
   material('lam-trieu-sa','Lam Triều Sa','Trấn Vọng Triều · Biển Bắc Minh'),
   material('hai-linh-chau','Hải Linh Châu','Trấn Vọng Triều · Côn Tổ Bắc Minh'),
+  material(kunFinMarks,'Ấn Săn Côn','Biển Bắc Minh'),
   material('vay-con-to','Vảy Côn Tổ','Biển Bắc Minh')
 ]);
 
@@ -30,7 +34,7 @@ const reward=(id,name,count=1)=>Object.freeze({id,name,count});
 const chance=(odds,gift)=>Object.freeze({odds,gift});
 const token=(id,name)=>reward(id,name);
 const ordinary=(name,main,side)=>({name,limit:60,window:'hour',separate:[chance(65,main),chance(12,side)]});
-const leader=(name,core,common,booster,plan,gear)=>({name,limit:4,window:'hour',
+const leader=(name,core,common,booster,plan,gear)=>({name,limit:4,window:'hour',minShare:.15,
   guaranteed:[core,common],
   bonus:[chance(5,booster),chance(3,plan),chance(2,gear)]
 });
@@ -61,22 +65,26 @@ export const lootSources=Object.freeze({
   'hai-giap-trung':ordinary('Hải Giáp Trùng',reward('lam-trieu-sa','Lam Triều Sa'),reward('hai-linh-chau','Hải Linh Châu')),
   'tuyet-lang':{name:'Tuyết Lang',limit:12,window:'hour',guaranteed:[reward('fang','Nanh Tuyết Lang',2),reward('hide','Da Tuyết Lang',2),
     reward('frost','Hàn tinh'),reward('linh-thiet','Linh Thiết',2)],
+    extraRewards:[reward('linh-thach','Linh Thạch',wolfEncounterExtras.stones),
+      reward('alchemy:core','Yêu Đan Tuyết Lang',wolfEncounterExtras.core),
+      reward('alchemy:frost','Hàn Tinh Luyện Đan',wolfEncounterExtras.frost),
+      reward('root-fragment','Mảnh linh căn',wolfEncounterExtras.fragments)],
     separate:[chance(.5,reward('cuc-linh-tuy','Cực Linh Tủy')),chance(12,reward('phu-ho-ren','Phù Hộ Rèn')),
       chance(.5,token('kiem-bach-nha','Kiếm Bạch Nha'))]},
   'pvp-victory':{name:'Đấu Kiếm',limit:3,guaranteed:[reward('an-kiem-dau','Ấn Kiếm Đấu')]},
   'ice-bat':{
-    name:'Hàn Dực Băng Bức',limit:3,
+    name:'Hàn Dực Băng Bức',limit:3,window:'run',
     separate:[chance(65,reward('frost','Hàn tinh')),chance(12,reward('linh-thiet','Linh Thiết'))]
   },
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
     guaranteed:[reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),reward('frost','Hàn tinh',2),reward('linh-thach','Linh Thạch',15)],
-    bonus:[chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),chance(2,token('ban-ve-bang-mach','Bản Vẽ Băng Mạch')),
+    bonus:[chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),chance(2,token(iceBracersPlan,'Bản Vẽ Băng Mạch')),
       chance(1,reward('gear:hoang-bang-mach-bracers','Hộ Uyển Băng Mạch')),chance(.5,token('kiem-quang-bang-vu','Kiếm Quang Băng Vũ'))]
   },
   'kun-boss':{
     name:'Côn Tổ Bắc Minh',limit:2,minDamage:160,
-    guaranteed:[reward('vay-con-to','Vảy Côn Tổ')],
+    guaranteed:[reward('vay-con-to','Vảy Côn Tổ'),reward(kunFinMarks,'Ấn Săn Côn')],
     bonus:[chance(5,reward('hai-linh-chau','Hải Linh Châu')),chance(.75,reward('gear:hoang-bac-minh-pendant','Ngọc Bội Bắc Minh')),
       chance(.25,token('vay-lam-ngoc','Vây Lam Ngọc'))]
   }
@@ -89,7 +97,8 @@ export const lootCollectibles=[
 ];
 
 const cosmeticExchange=(id,cost)=>({
-  id:'doi-'+id,cost,gift:token(id,huntLookById.get(id).name),unique:true
+  id:'doi-'+id,cost,gift:token(id,huntLookById.get(id).name),unique:true,
+  counter:['vay-con-to',kunFinMarks].includes(cost.id)?'tide':undefined
 });
 const slots=[['weapon','Kiếm'],['armor','Pháp Y'],['bracers','Hộ Uyển'],['boots','Hài'],['ring','Nhẫn'],['pendant','Ngọc Bội']];
 export const lootExchanges=Object.freeze([
@@ -99,7 +108,10 @@ export const lootExchanges=Object.freeze([
   ...slots.map(([slot,name])=>({id:'bang-mach-'+slot,cost:reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',3),
     gift:reward('gear:hoang-bang-mach-'+slot,name+' Băng Mạch'),
     extra:slot==='weapon'?reward('bang-toi-thach','Băng Tôi Thạch',1):undefined})),
-  ...slots.map(([slot,name])=>({id:'bac-minh-'+slot,cost:reward('vay-con-to','Vảy Côn Tổ',4),requires:'hoang-vong-trieu-'+slot,
+  {id:'bang-mach-bracers-upgrade',requires:'hoang-bang-mach-bracers',fromGrade:'thuong',
+    plan:iceBracersPlan,keepEnhancement:1,cost:reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',3),
+    extra:reward('bang-toi-thach','Băng Tôi Thạch'),gift:reward('gear:hoang-bang-mach-cuc-bracers','Hộ Uyển Băng Mạch Cực phẩm')},
+  ...slots.map(([slot,name])=>({id:'bac-minh-'+slot,counter:'tide',cost:reward('vay-con-to','Vảy Côn Tổ',4),requires:'hoang-vong-trieu-'+slot,
     gift:reward('gear:hoang-bac-minh-'+slot,name+' Bắc Minh'),
     extra:slot==='pendant'?reward('hai-linh-chau','Hải Linh Châu',1):reward('lam-trieu-sa','Lam Triều Sa',2)})),
   cosmeticExchange('tho-san-tuyet-lam',reward('fang','Nanh Tuyết Lang',12)),
@@ -110,6 +122,7 @@ export const lootExchanges=Object.freeze([
   cosmeticExchange('han-vu',reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch',5)),
   cosmeticExchange('vet-song-con',reward('vay-con-to','Vảy Côn Tổ',6)),
   cosmeticExchange('bac-minh-tran-hai',reward('vay-con-to','Vảy Côn Tổ',6)),
+  cosmeticExchange('vay-lam-ngoc',reward(kunFinMarks,'Ấn Săn Côn',30)),
   cosmeticExchange('khung-hai-trieu',reward('vay-con-to','Vảy Côn Tổ',8)),
   cosmeticExchange('kiem-dau',reward('an-kiem-dau','Ấn Kiếm Đấu',8)),
   cosmeticExchange('khung-vo-dai',reward('an-kiem-dau','Ấn Kiếm Đấu',12)),

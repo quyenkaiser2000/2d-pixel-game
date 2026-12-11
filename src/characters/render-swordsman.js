@@ -1,4 +1,4 @@
-import {equippedHuntLook} from './hunt-cosmetics.js';
+import {drawHuntSword,equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
@@ -279,7 +279,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(0,-16);
       ctx.rotate(Math.atan2(axis.y,axis.x));
       ctx.globalAlpha=.6;
-      polygon(ctx,bladeLook.color,[[7,-2],[22,-7],[32,-3],[19,0],[11,2]]);
+      drawHuntSword(ctx,bladeLook);
       ctx.restore();
     }
     drawCultivationRite(now, false);

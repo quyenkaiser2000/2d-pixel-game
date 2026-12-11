@@ -1,4 +1,5 @@
-import {scheduledWindows,worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
+import {lootSources} from '../characters/loot-catalog.js';
+import {worldBossSchedule,worldBossWindows} from '../maps/bac-minh/boss-schedule.js';
 
 const pad = value => String(value).padStart(2,'0');
 const clock = ms => {
@@ -16,6 +17,7 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
   const find = selector => dialog.querySelector(selector);
   const state = find('[data-wb-state]'), countdown = find('[data-wb-countdown]');
   const bar = find('[data-wb-hp]'), hpText = find('[data-wb-hp-text]'), fighters = find('[data-wb-fighters]');
+  const contribution=find('[data-wb-contribution]');
   const action = find('[data-wb-action]'), message = find('[data-wb-message]'), schedule = find('[data-wb-schedule]');
   let timer, busy = false;
 
@@ -37,7 +39,7 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
     const local = worldBossSchedule(now);
     const open = server ? (server.closesAt ?? Infinity)>now && server.open : local.open;
     return {now,open,closesAt:server?.closesAt ?? local.closesAt,opensAt:server?.opensAt ?? local.opensAt ?? local.nextStart,
-      hp:server?.hp ?? boss.maxHp,defeated:Boolean(server?.defeated),respawnAt:server?.respawnAt,fighters:server?.fighters ?? 0,known:Boolean(server)};
+      hp:server?.hp ?? boss.maxHp,defeated:Boolean(server?.defeated),respawnAt:server?.respawnAt,fighters:server?.fighters ?? 0,damage:server?.damage};
   }
 
   function render() {
@@ -53,6 +55,9 @@ export function bindWorldBoss(dialog,{openDialog,boss,online,info,inside,enter,l
     bar.style.width = `${ratio*100}%`;
     hpText.textContent = phase === 'closed' ? 'Chờ mở cửa' : `${Math.ceil(status.hp).toLocaleString('vi-VN')} / ${boss.maxHp.toLocaleString('vi-VN')}`;
     fighters.textContent = phase === 'open' ? `${status.fighters} người đang giao chiến` : '';
+    const required=lootSources['kun-boss'].minDamage;
+    contribution.hidden=!online() || status.damage===undefined;
+    contribution.textContent=contribution.hidden?'':`Đóng góp trận này · ${status.damage.toLocaleString('vi-VN')} / ${required} sát thương`;
     const minutes = new Date(status.now+7*3600*1000);
     const nowMinute = minutes.getUTCHours()*60+minutes.getUTCMinutes();
     schedule.hidden = !worldBossWindows;

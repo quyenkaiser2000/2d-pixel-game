@@ -18,10 +18,11 @@ const labels=new Map([
   ...Object.entries(alchemyMaterials),
   ...equipmentMaterials.map(({id,label})=>[id,label]),
   ...forgeBoosters.map(({id,label,name})=>[id,label??name??id]),
-  ['linh-thach','Linh Thạch']
+  ['linh-thach','Linh Thạch'],['alchemy:core','Yêu Đan Tuyết Lang'],['root-fragment','Mảnh linh căn']
 ]);
 // Phần thưởng ghi 'alchemy:frost' là Hàn tinh luyện đan, nằm chung kho với nguyên liệu Đan Phòng.
 export const itemName=id=>id==='alchemy:frost'?alchemyMaterials.frost:labels.get(id)??id;
+const alchemyStockKey=id=>id.startsWith('alchemy:') ? id.slice(8) : id!=='frost' && id in alchemyMaterials ? id : undefined;
 const mapName=id=>maps.get(id)?.name??id;
 const costText=costs=>Object.entries(costs).map(([id,count])=>`${count} ${itemName(id)}`).join(' + ');
 const slotLabels={title:'Danh hiệu',frame:'Khung chân dung',cloak:'Áo choàng',sword:'Ngoại hình kiếm',trail:'Vệt bước chân',
@@ -34,13 +35,18 @@ function kindOf(id) {
   if (relicIds.includes(id)) return 'Di vật';
   if (smithSupplies.some(item=>item.id===id) || forgeBoosters.some(item=>item.id===id) ||
       [enhancementMetalId,enhancementProtectionId,refinementMaterialId].includes(id)) return 'Vật tư chế tạo và rèn';
-  if (id in alchemyMaterials || id==='alchemy:frost') return 'Nguyên liệu Đan Phòng';
+  if (alchemyStockKey(id)) return 'Nguyên liệu Đan Phòng';
   return 'Nguyên liệu';
 }
 
-function limitText(source) {
-  if (!source.limit) return '';
-  return source.window==='hour' ? `tối đa ${source.limit} lượt/giờ` : `tối đa ${source.limit} lượt/ngày`;
+export function lootEligibility(source) {
+  const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
+  return [
+    source.minShare ? `Gây ít nhất ${source.minShare*100}% máu tối đa của thủ lĩnh` :
+      source.minDamage ? `Gây ít nhất ${source.minDamage} sát thương` :
+      source.window==='hour' || source.window==='run' ? 'Thưởng cho người kết liễu' : '',
+    source.limit ? `Tối đa ${source.limit} lượt thưởng ${period}` : ''
+  ].filter(Boolean).join(' · ');
 }
 
 // Gom mô tả của một vật phẩm. Hàm thuần: không đụng DOM, dùng được trong test.
@@ -52,14 +58,13 @@ export function describeItem(id,player) {
   }
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
-    for (const gift of source.guaranteed??[]) if (gift.id===id) notes.push(`chắc chắn ×${gift.count}`);
+    for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (gift.id===id) notes.push(`chắc chắn ×${gift.count}`);
     for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (gift.id===id) notes.push(`${percent.format(odds)}%`);
     if (!notes.length) continue;
-    const extra=[limitText(source),source.minDamage?`cần ${source.minDamage} sát thương`:'',
-      source.window==='hour'?'chỉ người kết liễu':''].filter(Boolean);
+    const extra=lootEligibility(source);
     const area=huntSpecies.get(key)?.area;
     const location=area?` · ${mapName(area)}`:'';
-    sources.push(`${source.name}${location} · ${notes.join(', ')}${extra.length?' · '+extra.join(', '):''}`);
+    sources.push(`${source.name}${location} · ${notes.join(', ')}${extra?' · '+extra:''}`);
   }
   const brewed=fieldSupplyById.get(id);
   if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);
@@ -67,7 +72,7 @@ export function describeItem(id,player) {
   if (smithed) sources.push(smithed.costs ? `Chế ở mục Vật tư rèn · ${costText(smithed.costs)}` : smithed.source);
   for (const exchange of lootExchanges) if (exchange.gift.id===id) {
     exchanges.push(`${costText({[exchange.cost.id]:exchange.cost.count,...exchange.extra && {[exchange.extra.id]:exchange.extra.count}})}`+
-      ` · ${exchange.cost.id==='vay-con-to' ? `${tideExchange.name}, ${mapName(tideExchange.map)}` : 'Bảng thưởng săn quái'}`);
+      ` · ${exchange.counter==='tide' ? `${tideExchange.name}, ${mapName(tideExchange.map)}` : 'Bảng thưởng săn quái'}`);
   }
   if (!sources.length && !exchanges.length) {
     const fallback=equipmentMaterials.find(item=>item.id===id)?.source;
@@ -76,18 +81,21 @@ export function describeItem(id,player) {
 
   if (brewed) uses.push(`${brewed.description} Hồi chiêu chung ${['hp','qi','stamina','bleed','cold','heat','poison'].includes(brewed.effect)?'30':'45'} giây.`);
   const look=huntLookById.get(id);
-  if (look) uses.push(`Trang bị ở mục Đan dược, bản vẽ và di vật để hiện ${slotLabels[look.slot]?.toLowerCase()??'ngoại hình'} trong game.`);
+  if (look) uses.push(`Trang bị trong Nhân vật → Ngoại trang để hiện ${slotLabels[look.slot]?.toLowerCase()??'ngoại hình'} trong game.`);
   const plan=studyPlans.find(item=>item.id===id);
-  if (plan) uses.push(`Học một lần: tăng 5% tỷ lệ rèn ${getForgeRecipe(plan.recipe)?.name??plan.recipe}.`);
+  if (plan) uses.push(plan.exchange ?
+    'Mở nâng Hộ Uyển Băng Mạch từ Thượng lên Cực phẩm, giữ toàn bộ cấp rèn. Xem tại Đổi thưởng → Băng Mạch.' :
+    `Học một lần: tăng 5% tỷ lệ rèn ${getForgeRecipe(plan.recipe)?.name??plan.recipe}.`);
   if (relicIds.includes(id)) uses.push('Mang đủ bốn di vật tới Thủ các ở Tàng Vân Các để nhận 75 Linh Thạch.');
   if (id===enhancementMetalId) uses.push('Cường hóa trang bị. Mỗi cấp cần thêm Linh Thiết.');
   if (id===enhancementProtectionId) uses.push('Giữ cấp cường hóa khi cường hóa thất bại.');
   if (id===refinementMaterialId) uses.push('Tinh luyện trang bị Thượng phẩm lên Cực phẩm.');
   const booster=forgeBoosters.find(item=>item.id===id);
   if (booster) uses.push(`Trợ chế: +${booster.bonus}% tỷ lệ thành công khi rèn đồ cùng phẩm.`);
-  const alchemyKey=id==='alchemy:frost'?'frost':id in alchemyMaterials?id:undefined;
+  const alchemyKey=alchemyStockKey(id);
   for (const recipe of pillRecipes) if (alchemyKey && recipe.costs[alchemyKey]) uses.push(`Luyện ${recipe.name} · cần ${recipe.costs[alchemyKey]}`);
-  for (const supply of fieldSupplies) if (supply.costs[alchemyKey??id]) uses.push(`Luyện ${supply.name} · cần ${supply.costs[alchemyKey??id]}`);
+  const supplyKey=alchemyKey==='frost'?'alchemy:frost':alchemyKey??id;
+  for (const supply of fieldSupplies) if (supply.costs[supplyKey]) uses.push(`Luyện ${supply.name} · cần ${supply.costs[supplyKey]}`);
   for (const item of smithSupplies) if (item.costs?.[id]) uses.push(`Chế ${item.name} · cần ${item.costs[id]}`);
   const forged=forgeRecipes.filter(recipe=>recipe.recipe[id]);
   if (forged.length) {

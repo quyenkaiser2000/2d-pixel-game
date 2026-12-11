@@ -1,7 +1,7 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {rollEquipmentDrops} from '../src/characters/equipment-crafting.js';
 import {applyWolfReward, wolfRewardKey} from '../src/characters/wolf-reward.js';
-import {wolfSpiritStones} from '../src/npcs/snow-wolf.js';
+import {wolfEncounterExtras} from '../src/characters/loot-catalog.js';
 
 export {wolfRewardKey};
 
@@ -17,11 +17,11 @@ export function awardWolf(saved, encounter) {
   }
   // Totals let a save captured before a WebSocket update receive each award exactly once.
   const receipt = {encounter, count:(previous?.count ?? 0) + 1, materials,
-    stones:(previous?.stones ?? 0) + wolfSpiritStones, chapter:Boolean(previous?.chapter)};
+    stones:(previous?.stones ?? 0) + wolfEncounterExtras.stones, chapter:Boolean(previous?.chapter)};
   applyWolfReward(player, receipt);
-  player.cultivation.initiation.alchemy.materials.core++;
-  player.cultivation.initiation.alchemy.materials.frost++;
-  player.cultivation.initiation.rootFragments++;
+  player.cultivation.initiation.alchemy.materials.core+=wolfEncounterExtras.core;
+  player.cultivation.initiation.alchemy.materials.frost+=wolfEncounterExtras.frost;
+  player.cultivation.initiation.rootFragments+=wolfEncounterExtras.fragments;
   return {receipt, progress:snapshotPlayer(player,location)};
 }
 

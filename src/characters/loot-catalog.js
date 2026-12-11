@@ -38,6 +38,9 @@ const leader=(name,core,common,booster,plan)=>({name,limit:4,window:'hour',minSh
   bonus:[chance(5,booster),chance(3,plan)]
 });
 export const lootSources=Object.freeze({
+  'truc-nha-thu':{name:'Trúc Nha Thử',limit:16,window:'hour',
+    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú'),reward('long-hac-rung','Lông Hạc Rụng')]},
+
   'han-nha-thu':ordinary('Hàn Nha Thử',reward('fang','Nanh Tuyết Lang'),reward('linh-thiet','Linh Thiết')),
   'tuyet-dinh-tinh-anh':{name:'Tuyết Đinh Tinh Anh',limit:8,window:'hour',
     guaranteed:[reward('frost','Hàn tinh'),reward('linh-thiet','Linh Thiết')],

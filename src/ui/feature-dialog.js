@@ -60,7 +60,7 @@ export function bindFeatureDialog(dialog, actions) {
   const backToCharacter = dialog.querySelector('[data-back-character]');
   const showAppearance = bindAppearancePanel(dialog.querySelector('[data-hud-panel="appearance"]'), actions);
   const showAchievements = bindAchievementPanel(dialog.querySelector('[data-hud-panel="achievements"]'), actions);
-  const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions.toggleMount);
+  const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
 

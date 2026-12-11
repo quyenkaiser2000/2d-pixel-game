@@ -58,3 +58,22 @@
     padding: 7px;
   }
 }
+
+.mount-options, .crane-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.mount-options { padding: 9px 11px; }
+.mount-options button, .crane-controls button {
+  padding: 5px 9px;
+  border: 1px solid #947c50;
+  border-radius: 4px;
+  background: #193943;
+  color: #f5e5bf;
+}
+.mount-options button[aria-pressed="true"], .crane-controls button[aria-pressed="true"] {
+  color: #fff1c9;
+  border-color: #e3b873;
+  background: #31524c;
+}
+.crane-controls { align-items: center; width: 100%; }
+.crane-controls p, .crane-controls progress { width: 100%; margin: 0; }
+.crane-controls progress { height: 13px; accent-color: #86ddba; }
+.crane-controls button:disabled { opacity: .7; }

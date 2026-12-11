@@ -1,5 +1,6 @@
 const forgeIcons=new Set(['cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
 const regionalIcons=new Set([
+  'moi-thu-hac', 'thuc-an-linh-thu', 'long-hac-rung', 'linh-vu-so-khai',
   'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'bac-minh-tran-hai',
   'ban-ve', 'bang-mach-tinh-hach', 'bang-toi-thach', 'bua-ren-linh-hoa', 'chi-huyet-tan',
   'da-suong-bi', 'dan-yeu-huong', 'day-hai-dang', 'don-hanh-phu', 'dung-hoa-tam',

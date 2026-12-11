@@ -2,7 +2,8 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {isMounted} from './characters/mounts.js';
+import {conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
+import {craneBait,craneFlightEntry,craneFlightMs,craneFlightPosition,craneProfile,craneQuill,craneSites} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -589,7 +590,13 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return onTrainingAction('lesson-armor-defense');
   },
   trainingArmorDefense,
-  toggleMount:() => toggleMount(true),
+  toggleMount:id => toggleMount(true,id),
+  craneGuide:async id=>{
+    featureDialog.close();
+    await guideToItemPoint(craneSites.find(site=>site.id===id));
+  },
+  craneAction:command=>submitLoot(command),
+  craneOnline:()=>Boolean(onlineAccount),
   loadAchievements:() => onlineAccount ? accounts.loadAchievements() : null,
   equipAchievement:id => accounts.equipAchievement(id),
   trainingLesson: player => chapterOneView(player).step,
@@ -600,7 +607,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const selectedPlayer = player;
-    const mountedArt = isMounted(liveHero.mounted) ? preloadConPair({...player,skin}) : undefined;
+    const mountedArt = liveHero.mounted===conMount.id ? preloadConPair({...player,skin}) : undefined;
     const character = await accounts.setCharacterSkin(skin);
     await mountedArt;
     if (player !== selectedPlayer) return false;
@@ -1054,18 +1061,22 @@ function resizeMap() {
 
 window.addEventListener('keydown', unlockCombatAudio, {once:true});
 window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
-let mounting = false;
+let mounting = false, chosenMount, flyingCrane;
 
 function canToggleMount(fromPanel) {
-  return Boolean(game?.toggleMount) && !pendingMap && !playBlocked && !advancingCultivation &&
+  return Boolean(game?.toggleMount) && !flyingCrane && !pendingMap && !playBlocked && !advancingCultivation &&
     !followingRequiredTrainingRoute() && !trainingTarget() &&
     (fromPanel ? featureDialog.open && !mountPanel.hidden : !isDialogOpen());
 }
 
-async function toggleMount(fromPanel = false) {
+async function toggleMount(fromPanel = false, selected) {
   if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
   const session = game, avatar = liveHero.player, skin = avatar.skin;
-  if (!isMounted(liveHero.mounted)) {
+  const crane=craneMounts[(craneProfile(avatar)?.tier??0)-1];
+  const mount=selected ?? (chosenMount===conMount.id || !crane ? conMount.id : crane.id);
+  if (isCrane(mount) && (crane?.id!==mount || !onlineAccount)) return false;
+  const boarding=!isMounted(liveHero.mounted);
+  if (boarding && mount===conMount.id) {
     mounting = true;
     try {
       if (!await preloadConPair(avatar)) return false;
@@ -1075,7 +1086,8 @@ async function toggleMount(fromPanel = false) {
     if (game !== session || liveHero?.player !== avatar || avatar.skin !== skin ||
         !canToggleMount(fromPanel)) return false;
   }
-  if (!session.toggleMount()) return false;
+  if (!session.toggleMount(mount)) return false;
+  if (boarding) chosenMount=mount;
   if (fromPanel) featureDialog.close();
   return true;
 }
@@ -1151,7 +1163,7 @@ function performSwordSkill(session,skill) {
 }
 
 const input = createInput(hud, {
-  isBlocked: () => playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
+  isBlocked: () => Boolean(flyingCrane) || playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
@@ -1906,6 +1918,7 @@ async function showMap(id, route) {
       localDungeonEntry=false;
     }
     if (activeMap===seaMapId && activeMap!==id) worldBossEntry=false;
+    flyingCrane=undefined;
     activeMap = id;
     if (id === retreatMapId && recordInitiationLesson(player,'lesson-retreat-entrance')) persistProgress();
     refreshQuestTracker();
@@ -2014,6 +2027,15 @@ function tick(now) {
       const axes=input.axes();
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
         followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
+      if (flyingCrane && liveHero) {
+        const flight=flyingCrane;
+        const progress=Math.min(1,(now-flight.at)/craneFlightMs);
+        Object.assign(liveHero,craneFlightPosition(flight,progress),{direction:1,craneFlight:progress});
+        if (progress===1 || liveHero.hp<=0 || !isCrane(liveHero.mounted)) {
+          liveHero.craneFlight=undefined;
+          flyingCrane=undefined;
+        }
+      }
       game?.frame(now, previousHiddenTick !== undefined);
       showItemInteraction();
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
@@ -2163,16 +2185,53 @@ function itemPointLabel(site) {
   return site.name;
 }
 function tryLootInteract() {
-  if (!onlineAccount || !liveHero || liveHero.hp<=0 || isDialogOpen()) return false;
-  const points=nearbyItemPoints(activeMap,liveHero);
+  if (!onlineAccount || !liveHero || flyingCrane || liveHero.hp<=0 || isDialogOpen()) return false;
+  const points=availableItemPoints();
   if (points.length>1) itemWorkspace.chooseInteraction(points.map(site=>({
     label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
   })));
   else if (points.length) interactWithItemPoint(points[0]);
   return points.length>0;
 }
+function availableItemPoints() {
+  const profile=craneProfile(player);
+  const stock=player.equipment.materials;
+  return nearbyItemPoints(activeMap,liveHero).filter(site=>{
+    if (!craneSites.includes(site)) return true;
+    if (site===craneFlightEntry) return !flyingCrane && liveHero.mounted==='linh-hac';
+    if (site.id==='hac-ba-o') return !profile && !stock[craneBait];
+    if (site.trait) return !profile && Boolean(stock[craneBait]);
+    if (site.id==='hac-bai-dap') return profile?.tier===1 && Boolean(stock[craneQuill]);
+    if (site.id==='hac-linh-vu') return profile?.tier===1 && profile.level>=5 && !stock[craneQuill];
+    return profile?.tier===1;
+  });
+}
+
+presence.onCraneFlight(({from,to,message})=>{
+  if (message) { hud.showStatus(message); return; }
+  if (!liveHero || liveHero.mounted!=='linh-hac' || pendingMap) return;
+  input.clear();
+  game.cancelRun?.();
+  flyingCrane={from,to,at:performance.now()};
+  hud.showStatus('Đạp Gió');
+});
+
 function interactWithItemPoint(site) {
-  if (!nearbyItemPoints(activeMap,liveHero).includes(site) || liveHero.hp<=0) return;
+  if (!availableItemPoints().includes(site) || liveHero.hp<=0) return;
+  if (site===craneFlightEntry) { presence.startCraneFlight(); return; }
+  if (craneSites.includes(site)) {
+    if (harvesting) return;
+    harvesting=true;
+    void submitLoot({action:'crane',id:site.id}).then(result=>{
+      if (!result) return;
+      const message=site.trait?'Đã thuần hóa Dã Hạc. Mở Nhân vật → Thú cưỡi để lên Hạc.':
+        site.id==='hac-bai-dap'?'Dã Hạc đã tiến hóa thành Linh Hạc. Luồng gió ở phía tây bãi đáp.':
+        'Đã nhận vật phẩm ở '+site.name+'.';
+      if (site.id==='hac-bai-dap' && isCrane(liveHero?.mounted)) liveHero.mounted='linh-hac';
+      hud.showStatus(message);
+    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
+    return;
+  }
   if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
   if (site===relicCounter) { itemWorkspace.open('relics'); return; }
   if (site===kheDrillHarvest && presence.me()?.kheDrill?.phase!=='complete') {
@@ -2213,7 +2272,7 @@ async function guideToItemPoint(point, hunt) {
 }
 let itemInteractionLabel;
 function showItemInteraction() {
-  const points=onlineAccount && liveHero && !pendingMap && liveHero.hp>0 ? nearbyItemPoints(activeMap,liveHero) : [];
+  const points=onlineAccount && liveHero && !pendingMap && liveHero.hp>0 ? availableItemPoints() : [];
   if (!points.length) {
     if (itemInteractionLabel && hud.interactLabel.textContent===itemInteractionLabel) hud.interactButton.hidden=true;
     itemInteractionLabel=undefined;

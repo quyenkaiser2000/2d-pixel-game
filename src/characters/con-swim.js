@@ -1,7 +1,8 @@
 import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {directions} from './directions.js';
-import {isMounted} from './mounts.js';
+import {isCrane,isMounted} from './mounts.js';
+import {craneFlightHeight} from './crane.js';
 import {drawConSaddle} from './con-saddle.js';
 import {conPairImage} from './con-pair-art.js';
 import {conPairAtlasOrigin, conPairBounds, conPairDensity} from './con-pair-frames.js';
@@ -27,6 +28,9 @@ const artScale = .88;
 const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
+  if (isCrane(hero.mounted)) {
+    return 51+(hero.stride>0?11:0)+(Number.isFinite(hero.craneFlight)?craneFlightHeight(hero.craneFlight):0);
+  }
   return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.jumpHeight;
 }
 

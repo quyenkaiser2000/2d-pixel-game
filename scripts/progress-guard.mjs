@@ -1,3 +1,4 @@
+import {craneProgress} from '../src/characters/crane.js';
 import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
@@ -55,6 +56,11 @@ export function guardProgress(saved, incoming) {
       notes.push(`nguyen-lieu:${material}:${amount}>${limit}`);
       equipment.materials[material] = limit;
     }
+  }
+
+  for (const key of Object.values(craneProgress)) {
+    if (Object.hasOwn(before.materials,key)) equipment.materials[key]=before.materials[key];
+    else delete equipment.materials[key];
   }
 
   for (const {id} of huntCosmetics) {

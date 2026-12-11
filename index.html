@@ -660,11 +660,15 @@
     <section class="mount-panel" data-hud-panel="mounts" hidden>
       <div class="appearance-layout">
         <section class="appearance-library" aria-labelledby="mount-list-title">
-          <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi đã có</h3>
+          <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi</h3>
+          <div class="mount-options" role="group" aria-label="Chọn thú">
+            <button type="button" data-mount-tab="con">Côn Bắc Minh</button>
+            <button type="button" data-mount-tab="crane">Nhánh Hạc</button>
+          </div>
           <div class="mount-entry">
             <strong data-mount-name></strong>
             <span data-mount-riding hidden>Đang cưỡi</span>
-            <p>Thú cưỡi biết bay, tăng <b data-mount-speed></b> tốc độ di chuyển.</p>
+            <p>Tốc độ di chuyển <b data-mount-speed></b>.</p>
           </div>
         </section>
         <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
@@ -676,6 +680,7 @@
             <span class="mount-hotkey">Phím <kbd>R</kbd> để cưỡi hoặc xuống</span>
             <button class="appearance-equip" type="button" data-mount-toggle>Cưỡi</button>
             <p class="appearance-status" data-mount-status role="status"></p>
+            <div class="crane-controls" data-crane-controls></div>
           </div>
         </section>
       </div>

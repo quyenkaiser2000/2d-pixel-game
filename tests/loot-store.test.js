@@ -10,6 +10,8 @@ import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equi
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
+import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites} from '../src/characters/crane.js';
+import {guardProgress} from '../scripts/progress-guard.mjs';
 
 async function fixture(t) {
   const dir=await mkdtemp(join(tmpdir(),'loot-store-'));
@@ -32,6 +34,42 @@ async function fixture(t) {
   }
   return {store,db,playerAccount};
 }
+
+test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất qua nuôi cấp và tiến hóa',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('nguoi-nuoi-hac',({equipment})=>{
+    equipment.materials[craneFood]=4;
+    equipment.materials[craneFeather]=4;
+  });
+  const at=id=>craneSites.find(site=>site.id===id);
+  const act=(id,live=at(id))=>store.loot(who.hash,who.tab,{action:'crane',id,live,revision:who.read().revision});
+  const read=()=>restorePlayer(who.read().progress).player;
+  assert.equal((await act('hac-ba-o',{...at('hac-ba-o'),map:'tong-mon'})).status,409);
+  assert.equal((await act('hac-ngo-tinh')).status,409);
+  assert.equal((await act('hac-ba-o')).status,200);
+  assert.equal(read().equipment.materials[craneBait],1);
+  assert.equal((await act('hac-ngo-tinh')).status,200);
+  assert.equal((await act('hac-than-phap')).status,409);
+  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('hac-linh-vu')).status,409);
+  assert.equal((await act('hac-bai-lau')).status,200);
+  assert.equal((await act('hac-bai-lau')).status,409);
+  for (let i=0;i<4;i++) assert.equal((await act('feed')).status,200);
+  assert.equal(craneProfile(read()).level,5);
+  assert.equal((await act('hac-linh-vu')).status,200);
+  assert.equal((await act('hac-bai-dap')).status,200);
+  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('talent-2')).status,200);
+  const player=read();
+  assert.deepEqual(craneProfile(player),{tier:2,trait:3,level:5,xp:140,talent:2});
+  assert.equal(player.equipment.materials[craneQuill],0);
+  assert.equal(player.equipment.materials[craneFeather],0);
+  const snapshot=who.read().progress;
+  const changed=structuredClone(snapshot);
+  Object.assign(changed.equipment.materials,{[craneProgress.trait]:1,[craneProgress.tier]:1,[craneProgress.xp]:0});
+  const {progress}=guardProgress(snapshot,changed);
+  assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
+});
 
 test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy và nhận đồng thời',async t=>{
   const {store,db,playerAccount}=await fixture(t);

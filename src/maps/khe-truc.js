@@ -3,6 +3,7 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
+import {craneFlightEntry,craneFlightExit,craneSites} from '../characters/crane.js';
 import { createMountZoom } from './mount-camera.js';
 
 export function createMap(ctx, atlases) {
@@ -690,7 +691,22 @@ export function createMap(ctx, atlases) {
     objects.sort((a,b)=>a.y-b.y || (a.type==='hall' ? 1 : b.type==='hall' ? -1 : 0));
   }
 
+  for (const site of craneSites) {
+    if (site.trait || site.id==='hac-linh-vu') objects.push({...site,type:'wild-crane',w:46,h:69});
+  }
+  objects.sort((a,b)=>a.y-b.y);
+
   function drawObject(item, time, hero, snowOpacity, reducedEffects) {
+    if (item.type==='wild-crane') {
+      const art=atlases.craneBody;
+      const col=item.trait===3?3:2;
+      ellipse(ctx,'#283e4560',item.x,item.y,15,4);
+      ctx.save();
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(art,col*110,0,110,102,item.x-36,item.y-61,72,67);
+      ctx.restore();
+      return;
+    }
     if(item.type==='target') {drawTarget(ctx, item);return;}
     const {x,y,w,h}=item;
     const left=Math.round(x-w/2),top=Math.round(y-h);
@@ -825,6 +841,16 @@ export function createMap(ctx, atlases) {
       }
       ctx.globalAlpha = 1;
       drawWaterRipples();
+      for (const site of [craneFlightEntry,craneFlightExit]) {
+        const pulse=reducedEffects.matches?0:Math.sin(time*3.2);
+        ellipse(ctx,'#76dbc845',site.x,site.y,18+pulse,7);
+        detailLine(ctx,site.x-6,site.y,site.x+6,site.y-5,'#b6fff0b8');
+      }
+      for (const site of craneSites) {
+        if (site.trait || Math.hypot(hero.x-site.x,hero.y-site.y)>90) continue;
+        pixel(ctx,site.x-2,site.y-15,4,4,'#a8fff0');
+        pixel(ctx,site.x-1,site.y-18,2,3,'#79bfb6');
+      }
       for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
       for (const foot of feet) {
         foot.age += dt;

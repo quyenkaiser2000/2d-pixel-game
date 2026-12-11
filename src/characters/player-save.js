@@ -1,3 +1,4 @@
+import {craneProgress,craneXpThresholds} from './crane.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import {forgeBoosters} from './equipment-crafting.js';
@@ -47,6 +48,17 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   for (const id of [...Object.keys(equipment.materials), ...forgeBoosters.map(booster=>booster.id), ...studyPlans.map(plan=>learnedPlanKey(plan.id)), ...huntCosmetics.map(look=>huntLookKey(look.id))]) {
     const amount = count(savedEquipment?.materials?.[id]);
     if (amount || id in equipment.materials) equipment.materials[id] = amount;
+  }
+  const savedMaterials=savedEquipment?.materials;
+  const trait=count(savedMaterials?.[craneProgress.trait]);
+  if (trait>=1 && trait<=3) {
+    equipment.materials[craneProgress.trait]=trait;
+    equipment.materials[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),count(savedMaterials[craneProgress.xp]));
+    const tier=savedMaterials[craneProgress.tier]===2?2:1;
+    equipment.materials[craneProgress.tier]=tier;
+    if (tier===2 && [1,2].includes(savedMaterials[craneProgress.talent])) {
+      equipment.materials[craneProgress.talent]=savedMaterials[craneProgress.talent];
+    }
   }
   const extra = count(savedEquipment?.materials?.[bagExtraKey] ?? savedEquipment?.bagExtra);
   equipment.bagExtra = Math.min(bagMaxSize - bagBaseSize, Math.floor(extra / bagSlotsPerPurchase) * bagSlotsPerPurchase);

@@ -1,10 +1,11 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentFlights,ascentLandings,landingRails} from './ascent-layout.js';
 import {herbBeds,herbGarden,roads,stairPitch} from './layout.js';
-import {islandCompounds,islandPools,libraryPond,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
+import {libraryPond,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
 import {courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
 import {arc,beveled,diamond,outline,path,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
+import {drawSealConduits} from './seal-altar.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
 const imperial=['#4d504a9c','#515655','#e1c387','#faf0c4'];
@@ -129,7 +130,6 @@ function drawSwordCourt(ctx) {
     pixel(ctx,-1,-24,1,31,'#e3f2d9aa');
     ctx.restore();
   }
-  stairMetal(ctx,[islandCompounds.sword.stair],silver);
   for(const [dx,dy] of [[-178,0],[178,0],[0,117]]) {
     diamond(ctx,x+dx,y+dy,14,6,'#50797a');
     diamond(ctx,x+dx,y+dy,9,3,'#c7e5cf');
@@ -154,8 +154,6 @@ const herbs=[
 ];
 
 function drawHerbCourts(ctx) {
-  const pond=islandPools.find(item=>item.theme==='herb');
-  pondSurface(ctx,pond,'#75c3919a',1517);
   const {x,y,w,h,axis}=herbGarden;
   outline(ctx,beveled(x+w/2,y+h/2,w/2-8,h/2-9,8),'#d1c58c9b',1.3);
   sealInlay(ctx,axis,y+17,18,8,jade,4);
@@ -185,8 +183,6 @@ function drawHerbCourts(ctx) {
 
 function drawLibraryCourt(ctx) {
   pondSurface(ctx,libraryPond,'#8f9cd298',5050);
-  const {stair}=islandCompounds.library;
-  stairMetal(ctx,[stair],violet);
   const x=3500,y=637;
   sealInlay(ctx,x,y,73,49,violet,12);
   const stars=[[-46,6],[-35,-16],[-11,-13],[-5,5],[17,3],[29,-15],[43,0],[23,19],
@@ -225,11 +221,11 @@ function drawAbyssCourt(ctx) {
     diamond(ctx,px,py,5,3,'#9cbacf');
   }
   ctx.restore();
-  for(const [px,py] of [...braziers,[2770,1626],[2920,1626]]) {
+  for(const [px,py] of braziers) {
     wash(ctx,px,py,49,26,'#ea9f6666');
     arc(ctx,px,py,23,11,0,TAU,'#b89d8d82',1.3);
   }
-  wash(ctx,x,y,67,35,'#8adee681');
+  drawSealConduits(ctx);
   for(const [px,py] of [[2708,1216],[3004,1198],[2650,1368],[3089,1335],[2595,1459],[3096,1536]]) {
     const root=[[px-14,py+9],[px-3,py],[px-1,py-9],[px+10,py-14],[px+18,py-28]];
     outline(ctx,root,'#272132',5,false);
@@ -249,10 +245,6 @@ function movingArc(ctx,x,y,rx,ry,time,color,count=2) {
 function swordMotion(ctx,time) {
   const {x,y}=swordPlaza;
   movingArc(ctx,x,y+23,78,44,time,'#d0f7e4a8');
-  for(let i=0;i<22;i++) {
-    const px=x-267+(i*73)%534+Math.sin(time*.68+i)*8,py=y-152+(i*41)%267;
-    if(swordPondAt(px,py) && swordPondAt(px+8,py)) pixel(ctx,px,py,8,1,'#b0f9e276');
-  }
 }
 
 function herbMotion(ctx,time) {

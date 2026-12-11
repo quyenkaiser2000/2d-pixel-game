@@ -3,7 +3,8 @@ import {ascentFlights,ascentLamps,entranceCourt} from './ascent-layout.js';
 import {beveled,outline,path,wash,TAU} from './inlay-art.js';
 import {astrolabe,moonLake,moonLights,moonWaterAt} from './moon-layout.js';
 import {peakInlays,peakMotes} from './peak-inlays.js';
-import {braziers,ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
+import {ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
+import {drawRitualPlatform} from './ritual-array.js';
 
 const gateBounds={x:1370,y:1725,w:660,h:375};
 const ritualBounds={x:1395,y:825,w:610,h:305};
@@ -83,7 +84,7 @@ function waterRim(ctx,pond) {
 }
 
 function drawRitualGround(ctx) {
-  const {x,y}=ritual;
+  const {x}=ritual;
   for(const pond of ritualPonds) waterRim(ctx,pond);
   for(const side of [-1,1]) {
     const px=x+side*97;
@@ -95,72 +96,14 @@ function drawRitualGround(ctx) {
       outline(ctx,tile,'#c6b586');
     }
   }
-  const rim=beveled(x,y+5,91,66,30);
-  polygon(ctx,'#434f4d73',rim.map(([a,b])=>[a+2,b+5]));
-  polygon(ctx,'#34514e',rim);
-  outline(ctx,rim,'#b9a477',2);
-  polygon(ctx,'#405f5c',beveled(x,y+5,83,58,27));
-  outline(ctx,beveled(x,y+5,82,57,27),'#ead097',1.3);
-  wash(ctx,x-16,y-15,86,57,'#82b9a77a');
-  const inner=beveled(x,y+5,57,40,19);
-  polygon(ctx,'#2c433d',inner);
-  ctx.save();
-  path(ctx,rim);
-  ctx.clip();
-  // Break the slab into courses and fleck the stone with veins and polished chips.
-  const random=randomFrom(4279);
-  for(let row=0;row<7;row++) {
-    const py=y-56+row*19;
-    pixel(ctx,x-91,py,182,1,'#283c3890');
-    pixel(ctx,x-91,py+1,182,1,'#acc7b027');
-    for(let col=0;col<6;col++) pixel(ctx,x-98+col*38+(row%2)*19,py+1,1,18,'#283c386b');
-  }
-  for(let i=0;i<170;i++) {
-    const px=x-91+random()*182,py=y-61+random()*132;
-    pixel(ctx,px,py,1+random()*4,1,i%3?'#a5b69c20':'#192f2b6a');
-  }
-  ctx.restore();
-  outline(ctx,inner,'#bfa976',1.5);
-  const centerY=y+7;
-  for(let i=0;i<8;i++) {
-    const angle=i*TAU/8,dx=Math.cos(angle),dy=Math.sin(angle);
-    const points=[[x,centerY],[x+dx*19-dy*8,centerY+dy*12+dx*6],
-      [x+dx*33,centerY+dy*24],[x+dx*19+dy*8,centerY+dy*12-dx*6]];
-    polygon(ctx,i%2?'#466960':'#54766b',points);
-    outline(ctx,points,'#b9ab76d0');
-  }
-  outline(ctx,rim,'#b9a477',2);
-  for(let i=0;i<8;i++) {
-    const angle=i*TAU/8,dx=Math.cos(angle),dy=Math.sin(angle);
-    const px=x+dx*68,py=y+5+dy*45;
-    const rune=[[px,py-5],[px+5,py],[px,py+5],[px-5,py]];
-    polygon(ctx,'#9bc0a8',rune);
-    outline(ctx,rune,'#ddc998');
-    detailLine(ctx,px+dx*6,py+dy*6,px+dx*13,py+dy*12,'#d4b773');
-  }
-  for(const fire of braziers) wash(ctx,fire.x,fire.y+1,38,26,'#fcba6075');
+  drawRitualPlatform(ctx);
 }
 
-function drawMoonGround(ctx,pavilion) {
-  const {image,x,y,w,h,anchor}=pavilion;
-  const waterline=573;
+function drawMoonGround(ctx) {
   ctx.save();
   path(ctx,moonLake);
   ctx.clip();
   wash(ctx,2572,624,182,122,'#1b355dbe');
-  ctx.save();
-  ctx.translate(0,waterline);
-  ctx.scale(1,-.82);
-  const top=y+anchor-h-waterline;
-  // Thin horizontal cuts offset the reflected roof at the water's surface.
-  const rows=Math.ceil(h/4);
-  for(let i=0;i<rows;i++) {
-    const sy=Math.floor(i*image.height/rows),end=Math.floor((i+1)*image.height/rows);
-    const dx=Math.sin(i*1.73)*2+Math.sin(i*.31)*3;
-    ctx.globalAlpha=.18+(i/rows)*.18;
-    ctx.drawImage(image,0,sy,image.width,end-sy,x-w/2+dx,top+i*h/rows,w,h/rows);
-  }
-  ctx.restore();
   wash(ctx,2654,626,108,113,'#9cbdf04f');
   const random=randomFrom(6931);
   for(let i=0;i<88;i++) {
@@ -185,31 +128,6 @@ function drawMoonGround(ctx,pavilion) {
   }
 }
 
-function waterMotion(ctx,time) {
-  for(const pond of ritualPonds) {
-    ctx.save();
-    path(ctx,ritualPondOutline(pond,8));
-    ctx.clip();
-    for(let i=0;i<13;i++) {
-      const px=pond.x+Math.cos(i*2.4)*49+Math.sin(time*.65+i)*6;
-      const py=pond.y-84+i*13+Math.sin(time+i)*2;
-      pixel(ctx,px,py,7+(i%6),1,'#d5fff07a');
-    }
-    ctx.restore();
-  }
-}
-
-function moonMotion(ctx,time) {
-  ctx.save();
-  path(ctx,moonLake);
-  ctx.clip();
-  for(let i=0;i<25;i++) {
-    const x=2415+(i*47)%307+Math.sin(time*.6+i)*9,y=579+(i*13)%161;
-    pixel(ctx,x,y,7+(i*3)%15,1,'#d6edff77');
-  }
-  ctx.restore();
-}
-
 function motes(ctx,x,y,rx,ry,color,count,time) {
   ctx.save();
   for(let i=0;i<count;i++) {
@@ -228,12 +146,12 @@ function overlaps(view,bounds) {
     view.y<bounds.y+bounds.h && view.y+view.h>bounds.y;
 }
 
-export function createSectAmbience(land,pavilion) {
+export function createSectAmbience(land) {
   const layers=[
     ...peakInlays,
     {bounds:gateBounds,paint:ctx=>drawGateGround(ctx,land)},
-    {bounds:ritualBounds,paint:drawRitualGround,motion:waterMotion},
-    {bounds:moonBounds,paint:ctx=>drawMoonGround(ctx,pavilion),motion:moonMotion}
+    {bounds:ritualBounds,paint:drawRitualGround},
+    {bounds:moonBounds,paint:drawMoonGround}
   ].map(layer=>({...layer,image:null}));
   const particles=[...peakMotes,[1702,1940,178,82,'#fff2ad',21],[2580,629,245,133,'#d9f8ff',23]]
     .map(spec=>{

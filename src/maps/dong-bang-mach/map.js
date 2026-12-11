@@ -1,4 +1,5 @@
 import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
+import {gameFont} from '../../engine/game-font.js';
 import {createMountZoom} from '../mount-camera.js';
 import {beds, canWalk, iceVeinMapId, isBossRoom, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
 import {createTerrain, footingPalette} from './terrain.js';
@@ -46,7 +47,7 @@ const signs=[[840,1105,'Cửa Động'],[840,668,'Bãi Nghỉ'],[840,470,'Hồ L
 
 function drawSigns(g) {
   g.save();
-  g.font='bold 15px Lora, serif';
+  g.font=gameFont(15);
   g.textAlign='center';
   g.textBaseline='middle';
   for (const {x,y,label} of signs) {

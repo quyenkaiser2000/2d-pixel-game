@@ -1,4 +1,4 @@
-import {canvas,clamp,randomFrom} from '../../engine/pixels.js';
+import {canvas,clamp,pixel,polygon} from '../../engine/pixels.js';
 import {TAU} from './inlay-art.js';
 import {moonLake} from './moon-layout.js';
 
@@ -11,22 +11,10 @@ function glow(colors) {
   return image;
 }
 
-function bloomSprite() {
-  const image=canvas(54,54),ctx=image.getContext('2d');
-  const petals=glow(['#ffffec','#ffe7aee8','#e7a24b97','#e4a04e00']);
-  ctx.translate(27,27);
-  for(let i=0;i<5;i++) {
-    ctx.rotate(TAU/5);
-    ctx.drawImage(petals,-8,-26,16,26);
-  }
-  ctx.drawImage(petals,-9,-9,18,18);
-  return image;
-}
-
-let jade,gold,blossom,silver;
+let jade,gold,silver,leafSprites;
 const fadeInOut=t=>Math.sin(Math.PI*t);
 const spriteY=(tree,v)=>tree.anchor-(1-v)*tree.h;
-const spriteX=(tree,u)=>tree.spriteLeft+u*tree.w;
+const spriteX=(tree,u)=>(tree.spriteLeft ?? -tree.w/2)+u*tree.w;
 
 function clarity(x,y,heroX,heroY) {
   if(heroY>=0) return 1;
@@ -78,59 +66,61 @@ function drawPineCurrents(ctx,tree,time,front,heroX,heroY) {
   }
 }
 
-const buds=[
-  [.12,.49],[.22,.38],[.29,.47],[.36,.35],[.43,.41],[.48,.27],[.54,.26],
-  [.60,.19],[.65,.15],[.71,.20],[.78,.16],[.82,.31],[.89,.37],[.92,.46]
+const orchardPeriod=20;
+const orchardLeaves=[
+  {branch:[.23,.56],start:1,life:8.4,drift:-28,ground:5,phase:.7,size:8,front:true},
+  {branch:[.79,.42],start:4.6,life:9.8,drift:29,ground:-2,phase:2.3,size:7,front:false},
+  {branch:[.90,.44],start:8.3,life:8.8,drift:23,ground:7,phase:3.7,size:8,front:true},
+  {branch:[.40,.41],start:14.1,life:8.2,drift:-37,ground:11,phase:1.2,size:7,front:true},
+  {branch:[.13,.59],start:17.6,life:9.4,drift:-15,ground:4,phase:4.2,size:7,front:false}
 ];
-const flowerRandom=randomFrom(89073);
-const pollen=Array.from({length:98},(_,i)=>({
-  bud:i%buds.length,jitter:flowerRandom()*.36,angle:flowerRandom()*TAU,
-  drift:flowerRandom()*2-1,speed:.48+flowerRandom(),size:flowerRandom()
-}));
+const orchardMotes=[
+  [-59,-33,.05],[-31,-17,.37],[22,-24,.65],[51,-30,.87],[8,-27,.54]
+];
 
-function bloomTime(i,time) {
-  return (time*.24+(1-buds[i][0])*.88+i%3*.052)%1;
+function orchardLeafSprite(mid,rim) {
+  const image=canvas(10,6),ctx=image.getContext('2d');
+  polygon(ctx,'#665735',[[0,3],[2,2],[4,0],[7,0],[9,2],[8,4],[5,5],[2,4]]);
+  polygon(ctx,mid,[[1,3],[3,2],[5,1],[9,2],[7,4],[4,4]]);
+  pixel(ctx,4,1,3,1,rim);
+  pixel(ctx,2,3,4,1,'#c2a366');
+  return image;
 }
 
 function drawOrchard(ctx,tree,time,front,heroX,heroY) {
-  gold??=glow(['#fff9cb','#ffdd8eba','#d38c424d','#d38c4200']);
-  blossom??=bloomSprite();
+  const phase=(time%orchardPeriod+orchardPeriod)%orchardPeriod;
   if(!front) {
-    for(let i=0;i<buds.length;i++) {
-      const age=bloomTime(i,time);
-      const [u,v]=buds[i];
-      const x=spriteX(tree,u),y=spriteY(tree,v);
-      const flash=clamp(1-Math.abs(age-.26)*4.2,0,1);
-      dab(ctx,gold,x,y,110,70,flash*.83);
-    }
-    return;
+    gold??=glow(['#e6cf8e','#bea25e7d','#b2895030','#b2895000']);
+    const breath=.5+.5*Math.cos(phase*TAU/orchardPeriod);
+    dab(ctx,gold,-36,-25,38,25,.065+.07*breath);
+    dab(ctx,gold,27,-17,32,20,.07+.05*(1-breath));
   }
-  for(let i=0;i<buds.length;i++) {
-    const age=bloomTime(i,time);
-    const [u,v]=buds[i];
-    const x=spriteX(tree,u),y=spriteY(tree,v);
-    const flash=clamp(1-Math.abs(age-.24)*5.1,0,1);
-    const size=(27+i%3*6)*(1+age);
-    dab(ctx,blossom,x,y,size,size,flash*clarity(x,y,heroX,heroY));
-  }
-  for(const {bud,jitter,angle,drift,speed,size} of pollen) {
-    const t=(bloomTime(bud,time)-.18-jitter)*1.65;
-    if(t<=0 || t>=1) continue;
-    const [u,v]=buds[bud];
-    const x=spriteX(tree,u)+t*(65+91*drift)*speed+Math.cos(angle+t*6)*17*t;
-    const y=spriteY(tree,v)+105*t*t-36*Math.sin(t*2.8)*speed+Math.sin(angle)*28*t;
-    const alpha=fadeInOut(t)*clarity(x,y,heroX,heroY);
-    const radius=7+size*10;
-    dab(ctx,gold,x,y,radius*(1+.7*t),radius,alpha*.93);
-    if(size>.75) {
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.rotate(angle+t*3);
-      const width=14+size*12;
-      const turn=.68+.32*Math.abs(Math.cos(time*2+angle));
-      dab(ctx,blossom,0,0,width,width*turn,alpha*.98);
-      ctx.restore();
+  if(front || !tree.drawCanopyBody) {
+    for(const [baseX,baseY,offset] of orchardMotes) {
+      const t=(phase/orchardPeriod*2+offset)%1;
+      const x=baseX+9*t+4*Math.sin(t*TAU+offset),y=baseY-t*25;
+      ctx.globalAlpha=fadeInOut(t)*.33*clarity(x,y,heroX,heroY);
+      pixel(ctx,x,y,1.5,1.5,'#e2cd89');
     }
+  }
+  leafSprites??=[orchardLeafSprite('#b28b46','#d3ad62'),orchardLeafSprite('#a29351','#c3af67')];
+  for(const [i,leaf] of orchardLeaves.entries()) {
+    if(tree.drawCanopyBody && leaf.front!==front) continue;
+    const t=((phase-leaf.start+orchardPeriod)%orchardPeriod)/leaf.life;
+    if(t>=1) continue;
+    const [u,v]=leaf.branch;
+    const flutter=t*TAU*1.65+leaf.phase;
+    const x=spriteX(tree,u)+leaf.drift*t+Math.sin(flutter)*13*Math.sin(Math.PI*t);
+    const y0=spriteY(tree,v);
+    const y=y0+(leaf.ground-y0)*t*(.72+.28*t);
+    const fade=clamp(t*9,0,1)*clamp((1-t)*7,0,1)*clarity(x,y,heroX,heroY);
+    ctx.save();
+    ctx.translate(Math.round(x),Math.round(y));
+    ctx.rotate(.6+Math.sin(flutter)*.66);
+    ctx.imageSmoothingEnabled=false;
+    const thickness=2.3+2.2*Math.abs(Math.cos(flutter));
+    dab(ctx,leafSprites[i%2],0,0,leaf.size,thickness,fade*(front?.89:.67));
+    ctx.restore();
   }
 }
 

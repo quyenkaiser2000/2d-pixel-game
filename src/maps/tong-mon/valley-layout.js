@@ -1,7 +1,7 @@
 // Ground extents of the outcrops. Their painted crowns are higher than the walkable floor.
 export const herbOutcrops=[
-  {x:531,y:1416,rx:35,ry:12,height:40,seed:119},
-  {x:570,y:1411,rx:21,ry:10,height:27,seed:293},
+  {x:335,y:1502,rx:28,ry:12,height:34,seed:119},
+  {x:900,y:1342,rx:21,ry:10,height:27,seed:293},
   {x:685,y:1577,rx:36,ry:13,height:28,seed:57},
   {x:662,y:1607,rx:22,ry:11,height:19,seed:425},
   {x:1095,y:1600,rx:34,ry:14,height:32,seed:173},
@@ -9,9 +9,9 @@ export const herbOutcrops=[
 ];
 
 export const herbKiln={x:675,y:1490};
-export const herbBrook=[[539,1405],[540,1431],[548,1449],[530,1470],[525,1490],[517,1535],
+export const herbBrook=[[550,1527],[531,1528],[517,1535],
   [501,1559],[491,1568],[486,1577]];
-export const herbBrookCrossing={x:512,y:1481,w:32,h:22};
+export const herbBrookCrossing={x:502,y:1520,w:38,h:13};
 
 export const sealOutcrops=[];
 
@@ -22,12 +22,12 @@ const brookSections=herbBrook.slice(1).map(([bx,by],i)=>{
 });
 
 export function valleySolidAt(x,y) {
-  const herbValley=x>=458 && x<=1135 && y>=1388 && y<=1668;
+  const herbValley=x>=300 && x<=1135 && y>=1328 && y<=1668;
   const sealValley=x>=2520 && x<=3220 && y>=1220 && y<=1620;
   if(!herbValley && !sealValley) return false;
   const crossing=herbBrookCrossing;
   const onCrossing=x>=crossing.x && x<=crossing.x+crossing.w && y>=crossing.y && y<=crossing.y+crossing.h;
-  if(x>=458 && x<=559 && y>1397 && y<1582 && !onCrossing){
+  if(x>=458 && x<=559 && y>1514 && y<1582 && !onCrossing){
     if(brookSections.some(({ax,ay,dx,dy,lengthSquared})=>{
       const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/lengthSquared));
       return Math.hypot(x-ax-t*dx,y-ay-t*dy)<6;

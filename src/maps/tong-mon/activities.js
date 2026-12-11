@@ -110,7 +110,7 @@ function rememberHits(targets,hits) {
 
 export function createJourney(state,hero,hud,training,runes) {
   const {journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}=hud;
-  let speech='', speechTime=0, nearby, story, practice, trackedWork, awakeningAge;
+  let speech='', speechTime=0, nearby, story, practice, trackedWork, awakeningAge, sealTouches=0;
 
   const trainingHits=state.trainingHits ??= new Set();
   const runeHits=state.runeHits ??= new Set();
@@ -126,6 +126,7 @@ export function createJourney(state,hero,hud,training,runes) {
   restoreHits(training,trainingHits);
   restoreHits(runes,runeHits);
   const seal={id:'seal', x:2845,y:1596,label:'Chạm phong ấn'};
+  const sealReady=()=>state.sealed || runeHits.size===runes.length;
 
   function say(message) {
     speech=message;
@@ -245,7 +246,7 @@ export function createJourney(state,hero,hud,training,runes) {
     const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance];
     if(gathersAlchemyHerb()) candidates.push(...herbs);
     else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
-    if(state.warden && (!state.sealed || currentChapter()?.step==='sect-stability')) candidates.push(seal);
+    if(!needsAwakening() && (state.warden || sealReady() || currentChapter()?.step==='sect-stability')) candidates.push(seal);
     nearby=undefined;
     let closest=interactionRadius;
     for(const item of candidates) {
@@ -455,16 +456,22 @@ export function createJourney(state,hero,hud,training,runes) {
     } else if(id==='ritual') {
       say('Quảng trường Thiên Môn Phong. Lên bậc phía bắc để đến chính điện. Võ đài ở cánh đông, cầu Vấn Kiếm ở cánh tây.');
     } else if(id==='seal') {
-      if(currentChapter()?.step==='sect-stability') {
+      const step=currentChapter()?.step;
+      if(step==='sect-stability') {
+        sealTouches++;
         completeChapterAction('stability');
-        update(0);
-        return;
+      } else if(!sealReady()) {
+        say('Hãy đánh thức cả ba trụ đá quanh ấn môn.');
+      } else {
+        sealTouches++;
+        if(step==='intro' && !state.sealed) {
+          state.sealed=true;
+          hud.onChapterProgress?.();
+          say('Ba trụ đã sáng, nhưng hơi lạnh vẫn chảy ngược trên ấn. Hãy báo Hộ pháp.');
+        } else {
+          say('Ba trụ đá truyền linh khí về bệ trấn ấn.');
+        }
       }
-      if(state.sealed || currentChapter()?.step!=='intro') return;
-      const sealed=state.sealed;
-      state.sealed ||= runeHits.size===3;
-      if(state.sealed && !sealed) hud.onChapterProgress?.();
-      say(state.sealed?'Ba trụ đã sáng, nhưng hơi lạnh vẫn chảy ngược trên ấn. Hãy báo Hộ pháp.':'Hãy đánh thức cả ba trụ đá quanh ấn môn.');
     }
     update(0);
   }
@@ -557,5 +564,5 @@ export function createJourney(state,hero,hud,training,runes) {
   }
 
   return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,
-    touchStone, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
+    touchStone, sealTouchCount:()=>sealTouches, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

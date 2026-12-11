@@ -1,4 +1,5 @@
 import {directions} from '../characters/directions.js';
+import {gameFont} from '../engine/game-font.js';
 import {canvas} from '../engine/pixels.js';
 
 const landmarkNames = {
@@ -97,7 +98,7 @@ function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
   const labels = [];
   const {width, height} = ctx.canvas;
   const size = showNames ? 4 : 3;
-  ctx.font = '12px Lora, serif';
+  ctx.font = gameFont(12, 400);
   ctx.textBaseline = 'middle';
   for (const item of landmarks) {
     const px = Math.round(x + item.x * scale);

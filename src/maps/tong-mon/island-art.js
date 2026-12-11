@@ -2,6 +2,7 @@ import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.j
 import {islandCourts,islandPools,islandWaterAt,onIslandCourt} from './island-layout.js';
 import {drawBrick} from './pond-walk-art.js';
 import {drawAcademyGround} from './academy-art.js';
+import {drawHerbFountain} from './herb-pond-art.js';
 
 const themes={
   sword:{mortar:'#707f78',tiles:['#a2aaaa','#afb5ac','#959f9d','#a8aeaa'],rim:'#cfc9a6',
@@ -426,7 +427,12 @@ export function drawIslandMarker(ctx,{x,y,theme}) {
   detailLine(ctx,x-6,y-6,x+5,y-6,rim);
 }
 
-export function drawPoolMonument(ctx,{x,y,theme}) {
+export function drawPoolMonument(ctx,item,time,reduced,fountainFrames) {
+  const {x,y,theme}=item;
+  if(theme==='herb') {
+    drawHerbFountain(ctx,item,time,reduced,fountainFrames);
+    return;
+  }
   const {rim,edge,tiles,light}=themes[theme];
   ellipse(ctx,'#19343783',x+3,y+5,33,11);
   ellipse(ctx,edge,x,y+1,28,10);
@@ -439,24 +445,6 @@ export function drawPoolMonument(ctx,{x,y,theme}) {
     detailLine(ctx,x+dx,y+height,x+dx,y+height-3,edge);
   }
   detailLine(ctx,x-17,y-11,x+7,y-12,rim);
-  if(theme==='herb') {
-    polygon(ctx,'#635e48',[[x-14,y-8],[x-13,y-19],[x-8,y-25],[x+8,y-25],[x+14,y-18],[x+13,y-8]]);
-    pixel(ctx,x-9,y-18,18,11,'#8a8467');
-    pixel(ctx,x-7,y-17,12,8,'#345b52');
-    pixel(ctx,x-6,y-16,10,2,'#63877a');
-    pixel(ctx,x-5,y-12,4,1,'#a9c3ad');
-    polygon(ctx,'#9e9471',[[x-16,y-20],[x-10,y-26],[x+9,y-26],[x+16,y-21],[x+10,y-18],[x-9,y-18]]);
-    detailLine(ctx,x-10,y-26,x+8,y-26,'#cdc297');
-    detailLine(ctx,x-9,y-26,x-12,y-20,'#b7aa80');
-    pixel(ctx,x-3,y-35,6,9,'#8d7751');
-    pixel(ctx,x-2,y-35,2,9,'#b49d6b');
-    ctx.beginPath();ctx.ellipse(x,y-36,8,3,0,0,Math.PI*2);
-    ctx.lineWidth=2;ctx.strokeStyle='#c4a46f';ctx.stroke();
-    detailLine(ctx,x-4,y-37,x+4,y-35,'#bfa578');
-    detailLine(ctx,x-5,y-9,x-6,y+1,'#9bc9b0',2);
-    detailLine(ctx,x-6,y+1,x-11,y+3,'#86b7a4');
-    return;
-  }
   const top=y-33;
   if(theme==='library') {
     polygon(ctx,'#5e514a',[[x-12,y-7],[x-11,y-13],[x-4,y-19],[x-3,top+2],

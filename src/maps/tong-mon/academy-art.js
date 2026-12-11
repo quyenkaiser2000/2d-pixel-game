@@ -1,4 +1,4 @@
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandCompounds,islandStructures,libraryPond} from './island-layout.js';
 
 const stone={
@@ -209,109 +209,12 @@ function gardenDetails(ctx) {
 export function drawAcademyGround(ctx,theme) {
   const {hall,outline}=islandCompounds[theme];
   stoneFloor(ctx,outline,theme);
-  entrancePlinth(ctx,hall,theme);
-  if(theme==='sword') trainingGround(ctx);
-  else {
+  if(theme==='sword') {
+    entrancePlinth(ctx,hall,theme);
+    trainingGround(ctx);
+  } else {
     lakeWater(ctx,libraryPond);
     gardenDetails(ctx);
   }
   for(const item of islandStructures) if(item.theme===theme) timberWalk(ctx,item);
-}
-
-const timber={
-  sword:{dark:'#31433e',face:'#728779',edge:'#b2c2a5',post:'#536b5b',shadow:'#314642',
-    roof:['#35524d','#4f7165','#668579','#84a18c'],gold:'#b4ab76',paper:'#94b396'},
-  library:{dark:'#453846',face:'#806276',edge:'#c8a99c',post:'#775449',shadow:'#493940',
-    roof:['#554258','#6d536c','#866981','#9e8399'],gold:'#c4a073',paper:'#e3bb82'}
-};
-
-function drawColumn(g,x,y,height,c) {
-  pixel(g,x-5,y-2,10,4,c.dark);
-  pixel(g,x-4,y-3,8,3,c.edge);
-  pixel(g,x-2,y-height,5,height,c.post);
-  pixel(g,x-2,y-height,1,height,c.edge);
-  pixel(g,x+2,y-height,1,height,c.shadow);
-  pixel(g,x-4,y-height+3,9,3,c.post);
-  pixel(g,x-4,y-height+2,8,1,c.gold);
-}
-
-function roof(g,x,y,w,h,c) {
-  const l=x-w/2,r=x+w/2,ridge=y-h;
-  const shape=[[l-2,y-3],[l+5,y-11],[l+4,y-18],[l+14,y-15],[l+25,ridge+4],
-    [l+37,ridge],[r-35,ridge],[r-23,ridge+5],[r-13,y-15],[r-4,y-18],[r-5,y-11],[r+2,y-3],
-    [r-7,y],[l+7,y]];
-  polygon(g,c.dark,shape.map(([px,py])=>[px,py+4]));
-  polygon(g,c.roof[0],shape);
-  g.save();
-  g.clip();
-  for(let py=Math.round(ridge);py<y;py+=5){
-    pixel(g,l-3,py,w+6,3,c.roof[1]);
-    pixel(g,l-3,py+3,w+6,1,c.roof[2]);
-    const offset=((py-Math.round(ridge))/5%2)*3;
-    for(let x=l+2+offset;x<r;x+=7) {
-      pixel(g,x,py,2,4,c.roof[0]);
-      pixel(g,x+2,py+1,1,2,c.roof[3]);
-    }
-  }
-  g.restore();
-  for(let i=1;i<shape.length;i++){
-    if(i===11) continue;
-    detailLine(g,...shape[i-1],...shape[i],c.gold+'ce');
-  }
-  detailLine(g,l+8,y+1,r-8,y+1,c.dark,2);
-  for(let px=l+11;px<r-7;px+=9) pixel(g,px,y+1,3,3,c.face);
-  pixel(g,x-5,ridge-2,10,3,c.gold);
-  pixel(g,x-1,ridge-5,3,4,c.edge);
-}
-
-function buildStructure(item) {
-  const {kind,x,y,w,h,depth,theme}=item,l=x-w/2-5,top=y-h;
-  const base=canvas(w+10,h+9),cap=canvas(w+10,h+9);
-  const g=base.getContext('2d'),roofCtx=cap.getContext('2d'),c=timber[theme];
-  g.translate(-l,-top);
-  roofCtx.translate(-l,-top);
-  if(kind==='arcade'){
-    for(const post of item.posts) drawColumn(g,post.x,post.y,Math.max(14,post.y-y+35),c);
-    pixel(roofCtx,x-w/2+4,y-37,w-8,7,c.shadow);
-    pixel(roofCtx,x-w/2+6,y-35,w-12,1,c.gold);
-    for(const post of item.posts.filter(post=>post.y>y-depth*.5)) {
-      pixel(roofCtx,post.x-5,y-31,11,4,c.post);
-      pixel(roofCtx,post.x-4,y-30,9,1,c.edge);
-      pixel(roofCtx,post.x-3,y-28,7,3,c.post);
-    }
-  } else {
-    const {x:left,w:span}=item.wall;
-    pixel(g,left,y-42,span,40,c.shadow);
-    pixel(g,left+1,y-38,span-2,35,c.face);
-    pixel(g,left-1,y-4,span+2,4,c.dark);
-    pixel(g,left-1,y-5,span+2,1,c.edge);
-    for(let px=left+7;px<left+span-10;px+=19){
-      pixel(g,px-2,y-27,15,22,c.shadow);
-      pixel(g,px,y-25,11,17,c.paper);
-      for(let a=px+2;a<px+11;a+=4) pixel(g,a,y-25,1,17,c.post);
-      pixel(g,px,y-20,11,2,c.post);
-      pixel(g,px,y-14,11,1,c.post);
-      pixel(g,px+1,y-24,2,2,'#f2d39b');
-    }
-    for(const px of [left+2,x,left+span-2]) drawColumn(g,px,y-2,35,c);
-  }
-  roof(roofCtx,x,y-32,w,theme==='library'?35:25,c);
-  if(kind==='annex' && depth>29) roof(roofCtx,x,y-51,w*.64,28,c);
-  return {base,cap,l,top};
-}
-
-const sprites=new WeakMap();
-
-export function drawIslandStructure(ctx,item,hero) {
-  let art=sprites.get(item);
-  if(!art){
-    art=buildStructure(item);
-    sprites.set(item,art);
-  }
-  ctx.drawImage(art.base,art.l,art.top);
-  ctx.save();
-  if(Math.abs(hero.x-item.x)<item.w*.48 && hero.y>=art.top+9 && hero.y<item.y+2)
-    ctx.globalAlpha*=.36;
-  ctx.drawImage(art.cap,art.l,art.top);
-  ctx.restore();
 }

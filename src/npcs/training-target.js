@@ -1,36 +1,69 @@
-import { ellipse, pixel, polygon } from '../engine/pixels.js';
+import { randomFrom } from '../engine/pixels.js';
 import { directionFromVector } from '../characters/directions.js';
 
-export function createTrainingTargets(positions) {
-  return positions.map(([x, y]) => ({type:'target', x, y, recoil:0, kick:0}));
+export { drawTarget, drawTrainingDamage } from './training-target-art.js';
+
+const damageSlots = [0,1,2,3,4,5,6,7];
+
+export const trainingTargetKey = index => `post:${index}`;
+
+export function createTrainingTargets(positions, theme = 'sect') {
+  return positions.map(([x, y]) => ({type:'target', x, y, theme, recoil:0}));
 }
 
 export function tickTrainingTargets(targets, dt) {
-  for (const target of targets) target.recoil = Math.max(0, target.recoil - dt);
+  for (const target of targets) {
+    target.recoil = Math.max(0, target.recoil - dt);
+    const { impacts, damageLabels } = target;
+    if (impacts?.length) {
+      for (const impact of impacts) impact.age += dt;
+      while (impacts.length && impacts[0].age >= impacts[0].life) impacts.shift();
+    }
+    if (!damageLabels?.length) continue;
+    for (let i = damageLabels.length - 1; i >= 0; i--) {
+      const label = damageLabels[i];
+      label.age += dt;
+      if (label.age >= label.life) damageLabels.splice(i,1);
+    }
+  }
 }
 
-export function strikeTrainingTarget(target, axis, techniqueIndex) {
+function showTrainingDamage(target, amount, critical) {
+  const labels = target.damageLabels ??= [];
+  let slot = damageSlots.find(slot => !labels.some(label => label.slot === slot));
+  if (slot === undefined) {
+    // Keep the larger critical numbers legible through a rapid volley of normal hits.
+    const oldestNormal = labels.findIndex(label => !label.critical);
+    const [oldest] = labels.splice(Math.max(0,oldestNormal),1);
+    slot = oldest.slot;
+  }
+  labels.push({amount,critical,slot,age:0,life:critical ? 1.12 : .84});
+}
+
+export function strikeTrainingTarget(target, axis, techniqueIndex, {damaging = true, amount = 0, critical = false} = {}) {
   target.recoil = .29;
-  target.kick = axis.x || axis.y * .35;
   target.hitDirection = directionFromVector(axis.x,axis.y);
   target.hitTechnique = techniqueIndex;
   target.hitCount = (target.hitCount ?? 0) + 1;
-}
+  if (target.type === 'rune' || !damaging) return;
+  if (amount > 0) showTrainingDamage(target,amount,critical);
 
-export function drawTarget(ctx, item) {
-  ellipse(ctx,'#65819658',item.x+4,item.y+1,15,5);
-  ctx.save();
-  ctx.translate(item.x,item.y);
-  ctx.rotate(item.kick*item.recoil*.56);
-  pixel(ctx,-3,-32,6,34,'#483d41');
-  pixel(ctx,-2,-32,2,34,'#aa8366');
-  polygon(ctx,'#483b44',[[-11,-35],[-6,-41],[6,-41],[12,-35],[12,-17],[7,-12],[-8,-12],[-12,-18]]);
-  polygon(ctx,item.recoil>.21?'#fff0b6':'#dcb181',[[-9,-35],[-5,-39],[5,-39],[10,-35],[10,-18],[6,-14],[-7,-14],[-9,-18]]);
-  pixel(ctx,-9,-32,19,2,'#8e644d');
-  pixel(ctx,-9,-19,19,2,'#8e644d');
-  pixel(ctx,-7,-27,15,4,'#9a6259');
-  pixel(ctx,-3,-29,6,8,'#744b50');
-  pixel(ctx,-1,-26,2,2,'#e7bf87');
-  pixel(ctx,-4,1,9,2,'#ecf1e4');
-  ctx.restore();
+  const length = Math.hypot(axis.x, axis.y);
+  const dx = length ? axis.x / length : 0;
+  const dy = length ? axis.y / length : -1;
+  const heavy = techniqueIndex === 2;
+  const random = randomFrom(Math.imul(target.hitCount,2654435761) ^ (target.x*17 + target.y*43));
+  const chips = Array.from({length:heavy ? 10 : 6}, (_, index) => {
+    const travel = 24 + random() * (heavy ? 54 : 41);
+    const spread = (random() - .5) * 57;
+    return {
+      vx:dx*travel-dy*spread, vy:dy*travel*.58+dx*spread*.65,
+      lift:20+random()*35, life:.18+random()*.16,
+      spark:index < (heavy ? 5 : 3)
+    };
+  });
+  const impacts = target.impacts ??= [];
+  if (impacts.length === 4) impacts.shift();
+  // Keep the contact on the face. A blow coming from the side catches the outer binding.
+  impacts.push({age:0, life:.38, dx, dy, x:-dx*8, y:-30-dy*4, heavy, chips});
 }

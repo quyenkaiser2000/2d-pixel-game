@@ -1,4 +1,5 @@
 import {ellipse, pixel, polygon} from '../engine/pixels.js';
+import {gameFont} from '../engine/game-font.js';
 
 function paintAt(ctx,x,y) {
   return (color,points)=>polygon(ctx,color,points.map(([dx,dy])=>[x+dx,y+dy]));
@@ -13,7 +14,7 @@ export function drawSnowLandmark(ctx,item) {
     pixel(ctx,x-2,y-12-boards.length*11,4,13+boards.length*11,'#54473e');
     pixel(ctx,x-1,y-12-boards.length*11,2,13+boards.length*11,'#987d61');
     ctx.save();
-    ctx.font='bold 6.5px system-ui, sans-serif';
+    ctx.font=gameFont(6.5);
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     boards.forEach(([label,arrow],i)=>{

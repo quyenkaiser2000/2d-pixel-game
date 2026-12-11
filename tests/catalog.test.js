@@ -30,9 +30,32 @@ test('Training target state belongs to each map instance', () => {
   const first = createTrainingTargets([[50, 50]]);
   const second = createTrainingTargets([[50, 50]]);
   strikeTrainingTarget(first[0], {x:-1, y:0});
-  assert.equal(first[0].kick, -1);
+  assert.equal(first[0].hitDirection, -1);
+  assert.equal(first[0].impacts[0].dx, -1);
   assert.ok(first[0].recoil > 0);
   assert.equal(second[0].recoil, 0);
-  tickTrainingTargets(first, 1);
+  assert.equal(second[0].impacts, undefined);
+
+  tickTrainingTargets(first, .2);
+  strikeTrainingTarget(first[0], {x:0, y:1}, 2);
+  assert.equal(first[0].impacts.length, 2);
+  assert.equal(first[0].impacts[1].heavy, true);
+  tickTrainingTargets(first, .2);
+  assert.equal(first[0].impacts.length, 1);
+  assert.equal(first[0].impacts[0].dy, 1);
+  tickTrainingTargets(first, .2);
+  assert.equal(first[0].impacts.length, 0);
   assert.equal(first[0].recoil, 0);
+});
+
+test('A control-only hit and a rune activation do not emit wooden chips', () => {
+  const [post,rune] = createTrainingTargets([[50,50],[75,80]]);
+  rune.type = 'rune';
+  strikeTrainingTarget(post, {x:1,y:0}, 0, {damaging:false});
+  strikeTrainingTarget(rune, {x:1,y:0}, 0, {amount:100,critical:true});
+  for (const target of [post,rune]) {
+    assert.equal(target.hitCount, 1);
+    assert.equal(target.impacts, undefined);
+    assert.equal(target.damageLabels, undefined);
+  }
 });

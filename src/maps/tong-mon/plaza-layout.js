@@ -1,7 +1,16 @@
+import {pointInOutline,stairHalfWidthAt,swordHallView} from './island-layout.js';
+
 export const courtAxis=1700;
 export const greatGateY=1334;
-export const mainHallY=551;
-export const mainHallWidth=920;
+export const greatGateWidth=398;
+export const greatGatePosts=[
+  {offset:86,halfWidth:21,back:-25,front:5,main:true},
+  {offset:86,halfWidth:17,back:-62,front:-39,main:true,rear:true},
+  {offset:158,halfWidth:17,back:-19,front:4},
+  {offset:158,halfWidth:14,back:-55,front:-34,rear:true}
+];
+export const mainHallY=565;
+export const mainHallWidth=944;
 export const hallCliff={x:courtAxis-530,y:-175,w:1060,h:863};
 export const hallRidge={id:'thien-mon',x:courtAxis,y:269,rx:510,ry:298};
 export const skywalk={
@@ -29,13 +38,22 @@ export const gardens=[
 ];
 export const galleries=[1347,1906].map(x=>({x,y:735,w:152,h:54}));
 export const bellArch={type:'bell-arch',x:1980,y:703,width:153,style:'precinct'};
-export const hallFoundation={x:courtAxis-mainHallWidth/2+3,y:515,w:mainHallWidth-6,h:40};
 export const bellFootings=[-.31,.31].map(dx=>({x:bellArch.x+bellArch.width*dx-18,y:bellArch.y-13,w:36,h:16}));
 export const gatePavilions=[1387,2013].map(x=>({type:'pavilion',x,y:1236,width:134,style:'precinct'}));
 export const gardenTrees=gardens.map(({x,y,w,h},i)=>({
   x:x+w/2,y:y+h/2+1,seed:81648+i*1039,size:i===2?1.18:1.22
 }));
-export const braziers=[864,1082].flatMap(y=>[-103,103].map(dx=>({type:'brazier',x:courtAxis+dx,y})));
+export const ritualBrazierBase={rx:15,ry:7,cut:4};
+export const braziers=[864,1082].flatMap(y=>[-103,103].map(dx=>({x:courtAxis+dx,y})))
+  .map((item,index)=>({...item,type:'ritual-brazier',phase:index*21}));
+
+export function ritualBrazierSolidAt(x,y) {
+  const {rx,ry,cut}=ritualBrazierBase;
+  return braziers.some(item=>{
+    const dx=Math.abs(x-item.x),dy=Math.abs(y-item.y);
+    return dx<=rx && dy<=ry && dx+dy<=rx+ry-cut;
+  });
+}
 
 export function ritualPondEdge(x,y,{x:cx,y:cy,rx,ry,chamfer}){
   const a=rx-Math.abs(x-cx),b=ry-Math.abs(y-cy);
@@ -51,11 +69,40 @@ export function ritualPondOutline({x,y,rx,ry,chamfer},inset=0) {
 const palaceStairs={x:courtAxis,top:746,bottom:859,width:206,run:10};
 const sideStairs=[1305,2095].map(x=>({x,top:788,bottom:848,width:68,run:10}));
 const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:176,run:10};
-const hallSteps={x:courtAxis,top:mainHallY-103,bottom:mainHallY,width:208,run:8,painted:true};
+const hallFlight=(top,bottom,topWidth,width,run)=>({x:courtAxis,top,bottom,topWidth,width,run,painted:true});
+export const citadelFlights=[hallFlight(434,470,112,128,6),hallFlight(486,528,140,156,7),
+  hallFlight(546,586,168,184,8)];
+export const citadelLandings=[{x:courtAxis,top:470,bottom:486,topWidth:128,width:140},
+  {x:courtAxis,top:528,bottom:546,topWidth:156,width:168}];
+export const citadelStairCheek=11;
+export const citadelView={depthScale:swordHallView.depthScale,heightScale:swordHallView.heightScale,
+  doorY:citadelFlights[0].top};
+export const citadelPlan={
+  main:{left:-219,right:219,back:-212,front:0},
+  wings:[{left:-404,right:-189,back:-204,front:-82},{left:189,right:404,back:-204,front:-82}],
+  wingsEnd:[{left:-454,right:-359,back:-171,front:-72},{left:359,right:454,back:-171,front:-72}]
+};
+export const citadelWallHeight=53;
+export const citadelWallFootY=553;
+export const citadelPlatform=[[-474,367],[-445,349],[445,349],[474,367],
+  [474,535],[445,citadelWallFootY],[-445,citadelWallFootY],[-474,535]]
+  .map(([offset,y])=>[courtAxis+offset,y]);
+const citadelSections=[...citadelFlights,...citadelLandings];
+export function citadelSolidAt(x,y) {
+  if(x<hallCliff.x || x>hallCliff.x+hallCliff.w || y>citadelFlights.at(-1).bottom) return false;
+  const side=Math.abs(x-courtAxis),section=citadelSections.find(item=>y>=item.top && y<=item.bottom);
+  if(section) {
+    const half=stairHalfWidthAt(section,y);
+    if(side<half) return false;
+    if(side<half+citadelStairCheek) return true;
+  }
+  if(y<citadelFlights[0].top) return true;
+  return pointInOutline(x,y,citadelPlatform);
+}
 export const arenaStairs={x:ring.x,top:ring.y+ring.ry-12,bottom:ring.y+ring.ry+22,width:76,run:10};
 export const courtStairs=[
   palaceStairs,...sideStairs,entranceStairs,
-  {x:courtAxis,top:1298,bottom:1338,width:120,run:10},hallSteps,arenaStairs
+  {x:courtAxis,top:1298,bottom:1338,width:120,run:10},...citadelFlights,arenaStairs
 ];
 
 export function galleryPosts({x,y,w,h}) {
@@ -87,16 +134,9 @@ export const courtRails=courtWalls.filter(({w})=>w>12).map(({x,y,w})=>({x,y:y-7,
 
 export const plazaObstacles=[
   ...courtWalls,...courtRails,...galleries.flatMap(galleryPosts),
-  ...courtStairs.flatMap(({x,width,top,bottom})=>
+  ...courtStairs.filter(stair=>!stair.topWidth).flatMap(({x,width,top,bottom})=>
     [x-width/2-10,x+width/2].map(left=>({x:left,y:top,w:10,h:bottom-top}))),
   ...bellFootings,
-  ...steppedWall(hallFoundation.x,hallFoundation.x+hallFoundation.w,hallSteps.top,
-    hallFoundation.y+hallFoundation.h-hallSteps.top,[hallSteps]),
-  {x:upperCourt.x-30,y:0,w:upperCourt.w+60,h:hallSteps.top},
-  {x:hallCliff.x,y:hallSteps.top,w:hallFoundation.x-hallCliff.x,h:88},
-  {x:hallFoundation.x+hallFoundation.w,y:hallSteps.top,
-    w:hallCliff.x+hallCliff.w-hallFoundation.x-hallFoundation.w,h:91},
-  ...braziers.map(({x,y})=>({x:x-9,y:y-5,w:18,h:7})),
   ...gardenTrees.map(({x,y})=>({x:x-18,y:y-11,w:36,h:21})),
   {x:ritualTablet.x-8,y:ritualTablet.y-5,w:16,h:6}
 ];

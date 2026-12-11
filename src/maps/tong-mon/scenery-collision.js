@@ -1,3 +1,6 @@
+import {sealGateFootprint} from './island-layout.js';
+import {greatGatePosts} from './plaza-layout.js';
+
 const cellSize=96;
 
 function pairedFootings(site,offset,halfWidth,depth) {
@@ -8,13 +11,15 @@ function pairedFootings(site,offset,halfWidth,depth) {
 
 export function gateFootings(site) {
   const {type,style,width}=site;
-  if(type==='seal') return pairedFootings(site,width*.31,width*.15,19);
+  if(type==='seal') {
+    const {offset,halfWidth,back,front}=sealGateFootprint;
+    return [-1,1].map(side=>({x:site.x+side*offset,y:site.y+(back+front)/2,rx:halfWidth,ry:(front-back)/2}));
+  }
   if(type!=='gate') return [];
   if(style==='small') return pairedFootings(site,width*.325,width*.085,16);
-  return [
-    ...pairedFootings(site,width*.25,width*.057,21),
-    ...pairedFootings(site,width*.41,width*.046,14)
-  ];
+  return greatGatePosts.flatMap(({offset,halfWidth,back,front})=>[-1,1].map(side=>({
+    x:site.x+side*offset,y:site.y+(back+front)/2,rx:halfWidth,ry:(front-back)/2
+  })));
 }
 
 export function createSceneryCollision(objects) {
@@ -38,7 +43,8 @@ export function createSceneryCollision(objects) {
       const {rx,ry,dy=0}=item.planter??item.footprint??{rx:5*item.size+1.5,ry:4*item.size+1.5};
       add({x:item.x,y:item.y+dy,rx,ry},true);
     } else if(item.type==='rock') {
-      add({x:item.x,y:item.y-2*item.size,rx:item.w*.29,ry:7*item.size+1},true);
+      const {rx,ry,dy=0}=item.footprint??{rx:item.w*.29,ry:7*item.size+1,dy:-2*item.size};
+      add({x:item.x,y:item.y+dy,rx,ry},true);
     }
   }
 

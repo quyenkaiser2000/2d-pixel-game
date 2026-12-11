@@ -1,10 +1,11 @@
-import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateY,insideCourt,
+import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateWidth,greatGateY,insideCourt,
   hallRidge,mainHallWidth,mainHallY,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
-import {islandCompounds} from './island-layout.js';
+import {islandCompounds,libraryStairFlights,sealGate,sealTerraceStair,stairHalfWidthAt,swordStairFlights} from './island-layout.js';
 import {ascentFlights,ascentLandings,climb} from './ascent-layout.js';
+import {herbHall,herbHallFlights} from './herb-hall-layout.js';
 
 export {climb} from './ascent-layout.js';
 
@@ -37,7 +38,7 @@ export const bridges=[
   {id:'shortcut',label:'Hành lang Thiên Vân',points:[[skywalkStart,crossingY],[skywalkEnd,crossingY]],
     bend:[[west.x+west.w,crossingY],[east.x,crossingY]],width:crossingWidth,entries:[null,null]},
   {id:'eastern',label:'Cầu Trấn Uyên',points:[[2098,1163],[2590,1130]],bend:[[2244,1160],[2438,1200]],width:52,
-    entries:[null,'seal']},
+    entries:[null,'seal'],endApron:true},
   {id:'east-loop',label:'Cầu Vân Uyên',points:[[2674+tangShift,790],[2726,1089]],bend:[[3490,975],[3032,1016]],width:44,
     entries:['library','seal']}
 ].map(buildBridge);
@@ -50,12 +51,16 @@ export const roads=[
   {points:[[1990,1179],[2110,1162]],width:26,stone:true},
   {points:[[1012,916],[918,921],[785,921],[785,1150]],width:30},
   {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
-  {points:[[760,1290],[746,1390],[804,1432],[891,1452]],width:25,surface:'herb'},
-  {points:[[602,1504],[682,1465],[804,1432]],width:22,surface:'herb'},
-  {points:[[602,1504],[451,1476],[365,1533],[302,1661],[420,1756],[590,1792],[721,1780],[891,1757],[891,1736]],
+  {points:[[760,1290],[749,1330],[751,1374],[778,1407],[824,1430],[891,1452]],width:25,surface:'herb'},
+  {points:[[778,1407],[731,1416],[692,1443],[665,1456],[604,1456],[563,1476],[541,1497],[herbHall.x,1504],
+    [herbHall.x,herbHallFlights.at(-1).bottom]],width:23,surface:'herb'},
+  {points:[[602,1504],[572,1509],[540,1515],[herbHall.x,1504]],width:20,surface:'herb'},
+  {points:[[602,1504],[640,1510],[690,1511],[711,1490],[714,1468],[744,1455],[824,1430]],width:22,surface:'herb'},
+  {points:[[602,1504],[572,1509],[548,1514],[529,1525],[503,1530],[470,1535],[427,1535],[365,1533],
+    [302,1661],[342,1719],[420,1756],[590,1792],[721,1780],[891,1757],[891,1736]],
     width:20,surface:'herb'},
   {points:[[3008,702],[3110,705],[3211,713],[3293,716],[3392,720],[3478,724],[2674+tangShift,790]],width:27,surface:'library'},
-  {points:[[3478,724],[3482,665],[3482,610],[3499,551]],width:25,surface:'library'},
+  {points:[[3478,724],[3482,665],[3482,610],[3500,555]],width:25,surface:'library'},
   {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
   {points:[[3155,551],[3070,525],[3125,448],[3174,405],[3270,388],[3438,366],[3628,380],[3742,449],[3761,585],[3754,644],[3700,692],[3665,719],[3616,724]],width:19,surface:'library'},
   {points:[[2590,1130],[2670,1112],[2750,1116],[2810,1145],[2838,1180],[2845,1212]],width:31,surface:'seal'},
@@ -64,11 +69,12 @@ export const roads=[
 
 export const stairs=[
   ...ascentFlights,
-  ...courtStairs,...moonStairs,...Object.values(islandCompounds).map(compound=>compound.stair)
+  ...courtStairs,...moonStairs,...swordStairFlights,...libraryStairFlights,...herbHallFlights,sealTerraceStair
 ];
 
 export function stairAt(x,y) {
-  return stairs.find(stair=>y>=stair.top && y<stair.bottom && Math.abs(x-stair.x)<stair.width/2);
+  return stairs.find(stair=>y>=stair.top && y<stair.bottom &&
+    Math.abs(x-stair.x)<(stair.topWidth?stairHalfWidthAt(stair,y):stair.width/2));
 }
 
 export function stairPitch({top,bottom,run,painted}) {
@@ -77,15 +83,15 @@ export function stairPitch({top,bottom,run,painted}) {
 
 export const sites=[
   {type:'gate',x:1700,y:1940,width:184,style:'small',name:'Sơn Môn'},
-  {type:'gate',x:courtAxis,y:greatGateY,width:325,style:'great',name:'Tông Môn'},
+  {type:'gate',x:courtAxis,y:greatGateY,width:greatGateWidth,style:'great',name:'Tông Môn'},
   {type:'hall',x:courtAxis,y:mainHallY,width:mainHallWidth,style:'citadel',name:'Thiên Môn Điện'},
   ...gatePavilions,
   bellArch,
   moonPavilion,
   islandCompounds.sword.hall,
-  {type:'hall',x:610,y:1461,width:185,style:'herb',name:'Linh Dược Các'},
+  herbHall,
   islandCompounds.library.hall,
-  {type:'seal',x:2845,y:1616,width:170,name:'Trấn Uyên'}
+  sealGate
 ];
 
 export const herbGarden={x:709,y:1456,w:364,h:293,axis:891};
@@ -97,6 +103,16 @@ const herbRows=[
 ];
 export const herbBeds=herbRows.flatMap(({y},kind)=>[-93,93].map(side=>
   ({x:herbGarden.axis+side,y,w:plotWidth,h:plotHeight,kind})));
+const gardenWest=herbGarden.x+8,gardenEast=herbGarden.x+herbGarden.w-8;
+export const herbSupply=[[550,1527],[581,1503],[613,1486],[665,1478],[691,1471],[716,1463]];
+export const herbChannels=[
+  {points:herbSupply,width:7},
+  {points:[[gardenWest,1462],[gardenWest,1744]],width:6},
+  {points:[[gardenWest,1463],[gardenEast,1463],[gardenEast,1744]],width:6},
+  ...herbBeds.map(({x,y,w})=>({width:5,points:[
+    [x<herbGarden.axis?gardenWest:gardenEast,y-2],[x+Math.sign(herbGarden.axis-x)*(2-w/2),y-2]
+  ]}))
+];
 export const herbs=herbRows.map((row,kind)=>({...row,kind,x:herbGarden.axis+(kind===1?17:-17)}));
 
 export function herbBedAt(x,y,padding=0) {
@@ -107,7 +123,7 @@ export const guides=[
   {id:'smith',name:'Thợ rèn Tần Thiết',x:931,y:955,style:'gold'},
   {id:'trainer',name:'Kiếm sư',x:662,y:943,style:'red'},
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
-  {id:'herbalist',name:'Dược sư',x:595,y:1500,style:'jade'},
+  {id:'herbalist',name:'Dược sư',x:herbHall.x+138,y:herbHall.y-8,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'instructor',name:'Giáo tập Nội môn',x:1780,y:931,style:'gold'},
   {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}

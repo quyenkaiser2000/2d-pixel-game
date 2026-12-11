@@ -1,6 +1,6 @@
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
+import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
 import {canWalk,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
 import {createGround,terrainNoise} from './terrain.js';
 
@@ -162,7 +162,7 @@ export function createMap(ctx,atlases) {
   base.dataset.map='sa-mac';
   const masks=spriteMasks(assets);
   for(const item of landscape) drawShadow(background,item,masks[item.kind].mask);
-  const trainingPosts=createTrainingTargets(trainingSites);
+  const trainingPosts=createTrainingTargets(trainingSites,'desert');
   const objects=[...landscape,bank,...markers.map(item=>({...item,kind:'marker',
     ...(item.id==='ruin'?{type:'shrine',name:monument.name}:{})
   })),
@@ -172,11 +172,11 @@ export function createMap(ctx,atlases) {
     speed:12+random()*16,size:4+random()*17,phase:random()*12}));
   const waterGlints=Array.from({length:28},()=>({x:oasis.x+(random()-.5)*oasis.w*.68,
     y:oasis.y-oasis.h*(.13+random()*.35),phase:random()*12})).filter(({x,y})=>inOasis(x,y));
-  function drawObject(item) {
+  function drawObject(item,reduced) {
     if(item.kind==='marker') {
       if(item.id==='trail') drawSign(ctx,item.x,item.y);
       else drawStele(ctx,item.x,item.y);
-    } else if(item.kind==='target') drawTarget(ctx,item);
+    } else if(item.kind==='target') drawTarget(ctx,item,reduced);
     else drawSprite(ctx,item,item.kind==='oasisBank'?oasis:item);
   }
 
@@ -268,7 +268,7 @@ export function createMap(ctx,atlases) {
         const item=objects[i];
         if(item.x+(item.w??34)/2<left || item.x-(item.w??34)/2>left+width ||
           item.y+10<top || item.y-(item.h??40)>top+height) continue;
-        drawObject(item);
+        drawObject(item,reduced);
       }
       if(heroIndex===objects.length) {
         actor.drawAfterimages();
@@ -286,6 +286,7 @@ export function createMap(ctx,atlases) {
       ctx.globalAlpha=1;
       effects.drawCombatMotes();
       effects.drawPowder();
+      drawTrainingDamage(ctx,trainingPosts,reduced);
       ctx.restore();
     };
   }

@@ -2,7 +2,7 @@ import {kheTrucLayout,kheTrucCanWalk,kheWaterAt as waterAt,kheTerrainNoise as te
 import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
-import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
+import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
 import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import { createMountZoom } from './mount-camera.js';
@@ -703,7 +703,7 @@ export function createMap(ctx, atlases) {
       drawWildCrane(ctx,atlases.craneBody,item.x,item.y,item.trait===3?-4:1,item.id==='hac-linh-vu');
       return;
     }
-    if(item.type==='target') {drawTarget(ctx, item);return;}
+    if(item.type==='target') {drawTarget(ctx,item,reducedEffects.matches);return;}
     const {x,y,w,h}=item;
     const left=Math.round(x-w/2),top=Math.round(y-h);
     const covers=item.type==='tree';
@@ -758,7 +758,7 @@ export function createMap(ctx, atlases) {
     !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
   const spawn = layout.spawn;
 
-  const trainingPosts = createTrainingTargets([[590,358],[690,358],[640,298],[640,418],[585,687],[695,687]]);
+  const trainingPosts = createTrainingTargets([[590,358],[690,358],[640,298],[640,418],[585,687],[695,687]],'bamboo');
   objects.push(...trainingPosts);
   objects.sort((a,b)=>a.y-b.y);
 
@@ -876,6 +876,7 @@ export function createMap(ctx, atlases) {
       if (!heroDrawn) { drawAfterimages(); drawHero(); }
       drawCombatMotes();
       drawPowder();
+      drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
       ctx.restore();
 
       if(!reducedEffects.matches) {

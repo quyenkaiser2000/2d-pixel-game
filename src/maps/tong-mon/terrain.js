@@ -2,6 +2,7 @@ import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/p
 import {herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
 import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
+import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
 import {drawHerbValley,drawSealValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
@@ -12,7 +13,7 @@ import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
 import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
-import {grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
+import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
 
 export {terrainNoise} from './range-art.js';
@@ -175,27 +176,16 @@ const moonStairTrim={
   baseShadow:'#62667e',baseLight:'#c0c4d6'
 };
 
-const islandStairs={
-  sword:{treadShadow:'#a8a493',riser:'#9b978a',riserLight:'#bbb7a8',riserBottom:'#6c6a60',
-    nosing:'#f0ecdd',joint:'#86837a',cheekShadow:'#6e6c62',cheek:'#c4c0b0',cheekLight:'#ece8d8',
-    cheekEdge:'#a29f91',cheekJoint:'#8f8c7f',cheekBevel:'#e4e0d0',baseShadow:'#6e6c62',baseLight:'#cfcbbb',
-    stones:['#cbc7b6','#d4d0bf','#c1bdac','#cfcbb9']},
-  library:{treadShadow:'#8f87a0',riser:'#7c7392',riserLight:'#a097b4',riserBottom:'#585070',
-    nosing:'#ddd6ea',joint:'#6f6886',cheekShadow:'#5f5878',cheek:'#a9a1bd',cheekLight:'#d8d0e6',
-    cheekEdge:'#8a829e',cheekJoint:'#766e8c',cheekBevel:'#d0c8e0',baseShadow:'#5f5878',baseLight:'#bab2cc',
-    stones:['#b4a9c8','#beb3d1','#a99ebf','#b9aecc']}
-};
-
 function drawStaircase(ctx,stair) {
-  const {x,top,bottom,width,worn,moon,stone}=stair;
+  const {x,top,bottom,width,worn,moon}=stair;
   const left=x-width/2, right=x+width/2, length=bottom-top;
   const pitch=stairPitch(stair), rows=Math.round(length/pitch);
   const random=randomFrom(x*9+top*13);
-  const trim=islandStairs[stone] ?? (moon?moonStairTrim:stairTrim);
-  const stones=trim.stones ?? (moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
+  const trim=moon?moonStairTrim:stairTrim;
+  const stones=moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
     worn?['#9d978b','#aaa294','#a49e90','#958e84']:
-    ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af']);
-  const precinct=!stone && !moon;
+    ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af'];
+  const precinct=!moon;
   if(precinct){
     const contact=ctx.createLinearGradient(0,bottom-3,0,bottom+12);
     contact.addColorStop(0,'#35464fa0');
@@ -325,6 +315,7 @@ const landmarks=[
     drawSwordGround(ctx,land,libraryConfig);
     drawIslandCompound(ctx,'library',libraryBeds);
     drawSwordPaths(ctx,land,libraryConfig);
+    drawLibraryApproach(ctx);
   }),
   stamp(2380,960,1000,820,(ctx,land)=>{
     drawSwordGround(ctx,land,sealConfig);
@@ -333,7 +324,8 @@ const landmarks=[
   }),];
 
 export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
-  const plaza={x:grounds.x-24,y:grounds.y-25,w:grounds.w+48,h:grounds.h+68};
+  const plazaTop=Math.min(...citadelPlatform.map(([,y])=>y))-citadelWallHeight-4;
+  const plaza={x:grounds.x-24,y:plazaTop,w:grounds.w+48,h:grounds.y+grounds.h+43-plazaTop};
   const landmarkArt=new Map();
   let plazaArt,moonArt;
   return function renderTile(cx,cy) {

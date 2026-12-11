@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {swordPlaza,swordPondAt} from './island-layout.js';
+import {swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
+import {drawSwordApproach,drawSwordFoundation} from './van-kiem-architecture.js';
 
 /* Vấn Kiếm Phong dựng lại theo ảnh mẫu:
    bệ điện cao phía bắc → nền vuông nâng cao có lan can → sân tròn giữa → bốn hồ sen bốn góc
@@ -258,9 +259,7 @@ function rails(ctx) {
   balustrade(ctx,line(PL.x+inset,PL.y+inset,PN.x,PL.y+inset));
   balustrade(ctx,line(PN.x+PN.w,PL.y+inset,PR-inset,PL.y+inset));
   balustrade(ctx,line(PN.x+4,PN.face,PN.x+PN.w-4,PN.face,8),{gapAt:x=>Math.abs(x-CX)<62,posts:32,height:11});
-  const [north,south,west,east]=arms;
-  for(const x of [north.x+2,north.x+north.w-2])
-    balustrade(ctx,line(x,PL.y+PL.inset,x,north.y+north.h+20,6).filter(([px,py])=>radial(px,py,coping)>1.02),{posts:20,height:8});
+  const [,south,west,east]=arms;
   for(const r of [west,east]) {
     const from=r===west?r.x+PL.inset:r.x, to=r===west?r.x+r.w:r.x+r.w-PL.inset;
     for(const y of [r.y+3,r.y+r.h-2]) balustrade(ctx,line(from,y,to,y,6).filter(([x])=>radial(x,y,coping)>1.02),{posts:20,height:8});
@@ -278,7 +277,7 @@ function spoutsAndStreams(ctx) {
   for(const sp of spouts) {
     const {pool}=sp;
     for(let y=pool.y;y<sp.edge;y+=1) {
-      const x=sp.x+Math.sin((y-pool.y)*.07)*4, t=(y-pool.y)/(sp.edge-pool.y);
+      const x=swordRunoffX(sp,y), t=(y-pool.y)/(sp.edge-pool.y);
       pixel(ctx,x-8,y,16,1,'#4d6a58');
       pixel(ctx,x-6,y,12,1,'#3f7f78');
       pixel(ctx,x-4,y,8,1,'#5aa39a');
@@ -331,25 +330,15 @@ function shrubs(ctx) {
   }
 }
 
-function plinthDetails(ctx) {
-  for(const sx of [CX-110,CX+110]) {
-    const y=PN.face-8;
-    ellipse(ctx,'#2f3f3866',sx+2,y+5,12,4);
-    polygon(ctx,'#5d4a32',[[sx-9,y-2],[sx+9,y-2],[sx+7,y+4],[sx-7,y+4]]);
-    polygon(ctx,'#b08a4a',[[sx-10,y-6],[sx+10,y-6],[sx+9,y-2],[sx-9,y-2]]);
-    ellipse(ctx,'#3c3324',sx,y-6,8,2);
-    for(let k=0;k<3;k++) pixel(ctx,sx-3+k*3,y-14-k,1,7,'#e6dfcf55');
-  }
-}
-
 export function drawVanKiemPlaza(ctx) {
   shrubs(ctx);
   spoutsAndStreams(ctx);
   paintComplex(ctx);
+  drawSwordFoundation(ctx);
   pondPlants(ctx);
   emblem(ctx);
-  plinthDetails(ctx);
   rails(ctx);
+  drawSwordApproach(ctx);
   dragonHeads(ctx);
 }
 
@@ -363,13 +352,6 @@ export function drawVanKiemCliffLip(ctx,land) {
       const len=10+random()*26;
       for(let k=0;k<len;k+=2) pixel(ctx,x+Math.sin(k*.4+x)*1.5,y+k,1,2,k%4?'#3f6a4a':'#5f8f5c');
       pixel(ctx,x-1+Math.sin(len*.4+x)*1.5,y+len,3,2,'#7fae6e');
-    }
-  }
-  for(const sp of spouts) {
-    const x=sp.x+Math.sin((sp.edge-sp.pool.y)*.07)*4;
-    for(let k=0;k<150;k+=2) {
-      const wdt=22+k*.1;
-      pixel(ctx,x-wdt/2,sp.edge+k,wdt,2,`rgba(24,40,44,${.5-k/320})`);
     }
   }
 }
@@ -409,11 +391,19 @@ export function drawWaterfall(ctx,{x,y,w,length},time) {
   }
 }
 
-export function drawKoi(ctx,{cx,cy,ax,ay,phase,speed,color},time) {
+export function drawKoi(ctx,{cx,cy,ax,ay,phase,speed,color},time,reduced) {
+  if(reduced) time=0;
   const t=phase+time*speed, x=cx+Math.sin(t)*ax, y=cy+Math.sin(t*2)*ay;
   if(!swordPondAt(x,y,-6)) return;
   const dx=Math.cos(t)*ax, dy=2*Math.cos(t*2)*ay, L=Math.hypot(dx,dy)||1, ux=dx/L*Math.sign(speed), uy=dy/L*Math.sign(speed);
   const wag=Math.sin(time*9+phase)*1.2;
+  if(!reduced) {
+    const tailX=x-ux*16,tailY=y-uy*16;
+    for(const side of [-1,1]) {
+      const wx=tailX-uy*side*3,wy=tailY+ux*side*2;
+      if(swordPondAt(wx,wy) && swordPondAt(x,y)) detailLine(ctx,x,y,wx,wy,'#d0f7e54e');
+    }
+  }
   ellipse(ctx,'#12343366',x+1,y+2,5,2);
   for(let k=0;k<6;k++) {
     const px=x-ux*k*1.6+(-uy)*wag*k*.12, py=y-uy*k*1.6+ux*wag*k*.12;

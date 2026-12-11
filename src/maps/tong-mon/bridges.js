@@ -48,7 +48,7 @@ export function bridgeDistance(bridge,x,y) {
 }
 
 export function fitBridgeToBanks(bridge,marginAt) {
-  const {along,length,width}=bridge;
+  const {along,length,width,endApron}=bridge;
   const half=width/2, edge=half-3;
   const sampleCount=Math.ceil(length/3);
   const stations=Array.from({length:sampleCount+1},(_,i)=>length*i/sampleCount);
@@ -62,11 +62,16 @@ export function fitBridgeToBanks(bridge,marginAt) {
   const spans=rails.filter(({first,last})=>last>first);
   const start=spans.length?Math.min(...spans.map(({first})=>first)):length/2;
   const end=spans.length?Math.max(...spans.map(({last})=>last)):length/2;
+  if(endApron) {
+    const postStation=Math.min(length,end+5);
+    for(const rail of spans) rail.last=postStation;
+  }
   return {...bridge,rails,start,end};
 }
 
 export function onBridgeRail(bridge,{position,lateral}) {
-  return bridge.rails.some(rail=>rail.last>rail.first && position>=rail.first && position<=rail.last &&
+  const postDepth=bridge.endApron?5:0;
+  return bridge.rails.some(rail=>rail.last>rail.first && position>=rail.first && position<=rail.last+postDepth &&
     Math.abs(rail.lateral-lateral)<=4);
 }
 

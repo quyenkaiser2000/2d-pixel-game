@@ -1,5 +1,6 @@
 import {clamp,detailLine,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {bridgeOffset as offset} from './bridges.js';
+import {courtRails,courtWalls} from './plaza-layout.js';
 
 export const connectorFlags=[[181,185,180],[184,192,189],[171,181,183],[174,183,184]];
 const deckFlags={
@@ -23,6 +24,26 @@ const approachStone={
   library:['#aca3b4','#9b92a6','#b8aebc'],
   seal:['#96939e','#858391','#a4a0a9']
 };
+const apronStone={
+  seal:['#a4aab6','#aaafb9','#9c9eae','#9794a5','#8c879a','#827b8e'],
+  library:['#b4afbf','#b8b3c2','#a9a3b5','#a19aaf','#978fa6','#8a8197'],
+  meadow:['#a9b5a8','#b5bdab','#a3ad99','#9aa38d','#939d85','#818d7b'],
+  herb:['#b9b79e','#c1bea5','#b0ad93','#a7a78e','#9ca084','#8d927b'],
+  court:['#b5b9ae','#c3c4b5','#b6baad','#aab0a6'],
+  moon:['#a6bdc8','#b3c9d2','#a1b9c4','#93aeb9'],
+  skywalk:['#b7bfbc','#bfc7c0','#aeb8b7','#a6b1b0']
+};
+const apronCourses=[
+  {from:-1,to:9,joints:[-9,8],weathering:0},
+  {from:10,to:19,joints:[-14,2,16],weathering:0},
+  {from:20,to:27,joints:[-6,12],weathering:0},
+  {from:28,to:38,joints:[-9,9],weathering:1},
+  {from:37,to:47,joints:[-3,13],weathering:1},
+  {from:47,to:55,joints:[-12,5],weathering:2},
+  {from:57,to:63,joints:[-5,8],weathering:2},
+  {from:65,to:70,joints:[1],weathering:3}
+];
+const courtMasonry=[...courtWalls,...courtRails];
 const openSpans=new WeakMap();
 
 function ribbon(ctx,stations,left,right,color,drop=0) {
@@ -165,6 +186,74 @@ export function drawBridgePaths(ctx,{along,length,width,start,end,entries},color
   }
 }
 
+function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
+  const {along,start,end,width,length,entries,moonBank,id}=bridge;
+  const side=atStart?'start':'end';
+  const theme=entries[atStart?0:1] ?? (moonBank===side?'moon':id==='shortcut'?'skywalk':'court');
+  const half=width/2;
+  const paved=theme==='court' || theme==='moon' || theme==='skywalk';
+  const run=Math.min(atStart?start:length-end,paved?28:70);
+  const stationAt=distance=>along(atStart?start-distance:end+distance);
+  const mouth=stationAt(0),reach=run+half+10;
+  ctx.save();
+  for(const {x,y,w,h} of courtMasonry) {
+    if(x>mouth.x+reach || x+w<mouth.x-reach || y>mouth.y+reach || y+h<mouth.y-reach) continue;
+    const clear=new Path2D();
+    clear.rect(mouth.x-reach,mouth.y-reach,reach*2,reach*2);
+    clear.rect(x,y,w,h);
+    ctx.clip(clear,'evenodd');
+  }
+  const apronEdge=distance=>half+Math.min(Math.max(0,distance-3),24-distance,paved?4:8);
+  function across(distance,left,right) {
+    const station=stationAt(distance);
+    return [left,right].map(lateral=>{
+      while(Math.abs(lateral)>2 && marginAt(...offset(station,lateral))<1) lateral-=Math.sign(lateral);
+      return offset(station,lateral);
+    });
+  }
+
+  const palette=apronStone[theme];
+  const platformEnd=Math.min(run,27);
+  const crossSections=[-1,4,14,21].filter(d=>d<platformEnd).concat(platformEnd)
+    .map(d=>across(d,-apronEdge(d),apronEdge(d)));
+  const perimeter=crossSections.map(([left])=>left).concat(crossSections.toReversed().map(([,right])=>right));
+  polygon(ctx,paved?'#4d59603a':'#3b354b73',perimeter.map(([x,y])=>[x+2,y+(paved?1:3)]));
+  polygon(ctx,palette[0],perimeter);
+
+  ctx.save();
+  for(const [row,{from,to,joints,weathering}] of apronCourses.entries()) {
+    if(run-from<3) break;
+    const span=weathering?half-4-row*2:apronEdge((from+to)/2)-2;
+    const edges=[-span,...joints.filter(joint=>Math.abs(joint)<span-3),span];
+    ctx.globalAlpha=1-weathering*.16;
+    for(let column=0;column<edges.length-1;column++) {
+      if((row+column)%4<weathering && column!==Math.floor((edges.length-1)/2)) continue;
+      const left=edges[column]+.6,right=edges[column+1]-.65;
+      const stagger=weathering && column%2 ? 2 : 0;
+      const [a,b]=across(from+stagger,left,right);
+      const [d,c]=across(Math.min(to,run)-(weathering?2-stagger:0),left,right);
+      const tile=[a,b,c,d];
+      polygon(ctx,'#55506264',tile.map(([x,y])=>[x+1,y+1]));
+      const shade=clamp(row+column%2-1,0,palette.length-1);
+      polygon(ctx,palette[shade],tile);
+      detailLine(ctx,...a,...d,'#d9d1d25a');
+      pixel(ctx,(a[0]+c[0])*.5-2,(a[1]+c[1])*.5,3,1,'#68687c61');
+    }
+  }
+  ctx.restore();
+
+  const stations=Array.from({length:6},(_,i)=>stationAt(-3+i*Math.min(run+3,17)/5));
+  const finish=stations.at(-1);
+  const [dark,gem]=stone;
+  for(const side of [-1,1]) {
+    const lane=side*(half-10);
+    ribbon(ctx,stations,lane-1.45,lane+1.45,dark+'b8');
+    ribbon(ctx,stations,lane-.55,lane+.55,gem+'d8');
+    polygon(ctx,dark,[offset(finish,lane,-3),offset(finish,lane+2),offset(finish,lane,3),offset(finish,lane-2)]);
+  }
+  ctx.restore();
+}
+
 function drawRail(ctx,along,{lateral,first,last},stone) {
   if(last<=first) return;
   const points=sample(along,first,last);
@@ -265,6 +354,10 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
       polygon(ctx,gem,[offset(foot,0,-5),offset(foot,3),offset(foot,0,5),offset(foot,-3)]);
       pixel(ctx,foot.x-1,foot.y,2,1,light);
     }
+  }
+  if(stone) {
+    drawBridgeApron(ctx,bridge,marginAt,true,stone);
+    drawBridgeApron(ctx,bridge,marginAt,false,stone);
   }
   for(const rail of rails) drawRail(ctx,along,rail,stone);
 }

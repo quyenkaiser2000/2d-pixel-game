@@ -1,3 +1,4 @@
+import {craneMaterials} from './crane.js';
 import {smithSupplies} from './smith-supplies.js';
 import {huntCosmetics} from './hunt-cosmetics.js';
 import {harvestSites} from '../maps/harvest-sites.js';
@@ -49,6 +50,11 @@ for (const source of Object.values(lootSources)) {
 }
 
 export const equipmentMaterials = Object.freeze([
+  ...craneMaterials.map(material=>({...material,available:true})),
+  {id:'moi-thu-hac',label:'Mồi Thuần Hạc',source:'Bãi thuần hóa · Khe Trúc',available:true},
+  {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
+  {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
+  {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},
   ...regionalMaterials.map(({id,name,area})=>({id,label:name,source:`${area}${materialSources.has(id)?' · '+materialSources.get(id):''}`,available:materialSources.has(id)})),
   ...huntCosmetics.map(({id,name})=>({id,label:name,source:'Săn quái và thành tích',available:true})),
   ...smithSupplies.map(({id,name,source})=>({id,label:name,source,available:true})),

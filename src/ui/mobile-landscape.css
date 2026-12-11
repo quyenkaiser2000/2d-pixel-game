@@ -312,6 +312,16 @@
   #target-button { --control-right: 6.075; --control-up: .575 }
   #jump { --control-right: 4.925; --control-up: .525 }
   #dash { --control-right: .525; --control-up: .625 }
+  .hud-dock #crane-support-button:not([hidden]) {
+    --control-right: 5.95;
+    --control-up: 2.95;
+    --control-size: max(44px, var(--slot));
+    inset: auto calc(var(--mobile-right) + var(--control-right) * var(--slot) - var(--control-size) / 2)
+      calc(var(--control-up) * var(--slot) - var(--control-size) / 2) auto;
+    width: var(--control-size);
+    height: var(--control-size);
+  }
+
   #mobile-primary-skill {
     --control-size: var(--mobile-primary-size);
     --control-right: 1.9;

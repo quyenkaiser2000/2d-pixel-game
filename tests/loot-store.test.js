@@ -10,6 +10,8 @@ import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equi
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
+import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,mountSlotCount} from '../src/characters/crane.js';
+import {guardProgress} from '../scripts/progress-guard.mjs';
 
 async function fixture(t) {
   const dir=await mkdtemp(join(tmpdir(),'loot-store-'));
@@ -32,6 +34,134 @@ async function fixture(t) {
   }
   return {store,db,playerAccount};
 }
+
+test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất qua nuôi cấp và tiến hóa',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('nguoi-nuoi-hac',({equipment})=>{
+    equipment.materials[craneFood]=4;
+    equipment.materials[craneFeather]=4;
+  });
+  const at=id=>craneSites.find(site=>site.id===id);
+  const act=(id,live=at(id))=>store.loot(who.hash,who.tab,{action:'crane',id,live,revision:who.read().revision});
+  const read=()=>restorePlayer(who.read().progress).player;
+  assert.equal((await act('hac-ba-o',{...at('hac-ba-o'),map:'tong-mon'})).status,409);
+  assert.equal((await act('hac-ngo-tinh')).status,409);
+  assert.equal((await act('hac-ba-o')).status,200);
+  assert.equal(read().equipment.materials[craneBait],1);
+  assert.equal((await act('hac-ngo-tinh')).status,200);
+  assert.equal((await act('hac-than-phap')).status,409);
+  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('hac-linh-vu')).status,409);
+  assert.equal((await act('hac-bai-lau')).status,200);
+  assert.equal((await act('hac-bai-lau')).status,409);
+  for (let i=0;i<4;i++) assert.equal((await act('feed')).status,200);
+  assert.equal(craneProfile(read()).level,5);
+  assert.equal((await act('hac-linh-vu')).status,200);
+  assert.equal((await act('hac-bai-dap')).status,200);
+  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('talent-2')).status,200);
+  const player=read();
+  const {tier,trait,level,xp,talent,bond,selected}=craneProfile(player);
+  assert.deepEqual({tier,trait,level,xp,talent,bond,selected},{tier:2,trait:3,level:5,xp:140,talent:2,bond:20,selected:'hac'});
+  assert.equal(player.equipment.materials[craneQuill],0);
+  assert.equal(player.equipment.materials[craneFeather],0);
+  const snapshot=who.read().progress;
+  const changed=structuredClone(snapshot);
+  Object.assign(changed.equipment.materials,{[craneProgress.trait]:1,[craneProgress.tier]:1,[craneProgress.xp]:0});
+  const {progress}=guardProgress(snapshot,changed);
+  assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
+});
+
+test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư chất và tuyến gió khi đổi hoặc thả',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('hac-nam-o',({equipment})=>{ equipment.materials[craneFood]=4; });
+  const at=id=>craneSites.find(site=>site.id===id);
+  const command=(id,args={})=>store.loot(who.hash,who.tab,{action:'crane',id,live:at(id)??{},...args,revision:who.read().revision});
+  const read=()=>restorePlayer(who.read().progress).player;
+  const slots=()=>read().journeys[craneJourney].slots;
+  const catchBird=async()=>{
+    assert.equal((await command('hac-ba-o')).status,200);
+    const capture=await command('hac-ngo-tinh');
+    assert.equal(capture.status,200);
+    assert.match(capture.result.message,/Tư chất \d+/);
+  };
+  for (let i=1;i<mountSlotCount;i++) await catchBird();
+  const birds=slots();
+  assert.equal(birds.length,4);
+  assert.equal(new Set(birds.map(bird=>bird.id)).size,4);
+  assert.equal(new Set(birds.map(craneAptitude)).size,4);
+  assert.ok(birds.every(bird=>bird.potential.every(score=>score>=480 && score<=544)));
+  assert.equal((await command('hac-ba-o')).status,409);
+  assert.equal((await command('hac-ngo-tinh')).status,409);
+  const old=birds[0], other=birds[1];
+  assert.equal(craneProfile(read()).id,old.id);
+  assert.equal((await command('feed')).status,200);
+  assert.equal((await command('rename',{targetId:'Bạch Vũ'})).status,200);
+  assert.equal((await command('select-crane',{targetId:other.id,live:{mounted:true}})).status,409);
+  assert.equal((await command('select-crane',{targetId:other.id})).status,200);
+  assert.equal(craneProfile(read()).xp,0);
+  assert.equal(craneProfile(read()).name,'');
+  assert.equal((await command('feed',{birdId:old.id})).status,409);
+  await store.recordCraneLanding(who.id,'hac-luong-gio',Date.now(),old.id);
+  await store.rewardHuntDefeat('truc-nha-thu','hunt:proof-slot',[who.id],Date.now(),{accountId:who.id,birdId:old.id});
+  assert.equal((await command('train')).status,409);
+  assert.deepEqual((await store.readCranePending(who.id,other.id)).craneLandings,[]);
+  assert.deepEqual((await store.readCranePending(who.id,old.id)).craneLandings,['hac-luong-gio']);
+  assert.equal((await command('select-crane',{targetId:old.id})).status,200);
+  assert.equal(craneProfile(read()).name,'Bạch Vũ');
+  assert.equal(craneProfile(read()).xp,36);
+  assert.equal((await command('train')).result.training,1);
+  assert.equal((await command('release-crane',{targetId:old.id,live:{mounted:true}})).status,409);
+  assert.equal((await command('release-crane',{targetId:old.id})).status,200);
+  assert.equal(slots()[0],null);
+  assert.equal(craneProfile(read()).id,other.id);
+  assert.equal((await store.readCranePending(who.id,old.id)).craneTraining,0);
+  assert.deepEqual((await store.readCranePending(who.id,old.id)).craneLandings,[]);
+  await catchBird();
+  assert.notEqual(slots()[0].id,old.id);
+  assert.equal(slots()[0].xp,0);
+  assert.deepEqual(slots().slice(1),birds.slice(1));
+  assert.ok(db.prepare("select objective from quest_progress where account_id=? and map='hac'").get(who.id));
+});
+
+test('Chứng nhận Hạc lưu qua các phiên và chỉ đổi được đúng một lần',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('hac-luu',({equipment})=>{
+    equipment.materials[craneProgress.trait]=3;
+    equipment.materials[craneProgress.tier]=4;
+    equipment.materials[craneProgress.xp]=2400;
+  });
+  const account=who.id;
+  const at=id=>craneSites.find(site=>site.id===id);
+  let token=who.tab;
+  const act=(id,live)=>store.loot(who.hash,token,{action:'crane',id,live,revision:who.read().revision});
+  assert.equal((await act('train',{craneTraining:100})).status,409);
+  assert.equal((await act('land-hac-luong-gio',{craneLandings:['hac-luong-gio']})).status,409);
+  const now=Date.now();
+  await store.recordCraneLanding(account,'hac-luong-gio',now);
+  await store.recordCraneLanding(account,'hac-luong-gio',now+1);
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
+  // Take over with a different tab. The proofs belong to the character, not the connection.
+  token='b'.repeat(36);
+  assert.equal((await store.play(who.hash,token,'takeover')).status,200);
+  assert.deepEqual(await store.readCranePending(account),{
+    craneLandings:['hac-luong-gio'],craneTraining:1,craneElite:true,craneEscort:false
+  });
+  const loot=await store.loot(who.hash,token);
+  assert.deepEqual(loot.receipts.map(({id})=>id),['hunt:proof-1']);
+  assert.equal((await store.loot(who.hash,token,{action:'claim',id:'crane-proof:train:hunt:proof-1',revision:who.read().revision})).status,409);
+  assert.equal((await act('hac-tran-gio',{...at('hac-tran-gio'),map:'tong-mon'})).status,409);
+  assert.equal((await act('land-hac-luong-gio')).status,200);
+  assert.equal((await act('land-hac-luong-gio')).status,409);
+  assert.equal((await act('hac-tran-gio',at('hac-tran-gio'))).status,200);
+  assert.equal((await act('train')).result.training,1);
+  assert.equal((await act('train')).status,409);
+  assert.deepEqual(await store.readCranePending(account),{
+    craneLandings:[],craneTraining:0,craneElite:false,craneEscort:false
+  });
+  assert.equal(db.prepare("select count(*) as n from loot_receipts where source like 'crane-proof:%' and claimed_at is not null").get().n,3);
+});
 
 test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy và nhận đồng thời',async t=>{
   const {store,db,playerAccount}=await fixture(t);

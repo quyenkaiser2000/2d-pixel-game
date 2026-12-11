@@ -13,7 +13,9 @@ import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
-import {isMounted} from '../src/characters/mounts.js';
+import {isCrane,isMounted,craneMounts} from '../src/characters/mounts.js';
+import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
+  craneSkills,craneGearLevel,craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
@@ -119,6 +121,7 @@ function clean(input, previous) {
     ? [input.j[0], input.j[1], input.j[2] === true && Boolean(state.da)] : undefined;
   state.jl = !state.j && finite(input.jl, 0, .12) ? input.jl : undefined;
   state.mt = isMounted(input.mt) && !state.f && !state.da && !state.j && !input.sl ? input.mt : undefined;
+  state.cf=undefined;
   state.w = typeof input.w === 'string' && input.w.length <= 64 ? input.w : null;
   return state;
 }
@@ -403,8 +406,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     wss.handleUpgrade(req, socket, head, ws => {
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
-      players.set(ws, {id, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, map:null, state:null, stateAt:0, budget:40,
+      players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane, map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -423,11 +426,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
           actor.lastReceivedAt = Date.now();
+          actor.ws=ws;
           players.set(ws, actor);
           void healthStore.release(health);
         }
         const current = players.get(ws);
         current.wolfReward ??= profile.wolfReward;
+        if (current.crane) void refreshCranePending(profile.accountId);
       }
       ws.on('message', async raw => {
         const player = players.get(ws);
@@ -470,8 +475,44 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         const mapRequest=input.t==='map' ? Symbol() : undefined;
         if (mapRequest && !player.mapChanging) player.mapRequest=mapRequest;
+        if (input.t==='crane-flight') {
+          const state=player.state, bird=player.crane;
+          const route=craneRouteById(input.route??'hac-luong-gio');
+          if (!strict(player) || player.map!==craneMap || player.mapChanging || !route ||
+              (bird?.tier??0)<route.tier || !isCrane(state?.mt) || health.deadUntil || health.meditator ||
+              player.stunUntil>now || player.craneFlight || Math.hypot(state.x-route.x,state.y-route.y)>22) {
+            send(ws,{t:'crane-flight',m:player.map,message:'Cưỡi Hạc đúng bậc và đứng sát luồng gió.'});
+            return;
+          }
+          if (route.escort && bird.escort!==route.escort) {
+            send(ws,{t:'crane-flight',m:player.map,message:'Hãy đi theo thứ tự hộ tống.'});
+            return;
+          }
+          if (now<(player.craneReadyAt??0)) {
+            const seconds=Math.ceil((player.craneReadyAt-now)/1000);
+            send(ws,{t:'crane-flight',m:player.map,message:'Đạp Gió hồi sau '+seconds+' giây.'});
+            return;
+          }
+          const to=bird.talent===1?route.long:route.to;
+          if (!kheTrucCanWalk(to.x,to.y)) return;
+          const flight=player.craneFlight={at:now,from:{x:state.x,y:state.y},to,ms:route.ms??craneFlightMs,route:route.id,birdId:bird.id??legacyCraneId,
+            direction:directionFromVector(to.x-state.x,to.y-state.y)};
+          player.craneReadyAt=now+(bird.talent===2?9000:craneFlightCooldown)-(bird.trait===2?1500:0);
+          player.trail.length=0;
+          send(ws,{t:'crane-flight',m:player.map,from:flight.from,to,ms:flight.ms,direction:flight.direction});
+          return;
+        }
+        if (input.t==='crane-support') {
+          const message=activateCraneSupport(player,now);
+          send(ws,{t:'crane-support',m:player.map,message});
+          return;
+        }
         const travelRequest=input.t==='map' && Number.isSafeInteger(input.request);
         const reportTravel=(position,message)=>send(ws,{t:'travel-result',m:input.m,request:input.request,position,message});
+        if (player.craneFlight) {
+          if (travelRequest) reportTravel(undefined,'Hãy đợi Linh Hạc đáp xuống.');
+          return;
+        }
         if (input.t==='map' && input.m===player.map) {
           if (travelRequest) reportTravel(player.state && {x:player.state.x,y:player.state.y});
           return;
@@ -587,6 +628,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.groundDash = undefined;
           player.technique = null;
           player.kheDrill=undefined;
+          player.craneReturn=undefined;
+          player.craneLandingWatch=undefined;
+          player.cranePveSlowUntil=0;
+          player.craneShield=undefined;
+          player.craneBoostUntil=0;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
           if (player.map!==seaMapId || landing) player.initialLocation=undefined;
@@ -599,6 +645,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (input.t === 's' && input.m === player.map) {
           if (strict(player) && ((dungeons.has(player.map) && !player.dungeonRoom) ||
               (player.map===seaMapId && !bossSchedule(now).open))) return;
+          if (isCrane(input.mt) && craneMounts[(player.crane?.tier??0)-1]?.id!==input.mt) input.mt=undefined;
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
           const cave=sharedPveMaps.get(player.map);
@@ -623,7 +670,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
-            const scale=fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1;
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*(craneBoost(player,now)?1.15:1);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -742,7 +789,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       ws.on('close', code => {
         const player = players.get(ws);
         const battle = player?.map===wolfMap && snowWolf.snapshot(Date.now());
-        if (!closing && player?.accountId != null && (battle?.tracking || wolfPending?.player===player ||
+        if (!closing && player?.accountId != null && (player.craneFlight || battle?.tracking || wolfPending?.player===player ||
             (inWorldBossFight(player) && Date.now()-player.health.lastCombatAt<combatDisconnectMs) || player.health.deadUntil > Date.now())) {
           player.disconnectUntil = Date.now() + combatDisconnectMs;
           player.cleanClose = code === 1000 || code === 1001;
@@ -762,11 +809,75 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       send(ws,{t:'hunt-loot',kind:source,event,gifts:gifts && gifts.map(({id,name,count})=>({id,name,count})),limited:gifts===null,damage,ineligible});
     }
   }
+  const craneReads=new Map();
+  function refreshCranePending(accountId) {
+    if (!persistence?.readCranePending) return;
+    const previous=craneReads.get(accountId);
+    const read=Promise.resolve(previous).then(async()=>{
+      const actor=[...players.values()].find(player=>player.accountId===accountId && player.crane);
+      if (!actor) return;
+      const birdId=actor.crane.id??legacyCraneId;
+      const pending=await persistence.readCranePending(accountId,birdId);
+      for (const player of players.values()) {
+        if (player.accountId===accountId && player.crane && (player.crane.id??legacyCraneId)===birdId) player.cranePending=pending;
+      }
+    }).catch(error=>console.error('Không cập nhật được tiến độ Hạc đang chờ',error)).finally(()=>{
+      if (craneReads.get(accountId)===read) craneReads.delete(accountId);
+    });
+    craneReads.set(accountId,read);
+    return read;
+  }
+
+  const pendingCraneLandings=new Map();
+  let savingCraneLandings,nextCraneWrite=0;
+  function saveCraneLanding(player,{route,birdId},now) {
+    const bird=player.crane, site=craneRouteById(route);
+    if (!persistence?.recordCraneLanding || player.accountId==null || !bird || !site ||
+        (bird.id??legacyCraneId)!==birdId || bird.routes?.includes(route) || site.escort && bird.escort!==site.escort) return;
+    const key=player.accountId+':'+birdId+':'+route;
+    pendingCraneLandings.set(key,{accountId:player.accountId,route,now,birdId});
+    void flushCraneLandings(now);
+  }
+
+  function flushCraneLandings(now) {
+    if (savingCraneLandings || !pendingCraneLandings.size || now<nextCraneWrite) return savingCraneLandings;
+    savingCraneLandings=(async()=>{
+      try {
+        for (const [key,landing] of pendingCraneLandings) {
+          await persistence.recordCraneLanding(landing.accountId,landing.route,landing.now,landing.birdId);
+          pendingCraneLandings.delete(key);
+          await refreshCranePending(landing.accountId);
+          for (const [ws,player] of players) if (player.accountId===landing.accountId && player.map===craneMap &&
+              player.crane && (player.crane.id??legacyCraneId)===landing.birdId) {
+            send(ws,{t:'crane-flight',m:player.map,landed:landing.route,birdId:landing.birdId});
+          }
+        }
+      } catch (error) {
+        nextCraneWrite=Date.now()+1000;
+        console.error('Không lưu được tuyến Đạp Gió',error);
+      } finally { savingCraneLandings=undefined; }
+    })();
+    return savingCraneLandings;
+  }
+
   const huntWalkability=new Map(walkableByMap);
+  huntWalkability.set(craneMap,kheTrucCanWalk);
   huntWalkability.set('vong-trieu',(x,y)=>marketWalk(x,y,false));
   const hunts=createRegionalHunts(huntWalkability,{
-    store:persistence?.rewardHuntDefeat,
+    store:persistence?.rewardHuntDefeat && (async(source,event,recipients,now,crane)=>{
+      const result=await persistence.rewardHuntDefeat(source,event,recipients,now,crane);
+      if (crane) await refreshCranePending(crane.accountId);
+      return result;
+    }),
     delivered:deliverLoot,
+    playerMultiplier:player=>activeCrane(player,Date.now())?1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04:1,
+    craneProof(species,player,now) {
+      if (species.area!==craneMap || player.map!==craneMap || !activeCrane(player,now)) return;
+      const trial=species.id===craneElite && !player.crane.elite?'hac-tran-gio'
+        : species.id===craneEscortGuard && nearCraneEscort(player) && player.craneLandingWatch?.hp>0?'hac-bao-ve-bai-dap'
+        : undefined;
+      return {accountId:player.accountId,birdId:player.crane.id,trial};
+    },
     notify(species,key,ids) {
       for (const [ws,player] of players) if (ids.includes(Number(player.accountId)) && player.map===species.area) {
         send(ws,{t:'hunt-defeat',m:species.area,kind:species.id,key});
@@ -779,6 +890,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ['sa-giap-hat','nguyet-anh-chu'].includes(species.id)?'poison':undefined;
       if (!hurt(player,damage,element)) return false;
       player.huntHurt={name:species.name,at:Date.now()};
+      if (species.id===craneElite) player.cranePveSlowUntil=Date.now()+2200;
+      if (species.id===craneEscortGuard && nearCraneEscort(player) && player.craneLandingWatch?.hp>0) {
+        player.craneLandingWatch.hp--;
+        if (!player.craneLandingWatch.hp) player.craneLandingWatch.retryAt=Date.now()+5000;
+      }
       return true;
     }
   });
@@ -1662,12 +1778,92 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   /* Quái đánh trúng mình: người chơi chỉ tự trừ máu của chính mình nên không cần kiểm tra thêm. */
+  function nearCraneEscort(player) {
+    const state=player.state;
+    return player.map===craneMap && player.crane?.escort===3 && !player.cranePending?.craneEscort &&
+      state && Math.hypot(state.x-craneEscortLanding.x,state.y-craneEscortLanding.y)<craneEscortLanding.radius;
+  }
+
+  function activeCrane(player,now) {
+    return player.crane?.tier>=3 && player.crane.deployed && player.state && !player.state.mt &&
+      !player.health.deadUntil && !player.health.meditator && !player.craneFlight &&
+      (player.map===craneMap || safeMaps.has(player.map)) && now-(player.health.lastPvpAt??0)>=12_000;
+  }
+
+  function craneBoost(player,now) {
+    return player.craneBoostUntil>now && activeCrane(player,now);
+  }
+
+  function equippedCraneSupport(player) {
+    const bird=player.crane;
+    return craneSkills.find(skill=>skill.id===bird?.support && bird.skills.includes(skill.id) && bird.tier>=skill.tier);
+  }
+
+  function craneSupportSnapshot(player,now) {
+    if (!activeCrane(player,now) || player.stunUntil>now || player.mapChanging) return;
+    const skill=equippedCraneSupport(player);
+    if (!skill || skill.id==='dan-phong' && player.caveMotion) return;
+    const returning=skill.id==='dan-phong' && player.craneReturn?.expires>now && player.craneReturn.map===player.map;
+    return {id:skill.id,remaining:Math.max(0,(player.craneSupportReady??0)-now),returning};
+  }
+
+  function activateCraneSupport(player,now) {
+    if (!strict(player) || !activeCrane(player,now) || player.stunUntil>now || player.mapChanging) {
+      return 'Triệu Hạc trong khu PvE và xuống thú cưỡi để dùng kỹ năng hỗ trợ.';
+    }
+    const bird=player.crane;
+    const skill=equippedCraneSupport(player);
+    if (!skill) return 'Hãy chọn một kỹ năng hỗ trợ trong bảng Thú cưỡi.';
+    const state=player.state;
+    const plume=craneGearLevel(bird,'vu');
+    const duration=bird.highTalent===2?1250:0;
+    const last=player.craneReturn;
+    if (skill.id==='dan-phong' && last && last.expires>now && last.map===player.map) {
+      const canWalk=terrainFor(player);
+      if (player.caveMotion || !canWalk || Math.hypot(last.x-state.x,last.y-state.y)>100 ||
+          traceWalk(canWalk,state.x,state.y,last.x-state.x,last.y-state.y,1).blocked) return 'Điểm về nằm quá xa hoặc bị chắn.';
+      player.craneReturn=undefined;
+      Object.assign(player.state,{x:last.x,y:last.y,st:0,da:0,j:undefined,jl:undefined});
+      player.groundDash=undefined;
+      player.trail.length=0;
+      player.stateAt=now;
+      send(player.ws,{t:'position-correction',m:player.map,x:last.x,y:last.y});
+      return 'Dẫn Phong · Đã về điểm đánh dấu.';
+    }
+    if (player.craneSupportReady>now) return 'Kỹ năng Hạc hồi sau '+Math.ceil((player.craneSupportReady-now)/1000)+' giây.';
+    if (skill.id==='dan-phong' && player.caveMotion) return 'Dẫn Phong không hoạt động trong phòng boss.';
+    player.craneSupportReady=now+skill.cooldown-(bird.highTalent===1?2500:0);
+    if (skill.id==='thanh-phong') {
+      player.craneBoostUntil=now+3200+duration+plume*320;
+      player.cranePveSlowUntil=0;
+      player.craneCleanseAt=now;
+      return 'Thanh Phong · Đã giải làm chậm và tăng tốc di chuyển.';
+    }
+    if (skill.id==='vu-ho') {
+      const fraction=.08+(bird.attributes.life??0)*.002+plume*.012;
+      player.craneShield={until:now+4700+duration,hp:Math.ceil(player.stats.maxHp*fraction)};
+      return 'Vũ Hộ · Khiên trong vài giây.';
+    }
+    player.craneReturn={map:player.map,x:state.x,y:state.y,expires:now+5500+duration+plume*450};
+    return 'Dẫn Phong · Bấm lại trong vài giây để về điểm này.';
+  }
+
   function hurt(player, damage, element) {
     const now = Date.now();
     if (!Number.isInteger(damage) || damage < 1 || damage > 1e6 || player.health.deadUntil > now || !player.state) return false;
     markCombat(player,now);
     const ward=element && player.lootWard?.kind===element && player.lootWard.expires>now;
-    player.health.hp = Math.max(0, player.health.hp - absorbElementShield(player,ward?Math.max(1,Math.round(damage*.8)):damage,now));
+    let remaining=absorbElementShield(player,ward?Math.max(1,Math.round(damage*.8)):damage,now);
+    if (activeCrane(player,now)) {
+      remaining=Math.max(0,Math.ceil(remaining*(1-(player.crane.attributes.guard??0)*.003)));
+      const shield=player.craneShield;
+      if (shield?.until>now) {
+        const absorbed=Math.min(shield.hp,remaining);
+        shield.hp-=absorbed;
+        remaining-=absorbed;
+      }
+    }
+    player.health.hp = Math.max(0, player.health.hp - remaining);
     player.health.hurtAt = now;
     if (player.health.hp === 0) player.health.deadUntil = now + respawnMs;
     void healthStore.flush(player.health);
@@ -1675,7 +1871,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, crane, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1685,6 +1881,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
+      if (crane!==undefined) {
+        const changed=player.crane?.id!==crane?.id;
+        player.crane=crane;
+        if (changed) {
+          if (isCrane(player.state?.mt)) player.state.mt=undefined;
+          player.cranePending=undefined;
+          player.craneLandingWatch=undefined;
+          player.craneReturn=undefined;
+          player.craneShield=undefined;
+          player.craneBoostUntil=0;
+          if (crane) void refreshCranePending(player.accountId);
+        }
+      }
       if (spiritRoots) player.spiritRoots = spiritRoots;
       if (learnedSkills) player.learnedSkills = learnedSkills;
       const gained = stats.maxHp - player.stats.maxHp;
@@ -1896,11 +2105,31 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
     }
     healthStore.tick(now);
+    void flushCraneLandings(now);
     const byMap = new Map();
     const batsByRoom = new Map();
     for (const player of players.values()) {
       if (!player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(roomKey(player))) byMap.set(roomKey(player), []);
+      if (player.craneFlight) {
+        const flight=player.craneFlight;
+        const progress=Math.min(1,(now-flight.at)/flight.ms);
+        Object.assign(player.state,craneFlightPosition(flight,progress),{d:flight.direction,st:1,cf:progress,f:0,da:0});
+        player.stateAt=now;
+        if (progress===1) {
+          player.craneFlight=undefined;
+          player.state.st=0;
+          player.state.cf=undefined;
+          if (!player.health.deadUntil) saveCraneLanding(player,flight,now);
+        }
+      }
+      if (nearCraneEscort(player) && !player.health.deadUntil &&
+          (!player.craneLandingWatch || player.craneLandingWatch.retryAt<=now)) {
+        player.craneLandingWatch={hp:4};
+      }
+      const escort=player.map===craneMap && player.crane?.escort>=1 && player.crane.escort<=3 && !player.health.deadUntil
+        ? {step:player.crane.escort,hp:player.craneLandingWatch?.hp} : undefined;
+      player.craneEscortPose=escort;
       const {f, da, j, jl, mt, ...state} = player.state;
       const age = now - (player.arenaSequence ? player.trail.at(-1)?.at ?? player.stateAt : player.stateAt);
       const fightAge = f ? f[2] + age / 1000 : 0;
@@ -1920,6 +2149,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         meditating:player.health.meditator?.player === player,
         ngRoots:player.health.meditator?.player === player ? player.spiritRoots?.rootIds : undefined,
         ...elementSnapshot(player,now),
+        he:escort,
+        hc:activeCrane(player,now)?player.crane.tier:undefined,
+        hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
           player.health.meditator?.player !== player ? mt : undefined,
         gd:guardRemaining > 0 ? 1 : undefined, gr:guardRemaining > 0 ? guardRemaining : undefined,
@@ -1946,6 +2178,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         me:{id:player.id, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
            ...batEffectsSnapshot(player,now),
           kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
+          he:player.craneEscortPose,
+          hc:activeCrane(player,now)?player.crane.tier:undefined,
+          hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
+          craneBoost:craneBoost(player,now) || undefined,
+          craneSupport:craneSupportSnapshot(player,now),
+          craneSlow:player.cranePveSlowUntil>now || undefined,
+          ...player.cranePending,
           lootSpeed:fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
           motion:player.arenaSequence ? [player.arenaSequence, player.state.x, player.state.y] : undefined,
           h:Math.ceil(player.health.hp), mh:player.stats.maxHp, ko:player.health.deadUntil > now ? 1 : 0, safe:player.safeUntil > now ? 1 : 0,
@@ -1979,7 +2218,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ws.terminate();
       }
       wss.close();
-      writes.push(hunts.flush(Infinity));
+      writes.push(hunts.flush(Infinity), (async()=>{
+        await savingCraneLandings;
+        await flushCraneLandings(Infinity);
+      })());
       flushWolf(Date.now());
       writes.push(wolfWrite);
       for (const room of [...dungeonRooms.values(),...retiredDungeonRewards.values()]) writes.push((async()=>{
@@ -2093,9 +2335,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const player=activeLootPlayer(hash), room=player?.dungeonRoom;
     if ((dungeons.has(position.map) && !room) ||
         (position.map===seaMapId && !bossSchedule(Date.now()).open)) return;
+    if (player?.craneFlight) return;
     return {...position, runId:room && !room.preview ? room.id : undefined,
+      mounted:Boolean(player?.state?.mt),
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
   return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
-    lootContext, beginLootUse, close};
+    lootContext, refreshCranePending, beginLootUse, close};
 }

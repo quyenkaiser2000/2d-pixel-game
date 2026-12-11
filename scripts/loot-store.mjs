@@ -1,7 +1,10 @@
+import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
+import {craneSites,craneJourney,activeCraneRecord} from '../src/characters/crane.js';
+import {applyCraneAction} from './crane-progress.mjs';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
@@ -111,7 +114,7 @@ export function* rewardPvpVictory(winner,loser,now) {
 
 export function* lootView(accountId,now=Date.now()) {
   const rows=yield query(`select event_id,source,gifts,rolled_at from @loot_receipts
-    where account_id=? and claimed_at is null order by rolled_at,event_id`,accountId);
+    where account_id=? and claimed_at is null and source not like 'crane-proof:%' order by rolled_at,event_id`,accountId);
   const [used]=yield query('select count(*) as total from @loot_receipts where account_id=? and source=? and window_key=?',
     accountId,'kun-boss',dayAt(now));
   return {receipts:displayReceipts(rows),kunLeft:Math.max(0,lootSources['kun-boss'].limit-Number(used.total))};
@@ -138,8 +141,10 @@ function* rewardEach(ids,source,event,now,windowKey) {
   return results;
 }
 
-export function* rewardHuntDefeat(source,event,ids,now) {
-  return yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+export function* rewardHuntDefeat(source,event,ids,now,crane) {
+  const results=yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+  if (crane) yield* recordCraneHunt(crane,event,now);
+  return results;
 }
 
 export function* rewardBatDefeat(runId,encounter,ids,now) {
@@ -198,15 +203,30 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,validateUse,getLive},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,getLive},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
-  let gifts,claimedIds,marker,supply;
+  let gifts,claimedIds,marker,supply,message,training,released;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
-  if (action==='harvest') {
+  if (action==='crane') {
+    const site=craneSites.find(point=>point.id===id);
+    if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
+    if (id==='hac-bai-lau') {
+      marker='crane:forage';
+      const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
+      if (prior && Number(prior.last)+20_000>now) return failure('Bãi lau đang hồi lại.');
+    }
+    const active=activeCraneRecord(player);
+    if (birdId!==undefined && birdId!==active?.id) return failure('Bạn đã đổi Hạc. Hãy thao tác lại.');
+    const pending=active && isCraneProof(id)?yield* findCraneProof(accountId,id,active.id):undefined;
+    const result=applyCraneAction(player,{id,site,live,targetId,proof:pending?.proof});
+    if (result.error) return failure(result.error);
+    ({gifts,message,training,released}=result);
+    claimedIds=pending?.events;
+  } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
     const near=drill ? nearKheDrill(live?.map,live) :
@@ -313,7 +333,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     if (group && !lootSources[group]?.separate) return failure('Nhóm thưởng không hợp lệ.',400);
     const rows=yield group
       ? query('select event_id,gifts from @loot_receipts where account_id=? and source=? and claimed_at is null',accountId,group)
-      : query('select event_id,gifts from @loot_receipts where account_id=? and event_id=? and claimed_at is null',accountId,id);
+      : query("select event_id,gifts from @loot_receipts where account_id=? and event_id=? and claimed_at is null and source not like 'crane-proof:%'",accountId,id);
     if (!rows.length) return failure('Phần thưởng đã nhận hoặc chưa có.');
     gifts=mergeGifts(rows);
     claimedIds=rows.map(({event_id})=>event_id);
@@ -331,15 +351,21 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     spend(exchange.cost.id,exchange.cost.count);
   }
   addGifts(player,gifts);
-  if (getLive && ['harvest','collection','exchange'].includes(action)) {
+  if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id))) {
     const latest=getLive();
     if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
+  if (getLive && action==='crane' && (id==='select-crane' || id==='release-crane')) {
+    const latest=getLive();
+    if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
+  }
+  if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
+    ...(action==='crane' && {message,training,crane:player.journeys[craneJourney]}),
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

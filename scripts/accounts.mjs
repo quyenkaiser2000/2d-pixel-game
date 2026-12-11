@@ -1,3 +1,4 @@
+import {isCraneProof} from './crane-proof-store.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {canEnterRetreat} from '../src/maps/cultivation-retreat.js';
@@ -12,6 +13,7 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
+import {craneProfile} from '../src/characters/crane.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -28,6 +30,7 @@ export function publicProfile(progress) {
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
+    crane:craneProfile(player)??null,
     huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
   };
@@ -207,7 +210,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;
-        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
@@ -228,9 +231,12 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        if (progress && ['appearance','exchange','transfer','salvage'].includes(command.action)) {
+        if (progress && ['appearance','exchange','transfer','salvage','crane'].includes(command.action)) {
           const account=await store.authenticated(digest);
-          if (account) accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});
+          if (account) {
+            accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});
+            if (command.action==='crane' && isCraneProof(command.id)) accountApi.refreshCranePending?.(account.id);
+          }
         }
         send(res,200,progress?{...response,equipment:progress.equipment,currency:progress.currency}:response);
         return;
@@ -364,6 +370,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   };
   accountApi.close = store.close;
   accountApi.rewardHuntDefeat = (...args) => store.rewardHuntDefeat(...args);
+  accountApi.readCranePending = (...args) => store.readCranePending(...args);
+  accountApi.recordCraneLanding = (...args) => store.recordCraneLanding(...args);
   accountApi.rewardBatDefeat = (...args) => store.rewardBatDefeat(...args);
   accountApi.settleIceDungeon = (...args) => store.settleIceDungeon(...args);
   accountApi.persistBossLoot = (...args) => store.persistBossLoot(...args);

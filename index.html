@@ -281,6 +281,10 @@
         <small id="meditate-countdown" aria-hidden="true" hidden></small>
         <kbd aria-hidden="true">V</kbd>
       </button>
+      <button id="crane-support-button" class="hud-utility" type="button" aria-label="Kỹ năng Hạc" hidden>
+        <span class="hud-crane-art" aria-hidden="true"></span>
+        <small id="crane-support-label" aria-hidden="true">Hạc</small>
+      </button>
       <button id="target-button" class="hud-utility" type="button" aria-label="Khóa mục tiêu" aria-keyshortcuts="Q" aria-pressed="false" title="Khóa mục tiêu" hidden>
         <span class="hud-icon icon-lock" aria-hidden="true"></span>
         <kbd aria-hidden="true">Q</kbd>
@@ -661,11 +665,13 @@
     <section class="mount-panel" data-hud-panel="mounts" hidden>
       <div class="appearance-layout">
         <section class="appearance-library" aria-labelledby="mount-list-title">
-          <h3 class="appearance-list-title" id="mount-list-title">Thú cưỡi đã có</h3>
+          <h3 class="appearance-list-title" id="mount-list-title" data-mount-count></h3>
+          <div class="mount-options" role="group" aria-label="Năm ô thú cưỡi" data-mount-slots></div>
           <div class="mount-entry">
             <strong data-mount-name></strong>
             <span data-mount-riding hidden>Đang cưỡi</span>
-            <p>Thú cưỡi biết bay, tăng <b data-mount-speed></b> tốc độ di chuyển.</p>
+            <p data-mount-aptitude hidden>Tư chất <b></b><small>Tổng tiềm lực bẩm sinh</small></p>
+            <p data-mount-travel>Tốc độ di chuyển <b data-mount-speed></b>.</p>
           </div>
         </section>
         <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
@@ -677,6 +683,7 @@
             <span class="mount-hotkey">Phím <kbd>R</kbd> để cưỡi hoặc xuống</span>
             <button class="appearance-equip" type="button" data-mount-toggle>Cưỡi</button>
             <p class="appearance-status" data-mount-status role="status"></p>
+            <div class="crane-controls" data-crane-controls></div>
           </div>
         </section>
       </div>

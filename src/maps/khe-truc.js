@@ -3,6 +3,8 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
+import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
+import {drawWildCrane} from '../characters/crane-flight-art.js';
 import { createMountZoom } from './mount-camera.js';
 
 export function createMap(ctx, atlases) {
@@ -690,7 +692,17 @@ export function createMap(ctx, atlases) {
     objects.sort((a,b)=>a.y-b.y || (a.type==='hall' ? 1 : b.type==='hall' ? -1 : 0));
   }
 
+  for (const site of craneSites) {
+    if (site.trait || site.id==='hac-linh-vu') objects.push({...site,type:'wild-crane',w:46,h:69});
+  }
+  objects.sort((a,b)=>a.y-b.y);
+
   function drawObject(item, time, hero, snowOpacity, reducedEffects) {
+    if (item.type==='wild-crane') {
+      ellipse(ctx,'#283e4560',item.x,item.y,15,4);
+      drawWildCrane(ctx,atlases.craneBody,item.x,item.y,item.trait===3?-4:1,item.id==='hac-linh-vu');
+      return;
+    }
     if(item.type==='target') {drawTarget(ctx,item,reducedEffects.matches);return;}
     const {x,y,w,h}=item;
     const left=Math.round(x-w/2),top=Math.round(y-h);
@@ -825,6 +837,18 @@ export function createMap(ctx, atlases) {
       }
       ctx.globalAlpha = 1;
       drawWaterRipples();
+      const bird=craneProfile(hero.player);
+      for (const site of craneRoutes.filter(route=>bird?.tier>=route.tier &&
+        (!route.escort || route.escort===bird.escort)).flatMap(route=>[route,route.to])) {
+        const pulse=reducedEffects.matches?0:Math.sin(time*3.2);
+        ellipse(ctx,'#76dbc845',site.x,site.y,18+pulse,7);
+        detailLine(ctx,site.x-6,site.y,site.x+6,site.y-5,'#b6fff0b8');
+      }
+      for (const site of craneSites) {
+        if (site.route || site.trait || Math.hypot(hero.x-site.x,hero.y-site.y)>90) continue;
+        pixel(ctx,site.x-2,site.y-15,4,4,'#a8fff0');
+        pixel(ctx,site.x-1,site.y-18,2,3,'#79bfb6');
+      }
       for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
       for (const foot of feet) {
         foot.age += dt;

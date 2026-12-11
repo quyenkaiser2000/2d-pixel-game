@@ -1,4 +1,4 @@
-import {conMount, isMounted} from '../characters/mounts.js';
+import {conMount,getMount,isMounted} from '../characters/mounts.js';
 import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {createBodyCombat} from './body-combat.js';
@@ -152,20 +152,21 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     stopSliding();
   }
 
-  function toggleMount() {
+  function toggleMount(id=conMount.id) {
     if (isMounted(hero.mounted)) {
+      const mount=getMount(hero.mounted);
       dismount();
-      showStatus(`Đã xuống ${conMount.name}`);
+      showStatus(`Đã xuống ${mount.name}`);
       return true;
     }
     if (!canAct() || hero.hp <= 0 || hero.meditating || hero.cultivationRite ||
         hero.jumpProgress !== undefined || dash.active || dash.requested || fight.index >= 0 ||
         windingUp() || body.busy()) return false;
     stopSliding();
-    hero.mounted = conMount.id;
+    hero.mounted = id;
     hero.stride = 0;
     hero.moved = 0;
-    showStatus(`Đang cưỡi ${conMount.name}`);
+    showStatus(`Đang cưỡi ${getMount(id).name}`);
     return true;
   }
 

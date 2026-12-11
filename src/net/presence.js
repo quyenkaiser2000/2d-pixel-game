@@ -110,7 +110,7 @@ function connect() {
       return;
     }
     if (data.m !== mapId) return;
-    if (data.t==='crane-flight') { for (const listener of craneFlightListeners) listener(data); return; }
+    if (data.t==='crane-flight' || data.t==='crane-support') { for (const listener of craneFlightListeners) listener(data); return; }
     if (data.t==='dungeon-denied') {
       for (const listener of dungeonDeniedListeners) listener(data.m);
       return;
@@ -383,7 +383,8 @@ export const presence = {
     arenaPrediction.correct(hero, canWalk, dt);
   },
   arenaNow:() => performance.now() + arenaOffset,
-  startCraneFlight() { if (ready()) socket.send(JSON.stringify({t:'crane-flight',m:mapId})); },
+  startCraneFlight(route) { if (ready()) socket.send(JSON.stringify({t:'crane-flight',m:mapId,route})); },
+  useCraneSupport() { if (ready()) socket.send(JSON.stringify({t:'crane-support',m:mapId})); },
   onCraneFlight(listener) { craneFlightListeners.add(listener); },
   startKheDrill() { if (ready()) socket.send(JSON.stringify({t:'khe-drill',m:mapId})); },
   resetPvePrediction:()=>cavePrediction.reset(),
@@ -563,6 +564,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.mounted = isMounted(state.mt) && !hero.ko && !hero.meditating && !state.sn &&
         !state.f && !state.sl && !state.da && !state.j && !actor.castingPose ? state.mt : undefined;
       hero.craneFlight=Number.isFinite(state.cf)?state.cf:undefined;
+      hero.craneCompanion=state.hc;
+      hero.craneEscort=state.he;
+      hero.craneRibbon=state.hw;
       hero.realm = state.r; hero.power = state.cp;
       const fightAge = state.f ? state.f[2] + late : 0;
       const previousAttack = combat.fight.index;

@@ -1,4 +1,4 @@
-import {craneProgress,craneXpThresholds} from './crane.js';
+import {craneJourney,craneNames,craneProgress,craneXpThresholds,restoreCrane} from './crane.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import {forgeBoosters} from './equipment-crafting.js';
@@ -54,9 +54,9 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (trait>=1 && trait<=3) {
     equipment.materials[craneProgress.trait]=trait;
     equipment.materials[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),count(savedMaterials[craneProgress.xp]));
-    const tier=savedMaterials[craneProgress.tier]===2?2:1;
+    const tier=Math.max(1,Math.min(craneNames.length,count(savedMaterials[craneProgress.tier])));
     equipment.materials[craneProgress.tier]=tier;
-    if (tier===2 && [1,2].includes(savedMaterials[craneProgress.talent])) {
+    if (tier>=2 && [1,2].includes(savedMaterials[craneProgress.talent])) {
       equipment.materials[craneProgress.talent]=savedMaterials[craneProgress.talent];
     }
   }
@@ -84,6 +84,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const market = save?.journeys?.['vong-trieu'];
   const chapter = save?.journeys?.[chapterOneKey];
   player.journeys = {};
+  if (trait>=1 && trait<=3) player.journeys[craneJourney]=restoreCrane(save?.journeys?.[craneJourney]);
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

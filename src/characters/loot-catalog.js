@@ -41,6 +41,11 @@ export const lootSources=Object.freeze({
   'truc-nha-thu':{name:'Trúc Nha Thử',limit:16,window:'hour',
     guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú'),reward('long-hac-rung','Lông Hạc Rụng')]},
 
+  'truc-nha-tran-gio':{name:'Trúc Nha Trấn Gió',limit:4,window:'hour',
+    guaranteed:[reward('hac-van-thach','Vân Thạch'),reward('hac-bi-kip-vu-ho','Bí kíp Vũ Hộ'),reward('long-hac-rung','Lông Hạc Rụng',2)],
+    bonus:[chance(25,reward('hac-bi-kip-dan-phong','Bí kíp Dẫn Phong'))]},
+  'truc-nha-pha-gio':{name:'Trúc Nha Phá Gió',limit:8,window:'hour',
+    guaranteed:[reward('thuc-an-linh-thu','Thức Ăn Linh Thú'),reward('long-hac-rung','Lông Hạc Rụng')]},
   'han-nha-thu':ordinary('Hàn Nha Thử',reward('fang','Nanh Tuyết Lang'),reward('linh-thiet','Linh Thiết')),
   'tuyet-dinh-tinh-anh':{name:'Tuyết Đinh Tinh Anh',limit:8,window:'hour',
     guaranteed:[reward('frost','Hàn tinh'),reward('linh-thiet','Linh Thiết')],

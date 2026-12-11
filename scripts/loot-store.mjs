@@ -2,7 +2,8 @@ import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
-import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneXpThresholds} from '../src/characters/crane.js';
+import {craneSites,craneJourney} from '../src/characters/crane.js';
+import {applyCraneAction} from './crane-progress.mjs';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
@@ -205,46 +206,19 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
-  let gifts,claimedIds,marker,supply;
+  let gifts,claimedIds,marker,supply,message,training;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='crane') {
-    const stock=player.equipment.materials;
-    const owned=craneProfile(player);
     const site=craneSites.find(point=>point.id===id);
-    gifts=[];
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
-    if (id==='hac-ba-o') {
-      if (owned || stock[craneBait]) return failure('Bạn đã có Hạc hoặc đang giữ mồi.');
-      gifts=[{id:craneBait,name:'Mồi Thuần Hạc',count:1}];
-    } else if (site?.trait) {
-      if (owned || !stock[craneBait]) return failure('Hãy lấy mồi tại bãi thuần hóa trước.');
-      spend(craneBait,1);
-      stock[craneProgress.trait]=site.trait;
-      stock[craneProgress.tier]=1;
-    } else if (id==='hac-bai-lau') {
-      if (!owned) return failure('Hãy thuần hóa Hạc trước.');
+    if (id==='hac-bai-lau') {
       marker='crane:forage';
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
       if (prior && Number(prior.last)+20_000>now) return failure('Bãi lau đang hồi lại.');
-      gifts=[{id:craneFood,name:'Thức Ăn Linh Thú',count:1},{id:craneFeather,name:'Lông Hạc Rụng',count:2}];
-    } else if (id==='hac-linh-vu') {
-      if (!owned || owned.level<5 || owned.tier!==1 || stock[craneQuill]) return failure('Hãy đưa Dã Hạc cấp 5 đến cứu Hạc bị thương.');
-      gifts=[{id:craneQuill,name:'Linh Vũ Sơ Khai',count:1}];
-    } else if (id==='feed') {
-      if (!owned || !stock[craneFood] || owned.level>=5) return failure('Bạn cần Hạc dưới cấp 5 và một Thức Ăn Linh Thú.');
-      spend(craneFood,1);
-      stock[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),owned.xp+(owned.trait===3?36:30));
-    } else if (id==='hac-bai-dap') {
-      if (!owned || owned.tier!==1 || owned.level<5 || stock[craneFeather]<6 || !stock[craneQuill]) {
-        return failure('Cần Dã Hạc cấp 5, 6 Lông Hạc Rụng và 1 Linh Vũ Sơ Khai.');
-      }
-      spend(craneFeather,6);
-      spend(craneQuill,1);
-      stock[craneProgress.tier]=2;
-    } else if (id==='talent-1' || id==='talent-2') {
-      if (owned?.tier!==2) return failure('Thiên phú mở sau khi tiến hóa thành Linh Hạc.');
-      stock[craneProgress.talent]=Number(id.at(-1));
-    } else return failure('Thao tác với Hạc không hợp lệ.',400);
+    }
+    const result=applyCraneAction(player,{id,site,live,targetId});
+    if (result.error) return failure(result.error);
+    ({gifts,message,training}=result);
   } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
@@ -380,5 +354,6 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
+    ...(action==='crane' && {message,training,crane:player.journeys[craneJourney]}),
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

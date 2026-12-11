@@ -230,6 +230,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
+        if (response.result?.training) accountApi.finishCraneTraining?.(digest,response.result.training);
         if (progress && ['appearance','exchange','transfer','salvage','crane'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});

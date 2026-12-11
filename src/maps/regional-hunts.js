@@ -4,6 +4,8 @@ const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reac
 const circle=(name,reach,windup,recovery,extra={})=>({name,shape:'circle',reach,windup,recovery,...extra});
 export const huntLeash=155;
 const profiles={
+  'truc-nha-tran-gio':[line('Gió quật',82,16,675,1000),circle('Lốc trúc',51,900,1180)],
+  'truc-nha-pha-gio':[line('Xé màn gió',62,16,570,900,{charge:38})],
   'truc-nha-thu':[line('Vồ khỏi bụi trúc',35,13,610,980)],
   'han-nha-thu':[line('Cắn táp',28,13,425,790)],
   'tuyet-dinh-trung':[line('Phun băng',66,12,650,950)],
@@ -31,7 +33,9 @@ export function huntAttackContains(attack,origin,axis,point) {
 const camp=(id,name,art,area,hp,attack,defense,points,elite=false)=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite,attacks:profiles[id],suggestedTier:id==='nguyet-anh-chu'?'luyen-khi-vien-man':undefined});
 export const huntCamps=new Map([
   ['khe-truc',[
-    camp('truc-nha-thu','Trúc Nha Thử','han-nha-thu','khe-truc',28,5,1,[[1128,587],[1191,610]])
+    camp('truc-nha-thu','Trúc Nha Thử','han-nha-thu','khe-truc',28,5,1,[[1128,587],[1157,566]]),
+    camp('truc-nha-tran-gio','Trúc Nha Trấn Gió','han-nha-thu','khe-truc',220,16,5,[[1064,613]],true),
+    camp('truc-nha-pha-gio','Trúc Nha Phá Gió','han-nha-thu','khe-truc',120,12,3,[[1179,624]])
   ]],
   ['rung-tuyet',[
     camp('han-nha-thu','Hàn Nha Thử','han-nha-thu','rung-tuyet',22,5,1,[[319,280],[353,284],[382,267]]),

@@ -1,3 +1,4 @@
+import {craneJourney} from '../src/characters/crane.js';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
@@ -140,6 +141,7 @@ export const convergenceRootRow = 'ngu-hanh-quy-nguyen';
 
 export function questRows(journeys, initiation, spiritRoots) {
   const rows = [];
+  if (journeys[craneJourney]) rows.push([craneJourney,JSON.stringify(journeys[craneJourney])]);
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
   if (spiritRoots?.primaryId) rows.push([primaryRootRow, spiritRoots.primaryId]);
   if (initiation?.rootFragments) rows.push(['tu-luyen', `rootFragments:${initiation.rootFragments}`]);
@@ -203,6 +205,8 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
+    } else if (map === craneJourney) {
+      try { journeys[map] = JSON.parse(objective); } catch {}
     } else if (map === wolfRewardKey) {
       try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
     } else if (map === chapterOneKey) {

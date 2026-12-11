@@ -18,7 +18,7 @@ const atLanding=(map,state)=>{
   return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
 };
 
-function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack) {
+function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
   const key=species.id+':'+(index+1), radius=radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
@@ -141,7 +141,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
         defeated(species,key,accountId,recipients,at);
       }
     };
-    const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier,player.stats.attack,species.defense*(1-pierce),{
+    const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier*playerMultiplier(player),player.stats.attack,species.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:species.hp,direct,opening
     }));
     apply(damage,now);
@@ -161,7 +161,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
 
-export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered}) {
+export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,playerMultiplier=()=>1}) {
   const byMap=new Map();
   const pending=new Map();
   let saving,nextWrite=0;
@@ -175,7 +175,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered})
     byMap.set(map,camps.flatMap(species=>{
       const pack=new Set();
       return species.points.flatMap(([x,y],index)=>canWalk(x,y)?
-        [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer,key=>pending.has(key),pack)]:[]);
+        [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer,key=>pending.has(key),pack,playerMultiplier)]:[]);
     }));
   }
   function tick(players,now,dt) {

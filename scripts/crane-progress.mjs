@@ -1,0 +1,174 @@
+import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,craneProfile,
+  craneProgress,craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane} from '../src/characters/crane.js';
+
+const ok=(message,gifts=[])=>({message,gifts});
+const fail=error=>({error});
+const gift=(id,name,count=1)=>({id,name,count});
+
+export function applyCraneAction(player,{id,site,live,targetId}) {
+  const stock=player.equipment.materials;
+  const profile=craneProfile(player);
+  const spend=(material,amount)=>{ stock[material]-=amount; };
+  if (id==='hac-ba-o') {
+    if (profile || stock[craneBait]) return fail('Bạn đã có Hạc hoặc đang giữ mồi.');
+    return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
+  }
+  if (site?.trait) {
+    if (profile || !stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
+    spend(craneBait,1);
+    stock[craneProgress.trait]=site.trait;
+    stock[craneProgress.tier]=1;
+    player.journeys[craneJourney]=restoreCrane({selected:'hac'});
+    return ok('Đã thuần hóa Dã Hạc. Mở bảng Thú cưỡi để lên Hạc.');
+  }
+  if (!profile) return fail('Hãy thuần hóa Hạc trước.');
+  const bird=player.journeys[craneJourney];
+  const addXp=amount=>{ stock[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),profile.xp+amount); };
+  const practice=amount=>{ bird.practice=Math.min(100,bird.practice+amount*(profile.trait===3?2:1)); };
+  if (id==='hac-bai-lau') {
+    if (profile.tier>=2) addXp(12);
+    return ok('Đã gom thức ăn và lông Hạc.',[gift(craneFood,'Thức Ăn Linh Thú'),gift(craneFeather,'Lông Hạc Rụng',2)]);
+  }
+  if (id==='hac-linh-vu') {
+    if (profile.level<5 || profile.tier!==1 || stock[craneQuill] || bird.healed || !stock[craneFood]) {
+      return fail('Đưa Dã Hạc cấp 5 và một Thức Ăn Linh Thú đến chỗ Hạc bị thương.');
+    }
+    spend(craneFood,1);
+    bird.healed=true;
+    return ok('Đã chăm sóc Hạc bị thương.',[gift(craneQuill,'Linh Vũ Sơ Khai')]);
+  }
+  if (id==='feed') {
+    if (!stock[craneFood] || (profile.level===50 && bird.bond===100)) return fail('Cần Thức Ăn Linh Thú và Hạc còn có thể tăng cấp hoặc thân mật.');
+    spend(craneFood,1);
+    bird.bond=Math.min(100,bird.bond+5);
+    if (profile.tier===1) stock[craneProgress.xp]=Math.min(craneXpThresholds[4],profile.xp+(profile.trait===3?36:30));
+    else addXp(profile.trait===3?72:60);
+    return ok('Đã cho Hạc ăn.');
+  }
+  if (id==='hac-bai-dap') {
+    const next=craneEvolutions[profile.tier-1];
+    if (!next || profile.level<next.level || (stock[craneFeather]??0)<next.feathers || !stock[next.item] ||
+        profile.tier===3 && !bird.elite || profile.tier===4 && bird.escort!==4) {
+      return fail('Hạc chưa đủ cấp, nguyên liệu hoặc thử thách tiến hóa.');
+    }
+    spend(craneFeather,next.feathers);
+    spend(next.item,1);
+    stock[craneProgress.tier]++;
+    if (profile.tier===2) {
+      bird.skills.push('thanh-phong');
+      bird.support='thanh-phong';
+    }
+    return ok('Hạc đã tiến hóa.');
+  }
+  if (id.startsWith('land-')) {
+    const route=craneRoutes.find(route=>id==='land-'+route.id);
+    if (!route || profile.tier<route.tier || !live?.craneLandings?.includes(route.id)) return fail('Hãy hoàn thành tuyến bằng Đạp Gió.');
+    if (route.escort) {
+      if (bird.escort!==route.escort) return fail('Hãy đi theo thứ tự hộ tống.');
+      bird.escort++;
+      addXp(50);
+      return ok('Đàn Hạc đã theo qua luồng gió.');
+    }
+    if (bird.routes.includes(route.id)) return fail('Đã ghi nhận tuyến gió này.');
+    bird.routes.push(route.id);
+    addXp(route.tier===5?250:70);
+    practice(1);
+    if (route.tier===5) {
+      bird.ribbon=true;
+      return ok('Đã mở vệt gió Tiên Hạc.');
+    }
+    const finished=craneRoutes.filter(route=>route.tier===2).every(route=>bird.routes.includes(route.id));
+    return finished?ok('Đã hoàn thành ba tuyến gió.',[gift('hac-vuot-gio','Linh Vũ Vượt Gió')]):ok('Đã ghi nhận một tuyến gió.');
+  }
+  if (id==='hac-tran-gio') {
+    if (profile.tier<3 || !live?.craneElite || bird.elite) return fail('Triệu Hạc rồi hạ Trúc Nha Trấn Gió để qua thử thách.');
+    bird.elite=true;
+    addXp(275);
+    practice(4);
+    return ok('Đã vượt thử thách Trấn Gió.',[gift('hac-van-thach','Vân Thạch')]);
+  }
+  if (id==='hac-ho-tong') {
+    if (profile.tier!==4 || profile.level<35 || bird.escort) return fail('Cần Vân Hạc cấp 35 và chưa bắt đầu hộ tống.');
+    bird.escort=1;
+    return ok('Hộ tống đàn Hạc qua hai luồng gió rồi bảo vệ bãi đáp.');
+  }
+  if (id==='hac-bao-ve-bai-dap') {
+    if (bird.escort!==3 || !live?.craneEscort) return fail('Đưa đàn Hạc qua hai luồng gió rồi triệu Hạc và hạ Trúc Nha Phá Gió tại bãi đáp.');
+    bird.escort=4;
+    addXp(325);
+    practice(5);
+    return ok('Đàn Hạc đã hạ cánh an toàn.',[gift('hac-tien-vu','Linh Vũ Tiên Hạc'),gift('hac-bi-kip-dan-phong','Bí kíp Dẫn Phong')]);
+  }
+  if (id==='train') {
+    if (!Number.isSafeInteger(live?.craneTraining) || live.craneTraining<1) return fail('Triệu Hạc rồi tự hạ quái ở Khe Trúc để luyện.');
+    addXp(live.craneTraining*25);
+    bird.bond=Math.min(100,bird.bond+live.craneTraining);
+    practice(live.craneTraining);
+    return {...ok('Đã ghi nhận lần luyện Hạc.'), training:live.craneTraining};
+  }
+  if (id==='rename') {
+    const name=craneCustomName(targetId);
+    if (!name) return fail('Dùng 2–24 chữ, số, khoảng trắng hoặc dấu gạch ngang.');
+    bird.name=name;
+    return ok('Đã đặt tên cho Hạc.');
+  }
+  if (id==='select-con' || id==='select-hac') {
+    bird.selected=id.slice(7);
+    return ok('Đã đổi thú cưỡi mặc định.');
+  }
+  if (id==='deploy' || id==='recall') {
+    if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
+    bird.deployed=id==='deploy';
+    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE.':'Đã thu Hạc về.');
+  }
+  const attribute=id.startsWith('point-') && id.slice(6);
+  if (attribute && Object.hasOwn(craneAttributes,attribute)) {
+    if (!profile.points) return fail('Hạc đã dùng hết điểm tiềm năng.');
+    bird.attributes[attribute]++;
+    return ok('Đã cộng tiềm năng.');
+  }
+  if (id==='talent-1' || id==='talent-2') {
+    if (profile.tier<2) return fail('Cần Linh Hạc.');
+    stock[craneProgress.talent]=Number(id.at(-1));
+    return ok('Đã chọn thiên phú Đạp Gió.');
+  }
+  if (id==='high-talent-1' || id==='high-talent-2') {
+    if (profile.tier<4) return fail('Cần Vân Hạc.');
+    bird.highTalent=Number(id.at(-1));
+    return ok('Đã chọn thiên phú Vân Hạc.');
+  }
+  const [action,key]=id.split(':');
+  const skill=craneSkills.find(skill=>skill.id===key);
+  if (skill && profile.tier>=skill.tier) {
+    if (action==='study') {
+      if (!skill.manual || !stock[skill.manual] || bird.manuals.includes(key)) return fail('Cần bí kíp chưa học.');
+      spend(skill.manual,1);
+      bird.manuals.push(key);
+      return ok('Đã đọc bí kíp.');
+    }
+    if (action==='learn') {
+      if (!bird.manuals.includes(key) || bird.skills.includes(key) || bird.practice<skill.practice) return fail('Đọc bí kíp và luyện đủ số lần.');
+      bird.skills.push(key);
+      return ok('Hạc đã học kỹ năng.');
+    }
+    if (action==='equip-skill' && bird.skills.includes(key)) {
+      bird.support=key;
+      return ok('Đã chọn kỹ năng hỗ trợ.');
+    }
+  }
+  const gear=craneGear.find(item=>item.id===key);
+  if (gear && profile.tier>=4) {
+    if (action==='equip-gear' && bird.gear[key]>0) {
+      bird.gearOn=bird.gearOn.includes(key)?bird.gearOn.filter(id=>id!==key):[...bird.gearOn,key];
+      return ok('Đã cập nhật trang bị Hạc.');
+    }
+    if (action==='forge' && !bird.gear[key] || action==='refine' && bird.gear[key]>0 && bird.gear[key]<4) {
+      const costs=action==='forge'?gear.cost:{[gear.enhance]:bird.gear[key], [craneFeather]:bird.gear[key]*2};
+      if (Object.entries(costs).some(([key,count])=>(stock[key]??0)<count)) return fail('Chưa đủ nguyên liệu.');
+      for (const [key,count] of Object.entries(costs)) spend(key,count);
+      bird.gear[key]++;
+      return ok(action==='forge'?'Đã chế tạo '+gear.name:'Đã rèn '+gear.name);
+    }
+  }
+  return fail('Thao tác với Hạc không hợp lệ.');
+}

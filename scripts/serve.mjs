@@ -100,6 +100,7 @@ accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
 accounts.beginLootUse = presence.beginLootUse;
 accounts.lootContext = presence.lootContext;
+accounts.finishCraneTraining = presence.finishCraneTraining;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;

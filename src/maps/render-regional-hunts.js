@@ -14,7 +14,7 @@ function progress(hunt) {
   return attack ? Math.max(0,Math.min(1,1-hunt.attack.remaining/attack.windup)) : 0;
 }
 const hardColors={
-  'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
+  'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
 
 export function createHuntRenderer(ctx) {
@@ -23,7 +23,7 @@ export function createHuntRenderer(ctx) {
     for (const hunt of hunts) {
       const species=huntSpecies.get(hunt.species);
       if (!species || !hunt.hp && !(hunt.downAge<540)) continue;
-      const existing=species.area==='rung-tuyet' && !species.elite;
+      const existing=species.area==='khe-truc' || species.area==='rung-tuyet' && !species.elite;
       const key=existing?species.art:species.id;
       let image=images.get(key);
       if (!image) {
@@ -84,7 +84,7 @@ export function createHuntRenderer(ctx) {
       }
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
-      const top=existing?-30:-size-5;
+      const top=existing?(species.elite?-43:-30):-size-5;
       ctx.fillStyle='#15232d';
       ctx.fillRect(-size*.35,top,size*.7,4);
       ctx.fillStyle=locked===hunt.id?'#ffcb83':'#c85b59';

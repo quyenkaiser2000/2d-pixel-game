@@ -61,7 +61,8 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   assert.equal((await act('hac-bai-dap')).status,409);
   assert.equal((await act('talent-2')).status,200);
   const player=read();
-  assert.deepEqual(craneProfile(player),{tier:2,trait:3,level:5,xp:140,talent:2});
+  const {tier,trait,level,xp,talent,bond,selected}=craneProfile(player);
+  assert.deepEqual({tier,trait,level,xp,talent,bond,selected},{tier:2,trait:3,level:5,xp:140,talent:2,bond:20,selected:'hac'});
   assert.equal(player.equipment.materials[craneQuill],0);
   assert.equal(player.equipment.materials[craneFeather],0);
   const snapshot=who.read().progress;

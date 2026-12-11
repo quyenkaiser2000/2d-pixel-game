@@ -539,6 +539,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function update(now, dt) {
     const me = presence.me();
     hero.lootSpeedBoost=me?.lootSpeed===true;
+    hero.craneBoost=me?.craneBoost===true;
+    hero.craneSlow=me?.craneSlow===true;
+    hero.craneCompanion=me?.hc;
+    hero.craneEscort=me?.he;
+    hero.craneRibbon=me?.hw;
     if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();
     syncFiveElements(hero,me,now);
     if (hero.ngTimerSnapshot!==me) {

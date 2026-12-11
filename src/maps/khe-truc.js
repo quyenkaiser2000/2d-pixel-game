@@ -3,7 +3,7 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget } from '../npcs/training-target.js';
-import {craneFlightEntry,craneFlightExit,craneSites} from '../characters/crane.js';
+import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import { createMountZoom } from './mount-camera.js';
 
@@ -837,13 +837,15 @@ export function createMap(ctx, atlases) {
       }
       ctx.globalAlpha = 1;
       drawWaterRipples();
-      for (const site of [craneFlightEntry,craneFlightExit]) {
+      const bird=craneProfile(hero.player);
+      for (const site of craneRoutes.filter(route=>bird?.tier>=route.tier &&
+        (!route.escort || route.escort===bird.escort)).flatMap(route=>[route,route.to])) {
         const pulse=reducedEffects.matches?0:Math.sin(time*3.2);
         ellipse(ctx,'#76dbc845',site.x,site.y,18+pulse,7);
         detailLine(ctx,site.x-6,site.y,site.x+6,site.y-5,'#b6fff0b8');
       }
       for (const site of craneSites) {
-        if (site.trait || Math.hypot(hero.x-site.x,hero.y-site.y)>90) continue;
+        if (site.route || site.trait || Math.hypot(hero.x-site.x,hero.y-site.y)>90) continue;
         pixel(ctx,site.x-2,site.y-15,4,4,'#a8fff0');
         pixel(ctx,site.x-1,site.y-18,2,3,'#79bfb6');
       }

@@ -77,3 +77,23 @@
 .crane-controls p, .crane-controls progress { width: 100%; margin: 0; }
 .crane-controls progress { height: 13px; accent-color: #86ddba; }
 .crane-controls button:disabled { opacity: .7; }
+
+.crane-nav, .crane-rename {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-block: .3rem;
+}
+.crane-rename input {
+  flex: 1;
+  min-width: 10ch;
+  color: #f8e5bc;
+  background: #152c34;
+  border: 1px solid #90744e;
+  padding: .35rem .55rem;
+}
+.crane-workshop {
+  padding: .65rem .85rem;
+  border-top: 1px solid #806844;
+}
+.crane-workshop[hidden] { display: none; }

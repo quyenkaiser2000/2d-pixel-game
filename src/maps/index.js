@@ -18,6 +18,7 @@ export const maps = new Map([
   ['tong-mon', {
     name:'Tông Môn',
     highRes:true,
+    renderResolution:{supersample:1.12,maxWidth:2880,maxHeight:2160,maxPixels:4_200_000,maxNativeFloor:2240,pixelated:true},
     load:()=>import('./tong-mon/map.js'),
     assets:{
       spiritSmoke:spiritSmokeUrl,

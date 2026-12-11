@@ -1,12 +1,9 @@
 import {craneFlightHeight,craneEscortLanding} from './crane.js';
-import {craneSeats1,craneSeats2,craneSeats3,craneSeats4,craneSeats5} from './crane-sprite-seats.js';
+import {craneSpriteDensity,craneSpriteFrames} from './crane-sprite-frames.js';
 import {craneAtlasNames,craneMounts} from './mounts.js';
 import {ellipse} from '../engine/pixels.js';
 
 const rows = [2, 3, 1, 4, -2, -3, -1, -4];
-const width=208, height=198;
-const originX=104, originY=155;
-const craneSeats=[craneSeats1,craneSeats2,craneSeats3,craneSeats4,craneSeats5];
 const poses = new WeakMap();
 const launch = [1, 2, 3, 4];
 const flap = [5, 6, 7, 8, 9, 10];
@@ -14,7 +11,6 @@ const glide = [11, 12];
 const land = [13, 14, 15, 16];
 const wind = [17, 18, 19, 20, 21];
 const launchStep = .082, landStep = .088;
-const riderTile=128;
 const riderSize=64;
 const riderSeat=[32,42];
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
@@ -78,13 +74,23 @@ export function craneNameplateHeight(hero) {
   return poses.get(hero)?.nameplate ?? 31;
 }
 
-function sprite(ctx, image, row, frame) {
-  ctx.drawImage(image, frame * width, row * height, width, height,
-    -originX, -originY, width, height);
+function craneFrame(rank,row,frame) {
+  return craneSpriteFrames[rank][row>4?rows.length-row:row][frame];
+}
+
+function sprite(ctx,image,rect,mirror) {
+  if (!rect) return;
+  const [x,y,width,height,left,top]=rect;
+  if (mirror) ctx.scale(-1,1);
+  ctx.drawImage(image,x,y,width,height,
+    left/craneSpriteDensity,top/craneSpriteDensity,width/craneSpriteDensity,height/craneSpriteDensity);
+  if (mirror) ctx.scale(-1,1);
 }
 
 function snapOrigin(ctx) {
   const transform=ctx.getTransform();
+  ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<craneSpriteDensity;
+  ctx.imageSmoothingQuality='low';
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,
     Math.round(transform.e),Math.round(transform.f));
 }
@@ -92,10 +98,10 @@ function snapOrigin(ctx) {
 export function drawWildCrane(ctx, art, x, y, direction, wounded) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.imageSmoothingEnabled = false;
   ctx.scale(.66, .66);
   snapOrigin(ctx);
-  sprite(ctx, art, rows.indexOf(direction), wounded ? 18 : 17);
+  const row=Math.max(0,rows.indexOf(direction));
+  sprite(ctx,art,craneFrame(0,row,wounded?18:17)[2],row>4);
   ctx.restore();
 }
 
@@ -104,7 +110,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   const rank=Math.max(0,craneMounts.findIndex(mount=>mount.id===hero.mounted));
   const art=atlases[craneAtlasNames[rank]];
   const frame=frameFor(hero,time,reduced,rank>0);
-  const [seatX,seatY]=craneSeats[rank][row][frame];
+  const [seatX,seatY,body,foreground]=craneFrame(rank,row,frame);
   const routeLift = Number.isFinite(hero.craneFlight) ? craneFlightHeight(hero.craneFlight) : 0;
   const pose = poses.get(hero);
   pose.nameplate = -seatY + routeLift - 15;
@@ -123,9 +129,8 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
       ctx.fillRect(Math.round(dx*distance-dy*drift),Math.round(-40+dy*distance+dx*drift),i<4?3:2,1);
     }
   }
-  ctx.imageSmoothingEnabled = false;
   snapOrigin(ctx);
-  sprite(ctx, art, row, frame);
+  sprite(ctx,art,body,row>4);
 
   const {player}=hero;
   const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
@@ -133,12 +138,16 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   ctx.translate(seatX,seatY);
   const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
   ctx.rotate(heading*riderLean[frame]);
-  ctx.drawImage(atlases.craneRiders,row*riderTile,skin*riderTile,riderTile,riderTile,
+  const riderArt=atlases.craneRiders;
+  const riderTile=riderArt.naturalWidth/rows.length;
+  const riderTransform=ctx.getTransform();
+  ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
+  ctx.drawImage(riderArt,row*riderTile,skin*riderTile,riderTile,riderTile,
     -riderSeat[0],-riderSeat[1],riderSize,riderSize);
   ctx.restore();
 
   // Keep the shoulder and nearer feathers in front of the far boot.
-  sprite(ctx, art, row + rows.length, frame);
+  sprite(ctx,art,foreground,row>4);
   ctx.restore();
 }
 
@@ -152,10 +161,9 @@ export function drawCraneCompanion(ctx,atlases,rank,direction,moving,time,reduce
   ctx.translate(Math.round(-Math.sin(row*Math.PI/4)*29+19),Math.round(17+Math.cos(row*Math.PI/4)*13));
   ellipse(ctx,'#192d374b',0,1,11,3);
   ctx.translate(0,-10);
-  ctx.imageSmoothingEnabled=false;
   ctx.scale(.47,.47);
   snapOrigin(ctx);
-  sprite(ctx,art,row,frame);
+  sprite(ctx,art,craneFrame(rank-1,row,frame)[2],row>4);
   ctx.restore();
 }
 
@@ -180,11 +188,11 @@ export function drawCraneEscort(ctx,atlases,hero,time,reduced) {
       ctx.fillStyle='#8ad4ba';
       ctx.fillRect(-9,-31,18*hp/4,1);
     }
-    ctx.imageSmoothingEnabled=false;
     ctx.scale(.43,.43);
     snapOrigin(ctx);
     const frame=landing?17:reduced?glide[0]:flap[(phase+(side>0?2:0))%flap.length];
-    sprite(ctx,art,landing?(side>0?1:7):row,frame);
+    const view=landing?(side>0?1:7):row;
+    sprite(ctx,art,craneFrame(0,view,frame)[2],view>4);
     ctx.restore();
   }
 }

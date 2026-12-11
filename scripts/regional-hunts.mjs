@@ -138,7 +138,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
         downAt=at;
         respawnAt=at+(species.elite?75_000:18_000);
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
-        defeated(species,key,accountId,recipients,at);
+        defeated(species,key,player,recipients,at);
       }
     };
     const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier*playerMultiplier(player),player.stats.attack,species.defense*(1-pierce),{
@@ -161,13 +161,14 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
 
-export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,playerMultiplier=()=>1}) {
+export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,craneProof,playerMultiplier=()=>1}) {
   const byMap=new Map();
   const pending=new Map();
   let saving,nextWrite=0;
   const defeated=(species,key,killer,recipients,now)=>{
-    if (store && recipients.length) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),recipients,now});
-    notify(species,key,[killer]);
+    const crane=craneProof?.(species,killer,now);
+    if (store && (recipients.length || crane)) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),recipients,now,crane});
+    notify(species,key,[Number(killer.accountId)]);
   };
   for (const [map,camps] of huntCamps) {
     const canWalk=walkable.get(map);
@@ -196,8 +197,8 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,p
     if (saving || !pending.size || now<nextWrite) return saving;
     saving=(async()=>{
       try {
-        for (const [key,{source,event,recipients,now}] of pending) {
-          const results=await store(source,event,recipients,now);
+        for (const [key,{source,event,recipients,now,crane}] of pending) {
+          const results=await store(source,event,recipients,now,crane);
           pending.delete(key);
           for (const result of results??[]) delivered?.(result);
         }

@@ -72,6 +72,45 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
 });
 
+test('Chứng nhận Hạc lưu qua các phiên và chỉ đổi được đúng một lần',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('hac-luu',({equipment})=>{
+    equipment.materials[craneProgress.trait]=3;
+    equipment.materials[craneProgress.tier]=4;
+    equipment.materials[craneProgress.xp]=2400;
+  });
+  const account=who.id;
+  const at=id=>craneSites.find(site=>site.id===id);
+  let token=who.tab;
+  const act=(id,live)=>store.loot(who.hash,token,{action:'crane',id,live,revision:who.read().revision});
+  assert.equal((await act('train',{craneTraining:100})).status,409);
+  assert.equal((await act('land-hac-luong-gio',{craneLandings:['hac-luong-gio']})).status,409);
+  const now=Date.now();
+  await store.recordCraneLanding(account,'hac-luong-gio',now);
+  await store.recordCraneLanding(account,'hac-luong-gio',now+1);
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
+  await store.rewardHuntDefeat('truc-nha-tran-gio','hunt:proof-1',[account],now,{accountId:account,trial:'hac-tran-gio'});
+  // Take over with a different tab. The proofs belong to the character, not the connection.
+  token='b'.repeat(36);
+  assert.equal((await store.play(who.hash,token,'takeover')).status,200);
+  assert.deepEqual(await store.readCranePending(account),{
+    craneLandings:['hac-luong-gio'],craneTraining:1,craneElite:true,craneEscort:false
+  });
+  const loot=await store.loot(who.hash,token);
+  assert.deepEqual(loot.receipts.map(({id})=>id),['hunt:proof-1']);
+  assert.equal((await store.loot(who.hash,token,{action:'claim',id:'crane-proof:train:hunt:proof-1',revision:who.read().revision})).status,409);
+  assert.equal((await act('hac-tran-gio',{...at('hac-tran-gio'),map:'tong-mon'})).status,409);
+  assert.equal((await act('land-hac-luong-gio')).status,200);
+  assert.equal((await act('land-hac-luong-gio')).status,409);
+  assert.equal((await act('hac-tran-gio',at('hac-tran-gio'))).status,200);
+  assert.equal((await act('train')).result.training,1);
+  assert.equal((await act('train')).status,409);
+  assert.deepEqual(await store.readCranePending(account),{
+    craneLandings:[],craneTraining:0,craneElite:false,craneEscort:false
+  });
+  assert.equal(db.prepare("select count(*) as n from loot_receipts where source like 'crane-proof:%' and claimed_at is not null").get().n,3);
+});
+
 test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy và nhận đồng thời',async t=>{
   const {store,db,playerAccount}=await fixture(t);
   const who=await playerAccount('thuong_ro',player=>{

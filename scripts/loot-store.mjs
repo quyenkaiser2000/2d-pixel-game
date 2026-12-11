@@ -1,3 +1,4 @@
+import {isCraneProof,recordCraneHunt,findCraneProof} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
@@ -113,7 +114,7 @@ export function* rewardPvpVictory(winner,loser,now) {
 
 export function* lootView(accountId,now=Date.now()) {
   const rows=yield query(`select event_id,source,gifts,rolled_at from @loot_receipts
-    where account_id=? and claimed_at is null order by rolled_at,event_id`,accountId);
+    where account_id=? and claimed_at is null and source not like 'crane-proof:%' order by rolled_at,event_id`,accountId);
   const [used]=yield query('select count(*) as total from @loot_receipts where account_id=? and source=? and window_key=?',
     accountId,'kun-boss',dayAt(now));
   return {receipts:displayReceipts(rows),kunLeft:Math.max(0,lootSources['kun-boss'].limit-Number(used.total))};
@@ -140,8 +141,10 @@ function* rewardEach(ids,source,event,now,windowKey) {
   return results;
 }
 
-export function* rewardHuntDefeat(source,event,ids,now) {
-  return yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+export function* rewardHuntDefeat(source,event,ids,now,crane) {
+  const results=yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+  if (crane) yield* recordCraneHunt(crane,event,now);
+  return results;
 }
 
 export function* rewardBatDefeat(runId,encounter,ids,now) {
@@ -216,9 +219,11 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
       if (prior && Number(prior.last)+20_000>now) return failure('Bãi lau đang hồi lại.');
     }
-    const result=applyCraneAction(player,{id,site,live,targetId});
+    const pending=isCraneProof(id)?yield* findCraneProof(accountId,id):undefined;
+    const result=applyCraneAction(player,{id,site,live,targetId,proof:pending?.proof});
     if (result.error) return failure(result.error);
     ({gifts,message,training}=result);
+    claimedIds=pending?.events;
   } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
@@ -326,7 +331,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     if (group && !lootSources[group]?.separate) return failure('Nhóm thưởng không hợp lệ.',400);
     const rows=yield group
       ? query('select event_id,gifts from @loot_receipts where account_id=? and source=? and claimed_at is null',accountId,group)
-      : query('select event_id,gifts from @loot_receipts where account_id=? and event_id=? and claimed_at is null',accountId,id);
+      : query("select event_id,gifts from @loot_receipts where account_id=? and event_id=? and claimed_at is null and source not like 'crane-proof:%'",accountId,id);
     if (!rows.length) return failure('Phần thưởng đã nhận hoặc chưa có.');
     gifts=mergeGifts(rows);
     claimedIds=rows.map(({event_id})=>event_id);

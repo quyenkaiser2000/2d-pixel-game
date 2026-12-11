@@ -765,6 +765,31 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-jump-touch { display: none }
 #mobile-primary-skill, .hud-action-label { display: none }
 #mobile-primary-skill { touch-action: none }
+.hud-dock #crane-support-button:not([hidden]) {
+  position: absolute;
+  inset: auto 0 calc(100% + 5px) auto;
+  width: max(44px, var(--action-size));
+  height: max(44px, var(--action-size));
+  border-radius: 50%;
+  touch-action: manipulation;
+  overflow: hidden;
+}
+.hud-crane-art {
+  position: absolute;
+  inset: 1px 4px 9px;
+  background: url("../../assets/ui/loot/long-hac-rung.png") center / contain no-repeat;
+}
+#crane-support-label {
+  position: absolute;
+  inset: auto 0 3px;
+  color: #ffedc6;
+  font-size: 10px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #0a191a;
+  pointer-events: none;
+}
+#crane-support-button[aria-disabled="true"] .hud-crane-art { filter: brightness(.55) }
+
 .hud-meditate-art {
   position: absolute;
   inset: 2px;

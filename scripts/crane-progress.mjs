@@ -5,7 +5,7 @@ const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,name,count=1)=>({id,name,count});
 
-export function applyCraneAction(player,{id,site,live,targetId}) {
+export function applyCraneAction(player,{id,site,live,targetId,proof}) {
   const stock=player.equipment.materials;
   const profile=craneProfile(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
@@ -26,7 +26,7 @@ export function applyCraneAction(player,{id,site,live,targetId}) {
   const addXp=amount=>{ stock[craneProgress.xp]=Math.min(craneXpThresholds.at(-1),profile.xp+amount); };
   const practice=amount=>{ bird.practice=Math.min(100,bird.practice+amount*(profile.trait===3?2:1)); };
   if (id==='hac-bai-lau') {
-    if (profile.tier>=2) addXp(12);
+    if (profile.tier>=2) addXp(profile.tier>=4?24:12);
     return ok('Đã gom thức ăn và lông Hạc.',[gift(craneFood,'Thức Ăn Linh Thú'),gift(craneFeather,'Lông Hạc Rụng',2)]);
   }
   if (id==='hac-linh-vu') {
@@ -62,7 +62,7 @@ export function applyCraneAction(player,{id,site,live,targetId}) {
   }
   if (id.startsWith('land-')) {
     const route=craneRoutes.find(route=>id==='land-'+route.id);
-    if (!route || profile.tier<route.tier || !live?.craneLandings?.includes(route.id)) return fail('Hãy hoàn thành tuyến bằng Đạp Gió.');
+    if (!route || profile.tier<route.tier || !proof?.craneLandings?.includes(route.id)) return fail('Hãy hoàn thành tuyến bằng Đạp Gió.');
     if (route.escort) {
       if (bird.escort!==route.escort) return fail('Hãy đi theo thứ tự hộ tống.');
       bird.escort++;
@@ -81,7 +81,7 @@ export function applyCraneAction(player,{id,site,live,targetId}) {
     return finished?ok('Đã hoàn thành ba tuyến gió.',[gift('hac-vuot-gio','Linh Vũ Vượt Gió')]):ok('Đã ghi nhận một tuyến gió.');
   }
   if (id==='hac-tran-gio') {
-    if (profile.tier<3 || !live?.craneElite || bird.elite) return fail('Triệu Hạc rồi hạ Trúc Nha Trấn Gió để qua thử thách.');
+    if (profile.tier<3 || !proof?.craneElite || bird.elite) return fail('Triệu Hạc rồi hạ Trúc Nha Trấn Gió để qua thử thách.');
     bird.elite=true;
     addXp(275);
     practice(4);
@@ -93,18 +93,18 @@ export function applyCraneAction(player,{id,site,live,targetId}) {
     return ok('Hộ tống đàn Hạc qua hai luồng gió rồi bảo vệ bãi đáp.');
   }
   if (id==='hac-bao-ve-bai-dap') {
-    if (bird.escort!==3 || !live?.craneEscort) return fail('Đưa đàn Hạc qua hai luồng gió rồi triệu Hạc và hạ Trúc Nha Phá Gió tại bãi đáp.');
+    if (bird.escort!==3 || !proof?.craneEscort) return fail('Đưa đàn Hạc qua hai luồng gió rồi triệu Hạc và hạ Trúc Nha Phá Gió tại bãi đáp.');
     bird.escort=4;
     addXp(325);
     practice(5);
     return ok('Đàn Hạc đã hạ cánh an toàn.',[gift('hac-tien-vu','Linh Vũ Tiên Hạc'),gift('hac-bi-kip-dan-phong','Bí kíp Dẫn Phong')]);
   }
   if (id==='train') {
-    if (!Number.isSafeInteger(live?.craneTraining) || live.craneTraining<1) return fail('Triệu Hạc rồi tự hạ quái ở Khe Trúc để luyện.');
-    addXp(live.craneTraining*25);
-    bird.bond=Math.min(100,bird.bond+live.craneTraining);
-    practice(live.craneTraining);
-    return {...ok('Đã ghi nhận lần luyện Hạc.'), training:live.craneTraining};
+    if (!Number.isSafeInteger(proof?.craneTraining) || proof.craneTraining<1) return fail('Triệu Hạc rồi tự hạ quái ở Khe Trúc để luyện.');
+    addXp(proof.craneTraining*(profile.tier>=4?42:25));
+    bird.bond=Math.min(100,bird.bond+proof.craneTraining);
+    practice(proof.craneTraining);
+    return {...ok('Đã ghi nhận lần luyện Hạc.'), training:proof.craneTraining};
   }
   if (id==='rename') {
     const name=craneCustomName(targetId);

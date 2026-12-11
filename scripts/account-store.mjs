@@ -1,3 +1,4 @@
+import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {craneJourney} from '../src/characters/crane.js';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
@@ -487,6 +488,8 @@ export async function openAccountStore(file, legacyFile) {
       purgeLoot:now=>transaction(()=>runSqlite(db,purgeLoot(now))),
       rewardPvpVictory:(...args)=>transaction(()=>runSqlite(db,rewardPvpVictory(...args))),
       rewardHuntDefeat: (...args) => transaction(()=>runSqlite(db,rewardHuntDefeat(...args))),
+      readCranePending: id => runSqlite(db,readCranePending(id)),
+      recordCraneLanding: (...args) => transaction(()=>runSqlite(db,recordCraneLanding(...args))),
       rewardBatDefeat: (...args) => transaction(()=>runSqlite(db,rewardBatDefeat(...args))),
       settleIceDungeon: (...args) => transaction(()=>runSqlite(db,settleIceDungeon(...args))),
       persistBossLoot: (...args) => transaction(()=>runSqlite(db,persistBossLoot(...args))),

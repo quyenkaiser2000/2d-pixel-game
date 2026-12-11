@@ -77,6 +77,8 @@ const presence = attachPresence(server, accounts.identify, {
   saveDungeonPosition:accounts.saveDungeonPosition,
   awardWolf:accounts.awardWolf,
   rewardHuntDefeat:accounts.rewardHuntDefeat,
+  readCranePending:accounts.readCranePending,
+  recordCraneLanding:accounts.recordCraneLanding,
   rewardPvpVictory:accounts.rewardPvpVictory,
   rewardBatDefeat:accounts.rewardBatDefeat,
   settleIceDungeon:accounts.settleIceDungeon,
@@ -100,7 +102,7 @@ accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
 accounts.beginLootUse = presence.beginLootUse;
 accounts.lootContext = presence.lootContext;
-accounts.finishCraneTraining = presence.finishCraneTraining;
+accounts.refreshCranePending = presence.refreshCranePending;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;

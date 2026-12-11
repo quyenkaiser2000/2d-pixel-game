@@ -18,7 +18,7 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
     'long-hac-rung':96,'hac-van-thach':8,'hac-bi-kip-vu-ho':1
   }}};
   const {player}=restorePlayer(save);
-  const action=(id,live)=>applyCraneAction(player,{id,live});
+  const action=(id,data)=>applyCraneAction(player,{id,live:data,proof:data});
   const mark=id=>action('land-'+id,{craneLandings:[id]});
   assert.ok(action('hac-bai-dap').error);
   assert.ok(action('land-hac-luong-gio',{craneLandings:[]}).error);
@@ -70,18 +70,23 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   assert.deepEqual(craneProfile(result),craneProfile(player));
 });
 
-test('Chỉ vị trí máy chủ được dùng khi gọi Đạp Gió; người thứ hai thấy cùng tuyến',async t=>{
-  let offset=0,count=0;
+test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến bay và chủ Hạc có thể nối lại',async t=>{
+  let offset=0;
   const clock=Date.now.bind(Date);
   t.mock.method(Date,'now',()=>clock()+offset);
   const route=craneRoutes[0];
   const server=createServer();
   const location={map:'khe-truc',x:route.x,y:route.y};
-  const presence=attachPresence(server,()=>{
-    const id=++count;
+  const pending=new Map();
+  const presence=attachPresence(server,request=>{
+    const id=Number(new URL(request.url,'http://test').searchParams.get('actor'));
     return {accountId:id, play:{hash:'hac'+id,tab:String(id).repeat(36)}, location,
       crane:{tier:2,talent:1,trait:1}};
-  },{play:async()=>({status:200})},{strictTravel:true});
+  },{
+    play:async()=>({status:200}),
+    recordCraneLanding:async(id,route)=>pending.set(id,[route]),
+    readCranePending:async id=>({craneLandings:pending.get(id)??[]})
+  },{strictTravel:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const clients=[];
   t.after(async()=>{
@@ -89,11 +94,10 @@ test('Chỉ vị trí máy chủ được dùng khi gọi Đạp Gió; người 
     await presence.close();
     await new Promise(resolve=>server.close(resolve));
   });
-  async function connect() {
-    const socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+  async function connect(id) {
+    const socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws?actor='+id);
     const messages=[];
     const send=input=>socket.send(JSON.stringify(input));
-    const id=clients.length+1;
     clients.push({socket,messages});
     socket.on('message',raw=>messages.push(JSON.parse(raw)));
     await new Promise(resolve=>socket.once('open',resolve));
@@ -107,9 +111,9 @@ test('Chỉ vị trí máy chủ được dùng khi gọi Đạp Gió; người 
     };
     send({t:'map',m:location.map,request:1});
     await find(message=>message.t==='travel-result');
-    return {send,find};
+    return {send,find,socket};
   }
-  const owner=await connect(), viewer=await connect();
+  const owner=await connect(1), viewer=await connect(2);
   owner.send({t:'crane-flight',route:route.id});
   assert.match((await owner.find(m=>m.t==='crane-flight'&&m.message)).message,/Cưỡi Hạc/);
   offset=300;
@@ -121,10 +125,14 @@ test('Chỉ vị trí máy chủ được dùng khi gọi Đạp Gió; người 
   assert.equal(presence.lootContext('hac1'),undefined);
   offset=850;
   await viewer.find(m=>m.p?.some(p=>p.cf>0 && p.cf<1));
+  owner.socket.terminate();
+  await wait(80);
   offset=1900;
-  await owner.find(m=>m.landed===route.id);
+  for (let i=0;i<100 && !pending.has(1);i++) await wait(10);
+  assert.deepEqual(pending.get(1),[route.id]);
+  const reconnected=await connect(1);
+  await reconnected.find(m=>m.me?.craneLandings?.includes(route.id));
   const live=presence.lootContext('hac1');
-  assert.deepEqual(live.craneLandings,[route.id]);
   assert.deepEqual({x:live.x,y:live.y},route.long);
   for (const candidate of craneRoutes) for (const point of [candidate,candidate.to,candidate.long]) {
     assert.ok(kheTrucCanWalk(point.x,point.y),candidate.id);

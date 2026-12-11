@@ -86,6 +86,19 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(await (await achievementCall('PUT', {id:null})).json(), {equipped:null});
   assert.equal(await store.equippedAchievement(achievementAccount.id), undefined);
 
+  const proofTime=Date.now();
+  for (let attempt=0;attempt<2;attempt++) {
+    await store.recordCraneLanding(achievementAccount.id,'hac-luong-gio',proofTime);
+    await store.rewardHuntDefeat('truc-nha-pha-gio','hunt:pg-crane',[achievementAccount.id],proofTime,
+      {accountId:achievementAccount.id,trial:'hac-bao-ve-bai-dap'});
+  }
+  assert.deepEqual(await openPostgresAccountStore(adapter).readCranePending(achievementAccount.id),{
+    craneLandings:['hac-luong-gio'],craneTraining:1,craneElite:false,craneEscort:true
+  });
+  const loot=await call('loot',{token:oldToken,headers:achievementHeaders});
+  assert.deepEqual((await loot.json()).receipts.map(({id})=>id),['hunt:pg-crane']);
+
+
   const dungeonId = 'dong-bang-mach';
   const enterDungeon = () => call('dungeons/enter', {
     method:'POST', token:oldToken, headers:achievementHeaders, body:{id:dungeonId}

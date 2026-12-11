@@ -107,8 +107,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
 
   function skillPage(bird,stock) {
     if (bird.tier<3) { note('Bạch Hạc mở chế độ Chiến và kỹ năng hỗ trợ PvE.'); return; }
-    note('Xuống thú cưỡi, triệu Hạc rồi nhấn G để dùng kỹ năng đang chọn.');
+    note('Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc để dùng kỹ năng.');
     note(`Luyện tập ${bird.practice} · Tự hạ quái ở Khe Trúc hoặc hoàn thành tuyến gió mới.`);
+    if (bird.tier>=4) note('Từ Vân Hạc, luyện cùng Hạc và ghé bãi lau cho thêm kinh nghiệm.');
     for (const skill of craneSkills) {
       const learned=bird.skills.includes(skill.id);
       const studied=bird.manuals.includes(skill.id);

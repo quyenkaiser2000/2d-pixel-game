@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
-import {craneBait,craneFlightMs,craneFlightPosition,craneProfile,craneQuill,craneSites,craneJourney,craneEvolutions} from './characters/crane.js';
+import {craneBait,craneFlightMs,craneFlightPosition,craneProfile,craneQuill,craneSites,craneJourney,craneEvolutions,craneSkills} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -286,6 +286,9 @@ const mobileFeatureMenu = bindMobileFeatureMenu(mobileFeatureToggle, shortcuts, 
 const skillBar = document.querySelector('.hud-hotbar');
 const wideSkillBarLabel = skillBar.getAttribute('aria-label');
 const primarySkillButton = document.querySelector('#mobile-primary-skill');
+const craneSupportButton=document.querySelector('#crane-support-button');
+const craneSupportLabel=craneSupportButton.querySelector('#crane-support-label');
+const touchControls=matchMedia('(pointer: coarse)');
 const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
 const strikeKeyLabel = comboCount.nextElementSibling;
@@ -2040,6 +2043,7 @@ function tick(now) {
       }
       game?.frame(now, previousHiddenTick !== undefined);
       showItemInteraction();
+      syncCraneSupportButton();
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
         if (player.cultivation.progress === 1) {
           game.stopMeditation();
@@ -2240,10 +2244,38 @@ presence.onCraneFlight(({from,to,ms,direction,landed,message})=>{
   flyingCrane={from,to,ms:ms??craneFlightMs,direction:direction??1,at:performance.now()};
   hud.showStatus('Đạp Gió');
 });
+function syncCraneSupportButton() {
+  const view=presence.me();
+  const skill=view?.craneSupport;
+  const definition=craneSkills.find(move=>move.id===skill?.id);
+  const available=Boolean(touchControls.matches && onlineAccount && liveHero?.hp>0 &&
+    !isMounted(liveHero.mounted) && !pendingMap && !playBlocked && definition);
+  if (craneSupportButton.hidden===available) craneSupportButton.hidden=!available;
+  if (!available) return;
+  const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
+  const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
+  setText(craneSupportLabel,seconds>0?String(seconds):skill.returning?'Về':'Hạc');
+  const label=seconds>0?`${name} · Hồi sau ${seconds} giây`:name;
+  if (craneSupportButton.getAttribute('aria-label')!==label) {
+    craneSupportButton.setAttribute('aria-label',label);
+    craneSupportButton.title=label;
+    craneSupportButton.setAttribute('aria-disabled',String(seconds>0));
+  }
+}
+
+function useCraneSupport() {
+  if (!liveHero || liveHero.hp<=0 || pendingMap || playBlocked || isDialogOpen() ||
+      isMounted(liveHero.mounted) || !craneProfile(player)?.deployed) return;
+  presence.useCraneSupport();
+}
+
+craneSupportButton.addEventListener('click',()=>{
+  if (craneSupportButton.getAttribute('aria-disabled')!=='true') useCraneSupport();
+});
 window.addEventListener('keydown',event=>{
   if (event.code!=='KeyG' || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
-      event.target?.matches?.('input,textarea,[contenteditable]') || isDialogOpen() || playBlocked || pendingMap) return;
-  if (craneProfile(player)?.deployed && liveHero?.hp>0) presence.useCraneSupport();
+      event.target?.matches?.('input,textarea,[contenteditable]')) return;
+  useCraneSupport();
 });
 
 function interactWithItemPoint(site) {

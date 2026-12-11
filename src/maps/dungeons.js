@@ -15,7 +15,7 @@ export const dungeons = new Map([
     thumbnail:art('portal'),
     dailyLimit:3,
     rewards:[
-      {name:'Linh dược',image:new URL('../../assets/ui/alchemy/herb.png',import.meta.url).href},
+      {name:'Băng Mạch Tinh Hạch',image:new URL('../../assets/ui/forge/frost.png',import.meta.url).href},
       {name:'Hàn Tinh',image:new URL('../../assets/ui/forge/frost.png',import.meta.url).href},
       {name:'Linh thạch',image:new URL('../../assets/ui/forge/linh-thach.png',import.meta.url).href}
     ]

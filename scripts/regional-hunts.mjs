@@ -1,0 +1,214 @@
+import {randomUUID} from 'node:crypto';
+import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
+import {inStrikeArea} from '../src/net/pvp-rules.js';
+import {traceWalk} from '../src/engine/walk-collision.js';
+import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {elementHit} from './five-elements.mjs';
+import {lootSources} from '../src/characters/loot-catalog.js';
+import {mapLandings} from '../src/maps/travel.js';
+
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const radiusFor=species=>species.elite?27:13;
+const leash=huntLeash;
+// Vùng an toàn quanh điểm chuyển bản đồ (máy chủ cho đổi bản đồ trong 64 px): quái vùng không nhắm
+// người đứng đây, để vừa tới nơi không bị kéo vào giao tranh và luôn rời bản đồ được.
+export const landingSafeRadius=72;
+const atLanding=(map,state)=>{
+  const point=mapLandings.get(map);
+  return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
+};
+
+function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack) {
+  const key=species.id+':'+(index+1), radius=radiusFor(species);
+  const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
+  let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
+  let attack, impact;
+  const hazardHits=new Set();
+  const contributions=new Map();
+  const releaseAttack=()=>pack.delete(key);
+  const minShare=lootSources[species.id].minShare;
+
+  function reset() {
+    releaseAttack();
+    contributions.clear();
+    retreatAt=0;
+    sequence=0;
+    Object.assign(state,home,{hp:species.hp,phase:'idle',dx:0,dy:1});
+    generation++;
+  }
+
+  function move(to,speed,dt) {
+    const gap=distance(state,to);
+    if (gap<1) return;
+    const step=Math.min(speed*dt,gap);
+    const bearing=Math.atan2(to.y-state.y,to.x-state.x);
+    for (const angle of [0,.65,-.65,1.2,-1.2]) {
+      const next=traceWalk(canWalk,state.x,state.y,Math.cos(bearing+angle)*step,Math.sin(bearing+angle)*step);
+      if (distance(next,state)<step*.45) continue;
+      Object.assign(state,{x:next.x,y:next.y});
+      return true;
+    }
+  }
+
+  function tick(players,now,dt) {
+    if (!state.hp) { if (now>=respawnAt && !awaitingReward(key)) reset(); return; }
+    if (state.phase==='windup') {
+      if (now<deadline) return;
+      for (const player of players) {
+        const {x,y}=player.state;
+        if (huntAttackContains(attack,impact,state,player.state) &&
+            !traceWalk(canWalk,state.x,state.y,x-state.x,y-state.y).blocked) {
+          hitPlayer(player,species);
+          hazardHits.add(player.accountId);
+        }
+      }
+      if (attack.charge) {
+        const next=traceWalk(canWalk,state.x,state.y,state.dx*attack.charge,state.dy*attack.charge);
+        Object.assign(state,{x:next.x,y:next.y});
+      }
+      releaseAttack();
+      state.phase='recovery';
+      deadline=now+attack.recovery;
+      return;
+    }
+    if (state.phase==='recovery') {
+      if (now<deadline) {
+        if (attack.linger && deadline-now>attack.recovery-attack.linger) {
+          for (const player of players) {
+            if (hazardHits.has(player.accountId) || !huntAttackContains(attack,impact,state,player.state)) continue;
+            if (hitPlayer(player,species,.55)) hazardHits.add(player.accountId);
+          }
+        }
+        return;
+      }
+      state.phase='idle';
+    }
+    const nextAttack=species.attacks[sequence%species.attacks.length];
+    const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
+    const target=players.filter(player=>distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
+        !traceWalk(canWalk,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
+      .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
+    if (!target) {
+      state.phase='idle';
+      if (distance(state,home)>2) {
+        state.phase='chase';
+        retreatAt ||= now;
+        if (now-retreatAt>4500) reset();
+        else move(home,83,dt);
+      } else if (state.hp<species.hp) reset();
+      return;
+    }
+    retreatAt=0;
+    const gap=distance(state,target);
+    const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
+    if (gap>range) {
+      state.phase='chase';
+      move(target,species.elite?74:61,dt);
+      return;
+    }
+    if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
+    if (gap>1) {
+      state.dx=(target.x-state.x)/gap;
+      state.dy=(target.y-state.y)/gap;
+    }
+    attack=nextAttack;
+    hazardHits.clear();
+    impact=attack.aim?{x:target.x,y:target.y}:{x:state.x,y:state.y};
+    sequence++;
+    pack.add(key);
+    state.phase='windup';
+    deadline=now+attack.windup;
+  }
+
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+    if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
+        distance(from,home)>leash+85 || distance(from,state)>320 ||
+        traceWalk(canWalk,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
+    const life=generation;
+    const apply=(damage,at)=>{
+      if (generation!==life || !state.hp || damage<=0) return;
+      hitAt=at;
+      const accountId=Number(player.accountId);
+      const dealt=Math.min(state.hp,damage);
+      state.hp-=dealt;
+      if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
+      if (!state.hp) {
+        releaseAttack();
+        state.phase='down';
+        downAt=at;
+        respawnAt=at+(species.elite?75_000:18_000);
+        const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
+        defeated(species,key,accountId,recipients,at);
+      }
+    };
+    const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier,player.stats.attack,species.defense*(1-pierce),{
+      attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:species.hp,direct,opening
+    }));
+    apply(damage,now);
+    return true;
+  }
+
+  function melee(player,from,axis,technique,now) {
+    const near=distance(from,state), edge=near?Math.min(.8,radius/near):0;
+    const x=state.x+(from.x-state.x)*edge,y=state.y+(from.y-state.y)*edge;
+    return inStrikeArea(from,axis,technique,x,y,5) && hit(player,technique.damageMultiplier,now,{from});
+  }
+
+  return {key,home,tick,hit,melee,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:reset,generation:()=>generation,
+    target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
+    snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
+    } : undefined, downAge:state.hp?undefined:now-downAt})};
+}
+
+export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered}) {
+  const byMap=new Map();
+  const pending=new Map();
+  let saving,nextWrite=0;
+  const defeated=(species,key,killer,recipients,now)=>{
+    if (store && recipients.length) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),recipients,now});
+    notify(species,key,[killer]);
+  };
+  for (const [map,camps] of huntCamps) {
+    const canWalk=walkable.get(map);
+    if (!canWalk) continue;
+    byMap.set(map,camps.flatMap(species=>{
+      const pack=new Set();
+      return species.points.flatMap(([x,y],index)=>canWalk(x,y)?
+        [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer,key=>pending.has(key),pack)]:[]);
+    }));
+  }
+  function tick(players,now,dt) {
+    const groups=new Map();
+    for (const player of players) {
+      if (!byMap.has(player.map) || !player.state || player.health.deadUntil || player.accountId==null ||
+          player.disconnectUntil || player.state.mt || atLanding(player.map,player.state)) continue;
+      if (!groups.has(player.map)) groups.set(player.map,[]);
+      groups.get(player.map).push(player);
+    }
+    for (const [map,hunts] of byMap) {
+      const living=groups.get(map)??[];
+      for (const hunt of hunts) hunt.tick(living,now,dt);
+    }
+    void flush(now);
+  }
+  function flush(now=Date.now()) {
+    if (saving || !pending.size || now<nextWrite) return saving;
+    saving=(async()=>{
+      try {
+        for (const [key,{source,event,recipients,now}] of pending) {
+          const results=await store(source,event,recipients,now);
+          pending.delete(key);
+          for (const result of results??[]) delivered?.(result);
+        }
+      } catch (error) {
+        nextWrite=Date.now()+1000;
+        console.error('Không lưu được thưởng săn quái',error);
+      } finally { saving=undefined; }
+    })();
+    return saving;
+  }
+  const nearby=(map,position)=>(byMap.get(map)??[]).filter(hunt=>position && distance(hunt.home,position)<=430);
+  return {tick,flush,nearby,lure:(map,position)=>nearby(map,position).find(hunt=>
+    hunt.lureReady() && distance(hunt.home,position)<=100),snapshots:(map,position,now)=>nearby(map,position).map(hunt=>hunt.snapshot(now))};
+}

@@ -1,3 +1,5 @@
+import {drawHuntSword,equippedHuntLook} from './hunt-cosmetics.js';
+import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
@@ -220,12 +222,43 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
 
+  const frostPrints=[];
+  let frostStep, frostFoot=1;
+  function drawFootprints(now) {
+    if (!equippedHuntLook(hero.player,'trail') || reducedEffects.matches) {
+      frostPrints.length=0;
+      frostStep=undefined;
+      return;
+    }
+    const walking=hero.stride>0 && !hero.ko && !hero.meditating && !dash.active &&
+      !isMounted(hero.mounted) && !(hero.jumpHeight>0);
+    if (walking) {
+      const x=hero.x, y=hero.y;
+      if (!frostStep) frostStep={x,y};
+      const distance=Math.hypot(x-frostStep.x,y-frostStep.y);
+      if (distance>65) {
+        frostPrints.length=0;
+        frostStep={x,y};
+      } else if (distance>=8) {
+        frostPrints.push({...frostStep,at:now,foot:frostFoot,direction:hero.direction});
+        frostFoot=-frostFoot;
+        frostStep={x,y};
+      }
+    } else frostStep=undefined;
+    while (frostPrints.length && (now-frostPrints[0].at>1.05 || frostPrints.length>8)) frostPrints.shift();
+    for (const {x,y,direction,foot,at} of frostPrints) {
+      const [px,py]=project(x,y);
+      drawFrostPrint(ctx,px,py,direction,foot,(now-at)/1.05);
+    }
+  }
+
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
     const reaction = hero.pvpReaction;
     const remaining = (reaction?.until ?? 0) - now * 1000;
     const hit = remaining > 0 && reaction.type === 'hit' ? reaction : undefined;
     if (!hero.meditating) meditation.reset();
+    drawFootprints(now);
     drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
@@ -252,6 +285,16 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
+    const bladeLook=equippedHuntLook(hero.player,'sword');
+    if (bladeLook && !hero.ko && fight.index>=0 && !hero.bodyStance && !hero.talismanStance) {
+      const axis=directions[fight.direction]??directions[hero.direction]??directions[2];
+      ctx.save();
+      ctx.translate(0,-16);
+      ctx.rotate(Math.atan2(axis.y,axis.x));
+      ctx.globalAlpha=.6;
+      drawHuntSword(ctx,bladeLook);
+      ctx.restore();
+    }
     drawCultivationRite(now, false);
     ctx.save();
     // Keep input and ground position live while the posed sprite reacts to contact.

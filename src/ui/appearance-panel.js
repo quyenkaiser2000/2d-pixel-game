@@ -1,6 +1,12 @@
 import { characterSkins, wardrobePreview } from '../characters/heroine-previews.js';
 
-export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
+import {huntCosmetics,huntLookKey} from '../characters/hunt-cosmetics.js';
+import {lootExchanges} from '../characters/loot-catalog.js';
+import {describeItem} from './item-detail.js';
+import {materialIcon} from './loot-icons.js';
+import {appendHuntAppearancePreview,huntLookNotes} from './hunt-appearance-preview.js';
+
+export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, submitLoot, online, openLootExchange}) {
   const list = panel.querySelector('[data-appearance-options]');
   const template = panel.querySelector('[data-appearance-option]');
   const preview = panel.querySelector('.appearance-preview');
@@ -8,8 +14,11 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
   const name = panel.querySelector('[data-appearance-name]');
   const equip = panel.querySelector('[data-equip-skin]');
   const status = panel.querySelector('[data-appearance-status]');
+  const trophies = document.createElement('section');
+  trophies.className = 'hunt-appearances';
+  panel.append(trophies);
   let choices = [];
-  let player, selected;
+  let player, selected, chosenLook, stopHuntPreview;
 
   function buildChoices(appearance) {
     list.replaceChildren();
@@ -66,13 +75,88 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction}) {
     }
   });
 
-  return function showAppearance(hero) {
+  function renderHuntLooks() {
+    stopHuntPreview?.();
+    const stock=player.equipment.materials;
+    const heading=document.createElement('h3');
+    heading.textContent='Ngoại trang sưu tầm';
+    const options=document.createElement('div');
+    options.className='hunt-look-options';
+    for (const look of huntCosmetics) {
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='item-workspace-row';
+      const label=document.createElement('span');
+      const name=document.createElement('strong');
+      name.textContent=look.name;
+      const state=document.createElement('small');
+      state.textContent=stock[huntLookKey(look.id)]?'Đang mặc':stock[look.id]?'Đã sở hữu':'Chưa mở';
+      label.append(name,state);
+      button.append(materialIcon(look.id),label);
+      button.setAttribute('aria-pressed',String(look===chosenLook));
+      button.addEventListener('click',()=>{
+        chosenLook=look;
+        renderHuntLooks();
+        trophies.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+      });
+      options.append(button);
+    }
+    const look=chosenLook;
+    const detail=document.createElement('section');
+    detail.className='hunt-look-detail';
+    if (look) {
+      const {id,name,slot}=look;
+      const info=describeItem(id,player);
+      stopHuntPreview=appendHuntAppearancePreview(detail,look,player);
+      const title=document.createElement('h4');
+      title.textContent=name;
+      const source=document.createElement('p');
+      source.textContent=[...info.sources,...info.exchanges].join(' · ');
+      const note=document.createElement('p');
+      note.textContent=huntLookNotes[slot]??info.kind;
+      detail.append(title,note,source);
+      const exchange=lootExchanges.find(option=>option.gift.id===id);
+      if (exchange && !stock[id]) {
+        const progress=document.createElement('p');
+        progress.textContent=`${stock[exchange.cost.id]??0} / ${exchange.cost.count} ${exchange.cost.name}`;
+        const open=document.createElement('button');
+        open.type='button';
+        open.textContent='Mở món này ở quầy đổi';
+        open.addEventListener('click',()=>openLootExchange(exchange));
+        detail.append(progress,open);
+      }
+      const equip=document.createElement('button');
+      equip.type='button';
+      equip.textContent=stock[huntLookKey(id)]?'Gỡ':'Trang bị';
+      equip.disabled=!online() || !stock[id] || pending;
+      equip.addEventListener('click',async ()=>{
+        if (pending) return;
+        pending=true;
+        equip.disabled=true;
+        try {
+          if (!await submitLoot({action:'appearance',id})) throw new Error('Chưa thể đổi ngoại trang. Hãy thử lại.');
+          status.textContent='';
+        } catch (error) {
+          status.textContent=error.message;
+        } finally {
+          pending=false;
+          renderHuntLooks();
+        }
+      });
+      if (stock[id]) detail.append(equip);
+    }
+    trophies.replaceChildren(heading,options,detail);
+  }
+
+  return function showAppearance(hero, highlight) {
     if (player?.appearance !== hero.player.appearance) buildChoices(hero.player.appearance);
     player = hero.player;
+    chosenLook=huntCosmetics.find(look=>look.id===highlight) ?? chosenLook ?? huntCosmetics.find(({id})=>player.equipment.materials[id]) ?? huntCosmetics[0];
     if (!pending) {
       selected = wardrobePreview(player);
       status.textContent = '';
     }
     refresh();
+    renderHuntLooks();
   };
 }

@@ -14,7 +14,7 @@ import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
-let mapPreview=false;
+let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
@@ -39,6 +39,9 @@ let lastKiller = '';                   // ai đánh mình gần nhất (người
 let me = null;                         // máu của mình do server giữ: {h, mh, ko, safe}
 let meMap;
 let wolfState, wolfReward, worldBossState, worldBossInfo;
+let kunRankingView, kunRanking;
+let hunts=[];
+const huntDefeatListeners=new Set();
 let iceBats=[];
 const arenaPrediction = createArenaPrediction();
 const cavePrediction = createArenaPrediction();
@@ -57,26 +60,50 @@ function online() {
 
 function connect() {
   if (!online() || closed) return;
-  const url = new URL(location.origin.replace(/^http/, 'ws') + '/ws');
+  const url=new URL('./ws',document.baseURI);
+  url.protocol=location.protocol==='https:'?'wss:':'ws:';
   if (playIdentity) url.search=new URLSearchParams(playIdentity);
   socket = new WebSocket(url);
   socket.addEventListener('open', () => {
     retry=0;
-    if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
+    if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
+    else if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
+    if (kunRankingView) socket.send(JSON.stringify({t:'kun-ranking',view:kunRankingView}));
   });
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t==='travel-result') {
+      if (pendingTravel && data.request===pendingTravel.packet.request) {
+        const {resolve,reject,timer}=pendingTravel;
+        pendingTravel=undefined;
+        clearTimeout(timer);
+        if (data.message) reject(new Error(data.message));
+        else resolve(data.position);
+      } else if (data.m===mapId && data.position) positionCorrection=data.position;
+      return;
+    }
+    if (data.t==='position-correction') {
+      if (data.m===mapId) positionCorrection=data;
+      return;
+    }
     if (data.t==='cultivation-state') { playState?.(data); return; }
     // Lịch và trạng thái boss thế giới gửi cho mọi người, ở bất kỳ bản đồ nào.
     if (data.t==='world-boss') { worldBossInfo={...data,offset:data.now-Date.now()}; return; }
+    if (data.t==='kun-ranking') {
+      if (data.view===kunRankingView) kunRanking=data;
+      return;
+    }
+    // Đồ rơi khi hạ quái vùng: báo cả khi người chơi vừa đổi bản đồ, nên đọc trước bộ lọc map.
+    if (data.t==='hunt-loot') { for (const listener of huntDefeatListeners) listener(data); return; }
     if (data.t === 'forge-news') {
       for (const listener of forgeListeners) listener(data);
       return;
     }
     // Máy chủ truyền tống về Tông Môn khi hồi sinh (gửi kèm map đích nên đọc trước bộ lọc map).
     if (data.t === 'respawn') {
-      const wasKo = Boolean(me?.ko);
+      if (data.me?.huntHurt?.at && data.me.huntHurt.at!==me?.huntHurt?.at) lastKiller=data.me.huntHurt.name;
+    const wasKo = Boolean(me?.ko);
       if (mapId === data.m && !wasKo) return;          // đã ở Tông Môn rồi: bỏ qua lệnh nhắc lại
       if (me) me = {...me, ko:0};
       for (const listener of respawnListeners) listener(data);
@@ -164,11 +191,16 @@ function connect() {
       for (const listener of statusListeners) listener({worldBossResult:data});
       return;
     }
+    if (data.t==='hunt-defeat') {
+      for (const listener of huntDefeatListeners) listener(data);
+      return;
+    }
     if (data.t !== 'w') return;
     const now = performance.now();
     if (data.wolf) wolfState = {...data.wolf, receivedAt:now};
     const worldBoss=data.iceBoss ?? data.kunBoss;
     worldBossState=worldBoss && {...worldBoss,receivedAt:now};
+    hunts=data.hunts??[];
     iceBats=(data.iceBats ?? []).map(bat=>({...bat,receivedAt:now}));
     wolfReward = data.wolfReward ?? wolfReward;
     if (data.me?.wolfHurtAt && data.me.wolfHurtAt !== me?.wolfHurtAt) lastKiller = 'Tuyết Lang';
@@ -212,10 +244,17 @@ function connect() {
     const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
     resetArena();
+    if (pendingTravel) {
+      clearTimeout(pendingTravel.timer);
+      pendingTravel.reject(new Error('Đã mất kết nối với máy chủ.'));
+      pendingTravel=undefined;
+    }
     remotes.clear();
+    hunts=[];
     me = null;
     meMap = undefined;
     worldBossState=undefined;
+    kunRanking=undefined;
     iceBats=[];
     // Mất kết nối giữa lúc thiền: giữ tư thế thiền, nối lại được thì xin thiền tiếp; quá lâu mới dừng.
     if (wasMeditating) {
@@ -277,9 +316,24 @@ export const presence = {
     clearTimeout(reconnectTimer);
     socket?.close();
   },
+  requestMap(id,{preview=false}={}) {
+    if (!online() || !playIdentity) return Promise.resolve();
+    if (pendingTravel) return Promise.reject(new Error('Đang chuyển bản đồ.'));
+    return new Promise((resolve,reject)=>{
+      const packet={t:'map',m:id,request:++travelSequence,preview:preview||undefined};
+      const timer=setTimeout(()=>{
+        pendingTravel=undefined;
+        reject(new Error('Máy chủ chưa xác nhận chuyển bản đồ. Hãy thử lại.'));
+      },8000);
+      pendingTravel={packet,resolve,reject,timer};
+      if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify(packet));
+      else if (!socket) connect();
+    });
+  },
   setMap(id,{preview=false}={}) {
     if (mapId !== id) {
       resetArena();
+      positionCorrection=undefined;
       meMap = undefined;
       wolfState = worldBossState = undefined;
       iceBats=[];
@@ -287,6 +341,7 @@ export const presence = {
     mapId = id;
     mapPreview=preview;
     remotes.clear();
+    hunts=[];
     if (!socket) connect();
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
   },
@@ -313,6 +368,11 @@ export const presence = {
     }));
   },
   reconcileArena(hero, canWalk, dt) {
+    if (positionCorrection) {
+      const {x,y}=positionCorrection;
+      positionCorrection=undefined;
+      if (canWalk?.(x,y)) Object.assign(hero,{x,y});
+    }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);
       cavePrediction.correct(hero,canWalk,dt);
@@ -322,6 +382,8 @@ export const presence = {
     arenaPrediction.correct(hero, canWalk, dt);
   },
   arenaNow:() => performance.now() + arenaOffset,
+  startKheDrill() { if (ready()) socket.send(JSON.stringify({t:'khe-drill',m:mapId})); },
+  resetPvePrediction:()=>cavePrediction.reset(),
   serverMotion:()=>sharedPveMaps.has(mapId) && Boolean(online()),
   sendMotionAction(action,direction) {
     if (sharedPveMaps.has(mapId) && ready()) socket.send(JSON.stringify({t:'cave-action',m:mapId,a:action,d:direction}));
@@ -393,10 +455,7 @@ export const presence = {
   sendFlyingSwordBlast(c, point, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsx', c, x:Math.round(point.x), y:Math.round(point.y), v:targetId}));
   },
-  sendHurt(damage, source = '') {
-    lastKiller = source;
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hurt', dmg:Math.round(damage), n:source}));
-  },
+
   sendMeditation(active) {
     if (!online()) return;
     const request=++meditationRequest;
@@ -433,7 +492,16 @@ export const presence = {
   wolf:() => wolfState,
   worldBoss:() => worldBossState,
   iceBats:() => iceBats,
+  hunts:()=>hunts,
+  onHuntDefeat(listener) { huntDefeatListeners.add(listener); return ()=>huntDefeatListeners.delete(listener); },
   worldBossInfo:() => worldBossInfo,
+  kunRanking:()=>kunRanking,
+  watchKunRanking(view) {
+    if (kunRankingView===view) return;
+    kunRankingView=view;
+    kunRanking=undefined;
+    if (socket?.readyState===WebSocket.OPEN) socket.send(JSON.stringify({t:'kun-ranking',view}));
+  },
   wolfReward:() => wolfReward,
   hasPlaySession:() => Boolean(playIdentity),
   map:() => mapId,
@@ -478,6 +546,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       syncFiveElements(hero,latest,now);
       hero.player.appearance = state.appearance;
       hero.player.skin = state.skin;
+      hero.player.huntLooks=state.huntLooks;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.achievement = state.achievement;

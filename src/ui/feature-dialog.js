@@ -9,6 +9,8 @@ import { bindSkillsPanel } from './skills-panel.js';
 import { bindSpiritRootsPanel } from './spirit-roots-panel.js';
 import { bindAppearancePanel } from './appearance-panel.js';
 import { bindChapterJournal } from './chapter-journal.js';
+import {bindSmithSupplies} from './smith-supplies-panel.js';
+import {bindStudyPlans} from './item-workspace.js';
 import { bindAchievementPanel } from './achievement-panel.js';
 
 const pageNames = {
@@ -26,6 +28,12 @@ export function bindFeatureDialog(dialog, actions) {
   const showAlchemy = bindAlchemyPanel(dialog.querySelector('[data-hud-panel="alchemy"]'), actions);
   const showCraft = bindForgePanel(dialog.querySelector('[data-hud-panel="craft"]'), actions);
   const showEnhancement = bindEnhancementPanel(dialog.querySelector('[data-hud-panel="enhancement"]'), actions);
+  const craftTools = addFeatureMode(dialog.querySelector('[data-hud-panel="craft"]'),'Công thức','Bản vẽ');
+  const riftTools = addFeatureMode(dialog.querySelector('[data-hud-panel="enhancement"]'),'Cường hóa','Vật tư và chuyển rèn');
+  const showPlans = bindStudyPlans(craftTools.host, actions);
+  const showSmith = bindSmithSupplies(riftTools.host,{getPlayer:()=>viewedHero.player,submit:actions.submitLoot,online:actions.online});
+  craftTools.onOpen = ()=>showPlans(viewedHero.player);
+  riftTools.onOpen = ()=>showSmith();
   const showSkills = bindSkillsPanel(dialog.querySelector('[data-hud-panel="skills"]'), actions);
   const rootPanel = dialog.querySelector('[data-spirit-roots-panel]');
   const showSpiritRoots = bindSpiritRootsPanel(rootPanel, {
@@ -61,7 +69,7 @@ export function bindFeatureDialog(dialog, actions) {
   });
   appearanceLink.addEventListener('click', () => {
     showFeature('appearance', viewedHero, viewedCombatPower);
-    dialog.querySelector('[data-skin][aria-pressed="true"]').focus();
+    dialog.querySelector('[data-skin][aria-pressed="true"]')?.focus();
   });
   backToCharacter.addEventListener('click', () => {
     showFeature('character', viewedHero, viewedCombatPower);
@@ -69,7 +77,7 @@ export function bindFeatureDialog(dialog, actions) {
   });
   return showFeature;
 
-  function showFeature(page, hero, combatPower) {
+  function showFeature(page, hero, combatPower, highlight) {
     viewedHero = hero;
     viewedCombatPower = combatPower;
     const {hp, qi, stamina, player} = hero;
@@ -115,11 +123,11 @@ export function bindFeatureDialog(dialog, actions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
-    if (page === 'craft') showCraft(hero);
+    if (page === 'craft') { showCraft(hero); craftTools.showMain(); }
     if (page === 'alchemy') showAlchemy(player);
-    if (page === 'enhancement') showEnhancement(hero);
+    if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }
     if (page === 'skills') showSkills(hero);
-    if (page === 'appearance') showAppearance(hero);
+    if (page === 'appearance') showAppearance(hero,highlight);
     if (page === 'achievements') void showAchievements(hero);
     if (page === 'quests') showChapterJournal(player);
     if (page === 'mounts') showMounts(hero);
@@ -131,4 +139,36 @@ export function bindFeatureDialog(dialog, actions) {
         choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, unlockable:profile.awakened && player.tier.level > 0});
     }
   }
+}
+
+
+function addFeatureMode(panel, mainLabel, extraLabel) {
+  const contents = [...panel.children];
+  const controls = document.createElement('nav');
+  controls.className = 'item-workspace-tabs';
+  controls.setAttribute('aria-label','Chọn thao tác');
+  const [main,extra] = [mainLabel,extraLabel].map(label=>{
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    return button;
+  });
+  controls.append(main,extra);
+  const host = document.createElement('div');
+  host.className = 'item-feature-mode';
+  const mode = {host,showMain:()=>select(false)};
+  function select(isExtra) {
+    // Existing workshops contain their own transient hidden elements. Hide only their top-level layout.
+    contents.forEach(content=>{ content.classList.toggle('item-mode-hidden',isExtra); });
+    main.setAttribute('aria-pressed',String(!isExtra));
+    extra.setAttribute('aria-pressed',String(isExtra));
+    host.hidden = !isExtra;
+    if (isExtra) mode.onOpen();
+  }
+  main.addEventListener('click', mode.showMain);
+  extra.addEventListener('click',()=>select(true));
+  panel.prepend(controls);
+  panel.append(host);
+  mode.showMain();
+  return mode;
 }

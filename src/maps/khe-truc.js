@@ -1,3 +1,4 @@
+import {kheTrucLayout,kheTrucCanWalk,kheWaterAt as waterAt,kheTerrainNoise as terrainNoise} from './khe-truc-layout.js';
 import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
@@ -13,13 +14,7 @@ export function createMap(ctx, atlases) {
 
   const pick = (list) => list[Math.floor(random() * list.length)];
 
-  const layout={
-    spawn:[640,358], court:[502,277,276,172], lowerCourt:[506,606,268,156],
-    bounds:[38,243,1242,866], northView:92, gateY:883,
-    pond:{x:991,y:420,rx:92,ry:65}, hall:[640,231,410,139],
-    beds:[[153,285,245,231],[883,337,330,173],
-      [140,679,245,133],[895,675,245,140]]
-  };
+  const layout=kheTrucLayout;
 
   const ground=canvas(mapWidth,mapHeight),land=ground.getContext('2d');
   ground.dataset.map='khe-truc';
@@ -37,16 +32,6 @@ export function createMap(ctx, atlases) {
       const dx=Math.abs(x-left-w/2),dy=Math.abs(y-top-h/2);
       return dx<=w/2-inset && dy<=h/2-inset && dx+dy<=(w+h)/2-22-inset*1.45;
     });
-  }
-
-  function terrainNoise(x,y) {
-    return Math.sin(x*.041+y*.054)*.39+Math.sin(y*.087-x*.069)*.28
-      +Math.sin(x*.137+y*.195)*.16;
-  }
-
-  function waterAt(x,y,pad=0) {
-    const p=layout.pond;
-    return ((x-p.x)/(p.rx+pad))**2+((y-p.y)/(p.ry+pad))**2<1+terrainNoise(x,y)*.085;
   }
 
   function garden(x,y,inset=4) {
@@ -564,8 +549,6 @@ export function createMap(ctx, atlases) {
       pixel(land,x,y+b-1,a,1,'#6a6d5b');
       for(let k=13;k<a;k+=14) pixel(land,x+k,y,1,b,'#7b7b64');
     }
-    // Raised stone beds match their collision footprint.
-    solids.push([left,top,w,h]);
   }
 
   function gallery(x,y,w) {
@@ -759,13 +742,8 @@ export function createMap(ctx, atlases) {
 
   buildMap();
 
-  function canWalk(x,y) {
-    const [left,top,right,bottom]=layout.bounds;
-    if(x<left || x>right || y<top || y>bottom) return false;
-    if(waterAt(x,y,1)) return false;
-    return !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
-  }
-
+  const canWalk=(x,y)=>kheTrucCanWalk(x,y) &&
+    !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
   const spawn = layout.spawn;
 
   const trainingPosts = createTrainingTargets([[590,358],[690,358],[640,298],[640,418],[585,687],[695,687]],'bamboo');

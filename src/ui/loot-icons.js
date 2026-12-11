@@ -1,0 +1,33 @@
+const forgeIcons=new Set(['cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
+const regionalIcons=new Set([
+  'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'bac-minh-tran-hai',
+  'ban-ve', 'bang-mach-tinh-hach', 'bang-toi-thach', 'bua-ren-linh-hoa', 'chi-huyet-tan',
+  'da-suong-bi', 'dan-yeu-huong', 'day-hai-dang', 'don-hanh-phu', 'dung-hoa-tam',
+  'duong-tuc-tan', 'giap-xich-nham', 'hac-dieu-thach', 'hai-diem', 'hai-linh-chau',
+  'han-vu', 'hoa-tinh', 'hoa-toi-thach', 'hoi-khi-tan', 'hoi-tong-phu',
+  'hoi-xuan-tan', 'khinh-hanh-phu', 'khung-hai-trieu', 'khung-huyen-bang', 'khung-tuyet-nha',
+  'khung-vo-dai', 'kiem-bach-nha', 'kiem-dau', 'kiem-quang-bang-vu', 'kiem-truc-tap',
+  'la-ban-co', 'lam-trieu-sa', 'lien-tam-chau', 'linh-hoa-dang', 'linh-lo',
+  'manh-bia-tran-uyen', 'on-mach-dan', 'pha-bang', 'phoi-tai-ren', 'phu',
+  'sa-giap-hach', 'sa-thiet', 'tan', 'thanh-lien-tu', 'thanh-nhiet-dan',
+  'tho-san-tuyet-lam', 'thuy-tuc-nang', 'ti-doc-dan', 'trieu-ngoc', 'truc-bi',
+  'tu-linh-huong', 'tung-moc-tam', 'vay-con-to', 'vay-hoa-thach', 'vay-lam-ngoc',
+  'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
+]);
+
+const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo'};
+export function materialIconUrl(id) {
+  id=materialAliases[id]??id;
+  if (regionalIcons.has(id) || id?.startsWith('ban-ve-')) {
+    return new URL(`../../assets/ui/loot/${id.startsWith('ban-ve-')?'ban-ve':id}.png`,import.meta.url).href;
+  }
+  return new URL(`../../assets/ui/forge/${forgeIcons.has(id)?id:'frost'}.png`,import.meta.url).href;
+}
+
+export function materialIcon(id) {
+  const image=new Image(28,28);
+  image.className='loot-item-icon';
+  image.alt='';
+  image.src=materialIconUrl(id);
+  return image;
+}

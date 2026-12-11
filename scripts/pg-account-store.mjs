@@ -1,10 +1,11 @@
+import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
-import {addWorldBossDamage,loadWorldBoss,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
+import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
 /* Kho tài khoản trên Postgres (Supabase), cùng giao diện với kho SQLite nhưng trả về Promise.
@@ -214,13 +215,35 @@ export function openPostgresAccountStore(db) {
         return {status:200, character:{...character, skin}};
       });
     },
+    purgeLoot:now=>runPostgres(db.query,purgeLoot(now)),
+    rewardPvpVictory:(...args)=>db.transaction(q=>runPostgres(q,rewardPvpVictory(...args))),
+    rewardHuntDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardHuntDefeat(...args))),
+    rewardBatDefeat: (...args) => db.transaction(q=>runPostgres(q,rewardBatDefeat(...args))),
+    settleIceDungeon: (...args) => db.transaction(q=>runPostgres(q,settleIceDungeon(...args))),
+    persistBossLoot: (...args) => db.transaction(q=>runPostgres(q,persistBossLoot(...args))),
+    loot(hash,tab,command) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (!command) return {status:200,...await runPostgres(q,lootView(account.id))};
+        const saved=await readAccount(q,account);
+        const result=await runPostgres(q,applyLoot(account.id,saved,command,Date.now()));
+        if (result.status!==200) return result;
+        const revision=saved.revision+1;
+        await writeProgress(q,account.id,revision,result.progress);
+        verifyLootCommit(command);
+        return {...result,revision};
+      }).catch(lootTransactionError);
+    },
     equippedAchievement: id => equippedAchievement(db.query, id),
     dungeonRun: (id,dungeonId) => runPostgres(db.query,findDungeonRun(id,dungeonId)),
     enterDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,enterDungeonRun(runId,accountId,now))),
     loadWorldBoss: id => runPostgres(db.query,loadWorldBoss(id)),
     saveWorldBoss: (id,state,now) => runPostgres(db.query,saveWorldBoss(id,state,now)),
     addWorldBossDamage: (id,lifeId,entries) => db.transaction(q=>runPostgres(q,addWorldBossDamage(id,lifeId,entries))),
-    worldBossContributions: (id,lifeId) => runPostgres(db.query,worldBossContributions(id,lifeId)),
+    loadWorldBossResult: id => runPostgres(db.query,loadWorldBossResult(id)),
+    worldBossContributions: (id,lifeId,options) => runPostgres(db.query,worldBossContributions(id,lifeId,options)),
     eliminateDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,eliminateDungeonRun(runId,accountId,now))),
     finishDungeonRun: (id,now) => runPostgres(db.query,finishDungeonRun(id,now)),
     saveDungeonPosition: (id,accountId,position) => runPostgres(db.query,saveDungeonPosition(id,accountId,position)),
@@ -260,7 +283,7 @@ export function openPostgresAccountStore(db) {
         return {status:200, equipped, username:account.username};
       });
     },
-    awardWolf(id, encounter) {
+    awardWolf(id, encounter,now=Date.now()) {
       return db.transaction(async q => {
         const [account] = await q('select id, username from game.accounts where id = $1 for update',[id]);
         if (!account) return;
@@ -269,6 +292,7 @@ export function openPostgresAccountStore(db) {
         const [win] = await q('insert into game.wolf_victories values ($1,$2) on conflict do nothing returning encounter',
           [id,encounter]);
         if (!win) return saved.progress.journeys[wolfRewardKey];
+        if (!await runPostgres(q,putLoot(id,'wolf:'+encounter,'tuyet-lang',now,undefined,{markerOnly:true}))) return;
         const result = awardWolf(saved, encounter);
         if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
         return result?.receipt;

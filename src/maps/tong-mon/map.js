@@ -196,6 +196,23 @@ function rockFits(land,{x,y,footprint:{rx,ry}}) {
   return !land.onRoad(x,y) && land.marginAt(x,y)>=8;
 }
 
+export function createSectWalkability(land=createLand(),scenerySolidAt=createSceneryCollision(sites)) {
+  return function canWalk(x,y) {
+    if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
+    if(ascentBlocks(x,y)) return false;
+    if(land.bridgeRailAt(x,y)) return false;
+    if(!land.bridgeAt(x,y) && !(moonWalkableAt(x,y,land.crossings) ?? (land.marginAt(x,y)>=5))) return false;
+    if(herbBedAt(x,y,4) || valleySolidAt(x,y) || scenerySolidAt(x,y)) return false;
+    if(inRitualWater(x,y) || ritualBrazierSolidAt(x,y) || hitsArenaEdge(x,y) || hitsPavilionBase(x,y) || citadelSolidAt(x,y) ||
+        plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
+    if(gardens.some(({x:left,y:top,w,h})=>
+      ((x-left-w/2)/(w/2-5))**2+((y-top-h/2)/(h/2-5))**2<1)) return false;
+    if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) || onSwordBed(x,y,2) ||
+      islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
+    return !herbHallSolidAt(x,y);
+  }
+}
+
 export function createMap(ctx,atlases) {
   const cliffImage=atlases?.sectHallMountain;
   const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
@@ -251,20 +268,7 @@ export function createMap(ctx,atlases) {
   objects.push(...training,...runes,...sparring,spiritStone,retreatEntrance);
   objects.sort((a,b)=>a.y-b.y);
   const guideObjects=objects.filter(({type,id})=>['guide','spirit-stone'].includes(type) || id===retreatEntrance.id);
-  function canWalk(x,y) {
-    if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
-    if(ascentBlocks(x,y)) return false;
-    if(land.bridgeRailAt(x,y)) return false;
-    if(!land.bridgeAt(x,y) && !(moonWalkableAt(x,y,land.crossings) ?? (land.marginAt(x,y)>=5))) return false;
-    if(herbBedAt(x,y,4) || valleySolidAt(x,y) || scenerySolidAt(x,y)) return false;
-    if(inRitualWater(x,y) || ritualBrazierSolidAt(x,y) || hitsArenaEdge(x,y) || hitsPavilionBase(x,y) || citadelSolidAt(x,y) ||
-        plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
-    if(gardens.some(({x:left,y:top,w,h})=>
-      ((x-left-w/2)/(w/2-5))**2+((y-top-h/2)/(h/2-5))**2<1)) return false;
-    if(moonSolidAt(x,y) || islandCompoundSolidAt(x,y) || islandWaterAt(x,y,4) || onSwordBed(x,y,2) ||
-      islandMarkers.some(marker=>Math.abs(x-marker.x)<9 && Math.abs(y-marker.y)<5)) return false;
-    return !herbHallSolidAt(x,y);
-  }
+  const canWalk=createSectWalkability(land,scenerySolidAt);
 
   function slideAlong(x,y,dx,dy) {
     const bridge=land.bridgeAt(x,y);

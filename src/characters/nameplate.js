@@ -1,4 +1,5 @@
 import {gameFont} from '../engine/game-font.js';
+import {drawHuntFrame,drawHuntTitle,hasHuntNameplate,huntFrameHalfHeight} from '../effects/hunt-appearance.js';
 
 const colors = {
   common:'#91ffc0', rare:'#9ff8ff', epic:'#dda1ff', legendary:'#ffa564',
@@ -19,9 +20,12 @@ function frameFor(rarity) {
 }
 
 export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now, compact}) {
-  const {achievement, name, realm, skin, hp, maxHp} = hero;
+  const {achievement, frame, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
   const overhead = (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+  const framed = frame && !compact;
+  const nameY = framed ? -10 - huntFrameHalfHeight : -9;
+  const titleBottom = framed ? nameY - huntFrameHalfHeight - 2 : -14;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y - overhead));
   ctx.textAlign = 'center';
@@ -31,8 +35,12 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   ctx.strokeStyle = '#0a141c';
   ctx.font = gameFont(8);
   ctx.fillStyle = local ? '#c6f5d8' : '#fff0c9';
-  ctx.strokeText(name, 0, -9, 102);
-  ctx.fillText(name, 0, -9, 102);
+  if (framed) {
+    const width=Math.min(106,ctx.measureText(name).width+18);
+    drawHuntFrame(ctx,frame,width,nameY,reducedEffects?0:now);
+  }
+  ctx.strokeText(name, 0, nameY, 102);
+  ctx.fillText(name, 0, nameY, 102);
   if (realm && !compact) {
     ctx.font = gameFont(6, 600);
     ctx.fillStyle = '#b8dacd';
@@ -45,14 +53,16 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(-13, 5, Math.round(26 * fill), 2);
   }
   if (achievement && !compact) {
-    const image = frameFor(achievement.rarity);
+    const customTitle=hasHuntNameplate(achievement);
+    if (customTitle) drawHuntTitle(ctx,achievement,framed ? titleBottom - 8 : -28,reducedEffects?0:now);
+    const image = customTitle ? undefined : frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
       ctx.font = gameFont(titleFontSize);
       const text = ctx.measureText(achievement.name);
       const inkWidth = 2 * Math.max(text.actualBoundingBoxLeft, text.actualBoundingBoxRight, text.width / 2);
       const width = Math.max(82, Math.min(118, (inkWidth + 2) / titleArea));
       const height = width / 4;
-      const top = -14 - height;
+      const top = titleBottom - height;
       ctx.drawImage(image, -width / 2, top, width, height);
       const scale = Math.min(1, (width * titleArea - 2) / inkWidth);
       ctx.font = gameFont(titleFontSize * scale);

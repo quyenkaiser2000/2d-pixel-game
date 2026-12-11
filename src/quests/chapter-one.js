@@ -59,10 +59,7 @@ const tasks = [
     done:'Yến Thạch xác nhận hàn khí dưới ấn môn. Đến Rừng Tuyết kiểm tra mốc tuần ở đầu cầu.'},
   {step:'snow-patrol', event:'bridge', title:'Giữ mốc tuần', map:forest,
     objective:'Kiểm tra mốc tuần ở đầu cầu Rừng Tuyết.',
-    done:'Đã buộc lại dây báo và xác định đường rút. Qua cầu tìm Tuyết Lang.'},
-  {step:'snow-wolf', event:'wolf', title:'Tuần cầu Rừng Tuyết', map:forest,
-    objective:'Qua cầu hạ Tuyết Lang. Lướt ngang khi nó lấy đà vồ.',
-    done:'Tuyết Lang đã bị hạ. Kiểm tra lớp băng bên bờ suối.'},
+    done:'Đã buộc lại dây báo và xác định đường rút. Qua cầu kiểm tra lớp băng bên bờ suối.'},
   {step:'snow-ice', event:'ice', title:'Mẫu Băng Nghịch Lưu', map:forest,
     objective:'Khảo sát dấu băng ngược dòng ở bờ bên kia cầu.',
     done:'Đã lấy Mẫu Băng Nghịch Lưu. Đưa về Dược sư ở Linh Dược Các.'},
@@ -90,8 +87,6 @@ tasks.push(
     objective:'Gặp Dược sư Lục Uyển ở Linh Dược Các để nhận Trúc Cơ Đan.',
     done:'Đã nhận một Trúc Cơ Đan. Hãy tích đủ tu vi tại chỗ tĩnh tu để đột phá.'}
 );
-const targetLesson = {step:'lesson-target',event:'lesson-target',hint:'#target-button',title:'Khóa mục tiêu ngoài thực địa',map:forest,
-  objective:'Ở gần Tuyết Lang, bấm nút Khóa mục tiêu hoặc nhấn Q để thực sự khóa mục tiêu trước trận đánh.'};
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
 const guidance = {step:'learn-qi', title:'Học Pháp quyết vận công', map:sect,
   objective:'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học cách luyện Linh khí thành Tu vi.'};
@@ -107,7 +102,7 @@ const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objectiv
 const end = {step:'complete', title:'Đã hoàn thành nhập môn', map:sect, objective:'Chọn hoạt động tiếp theo trong Nhật ký.'};
 const stageIcons = {
   awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
-  'snow-patrol':'snow', 'snow-wolf':'wolf', 'snow-ice':'ice', 'sect-compare':'herbs',
+  'snow-patrol':'snow', 'snow-ice':'ice', 'sect-compare':'herbs',
   'snow-camp':'snow', 'sect-report':'scroll', 'sect-breath':'meditation',
   'sect-tablet':'scroll'
 };
@@ -233,11 +228,11 @@ export function chapterOneView(player, {journal = false} = {}) {
       accepted:acceptedWork.includes(id),reward:workReward(level)}))
   };
   if (!journal) return view;
-  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, tasks[0], tasks[1], targetLesson, ...tasks.slice(2)].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
+  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, ...tasks].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
     objective:stage === task ? objective : stage.objective,icon:stageIcons[stage.step],reward:rewards[stage.event],
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
       stage === retreatEntranceLesson ? !mortal || completed(stage) : stage === retreatPracticeLesson ? !mortal : stage === intro ? Boolean(journey?.sealed) :
-      stage === targetLesson ? completed(stage) || state.flags.includes('wolf') : completed(stage), current:stage === task}));
+      completed(stage), current:stage === task}));
   const completedWork = state.work.filter(key => !key.startsWith('accepted/')).map(key => {
     const [id,rank] = key.split('/');
     return {id,...jobs[id],level:Number(rank)};

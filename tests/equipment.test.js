@@ -27,7 +27,7 @@ function grantTestItem(player, id) {
   player.equipment.inventory.push(id);
 }
 
-test('Hoàng cấp có 24 phôi và 96 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
+test('Hoàng cấp có 54 công thức và 264 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
   const {equipment} = createPlayer();
   assert.deepEqual(equipmentLadder.map(rank => rank.id), ['hoang', 'huyen', 'dia', 'thien']);
   for (const rank of equipmentLadder) {
@@ -36,8 +36,8 @@ test('Hoàng cấp có 24 phôi và 96 biến thể, giữ nguyên ID và diện
   assert.equal(equipmentSlots.length, 6);
   assert.deepEqual(equipment.inventory, []);
   for (const {id} of equipmentMaterials) assert.equal(equipment.materials[id], 0);
-  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 24);
-  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 96);
+  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 54);
+  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 264);
 
   for (const {id:slot} of equipmentSlots) {
     hoangSets.forEach((setId, index) => {
@@ -248,8 +248,12 @@ test('Phân rã trả lại nguyên liệu chế và kim loại cường hóa c�
   player.equipment.enhancements[b.id] = 3;
   assert.ok(applyEquipment(hero, 'weapon', b.id));
   assert.equal(player.equipment.materials.fang, 0);
+  // Món đang mặc không được phân rã; tháo ra rồi mới rã.
+  assert.equal(decomposeEquipment(player, b.id), null);
+  assert.deepEqual(player.equipment.inventory, [a.id, b.id]);
+  assert.ok(applyEquipment(hero, 'weapon', null));
   const result = decomposeEquipment(player, b.id);
-  assert.equal(result.wasEquipped, true);
+  assert.equal(result.wasEquipped, false);
   assert.deepEqual(result.refunds, {fang:2, [enhancementMetalId]:6});   // 1 + 2 + 3 Linh Thiết
   assert.equal(player.equipment.materials.fang, 2);
   assert.equal(player.equipment.materials[enhancementMetalId], 6);
@@ -292,7 +296,7 @@ test('Tuyết Lang cấp nguyên liệu Tùng Mộc, ba bộ sau cần nguyên l
   ];
   for (const [setId, material, monster, source] of sources) {
     const blueprint = getForgeRecipe(`hoang-${setId}-weapon`);
-    assert.ok(equipmentMaterials.some(entry => entry.id === material && entry.source === source && !entry.available));
+    assert.ok(equipmentMaterials.some(entry => entry.id === material && entry.available));
     assert.ok(forgeRecipes.filter(recipe => recipe.setId === setId).every(recipe => recipe.recipe[material] === 1));
     addCraftMaterials(player.equipment, {fang:5, frost:3});
     assert.equal(previewForge(player, blueprint).canCraft, false);

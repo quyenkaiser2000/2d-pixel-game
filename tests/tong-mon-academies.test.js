@@ -6,7 +6,8 @@ import {
 } from '../src/maps/tong-mon/island-layout.js';
 import {createLand,guides,herbBedAt,roads,segments,stairAt,trainingLocations} from '../src/maps/tong-mon/layout.js';
 import {herbHall,herbHallCheek,herbHallCourt,herbHallFlights,herbHallSolidAt} from '../src/maps/tong-mon/herb-hall-layout.js';
-import {citadelFlights,citadelLandings,citadelSolidAt,insideCourt,plazaObstacles,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
+import {citadelFlights,citadelLandings,citadelSolidAt,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
+import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 
@@ -106,9 +107,7 @@ test('Linh Dược Các leaves the Dược Cốc bridge exit and garden approach
 });
 
 test('Thiên Môn Điện has a continuous climb to the door and a clear east passage',()=>{
-  const land=createLand();
-  const clear=(x,y)=>(Boolean(land.bridgeAt(x,y)) || land.marginAt(x,y)>=5) && !land.bridgeRailAt(x,y) &&
-    !citadelSolidAt(x,y) && !plazaObstacles.some(wall=>insideCourt(x,y,wall));
+  const clear=createSectWalkability();
   const {x,top}=citadelFlights[0],courtY=citadelFlights.at(-1).bottom+28;
   for(const offset of [-32,0,32]) {
     const climb=traceWalk(clear,x+offset,courtY,0,top+1-courtY,2);

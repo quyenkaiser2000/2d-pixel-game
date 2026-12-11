@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="./src/ui/game.css">
   <link rel="stylesheet" href="./src/ui/map-transition.css">
   <link rel="stylesheet" href="./src/ui/reward-toasts.css">
+  <link rel="stylesheet" href="./src/ui/loot-panel.css">
+  <link rel="stylesheet" href="./src/ui/item-workspace.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
   <link rel="stylesheet" href="./src/ui/chapter-journal.css">
   <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
@@ -275,6 +277,18 @@
     <button type="button" data-hud-page="equipment" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Trang bị</span>
     </button>
+    <button type="button" data-item-open="bag" aria-haspopup="dialog" aria-controls="item-workspace">
+      <span class="hud-shortcut-icon item-bag-icon" aria-hidden="true"></span><span>Túi đồ</span>
+    </button>
+    <button type="button" data-item-open="hunts" aria-haspopup="dialog" aria-controls="item-workspace">
+      <span class="hud-shortcut-icon item-hunt-icon" aria-hidden="true"></span><span>Săn quái</span>
+    </button>
+    <button type="button" data-item-open="rewards" aria-haspopup="dialog" aria-controls="item-workspace">
+      <span class="hud-shortcut-icon item-reward-icon" aria-hidden="true"></span><span>Thưởng</span><b data-item-reward-count hidden></b>
+    </button>
+    <button type="button" data-item-open="exchange" aria-haspopup="dialog" aria-controls="item-workspace">
+      <span class="hud-shortcut-icon item-exchange-icon" aria-hidden="true"></span><span>Đổi thưởng</span>
+    </button>
     <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Chế tạo</span>
     </button>
@@ -333,6 +347,19 @@
       <div id="map-list"></div>
     </nav>
   </dialog>
+  <dialog id="item-workspace" class="hud-dialog item-workspace" aria-labelledby="item-workspace-title">
+    <header class="hud-dialog-heading">
+      <h2 id="item-workspace-title"></h2>
+      <span class="item-bag-count" data-item-bag-count hidden></span>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng" autofocus>×</button>
+    </header>
+    <nav class="item-workspace-tabs" aria-label="Danh mục" data-item-tabs></nav>
+    <div class="item-workspace-layout">
+      <section aria-label="Danh sách" class="item-workspace-list" data-item-list></section>
+      <section aria-label="Chi tiết" class="item-workspace-pane" data-item-pane></section>
+    </div>
+    <p class="item-workspace-status" role="status" data-item-status></p>
+  </dialog>
   <dialog id="world-boss-dialog" class="hud-dialog" aria-labelledby="world-boss-heading" data-phase="closed">
     <header class="hud-dialog-heading">
       <h2 id="world-boss-heading">Boss thế giới</h2>
@@ -351,7 +378,27 @@
         <p class="world-boss-note" data-wb-note>Boss mở cửa liên tục. Bị hạ thì hồi sinh sau ít phút với đầy máu.</p>
       </div>
     </div>
+    <section class="kun-ranking" aria-labelledby="kun-ranking-title">
+      <header class="kun-ranking-header">
+        <h3 id="kun-ranking-title">Xếp hạng sát thương</h3>
+        <div class="kun-ranking-views" role="group" aria-label="Chọn bảng xếp hạng">
+          <button type="button" data-kun-view="current" aria-pressed="true">Trận hiện tại</button>
+          <button type="button" data-kun-view="last" aria-pressed="false">Kết quả gần nhất</button>
+        </div>
+      </header>
+      <p class="kun-ranking-status" data-kun-ranking-status role="status"></p>
+      <p class="kun-own-rank" data-kun-own-rank hidden></p>
+      <ol class="kun-ranking-top" data-kun-ranking-top aria-label="Top 3 sát thương" hidden></ol>
+      <div class="kun-ranking-scroll" data-kun-ranking-list role="region" aria-label="Thứ hạng của tất cả người đã đánh" tabindex="0" hidden>
+        <table>
+          <thead><tr><th scope="col">Hạng</th><th scope="col">Nhân vật</th><th scope="col">Sát thương</th></tr></thead>
+          <tbody data-kun-ranking-rows></tbody>
+        </table>
+      </div>
+    </section>
+    <div data-loot-kun></div>
     <div class="world-boss-footer">
+      <span data-wb-contribution hidden></span>
       <span class="world-boss-message" data-wb-message role="status"></span>
       <button type="button" class="world-boss-action" data-wb-action></button>
     </div>
@@ -388,7 +435,8 @@
           </div>
           <ul data-party-members></ul>
         </section>
-        <h4 class="dungeon-reward-heading">Phần thưởng dự kiến</h4>
+        <h4 class="dungeon-reward-heading">Phần thưởng</h4>
+        <div data-loot-dungeon></div>
         <div class="dungeon-footer">
           <ul class="dungeon-rewards" data-dungeon-rewards></ul>
           <button type="button" class="dungeon-enter" data-dungeon-enter>Vào bí cảnh</button>
@@ -441,6 +489,7 @@
     <section data-hud-panel="character" hidden>
       <div class="character-sheet-heading">
         <p class="hud-sheet-intro"><strong data-value="name"></strong> · <span data-value="path"></span></p>
+        <button type="button" class="character-appearance-link" data-item-open="relics">Sưu tầm</button>
         <button type="button" class="character-appearance-link" data-open-appearance>Ngoại trang</button>
       </div>
       <dl class="hud-sheet-stats">
@@ -480,6 +529,7 @@
           </div>
           <section class="forge-plan" aria-labelledby="alchemy-product-name">
             <div class="forge-required">
+              <p class="forge-muted" data-alchemy-description></p>
               <h4>Nguyên liệu cần</h4>
               <ul data-alchemy-ingredients></ul>
             </div>

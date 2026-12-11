@@ -3,6 +3,7 @@ import {equipmentMaterials, getEquipmentItem} from '../characters/equipment.js';
 import {forgeBoosters} from '../characters/equipment-crafting.js';
 import {showItemImage} from './equipment-panel.js';
 import {formatNumber} from './hud.js';
+import {materialIconUrl} from './loot-icons.js';
 
 const materials = new Map([...equipmentMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const alchemyLabels = Object.fromEntries([
@@ -116,7 +117,7 @@ export function bindRewardToasts(region, shell) {
       const currency = id === 'linh-thach';
       const label = currency ? 'Linh Thạch' : id === 'truc-co-dan' ? 'Trúc Cơ Đan' : materials.get(id) ?? alchemyLabels[id] ?? id;
       const icon = currency || materialIcons.has(id)
-        ? new URL(`../../assets/ui/forge/${id}.png`, import.meta.url).href : alchemyIcons.get(id);
+        ? materialIconUrl(id) : alchemyIcons.get(id);
       rewards.push({label, amount:gained, icon, tone:currency ? 'currency' : 'material'});
     }
     for (const id of inventory) {

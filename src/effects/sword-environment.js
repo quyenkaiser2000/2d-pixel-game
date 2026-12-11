@@ -7,7 +7,7 @@ import { drawSwordWake } from './sword-wake.js';
 export {drawSwordWake};
 
 export function createSwordEffects(ctx, world, hero, reducedEffects) {
-  const {mapWidth, mapHeight, ground, objects, terrainNoise, environment} = world;
+  const {mapWidth, mapHeight, ground, objects, terrainNoise=()=>0, environment} = world;
   const {palette, exposeSurface, showsGroundTrace, rippleOrigin, emitsWindDust, showsWindTrace, showsRipple,
     groundTraceOpacity=1} = environment;
 

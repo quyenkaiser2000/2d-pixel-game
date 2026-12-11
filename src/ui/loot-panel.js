@@ -1,0 +1,71 @@
+import {lootSources} from '../characters/loot-catalog.js';
+import {itemDetailButton,lootEligibility} from './item-detail.js';
+
+export function bindLootPanel(container,{sources,filter,rewards,exchange,player,load,online}) {
+  const details = document.createElement('details');
+  details.className = 'loot-panel';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Xem đồ rơi';
+  details.append(summary);
+  for (const id of sources) {
+    const source = lootSources[id];
+    const heading = document.createElement('h4');
+    heading.textContent = source.name;
+    const list = document.createElement('ul');
+    const drops = [
+      ...(source.guaranteed??[]).map(gift=>({gift})),
+      ...source.separate??[],...source.bonus??[]
+    ];
+    for (const {gift,odds} of drops) {
+      const row = document.createElement('li');
+      const label = `${gift.name} ×${gift.count}`;
+      row.append(itemDetailButton(gift.id,player,label));
+      const chance = document.createElement('span');
+      chance.textContent = odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
+      row.append(chance);
+      list.append(row);
+    }
+    details.append(heading);
+    const rule=lootEligibility(source);
+    if ((rule && filter!=='boss') || id==='ice-boss') {
+      const note=document.createElement('p');
+      note.textContent=rule || 'Rương dành cho thành viên đã vào và gây sát thương lên boss trong lượt.';
+      details.append(note);
+    }
+    details.append(list);
+  }
+  const controls = document.createElement('div');
+  controls.className = 'activity-loot-actions';
+  const link = (label,open) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click',()=>{
+      container.closest('dialog').close();
+      open();
+    });
+    controls.append(button);
+  };
+  link('Thưởng chờ nhận',()=>rewards(filter));
+  if (filter==='ice') link('Đổi ngoại trang Băng Mạch',()=>exchange('ice'));
+  if (filter==='boss') {
+    const source = lootSources['kun-boss'];
+    const eligibility = document.createElement('p');
+    const text=lootEligibility(source);
+    eligibility.textContent=text;
+    container.prepend(eligibility);
+    async function refresh() {
+      if (!online()) return;
+      try {
+        const {kunLeft}=await load();
+        eligibility.textContent=`${text} · Hôm nay còn ${kunLeft} lượt.`;
+      } catch { eligibility.textContent=text; }
+    }
+    const dialog=container.closest('dialog');
+    const observer=new MutationObserver(()=>{ if (dialog.open) void refresh(); });
+    observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+    details.addEventListener('toggle',()=>{ if (details.open) void refresh(); });
+    link('Xem quầy đổi Bắc Minh',()=>exchange('tide'));
+  }
+  container.append(details,controls);
+}

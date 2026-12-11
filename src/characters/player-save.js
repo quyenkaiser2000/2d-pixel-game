@@ -1,6 +1,8 @@
+import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
+import {studyPlans,learnedPlanKey} from './collections.js';
 import {forgeBoosters} from './equipment-crafting.js';
 import {restoreIntroCultivation} from './intro-cultivation.js';
-import {bagBaseSize, bagMaxSize, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
+import {bagBaseSize, bagMaxSize, canUseEquipment, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
 import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {maps} from '../maps/index.js';
@@ -42,7 +44,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const savedEquipment = save?.equipment;
   equipment.inventory = Array.isArray(savedEquipment?.inventory)
     ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];
-  for (const id of [...Object.keys(equipment.materials), ...forgeBoosters.map(booster=>booster.id)]) {
+  for (const id of [...Object.keys(equipment.materials), ...forgeBoosters.map(booster=>booster.id), ...studyPlans.map(plan=>learnedPlanKey(plan.id)), ...huntCosmetics.map(look=>huntLookKey(look.id))]) {
     const amount = count(savedEquipment?.materials?.[id]);
     if (amount || id in equipment.materials) equipment.materials[id] = amount;
   }
@@ -54,7 +56,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   }
   for (const {id:slot} of equipmentSlots) {
     const id = savedEquipment?.equipped?.[slot];
-    if (equipment.inventory.includes(id) && getEquipmentItem(id)?.slot === slot) equipment.equipped[slot] = id;
+    const item=getEquipmentItem(id);
+    if (equipment.inventory.includes(id) && item?.slot === slot && canUseEquipment(player.tier,item)) equipment.equipped[slot] = id;
   }
   cultivation.progress = fraction(save?.cultivation?.progress);
   cultivation.breakthroughCount = count(save?.cultivation?.breakthroughCount);

@@ -1,3 +1,5 @@
+import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
+import {equippedHuntLook} from './hunt-cosmetics.js';
 import {directions} from './directions.js';
 import {isMounted} from './mounts.js';
 import {drawConSaddle} from './con-saddle.js';
@@ -51,12 +53,16 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     ctx.beginPath();
     ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, Math.PI*2);
     ctx.fill();
+    const wake=equippedHuntLook(player,'mountWake');
+    if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
+    const fin=equippedHuntLook(player,'mountFin');
     ctx.translate(0,-conSeatHeight);
     ctx.scale(flip ? -artScale : artScale, artScale);
     const {a,b} = ctx.getTransform();
     const screenScale = Math.hypot(a,b);
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
+    if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
     const paired = conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
@@ -64,6 +70,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
       ctx.imageSmoothingEnabled = screenScale < conPairDensity;
       ctx.drawImage(paired,sourceX,sourceY,width*conPairDensity,height*conPairDensity,
         left,top,width,height);
+      if (fin) drawJadeFins(ctx,row,now,reduced);
       ctx.restore();
       return;
     }
@@ -77,6 +84,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
       left-seatX,top-seatY,width,height);
 
     ctx.save();
+    if (fin) drawJadeFins(ctx,row,now,reduced);
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row);

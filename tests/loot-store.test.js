@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {openAccountStore} from '../scripts/account-store.mjs';
+import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equipment.js';
+import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
+import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
+import {tideExchange} from '../src/maps/harvest-sites.js';
+
+async function fixture(t) {
+  const dir=await mkdtemp(join(tmpdir(),'loot-store-'));
+  const file=join(dir,'game.sqlite'),store=await openAccountStore(file,join(dir,'legacy.json'));
+  const db=new DatabaseSync(file), tab='a'.repeat(36);
+  t.after(async()=>{db.close();await store.close();await rm(dir,{recursive:true,force:true});});
+  async function account(hash) {
+    const account=store.openSession(hash,{salt:'test',passwordHash:'test'},hash,Date.now()+300_000);
+    await store.createCharacter(hash,{name:'Thanh Van',appearance:'male',skin:'default'});
+    return {id:account.id,hash,tab,save:async (rev,player)=>store.save(hash,rev,snapshotPlayer(player),rev?tab:undefined,{trusted:true}),
+      read:()=>store.publicAccount(account)};
+  }
+  async function playerAccount(hash,prepare) {
+    const result=await account(hash);
+    const {player}=restorePlayer({tier:'truc-co-1'});
+    prepare?.(player);
+    assert.equal((await result.save(0,player)).status,200);
+    assert.equal((await store.play(hash,tab,'claim')).status,200);
+    return result;
+  }
+  return {store,db,playerAccount};
+}
+
+test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy và nhận đồng thời',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('thuong_ro',player=>{
+    const items=player.equipment.inventory;
+    while (items.length<bagCapacity(player.equipment)) items.push(newItemInstanceId(items,'hoang-ha-boots'));
+  });
+  const now=Date.now();
+  const insert=db.prepare('insert into loot_receipts values (?,?,?,?,?,?,?)');
+  const armor={id:'gear:hoang-bang-mach-bracers',name:'Hộ Uyển Băng Mạch',count:1};
+  const plan={id:'ban-ve-bang-mach',name:'Bản Vẽ Băng Mạch',count:1};
+  const core={id:'bang-mach-tinh-hach',name:'Băng Mạch Tinh Hạch',count:1};
+  insert.run(who.id,'chest','ice-boss','run',now,null,JSON.stringify([armor,plan,core]));
+  insert.run(who.id,'gear-only','ice-boss','run',now,null,JSON.stringify([armor]));
+  insert.run(who.id,'old-claimed','ice-boss','old',now-31*86400000,now-31*86400000,JSON.stringify([armor]));
+  store.purgeLoot(now);
+  assert.ok(!db.prepare('select 1 from loot_receipts where event_id=?').get('old-claimed'));
+  const view=await store.loot(who.hash,who.tab);
+  assert.deepEqual(view.receipts.map(({id,gifts})=>({id,gifts})),[{id:'chest',gifts:[core]}]);
+  const claim=id=>store.loot(who.hash,who.tab,{action:'claim',id,revision:1});
+  const results=await Promise.all([claim('chest'),claim('chest')]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+  const legacy=await store.loot(who.hash,who.tab,{action:'claim',id:'gear-only',revision:2});
+  assert.deepEqual(legacy.result.items,[]);
+  assert.deepEqual(legacy.result.gifts,[]);
+  const {equipment}=who.read().progress;
+  assert.equal(equipment.materials[core.id],1);
+  assert.ok(!equipment.inventory.includes(armor.id.slice(5)));
+  assert.ok(!equipment.materials[plan.id]);
+});
+
+test('Quầy chỉ đổi ngoại trang, bảng rơi và công thức không cấp trang bị Băng Mạch hoặc Bắc Minh',()=>{
+  assert.equal(lootExchanges.length,12);
+  assert.ok(lootExchanges.every(({gift})=>huntLookById.has(gift.id)));
+  const rewardIds=Object.values(lootSources).flatMap(source=>[
+    ...source.guaranteed??[],...source.extraRewards??[],...[...source.separate??[],...source.bonus??[]].map(({gift})=>gift)
+  ].map(({id})=>id));
+  assert.ok(!rewardIds.some(id=>id.startsWith('gear:') || id==='ban-ve-bang-mach'));
+  assert.ok(!forgeRecipes.some(({setId})=>['bang-mach','bac-minh'].includes(setId)));
+});
+
+test('Áo Choàng Da Sói đã đổi trước đây tự gỡ khi đọc bản lưu và không thể đổi lại',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const cloak='ao-choang-da-soi';
+  const wearer=await playerAccount('ao_choang_cu',({equipment})=>{
+    Object.assign(equipment.materials,{hide:18,fang:12});
+  });
+  const insert=db.prepare('insert into inventory(account_id,material,quantity) values (?,?,1)');
+  insert.run(wearer.id,cloak);
+  insert.run(wearer.id,huntLookKey(cloak));
+
+  const {materials}=wearer.read().progress.equipment;
+  assert.ok(!activeHuntLooks(materials).includes(cloak));
+  const {player}=restorePlayer(wearer.read().progress);
+  assert.ok(!Object.hasOwn(player.equipment.materials,cloak));
+  assert.ok(!Object.hasOwn(player.equipment.materials,huntLookKey(cloak)));
+
+  const act=(action,id)=>store.loot(wearer.hash,wearer.tab,{action,id,revision:1});
+  assert.equal((await act('exchange','doi-'+cloak)).status,400);
+  assert.equal((await act('appearance',cloak)).status,409);
+  assert.equal((await act('exchange','doi-tho-san-tuyet-lam')).status,200);
+  assert.equal(wearer.read().progress.equipment.materials.hide,18);
+  assert.equal(wearer.read().progress.equipment.materials['tho-san-tuyet-lam'],1);
+  assert.ok(!Object.hasOwn(wearer.read().progress.equipment.materials,cloak));
+});
+
+test('Giới hạn theo giờ, mỗi lần hạ chỉ ghi một biên nhận và cặp đấu chỉ nhận một lần mỗi ngày',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const a=await playerAccount('thanh_van'),b=await playerAccount('lam_phong');
+  const now=Math.floor(Date.now()/3_600_000)*3_600_000+1000;
+  const source='sa-giap-thu-linh';
+  store.rewardHuntDefeat(source,'first',[a.id],now);
+  store.rewardHuntDefeat(source,'first',[a.id],now);
+  for(let n=0;n<10;n++) store.rewardHuntDefeat(source,'kill-'+n,[a.id],now);
+  const count=db.prepare('select count(*) as total from loot_receipts where account_id=? and source=?');
+  assert.equal(count.get(a.id,source).total,lootSources[source].limit);
+  store.rewardHuntDefeat(source,'new-hour',[a.id],now+3_600_000);
+  assert.equal(count.get(a.id,source).total,lootSources[source].limit+1);
+  store.rewardPvpVictory(a.id,b.id,now);
+  store.rewardPvpVictory(a.id,b.id,now+1);
+  store.rewardPvpVictory(b.id,a.id,now+2);
+  assert.equal(count.get(a.id,'pvp-victory').total,1);
+  assert.equal(count.get(b.id,'pvp-victory').total,0);
+});
+
+test('Chặn đổi trang bị qua ID cũ, trang bị đã sở hữu vẫn phân rã và chuyển rèn được',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const owned='hoang-bac-minh-pendant', phoi='hoang-vong-trieu-pendant';
+  const boots='hoang-trung-boots', oldBoots='hoang-ha-boots';
+  const who=await playerAccount('doi_do',player=>{
+    const {equipment}=player;
+    equipment.inventory.push(owned,phoi,boots,oldBoots);
+    equipment.enhancements[owned]=6;
+    equipment.enhancements[oldBoots]=4;
+    Object.assign(equipment.materials,{'vay-con-to':5,'hai-linh-chau':1,'an-chuyen-ren':1});
+  });
+  const act=(action,id,revision,targetId,live)=>store.loot(who.hash,who.tab,{action,id,revision,targetId,live});
+  for (const id of ['bac-minh-pendant','lien-vu-ngoc-boi','bang-mach-bracers-upgrade']) {
+    assert.equal((await act('exchange',id,1,phoi,tideExchange)).status,400);
+  }
+  let equipment=who.read().progress.equipment;
+  assert.ok(equipment.inventory.includes(phoi));
+  assert.equal(equipment.materials['vay-con-to'],5);
+  const result=await act('salvage',owned,1);
+  assert.equal(result.status,200);
+  assert.equal(result.result.gifts.find(gift=>gift.id==='linh-thiet').count,10);
+  assert.equal((await act('transfer',oldBoots,2,phoi)).status,409);
+  assert.equal((await act('transfer',oldBoots,2,boots)).status,200);
+  equipment=who.read().progress.equipment;
+  assert.equal(equipment.enhancements[boots],3);
+  assert.equal(equipment.enhancements[oldBoots],undefined);
+});
+
+test('Kiểm tra lại hiệu lực trước khi tiêu đồ và lưu hồi chiêu riêng',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('dung_do',player=>{player.equipment.materials['hoi-khi-tan']=2;});
+  const use=(revision,validateUse)=>store.loot(who.hash,who.tab,{action:'use',id:'hoi-khi-tan',revision,
+    live:{map:'bac-minh',useAllowed:true},validateUse});
+  assert.equal((await use(1,()=>false)).status,409);
+  assert.equal(who.read().progress.equipment.materials['hoi-khi-tan'],2);
+  let checks=0;
+  assert.equal((await use(1,()=>++checks===1)).status,409);
+  assert.equal(who.read().progress.equipment.materials['hoi-khi-tan'],2);
+  assert.equal((await use(1,()=>true)).status,200);
+  assert.equal((await use(2,()=>true)).status,409);
+  assert.equal(who.read().progress.equipment.materials['hoi-khi-tan'],1);
+  assert.equal(db.prepare('select source from loot_action_clock').get().source,'use:combat');
+  assert.equal(db.prepare('select count(*) as total from loot_receipts').get().total,0);
+});
+
+test('Hạ quái vùng trả về đồ vừa rơi để báo người chơi, hết lượt trong giờ thì báo null',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('san_quai');
+  const source='han-nha-thu', at=Date.UTC(2026,11,11,3,0,0);
+  const first=await store.rewardHuntDefeat(source,'hunt:first',[who.id],at);
+  assert.equal(first.length,1);
+  assert.equal(first[0].accountId,who.id);
+  assert.ok(Array.isArray(first[0].gifts));
+  for (const gift of first[0].gifts) assert.ok(gift.id && gift.name && gift.count>0);
+  for (let i=1;i<lootSources[source].limit;i++) await store.rewardHuntDefeat(source,'hunt:'+i,[who.id],at+i);
+  const limited=await store.rewardHuntDefeat(source,'hunt:over',[who.id],at+999);
+  assert.deepEqual(limited,[{accountId:who.id,source,event:'hunt:over',gifts:null}]);
+});
+
+test('Rương Hàn Băng Huyền Thú và dơi trả về đồ của từng người đã vào lượt để báo và tự nhận',async t=>{
+  const {store,db,playerAccount}=await fixture(t);
+  const who=await playerAccount('vao_bi_canh'), outsider=await playerAccount('ngoai_bi_canh');
+  const at=Date.UTC(2026,11,11,4,0,0);
+  db.prepare('insert into dungeon_runs (id,party_id,dungeon_id,expires_at) values (?,?,?,?)').run('run-1',null,'dong-bang-mach',at+3_600_000);
+  db.prepare('insert into dungeon_run_members (run_id,account_id,entered_at) values (?,?,?)').run('run-1',who.id,at);
+  const bats=await store.rewardBatDefeat('run-1','life:bat-0:1',[who.id,outsider.id],at);
+  assert.deepEqual(bats.map(({accountId,source})=>[accountId,source]),[[who.id,'ice-bat']]);
+  const chest=await store.settleIceDungeon('run-1',[who.id,outsider.id],at+1);
+  assert.equal(chest.length,1);
+  assert.equal(chest[0].event,'clear:run-1');
+  assert.ok(chest[0].gifts.some(({id})=>id==='bang-mach-tinh-hach'));
+});
+
+test('Bản Vẽ Băng Mạch cũ không học thêm được và Hộ Uyển đang mặc vẫn được giữ',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const owned='hoang-bang-mach-bracers';
+  const who=await playerAccount('bang_mach_cu',player=>{
+    player.equipment.inventory.push(owned);
+    player.equipment.equipped.bracers=owned;
+    player.equipment.enhancements[owned]=8;
+    player.equipment.materials['ban-ve-bang-mach']=1;
+  });
+  const result=await store.loot(who.hash,who.tab,{action:'study',id:'ban-ve-bang-mach',revision:1});
+  assert.equal(result.status,409);
+  const {equipment}=who.read().progress;
+  assert.equal(equipment.equipped.bracers,owned);
+  assert.equal(equipment.enhancements[owned],8);
+});
+
+test('Đổi Vây Lam Ngọc bằng ấn săn tại quầy, chỉ nhận một lần',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('vay_lam_ngoc',player=>{
+    Object.assign(player.equipment.materials,{'an-san-con':60,'vay-con-to':10});
+  });
+  const act=(revision,live)=>store.loot(who.hash,who.tab,{action:'exchange',id:'doi-vay-lam-ngoc',revision,live});
+  assert.equal((await act(1,{map:'bac-minh',x:0,y:0})).status,409);
+  assert.equal((await act(1,tideExchange)).status,200);
+  assert.equal((await act(2,tideExchange)).status,409);
+  const {materials}=who.read().progress.equipment;
+  assert.equal(materials['an-san-con'],30);
+  assert.equal(materials['vay-con-to'],10);
+  assert.equal(materials['vay-lam-ngoc'],1);
+});
+
+test('Côn Tổ ghi đóng góp, chỉ cấp Ấn Săn Côn theo lượt đủ điều kiện và không ghi trùng',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const a=await playerAccount('san_con_dat'),b=await playerAccount('san_con_thieu');
+  const state={lifeId:'con-1',hp:0},at=Date.now(),defeats=[{lifeId:state.lifeId,at}];
+  const batches=[{lifeId:state.lifeId,entries:[{accountId:a.id,damage:160},{accountId:b.id,damage:159}]}];
+  const {rewards:results,result}=await store.persistBossLoot('kun-ancestor',state,batches,defeats,at);
+  assert.deepEqual(result,{lifeId:state.lifeId,at,entries:[
+    {accountId:a.id,name:'Thanh Van',damage:160},
+    {accountId:b.id,name:'Thanh Van',damage:159}
+  ]});
+  const eligible=results.find(({accountId})=>accountId===a.id);
+  assert.equal(eligible.damage,160);
+  assert.ok(eligible.gifts.some(({id,count})=>id==='an-san-con'&&count===1));
+  const below=results.find(({accountId})=>accountId===b.id);
+  assert.deepEqual({ineligible:below.ineligible,damage:below.damage,gifts:below.gifts},{ineligible:true,damage:159,gifts:[]});
+  const {rewards:retry}=await store.persistBossLoot('kun-ancestor',state,[],defeats,at);
+  await store.persistBossLoot('kun-ancestor',{lifeId:'con-2',hp:32000},[],[],at+180000);
+  assert.deepEqual(await store.loadWorldBossResult('kun-ancestor'),result);
+  assert.ok(!retry.some(({accountId})=>accountId===a.id));
+});

@@ -29,8 +29,8 @@ test('Chi tiết nguyên liệu Đan Phòng đọc đúng kho luyện đan', () 
   assert.ok(info.uses.some(line=>line.startsWith('Luyện Trúc Cơ Đan')));
 });
 
-test('Bàn giao đúng mục đích của Bản Vẽ Băng Mạch và giới hạn theo lượt bí cảnh',()=>{
-  assert.ok(describeItem('ban-ve-bang-mach').uses.some(line=>line.includes('Thượng lên Cực phẩm')));
+test('Bản Vẽ Băng Mạch đã ngừng sử dụng và giới hạn nhận thưởng vẫn hiện đúng',()=>{
+  assert.ok(describeItem('ban-ve-bang-mach').uses.some(line=>line.includes('đã ngừng sử dụng')));
   assert.ok(describeItem('frost').sources.some(line=>line.startsWith('Hàn Dực') && line.includes('mỗi lượt bí cảnh')));
   assert.ok(describeItem('linh-thach').sources.some(line=>line.startsWith('Tuyết Lang') && line.includes('×12')));
   assert.ok(describeItem('vay-lam-ngoc').exchanges.some(line=>line.includes('30 Ấn Săn Côn')));

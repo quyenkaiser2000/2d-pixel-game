@@ -1,5 +1,9 @@
 # Theo dõi tiến độ hệ vật phẩm và đồ rơi
 
+**Quy tắc hiện tại.** Đổi thưởng chỉ có ngoại trang. Quái, thủ lĩnh và boss có thể rơi nguyên liệu, bản vẽ còn dùng được và ngoại trang. Đã gỡ trang bị chiến đấu khỏi quầy và bảng rơi. Hai bộ Băng Mạch và Bắc Minh đã ngừng phát, không có công thức chế tạo. Trang bị đã nhận vẫn dùng được. Rương cũ giữ phần nguyên liệu và ngoại trang khi nhận. Bản Vẽ Băng Mạch đã ngừng sử dụng.
+
+Các mốc và tỷ lệ dưới đây ghi lại phiên bản trước khi gỡ trang bị.
+
 **Phạm vi.** 150 mục từ Phàm Nhân tới Trúc Cơ tầng 1.
 
 **Nhánh triển khai.** `feat/vat-pham-va-do-roi`, trên nền `main` tại `c3e01cb`.

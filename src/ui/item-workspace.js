@@ -1,7 +1,7 @@
 import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
 import {learnedPlanKey, relicIds, studyPlans} from '../characters/collections.js';
-import {bagCapacity,canUseEquipment, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
+import {bagCapacity, equipmentMaterials, getEnhancedItemStats, getEquipmentItem, getEnhancementLevel} from '../characters/equipment.js';
 import {previewDecompose} from '../characters/equipment-crafting.js';
 import {fieldSupplies, fieldSupplyById} from '../characters/field-supplies.js';
 import {lootExchanges, lootSources} from '../characters/loot-catalog.js';
@@ -17,7 +17,7 @@ const tabs = {
   bag: [['all','Tất cả','▦'],['weapons','Vũ khí','⚔'],['armor','Pháp y','◈'],['accessories','Phụ kiện','◇'],
     ['materials','Nguyên liệu','✦'],['supplies','Tiêu hao','✚'],['plans','Bản vẽ','▤'],['relics','Di vật','✧']],
   rewards: [['all','Tất cả'],['hunt','Săn quái'],['ice','Bí cảnh'],['boss','Boss thế giới'],['pvp','Đấu kiếm']],
-  exchange: [['all','Tất cả'],['tide','Bắc Minh'],['ice','Băng Mạch'],['region','Quái vùng'],['other','Đổi khác']]
+  exchange: [['all','Tất cả'],['tide','Bắc Minh'],['ice','Băng Mạch'],['other','Đổi khác']]
 };
 const titles = {bag:'Túi đồ',rewards:'Thưởng chờ nhận',hunts:'Săn quái',exchange:'Đổi thưởng',relics:'Sưu tầm'};
 const groups = {'ice-bat':'ice','ice-boss':'ice','kun-boss':'boss','pvp-victory':'pvp'};
@@ -32,7 +32,7 @@ function node(tag, text, className) {
 }
 
 function art(id, override) {
-  const gear = getEquipmentItem(id.replace(/^gear:/,''));
+  const gear = getEquipmentItem(id);
   const pill = pillRecipes.find(recipe => recipe.id === id);
   const image = node('img');
   image.alt = '';
@@ -210,8 +210,7 @@ export function bindItemWorkspace(dialog, actions) {
         {camp,icon:lootSources[camp.id].guaranteed?.[0]?.id??lootSources[camp.id].separate?.[0]?.gift.id, sprite:camp.id==='tuyet-lang'?undefined:sprite});
     });
     return lootExchanges.filter(({cost,counter}) => {
-      const type = counter==='tide'?'tide':cost.id==='bang-mach-tinh-hach'?'ice':
-        ['lien-tam-chau','sa-giap-hach','dung-hoa-tam'].includes(cost.id)?'region':'other';
+      const type = counter==='tide'?'tide':cost.id==='bang-mach-tinh-hach'?'ice':'other';
       return tab==='all' || tab===type;
     }).map(exchange=>entry(exchange.id,exchange.gift.name,`${amount(exchange.cost.id)} / ${exchange.cost.count} ${exchange.cost.name}`,
       {exchange,icon:exchange.gift.id}));
@@ -299,7 +298,7 @@ export function bindItemWorkspace(dialog, actions) {
     for (const gift of receipt.gifts) {
       const row = node('li');
       row.append(art(gift.id),node('span',`${gift.name} ×${gift.count}`));
-      if (!gift.id.startsWith('gear:')) row.append(button('Chi tiết',()=>openItemDetail(gift.id,actions.player())));
+      row.append(button('Chi tiết',()=>openItemDetail(gift.id,actions.player())));
       gifts.append(row);
     }
     detail.append(gifts,button('Nhận thưởng',()=>submit({action:'claim',id:receipt.id},'Đã nhận thưởng.')));
@@ -324,56 +323,14 @@ export function bindItemWorkspace(dialog, actions) {
   }
 
   function showExchange({exchange}) {
-    const {id,cost,gift,extra,requires,unique,plan,fromGrade,keepEnhancement=.75} = exchange;
-    const costs=[cost,extra].filter(Boolean);
-    const player=actions.player();
-    detail.append(itemList('Vật phẩm cần',costs.map(({id,name,count})=>`${name} · ${amount(id)} / ${count}`)));
-    const atCounter=exchange.counter!=='tide' || actions.nearExchange();
+    const {id,cost,gift,counter}=exchange;
+    detail.append(itemList('Vật phẩm cần',[`${cost.name} · ${amount(cost.id)} / ${cost.count}`]));
+    const atCounter=counter!=='tide' || actions.nearExchange();
     if (!atCounter) detail.append(button('Chỉ đường đến quầy Bắc Minh',()=>actions.goToExchange()));
-    const learned=!plan || Boolean(amount(learnedPlanKey(plan)));
-    if (!learned) detail.append(node('p','Cần học Bản Vẽ Băng Mạch trước.'));
-    const target=requires && getEquipmentItem(gift.id.slice(5));
-    const ready=!target || canUseEquipment(player.tier,target);
-    if (!ready) detail.append(node('p','Chưa đạt cảnh giới để nâng món này.'));
-    let picker;
-    const unavailable=!actions.account() || !atCounter || !learned || !ready ||
-      costs.some(({id,count})=>amount(id)<count) || unique && amount(gift.id)>0;
-    const trade=button(requires?'Xác nhận nâng':'Đổi',
-      ()=>submit({action:'exchange',id,targetId:picker?.value},`Đã nhận ${gift.name}.`),unavailable||Boolean(requires));
-    if (requires) {
-      picker=node('select');
-      picker.setAttribute('aria-label','Chọn phôi trang bị để nâng');
-      picker.append(new Option('Chọn phôi trang bị',''));
-      const {equipment}=player;
-      for (const itemId of equipment.inventory) {
-        const item=getEquipmentItem(itemId);
-        if (item?.blueprintId===requires && (!fromGrade || item.gradeId===fromGrade)) {
-          picker.append(new Option(`${item.name} · ${item.qualityLabel} +${getEnhancementLevel(equipment,itemId)}`,itemId));
-        }
-      }
-      const preview=node('section');
-      preview.setAttribute('aria-live','polite');
-      picker.addEventListener('change',()=>{
-        trade.disabled=unavailable||!picker.value;
-        preview.replaceChildren();
-        if (!picker.value) return;
-        const source=getEquipmentItem(picker.value);
-        const current=getEnhancementLevel(equipment,picker.value);
-        const kept=Math.floor(current*keepEnhancement);
-        const fromStats=getEnhancedItemStats(equipment,source);
-        const toStats=getEnhancedItemStats(equipment,target,kept);
-        preview.append(itemList('Kết quả nâng',[
-          `Tiêu ${source.name} · ${source.qualityLabel} +${current}`,
-          `Nhận ${target.name} · ${target.qualityLabel} +${kept}`,
-          `Chỉ số phôi · ${formatEquipmentBonuses(fromStats)}`,
-          `Chỉ số sau nâng · ${formatEquipmentBonuses(toStats)}`
-        ]));
-      });
-      if (picker.options.length===1) preview.textContent='Chưa có phôi phù hợp trong túi.';
-      detail.append(picker,preview);
-    }
-    detail.append(trade);
-    if (unique && amount(gift.id)>0) detail.append(button('Mở trong Ngoại trang',()=>actions.openAppearance(gift.id)));
+    const owned=amount(gift.id)>0;
+    detail.append(button('Đổi',()=>submit({action:'exchange',id},`Đã nhận ${gift.name}.`),
+      !actions.account() || !atCounter || amount(cost.id)<cost.count || owned));
+    if (owned) detail.append(button('Mở trong Ngoại trang',()=>actions.openAppearance(gift.id)));
   }
 
   function render() {
@@ -467,7 +424,7 @@ export function bindItemWorkspace(dialog, actions) {
   return workspace;
 }
 
-export function bindStudyPlans(host, {submitLoot,online,openLootExchange}) {
+export function bindStudyPlans(host, {submitLoot,online}) {
   const list = node('div',null,'item-plan-list');
   const status = node('p');
   status.setAttribute('role','status');
@@ -477,7 +434,7 @@ export function bindStudyPlans(host, {submitLoot,online,openLootExchange}) {
   function render(current = player) {
     player = current;
     const stock = player.equipment.materials;
-    list.replaceChildren(...studyPlans.map(({id,name,exchange})=>{
+    list.replaceChildren(...studyPlans.filter(plan=>!plan.retired).map(({id,name})=>{
       const learned = Boolean(stock[learnedPlanKey(id)]);
       const row = node('section',null,'item-workspace-row');
       const copy = node('span');
@@ -502,12 +459,6 @@ export function bindStudyPlans(host, {submitLoot,online,openLootExchange}) {
       info.type = 'button';
       info.addEventListener('click',()=>openItemDetail(id,player));
       row.append(art(id),copy,info,control);
-      if (learned && exchange) {
-        const upgrade=node('button','Mở nâng cấp tại quầy');
-        upgrade.type='button';
-        upgrade.addEventListener('click',()=>openLootExchange(lootExchanges.find(option=>option.id===exchange)));
-        row.append(upgrade);
-      }
       return row;
     }));
   }

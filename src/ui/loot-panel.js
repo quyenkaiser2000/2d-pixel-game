@@ -19,7 +19,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     for (const {gift,odds} of drops) {
       const row = document.createElement('li');
       const label = `${gift.name} ×${gift.count}`;
-      row.append(gift.id.startsWith('gear:') ? label : itemDetailButton(gift.id,player,label));
+      row.append(itemDetailButton(gift.id,player,label));
       const chance = document.createElement('span');
       chance.textContent = odds===undefined?'Bảo đảm':odds.toLocaleString('vi-VN')+'%';
       row.append(chance);
@@ -47,7 +47,7 @@ export function bindLootPanel(container,{sources,filter,rewards,exchange,player,
     controls.append(button);
   };
   link('Thưởng chờ nhận',()=>rewards(filter));
-  if (filter==='ice') link('Đổi thưởng Băng Mạch',()=>exchange('ice'));
+  if (filter==='ice') link('Đổi ngoại trang Băng Mạch',()=>exchange('ice'));
   if (filter==='boss') {
     const source = lootSources['kun-boss'];
     const eligibility = document.createElement('p');

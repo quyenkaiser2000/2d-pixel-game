@@ -6,8 +6,9 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {openAccountStore} from '../scripts/account-store.mjs';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {bagCapacity,newItemInstanceId,getForgeRecipe} from '../src/characters/equipment.js';
-import {lootSources} from '../src/characters/loot-catalog.js';
+import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equipment.js';
+import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
+import {huntLookById} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
 
 async function fixture(t) {
@@ -32,28 +33,44 @@ async function fixture(t) {
   return {store,db,playerAccount};
 }
 
-test('Giữ rương khi túi đầy, chỉ một yêu cầu nhận thành công và dọn biên nhận cũ',async t=>{
+test('Rương cũ chỉ còn phần nguyên liệu, kể cả khi túi đầy và nhận đồng thời',async t=>{
   const {store,db,playerAccount}=await fixture(t);
   const who=await playerAccount('thuong_ro',player=>{
     const items=player.equipment.inventory;
     while (items.length<bagCapacity(player.equipment)) items.push(newItemInstanceId(items,'hoang-ha-boots'));
   });
   const now=Date.now();
-  const insert=db.prepare("insert into loot_receipts values (?,?,?, ?,?,?,?)");
-  const gift=JSON.stringify([{id:'gear:hoang-bang-mach-bracers',name:'Hộ Uyển Băng Mạch',count:1}]);
-  insert.run(who.id,'chest','ice-boss','run',now,null,gift);
-  insert.run(who.id,'old-claimed','ice-boss','old',now-31*86400000,now-31*86400000,gift);
-  insert.run(who.id,'old-waiting','ice-boss','old',now-31*86400000,null,gift);
+  const insert=db.prepare('insert into loot_receipts values (?,?,?,?,?,?,?)');
+  const armor={id:'gear:hoang-bang-mach-bracers',name:'Hộ Uyển Băng Mạch',count:1};
+  const plan={id:'ban-ve-bang-mach',name:'Bản Vẽ Băng Mạch',count:1};
+  const core={id:'bang-mach-tinh-hach',name:'Băng Mạch Tinh Hạch',count:1};
+  insert.run(who.id,'chest','ice-boss','run',now,null,JSON.stringify([armor,plan,core]));
+  insert.run(who.id,'gear-only','ice-boss','run',now,null,JSON.stringify([armor]));
+  insert.run(who.id,'old-claimed','ice-boss','old',now-31*86400000,now-31*86400000,JSON.stringify([armor]));
   store.purgeLoot(now);
-  const claim=revision=>store.loot(who.hash,who.tab,{action:'claim',id:'chest',revision});
-  assert.deepEqual(store.loot(who.hash,who.tab).receipts.map(r=>r.id),['old-waiting','chest']);
-  assert.equal((await claim(1)).status,409);
-  const {player}=restorePlayer(who.read().progress);
-  player.equipment.inventory.pop();
-  assert.equal((await who.save(1,player)).status,200);
-  const results=await Promise.all([claim(2),claim(2)]);
+  assert.ok(!db.prepare('select 1 from loot_receipts where event_id=?').get('old-claimed'));
+  const view=await store.loot(who.hash,who.tab);
+  assert.deepEqual(view.receipts.map(({id,gifts})=>({id,gifts})),[{id:'chest',gifts:[core]}]);
+  const claim=id=>store.loot(who.hash,who.tab,{action:'claim',id,revision:1});
+  const results=await Promise.all([claim('chest'),claim('chest')]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
-  assert.equal(who.read().progress.equipment.inventory.filter(id=>id==='hoang-bang-mach-bracers').length,1);
+  const legacy=await store.loot(who.hash,who.tab,{action:'claim',id:'gear-only',revision:2});
+  assert.deepEqual(legacy.result.items,[]);
+  assert.deepEqual(legacy.result.gifts,[]);
+  const {equipment}=who.read().progress;
+  assert.equal(equipment.materials[core.id],1);
+  assert.ok(!equipment.inventory.includes(armor.id.slice(5)));
+  assert.ok(!equipment.materials[plan.id]);
+});
+
+test('Quầy chỉ đổi ngoại trang, bảng rơi và công thức không cấp trang bị Băng Mạch hoặc Bắc Minh',()=>{
+  assert.equal(lootExchanges.length,13);
+  assert.ok(lootExchanges.every(({gift})=>huntLookById.has(gift.id)));
+  const rewardIds=Object.values(lootSources).flatMap(source=>[
+    ...source.guaranteed??[],...source.extraRewards??[],...[...source.separate??[],...source.bonus??[]].map(({gift})=>gift)
+  ].map(({id})=>id));
+  assert.ok(!rewardIds.some(id=>id.startsWith('gear:') || id==='ban-ve-bang-mach'));
+  assert.ok(!forgeRecipes.some(({setId})=>['bang-mach','bac-minh'].includes(setId)));
 });
 
 test('Giới hạn theo giờ, mỗi lần hạ chỉ ghi một biên nhận và cặp đấu chỉ nhận một lần mỗi ngày',async t=>{
@@ -75,30 +92,29 @@ test('Giới hạn theo giờ, mỗi lần hạ chỉ ghi một biên nhận và
   assert.equal(count.get(b.id,'pvp-victory').total,0);
 });
 
-test('Nâng đúng món Vọng Triều đã chọn, phân rã hoàn kim loại và chuyển rèn đúng ô',async t=>{
+test('Chặn đổi trang bị qua ID cũ, trang bị đã sở hữu vẫn phân rã và chuyển rèn được',async t=>{
   const {store,playerAccount}=await fixture(t);
-  const recipe=getForgeRecipe('hoang-vong-trieu-pendant');
-  const good=recipe.refinedItem.id, selected=recipe.outcomes[0].id, boots='hoang-trung-boots', oldBoots='hoang-ha-boots';
+  const owned='hoang-bac-minh-pendant', phoi='hoang-vong-trieu-pendant';
+  const boots='hoang-trung-boots', oldBoots='hoang-ha-boots';
   const who=await playerAccount('doi_do',player=>{
     const {equipment}=player;
-    equipment.inventory.push(good,selected,boots,oldBoots);
-    equipment.enhancements[selected]=8;
+    equipment.inventory.push(owned,phoi,boots,oldBoots);
+    equipment.enhancements[owned]=6;
     equipment.enhancements[oldBoots]=4;
     Object.assign(equipment.materials,{'vay-con-to':5,'hai-linh-chau':1,'an-chuyen-ren':1});
   });
   const act=(action,id,revision,targetId,live)=>store.loot(who.hash,who.tab,{action,id,revision,targetId,live});
-  assert.equal((await act('exchange','bac-minh-pendant',1,selected,{map:'tong-mon',x:0,y:0})).status,409);
-  assert.equal((await act('exchange','bac-minh-pendant',1,undefined,tideExchange)).status,409);
-  assert.equal((await act('exchange','bac-minh-pendant',1,selected,tideExchange)).status,200);
+  for (const id of ['bac-minh-pendant','lien-vu-ngoc-boi','bang-mach-bracers-upgrade']) {
+    assert.equal((await act('exchange',id,1,phoi,tideExchange)).status,400);
+  }
   let equipment=who.read().progress.equipment;
-  assert.ok(equipment.inventory.includes(good));
-  assert.ok(!equipment.inventory.includes(selected));
-  assert.equal(equipment.enhancements['hoang-bac-minh-pendant'],6);
-  const result=await act('salvage','hoang-bac-minh-pendant',2);
+  assert.ok(equipment.inventory.includes(phoi));
+  assert.equal(equipment.materials['vay-con-to'],5);
+  const result=await act('salvage',owned,1);
   assert.equal(result.status,200);
   assert.equal(result.result.gifts.find(gift=>gift.id==='linh-thiet').count,10);
-  assert.equal((await act('transfer',oldBoots,3,good)).status,409);
-  assert.equal((await act('transfer',oldBoots,3,boots)).status,200);
+  assert.equal((await act('transfer',oldBoots,2,phoi)).status,409);
+  assert.equal((await act('transfer',oldBoots,2,boots)).status,200);
   equipment=who.read().progress.equipment;
   assert.equal(equipment.enhancements[boots],3);
   assert.equal(equipment.enhancements[oldBoots],undefined);
@@ -149,23 +165,20 @@ test('Rương Hàn Băng Huyền Thú và dơi trả về đồ của từng ng�
   assert.ok(chest[0].gifts.some(({id})=>id==='bang-mach-tinh-hach'));
 });
 
-test('Bản vẽ đã học mở nâng Hộ Uyển Băng Mạch và giữ rèn cùng ô đang mặc', async t=>{
+test('Bản Vẽ Băng Mạch cũ không học thêm được và Hộ Uyển đang mặc vẫn được giữ',async t=>{
   const {store,playerAccount}=await fixture(t);
-  const phoi='hoang-bang-mach-bracers', refined='hoang-bang-mach-cuc-bracers';
-  const who=await playerAccount('nang_bang_mach',player=>{
-    player.equipment.inventory.push(phoi);
-    player.equipment.equipped.bracers=phoi;
-    player.equipment.enhancements[phoi]=8;
-    Object.assign(player.equipment.materials,{'ban-ve-bang-mach':1,'bang-mach-tinh-hach':3,'bang-toi-thach':1});
+  const owned='hoang-bang-mach-bracers';
+  const who=await playerAccount('bang_mach_cu',player=>{
+    player.equipment.inventory.push(owned);
+    player.equipment.equipped.bracers=owned;
+    player.equipment.enhancements[owned]=8;
+    player.equipment.materials['ban-ve-bang-mach']=1;
   });
-  const act=(revision)=>store.loot(who.hash,who.tab,{action:'exchange',id:'bang-mach-bracers-upgrade',targetId:phoi,revision});
-  assert.equal((await act(1)).status,409);
-  assert.equal((await store.loot(who.hash,who.tab,{action:'study',id:'ban-ve-bang-mach',revision:1})).status,200);
-  assert.equal((await act(2)).status,200);
+  const result=await store.loot(who.hash,who.tab,{action:'study',id:'ban-ve-bang-mach',revision:1});
+  assert.equal(result.status,409);
   const {equipment}=who.read().progress;
-  assert.equal(equipment.equipped.bracers,refined);
-  assert.equal(equipment.enhancements[refined],8);
-  assert.ok(!equipment.inventory.includes(phoi));
+  assert.equal(equipment.equipped.bracers,owned);
+  assert.equal(equipment.enhancements[owned],8);
 });
 
 test('Đổi Vây Lam Ngọc bằng ấn săn tại quầy, chỉ nhận một lần',async t=>{

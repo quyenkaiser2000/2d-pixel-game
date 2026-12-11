@@ -7,7 +7,7 @@ import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterR
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
-import {bagFreeSlots, canUseEquipment, getEnhancementLevel, equipmentMaterials, getEquipmentItem, newItemInstanceId} from '../src/characters/equipment.js';
+import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
@@ -43,12 +43,15 @@ export const sqliteLootSchema=`
 
 const query=(sql,...params)=>({sql,params});
 const materialIds=new Set([...equipmentMaterials,...forgeBoosters].map(({id})=>id));
+const retiredPlans=new Set(studyPlans.filter(plan=>plan.retired).map(plan=>plan.id));
+const availableGifts=row=>JSON.parse(row.gifts).filter(({id})=>!id.startsWith('gear:') && !retiredPlans.has(id));
+
 export const dayAt=now=>new Date(now+7*60*60*1000).toISOString().slice(0,10);
 function mergeGifts(rows) {
   const result=new Map();
-  for (const row of rows) for (const gift of JSON.parse(row.gifts)) {
+  for (const row of rows) for (const gift of availableGifts(row)) {
     const existing=result.get(gift.id);
-    if (existing && !gift.id.startsWith('gear:')) existing.count+=gift.count;
+    if (existing) existing.count+=gift.count;
     else result.set(gift.id,{...gift});
   }
   return [...result.values()];
@@ -57,8 +60,9 @@ function mergeGifts(rows) {
 function displayReceipts(rows) {
   const grouped=new Map(), separate=[];
   for (const row of rows) {
-    const gifts=JSON.parse(row.gifts);
-    if (!lootSources[row.source]?.separate || gifts.some(({id})=>id.startsWith('gear:'))) {
+    const gifts=availableGifts(row);
+    if (!gifts.length) continue;
+    if (!lootSources[row.source]?.separate) {
       separate.push({id:row.event_id,source:row.source,gifts,at:Number(row.rolled_at)});
       continue;
     }
@@ -183,24 +187,14 @@ export function lootTransactionError(error) {
 }
 
 function addGifts(player,gifts) {
-  const gear=gifts.filter(({id})=>id.startsWith('gear:'));
-  if (bagFreeSlots(player.equipment)<gear.length) return failure('Túi đồ đã đầy. Hãy dọn túi để nhận trang bị.');
-  const items=[];
   for (const {id,count} of gifts) {
     if (id==='linh-thach') player.currency.linhThach+=count;
     else if (id==='alchemy:frost') player.cultivation.initiation.alchemy.materials.frost+=count;
-    else if (id.startsWith('gear:')) {
-      const item=getEquipmentItem(id.slice(5));
-      if (!item || count!==1) throw new Error('Trang bị thưởng không tồn tại: '+id);
-      const instance=newItemInstanceId(player.equipment.inventory,item.id);
-      player.equipment.inventory.push(instance);
-      items.push(getEquipmentItem(instance));
-    } else {
+    else {
       if (!materialIds.has(id)) throw new Error('Vật phẩm thưởng không tồn tại: '+id);
       player.equipment.materials[id]=(player.equipment.materials[id]??0)+count;
     }
   }
-  return {status:200,items};
 }
 
 // The account store owns the transaction and the account write lock.
@@ -210,7 +204,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
-  let gifts,exchange,claimedIds,marker,supply,exchangeSource;
+  let gifts,claimedIds,marker,supply;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
@@ -274,6 +268,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     }
   } else if (action==='study') {
     const plan=studyPlans.find(plan=>plan.id===id);
+    if (plan?.retired) return failure('Bản vẽ này đã ngừng sử dụng.');
     if (!plan || !player.equipment.materials[id]) return failure('Bạn chưa có bản vẽ này.');
     const key=learnedPlanKey(id);
     if (player.equipment.materials[key]) return failure('Bạn đã học bản vẽ này.');
@@ -323,44 +318,19 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     gifts=mergeGifts(rows);
     claimedIds=rows.map(({event_id})=>event_id);
   } else {
-    exchange=lootExchanges.find(option=>option.id===id);
+    const exchange=lootExchanges.find(option=>option.id===id);
     if (!exchange) return failure('Món đổi không hợp lệ.',400);
     if (exchange.counter==='tide' && !nearTideExchange(live?.map,live)) {
       return failure('Hãy đến quầy đổi Bắc Minh tại Trấn Vọng Triều.');
     }
-    if (exchange.unique && player.equipment.materials[exchange.gift.id]) return failure('Bạn đã có phần thưởng này.');
-    if ([exchange.cost,exchange.extra].filter(Boolean).some(({id,count})=>(player.equipment.materials[id]??0)<count)) {
+    if (player.equipment.materials[exchange.gift.id]) return failure('Bạn đã có phần thưởng này.');
+    if ((player.equipment.materials[exchange.cost.id]??0)<exchange.cost.count) {
       return failure('Bạn chưa đủ nguyên liệu để đổi.');
     }
-    if (exchange.plan && !player.equipment.materials[learnedPlanKey(exchange.plan)]) return failure('Hãy học Bản Vẽ Băng Mạch trước.');
-    if (exchange.requires) {
-      const target=getEquipmentItem(exchange.gift.id.slice(5));
-      if (!canUseEquipment(player.tier,target)) return failure('Chưa đạt cảnh giới cần để nâng trang bị này.');
-      const source=getEquipmentItem(targetId);
-      if (player.equipment.inventory.includes(targetId) && source?.blueprintId===exchange.requires &&
-          (!exchange.fromGrade || source.gradeId===exchange.fromGrade)) {
-        exchangeSource=targetId;
-      }
-      if (!exchangeSource) return failure('Hãy chọn đúng phôi trang bị để nâng.');
-    }
     gifts=[exchange.gift];
-  }
-  const sourceIndex=exchangeSource ? player.equipment.inventory.indexOf(exchangeSource) : -1;
-  if (sourceIndex>=0) player.equipment.inventory.splice(sourceIndex,1);
-  const added=addGifts(player,gifts);
-  if (added.status!==200) return added;
-  if (exchangeSource) {
-    const upgraded=added.items[0];
-    const level=player.equipment.enhancements[exchangeSource]??0;
-    delete player.equipment.enhancements[exchangeSource];
-    const keptLevel=Math.floor(level*(exchange.keepEnhancement??.75));
-    if (keptLevel) player.equipment.enhancements[upgraded.id]=keptLevel;
-    if (player.equipment.equipped[upgraded.slot]===exchangeSource) player.equipment.equipped[upgraded.slot]=upgraded.id;
-  }
-  if (exchange) {
     spend(exchange.cost.id,exchange.cost.count);
-    if (exchange.extra) spend(exchange.extra.id,exchange.extra.count);
   }
+  addGifts(player,gifts);
   if (getLive && ['harvest','collection','exchange'].includes(action)) {
     const latest=getLive();
     if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
@@ -370,6 +340,6 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
-  return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:added.items,action,id,
+  return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

@@ -71,7 +71,7 @@ export function describeItem(id,player) {
   const smithed=smithSupplies.find(item=>item.id===id);
   if (smithed) sources.push(smithed.costs ? `Chế ở mục Vật tư rèn · ${costText(smithed.costs)}` : smithed.source);
   for (const exchange of lootExchanges) if (exchange.gift.id===id) {
-    exchanges.push(`${costText({[exchange.cost.id]:exchange.cost.count,...exchange.extra && {[exchange.extra.id]:exchange.extra.count}})}`+
+    exchanges.push(`${costText({[exchange.cost.id]:exchange.cost.count})}`+
       ` · ${exchange.counter==='tide' ? `${tideExchange.name}, ${mapName(tideExchange.map)}` : 'Bảng thưởng săn quái'}`);
   }
   if (!sources.length && !exchanges.length) {
@@ -83,8 +83,7 @@ export function describeItem(id,player) {
   const look=huntLookById.get(id);
   if (look) uses.push(`Trang bị trong Nhân vật → Ngoại trang để hiện ${slotLabels[look.slot]?.toLowerCase()??'ngoại hình'} trong game.`);
   const plan=studyPlans.find(item=>item.id===id);
-  if (plan) uses.push(plan.exchange ?
-    'Mở nâng Hộ Uyển Băng Mạch từ Thượng lên Cực phẩm, giữ toàn bộ cấp rèn. Xem tại Đổi thưởng → Băng Mạch.' :
+  if (plan) uses.push(plan.retired ? 'Bản vẽ này đã ngừng sử dụng.' :
     `Học một lần: tăng 5% tỷ lệ rèn ${getForgeRecipe(plan.recipe)?.name??plan.recipe}.`);
   if (relicIds.includes(id)) uses.push('Mang đủ bốn di vật tới Thủ các ở Tàng Vân Các để nhận 75 Linh Thạch.');
   if (id===enhancementMetalId) uses.push('Cường hóa trang bị. Mỗi cấp cần thêm Linh Thiết.');
@@ -104,7 +103,6 @@ export function describeItem(id,player) {
   }
   for (const exchange of lootExchanges) {
     if (exchange.cost.id===id) uses.push(`Đổi ${exchange.gift.name} · cần ${exchange.cost.count}`);
-    else if (exchange.extra?.id===id) uses.push(`Đổi ${exchange.gift.name} · kèm ${exchange.extra.count}`);
   }
 
   const stock=!player ? undefined : alchemyKey

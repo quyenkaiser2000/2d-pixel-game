@@ -12,6 +12,7 @@ import {formatEquipmentBonuses, showItemImage} from './equipment-panel.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
 import {materialIconUrl} from './loot-icons.js';
 import {createItemButton} from './enhancement-panel.js';
+import {appendHuntAppearancePreview,huntLookNotes} from './hunt-appearance-preview.js';
 
 const tabs = {
   bag: [['all','Tất cả','▦'],['weapons','Vũ khí','⚔'],['armor','Pháp y','◈'],['accessories','Phụ kiện','◇'],
@@ -60,11 +61,19 @@ export function bindItemWorkspace(dialog, actions) {
   const badge = document.querySelector('[data-item-reward-count]');
   const rewardButton = badge.closest('button');
   let page, tab, selected, pending = false, receipts, loading;
-  let activeAccount;
+  let activeAccount, stopExchangePreview;
   const amount = id => actions.player()?.equipment.materials[id] ?? 0;
   const huntTabs = [...camps.keys()].map(id => [id,maps.get(id).name]);
 
   dialog.querySelector('.hud-dialog-close').addEventListener('click',() => dialog.close());
+  dialog.addEventListener('close',()=>{
+    if (!dialog.open) clearExchangePreview();
+  });
+
+  function clearExchangePreview() {
+    stopExchangePreview?.();
+    stopExchangePreview=undefined;
+  }
 
   function button(label, onClick, disabled = false) {
     const control = node('button',label);
@@ -324,6 +333,11 @@ export function bindItemWorkspace(dialog, actions) {
 
   function showExchange({exchange}) {
     const {id,cost,gift,counter}=exchange;
+    const look=huntLookById.get(gift.id);
+    if (look) {
+      stopExchangePreview=appendHuntAppearancePreview(detail,look,actions.player());
+      detail.append(node('p',huntLookNotes[look.slot]));
+    }
     detail.append(itemList('Vật phẩm cần',[`${cost.name} · ${amount(cost.id)} / ${cost.count}`]));
     const atCounter=counter!=='tide' || actions.nearExchange();
     if (!atCounter) detail.append(button('Chỉ đường đến quầy Bắc Minh',()=>actions.goToExchange()));
@@ -334,6 +348,7 @@ export function bindItemWorkspace(dialog, actions) {
   }
 
   function render() {
+    clearExchangePreview();
     if (!page || !actions.player()) return;
     if (page==='interaction') return;
     const isBag = page==='bag';

@@ -1,9 +1,10 @@
 import { characterSkins, wardrobePreview } from '../characters/heroine-previews.js';
 
-import {huntCosmetics,huntLookKey,drawHuntSword} from '../characters/hunt-cosmetics.js';
+import {huntCosmetics,huntLookKey} from '../characters/hunt-cosmetics.js';
 import {lootExchanges} from '../characters/loot-catalog.js';
 import {describeItem} from './item-detail.js';
 import {materialIcon} from './loot-icons.js';
+import {appendHuntAppearancePreview,huntLookNotes} from './hunt-appearance-preview.js';
 
 export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, submitLoot, online, openLootExchange}) {
   const list = panel.querySelector('[data-appearance-options]');
@@ -17,7 +18,7 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, sub
   trophies.className = 'hunt-appearances';
   panel.append(trophies);
   let choices = [];
-  let player, selected, chosenLook;
+  let player, selected, chosenLook, stopHuntPreview;
 
   function buildChoices(appearance) {
     list.replaceChildren();
@@ -75,6 +76,7 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, sub
   });
 
   function renderHuntLooks() {
+    stopHuntPreview?.();
     const stock=player.equipment.materials;
     const heading=document.createElement('h3');
     heading.textContent='Ngoại trang sưu tầm';
@@ -103,38 +105,16 @@ export function bindAppearancePanel(panel, {setAppearance, onTrainingAction, sub
     const detail=document.createElement('section');
     detail.className='hunt-look-detail';
     if (look) {
-      const {id,name,slot,color}=look;
+      const {id,name,slot}=look;
       const info=describeItem(id,player);
-      const preview=document.createElement('div');
-      preview.className='hunt-look-preview';
-      preview.dataset.slot=slot;
-      preview.style.setProperty('--look-color',color);
-      const figure=document.createElement('img');
-      figure.src=wardrobePreview(player).figure;
-      figure.alt='';
-      preview.append(figure);
-      const sample=document.createElement('span');
-      if (slot==='title') sample.textContent=name;
-      else if (slot==='sword') {
-        const blade=document.createElement('canvas');
-        blade.width=112;
-        blade.height=50;
-        const ctx=blade.getContext('2d');
-        ctx.translate(18,34);
-        ctx.scale(2.25,2.25);
-        ctx.rotate(-.45);
-        drawHuntSword(ctx,look);
-        sample.append(blade);
-      } else sample.append(materialIcon(id));
-      preview.append(sample);
+      stopHuntPreview=appendHuntAppearancePreview(detail,look,player);
       const title=document.createElement('h4');
       title.textContent=name;
       const source=document.createElement('p');
       source.textContent=[...info.sources,...info.exchanges].join(' · ');
       const note=document.createElement('p');
-      note.textContent=slot==='mountWake'||slot==='mountFin'?'Hiện khi cưỡi Côn.':
-        slot==='forge'?'Hiện tại lò rèn.':info.kind;
-      detail.append(preview,title,note,source);
+      note.textContent=huntLookNotes[slot]??info.kind;
+      detail.append(title,note,source);
       const exchange=lootExchanges.find(option=>option.gift.id===id);
       if (exchange && !stock[id]) {
         const progress=document.createElement('p');

@@ -1,0 +1,132 @@
+import {drawHuntSword} from '../characters/hunt-cosmetics.js';
+import {wardrobePreview} from '../characters/heroine-previews.js';
+import {createConRenderer} from '../characters/con-swim.js';
+import {preloadConPair} from '../characters/con-pair-art.js';
+import {mountFiles} from '../characters/mounts.js';
+import {drawNameplate} from '../characters/nameplate.js';
+import {loadAtlases} from '../engine/assets.js';
+import {drawFrostPrint,drawWolfCloak,preloadHuntIllustration} from '../effects/hunt-appearance.js';
+import {drawForgeStrike} from './forge-striking.js';
+
+const width=480, height=222;
+let mountAtlases;
+export const huntLookNotes={
+  title:'Danh hiệu hiện phía trên tên nhân vật.',
+  frame:'Khung bao quanh bảng tên nhân vật.',
+  cloak:'Áo choàng đổi hướng theo nhân vật và đung đưa khi di chuyển.',
+  sword:'Hiệu ứng kiếm xuất hiện khi chém thường.',
+  trail:'Dấu chân băng để lại trên đường đi. Ẩn khi bật giảm chuyển động.',
+  mountWake:'Vệt sóng mở rộng phía sau khi cưỡi Côn di chuyển.',
+  mountFin:'Vây ngọc chuyển động theo nhịp bơi khi cưỡi Côn.',
+  forge:'Mẫu búa và tia lửa hiện trong hoạt ảnh đập rèn.'
+};
+
+export function appendHuntAppearancePreview(parent,look,player) {
+  const preview=document.createElement('div');
+  preview.className='hunt-look-preview';
+  const canvas=document.createElement('canvas');
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',`Xem thử ${look.name}`);
+  preview.append(canvas);
+  parent.append(preview);
+  return bindHuntAppearancePreview(canvas,look,player);
+}
+
+function bindHuntAppearancePreview(canvas,look,player) {
+  canvas.width=width;
+  canvas.height=height;
+  const ctx=canvas.getContext('2d');
+  if (!ctx) return ()=>{};
+
+  const {slot}=look;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const portrait=new Image();
+  const onMount=slot==='mountWake' || slot==='mountFin';
+  let mount, animation, stopped=false, visible=false;
+  const start=performance.now();
+  function draw(now) {
+    const time=(now-start)/1000, still=reduced.matches;
+    ctx.clearRect(0,0,width,height);
+    if (slot==='forge') {
+      ctx.save();
+      ctx.translate(91,0);
+      ctx.scale(.62,.62);
+      drawForgeStrike(ctx,still?520:((now-start)%2700),900,true,still);
+      ctx.restore();
+      return;
+    }
+    if (onMount) {
+      if (!mount) return;
+      ctx.save();
+      ctx.translate(265,147);
+      mount({direction:1,stride:1,player:{...player,huntLooks:[look.id]}},time,still);
+      ctx.restore();
+      return;
+    }
+
+    const walking=slot==='trail' && !still;
+    ctx.save();
+    ctx.translate(240,190);
+    ctx.scale(2,2);
+    if (walking) for (let step=0;step<8;step++) {
+      const age=(time*.92+step*.125)%1;
+      drawFrostPrint(ctx,-age*61,0,1,step%2?1:-1,age);
+    }
+    const lift=walking?Math.sin(time*13)**2*1.4:0;
+    ctx.translate(0,-lift);
+    if (slot==='cloak') drawWolfCloak(ctx,2,time,1,still);
+    if (portrait.naturalWidth) {
+      const h=61,w=portrait.naturalWidth*h/portrait.naturalHeight;
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(portrait,-w/2,-h,w,h);
+    }
+    if (slot==='cloak') drawWolfCloak(ctx,2,time,1,still,{front:true});
+    if (slot==='title' || slot==='frame') drawNameplate(ctx,{
+      name:player.name||'Kiếm tu',
+      achievement:slot==='title'?look:undefined,
+      frame:slot==='frame'?look:undefined
+    },0,-4,{now:time,reducedEffects:still});
+    if (slot==='sword') {
+      ctx.translate(4,-25);
+      ctx.rotate(still?-.2:Math.sin(time*4)*.65-.2);
+      drawHuntSword(ctx,look);
+    }
+    ctx.restore();
+  }
+
+  function update(now) {
+    draw(now);
+    animation=undefined;
+    if (!stopped && visible && !reduced.matches) animation=requestAnimationFrame(update);
+  }
+  function schedule() {
+    if (!stopped && canvas.isConnected && animation===undefined) animation=requestAnimationFrame(update);
+  }
+  const observer=new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    if (visible) schedule();
+  });
+  observer.observe(canvas);
+  reduced.addEventListener('change',schedule);
+  if (slot==='cloak' || slot==='title' || slot==='frame' || slot==='mountFin' || slot==='forge') {
+    void preloadHuntIllustration(look.id).then(schedule,()=>{});
+  }
+  if (onMount) {
+    mountAtlases??=loadAtlases(mountFiles).catch(()=>{ mountAtlases=undefined; });
+    void Promise.all([mountAtlases,preloadConPair(player)]).then(([atlases])=>{
+      if (!stopped && atlases) {
+        mount=createConRenderer(ctx,atlases);
+        schedule();
+      }
+    });
+  } else if (slot!=='forge') {
+    portrait.addEventListener('load',schedule,{once:true});
+    portrait.src=wardrobePreview(player).figure;
+  }
+  return ()=>{
+    stopped=true;
+    observer.disconnect();
+    reduced.removeEventListener('change',schedule);
+    if (animation!==undefined) cancelAnimationFrame(animation);
+  };
+}

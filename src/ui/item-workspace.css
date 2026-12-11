@@ -367,13 +367,16 @@ button.item-workspace-row {
 .hunt-look-detail h4,
 .hunt-look-detail p { margin: 6px 0; }
 .hunt-look-preview {
-  position: relative;
   display: grid;
   place-items: center;
-  min-height: 108px;
-  background: radial-gradient(ellipse at bottom, #214659, #101c29 76%);
+  overflow: hidden;
+  border: 1px solid #395763;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 82%, #29495b, #142837 47%, #101c29 76%);
 }
-.hunt-look-preview > img { width: 85px; height: 104px; object-fit: contain; }
-.hunt-look-preview > span { position: absolute; bottom: 9px; left: calc(50% + 14px); color: var(--look-color); }
-.hunt-look-preview[data-slot="title"] > span { inset: 5px 0 auto; text-align: center; font-weight: 700; }
-.hunt-look-preview[data-slot="frame"] { outline: 2px solid var(--look-color); outline-offset: -4px; }
+.hunt-look-preview canvas {
+  display: block;
+  width: min(100%, 480px);
+  height: auto;
+  aspect-ratio: 480 / 222;
+}

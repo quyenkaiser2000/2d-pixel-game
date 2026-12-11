@@ -1,4 +1,5 @@
 import {drawHuntSword,equippedHuntLook} from './hunt-cosmetics.js';
+import {drawFrostPrint,drawWolfCloak} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {isMounted} from './mounts.js';
@@ -221,29 +222,48 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
 
+  const frostPrints=[];
+  let frostStep, frostFoot=1;
+  function drawFootprints(now) {
+    if (!equippedHuntLook(hero.player,'trail') || reducedEffects.matches) {
+      frostPrints.length=0;
+      frostStep=undefined;
+      return;
+    }
+    const walking=hero.stride>0 && !hero.ko && !hero.meditating && !dash.active &&
+      !isMounted(hero.mounted) && !(hero.jumpHeight>0);
+    if (walking) {
+      const x=hero.x, y=hero.y;
+      if (!frostStep) frostStep={x,y};
+      const distance=Math.hypot(x-frostStep.x,y-frostStep.y);
+      if (distance>65) {
+        frostPrints.length=0;
+        frostStep={x,y};
+      } else if (distance>=8) {
+        frostPrints.push({...frostStep,at:now,foot:frostFoot,direction:hero.direction});
+        frostFoot=-frostFoot;
+        frostStep={x,y};
+      }
+    } else frostStep=undefined;
+    while (frostPrints.length && (now-frostPrints[0].at>1.05 || frostPrints.length>8)) frostPrints.shift();
+    for (const {x,y,direction,foot,at} of frostPrints) {
+      const [px,py]=project(x,y);
+      drawFrostPrint(ctx,px,py,direction,foot,(now-at)/1.05);
+    }
+  }
+
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
     const reaction = hero.pvpReaction;
     const remaining = (reaction?.until ?? 0) - now * 1000;
     const hit = remaining > 0 && reaction.type === 'hit' ? reaction : undefined;
     if (!hero.meditating) meditation.reset();
+    drawFootprints(now);
     drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
-    const trail=equippedHuntLook(hero.player,'trail');
-    if (trail && hero.stride && !reducedEffects.matches && !hero.ko) {
-      const axis=directions[hero.direction]??directions[2];
-      ctx.save();
-      for (let i=0;i<4;i++) {
-        const delay=(now*4+i*.23)%1;
-        ctx.globalAlpha=(1-delay)*.68;
-        ctx.fillStyle=trail.color;
-        ctx.fillRect(Math.round(-axis.x*delay*29+(i%2?3:-3)),Math.round(-axis.y*delay*22+2),2,1);
-      }
-      ctx.restore();
-    }
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
       ctx.globalAlpha *= opacity();
       drawMount(hero, now, reducedEffects.matches);
@@ -265,12 +285,13 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
     const showHitPose = hit && (hit.down ? age < hit.down || !activeMove : age < 105 || !activeMove);
-    const cloak=equippedHuntLook(hero.player,'cloak');
-    if (cloak && !hero.ko && !hero.meditating) {
-      const axis=directions[hero.direction]??directions[2];
-      const swing=hero.stride && !reducedEffects.matches ? Math.sin(now*10)*2 : 0;
-      polygon(ctx,'#424a60',[[-5,-24],[4,-25],[8-axis.x*5+swing,-8],[-6-axis.x*5+swing,-5],[-9,-14]]);
-      polygon(ctx,cloak.color,[[-5,-24],[3,-24],[6-axis.x*5+swing,-9],[-6-axis.x*5+swing,-7],[-7,-14]]);
+    const cloak=equippedHuntLook(hero.player,'cloak') && !hero.ko && !hero.meditating;
+    const cloakDirection=fight.index>=0 ? fight.direction : dash.active ? dash.direction : hero.direction;
+    if (cloak) {
+      ctx.save();
+      ctx.translate(0,-walkLift);
+      drawWolfCloak(ctx,cloakDirection,now,hero.stride,reducedEffects.matches,{fall:dash.active?-5:0});
+      ctx.restore();
     }
     const bladeLook=equippedHuntLook(hero.player,'sword');
     if (bladeLook && !hero.ko && fight.index>=0 && !hero.bodyStance && !hero.talismanStance) {
@@ -301,6 +322,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
     else drawSwordsman(now,walkLift);
     ctx.restore();
+    if (cloak && !showHitPose) {
+      ctx.save();
+      ctx.translate(0,-walkLift);
+      drawWolfCloak(ctx,cloakDirection,now,hero.stride,reducedEffects.matches,{front:true});
+      ctx.restore();
+    }
     if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
     drawCultivationRite(now, true);
     ctx.restore();

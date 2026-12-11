@@ -25,7 +25,7 @@ export const itemName=id=>id==='alchemy:frost'?alchemyMaterials.frost:labels.get
 const alchemyStockKey=id=>id.startsWith('alchemy:') ? id.slice(8) : id!=='frost' && id in alchemyMaterials ? id : undefined;
 const mapName=id=>maps.get(id)?.name??id;
 const costText=costs=>Object.entries(costs).map(([id,count])=>`${count} ${itemName(id)}`).join(' + ');
-const slotLabels={title:'Danh hiệu',frame:'Khung chân dung',cloak:'Áo choàng',sword:'Ngoại hình kiếm',trail:'Vệt bước chân',
+const slotLabels={title:'Danh hiệu',frame:'Khung bảng tên',cloak:'Áo choàng',sword:'Ngoại hình kiếm',trail:'Vệt bước chân',
   mountWake:'Vệt sóng thú cưỡi',mountFin:'Vây thú cưỡi',forge:'Hiệu ứng rèn'};
 
 function kindOf(id) {

@@ -1,3 +1,4 @@
+import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {directions} from './directions.js';
 import {isMounted} from './mounts.js';
@@ -53,33 +54,8 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, Math.PI*2);
     ctx.fill();
     const wake=equippedHuntLook(player,'mountWake');
-    if (wake && stride>0 && !reduced) {
-      ctx.save();
-      ctx.transform(axis.x,axis.y,axis.lx,axis.ly,-12,3);
-      ctx.strokeStyle=wake.color;
-      for (let i=0;i<3;i++) {
-        const drift=(now*1.8+i*.33)%1;
-        ctx.globalAlpha=(1-drift)*.68;
-        ctx.beginPath();
-        ctx.ellipse(-12-drift*60,0,8+drift*11,3+drift*5,0,0,Math.PI*2);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+    if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
     const fin=equippedHuntLook(player,'mountFin');
-    if (fin) {
-      ctx.save();
-      ctx.transform(axis.x,axis.y,axis.lx,axis.ly,-13,-conSeatHeight+8);
-      ctx.strokeStyle=fin.color;
-      ctx.globalAlpha=.8;
-      for (const side of [-1,1]) {
-        const wave=reduced?0:Math.sin(now*5)*4;
-        ctx.beginPath();
-        ctx.moveTo(-13,side*9); ctx.quadraticCurveTo(-36,side*(32+wave),-68,side*17);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
     ctx.translate(0,-conSeatHeight);
     ctx.scale(flip ? -artScale : artScale, artScale);
     const {a,b} = ctx.getTransform();
@@ -93,6 +69,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
       ctx.imageSmoothingEnabled = screenScale < conPairDensity;
       ctx.drawImage(paired,sourceX,sourceY,width*conPairDensity,height*conPairDensity,
         left,top,width,height);
+      if (fin) drawJadeFins(ctx,row,now,reduced);
       ctx.restore();
       return;
     }
@@ -106,6 +83,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
       left-seatX,top-seatY,width,height);
 
     ctx.save();
+    if (fin) drawJadeFins(ctx,row,now,reduced);
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row);

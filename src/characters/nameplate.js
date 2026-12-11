@@ -1,3 +1,5 @@
+import {drawHuntFrame,drawHuntTitle,hasHuntNameplate} from '../effects/hunt-appearance.js';
+
 const colors = {
   common:'#91ffc0', rare:'#9ff8ff', epic:'#dda1ff', legendary:'#ffa564',
   mythic:'#ffe38b', limited:'#a4caff'
@@ -31,17 +33,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   ctx.fillStyle = local ? '#c6f5d8' : '#fff0c9';
   if (frame && !compact) {
     const width=Math.min(106,ctx.measureText(name).width+18);
-    ctx.fillStyle='#122632ec';
-    ctx.fillRect(-width/2,-15,width,12);
-    ctx.lineWidth=1;
-    ctx.strokeStyle=frame.color;
-    ctx.strokeRect(-width/2,-15,width,12);
-    ctx.fillStyle=frame.color;
-    ctx.fillRect(-width/2-2,-11,3,4);
-    ctx.fillRect(width/2-1,-11,3,4);
-    ctx.lineWidth=2;
-    ctx.strokeStyle='#0a141c';
-    ctx.fillStyle=local?'#c6f5d8':'#fff0c9';
+    drawHuntFrame(ctx,frame,width,-9,reducedEffects?0:now);
   }
   ctx.strokeText(name, 0, -9, 102);
   ctx.fillText(name, 0, -9, 102);
@@ -57,7 +49,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(-13, 5, Math.round(26 * fill), 2);
   }
   if (achievement && !compact) {
-    const image = frameFor(achievement.rarity);
+    const customTitle=hasHuntNameplate(achievement);
+    if (customTitle) drawHuntTitle(ctx,achievement,-28,reducedEffects?0:now);
+    const image = customTitle ? undefined : frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
       ctx.font = `700 ${titleFontSize}px Lora, serif`;
       const text = ctx.measureText(achievement.name);

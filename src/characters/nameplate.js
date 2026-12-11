@@ -1,4 +1,4 @@
-import {drawHuntFrame,drawHuntTitle,hasHuntNameplate} from '../effects/hunt-appearance.js';
+import {drawHuntFrame,drawHuntTitle,hasHuntNameplate,huntFrameHalfHeight} from '../effects/hunt-appearance.js';
 
 const colors = {
   common:'#91ffc0', rare:'#9ff8ff', epic:'#dda1ff', legendary:'#ffa564',
@@ -22,6 +22,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   const {achievement, frame, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
   const overhead = (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+  const framed = frame && !compact;
+  const nameY = framed ? -10 - huntFrameHalfHeight : -9;
+  const titleBottom = framed ? nameY - huntFrameHalfHeight - 2 : -14;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y - overhead));
   ctx.textAlign = 'center';
@@ -31,12 +34,12 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   ctx.strokeStyle = '#0a141c';
   ctx.font = '700 8px Lora, serif';
   ctx.fillStyle = local ? '#c6f5d8' : '#fff0c9';
-  if (frame && !compact) {
+  if (framed) {
     const width=Math.min(106,ctx.measureText(name).width+18);
-    drawHuntFrame(ctx,frame,width,-9,reducedEffects?0:now);
+    drawHuntFrame(ctx,frame,width,nameY,reducedEffects?0:now);
   }
-  ctx.strokeText(name, 0, -9, 102);
-  ctx.fillText(name, 0, -9, 102);
+  ctx.strokeText(name, 0, nameY, 102);
+  ctx.fillText(name, 0, nameY, 102);
   if (realm && !compact) {
     ctx.font = '600 6px Lora, serif';
     ctx.fillStyle = '#b8dacd';
@@ -50,7 +53,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   }
   if (achievement && !compact) {
     const customTitle=hasHuntNameplate(achievement);
-    if (customTitle) drawHuntTitle(ctx,achievement,-28,reducedEffects?0:now);
+    if (customTitle) drawHuntTitle(ctx,achievement,framed ? titleBottom - 8 : -28,reducedEffects?0:now);
     const image = customTitle ? undefined : frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
       ctx.font = `700 ${titleFontSize}px Lora, serif`;
@@ -58,7 +61,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
       const inkWidth = 2 * Math.max(text.actualBoundingBoxLeft, text.actualBoundingBoxRight, text.width / 2);
       const width = Math.max(82, Math.min(118, (inkWidth + 2) / titleArea));
       const height = width / 4;
-      const top = -14 - height;
+      const top = titleBottom - height;
       ctx.drawImage(image, -width / 2, top, width, height);
       const scale = Math.min(1, (width * titleArea - 2) / inkWidth);
       ctx.font = `700 ${titleFontSize * scale}px Lora, serif`;

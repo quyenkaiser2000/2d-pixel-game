@@ -79,7 +79,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
     actor.stride=walking?1+time*32:0;
     character.drawHero(walking?Math.sin(time*13)**2*1.4:0);
     if (slot==='title' || slot==='frame') drawNameplate(ctx,{
-      name:player.name||'Kiếm tu', skin:player.skin,
+      name:player.name||'Kiếm tu', skin:player.skin, realm:player.tier.label,
       achievement:slot==='title'?look:undefined,
       frame:slot==='frame'?look:undefined
     },0,-4,{now:time,reducedEffects:still});

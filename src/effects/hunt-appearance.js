@@ -63,6 +63,8 @@ function shine(ctx, theme, width, time) {
   ctx.fillRect(-x-1,6,3,1);
 }
 
+export const huntFrameHalfHeight = 9;
+
 export function drawHuntFrame(ctx,look,width,y,time) {
   const theme=themes[scheme[look.id]], x=Math.round(width/2);
   ctx.save();
@@ -80,8 +82,8 @@ export function drawHuntFrame(ctx,look,width,y,time) {
   }
   const art=illustration(look.id);
   if (art) {
-    ctx.drawImage(art,0,0,49,160,-x-6,-11,11,22);
-    ctx.drawImage(art,111,0,49,160,x-5,-11,11,22);
+    ctx.drawImage(art,0,0,49,160,-x-6,-huntFrameHalfHeight,11,2*huntFrameHalfHeight);
+    ctx.drawImage(art,111,0,49,160,x-5,-huntFrameHalfHeight,11,2*huntFrameHalfHeight);
   }
   shine(ctx,theme,width,time);
   ctx.restore();

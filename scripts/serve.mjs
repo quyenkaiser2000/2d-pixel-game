@@ -101,6 +101,7 @@ accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
 accounts.beginLootUse = presence.beginLootUse;
+accounts.beginCraneCapture = presence.beginCraneCapture;
 accounts.lootContext = presence.lootContext;
 accounts.refreshCranePending = presence.refreshCranePending;
 accounts.onProgressSaved = presence.updateStats;

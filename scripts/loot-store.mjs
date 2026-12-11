@@ -203,7 +203,7 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,getLive},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,getLive},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
@@ -214,6 +214,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
+    if (site?.trait && getLive && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');
     if (id==='hac-bai-lau') {
       marker='crane:forage';
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
@@ -361,6 +362,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     const latest=getLive();
     if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
   }
+  if (validateCapture && !validateCapture()) return failure('Đã hủy thuần hóa Hạc.');
   if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);

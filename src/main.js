@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
-import {craneBait,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
+import {craneBait,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2049,6 +2049,7 @@ function tick(now) {
       }
       game?.frame(now, previousHiddenTick !== undefined);
       showItemInteraction();
+      syncCraneCapture();
       syncCraneSupportButton();
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
         if (player.cultivation.progress === 1) {
@@ -2199,13 +2200,34 @@ async function submitLoot(command) {
   return result;
 }
 let harvesting=false;
+let craneCaptureTarget;
+const captureHud=document.querySelector('#crane-capture');
+const captureProgress=captureHud.querySelector('progress');
+const captureLabel=document.querySelector('#crane-capture-label');
+captureProgress.max=craneCaptureMs;
+
+function syncCraneCapture() {
+  const capture=presence.me()?.craneCapture;
+  const target=craneCaptureTarget;
+  captureHud.hidden=!target || target.map!==activeMap || pendingMap || liveHero?.hp<=0 || playBlocked;
+  if (captureHud.hidden) return;
+  if (capture?.id===target.id) {
+    captureProgress.value=capture.elapsed;
+    setText(captureLabel,capture.elapsed>=craneCaptureMs?'Đang lưu kết quả…':`Đang bắt ${target.name}`);
+  } else if (captureProgress.value===0) {
+    setText(captureLabel,`Đang tiếp cận ${target.name}…`);
+  }
+}
+
 function itemPointLabel(site) {
   if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
   if (site===relicCounter) return 'Sưu tầm di vật';
+  if (site.trait) return `Bắt ${site.name}`;
   return site.name;
 }
 function tryLootInteract() {
   if (!onlineAccount || !liveHero || flyingCrane || liveHero.hp<=0 || isDialogOpen()) return false;
+  if (craneCaptureTarget) return true;
   const points=availableItemPoints();
   if (points.length>1) itemWorkspace.chooseInteraction(points.map(site=>({
     label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
@@ -2217,12 +2239,14 @@ function availableItemPoints() {
   const profile=craneProfile(player);
   const stock=player.equipment.materials;
   const vacant=player.journeys[craneJourney]?.slots.includes(null)??true;
+  const wild=presence.me()?.wildCranes;
   return nearbyItemPoints(activeMap,liveHero).filter(site=>{
     if (!craneSites.includes(site)) return true;
     if (site.route) return !flyingCrane && isNearItemPoint(site,activeMap,liveHero,22) && isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
     if (site.id==='hac-ba-o') return vacant && !stock[craneBait];
-    if (site.trait) return vacant && Boolean(stock[craneBait]);
+    if (site.trait) return vacant && Boolean(stock[craneBait]) && !isMounted(liveHero.mounted) &&
+      !wild?.gone.includes(site.id) && !wild?.busy.includes(site.id);
     if (site.id==='hac-bai-dap') {
       const next=craneEvolutions[(profile?.tier??0)-1];
       return Boolean(next && stock[next.item] && craneEvolutionTrialDone(profile));
@@ -2293,10 +2317,22 @@ function interactWithItemPoint(site) {
   if (craneSites.includes(site)) {
     if (harvesting) return;
     harvesting=true;
+    if (site.trait) {
+      autoCombat.stop();
+      game?.cancelRun?.();
+      input.clear();
+      craneCaptureTarget=site;
+      captureProgress.value=0;
+      syncCraneCapture();
+    }
     void submitLoot({action:'crane',id:site.id,birdId:craneProfile(player)?.id}).then(result=>{
       if (!result) return;
       hud.showStatus(result.message);
-    }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
+    }).catch(error=>hud.showStatus(error.message)).finally(()=>{
+      harvesting=false;
+      craneCaptureTarget=undefined;
+      syncCraneCapture();
+    });
     return;
   }
   if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
@@ -2339,7 +2375,7 @@ async function guideToItemPoint(point, hunt) {
 }
 let itemInteractionLabel;
 function showItemInteraction() {
-  const points=onlineAccount && liveHero && !pendingMap && !flyingCrane && liveHero.hp>0 ? availableItemPoints() : [];
+  const points=onlineAccount && liveHero && !pendingMap && !flyingCrane && !craneCaptureTarget && liveHero.hp>0 ? availableItemPoints() : [];
   if (!points.length) {
     if (itemInteractionLabel && hud.interactLabel.textContent===itemInteractionLabel) hud.interactButton.hidden=true;
     itemInteractionLabel=undefined;

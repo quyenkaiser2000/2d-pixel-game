@@ -6,10 +6,47 @@ import WebSocket from 'ws';
 import {attachPresence} from '../scripts/presence.mjs';
 import {readQuests,questRows} from '../scripts/account-store.mjs';
 import {applyCraneAction} from '../scripts/crane-progress.mjs';
+import {createCraneCapture} from '../scripts/crane-capture.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
-import {craneJourney,craneRoutes,craneProfile,craneProgress,craneXpThresholds} from '../src/characters/crane.js';
+import {craneCaptureMs,craneJourney,craneRespawnMs,craneRoutes,craneProfile,craneProgress,craneXpThresholds,wildCraneSite} from '../src/characters/crane.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
+
+test('Thuần Hạc giữ chỗ theo từng con, hủy khi rời đi và hồi sinh sau khi lưu thành công',async t=>{
+  let now=100_000;
+  t.mock.method(Date,'now',()=>now);
+  const captures=createCraneCapture();
+  const site=wildCraneSite('hac-than-phap');
+  const neighbor=wildCraneSite('hac-phong-thu');
+  const waitingPlayer=()=>({map:site.map,state:{x:site.x,y:site.y},ws:{readyState:1,OPEN:1},
+    health:{hurtAt:0,deadUntil:0},stunUntil:0,craneCaptureReady:true});
+  const first=waitingPlayer(),second=waitingPlayer();
+  const cancelled=captures.begin(first,site,now);
+  assert.deepEqual(captures.snapshot(),{gone:[],busy:[site.id]});
+  assert.ok(captures.begin(second,site,now).error);
+  assert.equal(cancelled.validate(),false);
+  first.state.x+=16;
+  now+=800;
+  captures.tick(now);
+  assert.equal(await cancelled.ready,false);
+  cancelled.release();
+
+  const completed=captures.begin(second,site,now);
+  now+=craneCaptureMs;
+  captures.tick(now);
+  assert.equal(await completed.ready,true);
+  assert.equal(completed.validate(),true);
+  assert.ok(captures.begin(waitingPlayer(),site,now).error);
+  completed.commit();
+  completed.release();
+  assert.deepEqual(captures.snapshot(),{gone:[site.id],busy:[]});
+  const other=captures.begin(waitingPlayer(),neighbor,now);
+  assert.ok(other.ready);
+  other.release();
+  now+=craneRespawnMs;
+  captures.tick(now);
+  assert.deepEqual(captures.snapshot(),{gone:[],busy:[]});
+});
 
 test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dùng đúng một lần',()=>{
   const book={name:'Hạc Ngân Vũ',attributes:{guard:3},selected:'hac'};

@@ -1,12 +1,12 @@
 """Pack painted crane key poses with the same saddle and feather technique used for Côn.
 
-Requires Pillow, NumPy and SciPy. The two source sheets are kept losslessly in assets/mounts/crane-source.
+Requires Pillow, NumPy and SciPy. The source sheets are kept losslessly in assets/mounts/crane-source.
 """
 import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 from scipy.ndimage import label
 
 WIDTH, HEIGHT = 208, 198
@@ -33,6 +33,7 @@ POSES = (
 WIND = ((1, 17, -.1, 4.1), (3, 23, 0, 4.48), (2, 24, .12, 4.8),
         (3, 21, .02, 5.2), (3, 20, -.02, 5.5))
 VIEWS = ((0,False),(1,False),(2,False),(3,False),(4,False),(3,True),(2,True),(1,True))
+REAR_FLIGHT_SEATS = ((766, 304), (1281, 306), (1828, 303))
 
 def strip_key(image):
     pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
@@ -50,7 +51,7 @@ def sprite_sheet(path, columns, rows):
     return image, [[(round(col*w/columns),round(row*h/rows),round((col+1)*w/columns),round((row+1)*h/rows))
                     for col in range(columns)] for row in range(rows)]
 
-def painted_pose(sheet, boxes, row, key):
+def painted_pose(sheet, boxes, row, key, landmark=None):
     x0,y0,x1,y1 = boxes[row][key]
     image = sheet.crop((x0,y0,x1,y1))
     pixels=np.array(image)
@@ -62,9 +63,23 @@ def painted_pose(sheet, boxes, row, key):
     pixels[groups!=areas.argmax()]=0
     image=Image.fromarray(pixels)
     bbox=image.getbbox()
-    sx, sy = SEATS[row][key]
-    factor = sheet.width/900
-    return image.crop(bbox), (sx*factor-x0-bbox[0],sy*factor-y0-bbox[1])
+    if landmark is None:
+        sx, sy = SEATS[row][key]
+        factor = sheet.width/900
+        landmark = (sx*factor, sy*factor)
+    return image.crop(bbox), (landmark[0]-x0-bbox[0],landmark[1]-y0-bbox[1])
+
+def rear_flight_poses(path, original):
+    sheet, boxes = sprite_sheet(path,4,1)
+    poses = [original[0]]
+    for key, landmark in enumerate(REAR_FLIGHT_SEATS, 1):
+        pose, (x,y) = painted_pose(sheet,boxes,0,key,landmark)
+        old, (_,old_y) = original[key]
+        horizontal = old.width/pose.width
+        vertical = old_y/y
+        pose = pose.resize((old.width,round(pose.height*vertical)),Image.Resampling.LANCZOS)
+        poses.append((pose,(x*horizontal,old_y)))
+    return poses
 
 def spirit_colors(image, tier, wild=False):
     pixels=np.asarray(image).astype(np.float32).copy()
@@ -103,9 +118,10 @@ def deform(tile, seat, row, key, deflect, phase):
     angle=np.cos(phase-.52-np.where(x>0,.42,0))
     broad=row in (0,4)
     wing=np.clip((-y+11)/25,0,1) if key==1 else np.clip((np.abs(x)-12)/25,0,1)
+    if row==4 and key==1: wing*=np.clip((np.abs(x)-9)/19,0,1)
     if key==0: wing=0
     front=np.exp(-((x-(0 if broad else 31))/14)**2-(y/21)**2)
-    legs=np.clip((y-14)/26,0,1)*(1-wing)
+    legs=0 if row==4 else np.clip((y-14)/26,0,1)*(1-wing)
     dx=limb*(side*wing*(deflect*8+angle*.9)+legs*np.sin(phase-1.3)*1.5-front*np.sin(phase-.3)*.65)
     dy=limb*(wing*(deflect*27+angle*1.5)+legs*np.sin(phase-1.85)*1.7+front*np.cos(phase-.6)*.8)
     sample_x=np.clip(np.round(x+seat[0]-dx),0,WIDTH-1).astype(int)
@@ -117,8 +133,8 @@ def composite(source,anchor,ground,pose,row,tier,flipped=False,wild=False):
     scale= .46*(1+tier*.028)
     scaled=source.resize((max(1,round(source.width*scale)),max(1,round(source.height*scale))),Image.Resampling.LANCZOS)
     alpha=scaled.getchannel("A")
-    color=ImageEnhance.Sharpness(scaled.convert("RGB")).enhance(1.28)
-    color.putalpha(alpha.point(lambda v:0 if v<96 else 255))
+    color=scaled.convert("RGB").filter(ImageFilter.UnsharpMask(radius=.7,percent=155,threshold=6))
+    color.putalpha(alpha.point(lambda v:0 if v<112 else 255))
     chosen=spirit_colors(color,tier,wild)
     sx,sy=round(ORIGIN[0]), round(ground-lift)
     tile=Image.new("RGBA",(WIDTH,HEIGHT))
@@ -141,10 +157,11 @@ def composite(source,anchor,ground,pose,row,tier,flipped=False,wild=False):
     front=Image.fromarray(pixels)
     return tile,front,[sx-ORIGIN[0],sy-ORIGIN[1]]
 
-def bake(poses_path, portraits_path, output, module):
+def bake(poses_path, portraits_path, rear_path, output, module):
     poses, boxes=sprite_sheet(poses_path,4,5)
     portraits, portrait_boxes=sprite_sheet(portraits_path,3,2)
     source=[[painted_pose(poses,boxes,row,key) for key in range(4)] for row in range(5)]
+    source[4]=rear_flight_poses(rear_path,source[4])
     anchors=[]
     for tier,prefix in enumerate(PREFIXES):
         frames=POSES+(WIND if tier else ((0,0,0,0),(0,-6,0,0)))
@@ -179,4 +196,4 @@ if __name__=="__main__":
     parser.add_argument("--output",type=Path,default=Path("assets/mounts"))
     parser.add_argument("--seat-module",type=Path,default=Path("src/characters/crane-sprite-seats.js"))
     args=parser.parse_args()
-    bake(args.source/"poses.webp",args.source/"portraits.webp",args.output,args.seat_module)
+    bake(args.source/"poses.webp",args.source/"portraits.webp",args.source/"rear-flight.webp",args.output,args.seat_module)

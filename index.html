@@ -337,6 +337,10 @@
     <kbd aria-hidden="true">E</kbd>
     <span id="interact-label"></span>
   </button>
+  <div id="crane-capture" class="crane-capture" hidden>
+    <strong id="crane-capture-label" role="status"></strong>
+    <progress aria-labelledby="crane-capture-label" value="0"></progress>
+  </div>
   <div class="pad" aria-label="Điều khiển di chuyển">
     <button type="button" data-key="ArrowUp" aria-label="Lên">↑</button>
     <button type="button" data-key="ArrowLeft" aria-label="Trái">←</button>
@@ -679,7 +683,7 @@
           <div class="appearance-stage mount-stage">
             <img data-mount-image width="560" height="280" alt="" decoding="async">
           </div>
-          <div class="appearance-summary">
+          <div class="appearance-summary mount-summary">
             <span class="mount-hotkey">Phím <kbd>R</kbd> để cưỡi hoặc xuống</span>
             <button class="appearance-equip" type="button" data-mount-toggle>Cưỡi</button>
             <p class="appearance-status" data-mount-status role="status"></p>

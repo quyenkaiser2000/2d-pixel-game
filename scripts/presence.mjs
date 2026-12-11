@@ -54,6 +54,7 @@ import {createBossSkills} from './pve-boss-skills.mjs';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
 import {createPveMotion} from './pve-motion.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
+import {createCraneCapture} from './crane-capture.mjs';
 
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
@@ -131,6 +132,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
+  const craneCapture=createCraneCapture();
   const healthStore = createPresenceHealth(persistence);
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
@@ -407,7 +409,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane, map:null, state:null, stateAt:0, budget:40,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane,
+        craneCaptureReady:profile?.craneCaptureReady, map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -423,6 +426,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.play = profile.play;
           actor.achievement = profile.achievement;
           actor.spiritRoots = profile.spiritRoots;
+          actor.craneCaptureReady=profile.craneCaptureReady;
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
           actor.lastReceivedAt = Date.now();
@@ -1871,7 +1875,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, crane, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, crane, craneCaptureReady, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1881,6 +1885,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
+      if (craneCaptureReady!==undefined) player.craneCaptureReady=craneCaptureReady;
       if (crane!==undefined) {
         const changed=player.crane?.id!==crane?.id;
         player.crane=crane;
@@ -2163,6 +2168,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         j:player.caveMotion || age < jumpPoseTimeoutMs ? j : undefined,
         jl:jl ? Math.max(0, jl - age / 1000) : undefined});
     }
+    craneCapture.tick(now);
+    const wildCranes=craneCapture.snapshot();
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
@@ -2183,6 +2190,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
           craneBoost:craneBoost(player,now) || undefined,
           craneSupport:craneSupportSnapshot(player,now),
+          wildCranes:player.map===craneMap?wildCranes:undefined,
+          craneCapture:craneCapture.progress(player,now),
           craneSlow:player.cranePveSlowUntil>now || undefined,
           ...player.cranePending,
           lootSpeed:fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
@@ -2212,6 +2221,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!closing) {
       clearInterval(timer);
       clearInterval(heartbeat);
+      craneCapture.close();
       const writes=[];
       for (const ws of players.keys()) {
         writes.push(disconnect(ws));
@@ -2248,6 +2258,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
   const activeLootPlayer=hash=>[...players.values()].find(player=>player.play?.hash===hash && player.state && !player.disconnectUntil);
+  function beginCraneCapture(hash,tab,site) {
+    const player=activeLootPlayer(hash);
+    if (player?.play.tab===tab) return craneCapture.begin(player,site,Date.now());
+  }
   function canUseLoot(hash,effect) {
     const player=activeLootPlayer(hash), now=Date.now();
     if (!player || player.health.deadUntil>now || player.state.mt || player.health.meditator) return false;
@@ -2341,5 +2355,5 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
   return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
-    lootContext, refreshCranePending, beginLootUse, close};
+    lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

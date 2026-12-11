@@ -50,6 +50,8 @@ export const craneMaterials = [
 export const craneElite = 'truc-nha-tran-gio';
 export const craneEscortGuard = 'truc-nha-pha-gio';
 export const craneEscortLanding={x:1201,y:601,radius:76};
+export const craneCaptureMs=2400;
+export const craneRespawnMs=30_000;
 
 const point=(id,name,x,y,extra)=>Object.freeze({id,name,map:craneMap,x,y,...extra});
 export const craneRoutes = [
@@ -74,6 +76,7 @@ export const craneSites = Object.freeze([
   point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601),
   ...craneRoutes.map(route=>point(route.id,route.name,route.x,route.y,{route}))
 ]);
+export const wildCraneSite=id=>craneSites.find(site=>site.id===id && site.trait);
 export const craneFlightEntry = craneSites.find(site=>site.id==='hac-luong-gio');
 export const craneFlightExit = craneRoutes[0].to;
 

@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createAccountApi} from '../scripts/accounts.mjs';
+import {rankWorldBossDamage} from '../scripts/world-boss.mjs';
 import {attachPresence} from '../scripts/presence.mjs';
 import {kunBoss} from '../src/maps/bac-minh/boss-rules.js';
 import {scheduledWindows,worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
@@ -105,4 +106,20 @@ test('Đóng cửa biển Bắc Minh ngoài khung giờ',async t=>{
   assert.ok(messages.some(m=>m.t==='dungeon-denied' && m.m==='bac-minh'));
   assert.ok(messages.some(m=>m.t==='world-boss' && m.open===false && m.maxHp===rules.maxHp));
   socket.close();
+});
+
+test('Cùng sát thương đồng hạng và luôn tìm được dòng của mỗi người',()=>{
+  const {rows,positions}=rankWorldBossDamage([
+    {accountId:2,name:'Linh Chi',damage:123.5},
+    {accountId:1,name:'Thanh Vân',damage:123.5},
+    {accountId:8,name:'Giang Hạ',damage:48},
+    {accountId:3,name:'Người đứng xem',damage:0}
+  ]);
+  assert.deepEqual(rows,[
+    {rank:1,name:'Thanh Vân',damage:123.5},
+    {rank:1,name:'Linh Chi',damage:123.5},
+    {rank:3,name:'Giang Hạ',damage:48}
+  ]);
+  assert.equal(positions.get(2),1);
+  assert.equal(positions.has(3),false);
 });

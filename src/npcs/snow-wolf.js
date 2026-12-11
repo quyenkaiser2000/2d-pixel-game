@@ -1,3 +1,4 @@
+import {wolfEncounterExtras} from '../characters/loot-catalog.js';
 import {clamp} from '../engine/pixels.js';
 import {grantSpiritStones} from '../characters/currency.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
@@ -13,7 +14,7 @@ const wolfStats = {maxHp:78, attack:12, defense:5};
 const wolfBiteMultiplier = 1.05;
 const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
-export const wolfSpiritStones = 12;
+export const wolfSpiritStones = wolfEncounterExtras.stones;
 
 export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
@@ -90,9 +91,9 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       if (onDefeat) { onDefeat(); return; }
       const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
       addCraftMaterials(hero.player.equipment, loot);
-      hero.player.cultivation.initiation.alchemy.materials.core++;
-      hero.player.cultivation.initiation.alchemy.materials.frost++;
-      hero.player.cultivation.initiation.rootFragments++;
+      hero.player.cultivation.initiation.alchemy.materials.core+=wolfEncounterExtras.core;
+      hero.player.cultivation.initiation.alchemy.materials.frost+=wolfEncounterExtras.frost;
+      hero.player.cultivation.initiation.rootFragments+=wolfEncounterExtras.fragments;
       grantSpiritStones(hero.player, wolfSpiritStones);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);

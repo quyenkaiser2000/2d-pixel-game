@@ -55,7 +55,7 @@ export const equipmentMaterials = Object.freeze([
   ...fieldSupplies.map(({id,name})=>({id,label:name,source:'Đan Phòng',available:true})),
   ...harvestSites.filter(({id})=>id.startsWith('di-vat-')).flatMap(({map,gifts})=>
     gifts.map(({id,name})=>({id,label:name,source:map,available:true}))),
-  ...studyPlans.map(({id,name})=>({id,label:name,source:materialSources.get(id)??'Bản vẽ vùng',available:true})),
+  ...studyPlans.map(({id,name,retired})=>({id,label:name,source:retired?'Đã ngừng sử dụng':materialSources.get(id)??'Bản vẽ vùng',available:!retired})),
   ...lootCollectibles.filter(({id})=>!studyPlans.some(plan=>plan.id===id)).map(({id,name})=>({id,label:name,source:'Phần thưởng',available:false})),
   {id:'fang', label:'Nanh Tuyết Lang', source:'Tuyết Lang', available:true},
   {id:'hide', label:'Da Tuyết Lang', source:'Tuyết Lang', available:true},

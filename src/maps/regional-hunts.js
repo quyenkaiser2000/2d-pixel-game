@@ -1,6 +1,33 @@
 import {combatSites} from './dung-nham/expedition-layout.js';
 
-const camp=(id,name,art,area,hp,attack,defense,points,elite=false)=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite});
+const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reach,width,windup,recovery,...extra});
+const circle=(name,reach,windup,recovery,extra={})=>({name,shape:'circle',reach,windup,recovery,...extra});
+export const huntLeash=155;
+const profiles={
+  'han-nha-thu':[line('Cắn táp',28,13,425,790)],
+  'tuyet-dinh-trung':[line('Phun băng',66,12,650,950)],
+  'suong-bi-tru':[line('Húc xé tuyết',86,17,735,1250,{charge:66})],
+  'tuyet-dinh-tinh-anh':[line('Xuyên băng',112,21,790,1150),circle('Băng đinh trồi',83,960,1350)],
+  'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
+  'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
+  'lien-dam-yeu-ngu':[line('Sóng quét',128,24,870,1250),circle('Nước xoáy',42,1000,1380,{aim:104})],
+  'nguyet-anh-chu':[circle('Phun tơ độc',31,760,1000,{aim:81})],
+  'phong-nha-tru':[line('Xé cát',90,16,720,1200,{charge:68})],
+  'sa-giap-hat':[line('Chích độc',30,13,485,850)],
+  'sa-giap-thu-linh':[line('Càng bổ',100,23,790,1550),circle('Cát dội',86,1020,1450)],
+  'hoa-nham-tich':[line('Phun lửa',70,16,720,900)],
+  'xich-giap-trung':[circle('Vỡ vỏ nóng',49,790,1080)],
+  'dung-nham-hoa-tich':[line('Nham lưu',130,28,915,1250),circle('Nham thạch phun',48,1100,1450,{aim:116,linger:1100})],
+  'hai-giap-trung':[line('Càng kẹp bãi triều',43,20,690,1050)]
+};
+
+export function huntAttackContains(attack,origin,axis,point) {
+  const dx=point.x-origin.x,dy=point.y-origin.y;
+  if (attack.shape==='circle') return Math.hypot(dx,dy)<=attack.reach;
+  const forward=dx*axis.dx+dy*axis.dy;
+  return forward>=0 && forward<=attack.reach && Math.abs(dx*axis.dy-dy*axis.dx)<=attack.width;
+}
+const camp=(id,name,art,area,hp,attack,defense,points,elite=false)=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite,attacks:profiles[id],suggestedTier:id==='nguyet-anh-chu'?'luyen-khi-vien-man':undefined});
 export const huntCamps=new Map([
   ['rung-tuyet',[
     camp('han-nha-thu','Hàn Nha Thử','han-nha-thu','rung-tuyet',22,5,1,[[319,280],[353,284],[382,267]]),

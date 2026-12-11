@@ -1,3 +1,4 @@
+import {drawSpiritHammer,drawSpiritForgeImpact,preloadHuntIllustration} from '../effects/hunt-appearance.js';
 import {drawSparkTrail, fly, flyV} from './forge-spark-motion.js';
 
 const width = 480, height = 340;
@@ -77,9 +78,9 @@ function hammerAngle(phase) {
   return impactAngle + .52 * Math.sin(rebound * Math.PI / 2);
 }
 
-function drawHammer(ctx, angle, flash) {
-  if (!hammer.naturalWidth) return;
-  const drawHeight = hammerScaleWidth * hammer.naturalHeight / hammer.naturalWidth;
+function drawHammer(ctx, angle, flash, spiritHammer) {
+  if (!spiritHammer && !hammer.naturalWidth) return;
+  const drawHeight = hammer.naturalWidth ? hammerScaleWidth * hammer.naturalHeight / hammer.naturalWidth : 103;
   const gripX = hammerWidth * .91, gripY = drawHeight * .51;
   const faceX = hammerScaleWidth * .07 - gripX, faceY = drawHeight * .99 - gripY;
   const cosine = Math.cos(impactAngle), sine = Math.sin(impactAngle);
@@ -91,13 +92,18 @@ function drawHammer(ctx, angle, flash) {
   ctx.shadowColor = '#080608b3';
   ctx.shadowBlur = 6;
   ctx.shadowOffsetY = 5;
-  let x = -gripX;
-  for (const {start, end, scale} of hammerParts) {
-    const fraction = end - start;
-    const segmentWidth = fraction * hammerScaleWidth * scale;
-    ctx.drawImage(hammer, start * hammer.naturalWidth, 0, fraction * hammer.naturalWidth, hammer.naturalHeight,
-      x, -gripY, segmentWidth, drawHeight);
-    x += segmentWidth;
+  if (spiritHammer) {
+    ctx.translate(faceX,faceY);
+    drawSpiritHammer(ctx);
+  } else {
+    let x = -gripX;
+    for (const {start, end, scale} of hammerParts) {
+      const fraction = end - start;
+      const segmentWidth = fraction * hammerScaleWidth * scale;
+      ctx.drawImage(hammer, start * hammer.naturalWidth, 0, fraction * hammer.naturalWidth, hammer.naturalHeight,
+        x, -gripY, segmentWidth, drawHeight);
+      x += segmentWidth;
+    }
   }
   ctx.restore();
   if (flash) {
@@ -126,35 +132,39 @@ function drawSparks(ctx, age, beatIndex) {
   ctx.restore();
 }
 
-export function playForgeStriking(canvas, duration, reducedMotion = false) {
+export function drawForgeStrike(ctx,elapsed,beat,spiritHammer=false,reducedMotion=false) {
+  const step = Math.min(2, Math.floor(elapsed / beat));
+  const phase = Math.min(1, elapsed / beat - step);
+  const age = (phase - strikePhase) * beat;
+  const flash = age < 0 ? 0 : Math.max(0, 1 - age / 135) ** 2;
+  drawAnvil(ctx, flash);
+  drawBillet(ctx, flash);
+  drawHammer(ctx, hammerAngle(phase), flash, spiritHammer);
+  if (flash > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = flash;
+    glow(ctx, strikeX, strikeY, 42, '#ffd297ac');
+    ctx.fillStyle = '#fff5cc';
+    ctx.fillRect(strikeX - 7, strikeY - 2, 14, 3);
+    ctx.restore();
+  }
+  if (!reducedMotion) {
+    if (step > 0) drawSparks(ctx, age + beat, step - 1);
+    drawSparks(ctx, age, step);
+  }
+  if (spiritHammer) drawSpiritForgeImpact(ctx,strikeX,strikeY,age,elapsed,reducedMotion);
+}
+
+export function playForgeStriking(canvas, duration, reducedMotion = false, spiritHammer = false) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const start = performance.now();
   const beat = duration / 3;
+  const draw=elapsed=>drawForgeStrike(ctx,elapsed,beat,spiritHammer,reducedMotion);
   let animation, stopped = false;
-
-  function draw(elapsed) {
-    const step = Math.min(2, Math.floor(elapsed / beat));
-    const phase = Math.min(1, elapsed / beat - step);
-    const age = (phase - strikePhase) * beat;
-    const flash = age < 0 ? 0 : Math.max(0, 1 - age / 135) ** 2;
-    drawAnvil(ctx, flash);
-    drawBillet(ctx, flash);
-    drawHammer(ctx, hammerAngle(phase), flash);
-    if (flash > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = flash;
-      glow(ctx, strikeX, strikeY, 42, '#ffd297ac');
-      ctx.fillStyle = '#fff5cc';
-      ctx.fillRect(strikeX - 7, strikeY - 2, 14, 3);
-      ctx.restore();
-    }
-    if (step > 0) drawSparks(ctx, age + beat, step - 1);
-    drawSparks(ctx, age, step);
-  }
 
   function frame(now) {
     const elapsed = Math.max(0, now - start);
@@ -164,7 +174,8 @@ export function playForgeStriking(canvas, duration, reducedMotion = false) {
 
   draw(reducedMotion ? beat * .28 : 0);
   if (reducedMotion) {
-    void Promise.allSettled([anvil.decode(), hammer.decode()]).then(() => {
+    const hammerReady=spiritHammer?preloadHuntIllustration('bua-ren-linh-hoa'):hammer.decode();
+    void Promise.allSettled([anvil.decode(),hammerReady]).then(() => {
       if (!stopped) draw(beat * .28);
     });
   } else animation = requestAnimationFrame(frame);

@@ -101,3 +101,63 @@
   .world-boss-layout { grid-template-columns: 1fr }
   .world-boss-art { min-height: 150px }
 }
+
+.kun-ranking {
+  display: grid;
+  gap: 9px;
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid #41616a;
+  border-radius: 9px;
+  background: #0a1e29;
+  color: #e1e9eb;
+}
+.kun-ranking-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kun-ranking-header h3 { margin: 0; color: #ffe6ae; font-size: 17px }
+.kun-ranking-views { display: flex; flex-wrap: wrap; gap: 4px }
+.kun-ranking-views button {
+  min-height: 38px;
+  padding: 5px 9px;
+  border: 1px solid #41616a;
+  border-radius: 5px;
+  background: #102c38;
+  color: inherit;
+  font: 700 12px/1.25 var(--ui-font);
+  cursor: pointer;
+}
+.kun-ranking-views button[aria-pressed="true"] { border-color: #e1b969; color: #ffe6ae }
+.kun-ranking-status, .kun-own-rank { margin: 0; color: #c2d6dd; font: 13px/1.4 var(--ui-font) }
+.kun-own-rank { color: #a1f0cb; font-weight: 700 }
+.kun-ranking-top:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kun-ranking-top li {
+  display: grid;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid #795f39;
+  border-radius: 5px;
+  background: #173441;
+  color: #ffe6ae;
+  font: 13px/1.25 var(--ui-font);
+  overflow-wrap: anywhere;
+}
+.kun-ranking-scroll { max-height: 250px; overflow: auto; overscroll-behavior: contain }
+.kun-ranking table { width: 100%; border-collapse: separate; border-spacing: 0; font: 13px/1.4 var(--ui-font) }
+.kun-ranking th, .kun-ranking td { padding: 6px; border-bottom: 1px solid #29434e; text-align: left }
+.kun-ranking thead th { position: sticky; top: 0; background: #173441; color: #f3e4bd }
+.kun-ranking tbody th { overflow-wrap: anywhere }
+.kun-ranking :is(td,th):last-child { text-align: right; font-variant-numeric: tabular-nums }
+.kun-ranking tr[data-own] { background: #163948; color: #bff4d8 }
+.kun-ranking tbody small { margin-left: 6px; color: #a1f0cb }

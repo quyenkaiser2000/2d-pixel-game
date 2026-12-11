@@ -57,6 +57,14 @@
   min-height: min(425px, 52vh);
 }
 
+#item-workspace[data-item-page="interaction"] .item-workspace-layout {
+  grid-template-columns: 1fr;
+  min-height: 0;
+}
+#item-workspace[data-item-page="interaction"] .item-workspace-list {
+  display: grid;
+  gap: 8px;
+}
 .item-workspace-list,
 .item-workspace-pane {
   max-height: 57dvh;
@@ -341,4 +349,34 @@ button.item-workspace-row {
 @media (max-width: 420px) {
   #item-workspace[data-item-page="bag"] .enhancement-filters button { font-size: .72rem; }
   #item-workspace[data-item-page="bag"] .item-workspace-layout { padding: 8px; }
+}
+
+.hunt-look-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 6px;
+}
+.hunt-look-options button[aria-pressed="true"] {
+  border-color: #f2c77e;
+  background: #294552;
+}
+.hunt-look-detail {
+  padding: 10px 12px;
+  border: 1px solid #92784e74;
+}
+.hunt-look-detail h4,
+.hunt-look-detail p { margin: 6px 0; }
+.hunt-look-preview {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #395763;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 82%, #29495b, #142837 47%, #101c29 76%);
+}
+.hunt-look-preview canvas {
+  display: block;
+  width: min(100%, 480px);
+  height: auto;
+  aspect-ratio: 480 / 222;
 }

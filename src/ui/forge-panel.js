@@ -656,7 +656,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     acknowledge.hidden = true;
     resultDialog.showModal();
     resultHeading.focus({preventScroll:true});
-    stopStriking = playForgeStriking(scene, forgeDuration, reducedMotion.matches);
+    stopStriking = playForgeStriking(scene,forgeDuration,reducedMotion.matches,Boolean(equippedHuntLook(player,'forge')));
     attemptTimer = setTimeout(() => { void finishAttempt(); }, forgeDuration);
   });
   // Bỏ qua hoạt ảnh: hoàn tất ngay thay vì chờ hết thời gian.

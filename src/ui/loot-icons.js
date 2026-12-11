@@ -1,6 +1,6 @@
 const forgeIcons=new Set(['cuc-linh-tuy','fang','frost','hide','linh-thach','linh-thiet','moon','phu-ho-ren','scale','thorn']);
 const regionalIcons=new Set([
-  'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'ao-choang-da-soi', 'bac-minh-tran-hai',
+  'an-cat', 'an-chuyen-ren', 'an-kiem-dau', 'bac-minh-tran-hai',
   'ban-ve', 'bang-mach-tinh-hach', 'bang-toi-thach', 'bua-ren-linh-hoa', 'chi-huyet-tan',
   'da-suong-bi', 'dan-yeu-huong', 'day-hai-dang', 'don-hanh-phu', 'dung-hoa-tam',
   'duong-tuc-tan', 'giap-xich-nham', 'hac-dieu-thach', 'hai-diem', 'hai-linh-chau',
@@ -15,7 +15,7 @@ const regionalIcons=new Set([
   'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
 ]);
 
-const materialAliases={'alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo'};
+const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo'};
 export function materialIconUrl(id) {
   id=materialAliases[id]??id;
   if (regionalIcons.has(id) || id?.startsWith('ban-ve-')) {

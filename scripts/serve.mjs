@@ -70,6 +70,8 @@ const presence = attachPresence(server, accounts.identify, {
   loadWorldBoss:accounts.loadWorldBoss,
   saveWorldBoss:accounts.saveWorldBoss,
   addWorldBossDamage:accounts.addWorldBossDamage,
+  loadWorldBossResult:accounts.loadWorldBossResult,
+  worldBossContributions:accounts.worldBossContributions,
   eliminateDungeonRun:accounts.eliminateDungeonRun,
   finishDungeonRun:accounts.finishDungeonRun,
   saveDungeonPosition:accounts.saveDungeonPosition,

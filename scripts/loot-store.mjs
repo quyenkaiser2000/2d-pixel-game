@@ -3,14 +3,14 @@ import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
-import {harvestSites,nearTideExchange} from '../src/maps/harvest-sites.js';
+import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
-import {bagFreeSlots, canUseEquipment, getEnhancementLevel, equipmentMaterials, getEquipmentItem, newItemInstanceId} from '../src/characters/equipment.js';
+import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {addWorldBossDamage,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
+import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 
 export const sqliteLootSchema=`
@@ -43,12 +43,15 @@ export const sqliteLootSchema=`
 
 const query=(sql,...params)=>({sql,params});
 const materialIds=new Set([...equipmentMaterials,...forgeBoosters].map(({id})=>id));
+const retiredPlans=new Set(studyPlans.filter(plan=>plan.retired).map(plan=>plan.id));
+const availableGifts=row=>JSON.parse(row.gifts).filter(({id})=>!id.startsWith('gear:') && !retiredPlans.has(id));
+
 export const dayAt=now=>new Date(now+7*60*60*1000).toISOString().slice(0,10);
 function mergeGifts(rows) {
   const result=new Map();
-  for (const row of rows) for (const gift of JSON.parse(row.gifts)) {
+  for (const row of rows) for (const gift of availableGifts(row)) {
     const existing=result.get(gift.id);
-    if (existing && !gift.id.startsWith('gear:')) existing.count+=gift.count;
+    if (existing) existing.count+=gift.count;
     else result.set(gift.id,{...gift});
   }
   return [...result.values()];
@@ -57,8 +60,9 @@ function mergeGifts(rows) {
 function displayReceipts(rows) {
   const grouped=new Map(), separate=[];
   for (const row of rows) {
-    const gifts=JSON.parse(row.gifts);
-    if (!lootSources[row.source]?.separate || gifts.some(({id})=>id.startsWith('gear:'))) {
+    const gifts=availableGifts(row);
+    if (!gifts.length) continue;
+    if (!lootSources[row.source]?.separate) {
       separate.push({id:row.event_id,source:row.source,gifts,at:Number(row.rolled_at)});
       continue;
     }
@@ -124,7 +128,12 @@ function* dungeonRecipients(runId,ids) {
 function* rewardEach(ids,source,event,now,windowKey) {
   const results=[];
   for (const id of ids) {
-    results.push({accountId:id,source,event,gifts:(yield* putLoot(id,event,source,now,windowKey)) ?? null});
+    const gifts=yield* putLoot(id,event,source,now,windowKey);
+    if (!gifts) {
+      const [existing]=yield query('select event_id from @loot_receipts where account_id=? and event_id=?',id,event);
+      if (existing) continue;
+    }
+    results.push({accountId:id,source,event,gifts:gifts??null});
   }
   return results;
 }
@@ -144,16 +153,24 @@ export function* settleIceDungeon(runId,ids,now) {
 }
 
 export function* persistBossLoot(bossId,state,batches,defeats,now) {
-  const results=[];
+  const rewards=[];
   for (const {lifeId,entries} of batches) yield* addWorldBossDamage(bossId,lifeId,entries);
   for (const {lifeId,at} of defeats) {
-    const contributions=yield* worldBossContributions(bossId,lifeId);
-    const ids=contributions.filter(({damage})=>damage>=lootSources['kun-boss'].minDamage)
+    const contributions=yield* worldBossContributions(bossId,lifeId,{names:true});
+    yield* saveWorldBossResult(bossId,{lifeId,at,entries:contributions});
+    const threshold=lootSources['kun-boss'].minDamage;
+    const damageByAccount=new Map(contributions.map(({accountId,damage})=>[accountId,Math.floor(damage)]));
+    const event=`boss:${bossId}:${lifeId}`;
+    const ids=contributions.filter(({damage})=>damage>=threshold)
       .map(({accountId})=>accountId).sort((a,b)=>a-b);
-    results.push(...yield* rewardEach(ids,'kun-boss',`boss:${bossId}:${lifeId}`,at));
+    const rewarded=yield* rewardEach(ids,'kun-boss',event,at);
+    rewards.push(...rewarded.map(result=>({...result,damage:damageByAccount.get(result.accountId)})));
+    for (const {accountId,damage} of contributions) {
+      if (damage<threshold) rewards.push({accountId,source:'kun-boss',event,gifts:[],damage:Math.floor(damage),ineligible:true});
+    }
   }
   yield* saveWorldBoss(bossId,state,now);
-  return results;
+  return {rewards,result:defeats.length ? yield* loadWorldBossResult(bossId) : undefined};
 }
 
 const failure=(message,status=409)=>({status,message});
@@ -170,24 +187,14 @@ export function lootTransactionError(error) {
 }
 
 function addGifts(player,gifts) {
-  const gear=gifts.filter(({id})=>id.startsWith('gear:'));
-  if (bagFreeSlots(player.equipment)<gear.length) return failure('Túi đồ đã đầy. Hãy dọn túi để nhận trang bị.');
-  const items=[];
   for (const {id,count} of gifts) {
     if (id==='linh-thach') player.currency.linhThach+=count;
     else if (id==='alchemy:frost') player.cultivation.initiation.alchemy.materials.frost+=count;
-    else if (id.startsWith('gear:')) {
-      const item=getEquipmentItem(id.slice(5));
-      if (!item || count!==1) throw new Error('Trang bị thưởng không tồn tại: '+id);
-      const instance=newItemInstanceId(player.equipment.inventory,item.id);
-      player.equipment.inventory.push(instance);
-      items.push(getEquipmentItem(instance));
-    } else {
+    else {
       if (!materialIds.has(id)) throw new Error('Vật phẩm thưởng không tồn tại: '+id);
       player.equipment.materials[id]=(player.equipment.materials[id]??0)+count;
     }
   }
-  return {status:200,items};
 }
 
 // The account store owns the transaction and the account write lock.
@@ -197,13 +204,13 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   let destination=location;
-  let gifts,exchange,claimedIds,marker,supply,exchangeSource;
+  let gifts,claimedIds,marker,supply;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
     const near=drill ? nearKheDrill(live?.map,live) :
-      site && live?.map===site.map && Math.hypot(live.x-site.x,live.y-site.y)<=40;
+      site && isNearItemPoint(site,live?.map,live);
     if (!near) return failure('Hãy đến gần điểm thu thập.');
     if (drill && !live.kheDrillPassed) {
       return failure('Hãy lướt né đường kiếm rồi chém phản kích vào bia.');
@@ -261,6 +268,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     }
   } else if (action==='study') {
     const plan=studyPlans.find(plan=>plan.id===id);
+    if (plan?.retired) return failure('Bản vẽ này đã ngừng sử dụng.');
     if (!plan || !player.equipment.materials[id]) return failure('Bạn chưa có bản vẽ này.');
     const key=learnedPlanKey(id);
     if (player.equipment.materials[key]) return failure('Bạn đã học bản vẽ này.');
@@ -268,7 +276,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     spend(id,1);
     gifts=[];
   } else if (action==='collection') {
-    if (id!=='tang-van-cac' || live?.map!=='tong-mon' || Math.hypot(live.x-3490,live.y-573)>55 ||
+    if (id!=='tang-van-cac' || !isNearItemPoint(relicCounter,live?.map,live,relicCounterRange) ||
         !relicIds.every(relic=>player.equipment.materials[relic])) return failure('Mang đủ bốn di vật tới Thủ các tại Tàng Vân Các.');
     marker='collection:'+id;
     const [prior]=yield query('select 1 as found from @loot_action_clock where account_id=? and source=?',accountId,marker);
@@ -310,40 +318,19 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
     gifts=mergeGifts(rows);
     claimedIds=rows.map(({event_id})=>event_id);
   } else {
-    exchange=lootExchanges.find(option=>option.id===id);
+    const exchange=lootExchanges.find(option=>option.id===id);
     if (!exchange) return failure('Món đổi không hợp lệ.',400);
-    if (exchange.cost.id==='vay-con-to' && !nearTideExchange(live?.map,live,52)) {
+    if (exchange.counter==='tide' && !nearTideExchange(live?.map,live)) {
       return failure('Hãy đến quầy đổi Bắc Minh tại Trấn Vọng Triều.');
     }
-    if (exchange.unique && player.equipment.materials[exchange.gift.id]) return failure('Bạn đã có phần thưởng này.');
-    if ([exchange.cost,exchange.extra].filter(Boolean).some(({id,count})=>(player.equipment.materials[id]??0)<count)) {
+    if (player.equipment.materials[exchange.gift.id]) return failure('Bạn đã có phần thưởng này.');
+    if ((player.equipment.materials[exchange.cost.id]??0)<exchange.cost.count) {
       return failure('Bạn chưa đủ nguyên liệu để đổi.');
     }
-    if (exchange.requires) {
-      const target=getEquipmentItem(exchange.gift.id.slice(5));
-      if (!canUseEquipment(player.tier,target)) return failure('Cần đạt Trúc Cơ tầng 1 để nâng đồ Bắc Minh.');
-      if (player.equipment.inventory.includes(targetId) && getEquipmentItem(targetId)?.blueprintId===exchange.requires) {
-        exchangeSource=targetId;
-      }
-      if (!exchangeSource) return failure('Hãy chọn món Vọng Triều cùng ô để nâng.');
-    }
     gifts=[exchange.gift];
-  }
-  const sourceIndex=exchangeSource ? player.equipment.inventory.indexOf(exchangeSource) : -1;
-  if (sourceIndex>=0) player.equipment.inventory.splice(sourceIndex,1);
-  const added=addGifts(player,gifts);
-  if (added.status!==200) return added;
-  if (exchangeSource) {
-    const upgraded=added.items[0];
-    const level=player.equipment.enhancements[exchangeSource]??0;
-    delete player.equipment.enhancements[exchangeSource];
-    if (level>1) player.equipment.enhancements[upgraded.id]=Math.floor(level*.75);
-    if (player.equipment.equipped[upgraded.slot]===exchangeSource) player.equipment.equipped[upgraded.slot]=upgraded.id;
-  }
-  if (exchange) {
     spend(exchange.cost.id,exchange.cost.count);
-    if (exchange.extra) spend(exchange.extra.id,exchange.extra.count);
   }
+  addGifts(player,gifts);
   if (getLive && ['harvest','collection','exchange'].includes(action)) {
     const latest=getLive();
     if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
@@ -353,6 +340,6 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,val
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
-  return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:added.items,action,id,
+  return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

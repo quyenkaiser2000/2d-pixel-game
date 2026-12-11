@@ -84,18 +84,27 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   assert.deepEqual(api.dungeonRun(third.accountId,id),run);
   assert.equal(api.dungeonRun(outsider.accountId,id),undefined);
 
-  async function mapReply(socket,match) {
-    const reply=new Promise(resolve=>socket.on('message',buffer=>{
-      const message=JSON.parse(buffer);
-      if (match(message)) resolve(message);
-    }));
-    socket.send(JSON.stringify({t:'map',m:id,runId:run.id}));
+  let request=0;
+  async function mapReply(socket,match,map=id) {
+    const reply=new Promise(resolve=>{
+      const handle=buffer=>{
+        const message=JSON.parse(buffer);
+        if (!match(message)) return;
+        socket.off('message',handle);
+        resolve(message);
+      };
+      socket.on('message',handle);
+    });
+    socket.send(JSON.stringify({t:'map',m:map,request:++request,runId:run.id}));
     return reply;
   }
+  const arrive=socket=>mapReply(socket,m=>m.t==='travel-result' && m.position,'tong-mon');
   const outsiderSocket=await outsider.connect();
-  assert.equal((await mapReply(outsiderSocket,m=>m.t==='dungeon-denied')).m,id);
+  await arrive(outsiderSocket);
+  assert.match((await mapReply(outsiderSocket,m=>m.t==='travel-result' && m.m===id)).message,/Lượt vào bí cảnh/);
   outsiderSocket.close();
   let memberSocket=await member.connect();
+  await arrive(memberSocket);
   const roomMessage=m=>m.m===id && m.iceBoss;
   assert.ok(await mapReply(memberSocket,roomMessage));
   const used=async player=>(await (await player.call('dungeons')).json()).items[0].used;
@@ -107,6 +116,7 @@ test('Tổ đội chỉ trừ lượt của người thật sự vào, giữ ph�
   await closed;
   assert.equal((await member.call('play',{action:'claim'})).status,200);
   memberSocket=await member.connect();
+  await arrive(memberSocket);
   assert.ok(await mapReply(memberSocket,roomMessage));
   assert.equal(await used(member),1);
   memberSocket.close();

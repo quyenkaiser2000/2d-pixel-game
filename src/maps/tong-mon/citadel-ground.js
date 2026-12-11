@@ -1,7 +1,7 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {outline,path} from './inlay-art.js';
-import {citadelFlights,citadelGroundY,citadelLandings,citadelPlatform,citadelStairCheek,citadelView,
-  courtAxis} from './plaza-layout.js';
+import {citadelFlights,citadelLandings,citadelPlatform,citadelStairCheek,citadelView,citadelWallFootY,
+  citadelWallHeight,courtAxis} from './plaza-layout.js';
 import {drawApproach} from './van-kiem-architecture.js';
 
 const stairStone={
@@ -11,78 +11,107 @@ const stairStone={
   shadow:'#4e5752',joint:'#8d9182',riserJoint:'#575e55',fleck:'#767d6a50',
   landing:['#b3b39f','#94998b','#8b9080','#656c63','#d9bb79'],groundShadow:'#353e426c'
 };
-const rockTones=['#687374','#546366','#4d5d61','#5d6b6e','#45565b','#586666'];
 const widthAtTop=citadelFlights[0].topWidth/2;
-const terraceLift=citadelGroundY(0)-citadelView.doorY;
-const rimHeights=[.36,.23,.23,.36,.55,.74,.83,.88,.94,1.13,1.13,.94,.88,.83,.74,.55];
-const rim=citadelPlatform.map(([x,y],i)=>[x+(courtAxis-x)*.029,
-  y-terraceLift*rimHeights[i]]);
+const wallCrown=citadelWallFootY-citadelWallHeight;
+const terraceDeck=citadelPlatform.map(([x,y])=>[x,y-citadelWallHeight]);
+const paleStone=['#9a9f90','#9da193','#919a8d','#a2a394','#969a8d'];
+const darkStone=['#7e8b82','#808e84','#74847c','#869188','#78857d'];
+const deckStone=['#a6afa2','#acb3a5','#a9b0a1','#b2b6a5'];
 
-function mountain(ctx) {
-  const random=randomFrom(25184);
-  polygon(ctx,'#293a476c',citadelPlatform.map(([x,y])=>[x+7,y+7]));
-  polygon(ctx,'#414f57',citadelPlatform);
-  polygon(ctx,'#6a7676',rim);
-  for(let i=3;i<rim.length;i++) {
-    const next=(i+1)%rim.length, a=rim[i],b=rim[next],c=citadelPlatform[next],d=citadelPlatform[i];
-    const face=[a,b,c,d];
-    polygon(ctx,rockTones[(i-3)%rockTones.length],face);
-    ctx.save();
-    path(ctx,face);
-    ctx.clip();
-    const left=Math.min(a[0],b[0],c[0],d[0]),right=Math.max(a[0],b[0],c[0],d[0]);
-    const top=Math.min(a[1],b[1]),bottom=Math.max(c[1],d[1]);
-    for(let x=left-10;x<right+10;) {
-      const w=13+random()*32,y=top+random()*19,drift=random()*26-12,foot=bottom+8;
-      const shoulder=[x+w*.66,y+23+random()*23],toe=[x+drift+w*.65,foot];
-      const split=[x+drift*.55,y+(foot-y)*.58];
-      polygon(ctx,i<9?'#31474e80':'#394d547e',[[x,y-18],[x+w,y+3],shoulder,toe,split]);
-      polygon(ctx,'#a0ada344',[[x-1,y-15],[x+7,y-4],split,toe,[x+drift-7,foot-2],[x-7,y+31]]);
-      outline(ctx,[shoulder,[shoulder[0]-w*.23,shoulder[1]+9],split], '#455254',1.1,false);
-      for(let j=0;j<4;j++) {
-        const px=x+random()*w,py=y+15+random()*(foot-y);
-        outline(ctx,[[px-1,py],[px+5,py+2],[px+9+random()*9,py+1]],'#b0b2a23d',1,false);
-      }
-      x+=w;
+function deck(ctx,points,seed) {
+  const random=randomFrom(seed);
+  const left=Math.min(...points.map(([x])=>x)),right=Math.max(...points.map(([x])=>x));
+  const top=Math.min(...points.map(([,y])=>y)),bottom=Math.max(...points.map(([,y])=>y));
+  polygon(ctx,'#788980',points);
+  ctx.save();
+  path(ctx,points);
+  ctx.clip();
+  for(let y=top,row=0;y<bottom;y+=14,row++) {
+    for(let x=left-17*(row%2);x<right;x+=34) {
+      pixel(ctx,x,y,33,13,deckStone[Math.floor(random()*deckStone.length)]);
+      pixel(ctx,x+1,y,30,1,'#dfdfc77b');
+      pixel(ctx,x+5+random()*13,y+6+random()*5,3+random()*7,1,'#70857955');
     }
-    ctx.restore();
-    outline(ctx,[a,b],'#a7afa485',1.1,false);
+  }
+  ctx.restore();
+}
+
+function wallFace(ctx,a,b,height,stones,seed) {
+  const [left,right]=a[0]<b[0]?[a,b]:[b,a];
+  const span=right[0]-left[0],random=randomFrom(seed);
+  ctx.save();
+  ctx.transform(1,(right[1]-left[1])/span,0,1,...left);
+  ctx.beginPath();
+  ctx.rect(0,0,span,height);
+  ctx.clip();
+  pixel(ctx,0,0,span,height,'#53635f');
+  const block=span<40?15:39;
+  for(let y=7,row=0;y<height-4;y+=9,row++) {
+    for(let x=-(row%2)*Math.floor(block*.45);x<span;x+=block) {
+      const shade=stones[Math.floor(random()*stones.length)];
+      pixel(ctx,x,y,block-1,8,shade);
+      pixel(ctx,x+1,y,block-3,1,'#e0d7b848');
+      pixel(ctx,x+block-2,y+1,1,7,'#40565355');
+      pixel(ctx,x+3+random()*(block-10),y+4,3+random()*3,1,'#c3c8ad55');
+    }
+  }
+  pixel(ctx,0,0,span,2,'#c5c7ab');
+  pixel(ctx,0,2,span,3,stones[0]);
+  pixel(ctx,0,5,span,2,'#435952');
+  pixel(ctx,0,height-6,span,2,'#b3b8a4');
+  pixel(ctx,0,height-4,span,3,stones[1]);
+  pixel(ctx,0,height-1,span,1,'#546660');
+  ctx.restore();
+}
+
+function buttress(ctx,x,y,foot,half) {
+  const width=half+2;
+  polygon(ctx,'#6879717a',[[x+half,y],[x+half+6,y+5],[x+width+6,foot],[x+width,foot]]);
+  polygon(ctx,'#636e64',[[x-half,y],[x+half,y],[x+width,foot],[x-width,foot]]);
+  polygon(ctx,'#aeb3a0',[[x-half+1,y],[x+half-3,y],[x+width-3,foot-4],[x-width+2,foot-4]]);
+  outline(ctx,[[x-half+2,y+4],[x-width+3,foot-4]],'#c8cbad',1,false);
+  pixel(ctx,x-width,foot-5,width*2,4,'#879489');
+  pixel(ctx,x-width,foot-5,width*2,1,'#c7cbb1');
+  pixel(ctx,x-half-1,y,2*half+2,3,'#b7baa3');
+}
+
+function relief(ctx,x,y,width) {
+  const groove=[[x-width/2+3,y],[x+width/2-3,y],[x+width/2,y+3],[x+width/2,y+9],
+    [x+width/2-3,y+12],[x-width/2+3,y+12],[x-width/2,y+9],[x-width/2,y+3]];
+  polygon(ctx,'#788479',groove);
+  outline(ctx,groove,'#aeb39f',1);
+  for(let dx=-width/2+9;dx<=width/2-7;dx+=8) {
+    outline(ctx,[[x+dx-3,y+6],[x+dx,y+3],[x+dx+3,y+6],[x+dx,y+9]],'#c4b993',.85);
   }
 }
 
-function retainingWall(ctx,side) {
-  const x=offset=>courtAxis+side*offset;
-  const left=x(side<0?450:48);
-  const edge=[[widthAtTop,434],[226,434],[249,415],[354,415],[386,398],[444,398]];
-  const front=[[439,440],[390,465],[351,495],[255,510],[232,505],[104,516]];
-  const wall=[...edge,...front].map(([u,v])=>[x(u),v]);
-  polygon(ctx,'#6b7068',wall);
-  ctx.save();
-  path(ctx,wall);
-  ctx.clip();
-  for(let y=399,row=0;y<516;y+=9,row++) {
-    pixel(ctx,left,y,402,8,row%3===0?'#949385':row%3===1?'#81857a':'#777c74');
-    pixel(ctx,left,y+1,402,1,'#b9b5a077');
-    for(let u=59+row%2*17;u<449;u+=32) pixel(ctx,x(u),y,1,8,'#596260');
+function lowerRampart(ctx) {
+  const front=terraceDeck.slice(4);
+  const edge=citadelPlatform.slice(4);
+  polygon(ctx,'#394e484a',[...edge,...edge.map(([x,y])=>[x+4,y+6]).reverse()]);
+  deck(ctx,terraceDeck,25184);
+  for(let i=0;i<front.length-1;i++) {
+    wallFace(ctx,front[i],front[i+1],citadelWallHeight,i===1?paleStone:darkStone,1660+i);
   }
-  ctx.restore();
-  outline(ctx,edge.map(([u,v])=>[x(u),v]),'#4c5757',7,false);
-  outline(ctx,edge.map(([u,v])=>[x(u),v-2]),'#c3bfab',2.4,false);
-  for(const [u,y,w] of [[165,453,84],[298,432,83],[414,412,34]]) {
-    const mid=x(u),half=w/2;
-    pixel(ctx,mid-half,y,w,11,'#606864');
-    pixel(ctx,mid-half+2,y+1,w-4,9,'#999b8b');
-    for(let dx=-half+9;dx<half-6;dx+=8) {
-      outline(ctx,[[mid+dx-3,y+6],[mid+dx,y+3],[mid+dx+3,y+6],[mid+dx,y+8]],'#c4b58c',.9);
-    }
+  for(const side of [-1,1]) {
+    for(const offset of [120,226,334,437]) buttress(ctx,courtAxis+side*offset,wallCrown,citadelWallFootY,7);
+    for(const offset of [173,280,385]) relief(ctx,courtAxis+side*offset,wallCrown+11,65);
   }
-  for(const [u,v,depth] of [[110,434,75],[224,433,72],[351,414,70],[416,398,53]]) {
-    const a=x(u)-7;
-    polygon(ctx,'#565f5c',[[a,v],[a+14,v],[a+17,v+depth],[a-2,v+depth]]);
-    polygon(ctx,'#999b8c',[[a+1,v],[a+10,v],[a+12,v+depth-3],[a-1,v+depth-3]]);
-    pixel(ctx,a-3,v+depth-6,21,5,'#777b6f');
-    pixel(ctx,a-3,v+depth-6,21,1,'#b4b29d');
+}
+
+function upperRampart(ctx,side) {
+  const x=offset=>courtAxis+side*offset,door=citadelView.doorY,height=44;
+  const offsets=[[widthAtTop,door],[224,door],[249,415],[354,415],[383,398],[450,398]];
+  const edge=offsets.map(([offset,y])=>[x(offset),y]);
+  const shadow=edge.map(([px,y])=>[px+3,y+height+5]);
+  polygon(ctx,'#4259515e',[...edge,...shadow.reverse()]);
+  deck(ctx,[...edge,[x(450),328],[x(widthAtTop),315]],7500+side);
+  for(let i=0;i<edge.length-1;i++) {
+    wallFace(ctx,edge[i],edge[i+1],height,i%2?darkStone:paleStone,71830+i);
   }
+  for(const [offset,y] of [[109,door],[218,door],[255,415],[349,415],[391,398],[443,398]])
+    buttress(ctx,x(offset),y,y+height,5);
+  for(const [u,y,w] of [[165,door,72],[301,415,65],[417,398,29]]) relief(ctx,x(u),y+10,w);
 }
 
 function balustrade(ctx,a,b,y) {
@@ -102,8 +131,8 @@ function balustrade(ctx,a,b,y) {
 }
 
 export function drawCitadelGround(ctx) {
-  mountain(ctx);
-  for(const side of [-1,1]) retainingWall(ctx,side);
+  lowerRampart(ctx);
+  for(const side of [-1,1]) upperRampart(ctx,side);
   const x=courtAxis,door=citadelView.doorY;
   polygon(ctx,'#aca995',[[x-61,door-4],[x+61,door-4],[x+widthAtTop,door],[x-widthAtTop,door]]);
   drawApproach(ctx,citadelFlights,citadelLandings,citadelStairCheek,stairStone,71831,(g,x,top,bottom,ink,trim)=>{

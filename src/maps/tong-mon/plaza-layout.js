@@ -1,4 +1,4 @@
-import {hallGroundY,pointInOutline,stairHalfWidthAt,swordHallView} from './island-layout.js';
+import {pointInOutline,stairHalfWidthAt,swordHallView} from './island-layout.js';
 
 export const courtAxis=1700;
 export const greatGateY=1334;
@@ -70,23 +70,23 @@ const palaceStairs={x:courtAxis,top:746,bottom:859,width:206,run:10};
 const sideStairs=[1305,2095].map(x=>({x,top:788,bottom:848,width:68,run:10}));
 const entranceStairs={x:courtAxis,top:1120,bottom:1180,width:176,run:10};
 const hallFlight=(top,bottom,topWidth,width,run)=>({x:courtAxis,top,bottom,topWidth,width,run,painted:true});
-export const citadelFlights=[hallFlight(434,470,112,134,6),hallFlight(486,528,154,178,7),
-  hallFlight(546,594,198,226,8)];
-export const citadelLandings=[{x:courtAxis,top:470,bottom:486,topWidth:134,width:154},
-  {x:courtAxis,top:528,bottom:546,topWidth:178,width:198}];
+export const citadelFlights=[hallFlight(434,470,112,128,6),hallFlight(486,528,140,156,7),
+  hallFlight(546,586,168,184,8)];
+export const citadelLandings=[{x:courtAxis,top:470,bottom:486,topWidth:128,width:140},
+  {x:courtAxis,top:528,bottom:546,topWidth:156,width:168}];
 export const citadelStairCheek=11;
-export const citadelView={...swordHallView,doorY:citadelFlights[0].top,groundHeight:-137};
-export const citadelGroundY=depth=>hallGroundY(citadelView,depth);
+export const citadelView={depthScale:swordHallView.depthScale,heightScale:swordHallView.heightScale,
+  doorY:citadelFlights[0].top};
 export const citadelPlan={
   main:{left:-219,right:219,back:-212,front:0},
   wings:[{left:-404,right:-189,back:-204,front:-82},{left:189,right:404,back:-204,front:-82}],
   wingsEnd:[{left:-454,right:-359,back:-171,front:-72},{left:359,right:454,back:-171,front:-72}]
 };
-export const citadelPlatform=[
-  [-466,344],[-392,318],[384,318],[465,344],[481,436],[470,493],[431,527],
-  [352,547],[238,553],[193,571],[-191,571],[-242,552],[-361,546],[-438,522],
-  [-475,491],[-483,436]
-].map(([x,y])=>[courtAxis+x,y]);
+export const citadelWallHeight=53;
+export const citadelWallFootY=553;
+export const citadelPlatform=[[-474,367],[-445,349],[445,349],[474,367],
+  [474,535],[445,citadelWallFootY],[-445,citadelWallFootY],[-474,535]]
+  .map(([offset,y])=>[courtAxis+offset,y]);
 const citadelSections=[...citadelFlights,...citadelLandings];
 export function citadelSolidAt(x,y) {
   if(x<hallCliff.x || x>hallCliff.x+hallCliff.w || y>citadelFlights.at(-1).bottom) return false;

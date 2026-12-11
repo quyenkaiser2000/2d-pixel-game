@@ -13,7 +13,7 @@ import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
 import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
-import {citadelPlatform,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
+import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
 
 export {terrainNoise} from './range-art.js';
@@ -324,7 +324,7 @@ const landmarks=[
   }),];
 
 export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
-  const plazaTop=Math.min(...citadelPlatform.map(([,y])=>y))-40;
+  const plazaTop=Math.min(...citadelPlatform.map(([,y])=>y))-citadelWallHeight-4;
   const plaza={x:grounds.x-24,y:plazaTop,w:grounds.w+48,h:grounds.y+grounds.h+43-plazaTop};
   const landmarkArt=new Map();
   let plazaArt,moonArt;

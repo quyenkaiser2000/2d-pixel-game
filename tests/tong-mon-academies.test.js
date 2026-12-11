@@ -6,7 +6,7 @@ import {
 } from '../src/maps/tong-mon/island-layout.js';
 import {createLand,guides,herbBedAt,roads,segments,stairAt,trainingLocations} from '../src/maps/tong-mon/layout.js';
 import {herbHall,herbHallCheek,herbHallCourt,herbHallFlights,herbHallSolidAt} from '../src/maps/tong-mon/herb-hall-layout.js';
-import {citadelFlights,citadelLandings,citadelSolidAt,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
+import {citadelFlights,citadelLandings,citadelWallFootY,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
@@ -124,9 +124,11 @@ test('Thiên Môn Điện has a continuous climb to the door and a clear east pa
     }
   }
   for(const side of [-1,1]) {
-    assert.ok(citadelSolidAt(x+side*315,516));
-    assert.ok(clear(x+side*315,571));
+    assert.equal(clear(x+side*315,citadelWallFootY-1),false);
+    assert.equal(clear(x+side*315,citadelWallFootY+1),true);
   }
+  assert.equal(traceWalk(clear,x-410,citadelWallFootY+8,820,0,2).blocked,true);
+  assert.equal(traceWalk(clear,x-410,citadelFlights.at(-1).bottom+4,820,0,2).blocked,false);
   assert.equal(traceWalk(clear,skywalk.west.x,skywalk.y,94,0,2).blocked,false);
   const elder=guides.find(guide=>guide.id==='elder');
   assert.ok(clear(elder.x,elder.y));

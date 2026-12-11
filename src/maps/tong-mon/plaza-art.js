@@ -1,6 +1,6 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawCitadelGround} from './citadel-ground.js';
-import {bellFootings, courtAxis, courtRails, courtWalls, galleries,
+import {bellFootings, citadelFlights, citadelStairCheek, courtAxis, courtRails, courtWalls, galleries,
   gardens, gatePavilions, lowerCourt, mainCourt, pavilionPlatform,
   ring, ritualPondEdge, ritualPondOutline, ritualPonds, ritualTablet, skywalk, upperCourt} from './plaza-layout.js';
 
@@ -429,8 +429,9 @@ export function drawPlaza(ctx) {
   base(ctx,upperCourt,slate);
   avenue(ctx,courtAxis-88,1130,176,205);
   avenue(ctx,courtAxis-103,795,206,335);
-  avenue(ctx,courtAxis-103,555,206,248);
-  inlaidPath(ctx,575,737,136);
+  const {bottom,width}=citadelFlights.at(-1),approachWidth=width+citadelStairCheek*2;
+  avenue(ctx,courtAxis-approachWidth/2,bottom,approachWidth,upperCourt.y+upperCourt.h-bottom);
+  inlaidPath(ctx,bottom+18,737,136,656);
   inlaidPath(ctx,873,1108,144,1063);
   inlaidPath(ctx,1185,1296,119);
   drawCitadelGround(ctx);

@@ -1,13 +1,15 @@
-import {arenaStairs,gatePavilions,hitsArenaEdge,hitsPavilionBase,pavilionPlatform,ring} from '../src/maps/tong-mon/plaza-layout.js';
+import {arenaStairs,braziers,courtAxis,gatePavilions,hitsArenaEdge,hitsPavilionBase,
+  pavilionPlatform,ring,ritualBrazierBase,ritualBrazierSolidAt} from '../src/maps/tong-mon/plaza-layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {bridgeOffset,slideAlongBridge} from '../src/maps/tong-mon/bridges.js';
 import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
-import {islandPools} from '../src/maps/tong-mon/island-layout.js';
+import {islandPools,islandWaterAt,sealGate,sealSolidAt,sealTerraceStair,swordHallFootprintAt,swordPlaza,
+  stairHalfWidthAt,swordPlazaSolidAt,swordStairFlights,swordStairLandings} from '../src/maps/tong-mon/island-layout.js';
 import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
-import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairs} from '../src/maps/tong-mon/layout.js';
+import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairAt,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 
@@ -70,6 +72,27 @@ test('Walking toward either bank follows the railing out of the bridge mouth',()
   }
 });
 
+test('The Trấn Uyên bank apron has a clear lane between solid terminal posts',()=>{
+  const land=createLand();
+  const bridge=land.crossings.find(({id})=>id==='eastern');
+  const [far,near]=bridge.rails;
+  const walk=(x,y)=>!land.bridgeRailAt(x,y) && (Boolean(land.bridgeAt(x,y)) || land.marginAt(x,y)>=5);
+  assert.ok(far.last>bridge.end);
+  assert.equal(far.last,near.last);
+  for(const {lateral,last} of bridge.rails) {
+    assert.equal(land.bridgeRailAt(...bridgeOffset(bridge.along(last+2),lateral))?.id,bridge.id);
+    assert.ok(walk(...bridgeOffset(bridge.along(last+9),lateral)));
+  }
+  for(const lateral of [-16,0,16]) {
+    const from=bridgeOffset(bridge.along(bridge.end-29),lateral);
+    const to=bridgeOffset(bridge.along(bridge.end+44),lateral);
+    for(const [a,b] of [[from,to],[to,from]]) {
+      const crossing=traceWalk(walk,...a,b[0]-a[0],b[1]-a[1],1);
+      assert.equal(crossing.blocked,false,`landing lane at offset ${lateral}`);
+    }
+  }
+});
+
 test('Linh Dược rows and quest herbs leave the center aisle open',()=>{
   assert.equal(herbBeds.length,6);
   assert.equal(new Set(herbs.map(herb=>herb.id)).size,3);
@@ -115,6 +138,32 @@ test('Gate columns block movement while the center of each passage remains clear
       for(const x of [site.x-18,site.x,site.x+18]) assert.equal(solid(x,y),false,site.name);
     }
   }
+});
+
+test('The four ritual brazier bases block their footprint and leave the center aisle open',()=>{
+  const {rx,ry}=ritualBrazierBase;
+  assert.equal(braziers.length,4);
+  for(const {x,y} of braziers) {
+    assert.ok(ritualBrazierSolidAt(x+rx,y));
+    assert.ok(ritualBrazierSolidAt(x,y+ry));
+    assert.equal(ritualBrazierSolidAt(x+rx,y+ry),false);
+    assert.equal(ritualBrazierSolidAt(x,y+ry+1),false);
+  }
+  for(const offset of [-55,0,55]) {
+    assert.equal(traceWalk((x,y)=>!ritualBrazierSolidAt(x,y),courtAxis+offset,1100,0,-255).blocked,false);
+  }
+});
+
+test('The Trấn Uyên stairs lead through the middle of the gate between solid footings',()=>{
+  const {x,top,bottom,width}=sealTerraceStair;
+  assert.ok(stairs.includes(sealTerraceStair));
+  const footingAt=createSceneryCollision([sealGate]);
+  const clear=(px,py)=>!sealSolidAt(px,py)&&!footingAt(px,py);
+  for(const offset of [-22,0,22]) {
+    assert.equal(traceWalk(clear,x+offset,bottom+8,0,sealGate.y-34-bottom-8).blocked,false);
+  }
+  assert.equal(clear(x-width/2-8,top+4),false);
+  assert.equal(clear(x+width/2+8,top+4),false);
 });
 
 test('The Sơn Môn stair flights open into both switchback landings',()=>{
@@ -199,6 +248,34 @@ test('The training arena stairs meet the floor without a collision seam',()=>{
     }
   }
   assert.ok(hitsArenaEdge(ring.x+96,ring.y+45));
+});
+
+test('Vấn Kiếm Điện has a continuous climb, solid stair cheeks, and a closed doorway',()=>{
+  const land=createLand();
+  const [porch,,lower]=swordStairFlights;
+  const {x}=swordPlaza;
+  const canWalk=(px,py)=>land.marginAt(px,py)>=5 && !islandWaterAt(px,py,4) && !swordPlazaSolidAt(px,py);
+  for(const dx of [-22,0,22]) {
+    const y=lower.bottom+12;
+    assert.equal(traceWalk(canWalk,x+dx,y,0,porch.top+1-y).blocked,false);
+    assert.equal(canWalk(x+dx,porch.top-2),false);
+  }
+  for(const flight of swordStairFlights) {
+    const y=(flight.top+flight.bottom)/2;
+    assert.equal(stairAt(x,y),flight);
+    for(const sign of [-1,1]) {
+      const edge=stairHalfWidthAt(flight,y);
+      assert.equal(canWalk(x+sign*(edge-3),y),true);
+      assert.equal(canWalk(x+sign*(edge+4),y),false);
+    }
+  }
+  for(const {top,bottom} of swordStairLandings) assert.equal(stairAt(x,(top+bottom)/2),undefined);
+  const hall=swordHallFootprintAt(x), tower=swordHallFootprintAt(x+180);
+  assert.ok(tower.front<hall.front);
+  assert.ok(hall.front-hall.back>70);
+  assert.equal(canWalk(x+174,tower.front-2),false);
+  assert.equal(canWalk(x+174,tower.front+2),true);
+  assert.equal(canWalk(x+155,swordPlaza.plinth.face+9),false);
 });
 
 test('Terrain worker samples stay aligned with the playable bank and bridge geometry',()=>{

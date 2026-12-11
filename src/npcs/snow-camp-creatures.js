@@ -1,5 +1,6 @@
 import {clamp, ellipse, pixel} from '../engine/pixels.js';
 import {loadAtlases} from '../engine/assets.js';
+import {gameFont} from '../engine/game-font.js';
 
 const cellWidth=64, cellHeight=48;
 const footX=32, footY=38;
@@ -41,7 +42,7 @@ function frameFor(mob, profile, time, reduced) {
 
 function drawNameplate(ctx, mob, x, y, height, targeted) {
   const baseline=y-height-8;
-  ctx.font='700 8px system-ui, sans-serif';
+  ctx.font=gameFont(8);
   ctx.textAlign='center';
   const width=Math.max(35,Math.ceil(ctx.measureText(mob.name).width)+10);
   const hp=clamp(mob.hp/mob.maxHp,0,1);

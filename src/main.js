@@ -15,6 +15,7 @@ import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
 import { loadAtlases } from './engine/assets.js';
+import { loadGameFont } from './engine/game-font.js';
 import { createGame } from './engine/game.js?v=practice-path';
 import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
@@ -1518,7 +1519,11 @@ view.addEventListener('pointerdown', async event => {
     event.preventDefault();
     return;
   }
-  if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch' || !point) return;
+  if (!point) return;
+  if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') {
+    if (event.button === 0 && game.pickTrainingTarget?.(point.x,point.y,autoCombat.stop)) event.preventDefault();
+    return;
+  }
   event.preventDefault();
   autoCombat.stop();
   if (event.button === 2) {
@@ -1805,7 +1810,8 @@ async function showMap(id, route) {
     const [module, atlases] = await Promise.all([
       loadModule().then(module => { markLoaded(); return module; }),
       loadAtlases(files, markLoaded),
-      covered
+      covered,
+      loadGameFont()
     ]);
     if (token !== request) return;
     phase = 'Khởi tạo bản đồ';

@@ -1,6 +1,6 @@
 import {createMountZoom} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
-import {createTrainingTargets,drawTarget} from '../../npcs/training-target.js';
+import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
 import {banners,bell,buildings,district,landmarks,lampPosts,mapHeight,mapWidth,planters,riverAt,riverRocks,spawn,
   square,stairs,stalls,trainingSites,trees,villagers,walkable} from './layout.js';
 import {drawBanner,drawBeacon,drawLever,drawPlanter,drawStele,drawVillager,materialSprites} from './scenery.js';
@@ -124,7 +124,7 @@ export function createMap(ctx,atlases,player) {
     g.drawImage(item.image,0,0,width,height);
     masks.set(item.image,{width,height,alpha:g.getImageData(0,0,width,height).data});
   }
-  const posts=createTrainingTargets(trainingSites);
+  const posts=createTrainingTargets(trainingSites,'coastal');
   const objects=[...scenery,...banners,...planters,...villagers,...landmarks,{kind:'beacon',type:'shrine',name:'Quảng trường Bến Đèn',
     x:square.x,y:square.y},...posts.map(item=>Object.assign(item,{kind:'target'}))].sort((a,b)=>a.y-b.y);
   const amber=lightSprite('248,167,75'),blue=lightSprite('66,185,200');
@@ -142,9 +142,9 @@ export function createMap(ctx,atlases,player) {
     {x:bell.x,y:bell.y-12,r:177,haloY:bell.y-57,small:69,force:.75,lower:true}
   ];
 
-  function drawObject(g,item,time) {
+  function drawObject(g,item,time,reduced=false) {
     if(item.image) drawSprite(g,item);
-    else if(item.kind==='target') drawTarget(g,item);
+    else if(item.kind==='target') drawTarget(g,item,reduced);
     else if(item.kind==='person') drawVillager(g,item,time);
     else if(item.kind==='beacon') drawBeacon(g,time,state.drain>.48);
     else if(item.kind==='lever') drawLever(g,item,state.drain>0);
@@ -261,7 +261,7 @@ export function createMap(ctx,atlases,player) {
         const item=objects[i];
         if(!item || !visible(item.x,item.y,(item.w??32)/2,item.h??62)) continue;
         if(!isOpen() && (item.kind==='target' || (item.kind==='lamp'&&item.y>=stairs.bottom))) continue;
-        drawObject(ctx,item,time);
+        drawObject(ctx,item,time,effects.reducedEffects.matches);
       }
       drawLights(true);
 
@@ -294,12 +294,14 @@ export function createMap(ctx,atlases,player) {
       }
       effects.drawCombatMotes();
       effects.drawPowder();
+      if(isOpen()) drawTrainingDamage(ctx,posts,effects.reducedEffects.matches);
       ctx.restore();
     };
   }
 
   return {
     title,mapWidth,mapHeight,spawn,objects,trainingPosts:posts,canWalk,terrainNoise,createOverview,createRenderer,
+    canLockTraining:isOpen,
     leavesFootprint:(x,y)=>y>=820&&canWalk(x,y),emitsDashDust:(x,y)=>y>=820&&canWalk(x,y),
     createActivities:({hero},hud)=>activities(hero,hud,state),
     environment:{

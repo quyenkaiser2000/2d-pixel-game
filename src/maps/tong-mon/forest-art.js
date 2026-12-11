@@ -65,9 +65,17 @@ const branchLayouts={
     [.49,.56,.37,1], [.57,.63,-.26,-1],
     [.69,.75,-.23,1], [.74,.80,.16,-1], [.84,.91,.12,1]
   ],
+  hillsidePine:[
+    [.26,.37,-.35,1], [.35,.48,.26,-1], [.45,.59,.35,1],
+    [.55,.67,-.22,1], [.68,.83,.20,-1], [.77,.89,.14,1], [.83,.94,-.13,-1]
+  ],
   broad:[
     [.28,.61,-.34,1], [.38,.72,.36,1], [.48,.79,-.22,-1],
     [.57,.87,.21,-1], [.68,.91,-.11,1]
+  ],
+  oldGold:[
+    [.22,.57,-.39,1], [.33,.62,.36,1], [.41,.78,-.28,-1],
+    [.51,.78,.25,1], [.59,.87,.21,-1], [.67,.91,-.16,1], [.76,.96,.08,-1]
   ],
   cascade:[
     [.33,.57,-.37,1], [.44,.66,.37,1], [.53,.75,-.25,-1],
@@ -96,21 +104,22 @@ function branchOutline(ctx,path,rear,bare) {
   }
 }
 
-function growBranches({w,top,trunk,boughs},form,trunkX,random) {
+function growBranches({w,top,trunk,boughs},form,layout,trunkX,random) {
   const pine=form==='pine', bare=form==='bare', hanging=form==='cascade';
   const mirror=random()<.5?-1:1, mature=boughs>5;
   const spreadBias=(random()-.5)*.32;
+  const limbWeight=layout==='oldGold'?1.22:layout==='hillsidePine'?.91:1;
   const endX=x=>clamp(x,-w*.45,w*.45);
   const endY=y=>Math.max(-top+4,y);
   const limbs=[];
-  for(const [height,tipHeight,spread,depth] of branchLayouts[form]) {
+  for(const [height,tipHeight,spread,depth] of branchLayouts[layout]) {
     if(!mature && depth<0 && height>.55) continue;
     const y=-top*(height+(random()-.5)*.046), x=trunkX(-y);
     const side=Math.sign(spread)*mirror;
     const reach=spread*w*mirror*(.92+random()*.15+side*spreadBias);
     const tx=endX(x+reach), ty=endY(-top*(tipHeight+(random()-.5)*.046));
     const dx=tx-x, dy=ty-y;
-    const radius=trunk*(1-height)**1.34*(depth<0?.68:.92);
+    const radius=trunk*(1-height)**1.34*(depth<0?.68:.92)*limbWeight;
     const elbowY=y+dy*.50-top*(hanging?.105:.031);
     const shoulderY=y+dy*.88-top*(hanging?.145:pine?-.018:.028);
     const main=[[x,y,radius],[x+dx*.29,elbowY,radius*.78],
@@ -226,6 +235,48 @@ function leafPad(ctx,x,y,rx,ry,palette,random,bright,pine) {
   }
 }
 
+function oldGoldPad(ctx,x,y,rx,ry,palette,random,bright) {
+  const phase=random()*TAU, turn=random()<.5?-1:1;
+  const sprays=canopyClusters.map(([dx,dy,width,height])=>({
+    x:x+rx*(dx*turn+(random()-.5)*.17),y:y+ry*(dy+(random()-.5)*.26),
+    w:rx*width*(.86+random()*.22),h:ry*height*(.79+random()*.29)
+  })).sort((a,b)=>a.y-b.y);
+  for(const spray of sprays) leafLobe(ctx,spray.x,spray.y+1,spray.w,spray.h,phase,palette[0]);
+  for(const [index,spray] of sprays.entries()) {
+    const {x:cx,y:cy,w,h}=spray;
+    leafLobe(ctx,cx,cy,w*.91,h*.86,phase+index,palette[1]);
+    leafLobe(ctx,cx-w*.06,cy-h*.18,w*.77,h*.62,phase+index,palette[bright?2:1]);
+    for(let i=0;i<Math.ceil(w*1.2);i++) {
+      const a=random()*TAU,r=Math.sqrt(random())*.89;
+      const dx=Math.cos(a)*w*r,dy=Math.sin(a)*h*r;
+      const size=1+random()*2;
+      const light=bright && dy<h*-.10;
+      pixel(ctx,cx+dx,cy+dy,size,1,light?palette[i%5===0?4:3]:palette[2]);
+      if(light && i%3===0) pixel(ctx,cx+dx-1,cy+dy+1,2,1,palette[2]);
+    }
+  }
+}
+
+function needlePad(ctx,x,y,rx,ry,palette,random,bright,_pine,direction) {
+  const phase=random()*TAU;
+  const sprays=[[-.55,.23,.43],[-.16,-.45,.53],[.30,-.58,.46],[.64,-.04,.35]];
+  leafLobe(ctx,x,y+.5,rx*.72,ry*.91,phase,palette[0]);
+  for(const [dx,dy,spread] of sprays) {
+    const cx=x+dx*rx*direction,cy=y+(dy+(random()-.5)*.29)*ry;
+    const w=rx*spread*(.83+random()*.23),h=ry*(.49+random()*.24);
+    leafLobe(ctx,cx,cy+.5,w,h,phase+dx*6,palette[0]);
+    leafLobe(ctx,cx-w*.07,cy-h*.15,w*.84,h*.76,phase+dx*6,palette[1]);
+    if(bright) leafLobe(ctx,cx-w*.05,cy-h*.32,w*.67,h*.48,phase+dx*6,palette[2]);
+    for(let i=0;i<Math.ceil(w*1.05);i++) {
+      const sx=(random()-.5)*w*1.59,sy=(random()-.69)*h;
+      if((sx/w)**2+(sy/h)**2>.69) continue;
+      const px=cx+sx,py=cy+sy,tip=px+direction*(i%3===0?2:1);
+      pixel(ctx,px,py,2,1,palette[bright&&i%4===0?3:2]);
+      pixel(ctx,tip,py-1,1,1,palette[bright&&i%9===0?4:2]);
+    }
+  }
+}
+
 function branchLeaves(ctx,tip,form,colors,random,foliageRandom) {
   const {x,y,leaf}=tip, pine=form==='pine';
   const drawPad=foliageRandom?leafPad:legacyLeaves;
@@ -246,7 +297,7 @@ function branchLeaves(ctx,tip,form,colors,random,foliageRandom) {
   }
 }
 
-function drawLimbs(ctx,limbs,form,palette,random,foliageRandom,rear) {
+function drawLimbs(ctx,limbs,form,palette,random,foliageRandom,rear,drawPad) {
   const bare=form==='bare';
   const visible=limbs.filter(({depth})=>(depth<0)===rear);
   for(const {paths} of visible) for(const path of paths) branchOutline(ctx,path,rear,bare);
@@ -257,11 +308,12 @@ function drawLimbs(ctx,limbs,form,palette,random,foliageRandom,rear) {
   for(const {path,leaf,outer} of buds) {
     const [x,y]=path.at(-1), [px,py]=path.at(-2);
     const rx=leaf*(.93+random()*.14),ry=rx*(pine?.34:.64);
+    const direction=Math.sign(x-px)||1;
     if(outer) {
       const offset=Math.min(.66,leaf*.62/(Math.hypot(x-px,y-py)||1));
-      leafPad(ctx,x+(px-x)*offset,y+(py-y)*offset,rx*.87,ry*.88,palette,foliageRandom,!rear&&!pine,pine);
+      drawPad(ctx,x+(px-x)*offset,y+(py-y)*offset,rx*.87,ry*.88,palette,foliageRandom,!rear&&!pine,pine,direction);
     }
-    leafPad(ctx,x,y-ry*.33,rx,ry,palette,foliageRandom,!rear,pine);
+    drawPad(ctx,x,y-ry*.33,rx,ry,palette,foliageRandom,!rear,pine,direction);
     if(form==='cascade') {
       const count=outer?4:2;
       for(let i=0;i<count;i++) {
@@ -289,9 +341,13 @@ export function forestSprite(kind,age,seed) {
   const foliageRandom=age==='sacred'?null:randomFrom(seed+7619);
   ctx.setTransform(density,0,0,density,spriteWidth*density/2,(h-anchor)*density);
   const lean=(random()-.45)*w*.21, curve=(random()>.5?1:-1)*w*(age==='sacred'?.078:.052);
-  const trunkX=y=>lean*y/top+Math.sin(y/top*TAU*.81)*curve;
-  const shaped=age==='young'||age==='mature'||(age==='ancient'&&form==='pine');
-  const limbs=shaped?growBranches(spec,form,trunkX,random):null;
+  const oldGold=kind==='gold' && age==='ancient';
+  const hillsidePine=(kind==='jade' || kind==='pine') && age!=='sacred';
+  const layout=oldGold?'oldGold':hillsidePine?'hillsidePine':form;
+  const drawPad=oldGold?oldGoldPad:hillsidePine?needlePad:leafPad;
+  const trunkX=y=>lean*y/top+Math.sin(y/top*TAU*(oldGold?1.10:.81))*curve*(oldGold?1.38:1);
+  const shaped=age==='young'||age==='mature'||(age==='ancient'&&(form==='pine'||oldGold));
+  const limbs=shaped?growBranches(spec,form,layout,trunkX,random):null;
   const tips=shaped?[]:branchesFor(spec,form,random);
   // Roots fan out from the collision point; the trunk keeps its heavier side in shadow.
   for(const side of [-1,1]) {
@@ -300,9 +356,9 @@ export function forestSprite(kind,age,seed) {
     tapered(ctx,side*trunk*.50,-4,side*trunk*1.53,6,trunk*.42,.48,bark);
     if(age==='sacred') detailLine(ctx,side*4,-2,rootX*.8,z-1,palette[3]);
   }
-  if(limbs) drawLimbs(ctx,limbs,form,palette,random,foliageRandom,true);
+  if(limbs) drawLimbs(ctx,limbs,form,palette,random,foliageRandom,true,drawPad);
   const knots=Array.from({length:13},(_,i)=>{
-    const y=top*i/12,r=trunk*(1-i/13)**1.34;
+    const y=top*i/12,r=trunk*(1-i/13)**1.34*(oldGold?1+.21*(1-i/12)**2:1);
     return [trunkX(y),-y,r];
   });
   const side=u=>knots.map(([x,y,r])=>[x+r*u,y]);
@@ -311,7 +367,7 @@ export function forestSprite(kind,age,seed) {
   polygon(ctx,bark[2],[...side(-.63),...side(-.38).reverse()]);
   polygon(ctx,bark[0],[...side(-.26),...side(-.08).reverse()]);
   grainBark(ctx,trunkX,top,trunk,random);
-  if(limbs) drawLimbs(ctx,limbs,form,palette,random,foliageRandom,false);
+  if(limbs) drawLimbs(ctx,limbs,form,palette,random,foliageRandom,false,drawPad);
   const canopy=[];
   for(const tip of tips) {
     const {x,y,root,width,fork}=tip;

@@ -77,6 +77,7 @@ export function bindTargetHud(panel, lockButton, notice) {
   const name = panel.querySelector('#hud-target-name');
   const rank = panel.querySelector('#hud-target-rank');
   const health = panel.querySelector('#target-health');
+  const healthBar = health.parentElement;
   const showHealth = bindMeter(health, panel.querySelector('#target-health-value'));
   const lockIndicator = panel.querySelector('#hud-lock-state');
   const focus = panel.querySelector('#hud-target-focus');
@@ -117,7 +118,9 @@ export function bindTargetHud(panel, lockButton, notice) {
     const hideRank = targetRank !== 'boss';
     if (rank.hidden !== hideRank) rank.hidden = hideRank;
     setText(name, targetName);
-    showHealth(hp, maxHp);
+    const hasHealth = Number.isFinite(maxHp);
+    if (healthBar.hidden === hasHealth) healthBar.hidden = !hasHealth;
+    if (hasHealth) showHealth(hp, maxHp);
     setText(focusName, aimedAt);
     const hideFocus = aimedAt === '';
     if (focus.hidden !== hideFocus) focus.hidden = hideFocus;

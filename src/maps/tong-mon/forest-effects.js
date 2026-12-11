@@ -1,8 +1,9 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {drawHuyetFoundation,drawHuyetRearQi} from './huyet-phong.js';
+import {islandWaterAt} from './island-layout.js';
 import {drawGroveRearQi} from './sacred-tree-qi.js';
 import {moonWaterAt} from './moon-layout.js';
-import {arc,beveled,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
+import {arc,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
 
 const driftingGroves=[
   [1514,1941,85,53,'#bbd395',14],[1858,1943,94,61,'#e0ca86',16],
@@ -14,12 +15,12 @@ const driftingGroves=[
   [2444,745,92,64,'#ceeafa',21]
 ];
 
-function clipGround(ctx,land,x,y,rx,ry,lakeBank) {
+function clipGround(ctx,land,x,y,rx,ry,waterAt) {
   ctx.beginPath();
   for(let py=Math.floor(y-ry);py<y+ry;py+=2) {
     let start;
     for(let px=Math.floor(x-rx);px<=x+rx+2;px+=2) {
-      if(px<x+rx && land.marginAt(px+1,py+1)>4 && (!lakeBank || !moonWaterAt(px+1,py+1))) start??=px;
+      if(px<x+rx && land.marginAt(px+1,py+1)>4 && !waterAt?.(px+1,py+1)) start??=px;
       else if(start!==undefined) {
         ctx.rect(start,py,px-start,2);
         start=undefined;
@@ -29,8 +30,9 @@ function clipGround(ctx,land,x,y,rx,ry,lakeBank) {
   ctx.clip();
 }
 
-function drawRootInlay(ctx,x,y,rx,ry,shade,middle,light,seed) {
-  wash(ctx,x,y,rx*2.25,ry*2.25,shade+'ba');
+function drawRootInlay(ctx,x,y,rx,ry,shade,middle,light,seed,nearHerbPond) {
+  const reach=nearHerbPond?1.48:2.25;
+  wash(ctx,x,y,rx*reach,ry*reach,shade+(nearHerbPond?'60':'ba'));
   ellipse(ctx,'#18282e80',x+2,y+2,rx,ry+2);
   sealInlay(ctx,x,y,rx,ry,['#24373570',shade,middle,light],10);
   arc(ctx,x,y,rx-5,ry-4,0,TAU,'#162f37a6',2.6);
@@ -55,22 +57,14 @@ function groundStamp(land,tree) {
   const span=tree.huyetPhong?194:142,depth=tree.huyetPhong?84:74;
   const left=Math.floor(x-span),top=Math.floor(y-depth);
   const image=canvas(span*2,depth+(tree.huyetPhong?84:66)),ctx=image.getContext('2d');
+  const nearHerbPond=tree.id==='van-diep';
+  const waterAt=nearHerbPond?(px,py)=>islandWaterAt(px,py,8):tree.id==='ngan-nguyet'?moonWaterAt:undefined;
   ctx.translate(-left,-top);
   ctx.save();
-  clipGround(ctx,land,x,y,span-7,depth-9,tree.id==='ngan-nguyet');
+  clipGround(ctx,land,x,y,span-7,depth-9,waterAt);
   if(tree.huyetPhong) drawHuyetFoundation(ctx,x,y+dy,rx,ry);
-  else drawRootInlay(ctx,x,y+dy,rx,ry,shade,middle,light,seed);
+  else drawRootInlay(ctx,x,y+dy,rx,ry,shade,middle,light,seed,nearHerbPond);
   ctx.restore();
-  const px=x+tree.plaque[0],py=y+tree.plaque[1];
-  ctx.font='bold 10px Georgia, serif';
-  ctx.textAlign='center';
-  const width=Math.ceil(ctx.measureText(tree.name).width/2)+9;
-  const plaque=beveled(px,py,width,8,4);
-  outline(ctx,plaque,'#151e29cd',4);
-  polygon(ctx,'#1b2930',plaque);
-  outline(ctx,plaque,shade,1.8);
-  ctx.fillStyle=light;
-  ctx.fillText(tree.name,px,py+3.4);
   return {image,left,top};
 }
 
@@ -169,14 +163,14 @@ export function createForestEffects(land,trees) {
       const reach=tree.drawCanopyBody?Math.max(-tree.spriteLeft,tree.w+tree.spriteLeft)+85:153;
       if(!inView(tree.x,tree.y,reach,tree.h+(tree.huyetPhong?92:40),82,view)) continue;
       grove.ground??=groundStamp(land,tree);
-      if(!tree.drawCanopyBody) {
+      if(!tree.drawCanopyBody && tree.id!=='van-diep') {
         grove.halo??=crownHalo(tree);
         ctx.drawImage(grove.halo,tree.x-150,tree.y-tree.h-26);
       }
       ctx.drawImage(grove.ground.image,grove.ground.left,grove.ground.top);
       if(reduced) continue;
       if(tree.huyetPhong) drawHuyetRearQi(ctx,tree,time);
-      else if(tree.drawCanopyBody) drawGroveRearQi(ctx,tree,time);
+      else if(tree.drawCanopyBody || tree.id==='van-diep') drawGroveRearQi(ctx,tree,time);
       else drawSacredQi(ctx,tree,time);
     }
     if(reduced) return;

@@ -15,10 +15,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored,
-    walkIntent:()=>character.walkIntent});
+    walkIntent:()=>character.walkIntent,trainingPosts:world.trainingPosts,canLockTraining:world.canLockTraining});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     acquireBasicAttackTarget:pvp.acquireBasicAttackTarget,
+    talismanLock:pvp.lockedTrainingTarget,
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     announcePveCast:(...args)=>pvp.announcePveCast(...args),
     announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash, announceJump:pvp.announceJump,
@@ -163,6 +164,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
+    pickTrainingTarget:pvp.lockTrainingAt,
     dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,

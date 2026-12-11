@@ -1,10 +1,20 @@
-import {sealGateSprite} from './tran-uyen-art.js';
-import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
+import {sealGateSprite} from './seal-gate-art.js';
+import {gameFont} from '../../engine/game-font.js';
+import {canvas, clamp, detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
 import {entranceGate,warmLantern} from './gate-art.js';
+import {greatGateSprite} from './great-gate-art.js';
+import {beveled,diamond,outline} from './inlay-art.js';
+import {paintSwordHall,swordHallHeight} from './van-kiem-hall.js';
+import {libraryHallHeight,paintLibraryHall} from './tang-van-cac-art.js';
+import {smallBuildingSprite} from './small-building-art.js';
+import {herbHallHeight} from './herb-hall-layout.js';
+import {paintHerbHall} from './linh-duoc-hall.js';
+import {citadelHallHeight,paintCitadelHall} from './thien-mon-hall.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
   great:{tile:'#286d70',shadow:'#193f49',edge:'#8dc5b1',beam:'#794432',gold:'#e5bc75'},
+  citadel:{gold:'#e9bf78'},
   sword:{tile:'#5e8484',shadow:'#345259',edge:'#afd0c7',beam:'#65584b',gold:'#d3cea0'},
   herb:{tile:'#618357',shadow:'#314e39',edge:'#a9c18a',beam:'#735642',gold:'#e6c48a'},
   library:{tile:'#686187',shadow:'#3b3859',edge:'#ab9bbf',beam:'#5b484d',gold:'#ddba82'}
@@ -49,7 +59,7 @@ function pillar(ctx,x,y,height,w,colors) {
 
 function nameBoard(ctx,name,y,gold) {
   if(!name) return;
-  ctx.font='bold 8.5px serif';
+  ctx.font=gameFont(8.5);
   ctx.textAlign='center';
   const w=ctx.measureText(name).width+16;
   pixel(ctx,-w/2,y,w,15,'#312a24');
@@ -116,40 +126,7 @@ function seal(ctx,item) {
 const entranceCuts={
   hall:[1378,48,794,642]
 };
-const precinctCuts={
-  hall:[7,4,1522,472],
-  pavilion:[161,511,425,493],
-  'bell-arch':[804,510,620,488]
-};
-const peakCuts={
-  herb:[23,265,704,453],
-  library:[741,0,698,720],
-  seal:[1450,176,722,540]
-};
-
-// Each pair gives the end of a mirrored slice and the row below its overhead art.
-const entranceRoofLines={
-  bell:[[.138,.69],[.283,.14],[.50,.69]],
-  fallback:[[.20,.52],[.40,.58],[.50,.75]]
-};
-
-function splitEntrance(sprite,kind) {
-  const {image}=sprite, {width,height}=image;
-  const base=canvas(width,height), upper=canvas(width,height);
-  const lowerCtx=base.getContext('2d'), upperCtx=upper.getContext('2d');
-  lowerCtx.drawImage(image,0,0);
-  upperCtx.drawImage(image,0,0);
-  let start=0;
-  for(const [fraction,roofLine] of entranceRoofLines[kind]) {
-    const end=Math.round(width*fraction), row=Math.round(height*roofLine);
-    for(const left of [start,width-end]) {
-      lowerCtx.clearRect(left,0,end-start,row);
-      upperCtx.clearRect(left,row,end-start,height-row);
-    }
-    start=end;
-  }
-  return {...sprite,entranceLayers:{base,upper}};
-}
+const peakLibraryCut=[741,0,698,720];
 
 export function drawEntranceBase(ctx,{x,y,w,h,anchor,entranceLayers}) {
   ctx.drawImage(entranceLayers.base,x-w/2,y+anchor-h,w,h);
@@ -169,23 +146,10 @@ function paintedBuilding(item,image,cut) {
   const art=canvas(Math.round(w*density),Math.round(h*density)), ctx=art.getContext('2d');
   ctx.scale(art.width/w,art.height/h);
   ctx.imageSmoothingQuality='high';
-  if(item.style==='citadel' || item.style==='precinct') ctx.filter='saturate(1.08) contrast(1.05) brightness(1.09)';
-  ctx.save();
-  if(item.type==='pavilion' && item.style==='precinct') {
-    const edge=[[0,0],[425,0],[425,379],[388,382],[362,397],[318,408],[275,412],
-      [148,412],[106,407],[61,397],[34,382],[0,379]];
-    ctx.beginPath();
-    for(const [x,y] of edge) ctx.lineTo(x*w/425,y*h/493);
-    ctx.closePath();
-    ctx.clip();
-  }
   ctx.drawImage(image,sx,sy,sw,sh,0,0,w,h);
-  ctx.restore();
-  ctx.filter='none';
   if(item.name) {
-    const scale=item.compound?1.18:item.style==='citadel'?1.55:w/200;
-    const fraction=item.compound?(item.style==='sword'?.58:.617):
-      item.type==='seal'?.25:item.style==='library'?.61:item.style==='citadel'?.556:.54;
+    const scale=w/200;
+    const fraction=item.type==='seal'?.25:item.style==='library'?.61:.54;
     ctx.translate(w/2,h*fraction);
     ctx.scale(scale*.88,scale*.88);
     nameBoard(ctx,item.name,0,architecture[item.style]?.gold ?? '#d0b18a');
@@ -193,32 +157,39 @@ function paintedBuilding(item,image,cut) {
   return {image:art,w,h,anchor:2};
 }
 
+function projectedHallSprite(item,texture,h,paint) {
+  const w=item.width,density=3;
+  const signScale=item.style==='citadel'?1.72:1.18;
+  const image=canvas(w*density,h*density), ctx=image.getContext('2d');
+  ctx.scale(density,density);
+  ctx.imageSmoothingQuality='high';
+  paint(ctx,texture,item,(x,y)=>{
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(signScale,signScale);
+    nameBoard(ctx,item.name,0,architecture[item.style].gold);
+    ctx.restore();
+  });
+  return {image,w,h,anchor:0};
+}
+
 export function buildingSprite(item,atlases={}) {
-  if(item.type==='gate') return entranceGate(item);
+  if(item.type==='gate') return item.style==='great'?greatGateSprite(item,atlases.swordHall):entranceGate(item);
   if(item.type==='seal') return sealGateSprite(item);
-  const selected=item.compound ? (item.style==='sword'?atlases.swordHall:atlases.libraryHall)
-    : item.style==='citadel' ? atlases.sectHall
-    : item.style==='moon' ? atlases.moonPavilion
-    : item.type==='bell-arch' ? atlases.bellArch
-    : item.style==='precinct' && item.type==='pavilion' ? atlases.courtPavilion
-    : item.style==='herb' ? atlases.herbHall
-    : item.type==='seal' ? atlases.sealGate : undefined;
-  if(selected) {
-    const sprite=paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
-    return item.type==='bell-arch' ? splitEntrance(sprite,'bell') : sprite;
-  }
-  if(atlases.sectPrecinct && (item.style==='citadel' || item.style==='precinct')) {
-    const sprite=paintedBuilding(item,atlases.sectPrecinct,precinctCuts[item.type]);
-    return item.type==='bell-arch' ? splitEntrance(sprite,'bell') : sprite;
-  }
+  if(item.compound) return item.style==='sword'
+    ? projectedHallSprite(item,atlases.swordHall,swordHallHeight,paintSwordHall)
+    : projectedHallSprite(item,atlases.libraryHall,libraryHallHeight,paintLibraryHall);
+  if(item.style==='herb') return projectedHallSprite(item,atlases.herbHall,herbHallHeight,paintHerbHall);
+  if(item.style==='citadel') return projectedHallSprite(item,atlases.sectHall,citadelHallHeight,paintCitadelHall);
+  if(item.style==='precinct' || item.type==='gallery' || item.type==='island-structure')
+    return smallBuildingSprite(item,atlases);
+  const selected=item.style==='moon'?atlases.moonPavilion:undefined;
+  if(selected) return paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
   if(atlases.sectGates) {
-    if(item.type==='hall' && (item.style==='great' || item.style==='citadel')) return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
+    if(item.type==='hall' && item.style==='great') return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
   }
-  if(atlases.sectPeaks) {
-    if(item.style==='herb') return paintedBuilding(item,atlases.sectPeaks,peakCuts.herb);
-    if(item.type==='tower' && item.style==='library') return paintedBuilding(item,atlases.sectPeaks,peakCuts.library);
-    if(item.type==='seal') return paintedBuilding(item,atlases.sectPeaks,peakCuts.seal);
-  }
+  if(atlases.sectPeaks && item.type==='tower' && item.style==='library')
+    return paintedBuilding(item,atlases.sectPeaks,peakLibraryCut);
   const scale=item.width/200, image=canvas(Math.ceil(234*scale*2),Math.ceil(168*scale*2));
   const ctx=image.getContext('2d');
   ctx.translate(image.width/2,156*scale*2);
@@ -226,48 +197,13 @@ export function buildingSprite(item,atlases={}) {
   const colors=architecture[item.style] ?? architecture.great;
   if(item.type==='seal') seal(ctx,item);
   else hall(ctx,item,colors);
-  const sprite={image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
-  return item.type==='bell-arch' ? splitEntrance(sprite,'fallback') : sprite;
-}
-
-export function createRockSprite(seed,palette) {
-  const image=canvas(188,158),ctx=image.getContext('2d'),random=randomFrom(seed);
-  ctx.scale(2,2);
-  ctx.translate(47,70);
-  const h=27+random()*28, lean=(random()-.5)*16;
-  const shell=[[-43,-3],[-35,-h*.55],[-16+lean,-h],[1+lean,-h-5],
-    [23,-h*.77],[37,-h*.36],[42,-5],[29,2],[13,5],[-21,4]];
-  polygon(ctx,palette[0],shell);
-  ctx.save();
-  ctx.beginPath();
-  for(const [x,y] of shell) ctx.lineTo(x,y);
-  ctx.closePath();ctx.clip();
-  polygon(ctx,palette[1],[[-36,-h*.63],[-16+lean,-h],[3+lean,-h-6],[24,-h*.77],
-    [35,-h*.40],[18,-h*.27],[1,-h*.35],[-12,-h*.21],[-24,-h*.28]]);
-  polygon(ctx,palette[2],[[-36,-h*.48],[-15+lean,-h],[4+lean,-h-6],[15,-h*.79],
-    [4,-h*.60],[-5,-h*.65],[-13,-h*.43],[-26,-h*.35]]);
-  polygon(ctx,'#203b4561',[[17,-h*.69],[25,-h*.69],[37,-h*.39],[42,-5],
-    [28,2],[12,5],[19,-7],[23,-h*.25]]);
-  polygon(ctx,'#344d4e54',[[-32,-h*.53],[-23,-h*.25],[-12,-h*.21],[-10,-5],
-    [-21,5],[-39,-1],[-29,-10]]);
-  for(let i=0;i<32;i++) {
-    const x=-35+random()*69,y=-h-3+random()*(h+2),w=2+random()*7;
-    const color=i%5===0?'#4c664c72':i%3===0?'#c7c7aa4f':'#283f4550';
-    polygon(ctx,color,[[x,y],[x+w*.72,y-2],[x+w,y],[x+w*.33,y+2]]);
-  }
-  for(const [x,y,dx,dy] of [[-29,-h*.43,13,-7],[-16,-h*.19,13,-4],[4,-h*.52,13,-4],
-    [20,-h*.30,10,-3],[-2,-h*.34,9,-4],[18,-h*.10,14,-4]]) {
-    detailLine(ctx,x,y,x+dx,y+dy,'#2e444a77');
-    detailLine(ctx,x,y+.8,x+dx,y+dy+.8,'#bdc2ae73');
-  }
-  ctx.restore();
-  return {image,outline:shell.map(([x,y])=>[x/94,y/79])};
+  return {image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
 }
 
 export function drawSign(ctx,item) {
   const {x,y,text}=item;
   ctx.save();
-  ctx.font='bold 7px serif';
+  ctx.font=gameFont(7);
   const half=Math.ceil(ctx.measureText(text).width/2)+7;
   ellipse(ctx,'#27363863',x+2,y+1,9,2.2);
   polygon(ctx,'#667167',[[x-5,y-2],[x-3,y-5],[x+3,y-5],[x+6,y-2],[x+5,y+1],[x-4,y+1]]);
@@ -282,6 +218,41 @@ export function drawSign(ctx,item) {
   for(const side of [-1,1]) pixel(ctx,x+side*(half-3),y-21,1,2,'#dcc08b');
   ctx.textAlign='center';ctx.fillStyle='#fff0c7';
   ctx.fillText(text,x,y-15);
+  ctx.restore();
+}
+
+export function drawSacredTreeSign(ctx,{x,y,text,accent},hero) {
+  ctx.save();
+  ctx.font=gameFont(12);
+  ctx.textAlign='center';
+  ctx.textBaseline='alphabetic';
+  const half=Math.ceil(ctx.measureText(text).width/2)+15;
+  const depth=y-hero.y;
+  const cover=clamp((half+4-Math.abs(hero.x-x))/10,0,1)*clamp(depth/8,0,1)*clamp((33-depth)/10,0,1);
+  ctx.globalAlpha*=1-.61*cover;
+  for(const side of [-1,1]) {
+    const foot=Math.round(x+side*half*.63);
+    ellipse(ctx,'#232a2870',foot+2,y,9,3);
+    polygon(ctx,'#545c53',[[foot-6,y],[foot-7,y-4],[foot-4,y-7],[foot+4,y-7],
+      [foot+7,y-4],[foot+6,y]]);
+    pixel(ctx,foot-5,y-4,10,2,'#949483');
+    pixel(ctx,foot-3,y-16,6,12,'#493832');
+    pixel(ctx,foot-2,y-15,2,9,'#a38160');
+  }
+  const center=y-20,frame=beveled(x,center,half,12,4);
+  polygon(ctx,'#241f20',frame.map(([px,py])=>[px+1,py+2]));
+  polygon(ctx,'#76553b',frame);
+  outline(ctx,frame,'#302522',1.35);
+  outline(ctx,beveled(x,center-.6,half-2.2,9.8,3),'#c7a26a',1);
+  polygon(ctx,'#322b27',beveled(x,center,half-4,8.4,2.5));
+  for(const side of [-1,1]) {
+    diamond(ctx,x+side*(half-8),center,2.3,2.8,'#977b52');
+    diamond(ctx,x+side*(half-8),center,1.2,1.6,accent);
+  }
+  ctx.fillStyle='#1b1718';
+  ctx.fillText(text,x,center+4.5);
+  ctx.fillStyle='#fff1cf';
+  ctx.fillText(text,x,center+3.5);
   ctx.restore();
 }
 
@@ -395,14 +366,18 @@ export function drawHerb(ctx,x,y,kind,size=1) {
   pixel(ctx,x-1,y-10*size,3,2,kind===2?'#e5aaa0':'#e4e7a7');
 }
 
-export function drawRune(ctx,item) {
+export function drawRune(ctx,item,opacity=1) {
   const {x,y,recoil}=item;
+  const active=item.hitCount>0;
+  ctx.save();
+  ctx.globalAlpha*=opacity;
   ellipse(ctx,'#2d294769',x,y,19,5);
   polygon(ctx,'#392f46',[[x-13,y],[x-17,y-21],[x-6,y-36],[x+6,y-38],[x+17,y-24],[x+13,y]]);
   polygon(ctx,'#746689',[[x-14,y-20],[x-5,y-34],[x+6,y-36],[x+13,y-23],[x+4,y-19],[x-6,y-20]]);
-  const lit=item.hitCount>0?'#f0cdb0':'#b99ec4';
-  ellipse(ctx,recoil>.1?'#dab3ec62':'#ab81bd23',x,y-19,10,12);
+  const lit=active?'#bcf6df':'#b99ec4';
+  ellipse(ctx,recoil>.1?'#a8ede268':active?'#8cd8cc38':'#ab81bd23',x,y-19,10,12);
   for(const [ax,ay,bx,by] of [[-6,-25,0,-28],[0,-28,6,-22],[6,-22,-4,-17],[-4,-17,2,-11]]) {
     detailLine(ctx,x+ax,y+ay,x+bx,y+by,lit);
   }
+  ctx.restore();
 }

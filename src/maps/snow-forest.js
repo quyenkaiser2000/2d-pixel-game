@@ -433,7 +433,7 @@ export function createMap(ctx, plantBend) {
   }
   objects.push({type:'bridgeRail',x:bridgeX,y:bridgeY-bridgeHalfWidth},
     {type:'bridgeRail',x:bridgeX,y:bridgeY+bridgeHalfWidth});
-  const trainingPosts=createTrainingTargets([[395,316],[495,316],[445,258],[445,377]]);
+  const trainingPosts=createTrainingTargets([[395,316],[495,316],[445,258],[445,377]],'snow');
   objects.push(...landmarks,...trailSigns,...trainingPosts);
   objects.sort((a,b) => a.y - b.y);
   const obstacles = trees.concat(rocks,landmarks);

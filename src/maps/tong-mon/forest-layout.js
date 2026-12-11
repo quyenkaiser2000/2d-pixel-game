@@ -5,6 +5,7 @@ import {huyetPhongSprite} from './huyet-phong.js';
 import {sculptedSacredTree} from './sacred-tree-art.js';
 import {behindIslandHall,islandWaterAt,onIslandCourt,onSwordBed} from './island-layout.js';
 import {herbGarden} from './layout.js';
+import {onHerbHallCourt} from './herb-hall-layout.js';
 import {moonWalkableAt,moonWaterAt} from './moon-layout.js';
 import {insideCourt,terraces} from './plaza-layout.js';
 import {valleySceneryAt} from './valley-layout.js';
@@ -17,19 +18,19 @@ const groves=[
 ];
 
 const huyetPlanting={id:'huyet-phong',name:'Huyết Phong Trấn Mạch',x:3203,y:1442,kind:'ember',seed:8033,
-  asset:'huyetPhong',size:1.09,radius:137,planter:{rx:124,ry:35,dy:0},plaque:[28,53],
+  asset:'huyetPhong',size:1.09,radius:137,planter:{rx:124,ry:35,dy:0},signOffset:[36,66],
   aura:['#a34e47','#ee9862','#ffedc2'],flow:'embers'};
 
 // These four trees are the named plantings maintained by the sect.
 const sacredPlantings=[
   {id:'thanh-tam',name:'Thanh Tâm Cổ Tùng',x:1337.5,y:997,kind:'jade',seed:8105,
-    asset:'thanhTam',size:.94,radius:110,planter:{rx:69,ry:25,dy:-1},plaque:[0,34],
+    asset:'thanhTam',size:.94,radius:110,planter:{rx:69,ry:25,dy:-1},signOffset:[10,47],
     aura:['#398374','#80daba','#d8ffdb'],flow:'spiral'},
   {id:'van-diep',name:'Vạn Diệp Dược Thụ',x:617,y:1696,kind:'gold',seed:3567,
-    asset:'vanDiep',size:1.02,radius:135,planter:{rx:87,ry:32,dy:-1},plaque:[17,53],
+    asset:'vanDiep',size:1.02,radius:135,planter:{rx:87,ry:32,dy:-1},signOffset:[17,66],
     aura:['#769035','#c9e58b','#fff1b4'],flow:'pollen'},
   {id:'ngan-nguyet',name:'Ngân Nguyệt Linh Thụ',x:2743,y:716,kind:'silver',seed:4691,
-    asset:'nganNguyet',size:.93,radius:111,planter:{rx:61,ry:27,dy:-1},plaque:[-24,55],
+    asset:'nganNguyet',size:.93,radius:111,planter:{rx:61,ry:27,dy:-1},signOffset:[-37,62],
     aura:['#5986b9','#a7cbef','#edf8ff'],flow:'rain'},
   huyetPlanting
 ];
@@ -49,7 +50,7 @@ export function wildTree(x,y,biome,index,size,widthScale) {
 export function plantSacredTrees(objects,atlases={}) {
   const locations=new Set(sacredPlantings.map(({x,y})=>x+':'+y));
   const forest=objects.filter(item=>item.type!=='tree' ||
-    (!locations.has(item.x+':'+item.y) && !coversPlaque(item.x,item.y,item.w) && !inSacredRoots(item.x,item.y)));
+    (!locations.has(item.x+':'+item.y) && !coversSacredSign(item.x,item.y,item.w) && !inSacredRoots(item.x,item.y)));
   for(const site of sacredPlantings) {
     const {x,y,kind,seed,size}=site;
     const art=atlases[site.asset];
@@ -60,6 +61,10 @@ export function plantSacredTrees(objects,atlases={}) {
   return forest;
 }
 
+export const sacredTreeSigns=sacredPlantings.map(({x,y,name,aura,signOffset:[dx,dy]})=>({
+  type:'sacred-tree-sign',x:x+dx,y:y+dy,w:180,h:36,text:name,accent:aura[1]
+}));
+
 function inSacredRoots(x,y) {
   return sacredPlantings.some(tree=>{
     const {rx,ry,dy}=tree.planter;
@@ -68,12 +73,9 @@ function inSacredRoots(x,y) {
   });
 }
 
-function coversPlaque(x,y,width) {
-  return sacredPlantings.some(tree=>{
-    const [dx,dy]=tree.plaque,depth=y-tree.y-dy;
-    const halfWidth=tree===huyetPlanting?71:52;
-    return depth>=0 && depth<52 && Math.abs(x-tree.x-dx)<halfWidth+width*.22;
-  });
+function coversSacredSign(x,y,width) {
+  return sacredTreeSigns.some(sign=>y>=sign.y-5 && y<sign.y+44 &&
+    Math.abs(x-sign.x)<sign.w*.42+width*.22);
 }
 
 const pockets=[
@@ -99,10 +101,10 @@ export function understory(land,objects) {
       const size=.26+random()*.30,kind=groves[biome][i%4];
       const onLand=moonWalkableAt(x,y,land.crossings) ?? land.marginAt(x,y)>10;
       if(!onLand || land.marginAt(x,y)<8 || land.onRoad(x,y,5) || land.nearBridge(x,y)) continue;
-      if(coversPlaque(x,y,size*81) || inSacredRoots(x,y)) continue;
+      if(coversSacredSign(x,y,size*81) || inSacredRoots(x,y)) continue;
       if(insideCourt(x,y,herbGarden,11) || terraces.some(court=>insideCourt(x,y,court,14)) ||
           islandWaterAt(x,y,14) || moonWaterAt(x,y) || onIslandCourt(x,y,10) ||
-          onSwordBed(x,y,5) || behindIslandHall(x,y) || valleySceneryAt(x,y) ||
+          onSwordBed(x,y,5) || behindIslandHall(x,y) || valleySceneryAt(x,y) || onHerbHallCourt(x,y,10) ||
           overlapsAscent(x-14,y-26,x+14,y+5)) continue;
       if(trees.some(tree=>Math.hypot(x-tree.x,(y-tree.y)*1.32)<10+tree.size*12) ||
           result.some(tree=>Math.abs(x-tree.x)<15 && Math.abs(y-tree.y)<11)) continue;

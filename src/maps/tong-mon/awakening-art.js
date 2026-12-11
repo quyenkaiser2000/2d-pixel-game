@@ -1,5 +1,6 @@
 import {drawSpiritSmoke as drawSmoke} from '../../effects/spirit-smoke.js';
-import { clamp, ellipse } from '../../engine/pixels.js';
+import { clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../../engine/pixels.js';
+import {arc,diamond,outline,wash} from './inlay-art.js';
 
 const orbits = [
   {height:98, radius:39, tilt:-.16}, // Kim
@@ -10,7 +11,7 @@ const orbits = [
 ];
 const skySmoke = orbits.length;
 const turn = Math.PI * 2;
-const releaseAt = 1.22;
+export const awakeningReleaseAt = 1.22;
 export const awakeningDuration = 2.75;
 
 // The leading arc and its dimmer reverse complete the halo without a hard seam.
@@ -49,8 +50,8 @@ export function drawSpiritStone(ctx, sprite, smoke, x, y, time, reducedMotion, a
   if (!sprite?.naturalWidth) return;
   const clock = reducedMotion ? 0 : time;
   const progress = age === undefined ? 0 : age / awakeningDuration;
-  const charge = age === undefined ? 0 : age < releaseAt ? (age / releaseAt) ** .65 :
-    Math.max(0, 1 - (age - releaseAt) / (awakeningDuration - releaseAt));
+  const charge = age === undefined ? 0 : age < awakeningReleaseAt ? (age / awakeningReleaseAt) ** .65 :
+    Math.max(0, 1 - (age - awakeningReleaseAt) / (awakeningDuration - awakeningReleaseAt));
   const boost = reducedMotion ? 0 : turn * 2 * progress * progress * (3 - 2 * progress);
   const lift = Math.sin(clock * 1.65) * 4 - charge * (reducedMotion ? 0 : 10);
   const height = 106;
@@ -76,39 +77,89 @@ export function drawSpiritStone(ctx, sprite, smoke, x, y, time, reducedMotion, a
   ctx.restore();
 }
 
-export function drawAwakeningSky(ctx, smoke, x, y, age, reducedMotion) {
-  if (age < releaseAt) return;
-  const p = clamp((age - releaseAt) / (awakeningDuration - releaseAt), 0, 1);
-  const fade = Math.min(1, p * 10) * (1 - p) ** .7;
-  const height = t => 78 + 420 * t ** 1.45;
-  const radius = t => 28 + 69 * t;
-  const head = reducedMotion ? -167 : -height(p);
+const columnTones=['#e0b270','#91d596','#86d9df','#e08f78','#c9a1d0'];
 
+function awakeningFlash(age) {
+  if(age===undefined || age<awakeningReleaseAt || age>=awakeningDuration) return 0;
+  const progress=(age-awakeningReleaseAt)/(awakeningDuration-awakeningReleaseAt);
+  return Math.min(1,progress/.09)*(1-progress)**1.1;
+}
+
+const random=randomFrom(85361);
+const risingSparks=Array.from({length:45},(_,i)=>({start:random()*.54,life:.32+random()*.62,
+  side:i%2?-1:1,spread:10+random()*47,lift:100+random()*416,phase:random()*turn,color:columnTones[i%5]}));
+
+function columnShape(ctx,head,foot,width,color) {
+  const rise=foot-head;
+  polygon(ctx,color,[[0,head],[-width*.55,head+rise*.08],[-width*.77,foot-rise*.15],[-width,foot],
+    [width,foot],[width*.82,foot-rise*.15],[width*.49,head+rise*.10]]);
+}
+
+export function drawAwakeningSky(ctx,smoke,x,y,age,reduced) {
+  const strength=awakeningFlash(age);
+  if(strength<=0) return;
+  const elapsed=age-awakeningReleaseAt;
+  const scatter=clamp((elapsed-.78)/.55,0,1);
+  // A fast launch followed by a thin taper keeps the figure and stone readable.
+  const rise=reduced?267:92+484*(1-(1-clamp(elapsed/.48,0,1))**3)+elapsed*40;
+  const head=-rise,foot=-67-90*scatter,span=(17+Math.exp(-elapsed*8)*9)*(1-.73*scatter);
   ctx.save();
-  ctx.translate(x, y);
-  const beam = ctx.createLinearGradient(-45, 0, 45, 0);
-  beam.addColorStop(0, '#82ffd500');
-  beam.addColorStop(.34, '#80ffd652');
-  beam.addColorStop(.49, '#ebffe2ce');
-  beam.addColorStop(.52, '#fff6c9ce');
-  beam.addColorStop(.68, '#97ffd765');
-  beam.addColorStop(1, '#82ffd500');
-  ctx.globalAlpha = fade * (reducedMotion ? .38 : .72);
-  ctx.fillStyle = beam;
-  ctx.fillRect(-45, head, 90, -head - 67);
-
-  if (!reducedMotion) {
-    for (let i = 2; i >= 1; i--) {
-      const trail = Math.max(0, p - i * .07);
-      ctx.save();
-      ctx.translate(0, -height(trail));
-      drawHalo(ctx, smoke, radius(trail) * 1.22, .33, trail * 2, fade * (.56 - i * .16));
-      ctx.restore();
+  ctx.translate(x,y);
+  ctx.globalAlpha=strength*(reduced?.46:1);
+  const glow=ctx.createLinearGradient(-62,0,62,0);
+  glow.addColorStop(0,'#7ea2c900');
+  glow.addColorStop(.25,'#83b4df31');
+  glow.addColorStop(.42,'#7deccf6d');
+  glow.addColorStop(.53,'#b5f2cf8a');
+  glow.addColorStop(.71,'#98ccda52');
+  glow.addColorStop(1,'#9a8eeb00');
+  columnShape(ctx,head,foot,61,glow);
+  columnShape(ctx,head,foot,span*1.24,'#91efd875');
+  columnShape(ctx,head,foot,span*.77,'#c0ffe2aa');
+  columnShape(ctx,head,foot,span*.31,'#fffadc');
+  columnShape(ctx,head,foot,span*.13,'#ffffff');
+  wash(ctx,0,foot-3,52,23,'#b7ffe082');
+  if(!reduced) {
+    for(const [strand,tone] of columnTones.entries()) {
+      const points=[];
+      for(let dy=foot;dy>=head+14;dy-=9) {
+        const wave=(foot-dy)*.046-elapsed*15+strand*turn/5;
+        points.push([Math.sin(wave)*(span*1.15+(foot-dy)*.029),dy]);
+      }
+      ctx.globalAlpha=strength*.62;
+      outline(ctx,points,tone,1.25,false);
     }
+    for(let i=0;i<4;i++) {
+      const p=(elapsed-i*.12)/.74;
+      if(p<=0 || p>=1) continue;
+      const lift=78+(rise-82)*p;
+      const radius=26+p*30;
+      ctx.globalAlpha=strength*Math.sin(p*Math.PI)*.88;
+      arc(ctx,0,-lift+1,radius,radius*.27,.07,Math.PI-.10,'#4e918d',1.6);
+      arc(ctx,0,-lift,radius,radius*.27,.07,Math.PI-.10,'#dcffed',1.5);
+      arc(ctx,0,-lift,radius,radius*.27,Math.PI+.24,turn-.15,'#9cdac6',1);
+      const angle=p*2.5+i*.51;
+      const rimX=Math.cos(angle)*radius,rimY=-lift+Math.sin(angle)*radius*.27;
+      diamond(ctx,rimX,rimY,2.3,1.6,'#fff4ce');
+    }
+    for(const {start,life,side,spread,lift,phase,color} of risingSparks) {
+      const p=(elapsed-start)/life;
+      if(p<=0 || p>=1) continue;
+      const px=side*spread*p+Math.sin(phase+p*4)*11,py=-78-lift*p*(.42+p*.58);
+      if(py<head) continue;
+      ctx.globalAlpha=Math.sin(p*Math.PI)*Math.min(1,(1.53-elapsed)*5);
+      pixel(ctx,px,py,1,1+p*3,color);
+      if(p>.47 && p<.68 && spread>44) diamond(ctx,px,py,2,4,'#ecffdf');
+    }
+    // The leading crown thins as it clears the hall and disappears into the sky.
+    ctx.save();
+    ctx.translate(0,head+17);
+    drawSmoke(ctx,smoke,skySmoke,42,.30,elapsed*4,strength*.45);
+    ctx.restore();
+    ctx.globalAlpha=strength*Math.max(0,1-elapsed*1.7);
+    wash(ctx,0,head+19,45,27,'#befce5a9');
+    detailLine(ctx,0,head+4,0,head+24,'#fffbd7');
+    diamond(ctx,0,head+16,6,11,'#efffe7');
   }
-
-  ctx.translate(0, head);
-  const size = reducedMotion ? 56 : radius(p) * 1.24;
-  drawHalo(ctx, smoke, size, .36, reducedMotion ? 0 : p * 2.3, fade);
   ctx.restore();
 }

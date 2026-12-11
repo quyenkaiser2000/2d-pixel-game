@@ -1,9 +1,10 @@
 import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, viewWidth, viewHeight} from '../engine/pixels.js';
+import {gameFont} from '../engine/game-font.js';
 import {directions, directionReach} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
-import {drawTarget} from '../npcs/training-target.js';
+import {drawTarget,drawTrainingDamage} from '../npcs/training-target.js';
 import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
@@ -13,6 +14,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
   const {hero,feet}=character;
   const {fight,drawSpiritEffects}=combat;
+  const {trainingPosts}=world;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
   const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
@@ -40,25 +42,6 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       detailLine(ctx,length*.33,bend*.62,length*.66,bend,technique.color);
       detailLine(ctx,length*.66,bend,length*.93,bend*.95,technique.color);
     }
-    ctx.restore();
-  }
-
-  function drawTargetImpact(item) {
-    const t=(.29-item.recoil)/.15;
-    if (t<0 || t>=1) return;
-    const axis=directions[item.hitDirection];
-    const technique=techniques[item.hitTechnique];
-    if (!axis || !technique) return;
-    const color=technique.color;
-    const size=(6+item.hitTechnique*2)*(1+t*.48);
-    ctx.save();
-    ctx.translate(item.x,item.y-25);
-    if (axis.y) ctx.rotate(axis.y*.55);
-    else if (axis.x<0) ctx.scale(-1,1);
-    ctx.globalAlpha=(1-t)*(reducedEffects.matches?.62:1);
-    detailLine(ctx,-size,2,size,-2,color);
-    detailLine(ctx,-size*.3,-size*.62,size*.35,size*.52,color);
-    if (t<.42) pixel(ctx,-2,-1,5,2,'#fffbea');
     ctx.restore();
   }
 
@@ -173,7 +156,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     pixel(ctx,gx+5,gy-1,5,2,'#e9f1f8');
     const wait=Math.max(0,Math.ceil((encounter.respawnAt-performance.now())/1000));
     ctx.save();
-    ctx.font='bold 9px system-ui, sans-serif';
+    ctx.font=gameFont(9);
     ctx.textAlign='center';
     ctx.lineWidth=3;
     ctx.strokeStyle='#162331';
@@ -285,8 +268,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     } else if (item.type === "tuft") {
       drawTuft(item);
     } else if (item.type === "target") {
-      drawTarget(ctx,item);
-      drawTargetImpact(item);
+      drawTarget(ctx,item,reducedEffects.matches);
     } else if (item.type === 'bridgeRail') {
       drawBridgeRail(item.y);
     } else drawSnowLandmark(ctx,item);
@@ -302,7 +284,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     pixel(ctx,x-1,y-17,2,3,'#445057');
     if (!mark.main || Math.hypot(hero.x-mark.x,hero.y-mark.y)<30) return;
     ctx.save();
-    ctx.font='bold 8px system-ui, sans-serif';
+    ctx.font=gameFont(8);
     ctx.textAlign='center';
     const width=Math.ceil(ctx.measureText(mark.label).width)+12;
     pixel(ctx,x-width/2,y-37,width,12,'#24343e');
@@ -465,6 +447,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     drawSpiritEffects(ctx,project,'front');
     drawCombatMotes();
     drawPowder();
+    drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
     ctx.restore();
 
     drawSnowLayer(true,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil,kick);

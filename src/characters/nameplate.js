@@ -1,3 +1,5 @@
+import {gameFont} from '../engine/game-font.js';
+
 const colors = {
   common:'#91ffc0', rare:'#9ff8ff', epic:'#dda1ff', legendary:'#ffa564',
   mythic:'#ffe38b', limited:'#a4caff'
@@ -27,12 +29,12 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   ctx.lineJoin = 'round';
   ctx.lineWidth = 2;
   ctx.strokeStyle = '#0a141c';
-  ctx.font = '700 8px Lora, serif';
+  ctx.font = gameFont(8);
   ctx.fillStyle = local ? '#c6f5d8' : '#fff0c9';
   ctx.strokeText(name, 0, -9, 102);
   ctx.fillText(name, 0, -9, 102);
   if (realm && !compact) {
-    ctx.font = '600 6px Lora, serif';
+    ctx.font = gameFont(6, 600);
     ctx.fillStyle = '#b8dacd';
     ctx.strokeText(realm, 0, -1, 102);
     ctx.fillText(realm, 0, -1, 102);
@@ -45,7 +47,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
   if (achievement && !compact) {
     const image = frameFor(achievement.rarity);
     if (image?.complete && image.naturalWidth) {
-      ctx.font = `700 ${titleFontSize}px Lora, serif`;
+      ctx.font = gameFont(titleFontSize);
       const text = ctx.measureText(achievement.name);
       const inkWidth = 2 * Math.max(text.actualBoundingBoxLeft, text.actualBoundingBoxRight, text.width / 2);
       const width = Math.max(82, Math.min(118, (inkWidth + 2) / titleArea));
@@ -53,7 +55,7 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
       const top = -14 - height;
       ctx.drawImage(image, -width / 2, top, width, height);
       const scale = Math.min(1, (width * titleArea - 2) / inkWidth);
-      ctx.font = `700 ${titleFontSize * scale}px Lora, serif`;
+      ctx.font = gameFont(titleFontSize * scale);
       ctx.fillStyle = '#fff2cd';
       ctx.fillText(achievement.name, 0, top + height * .60, width * titleArea - 2);
       if (!reducedEffects) {

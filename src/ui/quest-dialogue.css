@@ -78,7 +78,7 @@
 
 .quest-dialogue-identity h2, .quest-dialogue-body h3 {
   margin: 3px 0;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--ui-font);
   font-weight: 700;
   color: var(--dialogue-gold);
   line-height: 1.14;
@@ -126,7 +126,7 @@
   color: #fff0be;
   background: linear-gradient(#804a35, #482c29);
   box-shadow: inset 0 0 0 1px #68422b, 0 2px #222522;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--ui-font);
   font-weight: 700;
 }
 

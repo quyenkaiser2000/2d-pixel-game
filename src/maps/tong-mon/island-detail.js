@@ -2,6 +2,7 @@ import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.j
 import {roads,segments} from './layout.js';
 import {herbIslandBeds,libraryBeds,sealBeds,islandCompounds,islandCourts,islandPools,swordBeds} from './island-layout.js';
 import {herbGarden,stairs} from './layout.js';
+import {onHerbHallCourt} from './herb-hall-layout.js';
 
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
 const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),e=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;};
@@ -15,7 +16,8 @@ export const herbConfig={area:{x:230,y:1230,w:960,h:690},court:islandCourts.herb
   shades:[['#5b7546','#7c9458','#b0bc7a'],['#677747','#8a9a62','#bdbf81'],['#536f49','#738e54','#a5b86c']],mat:'#4c633932',
   pockets:[[484,1407,55,36],[569,1605,50,35],[402,1670,68,37],[1082,1445,51,31],[596,1763,40,39]],
   flowers:['#cbbb6c','#d9bd85'],
-  extra:(x,y,pad)=>x>herbGarden.x-pad && x<herbGarden.x+herbGarden.w+pad && y>herbGarden.y-pad && y<herbGarden.y+herbGarden.h+pad};
+  extra:(x,y,pad)=>onHerbHallCourt(x,y,pad) || (x>herbGarden.x-pad && x<herbGarden.x+herbGarden.w+pad &&
+    y>herbGarden.y-pad && y<herbGarden.y+herbGarden.h+pad)};
 export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompounds.library.court,beds:libraryBeds,
   surface:'library',seed:72211,edge:['#51475d','#6a5f76','#7c6d83','#ad9cae'],moss:['#566674','#71828c'],
   shades:[['#615f72','#878196','#b3a3b2'],['#566574','#7a8793','#a4a9b7'],['#6a6077','#897990','#bda7b8']],

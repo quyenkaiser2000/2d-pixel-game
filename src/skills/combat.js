@@ -7,8 +7,8 @@ import {createBodyDomainFx} from '../effects/body-domain-fx.js';
 import { createTalismanCombat, returnTalisman } from './talisman.js';
 import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
-import { strikeTrainingTarget, tickTrainingTargets } from '../npcs/training-target.js';
-import { calculateCombatPower, dashStaminaCost } from './combat-stats.js';
+import { strikeTrainingTarget, tickTrainingTargets, trainingTargetKey } from '../npcs/training-target.js';
+import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './combat-stats.js';
 import { techniques } from './sword-combo.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
@@ -41,6 +41,8 @@ const jumpDuration = .48;
 const jumpApex = 22;
 const landingDuration = .12;
 const dashRecoveryDuration = .14;
+const trainingCriticalChance = .15;
+const trainingCriticalMultiplier = 1.5;
 const swordActionBuffers = new Map([
   ['sword-lunge',.15], ['golden-wolf',.16], ['sword-domain',.16], ['heaven-blade',.18],
   ['heaven-sword',.16], ['flying-sword',.15], ['moon-sword',.12]
@@ -84,6 +86,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   fluidSwordMovement=()=>false,
   hasPvpOpponent=()=>false,
   guardianPlayerLocked=()=>false,
+  rollTrainingCritical=Math.random,
   idleTitle=()=>world.title
 }={}) {
   const {canWalk, movementSpeedAt, emitsDashDust=world.leavesFootprint, trainingPosts} = world;
@@ -417,11 +420,20 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
+  function hitTrainingPost(post, axis, multiplier, techniqueIndex) {
+    // Match the skill panel's 0-defense reference on dummies with no health or defenses.
+    const attack = hero.player.stats.attack;
+    const damaging = multiplier > 0 && attack > 0;
+    const critical = post.type !== 'rune' && damaging && rollTrainingCritical() < trainingCriticalChance;
+    const amount = calculateHitDamage(multiplier * (critical ? trainingCriticalMultiplier : 1),attack,0);
+    strikeTrainingTarget(post,axis,techniqueIndex,{damaging,amount,critical});
+  }
+
   function strikeAlongLunge(from,axis) {
     for (const target of pveSwordTargets()) {
       if (lungeHits.has(target.key) || !swordLungeHits(from,hero,axis,target) || !swordPathClear(from,target)) continue;
       lungeHits.add(target.key);
-      if (target.post) strikeTrainingTarget(target.post,axis);
+      if (target.post) hitTrainingPost(target.post,axis,phaPhongKiemEffect.damageMultiplier);
       else if (target.hitDirect) target.hitDirect(phaPhongKiemEffect.damageMultiplier);
       else target.hit?.(phaPhongKiemEffect.damageMultiplier);
       impact.force+=1.9;
@@ -508,7 +520,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function swordTargetsFor(cast) {
-    const posts = trainingPosts.map((post, index) => ({key:`post:${index}`, x:post.x, y:post.y - 2, radius:13, post}));
+    const posts = trainingPosts.map((post, index) => ({key:trainingTargetKey(index), x:post.x, y:post.y - 2, radius:13, post}));
     return cast.owner === 'local' ? posts.concat(flyingSwordTargets()) : cast.remoteTargets?.() ?? [];
   }
 
@@ -569,7 +581,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         if (!cast.local) return;
         for (const target of domainTargetsFor()) {
           if (!goldenWolfContains(cast,target)) continue;
-          if (target.post) strikeTrainingTarget(target.post,directions[cast.direction]);
+          if (target.post) hitTrainingPost(target.post,directions[cast.direction],goldenWolfEffect.damageMultiplier);
           else if (target.hitDirect) target.hitDirect(goldenWolfEffect.damageMultiplier);
           else target.hit?.(goldenWolfEffect.damageMultiplier);
         }
@@ -620,7 +632,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           Object.assign(impact,{age:0,life:.39,direction:cast.direction,force:8*profile.intensity});
         }
         advanceHeavenSword(cast,cast.age,pveSwordTargets,(target,stage) => {
-          if (target.post) strikeTrainingTarget(target.post,{x:0,y:-1});
+          if (target.post) hitTrainingPost(target.post,{x:0,y:-1},stage.damageMultiplier);
           else if (!stage.isShock && target.hitDirect) target.hitDirect(stage.damageMultiplier);
           else target.hit?.(stage.damageMultiplier);
         });
@@ -635,8 +647,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function practiceTargets(monster) {
     const posts = trainingPosts.map((post, index) => ({
-      key:`post:${index}`, x:post.x, y:post.y, radius:13,
-      hit:(_multiplier,axis) => strikeTrainingTarget(post, axis ?? directions[hero.direction], 0)
+      key:trainingTargetKey(index), x:post.x, y:post.y, radius:13,
+      hit:(multiplier,axis) => hitTrainingPost(post,axis ?? directions[hero.direction],multiplier,0)
     }));
     return monster ? posts.concat(monster) : posts;
   }
@@ -709,7 +721,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         if (target.post) {
           const dx = target.x-blade.from.x, dy = target.y-blade.from.y;
           const length = Math.hypot(dx,dy) || 1;
-          strikeTrainingTarget(target.post,{x:dx/length,y:dy/length});
+          hitTrainingPost(target.post,{x:dx/length,y:dy/length},guardianCast.profile.damageMultiplier);
         } else target.hit?.(guardianCast.profile.damageMultiplier);
       })) guardianCast = undefined;
     }
@@ -751,7 +763,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         let force = 0;
         advanceMoonSword(cast,cast.age,pveSwordTargets,(target,stage) => {
           const dx = target.x - cast.x, dy = target.y - cast.y, length = Math.hypot(dx,dy) || 1;
-          if (target.post) strikeTrainingTarget(target.post, {x:dx/length, y:dy/length});
+          if (target.post) hitTrainingPost(target.post,{x:dx/length,y:dy/length},stage.damageMultiplier);
           else if (target.hitDirect) hitFromCast(cast,target,stage.damageMultiplier);
           else target.hit?.(stage.damageMultiplier);
           force = Math.max(force, stage === moonSwordRecallStage ? 4 : 2);
@@ -838,7 +850,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           const axis = {x:blade.to.x - blade.from.x, y:blade.to.y - blade.from.y};
           const length = Math.hypot(axis.x, axis.y) || 1;
           axis.x /= length; axis.y /= length;
-          if (target.post) strikeTrainingTarget(target.post, axis);
+          if (target.post) hitTrainingPost(target.post,axis,flyingSwordEffect.bladeMultiplier);
           else if (target.hitDirect) hitFromCast(cast,target,flyingSwordEffect.bladeMultiplier);
           else target.hit?.(flyingSwordEffect.bladeMultiplier, false, blade, cast);
         },
@@ -849,7 +861,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
           }
           if (!local) return;
           for (const target of caught) {
-            if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
+            if (target.post) hitTrainingPost(target.post,{x:0,y:-1},flyingSwordEffect.explosionMultiplier);
             else target.hit?.(flyingSwordEffect.explosionMultiplier, true, undefined, cast, explosion);
           }
         }
@@ -900,8 +912,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (domainCasts.length > 6) domainCasts.shift();
   }
 
-  function domainTargetsFor() {
-    return trainingPosts.map((post, index) => ({key:`post:${index}`, x:post.x, y:post.y, post})).concat(domainTargets());
+  function domainTargetsFor(includeMonsters = true) {
+    const posts = trainingPosts.map((post, index) => ({key:trainingTargetKey(index), x:post.x, y:post.y, post}));
+    return includeMonsters ? posts.concat(domainTargets()) : posts;
   }
 
   function updateSwordDomains(dt) {
@@ -914,12 +927,12 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       cast.update(elapsed, local ? domainTargetsFor() : [], {
         pulse(target, index, first) {
           impact.force += .25;
-          if (target.post) strikeTrainingTarget(target.post, {x:index % 2 ? 1 : -1, y:0});
+          if (target.post) hitTrainingPost(target.post,{x:index % 2 ? 1 : -1,y:0},swordDomainEffect.pulseMultiplier);
           else target.hit?.(swordDomainEffect.pulseMultiplier, first);
         },
         explode(caught) {
           for (const target of caught) {
-            if (target.post) strikeTrainingTarget(target.post, {x:0, y:-1});
+            if (target.post) hitTrainingPost(target.post,{x:0,y:-1},swordDomainEffect.explosionMultiplier);
             else target.hit?.(swordDomainEffect.explosionMultiplier, false, false);
           }
         }
@@ -976,9 +989,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       else if (cast.awaitStartUntil > clock()) elapsed = Math.max(0, Math.min(dt, .08 - cast.t));
       else if (!local) elapsed = Math.max(dt, (performance.now() - cast.startedAt) / 1000 - cast.t);
       const wasStruck = cast.struck;
-      cast.update(elapsed, local && !Number.isFinite(cast.startAt) ? domainTargetsFor() : [], {
+      cast.update(elapsed, local ? domainTargetsFor(!Number.isFinite(cast.startAt)) : [], {
         strike(target, multiplier) {
-          if (target.post) strikeTrainingTarget(target.post, {x:cast.aim.x, y:cast.aim.y});
+          if (target.post) hitTrainingPost(target.post,{x:cast.aim.x,y:cast.aim.y},multiplier);
           else if (target.hitDirect) target.hitDirect(multiplier);
           else target.hit?.(multiplier);
         }
@@ -1118,13 +1131,13 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       const forward=dx*axis.x+dy*axis.y;
       const sideways=dx*axis.lx+dy*axis.ly;
       if (forward<3 || forward>technique.reach*directionReach(axis) || Math.abs(sideways)>technique.lane) continue;
-      strikeTrainingTarget(target, axis, fight.index);
+      hitTrainingPost(target,axis,technique.damageMultiplier,fight.index);
       if (fight.index === techniques.length - 1) hud.onTrainingAction?.('lesson-sword');
       fight.hits++;
       fight.freeze = technique.hit.freeze;
       impact.force += technique.hit.shake;
       scatterPowder(target.x,target.y,6,fight.direction,reducedEffects.matches?3:9,98);
-      burst(target.x,target.y,25,fight.direction,technique.hit.particles,false);
+      if (target.type === 'rune') burst(target.x,target.y,25,fight.direction,technique.hit.particles,false);
     }
   }
 

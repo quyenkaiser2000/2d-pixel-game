@@ -10,11 +10,13 @@ import { bodyBook } from '../src/skills/body-combat.js';
 import { createCombat } from '../src/skills/combat.js';
 import { createSkillCasting } from '../src/skills/skill-casting.js';
 import { advanceHeavenSword, getHeavenSwordProfile } from '../src/skills/heaven-sword.js';
+import { flyingSwordEffect } from '../src/skills/flying-sword.js';
+import { techniques } from '../src/skills/sword-combo.js';
 import {
   calculateCombatPower, calculateDamageReduction, calculateHitDamage, calculateSwordComboDamage
 } from '../src/skills/combat-stats.js';
 
-function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = {}) {
+function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = {}, combatOptions = {}) {
   const axes = {x: 0, y: 0};
   const input = {axes: () => axes};
   const canWalk = () => true;
@@ -49,7 +51,8 @@ function prepareCombat(spawn = [100, 100], tier, lootRoll = () => .5, terrain = 
       const target = enemy.flyingSwordTarget();
       return target ? [target] : [];
     },
-    spiritTarget: () => enemy.encounter.targeted ? enemy.wolf : undefined
+    spiritTarget: () => enemy.encounter.targeted ? enemy.wolf : undefined,
+    ...combatOptions
   });
   const enemy = createSnowWolf(world, hero, combat.fight, combat, effects, hud, input, effects.reducedEffects, lootRoll);
   const advanceFrames = frames => {
@@ -496,6 +499,49 @@ test('Đang khóa mục tiêu: đi bằng phím hay bấm chuột chạy tới �
   assert.equal(hero.direction, -1);
 });
 
+test('Hình nộm hiện sát thương mỗi nhịp chém, làm nổi chí mạng và bỏ qua đòn hụt', () => {
+  const post = {x:164,y:102,recoil:0};
+  const missed = {x:37,y:102,recoil:0};
+  const rolls = [.15,.149];
+  const {combat,hero,advanceFrames} = prepareCombat(undefined,undefined,undefined,
+    {trainingPosts:[post,missed]},{rollTrainingCritical:()=>rolls.shift()});
+  hero.direction = 1;
+  assert.ok(combat.attack());
+  assert.ok(combat.attack());
+  for (let i = 0; i < 25 && post.hitCount !== 2; i++) advanceFrames(1);
+  const {attack} = hero.player.stats;
+  assert.deepEqual(post.damageLabels.map(({amount,critical})=>[amount,critical]),[
+    [calculateHitDamage(techniques[0].damageMultiplier,attack,0),false],
+    [calculateHitDamage(techniques[1].damageMultiplier*1.5,attack,0),true]
+  ]);
+  assert.notEqual(post.damageLabels[0].slot,post.damageLabels[1].slot);
+  assert.equal(missed.damageLabels,undefined);
+  combat.advanceAmbient(.9);
+  assert.deepEqual(post.damageLabels.map(label=>label.critical),[true]);
+  combat.advanceAmbient(.3);
+  assert.equal(post.damageLabels.length,0);
+});
+
+test('Ngự Kiếm Phi Hồng ghi từng thanh và vụ nổ với hệ số riêng trên cọc tập', () => {
+  const post = {x:165,y:102,recoil:0};
+  const {combat,hero,advanceFrames} = prepareCombat(undefined,undefined,undefined,
+    {trainingPosts:[post]},{rollTrainingCritical:()=>1});
+  hero.direction = 1;
+  assert.ok(combat.castFlyingSword());
+  const amounts = [];
+  for (let i = 0; i < 90 && amounts.length <= flyingSwordEffect.blades; i++) {
+    advanceFrames(1);
+    for (const label of post.damageLabels ?? []) if (label.age <= .05) amounts.push(label.amount);
+  }
+  const {attack} = hero.player.stats;
+  assert.equal(post.hitCount,flyingSwordEffect.blades+1);
+  assert.deepEqual(amounts,[
+    ...Array(flyingSwordEffect.blades).fill(calculateHitDamage(flyingSwordEffect.bladeMultiplier,attack,0)),
+    calculateHitDamage(flyingSwordEffect.explosionMultiplier,attack,0)
+  ]);
+  assert.equal(new Set(post.damageLabels.map(label=>label.slot)).size,post.damageLabels.length);
+});
+
 test('Lưỡng Nghi Hồi Kiếm giữ tâm tại chỗ, quét ba nhịp rồi phóng kiếm theo hướng', () => {
   const posts = [
     [0,0], [80,0], [0,80], [50,0], [110,0], [110,18], [117,0]
@@ -558,7 +604,8 @@ test('Lưỡng Nghi Hồi Kiếm tính phòng ngự của Tuyết Lang trên m�
 
 test('Thiên Kiếm chốt điểm rơi lúc xuất chiêu và đánh tâm trước vành ngoài', () => {
   const posts = [202,234,257,269].map(x => ({x,y:102,recoil:0}));
-  const {combat, hero, axes, advanceFrames} = prepareCombat(undefined,undefined,undefined,{trainingPosts:posts});
+  const {combat, hero, axes, advanceFrames} = prepareCombat(undefined,undefined,undefined,
+    {trainingPosts:posts},{rollTrainingCritical:()=>1});
   const id = 'thien-kiem-liet-dia';
   const casting = createSkillCasting(() => 0);
   assert.ok(hero.player.skillBook.learn(id,cultivationTiers[0]));
@@ -576,6 +623,10 @@ test('Thiên Kiếm chốt điểm rơi lúc xuất chiêu và đánh tâm trư�
   posts[1].x=250;
   advanceFrames(6);
   assert.deepEqual(posts.map(post => post.hitCount ?? 0),[1,1,1,0]);
+  const {impactMultiplier,shockMultiplier} = getHeavenSwordProfile();
+  const {attack} = hero.player.stats;
+  assert.equal(posts[0].damageLabels[0].amount,calculateHitDamage(impactMultiplier,attack,0));
+  assert.equal(posts[2].damageLabels[0].amount,calculateHitDamage(shockMultiplier,attack,0));
 });
 
 test('Profile của lần thi triển quyết định cả vùng trúng và hệ số sát thương', () => {

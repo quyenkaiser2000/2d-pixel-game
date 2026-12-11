@@ -1,7 +1,11 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandPools} from './island-layout.js';
-import {herbBeds,herbGarden,runeLocations} from './layout.js';
+import {herbBeds,herbChannels,herbGarden,herbSupply,runeLocations} from './layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
+import {herbHall,herbHallCanalCrossing,herbHallCheek,herbHallCourt,herbHallFlights,herbHallLandings} from './herb-hall-layout.js';
+import {drawApproach} from './van-kiem-architecture.js';
+import {drawStoneChip} from './rock-art.js';
+import {drawHerbPond} from './herb-pond-art.js';
 
 const limestone={
   shade:'#475447',mortar:'#807961',rim:'#d7cb9d',
@@ -86,61 +90,9 @@ function steps(ctx,x,y,width,rows,stone) {
   }
 }
 
-function strata(ctx,rock,colors) {
-  const {x,y,rx,ry,height,seed}=rock;
-  const random=randomFrom(seed),lean=(random()-.55)*rx*.34;
-  const shoulderL=y-height*(.45+random()*.18),scrapL=y-height*(.65+random()*.21);
-  const shoulderR=y-height*(.26+random()*.22),scrapR=y-height*(.54+random()*.23);
-  const peakX=rx*(-.39+random()*.40)+lean,peakY=y-height;
-  const crownX=peakX+rx*(.23+random()*.22),crownY=peakY+height*(.02+random()*.14);
-  const shell=[[-rx,y-5],[-rx*.82,shoulderL],[-rx*.61+lean,scrapL],[peakX,peakY],
-    [crownX,crownY],[rx*.33,y-height*.76],[rx*.67,scrapR],
-    [rx*.91,shoulderR],[rx,y-6],[rx*.77,y+ry*.72],[rx*.31,y+ry],[-rx*.57,y+ry*.83]];
-  ellipse(ctx,colors.dark+'6b',x+rx*.18,y+ry*.25,rx*1.10,ry*1.12);
-  const shape=(color,pts)=>polygon(ctx,color,pts.map(([r,v])=>[x+r,v]));
-  shape(colors.dark,shell);
-  ctx.save();
-  ctx.clip();
-  shape(colors.face,[[-rx,y],[-rx*.82,shoulderL],[-rx*.61+lean,scrapL],[peakX,peakY],
-    [crownX,crownY],[rx*.37,y-height*.60],[rx*.14,y-height*.34],[rx*.27,y-height*.24],
-    [rx*.10,y+ry],[-rx*.65,y+ry]]);
-  shape(colors.top,[[-rx*.80,shoulderL],[-rx*.61+lean,scrapL],[peakX,peakY],
-    [crownX,crownY],[rx*.20,y-height*.77],[-rx*.16,y-height*.74],[-rx*.42,y-height*.55],[-rx*.65,y-height*.52]]);
-  shape(colors.side,[[rx*.27,y-height*.79],[rx*.67,scrapR],[rx*.91,shoulderR],
-    [rx*.71,y-height*.28],[rx*.83,y-6],[rx*.55,y+ry],[rx*.13,y+ry],[rx*.27,y-height*.24],[rx*.14,y-height*.34],[rx*.37,y-height*.60]]);
-  shape(colors.side,[[-rx*.60,y-height*.57],[-rx*.41,y-height*.35],[-rx*.45,y-height*.25],
-    [-rx*.34,y-height*.10],[-rx*.43,y+ry*.8],[-rx*.68,y+ry*.8],[-rx*.61,y-height*.15],[-rx*.72,y-height*.30]]);
-  for(let i=0;i<5;i++){
-    const sy=y-height*(.83-i*.145)+(random()-.5)*3,slope=1+random()*5;
-    const left=-rx*(.76+random()*.18),middle=rx*(-.23+random()*.15),end=rx*(.44+random()*.45);
-    shape(colors.light+'53',[[left,sy+2],[middle,sy-3],[end,sy+slope],[middle,sy-1],[left,sy+4]]);
-    shape(colors.dark+'56',[[left,sy+4],[middle,sy-1],[end,sy+slope+2],[middle,sy+3],[left,sy+6]]);
-  }
-  for(let i=0;i<9;i++){
-    const sx=x+(i-4)*rx*.21+(random()-.5)*3,sy=y-height*(.49+random()*.41),
-      dx=(random()-.42)*rx*.16,dy=height*(.16+random()*.17);
-    detailLine(ctx,sx,sy,sx+dx,sy+dy,colors.dark+'87');
-    detailLine(ctx,sx+dx,sy+dy,sx+dx+2,sy+dy+height*.21,colors.dark+'69');
-    detailLine(ctx,sx-1,sy+1,sx+dx-1,sy+dy,colors.light+'73');
-  }
-  for(let i=0;i<rx*1.4;i++){
-    const px=x+(random()-.5)*rx*2,py=y-height+random()*(height+ry);
-    const shade=[colors.dark+'3e',colors.light+'41',colors.growth+'8f',colors.top+'49'][i%4];
-    pixel(ctx,px,py,2+random()*5,1+random()*.5,shade);
-  }
-  ctx.restore();
-}
-
-export function valleyRockSprite(rock,dry) {
-  const {rx,ry,height}=rock;
-  const w=Math.ceil(rx*2.7),h=Math.ceil(height+ry*1.6+7), anchor=Math.ceil(ry*1.6+3);
-  const image=canvas(w,h),ctx=image.getContext('2d');
-  strata(ctx,{...rock,x:w/2,y:h-anchor},dry?dryRock:wetRock);
-  return {type:'valley-rock',x:rock.x,y:rock.y,w,h,anchor,image};
-}
-
 function rockRubble(ctx,x,y,rx,ry,colors,seed,count) {
   const random=randomFrom(seed),shell=[];
+  const tones=[colors.dark,colors.side,colors.face,colors.top,colors.light];
   for(let i=0;i<14;i++){
     const a=i/14*Math.PI*2,rough=.85+random()*.15;
     shell.push([x+Math.cos(a)*rx*rough,y+Math.sin(a)*ry*rough]);
@@ -149,8 +101,7 @@ function rockRubble(ctx,x,y,rx,ry,colors,seed,count) {
   for(let i=0;i<count;i++){
     const a=random()*Math.PI*2,d=Math.sqrt(random()),px=x+Math.cos(a)*rx*d,py=y+Math.sin(a)*ry*d;
     const s=1.3+random()*5;
-    polygon(ctx,colors.dark,[[px-s,py],[px-s*.47,py-s*.68],[px+s*.45,py-s*.56],[px+s,py],[px+s*.72,py+2],[px-s*.55,py+2]]);
-    pixel(ctx,px-s*.36,py-s*.49,s*.8,1,colors.top);
+    drawStoneChip(ctx,px,py,s,(random()-.5)*.7,tones);
     if(i%5===0) pixel(ctx,px-s*.5,py,2,1,colors.growth);
   }
 }
@@ -289,27 +240,67 @@ export function herbKilnSprite({x,y}) {
   return {type:'valley-rock',x,y,w,h,anchor,image};
 }
 
+const herbStairStone={
+  wall:['#4b5040','#84836b','#797d61','#beb298','#a8a68b','#dbd0a5','#78815e','#89876d','#686c50','#b9b490'],
+  finial:['#555c44','#9c9f7e','#c2bfa0','#d9cfab','#4f6241','#8ba668','#bace91'],
+  tread:['#c2b597','#c8bc9e','#bbae8e'],riser:['#817d64','#8c8668'],
+  nose:'#e5d6ae',shadow:'#575d47',joint:'#968e73',riserJoint:'#6c7054',fleck:'#8d8c6b55',
+  landing:['#c1b395','#a9a479','#8f906e','#77865b','#d3c38d'],groundShadow:'#48534456'
+};
+
+function herbHallCourtArt(ctx) {
+  ledge(ctx,herbHallCourt,[herbHallCourt.slice(5,9),herbHallCourt.slice(10,14)],limestone,6,51636);
+  const {x}=herbHall;
+  const [,lower]=herbHallFlights;
+  const entry=[[x-50,lower.bottom-3],[x+50,lower.bottom-3],[x+31,lower.bottom+23],[x-29,lower.bottom+23]];
+  fieldstone(ctx,entry,{...limestone,slabs:['#bdb398','#beb29a','#c2b79d']},551,.83);
+  for(const side of [-1,1]) {
+    const e=x+side*75,y=lower.bottom-18;
+    detailLine(ctx,e,y,e,y+22,'#92876a',2);
+    detailLine(ctx,e,y+22,e+side*37,y+22,'#92876a',2);
+    polygon(ctx,'#b5a57d',[[e-4,y],[e,y-4],[e+4,y],[e,y+4]]);
+  }
+  drawApproach(ctx,herbHallFlights,herbHallLandings,herbHallCheek,herbStairStone,42907,(g,cx,top,bottom,ink,trim)=>{
+    const y=(top+bottom)/2;
+    const mark=[[cx-14,y+2],[cx-9,y-2],[cx-3,y-3],[cx+12,y-2],[cx+9,y+1],[cx+3,y+3],[cx-5,y+4]];
+    polygon(g,ink,mark);
+    detailLine(g,cx-11,y+2,cx+9,y-2,trim);
+  });
+}
+
 export function drawHerbValley(ctx) {
-  const pond=islandPools.find(({theme})=>theme==='herb');
   watercourse(ctx,herbBrook,13);
-  spring(ctx,pond,limestone,wetRock,4441);
-  for(const [x,y] of [[539,1422],[544,1442],[518,1524]]){
+  drawHerbPond(ctx);
+  for(const [x,y] of [[539,1528],[510,1547],[491,1568]]){
     for(let k=-2;k<=2;k++) pixel(ctx,x+k*2,y+k%2,2+k%2,1,'#a8d0b5bc');
   }
-  // A narrow forebay and control sill lead through the herb hall's service apron.
+  // The old service apron still carries the water supply to the garden.
   ledge(ctx,[[532,1441],[556,1429],[623,1427],[665,1434],[689,1452],[702,1496],
     [683,1525],[651,1536],[577,1541],[545,1531],[532,1515]],
   [[[544,1531],[577,1541],[584,1541]],[[636,1537],[652,1536],[683,1525]]],limestone,11,9131);
-  const foundation=[[521,1447],[699,1447],[705,1454],[701,1465],[519,1465],[515,1454]];
-  fieldstone(ctx,foundation,limestone,610,.75);
-  retainingWall(ctx,[[519,1464],[701,1464]],limestone,5,611);
   steps(ctx,610,1535,52,3,limestone);
-  const supply=[[543,1420],[570,1440],[665,1440],[690,1447],[716,1463]];
-  watercourse(ctx,supply,7,'formal');
-  for(const [x,y] of [[541,1422],[569,1440],[690,1448]]) culvert(ctx,x,y,12);
-  for(const [x,y] of [[553,1467],[560,1472],[567,1470],[657,1478],[664,1471],[671,1476]]) jar(ctx,x,y,x%2);
+  herbHallCourtArt(ctx);
+  watercourse(ctx,herbSupply,7,'formal');
+  const {x:deckX,y:deckY,w:deckW,h:deckH}=herbHallCanalCrossing;
+  const deck=[[deckX,deckY],[deckX+deckW,deckY],[deckX+deckW,deckY+deckH],[deckX,deckY+deckH]];
+  ledge(ctx,deck,[[deck[3],deck[2]]],limestone,3,14351);
+  for(const y of [deckY,deckY+deckH-3]) {
+    pixel(ctx,deckX,y,deckW,3,'#817d65');
+    pixel(ctx,deckX+1,y,deckW-2,1,'#c4b996');
+  }
+  for(const [x,y] of [[549,1526],[613,1486],[690,1471]]) culvert(ctx,x,y,12);
+  for(const [x,y] of [[604,1512],[611,1516],[618,1512],[651,1492],[657,1489],[663,1494]]) jar(ctx,x,y,x%2);
   // The crossing spans the brook from bank to bank on one level.
   const {x,y,w:span,h}=herbBrookCrossing;
+  const bankStone={...limestone,mortar:'#797863',slabs:['#a7a287','#b3aa8e','#a19e84','#b0a993']};
+  for(const direction of [-1,1]) {
+    const bank=direction<0?x:x+span;
+    const outline=[[bank,y],[bank+7*direction,y-2],[bank+17*direction,y+3],
+      [bank+20*direction,y+h-5],[bank+8*direction,y+h+2],[bank,y+h]];
+    fieldstone(ctx,outline,bankStone,1520+direction,.62);
+    const [left,right]=[bank+20*direction,bank+26*direction].sort((a,b)=>a-b);
+    polygon(ctx,'#a29d85',[[left,y+6],[right-1,y+5],[right,y+12],[left+1,y+13]]);
+  }
   const crossing=[[x,y],[x+span,y],[x+span,y+h],[x,y+h]];
   fieldstone(ctx,crossing,limestone,1481,.65);
   detailLine(ctx,x,y,x+span,y,limestone.rim);
@@ -329,19 +320,14 @@ export function drawHerbValley(ctx) {
     detailLine(ctx,axis-24,top+4,axis-26,bottom,'#9d9275');
     detailLine(ctx,axis+23,top+4,axis+25,bottom,'#d9c79d');
   }
-  watercourse(ctx,[[west,1462],[west,1744]],6,'formal');
-  watercourse(ctx,[[west,1463],[east,1463],[east,1744]],6,'formal');
-  for(const bed of herbBeds){
-    const bank=bed.x<axis?west:east;
-    watercourse(ctx,[[bank,bed.y-2],[bed.x+Math.sign(bank-axis)*(bed.w/2-2),bed.y-2]],5,'formal');
-    crops(ctx,bed);
-  }
+  for(const {points,width} of herbChannels.slice(1)) watercourse(ctx,points,width,'formal');
+  for(const bed of herbBeds) crops(ctx,bed);
   for(const [,bottom] of decks){
     steps(ctx,axis,bottom-1,48,2,limestone);
     for(const channel of [west,east]) culvert(ctx,channel,bottom+1,14);
   }
   for(const x of [704,1077]) jar(ctx,x,1523,x%2);
-  for(const [x,y,rx,ry] of [[399,1400,43,15],[630,1660,34,13],[1119,1530,17,35],[985,1775,37,11]])
+  for(const [x,y,rx,ry] of [[302,1470,15,10],[630,1660,34,13],[1119,1530,17,35],[985,1775,37,11]])
     rockRubble(ctx,x,y,rx,ry,wetRock,x+y,23);
 }
 

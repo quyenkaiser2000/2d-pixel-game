@@ -45,7 +45,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     ctx.restore();
   };
   // Người chơi khác cũng đứng trên tuyết (cùng độ cao mặt tuyết, cùng bóng).
-  const pvp=createPvp({ctx,atlases,effects,hero,hud,renderOptions:{project,drawShadow},fadeLocal:false});
+  const pvp=createPvp({ctx,atlases,effects,hero,hud,renderOptions:{project,drawShadow},fadeLocal:false,
+    trainingPosts:world.trainingPosts});
   const combat=createCombat(character,world,input,effects,hud,{
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
     targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
@@ -59,7 +60,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     announcePveCast:serverWolf ? (...args) => pvp.announcePveCast(...args) : undefined,
     talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),
     bodyMonster:() => monsterTargets(serverWolf ? undefined : enemy.bodyTarget()),
-    talismanLock:() => enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp),
+    talismanLock:() => pvp.lockedTrainingTarget() ?? (enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp)),
     flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(flyingWolf())),
     flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
@@ -84,7 +85,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   const swordActions = createSwordActionBuffer(combat, () => pvp.lockingPlayer() && !pvp.knockedOut());
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
-  const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
+  const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || pvp.lockedTrainingTarget() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:false,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut(),{serverWolf});
@@ -125,7 +126,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       enemy.encounter.targeted=false;
       pvp.lockAutoTarget(target);
     } else {
-      if (pvp.lockingPlayer()) pvp.unlockPlayer();
+      if (pvp.lockingPlayer() || pvp.lockedTrainingTarget()) pvp.unlockPlayer();
       lockedCamp=target.id==='wolf'?undefined:target;
       enemy.encounter.targeted=target.id==='wolf';
     }
@@ -201,7 +202,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     if (lockedCamp && (!camps.active(lockedCamp) || Math.hypot(lockedCamp.x-hero.x,lockedCamp.y-hero.y)>campLockRange+48)) {
       lockedCamp=undefined;
     }
-    if (pvp.lockingPlayer()) return;
+    if (pvp.lockingPlayer() || pvp.lockedTrainingTarget()) return;
     const mob=defeatedByCamp ?? lockedCamp;
     if (!mob) return enemy.updateEncounterHUD();
     const message=defeatedByCamp ? `Bạn đã gục trước ${mob.name}` : mob.state==='windup'
@@ -283,6 +284,12 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
+
+  function clearSnowTarget() {
+    lockedCamp=undefined;
+    if (enemy.encounter.targeted) enemy.toggleTarget();
+  }
+
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
     autoTarget, clearAutoTarget, canAutoCombat:()=>true,
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
@@ -354,10 +361,14 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) cancelRun(); },
     pointAt:(px,py)=>pvp.toWorld(px,py),
+    pickTrainingTarget(x,y,beforeLock) {
+      if (!pvp.lockTrainingAt(x,y,beforeLock)) return false;
+      clearSnowTarget();
+      return true;
+    },
     pick(x,y){
       if (pvp.lockAt(x,y)) {
-        lockedCamp=undefined;
-        if (enemy.encounter.targeted) enemy.toggleTarget();
+        clearSnowTarget();
         return true;
       }
       const {wolf}=enemy;

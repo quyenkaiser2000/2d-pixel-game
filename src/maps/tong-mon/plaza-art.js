@@ -1,6 +1,7 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
-import {bellFootings, courtAxis, courtRails, courtWalls, galleries, galleryPosts,
-  gardens, gatePavilions, hallFoundation, inRitualWater, lowerCourt, mainCourt, pavilionPlatform,
+import {drawCitadelGround} from './citadel-ground.js';
+import {bellFootings, courtAxis, courtRails, courtWalls, galleries,
+  gardens, gatePavilions, lowerCourt, mainCourt, pavilionPlatform,
   ring, ritualPondEdge, ritualPondOutline, ritualPonds, ritualTablet, skywalk, upperCourt} from './plaza-layout.js';
 
 const pale=['#b5b9ad','#c6c8b8','#c1c5b9','#b9beb3','#cbd0bf'];
@@ -314,18 +315,6 @@ function carvedBasin(ctx,pond,index) {
   }
 }
 
-function courtSeal(ctx,x,y) {
-  const edge=octagon(x,y,40,27);
-  polygon(ctx,'#776e567a',edge);
-  polygon(ctx,'#dad2ac',octagon(x,y,39,26));
-  polygon(ctx,'#8a9889',octagon(x,y,36,24));
-  polygon(ctx,'#b6bba1',octagon(x,y,31,20));
-  polygon(ctx,'#506c68',[[x-24,y+8],[x-10,y-7],[x-4,y-1],[x+8,y-10],[x+23,y+8]]);
-  polygon(ctx,'#d2d3b3',[[x+8,y-10],[x+14,y-4],[x+9,y-5],[x+5,y-6]]);
-  ellipse(ctx,'#e9d9aa',x+1,y-13,4,2.5);
-  detailLine(ctx,x-22,y+11,x+21,y+11,'#e1d7a9');
-}
-
 function arena(ctx) {
   const {x,y,rx,ry}=ring;
   polygon(ctx,'#3a454f66',octagon(x+3,y+9,rx+6,ry+4));
@@ -395,91 +384,6 @@ function foundation(ctx,{x,y,w,h}) {
   }
 }
 
-function hallLanding(ctx) {
-  const x=courtAxis;
-  const outline=[[x-95,546],[x+95,546],[x+81,573],[x-81,573]];
-  const shade=ctx.createLinearGradient(0,569,0,586);
-  shade.addColorStop(0,'#3148507a');
-  shade.addColorStop(1,'#31485000');
-  polygon(ctx,shade,[[x-85,569],[x+85,569],[x+82,581],[x-79,586],[x-86,583]]);
-  polygon(ctx,'#657981',outline);
-  ctx.save();
-  ctx.beginPath();
-  for(const p of [[x-92,546],[x+92,546],[x+78,571],[x-78,571]]) ctx.lineTo(...p);
-  ctx.closePath();
-  ctx.clip();
-  flags(ctx,x-94,546,188,26,slate,0,13);
-  const contact=ctx.createLinearGradient(0,548,0,562);
-  contact.addColorStop(0,'#374a58a3');
-  contact.addColorStop(1,'#374a5800');
-  pixel(ctx,x-95,546,190,17,contact);
-  ctx.restore();
-  detailLine(ctx,x-78,571,x+78,571,'#d0d3c17f');
-}
-
-export function drawGallery(ctx,{x,y,w,h}) {
-  polygon(ctx,'#273a453f',[[x+6,y+9],[x+w+2,y+7],[x+w+16,y+h-3],[x+w+9,y+h+6],[x+6,y+h+7]]);
-  pixel(ctx,x+11,y+17,w-22,4,'#553b36');
-  pixel(ctx,x+11,y+17,w-22,1,'#ad7952');
-  for(const base of galleryPosts({x,y,w,h})) {
-    const left=base.x, foot=base.y+base.h;
-    ellipse(ctx,'#253f4b60',left+base.w/2+2,foot,10,3);
-    pixel(ctx,left+1,y+15,7,foot-y-15,'#5a3e36');
-    pixel(ctx,left+2,y+17,2,foot-y-18,'#aa7958');
-    pixel(ctx,left+4,y+19,1,foot-y-22,'#805546');
-    pixel(ctx,left+1,y+38,8,3,'#ad8d64');
-    pixel(ctx,left+1,y+40,8,1,'#60473b');
-    pixel(ctx,left,base.y,base.w,base.h,'#839594');
-    pixel(ctx,left,base.y,base.w,2,'#c1c6b5');
-    pixel(ctx,left+1,foot-1,base.w-2,1,'#536e75');
-  }
-  polygon(ctx,'#253641',[[x-11,y+3],[x-4,y+5],[x+3,y+4],[x+7,y-11],[x+12,y-20],[x+w-12,y-20],
-    [x+w-7,y-11],[x+w-3,y+4],[x+w+5,y+5],[x+w+11,y+3],[x+w+7,y+13],[x+w-2,y+17],[x+2,y+17],[x-7,y+13]]);
-  polygon(ctx,'#4c666d',[[x-8,y+6],[x+1,y+8],[x+7,y+2],[x+15,y-18],[x+w-15,y-18],
-    [x+w-7,y+2],[x+w-1,y+8],[x+w+8,y+6],[x+w+4,y+12],[x+w-4,y+14],[x+4,y+14],[x-4,y+12]]);
-  for(let i=14;i<w-11;i+=5) {
-    const offset=(i/w-.5)*15;
-    detailLine(ctx,x+i,y-17,x+i+offset,y+12,'#314a52',2);
-    detailLine(ctx,x+i-1,y-17,x+i+offset-1,y+13,(i%3)?'#668288':'#809792');
-    for(let j=0;j<4;j++) pixel(ctx,x+i+offset*j/4,y-11+j*6,2,1,'#203d4982');
-  }
-  pixel(ctx,x+11,y-20,w-22,2,'#a4ac9a');
-  pixel(ctx,x+5,y+15,w-10,2,'#947454');
-  detailLine(ctx,x-10,y+5,x+3,y+13,'#c7b18a',2);
-  detailLine(ctx,x+w+10,y+5,x+w-3,y+13,'#9d8768',2);
-  for(let u=x+11;u<x+w-8;u+=9) pixel(ctx,u,y+14,2,3,brass);
-}
-
-export function drawRitualRipples(ctx,time) {
-  for(const {x,y,rx,ry} of ritualPonds) for(let i=0;i<25;i++){
-    const a=i*2.399, radius=.41+(i%9)*.058;
-    const px=x+Math.cos(a)*rx*radius+Math.sin(time*.75+i)*3;
-    const py=y+Math.sin(a)*ry*radius;
-    if(!inRitualWater(px,py) || !inRitualWater(px+6,py)) continue;
-    ctx.globalAlpha=.19+.26*(.5+.5*Math.sin(time*1.5+i*1.49));
-    pixel(ctx,px,py,3+i%4,1,'#b4d7c6');
-  }
-  ctx.globalAlpha=1;
-}
-
-export function drawBrazier(ctx,{x,y},time,reduced) {
-  ellipse(ctx,'#40536273',x+4,y+4,19,8);
-  polygon(ctx,'#75868a',octagon(x,y+2,17,9));
-  polygon(ctx,'#b5c0b4',octagon(x,y,17,8));
-  pixel(ctx,x-9,y-5,18,6,'#71808a');
-  pixel(ctx,x-8,y-5,16,2,'#b0bbb4');
-  pixel(ctx,x-5,y-26,10,21,'#606b71');
-  pixel(ctx,x-4,y-23,3,17,'#9facaa');
-  polygon(ctx,'#3b4144',[[x-15,y-31],[x+15,y-31],[x+9,y-23],[x-9,y-23]]);
-  ellipse(ctx,'#895644',x,y-30,14,5);
-  ellipse(ctx,'#432c2c',x,y-32,11,3.5);
-  const wind=reduced?0:Math.sin(time*7+x)*3;
-  polygon(ctx,'#dd7b42',[[x-9,y-32],[x-5,y-41],[x-4+wind,y-48],[x+3+wind,y-41],
-    [x+6,y-45],[x+9,y-35],[x+5,y-31],[x-5,y-31]]);
-  polygon(ctx,'#ffd677',[[x-6,y-32],[x-4,y-37],[x+wind,y-44],[x+3,y-37],[x+5,y-33]]);
-  pixel(ctx,x-2,y-35,4,3,'#fff2b5');
-}
-
 export function drawRitualTablet(ctx,{x,y}) {
   ellipse(ctx,'#394f5863',x+4,y+2,14,4);
   pixel(ctx,x-9,y-3,18,5,'#829498');
@@ -503,6 +407,13 @@ function pavilionMasonry(ctx,pavilion) {
     detailLine(ctx,x-57,y-21+i,x-46,y-13+i,i%4===0?'#797f75a0':'#a9ab9c');
     detailLine(ctx,x+57,y-21+i,x+46,y-13+i,i%4===0?'#797f75a0':'#a9ab9c');
   }
+  for(const side of [-1,1]) {
+    const a=x+side*25,b=x+side*43,middle=x+side*34;
+    polygon(ctx,'#83857b',[[a,y-6],[b,y-11],[b,y-6],[a,y-1]]);
+    detailLine(ctx,a,y-6,b,y-11,'#d1cebc');
+    polygon(ctx,'#b9b7a3',[[middle-3,y-6],[middle,y-9],[middle+3,y-7],[middle,y-4]]);
+    pixel(ctx,middle,y-7,1,1,'#dad0b2');
+  }
   for(let step=0;step<5;step++) {
     const top=y-20+step*4, half=16+step;
     pixel(ctx,x-half-2,top,2*half+4,4,step%2?'#b7b6a7':'#c2bfb0');
@@ -522,9 +433,7 @@ export function drawPlaza(ctx) {
   inlaidPath(ctx,575,737,136);
   inlaidPath(ctx,873,1108,144,1063);
   inlaidPath(ctx,1185,1296,119);
-  courtSeal(ctx,courtAxis,970);
-  foundation(ctx,hallFoundation);
-  hallLanding(ctx);
+  drawCitadelGround(ctx);
   gardens.forEach((bed,i)=>plantingBed(ctx,bed,i));
   ritualPonds.forEach((pond,i)=>carvedBasin(ctx,pond,i));
   foundation(ctx,{x:ritualTablet.x-18,y:ritualTablet.y-9,w:36,h:14});

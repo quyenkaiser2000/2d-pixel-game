@@ -130,8 +130,8 @@ export const maps = new Map([
     name: 'Võ Quán Khê Trúc',
     load: () => import('./khe-truc.js'),
     assets: {
-      hall: new URL('../../assets/maps/khe-truc/hall.png', import.meta.url).href,
-      gate: new URL('../../assets/maps/khe-truc/gate.png', import.meta.url).href
+      hall: new URL('../../assets/maps/khe-truc/hall.webp', import.meta.url).href,
+      gate: new URL('../../assets/maps/khe-truc/gate.webp', import.meta.url).href
     }
   }]
 ]);

@@ -11,9 +11,9 @@ from PIL import Image, ImageOps
 from scipy.ndimage import find_objects, label
 
 DENSITY = 2
-WIDTH, HEIGHT = 208*DENSITY, 198*DENSITY
+WIDTH, HEIGHT = 208, 198
 ORIGIN = (104, 155)
-ATLAS_WIDTH = 2048
+ATLAS_WIDTH = 2304
 PREFIXES = ("crane", "linh-crane", "bach-crane", "van-crane", "tien-crane")
 # Read across the artwork: front, front-right, right, back-right and rear.
 # Landmarks are measured on a 900px copy of the painted reference.
@@ -45,6 +45,7 @@ SPIRIT_SEATS = (
     ((162, 1040), (481, 1042), (810, 1041), (1135, 1039)),
 )
 REAR_FLIGHT_SEATS = ((317, 320), (1006, 323), (1736, 321))
+DIAGONAL_SEATS = ((251, 253), (778, 298), (1298, 249), (1862, 252))
 
 def strip_key(image):
     pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
@@ -94,6 +95,17 @@ def connected_pose(art, seat):
     sprite[groups[rows,columns]!=group] = 0
     return Image.fromarray(sprite),(sx-columns.start,sy-rows.start)
 
+def diagonal_poses(path, original):
+    art = connected_art(path)
+    poses = []
+    for key, seat in enumerate(DIAGONAL_SEATS):
+        pose,(x,y) = connected_pose(art,seat)
+        old,(_,old_y) = original[key]
+        # Keep the standing toes on the ground, and match the wing spans in flight.
+        scale = (old.height-old_y)/(pose.height-y) if key==0 else old.width/pose.width
+        poses.append((pose,(x,y),scale))
+    return poses
+
 def rear_flight_poses(path, original):
     art = connected_art(path)
     poses = [original[0]]
@@ -134,11 +146,11 @@ def spirit_colors(image, tier, wild=False):
     pixels[:,:,3]=alpha
     return Image.fromarray(pixels.clip(0,255).astype(np.uint8))
 
-def deform(tile, seat, row, key, deflect, phase):
+def deform(tile, seat, row, key, deflect, phase, density):
     data=np.asarray(tile)
     row_pixels,column_pixels=np.indices(data.shape[:2],dtype=np.float32)
-    x=(column_pixels-seat[0])/DENSITY
-    y=(row_pixels-seat[1])/DENSITY
+    x=(column_pixels-seat[0])/density
+    y=(row_pixels-seat[1])/density
     # Wing controls pull outward from fixed shoulder roots. The near wrist leads in profile;
     # the far feather tips follow later. The grip at the saddle never slides.
     limb=np.clip((np.hypot(x,y)-12)/27,0,1)**1.5
@@ -152,40 +164,43 @@ def deform(tile, seat, row, key, deflect, phase):
     legs=0 if row==4 else np.clip((y-14)/26,0,1)*(1-wing)
     dx=limb*(side*wing*(deflect*8+angle*.9)+legs*np.sin(phase-1.3)*1.5-front*np.sin(phase-.3)*.65)
     dy=limb*(wing*(deflect*27+angle*1.5)+legs*np.sin(phase-1.85)*1.7+front*np.cos(phase-.6)*.8)
-    sample_x=np.clip(np.round(column_pixels-dx*DENSITY),0,WIDTH-1).astype(int)
-    sample_y=np.clip(np.round(row_pixels-dy*DENSITY),0,HEIGHT-1).astype(int)
+    sample_x=np.clip(np.round(column_pixels-dx*density),0,tile.width-1).astype(int)
+    sample_y=np.clip(np.round(row_pixels-dy*density),0,tile.height-1).astype(int)
     return Image.fromarray(data[sample_y,sample_x])
 
-def composite(source,anchor,ground,pose,row,tier,wild=False):
+def composite(source,anchor,ground,pose,row,tier,wild=False,source_scale=1,density=DENSITY):
     key,lift,deflect,phase=pose
-    scale=.46*DENSITY*(1+tier*.028)
+    scale=.46*density*(1+tier*.028)*source_scale
     scaled=source.resize((max(1,round(source.width*scale)),max(1,round(source.height*scale))),Image.Resampling.LANCZOS)
     # Keep coverage along thin toes, beaks and feather tips while removing faint resampling halos.
     scaled.putalpha(scaled.getchannel('A').point(lambda value:max(0,min(255,round((value-18)*255/220)))))
     chosen=spirit_colors(scaled,tier,wild)
-    sx,sy=ORIGIN[0]*DENSITY,round((ground-lift)*DENSITY)
-    tile=Image.new("RGBA",(WIDTH,HEIGHT))
+    sx,sy=ORIGIN[0]*density,round((ground-lift)*density)
+    tile=Image.new("RGBA",(WIDTH*density,HEIGHT*density))
     tile.paste(chosen,(round(sx-anchor[0]*scale),round(sy-anchor[1]*scale)))
-    if key: tile=deform(tile,(sx,sy),row,key,deflect,phase)
+    if key: tile=deform(tile,(sx,sy),row,key,deflect,phase,density)
     # Depth group nearest the camera. The head and shoulders should cover part
     # of the rider's far leg. Never cut across the rider's torso.
     pixels=np.asarray(tile).copy()
     y,x=np.indices(pixels.shape[:2],dtype=np.float32)
-    x=(x-sx)/DENSITY
-    y=(y-sy)/DENSITY
+    x=(x-sx)/density
+    y=(y-sy)/density
     if row == 0:
         band=(y>=-10) & (y<=24) & (abs(x)<=4+np.maximum(0,y)*.22)
+    elif row == 1:
+        # The curved saddle lip can overlap the far thigh. Leave the knee and both boots readable.
+        band=(y>1) & (y<4) & (x>3) & (x<12)
     else:
         band=(y>4) & (y<17) & (x>1) & (x<12)
     pixels[~band]=0
     front=Image.fromarray(pixels)
-    return tile,front,[sx/DENSITY-ORIGIN[0],sy/DENSITY-ORIGIN[1]]
+    return tile,front,[sx/density-ORIGIN[0],sy/density-ORIGIN[1]]
 
-def atlas_sprite(image):
+def atlas_sprite(image,density):
     bounds=image.getbbox()
     if bounds:
         left,top,_,_=bounds
-        return image.crop(bounds),(left-ORIGIN[0]*DENSITY,top-ORIGIN[1]*DENSITY)
+        return image.crop(bounds),(left-ORIGIN[0]*density,top-ORIGIN[1]*density,density)
 
 def pack_atlas(sprites):
     rects=[None]*len(sprites)
@@ -193,11 +208,11 @@ def pack_atlas(sprites):
                  key=lambda i:sprites[i][0].height,reverse=True)
     x=y=shelf=used_width=0
     for index in order:
-        image,(left,top)=sprites[index]
+        image,(left,top,density)=sprites[index]
         width,height=image.size
         if x+width+2>ATLAS_WIDTH:
             x,y,shelf=0,y+shelf,0
-        rects[index]=[x+1,y+1,width,height,left,top]
+        rects[index]=[x+1,y+1,width,height,left,top,density]
         x+=width+2
         shelf=max(shelf,height+2)
         used_width=max(used_width,x)
@@ -208,32 +223,35 @@ def pack_atlas(sprites):
         atlas.paste(sprites[index][0],tuple(rects[index][:2]))
     return atlas,rects
 
-def resting_seat(standing, tier):
-    sprite,(_,y) = standing
-    return ORIGIN[1]-round((sprite.height-y)*.46*(1+tier*.028))
+def resting_seat(sprite,anchor,scale,tier):
+    return ORIGIN[1]-round((sprite.height-anchor[1])*.46*(1+tier*.028)*scale)
 
-def bake(poses_path, spirit_path, portraits_path, rear_path, output, module):
+def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, output, module):
     poses, boxes=sprite_sheet(poses_path,4,5)
     portraits, portrait_boxes=sprite_sheet(portraits_path,3,2)
     spirit=connected_art(spirit_path)
     source=[[connected_pose(spirit,seat) for seat in row] for row in SPIRIT_SEATS]
     source[4]=rear_flight_poses(rear_path,source[4])
+    poses_with_scale=[[(*pose,1) for pose in row] for row in source]
+    poses_with_scale[1]=diagonal_poses(diagonal_path,source[1])
     atlases=[]
     for tier,prefix in enumerate(PREFIXES):
         frames=POSES+(WIND if tier else ((0,0,0,0),(0,-6,0,0)))+SWEEPS
         sprites=[]
         frame_rows=[]
         # Left-facing bodies reuse the matching right-facing frames at render time.
-        for row in range(len(source)):
-            ground=resting_seat(source[row][0],tier)
-            wild_standing=painted_pose(poses,boxes,row,0) if tier==0 else None
+        for row,shapes in enumerate(poses_with_scale):
+            ground=resting_seat(*shapes[0],tier)
+            wild_standing=(*painted_pose(poses,boxes,row,0),1) if tier==0 else None
             frame_row=[]
             for frame,pose in enumerate(frames):
                 wild=tier==0 and frame in (17,18)
-                sprite,anchor=wild_standing if wild else source[row][pose[0]]
-                tile,foreground,seat=composite(sprite,anchor,resting_seat(wild_standing,0) if wild else ground,pose,row,tier,wild)
+                sprite,anchor,scale=wild_standing if wild else shapes[pose[0]]
+                density=(3 if pose[0] else 4) if row==1 and not wild else DENSITY
+                floor=resting_seat(*wild_standing,0) if wild else ground
+                tile,foreground,seat=composite(sprite,anchor,floor,pose,row,tier,wild,scale,density)
                 frame_row.append((seat,len(sprites)))
-                sprites.extend((atlas_sprite(tile),atlas_sprite(foreground)))
+                sprites.extend((atlas_sprite(tile,density),atlas_sprite(foreground,density)))
             frame_rows.append(frame_row)
         sheet,rects=pack_atlas(sprites)
         atlases.append([[seat+[rects[index],rects[index+1]] for seat,index in row] for row in frame_rows])
@@ -245,8 +263,8 @@ def bake(poses_path, spirit_path, portraits_path, rear_path, output, module):
         portrait.paste(art,((760-art.width)//2,(520-art.height)//2))
         portrait.save(output/(prefix+"-portrait.webp"),lossless=True)
     lines=["// Generated by scripts/bake-crane-art.py. Each frame: seat, body rectangle and front rectangle.",
-           "// Rectangles use source x, y, width, height and destination offsets at atlas density.",
-           f"export const craneSpriteDensity = {DENSITY};","export const craneSpriteFrames = ["]
+           "// Rectangles use source x, y, width, height, destination offsets and pixel density.",
+           "export const craneSpriteFrames = ["]
     for rows in atlases:
         lines.append("  [")
         lines.extend("    "+json.dumps(row,separators=(',',':'))+"," for row in rows)
@@ -260,4 +278,4 @@ if __name__=="__main__":
     parser.add_argument("--frame-module",type=Path,default=Path("src/characters/crane-sprite-frames.js"))
     args=parser.parse_args()
     bake(args.source/"poses.webp",args.source/"spirit-poses.webp",args.source/"portraits.webp",
-         args.source/"rear-flight.webp",args.output,args.frame_module)
+         args.source/"rear-flight.webp",args.source/"diagonal.webp",args.output,args.frame_module)

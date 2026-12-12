@@ -1,5 +1,5 @@
 import {craneFlightHeight,craneEscortLanding} from './crane.js';
-import {craneSpriteDensity,craneSpriteFrames} from './crane-sprite-frames.js';
+import {craneSpriteFrames} from './crane-sprite-frames.js';
 import {craneAtlasNames,craneMounts} from './mounts.js';
 import {directions} from './directions.js';
 import {ellipse} from '../engine/pixels.js';
@@ -82,17 +82,17 @@ function craneFrame(rank,row,frame) {
 
 function sprite(ctx,image,rect,mirror) {
   if (!rect) return;
-  const [x,y,width,height,left,top]=rect;
+  const [x,y,width,height,left,top,density]=rect;
+  const transform=ctx.getTransform();
+  ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<density;
+  ctx.imageSmoothingQuality='low';
   if (mirror) ctx.scale(-1,1);
-  ctx.drawImage(image,x,y,width,height,
-    left/craneSpriteDensity,top/craneSpriteDensity,width/craneSpriteDensity,height/craneSpriteDensity);
+  ctx.drawImage(image,x,y,width,height,left/density,top/density,width/density,height/density);
   if (mirror) ctx.scale(-1,1);
 }
 
 function snapOrigin(ctx) {
   const transform=ctx.getTransform();
-  ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<craneSpriteDensity;
-  ctx.imageSmoothingQuality='low';
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,
     Math.round(transform.e),Math.round(transform.f));
 }
@@ -165,11 +165,13 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   ctx.translate(seatX,seatY);
   const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
   ctx.rotate(heading*pose.lean);
-  const riderArt=atlases.craneRiders;
-  const riderTile=riderArt.naturalWidth/rows.length;
+  const diagonal=row===1 || row===7;
+  const riderArt=diagonal?atlases.craneDiagonalRiders:atlases.craneRiders;
+  const riderTile=riderArt.naturalWidth/(diagonal?2:rows.length);
+  const riderColumn=diagonal?Number(row===7):row;
   const riderTransform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
-  ctx.drawImage(riderArt,row*riderTile,skin*riderTile,riderTile,riderTile,
+  ctx.drawImage(riderArt,riderColumn*riderTile,skin*riderTile,riderTile,riderTile,
     -riderSeat[0],-riderSeat[1],riderSize,riderSize);
   ctx.restore();
 

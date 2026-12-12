@@ -3,6 +3,7 @@ import {tigerMountIds} from './tiger.js';
 import {tigerAtlasNames} from './mounts.js';
 import {tigerSpriteFrames} from './tiger-sprite-frames.js';
 import {drawTigerRider} from './tiger-rider.js';
+import {tigerBounds} from './tiger-geometry.js';
 import {ellipse} from '../engine/pixels.js';
 
 const views=[2,3,1,4,-2,-3,-1,-4];
@@ -39,16 +40,14 @@ function pose(actor,rank,direction,moving,time,reduced) {
   return {row,view,state,period,frame:keys[key],key};
 }
 
-function paint(ctx,art,[x,y,w,h,dx,dy,,scale],mirror) {
+function paint(ctx,art,frame,mirror) {
+  const [x,y,w,h,,,,scale]=frame;
   ctx.save();
   if (mirror) ctx.scale(-1,1);
-  const {a,d,e,f}=ctx.getTransform();
-  const snapX=v=>(Math.round(v*a+e)-e)/a;
-  const snapY=v=>(Math.round(v*d+f)-f)/d;
-  const left=snapX(dx),top=snapY(dy);
-  ctx.imageSmoothingEnabled=Math.abs(a*scale)<.55;
+  const transform=ctx.getTransform();
+  ctx.imageSmoothingEnabled=Math.abs(transform.a*scale)<.55;
   ctx.imageSmoothingQuality='high';
-  ctx.drawImage(art,x,y,w,h,left,top,snapX(dx+w*scale)-left,snapY(dy+h*scale)-top);
+  ctx.drawImage(art,x,y,w,h,...tigerBounds(transform,frame));
   ctx.restore();
 }
 

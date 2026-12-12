@@ -1,3 +1,5 @@
+import {clipTigerWing} from './tiger-geometry.js';
+
 // The animal atlas tracks the seat in source pixels. These are small world-space
 // corrections from the center of the cushion to the rider's hip, in pose order:
 // idle, push-off, extension, landing, collection and alert.
@@ -71,8 +73,9 @@ export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=fals
   const sx=left[view],sy=top[skin],w=left[view+1]-sx,h=top[skin+1]-sy;
   const [x,y]=tigerSeats[rank][view][key];
   ctx.save();
-  ctx.translate(0,frame[6]);
   if (row>4) ctx.scale(-1,1);
+  if (rank>=3 && !far) clipTigerWing(ctx,rank,{frame,view,key});
+  ctx.translate(0,frame[6]);
   if (rank===4 && view===1) nearWing(ctx,key);
   ctx.translate(x,y);
   if (rank===4 && view===0) {

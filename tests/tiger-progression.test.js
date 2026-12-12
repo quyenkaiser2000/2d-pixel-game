@@ -250,3 +250,91 @@ test('Thần Hổ nhìn ngang và chếch lên dùng đủ sáu tư thế và gi
     assert.ok(hips[2]<hips[3]);
   }
 });
+
+// Record the cutouts active when the near rider is painted. Drawing the body
+// before the rider is insufficient: the feathers must stay in front of them.
+function wingCoverage(rank,direction,key) {
+  const zoom=2.75,period=rank===3?.42:.46;
+  const noop=()=>{};
+  const art={tigerRiders:'rider',[tigerAtlasNames[rank]]:'body'};
+  let paths,clip,painted,sign=1;
+  const stack=[];
+  const ctx={
+    save(){stack.push({clip,sign});},restore(){({clip,sign}=stack.pop());},
+    scale(x){sign*=Math.sign(x);},
+    getTransform:()=>({a:sign*zoom,d:zoom,b:0,c:0,e:0,f:0}),
+    setTransform:noop,translate:noop,rotate:noop,ellipse:noop,fill:noop,rect:noop,
+    beginPath(){paths=[];},moveTo(x,y){paths.push([[sign*x,y]]);},
+    lineTo(x,y){paths.at(-1).push([sign*x,y]);},closePath:noop,
+    clip(rule){
+      assert.equal(rule,'evenodd');
+      // The near boot also has a separate, later clip in the approaching view.
+      clip??=paths;
+    },
+    drawImage(name){
+      if (name==='body') assert.equal(clip,undefined);
+      if (name==='rider') painted=clip;
+    }
+  };
+  const hero={mounted:tigerMountIds[rank],player:{skin:'nguyet-hoa'},direction,stride:key>0&&key<5?1:0};
+  const draw=t=>drawTiger(ctx,art,hero,t,false);
+  for (let i=0;i<(key===5?10:1);i++) draw(period*i);
+  painted=undefined;
+  draw(period*(key===5?10:key===0?0:(key-.5)/4));
+  assert.equal(stack.length,0);
+  assert.ok(painted?.length);
+  // Count crossings of a ray inside the outer rectangle of the even-odd clip.
+  return (x,y)=>painted.some(path=>{
+    let inside=false;
+    for (let i=0,j=path.length-1;i<path.length;j=i++) {
+      const [ax,ay]=path[i],[bx,by]=path[j];
+      if ((ay>y)!==(by>y) && x<ax+(y-ay)*(bx-ax)/(by-ay)) inside=!inside;
+    }
+    return inside;
+  });
+}
+
+test('Bốn góc Thần Hổ che người sau cánh gần và để lộ ủng bên dưới từng lớp lông',()=>{
+  for (const direction of [1,-1,4,-3]) {
+    const view=Math.abs(direction)===1?2:3;
+    const mirror=Math.sign(direction);
+    for (const [key,frame] of tigerSpriteFrames[4][view].entries()) {
+      const covered=wingCoverage(4,direction,key);
+      const seat=frame[6];
+      assert.ok(covered(mirror*2,seat-18),'cánh gần che phần thân');
+      assert.ok(covered(-mirror*4,seat-27),'cánh gần che phần đầu');
+      assert.ok(!covered(mirror*3,seat+12),'ủng ở dưới cánh');
+      assert.ok(!covered(-mirror*15,seat+7),'tà áo phủ yên');
+      if (view===3) assert.ok(!covered(-mirror*26,seat-17),'tóc ở trước cánh xa');
+    }
+  }
+});
+
+test('Cánh Bạch Hổ che tà áo ở từng tư thế, giữ đầu người và khoảng giữa hai cánh',()=>{
+  // Reference points on the inside feathers in each original atlas frame.
+  const anchors=[
+    null,
+    [[149,27],[151,28],[167,32],[155,32],[159,33],[104,62]],
+    [[203,28],[198,31],[217,34],[194,31],[216,32],[174,60]],
+    [[192,27],[180,30],[209,33],[185,30],[182,50],[144,41]],
+    [[60,37],[67,39],[77,35],[62,40],[50,40],[89,54]]
+  ];
+  for (const [view,dirs] of [[1,[3,-4]],[2,[1,-1]],[3,[4,-3]],[4,[-2]]]) {
+    for (const direction of dirs) {
+      const mirror=direction===-2?1:Math.sign(direction);
+      for (const [key,[,,w,h,dx,dy,seat,s]] of tigerSpriteFrames[3][view].entries()) {
+        const covered=wingCoverage(3,direction,key);
+        const [x,y]=anchors[view][key];
+        assert.ok(x<w && y<h);
+        const id=direction+'/'+key;
+        assert.ok(covered(mirror*(dx+x*s),dy+y*s),'gốc cánh '+id);
+        assert.ok(!covered(0,seat-33),'đỉnh đầu '+id);
+        if (view===4) {
+          assert.ok(covered(-(dx+x*s),dy+y*s),'cánh đối diện '+id);
+          assert.ok(!covered(0,seat),'giữa hai cánh '+id);
+        }
+        if (view===3 && key>=4) assert.ok(!covered(-mirror*16,seat-12),'phía trước cánh xa '+id);
+      }
+    }
+  }
+});

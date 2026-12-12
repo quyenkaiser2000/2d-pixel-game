@@ -11,8 +11,9 @@ test('all four young Kun atlases have 8 views with 14 swim, 6 idle and 10 sprint
   assert.equal(kunFrames.length,4);
   for (const [rank,url] of Object.values(kunFiles).entries()) {
     const file=readFileSync(new URL(url));
-    assert.equal(file.toString('ascii',12,16),'VP8X');
-    const width=file.readUIntLE(24,3)+1,height=file.readUIntLE(27,3)+1;
+    assert.equal(file.toString('ascii',12,16),'VP8L');
+    const dims=file.readUInt32LE(21);
+    const width=(dims&16383)+1,height=((dims>>>14)&16383)+1;
     const used=new Set();
     for (const direction of kunAngles) {
       for (const [mode,count] of [['swim',14],['rest',6],['sprint',10]]) {
@@ -105,6 +106,26 @@ test('front diagonals mirror the complete painted rider around each moving saddl
         poses.push(moves);
       }
       assert.deepEqual(poses[0],poses[1]);
+    }
+  }
+});
+
+test('each young Kun keeps one saddle rectangle and less than one pixel of lift through every gait',()=>{
+  for (const [rank,frames] of kunFrames.entries()) {
+    for (const direction of kunAngles) {
+      const actor={direction};
+      const animate=createKunMotion();
+      let bounds;
+      for (const [mode,cycle] of Object.entries(kunCycles)) {
+        actor.stride=Number(mode!=='rest');
+        actor.kunMode=mode;
+        for(let i=0;i<cycle.count;i++) {
+          const {index,lift}=animate(actor,rank,(i+.5)*cycle.period*(1+rank*.09)/cycle.count,false);
+          bounds??=frames[index].slice(2);
+          assert.deepEqual(frames[index].slice(2),bounds);
+          assert.ok(Math.abs(lift)<1);
+        }
+      }
     }
   }
 });

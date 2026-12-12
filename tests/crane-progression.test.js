@@ -46,7 +46,7 @@ test('Thuần Hạc giữ chỗ, dùng đúng tư chất của lần sinh ra và
   const neighbor=wildCraneSite('hac-hoang-2');
   const locate=descriptor=>captures.snapshot().birds.find(bird=>bird.id===descriptor.id);
   const waitingPlayer=(descriptor=site)=>({map:descriptor.map,state:locate(descriptor),ws:{readyState:1,OPEN:1},
-    health:{hurtAt:0,deadUntil:0},stunUntil:0,craneCaptureReady:true});
+    health:{hurtAt:0,deadUntil:0},stunUntil:0,mountSlotFree:true});
   const first=waitingPlayer(),second=waitingPlayer();
   const cancelled=captures.begin(first,site,now);
   assert.deepEqual(captures.snapshot().busy,[site.id]);

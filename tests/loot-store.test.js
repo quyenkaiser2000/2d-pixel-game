@@ -48,20 +48,18 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   const captureProfile={trait:3,potential:[500,501,502,503]};
   const act=(id,live=at(id),args)=>store.loot(who.hash,who.tab,{action:'crane',id,live,...args,revision:who.read().revision});
   const read=()=>restorePlayer(who.read().progress).player;
-  assert.equal((await act('hac-ba-o',{...at('hac-ba-o'),map:'tong-mon'})).status,409);
-  assert.equal((await act('hac-hoang-1',undefined,{validateCapture:()=>true,captureProfile})).status,409);
-  assert.equal((await act('hac-ba-o')).status,200);
-  assert.equal(read().equipment.materials[craneBait],1);
+  assert.equal((await act('hac-linh-vu',{...at('hac-linh-vu'),map:'tong-mon'})).status,409);
+  assert.equal((await act('hac-hoang-1',undefined,{validateCapture:()=>true})).status,409);
+  assert.ok(!read().equipment.materials[craneBait]);
   assert.equal((await act('hac-hoang-1',undefined,{captureProfile})).status,409);
   let captureCheck=0;
   assert.equal((await act('hac-hoang-1',undefined,{validateCapture:()=>++captureCheck===1,captureProfile})).status,409);
-  assert.equal(read().equipment.materials[craneBait],1);
   assert.equal(craneProfile(read()),undefined);
   const captured=await act('hac-hoang-1',undefined,{validateCapture:()=>true,captureProfile});
   assert.equal(captured.status,200);
   assert.match(captured.result.message,/Tư chất 2006 · Tố chất Sáng dạ/);
   assert.deepEqual(craneProfile(read()).potential,captureProfile.potential);
-  assert.equal((await act('hac-hoang-2',undefined,{validateCapture:()=>true,captureProfile})).status,409);
+  assert.equal(read().equipment.materials[craneFood],4);
   assert.equal((await act('evolve')).status,409);
   assert.equal((await act('hac-linh-vu')).status,409);
   assert.equal((await act('hac-bai-lau')).status,200);
@@ -227,7 +225,6 @@ test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư ch�
   const slots=()=>read().journeys[craneJourney].slots;
   let serial=0;
   const catchBird=async()=>{
-    assert.equal((await command('hac-ba-o')).status,200);
     const capture=await command('hac-hoang-1',{validateCapture:()=>true,captureProfile:{trait:3,potential:[500+serial++,500,500,500]}});
     assert.equal(capture.status,200);
     assert.match(capture.result.message,/Tư chất \d+/);
@@ -238,7 +235,7 @@ test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư ch�
   assert.equal(new Set(birds.map(bird=>bird.id)).size,4);
   assert.equal(new Set(birds.map(craneAptitude)).size,4);
   assert.ok(birds.every(bird=>bird.potential.every(score=>score>=480 && score<=544)));
-  assert.equal((await command('hac-ba-o')).status,409);
+  assert.equal(read().equipment.materials[craneFood],4);
   assert.equal((await command('hac-hoang-1',{validateCapture:()=>true,captureProfile:{trait:3,potential:[500,500,500,500]}})).status,409);
   const old=birds[0], other=birds[1];
   assert.equal(craneProfile(read()).id,old.id);

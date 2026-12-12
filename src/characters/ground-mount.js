@@ -87,7 +87,6 @@ export function groundMountBranch(config) {
 
   function visibleSite(site,animal,mounted) {
     if (!sites.includes(site)) return false;
-    if (site.id===journey+'-tram-moi') return true;
     if (!animal) return false;
     if (site.id===journey+'-cham-soc') return animal.tier===1 && !animal.healed;
     const trail=config.trailPoint(site.id);

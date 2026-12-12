@@ -1,7 +1,7 @@
 import {isCrane} from '../src/characters/mounts.js';
 import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
-import {craneBait,craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
+import {craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
@@ -17,11 +17,6 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   const bird=activeCraneRecord(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
   const vacant=mountStableSlots(player).indexOf(null);
-  if (id==='hac-ba-o') {
-    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con trước.');
-    if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
-    return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
-  }
   if (wildCraneSite(id)) {
     const {trait,potential}=captureProfile??{};
     if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
@@ -29,8 +24,6 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
       return fail('Hãy thuần hóa Dã Hạc trong khu vực đàn Hạc.');
     }
     if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi.');
-    if (!stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
-    spend(craneBait,1);
     const roster=stable??(player.journeys[craneJourney]=restoreCraneRoster({slots:[]}));
     const captured=restoreCrane({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;

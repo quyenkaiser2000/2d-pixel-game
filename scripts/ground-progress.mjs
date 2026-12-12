@@ -8,7 +8,7 @@ const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 
 export function applyGroundAction(branch,player,{id,targetId,live,captureProfile,amount=1,allocations}) {
-  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,bait,companionTier,
+  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,companionTier,
     gear:equipment,names,trials,trialDone,activeRecord,restore,restoreRoster,trailPoint,wildSite}=branch;
   const gift=(id,count=1)=>({id,count,name:materials.find(item=>item.id===id)?.label??'Thức Ăn Linh Thú'});
   const stock=player.equipment.materials;
@@ -18,19 +18,13 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   const spend=(item,amount=1)=>{stock[item]-=amount;};
   const addXp=(amount,limit=craneXpThresholds.at(-1))=>{animal.xp=Math.min(limit,animal.xp+amount);};
 
-  if (id===journey+'-tram-moi') {
-    if (vacant<0) return fail(`Chuồng đã đầy. Cần một ô trống để thuần hóa ${label}.`);
-    if (stock[bait]) return fail(`Đã có Mồi Thuần ${label}. Hãy đến bãi Sơn ${label}.`);
-    return ok(`Đã nhận Mồi Thuần ${label}.`,[gift(bait)]);
-  }
   if (wildSite(id)) {
     const {trait,potential}=captureProfile??{};
     if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
         !potential.every(score=>Number.isInteger(score)&&score>=cranePotentialMin&&score<=cranePotentialMax)) {
       return fail(`Hãy thuần hóa Sơn ${label} tại bãi ${label}.`);
     }
-    if (vacant<0 || !stock[bait]) return fail(`Cần một ô trống và Mồi Thuần ${label}.`);
-    spend(bait);
+    if (vacant<0) return fail('Cần một ô thú cưỡi trống.');
     const roster=stable??(player.journeys[journey]=restoreRoster({slots:[]}));
     const captured=restore({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;

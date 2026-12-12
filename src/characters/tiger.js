@@ -48,13 +48,11 @@ export const tigerTrials=[
 ];
 export const tigerTrailPoint=id=>tigerTrails.find(trail=>trail.points.some(site=>site.id===id));
 export const tigerSites=Object.freeze([
-  point('ho-tram-moi','Trạm Mồi Thuần Hổ',849,601),
   point('ho-hai-thao','Bãi Hổ Nha Thạch',807,487),
   point('ho-cham-soc','Hổ bị thương',1182,798),
   ...tigerTrails.flatMap(({points})=>points)
 ]);
 export const tigerMaterials=[
-  [tigerBait,'Mồi Thuần Hổ','Trạm Mồi Thuần Hổ'],
   [tigerFiber,'Hổ Nha Thạch','Bãi Hổ Nha Thạch'],
   ['ho-ngoc-so-khai','Hổ Ngọc Sơ Khai','Chăm sóc Hổ bị thương'],
   ['ho-an-lam','Mãnh Lâm Ấn','Tuần tra bờ đông'],
@@ -68,7 +66,7 @@ export const tigerBranch=groundMountBranch({
   kind:'tiger',label:'Hổ',forage:'Bãi Hổ Nha Thạch',
   finalNote:'Bậc tiến hóa cuối. Ba đuôi lửa tỏa rộng, Kim Nhật Ấn sáng lên theo từng cú vồ.',
   wildSite:wildTigerSite,wildSites:wildTigerSites,
-  journey:tigerJourney,map:tigerMap,bait:tigerBait,food:tigerFood,
+  journey:tigerJourney,map:tigerMap,food:tigerFood,
   fiber:tigerFiber,names:tigerNames,mountIds:tigerMountIds,companionTier:tigerCompanionTier,
   traits:tigerTraits,traitNotes:tigerTraitNotes,attributes:tigerAttributes,talents:tigerTalents,
   skills:tigerSkills,gear:tigerGear,flockBounds:tigerFlockBounds,flockGuide:tigerFlockGuide,

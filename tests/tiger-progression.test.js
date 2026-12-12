@@ -7,8 +7,8 @@ import {applyLoot} from '../scripts/loot-store.mjs';
 import {createCraneCapture} from '../scripts/crane-capture.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {craneBait,craneCaptureMs,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
-import {deerBait,deerBranch,deerProfile} from '../src/characters/deer.js';
+import {craneCaptureMs,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
+import {deerBranch,deerProfile} from '../src/characters/deer.js';
 import {mountStableSlots} from '../src/characters/mount-stable.js';
 import {tigerBait,tigerBranch,tigerFood,tigerFiber,tigerProfile,tigerTrails,tigerMountIds,tigerSites,wildTigerSites} from '../src/characters/tiger.js';
 import {tigerSpriteFrames} from '../src/characters/tiger-sprite-frames.js';
@@ -58,7 +58,7 @@ test('Bốn cá thể Hổ ngoài bãi, khóa riêng từng con, bị đánh th�
   }
   const site=wildTigerSites[0];
   const client=()=>({map:site.map,state:animals().find(b=>b.id===site.id),ws:{readyState:1,OPEN:1},
-    health:{hurtAt:0,deadUntil:0},stunUntil:0,tigerCaptureReady:true});
+    health:{hurtAt:0,deadUntil:0},stunUntil:0,mountSlotFree:true});
   const p=client();
   const first=field.begin(p,site,now);
   assert.ok(field.begin(client(),site,now).error);
@@ -81,15 +81,13 @@ test('Bốn cá thể Hổ ngoài bãi, khóa riêng từng con, bị đánh th�
   assert.equal(animals().length,4);
 });
 
-test('Mồi và thuần Hổ phải đúng vị trí, đúng cá thể và được máy chủ xác nhận',()=>{
+test('Bắt Hổ không cần mồi, vẫn phải đúng cá thể và được máy chủ xác nhận',()=>{
   const player=newPlayer();
   const call=(id,live,extra={})=>applyLoot(7,{revision:0,progress:snapshotPlayer(player)},
     {action:'tiger',revision:0,id,live,captureProfile,...extra},100).next().value;
-  const site=tigerSites[0];
+  const site=tigerSites.find(site=>site.id==='ho-hai-thao');
   assert.equal(call(site.id,{...site,x:0}).status,409);
   assert.equal(call(site.id,site,{getLive:()=>({...site,map:'tong-mon'})}).status,409);
-  assert.equal(call(site.id,site).result.gifts[0].id,tigerBait);
-  player.equipment.materials[tigerBait]=1;
   const id=wildTigerSites[0].id;
   assert.equal(call(id,live).status,409);
   let checks=0;
@@ -104,15 +102,16 @@ test('Mồi và thuần Hổ phải đúng vị trí, đúng cá thể và đư�
 test('Hạc, Lộc và Hổ dùng chung ô, thú mặc định và một lượt xuất chiến',()=>{
   const player=newPlayer();
   const stock=player.equipment.materials;
-  stock[craneBait]=stock[deerBait]=1;
-  stock[tigerBait]=3;
+  stock[tigerBait]=1;
+  stock[tigerFood]=3;
+  const before={...stock};
   const act=(id,targetId)=>applyGroundAction(tigerBranch,player,{id,live,captureProfile,targetId});
   assert.ok(applyCraneAction(player,{id:'hac-hoang-1',captureProfile}).message);
   assert.ok(act('ho-hoang-1').message);
   assert.ok(applyGroundAction(deerBranch,player,{id:'loc-hoang-1',captureProfile}).message);
   assert.ok(act('ho-hoang-2').message);
   assert.ok(act('ho-hoang-3').error);
-  assert.equal(stock[tigerBait],1);
+  assert.deepEqual({...stock},before);
   const [,tiger,deer,second]=mountStableSlots(player);
   assert.equal(tigerProfile(player).id,tiger.id);
   assert.ok(act('deploy').error);
@@ -144,7 +143,6 @@ test('Hổ tiến hóa đủ 5 bậc, học kỹ năng, rèn đồ và giữ ngu
     for (const {id,count} of r.gifts??[]) stock[id]=(stock[id]??0)+count;
     return r;
   };
-  stock[tigerBait]=1;
   stock[tigerFiber]=88;
   stock[tigerFood]=12;
   assert.ok(act('ho-hoang-1').message);

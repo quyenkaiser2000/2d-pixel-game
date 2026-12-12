@@ -6,8 +6,8 @@ import {createCraneCapture} from '../scripts/crane-capture.mjs';
 import {applyCraneAction} from '../scripts/crane-progress.mjs';
 import {applyDeerAction} from '../scripts/deer-progress.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
-import {craneBait,craneCaptureMs,craneProfile,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
-import {deerBait,deerFiber,deerFood,deerHuntBonus,deerMountIds,deerProfile,deerTrails,wildDeerSites} from '../src/characters/deer.js';
+import {craneCaptureMs,craneProfile,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
+import {deerFiber,deerFood,deerHuntBonus,deerMountIds,deerProfile,deerTrails,wildDeerSites} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 
@@ -18,11 +18,9 @@ test('Hạc và Lộc chia bốn ô còn lại, thả đúng con rồi dùng l�
   const {player}=restorePlayer({tier:'truc-co-1'});
   const stock=player.equipment.materials;
   const addDeer=(id,score)=>{
-    stock[deerBait]=1;
     return applyDeerAction(player,{id,captureProfile:{...captureProfile,potential:score}});
   };
   const addCrane=()=>{
-    stock[craneBait]=1;
     return applyCraneAction(player,{id:'hac-hoang-1',captureProfile});
   };
   assert.ok(addDeer('loc-hoang-1',potential).message);
@@ -34,7 +32,7 @@ test('Hạc và Lộc chia bốn ô còn lại, thả đúng con rồi dùng l�
   assert.equal(mountStableSlots(player)[1].id,craneProfile(player).id);
   assert.ok(addDeer('loc-hoang-3',potential).error);
   assert.ok(addCrane().error);
-  assert.equal(stock[deerBait],1);
+  assert.ok(!stock[deerFood]);
   assert.ok(applyDeerAction(player,{id:'release-deer',targetId:first.id,live:{mounted:true}}).error);
   assert.ok(applyDeerAction(player,{id:'release-deer',targetId:first.id,live:{mounted:false}}).message);
   assert.deepEqual(deerProfile(player).potential,[544,541,537,520]);
@@ -50,7 +48,6 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
     for (const {id,count} of result.gifts??[]) stock[id]=(stock[id]??0)+count;
     return result;
   };
-  stock[deerBait]=1;
   stock[deerFood]=18;
   stock[deerFiber]=90;
   assert.ok(action('loc-hoang-1').message);
@@ -100,9 +97,6 @@ test('Tư chất Lộc quyết định mức sát thương cộng khi săn quái
 test('Lộc và Hạc dùng chung một lượt xuất chiến và lưu đúng thú đã triệu',()=>{
   const {player}=restorePlayer({tier:'truc-co-1'});
   const live={mounted:false,map:'khe-truc'};
-  const stock=player.equipment.materials;
-  stock[deerBait]=2;
-  stock[craneBait]=1;
   assert.ok(applyDeerAction(player,{id:'loc-hoang-1',captureProfile}).message);
   assert.ok(applyDeerAction(player,{id:'loc-hoang-2',captureProfile}).message);
   assert.ok(applyCraneAction(player,{id:'hac-hoang-1',captureProfile}).message);
@@ -146,7 +140,7 @@ test('Thuần Lộc khóa cá thể trong thời gian bắt, biến mất sau kh
   const site=wildDeerSites[0];
   const find=()=>capture.snapshot().birds.find(animal=>animal.id===site.id);
   const client=()=>({state:find(),map:site.map,ws:{readyState:1,OPEN:1},
-    health:{hurtAt:0,deadUntil:0},stunUntil:0,deerCaptureReady:true});
+    health:{hurtAt:0,deadUntil:0},stunUntil:0,mountSlotFree:true});
   assert.equal(find().kind,'deer');
   assert.equal(capture.snapshot().birds.filter(animal=>animal.kind==='deer').length,4);
   const first=client();

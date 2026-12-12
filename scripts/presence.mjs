@@ -426,8 +426,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
-        craneCaptureReady:profile?.craneCaptureReady,deerCaptureReady:profile?.deerCaptureReady,deer:profile?.deer,
-        tigerCaptureReady:profile?.tigerCaptureReady,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
+        mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
+        tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -443,10 +443,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.play = profile.play;
           actor.achievement = profile.achievement;
           actor.spiritRoots = profile.spiritRoots;
-          actor.craneCaptureReady=profile.craneCaptureReady;
-          actor.deerCaptureReady=profile.deerCaptureReady;
+          actor.mountSlotFree=profile.mountSlotFree;
           actor.deer=profile.deer;
-          actor.tigerCaptureReady=profile.tigerCaptureReady;
           actor.tiger=profile.tiger;
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
@@ -1914,7 +1912,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, otherCompanion, crane, craneCaptureReady, deer, deerCaptureReady, tiger, tigerCaptureReady, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, otherCompanion, crane, mountSlotFree, deer, tiger, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1924,13 +1922,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
-      if (craneCaptureReady!==undefined) player.craneCaptureReady=craneCaptureReady;
-      if (tigerCaptureReady!==undefined) player.tigerCaptureReady=tigerCaptureReady;
+      if (mountSlotFree!==undefined) player.mountSlotFree=mountSlotFree;
       if (tiger!==undefined) {
         player.tiger=tiger;
         if (isTiger(player.state?.mt) && player.state.mt!==tigerMountIds[(tiger?.tier??0)-1]) player.state.mt=undefined;
       }
-      if (deerCaptureReady!==undefined) player.deerCaptureReady=deerCaptureReady;
       if (deer!==undefined) {
         player.deer=deer;
         if (isDeer(player.state?.mt) && player.state.mt!==deerMountIds[(deer?.tier??0)-1]) player.state.mt=undefined;

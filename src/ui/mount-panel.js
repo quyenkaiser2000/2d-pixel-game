@@ -1,5 +1,5 @@
 import {conMount,craneMounts,deerMounts,tigerMounts,getMount,isMounted} from '../characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
+import {craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
   craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
   mountSlotCount,craneAptitude,craneEvolutionTrialDone,craneMaterials} from '../characters/crane.js';
 import {equippedHuntLook,huntLookById} from '../characters/hunt-cosmetics.js';
@@ -17,7 +17,6 @@ const percent=new Intl.NumberFormat('vi-VN',{style:'percent',signDisplay:'always
 const materials={
   [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi lau, Bãi Sơn Linh Thảo, Bãi Hổ Nha Thạch và Trúc Nha Thử ở Khê Trúc'},
   [craneFeather]:{label:'Lông Hạc Rụng',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
-  [craneBait]:{label:'Mồi Thuần Hạc',source:'Bãi thuần hóa ở Khê Trúc'},
   [craneQuill]:{label:'Linh Vũ Sơ Khai',source:'Chăm sóc Hạc bị thương ở Khê Trúc'},
   ...Object.fromEntries([...craneMaterials,...groundBranches.flatMap(branch=>branch.materials)].map(item=>[item.id,item]))
 };
@@ -196,21 +195,16 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       return;
     }
     if (!bird) {
-      const box=card(controls,'Thuần hóa Dã Hạc','Tư chất và tố chất được mở khi thuần hóa thành công.',icon(craneBait));
-      fact(box,'1. Lấy mồi','Trạm mồi', 'Nhấn E tại Trạm Mồi Thuần Hạc ở Khê Trúc.');
-      fact(box,'2. Khóa Dã Hạc','Q hoặc click','Chọn một con đang di chuyển ở bãi phía bắc hồ.');
-      fact(box,'3. Thuần hóa','E','Xuống thú cưỡi, đứng gần con đang khóa và giữ yên đến khi xong.');
-      materialFact(box,craneBait,stock,1);
-      const bait=Boolean(stock[craneBait]);
-      guide(box,bait?craneFlockGuide.id:'hac-ba-o',bait?'Tới Bãi Dã Hạc':'Tới trạm mồi');
+      const box=card(controls,'Thuần hóa Dã Hạc','Tư chất và tố chất được mở khi thuần hóa thành công.');
+      fact(box,'1. Khóa Dã Hạc','Q hoặc click','Chọn một con đang di chuyển ở bãi phía bắc hồ.');
+      fact(box,'2. Thuần hóa','E','Xuống thú cưỡi, đứng gần con đang khóa và giữ yên đến khi xong.');
+      guide(box,craneFlockGuide.id,'Tới Bãi Dã Hạc');
       for (const branch of groundBranches) {
-        const {names,label,bait,flockGuide,journey}=branch;
+        const {names,flockGuide}=branch;
         const side=branch.kind==='tiger'?'đông':'tây';
         const box=card(controls,'Thuần hóa '+names[0],
-          `Lấy Mồi Thuần ${label} tại trạm mồi. Khóa ${names[0]} ở phía ${side} Khê Trúc, đến gần, xuống thú rồi nhấn E.`,icon(bait));
-        materialFact(box,bait,stock,1);
-        act(box,stock[bait]?'Tới '+flockGuide.name:'Tới trạm Mồi Thuần '+label,
-          ()=>groundGuide(branch,stock[bait]?flockGuide.id:journey+'-tram-moi'));
+          `Dùng Q hoặc click để khóa ${names[0]} ở phía ${side} Khê Trúc. Đến gần, xuống thú, nhấn E và đứng yên đến khi xong.`);
+        act(box,'Tới '+flockGuide.name,()=>groundGuide(branch,flockGuide.id));
       }
       return;
     }

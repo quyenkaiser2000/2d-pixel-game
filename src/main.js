@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
-import {craneBait,craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
+import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2250,7 +2250,6 @@ function syncCraneCapture() {
 }
 
 const craneInteractionLabels={
-  'hac-ba-o':'Nhận Mồi Thuần Hạc',
   'hac-bai-lau':'Gom thức ăn và lông Hạc',
   'hac-linh-vu':'Chăm sóc Hạc bị thương',
   'hac-tran-gio':'Nhận kết quả Trấn Gió',
@@ -2262,10 +2261,6 @@ function craneMissionIssue(site) {
   const bird=craneProfile(player);
   const stock=player.equipment.materials;
   switch (site.id) {
-    case 'hac-ba-o':
-      if (!mountStableSlots(player).includes(null)) return 'Chuồng đã đầy. Cần một ô trống để thuần hóa Hạc.';
-      if (stock[craneBait]) return 'Đã có mồi. Hãy tới Bãi Dã Hạc ở phía bắc hồ.';
-      break;
     case 'hac-linh-vu':
       if (bird.level<5) return 'Chăm Hạc bị thương cần Dã Hạc cấp 5.';
       if (!stock[craneFood]) return 'Cần 1 Thức Ăn Linh Thú để chăm Hạc bị thương.';
@@ -2297,10 +2292,8 @@ function lockedWildCrane() {
 const wildMountName=animal=>groundByKind(animal.kind)?.names[0]??'Dã Hạc';
 
 function captureIssue(animal) {
-  const branch=groundByKind(animal.kind);
   const name=wildMountName(animal);
   if (!mountStableSlots(player).includes(null)) return 'Cần một ô thú cưỡi trống.';
-  if (!player.equipment.materials[branch?.bait??craneBait]) return `Cần Mồi Thuần ${branch?.label??'Hạc'} ở trạm mồi.`;
   if (isMounted(liveHero.mounted)) return `Hãy xuống thú cưỡi để bắt ${name}.`;
   if (presence.me()?.wildCranes?.busy?.includes(animal.id)) return `${name} này đang được thuần hóa.`;
   if (Math.hypot(animal.x-liveHero.x,animal.y-liveHero.y)>craneCaptureRange) return `Đến gần ${name} đang khóa.`;
@@ -2372,7 +2365,6 @@ function availableItemPoints() {
     if (!craneSites.includes(site)) return true;
     if (site.route) return isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
-    if (site.id==='hac-ba-o') return true;
     if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
     if (site.id==='hac-ho-tong') return profile?.tier===4 && !profile.escort;

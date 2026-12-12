@@ -7,7 +7,7 @@ import {applyCraneAction} from '../scripts/crane-progress.mjs';
 import {applyDeerAction} from '../scripts/deer-progress.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 import {craneBait,craneCaptureMs,craneProfile,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
-import {deerBait,deerFiber,deerFood,deerMountIds,deerProfile,deerTrails,wildDeerSites} from '../src/characters/deer.js';
+import {deerBait,deerFiber,deerFood,deerHuntBonus,deerMountIds,deerProfile,deerTrails,wildDeerSites} from '../src/characters/deer.js';
 import {mountStableSlots} from '../src/characters/mount-stable.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 
@@ -91,7 +91,13 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
   assert.deepEqual(deerProfile(corrected),deerProfile(player));
 });
 
-test('Lộc và Hạc dùng chung một lượt xuất chiến PvE và lưu đúng thú đã triệu',()=>{
+test('Tư chất Lộc quyết định mức sát thương cộng khi săn quái vùng',()=>{
+  assert.equal(deerHuntBonus({aptitude:1920}),0);
+  assert.equal(deerHuntBonus({aptitude:2048}),.02);
+  assert.equal(deerHuntBonus({aptitude:2176}),.04);
+});
+
+test('Lộc và Hạc dùng chung một lượt xuất chiến và lưu đúng thú đã triệu',()=>{
   const {player}=restorePlayer({tier:'truc-co-1'});
   const live={mounted:false,map:'khe-truc'};
   const stock=player.equipment.materials;

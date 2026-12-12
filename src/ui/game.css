@@ -740,6 +740,10 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   box-shadow: inset 0 0 0 1px #122b32, 0 2px 4px #07151bb3;
 }
 .hud-crane-status[data-skill="vu-ho"] { --crane-hud-icon: url("../../assets/ui/mounts/vu.webp") }
+.hud-crane-status[data-skill="bang-doc"],
+#crane-support-button[data-skill="bang-doc"] { --crane-hud-icon: url("../../assets/mounts/linh-loc-portrait.webp") }
+.hud-crane-status[data-skill="van-bo"],
+#crane-support-button[data-skill="van-bo"] { --crane-hud-icon: url("../../assets/mounts/van-loc-portrait.webp") }
 .hud-crane-status[data-state="active"] { --crane-state-color: #91efd1 }
 .hud-crane-status[data-state="cooldown"] { --crane-state-color: #a9bac7 }
 .hud-crane-status[data-state="returning"] { --crane-state-color: #ffda8f }
@@ -841,7 +845,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-crane-art {
   position: absolute;
   inset: 1px 4px 9px;
-  background: url("../../assets/ui/loot/long-hac-rung.png") center / contain no-repeat;
+  background: var(--crane-hud-icon, url("../../assets/ui/loot/long-hac-rung.png")) center / contain no-repeat;
 }
 #crane-support-label {
   position: absolute;

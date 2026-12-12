@@ -1,5 +1,5 @@
 import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
-  cranePotentialParts,craneXpThresholds,mountSlotCount} from './crane.js';
+  cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
 
 export const deerJourney='loc';
 export const deerMap='khe-truc';
@@ -13,14 +13,14 @@ export const deerTraits=['','Nhanh nhẹn','Bền bỉ','Sáng dạ'];
 export const deerTraitNotes=['','Tăng 2% tốc độ cưỡi.','Hồi kỹ năng nhanh hơn một giây.','Nhận thêm kinh nghiệm mỗi lần cho ăn.'];
 export const deerAttributes={agility:'Thân pháp',spirit:'Linh lực',stamina:'Bền bỉ'};
 export const deerTalents=[{id:1,name:'Khinh Đề',description:'Tăng 2% tốc độ cưỡi.'},
-  {id:2,name:'Tích Lực',description:'Kỹ năng cưỡi hồi nhanh hơn 2 giây.'}];
+  {id:2,name:'Tích Lực',description:'Kỹ năng Lộc hồi nhanh hơn 2 giây.'}];
 export const deerSkills=[
   {id:'bang-doc',name:'Băng Dốc',tier:2,boost:1.18,duration:3000,cooldown:15_000},
   {id:'van-bo',name:'Vân Bộ',tier:4,boost:1.13,duration:5700,cooldown:19_000,manual:'loc-bi-kip-van-bo',practice:8}
 ];
 export const deerGear=[
   {id:'yen',name:'Yên Sơn Lộc',cost:{[deerFiber]:12,'loc-ngoc-truc':1},enhance:'loc-ngoc-truc',note:'Mỗi cấp tăng 0,8% tốc độ cưỡi.'},
-  {id:'chuong',name:'Chuông Linh Lộc',cost:{[deerFiber]:16,'loc-ngoc-truc':1},enhance:'loc-ngoc-truc',note:'Mỗi cấp giảm 0,45 giây hồi kỹ năng cưỡi.'}
+  {id:'chuong',name:'Chuông Linh Lộc',cost:{[deerFiber]:16,'loc-ngoc-truc':1},enhance:'loc-ngoc-truc',note:'Mỗi cấp giảm 0,45 giây hồi kỹ năng Lộc.'}
 ];
 
 const point=(id,name,x,y,extra)=>Object.freeze({id,name,map:deerMap,x,y,range:25,...extra});
@@ -110,6 +110,27 @@ export function deerProfile(player,deer=activeDeerRecord(player)) {
   const level=craneXpThresholds.filter(amount=>deer.xp>=amount).length;
   const points=Math.max(0,level-1-Object.values(deer.attributes).reduce((sum,amount)=>sum+amount,0));
   return {...deer,level,points,aptitude:craneAptitude(deer),selected:player.journeys[deerJourney].selected};
+}
+
+export function deerFeedPlan(deer) {
+  const xpPerFood=(deer.tier===1?32:75+deer.tier*15)+(deer.trait===3?12:0);
+  return mountFeedPlan(deer,xpPerFood);
+}
+
+export function deerHuntBonus(deer) {
+  return craneAptitudeFactor(deer)*.04;
+}
+
+export function canUseDeerSkill(deer,mountId) {
+  if (!deer) return false;
+  return mountId ? mountId===deerMountIds[deer.tier-1] : deer.deployed && deer.tier>=deerCompanionTier;
+}
+
+export function deerSkillTiming(deer,skill) {
+  const duration=skill.duration+deer.attributes.spirit*16;
+  const cooldown=skill.cooldown-(deer.trait===2?1000:0)-(deer.talent===2?2000:0)-
+    deer.attributes.stamina*24-deerGearLevel(deer,'chuong')*450;
+  return {duration,cooldown};
 }
 
 export function deerGearLevel(deer,id) {

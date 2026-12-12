@@ -162,9 +162,13 @@ export function craneProfile(player,bird=activeCraneRecord(player)) {
 
 export function craneFeedPlan(bird) {
   const xpPerFood=(bird.tier===1?30:60)*(bird.trait===3?1.2:1);
-  const xpCap=bird.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
-  const xpRemaining=Math.max(0,xpCap-bird.xp);
-  const bondRemaining=Math.max(0,100-bird.bond);
+  return mountFeedPlan(bird,xpPerFood);
+}
+
+export function mountFeedPlan(animal,xpPerFood) {
+  const xpCap=animal.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
+  const xpRemaining=Math.max(0,xpCap-animal.xp);
+  const bondRemaining=Math.max(0,100-animal.bond);
   const useful=Math.max(Math.ceil(xpRemaining/xpPerFood),Math.ceil(bondRemaining/craneFeedBondPerFood));
   return {xpPerFood,xpRemaining,bondRemaining,useful};
 }

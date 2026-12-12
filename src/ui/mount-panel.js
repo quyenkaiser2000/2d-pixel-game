@@ -8,14 +8,14 @@ import {materialIcon} from './loot-icons.js';
 import {bindMountPreview} from './mount-preview.js';
 
 import {deerAttributes,deerBait,deerCompanionTier,deerFiber,deerFlockGuide,deerFood,deerGear,deerJourney,deerMaterials,deerProfile,
-  deerSkills,deerSpeedBonus,deerTalents,deerTrails,deerTraitNotes,deerTraits,deerTrialDone,deerTrials} from '../characters/deer.js';
+  deerFeedPlan,deerHuntBonus,deerSkills,deerSkillTiming,deerSpeedBonus,deerTalents,deerTrails,deerTraitNotes,deerTraits,deerTrialDone,deerTrials} from '../characters/deer.js';
 import {mountStableSlots} from '../characters/mount-stable.js';
 
 const pages={overview:'Tổng quan',training:'Bồi dưỡng',path:'Tiến hóa',skills:'Kỹ năng',talents:'Thiên phú',gear:'Trang bị'};
 const number=new Intl.NumberFormat('vi-VN');
 const percent=new Intl.NumberFormat('vi-VN',{style:'percent',signDisplay:'always',maximumFractionDigits:1});
 const materials={
-  [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
+  [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi lau, Bãi Sơn Linh Thảo và Trúc Nha Thử ở Khê Trúc'},
   [craneFeather]:{label:'Lông Hạc Rụng',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
   [craneBait]:{label:'Mồi Thuần Hạc',source:'Bãi thuần hóa ở Khê Trúc'},
   [craneQuill]:{label:'Linh Vũ Sơ Khai',source:'Chăm sóc Hạc bị thương ở Khê Trúc'},
@@ -30,7 +30,9 @@ const attributeText={
   life:'+0,2% máu tối đa vào lượng khiên Vũ Hộ mỗi điểm.',
   guard:'Giảm thêm 0,3% sát thương nhận khi Hạc hỗ trợ PvE mỗi điểm.',
   agility:'+0,1% tốc độ cưỡi mỗi điểm.',
-  power:'+0,4% sát thương khi Hạc hỗ trợ PvE mỗi điểm.'
+  power:'+0,4% sát thương khi Hạc hỗ trợ PvE mỗi điểm.',
+  spirit:'+0,016 giây hiệu lực kỹ năng mỗi điểm.',
+  stamina:'Giảm 0,024 giây hồi kỹ năng mỗi điểm.'
 };
 const trialText=['Chăm sóc Hạc bị thương','Vượt ba luồng gió Khê Trúc',
   'Triệu Hạc và hạ Trúc Nha Trấn Gió','Hộ tống đàn Hạc qua hai luồng gió và bảo vệ bãi đáp'];
@@ -120,7 +122,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
   const metrics=find('[data-mount-metrics]');
   const preview=bindMountPreview(panel);
   let hero,chosen,tab='overview',inspectingTier,busy=false,confirming;
-  let viewed,busyCommand,trainingBird;
+  let viewed,busyCommand,trainingId;
   let foodCount=1,allocationDraft={};
 
   const mountFor=bird=>craneMounts[(bird?.tier??1)-1];
@@ -167,7 +169,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
   }
 
   function prerequisite(active,reason) {
-    return !active?'Hãy chọn Hạc này để quản lý.':reason;
+    return !active?'Hãy chọn thú này để quản lý.':reason;
   }
 
   function overview(bird,isCon,activeBird,isActive,stock,index) {
@@ -253,10 +255,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
     return field;
   }
 
-  function feeding(box,bird,stock,isActive) {
-    const plan=craneFeedPlan(bird);
-    const max=Math.min(stock[craneFood]??0,plan.useful);
-    const reason=prerequisite(isActive,!plan.useful?'Hạc đã đầy kinh nghiệm và thân mật ở bậc này.'
+  function feeding(box,plan,stockCount,isActive) {
+    const max=Math.min(stockCount,plan.useful);
+    const reason=prerequisite(isActive,!plan.useful?'Đã đầy kinh nghiệm và thân mật ở bậc này.'
       : !max?'Thiếu Thức Ăn Linh Thú.':undefined);
     const form=element('form',null,'mount-feeding');
     const label=element('label','Số thức ăn dùng');
@@ -293,16 +294,16 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
     update();
   }
 
-  function potentialEditor(stats,bird,isActive) {
+  function potentialEditor(stats,animal,isActive,attributes) {
     const form=element('form',null,'mount-distribution');
     const remainder=element('p',null,'mount-preview-gain');
     remainder.setAttribute('aria-live','polite');
     const rows=[];
-    const frozen=busy||!isActive||!bird.points;
-    for (const [id,label] of Object.entries(craneAttributes)) {
-      const base=bird.attributes[id];
+    const frozen=busy||!isActive||!animal.points;
+    for (const [id,label] of Object.entries(attributes)) {
+      const base=animal.attributes[id];
       const row=fact(form,label,String(base),attributeText[id]);
-      const field=quantityField(allocationDraft[id]??0,0,bird.points,'Điểm cộng '+label);
+      const field=quantityField(allocationDraft[id]??0,0,animal.points,'Điểm cộng '+label);
       field.dataset.craneAllocation=id;
       field.disabled=frozen;
       row.append(field);
@@ -322,17 +323,17 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
       let total=0,valid=true;
       for (const {id,field,base,value} of rows) {
         const amount=field.value===''?0:field.valueAsNumber;
-        const validAmount=Number.isSafeInteger(amount)&&amount>=0&&amount<=bird.points;
+        const validAmount=Number.isSafeInteger(amount)&&amount>=0&&amount<=animal.points;
         valid&&=validAmount;
         if (validAmount) total+=amount;
         allocationDraft[id]=field.value;
         setText(value,validAmount && amount?`${base} → ${base+amount}`:String(base));
       }
-      submit.disabled=frozen||!valid||total===0||total>bird.points;
+      submit.disabled=frozen||!valid||total===0||total>animal.points;
       reset.disabled=frozen||rows.every(({field})=>!field.value||field.value==='0');
-      const remaining=bird.points-total;
-      setText(remainder,!valid?'Nhập số điểm nguyên từ 0 đến '+bird.points+'.':
-        remaining>=0?`Còn ${remaining}/${bird.points} điểm chưa phân phối.`:`Đã nhập vượt ${-remaining} điểm.`);
+      const remaining=animal.points-total;
+      setText(remainder,!valid?'Nhập số điểm nguyên từ 0 đến '+animal.points+'.':
+        remaining>=0?`Còn ${remaining}/${animal.points} điểm chưa phân phối.`:`Đã nhập vượt ${-remaining} điểm.`);
     }
     form.addEventListener('input',update);
     form.addEventListener('submit',event=>{
@@ -346,24 +347,35 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
     update();
   }
 
-  function training(bird,stock,isActive) {
-    if (trainingBird!==bird.id) {
-      trainingBird=bird.id;
+  function training(animal,stock,isActive) {
+    if (trainingId!==animal.id) {
+      trainingId=animal.id;
       foodCount=1;
       allocationDraft={};
     }
     const box=card(controls,'Cho ăn và tăng cấp','Thức ăn tăng kinh nghiệm và thân mật.');
-    const start=craneXpThresholds[bird.level-1];
-    const end=craneXpThresholds[bird.level];
-    meter(box,'Kinh nghiệm',end?bird.xp-start:1,end?end-start:1,
-      end?`${bird.xp-start}/${end-start} EXP · Cấp ${bird.level}/50`:'Đã đạt cấp 50');
-    meter(box,'Thân mật',bird.bond,100,`${bird.bond}/100`);
-    materialFact(box,craneFood,stock);
-    feeding(box,bird,stock,isActive);
-    guide(box,'hac-bai-lau','Tới bãi lau');
+    const start=craneXpThresholds[animal.level-1];
+    const end=craneXpThresholds[animal.level];
+    meter(box,'Kinh nghiệm',end?animal.xp-start:1,end?end-start:1,
+      end?`${animal.xp-start}/${end-start} EXP · Cấp ${animal.level}/50`:'Đã đạt cấp 50');
+    meter(box,'Thân mật',animal.bond,100,`${animal.bond}/100`);
+    const deer=Boolean(viewed.deer);
+    const food=deer?deerFood:craneFood;
+    materialFact(box,food,stock);
+    feeding(box,deer?deerFeedPlan(animal):craneFeedPlan(animal),stock[food]??0,isActive);
+    if (deer) act(box,'Tới Bãi Sơn Linh Thảo',()=>deerGuide('loc-hai-thao'));
+    else guide(box,'hac-bai-lau','Tới bãi lau');
 
     const stats=card(controls,'Điểm tiềm năng','Nhập số điểm cho từng thuộc tính rồi lưu một lần.');
-    potentialEditor(stats,bird,isActive);
+    potentialEditor(stats,animal,isActive,deer?deerAttributes:craneAttributes);
+    if (deer) {
+      fact(stats,'Lượt luyện kỹ năng',String(animal.practice),'Nhận khi qua mốc đường núi.');
+      return;
+    }
+    cranePractice(animal,isActive);
+  }
+
+  function cranePractice(bird,isActive) {
     const practice=card(controls,'Luyện tập cùng Hạc',bird.tier<3
       ?'Mở từ Bạch Hạc. Xuống thú cưỡi rồi triệu Hạc và tự hạ quái ở Khê Trúc.'
       :'Triệu Hạc rồi tự hạ quái ở Khê Trúc để nhận lượt luyện tập.');
@@ -429,7 +441,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
   }
 
   function skills(bird,stock,isActive) {
-    const state=card(controls,'Hỗ trợ PvE và PvP','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc. Các kỹ năng Hạc dùng chung thời gian hồi.');
+    const state=card(controls,'Hỗ trợ PvE và PvP','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc. Kỹ năng thú cưỡi dùng chung thời gian hồi.');
     if (bird.tier>=3) command(state,bird.deployed?'recall':'deploy',bird.deployed?'Thu Hạc về':'Triệu Hạc',
       prerequisite(isActive,!bird.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
     else fact(state,'Triệu Hạc','Mở ở Bạch Hạc');
@@ -529,25 +541,6 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
       } else act(release,'Thả Lộc',()=>{confirming={id:deer.id,index};render();},blocked,'mount-danger');
       return;
     }
-    if (tab==='training') {
-      const box=card(controls,'Cho ăn và tăng cấp','Thức ăn tăng kinh nghiệm và thân mật.');
-      const floor=craneXpThresholds[deer.level-1];
-      const ceiling=craneXpThresholds[deer.level];
-      meter(box,'Kinh nghiệm',ceiling?deer.xp-floor:1,ceiling?ceiling-floor:1,ceiling?`${deer.xp-floor}/${ceiling-floor} EXP`:'Đã đạt cấp 50');
-      meter(box,'Thân mật',deer.bond,100,`${deer.bond}/100`);
-      materialFact(box,deerFood,stock,1);
-      const done=deer.bond===100 && deer.level===(deer.tier===1?5:50);
-      command(box,'feed','Cho Lộc ăn',requireActive(done?'Lộc đã đạt mốc hiện tại.':!stock[deerFood]?'Thiếu Thức Ăn Linh Thú.':undefined),'mount-primary');
-      act(box,'Tới Bãi Sơn Linh Thảo',()=>deerGuide('loc-hai-thao'));
-      const stats=card(controls,'Điểm tiềm năng',`Còn ${deer.points} điểm.`);
-      const notes={agility:'+0,1% tốc độ cưỡi mỗi điểm.',spirit:'+0,016 giây hiệu lực kỹ năng mỗi điểm.',stamina:'Giảm 0,024 giây hồi kỹ năng mỗi điểm.'};
-      for (const [id,label] of Object.entries(deerAttributes)) {
-        const row=fact(stats,label,String(deer.attributes[id]),notes[id]);
-        act(row,'Tăng '+label,()=>perform('point:'+id),requireActive(!deer.points?'Hết điểm tiềm năng.':undefined),'mount-secondary','loc-point-'+id);
-      }
-      fact(stats,'Lượt luyện kỹ năng',String(deer.practice),'Nhận khi qua mốc đường núi.');
-      return;
-    }
     if (tab==='path') {
       const box=card(controls,'Lộ trình Lộc','Chọn một bậc để xem ngoại hình và nhịp chạy.');
       const ranks=element('div',null,'mount-ranks');
@@ -587,16 +580,19 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
       return;
     }
     if (tab==='skills') {
-      const state=card(controls,'Xuất chiến PvE','Lộc theo chân và hỗ trợ sát thương khi bạn đánh quái vùng.');
+      const state=card(controls,'Xuất chiến PvE và PvP','Từ Bạch Lộc, bạn có thể triệu Lộc để dùng kỹ năng khi đi bộ.');
       if (deer.tier>=deerCompanionTier) {
+        fact(state,'Sát thương lên quái vùng',percent.format(deerHuntBonus(deer)),
+          'Tự động khi Lộc theo chân. Tư chất càng cao, sát thương cộng thêm càng lớn, tối đa 4%.');
         command(state,deer.deployed?'recall':'deploy',deer.deployed?'Thu Lộc về':'Xuất chiến Lộc',
           requireActive(!deer.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
       } else fact(state,'Mở ở','Bạch Lộc');
-      const box=card(controls,'Kỹ năng cưỡi','Dùng G hoặc nút Lộc khi đang cưỡi ở Khê Trúc hay Tông Môn.');
+      const box=card(controls,'Kỹ năng Lộc','Nhấn G hoặc chạm nút Lộc khi đang cưỡi hoặc đã triệu Lộc. Kỹ năng thú cưỡi dùng chung thời gian hồi.');
       for (const skill of deerSkills) {
         const learned=deer.skills.includes(skill.id);
+        const {duration,cooldown}=deerSkillTiming(deer,skill);
         fact(box,skill.name,deer.skill===skill.id?'Đang dùng':learned?'Đã học':'Chưa học',
-          `Tăng ${Math.round((skill.boost-1)*100)}% tốc độ trong ${skill.duration/1000} giây.`);
+          `Tăng ${Math.round((skill.boost-1)*100)}% tốc độ trong ${number.format(duration/1000)} giây. Hồi sau ${number.format(cooldown/1000)} giây.`);
         if (deer.tier<skill.tier) fact(box,'Bậc mở khóa',deerMounts[skill.tier-1].name);
         else if (learned && deer.skill!==skill.id) command(box,'equip-skill:'+skill.id,'Chọn '+skill.name,requireActive());
         else if (!learned && skill.manual) {
@@ -750,10 +746,10 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
         :'Bạn đang xem Hạc khác. Chọn Hạc này để bồi dưỡng hoặc dùng kỹ năng.','mount-callout');
       controls.append(hint);
     }
-    if (deer) deerContent(deer,stock,isActive,index);
+    if (tab==='training' && animal) training(animal,stock,isActive);
+    else if (deer) deerContent(deer,stock,isActive,index);
     else {
       if (tab==='overview') overview(bird,isCon,activeBird,isActive,stock,index);
-      if (tab==='training') training(bird,stock,isActive);
       if (tab==='path') path(bird,stock,isActive);
       if (tab==='skills') skills(bird,stock,isActive);
       if (tab==='talents') talents(bird,isActive);

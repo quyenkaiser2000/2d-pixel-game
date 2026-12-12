@@ -57,7 +57,7 @@ import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
 import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
-import {bindCraneSupportStatus} from './ui/crane-support-hud.js';
+import {bindMountSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
@@ -292,7 +292,7 @@ const wideSkillBarLabel = skillBar.getAttribute('aria-label');
 const primarySkillButton = document.querySelector('#mobile-primary-skill');
 const craneSupportButton=document.querySelector('#crane-support-button');
 const craneSupportLabel=craneSupportButton.querySelector('#crane-support-label');
-const renderCraneSupportStatus=bindCraneSupportStatus(document.querySelector('#hud-crane-status'));
+const renderMountSupportStatus=bindMountSupportStatus(document.querySelector('#hud-crane-status'));
 const touchControls=matchMedia('(pointer: coarse)');
 const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
@@ -2062,7 +2062,7 @@ function tick(now) {
       game?.frame(now, previousHiddenTick !== undefined);
       showItemInteraction();
       syncCraneCapture();
-      syncCraneSupportButton();
+      syncMountSupportButton();
       if (!onlineAccount && isCultivating() && practiceCultivation(player,practiceSeconds,atCultivationSeat())) {
         if (player.cultivation.progress === 1) {
           game.stopMeditation();
@@ -2405,17 +2405,18 @@ presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
   flyingCrane={from,to,ms:ms??craneFlightMs,direction:direction??1,at:performance.now()};
   hud.showStatus('Đạp Gió');
 });
-function syncCraneSupportButton() {
+function syncMountSupportButton() {
   const view=presence.me();
   const deer=Boolean(view?.deerSupport);
   const skill=view?.deerSupport??view?.craneSupport;
   const definition=(deer?deerSkills:craneSkills).find(move=>move.id===skill?.id);
   const available=Boolean(onlineAccount && liveHero?.hp>0 &&
     (!isMounted(liveHero.mounted) || deer && isDeer(liveHero.mounted)) && !pendingMap && !playBlocked && definition);
-  renderCraneSupportStatus(available?skill:undefined,touchControls.matches);
+  renderMountSupportStatus(available?skill:undefined,touchControls.matches);
   const canTouch=available && touchControls.matches;
   if (craneSupportButton.hidden===canTouch) craneSupportButton.hidden=!canTouch;
   if (!canTouch) return;
+  if (craneSupportButton.dataset.skill!==skill.id) craneSupportButton.dataset.skill=skill.id;
   const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
   const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
   setText(craneSupportLabel,seconds>0?String(seconds):skill.blocked?'Khóa':skill.returning?'Về':deer?'Lộc':'Hạc');
@@ -2427,22 +2428,20 @@ function syncCraneSupportButton() {
   }
 }
 
-function useCraneSupport() {
+function useMountSupport() {
   if (!liveHero || liveHero.hp<=0 || pendingMap || playBlocked || isDialogOpen()) return;
-  if (isDeer(liveHero.mounted)) {
-    if (presence.me()?.deerSupport) presence.useDeerSkill();
-    return;
-  }
-  if (!isMounted(liveHero.mounted) && craneProfile(player)?.deployed) presence.useCraneSupport();
+  const view=presence.me();
+  if (view?.deerSupport && (!isMounted(liveHero.mounted) || isDeer(liveHero.mounted))) presence.useDeerSkill();
+  else if (!isMounted(liveHero.mounted) && view?.craneSupport) presence.useCraneSupport();
 }
 
 craneSupportButton.addEventListener('click',()=>{
-  if (craneSupportButton.getAttribute('aria-disabled')!=='true') useCraneSupport();
+  if (craneSupportButton.getAttribute('aria-disabled')!=='true') useMountSupport();
 });
 window.addEventListener('keydown',event=>{
   if (event.code!=='KeyG' || event.repeat || event.ctrlKey || event.altKey || event.metaKey ||
       event.target?.matches?.('input,textarea,[contenteditable]')) return;
-  useCraneSupport();
+  useMountSupport();
 });
 
 function interactWithItemPoint(site) {

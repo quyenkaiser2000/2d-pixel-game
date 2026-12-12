@@ -183,6 +183,9 @@
     right: calc(var(--mobile-right) + var(--mobile-combat-width) + 6px);
   }
   .hud-crane-status {
+    position: absolute;
+    left: calc(100% + 6px);
+    bottom: calc(var(--mobile-combat-height) + 6px);
     grid-template-columns: minmax(24px, var(--root-badge-size)) minmax(0, 1fr);
     max-width: 129px;
   }
@@ -255,9 +258,6 @@
   }
   .game-shell:has(.hud-root-passives:not([hidden])) #skill-aim-hint {
     --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + var(--root-badge-size) + 6px + var(--mobile-control-gap));
-  }
-  .game-shell:has(.hud-crane-status:not([hidden])) #skill-aim-hint {
-    --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + 130px + var(--mobile-control-gap));
   }
 
   .pad {
@@ -376,6 +376,12 @@
     font-size: 11px;
     text-align: left;
     transform: none;
+  }
+  @media (min-height: 366px) {
+    .game-shell:has(.hud-crane-status:not([hidden])) #interact {
+      max-width: calc(var(--mobile-combat-width) - 129px - var(--mobile-control-gap));
+      overflow-wrap: anywhere;
+    }
   }
   #interact .hud-icon { width: 17px; height: 17px }
   .game-shell:has(.hud-power-notice:not([hidden])) #interact { transform: none }

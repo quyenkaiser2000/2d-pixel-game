@@ -14,7 +14,7 @@ import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, 
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
 import {isCrane,isDeer,isMounted,craneMounts} from '../src/characters/mounts.js';
-import {deerCompanionTier,deerMap,deerMountIds,deerSkills,deerGearLevel} from '../src/characters/deer.js';
+import {canUseDeerSkill,deerCompanionTier,deerHuntBonus,deerMountIds,deerSkills,deerSkillTiming} from '../src/characters/deer.js';
 import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
   craneSkills,craneGearLevel,craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
@@ -139,7 +139,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const guardianSwordLocks = new Map();
   const swordLungeLocks = new Map();
   const elementCooldowns = new Map();
-  const craneCooldowns = new Map();
+  const mountCooldowns = new Map();
   const pendingMelee = [];
   const dungeonRooms=new Map();
   const sectorWalk=new Map([...walkableByMap,['tong-mon',createSectWalkability()],['tieu-vu',retreatWalk],
@@ -511,6 +511,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           return;
         }
         if (input.t==='deer-skill') {
+          if (input.m!==player.map) return;
           send(ws,{t:'crane-support',m:player.map,message:useDeerSkill(player,now)});
           return;
         }
@@ -643,7 +644,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.kheDrill=undefined;
           clearCraneEffects(player);
           player.craneLandingWatch=undefined;
-          player.deerBoostUntil=0;
+          player.deerEffect=undefined;
           player.cranePveSlowUntil=0;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
@@ -665,7 +666,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (isCrane(input.mt) && craneMounts[(player.crane?.tier??0)-1]?.id!==input.mt) input.mt=undefined;
           if (isDeer(input.mt) && (!strict(player) || deerMountIds[(player.deer?.tier??0)-1]!==input.mt)) input.mt=undefined;
-          if (!isDeer(input.mt)) player.deerBoostUntil=0;
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
           const cave=sharedPveMaps.get(player.map);
@@ -688,9 +688,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             player.arenaSequence = input.q;
             Object.assign(player.state, arenaPosition(lakeCanWalk, previous, down ? previous : {x:input.x, y:input.y}, lakeSpawn));
           }
+          if (player.deerEffect && !equippedDeerSkill(player)) player.deerEffect=undefined;
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
-            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*(craneBoost(player,now)?1.15:1)*deerBoost(player,now,input.mt);
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*(craneBoost(player,now)?1.15:1)*(deerBoost(player,now)??1);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -893,7 +894,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     playerMultiplier(player) {
       const now=Date.now();
       if (cranePveBonuses(player,now)) return 1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04;
-      if (activeDeer(player)) return 1+craneAptitudeFactor(player.deer)*.04;
+      if (activeDeer(player)) return 1+deerHuntBonus(player.deer);
       return 1;
     },
     craneProof(species,player,now) {
@@ -1076,6 +1077,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.caveMotion = undefined;
     clearElements(player);
     clearCraneEffects(player);
+    player.deerEffect=undefined;
     player.cranePveSlowUntil=0;
     player.map = respawnPoint.map;
     player.state = {x:respawnPoint.x,y:respawnPoint.y,d:2,f:0,da:0,st:0};
@@ -1856,33 +1858,52 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return craneSkills.find(skill=>skill.id===bird?.support && bird.skills.includes(skill.id) && bird.tier>=skill.tier);
   }
 
-  function mountedDeerSkill(player,now,mount=player.state?.mt) {
+  function equippedDeerSkill(player) {
     const deer=player.deer;
-    if (!deer || !isDeer(mount) || mount!==deerMountIds[deer.tier-1] ||
-        ![deerMap,'tong-mon'].includes(player.map) || player.health.deadUntil ||
-        player.stunUntil>now || player.health.meditator) return;
+    if (!deer || !player.state || player.mapChanging || player.health.deadUntil ||
+        player.health.meditator || player.craneFlight) return;
+    if (!canUseDeerSkill(deer,player.state.mt)) return;
     return deerSkills.find(skill=>skill.id===deer.skill && deer.skills.includes(skill.id) && deer.tier>=skill.tier);
   }
 
-  function deerBoost(player,now,mount) {
-    return player.deerBoostUntil>now && mountedDeerSkill(player,now,mount) ? player.deerBoostMultiplier : 1;
+  function deerBoost(player,now) {
+    const effect=player.deerEffect;
+    return effect?.until>now && equippedDeerSkill(player) ? effect.boost : undefined;
+  }
+
+  function mountSkillSnapshot(player,skill,now,effect) {
+    const cooldown=mountCooldowns.get(player.accountId);
+    return {
+      id:skill.id,remaining:Math.max(0,(cooldown?.readyAt??now)-now),
+      duration:cooldown?.duration??0,blocked:player.stunUntil>now || undefined,
+      returning:effect?.id==='dan-phong',effect
+    };
   }
 
   function deerSupportSnapshot(player,now) {
-    const skill=mountedDeerSkill(player,now);
-    return skill && {id:skill.id,remaining:Math.max(0,(player.deerReadyAt??0)-now)};
+    const skill=equippedDeerSkill(player);
+    if (!skill) return;
+    const effect=player.deerEffect;
+    return mountSkillSnapshot(player,skill,now,effect?.until>now ? {
+      id:skill.id,remaining:effect.until-now,duration:effect.until-effect.started
+    } : undefined);
+  }
+
+  function startMountCooldown(player,now,duration) {
+    const readyAt=mountCooldowns.get(player.accountId)?.readyAt;
+    if (readyAt>now) return `Kỹ năng thú cưỡi hồi sau ${Math.ceil((readyAt-now)/1000)} giây.`;
+    mountCooldowns.set(player.accountId,{readyAt:now+duration,duration});
   }
 
   function useDeerSkill(player,now) {
-    const skill=mountedDeerSkill(player,now);
-    if (!skill || !strict(player)) return 'Hãy cưỡi Lộc đã học kỹ năng tại Khê Trúc hoặc Tông Môn.';
-    if (player.deerReadyAt>now) return `Kỹ năng Lộc hồi sau ${Math.ceil((player.deerReadyAt-now)/1000)} giây.`;
-    const deer=player.deer;
-    player.deerBoostMultiplier=skill.boost;
-    player.deerBoostUntil=now+skill.duration+deer.attributes.spirit*16;
-    player.deerReadyAt=now+skill.cooldown-(deer.trait===2?1000:0)-(deer.talent===2?2000:0)-
-      deer.attributes.stamina*24-deerGearLevel(deer,'chuong')*450;
-    return 'Đã dùng '+skill.name+'.';
+    const skill=equippedDeerSkill(player);
+    if (!strict(player) || !skill) return 'Hãy cưỡi hoặc triệu Lộc đã học kỹ năng.';
+    if (player.stunUntil>now) return 'Đang choáng, chưa thể dùng kỹ năng Lộc.';
+    const {duration,cooldown}=deerSkillTiming(player.deer,skill);
+    const wait=startMountCooldown(player,now,cooldown);
+    if (wait) return wait;
+    player.deerEffect={boost:skill.boost,started:now,until:now+duration};
+    return `${skill.name} · Tăng ${Math.round((skill.boost-1)*100)}% tốc độ di chuyển.`;
   }
 
   function craneSupportSnapshot(player,now) {
@@ -1891,12 +1912,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!skill || skill.id==='dan-phong' && player.caveMotion) return;
     const last=player.craneReturn;
     const returning=skill.id==='dan-phong' && last?.expires>now && last.map===player.map;
-    const cooldown=craneCooldowns.get(player.accountId);
-    return {id:skill.id,remaining:Math.max(0,(cooldown?.readyAt??now)-now),returning,
-      blocked:player.stunUntil>now || undefined,
-      duration:cooldown?.duration??0,
-      effect:craneSupportEffect(player,now,returning)
-    };
+    return mountSkillSnapshot(player,skill,now,craneSupportEffect(player,now,returning));
   }
 
   function craneSupportEffect(player,now,returning) {
@@ -1938,11 +1954,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       send(player.ws,{t:'position-correction',m:player.map,x:last.x,y:last.y,teleport:now});
       return 'Dẫn Phong · Đã về điểm đánh dấu.';
     }
-    const readyAt=craneCooldowns.get(player.accountId)?.readyAt;
-    if (readyAt>now) return 'Kỹ năng Hạc hồi sau '+Math.ceil((readyAt-now)/1000)+' giây.';
     if (skill.id==='dan-phong' && player.caveMotion) return 'Dẫn Phong không hoạt động trong phòng boss.';
-    const cooldown=skill.cooldown-(bird.highTalent===1?2500:0);
-    craneCooldowns.set(player.accountId,{readyAt:now+cooldown,duration:cooldown});
+    const wait=startMountCooldown(player,now,skill.cooldown-(bird.highTalent===1?2500:0));
+    if (wait) return wait;
     if (skill.id==='thanh-phong') {
       player.craneBoostStarted=now;
       player.craneBoostUntil=now+3200+duration+plume*320;
@@ -1990,7 +2004,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (craneCaptureReady!==undefined) player.craneCaptureReady=craneCaptureReady;
       if (deerCaptureReady!==undefined) player.deerCaptureReady=deerCaptureReady;
       if (deer!==undefined) {
-        if (player.deer?.id!==deer?.id || player.deer?.skill!==deer?.skill) player.deerBoostUntil=0;
+        if (player.deer?.id!==deer?.id || player.deer?.skill!==deer?.skill ||
+            player.deer?.deployed && !deer?.deployed) player.deerEffect=undefined;
         player.deer=deer;
         if (isDeer(player.state?.mt) && player.state.mt!==deerMountIds[(deer?.tier??0)-1]) player.state.mt=undefined;
       }
@@ -2168,8 +2183,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [account, time] of elementCooldowns) {
       if (time<=now) elementCooldowns.delete(account);
     }
-    for (const [account, cooldown] of craneCooldowns) {
-      if (cooldown.readyAt<=now) craneCooldowns.delete(account);
+    for (const [account, cooldown] of mountCooldowns) {
+      if (cooldown.readyAt<=now) mountCooldowns.delete(account);
     }
     const updated=new Set();
     for (const [ws, player] of players) {
@@ -2266,6 +2281,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         he:escort,
         hc:activeCrane(player)?player.crane.tier:undefined,
         lc:activeDeer(player)?player.deer.tier:undefined,
+        deerBoost:deerBoost(player,now),
         hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
           player.health.meditator?.player !== player ? mt : undefined,
@@ -2302,7 +2318,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           craneBoost:craneBoost(player,now) || undefined,
           craneSupport:craneSupportSnapshot(player,now),
           deerSupport:deerSupportSnapshot(player,now),
-          deerBoost:player.deerBoostUntil>now?deerBoost(player,now):undefined,
+          deerBoost:deerBoost(player,now),
           wildCranes:player.map===craneMap?wildCranes:undefined,
           craneCapture:craneCapture.progress(player,now),
           craneSlow:player.cranePveSlowUntil>now || undefined,

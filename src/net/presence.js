@@ -576,6 +576,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.craneFlight=Number.isFinite(state.cf)?state.cf:undefined;
       hero.craneCompanion=state.hc;
       hero.deerCompanion=state.lc;
+      hero.deerBoost=state.deerBoost??1;
       hero.craneEscort=state.he;
       hero.craneRibbon=state.hw;
       hero.realm = state.r; hero.power = state.cp;

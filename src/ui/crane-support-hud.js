@@ -1,10 +1,12 @@
 import {craneSkills} from '../characters/crane.js';
+import {deerSkills} from '../characters/deer.js';
 import {setText} from './hud.js';
 
+const mountSkills=[...craneSkills,...deerSkills];
 const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
 const timeLabel=ms=>seconds.format(Math.ceil(ms/100)/10)+'s';
 
-export function bindCraneSupportStatus(panel) {
+export function bindMountSupportStatus(panel) {
   const name=panel.querySelector('[data-crane-status-name]');
   const timer=panel.querySelector('[data-crane-status-time]');
   const cooldown=panel.querySelector('[data-crane-status-cooldown]');
@@ -22,7 +24,7 @@ export function bindCraneSupportStatus(panel) {
     const effectLeft=Math.max(0,(effect?.remaining??0)-elapsed);
     const cooldownLeft=Math.max(0,snapshot.remaining-elapsed);
     const state=effectLeft>0 ? (effect.id==='dan-phong'?'returning':'active') : cooldownLeft>0?'cooldown':'ready';
-    const skill=craneSkills.find(move=>move.id===(effectLeft>0?effect.id:snapshot.id));
+    const skill=mountSkills.find(move=>move.id===(effectLeft>0?effect.id:snapshot.id));
     if (!skill) return;
     const full=cooldownLeft>0?snapshot.duration:effect?.duration;
     const left=cooldownLeft || effectLeft;
@@ -34,7 +36,10 @@ export function bindCraneSupportStatus(panel) {
     if (panel.style.getPropertyValue('--crane-sweep')!==sweep) panel.style.setProperty('--crane-sweep',sweep);
     setText(name,skill.name);
     if (state==='returning') setText(timer,(snapshot.blocked?'Choáng · ':'Về ngay · ')+timeLabel(effectLeft));
-    else if (state==='active') setText(timer,(effect.shield?'Khiên '+effect.shield+' · ':'Hiệu lực · ')+timeLabel(effectLeft));
+    else if (state==='active') {
+      const label=effect.shield?'Khiên '+effect.shield:skill.boost?'Tốc độ +'+Math.round((skill.boost-1)*100)+'%':'Hiệu lực';
+      setText(timer,label+' · '+timeLabel(effectLeft));
+    }
     else if (state==='cooldown') setText(timer,'Hồi · '+timeLabel(cooldownLeft));
     else setText(timer,snapshot.blocked?'Đang choáng':touch?'Sẵn sàng':'Sẵn sàng · G');
 

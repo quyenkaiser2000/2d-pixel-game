@@ -241,7 +241,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
       if (prior && Number(prior.last)+20_000>now) return failure('Bãi Sơn Linh Thảo đang hồi lại.');
     }
-    const result=applyDeerAction(player,{id,live,targetId,captureProfile});
+    const result=applyDeerAction(player,{id,live,targetId,captureProfile,amount,allocations});
     if (result.error) return failure(result.error);
     ({gifts,message}=result);
   } else if (action==='harvest') {

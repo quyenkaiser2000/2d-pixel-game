@@ -14,7 +14,7 @@ import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
-let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection;
+let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
@@ -50,6 +50,7 @@ let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
 function resetArena() {
   arenaPrediction.reset();
   cavePrediction.reset();
+  teleportAck=undefined;
   arenaOffset = arenaRtt = Infinity;
   lastClock = -Infinity;
 }
@@ -355,6 +356,7 @@ export const presence = {
     const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:cave?undefined:x, y:cave?undefined:y,
+      teleport:teleportAck,
       q:cave?cavePrediction.sent(hero.x,hero.y):arena?arenaPrediction.sent(x,y):undefined,
       move:cave?walkIntent?.move:undefined, to:cave?walkIntent?.to:undefined,
       at:arena && Number.isFinite(arenaOffset) ? now + arenaOffset : undefined, d:hero.direction, st:Math.round(hero.stride),
@@ -367,12 +369,19 @@ export const presence = {
       jl:hero.jumpLanding > 0 ? +hero.jumpLanding.toFixed(3) : undefined,
       w:hero.player.equipment.equipped.weapon ?? null
     }));
+    teleportAck=undefined;
   },
   reconcileArena(hero, canWalk, dt) {
     if (positionCorrection) {
-      const {x,y}=positionCorrection;
+      const {x,y,teleport}=positionCorrection;
       positionCorrection=undefined;
-      if (canWalk?.(x,y)) Object.assign(hero,{x,y});
+      if (canWalk?.(x,y)) {
+        Object.assign(hero,{x,y});
+        if (teleport) {
+          arenaPrediction.reset();
+          teleportAck=teleport;
+        }
+      }
     }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);

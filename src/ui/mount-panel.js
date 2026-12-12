@@ -18,8 +18,8 @@ const materials={
   ...Object.fromEntries(craneMaterials.map(item=>[item.id,item]))
 };
 const skillText={
-  'thanh-phong':'Giải làm chậm PvE và tăng 15% tốc độ trong 3,2 giây.',
-  'vu-ho':'Tạo khiên trong 4,7 giây. Khiên cơ bản bằng 8% máu tối đa và tăng theo Sinh lực, Linh Vũ.',
+  'thanh-phong':'Giải làm chậm từ quái và Kiếm Vực, tăng 15% tốc độ trong 3,2 giây. Có thể dùng sau khi hết choáng.',
+  'vu-ho':'Đỡ sát thương từ quái và người chơi trong 4,7 giây. Khiên cơ bản bằng 8% máu tối đa và tăng theo Sinh lực, Linh Vũ.',
   'dan-phong':'Đánh dấu chỗ đứng trong 5,5 giây. Dùng lại để về trong 100 bước nếu đường thông.'
 };
 const attributeText={
@@ -420,7 +420,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
   }
 
   function skills(bird,stock,isActive) {
-    const state=card(controls,'Hỗ trợ PvE','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc trong game.');
+    const state=card(controls,'Hỗ trợ PvE và PvP','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc. Các kỹ năng Hạc dùng chung thời gian hồi.');
     if (bird.tier>=3) command(state,bird.deployed?'recall':'deploy',bird.deployed?'Thu Hạc về':'Triệu Hạc',
       prerequisite(isActive,!bird.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
     else fact(state,'Triệu Hạc','Mở ở Bạch Hạc');
@@ -568,7 +568,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
     setText(find('[data-mount-name]'),inspecting?previewMount.name:bird?nameOf(bird):mount?.name??`Ô ${Number(chosen.slice(6))+2} còn trống`);
     const badges=find('[data-mount-badges]');
     badges.replaceChildren();
-    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?'Hạc đang dùng':'',bird?.deployed?'Xuất chiến PvE':'']).filter(Boolean)) {
+    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?'Hạc đang dùng':'',bird?.deployed?'Đã triệu Hạc':'']).filter(Boolean)) {
       badges.append(element('span',label,'mount-badge'));
     }
     metrics.replaceChildren();

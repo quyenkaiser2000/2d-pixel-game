@@ -158,7 +158,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   if (id==='deploy' || id==='recall') {
     if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
     bird.deployed=id==='deploy';
-    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE.':'Đã thu Hạc về.');
+    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
   }
   const attribute=id.startsWith('point-') && id.slice(6);
   const singlePoint=attribute && Object.hasOwn(craneAttributes,attribute);

@@ -32,7 +32,7 @@ export function arenaTargetAt(history, at, canWalk) {
   const dash = sample.dash ?? sample.airDash;
   if (dash?.endsAt > at) return {position:sample, origin:dash.origin, point:dash.landing, dodging:true};
   const next = history[before + 1];
-  if (!next || next.dash || next.airDash || next.at - sample.at > 150) return {position:sample, point:sample};
+  if (!next || next.teleport || next.dash || next.airDash || next.at - sample.at > 150) return {position:sample, point:sample};
   const fraction = (at - sample.at) / (next.at - sample.at);
   const point = {x:sample.x + (next.x - sample.x) * fraction, y:sample.y + (next.y - sample.y) * fraction};
   return {position:sample, point:canWalk(point.x, point.y) ? point : sample};

@@ -411,6 +411,112 @@ test('lưu tiến độ mới thì chỉ số PK cập nhật ngay', async t => 
   assert.equal(updated.me.h, 118);
 });
 
+async function craneDuel(t, support, map='lien-vu') {
+  let offset = 0;
+  const clock = Date.now.bind(Date);
+  t.mock.method(Date, 'now', () => clock() + offset);
+  const stats = {maxHp:1000, maxQi:60, maxStamina:100, attack:140, defense:0};
+  const crane = {id:'hac', tier:4, deployed:true, attributes:{guard:10, life:0},
+    skills:['vu-ho','thanh-phong','dan-phong'], support};
+  const y = map==='sa-mac' ? 700 : 970;
+  const profiles = {
+    attacker:{accountId:1, name:'attacker', stats, learnedSkills:['kiem-vuc'], location:{map,x:1000,y}},
+    victim:{accountId:2, name:'victim', stats, crane, location:{map,x:1040,y}}
+  };
+  const server = createServer();
+  const presence = attachPresence(server, req => profiles[req.headers['x-test-account']], undefined, {strictTravel:true});
+  await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
+  const {port} = server.address();
+  const [attacker,victim] = await Promise.all([open(port,'attacker'),open(port,'victim')]);
+  t.after(async () => {
+    attacker.ws.terminate();
+    victim.ws.terminate();
+    await presence.close();
+    await new Promise(resolve => server.close(resolve));
+  });
+  for (const client of [attacker,victim]) client.send({t:'map',m:map});
+  const initial = await victim.next(event => event.t==='w' && event.p.length===1);
+  assert.equal(initial.me.craneSupport.id,support);
+  assert.equal((await attacker.next(event => event.t==='w' && event.p.length===1)).p[0].hc,4);
+  offset += 3000;
+  async function cast() {
+    victim.send({t:'crane-support',m:map});
+    return (await victim.next(event => event.t==='crane-support')).message;
+  }
+  async function strike() {
+    offset += 300;
+    attacker.send({t:'s',m:map,x:1000,y,d:1,f:[0,1,techniques[0].strike]});
+    attacker.send({t:'hit',v:initial.me.id,i:0});
+    return victim.next(event => event.t==='hit');
+  }
+  return {attacker,victim,cast,strike,advance:ms=>{ offset+=ms; }};
+}
+
+test('Vũ Hộ chặn sát thương PvP sau khi giao chiến, trừ khiên từng đòn và chỉ trừ máu phần dư', async t => {
+  const {victim,cast,strike,advance} = await craneDuel(t,'vu-ho');
+  assert.equal((await strike()).dmg,50);
+  assert.match(await cast(),/Vũ Hộ/);
+  const shield = await victim.next(e => e.me?.craneSupport?.effect?.shield===80);
+  assert.equal(shield.me.craneSupport.duration,22000);
+  const first = await strike();
+  assert.deepEqual([first.dmg,first.craneAbsorbed,first.hp,first.ko],[0,50,950,false]);
+  await victim.next(e => e.me?.craneSupport?.effect?.shield===30);
+  const second = await strike();
+  assert.deepEqual([second.dmg,second.craneAbsorbed,second.hp],[20,30,930]);
+  await victim.next(e => e.me?.h===930 && !e.me.craneSupport.effect && e.me.craneSupport.remaining>0);
+  assert.match(await cast(),/hồi sau/);
+  advance(22000);
+  assert.match(await cast(),/Vũ Hộ/);
+  advance(4800);
+  assert.equal((await strike()).dmg,50);
+});
+
+test('Thanh Phong dùng được sau choáng Kiếm Vực, giải chậm một lần và tăng tốc khi đang giao chiến', async t => {
+  const {attacker,victim,advance,cast} = await craneDuel(t,'thanh-phong','sa-mac');
+  attacker.send({t:'sdc',m:'sa-mac',c:1,pvp:true});
+  await victim.next(e => e.t==='sdc');
+  advance(800);
+  await victim.next(e => e.t==='status' && e.slow>0);
+  await victim.next(e => e.me?.craneSupport?.blocked);
+  assert.match(await cast(),/choáng/);
+  advance(700);
+  assert.match(await cast(),/Thanh Phong/);
+  await victim.next(e => e.t==='status' && e.cleanseSlow);
+  const boosted = await victim.next(e => e.me?.craneBoost && e.me.craneSupport?.effect?.id==='thanh-phong');
+  assert.equal(boosted.me.craneSupport.duration,14000);
+  assert.match(await cast(),/hồi sau/);
+  advance(3300);
+  await victim.next(e => !e.me?.craneBoost && e.me?.craneSupport?.remaining>0 && !e.me.craneSupport.effect);
+  assert.equal(victim.inbox.some(e => e.cleanseSlow),false);
+});
+
+test('Dẫn Phong trở về một lần sau khi trúng đòn PvP, kiểm tra tầm và giữ thời gian hồi', async t => {
+  const {victim,cast,strike} = await craneDuel(t,'dan-phong');
+  assert.match(await cast(),/Bấm lại/);
+  assert.equal((await strike()).dmg,50);
+  const move = (x,q) => victim.send({t:'s',m:'lien-vu',x,y:970,q});
+  move(1145,1);
+  assert.match(await cast(),/quá xa/);
+  move(1100,2);
+  const marked = await victim.next(e => e.me?.motion?.[1]===1100 && e.me.craneSupport.returning);
+  assert.match(await cast(),/Đã về/);
+  const returned = await victim.next(e => e.t==='position-correction' && e.teleport);
+  assert.deepEqual([returned.x,returned.y],[1040,970]);
+  move(1100,3); // Gói vị trí đang trên đường đến máy chủ khi nhân vật quay về.
+  const after = await victim.next(e => e.me?.motion && !e.me.craneSupport.returning && e.me.craneSupport.remaining>0);
+  assert.equal(after.me.motion[1],1040);
+  victim.send({t:'s',m:'lien-vu',x:1050,y:970,q:4,teleport:returned.teleport});
+  await victim.next(e => e.me?.motion?.[1]===1050);
+  assert.ok(after.me.craneSupport.remaining>0 && after.me.craneSupport.remaining<=marked.me.craneSupport.remaining);
+  assert.match(await cast(),/hồi sau/);
+});
+
+test('Liên Vụ Đàm xét vị trí trước và sau Dẫn Phong, bỏ qua đoạn dịch chuyển tức thời', () => {
+  const trail = [{at:1000,x:1100,y:970},{at:1050,x:1040,y:970,teleport:true}];
+  assert.equal(arenaTargetAt(trail,1049,lakeCanWalk).point.x,1100);
+  assert.equal(arenaTargetAt(trail,1050,lakeCanWalk).point.x,1040);
+});
+
 test('Phá Phong Kiếm dùng quãng lao đã đi, trúng một lần và có hồi chiêu trong PvP', async t => {
   let offset = 0;
   const clock = Date.now.bind(Date);

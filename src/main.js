@@ -2373,18 +2373,18 @@ function syncCraneSupportButton() {
   const definition=craneSkills.find(move=>move.id===skill?.id);
   const available=Boolean(onlineAccount && liveHero?.hp>0 &&
     !isMounted(liveHero.mounted) && !pendingMap && !playBlocked && definition);
-  renderCraneSupportStatus(available?skill:undefined);
+  renderCraneSupportStatus(available?skill:undefined,touchControls.matches);
   const canTouch=available && touchControls.matches;
   if (craneSupportButton.hidden===canTouch) craneSupportButton.hidden=!canTouch;
   if (!canTouch) return;
   const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
   const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
-  setText(craneSupportLabel,seconds>0?String(seconds):skill.returning?'Về':'Hạc');
-  const label=seconds>0?`${name} · Hồi sau ${seconds} giây`:name;
+  setText(craneSupportLabel,seconds>0?String(seconds):skill.blocked?'Khóa':skill.returning?'Về':'Hạc');
+  const label=skill.blocked?`${definition.name} · Đang choáng`:seconds>0?`${name} · Hồi sau ${seconds} giây`:name;
   if (craneSupportButton.getAttribute('aria-label')!==label) {
     craneSupportButton.setAttribute('aria-label',label);
     craneSupportButton.title=label;
-    craneSupportButton.setAttribute('aria-disabled',String(seconds>0));
+    craneSupportButton.setAttribute('aria-disabled',String(Boolean(skill.blocked) || seconds>0));
   }
 }
 

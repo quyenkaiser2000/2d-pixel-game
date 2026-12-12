@@ -92,8 +92,12 @@ export function createSwordDomainCast({x, y, direction = 2, id = 0, owner = 'loc
 /** Trạng thái choáng và chậm trên một nhân vật (đồng hồ tính bằng giây). */
 export function createStatus() {
   const status = {stunUntil:0, slowUntil:0, slowFraction:0};
+  function clearSlow() {
+    status.slowUntil = status.slowFraction = 0;
+  }
   return {
     status,
+    clearSlow,
     stun(now, seconds) { status.stunUntil = Math.max(status.stunUntil, now + seconds); },
     slow(now, seconds, fraction = swordDomainEffect.slowFraction) {
       status.slowUntil = Math.max(status.slowUntil, now + seconds);
@@ -101,7 +105,7 @@ export function createStatus() {
     },
     stunned:now => now < status.stunUntil,
     speedScale:now => (now < status.stunUntil ? 0 : now < status.slowUntil ? 1 - status.slowFraction : 1),
-    clear() { status.stunUntil = status.slowUntil = 0; status.slowFraction = 0; }
+    clear() { status.stunUntil = 0; clearSlow(); }
   };
 }
 

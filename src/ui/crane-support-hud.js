@@ -10,7 +10,7 @@ export function bindCraneSupportStatus(panel) {
   const cooldown=panel.querySelector('[data-crane-status-cooldown]');
   let last, since=0;
 
-  return function show(snapshot) {
+  return function show(snapshot,touch) {
     const hidden=!snapshot;
     if (panel.hidden!==hidden) panel.hidden=hidden;
     if (hidden) { last=undefined; return; }
@@ -33,10 +33,10 @@ export function bindCraneSupportStatus(panel) {
     if (panel.dataset.state!==state) panel.dataset.state=state;
     if (panel.style.getPropertyValue('--crane-sweep')!==sweep) panel.style.setProperty('--crane-sweep',sweep);
     setText(name,skill.name);
-    if (state==='returning') setText(timer,'Về ngay · '+timeLabel(effectLeft));
+    if (state==='returning') setText(timer,(snapshot.blocked?'Choáng · ':'Về ngay · ')+timeLabel(effectLeft));
     else if (state==='active') setText(timer,(effect.shield?'Khiên '+effect.shield+' · ':'Hiệu lực · ')+timeLabel(effectLeft));
     else if (state==='cooldown') setText(timer,'Hồi · '+timeLabel(cooldownLeft));
-    else setText(timer,'Sẵn sàng · G');
+    else setText(timer,snapshot.blocked?'Đang choáng':touch?'Sẵn sàng':'Sẵn sàng · G');
 
     const showCooldown=effectLeft>0 && cooldownLeft>0;
     if (cooldown.hidden===showCooldown) cooldown.hidden=!showCooldown;

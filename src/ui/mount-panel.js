@@ -36,6 +36,7 @@ const attributeText={
 const trialText=['Chăm sóc Hạc bị thương','Vượt ba luồng gió Khê Trúc',
   'Triệu Hạc và hạ Trúc Nha Trấn Gió','Hộ tống đàn Hạc qua hai luồng gió và bảo vệ bãi đáp'];
 const newArt={
+  'deer-yen':'deer-yen','deer-chuong':'deer-chuong','tiger-yen':'tiger-yen','tiger-giap':'tiger-giap',
   yen:'yen',vu:'vu','thanh-phong':'gio','vu-ho':'vu','dan-phong':'gio',
   'hac-bi-kip-vu-ho':'bi-kip','hac-bi-kip-dan-phong':'bi-kip',
   'hac-vuot-gio':'vu','hac-tien-vu':'vu'
@@ -623,7 +624,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       return;
     }
     for (const gear of branch.gear) {
-      const box=card(controls,gear.name,gear.note);
+      const box=card(controls,gear.name,gear.note,icon(kind+'-'+gear.id));
       const rank=animal.gear[gear.id];
       fact(box,'Mức rèn',`${rank}/4`);
       if (animal.tier<4) {

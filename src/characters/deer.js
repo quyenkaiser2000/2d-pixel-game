@@ -48,14 +48,11 @@ export const deerTrials=[
 ];
 export const deerTrailPoint=id=>deerTrails.find(trail=>trail.points.some(site=>site.id===id));
 export const deerSites=Object.freeze([
-  point('loc-tram-moi','Trạm Mồi Thuần Lộc',206,611),
   point('loc-hai-thao','Bãi Sơn Linh Thảo',112,647),
   point('loc-cham-soc','Lộc bị thương',409,527),
-  point('loc-linh-dai','Linh đài tiến hóa Lộc',408,616),
   ...deerTrails.flatMap(({points})=>points)
 ]);
 export const deerMaterials=[
-  [deerBait,'Mồi Thuần Lộc','Trạm Mồi Thuần Lộc'],
   [deerFiber,'Sơn Linh Thảo','Bãi Sơn Linh Thảo'],
   ['loc-ngoc-so-khai','Lộc Ngọc Sơ Khai','Chăm sóc Lộc bị thương'],
   ['loc-qua-rung','Ấn Đường Rừng','Đường ven rừng'],
@@ -69,7 +66,7 @@ export const deerBranch=groundMountBranch({
   kind:'deer',label:'Lộc',forage:'Bãi Sơn Linh Thảo',
   finalNote:'Bậc tiến hóa cuối. Khi chạy, dấu móng vàng ngọc sáng dần trên mặt đất.',
   wildSite:wildDeerSite,wildSites:wildDeerSites,
-  journey:deerJourney,map:deerMap,bait:deerBait,food:deerFood,
+  journey:deerJourney,map:deerMap,food:deerFood,
   fiber:deerFiber,names:deerNames,mountIds:deerMountIds,companionTier:deerCompanionTier,
   traits:deerTraits,traitNotes:deerTraitNotes,attributes:deerAttributes,talents:deerTalents,
   skills:deerSkills,gear:deerGear,flockBounds:deerFlockBounds,flockGuide:deerFlockGuide,

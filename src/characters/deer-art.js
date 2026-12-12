@@ -194,9 +194,7 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
 }
 
 export function drawDeerCompanion(ctx,atlases,hero,time,reduced) {
-  const axis=directions[hero.direction]??directions[2];
   ctx.save();
-  ctx.translate(-axis.x*30+axis.lx*24,9-axis.y*19+axis.ly*12);
   ctx.scale(.52,.52);
   drawDeer(ctx,atlases,hero,time,reduced,false,hero.deerCompanion-1);
   ctx.restore();

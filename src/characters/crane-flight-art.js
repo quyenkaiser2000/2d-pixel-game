@@ -243,7 +243,6 @@ export function drawCraneCompanion(ctx,atlases,rank,direction,moving,time,reduce
   const frames=moving&&!reduced?flap:glide;
   const frame=style&&moving&&!reduced?flapFrame(style,time):frames[Math.floor(time*9)%frames.length];
   ctx.save();
-  ctx.translate(Math.round(-Math.sin(row*Math.PI/4)*29+19),Math.round(17+Math.cos(row*Math.PI/4)*13));
   ellipse(ctx,'#192d374b',0,1,11,3);
   ctx.translate(0,-10);
   ctx.scale(.47,.47);

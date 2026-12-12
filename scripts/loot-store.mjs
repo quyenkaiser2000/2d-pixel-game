@@ -378,10 +378,10 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
-  if (getLive && (action==='crane' && ['select-crane','release-crane'].includes(id) ||
+  if (getLive && (action==='crane' && ['select-crane','release-crane','deploy'].includes(id) ||
       branch && ['select-'+action,'release-'+action,'deploy'].includes(id))) {
     const latest=getLive();
-    if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
+    if (!latest || latest.mounted!==live?.mounted || latest.mountId!==live?.mountId) return failure('Thú đang cưỡi đã thay đổi. Hãy thử lại.');
   }
   if (validateCapture && !validateCapture()) return failure('Đã hủy thuần hóa.');
   if (released) yield* retireCraneProofs(accountId,released,now);

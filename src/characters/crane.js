@@ -72,10 +72,8 @@ export const wildCraneSites=Object.freeze(Array.from({length:5},(_,index)=>
 export const wildCraneSite=id=>wildCraneSites.find(site=>site.id===id);
 
 export const craneSites = Object.freeze([
-  point('hac-ba-o','Trạm Mồi Thuần Hạc',696,492,{range:25}),
   point('hac-bai-lau','Bãi Lau · Thức ăn và lông Hạc',462,557,{range:26}),
   point('hac-linh-vu','Hạc bị thương',850,751,{range:26}),
-  point('hac-bai-dap','Bãi đáp tiến hóa',640,804,{range:27}),
   point('hac-tran-gio','Bãi thử thách Trấn Gió',1074,624,{range:25}),
   point('hac-ho-tong','Trạm hộ tống đàn Hạc',762,506,{range:26}),
   point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601,{range:26}),
@@ -125,7 +123,8 @@ export function restoreCraneRoster(saved,materials) {
       return restoreCrane(record);
     });
     const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
-    for (const bird of slots) if (bird && bird!==active) bird.deployed=false;
+    const deployed=slots.find(bird=>bird?.deployed && bird.tier>=3);
+    for (const bird of slots) if (bird && bird!==deployed) bird.deployed=false;
     return {slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
   }
   const trait=materials?.[craneProgress.trait];

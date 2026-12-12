@@ -8,7 +8,7 @@ const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 
 export function applyGroundAction(branch,player,{id,targetId,live,captureProfile,amount=1,allocations}) {
-  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,bait,companionTier,
+  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,companionTier,
     gear:equipment,names,trials,trialDone,activeRecord,restore,restoreRoster,trailPoint,wildSite}=branch;
   const gift=(id,count=1)=>({id,count,name:materials.find(item=>item.id===id)?.label??'Thức Ăn Linh Thú'});
   const stock=player.equipment.materials;
@@ -18,19 +18,13 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   const spend=(item,amount=1)=>{stock[item]-=amount;};
   const addXp=(amount,limit=craneXpThresholds.at(-1))=>{animal.xp=Math.min(limit,animal.xp+amount);};
 
-  if (id===journey+'-tram-moi') {
-    if (vacant<0) return fail(`Chuồng đã đầy. Cần một ô trống để thuần hóa ${label}.`);
-    if (stock[bait]) return fail(`Đã có Mồi Thuần ${label}. Hãy đến bãi Sơn ${label}.`);
-    return ok(`Đã nhận Mồi Thuần ${label}.`,[gift(bait)]);
-  }
   if (wildSite(id)) {
     const {trait,potential}=captureProfile??{};
     if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
         !potential.every(score=>Number.isInteger(score)&&score>=cranePotentialMin&&score<=cranePotentialMax)) {
       return fail(`Hãy thuần hóa Sơn ${label} tại bãi ${label}.`);
     }
-    if (vacant<0 || !stock[bait]) return fail(`Cần một ô trống và Mồi Thuần ${label}.`);
-    spend(bait);
+    if (vacant<0) return fail('Cần một ô thú cưỡi trống.');
     const roster=stable??(player.journeys[journey]=restoreRoster({slots:[]}));
     const captured=restore({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;
@@ -43,10 +37,9 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (id==='select-'+kind || id==='release-'+kind) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail(`${label} này không còn trong danh sách.`);
-    if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    if (!live || live.mounted && (id!=='select-'+kind || !live.mountId || mountIds.includes(live.mountId))) return fail('Hãy xuống thú cưỡi trước.');
     const slot=stable.slots[index];
     if (id==='select-'+kind) {
-      if (animal && animal!==slot) animal.deployed=false;
       stable.activeId=slot.id;
       return ok(`Đã chọn ${label} ở ô ${index+2}.`);
     }
@@ -58,11 +51,12 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   }
   if (!animal) return fail(`Hãy thuần hóa Sơn ${label} trước.`);
   if (id==='deploy' || id==='recall') {
-    if (animal.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
-    if (id==='deploy' && (!live || live.mounted)) return fail(`Hãy xuống thú cưỡi trước khi triệu ${label}.`);
-    setMountCompanion(player,animal,id==='deploy');
+    const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):animal;
+    if (!pet || pet.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
+    if (id==='deploy' && (!live || live.mounted && (!live.mountId || pet===animal && mountIds.includes(live.mountId)))) return fail(`Không thể vừa cưỡi vừa triệu cùng một ${label}.`);
+    setMountCompanion(player,pet,id==='deploy');
     const mode=branch.canUseDeployedSkill?'PvE và PvP':'PvE';
-    return ok(animal.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
+    return ok(pet.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
   }
   const profile=branch.profile(player);
   if (id===journey+'-hai-thao') {
@@ -96,7 +90,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     if (trail.tier===3) gifts.push(gift(equipment[0].enhance,2),gift(skills[1].manual));
     return ok('Đã hoàn thành '+trail.label+'.',gifts);
   }
-  if (id===journey+'-linh-dai') {
+  if (id==='evolve') {
     const next=trials[animal.tier-1];
     if (!next || profile.level<next.level || !trialDone(animal) || !stock[next.item] || (stock[fiber]??0)<next.fiber) {
       return fail(`${label} chưa đủ cấp, nguyên liệu hoặc thử thách tiến hóa.`);

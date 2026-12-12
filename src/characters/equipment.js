@@ -1,6 +1,6 @@
-import {tigerMaterials} from './tiger.js';
-import {craneMaterials} from './crane.js';
-import {deerMaterials} from './deer.js';
+import {tigerBait,tigerMaterials} from './tiger.js';
+import {craneBait,craneMaterials} from './crane.js';
+import {deerBait,deerMaterials} from './deer.js';
 import {smithSupplies} from './smith-supplies.js';
 import {huntCosmetics} from './hunt-cosmetics.js';
 import {harvestSites} from '../maps/harvest-sites.js';
@@ -53,7 +53,10 @@ for (const source of Object.values(lootSources)) {
 
 export const equipmentMaterials = Object.freeze([
   ...[...craneMaterials,...deerMaterials,...tigerMaterials].map(material=>({...material,available:true})),
-  {id:'moi-thu-hac',label:'Mồi Thuần Hạc',source:'Bãi thuần hóa · Khe Trúc',available:true},
+  // Retain inventory entries from saves made before bait-free capture.
+  ...[[craneBait,'Hạc'],[deerBait,'Lộc'],[tigerBait,'Hổ']].map(([id,name])=>({
+    id,label:'Mồi Thuần '+name,source:'Đã ngừng sử dụng',available:false
+  })),
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
   {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
   {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},

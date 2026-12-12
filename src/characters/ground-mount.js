@@ -35,7 +35,8 @@ export function groundMountBranch(config) {
     });
     const active=slots.find(animal=>animal?.id===data.activeId)??slots.find(Boolean);
     const alreadyDeployed=occupied.some(record=>record.deployed);
-    for (const animal of slots) if (animal && (animal!==active || alreadyDeployed)) animal.deployed=false;
+    const deployed=!alreadyDeployed && slots.find(animal=>animal?.deployed);
+    for (const animal of slots) if (animal && animal!==deployed) animal.deployed=false;
     return {slots,activeId:active?.id??null,selected:Boolean(active && data.selected && !others.some(group=>group?.selected===true))};
   }
 
@@ -62,7 +63,7 @@ export function groundMountBranch(config) {
 
   function canUseSkill(animal,mountId) {
     if (!animal) return false;
-    if (mountId) return mountId===mountIds[animal.tier-1];
+    if (mountId && mountId===mountIds[animal.tier-1]) return true;
     return Boolean(config.canUseDeployedSkill && animal.deployed && animal.tier>=companionTier);
   }
 
@@ -86,10 +87,8 @@ export function groundMountBranch(config) {
 
   function visibleSite(site,animal,mounted) {
     if (!sites.includes(site)) return false;
-    if (site.id===journey+'-tram-moi') return true;
     if (!animal) return false;
     if (site.id===journey+'-cham-soc') return animal.tier===1 && !animal.healed;
-    if (site.id===journey+'-linh-dai') return animal.tier<5;
     const trail=config.trailPoint(site.id);
     return !trail || (animal.tier===trail.tier && (mounted===undefined || mounted===mountIds[animal.tier-1]) &&
       trail.points[animal.trail[trail.tier-2]]===site);

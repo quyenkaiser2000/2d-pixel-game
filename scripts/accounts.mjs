@@ -1,4 +1,4 @@
-import {tigerBait,tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
+import {tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
 import {isCraneProof} from './crane-proof-store.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
@@ -14,9 +14,9 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
-import {craneBait,craneProfile,wildCraneSite} from '../src/characters/crane.js';
-import {deerBait,deerProfile,wildDeerSite} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
+import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
+import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -34,12 +34,11 @@ export function publicProfile(progress) {
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
+    otherCompanion:otherCompanion(player),
     crane:craneProfile(player)??null,
     deer:deerProfile(player)??null,
     tiger:tigerProfile(player)??null,
-    tigerCaptureReady:vacant&&Boolean(player.equipment.materials[tigerBait]),
-    craneCaptureReady:vacant&&Boolean(player.equipment.materials[craneBait]),
-    deerCaptureReady:vacant&&Boolean(player.equipment.materials[deerBait]),
+    mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
   };

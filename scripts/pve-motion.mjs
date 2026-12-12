@@ -1,7 +1,7 @@
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {fieldSpeedActive} from '../src/characters/field-supplies.js';
 import {directions} from '../src/characters/directions.js';
-import {groundBranches} from '../src/characters/mount-stable.js';
+import {mountBoost} from './mount-combat.mjs';
 import {isMounted} from '../src/characters/mounts.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.js';
@@ -105,12 +105,9 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       } else if (!jump && !player.health.meditator) {
         hero.mounted=mounted;
         hero.lootSpeedBoost=fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,time);
-        for (const branch of groundBranches) {
-          const effect=player[branch.kind+'Effect'];
-          hero[branch.kind+'Boost']=effect?.started<=time && time<effect.until &&
-            branch.canUseSkill(player[branch.kind],mounted) ? effect.boost : 1;
-        }
-        hero.craneBoost=!mounted && player.craneBoostStarted<=time && time<player.craneBoostUntil;
+        hero.deerBoost=mountBoost(player,'deer',time);
+        hero.tigerBoost=mountBoost(player,'tiger',time);
+        hero.craneRate=mountBoost(player,'crane',time);
         character.move(dt,swordRate(time));
       }
       if (jump) {

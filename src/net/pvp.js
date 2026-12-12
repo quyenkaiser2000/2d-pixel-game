@@ -235,7 +235,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       return;
     }
     if (event.iceBatHit) {
-      combat?.dismount();
+      combat?.dismount(true);
       combat?.stopMeditation(false);
       hud.showStatus(`Trúng đòn ${iceBatName} · Chảy máu`);
       return;
@@ -243,7 +243,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (event.worldBossResult) {
       const {result,damage}=event.worldBossResult;
       if (result==='hit') {
-        combat?.dismount();
+        combat?.dismount(true);
         combat?.stopMeditation(false);
         effects.burst(hero.x,hero.y,25,hero.direction,12,false);
         hud.showStatus(`${bossRules()?.name ?? "Boss"} đánh trúng −${damage} Máu`);
@@ -341,7 +341,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? (heavy ? 3 : 1), impact.force * .5)});
     }
     if (ownHit) {
-      combat.dismount();
+      combat.dismount(true);
       combat.stopMeditation(false);
       hero.hp = event.hp;
       if (event.down) combat.applyKnockdown(event.down / 1000);
@@ -674,7 +674,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function update(now, dt) {
     const me = presence.me();
     hero.lootSpeedBoost=me?.lootSpeed===true;
-    hero.craneBoost=me?.craneBoost===true;
+    hero.craneRate=me?.craneRate??(me?.craneBoost?1.15:1);
     hero.deerBoost=me?.deerBoost??1;
     hero.tigerBoost=me?.tigerBoost??1;
     hero.tigerCompanion=me?.tc;

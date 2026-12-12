@@ -1,6 +1,7 @@
+import {isCrane} from '../src/characters/mounts.js';
 import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
-import {craneBait,craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
+import {craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
@@ -16,11 +17,6 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   const bird=activeCraneRecord(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
   const vacant=mountStableSlots(player).indexOf(null);
-  if (id==='hac-ba-o') {
-    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con trước.');
-    if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
-    return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
-  }
   if (wildCraneSite(id)) {
     const {trait,potential}=captureProfile??{};
     if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
@@ -28,8 +24,6 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
       return fail('Hãy thuần hóa Dã Hạc trong khu vực đàn Hạc.');
     }
     if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi.');
-    if (!stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
-    spend(craneBait,1);
     const roster=stable??(player.journeys[craneJourney]=restoreCraneRoster({slots:[]}));
     const captured=restoreCrane({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;
@@ -42,10 +36,9 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   if (id==='select-crane' || id==='release-crane') {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail('Hạc này không còn trong danh sách.');
-    if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    if (!live || live.mounted && (id!=='select-crane' || !live.mountId || isCrane(live.mountId))) return fail('Hãy xuống thú cưỡi trước.');
     const slot=stable.slots[index];
     if (id==='select-crane') {
-      if (bird.id!==slot.id) bird.deployed=false;
       stable.activeId=slot.id;
       return ok('Đã chọn '+(slot.name||'Hạc ở ô '+(index+2))+'.');
     }
@@ -74,7 +67,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     return ok('Đã chăm sóc Hạc bị thương.',[gift(craneQuill,'Linh Vũ Sơ Khai')]);
   }
   if (id==='feed') return feedMount(bird,'Hạc',stock,craneFood,amount,craneFeedPlan(profile));
-  if (id==='hac-bai-dap') {
+  if (id==='evolve') {
     const next=craneEvolutions[profile.tier-1];
     if (!next || profile.level<next.level || (stock[craneFeather]??0)<next.feathers || !stock[next.item] ||
         !craneEvolutionTrialDone(bird)) {
@@ -146,9 +139,11 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     return ok('Đã đổi thú cưỡi mặc định.');
   }
   if (id==='deploy' || id==='recall') {
-    if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
-    setMountCompanion(player,bird,id==='deploy');
-    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
+    const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):bird;
+    if (!pet || pet.tier<3) return fail('Cần Bạch Hạc trở lên.');
+    if (id==='deploy' && live?.mounted && (!live.mountId || pet===bird && isCrane(live.mountId))) return fail('Không thể vừa cưỡi vừa triệu cùng một Hạc.');
+    setMountCompanion(player,pet,id==='deploy');
+    return ok(pet.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
   }
   if (id==='allocate-points' || id.startsWith('point-')) {
     return allocateMountPoints(profile,'Hạc',allocations,id==='allocate-points'?undefined:id.slice(6));

@@ -46,7 +46,7 @@ test('Thuần Hạc giữ chỗ, dùng đúng tư chất của lần sinh ra và
   const neighbor=wildCraneSite('hac-hoang-2');
   const locate=descriptor=>captures.snapshot().birds.find(bird=>bird.id===descriptor.id);
   const waitingPlayer=(descriptor=site)=>({map:descriptor.map,state:locate(descriptor),ws:{readyState:1,OPEN:1},
-    health:{hurtAt:0,deadUntil:0},stunUntil:0,craneCaptureReady:true});
+    health:{hurtAt:0,deadUntil:0},stunUntil:0,mountSlotFree:true});
   const first=waitingPlayer(),second=waitingPlayer();
   const cancelled=captures.begin(first,site,now);
   assert.deepEqual(captures.snapshot().busy,[site.id]);
@@ -93,7 +93,7 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   const {player}=restorePlayer(save);
   const action=(id,data)=>applyCraneAction(player,{id,live:data,proof:data});
   const mark=id=>action('land-'+id,{craneLandings:[id]});
-  assert.ok(action('hac-bai-dap').error);
+  assert.ok(action('evolve').error);
   assert.ok(action('land-hac-luong-gio',{craneLandings:[]}).error);
   assert.deepEqual(mark(craneRoutes[0].id).gifts,[]);
   assert.ok(mark(craneRoutes[0].id).error);
@@ -101,10 +101,10 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   const [feather]=mark(craneRoutes[2].id).gifts;
   assert.equal(feather.id,'hac-vuot-gio');
   player.equipment.materials[feather.id]=1;
-  assert.ok(action('hac-bai-dap').message);
+  assert.ok(action('evolve').message);
   assert.equal(craneProfile(player).tier,3);
   assert.equal(craneProfile(player).support,'thanh-phong');
-  assert.ok(action('hac-bai-dap').error);
+  assert.ok(action('evolve').error);
   assert.ok(action('deploy',{mounted:true}).error);
   assert.ok(action('deploy',{}).message);
   assert.ok(action('study:vu-ho').message);
@@ -113,7 +113,7 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   assert.ok(action('learn:vu-ho').message);
   assert.ok(action('equip-skill:vu-ho').message);
   assert.ok(action('hac-tran-gio',{craneElite:true}).message);
-  assert.ok(action('hac-bai-dap').message);
+  assert.ok(action('evolve').message);
   assert.equal(craneProfile(player).tier,4);
   assert.ok(action('forge:yen').message);
   assert.ok(action('forge:yen').error);
@@ -127,7 +127,7 @@ test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dù
   assert.ok(action('hac-bao-ve-bai-dap',{}).error);
   const [crest]=action('hac-bao-ve-bai-dap',{craneEscort:true}).gifts;
   player.equipment.materials[crest.id]=1;
-  assert.ok(action('hac-bai-dap').message);
+  assert.ok(action('evolve').message);
   assert.equal(craneProfile(player).tier,5);
   assert.ok(mark('hac-gio-tien').message);
   assert.ok(craneProfile(player).ribbon);

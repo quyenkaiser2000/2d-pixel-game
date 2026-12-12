@@ -12,9 +12,9 @@ const separation=35;
 const normalSpeed=20;
 const maxTickMs=200;
 const mountFlocks=[
-  {sites:wildCraneSites,bounds:craneFlockBounds,name:'Hạc',bait:'Mồi Thuần Hạc',ready:'craneCaptureReady',traits:craneTraits},
-  {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',bait:'Mồi Thuần Lộc',ready:'deerCaptureReady',traits:deerTraits},
-  {sites:wildTigerSites,bounds:tigerFlockBounds,name:'Hổ',bait:'Mồi Thuần Hổ',ready:'tigerCaptureReady',traits:tigerTraits}
+  {sites:wildCraneSites,bounds:craneFlockBounds,name:'Hạc',traits:craneTraits},
+  {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',traits:deerTraits},
+  {sites:wildTigerSites,bounds:tigerFlockBounds,name:'Hổ',traits:tigerTraits}
 ];
 
 export function createCraneCapture({random=randomInt,includeDeer=false,includeTiger=false}={}) {
@@ -102,9 +102,9 @@ export function createCraneCapture({random=randomInt,includeDeer=false,includeTi
   function begin(player,site,now) {
     const bird=birds.get(site.id);
     if (!bird || bird.respawnAt) return {error:'Thú này đang hồi lại.'};
-    const {name,bait,ready:readyField}=bird.flock;
+    const {name}=bird.flock;
     if (!player?.state) return {error:`Hãy đến gần ${name} để thuần hóa.`};
-    if (!player[readyField]) return {error:`Cần ${bait} và một ô thú cưỡi trống.`};
+    if (!player.mountSlotFree) return {error:'Cần một ô thú cưỡi trống.'};
     if (attempts.has(site.id)) return {error:`Đã có người đang thuần hóa con ${name} này.`};
     if (player.craneCapture) return {error:'Bạn đang thuần hóa một con thú khác.'};
     const {x,y}=player.state;

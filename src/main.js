@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
+import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2250,10 +2250,8 @@ function syncCraneCapture() {
 }
 
 const craneInteractionLabels={
-  'hac-ba-o':'Nhận Mồi Thuần Hạc',
   'hac-bai-lau':'Gom thức ăn và lông Hạc',
   'hac-linh-vu':'Chăm sóc Hạc bị thương',
-  'hac-bai-dap':'Tiến hóa Hạc tại bãi đáp',
   'hac-tran-gio':'Nhận kết quả Trấn Gió',
   'hac-ho-tong':'Bắt đầu hộ tống đàn Hạc',
   'hac-bao-ve-bai-dap':'Nhận kết quả bảo vệ bãi đáp'
@@ -2262,25 +2260,11 @@ const craneInteractionLabels={
 function craneMissionIssue(site) {
   const bird=craneProfile(player);
   const stock=player.equipment.materials;
-  const need=craneEvolutions[(bird?.tier??0)-1];
   switch (site.id) {
-    case 'hac-ba-o':
-      if (!mountStableSlots(player).includes(null)) return 'Chuồng đã đầy. Cần một ô trống để thuần hóa Hạc.';
-      if (stock[craneBait]) return 'Đã có mồi. Hãy tới Bãi Dã Hạc ở phía bắc hồ.';
-      break;
     case 'hac-linh-vu':
       if (bird.level<5) return 'Chăm Hạc bị thương cần Dã Hạc cấp 5.';
       if (!stock[craneFood]) return 'Cần 1 Thức Ăn Linh Thú để chăm Hạc bị thương.';
       break;
-    case 'hac-bai-dap': {
-      const missing=[];
-      if (bird.level<need.level) missing.push(`cấp ${need.level}`);
-      if ((stock[craneFeather]??0)<need.feathers) missing.push(`${stock[craneFeather]??0}/${need.feathers} Lông Hạc Rụng`);
-      if (!stock[need.item]) missing.push(need.name);
-      if (!craneEvolutionTrialDone(bird)) missing.push('thử thách của bậc hiện tại');
-      if (missing.length) return 'Cần '+missing[0]+'. Xem Thú cưỡi → Tiến hóa.';
-      break;
-    }
     case 'hac-tran-gio':
       if (!presence.me()?.craneElite) return 'Triệu Hạc và hạ Trúc Nha Trấn Gió, rồi quay lại nhận kết quả.';
       break;
@@ -2308,10 +2292,8 @@ function lockedWildCrane() {
 const wildMountName=animal=>groundByKind(animal.kind)?.names[0]??'Dã Hạc';
 
 function captureIssue(animal) {
-  const branch=groundByKind(animal.kind);
   const name=wildMountName(animal);
   if (!mountStableSlots(player).includes(null)) return 'Cần một ô thú cưỡi trống.';
-  if (!player.equipment.materials[branch?.bait??craneBait]) return `Cần Mồi Thuần ${branch?.label??'Hạc'} ở trạm mồi.`;
   if (isMounted(liveHero.mounted)) return `Hãy xuống thú cưỡi để bắt ${name}.`;
   if (presence.me()?.wildCranes?.busy?.includes(animal.id)) return `${name} này đang được thuần hóa.`;
   if (Math.hypot(animal.x-liveHero.x,animal.y-liveHero.y)>craneCaptureRange) return `Đến gần ${name} đang khóa.`;
@@ -2383,8 +2365,6 @@ function availableItemPoints() {
     if (!craneSites.includes(site)) return true;
     if (site.route) return isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
-    if (site.id==='hac-ba-o') return true;
-    if (site.id==='hac-bai-dap') return Boolean(craneEvolutions[(profile?.tier??0)-1]);
     if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
     if (site.id==='hac-ho-tong') return profile?.tier===4 && !profile.escort;
@@ -2411,42 +2391,25 @@ presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
   flyingCrane={from,to,ms:ms??craneFlightMs,direction:direction??1,at:performance.now()};
   hud.showStatus('Đạp Gió');
 });
-function mountSupportBranch(view) {
-  if (isMounted(liveHero?.mounted)) return groundByMount(liveHero.mounted);
-  return groundBranches.find(branch=>branch.canUseDeployedSkill && view?.[branch.kind+'Support']);
-}
-
 function syncMountSupportButton() {
-  const view=presence.me();
-  const branch=mountSupportBranch(view);
-  const skill=branch?view?.[branch.kind+'Support']:view?.craneSupport;
-  const definition=(branch?.skills??craneSkills).find(move=>move.id===skill?.id);
-  const available=Boolean(onlineAccount && liveHero?.hp>0 &&
-    (!isMounted(liveHero.mounted) || branch) && !pendingMap && !playBlocked && definition);
-  renderMountSupportStatus(available?skill:undefined,touchControls.matches);
-  const canTouch=available && touchControls.matches;
-  if (craneSupportButton.hidden===canTouch) craneSupportButton.hidden=!canTouch;
-  if (!canTouch) return;
-  if (craneSupportButton.dataset.skill!==skill.id) craneSupportButton.dataset.skill=skill.id;
-  const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
-  const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
-  setText(craneSupportLabel,seconds>0?String(seconds):skill.blocked?'Khóa':skill.returning?'Về':(branch?.label??'Hạc'));
-  const label=skill.blocked?`${definition.name} · Đang choáng`:seconds>0?`${name} · Hồi sau ${seconds} giây`:name;
-  if (craneSupportButton.getAttribute('aria-label')!==label) {
-    craneSupportButton.setAttribute('aria-label',label);
-    craneSupportButton.title=label;
-    craneSupportButton.setAttribute('aria-disabled',String(Boolean(skill.blocked) || seconds>0));
+  const view=onlineAccount && liveHero?.hp>0 && !pendingMap && !playBlocked ? presence.me() : undefined;
+  renderMountSupportStatus(view);
+  const skill=view?.secondSupport?.returning?view.secondSupport:view?.craneSupport;
+  const visible=Boolean(skill?.returning && touchControls.matches);
+  if (craneSupportButton.hidden===visible) craneSupportButton.hidden=!visible;
+  if (!visible) return;
+  setText(craneSupportLabel,'Về');
+  const blocked=String(Boolean(skill.blocked));
+  if (craneSupportButton.getAttribute('aria-disabled')!==blocked) {
+    craneSupportButton.setAttribute('aria-label','Trở về điểm Dẫn Phong');
+    craneSupportButton.setAttribute('aria-disabled',blocked);
   }
 }
 
 function useMountSupport() {
   if (!liveHero || liveHero.hp<=0 || pendingMap || playBlocked || isDialogOpen()) return;
   const view=presence.me();
-  const branch=mountSupportBranch(view);
-  if (branch && view?.[branch.kind+'Support']) {
-    if (branch.kind==='tiger') presence.useTigerSkill();
-    else presence.useDeerSkill();
-  } else if (!isMounted(liveHero.mounted) && view?.craneSupport) presence.useCraneSupport();
+  if (view?.craneSupport?.returning || view?.secondSupport?.returning) presence.useCraneSupport();
 }
 
 craneSupportButton.addEventListener('click',()=>{

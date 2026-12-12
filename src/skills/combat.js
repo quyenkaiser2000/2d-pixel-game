@@ -145,8 +145,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
   }
 
-  function dismount() {
+  function dismount(combat=false) {
     if (!isMounted(hero.mounted)) return;
+    hero.combatMount = combat ? hero.mounted : undefined;
     hero.mounted = undefined;
     hero.stride = 0;
     hero.moved = 0;
@@ -164,6 +165,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         hero.jumpProgress !== undefined || dash.active || dash.requested || fight.index >= 0 ||
         windingUp() || body.busy()) return false;
     stopSliding();
+    hero.combatMount = undefined;
     hero.mounted = id;
     hero.stride = 0;
     hero.moved = 0;
@@ -172,7 +174,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function markCombat(contact = false) {
-    dismount();
+    dismount(true);
     meditation.markCombat();
     if (contact) healingWindow = meditationCombatWait;
   }
@@ -370,7 +372,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function beginDash(direction,inAir,swordLunge=false) {
-    dismount();
+    dismount(swordLunge);
     stopSliding();
     dash.active=true;
     dash.swordLunge=swordLunge;
@@ -1054,7 +1056,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function applyStatus({stun = 0, slow = 0, fraction = swordDomainEffect.slowFraction} = {}) {
     const now = clock();
     if (stun > 0) {
-      dismount();
+      dismount(true);
       heroStatus.stun(now, stun);
       endSwordLunge();
       meditation.stop(false);

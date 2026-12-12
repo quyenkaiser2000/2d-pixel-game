@@ -6,6 +6,7 @@ import {drawMountedRider} from './mounted-rider.js';
 import {ellipse} from '../engine/pixels.js';
 
 const views=[2,3,1,4,-2,-3,-1,-4];
+const tienLocRank=deerMountIds.indexOf('tien-loc');
 const poses=new WeakMap();
 const strides=[.52,.49,.46,.45,.43];
 const keys=[1,2,3];
@@ -94,7 +95,11 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   // Mirror the second contact to keep the gallop alternating beneath the centered saddle.
   const alternateRear=row===4 && rank>=3 && key===3;
   const mirrored=row>4 || alternateRear;
-  const [seat,scale,body,near]=deerSpriteFrames[rank][row>4?8-row:row][alternateRear?1:key];
+  const view=row>4?8-row:row;
+  // Tiên Lộc's reference and gallop on the front diagonal form one consistent profile.
+  // Use it for both flanks, keeping the rider and travel direction independent.
+  const profile=rank===tienLocRank && view===2 ? 1 : view;
+  const [seat,scale,body,near]=deerSpriteFrames[rank][profile][alternateRear?1:key];
   state.nameplate=Math.max(-body[5]+11,-seat+48)-49;
   ctx.save();
   ellipse(ctx,'#17273365',0,1,20+rank*3,5+rank*.65);
@@ -103,7 +108,7 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,Math.round(transform.e),Math.round(transform.f));
   paintFrame(ctx,art,body,scale,mirrored);
   if (withRider) {
-    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),key===0?0:.085,.92);
+    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),key===0?0:.085,.92,'deer');
     paintFrame(ctx,art,near,scale,mirrored);
   }
   ctx.restore();

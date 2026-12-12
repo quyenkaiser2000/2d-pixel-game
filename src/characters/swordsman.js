@@ -30,7 +30,8 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
-    const groundBoost=isTiger(hero.mounted)?hero.tigerBoost:!isMounted(hero.mounted)||isDeer(hero.mounted)?hero.deerBoost:1;
+    const groundBoost=!isMounted(hero.mounted) ? Math.max(hero.deerBoost??1,hero.tigerBoost??1)
+      : isTiger(hero.mounted)?hero.tigerBoost:isDeer(hero.mounted)?hero.deerBoost:1;
     const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneBoost?1.15:1)*(groundBoost??1)*(hero.craneSlow?.78:1)*rate*mountTravelRate(hero);
     const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {

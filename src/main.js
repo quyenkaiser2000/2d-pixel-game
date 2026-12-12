@@ -2,7 +2,7 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
+import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
 import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -1868,6 +1868,7 @@ async function showMap(id, route) {
     return map.load();
   });
   const files = {...swordsmanFiles, ...map.assets};
+  if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
   const total = Object.keys(files).length + 1;
   let loaded = 0;
   const markLoaded = () => {

@@ -468,7 +468,7 @@ test('Đổi giữa Hổ và Lộc giữ hồi chiêu chung, chỉ tăng tốc �
     return (await victim.next(e=>e.t==='crane-support')).message;
   }
   ride('than-ho');
-  assert.match(await tigerSkill(),/cưỡi Hổ/);
+  assert.match(await tigerSkill(),/triệu Hổ/);
   ride('bach-ho');
   assert.match(await tigerSkill(),/Lôi Ảnh/);
   const {me}=await victim.next(e=>e.me?.tigerBoost===1.16);
@@ -1095,4 +1095,21 @@ test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận,
       await wait(convergence.stepMs+(step===4?650:35));
     }
   }
+});
+
+test('Hổ Vồ sau đòn PvP đồng bộ với người khác, thu Hổ không xóa hồi chiêu',async t=>{
+  const {attacker,victim,update,strike,cast}=await mountDuel(t,'bang-doc','lien-vu',combatDeer);
+  const tiger={...combatDeer,id:'ho',skills:['ho-vo'],skill:'ho-vo'};
+  update({deer:null,tiger});
+  await victim.next(e=>e.me?.tigerSupport?.id==='ho-vo');
+  assert.equal((await strike()).dmg,50);
+  victim.send({t:'tiger-skill',m:'lien-vu'});
+  assert.match((await victim.next(e=>e.t==='crane-support')).message,/Hổ Vồ.*25%/);
+  const {me}=await victim.next(e=>e.me?.tigerBoost===1.25);
+  assert.equal(me.tigerSupport.duration,15000);
+  assert.equal(me.tigerSupport.effect.duration,2400);
+  await attacker.next(e=>e.t==='w' && e.p.some(p=>p.tc===4 && p.tigerBoost===1.25));
+  update({tiger:{...tiger,deployed:false},deer:combatDeer});
+  await victim.next(e=>e.me?.deerSupport?.remaining>0 && !e.me.tigerBoost && !e.me.tc);
+  assert.match(await cast(),/hồi sau/);
 });

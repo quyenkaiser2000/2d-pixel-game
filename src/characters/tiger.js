@@ -74,7 +74,7 @@ export const tigerBranch=groundMountBranch({
   traits:tigerTraits,traitNotes:tigerTraitNotes,attributes:tigerAttributes,talents:tigerTalents,
   skills:tigerSkills,gear:tigerGear,flockBounds:tigerFlockBounds,flockGuide:tigerFlockGuide,
   trails:tigerTrails,trials:tigerTrials,trailPoint:tigerTrailPoint,sites:tigerSites,
-  materials:tigerMaterials,
+  materials:tigerMaterials,canUseDeployedSkill:true,
 });
 export const {restore:restoreTiger,restoreRoster:restoreTigerRoster,activeRecord:activeTigerRecord,
   profile:tigerProfile,gearLevel:tigerGearLevel,speedBonus:tigerSpeedBonus,trialDone:tigerTrialDone}=tigerBranch;

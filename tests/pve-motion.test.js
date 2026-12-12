@@ -43,3 +43,16 @@ test('Tốc độ Lộc trên bản đồ PvE do máy chủ mô phỏng chỉ t�
     assert.ok(Math.abs(motion.snapshot().x-x)<.001);
   }
 });
+
+test('Hổ xuất chiến tăng tốc trên bản đồ PvE và hết hiệu lực ngay khi thu về',()=>{
+  const actor=player();
+  actor.tiger={tier:3,deployed:true};
+  actor.tigerEffect={boost:1.25,started:0,until:2400};
+  const motion=createPveMotion(actor,{origin:{x:40,y:100},canWalk:()=>true,now:0});
+  motion.input({q:1,move:[1,0]},0);
+  motion.advance(100);
+  assert.ok(Math.abs(motion.snapshot().x-40-13.65*1.25)<.001);
+  actor.tiger.deployed=false;
+  motion.advance(200);
+  assert.ok(Math.abs(motion.snapshot().x-40-13.65*2.25)<.001);
+});

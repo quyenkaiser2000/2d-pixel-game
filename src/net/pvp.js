@@ -488,11 +488,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   /* Q: đi qua các mục tiêu gần, hết danh sách thì bỏ khoá.
      extra: mục tiêu khác cùng vòng xoay (sói ở Rừng Tuyết) {available(), locked(), lock(on)}.
      Ở Tông Môn vẫn khoá được để xem thông tin, chỉ không PK. */
+  let wildOrder=[];
   function cycleTarget(extra) {
     const order = (others?.near(hero.x, hero.y, lockRange) ?? []).map(entry => entry.id);
     order.unshift(...nearbyBats(batLockRange).concat(nearbyHunts()).map(target=>target.id));
     if (nearbyWorldBoss()) order.unshift(bossRules().id);
-    order.unshift(...nearbyWildCranes(lockRange).map(crane=>crane.id));
+    // Keep a stable cycle while animals move. Start each cycle with the closest one.
+    const wild=nearbyWildCranes(lockRange);
+    const distance=animal=>Math.hypot(animal.x-hero.x,animal.y-hero.y);
+    const ids=wild.sort((a,b)=>distance(a)-distance(b)).map(animal=>animal.id);
+    wildOrder=ids.includes(lockedId) && wildOrder.includes(lockedId)
+      ? [...wildOrder.filter(id=>ids.includes(id)),...ids.filter(id=>!wildOrder.includes(id))]
+      : ids;
+    order.unshift(...wildOrder);
     if (extra?.available() || extra?.locked()) order.push('extra');
     const nearbyPosts = [...trainingLocks].filter(([,post]) => trainingTargetAvailable(post,lockRange));
     nearbyPosts.sort(([,a],[,b]) => Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));

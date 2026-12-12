@@ -6,7 +6,7 @@ import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/t
 import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
-import { createMountZoom } from './mount-camera.js';
+import { mountZoomTarget } from './mount-camera.js';
 import {paintKheTrucGround, finishKheTrucPaving} from './khe-truc-paving.js';
 import {drawKheTrucGardens} from './khe-truc-gardens.js';
 import {createKheTrucFurnishings} from './khe-truc-furnishings.js';
@@ -334,9 +334,7 @@ export function createMap(ctx, atlases) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
     const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
     let {width:screenWidth,height:screenHeight} = canvasViewport(ctx);
-    let width=screenWidth, height=screenHeight;
-    const mountZoom=createMountZoom(hero);
-    const snow = Array.from({length: 34}, () => ({
+    const snow = Array.from({length: 24}, () => ({
       x: range(0,screenWidth), y: range(0,screenHeight), speed: range(9,26),
       opacity: range(.27,.87), size: pick([1,1,1,1,2,2,3,4]), phase: range(0,Math.PI*2)
     }));
@@ -344,16 +342,15 @@ export function createMap(ctx, atlases) {
     const waterLights=Array.from({length:32},()=>({x:range(layout.pond.x-layout.pond.rx,layout.pond.x+layout.pond.rx),y:range(layout.pond.y-layout.pond.ry,layout.pond.y+layout.pond.ry),phase:range(0,6.28)}));
 
     const hallFraming=()=>clamp((473-hero.y)/112,0,1)*clamp((370-Math.abs(hero.x-640))/178,0,1);
-    const cameraY=(viewHeight,framing)=>clamp(hero.y-viewHeight/2-76-18*framing,layout.northView,mapHeight-viewHeight);
-    const camera = {x:hero.x-width/2,y:cameraY(height,hallFraming())};
-    let vignette = createVignette();
-
-    function createVignette() {
-      const shade = ctx.createRadialGradient(screenWidth*.51,screenHeight*.47,screenHeight*.45,screenWidth*.51,screenHeight*.47,screenWidth*.62);
-      shade.addColorStop(0,'#263f5900');
-      shade.addColorStop(1,'#23384e1c');
-      return shade;
-    }
+    const seekZoom=framing=>(.94-.15*framing)*mountZoomTarget(hero);
+    const minZoom=()=>Math.max(screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
+    const frame=(width,height,framing)=>[
+      clamp(hero.x-width/2,0,mapWidth-width),
+      clamp(hero.y-height/2-76-18*framing,layout.northView,mapHeight-height)
+    ];
+    const startingFraming=hallFraming();
+    let zoom=Math.max(minZoom(),seekZoom(startingFraming)*manualZoom(0,reducedEffects.matches));
+    let [cameraX,cameraY]=frame(screenWidth/zoom,screenHeight/zoom,startingFraming);
 
     function drawWindMark({x,y},pulse) {
       ellipse(ctx,'#447e725a',x,y+1,19,7);
@@ -370,28 +367,32 @@ export function createMap(ctx, atlases) {
           flake.y *= viewport.height / screenHeight;
         }
         ({width:screenWidth,height:screenHeight} = viewport);
-        vignette = createVignette();
       }
-      const framing=hallFraming();
-      const zoom=Math.max((.94-.15*framing)*mountZoom(dt)*manualZoom(dt,reducedEffects.matches),screenWidth/mapWidth,
-        screenHeight/(mapHeight-layout.northView));
-      const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
-      camera.x+=(width-nextWidth)/2;
-      camera.y+=(height-nextHeight)/2;
-      width=nextWidth;
-      height=nextHeight;
-      camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
-      camera.y += (cameraY(height,framing)-camera.y) * Math.min(1,dt*5);
-      const kick=(!reducedEffects.matches && impact.age<impact.life)
+      const reduced=reducedEffects.matches;
+      const framing=hallFraming(),ease=reduced?1:-Math.expm1(-6*dt);
+      const targetZoom=seekZoom(framing)*manualZoom(dt,reduced);
+      zoom=Math.max(minZoom(),zoom+(targetZoom-zoom)*ease);
+      const width=Math.min(mapWidth,screenWidth/zoom),height=Math.min(mapHeight-layout.northView,screenHeight/zoom);
+      const [targetX,targetY]=frame(width,height,framing);
+      cameraX+=(targetX-cameraX)*ease;
+      cameraY+=(targetY-cameraY)*ease;
+      const kick=(!reduced && impact.age<impact.life)
         ? impact.force*(1-impact.age/impact.life)**2 : 0;
       const recoil=directions[impact.direction];
-      const cx=clamp(Math.round(camera.x+recoil.x*kick*Math.cos(impact.age*47)),0,mapWidth-width);
-      const cy=clamp(Math.round(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58))),layout.northView,mapHeight-height);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(ground,cx,cy,width,height,0,0,screenWidth,screenHeight);
+      // As in Liên Vụ Đàm, align the camera to pixels of the canvas, not the world.
+      const density=ctx.getTransform().a*zoom;
+      const left=clamp(Math.round((cameraX+recoil.x*kick*Math.cos(impact.age*47))*density),
+        0,Math.floor((mapWidth-width)*density));
+      const top=clamp(Math.round((cameraY+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)))*density),
+        Math.ceil(layout.northView*density),Math.floor((mapHeight-height)*density));
+      const cx=left/density,cy=top/density;
+      const sourceX=Math.floor(cx),sourceY=Math.floor(cy);
+      const sourceWidth=Math.min(mapWidth,Math.ceil(cx+width))-sourceX;
+      const sourceHeight=Math.min(mapHeight,Math.ceil(cy+height))-sourceY;
       ctx.save();
-      ctx.scale(zoom,zoom);
-      ctx.translate(-cx,-cy);
+      ctx.imageSmoothingEnabled=false;
+      ctx.setTransform(density,0,0,density,-left,-top);
+      ctx.drawImage(ground,sourceX,sourceY,sourceWidth,sourceHeight,sourceX,sourceY,sourceWidth,sourceHeight);
       drawExposedGround(cx,cy,width,height);
       const pond=layout.pond;
       if(!reducedEffects.matches && pond.x+pond.rx>=cx && pond.x-pond.rx<=cx+width &&
@@ -449,30 +450,28 @@ export function createMap(ctx, atlases) {
       drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
       ctx.restore();
 
-      if(!reducedEffects.matches) {
-      const windKick=reducedEffects.matches?0:kick*10;
-      for (const flake of snow) {
-        const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy)*zoom)/109);
-        flake.x += recoil.x*windKick*near*dt;
-        flake.y += recoil.y*windKick*near*dt;
-        if (flake.y < -4) flake.y += screenHeight+8;
-        if (flake.x < -4) flake.x += screenWidth+8;
-        flake.x += (flake.speed + Math.sin(time*.95+flake.phase)*8 + Math.sin(time*.6)*7) * dt;
-        flake.y += flake.speed * (.48 + flake.size*.095) * dt;
-        if (flake.x > screenWidth+4) flake.x -= screenWidth+8;
-        if (flake.y > screenHeight+4) flake.y -= screenHeight+8;
-        ctx.globalAlpha = flake.opacity;
-        if (flake.size > 2) {
-          ctx.globalAlpha = flake.opacity*.32;
-          pixel(ctx,flake.x-1,flake.y-1,flake.size+2,flake.size+1,'#eff6f0');
-          ctx.globalAlpha = flake.opacity*.82;
+      if(!reduced) {
+        const windKick=kick*10;
+        for (const flake of snow) {
+          const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy)*zoom)/109);
+          flake.x += recoil.x*windKick*near*dt;
+          flake.y += recoil.y*windKick*near*dt;
+          if (flake.y < -4) flake.y += screenHeight+8;
+          if (flake.x < -4) flake.x += screenWidth+8;
+          flake.x += (flake.speed + Math.sin(time*.95+flake.phase)*8 + Math.sin(time*.6)*7) * dt;
+          flake.y += flake.speed * (.48 + flake.size*.095) * dt;
+          if (flake.x > screenWidth+4) flake.x -= screenWidth+8;
+          if (flake.y > screenHeight+4) flake.y -= screenHeight+8;
+          ctx.globalAlpha = flake.opacity;
+          if (flake.size > 2) {
+            ctx.globalAlpha = flake.opacity*.32;
+            pixel(ctx,flake.x-1,flake.y-1,flake.size+2,flake.size+1,'#eff6f0');
+            ctx.globalAlpha = flake.opacity*.82;
+          }
+          pixel(ctx,flake.x,flake.y,flake.size,Math.max(1,flake.size-1),'#d8c99a');
         }
-        pixel(ctx,flake.x,flake.y,flake.size,Math.max(1,flake.size-1),'#d8c99a');
+        ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = 1;
-      }
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0,0,screenWidth,screenHeight);
     }
 
     return drawScene;

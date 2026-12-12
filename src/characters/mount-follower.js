@@ -47,7 +47,8 @@ export function createMountFollower() {
       const side=heading.lx*(hero.mounted?70:25);
       const dx=trail[0].x+side-actor.x,dy=trail[0].y-actor.y;
       const distance=Math.hypot(dx,dy);
-      const step=Math.min(distance,(165+Math.min(distance*4,245))*dt);
+      const speed=hero.mounted ? 165+Math.min(distance*4,245) : Math.min(220,120+distance*4);
+      const step=Math.min(distance,speed*dt);
       if (distance>.5 && step>0) {
         actor.direction=directionFromVector(dx,dy);
         actor.x+=dx*step/distance;

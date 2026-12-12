@@ -18,6 +18,7 @@ export function bindMountPreview(panel) {
   const surface=panel.querySelector('[data-mount-animation]');
   const portrait=panel.querySelector('[data-mount-image]');
   const empty=panel.querySelector('[data-mount-empty]');
+  const pending=panel.querySelector('[data-mount-loading]');
   const toolbar=panel.querySelector('[data-mount-preview-tools]');
   const modes=panel.querySelector('[data-mount-motion]');
   const changeDirection=panel.querySelector('[data-mount-turn]');
@@ -90,6 +91,8 @@ export function bindMountPreview(panel) {
     else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
+    if (surface.hidden) surface.hidden=false;
+    if (!pending.hidden) pending.hidden=true;
     if (!reduced.matches || mode==='fly' && age<.34) play();
   }
 
@@ -128,15 +131,16 @@ export function bindMountPreview(panel) {
     const crane=Boolean(next && isCrane(next.id));
     const deer=Boolean(next&&isDeer(next.id));
     const tiger=Boolean(next&&isTiger(next.id));
-    stage.dataset.habitat=!next?'empty':crane?'crane':tiger?'tiger':deer?'deer':'con';
-    toolbar.hidden=true;
+    const habitat=!next?'empty':crane?'crane':tiger?'tiger':deer?'deer':'con';
+    // Keep the last painted frame between tiers until the new one is drawn.
+    if (!next || stage.dataset.habitat!==habitat) surface.hidden=true;
+    stage.dataset.habitat=habitat;
+    toolbar.hidden=!next;
     empty.hidden=Boolean(next);
-    portrait.hidden=!next;
-    surface.hidden=true;
+    if (!portrait.hidden) portrait.hidden=true;
+    pending.hidden=!next || !surface.hidden;
     loading=Boolean(next);
     if (!next) return;
-    portrait.src=next.portrait;
-    portrait.alt=next.name;
     const options=crane ? [...flightModes,...(rank>=2?[['wind','Đạp Gió']]:[])] : deer || tiger ? landModes : conModes;
     modes.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
     if (deer || tiger) {
@@ -159,12 +163,13 @@ export function bindMountPreview(panel) {
         void preloadConPair(player)?.then(play);
       }
       atlases=images;
-      portrait.hidden=true;
-      surface.hidden=false;
-      toolbar.hidden=false;
       play();
     } catch {
-      if (ticket===generation) portrait.alt=next.name+' · Ảnh xem trước';
+      if (ticket!==generation) return;
+      surface.hidden=toolbar.hidden=pending.hidden=true;
+      portrait.src=next.portrait;
+      portrait.alt=next.name+' · Ảnh xem trước';
+      portrait.hidden=false;
     } finally {
       if (ticket===generation) loading=false;
     }

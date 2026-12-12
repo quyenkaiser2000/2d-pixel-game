@@ -219,6 +219,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         let lease, capture, outcome;
         if (command) {
           command.getLive=()=>accountApi.lootContext ? accountApi.lootContext(digest) : accountApi.livePosition?.({hash:digest});
+          command.validateUse=undefined;
           if (command.action==='use') {
             lease=accountApi.beginLootUse?.(digest,fieldSupplyById.get(command.id)?.effect);
             command.getLive=undefined;
@@ -232,6 +233,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             res.once('close',capture.cancel);
           }
           command.validateCapture=capture?.validate;
+          command.captureProfile=capture?.profile;
         }
         try {
           if (capture && !await capture.ready) throw new RequestError(409,'Đã hủy thuần hóa Hạc.');

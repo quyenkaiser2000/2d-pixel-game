@@ -22,7 +22,7 @@ function windFrame(progress, reduced) {
   return land[Math.min(3, Math.floor((progress - .78) * 4 / .22))];
 }
 
-function frameFor(hero, time, reduced, evolved) {
+function frameFor(hero, time, reduced, evolved, moving=hero.stride>0) {
   let pose = poses.get(hero);
   if (!pose || time - pose.time > .65 || pose.mount !== hero.mounted) {
     pose = {phase:'stand', since:time, time, mount:hero.mounted};
@@ -33,7 +33,6 @@ function frameFor(hero, time, reduced, evolved) {
     pose.phase = 'wind';
     return windFrame(Math.max(0, hero.craneFlight), reduced);
   }
-  const moving = hero.stride > 0;
   if (pose.phase === 'wind') {
     pose.phase = moving ? 'flap' : 'stand';
     pose.since = time;
@@ -95,14 +94,26 @@ function snapOrigin(ctx) {
     Math.round(transform.e),Math.round(transform.f));
 }
 
-export function drawWildCrane(ctx, art, x, y, direction, wounded) {
+const wildScale=.66;
+
+export function drawWildCrane(ctx,art,crane,time,reduced) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(.66, .66);
+  ctx.translate(crane.x,crane.y);
+  ctx.scale(wildScale,wildScale);
   snapOrigin(ctx);
-  const row=Math.max(0,rows.indexOf(direction));
-  sprite(ctx,art,craneFrame(0,row,wounded?18:17)[2],row>4);
+  const row=Math.max(0,rows.indexOf(crane.d));
+  const frame=crane.wounded?18:frameFor(crane,time,reduced,false,crane.moving)||17;
+  const body=craneFrame(0,row,frame)[2];
+  sprite(ctx,art,body,row>4);
   ctx.restore();
+
+  // Pointer selection follows the last painted silhouette, including an open wing.
+  const [, ,width,height,left,top]=body;
+  const scale=wildScale/craneSpriteDensity;
+  crane.hitBox={
+    x:crane.x+(row>4?-left-width:left)*scale,y:crane.y+top*scale,
+    w:width*scale,h:height*scale
+  };
 }
 
 export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {

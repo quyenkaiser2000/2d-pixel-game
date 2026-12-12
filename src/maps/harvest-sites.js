@@ -33,8 +33,8 @@ export const tideExchange={id:'tide-exchange',map:'vong-trieu',x:731,y:307,name:
 export const relicCounter={id:'relic-counter',map:'tong-mon',x:3490,y:573,name:'Tàng Vân Các'};
 export const itemPoints=[...harvestSites,tideExchange,relicCounter,...craneSites];
 
-export function isNearItemPoint(site,map,position,range=harvestRange) {
-  return Boolean(position && site.map===map && Math.hypot(site.x-position.x,site.y-position.y)<=range);
+export function isNearItemPoint(site,map,position,range=site?.range??harvestRange) {
+  return Boolean(site && position && site.map===map && Math.hypot(site.x-position.x,site.y-position.y)<=range);
 }
 
 export const nearTideExchange=(map,position)=>isNearItemPoint(tideExchange,map,position,tideExchangeRange);
@@ -43,7 +43,7 @@ export function nearbyItemPoints(map,position) {
   if (!position) return [];
   return itemPoints.filter(site=>{
     if (site===kheDrillHarvest) return nearKheDrill(map,position);
-    const range=site===relicCounter?relicCounterRange:site===tideExchange?tideExchangeRange:harvestRange;
+    const range=site===relicCounter?relicCounterRange:site===tideExchange?tideExchangeRange:site.range??harvestRange;
     return isNearItemPoint(site,map,position,range);
   }).sort((a,b)=>Math.hypot(a.x-position.x,a.y-position.y)-Math.hypot(b.x-position.x,b.y-position.y));
 }

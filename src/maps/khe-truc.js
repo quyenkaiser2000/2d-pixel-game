@@ -3,9 +3,10 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
-import {craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
+import {craneFlockGuide,craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
+import {createWildCraneView} from './wild-crane-view.js';
 import { mountZoomTarget } from './mount-camera.js';
 import {paintKheTrucGround, finishKheTrucPaving} from './khe-truc-paving.js';
 import {drawKheTrucGardens} from './khe-truc-gardens.js';
@@ -27,6 +28,8 @@ export function createMap(ctx, atlases) {
   ground.dataset.map='khe-truc';
 
   const objects=[],solids=[];
+  const flockView=createWildCraneView();
+  const wildCranes=()=>flockView(presence.me()?.wildCranes,performance.now());
 
   const hallLights=[.436,.564];
 
@@ -267,10 +270,23 @@ export function createMap(ctx, atlases) {
       [159,248],[390,248],[1120,248],[465,252],[815,252]]) lantern(x,y);
   }
 
-  function drawObject(item, time, hero, snowOpacity, reducedEffects) {
+  function drawObject(item, time, hero, snowOpacity, reducedEffects, wildLock) {
     if (item.type==='wild-crane') {
-      ellipse(ctx,'#283e4560',item.x,item.y,15,4);
-      drawWildCrane(ctx,atlases.craneBody,item.x,item.y,item.trait===3?-4:1,item.id==='hac-linh-vu');
+      if (wildLock===item.id) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(item.x,item.y+1,17,6.5,0,0,Math.PI*2);
+        ctx.fillStyle='#a8323957';
+        ctx.fill();
+        ctx.strokeStyle='#3e2024';
+        ctx.lineWidth=3.6;
+        ctx.stroke();
+        ctx.strokeStyle='#ff6558';
+        ctx.lineWidth=1.6;
+        ctx.stroke();
+        ctx.restore();
+      } else ellipse(ctx,'#283e4560',item.x,item.y,15,4);
+      drawWildCrane(ctx,atlases.craneBody,item,time,reducedEffects.matches);
       return;
     }
     if(item.type==='target') {drawTarget(ctx,item,reducedEffects.matches);return;}
@@ -304,9 +320,21 @@ export function createMap(ctx, atlases) {
   }
 
   buildMap();
-  for(const site of craneSites) {
-    if(site.trait || site.id==='hac-linh-vu') objects.push({...site,type:'wild-crane',w:46,h:69});
-  }
+  const injuredCrane=craneSites.find(site=>site.id==='hac-linh-vu');
+  objects.push({...injuredCrane,type:'wild-crane',wounded:true,d:-1,w:46,h:69});
+  prop('flock-sign',craneFlockGuide.x,craneFlockGuide.y,94,42,(g,w,h)=>{
+    pixel(g,17,12,4,h-12,'#4f3c2d');
+    pixel(g,w-21,12,4,h-12,'#4f3c2d');
+    pixel(g,17,13,1,h-14,'#9c8053');
+    pixel(g,w-21,13,1,h-14,'#9c8053');
+    polygon(g,'#c7a46e',[[3,14],[10,7],[w-10,7],[w-3,14],[w-3,27],[w-10,32],[10,32],[3,27]]);
+    polygon(g,'#324748',[[5,15],[11,9],[w-11,9],[w-5,15],[w-5,26],[w-11,30],[11,30],[5,26]]);
+    g.fillStyle='#fff0c9';
+    g.textAlign='center';
+    g.font='bold 12px Lora, Georgia, serif';
+    g.fillText('Bãi Dã Hạc',w/2,23);
+  });
+  const taskSites=craneSites.filter(site=>!site.route);
 
   const canWalk=(x,y)=>kheTrucCanWalk(x,y) &&
     !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
@@ -330,7 +358,7 @@ export function createMap(ctx, atlases) {
     showsRipple: (x,y) => waterAt(x,y,-2)
   };
 
-  function createRenderer({hero, feet}, character, effects, manualZoom=()=>1) {
+  function createRenderer({hero, feet}, character, effects, manualZoom=()=>1, lockedWildCrane=()=>undefined) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
     const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
     let {width:screenWidth,height:screenHeight} = canvasViewport(ctx);
@@ -413,10 +441,13 @@ export function createMap(ctx, atlases) {
         drawWindMark(route,pulse);
         drawWindMark(route.to,pulse);
       }
-      for (const site of craneSites) {
-        if (site.route || site.trait || Math.hypot(hero.x-site.x,hero.y-site.y)>90) continue;
-        pixel(ctx,site.x-2,site.y-15,4,4,'#a8fff0');
-        pixel(ctx,site.x-1,site.y-18,2,3,'#79bfb6');
+      let nearestSite, distance=72;
+      for (const site of taskSites) {
+        const nearby=Math.hypot(hero.x-site.x,hero.y-site.y);
+        if (nearby>90) continue;
+        ellipse(ctx,'#213f3ae2',site.x,site.y-2,7,4);
+        polygon(ctx,'#a7dfca',[[site.x,site.y-6],[site.x+4,site.y-2],[site.x,site.y+2],[site.x-4,site.y-2]]);
+        if (nearby<distance) { nearestSite=site; distance=nearby; }
       }
       for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
       for (const foot of feet) {
@@ -436,15 +467,34 @@ export function createMap(ctx, atlases) {
 
       drawDashGhosts();
       let heroDrawn = false;
-      const absentCranes=presence.me()?.wildCranes?.gone;
-      for (const item of objects) {
-        if (item.type==='wild-crane' && absentCranes?.includes(item.id)) continue;
+      const flock=[...wildCranes()].sort((a,b)=>a.y-b.y);
+      const wildLock=lockedWildCrane();
+      function drawInOrder(item) {
         if (!heroDrawn && item.y > hero.y) { drawAfterimages(); drawHero(); heroDrawn = true; }
         const halfWidth=(item.w||35)/2;
-        if(item.x+halfWidth<cx||item.x-halfWidth>cx+width||item.y<cy-6||item.y-(item.h||50)>cy+height) continue;
-        drawObject(item, time, hero, snowOpacity, reducedEffects);
+        const visible=item.x+halfWidth>=cx && item.x-halfWidth<=cx+width && item.y>=cy-6 && item.y-(item.h||50)<=cy+height;
+        if (item.type==='wild-crane' && !item.wounded) item.onScreen=visible;
+        if (visible) drawObject(item,time,hero,snowOpacity,reducedEffects,wildLock);
       }
+      let index=0;
+      for (const item of objects) {
+        while (index<flock.length && flock[index].y<=item.y) drawInOrder(flock[index++]);
+        drawInOrder(item);
+      }
+      while (index<flock.length) drawInOrder(flock[index++]);
       if (!heroDrawn) { drawAfterimages(); drawHero(); }
+      if (nearestSite) {
+        ctx.save();
+        const y=nearestSite.y-(nearestSite===injuredCrane?54:16);
+        ctx.font='bold 11px system-ui';
+        ctx.textAlign='center';
+        ctx.lineWidth=3;
+        ctx.strokeStyle='#102d30';
+        ctx.strokeText(nearestSite.name,nearestSite.x,y);
+        ctx.fillStyle='#eaf4da';
+        ctx.fillText(nearestSite.name,nearestSite.x,y);
+        ctx.restore();
+      }
       drawCombatMotes();
       drawPowder();
       drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
@@ -479,7 +529,7 @@ export function createMap(ctx, atlases) {
 
   return {
     title: 'Võ Quán Khê Trúc', spawn, mapWidth, mapHeight, ground, objects, terrainNoise, trainingPosts, environment,
-    canWalk, createRenderer,
+    canWalk, createRenderer, wildCranes,
     leavesFootprint: (x,y) => !waterAt(x,y,4),
     emitsDashDust: canWalk
   };

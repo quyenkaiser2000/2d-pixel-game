@@ -1,45 +1,131 @@
-import {craneCaptureMs,craneRespawnMs} from '../src/characters/crane.js';
-import {isNearItemPoint} from '../src/maps/harvest-sites.js';
+import {randomInt} from 'node:crypto';
+import {
+  craneCaptureMs, craneCaptureRange, craneFlockBounds, cranePotentialMax, cranePotentialMin,
+  cranePotentialParts, craneRespawnMs, craneTraits, wildCraneSites
+} from '../src/characters/crane.js';
+import {directionFromVector} from '../src/characters/directions.js';
+import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
 
-export function createCraneCapture() {
+const separation=35;
+const normalSpeed=20;
+const maxTickMs=200;
+const {left,right,top,bottom}=craneFlockBounds;
+
+export function createCraneCapture({random=randomInt}={}) {
   const attempts=new Map();
-  const respawns=new Map();
+  const birds=new Map();
+  let previousTick=Date.now();
+
+  function free(x,y,except,spacing=separation) {
+    if (!kheTrucCanWalk(x,y)) return false;
+    for (const bird of birds.values()) {
+      if (bird!==except && !bird.respawnAt && Math.hypot(bird.x-x,bird.y-y)<spacing) return false;
+    }
+    return true;
+  }
+
+  function findSpawn() {
+    for (let i=0;i<48;i++) {
+      const x=random(left,right+1), y=random(top,bottom+1);
+      if (free(x,y,undefined,separation+5)) return {x,y};
+    }
+    // Fall back to a spaced grid if the random samples hit occupied spots.
+    for (let y=top;y<=bottom;y+=10) for (let x=left;x<=right;x+=10) {
+      if (free(x,y,undefined)) return {x,y};
+    }
+  }
+
+  function spawn(site,now) {
+    const position=findSpawn();
+    if (!position) return;
+    const potential=Array.from({length:cranePotentialParts},()=>random(cranePotentialMin,cranePotentialMax+1));
+    const profile=Object.freeze({trait:random(1,craneTraits.length),potential:Object.freeze(potential)});
+    birds.set(site.id,{site,profile,...position,d:random(0,2)?1:-1,moving:false,
+      wakeAt:now+random(300,1501),speed:normalSpeed+random(-4,7)});
+  }
+
+  for (const site of wildCraneSites) spawn(site,previousTick);
+
+  function pickDestination(bird,now) {
+    for (let i=0;i<20;i++) {
+      const x=random(left,right+1), y=random(top,bottom+1);
+      const distance=Math.hypot(x-bird.x,y-bird.y);
+      if (distance<24 || distance>118 || !free(x,y,bird)) continue;
+      bird.destination={x,y};
+      return;
+    }
+    bird.wakeAt=now+random(450,1001);
+  }
+
+  function roam(bird,seconds,now) {
+    if (attempts.has(bird.site.id)) return;
+    if (!bird.destination && now>=bird.wakeAt) pickDestination(bird,now);
+    if (!bird.destination || seconds<=0) return;
+    const {x,y}=bird.destination;
+    const dx=x-bird.x, dy=y-bird.y;
+    const distance=Math.hypot(dx,dy);
+    const step=Math.min(distance,bird.speed*seconds);
+    const nextX=distance ? bird.x+dx*step/distance : x;
+    const nextY=distance ? bird.y+dy*step/distance : y;
+    if (step && free(nextX,nextY,bird)) {
+      bird.x=nextX;
+      bird.y=nextY;
+      bird.d=directionFromVector(dx,dy);
+      bird.moving=true;
+      if (step<distance) return;
+      bird.wakeAt=now+random(650,2601);
+    } else {
+      bird.wakeAt=now+random(350,951);
+    }
+    bird.destination=undefined;
+    bird.moving=false;
+  }
 
   function valid(attempt,now) {
-    const {player,site,x,y,hurtAt}=attempt;
+    const {player,bird,x,y,hurtAt}=attempt;
     const state=player.state;
-    return !attempt.cancelled && player.ws.readyState===player.ws.OPEN && !player.disconnectUntil &&
-      !player.health.deadUntil && player.health.hurtAt===hurtAt && !player.health.meditator &&
-      isNearItemPoint(site,player.map,state) && Math.hypot(state.x-x,state.y-y)<=10 &&
-      !state.mt && !state.j && !state.da && !state.f && !player.craneFlight && player.stunUntil<=now;
+    return !attempt.cancelled && !bird.respawnAt && state && player.ws.readyState===player.ws.OPEN &&
+      !player.disconnectUntil && !player.health.deadUntil && player.health.hurtAt===hurtAt && !player.health.meditator &&
+      player.map===bird.site.map && Math.hypot(state.x-bird.x,state.y-bird.y)<=craneCaptureRange &&
+      Math.hypot(state.x-x,state.y-y)<=10 && !state.mt && !state.j && !state.da && !state.f &&
+      !player.craneFlight && player.stunUntil<=now;
   }
 
   function begin(player,site,now) {
     if (!player?.state) return {error:'Hãy đến gần Hạc để thuần hóa.'};
     if (!player.craneCaptureReady) return {error:'Cần Mồi Thuần Hạc và một ô thú cưỡi trống.'};
-    if ((respawns.get(site.id)??0)>now) return {error:'Con Hạc này đang hồi lại.'};
+    const bird=birds.get(site.id);
+    if (!bird || bird.respawnAt) return {error:'Con Hạc này đang hồi lại.'};
     if (attempts.has(site.id)) return {error:'Đã có người đang thuần hóa con Hạc này.'};
     if (player.craneCapture) return {error:'Bạn đang thuần hóa Hạc.'};
     const {x,y}=player.state;
-    const attempt={player,site,x,y,start:now,hurtAt:player.health.hurtAt,cancelled:false};
+    const attempt={player,bird,x,y,start:now,hurtAt:player.health.hurtAt,cancelled:false};
     if (!valid(attempt,now)) return {error:'Hãy xuống thú cưỡi, đứng yên gần Hạc rồi thử lại.'};
+
     const ready=new Promise(resolve=>{attempt.finish=resolve;});
     const cancel=()=>{ attempt.cancelled=true; attempt.finish(false); };
     attempts.set(site.id,attempt);
     player.craneCapture=attempt;
-    return {ready,cancel,
+    bird.moving=false;
+    return {ready,cancel,profile:bird.profile,
       validate:()=>Date.now()-now>=craneCaptureMs && valid(attempt,Date.now()),
-      commit:()=>{respawns.set(site.id,Date.now()+craneRespawnMs);},
+      commit:()=>{bird.respawnAt??=Date.now()+craneRespawnMs;},
       release() {
-        attempts.delete(site.id);
-        player.craneCapture=undefined;
+        if (attempts.get(site.id)===attempt) attempts.delete(site.id);
+        if (player.craneCapture===attempt) player.craneCapture=undefined;
         cancel();
       }
     };
   }
 
   function tick(now) {
-    for (const [id,at] of respawns) if (now>=at) respawns.delete(id);
+    const seconds=Math.min(maxTickMs,Math.max(0,now-previousTick))/1000;
+    previousTick=now;
+    for (const site of wildCraneSites) {
+      const bird=birds.get(site.id);
+      if (!bird || bird.respawnAt && now>=bird.respawnAt) spawn(site,now);
+      else if (!bird.respawnAt) roam(bird,seconds,now);
+    }
     for (const attempt of attempts.values()) {
       if (!valid(attempt,now)) {
         attempt.cancelled=true;
@@ -51,12 +137,25 @@ export function createCraneCapture() {
   function progress(player,now) {
     const attempt=player.craneCapture;
     if (attempt && !attempt.cancelled) {
-      return {id:attempt.site.id,elapsed:Math.min(craneCaptureMs,now-attempt.start)};
+      return {id:attempt.bird.site.id,elapsed:Math.min(craneCaptureMs,now-attempt.start)};
     }
   }
 
-  return {begin,tick,progress,
-    snapshot:()=>({gone:[...respawns.keys()],busy:[...attempts.keys()]}),
-    close() {for (const attempt of attempts.values()) attempt.finish(false);}
+  function snapshot() {
+    const active=[],gone=[];
+    for (const [id,bird] of birds) {
+      if (bird.respawnAt) gone.push(id);
+      else active.push({id,x:Math.round(bird.x*10)/10,y:Math.round(bird.y*10)/10,d:bird.d,moving:bird.moving});
+    }
+    return {birds:active,gone,busy:[...attempts.keys()]};
+  }
+
+  return {begin,tick,progress,snapshot,
+    close() {
+      for (const attempt of attempts.values()) {
+        attempt.cancelled=true;
+        attempt.finish(false);
+      }
+    }
   };
 }

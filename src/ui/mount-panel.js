@@ -1,5 +1,5 @@
 import {conMount,craneMounts,getMount,isMounted} from '../characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneQuill,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
+import {craneBait,craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
   craneXpThresholds,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
   craneJourney,mountSlotCount,craneAptitude,craneEvolutionTrialDone,craneMaterials} from '../characters/crane.js';
 import {equippedHuntLook,huntLookById} from '../characters/hunt-cosmetics.js';
@@ -182,10 +182,13 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
       return;
     }
     if (!bird) {
-      const box=card(controls,'Thuần hóa Dã Hạc','Tới Khê Trúc lấy mồi, chọn Dã Hạc rồi đứng gần để thuần hóa.',icon(craneBait));
+      const box=card(controls,'Thuần hóa Dã Hạc','Tư chất và tố chất được mở khi thuần hóa thành công.',icon(craneBait));
+      fact(box,'1. Lấy mồi','Trạm mồi', 'Nhấn E tại Trạm Mồi Thuần Hạc ở Khê Trúc.');
+      fact(box,'2. Khóa Dã Hạc','Q hoặc click','Chọn một con đang di chuyển ở bãi phía bắc hồ.');
+      fact(box,'3. Thuần hóa','E','Xuống thú cưỡi, đứng gần con đang khóa và giữ yên đến khi xong.');
       materialFact(box,craneBait,stock,1);
       const bait=Boolean(stock[craneBait]);
-      guide(box,bait?'hac-than-phap':'hac-ba-o',bait?'Đến đàn Hạc':'Tới bãi thuần hóa');
+      guide(box,bait?craneFlockGuide.id:'hac-ba-o',bait?'Tới Bãi Dã Hạc':'Tới trạm mồi');
       return;
     }
 

@@ -3,7 +3,7 @@ import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
 import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
-import {craneSites,craneJourney,activeCraneRecord} from '../src/characters/crane.js';
+import {craneSites,craneJourney,activeCraneRecord,wildCraneSite} from '../src/characters/crane.js';
 import {applyCraneAction} from './crane-progress.mjs';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
@@ -183,7 +183,9 @@ const failure=(message,status=409)=>({status,message});
 class LootContextChanged extends Error {}
 
 export function verifyLootCommit(command) {
-  if (command.validateUse && !command.validateUse()) throw new LootContextChanged();
+  if ((command.validateUse && !command.validateUse()) || (command.validateCapture && !command.validateCapture())) {
+    throw new LootContextChanged();
+  }
 }
 
 export function lootTransactionError(error) {
@@ -203,7 +205,7 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,getLive},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,captureProfile,getLive},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
@@ -214,7 +216,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
     if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác ở Khe Trúc.');
-    if (site?.trait && getLive && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');
+    if (wildCraneSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Hạc.');
     if (id==='hac-bai-lau') {
       marker='crane:forage';
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
@@ -223,7 +225,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     const active=activeCraneRecord(player);
     if (birdId!==undefined && birdId!==active?.id) return failure('Bạn đã đổi Hạc. Hãy thao tác lại.');
     const pending=active && isCraneProof(id)?yield* findCraneProof(accountId,id,active.id):undefined;
-    const result=applyCraneAction(player,{id,site,live,targetId,proof:pending?.proof});
+    const result=applyCraneAction(player,{id,live,targetId,proof:pending?.proof,captureProfile});
     if (result.error) return failure(result.error);
     ({gifts,message,training,released}=result);
     claimedIds=pending?.events;

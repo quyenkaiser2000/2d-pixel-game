@@ -1,4 +1,5 @@
 import {craneJourney,restoreCraneRoster} from './crane.js';
+import {deerJourney,restoreDeerRoster} from './deer.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import {forgeBoosters} from './equipment-crafting.js';
@@ -75,6 +76,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   player.journeys = {};
   const stable=restoreCraneRoster(save?.journeys?.[craneJourney],savedEquipment?.materials);
   if (stable) player.journeys[craneJourney]=stable;
+  const deer=restoreDeerRoster(save?.journeys?.[deerJourney],stable);
+  if (deer) player.journeys[deerJourney]=deer;
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

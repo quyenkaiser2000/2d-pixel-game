@@ -27,6 +27,8 @@ import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
 import {iceBatIds, iceBatName, inIceBatCamp} from '../maps/dong-bang-mach/bat-rules.js';
 import {trainingTargetKey} from '../npcs/training-target.js';
 import {craneCaptureRange,craneSites,wildCraneSite} from '../characters/crane.js';
+import {deerSites,wildDeerSite} from '../characters/deer.js';
+const wildMountSite=id=>wildCraneSite(id)??wildDeerSite(id);
 
 const iceBossWarnings={bite:'Sắp cắn',swipe:'Sắp vồ',charge:'Sắp lao tới',leap:'Sắp nhảy bổ'};
 
@@ -85,7 +87,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function lockedWildCrane() {
-    return wildCraneSite(lockedId) ? nearbyWildCranes().find(crane=>crane.id===lockedId)?.id : undefined;
+    return wildMountSite(lockedId) ? nearbyWildCranes().find(crane=>crane.id===lockedId)?.id : undefined;
   }
 
   function lockWildCraneAt(x,y,beforeLock) {
@@ -96,7 +98,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     // The lowest bird is drawn last wherever the flock overlaps on screen.
     const target=hits.reduce((front,crane)=>!front || crane.y>=front.y ? crane : front,undefined);
     if (!target) {
-      if (wildCraneSite(lockedId)) { setLock(null); showLock(); }
+      if (wildMountSite(lockedId)) { setLock(null); showLock(); }
       return false;
     }
     beforeLock?.();
@@ -106,7 +108,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function guardianNetworkTarget() {
-    return trainingLocks.has(lockedId) || wildCraneSite(lockedId) || (safe() && !isPveLock(lockedId)) ? null : lockedId;
+    return trainingLocks.has(lockedId) || wildMountSite(lockedId) || (safe() && !isPveLock(lockedId)) ? null : lockedId;
   }
 
   function announcePveCast(skill, point, lock) {
@@ -350,10 +352,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawHunts(presence.hunts().filter(visible),renderOptions.project??((x,y)=>[x,y]),lockedId,performance.now());
       if (presence.me()) {
         const project=renderOptions.project??((x,y)=>[x,y]);
-        const nearby=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site));
+        const nearby=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !deerSites.includes(site));
         if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
         for (const site of itemPoints) {
-          if (site===kheDrillHarvest || craneSites.includes(site) || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
+          if (site===kheDrillHarvest || craneSites.includes(site) || deerSites.includes(site) || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
           const [x,y]=project(site.x,site.y);
           ctx.save();
           ctx.translate(Math.round(x),Math.round(y));
@@ -493,7 +495,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function lockedHero() {
-    if (trainingLocks.has(lockedId) || wildCraneSite(lockedId)) return;
+    if (trainingLocks.has(lockedId) || wildMountSite(lockedId)) return;
     if (isBossLock(lockedId)) return nearbyWorldBoss();
     if (isBatLock(lockedId)) return nearbyBats().find(bat=>bat.id===lockedId);
     if (isHuntLock(lockedId)) return nearbyHunts().find(mob=>mob.id===lockedId);
@@ -565,12 +567,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   function showLock() {
-    const wild=wildCraneSite(lockedId) && nearbyWildCranes().find(crane=>crane.id===lockedId);
+    const wild=wildMountSite(lockedId) && nearbyWildCranes().find(crane=>crane.id===lockedId);
     if (wild) {
       shownLock=true;
       const nearby=Math.hypot(wild.x-hero.x,wild.y-hero.y)<=craneCaptureRange;
       const detail=wild.busy?'Đang được thuần hóa':nearby?'Trong tầm thuần hóa':'Đến gần để thuần hóa';
-      hud.showTarget({name:'Dã Hạc',locked:true,detail});
+      hud.showTarget({name:wild.kind==='deer'?'Sơn Lộc':'Dã Hạc',locked:true,detail});
       return;
     }
     if (lockedTrainingTarget()) {
@@ -633,6 +635,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const me = presence.me();
     hero.lootSpeedBoost=me?.lootSpeed===true;
     hero.craneBoost=me?.craneBoost===true;
+    hero.deerBoost=me?.deerBoost??1;
     hero.craneSlow=me?.craneSlow===true;
     hero.craneCompanion=me?.hc;
     hero.craneEscort=me?.he;
@@ -664,7 +667,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     presence.publish(hero,combat,now,false,walkIntent?.());
     others.update(dt, now);
     if (lockedId) {
-      const target = lockedTrainingTarget() ?? (wildCraneSite(lockedId)
+      const target = lockedTrainingTarget() ?? (wildMountSite(lockedId)
         ? nearbyWildCranes().find(crane=>crane.id===lockedId) : lockedHero());
       const limit=isBossLock(lockedId) ? bossRange() : isBatLock(lockedId) ? batReleaseRange : releaseRange;
       if (!target || target.ko || Math.hypot(target.x - hero.x, target.y - hero.y) > limit) setLock(null);

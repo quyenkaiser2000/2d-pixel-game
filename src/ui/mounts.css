@@ -185,6 +185,13 @@ span.mount-slot-icon { font-size: 1.35rem }
     linear-gradient(155deg, #264952, #162f42 53%, #0b2130);
 }
 
+.mount-stage[data-habitat="deer"] {
+  background:
+    radial-gradient(ellipse at 48% 67%, #748f697a, transparent 63%),
+    radial-gradient(ellipse at 52% 25%, #365d58, transparent 75%),
+    linear-gradient(155deg, #254443, #19343a 54%, #0e242c);
+}
+
 .mount-stage::before {
   position: absolute;
   z-index: -1;

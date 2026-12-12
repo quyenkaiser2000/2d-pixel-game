@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {drawDeer} from '../src/characters/deer-art.js';
+import {deerMountIds} from '../src/characters/deer.js';
+import {deerAtlasNames} from '../src/characters/mounts.js';
+import {deerSpriteFrames} from '../src/characters/deer-sprite-frames.js';
+import {directionFromVector} from '../src/characters/directions.js';
+
+test('mounted deer keep both downward diagonals distinct from side gallops',()=>{
+  for(const [rank,mounted] of deerMountIds.entries()) {
+    const body={},seated={naturalWidth:576};
+    const art={[deerAtlasNames[rank]]:body,deerIdleRiders:seated,
+      craneDiagonalRiders:{naturalWidth:512},craneRiders:{naturalWidth:1536}};
+    for(const sign of [-1,1]) for(const deerBoost of [1,1.18]) {
+      const actor={mounted,player:{skin:'nguyet-hoa'},stride:1,deerBoost};
+      const calls=[],scales=[];
+      const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},rotate(){},translate(){},
+        setTransform(){},getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),
+        scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
+      const seen=new Set();
+      for(let i=0;i<30;i++){
+        const time=i/50;
+        actor.direction=directionFromVector(sign,0);
+        calls.length=0;
+        drawDeer(ctx,art,actor,time,false);
+        const side=calls[0].slice(1,5);
+        actor.direction=directionFromVector(sign,1);
+        calls.length=scales.length=0;
+        drawDeer(ctx,art,actor,time,false);
+        assert.equal(calls[0][0],body);
+        const frame=calls[0].slice(1,5);
+        assert.notDeepEqual(frame,side);
+        const key=deerSpriteFrames[rank][1].findIndex(([, ,rect])=>frame.every((n,j)=>n===rect[j]));
+        assert.ok(key>0);
+        seen.add(key);
+        assert.equal(calls[1][0],seated);
+        assert.deepEqual(calls[1].slice(1,5),[0,384,192,192]);
+        assert.equal(Math.sign(scales.at(-1)),sign);
+      }
+      assert.equal(seen.size,3);
+    }
+  }
+});

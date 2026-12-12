@@ -172,9 +172,8 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   const alternateRear=row===4 && rank>=3 && key===3;
   const mirrored=row>4 || alternateRear;
   const view=row>4?8-row:row;
-  // Tiên Lộc's reference and gallop on the front diagonal form one consistent profile.
-  // Use it for both flanks, keeping the rider and travel direction independent.
-  const profile=rank===tienLocRank && view===2 ? 1 : view;
+  // Share only the preferred standing portrait. Gallops have distinct painted headings.
+  const profile=rank===tienLocRank && view===2 && key===0 ? 1 : view;
   const [seat,scale,body,near]=deerSpriteFrames[rank][profile][alternateRear?1:key];
   state.nameplate=Math.max(-body[5]+11,-seat+48)-49;
   ctx.save();

@@ -30,10 +30,13 @@ export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) 
   const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
   // The idle sheet contains three right-facing angles per skin, anchored at the
   // same hip as the gallop. The straight front and back poses are already upright.
-  const idle=(mount==='kun' || (mount==='deer' && !lean)) && row!==0 && row!==4 && atlases.deerIdleRiders;
-  // Nguyệt Hoa's diagonal tile has holes in the near leg. Use her intact side pose.
-  if (!idle && mount==='deer' && !deerSeams[skin]) row=row===1?2:row===7?6:row;
-  const diagonal=!idle && (row===1 || row===7);
+  const frontDiagonal=row===1 || row===7;
+  // Nguyệt Hoa's running diagonal has a torn leg. Keep the matching seated
+  // diagonal and apply the gallop lean and saddle movement to that pose.
+  const seatedDiagonal=frontDiagonal && (!deerSeams[skin] || !atlases.craneDiagonalRiders);
+  const idle=(mount==='kun' || (mount==='deer' && (!lean || seatedDiagonal))) &&
+    row!==0 && row!==4 && atlases.deerIdleRiders;
+  const diagonal=!idle && frontDiagonal;
   const art=idle || (diagonal?atlases.craneDiagonalRiders:atlases.craneRiders);
   if (!art) return;
   const tile=art.naturalWidth/(idle?3:diagonal?2:8);
@@ -43,7 +46,7 @@ export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) 
   ctx.translate(x,y);
   ctx.rotate(heading*lean);
   ctx.scale(idle && row>4?-scale:scale,scale);
-  if (mount==='deer' && diagonal) ctx.clip(deerRiderClip(skin,heading),'evenodd');
+  if (mount==='deer' && diagonal && deerSeams[skin]) ctx.clip(deerRiderClip(skin,heading),'evenodd');
   const transform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<tile/riderSize;
   ctx.drawImage(art,column*tile,skin*tile,tile,tile,-32,-42,riderSize,riderSize);

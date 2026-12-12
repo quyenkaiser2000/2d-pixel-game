@@ -30,8 +30,8 @@ export const tigerSeats=[
     // Keep the chin above the sun crest as the head dips and the paws reach forward.
     [[0,0],[-1,-1],[-1,-1],[-1,-1]],
     [[13,-6],[16,-6],[14,-4],[13,-4],[7,-5]],
-    [[6,-5],[6,-5],[7,-4],[7,-4],[8,-4],[7,-5]],
-    [[-1,0],[0,0],[1,1],[0,-1],[0,0]],
+    [[-4,3],[-4,1],[-4,2],[-4,1],[-4,0],[-4,3]],
+    [[-10,2],[-6,1],[-6,2],[-6,2],[-6,1],[-10,2]],
     [[0,5],[1,5],[1,6],[1,5]]
   ]
 ];
@@ -50,10 +50,9 @@ const pads=[
 ];
 
 // Clip only the rider, leaving the underlying wing and crown pixels untouched.
-function nearWing(ctx,view,key) {
-  const diagonal=view===1;
-  const x=diagonal?[6,9,7,6,0][key]:[-2,0,1,0,3,-2][key];
-  const y=diagonal?[-4,-3,0,-1,0][key]:[0,1,2,1,2,1][key];
+function nearWing(ctx,key) {
+  const x=[6,9,7,6,0][key];
+  const y=[-4,-3,0,-1,0][key];
   ctx.beginPath();
   ctx.moveTo(-50,-65);
   ctx.lineTo(50,-65);
@@ -74,7 +73,7 @@ export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=fals
   ctx.save();
   ctx.translate(0,frame[6]);
   if (row>4) ctx.scale(-1,1);
-  if (rank===4 && (view===1 || view===2)) nearWing(ctx,view,key);
+  if (rank===4 && view===1) nearWing(ctx,key);
   ctx.translate(x,y);
   if (rank===4 && view===0) {
     // The mane hides the lower coat even in the gaps between the rays of the crest.

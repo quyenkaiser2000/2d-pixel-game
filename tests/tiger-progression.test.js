@@ -197,11 +197,18 @@ test('Tám hướng cưỡi dùng đúng trang phục, lớp người, chân xa 
     const view=Math.min(row,8-row);
     for (const [skinId,skin] of skins.entries()) {
       const hero={mounted,player:{skin},direction,stride:0};
-      const keys=rank===4 && view===0?[0,1,2,3]:[0,1];
+      const frames=tigerSpriteFrames[rank][view];
+      const steps=frames[4]?4:3;
+      const keys=rank===4?frames.keys():[0,1];
       for (const key of keys) {
+        hero.stride=key>0 && key<=steps?1:0;
+        // Sample the middle of each stride. Let the idle clock reach the alert pose.
+        if (key===5) {
+          for (let i=0;i<10;i++) drawTiger(ctx,atlases,hero,4+i*.46,false);
+        }
         draws.length=0;
-        hero.stride=key===0?0:1;
-        drawTiger(ctx,atlases,hero,key===0?0:1+(key-1)*.46/3,false);
+        const time=key===5?4+10*.46:key>1?1+(key-.5)*.46/steps:key;
+        drawTiger(ctx,atlases,hero,time,false);
         assert.equal(depth,0);
         assert.ok(draws.every(([, ...coords])=>coords.every(Number.isFinite)));
         const front=rank<2?['body','rider','body']:['rider','body'];
@@ -227,5 +234,19 @@ test('Thần Hổ chính diện giữ ảnh gốc nét và người ngồi sau v
     const [dx,dy]=tigerSeats[4][0][k];
     const depth=seat+dy-(top+crest[k]*scale);
     assert.ok(Math.abs(dx)<=1 && depth>=21 && depth<=25);
+  }
+});
+
+test('Thần Hổ nhìn ngang và chếch lên dùng đủ sáu tư thế và giữ yên ổn định khi ngẩng đầu',()=>{
+  for (const view of [2,3]) {
+    const frames=tigerSpriteFrames[4][view];
+    assert.equal(frames.length,6);
+    assert.equal(new Set(frames.map(([x,y])=>x+','+y)).size,6);
+    const hips=frames.map((frame,k)=>frame[6]+tigerSeats[4][view][k][1]);
+    assert.equal(hips[5],hips[0]);
+    for (const k of [1,2,3,4]) {
+      assert.ok(Math.abs(hips[k]-hips[0])<=11);
+    }
+    assert.ok(hips[2]<hips[3]);
   }
 });

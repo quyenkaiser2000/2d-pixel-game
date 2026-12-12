@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {createMountZoom} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
@@ -187,8 +188,9 @@ export function createMap(ctx,atlases,player) {
       cx+=(targetX-cx)*ease;
       cy+=(targetY-cy)*ease;
       const density=ctx.canvas.width/view.width*zoom;
-      const left=clamp(Math.round(cx*density)/density,0,mapWidth-width);
-      const top=clamp(Math.round(cy*density)/density,0,mapHeight-height);
+      const recoil=cameraRecoil(effects,density);
+      const left=clamp(Math.round((cx+recoil.x)*density)/density,0,mapWidth-width);
+      const top=clamp(Math.round((cy+recoil.y)*density)/density,0,mapHeight-height);
       const visible=(x,y,w,h)=>x+w>left&&x-w<left+width&&y+14>top&&y-h<top+height;
 
       ctx.save();

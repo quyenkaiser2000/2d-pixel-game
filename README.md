@@ -46,6 +46,8 @@ Khi chơi qua Internet, giữ server lắng nghe ở `127.0.0.1` và dùng đư�
 
 Với **Kiếm Tu**, khóa mục tiêu bằng **Q** để vừa đi ngang hoặc lùi vừa chém về phía địch. Hoành Trảm giữ 70% tốc độ chạy, Nghịch Vũ giữ 60% và Xuyên Tuyết giữ 35% rồi tăng dần khi thu kiếm. Bấm **J** khi lướt để nối đòn, hoặc khi nhảy để chém lúc tiếp đất. Trong 180 mili giây cuối trước khi được phép ra chiêu, bạn có thể bấm trước một kỹ năng. Viền sáng trên ô kỹ năng báo lệnh đang chờ.
 
+Khi đang thu kiếm sau Xuyên Tuyết, bấm **J** một lần để bắt đầu chuỗi tiếp theo ngay khi sẵn sàng. Trong thời gian chờ, bạn vẫn có thể di chuyển, nhảy, lướt hoặc tung chiêu khác. Nhấn **Esc** để hủy lệnh chờ.
+
 Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém, Nhảy, Lướt hoặc kỹ năng.
 
 ## Tìm mã theo tính năng
@@ -78,3 +80,18 @@ python tests/browser_smoke.py
 ```
 
 Có thể đặt `BROWSER_EXECUTABLE` thành đường dẫn Chromium có sẵn. Script tự phục vụ project qua HTTP, kiểm tra bản đồ khởi đầu và thử điều khiển bàn phím lẫn cảm ứng.
+
+### Kiểm tra chuyển động Kiếm Tu
+
+```bash
+python tests/sword_motion_smoke.py
+python tests/heroine_skin_smoke.py
+python tests/remote_skin_smoke.py
+python tests/sword_crowd_smoke.py
+```
+
+Bài đầu kiểm tra năm ngoại hình, tám hướng, hai mức hiệu ứng và thao tác cảm ứng. Hai bài tiếp theo dùng tài khoản thử trong SQLite tạm để kiểm tra đổi ngoại trang và đồng bộ giữa hai trình duyệt.
+
+Bài cuối đo tốc độ vẽ tại Khê Trúc với 10, 20 và 30 nhân vật. Mỗi lượt kéo dài 2,5 giây, gồm một người chơi và các nhân vật nhận dữ liệu mô phỏng 20 lần mỗi giây. Kết quả phụ thuộc vào máy chạy Chromium. Chế độ điện thoại chỉ mô phỏng màn hình và cảm ứng. Dùng `--root` với đường dẫn tới một bản mã nguồn khác để so sánh trên cùng máy.
+
+Các mốc chuyển động nằm trong `src/skills/sword-poses.js` và `src/characters/sword-air-poses.js`. Khi sửa đường cong hoặc bảng màu tóc và tà áo, chạy `node scripts/bake-sword-silk.mjs` để tạo lại 120 khung trong `assets/characters/kiem-tu-silk.webp`. Bước tạo ảnh cần lệnh `convert` của ImageMagick.

@@ -21,6 +21,7 @@ import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {playCombatCue} from '../effects/combat-sound.js';
+import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
 import {iceVeinMapId} from '../maps/dong-bang-mach/layout.js';
@@ -245,14 +246,21 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       if (result==='hit') {
         combat?.dismount(true);
         combat?.stopMeditation(false);
-        effects.burst(hero.x,hero.y,25,hero.direction,12,false);
+        const source=bossRules()?.focus ?? presence.worldBoss();
+        const direction=recoilActor(hero,source,performance.now(),true);
+        if (direction) swordKick(effects,'hurt',direction,1.5);
+        effects.burst(hero.x,hero.y,25,direction || hero.direction,12,false);
         hud.showStatus(`${bossRules()?.name ?? "Boss"} đánh trúng −${damage} Máu`);
       } else if (result==='block') hud.showStatus(`Đã đỡ đòn của ${bossRules()?.name ?? "Boss"}`);
-      else if (result==='dodge') hud.showStatus(`Đã né đòn của ${bossRules()?.name ?? "Boss"}`);
+      else if (result==='dodge') {
+        showDodge(hero,combat?.dash,effects);
+        hud.showStatus(`Đã né đòn của ${bossRules()?.name ?? "Boss"}`);
+      }
       return;
     }
     if (event.dodged) {
-      playCombatCue('sword-dodge');
+      if (swordFighter(hero)) showDodge(hero,combat?.dash,effects);
+      else playCombatCue('sword-dodge');
       hud.showStatus('Đã lướt qua nhịp khóa của Kiếm Vực');
     } else combat?.applyStatus({stun:event.down ? 0 : event.stun / 1000, slow:event.slow / 1000, fraction:event.fraction});
   });
@@ -268,16 +276,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (ownGuard) hud.showStatus(`Hộ thể đỡ được chiêu của ${event.an}`);
     else if (event.by === me?.id) hud.showStatus('Đối thủ đã đỡ chiêu');
   });
-  const offMeleeResult = presence.onMeleeResult(({result,i,skill}) => {
+  const offMeleeResult = presence.onMeleeResult(({result,i,skill,at}) => {
     if (!combat || !others || hero.hp <= 0) return;
     const technique = techniques[i];
     if (result === 'dodge') {
-      playCombatCue('sword-dodge');
+      const sword=swordFighter(hero);
+      const perfect=sword && showDodge(hero,combat.dash,effects,at);
+      if (!sword) playCombatCue('sword-dodge');
       if (arena()) {
         if (!hero.pvpReaction?.down || hero.pvpReaction.until <= performance.now()) {
           hero.pvpReaction = {until:performance.now()+210, type:'dodge'};
         }
-        hud.showStatus(skill === 'tk' ? 'Đã lướt né Thiên Kiếm Trảm' : 'Đã lướt né Kiếm Khí');
+        const action=skill==='tk' ? 'Thiên Kiếm Trảm' : 'Kiếm Khí';
+        hud.showStatus(perfect ? 'Né sát nhịp · '+action : 'Đã lướt né '+action);
       } else if (combat.dash.active) hud.showStatus('Đã lướt né đòn');
     } else if (result === 'miss' && technique && combat.fight.index === i && !combat.dash.active &&
         others.near(hero.x,hero.y,technique.reach+70).length) {
@@ -338,7 +349,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (at) effects.burst(at.x, at.y, 25, direction, technique?.hit.particles ?? (pulse ? 4 : 10), false, heavy);
     if (!pulse && (ownHit || event.a === me?.id) && !effects.reducedEffects.matches) {
       const {impact} = effects;
-      Object.assign(impact, {age:0, life:.16, direction, force:Math.max(technique?.hit.shake ?? (heavy ? 3 : 1), impact.force * .5)});
+      if (swordFighter(hero)) {
+        const kind=technique?.id ?? (event.s==='fs' ? 'flying-blast' : event.s==='kv' ? 'domain-blast'
+          : event.s==='tk' ? 'heaven-blade' : event.s ?? 'hurt');
+        swordKick(effects,kind,direction,ownHit ? 1 : .85);
+      } else {
+        Object.assign(impact, {age:0, life:.16, direction, sword:false, force:Math.max(technique?.hit.shake ?? (heavy ? 3 : 1), impact.force * .5)});
+      }
     }
     if (ownHit) {
       combat.dismount(true);
@@ -406,7 +423,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawDestination(drawAt / 1000);
       drawConvergence(ctx,hero,project,drawAt / 1000,effects.reducedEffects.matches,()=>{
         if (effects.reducedEffects.matches) return;
-        Object.assign(effects.impact,{age:0,life:.24,direction:hero.direction,force:5});
+        Object.assign(effects.impact,{age:0,life:.24,direction:hero.direction,force:5,sword:false});
       });
       bossLock.active=isBossLock(lockedId) && Boolean(presence.worldBoss()?.hp);
       bossLock.targetId=isBatLock(lockedId) ? lockedId : null;

@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {canvas, canvasViewport, clamp, ellipse} from '../../engine/pixels.js';
 import {createMountZoom} from '../mount-camera.js';
 import {canWalk, mapHeight, mapWidth, seaMapId, seaName, seaZone, spawn, waterAt} from './layout.js';
@@ -68,8 +69,9 @@ export function createMap(ctx,atlases) {
       camera.y+=(aimY-camera.y)*ease;
       const centerX=userZoom>1 ? clamp(camera.x,hero.x-width*.40,hero.x+width*.40) : camera.x;
       const centerY=userZoom>1 ? clamp(camera.y,hero.y-height*.37,hero.y+height*.37) : camera.y;
-      const x=clamp(Math.round((centerX-width/2)*density)/density,0,mapWidth-width);
-      const y=clamp(Math.round((centerY-height/2)*density)/density,0,mapHeight-height);
+      const recoil=cameraRecoil(effects,density);
+      const x=clamp(Math.round((centerX-width/2+recoil.x)*density)/density,0,mapWidth-width);
+      const y=clamp(Math.round((centerY-height/2+recoil.y)*density)/density,0,mapHeight-height);
       const bounds={x,y,width,height};
       const animationTime=effects.reducedEffects.matches?0:time;
 

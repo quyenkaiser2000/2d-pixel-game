@@ -7,6 +7,7 @@ import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
 import { swordsmanScale } from '../characters/swordsman-poses.js';
 import { createSnowAtlases } from '../characters/snow-atlases.js';
 import { createSnowEffects } from '../effects/snow-effects.js';
+import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import { createCombat } from '../skills/combat.js';
 import { calculateHitDamage } from '../skills/combat-stats.js';
 import { createSnowCamps } from '../npcs/snow-camps.js';
@@ -104,7 +105,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     });
     if (!camps.hit(mob,damage)) return false;
     combat.markCombat(true);
-    effects.burst(mob.x,mob.y,8,hero.direction,reducedEffects.matches?2:5,false);
+    const direction=swordFighter(hero) && directionFromVector(mob.x-hero.x,mob.y-hero.y);
+    effects.burst(mob.x,mob.y,8,direction || hero.direction,reducedEffects.matches?2:5,false);
     return true;
   }
 
@@ -183,12 +185,19 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   function hitByCamp(attack,mob) {
-    if (hero.hp<=0 || pvp.knockedOut() || (dash.active && !dash.swordLunge) || hero.jumpHeight>7) return;
+    if (hero.hp<=0 || pvp.knockedOut()) return;
+    if (dash.active && !dash.swordLunge) {
+      showDodge(hero,dash,effects,performance.now(),true);
+      return;
+    }
+    if (hero.jumpHeight>7) return;
     const damage=calculateHitDamage(1,attack,hero.player.stats.defense,{defenderRoots:combat.activeSpiritRoots()});
     const remaining=Math.min(hero.hp,combat.absorbMonsterDamage(damage));
     if (!remaining) return;
     hero.hp-=remaining;
     combat.markCombat(true);
+    const direction=recoilActor(hero,mob,performance.now());
+    if (direction) swordKick(effects,'hurt',direction);
     pvp.hurt(remaining,mob.name);
     if (hero.hp>0) return;
     defeatedByCamp=mob;
@@ -229,7 +238,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   function advance(dt) {
     const wasDashing=dash.active && !dash.swordLunge, previousX=hero.x, previousY=hero.y;
     controls.advanceCombat(dt);
-    const hpBefore=hero.hp;
+    const hpBefore=hero.hp, dodged=enemy.encounter.dodged;
     if (serverWolf) {
       const remote = presence.wolf();
       if (remote) {
@@ -244,7 +253,13 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
 
       }
     } else enemy.updateWolf(dt,wasDashing,previousX,previousY);
+    if (!serverWolf && !dodged && enemy.encounter.dodged && (wasDashing || dash.active) &&
+        !dash.swordLunge && !(enemy.wolf.state==='bite' && hero.jumpHeight>=12)) {
+      showDodge(hero,dash,effects,performance.now(),true);
+    }
     if (!serverWolf && hero.hp<hpBefore) {
+      const direction=recoilActor(hero,enemy.wolf,performance.now());
+      if (direction) swordKick(effects,'hurt',direction);
       pvp.hurt(hero.hp<=0 ? 1e6 : hpBefore-hero.hp,'Tuyết Lang');
     }
     camps.update(dt);

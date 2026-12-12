@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
 import {gameFont} from '../../engine/game-font.js';
 import {createMountZoom} from '../mount-camera.js';
@@ -155,8 +156,9 @@ export function createMap(ctx, atlases, player) {
       const followTop=clamp(camera.y-height*(portrait ? .48 : .46),0,Math.max(0,mapHeight-height));
       const arenaLeft=clamp(lake.x-width/2,camera.x-width*.8,camera.x-width*.2);
       const arenaTop=clamp(lake.y-height/2,camera.y-height*.76,camera.y-height*.24);
-      const left=followLeft+(arenaLeft-followLeft)*arenaBlend;
-      const top=followTop+(arenaTop-followTop)*arenaBlend;
+      const recoil=cameraRecoil(effects,density);
+      const left=followLeft+(arenaLeft-followLeft)*arenaBlend+recoil.x;
+      const top=followTop+(arenaTop-followTop)*arenaBlend+recoil.y;
       const right=left+width, bottom=top+height;
       const bounds={left,top,right,bottom};
       const reducedMotion=effects.reducedEffects.matches;

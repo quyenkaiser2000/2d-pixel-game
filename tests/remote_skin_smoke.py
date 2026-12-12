@@ -1,7 +1,7 @@
 import os
 from playwright.sync_api import expect, sync_playwright
 
-from heroine_skin_smoke import equip_skin, serve_game
+from heroine_skin_smoke import equip_skin, login, serve_game
 
 OBSERVE_SPRITES = """() => {
   window.drawnCharacterSheets = new Set();
@@ -15,17 +15,10 @@ OBSERVE_SPRITES = """() => {
 }"""
 
 
-def create_character(page, url, username, name, appearance):
+def observe_character(page, url, username, name):
     page.add_init_script(f'({OBSERVE_SPRITES})()')
-    page.goto(url + '/#khe-truc')
-    page.get_by_label('Tên đăng nhập').fill(username)
-    page.get_by_label('Mật khẩu').fill('test-only-password')
-    page.get_by_role('button', name='Đăng ký', exact=True).click()
-    page.get_by_label('Kiếm tu nam' if appearance == 'male' else 'Kiếm tu nữ').check()
-    page.get_by_label('Tên nhân vật').fill(name)
-    page.get_by_role('button', name='Tạo nhân vật', exact=True).click()
+    login(page, url, username)
     expect(page.locator('#hero-name')).to_have_text(name)
-    expect(page.locator('#map-transition')).to_be_hidden(timeout=20000)
 
 
 def wait_for_sheet(page, filename):
@@ -38,8 +31,8 @@ def run():
         browser = playwright.chromium.launch(executable_path=os.getenv('BROWSER_EXECUTABLE'))
         male = browser.new_page(viewport={'width': 1280, 'height': 800})
         female = browser.new_page(viewport={'width': 1280, 'height': 800})
-        create_character(male, url, 'remote_male', 'Lam Phong', 'male')
-        create_character(female, url, 'remote_female', 'Trúc Ảnh', 'female')
+        observe_character(male, url, 'remote_male', 'Lam Phong')
+        observe_character(female, url, 'remote_female', 'Trúc Ảnh')
         wait_for_sheet(female, 'thanh-van-di-bo.webp')
         wait_for_sheet(male, 'nu-kiem-tu/mac-dinh.webp')
 

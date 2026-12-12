@@ -542,7 +542,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
       dashDuration, afterimages:[], dashGhosts:[], pvpMotion, spiritCasterPose:() => actor.castingPose};
-    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions)};
+    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects,
+      {...renderOptions,crowded:()=>presence.remotes().size>=8})};
     cache.set(id, actor);
     return actor;
   }
@@ -563,7 +564,13 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       const previousStride = hero.stride;
       const moved = teleported ? 0 : Math.hypot(dx,dy);
       if (moved > .05) hero.moveDirection=combat.fight.stepOut=directionFromVector(dx,dy);
-      hero.stride = moved > .05 ? hero.stride + moved : 0;
+      // Keep the planted foot through one missing movement sample, without
+      // predicting a position or advancing a walk cycle while standing still.
+      if (moved > .05) actor.lastStep=now;
+      const holdStep = (state.f || state.sc || state.sl) && state.st>0 && !teleported &&
+        !latest.ko && !latest.sn && !latest.mt && latest.cf==null && !latest.meditating && now-actor.lastStep<110;
+      if (moved > .05) hero.stride+=moved;
+      else if (!holdStep) hero.stride=0;
       hero.x = shown.x;
       hero.y = shown.y;
       hero.direction = state.d ?? 2;
@@ -632,9 +639,11 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.airDashing = Boolean(jump && jump[2] && combat.dash.active && !swordLunge);
       if (!effects.reducedEffects.matches && combat.dash.active && (!swordLunge || elapsed>=phaPhongKiemEffect.windup) &&
           moved > 0 && (!ghosts.length || Math.hypot(hero.x-ghosts.at(-1).x,hero.y-ghosts.at(-1).y) >= 8)) {
-        const progress=swordLunge ? 1-((duration-elapsed)/(duration-phaPhongKiemEffect.windup))**2 : dashProgress(elapsed);
+        const windup=swordLunge ? phaPhongKiemEffect.windup : 0;
+        const poseTime=(elapsed-windup)/(duration-windup);
+        const progress=swordLunge ? 1-(1-poseTime)**2 : dashProgress(elapsed);
         ghosts.push({x:hero.x, y:hero.y, z:hero.jumpHeight, direction:combat.dash.direction, age:0, life:swordLunge ? .22 : .17,
-          swordLunge,swordAim:combat.dash.swordAim,progress});
+          swordLunge,swordAim:combat.dash.swordAim,progress,poseTime});
         if (ghosts.length > 9) ghosts.shift();
       }
       if (teleported || hero.ko) ghosts.length = 0;

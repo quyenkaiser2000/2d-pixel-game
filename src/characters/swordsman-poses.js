@@ -228,7 +228,11 @@ function bladeSegment(mask,frameX,frameY,width,height) {
   return segment;
 }
 
+// All actors using an atlas share its sharpened pixels, but retain their own
+// context, sword tint and pose. Assets are released when the source is gone.
+const sharpened=new WeakMap();
 function sharpenAtlas(image,frameWidth,frameHeight,name) {
+  if (sharpened.has(image)) return sharpened.get(image);
   const source=canvas(image.naturalWidth,image.naturalHeight);
   const g=source.getContext('2d');
   g.drawImage(image,0,0);
@@ -237,7 +241,9 @@ function sharpenAtlas(image,frameWidth,frameHeight,name) {
   const hd=canvas(width*spriteScale,height*spriteScale);
   hd.dataset.atlas=name;
   hd.getContext('2d').putImageData(upscaleSpriteAtlas(pixels,width,height,frameWidth,frameHeight),0,0);
-  return {image:hd,frameWidth,frameHeight};
+  const atlas={image:hd,frameWidth,frameHeight};
+  sharpened.set(image,atlas);
+  return atlas;
 }
 
 export function drawSpriteFrame(ctx,atlas,column,row,x,y,smooth=false,overlay,shape) {

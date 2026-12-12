@@ -12,6 +12,7 @@ from playwright.sync_api import TimeoutError, expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 OBSERVE_HEROINE = """() => {
   window.heroineFrames = new Set();
+  window.attackSequence = [];
   window.heroineSheets = new Map();
   window.smoothedHeroine = false;
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
@@ -22,6 +23,9 @@ OBSERVE_HEROINE = """() => {
       const mirrored = this.getTransform().a < 0;
       window.lastHeroineFrame = [sheet, y / height, x / width, mirrored].join(':');
       window.heroineFrames.add(window.lastHeroineFrame);
+      // The translucent copies behind Xuyên Tuyết use its windup column.
+      if (sheet.endsWith('-chem.webp') && this.globalAlpha > .25 && attackSequence.at(-1) !== lastHeroineFrame)
+        attackSequence.push(lastHeroineFrame);
       window.heroineSheets.set(sheet, image);
       window.smoothedHeroine ||= this.imageSmoothingEnabled;
     }
@@ -30,12 +34,39 @@ OBSERVE_HEROINE = """() => {
 }"""
 
 
+# Online players resume at the position on the server. New accounts start
+# at Tông Môn with a mandatory tutorial that locks the combat controls.
+SKIN_FIXTURE = """
+import {openAccountStore} from './scripts/account-store.mjs';
+import {scryptSync} from 'node:crypto';
+const store = await openAccountStore(process.env.GAME_DB_FILE);
+const salt = 'skin-test';
+const passwordHash = scryptSync('test-only-password',salt,64).toString('hex');
+for (const [username,name,appearance] of [
+  ['skin_smoke','Kiếm Khách','female'],
+  ['remote_male','Lam Phong','male'],
+  ['remote_female','Trúc Ảnh','female']
+]) {
+  store.openSession(username,{salt,passwordHash},username,Date.now()+60000);
+  await store.createCharacter(username,{name,appearance});
+  const progress = {tier:'luyen-khi-2',spiritRoots:{awakened:true,rootIds:['kim']},
+    cultivation:{initiation:{learned:true,practiced:true,element:'kim'}},
+    location:{map:'khe-truc',x:640,y:358}};
+  const result = await store.save(username,0,progress,undefined,{trusted:true});
+  if (result.status!==200) throw Error('Could not prepare skin fixture');
+  store.closeSession(username);
+}
+await store.close();
+"""
+
+
 @contextmanager
 def serve_game():
     with TemporaryDirectory(prefix='luyen-kiem-skin-test-') as data:
         env = dict(os.environ, PORT='0', HOST='127.0.0.1',
                    GAME_DB_FILE=f'{data}/game.sqlite', GAME_DATA_FILE=f'{data}/accounts.json')
         env.pop('DATABASE_URL', None)
+        subprocess.run(['node', '--input-type=module', '-e', SKIN_FIXTURE], cwd=ROOT, env=env, check=True)
         with subprocess.Popen(['node', 'scripts/serve.mjs'], cwd=ROOT, env=env,
                               stdout=subprocess.PIPE, text=True) as server:
             try:
@@ -91,16 +122,13 @@ def verify_atlas(page, sheet, columns, rows, width, height):
     assert result == {'emptyFrames': []}, (sheet, result)
 
 
-def create_heroine(page, url):
+def login(page, url, username):
     page.goto(url + '/#khe-truc')
-    page.get_by_label('Tên đăng nhập').fill('skin_smoke')
+    page.get_by_label('Tên đăng nhập').fill(username)
     page.get_by_label('Mật khẩu').fill('test-only-password')
-    page.get_by_role('button', name='Đăng ký', exact=True).click()
-    page.get_by_label('Kiếm tu nữ').check()
-    page.get_by_label('Tên nhân vật').fill('Kiếm Khách')
-    page.get_by_role('button', name='Tạo nhân vật', exact=True).click()
-    expect(page.locator('#minimap-title')).to_have_text('Võ Quán Khê Trúc')
-    wait_for_frames(page, 'mac-dinh.webp', 0, [0])
+    page.get_by_role('button', name='Đăng nhập', exact=True).click()
+    expect(page.locator('#minimap-title')).to_have_text('Võ Quán Khê Trúc', timeout=25000)
+    expect(page.locator('#map-transition')).to_be_hidden(timeout=15000)
 
 
 def equip_skin(page, skin):
@@ -159,10 +187,18 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
     expect(page.locator('#combat-status')).to_contain_text('Lướt trên không')
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
     page.wait_for_function('sheet => window.lastHeroineFrame === sheet + ":7:0:false"', arg=move_sheet)
+    page.evaluate('attackSequence.length = 0')
     for _ in range(3):
         page.keyboard.press('KeyJ')
     for row in range(3, 6):
-        wait_for_frames(page, attack_sheet, row, range(4), mirrored=True)
+        # Trúc Ảnh points down-left with the low cut drawing for the
+        # third hit. Its original thrust frame points straight sideways.
+        redirected = row == 5 and attack_sheet == 'truc-anh-chem.webp'
+        wait_for_frames(page, attack_sheet, row, [0, 1, 3] if redirected else range(4), mirrored=True)
+        if redirected:
+            sequence = page.evaluate('attackSequence')
+            assert sequence[-3:] == [
+                f'{attack_sheet}:{cell}:true' for cell in ('5:1', '3:2', '5:3')], sequence
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
 
 
@@ -174,7 +210,8 @@ def run(skin='truc-anh'):
         errors = []
         desktop.on('pageerror', lambda error: errors.append(str(error)))
         desktop.add_init_script(f'({OBSERVE_HEROINE})()')
-        create_heroine(desktop, url)
+        login(desktop, url, 'skin_smoke')
+        wait_for_frames(desktop, 'mac-dinh.webp', 0, [0])
         equip_skin(desktop, skin)
         check_desktop_moves(desktop, move_sheet, attack_sheet)
         move_height = desktop.evaluate('sheet => heroineSheets.get(sheet).naturalHeight / 8', move_sheet)
@@ -187,14 +224,15 @@ def run(skin='truc-anh'):
         mobile.on('pageerror', lambda error: errors.append(str(error)))
         desktop.close()
         mobile.add_init_script(f'({OBSERVE_HEROINE})()')
-        mobile.goto(url + '/#rung-tuyet')
-        expect(mobile.locator('#minimap-title')).to_have_text('Rừng Tuyết')
+        mobile.goto(url + '/#khe-truc')
+        expect(mobile.locator('#minimap-title')).to_have_text('Võ Quán Khê Trúc', timeout=25000)
+        expect(mobile.locator('#map-transition')).to_be_hidden(timeout=15000)
         wait_for_frames(mobile, move_sheet, 0, [0])
         mobile.locator('#jump').tap()
         wait_for_frames(mobile, move_sheet, 0, range(8, 12))
         mobile.locator('#dash').tap()
         wait_for_frames(mobile, move_sheet, 0, range(5, 8))
-        mobile.locator('button[data-cast-slot="1"]').tap()
+        mobile.locator('#strike').tap()
         wait_for_frames(mobile, attack_sheet, 0, range(4))
         assert not mobile.evaluate('window.smoothedHeroine')
         assert not errors, errors

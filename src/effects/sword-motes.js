@@ -2,9 +2,62 @@ import {detailLine,pixel} from '../engine/pixels.js';
 import {directions} from '../characters/directions.js';
 import {spareEffect} from './pool.js';
 
+const accents={
+  critical:{life:.17,edge:'#ff803b',light:'#ffdf73'},
+  guard:{life:.18,edge:'#3490df',light:'#a7eaff'},
+  perfect:{life:.21,edge:'#18cea4',light:'#a9ffdf'},
+  dodge:{life:.135,edge:'#69b7ce',light:'#c4f4ff'}
+};
+
+// Draw in the local impact frame. Critical shards continue through the
+// target, a parry deflects sideways, and evasion leaves an open wake.
+function drawAccent(ctx,hit,reduced) {
+  const {x,y,axis,kind}=hit;
+  const {edge,light}=accents[kind];
+  const t=reduced?0:hit.age/hit.life, out=1-(1-t)**3;
+  const line=(a,b,c,d,color,size=1)=>detailLine(ctx,
+    x+a*axis.x-b*axis.y,y+a*axis.y+b*axis.x,
+    x+c*axis.x-d*axis.y,y+c*axis.y+d*axis.x,color,size);
+  if (kind==='critical') {
+    const span=reduced?6:8+11*out;
+    line(-span*.75,0,span,0,edge,2);
+    line(-span*.5,0,span*.9,0,light);
+    for (const side of [-1,1]) {
+      line(-1,0,4,side*span*.55,light);
+      if (!reduced) line(span*.6,side*span*.32,span,side*span*.58,edge);
+    }
+    pixel(ctx,x-2,y-1,5,3,'#fffce4');
+    pixel(ctx,x-1,y-3,3,7,'#ffffff');
+  } else if (kind==='guard') {
+    for (const side of [-1,1]) {
+      line(-3,0,0,side*9,edge,2);
+      line(-3,0,0,side*8,light);
+      if (!reduced) line(-4,side*(6+out*4),-7-out*4,side*(9+out*8),light);
+    }
+    pixel(ctx,x-4,y-1,4,3,'#f0ffff');
+  } else {
+    const reach=reduced?6:8+out*13;
+    const gap=kind==='perfect'?6:4;
+    for (const side of [-1,1]) {
+      line(-reach,side*(gap+4),-reach*.25,side*gap,edge);
+      line(-reach*.25,side*gap,0,side*(gap-2),light);
+      if (kind==='perfect') line(-reach+3,side*(gap+6),-reach*.35,side*(gap+3),'#ecffeb');
+    }
+  }
+}
+
 export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
   const motes=Array.from({length:96},()=>({age:1,life:0}));
   const contacts=Array.from({length:12},()=>({age:1,life:0}));
+
+  function accent(x,y,height,direction,kind) {
+    const axis=directions[direction], style=accents[kind];
+    if (!axis || !style) return;
+    const hit=spareEffect(contacts);
+    hit.x=x;
+    hit.y=y-height-(surfaceHeightAt?.(x,y) ?? 0);
+    Object.assign(hit,{kind,axis,age:0,life:style.life});
+  }
 
   function burst(x, y, height, direction, count, ice, heavy=false) {
     const axis=directions[direction];
@@ -14,7 +67,7 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
     // emitted on every swing. Rapid damage pulses keep their tiny sparks.
     if (height>0 && (heavy || (!ice && count>4))) {
       const hit=spareEffect(contacts);
-      hit.x=x; hit.y=y-height; hit.axis=axis; hit.heavy=heavy;
+      hit.x=x; hit.y=y-height; hit.axis=axis; hit.heavy=heavy; hit.kind=undefined;
       hit.age=0; hit.life=heavy ? .12:.08;
     }
     if (reducedEffects?.matches) count=Math.min(count,2);
@@ -41,6 +94,10 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
       const fade=1-hit.age/hit.life;
       const {x,y,axis,heavy}=hit;
       ctx.globalAlpha=alpha*fade;
+      if (hit.kind) {
+        drawAccent(ctx,hit,reducedEffects?.matches);
+        continue;
+      }
       if (!reducedEffects?.matches) {
         const reach=(heavy ? 17:11)*(.5+.5*fade);
         const dx=axis.x*reach, dy=axis.y*reach;
@@ -71,5 +128,5 @@ export function createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt) {
     for (const hit of contacts) hit.age+=dt;
   }
 
-  return {burst,drawCombatMotes,updateMotes};
+  return {burst,accent,drawCombatMotes,updateMotes};
 }

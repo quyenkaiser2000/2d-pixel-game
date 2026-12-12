@@ -1,3 +1,8 @@
+// Minimum time from the first swing to a fresh opener, by last stage reached.
+// Preserve the original online cadence without stopping movement on impact.
+// The second and third swings still chain as soon as their poses allow.
+export const swordRestartDelays = Object.freeze([.365, .703, 1.228]);
+
 // Stage order defines the combo. The sprite row is explicit so it can be reused.
 export const techniques = [
   {

@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {createMountZoom} from '../mount-camera.js';
 import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
@@ -100,8 +101,9 @@ export function createMap(ctx) {
       const ease=-Math.expm1(-9*dt);
       camera.x+=(target.x-camera.x)*ease;
       camera.y+=(target.y-camera.y)*ease;
-      const cameraX=Math.round((camera.x-width*anchorX)*density);
-      const cameraY=Math.round((camera.y-height*anchorY)*density);
+      const recoil=cameraRecoil(effects,density);
+      const cameraX=Math.round((camera.x-width*anchorX+recoil.x)*density);
+      const cameraY=Math.round((camera.y-height*anchorY+recoil.y)*density);
       const animationTime=effects.reducedEffects.matches?0:time;
 
       ctx.save();

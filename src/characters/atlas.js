@@ -3,6 +3,7 @@ import {bodyAtlas} from './body-poses.js';
 import { costumeSwordVisuals, swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
+  swordSilk:new URL('../../assets/characters/kiem-tu-silk.webp', import.meta.url).href,
   ...mountFiles,
   goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,
   goldenWolfSeal: new URL('../../assets/effects/kim-lang-phe/seal.png',import.meta.url).href,

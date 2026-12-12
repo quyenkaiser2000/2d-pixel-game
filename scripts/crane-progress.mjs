@@ -74,7 +74,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     return ok('Đã chăm sóc Hạc bị thương.',[gift(craneQuill,'Linh Vũ Sơ Khai')]);
   }
   if (id==='feed') return feedMount(bird,'Hạc',stock,craneFood,amount,craneFeedPlan(profile));
-  if (id==='hac-bai-dap') {
+  if (id==='evolve') {
     const next=craneEvolutions[profile.tier-1];
     if (!next || profile.level<next.level || (stock[craneFeather]??0)<next.feathers || !stock[next.item] ||
         !craneEvolutionTrialDone(bird)) {

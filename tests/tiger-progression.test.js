@@ -153,26 +153,26 @@ test('Hổ tiến hóa đủ 5 bậc, học kỹ năng, rèn đồ và giữ ngu
   for (let i=0;i<5;i++) assert.ok(act('feed').message);
   assert.ok(act('ho-cham-soc').message);
   assert.ok(act('ho-cham-soc').error);
-  assert.ok(act('ho-linh-dai').message);
+  assert.ok(act('evolve').message);
   assert.equal(tigerProfile(player).skill,'ho-vo');
   assert.ok(act('learn:loi-anh').error);
   player.journeys.ho.slots[0].xp=craneXpThresholds[34];
   for (const {tier,points} of tigerTrails) {
     const riding={mountId:tigerMountIds[tier-1]};
-    assert.ok(act('ho-linh-dai').error);
+    assert.ok(act('evolve').error);
     assert.ok(act(points[0].id,{mountId:'bach-loc'}).error);
     assert.ok(act(points[1].id,riding).error);
     for (const {id} of points) {
       assert.ok(act(id,riding).message);
       assert.ok(act(id,riding).error);
     }
-    assert.ok(act('ho-linh-dai').message);
+    assert.ok(act('evolve').message);
     assert.equal(tigerProfile(player).tier,tier+1);
   }
   for (const id of ['learn:loi-anh','equip-skill:loi-anh','forge:yen','equip-gear:yen','refine:yen','talent-2','point:agility']) {
     assert.ok(act(id).message,id);
   }
-  assert.ok(act('ho-linh-dai').error);
+  assert.ok(act('evolve').error);
   const saved=snapshotPlayer(player);
   const rows=questRows(saved.journeys).map(([map,objective])=>({map,objective}));
   assert.deepEqual(tigerProfile(restorePlayer({...saved,journeys:readQuests(rows)}).player),tigerProfile(player));

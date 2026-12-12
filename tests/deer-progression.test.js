@@ -60,7 +60,7 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
   assert.equal(deerProfile(player).level,5);
   assert.ok(action('loc-cham-soc').message);
   assert.ok(action('loc-cham-soc').error);
-  assert.ok(action('loc-linh-dai').message);
+  assert.ok(action('evolve').message);
   assert.equal(deerProfile(player).skill,'bang-doc');
   const deer=player.journeys.loc.slots[0];
   deer.xp=craneXpThresholds[34];
@@ -72,7 +72,7 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
       assert.ok(action(point.id,live).message);
       assert.ok(action(point.id,live).error);
     }
-    assert.ok(action('loc-linh-dai').message);
+    assert.ok(action('evolve').message);
   }
   assert.ok(action('learn:van-bo').message);
   assert.ok(action('equip-skill:van-bo').message);

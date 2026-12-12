@@ -51,7 +51,6 @@ export const tigerSites=Object.freeze([
   point('ho-tram-moi','Trạm Mồi Thuần Hổ',849,601),
   point('ho-hai-thao','Bãi Hổ Nha Thạch',807,487),
   point('ho-cham-soc','Hổ bị thương',1182,798),
-  point('ho-linh-dai','Linh đài tiến hóa Hổ',804,678),
   ...tigerTrails.flatMap(({points})=>points)
 ]);
 export const tigerMaterials=[

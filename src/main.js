@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneEvolutionTrialDone} from './characters/crane.js';
+import {craneBait,craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2253,7 +2253,6 @@ const craneInteractionLabels={
   'hac-ba-o':'Nhận Mồi Thuần Hạc',
   'hac-bai-lau':'Gom thức ăn và lông Hạc',
   'hac-linh-vu':'Chăm sóc Hạc bị thương',
-  'hac-bai-dap':'Tiến hóa Hạc tại bãi đáp',
   'hac-tran-gio':'Nhận kết quả Trấn Gió',
   'hac-ho-tong':'Bắt đầu hộ tống đàn Hạc',
   'hac-bao-ve-bai-dap':'Nhận kết quả bảo vệ bãi đáp'
@@ -2262,7 +2261,6 @@ const craneInteractionLabels={
 function craneMissionIssue(site) {
   const bird=craneProfile(player);
   const stock=player.equipment.materials;
-  const need=craneEvolutions[(bird?.tier??0)-1];
   switch (site.id) {
     case 'hac-ba-o':
       if (!mountStableSlots(player).includes(null)) return 'Chuồng đã đầy. Cần một ô trống để thuần hóa Hạc.';
@@ -2272,15 +2270,6 @@ function craneMissionIssue(site) {
       if (bird.level<5) return 'Chăm Hạc bị thương cần Dã Hạc cấp 5.';
       if (!stock[craneFood]) return 'Cần 1 Thức Ăn Linh Thú để chăm Hạc bị thương.';
       break;
-    case 'hac-bai-dap': {
-      const missing=[];
-      if (bird.level<need.level) missing.push(`cấp ${need.level}`);
-      if ((stock[craneFeather]??0)<need.feathers) missing.push(`${stock[craneFeather]??0}/${need.feathers} Lông Hạc Rụng`);
-      if (!stock[need.item]) missing.push(need.name);
-      if (!craneEvolutionTrialDone(bird)) missing.push('thử thách của bậc hiện tại');
-      if (missing.length) return 'Cần '+missing[0]+'. Xem Thú cưỡi → Tiến hóa.';
-      break;
-    }
     case 'hac-tran-gio':
       if (!presence.me()?.craneElite) return 'Triệu Hạc và hạ Trúc Nha Trấn Gió, rồi quay lại nhận kết quả.';
       break;
@@ -2384,7 +2373,6 @@ function availableItemPoints() {
     if (site.route) return isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
     if (site.id==='hac-ba-o') return true;
-    if (site.id==='hac-bai-dap') return Boolean(craneEvolutions[(profile?.tier??0)-1]);
     if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
     if (site.id==='hac-ho-tong') return profile?.tier===4 && !profile.escort;

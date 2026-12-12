@@ -96,7 +96,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     if (trail.tier===3) gifts.push(gift(equipment[0].enhance,2),gift(skills[1].manual));
     return ok('Đã hoàn thành '+trail.label+'.',gifts);
   }
-  if (id===journey+'-linh-dai') {
+  if (id==='evolve') {
     const next=trials[animal.tier-1];
     if (!next || profile.level<next.level || !trialDone(animal) || !stock[next.item] || (stock[fiber]??0)<next.fiber) {
       return fail(`${label} chưa đủ cấp, nguyên liệu hoặc thử thách tiến hóa.`);

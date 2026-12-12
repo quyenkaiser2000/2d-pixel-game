@@ -51,7 +51,6 @@ export const deerSites=Object.freeze([
   point('loc-tram-moi','Trạm Mồi Thuần Lộc',206,611),
   point('loc-hai-thao','Bãi Sơn Linh Thảo',112,647),
   point('loc-cham-soc','Lộc bị thương',409,527),
-  point('loc-linh-dai','Linh đài tiến hóa Lộc',408,616),
   ...deerTrails.flatMap(({points})=>points)
 ]);
 export const deerMaterials=[

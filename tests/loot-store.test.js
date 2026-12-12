@@ -62,15 +62,15 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   assert.match(captured.result.message,/Tư chất 2006 · Tố chất Sáng dạ/);
   assert.deepEqual(craneProfile(read()).potential,captureProfile.potential);
   assert.equal((await act('hac-hoang-2',undefined,{validateCapture:()=>true,captureProfile})).status,409);
-  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('evolve')).status,409);
   assert.equal((await act('hac-linh-vu')).status,409);
   assert.equal((await act('hac-bai-lau')).status,200);
   assert.equal((await act('hac-bai-lau')).status,409);
   for (let i=0;i<4;i++) assert.equal((await act('feed')).status,200);
   assert.equal(craneProfile(read()).level,5);
   assert.equal((await act('hac-linh-vu')).status,200);
-  assert.equal((await act('hac-bai-dap')).status,200);
-  assert.equal((await act('hac-bai-dap')).status,409);
+  assert.equal((await act('evolve',{map:'tong-mon',x:100,y:100})).status,200);
+  assert.equal((await act('evolve')).status,409);
   assert.equal((await act('talent-2')).status,200);
   const player=read();
   const {tier,trait,level,xp,talent,bond,selected}=craneProfile(player);

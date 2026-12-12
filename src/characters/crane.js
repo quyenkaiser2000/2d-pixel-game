@@ -75,7 +75,6 @@ export const craneSites = Object.freeze([
   point('hac-ba-o','Trạm Mồi Thuần Hạc',696,492,{range:25}),
   point('hac-bai-lau','Bãi Lau · Thức ăn và lông Hạc',462,557,{range:26}),
   point('hac-linh-vu','Hạc bị thương',850,751,{range:26}),
-  point('hac-bai-dap','Bãi đáp tiến hóa',640,804,{range:27}),
   point('hac-tran-gio','Bãi thử thách Trấn Gió',1074,624,{range:25}),
   point('hac-ho-tong','Trạm hộ tống đàn Hạc',762,506,{range:26}),
   point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601,{range:26}),

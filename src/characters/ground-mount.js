@@ -90,7 +90,6 @@ export function groundMountBranch(config) {
     if (site.id===journey+'-tram-moi') return true;
     if (!animal) return false;
     if (site.id===journey+'-cham-soc') return animal.tier===1 && !animal.healed;
-    if (site.id===journey+'-linh-dai') return animal.tier<5;
     const trail=config.trailPoint(site.id);
     return !trail || (animal.tier===trail.tier && (mounted===undefined || mounted===mountIds[animal.tier-1]) &&
       trail.points[animal.trail[trail.tier-2]]===site);

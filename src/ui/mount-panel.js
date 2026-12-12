@@ -149,11 +149,12 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     const releaseIndex=confirming?.index;
     busy=true;
     busyCommand=id;
-    setStatus(id==='feed'?'Đang cho ăn…':'Đang lưu…');
+    setStatus(id==='feed'?'Đang cho ăn…':id==='evolve'?'Đang tiến hóa…':'Đang lưu…');
     render();
     try {
       if (id==='deploy' || id==='recall') targetId=viewed?.animal?.id;
       const result=await craneAction({action,id,targetId,birdId,...details});
+      if (result && id==='evolve') inspectingTier=undefined;
       if (result && id==='feed') foodCount=1;
       if (result && id==='allocate-points') allocationDraft={};
       if (result && id==='release-'+action) {
@@ -432,7 +433,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
           if (bird.tier===4 && !bird.escort) guide(box,next.trial,'Bắt đầu hộ tống');
           if (bird.tier===4 && bird.escort===3) guide(box,'hac-bao-ve-bai-dap','Tới bãi cần bảo vệ');
         }
-        guide(box,'hac-bai-dap','Tới bãi đáp tiến hóa');
+        const ready=done && bird.level>=next.level && stock[next.item] && (stock[craneFeather]??0)>=next.feathers;
+        command(box,'evolve','Tiến hóa thành '+craneMounts[selectedRank-1].name,
+          ready?undefined:'Chưa đủ điều kiện tiến hóa.','mount-primary');
       }
     } else card(controls,'Tiên Hạc',bird.ribbon?'Đã mở vệt gió Tiên Hạc.':'Hoàn thành Tiên Lộ để mở vệt gió Tiên Hạc.');
     if (bird.tier<2) return;
@@ -563,7 +566,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
         choice.append(art,element('strong',mount.name),element('small',rank===animal.tier?'Hiện tại':rank<animal.tier?'Đã qua':`Cấp ${branch.trials[i-1].level}`));
         choice.setAttribute('aria-pressed',String((inspectingTier??animal.tier)===rank));
       }
-      const rank=inspectingTier??animal.tier;
+      const rank=inspectingTier===animal.tier+1?animal.tier:inspectingTier??animal.tier;
       const next=branch.trials[rank-1];
       if (!next) {
         card(controls,names.at(-1),finalNote);
@@ -580,8 +583,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       if (trail) fact(trial,'Mốc đường núi',`${completed}/${trail.points.length}`,`Cưỡi ${species} đúng bậc, đến từng mốc theo thứ tự rồi nhấn E.`);
       else fact(trial,`Chăm sóc ${species}`,passed?'Đã xong':'Chưa xong',`Đưa Sơn ${species} cấp 5 và một Thức Ăn Linh Thú tới điểm chăm sóc.`);
       const ready=passed && animal.level>=next.level && stock[next.item] && (stock[branch.fiber]??0)>=next.fiber;
-      if (ready) act(trial,'Tới linh đài tiến hóa',()=>guide(journey+'-linh-dai'),undefined,'mount-primary');
-      else if (!passed) {
+      command(trial,'evolve','Tiến hóa thành '+mounts[rank].name,
+        requireActive(ready?undefined:'Chưa đủ điều kiện tiến hóa.'),'mount-primary');
+      if (!passed) {
         const point=trail?.points[completed];
         act(trial,point?'Tới mốc '+(completed+1):`Tới chỗ ${species} bị thương`,()=>guide(point?.id??next.site));
       }

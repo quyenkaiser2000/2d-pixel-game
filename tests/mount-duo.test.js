@@ -58,3 +58,20 @@ test('Thú xuất chiến chạy theo đường đi, không nhảy vị trí khi
     assert.equal(follow(hero,4),undefined);
   }
 });
+
+test('Thú theo sau giảm tốc khi đi bộ, giữ tốc độ cũ khi cưỡi',()=>{
+  for (const kind of ['crane','deer','tiger']) {
+    for (const mounted of [undefined,'than-ho']) {
+      for (const distance of [10,100]) {
+        const follow=createMountFollower();
+        const hero={x:0,y:0,direction:1,hp:100,mounted,[kind+'Companion']:4};
+        const start=follow(hero,0).x;
+        hero.x+=distance;
+        const pet=follow(hero,.04);
+        const speed=mounted ? (distance===10?205:410) : (distance===10?160:220);
+        assert.ok(Math.abs(pet.x-start-speed*.04)<1e-6);
+        assert.equal(pet.stride,speed*.04);
+      }
+    }
+  }
+});

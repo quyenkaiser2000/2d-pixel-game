@@ -1,15 +1,16 @@
+import {drawTiger} from '../characters/tiger-art.js';
 import {drawCrane} from '../characters/crane-flight-art.js';
 import {drawDeer} from '../characters/deer-art.js';
 import {craneFlightMs} from '../characters/crane.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {createConRenderer} from '../characters/con-swim.js';
-import {craneAtlasNames,deerAtlasNames,isCrane,isDeer,mountFiles} from '../characters/mounts.js';
+import {craneAtlasNames,deerAtlasNames,tigerAtlasNames,isTiger,isCrane,isDeer,mountFiles} from '../characters/mounts.js';
 import {loadAtlases} from '../engine/assets.js';
 
 const directions=[[1,'Phải'],[3,'Xuống phải'],[2,'Xuống'],[-4,'Xuống trái'],
   [-1,'Trái'],[-3,'Lên trái'],[-2,'Lên'],[4,'Lên phải']];
 const flightModes=[['fly','Bay thấp'],['rest','Đứng'],['land','Hạ cánh']];
-const deerModes=[['run','Chạy'],['rest','Đứng'],['brake','Chạy rồi dừng'],['sprint','Tăng tốc']];
+const landModes=[['run','Chạy'],['rest','Đứng'],['brake','Chạy rồi dừng'],['sprint','Tăng tốc']];
 const conModes=[['swim','Bơi'],['rest','Dừng']];
 
 export function bindMountPreview(panel) {
@@ -57,14 +58,14 @@ export function bindMountPreview(panel) {
       surface.width=w;
       surface.height=h;
     }
-    const crane=isCrane(mount.id),deer=isDeer(mount.id),mode=modes.value;
+    const crane=isCrane(mount.id),deer=isDeer(mount.id),tiger=isTiger(mount.id),mode=modes.value;
     const time=now/1000;
     since??=time;
     const age=time-since;
     actor.direction=directions[direction][0];
     actor.craneFlight=undefined;
     actor.stride=0;
-    actor.deerBoost=mode==='sprint'?1.2:1;
+    actor.tigerBoost=actor.deerBoost=mode==='sprint'?1.2:1;
     if (['fly','swim','run','sprint'].includes(mode)) actor.stride=1;
     if (mode==='brake') actor.stride=age%2.8<1.55?1:0;
     if (mode==='land') actor.stride=age%2.9<1.8?1:0;
@@ -79,12 +80,14 @@ export function bindMountPreview(panel) {
     // Leave room for the tallest upstroke, the rider and Đạp Gió's vertical lift.
     const scale=crane
       ? Math.min(w/(rank>=3 && mode!=='rest'?250:196),h/(mode==='wind'?260:174))
+      : tiger ? Math.min(w/316,h/212)
       : deer ? Math.min(w/(rank>=4?210:164),h/(rank>=4?145:123)) : Math.min(w/254,h/174);
     ctx.resetTransform();
     ctx.clearRect(0,0,w,h);
     // Leave the front of the ground seal visible below the hooves.
-    ctx.setTransform(scale,0,0,scale,w/2,h*(deer && rank>=3 ? .83 : .88));
+    ctx.setTransform(scale,0,0,scale,w/2,h*(tiger ? .82 : deer && rank>=3 ? .83 : .88));
     if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
+    else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
     if (!reduced.matches || mode==='fly' && age<.34) play();
@@ -124,7 +127,8 @@ export function bindMountPreview(panel) {
     since=undefined;
     const crane=Boolean(next && isCrane(next.id));
     const deer=Boolean(next&&isDeer(next.id));
-    stage.dataset.habitat=!next?'empty':crane?'crane':deer?'deer':'con';
+    const tiger=Boolean(next&&isTiger(next.id));
+    stage.dataset.habitat=!next?'empty':crane?'crane':tiger?'tiger':deer?'deer':'con';
     toolbar.hidden=true;
     empty.hidden=Boolean(next);
     portrait.hidden=!next;
@@ -133,9 +137,9 @@ export function bindMountPreview(panel) {
     if (!next) return;
     portrait.src=next.portrait;
     portrait.alt=next.name;
-    const options=crane ? [...flightModes,...(rank>=2?[['wind','Đạp Gió']]:[])] : deer ? deerModes : conModes;
+    const options=crane ? [...flightModes,...(rank>=2?[['wind','Đạp Gió']]:[])] : deer || tiger ? landModes : conModes;
     modes.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
-    if (deer) {
+    if (deer || tiger) {
       direction=1;
       modes.value='rest';
     }
@@ -143,13 +147,14 @@ export function bindMountPreview(panel) {
 
     const names=crane
       ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
+      : tiger ? [tigerAtlasNames[rank-1],'tigerEffects','tigerRiders']
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] : ['conSwim','conRiders','conCrest'];
     if (crane && rank>=3) names.push('craneEffects');
     if (deer && rank>=3) names.push('deerFormations');
     try {
       const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,mountFiles[name]])));
       if (ticket!==generation) return;
-      if (!crane && !deer) {
+      if (!crane && !deer && !tiger) {
         con=createConRenderer(ctx,images);
         void preloadConPair(player)?.then(play);
       }

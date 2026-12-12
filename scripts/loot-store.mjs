@@ -5,8 +5,8 @@ import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {craneSites,craneJourney,activeCraneRecord,wildCraneSite} from '../src/characters/crane.js';
 import {applyCraneAction} from './crane-progress.mjs';
-import {applyDeerAction} from './deer-progress.mjs';
-import {activeDeerRecord,deerJourney,deerSites,deerTrailPoint,wildDeerSite} from '../src/characters/deer.js';
+import {applyGroundAction} from './ground-progress.mjs';
+import {groundByKind,groundBranches} from '../src/characters/mount-stable.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
@@ -212,6 +212,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
+  const branch=groundByKind(action);
   let destination=location;
   let gifts,claimedIds,marker,supply,message,training,released;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
@@ -231,17 +232,17 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     if (result.error) return failure(result.error);
     ({gifts,message,training,released}=result);
     claimedIds=pending?.events;
-  } else if (action==='deer') {
-    const site=deerSites.find(point=>point.id===id);
-    if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác của Lộc ở Khê Trúc.');
-    if (wildDeerSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Lộc.');
-    if (birdId!==undefined && birdId!==activeDeerRecord(player)?.id) return failure('Bạn đã đổi Lộc. Hãy thao tác lại.');
-    if (id==='loc-hai-thao') {
-      marker='deer:forage';
+  } else if (branch) {
+    const site=branch.sites.find(point=>point.id===id);
+    if (site && !isNearItemPoint(site,live?.map,live)) return failure(`Hãy đến đúng điểm tương tác của ${branch.label} ở Khê Trúc.`);
+    if (branch.wildSite(id) && !validateCapture?.()) return failure(`Đã hủy thuần hóa ${branch.label}.`);
+    if (birdId!==undefined && birdId!==branch.activeRecord(player)?.id) return failure(`Bạn đã đổi ${branch.label}. Hãy thao tác lại.`);
+    if (id===branch.journey+'-hai-thao') {
+      marker=action+':forage';
       const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
-      if (prior && Number(prior.last)+20_000>now) return failure('Bãi Sơn Linh Thảo đang hồi lại.');
+      if (prior && Number(prior.last)+20_000>now) return failure(branch.forage+' đang hồi lại.');
     }
-    const result=applyDeerAction(player,{id,live,targetId,captureProfile,amount,allocations});
+    const result=applyGroundAction(branch,player,{id,live,targetId,captureProfile,amount,allocations});
     if (result.error) return failure(result.error);
     ({gifts,message}=result);
   } else if (action==='harvest') {
@@ -370,15 +371,15 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   }
   addGifts(player,gifts);
   if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id) ||
-      action==='deer' && deerSites.some(site=>site.id===id))) {
+      branch?.sites.some(site=>site.id===id))) {
     const latest=getLive();
     if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12) ||
-        action==='deer' && deerTrailPoint(id) && live?.mountId!==latest?.mountId) {
+        branch?.trailPoint(id) && live?.mountId!==latest?.mountId) {
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
   if (getLive && (action==='crane' && ['select-crane','release-crane'].includes(id) ||
-      action==='deer' && ['select-deer','release-deer','deploy'].includes(id))) {
+      branch && ['select-'+action,'release-'+action,'deploy'].includes(id))) {
     const latest=getLive();
     if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
   }
@@ -388,6 +389,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
-    ...(['crane','deer'].includes(action) && {message,training,crane:player.journeys[craneJourney],deer:player.journeys[deerJourney]}),
+    ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
+      ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

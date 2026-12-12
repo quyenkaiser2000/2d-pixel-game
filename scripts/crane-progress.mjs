@@ -4,8 +4,7 @@ import {craneBait,craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
-import {deerJourney} from '../src/characters/deer.js';
-import {mountStableSlots,setMountCompanion} from '../src/characters/mount-stable.js';
+import {mountStableSlots,setMountCompanion,setDefaultMount} from '../src/characters/mount-stable.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
@@ -18,7 +17,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   const spend=(material,amount)=>{ stock[material]-=amount; };
   const vacant=mountStableSlots(player).indexOf(null);
   if (id==='hac-ba-o') {
-    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con Hạc trước.');
+    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con trước.');
     if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
     return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
   }
@@ -36,7 +35,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     roster.slots[vacant]=captured;
     if (!bird) {
       roster.activeId=captured.id;
-      roster.selected='hac';
+      roster.selected=mountStableSlots(player).filter(Boolean).length===1?'hac':'con';
     }
     return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)} · Tố chất ${craneTraits[captured.trait]}.`);
   }
@@ -143,8 +142,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     return ok('Đã đặt tên cho Hạc.');
   }
   if (id==='select-con' || id==='select-hac') {
-    stable.selected=id.slice(7);
-    if (player.journeys[deerJourney]) player.journeys[deerJourney].selected=false;
+    setDefaultMount(player,id==='select-hac'?'crane':'con');
     return ok('Đã đổi thú cưỡi mặc định.');
   }
   if (id==='deploy' || id==='recall') {

@@ -1,3 +1,4 @@
+import {tigerBait,tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
 import {isCraneProof} from './crane-proof-store.mjs';
 import {dungeons} from '../src/maps/dungeons.js';
 import {worldBossSchedule} from '../src/maps/bac-minh/boss-schedule.js';
@@ -35,6 +36,8 @@ export function publicProfile(progress) {
     spiritRoots:player.spiritRoots,
     crane:craneProfile(player)??null,
     deer:deerProfile(player)??null,
+    tiger:tigerProfile(player)??null,
+    tigerCaptureReady:vacant&&Boolean(player.equipment.materials[tigerBait]),
     craneCaptureReady:vacant&&Boolean(player.equipment.materials[craneBait]),
     deerCaptureReady:vacant&&Boolean(player.equipment.materials[deerBait]),
     huntLooks:activeHuntLooks(player.equipment.materials),
@@ -216,7 +219,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;
-        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane','deer'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane','deer','tiger'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
@@ -231,7 +234,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             command.validateUse=lease?.validate;
           }
           const wild=command.action==='crane'?wildCraneSite(command.id)
-            :command.action==='deer'?wildDeerSite(command.id):undefined;
+            :command.action==='deer'?wildDeerSite(command.id)
+            :command.action==='tiger'?wildTigerSite(command.id):undefined;
           if (wild) {
             capture=accountApi.beginCraneCapture?.(digest,tab,wild);
             if (!capture?.ready) throw new RequestError(409,capture?.error??'Hãy đến gần thú hoang để thuần hóa.');
@@ -255,7 +259,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        if (progress && ['appearance','exchange','transfer','salvage','crane','deer'].includes(command.action)) {
+        if (progress && ['appearance','exchange','transfer','salvage','crane','deer','tiger'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) {
             accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});

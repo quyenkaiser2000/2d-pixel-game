@@ -1,5 +1,4 @@
-import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
-  cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
+import {groundMountBranch} from './ground-mount.js';
 
 export const deerJourney='loc';
 export const deerMap='khe-truc';
@@ -66,80 +65,17 @@ export const deerMaterials=[
   ['loc-bi-kip-van-bo','Bí kíp Vân Bộ','Đường sườn trúc']
 ].map(([id,label,source])=>({id,label,source:source+' · Khê Trúc'}));
 
-const cap=(value,max)=>Number.isSafeInteger(value)&&value>=0?Math.min(value,max):0;
-const validId=id=>typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
-
-export function restoreDeer(data) {
-  const tier=Math.max(1,cap(data.tier,5));
-  const potential=Array.from({length:cranePotentialParts},(_,i)=>
-    Math.max(cranePotentialMin,cap(data.potential?.[i],cranePotentialMax)));
-  const gear=Object.fromEntries(deerGear.map(({id})=>[id,cap(data.gear?.[id],4)]));
-  const skills=deerSkills.filter(skill=>skill.tier<=tier && Array.isArray(data.skills) && data.skills.includes(skill.id)).map(skill=>skill.id);
-  return {id:data.id,trait:[1,2,3].includes(data.trait)?data.trait:1,tier,potential,
-    xp:cap(data.xp,craneXpThresholds.at(-1)),name:craneCustomName(data.name),bond:cap(data.bond,100),
-    healed:data.healed===true,trail:deerTrails.map((route,i)=>cap(data.trail?.[i],route.points.length)),
-    practice:cap(data.practice,100),talent:tier>=3?cap(data.talent,2):0,
-    deployed:tier>=deerCompanionTier && data.deployed===true,
-    attributes:Object.fromEntries(Object.keys(deerAttributes).map(id=>[id,cap(data.attributes?.[id],49)])),
-    gear,gearOn:deerGear.filter(({id})=>gear[id] && Array.isArray(data.gearOn) && data.gearOn.includes(id)).map(({id})=>id),
-    skills,skill:skills.includes(data.skill)?data.skill:''};
-}
-
-export function restoreDeerRoster(data,cranes) {
-  if (!Array.isArray(data?.slots)) return;
-  const ids=new Set();
-  const slots=Array.from({length:mountSlotCount-1},(_,index)=>{
-    const deer=data.slots[index];
-    if (cranes?.slots[index] || !validId(deer?.id) || ids.has(deer.id)) return null;
-    ids.add(deer.id);
-    return restoreDeer(deer);
-  });
-  const active=slots.find(deer=>deer?.id===data.activeId)??slots.find(Boolean);
-  const craneDeployed=cranes?.slots?.some(bird=>bird?.deployed);
-  for (const deer of slots) if (deer && (deer!==active || craneDeployed)) deer.deployed=false;
-  return {slots,activeId:active?.id??null,selected:Boolean(active&&data.selected)};
-}
-
-export function activeDeerRecord(player) {
-  const stable=player?.journeys?.[deerJourney];
-  return stable?.slots?.find(deer=>deer?.id===stable.activeId);
-}
-
-export function deerProfile(player,deer=activeDeerRecord(player)) {
-  if (!deer) return;
-  const level=craneXpThresholds.filter(amount=>deer.xp>=amount).length;
-  const points=Math.max(0,level-1-Object.values(deer.attributes).reduce((sum,amount)=>sum+amount,0));
-  return {...deer,level,points,aptitude:craneAptitude(deer),selected:player.journeys[deerJourney].selected};
-}
-
-export function deerFeedPlan(deer) {
-  const xpPerFood=(deer.tier===1?32:75+deer.tier*15)+(deer.trait===3?12:0);
-  return mountFeedPlan(deer,xpPerFood);
-}
-
-export function deerHuntBonus(deer) {
-  return craneAptitudeFactor(deer)*.04;
-}
-
-export function canUseDeerSkill(deer,mountId) {
-  if (!deer) return false;
-  return mountId ? mountId===deerMountIds[deer.tier-1] : deer.deployed && deer.tier>=deerCompanionTier;
-}
-
-export function deerSkillTiming(deer,skill) {
-  const duration=skill.duration+deer.attributes.spirit*16;
-  const cooldown=skill.cooldown-(deer.trait===2?1000:0)-(deer.talent===2?2000:0)-
-    deer.attributes.stamina*24-deerGearLevel(deer,'chuong')*450;
-  return {duration,cooldown};
-}
-
-export function deerGearLevel(deer,id) {
-  return deer?.gearOn.includes(id)?deer.gear[id]:0;
-}
-export function deerSpeedBonus(deer) {
-  return deer ? (deer.trait===1?.02:0)+(deer.talent===1?.02:0)+deerGearLevel(deer,'yen')*.008+
-    deer.attributes.agility*.001+craneAptitudeFactor(deer)*.012 : 0;
-}
-export function deerTrialDone(deer) {
-  return deer.tier===1?deer.healed:deer.tier<5 && deerTrails[deer.tier-2].points.length===deer.trail[deer.tier-2];
-}
+export const deerBranch=groundMountBranch({
+  kind:'deer',label:'Lộc',forage:'Bãi Sơn Linh Thảo',
+  finalNote:'Bậc tiến hóa cuối. Khi chạy, dấu móng vàng ngọc sáng dần trên mặt đất.',
+  wildSite:wildDeerSite,wildSites:wildDeerSites,
+  journey:deerJourney,map:deerMap,bait:deerBait,food:deerFood,
+  fiber:deerFiber,names:deerNames,mountIds:deerMountIds,companionTier:deerCompanionTier,
+  traits:deerTraits,traitNotes:deerTraitNotes,attributes:deerAttributes,talents:deerTalents,
+  skills:deerSkills,gear:deerGear,flockBounds:deerFlockBounds,flockGuide:deerFlockGuide,
+  trails:deerTrails,trials:deerTrials,trailPoint:deerTrailPoint,sites:deerSites,
+  materials:deerMaterials,canUseDeployedSkill:true,
+});
+export const {restore:restoreDeer,restoreRoster:restoreDeerRoster,activeRecord:activeDeerRecord,
+  profile:deerProfile,gearLevel:deerGearLevel,speedBonus:deerSpeedBonus,trialDone:deerTrialDone,
+  feedPlan:deerFeedPlan,skillTiming:deerSkillTiming,huntBonus:deerHuntBonus,canUseSkill:canUseDeerSkill}=deerBranch;

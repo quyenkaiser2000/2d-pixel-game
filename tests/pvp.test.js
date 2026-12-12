@@ -457,6 +457,35 @@ async function mountDuel(t, support, map='lien-vu', deer) {
 const combatDeer={id:'loc',tier:4,deployed:true,skills:['bang-doc','van-bo'],skill:'bang-doc',
   attributes:{agility:0,spirit:0,stamina:0},gearOn:[]};
 
+test('Đổi giữa Hổ và Lộc giữ hồi chiêu chung, chỉ tăng tốc đúng thú và đồng bộ cho người khác',async t=>{
+  const map='tong-mon';
+  const {victim,attacker,update,advance,cast}=await mountDuel(t,'bang-doc',map,combatDeer);
+  update({tiger:{id:'ho',tier:4,skills:['loi-anh'],skill:'loi-anh',trait:2,
+    attributes:{agility:0,spirit:5,stamina:10},gearOn:['giap'],gear:{giap:2}}});
+  const ride=mt=>victim.send({t:'s',m:map,x:1040,y:970,mt});
+  async function tigerSkill() {
+    victim.send({t:'tiger-skill',m:map});
+    return (await victim.next(e=>e.t==='crane-support')).message;
+  }
+  ride('than-ho');
+  assert.match(await tigerSkill(),/cưỡi Hổ/);
+  ride('bach-ho');
+  assert.match(await tigerSkill(),/Lôi Ảnh/);
+  const {me}=await victim.next(e=>e.me?.tigerBoost===1.16);
+  assert.equal(me.tigerSupport.duration,16860);
+  assert.equal(me.tigerSupport.effect.duration,5180);
+  assert.equal(me.deerSupport,undefined);
+  await attacker.next(e=>e.t==='w' && e.p.some(other=>other.mt==='bach-ho' && other.tigerBoost===1.16));
+  ride(undefined);
+  await victim.next(e=>e.me?.deerSupport?.remaining>0 && !e.me.tigerBoost && !e.me.tigerSupport);
+  assert.match(await cast(),/hồi sau/);
+  advance(17000);
+  assert.match(await cast(),/Băng Dốc/);
+  ride('bach-ho');
+  await victim.next(e=>e.me?.tigerSupport?.remaining>0 && !e.me.deerBoost);
+  assert.match(await tigerSkill(),/hồi sau/);
+});
+
 test('Băng Dốc khi Lộc xuất chiến tăng tốc sau đòn PvP và không thể bỏ hồi chiêu bằng cách đổi sang Hạc',async t=>{
   const {attacker,victim,cast,strike,advance,update}=await mountDuel(t,'bang-doc','lien-vu',combatDeer);
   assert.equal((await strike()).dmg,50);

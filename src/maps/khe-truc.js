@@ -3,7 +3,8 @@ import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, ran
 import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
-import {deerFlockGuide,deerProfile,deerSites,deerTrailPoint} from '../characters/deer.js';
+import {groundBranches,groundBySite} from '../characters/mount-stable.js';
+import {drawWildTiger} from '../characters/tiger-art.js';
 import {deerFormationDepth,drawWildDeer} from '../characters/deer-art.js';
 import {craneFlockGuide,craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
@@ -288,7 +289,8 @@ export function createMap(ctx, atlases) {
         ctx.stroke();
         ctx.restore();
       } else ellipse(ctx,'#283e4560',item.x,item.y,15,4);
-      if (item.kind==='deer') drawWildDeer(ctx,atlases.sonDeer,item,time,reducedEffects.matches);
+      if (item.kind==='tiger') drawWildTiger(ctx,atlases.sonTiger,item,time,reducedEffects.matches);
+      else if (item.kind==='deer') drawWildDeer(ctx,atlases.sonDeer,item,time,reducedEffects.matches);
       else drawWildCrane(ctx,atlases.craneBody,item,time,reducedEffects.matches);
       return;
     }
@@ -325,7 +327,7 @@ export function createMap(ctx, atlases) {
   buildMap();
   const injuredCrane=craneSites.find(site=>site.id==='hac-linh-vu');
   objects.push({...injuredCrane,type:'wild-crane',wounded:true,d:-1,w:46,h:69});
-  for (const guide of [craneFlockGuide,deerFlockGuide]) prop('flock-sign',guide.x,guide.y,94,42,(g,w,h)=>{
+  for (const guide of [craneFlockGuide,...groundBranches.map(branch=>branch.flockGuide)]) prop('flock-sign',guide.x,guide.y,94,42,(g,w,h)=>{
     pixel(g,17,12,4,h-12,'#4f3c2d');
     pixel(g,w-21,12,4,h-12,'#4f3c2d');
     pixel(g,17,13,1,h-14,'#9c8053');
@@ -337,7 +339,7 @@ export function createMap(ctx, atlases) {
     g.font='bold 12px Lora, Georgia, serif';
     g.fillText(guide.name,w/2,23);
   });
-  const taskSites=[...craneSites.filter(site=>!site.route),...deerSites];
+  const taskSites=[...craneSites.filter(site=>!site.route),...groundBranches.flatMap(branch=>branch.sites)];
 
   const canWalk=(x,y)=>kheTrucCanWalk(x,y) &&
     !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);
@@ -448,15 +450,10 @@ export function createMap(ctx, atlases) {
         drawWindMark(route,pulse);
         drawWindMark(route.to,pulse);
       }
-      const loc=deerProfile(hero.player);
       let nearestSite, distance=72;
       for (const site of taskSites) {
-        if (deerSites.includes(site) && site.id!=='loc-tram-moi') {
-          if (!loc || site.id==='loc-cham-soc' && (loc.tier!==1 || loc.healed) ||
-              site.id==='loc-linh-dai' && loc.tier===5) continue;
-          const trail=deerTrailPoint(site.id);
-          if (trail && (loc.tier!==trail.tier || trail.points[loc.trail[trail.tier-2]]?.id!==site.id)) continue;
-        }
+        const branch=groundBySite(site);
+        if (branch && !branch.visibleSite(site,branch.activeRecord(hero.player))) continue;
         const nearby=Math.hypot(hero.x-site.x,hero.y-site.y);
         if (nearby>90) continue;
         ellipse(ctx,'#213f3ae2',site.x,site.y-2,7,4);

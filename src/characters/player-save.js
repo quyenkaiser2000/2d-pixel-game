@@ -1,3 +1,4 @@
+import {tigerJourney,restoreTigerRoster} from './tiger.js';
 import {craneJourney,restoreCraneRoster} from './crane.js';
 import {deerJourney,restoreDeerRoster} from './deer.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
@@ -78,6 +79,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (stable) player.journeys[craneJourney]=stable;
   const deer=restoreDeerRoster(save?.journeys?.[deerJourney],stable);
   if (deer) player.journeys[deerJourney]=deer;
+  const tiger=restoreTigerRoster(save?.journeys?.[tigerJourney],stable,deer);
+  if (tiger) player.journeys[tigerJourney]=tiger;
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

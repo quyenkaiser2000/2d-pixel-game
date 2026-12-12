@@ -393,6 +393,7 @@ export const presence = {
   },
   arenaNow:() => performance.now() + arenaOffset,
   startCraneFlight(route) { if (ready()) socket.send(JSON.stringify({t:'crane-flight',m:mapId,route})); },
+  useTigerSkill() { if (ready()) socket.send(JSON.stringify({t:'tiger-skill',m:mapId})); },
   useDeerSkill() { if (ready()) socket.send(JSON.stringify({t:'deer-skill',m:mapId})); },
   useCraneSupport() { if (ready()) socket.send(JSON.stringify({t:'crane-support',m:mapId})); },
   onCraneFlight(listener) { craneFlightListeners.add(listener); },
@@ -576,6 +577,8 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.craneFlight=Number.isFinite(state.cf)?state.cf:undefined;
       hero.craneCompanion=state.hc;
       hero.deerCompanion=state.lc;
+      hero.tigerCompanion=state.tc;
+      hero.tigerBoost=state.tigerBoost??1;
       hero.deerBoost=state.deerBoost??1;
       hero.craneEscort=state.he;
       hero.craneRibbon=state.hw;

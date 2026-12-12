@@ -13,6 +13,7 @@ import {tideExchange} from '../src/maps/harvest-sites.js';
 import {craneBait,craneFeather,craneFeedPlan,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,
   craneXpThresholds,mountSlotCount,restoreCraneRoster} from '../src/characters/crane.js';
 import {deerFood,deerJourney,deerProfile,restoreDeerRoster} from '../src/characters/deer.js';
+import {tigerFood,tigerJourney,tigerProfile,restoreTigerRoster} from '../src/characters/tiger.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 
 async function fixture(t) {
@@ -115,6 +116,31 @@ test('Bồi dưỡng Lộc theo lô giới hạn thức ăn, kiểm tra điểm 
   assert.equal((await command('allocate-points',{revision,allocations})).status,409);
   assert.deepEqual(deerProfile(read()).attributes,allocations);
   assert.equal(deerProfile(read()).points,0);
+});
+
+test('Bồi dưỡng Hổ theo lô giữ nguyên Lộc cùng chuồng và kiểm tra đúng cá thể',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const deerId='21bc30de-48d4-414c-99e2-100000000008';
+  const birdId='21bc30de-48d4-414c-99e2-100000000009';
+  const who=await playerAccount('ho-boi-duong',player=>{
+    player.equipment.materials[tigerFood]=5;
+    player.journeys[deerJourney]=restoreDeerRoster({slots:[{id:deerId,tier:4,xp:2000,deployed:true}]});
+    player.journeys[tigerJourney]=restoreTigerRoster({slots:[null,{id:birdId,tier:1,xp:50,trait:3}]});
+  });
+  const read=()=>restorePlayer(who.read().progress).player;
+  const before=deerProfile(read());
+  const command=(id,extra)=>store.loot(who.hash,who.tab,{action:'tiger',id,live:{},birdId,
+    revision:who.read().revision,...extra});
+  assert.equal((await command('feed',{birdId:deerId,amount:3})).status,409);
+  assert.equal((await command('feed',{amount:3})).status,200);
+  const fed=tigerProfile(read());
+  assert.deepEqual([fed.xp,fed.bond,fed.points],[140,15,4]);
+  assert.equal(read().equipment.materials[tigerFood],2);
+  assert.equal((await command('allocate-points',{allocations:{stamina:5}})).status,409);
+  const allocations={spirit:1,agility:1,stamina:2};
+  assert.equal((await command('allocate-points',{allocations})).status,200);
+  assert.deepEqual(tigerProfile(read()).attributes,allocations);
+  assert.deepEqual(deerProfile(read()),before);
 });
 
 test('Cho Hạc ăn nhiều phần chỉ tiêu thức ăn hữu ích và giữ nguyên tiến độ khi gửi lệnh sai',async t=>{

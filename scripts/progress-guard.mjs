@@ -1,5 +1,4 @@
-import {craneJourney} from '../src/characters/crane.js';
-import {deerJourney} from '../src/characters/deer.js';
+import {journeyKeys} from '../src/characters/mount-stable.js';
 import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
@@ -59,7 +58,7 @@ export function guardProgress(saved, incoming) {
     }
   }
 
-  for (const key of [craneJourney,deerJourney]) {
+  for (const key of journeyKeys) {
     if (base.journeys?.[key]) player.journeys[key]=structuredClone(base.journeys[key]);
     else delete player.journeys[key];
   }

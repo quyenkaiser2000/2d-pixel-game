@@ -1,8 +1,8 @@
 import {craneSkills} from '../characters/crane.js';
-import {deerSkills} from '../characters/deer.js';
+import {groundBranches} from '../characters/mount-stable.js';
 import {setText} from './hud.js';
 
-const mountSkills=[...craneSkills,...deerSkills];
+const mountSkills=[...craneSkills,...groundBranches.flatMap(branch=>branch.skills)];
 const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
 const timeLabel=ms=>seconds.format(Math.ceil(ms/100)/10)+'s';
 

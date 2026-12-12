@@ -295,7 +295,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1])) {
         ctx.scale(.54,.54);
         drawKunCompanion??=createConRenderer(ctx,atlases);
-        drawKunCompanion({...pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
+        drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
       }
       else if (pet.kind==='crane') drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
       else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);

@@ -1,3 +1,4 @@
+import {createKunMotion} from './kun-motion.js';
 import {kunMountIds} from './kun.js';
 import {drawTide,drawYoungKun,kunHeights} from './kun-art.js';
 import {tigerNameplateHeight} from './tiger-art.js';
@@ -42,6 +43,7 @@ export function mountNameplateHeight(hero) {
 export function createConRenderer(ctx, atlases) {
   const {conSwim,conRiders,conCrest}=atlases;
   const motion = createConMotion();
+  const youngMotion=createKunMotion();
 
   function drawRider(direction, frame, player) {
     const skin = Object.hasOwn(riderSkinRows, player.skin) ? riderSkinRows[player.skin] :
@@ -67,7 +69,7 @@ export function createConRenderer(ctx, atlases) {
     ctx.fill();
     if (tier) drawTide(ctx,tier,hero,now,reduced);
     if (tier && tier<5) {
-      drawYoungKun(ctx,atlases,hero,tier,row,flip,now,reduced,withRider?drawRider:null);
+      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider?drawRider:null);
       ctx.restore();
       return;
     }

@@ -140,7 +140,7 @@ export function createMap(ctx,atlases={}) {
           ctx.stroke();
         }
         ctx.scale(.55,.55);
-        drawFish({mounted:'linh-ngu',direction:fish.d,stride:fish.moving?1:0},time,reduced,false);
+        drawFish({motionKey:fish,mounted:'linh-ngu',direction:fish.d,stride:fish.moving?1:0},time,reduced,false);
         ctx.restore();
       }
 

@@ -49,6 +49,7 @@ export function createMountFollower() {
       const distance=Math.hypot(dx,dy);
       const speed=hero.mounted ? 165+Math.min(distance*4,245) : Math.min(220,120+distance*4);
       const step=Math.min(distance,speed*dt);
+      actor.kunChasing=kind==='kun' && step>dt*200;
       if (distance>.5 && step>0) {
         actor.direction=directionFromVector(dx,dy);
         actor.x+=dx*step/distance;

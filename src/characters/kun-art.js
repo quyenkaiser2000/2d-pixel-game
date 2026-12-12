@@ -1,3 +1,4 @@
+import {kunFrames} from './kun-frames.js';
 import {kunFiles} from './mounts.js';
 import {loadAtlases} from '../engine/assets.js';
 import {kunMountIds} from './kun.js';
@@ -18,15 +19,6 @@ export function kunReady(atlases,id) {
   return false;
 }
 
-// Saddle coordinates measured in the painted sheets, including tail lift and foreshortening.
-const seats=[
-  [[164,120,444,120,716,120,983,120],[179,393,458,394,732,393,1010,396],[186,642,459,644,733,646,1006,647],[148,914,427,915,705,916,981,918],[149,1141,428,1147,705,1148,979,1150]],
-  [[200,120,477,119,753,120,1025,119],[201,405,478,403,751,404,1031,400],[219,600,486,610,761,612,1041,609],[143,902,425,902,700,904,979,903],[148,1149,426,1148,702,1147,978,1147]],
-  [[172,114,448,116,723,117,978,117],[179,372,454,375,725,380,994,381],[179,634,450,635,720,638,989,636],[149,901,426,903,702,903,980,905],[149,1165,426,1165,702,1165,980,1165]],
-  [[179,116,454,116,723,118,1001,116],[192,396,463,396,735,397,1003,397],[207,619,478,621,745,620,1020,619],[150,870,427,871,701,872,975,873],[150,1138,426,1138,703,1138,977,1138]]
-];
-const edges=[0,262,546,778,1060,1402];
-const columns=[0,285,562,838,1122];
 export const kunHeights=[51,59,66,76,81];
 
 export function drawTide(ctx,tier,actor,time,reduced) {
@@ -107,25 +99,21 @@ export function drawTide(ctx,tier,actor,time,reduced) {
   ctx.restore();
 }
 
-export function drawYoungKun(ctx,atlases,actor,tier,row,flip,time,reduced,rider) {
+export function drawYoungKun(ctx,atlases,actor,tier,pose,rider) {
   const rank=tier-1;
-  const phase=reduced?0:time/(actor.stride ? .52+rank*.09:1.7+rank*.15);
-  const frame=[0,1,2,3,2,1][Math.floor(phase*6)%6];
-  const [sx,sy]=seats[rank][row].slice(frame*2);
-  const x=columns[frame],y=edges[row],w=columns[frame+1]-x,h=edges[row+1]-y;
-  const size=[.32,.42,.48,.57][rank];
+  const [x,y,w,h,left,top]=kunFrames[rank][pose.index];
   const image=atlases[kunMountIds[rank]];
   ctx.save();
-  ctx.translate(0,-kunHeights[rank]+Math.sin(phase*2*Math.PI)*2);
-  ctx.scale(flip?-1:1,1);
-  const draw=(from)=>ctx.drawImage(image,x,from,w,y+h-from,(x-sx)*size,(from-sy)*size,w*size,(y+h-from)*size);
-  draw(y);
+  ctx.translate(0,-kunHeights[rank]+pose.lift);
+  const draw=skip=>ctx.drawImage(image,x,y+skip,w,h-skip,left/1.5,(top+skip)/1.5,w/1.5,(h-skip)/1.5);
+  draw(0);
   if (rider) {
     ctx.save();
-    ctx.scale(flip?-.88:.88,.88);
-    rider(actor.direction,frame*2,actor.player);
+    ctx.scale(.88,.88);
+    rider(actor.direction,pose.rider,actor.player);
     ctx.restore();
-    if (row===3) draw(sy+6);
+    // The forehead overlaps the rider's boots when facing the camera.
+    if (actor.direction===2) draw(9-top);
   }
   ctx.restore();
 }

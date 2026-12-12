@@ -2222,6 +2222,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ...elementSnapshot(player,now),
         he:escort,
         ...mountView(player,now),
+        lootSpeed:kunMountIds.includes(mt) && fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
         hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
           player.health.meditator?.player !== player ? mt : undefined,

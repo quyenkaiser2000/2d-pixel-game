@@ -1,6 +1,6 @@
 import {conMount,craneMounts,getMount,isMounted} from '../characters/mounts.js';
 import {craneBait,craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
-  craneXpThresholds,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
+  craneXpThresholds,craneFeedPlan,craneFeedBondPerFood,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
   craneJourney,mountSlotCount,craneAptitude,craneEvolutionTrialDone,craneMaterials} from '../characters/crane.js';
 import {equippedHuntLook,huntLookById} from '../characters/hunt-cosmetics.js';
 import {setText} from './hud.js';
@@ -116,7 +116,8 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
   const metrics=find('[data-mount-metrics]');
   const preview=bindMountPreview(panel);
   let hero,chosen,tab='overview',inspectingTier,busy=false,confirming;
-  let viewed;
+  let viewed,busyCommand,trainingBird;
+  let foodCount=1,allocationDraft={};
 
   const mountFor=bird=>craneMounts[(bird?.tier??1)-1];
   const nameOf=bird=>bird.name||mountFor(bird).name;
@@ -135,15 +136,18 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
     return act(parent,label,()=>craneGuide(id));
   }
 
-  async function perform(id,targetId) {
+  async function perform(id,targetId,details) {
     if (busy) return;
     const birdId=craneProfile(hero.player)?.id;
     const releaseIndex=confirming?.index;
     busy=true;
-    setStatus('Đang lưu…');
+    busyCommand=id;
+    setStatus(id==='feed'?'Đang cho ăn…':'Đang lưu…');
     render();
     try {
-      const result=await craneAction({action:'crane',id,targetId,birdId});
+      const result=await craneAction({action:'crane',id,targetId,birdId,...details});
+      if (result && id==='feed') foodCount=1;
+      if (result && id==='allocate-points') allocationDraft={};
       if (result && id==='release-crane') {
         chosen='empty-'+releaseIndex;
         tab='overview';
@@ -151,7 +155,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
       }
       setStatus(result?.message??'Đang ghi tiến độ, thử lại sau.');
     } catch (error) { setStatus(error.message); }
-    finally { busy=false; render(); }
+    finally { busy=false; busyCommand=undefined; render(); }
   }
 
   function command(parent,id,label,reason,kind) {
@@ -228,33 +232,129 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOn
     } else act(release,'Thả Hạc',()=>{ confirming={id:bird.id,index}; render(); },blocked,'mount-danger');
   }
 
+  function quantityField(value,min,max,label) {
+    const field=element('input',null,'mount-quantity');
+    field.type='number';
+    field.inputMode='numeric';
+    field.step='1';
+    field.min=String(min);
+    field.max=String(max);
+    field.value=String(value);
+    field.setAttribute('aria-label',label);
+    return field;
+  }
+
+  function feeding(box,bird,stock,isActive) {
+    const plan=craneFeedPlan(bird);
+    const max=Math.min(stock[craneFood]??0,plan.useful);
+    const reason=prerequisite(isActive,!plan.useful?'Hạc đã đầy kinh nghiệm và thân mật ở bậc này.'
+      : !max?'Thiếu Thức Ăn Linh Thú.':undefined);
+    const form=element('form',null,'mount-feeding');
+    const label=element('label','Số thức ăn dùng');
+    const field=quantityField(max?Math.min(max,Math.max(1,foodCount)):0,1,max,'Số thức ăn dùng');
+    field.dataset.craneFeedAmount='';
+    field.disabled=busy||Boolean(reason);
+    label.append(field);
+    const maximum=button('Tối đa',()=>{
+      field.value=String(max);
+      update();
+    },busy||Boolean(reason),'mount-secondary');
+    const amount=element('span',`Tối đa ${number.format(max)} phần`,'mount-action-reason');
+    const gain=element('p',null,'mount-preview-gain');
+    const submit=element('button',busyCommand==='feed'?'Đang cho ăn…':'Cho ăn','mount-primary');
+    submit.type='submit';
+    submit.dataset.mountKey='feed';
+    function update() {
+      const count=field.valueAsNumber;
+      const valid=Number.isSafeInteger(count)&&count>=1&&count<=max;
+      if (valid) foodCount=count;
+      submit.disabled=busy||Boolean(reason)||!valid;
+      const xp=valid?Math.min(plan.xpRemaining,count*plan.xpPerFood):0;
+      const bond=valid?Math.min(plan.bondRemaining,count*craneFeedBondPerFood):0;
+      setText(gain,(valid?[xp?`+${number.format(xp)} EXP`:'',bond?`+${bond} thân mật`:''].filter(Boolean).join(' · '):'')||
+        (reason??`Nhập từ 1 đến ${number.format(max)} phần.`));
+    }
+    form.addEventListener('input',update);
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if (!submit.disabled) void perform('feed',undefined,{amount:field.valueAsNumber});
+    });
+    form.append(label,maximum,amount,gain,submit);
+    box.append(form);
+    update();
+  }
+
+  function potentialEditor(stats,bird,isActive) {
+    const form=element('form',null,'mount-distribution');
+    const remainder=element('p',null,'mount-preview-gain');
+    remainder.setAttribute('aria-live','polite');
+    const rows=[];
+    const frozen=busy||!isActive||!bird.points;
+    for (const [id,label] of Object.entries(craneAttributes)) {
+      const base=bird.attributes[id];
+      const row=fact(form,label,String(base),attributeText[id]);
+      const field=quantityField(allocationDraft[id]??0,0,bird.points,'Điểm cộng '+label);
+      field.dataset.craneAllocation=id;
+      field.disabled=frozen;
+      row.append(field);
+      rows.push({id,field,base,value:row.querySelector('strong')});
+    }
+    const buttons=element('div',null,'mount-distribution-actions');
+    const submit=element('button','Lưu phân phối','mount-primary');
+    submit.type='submit';
+    submit.dataset.mountKey='allocate-points';
+    const reset=button('Đặt lại',()=>{
+      rows.forEach(({field})=>{ field.value='0'; });
+      update();
+    },frozen,'mount-secondary');
+    buttons.append(submit,reset);
+
+    function update() {
+      let total=0,valid=true;
+      for (const {id,field,base,value} of rows) {
+        const amount=field.value===''?0:field.valueAsNumber;
+        const validAmount=Number.isSafeInteger(amount)&&amount>=0&&amount<=bird.points;
+        valid&&=validAmount;
+        if (validAmount) total+=amount;
+        allocationDraft[id]=field.value;
+        setText(value,validAmount && amount?`${base} → ${base+amount}`:String(base));
+      }
+      submit.disabled=frozen||!valid||total===0||total>bird.points;
+      reset.disabled=frozen||rows.every(({field})=>!field.value||field.value==='0');
+      const remaining=bird.points-total;
+      setText(remainder,!valid?'Nhập số điểm nguyên từ 0 đến '+bird.points+'.':
+        remaining>=0?`Còn ${remaining}/${bird.points} điểm chưa phân phối.`:`Đã nhập vượt ${-remaining} điểm.`);
+    }
+    form.addEventListener('input',update);
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      if (submit.disabled) return;
+      const allocations=Object.fromEntries(rows.map(({id,field})=>[id,field.value===''?0:field.valueAsNumber]));
+      void perform('allocate-points',undefined,{allocations});
+    });
+    form.append(remainder,buttons);
+    stats.append(form);
+    update();
+  }
+
   function training(bird,stock,isActive) {
+    if (trainingBird!==bird.id) {
+      trainingBird=bird.id;
+      foodCount=1;
+      allocationDraft={};
+    }
     const box=card(controls,'Cho ăn và tăng cấp','Thức ăn tăng kinh nghiệm và thân mật.');
     const start=craneXpThresholds[bird.level-1];
     const end=craneXpThresholds[bird.level];
     meter(box,'Kinh nghiệm',end?bird.xp-start:1,end?end-start:1,
       end?`${bird.xp-start}/${end-start} EXP · Cấp ${bird.level}/50`:'Đã đạt cấp 50');
     meter(box,'Thân mật',bird.bond,100,`${bird.bond}/100`);
-    materialFact(box,craneFood,stock,1);
-    const feedXp=(bird.tier===1?30:60)*(bird.trait===3?1.2:1);
-    const xp=Math.min(feedXp,Math.max(0,(bird.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1))-bird.xp));
-    const gain=[xp>0?`+${xp} EXP`:'',bird.bond<100?`+${Math.min(5,100-bird.bond)} thân mật`:''].filter(Boolean).join(' · ');
-    const feedReason=!gain
-      ? bird.tier===1?'Dã Hạc cần tiến hóa để tiếp tục lên cấp.':'Hạc đã đạt cấp 50 và thân mật tối đa.'
-      : !stock[craneFood]?'Thiếu Thức Ăn Linh Thú.':undefined;
-    command(box,'feed',gain?'Cho ăn · '+gain:'Cho ăn',prerequisite(isActive,feedReason),'mount-primary');
+    materialFact(box,craneFood,stock);
+    feeding(box,bird,stock,isActive);
     guide(box,'hac-bai-lau','Tới bãi lau');
 
-    const stats=card(controls,'Điểm tiềm năng',`Còn ${bird.points} điểm. Nhận thêm khi Hạc lên cấp.`);
-    for (const [id,label] of Object.entries(craneAttributes)) {
-      const value=bird.attributes[id];
-      const row=fact(stats,label,String(value),attributeText[id]);
-      const reason=prerequisite(isActive,!bird.points?'Đã hết điểm tiềm năng.':undefined);
-      const point=button('+',()=>perform('point-'+id),busy||Boolean(reason),'mount-point');
-      point.setAttribute('aria-label',`Tăng ${label} lên ${value+1}`);
-      point.title=reason??`${value} → ${value+1}`;
-      row.append(point);
-    }
+    const stats=card(controls,'Điểm tiềm năng','Nhập số điểm cho từng thuộc tính rồi lưu một lần.');
+    potentialEditor(stats,bird,isActive);
     const practice=card(controls,'Luyện tập cùng Hạc',bird.tier<3
       ?'Mở từ Bạch Hạc. Xuống thú cưỡi rồi triệu Hạc và tự hạ quái ở Khê Trúc.'
       :'Triệu Hạc rồi tự hạ quái ở Khê Trúc để nhận lượt luyện tập.');

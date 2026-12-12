@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,craneProfile,
+import {craneBait,craneEvolutions,craneFeather,craneFeedBondPerFood,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
@@ -7,7 +7,7 @@ const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,name,count=1)=>({id,name,count});
 
-export function applyCraneAction(player,{id,live,targetId,proof,captureProfile}) {
+export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,amount=1,allocations}) {
   const stock=player.equipment.materials;
   const stable=player.journeys[craneJourney];
   const bird=activeCraneRecord(player);
@@ -71,12 +71,18 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
     return ok('Đã chăm sóc Hạc bị thương.',[gift(craneQuill,'Linh Vũ Sơ Khai')]);
   }
   if (id==='feed') {
-    if (!stock[craneFood] || (profile.level===50 && bird.bond===100)) return fail('Cần Thức Ăn Linh Thú và Hạc còn có thể tăng cấp hoặc thân mật.');
-    spend(craneFood,1);
-    bird.bond=Math.min(100,bird.bond+5);
-    if (profile.tier===1) bird.xp=Math.min(craneXpThresholds[4],profile.xp+(profile.trait===3?36:30));
-    else addXp(profile.trait===3?72:60);
-    return ok('Đã cho Hạc ăn.');
+    if (!Number.isSafeInteger(amount) || amount<1) return fail('Số phần thức ăn phải là số nguyên dương.');
+    const {xpPerFood,xpRemaining,bondRemaining,useful}=craneFeedPlan(profile);
+    if (!useful) return fail('Hạc đã đạt giới hạn kinh nghiệm và thân mật của bậc này.');
+    if (amount>(stock[craneFood]??0)) return fail('Chưa đủ Thức Ăn Linh Thú.');
+    if (amount>useful) return fail(`Hạc còn có thể dùng tối đa ${useful} phần mà vẫn nhận tiến độ.`);
+    const xp=Math.min(xpRemaining,amount*xpPerFood);
+    const bond=Math.min(bondRemaining,amount*craneFeedBondPerFood);
+    spend(craneFood,amount);
+    bird.xp+=xp;
+    bird.bond+=bond;
+    const gains=[xp?`+${xp} EXP`:'',bond?`+${bond} thân mật`:''].filter(Boolean);
+    return ok(`Đã cho Hạc ăn ${amount} phần · ${gains.join(' · ')}.`);
   }
   if (id==='hac-bai-dap') {
     const next=craneEvolutions[profile.tier-1];
@@ -155,10 +161,19 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
     return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE.':'Đã thu Hạc về.');
   }
   const attribute=id.startsWith('point-') && id.slice(6);
-  if (attribute && Object.hasOwn(craneAttributes,attribute)) {
-    if (!profile.points) return fail('Hạc đã dùng hết điểm tiềm năng.');
-    bird.attributes[attribute]++;
-    return ok('Đã cộng tiềm năng.');
+  const singlePoint=attribute && Object.hasOwn(craneAttributes,attribute);
+  if (singlePoint || id==='allocate-points') {
+    const request=singlePoint?{[attribute]:1}:allocations;
+    if (!request || typeof request!=='object' || Array.isArray(request)) return fail('Phân bổ điểm tiềm năng không hợp lệ.');
+    const changes=Object.entries(request);
+    if (changes.some(([key,points])=>!Object.hasOwn(craneAttributes,key) || !Number.isSafeInteger(points) || points<0)) {
+      return fail('Phân bổ điểm tiềm năng không hợp lệ.');
+    }
+    const total=changes.reduce((sum,[,points])=>sum+points,0);
+    if (!total) return fail('Hãy chọn ít nhất một điểm tiềm năng.');
+    if (total>profile.points) return fail(`Hạc còn ${profile.points} điểm tiềm năng để phân bổ.`);
+    for (const [key,points] of changes) bird.attributes[key]+=points;
+    return ok(singlePoint?'Đã cộng tiềm năng.':`Đã phân bổ ${total} điểm tiềm năng.`);
   }
   if (id==='talent-1' || id==='talent-2') {
     if (profile.tier<2) return fail('Cần Linh Hạc.');

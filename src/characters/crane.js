@@ -3,6 +3,7 @@ export const craneFlightMs = 1200;
 export const craneFlightCooldown = 12_000;
 export const craneBait = 'moi-thu-hac';
 export const craneFood = 'thuc-an-linh-thu';
+export const craneFeedBondPerFood = 5;
 export const craneFeather = 'long-hac-rung';
 export const craneQuill = 'linh-vu-so-khai';
 export const craneJourney = 'hac';
@@ -157,6 +158,15 @@ export function craneProfile(player,bird=activeCraneRecord(player)) {
   const level=craneXpThresholds.filter(amount=>bird.xp>=amount).length;
   const points=Math.max(0,level-1-Object.values(bird.attributes).reduce((sum,count)=>sum+count,0));
   return {...bird,level,points,aptitude:craneAptitude(bird),selected:player.journeys[craneJourney].selected};
+}
+
+export function craneFeedPlan(bird) {
+  const xpPerFood=(bird.tier===1?30:60)*(bird.trait===3?1.2:1);
+  const xpCap=bird.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
+  const xpRemaining=Math.max(0,xpCap-bird.xp);
+  const bondRemaining=Math.max(0,100-bird.bond);
+  const useful=Math.max(Math.ceil(xpRemaining/xpPerFood),Math.ceil(bondRemaining/craneFeedBondPerFood));
+  return {xpPerFood,xpRemaining,bondRemaining,useful};
 }
 
 export function craneAptitudeFactor(profile) {

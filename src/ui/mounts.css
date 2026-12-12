@@ -248,7 +248,7 @@ span.mount-slot-icon { font-size: 1.35rem }
 .mount-rider input { margin: 0; accent-color: #9ddbbd }
 .mount-rider { min-height: 36px; cursor: pointer }
 
-.mount-panel :is(.mount-primary, .mount-secondary, .mount-danger, .mount-point, [data-mount-turn]) {
+.mount-panel :is(.mount-primary, .mount-secondary, .mount-danger, [data-mount-turn]) {
   min-height: 36px;
   padding: 6px 10px;
   border: 1px solid #9b885d;
@@ -467,7 +467,6 @@ span.mount-slot-icon { font-size: 1.35rem }
 .mount-card > button { justify-self: start; max-width: 100% }
 .mount-card progress { width: 100%; height: 12px; accent-color: #99dab6 }
 
-.mount-point { min-width: 36px }
 .mount-choices, .mount-ranks { display: grid; gap: 5px }
 .mount-choices { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 .mount-choices .mount-card { padding: 7px; background: #122e38 }
@@ -582,3 +581,34 @@ span.mount-slot-icon { font-size: 1.35rem }
   .mount-exhibit-title { min-height: 56px }
   .mount-stage-actions { padding-block: 6px }
 }
+
+.mount-feeding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px 8px;
+}
+
+.mount-feeding label {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: .82rem;
+}
+
+.mount-panel input.mount-quantity {
+  inline-size: 4.5rem;
+  min-inline-size: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mount-feeding > :is(p, span, button[type="submit"]) { grid-column: 1 / -1 }
+.mount-feeding > button[type="submit"] { justify-self: start }
+.mount-card .mount-preview-gain { color: var(--mount-jade); font-size: .8rem }
+
+.mount-distribution { display: grid; gap: 6px }
+.mount-distribution-actions { display: flex; flex-wrap: wrap; gap: 6px }
+.mount-distribution .mount-fact > strong { white-space: nowrap }

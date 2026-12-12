@@ -10,7 +10,8 @@ import {bagCapacity,newItemInstanceId,forgeRecipes} from '../src/characters/equi
 import {lootExchanges,lootSources} from '../src/characters/loot-catalog.js';
 import {activeHuntLooks,huntLookById,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {tideExchange} from '../src/maps/harvest-sites.js';
-import {craneBait,craneFeather,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,mountSlotCount} from '../src/characters/crane.js';
+import {craneBait,craneFeather,craneFeedPlan,craneFood,craneProfile,craneProgress,craneQuill,craneSites,craneAptitude,craneJourney,
+  craneXpThresholds,mountSlotCount,restoreCraneRoster} from '../src/characters/crane.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 
 async function fixture(t) {
@@ -79,6 +80,81 @@ test('Gói Hạc chỉ thưởng theo tương tác hợp lệ, giữ tố chất
   Object.assign(changed.equipment.materials,{[craneProgress.trait]:1,[craneProgress.tier]:1,[craneProgress.xp]:0});
   const {progress}=guardProgress(snapshot,changed);
   assert.deepEqual(craneProfile(restorePlayer(progress).player),craneProfile(player));
+});
+
+test('Cho Hạc ăn nhiều phần chỉ tiêu thức ăn hữu ích và giữ nguyên tiến độ khi gửi lệnh sai',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const birdId='21bc30de-48d4-414c-99e2-100000000001';
+  const secondId='21bc30de-48d4-414c-99e2-100000000002';
+  const maxXp=craneXpThresholds.at(-1);
+  const who=await playerAccount('hac-cho-an-nhieu',player=>{
+    player.equipment.materials[craneFood]=4;
+    player.journeys[craneJourney]=restoreCraneRoster({activeId:birdId,slots:[
+      {id:birdId,trait:3,tier:1,xp:119,bond:87},
+      {id:secondId,trait:1,tier:2,xp:maxXp-7,bond:99}
+    ]});
+  });
+  const command=(id,extra={})=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},
+    birdId:craneProfile(read()).id,revision:who.read().revision,...extra});
+  const read=()=>restorePlayer(who.read().progress).player;
+  assert.deepEqual(craneFeedPlan(craneProfile(read())),{xpPerFood:36,xpRemaining:21,bondRemaining:13,useful:3});
+  const initialRevision=who.read().revision;
+  for (const amount of [0,-2,1.5,4,5,Number.MAX_SAFE_INTEGER+1,'3',null]) {
+    assert.equal((await command('feed',{amount})).status,409);
+  }
+  assert.equal((await command('feed',{amount:2,birdId:secondId})).status,409);
+  assert.equal(who.read().revision,initialRevision);
+  assert.equal(read().equipment.materials[craneFood],4);
+
+  const result=await command('feed',{amount:3});
+  assert.equal(result.status,200);
+  assert.match(result.result.message,/3 phần · \+21 EXP · \+13 thân mật/);
+  assert.deepEqual(craneFeedPlan(craneProfile(read())),{xpPerFood:36,xpRemaining:0,bondRemaining:0,useful:0});
+  assert.equal(read().equipment.materials[craneFood],1);
+  assert.equal((await command('feed',{amount:1,revision:initialRevision})).status,409);
+  assert.equal((await command('feed',{amount:1})).status,409);
+
+  assert.equal((await command('select-crane',{targetId:secondId})).status,200);
+  assert.deepEqual(craneFeedPlan(craneProfile(read())),{xpPerFood:60,xpRemaining:7,bondRemaining:1,useful:1});
+  assert.equal((await command('feed')).status,200);
+  assert.equal(craneProfile(read()).xp,maxXp);
+  assert.equal(craneProfile(read()).bond,100);
+  assert.equal(read().equipment.materials[craneFood],0);
+});
+
+test('Phân bổ điểm Hạc cộng nguyên tử và từ chối dự thảo cũ hoặc sai thuộc tính',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const birdId='36bc30de-48d4-414c-99e2-100000000001';
+  const who=await playerAccount('hac-phan-bo',player=>{
+    player.journeys[craneJourney]=restoreCraneRoster({activeId:birdId,slots:[
+      {id:birdId,trait:1,tier:2,xp:140,attributes:{guard:1}}
+    ]});
+  });
+  const command=(id,extra={})=>store.loot(who.hash,who.tab,{action:'crane',id,live:{},birdId,
+    revision:who.read().revision,...extra});
+  const read=()=>craneProfile(restorePlayer(who.read().progress).player);
+  const start=who.read().revision;
+  for (const allocations of [null,[],{}, {life:0}, {life:1,guard:-1}, {life:1.5}, {life:'1'},
+    {life:1,attack:1}, {life:3,guard:1}, {life:Number.MAX_SAFE_INTEGER,guard:1}]) {
+    assert.equal((await command('allocate-points',{allocations})).status,409);
+  }
+  assert.equal((await command('allocate-points',{allocations:{life:1},birdId:'legacy'})).status,409);
+  assert.equal(who.read().revision,start);
+  assert.deepEqual(read().attributes,{life:0,guard:1,agility:0,power:0});
+  assert.equal(read().points,3);
+
+  const allocations={life:1,guard:0,agility:1,power:0};
+  const [first,duplicate]=await Promise.all([
+    command('allocate-points',{allocations,revision:start}),
+    command('allocate-points',{allocations,revision:start})
+  ]);
+  assert.deepEqual([first.status,duplicate.status].sort(),[200,409]);
+  assert.match((first.result??duplicate.result).message,/Đã phân bổ 2 điểm tiềm năng/);
+  assert.deepEqual(read().attributes,{life:1,guard:1,agility:1,power:0});
+  assert.equal(read().points,1);
+  assert.equal((await command('point-power')).status,200);
+  assert.equal(read().attributes.power,1);
+  assert.equal(read().points,0);
 });
 
 test('Côn và bốn Hạc dùng đủ năm ô, mỗi Hạc giữ riêng tư chất và tuyến gió khi đổi hoặc thả',async t=>{

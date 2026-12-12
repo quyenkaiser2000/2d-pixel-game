@@ -1807,8 +1807,27 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!activeCrane(player,now) || player.stunUntil>now || player.mapChanging) return;
     const skill=equippedCraneSupport(player);
     if (!skill || skill.id==='dan-phong' && player.caveMotion) return;
-    const returning=skill.id==='dan-phong' && player.craneReturn?.expires>now && player.craneReturn.map===player.map;
-    return {id:skill.id,remaining:Math.max(0,(player.craneSupportReady??0)-now),returning};
+    const last=player.craneReturn;
+    const returning=skill.id==='dan-phong' && last?.expires>now && last.map===player.map;
+    const readyAt=player.craneSupportReady??now;
+    return {id:skill.id,remaining:Math.max(0,readyAt-now),returning,
+      duration:Math.max(0,readyAt-(player.craneSupportStarted??readyAt)),
+      effect:craneSupportEffect(player,now,returning)
+    };
+  }
+
+  function craneSupportEffect(player,now,returning) {
+    if (returning) {
+      const mark=player.craneReturn;
+      return {id:'dan-phong',remaining:mark.expires-now,duration:mark.expires-mark.started};
+    }
+    if (player.craneBoostUntil>now) {
+      return {id:'thanh-phong',remaining:player.craneBoostUntil-now,duration:player.craneBoostUntil-player.craneBoostStarted};
+    }
+    const shield=player.craneShield;
+    if (shield?.hp>0 && shield.until>now) {
+      return {id:'vu-ho',remaining:shield.until-now,duration:shield.until-shield.started,shield:shield.hp};
+    }
   }
 
   function activateCraneSupport(player,now) {
@@ -1836,8 +1855,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     if (player.craneSupportReady>now) return 'Kỹ năng Hạc hồi sau '+Math.ceil((player.craneSupportReady-now)/1000)+' giây.';
     if (skill.id==='dan-phong' && player.caveMotion) return 'Dẫn Phong không hoạt động trong phòng boss.';
+    player.craneSupportStarted=now;
     player.craneSupportReady=now+skill.cooldown-(bird.highTalent===1?2500:0);
     if (skill.id==='thanh-phong') {
+      player.craneBoostStarted=now;
       player.craneBoostUntil=now+3200+duration+plume*320;
       player.cranePveSlowUntil=0;
       player.craneCleanseAt=now;
@@ -1845,10 +1866,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     if (skill.id==='vu-ho') {
       const fraction=.08+(bird.attributes.life??0)*.002+plume*.012;
-      player.craneShield={until:now+4700+duration,hp:Math.ceil(player.stats.maxHp*fraction)};
+      player.craneShield={started:now,until:now+4700+duration,hp:Math.ceil(player.stats.maxHp*fraction)};
       return 'Vũ Hộ · Khiên trong vài giây.';
     }
-    player.craneReturn={map:player.map,x:state.x,y:state.y,expires:now+5500+duration+plume*450};
+    player.craneReturn={map:player.map,x:state.x,y:state.y,started:now,expires:now+5500+duration+plume*450};
     return 'Dẫn Phong · Bấm lại trong vài giây để về điểm này.';
   }
 

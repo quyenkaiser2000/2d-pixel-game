@@ -205,7 +205,7 @@ function addGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,captureProfile,getLive},now) {
+export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,captureProfile,getLive,amount,allocations},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
@@ -225,7 +225,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     const active=activeCraneRecord(player);
     if (birdId!==undefined && birdId!==active?.id) return failure('Bạn đã đổi Hạc. Hãy thao tác lại.');
     const pending=active && isCraneProof(id)?yield* findCraneProof(accountId,id,active.id):undefined;
-    const result=applyCraneAction(player,{id,live,targetId,proof:pending?.proof,captureProfile});
+    const result=applyCraneAction(player,{id,live,targetId,proof:pending?.proof,captureProfile,amount,allocations});
     if (result.error) return failure(result.error);
     ({gifts,message,training,released}=result);
     claimedIds=pending?.events;

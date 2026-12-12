@@ -55,6 +55,7 @@ import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
 import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
+import {bindCraneSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
 import { bindCharacterCreation } from './ui/character-creation.js';
@@ -289,6 +290,7 @@ const wideSkillBarLabel = skillBar.getAttribute('aria-label');
 const primarySkillButton = document.querySelector('#mobile-primary-skill');
 const craneSupportButton=document.querySelector('#crane-support-button');
 const craneSupportLabel=craneSupportButton.querySelector('#crane-support-label');
+const renderCraneSupportStatus=bindCraneSupportStatus(document.querySelector('#hud-crane-status'));
 const touchControls=matchMedia('(pointer: coarse)');
 const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
@@ -2369,10 +2371,12 @@ function syncCraneSupportButton() {
   const view=presence.me();
   const skill=view?.craneSupport;
   const definition=craneSkills.find(move=>move.id===skill?.id);
-  const available=Boolean(touchControls.matches && onlineAccount && liveHero?.hp>0 &&
+  const available=Boolean(onlineAccount && liveHero?.hp>0 &&
     !isMounted(liveHero.mounted) && !pendingMap && !playBlocked && definition);
-  if (craneSupportButton.hidden===available) craneSupportButton.hidden=!available;
-  if (!available) return;
+  renderCraneSupportStatus(available?skill:undefined);
+  const canTouch=available && touchControls.matches;
+  if (craneSupportButton.hidden===canTouch) craneSupportButton.hidden=!canTouch;
+  if (!canTouch) return;
   const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
   const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
   setText(craneSupportLabel,seconds>0?String(seconds):skill.returning?'Về':'Hạc');

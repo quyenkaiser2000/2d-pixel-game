@@ -179,8 +179,12 @@
 
   .hud-dock { bottom: var(--mobile-bottom); display: block; padding: 0 }
   .hud-skill-bar, .hud-actions { display: contents }
-  .hud-root-passives {
+  .hud-passive-stack {
     right: calc(var(--mobile-right) + var(--mobile-combat-width) + 6px);
+  }
+  .hud-crane-status {
+    grid-template-columns: minmax(24px, var(--root-badge-size)) minmax(0, 1fr);
+    max-width: 129px;
   }
   .hud-hotbar { display: block }
   .hud-skill-bar::before, .hud-skill-bar::after, .hud-actions::before { content: none }
@@ -251,6 +255,9 @@
   }
   .game-shell:has(.hud-root-passives:not([hidden])) #skill-aim-hint {
     --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + var(--root-badge-size) + 6px + var(--mobile-control-gap));
+  }
+  .game-shell:has(.hud-crane-status:not([hidden])) #skill-aim-hint {
+    --hint-right: calc(var(--mobile-right) + var(--mobile-combat-width) + 130px + var(--mobile-control-gap));
   }
 
   .pad {

@@ -1,14 +1,12 @@
+import {countdownText} from './skill-hotbar.js';
+import {setText} from './hud.js';
 import {craneSkills} from '../characters/crane.js';
 import {groundBranches} from '../characters/mount-stable.js';
-import {setText} from './hud.js';
 
 const mountSkills=[...craneSkills,...groundBranches.flatMap(branch=>branch.skills)];
-const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
-const timeLabel=ms=>seconds.format(Math.ceil(ms/100)/10)+'s';
 
 function bindEffect(panel) {
-  const name=panel.querySelector('[data-crane-status-name]');
-  const timer=panel.querySelector('[data-crane-status-time]');
+  const timer=panel.querySelector('.hud-skill-timer');
   let last, since=0;
   return (snapshot,now)=>{
     const effect=snapshot?.effect;
@@ -20,13 +18,11 @@ function bindEffect(panel) {
     if (panel.dataset.skill!==skill.id) {
       panel.dataset.skill=skill.id;
       panel.dataset.state=snapshot.returning?'returning':'active';
-      setText(name,skill.name);
+      panel.setAttribute('aria-label',skill.name);
     }
+    setText(timer,countdownText(left));
     const sweep=Math.min(100,Math.ceil(left/effect.duration*100))+'%';
     if (panel.style.getPropertyValue('--crane-sweep')!==sweep) panel.style.setProperty('--crane-sweep',sweep);
-    const label=snapshot.returning?'Về':effect.shield?'Khiên '+effect.shield:
-      'Tốc độ +'+Math.round(((skill.boost??1.15)-1)*100)+'%';
-    setText(timer,label+' · '+timeLabel(left));
   };
 }
 

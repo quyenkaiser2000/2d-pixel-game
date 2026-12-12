@@ -2,7 +2,7 @@ import { setText } from './hud.js';
 import {convergence,fiveElements,hasAwakenedConvergence} from '../skills/five-elements.js';
 
 const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
-const countdownText=ms=>`${seconds.format(Math.ceil(ms/100)/10)}s`;
+export const countdownText=ms=>`${seconds.format(Math.ceil(ms/100)/10)}s`;
 
 function createSkillButton(slot, skill) {
   const button = document.createElement('button');

@@ -1,6 +1,6 @@
 // Run from the project root with node scripts/bake-young-kun.mjs (ImageMagick).
 import {writeFileSync} from 'node:fs';
-import {imageMagick,smoothEdge,writeSample,cleanAlpha} from './sprite-pixels.mjs';
+import {imageMagick,packWebp,smoothEdge,writeSample,cleanAlpha} from './sprite-pixels.mjs';
 import {kunAngles,kunCycles,kunStride} from '../src/characters/kun-motion.js';
 import {kunMountIds} from '../src/characters/kun.js';
 
@@ -39,99 +39,33 @@ function skin(sheet,rank,angle) {
   return {image,cx,cy,left,top,right,bottom,row};
 }
 
-// Saddle-local coordinates. Propagate a travelling wave through four tail joints.
-// Fish drive laterally, whales drive vertically. Front/rear views foreshorten the stroke.
-function jointPose(skin,rank,angle,mode,phase) {
-  const {left,top,bottom,cx,cy,row}=skin;
-  const front=row===3,rear=row===4,axial=front||rear,whale=rank>=2;
-  const extent=front?cy-top:rear?bottom-cy:cx-left;
-  const power=mode==='rest'?.29:mode==='swim'?1:1.25;
-  const wave=phase*2*Math.PI;
-  const joints=Array.from({length:4},(_,i)=>{
-    const beat=wave-i*.61;
-    return {pivot:extent*(.14+i*.18),yaw:power*(whale?.055:.14)*Math.sin(beat),
-      pitch:power*(whale?.125:.07)*Math.cos(beat)};
-  });
+// Keep a fixed saddle-relative canvas across gaits. Move each cross-section
+// of the tail as a unit so the belly, face and fins cannot stretch or fold.
+function render(body,rank,angle,mode,phase) {
+  const {image,left,top,right,bottom,cx,cy,row}=body;
+  const axial=row>=3,flip=angle>=5?-1:1;
+  const extent=row===3?cy-top:row===4?bottom-cy:cx-left;
   const scale=scales[rank]*1.5;
-  return (u,v)=>{
-    const x=u-cx,y=v-cy;
-    const aft=front?-y:rear?y:-x;
-    const slope=row===1?.5:row===2?-.46:0;
-    const cross=y-slope*x;
-    let X=x,Y=y,Z=32*Math.sqrt(Math.max(0,1-(x/87)**2-((cross-30)/62)**2));
-    const fin=axial?smoothEdge((Math.abs(x)-36)/74):
-      smoothEdge((cross-32)/49)*smoothEdge((x+110)/65);
-    const flap=fin*(.22+.19*power)*Math.sin(wave+.8-fin);
-    const arm=axial?Math.max(0,Math.abs(x)-32):Math.max(0,cross-27);
-    Y+=arm*(Math.sin(flap)-.12*fin);
-    X+=axial?Math.sign(x)*arm*(Math.cos(flap)-1):arm*flap*.52;
-    if (mode==='sprint') {
-      if (axial) X-=Math.sign(x)*fin*9;
-      else X-=fin*13;
-    }
-    for (const {pivot,yaw,pitch} of joints) {
-      if (aft<=pivot) continue;
-      const lever=aft-pivot;
-      const turn=lever*Math.sin(yaw),lift=lever*Math.sin(pitch);
-      const shorten=lever*(1-Math.cos(yaw)*Math.cos(pitch));
-      if (axial) {
-        X+=turn;
-        Y+=(front?1:-1)*shorten+lift*.56;
-        Z+=lift;
-      } else {
-        X+=shorten+turn*slope;
-        Y+=lift+turn*.35;
-        Z+=turn;
-      }
-    }
-    const projection=1000/(1000-Z);
-    return {x:X*projection*scale*(angle>=5?-1:1),y:Y*projection*scale,z:Z,u,v};
-  };
-}
-
-// Rasterize a textured mesh at 1.5x gameplay resolution.
-function render(skin,pose) {
-  const {image,left,top,right,bottom}=skin;
-  const grid=[];
-  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
-  for (let v=top-3;v<=bottom+6;v+=3) {
-    const line=[];
-    for (let u=left-3;u<=right+6;u+=3) {
-      const p=pose(u,v);
-      line.push(p);
-      l=Math.min(l,p.x);r=Math.max(r,p.x);
-      t=Math.min(t,p.y);b=Math.max(b,p.y);
-    }
-    grid.push(line);
-  }
-  l=Math.floor(l);t=Math.floor(t);
-  const w=Math.ceil(r)-l+1,h=Math.ceil(b)-t+1;
-  const data=Buffer.alloc(w*h*4),depth=new Float32Array(w*h).fill(-Infinity);
-  function triangle(a,b,c) {
-    const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
-    const det=dx*ey-dy*ex;
-    if (Math.abs(det)<1e-7) return;
-    const x0=Math.ceil(Math.min(a.x,b.x,c.x)),x1=Math.max(a.x,b.x,c.x);
-    const y0=Math.ceil(Math.min(a.y,b.y,c.y)),y1=Math.max(a.y,b.y,c.y);
-    for (let y=y0;y<=y1;y++) for (let x=x0;x<=x1;x++) {
-      const s=((x-a.x)*ey-(y-a.y)*ex)/det,q=((y-a.y)*dx-(x-a.x)*dy)/det;
-      if (s< -1e-7 || q< -1e-7 || s+q>1.0000001) continue;
-      const z=a.z+s*(b.z-a.z)+q*(c.z-a.z),i=(y-t)*w+x-l;
-      if (depth[i]>=z) continue;
-      writeSample(image,width,height,a.u+s*(b.u-a.u)+q*(c.u-a.u),a.v+s*(b.v-a.v)+q*(c.v-a.v),data,i*4);
-      if (data[i*4+3]) depth[i]=z;
+  const reach=extent*(rank>=2?.18:.14);
+  const power={rest:.22,swim:.8,sprint:1}[mode];
+  const padX=axial?reach:0,padY=axial?0:reach;
+  const l=Math.floor(((flip===1?left-cx:cx-right)-padX)*scale)-1;
+  const t=Math.floor((top-cy-padY)*scale)-1;
+  const w=Math.ceil((right-left+2*padX)*scale)+4;
+  const h=Math.ceil((bottom-top+2*padY)*scale)+4;
+  const data=Buffer.alloc(w*h*4);
+  for (let i=0;i<(axial?h:w);i++) {
+    const aft=axial?(row===3?-1:1)*(t+i)/scale:-flip*(l+i)/scale;
+    const weight=smoothEdge((aft/extent-.46)/.54);
+    const shift=reach*weight*power*Math.sin(phase*2*Math.PI-weight*.85);
+    for(let j=0;j<(axial?w:h);j++) {
+      const x=axial?j:i,y=axial?i:j;
+      const u=cx+flip*(l+x)/scale-(axial?shift:0);
+      const v=cy+(t+y)/scale-(axial?0:shift);
+      writeSample(image,width,height,u,v,data,(y*w+x)*4);
     }
   }
-  for (let j=1;j<grid.length;j++) for (let i=1;i<grid[j].length;i++) {
-    const a=grid[j-1][i-1],b=grid[j-1][i],c=grid[j][i-1],d=grid[j][i];
-    triangle(a,b,c);triangle(b,c,d);
-  }
-  let x0=w,x1=0,y0=h,y1=0;
-  for (let i=0;i<w*h;i++) if (data[i*4+3]) {
-    x0=Math.min(x0,i%w);x1=Math.max(x1,i%w);
-    y0=Math.min(y0,Math.floor(i/w));y1=Math.max(y1,Math.floor(i/w));
-  }
-  return {data,stride:w,x0,y0,w:x1-x0+1,h:y1-y0+1,left:l+x0,top:t+y0};
+  return {data,w,h,left:l,top:t};
 }
 
 function bake(id,rank) {
@@ -142,10 +76,10 @@ function bake(id,rank) {
     const body=skin(sheet,rank,angle);
     for (const [mode,{count,start}] of Object.entries(kunCycles)) {
       if (frames.length!==angle*kunStride+start) throw Error('Unexpected order');
-      for(let i=0;i<count;i++) frames.push(render(body,jointPose(body,rank,angle,mode,i/count)));
+      for(let i=0;i<count;i++) frames.push(render(body,rank,angle,mode,i/count));
     }
   }
-  const size=rank<2?1792:2560;
+  const size=rank<2?1792:rank===2?2560:3072;
   let x=2,y=2,row=0;
   for(const f of [...frames].sort((a,b)=>b.h-a.h)) {
     if (x+f.w+2>size) {x=2;y+=row+4;row=0;}
@@ -155,11 +89,11 @@ function bake(id,rank) {
   if (height>4096) throw Error('Atlas too tall '+height);
   const pixels=Buffer.alloc(size*height*4);
   for(const f of frames) for(let j=0;j<f.h;j++){
-    const start=((f.y0+j)*f.stride+f.x0)*4;
+    const start=(j*f.w)*4;
     f.data.copy(pixels,((f.y+j)*size+f.x)*4,start,start+f.w*4);
   }
   console.log(id,size,height);
-  imageMagick(['-size',size+'x'+height,'-depth','8','rgba:-','-quality','90','assets/mounts/'+id+'-body.webp'],pixels);
+  packWebp('assets/mounts/'+id+'-body.webp',size,height,pixels);
   return frames.map(f=>[f.x,f.y,f.w,f.h,f.left,f.top]);
 }
 const sheets=kunMountIds.slice(0,4).map(bake);

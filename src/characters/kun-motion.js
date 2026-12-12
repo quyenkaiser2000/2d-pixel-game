@@ -29,7 +29,7 @@ export function createKunMotion() {
     return {
       index:(angle<0?3:angle)*kunStride+cycle.start+step,
       lean:mode==='rest'?0:(mode==='sprint'?.12:.045)+.025*Math.sin(phase*2*Math.PI),
-      lift:Math.sin(phase*2*Math.PI)*(mode==='rest'?1.3:mode==='swim'?2:2.7)
+      lift:Math.sin(phase*2*Math.PI)*(mode==='rest'?.35:mode==='swim'?.6:.8)
     };
   };
 }

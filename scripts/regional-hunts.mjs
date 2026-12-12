@@ -1,3 +1,4 @@
+import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
 import {inStrikeArea} from '../src/net/pvp-rules.js';
@@ -22,7 +23,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
   const key=species.id+':'+(index+1), radius=radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
-  let attack, impact;
+  let attack, impact, tideUntil=0;
   const hazardHits=new Set();
   const contributions=new Map();
   const releaseAttack=()=>pack.delete(key);
@@ -31,6 +32,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
   function reset() {
     releaseAttack();
     contributions.clear();
+    tideUntil=0;
     retreatAt=0;
     sequence=0;
     Object.assign(state,home,{hp:species.hp,phase:'idle',dx:0,dy:1});
@@ -103,7 +105,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range) {
       state.phase='chase';
-      move(target,species.elite?74:61,dt);
+      move(target,species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
@@ -131,6 +133,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
       const accountId=Number(player.accountId);
       const dealt=Math.min(state.hp,damage);
       state.hp-=dealt;
+      tideUntil=Math.max(tideUntil,at+kunHit(player,dealt,at));
       if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
       if (!state.hp) {
         releaseAttack();

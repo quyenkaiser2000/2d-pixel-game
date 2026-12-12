@@ -1,3 +1,4 @@
+import {kunBranch} from './kun.js';
 import {tigerJourney,restoreTigerRoster} from './tiger.js';
 import {craneJourney,restoreCraneRoster} from './crane.js';
 import {deerJourney,restoreDeerRoster} from './deer.js';
@@ -81,6 +82,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (deer) player.journeys[deerJourney]=deer;
   const tiger=restoreTigerRoster(save?.journeys?.[tigerJourney],stable,deer);
   if (tiger) player.journeys[tigerJourney]=tiger;
+  const kun=kunBranch.restoreRoster(save?.journeys?.kun,stable,deer,tiger);
+  if (kun) player.journeys.kun={...kun,legacy:save.journeys.kun.legacy===true};
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

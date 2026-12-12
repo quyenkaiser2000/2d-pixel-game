@@ -16,7 +16,10 @@ const regionalIcons=new Set([
   'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
 ]);
 
-const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',
+const materialAliases={
+  'ngoc-linh-ngu':'trieu-ngoc',
+  'ngoc-van-ly':'lien-tam-chau','ngoc-linh-kinh':'bang-mach-tinh-hach','an-hai-kinh':'vo-hai-loa','ngoc-hai-luu':'hai-linh-chau',
+  'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',
   'moi-thuan-ho':'thanh-lien-tu','ho-nha-thach':'truc-bi','ho-ngoc-so-khai':'linh-lo',
   'ho-an-lam':'tung-moc-tam','ho-an-huyen':'bang-mach-tinh-hach','ho-an-than':'lien-tam-chau',
   'ho-phach':'trieu-ngoc','ho-bi-kip-loi-anh':'ban-ve',
@@ -24,6 +27,7 @@ const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fr
   'loc-qua-rung':'tung-moc-tam','loc-ngoc-bach':'bang-mach-tinh-hach','loc-an-tien':'lien-tam-chau',
   'loc-ngoc-truc':'trieu-ngoc','loc-bi-kip-van-bo':'ban-ve'};
 export function materialIconUrl(id) {
+  if (id==='thuy-lan') return new URL('../../assets/ui/mounts/thuy-lan.webp',import.meta.url).href;
   id=materialAliases[id]??id;
   if (regionalIcons.has(id) || id?.startsWith('ban-ve-')) {
     return new URL(`../../assets/ui/loot/${id.startsWith('ban-ve-')?'ban-ve':id}.png`,import.meta.url).href;

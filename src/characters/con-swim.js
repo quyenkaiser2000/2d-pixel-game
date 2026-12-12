@@ -1,3 +1,7 @@
+import {drawKunRider} from './mounted-rider.js';
+import {createKunMotion} from './kun-motion.js';
+import {kunMountIds} from './kun.js';
+import {drawTide,drawYoungKun,kunHeights} from './kun-art.js';
 import {tigerNameplateHeight} from './tiger-art.js';
 import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
@@ -9,7 +13,7 @@ import {drawConSaddle} from './con-saddle.js';
 import {conPairImage} from './con-pair-art.js';
 import {conPairAtlasOrigin, conPairBounds, conPairDensity} from './con-pair-frames.js';
 import {conSwimFrames, createConMotion} from './con-pair-motion.js';
-import {conRiderCell, crestBox, riderCell, riderDensity, riderDirections, riderHip, riderSkinRows, seatPose,
+import {crestBox, seatPose,
   swimAtlasOrigin, swimBounds, swimDensity, swimSeats} from './con-seat-motion.js';
 
 export const conSeatHeight = 81;
@@ -27,38 +31,41 @@ const views = {
 };
 
 const artScale = .88;
-const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
+  if (kunMountIds.includes(hero.mounted)) return kunHeights[kunMountIds.indexOf(hero.mounted)]-3;
   if (isCrane(hero.mounted)) return craneNameplateHeight(hero);
   if (isTiger(hero.mounted)) return tigerNameplateHeight(hero);
   if (isDeer(hero.mounted)) return deerNameplateHeight(hero);
   return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.jumpHeight;
 }
 
-export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
+export function createConRenderer(ctx, atlases) {
+  const {conSwim,conCrest}=atlases;
   const motion = createConMotion();
+  const youngMotion=createKunMotion();
 
-  function drawRider(direction, frame, player) {
-    const skin = Object.hasOwn(riderSkinRows, player.skin) ? riderSkinRows[player.skin] :
-      (player.appearance === 'female' ? 0 : 1);
-    const [column,line] = conRiderCell(skin,Math.max(0,riderDirections.indexOf(direction)),frame);
-    ctx.drawImage(conRiders,column*riderTile,line*riderTile,riderTile,riderTile,
-      -riderHip[0],-riderHip[1],riderCell,riderCell);
-  }
 
   return function drawCon(hero, now, reduced, withRider=true) {
     const {direction, stride, player} = hero;
     const {row,shadow,flip,forelock} = views[direction] ?? south;
     const axis = directions[direction] ?? directions[2];
     const frame = motion(now,stride>0,reduced);
+    const tier=kunMountIds.indexOf(hero.mounted)+1;
     const [shadowX,shadowY] = shadow;
+    const shadowScale=tier && tier<5 ? .39+tier*.11 : 1;
 
     ctx.save();
     ctx.fillStyle = '#182d4a32';
     ctx.beginPath();
-    ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, Math.PI*2);
+    ctx.ellipse(-axis.x*16*shadowScale, -axis.y*8*shadowScale+2, shadowX*shadowScale, shadowY*shadowScale, axis.x * axis.y * .49, 0, Math.PI*2);
     ctx.fill();
+    if (tier) drawTide(ctx,tier,hero,now,reduced);
+    if (tier && tier<5) {
+      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider);
+      ctx.restore();
+      return;
+    }
     const wake=equippedHuntLook(player,'mountWake');
     if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
     const fin=equippedHuntLook(player,'mountFin');
@@ -95,8 +102,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row);
     ctx.scale(flip ? -1 : 1, 1);
-    ctx.imageSmoothingEnabled = screenScale < riderDensity;
-    if (withRider) drawRider(direction,fallback,player);
+    if (withRider) drawKunRider(ctx,atlases,hero,0,1);
     ctx.restore();
 
     // Only the blue center horn occludes the rider, using its painted silhouette.

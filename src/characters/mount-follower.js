@@ -5,7 +5,7 @@ import {directions,directionFromVector} from './directions.js';
 export function createMountFollower() {
   let actor,previous,trail=[],length=0,heading,lastMove;
   return (hero,now)=>{
-    const kind=hero.craneCompanion?'crane':hero.tigerCompanion?'tiger':hero.deerCompanion?'deer':undefined;
+    const kind=hero.kunCompanion?'kun':hero.craneCompanion?'crane':hero.tigerCompanion?'tiger':hero.deerCompanion?'deer':undefined;
     if (!kind || hero.ko || hero.hp<=0) { actor=undefined; return; }
     const gap=hero.mounted?122:60;
     const {x,y}=hero;
@@ -49,6 +49,7 @@ export function createMountFollower() {
       const distance=Math.hypot(dx,dy);
       const speed=hero.mounted ? 165+Math.min(distance*4,245) : Math.min(220,120+distance*4);
       const step=Math.min(distance,speed*dt);
+      actor.kunChasing=kind==='kun' && step>dt*200;
       if (distance>.5 && step>0) {
         actor.direction=directionFromVector(dx,dy);
         actor.x+=dx*step/distance;
@@ -57,6 +58,7 @@ export function createMountFollower() {
       } else if (dt>0) actor.stride=0;
     }
     previous={x,y,time:now};
+    actor.kunCompanion=hero.kunCompanion;
     actor.tigerCompanion=hero.tigerCompanion;
     actor.deerCompanion=hero.deerCompanion;
     actor.tigerBoost=hero.tigerBoost;

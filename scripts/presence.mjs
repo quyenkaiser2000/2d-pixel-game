@@ -1,4 +1,5 @@
-import {companion,rememberRide,createMountCombat,absorbCraneShield,mountBoost,pruneEffects,returnMark} from './mount-combat.mjs';
+import {kunBranch,kunMountIds} from '../src/characters/kun.js';
+import {kunHit,tickKunRecovery,companion,rememberRide,createMountCombat,absorbCraneShield,mountBoost,pruneEffects,returnMark} from './mount-combat.mjs';
 import {tigerBranch,tigerMountIds} from '../src/characters/tiger.js';
 import {rankWorldBossDamage} from './world-boss.mjs';
 import {mapLandings,mapLanding,atTravelPoint} from '../src/maps/travel.js';
@@ -147,7 +148,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
-  const craneCapture=createCraneCapture({includeDeer:true,includeTiger:true});
+  const craneCapture=createCraneCapture({includeDeer:true,includeTiger:true,includeKun:true});
   const healthStore = createPresenceHealth(persistence);
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
@@ -181,7 +182,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           send(socket,{t:'ice-boss-result',m:iceVeinMapId,...result});
         }
       },
-      onDamage(player,dealt) {
+      onDamage(player,dealt,now) {
+        kunHit(player,dealt,now);
         const room=player.dungeonRoom;
         if (!room || room.preview || room.defeatedAt || player.accountId==null) return;
         const damage=damageByRoom.get(room)??new Map();
@@ -240,7 +242,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const emptyKunRanking=rankWorldBossDamage([]);
   let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
-    onDamage(player,dealt) {
+    onDamage(player,dealt,now) {
+      kunHit(player,dealt,now);
       if (player.accountId==null || !(dealt>0)) return;
       const life=kunEncounter.life();
       if (kunContributionLife!==life) {
@@ -427,7 +430,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
-        tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
+        kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -445,6 +448,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.spiritRoots = profile.spiritRoots;
           actor.mountSlotFree=profile.mountSlotFree;
           actor.deer=profile.deer;
+          actor.kun=profile.kun;
+          actor.legacyCon=profile.legacyCon;
           actor.tiger=profile.tiger;
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
@@ -675,6 +680,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (isCrane(input.mt) && craneMounts[(player.crane?.tier??0)-1]?.id!==input.mt) input.mt=undefined;
           if (isDeer(input.mt) && (!strict(player) || deerMountIds[(player.deer?.tier??0)-1]!==input.mt)) input.mt=undefined;
+          if (input.mt==='con-bac-minh' && strict(player) && !player.legacyCon) input.mt=undefined;
+          if (kunMountIds.includes(input.mt) && (!strict(player) || kunMountIds[(player.kun?.tier??0)-1]!==input.mt)) input.mt=undefined;
           if (isTiger(input.mt) && (!strict(player) || tigerMountIds[(player.tiger?.tier??0)-1]!==input.mt)) input.mt=undefined;
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
@@ -703,7 +710,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
             const boost=mountBoost(player,'deer',now)*mountBoost(player,'tiger',now)*mountBoost(player,'crane',now);
-            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost;
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*(player.tideUntil>now ? .8 : 1);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -919,6 +926,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const pet=companion(player);
       if (pet?.kind==='crane' && pveSupportAllowed(player,now)) return 1+(pet.animal.attributes.power??0)*.004+craneAptitudeFactor(pet.animal)*.04;
       if (pet?.kind==='deer') return 1+deerBranch.huntBonus(pet.animal);
+      if (pet?.kind==='kun') return 1+kunBranch.huntBonus(pet.animal);
       if (pet?.kind==='tiger') return 1+tigerBranch.huntBonus(pet.animal);
       return 1;
     },
@@ -1183,6 +1191,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player.combatRide && (now>=Math.max(player.combatRide.until,player.mountEffects?.ride?.until??0) || player.health.deadUntil || player.health.meditator)) {
       player.combatRide=undefined;
     }
+    tickKunRecovery(player,now);
     pruneEffects(player,now);
     if (player.supportPending==null) return;
     if (player.stunUntil>now && now-player.supportPending<meditationCombatDelayMs) return;
@@ -1190,6 +1199,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!strict(player) || player.stunUntil>now) return;
     if (mountCombat.cast(player,now)) {
       player.cranePveSlowUntil=0;
+      player.tideUntil=0;
       send(player.ws,{t:'status',m:player.map,cleanseSlow:true});
     }
   }
@@ -1293,6 +1303,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     });
     const absorbed = absorbCraneShield(target, incoming, contact?.at ?? now);
     const damage = incoming - absorbed;
+    const slow=kunHit(attacker,Math.min(target.health.hp,damage),now);
+    if (slow) {
+      target.tideUntil=Math.max(target.tideUntil??0,now+slow);
+      send(target.ws,{t:'status',m:target.map,stun:0,slow,fraction:.2});
+    }
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
     const ko = target.health.hp === 0;
@@ -1870,7 +1885,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const deer=mountBoost(player,'deer',now);
     const tiger=mountBoost(player,'tiger',now);
     return {hc:pet?.kind==='crane'?pet.animal.tier:undefined,lc:pet?.kind==='deer'?pet.animal.tier:undefined,
-      tc:pet?.kind==='tiger'?pet.animal.tier:undefined,craneBoost:crane>1 || undefined,
+      kc:pet?.kind==='kun'?pet.animal.tier:undefined,tc:pet?.kind==='tiger'?pet.animal.tier:undefined,craneBoost:crane>1 || undefined,
       craneRate:crane>1.15?crane:undefined,deerBoost:deer>1?deer:undefined,tigerBoost:tiger>1?tiger:undefined};
   }
 
@@ -1912,7 +1927,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, otherCompanion, crane, mountSlotFree, deer, tiger, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1923,6 +1938,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
       if (mountSlotFree!==undefined) player.mountSlotFree=mountSlotFree;
+      if (legacyCon!==undefined) player.legacyCon=legacyCon;
+      if (kun!==undefined) {
+        player.kun=kun;
+        if (kunMountIds.includes(player.state?.mt) && player.state.mt!==kunMountIds[(kun?.tier??0)-1]) player.state.mt=undefined;
+      }
       if (tiger!==undefined) {
         player.tiger=tiger;
         if (isTiger(player.state?.mt) && player.state.mt!==tigerMountIds[(tiger?.tier??0)-1]) player.state.mt=undefined;
@@ -2202,6 +2222,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ...elementSnapshot(player,now),
         he:escort,
         ...mountView(player,now),
+        lootSpeed:kunMountIds.includes(mt) && fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,now) || undefined,
         hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
           player.health.meditator?.player !== player ? mt : undefined,
@@ -2217,7 +2238,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         jl:jl ? Math.max(0, jl - age / 1000) : undefined});
     }
     craneCapture.tick(now);
-    const wildCranes=craneCapture.snapshot();
+    const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
     for (const [ws, player] of players) {
       if (ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
@@ -2237,7 +2258,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           ...mountView(player,now),
           ...mountCombat.snapshot(player,now),
           hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
-          wildCranes:player.map===craneMap?wildCranes:undefined,
+          wildCranes:player.map===craneMap?wildCranes:player.map===kunBranch.map?fish:undefined,
           craneCapture:craneCapture.progress(player,now),
           craneSlow:player.cranePveSlowUntil>now || undefined,
           ...player.cranePending,

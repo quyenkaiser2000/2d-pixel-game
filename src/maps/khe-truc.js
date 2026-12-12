@@ -327,7 +327,7 @@ export function createMap(ctx, atlases) {
   buildMap();
   const injuredCrane=craneSites.find(site=>site.id==='hac-linh-vu');
   objects.push({...injuredCrane,type:'wild-crane',wounded:true,d:-1,w:46,h:69});
-  for (const guide of [craneFlockGuide,...groundBranches.map(branch=>branch.flockGuide)]) prop('flock-sign',guide.x,guide.y,94,42,(g,w,h)=>{
+  for (const guide of [craneFlockGuide,...groundBranches.filter(b=>b.map==='khe-truc').map(branch=>branch.flockGuide)]) prop('flock-sign',guide.x,guide.y,94,42,(g,w,h)=>{
     pixel(g,17,12,4,h-12,'#4f3c2d');
     pixel(g,w-21,12,4,h-12,'#4f3c2d');
     pixel(g,17,13,1,h-14,'#9c8053');
@@ -339,7 +339,7 @@ export function createMap(ctx, atlases) {
     g.font='bold 12px Lora, Georgia, serif';
     g.fillText(guide.name,w/2,23);
   });
-  const taskSites=[...craneSites.filter(site=>!site.route),...groundBranches.flatMap(branch=>branch.sites)];
+  const taskSites=[...craneSites.filter(site=>!site.route),...groundBranches.filter(b=>b.map==='khe-truc').flatMap(branch=>branch.sites)];
 
   const canWalk=(x,y)=>kheTrucCanWalk(x,y) &&
     !solids.some(([a,b,w,h])=>x>a-2&&x<a+w+2&&y>b-2&&y<b+h+2);

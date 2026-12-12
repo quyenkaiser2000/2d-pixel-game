@@ -1,3 +1,4 @@
+import {kunHit} from './mount-combat.mjs';
 import {duringElementCast,elementHit} from './five-elements.mjs';
 import {directions} from '../src/characters/directions.js';
 import {spiritRootModifiers} from '../src/characters/spirit-root-passives.js';
@@ -47,7 +48,12 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
     clock=now;
     Object.assign(hero,player.state,{hp:player.health.hp,direction:player.state.d??2,
       jumpHeight:now-player.stateAt<=200 ? player.state.j?.[0]??0 : 0});
-    try { return action(); }
+    const before=enemy.wolf.hp;
+    try {
+      const result=action();
+      kunHit(player,before-enemy.wolf.hp,now);
+      return result;
+    }
     finally { actor=saved;Object.assign(hero,previous); }
   }
   const alive=player=>player.state && !player.health.deadUntil && player.health.hp>0 && world.canWalk(player.state.x,player.state.y);

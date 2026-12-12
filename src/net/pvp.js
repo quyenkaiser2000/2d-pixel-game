@@ -677,6 +677,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     hero.craneRate=me?.craneRate??(me?.craneBoost?1.15:1);
     hero.deerBoost=me?.deerBoost??1;
     hero.tigerBoost=me?.tigerBoost??1;
+    hero.kunCompanion=me?.kc;
     hero.tigerCompanion=me?.tc;
     hero.craneSlow=me?.craneSlow===true;
     hero.craneCompanion=me?.hc;

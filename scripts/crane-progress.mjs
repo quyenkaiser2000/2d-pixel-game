@@ -16,6 +16,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   const stable=player.journeys[craneJourney];
   const bird=activeCraneRecord(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
+  const firstSlot=player.journeys.kun?.legacy?2:1;
   const vacant=mountStableSlots(player).indexOf(null);
   if (wildCraneSite(id)) {
     const {trait,potential}=captureProfile??{};
@@ -23,7 +24,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
         !potential.every(score=>Number.isInteger(score) && score>=cranePotentialMin && score<=cranePotentialMax)) {
       return fail('Hãy thuần hóa Dã Hạc trong khu vực đàn Hạc.');
     }
-    if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi.');
+    if (vacant<0) return fail('Đã dùng hết ô thú cưỡi.');
     const roster=stable??(player.journeys[craneJourney]=restoreCraneRoster({slots:[]}));
     const captured=restoreCrane({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;
@@ -31,7 +32,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
       roster.activeId=captured.id;
       roster.selected=mountStableSlots(player).filter(Boolean).length===1?'hac':'con';
     }
-    return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)} · Tố chất ${craneTraits[captured.trait]}.`);
+    return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+firstSlot} · Tư chất ${craneAptitude(captured)} · Tố chất ${craneTraits[captured.trait]}.`);
   }
   if (id==='select-crane' || id==='release-crane') {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
@@ -40,7 +41,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     const slot=stable.slots[index];
     if (id==='select-crane') {
       stable.activeId=slot.id;
-      return ok('Đã chọn '+(slot.name||'Hạc ở ô '+(index+2))+'.');
+      return ok('Đã chọn '+(slot.name||'Hạc ở ô '+(index+firstSlot))+'.');
     }
     if (slot.deployed) return fail('Hãy thu Hạc về trước khi thả.');
     const next=craneEvolutions[slot.tier-1];
@@ -48,7 +49,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     stable.slots[index]=null;
     if (stable.activeId===slot.id) stable.activeId=stable.slots.find(Boolean)?.id??null;
     if (!stable.activeId) stable.selected='con';
-    return {...ok(`Đã thả Hạc. Ô ${index+2} đã trống.`),released:slot.id};
+    return {...ok(`Đã thả Hạc. Ô ${index+firstSlot} đã trống.`),released:slot.id};
   }
   if (!bird) return fail('Hãy thuần hóa Hạc trước.');
   const profile=craneProfile(player);

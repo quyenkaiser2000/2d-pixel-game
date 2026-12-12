@@ -1,3 +1,5 @@
+import {kunBranch} from '../src/characters/kun.js';
+import {canWalk as pondWalk} from '../src/maps/lien-vu/layout.js';
 import {tigerFlockBounds,tigerTraits,wildTigerSites} from '../src/characters/tiger.js';
 import {randomInt} from 'node:crypto';
 import {
@@ -12,33 +14,35 @@ const separation=35;
 const normalSpeed=20;
 const maxTickMs=200;
 const mountFlocks=[
+  {sites:kunBranch.wildSites,bounds:kunBranch.flockBounds,name:'Linh Ngư',traits:kunBranch.traits},
   {sites:wildCraneSites,bounds:craneFlockBounds,name:'Hạc',traits:craneTraits},
   {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',traits:deerTraits},
   {sites:wildTigerSites,bounds:tigerFlockBounds,name:'Hổ',traits:tigerTraits}
 ];
 
-export function createCraneCapture({random=randomInt,includeDeer=false,includeTiger=false}={}) {
-  const flocks=mountFlocks.filter(({sites})=>sites===wildCraneSites || (sites===wildDeerSites?includeDeer:includeTiger));
+export function createCraneCapture({random=randomInt,includeDeer=false,includeTiger=false,includeKun=false}={}) {
+  const flocks=mountFlocks.filter(({sites})=>sites===kunBranch.wildSites?includeKun:sites===wildCraneSites || (sites===wildDeerSites?includeDeer:includeTiger));
   const attempts=new Map();
   const birds=new Map();
   let previousTick=Date.now();
 
-  function free(x,y,except,spacing=separation) {
-    if (!kheTrucCanWalk(x,y)) return false;
+  function free(x,y,except,spacing=separation,bounds=except?.flock.bounds) {
+    if (!(bounds===kunBranch.flockBounds?pondWalk:kheTrucCanWalk)(x,y)) return false;
     for (const bird of birds.values()) {
-      if (bird!==except && !bird.respawnAt && Math.hypot(bird.x-x,bird.y-y)<spacing) return false;
+      if (bird.flock.bounds===bounds && bird!==except && !bird.respawnAt && Math.hypot(bird.x-x,bird.y-y)<spacing) return false;
     }
     return true;
   }
 
-  function findSpawn({left,right,top,bottom}) {
+  function findSpawn(bounds) {
+    const {left,right,top,bottom}=bounds;
     for (let i=0;i<48;i++) {
       const x=random(left,right+1), y=random(top,bottom+1);
-      if (free(x,y,undefined,separation+5)) return {x,y};
+      if (free(x,y,undefined,separation+5,bounds)) return {x,y};
     }
     // Fall back to a spaced grid if the random samples hit occupied spots.
     for (let y=top;y<=bottom;y+=10) for (let x=left;x<=right;x+=10) {
-      if (free(x,y,undefined)) return {x,y};
+      if (free(x,y,undefined,separation,bounds)) return {x,y};
     }
   }
 
@@ -150,13 +154,14 @@ export function createCraneCapture({random=randomInt,includeDeer=false,includeTi
     }
   }
 
-  function snapshot() {
+  function snapshot(map) {
     const active=[],gone=[];
     for (const [id,bird] of birds) {
+      if (map && bird.site.map!==map) continue;
       if (bird.respawnAt) gone.push(id);
       else active.push({id,...(bird.site.kind&&{kind:bird.site.kind}),x:Math.round(bird.x*10)/10,y:Math.round(bird.y*10)/10,d:bird.d,moving:bird.moving});
     }
-    return {birds:active,gone,busy:[...attempts.keys()]};
+    return {birds:active,gone,busy:[...attempts.keys()].filter(id=>!map || birds.get(id).site.map===map)};
   }
 
   return {begin,tick,progress,snapshot,

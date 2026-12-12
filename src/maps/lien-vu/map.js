@@ -1,3 +1,7 @@
+import {createWildCraneView} from '../wild-crane-view.js';
+import {presence} from '../../net/presence.js';
+import {kunBranch} from '../../characters/kun.js';
+import {createConRenderer} from '../../characters/con-swim.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
@@ -38,7 +42,10 @@ function drawWading(g,hero,reducedMotion) {
   }
 }
 
-export function createMap(ctx) {
+export function createMap(ctx,atlases={}) {
+  const flockView=createWildCraneView();
+  const wildCranes=()=>flockView(presence.me()?.wildCranes,performance.now());
+  const drawFish=createConRenderer(ctx,atlases);
   const {art,objects:scenery,drawWater}=createTerrain();
   const objects=scenery.slice().sort((a,b)=>a.y-b.y);
 
@@ -51,7 +58,7 @@ export function createMap(ctx) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1,lockedWildCrane=()=>undefined) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
     const zoomTarget=()=>(.86-.06*dockView())*mountZoomTarget(hero);
     const frame=(width,height)=>{
@@ -101,6 +108,41 @@ export function createMap(ctx) {
       for(const wave of effects.windWaves) if(wave.age<wave.life) effects.traceSnow(wave);
       effects.drawWaterRipples();
       actor.drawDashGhosts();
+      const active=kunBranch.activeRecord(hero.player);
+      ctx.save();
+      ctx.font='bold 12px serif';
+      ctx.textAlign='center';
+      ctx.lineWidth=3;
+      ctx.strokeStyle='#14272d';
+      ctx.fillStyle='#ffe7a6';
+      for (const site of [kunBranch.flockGuide,...kunBranch.sites]) {
+        if (site!==kunBranch.flockGuide && !kunBranch.visibleSite(site,active,hero.mounted??null)) continue;
+        const label=site===kunBranch.flockGuide?site.name:'◆ '+site.name;
+        const base=site===kunBranch.flockGuide?site.y+55:site.y;
+        ctx.strokeText(label,site.x,base);
+        ctx.fillText(label,site.x,base);
+      }
+      ctx.restore();
+      const lock=lockedWildCrane();
+      for (const fish of [...wildCranes()].sort((a,b)=>a.y-b.y)) {
+        fish.onScreen=fish.x>=left && fish.x<=left+width && fish.y>=top && fish.y<=top+height;
+        if (!fish.onScreen || fish.kind!=='kun') continue;
+        fish.hitBox={x:fish.x-24,y:fish.y-41,w:48,h:42};
+        ctx.save();
+        ctx.translate(fish.x,fish.y);
+        if (lock===fish.id) {
+          ctx.beginPath();
+          ctx.ellipse(0,0,21,8,0,0,Math.PI*2);
+          ctx.fillStyle='#a8323957';
+          ctx.fill();
+          ctx.lineWidth=2;
+          ctx.strokeStyle='#ff4840';
+          ctx.stroke();
+        }
+        ctx.scale(.55,.55);
+        drawFish({mounted:'linh-ngu',direction:fish.d,stride:fish.moving?1:0},time,reduced,false);
+        ctx.restore();
+      }
 
       let heroDrawn=false;
       for(const item of objects) {
@@ -121,7 +163,7 @@ export function createMap(ctx) {
 
   return {
     title:'Liên Vụ Đàm',mapWidth,mapHeight,spawn,canWalk,movementSpeedAt,zoneAt,objects,trainingPosts:[],terrainNoise,
-    createOverview,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
+    wildCranes,createOverview,createRenderer,leavesFootprint:()=>false,emitsDashDust:dryGround,
     environment:{
       palette:{
         cloudLight:['#a7b593','#ced4ac'],cloudShadow:'#697d6e',cloudMid:'#91a38a',

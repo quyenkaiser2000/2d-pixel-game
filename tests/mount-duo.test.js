@@ -37,7 +37,7 @@ test('Cưỡi Hạc và triệu Hạc khác giữ khiên và tăng tốc sau khi
 });
 
 test('Thú xuất chiến chạy theo đường đi, không nhảy vị trí khi quay đầu, dừng và lên xuống thú',()=>{
-  for (const kind of ['crane','deer','tiger']) {
+  for (const kind of ['crane','deer','tiger','kun']) {
     const follow=createMountFollower();
     const hero={x:0,y:0,direction:1,hp:100,[kind+'Companion']:4};
     let last={...follow(hero,0)};
@@ -60,7 +60,7 @@ test('Thú xuất chiến chạy theo đường đi, không nhảy vị trí khi
 });
 
 test('Thú theo sau giảm tốc khi đi bộ, giữ tốc độ cũ khi cưỡi',()=>{
-  for (const kind of ['crane','deer','tiger']) {
+  for (const kind of ['crane','deer','tiger','kun']) {
     for (const mounted of [undefined,'than-ho']) {
       for (const distance of [10,100]) {
         const follow=createMountFollower();

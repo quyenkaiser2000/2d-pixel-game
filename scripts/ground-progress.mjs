@@ -14,6 +14,8 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   const stock=player.equipment.materials;
   const stable=player.journeys[journey];
   const animal=activeRecord(player);
+  const patient=kind==='kun'?names[0]:label;
+  const firstSlot=player.journeys.kun?.legacy?2:1;
   const vacant=mountStableSlots(player).indexOf(null);
   const spend=(item,amount=1)=>{stock[item]-=amount;};
   const addXp=(amount,limit=craneXpThresholds.at(-1))=>{animal.xp=Math.min(limit,animal.xp+amount);};
@@ -22,7 +24,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     const {trait,potential}=captureProfile??{};
     if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
         !potential.every(score=>Number.isInteger(score)&&score>=cranePotentialMin&&score<=cranePotentialMax)) {
-      return fail(`Hãy thuần hóa Sơn ${label} tại bãi ${label}.`);
+      return fail(`Hãy thuần hóa ${names[0]} tại bãi ${label}.`);
     }
     if (vacant<0) return fail('Cần một ô thú cưỡi trống.');
     const roster=stable??(player.journeys[journey]=restoreRoster({slots:[]}));
@@ -32,7 +34,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
       roster.activeId=captured.id;
       roster.selected=mountStableSlots(player).filter(Boolean).length===1;
     }
-    return ok(`Đã thuần hóa Sơn ${label} ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)} · Tố chất ${traits[trait]}.`);
+    return ok(`Đã thuần hóa ${names[0]} ở ô ${vacant+firstSlot} · Tư chất ${craneAptitude(captured)} · Tố chất ${traits[trait]}.`);
   }
   if (id==='select-'+kind || id==='release-'+kind) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
@@ -41,15 +43,15 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     const slot=stable.slots[index];
     if (id==='select-'+kind) {
       stable.activeId=slot.id;
-      return ok(`Đã chọn ${label} ở ô ${index+2}.`);
+      return ok(`Đã chọn ${label} ở ô ${index+firstSlot}.`);
     }
     if (slot.deployed) return fail(`Hãy thu ${label} về trước khi thả.`);
     stable.slots[index]=null;
     if (stable.activeId===targetId) stable.activeId=stable.slots.find(Boolean)?.id??null;
     if (!stable.activeId) stable.selected=false;
-    return ok(`Đã thả ${label}. Ô ${index+2} đã trống.`);
+    return ok(`Đã thả ${label}. Ô ${index+firstSlot} đã trống.`);
   }
-  if (!animal) return fail(`Hãy thuần hóa Sơn ${label} trước.`);
+  if (!animal) return fail(`Hãy thuần hóa ${names[0]} trước.`);
   if (id==='deploy' || id==='recall') {
     const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):animal;
     if (!pet || pet.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
@@ -68,40 +70,45 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (id==='feed') return feedMount(animal,label,stock,food,amount,branch.feedPlan(profile));
   if (id===journey+'-cham-soc') {
     if (animal.tier!==1 || animal.healed || profile.level<5 || !stock[food]) {
-      return fail(`Đưa Sơn ${label} cấp 5 và một Thức Ăn Linh Thú đến chỗ ${label} bị thương.`);
+      return fail(`Đưa ${names[0]} cấp 5 và một Thức Ăn Linh Thú đến chỗ ${patient} bị thương.`);
     }
     spend(food);
     animal.healed=true;
-    return ok(`Đã chăm sóc ${label} bị thương.`,[gift(trials[0].item)]);
+    return ok(`Đã chăm sóc ${patient} bị thương.`,[gift(trials[0].item)]);
   }
   const trail=trailPoint(id);
   if (trail) {
     const stage=trail.tier-2;
     const index=animal.trail[stage];
     if (animal.tier!==trail.tier || live?.mountId!==mountIds[animal.tier-1]) {
-      return fail(`Hãy cưỡi đúng bậc ${label} để qua đường núi.`);
+      return fail(`Hãy cưỡi đúng bậc ${label} để qua mốc.`);
     }
     if (trail.points[index]?.id!==id) return fail('Hãy đi qua các mốc theo thứ tự trong tab Tiến hóa.');
     animal.trail[stage]++;
-    animal.practice=Math.min(100,animal.practice+2);
+    if (skills.some(skill=>skill.manual)) animal.practice=Math.min(100,animal.practice+2);
     if (index!==trail.points.length-1) return ok(`Đã qua mốc ${index+1}/${trail.points.length} của ${trail.label}.`);
     addXp(trail.xp);
     const gifts=[gift(trail.reward)];
-    if (trail.tier===3) gifts.push(gift(equipment[0].enhance,2),gift(skills[1].manual));
+    if (trail.tier===3) {
+      gifts.push(gift(equipment[0].enhance,2));
+      if (skills[1].manual) gifts.push(gift(skills[1].manual));
+    }
     return ok('Đã hoàn thành '+trail.label+'.',gifts);
   }
   if (id==='evolve') {
     const next=trials[animal.tier-1];
-    if (!next || profile.level<next.level || !trialDone(animal) || !stock[next.item] || (stock[fiber]??0)<next.fiber) {
+    if (!next || profile.level<next.level || !trialDone(animal) || !stock[next.item] || (next.extra && !stock[next.extra]) || (stock[fiber]??0)<next.fiber) {
       return fail(`${label} chưa đủ cấp, nguyên liệu hoặc thử thách tiến hóa.`);
     }
     spend(fiber,next.fiber);
     spend(next.item);
+    if (next.extra) spend(next.extra);
     animal.tier++;
     if (animal.tier===2) {
       animal.skills.push(skills[0].id);
       animal.skill=skills[0].id;
     }
+    for (const skill of skills) if (skill.automatic && skill.tier===animal.tier && !animal.skills.includes(skill.id)) animal.skills.push(skill.id);
     return ok(`${label} đã tiến hóa.`);
   }
   if (id==='rename') {

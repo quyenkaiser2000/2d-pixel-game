@@ -1,8 +1,9 @@
+import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
+import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -12,9 +13,7 @@ import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
 import { unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
-import {deerProfile} from './characters/deer.js';
-import {tigerProfile} from './characters/tiger.js';
-import {mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
+import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
 import { nearestInArea, respawnPoint, safeMaps } from './net/pvp-rules.js';
 import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
@@ -621,7 +620,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const selectedPlayer = player;
-    const mountedArt = liveHero.mounted===conMount.id ? preloadConPair({...player,skin}) : undefined;
+    const mountedArt = [conMount.id,kunMountIds[4]].includes(liveHero.mounted) ? preloadConPair({...player,skin}) : undefined;
     const character = await accounts.setCharacterSkin(skin);
     await mountedArt;
     if (player !== selectedPlayer) return false;
@@ -1087,18 +1086,30 @@ function canToggleMount(fromPanel) {
 async function toggleMount(fromPanel = false, selected) {
   if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
   const session = game, avatar = liveHero.player, skin = avatar.skin;
-  const bird=craneProfile(avatar);
-  const crane=craneMounts[(bird?.tier??0)-1];
-  const deer=deerProfile(avatar);
-  const deerMount=deerMounts[(deer?.tier??0)-1];
-  const tiger=tigerProfile(avatar);
-  const tigerMount=tigerMounts[(tiger?.tier??0)-1];
-  const mount=selected ?? (tiger?.selected?tigerMount.id:deer?.selected?deerMount.id:bird?.selected==='hac'?crane.id:conMount.id);
-  if (isTiger(mount) && (tigerMount?.id!==mount || !onlineAccount)) return false;
-  if (isDeer(mount) && (deerMount?.id!==mount || !onlineAccount)) return false;
-  if (isCrane(mount) && (crane?.id!==mount || !onlineAccount)) return false;
+  const legacy=!onlineAccount || avatar.journeys.kun?.legacy;
+  const animal=defaultAnimal(avatar,legacy);
+  const branch=animal && groundBranches.find(b=>b.activeRecord(avatar)===animal);
+  const preferred=animal ? (branch?branch.mountIds[animal.tier-1]:craneMounts[animal.tier-1].id) : conMount.id;
+  const mount=selected??liveHero.mounted??preferred;
+  const owner=groundByMount(mount);
+  if (mount===conMount.id && !legacy) {
+    hud.showStatus('Mở Thú cưỡi và chọn ô trống để tìm thú.');
+    return false;
+  }
+  if (owner && (!onlineAccount || owner.mountIds[owner.activeRecord(avatar)?.tier-1]!==mount)) return false;
+  if (isCrane(mount) && (!onlineAccount || craneMounts[craneProfile(avatar)?.tier-1]?.id!==mount)) return false;
   const boarding=!isMounted(liveHero.mounted);
-  if (boarding && mount===conMount.id) {
+  if (boarding && kunFiles[mount]) {
+    mounting=true;
+    try {
+      await loadAtlases({[mount]:kunFiles[mount]});
+    } catch {
+      hud.showStatus('Chưa tải được hoạt ảnh Côn. Hãy thử lại.');
+      return false;
+    } finally { mounting=false; }
+    if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
+  }
+  if (boarding && (mount===conMount.id || mount===kunMountIds[4])) {
     mounting = true;
     try {
       if (!await preloadConPair(avatar)) return false;
@@ -1873,6 +1884,7 @@ async function showMap(id, route) {
     return map.load();
   });
   const files = {...swordsmanFiles, ...map.assets};
+  if (id===kunBranch.map) files['linh-ngu']=kunFiles['linh-ngu'];
   if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
   const total = Object.keys(files).length + 1;
   let loaded = 0;
@@ -2284,7 +2296,7 @@ function itemPointLabel(site) {
 }
 
 function lockedWildCrane() {
-  if (activeMap!==craneMap) return;
+  if (activeMap!==craneMap && activeMap!==kunBranch.map) return;
   const id=game?.lockedWildCrane?.();
   return id && presence.me()?.wildCranes?.birds?.find(bird=>bird.id===id);
 }
@@ -2300,7 +2312,7 @@ function captureIssue(animal) {
 }
 
 function nearbyWildMountName() {
-  if (activeMap!==craneMap) return;
+  if (activeMap!==craneMap && activeMap!==kunBranch.map) return;
   const inBounds=({left,right,top,bottom})=>liveHero.x>=left-48 && liveHero.x<=right+35 &&
     liveHero.y>=top-28 && liveHero.y<=bottom+29;
   const kind=presence.me()?.wildCranes?.birds;
@@ -2322,7 +2334,7 @@ function captureWildCrane(bird) {
   const facing=directionFromVector(bird.x-liveHero.x,bird.y-liveHero.y);
   if (facing) liveHero.direction=facing;
   const branch=groundByKind(bird.kind);
-  craneCaptureTarget={id:bird.id,map:craneMap,name:wildMountName(bird)};
+  craneCaptureTarget={id:bird.id,map:activeMap,name:wildMountName(bird)};
   captureProgress.value=0;
   syncCraneCapture();
   void submitLoot({action:branch?.kind??'crane',id:bird.id,birdId:(branch?.profile??craneProfile)(player)?.id}).then(result=>{

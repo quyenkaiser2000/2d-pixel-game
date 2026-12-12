@@ -66,8 +66,39 @@ export function pruneEffects(player,now=Date.now()) {
   }
 }
 
+function heal(player,amount) {
+  if (player.health.hp>0 && !player.health.deadUntil) player.health.hp=Math.min(player.stats.maxHp,player.health.hp+amount);
+}
+
+export function tickKunRecovery(player,now) {
+  for (const effect of Object.values(player.mountEffects??{})) {
+    if (effect.id!=='thuy-linh') continue;
+    while (effect.nextHeal<=Math.min(effect.until,now)) {
+      heal(player,Math.ceil(player.stats.maxHp*.01));
+      effect.nextHeal+=1000;
+    }
+  }
+}
+
+// Only actual HP removed by a hit can be converted into health.
+export function kunHit(player,dealt,now) {
+  let slow=0;
+  if (!(dealt>0)) return slow;
+  for (const effect of Object.values(player.mountEffects??{})) {
+    if (now<effect.started || now>=effect.until) continue;
+    if (effect.id==='hai-trieu') slow=Math.max(slow,effect.until-now);
+    if (effect.id==='bac-minh-thon-phe') {
+      const restored=Math.min(effect.remainingHeal,dealt*.08);
+      effect.remainingHeal-=restored;
+      heal(player,restored);
+    }
+  }
+  return slow;
+}
+
 export function absorbCraneShield(player,damage,at) {
-  let absorbed=0;
+  let absorbed=Object.values(player.mountEffects??{}).some(effect=>
+    effect.id==='con-bang-ngu-hai' && effect.started<=at && at<effect.until)?Math.floor(damage*.25):0;
   for (const slot of slots) {
     const effect=player.mountEffects?.[slot];
     if (!effect?.shield || at<effect.started || at>=effect.until) continue;
@@ -99,6 +130,10 @@ function makeEffect(player,{animal,skill,branch,kind},now) {
   const effect={owner:animal.id,id:skill.id,kind,started:now};
   if (branch) {
     const {duration,cooldown}=branch.skillTiming(animal,skill);
+    if (skill.id==='huyen-thuy-giap') effect.shield=Math.ceil(player.stats.maxHp*.1);
+    if (skill.id==='thuy-linh') effect.nextHeal=now+1000;
+    if (skill.id==='bac-minh-thon-phe') effect.remainingHeal=player.stats.maxHp*.1;
+    if (skill.id==='con-bang-ngu-hai') heal(player,Math.ceil(player.stats.maxHp*.08));
     return {...effect,boost:skill.boost,until:now+duration,cooldown};
   }
   const plume=craneGearLevel(animal,'vu');
@@ -131,6 +166,7 @@ export function createMountCombat() {
     for (const slot of slots) {
       const pet=equipped(player,slot);
       if (!pet || timer(player,slot,pet.animal)?.readyAt>now) continue;
+      if (pet.skill.id==='con-bang-ngu-hai' && player.health.hp>=player.stats.maxHp*.35) continue;
       const effect=makeEffect(player,pet,now);
       (player.mountEffects??={})[slot]=effect;
       const duration=effect.cooldown;

@@ -1,3 +1,5 @@
+import {kunReady} from './kun-art.js';
+import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
 import {tigerReady} from './tiger-loader.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
@@ -56,6 +58,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const drawMount = atlases.conSwim && atlases.conRiders && atlases.conCrest
     ? createConRenderer(ctx, atlases) : null;
 
+  let drawKunCompanion;
   function equippedSwordVisual() {
     return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
   }
@@ -289,13 +292,18 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const [px,py]=project(pet.x,pet.y);
       ctx.save();
       ctx.translate(px-ground[0],py-ground[1]);
-      if (pet.kind==='crane') drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
+      if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1])) {
+        ctx.scale(.54,.54);
+        drawKunCompanion??=createConRenderer(ctx,atlases);
+        drawKunCompanion({...pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
+      }
+      else if (pet.kind==='crane') drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
       else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
       else if (pet.kind==='deer') drawDeerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
       ctx.restore();
     }
     if (hero.craneEscort) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
-    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0 &&
+    if (!hit && drawMount && isMounted(hero.mounted) && kunReady(atlases,hero.mounted) && !hero.ko && hero.hp > 0 &&
         (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
       ctx.globalAlpha *= opacity();
       if (isCrane(hero.mounted) && atlases.craneBody) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);

@@ -1169,3 +1169,17 @@ test('Hổ Vồ sau đòn PvP đồng bộ với người khác, thu Hổ không
   update({tiger:{...tiger,deployed:false},deer:combatDeer});
   await victim.next(e=>e.me?.deerSupport?.remaining>0 && !e.me.tigerBoost && !e.me.tc);
 });
+
+test('Côn xuất chiến chặn sát thương PvP và đồng bộ hiệu lực với cả hai người chơi',async t=>{
+  const {attacker,victim,strike,update}=await mountDuel(t,'vu-ho');
+  const skill='huyen-thuy-giap';
+  update({crane:null,kun:{...combatDeer,id:'kun',skill,skills:[skill]}});
+  await attacker.next(event=>event.p?.some(other=>other.kc===4 && !other.hc));
+  assert.equal((await strike()).dmg,50);
+  await victim.next(event=>event.me?.kunSupport?.effect?.shield===100);
+  const hit=await strike();
+  assert.deepEqual([hit.dmg,hit.hp],[0,950]);
+  await victim.next(event=>event.me?.kunSupport?.effect?.shield===50);
+  await strike();
+  await victim.next(event=>event.me?.kunSupport?.remaining>0 && !event.me.kunSupport.effect);
+});

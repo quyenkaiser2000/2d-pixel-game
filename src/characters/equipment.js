@@ -1,3 +1,4 @@
+import {kunBranch} from './kun.js';
 import {tigerBait,tigerMaterials} from './tiger.js';
 import {craneBait,craneMaterials} from './crane.js';
 import {deerBait,deerMaterials} from './deer.js';
@@ -52,7 +53,7 @@ for (const source of Object.values(lootSources)) {
 }
 
 export const equipmentMaterials = Object.freeze([
-  ...[...craneMaterials,...deerMaterials,...tigerMaterials].map(material=>({...material,available:true})),
+  ...[...craneMaterials,...deerMaterials,...tigerMaterials,...kunBranch.materials].map(material=>({...material,available:true})),
   // Retain inventory entries from saves made before bait-free capture.
   ...[[craneBait,'Hạc'],[deerBait,'Lộc'],[tigerBait,'Hổ']].map(([id,name])=>({
     id,label:'Mồi Thuần '+name,source:'Đã ngừng sử dụng',available:false

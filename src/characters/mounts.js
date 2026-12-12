@@ -1,3 +1,4 @@
+import {kunBranch,kunMountIds,kunNames} from './kun.js';
 import {tigerMountIds,tigerNames,tigerProfile,tigerSpeedBonus} from './tiger.js';
 import {craneMountIds,craneNames,craneProfile,craneSpeedBonus} from './crane.js';
 import {deerMountIds,deerNames,deerProfile,deerSpeedBonus} from './deer.js';
@@ -9,6 +10,10 @@ export const conMount = Object.freeze({
   portrait: new URL('../../assets/mounts/con-portrait.webp', import.meta.url).href
 });
 
+export const kunMounts=kunMountIds.map((id,i)=>({
+  id,name:kunNames[i],speedMultiplier:[1.12,1.18,1.26,1.36,1.5][i],
+  portrait:i===4?conMount.portrait:new URL(`../../assets/mounts/${id}-portrait.webp`,import.meta.url).href
+}));
 export const craneAtlasNames=['craneBody','linhCraneBody','bachCraneBody','vanCraneBody','tienCraneBody'];
 const craneArt=['crane','linh-crane','bach-crane','van-crane','tien-crane'];
 export const craneMounts=craneMountIds.map((id,index)=>Object.freeze({
@@ -29,7 +34,7 @@ export const deerMounts=deerMountIds.map((id,index)=>Object.freeze({
 }));
 export const isDeer=id=>deerMountIds.includes(id);
 export const isCrane=id=>craneMounts.some(mount=>mount.id===id);
-export const getMount=id=>craneMounts.find(mount=>mount.id===id)??deerMounts.find(mount=>mount.id===id)??tigerMounts.find(mount=>mount.id===id)??conMount;
+export const getMount=id=>kunMounts.find(m=>m.id===id)??craneMounts.find(mount=>mount.id===id)??deerMounts.find(mount=>mount.id===id)??tigerMounts.find(mount=>mount.id===id)??conMount;
 
 export const tigerFiles={
   ...Object.fromEntries(tigerAtlasNames.map((name,index)=>[
@@ -38,6 +43,10 @@ export const tigerFiles={
   tigerRiders:new URL('../../assets/mounts/tiger-riders.webp',import.meta.url).href,
   tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
 };
+
+export const kunFiles=Object.fromEntries(kunMountIds.slice(0,4).map(id=>[
+  id,new URL(`../../assets/mounts/${id}-body.webp`,import.meta.url).href
+]));
 
 export const mountFiles = {
   ...Object.fromEntries(craneAtlasNames.map((name,index)=>[
@@ -58,11 +67,12 @@ export const mountFiles = {
 };
 
 export function isMounted(appearance) {
-  return appearance === conMount.id || isCrane(appearance) || isDeer(appearance) || isTiger(appearance);
+  return kunMountIds.includes(appearance) || appearance === conMount.id || isCrane(appearance) || isDeer(appearance) || isTiger(appearance);
 }
 
 export function mountTravelRate(hero) {
   if (!isMounted(hero.mounted)) return 1;
+  if (kunMountIds.includes(hero.mounted)) return getMount(hero.mounted).speedMultiplier+kunBranch.speedBonus(hero.player?.kun??kunBranch.profile(hero.player));
   if (isTiger(hero.mounted)) return getMount(hero.mounted).speedMultiplier+tigerSpeedBonus(hero.player?.tiger??tigerProfile(hero.player));
   if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(hero.player?.deer??deerProfile(hero.player));
   const crane=isCrane(hero.mounted) ? (hero.player?.crane??craneProfile(hero.player)) : undefined;

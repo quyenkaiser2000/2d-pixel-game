@@ -5,7 +5,7 @@ import {directions,directionFromVector} from './directions.js';
 export function createMountFollower() {
   let actor,previous,trail=[],length=0,heading,lastMove;
   return (hero,now)=>{
-    const kind=hero.craneCompanion?'crane':hero.tigerCompanion?'tiger':hero.deerCompanion?'deer':undefined;
+    const kind=hero.kunCompanion?'kun':hero.craneCompanion?'crane':hero.tigerCompanion?'tiger':hero.deerCompanion?'deer':undefined;
     if (!kind || hero.ko || hero.hp<=0) { actor=undefined; return; }
     const gap=hero.mounted?122:60;
     const {x,y}=hero;
@@ -57,6 +57,7 @@ export function createMountFollower() {
       } else if (dt>0) actor.stride=0;
     }
     previous={x,y,time:now};
+    actor.kunCompanion=hero.kunCompanion;
     actor.tigerCompanion=hero.tigerCompanion;
     actor.deerCompanion=hero.deerCompanion;
     actor.tigerBoost=hero.tigerBoost;

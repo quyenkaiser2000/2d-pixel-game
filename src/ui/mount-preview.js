@@ -1,10 +1,11 @@
+import {kunMountIds} from '../characters/kun.js';
 import {drawTiger} from '../characters/tiger-art.js';
 import {drawCrane} from '../characters/crane-flight-art.js';
 import {drawDeer} from '../characters/deer-art.js';
 import {craneFlightMs} from '../characters/crane.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {createConRenderer} from '../characters/con-swim.js';
-import {craneAtlasNames,deerAtlasNames,tigerAtlasNames,isTiger,isCrane,isDeer,mountFiles,tigerFiles} from '../characters/mounts.js';
+import {craneAtlasNames,deerAtlasNames,tigerAtlasNames,isTiger,isCrane,isDeer,kunFiles,mountFiles,tigerFiles} from '../characters/mounts.js';
 import {loadAtlases} from '../engine/assets.js';
 
 const directions=[[1,'Phải'],[3,'Xuống phải'],[2,'Xuống'],[-4,'Xuống trái'],
@@ -153,14 +154,15 @@ export function bindMountPreview(panel) {
       ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
       : tiger ? [tigerAtlasNames[rank-1],'tigerEffects','tigerRiders']
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] : ['conSwim','conRiders','conCrest'];
+    if (kunMountIds.includes(next.id) && rank<5) names.push(next.id);
     if (crane && rank>=3) names.push('craneEffects');
     if (deer && rank>=3) names.push('deerFormations');
     try {
-      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,(tiger?tigerFiles:mountFiles)[name]])));
+      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]])));
       if (ticket!==generation) return;
       if (!crane && !deer && !tiger) {
         con=createConRenderer(ctx,images);
-        void preloadConPair(player)?.then(play);
+        if (!rank || rank===5) void preloadConPair(player)?.then(play);
       }
       atlases=images;
       play();

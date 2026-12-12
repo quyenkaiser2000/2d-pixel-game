@@ -735,6 +735,11 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-crane-status[data-skill="loi-anh"] { --crane-hud-icon: url("../../assets/mounts/bach-ho-portrait.webp") }
 .hud-crane-status[data-skill="bang-doc"] { --crane-hud-icon: url("../../assets/mounts/linh-loc-portrait.webp") }
 .hud-crane-status[data-skill="van-bo"] { --crane-hud-icon: url("../../assets/mounts/van-loc-portrait.webp") }
+.hud-crane-status[data-skill="thuy-linh"] { --crane-hud-icon: url("../../assets/ui/mounts/thuy-linh.webp") }
+.hud-crane-status[data-skill="hai-trieu"] { --crane-hud-icon: url("../../assets/ui/mounts/hai-trieu.webp") }
+.hud-crane-status[data-skill="huyen-thuy-giap"] { --crane-hud-icon: url("../../assets/ui/mounts/huyen-thuy-giap.webp") }
+.hud-crane-status[data-skill="bac-minh-thon-phe"] { --crane-hud-icon: url("../../assets/ui/mounts/bac-minh-thon-phe.webp") }
+.hud-crane-status[data-skill="con-bang-ngu-hai"] { --crane-hud-icon: url("../../assets/ui/mounts/con-bang-ngu-hai.webp") }
 .hud-crane-status[data-state="returning"] { --element: #ffda8f }
 .hud-crane-status .hud-convergence-art::after {
   position: absolute;

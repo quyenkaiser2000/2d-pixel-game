@@ -1,3 +1,5 @@
+import {kunMountIds} from './kun.js';
+import {drawTide,drawYoungKun,kunHeights} from './kun-art.js';
 import {tigerNameplateHeight} from './tiger-art.js';
 import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
@@ -30,13 +32,15 @@ const artScale = .88;
 const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
+  if (kunMountIds.includes(hero.mounted)) return kunHeights[kunMountIds.indexOf(hero.mounted)]-3;
   if (isCrane(hero.mounted)) return craneNameplateHeight(hero);
   if (isTiger(hero.mounted)) return tigerNameplateHeight(hero);
   if (isDeer(hero.mounted)) return deerNameplateHeight(hero);
   return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.jumpHeight;
 }
 
-export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
+export function createConRenderer(ctx, atlases) {
+  const {conSwim,conRiders,conCrest}=atlases;
   const motion = createConMotion();
 
   function drawRider(direction, frame, player) {
@@ -52,13 +56,21 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     const {row,shadow,flip,forelock} = views[direction] ?? south;
     const axis = directions[direction] ?? directions[2];
     const frame = motion(now,stride>0,reduced);
+    const tier=kunMountIds.indexOf(hero.mounted)+1;
     const [shadowX,shadowY] = shadow;
+    const shadowScale=tier && tier<5 ? .39+tier*.11 : 1;
 
     ctx.save();
     ctx.fillStyle = '#182d4a32';
     ctx.beginPath();
-    ctx.ellipse(-axis.x * 16, -axis.y * 8 + 4, shadowX, shadowY, axis.x * axis.y * .49, 0, Math.PI*2);
+    ctx.ellipse(-axis.x*16*shadowScale, -axis.y*8*shadowScale+2, shadowX*shadowScale, shadowY*shadowScale, axis.x * axis.y * .49, 0, Math.PI*2);
     ctx.fill();
+    if (tier) drawTide(ctx,tier,hero,now,reduced);
+    if (tier && tier<5) {
+      drawYoungKun(ctx,atlases,hero,tier,row,flip,now,reduced,withRider?drawRider:null);
+      ctx.restore();
+      return;
+    }
     const wake=equippedHuntLook(player,'mountWake');
     if (wake && stride>0) drawTideWake(ctx,axis,now,reduced);
     const fin=equippedHuntLook(player,'mountFin');

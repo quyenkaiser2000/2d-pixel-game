@@ -234,7 +234,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     claimedIds=pending?.events;
   } else if (branch) {
     const site=branch.sites.find(point=>point.id===id);
-    if (site && !isNearItemPoint(site,live?.map,live)) return failure(`Hãy đến đúng điểm tương tác của ${branch.label} ở Khê Trúc.`);
+    if (site && !isNearItemPoint(site,live?.map,live)) return failure(`Hãy đến đúng điểm tương tác của ${branch.label} ở ${branch.mapName??'Khê Trúc'}.`);
     if (branch.wildSite(id) && !validateCapture?.()) return failure(`Đã hủy thuần hóa ${branch.label}.`);
     if (birdId!==undefined && birdId!==branch.activeRecord(player)?.id) return failure(`Bạn đã đổi ${branch.label}. Hãy thao tác lại.`);
     if (id===branch.journey+'-hai-thao') {

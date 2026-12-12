@@ -588,6 +588,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.craneFlight=Number.isFinite(state.cf)?state.cf:undefined;
       hero.craneCompanion=state.hc;
       hero.deerCompanion=state.lc;
+      hero.kunCompanion=state.kc;
       hero.tigerCompanion=state.tc;
       hero.tigerBoost=state.tigerBoost??1;
       hero.deerBoost=state.deerBoost??1;

@@ -33,7 +33,7 @@ export function bindMountSupportStatus(panel) {
   const showFirst=bindEffect(panel),showSecond=bindEffect(second);
   return view=>{
     const now=performance.now();
-    const effects=[view?.craneSupport,view?.deerSupport,view?.tigerSupport,view?.secondSupport].filter(move=>move?.effect);
+    const effects=[view?.craneSupport,view?.deerSupport,view?.tigerSupport,view?.kunSupport,view?.secondSupport].filter(move=>move?.effect);
     showFirst(effects[0],now);
     showSecond(effects[1],now);
   };

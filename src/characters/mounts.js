@@ -31,6 +31,14 @@ export const isDeer=id=>deerMountIds.includes(id);
 export const isCrane=id=>craneMounts.some(mount=>mount.id===id);
 export const getMount=id=>craneMounts.find(mount=>mount.id===id)??deerMounts.find(mount=>mount.id===id)??tigerMounts.find(mount=>mount.id===id)??conMount;
 
+export const tigerFiles={
+  ...Object.fromEntries(tigerAtlasNames.map((name,index)=>[
+    name,new URL(`../../assets/mounts/${tigerMountIds[index]}-body.webp`,import.meta.url).href
+  ])),
+  tigerRiders:new URL('../../assets/mounts/tiger-riders.webp',import.meta.url).href,
+  tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
+};
+
 export const mountFiles = {
   ...Object.fromEntries(craneAtlasNames.map((name,index)=>[
     name,new URL(`../../assets/mounts/${craneArt[index]}-body.webp?v=${index<2?'diagonal':'evolution'}`,import.meta.url).href
@@ -38,11 +46,6 @@ export const mountFiles = {
   ...Object.fromEntries(deerAtlasNames.map((name,index)=>[
     name,new URL(`../../assets/mounts/${deerMountIds[index]}-body.webp`,import.meta.url).href
   ])),
-  ...Object.fromEntries(tigerAtlasNames.map((name,index)=>[
-    name,new URL(`../../assets/mounts/${tigerMountIds[index]}-body.webp`,import.meta.url).href
-  ])),
-  tigerRiders:new URL('../../assets/mounts/tiger-riders.webp',import.meta.url).href,
-  tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   deerFormations:new URL('../../assets/mounts/deer-formations.webp',import.meta.url).href,
   deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,

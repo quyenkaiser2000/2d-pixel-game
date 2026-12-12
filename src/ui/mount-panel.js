@@ -590,7 +590,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     if (tab==='skills') {
       const deployedSkill=branch.canUseDeployedSkill;
       const state=card(controls,deployedSkill?'Xuất chiến PvE và PvP':'Xuất chiến PvE',
-        deployedSkill?'Từ Bạch Lộc, bạn có thể triệu Lộc để dùng kỹ năng khi đi bộ.'
+        deployedSkill?`Từ ${names[branch.companionTier-1]}, bạn có thể triệu ${species} để dùng kỹ năng khi đi bộ.`
           : `${species} theo chân và hỗ trợ sát thương khi bạn đánh quái vùng.`);
       if (animal.tier>=branch.companionTier) {
         fact(state,'Sát thương lên quái vùng',percent.format(branch.huntBonus(animal)),

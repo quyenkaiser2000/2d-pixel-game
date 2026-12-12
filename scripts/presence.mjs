@@ -904,7 +904,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const now=Date.now();
       if (cranePveBonuses(player,now)) return 1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04;
       if (activeDeer(player)) return 1+deerBranch.huntBonus(player.deer);
-      if (activeTiger(player,now)) return 1+tigerBranch.huntBonus(player.tiger);
+      if (activeTiger(player)) return 1+tigerBranch.huntBonus(player.tiger);
       return 1;
     },
     craneProof(species,player,now) {
@@ -1863,8 +1863,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return player.deer?.tier>=deerCompanionTier && player.deer.deployed && companionAllowed(player);
   }
 
-  function activeTiger(player,now) {
-    return player.tiger?.tier>=tigerCompanionTier && player.tiger.deployed && companionAllowed(player) && pveSupportAllowed(player,now);
+  function activeTiger(player) {
+    return player.tiger?.tier>=tigerCompanionTier && player.tiger.deployed && companionAllowed(player);
   }
 
   function craneBoost(player,now) {
@@ -1880,7 +1880,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const animal=player[branch.kind];
     if (!player.state || player.mapChanging || player.health.deadUntil ||
         player.health.meditator || player.craneFlight || !branch.canUseSkill(animal,player.state.mt)) return;
-    if (branch===tigerBranch && player.map!==branch.map && player.map!=='tong-mon') return;
     return branch.skills.find(skill=>skill.id===animal.skill && animal.skills.includes(skill.id) && animal.tier>=skill.tier);
   }
 
@@ -1915,9 +1914,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function useGroundSkill(player,branch,now) {
     const skill=equippedGroundSkill(player,branch);
-    if (!strict(player) || !skill) return branch===deerBranch
-      ? 'Hãy cưỡi hoặc triệu Lộc đã học kỹ năng.'
-      : 'Hãy cưỡi Hổ đã học kỹ năng tại Khê Trúc hoặc Tông Môn.';
+    if (!strict(player) || !skill) return `Hãy cưỡi hoặc triệu ${branch.label} đã học kỹ năng.`;
     if (player.stunUntil>now) return `Đang choáng, chưa thể dùng kỹ năng ${branch.label}.`;
     const {duration,cooldown}=branch.skillTiming(player[branch.kind],skill);
     const wait=startMountCooldown(player,now,cooldown);
@@ -2024,7 +2021,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (craneCaptureReady!==undefined) player.craneCaptureReady=craneCaptureReady;
       if (tigerCaptureReady!==undefined) player.tigerCaptureReady=tigerCaptureReady;
       if (tiger!==undefined) {
-        if (player.tiger?.id!==tiger?.id || player.tiger?.skill!==tiger?.skill) player.tigerEffect=undefined;
+        if (player.tiger?.id!==tiger?.id || player.tiger?.skill!==tiger?.skill ||
+            player.tiger?.deployed && !tiger?.deployed) player.tigerEffect=undefined;
         player.tiger=tiger;
         if (isTiger(player.state?.mt) && player.state.mt!==tigerMountIds[(tiger?.tier??0)-1]) player.state.mt=undefined;
       }
@@ -2308,7 +2306,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         hc:activeCrane(player)?player.crane.tier:undefined,
         lc:activeDeer(player)?player.deer.tier:undefined,
         deerBoost:groundBoost(player,deerBranch,now),
-        tc:activeTiger(player,now)?player.tiger.tier:undefined,
+        tc:activeTiger(player)?player.tiger.tier:undefined,
         tigerBoost:groundBoost(player,tigerBranch,now),
         hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
@@ -2347,7 +2345,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           craneSupport:craneSupportSnapshot(player,now),
           deerSupport:groundSupportSnapshot(player,deerBranch,now),
           deerBoost:groundBoost(player,deerBranch,now),
-          tc:activeTiger(player,now)?player.tiger.tier:undefined,
+          tc:activeTiger(player)?player.tiger.tier:undefined,
           tigerSupport:groundSupportSnapshot(player,tigerBranch,now),
           tigerBoost:groundBoost(player,tigerBranch,now),
           wildCranes:player.map===craneMap?wildCranes:undefined,

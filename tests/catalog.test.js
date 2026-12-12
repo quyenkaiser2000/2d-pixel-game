@@ -59,3 +59,12 @@ test('A control-only hit and a rune activation do not emit wooden chips', () => 
     assert.equal(target.damageLabels, undefined);
   }
 });
+
+test('Ảnh Hổ tách khỏi gói tải nhân vật mặc định',async()=>{
+  const {tigerFiles}=await import('../src/characters/mounts.js');
+  assert.equal(Object.keys(tigerFiles).length,7);
+  for (const [name,url] of Object.entries(tigerFiles)) {
+    assert.ok(!Object.hasOwn(swordsmanFiles,name));
+    await access(new URL(url));
+  }
+});

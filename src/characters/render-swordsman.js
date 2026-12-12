@@ -1,3 +1,4 @@
+import {tigerReady} from './tiger-loader.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
@@ -268,7 +269,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
     if (hero.craneEscort) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
-    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
+    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0 &&
+        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
       ctx.globalAlpha *= opacity();
       if (isCrane(hero.mounted) && atlases.craneBody) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
@@ -280,7 +282,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     if (!hero.mounted && !hero.ko) {
       if (hero.craneCompanion) drawCraneCompanion(ctx,atlases,hero.craneCompanion,hero.direction,hero.stride>0,now,reducedEffects.matches);
-      else if (hero.tigerCompanion) drawTigerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
+      else if (hero.tigerCompanion && tigerReady(atlases,hero.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
       else if (hero.deerCompanion) drawDeerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
     }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;

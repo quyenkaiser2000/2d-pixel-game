@@ -50,10 +50,10 @@ test('moving, boosting, stopping and reduced motion use the expected cycles',()=
   }
 });
 
-test('young Kun place the far leg behind the body only on front diagonals',async()=>{
+test('young Kun use dedicated poses and layer the far boot behind the body',async()=>{
   const {drawYoungKun}=await import('../src/characters/kun-art.js');
   const rider={},fish={};
-  const atlases={tigerRiders:rider,'linh-ngu':fish};
+  const atlases={kunRiders:rider,'linh-ngu':fish};
   const rows=[2,3,1,4,-2,-3,-1,-4];
   for (const [skinIndex,skin] of ['nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong'].entries()) {
     for(const [row,direction] of rows.entries()) {
@@ -64,15 +64,15 @@ test('young Kun place the far leg behind the body only on front diagonals',async
       const actor={direction,player:{skin},stride:1};
       const pose=createKunMotion()(actor,0,.27,false);
       drawYoungKun(ctx,atlases,actor,1,pose,true);
-      const diagonal=row===1 || row===7;
-      assert.equal(calls.length,diagonal?3:2);
+      const layered=[2,3,5,6].includes(row);
+      assert.equal(calls.length,layered?3:2);
       assert.equal(calls.at(-2)[0],fish);
-      assert.deepEqual(clips,diagonal?['evenodd','evenodd']:[]);
-      if (diagonal) assert.deepEqual(calls[0],calls.at(-1));
+      assert.deepEqual(clips,layered?['evenodd','evenodd']:[]);
+      if (layered) assert.deepEqual(calls[0],calls.at(-1));
       const [sheet,x,y]=calls.at(-1);
       assert.equal(sheet,rider);
-      assert.equal(y,[0,250,499,749,997][skinIndex]);
-      assert.equal(x,250*Math.min(row,8-row));
+      assert.equal(y,304*[1,0,3,4,2][skinIndex]);
+      assert.equal(x,304*Math.min(row,8-row));
       assert.equal(scales[0]<0,row>4);
       calls.length=0;
       drawYoungKun(ctx,atlases,actor,1,pose,false);

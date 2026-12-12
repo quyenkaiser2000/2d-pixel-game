@@ -128,6 +128,7 @@ export const maps = new Map([
   }],
   ['khe-truc', {
     name: 'Võ Quán Khê Trúc',
+    highRes: true,
     load: () => import('./khe-truc.js'),
     assets: {
       hall: new URL('../../assets/maps/khe-truc/hall.webp', import.meta.url).href,

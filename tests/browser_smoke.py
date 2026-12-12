@@ -51,9 +51,12 @@ OBSERVE_CANVAS = """() => {
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'khe-truc' && args.length === 8) {
       const [x,y,w,h,dx,dy,dw,dh] = args;
-      window.courtyardCamera = {x, y, scale: this.getTransform().a};
+      const {a:scale,e,f} = this.getTransform();
+      window.courtyardCamera = {x:-e/scale,y:-f/scale,scale};
       window.courtyardVisible = x>=0 && y>=0 && x+w<=image.width && y+h<=image.height &&
-        dx===0 && dy===0 && dw===this.canvas.width/3 && dh===this.canvas.height/3;
+        dx===x && dy===y && dw===w && dh===h && Number.isInteger(e) && Number.isInteger(f) &&
+        x*scale+e<=.001 && y*scale+f<=.001 &&
+        (x+w)*scale+e>=this.canvas.width-.001 && (y+h)*scale+f>=this.canvas.height-.001;
     }
     if (this.canvas.id === 'world' && /kiem-khach-(di-cheo|chem-cheo)/.test(image.src ?? '')) {
       const diagonal = image.src.includes('di-cheo') ? 'walk' : 'strike';

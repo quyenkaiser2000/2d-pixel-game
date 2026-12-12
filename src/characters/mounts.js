@@ -32,6 +32,8 @@ export const mountFiles = {
     name,new URL(`../../assets/mounts/${deerMountIds[index]}-body.webp`,import.meta.url).href
   ])),
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
+  deerFormations:new URL('../../assets/mounts/deer-formations.webp',import.meta.url).href,
+  deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?v=diagonal',import.meta.url).href,
   craneDiagonalRiders:new URL('../../assets/mounts/crane-diagonal-riders.webp',import.meta.url).href,
   craneEffects:new URL('../../assets/mounts/crane-effects.webp?v=luminous-rings',import.meta.url).href,

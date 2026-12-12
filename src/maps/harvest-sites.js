@@ -1,6 +1,6 @@
 import {kheDrillSite,kheDrillMap,kheDrillTarget,nearKheDrill} from './khe-truc-drill.js';
 import {craneSites} from '../characters/crane.js';
-import {deerSites} from '../characters/deer.js';
+import {groundBranches} from '../characters/mount-stable.js';
 const node=(id,name,map,x,y,gifts,cooldown=90_000)=>Object.freeze({id,name,map,x,y,gifts,cooldown});
 const item=(id,name,count=1)=>({id,name,count});
 const once=Infinity;
@@ -32,7 +32,7 @@ export const relicCounterRange=48;
 export const kheDrillHarvest=harvestSites.find(site=>site.id===kheDrillSite);
 export const tideExchange={id:'tide-exchange',map:'vong-trieu',x:731,y:307,name:'Quầy đổi Bắc Minh'};
 export const relicCounter={id:'relic-counter',map:'tong-mon',x:3490,y:573,name:'Tàng Vân Các'};
-export const itemPoints=[...harvestSites,tideExchange,relicCounter,...craneSites,...deerSites];
+export const itemPoints=[...harvestSites,tideExchange,relicCounter,...craneSites,...groundBranches.flatMap(branch=>branch.sites)];
 
 export function isNearItemPoint(site,map,position,range=site?.range??harvestRange) {
   return Boolean(site && position && site.map===map && Math.hypot(site.x-position.x,site.y-position.y)<=range);

@@ -1,3 +1,4 @@
+import {tigerFlockBounds,tigerTraits,wildTigerSites} from '../src/characters/tiger.js';
 import {randomInt} from 'node:crypto';
 import {
   craneCaptureMs, craneCaptureRange, craneFlockBounds, cranePotentialMax, cranePotentialMin,
@@ -12,11 +13,12 @@ const normalSpeed=20;
 const maxTickMs=200;
 const mountFlocks=[
   {sites:wildCraneSites,bounds:craneFlockBounds,name:'Hạc',bait:'Mồi Thuần Hạc',ready:'craneCaptureReady',traits:craneTraits},
-  {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',bait:'Mồi Thuần Lộc',ready:'deerCaptureReady',traits:deerTraits}
+  {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',bait:'Mồi Thuần Lộc',ready:'deerCaptureReady',traits:deerTraits},
+  {sites:wildTigerSites,bounds:tigerFlockBounds,name:'Hổ',bait:'Mồi Thuần Hổ',ready:'tigerCaptureReady',traits:tigerTraits}
 ];
 
-export function createCraneCapture({random=randomInt,includeDeer=false}={}) {
-  const flocks=includeDeer?mountFlocks:mountFlocks.slice(0,1);
+export function createCraneCapture({random=randomInt,includeDeer=false,includeTiger=false}={}) {
+  const flocks=mountFlocks.filter(({sites})=>sites===wildCraneSites || (sites===wildDeerSites?includeDeer:includeTiger));
   const attempts=new Map();
   const birds=new Map();
   let previousTick=Date.now();

@@ -17,6 +17,9 @@ const regionalIcons=new Set([
 ]);
 
 const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',
+  'moi-thuan-ho':'thanh-lien-tu','ho-nha-thach':'truc-bi','ho-ngoc-so-khai':'linh-lo',
+  'ho-an-lam':'tung-moc-tam','ho-an-huyen':'bang-mach-tinh-hach','ho-an-than':'lien-tam-chau',
+  'ho-phach':'trieu-ngoc','ho-bi-kip-loi-anh':'ban-ve',
   'moi-thuan-loc':'thanh-lien-tu','son-loc-thao':'truc-bi','loc-ngoc-so-khai':'linh-lo',
   'loc-qua-rung':'tung-moc-tam','loc-ngoc-bach':'bang-mach-tinh-hach','loc-an-tien':'lien-tam-chau',
   'loc-ngoc-truc':'trieu-ngoc','loc-bi-kip-van-bo':'ban-ve'};

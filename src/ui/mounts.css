@@ -185,6 +185,12 @@ span.mount-slot-icon { font-size: 1.35rem }
     linear-gradient(155deg, #264952, #162f42 53%, #0b2130);
 }
 
+.mount-stage[data-habitat="tiger"] {
+  background:
+    radial-gradient(ellipse at 50% 72%, #916b426b, transparent 66%),
+    linear-gradient(150deg, #203e45, #152832 60%, #0e202c);
+}
+
 .mount-stage[data-habitat="deer"] {
   background:
     radial-gradient(ellipse at 48% 67%, #748f697a, transparent 63%),

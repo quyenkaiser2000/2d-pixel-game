@@ -1,3 +1,4 @@
+import {tigerMountIds,tigerNames,tigerProfile,tigerSpeedBonus} from './tiger.js';
 import {craneMountIds,craneNames,craneProfile,craneSpeedBonus} from './crane.js';
 import {deerMountIds,deerNames,deerProfile,deerSpeedBonus} from './deer.js';
 
@@ -15,6 +16,12 @@ export const craneMounts=craneMountIds.map((id,index)=>Object.freeze({
   portrait:new URL(`../../assets/mounts/${craneArt[index]}-portrait.webp?density=2`,import.meta.url).href
 }));
 
+export const tigerAtlasNames=['sonTiger','linhTiger','huyenTiger','bachTiger','thanTiger'];
+export const tigerMounts=tigerMountIds.map((id,index)=>Object.freeze({
+  id,name:tigerNames[index],speedMultiplier:[1.14,1.20,1.26,1.32,1.38][index],
+  portrait:new URL(`../../assets/mounts/${id}-portrait.webp`,import.meta.url).href
+}));
+export const isTiger=id=>tigerMountIds.includes(id);
 export const deerAtlasNames=['sonDeer','linhDeer','bachDeer','vanDeer','tienDeer'];
 export const deerMounts=deerMountIds.map((id,index)=>Object.freeze({
   id,name:deerNames[index],speedMultiplier:[1.15,1.21,1.27,1.33,1.39][index],
@@ -22,7 +29,7 @@ export const deerMounts=deerMountIds.map((id,index)=>Object.freeze({
 }));
 export const isDeer=id=>deerMountIds.includes(id);
 export const isCrane=id=>craneMounts.some(mount=>mount.id===id);
-export const getMount=id=>craneMounts.find(mount=>mount.id===id)??deerMounts.find(mount=>mount.id===id)??conMount;
+export const getMount=id=>craneMounts.find(mount=>mount.id===id)??deerMounts.find(mount=>mount.id===id)??tigerMounts.find(mount=>mount.id===id)??conMount;
 
 export const mountFiles = {
   ...Object.fromEntries(craneAtlasNames.map((name,index)=>[
@@ -31,6 +38,11 @@ export const mountFiles = {
   ...Object.fromEntries(deerAtlasNames.map((name,index)=>[
     name,new URL(`../../assets/mounts/${deerMountIds[index]}-body.webp`,import.meta.url).href
   ])),
+  ...Object.fromEntries(tigerAtlasNames.map((name,index)=>[
+    name,new URL(`../../assets/mounts/${tigerMountIds[index]}-body.webp`,import.meta.url).href
+  ])),
+  tigerRiders:new URL('../../assets/mounts/tiger-riders.webp',import.meta.url).href,
+  tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?v=diagonal',import.meta.url).href,
   craneDiagonalRiders:new URL('../../assets/mounts/crane-diagonal-riders.webp',import.meta.url).href,
@@ -41,11 +53,12 @@ export const mountFiles = {
 };
 
 export function isMounted(appearance) {
-  return appearance === conMount.id || isCrane(appearance) || isDeer(appearance);
+  return appearance === conMount.id || isCrane(appearance) || isDeer(appearance) || isTiger(appearance);
 }
 
 export function mountTravelRate(hero) {
   if (!isMounted(hero.mounted)) return 1;
+  if (isTiger(hero.mounted)) return getMount(hero.mounted).speedMultiplier+tigerSpeedBonus(tigerProfile(hero.player));
   if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(deerProfile(hero.player));
   const crane=isCrane(hero.mounted) ? (hero.player?.crane??craneProfile(hero.player)) : undefined;
   return getMount(hero.mounted).speedMultiplier+craneSpeedBonus(crane);

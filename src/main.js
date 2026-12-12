@@ -1102,7 +1102,7 @@ async function toggleMount(fromPanel = false, selected) {
   if (boarding && kunFiles[mount]) {
     mounting=true;
     try {
-      await loadAtlases({[mount]:kunFiles[mount]});
+      await loadAtlases({[mount]:kunFiles[mount],tigerRiders:tigerFiles.tigerRiders});
     } catch {
       hud.showStatus('Chưa tải được hoạt ảnh Côn. Hãy thử lại.');
       return false;

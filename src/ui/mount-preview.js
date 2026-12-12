@@ -156,11 +156,11 @@ export function bindMountPreview(panel) {
       ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
       : tiger ? [tigerAtlasNames[rank-1],'tigerEffects','tigerRiders']
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] :
-        kunFiles[next.id] ? [next.id,'deerIdleRiders','craneRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
+        kunFiles[next.id] ? [next.id,'tigerRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
     if (crane && rank>=3) names.push('craneEffects');
     if (deer && rank>=3) names.push('deerFormations');
     try {
-      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]])));
+      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,kunFiles[name]??tigerFiles[name]??mountFiles[name]])));
       if (ticket!==generation) return;
       if (!crane && !deer && !tiger) {
         con=createConRenderer(ctx,images);

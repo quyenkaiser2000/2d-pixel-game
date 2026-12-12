@@ -1,18 +1,20 @@
-import {drawKunRider} from './mounted-rider.js';
+import {drawSaddleRider} from './saddle-rider.js';
 import {kunFrames} from './kun-frames.js';
-import {kunFiles} from './mounts.js';
+import {kunFiles,tigerFiles} from './mounts.js';
 import {loadAtlases} from '../engine/assets.js';
 import {kunMountIds} from './kun.js';
 import {directions} from './directions.js';
 
 const pending=new WeakMap();
-export function kunReady(atlases,id) {
-  if (!kunFiles[id] || atlases[id]) return true;
+export function kunReady(atlases,id,riding=true) {
+  if (!kunFiles[id] || (atlases[id] && (!riding || atlases.tigerRiders))) return true;
   if (!pending.has(atlases)) pending.set(atlases,new Set());
   const loading=pending.get(atlases);
   if (!loading.has(id)) {
     loading.add(id);
-    loadAtlases({[id]:kunFiles[id]}).then(images=>{
+    const files={[id]:kunFiles[id]};
+    if (riding) files.tigerRiders=tigerFiles.tigerRiders;
+    loadAtlases(files).then(images=>{
       Object.assign(atlases,images);
       loading.delete(id);
     }).catch(()=>setTimeout(()=>loading.delete(id),5000));
@@ -106,7 +108,35 @@ export function drawYoungKun(ctx,atlases,actor,tier,pose,rider) {
   const image=atlases[kunMountIds[rank]];
   ctx.save();
   ctx.translate(0,-kunHeights[rank]+pose.lift);
+  if (rider && (actor.direction===3 || actor.direction===-4)) {
+    drawSwimmingRider(ctx,atlases.tigerRiders,actor,pose.lean,true);
+  }
   ctx.drawImage(image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
-  if (rider) drawKunRider(ctx,atlases,actor,pose.lean,.88);
+  if (rider) drawSwimmingRider(ctx,atlases.tigerRiders,actor,pose.lean);
+  ctx.restore();
+}
+
+const riderDirections=[2,3,1,4,-2,-3,-1,-4];
+function drawSwimmingRider(ctx,art,actor,lean,far=false) {
+  const row=Math.max(0,riderDirections.indexOf(actor.direction));
+  const view=Math.min(row,8-row);
+  ctx.save();
+  if (row>4) ctx.scale(-1,1);
+  if (view===1) ctx.translate(-3,1);
+  if (view>0 && view<4) ctx.rotate(lean);
+  if (view===1) {
+    // The back slopes away under the far thigh. Preserve both sleeves and the saddle.
+    ctx.beginPath();
+    ctx.moveTo(-35,-50);
+    ctx.lineTo(35,-50);
+    ctx.lineTo(35,9);
+    ctx.quadraticCurveTo(12,-2,3,1);
+    ctx.lineTo(1,24);
+    ctx.lineTo(-35,24);
+    ctx.closePath();
+    if (far) ctx.rect(-40,-55,80,85);
+    ctx.clip("evenodd");
+  }
+  drawSaddleRider(ctx,art,actor.player,view,.205);
   ctx.restore();
 }

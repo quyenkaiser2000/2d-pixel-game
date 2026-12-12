@@ -50,31 +50,34 @@ test('moving, boosting, stopping and reduced motion use the expected cycles',()=
   }
 });
 
-test('all five rider skins use single-boot profiles and full front/back seated poses',async()=>{
+test('young Kun place the far leg behind the body only on front diagonals',async()=>{
   const {drawYoungKun}=await import('../src/characters/kun-art.js');
-  const profiles={naturalWidth:576},axial={naturalWidth:1536},fish={};
-  const atlases={deerIdleRiders:profiles,craneRiders:axial,'linh-ngu':fish};
+  const rider={},fish={};
+  const atlases={tigerRiders:rider,'linh-ngu':fish};
   const rows=[2,3,1,4,-2,-3,-1,-4];
   for (const [skinIndex,skin] of ['nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong'].entries()) {
     for(const [row,direction] of rows.entries()) {
-      const calls=[],scales=[];
+      const calls=[],scales=[],clips=[];
       const ctx={save(){},restore(){},translate(){},rotate(){},getTransform:()=>({a:1,b:0}),
-        scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
-      const actor={direction,player:{skin,appearance:skinIndex===0?'female':'male'},stride:1};
+        beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},rect(){},
+        clip:rule=>clips.push(rule),scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
+      const actor={direction,player:{skin},stride:1};
       const pose=createKunMotion()(actor,0,.27,false);
       drawYoungKun(ctx,atlases,actor,1,pose,true);
-      // No additional rectangular body pass across the knees.
-      assert.equal(calls.length,2);
-      assert.equal(calls[0][0],fish);
-      const [sheet,x,y,w,h]=calls[1];
-      const centered=row===0 || row===4;
-      assert.equal(sheet,centered?axial:profiles);
-      assert.equal(y/h,skinIndex);
-      assert.equal(x/w,centered?row:Math.min(row,8-row)-1);
+      const diagonal=row===1 || row===7;
+      assert.equal(calls.length,diagonal?3:2);
+      assert.equal(calls.at(-2)[0],fish);
+      assert.deepEqual(clips,diagonal?['evenodd','evenodd']:[]);
+      if (diagonal) assert.deepEqual(calls[0],calls.at(-1));
+      const [sheet,x,y]=calls.at(-1);
+      assert.equal(sheet,rider);
+      assert.equal(y,[0,250,499,749,997][skinIndex]);
+      assert.equal(x,250*Math.min(row,8-row));
       assert.equal(scales[0]<0,row>4);
       calls.length=0;
       drawYoungKun(ctx,atlases,actor,1,pose,false);
       assert.equal(calls.length,1);
+      assert.equal(calls[0][0],fish);
     }
   }
 });

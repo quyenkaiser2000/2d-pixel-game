@@ -6,6 +6,8 @@ import {createSwordMotes} from '../src/effects/sword-motes.js';
 import {drawDashTrail} from '../src/effects/sword-wake.js';
 import {drawSwordQiTrail} from '../src/effects/sword-qi-fx.js';
 import {techniques} from '../src/skills/sword-combo.js';
+import {createFlyingSwordCast,flyingSwordEffect} from '../src/skills/flying-sword.js';
+import {createFlyingSwordFx,seedEvents} from '../src/effects/flying-sword-fx.js';
 
 function pixelLog() {
   return {globalAlpha:.6, pixels:[], fillRect(x,y,w,h) {
@@ -80,6 +82,27 @@ test('Vệt Kiếm Khí dùng lại khung hình, tách màu vũ khí và lớp s
     drawSwordQiTrail(ctx,technique,technique.strike,true);
     assert.equal(uploads,before+5);
   }
-  assert.equal(sheets,1);
+  assert.equal(sheets,2);
   assert.equal(draws,21);
+  // Many different appearances still share one bounded ring of six strips.
+  for (let i=0;i<6;i++) for (const technique of techniques) {
+    for (let frame=0;frame<12;frame++) drawSwordQiTrail(ctx,technique,
+      technique.strike+(technique.release+.075-technique.strike)*frame/12,Boolean(i%2));
+  }
+  assert.equal(sheets,6);
+});
+
+test('Ngự Kiếm chỉ vẽ lớp trước từ khi có kiếm bay, kể cả khi nhiều người vận chiêu',()=>{
+  const create=()=>createFlyingSwordCast({x:200,y:200,axis:directions[1],direction:1});
+  const fx=createFlyingSwordFx();
+  const early=create(), launched=create();
+  let samples=0;
+  const project=(x,y,z=0)=>{ samples++; return [x,y-z]; };
+  early.update(flyingSwordEffect.summon-.02);
+  fx.draw({},project,'front',[early]);
+  assert.equal(samples,0);
+  launched.update(flyingSwordEffect.summon);
+  seedEvents(launched);
+  fx.draw({},project,'front',[early,launched]);
+  assert.ok(samples>0);
 });

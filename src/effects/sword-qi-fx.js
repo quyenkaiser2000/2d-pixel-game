@@ -146,19 +146,20 @@ function drawThrust(p, t, reach, reduced, style) {
   p.line(shoulder-5,y+6,tip-2,y+3,shine,.65);
 }
 
-// One shared sheet fits a complete combo in all eight directions. Draw a
-// tile on demand and reuse its two layers across actors, skins and maps.
+// Allocate one small strip at a time. Uploading a new trail sample should
+// never invalidate the entire combo texture. Actors share both layers.
 // The fixed ring caps texture storage at 7.3 MiB even with many sword looks.
-const side=6;
-const tiles=Array.from({length:side*side},(_,i)=>({
-  x:i%side*frame.w, y:Math.floor(i/side)*frame.h*2
+const stripSize=6;
+const strips=[];
+const tiles=Array.from({length:36},(_,i)=>({
+  x:i%stripSize*frame.w, strip:Math.floor(i/stripSize)
 }));
-let sheet, ink, light, lightPixels, nextTile=0;
+let ink, light, lightPixels, nextTile=0;
 
 function paintTile(tile,technique,t,reduced,style) {
   const {w,h}=frame;
-  if (!sheet) {
-    sheet=new OffscreenCanvas(w*side,h*side*2).getContext('2d');
+  const sheet=strips[tile.strip] ??= new OffscreenCanvas(w*stripSize,h*2).getContext('2d');
+  if (!ink) {
     ink=new ImageData(new Uint8ClampedArray(frame.color.buffer),w,h);
     light=new ImageData(w,h);
     lightPixels=new Uint32Array(light.data.buffer);
@@ -170,9 +171,9 @@ function paintTile(tile,technique,t,reduced,style) {
   p.fade = (1-t)**(style ? .58 : .84);
   if (sweep) drawSweep(p,sweep,t,reduced,technique.spriteRow===1,style);
   else drawThrust(p,t,technique.reach,reduced,style);
-  sheet.putImageData(ink,tile.x,tile.y);
+  sheet.putImageData(ink,tile.x,0);
   tile.lit=!reduced && writeLightLayer(lightPixels,frame.light);
-  if (tile.lit) sheet.putImageData(light,tile.x,tile.y+h);
+  if (tile.lit) sheet.putImageData(light,tile.x,h);
 }
 
 export function drawSwordQiTrail(ctx, technique, age, reduced, swordLook, axis, tip) {
@@ -204,10 +205,10 @@ export function drawSwordQiTrail(ctx, technique, age, reduced, swordLook, axis, 
   }
   ctx.imageSmoothingEnabled=false;
   ctx.globalCompositeOperation='source-over';
-  ctx.drawImage(sheet.canvas,tile.x,tile.y,w,h,ox,oy,w,h);
+  ctx.drawImage(strips[tile.strip].canvas,tile.x,0,w,h,ox,oy,w,h);
   if (tile.lit) {
     ctx.globalCompositeOperation='lighter';
-    ctx.drawImage(sheet.canvas,tile.x,tile.y+h,w,h,ox,oy,w,h);
+    ctx.drawImage(strips[tile.strip].canvas,tile.x,h,w,h,ox,oy,w,h);
   }
   ctx.restore();
 }

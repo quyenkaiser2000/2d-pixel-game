@@ -332,6 +332,9 @@ export function createFlyingSwordFx(reducedEffects = {}) {
 
   function draw(ctx, project, layer, casts) {
     if (!casts.length) return;
+    // During summoning, the ring and warning markers belong to the back.
+    // No front pixels exist until the first blade leaves the ring.
+    if (layer !== 'back' && !casts.some(cast=>cast.t>=flyingSwordEffect.summon)) return;
     const reduced = Boolean(reducedEffects.matches);
     const view=canvasViewport(ctx);
     // Keep the furthest allowed impact and explosion visible, even after

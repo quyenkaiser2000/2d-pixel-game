@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
@@ -227,11 +228,9 @@ export function createMap(ctx,atlases) {
       cx+=(cameraLeft(width,userZoom)-cx)*ease;
       cy+=(cameraTop(height)-cy)*ease;
       const density=ctx.canvas.width/viewport.width*zoom;
-      const {impact}=effects;
-      const shake=!effects.reducedEffects.matches && impact.age<impact.life?
-        Math.sin(impact.age*46)*impact.force*(1-impact.age/impact.life)**2:0;
-      const left=clamp(Math.round((cx+shake)*density)/density,0,mapWidth-width);
-      const top=clamp(Math.round((cy+shake*.45)*density)/density,0,mapHeight-height);
+      const recoil=cameraRecoil(effects,density,'desert');
+      const left=clamp(Math.round((cx+recoil.x)*density)/density,0,mapWidth-width);
+      const top=clamp(Math.round((cy+recoil.y)*density)/density,0,mapHeight-height);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;

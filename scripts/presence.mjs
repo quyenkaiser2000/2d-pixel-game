@@ -756,6 +756,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
                 player.caveMotion.beginMelee(pose[0],pose[2],now);
               }
             }
+            // The sender may stall before flushing several old frames. Use a
+            // monotone visual clock for spectators only. Hit checks continue
+            // to use the original state and the server's reception time.
+            const sampleAt=arena ? player.trail.at(-1)?.at ?? now : now;
+            player.technique.visualAt=Math.min(player.technique.visualAt ?? Infinity,sampleAt-pose[2]*1000);
             player.technique.at = now;
           } else player.technique = null;
           if (health.meditator && (player.state.f || player.state.da || player.state.j || player.state.st ||
@@ -2203,7 +2208,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       player.craneEscortPose=escort;
       const {f, da, j, jl, mt, ...state} = player.state;
       const age = now - (player.arenaSequence ? player.trail.at(-1)?.at ?? player.stateAt : player.stateAt);
-      const fightAge = f ? f[2] + age / 1000 : 0;
+      // A relocation can invalidate the swing before its last pose is cleared.
+      const visualAt = player.technique?.visualAt;
+      const fightAge = f && Number.isFinite(visualAt) ? (now-visualAt)/1000 : Infinity;
       const dashAge = da ? da[1] + (player.caveMotion?0:age/1000) : 0;
       const guardRemaining = player.guard.until - now;
       const lungeAge = player.swordLunge ? now - player.swordLunge.at : swordLungeSampleWindowMs;
@@ -2401,10 +2408,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const spawn=sharedPveMaps.get(player.map)?.spawn;
       if (!spawn) return;
       const position={map:player.map,x:spawn[0],y:spawn[1]};
+      // A rejected teleport must keep the current swing and its hit history.
+      if (!player.caveMotion?.relocate(position,Date.now())) return;
       endGuardianSword(player);
       player.swordLunge=player.technique=player.groundDash=undefined;
       player.trail.length=0;
-      if (!player.caveMotion?.relocate(position,Date.now())) return;
       Object.assign(player.state,player.caveMotion.snapshot(),{f:0,jl:undefined});
       player.dungeonRoom?.positions.set(player.accountId,position);
       return {relocation:position};

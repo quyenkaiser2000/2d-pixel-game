@@ -29,12 +29,14 @@ CHECK_SPRITES = """async () => {
   canvas.height = 360;
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
   ctx.imageSmoothingEnabled = false;
-  let armed = false;
+  let armed = false, contactRow;
   const draw = ctx.drawImage.bind(ctx);
   ctx.drawImage = (image,...args)=>{
     const atlas = image.dataset?.atlas ?? image.src ?? '';
     if (atlas.includes('chem') || atlas==='sword-side' || atlas==='sword-vertical') {
       if (ctx.imageSmoothingEnabled) throw Error('Blurred attack '+atlas);
+      if ((image === atlases.azureAttack || image === atlases.heroineBambooAttack)
+          && args[0] === 2*args[2]) contactRow = args[1]/args[3];
       armed = true;
     }
     draw(image,...args);
@@ -70,7 +72,14 @@ CHECK_SPRITES = """async () => {
           ctx.clearRect(0,0,canvas.width,canvas.height);
           ctx.setTransform(3,0,0,3,144-3*Math.round(hero.x),318-3*Math.round(hero.y));
           armed = false;
+          contactRow = undefined;
           view.drawHero();
+          if (action==='xuyen-tuyet' && (skin==='lam-phong' || skin==='truc-anh')) {
+            // Both hatted outfits need a low cut or lift for non-horizontal thrusts.
+            const expected = {2:0,3:3,'-4':3,1:8,'-1':8,4:10,'-3':10,'-2':13};
+            if (contactRow !== expected[direction])
+              throw Error('Wrong thrust direction '+[skin,direction,reduced,contactRow]);
+          }
           if (!armed && (combat.fight.index>=0 || combat.spiritCasterPose()))
             throw Error('Casting or striking with a walking frame '+[action,appearance,skin,direction,reduced]);
           const pixels = ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -137,7 +146,44 @@ CHECK_SPRITES = """async () => {
   // from the target. Both a moving stride and an armed pose must survive.
   const {createRemoteRenderer,presence}=await import('/src/net/presence.js');
   const {createPresenceTimeline}=await import('/src/net/presence-timeline.js');
-  const {castPoseDuration}=await import('/src/skills/sword-poses.js');
+  const {castPoseDuration,swordCastPose}=await import('/src/skills/sword-poses.js');
+  const {phaPhongKiemEffect}=await import('/src/skills/pha-phong-kiem.js');
+  // A timeline can advance while a renderer is stuck on one cel. Check the
+  // actual pixels of the torso and legs at a fixed ground anchor, with no
+  // walking, hair, particles, travel or camera movement to mask a frozen pose.
+  let sequences=0, minimum=16;
+  for (const [appearance,skin] of looks) {
+    const {hero}=createSwordsman([0,0],world.canWalk,world.leavesFootprint,{axes:()=>directions[1]});
+    Object.assign(hero.player,{appearance,skin});
+    hero.direction=1;
+    const fight={index:-1,direction:1},dash={active:false,direction:1};
+    let casting;
+    const view=createSwordsmanRenderer(ctx,atlases,hero,
+      {fight,dash,dashDuration:.225,spiritCasterPose:()=>casting},
+      {reducedEffects:{matches:true}},{drawSpirit:false,drawShadow(){}});
+    const tracks={...castPoseDuration,jump:1,dash:.225,lunge:phaPhongKiemEffect.duration,
+      ...Object.fromEntries(techniques.map(t=>[t.id,t.end]))};
+    for (const [name,duration] of Object.entries(tracks)) {
+      const samples=new Set();
+      for (let i=0;i<16;i++) {
+        const age=duration*i/16;
+        hero.jumpProgress=name==='jump' ? age : undefined;
+        Object.assign(dash,{active:name==='dash'||name==='lunge',swordLunge:name==='lunge',age});
+        Object.assign(fight,{index:techniques.findIndex(t=>t.id===name),age});
+        casting=swordCastPose(name,age,1);
+        ctx.setTransform(3,0,0,3,144,250);
+        ctx.clearRect(-48,-84,96,124);
+        view.drawHero();
+        const pixels=ctx.getImageData(114,145,60,105).data;
+        let hash=0;
+        for (const value of pixels) hash=(Math.imul(hash,31)+value)|0;
+        samples.add(hash);
+      }
+      if (samples.size<8) throw Error('Frozen poses '+[appearance,skin,name,samples.size]);
+      minimum=Math.min(minimum,samples.size);
+      sequences++;
+    }
+  }
   const reducedEffects={matches:false};
   const others=createRemoteRenderer(ctx,atlases,{reducedEffects},.225);
   let checked=0;
@@ -165,7 +211,7 @@ CHECK_SPRITES = """async () => {
     }
   }
   presence.remotes().delete(42);
-  return {count,checked};
+  return {count,checked,sequences,minimum};
 }"""
 
 
@@ -186,6 +232,8 @@ def run():
             checks = desktop.evaluate(CHECK_SPRITES)
             count = checks['count']
             assert count == 1200 and checks['checked'] == 80, checks
+            assert checks['sequences'] == 70, checks
+            print(f"{checks['sequences']} sequences, at least {checks['minimum']}/16 distinct body frames.")
             print(f"{checks['checked']} remote movement and casting samples.")
             print(f'{count} samples across 5 appearances, 8 directions and both effect modes.')
             desktop.add_init_script("""localStorage.setItem('luyen-kiem:skills:v1:thanh-van',

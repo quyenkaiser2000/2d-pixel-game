@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {canvas,canvasViewport,clamp} from '../../engine/pixels.js';
 import {createAtmosphere} from './atmosphere.js';
 import {createBasaltIsland} from './basalt-island.js';
@@ -121,8 +122,9 @@ export function createMap(ctx,{calderaOriginal}) {
       focus ??= {x:hero.x,y:hero.y};
       focus.x+=(hero.x-focus.x)*ease;
       focus.y+=(hero.y-focus.y)*ease;
-      const left=w>=mapWidth?(mapWidth-w)/2:clamp(focus.x-w/2,0,mapWidth-w);
-      const top=h>=mapHeight?(mapHeight-h)/2:clamp(focus.y-h*.52,0,mapHeight-h);
+      const recoil=cameraRecoil(effects,density);
+      const left=w>=mapWidth?(mapWidth-w)/2:clamp(focus.x-w/2+recoil.x,0,mapWidth-w);
+      const top=h>=mapHeight?(mapHeight-h)/2:clamp(focus.y-h*.52+recoil.y,0,mapHeight-h);
       const bounds={x:left,y:top,width:w,height:h};
 
       ctx.save();

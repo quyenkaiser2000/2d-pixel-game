@@ -1120,6 +1120,7 @@ async function toggleMount(fromPanel = false, selected) {
         !canToggleMount(fromPanel)) return false;
   }
   if (!session.toggleMount(mount)) return false;
+  if (practicePath==='sword') session.clearInputs?.();
   if (fromPanel) featureDialog.close();
   return true;
 }
@@ -1226,6 +1227,7 @@ const input = createInput(hud, {
   target: () => { autoCombat.stop(); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
   interact: () => { if (!pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
+    if (practicePath==='sword') game?.clearInputs?.();
     autoCombat.stop();
     if (clearSkillAim()) return;
     game?.cancelRun?.();

@@ -8,7 +8,7 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
   const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;
 
   const fxRandom=randomFrom(34822);
-  const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt);
+  const {burst,accent,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt);
 
   // Sword wind moves out from the impact in map space and fades independently of the combo.
   let windStamp=0;
@@ -141,8 +141,6 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
     wave.shape=technique.wind; wave.index=index;
     wave.color=technique.color;
     wave.tick=0; wave.stamp=++windStamp;
-    impact.age=0; impact.life=.15; impact.direction=direction;
-    impact.force=reducedEffects.matches ? 0 : technique.wind.shake*.15;
     advanceWind(wave);
   }
 
@@ -339,5 +337,5 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
     pixel(ctx,x-6,y,13,1,'#f4f5ea');
   }
 
-  return {windWaves, impact, scatterPowder, beginSwordWind, update:updateSwordWind, reducedEffects, burst, drawCombatMotes, plantBend, snowOpacity, drawExposedGround, traceSnow, swordFront, drawSwordFront, drawWaterRipples, drawPowder, drawTuft};
+  return {windWaves, impact, scatterPowder, beginSwordWind, update:updateSwordWind, reducedEffects, burst, accent, drawCombatMotes, plantBend, snowOpacity, drawExposedGround, traceSnow, swordFront, drawSwordFront, drawWaterRipples, drawPowder, drawTuft};
 }

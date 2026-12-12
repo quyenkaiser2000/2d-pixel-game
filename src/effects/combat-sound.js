@@ -23,6 +23,8 @@ const cues={
   'golden-wolf-bite':[185,46,.22,.065,'sawtooth'],
   'heaven-blade-land':[138,41,.23,.051,'triangle'],
   'sword-dodge':[220,490,.12,.033,'triangle'],
+  'sword-perfect':[360,1090,.19,.038,'sine'],
+  'sword-critical':[1180,315,.135,.041,'triangle'],
   'lava-crackle':[720,180,.055,.012,'sawtooth'],
   'lava-burst':[305,76,.10,.026,'sawtooth']
 };
@@ -49,7 +51,7 @@ export function playCombatCue(kind) {
   const cue=cues[kind];
   if (!cue || audio?.state!=='running' || document.hidden) return;
   const [start,end,life,volume,type]=cue, now=audio.currentTime;
-  const contact=kind==='sword-hit' || kind==='sword-heavy';
+  const contact=kind==='sword-hit' || kind==='sword-heavy' || kind==='sword-critical';
   if (contact) {
     // Area attacks can hit a whole group on one frame.
     if (now-lastContact<.055) return;

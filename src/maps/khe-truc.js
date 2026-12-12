@@ -1,6 +1,6 @@
+import {cameraRecoil} from '../effects/sword-response.js';
 import {kheTrucLayout,kheTrucCanWalk,kheWaterAt as waterAt,kheTerrainNoise as terrainNoise} from './khe-truc-layout.js';
 import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
-import { directions } from '../characters/directions.js';
 import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
 import {groundBranches,groundBySite} from '../characters/mount-stable.js';
@@ -365,7 +365,7 @@ export function createMap(ctx, atlases) {
 
   function createRenderer({hero, feet}, character, effects, manualZoom=()=>1, lockedWildCrane=()=>undefined) {
     const {drawDashGhosts, drawAfterimages, drawHero} = character;
-    const {reducedEffects, impact, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
+    const {reducedEffects, windWaves, drawExposedGround, drawWaterRipples, traceSnow, drawCombatMotes, drawPowder, snowOpacity} = effects;
     let {width:screenWidth,height:screenHeight} = canvasViewport(ctx);
     const snow = Array.from({length: 24}, () => ({
       x: range(0,screenWidth), y: range(0,screenHeight), speed: range(9,26),
@@ -413,14 +413,12 @@ export function createMap(ctx, atlases) {
       const [targetX,targetY]=frame(width,height,framing);
       cameraX+=(targetX-cameraX)*ease;
       cameraY+=(targetY-cameraY)*ease;
-      const kick=(!reduced && impact.age<impact.life)
-        ? impact.force*(1-impact.age/impact.life)**2 : 0;
-      const recoil=directions[impact.direction];
       // As in Liên Vụ Đàm, align the camera to pixels of the canvas, not the world.
       const density=ctx.getTransform().a*zoom;
-      const left=clamp(Math.round((cameraX+recoil.x*kick*Math.cos(impact.age*47))*density),
+      const recoil=cameraRecoil(effects,density,'axis');
+      const left=clamp(Math.round((cameraX+recoil.x)*density),
         0,Math.floor((mapWidth-width)*density));
-      const top=clamp(Math.round((cameraY+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)))*density),
+      const top=clamp(Math.round((cameraY+recoil.y)*density),
         Math.ceil(layout.northView*density),Math.floor((mapHeight-height)*density));
       const cx=left/density,cy=top/density;
       const sourceX=Math.floor(cx),sourceY=Math.floor(cy);
@@ -512,11 +510,11 @@ export function createMap(ctx, atlases) {
       ctx.restore();
 
       if(!reduced) {
-        const windKick=kick*10;
+        const windKick=recoil.wind*10;
         for (const flake of snow) {
           const near=1-Math.min(1,Math.abs(flake.y-(hero.y-cy)*zoom)/109);
-          flake.x += recoil.x*windKick*near*dt;
-          flake.y += recoil.y*windKick*near*dt;
+          flake.x += recoil.axis.x*windKick*near*dt;
+          flake.y += recoil.axis.y*windKick*near*dt;
           if (flake.y < -4) flake.y += screenHeight+8;
           if (flake.x < -4) flake.x += screenWidth+8;
           flake.x += (flake.speed + Math.sin(time*.95+flake.phase)*8 + Math.sin(time*.6)*7) * dt;

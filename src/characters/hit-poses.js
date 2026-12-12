@@ -34,6 +34,16 @@ function reactionFrame(hit, age, remaining) {
   return remaining > 54 ? 4 : 5;
 }
 
+// Follow the confirmed impact axis. Keep recoil on the illustrated body
+// and blade only, so the physics position and the ground shadow never move.
+export function swordHitDisplacement(hit,age,remaining) {
+  const rise=hit.down ? 70 : hit.pulse ? 24 : 42;
+  const recover=hit.down ? 150 : hit.pulse ? 80 : 120;
+  const peak=hit.down ? 14 : hit.pulse ? 3 : hit.heavy ? 10 : 6;
+  const u=clamp(age/rise,0,1), v=clamp(remaining/recover,0,1);
+  return peak*(1-(1-u)**3)*v*v*(3-2*v);
+}
+
 export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
   let tint;
   return function drawHitPose(hit, age, remaining, flashAge, reduced, weapon) {
@@ -46,13 +56,14 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
 
     const distance=hit.down ? (remaining<150 ? 18*remaining/150 : 8+10*Math.min(1,age/65))
       : (hit.heavy ? 19 : hit.pulse ? 8 : 13)*Math.min(1,.55+age/52)*clamp(remaining/100,0,1);
-    const move=distance*(reduced ? .6 : 1);
+    const sword=!hero.bodyStance && !hero.talismanStance;
+    const move=sword ? (reduced ? 0 : swordHitDisplacement(hit,age,remaining)) : distance*(reduced ? .6 : 1);
     ctx.save();
     ctx.translate(Math.round(hit.axis.x*move),Math.round(hit.axis.y*move));
     const flip=(hit.axis.x || hit.axis.y)<0;
     if (flip) ctx.scale(-1,1);
     ctx.imageSmoothingEnabled=false;
-    if (!hero.bodyStance && !hero.talismanStance) {
+    if (sword) {
       const [x,y]=(flip ? nearHand : farHand)[costume][column];
       const angle=(flip ? nearAngles : farAngles)[column];
       // Draw beneath the whole sprite so the painted hand covers the hilt.
@@ -70,7 +81,7 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
       tint.fillRect(0,0,width,height);
       tint.globalCompositeOperation='source-over';
 
-      const peak=reduced ? .34 : hit.pulse ? .65 : .98;
+      const peak=reduced ? .34 : hit.pulse ? .65 : sword ? .75 : .98;
       const strength=flashAge<36 ? 1 : .72*(1-(flashAge-36)/(flashDuration-36));
       ctx.globalAlpha*=peak*strength;
       ctx.drawImage(tint.canvas,-anchorX,-anchorY,frameWidth,frameHeight);

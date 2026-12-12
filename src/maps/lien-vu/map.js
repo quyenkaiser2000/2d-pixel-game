@@ -2,6 +2,7 @@ import {createWildCraneView} from '../wild-crane-view.js';
 import {presence} from '../../net/presence.js';
 import {kunBranch} from '../../characters/kun.js';
 import {createConRenderer} from '../../characters/con-swim.js';
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
@@ -92,8 +93,9 @@ export function createMap(ctx,atlases={}) {
 
       // Snap the camera in canvas pixels and sample whole pixels from the terrain.
       const density=ctx.canvas.width/view.width*zoom;
-      const cameraX=clamp(Math.round(cx*density),0,Math.floor((mapWidth-width)*density));
-      const cameraY=clamp(Math.round(cy*density),0,Math.floor((mapHeight-height)*density));
+      const recoil=cameraRecoil(effects,density);
+      const cameraX=clamp(Math.round((cx+recoil.x)*density),0,Math.floor((mapWidth-width)*density));
+      const cameraY=clamp(Math.round((cy+recoil.y)*density),0,Math.floor((mapHeight-height)*density));
       const left=cameraX/density,top=cameraY/density;
       const sourceX=Math.floor(left),sourceY=Math.floor(top);
       const sourceWidth=Math.min(mapWidth,Math.ceil(left+width))-sourceX;

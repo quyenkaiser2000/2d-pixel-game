@@ -1,7 +1,8 @@
+import {cameraRecoil,swordFighter} from '../effects/sword-response.js';
 import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, viewWidth, viewHeight} from '../engine/pixels.js';
 import {gameFont} from '../engine/game-font.js';
-import {directions, directionReach} from '../characters/directions.js';
+import {directions, directionReach, directionFromVector} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawTarget,drawTrainingDamage} from '../npcs/training-target.js';
@@ -16,7 +17,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const {fight,drawSpiritEffects}=combat;
   const {trainingPosts}=world;
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
-  const {windWaves,impact,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
+  const {windWaves,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
   const {wolf,wolfHome,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
   const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween,campAtlases}=sprites;
@@ -167,6 +168,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.restore();
   }
 
+  let lastRecoil=0, wolfImpulse;
   function drawWolf() {
     const {x,y,state,age}=wolf;
     if (state==='down') {
@@ -215,8 +217,15 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
     ctx.save();
     ctx.translate(renderPixel(x+wolf.dx*snap),renderPixel(y+wolf.dy*snap-jump-(wolf.bodyLift ?? 0)));
+    if (recoil>lastRecoil) {
+      wolfImpulse=swordFighter(hero) ? directions[directionFromVector(wolf.x-hero.x,wolf.y-hero.y) || hero.direction || 2] : null;
+    }
+    lastRecoil=recoil;
+    if (recoil>0 && wolfImpulse && !reducedEffects.matches) {
+      ctx.translate(renderPixel(recoil*wolfImpulse.x),renderPixel(recoil*wolfImpulse.y));
+    }
     ctx.scale(wolf.facing,breath*crouch);
-    if (recoil>0) ctx.translate(-recoil,0);
+    if (recoil>0 && !wolfImpulse) ctx.translate(-recoil,0);
     const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait));
     if (!usedWalk && !drawWolfTween(tweenFrame) && !drawWolfMotion(motionFrame)) {
       const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3);
@@ -364,11 +373,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const previousX=camera.x, previousY=camera.y;
     camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
     camera.y += (clamp(hero.y-height/2-11,0,mapHeight-height)-camera.y) * Math.min(1,dt*5);
-    const kick=(!reducedEffects.matches && impact.age<impact.life)
-      ? impact.force*(1-impact.age/impact.life)**2 : 0;
-    const recoil=directions[impact.direction];
-    const cx=renderPixel(clamp(camera.x+recoil.x*kick*Math.cos(impact.age*47),0,mapWidth-width));
-    const cy=renderPixel(clamp(camera.y+kick*(recoil.y*Math.cos(impact.age*47)+.39*Math.sin(impact.age*58)),0,mapHeight-height));
+    const recoil=cameraRecoil(effects,ctx.canvas.width/width,'axis');
+    const cx=renderPixel(clamp(camera.x+recoil.x,0,mapWidth-width));
+    const cy=renderPixel(clamp(camera.y+recoil.y,0,mapHeight-height));
     const scrollX=camera.x-previousX, scrollY=camera.y-previousY;
     ctx.drawImage(ground,cx*sceneryScale,cy*sceneryScale,
       width*sceneryScale,height*sceneryScale,0,0,screenWidth,screenHeight);
@@ -408,7 +415,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
     ctx.restore();
 
-    drawSnowLayer(false,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil,kick);
+    drawSnowLayer(false,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil.axis,recoil.wind);
     ctx.save();
     ctx.scale(zoom,zoom);
     ctx.translate(-cx,-cy);
@@ -450,7 +457,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
     ctx.restore();
 
-    drawSnowLayer(true,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil,kick);
+    drawSnowLayer(true,dt,time,scrollX*zoom,scrollY*zoom,(hero.y-cy)*zoom,recoil.axis,recoil.wind);
     ctx.fillStyle = vignette;
     ctx.fillRect(0,0,screenWidth,screenHeight);
   }

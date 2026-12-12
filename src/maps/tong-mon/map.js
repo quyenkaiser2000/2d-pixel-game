@@ -1,3 +1,4 @@
+import {cameraRecoil} from '../../effects/sword-response.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {deerFormationDepth} from '../../characters/deer-art.js';
 import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
@@ -530,12 +531,10 @@ export function createMap(ctx,atlases) {
       camera.y+=jumped?cyTarget-camera.y:(cyTarget-camera.y)*ease;
       // At the hall the composition leads the player without pushing their feet into the hotbar.
       camera.y=Math.max(camera.y,Math.min(mapHeight-height,hero.y-height*safeFeet+groundDepth));
-      const {impact}=effects;
-      const shake=!effects.reducedEffects.matches && impact.age<impact.life?
-        Math.sin(impact.age*49)*impact.force*(1-impact.age/impact.life)**2:0;
       const density=ctx.canvas.width/viewport.width*camera.zoom;
-      const cx=clamp(Math.round((camera.x+shake)*density)/density,0,mapWidth-width);
-      const cy=clamp(Math.round((camera.y+shake*.42)*density)/density,northLimit,mapHeight-height);
+      const recoil=cameraRecoil(effects,density,'sect');
+      const cx=clamp(Math.round((camera.x+recoil.x)*density)/density,0,mapWidth-width);
+      const cy=clamp(Math.round((camera.y+recoil.y)*density)/density,northLimit,mapHeight-height);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;

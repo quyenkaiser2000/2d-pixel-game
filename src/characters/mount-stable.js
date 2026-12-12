@@ -1,4 +1,4 @@
-import {craneJourney,mountSlotCount} from './crane.js';
+import {craneJourney,mountSlotCount,craneAptitude} from './crane.js';
 import {deerBranch} from './deer.js';
 import {tigerBranch} from './tiger.js';
 
@@ -20,6 +20,16 @@ export function setDefaultMount(player,kind) {
 export function mountStableSlots(player) {
   const rosters=journeyKeys.map(key=>player?.journeys?.[key]?.slots).filter(Boolean);
   return Array.from({length:mountSlotCount-1},(_,index)=>rosters.find(slots=>slots[index])?.[index]??null);
+}
+
+// The companion can occupy another stable slot of the ridden species.
+export function otherCompanion(player) {
+  for (const {kind,journey} of [{kind:'crane',journey:craneJourney},...groundBranches]) {
+    const stable=player.journeys[journey];
+    const animal=stable?.slots?.find(slot=>slot?.deployed && slot.id!==stable.activeId);
+    if (animal) return {kind,animal:{...animal,aptitude:craneAptitude(animal)}};
+  }
+  return null;
 }
 
 export function setMountCompanion(player,companion,deployed) {

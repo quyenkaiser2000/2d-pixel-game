@@ -24,7 +24,7 @@ const materials={
 const skillText={
   'thanh-phong':'Giải làm chậm từ quái và Kiếm Vực, tăng 15% tốc độ trong 3,2 giây. Có thể dùng sau khi hết choáng.',
   'vu-ho':'Đỡ sát thương từ quái và người chơi trong 4,7 giây. Khiên cơ bản bằng 8% máu tối đa và tăng theo Sinh lực, Linh Vũ.',
-  'dan-phong':'Đánh dấu chỗ đứng trong 5,5 giây. Dùng lại để về trong 100 bước nếu đường thông.'
+  'dan-phong':'Đánh dấu chỗ đứng trong 5,5 giây. Nhấn G hoặc chạm nút Về để trở về trong 100 bước nếu đường thông.'
 };
 const attributeText={
   life:'+0,2% máu tối đa vào lượng khiên Vũ Hộ mỗi điểm.',
@@ -152,6 +152,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     setStatus(id==='feed'?'Đang cho ăn…':'Đang lưu…');
     render();
     try {
+      if (id==='deploy' || id==='recall') targetId=viewed?.animal?.id;
       const result=await craneAction({action,id,targetId,birdId,...details});
       if (result && id==='feed') foodCount=1;
       if (result && id==='allocate-points') allocationDraft={};
@@ -446,9 +447,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
   }
 
   function skills(bird,stock,isActive) {
-    const state=card(controls,'Hỗ trợ PvE và PvP','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc. Kỹ năng thú cưỡi dùng chung thời gian hồi.');
+    const state=card(controls,'Hỗ trợ PvE và PvP','Khi giao chiến, Hạc đang cưỡi và thú khác đang xuất chiến tự dùng kỹ năng. Mỗi con hồi chiêu riêng.');
     if (bird.tier>=3) command(state,bird.deployed?'recall':'deploy',bird.deployed?'Thu Hạc về':'Triệu Hạc',
-      prerequisite(isActive,!bird.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
+      isActive&&!bird.deployed&&hero.mounted===mountFor(bird).id?'Bạn đang cưỡi Hạc này.':undefined,'mount-primary');
     else fact(state,'Triệu Hạc','Mở ở Bạch Hạc');
     for (const skill of craneSkills) {
       const learned=bird.skills.includes(skill.id),studied=bird.manuals.includes(skill.id);
@@ -590,16 +591,16 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     if (tab==='skills') {
       const deployedSkill=branch.canUseDeployedSkill;
       const state=card(controls,deployedSkill?'Xuất chiến PvE và PvP':'Xuất chiến PvE',
-        deployedSkill?`Từ ${names[branch.companionTier-1]}, bạn có thể triệu ${species} để dùng kỹ năng khi đi bộ.`
+        deployedSkill?`Từ ${names[branch.companionTier-1]}, bạn có thể triệu ${species} khi đi bộ hoặc cưỡi thú khác.`
           : `${species} theo chân và hỗ trợ sát thương khi bạn đánh quái vùng.`);
       if (animal.tier>=branch.companionTier) {
         fact(state,'Sát thương lên quái vùng',percent.format(branch.huntBonus(animal)),
           `Tự động khi ${species} theo chân. Tư chất càng cao, sát thương cộng thêm càng lớn, tối đa 4%.`);
         command(state,animal.deployed?'recall':'deploy',animal.deployed?`Thu ${species} về`:`Xuất chiến ${species}`,
-          requireActive(!animal.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
+          isActive&&!animal.deployed&&hero.mounted===mounts[animal.tier-1].id?'Bạn đang cưỡi thú này.':undefined,'mount-primary');
       } else fact(state,'Mở ở',names[branch.companionTier-1]);
       const usage=deployedSkill?'khi đang cưỡi hoặc đã triệu '+species:'khi đang cưỡi ở Khê Trúc hay Tông Môn';
-      const box=card(controls,'Kỹ năng '+species,`Nhấn G hoặc chạm nút ${species} ${usage}. Kỹ năng thú cưỡi dùng chung thời gian hồi.`);
+      const box=card(controls,'Kỹ năng '+species,`Tự dùng khi giao chiến ${usage}. Thú đang cưỡi và thú xuất chiến hồi chiêu riêng.`);
       for (const skill of branch.skills) {
         const learned=animal.skills.includes(skill.id);
         const {duration,cooldown}=branch.skillTiming(animal,skill);
@@ -720,7 +721,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       const entry=slotBranch(i);
       const mount=slot && (entry?groundMounts[entry.kind][slot.tier-1]:mountFor(slot));
       const active=entry?entry.activeRecord(hero.player):activeBird;
-      const detail=slot?slot.id===active?.id?'Đang chọn':`Tư chất ${number.format(craneAptitude(slot))}`:'Thuần hóa';
+      const detail=slot?slot.id===active?.id && hero.mounted===mount.id?'Đang cưỡi':slot.deployed?'Đang xuất chiến':slot.id===active?.id?'Đang chọn':`Tư chất ${number.format(craneAptitude(slot))}`:'Thuần hóa';
       slotButton(slot?.id??'empty-'+i,i+2,slot?(slot.name||mount.name):'Ô trống',detail,mount);
     });
     const previewTier=animal && tab==='path' ? inspectingTier??animal.tier : undefined;
@@ -733,7 +734,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     setText(find('[data-mount-name]'),inspecting?previewMount.name:animal?(animal.name||mount.name):mount?.name??`Ô ${Number(chosen.slice(6))+2} còn trống`);
     const badges=find('[data-mount-badges]');
     badges.replaceChildren();
-    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?(branch?.label??'Hạc')+' đang dùng':'',animal?.deployed?'Đang xuất chiến':'']).filter(Boolean)) {
+    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?(branch?.label??'Hạc')+' đang dùng':'',animal?.deployed&&!riding?'Đang xuất chiến':'']).filter(Boolean)) {
       badges.append(element('span',label,'mount-badge'));
     }
     metrics.replaceChildren();
@@ -743,7 +744,8 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
       if (animal) fact(metrics,'Tư chất',number.format(animal.aptitude));
     }
     action.hidden=!mount || inspecting;
-    action.disabled=busy || hero.hp<=0 || Boolean(animal&&!isActive&&mounted);
+    const ridingSpecies=mounts.some(item=>item.id===hero.mounted);
+    action.disabled=busy || hero.hp<=0 || Boolean(animal&&!isActive&&ridingSpecies);
     setText(action,animal&&!isActive?`Chọn ${branch?.label??'Hạc'} này`:mounted?'Xuống '+getMount(hero.mounted).name:'Cưỡi '+(mount?.name??''));
     find('[data-mount-hotkey]').hidden=!defaultMount || inspecting || !mount;
     collapse.hidden=!mount;
@@ -756,9 +758,9 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     const focused=controls.contains(document.activeElement)?document.activeElement?.dataset.mountKey:undefined;
     controls.replaceChildren();
     if (bird && !isActive) {
-      const hint=element('p',isMounted(hero.mounted)
-        ?'Hãy xuống thú cưỡi để chuyển sang quản lý Hạc này.'
-        :'Bạn đang xem Hạc khác. Chọn Hạc này để bồi dưỡng hoặc dùng kỹ năng.','mount-callout');
+      const hint=element('p',ridingSpecies
+        ?'Có thể triệu Hạc này ở mục Kỹ năng. Xuống thú để đổi Hạc đang quản lý.'
+        :'Có thể triệu trực tiếp ở mục Kỹ năng. Chọn Hạc này để bồi dưỡng.','mount-callout');
       controls.append(hint);
     }
     if (tab==='training' && animal) training(animal,stock,isActive,branch);

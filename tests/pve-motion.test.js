@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {pruneEffects} from '../scripts/mount-combat.mjs';
 import {createPveMotion} from '../scripts/pve-motion.mjs';
 import {techniques} from '../src/skills/sword-combo.js';
 import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../src/skills/sword-motion.js';
@@ -36,7 +37,7 @@ test('Bước đi theo waypoint và lướt trên server dùng cùng va chạm',
 test('Tốc độ Lộc trên bản đồ PvE do máy chủ mô phỏng chỉ tăng trong thời gian hiệu lực',()=>{
   const actor=player();
   actor.deer={tier:3,deployed:true};
-  actor.deerEffect={boost:1.18,started:101,until:201};
+  actor.mountEffects={companion:{kind:'deer',boost:1.18,started:101,until:201}};
   const motion=createPveMotion(actor,{origin:{x:40,y:100},canWalk:()=>true,now:0});
   let x=40;
   for (const [q,rate] of [[1,1],[2,1.18],[3,1]]) {
@@ -50,12 +51,13 @@ test('Tốc độ Lộc trên bản đồ PvE do máy chủ mô phỏng chỉ t�
 test('Hổ xuất chiến tăng tốc trên bản đồ PvE và hết hiệu lực ngay khi thu về',()=>{
   const actor=player();
   actor.tiger={tier:3,deployed:true};
-  actor.tigerEffect={boost:1.25,started:0,until:2400};
+  actor.mountEffects={companion:{kind:'tiger',boost:1.25,started:0,until:2400}};
   const motion=createPveMotion(actor,{origin:{x:40,y:100},canWalk:()=>true,now:0});
   motion.input({q:1,move:[1,0]},0);
   motion.advance(100);
   assert.ok(Math.abs(motion.snapshot().x-40-13.65*1.25)<.001);
   actor.tiger.deployed=false;
+  pruneEffects(actor,100);
   motion.advance(200);
   assert.ok(Math.abs(motion.snapshot().x-40-13.65*2.25)<.001);
 });
@@ -65,7 +67,7 @@ test('Bước chém PvE nhận đúng tăng tốc từ Hổ hoặc Lộc và tr�
     for (const [index,technique] of techniques.entries()) {
       const owner=player();
       owner[kind]={tier:3,deployed:true};
-      owner[kind+'Effect']={boost,started:0,until:101};
+      owner.mountEffects={companion:{kind,boost,started:0,until:101}};
       const motion=createPveMotion(owner,{origin:{x:40,y:100},canWalk:()=>true,now:0});
       motion.input({q:1,move:[1,0],f:[index,-2,0]},0);
       motion.beginMelee(index,0,0);

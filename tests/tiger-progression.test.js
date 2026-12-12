@@ -127,7 +127,9 @@ test('Hạc, Lộc và Hổ dùng chung ô, thú mặc định và một lượt
   assert.equal(tigerProfile(saved).deployed,true);
   assert.ok(act('release-tiger',tiger.id).error);
   assert.ok(act('select-tiger',second.id).message);
-  assert.equal(tiger.deployed,false);
+  assert.equal(tiger.deployed,true);
+  assert.ok(act('release-tiger',tiger.id).error);
+  assert.ok(act('recall',tiger.id).message);
   assert.ok(act('release-tiger',tiger.id).message);
   assert.ok(act('ho-hoang-3').message);
   assert.notEqual(mountStableSlots(player)[1].id,tiger.id);

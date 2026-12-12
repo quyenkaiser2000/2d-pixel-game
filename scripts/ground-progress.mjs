@@ -43,10 +43,9 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   if (id==='select-'+kind || id==='release-'+kind) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail(`${label} này không còn trong danh sách.`);
-    if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    if (!live || live.mounted && (id!=='select-'+kind || !live.mountId || mountIds.includes(live.mountId))) return fail('Hãy xuống thú cưỡi trước.');
     const slot=stable.slots[index];
     if (id==='select-'+kind) {
-      if (animal && animal!==slot) animal.deployed=false;
       stable.activeId=slot.id;
       return ok(`Đã chọn ${label} ở ô ${index+2}.`);
     }
@@ -58,11 +57,12 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
   }
   if (!animal) return fail(`Hãy thuần hóa Sơn ${label} trước.`);
   if (id==='deploy' || id==='recall') {
-    if (animal.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
-    if (id==='deploy' && (!live || live.mounted)) return fail(`Hãy xuống thú cưỡi trước khi triệu ${label}.`);
-    setMountCompanion(player,animal,id==='deploy');
+    const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):animal;
+    if (!pet || pet.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
+    if (id==='deploy' && (!live || live.mounted && (!live.mountId || pet===animal && mountIds.includes(live.mountId)))) return fail(`Không thể vừa cưỡi vừa triệu cùng một ${label}.`);
+    setMountCompanion(player,pet,id==='deploy');
     const mode=branch.canUseDeployedSkill?'PvE và PvP':'PvE';
-    return ok(animal.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
+    return ok(pet.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
   }
   const profile=branch.profile(player);
   if (id===journey+'-hai-thao') {

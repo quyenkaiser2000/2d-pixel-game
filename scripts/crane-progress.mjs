@@ -1,3 +1,4 @@
+import {isCrane} from '../src/characters/mounts.js';
 import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
 import {craneBait,craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
@@ -42,10 +43,9 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
   if (id==='select-crane' || id==='release-crane') {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail('Hạc này không còn trong danh sách.');
-    if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    if (!live || live.mounted && (id!=='select-crane' || !live.mountId || isCrane(live.mountId))) return fail('Hãy xuống thú cưỡi trước.');
     const slot=stable.slots[index];
     if (id==='select-crane') {
-      if (bird.id!==slot.id) bird.deployed=false;
       stable.activeId=slot.id;
       return ok('Đã chọn '+(slot.name||'Hạc ở ô '+(index+2))+'.');
     }
@@ -146,9 +146,11 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,a
     return ok('Đã đổi thú cưỡi mặc định.');
   }
   if (id==='deploy' || id==='recall') {
-    if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
-    setMountCompanion(player,bird,id==='deploy');
-    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
+    const pet=targetId?stable.slots.find(slot=>slot?.id===targetId):bird;
+    if (!pet || pet.tier<3) return fail('Cần Bạch Hạc trở lên.');
+    if (id==='deploy' && live?.mounted && (!live.mountId || pet===bird && isCrane(live.mountId))) return fail('Không thể vừa cưỡi vừa triệu cùng một Hạc.');
+    setMountCompanion(player,pet,id==='deploy');
+    return ok(pet.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
   }
   if (id==='allocate-points' || id.startsWith('point-')) {
     return allocateMountPoints(profile,'Hạc',allocations,id==='allocate-points'?undefined:id.slice(6));

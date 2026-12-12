@@ -1,0 +1,161 @@
+import {groundBranches,groundByMount,groundByKind} from '../src/characters/mount-stable.js';
+import {craneMountIds,craneSkills,craneGearLevel} from '../src/characters/crane.js';
+
+const slots=['ride','companion'];
+const rideOf=player=>player.state?.mt??player.combatRide?.mount;
+
+function available(player) {
+  return player.state && !player.mapChanging && !player.health.deadUntil && !player.health.meditator && !player.craneFlight;
+}
+
+function rider(player) {
+  const mount=rideOf(player);
+  if (!mount) return;
+  const branch=groundByMount(mount);
+  const kind=branch?.kind??'crane';
+  const animal=player[kind];
+  if (animal && (branch?.mountIds??craneMountIds)[animal.tier-1]===mount &&
+      (!player.combatRide || player.combatRide.id===animal.id)) return {kind,animal};
+}
+
+export function companion(player) {
+  if (!available(player)) return;
+  const other=player.otherCompanion;
+  if (other?.animal.deployed && other.animal.id!==player[other.kind]?.id && other.animal.tier>=(groundByKind(other.kind)?.companionTier??3)) return other;
+  const mount=rideOf(player);
+  if (player.crane?.deployed && player.crane.tier>=3 && !craneMountIds.includes(mount)) {
+    return {kind:'crane',animal:player.crane};
+  }
+  for (const {kind,companionTier,mountIds} of groundBranches) {
+    const animal=player[kind];
+    if (animal?.deployed && animal.tier>=companionTier && !mountIds.includes(mount)) return {kind,animal};
+  }
+}
+
+export function rememberRide(player,previous,input,until) {
+  if (player.state.mt || !input.cm) player.combatRide=undefined;
+  else if (previous?.mt && previous.mt===input.cm) {
+    const kind=groundByMount(previous.mt)?.kind??'crane';
+    if (player[kind]) player.combatRide={mount:previous.mt,id:player[kind].id,until};
+  }
+  pruneEffects(player);
+}
+
+function equipped(player,slot) {
+  if (!available(player)) return;
+  const pet=slot==='ride'?rider(player):companion(player);
+  if (!pet) return;
+  const {kind,animal}=pet;
+  const branch=groundByKind(kind);
+  if (branch && slot==='companion' && !branch.canUseDeployedSkill) return;
+  const id=branch?animal.skill:animal.support;
+  if (!id || !animal.skills?.includes(id) || id==='dan-phong' && player.caveMotion) return;
+  const skill=(branch?.skills??craneSkills).find(move=>move.id===id && animal.tier>=move.tier);
+  if (skill) return {kind,animal,branch,skill};
+}
+
+export function pruneEffects(player,now=Date.now()) {
+  if (!player.mountEffects) return;
+  for (const slot of slots) {
+    const effect=player.mountEffects[slot];
+    if (!effect) continue;
+    const pet=equipped(player,slot);
+    if (!pet || effect.until<=now || pet.animal.id!==effect.owner || pet.skill.id!==effect.id) {
+      delete player.mountEffects[slot];
+    }
+  }
+}
+
+export function absorbCraneShield(player,damage,at) {
+  let absorbed=0;
+  for (const slot of slots) {
+    const effect=player.mountEffects?.[slot];
+    if (!effect?.shield || at<effect.started || at>=effect.until) continue;
+    const amount=Math.min(effect.shield,damage-absorbed);
+    absorbed+=amount;
+    effect.shield-=amount;
+    if (!effect.shield) delete player.mountEffects[slot];
+  }
+  return absorbed;
+}
+
+export function returnMark(player,now) {
+  for (const slot of slots) {
+    const effect=player.mountEffects?.[slot];
+    if (effect?.id==='dan-phong' && effect.until>now && effect.map===player.map) return effect;
+  }
+}
+
+export function mountBoost(player,kind,now) {
+  let multiplier=1;
+  for (const slot of slots) {
+    const effect=player.mountEffects?.[slot];
+    if (effect?.kind===kind && effect.boost && effect.started<=now && now<effect.until) multiplier*=effect.boost;
+  }
+  return multiplier;
+}
+
+function makeEffect(player,{animal,skill,branch,kind},now) {
+  const effect={owner:animal.id,id:skill.id,kind,started:now};
+  if (branch) {
+    const {duration,cooldown}=branch.skillTiming(animal,skill);
+    return {...effect,boost:skill.boost,until:now+duration,cooldown};
+  }
+  const plume=craneGearLevel(animal,'vu');
+  const extra=animal.highTalent===2?1250:0;
+  effect.cooldown=skill.cooldown-(animal.highTalent===1?2500:0);
+  if (skill.id==='thanh-phong') {
+    effect.boost=1.15;
+    effect.until=now+3200+extra+plume*320;
+  } else if (skill.id==='vu-ho') {
+    effect.shield=Math.ceil(player.stats.maxHp*(.08+(animal.attributes.life??0)*.002+plume*.012));
+    effect.until=now+4700+extra;
+  } else {
+    Object.assign(effect,{map:player.map,x:player.state.x,y:player.state.y,until:now+5500+extra+plume*450});
+  }
+  return effect;
+}
+
+export function createMountCombat() {
+  // Lock both the role and the individual across swaps and reconnects.
+  const timers=new Map();
+  function keys(player,slot,animal) {
+    return [player.accountId+':slot:'+slot,player.accountId+':pet:'+animal.id];
+  }
+  function timer(player,slot,animal) {
+    const [role,pet]=keys(player,slot,animal).map(key=>timers.get(key));
+    return (role?.readyAt??0)>(pet?.readyAt??0)?role:pet;
+  }
+  function cast(player,now) {
+    let cleanse=false;
+    for (const slot of slots) {
+      const pet=equipped(player,slot);
+      if (!pet || timer(player,slot,pet.animal)?.readyAt>now) continue;
+      const effect=makeEffect(player,pet,now);
+      (player.mountEffects??={})[slot]=effect;
+      const duration=effect.cooldown;
+      for (const key of keys(player,slot,pet.animal)) timers.set(key,{readyAt:now+duration,duration});
+      if (effect.id==='thanh-phong') cleanse=true;
+    }
+    return cleanse;
+  }
+  function snapshot(player,now) {
+    const result={};
+    for (const slot of slots) {
+      const pet=equipped(player,slot);
+      if (!pet) continue;
+      const active=player.mountEffects?.[slot];
+      const cooldown=timer(player,slot,pet.animal);
+      const effect=active?.until>now ? {id:active.id,remaining:active.until-now,
+        duration:active.until-active.started,shield:active.shield} : undefined;
+      const key=pet.kind+'Support';
+      result[result[key]?'secondSupport':key]={id:pet.skill.id,remaining:Math.max(0,(cooldown?.readyAt??now)-now),
+        duration:cooldown?.duration??0,blocked:player.stunUntil>now || undefined,returning:effect?.id==='dan-phong',effect};
+    }
+    return result;
+  }
+  function expire(now) {
+    for (const [key,timer] of timers) if (timer.readyAt<=now) timers.delete(key);
+  }
+  return {cast,snapshot,expire};
+}

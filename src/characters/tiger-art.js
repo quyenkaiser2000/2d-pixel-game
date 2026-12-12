@@ -118,9 +118,7 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
 }
 
 export function drawTigerCompanion(ctx,atlases,hero,time,reduced) {
-  const axis=directions[hero.direction]??directions[2];
   ctx.save();
-  ctx.translate(-axis.x*37+axis.lx*32,10-axis.y*22+axis.ly*15);
   ctx.scale(.50,.50);
   drawTiger(ctx,atlases,hero,time,reduced,false,hero.tigerCompanion-1);
   ctx.restore();

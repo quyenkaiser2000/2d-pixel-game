@@ -35,7 +35,8 @@ export function groundMountBranch(config) {
     });
     const active=slots.find(animal=>animal?.id===data.activeId)??slots.find(Boolean);
     const alreadyDeployed=occupied.some(record=>record.deployed);
-    for (const animal of slots) if (animal && (animal!==active || alreadyDeployed)) animal.deployed=false;
+    const deployed=!alreadyDeployed && slots.find(animal=>animal?.deployed);
+    for (const animal of slots) if (animal && animal!==deployed) animal.deployed=false;
     return {slots,activeId:active?.id??null,selected:Boolean(active && data.selected && !others.some(group=>group?.selected===true))};
   }
 
@@ -62,7 +63,7 @@ export function groundMountBranch(config) {
 
   function canUseSkill(animal,mountId) {
     if (!animal) return false;
-    if (mountId) return mountId===mountIds[animal.tier-1];
+    if (mountId && mountId===mountIds[animal.tier-1]) return true;
     return Boolean(config.canUseDeployedSkill && animal.deployed && animal.tier>=companionTier);
   }
 

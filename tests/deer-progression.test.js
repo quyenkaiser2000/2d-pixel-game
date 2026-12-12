@@ -8,7 +8,7 @@ import {applyDeerAction} from '../scripts/deer-progress.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 import {craneBait,craneCaptureMs,craneProfile,craneRespawnMs,craneXpThresholds} from '../src/characters/crane.js';
 import {deerBait,deerFiber,deerFood,deerHuntBonus,deerMountIds,deerProfile,deerTrails,wildDeerSites} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 
 const potential=[480,495,514,544];
@@ -112,6 +112,17 @@ test('Lộc và Hạc dùng chung một lượt xuất chiến và lưu đúng t
   assert.ok(applyDeerAction(player,{id:'deploy',live}).error);
   first.tier=3;
   assert.ok(applyDeerAction(player,{id:'deploy',live:{...live,mounted:true}}).error);
+  const riding={...live,mounted:true,mountId:'bach-loc'};
+  second.tier=3;
+  assert.ok(applyDeerAction(player,{id:'deploy',targetId:first.id,live:riding}).error);
+  assert.ok(applyDeerAction(player,{id:'deploy',targetId:second.id,live:riding}).message);
+  const saved=restorePlayer(snapshotPlayer(player)).player;
+  assert.equal(deerProfile(saved).id,first.id);
+  assert.equal(otherCompanion(saved).animal.id,second.id);
+  assert.ok(applyCraneAction(player,{id:'deploy',live:riding}).message);
+  assert.equal(second.deployed,false);
+  assert.ok(applyDeerAction(player,{id:'deploy',live:{...riding,mountId:'than-ho'}}).message);
+  assert.equal(craneProfile(player).deployed,false);
   assert.ok(applyCraneAction(player,{id:'deploy',live}).message);
   assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
   assert.equal(craneProfile(player).deployed,false);
@@ -124,7 +135,8 @@ test('Lộc và Hạc dùng chung một lượt xuất chiến và lưu đúng t
   assert.equal(deerProfile(player).deployed,false);
   assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
   assert.ok(applyDeerAction(player,{id:'select-deer',targetId:second.id,live}).message);
-  assert.equal(first.deployed,false);
+  assert.equal(first.deployed,true);
+  assert.equal(otherCompanion(player).animal.id,first.id);
 });
 
 test('Thuần Lộc khóa cá thể trong thời gian bắt, biến mất sau khi lưu và hồi sinh',async t=>{

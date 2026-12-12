@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {tigerFiles,conMount,craneMounts,tigerMounts,deerMounts,isCrane,isDeer,isTiger,isMounted} from './characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
+import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneEvolutionTrialDone} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -2411,42 +2411,25 @@ presence.onCraneFlight(({from,to,ms,direction,landed,birdId,message})=>{
   flyingCrane={from,to,ms:ms??craneFlightMs,direction:direction??1,at:performance.now()};
   hud.showStatus('Đạp Gió');
 });
-function mountSupportBranch(view) {
-  if (isMounted(liveHero?.mounted)) return groundByMount(liveHero.mounted);
-  return groundBranches.find(branch=>branch.canUseDeployedSkill && view?.[branch.kind+'Support']);
-}
-
 function syncMountSupportButton() {
-  const view=presence.me();
-  const branch=mountSupportBranch(view);
-  const skill=branch?view?.[branch.kind+'Support']:view?.craneSupport;
-  const definition=(branch?.skills??craneSkills).find(move=>move.id===skill?.id);
-  const available=Boolean(onlineAccount && liveHero?.hp>0 &&
-    (!isMounted(liveHero.mounted) || branch) && !pendingMap && !playBlocked && definition);
-  renderMountSupportStatus(available?skill:undefined,touchControls.matches);
-  const canTouch=available && touchControls.matches;
-  if (craneSupportButton.hidden===canTouch) craneSupportButton.hidden=!canTouch;
-  if (!canTouch) return;
-  if (craneSupportButton.dataset.skill!==skill.id) craneSupportButton.dataset.skill=skill.id;
-  const seconds=skill.returning?0:Math.ceil(skill.remaining/1000);
-  const name=skill.returning?'Trở về điểm Dẫn Phong':definition.name;
-  setText(craneSupportLabel,seconds>0?String(seconds):skill.blocked?'Khóa':skill.returning?'Về':(branch?.label??'Hạc'));
-  const label=skill.blocked?`${definition.name} · Đang choáng`:seconds>0?`${name} · Hồi sau ${seconds} giây`:name;
-  if (craneSupportButton.getAttribute('aria-label')!==label) {
-    craneSupportButton.setAttribute('aria-label',label);
-    craneSupportButton.title=label;
-    craneSupportButton.setAttribute('aria-disabled',String(Boolean(skill.blocked) || seconds>0));
+  const view=onlineAccount && liveHero?.hp>0 && !pendingMap && !playBlocked ? presence.me() : undefined;
+  renderMountSupportStatus(view);
+  const skill=view?.secondSupport?.returning?view.secondSupport:view?.craneSupport;
+  const visible=Boolean(skill?.returning && touchControls.matches);
+  if (craneSupportButton.hidden===visible) craneSupportButton.hidden=!visible;
+  if (!visible) return;
+  setText(craneSupportLabel,'Về');
+  const blocked=String(Boolean(skill.blocked));
+  if (craneSupportButton.getAttribute('aria-disabled')!==blocked) {
+    craneSupportButton.setAttribute('aria-label','Trở về điểm Dẫn Phong');
+    craneSupportButton.setAttribute('aria-disabled',blocked);
   }
 }
 
 function useMountSupport() {
   if (!liveHero || liveHero.hp<=0 || pendingMap || playBlocked || isDialogOpen()) return;
   const view=presence.me();
-  const branch=mountSupportBranch(view);
-  if (branch && view?.[branch.kind+'Support']) {
-    if (branch.kind==='tiger') presence.useTigerSkill();
-    else presence.useDeerSkill();
-  } else if (!isMounted(liveHero.mounted) && view?.craneSupport) presence.useCraneSupport();
+  if (view?.craneSupport?.returning || view?.secondSupport?.returning) presence.useCraneSupport();
 }
 
 craneSupportButton.addEventListener('click',()=>{

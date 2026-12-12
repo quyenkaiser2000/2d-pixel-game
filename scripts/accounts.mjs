@@ -16,7 +16,7 @@ import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
 import {craneBait,craneProfile,wildCraneSite} from '../src/characters/crane.js';
 import {deerBait,deerProfile,wildDeerSite} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -34,6 +34,7 @@ export function publicProfile(progress) {
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
+    otherCompanion:otherCompanion(player),
     crane:craneProfile(player)??null,
     deer:deerProfile(player)??null,
     tiger:tigerProfile(player)??null,

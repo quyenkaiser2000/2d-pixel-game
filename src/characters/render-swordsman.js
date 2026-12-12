@@ -1,3 +1,4 @@
+import {createMountFollower} from './mount-follower.js';
 import {tigerReady} from './tiger-loader.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
@@ -270,6 +271,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
   }
 
+  const follow=createMountFollower();
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
     const reaction = hero.pvpReaction;
@@ -282,6 +284,16 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.save();
     const ground=project(hero.x,hero.y);
     ctx.translate(...ground);
+    const pet=follow(hero,now);
+    if (pet) {
+      const [px,py]=project(pet.x,pet.y);
+      ctx.save();
+      ctx.translate(px-ground[0],py-ground[1]);
+      if (pet.kind==='crane') drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
+      else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
+      else if (pet.kind==='deer') drawDeerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
+      ctx.restore();
+    }
     if (hero.craneEscort) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0 &&
         (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
@@ -293,11 +305,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
       return;
-    }
-    if (!hero.mounted && !hero.ko) {
-      if (hero.craneCompanion) drawCraneCompanion(ctx,atlases,hero.craneCompanion,hero.direction,hero.stride>0,now,reducedEffects.matches);
-      else if (hero.tigerCompanion && tigerReady(atlases,hero.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
-      else if (hero.deerCompanion) drawDeerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
     }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const sword=!hero.bodyStance && !hero.talismanStance;

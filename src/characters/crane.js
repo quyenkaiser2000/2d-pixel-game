@@ -125,7 +125,8 @@ export function restoreCraneRoster(saved,materials) {
       return restoreCrane(record);
     });
     const active=slots.find(bird=>bird?.id===saved.activeId && bird) ?? slots.find(Boolean);
-    for (const bird of slots) if (bird && bird!==active) bird.deployed=false;
+    const deployed=slots.find(bird=>bird?.deployed && bird.tier>=3);
+    for (const bird of slots) if (bird && bird!==deployed) bird.deployed=false;
     return {slots,activeId:active?.id??null,selected:active && saved.selected==='hac'?'hac':'con'};
   }
   const trait=materials?.[craneProgress.trait];

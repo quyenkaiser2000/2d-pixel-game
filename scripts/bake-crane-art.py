@@ -46,6 +46,29 @@ SPIRIT_SEATS = (
 )
 REAR_FLIGHT_SEATS = ((317, 320), (1006, 323), (1736, 321))
 DIAGONAL_SEATS = ((251, 253), (778, 298), (1298, 249), (1862, 252))
+EVOLUTION_SEATS = {
+    "bach": (
+        ((168, 89), (508, 109), (841, 89), (1177, 95)),
+        ((167, 307), (506, 346), (833, 306), (1177, 316)),
+        ((162, 548), (503, 579), (841, 549), (1180, 555)),
+        ((170, 784), (529, 810), (846, 785), (1184, 792)),
+        ((168, 1025), (505, 1049), (839, 1032), (1173, 1048)),
+    ),
+    "van": (
+        ((168, 89), (508, 106), (839, 87), (1176, 94)),
+        ((167, 307), (502, 343), (838, 304), (1176, 315)),
+        ((162, 543), (500, 576), (838, 543), (1179, 554)),
+        ((167, 784), (529, 803), (844, 783), (1182, 790)),
+        ((167, 1024), (503, 1047), (838, 1030), (1174, 1047)),
+    ),
+    "tien": (
+        ((167, 88), (502, 105), (838, 83), (1176, 90)),
+        ((164, 306), (500, 341), (832, 301), (1176, 313)),
+        ((162, 541), (502, 568), (838, 537), (1179, 546)),
+        ((172, 770), (529, 787), (841, 768), (1179, 769)),
+        ((165, 998), (502, 1022), (838, 1002), (1174, 1018)),
+    ),
+}
 
 def strip_key(image):
     pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
@@ -106,6 +129,20 @@ def diagonal_poses(path, original):
         poses.append((pose,(x,y),scale))
     return poses
 
+def evolved_poses(path, seats, original):
+    art = connected_art(path)
+    poses = []
+    for seat_row, original_row in zip(seats, original):
+        row = []
+        for key, (seat, (old, (_, old_y), old_scale)) in enumerate(zip(seat_row, original_row)):
+            sprite, anchor = connected_pose(art, seat)
+            # Match the original contact height and keep the fully spread wings in frame.
+            scale = ((old.height - old_y) / (sprite.height - anchor[1])
+                     if key == 0 else old.width / sprite.width)
+            row.append((sprite, anchor, old_scale * scale))
+        poses.append(row)
+    return poses
+
 def rear_flight_poses(path, original):
     art = connected_art(path)
     poses = [original[0]]
@@ -123,27 +160,15 @@ def rear_flight_poses(path, original):
 
 def spirit_colors(image, tier, wild=False):
     pixels=np.asarray(image).astype(np.float32).copy()
-    red,green,blue,alpha=np.moveaxis(pixels,2,0)
-    warm=(red>green+7) & (green>blue+3)
+    red,green,blue,_=np.moveaxis(pixels,2,0)
     cloth=(green>red*.79) & (green>blue*1.04) & (green<173) & (red<167)
     light=(red+green+blue)/3
-    warm=warm & (red<225) & (light>82)
     if wild:
         pixels[:,:,:3][cloth]=np.stack((light+43,light+34,light+20),axis=2)[cloth]
     elif tier:
         cool=(blue>=red*.92) & (light<159) & ~cloth
-        swatches=((-18,32,8),(1,18,48),(14,13,57),(14,30,53))
-        dye=((-11,19,8),(0,10,50),(30,-3,41),(14,30,40))
-        pixels[:,:,:3][cool]+=swatches[tier-1]
-        pixels[:,:,:3][cloth]+=dye[tier-1]
-        if tier>=2:
-            neutral=(red>133) & (green>124) & (blue>111)
-            pixels[:,:,:3][neutral]+=[-2,3,14] if tier<4 else [10,6,8]
-        if tier==4:
-            pins=cool & (light>119)
-            pixels[:,:,:3][pins]+=[35,24,-11]
-            pixels[:,:,:3][warm]+=[16,9,-3]
-    pixels[:,:,3]=alpha
+        pixels[:,:,:3][cool]+=(-18,32,8)
+        pixels[:,:,:3][cloth]+=(-11,19,8)
     return Image.fromarray(pixels.clip(0,255).astype(np.uint8))
 
 def deform(tile, seat, row, key, deflect, phase, density):
@@ -168,17 +193,21 @@ def deform(tile, seat, row, key, deflect, phase, density):
     sample_y=np.clip(np.round(row_pixels-dy*density),0,tile.height-1).astype(int)
     return Image.fromarray(data[sample_y,sample_x])
 
-def composite(source,anchor,ground,pose,row,tier,wild=False,source_scale=1,density=DENSITY):
+def composite(source,anchor,ground,pose,row,tier,wild=False,source_scale=1,density=DENSITY,painted=False):
     key,lift,deflect,phase=pose
     scale=.46*density*(1+tier*.028)*source_scale
     scaled=source.resize((max(1,round(source.width*scale)),max(1,round(source.height*scale))),Image.Resampling.LANCZOS)
     # Keep coverage along thin toes, beaks and feather tips while removing faint resampling halos.
     scaled.putalpha(scaled.getchannel('A').point(lambda value:max(0,min(255,round((value-18)*255/220)))))
-    chosen=spirit_colors(scaled,tier,wild)
+    chosen=scaled if painted else spirit_colors(scaled,tier,wild)
     sx,sy=ORIGIN[0]*density,round((ground-lift)*density)
     tile=Image.new("RGBA",(WIDTH*density,HEIGHT*density))
     tile.paste(chosen,(round(sx-anchor[0]*scale),round(sy-anchor[1]*scale)))
     if key: tile=deform(tile,(sx,sy),row,key,deflect,phase,density)
+    if painted:
+        left,top,right,bottom=tile.getbbox()
+        if left==0 or top==0 or right==tile.width or bottom==tile.height:
+            raise ValueError(f'Clipped painted crane: rank {tier}, row {row}, pose {pose}, bounds {tile.getbbox()}')
     # Depth group nearest the camera. The head and shoulders should cover part
     # of the rider's far leg. Never cut across the rider's torso.
     pixels=np.asarray(tile).copy()
@@ -226,6 +255,17 @@ def pack_atlas(sprites):
 def resting_seat(sprite,anchor,scale,tier):
     return ORIGIN[1]-round((sprite.height-anchor[1])*.46*(1+tier*.028)*scale)
 
+def bake_effects(path, output):
+    source=Image.open(path).convert("RGBA")
+    atlas=Image.new("RGBA",(1536,704))
+    for row, center in enumerate((132,377,631,886)):
+        strip=source.crop((0,center-88,1536,center+88))
+        # Clear the broad glow so the painted stars, clouds and gold lines stay crisp on stone.
+        strip.putalpha(strip.getchannel("A").point(
+            lambda alpha: max(0,min(255,round((alpha-84)*255/112)))))
+        atlas.paste(strip,(0,row*176))
+    atlas.save(output/"crane-effects.webp",lossless=True,method=6)
+
 def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, output, module):
     poses, boxes=sprite_sheet(poses_path,4,5)
     portraits, portrait_boxes=sprite_sheet(portraits_path,3,2)
@@ -236,11 +276,16 @@ def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, outp
     poses_with_scale[1]=diagonal_poses(diagonal_path,source[1])
     atlases=[]
     for tier,prefix in enumerate(PREFIXES):
+        evolution=prefix.removesuffix("-crane")
+        painted=evolution in EVOLUTION_SEATS
+        shapes_by_row=(evolved_poses(spirit_path.with_name(f"{evolution}-evolved.webp"),
+                                    EVOLUTION_SEATS[evolution],poses_with_scale)
+                       if painted else poses_with_scale)
         frames=POSES+(WIND if tier else ((0,0,0,0),(0,-6,0,0)))+SWEEPS
         sprites=[]
         frame_rows=[]
         # Left-facing bodies reuse the matching right-facing frames at render time.
-        for row,shapes in enumerate(poses_with_scale):
+        for row,shapes in enumerate(shapes_by_row):
             ground=resting_seat(*shapes[0],tier)
             wild_standing=(*painted_pose(poses,boxes,row,0),1) if tier==0 else None
             frame_row=[]
@@ -249,7 +294,7 @@ def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, outp
                 sprite,anchor,scale=wild_standing if wild else shapes[pose[0]]
                 density=(3 if pose[0] else 4) if row==1 and not wild else DENSITY
                 floor=resting_seat(*wild_standing,0) if wild else ground
-                tile,foreground,seat=composite(sprite,anchor,floor,pose,row,tier,wild,scale,density)
+                tile,foreground,seat=composite(sprite,anchor,floor,pose,row,tier,wild,scale,density,painted)
                 frame_row.append((seat,len(sprites)))
                 sprites.extend((atlas_sprite(tile,density),atlas_sprite(foreground,density)))
             frame_rows.append(frame_row)
@@ -270,6 +315,7 @@ def bake(poses_path, spirit_path, portraits_path, rear_path, diagonal_path, outp
         lines.extend("    "+json.dumps(row,separators=(',',':'))+"," for row in rows)
         lines.append("  ],")
     module.write_text("\n".join(lines+["];",""]))
+    bake_effects(spirit_path.with_name("effects.webp"),output)
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)

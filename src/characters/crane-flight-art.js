@@ -12,12 +12,20 @@ const flap = [8,9,-2,7,-1,6,5,-1,10,-2];
 const glide = [11, 12];
 const land = [13, 14, 15, 16];
 const wind = [17, 18, 19, 20, 21];
-const launchStep = .082, landStep = .088;
+const standardFlight={frames:flap, step:.069, launch:.082, land:.088};
+const evolutionFlight=[
+  {frames:[9,-2,7,-1,5,6,-1,10,-2,8,11,12], step:.055, launch:.070, land:.084},
+  {frames:[8,9,-2,7,-1,5,6,-1,10,11,12,11,12], step:.087, launch:.094, land:.100},
+  {frames:[9,-2,7,-1,6,5,-1,10,-2,8,11,12,11,12,11,12], step:.073, launch:.082, land:.106},
+];
 const riderSize=64;
 const riderSeat=[32,42];
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderLean=[0,0,.04,.08,.075,.07,.06,.035,.03,.04,.05,.06,.055,.04,.025,.02,0,.07,.085,.09,.08,.07];
-const plumeColors=['#b9f5dc','#a3f8e7','#c0efff','#e0cdff','#fff0bb'];
+const plumeColors=['#b9f5dc','#a3f8e7'];
+const effectWidth=384, effectHeight=176;
+const trailFrames=[0,1,2,3,2,1];
+const trailRates=[.075,.12,.095];
 
 function windFrame(progress, reduced) {
   if (progress < .27) return wind[Math.min(2, Math.floor(progress / .09))];
@@ -25,14 +33,19 @@ function windFrame(progress, reduced) {
   return land[Math.min(3, Math.floor((progress - .78) * 4 / .22))];
 }
 
-function frameFor(hero, time, reduced, evolved) {
+function flapFrame(style, elapsed) {
+  return style.frames[Math.floor(elapsed/style.step)%style.frames.length];
+}
+
+function frameFor(hero, time, reduced, rank) {
+  const style=evolutionFlight[rank-2]??standardFlight;
   let pose = poses.get(hero);
   if (!pose || time - pose.time > .65 || pose.mount !== hero.mounted) {
     pose = {phase:'stand', since:time, time, mount:hero.mounted};
     poses.set(hero, pose);
   }
   pose.time = time;
-  if (evolved && Number.isFinite(hero.craneFlight)) {
+  if (rank>0 && Number.isFinite(hero.craneFlight)) {
     pose.phase = 'wind';
     return windFrame(Math.max(0, hero.craneFlight), reduced);
   }
@@ -46,7 +59,7 @@ function frameFor(hero, time, reduced, evolved) {
     pose.since = time;
   }
   if (pose.phase === 'launch') {
-    const frame = Math.floor((time - pose.since) / launchStep);
+    const frame = Math.floor((time - pose.since) / style.launch);
     if (frame < launch.length) return launch[frame];
     pose.phase = 'flap';
     pose.since = time;
@@ -54,17 +67,17 @@ function frameFor(hero, time, reduced, evolved) {
   if (pose.phase === 'flap') {
     if (moving) {
       if (reduced) return glide[0];
-      return flap[Math.floor((time-pose.since)/.069)%flap.length];
+      return flapFrame(style,time-pose.since);
     }
     pose.phase = 'land';
     pose.since = time;
   }
   if (pose.phase === 'land') {
-    const frame = Math.floor((time - pose.since) / landStep);
+    const frame = Math.floor((time - pose.since) / style.land);
     if (moving) {
       pose.phase = frame < 2 ? 'flap' : 'launch';
       pose.since = time;
-      return frame < 2 ? flap[0] : launch[0];
+      return frame < 2 ? style.frames[0] : launch[0];
     }
     if (frame < land.length) return land[frame];
     pose.phase = 'stand';
@@ -115,6 +128,41 @@ function drawCranePlumes(ctx,direction,rank,time) {
   ctx.restore();
 }
 
+function effectSprite(ctx,art,row,frame,x,y,width) {
+  const transform=ctx.getTransform();
+  ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<effectWidth/width;
+  ctx.imageSmoothingQuality='low';
+  ctx.drawImage(art,frame*effectWidth,row*effectHeight,effectWidth,effectHeight,
+    x,y,width,width*effectHeight/effectWidth);
+}
+
+function drawEvolutionTrail(ctx,art,direction,rank,time,pose) {
+  const axis=directions[direction]??directions[2];
+  const index=rank-2;
+  const step=Math.floor((time+rank*.09)/trailRates[index]);
+  const width=118-22*Math.abs(axis.y);
+  const mirrored=axis.x<0;
+  ctx.save();
+  if (pose.phase==='land') ctx.globalAlpha*=Math.max(0,1-(time-pose.since)/.4);
+  ctx.translate(0,-43);
+  ctx.rotate(Math.atan2(axis.y*(mirrored?-.65:.65),Math.abs(axis.x)));
+  if (mirrored) ctx.scale(-1,1);
+  effectSprite(ctx,art,index,trailFrames[step%trailFrames.length],-width-2,-width*.21,width);
+  ctx.restore();
+}
+
+function drawTienSigil(ctx,art,pose,time) {
+  const style=evolutionFlight[2];
+  const duration=pose.phase==='launch'?launch.length*style.launch:land.length*style.land;
+  const progress=Math.min(1,(time-pose.since)/duration);
+  const width=90+progress*29;
+  const frame=Math.min(3,Math.floor(Math.sin(Math.PI*progress)*4));
+  ctx.save();
+  ctx.globalAlpha*=Math.sin(Math.PI*progress);
+  effectSprite(ctx,art,3,frame,-width/2,2-width*effectHeight/effectWidth/2,width);
+  ctx.restore();
+}
+
 export function drawWildCrane(ctx, art, x, y, direction, wounded) {
   ctx.save();
   ctx.translate(x, y);
@@ -129,7 +177,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   const row = Math.max(0, rows.indexOf(hero.direction));
   const rank=Math.max(0,craneMounts.findIndex(mount=>mount.id===hero.mounted));
   const art=atlases[craneAtlasNames[rank]];
-  const frame=frameFor(hero,time,reduced,rank>0);
+  const frame=frameFor(hero,time,reduced,rank);
   const [seatX,seatY,body,foreground]=craneFrame(rank,row,frame);
   const routeLift = Number.isFinite(hero.craneFlight) ? craneFlightHeight(hero.craneFlight) : 0;
   const pose = poses.get(hero);
@@ -144,8 +192,15 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   ctx.save();
   const shadowScale = Math.max(.56, 1 - routeLift / 140);
   ellipse(ctx, '#17273355', 0, 2, (frame === 0 ? 18 : 24) * shadowScale, 5 * shadowScale);
+  const effects=atlases.craneEffects;
+  if (rank===4 && effects && !reduced && (pose.phase==='launch' || pose.phase==='land')) {
+    drawTienSigil(ctx,effects,pose,time);
+  }
   ctx.translate(0,pose.seat-seatY-routeLift);
-  if (frame!==0 && !reduced) drawCranePlumes(ctx,hero.direction,rank,time+rank*.09);
+  if (frame!==0 && !reduced) {
+    if (rank<2) drawCranePlumes(ctx,hero.direction,rank,time+rank*.09);
+    else if (effects) drawEvolutionTrail(ctx,effects,hero.direction,rank,time,pose);
+  }
   if (hero.craneRibbon && hero.stride>0 && !reduced) {
     const angle=row*Math.PI/4;
     const dx=-Math.sin(angle), dy=-Math.cos(angle)*.45;
@@ -184,8 +239,9 @@ export function drawCraneCompanion(ctx,atlases,rank,direction,moving,time,reduce
   const art=atlases[craneAtlasNames[rank-1]];
   if (!art) return;
   const row=Math.max(0,rows.indexOf(direction));
+  const style=evolutionFlight[rank-3];
   const frames=moving&&!reduced?flap:glide;
-  const frame=frames[Math.floor(time*9)%frames.length];
+  const frame=style&&moving&&!reduced?flapFrame(style,time):frames[Math.floor(time*9)%frames.length];
   ctx.save();
   ctx.translate(Math.round(-Math.sin(row*Math.PI/4)*29+19),Math.round(17+Math.cos(row*Math.PI/4)*13));
   ellipse(ctx,'#192d374b',0,1,11,3);

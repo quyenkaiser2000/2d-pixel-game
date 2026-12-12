@@ -10,6 +10,8 @@ import {smallBuildingSprite} from './small-building-art.js';
 import {herbHallHeight} from './herb-hall-layout.js';
 import {paintHerbHall} from './linh-duoc-hall.js';
 import {citadelHallHeight,paintCitadelHall} from './thien-mon-hall.js';
+import {drawMasonryCheeks,drawMasonryFlight,moonStone} from './masonry-art.js';
+import {moonStairs} from './moon-layout.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
@@ -184,7 +186,15 @@ export function buildingSprite(item,atlases={}) {
   if(item.style==='precinct' || item.type==='gallery' || item.type==='island-structure')
     return smallBuildingSprite(item,atlases);
   const selected=item.style==='moon'?atlases.moonPavilion:undefined;
-  if(selected) return paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
+  if(selected) {
+    const sprite=paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
+    const {image,w,h,anchor}=sprite, ctx=image.getContext('2d');
+    ctx.setTransform(image.width/w,0,0,image.height/h,0,0);
+    ctx.translate(w/2-item.x,h-item.y-anchor);
+    drawMasonryFlight(ctx,moonStairs[0],moonStone);
+    drawMasonryCheeks(ctx,moonStairs[0],5,moonStone);
+    return sprite;
+  }
   if(atlases.sectGates) {
     if(item.type==='hall' && item.style==='great') return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
   }
@@ -352,18 +362,6 @@ export function drawBanner(ctx,x,y,muted=false) {
   detailLine(ctx,x+4,y-36,x,y-31,'#edc989');
   detailLine(ctx,x,y-31,x-4,y-36,'#edc989');
   pixel(ctx,x-2,y-60,5,3,'#dbb477');
-}
-
-export const plantColors=['#91b063','#afd0b9','#c97b77'];
-export function drawHerb(ctx,x,y,kind,size=1) {
-  ellipse(ctx,'#42573d7d',x,y,4*size,2);
-  const color=plantColors[kind];
-  for(const side of [-1,1]) {
-    detailLine(ctx,x,y,x+side*4*size,y-6*size,'#587c59');
-    ellipse(ctx,color,x+side*3*size,y-5*size,2.6*size,1.4*size);
-  }
-  detailLine(ctx,x,y,x,y-9*size,'#748c59');
-  pixel(ctx,x-1,y-10*size,3,2,kind===2?'#e5aaa0':'#e4e7a7');
 }
 
 export function drawRune(ctx,item,opacity=1) {

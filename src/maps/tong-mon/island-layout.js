@@ -33,6 +33,8 @@ export const swordPlaza={
   openings:{east:{y:886,h:64},west:{y:886,h:64},south:{x:743,w:84}},
   spouts:[{x:600,wall:1040,pool:{x:600,y:1062,rx:20,ry:9},edge:1142},{x:972,wall:1040,pool:{x:972,y:1060,rx:20,ry:9},edge:1119}]
 };
+export const swordExitStair={x:swordPlaza.x,top:swordPlaza.platform.y+swordPlaza.platform.h,
+  bottom:1084,width:swordPlaza.openings.south.w,run:5,painted:true};
 const inRectP=(x,y,r,p=0)=>x>r.x-p&&x<r.x+r.w+p&&y>r.y-p&&y<r.y+r.h+p;
 const plazaR=(x,y,e)=>((x-swordPlaza.x)/e.rx)**2+((y-swordPlaza.y)/e.ry)**2;
 export function swordPondAt(x,y,padding=0) {
@@ -116,7 +118,7 @@ export const libraryHallPlan={
 };
 export const libraryHallFootprints=[libraryHallPlan.main,...libraryHallPlan.galleries,...libraryHallPlan.towers];
 
-export function stairHalfWidthAt({top,bottom,topWidth,width},y) {
+export function stairHalfWidthAt({top,bottom,width,topWidth=width},y) {
   return (topWidth+(width-topWidth)*(y-top)/(bottom-top))/2;
 }
 
@@ -170,6 +172,9 @@ export const sealStairBrazierBase={rx:18,ry:5};
 export const sealGate={type:'seal',x:sealPlaza.x,y:1616,width:268,name:'Trấn Uyên'};
 export const sealGateFootprint={offset:62,halfWidth:21,back:-29,front:0};
 export const sealTerraceStair={x:sealPlaza.x,top:sealPlaza.terrace.face-1,bottom:1661,width:88,run:5,painted:true};
+const sealNorthEdge=sealPlaza.y-sealPlaza.ry;
+export const sealNorthStair={x:sealPlaza.x,top:sealNorthEdge-26,bottom:sealNorthEdge+4,
+  width:sealPlaza.north.w,run:5,reverse:true,painted:true};
 
 export function sealPlazaEdge(x,y) {
   const {x:cx,y:cy,rx,ry,chamfer}=sealPlaza, a=rx-Math.abs(x-cx), b=ry-Math.abs(y-cy);

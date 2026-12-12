@@ -1,3 +1,4 @@
+import {courtStone,drawMasonryFlight,drawMasonryCheeks,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {paveRegion,rgb} from './island-art.js';
 import {ascentLandings,ascentFlights,entranceCourt,landingRails} from './ascent-layout.js';
@@ -124,56 +125,15 @@ function cutDeck(ctx,{x,y,w,h},foothill=false) {
     return Math.min(a,b,(a+b-cut)/Math.SQRT2);
   };
   const drop=foothill?10:18;
-  polygon(ctx,'#273d3b70',pts.map(([a,b])=>[a+4,b+drop+4]));
-  polygon(ctx,'#526660',pts.map(([a,b])=>[a,b+drop]));
-  for(let i=0;i<4;i++) {
-    const py=bottom-1+i*(drop/4), height=drop/4;
-    const start=x+cut-i*2.5,end=x+w-cut+i*2.5;
-    for(let px=start-(i%2)*12;px<end;px+=26){
-      const a=Math.max(px,start),b=Math.min(px+25,end);
-      pixel(ctx,a,py,b-a,height,['#697c70','#62756b','#5c6d68','#4c625d'][i]);
-      pixel(ctx,a+1,py,b-a-1,1,'#a6aea168');
-    }
-  }
+  drawRetainingEdge(ctx,pts.slice(3,7),drop,courtStone,x+y);
   paveRegion(ctx,x-1,y-1,w+2,h+2,floorEdge,()=>stone,
     ([r,g,b])=>[r*.90+11,g*.95+10,b*.90+8],false);
 }
 
-function treadAndCheek(ctx,{x,width,top,bottom,run}) {
-  const left=x-width/2,right=x+width/2;
-  const count=Math.max(1,Math.round((bottom-top)/run)), pitch=(bottom-top)/count;
-  const random=randomFrom(x*23+top*71);
-  for(const side of [-1,1]) {
-    const edge=x+side*width/2, outside=edge+side*11;
-    polygon(ctx,'#405850',[[edge,top],[outside,top+2],[outside,bottom],[edge,bottom]]);
-    for(let y=top+2;y<bottom;y+=17) {
-      const a=Math.min(edge,outside);
-      const block=Math.min(15,bottom-y);
-      pixel(ctx,a,y,11,block,'#7f9386');
-      pixel(ctx,a,y,11,2,'#b4beab');
-      pixel(ctx,a+9,y+3,2,Math.min(9,Math.max(0,block-3)),'#61776d');
-      if(random()>.4 && block>11) pixel(ctx,a+2,y+8,5,3,'#79865d');
-    }
-  }
-  const slabs=['#a2ab9c','#acb5a6','#a3ad9d','#b3b9a8','#a6ad9e'];
-  for(let step=0;step<count;step++) {
-    const y=top+Math.round(pitch*step), end=top+Math.round(pitch*(step+1));
-    const face=end-5, shift=step%2?11:-9;
-    const joints=[left,x+shift-17,x+shift+15,right];
-    pixel(ctx,left,y,width,end-y,'#6c7c71');
-    for(let j=0;j<3;j++){
-      const a=joints[j]+1,b=joints[j+1];
-      pixel(ctx,a,y+1,b-a,face-y-1,slabs[(j+step*2)%slabs.length]);
-      pixel(ctx,a,face-1,b-a,2,'#dcdcc4');
-      pixel(ctx,a,face+1,b-a,3,j===0?'#84978a':'#778d7f');
-      pixel(ctx,a,end-1,b-a,1,'#526d65');
-      pixel(ctx,a+3+random()*(b-a-9),y+4,4+random()*5,1,'#76887974');
-      if((step+j)%4===0) detailLine(ctx,a+3,y+3,a+1,y+6,'#d5d8bf');
-    }
-  }
-  for(const x of [left,right]) {
-    pixel(ctx,x-2,top,4,bottom-top,'#455e5655');
-  }
+function treadAndCheek(ctx,stair) {
+  drawStairFootShadow(ctx,stair,11,courtStone);
+  drawMasonryFlight(ctx,stair,courtStone);
+  drawMasonryCheeks(ctx,stair,11,courtStone);
 }
 
 function landingRail(ctx,{a,b,y}) {

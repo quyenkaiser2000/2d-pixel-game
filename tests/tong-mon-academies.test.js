@@ -8,6 +8,7 @@ import {createLand,guides,herbBedAt,roads,segments,stairAt,trainingLocations} fr
 import {herbHall,herbHallCheek,herbHallCourt,herbHallFlights,herbHallSolidAt} from '../src/maps/tong-mon/herb-hall-layout.js';
 import {citadelFlights,citadelLandings,citadelWallFootY,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
+import {canGrowWildPlant} from '../src/maps/tong-mon/planting-layout.js';
 import {valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 
@@ -34,6 +35,19 @@ test('Tông Môn academies have continuous approaches at both bridge entrances',
   const librarian=guides.find(guide=>guide.id==='librarian');
   assert.ok(pointInOutline(librarian.x,librarian.y,islandCompounds.library.outline));
   assert.ok(!islandCompoundSolidAt(librarian.x,librarian.y));
+});
+
+test('Wild plants stay off stone terraces, bridge landings and road shoulders',()=>{
+  const land=createLand();
+  for(const [x,y] of [[1770,553],[1700,546],[1620,1950],[2354,769],[2301,600],
+    [3160,651],[700,920],[610,1512],[2898,1560]]) {
+    assert.ok(land.marginAt(x,y)>8);
+    assert.equal(canGrowWildPlant(land,x,y),false,`Unexpected planting on the paved surface at ${x}, ${y}`);
+  }
+  // The walkway clearance applies beyond the end of the center line as well as its sides.
+  assert.equal(land.onRoad(785,1188,7),false);
+  assert.equal(land.onRoad(785,1188,13),true);
+  for(const [x,y] of [[450,740],[380,1654],[2676,1180]]) assert.ok(canGrowWildPlant(land,x,y,8));
 });
 
 test('Pond outline and roof footing block only their visible footprints',()=>{

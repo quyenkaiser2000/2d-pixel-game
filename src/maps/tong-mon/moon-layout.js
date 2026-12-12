@@ -21,7 +21,7 @@ export const moonForecourt=[
 ];
 export const moonObservatory={x:2468,y:779,rx:64,ry:34};
 export const astrolabe={id:'astrolabe',type:'astrolabe',x:moonObservatory.x,y:moonObservatory.y-5,
-  h:109,label:'Xem Thiên Nghi'};
+  w:104,h:120,label:'Xem Thiên Nghi'};
 
 export const moonLake=[
   [2417,601],[2442,575],[2477,565],[2521,576],[2557,598],[2597,598],

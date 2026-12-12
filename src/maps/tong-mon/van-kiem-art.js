@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
+import {swordExitStair,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
+import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
 import {drawSwordApproach,drawSwordFoundation} from './van-kiem-architecture.js';
 
 /* Vấn Kiếm Phong dựng lại theo ảnh mẫu:
@@ -58,7 +59,7 @@ function waterColor(px,py,bank,scale=20) {
 
 /* Mọi bề mặt của quần thể vẽ theo điểm ảnh, cùng hệ đá, nước khoét vào nền. */
 function paintComplex(ctx) {
-  const left=PL.x-6, top=PN.y-4, right=PR+6, bottom=PB+46;
+  const left=PL.x-6, top=PN.y-4, right=PR+6, bottom=PB;
   const w=right-left, h=bottom-top;
   const art=typeof document!=='undefined'?document.createElement('canvas'):new OffscreenCanvas(w,h);
   art.width=w; art.height=h;
@@ -122,22 +123,6 @@ function paintComplex(ctx) {
         if(e<2) c=S.copeDark.slice(); else if(e<4) c=S.copeTop.slice(); else if(e<6) c=S.cope.slice();
         else c=vertical?brick(py,px,arm.y,arm.x,34,14,S.tiles,5):brick(px,py,arm.x,arm.y,34,14,S.tiles,7);
       } else c=brick(px,py,PL.x,PL.y,34,14,S.tiles,9);
-    } else if(py>=PB && py<PB+44 && px>=PL.x && px<=PR) {
-      const sx=openings.south;
-      if(px>sx.x-4 && px<sx.x+sx.w+4) {
-        const step=Math.floor((py-PB)/5), ly=(py-PB)%5;
-        c=S.tiles[step%4].slice();
-        if(ly<1) c=S.copeTop.slice(); else if(ly>3.5) c=tint(c,-34);
-        if(px<sx.x+3 || px>sx.x+sx.w-3) {c=S.wall[Math.floor((py-PB)/9)%4].slice(); if((py-PB)%9<1) c=tint(c,-24); if(px<sx.x-1||px>sx.x+sx.w+1) c=tint(c,-16);}
-      } else if(py<PB+20) {
-        const ly=py-PB, row=ly<9?0:1, bx=Math.floor((px-PL.x+row*21)/42);
-        c=S.wall[Math.floor(hash(bx,row+20)*4)].slice();
-        if(Math.abs(ly-9)<.6 || ((px-PL.x+row*21)%42)<1) c=tint(c,-26);
-        if(ly<1.5) c=tint(c,-30);
-        c=tint(c,-ly*1.1);
-        if(hash(bx,row+30)<.3 && ly>13) c=mix(c,S.moss,.55);
-        if(spouts.some(sp=>Math.abs(px-sp.x)<4)) c=mix(c,rgb('#3f5a58'),.55);
-      }
     }
     if(!c) continue;
     const p=(j*w+i)*4;
@@ -308,32 +293,15 @@ function dragonHeads(ctx) {
   }
 }
 
-function shrubs(ctx) {
-  const random=randomFrom(99101);
-  const spots=[];
-  for(let x=PL.x-14;x<=PR+14;x+=19) spots.push([x,PB+32+random()*6]);
-  for(let y=PL.y+20;y<=PB+10;y+=19) {spots.push([PL.x-16-random()*5,y]);spots.push([PR+16+random()*5,y]);}
-  for(const [x,y] of spots) {
-    if((y>openings.east.y-16 && y<openings.east.y+openings.east.h+16 && (x<PL.x||x>PR)) ||
-       (Math.abs(x-CX)<70 && y>PB) || spouts.some(sp=>Math.abs(x-sp.x)<30 && y>PB)) continue;
-    const r=6+random()*4, pink=random()<.28;
-    const leaf=pink?['#2a4a3c','#3d6b52','#5a8c66','#8cbc86']:random()<.5?['#24493a','#356b4c','#4f8a5f','#79b07a']:['#2a4a3c','#3d6b52','#5a8c66','#8cbc86'];
-    ellipse(ctx,'#1c33295a',x+2,y+r*.5,r+2,r*.5);
-    ellipse(ctx,leaf[0],x,y,r,r*.78);
-    ellipse(ctx,leaf[1],x-1,y-1.5,r*.86,r*.64);
-    ellipse(ctx,leaf[2],x-r*.25,y-r*.35,r*.52,r*.38);
-    pixel(ctx,x-r*.45,y-r*.5,2,1,leaf[3]);
-    if(pink || random()<.4) for(let f=0;f<(pink?9:4);f++) {
-      const fx=x+(random()-.5)*r*1.3, fy=y-r*.3+(random()-.5)*r*.7, p=pink?(random()<.5?'#f2a9c2':'#f8d3e0'):random()<.5?'#f2b8c8':'#f6eed2';
-      pixel(ctx,fx-1,fy,3,1,p); pixel(ctx,fx,fy-1,1,3,p); pixel(ctx,fx,fy,1,1,'#f2d06a');
-    }
-  }
-}
-
 export function drawVanKiemPlaza(ctx) {
-  shrubs(ctx);
   spoutsAndStreams(ctx);
   paintComplex(ctx);
+  const {x,width}=swordExitStair, cheek=4,half=width/2+cheek;
+  drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,courtStone,313);
+  drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,courtStone,314);
+  drawStairFootShadow(ctx,swordExitStair,cheek,courtStone);
+  drawMasonryFlight(ctx,swordExitStair,courtStone);
+  drawMasonryCheeks(ctx,swordExitStair,cheek,courtStone);
   drawSwordFoundation(ctx);
   pondPlants(ctx);
   emblem(ctx);

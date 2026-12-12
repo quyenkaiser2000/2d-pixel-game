@@ -1,5 +1,5 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {herbGarden,mapHeight,mapWidth,roads,segments,stairPitch,stairs} from './layout.js';
+import {herbGarden,mapHeight,mapWidth,roads,segments,stairs} from './layout.js';
 import {drawIslandCompound,drawIslandCourt} from './island-art.js';
 import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawLibraryApproach} from './van-kiem-architecture.js';
@@ -15,6 +15,8 @@ import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
 import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
+import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawStairFootShadow} from './masonry-art.js';
+import {canGrowWildPlant} from './planting-layout.js';
 
 export {terrainNoise} from './range-art.js';
 
@@ -161,88 +163,10 @@ function drawRoads(ctx,left,top,w,h) {
   ctx.restore();
 }
 
-const stairTrim={
-  treadShadow:'#88796e',riser:'#796d64',riserLight:'#a09284',
-  riserBottom:'#5b5863',nosing:'#fff0cd',joint:'#786c63',
-  cheekShadow:'#776c61',cheek:'#a99a89',cheekLight:'#bdc1a9',
-  cheekEdge:'#938476',cheekJoint:'#7e6f64',cheekBevel:'#bfc5ac',
-  baseShadow:'#827465',baseLight:'#acb4a0'
-};
-const moonStairTrim={
-  treadShadow:'#8a8ea6',riser:'#767a92',riserLight:'#9ca0b8',
-  riserBottom:'#5c6078',nosing:'#e4e6f0',joint:'#6e7290',
-  cheekShadow:'#6a6e88',cheek:'#a4a8c0',cheekLight:'#d8dae8',
-  cheekEdge:'#8c90a8',cheekJoint:'#72768e',cheekBevel:'#d2d4e4',
-  baseShadow:'#62667e',baseLight:'#c0c4d6'
-};
-
 function drawStaircase(ctx,stair) {
-  const {x,top,bottom,width,worn,moon}=stair;
-  const left=x-width/2, right=x+width/2, length=bottom-top;
-  const pitch=stairPitch(stair), rows=Math.round(length/pitch);
-  const random=randomFrom(x*9+top*13);
-  const trim=moon?moonStairTrim:stairTrim;
-  const stones=moon?['#b4b8cc','#aeb2c6','#babed2','#a8acc0']:
-    worn?['#9d978b','#aaa294','#a49e90','#958e84']:
-    ['#decfb4','#d4c3a8','#e2d4b9','#d3c6af'];
-  const precinct=!moon;
-  if(precinct){
-    const contact=ctx.createLinearGradient(0,bottom-3,0,bottom+12);
-    contact.addColorStop(0,'#35464fa0');
-    contact.addColorStop(.35,'#3b4d5168');
-    contact.addColorStop(1,'#3b4d5100');
-    polygon(ctx,contact,[[left-10,bottom-3],[right+10,bottom-3],
-      [right+14,bottom+8],[right+7,bottom+12],[left-6,bottom+12],[left-13,bottom+7]]);
-  }
-  pixel(ctx,left-12,top+1,width+26,length+2,'#32484575');
-  for(let row=0;row<rows;row++) {
-    const y=top+Math.round(row*pitch);
-    const run=top+Math.round((row+1)*pitch)-y;
-    const nose=y+run-6;
-    pixel(ctx,left,y,width,run,stones[row%stones.length]);
-    pixel(ctx,left,y,width,2,trim.treadShadow);
-    pixel(ctx,left,nose,width,6,trim.riser);
-    pixel(ctx,left,nose+2,width,3,trim.riserLight);
-    pixel(ctx,left,nose+5,width,1,trim.riserBottom);
-    pixel(ctx,left,nose-1,width,2,trim.nosing);
-    for(let joint=left+18+(row%2)*10;joint<right-8;joint+=28) {
-      pixel(ctx,joint,y+2,1,run-9,'#8c7c6f');
-      pixel(ctx,joint+1,y+2,1,run-9,'#d0ceb27d');
-      pixel(ctx,joint,nose+2,1,3,trim.joint);
-    }
-    for(let fleck=0;fleck<12;fleck++) {
-      const px=left+4+random()*(width-13), py=y+2+random()*(run-9);
-      pixel(ctx,px,py,2+random()*4,1,fleck%2?'#d1cfb57a':'#637b725e');
-    }
-    if(precinct){
-      // Short exposed chips break the nosing without breaking the tread.
-      for(let chip=0;chip<3;chip++){
-        const px=left+7+((row*43+chip*53+13)%(width-15));
-        pixel(ctx,px,nose-1,3+((row+chip)%4),1,'#feeed36a');
-        pixel(ctx,px+2,nose,2,1,'#6f69614d');
-      }
-      pixel(ctx,left,y+1,4,Math.max(1,run-3),'#384c5146');
-      pixel(ctx,right-4,y+1,4,Math.max(1,run-3),'#384c5157');
-    }
-    if(worn && row%4===1) {
-      const side=row%8===1?left:right-14;
-      pixel(ctx,side+1,y+3,9,2,'#849071');
-      pixel(ctx,side+5,y+5,8,1,'#798b6e');
-    }
-  }
-  for(const wall of [left-10,right]) {
-    pixel(ctx,wall-1,top,12,length+3,trim.cheekShadow);
-    pixel(ctx,wall,top,9,length,trim.cheek);
-    pixel(ctx,wall+1,top,2,length,trim.cheekLight);
-    pixel(ctx,wall+8,top,2,length,trim.cheekEdge);
-    for(let row=1;row<rows;row+=2) {
-      const y=top+Math.round(row*pitch);
-      pixel(ctx,wall,y,10,2,trim.cheekJoint);
-      pixel(ctx,wall+1,y+2,7,1,trim.cheekBevel);
-    }
-    pixel(ctx,wall-1,bottom-4,12,6,trim.baseShadow);
-    pixel(ctx,wall-2,bottom-4,14,4,trim.baseLight);
-  }
+  drawStairFootShadow(ctx,stair,10,courtStone);
+  drawMasonryFlight(ctx,stair,courtStone);
+  drawMasonryCheeks(ctx,stair,10,courtStone);
 }
 
 const meadowDetails=[
@@ -257,30 +181,30 @@ const meadowDetails=[
 
 function scarring(ctx,left,top,w,h,land) {
   // Sample a world-aligned grid so adjacent tiles share every outcrop and blade.
-  const cell=26;
+  const cell=34;
   for(let gy=Math.floor((top-12)/cell);gy<=Math.floor((top+h+12)/cell);gy++) {
     for(let gx=Math.floor((left-12)/cell);gx<=Math.floor((left+w+12)/cell);gx++) {
       const random=randomFrom(Math.imul(gx+913,5434253)^Math.imul(gy+72,18407257));
       const x=gx*cell+random()*cell,y=gy*cell+random()*cell;
+      if(!canGrowWildPlant(land,x,y,8)) continue;
       const margin=land.marginAt(x,y);
-      if(margin<4 || land.onRoad(x,y)) continue;
       if(margin<19 && tranUyenCliffEdge(x,y)) continue;
       const biome=land.biomeAt(x,y),colors=meadowDetails[biome];
       const grove=Math.sin(x*.017+Math.cos(y*.013))*Math.cos(y*.021);
-      const chance=margin<18?.88:.42+grove*.26;
+      const chance=margin<18?.63:.40+grove*.21;
       if(random()>chance) continue;
       const reach=2+random()*5;
-      for(let j=0;j<8;j++) {
+      for(let j=0;j<5;j++) {
         const dx=(random()-.5)*reach*2.3,dy=(random()-.5)*reach;
         if(land.marginAt(x+dx,y+dy)<2) continue;
         pixel(ctx,x+dx,y+dy,1+random()*3,1,colors[j%4]);
       }
-      if(random()<.46) {
+      if(random()<.40) {
         const rise=2+random()*5;
-        for(let k=0;k<4;k++) {
+        for(let k=0;k<3;k++) {
           const hx=x-3+random()*7,hy=y+(random()-.5)*2,tip=hx+(random()-.45)*5;
           detailLine(ctx,hx,hy,tip,hy-rise,colors[k%3]);
-          if(k===1 || (biome===4 && k===3)) pixel(ctx,tip,hy-rise,2,1,colors[3]);
+          if(k===1) pixel(ctx,tip,hy-rise,2,1,colors[3]);
         }
       } else if(margin<22) {
         polygon(ctx,colors[0],[[x-6,y],[x-4,y-3],[x+2,y-4],[x+5,y-1],[x+5,y+2],[x-3,y+3]]);
@@ -459,7 +383,7 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   }
 
   function drawGround(ctx,x,y,w,h,dx=0,dy=-1) {
-    const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.max(0,Math.floor(y/tileSize));
+    const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.floor(y/tileSize);
     const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
     const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
     // Keep the current composite while it still covers the camera.

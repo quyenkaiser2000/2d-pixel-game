@@ -1,5 +1,6 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawCitadelGround} from './citadel-ground.js';
+import {courtStone,drawRetainingEdge} from './masonry-art.js';
 import {bellFootings, citadelFlights, citadelStairCheek, courtAxis, courtRails, courtWalls, galleries,
   gardens, gatePavilions, lowerCourt, mainCourt, pavilionPlatform,
   ring, ritualPondEdge, ritualPondOutline, ritualPonds, ritualTablet, skywalk, upperCourt} from './plaza-layout.js';
@@ -169,6 +170,8 @@ function revetment(ctx,{x,y,w,h}) {
     ctx.clip();
     flags(ctx,face,y,11,h,['#536771','#627680','#697c85','#586b75','#75848a'],0,13);
     ctx.restore();
+    polygon(ctx,'#526970',[[x,y+h-5],[x+w,y+h-5],[x+w+(left?0:10),y+h-3],
+      [x+w,y+h+3],[x,y+h+3],[x-(left?10:0),y+h-3]]);
     pixel(ctx,x-2,y,w+4,h,'#5b747a75');
     pixel(ctx,x,y,w,h,'#8a999b');
     pixel(ctx,x+(left?0:w-3),y,3,h,'#cbd0c5');
@@ -179,17 +182,7 @@ function revetment(ctx,{x,y,w,h}) {
     }
     return;
   }
-  const foot=y+h;
-  const shade=ctx.createLinearGradient(0,foot-1,0,foot+13);
-  shade.addColorStop(0,'#263c4a82');
-  shade.addColorStop(1,'#384e5700');
-  pixel(ctx,x+2,foot-1,w,14,shade);
-  flags(ctx,x,y,w,h,['#6e7e84','#78888d','#7c8b90','#89969a'],y+x*2,11);
-  pixel(ctx,x,y,w,3,'#c6cec3');
-  pixel(ctx,x,y+3,w,2,'#899a9b');
-  pixel(ctx,x,y+5,w,2,'#50667083');
-  pixel(ctx,x,y+h-3,w,2,'#a1a9a2');
-  pixel(ctx,x,y+h-1,w,1,'#465964');
+  drawRetainingEdge(ctx,[[x,y],[x+w,y]],h,courtStone,y+x*2);
   for(let offset=24;offset<w-23;offset+=66) {
     const t=y+10,panelH=h-15,left=x+offset;
     polygon(ctx,'#546871',[[left,t+3],[left+4,t],[left+17,t],[left+21,t+3],
@@ -431,7 +424,6 @@ export function drawPlaza(ctx) {
   avenue(ctx,courtAxis-103,795,206,335);
   const {bottom,width}=citadelFlights.at(-1),approachWidth=width+citadelStairCheek*2;
   avenue(ctx,courtAxis-approachWidth/2,bottom,approachWidth,upperCourt.y+upperCourt.h-bottom);
-  inlaidPath(ctx,bottom+18,737,136,656);
   inlaidPath(ctx,873,1108,144,1063);
   inlaidPath(ctx,1185,1296,119);
   drawCitadelGround(ctx);

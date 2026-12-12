@@ -1,19 +1,16 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {libraryHallFootprints,libraryHallGroundY,libraryStairCheek,libraryStairFlights,libraryStairLandings,
-  stairHalfWidthAt,swordHallFootprints,swordHallGroundY,swordPlaza,swordStairCheek,swordStairFlights,
+  swordHallFootprints,swordHallGroundY,swordPlaza,swordStairCheek,swordStairFlights,
   swordStairLandings} from './island-layout.js';
 import {outline} from './inlay-art.js';
+import {drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
 
 export function drawSwordFoundation(ctx) {
   const {x,y,w,face,bottom}=swordPlaza.plinth;
   const right=x+w, axis=swordPlaza.x;
   polygon(ctx,'#364e50',[[x-7,y+10],[x,y],[x,bottom-5],[x-17,bottom+5],[x-17,face+3]]);
   polygon(ctx,'#526760',[[right,y],[right+9,y+8],[right+15,face+2],[right+15,bottom+4],[right,bottom-6]]);
-  pixel(ctx,x,face,w,3,'#d4d4b9');
-  pixel(ctx,x,face+3,w,3,'#53625a');
-  pixel(ctx,x,bottom-5,w,5,'#354c4b');
-  pixel(ctx,x-4,bottom,w+8,2,'#9ca796');
-  pixel(ctx,x-7,bottom+2,w+14,3,'#405854');
+  drawRetainingEdge(ctx,[[x,face],[right,face]],bottom-face,swordStairStone,4379);
 
   // Contact shadows use the same footprint as the visible stone bases.
   for(const {left,right,front,back} of swordHallFootprints) {
@@ -67,31 +64,6 @@ const libraryStairStone={
   landing:['#b8acc9','#998daf','#867992','#80728e','#d4bf98'],groundShadow:'#38324e66'
 };
 
-function stairWalls(ctx,section,cheek,{wall}) {
-  const [shadow,faceLeft,faceRight,topLeft,topRight,light,edgeShade,landingEdge,jointDark,jointLight]=wall;
-  const {x,top,bottom,topWidth,width}=section;
-  const a=topWidth/2,b=width/2;
-  for(const side of [-1,1]) {
-    const ax=x+side*a,bx=x+side*b,edge=side*cheek;
-    polygon(ctx,shadow,[[ax,top-5],[ax+edge,top-5],[bx+edge,bottom-3],
-      [bx+edge,bottom+1],[bx,bottom+1]]);
-    polygon(ctx,side<0?faceLeft:faceRight,[[ax,top-1],[ax+edge,top-1],[bx+edge,bottom+1],
-      [bx+edge,bottom+4],[bx,bottom+4]]);
-    polygon(ctx,side<0?topLeft:topRight,[[ax,top-5],[ax+edge,top-5],[bx+edge,bottom-4],[bx,bottom-4]]);
-    detailLine(ctx,ax+side,top-5,bx+side,bottom-4,light);
-    detailLine(ctx,ax+edge-side,top-5,bx+edge-side,bottom-4,edgeShade);
-    if(!section.run) {
-      pixel(ctx,Math.min(bx,bx+edge),bottom-5,cheek,1,landingEdge);
-      continue;
-    }
-    for(let py=top+section.run;py<bottom-3;py+=section.run*2) {
-      const px=x+side*stairHalfWidthAt(section,py);
-      detailLine(ctx,px,py-5,px+edge,py-5,jointDark);
-      detailLine(ctx,px,py-4,px+edge,py-4,jointLight);
-    }
-  }
-}
-
 function stairFinial(ctx,x,y,near,{finial}) {
   const [edge,face,light,cap,gemEdge,gem,gemLight]=finial;
   const height=near?21:15;
@@ -107,9 +79,7 @@ function stairFinial(ctx,x,y,near,{finial}) {
 
 export function drawApproach(ctx,flights,landings,cheek,stone,seed,paintMark) {
   const lower=flights.at(-1), axis=lower.x, random=randomFrom(seed);
-  const edge=lower.width/2+cheek;
-  polygon(ctx,stone.groundShadow,[[axis-edge,lower.bottom-2],[axis+edge,lower.bottom-2],
-    [axis+edge+7,lower.bottom+7],[axis+edge-3,lower.bottom+12],[axis-edge+4,lower.bottom+12]]);
+  drawStairFootShadow(ctx,lower,cheek,stone);
 
   for(const section of [...flights,...landings].sort((a,b)=>a.top-b.top)) {
     const {x,top,bottom,run,topWidth,width}=section;
@@ -120,24 +90,9 @@ export function drawApproach(ctx,flights,landings,cheek,stone,seed,paintMark) {
       for(const sign of [-1,1]) detailLine(ctx,x+sign*24,top+1,x+sign*25,bottom-1,joint);
       paintMark(ctx,x,top,bottom,ink,trim);
     } else {
-      for(let y=top,row=0;y<bottom;y+=run,row++) {
-        const nose=y+run-4, end=y+run;
-        const a=stairHalfWidthAt(section,y),b=stairHalfWidthAt(section,nose),c=stairHalfWidthAt(section,end);
-        stairStone(ctx,x,y,nose,a,b,stone.tread[row%3]);
-        stairStone(ctx,x,nose,end,b,c,stone.riser[row%2]);
-        pixel(ctx,x-b,nose,2*b,1,stone.nose);
-        pixel(ctx,x-c+1,end-1,2*c-2,1,stone.shadow);
-        for(let seam=x-a+15+row%2*9;seam<x+a-5;seam+=26) {
-          pixel(ctx,seam,y,1,nose-y,stone.joint);
-          pixel(ctx,seam,nose+1,1,end-nose-2,stone.riserJoint);
-        }
-        for(let fleck=0;fleck<6;fleck++) {
-          const px=x-a+4+random()*(2*a-9);
-          pixel(ctx,px,y+1+random()*(nose-y-1),2+random()*3,1,stone.fleck);
-        }
-      }
+      drawMasonryFlight(ctx,section,stone,random);
     }
-    stairWalls(ctx,section,cheek,stone);
+    drawMasonryCheeks(ctx,section,cheek,stone);
   }
   for(const side of [-1,1]) for(const [flight,near] of [[flights.at(-2),false],[lower,true]]) {
     stairFinial(ctx,axis+side*(flight.width/2+4),flight.bottom+1,near,stone);

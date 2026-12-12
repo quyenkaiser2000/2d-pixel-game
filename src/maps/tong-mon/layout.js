@@ -3,11 +3,14 @@ import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateWidth,greatGateY,i
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
-import {islandCompounds,libraryStairFlights,sealGate,sealTerraceStair,stairHalfWidthAt,swordStairFlights} from './island-layout.js';
+import {islandCompounds,libraryStairFlights,sealGate,sealNorthStair,sealTerraceStair,stairHalfWidthAt,
+  swordExitStair,swordStairFlights} from './island-layout.js';
 import {ascentFlights,ascentLandings,climb} from './ascent-layout.js';
 import {herbHall,herbHallFlights} from './herb-hall-layout.js';
+import {herbGardenTiers} from './herb-garden-layout.js';
 
 export {climb} from './ascent-layout.js';
+export {herbBeds,herbBedAt,herbChannels,herbGarden,herbs,herbSupply} from './herb-garden-layout.js';
 
 export const mapWidth=4210;
 export const mapHeight=2100;
@@ -69,17 +72,22 @@ export const roads=[
 
 export const stairs=[
   ...ascentFlights,
-  ...courtStairs,...moonStairs,...swordStairFlights,...libraryStairFlights,...herbHallFlights,sealTerraceStair
+  ...courtStairs,...moonStairs,...swordStairFlights,swordExitStair,...libraryStairFlights,...herbHallFlights,
+  ...herbGardenTiers.map(({stair})=>stair),
+  sealTerraceStair,sealNorthStair
 ];
 
 export function stairAt(x,y) {
   return stairs.find(stair=>y>=stair.top && y<stair.bottom &&
-    Math.abs(x-stair.x)<(stair.topWidth?stairHalfWidthAt(stair,y):stair.width/2));
+    Math.abs(x-stair.x)<stairHalfWidthAt(stair,y));
 }
 
-export function stairPitch({top,bottom,run,painted}) {
-  return painted?run:(bottom-top)/Math.max(1,Math.round((bottom-top)/run));
+export function stairPitch({top,bottom,run}) {
+  const length=bottom-top;
+  return length/Math.max(1,Math.round(length/run));
 }
+
+export const stairRiserHeight=pitch=>Math.min(pitch-1,Math.max(2,Math.round(pitch*.42)));
 
 export const sites=[
   {type:'gate',x:1700,y:1940,width:184,style:'small',name:'Sơn Môn'},
@@ -94,30 +102,6 @@ export const sites=[
   sealGate
 ];
 
-export const herbGarden={x:709,y:1456,w:364,h:293,axis:891};
-const plotWidth=130,plotHeight=62;
-const herbRows=[
-  {id:'thanh-diep',name:'Thanh Diệp',y:1510},
-  {id:'ngoc-lo',name:'Ngọc Lộ',y:1602},
-  {id:'xich-chi',name:'Xích Chi',y:1694}
-];
-export const herbBeds=herbRows.flatMap(({y},kind)=>[-93,93].map(side=>
-  ({x:herbGarden.axis+side,y,w:plotWidth,h:plotHeight,kind})));
-const gardenWest=herbGarden.x+8,gardenEast=herbGarden.x+herbGarden.w-8;
-export const herbSupply=[[550,1527],[581,1503],[613,1486],[665,1478],[691,1471],[716,1463]];
-export const herbChannels=[
-  {points:herbSupply,width:7},
-  {points:[[gardenWest,1462],[gardenWest,1744]],width:6},
-  {points:[[gardenWest,1463],[gardenEast,1463],[gardenEast,1744]],width:6},
-  ...herbBeds.map(({x,y,w})=>({width:5,points:[
-    [x<herbGarden.axis?gardenWest:gardenEast,y-2],[x+Math.sign(herbGarden.axis-x)*(2-w/2),y-2]
-  ]}))
-];
-export const herbs=herbRows.map((row,kind)=>({...row,kind,x:herbGarden.axis+(kind===1?17:-17)}));
-
-export function herbBedAt(x,y,padding=0) {
-  return herbBeds.some(bed=>Math.abs(x-bed.x)<bed.w/2+padding && Math.abs(y-bed.y)<bed.h/2+padding);
-}
 export const guides=[
   {id:'escort',name:'Đệ tử dẫn đường',x:1760,y:1973,style:'jade'},
   {id:'smith',name:'Thợ rèn Tần Thiết',x:931,y:955,style:'gold'},
@@ -186,12 +170,12 @@ function distanceToPath(x,y,sections) {
 }
 
 const bands=[...roads,{points:climb,width:60}].map(({points,width})=>{
-  const xs=points.map(([x])=>x), ys=points.map(([,y])=>y), reach=width+10;
-  return {width,sections:segments(points),left:Math.min(...xs)-reach,right:Math.max(...xs)+reach,
-    top:Math.min(...ys)-reach,bottom:Math.max(...ys)+reach};
+  const xs=points.map(([x])=>x), ys=points.map(([,y])=>y);
+  return {width,sections:segments(points),left:Math.min(...xs)-width,right:Math.max(...xs)+width,
+    top:Math.min(...ys)-width,bottom:Math.max(...ys)+width};
 });
-function inBand(x,y,band) {
-  return x>=band.left && x<=band.right && y>=band.top && y<=band.bottom;
+function inBand(x,y,band,padding=0) {
+  return x>=band.left-padding && x<=band.right+padding && y>=band.top-padding && y<=band.bottom+padding;
 }
 
 const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
@@ -231,7 +215,7 @@ function buildLandRaster() {
       if(distance>margin) {margin=distance;biome=surface;}
     }
     for (const band of bands) {
-      if (!inBand(x,y,band)) continue;
+      if (!inBand(x,y,band,10)) continue;
       const edge=band.width+10-distanceToPath(x,y,band.sections);
       if (edge>margin) margin=edge;
     }
@@ -270,7 +254,7 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
     raster,
     crossings,
     biomeAt:(x,y)=>biomes[indexAt(x,y)],
-    onRoad:(x,y,padding=9)=>bands.some(band=>inBand(x,y,band) && distanceToPath(x,y,band.sections)<band.width+padding),
+    onRoad:(x,y,padding=9)=>bands.some(band=>inBand(x,y,band,padding) && distanceToPath(x,y,band.sections)<band.width+padding),
     bridgeAt:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2-7),
     bridgeRailAt:(x,y)=>bridgeAt(x,y,(bridge,contact)=>onBridgeRail(bridge,contact)),
     nearBridge:(x,y)=>bridgeAt(x,y,(bridge,{side})=>side<bridge.width/2+16)

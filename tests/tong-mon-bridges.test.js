@@ -9,7 +9,9 @@ import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-lay
 import {islandPools,islandWaterAt,sealGate,sealSolidAt,sealTerraceStair,swordHallFootprintAt,swordPlaza,
   stairHalfWidthAt,swordPlazaSolidAt,swordStairFlights,swordStairLandings} from '../src/maps/tong-mon/island-layout.js';
 import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
+import {herbGardenBasins,herbGardenTiers} from '../src/maps/tong-mon/herb-garden-layout.js';
 import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairAt,stairs} from '../src/maps/tong-mon/layout.js';
+import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 
@@ -106,6 +108,21 @@ test('Linh Dược rows and quest herbs leave the center aisle open',()=>{
   for(let y=herbGarden.y;y<=herbGarden.y+herbGarden.h;y+=1) {
     assert.ok(!herbBedAt(herbGarden.axis,y,20));
   }
+});
+
+test('The herb terraces block their stone faces and leave stairs open to each harvest',()=>{
+  const canWalk=createSectWalkability(),{axis,y,h}=herbGarden;
+  for(let py=y-12;py<=y+h+20;py++) {
+    for(const x of [axis-17,axis,axis+17]) assert.ok(canWalk(x,py),`${x}, ${py}`);
+  }
+  for(const {x,y} of herbs) assert.ok(canWalk(x,y));
+  for(const {front,depth,left,right,stair} of herbGardenTiers) {
+    const y=front+depth/2;
+    assert.equal(stairAt(axis,y),stair);
+    for(const x of [left+31,right-31]) assert.equal(canWalk(x,y),false);
+    for(const x of [left+8,right-8]) assert.ok(canWalk(x,y));
+  }
+  for(const {x,y} of herbGardenBasins) assert.equal(canWalk(x,y),false);
 });
 
 test('The Dược Cốc brook ends at the shore and opens only at its bridge',()=>{

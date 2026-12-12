@@ -1,7 +1,7 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentFlights,ascentLamps,entranceCourt} from './ascent-layout.js';
-import {beveled,outline,path,wash,TAU} from './inlay-art.js';
-import {astrolabe,moonLake,moonLights,moonWaterAt} from './moon-layout.js';
+import {beveled,outline,path,wash} from './inlay-art.js';
+import {moonLake,moonWaterAt} from './moon-layout.js';
 import {peakInlays,peakMotes} from './peak-inlays.js';
 import {ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
 import {drawRitualPlatform} from './ritual-array.js';
@@ -9,31 +9,10 @@ import {drawRitualPlatform} from './ritual-array.js';
 const gateBounds={x:1370,y:1725,w:660,h:375};
 const ritualBounds={x:1395,y:825,w:610,h:305};
 const moonBounds={x:2280,y:438,w:585,h:440};
-const groveBanks=[[1502,1910,33],[1468,1956,22],[1501,1991,19],[1529,1882,22],
-  [1858,1883,34],[1880,1943,19],[1916,1980,29],[1875,2013,20],[1765,2040,21],[1620,2060,24]];
-
-function gardenBank(ctx,land,x,y,radius,seed) {
-  const random=randomFrom(seed);
-  for(let i=0;i<58;i++) {
-    const a=random()*TAU,d=Math.sqrt(random())*radius;
-    const px=x+Math.cos(a)*d,py=y+Math.sin(a)*d*.74;
-    if(land.marginAt(px,py)<7 || land.onRoad(px,py)) continue;
-    const size=2+random()*4;
-    ellipse(ctx,'#203f30a0',px+1,py+1,size+2,2);
-    detailLine(ctx,px,py,px-size*.5,py-size,'#376748',2);
-    detailLine(ctx,px,py,px+size*.65,py-size*.7,'#91ac65');
-    pixel(ctx,px-1,py-size*.55,2,2,'#bdd184');
-    if(i%6!==0) continue;
-    pixel(ctx,px-2,py-size-1,4,2,'#ce9952');
-    pixel(ctx,px,py-size-2,2,2,'#ffe39c');
-  }
-}
-
-function drawGateGround(ctx,land) {
+function drawGateGround(ctx) {
   const {x,y,w,h}=entranceCourt;
   wash(ctx,1510,1955,152,132,'#163f3d85');
   wash(ctx,1910,1960,140,139,'#163f3d85');
-  for(const [i,[px,py,radius]] of groveBanks.entries()) gardenBank(ctx,land,px,py,radius,4181+i*41);
 
   const apron=beveled(x+w/2,y+h*.50,w/2-9,h/2-7,13);
   outline(ctx,apron,'#243f3d80',3);
@@ -113,8 +92,6 @@ function drawMoonGround(ctx) {
   }
   ctx.restore();
   outline(ctx,moonLake,'#cde0dd90',1.4);
-  for(const [px,py] of moonLights) wash(ctx,px,py,24,12,'#f3d69f7d');
-  wash(ctx,astrolabe.x,astrolabe.y-61,47,46,'#83d8ef79');
   for(const [px,py] of [[2428,690],[2676,714],[2710,668],[2474,591]]) {
     for(let i=0;i<3;i++) {
       const tx=px+i*6,ty=py+Math.sin(i*3)*4;
@@ -146,10 +123,10 @@ function overlaps(view,bounds) {
     view.y<bounds.y+bounds.h && view.y+view.h>bounds.y;
 }
 
-export function createSectAmbience(land) {
+export function createSectAmbience() {
   const layers=[
     ...peakInlays,
-    {bounds:gateBounds,paint:ctx=>drawGateGround(ctx,land)},
+    {bounds:gateBounds,paint:drawGateGround},
     {bounds:ritualBounds,paint:drawRitualGround},
     {bounds:moonBounds,paint:drawMoonGround}
   ].map(layer=>({...layer,image:null}));

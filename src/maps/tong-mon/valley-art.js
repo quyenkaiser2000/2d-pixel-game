@@ -1,11 +1,14 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandPools} from './island-layout.js';
-import {herbBeds,herbChannels,herbGarden,herbSupply,runeLocations} from './layout.js';
+import {runeLocations} from './layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {herbHall,herbHallCanalCrossing,herbHallCheek,herbHallCourt,herbHallFlights,herbHallLandings} from './herb-hall-layout.js';
 import {drawApproach} from './van-kiem-architecture.js';
 import {drawStoneChip} from './rock-art.js';
 import {drawHerbPond} from './herb-pond-art.js';
+import {drawHerbGarden} from './herb-garden-art.js';
+import {herbSupply} from './herb-garden-layout.js';
+import {drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,sealStone} from './masonry-art.js';
 
 const limestone={
   shade:'#475447',mortar:'#807961',rim:'#d7cb9d',
@@ -51,43 +54,18 @@ function fieldstone(ctx,outline,stone,seed,scale=1) {
   ctx.restore();
 }
 
-function retainingWall(ctx,edge,stone,height,seed) {
-  const random=randomFrom(seed);
-  for(let k=1;k<edge.length;k++) {
-    const [ax,ay]=edge[k-1],[bx,by]=edge[k],length=Math.hypot(bx-ax,by-ay);
-    const count=Math.ceil(length/18);
-    polygon(ctx,stone.shade,[[ax,ay],[bx,by],[bx,by+height+3],[ax,ay+height+3]]);
-    for(let row=0;row<2;row++){
-      const y0=2+row*(height*.48),y1=(row+1)*height/2;
-      for(let i=0;i<count;i++){
-        const a=(i+row*.44)/count,b=Math.min(1,(i+.94+row*.44)/count);
-        const x=ax+(bx-ax)*a,y=ay+(by-ay)*a,xx=ax+(bx-ax)*b,yy=ay+(by-ay)*b;
-        polygon(ctx,stone.wall[Math.floor(random()*3)],[[x,y+y0],[xx,yy+y0],
-          [xx,yy+y1],[x,y+y1]]);
-        if(row===0) detailLine(ctx,x,y+2,xx,yy+2,stone.rim+'83');
-        if(random()<.21) pixel(ctx,(x+xx)/2,y+y1-2,4,2,stone===slate?'#77745e8b':'#758449af');
-      }
-    }
-    detailLine(ctx,ax,ay,bx,by,stone.rim);
-  }
-}
-
 function ledge(ctx,outline,edge,stone,height,seed) {
   polygon(ctx,stone.shade+'57',outline.map(([x,y])=>[x+4,y+height+3]));
   fieldstone(ctx,outline,stone,seed);
-  for(const face of edge) retainingWall(ctx,face,stone,height,seed+17);
+  const masonry=stone===slate?sealStone:herbStairStone;
+  for(const face of edge) drawRetainingEdge(ctx,face,height,masonry,seed+17);
 }
 
 function steps(ctx,x,y,width,rows,stone) {
-  for(let row=0;row<rows;row++){
-    const left=x-width/2-row*1.5,py=y+row*7,span=width+row*3;
-    pixel(ctx,left-1,py+1,span+2,8,stone.shade);
-    pixel(ctx,left,py,span,7,stone.slabs[row%stone.slabs.length]);
-    pixel(ctx,left,py+5,span,2,stone.wall[1]);
-    pixel(ctx,left,py+5,span,1,stone.rim);
-    for(let joint=left+11+(row%2)*11;joint<left+span-6;joint+=25)
-      pixel(ctx,joint,py+1,1,4,stone.mortar);
-  }
+  const stair={x,top:y,bottom:y+rows*7,topWidth:width,width:width+(rows-1)*3,run:7,painted:true};
+  const masonry=stone===slate?sealStone:herbStairStone;
+  drawStairFootShadow(ctx,stair,0,masonry);
+  drawMasonryFlight(ctx,stair,masonry);
 }
 
 function rockRubble(ctx,x,y,rx,ry,colors,seed,count) {
@@ -166,36 +144,6 @@ function spring(ctx,pond,stone,colors,seed) {
       pixel(ctx,px-3,py-9,2,2,'#aeb578');
     }
   }
-}
-
-function crops(ctx,{x,y,w,h,kind}) {
-  const left=x-w/2,right=x+w/2,top=y-h/2,bottom=y+h/2;
-  const palette=[['#596044','#6f6945','#435c37','#6e8e4c','#acc367'],
-    ['#4d6656','#647367','#455f51','#659280','#a6c3a8'],
-    ['#715747','#886555','#623d40','#9e6158','#d8a588']][kind];
-  const {rim,wall}=limestone,random=randomFrom(x*17+y*31);
-  polygon(ctx,'#514b3f73',[[left-5,top+4],[right+6,top+4],[right+8,bottom+7],[left-6,bottom+7]]);
-  polygon(ctx,wall[1],[[left-4,top+3],[left+1,top-3],[right-2,top-3],[right+4,top+2],
-    [right+4,bottom+4],[left-4,bottom+4]]);
-  pixel(ctx,left+3,top,w-6,h,palette[0]);
-  pixel(ctx,left+1,top-2,w-2,2,rim);
-  pixel(ctx,left-3,top+5,2,h-7,rim+'91');
-  for(let row=top+9;row<bottom-3;row+=10){
-    pixel(ctx,left+3,row-3,w-6,5,palette[1]);
-    for(let place=left+8;place<right-4;place+=7+random()*3){
-      if(random()<.08) continue;
-      const px=place+(random()-.5)*3,py=row+(random()-.5)*3,spread=2+random()*2;
-      pixel(ctx,px-2,py+2,5,1,palette[2]);
-      for(const side of [-1,1]){
-        detailLine(ctx,px,py+1,px+side*spread,py-spread,palette[2]);
-        pixel(ctx,px+side*spread-1,py-spread,3,2,palette[3]);
-        if(random()<.65) pixel(ctx,px+side*spread-1,py-spread,2,1,palette[4]);
-      }
-      pixel(ctx,px,py-5,1,4,palette[3]);
-      if(kind===2 || random()<.29) pixel(ctx,px-1,py-6,3,2,palette[4]);
-    }
-  }
-  retainingWall(ctx,[[left-4,bottom],[right+4,bottom]],limestone,6,x+y);
 }
 
 function jar(ctx,x,y,variant) {
@@ -304,28 +252,9 @@ export function drawHerbValley(ctx) {
   const crossing=[[x,y],[x+span,y],[x+span,y+h],[x,y+h]];
   fieldstone(ctx,crossing,limestone,1481,.65);
   detailLine(ctx,x,y,x+span,y,limestone.rim);
-  retainingWall(ctx,[[x,y+h],[x+span,y+h]],limestone,4,1483);
+  drawRetainingEdge(ctx,[[x,y+h],[x+span,y+h]],4,herbStairStone,1483);
 
-  const {x:gx,w,axis}=herbGarden;
-  const west=gx+8,east=gx+w-8;
-  const decks=[[1454,1549,6],[1550,1641,0],[1642,1733,-6]];
-  for(const [top,bottom,shift] of decks){
-    const l=gx+shift,r=gx+w-shift;
-    const outline=[[l+14,top],[r-16,top],[r,top+17],[r,bottom-9],[r-13,bottom+2],
-      [l+13,bottom+2],[l,bottom-8],[l,top+16]];
-    ledge(ctx,outline,[[[l,bottom-8],[l+13,bottom+2],[axis-29,bottom+2]],
-      [[axis+29,bottom+2],[r-13,bottom+2],[r,bottom-9]]],limestone,12,top);
-    const aisle=[[axis-24,top],[axis+24,top],[axis+26,bottom+3],[axis-26,bottom+3]];
-    fieldstone(ctx,aisle,{...limestone,slabs:['#c0b28f','#c6b89b','#b6aa92','#d0c19e']},top+5,.83);
-    detailLine(ctx,axis-24,top+4,axis-26,bottom,'#9d9275');
-    detailLine(ctx,axis+23,top+4,axis+25,bottom,'#d9c79d');
-  }
-  for(const {points,width} of herbChannels.slice(1)) watercourse(ctx,points,width,'formal');
-  for(const bed of herbBeds) crops(ctx,bed);
-  for(const [,bottom] of decks){
-    steps(ctx,axis,bottom-1,48,2,limestone);
-    for(const channel of [west,east]) culvert(ctx,channel,bottom+1,14);
-  }
+  drawHerbGarden(ctx);
   for(const x of [704,1077]) jar(ctx,x,1523,x%2);
   for(const [x,y,rx,ry] of [[302,1470,15,10],[630,1660,34,13],[1119,1530,17,35],[985,1775,37,11]])
     rockRubble(ctx,x,y,rx,ry,wetRock,x+y,23);

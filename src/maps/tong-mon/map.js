@@ -5,6 +5,7 @@ import {plantBend} from '../../effects/plant-motion.js';
 import {createTrainingTargets, drawTarget, drawTrainingDamage} from '../../npcs/training-target.js';
 import {createForestEffects} from './forest-effects.js';
 import {forestObject,plantSacredTrees,sacredTreeSigns,understory,wildTree} from './forest-layout.js';
+import {canGrowWildPlant} from './planting-layout.js';
 import {drawHuyetFrontQi} from './huyet-phong.js';
 import {drawGroveFrontQi} from './sacred-tree-qi.js';
 import {drawKoi} from './van-kiem-art.js';
@@ -17,7 +18,7 @@ import {courtBrazierHeight,drawRitualBrazierGround,drawSectBrazier,drawTranUyenB
   ritualBrazierHeight,stairBrazierHeight} from './stair-brazier.js';
 import {ascentBlocks,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {slideAlongBridge} from './bridges.js';
-import {buildingSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawHerb,drawPillarLantern,
+import {buildingSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawPillarLantern,
   drawRune,drawSacredTreeSign,drawSign,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
 import {retreatEntrance} from '../cultivation-retreat.js';
@@ -28,21 +29,27 @@ import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,island
   nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {herbHallFlights,herbHallFootprintAt,herbHallSolidAt,onHerbHallCourt} from './herb-hall-layout.js';
+import {herbGardenSolidAt} from './herb-garden-layout.js';
+import {drawGardenHerb} from './herb-garden-art.js';
 import {drawSmallBuilding} from './small-building-art.js';
 import {canStartAlchemyTraining} from '../../quests/chapter-one.js';
 import {herbKilnSprite} from './valley-art.js';
 import {createRockModels,placeRock,valleyRockSprite} from './rock-art.js';
 import {herbKiln,herbOutcrops,sealOutcrops,valleySceneryAt,valleySolidAt} from './valley-layout.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt,moonStairs,moonTerrainMargin,moonWalkableAt} from './moon-layout.js';
-import {drawAstrolabe,drawMoonLight,drawMoonPavilionBase,drawMoonPavilionUpper} from './moon-art.js';
-import {createLand,guides,herbBedAt,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
-  signs,sites,spawn,stairAt,stairPitch,trainingLocations,tangShift} from './layout.js';
+import {drawMoonPavilionBase,drawMoonPavilionUpper} from './moon-art.js';
+import {drawMoonLantern,moonLanternHeight} from './moon-lantern-art.js';
+import {drawAstrolabe} from './astrolabe-art.js';
+import {createLand,guides,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
+  signs,sites,spawn,stairAt,stairPitch,stairRiserHeight,trainingLocations,tangShift} from './layout.js';
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {createSectAmbience} from './ambience.js';
 import {drawRitualArray} from './ritual-array.js';
 import {drawPlazaPillar,drawRitualTablet,plazaPillars} from './plaza-art.js';
+import {drawCitadelCourtLantern} from './citadel-court-art.js';
 import {drawCitadelRails} from './citadel-ground.js';
-import {braziers,citadelSolidAt,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
+import {drawCitadelLights} from './thien-mon-hall.js';
+import {braziers,citadelCourtLanterns,citadelSolidAt,courtAxis,galleries,gardens,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
   inRitualWater,insideCourt,plazaObstacles,ring,ritualBrazierSolidAt,ritualTablet,skywalk,terraces} from './plaza-layout.js';
 
 const tranUyenBraziers=[
@@ -88,7 +95,7 @@ function drawQuestMarker(ctx,x,head,marker,zoom) {
 let rockModels,overview;
 
 function spawnObjects(land,atlases) {
-  const random=randomFrom(15377);
+  const random=randomFrom(15377),thin=randomFrom(7168);
   const rocks=rockModels??=createRockModels();
   const sideGalleries=galleries.map(bounds=>({
     type:'gallery',x:bounds.x+bounds.w/2,y:bounds.y+bounds.h,bounds
@@ -101,11 +108,13 @@ function spawnObjects(land,atlases) {
     (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2420 && x<3340 && y>1000 && y<1780) ||
     (x>1440 && x<1970 && y>1215 && y<1390) || insideCourt(x,y,entranceCourt,15) ||
     (Math.abs(x-1700)<108 && y>1330);
-  function addPlant(x,y,biome,size,type,form) {
+  function addPlant(x,y,biome,size,type,form,keep=true) {
     const count=type==='tree'?11:rocks[biome].length;
     const variant=Math.floor(random()*count);
     const widthScale=.79+random()*.42;
+    if(!keep) return;
     if(type==='tree') {
+      if(!canGrowWildPlant(land,x,y,13)) return;
       objects.push(wildTree(x,y,biome,form??variant,size,widthScale));
       return;
     }
@@ -123,7 +132,7 @@ function spawnObjects(land,atlases) {
       const roll=random();
       if(biome===5 && roll<.48) continue;
       const type=roll<.19?'rock':'tree';
-      addPlant(px,py,biome,.42+random()*.56,type);
+      addPlant(px,py,biome,.42+random()*.56,type,undefined,type==='rock' || thin()<.60);
     }
   }
   // Keep the east slope of Trấn Uyên open. A few low outcrops sit in groups on the inner ground.
@@ -150,14 +159,13 @@ function spawnObjects(land,atlases) {
   }
   for(const [x,y,kind,size,seed] of [[2585,1205,'ember',1.02,71],[3110,1195,'purple',.96,72],[2550,1430,'ember',.95,73],
     [3050,1590,'purple',.89,75],[3030,1118,'ember',.95,76],[2500,1310,'purple',.85,77],[2620,1345,'ember',.72,78]]) {
-    objects.push(forestObject(x,y,kind,seed%3===0?'ancient':'mature',seed*131,size));
+    if(canGrowWildPlant(land,x,y,13)) objects.push(forestObject(x,y,kind,seed%3===0?'ancient':'mature',seed*131,size));
   }
   for(const {x,y,seed,size=1.12} of [...gardenTrees,...moonGroves]) {
-    objects.push(forestObject(x,y,'silver','mature',seed,size*.92));
+    objects.push({...forestObject(x,y,'silver','mature',seed,size*.92),gardenTree:true});
   }
   for(const [x,y,gap] of [
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
-    [courtAxis,665,108],
 
     [3330,549,139],[3330,677,91],
   ]) objects.push(...lampPairs(x,y,gap));
@@ -165,7 +173,7 @@ function spawnObjects(land,atlases) {
   for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912],[2672,1378],[3018,1378]]) {
     objects.push({type:'banner',x,y,muted:x>2600});
   }
-  objects.push(...plazaPillars(),astrolabe,
+  objects.push(...plazaPillars(),...citadelCourtLanterns,astrolabe,
     ...tranUyenBraziers,
     sealAltar,
     ...swordPlaza.spouts.flatMap(sp=>[
@@ -175,7 +183,7 @@ function spawnObjects(land,atlases) {
       [1012,998,22,8,3,-.55,'kohaku'],[620,806,30,9,4,-.4,'red']]
       .map(([cx,cy,ax,ay,phase,speed,color])=>({type:'koi',x:cx,y:cy-60,cx,cy,ax,ay,phase,speed,color,w:120})),
     ...ascentLamps.map(([x,y])=>({type:'lamp',x,y})),
-    ...moonLights.map(([x,y])=>({type:'moon-light',x,y})),
+    ...moonLights.map(([x,y])=>({type:'moon-light',x,y,h:moonLanternHeight})),
     ...islandMarkers.map(marker=>({...marker,type:'island-marker'})),
     ...islandPoolMonuments.map(monument=>({...monument,type:'pool-monument'})),
     {...ritualTablet,type:'ritual-tablet'},
@@ -202,7 +210,7 @@ export function createSectWalkability(land=createLand(),scenerySolidAt=createSce
     if(ascentBlocks(x,y)) return false;
     if(land.bridgeRailAt(x,y)) return false;
     if(!land.bridgeAt(x,y) && !(moonWalkableAt(x,y,land.crossings) ?? (land.marginAt(x,y)>=5))) return false;
-    if(herbBedAt(x,y,4) || valleySolidAt(x,y) || scenerySolidAt(x,y)) return false;
+    if(herbGardenSolidAt(x,y) || valleySolidAt(x,y) || scenerySolidAt(x,y)) return false;
     if(inRitualWater(x,y) || ritualBrazierSolidAt(x,y) || hitsArenaEdge(x,y) || hitsPavilionBase(x,y) || citadelSolidAt(x,y) ||
         plazaObstacles.some(wall=>insideCourt(x,y,wall))) return false;
     if(gardens.some(({x:left,y:top,w,h})=>
@@ -221,6 +229,7 @@ export function createMap(ctx,atlases) {
   let journey;
   const scenery=spawnObjects(land,atlases).filter(item=>{
     const {type,x,y,w,h,anchor}=item;
+    if(item.gardenTree) return true;
     if(type!=='rock' && type!=='tree') return true;
     if(overlapsAscent(x-w*.47,y-h*.85,x+w*.47,y+anchor+3)) return false;
     if(type==='rock' && !rockFits(land,item)) return false;
@@ -228,7 +237,7 @@ export function createMap(ctx,atlases) {
     if(onHerbHallCourt(x,y,type==='tree'?21:7)) return false;
     if(land.marginAt(x,y)<0 && moonWalkableAt(x,y,land.crossings)!==true) return false;
     if(insideCourt(x,y,herbGarden,18)) return false;
-    if(y>herbGarden.y+herbGarden.h && y<herbGarden.y+herbGarden.h+57 &&
+    if(y>herbGarden.y+herbGarden.h && y<herbGarden.y+herbGarden.h+(type==='tree'?86:57) &&
       Math.abs(x-herbGarden.axis)<39) return false;
     if(land.nearBridge(x,y)) return false;
     if(islandWaterAt(x,y,22) || islandWaterAt(x,y-38,22) || onSwordBed(x,y,16) || onSwordBed(x,y-45,16) || onIslandCourt(x,y,16) || onIslandCourt(x,y-45,10) || behindIslandHall(x,y) || nearIslandWalk(x,y)) return false;
@@ -253,7 +262,7 @@ export function createMap(ctx,atlases) {
     [herbHall,{footprintAt:herbHallFootprintAt,porch:herbHallFlights[0]}]
   ]);
   const moonPavilion=objects.find(item=>item.style==='moon');
-  const ambience=createSectAmbience(land);
+  const ambience=createSectAmbience();
   const waterSurfaces=createSectWater(moonPavilion);
   const forestEffects=createForestEffects(land,objects);
   const greatMaple=objects.find(item=>item.huyetPhong);
@@ -279,8 +288,7 @@ export function createMap(ctx,atlases) {
     const {x,y,type}=item;
     if(type==='herb') {
       if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
-      drawHerb(ctx,x,y,item.kind,1.16);
-      ellipse(ctx,'#f1d88a43',x,y-12,5,2);
+      drawGardenHerb(ctx,item,time,effects.reducedEffects.matches);
     } else if(type==='guide') drawGuide(ctx,item);
     else if(type==='spirit-stone') {
       drawSpiritStone(ctx,atlases?.spiritStone,atlases?.spiritSmoke,x,y,time,effects.reducedEffects.matches,hero.player.spiritRoots.awakened,journey?.awakeningAge());
@@ -294,9 +302,10 @@ export function createMap(ctx,atlases) {
     else if(type==='sign') drawSign(ctx,item);
     else if(type==='sacred-tree-sign') drawSacredTreeSign(ctx,item,hero);
     else if(type==='lamp') drawPillarLantern(ctx,x,y);
+    else if(type==='citadel-court-lantern') drawCitadelCourtLantern(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='banner') drawBanner(ctx,x,y,item.muted);
     else if(type==='plaza-pillar') drawPlazaPillar(ctx,item);
-    else if(type==='moon-light') drawMoonLight(ctx,item,time);
+    else if(type==='moon-light') drawMoonLantern(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='island-marker') drawIslandMarker(ctx,item);
     else if(type==='pool-monument') drawPoolMonument(ctx,item,time,effects.reducedEffects.matches,atlases?.herbFountain);
     else if(item.roofImage) drawSmallBuilding(ctx,item,hero);
@@ -339,7 +348,7 @@ export function createMap(ctx,atlases) {
     }
     else if(type==='astrolabe') {
       const depth=y-hero.y;
-      const cover=clamp((51-Math.abs(x-hero.x))/16,0,1)*clamp(depth/12,0,1)*clamp((104-depth)/23,0,1);
+      const cover=clamp((item.w/2-Math.abs(x-hero.x))/16,0,1)*clamp(depth/12,0,1)*clamp((item.h-depth)/23,0,1);
       drawAstrolabe(ctx,item,time,effects.reducedEffects.matches,1-cover*.62);
     }
     else if(type==='ritual-tablet') drawRitualTablet(ctx,item);
@@ -473,13 +482,16 @@ export function createMap(ctx,atlases) {
       const arrival=clamp((hero.x-2200)/140,0,1)*clamp((2520-hero.x)/181,0,1)*
         clamp((hero.y-526)/53,0,1)*clamp((747-hero.y)/85,0,1);
       const eastLead=arrival*Math.min(118,viewport.width*.15/zoom);
-      return {zoom,eastLead,lookAhead:Math.min(lead,(safeFeet-.5)*viewport.height/zoom)};
+      const height=viewport.height/zoom;
+      const hallLead=hero.y-hallRoof-(.5-safeRoof)*height;
+      const lookAhead=Math.min(lead+Math.max(0,hallLead-lead)*atHall,(safeFeet-.5)*height);
+      return {zoom,eastLead,lookAhead,northLimit:-78*atHall};
     }
     const viewport=canvasViewport(ctx);
     const opening=framing(viewport,manualZoom(0,effects.reducedEffects.matches));
     const initialW=viewport.width/opening.zoom, initialH=viewport.height/opening.zoom;
     const camera={x:clamp(hero.x-initialW/2+opening.eastLead,0,mapWidth-initialW),
-      y:clamp(hero.y-initialH/2-opening.lookAhead,0,mapHeight-initialH),zoom:opening.zoom};
+      y:clamp(hero.y-initialH/2-opening.lookAhead,opening.northLimit,mapHeight-initialH),zoom:opening.zoom};
     let lastFootX=hero.x,lastFootY=hero.y,headingX=0,headingY=-1;
 
     return function draw(dt,time) {
@@ -494,21 +506,22 @@ export function createMap(ctx,atlases) {
       if(hero.stride && movementY && !effects.reducedEffects.matches) {
         const stair=stairAt(hero.x,hero.y);
         if(stair) {
-          const pitch=stairPitch(stair), phase=((stair.bottom-hero.y)/pitch)%1;
-          // The lower edge of each tread is the riser, so the lift peaks near it.
-          const riser=stair.topWidth?4/pitch:movementY<0?.62:.45;
-          const contact=clamp(phase/riser,0,1);
-          lift=(movementY<0?4.8:2.5)*Math.sin(Math.PI*contact);
+          const pitch=stairPitch(stair),offset=hero.y-stair.top;
+          const row=Math.floor(offset/pitch),top=stair.top+Math.round(row*pitch);
+          const end=stair.top+Math.round((row+1)*pitch),phase=stair.reverse?hero.y-top:end-hero.y;
+          const contact=clamp(phase/stairRiserHeight(end-top),0,1);
+          const ascending=stair.reverse?movementY>0:movementY<0;
+          lift=(ascending?4.8:2.5)*Math.sin(Math.PI*contact);
         }
       }
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const {zoom,eastLead,lookAhead}=framing(viewport,manualZoom(dt,reduced));
+      const {zoom,eastLead,lookAhead,northLimit}=framing(viewport,manualZoom(dt,reduced));
       const ease=reduced ? 1 : -Math.expm1(-dt*5);
       camera.zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,camera.zoom+(zoom-camera.zoom)*ease);
       const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
       const cxTarget=clamp(hero.x-width/2+eastLead,0,mapWidth-width);
-      const cyTarget=clamp(hero.y-height/2-lookAhead,0,mapHeight-height);
+      const cyTarget=clamp(hero.y-height/2-lookAhead,northLimit,mapHeight-height);
       // Nhân vật ở ngoài khung hình (vừa truyền tống về, khôi phục vị trí) thì nhảy camera tới luôn, không trượt qua cả map.
       const jumped=Math.abs(cxTarget-camera.x)>width || Math.abs(cyTarget-camera.y)>height;
       camera.x+=jumped?cxTarget-camera.x:(cxTarget-camera.x)*ease;
@@ -520,7 +533,7 @@ export function createMap(ctx,atlases) {
         Math.sin(impact.age*49)*impact.force*(1-impact.age/impact.life)**2:0;
       const density=ctx.canvas.width/viewport.width*camera.zoom;
       const cx=clamp(Math.round((camera.x+shake)*density)/density,0,mapWidth-width);
-      const cy=clamp(Math.round((camera.y+shake*.42)*density)/density,0,mapHeight-height);
+      const cy=clamp(Math.round((camera.y+shake*.42)*density)/density,northLimit,mapHeight-height);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
@@ -548,6 +561,7 @@ export function createMap(ctx,atlases) {
       }
       if(cx<hallLeft+hall.w && cx+width>hallLeft && cy<hallBottom && cy+height>hallBottom-hall.h) {
         ctx.drawImage(hall.image,hallLeft,hallBottom-hall.h,hall.w,hall.h);
+        drawCitadelLights(ctx,hall,time,reduced);
         drawCitadelRails(ctx);
       }
       let porchHall;

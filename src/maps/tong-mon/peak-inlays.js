@@ -1,8 +1,10 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentFlights,ascentLandings,landingRails} from './ascent-layout.js';
-import {herbBeds,herbGarden,roads,stairPitch} from './layout.js';
+import {drawCitadelCourtFloor} from './citadel-court-art.js';
+import {roads,stairPitch,stairRiserHeight} from './layout.js';
+import {drawHerbGardenMotion} from './herb-garden-art.js';
 import {libraryPond,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
-import {courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
+import {citadelFlights,courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
 import {arc,beveled,diamond,outline,path,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
 import {drawSealConduits} from './seal-altar.js';
@@ -20,9 +22,13 @@ function stairMetal(ctx,stairs,colors) {
     const step=stairPitch(stair);
     for(const side of [-1,1]) {
       const px=x+side*(width/2-7);
-      pixel(ctx,px-2,top,4,bottom-top,edge+'aa');
-      pixel(ctx,px,top,1,bottom-top,metal+'99');
-      for(let y=top+step*.6;y<bottom;y+=step) pixel(ctx,px-2,y,4,1,metal);
+      for(let row=0;row<Math.round((bottom-top)/step);row++) {
+        const y=top+Math.round(row*step),end=top+Math.round((row+1)*step);
+        const nose=end-stairRiserHeight(end-y);
+        pixel(ctx,px-2,y,4,nose-y,edge+'aa');
+        pixel(ctx,px,y,1,nose-y,metal+'99');
+        pixel(ctx,px-2,nose-1,4,1,metal);
+      }
     }
   }
 }
@@ -68,14 +74,12 @@ function drawHeavenCourt(ctx) {
   const rim=beveled(x+w/2,y+h/2,w/2-14,h/2-10,15);
   outline(ctx,rim,'#6f71607f',2);
   avenue(ctx,courtAxis,1183,1297,80,imperial);
-  avenue(ctx,courtAxis,569,746,98,imperial);
+  avenue(ctx,courtAxis,citadelFlights.at(-1).bottom+11,746,98,imperial);
   stairMetal(ctx,courtStairs.filter(stair=>!stair.painted),imperial);
   sealInlay(ctx,courtAxis,1235,52,28,imperial);
   cloudMark(ctx,courtAxis,1240,30,'#fbdf9f');
-  sealInlay(ctx,courtAxis,665,67,36,jade,12);
-  cloudMark(ctx,courtAxis-13,668,29,'#e4d2a4');
-  cloudMark(ctx,courtAxis+17,674,21,'#c0dbce');
-  for(const [x,y] of [[1387,1235],[2013,1235],[1592,665],[1808,665],[1980,703]]) {
+  drawCitadelCourtFloor(ctx);
+  for(const [x,y] of [[1387,1235],[2013,1235],[1980,703]]) {
     wash(ctx,x,y,48,24,'#ffc8796c');
   }
   for(const side of [-1,1]) {
@@ -149,26 +153,7 @@ function pondSurface(ctx,{x,y,rx,ry,outline:bank},color,seed) {
   ctx.restore();
 }
 
-const herbs=[
-  ['#426647','#7fa768','#cad784'],['#3e6760','#72a38b','#c5edde'],['#67524a','#b37368','#e4a597']
-];
-
 function drawHerbCourts(ctx) {
-  const {x,y,w,h,axis}=herbGarden;
-  outline(ctx,beveled(x+w/2,y+h/2,w/2-8,h/2-9,8),'#d1c58c9b',1.3);
-  sealInlay(ctx,axis,y+17,18,8,jade,4);
-  for(const {x,y,w,h,kind} of herbBeds) {
-    const [dark,leaf,bloom]=herbs[kind];
-    const random=randomFrom(x*29+y*17);
-    const top=beveled(x,y,w/2-9,h/2-7,7);
-    outline(ctx,top,leaf+'bb',1.4);
-    for(let i=0;i<41;i++) {
-      const px=x+(random()-.5)*(w-25),py=y+(random()-.5)*(h-20);
-      ellipse(ctx,dark,px+1,py,3,1.5);
-      detailLine(ctx,px,py,px+(i%2?3:-3),py-3,leaf);
-      if(i%3===0) pixel(ctx,px-1,py-4,2,2,bloom);
-    }
-  }
   ctx.save();
   const crossing=herbBrookCrossing;
   ctx.beginPath();
@@ -247,17 +232,6 @@ function swordMotion(ctx,time) {
   movingArc(ctx,x,y+23,78,44,time,'#d0f7e4a8');
 }
 
-function herbMotion(ctx,time) {
-  for(const {x,y,w,h,kind} of herbBeds) {
-    const bloom=herbs[kind][2];
-    for(let i=0;i<8;i++) {
-      const px=x-w*.36+(i*39)%(w*.72),py=y-h*.32+(i*13)%(h*.64);
-      const level=Math.sin(time*.73+i+x);
-      if(level>.1) pixel(ctx,px,py,1+(i%2),1,level>.8?bloom:bloom+'85');
-    }
-  }
-}
-
 function abyssMotion(ctx,time) {
   const {x,y}=sealPlaza;
   movingArc(ctx,x,y-1,117,73,time,'#a7dfea99',3);
@@ -268,7 +242,7 @@ export const peakInlays=[
   {bounds:{x:1430,y:1348,w:410,h:507},paint:drawAscentInlays},
   {bounds:{x:1168,y:554,w:1062,h:788},paint:drawHeavenCourt},
   {bounds:{x:485,y:712,w:600,h:381},paint:drawSwordCourt,motion:swordMotion},
-  {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:herbMotion},
+  {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:drawHerbGardenMotion},
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
     motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},
   {bounds:{x:2525,y:1137,w:661,h:534},paint:drawAbyssCourt,motion:abyssMotion}

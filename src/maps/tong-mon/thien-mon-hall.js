@@ -1,16 +1,17 @@
-import {ellipse,pixel,polygon} from '../../engine/pixels.js';
+import {canvas,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {beam,column,frontRect,lattice,paintTextureSample,slab} from './architecture-materials.js';
 import {warmLantern} from './gate-art.js';
-import {outline} from './inlay-art.js';
+import {diamond,outline,TAU,wash} from './inlay-art.js';
 import {citadelFlights,citadelPlan,citadelView} from './plaza-layout.js';
 import {drawProjectedRoof} from './van-kiem-roof.js';
 
-export const citadelHallHeight=478;
+export const citadelHallHeight=538;
 
 const lacquer={edge:'#382a32',dark:'#532e35',face:'#863f37',light:'#d1875e',trim:'#d4a265',
   paper:['#826540','#c8a567']};
 const brass={edge:'#503832',dark:'#825a3d',face:'#a57749',light:'#d5a669',trim:'#eccf8d'};
 const marble={edge:'#41494a',dark:'#64675f',face:'#8c8a78',light:'#b4b39d',trim:'#d1c8a5'};
+const balconyStone={edge:'#404f56',dark:'#59666a',face:'#828f8c',light:'#afbaad',trim:'#d7cfaa'};
 const navy={
   glaze:[
     {bands:['#333e58','#2d3a55','#29344c','#252d43'],texture:.48},
@@ -25,6 +26,19 @@ const giltLintel=[.371,.257,.032,.017];
 const gildedCorbel=[.398,.526,.025,.041];
 const pillarLacquer=[.251,.590,.014,.119];
 const stoneCarving=[.249,.854,.092,.039];
+const attic={left:-121,right:121,front:-78,back:-174,z:211,height:67};
+const atticRoof={left:-144,right:144,front:-59,back:-190,eave:294,rise:53,hip:64,backInset:19};
+const mainLamps=[-115,-63,63,115].map(x=>({x,d:8,z:73,size:.83}));
+const wings=citadelPlan.wingsEnd.map(tower=>{
+  const mid=(tower.left+tower.right)/2;
+  const upper={left:tower.left+10,right:tower.right-10,front:tower.front-22,back:tower.back+8,z:121,height:63};
+  const lights=[{x:mid,d:tower.front+7,z:77,size:.74},
+    ...[-18,18].map(offset=>({x:mid+offset,d:upper.front+7,z:upper.z+42,size:.56}))];
+  return {tower,upper,lights};
+});
+const lamps=[...mainLamps,...wings.flatMap(wing=>wing.lights)];
+
+const projectHall=(x,d,z)=>[x,citadelView.doorY+d*citadelView.depthScale-z*citadelView.heightScale];
 
 function panel(ctx,project,texture,sample,left,right,d,low,high) {
   if(!texture) return;
@@ -53,8 +67,6 @@ function chamber(ctx,project,texture,{left,right,back,front},z,height,bays,entry
     slab(ctx,project,start-3,end+3,back-1,front+5,z-8,z,marble);
   }
   frontRect(ctx,project,left,right,front,z,a,lacquer.edge);
-  polygon(ctx,lacquer.dark,[[left,back-1,z],[left,front,z],[left,front,a],[left,back-1,a]]
-    .map(point=>project(...point)));
   for(let i=0;i<axes.length-1;i++) {
     const l=axes[i],r=axes[i+1],x=(l+r)/2,d=front+1;
     frontRect(ctx,project,l+3,r-3,d,z+2,a-8,'#6e3933');
@@ -70,6 +82,8 @@ function chamber(ctx,project,texture,{left,right,back,front},z,height,bays,entry
       lattice(ctx,project,x,d,base,half,windowHeight,lacquer);
       panel(ctx,project,texture,screen,x-half+1,x+half-1,d,base+2,base+windowHeight-2);
       frontRect(ctx,project,x-.7,x+.7,d,base,base+windowHeight,lacquer.dark);
+      frontRect(ctx,project,x-half-1,x+half+1,d+1,base-4,base-1,'#756051');
+      frontRect(ctx,project,x-half-1,x+half+1,d+1,base-2,base-1,'#c2a178');
       if(height>47) panel(ctx,project,texture,stoneCarving,l+9,r-9,d,z-6,z-1);
     }
     panel(ctx,project,texture,giltLintel,l+6,r-6,d,a-16,a-9);
@@ -81,41 +95,68 @@ function chamber(ctx,project,texture,{left,right,back,front},z,height,bays,entry
     slab(ctx,project,x-half,x+half,d-3,d+3,z+9,z+11,brass,1);
     slab(ctx,project,x-half,x+half,d-3,d+3,a-12,a-10,brass,1);
   }
+  const [,lintelY]=project(0,front,a),[,shadeEnd]=project(0,front,a-29);
+  const underEave=ctx.createLinearGradient(0,lintelY,0,shadeEnd);
+  underEave.addColorStop(0,'#152539b5');
+  underEave.addColorStop(.37,'#24263377');
+  underEave.addColorStop(1,'#25203200');
+  frontRect(ctx,project,left,right,front+5,a-29,a,underEave);
   beam(ctx,project,left-1,right+1,front+5,a-5,axes,lacquer);
   for(const x of axes) panel(ctx,project,texture,gildedCorbel,x-(entry?14:9),x+(entry?14:9),
     front+7,a-(entry?19:13),a+1);
 }
 
-function ridgeEmblem(ctx,x,y) {
-  outline(ctx,[[x-24,y],[x-18,y-2],[x-13,y-8],[x-9,y-8],[x-7,y-5],[x,y-7],
-    [x+7,y-5],[x+9,y-8],[x+13,y-8],[x+18,y-2],[x+24,y]],brass.edge,4,false);
-  outline(ctx,[[x-24,y],[x-18,y-2],[x-13,y-8],[x-9,y-8],[x-7,y-5],[x,y-7],
-    [x+7,y-5],[x+9,y-8],[x+13,y-8],[x+18,y-2],[x+24,y]],brass.light,1.65,false);
-  medallion(ctx,x,y-9,9,12);
+function balcony(ctx,project,{left,right,front,z},bays) {
+  const d=front+11;
+  slab(ctx,project,left-6,right+6,front-2,d+1,z-7,z-1,balconyStone,4);
+  frontRect(ctx,project,left-3,right+3,d,z,z+3,balconyStone.dark);
+  frontRect(ctx,project,left-3,right+3,d,z+9,z+12,balconyStone.face);
+  frontRect(ctx,project,left-3,right+3,d+.3,z+11,z+12.5,balconyStone.trim);
+  for(let px=left+4;px<right;px+=6) frontRect(ctx,project,px,px+1.4,d,z+2,z+10,balconyStone.face);
+  for(let i=0;i<=bays;i++) {
+    const x=left+i*(right-left)/bays;
+    slab(ctx,project,x-2.4,x+2.4,d-2,d+1,z,z+12,balconyStone,1);
+    slab(ctx,project,x-3.2,x+3.2,d-2.5,d+1.5,z+12,z+14.5,brass,1);
+  }
+}
+
+function ridgeEmblem(ctx,x,y,grand=false) {
+  const curl=[[-24,0],[-18,-2],[-13,-8],[-9,-8],[-7,-5],[0,-7],
+    [7,-5],[9,-8],[13,-8],[18,-2],[24,0]].map(([dx,dy])=>[x+dx*(grand?1.45:1),y+dy]);
+  outline(ctx,curl,brass.edge,4,false);
+  outline(ctx,curl,brass.light,1.65,false);
+  medallion(ctx,x,y-(grand?12:9),grand?12:9,grand?16:12);
+  if(grand) {
+    diamond(ctx,x,y-13,4.1,6.2,'#294858');
+    diamond(ctx,x,y-13,2.8,4.4,'#97d8cf');
+  }
 }
 
 export function paintCitadelHall(ctx,texture,item,paintSign) {
-  const {doorY,depthScale,heightScale}=citadelView;
-  const project=(x,d,z)=>[item.width/2+x,citadelHallHeight+doorY-item.y+d*depthScale-z*heightScale];
+  const project=(x,d,z)=>{
+    const [px,py]=projectHall(x,d,z);
+    return [item.width/2+px,citadelHallHeight-item.y+py];
+  };
   const roof=dimensions=>drawProjectedRoof(ctx,project,texture,dimensions,navy);
-  const {main,wings,wingsEnd}=citadelPlan;
-  for(const wing of wings) {
-    chamber(ctx,project,texture,wing,0,60,5);
-    roof({left:wing.left-11,right:wing.right+11,front:wing.front+12,back:wing.back-10,eave:69,rise:31,hip:42,backInset:8});
+  const {main}=citadelPlan;
+  for(const wing of citadelPlan.wings) {
+    chamber(ctx,project,texture,wing,0,74,5);
+    roof({left:wing.left-11,right:wing.right+11,front:wing.front+12,back:wing.back-10,eave:83,rise:36,hip:42,backInset:11});
   }
-  for(const tower of wingsEnd) {
-    const mid=(tower.left+tower.right)/2;
-    chamber(ctx,project,texture,tower,0,68,2);
-    warmLantern(ctx,...project(mid,tower.front+7,51),.63);
-    roof({left:tower.left-10,right:tower.right+10,front:tower.front+11,back:tower.back-11,eave:78,rise:29,hip:31,backInset:7});
-    const upper={left:tower.left+10,right:tower.right-10,back:tower.back+8,front:tower.front-25};
-    chamber(ctx,project,texture,upper,96,31,2);
+  for(const {tower,upper,lights} of wings) {
+    chamber(ctx,project,texture,tower,0,94,2);
+    const lowerLamp=lights[0];
+    warmLantern(ctx,...project(lowerLamp.x,lowerLamp.d,lowerLamp.z),lowerLamp.size);
+    roof({left:tower.left-10,right:tower.right+10,front:tower.front+11,back:tower.back-11,eave:104,rise:32,hip:31,backInset:9});
+    chamber(ctx,project,texture,upper,upper.z,upper.height,2);
+    balcony(ctx,project,upper,2);
+    for(const {x,d,z,size} of lights.slice(1)) warmLantern(ctx,...project(x,d,z),size);
     ridgeEmblem(ctx,...roof({left:upper.left-8,right:upper.right+8,front:upper.front+8,back:upper.back-8,
-      eave:137,rise:26,hip:30,backInset:6}));
+      eave:197,rise:34,hip:29,backInset:8}));
   }
 
   chamber(ctx,project,texture,main,0,94,7,true);
-  for(const x of [-115,-63,63,115]) warmLantern(ctx,...project(x,8,73),.83);
+  for(const {x,d,z,size} of mainLamps) warmLantern(ctx,...project(x,d,z),size);
   roof({left:-242,right:242,front:16,back:-228,eave:108,rise:56,hip:79,backInset:21});
 
   chamber(ctx,project,texture,{left:-166,right:166,front:-45,back:-188},132,39,7);
@@ -123,8 +164,33 @@ export function paintCitadelHall(ctx,texture,item,paintSign) {
   const [signX,signY]=project(0,-39,168);
   paintSign(signX,signY);
 
-  chamber(ctx,project,texture,{left:-117,right:117,front:-83,back:-177},207,33,5);
-  const [cx,cy]=roof({left:-138,right:138,front:-62,back:-194,eave:255,rise:42,hip:65,backInset:14});
-  ridgeEmblem(ctx,cx,cy);
-  for(const side of [-1,1]) medallion(ctx,cx+side*31,cy-1,5.8,3.8);
+  chamber(ctx,project,texture,attic,attic.z,attic.height,5);
+  balcony(ctx,project,attic,5);
+  const [cx,cy]=roof(atticRoof);
+  ridgeEmblem(ctx,cx,cy,true);
+  for(const side of [-1,1]) medallion(ctx,cx+side*43,cy-1,5.8,3.8);
+}
+
+let lanternGlow,crestGlow;
+
+export function drawCitadelLights(ctx,{x},time,reduced) {
+  if(!lanternGlow) {
+    lanternGlow=canvas(46,46);
+    crestGlow=canvas(34,34);
+    wash(lanternGlow.getContext('2d'),23,23,23,23,'#ffb56a67');
+    wash(crestGlow.getContext('2d'),17,17,17,17,'#a1e7dd92');
+  }
+  const phase=time%10*TAU/10;
+  const [crestX,crestY]=projectHall(0,(atticRoof.front+atticRoof.back)/2,atticRoof.eave+atticRoof.rise);
+  ctx.save();
+  const opacity=ctx.globalAlpha;
+  for(const {x:offset,d,z,size} of lamps) {
+    const [px,py]=projectHall(offset,d,z);
+    const radius=20*size,flame=reduced?.70:.66+.12*Math.sin(phase+offset*.077+z*.1)+.06*Math.sin(phase*3+offset*.14);
+    ctx.globalAlpha=opacity*flame;
+    ctx.drawImage(lanternGlow,x+px-radius,py-radius*.84,radius*2,radius*1.85);
+  }
+  ctx.globalAlpha=opacity*(reduced?.44:.46+.18*Math.sin(phase));
+  ctx.drawImage(crestGlow,x+crestX-17,crestY-30);
+  ctx.restore();
 }

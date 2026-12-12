@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandCompounds,islandStructures,libraryPond} from './island-layout.js';
+import {courtStone,drawRetainingEdge,sealStone} from './masonry-art.js';
 
 const stone={
   sword:{joint:'#787f75',edge:'#c5c2ac',dark:'#525e5b',face:'#6e7a72',
@@ -15,20 +16,17 @@ function withinOpening(theme,x,y){
 }
 
 function steppedFacing(ctx,outline,theme) {
-  const colors=stone[theme],random=randomFrom(theme==='sword'?4109:7312);
+  const masonry=theme==='sword'?courtStone:sealStone;
   for(let i=0;i<outline.length;i++){
     const [ax,ay]=outline[i],[bx,by]=outline[(i+1)%outline.length];
     if(bx>ax+2) continue;
     const n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/17));
-    for(let k=0;k<n;k++){
-      const x0=ax+(bx-ax)*k/n,y0=ay+(by-ay)*k/n,x1=ax+(bx-ax)*(k+1)/n,y1=ay+(by-ay)*(k+1)/n;
-      if(withinOpening(theme,(x0+x1)/2,(y0+y1)/2)) continue;
-      polygon(ctx,colors.dark,[[x0,y0],[x1,y1],[x1,y1+12],[x0,y0+12]]);
-      polygon(ctx,colors.face,[[x0,y0+2],[x1,y1+2],[x1,y1+9],[x0,y0+9]]);
-      detailLine(ctx,x0,y0+2,x1,y1+2,colors.edge);
-      detailLine(ctx,x0,y0+7,x1,y1+7,colors.dark);
-      detailLine(ctx,(x0+x1)/2,(y0+y1)/2+8,(x0+x1)/2,(y0+y1)/2+11,colors.joint);
-      if(random()<.34) pixel(ctx,(x0+x1)/2,(y0+y1)/2+7,2+random()*7,2,colors.moss);
+    const point=k=>[ax+(bx-ax)*k/n,ay+(by-ay)*k/n];
+    let start=0;
+    for(let k=0;k<=n;k++){
+      if(k<n && !withinOpening(theme,...point(k+.5))) continue;
+      if(k>start) drawRetainingEdge(ctx,[point(start),point(k)],12,masonry,7312+i*17+start);
+      start=k+1;
     }
   }
 }
@@ -36,7 +34,6 @@ function steppedFacing(ctx,outline,theme) {
 function stoneFloor(ctx,outline,theme) {
   const colors=stone[theme];
   polygon(ctx,colors.shade+'55',outline.map(([x,y])=>[x+3,y+10]));
-  steppedFacing(ctx,outline,theme);
   polygon(ctx,colors.joint,outline);
   const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
   const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
@@ -63,6 +60,7 @@ function stoneFloor(ctx,outline,theme) {
     }
   }
   ctx.restore();
+  steppedFacing(ctx,outline,theme);
 }
 
 function entrancePlinth(ctx,{x,y,width},theme) {
@@ -185,19 +183,8 @@ function timberWalk(ctx,item) {
   if(item.posts) for(const post of item.posts) ellipse(ctx,colors.dark+'70',post.x+1,post.y+1,6,3);
 }
 
-function gardenDetails(ctx) {
+function libraryBenches(ctx) {
   const colors=stone.library;
-  // Shelter and human scale along the pond's western bend.
-  for(const [x,y,rx] of [[3140,554,10],[3132,584,12],[3160,651,16],[3198,687,14],
-    [3308,698,9],[3372,656,8],[3386,583,11]]){
-    ellipse(ctx,'#77768155',x,y+3,rx+2,5);
-    polygon(ctx,'#72806a',[[x-rx,y+2],[x-rx*.6,y-4],[x+rx*.46,y-5],[x+rx,y-1],[x+rx*.65,y+3]]);
-    for(let i=0;i<5;i++){
-      const px=x+(i-2)*rx*.33,py=y-(i%3)*2;
-      detailLine(ctx,px,py+1,px+2,py-3,'#4d6a5b');
-      pixel(ctx,px+1,py-4,3,2,i%2?'#9eaa85':'#c0a0ab');
-    }
-  }
   for(const [x,y,w] of [[3175,690,34],[3339,695,36],[3412,578,35]]){
     pixel(ctx,x-w/2,y+1,w,6,colors.dark);
     pixel(ctx,x-w/2,y,w,5,'#817065');
@@ -214,7 +201,7 @@ export function drawAcademyGround(ctx,theme) {
     trainingGround(ctx);
   } else {
     lakeWater(ctx,libraryPond);
-    gardenDetails(ctx);
+    libraryBenches(ctx);
   }
   for(const item of islandStructures) if(item.theme===theme) timberWalk(ctx,item);
 }

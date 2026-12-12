@@ -6,7 +6,7 @@ import {ritualPondOutline,ritualPonds} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
 import {drawHerbFountainRipples} from './herb-pond-art.js';
-import {herbChannels} from './layout.js';
+import {herbChannels,herbGardenWaterCovers} from './herb-garden-layout.js';
 import {drawWaterfall as drawProceduralFall} from './van-kiem-art.js';
 
 const waterColors={
@@ -185,7 +185,7 @@ function drawSurface(ctx,surface,time,reduced) {
   ctx.restore();
 }
 
-function prepChannel(points,halfWidth,speed,theme,crossing) {
+function prepChannel(points,halfWidth,speed,theme,covers=[]) {
   let length=0;
   const parts=points.slice(1).map(([bx,by],i)=>{
     const [x,y]=points[i],dx=bx-x,dy=by-y,span=Math.hypot(dx,dy);
@@ -197,11 +197,11 @@ function prepChannel(points,halfWidth,speed,theme,crossing) {
   const flecks=Array.from({length:Math.ceil(length/9)},()=>({phase:random(),lane:(random()-.5)*halfWidth}));
   const xs=points.map(([x])=>x),ys=points.map(([,y])=>y);
   const bounds={left:Math.min(...xs)-7,right:Math.max(...xs)+7,top:Math.min(...ys)-7,bottom:Math.max(...ys)+7};
-  return {bounds,parts,length,speed,colors:waterColors[theme],crossing,flecks};
+  return {bounds,parts,length,speed,colors:waterColors[theme],covers,flecks};
 }
 
 function drawCurrent(ctx,channel,time) {
-  const {parts,length,speed,colors,crossing,flecks}=channel;
+  const {parts,length,speed,colors,covers,flecks}=channel;
   ctx.save();
   for(const {phase,lane} of flecks) {
     const age=fraction(time*speed/length+phase),distance=age*length;
@@ -209,10 +209,12 @@ function drawCurrent(ctx,channel,time) {
     const along=distance-part.from;
     if(along<2 || part.to-distance<2) continue;
     const {ux,uy}=part,x=part.x+ux*along-uy*lane,y=part.y+uy*along+ux*lane;
-    if(crossing && x>=crossing.x && x<=crossing.x+crossing.w && y>=crossing.y-4 && y<=crossing.y+crossing.h+4) continue;
     const tail=Math.min(5,along-1),head=Math.min(3,part.to-distance-1);
+    const ax=x-ux*tail,ay=y-uy*tail,bx=x+ux*head,by=y+uy*head;
+    if(covers.some(({x,y,w,h})=>Math.max(ax,bx)>=x && Math.min(ax,bx)<=x+w &&
+      Math.max(ay,by)>=y-1 && Math.min(ay,by)<=y+h+1)) continue;
     ctx.globalAlpha=(.34+.30*phase)*clamp(Math.min(distance,length-distance)/8,0,1);
-    detailLine(ctx,x-ux*tail,y-uy*tail,x+ux*head,y+uy*head,colors[1]);
+    detailLine(ctx,ax,ay,bx,by,colors[1]);
     pixel(ctx,x,y,1,1,colors[2]);
   }
   ctx.restore();
@@ -231,8 +233,9 @@ export function createSectWater(pavilion) {
       count:19,rings:[[2,-2,4.5,24,x*.001]]})),
     ...swordPlaza.spouts.map(({pool})=>({...pool,count:6,wide:5,rings:[[0,0,1.15,13,.2],[0,0,1.15,13,.66]]}))
   ].map(makeSurface);
-  const channels=[prepChannel(herbBrook,6,28,'herb',herbBrookCrossing),
-    ...herbChannels.map(({points,width})=>prepChannel(points,width*.48,16,'herb',herbHallCanalCrossing)),
+  const channels=[prepChannel(herbBrook,6,28,'herb',[herbBrookCrossing]),
+    ...herbChannels.map(({points,width},i)=>prepChannel(points,(width-2)*.45,i<3?17:11,'herb',
+      i===0?[herbHallCanalCrossing]:herbGardenWaterCovers)),
     ...swordPlaza.spouts.map(spout=>{
     const {pool,edge}=spout;
     const points=Array.from({length:Math.ceil((edge-pool.y)/8)+1},(_,i)=>{

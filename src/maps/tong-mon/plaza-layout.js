@@ -23,6 +23,9 @@ export const lowerCourt={x:1285,y:1130,w:830,h:205};
 export const mainCourt={x:1170,y:795,w:1060,h:350};
 export const upperCourt={x:1194,y:480,w:1012,h:323};
 export const terraces=[lowerCourt,mainCourt,upperCourt];
+export const citadelCourtMedallion={x:courtAxis,y:665};
+export const citadelCourtLanterns=[-119,119].map(offset=>({type:'citadel-court-lantern',
+  x:citadelCourtMedallion.x+offset,y:citadelCourtMedallion.y,h:59}));
 
 export const ritual={x:courtAxis,y:972,rx:253,ry:114};
 export const ritualPonds=[-181,181].map(dx=>{

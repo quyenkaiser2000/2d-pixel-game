@@ -1,13 +1,8 @@
 import {randomFrom} from '../../engine/pixels.js';
-import {overlapsAscent} from './ascent-layout.js';
 import {forestSprite} from './forest-art.js';
 import {huyetPhongSprite} from './huyet-phong.js';
 import {sculptedSacredTree} from './sacred-tree-art.js';
-import {behindIslandHall,islandWaterAt,onIslandCourt,onSwordBed} from './island-layout.js';
-import {herbGarden} from './layout.js';
-import {onHerbHallCourt} from './herb-hall-layout.js';
-import {moonWalkableAt,moonWaterAt} from './moon-layout.js';
-import {insideCourt,terraces} from './plaza-layout.js';
+import {canGrowWildPlant} from './planting-layout.js';
 import {valleySceneryAt} from './valley-layout.js';
 
 const groves=[
@@ -79,13 +74,11 @@ function coversSacredSign(x,y,width) {
 }
 
 const pockets=[
-  [1480,1958,79,0],[1875,1969,78,0],[1637,1605,48,0],[1491,1456,52,0],
-  [1295,704,56,1],[2137,717,55,1],[1280,1080,53,1],[2161,1209,58,1],
-  [472,736,81,2],[1050,611,81,2],[501,1019,53,2],[1049,1049,63,2],
-  [376,1507,67,3],[602,1672,82,3],[992,1782,72,3],[1054,1441,64,3],
-  [3090,480,68,4],[3652,470,83,4],[3723,633,52,4],[3578,771,63,4],
-  [2560,1282,68,5],[3135,1300,71,5],[3104,1536,70,5],[2656,1571,54,5],
-  [2345,743,66,6],[2755,748,66,6]
+  [1480,1958,79,0],[1875,1969,78,0],[1637,1605,48,0],
+  [472,736,81,2],[1050,611,81,2],[501,1019,53,2],
+  [376,1507,67,3],[992,1782,72,3],[1054,1441,64,3],
+  [3090,480,68,4],[3652,470,83,4],[3578,771,63,4],
+  [2560,1282,68,5],[3135,1300,71,5],[2656,1571,54,5]
 ];
 
 // The low growth fills small pockets instead of putting a uniform wall of trees along the paths.
@@ -95,17 +88,12 @@ export function understory(land,objects) {
   const result=[];
   for(const [cx,cy,r,biome] of pockets) {
     let added=0;
-    for(let i=0;i<20 && added<5;i++) {
+    for(let i=0;i<16 && added<3;i++) {
       const a=random()*Math.PI*2,d=Math.sqrt(random())*r;
       const x=Math.round(cx+Math.cos(a)*d),y=Math.round(cy+Math.sin(a)*d*.76);
-      const size=.26+random()*.30,kind=groves[biome][i%4];
-      const onLand=moonWalkableAt(x,y,land.crossings) ?? land.marginAt(x,y)>10;
-      if(!onLand || land.marginAt(x,y)<8 || land.onRoad(x,y,5) || land.nearBridge(x,y)) continue;
+      const size=.26+random()*.20,kind=groves[biome][i%4];
+      if(!canGrowWildPlant(land,x,y,13) || valleySceneryAt(x,y)) continue;
       if(coversSacredSign(x,y,size*81) || inSacredRoots(x,y)) continue;
-      if(insideCourt(x,y,herbGarden,11) || terraces.some(court=>insideCourt(x,y,court,14)) ||
-          islandWaterAt(x,y,14) || moonWaterAt(x,y) || onIslandCourt(x,y,10) ||
-          onSwordBed(x,y,5) || behindIslandHall(x,y) || valleySceneryAt(x,y) || onHerbHallCourt(x,y,10) ||
-          overlapsAscent(x-14,y-26,x+14,y+5)) continue;
       if(trees.some(tree=>Math.hypot(x-tree.x,(y-tree.y)*1.32)<10+tree.size*12) ||
           result.some(tree=>Math.abs(x-tree.x)<15 && Math.abs(y-tree.y)<11)) continue;
       result.push(forestObject(x,y,kind,'young',10051+biome*93+i%3,size,i%4===0?1.3:1,'shrub'));

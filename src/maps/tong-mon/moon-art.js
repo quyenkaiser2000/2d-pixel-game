@@ -1,7 +1,10 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {drawAstrolabeInlay} from './astrolabe-art.js';
+import {drawMoonLanternGroundLight} from './moon-lantern-art.js';
 import {connectorFlags} from './bridge-art.js';
 import {bridgeDistance} from './bridges.js';
-import {moonBank,moonBridgeLanding,moonForecourt,moonGroves,moonLake,moonObservatory,moonPavilion,moonStairs,
+import {drawRetainingEdge,drawStairFootShadow,moonStone} from './masonry-art.js';
+import {moonBank,moonBridgeLanding,moonForecourt,moonGroves,moonLake,moonLights,moonObservatory,moonPavilion,moonStairs,
   moonTerrainMargin,moonWestLanding} from './moon-layout.js';
 import {insideCourt,skywalk} from './plaza-layout.js';
 
@@ -219,25 +222,13 @@ function pavilionGround(ctx) {
   pixel(ctx,x-edge,y+6,edge*2,1,'#a8babf');
   pixel(ctx,x-edge,y+8,edge*2,2,'#4f657d');
   ctx.restore();
-  const runner=ctx.createLinearGradient(0,y,0,y+15);
-  runner.addColorStop(0,'#3c52666a');
-  runner.addColorStop(1,'#3c526600');
-  polygon(ctx,runner,[[x-stairs.width/2-7,y],[x+stairs.width/2+7,y],
-    [x+stairs.width/2+16,y+15],[x-stairs.width/2-10,y+15]]);
+  const half=stairs.width/2+6;
+  drawRetainingEdge(ctx,[[x-edge+7,y-5],[x-edge+14,y],[x-half,y]],9,moonStone,4261);
+  drawRetainingEdge(ctx,[[x+half,y],[x+edge-14,y],[x+edge-7,y-5]],9,moonStone,4262);
+  drawStairFootShadow(ctx,stairs,5,moonStone);
 }
 
-function quietOrnament(ctx,crossings) {
-  const {x,y,rx,ry}=moonObservatory;
-  for(const [radius,depth,color] of [[rx,ry,'#65878e'],[rx-3,ry-3,'#b9bdab'],
-    [rx-5,ry-5,'#7e9aa5'],[rx-12,ry-9,'#9aafb0'],[rx-16,ry-12,'#67899a']]) {
-    ellipse(ctx,color,x,y,radius,depth);
-  }
-  for(let i=0;i<40;i++) {
-    const angle=i*Math.PI/20,u=Math.cos(angle),v=Math.sin(angle);
-    detailLine(ctx,x+u*(rx-5),y+v*(ry-5),x+u*(rx-(i%5?9:13)),y+v*(ry-(i%5?8:12)),
-      i%5?'#52778e88':'#e5d4a3d4');
-  }
-
+function drawMoonPlanters(ctx,crossings) {
   for(const {x:cx,y:cy,size} of moonGroves) {
     if(insideCourt(cx,cy,skywalk.east,12) || crossings.some(bridge=>
       bridgeDistance(bridge,cx,cy).side<bridge.width/2+16) || moonTerrainMargin(cx,cy)<16) continue;
@@ -283,66 +274,13 @@ export function drawMoonGround(ctx,crossings,marginAt) {
   terracePaving(ctx,outlines.slice(1));
   lakeShore(ctx);
   pavilionGround(ctx);
-  quietOrnament(ctx,crossings);
-}
-export function drawMoonLight(ctx,{x,y}) {
-  ellipse(ctx,'#304c6064',x+4,y+2,13,4);
-  polygon(ctx,'#577589',[[x-8,y-5],[x+8,y-5],[x+8,y-1],[x+5,y+2],[x-7,y+1]]);
-  polygon(ctx,'#a1b8bc',[[x-8,y-5],[x-5,y-8],[x+5,y-8],[x+8,y-5],[x+5,y-4],[x-7,y-4]]);
-  pixel(ctx,x-7,y-5,13,1,'#c3d1c8');
-  pixel(ctx,x-4,y-24,8,17,'#7b9aa8');
-  pixel(ctx,x-4,y-24,2,16,'#b6c9c8');
-  pixel(ctx,x+2,y-23,2,16,'#537185');
-  pixel(ctx,x-5,y-26,10,3,'#a3b5b0');
-  ellipse(ctx,'#eed89937',x,y-30,13,8);
-  pixel(ctx,x-5,y-36,10,10,'#c9b386');
-  pixel(ctx,x-3,y-34,6,6,'#ffecb3');
-  polygon(ctx,'#425e72',[[x-10,y-36],[x-5,y-39],[x,y-45],[x+6,y-40],[x+10,y-36]]);
-  detailLine(ctx,x-5,y-39,x,y-43,'#8ba8ae');
-  detailLine(ctx,x-8,y-36,x+8,y-36,'#a9b8ab');
-}
-
-export function drawAstrolabe(ctx,{x,y},time,reducedMotion,ringOpacity=1) {
-  ellipse(ctx,'#4a617678',x+4,y+6,34,11);
-  ellipse(ctx,'#506b7e',x,y+3,30,10);
-  ellipse(ctx,'#8ea3ab',x,y+1,30,10);
-  ellipse(ctx,'#c7cec0',x,y-1,28,9);
-  ellipse(ctx,'#607f8f',x,y-3,24,7);
-  ellipse(ctx,'#a09771',x,y-4,15,5.5);
-  ellipse(ctx,'#405e74',x,y-4,12,4.6);
-  detailLine(ctx,x-19,y+5,x+16,y+5,'#abbbb8');
-  polygon(ctx,'#658398',[[x-6,y-3],[x+6,y-3],[x+11,y-30],[x-11,y-30]]);
-  polygon(ctx,'#98b1b7',[[x-10,y-27],[x-7,y-29],[x-3,y-4],[x-6,y-4]]);
-  polygon(ctx,'#527487',[[x+7,y-28],[x+10,y-29],[x+6,y-4],[x+3,y-4]]);
-  pixel(ctx,x-10,y-31,20,4,'#c3ac81');
-  pixel(ctx,x-9,y-31,18,1,'#e9d6ae');
+  drawAstrolabeInlay(ctx,moonObservatory);
+  drawMoonPlanters(ctx,crossings);
   ctx.save();
-  ctx.globalAlpha*=ringOpacity;
-  const cy=y-61, phase=reducedMotion?.5:time*.65;
-  const orbit=(rx,ry,tilt,color,width)=>{
-    ctx.beginPath();
-    ctx.ellipse(x,cy,rx,ry,tilt,0,2*Math.PI);
-    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
-  };
-  orbit(46,37,0,'#3c5971',4);
-  orbit(45,37,0,'#e5d0a1',2);
-  orbit(41,34,0,'#8b8d76',1);
-  orbit(43,15,-.4,'#646c65',3);
-  orbit(43,15,-.4,'#d3bd8f',1.4);
-  orbit(38,13,.7+Math.sin(phase)*.26,'#e8ddb3',2);
-  orbit(35,17,-.95,'#a9e3e2',1);
-  for(let i=0;i<8;i++) {
-    const a=i*Math.PI/4;
-    const u=x+Math.cos(a)*45,v=cy+Math.sin(a)*37;
-    pixel(ctx,u-1,v-1,3,3,i%2?'#a29f82':'#f1dfab');
-  }
-  polygon(ctx,'#ddf5ec',[[x,cy-15],[x+10,cy-4],[x+7,cy+8],[x,cy+14],[x-8,cy+7],[x-10,cy-3]]);
-  polygon(ctx,'#8bc6d5',[[x,cy-15],[x+10,cy-4],[x,cy+14],[x+2,cy-4]]);
-  pixel(ctx,x-2,cy-6,4,9,'#fff3bf');
-  for(let i=0;i<7;i++) {
-    const a=phase+i*.9;
-    const r=19+i*3;
-    pixel(ctx,x+Math.cos(a)*r,cy+Math.sin(a)*r*.57,2,2,i%2?'#d5f3e7':'#ffe8a0');
-  }
+  ctx.beginPath();
+  outlinePath(ctx,moonBank);
+  outlinePath(ctx,moonLake);
+  ctx.clip('evenodd');
+  for(const [x,y] of moonLights) drawMoonLanternGroundLight(ctx,{x,y});
   ctx.restore();
 }

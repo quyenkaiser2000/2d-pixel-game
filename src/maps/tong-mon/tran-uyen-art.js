@@ -1,6 +1,7 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {sealGate,sealGateFootprint,sealPlaza,sealPlazaEdge,sealTerraceStair} from './island-layout.js';
+import {sealGate,sealGateFootprint,sealNorthStair,sealPlaza,sealPlazaEdge,sealTerraceStair} from './island-layout.js';
 import {runeLocations} from './layout.js';
+import {drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,sealStone} from './masonry-art.js';
 
 /* Trấn Uyên dựng lại theo ảnh mẫu: thềm cổng đá cổ phía bắc, sân bát giác đổ nát nâng cao,
    chỉ vàng bát giác + sao tám cánh, bệ lửa linh ở tâm, cột gãy và đá vụn quanh mép, cây khô lá đỏ. */
@@ -102,7 +103,7 @@ function paintGround(ctx) {
     const e=sealPlazaEdge(px,py);
     let c=null;
     const inTerrace=px>=T.x && px<=T.x+T.w && py>=T.y && py<T.bottom;
-    const northStair=Math.abs(px-CX)<N.w/2 && py>=CY-ry-26 && py<CY-ry+4;
+    const northStair=Math.abs(px-CX)<N.w/2 && py>=sealNorthStair.top && py<sealNorthStair.bottom;
     const stairEdge=stair.width/2-Math.abs(px-stair.x);
     if(stairEdge>0 && py>=stair.top && py<stair.bottom) {
       const row=Math.floor((py-stair.top)/stair.run), tread=(py-stair.top)%stair.run;
@@ -146,16 +147,6 @@ function paintGround(ctx) {
       const blue=Math.max(0,1-Math.hypot((px-CX)/110,(py-CY)/70));
       c=mix(c,rgb('#9fd0dc'),blue*.22);
       c=tint(c,-Math.max(0,(24-e))*.9);
-    } else if(e>-16 && py>CY-ry*.3) {
-      // tường chắn nhìn thấy ở phía nam và hai bên, bậc nam xuyên tường
-      const out=-e;
-      if(py>CY) {
-        const k=Math.floor((px-left+(out>8?15:0))/30);
-        c=S.wall[Math.floor(hash(k,out>8?7:6)*4)].slice();
-        if(Math.abs(out-8)<.6 || ((px-left+(out>8?15:0))%30)<1) c=tint(c,-26);
-        c=tint(c,-out*1.4);
-        if(hash(k,8)<.35 && out>9) c=mix(c,S.moss,.55);
-      }
     }
     if(!c) continue;
     const p=(j*w+i)*4;
@@ -173,6 +164,21 @@ function paintGround(ctx) {
 
 function octagon(x,y,a,b,c=chamfer*(a/rx)) {
   return [[x-a+c,y-b],[x+a-c,y-b],[x+a,y-b+c*b/a*1.0],[x+a,y+b-c*b/a],[x+a-c,y+b],[x-a+c,y+b],[x-a,y+b-c*b/a],[x-a,y-b+c*b/a]];
+}
+
+function drawFortifications(ctx) {
+  const near=CY+ry,corner=near-chamfer;
+  const end=Math.min(T.y-6,near),width=rx-(end-corner);
+  for(const side of [-1,1]) {
+    drawRetainingEdge(ctx,[[CX+side*rx,corner],[CX+side*width,end]],16,sealStone,9033+side);
+  }
+  const cheek=4,half=sealTerraceStair.width/2+cheek;
+  drawRetainingEdge(ctx,[[T.x,T.face],[CX-half,T.face]],T.bottom-T.face,sealStone,135);
+  drawRetainingEdge(ctx,[[CX+half,T.face],[T.x+T.w,T.face]],T.bottom-T.face,sealStone,136);
+  drawStairFootShadow(ctx,sealTerraceStair,cheek,sealStone);
+  drawMasonryFlight(ctx,sealTerraceStair,sealStone);
+  drawMasonryCheeks(ctx,sealTerraceStair,cheek,sealStone);
+  drawMasonryFlight(ctx,sealNorthStair,sealStone);
 }
 
 /* Chỉ vàng khảm: hai vòng bát giác, sao tám cánh, vài đoạn đứt vì đổ nát. */
@@ -238,31 +244,6 @@ function runePads(ctx) {
     ellipse(ctx,'#a39aa8',x,y,21,7);
     ellipse(ctx,'#7c748a',x,y,16,5);
     for(let k=0;k<6;k++){const a=k/6*Math.PI*2;pixel(ctx,x+Math.cos(a)*18-1,y+Math.sin(a)*6,2,1,S.gold);}
-  }
-}
-
-/* Bụi lá đỏ, cam, tím quanh sân và thềm. */
-function autumnShrubs(ctx,land) {
-  const random=randomFrom(66221);
-  const palettes=[['#4a2430','#7a3438','#b8524a','#e88a6a'],['#4a2a24','#86452c','#c2703a','#f0a860'],['#3a2a40','#5e3e66','#8a5c8c','#c08ac0']];
-  for(let k=0;k<40;k++) {
-    const a=random()*Math.PI*2, r=1.14+random()*.5;
-    const x=CX+Math.cos(a)*rx*r, y=CY+Math.sin(a)*ry*r;
-    if(land.marginAt(x,y)<14 || Math.abs(x-CX)<60 || (y>T.y-14 && y<T.bottom+14 && Math.abs(x-CX)<T.w/2+14) || (y<CY-ry && Math.abs(x-CX)<50)) continue;
-    const p=palettes[k%3], s=7+random()*4;
-    ellipse(ctx,'#1c182650',x+2,y+s*.45,s+3,s*.45);
-    for(let l=0;l<14;l++) {                                  // chùm lá nhỏ chồng lớp, sáng dần lên trên
-      const la=random()*Math.PI*2, lr=Math.sqrt(random())*s, lx=x+Math.cos(la)*lr, ly=y-s*.25+Math.sin(la)*lr*.6;
-      const tone=p[Math.min(3,Math.floor((1-(ly-y+s)/(s*1.6))*3)+ (l%2))];
-      pixel(ctx,lx-1,ly-1,3,2,tone);
-    }
-    detailLine(ctx,x-1,y+1,x-2,y-3,'#3a2a2a');
-  }
-  // lá rụng rải trên nền
-  for(let k=0;k<260;k++) {
-    const x=CX+(random()-.5)*rx*2.6, y=CY+(random()-.5)*ry*2.6;
-    if(land.marginAt(x,y)<4) continue;
-    pixel(ctx,x,y,2,1,['#c2583e','#e08a4a','#a8486a','#d8b05a'][k%4]);
   }
 }
 
@@ -333,9 +314,9 @@ export function drawTranUyen(ctx,land) {
   rockMesa(ctx,land);
   cliffLip(ctx,land);
   rockyGround(ctx,land);
-  autumnShrubs(ctx,land);
   approach(ctx);
   paintGround(ctx);
+  drawFortifications(ctx);
   goldInlay(ctx);
   runePads(ctx);
   ruins(ctx);

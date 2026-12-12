@@ -255,19 +255,31 @@ def pack_atlas(sprites):
 def resting_seat(sprite,anchor,scale,tier):
     return ORIGIN[1]-round((sprite.height-anchor[1])*.46*(1+tier*.028)*scale)
 
+def lift_black_matte(image):
+    pixels=np.asarray(image.convert("RGB"),dtype=np.float32)
+    alpha=np.clip((pixels.max(axis=2)-24)/165,0,1)
+    rgb=np.clip(pixels/np.maximum(alpha[:,:,None],.42),0,255)
+    rgb[alpha==0]=0
+    return Image.fromarray(np.dstack((rgb,alpha*255)).round().astype(np.uint8))
+
 def bake_effects(source_dir, output):
-    columns, frame_width, frame_height = 4, 384, 200
-    strips = (("effects.webp",(132,377,631)),("formations.webp",(193,528,856)))
+    columns, frame_width, frame_height = 4, 384, 288
+    strips = (("effects.webp",(132,377,631)),("formations.webp",(169,501,833)))
     atlas=Image.new("RGBA",(columns*frame_width,6*frame_height))
     row=0
     for filename, centers in strips:
+        formation=filename=="formations.webp"
+        height=frame_height if formation else 200
         source=Image.open(source_dir/filename).convert("RGBA")
+        if formation:
+            source=lift_black_matte(source)
         for center in centers:
-            strip=source.crop((0,center-frame_height//2,atlas.width,center+frame_height//2))
-            # Clear the diffuse glow between the rings and around the painted trails.
-            strip.putalpha(strip.getchannel("A").point(
-                lambda alpha: max(0,min(255,round((alpha-84)*255/112)))))
-            atlas.paste(strip,(0,row*frame_height))
+            strip=source.crop((0,center-height//2,atlas.width,center+height//2))
+            if not formation:
+                # Clear the diffuse glow around the painted trails.
+                strip.putalpha(strip.getchannel("A").point(
+                    lambda alpha: max(0,min(255,round((alpha-84)*255/112)))))
+            atlas.paste(strip,(0,row*frame_height+(frame_height-height)//2))
             row+=1
     atlas.save(output/"crane-effects.webp",lossless=True,method=6)
 

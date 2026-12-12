@@ -23,7 +23,7 @@ const riderSeat=[32,42];
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderLean=[0,0,.04,.08,.075,.07,.06,.035,.03,.04,.05,.06,.055,.04,.025,.02,0,.07,.085,.09,.08,.07];
 const plumeColors=['#b9f5dc','#a3f8e7'];
-const effectWidth=384, effectHeight=200;
+const effectWidth=384, effectHeight=288;
 const effectFrames=[0,1,2,3,2,1];
 const trailRates=[.075,.12,.095];
 const formationWidths=[94,106,118];

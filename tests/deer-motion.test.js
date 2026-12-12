@@ -9,7 +9,7 @@ import {directionFromVector} from '../src/characters/directions.js';
 test('mounted deer keep both downward diagonals distinct from side gallops',()=>{
   for(const [rank,mounted] of deerMountIds.entries()) {
     const body={},seated={naturalWidth:576};
-    const art={[deerAtlasNames[rank]]:body,deerIdleRiders:seated,
+    const art={tienDeerDown:{},[deerAtlasNames[rank]]:body,deerIdleRiders:seated,
       craneDiagonalRiders:{naturalWidth:512},craneRiders:{naturalWidth:1536}};
     for(const sign of [-1,1]) for(const deerBoost of [1,1.18]) {
       const actor={mounted,player:{skin:'nguyet-hoa'},stride:1,deerBoost};
@@ -23,15 +23,17 @@ test('mounted deer keep both downward diagonals distinct from side gallops',()=>
         actor.direction=directionFromVector(sign,0);
         calls.length=0;
         drawDeer(ctx,art,actor,time,false);
+        assert.equal(calls[0][0],body);
         const side=calls[0].slice(1,5);
         actor.direction=directionFromVector(sign,1);
         calls.length=scales.length=0;
         drawDeer(ctx,art,actor,time,false);
-        assert.equal(calls[0][0],body);
+        assert.equal(calls[0][0],mounted==='tien-loc'?art.tienDeerDown:body);
         const frame=calls[0].slice(1,5);
         assert.notDeepEqual(frame,side);
-        const key=deerSpriteFrames[rank][1].findIndex(([, ,rect])=>frame.every((n,j)=>n===rect[j]));
-        assert.ok(key>0);
+        const key=mounted==='tien-loc' ? (frame[0]+2*frame[1])/627
+          : deerSpriteFrames[rank][1].findIndex(([, ,rect])=>frame.every((n,j)=>n===rect[j]));
+        assert.ok([1,2,3].includes(key));
         seen.add(key);
         assert.equal(calls[1][0],seated);
         assert.deepEqual(calls[1].slice(1,5),[0,384,192,192]);

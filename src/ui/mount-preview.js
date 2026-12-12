@@ -158,6 +158,7 @@ export function bindMountPreview(panel) {
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] :
         kunFiles[next.id] ? [next.id,'deerIdleRiders','craneRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
     if (crane && rank>=3) names.push('craneEffects');
+    if (next.id==='tien-loc') names.push('tienDeerDown');
     if (deer && rank>=3) names.push('deerFormations');
     try {
       const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]])));

@@ -74,11 +74,11 @@ export function bindMountPreview(panel) {
     }
     // Leave room for the tallest upstroke, the rider and Đạp Gió's vertical lift.
     const scale=crane
-      ? Math.min(w/196,h/(mode==='wind'?247:155))
+      ? Math.min(w/(rank>=3 && mode!=='rest'?250:196),h/(mode==='wind'?260:174))
       : Math.min(w/254,h/174);
     ctx.resetTransform();
     ctx.clearRect(0,0,w,h);
-    ctx.setTransform(scale,0,0,scale,w/2,h*(crane && mode!=='wind'?.9:.88));
+    ctx.setTransform(scale,0,0,scale,w/2,h*.88);
     if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
     if (!reduced.matches || mode==='fly' && age<.34) play();
@@ -130,7 +130,10 @@ export function bindMountPreview(panel) {
     modes.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
     label();
 
-    const names=crane?[craneAtlasNames[rank-1],'craneRiders']:['conSwim','conRiders','conCrest'];
+    const names=crane
+      ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
+      : ['conSwim','conRiders','conCrest'];
+    if (crane && rank>=3) names.push('craneEffects');
     try {
       const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,mountFiles[name]])));
       if (ticket!==generation) return;

@@ -13,6 +13,82 @@ const keys=[1,2,3];
 const backKeys=[1,2,3,2];
 const effectLife=.62;
 const effectWidth=160, effectHeight=128;
+const formations={
+  'bach-loc':{row:0,width:88,height:30,light:'#fff1fc'},
+  'van-loc':{row:1,width:102,height:34,light:'#f5ccff'},
+  'tien-loc':{row:2,width:116,height:40,light:'#fff3ac'}
+};
+let glint;
+
+export function deerFormationDepth(id) {
+  const seal=formations[id];
+  return seal ? seal.height/2+2 : 0;
+}
+
+function drawFormation(ctx,art,{row,width,height,light},time,reduced) {
+  // Each row contains the floor pattern and its matching, pre-blurred light.
+  // Padding leaves space for the halo without a blur pass on every player.
+  const sw=art.naturalWidth/2,sh=art.naturalHeight/3;
+  const w=width*1.25,h=height*1.75;
+  ctx.save();
+  ctx.imageSmoothingEnabled=true;
+  const opacity=ctx.globalAlpha;
+  ctx.globalAlpha=opacity*.84;
+  ctx.drawImage(art,0,row*sh,sw,sh,-w/2,-h/2,w,h);
+  ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=opacity*(reduced ? .36 : .36+.09*Math.sin(time*2.4+row));
+  ctx.drawImage(art,sw,row*sh,sw,sh,-w/2,-h/2,w,h);
+  // Only the lights travel along the rim. The seal stays on the ground as
+  // the deer turns or lifts its hooves during a gallop.
+  if (!reduced) {
+    glint??=new Path2D('M0 -1 L.22 -.22 L.82 0 L.22 .22 L0 1 L-.22 .22 L-.82 0 L-.22 -.22 Z');
+    ctx.fillStyle=light;
+    const count=3+row;
+    for (let i=0;i<count;i++) {
+      const angle=time*.72+i*2*Math.PI/count;
+      const x=Math.cos(angle)*width*.46,y=Math.sin(angle)*height*.46;
+      const glow=.5+.5*Math.sin(time*4+i*2.4);
+      const size=1+glow*1.6;
+      ctx.save();
+      ctx.globalAlpha=opacity*glow*.72;
+      ctx.translate(x,y);
+      ctx.scale(size,size);
+      ctx.fill(glint);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// The four frontal Tiên Lộc frames only contain the left streamers. Follow
+// the saddle seam in each source frame to reflect just the silk behind the body.
+const frontSilk=[
+  {span:597,edge:[[214,278],[214,300],[192,325],[185,356],[171,406],[169,455],[177,480],[167,620]]},
+  {span:638,edge:[[232,276],[230,306],[211,330],[203,364],[190,393],[176,451],[153,484],[150,603]]},
+  {span:657,edge:[[144,256],[156,278],[224,278],[223,307],[211,331],[193,367],[180,400],[165,451],[151,529]]},
+  {span:678,edge:[[240,278],[239,318],[221,340],[211,377],[203,404],[185,448],[176,544]]}
+];
+
+function drawRightSilk(ctx,art,body,scale,key) {
+  const [sx,sy,w,h,x,y]=body;
+  const silk=frontSilk[key];
+  if (!silk.clip) {
+    const path=new Path2D();
+    path.moveTo(0,silk.edge[0][1]);
+    for (const [u,v] of silk.edge) path.lineTo(u,v);
+    path.lineTo(0,silk.edge.at(-1)[1]);
+    path.closePath();
+    silk.clip=path;
+  }
+  ctx.save();
+  ctx.translate(x+silk.span*scale,y);
+  ctx.scale(-scale,scale);
+  ctx.clip(silk.clip);
+  ctx.imageSmoothingEnabled=Math.abs(ctx.getTransform().a)<.5;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(art,sx,sy,w,h,0,0,w,h);
+  ctx.restore();
+}
 
 function choosePose(actor,time,rank,row,moving,reduced) {
   let state=poses.get(actor);
@@ -103,12 +179,15 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   state.nameplate=Math.max(-body[5]+11,-seat+48)-49;
   ctx.save();
   ellipse(ctx,'#17273365',0,1,20+rank*3,5+rank*.65);
+  const seal=formations[deerMountIds[rank]];
+  if (seal && atlases.deerFormations) drawFormation(ctx,atlases.deerFormations,seal,time,reduced);
   if (atlases.deerEffects && !reduced) hoofEffects(ctx,atlases.deerEffects,hero,time,rank,state,period);
   const transform=ctx.getTransform();
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,Math.round(transform.e),Math.round(transform.f));
+  if (rank===tienLocRank && row===0) drawRightSilk(ctx,art,body,scale,key);
   paintFrame(ctx,art,body,scale,mirrored);
   if (withRider) {
-    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),key===0?0:.085,.92,'deer');
+    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer');
     paintFrame(ctx,art,near,scale,mirrored);
   }
   ctx.restore();

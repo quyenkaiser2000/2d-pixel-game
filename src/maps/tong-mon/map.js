@@ -1,4 +1,5 @@
 import {mountZoomTarget} from '../mount-camera.js';
+import {deerFormationDepth} from '../../characters/deer-art.js';
 import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {plantBend} from '../../effects/plant-motion.js';
@@ -484,8 +485,9 @@ export function createMap(ctx,atlases) {
       const eastLead=arrival*Math.min(118,viewport.width*.15/zoom);
       const height=viewport.height/zoom;
       const hallLead=hero.y-hallRoof-(.5-safeRoof)*height;
-      const lookAhead=Math.min(lead+Math.max(0,hallLead-lead)*atHall,(safeFeet-.5)*height);
-      return {zoom,eastLead,lookAhead,northLimit:-78*atHall};
+      const groundDepth=deerFormationDepth(hero.mounted);
+      const lookAhead=Math.min(lead+Math.max(0,hallLead-lead)*atHall,(safeFeet-.5)*height-groundDepth);
+      return {zoom,eastLead,lookAhead,groundDepth,northLimit:-78*atHall};
     }
     const viewport=canvasViewport(ctx);
     const opening=framing(viewport,manualZoom(0,effects.reducedEffects.matches));
@@ -516,7 +518,7 @@ export function createMap(ctx,atlases) {
       }
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const {zoom,eastLead,lookAhead,northLimit}=framing(viewport,manualZoom(dt,reduced));
+      const {zoom,eastLead,lookAhead,groundDepth,northLimit}=framing(viewport,manualZoom(dt,reduced));
       const ease=reduced ? 1 : -Math.expm1(-dt*5);
       camera.zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,camera.zoom+(zoom-camera.zoom)*ease);
       const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
@@ -527,7 +529,7 @@ export function createMap(ctx,atlases) {
       camera.x+=jumped?cxTarget-camera.x:(cxTarget-camera.x)*ease;
       camera.y+=jumped?cyTarget-camera.y:(cyTarget-camera.y)*ease;
       // At the hall the composition leads the player without pushing their feet into the hotbar.
-      camera.y=Math.max(camera.y,Math.min(mapHeight-height,hero.y-height*safeFeet));
+      camera.y=Math.max(camera.y,Math.min(mapHeight-height,hero.y-height*safeFeet+groundDepth));
       const {impact}=effects;
       const shake=!effects.reducedEffects.matches && impact.age<impact.life?
         Math.sin(impact.age*49)*impact.force*(1-impact.age/impact.life)**2:0;

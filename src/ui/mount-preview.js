@@ -82,7 +82,8 @@ export function bindMountPreview(panel) {
       : deer ? Math.min(w/(rank>=4?210:164),h/(rank>=4?145:123)) : Math.min(w/254,h/174);
     ctx.resetTransform();
     ctx.clearRect(0,0,w,h);
-    ctx.setTransform(scale,0,0,scale,w/2,h*.88);
+    // Leave the front of the ground seal visible below the hooves.
+    ctx.setTransform(scale,0,0,scale,w/2,h*(deer && rank>=3 ? .83 : .88));
     if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
@@ -142,8 +143,9 @@ export function bindMountPreview(panel) {
 
     const names=crane
       ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
-      : deer ? [deerAtlasNames[rank-1],'deerEffects','craneRiders','craneDiagonalRiders'] : ['conSwim','conRiders','conCrest'];
+      : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] : ['conSwim','conRiders','conCrest'];
     if (crane && rank>=3) names.push('craneEffects');
+    if (deer && rank>=3) names.push('deerFormations');
     try {
       const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,mountFiles[name]])));
       if (ticket!==generation) return;

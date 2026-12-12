@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
   <link rel="stylesheet" href="./src/ui/skill-drag.css">
   <link rel="stylesheet" href="./src/ui/talisman-panel.css">
+  <link rel="stylesheet" href="./src/ui/sword-aim.css">
   <link rel="stylesheet" href="./src/ui/body-cultivator-preview.css">
   <link rel="stylesheet" href="./src/ui/accounts.css">
   <link rel="stylesheet" href="./src/ui/character-creation.css">
@@ -52,7 +53,10 @@
     <strong></strong>
     <span class="skill-aim-mouse">Bấm để đặt · Esc để hủy</span>
     <span class="skill-aim-touch">Chạm để đặt · Chạm lại ô kỹ năng để hủy</span>
+    <span class="sword-aim-instruction"></span>
   </div>
+  <button type="button" id="sword-aim-cancel" aria-label="Hủy ngắm chiêu" hidden></button>
+  <div id="sword-aim-stick" aria-hidden="true" hidden></div>
   <div id="map-transition" class="map-transition" hidden>
     <div class="map-transition-fog" aria-hidden="true"></div>
     <div class="map-transition-content" hidden>

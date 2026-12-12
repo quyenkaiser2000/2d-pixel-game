@@ -1,0 +1,71 @@
+.sword-aim-instruction,
+#skill-aim-hint[data-sword] :is(.skill-aim-mouse, .skill-aim-touch),
+#sword-aim-cancel[hidden], #sword-aim-stick[hidden] { display: none }
+#skill-aim-hint[data-sword] .sword-aim-instruction { display: inline }
+#skill-aim-hint[data-sword] {
+  color: #bcffea;
+  text-shadow: 0 1px 2px #081b20;
+  background: linear-gradient(90deg, transparent, #102930ef 12% 88%, transparent);
+}
+#sword-aim-cancel {
+  position: absolute;
+  z-index: 4;
+  right: 12%;
+  bottom: 24%;
+  width: clamp(46px, 5.1cqw, 60px);
+  aspect-ratio: 1;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+  border-radius: 50%;
+  border: 2px solid #eab181;
+  background: radial-gradient(#793330ee, #331c28f5);
+  box-shadow: inset 0 0 0 3px #361b24, inset 0 0 0 4px #ffbb915c, 0 0 0 2px #180c12b3;
+}
+#sword-aim-cancel::before, #sword-aim-cancel::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 1.5px) 25%;
+  background: #ffe3bf;
+  transform: rotate(45deg);
+}
+#sword-aim-cancel::after { transform: rotate(-45deg) }
+#sword-aim-cancel:is([data-hover],:hover,:focus-visible) {
+  border-color: #fff6dc;
+  background: #bd4137;
+  box-shadow: 0 0 0 5px #f9564e55, inset 0 0 0 3px #712025;
+}
+#sword-aim-stick {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  aspect-ratio: 1;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+  border: 1px solid #94ffe9ce;
+  box-shadow: inset 0 0 0 3px #10252c55;
+  background: radial-gradient(#12333a38 45%,#12333a9e);
+}
+#sword-aim-stick::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--aim-x));
+  top: calc(50% + var(--aim-y));
+  transform: translate(-50%,-50%);
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #247e77b8;
+  border: 2px solid #fff3c5;
+  box-shadow: 0 0 0 2px #15333a, inset 0 0 0 2px #55e3cd;
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  #sword-aim-cancel {
+    bottom: calc(var(--mobile-bottom) + var(--mobile-combat-height) + 9px);
+    right: calc(var(--mobile-right) + 1.7 * var(--slot));
+  }
+}
+@media (orientation: portrait) {
+  #sword-aim-cancel { right: 9px; bottom: calc(50% - 28.125vw + 10px) }
+  #skill-aim-hint[data-sword] { top: calc(50% - 28.125vw + 3px); bottom: auto; padding: 3px 10px }
+}

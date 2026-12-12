@@ -14,6 +14,8 @@ import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './com
 import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate} from './sword-motion.js';
 import {swordCastPose, castPoseDuration} from './sword-poses.js';
 import {pickSwordTarget} from './sword-target.js';
+import {createSwordAim} from './sword-aim.js';
+import {drawSwordAim} from '../effects/sword-aim.js';
 import { swordRestartDelays, techniques } from './sword-combo.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
@@ -87,6 +89,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   announceJump=()=>{},
   stepInOnStrike=()=>true,
   fluidSwordMovement=()=>false,
+  pvpActive=fluidSwordMovement,
   hasPvpOpponent=()=>false,
   guardianPlayerLocked=()=>false,
   rollTrainingCritical=Math.random,
@@ -211,6 +214,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return flyingSwordLock(aimedInput()) ??
       pickSwordTarget(hero,directions[aimedFacing()],flyingSwordTargets(),range,canWalk);
   }
+  const {previewSwordAim,quickSwordAim,resolve:resolveAim}=createSwordAim(hero,world,
+    ()=>swordTargetsFor({owner:'local',includePlayers:true}),flyingSwordLock);
 
   // One committed cast governs movement and the gesture. Its projectiles can
   // outlive it. Shields and companions never displace a major cast.
@@ -402,15 +407,18 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     hero.stride=0;
   }
 
-  function castSwordLunge() {
+  function castSwordLunge(manual) {
     if (!canStartCast()) return false;
-    const locked=aimedTarget(phaPhongKiemEffect.distance);
+    const selected=manual && resolveAim('sword-lunge',manual);
+    if (manual && !selected) return false;
+    const locked=!manual && aimedTarget(phaPhongKiemEffect.distance);
     const aimX=locked ? locked.x-hero.x : 0;
     const aimY=locked ? locked.y-hero.y : 0;
     const targetDistance=Math.hypot(aimX,aimY);
     const aimAtLock=Number.isFinite(targetDistance) && targetDistance>1;
-    const direction=(aimAtLock && directionFromVector(aimX,aimY)) || targetDirection() || aimedFacing();
-    const axis=aimAtLock ? {x:aimX/targetDistance,y:aimY/targetDistance} : directions[direction];
+    const direction=selected ? directionFromVector(selected.x,selected.y) :
+      (aimAtLock && directionFromVector(aimX,aimY)) || targetDirection() || aimedFacing();
+    const axis=selected || (aimAtLock ? {x:aimX/targetDistance,y:aimY/targetDistance} : directions[direction]);
     if (!canWalk(hero.x+axis.x*2,hero.y+axis.y*2)) return false;
 
     meditation.stop();
@@ -424,7 +432,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     const {distance,passDistance}=phaPhongKiemEffect;
     dash.swordAim=axis;
     dash.swordTravel=aimAtLock && targetDistance<=distance ? Math.max(distance,targetDistance+passDistance) : distance;
-    announceSwordLunge(direction,axis);
+    announceSwordLunge(direction,axis,manual ? true : undefined);
     showStatus(phaPhongKiemSkill.name);
     return true;
   }
@@ -611,26 +619,27 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function swordTargetsFor(cast) {
     if (cast.owner!=='local') return cast.remoteTargets?.() ?? [];
-    const actors=flyingSwordTargets(cast.x===undefined ? hero : cast);
+    const actors=flyingSwordTargets(cast.x===undefined ? hero : cast,cast.includePlayers);
     if (!trainingPosts.length) return actors;
     const posts=trainingPosts.map((post,index)=>({key:trainingTargetKey(index),x:post.x,y:post.y-2,radius:13,post}));
     return posts.concat(actors);
   }
 
-  function castGoldenWolf() {
+  function castGoldenWolf(manual) {
     if (hero.player.classId !== 'kiem-tu' || hero.bodyStance || hero.talismanStance) return false;
     if (!canStartCast()) return false;
     const {range,defaultReach,life} = goldenWolfEffect;
     const direction = aimedFacing();
     const facing = directions[direction];
-    const locked = aimedTarget(range);
+    const locked = manual ? resolveAim('golden-wolf',manual) : aimedTarget(range);
+    if (manual && !locked) return false;
     if (locked && Math.hypot(locked.x-hero.x,locked.y-hero.y) > range) {
       spiritNotice=1.6;
       showStatus('Mục tiêu ở ngoài tầm Kim Lang Phệ');
       return false;
     }
-    const x=Math.round(clamp(locked?.x ?? hero.x+facing.x*defaultReach,0,(world.mapWidth ?? Infinity)-1));
-    const y=Math.round(clamp(locked?.y ?? hero.y+facing.y*defaultReach,0,(world.mapHeight ?? Infinity)-1));
+    const x=manual ? locked.x : Math.round(clamp(locked?.x ?? hero.x+facing.x*defaultReach,0,(world.mapWidth ?? Infinity)-1));
+    const y=manual ? locked.y : Math.round(clamp(locked?.y ?? hero.y+facing.y*defaultReach,0,(world.mapHeight ?? Infinity)-1));
     const cast={x,y,age:0,local:true,direction:directionFromVector(x-hero.x,y-hero.y) || direction};
     hero.direction=cast.direction;
     goldenWolves.push(cast);
@@ -679,19 +688,20 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     }
   }
 
-  function castHeavenSword() {
+  function castHeavenSword(manual) {
     if (!canStartCast()) return false;
     const profile = getHeavenSwordProfile();
     const direction = aimedFacing();
     const facing = directions[direction];
-    const locked = aimedTarget(profile.range);
+    const locked = manual ? resolveAim('heaven-sword',manual) : aimedTarget(profile.range);
+    if (manual && !locked) return false;
     if (locked && Math.hypot(locked.x-hero.x,locked.y-hero.y) > profile.range) {
       spiritNotice = 1.6;
       showStatus('Mục tiêu ở ngoài tầm Thiên Kiếm');
       return false;
     }
-    const x = clamp(locked?.x ?? hero.x+facing.x*profile.defaultReach,0,(world.mapWidth ?? Infinity)-1);
-    const y = clamp(locked?.y ?? hero.y+facing.y*profile.defaultReach,0,(world.mapHeight ?? Infinity)-1);
+    const x = manual ? locked.x : clamp(locked?.x ?? hero.x+facing.x*profile.defaultReach,0,(world.mapWidth ?? Infinity)-1);
+    const y = manual ? locked.y : clamp(locked?.y ?? hero.y+facing.y*profile.defaultReach,0,(world.mapHeight ?? Infinity)-1);
     hero.direction = directionFromVector(x-hero.x,y-hero.y) || direction;
     const cast = {x,y,profile,seed:heavenSwordSeed(x,y),age:0,local:true,direction:hero.direction};
     heavenCasts.push(cast);
@@ -869,23 +879,24 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     hit.add(target.key);
   }
 
-  function castFlyingSword() {
+  function castFlyingSword(manual) {
     if (!canStartCast()) return false;
-    const locked = flyingSwordLock(aimedInput());
-    const facing = directions[targetDirection() || aimedFacing()];
+    const locked = manual ? resolveAim('flying-sword',manual) : flyingSwordLock(aimedInput());
+    if (manual && !locked) return false;
+    const facing = manual ? undefined : directions[targetDirection() || aimedFacing()];
     const origin = {x:hero.x, y:hero.y};
-    const probe = {owner:'local', ...origin};
-    const candidates = swordTargetsFor(probe);
+    const probe = {owner:'local', ...origin,includePlayers:Boolean(manual && locked.key.startsWith('p:'))};
     if (locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > flyingSwordEffect.range) {
       spiritNotice = 1.6;
       showStatus('Mục tiêu ở ngoài tầm Ngự Kiếm');
       return false;                                // không tốn chân khí, không vào hồi chiêu
     }
-    const chosen = locked ?? pickFlyingSwordTarget(origin, facing, candidates, flyingSwordEffect.range, canWalk);
+    const chosen = locked ?? pickFlyingSwordTarget(origin, facing, swordTargetsFor(probe), flyingSwordEffect.range, canWalk);
     const chosenKey = chosen?.key;
     const follow = () => {
       if (!chosenKey) return undefined;
       const candidate=swordTargetsFor(probe).find(entry=>entry.key===chosenKey);
+      if (manual) return candidate && !candidate.protected && !candidate.ko && !(candidate.hp<=0) ? candidate : undefined;
       if (candidate) return candidate;
       const current=flyingSwordLock();
       return current?.key===chosenKey ? current : undefined;
@@ -895,7 +906,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     const cast = createFlyingSwordCast({x:hero.x, y:hero.y, axis:{x:dx, y:dy}, direction:hero.direction,
       target:follow, id:++localCastId, owner:'local'});
     cast.targetKey = chosenKey;
-    cast.pvp = fluidSwordMovement() && Boolean(chosenKey?.startsWith('p:'));
+    cast.includePlayers=probe.includePlayers;
+    cast.pvp = (manual ? pvpActive() : fluidSwordMovement()) && Boolean(chosenKey?.startsWith('p:'));
     markCombat();
     commitCast('flying-sword',cast);
     cast.serverId = announceFlyingSword(cast);
@@ -1026,15 +1038,21 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     }
   }
 
-  function castHeavenBlade() {
+  function castHeavenBlade(manual) {
     if (!canStartCast()) return false;
-    const locked = aimedTarget(heavenBladeEffect.length);
-    const facing = directions[targetDirection() || aimedFacing()];
-    const aim = heavenBladeAim(hero, facing, locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > 4 ? locked : undefined);
+    let aim;
+    if (manual) {
+      aim=resolveAim('heaven-blade',manual);
+      if (!aim) return false;
+    } else {
+      const locked = aimedTarget(heavenBladeEffect.length);
+      const facing = directions[targetDirection() || aimedFacing()];
+      aim = heavenBladeAim(hero, facing, locked && Math.hypot(locked.x - hero.x, locked.y - hero.y) > 4 ? locked : undefined);
+    }
     hero.direction = directionFromVector(aim.x, aim.y) || hero.direction;
     const cast = createHeavenBladeCast({x:hero.x, y:hero.y, aim, id:++localBladeId, owner:'local'});
     cast.direction = hero.direction;
-    cast.pvp = arenaCombat() || fluidSwordMovement() && hasPvpOpponent(240);
+    cast.pvp = arenaCombat() || (manual ? pvpActive() : fluidSwordMovement()) && hasPvpOpponent(240);
     markCombat();
     commitCast('heaven-blade',cast);
     cast.serverId = announceHeavenBlade(cast);
@@ -1362,7 +1380,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     activeSpiritRoots:spiritRoots,
-    castSwordLunge, swordActionBuffer, sampleRenderFrame,
+    castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,
     attackQueued:()=>fight.queued.length>0 || dash.attacks.length>0 || jump.attack!==undefined,
     clearQueuedInputs() {
       dash.requested=0;
@@ -1383,7 +1401,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     clearPracticeSkills() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); },
     drawSpiritEffects(ctx, project, layer) {
       const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
-      if (hero.bodyStance) {
+      if (aim?.sword) drawSwordAim(ctx,project,hero,aim.sword);
+      else if (hero.bodyStance) {
         if (aim) drawBodyAim(ctx,project,hero,world,aim,body.seals(),body.empowered());
         const state = body.visual();
         bodyDomainFx.draw(ctx,project,layer,state,reducedEffects?.matches);

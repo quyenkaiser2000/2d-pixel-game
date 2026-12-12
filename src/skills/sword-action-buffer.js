@@ -4,10 +4,13 @@ export function createSwordActionBuffer(combat, active, clock = () => performanc
   let pending;
   return {
     get action() { return pending?.action; },
-    queue(action, cast, cooldown=0) {
+    queue(action, cast, cooldown=0, explicitAim) {
+      if (explicitAim && (!explicitAim.valid || explicitAim.action!==action)) return false;
       const window = active() ? combat.swordActionBuffer(action,cooldown) : 0;
       if (!window) return false;
-      const aim = action==='jump' || action==='sword-guard' || action==='guardian-sword'
+      // An explicit cast already captured its own target/axis. Looking up Q
+      // again here would invalidate it if the player changes locks.
+      const aim = explicitAim || action==='jump' || action==='sword-guard' || action==='guardian-sword'
         ? undefined : combat.captureSwordAim?.();
       pending = {action, cast, aim, expires:clock() + window * 1000};
       return true;
@@ -31,8 +34,9 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
     !hero.bodyStance && !hero.talismanStance && !input.isBlocked?.();
   const swordActions=createSwordActionBuffer(combat,ready);
   const cancelRun=()=>autoRun.cancel(hero);
-  const cast = (perform,interrupt=false) => () => {
-    if (pvp.knockedOut() || !perform()) return false;
+  const cast = (perform,interrupt=false) => aim => {
+    // castSkill also accepts these callbacks directly and passes the catalog entry.
+    if (pvp.knockedOut() || !perform(aim?.kind==='active' ? undefined : aim)) return false;
     if (interrupt || !autoRun.manual) cancelRun();
     return true;
   };
@@ -48,6 +52,7 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
   }
   return {
     swordActions, clearInputs,
+    previewSwordAim:combat.previewSwordAim, quickSwordAim:combat.quickSwordAim,
     queuedAction() {
       if (swordActions.action) return swordActions.action;
       if (combat.dash.requested) return 'dash';

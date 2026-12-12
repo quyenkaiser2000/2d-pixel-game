@@ -57,6 +57,7 @@ import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
 import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindSwordAim } from './ui/sword-aim-input.js';
 import {bindMountSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
 import { bindAccounts } from './ui/accounts.js';
@@ -339,11 +340,12 @@ function showSkillHotbar(hero) {
   renderSkillHotbar(hero, practiceBooks[practicePath] ?? hero.player.skillBook, {
     seals, queued:practicePath==='sword' ? game?.queuedAction?.() : undefined,
     returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
-    aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
+    aimedSkill:swordAim.skill ?? aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
   });
 }
 
 function clearSkillAim() {
+  if (swordAim.clear()) return true;
   if (!aimedSkill) return false;
   aimedSkill = undefined;
   game?.setSkillAim?.();
@@ -1120,6 +1122,7 @@ async function toggleMount(fromPanel = false, selected) {
         !canToggleMount(fromPanel)) return false;
   }
   if (!session.toggleMount(mount)) return false;
+  swordAim.clear();
   if (practicePath==='sword') session.clearInputs?.();
   if (fromPanel) featureDialog.close();
   return true;
@@ -1183,37 +1186,54 @@ function castAutoSkill(target,distance) {
   return false;
 }
 
-function performSwordSkill(session,skill) {
-  if (skill.action === 'sword-lunge') return session.castSwordLunge();
+function performSwordSkill(session,skill,aim) {
+  if (skill.action === 'sword-lunge') return session.castSwordLunge(aim);
   if (skill.action === 'guardian-sword') return session.castGuardianSword();
-  if (skill.action === 'heaven-sword') return session.castHeavenSword();
+  if (skill.action === 'heaven-sword') return session.castHeavenSword(aim);
   if (skill.action === 'moon-sword') return session.castMoonSword();
   if (skill.action === 'basic-attack') return session.attack();
-  if (skill.action === 'flying-sword') return session.castFlyingSword?.() ?? false;
+  if (skill.action === 'flying-sword') return session.castFlyingSword?.(aim) ?? false;
   if (skill.action === 'sword-domain') return session.castSwordDomain?.() ?? false;
   if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
-  if (skill.action === 'heaven-blade') return session.castHeavenBlade?.() ?? false;
-  if (skill.action === 'golden-wolf') return session.castGoldenWolf?.() ?? false;
+  if (skill.action === 'heaven-blade') return session.castHeavenBlade?.(aim) ?? false;
+  if (skill.action === 'golden-wolf') return session.castGoldenWolf?.(aim) ?? false;
   return false;
 }
+
+function swordPressAllowed({session,hero,slot,skill}) {
+  return game===session && liveHero===hero && practicePath==='sword' && !input.isBlocked() &&
+    !hero.stunned && hero.hp>0 && hero.player.skillBook.skillAt(slot)===skill && hero.qi>=(skill.qiCost??0);
+}
+
+function castSwordSlot(state,aim) {
+  const {session,hero,skill}=state;
+  const cooldown=skillCasting.remaining(hero.player,skill.id);
+  const cast=()=>swordPressAllowed(state) &&
+    skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim));
+  if (!cooldown && cast()) {
+    if (skill.action!=='sword-guard' && skill.action!=='guardian-sword') session.swordActions?.clear();
+  } else session.swordActions?.queue(skill.action,cast,cooldown,aim);
+}
+
+const swordAim=bindSwordAim({
+  view,hint:aimHint,canvasPixels,mousePixels:()=>mousePoint,
+  allowed:swordPressAllowed,ready:({hero,skill})=>skillCasting.canCast(hero,skill),
+  renderHotbar:()=>{ if (liveHero) showSkillHotbar(liveHero); },cast:castSwordSlot
+});
 
 const input = createInput(hud, {
   isBlocked: () => Boolean(flyingCrane) || playBlocked || advancingCultivation || Boolean(pendingMap) || isDialogOpen() || followingRequiredTrainingRoute(),
   allowTab: () => true,
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
-  useSkill(slot) {
+  cancelSkillPress:swordAim.clear,
+  useSkill(slot,event,button) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
     autoCombat.stop({keepTarget:practicePath==='sword'});
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
-    const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
-    if (!selected || hero.hp<=0 || hero.qi<(selected.qiCost??0)) return;
-    const cooldown = skillCasting.remaining(hero.player,selected.id);
-    const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
-      hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, skill=>performSwordSkill(session,skill));
-    if (!cooldown && cast()) {
-      if (selected.action!=='sword-guard' && selected.action!=='guardian-sword') session.swordActions?.clear();
-    }
-    else session.swordActions?.queue(selected.action, cast, cooldown);
+    const skill=liveHero.player.skillBook.skillAt(slot);
+    if (!skill || liveHero.hp<=0 || liveHero.qi<(skill.qiCost??0)) return;
+    const state={session:game,hero:liveHero,skill,slot};
+    if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
   dash: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.dash(); },
   jump: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.jump(); },
@@ -1573,6 +1593,11 @@ view.addEventListener('pointerdown', async event => {
   if (followingRequiredTrainingRoute()) return;
   const pixels = canvasPixels(event);
   const point = pixels && game.pointAt(pixels.x, pixels.y);
+  if (swordAim.skill && event.button===0) {
+    event.preventDefault();
+    swordAim.place(point && groundPoint(game.world,point));
+    return;
+  }
   if (aimedSkill && event.button === 0) {
     event.preventDefault();
     const center = point && groundPoint(game.world, point);
@@ -2102,6 +2127,7 @@ function tick(now) {
       else refreshSideQuestDetail();
     }
     if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
+    swordAim.current();
     checkChapterArrival();
   } catch (error) {
     console.error(error);

@@ -928,7 +928,7 @@ def spirit_roots_hud(page, url, touch=False):
 
 
 def skills_hud(page, url, touch=False):
-    page.goto(url + '?skills-check=1#khe-truc')
+    page.goto(url + '?skills-check=1&debug=1#khe-truc')
     ready(page, 'khe-truc')
 
     def activate(locator):
@@ -944,7 +944,7 @@ def skills_hud(page, url, touch=False):
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(entries).to_have_count(9)
+    expect(entries).to_have_count(10)
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -1028,7 +1028,7 @@ def skills_hud(page, url, touch=False):
         activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
     activate(shortcut)
-    expect(entries).to_have_count(9)
+    expect(entries).to_have_count(10)
     expect(skill).to_be_visible()
     for skill_id in (
         'kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'

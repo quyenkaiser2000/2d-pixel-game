@@ -1380,7 +1380,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
   }
 
-  function startSwordLunge(player, {d,ax,ay}, position, now) {
+  function startSwordLunge(player, {d,ax,ay,manual}, position, now) {
     if (!player.map || !Number.isFinite(position?.x) || !Number.isFinite(position?.y)
         || player.health.deadUntil || position.j || position.da || position.f
         || !direction(d) || !player.learnedSkills.includes(phaPhongKiemSkill.id)) return;
@@ -1395,11 +1395,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (now < (swordLungeLocks.get(key) ?? 0)) return;
     swordLungeLocks.set(key, now + phaPhongKiemSkill.cooldown * 1000);
     const {x,y} = position;
-    let aimDistance=Infinity;
-    for(const boss of worldBossTargets(player,now)) aimDistance=Math.min(aimDistance,Math.hypot(boss.x-x,boss.y-y));
     const {distance,passDistance}=phaPhongKiemEffect;
-    const travel=aimDistance<=distance?Math.max(distance,aimDistance+passDistance):distance;
-    player.swordLunge = {at:now, direction:d, axis, origin:{x,y}, from:{x,y}, distance:0, hit:new Set(),travel};
+    // A dragged direction has a fixed endpoint even beside a boss. Only
+    // automatic casts get the extra distance to pass through a target.
+    let travel=distance;
+    if (manual!==true) {
+      let aimDistance=Infinity;
+      for (const boss of worldBossTargets(player,now)) aimDistance=Math.min(aimDistance,Math.hypot(boss.x-x,boss.y-y));
+      if (aimDistance<=distance) travel=Math.max(distance,aimDistance+passDistance);
+    }
+    player.swordLunge = {at:now, direction:d, axis, origin:{x,y}, from:{x,y}, distance:0, hit:new Set(),travel,manual:manual===true};
     markCombat(player,now);
   }
 
@@ -1414,7 +1419,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     // Dùng vị trí thực sự đã đi qua để dừng dải sát thương khi gặp vật cản.
     const {axis} = cast;
     const dx = player.state.x - cast.origin.x, dy = player.state.y - cast.origin.y;
-    const maxDistance = phaPhongKiemEffect.distance + phaPhongKiemEffect.passDistance;
+    const maxDistance = phaPhongKiemEffect.distance + (cast.manual ? 0 : phaPhongKiemEffect.passDistance);
     const distance = Math.min(maxDistance,dx*axis.x+dy*axis.y);
     if (distance > cast.distance && Math.abs(dx*axis.y-dy*axis.x) <= 3 && age + tickMs >= phaPhongKiemEffect.windup * 1000) {
       const canWalk = walkableByMap.get(player.map);

@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {drawSwordAim} from '../src/effects/sword-aim.js';
+import {createSwordAim} from '../src/skills/sword-aim.js';
+import {goldenWolfEffect} from '../src/skills/golden-wolf.js';
+import {getHeavenSwordProfile} from '../src/skills/heaven-sword.js';
+import {heavenBladeEffect} from '../src/skills/heaven-blade.js';
+
+const hero={x:200,y:250};
+const world={mapWidth:1000,mapHeight:1000,canWalk:(x,y)=>x<245};
+const project=(x,y)=>[x,y-(x>220 ? 7 : 0)];
+function preview(action,point,targets=[]) {
+  const {previewSwordAim}=createSwordAim(hero,world,()=>targets,()=>undefined);
+  const aim=previewSwordAim(action,point);
+  let depth=0,path=[];
+  const fills=[],strokes=[],marks=[];
+  const ctx={
+    save(){ depth++; },restore(){ depth--; },
+    beginPath(){ path=[]; }, closePath(){}, setLineDash(){},
+    moveTo(x,y){ path.push([x,y]); }, lineTo(x,y){ path.push([x,y]); },
+    fill(){ fills.push(path); },stroke(){ strokes.push({path,color:this.strokeStyle}); },
+    fillRect(x,y){ marks.push([x,y]); }
+  };
+  drawSwordAim(ctx,project,hero,aim);
+  assert.equal(depth,0);
+  for (const [x,y] of [...fills.flat(),...marks]) assert.ok(Number.isFinite(x+y));
+  return {aim,fills,strokes,marks};
+}
+
+test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ mặt đất',()=>{
+  const center={x:270,y:250};
+  const {radius,innerRadius}=getHeavenSwordProfile();
+  for (const [action,radii] of [['heaven-sword',[radius,innerRadius]],['golden-wolf',[goldenWolfEffect.radius]]]) {
+    const {fills,aim,strokes}=preview(action,center);
+    assert.ok(aim.valid);
+    assert.deepEqual(fills.map(points=>points[0]),radii.map(r=>project(center.x,center.y-r)));
+    const invalid=preview(action,{x:400,y:250});
+    assert.equal(invalid.aim.valid,false);
+    assert.notEqual(invalid.strokes.at(-1).color,strokes.at(-1).color);
+  }
+});
+
+test('Phá Phong dừng ở vật cản, Thiên Kiếm Trảm hiện cả vùng thưởng sát thương',()=>{
+  const cursor={x:300,y:250};
+  const rush=preview('sword-lunge',cursor);
+  assert.ok(rush.aim.end.blocked);
+  assert.equal(Math.max(...rush.fills[0].map(([x])=>x)),rush.aim.end.x);
+  const {fills}=preview('heaven-blade',cursor);
+  const {length,halfWidth}=heavenBladeEffect;
+  for (const [index,path] of fills.entries()) {
+    const reach=index===0 ? length : length/2;
+    assert.deepEqual(path.at(-1),project(hero.x-6,hero.y+halfWidth));
+    assert.ok(path.some(([x,y])=>x===hero.x+reach && y===hero.y-halfWidth-7));
+  }
+  assert.equal(fills.length,2);
+  assert.equal(preview('sword-lunge',hero).fills.length,0);
+});
+
+test('Ngự Kiếm đánh dấu đúng mục tiêu và giữ dấu ngắm trong màn hình khi nhắm Côn',()=>{
+  const point={x:232,y:246};
+  const mob={key:'mob',x:228,y:250,radius:16};
+  const boss={...mob,aimX:588,aimY:250,radius:360};
+  for (const [target,origin] of [[mob,mob],[boss,point]]) {
+    const {aim,marks}=preview('flying-sword',point,[target]);
+    assert.ok(aim.valid);
+    assert.deepEqual(marks.at(-1),project(origin.x,origin.y));
+  }
+});

@@ -925,6 +925,41 @@ const testDungeonRooms=positionFor=>({
     expiresAt:Date.now()+60_000,position:positionFor(account)})
 });
 
+test('Hồ Lõi: kéo hướng Phá Phong Kiếm giữ quãng cố định, bấm nhanh vẫn lao qua boss',async t=>{
+  const m='dong-bang-mach';
+  const {home}=(await import('../src/maps/dong-bang-mach/boss-rules.js')).iceBoss;
+  const {distance,passDistance}=phaPhongKiemEffect;
+  const origin={x:home.x-distance,y:home.y};
+  // Keep the boss in melee range of the observer so it stays at its spawn.
+  const positionFor=name=>name==='tank'?{x:home.x-38,y:home.y}:origin;
+  const server=createServer();
+  const multiplayer=attachPresence(server,req=>{
+    const name=req.headers['x-test-account'];
+    return {accountId:name,name,play:{},location:{map:m,...positionFor(name)},learnedSkills:[phaPhongKiemSkill.id],
+      stats:{attack:64,defense:25,maxHp:360,maxQi:120,maxStamina:120}};
+  },testDungeonRooms(positionFor));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{ await multiplayer.close(); await new Promise(resolve=>server.close(resolve)); });
+  const [tank,drag,tap,legacy]=await Promise.all(['tank','drag','tap','legacy'].map(name=>open(server.address().port,name)));
+  for (const peer of [tank,drag,tap,legacy]) peer.send({t:'map',m});
+  await Promise.all([tank,drag,tap,legacy].map(peer=>peer.next(event=>event.iceBoss)));
+  const idle={t:'s',m,q:1,d:1,move:[0,0]};
+  tank.send(idle);
+  await tank.next(event=>event.iceBoss?.target==='tank');
+  for (const peer of [drag,tap,legacy]) peer.send(idle);
+  await tank.next(event=>event.p?.length===3);
+  const launch={t:'sword-lunge',m,d:1,ax:1,ay:0};
+  drag.send({...launch,manual:true,ax:.96,ay:.28});
+  tap.send(launch);
+  legacy.send({...launch,manual:'true'});
+  const end=await tank.next(event=>event.p?.length===3 && event.p.every(actor=>!actor.sl && actor.x>origin.x));
+  for (const actor of end.p) {
+    const dx=actor.n==='drag' ? .96*distance : distance+passDistance;
+    const dy=actor.n==='drag' ? .28*distance : 0;
+    assert.ok(Math.hypot(actor.x-origin.x-dx,actor.y-origin.y-dy)<.01,actor.n);
+  }
+});
+
 test('Mỏ Hàn Tinh: đòn chém làm mất máu dơi trong phòng, cú lao gây chảy máu và không mở cổng Hồ Lõi', async t=>{
   const map='dong-bang-mach';
   const origin={x:2454,y:1777};

@@ -421,8 +421,8 @@ export const presence = {
   sendMelee() {
     if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId}));
   },
-  sendSwordLunge(direction, axis) {
-    if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y}));
+  sendSwordLunge(direction, axis, manual) {
+    if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y, manual:manual || undefined}));
   },
   sendMoonSword() {
     if (meMap === mapId && me && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'moon-sword',m:mapId}));

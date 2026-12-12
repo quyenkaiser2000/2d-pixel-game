@@ -27,6 +27,7 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     keys.clear();
     touches.clear();
     movementStick?.clear();
+    actions.cancelSkillPress?.();
   }
 
   window.addEventListener('keydown', event => {
@@ -64,10 +65,10 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
       if (!event.repeat) actions.jump();
     } else if (event.code === 'KeyJ') {
       event.preventDefault();
-      if (!event.repeat) actions.useSkill(1);
+      if (!event.repeat) actions.useSkill(1,event);
     } else if (/^Digit[1-8]$/.test(event.code)) {
       event.preventDefault();
-      if (!event.repeat) actions.useSkill(Number(event.code.at(-1)));
+      if (!event.repeat) actions.useSkill(Number(event.code.at(-1)),event);
     }
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
@@ -94,7 +95,7 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
       const button = event.target.closest('button[data-cast-slot]');
       if (!button || event.button !== 0 || actions.isBlocked?.()) return;
       event.preventDefault();
-      actions.useSkill(Number(button.dataset.castSlot));
+      actions.useSkill(Number(button.dataset.castSlot),event,button);
     });
     control.addEventListener('click', event => {
       const button = event.target.closest('button[data-cast-slot]');

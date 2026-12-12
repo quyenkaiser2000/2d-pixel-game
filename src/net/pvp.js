@@ -140,21 +140,23 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   // Project from the cast origin like the server. Walking during a volley
   // must not drag marks along a large boss or shift them for other viewers.
   function flightTarget(origin, key, target, radius=target.radius ?? 0) {
-    return {key,...nearestInArea(origin,target,radius),radius};
+    // The reticle follows the creature. Range and damage use its nearest edge.
+    return {key,...nearestInArea(origin,target,radius),radius,aimX:target.x,aimY:target.y};
   }
 
-  function flyingSwordTargets(origin=hero) {
+  function flyingSwordTargets(origin=hero,includePlayers=false) {
     const boss=nearbyWorldBoss();
     if (boss) return [flightTarget(origin,bossRules().id,boss,bossRules().hitRadius)];
-    const bats=nearbyBats().concat(nearbyHunts());
-    if (bats.length) return bats.map(bat=>flightTarget(origin,bat.id,bat));
-    if (!others || presence.me()?.ko || safe()) return [];
-    return others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
+    const mobs=nearbyBats().concat(nearbyHunts()).map(mob=>flightTarget(origin,mob.id,mob));
+    if ((mobs.length && !includePlayers) || !others || presence.me()?.ko || safe()) return mobs;
+    const players=others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
+      hp:other.hp, protected:other.protected || !canSee(other.x,other.y),
       hit(multiplier, explosion, blade, cast, point) {
         if (!cast?.serverId) return;
         if (explosion) presence.sendFlyingSwordBlast(cast.serverId, point, id);
         else presence.sendFlyingSwordHit(cast.serverId, blade.index, id);
       }}));
+    return mobs.length ? mobs.concat(players) : players;
   }
 
   function flyingSwordLock(direction) {
@@ -752,9 +754,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       publishAction();
       presence.sendMoonSword();
     },
-    announceSwordLunge(direction, axis) {
+    announceSwordLunge(direction, axis, manual) {
       publishAction();
-      if (direction !== null) presence.sendSwordLunge(direction,axis);
+      if (direction !== null) presence.sendSwordLunge(direction,axis,manual);
     },
     announceDash() {
       if (presence.serverMotion() && combat.dash.active && combat.dash.age===0) {

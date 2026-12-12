@@ -1,3 +1,4 @@
+import {drawKunRider} from './mounted-rider.js';
 import {kunFrames} from './kun-frames.js';
 import {kunFiles} from './mounts.js';
 import {loadAtlases} from '../engine/assets.js';
@@ -105,15 +106,7 @@ export function drawYoungKun(ctx,atlases,actor,tier,pose,rider) {
   const image=atlases[kunMountIds[rank]];
   ctx.save();
   ctx.translate(0,-kunHeights[rank]+pose.lift);
-  const draw=skip=>ctx.drawImage(image,x,y+skip,w,h-skip,left/1.5,(top+skip)/1.5,w/1.5,(h-skip)/1.5);
-  draw(0);
-  if (rider) {
-    ctx.save();
-    ctx.scale(.88,.88);
-    rider(actor.direction,pose.rider,actor.player);
-    ctx.restore();
-    // The forehead overlaps the rider's boots when facing the camera.
-    if (actor.direction===2) draw(9-top);
-  }
+  ctx.drawImage(image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
+  if (rider) drawKunRider(ctx,atlases,actor,pose.lean,.88);
   ctx.restore();
 }

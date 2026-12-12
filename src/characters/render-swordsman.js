@@ -55,7 +55,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
   const shadow=drawShadow ?? drawCourtShadow;
-  const drawMount = atlases.conSwim && atlases.conRiders && atlases.conCrest
+  const drawMount = atlases.conSwim && atlases.deerIdleRiders && atlases.craneRiders && atlases.conCrest
     ? createConRenderer(ctx, atlases) : null;
 
   let drawKunCompanion;

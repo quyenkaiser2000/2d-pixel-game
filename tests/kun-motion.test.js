@@ -20,11 +20,11 @@ test('all four young Kun atlases have 8 views with 14 swim, 6 idle and 10 sprint
         const animate=createKunMotion();
         for (let i=0;i<count;i++) {
           const time=(i+.5)/count*kunCycles[mode].period*(1+rank*.09);
-          const {index,rider}=animate(actor,rank,time,false);
+          const {index,lean}=animate(actor,rank,time,false);
           const [x,y,w,h,left,top]=kunFrames[rank][index];
           assert.ok(x>=0 && y>=0 && w>0 && h>0 && x+w<=width && y+h<=height);
           assert.ok(left<0 && left+w>0 && top<0 && top+h>9);
-          assert.ok(rider>=0 && rider<14);
+          assert.ok(lean>=0 && lean<.15);
           used.add(x+','+y);
         }
       }
@@ -47,5 +47,34 @@ test('moving, boosting, stopping and reduced motion use the expected cycles',()=
   assert.deepEqual(animate(actor,0,3,true),animate(actor,0,5,true));
   for(const boost of ['craneRate','deerBoost','tigerBoost','kunChasing']) {
     assert.equal(kunGait({stride:1,[boost]:1.2}),'sprint');
+  }
+});
+
+test('all five rider skins use single-boot profiles and full front/back seated poses',async()=>{
+  const {drawYoungKun}=await import('../src/characters/kun-art.js');
+  const profiles={naturalWidth:576},axial={naturalWidth:1536},fish={};
+  const atlases={deerIdleRiders:profiles,craneRiders:axial,'linh-ngu':fish};
+  const rows=[2,3,1,4,-2,-3,-1,-4];
+  for (const [skinIndex,skin] of ['nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong'].entries()) {
+    for(const [row,direction] of rows.entries()) {
+      const calls=[],scales=[];
+      const ctx={save(){},restore(){},translate(){},rotate(){},getTransform:()=>({a:1,b:0}),
+        scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
+      const actor={direction,player:{skin,appearance:skinIndex===0?'female':'male'},stride:1};
+      const pose=createKunMotion()(actor,0,.27,false);
+      drawYoungKun(ctx,atlases,actor,1,pose,true);
+      // No additional rectangular body pass across the knees.
+      assert.equal(calls.length,2);
+      assert.equal(calls[0][0],fish);
+      const [sheet,x,y,w,h]=calls[1];
+      const centered=row===0 || row===4;
+      assert.equal(sheet,centered?axial:profiles);
+      assert.equal(y/h,skinIndex);
+      assert.equal(x/w,centered?row:Math.min(row,8-row)-1);
+      assert.equal(scales[0]<0,row>4);
+      calls.length=0;
+      drawYoungKun(ctx,atlases,actor,1,pose,false);
+      assert.equal(calls.length,1);
+    }
   }
 });

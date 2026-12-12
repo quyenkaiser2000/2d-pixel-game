@@ -62,7 +62,6 @@ export const mountFiles = {
   craneDiagonalRiders:new URL('../../assets/mounts/crane-diagonal-riders.webp',import.meta.url).href,
   craneEffects:new URL('../../assets/mounts/crane-effects.webp?v=luminous-rings',import.meta.url).href,
   conSwim: new URL('../../assets/mounts/con-swim.webp', import.meta.url).href,
-  conRiders: new URL('../../assets/mounts/con-riders.webp', import.meta.url).href,
   conCrest: new URL('../../assets/mounts/con-crest.webp', import.meta.url).href
 };
 

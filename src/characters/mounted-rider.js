@@ -30,7 +30,7 @@ export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) 
   const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
   // The idle sheet contains three right-facing angles per skin, anchored at the
   // same hip as the gallop. The straight front and back poses are already upright.
-  const idle=mount==='deer' && !lean && row!==0 && row!==4 && atlases.deerIdleRiders;
+  const idle=(mount==='kun' || (mount==='deer' && !lean)) && row!==0 && row!==4 && atlases.deerIdleRiders;
   // Nguyệt Hoa's diagonal tile has holes in the near leg. Use her intact side pose.
   if (!idle && mount==='deer' && !deerSeams[skin]) row=row===1?2:row===7?6:row;
   const diagonal=!idle && (row===1 || row===7);
@@ -48,4 +48,12 @@ export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) 
   ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<tile/riderSize;
   ctx.drawImage(art,column*tile,skin*tile,tile,tile,-32,-42,riderSize,riderSize);
   ctx.restore();
+}
+
+// Keep the hips at the saddle while the torso follows the swimming stroke.
+// Side and diagonal tiles contain only the near boot. Axial tiles show both.
+const seatedDirections=[2,3,1,4,-2,-3,-1,-4];
+export function drawKunRider(ctx,atlases,actor,lean,scale) {
+  const row=Math.max(0,seatedDirections.indexOf(actor.direction));
+  drawMountedRider(ctx,atlases,actor.player,row,0,0,lean,scale,'kun');
 }

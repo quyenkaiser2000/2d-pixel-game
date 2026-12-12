@@ -28,7 +28,7 @@ export function createKunMotion() {
     const step=Math.floor(phase*cycle.count);
     return {
       index:(angle<0?3:angle)*kunStride+cycle.start+step,
-      rider:mode==='rest'?0:Math.floor(phase*14),
+      lean:mode==='rest'?0:(mode==='sprint'?.12:.045)+.025*Math.sin(phase*2*Math.PI),
       lift:Math.sin(phase*2*Math.PI)*(mode==='rest'?1.3:mode==='swim'?2:2.7)
     };
   };

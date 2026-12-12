@@ -1,3 +1,4 @@
+import {drawKunRider} from './mounted-rider.js';
 import {createKunMotion} from './kun-motion.js';
 import {kunMountIds} from './kun.js';
 import {drawTide,drawYoungKun,kunHeights} from './kun-art.js';
@@ -12,7 +13,7 @@ import {drawConSaddle} from './con-saddle.js';
 import {conPairImage} from './con-pair-art.js';
 import {conPairAtlasOrigin, conPairBounds, conPairDensity} from './con-pair-frames.js';
 import {conSwimFrames, createConMotion} from './con-pair-motion.js';
-import {conRiderCell, crestBox, riderCell, riderDensity, riderDirections, riderHip, riderSkinRows, seatPose,
+import {crestBox, seatPose,
   swimAtlasOrigin, swimBounds, swimDensity, swimSeats} from './con-seat-motion.js';
 
 export const conSeatHeight = 81;
@@ -30,7 +31,6 @@ const views = {
 };
 
 const artScale = .88;
-const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
   if (kunMountIds.includes(hero.mounted)) return kunHeights[kunMountIds.indexOf(hero.mounted)]-3;
@@ -41,17 +41,10 @@ export function mountNameplateHeight(hero) {
 }
 
 export function createConRenderer(ctx, atlases) {
-  const {conSwim,conRiders,conCrest}=atlases;
+  const {conSwim,conCrest}=atlases;
   const motion = createConMotion();
   const youngMotion=createKunMotion();
 
-  function drawRider(direction, frame, player) {
-    const skin = Object.hasOwn(riderSkinRows, player.skin) ? riderSkinRows[player.skin] :
-      (player.appearance === 'female' ? 0 : 1);
-    const [column,line] = conRiderCell(skin,Math.max(0,riderDirections.indexOf(direction)),frame);
-    ctx.drawImage(conRiders,column*riderTile,line*riderTile,riderTile,riderTile,
-      -riderHip[0],-riderHip[1],riderCell,riderCell);
-  }
 
   return function drawCon(hero, now, reduced, withRider=true) {
     const {direction, stride, player} = hero;
@@ -69,7 +62,7 @@ export function createConRenderer(ctx, atlases) {
     ctx.fill();
     if (tier) drawTide(ctx,tier,hero,now,reduced);
     if (tier && tier<5) {
-      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider?drawRider:null);
+      drawYoungKun(ctx,atlases,hero,tier,youngMotion(hero,tier-1,now,reduced),withRider);
       ctx.restore();
       return;
     }
@@ -109,8 +102,7 @@ export function createConRenderer(ctx, atlases) {
     ctx.rotate(seat.pitch);
     drawConSaddle(ctx,row);
     ctx.scale(flip ? -1 : 1, 1);
-    ctx.imageSmoothingEnabled = screenScale < riderDensity;
-    if (withRider) drawRider(direction,fallback,player);
+    if (withRider) drawKunRider(ctx,atlases,hero,0,1);
     ctx.restore();
 
     // Only the blue center horn occludes the rider, using its painted silhouette.

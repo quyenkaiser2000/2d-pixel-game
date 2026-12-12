@@ -81,3 +81,30 @@ test('young Kun use dedicated poses and layer the far boot behind the body',asyn
     }
   }
 });
+
+test('front diagonals mirror the complete painted rider around each moving saddle without clipping',async()=>{
+  const {drawYoungKun}=await import('../src/characters/kun-art.js');
+  const rider={},atlases={kunRiders:rider};
+  for (const [rank,id] of Object.keys(kunFiles).entries()) {
+    atlases[id]={};
+    for (const mode of Object.keys(kunCycles)) {
+      const poses=[];
+      for (const direction of [3,-4]) {
+        const actor={direction,player:{skin:'truc-anh'},stride:mode==='rest'?0:1,kunMode:mode};
+        const pose=createKunMotion()(actor,rank,.17,false);
+        const calls=[],moves=[],scales=[];
+        const ctx={save(){},restore(){},rotate(){},getTransform:()=>({a:1,b:0}),
+          translate:(x,y)=>moves.push([x,y]),scale:x=>scales.push(x),
+          drawImage:(...args)=>calls.push(args)};
+        drawYoungKun(ctx,atlases,actor,rank+1,pose,true);
+        assert.equal(calls.length,2);
+        assert.equal(calls[0][0],atlases[id]);
+        assert.deepEqual(calls[1].slice(0,5),[rider,304,1216,304,304]);
+        assert.equal(scales[0]<0,direction<0);
+        assert.ok(moves[1][0]<0 && moves[1][1]>0);
+        poses.push(moves);
+      }
+      assert.deepEqual(poses[0],poses[1]);
+    }
+  }
+});

@@ -1041,11 +1041,12 @@ function setResolution(id) {
         Math.sqrt(resolution.maxPixels * aspect));
       maximumWidth = Math.max(1, Math.floor(maximumWidth / 16) * 16);
       if (maximumWidth * Math.round(maximumWidth / aspect) > resolution.maxPixels) maximumWidth -= 16;
-      detailFloor = Math.min(maximumWidth, Math.max(normalWidth, Math.round(cssWidth)));
+      const normalFloor = resolution.maxNativeFloor
+        ? Math.round(Math.min(nativeWidth,resolution.maxNativeFloor))
+        : normalWidth;
+      detailFloor = Math.min(maximumWidth, Math.max(normalFloor, Math.round(cssWidth)));
     } else {
-      detailFloor = id === 'tong-mon'
-        ? Math.min(normalWidth, Math.max(Math.round(cssWidth), Math.round(worldWidth * 2)))
-        : standardWidth;
+      detailFloor = standardWidth;
     }
     const width = Math.min(maximumWidth, Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit));
     scale = width / worldWidth;
@@ -1936,7 +1937,7 @@ async function showMap(id, route) {
     initialPosition = undefined;
     presence.setMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
     resetFrameSampling();
-    view.classList.toggle('pixelated-map', Boolean(map.highRes && !map.renderResolution));
+    view.classList.toggle('pixelated-map', Boolean(map.highRes && (!map.renderResolution || map.renderResolution.pixelated)));
     mapName.textContent = map.name;
     syncDungeonLeave();
     wakeLocation();

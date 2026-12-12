@@ -44,7 +44,6 @@
   object-fit: contain;
   max-height: clamp(175px, 37dvh, 330px);
 }
-.mount-stage img[src*="crane-"], .mount-slot-icon[src*="crane-"] { image-rendering: pixelated; }
 
 .crane-capture {
   position: absolute;

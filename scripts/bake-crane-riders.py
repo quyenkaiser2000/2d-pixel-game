@@ -2,7 +2,7 @@
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageOps
 
 from runpy import run_path
 
@@ -10,8 +10,8 @@ art_tools=run_path(str(Path(__file__).with_name('bake-crane-art.py')))
 
 RIDERS = ('nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong')
 VIEWS = art_tools['VIEWS']
-CELL=128
-SEAT=(64,84)
+CELL=192
+SEAT=(96,126)
 # Marks are made on the artist sheets, at the pelvis rather than at the bottom of the robe.
 PELVIS={
     'thanh-van': ((134,164),(365,169),(639,165),(126,420),(383,417)),
@@ -36,12 +36,11 @@ def pose(sheet,boxes,view,name):
     mark=PELVIS[name][view]
     factor=sheet.width/780
     anchor=(mark[0]*factor-x0-bounds[0],mark[1]*factor-y0-bounds[1])
-    scale=82/cut.height
+    scale=123/cut.height
     size=round(cut.width*scale),round(cut.height*scale)
     scaled=cut.resize(size,Image.Resampling.LANCZOS)
-    result=ImageEnhance.Sharpness(scaled.convert('RGB')).enhance(1.27)
-    result.putalpha(scaled.getchannel('A').point(lambda v:0 if v<96 else 255))
-    return result,tuple(round(coordinate*scale) for coordinate in anchor)
+    scaled.putalpha(scaled.getchannel('A').point(lambda value:max(0,min(255,round((value-18)*255/220)))))
+    return scaled,tuple(round(coordinate*scale) for coordinate in anchor)
 
 def bake():
     root=Path('assets/mounts')

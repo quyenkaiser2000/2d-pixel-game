@@ -16,7 +16,10 @@ const regionalIcons=new Set([
   'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
 ]);
 
-const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo'};
+const materialAliases={'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',
+  'moi-thuan-loc':'thanh-lien-tu','son-loc-thao':'truc-bi','loc-ngoc-so-khai':'linh-lo',
+  'loc-qua-rung':'tung-moc-tam','loc-ngoc-bach':'bang-mach-tinh-hach','loc-an-tien':'lien-tam-chau',
+  'loc-ngoc-truc':'trieu-ngoc','loc-bi-kip-van-bo':'ban-ve'};
 export function materialIconUrl(id) {
   id=materialAliases[id]??id;
   if (regionalIcons.has(id) || id?.startsWith('ban-ve-')) {

@@ -1,7 +1,8 @@
 import {drawJadeFins,drawTideWake} from '../effects/hunt-appearance.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {directions} from './directions.js';
-import {isCrane,isMounted} from './mounts.js';
+import {deerNameplateHeight} from './deer-art.js';
+import {isCrane,isDeer,isMounted} from './mounts.js';
 import {craneNameplateHeight} from './crane-flight-art.js';
 import {drawConSaddle} from './con-saddle.js';
 import {conPairImage} from './con-pair-art.js';
@@ -29,6 +30,7 @@ const riderTile = riderCell*riderDensity;
 
 export function mountNameplateHeight(hero) {
   if (isCrane(hero.mounted)) return craneNameplateHeight(hero);
+  if (isDeer(hero.mounted)) return deerNameplateHeight(hero);
   return isMounted(hero.mounted) ? conSeatHeight - 3 : hero.jumpHeight;
 }
 

@@ -384,6 +384,7 @@ export const presence = {
   },
   arenaNow:() => performance.now() + arenaOffset,
   startCraneFlight(route) { if (ready()) socket.send(JSON.stringify({t:'crane-flight',m:mapId,route})); },
+  useDeerSkill() { if (ready()) socket.send(JSON.stringify({t:'deer-skill',m:mapId})); },
   useCraneSupport() { if (ready()) socket.send(JSON.stringify({t:'crane-support',m:mapId})); },
   onCraneFlight(listener) { craneFlightListeners.add(listener); },
   startKheDrill() { if (ready()) socket.send(JSON.stringify({t:'khe-drill',m:mapId})); },

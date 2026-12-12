@@ -13,7 +13,8 @@ import {huntSpecies} from '../src/maps/regional-hunts.js';
 import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, tickElements} from './five-elements.mjs';
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
-import {isCrane,isMounted,craneMounts} from '../src/characters/mounts.js';
+import {isCrane,isDeer,isMounted,craneMounts} from '../src/characters/mounts.js';
+import {deerMap,deerMountIds,deerSkills,deerGearLevel} from '../src/characters/deer.js';
 import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
   craneSkills,craneGearLevel,craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
@@ -132,7 +133,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
   const wss = new WebSocketServer({noServer:true, maxPayload:1024});
   const players = new Map();          // socket -> {id, name, map, state, budget}
-  const craneCapture=createCraneCapture();
+  const craneCapture=createCraneCapture({includeDeer:true});
   const healthStore = createPresenceHealth(persistence);
   const heavenSwordLocks = new Map();
   const guardianSwordLocks = new Map();
@@ -410,7 +411,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
         appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane,
-        craneCaptureReady:profile?.craneCaptureReady, map:null, state:null, stateAt:0, budget:40,
+        craneCaptureReady:profile?.craneCaptureReady,deerCaptureReady:profile?.deerCaptureReady,deer:profile?.deer, map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns,
@@ -427,6 +428,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.achievement = profile.achievement;
           actor.spiritRoots = profile.spiritRoots;
           actor.craneCaptureReady=profile.craneCaptureReady;
+          actor.deerCaptureReady=profile.deerCaptureReady;
+          actor.deer=profile.deer;
           actor.caveMotion?.resetSequence();
           actor.kunRankingView=actor.kunSentView=undefined;
           actor.lastReceivedAt = Date.now();
@@ -504,6 +507,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.craneReadyAt=now+(bird.talent===2?9000:craneFlightCooldown)-(bird.trait===2?1500:0);
           player.trail.length=0;
           send(ws,{t:'crane-flight',m:player.map,from:flight.from,to,ms:flight.ms,direction:flight.direction});
+          return;
+        }
+        if (input.t==='deer-skill') {
+          send(ws,{t:'crane-support',m:player.map,message:useDeerSkill(player,now)});
           return;
         }
         if (input.t==='crane-support') {
@@ -637,6 +644,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.cranePveSlowUntil=0;
           player.craneShield=undefined;
           player.craneBoostUntil=0;
+          player.deerBoostUntil=0;
           player.knockdownUntil = 0;
           player.caveMotion = undefined;
           if (player.map!==seaMapId || landing) player.initialLocation=undefined;
@@ -650,6 +658,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (strict(player) && ((dungeons.has(player.map) && !player.dungeonRoom) ||
               (player.map===seaMapId && !bossSchedule(now).open))) return;
           if (isCrane(input.mt) && craneMounts[(player.crane?.tier??0)-1]?.id!==input.mt) input.mt=undefined;
+          if (isDeer(input.mt) && (!strict(player) || deerMountIds[(player.deer?.tier??0)-1]!==input.mt)) input.mt=undefined;
+          if (!isDeer(input.mt)) player.deerBoostUntil=0;
           const previous = player.state;
           const arena = player.map === arenaMap && Number.isSafeInteger(input.q) && input.q > 0;
           const cave=sharedPveMaps.get(player.map);
@@ -674,7 +684,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           }
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
-            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*(craneBoost(player,now)?1.15:1);
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*(craneBoost(player,now)?1.15:1)*deerBoost(player,now,input.mt);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -1803,6 +1813,35 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return craneSkills.find(skill=>skill.id===bird?.support && bird.skills.includes(skill.id) && bird.tier>=skill.tier);
   }
 
+  function mountedDeerSkill(player,now,mount=player.state?.mt) {
+    const deer=player.deer;
+    if (!deer || !isDeer(mount) || mount!==deerMountIds[deer.tier-1] ||
+        ![deerMap,'tong-mon'].includes(player.map) || player.health.deadUntil ||
+        player.stunUntil>now || player.health.meditator) return;
+    return deerSkills.find(skill=>skill.id===deer.skill && deer.skills.includes(skill.id) && deer.tier>=skill.tier);
+  }
+
+  function deerBoost(player,now,mount) {
+    return player.deerBoostUntil>now && mountedDeerSkill(player,now,mount) ? player.deerBoostMultiplier : 1;
+  }
+
+  function deerSupportSnapshot(player,now) {
+    const skill=mountedDeerSkill(player,now);
+    return skill && {id:skill.id,remaining:Math.max(0,(player.deerReadyAt??0)-now)};
+  }
+
+  function useDeerSkill(player,now) {
+    const skill=mountedDeerSkill(player,now);
+    if (!skill || !strict(player)) return 'Hãy cưỡi Lộc đã học kỹ năng tại Khê Trúc hoặc Tông Môn.';
+    if (player.deerReadyAt>now) return `Kỹ năng Lộc hồi sau ${Math.ceil((player.deerReadyAt-now)/1000)} giây.`;
+    const deer=player.deer;
+    player.deerBoostMultiplier=skill.boost;
+    player.deerBoostUntil=now+skill.duration+deer.attributes.spirit*16;
+    player.deerReadyAt=now+skill.cooldown-(deer.trait===2?1000:0)-(deer.talent===2?2000:0)-
+      deer.attributes.stamina*24-deerGearLevel(deer,'chuong')*450;
+    return 'Đã dùng '+skill.name+'.';
+  }
+
   function craneSupportSnapshot(player,now) {
     if (!activeCrane(player,now) || player.stunUntil>now || player.mapChanging) return;
     const skill=equippedCraneSupport(player);
@@ -1875,7 +1914,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, crane, craneCaptureReady, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, huntLooks, crane, craneCaptureReady, deer, deerCaptureReady, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -1886,6 +1925,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
       if (craneCaptureReady!==undefined) player.craneCaptureReady=craneCaptureReady;
+      if (deerCaptureReady!==undefined) player.deerCaptureReady=deerCaptureReady;
+      if (deer!==undefined) {
+        if (player.deer?.id!==deer?.id || player.deer?.skill!==deer?.skill) player.deerBoostUntil=0;
+        player.deer=deer;
+        if (isDeer(player.state?.mt) && player.state.mt!==deerMountIds[(deer?.tier??0)-1]) player.state.mt=undefined;
+      }
       if (crane!==undefined) {
         const changed=player.crane?.id!==crane?.id;
         player.crane=crane;
@@ -2190,6 +2235,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
           craneBoost:craneBoost(player,now) || undefined,
           craneSupport:craneSupportSnapshot(player,now),
+          deerSupport:deerSupportSnapshot(player,now),
+          deerBoost:player.deerBoostUntil>now?deerBoost(player,now):undefined,
           wildCranes:player.map===craneMap?wildCranes:undefined,
           craneCapture:craneCapture.progress(player,now),
           craneSlow:player.cranePveSlowUntil>now || undefined,
@@ -2351,7 +2398,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         (position.map===seaMapId && !bossSchedule(Date.now()).open)) return;
     if (player?.craneFlight) return;
     return {...position, runId:room && !room.preview ? room.id : undefined,
-      mounted:Boolean(player?.state?.mt),
+      mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
   return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,

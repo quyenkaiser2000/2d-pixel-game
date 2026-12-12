@@ -3,6 +3,9 @@ import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
+import {deerJourney} from '../src/characters/deer.js';
+import {mountStableSlots} from '../src/characters/mount-stable.js';
+
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,name,count=1)=>({id,name,count});
@@ -12,7 +15,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
   const stable=player.journeys[craneJourney];
   const bird=activeCraneRecord(player);
   const spend=(material,amount)=>{ stock[material]-=amount; };
-  const vacant=stable?.slots.indexOf(null)??0;
+  const vacant=mountStableSlots(player).indexOf(null);
   if (id==='hac-ba-o') {
     if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi. Hãy thả một con Hạc trước.');
     if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
@@ -147,6 +150,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
   }
   if (id==='select-con' || id==='select-hac') {
     stable.selected=id.slice(7);
+    if (player.journeys[deerJourney]) player.journeys[deerJourney].selected=false;
     return ok('Đã đổi thú cưỡi mặc định.');
   }
   if (id==='deploy' || id==='recall') {

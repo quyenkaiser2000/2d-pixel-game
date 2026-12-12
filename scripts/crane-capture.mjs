@@ -3,15 +3,20 @@ import {
   craneCaptureMs, craneCaptureRange, craneFlockBounds, cranePotentialMax, cranePotentialMin,
   cranePotentialParts, craneRespawnMs, craneTraits, wildCraneSites
 } from '../src/characters/crane.js';
+import {deerFlockBounds,deerTraits,wildDeerSites} from '../src/characters/deer.js';
 import {directionFromVector} from '../src/characters/directions.js';
 import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
 
 const separation=35;
 const normalSpeed=20;
 const maxTickMs=200;
-const {left,right,top,bottom}=craneFlockBounds;
+const mountFlocks=[
+  {sites:wildCraneSites,bounds:craneFlockBounds,name:'Hạc',bait:'Mồi Thuần Hạc',ready:'craneCaptureReady',traits:craneTraits},
+  {sites:wildDeerSites,bounds:deerFlockBounds,name:'Lộc',bait:'Mồi Thuần Lộc',ready:'deerCaptureReady',traits:deerTraits}
+];
 
-export function createCraneCapture({random=randomInt}={}) {
+export function createCraneCapture({random=randomInt,includeDeer=false}={}) {
+  const flocks=includeDeer?mountFlocks:mountFlocks.slice(0,1);
   const attempts=new Map();
   const birds=new Map();
   let previousTick=Date.now();
@@ -24,7 +29,7 @@ export function createCraneCapture({random=randomInt}={}) {
     return true;
   }
 
-  function findSpawn() {
+  function findSpawn({left,right,top,bottom}) {
     for (let i=0;i<48;i++) {
       const x=random(left,right+1), y=random(top,bottom+1);
       if (free(x,y,undefined,separation+5)) return {x,y};
@@ -35,18 +40,19 @@ export function createCraneCapture({random=randomInt}={}) {
     }
   }
 
-  function spawn(site,now) {
-    const position=findSpawn();
+  function spawn(site,flock,now) {
+    const position=findSpawn(flock.bounds);
     if (!position) return;
     const potential=Array.from({length:cranePotentialParts},()=>random(cranePotentialMin,cranePotentialMax+1));
-    const profile=Object.freeze({trait:random(1,craneTraits.length),potential:Object.freeze(potential)});
-    birds.set(site.id,{site,profile,...position,d:random(0,2)?1:-1,moving:false,
+    const profile=Object.freeze({trait:random(1,flock.traits.length),potential:Object.freeze(potential)});
+    birds.set(site.id,{site,flock,profile,...position,d:random(0,2)?1:-1,moving:false,
       wakeAt:now+random(300,1501),speed:normalSpeed+random(-4,7)});
   }
 
-  for (const site of wildCraneSites) spawn(site,previousTick);
+  for (const flock of flocks) for (const site of flock.sites) spawn(site,flock,previousTick);
 
   function pickDestination(bird,now) {
+    const {left,right,top,bottom}=bird.flock.bounds;
     for (let i=0;i<20;i++) {
       const x=random(left,right+1), y=random(top,bottom+1);
       const distance=Math.hypot(x-bird.x,y-bird.y);
@@ -92,15 +98,16 @@ export function createCraneCapture({random=randomInt}={}) {
   }
 
   function begin(player,site,now) {
-    if (!player?.state) return {error:'Hãy đến gần Hạc để thuần hóa.'};
-    if (!player.craneCaptureReady) return {error:'Cần Mồi Thuần Hạc và một ô thú cưỡi trống.'};
     const bird=birds.get(site.id);
-    if (!bird || bird.respawnAt) return {error:'Con Hạc này đang hồi lại.'};
-    if (attempts.has(site.id)) return {error:'Đã có người đang thuần hóa con Hạc này.'};
-    if (player.craneCapture) return {error:'Bạn đang thuần hóa Hạc.'};
+    if (!bird || bird.respawnAt) return {error:'Thú này đang hồi lại.'};
+    const {name,bait,ready:readyField}=bird.flock;
+    if (!player?.state) return {error:`Hãy đến gần ${name} để thuần hóa.`};
+    if (!player[readyField]) return {error:`Cần ${bait} và một ô thú cưỡi trống.`};
+    if (attempts.has(site.id)) return {error:`Đã có người đang thuần hóa con ${name} này.`};
+    if (player.craneCapture) return {error:'Bạn đang thuần hóa một con thú khác.'};
     const {x,y}=player.state;
     const attempt={player,bird,x,y,start:now,hurtAt:player.health.hurtAt,cancelled:false};
-    if (!valid(attempt,now)) return {error:'Hãy xuống thú cưỡi, đứng yên gần Hạc rồi thử lại.'};
+    if (!valid(attempt,now)) return {error:`Hãy xuống thú cưỡi, đứng yên gần ${name} rồi thử lại.`};
 
     const ready=new Promise(resolve=>{attempt.finish=resolve;});
     const cancel=()=>{ attempt.cancelled=true; attempt.finish(false); };
@@ -121,9 +128,9 @@ export function createCraneCapture({random=randomInt}={}) {
   function tick(now) {
     const seconds=Math.min(maxTickMs,Math.max(0,now-previousTick))/1000;
     previousTick=now;
-    for (const site of wildCraneSites) {
+    for (const flock of flocks) for (const site of flock.sites) {
       const bird=birds.get(site.id);
-      if (!bird || bird.respawnAt && now>=bird.respawnAt) spawn(site,now);
+      if (!bird || bird.respawnAt && now>=bird.respawnAt) spawn(site,flock,now);
       else if (!bird.respawnAt) roam(bird,seconds,now);
     }
     for (const attempt of attempts.values()) {
@@ -145,7 +152,7 @@ export function createCraneCapture({random=randomInt}={}) {
     const active=[],gone=[];
     for (const [id,bird] of birds) {
       if (bird.respawnAt) gone.push(id);
-      else active.push({id,x:Math.round(bird.x*10)/10,y:Math.round(bird.y*10)/10,d:bird.d,moving:bird.moving});
+      else active.push({id,...(bird.site.kind&&{kind:bird.site.kind}),x:Math.round(bird.x*10)/10,y:Math.round(bird.y*10)/10,d:bird.d,moving:bird.moving});
     }
     return {birds:active,gone,busy:[...attempts.keys()]};
   }

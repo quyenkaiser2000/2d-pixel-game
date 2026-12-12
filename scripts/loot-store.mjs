@@ -5,6 +5,8 @@ import {smithSupplies} from '../src/characters/smith-supplies.js';
 import {huntLookById,huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {craneSites,craneJourney,activeCraneRecord,wildCraneSite} from '../src/characters/crane.js';
 import {applyCraneAction} from './crane-progress.mjs';
+import {applyDeerAction} from './deer-progress.mjs';
+import {activeDeerRecord,deerJourney,deerSites,deerTrailPoint,wildDeerSite} from '../src/characters/deer.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
@@ -229,6 +231,19 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     if (result.error) return failure(result.error);
     ({gifts,message,training,released}=result);
     claimedIds=pending?.events;
+  } else if (action==='deer') {
+    const site=deerSites.find(point=>point.id===id);
+    if (site && !isNearItemPoint(site,live?.map,live)) return failure('Hãy đến đúng điểm tương tác của Lộc ở Khê Trúc.');
+    if (wildDeerSite(id) && !validateCapture?.()) return failure('Đã hủy thuần hóa Lộc.');
+    if (birdId!==undefined && birdId!==activeDeerRecord(player)?.id) return failure('Bạn đã đổi Lộc. Hãy thao tác lại.');
+    if (id==='loc-hai-thao') {
+      marker='deer:forage';
+      const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
+      if (prior && Number(prior.last)+20_000>now) return failure('Bãi Sơn Linh Thảo đang hồi lại.');
+    }
+    const result=applyDeerAction(player,{id,live,targetId,captureProfile});
+    if (result.error) return failure(result.error);
+    ({gifts,message}=result);
   } else if (action==='harvest') {
     const site=harvestSites.find(site=>site.id===id);
     const drill=id===kheDrillSite;
@@ -354,22 +369,25 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     spend(exchange.cost.id,exchange.cost.count);
   }
   addGifts(player,gifts);
-  if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id))) {
+  if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id) ||
+      action==='deer' && deerSites.some(site=>site.id===id))) {
     const latest=getLive();
-    if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12)) {
+    if (live?.map!==latest?.map || live && (!latest || Math.hypot(latest.x-live.x,latest.y-live.y)>12) ||
+        action==='deer' && deerTrailPoint(id) && live?.mountId!==latest?.mountId) {
       return failure('Vị trí đã đổi. Hãy thử lại.');
     }
   }
-  if (getLive && action==='crane' && (id==='select-crane' || id==='release-crane')) {
+  if (getLive && (action==='crane' && ['select-crane','release-crane'].includes(id) ||
+      action==='deer' && ['select-deer','release-deer'].includes(id))) {
     const latest=getLive();
     if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
   }
-  if (validateCapture && !validateCapture()) return failure('Đã hủy thuần hóa Hạc.');
+  if (validateCapture && !validateCapture()) return failure('Đã hủy thuần hóa.');
   if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
-    ...(action==='crane' && {message,training,crane:player.journeys[craneJourney]}),
+    ...(['crane','deer'].includes(action) && {message,training,crane:player.journeys[craneJourney],deer:player.journeys[deerJourney]}),
     ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
 }

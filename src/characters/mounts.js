@@ -44,7 +44,6 @@ export const tigerFiles={
   tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
 };
 
-export const kunRiderFile=new URL('../../assets/mounts/kun-riders.webp?v=diagonal2',import.meta.url).href;
 export const kunFiles=Object.fromEntries(kunMountIds.slice(0,4).map(id=>[
   id,new URL(`../../assets/mounts/${id}-body.webp?v=tail9`,import.meta.url).href
 ]));

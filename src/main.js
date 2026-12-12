@@ -3,7 +3,7 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {kunFiles,kunRiderFile,tigerFiles,conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
+import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -1102,7 +1102,7 @@ async function toggleMount(fromPanel = false, selected) {
   if (boarding && kunFiles[mount]) {
     mounting=true;
     try {
-      await loadAtlases({[mount]:kunFiles[mount],kunRiders:kunRiderFile});
+      await loadAtlases({[mount]:kunFiles[mount]});
     } catch {
       hud.showStatus('Chưa tải được hoạt ảnh Côn. Hãy thử lại.');
       return false;

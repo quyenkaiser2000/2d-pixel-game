@@ -27,7 +27,8 @@ export const tigerSeats=[
     [[-2,1],[-2,0],[-2,1],[-2,0],[-2,2],[-2,0]],
     [[0,2],[0,2],[0,2],[0,2],[0,3],[0,2]]
   ],[
-    [[0,4],[0,4],[0,4],[-3,5]],
+    // Keep the chin above the sun crest as the head dips and the paws reach forward.
+    [[0,0],[-1,-1],[-1,-1],[-1,-1]],
     [[13,-6],[16,-6],[14,-4],[13,-4],[7,-5]],
     [[6,-5],[6,-5],[7,-4],[7,-4],[8,-4],[7,-5]],
     [[-1,0],[0,0],[1,1],[0,-1],[0,0]],
@@ -75,6 +76,12 @@ export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=fals
   if (row>4) ctx.scale(-1,1);
   if (rank===4 && (view===1 || view===2)) nearWing(ctx,view,key);
   ctx.translate(x,y);
+  if (rank===4 && view===0) {
+    // The mane hides the lower coat even in the gaps between the rays of the crest.
+    ctx.beginPath();
+    ctx.rect(-40,-60,80,54);
+    ctx.clip();
+  }
   if (view>0 && view<4) ctx.rotate([0,.038,.082,.048,.016,0][key]);
   if (view===1) {
     // The far boot runs behind the neck. Retain the hand, rein and near stirrup.

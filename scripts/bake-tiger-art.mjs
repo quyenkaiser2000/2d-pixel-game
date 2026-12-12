@@ -20,11 +20,17 @@ function blit(dst,src,x,y) {
 }
 
 // Follow each silhouette rather than cutting the sheet at equal intervals. Some tips cross cell borders.
-function poses(name,rows=5,cols=4) {
+function poses(name,rows=5,cols=4,{alpha=false}={}) {
   const {w,h,p}=read(name);
   const groups=new Int32Array(w*h),queue=new Int32Array(w*h),pieces=[];
   for (let i=0;i<w*h;i++) {
     const k=i*4,red=p[k],green=p[k+1],blue=p[k+2];
+    // Use the painted alpha silhouette for transparent sources instead of a chroma key.
+    if (alpha) {
+      if (p[k+3]<128) groups[i]=-1;
+      else p[k+3]=255;
+      continue;
+    }
     const spill=green-Math.max(red,blue);
     if (spill>28 || (green>130 && green>red+12 && green>blue+18)) groups[i]=-1;
     else if (spill>0) p[k+1]=Math.max(red,blue);
@@ -62,6 +68,8 @@ function poses(name,rows=5,cols=4) {
   }));
 }
 const base=['son','linh','huyen','bach','than'].map(name=>poses(name));
+const diagonalTop=2+Math.max(...base[4][0].map(p=>p.h))+4;
+base[4][0]=poses('than-front',2,2,{alpha:true}).flat();
 const front=poses('front'),gather=poses('gather'),idle=poses('idle',4,5);
 for (const [index,file] of ['diagonal','side','away'].entries()) base[4][index+1]=poses(file,2,2).flat();
 
@@ -93,7 +101,9 @@ const seats=[
     [[234,633],[615,634],[999,629],[1386,634],[1037,645],[1131,838]],
     [[192,842],[576,839],[960,837],[1343,843],[1346,648],[1386,846]]
   ],[
-    [[199,47],[578,46],[962,42],[1359,50]],
+    // Head-on: center on the bridge of the nose. The saddle projects behind
+    // the thick mane, well below the crown, across the whole stride.
+    [[415,173],[1206,183],[395,702],[1200,665]],
     [[385,220],[1144,217],[417,725],[1171,715]],
     [[429,242],[1191,239],[433,746],[1201,735]],
     [[424,218],[1190,215],[428,722],[1195,712]],
@@ -106,7 +116,7 @@ const scales=[
   [.363,.35,.356,.36,.354],
   [.416,.443,.424,.424,.414],
   [.46,.454,.478,.46,.452],
-  [.59,.344,.362,.342,.57]
+  [.286,.344,.362,.342,.57]
 ];
 const gaitAdjust=[
   [1,.94,.94,.94,.94,1], [1,.92,.92,.92,.92,.95], [1,1,1,1,1,1.1], [1,1,1,1,1,.95], [1,1,1,1,1,1]
@@ -174,13 +184,16 @@ function pack(id,rank) {
     for (let i=1;i<5;i++) rows[i].push(gather[rank][i-1]);
     for (let i=0;i<5;i++) rows[i].push(idle[rank][i]);
   }
-  let top=2,width=0;
-  const frames=rows.map((row,view)=>{
-    let left=2;
+  // Preserve the other Thần Hổ source rectangles. Moving their origins changes
+  // nearest-neighbor rounding in Canvas. The wide front poses fit beside the rear poses.
+  const frames=[];
+  let top=rank===4?diagonalTop:2,width=0,left=2,band=0;
+  for (const view of rank===4?[1,2,3,4,0]:[0,1,2,3,4]) {
+    const row=rows[view];
     const rest=row[0];
     const restScale=scales[rank][view];
     const height=(rest.h+rest.top-seats[rank][view][0][1])*restScale;
-    const frames=row.map((image,k)=>{
+    frames[view]=row.map((image,k)=>{
       const [x,y]=seats[rank][view][k];
       const sx=x-image.left,sy=y-image.top;
       if (sx<0 || sx>=image.w || sy<0 || sy>=image.h) throw Error([id,view,k,sx,sy]);
@@ -197,10 +210,13 @@ function pack(id,rank) {
       left+=image.w+4;
       return result;
     });
-    top+=Math.max(...row.map(p=>p.h))+4;
+    band=Math.max(band,...row.map(p=>p.h));
     width=Math.max(width,left);
-    return frames;
-  });
+    if (rank===4 && view===4) continue;
+    top+=band+4;
+    band=0;
+    left=2;
+  }
   if (width>4096 || top>4096) throw Error('Oversize atlas '+id);
   const atlas=canvas(width,top);
   for (const {image,left,top} of parts) blit(atlas,image,left,top);

@@ -197,10 +197,11 @@ test('Tám hướng cưỡi dùng đúng trang phục, lớp người, chân xa 
     const view=Math.min(row,8-row);
     for (const [skinId,skin] of skins.entries()) {
       const hero={mounted,player:{skin},direction,stride:0};
-      for (const stride of [0,1]) {
+      const keys=rank===4 && view===0?[0,1,2,3]:[0,1];
+      for (const key of keys) {
         draws.length=0;
-        hero.stride=stride;
-        drawTiger(ctx,atlases,hero,stride,false);
+        hero.stride=key===0?0:1;
+        drawTiger(ctx,atlases,hero,key===0?0:1+(key-1)*.46/3,false);
         assert.equal(depth,0);
         assert.ok(draws.every(([, ...coords])=>coords.every(Number.isFinite)));
         const front=rank<2?['body','rider','body']:['rider','body'];
@@ -210,8 +211,21 @@ test('Tám hướng cưỡi dùng đúng trang phục, lớp người, chân xa 
         assert.equal(x,view*250);
         assert.equal(Math.round(y/250),skinId);
         const body=draws.find(([art])=>art==='body');
-        assert.deepEqual(body.slice(1,5),tigerSpriteFrames[rank][view][stride].slice(0,4));
+        assert.deepEqual(body.slice(1,5),tigerSpriteFrames[rank][view][key].slice(0,4));
       }
     }
+  }
+});
+
+test('Thần Hổ chính diện giữ ảnh gốc nét và người ngồi sau vòng mặt trời suốt sải chạy',()=>{
+  const frames=tigerSpriteFrames[4][0];
+  // Vertical distance from the top of each painted frame to the tallest ray, in source pixels.
+  const crest=[73,79,78,27];
+  assert.equal(frames.length,crest.length);
+  for (const [k,[,,w,h,,top,seat,scale]] of frames.entries()) {
+    assert.ok(w>=550 && h>=375 && 3*scale<=1);
+    const [dx,dy]=tigerSeats[4][0][k];
+    const depth=seat+dy-(top+crest[k]*scale);
+    assert.ok(Math.abs(dx)<=1 && depth>=21 && depth<=25);
   }
 });

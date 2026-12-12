@@ -1,14 +1,13 @@
-import {Painter, WHITE, createCompositor, createFrame, ease, ramp, seg} from './pixel-fx/painter.js';
+import {Painter, WHITE, createFrame, ease, ramp, seg, writeLightLayer} from './pixel-fx/painter.js';
 import {GOLD, JADE} from './pixel-fx/sword-art.js';
 
 // Short ribbons follow the original combo's three directions of motion.
 const sweeps = [
-  {x:19,y:-27,rx:80,ry:29,start:1.90,end:-.79,width:6.5},
-  {x:11,y:-35,rx:85,ry:51,start:1.34,end:-1.22,width:7.5}
+  {x:20,y:-21,rx:30,ry:18,start:2.64,end:-.38,contact:.48,width:4},
+  {x:14,y:-32,rx:23,ry:27,start:1.14,end:-1.35,contact:.68,width:4.5}
 ];
 const frame = createFrame(214,124,-28,-99);
 const brush = new Painter(frame);
-const blit = createCompositor();
 
 const swordTrails = {
   'kiem-bach-nha': {colors:ramp(['#354772','#838bbe','#d6ddff','#fff8ee']),width:1.52,echo:6,mark:fang},
@@ -74,9 +73,11 @@ function offset(point, distance) {
   return [point.x+point.nx*distance, point.y+point.ny*distance];
 }
 
+for (const sweep of sweeps) sweep.tip=sweepPoint(sweep,sweep.contact);
+
 function drawSweep(p, sweep, t, reduced, bright, style) {
-  const start = .69*seg(t,.27,1);
-  const end = .43+.57*ease.outCubic(seg(t,0,.54));
+  const start = .81*seg(t,.04,1);
+  const end = sweep.contact+(1-sweep.contact)*ease.outCubic(seg(t,0,.62));
   const steps = 18;
   const profile = Array.from({length:steps+1}, (_, i) => {
     const u = i/steps;
@@ -97,6 +98,13 @@ function drawSweep(p, sweep, t, reduced, bright, style) {
       const spread=style.echo*(.55+u*.45);
       p.beam(...offset(a,-aw-spread),...offset(b,-bw-spread),1.7,shine,.79);
     }
+  }
+
+  if (!reduced && t<.5) {
+    const head=profile[steps-1].point;
+    const edgeLength=4*(1-2*t);
+    p.line(head.x,head.y-edgeLength,head.x,head.y+edgeLength,WHITE);
+    p.glow(head.x,head.y,edgeLength+1,shine,.55);
   }
 
   if (style) {
@@ -138,16 +146,68 @@ function drawThrust(p, t, reach, reduced, style) {
   p.line(shoulder-5,y+6,tip-2,y+3,shine,.65);
 }
 
-export function drawSwordQiTrail(ctx, technique, age, reduced, swordLook) {
-  if (age < technique.strike || age >= technique.release+.075) return;
-  const t = seg(age,technique.strike,technique.release+.075);
+// One shared sheet fits a complete combo in all eight directions. Draw a
+// tile on demand and reuse its two layers across actors, skins and maps.
+// The fixed ring caps texture storage at 7.3 MiB even with many sword looks.
+const side=6;
+const tiles=Array.from({length:side*side},(_,i)=>({
+  x:i%side*frame.w, y:Math.floor(i/side)*frame.h*2
+}));
+let sheet, ink, light, lightPixels, nextTile=0;
+
+function paintTile(tile,technique,t,reduced,style) {
+  const {w,h}=frame;
+  if (!sheet) {
+    sheet=new OffscreenCanvas(w*side,h*side*2).getContext('2d');
+    ink=new ImageData(new Uint8ClampedArray(frame.color.buffer),w,h);
+    light=new ImageData(w,h);
+    lightPixels=new Uint32Array(light.data.buffer);
+  }
   frame.color.fill(0);
   frame.light.fill(0);
   const p = brush.reset();
   const sweep = sweeps[technique.spriteRow];
-  const style=swordTrails[swordLook?.id];
-  p.fade = ctx.globalAlpha*(1-t)**(style ? .58 : .84);
+  p.fade = (1-t)**(style ? .58 : .84);
   if (sweep) drawSweep(p,sweep,t,reduced,technique.spriteRow===1,style);
   else drawThrust(p,t,technique.reach,reduced,style);
-  blit(ctx,frame);
+  sheet.putImageData(ink,tile.x,tile.y);
+  tile.lit=!reduced && writeLightLayer(lightPixels,frame.light);
+  if (tile.lit) sheet.putImageData(light,tile.x,tile.y+h);
+}
+
+export function drawSwordQiTrail(ctx, technique, age, reduced, swordLook, axis, tip) {
+  const end=technique.release+.075;
+  if (age < technique.strike || age >= end || typeof OffscreenCanvas==='undefined') return;
+  const style=swordTrails[swordLook?.id];
+  const sample=Math.round(seg(age,technique.strike,end)*12);
+  if (sample===12) return;
+  let tile=tiles.find(entry=>entry.technique===technique && entry.style===style &&
+    entry.sample===sample && entry.reduced===reduced);
+  if (!tile) {
+    tile=tiles[nextTile];
+    nextTile=(nextTile+1)%tiles.length;
+    paintTile(tile,technique,sample/12,reduced,style);
+    Object.assign(tile,{technique,style,sample,reduced});
+  }
+  const {w,h,ox,oy}=frame;
+  ctx.save();
+  const sweep=sweeps[technique.spriteRow];
+  if (sweep && tip) {
+    // Key to the drawn hand, then let the wave travel independently.
+    // Rotating the entire sprite-space arc around the ankles displaces
+    // diagonal attacks below the ground.
+    const travel=18*(sample/12)**1.4;
+    const mirror=(axis.x || tip[0])<0 ? -1:1;
+    ctx.translate(Math.round(tip[0]-mirror*sweep.tip.x+axis.x*travel),
+      Math.round(tip[1]-sweep.tip.y+axis.y*travel));
+    if (mirror<0) ctx.scale(-1,1);
+  }
+  ctx.imageSmoothingEnabled=false;
+  ctx.globalCompositeOperation='source-over';
+  ctx.drawImage(sheet.canvas,tile.x,tile.y,w,h,ox,oy,w,h);
+  if (tile.lit) {
+    ctx.globalCompositeOperation='lighter';
+    ctx.drawImage(sheet.canvas,tile.x,tile.y+h,w,h,ox,oy,w,h);
+  }
+  ctx.restore();
 }

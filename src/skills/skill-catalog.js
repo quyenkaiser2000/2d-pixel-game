@@ -24,7 +24,7 @@ const swordCultivatorSkills = Object.freeze([
     fixedSlot:1,
     startsLearned:true,
     icon:'sword-qi',
-    description:'Nhấn liên tiếp 3 lần để nối ba thức kiếm. Chém theo 8 hướng hoặc hướng về mục tiêu đang khóa.',
+    description:'Nhấn liên tiếp 3 lần để nối ba thức kiếm. Giữ hướng để vừa di chuyển vừa chém. Khóa mục tiêu để đánh khi chạy ngang hoặc lùi.',
     damageStages:techniques.map(({id, name, damageMultiplier}) => ({
       name, damageMultiplier, description:swordStageDescriptions[id]
     })),
@@ -37,7 +37,7 @@ const swordCultivatorSkills = Object.freeze([
     name:'Ngự Kiếm Phi Hồng',
     kind:'active',
     icon:flyingSwordSkillId,
-    description:'Kết kiếm luân 20 thanh quay sau lưng, rồi phóng thành một tràng. Mỗi thanh chốt vị trí mục tiêu đang khóa ' +
+    description:'Kết kiếm luân 20 thanh tại vị trí thi triển. Có thể di chuyển khi phóng kiếm. Mỗi thanh chốt vị trí mục tiêu đang khóa ' +
       '(hoặc vùng phía trước) lúc rời vòng và cắm thẳng xuống đó, gây 32% Tấn công. Thanh cuối cắm xong thì kiếm trận nổ, ' +
       'gây 440% Tấn công trong vùng. Vòng báo đỏ hiện từ lúc kết kiếm luân; chạy hoặc lướt khỏi vòng là né được.',
     damageStages:Object.freeze([
@@ -87,7 +87,7 @@ const swordCultivatorSkills = Object.freeze([
     icon:heavenBladeSkillId,
     description:'46 thanh kiếm từ bốn phía bay về hội tụ trên đầu thành một cự kiếm rực sáng, ngả ra sau lấy đà rồi bổ xuống ' +
       'một dải thẳng phía trước dài 170, rộng 30 (theo mục tiêu đang khóa hoặc hướng nhìn). Dải đất nổ nối tiếp từ gần ra xa. ' +
-      'Đứng yên vận chiêu khoảng 1 giây; dải báo hiện trên đất để đối thủ kịp né. Hộ thể đỡ được.',
+      'Có thể bước chậm khi tụ lực. Dừng chân lúc bổ kiếm. Dải báo trên đất cho đối thủ thời gian né hoặc dùng Hộ thể.',
     damageStages:Object.freeze([
       Object.freeze({name:'Nửa gần', damageMultiplier:heavenBladeEffect.multiplier + heavenBladeEffect.nearBonus, description:'Nửa dải sát người thi triển.'}),
       Object.freeze({name:'Nửa xa', damageMultiplier:heavenBladeEffect.multiplier, description:'Nửa dải phía xa.'})

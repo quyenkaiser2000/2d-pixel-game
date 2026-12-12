@@ -1,4 +1,5 @@
-let audio;
+let audio, rush;
+let lastContact=-Infinity;
 const cues={
   convergence:[92,31,.55,.15,'sawtooth'],
   fist:[118,48,.11,.052,'triangle'],
@@ -13,8 +14,11 @@ const cues={
   'field-start':[84,37,.34,.067,'triangle'],
   ascend:[108,28,.54,.13,'triangle'],
   'form-start':[94,39,.48,.079,'sawtooth'],
-  'sword-swish':[480,160,.10,.023,'triangle'],
-  'sword-hit':[290,85,.14,.060,'sawtooth'],
+  'sword-dash':[155,74,.14,.018,'triangle'],
+  'sword-swish':[480,160,.10,.018,'triangle'],
+  'sword-thrust':[620,105,.12,.024,'triangle'],
+  'sword-hit':[350,95,.11,.047,'sawtooth'],
+  'sword-heavy':[195,46,.18,.072,'triangle'],
   'sword-guard':[920,375,.18,.047,'triangle'],
   'golden-wolf-bite':[185,46,.22,.065,'sawtooth'],
   'heaven-blade-land':[138,41,.23,.051,'triangle'],
@@ -29,6 +33,13 @@ export function unlockCombatAudio() {
   try {
     audio ??= new Audio();
     if (audio.state==='suspended') void audio.resume().catch(()=>{});
+    // Generate once during the unlocking gesture, never during the swing.
+    if (!rush) {
+      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*.2),audio.sampleRate);
+      const data=buffer.getChannelData(0);
+      for (let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+      rush=buffer;
+    }
   } catch {
     // The game remains playable when the browser declines audio.
   }
@@ -38,6 +49,27 @@ export function playCombatCue(kind) {
   const cue=cues[kind];
   if (!cue || audio?.state!=='running' || document.hidden) return;
   const [start,end,life,volume,type]=cue, now=audio.currentTime;
+  const contact=kind==='sword-hit' || kind==='sword-heavy';
+  if (contact) {
+    // Area attacks can hit a whole group on one frame.
+    if (now-lastContact<.055) return;
+    lastContact=now;
+  }
+  const air=kind==='sword-dash' || kind==='sword-swish' || kind==='sword-thrust';
+  if (rush && (contact || air)) {
+    const noise=audio.createBufferSource(), band=audio.createBiquadFilter(), level=audio.createGain();
+    const length=contact ? .047:life;
+    noise.buffer=rush;
+    band.type='bandpass';
+    band.frequency.setValueAtTime(contact ? 4250 : start*6,now);
+    band.frequency.exponentialRampToValueAtTime(contact ? 1050:360,now+length);
+    level.gain.setValueAtTime(.001,now);
+    level.gain.exponentialRampToValueAtTime(volume*2,now+(contact ? .002:.012));
+    level.gain.exponentialRampToValueAtTime(.001,now+length);
+    noise.connect(band).connect(level).connect(audio.destination);
+    noise.start(now);
+    noise.stop(now+length);
+  }
   const tone=audio.createOscillator(), filter=audio.createBiquadFilter(), gain=audio.createGain();
   tone.type=type;
   tone.frequency.setValueAtTime(start,now);
@@ -45,7 +77,7 @@ export function playCombatCue(kind) {
   filter.frequency.setValueAtTime(Math.max(start*2,type==='sawtooth'?650:1100),now);
   filter.frequency.exponentialRampToValueAtTime(95,now+life);
   gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(volume,now+.019);
+  gain.gain.exponentialRampToValueAtTime(volume,now+(contact ? .004:.019));
   gain.gain.exponentialRampToValueAtTime(.001,now+life);
   tone.connect(filter).connect(gain).connect(audio.destination);
   tone.start(now);

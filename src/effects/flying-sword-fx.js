@@ -6,7 +6,7 @@
    Nhịp chiêu: kiếm luân 20 thanh kết sau lưng và quay nhanh dần -> từng thanh rời vòng, vút lên rồi cắm chúi xuống
    điểm đã chốt (có vòng báo đỏ trên đất) -> rừng kiếm cắm trên đất -> kiếm trận nổ: cột sáng vàng, sóng xung kích,
    vết nứt, kiếm cắm vỡ tung. */
-import {Painter, Rng, TAU, WHITE, canvasViewport, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
 import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, spriteSword as sword} from './pixel-fx/sword-art.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
@@ -333,7 +333,15 @@ export function createFlyingSwordFx(reducedEffects = {}) {
   function draw(ctx, project, layer, casts) {
     if (!casts.length) return;
     const reduced = Boolean(reducedEffects.matches);
-    const region = bounds(casts, project, canvasViewport(ctx));
+    const view=canvasViewport(ctx);
+    // Keep the furthest allowed impact and explosion visible, even after
+    // the camera leaves the initial summoning ring.
+    if (view) casts=casts.filter(cast=>{
+      const [x,y]=project(cast.x,cast.y);
+      return !outsideViewport(view,x,y,flyingSwordEffect.range*1.3+170);
+    });
+    if (!casts.length) return;
+    const region = bounds(casts, project, view);
     if (!(region.w > 0 && region.h > 0)) return;
     const p = prepare(region);
     for (const cast of casts) {

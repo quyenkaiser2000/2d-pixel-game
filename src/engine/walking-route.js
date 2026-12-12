@@ -144,9 +144,10 @@ export async function findWalkingRoute(world,start,requested,signal) {
 }
 
 export function createAutoRun(world) {
-  let search, route=[], cursor=0;
+  let search, route=[], cursor=0, manual=false;
 
   function cancel(hero) {
+    manual=false;
     search?.abort();
     search=undefined;
     route=[];
@@ -154,11 +155,12 @@ export function createAutoRun(world) {
     hero.destination=undefined;
   }
 
-  async function goTo(hero,x,y,{arrivalRadius=0}={}) {
+  async function goTo(hero,x,y,{arrivalRadius=0,manual:byMouse=false}={}) {
     cancel(hero);
     if(hero.hp<=0) return false;
     const goal={x,y}, start={x:hero.x,y:hero.y};
     if(arrivalRadius>0 && distance(start,goal)<arrivalRadius) return true;
+    manual=byMouse;
     const pending=new AbortController();
     search=pending;
     const next=await findWalkingRoute(world,start,goal,pending.signal);
@@ -187,5 +189,5 @@ export function createAutoRun(world) {
     return route[cursor];
   }
 
-  return {goTo,cancel,target};
+  return {goTo,cancel,target,get manual(){return manual;}};
 }

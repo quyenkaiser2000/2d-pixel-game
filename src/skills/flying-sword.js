@@ -1,3 +1,5 @@
+import {pickSwordTarget} from './sword-target.js';
+
 /* Ngự Kiếm Phi Hồng: kết kiếm luân 20 thanh quay sau lưng, rồi phóng thành một tràng.
    Mỗi thanh lúc rời vòng chốt vị trí mục tiêu ngay khoảnh khắc đó và cắm thẳng xuống điểm ấy (không bám đuổi),
    nên chạy hoặc lướt là né được. Thanh cuối cắm xong thì kiếm trận nổ tại điểm của thanh cuối.
@@ -26,7 +28,7 @@ export const flyingSwordTiming = Object.freeze({
   launch:index => summon + index * interval,
   impact:index => summon + index * interval + flight,
   explosion:summon + (blades - 1) * interval + flight + explosionDelay,
-  // Người thi triển đứng vận chiêu đến khi thanh cuối rời vòng.
+  // Có thể di chuyển. Đợi thanh cuối rời vòng mới được nối chiêu.
   busy:summon + (blades - 1) * interval + .06,
   life:summon + (blades - 1) * interval + flight + explosionDelay + 1.1
 });
@@ -123,16 +125,6 @@ export function createFlyingSwordCast({x, y, axis, direction, target = () => und
   return cast;
 }
 
-/** Mục tiêu tự ngắm khi chưa khóa: gần nhất trong tầm, lệch hướng nhìn không quá 70°. */
-export function pickFlyingSwordTarget(origin, axis, candidates, range = flyingSwordEffect.range) {
-  let best, bestDistance = Infinity;
-  const length = Math.hypot(axis.x, axis.y) || 1;
-  for (const candidate of candidates) {
-    const dx = candidate.x - origin.x, dy = candidate.y - origin.y, distance = Math.hypot(dx, dy);
-    if (distance > range || distance < 1) continue;
-    const facing = (dx * axis.x + dy * axis.y) / (distance * length);
-    if (facing < Math.cos(70 * Math.PI / 180)) continue;
-    if (distance < bestDistance) { best = candidate; bestDistance = distance; }
-  }
-  return best;
+export function pickFlyingSwordTarget(origin, axis, candidates, range = flyingSwordEffect.range, canWalk) {
+  return pickSwordTarget(origin, axis, candidates, range, canWalk, true);
 }

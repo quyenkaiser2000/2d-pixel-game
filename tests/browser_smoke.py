@@ -954,7 +954,7 @@ def skills_hud(page, url, touch=False):
     description = panel.locator('[data-skills-description]')
     expect(description).to_be_visible()
     expect(description).to_have_text(
-        'Nhấn liên tiếp 3 lần để nối ba thức kiếm. Chém theo 8 hướng hoặc hướng về mục tiêu đang khóa.'
+        'Nhấn liên tiếp 3 lần để nối ba thức kiếm. Giữ hướng để vừa di chuyển vừa chém. Khóa mục tiêu để đánh khi chạy ngang hoặc lùi.'
     )
     expect(panel.locator('.skills-combo')).to_be_visible()
     expect(panel.locator('[data-skill-stage-name]')).to_have_text(['Hoành Trảm', 'Nghịch Vũ', 'Xuyên Tuyết'])

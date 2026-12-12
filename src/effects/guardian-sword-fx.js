@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, createCompositor, createFrame, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, seg, smooth} from './pixel-fx/painter.js';
 import {GOLD, JADE, sparks, sword} from './pixel-fx/sword-art.js';
 
 const flatProjection = (x,y,z=0) => [x,y-z];
@@ -114,7 +114,8 @@ export function createGuardianSwordFx(reducedEffects={}) {
     }
     return buffer;
   }
-  function paint(ctx, x, y, radius, reduced, draw) {
+  function paint(ctx, view, x, y, radius, reduced, draw) {
+    if (outsideViewport(view,x,y,radius+9)) return;
     const {frame,painter,blit} = getBuffer(radius);
     frame.ox=Math.floor(x-frame.w/2);
     frame.oy=Math.floor(y-frame.h/2);
@@ -125,14 +126,14 @@ export function createGuardianSwordFx(reducedEffects={}) {
   }
   function draw(ctx, project=flatProjection, layer, casts) {
     if (layer!=='front' && layer!=='back') return;
-    const front = layer==='front';
+    const front = layer==='front', view=canvasViewport(ctx);
     const reduced = Boolean(reducedEffects.matches);
     for (const {owner,heading,age,profile,blades} of casts) {
       const fade = 1-smooth(profile.duration-.38,profile.duration,age);
       if (age<=0 || fade<=0) continue;
       const jump = owner.jumpHeight ?? 0;
       const [cx,cy] = project(owner.x,owner.y,jump+9);
-      paint(ctx,cx,cy,44,reduced,p=>{
+      paint(ctx,view,cx,cy,44,reduced,p=>{
         p.fade = fade*smooth(0,.095,age);
         drawAura(p,cx,cy,age,front,reduced);
       });
@@ -148,7 +149,7 @@ export function createGuardianSwordFx(reducedEffects={}) {
           const [x,y] = emerging ? project(neckX+(blade.x-neckX)*glide,
             neckY+(blade.y-neckY)*glide,neckZ+(blade.z-neckZ)*glide) : project(blade.x,blade.y,blade.z);
           const radius = (hovering ? 25 : launching ? 69 : 43)*scale;
-          paint(ctx,x,y,radius,reduced,p=>{
+          paint(ctx,view,x,y,radius,reduced,p=>{
             const visibility = fade*smooth(0,.084,entry);
             p.fade = visibility;
             if (hovering && !emerging) {
@@ -167,7 +168,7 @@ export function createGuardianSwordFx(reducedEffects={}) {
         if (front && blade.impact && blade.impact.age < sparkLife) {
           const {x,y,age} = blade.impact;
           const [sx,sy] = project(x,y,8);
-          paint(ctx,sx,sy,21*scale,reduced,p=>drawStrike(p,sx,sy,age,scale,reduced));
+          paint(ctx,view,sx,sy,21*scale,reduced,p=>drawStrike(p,sx,sy,age,scale,reduced));
         }
       }
     }

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createPveMotion} from '../scripts/pve-motion.mjs';
+import {techniques} from '../src/skills/sword-combo.js';
+import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../src/skills/sword-motion.js';
+import {dashProgress,dashDistance} from '../src/net/pvp-rules.js';
 
 const player=()=>({stats:{maxHp:100,maxQi:60,maxStamina:100},health:{deadUntil:0}});
 
@@ -55,4 +58,51 @@ test('Hổ xuất chiến tăng tốc trên bản đồ PvE và hết hiệu l�
   actor.tiger.deployed=false;
   motion.advance(200);
   assert.ok(Math.abs(motion.snapshot().x-40-13.65*2.25)<.001);
+});
+
+test('Kiếm Khí PvE cho đi ngang theo từng thức, gửi lại tư thế không làm hết khóa sớm',()=>{
+  for (const [index,technique] of techniques.entries()) {
+    const motion=createPveMotion(player(),{origin:{x:40,y:100},canWalk:()=>true,now:0});
+    motion.input({q:1,move:[1,0],f:[index,-2,0]},0);
+    motion.beginMelee(index,0,0);
+    motion.input({q:2,move:[1,0],f:0},50);
+    motion.advance(100);
+    assert.ok(Math.abs(motion.snapshot().x-40-13.65*meleeMoveRate(index,.1))<.001);
+    assert.equal(motion.snapshot().y,100);
+    assert.equal(motion.action('dash',1,100),false);
+    assert.equal(motion.action('dash',1,technique.release*1000),true);
+  }
+});
+
+test('PvE dùng vận tốc của từng chiêu trên đồng hồ server, mở lướt khi hết vận chiêu',()=>{
+  for (const [action,duration] of Object.entries(castLockDuration)) {
+    const owner=player();
+    const motion=createPveMotion(owner,{origin:{x:0,y:0},canWalk:()=>true,now:0});
+    owner.swordPose={action,at:0};
+    let x=0;
+    for (let step=0;step<duration*60;step++) {
+      const now=step*1000/60;
+      if (step%5===0) motion.input({q:step+1,move:[1,0],sc:['sword-guard',2,1]},now);
+      motion.advance((step+1)*1000/60);
+      x+=136.5/60*castMoveRate(action,(step+1)/60);
+      assert.ok(Math.abs(motion.snapshot().x-x)<.001,action);
+      if (step===4) assert.equal(motion.action('dash',1,(step+1)*1000/60),false);
+    }
+    assert.ok(motion.action('dash',1,Math.ceil(duration*60)*1000/60),action);
+  }
+});
+
+test('Lướt nối Kiếm Khí dừng tại cửa nối đòn kể cả khi hai gói tin đến cùng lúc',()=>{
+  const window=dashAttackWindow*1000;
+  for (const at of [0,window,window+15]) {
+    const motion=createPveMotion(player(),{origin:{x:0,y:0},canWalk:()=>true,now:0});
+    assert.ok(motion.action('dash',1,0));
+    motion.input({q:1,f:[0,1,0]},at);
+    motion.beginMelee(0,0,at);
+    motion.advance(270);
+    const expected=dashDistance({y:0})*dashProgress(Math.max(window,at)/1000);
+    assert.ok(Math.abs(motion.snapshot().x-expected)<.001);
+    assert.equal(motion.snapshot().da,0);
+    assert.equal(motion.action('dash',1,300),false);
+  }
 });

@@ -22,6 +22,8 @@ import {maps} from '../src/maps/index.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {WebSocketServer} from 'ws';
 import {techniques} from '../src/skills/sword-combo.js';
+import {castLockDuration} from '../src/skills/sword-motion.js';
+import {castPoseDuration} from '../src/skills/sword-poses.js';
 import {directionFromVector, directions} from '../src/characters/directions.js';
 import {comboKnockdownMs, dashDodgeSeconds, dashLanding, areaSamples, inStrikeArea, nearestInArea, pvpMeleeContactRadius, meditationHpFractionPerSecond, respawnPoint, respawnSeconds, safeMaps} from '../src/net/pvp-rules.js';
 import {calculateCombatPower, calculateHitDamage} from '../src/skills/combat-stats.js';
@@ -94,6 +96,16 @@ const walkableByMap = new Map([['lien-vu',lakeCanWalk],['sa-mac',desertCanWalk],
   [lavaMapId,lavaCanWalk], ...[...sharedPveMaps].map(([map,{canWalk}])=>[map,canWalk])]);
 const newCombatInputs = new Set(['hit','melee','pve-cast','fsc','sdc','tkc','grc',
   'moon-sword','heaven-sword','sword-lunge','golden-wolf']);
+const swordActions = new Set(['fsc','sdc','tkc','moon-sword','heaven-sword','sword-lunge','golden-wolf']);
+
+// Derive the pose from a skill accepted by the server, never from a client
+// snapshot. Instant shields may overlap a channel but must not replace it.
+function startSwordPose(player, action, at, facing=player.state.d) {
+  const current=player.swordPose;
+  if ((action==='sword-guard' || action==='guardian-sword') && current?.until>at) return;
+  const until=at+1000*Math.max(castPoseDuration[action],castLockDuration[action]??0);
+  player.swordPose={action,at,until,direction:facing??2};
+}
 
 const direction = value => Number.isInteger(value) && Object.hasOwn(directions, value);
 const worldBossIds=new Set([...iceBatIds,...[...sharedPveMaps.values()].map(({boss})=>boss.id)]);
@@ -627,7 +639,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.heavenSword = null;
           player.swordLunge = null;
           player.bladeLock = null;
-          player.domainPose = null;
+          player.swordPose = null;
           player.worldBossFlyingSword = undefined;
           player.bossSkills = undefined;
           clearElements(player);
@@ -742,8 +754,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               const previousSwing = priorSwing?.index === pose[0] - 1 && prior && prior[2] <= techniques[prior[0]]?.end
                 ? priorSwing : undefined;
               player.technique = {index:pose[0], resolved:false, previousSwing, comboHits:new Set(), startedAt:now, initialAge:pose[2]};
-              if (cave && techniques[pose[0]] && pose[2]<.105) {
-                player.caveMotion.holdWalking(now+Math.max(0,techniques[pose[0]].release-pose[2])*1000);
+              if (cave && techniques[pose[0]] && pose[2]<=.105) {
+                player.caveMotion.beginMelee(pose[0],pose[2],now);
               }
             }
             player.technique.at = now;
@@ -755,6 +767,15 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (!cave) sweepSwordLunge(player, now, !down && input.sl === true);
         }
         if (input.t==='cave-action' && input.m===player.map && sharedPveMaps.has(player.map) && player.caveMotion && !player.health.deadUntil) {
+          // A queued dash/jump may arrive between the end of Phá Phong Kiếm
+          // and the next world tick. Resolve its actual final segment first.
+          if (player.swordLunge) {
+            player.caveMotion.advance(now);
+            Object.assign(player.state,player.caveMotion.snapshot());
+            if (player.swordLunge.blocked || now+40>=player.swordLunge.at+swordLungeDurationMs) {
+              sweepSwordLunge(player,now,false);
+            }
+          }
           if (player.caveMotion.action(input.a,input.d,now)) Object.assign(player.state,player.caveMotion.snapshot());
         }
         if (input.t==='khe-drill' && player.map===kheDrillMap) startKheDrill(player,now);
@@ -776,6 +797,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (startsCombat && sharedPveMaps.has(player.map) && !inWorldBossFight(player) && !hunts.nearby(player.map,player.state).length) return;
         if (player.stunUntil > now && (startsCombat || input.t === 'fsh' || input.t === 'fsx')) return;
         if (startsCombat && player.bladeLock?.until > now + 40) return;
+        if (player.caveMotion && swordActions.has(input.t) && !player.caveMotion.canInterrupt(now)) return;
         if (input.t === 'pve-cast' && input.m === wolfMap && player.map === wolfMap &&
             player.wolfBattle?.cast(input,now)) markCombat(player,now);
         // Thể Tu và Phù Tu đánh boss thế giới: máy chủ dựng bộ chiêu riêng cho người này ở bản đồ boss.
@@ -1081,7 +1103,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     player.heavenSword = null;
     player.swordLunge = null;
     player.bladeLock = null;
-    player.domainPose = null;
+    player.swordPose = null;
     stopMeditation(player, now);
     player.wolfBattle = undefined;
     player.caveMotion = undefined;
@@ -1278,6 +1300,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       target.groundDash = undefined;
       target.swordLunge = null;
       target.bladeLock = null;
+      target.swordPose = null;
       Object.assign(target.state, {f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
     } else if (detail.down) detail = {...detail, down:undefined};
     for (const [ws] of inPlayerRoom(attacker)) {
@@ -1307,6 +1330,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const {x,y} = player.state;
     player.moonSwordReadyAt = now + moonSwordSkill.cooldown * 1000;
     player.moonSword = {x,y,at:now,stage:0};
+    startSwordPose(player,'moon-sword',now);
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
     for (const [peer] of inPlayerRoom(player)) {
@@ -1408,6 +1432,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const arena = player.map === arenaMap && Boolean(player.arenaSequence);
     const at = now+(arena ? arenaCastLeadMs : 0);
     const d = directionFromVector(x-origin.x,y-origin.y) || origin.d || 2;
+    startSwordPose(player,'golden-wolf',at,d);
     goldenWolves.push({ws,player,map:player.map,room:player.dungeonRoom,c,x,y,d,at,arena});
     for (const [peer] of inPlayerRoom(player)) {
       if (peer === ws && !arena) continue;
@@ -1457,6 +1482,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
     heavenSwordLocks.set(key, now + heavenSwordSkill.cooldown * 1000);
     player.heavenSword = {x,y,at:now,profile};
+    startSwordPose(player,'heaven-sword',now,directionFromVector(x-player.state.x,y-player.state.y) || player.state.d);
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
     const seed = heavenSwordSeed(x,y);
@@ -1490,6 +1516,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const owner = {x,y,direction:d ?? 2};
     const profile = getGuardianSwordProfileForTier({realmId:player.realmId});
     player.guardianSword = {cast:createGuardianSwordCast(owner,profile),owner,targetId:guardianTargetId(targetId),at:now};
+    startSwordPose(player,'guardian-sword',now);
     guardianSwordLocks.set(key,now+guardianSwordSkill.cooldown*1000);
     endMeditation(player.health,now);
     player.health.lastCombatAt = now;
@@ -1552,7 +1579,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!startSkillCooldown(player,'flyingSwordReadyAt',flyingSwordCooldownMs,now)) return;
     endMeditation(player.health, now);
     player.health.lastCombatAt = now;
-    const direction = Object.hasOwn(directions, input.d) ? input.d : player.state.d;
+    const direction = Number.isInteger(input.d) && Object.hasOwn(directions, input.d) ? input.d : player.state.d;
+    startSwordPose(player,'flying-sword',now,direction);
     const targetId = typeof input.tg === 'string' ? input.tg : null;
     if (inWorldBossFight(player) || targetId && huntSpecies.has(targetId.split(':')[0])) {
       const {x,y}=player.state;
@@ -1649,6 +1677,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!player.learnedSkills.includes(swordGuardSkillId) || player.health.deadUntil > now || !player.state) return;
     if (!startSkillCooldown(player,'guardReadyAt',swordGuardCooldownMs,now)) return;
     raiseGuard(player.guard, player.arenaSequence ? arenaSampleTime(inputAt, now) : now);
+    startSwordPose(player,'sword-guard',now);
     for (const [other] of inPlayerRoom(player)) if (other !== ws) send(other, {t:'grd', m:player.map, a:player.id, on:true});
   }
 
@@ -1673,7 +1702,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (!player.learnedSkills.includes(swordDomainSkillId) || player.health.deadUntil > now) return;
     const {x,y,d=2} = player.state;
     if (!startSkillCooldown(player,'swordDomainReadyAt',swordDomainCooldownMs,now)) return;
-    player.domainPose = {direction:d, at:now};
+    startSwordPose(player,'sword-domain',now,d);
     endMeditation(player.health, now);
     player.health.lastCombatAt = now;
     domains.push({ws, player, map:player.map, room:player.dungeonRoom, c, at:now, x, y, pulsed:0, struck:new Set(), exploded:false});
@@ -1763,6 +1792,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const arena = player.map === arenaMap && Boolean(player.arenaSequence);
     const at = now + (arena ? arenaCastLeadMs : 0);
     const blade = {ws, player, map:player.map, room:player.dungeonRoom, c, at, arena, x, y, aim,pvp:arena || input.pvp === true && !safeMaps.has(player.map)};
+    startSwordPose(player,'heaven-blade',at,directionFromVector(aim.x,aim.y));
     heavenBlades.push(blade);
     if (blade.pvp) player.bladeLock = {cast:blade, until:at + heavenBladeLockEnd(blade)*1000};
     for (const [other] of inPlayerRoom(player)) {
@@ -2290,9 +2320,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const guardRemaining = player.guard.until - now;
       const lungeAge = player.swordLunge ? now - player.swordLunge.at : swordLungeSampleWindowMs;
       if (lungeAge >= swordLungeSampleWindowMs) player.swordLunge = null;
-      const domainPose = player.domainPose;
-      const domainAge = domainPose ? (now - domainPose.at) / 1000 : swordDomainTiming.busy;
-      if (domainAge >= swordDomainTiming.busy) player.domainPose = null;
+      if (player.swordPose?.until<=now) player.swordPose=null;
+      const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
+      const poseAge=pose ? (now-pose.at)/1000 : 0;
       byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
@@ -2315,8 +2345,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         sn:player.stunUntil > now ? 1 : undefined,
         sl:lungeAge < swordLungeDurationMs && player.stunUntil <= now && !player.health.deadUntil
           ? [player.swordLunge.direction,lungeAge/1000,player.swordLunge.axis.x,player.swordLunge.axis.y] : undefined,
-        sd:domainAge < swordDomainTiming.busy && player.stunUntil <= now && !player.health.deadUntil
-          ? [domainPose.direction,domainAge] : undefined,
+        sc:pose && poseAge>=0 && poseAge<castPoseDuration[pose.action]
+          ? [pose.action,pose.direction,poseAge] : undefined,
+        sd:pose?.action==='sword-domain' && poseAge<swordDomainTiming.busy
+          ? [pose.direction,poseAge] : undefined,
         j:player.caveMotion || age < jumpPoseTimeoutMs ? j : undefined,
         jl:jl ? Math.max(0, jl - age / 1000) : undefined});
     }

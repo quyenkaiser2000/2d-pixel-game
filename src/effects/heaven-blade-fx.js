@@ -7,7 +7,7 @@
    chạm đất: sao nổ trắng, sàn nóng chảy, sóng xung kích, đá và sạn văng, bụi lăn hai phía;
    dải đất nổ nối tiếp từ gần ra xa (cột sáng, tia lửa, rãnh nứt cháy rồi nguội);
    cuối cùng cự kiếm tách lại thành 46 thanh, vút lên rồi lượn về xoáy quanh người thi triển và tan thành hạt sáng. */
-import {Painter, Rng, TAU, WHITE, clamp, createCompositor, createFrame, ease, hex, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, clamp, createCompositor, createFrame, ease, hex, seg, smooth} from './pixel-fx/painter.js';
 import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
@@ -327,7 +327,7 @@ export function createHeavenBladeFx(reducedEffects = {}) {
     return state;
   }
 
-  function bounds(casts, project) {
+  function bounds(casts, project, view) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const grow = (x, y, z, pad) => {
       const [px, py] = project(x, y, z);
@@ -340,13 +340,23 @@ export function createHeavenBladeFx(reducedEffects = {}) {
       grow(ex, ey, 0, 80);
       grow(ex, ey, 100, 40);
     }
-    x0 = Math.floor(x0); y0 = Math.floor(y0);
+    x0 = Math.max(Math.floor(x0),view?.left ?? -Infinity);
+    y0 = Math.max(Math.floor(y0),view?.top ?? -Infinity);
+    x1 = Math.min(x1,view?.right ?? Infinity);
+    y1 = Math.min(y1,view?.bottom ?? Infinity);
     return {x0, y0, w:Math.min(maxSide, Math.ceil(x1) - x0), h:Math.min(maxSide, Math.ceil(y1) - y0)};
   }
 
   function draw(ctx, project, layer, casts) {
     if (!casts.length) return;
-    const reduced = Boolean(reducedEffects.matches), region = bounds(casts, project);
+    const view=canvasViewport(ctx);
+    // A distant cast must not drag the 720px buffer away from the viewer.
+    if (view) casts=casts.filter(cast=>{
+      const [x,y]=project(cast.x,cast.y);
+      return !outsideViewport(view,x,y,heavenBladeEffect.length+140);
+    });
+    if (!casts.length) return;
+    const reduced = Boolean(reducedEffects.matches), region = bounds(casts, project, view);
     if (!(region.w > 0 && region.h > 0)) return;
     if (!frame || frame.w !== region.w || frame.h !== region.h) { frame = createFrame(region.w, region.h, region.x0, region.y0); painter = new Painter(frame); }
     frame.ox = region.x0; frame.oy = region.y0; frame.color.fill(0); frame.light.fill(0);

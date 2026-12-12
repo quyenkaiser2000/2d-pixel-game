@@ -31,16 +31,21 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
     cell, slot:Number(cell.dataset.hotbarSlot), emptyKey:cell.querySelector(':scope > kbd'),
     comboButton:cell.querySelector('#strike'), skill:null, controls:null
   }));
+  const dash=bar.ownerDocument.getElementById('dash');
+  const jump=bar.ownerDocument.getElementById('jump');
   const primaryArt = primaryButton.querySelector('.hud-skill-art');
   const primaryLabel = primaryButton.querySelector('.hud-action-label');
   const primaryControls = {button:primaryButton, timer:primaryButton.querySelector('.hud-skill-timer')};
 
-  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0} = {}) {
+  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0, queued} = {}) {
+    dash?.toggleAttribute('data-queued',queued==='dash');
+    jump?.toggleAttribute('data-queued',queued==='jump');
     const {player} = hero;
     for (const binding of slots) {
       const {cell, slot, emptyKey, comboButton} = binding;
       const skill = book.skillAt(slot);
       const isPrimary = slot === 1;
+      if (comboButton) comboButton.toggleAttribute('data-queued',queued==='basic-attack');
       if (binding.skill !== skill) {
         binding.skill = skill;
         binding.controls = skill && skill.action !== 'basic-attack' ? createSkillButton(slot, skill) : null;
@@ -68,6 +73,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
       for (const control of controls) {
         if (!control) continue;
         const {button, timer} = control;
+        button.toggleAttribute('data-queued',Boolean(queued && queued===skill.action));
         button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
         button.toggleAttribute('data-skill-return', skill === returnSkill);
         button.toggleAttribute('data-skill-powered', powered.includes(skill));

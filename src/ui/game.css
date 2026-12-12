@@ -818,6 +818,11 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 .hud-slot .hud-skill { pointer-events: auto }
 .hud-skill-art { position: absolute; inset: 2px; background: url("../../assets/ui/hud-skills.png") 0 0 / 200% 100% no-repeat }
 .hud-skill-art[data-skill-icon]:not([data-skill-icon="sword-qi"]) { background-image: none }
+/* Lệnh đã nhận, chờ đến nhịp có thể thực hiện. */
+.hud-slot button[data-queued], .hud-actions button[data-queued] {
+  outline: 2px solid #83f7dc;
+  outline-offset: 1px;
+}
 .hud-slot .hud-skill[aria-disabled="true"] .hud-skill-art { filter: brightness(.55) }
 .hud-skill-timer {
   position: absolute;

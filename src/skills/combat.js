@@ -50,6 +50,7 @@ const inputWindow = .18;
 
 export function createCombat({hero, move, stopSliding, cancelRun}, world, input, effects, hud, {
   canAct:canActBase=()=>true,
+  inSwordCastZone=()=>true,
   targetDirection=()=>0,
   acquireBasicAttackTarget=()=>{},
   hitEnemy=()=>false,
@@ -230,8 +231,16 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
   const windingUp = () => castLockLeft()>0;
   const recovering = () => fight.index>=0 && fight.age<techniques[fight.index].release;
-  const canStartCast = () => canAct() && hero.hp>0 && !dash.active && !recovering() &&
+  const canStartAction = () => canAct() && hero.hp>0 && !dash.active && !recovering() &&
     hero.jumpProgress===undefined && !windingUp();
+
+  function checkSwordZone() {
+    if (inSwordCastZone()) return true;
+    spiritNotice=1.2;
+    showStatus('Vào khu giao chiến để dùng kiếm kỹ');
+    return false;
+  }
+  const canStartCast = () => canStartAction() && checkSwordZone();
 
   function spiritCasterPose() {
     if (hero.hp<=0 || hero.stunned) return;
@@ -260,7 +269,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function requestJump() {
     if (bufferKnockdownRecovery(requestJump)) return false;
     if (body.busy()) return false;
-    if (!canStartCast() || hero.jumpLanding>.04) return false;
+    if (!canStartAction() || hero.jumpLanding>.04) return false;
     meditation.stop();
     stopSliding();
     dismount();
@@ -323,7 +332,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function requestDash() {
     if (bufferKnockdownRecovery(requestDash)) return true;
-    if (body.busy() || !canAct() || hero.hp<=0 || hero.stamina<dashStaminaCost || dash.active || dash.cooldown>inputWindow) return false;
+    const sword=!hero.bodyStance && !hero.talismanStance;
+    if (body.busy() || !canAct() || hero.hp<=0 || hero.stamina<dashStaminaCost || dash.active || dash.cooldown>(sword ? inputWindow : .12)) return false;
     if (castLockLeft()>inputWindow) return false;
     meditation.stop();
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
@@ -331,7 +341,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (hero.jumpProgress!==undefined) {
       return !jump.usedDash && !dash.cooldown && (1-hero.jumpProgress)*jumpDuration>=.06 && startDash(true);
     }
-    dash.requested=Math.max(inputWindow+.02, recovering() ? techniques[fight.index].release-fight.age+.05 : 0);
+    dash.requested=sword ? Math.max(inputWindow+.02, recovering() ? techniques[fight.index].release-fight.age+.05 : 0) : .55;
     if (!windingUp() && !recovering() && !dash.cooldown) return startDash();
     return true;
   }
@@ -745,7 +755,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function castGuardianSword() {
-    if (!canAct() || hero.hp<=0 || guardianCast) return false;
+    if (!canAct() || hero.hp<=0 || guardianCast || !checkSwordZone()) return false;
     guardianCast = createGuardianSwordCast(hero,getGuardianSwordProfileForTier(hero.player.tier));
     markCombat();
     qiDelay = qiRecoveryDelay;
@@ -854,10 +864,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       target:follow, id:++localCastId, owner:'local'});
     cast.targetKey = chosenKey;
     cast.pvp = fluidSwordMovement() && Boolean(chosenKey?.startsWith('p:'));
+    markCombat();
     commitCast('flying-sword',cast);
     cast.serverId = announceFlyingSword(cast);
     swordCasts.push(cast);
-    markCombat();
     qiDelay = qiRecoveryDelay;
     spiritNotice = 1.6;
     showStatus('Ngự Kiếm Phi Hồng');
@@ -932,7 +942,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   // Kiếm Khí Hộ Thể: bật tức thì, vẫn đi lại và đánh bình thường; máy chủ quyết định đỡ, ở đây chỉ vẽ.
   function castSwordGuard() {
-    if (!canAct() || hero.hp <= 0) return false;
+    if (!canAct() || hero.hp <= 0 || !checkSwordZone()) return false;
     dismount();
     guardUntil = clock() + swordGuardEffect.duration;
     quickGesture={action:'sword-guard',at:clock(),direction:hero.direction};

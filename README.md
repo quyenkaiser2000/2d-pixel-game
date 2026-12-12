@@ -37,13 +37,16 @@ Khi chơi qua Internet, giữ server lắng nghe ở `127.0.0.1` và dùng đư�
 
 | Thao tác | Bàn phím hoặc chuột |
 | --- | --- |
-| Di chuyển và chọn hướng chém | WASD hoặc các phím mũi tên |
-| Chém và nối ba đòn | 1, J, Space hoặc nút kỹ năng |
+| Di chuyển và chọn hướng khi chưa khóa mục tiêu | WASD hoặc các phím mũi tên |
+| Chém và nối ba đòn Kiếm Khí | 1, J hoặc nút kỹ năng chính |
+| Nhảy | Space hoặc nút Nhảy |
 | Lướt | Shift hoặc nút Lướt |
 | Khóa hoặc bỏ khóa Tuyết Lang | Q hoặc nút Khóa mục tiêu |
 | Tương tác ở Tông Môn | E hoặc nút hiện khi tới gần |
 
-Trên điện thoại, dùng các nút di chuyển, Chém, Lướt và Khóa mục tiêu trên màn hình.
+Với **Kiếm Tu**, khóa mục tiêu bằng **Q** để vừa đi ngang hoặc lùi vừa chém về phía địch. Hoành Trảm giữ 70% tốc độ chạy, Nghịch Vũ giữ 60% và Xuyên Tuyết giữ 35% rồi tăng dần khi thu kiếm. Bấm **J** khi lướt để nối đòn, hoặc khi nhảy để chém lúc tiếp đất. Trong 180 mili giây cuối trước khi được phép ra chiêu, bạn có thể bấm trước một kỹ năng. Viền sáng trên ô kỹ năng báo lệnh đang chờ.
+
+Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém, Nhảy, Lướt hoặc kỹ năng.
 
 ## Tìm mã theo tính năng
 

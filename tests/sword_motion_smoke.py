@@ -81,6 +81,18 @@ CHECK_SPRITES = """async () => {
           count++;
         }
       }
+      // Run the full effect passes separately from the sprite assertions.
+      if(direction===1) {
+        for (const reduced of [true,false]) {
+          reducedEffects.matches=reduced;
+          const project=(x,y,z=0)=>[x,y-z];
+          combat.drawSpiritEffects(ctx,project,'back');
+          view.drawDashGhosts();
+          view.drawAfterimages();
+          view.drawHero();
+          combat.drawSpiritEffects(ctx,project,'front');
+        }
+      }
       reducedEffects.matches = false;
     }
     step(5);
@@ -121,7 +133,39 @@ CHECK_SPRITES = """async () => {
       step(132);
     }
   }
-  return count;
+  // Interpolate two server samples while the remote actor backs away
+  // from the target. Both a moving stride and an armed pose must survive.
+  const {createRemoteRenderer,presence}=await import('/src/net/presence.js');
+  const {createPresenceTimeline}=await import('/src/net/presence-timeline.js');
+  const {castPoseDuration}=await import('/src/skills/sword-poses.js');
+  const reducedEffects={matches:false};
+  const others=createRemoteRenderer(ctx,atlases,{reducedEffects},.225);
+  let checked=0;
+  for(const [appearance,skin] of looks){
+    for(const action of Object.keys(castPoseDuration)){
+      for(const reduced of [false,true]){
+        reducedEffects.matches=reduced;
+        const state={id:42,x:40,y:106,appearance,skin,d:1,h:150,mh:150,sc:[action,1,.08]};
+        const timeline=createPresenceTimeline();
+        timeline.push(state,now-70,now-70);
+        timeline.push({...state,x:36,sc:[action,1,.146]},now-4,now-4);
+        presence.remotes().set(42,{timeline,shown:{x:40,y:106},state});
+        const time=now+50;
+        others.update(1/60,time);
+        const actor=others.actor(42);
+        if(!actor.stride || actor.direction!==1 || actor.moveDirection!==-1) throw Error('lost movement');
+        armed=false;
+        ctx.setTransform(3,0,0,3,0,0);
+        ctx.clearRect(0,0,96,120);
+        others.draw(()=>true);
+        if(!armed) throw Error('remote pose missing '+[appearance,skin,action,reduced]);
+        checked++;
+        now+=100;
+      }
+    }
+  }
+  presence.remotes().delete(42);
+  return {count,checked};
 }"""
 
 
@@ -139,7 +183,10 @@ def run():
                 page.on('pageerror', lambda error: failures.append(str(error)))
                 page.add_init_script(f'({OBSERVE_CANVAS})()')
             desktop.goto(url + 'README.md')
-            count = desktop.evaluate(CHECK_SPRITES)
+            checks = desktop.evaluate(CHECK_SPRITES)
+            count = checks['count']
+            assert count == 1200 and checks['checked'] == 80, checks
+            print(f"{checks['checked']} remote movement and casting samples.")
             print(f'{count} samples across 5 appearances, 8 directions and both effect modes.')
             desktop.add_init_script("""localStorage.setItem('luyen-kiem:skills:v1:thanh-van',
                 JSON.stringify({learned:['ngu-kiem-phi-hong'],slots:[null,'ngu-kiem-phi-hong']}));""")

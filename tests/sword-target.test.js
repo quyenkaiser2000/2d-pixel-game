@@ -89,11 +89,13 @@ test('Giữ hướng di chuyển khi gửi vị trí ngay trước đợt phi ki
   });
   t.mock.method(presence,'sendMoonSword',()=>sent.push('moon'));
   t.mock.method(presence,'sendFlyingSwordCast',()=>sent.push('flying'));
+  t.mock.method(presence,'sendGuard',()=>sent.push('guard'));
   const pvp = createPvp({hero,walkIntent:()=>intent});
   t.after(()=>pvp.dispose());
   pvp.announceMoonSword();
   pvp.announceFlyingSword({});
-  assert.deepEqual(sent,['move','moon','move','flying']);
+  pvp.announceGuard();
+  assert.deepEqual(sent,['move','moon','move','flying','move','guard']);
 });
 
 test('Ngự Kiếm lấy điểm cắm trên thân boss từ gốc thi triển khi nhân vật chạy ngang',t=>{
@@ -132,4 +134,23 @@ test('Thiên Kiếm ưu tiên khóa tay, giữ hướng đã đệm và không t
   axes.x=-1;
   assert.equal(combat.withSwordAim(aimed,cast),true);
   assert.deepEqual(aim,[front.x,front.y]);
+});
+
+test('Đồng bộ khu dùng kiếm kỹ ở Động Băng Mạch và Bắc Minh khi chơi trực tuyến',t=>{
+  let map=iceVeinMapId, online=true;
+  const hero={x:1680,y:2112,hp:100};
+  t.mock.method(presence,'map',()=>map);
+  t.mock.method(presence,'serverMotion',()=>online);
+  const pvp=createPvp({hero});
+  t.after(()=>pvp.dispose());
+  assert.equal(pvp.inSwordCastZone(),false);
+  Object.assign(hero,iceBatCampEntrance);
+  assert.ok(pvp.inSwordCastZone());
+  map=seaMapId;
+  assert.equal(pvp.inSwordCastZone(),false);
+  Object.assign(hero,kunBoss.focus);
+  assert.ok(pvp.inSwordCastZone());
+  online=false;
+  Object.assign(hero,origin);
+  assert.ok(pvp.inSwordCastZone());
 });

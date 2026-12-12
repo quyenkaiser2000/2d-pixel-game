@@ -26,6 +26,17 @@ function rig(options={},posts=[]) {
   return {hero,combat,controls,axes,advance,route,input};
 }
 
+test('Đã xuống thú ngay khi gửi tư thế đầu tiên của Ngự Kiếm và Hộ Thể',()=>{
+  for (const [method,announce] of [['castFlyingSword','announceFlyingSword'],['castSwordGuard','announceGuard']]) {
+    const sent=[];
+    const {hero,combat,controls}=rig({[announce]:()=>sent.push(hero.mounted)});
+    assert.ok(combat.toggleMount());
+    assert.ok(hero.mounted);
+    assert.ok(controls[method]());
+    assert.deepEqual(sent,[undefined]);
+  }
+});
+
 test('Chạy ngang trong cả ba thức vẫn chém về mục tiêu và không cộng dồn bước đâm',()=>{
   for (const hz of [30,60,120]) {
     const hits=[];
@@ -171,4 +182,31 @@ test('Đang di chuyển, bật hộ thể không thay đổi tâm và tư thế 
   advance(.15);
   assert.equal(combat.fight.index,0);
   assert.equal(hero.direction,-1);
+});
+
+test('Ngoài khu giao chiến không trừ chân khí hoặc hồi chiêu và vẫn có thể nhảy, lướt, chém',()=>{
+  const {hero,controls,combat}=rig({inSwordCastZone:()=>false});
+  const book=createSkillCasting();
+  const qi=hero.qi;
+  for (const [action,cast] of [['sword-domain',controls.castSwordDomain],['sword-lunge',controls.castSwordLunge],
+      ['guardian-sword',controls.castGuardianSword],['sword-guard',controls.castSwordGuard]]) {
+    const skill=getSkillCatalog('kiem-tu').find(s=>s.action===action);
+    assert.ok(skill);
+    assert.equal(book.castSkill(hero,skill,cast),false);
+    assert.equal(book.remaining(hero.player,skill.id),0);
+    assert.equal(hero.qi,qi);
+  }
+  assert.equal(combat.spiritCasterPose(),undefined);
+  assert.ok(combat.requestJump());
+  assert.ok(combat.requestDash());
+  assert.ok(controls.attack());
+});
+
+test('Chỉ Kiếm Tu nhận lệnh lướt sớm 180 ms',()=>{
+  for (const stance of ['bodyStance','talismanStance',null]) {
+    const {hero,combat}=rig();
+    if (stance) hero[stance]=true;
+    combat.dash.cooldown=.15;
+    assert.equal(combat.requestDash(),!stance);
+  }
 });

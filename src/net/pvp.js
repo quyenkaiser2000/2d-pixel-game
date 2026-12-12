@@ -745,6 +745,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     },
     announceJump:direction=>presence.sendMotionAction('jump',direction),
     serverMotion:presence.serverMotion,
+    // The server ignores spell requests outside the boss room and bat camp.
+    // Avoid predicting a lunge or channel there and spending qi on a rejected cast.
+    inSwordCastZone:()=>!presence.serverMotion() || worldEncounter().arena(hero.x,hero.y) ||
+      (presence.map()===iceVeinMapId && inIceBatCamp(hero.x,hero.y)) || presence.hunts().length>0,
     announceGoldenWolf(cast) {
       publishAction();
       return presence.sendGoldenWolf(cast);
@@ -762,7 +766,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       publishAction();
       return presence.sendSwordDomain(cast);
     },
-    announceGuard:() => presence.sendGuard(),
+    announceGuard() {
+      publishAction();
+      return presence.sendGuard();
+    },
     announceHeavenBlade(cast) {
       publishAction();
       return presence.sendHeavenBlade(cast);

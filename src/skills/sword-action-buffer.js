@@ -56,7 +56,9 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
     // Bound collision and action transitions even when the display drops frames.
     advanceCombat(dt) {
       const sword=!hero.bodyStance && !hero.talismanStance;
-      const steps=sword || pvp.active() ? Math.max(1,Math.ceil(dt*60)) : 1;
+      // A nominal 60 Hz browser frame can be rounded to 16.7 ms.
+      const steps=sword ? Math.max(1,Math.ceil(dt/.017))
+        : pvp.active() ? Math.max(1,Math.ceil(dt*60)) : 1;
       for (let i=0;i<steps;i++) {
         combat.update(dt/steps);
         swordActions.flush();

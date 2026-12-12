@@ -24,7 +24,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     announcePveCast:(...args)=>pvp.announcePveCast(...args),
     announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash, announceJump:pvp.announceJump,
-    stepInOnStrike:()=>!pvp.serverMotion(),
+    stepInOnStrike:()=>!pvp.serverMotion(), inSwordCastZone:pvp.inSwordCastZone,
     fluidSwordMovement:pvp.active,
     hasPvpOpponent:pvp.hasPvpOpponent,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,

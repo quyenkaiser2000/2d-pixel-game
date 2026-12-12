@@ -60,6 +60,24 @@ test('Hổ xuất chiến tăng tốc trên bản đồ PvE và hết hiệu l�
   assert.ok(Math.abs(motion.snapshot().x-40-13.65*2.25)<.001);
 });
 
+test('Bước chém PvE nhận đúng tăng tốc từ Hổ hoặc Lộc và trả về tốc độ từng thức khi hết hiệu lực',()=>{
+  for (const [kind,boost] of [['tiger',1.25],['deer',1.18]]) {
+    for (const [index,technique] of techniques.entries()) {
+      const owner=player();
+      owner[kind]={tier:3,deployed:true};
+      owner[kind+'Effect']={boost,started:0,until:101};
+      const motion=createPveMotion(owner,{origin:{x:40,y:100},canWalk:()=>true,now:0});
+      motion.input({q:1,move:[1,0],f:[index,-2,0]},0);
+      motion.beginMelee(index,0,0);
+      motion.advance(100);
+      const baseStep=13.65*technique.mobility;
+      assert.ok(Math.abs(motion.snapshot().x-40-baseStep*boost)<.001,kind);
+      motion.advance(200);
+      assert.ok(Math.abs(motion.snapshot().x-40-baseStep*(boost+1))<.001,kind);
+    }
+  }
+});
+
 test('Kiếm Khí PvE cho đi ngang theo từng thức, gửi lại tư thế không làm hết khóa sớm',()=>{
   for (const [index,technique] of techniques.entries()) {
     const motion=createPveMotion(player(),{origin:{x:40,y:100},canWalk:()=>true,now:0});

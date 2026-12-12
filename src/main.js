@@ -1191,7 +1191,7 @@ const input = createInput(hud, {
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    autoCombat.stop({keepTarget:true});
+    autoCombat.stop({keepTarget:practicePath==='sword'});
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
     if (!selected || hero.hp<=0 || hero.qi<(selected.qiCost??0)) return;
@@ -1203,8 +1203,8 @@ const input = createInput(hud, {
     }
     else session.swordActions?.queue(selected.action, cast, cooldown);
   },
-  dash: () => { autoCombat.stop({keepTarget:true}); if (!pendingMap) game?.dash(); },
-  jump: () => { autoCombat.stop({keepTarget:true}); if (!pendingMap) game?.jump(); },
+  dash: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.dash(); },
+  jump: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
   meditate: () => {
     autoCombat.stop();
@@ -1579,7 +1579,7 @@ view.addEventListener('pointerdown', async event => {
     return;
   }
   event.preventDefault();
-  autoCombat.stop({keepTarget:event.button===2});
+  autoCombat.stop({keepTarget:practicePath==='sword' && event.button===2});
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
@@ -2058,7 +2058,7 @@ function tick(now) {
       }
       syncOnlinePractice();
       const axes=input.axes();
-      if (axes.x || axes.y) autoCombat.stop({keepTarget:true});
+      if (practicePath==='sword' && (axes.x || axes.y)) autoCombat.stop({keepTarget:true});
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
         followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
       if (flyingCrane && liveHero) {

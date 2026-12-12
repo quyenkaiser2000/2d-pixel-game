@@ -1,285 +1,523 @@
-import {preloadConPair} from '../characters/con-pair-art.js';
-import {conMount,craneMounts,isMounted} from '../characters/mounts.js';
-import {craneBait,craneFood,craneFeather,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
-  craneXpThresholds,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,craneJourney,mountSlotCount,craneAptitude,craneEvolutionTrialDone} from '../characters/crane.js';
+import {conMount,craneMounts,getMount,isMounted} from '../characters/mounts.js';
+import {craneBait,craneFood,craneFeather,craneQuill,craneFlockGuide,craneProfile,craneTraits,craneTraitNotes,craneTalents,craneHighTalents,
+  craneXpThresholds,craneEvolutions,craneSkills,craneGear,craneAttributes,craneRoutes,craneSpeedBonus,
+  craneJourney,mountSlotCount,craneAptitude,craneEvolutionTrialDone,craneMaterials} from '../characters/crane.js';
+import {equippedHuntLook,huntLookById} from '../characters/hunt-cosmetics.js';
 import {setText} from './hud.js';
+import {materialIcon} from './loot-icons.js';
+import {bindMountPreview} from './mount-preview.js';
 
-const pages={profile:'Hồ sơ',path:'Tiến hóa',skills:'Kỹ năng',talents:'Thiên phú',gear:'Trang bị'};
-const element=(tag,text)=>{
+const pages={overview:'Tổng quan',training:'Bồi dưỡng',path:'Tiến hóa',skills:'Kỹ năng',talents:'Thiên phú',gear:'Trang bị'};
+const number=new Intl.NumberFormat('vi-VN');
+const percent=new Intl.NumberFormat('vi-VN',{style:'percent',signDisplay:'always',maximumFractionDigits:1});
+const materials={
+  [craneFood]:{label:'Thức Ăn Linh Thú',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
+  [craneFeather]:{label:'Lông Hạc Rụng',source:'Bãi lau và Trúc Nha Thử ở Khê Trúc'},
+  [craneBait]:{label:'Mồi Thuần Hạc',source:'Bãi thuần hóa ở Khê Trúc'},
+  [craneQuill]:{label:'Linh Vũ Sơ Khai',source:'Chăm sóc Hạc bị thương ở Khê Trúc'},
+  ...Object.fromEntries(craneMaterials.map(item=>[item.id,item]))
+};
+const skillText={
+  'thanh-phong':'Giải làm chậm PvE và tăng 15% tốc độ trong 3,2 giây.',
+  'vu-ho':'Tạo khiên trong 4,7 giây. Khiên cơ bản bằng 8% máu tối đa và tăng theo Sinh lực, Linh Vũ.',
+  'dan-phong':'Đánh dấu chỗ đứng trong 5,5 giây. Dùng lại để về trong 100 bước nếu đường thông.'
+};
+const attributeText={
+  life:'+0,2% máu tối đa vào lượng khiên Vũ Hộ mỗi điểm.',
+  guard:'Giảm thêm 0,3% sát thương nhận khi Hạc hỗ trợ PvE mỗi điểm.',
+  agility:'+0,1% tốc độ cưỡi mỗi điểm.',
+  power:'+0,4% sát thương khi Hạc hỗ trợ PvE mỗi điểm.'
+};
+const trialText=['Chăm sóc Hạc bị thương','Vượt ba luồng gió Khê Trúc',
+  'Triệu Hạc và hạ Trúc Nha Trấn Gió','Hộ tống đàn Hạc qua hai luồng gió và bảo vệ bãi đáp'];
+const newArt={
+  yen:'yen',vu:'vu','thanh-phong':'gio','vu-ho':'vu','dan-phong':'gio',
+  'hac-bi-kip-vu-ho':'bi-kip','hac-bi-kip-dan-phong':'bi-kip',
+  'hac-vuot-gio':'vu','hac-tien-vu':'vu'
+};
+
+function element(tag,text,className) {
   const node=document.createElement(tag);
   if (text) node.textContent=text;
+  if (className) node.className=className;
   return node;
-};
-function button(label,run,disabled=false) {
-  const node=element('button',label);
+}
+
+function button(label,run,disabled=false,className) {
+  const node=element('button',label,className);
   node.type='button';
   node.disabled=disabled;
   node.addEventListener('click',run);
   return node;
 }
-const skillText={
-  'thanh-phong':'Giải làm chậm PvE, tăng 15% tốc độ trong vài giây.',
-  'vu-ho':'Tạo khiên chặn sát thương từ quái. Sinh lực và Linh Vũ tăng lượng khiên.',
-  'dan-phong':'Đánh dấu vị trí. Dùng lại để trở về trong phạm vi 100 bước và cần đường thông.'
-};
+
+function icon(id) {
+  if (!newArt[id]) return materialIcon(id==='hac-van-thach'?'trieu-ngoc':id);
+  const image=element('img');
+  image.src=new URL(`../../assets/ui/mounts/${newArt[id]}.webp`,import.meta.url).href;
+  image.alt='';
+  return image;
+}
+
+function card(parent,title,description,art) {
+  const section=element('section',null,'mount-card');
+  const head=element('div',null,'mount-card-heading');
+  if (art) head.append(art);
+  const text=element('div');
+  text.append(element('h4',title));
+  if (description) text.append(element('p',description));
+  head.append(text);
+  section.append(head);
+  parent.append(section);
+  return section;
+}
+
+function fact(parent,label,value,description,art) {
+  const row=element('div',null,'mount-fact');
+  if (art) row.append(art);
+  const text=element('div');
+  text.append(element('span',label));
+  if (description) text.append(element('small',description));
+  row.append(text,element('strong',value));
+  parent.append(row);
+  return row;
+}
+
+function meter(parent,label,value,max,text) {
+  const progress=element('progress');
+  progress.max=max;
+  progress.value=value;
+  progress.setAttribute('aria-label',label);
+  fact(parent,label,text);
+  parent.append(progress);
+}
+
+function costsFor(gear,rank) {
+  return rank?{[gear.enhance]:rank,[craneFeather]:rank*2}:gear.cost;
+}
+
+function materialFact(parent,id,stock,need) {
+  const {label,source}=materials[id]??{label:id,source:''};
+  const held=stock[id]??0;
+  const row=fact(parent,label,need===undefined?number.format(held):`${held}/${need}`,source,icon(id));
+  if (need!==undefined && held<need) row.dataset.missing='';
+}
+
 const progressFor=(bird,route)=>route.escort ? bird.escort>route.escort : bird.routes.includes(route.id);
 
-export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOnline,craneLive,craneOpen}) {
+export function bindMountPanel(panel,{toggleMount,craneGuide,craneAction,craneOnline,craneLive}) {
   const find=selector=>panel.querySelector(selector);
   const action=find('[data-mount-toggle]');
   const status=find('[data-mount-status]');
-  const active=find('[data-mount-riding]');
-  const image=find('[data-mount-image]');
   const controls=find('[data-crane-controls]');
-  const speed=new Intl.NumberFormat('vi-VN',{style:'percent',signDisplay:'always',maximumFractionDigits:1});
-  const number=new Intl.NumberFormat('vi-VN');
   const slots=find('[data-mount-slots]');
-  let hero, chosen='con', page='profile', busy=false, confirming;
+  const tabs=find('[data-mount-tabs]');
+  const collapse=find('[data-mount-collapse]');
+  const metrics=find('[data-mount-metrics]');
+  const preview=bindMountPreview(panel);
+  let hero,chosen,tab='overview',inspectingTier,busy=false,confirming;
+  let viewed;
 
   const mountFor=bird=>craneMounts[(bird?.tier??1)-1];
   const nameOf=bird=>bird.name||mountFor(bird).name;
   const stable=()=>hero.player.journeys[craneJourney];
+  const setStatus=text=>setText(status,text);
 
-  const note=text=>controls.append(element('p',text));
-  const add=(label,run,disabled)=>controls.append(button(label,run,busy||disabled));
+  function act(parent,label,run,reason,kind='mount-secondary',key=label) {
+    const node=button(label,run,busy||Boolean(reason),kind);
+    node.dataset.mountKey=key;
+    parent.append(node);
+    if (reason) parent.append(element('small',reason,'mount-action-reason'));
+    return node;
+  }
+
+  function guide(parent,id,label) {
+    return act(parent,label,()=>craneGuide(id));
+  }
+
   async function perform(id,targetId) {
     if (busy) return;
+    const birdId=craneProfile(hero.player)?.id;
+    const releaseIndex=confirming?.index;
     busy=true;
-    setText(status,'');
+    setStatus('Đang lưu…');
     render();
     try {
-      const birdId=craneProfile(hero.player)?.id;
       const result=await craneAction({action:'crane',id,targetId,birdId});
       if (result && id==='release-crane') {
-        chosen='empty-'+confirming.index;
+        chosen='empty-'+releaseIndex;
+        tab='overview';
         confirming=undefined;
       }
-      setText(status,result?.message??'Đang ghi tiến độ, thử lại sau.');
-    } catch (error) { setText(status,error.message); }
+      setStatus(result?.message??'Đang ghi tiến độ, thử lại sau.');
+    } catch (error) { setStatus(error.message); }
     finally { busy=false; render(); }
   }
-  const command=(id,label,disabled)=>add(label,()=>perform(id),disabled);
-  const guide=(id,label)=>add(label,()=>craneGuide(id));
 
-  function profilePage(bird,stock) {
-    const next=craneXpThresholds[Math.min(49,bird.level)];
-    const base=craneXpThresholds[bird.level-1];
-    note(`Cấp ${bird.level}/50 · ${craneTraits[bird.trait]} · Thân mật ${bird.bond}/100`);
-    const progress=element('progress');
-    progress.max=Math.max(1,next-base);
-    progress.value=bird.level===50?1:bird.xp-base;
-    progress.setAttribute('aria-label','Kinh nghiệm đến cấp kế tiếp');
-    controls.append(progress);
-    note(craneTraitNotes[bird.trait]);
-    const form=element('form');
-    form.className='crane-rename';
-    const input=element('input');
-    input.placeholder='Tên riêng của Hạc';
-    input.setAttribute('aria-label','Tên riêng của Hạc');
-    input.value=bird.name;
-    input.maxLength=24;
-    input.disabled=busy;
-    const save=element('button','Đặt tên');
-    save.disabled=busy;
-    form.append(input,save);
-    form.addEventListener('submit',event=>{ event.preventDefault(); void perform('rename',input.value); });
-    controls.append(form);
-    command('feed',`Cho ăn · ${stock[craneFood]??0}`,!stock[craneFood] || bird.level===50 && bird.bond===100);
-    guide('hac-bai-lau','Tới bãi lau');
-    if (bird.tier>=3) {
-      command(bird.deployed?'recall':'deploy',bird.deployed?'Thu Hạc về':'Triệu Hạc PvE',!bird.deployed&&isMounted(hero.mounted));
-      command('train',`Ghi nhận luyện tập · ${craneLive()?.craneTraining??0}`,!craneLive()?.craneTraining);
-    }
-    note(`Điểm tiềm năng còn lại ${bird.points}`);
-    for (const [id,label] of Object.entries(craneAttributes)) command('point-'+id,`${label} ${bird.attributes[id]}  +`,!bird.points);
+  function command(parent,id,label,reason,kind) {
+    return act(parent,label,()=>perform(id),reason,kind,id);
   }
 
-  function pathPage(bird,stock) {
+  function prerequisite(active,reason) {
+    return !active?'Hãy chọn Hạc này để quản lý.':reason;
+  }
+
+  function overview(bird,isCon,activeBird,isActive,stock,index) {
+    if (isCon) {
+      const box=card(controls,'Côn Bắc Minh','Cưỡi Côn để tăng 50% tốc độ di chuyển.');
+      if (activeBird && activeBird.selected!=='con') command(box,'select-con','Đặt Côn làm mặc định');
+      const appearance=card(controls,'Ngoại hình Côn','Trang bị ngoại hình từ Túi đồ, rồi chọn Bơi để xem hiệu ứng trên Côn.');
+      for (const [id,description] of [
+        ['vay-lam-ngoc','Vây ngọc chuyển động theo nhịp bơi. Nhận từ Côn Tổ hoặc đổi bằng Ấn Săn Côn.'],
+        ['vet-song-con','Hiện phía sau khi Côn di chuyển. Đổi bằng Vảy Côn Tổ.']
+      ]) {
+        const look=huntLookById.get(id);
+        const equipped=equippedHuntLook(hero.player,look.slot)?.id===id;
+        fact(appearance,look.name,equipped?'Đang dùng':stock[id]?'Đã có':'Chưa có',description,icon(id));
+      }
+      return;
+    }
+    if (!craneOnline()) {
+      card(controls,'Thuần hóa Hạc','Đăng nhập để bắt Hạc và lưu tiến độ bồi dưỡng.');
+      return;
+    }
+    if (!bird) {
+      const box=card(controls,'Thuần hóa Dã Hạc','Tư chất và tố chất được mở khi thuần hóa thành công.',icon(craneBait));
+      fact(box,'1. Lấy mồi','Trạm mồi', 'Nhấn E tại Trạm Mồi Thuần Hạc ở Khê Trúc.');
+      fact(box,'2. Khóa Dã Hạc','Q hoặc click','Chọn một con đang di chuyển ở bãi phía bắc hồ.');
+      fact(box,'3. Thuần hóa','E','Xuống thú cưỡi, đứng gần con đang khóa và giữ yên đến khi xong.');
+      materialFact(box,craneBait,stock,1);
+      const bait=Boolean(stock[craneBait]);
+      guide(box,bait?craneFlockGuide.id:'hac-ba-o',bait?'Tới Bãi Dã Hạc':'Tới trạm mồi');
+      return;
+    }
+
+    const profile=card(controls,'Hồ sơ Hạc',craneTraitNotes[bird.trait]);
+    fact(profile,'Tố chất',craneTraits[bird.trait]);
+    fact(profile,'Tư chất',number.format(bird.aptitude),'Tổng tiềm lực bẩm sinh');
+    fact(profile,'Thân mật',`${bird.bond}/100`);
+    if (isActive) {
+      const form=element('form',null,'crane-rename');
+      const input=element('input');
+      input.placeholder='Tên riêng của Hạc';
+      input.setAttribute('aria-label','Tên riêng của Hạc');
+      input.value=bird.name;
+      input.maxLength=24;
+      input.required=true;
+      input.disabled=busy;
+      const save=element('button','Đặt tên','mount-secondary');
+      save.disabled=busy;
+      form.append(input,save);
+      form.addEventListener('submit',event=>{ event.preventDefault(); void perform('rename',input.value); });
+      profile.append(form);
+      if (bird.selected!=='hac') command(profile,'select-hac','Đặt Hạc làm mặc định');
+    }
     const next=craneEvolutions[bird.tier-1];
-    if (next) {
-      note(`Lên ${craneMounts[bird.tier].name} · Cấp ${bird.level}/${next.level} · Lông Hạc Rụng ${stock[craneFeather]??0}/${next.feathers} · ${next.name} ${craneEvolutionTrialDone(bird) && stock[next.item]>0?1:0}/1`);
-      guide('hac-bai-dap','Tới bãi đáp tiến hóa');
-      if (bird.tier===1 && !bird.healed) guide(next.trial,'Đi chăm sóc Hạc bị thương');
-      if (bird.tier===3 && !bird.elite) guide(next.trial,'Tới bãi thử thách Trấn Gió');
-      if (bird.tier===4 && !bird.escort) guide(next.trial,'Tới điểm bắt đầu hộ tống');
-      if (bird.tier===4 && bird.escort===3) guide('hac-bao-ve-bai-dap','Tới bãi cần bảo vệ');
-    } else note(bird.ribbon?'Đã mở vệt gió Tiên Hạc.':'Hoàn thành Tiên Lộ để mở vệt gió khi bay.');
-    if (bird.tier>=2) {
-      note('Cưỡi Hạc, đứng sát luồng gió và nhấn E.');
-      for (const route of craneRoutes.filter(route=>bird.tier>=route.tier &&
-        (!route.escort || bird.escort>=route.escort))) {
-        const done=progressFor(bird,route);
-        const landed=craneLive()?.craneLandings?.includes(route.id);
-        if (landed&&!done) command('land-'+route.id,'Ghi nhận '+route.name);
-        else guide(route.id,route.name+(done?' · Đã qua':''));
+    const milestone=card(controls,'Mốc tiếp theo',next
+      ? `Tiến hóa thành ${craneMounts[bird.tier].name} ở cấp ${next.level}.`
+      : bird.ribbon?'Đã mở vệt gió Tiên Hạc.':'Hoàn thành Tiên Lộ để mở vệt gió Tiên Hạc.');
+    act(milestone,'Xem lộ trình tiến hóa',()=>showTab('path'));
+    const release=card(controls,'Thả Hạc');
+    const blocked=isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':bird.deployed?'Hãy thu Hạc về trước khi thả.':undefined;
+    if (confirming?.id===bird.id) {
+      const loseItem=next && bird.tier!==3 && craneEvolutionTrialDone(bird) && stock[next.item]>0;
+      release.append(element('p',`Thả ${nameOf(bird)} ở ô ${index+2} sẽ mất tiến độ, kỹ năng và đồ đã rèn của con này.`+
+        (loseItem?` Máy chủ cũng thu hồi 1 ${next.name}.`:'')));
+      act(release,'Xác nhận thả Hạc',()=>perform('release-crane',bird.id),blocked,'mount-danger');
+      act(release,'Giữ lại',()=>{ confirming=undefined; render(); });
+    } else act(release,'Thả Hạc',()=>{ confirming={id:bird.id,index}; render(); },blocked,'mount-danger');
+  }
+
+  function training(bird,stock,isActive) {
+    const box=card(controls,'Cho ăn và tăng cấp','Thức ăn tăng kinh nghiệm và thân mật.');
+    const start=craneXpThresholds[bird.level-1];
+    const end=craneXpThresholds[bird.level];
+    meter(box,'Kinh nghiệm',end?bird.xp-start:1,end?end-start:1,
+      end?`${bird.xp-start}/${end-start} EXP · Cấp ${bird.level}/50`:'Đã đạt cấp 50');
+    meter(box,'Thân mật',bird.bond,100,`${bird.bond}/100`);
+    materialFact(box,craneFood,stock,1);
+    const feedXp=(bird.tier===1?30:60)*(bird.trait===3?1.2:1);
+    const xp=Math.min(feedXp,Math.max(0,(bird.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1))-bird.xp));
+    const gain=[xp>0?`+${xp} EXP`:'',bird.bond<100?`+${Math.min(5,100-bird.bond)} thân mật`:''].filter(Boolean).join(' · ');
+    const feedReason=!gain
+      ? bird.tier===1?'Dã Hạc cần tiến hóa để tiếp tục lên cấp.':'Hạc đã đạt cấp 50 và thân mật tối đa.'
+      : !stock[craneFood]?'Thiếu Thức Ăn Linh Thú.':undefined;
+    command(box,'feed',gain?'Cho ăn · '+gain:'Cho ăn',prerequisite(isActive,feedReason),'mount-primary');
+    guide(box,'hac-bai-lau','Tới bãi lau');
+
+    const stats=card(controls,'Điểm tiềm năng',`Còn ${bird.points} điểm. Nhận thêm khi Hạc lên cấp.`);
+    for (const [id,label] of Object.entries(craneAttributes)) {
+      const value=bird.attributes[id];
+      const row=fact(stats,label,String(value),attributeText[id]);
+      const reason=prerequisite(isActive,!bird.points?'Đã hết điểm tiềm năng.':undefined);
+      const point=button('+',()=>perform('point-'+id),busy||Boolean(reason),'mount-point');
+      point.setAttribute('aria-label',`Tăng ${label} lên ${value+1}`);
+      point.title=reason??`${value} → ${value+1}`;
+      row.append(point);
+    }
+    const practice=card(controls,'Luyện tập cùng Hạc',bird.tier<3
+      ?'Mở từ Bạch Hạc. Xuống thú cưỡi rồi triệu Hạc và tự hạ quái ở Khê Trúc.'
+      :'Triệu Hạc rồi tự hạ quái ở Khê Trúc để nhận lượt luyện tập.');
+    if (bird.tier>=3) {
+      const ready=isActive?(craneLive()?.craneTraining??0):0;
+      fact(practice,'Luyện tập đã ghi nhận',String(bird.practice));
+      command(practice,'train',`Ghi nhận ${ready} lượt`,prerequisite(isActive,!ready?'Chưa có lượt luyện tập mới.':undefined));
+    }
+  }
+
+  function path(bird,stock,isActive) {
+    const box=card(controls,'Lộ trình Hạc','Chọn một bậc để xem dáng bay và điều kiện tương ứng.');
+    const ranks=element('div',null,'mount-ranks');
+    box.append(ranks);
+    for (const [i,mount] of craneMounts.entries()) {
+      const rank=i+1;
+      const choice=act(ranks,'',()=>{ inspectingTier=rank; render(); },undefined,'mount-rank','rank-'+rank);
+      const art=element('img');
+      art.src=mount.portrait;
+      art.alt='';
+      choice.append(art,element('strong',mount.name),element('small',rank===bird.tier?'Hiện tại':rank<bird.tier?'Đã qua':`Cấp ${craneEvolutions[i-1].level}`));
+      choice.setAttribute('aria-pressed',String((inspectingTier??bird.tier)===rank));
+    }
+
+    const nextRank=bird.tier+1;
+    const selectedRank=inspectingTier===undefined || inspectingTier===bird.tier ? nextRank : inspectingTier;
+    const next=craneEvolutions[selectedRank-2];
+    if (selectedRank<bird.tier) card(controls,craneMounts[selectedRank-1].name,'Đã hoàn thành bậc này.');
+    else if (next) {
+      const immediate=selectedRank===nextRank;
+      const done=immediate && craneEvolutionTrialDone(bird);
+      const box=card(controls,'Lên '+craneMounts[selectedRank-1].name,
+        immediate?undefined:'Cần tiến hóa tới '+craneMounts[selectedRank-2].name+' trước.');
+      const stage=fact(box,'Cấp độ',`${bird.level}/${next.level}`);
+      if (bird.level<next.level) stage.dataset.missing='';
+      materialFact(box,craneFeather,stock,next.feathers);
+      materialFact(box,next.item,stock,1);
+      const trial=fact(box,'Thử thách',done?'Đã xong':immediate?'Chưa xong':'Chưa mở',trialText[selectedRank-2]);
+      if (!done) trial.dataset.missing='';
+      if (!done && immediate && bird.tier===1) {
+        box.append(element('p','Cần mang 1 Thức Ăn Linh Thú để chăm sóc Hạc bị thương.'));
+        materialFact(box,craneFood,stock,1);
+      }
+      if (immediate && isActive) {
+        if (!done) {
+          if (bird.tier===1) guide(box,next.trial,'Tới chỗ Hạc bị thương');
+          if (bird.tier===3) guide(box,next.trial,'Tới thử thách Trấn Gió');
+          if (bird.tier===4 && !bird.escort) guide(box,next.trial,'Bắt đầu hộ tống');
+          if (bird.tier===4 && bird.escort===3) guide(box,'hac-bao-ve-bai-dap','Tới bãi cần bảo vệ');
+        }
+        guide(box,'hac-bai-dap','Tới bãi đáp tiến hóa');
+      }
+    } else card(controls,'Tiên Hạc',bird.ribbon?'Đã mở vệt gió Tiên Hạc.':'Hoàn thành Tiên Lộ để mở vệt gió Tiên Hạc.');
+    if (bird.tier<2) return;
+    const routes=card(controls,'Tuyến Đạp Gió','Cưỡi Hạc, đứng sát luồng gió và nhấn E.');
+    for (const route of craneRoutes.filter(route=>bird.tier>=route.tier && (!route.escort || bird.escort>=route.escort))) {
+      const done=progressFor(bird,route);
+      const landed=isActive&&craneLive()?.craneLandings?.includes(route.id);
+      const row=fact(routes,route.name,done?'Đã qua':landed?'Chờ ghi nhận':'Chưa qua');
+      if (landed&&!done) command(row,'land-'+route.id,'Ghi nhận');
+      else if (isActive) guide(row,route.id,'Chỉ đường');
+    }
+  }
+
+  function skills(bird,stock,isActive) {
+    const state=card(controls,'Hỗ trợ PvE','Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc trong game.');
+    if (bird.tier>=3) command(state,bird.deployed?'recall':'deploy',bird.deployed?'Thu Hạc về':'Triệu Hạc',
+      prerequisite(isActive,!bird.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
+    else fact(state,'Triệu Hạc','Mở ở Bạch Hạc');
+    for (const skill of craneSkills) {
+      const learned=bird.skills.includes(skill.id),studied=bird.manuals.includes(skill.id);
+      const equipped=bird.support===skill.id,unlocked=bird.tier>=skill.tier;
+      const box=card(controls,skill.name,skillText[skill.id],icon(skill.id));
+      const cooldown=(skill.cooldown-(bird.highTalent===1?2500:0))/1000;
+      fact(box,'Hồi chiêu',number.format(cooldown)+' giây');
+      if (!unlocked) {
+        fact(box,'Mở ở',craneMounts[skill.tier-1].name);
+      } else if (learned) {
+        fact(box,'Trạng thái',equipped?'Đang dùng':'Đã học');
+        if (!equipped) command(box,'equip-skill:'+skill.id,'Chọn dùng',prerequisite(isActive));
+      } else if (studied) {
+        fact(box,'Lượt luyện tập',`${bird.practice}/${skill.practice}`);
+        command(box,'learn:'+skill.id,'Học '+skill.name,prerequisite(isActive,
+          bird.practice<skill.practice?'Chưa đủ lượt luyện tập.':undefined));
+      } else if (skill.manual) {
+        materialFact(box,skill.manual,stock,1);
+        command(box,'study:'+skill.id,'Đọc bí kíp',prerequisite(isActive,!stock[skill.manual]?'Chưa có bí kíp.':undefined));
       }
     }
   }
 
-  function skillPage(bird,stock) {
-    if (bird.tier<3) { note('Bạch Hạc mở chế độ Chiến và kỹ năng hỗ trợ PvE.'); return; }
-    note('Xuống thú cưỡi, triệu Hạc rồi nhấn G hoặc chạm nút Hạc để dùng kỹ năng.');
-    note(`Luyện tập ${bird.practice} · Tự hạ quái ở Khe Trúc hoặc hoàn thành tuyến gió mới.`);
-    if (bird.tier>=4) note('Từ Vân Hạc, luyện cùng Hạc và ghé bãi lau cho thêm kinh nghiệm.');
-    for (const skill of craneSkills) {
-      const learned=bird.skills.includes(skill.id);
-      const studied=bird.manuals.includes(skill.id);
-      note(`${skill.name} · ${skillText[skill.id]}`);
-      if (bird.tier<skill.tier) { note('Mở ở '+craneMounts[skill.tier-1].name); continue; }
-      if (learned) command('equip-skill:'+skill.id,bird.support===skill.id?'Đang dùng':'Chọn '+skill.name,bird.support===skill.id);
-      else if (studied) command('learn:'+skill.id,`Học ${skill.name} · ${bird.practice}/${skill.practice}`,bird.practice<skill.practice);
-      else command('study:'+skill.id,'Đọc bí kíp '+skill.name,!stock[skill.manual]);
+  function talents(bird,isActive) {
+    for (const group of [
+      {tier:2,title:'Thiên phú Đạp Gió',options:craneTalents,selected:bird.talent,id:'talent-',
+        text:['Đổi bãi đáp để bay xa hơn.','Giảm 3 giây hồi Đạp Gió.']},
+      {tier:4,title:'Thiên phú hỗ trợ',options:craneHighTalents,selected:bird.highTalent,id:'high-talent-',
+        text:['Giảm 2,5 giây hồi kỹ năng hỗ trợ.','Kéo dài hiệu lực kỹ năng hỗ trợ thêm 1,25 giây.']}
+    ]) {
+      const box=card(controls,group.title,'Chọn một thiên phú trong nhóm.',icon(group.tier===2?'thanh-phong':'vu'));
+      const choices=element('div',null,'mount-choices');
+      box.append(choices);
+      for (const index of [1,2]) {
+        const choice=card(choices,group.options[index],group.text[index-1]);
+        const chosen=group.selected===index;
+        const reason=bird.tier<group.tier?'Mở ở '+craneMounts[group.tier-1].name:prerequisite(isActive);
+        if (chosen) fact(choice,'Trạng thái','Đang dùng');
+        else command(choice,group.id+index,'Chọn '+group.options[index],reason);
+      }
     }
   }
 
-  function talentPage(bird) {
-    if (bird.tier<2) { note('Thiên phú mở từ Linh Hạc.'); return; }
-    note('Thuận Phong đổi bãi đáp để bay xa hơn. Hồi Phong giảm 3 giây hồi Đạp Gió.');
-    for (const index of [1,2]) command('talent-'+index,craneTalents[index],bird.talent===index);
-    if (bird.tier>=4) {
-      note('Vũ Dực giảm 2,5 giây hồi kỹ năng hỗ trợ. Thanh Âm kéo dài hiệu lực.');
-      for (const index of [1,2]) command('high-talent-'+index,craneHighTalents[index],bird.highTalent===index);
-    }
-  }
-
-  function gearPage(bird) {
-    if (bird.tier<4) { note('Vân Hạc mở Yên Hạc và Linh Vũ.'); return; }
-    note('Yên Hạc tăng tốc khi cưỡi. Linh Vũ tăng hiệu lực kỹ năng hỗ trợ.');
+  function gearPage(bird,stock,isActive) {
     for (const gear of craneGear) {
-      note(bird.gear[gear.id]?`${gear.name} · Bậc ${bird.gear[gear.id]}/4`:`${gear.name} · Chưa chế tạo`);
-      if (bird.gear[gear.id]) command('equip-gear:'+gear.id,bird.gearOn.includes(gear.id)?'Tháo '+gear.name:'Trang bị '+gear.name);
+      const rank=bird.gear[gear.id]??0,equipped=bird.gearOn.includes(gear.id);
+      const description=gear.id==='yen'?'Mỗi bậc tăng 0,8% tốc độ khi cưỡi.':'Tăng thời lượng Thanh Phong và Dẫn Phong, tăng lượng khiên Vũ Hộ.';
+      const box=card(controls,gear.name,description,icon(gear.id));
+      if (bird.tier<4) {
+        fact(box,'Mở ở','Vân Hạc');
+        continue;
+      }
+      fact(box,'Trạng thái',rank?`Bậc ${rank}/4 · ${equipped?'Đang trang bị':'Trong kho'}`:'Chưa chế tạo');
+      if (rank) command(box,'equip-gear:'+gear.id,equipped?'Tháo '+gear.name:'Trang bị '+gear.name,prerequisite(isActive));
+      if (rank===4) continue;
+      const costs=costsFor(gear,rank);
+      box.append(element('h5',rank?`Nguyên liệu rèn bậc ${rank+1}`:'Nguyên liệu chế tạo'));
+      for (const [id,count] of Object.entries(costs)) materialFact(box,id,stock,count);
+      const missing=Object.entries(costs).some(([id,count])=>(stock[id]??0)<count);
+      command(box,`${rank?'refine':'forge'}:${gear.id}`,rank?`Rèn ${gear.name} lên bậc ${rank+1}`:'Chế tạo '+gear.name,
+        prerequisite(isActive,missing?'Chưa đủ nguyên liệu.':undefined),'mount-primary');
     }
-    add('Chế tạo',()=>craneOpen('craft'));
-    add('Rèn đồ',()=>craneOpen('enhancement'));
   }
+
+  function showTab(id) {
+    tab=id;
+    confirming=undefined;
+    inspectingTier=undefined;
+    render();
+    controls.scrollTop=0;
+    tabs.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    const dialog=panel.closest('dialog');
+    if (dialog && dialog.scrollTop>tabs.offsetTop) tabs.scrollIntoView({block:'start'});
+  }
+
+  for (const [id,label] of Object.entries(pages)) {
+    const item=button(label,()=>showTab(id));
+    item.dataset.mountTab=id;
+    tabs.append(item);
+  }
+  collapse.addEventListener('click',()=>{
+    panel.classList.toggle('mount-collapsed');
+    const expanded=!panel.classList.contains('mount-collapsed');
+    collapse.setAttribute('aria-expanded',String(expanded));
+    setText(collapse,expanded?'Thu gọn hình':'Mở hình');
+  });
 
   function choose(id) {
-    chosen=id;
-    confirming=undefined;
-    setText(status,'');
+    chosen=id; tab='overview'; confirming=undefined; inspectingTier=undefined;
+    setStatus('');
     render();
+    controls.scrollTop=0;
     slots.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
   }
 
-  function slotButton(id,numberInList,name,detail,mount) {
-    const label=element('span');
+  function slotButton(id,index,name,detail,mount) {
+    const label=element('span',null,'mount-slot-label');
     label.append(element('strong',name),element('small',detail));
-    const icon=element(mount?'img':'span');
-    icon.className='mount-slot-icon';
-    if (mount) { icon.src=mount.portrait; icon.alt=''; }
-    else { icon.textContent='+'; icon.setAttribute('aria-hidden','true'); }
+    const art=element(mount?'img':'span',null,'mount-slot-icon');
+    if (mount) { art.src=mount.portrait; art.alt=''; }
+    else { art.textContent='+'; art.setAttribute('aria-hidden','true'); }
     const choice=button('',()=>choose(id),busy);
-    choice.append(icon,label);
-    choice.setAttribute('aria-label',`Ô ${numberInList}. ${name}. ${detail}`);
+    choice.append(art,label);
+    choice.setAttribute('aria-label',`Ô ${index}. ${name}. ${detail}`);
     choice.setAttribute('aria-pressed',String(chosen===id));
     slots.append(choice);
-  }
-
-  function releaseControl(bird,index) {
-    const blocked=isMounted(hero.mounted) || bird.deployed;
-    if (confirming?.id===bird.id) {
-      note(`Thả ${nameOf(bird)} ở ô ${index+2}? Cấp độ, kỹ năng và đồ Hạc đã rèn của con này sẽ mất.`);
-      add('Xác nhận thả Hạc',()=>perform('release-crane',bird.id),blocked);
-      add('Giữ lại',()=>{ confirming=undefined; render(); });
-      return;
-    }
-    add('Thả Hạc',()=>{ confirming={id:bird.id,index}; render(); },blocked);
   }
 
   function render() {
     if (!hero) return;
     const activeBird=craneProfile(hero.player);
     const roster=Array.from({length:mountSlotCount-1},(_,index)=>stable()?.slots[index]??null);
+    chosen??=hero.mounted===conMount.id || !activeBird || (!hero.mounted && activeBird.selected==='con')?'con':activeBird.id;
     let index=roster.findIndex(bird=>bird?.id===chosen);
-    if (chosen!=='con' && index<0) {
-      const vacant=roster.findIndex((bird,slot)=>!bird && chosen==='empty-'+slot);
-      if (vacant<0) chosen=activeBird?.id??'con';
+    if (chosen!=='con' && index<0 &&
+        !roster.some((bird,i)=>!bird && chosen==='empty-'+i)) {
+      chosen=activeBird?.id??'con';
       index=roster.findIndex(bird=>bird?.id===chosen);
     }
     const isCon=chosen==='con';
-    const record=roster[index];
-    const bird=record?craneProfile(hero.player,record):undefined;
+    const bird=index<0?undefined:craneProfile(hero.player,roster[index]);
     const isActive=Boolean(bird && bird.id===activeBird?.id);
     const stock=hero.player.equipment.materials;
-    const mount=isCon?conMount:mountFor(bird);
-    const occupied=roster.filter(Boolean).length+1;
-    setText(find('[data-mount-count]'),`${occupied}/${mountSlotCount} ô đã dùng`);
+    const mount=isCon?conMount:bird?mountFor(bird):undefined;
+    const riding=Boolean(mount && (isCon || isActive) && hero.mounted===mount.id);
+    const mounted=isMounted(hero.mounted);
+    const defaultMount=isCon?activeBird?.selected!=='hac':isActive&&bird.selected==='hac';
+    viewed={mount,bird,isActive};
+    if (!bird) tab='overview';
+    setText(find('[data-mount-count]'),`${roster.filter(Boolean).length+1}/${mountSlotCount} ô`);
     slots.replaceChildren();
-    slotButton('con',1,conMount.name,'Có sẵn',conMount);
-    roster.forEach((slot,position)=>{
-      const id=slot?.id??'empty-'+position;
-      const detail=slot?`${slot.id===activeBird?.id?'Đang chọn · ':''}Tư chất ${number.format(craneAptitude(slot))}`:'Có thể thuần hóa';
-      slotButton(id,position+2,slot?nameOf(slot):'Ô trống',detail,slot?mountFor(slot):undefined);
+    slotButton('con',1,conMount.name,hero.mounted===conMount.id?'Đang cưỡi':'Có sẵn',conMount);
+    roster.forEach((slot,i)=>{
+      const detail=slot?slot.id===activeBird?.id?'Đang chọn':`Tư chất ${number.format(craneAptitude(slot))}`:'Thuần hóa';
+      slotButton(slot?.id??'empty-'+i,i+2,slot?nameOf(slot):'Ô trống',detail,slot?mountFor(slot):undefined);
     });
-    setText(find('[data-mount-name]'),isCon?mount.name:bird?.name?`${bird.name} · ${mount.name}`
-      :bird?mount.name:`Ô ${Number(chosen.slice(6))+2} · Trống`);
-    const aptitude=find('[data-mount-aptitude]');
-    aptitude.hidden=!bird;
-    setText(aptitude.querySelector('b'),bird?number.format(bird.aptitude):'');
-    find('[data-mount-travel]').hidden=!isCon && !bird;
-    setText(find('[data-mount-speed]'),speed.format(mount.speedMultiplier-1+(bird?craneSpeedBonus(bird):0)));
-    image.src=mount.portrait;
-    image.alt=mount.name;
-    active.hidden=(!isCon && !isActive) || hero.mounted!==mount.id;
-    action.hidden=!isCon && !isActive;
-    setText(action,isMounted(hero.mounted)?'Xuống thú đang cưỡi':'Cưỡi '+mount.name);
-    action.disabled=busy || hero.hp<=0;
+    const previewTier=bird && tab==='path' ? inspectingTier??bird.tier : undefined;
+    const previewMount=previewTier?craneMounts[previewTier-1]:mount;
+    void preview.show(previewMount,hero.player,previewTier?{...bird,tier:previewTier,ribbon:previewTier===bird.tier&&bird.ribbon}:bird);
+    const inspecting=Boolean(previewTier && previewTier!==bird.tier);
+    setText(find('[data-mount-species]'),inspecting?`Xem trước · Bậc ${previewTier}/5`
+      :bird?`${mount.name} · Bậc ${bird.tier}/5`:isCon?'Thú cưỡi Bắc Minh':'Chuồng thú');
+    setText(find('[data-mount-name]'),inspecting?previewMount.name:bird?nameOf(bird):mount?.name??`Ô ${Number(chosen.slice(6))+2} còn trống`);
+    const badges=find('[data-mount-badges]');
+    badges.replaceChildren();
+    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?'Hạc đang dùng':'',bird?.deployed?'Xuất chiến PvE':'']).filter(Boolean)) {
+      badges.append(element('span',label,'mount-badge'));
+    }
+    metrics.replaceChildren();
+    if (mount && !inspecting) {
+      if (bird) fact(metrics,'Cấp độ',`${bird.level}/50`);
+      fact(metrics,'Tốc độ cưỡi',percent.format(mount.speedMultiplier-1+(bird?craneSpeedBonus(bird):0)));
+      if (bird) fact(metrics,'Tư chất',number.format(bird.aptitude));
+    }
+    action.hidden=!mount || inspecting;
+    action.disabled=busy || hero.hp<=0 || Boolean(bird&&!isActive&&mounted);
+    setText(action,bird&&!isActive?'Chọn Hạc này':mounted?'Xuống '+getMount(hero.mounted).name:'Cưỡi '+(mount?.name??''));
+    find('[data-mount-hotkey]').hidden=!defaultMount || inspecting || !mount;
+    collapse.hidden=!mount;
+    tabs.hidden=!bird;
+    for (const item of tabs.children) {
+      item.disabled=busy;
+      item.setAttribute('aria-pressed',String(tab===item.dataset.mountTab));
+    }
+
+    const focused=controls.contains(document.activeElement)?document.activeElement?.dataset.mountKey:undefined;
     controls.replaceChildren();
-    if (isCon) {
-      if (activeBird && activeBird.selected!=='con') command('select-con','Đặt Côn làm thú mặc định');
-      return;
+    if (bird && !isActive) {
+      const hint=element('p',isMounted(hero.mounted)
+        ?'Hãy xuống thú cưỡi để chuyển sang quản lý Hạc này.'
+        :'Bạn đang xem Hạc khác. Chọn Hạc này để bồi dưỡng hoặc dùng kỹ năng.','mount-callout');
+      controls.append(hint);
     }
-    if (!craneOnline()) { note('Đăng nhập để thuần hóa và nuôi Hạc.'); return; }
-    if (!bird) {
-      const bait=Boolean(stock[craneBait]);
-      note(bait?'Bạn đã có mồi. Tới đàn Dã Hạc ở Khê Trúc để chọn con muốn bắt.'
-        :'Đến bãi thuần hóa ở Khê Trúc để lấy mồi.');
-      guide(bait?'hac-than-phap':'hac-ba-o',bait?'Đến đàn Hạc':'Tới bãi thuần hóa');
-      return;
-    }
-    if (!isActive) {
-      note(`Cấp ${bird.level} · ${craneTraits[bird.trait]}`);
-      add('Chọn Hạc này',()=>perform('select-crane',bird.id),isMounted(hero.mounted));
-      releaseControl(bird,index);
-      return;
-    }
-    const navigation=element('nav');
-    navigation.className='crane-nav';
-    navigation.setAttribute('aria-label','Quản lý Hạc');
-    for (const [id,name] of Object.entries(pages)) {
-      const choice=button(name,()=>{ page=id; confirming=undefined; render(); },busy);
-      choice.setAttribute('aria-pressed',String(page===id));
-      navigation.append(choice);
-    }
-    controls.append(navigation);
-    if (bird.selected!=='hac') command('select-hac','Đặt Hạc làm thú mặc định');
-    if (page==='profile') {
-      profilePage(bird,stock);
-      releaseControl(bird,index);
-    }
-    if (page==='path') pathPage(bird,stock);
-    if (page==='skills') skillPage(bird,stock);
-    if (page==='talents') talentPage(bird);
-    if (page==='gear') gearPage(bird);
+    if (tab==='overview') overview(bird,isCon,activeBird,isActive,stock,index);
+    if (tab==='training') training(bird,stock,isActive);
+    if (tab==='path') path(bird,stock,isActive);
+    if (tab==='skills') skills(bird,stock,isActive);
+    if (tab==='talents') talents(bird,isActive);
+    if (tab==='gear') gearPage(bird,stock,isActive);
+    if (focused) controls.querySelector(`[data-mount-key="${CSS.escape(focused)}"]:not(:disabled)`)?.focus({preventScroll:true});
   }
 
   action.addEventListener('click',async()=>{
-    if (!hero || busy) return;
-    const bird=craneProfile(hero.player);
-    if (chosen!=='con' && bird?.id!==chosen) return;
-    const mount=chosen==='con'?conMount:mountFor(bird);
+    const {mount,bird,isActive}=viewed??{};
+    if (!mount || busy) return;
+    if (bird&&!isActive) { await perform('select-crane',bird.id); return; }
     busy=true;
     render();
     try {
-      if (!await toggleMount(mount.id)) setText(status,'Chưa thể cưỡi lúc này.');
-    } finally { busy=false; render(); }
+      if (!await toggleMount(hero.mounted??mount.id)) setStatus('Hãy xuống thú đang cưỡi trước hoặc thử lại khi có thể cưỡi.');
+      else setStatus('');
+    } catch (error) { setStatus(error.message); }
+    finally { busy=false; render(); }
   });
-  return view=>{
-    hero=view;
-    if (view.mounted) chosen=craneMounts.some(mount=>mount.id===view.mounted)?craneProfile(view.player)?.id??'con':'con';
-    if (chosen==='con') void preloadConPair(view.player);
-    render();
-  };
+  return view=>{ hero=view; render(); };
 }
 
 export function createCraneForgeView(panel,mode,craneAction) {
@@ -297,13 +535,13 @@ export function createCraneForgeView(panel,mode,craneAction) {
     for (const gear of craneGear) {
       const rank=bird.gear[gear.id];
       if (mode==='forge' && rank || mode==='refine' && (!rank || rank===4)) continue;
-      const costs=mode==='forge'?gear.cost:{[gear.enhance]:rank,[craneFeather]:rank*2};
+      const costs=costsFor(gear,rank);
       const stock=hero.player.equipment.materials;
       box.append(element('p',Object.entries(costs).map(([id,amount])=>`${names[id]} ${stock[id]??0}/${amount}`).join(' · ')));
       box.append(button(mode==='forge'?gear.name:`${gear.name} · ${rank} → ${rank+1}`,async()=>{
         busy=true;
         render();
-        try { message=(await craneAction({action:'crane',id:mode+':'+gear.id}))?.message??'Đang ghi tiến độ.'; }
+        try { message=(await craneAction({action:'crane',id:mode+':'+gear.id,birdId:bird.id}))?.message??'Đang ghi tiến độ.'; }
         catch(error) { message=error.message; }
         finally { busy=false; render(); }
       },busy||Object.entries(costs).some(([id,amount])=>(stock[id]??0)<amount)));

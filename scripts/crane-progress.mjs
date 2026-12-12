@@ -1,13 +1,13 @@
-import {randomInt,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,craneProfile,
   craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane,
-  activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster} from '../src/characters/crane.js';
+  activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,name,count=1)=>({id,name,count});
 
-export function applyCraneAction(player,{id,site,live,targetId,proof}) {
+export function applyCraneAction(player,{id,live,targetId,proof,captureProfile}) {
   const stock=player.equipment.materials;
   const stable=player.journeys[craneJourney];
   const bird=activeCraneRecord(player);
@@ -18,22 +18,23 @@ export function applyCraneAction(player,{id,site,live,targetId,proof}) {
     if (stock[craneBait]) return fail('Bạn đang giữ một Mồi Thuần Hạc.');
     return ok('Đã nhận Mồi Thuần Hạc.',[gift(craneBait,'Mồi Thuần Hạc')]);
   }
-  if (site?.trait) {
+  if (wildCraneSite(id)) {
+    const {trait,potential}=captureProfile??{};
+    if (![1,2,3].includes(trait) || !Array.isArray(potential) || potential.length!==cranePotentialParts ||
+        !potential.every(score=>Number.isInteger(score) && score>=cranePotentialMin && score<=cranePotentialMax)) {
+      return fail('Hãy thuần hóa Dã Hạc trong khu vực đàn Hạc.');
+    }
     if (vacant<0) return fail('Đã dùng đủ 5 ô thú cưỡi.');
     if (!stock[craneBait]) return fail('Hãy lấy mồi tại bãi thuần hóa trước.');
     spend(craneBait,1);
     const roster=stable??(player.journeys[craneJourney]=restoreCraneRoster({slots:[]}));
-    const heldScores=new Set(roster.slots.filter(Boolean).map(craneAptitude));
-    const captured=restoreCrane({id:randomUUID(),trait:site.trait});
-    do {
-      captured.potential=Array.from({length:cranePotentialParts},()=>randomInt(cranePotentialMin,cranePotentialMax+1));
-    } while (heldScores.has(craneAptitude(captured)));
+    const captured=restoreCrane({id:randomUUID(),trait,potential});
     roster.slots[vacant]=captured;
     if (!bird) {
       roster.activeId=captured.id;
       roster.selected='hac';
     }
-    return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)}.`);
+    return ok(`Đã thuần hóa Dã Hạc ở ô ${vacant+2} · Tư chất ${craneAptitude(captured)} · Tố chất ${craneTraits[captured.trait]}.`);
   }
   if (id==='select-crane' || id==='release-crane') {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;

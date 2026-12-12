@@ -15,7 +15,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   const idleTitle = () => world.zoneAt?.(hero.x, hero.y) ?? world.title;
   const effects = createSwordEffects(ctx, world, hero, reducedEffects);
   const pvp = createPvp({ctx, atlases, effects, hero, hud, canWalk:world.canWalk, canSee:world.fog?.isExplored,
-    walkIntent:()=>character.walkIntent,trainingPosts:world.trainingPosts,canLockTraining:world.canLockTraining});
+    walkIntent:()=>character.walkIntent,trainingPosts:world.trainingPosts,canLockTraining:world.canLockTraining,
+    wildCranes:world.wildCranes});
   const combat = createCombat(character, world, input, effects, hud, {
     idleTitle, canAct:()=>!pvp.knockedOut(), hitEnemy:pvp.hitPlayers, targetDirection:pvp.targetDirection,
     acquireBasicAttackTarget:pvp.acquireBasicAttackTarget,
@@ -40,7 +41,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
   const swordActions = createSwordActionBuffer(combat, () => pvp.active() && !pvp.knockedOut());
-  const draw = world.createRenderer(character, renderer, effects, manualZoom);
+  const draw = world.createRenderer(character, renderer, effects, manualZoom, pvp.lockedWildCrane);
   const activities = world.createActivities?.(character, hud, combat);
 
   let last, displayedZone;
@@ -164,7 +165,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
-    pickTrainingTarget:pvp.lockTrainingAt,
+    pickTrainingTarget:pvp.lockTrainingAt,pickWildCrane:pvp.lockWildCraneAt,lockedWildCrane:pvp.lockedWildCrane,
     dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
     jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,

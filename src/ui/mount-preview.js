@@ -1,0 +1,156 @@
+import {drawCrane} from '../characters/crane-flight-art.js';
+import {craneFlightMs} from '../characters/crane.js';
+import {preloadConPair} from '../characters/con-pair-art.js';
+import {createConRenderer} from '../characters/con-swim.js';
+import {craneAtlasNames, isCrane, mountFiles} from '../characters/mounts.js';
+import {loadAtlases} from '../engine/assets.js';
+
+const directions=[[1,'Phải'],[3,'Xuống phải'],[2,'Xuống'],[-4,'Xuống trái'],
+  [-1,'Trái'],[-3,'Lên trái'],[-2,'Lên'],[4,'Lên phải']];
+const flightModes=[['fly','Bay thấp'],['rest','Đứng'],['land','Hạ cánh']];
+const conModes=[['swim','Bơi'],['rest','Dừng']];
+
+export function bindMountPreview(panel) {
+  const stage=panel.querySelector('.mount-stage');
+  const surface=panel.querySelector('[data-mount-animation]');
+  const portrait=panel.querySelector('[data-mount-image]');
+  const empty=panel.querySelector('[data-mount-empty]');
+  const toolbar=panel.querySelector('[data-mount-preview-tools]');
+  const modes=panel.querySelector('[data-mount-motion]');
+  const changeDirection=panel.querySelector('[data-mount-turn]');
+  const rider=panel.querySelector('[data-mount-rider]');
+  const ctx=surface.getContext('2d');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let rank, mount, actor, atlases, con, request, visible=false, direction=0, since, generation=0, loading=false;
+  let width=0,height=0;
+
+  function label() {
+    if (!mount) return;
+    const heading=directions[direction][1];
+    changeDirection.title=heading;
+    changeDirection.setAttribute('aria-label','Đổi hướng xem · '+heading);
+    surface.setAttribute('aria-label',[
+      mount.name, modes.selectedOptions[0]?.textContent, heading, rider.checked?'có người cưỡi':''
+    ].filter(Boolean).join(' · '));
+  }
+
+  function play() {
+    if (!request && visible && atlases && actor && !document.hidden) request=requestAnimationFrame(draw);
+  }
+
+  function reset() {
+    if (!actor) return;
+    actor={...actor};
+    since=undefined;
+    label();
+    play();
+  }
+
+  function draw(now) {
+    request=undefined;
+    if (!visible || !actor || !atlases || document.hidden || !width || !height) return;
+    const density=Math.min(devicePixelRatio||1,2);
+    const w=Math.round(width*density),h=Math.round(height*density);
+    if (surface.width!==w || surface.height!==h) {
+      surface.width=w;
+      surface.height=h;
+    }
+    const crane=isCrane(mount.id),mode=modes.value;
+    const time=now/1000;
+    since??=time;
+    const age=time-since;
+    actor.direction=directions[direction][0];
+    actor.craneFlight=undefined;
+    actor.stride=0;
+    if (mode==='fly' || mode==='swim') actor.stride=1;
+    if (mode==='land') actor.stride=age%2.9<1.8?1:0;
+    if (mode==='wind') {
+      const cycle=age%2.45;
+      if (cycle<craneFlightMs/1000) actor.craneFlight=cycle/(craneFlightMs/1000);
+    }
+    if (reduced.matches) {
+      if (mode==='land') actor.stride=0;
+      if (mode==='wind') actor.craneFlight=.53;
+    }
+    // Leave room for the tallest upstroke, the rider and Đạp Gió's vertical lift.
+    const scale=crane
+      ? Math.min(w/(rank>=3 && mode!=='rest'?250:196),h/(mode==='wind'?260:174))
+      : Math.min(w/254,h/174);
+    ctx.resetTransform();
+    ctx.clearRect(0,0,w,h);
+    ctx.setTransform(scale,0,0,scale,w/2,h*.88);
+    if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
+    else con(actor,time,reduced.matches,rider.checked);
+    if (!reduced.matches || mode==='fly' && age<.34) play();
+  }
+
+  modes.addEventListener('change',reset);
+  rider.addEventListener('change',reset);
+  changeDirection.addEventListener('click',()=>{
+    direction=(direction+1)%directions.length;
+    reset();
+  });
+  reduced.addEventListener('change',reset);
+  document.addEventListener('visibilitychange',play);
+  new ResizeObserver(([entry])=>{
+    ({width,height}=entry.contentRect);
+    play();
+  }).observe(stage);
+  new IntersectionObserver(([entry])=>{
+    visible=entry.isIntersecting;
+    if (visible) play();
+    else if (request) {
+      cancelAnimationFrame(request);
+      request=undefined;
+    }
+  }).observe(stage);
+
+  async function show(next, player, bird) {
+    if (mount?.id===next?.id && (!next || actor?.player===player && rank===(bird?.tier??0) && (atlases || loading))) {
+      if (actor) actor.craneRibbon=Boolean(bird?.ribbon);
+      return;
+    }
+    const ticket=++generation;
+    mount=next;
+    rank=bird?.tier??0;
+    actor=next?{player,mounted:next.id,craneRibbon:Boolean(bird?.ribbon)}:undefined;
+    atlases=undefined;
+    since=undefined;
+    const crane=Boolean(next && isCrane(next.id));
+    stage.dataset.habitat=!next?'empty':crane?'crane':'con';
+    toolbar.hidden=true;
+    empty.hidden=Boolean(next);
+    portrait.hidden=!next;
+    surface.hidden=true;
+    loading=Boolean(next);
+    if (!next) return;
+    portrait.src=next.portrait;
+    portrait.alt=next.name;
+    const options=crane ? [...flightModes,...(rank>=2?[['wind','Đạp Gió']]:[])] : conModes;
+    modes.replaceChildren(...options.map(([value,name])=>new Option(name,value)));
+    label();
+
+    const names=crane
+      ? [craneAtlasNames[rank-1],'craneRiders','craneDiagonalRiders']
+      : ['conSwim','conRiders','conCrest'];
+    if (crane && rank>=3) names.push('craneEffects');
+    try {
+      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,mountFiles[name]])));
+      if (ticket!==generation) return;
+      if (!crane) {
+        con=createConRenderer(ctx,images);
+        void preloadConPair(player)?.then(play);
+      }
+      atlases=images;
+      portrait.hidden=true;
+      surface.hidden=false;
+      toolbar.hidden=false;
+      play();
+    } catch {
+      if (ticket===generation) portrait.alt=next.name+' · Ảnh xem trước';
+    } finally {
+      if (ticket===generation) loading=false;
+    }
+  }
+  return {show};
+}

@@ -3,7 +3,7 @@ import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
-import {craneBait,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
+import {craneBait,craneFood,craneFeather,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney,craneEvolutions,craneSkills,craneEvolutionTrialDone} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
@@ -597,12 +597,11 @@ const showFeature = bindFeatureDialog(featureDialog, {
   toggleMount:id => toggleMount(true,id),
   craneGuide:async id=>{
     featureDialog.close();
-    await guideToItemPoint(craneSites.find(site=>site.id===id));
+    await guideToItemPoint(id===craneFlockGuide.id?craneFlockGuide:craneSites.find(site=>site.id===id));
   },
   craneAction:command=>submitLoot(command),
   craneOnline:()=>Boolean(onlineAccount),
   craneLive:()=>presence.me(),
-  craneOpen:page=>showFeature(page,liveHero,liveCombatPower),
   loadAchievements:() => onlineAccount ? accounts.loadAchievements() : null,
   equipAchievement:id => accounts.equipAchievement(id),
   trainingLesson: player => chapterOneView(player).step,
@@ -1193,7 +1192,7 @@ const input = createInput(hud, {
     liveHero.cultivationIntent = false;
     game?.toggleMeditation();
   },
-  target: () => { autoCombat.stop(); if (!pendingMap) game?.target?.(); },
+  target: () => { autoCombat.stop(); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
   interact: () => { if (!pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     autoCombat.stop();
@@ -1553,9 +1552,10 @@ view.addEventListener('pointerdown', async event => {
     event.preventDefault();
     return;
   }
-  if (!point) return;
+  if (!point || event.button===0 && craneCaptureTarget) return;
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') {
-    if (event.button === 0 && game.pickTrainingTarget?.(point.x,point.y,autoCombat.stop)) event.preventDefault();
+    if (event.button===0 && (game.pickWildCrane?.(point.x,point.y,autoCombat.stop) ||
+        game.pickTrainingTarget?.(point.x,point.y,autoCombat.stop))) event.preventDefault();
     return;
   }
   event.preventDefault();
@@ -2216,45 +2216,132 @@ function syncCraneCapture() {
     captureProgress.value=capture.elapsed;
     setText(captureLabel,capture.elapsed>=craneCaptureMs?'Đang lưu kết quả…':`Đang bắt ${target.name}`);
   } else if (captureProgress.value===0) {
-    setText(captureLabel,`Đang tiếp cận ${target.name}…`);
+    setText(captureLabel,'Đang bắt đầu thuần hóa…');
+  }
+}
+
+const craneInteractionLabels={
+  'hac-ba-o':'Nhận Mồi Thuần Hạc',
+  'hac-bai-lau':'Gom thức ăn và lông Hạc',
+  'hac-linh-vu':'Chăm sóc Hạc bị thương',
+  'hac-bai-dap':'Tiến hóa Hạc tại bãi đáp',
+  'hac-tran-gio':'Nhận kết quả Trấn Gió',
+  'hac-ho-tong':'Bắt đầu hộ tống đàn Hạc',
+  'hac-bao-ve-bai-dap':'Nhận kết quả bảo vệ bãi đáp'
+};
+
+function craneMissionIssue(site) {
+  const bird=craneProfile(player);
+  const stock=player.equipment.materials;
+  const need=craneEvolutions[(bird?.tier??0)-1];
+  switch (site.id) {
+    case 'hac-ba-o':
+      if (!(player.journeys[craneJourney]?.slots.includes(null)??true)) return 'Chuồng đã đầy. Cần một ô trống để thuần hóa Hạc.';
+      if (stock[craneBait]) return 'Đã có mồi. Hãy tới Bãi Dã Hạc ở phía bắc hồ.';
+      break;
+    case 'hac-linh-vu':
+      if (bird.level<5) return 'Chăm Hạc bị thương cần Dã Hạc cấp 5.';
+      if (!stock[craneFood]) return 'Cần 1 Thức Ăn Linh Thú để chăm Hạc bị thương.';
+      break;
+    case 'hac-bai-dap': {
+      const missing=[];
+      if (bird.level<need.level) missing.push(`cấp ${need.level}`);
+      if ((stock[craneFeather]??0)<need.feathers) missing.push(`${stock[craneFeather]??0}/${need.feathers} Lông Hạc Rụng`);
+      if (!stock[need.item]) missing.push(need.name);
+      if (!craneEvolutionTrialDone(bird)) missing.push('thử thách của bậc hiện tại');
+      if (missing.length) return 'Cần '+missing[0]+'. Xem Thú cưỡi → Tiến hóa.';
+      break;
+    }
+    case 'hac-tran-gio':
+      if (!presence.me()?.craneElite) return 'Triệu Hạc và hạ Trúc Nha Trấn Gió, rồi quay lại nhận kết quả.';
+      break;
+    case 'hac-ho-tong':
+      if (bird.level<35) return 'Hộ tống đàn Hạc cần Vân Hạc cấp 35.';
+      break;
+    case 'hac-bao-ve-bai-dap':
+      if (!presence.me()?.craneEscort) return 'Triệu Hạc và hạ Trúc Nha Phá Gió tại bãi đáp.';
+      break;
   }
 }
 
 function itemPointLabel(site) {
   if (site===tideExchange) return 'Đổi thưởng Bắc Minh';
   if (site===relicCounter) return 'Sưu tầm di vật';
-  if (site.trait) return `Bắt ${site.name}`;
-  return site.name;
+  return craneInteractionLabels[site.id]??site.name;
 }
+
+function lockedWildCrane() {
+  if (activeMap!==craneMap) return;
+  const id=game?.lockedWildCrane?.();
+  return id && presence.me()?.wildCranes?.birds?.find(bird=>bird.id===id);
+}
+
+function captureIssue(bird) {
+  if (!(player.journeys[craneJourney]?.slots.includes(null)??true)) return 'Cần một ô thú cưỡi trống.';
+  if (!player.equipment.materials[craneBait]) return 'Cần Mồi Thuần Hạc ở trạm mồi.';
+  if (isMounted(liveHero.mounted)) return 'Hãy xuống thú cưỡi để bắt Dã Hạc.';
+  if (presence.me()?.wildCranes?.busy?.includes(bird.id)) return 'Dã Hạc này đang được thuần hóa.';
+  if (Math.hypot(bird.x-liveHero.x,bird.y-liveHero.y)>craneCaptureRange) return 'Đến gần Dã Hạc đang khóa.';
+}
+
+function nearCraneFlock() {
+  const {left,right,top,bottom}=craneFlockBounds;
+  return activeMap===craneMap && liveHero.x>=left-48 && liveHero.x<=right+35 &&
+    liveHero.y>=top-28 && liveHero.y<=bottom+29 && Boolean(presence.me()?.wildCranes?.birds?.length);
+}
+
+function captureWildCrane(bird) {
+  if (harvesting) return;
+  harvesting=true;
+  autoCombat.stop();
+  clearSkillAim();
+  game?.cancelRun?.();
+  input.clear();
+  const facing=directionFromVector(bird.x-liveHero.x,bird.y-liveHero.y);
+  if (facing) liveHero.direction=facing;
+  craneCaptureTarget={id:bird.id,map:craneMap,name:'Dã Hạc'};
+  captureProgress.value=0;
+  syncCraneCapture();
+  void submitLoot({action:'crane',id:bird.id,birdId:craneProfile(player)?.id}).then(result=>{
+    if (result) hud.showStatus(result.message);
+  }).catch(error=>hud.showStatus(error.message)).finally(()=>{
+    harvesting=false;
+    craneCaptureTarget=undefined;
+    syncCraneCapture();
+  });
+}
+
 function tryLootInteract() {
   if (!onlineAccount || !liveHero || flyingCrane || liveHero.hp<=0 || isDialogOpen()) return false;
   if (craneCaptureTarget) return true;
+  const bird=lockedWildCrane();
+  const captureHint=bird?captureIssue(bird):undefined;
+  if (bird && !captureHint) {
+    captureWildCrane(bird);
+    return true;
+  }
   const points=availableItemPoints();
-  if (points.length>1) itemWorkspace.chooseInteraction(points.map(site=>({
+  if (points.length>1 && !craneSites.includes(points[0])) itemWorkspace.chooseInteraction(points.map(site=>({
     label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
   })));
   else if (points.length) interactWithItemPoint(points[0]);
-  return points.length>0;
+  else if (captureHint) hud.showStatus(captureHint);
+  else if (nearCraneFlock()) hud.showStatus('Nhấn Q hoặc chạm vào Dã Hạc để khóa mục tiêu, rồi đến gần và nhấn E.');
+  else return false;
+  return true;
 }
+
 function availableItemPoints() {
   const profile=craneProfile(player);
-  const stock=player.equipment.materials;
-  const vacant=player.journeys[craneJourney]?.slots.includes(null)??true;
-  const wild=presence.me()?.wildCranes;
   return nearbyItemPoints(activeMap,liveHero).filter(site=>{
     if (!craneSites.includes(site)) return true;
-    if (site.route) return !flyingCrane && isNearItemPoint(site,activeMap,liveHero,22) && isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
+    if (site.route) return isCrane(liveHero.mounted) && profile?.tier>=site.route.tier &&
       (!site.route.escort || site.route.escort===profile.escort);
-    if (site.id==='hac-ba-o') return vacant && !stock[craneBait];
-    if (site.trait) return vacant && Boolean(stock[craneBait]) && !isMounted(liveHero.mounted) &&
-      !wild?.gone.includes(site.id) && !wild?.busy.includes(site.id);
-    if (site.id==='hac-bai-dap') {
-      const next=craneEvolutions[(profile?.tier??0)-1];
-      return Boolean(next && stock[next.item] && craneEvolutionTrialDone(profile));
-    }
-    if (site.id==='hac-linh-vu') return profile?.tier===1 && profile.level>=5 && !profile.healed;
+    if (site.id==='hac-ba-o') return true;
+    if (site.id==='hac-bai-dap') return Boolean(craneEvolutions[(profile?.tier??0)-1]);
+    if (site.id==='hac-linh-vu') return profile?.tier===1 && !profile.healed;
     if (site.id==='hac-tran-gio') return profile?.tier>=3 && !profile.elite;
-    if (site.id==='hac-ho-tong') return profile?.tier===4 && profile.level>=35 && !profile.escort;
+    if (site.id==='hac-ho-tong') return profile?.tier===4 && !profile.escort;
     if (site.id==='hac-bao-ve-bai-dap') return profile?.escort===3;
     return Boolean(profile);
   });
@@ -2317,23 +2404,12 @@ function interactWithItemPoint(site) {
   if (site.route) { presence.startCraneFlight(site.id); return; }
   if (craneSites.includes(site)) {
     if (harvesting) return;
+    const issue=craneMissionIssue(site);
+    if (issue) { hud.showStatus(issue); return; }
     harvesting=true;
-    if (site.trait) {
-      autoCombat.stop();
-      game?.cancelRun?.();
-      input.clear();
-      craneCaptureTarget=site;
-      captureProgress.value=0;
-      syncCraneCapture();
-    }
     void submitLoot({action:'crane',id:site.id,birdId:craneProfile(player)?.id}).then(result=>{
-      if (!result) return;
-      hud.showStatus(result.message);
-    }).catch(error=>hud.showStatus(error.message)).finally(()=>{
-      harvesting=false;
-      craneCaptureTarget=undefined;
-      syncCraneCapture();
-    });
+      if (result) hud.showStatus(result.message);
+    }).catch(error=>hud.showStatus(error.message)).finally(()=>{ harvesting=false; });
     return;
   }
   if (site===tideExchange) { itemWorkspace.open('exchange','tide'); return; }
@@ -2349,6 +2425,7 @@ function interactWithItemPoint(site) {
   }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
 }
 async function guideToItemPoint(point, hunt) {
+  if (!point) return;
   itemWorkspace.close();
   if (point.map!==activeMap) {
     if (!await walkToDeparture(point.map) || !await showMap(point.map)) return;
@@ -2371,20 +2448,36 @@ async function guideToItemPoint(point, hunt) {
     hud.showStatus('Chưa tìm được lối tiếp cận an toàn cho '+point.name+'.');
     return;
   }
-  if (!await game.goTo(point.x,point.y,{arrivalRadius:24})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
+  const arrivalRadius=point.range?Math.min(18,point.range-8):24;
+  if (!await game.goTo(point.x,point.y,{arrivalRadius})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
   else hud.showStatus('Đang dẫn đường đến '+point.name+'.');
 }
 let itemInteractionLabel;
 function showItemInteraction() {
-  const points=onlineAccount && liveHero && !pendingMap && !flyingCrane && !craneCaptureTarget && liveHero.hp>0 ? availableItemPoints() : [];
-  if (!points.length) {
+  let label,craneHint=false;
+  if (onlineAccount && liveHero && !pendingMap && !flyingCrane && !craneCaptureTarget && liveHero.hp>0) {
+    const bird=lockedWildCrane();
+    const hint=bird?captureIssue(bird):undefined;
+    if (bird && !hint) label='Bắt Dã Hạc đang khóa';
+    else {
+      const points=availableItemPoints();
+      if (points.length) label=points.length===1 || craneSites.includes(points[0])
+        ? itemPointLabel(points[0]):'Chọn điểm tương tác';
+      else if (hint || nearCraneFlock()) {
+        craneHint=true;
+        label=hint??'Q hoặc chạm Dã Hạc để khóa';
+      }
+    }
+  }
+  hud.interactButton.toggleAttribute('data-crane-hint',craneHint);
+  if (!label) {
     if (itemInteractionLabel && hud.interactLabel.textContent===itemInteractionLabel) hud.interactButton.hidden=true;
     itemInteractionLabel=undefined;
     return;
   }
-  itemInteractionLabel=points.length===1?itemPointLabel(points[0]):'Chọn điểm tương tác';
+  itemInteractionLabel=label;
   hud.interactButton.hidden=false;
-  setText(hud.interactLabel,itemInteractionLabel);
+  setText(hud.interactLabel,label);
 }
 function openItemFeature(page) {
   if (!liveHero || pendingMap) return;

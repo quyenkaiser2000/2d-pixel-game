@@ -52,6 +52,8 @@ export const craneEscortGuard = 'truc-nha-pha-gio';
 export const craneEscortLanding={x:1201,y:601,radius:76};
 export const craneCaptureMs=2400;
 export const craneRespawnMs=30_000;
+export const craneCaptureRange=32;
+export const craneFlockBounds=Object.freeze({left:901,right:1205,top:269,bottom:319});
 
 const point=(id,name,x,y,extra)=>Object.freeze({id,name,map:craneMap,x,y,...extra});
 export const craneRoutes = [
@@ -63,20 +65,21 @@ export const craneRoutes = [
   {id:'hac-gio-tien',name:'Tiên Lộ',x:838,y:440,to:{x:1225,y:460},long:{x:1235,y:461},tier:5,ms:2350}
 ];
 export const craneRouteById=id=>craneRoutes.find(route=>route.id===id);
+export const craneFlockGuide=point('hac-dan-hoang','Bãi Dã Hạc',872,292);
+export const wildCraneSites=Object.freeze(Array.from({length:5},(_,index)=>
+  Object.freeze({id:`hac-hoang-${index+1}`,map:craneMap})));
+export const wildCraneSite=id=>wildCraneSites.find(site=>site.id===id);
+
 export const craneSites = Object.freeze([
-  point('hac-ba-o','Bãi thuần hóa Hạc',811,496),
-  point('hac-than-phap','Dã Hạc nhanh nhẹn',832,481,{trait:1}),
-  point('hac-phong-thu','Dã Hạc bền bỉ',831,509,{trait:2}),
-  point('hac-ngo-tinh','Dã Hạc sáng dạ',810,528,{trait:3}),
-  point('hac-bai-lau','Dấu Hạc ở bãi lau',865,557),
-  point('hac-linh-vu','Hạc bị thương',990,570),
-  point('hac-bai-dap','Bãi đáp tiến hóa',947,535),
-  point('hac-tran-gio','Bãi thử thách Trấn Gió',1074,624),
-  point('hac-ho-tong','Bắt đầu hộ tống Hạc',848,519),
-  point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601),
-  ...craneRoutes.map(route=>point(route.id,route.name,route.x,route.y,{route}))
+  point('hac-ba-o','Trạm Mồi Thuần Hạc',696,492,{range:25}),
+  point('hac-bai-lau','Bãi Lau · Thức ăn và lông Hạc',462,557,{range:26}),
+  point('hac-linh-vu','Hạc bị thương',850,751,{range:26}),
+  point('hac-bai-dap','Bãi đáp tiến hóa',640,804,{range:27}),
+  point('hac-tran-gio','Bãi thử thách Trấn Gió',1074,624,{range:25}),
+  point('hac-ho-tong','Trạm hộ tống đàn Hạc',762,506,{range:26}),
+  point('hac-bao-ve-bai-dap','Bảo vệ bãi đáp',1201,601,{range:26}),
+  ...craneRoutes.map(route=>point(route.id,route.name,route.x,route.y,{route,range:22}))
 ]);
-export const wildCraneSite=id=>craneSites.find(site=>site.id===id && site.trait);
 export const craneFlightEntry = craneSites.find(site=>site.id==='hac-luong-gio');
 export const craneFlightExit = craneRoutes[0].to;
 

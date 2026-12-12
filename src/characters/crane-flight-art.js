@@ -38,7 +38,7 @@ function flapFrame(style, elapsed) {
   return style.frames[Math.floor(elapsed/style.step)%style.frames.length];
 }
 
-function frameFor(hero, time, reduced, rank) {
+function frameFor(hero, time, reduced, rank, moving=hero.stride>0) {
   const style=evolutionFlight[rank-2]??standardFlight;
   let pose = poses.get(hero);
   if (!pose || time - pose.time > .65 || pose.mount !== hero.mounted) {
@@ -50,7 +50,6 @@ function frameFor(hero, time, reduced, rank) {
     pose.phase = 'wind';
     return windFrame(Math.max(0, hero.craneFlight), reduced);
   }
-  const moving = hero.stride > 0;
   if (pose.phase === 'wind') {
     pose.phase = moving ? 'flap' : 'stand';
     pose.since = time;
@@ -168,17 +167,29 @@ function drawCraneFormation(ctx,art,rank,pose,time,reduced) {
   ctx.restore();
 }
 
-export function drawWildCrane(ctx, art, x, y, direction, wounded) {
+const wildScale=.66;
+
+export function drawWildCrane(ctx,art,crane,time,reduced) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(.66, .66);
+  ctx.translate(crane.x,crane.y);
+  ctx.scale(wildScale,wildScale);
   snapOrigin(ctx);
-  const row=Math.max(0,rows.indexOf(direction));
-  sprite(ctx,art,craneFrame(0,row,wounded?18:17)[2],row>4);
+  const row=Math.max(0,rows.indexOf(crane.d));
+  const frame=crane.wounded?18:frameFor(crane,time,reduced,0,crane.moving)||17;
+  const body=craneFrame(0,row,frame)[2];
+  sprite(ctx,art,body,row>4);
   ctx.restore();
+
+  // Pointer selection follows the last painted silhouette, including an open wing.
+  const [, ,width,height,left,top,density]=body;
+  const scale=wildScale/density;
+  crane.hitBox={
+    x:crane.x+(row>4?-left-width:left)*scale,y:crane.y+top*scale,
+    w:width*scale,h:height*scale
+  };
 }
 
-export function drawCrane(ctx, atlases, hero, time, reduced) {
+export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
   const row = Math.max(0, rows.indexOf(hero.direction));
   const rank=Math.max(0,craneMounts.findIndex(mount=>mount.id===hero.mounted));
   const art=atlases[craneAtlasNames[rank]];
@@ -219,21 +230,23 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   snapOrigin(ctx);
   sprite(ctx,art,body,row>4);
 
-  const {player}=hero;
-  const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
-  ctx.save();
-  ctx.translate(seatX,seatY);
-  const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
-  ctx.rotate(heading*pose.lean);
-  const diagonal=row===1 || row===7;
-  const riderArt=diagonal?atlases.craneDiagonalRiders:atlases.craneRiders;
-  const riderTile=riderArt.naturalWidth/(diagonal?2:rows.length);
-  const riderColumn=diagonal?Number(row===7):row;
-  const riderTransform=ctx.getTransform();
-  ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
-  ctx.drawImage(riderArt,riderColumn*riderTile,skin*riderTile,riderTile,riderTile,
-    -riderSeat[0],-riderSeat[1],riderSize,riderSize);
-  ctx.restore();
+  if (withRider) {
+    const {player}=hero;
+    const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
+    ctx.save();
+    ctx.translate(seatX,seatY);
+    const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
+    ctx.rotate(heading*pose.lean);
+    const diagonal=row===1 || row===7;
+    const riderArt=diagonal?atlases.craneDiagonalRiders:atlases.craneRiders;
+    const riderTile=riderArt.naturalWidth/(diagonal?2:rows.length);
+    const riderColumn=diagonal?Number(row===7):row;
+    const riderTransform=ctx.getTransform();
+    ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
+    ctx.drawImage(riderArt,riderColumn*riderTile,skin*riderTile,riderTile,riderTile,
+      -riderSeat[0],-riderSeat[1],riderSize,riderSize);
+    ctx.restore();
+  }
 
   // Keep the shoulder and nearer feathers in front of the far boot.
   sprite(ctx,art,foreground,row>4);

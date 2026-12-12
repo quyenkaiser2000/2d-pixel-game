@@ -8,21 +8,49 @@ import {readQuests,questRows} from '../scripts/account-store.mjs';
 import {applyCraneAction} from '../scripts/crane-progress.mjs';
 import {createCraneCapture} from '../scripts/crane-capture.mjs';
 import {guardProgress} from '../scripts/progress-guard.mjs';
-import {craneCaptureMs,craneJourney,craneRespawnMs,craneRoutes,craneProfile,craneProgress,craneXpThresholds,wildCraneSite} from '../src/characters/crane.js';
+import {craneCaptureMs,craneFlockBounds,craneJourney,craneRespawnMs,craneRoutes,craneProfile,craneProgress,craneXpThresholds,wildCraneSite,wildCraneSites} from '../src/characters/crane.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {kheTrucCanWalk} from '../src/maps/khe-truc-layout.js';
 
-test('Thuần Hạc giữ chỗ theo từng con, hủy khi rời đi và hồi sinh sau khi lưu thành công',async t=>{
-  let now=100_000;
+test('Đàn Dã Hạc đi trong bãi và trạng thái công khai chỉ chứa vị trí, hướng và chuyển động',t=>{
+  let now=100_000,seed=718;
   t.mock.method(Date,'now',()=>now);
-  const captures=createCraneCapture();
-  const site=wildCraneSite('hac-than-phap');
-  const neighbor=wildCraneSite('hac-phong-thu');
-  const waitingPlayer=()=>({map:site.map,state:{x:site.x,y:site.y},ws:{readyState:1,OPEN:1},
+  const random=(min,max)=>min+((seed=(Math.imul(seed,1664525)+1013904223)>>>0)%(max-min));
+  const captures=createCraneCapture({random});
+  const first=captures.snapshot();
+  assert.equal(first.birds.length,wildCraneSites.length);
+  const {left,right,top,bottom}=craneFlockBounds;
+  let moved=false;
+  for (let i=0;i<100;i++) {
+    now+=100;
+    captures.tick(now);
+    const {birds}=captures.snapshot();
+    assert.equal(birds.length,first.birds.length);
+    for (const [index,bird] of birds.entries()) {
+      assert.deepEqual(Object.keys(bird),['id','x','y','d','moving']);
+      assert.ok(bird.x>=left && bird.x<=right && bird.y>=top && bird.y<=bottom);
+      assert.ok(kheTrucCanWalk(bird.x,bird.y));
+      assert.ok(birds.slice(index+1).every(other=>Math.hypot(other.x-bird.x,other.y-bird.y)>=34.8));
+      if (bird.x!==first.birds[index].x || bird.y!==first.birds[index].y) moved=true;
+    }
+  }
+  assert.ok(moved);
+});
+
+test('Thuần Hạc giữ chỗ, dùng đúng tư chất của lần sinh ra và hồi sinh với tư chất mới',async t=>{
+  let now=100_000,seed=472;
+  const random=(min,max)=>min+((seed=(Math.imul(seed,1664525)+1013904223)>>>0)%(max-min));
+  t.mock.method(Date,'now',()=>now);
+  const captures=createCraneCapture({random});
+  const site=wildCraneSite('hac-hoang-1');
+  const neighbor=wildCraneSite('hac-hoang-2');
+  const locate=descriptor=>captures.snapshot().birds.find(bird=>bird.id===descriptor.id);
+  const waitingPlayer=(descriptor=site)=>({map:descriptor.map,state:locate(descriptor),ws:{readyState:1,OPEN:1},
     health:{hurtAt:0,deadUntil:0},stunUntil:0,craneCaptureReady:true});
   const first=waitingPlayer(),second=waitingPlayer();
   const cancelled=captures.begin(first,site,now);
-  assert.deepEqual(captures.snapshot(),{gone:[],busy:[site.id]});
+  assert.deepEqual(captures.snapshot().busy,[site.id]);
+  assert.equal(locate(site).moving,false);
   assert.ok(captures.begin(second,site,now).error);
   assert.equal(cancelled.validate(),false);
   first.state.x+=16;
@@ -32,20 +60,28 @@ test('Thuần Hạc giữ chỗ theo từng con, hủy khi rời đi và hồi s
   cancelled.release();
 
   const completed=captures.begin(second,site,now);
+  assert.deepEqual(completed.profile,cancelled.profile);
+  const frozen=locate(site);
   now+=craneCaptureMs;
   captures.tick(now);
   assert.equal(await completed.ready,true);
   assert.equal(completed.validate(),true);
+  assert.deepEqual(locate(site),frozen);
   assert.ok(captures.begin(waitingPlayer(),site,now).error);
   completed.commit();
   completed.release();
-  assert.deepEqual(captures.snapshot(),{gone:[site.id],busy:[]});
-  const other=captures.begin(waitingPlayer(),neighbor,now);
+  assert.deepEqual(captures.snapshot().gone,[site.id]);
+  assert.equal(locate(site),undefined);
+  const other=captures.begin(waitingPlayer(neighbor),neighbor,now);
   assert.ok(other.ready);
   other.release();
+
   now+=craneRespawnMs;
   captures.tick(now);
-  assert.deepEqual(captures.snapshot(),{gone:[],busy:[]});
+  assert.deepEqual(captures.snapshot().gone,[]);
+  const respawned=captures.begin(waitingPlayer(),site,now);
+  assert.notDeepEqual(respawned.profile,completed.profile);
+  respawned.release();
 });
 
 test('Hạc giữ tên và tiến độ qua năm bậc; mỗi chứng nhận dùng đúng một lần',()=>{
@@ -155,6 +191,10 @@ test('Đạp Gió dùng vị trí máy chủ, người thứ hai thấy chuyến
     return {send,find,socket};
   }
   const owner=await connect(1), viewer=await connect(2);
+  const publicFlock=await viewer.find(m=>m.me?.wildCranes);
+  const ownerFlock=await owner.find(m=>m.at===publicFlock.at && m.me?.wildCranes);
+  assert.deepEqual(ownerFlock.me.wildCranes,publicFlock.me.wildCranes);
+  assert.ok(publicFlock.me.wildCranes.birds.every(bird=>!Object.hasOwn(bird,'profile') && !Object.hasOwn(bird,'trait')));
   owner.send({t:'crane-flight',route:route.id});
   assert.match((await owner.find(m=>m.t==='crane-flight'&&m.message)).message,/Cưỡi Hạc/);
   offset=300;

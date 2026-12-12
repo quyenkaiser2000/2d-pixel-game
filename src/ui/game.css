@@ -944,6 +944,7 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #dash[aria-disabled="true"] .hud-skill-art { filter: grayscale(.7) brightness(.6) }
 .controls { position: absolute; z-index: 1; bottom: var(--inset); width: 100%; text-align: center; margin: 0; padding: 0 8px; color: #e1dfce; text-shadow: 0 1px 3px #061b27; font-size: clamp(9px, .79cqw, 14px); pointer-events: none }
 #interact { display: flex; gap: 7px; align-items: center; padding: 0 5px; bottom: calc(var(--inset) + var(--cultivation-size) + 42px); left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); touch-action: manipulation }
+#interact[data-crane-hint] :is(kbd, .icon-talk) { display: none }
 #load-error { z-index: 3; top: 50%; left: 50%; transform: translate(-50%,-50%); width: max-content; max-width: 90%; padding: 6px; text-align: center }
 #load-error a { color: var(--jade); text-underline-offset: 2px }
 #load-error button { margin: 0 0 0 4px; padding: 3px 8px; border: 1px solid #9d8a60; background: #244246; color: var(--gold) }

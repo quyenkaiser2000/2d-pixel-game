@@ -13,7 +13,9 @@ import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
-import {craneBait,craneJourney,craneProfile,wildCraneSite} from '../src/characters/crane.js';
+import {craneBait,craneProfile,wildCraneSite} from '../src/characters/crane.js';
+import {deerBait,deerProfile,wildDeerSite} from '../src/characters/deer.js';
+import {mountStableSlots} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -22,6 +24,7 @@ import {characterAppearance, startingAppearance} from '../src/characters/appeara
 // Hồ sơ máy chủ dùng cho chỉ số giao đấu, nội tại Linh căn và võ kỹ đã học.
 export function publicProfile(progress) {
   const {player} = restorePlayer(progress);
+  const vacant=mountStableSlots(player).includes(null);
   return {
     stats:player.stats,
     realm:player.tier.label,
@@ -31,8 +34,9 @@ export function publicProfile(progress) {
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
     crane:craneProfile(player)??null,
-    craneCaptureReady:Boolean(player.equipment.materials[craneBait] &&
-      (player.journeys[craneJourney]?.slots.includes(null)??true)),
+    deer:deerProfile(player)??null,
+    craneCaptureReady:vacant&&Boolean(player.equipment.materials[craneBait]),
+    deerCaptureReady:vacant&&Boolean(player.equipment.materials[deerBait]),
     huntLooks:activeHuntLooks(player.equipment.materials),
     learnedSkills:player.skillBook.snapshot().learned
   };
@@ -212,7 +216,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;
-        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane','deer'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
@@ -226,17 +230,18 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
             command.live=lease?.live;
             command.validateUse=lease?.validate;
           }
-          const wild=command.action==='crane' && wildCraneSite(command.id);
+          const wild=command.action==='crane'?wildCraneSite(command.id)
+            :command.action==='deer'?wildDeerSite(command.id):undefined;
           if (wild) {
             capture=accountApi.beginCraneCapture?.(digest,tab,wild);
-            if (!capture?.ready) throw new RequestError(409,capture?.error??'Hãy đến gần Hạc để thuần hóa.');
+            if (!capture?.ready) throw new RequestError(409,capture?.error??'Hãy đến gần thú hoang để thuần hóa.');
             res.once('close',capture.cancel);
           }
           command.validateCapture=capture?.validate;
           command.captureProfile=capture?.profile;
         }
         try {
-          if (capture && !await capture.ready) throw new RequestError(409,'Đã hủy thuần hóa Hạc.');
+          if (capture && !await capture.ready) throw new RequestError(409,'Đã hủy thuần hóa.');
           outcome=await store.loot(digest,tab,command);
           if (outcome.status===200 && lease) Object.assign(outcome.result,lease.commit());
           if (outcome.status===200 && capture) capture.commit();
@@ -250,7 +255,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        if (progress && ['appearance','exchange','transfer','salvage','crane'].includes(command.action)) {
+        if (progress && ['appearance','exchange','transfer','salvage','crane','deer'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) {
             accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});

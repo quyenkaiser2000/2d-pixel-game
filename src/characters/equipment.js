@@ -1,4 +1,5 @@
 import {craneMaterials} from './crane.js';
+import {deerMaterials} from './deer.js';
 import {smithSupplies} from './smith-supplies.js';
 import {huntCosmetics} from './hunt-cosmetics.js';
 import {harvestSites} from '../maps/harvest-sites.js';
@@ -50,7 +51,7 @@ for (const source of Object.values(lootSources)) {
 }
 
 export const equipmentMaterials = Object.freeze([
-  ...craneMaterials.map(material=>({...material,available:true})),
+  ...[...craneMaterials,...deerMaterials].map(material=>({...material,available:true})),
   {id:'moi-thu-hac',label:'Mồi Thuần Hạc',source:'Bãi thuần hóa · Khe Trúc',available:true},
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
   {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},

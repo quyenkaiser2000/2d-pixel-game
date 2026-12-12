@@ -2,6 +2,7 @@ import {craneFlightHeight,craneEscortLanding} from './crane.js';
 import {craneSpriteFrames} from './crane-sprite-frames.js';
 import {craneAtlasNames,craneMounts} from './mounts.js';
 import {directions} from './directions.js';
+import {drawMountedRider} from './mounted-rider.js';
 import {ellipse} from '../engine/pixels.js';
 
 const rows = [2, 3, 1, 4, -2, -3, -1, -4];
@@ -18,9 +19,6 @@ const evolutionFlight=[
   {frames:[8,9,-2,7,-1,5,6,-1,10,11,12,11,12], step:.087, launch:.094, land:.100},
   {frames:[9,-2,7,-1,6,5,-1,10,-2,8,11,12,11,12,11,12], step:.073, launch:.082, land:.106},
 ];
-const riderSize=64;
-const riderSeat=[32,42];
-const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderLean=[0,0,.04,.08,.075,.07,.06,.035,.03,.04,.05,.06,.055,.04,.025,.02,0,.07,.085,.09,.08,.07];
 const plumeColors=['#b9f5dc','#a3f8e7'];
 const effectWidth=384, effectHeight=288;
@@ -230,23 +228,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
   snapOrigin(ctx);
   sprite(ctx,art,body,row>4);
 
-  if (withRider) {
-    const {player}=hero;
-    const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
-    ctx.save();
-    ctx.translate(seatX,seatY);
-    const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
-    ctx.rotate(heading*pose.lean);
-    const diagonal=row===1 || row===7;
-    const riderArt=diagonal?atlases.craneDiagonalRiders:atlases.craneRiders;
-    const riderTile=riderArt.naturalWidth/(diagonal?2:rows.length);
-    const riderColumn=diagonal?Number(row===7):row;
-    const riderTransform=ctx.getTransform();
-    ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
-    ctx.drawImage(riderArt,riderColumn*riderTile,skin*riderTile,riderTile,riderTile,
-      -riderSeat[0],-riderSeat[1],riderSize,riderSize);
-    ctx.restore();
-  }
+  if (withRider) drawMountedRider(ctx,atlases,hero.player,row,seatX,seatY,pose.lean);
 
   // Keep the shoulder and nearer feathers in front of the far boot.
   sprite(ctx,art,foreground,row>4);

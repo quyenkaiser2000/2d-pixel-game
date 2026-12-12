@@ -2,7 +2,8 @@ import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
-import {isCrane,isMounted} from './mounts.js';
+import {isCrane,isDeer,isMounted} from './mounts.js';
+import {drawDeer,drawDeerCompanion} from './deer-art.js';
 import {drawCrane,drawCraneCompanion,drawCraneEscort} from './crane-flight-art.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
 import {walkCycleFrame} from './swordsman-walk-art.js';
@@ -269,13 +270,15 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp > 0) {
       ctx.globalAlpha *= opacity();
       if (isCrane(hero.mounted) && atlases.craneBody) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
+      else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
       return;
     }
-    if (hero.craneCompanion && !hero.mounted && !hero.ko) {
-      drawCraneCompanion(ctx,atlases,hero.craneCompanion,hero.direction,hero.stride>0,now,reducedEffects.matches);
+    if (!hero.mounted && !hero.ko) {
+      if (hero.craneCompanion) drawCraneCompanion(ctx,atlases,hero.craneCompanion,hero.direction,hero.stride>0,now,reducedEffects.matches);
+      else if (hero.deerCompanion) drawDeerCompanion(ctx,atlases,hero,now,reducedEffects.matches);
     }
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const height=bodyPose?.lift ?? hero.jumpHeight ?? 0;

@@ -12,12 +12,12 @@ export function createWildCraneView() {
       previous=snapshot;
       const active=new Set();
       for (const state of snapshot?.birds??[]) {
-        const {id,x,y,d,moving}=state;
+        const {id,kind,x,y,d,moving}=state;
         active.add(id);
         const busy=snapshot.busy?.includes(id)??false;
         let bird=birds.get(id);
         if (!bird) {
-          bird={id,x,y,type:'wild-crane',w:108,h:86};
+          bird={id,kind,x,y,type:'wild-crane',w:108,h:86};
           birds.set(id,bird);
         }
         const reset=Math.hypot(x-bird.x,y-bird.y)>positionReset;

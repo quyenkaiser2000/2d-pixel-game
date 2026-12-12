@@ -5,7 +5,7 @@ import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
 import {groundBranches,groundBySite} from '../characters/mount-stable.js';
 import {drawWildTiger} from '../characters/tiger-art.js';
-import {drawWildDeer} from '../characters/deer-art.js';
+import {deerFormationDepth,drawWildDeer} from '../characters/deer-art.js';
 import {craneFlockGuide,craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
@@ -377,10 +377,14 @@ export function createMap(ctx, atlases) {
     const hallFraming=()=>clamp((473-hero.y)/112,0,1)*clamp((370-Math.abs(hero.x-640))/178,0,1);
     const seekZoom=framing=>(.94-.15*framing)*mountZoomTarget(hero);
     const minZoom=()=>Math.max(screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
-    const frame=(width,height,framing)=>[
-      clamp(hero.x-width/2,0,mapWidth-width),
-      clamp(hero.y-height/2-76-18*framing,layout.northView,mapHeight-height)
-    ];
+    const frame=(width,height,framing)=>{
+      const depth=deerFormationDepth(hero.mounted);
+      const lead=76+18*framing;
+      // Keep the front of the seal above the hotbar even at maximum zoom.
+      const offset=depth ? Math.min(lead,height*.24-depth) : lead;
+      return [clamp(hero.x-width/2,0,mapWidth-width),
+        clamp(hero.y-height/2-offset,layout.northView,mapHeight-height)];
+    };
     const startingFraming=hallFraming();
     let zoom=Math.max(minZoom(),seekZoom(startingFraming)*manualZoom(0,reducedEffects.matches));
     let [cameraX,cameraY]=frame(screenWidth/zoom,screenHeight/zoom,startingFraming);

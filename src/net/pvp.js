@@ -215,6 +215,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   });
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
   const offStatus = presence.onStatus(event => {
+    if (event.cleanseSlow) {
+      combat?.clearSlow();
+      return;
+    }
     if (event.iceBatHit) {
       combat?.dismount();
       combat?.stopMeditation(false);
@@ -332,12 +336,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
         : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
-      hud.showStatus(event.ko ? `Bị ${event.an} hạ gục` : verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
+      if (event.ko) hud.showStatus(`Bị ${event.an} hạ gục`);
+      else if (event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
+      else hud.showStatus(verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
+    else if (event.a===me?.id && event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
     else if (arena() && event.a === me?.id && contact) {
       hud.showStatus(`${technique?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
     }
   });
+
+  function craneShieldHit(event) {
+    return `Vũ Hộ của ${event.vn} đỡ ${event.craneAbsorbed}` + (event.dmg ? ` · −${event.dmg} máu` : '');
+  }
 
   const offMeditation=presence.onMeditation((active,sequence,wait) => combat?.acknowledgeMeditation(active,sequence,wait));
 

@@ -72,6 +72,17 @@ test('Choáng 2 giây rồi chậm 2 giây, bị chém tiếp không choáng l�
   assert.ok(api.speedScale(20.1) < 1);
 });
 
+test('Thanh Phong chỉ giải làm chậm đang có, giữ choáng và vẫn nhận làm chậm mới', () => {
+  const api = createStatus();
+  api.stun(10,.65);
+  api.slow(10,1.5,.3);
+  api.clearSlow();
+  assert.equal(api.speedScale(10.5),0);
+  assert.equal(api.speedScale(10.8),1);
+  api.slow(11,1.5,.3);
+  assert.equal(api.speedScale(11.5),.7);
+});
+
 test('Đang choáng thì không đi, không đánh, không lướt, không nhảy; hết choáng đi chậm', t => {
   let now = 1000;
   t.mock.method(performance, 'now', () => now);

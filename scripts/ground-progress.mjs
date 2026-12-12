@@ -1,3 +1,4 @@
+import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
 import {craneAptitude,craneCustomName,cranePotentialMax,cranePotentialMin,cranePotentialParts,
   craneXpThresholds} from '../src/characters/crane.js';
@@ -6,8 +7,8 @@ import {mountStableSlots,setMountCompanion,setDefaultMount} from '../src/charact
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 
-export function applyGroundAction(branch,player,{id,targetId,live,captureProfile}) {
-  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,bait,attributes,companionTier,
+export function applyGroundAction(branch,player,{id,targetId,live,captureProfile,amount=1,allocations}) {
+  const {kind,label,journey,traits,materials,skills,mountIds,food,fiber,bait,companionTier,
     gear:equipment,names,trials,trialDone,activeRecord,restore,restoreRoster,trailPoint,wildSite}=branch;
   const gift=(id,count=1)=>({id,count,name:materials.find(item=>item.id===id)?.label??'Thức Ăn Linh Thú'});
   const stock=player.equipment.materials;
@@ -60,7 +61,8 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     if (animal.tier<companionTier) return fail(`Cần ${names[companionTier-1]} để xuất chiến.`);
     if (id==='deploy' && (!live || live.mounted)) return fail(`Hãy xuống thú cưỡi trước khi triệu ${label}.`);
     setMountCompanion(player,animal,id==='deploy');
-    return ok(animal.deployed?`${label} đã xuất chiến hỗ trợ PvE.`:`Đã thu ${label} về.`);
+    const mode=branch.canUseDeployedSkill?'PvE và PvP':'PvE';
+    return ok(animal.deployed?`${label} đã xuất chiến hỗ trợ ${mode}.`:`Đã thu ${label} về.`);
   }
   const profile=branch.profile(player);
   if (id===journey+'-hai-thao') {
@@ -69,14 +71,7 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     if (animal.tier>=4) gifts.push(gift(equipment[0].enhance));
     return ok(`Đã gom thức ăn và ${materials.find(item=>item.id===fiber).label}.`,gifts);
   }
-  if (id==='feed') {
-    const limit=animal.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
-    if (!stock[food] || animal.xp>=limit && animal.bond===100) return fail(`Cần thức ăn và ${label} còn có thể tăng cấp hoặc thân mật.`);
-    spend(food);
-    animal.bond=Math.min(100,animal.bond+5);
-    addXp((animal.tier===1?32:75+animal.tier*15)+(animal.trait===3?12:0),limit);
-    return ok(`Đã cho ${label} ăn.`);
-  }
+  if (id==='feed') return feedMount(animal,label,stock,food,amount,branch.feedPlan(profile));
   if (id===journey+'-cham-soc') {
     if (animal.tier!==1 || animal.healed || profile.level<5 || !stock[food]) {
       return fail(`Đưa Sơn ${label} cấp 5 và một Thức Ăn Linh Thú đến chỗ ${label} bị thương.`);
@@ -131,10 +126,8 @@ export function applyGroundAction(branch,player,{id,targetId,live,captureProfile
     return ok(`Đã chọn thiên phú ${label}.`);
   }
   const [action,key]=id.split(':');
-  if (action==='point' && Object.hasOwn(attributes,key)) {
-    if (!profile.points) return fail(`${label} đã dùng hết điểm tiềm năng.`);
-    animal.attributes[key]++;
-    return ok('Đã cộng tiềm năng.');
+  if (id==='allocate-points' || id.startsWith('point:')) {
+    return allocateMountPoints(profile,label,allocations,id==='allocate-points'?undefined:id.slice(6));
   }
   const skill=skills.find(item=>item.id===key);
   if (skill && animal.tier>=skill.tier) {

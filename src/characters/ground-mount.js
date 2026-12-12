@@ -1,5 +1,5 @@
 import {craneAptitude,craneAptitudeFactor,craneCustomName,cranePotentialMax,cranePotentialMin,
-  cranePotentialParts,craneXpThresholds,mountSlotCount} from './crane.js';
+  cranePotentialParts,craneXpThresholds,mountFeedPlan,mountSlotCount} from './crane.js';
 
 const cap=(value,max)=>Number.isSafeInteger(value)&&value>=0?Math.min(value,max):0;
 const validId=id=>typeof id==='string' && /^[a-f0-9-]{36}$/.test(id);
@@ -51,6 +51,28 @@ export function groundMountBranch(config) {
     return {...animal,level,points,aptitude:craneAptitude(animal),selected:player.journeys[journey].selected};
   }
 
+  function feedPlan(animal) {
+    const xpPerFood=(animal.tier===1?32:75+animal.tier*15)+(animal.trait===3?12:0);
+    return mountFeedPlan(animal,xpPerFood);
+  }
+
+  function huntBonus(animal) {
+    return craneAptitudeFactor(animal)*.04;
+  }
+
+  function canUseSkill(animal,mountId) {
+    if (!animal) return false;
+    if (mountId) return mountId===mountIds[animal.tier-1];
+    return Boolean(config.canUseDeployedSkill && animal.deployed && animal.tier>=companionTier);
+  }
+
+  function skillTiming(animal,skill) {
+    const duration=skill.duration+animal.attributes.spirit*16;
+    const cooldown=skill.cooldown-(animal.trait===2?1000:0)-(animal.talent===2?2000:0)-
+      animal.attributes.stamina*24-gearLevel(animal,equipment[1].id)*450;
+    return {duration,cooldown};
+  }
+
   function gearLevel(animal,id) {
     return animal?.gearOn.includes(id)?animal.gear[id]:0;
   }
@@ -73,5 +95,6 @@ export function groundMountBranch(config) {
       trail.points[animal.trail[trail.tier-2]]===site);
   }
 
-  return Object.freeze({...config,activeRecord,restore,restoreRoster,profile,gearLevel,speedBonus,trialDone,visibleSite});
+  return Object.freeze({...config,activeRecord,restore,restoreRoster,profile,gearLevel,speedBonus,trialDone,visibleSite,
+    feedPlan,huntBonus,canUseSkill,skillTiming});
 }

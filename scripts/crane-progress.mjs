@@ -1,6 +1,7 @@
+import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
-import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,craneProfile,
-  craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneAttributes,craneCustomName,restoreCrane,
+import {craneBait,craneEvolutions,craneFeather,craneFeedPlan,craneFood,craneGear,craneJourney,craneProfile,
+  craneQuill,craneRoutes,craneSkills,craneXpThresholds,craneCustomName,restoreCrane,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
 import {mountStableSlots,setMountCompanion,setDefaultMount} from '../src/characters/mount-stable.js';
@@ -9,7 +10,7 @@ const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,name,count=1)=>({id,name,count});
 
-export function applyCraneAction(player,{id,live,targetId,proof,captureProfile}) {
+export function applyCraneAction(player,{id,live,targetId,proof,captureProfile,amount=1,allocations}) {
   const stock=player.equipment.materials;
   const stable=player.journeys[craneJourney];
   const bird=activeCraneRecord(player);
@@ -72,14 +73,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
     bird.healed=true;
     return ok('Đã chăm sóc Hạc bị thương.',[gift(craneQuill,'Linh Vũ Sơ Khai')]);
   }
-  if (id==='feed') {
-    if (!stock[craneFood] || (profile.level===50 && bird.bond===100)) return fail('Cần Thức Ăn Linh Thú và Hạc còn có thể tăng cấp hoặc thân mật.');
-    spend(craneFood,1);
-    bird.bond=Math.min(100,bird.bond+5);
-    if (profile.tier===1) bird.xp=Math.min(craneXpThresholds[4],profile.xp+(profile.trait===3?36:30));
-    else addXp(profile.trait===3?72:60);
-    return ok('Đã cho Hạc ăn.');
-  }
+  if (id==='feed') return feedMount(bird,'Hạc',stock,craneFood,amount,craneFeedPlan(profile));
   if (id==='hac-bai-dap') {
     const next=craneEvolutions[profile.tier-1];
     if (!next || profile.level<next.level || (stock[craneFeather]??0)<next.feathers || !stock[next.item] ||
@@ -154,13 +148,10 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
   if (id==='deploy' || id==='recall') {
     if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
     setMountCompanion(player,bird,id==='deploy');
-    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE.':'Đã thu Hạc về.');
+    return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE và PvP.':'Đã thu Hạc về.');
   }
-  const attribute=id.startsWith('point-') && id.slice(6);
-  if (attribute && Object.hasOwn(craneAttributes,attribute)) {
-    if (!profile.points) return fail('Hạc đã dùng hết điểm tiềm năng.');
-    bird.attributes[attribute]++;
-    return ok('Đã cộng tiềm năng.');
+  if (id==='allocate-points' || id.startsWith('point-')) {
+    return allocateMountPoints(profile,'Hạc',allocations,id==='allocate-points'?undefined:id.slice(6));
   }
   if (id==='talent-1' || id==='talent-2') {
     if (profile.tier<2) return fail('Cần Linh Hạc.');

@@ -44,6 +44,8 @@ export const mountFiles = {
   tigerRiders:new URL('../../assets/mounts/tiger-riders.webp',import.meta.url).href,
   tigerEffects:new URL('../../assets/mounts/tiger-effects.webp',import.meta.url).href,
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
+  deerFormations:new URL('../../assets/mounts/deer-formations.webp',import.meta.url).href,
+  deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?v=diagonal',import.meta.url).href,
   craneDiagonalRiders:new URL('../../assets/mounts/crane-diagonal-riders.webp',import.meta.url).href,
   craneEffects:new URL('../../assets/mounts/crane-effects.webp?v=luminous-rings',import.meta.url).href,
@@ -58,8 +60,8 @@ export function isMounted(appearance) {
 
 export function mountTravelRate(hero) {
   if (!isMounted(hero.mounted)) return 1;
-  if (isTiger(hero.mounted)) return getMount(hero.mounted).speedMultiplier+tigerSpeedBonus(tigerProfile(hero.player));
-  if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(deerProfile(hero.player));
+  if (isTiger(hero.mounted)) return getMount(hero.mounted).speedMultiplier+tigerSpeedBonus(hero.player?.tiger??tigerProfile(hero.player));
+  if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(hero.player?.deer??deerProfile(hero.player));
   const crane=isCrane(hero.mounted) ? (hero.player?.crane??craneProfile(hero.player)) : undefined;
   return getMount(hero.mounted).speedMultiplier+craneSpeedBonus(crane);
 }

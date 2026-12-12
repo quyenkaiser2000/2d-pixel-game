@@ -1376,6 +1376,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       heavenCasts.push({x,y,seed,age:0,profile:getHeavenSwordProfile(rank),local:false});
     },
     castSwordDomain, addRemoteSwordDomain, applyStatus, applyKnockdown, castSwordGuard, guardBroken, castHeavenBlade, addRemoteHeavenBlade,
+    clearSlow:heroStatus.clearSlow,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { moonCasts.push({x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword,

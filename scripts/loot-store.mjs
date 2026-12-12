@@ -378,7 +378,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     }
   }
   if (getLive && (action==='crane' && ['select-crane','release-crane'].includes(id) ||
-      action==='deer' && ['select-deer','release-deer'].includes(id))) {
+      action==='deer' && ['select-deer','release-deer','deploy'].includes(id))) {
     const latest=getLive();
     if (!latest || latest.mounted) return failure('Hãy xuống thú cưỡi trước.');
   }

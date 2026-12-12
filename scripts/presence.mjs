@@ -14,7 +14,7 @@ import {absorbElementShield, clearElements, duringElementCast, elementSnapshot, 
 import {convergence} from '../src/skills/five-elements.js';
 import {goldenWolfContains, goldenWolfEffect, goldenWolfSkill} from '../src/skills/golden-wolf.js';
 import {isCrane,isDeer,isMounted,craneMounts} from '../src/characters/mounts.js';
-import {deerMap,deerMountIds,deerSkills,deerGearLevel} from '../src/characters/deer.js';
+import {deerCompanionTier,deerMap,deerMountIds,deerSkills,deerGearLevel} from '../src/characters/deer.js';
 import {craneMap,craneRouteById,craneFlightMs,craneFlightCooldown,craneFlightPosition,craneElite,craneEscortGuard,
   craneSkills,craneGearLevel,craneEscortLanding,craneAptitudeFactor,legacyCraneId} from '../src/characters/crane.js';
 import {maps} from '../src/maps/index.js';
@@ -884,7 +884,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       return result;
     }),
     delivered:deliverLoot,
-    playerMultiplier:player=>activeCrane(player,Date.now())?1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04:1,
+    playerMultiplier(player) {
+      const now=Date.now();
+      if (activeCrane(player,now)) return 1+(player.crane.attributes.power??0)*.004+craneAptitudeFactor(player.crane)*.04;
+      if (activeDeer(player,now)) return 1+craneAptitudeFactor(player.deer)*.04;
+      return 1;
+    },
     craneProof(species,player,now) {
       if (species.area!==craneMap || player.map!==craneMap || !activeCrane(player,now)) return;
       const trial=species.id===craneElite && !player.crane.elite?'hac-tran-gio'
@@ -1798,10 +1803,18 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       state && Math.hypot(state.x-craneEscortLanding.x,state.y-craneEscortLanding.y)<craneEscortLanding.radius;
   }
 
-  function activeCrane(player,now) {
-    return player.crane?.tier>=3 && player.crane.deployed && player.state && !player.state.mt &&
+  function companionAllowed(player,now) {
+    return player.state && !player.state.mt &&
       !player.health.deadUntil && !player.health.meditator && !player.craneFlight &&
       (player.map===craneMap || safeMaps.has(player.map)) && now-(player.health.lastPvpAt??0)>=12_000;
+  }
+
+  function activeCrane(player,now) {
+    return player.crane?.tier>=3 && player.crane.deployed && companionAllowed(player,now);
+  }
+
+  function activeDeer(player,now) {
+    return player.deer?.tier>=deerCompanionTier && player.deer.deployed && companionAllowed(player,now);
   }
 
   function craneBoost(player,now) {
@@ -2201,6 +2214,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         ...elementSnapshot(player,now),
         he:escort,
         hc:activeCrane(player,now)?player.crane.tier:undefined,
+        lc:activeDeer(player,now)?player.deer.tier:undefined,
         hw:mt && isCrane(mt) && player.crane?.ribbon || undefined,
         mt:player.health.deadUntil <= now && player.stunUntil <= now &&
           player.health.meditator?.player !== player ? mt : undefined,
@@ -2232,6 +2246,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           he:player.craneEscortPose,
           hc:activeCrane(player,now)?player.crane.tier:undefined,
+          lc:activeDeer(player,now)?player.deer.tier:undefined,
           hw:player.state?.mt && isCrane(player.state.mt) && player.crane?.ribbon || undefined,
           craneBoost:craneBoost(player,now) || undefined,
           craneSupport:craneSupportSnapshot(player,now),

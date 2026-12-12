@@ -1,9 +1,9 @@
 import {randomUUID} from 'node:crypto';
 import {craneAptitude,craneCustomName,cranePotentialMax,cranePotentialMin,cranePotentialParts,
   craneXpThresholds,activeCraneRecord,craneJourney} from '../src/characters/crane.js';
-import {activeDeerRecord,deerAttributes,deerBait,deerFiber,deerFood,deerGear,deerJourney,deerMaterials,deerMountIds,
+import {activeDeerRecord,deerAttributes,deerBait,deerCompanionTier,deerFiber,deerFood,deerGear,deerJourney,deerMaterials,deerMountIds,
   deerProfile,deerSkills,deerTrailPoint,deerTraits,deerTrialDone,deerTrials,restoreDeer,restoreDeerRoster,wildDeerSite} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {mountStableSlots,setMountCompanion} from '../src/characters/mount-stable.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
@@ -43,16 +43,25 @@ export function applyDeerAction(player,{id,targetId,live,captureProfile}) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail('Lộc này không còn trong danh sách.');
     if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    const slot=stable.slots[index];
     if (id==='select-deer') {
-      stable.activeId=stable.slots[index].id;
+      if (deer && deer!==slot) deer.deployed=false;
+      stable.activeId=slot.id;
       return ok(`Đã chọn Lộc ở ô ${index+2}.`);
     }
+    if (slot.deployed) return fail('Hãy thu Lộc về trước khi thả.');
     stable.slots[index]=null;
     if (stable.activeId===targetId) stable.activeId=stable.slots.find(Boolean)?.id??null;
     if (!stable.activeId) stable.selected=false;
     return ok(`Đã thả Lộc. Ô ${index+2} đã trống.`);
   }
   if (!deer) return fail('Hãy thuần hóa Sơn Lộc trước.');
+  if (id==='deploy' || id==='recall') {
+    if (deer.tier<deerCompanionTier) return fail('Cần Bạch Lộc để xuất chiến.');
+    if (id==='deploy' && (!live || live.mounted)) return fail('Hãy xuống thú cưỡi trước khi triệu Lộc.');
+    setMountCompanion(player,deer,id==='deploy');
+    return ok(deer.deployed?'Lộc đã xuất chiến hỗ trợ PvE.':'Đã thu Lộc về.');
+  }
   const profile=deerProfile(player);
   if (id==='loc-hai-thao') {
     if (deer.tier>1) addXp(45+deer.tier*15);

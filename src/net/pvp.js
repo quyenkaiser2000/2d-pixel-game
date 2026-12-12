@@ -638,6 +638,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     hero.deerBoost=me?.deerBoost??1;
     hero.craneSlow=me?.craneSlow===true;
     hero.craneCompanion=me?.hc;
+    hero.deerCompanion=me?.lc;
     hero.craneEscort=me?.he;
     hero.craneRibbon=me?.hw;
     if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();

@@ -4,7 +4,7 @@ import {craneBait,craneEvolutions,craneFeather,craneFood,craneGear,craneJourney,
   activeCraneRecord,craneAptitude,cranePotentialMin,cranePotentialMax,cranePotentialParts,craneEvolutionTrialDone,restoreCraneRoster,wildCraneSite,craneTraits} from '../src/characters/crane.js';
 
 import {deerJourney} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {mountStableSlots,setMountCompanion} from '../src/characters/mount-stable.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
@@ -155,7 +155,7 @@ export function applyCraneAction(player,{id,live,targetId,proof,captureProfile})
   }
   if (id==='deploy' || id==='recall') {
     if (profile.tier<3 || id==='deploy' && live?.mounted) return fail('Cần Bạch Hạc trở lên và phải xuống thú cưỡi trước.');
-    bird.deployed=id==='deploy';
+    setMountCompanion(player,bird,id==='deploy');
     return ok(bird.deployed?'Đã triệu Hạc hỗ trợ PvE.':'Đã thu Hạc về.');
   }
   const attribute=id.startsWith('point-') && id.slice(6);

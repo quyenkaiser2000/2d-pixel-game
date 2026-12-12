@@ -7,7 +7,7 @@ import {setText} from './hud.js';
 import {materialIcon} from './loot-icons.js';
 import {bindMountPreview} from './mount-preview.js';
 
-import {deerAttributes,deerBait,deerFiber,deerFlockGuide,deerFood,deerGear,deerJourney,deerMaterials,deerProfile,
+import {deerAttributes,deerBait,deerCompanionTier,deerFiber,deerFlockGuide,deerFood,deerGear,deerJourney,deerMaterials,deerProfile,
   deerSkills,deerSpeedBonus,deerTalents,deerTrails,deerTraitNotes,deerTraits,deerTrialDone,deerTrials} from '../characters/deer.js';
 import {mountStableSlots} from '../characters/mount-stable.js';
 
@@ -421,7 +421,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
         if (!deer.selected) command(box,'default-deer','Đặt Lộc làm mặc định');
       }
       const release=card(controls,'Ô thú cưỡi',selected.name);
-      const blocked=isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined;
+      const blocked=isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':deer.deployed?'Hãy thu Lộc về trước khi thả.':undefined;
       if (confirming?.id===deer.id) {
         release.append(element('p','Thả Lộc sẽ làm mất tiến độ của con này.'));
         act(release,'Xác nhận thả Lộc',()=>perform('release-deer',deer.id),blocked,'mount-danger');
@@ -487,6 +487,11 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
       return;
     }
     if (tab==='skills') {
+      const state=card(controls,'Xuất chiến PvE','Lộc theo chân và hỗ trợ sát thương khi bạn đánh quái vùng.');
+      if (deer.tier>=deerCompanionTier) {
+        command(state,deer.deployed?'recall':'deploy',deer.deployed?'Thu Lộc về':'Xuất chiến Lộc',
+          requireActive(!deer.deployed&&isMounted(hero.mounted)?'Hãy xuống thú cưỡi trước.':undefined),'mount-primary');
+      } else fact(state,'Mở ở','Bạch Lộc');
       const box=card(controls,'Kỹ năng cưỡi','Dùng G hoặc nút Lộc khi đang cưỡi ở Khê Trúc hay Tông Môn.');
       for (const skill of deerSkills) {
         const learned=deer.skills.includes(skill.id);
@@ -617,7 +622,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,deerGuide,craneActi
     setText(find('[data-mount-name]'),inspecting?previewMount.name:animal?(animal.name||mount.name):mount?.name??`Ô ${Number(chosen.slice(6))+2} còn trống`);
     const badges=find('[data-mount-badges]');
     badges.replaceChildren();
-    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?(deer?'Lộc đang dùng':'Hạc đang dùng'):'',bird?.deployed?'Xuất chiến PvE':'']).filter(Boolean)) {
+    for (const label of (inspecting?[]:[riding?'Đang cưỡi':'',defaultMount?'Mặc định':'',isActive?(deer?'Lộc đang dùng':'Hạc đang dùng'):'',(bird?.deployed || deer?.deployed)?'Xuất chiến PvE':'']).filter(Boolean)) {
       badges.append(element('span',label,'mount-badge'));
     }
     metrics.replaceChildren();

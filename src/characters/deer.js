@@ -8,6 +8,7 @@ export const deerFood='thuc-an-linh-thu';
 export const deerFiber='son-loc-thao';
 export const deerNames=['Sơn Lộc','Linh Lộc','Bạch Lộc','Vân Lộc','Tiên Lộc'];
 export const deerMountIds=['son-loc','linh-loc','bach-loc','van-loc','tien-loc'];
+export const deerCompanionTier=3;
 export const deerTraits=['','Nhanh nhẹn','Bền bỉ','Sáng dạ'];
 export const deerTraitNotes=['','Tăng 2% tốc độ cưỡi.','Hồi kỹ năng nhanh hơn một giây.','Nhận thêm kinh nghiệm mỗi lần cho ăn.'];
 export const deerAttributes={agility:'Thân pháp',spirit:'Linh lực',stamina:'Bền bỉ'};
@@ -78,6 +79,7 @@ export function restoreDeer(data) {
     xp:cap(data.xp,craneXpThresholds.at(-1)),name:craneCustomName(data.name),bond:cap(data.bond,100),
     healed:data.healed===true,trail:deerTrails.map((route,i)=>cap(data.trail?.[i],route.points.length)),
     practice:cap(data.practice,100),talent:tier>=3?cap(data.talent,2):0,
+    deployed:tier>=deerCompanionTier && data.deployed===true,
     attributes:Object.fromEntries(Object.keys(deerAttributes).map(id=>[id,cap(data.attributes?.[id],49)])),
     gear,gearOn:deerGear.filter(({id})=>gear[id] && Array.isArray(data.gearOn) && data.gearOn.includes(id)).map(({id})=>id),
     skills,skill:skills.includes(data.skill)?data.skill:''};
@@ -93,6 +95,8 @@ export function restoreDeerRoster(data,cranes) {
     return restoreDeer(deer);
   });
   const active=slots.find(deer=>deer?.id===data.activeId)??slots.find(Boolean);
+  const craneDeployed=cranes?.slots?.some(bird=>bird?.deployed);
+  for (const deer of slots) if (deer && (deer!==active || craneDeployed)) deer.deployed=false;
   return {slots,activeId:active?.id??null,selected:Boolean(active&&data.selected)};
 }
 

@@ -91,6 +91,36 @@ test('Lộc lưu đủ bậc, chỉ nhận thử thách theo thứ tự với L�
   assert.deepEqual(deerProfile(corrected),deerProfile(player));
 });
 
+test('Lộc và Hạc dùng chung một lượt xuất chiến PvE và lưu đúng thú đã triệu',()=>{
+  const {player}=restorePlayer({tier:'truc-co-1'});
+  const live={mounted:false,map:'khe-truc'};
+  const stock=player.equipment.materials;
+  stock[deerBait]=2;
+  stock[craneBait]=1;
+  assert.ok(applyDeerAction(player,{id:'loc-hoang-1',captureProfile}).message);
+  assert.ok(applyDeerAction(player,{id:'loc-hoang-2',captureProfile}).message);
+  assert.ok(applyCraneAction(player,{id:'hac-hoang-1',captureProfile}).message);
+  const [first,second]=player.journeys.loc.slots;
+  player.journeys.hac.slots[2].tier=3;
+  first.tier=2;
+  assert.ok(applyDeerAction(player,{id:'deploy',live}).error);
+  first.tier=3;
+  assert.ok(applyDeerAction(player,{id:'deploy',live:{...live,mounted:true}}).error);
+  assert.ok(applyCraneAction(player,{id:'deploy',live}).message);
+  assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
+  assert.equal(craneProfile(player).deployed,false);
+  assert.equal(deerProfile(restorePlayer(snapshotPlayer(player)).player).deployed,true);
+  assert.ok(applyDeerAction(player,{id:'release-deer',targetId:first.id,live}).error);
+  assert.ok(applyCraneAction(player,{id:'deploy',live}).message);
+  assert.equal(deerProfile(player).deployed,false);
+  assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
+  assert.ok(applyDeerAction(player,{id:'recall',live}).message);
+  assert.equal(deerProfile(player).deployed,false);
+  assert.ok(applyDeerAction(player,{id:'deploy',live}).message);
+  assert.ok(applyDeerAction(player,{id:'select-deer',targetId:second.id,live}).message);
+  assert.equal(first.deployed,false);
+});
+
 test('Thuần Lộc khóa cá thể trong thời gian bắt, biến mất sau khi lưu và hồi sinh',async t=>{
   let now=100_000;
   t.mock.method(Date,'now',()=>now);

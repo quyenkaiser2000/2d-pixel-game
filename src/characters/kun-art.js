@@ -1,18 +1,18 @@
 import {kunFrames} from './kun-frames.js';
-import {kunFiles,kunRiderFile} from './mounts.js';
+import {drawKunRider} from './mounted-rider.js';
+import {kunFiles} from './mounts.js';
 import {loadAtlases} from '../engine/assets.js';
 import {kunMountIds} from './kun.js';
 import {directions} from './directions.js';
 
 const pending=new WeakMap();
-export function kunReady(atlases,id,riding=true) {
-  if (!kunFiles[id] || (atlases[id] && (!riding || atlases.kunRiders))) return true;
+export function kunReady(atlases,id) {
+  if (!kunFiles[id] || atlases[id]) return true;
   if (!pending.has(atlases)) pending.set(atlases,new Set());
   const loading=pending.get(atlases);
   if (!loading.has(id)) {
     loading.add(id);
     const files={[id]:kunFiles[id]};
-    if (riding) files.kunRiders=kunRiderFile;
     loadAtlases(files).then(images=>{
       Object.assign(atlases,images);
       loading.delete(id);
@@ -107,51 +107,7 @@ export function drawYoungKun(ctx,atlases,actor,tier,pose,rider) {
   const image=atlases[kunMountIds[rank]];
   ctx.save();
   ctx.translate(0,-kunHeights[rank]+pose.lift);
-  const row=views.indexOf(actor.direction);
-  const view=row<0?0:Math.min(row,8-row);
-  const layered=rider && view>1 && view<4;
-  if (layered) drawRider(ctx,atlases.kunRiders,actor.player,row,view,rank,pose.lean,true);
   ctx.drawImage(image,x,y,w,h,left/1.5,top/1.5,w/1.5,h/1.5);
-  if (rider) drawRider(ctx,atlases.kunRiders,actor.player,row,view,rank,pose.lean,false);
-  ctx.restore();
-}
-
-const views=[2,3,1,4,-2,-3,-1,-4];
-const skins={'thanh-van':0,'nu-kiem-tu':1,'lam-phong':2,'nguyet-hoa':3,'truc-anh':4};
-const tile=304;
-function drawRider(ctx,art,player,row,view,rank,lean,far) {
-  const skin=skins[player.skin]??Number(player.appearance==='female');
-  ctx.save();
-  if (row>4) ctx.scale(-1,1);
-  // The diagonal art already leans into the stroke. Align the grip to the dorsal ridge.
-  if (view===1) {
-    ctx.translate([-5,-5,-4,-3][rank],2);
-    ctx.rotate(.08+lean*.45);
-  } else if (view===2 || view===3) ctx.rotate(lean);
-  if (view>1 && view<4) {
-    // Put the distant boot behind the animal. Follow the inside seam from
-    // the saddle to the cuff, keeping the rounded knee with the foreground.
-    ctx.beginPath();
-    ctx.rect(-36,-42,72,68);
-    if (view===2) {
-      ctx.moveTo(2,24);
-      ctx.lineTo(3,7);
-      ctx.lineTo(6,1);
-      ctx.lineTo(14,-1);
-      ctx.lineTo(20,24);
-    } else {
-      ctx.moveTo(-22,24);
-      ctx.lineTo(-19,2);
-      ctx.quadraticCurveTo(-10,9,-3,4);
-      ctx.lineTo(-2,24);
-    }
-    ctx.closePath();
-    if (far) ctx.rect(-40,-45,80,75);
-    ctx.clip('evenodd');
-  }
-  ctx.scale(.201,.201);
-  ctx.imageSmoothingEnabled=Math.abs(ctx.getTransform().a)<1;
-  ctx.imageSmoothingQuality='high';
-  ctx.drawImage(art,view*tile,skin*tile,tile,tile,-152,-190,tile,tile);
+  if (rider) drawKunRider(ctx,atlases,actor,pose.lean,1);
   ctx.restore();
 }

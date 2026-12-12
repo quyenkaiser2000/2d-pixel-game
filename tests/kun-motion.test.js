@@ -51,61 +51,34 @@ test('moving, boosting, stopping and reduced motion use the expected cycles',()=
   }
 });
 
-test('young Kun use dedicated poses and layer the far boot behind the body',async()=>{
+test('all young Kun use original rider skins in every direction and gait',async()=>{
   const {drawYoungKun}=await import('../src/characters/kun-art.js');
-  const rider={},fish={};
-  const atlases={kunRiders:rider,'linh-ngu':fish};
-  const rows=[2,3,1,4,-2,-3,-1,-4];
-  for (const [skinIndex,skin] of ['nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong'].entries()) {
-    for(const [row,direction] of rows.entries()) {
-      const calls=[],scales=[],clips=[];
-      const ctx={save(){},restore(){},translate(){},rotate(){},getTransform:()=>({a:1,b:0}),
-        beginPath(){},moveTo(){},lineTo(){},quadraticCurveTo(){},closePath(){},rect(){},
-        clip:rule=>clips.push(rule),scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
-      const actor={direction,player:{skin},stride:1};
-      const pose=createKunMotion()(actor,0,.27,false);
-      drawYoungKun(ctx,atlases,actor,1,pose,true);
-      const layered=[2,3,5,6].includes(row);
-      assert.equal(calls.length,layered?3:2);
-      assert.equal(calls.at(-2)[0],fish);
-      assert.deepEqual(clips,layered?['evenodd','evenodd']:[]);
-      if (layered) assert.deepEqual(calls[0],calls.at(-1));
-      const [sheet,x,y]=calls.at(-1);
-      assert.equal(sheet,rider);
-      assert.equal(y,304*[1,0,3,4,2][skinIndex]);
-      assert.equal(x,304*Math.min(row,8-row));
-      assert.equal(scales[0]<0,row>4);
-      calls.length=0;
-      drawYoungKun(ctx,atlases,actor,1,pose,false);
-      assert.equal(calls.length,1);
-      assert.equal(calls[0][0],fish);
-    }
-  }
-});
-
-test('front diagonals mirror the complete painted rider around each moving saddle without clipping',async()=>{
-  const {drawYoungKun}=await import('../src/characters/kun-art.js');
-  const rider={},atlases={kunRiders:rider};
+  const atlases={deerIdleRiders:{naturalWidth:576},craneRiders:{naturalWidth:1536}};
+  const skins=['nu-kiem-tu','thanh-van','nguyet-hoa','truc-anh','lam-phong'];
   for (const [rank,id] of Object.keys(kunFiles).entries()) {
     atlases[id]={};
-    for (const mode of Object.keys(kunCycles)) {
-      const poses=[];
-      for (const direction of [3,-4]) {
-        const actor={direction,player:{skin:'truc-anh'},stride:mode==='rest'?0:1,kunMode:mode};
-        const pose=createKunMotion()(actor,rank,.17,false);
-        const calls=[],moves=[],scales=[];
-        const ctx={save(){},restore(){},rotate(){},getTransform:()=>({a:1,b:0}),
-          translate:(x,y)=>moves.push([x,y]),scale:x=>scales.push(x),
-          drawImage:(...args)=>calls.push(args)};
-        drawYoungKun(ctx,atlases,actor,rank+1,pose,true);
-        assert.equal(calls.length,2);
-        assert.equal(calls[0][0],atlases[id]);
-        assert.deepEqual(calls[1].slice(0,5),[rider,304,1216,304,304]);
-        assert.equal(scales[0]<0,direction<0);
-        assert.ok(moves[1][0]<0 && moves[1][1]>0);
-        poses.push(moves);
+    for (const [skinIndex,skin] of skins.entries()) {
+      for (const [row,direction] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+        for (const mode of Object.keys(kunCycles)) {
+          const actor={direction,player:{skin},stride:mode==='rest'?0:1,kunMode:mode};
+          const pose=createKunMotion()(actor,rank,.17,false);
+          const calls=[],scales=[];
+          const ctx={save(){},restore(){},translate(){},rotate(){},getTransform:()=>({a:1,b:0}),
+            scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
+          drawYoungKun(ctx,atlases,actor,rank+1,pose,true);
+          const axial=row===0 || row===4;
+          const column=axial?row:Math.min(row,8-row)-1;
+          assert.equal(calls.length,2);
+          assert.equal(calls[0][0],atlases[id]);
+          assert.equal(calls[1][0],axial?atlases.craneRiders:atlases.deerIdleRiders);
+          assert.deepEqual(calls[1].slice(1,5),[column*192,skinIndex*192,192,192]);
+          assert.equal(scales[0]<0,row>4);
+          calls.length=0;
+          drawYoungKun(ctx,atlases,actor,rank+1,pose,false);
+          assert.equal(calls.length,1);
+          assert.equal(calls[0][0],atlases[id]);
+        }
       }
-      assert.deepEqual(poses[0],poses[1]);
     }
   }
 });

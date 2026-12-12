@@ -292,7 +292,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const [px,py]=project(pet.x,pet.y);
       ctx.save();
       ctx.translate(px-ground[0],py-ground[1]);
-      if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1],false)) {
+      if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1])) {
         ctx.scale(.54,.54);
         drawKunCompanion??=createConRenderer(ctx,atlases);
         drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);

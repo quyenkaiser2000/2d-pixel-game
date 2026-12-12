@@ -113,6 +113,12 @@ export function canvasViewport(ctx, tile = 32) {
   };
 }
 
+// The viewport is optional when callers supply a rotated or test canvas.
+// Account for overhead effects separately from their ground footprint.
+export function outsideViewport(view,x,y,pad,above=pad,below=pad) {
+  return view && (x+pad<view.left || y+below<view.top || x-pad>view.right || y-above>view.bottom);
+}
+
 export class Painter {
   constructor(frame) {
     this.frame = frame;
@@ -356,6 +362,22 @@ export class Painter {
   }
 }
 
+export function writeLightLayer(out, light, lightStrength = 1) {
+  // Ánh sáng trên nền trong suốt: alpha là kênh sáng nhất, màu chia lại theo alpha, để "lighter" cộng đúng.
+  let lit = false;
+  for (let i = 0; i < light.length; i++) {
+    const l = light[i];
+    if (!l) { out[i] = 0; continue; }
+    const r = Math.min(255, (l & 255) * lightStrength), g = Math.min(255, ((l >>> 8) & 255) * lightStrength);
+    const b = Math.min(255, ((l >>> 16) & 255) * lightStrength), a = Math.max(r, g, b);
+    if (a < 1) { out[i] = 0; continue; }
+    const f = 255 / a;
+    out[i] = ((a << 24) | ((b * f) << 16) | ((g * f) << 8) | (r * f)) >>> 0;
+    lit = true;
+  }
+  return lit;
+}
+
 /* Ghép hai bộ đệm lên canvas của bản đồ: màu vẽ thường, ánh sáng vẽ cộng ("lighter").
    Mỗi điểm của bộ đệm là một đơn vị thế giới, nên hiệu ứng giữ đúng độ thô pixel của game. */
 export function createCompositor() {
@@ -386,19 +408,7 @@ export function createCompositor() {
     if (w < 1 || h < 1 || typeof OffscreenCanvas === 'undefined') return;
     ensure(w, h);
     colorPixels.set(color);
-    // Ánh sáng trên nền trong suốt: alpha là kênh sáng nhất, màu chia lại theo alpha, để "lighter" cộng đúng.
-    const out = lightPixels;
-    let lit = false;
-    for (let i = 0; i < light.length; i++) {
-      const l = light[i];
-      if (!l) { out[i] = 0; continue; }
-      const r = Math.min(255, (l & 255) * lightStrength), g = Math.min(255, ((l >>> 8) & 255) * lightStrength);
-      const b = Math.min(255, ((l >>> 16) & 255) * lightStrength), a = Math.max(r, g, b);
-      if (a < 1) { out[i] = 0; continue; }
-      const f = 255 / a;
-      out[i] = ((a << 24) | ((b * f) << 16) | ((g * f) << 8) | (r * f)) >>> 0;
-      lit = true;
-    }
+    const lit = writeLightLayer(lightPixels, light, lightStrength);
     colorCtx.putImageData(colorImage, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;

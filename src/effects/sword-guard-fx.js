@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, createCompositor, createFrame, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, smooth} from './pixel-fx/painter.js';
 import {GOLD, JADE} from './pixel-fx/sword-art.js';
 import {directions} from '../characters/directions.js';
 import {swordGuardEffect} from '../skills/sword-guard.js';
@@ -144,13 +144,15 @@ export function createSwordGuardFx(reducedEffects = {}) {
 
   function draw(ctx, project, layer, guards, time) {
     if (layer!=='back' && layer!=='front') return;
-    const front = layer==='front';
+    if (!guards.length && !bursts.length) return;
+    const front = layer==='front', view=canvasViewport(ctx);
     const reduced = Boolean(reducedEffects.matches);
     for (const who of guards) {
       const left = who.until-time;
       const age = swordGuardEffect.duration-left;
       if (left<=0 || age<=0) continue;
       const [x,y] = project(who.x,who.y,(who.jumpHeight ?? 0)+21);
+      if (outsideViewport(view,x,y,frame.w/2+1)) continue;
       paint(ctx,x,y,reduced,p=>{
         p.fade = smooth(0,.14,age)*smooth(0,.33,left);
         drawGuard(p,project,who,age,front,reduced);
@@ -164,6 +166,7 @@ export function createSwordGuardFx(reducedEffects = {}) {
         bursts.splice(index,1);
       } else if (age>=0) {
         const [x,y] = project(burst.x,burst.y,burst.jumpHeight+22);
+        if (outsideViewport(view,x,y,frame.w/2+1)) continue;
         paint(ctx,x,y,reduced,p=>{
           p.place(x,y,false,burst.aim);
           drawBreak(p,age,reduced);

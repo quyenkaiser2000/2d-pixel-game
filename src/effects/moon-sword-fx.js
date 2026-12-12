@@ -1,4 +1,4 @@
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
 import {GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, sword} from './pixel-fx/sword-art.js';
 import {moonSwordBladeAxes, moonSwordRecallStage, moonSwordSweepStages, moonSwordVolley} from '../skills/moon-sword.js';
 
@@ -299,9 +299,11 @@ export function createMoonSwordFx(reducedEffects = {}) {
   const blit = createCompositor();
 
   function draw(ctx, project=identity, layer, casts) {
-    const reduced = Boolean(reducedEffects.matches);
+    if (!casts.length) return;
+    const reduced = Boolean(reducedEffects.matches), view=canvasViewport(ctx);
     for (const cast of casts) {
       const [x,y] = project(cast.x,cast.y);
+      if (outsideViewport(view,x,y,pad,heightAbove)) continue;
       frame.ox = Math.floor(x)-pad;
       frame.oy = Math.floor(y)-heightAbove;
       frame.color.fill(0);

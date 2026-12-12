@@ -28,10 +28,10 @@ export function createAutoCombat(paint) {
     approach=undefined;
   }
 
-  function stop() {
+  function stop({keepTarget = false} = {}) {
     if (!current) return;
     cancelWalk();
-    current?.clearAutoTarget?.();
+    if (!keepTarget) current.clearAutoTarget?.();
     current=targetId=unreachable=undefined;
     paint(false);
   }

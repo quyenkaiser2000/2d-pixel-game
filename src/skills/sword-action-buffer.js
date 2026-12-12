@@ -1,13 +1,87 @@
+// One pending command, replaced only by a newer eligible input. Recheck
+// resources and targets at execution rather than reserving qi or a cooldown.
 export function createSwordActionBuffer(combat, active, clock = () => performance.now()) {
   let pending;
   return {
-    queue(action, cast) {
-      const window = active() ? combat.swordActionBuffer(action) : 0;
-      if (window > 0) pending = {cast, expires:clock() + window * 1000};
+    get action() { return pending?.action; },
+    queue(action, cast, cooldown=0) {
+      const window = active() ? combat.swordActionBuffer(action,cooldown) : 0;
+      if (!window) return false;
+      const aim = action==='jump' || action==='sword-guard' || action==='guardian-sword'
+        ? undefined : combat.captureSwordAim?.();
+      pending = {action, cast, aim, expires:clock() + window * 1000};
+      return true;
     },
     flush() {
-      if (pending && (!active() || clock() >= pending.expires || pending.cast())) pending = undefined;
+      if (!pending) return;
+      if (!active() || clock() >= pending.expires) {
+        pending = undefined;
+        return;
+      }
+      const {cast,aim}=pending;
+      if (aim ? combat.withSwordAim(aim,cast) : cast()) pending = undefined;
     },
     clear() { pending = undefined; }
+  };
+}
+
+// All maps, including the standalone snow encounter, share the same controls.
+export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
+  const ready = () => !pvp.knockedOut() && hero.hp>0 && !hero.stunned &&
+    !hero.bodyStance && !hero.talismanStance && !input.isBlocked?.();
+  const swordActions=createSwordActionBuffer(combat,ready);
+  const cancelRun=()=>autoRun.cancel(hero);
+  const cast = (perform,interrupt=false) => () => {
+    if (pvp.knockedOut() || !perform()) return false;
+    if (interrupt || !autoRun.manual) cancelRun();
+    return true;
+  };
+  function jump() {
+    if (!combat.requestJump()) return false;
+    cancelRun();
+    hud.onTrainingAction?.('lesson-jump');
+    return true;
+  }
+  function clearInputs() {
+    swordActions.clear();
+    combat.clearQueuedInputs();
+  }
+  return {
+    swordActions, clearInputs,
+    queuedAction() {
+      if (swordActions.action) return swordActions.action;
+      if (combat.dash.requested) return 'dash';
+      return combat.attackQueued() ? 'basic-attack' : undefined;
+    },
+    // Bound collision and action transitions even when the display drops frames.
+    advanceCombat(dt) {
+      const sword=!hero.bodyStance && !hero.talismanStance;
+      // A nominal 60 Hz browser frame can be rounded to 16.7 ms.
+      const steps=sword ? Math.max(1,Math.ceil(dt/.017))
+        : pvp.active() ? Math.max(1,Math.ceil(dt*60)) : 1;
+      for (let i=0;i<steps;i++) {
+        combat.update(dt/steps);
+        swordActions.flush();
+      }
+    },
+    attack:cast(combat.attack),
+    castSwordGuard:combat.castSwordGuard,
+    castGuardianSword:combat.castGuardianSword,
+    castSwordDomain:cast(combat.castSwordDomain),
+    castHeavenBlade:cast(combat.castHeavenBlade),
+    castGoldenWolf:cast(combat.castGoldenWolf),
+    castHeavenSword:cast(combat.castHeavenSword),
+    castMoonSword:cast(combat.castMoonSword),
+    castSwordLunge:cast(combat.castSwordLunge,true),
+    castFlyingSword:cast(combat.castFlyingSword),
+    dash(){
+      if (!combat.requestDash()) return;
+      swordActions.clear();
+      cancelRun();
+    },
+    jump(){
+      if (jump()) swordActions.clear();
+      else if (hero.jumpProgress===undefined) swordActions.queue('jump',jump);
+    }
   };
 }

@@ -5,7 +5,7 @@ import { createSwordEffects } from '../effects/sword-environment.js';
 import { createCombat } from '../skills/combat.js';
 import { createAutoRun } from './walking-route.js';
 import { createPvp } from '../net/pvp.js';
-import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
+import { createSwordControls } from '../skills/sword-action-buffer.js';
 
 export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom) {
   const autoRun=createAutoRun(world);
@@ -24,7 +24,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     flyingSwordTargets:pvp.flyingSwordTargets, flyingSwordLock:pvp.flyingSwordLock, announceFlyingSword:pvp.announceFlyingSword,
     announcePveCast:(...args)=>pvp.announcePveCast(...args),
     announceSwordLunge:pvp.announceSwordLunge, announceDash:pvp.announceDash, announceJump:pvp.announceJump,
-    stepInOnStrike:()=>!pvp.serverMotion(),
+    stepInOnStrike:()=>!pvp.serverMotion(), inSwordCastZone:pvp.inSwordCastZone,
     fluidSwordMovement:pvp.active,
     hasPvpOpponent:pvp.hasPvpOpponent,
     announceSwordDomain:pvp.announceSwordDomain, announceGuard:pvp.announceGuard, announceHeavenBlade:pvp.announceHeavenBlade,
@@ -40,7 +40,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
-  const swordActions = createSwordActionBuffer(combat, () => pvp.active() && !pvp.knockedOut());
+  const controls = createSwordControls(combat,hero,autoRun,pvp,input,hud);
   const draw = world.createRenderer(character, renderer, effects, manualZoom, pvp.lockedWildCrane);
   const activities = world.createActivities?.(character, hud, combat);
 
@@ -48,16 +48,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   function advance(dt) {
     character.clearWalkIntent();
     if (pvp.knockedOut()) {
-      swordActions.clear();
+      controls.clearInputs();
       autoRun.cancel(hero);
       combat.resetJump();
       combat.advanceAmbient(dt);
       return;
     }
-    const steps = pvp.active() ? Math.max(1, Math.ceil(dt / (1 / 60))) : 1;
-    for (let step = 0; step < steps; step++) combat.update(dt / steps);
+    controls.advanceCombat(dt);
     world.fog?.reveal(hero.x,hero.y,performance.now()<hero.lootLightUntil);
-    swordActions.flush();
     activities?.update(dt);
   }
 
@@ -88,9 +86,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   function blur() {
-    swordActions.clear();
-    combat.dash.requested = 0;
-    combat.dash.attacks.length = 0;
+    controls.clearInputs();
+    character.stopSliding();
   }
 
   const cancelRun=()=>autoRun.cancel(hero);
@@ -101,7 +98,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     toggleMount:combat.toggleMount,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
-    setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
+    setPracticePath(path) { controls.clearInputs(); hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
     setSkillAim:combat.setSkillAim, clearPracticeSkills:combat.clearPracticeSkills,
     bodyEmpowered:combat.bodyEmpowered, bodySeals:combat.bodySeals,
     castBody(skill,point) {
@@ -122,52 +119,12 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       Object.assign(hero,{x,y});
     },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
-    attack(){ cancelRun(); return combat.attack(); },
-    castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
-    castSwordDomain(){
-      if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
-      cancelRun();
-      return true;
-    },
-    castHeavenBlade(){
-      if (pvp.knockedOut() || !combat.castHeavenBlade()) return false;
-      cancelRun();
-      return true;
-    },
-    castGuardianSword:combat.castGuardianSword,
-    castGoldenWolf(){
-      if (pvp.knockedOut() || !combat.castGoldenWolf()) return false;
-      cancelRun();
-      return true;
-    },
-    castHeavenSword(){
-      if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
-      cancelRun();
-      return true;
-    },
-    castMoonSword(){
-      if (pvp.knockedOut() || !combat.castMoonSword()) return false;
-      cancelRun();
-      return true;
-    },
-    castSwordLunge(){
-      if (pvp.knockedOut() || !combat.castSwordLunge()) return false;
-      cancelRun();
-      return true;
-    },
-    swordActions,
-    castFlyingSword(){
-      if (pvp.knockedOut() || !combat.castFlyingSword()) return false;
-      cancelRun();
-      return true;
-    },
+    ...controls,
     target:() => pvp.cycleTarget(),
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.
     pointAt:(px, py) => pvp.toWorld(px, py),
     pick:(x, y) => pvp.lockAt(x, y),
     pickTrainingTarget:pvp.lockTrainingAt,pickWildCrane:pvp.lockWildCraneAt,lockedWildCrane:pvp.lockedWildCrane,
-    dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
-    jump(){ if (combat.requestJump()) { cancelRun(); hud.onTrainingAction?.('lesson-jump'); } },
     interact: activities?.interact,
     dispose(){ cancelRun(); combat.stopMeditation(); pvp.dispose(); world.dispose?.(); }};
 }

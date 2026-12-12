@@ -98,6 +98,29 @@ function upscaleSpriteAtlas(pixels, width, height, frameWidth, frameHeight) {
   return output;
 }
 
+// Tip offsets measured in world units at the three strike frames. The
+// weapon overlay shares the same cells, so one table covers all blade dyes.
+const activeBladeTips={
+  1:[[30,-7],[25,-45],[33,-22]],
+  2:[[19,-3],[14,-47],[1,1]],
+  3:[[26,-11],[20,-45],[26,-15]],
+  4:[[31,-37],[22,-50],[28,-46]],
+  '-2':[[27,-10],[14,-50],[6,-48]]
+};
+const loadedBladeTips={
+  1:[[-23,-25],[-22,-9],[19,-18]],
+  2:[[-23,-25],[-21,-5],[0,-3]],
+  3:[[-23,-28],[-18,-12],[13,-15]],
+  4:[[-19,-28],[18,-31],[17,-33]],
+  '-2':[[24,-26],[23,-8],[7,-36]]
+};
+
+function attackBladeTip(direction,combo,loaded=false) {
+  const row=direction===-3 ? 4 : direction===-4 ? 3 : direction===-1 ? 1 : direction;
+  const [x,y]=(loaded ? loadedBladeTips : activeBladeTips)[row][combo];
+  return [directions[direction].x<0 ? -x : x,y];
+}
+
 const heroRows={down:0,side:1,up:2};
 // Each pose reshapes the head, shoulders, robe and boots around the original art.
 // The values are pixel offsets at the boundaries of those four bands.
@@ -338,14 +361,6 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
     ctx.restore();
   }
 
-  function drawSwordLungePose(direction,loading,weapon,aim) {
-    ctx.save();
-    ctx.scale(swordsmanScale,swordsmanScale);
-    const [x,y]=dashArt.lunge(direction,loading,weapon,swordVisuals[weapon]?.bladeLength ?? 24,aim);
-    ctx.restore();
-    return [x*swordsmanScale,y*swordsmanScale];
-  }
-
   function drawDashRecovery(direction,weapon,auraTime) {
     ctx.save();
     ctx.scale(swordsmanScale,swordsmanScale);
@@ -354,10 +369,19 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
   }
 
   function drawJumpPose(direction,progress,landing,weapon,auraTime) {
-    const pose=progress===undefined ? (landing>.065 ? impactPose : recoveryPose)
-      : jumpPoses.find(({until})=>progress<=until) ?? jumpPoses.at(-1);
+    const airborne=progress!==undefined;
+    const index=airborne ? jumpPoses.findIndex(({until})=>progress<=until) : -1;
+    const key=airborne ? jumpPoses[index] ?? jumpPoses.at(-1) : landing>.065 ? impactPose : recoveryPose;
+    // Interpolate joint landmarks, never texture pixels. The blade overlay and
+    // painted grip are projected through exactly the same bands as the hand.
+    const previous=index>0 ? jumpPoses[index-1] : key;
+    const t=index>0 ? clamp((progress-previous.until)/(key.until-previous.until),0,1) : 1;
+    const pose={...key,x:key.x.map((x,i)=>previous.x[i]+t*(x-previous.x[i])),
+      y:key.y.map((y,i)=>previous.y[i]+t*(y-previous.y[i]))};
+    const diagonal=directions[direction].x && directions[direction].y;
+    const scale=swordsmanScale*(diagonal ? 1.08 : 1);
     ctx.save();
-    ctx.scale(swordsmanScale,swordsmanScale);
+    ctx.scale(scale,scale);
     drawJumpBase(direction,pose,weapon,auraTime);
     ctx.restore();
   }
@@ -376,5 +400,5 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
     ctx.restore();
   }
 
-  return {drawWalkingHero,drawDashPose,drawSwordLungePose,drawDashRecovery,drawJumpPose,drawAttackPose};
+  return {drawWalkingHero,drawDashPose,attackBladeTip,drawDashRecovery,drawJumpPose,drawAttackPose};
 }

@@ -11,6 +11,8 @@ import {attachPresence} from '../scripts/presence.mjs';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect, phaPhongKiemSkill} from '../src/skills/pha-phong-kiem.js';
 import {createPresenceTimeline} from '../src/net/presence-timeline.js';
+import {createRemoteRenderer, presence} from '../src/net/presence.js';
+import {swordVisuals,costumeSwordVisuals} from '../src/characters/sword-visuals.js';
 import {techniques} from '../src/skills/sword-combo.js';
 import {dashLanding} from '../src/net/pvp-rules.js';
 import {canWalk as lakeCanWalk} from '../src/maps/lien-vu/layout.js';
@@ -59,6 +61,67 @@ test('Mẫu PvP đến muộn chỉ tăng đệm hiển thị, không tua vị t
   timeline.push({x:130,y:0},1180,355);
   assert.ok(timeline.sample(355).x >= before);
   assert.equal(timeline.sample(540).x,130);
+});
+
+test('Nhân vật từ xa vừa đi ngang vừa tung chiêu, giữ hướng kiếm và nhịp chân riêng',t=>{
+  const timeline=createPresenceTimeline();
+  const state={x:0,y:0,d:2,sc:['golden-wolf',2,.1]};
+  timeline.push(state,100,100);
+  timeline.push({...state,x:20},160,160);
+  presence.remotes().set('remote',{timeline,state,shown:{x:0,y:0}});
+  t.after(()=>presence.remotes().delete('remote'));
+  const images=Object.fromEntries(Object.keys({...swordVisuals,...costumeSwordVisuals}).map(id=>[id,{dataset:{}}]));
+  const renderer=createRemoteRenderer({},images,{reducedEffects:{matches:true}},.225);
+  renderer.update(.016,220);
+  const [actor]=renderer.actors();
+  assert.equal(actor.castingPose.action,'golden-wolf');
+  assert.equal(actor.castingPose.direction,2);
+  assert.equal(actor.hero.moveDirection,1);
+  assert.equal(actor.hero.stride,10);
+  renderer.update(.016,1800);
+  assert.equal(actor.castingPose,undefined);
+});
+
+test('Tàn ảnh Phá Phong Kiếm từ xa giữ hướng nhắm và biến mất khi hết nhịp',t=>{
+  const timeline=createPresenceTimeline();
+  const state={x:100,y:100,d:1,sl:[1,.10,.96,.28]};
+  timeline.push(state,100,100);
+  timeline.push({...state,x:148,y:114},160,160);
+  presence.remotes().set('remote',{timeline,state,shown:{x:100,y:100}});
+  t.after(()=>presence.remotes().delete('remote'));
+  const images=Object.fromEntries(Object.keys({...swordVisuals,...costumeSwordVisuals}).map(id=>[id,{dataset:{}}]));
+  const renderer=createRemoteRenderer({},images,{reducedEffects:{matches:false}},.225);
+  renderer.update(.016,220);
+  const [actor]=renderer.actors();
+  const [ghost]=actor.combat.dashGhosts;
+  assert.equal(ghost.swordLunge,true);
+  assert.deepEqual(ghost.swordAim,{x:.96,y:.28});
+  assert.ok(ghost.progress>0 && ghost.progress<1);
+  renderer.update(.4,620);
+  assert.equal(actor.combat.dashGhosts.length,0);
+});
+
+test('Máy chủ chỉ truyền tư thế chiêu đã duyệt, Hộ Thể không xóa tư thế đang vận kiếm',async t=>{
+  const server=createServer();
+  const service=attachPresence(server,async()=>({
+    stats:{maxHp:500,maxQi:60,maxStamina:100,attack:20,defense:0},
+    learnedSkills:['thien-kiem-liet-dia','kiem-khi-ho-the']
+  }));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const [caster,observer]=await Promise.all([open(server.address().port),open(server.address().port)]);
+  t.after(()=>{ caster.ws.close();observer.ws.close();service.close();server.close(); });
+  const m='sa-mac';
+  observer.send({t:'s',m,x:300,y:300,d:1});
+  caster.send({t:'s',m,x:500,y:500,d:2,sc:['golden-wolf',-1,.1]});
+  const initial=await observer.next(e=>e.t==='w' && e.p.length);
+  assert.equal(initial.p[0].sc,undefined);
+  caster.send({t:'heaven-sword',m,x:600,y:500});
+  caster.send({t:'grc',m});
+  await observer.next(e=>e.t==='grd');
+  const frame=await observer.next(e=>e.t==='w' && e.p[0]?.gd);
+  assert.deepEqual(frame.p[0].sc.slice(0,2),['heaven-sword',1]);
+  assert.ok(frame.p[0].sc[2]>=0);
+  await observer.next(e=>e.t==='w' && e.p[0]?.gd && !e.p[0].sc);
 });
 
 test('Server giữ đường lướt đã tính nếu mất mẫu giữa đường và xét đòn theo lúc lệnh đến', () => {
@@ -1042,6 +1105,16 @@ test('Biển Bắc Minh: hai kết nối cùng nhận HP Côn, server bỏ qua v
   assert.equal(a.kunBoss.hp,maxHp-calculateHitDamage(.36,64,19,{direct:true}));
   assert.equal(a.kunBoss.hp,b.kunBoss.hp);
   assert.equal(a.kunBoss.attack.id,b.kunBoss.attack.id);
+  // No idle snapshot in between the two first-stage attacks. The second
+  // opener and strike arrive while strafing across the previous aim.
+  await new Promise(resolve=>setTimeout(resolve,180));
+  fighter.send({...pose([0,1,.016]),move:[0,1]});
+  await new Promise(resolve=>setTimeout(resolve,120));
+  fighter.send({...pose([0,1,techniques[0].strike]),move:[0,1]});
+  fighter.send({t:'melee',m:map});
+  const repeat=await watcher.next(m=>m.kunBoss?.hp<b.kunBoss.hp);
+  assert.equal(repeat.kunBoss.hp,b.kunBoss.hp-calculateHitDamage(.36,64,19,{direct:true}));
+  assert.ok(repeat.p.find(actor=>actor.n==='fighter').y>home.y);
 });
 
 test('Quy Nguyên ở Biển Bắc Minh: năm lần trúng được xác nhận, hai người thấy cùng tâm nổ', async t=>{

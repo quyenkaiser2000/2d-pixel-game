@@ -86,6 +86,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     if (!preserveFacing && (dx || dy)) hero.direction=directionFromVector(dx,dy);
     const traveled = Math.hypot(hero.x-x, hero.y-y);
     if (!traveled) { hero.stride = 0; return; }
+    hero.moveDirection = directionFromVector(hero.x-x, hero.y-y);
     hero.stride += traveled;
     hero.moved += traveled;
     if (hero.moved < 8) return;

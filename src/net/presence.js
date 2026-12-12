@@ -2,11 +2,12 @@ import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {isMounted} from '../characters/mounts.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
-import {swordDomainCasterPose} from '../skills/sword-domain.js';
+import {swordCastPose} from '../skills/sword-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
+import {dashProgress} from './pvp-rules.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
 import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 
@@ -15,6 +16,7 @@ const sendInterval = 66;
 const dashRecoverySeconds = .14;
 let socket, mapId, lastSent = 0, retry = 0, closed = false;
 let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
+let sentSwing=-1, sentSwingAge=0;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
@@ -48,6 +50,7 @@ const cavePrediction = createArenaPrediction();
 let arenaOffset = Infinity, arenaRtt = Infinity, lastClock = -Infinity;
 
 function resetArena() {
+  sentSwing=-1;
   arenaPrediction.reset();
   cavePrediction.reset();
   teleportAck=undefined;
@@ -348,9 +351,17 @@ export const presence = {
     else if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'map',m:id,preview:preview || undefined}));
   },
   publish(hero, combat, now, force = false, walkIntent) {
-    if (!socket || socket.readyState !== WebSocket.OPEN || (!force && now - lastSent < sendInterval)) return;
-    lastSent = now;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
     const {fight, dash} = combat;
+    // Send the opening pose before the hit sample, even while changing
+    // combo stages. The server validates both the windup and the contact.
+    // A fresh J after recovery can reuse the last index before an idle
+    // snapshot has gone out. Match the server's age reset threshold.
+    const started=fight.index>=0 && (fight.index!==sentSwing || sentSwingAge>fight.age+.08);
+    if (!force && !started && now-lastSent<sendInterval) return;
+    lastSent=now;
+    sentSwing=fight.index;
+    sentSwingAge=fight.age;
     const arena = mapId === arenaMap;
     const cave = sharedPveMaps.has(mapId);
     const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
@@ -533,7 +544,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     const hero = {x:0, y:0, direction:2, stride:0, player:{equipment:{equipped:{weapon:null}}}};
     const combat = {fight:{index:-1, age:0, direction:2}, dash:{active:false, age:0, direction:2},
       dashDuration, afterimages:[], dashGhosts:[], pvpMotion, spiritCasterPose:() => actor.castingPose};
-    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions), lastX:0, lastY:0};
+    actor = {hero, combat, renderer:createSwordsmanRenderer(ctx, atlases, hero, combat, effects, renderOptions)};
     cache.set(id, actor);
     return actor;
   }
@@ -543,19 +554,20 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     for (const [id, remote] of presence.remotes()) {
       const {shown, state:latest} = remote, actor = actorFor(id);
       const {state, x, y, age:late} = remote.timeline.sample(now);
-      const teleported = Math.hypot(x - shown.x, y - shown.y) > 160;
+      const dx=x-shown.x, dy=y-shown.y;
+      const teleported = Math.hypot(dx,dy) > 160;
       shown.x = x;
       shown.y = y;
       const {hero, combat} = actor;
       const ghosts = combat.dashGhosts;
       for (const ghost of ghosts) ghost.age += dt;
+      while (ghosts.length && ghosts[0].age>=ghosts[0].life) ghosts.shift();
       const previousStride = hero.stride;
-      const dx = shown.x-actor.lastX, dy = shown.y-actor.lastY;
       const moved = teleported ? 0 : Math.hypot(dx,dy);
-      if (moved > .05) combat.fight.stepOut = directionFromVector(dx,dy);
+      if (moved > .05) hero.moveDirection=combat.fight.stepOut=directionFromVector(dx,dy);
       hero.stride = moved > .05 ? hero.stride + moved : 0;
-      actor.lastX = hero.x = shown.x;
-      actor.lastY = hero.y = shown.y;
+      hero.x = shown.x;
+      hero.y = shown.y;
       hero.direction = state.d ?? 2;
       hero.ngRoots=latest.ngRoots;
       syncFiveElements(hero,latest,now);
@@ -567,9 +579,10 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.achievement = state.achievement;
       hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;
       hero.protected = Boolean(latest.safe);
-      actor.castingPose = !hero.ko && !state.sn && (state.sd ?
-        swordDomainCasterPose(state.sd[0],state.sd[1] + Math.max(0,late)) : remoteCasterPose?.(id));
-      if (actor.castingPose) hero.stride = 0;
+      const cast=state.sc;
+      actor.castingPose = !hero.ko && !state.sn && (cast ?
+        swordCastPose(cast[0],cast[2]+late,cast[1]) : state.sd ?
+          swordCastPose('sword-domain',state.sd[1]+late,state.sd[0]) : remoteCasterPose?.(id));
       if (state.meditating) hero.meditationAge=hero.meditating ? (hero.meditationAge ?? 0)+dt : 0;
       hero.meditating=Boolean(state.meditating && !hero.ko);
       hero.mounted = isMounted(state.mt) && !hero.ko && !hero.meditating && !state.sn &&
@@ -616,9 +629,11 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.jumpHeight = jump ? height + (jump[0] - height) * Math.min(1, dt * 24) : 0;
       hero.jumpProgress = jump ? jump[1] : undefined;
       hero.airDashing = Boolean(jump && jump[2] && combat.dash.active && !swordLunge);
-      if (presence.map() === arenaMap && !effects.reducedEffects.matches && combat.dash.active && !swordLunge &&
+      if (!effects.reducedEffects.matches && combat.dash.active && (!swordLunge || elapsed>=phaPhongKiemEffect.windup) &&
           moved > 0 && (!ghosts.length || Math.hypot(hero.x-ghosts.at(-1).x,hero.y-ghosts.at(-1).y) >= 8)) {
-        ghosts.push({x:hero.x, y:hero.y, z:hero.jumpHeight, direction:combat.dash.direction, age:0, life:.17});
+        const progress=swordLunge ? 1-((duration-elapsed)/(duration-phaPhongKiemEffect.windup))**2 : dashProgress(elapsed);
+        ghosts.push({x:hero.x, y:hero.y, z:hero.jumpHeight, direction:combat.dash.direction, age:0, life:swordLunge ? .22 : .17,
+          swordLunge,swordAim:combat.dash.swordAim,progress});
         if (ghosts.length > 9) ghosts.shift();
       }
       if (teleported || hero.ko) ghosts.length = 0;

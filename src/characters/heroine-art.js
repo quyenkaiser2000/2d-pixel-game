@@ -1,6 +1,5 @@
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
-import {directions} from './directions.js';
 
 const frameWidth=96;
 const frameHeight=112;
@@ -15,17 +14,45 @@ const attackRows={2:0,3:3,1:6,4:9,'-2':12,'-3':9,'-1':6,'-4':3};
 const attackWidth=216, attackHeight=192;
 const attackScale=1/3;
 const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
-// Trúc Ảnh blade tips relative to the foot anchor in the active frame of each attack row.
-const bambooBladeTips=[[7,2],[18,-44],[22,-23],[20,-2],[21,-43],[25,-23],
-  [26,-3],[20,-41],[29,-24],[25,-6],[18,-43],[25,-25],[19,-7],[15,-41],[16,-25]];
-// Blade tips of the Xuyên Tuyết thrust, measured from the feet anchor.
-const swordLungeTips={
-  1:[[13,-17],[30,-20]],
-  2:[[0,0],[1,3]],
-  3:[[13,-16],[25,-12]],
-  4:[[16,-28],[27,-41]],
-  '-2':[[5,-35],[6,-48]]
-};
+// Active tip positions measured from the foot anchor, in atlas row order.
+// The robes with a hat have a horizontal thrust even in diagonal cells.
+const bladeTips=[
+  [17,-3],[15,-45],[1,2], [24,-10],[19,-41],[25,-14],
+  [28,-7],[23,-41],[30,-20], [27,-34],[20,-46],[26,-43],
+  [23,-10],[11,-44],[7,-45]
+];
+const moonBladeTips=[
+  [16,-2],[17,-45],[1,2], [25,-10],[20,-42],[26,-14],
+  [25,-7],[23,-42],[28,-21], [26,-33],[20,-46],[26,-43],
+  [22,-10],[10,-45],[6,-45]
+];
+const bambooBladeTips=[
+  [6,3],[19,-44],[22,-23], [21,-2],[21,-44],[26,-23],
+  [26,-4],[21,-42],[29,-24], [26,-6],[18,-43],[27,-26],
+  [19,-8],[14,-42],[15,-25]
+];
+const azureBladeTips=[
+  [15,1],[17,-39],[1,2], [23,0],[23,-41],[27,-21],
+  [26,-4],[25,-42],[27,-22], [28,-4],[20,-44],[27,-26],
+  [22,-5],[15,-44],[23,-27]
+];
+// Loaded poses. On the hatted outfits the drawn sword remains low until
+// the cut, so a flash at the default costume's raised hand would float.
+const loadedTips=[
+  [-20,-24],[-19,-5],[1,-2], [-19,-25],[-16,-10],[12,-14],
+  [-22,-22],[-19,-10],[18,-17], [-18,-26],[18,-28],[15,-31],
+  [21,-23],[21,-8],[7,-35]
+];
+const bambooLoaded=[
+  [-20,-17],[6,3],[-20,-17], [-19,-15],[20,-2],[-19,-15],
+  [-18,-15],[26,-4],[-18,-15], [-18,-13],[25,-6],[-18,-13],
+  [16,-14],[18,-8],[16,-14]
+];
+const azureLoaded=[
+  [-16,-10],[14,0],[-16,-10], [-16,-10],[22,0],[-16,-10],
+  [-16,-10],[24,-4],[-16,-10], [-14,-11],[26,-4],[-14,-11],
+  [19,-8],[22,-5],[19,-8]
+];
 // Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
@@ -70,36 +97,9 @@ export function createHeroineArt(ctx, atlases, player) {
     ctx.restore();
   }
 
-  function drawBambooCombatPose(direction,combo,phase,lean,weight) {
-    const sheet = heroineBambooAttack;
-    const axis = directions[direction];
-    const row = attackRows[direction]+combo;
-    const mirror = direction < 0 && direction !== -2 ? -1 : 1;
-    const hip = 111, seam = 7;
-    const footX = -attackAnchorX, footY = -attackAnchorY;
-    const hipY = footY+hip*attackScale;
-    const shift = lean*(axis.x ? 3.1 : 1.1);
-    const shear = -lean*.095, compression = 1-.10*weight;
-    const sy = row*attackHeight, sx = phase*attackWidth;
-    const lowerStart = hip-seam, lowerHeight = attackHeight-lowerStart;
-    ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    ctx.scale(mirror,1);
-    ctx.drawImage(sheet,sx,sy+lowerStart,attackWidth,lowerHeight,
-      footX,footY+lowerStart*attackScale,attackWidth*attackScale,lowerHeight*attackScale);
-    ctx.translate(shift,hipY+.8*weight);
-    ctx.transform(1,0,shear,compression,0,0);
-    ctx.drawImage(sheet,sx,sy,attackWidth,hip,footX,footY-hipY,attackWidth*attackScale,hip*attackScale);
-    ctx.restore();
-    const [x,y] = bambooBladeTips[row];
-    if (y >= hipY) return [mirror*x,y];
-    return [mirror*(x+shift+(y-hipY)*shear),hipY+.8*weight+(y-hipY)*compression];
-  }
-
   return {
     hasMoonSkin,
     hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(heroineBambooAttack),
-    drawBambooCombatPose,
     drawWalkingHero(direction,stride) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
       draw(direction,frame);
@@ -120,26 +120,16 @@ export function createHeroineArt(ctx, atlases, player) {
     drawDashPose(direction,progress) {
       draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
     },
-    drawSwordLungePose(direction,loading,_weapon,aim,progress=0) {
-      const axis=directions[direction];
-      const phase=loading ? 1 : 2;
-      const key=direction===-2 ? direction : Math.abs(direction);
-      const [tipX,tipY]=swordLungeTips[key][phase-1];
-      const forward=aim ?? axis;
-      const lean=loading ? .035+.065*progress : .10+.075*Math.sin(Math.PI*progress);
-      const shear=-forward.x*lean, stretch=1-forward.y*lean*.5;
-      ctx.save();
-      ctx.transform(1,0,shear,stretch,0,0);
-      drawAttackPose(direction,2,phase);
-      ctx.restore();
-      return [(axis.x<0 ? -tipX : tipX)+tipY*shear,tipY*stretch];
+    lungeRow(direction) {
+      if (!isMale() && player.skin!=='truc-anh') return 2;
+      if (direction===2 || direction===3 || direction===-4) return 0;
+      return direction===-2 || direction===4 || direction===-3 ? 1 : 2;
     },
-    attackBladeTip(direction,combo,offsetX,offsetY) {
-      if (player.skin !== 'truc-anh') return;
-      const [x,y] = bambooBladeTips[attackRows[direction]+combo];
-      const scale = swordsmanScale*.94;
-      const mirror = direction < 0 && direction !== -2 ? -1 : 1;
-      return [(x+offsetX*scale)*mirror,y+offsetY*scale];
+    attackBladeTip(direction,combo,loaded=false) {
+      const tips=loaded ? (isMale() ? azureLoaded : player.skin==='truc-anh' ? bambooLoaded : loadedTips)
+        : (isMale() ? azureBladeTips : player.skin==='truc-anh' ? bambooBladeTips : hasMoonSkin() ? moonBladeTips : bladeTips);
+      const [x,y]=tips[attackRows[direction]+combo];
+      return [direction<0 && direction!==-2 ? -x : x,y];
     },
     drawDashRecovery(direction) {
       draw(direction,7);

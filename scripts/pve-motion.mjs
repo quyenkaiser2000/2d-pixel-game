@@ -7,6 +7,8 @@ import {traceWalk} from '../src/engine/walk-collision.js';
 import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.js';
 import {dashStaminaCost} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect} from '../src/skills/pha-phong-kiem.js';
+import {techniques} from '../src/skills/sword-combo.js';
+import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../src/skills/sword-motion.js';
 
 const idle={x:0,y:0};
 const inputTimeout=240;
@@ -15,12 +17,43 @@ const finitePair=value=>Array.isArray(value) && value.length===2 && value.every(
 
 export function createPveMotion(player,{canWalk,origin,now}) {
   let axes=idle, waypoint, activeUntil=now, last=now, dash, jump, nextDash=0, nextJump=0, staminaDelay=0;
-  let movingUntil=0, mounted, sequence=0, acknowledgment;
+  let melee, mounted, sequence=0, acknowledgment;
   const autoRun={target:()=>waypoint,cancel:()=>{ waypoint=undefined; }};
   const character=createSwordsman([origin.x,origin.y],canWalk,()=>false,{axes:()=>axes},
     undefined,player,undefined,autoRun);
   const {hero}=character;
   hero.stamina=Math.min(player.stats.maxStamina,player.health?.pveStamina??player.stats.maxStamina);
+
+  // Only the first validated pose sets the attack clock. Later samples cannot
+  // speed it up by omitting f or reporting that recovery has already ended.
+  function beginMelee(index,age,now) {
+    melee={index,at:now-age*1000};
+    mounted=undefined;
+    // The first attack pose ends a ground dash at the combo window. If
+    // packets were batched, advance to the window first on the server clock.
+    if (dash && !jump && dash.age>=dashAttackWindow) dash=undefined;
+  }
+
+  function activeCast(time) {
+    const cast=player.swordPose;
+    return cast && cast.at<=time && time<cast.at+(castLockDuration[cast.action]??0)*1000 ? cast : undefined;
+  }
+
+  function swordRate(time) {
+    const cast=activeCast(time);
+    if (cast) return castMoveRate(cast.action,(time-cast.at)/1000);
+    if (!melee) return 1;
+    const age=(time-melee.at)/1000;
+    if (age<techniques[melee.index].end) return meleeMoveRate(melee.index,age);
+    melee=undefined;
+    return 1;
+  }
+
+  function canInterrupt(now) {
+    // Allow the same packet jitter as the server's blade lock.
+    if (activeCast(now+40)) return false;
+    return !melee || melee.at+techniques[melee.index].release*1000<=now+40;
+  }
 
   function step(dx,dy) {
     const next=traceWalk(canWalk,hero.x,hero.y,dx,dy,1);
@@ -41,7 +74,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       if (time>=staminaDelay) hero.stamina=Math.min(player.stats.maxStamina,hero.stamina+20*dt);
       if (player.health.deadUntil || player.stunUntil>time || player.knockdownUntil>time) {
         axes=idle;
-        waypoint=dash=jump=mounted=undefined;
+        waypoint=dash=jump=mounted=melee=undefined;
         hero.stride=0;
         continue;
       }
@@ -62,13 +95,14 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       }
       if (dash) {
         const old=dash.age;
-        dash.age=Math.min(dashDodgeSeconds,old+dt,jump ? old+jumpDuration-jump.age : Infinity);
+        const duration=melee && !jump ? dashAttackWindow : dashDodgeSeconds;
+        dash.age=Math.min(duration,old+dt,jump ? old+jumpDuration-jump.age : Infinity);
         const length=dashDistance(dash.axis)*(dashProgress(dash.age)-dashProgress(old));
-        if (step(dash.axis.x*length,dash.axis.y*length) || dash.age>=dashDodgeSeconds) dash=undefined;
+        if (step(dash.axis.x*length,dash.axis.y*length) || dash.age>=duration) dash=undefined;
       } else if (jump && !jump.usedDash && jump.axis) {
         const duration=Math.min(dt,jumpDuration-jump.age)*.82;
         step(jump.axis.x*91*duration,jump.axis.y*68*duration);
-      } else if (!jump && !player.health.meditator && time>=movingUntil) {
+      } else if (!jump && !player.health.meditator) {
         hero.mounted=mounted;
         hero.lootSpeedBoost=fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,time);
         for (const branch of groundBranches) {
@@ -77,7 +111,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
             branch.canUseSkill(player[branch.kind],mounted) ? effect.boost : 1;
         }
         hero.craneBoost=!mounted && player.craneBoostStarted<=time && time<player.craneBoostUntil;
-        character.move(dt);
+        character.move(dt,swordRate(time));
       }
       if (jump) {
         jump.age+=dt;
@@ -96,7 +130,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     const to=sample.to;
     waypoint=(!axes.x && !axes.y && finitePair(to) && canWalk(...to)) ? {x:to[0],y:to[1]} : undefined;
     activeUntil=now+inputTimeout;
-    mounted=!dash && !jump && !player.swordLunge && !sample.f && !player.health.meditator && isMounted(sample.mt)
+    mounted=!dash && !jump && !player.swordLunge && !sample.f && canInterrupt(now) && !player.health.meditator && isMounted(sample.mt)
       ? sample.mt : undefined;
     return true;
   }
@@ -104,7 +138,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
   function action(name, d, now) {
     advance(now);
     if (player.health.deadUntil || player.stunUntil>now || player.knockdownUntil>now ||
-        player.swordLunge || player.health.meditator || dash) return false;
+        player.swordLunge || player.health.meditator || dash || !canInterrupt(now)) return false;
     const axis=Object.hasOwn(directions,d)?directions[d]:undefined;
     if (name==='jump' && (axis || d===0) && !jump && now>=nextJump) {
       jump={d,axis,age:0,usedDash:false};
@@ -118,7 +152,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       nextDash=now+580;
     } else return false;
     axes=idle;
-    waypoint=mounted=undefined;
+    waypoint=mounted=melee=undefined;
     return true;
   }
 
@@ -134,7 +168,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     advance(now);
     Object.assign(hero,{x,y,stride:0,mounted:undefined});
     axes=idle;
-    waypoint=dash=jump=mounted=undefined;
+    waypoint=dash=jump=mounted=melee=undefined;
     activeUntil=now;
     acknowledgment=undefined;
     return true;
@@ -146,6 +180,6 @@ export function createPveMotion(player,{canWalk,origin,now}) {
   }
 
   return {input,action,advance,snapshot,relocate,recoverStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
-    holdWalking:until=>{ movingUntil=Math.max(movingUntil,until); },
+    beginMelee,canInterrupt,
     resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=undefined; }};
 }

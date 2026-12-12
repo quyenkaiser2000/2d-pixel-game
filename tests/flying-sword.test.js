@@ -13,7 +13,7 @@ function run(cast, seconds, targets, hooks, step = 1 / 60) {
   for (let t = 0; t < seconds; t += step) cast.update(step, typeof targets === 'function' ? targets(cast.t) : targets, hooks);
 }
 
-test('Kết kiếm luân 20 thanh sau lưng rồi phóng thành tràng, người thi triển đứng vận chiêu đến khi thanh cuối rời vòng', () => {
+test('Kết kiếm luân 20 thanh sau lưng rồi phóng thành tràng, giữ khóa nối chiêu đến khi thanh cuối rời vòng', () => {
   const cast = createFlyingSwordCast({x:100, y:100, axis:{x:1, y:0}, direction:1});
   assert.equal(cast.blades.length, 20);
   run(cast, .5, []);

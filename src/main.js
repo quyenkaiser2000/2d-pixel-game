@@ -338,7 +338,7 @@ function showSkillHotbar(hero) {
   bodySealReadout.hidden=practicePath!=='body';
   if (!bodySealReadout.hidden) setText(bodySealReadout,`Long Ấn ${seals}/5`);
   renderSkillHotbar(hero, practiceBooks[practicePath] ?? hero.player.skillBook, {
-    seals,
+    seals, queued:practicePath==='sword' ? game?.queuedAction?.() : undefined,
     returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
     aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
   });
@@ -1162,8 +1162,10 @@ function castAutoSkill(target,distance) {
       const range=swordAutoRanges[skill.action];
       const usesLockedPoint=['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
       if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
+      const previous=hero.direction;
       if (facing) hero.direction=facing;
       if (skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected))) return true;
+      hero.direction=previous;
     }
   }
   return false;
@@ -1189,17 +1191,20 @@ const input = createInput(hud, {
   canMoveWithKeys: () => settings.controlMode() !== 'mouse',
   useSkill(slot) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    autoCombat.stop();
+    autoCombat.stop({keepTarget:practicePath==='sword'});
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const session = game, hero = liveHero, selected = hero.player.skillBook.skillAt(slot);
-    if (!skillCasting.canCast(hero, selected)) return;
+    if (!selected || hero.hp<=0 || hero.qi<(selected.qiCost??0)) return;
+    const cooldown = skillCasting.remaining(hero.player,selected.id);
     const cast = () => game === session && liveHero === hero && !pendingMap && !isDialogOpen() && !playBlocked &&
       hero.player.skillBook.skillAt(slot) === selected && skillCasting.castSkill(hero, selected, skill=>performSwordSkill(session,skill));
-    if (cast()) session.swordActions?.clear();
-    else session.swordActions?.queue(selected.action, cast);
+    if (!cooldown && cast()) {
+      if (selected.action!=='sword-guard' && selected.action!=='guardian-sword') session.swordActions?.clear();
+    }
+    else session.swordActions?.queue(selected.action, cast, cooldown);
   },
-  dash: () => { autoCombat.stop(); if (!pendingMap) game?.dash(); },
-  jump: () => { autoCombat.stop(); if (!pendingMap) game?.jump(); },
+  dash: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.dash(); },
+  jump: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
   meditate: () => {
     autoCombat.stop();
@@ -1574,10 +1579,10 @@ view.addEventListener('pointerdown', async event => {
     return;
   }
   event.preventDefault();
-  autoCombat.stop();
+  autoCombat.stop({keepTarget:practicePath==='sword' && event.button===2});
   if (event.button === 2) {
     const activeGame = game;
-    if (!await activeGame.goTo?.(point.x, point.y) && game === activeGame) showStatus('Không có lối tới chỗ này');
+    if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
   } else if (event.button === 0) game.pick?.(point.x, point.y);    // chuột trái chỉ để khoá; đánh bằng phím kỹ năng
 });
 
@@ -2053,6 +2058,7 @@ function tick(now) {
       }
       syncOnlinePractice();
       const axes=input.axes();
+      if (practicePath==='sword' && (axes.x || axes.y)) autoCombat.stop({keepTarget:true});
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
         followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
       if (flyingCrane && liveHero) {

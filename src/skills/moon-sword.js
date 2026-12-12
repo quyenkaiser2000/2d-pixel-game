@@ -22,7 +22,7 @@ const pulses = [...moonSwordSweepStages, moonSwordRecallStage];
 export const moonSwordSkill = Object.freeze({
   id:'luong-nghi-hoi-kiem', name:'Lưỡng Nghi Hồi Kiếm', kind:'active',
   icon:'luong-nghi-hoi-kiem', action:'moon-sword', qiCost:16, cooldown:9,
-  description:'Dựng sáu kiếm quanh vị trí thi triển. Kiếm xoay và chém vành ngoài 3 nhịp, thu lại chém vùng tâm, rồi phóng ra sáu hướng. Có thể di chuyển sau nhịp quét đầu.',
+  description:'Dựng sáu kiếm quanh vị trí thi triển. Kiếm xoay và chém vành ngoài 3 nhịp, thu lại chém vùng tâm, rồi phóng ra sáu hướng. Có thể di chuyển khi kiếm xoay. Tâm trận giữ nguyên.',
   damageStages:Object.freeze([...pulses, moonSwordVolley])
 });
 

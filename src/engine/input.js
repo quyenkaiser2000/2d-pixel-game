@@ -112,5 +112,5 @@ export function createInput({dashButton, jumpButton, meditateButton, skillBar, p
     });
   }
 
-  return {axes, clear};
+  return {axes, clear, isBlocked:actions.isBlocked};
 }

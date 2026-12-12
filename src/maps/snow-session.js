@@ -17,7 +17,7 @@ import { createSnowStory } from './snow-story.js';
 import { chapterOneView } from '../quests/chapter-one.js';
 import { createAutoRun } from '../engine/walking-route.js';
 import { createPvp } from '../net/pvp.js';
-import { createSwordActionBuffer } from '../skills/sword-action-buffer.js';
+import { createSwordControls } from '../skills/sword-action-buffer.js';
 
 export {createMap};
 
@@ -61,8 +61,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),
     bodyMonster:() => monsterTargets(serverWolf ? undefined : enemy.bodyTarget()),
     talismanLock:() => pvp.lockedTrainingTarget() ?? (enemy.encounter.targeted ? enemy.talismanTarget() : campTarget(lockedCamp)),
-    flyingSwordTargets:()=>pvp.flyingSwordTargets().concat(monsterTargets(flyingWolf())),
-    flyingSwordLock:()=>pvp.flyingSwordLock() ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
+    flyingSwordTargets:origin=>pvp.flyingSwordTargets(origin).concat(monsterTargets(flyingWolf())),
+    flyingSwordLock:direction=>pvp.flyingSwordLock(direction) ?? (enemy.encounter.targeted ? flyingWolf() : campTarget(lockedCamp)),
     announceFlyingSword:pvp.announceFlyingSword,
     announceSwordLunge:pvp.announceSwordLunge,
     announceDash:pvp.announceDash,
@@ -82,7 +82,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     idleTitle:()=>world.snowLocation(hero.x,hero.y)
   });
   const {dash,fight}=combat;
-  const swordActions = createSwordActionBuffer(combat, () => pvp.lockingPlayer() && !pvp.knockedOut());
+  const controls = createSwordControls(combat,hero,autoRun,pvp,input,hud);
   // Online thì gục là về Tông Môn, không có nút "thử lại" trận sói.
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || pvp.lockedTrainingTarget() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
@@ -228,8 +228,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
 
   function advance(dt) {
     const wasDashing=dash.active && !dash.swordLunge, previousX=hero.x, previousY=hero.y;
-    combat.update(dt);
-    swordActions.flush();
+    controls.advanceCombat(dt);
     const hpBefore=hero.hp;
     if (serverWolf) {
       const remote = presence.wolf();
@@ -278,9 +277,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   function blur() {
-    swordActions.clear();
-    dash.requested=0;
-    dash.attacks.length=0;
+    controls.clearInputs();
     character.stopSliding();
   }
 
@@ -298,7 +295,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     toggleMount:combat.toggleMount,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,
-    setPracticePath(path) { hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
+    setPracticePath(path) { controls.clearInputs(); hero.talismanStance=path==='talisman'; hero.bodyStance=path==='body'; },
     setSkillAim:combat.setSkillAim, clearPracticeSkills:combat.clearPracticeSkills,
     bodyEmpowered:combat.bodyEmpowered, bodySeals:combat.bodySeals,
     castBody(skill,point) {
@@ -320,47 +317,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       combat.resetJump();
       Object.assign(hero,{x,y});
     },
-    attack(){ cancelRun(); return combat.attack(); },
-    castSwordGuard(){ return !pvp.knockedOut() && combat.castSwordGuard(); },
-    castSwordDomain(){
-      if (pvp.knockedOut() || !combat.castSwordDomain()) return false;
-      cancelRun();
-      return true;
-    },
-    castHeavenBlade(){
-      if (pvp.knockedOut() || !combat.castHeavenBlade()) return false;
-      cancelRun();
-      return true;
-    },
-    castGuardianSword:combat.castGuardianSword,
-    castGoldenWolf(){
-      if (pvp.knockedOut() || !combat.castGoldenWolf()) return false;
-      cancelRun();
-      return true;
-    },
-    castHeavenSword(){
-      if (pvp.knockedOut() || !combat.castHeavenSword()) return false;
-      cancelRun();
-      return true;
-    },
-    castMoonSword(){
-      if (pvp.knockedOut() || !combat.castMoonSword()) return false;
-      cancelRun();
-      return true;
-    },
-    castSwordLunge(){
-      if (pvp.knockedOut() || !combat.castSwordLunge()) return false;
-      cancelRun();
-      return true;
-    },
-    castFlyingSword(){
-      if (pvp.knockedOut() || !combat.castFlyingSword()) return false;
-      cancelRun();
-      return true;
-    },
-    swordActions,
-    dash(){ swordActions.clear(); cancelRun(); combat.requestDash(); },
-    jump(){ if (combat.requestJump()) cancelRun(); },
+    ...controls,
     pointAt:(px,py)=>pvp.toWorld(px,py),
     pickTrainingTarget(x,y,beforeLock) {
       if (!pvp.lockTrainingAt(x,y,beforeLock)) return false;

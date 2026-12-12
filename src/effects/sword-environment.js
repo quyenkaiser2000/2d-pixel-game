@@ -12,7 +12,7 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     groundTraceOpacity=1} = environment;
 
   const fxRandom = randomFrom(34822);
-  const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom);
+  const {burst,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects);
 
   let windStamp=0;
 
@@ -158,8 +158,8 @@ export function createSwordEffects(ctx, world, hero, reducedEffects) {
     wave.shape=technique.wind;
     wave.color=technique.color;
     wave.tick=0; wave.stamp=++windStamp;
-    impact.age=0; impact.life=.29; impact.direction=direction;
-    impact.force=technique.wind.shake * (arena ? .35 : 1);
+    impact.age=0; impact.life=.15; impact.direction=direction;
+    impact.force=reducedEffects.matches ? 0 : technique.wind.shake * (arena ? .08 : .15);
     advanceWind(wave);
   }
 

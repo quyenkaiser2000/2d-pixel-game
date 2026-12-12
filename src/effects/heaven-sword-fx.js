@@ -1,4 +1,4 @@
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, hex, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, hex, seg} from './pixel-fx/painter.js';
 import {DUST, GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
 import {drawFallenStarSword} from './fallen-star-sword-art.js';
 
@@ -367,7 +367,8 @@ export function createHeavenSwordFx(reducedEffects={}) {
   const buffers = new Map();
 
   function draw(ctx, project=flatProjection, layer, casts) {
-    const reduced = Boolean(reducedEffects.matches);
+    if (!casts.length) return;
+    const reduced = Boolean(reducedEffects.matches), view=canvasViewport(ctx);
     const back = layer==='back';
     for (const cast of casts) {
       const {profile,age} = cast;
@@ -377,6 +378,7 @@ export function createHeavenSwordFx(reducedEffects={}) {
       const pad = Math.ceil(profile.radius*1.56+28*profile.scale);
       const tracksFall = age < profile.impactAt+fallingMoteLife;
       const overhead = back ? pad : Math.ceil((tracksFall ? profile.height : 0)+200*profile.scale);
+      if (outsideViewport(view,x,y,pad,overhead)) continue;
       const kind = back ? 'ground' : tracksFall ? 'sky' : 'impact';
       const w = 2*pad+1, h = pad+overhead+1;
       let buffer = buffers.get(kind);

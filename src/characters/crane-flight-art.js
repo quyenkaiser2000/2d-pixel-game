@@ -105,7 +105,7 @@ export function drawWildCrane(ctx, art, x, y, direction, wounded) {
   ctx.restore();
 }
 
-export function drawCrane(ctx, atlases, hero, time, reduced) {
+export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
   const row = Math.max(0, rows.indexOf(hero.direction));
   const rank=Math.max(0,craneMounts.findIndex(mount=>mount.id===hero.mounted));
   const art=atlases[craneAtlasNames[rank]];
@@ -132,19 +132,21 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   snapOrigin(ctx);
   sprite(ctx,art,body,row>4);
 
-  const {player}=hero;
-  const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
-  ctx.save();
-  ctx.translate(seatX,seatY);
-  const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
-  ctx.rotate(heading*riderLean[frame]);
-  const riderArt=atlases.craneRiders;
-  const riderTile=riderArt.naturalWidth/rows.length;
-  const riderTransform=ctx.getTransform();
-  ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
-  ctx.drawImage(riderArt,row*riderTile,skin*riderTile,riderTile,riderTile,
-    -riderSeat[0],-riderSeat[1],riderSize,riderSize);
-  ctx.restore();
+  if (withRider) {
+    const {player}=hero;
+    const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
+    ctx.save();
+    ctx.translate(seatX,seatY);
+    const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
+    ctx.rotate(heading*riderLean[frame]);
+    const riderArt=atlases.craneRiders;
+    const riderTile=riderArt.naturalWidth/rows.length;
+    const riderTransform=ctx.getTransform();
+    ctx.imageSmoothingEnabled=Math.hypot(riderTransform.a,riderTransform.b)<riderTile/riderSize;
+    ctx.drawImage(riderArt,row*riderTile,skin*riderTile,riderTile,riderTile,
+      -riderSeat[0],-riderSeat[1],riderSize,riderSize);
+    ctx.restore();
+  }
 
   // Keep the shoulder and nearer feathers in front of the far boot.
   sprite(ctx,art,foreground,row>4);

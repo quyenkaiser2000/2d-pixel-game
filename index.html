@@ -667,28 +667,44 @@
       </div>
     </section>
     <section class="mount-panel" data-hud-panel="mounts" hidden>
-      <div class="appearance-layout">
-        <section class="appearance-library" aria-labelledby="mount-list-title">
-          <h3 class="appearance-list-title" id="mount-list-title" data-mount-count></h3>
+      <div class="mount-layout">
+        <section class="mount-library" aria-labelledby="mount-list-title">
+          <header><h3 id="mount-list-title">Chuồng thú</h3><span data-mount-count></span></header>
           <div class="mount-options" role="group" aria-label="Năm ô thú cưỡi" data-mount-slots></div>
-          <div class="mount-entry">
-            <strong data-mount-name></strong>
-            <span data-mount-riding hidden>Đang cưỡi</span>
-            <p data-mount-aptitude hidden>Tư chất <b></b><small>Tổng tiềm lực bẩm sinh</small></p>
-            <p data-mount-travel>Tốc độ di chuyển <b data-mount-speed></b>.</p>
+        </section>
+        <section id="mount-preview" class="mount-exhibit" aria-labelledby="mount-preview-name">
+          <header class="mount-exhibit-title">
+            <div>
+              <p data-mount-species></p>
+              <h3 id="mount-preview-name" data-mount-name></h3>
+            </div>
+            <div class="mount-badges" data-mount-badges></div>
+          </header>
+          <div class="mount-stage" id="mount-stage-art">
+            <img data-mount-image width="560" height="280" alt="" decoding="async" hidden>
+            <canvas data-mount-animation width="800" height="540" role="img" hidden></canvas>
+            <p data-mount-empty hidden>Ô này dành cho Hạc mới thuần hóa.</p>
+          </div>
+          <div class="mount-preview-toolbar" data-mount-preview-tools hidden>
+            <label class="mount-motion-label">Động tác
+              <select data-mount-motion aria-label="Chọn động tác"></select>
+            </label>
+            <button type="button" data-mount-turn aria-label="Đổi hướng xem"><span aria-hidden="true">↻</span> Đổi góc</button>
+            <label class="mount-rider"><input type="checkbox" data-mount-rider checked> Người cưỡi</label>
+          </div>
+          <div class="mount-stats" data-mount-metrics></div>
+          <div class="mount-stage-actions">
+            <button class="mount-primary" type="button" data-mount-toggle>Cưỡi</button>
+            <span class="mount-hotkey" data-mount-hotkey><kbd>R</kbd> Cưỡi / xuống ngoài bảng</span>
+            <button class="mount-secondary" type="button" data-mount-collapse aria-expanded="true" aria-controls="mount-stage-art">Thu gọn hình</button>
           </div>
         </section>
-        <section id="mount-preview" class="appearance-preview" aria-labelledby="mount-preview-name">
-          <h3 id="mount-preview-name" class="appearance-list-title">Xem trước</h3>
-          <div class="appearance-stage mount-stage">
-            <img data-mount-image width="560" height="280" alt="" decoding="async">
+        <section class="mount-management" aria-label="Quản lý thú cưỡi">
+          <div class="mount-management-head">
+            <nav class="mount-tabs" aria-label="Nội dung quản lý" data-mount-tabs></nav>
+            <p class="mount-status" data-mount-status role="status"></p>
           </div>
-          <div class="appearance-summary mount-summary">
-            <span class="mount-hotkey">Phím <kbd>R</kbd> để cưỡi hoặc xuống</span>
-            <button class="appearance-equip" type="button" data-mount-toggle>Cưỡi</button>
-            <p class="appearance-status" data-mount-status role="status"></p>
-            <div class="crane-controls" data-crane-controls></div>
-          </div>
+          <div class="mount-content" data-crane-controls></div>
         </section>
       </div>
     </section>

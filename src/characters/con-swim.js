@@ -43,7 +43,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
       -riderHip[0],-riderHip[1],riderCell,riderCell);
   }
 
-  return function drawCon(hero, now, reduced) {
+  return function drawCon(hero, now, reduced, withRider=true) {
     const {direction, stride, player} = hero;
     const {row,shadow,flip,forelock} = views[direction] ?? south;
     const axis = directions[direction] ?? directions[2];
@@ -65,7 +65,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
     if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
-    const paired = conPairImage(player);
+    const paired = withRider && conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
       const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);
@@ -92,7 +92,7 @@ export function createConRenderer(ctx, {conSwim, conRiders, conCrest}) {
     drawConSaddle(ctx,row);
     ctx.scale(flip ? -1 : 1, 1);
     ctx.imageSmoothingEnabled = screenScale < riderDensity;
-    drawRider(direction,fallback,player);
+    if (withRider) drawRider(direction,fallback,player);
     ctx.restore();
 
     // Only the blue center horn occludes the rider, using its painted silhouette.

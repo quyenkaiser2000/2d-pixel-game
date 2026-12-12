@@ -602,7 +602,6 @@ const showFeature = bindFeatureDialog(featureDialog, {
   craneAction:command=>submitLoot(command),
   craneOnline:()=>Boolean(onlineAccount),
   craneLive:()=>presence.me(),
-  craneOpen:page=>showFeature(page,liveHero,liveCombatPower),
   loadAchievements:() => onlineAccount ? accounts.loadAchievements() : null,
   equipAchievement:id => accounts.equipAchievement(id),
   trainingLesson: player => chapterOneView(player).step,
@@ -2371,7 +2370,8 @@ async function guideToItemPoint(point, hunt) {
     hud.showStatus('Chưa tìm được lối tiếp cận an toàn cho '+point.name+'.');
     return;
   }
-  if (!await game.goTo(point.x,point.y,{arrivalRadius:24})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
+  const arrivalRadius=point.route?14:24;
+  if (!await game.goTo(point.x,point.y,{arrivalRadius})) hud.showStatus('Chưa tìm được đường đến '+point.name+'.');
   else hud.showStatus('Đang dẫn đường đến '+point.name+'.');
 }
 let itemInteractionLabel;

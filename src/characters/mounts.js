@@ -18,7 +18,7 @@ export const isCrane=id=>craneMounts.some(mount=>mount.id===id);
 export const getMount=id=>craneMounts.find(mount=>mount.id===id)??conMount;
 
 export const mountFiles = {
-  ...Object.fromEntries(craneAtlasNames.map((name,index)=>[name,new URL(`../../assets/mounts/${craneArt[index]}-body.webp?density=2`,import.meta.url).href])),
+  ...Object.fromEntries(craneAtlasNames.map((name,index)=>[name,new URL(`../../assets/mounts/${craneArt[index]}-body.webp?v=linh-vu`,import.meta.url).href])),
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?density=3',import.meta.url).href,
   conSwim: new URL('../../assets/mounts/con-swim.webp', import.meta.url).href,
   conRiders: new URL('../../assets/mounts/con-riders.webp', import.meta.url).href,

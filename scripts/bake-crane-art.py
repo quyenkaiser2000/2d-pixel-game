@@ -35,8 +35,16 @@ POSES = (
 )
 WIND = ((1, 17, -.1, 4.1), (3, 23, 0, 4.48), (2, 24, .12, 4.8),
         (3, 21, .02, 5.2), (3, 20, -.02, 5.5))
+SWEEPS = ((3, 15, -.43, 1.60), (3, 15, .44, 2.45))
 VIEWS = ((0,False),(1,False),(2,False),(3,False),(4,False),(3,True),(2,True),(1,True))
-REAR_FLIGHT_SEATS = ((766, 304), (1281, 306), (1828, 303))
+SPIRIT_SEATS = (
+    ((166, 87), (493, 91), (813, 88), (1140, 88)),
+    ((162, 326), (487, 327), (811, 327), (1139, 326)),
+    ((165, 560), (485, 570), (804, 565), (1137, 568)),
+    ((179, 790), (504, 801), (811, 804), (1145, 799)),
+    ((162, 1040), (481, 1042), (810, 1041), (1135, 1039)),
+)
+REAR_FLIGHT_SEATS = ((317, 320), (1006, 323), (1736, 321))
 
 def strip_key(image):
     pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
@@ -70,25 +78,33 @@ def painted_pose(sheet, boxes, row, key):
     factor = sheet.width/900
     return image.crop(bbox), (sx*factor-x0-bbox[0],sy*factor-y0-bbox[1])
 
-def rear_flight_poses(path, original):
+def connected_art(path):
     pixels = np.array(Image.open(path).convert("RGBA"))
     groups,_ = label(pixels[:,:,3]>0,structure=np.ones((3,3)))
-    bounds = find_objects(groups)
+    return pixels,groups,find_objects(groups)
+
+def connected_pose(art, seat):
+    pixels,groups,bounds = art
+    sx,sy = seat
+    group = groups[sy,sx]
+    if group == 0:
+        raise ValueError(f'Missing crane saddle at {seat}')
+    rows,columns = bounds[group-1]
+    sprite = pixels[rows,columns].copy()
+    sprite[groups[rows,columns]!=group] = 0
+    return Image.fromarray(sprite),(sx-columns.start,sy-rows.start)
+
+def rear_flight_poses(path, original):
+    art = connected_art(path)
     poses = [original[0]]
-    for key, (sx,sy) in enumerate(REAR_FLIGHT_SEATS,1):
-        group = groups[sy,sx]
-        if group == 0:
-            raise ValueError(f'Missing saddle in rear flight pose {key}')
-        rows,columns = bounds[group-1]
-        left,right = sx-columns.start,columns.stop-1-sx
+    for key, seat in enumerate(REAR_FLIGHT_SEATS,1):
+        pose,(left,neck_height) = connected_pose(art,seat)
+        right = pose.width-1-left
         if min(left,right)<max(left,right)*.90:
             raise ValueError(f'Uneven wing spans in rear flight pose {key}')
-        sprite = pixels[rows,columns].copy()
-        sprite[groups[rows,columns]!=group] = 0
-        pose = Image.fromarray(sprite)
         old, (_,old_y) = original[key]
         horizontal = old.width/pose.width
-        vertical = old_y/(sy-rows.start)
+        vertical = old_y/neck_height
         pose = pose.resize((old.width,round(pose.height*vertical)),Image.Resampling.LANCZOS)
         poses.append((pose,(left*horizontal,old_y)))
     return poses
@@ -192,23 +208,30 @@ def pack_atlas(sprites):
         atlas.paste(sprites[index][0],tuple(rects[index][:2]))
     return atlas,rects
 
-def bake(poses_path, portraits_path, rear_path, output, module):
+def resting_seat(standing, tier):
+    sprite,(_,y) = standing
+    return ORIGIN[1]-round((sprite.height-y)*.46*(1+tier*.028))
+
+def bake(poses_path, spirit_path, portraits_path, rear_path, output, module):
     poses, boxes=sprite_sheet(poses_path,4,5)
     portraits, portrait_boxes=sprite_sheet(portraits_path,3,2)
-    source=[[painted_pose(poses,boxes,row,key) for key in range(4)] for row in range(5)]
+    spirit=connected_art(spirit_path)
+    source=[[connected_pose(spirit,seat) for seat in row] for row in SPIRIT_SEATS]
     source[4]=rear_flight_poses(rear_path,source[4])
     atlases=[]
     for tier,prefix in enumerate(PREFIXES):
-        frames=POSES+(WIND if tier else ((0,0,0,0),(0,-6,0,0)))
+        frames=POSES+(WIND if tier else ((0,0,0,0),(0,-6,0,0)))+SWEEPS
         sprites=[]
         frame_rows=[]
         # Left-facing bodies reuse the matching right-facing frames at render time.
         for row in range(len(source)):
-            ground=ORIGIN[1]-round((source[row][0][0].height-source[row][0][1][1])*.46*(1+tier*.028))
+            ground=resting_seat(source[row][0],tier)
+            wild_standing=painted_pose(poses,boxes,row,0) if tier==0 else None
             frame_row=[]
             for frame,pose in enumerate(frames):
-                sprite,anchor=source[row][pose[0]]
-                tile,foreground,seat=composite(sprite,anchor,ground,pose,row,tier,wild=not tier and frame>=17)
+                wild=tier==0 and frame in (17,18)
+                sprite,anchor=wild_standing if wild else source[row][pose[0]]
+                tile,foreground,seat=composite(sprite,anchor,resting_seat(wild_standing,0) if wild else ground,pose,row,tier,wild)
                 frame_row.append((seat,len(sprites)))
                 sprites.extend((atlas_sprite(tile),atlas_sprite(foreground)))
             frame_rows.append(frame_row)
@@ -236,4 +259,5 @@ if __name__=="__main__":
     parser.add_argument("--output",type=Path,default=Path("assets/mounts"))
     parser.add_argument("--frame-module",type=Path,default=Path("src/characters/crane-sprite-frames.js"))
     args=parser.parse_args()
-    bake(args.source/"poses.webp",args.source/"portraits.webp",args.source/"rear-flight.webp",args.output,args.frame_module)
+    bake(args.source/"poses.webp",args.source/"spirit-poses.webp",args.source/"portraits.webp",
+         args.source/"rear-flight.webp",args.output,args.frame_module)

@@ -1,12 +1,14 @@
 import {craneFlightHeight,craneEscortLanding} from './crane.js';
 import {craneSpriteDensity,craneSpriteFrames} from './crane-sprite-frames.js';
 import {craneAtlasNames,craneMounts} from './mounts.js';
+import {directions} from './directions.js';
 import {ellipse} from '../engine/pixels.js';
 
 const rows = [2, 3, 1, 4, -2, -3, -1, -4];
 const poses = new WeakMap();
 const launch = [1, 2, 3, 4];
-const flap = [5, 6, 7, 8, 9, 10];
+// The final two atlas frames are angled wing sweeps between the level and full strokes.
+const flap = [8,9,-2,7,-1,6,5,-1,10,-2];
 const glide = [11, 12];
 const land = [13, 14, 15, 16];
 const wind = [17, 18, 19, 20, 21];
@@ -15,6 +17,7 @@ const riderSize=64;
 const riderSeat=[32,42];
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderLean=[0,0,.04,.08,.075,.07,.06,.035,.03,.04,.05,.06,.055,.04,.025,.02,0,.07,.085,.09,.08,.07];
+const plumeColors=['#b9f5dc','#a3f8e7','#c0efff','#e0cdff','#fff0bb'];
 
 function windFrame(progress, reduced) {
   if (progress < .27) return wind[Math.min(2, Math.floor(progress / .09))];
@@ -51,8 +54,7 @@ function frameFor(hero, time, reduced, evolved) {
   if (pose.phase === 'flap') {
     if (moving) {
       if (reduced) return glide[0];
-      const frame = Math.floor((time - pose.since) / .086) % (flap.length + glide.length);
-      return frame < flap.length ? flap[frame] : glide[frame - flap.length];
+      return flap[Math.floor((time-pose.since)/.069)%flap.length];
     }
     pose.phase = 'land';
     pose.since = time;
@@ -75,7 +77,7 @@ export function craneNameplateHeight(hero) {
 }
 
 function craneFrame(rank,row,frame) {
-  return craneSpriteFrames[rank][row>4?rows.length-row:row][frame];
+  return craneSpriteFrames[rank][row>4?rows.length-row:row].at(frame);
 }
 
 function sprite(ctx,image,rect,mirror) {
@@ -93,6 +95,24 @@ function snapOrigin(ctx) {
   ctx.imageSmoothingQuality='low';
   ctx.setTransform(transform.a,transform.b,transform.c,transform.d,
     Math.round(transform.e),Math.round(transform.f));
+}
+
+function drawCranePlumes(ctx,direction,rank,time) {
+  const axis=directions[direction]??directions[2];
+  ctx.save();
+  ctx.fillStyle=plumeColors[rank];
+  const opacity=ctx.globalAlpha;
+  for (let i=0;i<5+rank;i++) {
+    const progress=(time*1.18+i*.21)%1;
+    const distance=17+progress*48;
+    const sway=(i%2?1:-1)*(9+progress*10)+Math.sin(time*3.1+i)*3;
+    const x=Math.round(-axis.x*distance+axis.lx*sway);
+    const y=Math.round(-44-axis.y*distance*.55+axis.ly*sway*.52+progress*13);
+    ctx.globalAlpha=opacity*Math.sin(progress*Math.PI)*(.33+rank*.03);
+    ctx.fillRect(x-1,y,3,1);
+    if (i%3===0) ctx.fillRect(x,y-1,1,3);
+  }
+  ctx.restore();
 }
 
 export function drawWildCrane(ctx, art, x, y, direction, wounded) {
@@ -113,12 +133,19 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   const [seatX,seatY,body,foreground]=craneFrame(rank,row,frame);
   const routeLift = Number.isFinite(hero.craneFlight) ? craneFlightHeight(hero.craneFlight) : 0;
   const pose = poses.get(hero);
-  pose.nameplate = -seatY + routeLift - 15;
+  const elapsed=Math.max(0,time-(pose.drawnAt??time));
+  const ease=frame===0 || reduced ? 1 : -Math.expm1(-20*elapsed);
+  const lean=frame<0?.048:riderLean[frame];
+  pose.seat=(pose.seat??seatY)+ease*(seatY-(pose.seat??seatY));
+  pose.lean=(pose.lean??lean)+ease*(lean-(pose.lean??lean));
+  pose.drawnAt=time;
+  pose.nameplate = -pose.seat + routeLift - 15;
 
   ctx.save();
   const shadowScale = Math.max(.56, 1 - routeLift / 140);
   ellipse(ctx, '#17273355', 0, 2, (frame === 0 ? 18 : 24) * shadowScale, 5 * shadowScale);
-  ctx.translate(0,-routeLift);
+  ctx.translate(0,pose.seat-seatY-routeLift);
+  if (frame!==0 && !reduced) drawCranePlumes(ctx,hero.direction,rank,time+rank*.09);
   if (hero.craneRibbon && hero.stride>0 && !reduced) {
     const angle=row*Math.PI/4;
     const dx=-Math.sin(angle), dy=-Math.cos(angle)*.45;
@@ -137,7 +164,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   ctx.save();
   ctx.translate(seatX,seatY);
   const heading=Math.sign(row===0 || row===4?0:row<4?1:-1);
-  ctx.rotate(heading*riderLean[frame]);
+  ctx.rotate(heading*pose.lean);
   const riderArt=atlases.craneRiders;
   const riderTile=riderArt.naturalWidth/rows.length;
   const riderTransform=ctx.getTransform();

@@ -1,15 +1,16 @@
+import {allocateMountPoints,feedMount} from './mount-training.mjs';
 import {randomUUID} from 'node:crypto';
 import {craneAptitude,craneCustomName,cranePotentialMax,cranePotentialMin,cranePotentialParts,
   craneXpThresholds,activeCraneRecord,craneJourney} from '../src/characters/crane.js';
-import {activeDeerRecord,deerAttributes,deerBait,deerFiber,deerFood,deerGear,deerJourney,deerMaterials,deerMountIds,
+import {activeDeerRecord,deerBait,deerCompanionTier,deerFeedPlan,deerFiber,deerFood,deerGear,deerJourney,deerMaterials,deerMountIds,
   deerProfile,deerSkills,deerTrailPoint,deerTraits,deerTrialDone,deerTrials,restoreDeer,restoreDeerRoster,wildDeerSite} from '../src/characters/deer.js';
-import {mountStableSlots} from '../src/characters/mount-stable.js';
+import {mountStableSlots,setMountCompanion} from '../src/characters/mount-stable.js';
 
 const ok=(message,gifts=[])=>({message,gifts});
 const fail=error=>({error});
 const gift=(id,count=1)=>({id,count,name:deerMaterials.find(item=>item.id===id)?.label??'Thức Ăn Linh Thú'});
 
-export function applyDeerAction(player,{id,targetId,live,captureProfile}) {
+export function applyDeerAction(player,{id,targetId,live,captureProfile,amount=1,allocations}) {
   const stock=player.equipment.materials;
   const stable=player.journeys[deerJourney];
   const deer=activeDeerRecord(player);
@@ -43,16 +44,25 @@ export function applyDeerAction(player,{id,targetId,live,captureProfile}) {
     const index=stable?.slots.findIndex(record=>record?.id===targetId)??-1;
     if (index<0) return fail('Lộc này không còn trong danh sách.');
     if (!live || live.mounted) return fail('Hãy xuống thú cưỡi trước.');
+    const slot=stable.slots[index];
     if (id==='select-deer') {
-      stable.activeId=stable.slots[index].id;
+      if (deer && deer!==slot) deer.deployed=false;
+      stable.activeId=slot.id;
       return ok(`Đã chọn Lộc ở ô ${index+2}.`);
     }
+    if (slot.deployed) return fail('Hãy thu Lộc về trước khi thả.');
     stable.slots[index]=null;
     if (stable.activeId===targetId) stable.activeId=stable.slots.find(Boolean)?.id??null;
     if (!stable.activeId) stable.selected=false;
     return ok(`Đã thả Lộc. Ô ${index+2} đã trống.`);
   }
   if (!deer) return fail('Hãy thuần hóa Sơn Lộc trước.');
+  if (id==='deploy' || id==='recall') {
+    if (deer.tier<deerCompanionTier) return fail('Cần Bạch Lộc để xuất chiến.');
+    if (id==='deploy' && (!live || live.mounted)) return fail('Hãy xuống thú cưỡi trước khi triệu Lộc.');
+    setMountCompanion(player,deer,id==='deploy');
+    return ok(deer.deployed?'Lộc đã xuất chiến hỗ trợ PvE và PvP.':'Đã thu Lộc về.');
+  }
   const profile=deerProfile(player);
   if (id==='loc-hai-thao') {
     if (deer.tier>1) addXp(45+deer.tier*15);
@@ -60,14 +70,7 @@ export function applyDeerAction(player,{id,targetId,live,captureProfile}) {
     if (deer.tier>=4) gifts.push(gift('loc-ngoc-truc'));
     return ok('Đã gom thức ăn và Sơn Linh Thảo.',gifts);
   }
-  if (id==='feed') {
-    const limit=deer.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
-    if (!stock[deerFood] || deer.xp>=limit && deer.bond===100) return fail('Cần thức ăn và Lộc còn có thể tăng cấp hoặc thân mật.');
-    spend(deerFood);
-    deer.bond=Math.min(100,deer.bond+5);
-    addXp((deer.tier===1?32:75+deer.tier*15)+(deer.trait===3?12:0),limit);
-    return ok('Đã cho Lộc ăn.');
-  }
+  if (id==='feed') return feedMount(deer,'Lộc',stock,deerFood,amount,deerFeedPlan(profile));
   if (id==='loc-cham-soc') {
     if (deer.tier!==1 || deer.healed || profile.level<5 || !stock[deerFood]) {
       return fail('Đưa Sơn Lộc cấp 5 và một Thức Ăn Linh Thú đến chỗ Lộc bị thương.');
@@ -123,10 +126,8 @@ export function applyDeerAction(player,{id,targetId,live,captureProfile}) {
     return ok('Đã chọn thiên phú Lộc.');
   }
   const [action,key]=id.split(':');
-  if (action==='point' && Object.hasOwn(deerAttributes,key)) {
-    if (!profile.points) return fail('Lộc đã dùng hết điểm tiềm năng.');
-    deer.attributes[key]++;
-    return ok('Đã cộng tiềm năng.');
+  if (id==='allocate-points' || id.startsWith('point:')) {
+    return allocateMountPoints(profile,'Lộc',allocations,id==='allocate-points'?undefined:id.slice(6));
   }
   const skill=deerSkills.find(item=>item.id===key);
   if (skill && deer.tier>=skill.tier) {

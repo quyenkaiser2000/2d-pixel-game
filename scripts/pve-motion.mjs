@@ -1,6 +1,7 @@
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {fieldSpeedActive} from '../src/characters/field-supplies.js';
 import {directions} from '../src/characters/directions.js';
+import {canUseDeerSkill} from '../src/characters/deer.js';
 import {isMounted} from '../src/characters/mounts.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.js';
@@ -70,6 +71,9 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       } else if (!jump && !player.health.meditator && time>=movingUntil) {
         hero.mounted=mounted;
         hero.lootSpeedBoost=fieldSpeedActive(player.lootSpeedUntil,player.health.lastCombatAt,time);
+        const deer=player.deerEffect;
+        hero.deerBoost=deer?.started<=time && time<deer.until && canUseDeerSkill(player.deer,mounted) ? deer.boost : 1;
+        hero.craneBoost=!mounted && player.craneBoostStarted<=time && time<player.craneBoostUntil;
         character.move(dt);
       }
       if (jump) {

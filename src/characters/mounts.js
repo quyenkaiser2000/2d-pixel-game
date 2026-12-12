@@ -46,7 +46,7 @@ export function isMounted(appearance) {
 
 export function mountTravelRate(hero) {
   if (!isMounted(hero.mounted)) return 1;
-  if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(deerProfile(hero.player));
+  if (isDeer(hero.mounted)) return getMount(hero.mounted).speedMultiplier+deerSpeedBonus(hero.player?.deer??deerProfile(hero.player));
   const crane=isCrane(hero.mounted) ? (hero.player?.crane??craneProfile(hero.player)) : undefined;
   return getMount(hero.mounted).speedMultiplier+craneSpeedBonus(crane);
 }

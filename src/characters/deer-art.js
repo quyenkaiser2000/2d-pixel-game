@@ -85,8 +85,7 @@ export function deerNameplateHeight(hero) {
   return poses.get(hero)?.nameplate??70;
 }
 
-export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true) {
-  const rank=deerMountIds.indexOf(hero.mounted);
+export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerMountIds.indexOf(hero.mounted)) {
   const art=atlases[deerAtlasNames[rank]];
   if (!art) return;
   const row=Math.max(0,views.indexOf(hero.direction));
@@ -107,6 +106,15 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true) {
     drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),key===0?0:.085,.92);
     paintFrame(ctx,art,near,scale,mirrored);
   }
+  ctx.restore();
+}
+
+export function drawDeerCompanion(ctx,atlases,hero,time,reduced) {
+  const axis=directions[hero.direction]??directions[2];
+  ctx.save();
+  ctx.translate(-axis.x*30+axis.lx*24,9-axis.y*19+axis.ly*12);
+  ctx.scale(.52,.52);
+  drawDeer(ctx,atlases,hero,time,reduced,false,hero.deerCompanion-1);
   ctx.restore();
 }
 

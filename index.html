@@ -241,7 +241,17 @@
         <li class="hud-slot" data-hotbar-slot="7" aria-label="Ô 7 trống"><kbd aria-hidden="true">7</kbd></li>
         <li class="hud-slot" data-hotbar-slot="8" aria-label="Ô 8 trống"><kbd aria-hidden="true">8</kbd></li>
       </ol>
-      <ul class="hud-root-passives" aria-label="Bị động Ngũ Hành Quy Nguyên" hidden></ul>
+      <div class="hud-passive-stack">
+        <section id="hud-crane-status" class="hud-crane-status" aria-label="Trạng thái kỹ năng thú cưỡi" hidden>
+          <span class="hud-crane-status-art" aria-hidden="true"></span>
+          <span class="hud-crane-status-info">
+            <strong data-crane-status-name></strong>
+            <span data-crane-status-time></span>
+            <small data-crane-status-cooldown hidden></small>
+          </span>
+        </section>
+        <ul class="hud-root-passives" aria-label="Bị động Ngũ Hành Quy Nguyên" hidden></ul>
+      </div>
       <section id="hud-cultivation" class="hud-cultivation" aria-label="Tu luyện">
         <button id="open-cultivation-hud" type="button" aria-label="Mở bảng Tu Vi" aria-haspopup="dialog" aria-controls="feature-dialog" title="Tu Vi"></button>
         <canvas class="hud-cultivation-effects" width="360" height="360" aria-hidden="true"></canvas>
@@ -281,7 +291,7 @@
         <small id="meditate-countdown" aria-hidden="true" hidden></small>
         <kbd aria-hidden="true">V</kbd>
       </button>
-      <button id="crane-support-button" class="hud-utility" type="button" aria-label="Kỹ năng Hạc" hidden>
+      <button id="crane-support-button" class="hud-utility" type="button" aria-label="Kỹ năng thú cưỡi" hidden>
         <span class="hud-crane-art" aria-hidden="true"></span>
         <small id="crane-support-label" aria-hidden="true">Hạc</small>
       </button>

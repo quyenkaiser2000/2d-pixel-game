@@ -29,3 +29,17 @@ test('Bước đi theo waypoint và lướt trên server dùng cùng va chạm',
   assert.ok(motion.snapshot().x>88);
   assert.equal(motion.action('dash',1,426),false);
 });
+
+test('Tốc độ Lộc trên bản đồ PvE do máy chủ mô phỏng chỉ tăng trong thời gian hiệu lực',()=>{
+  const actor=player();
+  actor.deer={tier:3,deployed:true};
+  actor.deerEffect={boost:1.18,started:101,until:201};
+  const motion=createPveMotion(actor,{origin:{x:40,y:100},canWalk:()=>true,now:0});
+  let x=40;
+  for (const [q,rate] of [[1,1],[2,1.18],[3,1]]) {
+    motion.input({q,move:[1,0]},(q-1)*100);
+    motion.advance(q*100);
+    x+=13.65*rate;
+    assert.ok(Math.abs(motion.snapshot().x-x)<.001);
+  }
+});

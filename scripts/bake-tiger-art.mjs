@@ -135,47 +135,100 @@ seats[4][2].push([420,226],[1201,234]);
 base[4][1].push(contact[1][0]);
 seats[4][1].push([424,746]);
 
-// The up-diagonal poses contain an extra rear-facing crest above the saddle.
-// Split the painted sun off the first pose, then register that same sprite
-// behind the visible ear in every pose. All coordinates are relative to the
-// saddle, including on the frame in which the wings dip below the head.
-function registerSun(frames,anchors) {
-  // Per frame: near ear, followed by the silhouette between the wings.
-  const keys=[
-    [[190,132],[[0,50],[101,50],[101,85],[94,94],[89,108],[79,124],[70,143],[63,144],[56,144],[40,145],[28,148],[20,148],[0,136]]],
-    [[195,118],[[0,51],[107,51],[107,85],[102,97],[94,112],[84,125],[77,138],[63,142],[46,144],[23,149],[0,132]]],
-    [[195,125],[[0,52],[109,52],[109,94],[101,104],[96,114],[83,134],[78,145],[60,146],[47,148],[24,152],[0,134]]],
-    [[211,153],[[3,74],[107,74],[109,110],[105,121],[94,130],[83,144],[75,165],[61,162],[47,162],[26,166],[0,142]]],
-    [[199,144],[[0,52],[109,52],[109,90],[101,101],[93,113],[83,127],[74,141],[55,142],[40,143],[24,148],[0,136]]]
+// Coordinates below are relative to the saddle on the original 2x2 sheets.
+// The halo must track the skull, independently of the wing and the saddle.
+function registerSun() {
+  const at=(view,k,left,top)=>{
+    const frame=base[4][view][k];
+    const [x,y]=seats[4][view][k];
+    return (u,v)=>{
+      const col=x-frame.left+left+u,row=y-frame.top+top+v;
+      if (col<0 || col>=frame.w || row<0 || row>=frame.h) throw Error('Crest outside pose '+[view,k]);
+      return (row*frame.w+col)*4;
+    };
+  };
+  const awayFrames=base[4][3];
+  // Extract the rays from the original disk before separating it from the saddle.
+  // The lower half of the original rectangle also contains an unrelated tuft.
+  const cap=canvas(76,44);
+  const source=at(3,0,-25,-126);
+  for (let y=0;y<cap.h;y++) {
+    const i=source(0,y);
+    awayFrames[0].p.copy(cap.p,y*cap.w*4,i,i+cap.w*4);
+  }
+  // Reflect only the painted cap below its equator. In profile the disk sits
+  // in front of the far wing. Keep the brow ornament in the foreground.
+  function attach(frame,index,earX,earY,side) {
+    const cx=earX-(side?8:5),cy=earY-(side?36:35);
+    for (let y=-43;y<=43;y++) for (let x=-37;x<39;x++) {
+      const j=index(cx+x,cy+y);
+      const pixel=cap.p.readUInt32LE(((43-Math.abs(y))*cap.w+37+x)*4);
+      const overWing=side && (y<-13 || (x<0 && y<13));
+      if ((pixel>>>24) && (!frame.p[j+3] || overWing)) frame.p.writeUInt32LE(pixel,j);
+    }
+  }
+
+  // Rear three-quarter views. The near wing must cross in front of the disk.
+  const away=[
+    [[77,116],[[0,50],[101,50],[101,85],[94,94],[89,108],[79,124],[70,143],[63,144],[56,144],[40,145],[28,148],[20,148],[0,136]]],
+    [[85,103],[[0,51],[107,51],[107,85],[102,97],[94,112],[84,125],[77,138],[63,142],[46,144],[23,149],[0,132]]],
+    [[85,109],[[0,52],[109,52],[109,94],[101,104],[96,114],[83,134],[78,145],[60,146],[47,148],[24,152],[0,134]]],
+    [[95,136],[[3,74],[107,74],[109,110],[105,121],[94,130],[83,144],[75,165],[61,162],[47,162],[26,166],[0,142]]],
+    [[86,123],[[0,52],[109,52],[109,90],[101,101],[93,113],[83,127],[74,141],[55,142],[40,143],[24,148],[0,136]]]
   ];
-  const sun=canvas(88,70);
-  for (const [k,part] of frames.entries()) {
-    const [[earX,earY],cut]=keys[k];
-    const ox=anchors[k][0]-part.left-42,oy=anchors[k][1]-part.top-180;
+  for (const [k,frame] of awayFrames.entries()) {
+    const [ear,cut]=away[k],index=at(3,k,-42,-180);
     for (let y=cut[0][1];y<168;y++) {
       const ends=[];
       for (let i=0;i<cut.length;i++) {
         const [ax,ay]=cut[i],[bx,by]=cut[(i+1)%cut.length];
         if ((ay>y)!==(by>y)) ends.push(Math.round(ax+(bx-ax)*(y-ay)/(by-ay)));
       }
-      if (!ends.length) continue;
-      const start=Math.min(...ends),end=Math.max(...ends);
-      for (let x=start;x<end;x++) {
-        const source=((y+oy)*part.w+ox+x)*4;
-        if (!k && x>=6 && x<94 && y>=54 && y<124) {
-          sun.p.writeUInt32LE(part.p.readUInt32LE(source),((y-54)*sun.w+x-6)*4);
+      if (ends.length) frame.p.fill(0,index(Math.min(...ends),y),index(Math.max(...ends),y));
+    }
+    attach(frame,at(3,k,70,-166),...ear,false);
+  }
+
+  // In profile the old disk was part of the far wing. Keep the curved gold horn,
+  // restore the wing underneath from its own feathers, then seat the rays behind the brow.
+  const side=[
+    [[125,127],[75,59]],
+    [[131,129],[80,62]],
+    [[139,135],[86,69]],
+    [[134,144],[82,76]],
+    [[130,127],[80,63]],
+    [[119,118],[69,54]]
+  ];
+  // Upper and lower edges of the old disk, relative to its topmost ray.
+  const outline=[[-52,31,36],[-49,29,41],[-43,26,52],[-40,18,56],[-35,14,59],[-31,10,48],
+      [-28,9,56],[-26,6,57],[-18,6,59],[-13,5,59],[-11,3,52],[-5,-3,57],
+      [4,-3,58],[6,8,48],[11,8,51],[16,4,52],[25,4,51],[30,15,47],
+      [36,21,48],[41,29,45],[48,29,44]];
+  for (const [k,frame] of base[4][2].entries()) {
+    const [ear,[sunX,sunY]]=side[k];
+    const atSun=at(2,k,40+sunX,-166+sunY);
+    const original=Buffer.from(frame.p);
+    for (let i=1;i<outline.length;i++) {
+      const [x0,top,bottom]=outline[i-1],[x1,endTop,endBottom]=outline[i];
+      for (let x=x0;x<x1;x++) {
+        const t=(x-x0)/(x1-x0);
+        const high=Math.round(top+(endTop-top)*t),low=Math.round(bottom+(endBottom-bottom)*t);
+        for (let y=high;y<low;y++) {
+          const dst=atSun(x,y);
+          if (x>=17 && (x>=25 || y<36)) {
+            frame.p.writeUInt32LE(0,dst);
+            continue;
+          }
+          const src=atSun(x-12,y-49);
+          const mix=Math.min(1,(y-high+1)/8);
+          for(let c=0;c<4;c++) frame.p[dst+c]=Math.round(original[src+c]*mix+original[dst+c]*(1-mix));
         }
-        part.p.writeUInt32LE(0,source);
       }
     }
-    for (let y=0;y<sun.h;y++) for (let x=0;x<sun.w;x++) {
-      const j=((oy+earY-85+y)*part.w+ox+earX-52+x)*4;
-      if (!part.p[j+3]) part.p.writeUInt32LE(sun.p.readUInt32LE((y*sun.w+x)*4),j);
-    }
+    attach(frame,at(2,k,40,-166),...ear,true);
   }
 }
-registerSun(base[4][3],seats[4][3]);
-
+registerSun();
 
 function pack(id,rank) {
   const rows=base[rank],parts=[];

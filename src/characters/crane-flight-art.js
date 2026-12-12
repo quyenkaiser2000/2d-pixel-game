@@ -23,9 +23,10 @@ const riderSeat=[32,42];
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderLean=[0,0,.04,.08,.075,.07,.06,.035,.03,.04,.05,.06,.055,.04,.025,.02,0,.07,.085,.09,.08,.07];
 const plumeColors=['#b9f5dc','#a3f8e7'];
-const effectWidth=384, effectHeight=176;
-const trailFrames=[0,1,2,3,2,1];
+const effectWidth=384, effectHeight=200;
+const effectFrames=[0,1,2,3,2,1];
 const trailRates=[.075,.12,.095];
+const formationWidths=[94,106,118];
 
 function windFrame(progress, reduced) {
   if (progress < .27) return wind[Math.min(2, Math.floor(progress / .09))];
@@ -128,12 +129,12 @@ function drawCranePlumes(ctx,direction,rank,time) {
   ctx.restore();
 }
 
-function effectSprite(ctx,art,row,frame,x,y,width) {
+function effectSprite(ctx,art,row,frame,x,y,width,height) {
   const transform=ctx.getTransform();
   ctx.imageSmoothingEnabled=Math.hypot(transform.a,transform.b)<effectWidth/width;
   ctx.imageSmoothingQuality='low';
   ctx.drawImage(art,frame*effectWidth,row*effectHeight,effectWidth,effectHeight,
-    x,y,width,width*effectHeight/effectWidth);
+    x,y,width,height);
 }
 
 function drawEvolutionTrail(ctx,art,direction,rank,time,pose) {
@@ -147,19 +148,23 @@ function drawEvolutionTrail(ctx,art,direction,rank,time,pose) {
   ctx.translate(0,-43);
   ctx.rotate(Math.atan2(axis.y*(mirrored?-.65:.65),Math.abs(axis.x)));
   if (mirrored) ctx.scale(-1,1);
-  effectSprite(ctx,art,index,trailFrames[step%trailFrames.length],-width-2,-width*.21,width);
+  const height=width*effectHeight/effectWidth;
+  effectSprite(ctx,art,index,effectFrames[step%effectFrames.length],-width-2,-height/2,width,height);
   ctx.restore();
 }
 
-function drawTienSigil(ctx,art,pose,time) {
-  const style=evolutionFlight[2];
-  const duration=pose.phase==='launch'?launch.length*style.launch:land.length*style.land;
-  const progress=Math.min(1,(time-pose.since)/duration);
-  const width=90+progress*29;
-  const frame=Math.min(3,Math.floor(Math.sin(Math.PI*progress)*4));
+function drawCraneFormation(ctx,art,rank,pose,time,reduced) {
+  const index=rank-2;
+  const style=evolutionFlight[index];
+  const elapsed=time-pose.since;
+  const width=formationWidths[index];
+  const height=width*effectHeight/effectWidth*.84;
+  const step=Math.floor((time+index*.13)/.11);
+  const frame=reduced?1:effectFrames[step%effectFrames.length];
   ctx.save();
-  ctx.globalAlpha*=Math.sin(Math.PI*progress);
-  effectSprite(ctx,art,3,frame,-width/2,2-width*effectHeight/effectWidth/2,width);
+  if (pose.phase==='launch') ctx.globalAlpha*=Math.min(1,.22+elapsed/(launch.length*style.launch));
+  if (pose.phase==='land') ctx.globalAlpha*=Math.max(0,1-elapsed/(land.length*style.land));
+  effectSprite(ctx,art,index+3,frame,-width/2,2-height/2,width,height);
   ctx.restore();
 }
 
@@ -193,8 +198,8 @@ export function drawCrane(ctx, atlases, hero, time, reduced) {
   const shadowScale = Math.max(.56, 1 - routeLift / 140);
   ellipse(ctx, '#17273355', 0, 2, (frame === 0 ? 18 : 24) * shadowScale, 5 * shadowScale);
   const effects=atlases.craneEffects;
-  if (rank===4 && effects && !reduced && (pose.phase==='launch' || pose.phase==='land')) {
-    drawTienSigil(ctx,effects,pose,time);
+  if (rank>=2 && frame!==0 && effects) {
+    drawCraneFormation(ctx,effects,rank,pose,time,reduced);
   }
   ctx.translate(0,pose.seat-seatY-routeLift);
   if (frame!==0 && !reduced) {

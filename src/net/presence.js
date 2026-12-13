@@ -19,6 +19,12 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
 let sentSwing=-1, sentSwingAge=0;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
+const swordPracticeListeners = new Set();
+const swordIntentListeners = new Set();
+
+function receiveIntent(value) {
+  if (Number.isInteger(value)) for (const listener of swordIntentListeners) listener(value);
+}
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
 const dungeonDeniedListeners = new Set();
@@ -81,6 +87,8 @@ function connect() {
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t==='sword-intent') { receiveIntent(data.intent); return; }
+    if (data.t==='sword-practice') { for (const listener of swordPracticeListeners) listener(data); return; }
     if (data.t==='travel-result') {
       if (pendingTravel && data.request===pendingTravel.packet.request) {
         const {resolve,reject,timer}=pendingTravel;
@@ -230,6 +238,7 @@ function connect() {
     const wasKo = Boolean(me?.ko);
     const wasMeditating = Boolean(me?.meditating);
     me = data.me ?? null;
+    receiveIntent(me?.intent);
     meMap = data.m;
     if (me?.iceBatHit) me.iceBatHit={...me.iceBatHit,receivedAt:now};
     if (me?.iceBatBleed) me.iceBatBleed={...me.iceBatBleed,receivedAt:now};
@@ -479,7 +488,7 @@ export const presence = {
   sendRiftCharge(phase) {
     if (ready()) socket.send(JSON.stringify({t:'sword-art',m:mapId,action:'rift-slash',phase}));
   },
-  sendSwordArt({action,x,y,direction,charge}) {
+  sendSwordArt({action,x,y,direction,charge,empowered}) {
     if (!ready()) return;
     if (action==='rift-slash') {
       // An acknowledgment for the takeoff point must not drag the actor back mid-dash.
@@ -487,7 +496,7 @@ export const presence = {
       cavePrediction.reset();
     }
     const c=++swordArtCast;
-    socket.send(JSON.stringify({t:'sword-art',m:mapId,c,action,x,y,direction,charge}));
+    socket.send(JSON.stringify({t:'sword-art',m:mapId,c,action,x,y,direction,charge,empowered:empowered || undefined}));
     return c;
   },
   onSwordArt(listener) { swordArtListeners.add(listener); return () => swordArtListeners.delete(listener); },
@@ -539,6 +548,8 @@ export const presence = {
     if (!socket) scheduleReconnect(0);
     return request;
   },
+  onSwordIntent(listener) { swordIntentListeners.add(listener); return () => swordIntentListeners.delete(listener); },
+  onSwordPractice(listener) { swordPracticeListeners.add(listener); return () => swordPracticeListeners.delete(listener); },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },

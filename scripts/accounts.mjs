@@ -42,7 +42,8 @@ export function publicProfile(progress) {
     tiger:tigerProfile(player)??null,
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
-    learnedSkills:player.skillBook.snapshot().learned
+    learnedSkills:player.skillBook.snapshot().learned,
+    sword:player.skillBook.sword.snapshot()
   };
 }
 

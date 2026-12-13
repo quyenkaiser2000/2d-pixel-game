@@ -86,8 +86,8 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
       return combat.beginRiftCharge();
     },
     cancelRiftCharge:combat.cancelRiftCharge,
-    castSwordArt(action,aim) {
-      return cast(target=>combat.castSwordArt(action,target),action==='rift-slash')(aim);
+    castSwordArt(action,aim,empowered=false) {
+      return cast(target=>combat.castSwordArt(action,target,empowered),action==='rift-slash')(aim);
     },
     castFlyingSword:cast(combat.castFlyingSword),
     dash(){

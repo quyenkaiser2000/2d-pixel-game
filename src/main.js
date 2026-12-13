@@ -43,9 +43,12 @@ import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivati
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
+import { availableSwordStudies, learnSwordSkill, swordQiCost } from './skills/sword-study.js';
+import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
 import { swordArts } from './skills/sword-arts.js';
+import { castWithSwordIntent, swordIntent, swordIntentMax, syncSwordIntent, useOnlineSwordIntent } from './skills/sword-intent.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
@@ -58,7 +61,7 @@ import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
-import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindHotbarPassives, bindSkillHotbar, bindSwordIntent } from './ui/skill-hotbar.js';
 import { bindSwordAim } from './ui/sword-aim-input.js';
 import {bindMountSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
@@ -301,6 +304,7 @@ const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
 const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
+const renderSwordIntent = bindSwordIntent(playerPanel, skillBar);
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
 const renderHotbarPassives = bindHotbarPassives(document.querySelector('.hud-root-passives'));
 const aimHint = document.querySelector('#skill-aim-hint');
@@ -336,6 +340,8 @@ function showPracticePath(path) {
 }
 
 function showSkillHotbar(hero) {
+  if (hero.hp <= 0) syncSwordIntent(hero.player, 0);
+  renderSwordIntent(hero, practicePath === 'sword');
   renderHotbarPassives(hero);
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
   bodySealReadout.hidden=practicePath!=='body';
@@ -429,6 +435,59 @@ function savePlayerData(section, character, data) {
     // Keep the live profile usable if an embedded preview blocks storage.
   }
 }
+
+function canEditSword() {
+  return Boolean(game && liveHero?.hp > 0 && !pendingMap && !playBlocked &&
+    practicePath === 'sword' && !liveHero.stunned && game.combatRecovery() === 0);
+}
+
+function updateSwordBook(changed) {
+  if (!changed) return false;
+  clearSkillAim();
+  game?.swordActions?.clear();
+  if (!player.testSpiritRoots) {
+    if (onlineAccount) void saveProgressNow();
+    else savePlayerData('skills', player, player.skillProgress);
+  }
+  showSkillHotbar(liveHero);
+  return true;
+}
+
+const swordNotice = document.querySelector('#sword-notice');
+let noticeTimeout;
+let studyBook, studyTier, availableStudies, chapterChanged = false;
+function flushSwordPractice() {
+  if (!player) return;
+  const update = takeSwordUpdate(player);
+  if (!update && !chapterChanged && studyTier === player.tier && studyBook === player.skillBook) return;
+  if (update?.changed && !onlineAccount && !player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
+  const notices = update?.notices ?? [];
+  if (update?.changed || chapterChanged || studyTier !== player.tier || studyBook !== player.skillBook) {
+    const ready = availableSwordStudies(player);
+    if (studyBook === player.skillBook) {
+      const unlocked = ready.filter(name => !availableStudies.includes(name));
+      if (unlocked.length) notices.push('Có thể học ' + unlocked.join(', '));
+    }
+    availableStudies = ready;
+    studyTier = player.tier;
+    studyBook = player.skillBook;
+    chapterChanged = false;
+  }
+  if (!notices.length) return;
+  setText(swordNotice, notices.join(' · '));
+  swordNotice.hidden = false;
+  wakeLocation();
+  clearTimeout(noticeTimeout);
+  noticeTimeout = setTimeout(() => { swordNotice.hidden = true; }, 3000);
+}
+
+presence.onSwordIntent(value => {
+  if (onlineAccount && player && !player.testSpiritRoots) syncSwordIntent(player, value);
+});
+
+presence.onSwordPractice(event => {
+  if (liveHero && onlineAccount && practicePath === 'sword' && !player.testSpiritRoots) applySwordImpact(liveHero, event);
+});
 
 function getSpiritRootView(player) {
   const test = player.testSpiritRoots;
@@ -713,18 +772,20 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return result;
   },
   assignSkill(slot, skillId) {
-    if (!player.skillBook.assign(slot, skillId)) return false;
-    if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
-    showSkillHotbar(liveHero);
-    return true;
+    return updateSwordBook(player.skillBook.assign(slot, skillId));
   },
   learnSkill(skillId) {
-    if (!player.skillBook.learn(skillId, player.tier)) return false;
-    if (!player.testSpiritRoots) {
-      savePlayerData('skills', player, player.skillProgress);
-    }
-    showSkillHotbar(liveHero);
-    return true;
+    return updateSwordBook(learnSwordSkill(player, skillId));
+  },
+  canEditSword,
+  assignPassive(slot, id) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
+  },
+  selectSwordForm(id, form) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.selectForm(id, form));
+  },
+  switchSwordPreset(index) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.switchPreset(index));
   },
   getSpiritRootView
 });
@@ -997,6 +1058,7 @@ const hud = {
   },
   onChapterProgress() {
     if (pendingMap || !liveHero) return;
+    chapterChanged = true;
     if (!chapterRoute) setChapterRouteNotice('');
     refreshQuestTracker();
     refreshHeroHud();
@@ -1178,6 +1240,8 @@ function castAutoSkill(target,distance) {
       if (skillCasting.castSkill(hero,skill,selected=>castPracticeSkill(selected,aim))) return true;
     } else {
       const art=swordArts[skill.action]?.effect;
+      // Reserve a charged art for the player's next manual command, including its cooldown.
+      if (art && swordIntent(hero.player) === swordIntentMax) continue;
       // Auto presses once. The longer Rift dash requires a manual hold.
       const range=art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
       const usesLockedPoint=Boolean(art) || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
@@ -1191,8 +1255,10 @@ function castAutoSkill(target,distance) {
   return false;
 }
 
-function performSwordSkill(session,skill,aim) {
-  if (Object.hasOwn(swordArts,skill.action)) return session.castSwordArt(skill.action,aim);
+function performSwordSkill(session,skill,aim,manual=false) {
+  if (Object.hasOwn(swordArts,skill.action)) {
+    return castWithSwordIntent(liveHero.player, skill, manual, empowered => session.castSwordArt(skill.action,aim,empowered));
+  }
   if (skill.action === 'sword-lunge') return session.castSwordLunge(aim);
   if (skill.action === 'guardian-sword') return session.castGuardianSword();
   if (skill.action === 'heaven-sword') return session.castHeavenSword(aim);
@@ -1208,14 +1274,14 @@ function performSwordSkill(session,skill,aim) {
 
 function swordPressAllowed({session,hero,slot,skill}) {
   return game===session && liveHero===hero && practicePath==='sword' && !input.isBlocked() &&
-    !hero.stunned && hero.hp>0 && hero.player.skillBook.skillAt(slot)===skill && hero.qi>=(skill.qiCost??0);
+    !hero.stunned && hero.hp>0 && hero.player.skillBook.skillAt(slot)===skill && hero.qi>=swordQiCost(hero.player,skill);
 }
 
 function castSwordSlot(state,aim) {
   const {session,hero,skill}=state;
   const cooldown=skillCasting.remaining(hero.player,skill.id);
   const cast=()=>swordPressAllowed(state) &&
-    skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim));
+    skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim,true));
   if (!cooldown && cast()) {
     if (skill.action!=='sword-guard' && skill.action!=='guardian-sword') session.swordActions?.clear();
     return true;
@@ -1240,7 +1306,7 @@ const input = createInput(hud, {
     autoCombat.stop({keepTarget:practicePath==='sword'});
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const skill=liveHero.player.skillBook.skillAt(slot);
-    if (!skill || liveHero.hp<=0 || liveHero.qi<(skill.qiCost??0)) return;
+    if (!skill || liveHero.hp<=0 || liveHero.qi<swordQiCost(liveHero.player,skill)) return;
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
@@ -2137,6 +2203,7 @@ function tick(now) {
     }
     if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
     swordAim.current();
+    flushSwordPractice();
     checkChapterArrival();
   } catch (error) {
     console.error(error);
@@ -2205,6 +2272,8 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   if (game && liveHero && !pendingMap) {
     const {x,y} = liveHero;
     const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
+    snapshot.skills.formsVersion = 1;
+    attachSwordProofs(player, snapshot);
     const {initiation,breakthroughPills}=snapshot.cultivation;
     snapshot.cultivation={breakthroughPills,initiation:{learned:initiation.learned,element:initiation.element}};
     return snapshot;
@@ -2796,6 +2865,7 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    useOnlineSwordIntent(player);
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;
     if (initialPosition?.map===seaMapId) {

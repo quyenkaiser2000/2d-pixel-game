@@ -470,7 +470,7 @@ body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
   .hud-shortcuts .mobile-achievements-label { display: block }
 }
 
-@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 300px) {
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 312px) {
   .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-journey {
     margin-block-start: calc(var(--mobile-feature-bottom) - var(--mobile-top));
     width: min(var(--mobile-sidebar-width), calc(100cqw - var(--mobile-left) - var(--mobile-right)

@@ -1,3 +1,8 @@
+import {createSkillBook} from '../src/skills/skill-book.js';
+import {getSkillCatalog} from '../src/skills/skill-catalog.js';
+import {dailyTrainingLimit, trainingDay} from '../src/skills/sword-archive.js';
+import {learnSwordSkill, swordPassives} from '../src/skills/sword-study.js';
+import {verifiedSwordXP} from './sword-ledger.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
 import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
@@ -16,7 +21,7 @@ import {mortalTier} from '../src/characters/cultivation-tiers.js';
 const tutorialSupplies = {hide:8, 'tung-moc-chi-tuy':2};
 const enhanceStones = level => 10 + 5 * level + level ** 2;
 
-export function guardProgress(saved, incoming) {
+export function guardProgress(saved, incoming, accountId) {
   const {player:base} = restorePlayer(saved ?? undefined);
   const {player, location:claimed} = restorePlayer(incoming);
   // location === null: máy chủ không thấy vị trí trực tiếp, giữ vị trí đã lưu thay vì tin trình duyệt.
@@ -113,24 +118,70 @@ export function guardProgress(saved, incoming) {
     }
   }
 
-  // Kỹ năng đã học: chỉ nhận kỹ năng đủ cảnh giới và điều kiện tiên quyết theo cảnh giới đang lưu.
-  // Kỹ năng gắn linh căn do máy chủ cấp (protectCultivation giữ đúng danh sách đã lưu).
-  const catalog = new Map(base.skillBook.entries(base.tier).map(({skill}) => [skill.id, skill]));
-  const learned = new Set(base.skillBook.snapshot().learned);
-  const proposed = Array.isArray(incoming?.skills?.learned) ? incoming.skills.learned : [];
-  const rest = [...new Set(proposed)].filter(id => catalog.has(id) && !catalog.get(id).requiredSpiritRoot && !learned.has(id));
-  for (let progress = true; progress && rest.length;) {
-    progress = false;
-    for (const id of [...rest]) if (base.skillBook.learn(id, base.tier)) {
-      learned.add(id); rest.splice(rest.indexOf(id), 1); progress = true;
+  const result = snapshotPlayer(player, location);
+  base.journeys[chapterOneKey] = player.journeys[chapterOneKey];
+  result.skills = guardSwordBook(base, incoming?.skills, accountId, notes);
+  return {progress:result, notes};
+}
+
+function guardSwordBook(base, claim, accountId, notes) {
+  const book = base.skillBook;
+  if (!claim) return book.snapshot();
+  const catalog = getSkillCatalog(base.classId);
+  const sword = book.sword;
+  const now = Date.now();
+  const training = claim.sword?.training;
+  const used = dailyTrainingLimit - sword.trainingLeft(now);
+  let budget = training?.day === trainingDay(now) && Number.isSafeInteger(training.points)
+    ? Math.max(0, Math.min(dailyTrainingLimit, training.points) - used) : 0;
+  const wanted = new Set(Array.isArray(claim.learned) ? claim.learned : []);
+  const pending = catalog.filter(skill => book.hasLearned(skill.id) || (wanted.has(skill.id) && !skill.requiredSpiritRoot));
+  // Có thể vừa đạt mốc, học chiêu và dùng ngay giữa hai lượt tự lưu. Chỉ duyệt
+  // chiêu đã học hoặc đủ điều kiện ở lượt trước, không tin cấp hay điểm tự khai.
+  for (let changed = true; changed && pending.length;) {
+    changed = false;
+    for (const skill of [...pending]) {
+      const {id} = skill;
+      if (!book.hasLearned(id) && !learnSwordSkill(base, id)) continue;
+      pending.splice(pending.indexOf(skill), 1);
+      changed = true;
+      const desired = claim.sword?.mastery?.[id];
+      if (!Number.isSafeInteger(desired) || desired <= sword.xp(id)) continue;
+      const verified = verifiedSwordXP(accountId, id, claim.proofs?.[id]);
+      sword.award(id, Math.min(desired - sword.xp(id), verified - sword.confirmed(id)));
+      // Hộ Thể chỉ lên điểm khi máy chủ xác nhận chặn được một chiêu.
+      if (id !== 'kiem-khi-ho-the') budget -= sword.award(id, Math.min(desired - sword.xp(id), budget), true, now);
+      if (sword.xp(id) < desired) notes.push('thong-thao:' + id);
     }
   }
-  if (rest.length) notes.push('ky-nang:' + rest.join(','));
-  const result = snapshotPlayer(player, location);
-  // Ô kỹ năng giữ nguyên như trình duyệt gửi; khi ghi, máy chủ tự loại ô không hợp lệ theo linh căn đã lưu.
-  result.skills = {slots:Array.isArray(incoming?.skills?.slots) ? incoming.skills.slots : player.skillProgress.slots,
-    learned:[...learned]};
-  return {progress:result, notes};
+  for (const {id} of pending) notes.push('ky-nang:' + id);
+  if (Array.isArray(claim.sword?.learned)) {
+    for (const {id} of swordPassives) {
+      if (claim.sword.learned.includes(id) && !sword.hasLearned(id) && !learnSwordSkill(base, id)) notes.push('tam-phap:' + id);
+    }
+  }
+
+  // Đổi bộ trên hồ sơ đã duyệt trước để Biến thức nằm đúng bộ khi máy khách cũ
+  // gửi bố trí ô mới. Cờ formsVersion phân biệt gỡ hết Biến thức với chưa hỗ trợ.
+  sword.switchPreset(claim.sword?.preset);
+  const accepted = book.snapshot();
+  if (Array.isArray(claim.slots)) accepted.slots = claim.slots;
+  if (claim.sword) {
+    const prior = accepted.sword;
+    const {passives, forms, presets} = claim.sword;
+    const legacy = claim.formsVersion !== 1;
+    const layouts = legacy && prior && Array.isArray(presets)
+      ? prior.presets.map((saved, i) => {
+          const incoming = presets[i];
+          if (!Array.isArray(incoming?.slots)) return saved;
+          return {slots:incoming.slots, passives:incoming.passives, forms:incoming.forms ?? saved?.forms};
+        })
+      : presets;
+    accepted.sword = {...prior, passives:passives ?? prior?.passives,
+      forms:forms ?? (legacy ? prior?.forms : undefined), presets:layouts ?? prior?.presets};
+  }
+  // Lọc lại mọi ô và Biến thức theo chiêu đã học và điểm máy chủ vừa xác nhận.
+  return createSkillBook(catalog, accepted).snapshot();
 }
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.

@@ -1,3 +1,5 @@
+import {swordQiCost} from './sword-study.js';
+
 export function createSkillCasting(clock = () => performance.now() / 1000) {
   const cooldowns = new WeakMap();
 
@@ -6,15 +8,19 @@ export function createSkillCasting(clock = () => performance.now() / 1000) {
     return Math.max(0, expires - clock());
   }
 
-  // The action returns true when its effect is accepted by the combat session.
-  function canCast(hero, skill) {
-    return Boolean(skill && hero.hp > 0 && remaining(hero.player, skill.id) === 0 && hero.qi >= (skill.qiCost ?? 0));
+  function readyCost(hero, skill) {
+    if (!skill || !(hero.hp > 0) || remaining(hero.player, skill.id) !== 0) return null;
+    const cost = swordQiCost(hero.player, skill);
+    return hero.qi >= cost ? cost : null;
   }
 
+  const canCast = (hero, skill) => readyCost(hero, skill) !== null;
+
+  // Charge the pre-cast cost only when the combat session accepts the action.
   function castSkill(hero, skill, perform) {
-    if (!canCast(hero, skill) || !perform(skill)) return false;
+    const cost = readyCost(hero, skill);
+    if (cost === null || !perform(skill)) return false;
     const {player} = hero;
-    const cost = skill.qiCost ?? 0;
 
     hero.qi -= cost;
     if (skill.cooldown > 0) {

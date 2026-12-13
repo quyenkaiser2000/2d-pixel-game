@@ -6,6 +6,7 @@ import {createCombat} from '../src/skills/combat.js';
 import {createSkillCasting} from '../src/skills/skill-casting.js';
 import {createSwordControls} from '../src/skills/sword-action-buffer.js';
 import {swordArts,riftDamage,riftRange} from '../src/skills/sword-arts.js';
+import {swordIntent} from '../src/skills/sword-intent.js';
 
 function setup(options={},terrain={}) {
   const axes={x:0,y:0}, input={axes:()=>axes};
@@ -16,7 +17,8 @@ function setup(options={},terrain={}) {
   const casts=[];
   const combat=createCombat(actor,world,input,fx,hud,{announceSwordArt:cast=>casts.push(cast),...options});
   const controls=createSwordControls(combat,actor.hero,{cancel(){}},{knockedOut:()=>false},input,hud);
-  const cast=(action,charge=0)=>controls.castSwordArt(action,controls.previewSwordAim(action,{x:600,y:500},charge));
+  const cast=(action,charge=0,empowered=false)=>controls.castSwordArt(action,
+    controls.previewSwordAim(action,{x:600,y:500},charge),empowered);
   return {hero:actor.hero,axes,combat,controls,casts,cast};
 }
 
@@ -43,6 +45,91 @@ test('Vạn Kiếm Quy Tông giữ nguyên tâm, kiểm tra lại mục tiêu m�
   combat.update(.26);
   assert.equal(combat.spiritCasterPose(),undefined);
   assert.ok(controls.attack());
+});
+
+test('Ba chiêu ghi đúng một lần thông thạo dù trúng hai cọc, nhiều nhịp hoặc nhiều quái',()=>{
+  for (const {action,id,effect} of Object.values(swordArts)) {
+    for (const training of [true,false]) {
+      const targets=[{key:'mob-a',x:550,y:500},{key:'mob-b',x:570,y:500}];
+      const opening=[];
+      for (const target of targets) target.hitDirect=(_,first)=>opening.push(first);
+      const {cast,combat,hero}=setup({flyingSwordTargets:()=>training ? [] : targets},
+        {trainingPosts:training ? targets : []});
+      const {skillBook}=hero.player;
+      assert.ok(skillBook.learn(id));
+      const left=skillBook.sword.trainingLeft();
+      assert.ok(cast(action,1));
+      combat.update(effect.life);
+      const hits=(effect.waveTimes?.length ?? 0)+1;
+      if (training) assert.ok(targets.every(target=>target.hitCount===hits),id);
+      else {
+        assert.equal(opening.length,hits*2);
+        assert.equal(opening.filter(Boolean).length,2);
+      }
+      assert.equal(skillBook.sword.xp(id),training ? 1 : 3,id);
+      assert.equal(skillBook.sword.trainingLeft(),left-Number(training));
+      if (!training) assert.equal(swordIntent(hero.player),16);
+    }
+  }
+});
+
+test('Ba tuyệt kỹ giữ biến thức lúc xuất chiêu, có tăng sát thương và không tự tích lại Kiếm Ý',()=>{
+  for (const {action,id,effect} of Object.values(swordArts)) {
+    const hits=[];
+    const mob={key:'mob',x:560,y:500,hitDirect:amount=>hits.push(amount)};
+    const {cast,casts,combat,hero}=setup({flyingSwordTargets:()=>[mob]});
+    const {skillBook}=hero.player;
+    assert.ok(skillBook.learn(id));
+    skillBook.sword.award(id,60);
+    assert.ok(skillBook.sword.selectForm(id,'focus'));
+    assert.ok(cast(action,1,true));
+    assert.ok(skillBook.sword.selectForm(id,'flow'));
+    assert.equal(casts[0].form,'focus');
+    assert.equal(casts[0].empowered,true);
+    combat.update(effect.life);
+    const scale=action==='star-vortex' ? 1.18*1.4 : 1.2*1.5;
+    assert.ok(Math.abs(hits.at(-1)-effect.damageMultiplier*scale)<1e-8,id);
+    if (effect.waveTimes) assert.deepEqual(hits.slice(0,-1),Array(4).fill(effect.waveMultiplier*.8));
+    assert.equal(skillBook.sword.xp(id),63,id);
+    assert.equal(swordIntent(hero.player),0,id);
+  }
+});
+
+test('Xác nhận từ máy chủ có thể hạ tuyệt kỹ về chiêu gốc trước đòn trúng',()=>{
+  const hits=[];
+  const mob={key:'mob',x:600,y:500,hit:amount=>hits.push(amount)};
+  const {cast,casts,combat,hero}=setup({flyingSwordTargets:()=>[mob]});
+  const {action,id,effect}=swordArts['star-vortex'];
+  const {skillBook}=hero.player;
+  skillBook.learn(id);
+  skillBook.sword.award(id,60);
+  skillBook.sword.selectForm(id,'focus');
+  assert.ok(cast(action,0,true));
+  combat.syncSwordArt({...casts[0],c:1,empowered:false,form:null},true);
+  assert.equal(casts[0].empowered,false);
+  assert.equal(casts[0].form,null);
+  combat.update(effect.life);
+  assert.deepEqual(hits,[effect.damageMultiplier]);
+});
+
+test('Hấp Tinh và Tinh Bạo đổi lực hút lấy sát thương ngay trong mô phỏng',()=>{
+  const {action,id,effect}=swordArts['star-vortex'];
+  for (const [form,pull,damage] of [['focus',.75,1.18],['flow',1.30,.90]]) {
+    for (const powered of [false,true]) {
+      const hits=[];
+      const mob={key:'mob',x:550,y:500,pull:point=>Object.assign(mob,point),hit:amount=>hits.push(amount)};
+      const {cast,combat,hero}=setup({flyingSwordTargets:()=>[mob]});
+      const {skillBook}=hero.player;
+      skillBook.learn(id);
+      skillBook.sword.award(id,60);
+      skillBook.sword.selectForm(id,form);
+      assert.ok(cast(action,0,powered));
+      combat.update(effect.pullAt+.1);
+      assert.ok(Math.abs(mob.x-550-effect.pullSpeed*.1*pull*(powered?1.25:1))<1e-8);
+      combat.update(effect.life);
+      assert.deepEqual(hits,[effect.damageMultiplier*damage*(powered?1.4:1)]);
+    }
+  }
 });
 
 test('Nhất Kiếm Cách Thế đánh đúng người đã lướt qua sau nửa giây, không cấp né đòn',()=>{

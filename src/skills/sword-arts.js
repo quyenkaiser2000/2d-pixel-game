@@ -1,3 +1,5 @@
+import {swordArtMultiplier, vortexPullScale} from './sword-forms.js';
+
 // Seconds and world pixels. Both combat simulations and the sprite tracks use these beats.
 const myriad = Object.freeze({
   range:182, defaultReach:115, radius:80,
@@ -62,7 +64,7 @@ export function artContains(cast,target,extraRadius=0) {
 export function pullPoint(cast,target,dt,pvp=false) {
   const dx=cast.x-target.x, dy=cast.y-target.y;
   const distance=Math.hypot(dx,dy);
-  const travel=(pvp ? vortex.pvpPullSpeed : vortex.pullSpeed)*Math.max(0,dt);
+  const travel=(pvp ? vortex.pvpPullSpeed : vortex.pullSpeed)*vortexPullScale(cast)*Math.max(0,dt);
   const fraction=distance>0 ? Math.min(1,travel/distance) : 0;
   return {x:target.x+dx*fraction,y:target.y+dy*fraction};
 }
@@ -75,11 +77,12 @@ export function advanceSwordArt(cast,age,onHit) {
     cast.waveIndex ??= 0;
     while (cast.waveIndex<waves.length && age>=waves[cast.waveIndex]) {
       cast.waveIndex++;
-      onHit(timing.waveMultiplier,false);
+      onHit(swordArtMultiplier(cast,timing.waveMultiplier,false),false);
     }
   }
   if (age>=timing.impactAt) {
     cast.impacted=true;
-    onHit(cast.action==='rift-slash' ? riftDamage(cast.charge) : timing.damageMultiplier,true);
+    const damage=cast.action==='rift-slash' ? riftDamage(cast.charge) : timing.damageMultiplier;
+    onHit(swordArtMultiplier(cast,damage,true),true);
   }
 }

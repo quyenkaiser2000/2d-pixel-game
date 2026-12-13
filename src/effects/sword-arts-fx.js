@@ -114,6 +114,26 @@ const fan=[48,36,24].flatMap((count,row)=>Array.from({length:count},(_,i)=>{
     offsetX:r*Math.cos(land),offsetY:r*Math.sin(land)*.72,arc:38+(i%9)*6,large:i%3===0};
 }));
 
+// Kiếm Ý. Companion blades close in on the central impact. These tracks
+// all stay behind actors, within the original telegraph and on its clock.
+function swordCrown(pixel,x,y,t,arrival,reduced) {
+  const opacity=phase(t,.04,.37)*(1-phase(arrival,.17,.54));
+  if (!opacity) return;
+  const close=phase(arrival,-.49,0)**2;
+  const landing=phase(arrival,-.20,0)**3;
+  const count=reduced ? 2 : 5;
+  for (let i=0;i<count;i++) {
+    const a=i*tau/count+Math.min(t,myriad.impactAt)*.70;
+    const orbit=myriad.radius*(.77-.31*close);
+    const dx=Math.cos(a)*orbit, dy=Math.sin(a)*orbit*.63;
+    const rise=(1-landing)*(33+Math.sin(4*t+i)*6+40*close);
+    const px=Math.round(x+dx), py=Math.round(y+dy-rise);
+    const length=36+30*close;
+    pixel(day.blade,px,py-length*.46,length*64/144,length,dx*.006,opacity);
+    pixel(day.spark,px,py,18,18,0,opacity);
+  }
+}
+
 function drawMyriad(ctx,stamp,project,cast,front,reduced,pixel) {
   const t=cast.age;
   const [x,y]=project(cast.x,cast.y);
@@ -142,6 +162,7 @@ function drawMyriad(ctx,stamp,project,cast,front,reduced,pixel) {
       if (k>0 && k<1) pixel(day.wave,x,y,w,w*176/224,0,.9*(1-k));
     }
     impact(pixel,fracture,x,y,arrival,reduced);
+    if (cast.empowered) swordCrown(pixel,x,y,t,arrival,reduced);
   }
   if (t<2.08) {
     for (const b of fan) {
@@ -190,6 +211,25 @@ function drawMyriad(ctx,stamp,project,cast,front,reduced,pixel) {
   impact(pixel,eruption,x,y,arrival,reduced);
 }
 
+// A gold and violet constellation counter-rotates against the vortex.
+// Its nodes collapse on contact and recoil as the crystal burst opens.
+function constellation(pixel,stamp,x,y,t,arrival,open,close,reduced) {
+  const k=out(phase(arrival,0,.28));
+  const r=vortex.radius*open*(.88-.65*close+.74*k);
+  const opacity=open*(1-phase(arrival,.15,.56));
+  if (!opacity) return;
+  const count=reduced ? 3 : 6;
+  for (let i=0;i<count;i++) {
+    const a=i*tau/count-t*.79;
+    const b=a+tau/3;
+    const px=x+r*Math.cos(a), py=y+r*Math.sin(a)*.67;
+    const dx=x+r*Math.cos(b)-px, dy=y+r*Math.sin(b)*.67-py;
+    stamp(gold,px+dx/2,py+dy/2,Math.hypot(dx,dy),11,Math.atan2(dy,dx),opacity*.8,true);
+    pixel(day.spark,px,py,28,28,0,opacity);
+    if (!reduced) pixel(crystal,px,py-11,24,27,a,opacity);
+  }
+}
+
 function drawVortex(ctx,stamp,project,cast,front,reduced,pixel) {
   const [x,y]=project(cast.x,cast.y);
   const t=cast.age, arrival=t-vortex.impactAt;
@@ -198,16 +238,18 @@ function drawVortex(ctx,stamp,project,cast,front,reduced,pixel) {
   const turns=.82*t+.28*t*t+close*.45;
   if (!front) {
     field(pixel,night,x,y,t,arrival,reduced);
-    if (arrival>=0) return;
-    // A complete 24-frame loop advances the three arms by 120 degrees.
-    const frame=Math.floor(turns*24)%24;
-    const k=open*(1-.93*close);
-    pixel(cell(spiral,frame),x,y,224*k,176*k,0,open);
-    const ring=phase(t,vortex.pullAt,vortex.pullAt+.35);
-    if (ring>0 && ring<1) {
-      const d=out(ring);
-      pixel(night.wave,x,y,224*d,176*d,0,1-ring);
+    if (arrival<0) {
+      // A complete 24-frame loop advances the three arms by 120 degrees.
+      const frame=Math.floor(turns*24)%24;
+      const k=open*(1-.93*close);
+      pixel(cell(spiral,frame),x,y,224*k,176*k,0,open);
+      const ring=phase(t,vortex.pullAt,vortex.pullAt+.35);
+      if (ring>0 && ring<1) {
+        const d=out(ring);
+        pixel(night.wave,x,y,224*d,176*d,0,1-ring);
+      }
     }
+    if (cast.empowered) constellation(pixel,stamp,x,y,t,arrival,open,close,reduced);
   }
   if (t>=vortex.pullAt && !reduced && arrival<0) {
     for (let i=0;i<20;i++) {
@@ -246,6 +288,23 @@ function drawRift(ctx,stamp,project,cast,front,reduced) {
   if (!front) {
     const d=43+26*q;
     stamp(mintSeal,x,y+14,d,d*.75,t*1.2,1-phase(t,.08,.44));
+    if (cast.empowered && progress>0 && split<.4) {
+      const cx=(x+cutX)/2, cy=(y+cutY)/2;
+      const width=len*progress;
+      const spread=phase(t,rift.windup,.19)*(1-phase(split,-.16,0)*.67)+out(phase(split,0,.18))*2.5;
+      const fade=1-phase(split,.1,.4);
+      // Two gold cuts cross the rift and spring apart on the delayed shatter.
+      for (const side of [-1,1]) {
+        const a=angle+side*spread*.18;
+        stamp(gold,cx,cy,width+22,31,a,fade,true);
+        if (!reduced) {
+          const offset=width*.32;
+          for (const d of [-offset,offset]) {
+            stamp(sunBlade,cx+Math.cos(a)*d,cy+Math.sin(a)*d,15,38,a-Math.PI/2,fade);
+          }
+        }
+      }
+    }
     if (t<.36 && progress>0) {
       stamp(wind,(x+cutX)*.5,(y+cutY)*.5,len*progress+26,62,angle,1-phase(t,.14,.36));
     }

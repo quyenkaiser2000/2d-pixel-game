@@ -8,6 +8,7 @@ import {dashDistance,dashDodgeSeconds,dashProgress} from '../src/net/pvp-rules.j
 import {dashStaminaCost} from '../src/skills/combat-stats.js';
 import {phaPhongKiemEffect} from '../src/skills/pha-phong-kiem.js';
 import {techniques} from '../src/skills/sword-combo.js';
+import {swordStaminaReward} from '../src/skills/sword-practice.js';
 import {castLockDuration,castMoveRate,dashAttackWindow,meleeMoveRate} from '../src/skills/sword-motion.js';
 
 const idle={x:0,y:0};
@@ -22,6 +23,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
   const character=createSwordsman([origin.x,origin.y],canWalk,()=>false,{axes:()=>axes},
     undefined,player,undefined,autoRun);
   const {hero}=character;
+  const practice = player.swordPractice ??= {};
   hero.stamina=Math.min(player.stats.maxStamina,player.health?.pveStamina??player.stats.maxStamina);
 
   // Only the first validated pose sets the attack clock. Later samples cannot
@@ -146,6 +148,7 @@ export function createPveMotion(player,{canWalk,origin,now}) {
       if (jump) jump.usedDash=true;
       hero.stamina-=dashStaminaCost;
       staminaDelay=now+1000;
+      practice.dashUntil=now+1200;
       nextDash=now+580;
     } else return false;
     axes=idle;
@@ -176,7 +179,16 @@ export function createPveMotion(player,{canWalk,origin,now}) {
     if (player.health) player.health.pveStamina=hero.stamina;
   }
 
-  return {input,action,advance,snapshot,relocate,recoverStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
+  // Chỉ dùng sự kiện trúng đích đã được máy chủ xác nhận.
+  function recoverSwordStamina(event, now, pending = 0) {
+    if (player.health.deadUntil) return;
+    const sword = player.sword;
+    const archive = pending ? {passives:sword?.passives, mastery:{[event.skill]:(sword?.mastery?.[event.skill] ?? 0) + pending}} : sword;
+    const amount = swordStaminaReward(practice,archive,event,now);
+    if (amount > 0) recoverStamina(amount);
+  }
+
+  return {input,action,advance,snapshot,relocate,recoverStamina,recoverSwordStamina,stamina:()=>hero.stamina,ack:()=>acknowledgment,
     beginMelee,canInterrupt,
     resetSequence(){ sequence=0; acknowledgment=undefined; axes=idle; waypoint=undefined; }};
 }

@@ -1,5 +1,8 @@
-import { setText } from './hud.js';
+import { bindMeter, setText } from './hud.js';
+import {swordIntent, swordIntentMax} from '../skills/sword-intent.js';
+import {swordUltimate} from '../skills/sword-forms.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
+import {swordQiCost} from '../skills/sword-study.js';
 import {convergence,fiveElements,hasAwakenedConvergence} from '../skills/five-elements.js';
 
 const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
@@ -27,6 +30,19 @@ function createSkillButton(slot, skill) {
   return {button, timer};
 }
 
+export function bindSwordIntent(panel, bar) {
+  const row = panel.querySelector('.hud-intent');
+  const meter = bindMeter(row.querySelector('#sword-intent'), row.querySelector('#sword-intent-value'));
+  return (hero, visible) => {
+    if (row.hidden === visible) row.hidden = !visible;
+    const amount = visible ? swordIntent(hero.player) : 0;
+    const ready = amount === swordIntentMax;
+    row.toggleAttribute('data-ready', ready);
+    bar.toggleAttribute('data-sword-ready', ready);
+    if (visible) meter(amount, swordIntentMax);
+  };
+}
+
 export function bindSkillHotbar(bar, remaining, primaryButton) {
   const slots = Array.from(bar.querySelectorAll('[data-hotbar-slot]'), cell => ({
     cell, slot:Number(cell.dataset.hotbarSlot), emptyKey:cell.querySelector(':scope > kbd'),
@@ -42,6 +58,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
     dash?.toggleAttribute('data-queued',queued==='dash');
     jump?.toggleAttribute('data-queued',queued==='jump');
     const {player} = hero;
+    const ready = bar.hasAttribute('data-sword-ready');
     for (const binding of slots) {
       const {cell, slot, emptyKey, comboButton} = binding;
       const skill = book.skillAt(slot);
@@ -66,14 +83,17 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
 
       const time = remaining(player, skill.id);
       const cooling = time > 0 && skill !== returnSkill;
-      const lowQi = skill !== returnSkill && hero.qi < (skill.qiCost ?? 0);
+      const cost = swordQiCost(player, skill);
+      const lowQi = skill !== returnSkill && hero.qi < cost;
       const lowSeals = seals < (skill.minimumSeals ?? 0);
       const unavailable = String(cooling || lowQi || lowSeals);
-      const title = skill === returnSkill ? 'Về điểm đặt phù'
+      const empowered = ready && Boolean(swordUltimate(skill.id));
+      const hint = skill === returnSkill ? 'Về điểm đặt phù'
         : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn`
-        : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí`
+        : lowQi ? `${skill.name} · Cần ${cost} Chân khí`
         : skill.action==='rift-slash' ? `${skill.name} · Giữ phím ${slot} để tụ lực, kéo chọn hướng rồi thả để lướt`
         : swordAimProfile(skill.action) ? `${skill.name} · Giữ phím ${slot} hoặc kéo để ngắm` : skill.name;
+      const title = empowered ? `${hint} · Tự tay tung tuyệt kỹ tiêu ${swordIntentMax} Kiếm Ý. Auto giữ lại Kiếm Ý.` : hint;
       const controls = isPrimary ? [primaryControls, binding.controls] : [binding.controls];
       for (const control of controls) {
         if (!control) continue;
@@ -82,6 +102,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
         button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
         button.toggleAttribute('data-skill-return', skill === returnSkill);
         button.toggleAttribute('data-skill-powered', powered.includes(skill));
+        button.toggleAttribute('data-sword-empowered', empowered);
         timer.hidden = !cooling;
         if (cooling) setText(timer, countdownText(time*1000));
         if (button.getAttribute('aria-disabled') !== unavailable) button.setAttribute('aria-disabled', unavailable);

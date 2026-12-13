@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./src/ui/forge-dialog.css">
   <link rel="stylesheet" href="./src/ui/enhancement-panel.css">
   <link rel="stylesheet" href="./src/ui/skills-panel.css">
+  <link rel="stylesheet" href="./src/ui/sword-study.css">
   <link rel="stylesheet" href="./src/ui/skill-drag.css">
   <link rel="stylesheet" href="./src/ui/talisman-panel.css">
   <link rel="stylesheet" href="./src/ui/sword-aim.css">
@@ -107,6 +108,16 @@
               <span id="hero-stamina-value" class="hud-meter-value" aria-hidden="true"></span>
             </div>
           </div>
+          <div class="hud-meter hud-intent" hidden>
+            <label for="sword-intent">Kiếm Ý</label>
+            <div class="hud-meter-track">
+              <progress id="sword-intent" aria-description="Khi đầy, tự chọn một tuyệt kỹ để tiêu 100 Kiếm Ý. Auto giữ lại Kiếm Ý."></progress>
+              <span class="hud-meter-value" aria-hidden="true">
+                <span id="sword-intent-value"></span>
+                <span class="hud-intent-hint">Bấm ô sáng</span>
+              </span>
+            </div>
+          </div>
         </div>
       </section>
       <section id="boss-ranking-hud" class="hud-boss-ranking" aria-labelledby="boss-ranking-hud-title" hidden>
@@ -165,6 +176,7 @@
         <span class="hud-region-icon hud-icon icon-region" aria-hidden="true"></span>
         <div>
           <strong id="hud-map-name"></strong>
+          <output id="sword-notice" hidden></output>
           <p id="combat-status">Đang tải bản đồ…</p>
         </div>
       </header>

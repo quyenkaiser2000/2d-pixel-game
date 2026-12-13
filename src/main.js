@@ -1586,7 +1586,7 @@ view.addEventListener('wheel', event => {
   // Ctrl-wheel includes browser pinch gestures and should keep its browser behavior.
   if (!game || pendingMap || playBlocked || isDialogOpen() || event.ctrlKey || event.metaKey || !event.deltaY) return;
   event.preventDefault();
-  if (!maps.get(activeMap)?.fixedCamera) cameraZoom.zoomBy(event.deltaY,event.deltaMode);
+  cameraZoom.zoomBy(event.deltaY,event.deltaMode);
 }, {passive:false});
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;

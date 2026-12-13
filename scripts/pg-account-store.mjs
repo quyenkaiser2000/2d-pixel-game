@@ -5,7 +5,7 @@ import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs'
 import {guardProgress} from './progress-guard.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
+import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
@@ -86,7 +86,7 @@ export function openPostgresAccountStore(db) {
       const index = skills.slots.indexOf(skill);
       await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
     }
-    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots)) {
+    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
     if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
@@ -105,8 +105,6 @@ export function openPostgresAccountStore(db) {
       const skills = await q('select skill, slot from game.skills where account_id = $1 order by ord', [id]);
       const materials = await q('select material, quantity from game.inventory where account_id = $1 order by material', [id]);
       const quests = await q('select map, objective from game.quest_progress where account_id = $1 order by ord', [id]);
-      const slots = Array(8).fill(null);
-      for (const {skill, slot} of skills) if (slot !== null) slots[slot - 1] = skill;
       return {username, character:appearance, revision:character.revision, progress:{
         tier:character.tier,
         cultivation:{progress:character.cultivation, breakthroughCount:character.breakthroughs, breakthroughPills:character.pills},
@@ -117,7 +115,7 @@ export function openPostgresAccountStore(db) {
           equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item, slot}) => [slot, item])),
           enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
         },
-        skills:{learned:skills.map(({skill}) => skill), slots},
+        skills:readSkills(skills, quests),
         spiritRoots:await rootsFor(q, id, quests),
         journeys:readQuests(quests),
         location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
@@ -312,7 +310,7 @@ export function openPostgresAccountStore(db) {
         const saved = (await readAccount(q,account)).progress;
         const updated = preserveWolfReward(saved,progress);
         // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
-        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
+        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id);
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
         return {status:200, revision:revision + 1,

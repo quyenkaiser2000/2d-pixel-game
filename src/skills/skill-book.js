@@ -1,4 +1,5 @@
 import { cultivationTiers } from '../characters/cultivation-tiers.js';
+import { createSwordArchive } from './sword-archive.js';
 
 export const skillSlotCount = 8;
 
@@ -14,24 +15,33 @@ export function createSkillBook(catalog, saved) {
   const fixedSkills = new Map(catalog
     .filter(skill => skill.kind === 'active' && isSkillSlot(skill.fixedSlot))
     .map(skill => [skill.fixedSlot, skill.id]));
-  const slots = Array(skillSlotCount).fill(null);
 
   function canAssignSlot(slot) {
     return isSkillSlot(slot) && slot !== 1 && !fixedSkills.has(slot);
   }
 
-  function isLearned(skill) {
-    if (!skill) return false;
-    return learned.has(skill.id);
-  }
+  const hasLearned = id => learned.has(id);
+  const isLearned = skill => Boolean(skill && hasLearned(skill.id));
 
   function canAssignSkill(id) {
     const skill = skills.get(id);
     return skill?.kind === 'active' && !isSkillSlot(skill.fixedSlot) && isLearned(skill);
   }
 
-  function placeFixedSkill(skill) {
-    if (fixedSkills.get(skill.fixedSlot) === skill.id) slots[skill.fixedSlot - 1] = skill.id;
+  function placeFixedSkill(skill, layout) {
+    if (fixedSkills.get(skill.fixedSlot) === skill.id) layout[skill.fixedSlot - 1] = skill.id;
+  }
+
+  function normalizeSlots(source) {
+    const layout = Array(skillSlotCount).fill(null);
+    for (const id of learned) placeFixedSkill(skills.get(id), layout);
+    if (Array.isArray(source)) {
+      for (let index = 0; index < layout.length; index++) {
+        const id = source[index];
+        if (canAssignSlot(index + 1) && canAssignSkill(id) && !layout.includes(id)) layout[index] = id;
+      }
+    }
+    return layout;
   }
 
   if (Array.isArray(saved?.learned)) {
@@ -40,13 +50,13 @@ export function createSkillBook(catalog, saved) {
       if (skill) learned.add(id);
     }
   }
-  for (const id of learned) placeFixedSkill(skills.get(id));
-  if (Array.isArray(saved?.slots)) {
-    for (let index = 0; index < slots.length; index++) {
-      const id = saved.slots[index];
-      if (canAssignSlot(index + 1) && canAssignSkill(id) && !slots.includes(id)) slots[index] = id;
-    }
-  }
+  let slots = normalizeSlots(saved?.slots);
+  const sword = createSwordArchive(catalog, saved?.sword, {
+    getSlots:() => slots.slice(),
+    setSlots:layout => { slots = normalizeSlots(layout); },
+    normalizeSlots,
+    isLearned:hasLearned
+  });
 
   function canLearn(skill, tier) {
     if (!skill || isLearned(skill)) return false;
@@ -86,13 +96,16 @@ export function createSkillBook(catalog, saved) {
     const skill = skills.get(skillId);
     if (!canLearn(skill, tier)) return false;
     learned.add(skillId);
-    placeFixedSkill(skill);
+    placeFixedSkill(skill, slots);
     return true;
   }
 
   function snapshot() {
-    return {learned:[...learned], slots:slots.map((_, index) => skillAt(index + 1)?.id ?? null)};
+    const progress = {learned:[...learned], slots:slots.slice()};
+    const archive = sword.snapshot();
+    if (archive) progress.sword = archive;
+    return progress;
   }
 
-  return {entries, skillAt, canAssignSlot, assign, learn, snapshot};
+  return {entries, skillAt, canAssignSlot, assign, learn, hasLearned, sword, snapshot};
 }

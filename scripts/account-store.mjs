@@ -9,6 +9,7 @@ import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {restorePlayer, snapshotPlayer, sectJourneyFlags} from '../src/characters/player-save.js';
+import {skillSlotCount} from '../src/skills/skill-book.js';
 import {isCharacterSkin, startingAppearance} from '../src/characters/appearance.js';
 import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
@@ -139,8 +140,9 @@ const schema = `
 const legacyMigration = 'import_accounts_json';
 export const primaryRootRow = 'linh-can';
 export const convergenceRootRow = 'ngu-hanh-quy-nguyen';
+const swordBookRow = 'kiem-pho';
 
-export function questRows(journeys, initiation, spiritRoots) {
+export function questRows(journeys, initiation, spiritRoots, sword) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
@@ -149,6 +151,8 @@ export function questRows(journeys, initiation, spiritRoots) {
   }
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
   if (spiritRoots?.primaryId) rows.push([primaryRootRow, spiritRoots.primaryId]);
+  // Một bản Kiếm Phổ cho mọi bộ chiêu. Bảng skills chỉ chứa chiêu chủ động và ô đang dùng.
+  if (sword) rows.push([swordBookRow, JSON.stringify(sword)]);
   if (initiation?.rootFragments) rows.push(['tu-luyen', `rootFragments:${initiation.rootFragments}`]);
   if (initiation?.learned) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
@@ -184,6 +188,22 @@ export function questRows(journeys, initiation, spiritRoots) {
     for (const work of chapter.work) rows.push([chapterOneKey, `work/${work}`]);
   }
   return rows;
+}
+
+export function readSkills(rows, quests) {
+  const slots = Array(skillSlotCount).fill(null);
+  for (const {skill, slot} of rows) {
+    if (Number.isInteger(slot) && slot >= 1 && slot <= skillSlotCount) slots[slot - 1] = skill;
+  }
+  const skills = {learned:rows.map(({skill}) => skill), slots};
+  const book = quests.find(({map}) => map === swordBookRow);
+  if (book) {
+    try {
+      const sword = JSON.parse(book.objective);
+      if (sword && typeof sword === 'object' && !Array.isArray(sword)) skills.sword = sword;
+    } catch {}
+  }
+  return skills;
 }
 
 export function readQuests(rows) {
@@ -351,7 +371,7 @@ export async function openAccountStore(file, legacyFile) {
         const index = skills.slots.indexOf(skill);
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
-      for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots)) insertQuest.run(id, map, objective);
+      for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword)) insertQuest.run(id, map, objective);
       if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
           if (!savedRoots.rootIds.includes(rootId)) insertRoot.run(id, rootId, index + 1);
@@ -366,10 +386,6 @@ export async function openAccountStore(file, legacyFile) {
         const items = equipmentFor.all(id);
         const skills = skillsFor.all(id);
         const quests = questsFor.all(id);
-        const slots = Array(8).fill(null);
-        for (const {skill, slot} of skills) {
-          if (slot !== null) slots[slot - 1] = skill;
-        }
         const progress = {
           tier:character.tier,
           cultivation:{progress:character.cultivation, breakthroughCount:character.breakthroughs, breakthroughPills:character.pills},
@@ -380,7 +396,7 @@ export async function openAccountStore(file, legacyFile) {
             equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item,slot}) => [slot,item])),
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
-          skills:{learned:skills.map(({skill}) => skill), slots},
+          skills:readSkills(skills, quests),
           spiritRoots:readSpiritRoots(rootsFor.all(id), quests),
           journeys:readQuests(quests),
           location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
@@ -568,9 +584,9 @@ export async function openAccountStore(file, legacyFile) {
           const saved = readAccount(account).progress;
           const updated = preserveWolfReward(saved,progress);
           // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
-        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated);
-        if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
-        writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
+          const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id);
+          if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
+          writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
           return {status:200, revision:revision + 1,
           ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
         });

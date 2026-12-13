@@ -1,0 +1,15 @@
+[data-skill-icon="dan-khi-quy-kiem"] { --skill-image: url("../../assets/ui/skills/ngoi-thien.webp") }
+[data-skill-icon="dap-tuyet"] { --skill-image: url("../../assets/ui/skills/nhay.webp") }
+[data-skill-icon="kiem-tam"] { --skill-image: url("../../assets/ui/skills/thien-kiem-liet-dia.png") }
+[data-skill-icon="kiem-anh"] { --skill-image: url("../../assets/ui/skills/linh-kiem-ho-than.png") }
+[data-skill-icon="tu-khi"] { --skill-image: url("../../assets/ui/skills/luong-nghi-hoi-kiem.png") }
+[data-skill-icon="thu-tran"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
+
+#sword-notice:not([hidden]) {
+  display:block;
+  color:#8ff3cd;
+  font-size:clamp(10px,.86cqw,15px);
+  line-height:1.25;
+  font-weight:600;
+  text-shadow:0 1px 2px #081a20;
+}

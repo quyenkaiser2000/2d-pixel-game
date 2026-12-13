@@ -43,6 +43,8 @@ import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivati
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
+import { availableSwordStudies, learnSwordSkill, swordQiCost } from './skills/sword-study.js';
+import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -429,6 +431,55 @@ function savePlayerData(section, character, data) {
   }
 }
 
+function canEditSword() {
+  return Boolean(game && liveHero?.hp > 0 && !pendingMap && !playBlocked &&
+    practicePath === 'sword' && !liveHero.stunned && game.combatRecovery() === 0);
+}
+
+function updateSwordBook(changed) {
+  if (!changed) return false;
+  clearSkillAim();
+  game?.swordActions?.clear();
+  if (!player.testSpiritRoots) {
+    if (onlineAccount) void saveProgressNow();
+    else savePlayerData('skills', player, player.skillProgress);
+  }
+  showSkillHotbar(liveHero);
+  return true;
+}
+
+const swordNotice = document.querySelector('#sword-notice');
+let noticeTimeout;
+let studyBook, studyTier, availableStudies, chapterChanged = false;
+function flushSwordPractice() {
+  if (!player) return;
+  const update = takeSwordUpdate(player);
+  if (!update && !chapterChanged && studyTier === player.tier && studyBook === player.skillBook) return;
+  if (update?.changed && !onlineAccount && !player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
+  const notices = update?.notices ?? [];
+  if (update?.changed || chapterChanged || studyTier !== player.tier || studyBook !== player.skillBook) {
+    const ready = availableSwordStudies(player);
+    if (studyBook === player.skillBook) {
+      const unlocked = ready.filter(name => !availableStudies.includes(name));
+      if (unlocked.length) notices.push('Có thể học ' + unlocked.join(', '));
+    }
+    availableStudies = ready;
+    studyTier = player.tier;
+    studyBook = player.skillBook;
+    chapterChanged = false;
+  }
+  if (!notices.length) return;
+  setText(swordNotice, notices.join(' · '));
+  swordNotice.hidden = false;
+  wakeLocation();
+  clearTimeout(noticeTimeout);
+  noticeTimeout = setTimeout(() => { swordNotice.hidden = true; }, 3000);
+}
+
+presence.onSwordPractice(event => {
+  if (liveHero && onlineAccount && practicePath === 'sword' && !player.testSpiritRoots) applySwordImpact(liveHero, event);
+});
+
 function getSpiritRootView(player) {
   const test = player.testSpiritRoots;
   return {profile:test ?? player.spiritRoots, testing:Boolean(test)};
@@ -712,18 +763,17 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return result;
   },
   assignSkill(slot, skillId) {
-    if (!player.skillBook.assign(slot, skillId)) return false;
-    if (!player.testSpiritRoots) savePlayerData('skills', player, player.skillProgress);
-    showSkillHotbar(liveHero);
-    return true;
+    return updateSwordBook(player.skillBook.assign(slot, skillId));
   },
   learnSkill(skillId) {
-    if (!player.skillBook.learn(skillId, player.tier)) return false;
-    if (!player.testSpiritRoots) {
-      savePlayerData('skills', player, player.skillProgress);
-    }
-    showSkillHotbar(liveHero);
-    return true;
+    return updateSwordBook(learnSwordSkill(player, skillId));
+  },
+  canEditSword,
+  assignPassive(slot, id) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
+  },
+  switchSwordPreset(index) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.switchPreset(index));
   },
   getSpiritRootView
 });
@@ -996,6 +1046,7 @@ const hud = {
   },
   onChapterProgress() {
     if (pendingMap || !liveHero) return;
+    chapterChanged = true;
     if (!chapterRoute) setChapterRouteNotice('');
     refreshQuestTracker();
     refreshHeroHud();
@@ -1204,7 +1255,7 @@ function performSwordSkill(session,skill,aim) {
 
 function swordPressAllowed({session,hero,slot,skill}) {
   return game===session && liveHero===hero && practicePath==='sword' && !input.isBlocked() &&
-    !hero.stunned && hero.hp>0 && hero.player.skillBook.skillAt(slot)===skill && hero.qi>=(skill.qiCost??0);
+    !hero.stunned && hero.hp>0 && hero.player.skillBook.skillAt(slot)===skill && hero.qi>=swordQiCost(hero.player,skill);
 }
 
 function castSwordSlot(state,aim) {
@@ -1234,7 +1285,7 @@ const input = createInput(hud, {
     autoCombat.stop({keepTarget:practicePath==='sword'});
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const skill=liveHero.player.skillBook.skillAt(slot);
-    if (!skill || liveHero.hp<=0 || liveHero.qi<(skill.qiCost??0)) return;
+    if (!skill || liveHero.hp<=0 || liveHero.qi<swordQiCost(liveHero.player,skill)) return;
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
@@ -2131,6 +2182,7 @@ function tick(now) {
     }
     if (aimedSkill && liveHero?.hp <= 0) clearSkillAim();
     swordAim.current();
+    flushSwordPractice();
     checkChapterArrival();
   } catch (error) {
     console.error(error);
@@ -2199,6 +2251,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   if (game && liveHero && !pendingMap) {
     const {x,y} = liveHero;
     const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
+    attachSwordProofs(player, snapshot);
     const {initiation,breakthroughPills}=snapshot.cultivation;
     snapshot.cultivation={breakthroughPills,initiation:{learned:initiation.learned,element:initiation.element}};
     return snapshot;

@@ -50,6 +50,25 @@ Khi đang thu kiếm sau Xuyên Tuyết, bấm **J** một lần để bắt đ�
 
 Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém, Nhảy, Lướt hoặc kỹ năng.
 
+### Kiếm Phổ
+
+Mở **Kỹ năng → Kiếm Tu**. Chọn một **Võ kỹ** hoặc **Tâm pháp** để xem nguồn học, cảnh giới và điểm còn thiếu. Khi đã đủ điều kiện, bấm **Học** rồi chọn ô trang bị. Các chiêu nhân vật đã học trước đây vẫn dùng được.
+
+- Tại sân gỗ Tông Môn, đứng gần cọc, nhấn **Q** rồi bấm **J** ba lần. Ba thức trúng liên tiếp cho 4 điểm Kiếm Khí. Đạt 3 điểm hoặc hoàn thành bài **Ba thức liên hoàn** để học **Dẫn Khí Quy Kiếm**. Khi đã trang bị, Xuyên Tuyết trúng đích hoàn 4 chân khí, tối đa một lần mỗi 4 giây.
+- Mỗi bộ có **8 ô võ kỹ** và **3 ô tâm pháp**. Kiếm Khí luôn ở ô 1. Lần đầu chuyển sang một bộ trống, game sao chép bố trí hiện tại. Sau đó ba bộ lưu riêng. Đợi 5 giây sau khi hết giao tranh để đổi bộ hoặc thay tâm pháp.
+- Mỗi lần thi triển trúng đích cho **1 điểm luyện cọc** hoặc **3 điểm thực chiến**. Đòn kết Kiếm Khí, nửa gần Thiên Kiếm Trảm và tâm Thiên Kiếm Liệt Địa cộng thêm 1 điểm. Kiếm Khí Hộ Thể chỉ nhận điểm khi chặn thành công. Chiêu đánh nhiều nhịp chỉ tính điểm một lần.
+- Khi chơi online, luyện cọc tại Tông Môn. Giới hạn luyện tập chung là **30 điểm/ngày**, đặt lại lúc 0 giờ Việt Nam. Thực chiến không giới hạn theo ngày.
+
+| Thông thạo từng võ kỹ | Điểm | Hoàn thể lực khi trúng | Giảm phí chân khí |
+| --- | ---: | ---: | ---: |
+| Nhập môn | 0 | 0 | 0 |
+| Tiểu thành | 15 | 1 | 0 |
+| Thuần thục | 60 | 1 | 1 |
+| Đại thành | 150 | 2 | 1 |
+| Viên mãn | 300 | 3 | 2 |
+
+Kiếm Khí vốn miễn phí. Từ bậc Thuần thục, Xuyên Tuyết trúng đích hoàn thêm 1 chân khí. Xem [điều kiện học từng chiêu](src/skills/sword-study.js) và [hiệu ứng khi trúng đích](src/skills/sword-practice.js).
+
 ### Ngắm chiêu Kiếm Tu
 
 Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn cũng có thể kéo từ ô kỹ năng ra bản đồ. Trên điện thoại, kéo từ ô chiêu như dùng cần điều khiển thứ hai. Với chiêu đặt vùng, kéo càng xa thì tâm đánh càng cách xa nhân vật.
@@ -94,6 +113,10 @@ python tests/browser_smoke.py
 ```
 
 Có thể đặt `BROWSER_EXECUTABLE` thành đường dẫn Chromium có sẵn. Script tự phục vụ project qua HTTP, kiểm tra bản đồ khởi đầu và thử điều khiển bàn phím lẫn cảm ứng.
+
+### Kiểm tra Kiếm Phổ
+
+Chạy `python tests/sword_study_smoke.py` để thử luyện cọc, học và trang bị tâm pháp, đổi bộ chiêu rồi tải lại trên máy tính và màn hình cảm ứng. `npm test` kiểm tra thêm cách máy chủ xác nhận điểm, lưu trên SQLite và PostgreSQL, cùng khả năng đọc hồ sơ cũ.
 
 ### Kiểm tra chuyển động Kiếm Tu
 

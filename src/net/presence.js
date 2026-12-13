@@ -18,6 +18,7 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
 let sentSwing=-1, sentSwingAge=0;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
+const swordPracticeListeners = new Set();
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
 const dungeonDeniedListeners = new Set();
@@ -77,6 +78,7 @@ function connect() {
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (data.t==='sword-practice') { for (const listener of swordPracticeListeners) listener(data); return; }
     if (data.t==='travel-result') {
       if (pendingTravel && data.request===pendingTravel.packet.request) {
         const {resolve,reject,timer}=pendingTravel;
@@ -501,6 +503,7 @@ export const presence = {
     if (!socket) scheduleReconnect(0);
     return request;
   },
+  onSwordPractice(listener) { swordPracticeListeners.add(listener); return () => swordPracticeListeners.delete(listener); },
   onHit(listener) { hitListeners.add(listener); return () => hitListeners.delete(listener); },
   onMeleeResult(listener) { meleeResultListeners.add(listener); return () => meleeResultListeners.delete(listener); },
   onForge(listener) { forgeListeners.add(listener); },

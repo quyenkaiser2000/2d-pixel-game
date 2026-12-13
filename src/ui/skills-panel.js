@@ -2,13 +2,17 @@ import { calculateHitDamage } from '../skills/combat-stats.js';
 import { getSpiritRoot } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
+import { swordDomainTiming } from '../skills/sword-domain.js';
 import { skillSlotCount } from '../skills/skill-book.js';
+import { dailyTrainingLimit } from '../skills/sword-archive.js';
+import { swordMastery, swordPassives, swordStudy, swordStudyOrder } from '../skills/sword-study.js';
 import { formatNumber, setText } from './hud.js';
 import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
+const passiveSlots = [1, 2, 3];
 
 function icon() {
   const element = document.createElement('span');
@@ -17,14 +21,18 @@ function icon() {
   return element;
 }
 
-function skillKind(skill) {
-  const kind = skill.kind === 'passive' ? 'Bị động' : 'Chủ động';
-  const classification = skill.gradeLabel;
-  return classification ? `${kind} · ${classification}` : kind;
+function studyEntries(player, kind) {
+  const book = player.skillBook;
+  const entries = kind === 'active' ? book.entries(player.tier) : swordPassives.map(skill => ({
+    skill,
+    slot:passiveSlots.find(slot => book.sword.passiveAt(slot) === skill.id)
+  }));
+  entries.sort((a,b) => swordStudyOrder.indexOf(a.skill.id) - swordStudyOrder.indexOf(b.skill.id));
+  return entries.map(({skill, slot}) => ({skill, slot, ...swordStudy(player, skill.id)}));
 }
 
 function skillState(entry) {
-  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa thể học';
+  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa mở';
   if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
   if (entry.slot) return `Ô ${entry.slot}`;
   return 'Đã học';
@@ -85,38 +93,79 @@ function rootPassiveChip(profile, id, primaryId, modifiers) {
   return chip;
 }
 
-export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, setPracticePath}) {
+export function bindSkillsPanel(panel, {
+  assignSkill, learnSkill, assignPassive, switchSwordPreset, canEditSword, practicePath, setPracticePath
+}) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
     <div class="skills-layout">
       <div class="skills-column">
         <section class="skills-library skills-frame" aria-labelledby="skills-library-heading">
-          <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
+          <div class="skills-bar-heading">
+            <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
+            <div class="skills-tabs" role="group" aria-label="Loại kỹ năng">
+              <button type="button" data-skill-kind="active">Võ kỹ</button>
+              <button type="button" data-skill-kind="passive">Tâm pháp</button>
+            </div>
+          </div>
           <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
         </section>
-        <div class="skills-stage skills-frame">
-          <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
+        <section class="skills-stage skills-frame" aria-labelledby="skills-name">
           <div class="skills-stage-caption">
-            <h3 data-skills-name></h3>
-            <p data-skills-kind></p>
+            <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
+            <div>
+              <h3 id="skills-name" data-skills-name></h3>
+              <p data-skills-kind></p>
+            </div>
           </div>
-        </div>
+          <p class="skills-source"><strong>Nguồn học</strong> <span data-skills-source></span></p>
+          <p class="skills-note" data-skills-note hidden></p>
+          <ul class="skills-requirements" data-skills-requirements aria-label="Điều kiện học"></ul>
+          <div class="skills-mastery" data-skills-mastery hidden>
+            <div class="skills-rank"><strong data-skills-rank></strong><span data-skills-xp></span></div>
+            <progress data-skills-progress aria-label="Độ thuần thục"></progress>
+            <p data-skills-benefits></p>
+            <p data-skills-practice></p>
+            <details class="skills-training">
+              <summary data-skills-training></summary>
+              <p>Cọc tập cho 1 điểm mỗi lần ra chiêu trúng đích. Khi chơi online, luyện cọc ở Tông Môn. Đánh trúng quái hoặc đối thủ được 3 điểm mỗi chiêu, không giới hạn ngày.</p>
+            </details>
+          </div>
+          <div class="skills-edit" data-skills-edit hidden>
+            <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
+            <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
+            <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
+            <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
+          </div>
+        </section>
       </div>
       <div class="skills-column">
         <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
           <div class="skills-bar-heading">
-            <h3 id="skills-bar-heading">Thanh kỹ năng</h3>
-            <p data-skills-status role="status"></p>
+            <h3 id="skills-bar-heading">Kiếm Phổ</h3>
+            <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
+              ${[0,1,2].map(index => `
+                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng cả võ kỹ và tâm pháp.">Bộ ${index + 1}</button>
+              `).join('')}
+            </div>
           </div>
-          <ol class="skills-hotbar">
+          <p class="skills-combat-lock" data-skills-combat-lock hidden></p>
+          <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
             ${slots.map(slot => `
               <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
             `).join('')}
           </ol>
+          <ol class="skills-passivebar" aria-label="Tâm pháp đang dùng">
+            ${passiveSlots.map(slot => `
+              <li><button type="button" data-passive-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong></button></li>
+            `).join('')}
+          </ol>
+          <p data-skills-status role="status"></p>
         </section>
         <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
           <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
           <p class="skills-description" data-skills-description></p>
+          <p class="skills-note" data-skills-tip hidden></p>
           <dl class="skills-meta">
             <div class="skills-keys" data-skills-keys-row>
               <dt>Thi triển</dt>
@@ -125,13 +174,6 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
             <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
             <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
           </dl>
-          <p class="skills-note" data-skills-note hidden></p>
-          <div class="skills-edit" data-skills-edit hidden>
-            <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
-            <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
-            <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
-            <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
-          </div>
           <div class="skills-damage" data-skills-damage hidden>
             <table class="skills-combo" aria-describedby="skills-damage-note">
               <thead><tr><th scope="col" data-skills-damage-heading>Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
@@ -163,6 +205,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   const description = find('[data-skills-description]');
   const damage = find('[data-skills-damage]');
   const damageHeading = find('[data-skills-damage-heading]');
+  const damageNote = find('[data-skills-damage-note]');
   const damageTotal = find('[data-skills-damage-total]');
   const damageTotalLabel = damageTotal.querySelector('th');
   const stages = find('[data-skill-stages]');
@@ -176,6 +219,14 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   const cooldownRow = find('[data-skills-cooldown-row]');
   const cooldown = find('[data-skills-cooldown]');
   const slotButtons = Array.from(panel.querySelectorAll('[data-skill-slot]'));
+  const passiveButtons = Array.from(panel.querySelectorAll('[data-passive-slot]'));
+  const kindButtons = Array.from(panel.querySelectorAll('[data-skill-kind]'));
+  const loadouts = Array.from(panel.querySelectorAll('[data-skill-loadout]'));
+  const combatLock = find('[data-skills-combat-lock]');
+  const requirements = find('[data-skills-requirements]');
+  const masteryBox = find('[data-skills-mastery]');
+  const progress = find('[data-skills-progress]');
+  const tip = find('[data-skills-tip]');
   const status = find('[data-skills-status]');
   const note = find('[data-skills-note]');
   const edit = find('[data-skills-edit]');
@@ -186,18 +237,65 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
 
   let player;
   let selectedId;
+  let category = 'active';
   let assigning = false;
   let selected;
-  let entries = [];
+  let activeEntries = [];
 
-  function render() {
-    entries = player.skillBook.entries(player.tier);
-    selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
-    selectedId = selected?.skill.id;
-    const {skill, learned, slot, canLearn} = selected ?? {};
-    const editable = canMoveSkill(selected);
-    if (!editable) assigning = false;
+  function renderDamage(skill) {
+    damage.hidden = !skill.damageStages?.length;
+    if (damage.hidden) return;
+    const attack = player.stats?.attack ?? 0;
+    const hits = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
+    stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hits[index])));
+    const byArea = skill.action === 'heaven-sword' || skill.action === 'heaven-blade';
+    setText(damageHeading, byArea ? 'Vùng trúng' : 'Thức kiếm');
+    const count = skill.action === 'flying-sword' ? skill.effect.blades
+      : skill.action === 'sword-domain' ? swordDomainTiming.pulses : 1;
+    const condition = byArea ? ' Mỗi mục tiêu chỉ trúng một vùng.'
+      : count > 1 ? ' Bảng ghi sát thương từng nhịp.' : '';
+    setText(damageNote, 'Ước tính với mục tiêu có 0 phòng ngự.' + condition);
+    damageTotal.hidden = hits.length === 1 || byArea;
+    if (damageTotal.hidden) return;
+    const total = hits.reduce((sum, hit) => sum + hit, 0) + (count - 1) * hits[0];
+    setText(damageTotalLabel, skill.action === 'basic-attack' ? 'Tổng sát thương' : 'Tổng nếu trúng mọi nhịp');
+    setText(comboDamage, formatNumber(total));
+  }
 
+  function renderStudy(entry, mastery) {
+    const {skill, learned, grade, source, practice, canLearn} = entry;
+    setText(kind, `${skill.kind === 'passive' ? 'Bị động' : 'Chủ động'} · ${grade}`);
+    setText(find('[data-skills-source]'), source);
+    tip.hidden = Boolean(mastery) || !practice;
+    setText(tip, practice);
+    note.hidden = learned || canLearn;
+    setText(note, 'Chưa đủ điều kiện học');
+    requirements.hidden = learned || !entry.requirements.length;
+    requirements.replaceChildren(...entry.requirements.map(({text, met}) => {
+      const item = document.createElement('li');
+      item.dataset.met = String(met);
+      item.textContent = `${met ? '✓' : '◇'} ${text}`;
+      return item;
+    }));
+    masteryBox.hidden = !mastery;
+    if (!mastery) return;
+    const {rank, name, xp, floor, next, benefits} = mastery;
+    const full = next === null;
+    setText(find('[data-skills-rank]'), `Bậc ${rank} · ${name}`);
+    setText(find('[data-skills-xp]'), full ? `${xp} điểm · Tối đa` : `${xp} / ${next} điểm`);
+    progress.max = full ? 1 : next - floor;
+    progress.value = full ? 1 : xp - floor;
+    progress.title = full ? 'Đã đạt bậc tối đa' : `Cần thêm ${next - xp} điểm để lên bậc ${rank + 1}`;
+    progress.setAttribute('aria-valuetext', progress.title);
+    setText(find('[data-skills-benefits]'), benefits);
+    setText(find('[data-skills-practice]'), full ? '' : practice);
+    setText(find('[data-skills-training]'), `Luyện tập hôm nay còn ${player.skillBook.sword.trainingLeft()}/${dailyTrainingLimit} điểm.`);
+  }
+
+  function renderList(entries) {
+    for (const button of kindButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.skillKind === category));
+    }
     list.replaceChildren(...entries.map(entry => {
       const {skill: listed, learned} = entry;
       const item = document.createElement('li');
@@ -209,6 +307,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       button.type = 'button';
       button.dataset.skillEntry = listed.id;
       button.dataset.learned = String(learned);
+      button.dataset.canLearn = String(entry.canLearn);
       button.dataset.skillDraggable = String(draggable);
       button.setAttribute('aria-pressed', String(listed.id === selectedId));
       art.dataset.skillIcon = listed.icon ?? '';
@@ -227,54 +326,72 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       item.append(button);
       return item;
     }));
+  }
 
+  function render() {
+    activeEntries = studyEntries(player, 'active');
+    const passive = category === 'passive';
+    const entries = passive ? studyEntries(player, 'passive') : activeEntries;
+    selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
+    selectedId = selected?.skill.id;
+    const {skill, learned, slot, canLearn} = selected ?? {};
+    const canEdit = canEditSword();
+    const editable = passive ? learned && canEdit : canMoveSkill(selected);
+    if (!editable && assigning) {
+      assigning = false;
+      setText(status, '');
+    }
+    renderList(entries);
     seal.dataset.skillIcon = skill?.icon ?? '';
     seal.parentElement.hidden = !skill;
     setText(name, skill?.name ?? 'Chưa có kỹ năng');
     kind.hidden = !skill;
     details.hidden = !skill;
     if (skill) {
-      setText(kind, skillKind(skill));
+      const mastery = learned && !passive ? swordMastery(player, skill.id) : null;
+      renderStudy(selected, mastery);
       const summary = skill.action === 'guardian-sword'
         ? `Số linh kiếm ở cảnh giới hiện tại là ${getGuardianSwordProfileForTier(player.tier).bladeCount}. ${skill.description}`
         : skill.description ?? '';
       setText(description, summary);
       description.hidden = !skill.description;
-      damage.hidden = !skill.damageStages?.length;
-      if (!damage.hidden) {
-        const attack = player.stats?.attack ?? 0;
-        const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
-        stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
-        setText(damageHeading, 'Thức kiếm');
-        damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword';
-        setText(damageTotalLabel, skill.action === 'moon-sword' ? 'Tổng nếu trúng mọi nhịp' : 'Tổng sát thương');
-        setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));
-      }
-      keysRow.hidden = !slot;
-      if (slot) {
+      renderDamage(skill);
+      keysRow.hidden = !passive && !slot;
+      if (passive) {
+        const state = slot ? `Tự động · Ô ${slot}` : 'Khi trang bị';
+        setText(keys, state);
+        setText(touchKeys, state);
+      } else if (slot) {
         setText(keys, skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
         setText(touchKeys, `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
-      cooldownRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.cooldown);
+      cooldownRow.hidden = !Number.isFinite(skill.cooldown);
       metadata.hidden = keysRow.hidden && qiCostRow.hidden && cooldownRow.hidden;
-      if (!qiCostRow.hidden) setText(qiCost, formatNumber(skill.qiCost));
+      if (!qiCostRow.hidden) setText(qiCost, formatNumber(mastery?.qiCost ?? skill.qiCost));
       if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
-      note.hidden = learned || canLearn;
-      if (!note.hidden) setText(note, 'Chưa đủ điều kiện học');
       learn.hidden = learned || !canLearn;
       assign.hidden = !editable || assigning;
       cancel.hidden = !assigning;
       remove.hidden = !editable || !slot || assigning;
       edit.hidden = learn.hidden && assign.hidden && cancel.hidden && remove.hidden;
-      setText(assign, slot ? 'Đổi vị trí' : 'Gán vào thanh');
+      setText(learn, passive ? 'Học tâm pháp' : 'Học kỹ năng');
+      setText(assign, slot ? 'Đổi vị trí' : passive ? 'Trang bị' : 'Gán vào thanh');
+      setText(remove, passive ? 'Gỡ tâm pháp' : 'Gỡ khỏi thanh');
     }
 
+    combatLock.hidden = canEdit;
+    setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu hoặc thay tâm pháp.'
+      : 'Quay về bộ Kiếm Tu để đổi bộ chiêu và thay tâm pháp.');
+    for (const [index, button] of loadouts.entries()) {
+      button.setAttribute('aria-pressed', String(player.skillBook.sword.preset === index));
+      button.disabled = !canEdit;
+    }
     for (const [index, button] of slotButtons.entries()) {
       const number = slots[index];
       const equipped = player.skillBook.skillAt(number);
       const isFixed = equipped?.fixedSlot === number;
-      const available = assigning && player.skillBook.canAssignSlot(number) && number !== slot;
+      const available = assigning && !passive && player.skillBook.canAssignSlot(number) && number !== slot;
       const label = equipped ? equipped.name : 'Trống';
       button.dataset.slotState = isFixed ? 'fixed' : equipped ? 'filled' : 'empty';
       button.dataset.assignable = String(available);
@@ -286,9 +403,25 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
       const action = slot ? 'Đổi chỗ với' : 'Thay';
       button.title = available && equipped ? `${action} ${equipped.name} ở ô ${number}` : `Ô ${number} · ${label}`;
     }
+    for (const [index, button] of passiveButtons.entries()) {
+      const number = passiveSlots[index];
+      const equipped = swordPassives.find(skill => skill.id === player.skillBook.sword.passiveAt(number));
+      const available = assigning && passive && number !== slot;
+      button.dataset.slotState = equipped ? 'filled' : 'empty';
+      button.dataset.assignable = String(available);
+      button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
+      setText(button.querySelector('strong'), equipped?.name ?? `Tâm pháp ${number}`);
+      button.disabled = assigning && !available;
+      button.setAttribute('aria-pressed', String(Boolean(equipped && equipped.id === selectedId)));
+      const label = `Ô tâm pháp ${number} · ${equipped?.name ?? 'Trống'}`;
+      button.setAttribute('aria-label', label);
+      button.title = available ? `Gán ${skill.name} vào ${label.toLowerCase()}` : label;
+    }
   }
 
-  function select(id, focusList = false) {
+  function select(id, focusList = false, kind = category) {
+    if (category !== kind) list.scrollTop = 0;
+    category = kind;
     selectedId = id;
     assigning = false;
     setText(status, '');
@@ -303,30 +436,29 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
     assign.focus();
   }
 
-  function placeSkill(id, slot) {
-    if (!assignSkill(slot, id)) {
+  function placeSkill(id, slot, passive = false) {
+    const place = passive ? assignPassive : assignSkill;
+    if (!place(slot, id)) {
+      render();
       setText(status, `Không thể gán vào ô ${slot}`);
       return false;
     }
-    const entry = entries.find(({skill}) => skill.id === id);
-    selectedId = id;
-    assigning = false;
-    setText(status, `Đã gán ${entry.skill.name} vào ô ${slot}`);
-    render();
-    slotButtons[slot - 1].focus({preventScroll:true});
+    select(id, false, passive ? 'passive' : 'active');
+    setText(status, `Đã gán ${selected.skill.name} vào ô ${slot}`);
+    (passive ? passiveButtons : slotButtons)[slot - 1].focus({preventScroll:true});
     return true;
   }
 
   function getSource(button) {
     const skillId = button.dataset.skillEntry ?? player.skillBook.skillAt(Number(button.dataset.skillSlot))?.id;
-    const entry = entries.find(({skill}) => skill.id === skillId);
+    const entry = activeEntries.find(({skill}) => skill.id === skillId);
     if (!canMoveSkill(entry)) return null;
     const {id, icon, name} = entry.skill;
     return {id, icon, name};
   }
 
   function canDrop(source, slot) {
-    const entry = entries.find(({skill}) => skill.id === source.id);
+    const entry = activeEntries.find(({skill}) => skill.id === source.id);
     return !assigning && canMoveSkill(entry) && entry.slot !== slot && player.skillBook.canAssignSlot(slot);
   }
 
@@ -343,11 +475,26 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
     if (entry) select(entry.dataset.skillEntry, true);
   });
 
+  for (const button of kindButtons) {
+    button.addEventListener('click', () => {
+      if (button.dataset.skillKind !== category) select(null, false, button.dataset.skillKind);
+    });
+  }
+
+  for (const [index, button] of loadouts.entries()) {
+    button.addEventListener('click', () => {
+      if (index === player.skillBook.sword.preset) return;
+      const changed = switchSwordPreset(index);
+      select(selectedId);
+      if (!changed) setText(status, 'Không thể đổi bộ chiêu lúc này.');
+    });
+  }
+
   assign.addEventListener('click', () => {
     assigning = true;
     setText(status, `Chọn ô cho ${selected.skill.name}`);
     render();
-    const available = slotButtons.find(button => button.dataset.assignable === 'true');
+    const available = find('[data-assignable="true"]');
     (available ?? cancel).focus();
   });
 
@@ -356,10 +503,20 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
     button.addEventListener('click', () => {
       if (!assigning) {
         const equipped = player.skillBook.skillAt(slot);
-        if (equipped) select(equipped.id);
+        if (equipped) select(equipped.id, false, 'active');
         return;
       }
       placeSkill(selectedId, slot);
+    });
+  }
+
+  for (const [index, button] of passiveButtons.entries()) {
+    const slot = passiveSlots[index];
+    button.addEventListener('click', () => {
+      if (assigning) return placeSkill(selectedId, slot, true);
+      const id = player.skillBook.sword.passiveAt(slot);
+      select(id ?? (category === 'passive' ? selectedId : null), false, 'passive');
+      if (!id && canEditSword()) setText(status, 'Chọn một tâm pháp đã học rồi nhấn Trang bị.');
     });
   }
 
@@ -371,20 +528,33 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
   });
 
   remove.addEventListener('click', () => {
-    if (!assignSkill(selected.slot, null)) return;
-    setText(status, `Đã gỡ ${selected.skill.name} khỏi thanh`);
+    const place = category === 'passive' ? assignPassive : assignSkill;
+    if (!place(selected.slot, null)) {
+      render();
+      setText(status, 'Không thể gỡ lúc này.');
+      return;
+    }
+    setText(status, `Đã gỡ ${selected.skill.name}`);
     render();
     assign.focus();
   });
 
   learn.addEventListener('click', () => {
-    if (!learnSkill(selectedId)) return;
+    if (!learnSkill(selectedId)) {
+      render();
+      setText(status, 'Chưa thể học kỹ năng này.');
+      return;
+    }
     setText(status, `Đã học ${selected.skill.name}`);
     render();
     const next = assign.hidden ? list.querySelector('[aria-pressed="true"]') : assign;
     next?.focus();
   });
 
+  // The combat lock can expire while the book is open.
+  const dialog = panel.closest('dialog');
+  let checkLock;
+  dialog.addEventListener('close', () => clearInterval(checkLock));
   return function showSkills(hero) {
     player = hero.player;
     showTalisman(hero);
@@ -398,5 +568,9 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
     assigning = false;
     setText(status, '');
     render();
+    clearInterval(checkLock);
+    checkLock = setInterval(() => {
+      if (!panel.hidden && combatLock.hidden !== canEditSword()) render();
+    }, 500);
   };
 }

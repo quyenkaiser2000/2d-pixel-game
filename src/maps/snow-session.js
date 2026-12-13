@@ -55,8 +55,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     hitEnemy:(technique,axis)=>{
       if (serverWolf) pvp.hitWolf(technique);
       const wolfHit=!serverWolf && enemy.hitWolf(technique,axis);
-      const campHit=hitCampWithSword(technique,axis);
-      return pvp.hitPlayers(technique,axis) || wolfHit || campHit;
+      const hits=hitCampWithSword(technique,axis);
+      if (wolfHit) hits.push('wolf');
+      return pvp.hitPlayers(technique,axis) || hits;
     },
     announcePveCast:serverWolf ? (...args) => pvp.announcePveCast(...args) : undefined,
     talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),
@@ -139,8 +140,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   function campTarget(mob) {
     if (!camps.active(mob)) return;
     function hit(multiplier,control,direct=false,opening=direct) {
-      damageCamp(mob,multiplier,direct,opening);
+      const landed=damageCamp(mob,multiplier,direct,opening);
       if (control?.stun || control?.launch) camps.stagger(mob,Math.max(control.stun ?? 0,control.launch ?? 0));
+      return landed;
     }
     return {key:mob.id,x:mob.x,y:mob.y,radius:12,
       hit:(multiplier,_axis,control)=>hit(multiplier,control),
@@ -157,7 +159,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   function flyingWolf() {
     const target=enemy.flyingSwordTarget();
     if (!serverWolf || !target) return target;
-    return {...target,hitDirect:undefined,hit(_multiplier,explosion,blade,cast,point) {
+    return {...target,serverOwned:true,hitDirect:undefined,hit(_multiplier,explosion,blade,cast,point) {
       if (!cast?.serverId) return;
       if (explosion) presence.sendFlyingSwordBlast(cast.serverId,point,'wolf');
       else presence.sendFlyingSwordHit(cast.serverId,blade.index,'wolf');
@@ -171,17 +173,17 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   }
 
   function hitCampWithSword(technique,axis) {
-    let hit=false;
+    const hits=[];
     for (const mob of camps.mobs) {
       if (!camps.active(mob)) continue;
       const dx=mob.x-hero.x, dy=mob.y-hero.y;
       const forward=dx*axis.x+dy*axis.y;
       const side=dx*axis.lx+dy*axis.ly;
       if (forward>=-4 && forward<=technique.reach*directionReach(axis) && Math.abs(side)<=technique.lane+4) {
-        hit=damageCamp(mob,technique.damageMultiplier,true) || hit;
+        if (damageCamp(mob,technique.damageMultiplier,true)) hits.push(mob.id);
       }
     }
-    return hit;
+    return hits;
   }
 
   function hitByCamp(attack,mob) {

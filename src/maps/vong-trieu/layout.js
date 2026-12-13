@@ -69,16 +69,16 @@ export const riverRocks=[
 ].map(([x,y,w])=>({kind:'rock',x,y,w,rx:w*.36,ry:w*.2}));
 
 export const landmarks=[
-  {id:'ferry',kind:'person',x:676,y:624,tone:'ochre',label:'Hỏi người giữ đập'},
+  {id:'ferry',kind:'person',x:676,y:624,sprite:'ferry',label:'Hỏi người giữ đập'},
   {id:'sluice',kind:'lever',x:810,y:648,type:'outpost',name:'Tời cửa đập',label:'Mở cửa xả'},
   {id:'bell',kind:'stele',x:873,y:1078,label:'Khảo sát Chuông Trấn Triều'}
 ];
 
 export const villagers=[
-  {kind:'person',x:566,y:468,tone:'red'},{kind:'person',x:936,y:462,tone:'teal'},
-  {kind:'person',x:593,y:554,tone:'jade'},{kind:'person',x:900,y:371,tone:'ochre'},
-  {kind:'person',x:677,y:330,tone:'jade'},{kind:'person',x:854,y:553,tone:'red'},
-  {kind:'person',x:1144,y:510,tone:'ochre'}
+  {kind:'person',x:566,y:468,sprite:'fruit'},{kind:'person',x:936,y:462,sprite:'fish'},
+  {kind:'person',x:593,y:554,sprite:'lotus'},{kind:'person',x:900,y:371,sprite:'apprentice'},
+  {kind:'person',x:677,y:330,sprite:'accountant'},{kind:'person',x:854,y:553,sprite:'lantern'},
+  {kind:'person',x:1144,y:510,sprite:'porter'}
 ];
 
 export const trainingSites=[[477,951],[1007,925],[1084,980]];

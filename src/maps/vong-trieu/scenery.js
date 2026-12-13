@@ -1,4 +1,5 @@
 import {canvas,ellipse,pixel,polygon,randomFrom,detailLine} from '../../engine/pixels.js';
+import {townRoles,drawPerson} from '../../npcs/people.js';
 import {square} from './layout.js';
 
 export function materialSprites() {
@@ -34,57 +35,15 @@ export function materialSprites() {
   return {tree,rock};
 }
 
-const cloth={
-  ochre:['#d3a368','#986336','#6b493a'],jade:['#8fae98','#567a68','#3a5650'],
-  teal:['#9fbcc4','#5a7c9a','#3c4f6e'],red:['#d08870','#a04c44','#6a3a40']
-};
-const hairs={ochre:'#3a2a24',jade:'#1f2226',teal:'#2a2428',red:'#1c1a20'};
-
-/* Dân trấn: cùng tỉ lệ với nhân vật chính (đầu, tóc búi, mặt, áo có đai, tay áo, quần, giày), thở và đung đưa tay. */
-export function drawVillager(ctx,item,t) {
-  const {x,y,tone}=item;
-  const [light,mid,dark]=cloth[tone], hair=hairs[tone];
-  const phase=t*2+x*.37, breath=Math.sin(phase)*.5, sway=Math.round(Math.sin(phase*.5)*1);
-  const skin='#e2b38f', skinShade='#bf8b6c';
-  ellipse(ctx,'#14233488',x+2,y+1,13,4);
-  // chân + giày
-  pixel(ctx,x-5,y-9,4,8,'#2c3240');pixel(ctx,x+1,y-9,4,8,'#2c3240');
-  pixel(ctx,x-6,y-2,5,2,'#1a1c22');pixel(ctx,x+1,y-2,5,2,'#1a1c22');
-  pixel(ctx,x-6,y-2,5,1,'#4a4c56');pixel(ctx,x+1,y-2,5,1,'#4a4c56');
-  // thân áo dài
-  const top=y-34+breath;
-  polygon(ctx,dark,[[x-7,top+11],[x+7,top+11],[x+9,y-8],[x+5,y-6],[x-5,y-6],[x-9,y-8]]);
-  polygon(ctx,mid,[[x-6,top+11],[x+6,top+11],[x+7,y-9],[x-7,y-9]]);
-  polygon(ctx,light,[[x-6,top+11],[x-2,top+11],[x+2,top+18],[x-2,top+24],[x-6,y-11]]);
-  detailLine(ctx,x-2,top+11,x+2,top+18,dark);
-  // đai lưng
-  pixel(ctx,x-7,top+21,14,2,dark);pixel(ctx,x-7,top+21,14,1,light);
-  pixel(ctx,x+2,top+22,2,5,dark);
-  // tay áo
-  for(const side of [-1,1]){
-    const sx=x+side*8, swing=side*sway;
-    polygon(ctx,dark,[[sx-2,top+12],[sx+2,top+12],[sx+2+swing,top+24],[sx-2+swing,top+25]]);
-    polygon(ctx,mid,[[sx-1,top+12],[sx+1,top+12],[sx+1+swing,top+23],[sx-1+swing,top+23]]);
-    pixel(ctx,sx-1+swing,top+24,3,2,skin);
+export function drawVillager(ctx,item,image,time,reduced) {
+  ctx.save();
+  if (!reduced) {
+    ctx.translate(item.x,item.y);
+    ctx.rotate(.012*Math.sin(time*1.5+item.x));
+    ctx.translate(-item.x,-item.y);
   }
-  // cổ + đầu
-  pixel(ctx,x-1,top+8,3,4,skinShade);
-  polygon(ctx,skin,[[x-5,top-1],[x+5,top-1],[x+6,top+3],[x+4,top+7],[x+1,top+9],[x-1,top+9],[x-4,top+7],[x-6,top+3]]);
-  pixel(ctx,x-4,top+7,8,1,skinShade);
-  pixel(ctx,x-3,top+3,1,2,'#2a2226');pixel(ctx,x+2,top+3,1,2,'#2a2226');
-  pixel(ctx,x-1,top+7,2,1,'#b06e60');
-  pixel(ctx,x-5,top+5,2,1,'#e89a8a60');pixel(ctx,x+3,top+5,2,1,'#e89a8a60');
-  // tóc + búi
-  polygon(ctx,hair,[[x-6,top+4],[x-6,top-3],[x-3,top-6],[x+3,top-6],[x+6,top-3],[x+6,top+4],[x+5,top+1],[x-1,top-1],[x-5,top+1]]);
-  pixel(ctx,x-3,top-5,5,1,'#5a4c50');
-  if(tone==='ochre') {
-    polygon(ctx,'#8a7650',[[x-11,top-1],[x+11,top-1],[x+6,top-6],[x-6,top-6]]);
-    polygon(ctx,'#b39c6a',[[x-5,top-6],[x+5,top-6],[x+2,top-11],[x-2,top-11]]);
-    pixel(ctx,x-11,top-1,22,1,'#5c4c34');
-  } else {
-    ellipse(ctx,hair,x,top-8,3,2.5);
-    pixel(ctx,x-4,top-8,8,1,tone==='red'?'#c9a24c':'#9aa8b4');
-  }
+  drawPerson(ctx,image,townRoles.indexOf(item.sprite),item.x,item.y,item.id==='ferry'?48:44);
+  ctx.restore();
 }
 
 export function drawBeacon(ctx,time,on) {

@@ -1,3 +1,4 @@
+import {sectRoles,drawPerson,drawSpirit} from '../../npcs/people.js';
 import {sealGateSprite} from './seal-gate-art.js';
 import {gameFont} from '../../engine/game-font.js';
 import {canvas, clamp, detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
@@ -305,46 +306,14 @@ export function drawPillarLantern(ctx,x,y) {
   ctx.drawImage(pillarLanternSprite,x-13,y-43);
 }
 
-const guideCuts={
-  escort:[205,56,188,409],instructor:[1126,51,215,414],trainer:[657,49,223,417],elder:[1126,51,215,414],
-  smith:[1117,560,218,418],herbalist:[212,570,209,407],librarian:[675,560,189,418],warden:[1117,560,218,418]
-};
-
 export function guideSprite(item,image) {
-  if(!image) return item;
-  const [sx,sy,sw,sh]=guideCuts[item.id];
-  const h=item.id==='trainer' || item.id==='warden'?46:43;
-  const w=Math.round(h*sw/sh), art=canvas(w*2,h*2), ctx=art.getContext('2d');
-  ctx.imageSmoothingQuality='high';
-  ctx.drawImage(image,sx,sy,sw,sh,0,0,art.width,art.height);
-  return {...item,image:art,w,h};
+  const h=['trainer','warden','smith','elder'].includes(item.id)?49:46;
+  return {...item,image,tile:sectRoles.indexOf(item.id),w:Math.round(h*256/288),h};
 }
 
-export function drawGuide(ctx,item) {
-  const {x,y}=item;
-  if(item.image) {
-    ellipse(ctx,'#26382d67',x+2,y,9,3);
-    ctx.save();ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(item.image,x-item.w/2,y-item.h,item.w,item.h);
-    ctx.restore();
-    return;
-  }
-  const robe={jade:'#70a896',red:'#a05b53',gold:'#cfb177',violet:'#a493bd'}[item.style];
-  ellipse(ctx,'#28373065',x+2,y,9,3);
-  polygon(ctx,'#303133',[[x-8,y-2],[x-10,y-9],[x-8,y-24],[x-4,y-29],[x+5,y-29],[x+9,y-23],[x+10,y-7],[x+7,y-1]]);
-  polygon(ctx,robe,[[x-6,y-24],[x+6,y-24],[x+8,y-6],[x+3,y-3],[x-7,y-5]]);
-  polygon(ctx,'#384849',[[x-9,y-21],[x-6,y-23],[x-4,y-14],[x-7,y-11],[x-9,y-13]]);
-  polygon(ctx,'#b3a38b',[[x+7,y-22],[x+9,y-19],[x+8,y-13],[x+5,y-12],[x+4,y-16]]);
-  detailLine(ctx,x-3,y-14,x-5,y-5,'#ece0b95a');
-  detailLine(ctx,x+3,y-11,x+6,y-5,'#423d3f84');
-  polygon(ctx,'#ded6ad',[[x-6,y-24],[x-1,y-19],[x+5,y-25],[x+5,y-21],[x-2,y-14],[x-6,y-20]]);
-  pixel(ctx,x-6,y-12,13,2,'#5d5142');
-  ellipse(ctx,'#d2aa85',x,y-32,5,6);
-  pixel(ctx,x-3,y-33,2,1,'#63504a');pixel(ctx,x+2,y-33,1,1,'#63504a');
-  pixel(ctx,x-3,y-31,2,1,'#e0bc94');pixel(ctx,x,y-29,2,1,'#866b5a');
-  polygon(ctx,'#343d40',[[x-6,y-37],[x-2,y-42],[x+4,y-39],[x+6,y-34],[x+3,y-33],[x+1,y-36],[x-3,y-35]]);
-  if(item.style==='gold') polygon(ctx,'#dfddd0',[[x-3,y-31],[x+2,y-32],[x+4,y-28],[x,y-23],[x-4,y-28]]);
-  pixel(ctx,x-3,y-2,3,3,'#2c3333');pixel(ctx,x+3,y-1,3,2,'#2c3333');
+export function drawGuide(ctx,item,time,reduced) {
+  drawPerson(ctx,item.image,item.tile,item.x,item.y,item.h);
+  if (item.image && !reduced) drawSpirit(ctx,item.id,item.x,item.y,item.h,time);
 }
 
 export function drawBanner(ctx,x,y,muted=false) {

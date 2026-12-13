@@ -1,3 +1,4 @@
+import {createMountZoom} from '../mount-camera.js';
 import {cameraRecoil} from '../../effects/sword-response.js';
 import {canvas,canvasViewport,clamp} from '../../engine/pixels.js';
 import {createAtmosphere} from './atmosphere.js';
@@ -97,7 +98,7 @@ export function createMap(ctx,{calderaOriginal}) {
   }
 
   function createOverview() {
-    const overview=canvas(800,Math.round(800*mapHeight/mapWidth));
+    const overview=canvas(Math.round(mapWidth*.6),Math.round(mapHeight*.6));
     const g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
@@ -108,23 +109,26 @@ export function createMap(ctx,{calderaOriginal}) {
     return overview;
   }
 
-  function createRenderer({hero},actor,effects) {
+  function createRenderer({hero},actor,effects,manualZoom=()=>1) {
+    const mountZoom=createMountZoom(hero);
     let focus;
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
       const reduced=effects.reducedEffects.matches;
       const ease=reduced?1:-Math.expm1(-7*dt);
-      const zoom=portrait ? Math.max(view.width/590,view.height/748)*1.30 :
+      const baseZoom=portrait ? Math.max(view.width/590,view.height/748)*1.30 :
         Math.min(view.width/930,view.height/570)*1.45;
+      const zoom=Math.max(view.width/mapWidth,view.height/mapHeight,
+        baseZoom*mountZoom(dt)*manualZoom(dt,reduced));
       const density=zoom*ctx.canvas.width/view.width;
-      const w=ctx.canvas.width/density, h=ctx.canvas.height/density;
+      const w=Math.min(mapWidth,view.width/zoom), h=Math.min(mapHeight,view.height/zoom);
       focus ??= {x:hero.x,y:hero.y};
       focus.x+=(hero.x-focus.x)*ease;
       focus.y+=(hero.y-focus.y)*ease;
       const recoil=cameraRecoil(effects,density);
-      const left=w>=mapWidth?(mapWidth-w)/2:clamp(focus.x-w/2+recoil.x,0,mapWidth-w);
-      const top=h>=mapHeight?(mapHeight-h)/2:clamp(focus.y-h*.52+recoil.y,0,mapHeight-h);
+      const left=clamp(focus.x-w/2+recoil.x,0,mapWidth-w);
+      const top=clamp(focus.y-h*.52+recoil.y,0,mapHeight-h);
       const bounds={x:left,y:top,width:w,height:h};
 
       ctx.save();

@@ -1,15 +1,6 @@
 import {directions} from '../characters/directions.js';
 import {gameFont} from '../engine/game-font.js';
-import {canvas} from '../engine/pixels.js';
-
-const landmarkNames = {
-  cave: 'Hang Tuyết Lang',
-  shrine: 'Miếu đá',
-  outpost: 'Trạm gác',
-  hall: 'Võ quán',
-  gateTop: 'Cổng võ quán'
-};
-const landmarkTypes = new Set(['gate', 'gateTop', 'hall', 'pavilion', 'tower', 'seal', 'cave', 'shrine', 'outpost', 'area']);
+import {mapMarkers} from '../maps/minimap-markers.js';
 
 const bossIcon = new Image();
 bossIcon.src = new URL('../../assets/ui/world-boss/icon.webp', import.meta.url).href;
@@ -49,31 +40,6 @@ function drawDestination(ctx,x,y) {
   ctx.stroke();
 }
 
-function makeRaster(world) {
-  const {mapWidth, mapHeight} = world;
-  const overview = world.ground ?? world.createOverview?.();
-  if (!overview) return null;
-
-  const scale = Math.min(1, 560 / Math.max(mapWidth, mapHeight));
-  const art = canvas(Math.round(mapWidth * scale), Math.round(mapHeight * scale));
-  const ctx = art.getContext('2d');
-  ctx.drawImage(overview, 0, 0, art.width, art.height);
-
-  // The terrain raster does not include trees drawn on the character layer.
-  const snow = overview.dataset?.map === 'rung-tuyet';
-  for (const item of world.objects ?? []) {
-    if (item.type !== 'tree') continue;
-    const x = Math.round(item.x * art.width / mapWidth);
-    const y = Math.round(item.y * art.height / mapHeight);
-    const size = Math.max(1, Math.round((item.size ?? 1) * scale * 8));
-    ctx.fillStyle = snow ? '#4e696b' : '#38584a';
-    ctx.fillRect(x - size, y, 2 * size + 1, size);
-    ctx.fillStyle = snow ? '#c1d1d3' : '#668260';
-    ctx.fillRect(x - Math.floor(size / 2), y - size, size + 1, size);
-  }
-  return art;
-}
-
 function drawPlayer(ctx, hero, x, y, size) {
   const axis = directions[hero.direction] ?? directions[2];
   ctx.save();
@@ -94,55 +60,93 @@ function drawPlayer(ctx, hero, x, y, size) {
   ctx.restore();
 }
 
-function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
-  const labels = [];
-  const {width, height} = ctx.canvas;
-  const size = showNames ? 4 : 3;
-  ctx.font = gameFont(12, 400);
-  ctx.textBaseline = 'middle';
-  for (const item of landmarks) {
-    const px = Math.round(x + item.x * scale);
-    const py = Math.round(y + item.y * scale);
-    if (px < 0 || px > width || py < 0 || py > height) continue;
-    ctx.beginPath();
-    ctx.moveTo(px, py - size);
-    ctx.lineTo(px + size, py);
-    ctx.lineTo(px, py + size);
-    ctx.lineTo(px - size, py);
-    ctx.closePath();
-    ctx.strokeStyle = '#1a3035';
-    ctx.fillStyle = '#cfa979';
-    ctx.stroke();
-    ctx.fill();
-    if (!showNames) continue;
-
-    const labelWidth = Math.ceil(ctx.measureText(item.name).width);
-    const left = Math.max(2, Math.min(px + size + 4, width - labelWidth - 8));
-    const rect = {left, right:left + labelWidth + 6, top:py - 8, bottom:py + 8};
-    if (rect.top < 0 || rect.bottom > height || labels.some(other =>
-      other.left < rect.right && other.right > rect.left && other.top < rect.bottom && other.bottom > rect.top)) continue;
-    labels.push(rect);
-    ctx.fillStyle = '#1b3037e6';
-    ctx.fillRect(left, rect.top, labelWidth + 6, 16);
-    ctx.fillStyle = '#fff0d0';
-    ctx.fillText(item.name, left + 3, py);
+// Try both sides of the anchor before moving a label up or down.
+function labelPosition(pin,pins,w,width,height) {
+  const {px,py}=pin;
+  const preferred=pin.left??(px>width/2);
+  for(let step=0;step<height;step+=24) {
+    for(const dy of step?[step,-step]:[pin.dy??0]) {
+      const top=py+dy-10;
+      if(top<1 || top+21>=height) continue;
+      for(const left of [preferred,!preferred]) {
+        const l=Math.max(1,Math.min(width-w-1,left?px-8-w:px+8));
+        const blocked=pins.some(other=>{
+          if(other.px>l-6 && other.px<l+w+6 && other.py>top-6 && other.py<top+26) return true;
+          const box=other.label;
+          return box && box.l<l+w+3 && box.l+box.w>l-3 && Math.abs(box.top-top)<23;
+        });
+        if(!blocked) return {l,top,w,left};
+      }
+    }
   }
+}
+
+function drawMarkers(ctx,items,x,y,scale,whole) {
+  const {width,height}=ctx.canvas;
+  const pins=items.map(item=>({...item,px:Math.round(x+item.x*scale),py:Math.round(y+item.y*scale)}))
+    .filter(({px,py})=>px>=-6 && px<=width+6 && py>=-6 && py<=height+6);
+  ctx.save();
+  ctx.font=gameFont(13);
+  ctx.textBaseline='middle';
+  for (const pin of pins) {
+    const {px,py,name,kind}=pin;
+    const npc=kind==='npc';
+    const color=npc?'#84ffce':'#ffda88';
+    if (whole) pin.label=labelPosition(pin,pins,Math.ceil(ctx.measureText(name).width)+12,width,height);
+    if (pin.label) {
+      const {l,top,w,left}=pin.label;
+      if (top+10!==py) {
+        ctx.beginPath();
+        ctx.moveTo(px,py);
+        ctx.lineTo(left?l+w:l,top+10);
+        ctx.strokeStyle=color;
+        ctx.lineWidth=1.5;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.roundRect(l+.5,top+.5,w,20,5);
+      ctx.fillStyle='#0b212af2';
+      ctx.fill();
+      ctx.lineWidth=1;
+      ctx.strokeStyle=color+'ad';
+      ctx.stroke();
+      ctx.fillStyle=color;
+      ctx.fillText(name,l+6,top+11);
+    }
+    ctx.beginPath();
+    if (npc) ctx.arc(px,py,4,0,2*Math.PI);
+    else {
+      ctx.moveTo(px,py-5);
+      ctx.lineTo(px+5,py);
+      ctx.lineTo(px,py+5);
+      ctx.lineTo(px-5,py);
+      ctx.closePath();
+    }
+    ctx.fillStyle=color;
+    ctx.strokeStyle='#0b212a';
+    ctx.lineWidth=2;
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+  return pins;
 }
 
 export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   const mini = {ctx:miniCanvas.getContext('2d')};
   const overview = {ctx:mapCanvas.getContext('2d')};
-  let world, raster, landmarks;
+  let world, raster, landmarks, mapId, revision;
   bossIcon.addEventListener('load', () => { mini.previous = null; overview.previous = null; });
 
-  function setWorld(next) {
-    if (next === world) return;
-    world = next;
-    raster = next ? makeRaster(next) : null;
-    landmarks = (next?.objects ?? []).filter(item => landmarkTypes.has(item.type)).flatMap(item => {
-      const name = item.name ?? (item.style === 'moon' ? 'Nguyệt Đài' : landmarkNames[item.type]);
-      return name ? [{x:item.x, y:item.y, name}] : [];
-    });
+  function setWorld(next,id=next?.id) {
+    const state=next?.overviewRevision?.();
+    if (next===world && mapId===id && state===revision) return;
+    world=next;
+    mapId=id;
+    revision=state;
+    raster=next?.createOverview?.() ?? next?.ground;
+    overview.pins=[];
+    landmarks=next?mapMarkers(id,next):[];
     for (const view of [mini, overview]) {
       view.previous = null;
       view.ctx.clearRect(0, 0, view.ctx.canvas.width, view.ctx.canvas.height);
@@ -167,11 +171,11 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
       : {scale:localScale,x:width/2-hero.x*localScale,y:height/2-hero.y*localScale};
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
-    drawLandmarks(ctx, visibleLandmarks, x, y, scale, showWholeMap);
+    view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     for (const marker of markers) {
       const px=x+marker.x*scale, py=y+marker.y*scale;
@@ -182,6 +186,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
 
   function draw(hero, showOverview) {
     if (!raster || !hero) return;
+    if (world.overviewRevision?.()!==revision) setWorld(world,mapId);
     drawView(mini, hero, false);
     if (showOverview) drawView(overview, hero, true);
   }
@@ -194,6 +199,11 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     if(!displayScale) return null;
     const px=(clientX-box.left-(box.width-width*displayScale)/2)/displayScale;
     const py=(clientY-box.top-(box.height-height*displayScale)/2)/displayScale;
+    for (const pin of overview.pins) {
+      const box=pin.label;
+      if (Math.hypot(px-pin.px,py-pin.py)<=6 || (box && px>=box.l && px<=box.l+box.w && py>=box.top && py<=box.top+20))
+        return pin.target??{x:pin.x,y:pin.y};
+    }
     const {x,y,scale}=overviewProjection(width,height,world);
     const point={x:(px-x)/scale,y:(py-y)/scale};
     return point.x>=0 && point.y>=0 && point.x<world.mapWidth && point.y<world.mapHeight ? point : null;

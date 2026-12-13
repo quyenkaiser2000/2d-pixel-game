@@ -5,8 +5,15 @@ import {goldenWolfEffect} from '../skills/golden-wolf.js';
 import {getHeavenSwordProfile} from '../skills/heaven-sword.js';
 import {heavenBladeEffect} from '../skills/heaven-blade.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
+import {swordArts} from '../skills/sword-arts.js';
+import {drawRiftCharge} from './sword-arts-fx.js';
 
 const jade={edge:'#67ffda',ink:'#052933dd',wash:'#13dbc134',accent:'#ffe6a0'};
+const artColors={
+  'myriad-swords':{edge:'#ffe491',ink:'#41252ade',wash:'#ffaa2334',accent:'#fff8ce'},
+  'rift-slash':{edge:'#97fcff',ink:'#062c46ed',wash:'#43dfff35',accent:'#fff'},
+  'star-vortex':{edge:'#cdb4ff',ink:'#201752ed',wash:'#7652e836',accent:'#fff6de'}
+};
 const red={edge:'#ff8065',ink:'#481526dd',wash:'#f53e342d',accent:'#ffe2d0'};
 const rangeGuide={ink:'#07334188',edge:'#d2ffefd6'};
 
@@ -55,8 +62,8 @@ const fallingSword=[
   '    oo','   ogg','    oj','    oj','   oog','  ogwj','oogggw','ogooog','o  ojw',
   '   ojw','   ojw','   ojw','   ojw','   ojw','   ojw','    ow','    ow','     o'
 ];
-const tones={o:jade.ink,g:jade.accent,j:'#138f7c',w:'#fff'};
-function seal(ctx,[x,y],rows) {
+function seal(ctx,[x,y],rows,colors=jade) {
+  const tones={o:colors.ink,g:colors.accent,j:colors===jade ? '#138f7c' : colors.edge,w:'#fff'};
   const half=rows[0].length-1;
   const top=y-(rows===wolf ? 7 : rows.length-1);
   for (const [row,pattern] of rows.entries()) {
@@ -69,13 +76,41 @@ function seal(ctx,[x,y],rows) {
   }
 }
 
+function groundSeal(ctx,project,focus,action,colors) {
+  const [x,y]=project(focus.x,focus.y);
+  if (action==='star-vortex') {
+    // The four curved arrows indicate a pull toward the chosen centre.
+    ctx.beginPath();
+    for (let i=0;i<4;i++) {
+      const at=(radius,angle)=>{
+        const a=i*Math.PI/2+angle;
+        return project(focus.x+Math.cos(a)*radius,focus.y+Math.sin(a)*radius);
+      };
+      ctx.moveTo(...at(24,0));
+      ctx.lineTo(...at(19,.35));
+      ctx.lineTo(...at(11,.53));
+      ctx.lineTo(...at(16,.18));
+      ctx.moveTo(...at(11,.53));
+      ctx.lineTo(...at(17,.69));
+    }
+    outline(ctx,colors);
+    glint(ctx,[x,y],colors);
+    return;
+  }
+  if (action==='myriad-swords') {
+    for (const offset of [-10,10]) seal(ctx,[x+offset,y-5],fallingSword,colors);
+  }
+  seal(ctx,[x,y],action==='golden-wolf' ? wolf : fallingSword,colors);
+}
+
 function drawLane(ctx,project,hero,{axis,end,action},colors) {
-  const rush=action==='sword-lunge';
+  const rush=action==='sword-lunge' || action==='rift-slash';
   const length=Math.hypot(end.x-hero.x,end.y-hero.y);
-  const half=rush ? phaPhongKiemEffect.lane : heavenBladeEffect.halfWidth;
+  const half=action==='rift-slash' ? swordArts[action].effect.lane
+    : rush ? phaPhongKiemEffect.lane : heavenBladeEffect.halfWidth;
   const at=(d,s=0)=>project(hero.x+d*axis.x-s*axis.y,hero.y+d*axis.y+s*axis.x);
   const start=rush ? 0 : -6; // Same rear tolerance as heavenBladeMultiplier.
-  const tip=rush ? Math.max(0,length-12) : length;
+  const tip=action==='sword-lunge' ? Math.max(0,length-12) : length;
   // Sample long edges so the guide follows raised bridges in Rừng Tuyết.
   const edge=(from,to,offset=0)=>{
     const n=Math.ceil(Math.abs(to-from)/10);
@@ -137,17 +172,19 @@ function targetReticle(ctx,project,focus,radius,colors) {
   }
 }
 
-export function drawSwordAim(ctx,project,hero,aim) {
+export function drawSwordAim(ctx,project,hero,aim,atlas) {
   const {valid,action,kind,axis,end,center,target}=aim;
-  const colors=valid ? jade : red;
+  const colors=valid ? artColors[action] ?? jade : red;
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.lineJoin='round';
   if (kind==='direction') {
     if (axis && end) drawLane(ctx,project,hero,aim,colors);
-    if (!valid) miss(ctx,project(center.x,center.y));
+    if (valid && action==='rift-slash' && atlas) drawRiftCharge(ctx,project,hero,aim,atlas);
+    if (!valid && center) miss(ctx,project(center.x,center.y));
   } else {
-    const profile=!center ? aim : kind==='target' ? flyingSwordEffect : action==='heaven-sword' ? getHeavenSwordProfile() : goldenWolfEffect;
+    const profile=!center ? aim : kind==='target' ? flyingSwordEffect
+      : action==='heaven-sword' ? getHeavenSwordProfile() : swordArts[action]?.effect ?? goldenWolfEffect;
     circle(ctx,project,hero,profile.range);
     ctx.setLineDash([4,6]);
     outline(ctx,rangeGuide);
@@ -180,7 +217,7 @@ export function drawSwordAim(ctx,project,hero,aim) {
     }
     if (kind==='target') targetReticle(ctx,project,focus,radius,colors);
     if (!valid) miss(ctx,point);
-    else if (kind==='ground') seal(ctx,point,action==='golden-wolf' ? wolf : fallingSword);
+    else if (kind==='ground') groundSeal(ctx,project,focus,action,colors);
     else glint(ctx,point,colors);
   }
   ctx.restore();

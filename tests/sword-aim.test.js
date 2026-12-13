@@ -6,7 +6,8 @@ import {createCombat} from '../src/skills/combat.js';
 import {createSwordControls} from '../src/skills/sword-action-buffer.js';
 import {createSkillCasting} from '../src/skills/skill-casting.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
-import {swordAimProfile} from '../src/skills/sword-aim.js';
+import {createSwordAim,swordAimProfile} from '../src/skills/sword-aim.js';
+import {riftRange,swordArts} from '../src/skills/sword-arts.js';
 import {phaPhongKiemEffect} from '../src/skills/pha-phong-kiem.js';
 import {heavenBladeEffect} from '../src/skills/heaven-blade.js';
 
@@ -25,13 +26,52 @@ function setup(options={},terrain={}) {
   return {hero,axes,combat,controls,skill,casting,use,preview:controls.previewSwordAim,quick:controls.quickSwordAim};
 }
 
-test('Đúng năm kiếm kỹ hỗ trợ ngắm, bấm nhanh vẫn dùng dữ liệu kỹ năng gốc',()=>{
+test('Đúng tám kiếm kỹ hỗ trợ ngắm, bấm nhanh vẫn dùng dữ liệu kỹ năng gốc',()=>{
   const book=getSkillCatalog('kiem-tu');
   assert.deepEqual(book.filter(skill=>swordAimProfile(skill.action)).map(s=>s.action).sort(),
-    ['flying-sword','golden-wolf','heaven-blade','heaven-sword','sword-lunge']);
+    ['flying-sword','golden-wolf','heaven-blade','heaven-sword','myriad-swords','rift-slash','star-vortex','sword-lunge']);
   const {controls,combat,hero,casting,skill}=setup();
   assert.ok(casting.castSkill(hero,skill('sword-lunge'),controls.castSwordLunge));
   assert.equal(combat.dash.swordTravel,phaPhongKiemEffect.distance);
+});
+
+test('Nhất Kiếm Cách Thế tăng tầm theo lực, đổi trục theo thao tác và dừng trước vật cản',()=>{
+  const hero={x:500,y:500}, action='rift-slash';
+  const world={canWalk:x=>x<611};
+  const {previewSwordAim,quickSwordAim,resolve}=createSwordAim(hero,world,()=>[],()=>{},()=>({x:0,y:1}));
+  for (const charge of [0,.5,1]) {
+    const aim=quickSwordAim(action,charge);
+    assert.deepEqual(aim.end,{x:500,y:500+riftRange(charge),blocked:false});
+    assert.equal(aim.charge,charge);
+    assert.deepEqual(resolve(action,aim),{x:0,y:1});
+  }
+  const east={x:600,y:500};
+  const full=previewSwordAim(action,east,2);
+  assert.equal(full.charge,1);
+  assert.deepEqual(full.end,{x:610,y:500,blocked:true});
+  assert.deepEqual(resolve(action,full),{x:1,y:0});
+  assert.equal(previewSwordAim(action,east,NaN).valid,false);
+  hero.x=610;
+  assert.equal(previewSwordAim(action,{x:650,y:500},1).valid,false);
+});
+
+test('Vạn Kiếm và Tinh Hà phân biệt điểm thả cố định với mục tiêu khóa di chuyển',()=>{
+  const hero={x:500,y:500};
+  const world={canWalk:()=>true,mapWidth:1024,mapHeight:1024};
+  for (const action of ['myriad-swords','star-vortex']) {
+    const {range}=swordArts[action].effect;
+    const target={x:500+range,y:500,key:'wolf'};
+    const {previewSwordAim,quickSwordAim,resolve}=createSwordAim(hero,world,()=>[target],()=>target);
+    const tap=quickSwordAim(action);
+    const drag=previewSwordAim(action,target);
+    target.x--;
+    assert.deepEqual(resolve(action,drag),{x:500+range,y:500});
+    assert.equal(resolve(action,tap),target);
+    target.x=501+range;
+    assert.equal(resolve(action,tap),undefined);
+    assert.equal(previewSwordAim(action,target).valid,false);
+    assert.equal(quickSwordAim(action),undefined);
+  }
 });
 
 test('Hướng do người chơi kéo độc lập với hướng chạy và Q, trùng hướng phát qua mạng',()=>{

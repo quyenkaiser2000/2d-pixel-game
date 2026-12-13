@@ -1,3 +1,5 @@
+import {gainSwordIntent} from './sword-intent.js';
+import {swordFormReward, swordFormThreshold} from './sword-forms.js';
 import {getSkillCatalog} from './skill-catalog.js';
 import {swordMastery, swordPassives, swordRank, staminaOnHit} from './sword-study.js';
 
@@ -59,6 +61,22 @@ export function swordStaminaReward(state, archive, event, now, names = []) {
   return stamina;
 }
 
+function triggerForm(hero, state, event, now) {
+  const archive = hero.player.skillBook.sword;
+  const reward = swordFormReward(archive, event, 'flow');
+  if (reward?.trigger === 'follow') {
+    // Hồi Phong và Song Hành có thể cùng chờ một đòn Kiếm Khí.
+    state.follow ??= new Map();
+    state.follow.set(event.skill, {until:now + 3000, qi:reward.reward});
+  } else if (reward) restore(hero, reward.reward, 0);
+  if (event.first && event.skill === 'kiem-khi' && state.follow) {
+    for (const {until, qi} of state.follow.values()) {
+      if (now <= until) restore(hero, qi, 0);
+    }
+    state.follow.clear();
+  }
+}
+
 function triggerPassives(hero, state, event, now) {
   const {skill} = event;
   const archive = hero.player.skillBook.sword;
@@ -87,15 +105,20 @@ export function applySwordImpact(hero, event, now = performance.now()) {
   if (player?.classId !== 'kiem-tu' || !skills.has(skill) || !player.skillBook.hasLearned(skill)) return;
   const book = player.skillBook;
   const state = practice(book);
-  const rank = swordRank(book.sword.xp(skill));
+  const before = book.sword.xp(skill);
+  const rank = swordRank(before);
   const triggered = hero.hp > 0 ? triggerPassives(hero, state, event, now) : [];
+  const filled = hero.hp > 0 && gainSwordIntent(player, event);
+  if (hero.hp > 0) triggerForm(hero, state, event, now);
   const gain = book.sword.award(skill, points, Boolean(training));
   if (gain && proof?.xp > (state.proofs[skill]?.xp ?? 0)) state.proofs[skill] = proof;
   const notices = [];
   if (gain && rank !== swordRank(book.sword.xp(skill))) {
     notices.push(skills.get(skill) + ' · ' + swordMastery(player, skill).name);
+    if (before < swordFormThreshold && before + gain >= swordFormThreshold) notices.push('Đã mở Biến thức');
   }
   if (hero.hp > 0 && skill === 'kiem-khi' && event.finisher && rank >= 3) restore(hero, 1, 0);
+  if (filled) notices.push('Kiếm Ý viên mãn');
   notices.push(...triggered);
   if (gain || notices.length) {
     state.update ??= {changed:false, notices:[]};
@@ -107,7 +130,7 @@ export function applySwordImpact(hero, event, now = performance.now()) {
 
 export function recordSwordHit(hero, skill, cast, detail) {
   const event = swordImpact(cast, detail);
-  if (event) return applySwordImpact(hero, {skill, ...event});
+  if (event) return applySwordImpact(hero, {skill, ...event, empowered:detail.empowered});
 }
 
 export function takeSwordUpdate(player) {

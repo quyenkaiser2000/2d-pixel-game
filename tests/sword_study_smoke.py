@@ -3,10 +3,12 @@
 import os
 from functools import partial
 from threading import Thread
+from time import monotonic
 
 from playwright.sync_api import expect, sync_playwright
 
 from browser_smoke import ROOT, BrowserTestServer, QuietHandler, OBSERVE_CANVAS, ready
+from sword_aim_smoke import SWORD_ARTS, button, center, touch_session
 
 
 STORAGE = 'luyen-kiem:skills:v1:thanh-van'
@@ -32,10 +34,11 @@ def study(page, url, touch):
         expect(page.locator('#map-transition')).to_be_hidden(timeout=15000)
         activate(shortcut)
         expect(panel).to_be_visible()
-        expect(panel.locator('[data-skill-entry]')).to_have_count(10)
+        expect(panel.locator('[data-skill-entry]')).to_have_count(13)
         expect(panel.locator('[data-passive-slot]')).to_have_count(3)
         expect(panel.locator('[data-skill-slot="1"]')).to_have_attribute('data-slot-state', 'fixed')
         expect(presets).to_have_count(3)
+        expect(panel.locator('[data-skill-form="focus"]')).to_be_disabled()
         for box in (dialog, panel, panel.locator('.skills-hotbar'), panel.locator('.skills-passivebar')):
             assert box.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
 
@@ -118,6 +121,89 @@ def study(page, url, touch):
         expect(page.locator('[data-cast-slot="2"]')).to_have_attribute('aria-label', 'Ô 2, Phá Phong Kiếm')
 
 
+def sword_intent(page, touch):
+    def activate(control):
+        control.tap() if touch else control.click()
+
+    shortcut = page.locator('#hud-shortcuts [data-hud-page="skills"]')
+    panel = page.locator('#feature-dialog [data-hud-panel="skills"]')
+    basic = panel.locator('[data-skill-form="base"]')
+    focus = panel.locator('[data-skill-form="focus"]')
+    flow = panel.locator('[data-skill-form="flow"]')
+    presets = panel.locator('[data-skill-loadout]')
+    meter = page.locator('#sword-intent')
+
+    def reload_book():
+        page.reload()
+        ready(page, 'khe-truc', timeout=30000)
+        expect(page.locator('#map-transition')).to_be_hidden(timeout=15000)
+        expect(meter).to_be_visible()
+        expect(meter).to_have_js_property('value', 0)
+        activate(shortcut)
+        activate(panel.locator('[data-skill-entry="van-kiem-quy-tong"]'))
+        expect(panel.locator('[data-skills-ultimate]')).to_be_visible()
+
+    # The next profile already learned all three arts before the new study requirements.
+    page.evaluate("""([key, learned]) => localStorage.setItem(key, JSON.stringify({
+        learned, slots:[null,...learned], sword:{mastery:{'van-kiem-quy-tong':60}}
+    }))""", [STORAGE, SWORD_ARTS])
+    reload_book()
+    expect(basic).to_have_attribute('aria-pressed', 'true')
+    activate(focus)
+    expect(focus).to_have_attribute('aria-pressed', 'true')
+    activate(presets.nth(1))
+    expect(focus).to_have_attribute('aria-pressed', 'true')
+    activate(flow)
+    reload_book()
+    expect(flow).to_have_attribute('aria-pressed', 'true')
+    activate(presets.first)
+    expect(focus).to_have_attribute('aria-pressed', 'true')
+    activate(page.locator('#feature-dialog .hud-dialog-close'))
+
+    # Fill the meter through real training hits, including the final strike of each combo.
+    target = page.locator('#target-button')
+    if touch:
+        target.tap()
+    else:
+        page.keyboard.press('KeyQ')
+    expect(target).to_have_attribute('aria-pressed', 'true')
+    deadline = monotonic() + 30
+    while meter.evaluate('el => el.value') < 100 and monotonic() < deadline:
+        if touch:
+            page.locator('#strike').tap()
+        else:
+            page.keyboard.press('KeyJ', delay=110)
+    expect(meter).to_have_js_property('value', 100)
+    expect(page.locator('#combo-count')).to_be_hidden()
+    ready_arts = page.locator('[data-cast-slot][data-sword-empowered]')
+    expect(ready_arts).to_have_count(3)
+
+    # Cancel a charge, then manually release a different ultimate on the locked post.
+    if touch:
+        with touch_session(page) as send:
+            send('touchStart', center(button(page, 3)))
+            expect(page.locator('.sword-charge')).to_be_visible()
+            send('touchCancel')
+    else:
+        page.keyboard.down('Digit3')
+        expect(page.locator('.sword-charge')).to_be_visible()
+        page.keyboard.press('Escape')
+        page.keyboard.up('Digit3')
+    expect(ready_arts).to_have_count(3)
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    activate(button(page, 2))
+    expect(meter).to_have_js_property('value', 0)
+    expect(ready_arts).to_have_count(0)
+    expect(page.locator('#hero-qi-value')).to_have_text('23 / 60')
+    # Vạn Kiếm has four waves and one final impact, but only one award and no self-charge.
+    page.wait_for_function("key => JSON.parse(localStorage.getItem(key)).sword.mastery['van-kiem-quy-tong'] === 61",
+                           arg=STORAGE, timeout=8000)
+    # Natural qi regeneration starts after the final impact.
+    expect(page.locator('#hero-qi-value')).not_to_have_text('23 / 60', timeout=8000)
+    assert page.evaluate("key => JSON.parse(localStorage.getItem(key)).sword.mastery['van-kiem-quy-tong']", STORAGE) == 61
+    expect(meter).to_have_js_property('value', 0)
+
+
 def run():
     handler = partial(QuietHandler, directory=ROOT)
     with BrowserTestServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
@@ -130,6 +216,7 @@ def run():
                 page.on('pageerror', lambda error: failures.append(str(error)))
                 page.add_init_script(f'({OBSERVE_CANVAS})()')
                 study(page, f'http://127.0.0.1:{server.server_port}/', touch)
+                sword_intent(page, touch)
                 assert not failures, failures
                 page.close()
                 print(f'Kiếm Phổ passed on {width}×{height}.', flush=True)

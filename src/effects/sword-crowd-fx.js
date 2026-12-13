@@ -8,6 +8,7 @@ import {flyingSwordEffect, flyingSwordTiming, ringHeight, ringRadius} from '../s
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
 import {moonSwordBladeAxes, moonSwordRecallStage, moonSwordSweepStages, moonSwordVolley} from '../skills/moon-sword.js';
 import {swordDomainEffect, swordDomainFlight, swordDomainTiming} from '../skills/sword-domain.js';
+import {riftProgress,swordArts} from '../skills/sword-arts.js';
 
 const local = cast => cast.local || cast.owner==='local';
 
@@ -226,9 +227,32 @@ function guard(ctx,project,who,front) {
   if (!front) ring(ctx,...project(who.x,who.y,21+(who.jumpHeight??0)),24,.73,false);
 }
 
-const renderers={flying,domain,heaven,cleave,moon,guardian,guard,wolves:drawGoldenWolf};
+function arts(ctx,project,cast,front,x,y) {
+  const {action,age,origin}=cast;
+  const {impactAt,radius,lane:half}=swordArts[action].effect;
+  const fade=1-seg(age,impactAt,impactAt+.36);
+  if (action==='rift-slash') {
+    const [ox,oy]=project(origin.x,origin.y);
+    const dx=x-ox,dy=y-oy;
+    if (!front) lane(ctx,ox,oy,{x:dx,y:dy},0,Math.hypot(dx,dy),half,age<impactAt,.72*fade);
+    else {
+      const progress=riftProgress(age);
+      blade(ctx,ox+dx*progress,oy+dy*progress-16,Math.atan2(dy,dx),1,.8*fade);
+    }
+    return;
+  }
+  if (!front) {
+    ring(ctx,x,y,radius,.86*fade,age<impactAt);
+    if (action==='star-vortex') ring(ctx,x,y,radius,.6*fade,false,1-(age*2)%1);
+  } else {
+    const rise=action==='myriad-swords' ? 95*(1-seg(age,impactAt-.32,impactAt)**2) : 0;
+    blade(ctx,x,y-21-rise,Math.PI/2,1.2,.83*fade);
+  }
+}
+
+const renderers={flying,domain,heaven,cleave,moon,guardian,guard,arts,wolves:drawGoldenWolf};
 const names=Object.keys(renderers);
-const padding={flying:365,domain:300,heaven:140,cleave:310,moon:160,guardian:245,guard:58,wolves:70};
+const padding={flying:365,domain:300,heaven:140,cleave:310,moon:160,guardian:245,guard:58,wolves:70,arts:315};
 
 // Select detail from *visible* work, counting large fields more heavily.
 // Once simplified, a remote cast finishes at that level to avoid replaying
@@ -256,18 +280,18 @@ export function createSwordCrowdFx() {
     // The rich compositor skips drawing without OffscreenCanvas. Keep cues
     // visible on older mobile browsers by using ordinary canvas stamps.
     const fallback=typeof OffscreenCanvas==='undefined';
-    if ((fallback && !globalThis.document?.createElement) || !names.some(name=>groups[name].length)) return groups;
+    if ((fallback && !globalThis.document?.createElement) || !names.some(name=>groups[name]?.length)) return groups;
     const view=canvasViewport(ctx);
     let load=0;
     const visible={};
     for (const name of names) {
       const pad=padding[name];
-      visible[name]=groups[name].filter(cast=>{
+      visible[name]=(groups[name] ?? []).filter(cast=>{
         const anchor=name==='guardian'?cast.owner:cast;
         const [x,y]=project(anchor.x,anchor.y);
         const above=name==='domain'?560:name==='heaven'?cast.profile.height+210:pad+70;
         if (outsideViewport(view,x,y,pad,above)) return false;
-        load+=name==='domain' ? 3 : name==='cleave' ? 2 : 1;
+        load+=name==='domain' || cast.action==='myriad-swords' ? 3 : name==='cleave' || name==='arts' ? 2 : 1;
         return true;
       });
     }
@@ -277,6 +301,7 @@ export function createSwordCrowdFx() {
     ctx.imageSmoothingEnabled=false;
     for (const name of names) {
       visible[name]=visible[name].filter(cast=>{
+        if (name==='arts' && local(cast)) return true;
         if (!fallback && (local(cast) || cast===groups.localGuardian || (!crowded && !compact.has(cast)))) return true;
         compact.add(cast);
         // Do not blend a transparent full-screen layer for ground-only cues.

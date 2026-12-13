@@ -113,7 +113,7 @@ export function createMap(ctx, atlases, player) {
   }
 
   function createOverview() {
-    const overview=canvas(560,384);
+    const overview=canvas(mapWidth/2,mapHeight/2);
     const g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);

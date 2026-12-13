@@ -2,6 +2,10 @@
 // resources and targets at execution rather than reserving qi or a cooldown.
 export function createSwordActionBuffer(combat, active, clock = () => performance.now()) {
   let pending;
+  function clear() {
+    if (pending?.action==='rift-slash') combat.cancelRiftCharge?.();
+    pending=undefined;
+  }
   return {
     get action() { return pending?.action; },
     queue(action, cast, cooldown=0, explicitAim) {
@@ -12,19 +16,17 @@ export function createSwordActionBuffer(combat, active, clock = () => performanc
       // again here would invalidate it if the player changes locks.
       const aim = explicitAim || action==='jump' || action==='sword-guard' || action==='guardian-sword'
         ? undefined : combat.captureSwordAim?.();
+      if (pending?.action!==action) clear();
       pending = {action, cast, aim, expires:clock() + window * 1000};
       return true;
     },
     flush() {
       if (!pending) return;
-      if (!active() || clock() >= pending.expires) {
-        pending = undefined;
-        return;
-      }
+      if (!active() || clock() >= pending.expires) return clear();
       const {cast,aim}=pending;
       if (aim ? combat.withSwordAim(aim,cast) : cast()) pending = undefined;
     },
-    clear() { pending = undefined; }
+    clear
   };
 }
 
@@ -78,6 +80,15 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
     castHeavenSword:cast(combat.castHeavenSword),
     castMoonSword:cast(combat.castMoonSword),
     castSwordLunge:cast(combat.castSwordLunge,true),
+    beginRiftCharge() {
+      if (!ready()) return false;
+      if (swordActions.action==='rift-slash') swordActions.clear();
+      return combat.beginRiftCharge();
+    },
+    cancelRiftCharge:combat.cancelRiftCharge,
+    castSwordArt(action,aim,empowered=false) {
+      return cast(target=>combat.castSwordArt(action,target,empowered),action==='rift-slash')(aim);
+    },
     castFlyingSword:cast(combat.castFlyingSword),
     dash(){
       if (!combat.requestDash()) return;

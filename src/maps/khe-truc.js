@@ -537,6 +537,15 @@ export function createMap(ctx, atlases) {
   }
 
   return {
+    createOverview() {
+      const overview=canvas(mapWidth,mapHeight),g=overview.getContext('2d');
+      g.drawImage(ground,0,0);
+      for(const {x,y,w,h,art,covers} of objects) {
+        const image=art??covers?.[0];
+        if(image) g.drawImage(image,x-w/2,y-h,w,h);
+      }
+      return overview;
+    },
     title: 'Võ Quán Khê Trúc', spawn, mapWidth, mapHeight, ground, objects, terrainNoise, trainingPosts, environment,
     canWalk, createRenderer, wildCranes,
     leavesFootprint: (x,y) => !waterAt(x,y,4),

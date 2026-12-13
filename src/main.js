@@ -47,6 +47,8 @@ import { availableSwordStudies, learnSwordSkill, swordQiCost } from './skills/sw
 import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
+import { swordArts } from './skills/sword-arts.js';
+import { castWithSwordIntent, swordIntent, swordIntentMax, syncSwordIntent, useOnlineSwordIntent } from './skills/sword-intent.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
@@ -59,7 +61,7 @@ import { bindPowerNotice } from './ui/power-notice.js';
 import { bindProgressionDebug } from './ui/progression-debug.js';
 import { groundPoint } from './skills/ground-aim.js';
 import { returnTalisman, talismanBook, talismanSkills } from './skills/talisman.js';
-import { bindHotbarPassives, bindSkillHotbar } from './ui/skill-hotbar.js';
+import { bindHotbarPassives, bindSkillHotbar, bindSwordIntent } from './ui/skill-hotbar.js';
 import { bindSwordAim } from './ui/sword-aim-input.js';
 import {bindMountSupportStatus} from './ui/crane-support-hud.js';
 import { bindRewardToasts } from './ui/reward-toasts.js';
@@ -302,6 +304,7 @@ const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
 const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
+const renderSwordIntent = bindSwordIntent(playerPanel, skillBar);
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
 const renderHotbarPassives = bindHotbarPassives(document.querySelector('.hud-root-passives'));
 const aimHint = document.querySelector('#skill-aim-hint');
@@ -337,6 +340,8 @@ function showPracticePath(path) {
 }
 
 function showSkillHotbar(hero) {
+  if (hero.hp <= 0) syncSwordIntent(hero.player, 0);
+  renderSwordIntent(hero, practicePath === 'sword');
   renderHotbarPassives(hero);
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
   bodySealReadout.hidden=practicePath!=='body';
@@ -475,6 +480,10 @@ function flushSwordPractice() {
   clearTimeout(noticeTimeout);
   noticeTimeout = setTimeout(() => { swordNotice.hidden = true; }, 3000);
 }
+
+presence.onSwordIntent(value => {
+  if (onlineAccount && player && !player.testSpiritRoots) syncSwordIntent(player, value);
+});
 
 presence.onSwordPractice(event => {
   if (liveHero && onlineAccount && practicePath === 'sword' && !player.testSpiritRoots) applySwordImpact(liveHero, event);
@@ -772,6 +781,9 @@ const showFeature = bindFeatureDialog(featureDialog, {
   assignPassive(slot, id) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
   },
+  selectSwordForm(id, form) {
+    return canEditSword() && updateSwordBook(player.skillBook.sword.selectForm(id, form));
+  },
   switchSwordPreset(index) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.switchPreset(index));
   },
@@ -882,7 +894,7 @@ function showHero(hero, combatPower, noticeOptions) {
   showCultivation(cultivation);
   if (quietSeatDialog.open) seat.render();
   showPowerNotice(combatPower, noticeOptions);
-  minimap.draw(hero, false);
+  minimap.draw(hero, mapDialog.open);
 }
 
 const mainQuestButton = document.querySelector('#journey-objective');
@@ -1227,8 +1239,12 @@ function castAutoSkill(target,distance) {
       const aim=aimed?aimPoint:undefined;
       if (skillCasting.castSkill(hero,skill,selected=>castPracticeSkill(selected,aim))) return true;
     } else {
-      const range=swordAutoRanges[skill.action];
-      const usesLockedPoint=['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
+      const art=swordArts[skill.action]?.effect;
+      // Reserve a charged art for the player's next manual command, including its cooldown.
+      if (art && swordIntent(hero.player) === swordIntentMax) continue;
+      // Auto presses once. The longer Rift dash requires a manual hold.
+      const range=art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
+      const usesLockedPoint=Boolean(art) || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
       if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
       const previous=hero.direction;
       if (facing) hero.direction=facing;
@@ -1239,7 +1255,10 @@ function castAutoSkill(target,distance) {
   return false;
 }
 
-function performSwordSkill(session,skill,aim) {
+function performSwordSkill(session,skill,aim,manual=false) {
+  if (Object.hasOwn(swordArts,skill.action)) {
+    return castWithSwordIntent(liveHero.player, skill, manual, empowered => session.castSwordArt(skill.action,aim,empowered));
+  }
   if (skill.action === 'sword-lunge') return session.castSwordLunge(aim);
   if (skill.action === 'guardian-sword') return session.castGuardianSword();
   if (skill.action === 'heaven-sword') return session.castHeavenSword(aim);
@@ -1262,10 +1281,12 @@ function castSwordSlot(state,aim) {
   const {session,hero,skill}=state;
   const cooldown=skillCasting.remaining(hero.player,skill.id);
   const cast=()=>swordPressAllowed(state) &&
-    skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim));
+    skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim,true));
   if (!cooldown && cast()) {
     if (skill.action!=='sword-guard' && skill.action!=='guardian-sword') session.swordActions?.clear();
-  } else session.swordActions?.queue(skill.action,cast,cooldown,aim);
+    return true;
+  }
+  return session.swordActions?.queue(skill.action,cast,cooldown,aim);
 }
 
 const swordAim=bindSwordAim({
@@ -1640,7 +1661,7 @@ view.addEventListener('wheel', event => {
   // Ctrl-wheel includes browser pinch gestures and should keep its browser behavior.
   if (!game || pendingMap || playBlocked || isDialogOpen() || event.ctrlKey || event.metaKey || !event.deltaY) return;
   event.preventDefault();
-  if (!maps.get(activeMap)?.fixedCamera) cameraZoom.zoomBy(event.deltaY,event.deltaMode);
+  cameraZoom.zoomBy(event.deltaY,event.deltaMode);
 }, {passive:false});
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
@@ -2001,7 +2022,7 @@ async function showMap(id, route) {
     setResolution(id);
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, cameraZoom.update)
-      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update);
+      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update, id);
     let authorizedPosition;
     if (onlineAccount && id!==activeMap) {
       try {
@@ -2026,7 +2047,7 @@ async function showMap(id, route) {
       nextGame.setPracticePath?.(nextPath);
       nextGame.start();
       phase = 'Vẽ bản đồ nhỏ';
-      minimap.setWorld(nextGame.world);
+      minimap.setWorld(nextGame.world,id);
       if (liveHero) minimap.draw(liveHero, false);
     } catch (error) {
       nextGame.dispose?.();
@@ -2251,6 +2272,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
   if (game && liveHero && !pendingMap) {
     const {x,y} = liveHero;
     const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
+    snapshot.skills.formsVersion = 1;
     attachSwordProofs(player, snapshot);
     const {initiation,breakthroughPills}=snapshot.cultivation;
     snapshot.cultivation={breakthroughPills,initiation:{learned:initiation.learned,element:initiation.element}};
@@ -2843,6 +2865,7 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    useOnlineSwordIntent(player);
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;
     if (initialPosition?.map===seaMapId) {

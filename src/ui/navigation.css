@@ -55,7 +55,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  image-rendering: auto;
 }
 
 .hud-minimap-bezel {
@@ -232,7 +232,7 @@
   max-width: 100%;
   max-height: min(53dvh, 480px);
   object-fit: contain;
-  image-rendering: pixelated;
+  image-rendering: auto;
   cursor: var(--game-cursor), crosshair;
 }
 #map-route-hint { margin: 8px 0 0; color: var(--muted); font-size: .85em }
@@ -242,7 +242,8 @@
 #map-zone-title { margin: 0; color: var(--jade); overflow-wrap: anywhere }
 .hud-map-key { margin: 0; color: var(--muted); font-size: .86em }
 .hud-map-key b { color: #ffebac }
-.hud-map-key span:last-child b { color: #cfa979 }
+.hud-map-key span:nth-child(2) b { color: #cfa979 }
+#map-npc-key b { color: #84ffce }
 #map-switcher { margin-top: 12px }
 #map-list { display: flex; flex-wrap: wrap; gap: 5px }
 #map-list button {
@@ -469,7 +470,7 @@ body.mouse-controls #world { cursor: var(--game-cursor), crosshair }
   .hud-shortcuts .mobile-achievements-label { display: block }
 }
 
-@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 300px) {
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 312px) {
   .game-shell:has(#mobile-feature-toggle[aria-expanded="true"]) .hud-journey {
     margin-block-start: calc(var(--mobile-feature-bottom) - var(--mobile-top));
     width: min(var(--mobile-sidebar-width), calc(100cqw - var(--mobile-left) - var(--mobile-right)

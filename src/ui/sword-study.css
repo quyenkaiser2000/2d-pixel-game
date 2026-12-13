@@ -13,3 +13,60 @@
   font-weight:600;
   text-shadow:0 1px 2px #081a20;
 }
+
+.hud-intent {
+  --meter-border:#b39bce;
+  --meter-track:#211f38;
+  --meter-fill:linear-gradient(#ceb6fb, #8b68bb 35%, #553884 85%);
+}
+.hud-intent label { color:#e3d1ff; text-shadow:0 1px 2px #111923, 0 0 3px #111923 }
+.hud-intent[data-ready] {
+  --meter-border:#fff3bb;
+  --meter-fill:linear-gradient(#ffdf94, #bc7c38 36%, #925323 84%);
+}
+.hud-intent[data-ready] label { color:#ffe19a; font-weight:700 }
+.hud-intent .hud-meter-track { container-type:inline-size }
+.hud-intent .hud-meter-value { font-size:clamp(11px, 6.3cqw, 15px) }
+.hud-intent-hint { display:none }
+@container (max-width:64px) {
+  #sword-intent-value { word-spacing:-.4em }
+}
+@container (min-width:150px) {
+  .game-shell:has([data-sword-empowered][aria-disabled="false"]) .hud-intent-hint { display:inline }
+  .hud-intent .hud-meter-value { word-spacing:-.15em }
+  .hud-intent-hint::before { content:" · " }
+}
+
+.hud-skill[data-sword-empowered] {
+  box-shadow:inset 0 0 0 2px #d29654, 0 0 5px #f6942877;
+}
+.hud-skill[data-sword-empowered]:not([aria-disabled="true"]) {
+  box-shadow:inset 0 0 0 2px #fff2b2, 0 0 0 1px #ffbc52, 0 0 10px #ffbf49ce;
+}
+.hud-skill[data-sword-empowered]::after {
+  content:"";
+  position:absolute;
+  left:50%;
+  top:1px;
+  width:clamp(5px,.62cqw,9px);
+  aspect-ratio:1;
+  transform:translateX(-50%) rotate(45deg);
+  background:#fffbd6;
+  box-shadow:0 0 0 1px #865128, 0 0 5px 1px #ffb43c;
+  pointer-events:none;
+}
+.hud-skill[data-sword-empowered][aria-disabled="true"]::after { opacity:.65 }
+@media (orientation:landscape) and (pointer:coarse) and (hover:none) and (max-height:540px) {
+  /* Keep the quest and joystick clear by using the space below the portrait. */
+  .hud-player:has(.hud-intent:not([hidden])) .hud-portrait { margin-bottom:23px }
+  .hud-vitals .hud-intent {
+    position:absolute;
+    left:5px;
+    bottom:5px;
+    width:clamp(44px, 5.8cqw + 6px, 58px);
+    grid-column:auto;
+    grid-template-columns:minmax(0,1fr);
+    row-gap:0;
+    text-align:center;
+  }
+}

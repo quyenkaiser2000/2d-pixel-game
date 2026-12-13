@@ -1,4 +1,5 @@
 import {masteryThresholds, swordPassives} from './sword-study.js';
+import {swordForms, swordFormThreshold} from './sword-forms.js';
 
 export const dailyTrainingLimit = 30;
 const dayOffset = 7 * 60 * 60 * 1000; // Cùng giờ đổi ngày với lượt vào bí cảnh.
@@ -15,6 +16,7 @@ const isPreset = index => Number.isInteger(index) && index >= 0 && index < prese
 const isPassiveSlot = slot => Number.isInteger(slot) && slot >= 1 && slot <= passiveCount;
 const pointsUpTo = (value, limit) => Number.isSafeInteger(value) && value > 0 ? Math.min(value, limit) : 0;
 const maxXP = masteryThresholds.at(-1);
+const saveForms = forms => forms.size ? {forms:Object.fromEntries(forms)} : {};
 
 function readTraining(record) {
   const day = record?.day;
@@ -44,6 +46,26 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
   }
   const training = readTraining(saved?.training);
 
+  function allowsForm(id, form) {
+    return mastery.get(id) >= swordFormThreshold && swordForms(id).some(choice => choice.id === form);
+  }
+
+  function readForms(source) {
+    const choices = new Map();
+    if (source) for (const id of mastery.keys()) {
+      if (allowsForm(id, source[id])) choices.set(id, source[id]);
+    }
+    return choices;
+  }
+
+  let forms = readForms(saved?.forms);
+  function selectForm(id, form) {
+    if (form === null) return forms.delete(id);
+    if (forms.get(id) === form || !allowsForm(id, form)) return false;
+    forms.set(id, form);
+    return true;
+  }
+
   function passiveSlots(ids) {
     const result = Array(passiveCount).fill(null);
     if (Array.isArray(ids)) {
@@ -56,22 +78,23 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
   }
   let passives = passiveSlots(saved?.passives);
   let preset = isPreset(saved?.preset) ? saved.preset : 0;
-  // The current layout is always stored in skills.slots and sword.passives.
+  // The current layout lives in skills.slots, sword.passives and sword.forms.
   // Only inactive presets own a second set of slots.
   const presets = Array.from({length:presetCount}, (_, index) => {
     const layout = Array.isArray(saved?.presets) && saved.presets[index];
     if (index === preset || !Array.isArray(layout?.slots)) return null;
-    return {slots:normalizeSlots(layout.slots), passives:passiveSlots(layout.passives)};
+    return {slots:normalizeSlots(layout.slots), passives:passiveSlots(layout.passives), forms:readForms(layout.forms)};
   });
 
   function switchPreset(index) {
     if (!enabled || !isPreset(index) || index === preset) return false;
-    presets[preset] = {slots:getSlots(), passives:passives.slice()};
+    presets[preset] = {slots:getSlots(), passives:passives.slice(), forms:new Map(forms)};
     const next = presets[index];
     // First use copies the current layout, so all equipped skills stay usable.
     if (next) {
       setSlots(next.slots);
       passives = next.passives;
+      forms = next.forms;
     }
     presets[index] = null;
     preset = index;
@@ -124,14 +147,17 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
     return {
       mastery:Object.fromEntries(mastery), training:{...training},
       ...(confirmed.size ? {confirmed:Object.fromEntries(confirmed)} : {}),
-      learned:[...learned], passives:passives.slice(), preset,
-      presets:presets.map(layout => layout && {slots:layout.slots.slice(), passives:layout.passives.slice()})
+      learned:[...learned], passives:passives.slice(), preset, ...saveForms(forms),
+      presets:presets.map(layout => layout && {
+        slots:layout.slots.slice(), passives:layout.passives.slice(), ...saveForms(layout.forms)
+      })
     };
   }
 
   return {
     get preset() { return preset; },
-    switchPreset, learnPassive, assignPassive, award, trainingLeft, snapshot,
+    switchPreset, selectForm, learnPassive, assignPassive, award, trainingLeft, snapshot,
+    form:id => forms.get(id) ?? null,
     hasLearned:id => learned.has(id),
     equipped:id => learned.has(id) && passives.includes(id),
     passiveAt:slot => isPassiveSlot(slot) ? passives[slot - 1] : null,

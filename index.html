@@ -108,6 +108,16 @@
               <span id="hero-stamina-value" class="hud-meter-value" aria-hidden="true"></span>
             </div>
           </div>
+          <div class="hud-meter hud-intent" hidden>
+            <label for="sword-intent">Kiếm Ý</label>
+            <div class="hud-meter-track">
+              <progress id="sword-intent" aria-description="Khi đầy, tự chọn một tuyệt kỹ để tiêu 100 Kiếm Ý. Auto giữ lại Kiếm Ý."></progress>
+              <span class="hud-meter-value" aria-hidden="true">
+                <span id="sword-intent-value"></span>
+                <span class="hud-intent-hint">Bấm ô sáng</span>
+              </span>
+            </div>
+          </div>
         </div>
       </section>
       <section id="boss-ranking-hud" class="hud-boss-ranking" aria-labelledby="boss-ranking-hud-title" hidden>
@@ -375,6 +385,7 @@
       <p class="hud-map-key">
         <span><b aria-hidden="true">▲</b> Vị trí của bạn</span>
         <span><b aria-hidden="true">◆</b> Địa danh</span>
+        <span id="map-npc-key"><b aria-hidden="true">●</b> NPC</span>
       </p>
     </div>
     <div class="hud-map-space">

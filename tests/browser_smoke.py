@@ -944,7 +944,7 @@ def skills_hud(page, url, touch=False):
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(entries).to_have_count(10)
+    expect(entries).to_have_count(13)
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -1028,7 +1028,7 @@ def skills_hud(page, url, touch=False):
         activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
     activate(shortcut)
-    expect(entries).to_have_count(10)
+    expect(entries).to_have_count(13)
     expect(skill).to_be_visible()
     for skill_id in (
         'kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'
@@ -1040,24 +1040,59 @@ def skills_hud(page, url, touch=False):
 
     roots_key = 'luyen-kiem:spirit-roots:v1:thanh-van'
     skills_key = 'luyen-kiem:skills:v1:thanh-van'
-    previous = page.evaluate('keys => keys.map(key => localStorage.getItem(key))', [roots_key, skills_key])
+    journey_key = 'luyen-kiem:journey:v1:thanh-van'
+    saved_keys = [roots_key, skills_key, journey_key]
+    previous = page.evaluate('keys => keys.map(key => localStorage.getItem(key))', saved_keys)
     try:
-        page.evaluate("""([roots, skills]) => {
+        page.evaluate("""([roots, skills, journey]) => {
+          localStorage.setItem(journey, JSON.stringify({tier:'luyen-khi-5'}));
           localStorage.setItem(roots, JSON.stringify({awakened:true, rootIds:['hoa','thuy']}));
           localStorage.setItem(skills, JSON.stringify({
-            learned:['liet-hoa-chuong','ngu-kiem-phi-hong'],
-            slots:[null,'liet-hoa-chuong','ngu-kiem-phi-hong']
+            learned:['liet-hoa-chuong','ngu-kiem-phi-hong','tang-phong-bo','luong-nghi-hoi-kiem'],
+            slots:[null,'liet-hoa-chuong','ngu-kiem-phi-hong'],
+            sword:{mastery:{'ngu-kiem-phi-hong':60,'tang-phong-bo':15,'luong-nghi-hoi-kiem':15}}
           }));
-        }""", [roots_key, skills_key])
+        }""", saved_keys)
         page.reload()
         ready(page, 'khe-truc')
         expect(page.locator('[data-cast-slot="2"]')).to_have_count(0)
         expect(page.locator('[data-cast-slot="3"]')).to_have_accessible_name('Ô 3, Ngự Kiếm Phi Hồng')
+
+        arts = ['van-kiem-quy-tong', 'nhat-kiem-cach-the', 'kiem-dan-tinh-ha']
+        activate(shortcut)
+        for slot, skill_id in enumerate(arts, 4):
+            activate(panel.locator(f'[data-skill-entry="{skill_id}"]'))
+            expect_skill_icon(panel.locator('[data-skills-seal]'), skill_id)
+            assert panel.locator('[data-skills-name]').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+            total = panel.locator('[data-skills-damage-total]')
+            if skill_id == 'van-kiem-quy-tong':
+                expect(total).to_be_visible()
+                wave, final = panel.locator('[data-skill-stage-damage]').all_text_contents()
+                expect(total.locator('td')).to_have_text(str(4 * int(wave) + int(final)))
+            else:
+                expect(total).to_be_hidden()
+            expect(panel.locator('[data-skills-ultimate]')).to_be_visible()
+            preview = panel.locator('[data-skills-empowered]')
+            stages = panel.locator('[data-skill-stage-damage]')
+            base = stages.all_text_contents()
+            activate(preview)
+            expect(preview).to_have_attribute('aria-pressed', 'true')
+            assert int(stages.last.text_content()) > int(base[-1])
+            activate(preview)
+            expect(stages).to_have_text(base)
+            activate(panel.locator('[data-skills-action="learn"]'))
+            activate(panel.locator('[data-skills-action="assign"]'))
+            activate(panel.locator(f'[data-skill-slot="{slot}"]'))
+        activate(dialog.locator('.hud-dialog-close'))
+        page.reload()
+        ready(page, 'khe-truc', timeout=15000)
+        for slot, skill_id in enumerate(arts, 4):
+            expect_skill_icon(page.locator(f'[data-cast-slot="{slot}"] .hud-skill-art'), skill_id)
     finally:
         page.evaluate("""entries => entries.forEach(([key, value]) => {
           if (value === null) localStorage.removeItem(key);
           else localStorage.setItem(key, value);
-        })""", list(zip([roots_key, skills_key], previous)))
+        })""", list(zip(saved_keys, previous)))
         page.reload()
         ready(page, 'khe-truc')
 
@@ -2492,7 +2527,7 @@ def mobile_landscape_fullscreen(page):
 
 def mobile_landscape_hud(browser, url):
     wide = {'width': 844, 'height': 390}
-    viewports = (wide, {'width': 667, 'height': 375}, {'width': 568, 'height': 320}, {'width': 568, 'height': 280})
+    viewports = (wide, {'width': 667, 'height': 375}, {'width': 568, 'height': 320}, {'width': 568, 'height': 302}, {'width': 568, 'height': 280})
     touch_page = browser.new_page(viewport=wide, has_touch=True, is_mobile=True, reduced_motion='reduce')
     try:
         touch_page.add_init_script(f'({OBSERVE_CANVAS})()')

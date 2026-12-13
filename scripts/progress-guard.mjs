@@ -161,13 +161,26 @@ function guardSwordBook(base, claim, accountId, notes) {
     }
   }
 
+  // Đổi bộ trên hồ sơ đã duyệt trước để Biến thức nằm đúng bộ khi máy khách cũ
+  // gửi bố trí ô mới. Cờ formsVersion phân biệt gỡ hết Biến thức với chưa hỗ trợ.
+  sword.switchPreset(claim.sword?.preset);
   const accepted = book.snapshot();
   if (Array.isArray(claim.slots)) accepted.slots = claim.slots;
-  // Bản cũ không biết Kiếm Phổ. Chỉ thay bố trí khi có gửi, lọc lại mọi ô theo danh sách đã duyệt.
   if (claim.sword) {
-    const {preset, presets, passives} = claim.sword;
-    accepted.sword = {...accepted.sword, preset, presets, passives};
+    const prior = accepted.sword;
+    const {passives, forms, presets} = claim.sword;
+    const legacy = claim.formsVersion !== 1;
+    const layouts = legacy && prior && Array.isArray(presets)
+      ? prior.presets.map((saved, i) => {
+          const incoming = presets[i];
+          if (!Array.isArray(incoming?.slots)) return saved;
+          return {slots:incoming.slots, passives:incoming.passives, forms:incoming.forms ?? saved?.forms};
+        })
+      : presets;
+    accepted.sword = {...prior, passives:passives ?? prior?.passives,
+      forms:forms ?? (legacy ? prior?.forms : undefined), presets:layouts ?? prior?.presets};
   }
+  // Lọc lại mọi ô và Biến thức theo chiêu đã học và điểm máy chủ vừa xác nhận.
   return createSkillBook(catalog, accepted).snapshot();
 }
 

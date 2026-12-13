@@ -1,6 +1,6 @@
 # Kế hoạch kỹ năng Kiếm Tu
 
-> **Bản đã triển khai** có 10 võ kỹ, 6 tâm pháp, 5 bậc thông thạo và 3 bộ chiêu. Dẫn Khí Quy Kiếm là tâm pháp. Xem [cách chơi Kiếm Phổ](../README.md#kiếm-phổ) và [danh mục hiện hành](../src/skills/sword-study.js). Các phần bên dưới lưu lại ý tưởng thiết kế ban đầu.
+> **Bản đã triển khai** có 13 võ kỹ, 6 tâm pháp, 5 bậc thông thạo và 3 bộ chiêu. Mỗi võ kỹ mở hai Biến thức ở 60 điểm. Ba võ kỹ mới dùng 100 Kiếm Ý để thi triển Tuyệt kỹ. Dẫn Khí Quy Kiếm là tâm pháp. Xem [cách chơi Kiếm Phổ](../README.md#kiếm-phổ) và [danh mục hiện hành](../src/skills/sword-study.js). Các phần bên dưới lưu lại ý tưởng thiết kế ban đầu.
 
 ## Giai và cấp của võ kỹ
 

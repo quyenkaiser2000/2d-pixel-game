@@ -1,16 +1,19 @@
 """BROWSER_EXECUTABLE=/usr/bin/chromium python tests/sword_aim_smoke.py"""
 
+import json
 import os
+from contextlib import contextmanager
 from functools import partial
 from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
-from browser_smoke import ROOT, BrowserTestServer, QuietHandler, OBSERVE_CANVAS, ready
+from browser_smoke import ROOT, BrowserTestServer, QuietHandler, OBSERVE_CANVAS, expect_skill_icon, ready
 
 
-SKILLS = """() => {
-  const learned = ['tang-phong-bo','thien-kiem-tram','thien-kiem-liet-dia','kim-lang-phe','ngu-kiem-phi-hong'];
+SKILLS = ['tang-phong-bo', 'thien-kiem-tram', 'thien-kiem-liet-dia', 'kim-lang-phe', 'ngu-kiem-phi-hong']
+SWORD_ARTS = ['van-kiem-quy-tong', 'nhat-kiem-cach-the', 'kiem-dan-tinh-ha']
+EQUIP = """learned => {
   localStorage.setItem('luyen-kiem:skills:v1:thanh-van', JSON.stringify({learned,slots:[null,...learned]}));
 }"""
 
@@ -168,7 +171,8 @@ def desktop(page):
     expect(lock).to_have_attribute('aria-pressed', 'true')
 
 
-def landscape(page):
+@contextmanager
+def touch_session(page):
     cdp = page.context.new_cdp_session(page)
 
     def touch(event, *points):
@@ -176,6 +180,13 @@ def landscape(page):
             {'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(points, 1)]})
 
     try:
+        yield touch
+    finally:
+        cdp.detach()
+
+
+def landscape(page):
+    with touch_session(page) as touch:
         skill = center(button(page, 5))
         drag = (skill[0] - 36, skill[1] - 30)
         # Returning the stick to neutral after dragging ends the gesture.
@@ -211,8 +222,6 @@ def landscape(page):
         touch('touchEnd')
         released(page, 3, cast=True)
         expect(page.locator('#hero-qi-value')).to_have_text('35 / 60')
-    finally:
-        cdp.detach()
 
 
 def portrait(page):
@@ -227,19 +236,110 @@ def portrait(page):
     released(page, 2, cast=True)
 
 
+def van_kiem_mouse(page):
+    for slot, skill_id in enumerate(SWORD_ARTS, 2):
+        expect_skill_icon(button(page, slot).locator('.hud-skill-art'), skill_id)
+
+    page.mouse.move(*center(button(page, 2)))
+    page.mouse.down()
+    page.mouse.move(*world_point(page, 570, 290), steps=3)
+    aiming(page, 2)
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    page.mouse.up()
+    released(page, 2, cast=True)
+    expect(page.locator('#hero-qi-value')).to_have_text('22 / 60')
+
+
+def nhat_kiem_keyboard(page):
+    page.mouse.move(*world_point(page, 723, 321))
+    page.keyboard.down('Digit3')
+    aiming(page, 3)
+    page.keyboard.press('Escape')
+    page.keyboard.up('Digit3')
+    released(page, 3)
+
+    # Charge in place for the full 1.2 seconds, then rush toward the cursor.
+    page.keyboard.down('Digit3')
+    aiming(page, 3)
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('100%')
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    page.keyboard.up('Digit3')
+    released(page, 3, cast=True)
+    expect(page.locator('#hero-qi-value')).to_have_text('42 / 60')
+    # The uncharged 94-unit rush from (640, 358) cannot reach this far.
+    page.wait_for_function('courtyardHero.x > 780 && courtyardHero.y < 308', timeout=4000)
+
+
+def nhat_kiem_touch(page):
+    with touch_session(page) as touch:
+        skill = center(button(page, 3))
+        drag = (skill[0] - 50, skill[1] - 24)
+        # A stationary hold charges along the default axis. Once dragged,
+        # returning to neutral must cancel instead of silently using that axis.
+        touch('touchStart', skill)
+        aiming(page, 3)
+        expect(page.locator('.sword-charge')).to_be_visible()
+        touch('touchMove', drag)
+        touch('touchMove', skill)
+        touch('touchEnd')
+        released(page, 3)
+        for end in ('touchCancel', 'touchEnd'):
+            touch('touchStart', skill)
+            touch('touchMove', drag)
+            aiming(page, 3)
+            expect(page.locator('#sword-aim-stick')).to_be_visible()
+            expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+            touch(end)
+            released(page, 3, cast=end == 'touchEnd')
+        expect(page.locator('#hero-qi-value')).to_have_text('42 / 60')
+        page.wait_for_function('courtyardHero.x < 584 && courtyardHero.y < 338', timeout=4000)
+
+
+def nhat_kiem_tap(page):
+    button(page, 3).tap()
+    released(page, 3, cast=True)
+    expect(page.locator('#hero-qi-value')).to_have_text('42 / 60')
+    # Holding through the early part of cooldown cannot start a second charge.
+    page.keyboard.down('Digit3')
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('Đang hồi chiêu')
+    expect(page.locator('.sword-charge')).to_be_hidden()
+    page.keyboard.up('Digit3')
+    released(page, 3, cast=True)
+    expect(page.locator('#hero-qi-value')).to_have_text('42 / 60')
+
+
+def tinh_ha_placement(page):
+    # Training posts must not steal a ground cast without a target lock.
+    button(page, 4).tap()
+    aiming(page, 4)
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('Chọn điểm')
+    expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
+    page.touchscreen.tap(*world_point(page, 570, 300))
+    released(page, 4, cast=True)
+    expect(page.locator('#hero-qi-value')).to_have_text('38 / 60')
+
+
 def run():
     handler = partial(QuietHandler, directory=ROOT)
     with BrowserTestServer(('127.0.0.1', 0), handler) as server, sync_playwright() as pw:
         Thread(target=server.serve_forever, daemon=True).start()
         browser = pw.chromium.launch(executable_path=os.getenv('BROWSER_EXECUTABLE'))
         try:
-            for scenario, width, height in [(desktop, 1280, 720), (landscape, 844, 390), (portrait, 390, 844)]:
-                mobile = scenario is not desktop
+            for scenario, width, height, mobile, skills in [
+                (desktop, 1280, 720, False, SKILLS),
+                (landscape, 844, 390, True, SKILLS),
+                (portrait, 390, 844, True, SKILLS),
+                (van_kiem_mouse, 1280, 720, False, SWORD_ARTS),
+                (nhat_kiem_keyboard, 1280, 720, False, SWORD_ARTS),
+                (nhat_kiem_touch, 844, 390, True, SWORD_ARTS),
+                (nhat_kiem_tap, 390, 844, True, SWORD_ARTS),
+                (tinh_ha_placement, 390, 844, True, SWORD_ARTS),
+            ]:
                 page = browser.new_page(viewport={'width': width, 'height': height}, has_touch=mobile, is_mobile=mobile)
                 failures = []
                 page.on('pageerror', lambda error: failures.append(str(error)))
                 page.add_init_script(f'({OBSERVE_CANVAS})()')
-                page.add_init_script(f'({SKILLS})()')
+                page.add_init_script(f'({EQUIP})({json.dumps(skills)})')
                 page.goto(f'http://127.0.0.1:{server.server_port}/#khe-truc')
                 ready(page, 'khe-truc', timeout=15000)
                 expect(page.locator('#map-transition')).to_be_hidden(timeout=15000)

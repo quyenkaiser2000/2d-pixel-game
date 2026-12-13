@@ -1,3 +1,4 @@
+import {entrancePerson} from '../npcs/people.js';
 import {cameraRecoil,swordFighter} from '../effects/sword-response.js';
 import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, viewWidth, viewHeight} from '../engine/pixels.js';
@@ -21,6 +22,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
   const {wolf,wolfHome,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
   const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween,campAtlases}=sprites;
+
+  const scout=entrancePerson('rung-tuyet',world,campAtlases.entrancePeople,reducedEffects);
 
   function drawSwordTelegraph() {
     if (fight.index<0) return;
@@ -421,6 +424,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.translate(-cx,-cy);
     drawDashGhosts();
     const activeLayers = [{ y:hero.y, draw:() => { drawAfterimages(); drawHero(); } }];
+    if (scout) activeLayers.push({y:scout.y,draw:()=>scout.draw(ctx)});
     for (const mark of storyMarks()) {
       if (mark.x>=cx-60 && mark.x<=cx+width+60 && mark.y>=cy && mark.y<=cy+height+40) {
         activeLayers.push({y:mark.y, draw:()=>drawStoryMark(mark)});

@@ -146,7 +146,7 @@ export function createMap(ctx,atlases,player) {
   function drawObject(g,item,time,reduced=false) {
     if(item.image) drawSprite(g,item);
     else if(item.kind==='target') drawTarget(g,item,reduced);
-    else if(item.kind==='person') drawVillager(g,item,time);
+    else if(item.kind==='person') drawVillager(g,item,atlases.townPeople,time,reduced);
     else if(item.kind==='beacon') drawBeacon(g,time,state.drain>.48);
     else if(item.kind==='lever') drawLever(g,item,state.drain>0);
     else if(item.kind==='stele') drawStele(g,item);
@@ -155,11 +155,15 @@ export function createMap(ctx,atlases,player) {
   }
 
   function createOverview() {
-    const width=560,height=Math.round(width*mapHeight/mapWidth);
+    const width=Math.min(1536,mapWidth),height=Math.round(width*mapHeight/mapWidth);
     const overview=canvas(width,height),g=overview.getContext('2d');
     g.scale(width/mapWidth,height/mapHeight);
     g.drawImage(art,0,0);
-    for(const item of objects) drawObject(g,item,0);
+    if(!isOpen()) g.drawImage(flood,0,0);
+    for(const item of objects) {
+      if(item.kind==='person' || (!isOpen() && (item.kind==='target' || (item.kind==='lamp' && item.y>=stairs.bottom)))) continue;
+      drawObject(g,item,0,true);
+    }
     return overview;
   }
 
@@ -303,7 +307,7 @@ export function createMap(ctx,atlases,player) {
 
   return {
     title,mapWidth,mapHeight,spawn,objects,trainingPosts:posts,canWalk,terrainNoise,createOverview,createRenderer,
-    canLockTraining:isOpen,
+    canLockTraining:isOpen, overviewRevision:isOpen,
     leavesFootprint:(x,y)=>y>=820&&canWalk(x,y),emitsDashDust:(x,y)=>y>=820&&canWalk(x,y),
     createActivities:({hero},hud)=>activities(hero,hud,state),
     environment:{

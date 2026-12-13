@@ -8,6 +8,7 @@ import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {drawConvergence,loadConvergenceArt,syncFiveElements} from '../effects/five-elements-fx.js';
 import {convergence} from '../skills/five-elements.js';
 import {goldenWolfSkill} from '../skills/golden-wolf.js';
+import {swordArts} from '../skills/sword-arts.js';
 import {mountNameplateHeight} from '../characters/con-swim.js';
 import {bossLock} from './boss-lock.js';
 import { createRemoteRenderer, presence } from './presence.js';
@@ -182,6 +183,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
   const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
+  const offSwordArt = presence.onSwordArt(event => combat?.syncSwordArt(event,event.a === presence.me()?.id));
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
   const offGuardianSword = presence.onGuardianSword(({phase,a,b,x,y,d,rank,mine,target,targetMine}) => {
     if (!combat || !others) return;
@@ -327,10 +329,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const at = Number.isFinite(event.x) && Number.isFinite(event.y) ? event : actor;
     const technique = techniques[event.i];
     const wolfBite = event.s === 'golden-wolf';
-    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || wolfBite;
-    const heavy = Boolean(wolfBite || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
+    const art = swordArts[event.s];
+    const contact = technique || event.s === 'sword-lunge' || event.s === 'tk' || wolfBite || art;
+    const heavy = Boolean(art && event.b==='x' || wolfBite || event.down || technique?.afterimage || event.s === 'tk' || event.s === 'sword-lunge' ||
       ((event.s === 'fs' || event.s === 'kv') && event.b === 'x'));
-    const pulse = (event.s === 'fs' || event.s === 'kv') && !heavy;
+    const pulse = (art || event.s === 'fs' || event.s === 'kv') && !heavy;
     if ((ownHit || event.a === me?.id) && !pulse && !wolfBite) playCombatCue(heavy ? 'sword-heavy' : 'sword-hit');
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
@@ -365,7 +368,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       hero.hp = event.hp;
       if (event.down) combat.applyKnockdown(event.down / 1000);
       if (event.ko) announced = true;
-      const verb = wolfBite ? `${goldenWolfSkill.name} của` : event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
+      const verb = art ? `${art.name} của` : wolfBite ? `${goldenWolfSkill.name} của` : event.s === 'guardian-sword' ? `${guardianSwordSkill.name} của`
         : event.s === 'heaven-sword' ? `${heavenSwordSkill.name} của`
         : event.s === 'sword-lunge' ? `${phaPhongKiemSkill.name} của`
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
@@ -376,7 +379,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
     else if (event.a===me?.id && event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
     else if (arena() && event.a === me?.id && contact) {
-      hud.showStatus(`${technique?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
+      hud.showStatus(`${technique?.name ?? art?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
     }
   });
 
@@ -393,10 +396,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,
       () => !safe() && Boolean(presence.me()), combat.remoteCasterPose);
     const visible=other=>canSee(other.x,other.y);
+    const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
+    // Each map paints this layer before hunts, remote actors and the local hero.
     return {...localRenderer, drawDashGhosts() {
+      combat.drawSwordGround(ctx,project);
       drawHunts(presence.hunts().filter(visible),renderOptions.project??((x,y)=>[x,y]),lockedId,performance.now());
       if (presence.me()) {
-        const project=renderOptions.project??((x,y)=>[x,y]);
         const nearby=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !groundBySite(site));
         if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
         for (const site of itemPoints) {
@@ -421,7 +426,6 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }, drawHero(...args) {
       viewMatrix = ctx.getTransform();             // ma trận thế giới -> canvas, để đổi vị trí chuột ra toạ độ map
       const drawAt=performance.now();
-      const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
       drawDestination(drawAt / 1000);
       drawConvergence(ctx,hero,project,drawAt / 1000,effects.reducedEffects.matches,()=>{
         if (effects.reducedEffects.matches) return;
@@ -437,11 +441,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const now = performance.now() / 1000;
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
-      const [x, y] = project(hero.x, hero.y, mountNameplateHeight(hero));
+      const [x, y] = project(hero.x, hero.y, combat.spiritCasterPose()?.nameplateLift ?? mountNameplateHeight(hero));
       let nameplatesOverlap = false;
-      for (const {hero:other} of others.actors()) {
+      for (const {hero:other,castingPose} of others.actors()) {
         if (!visible(other)) continue;
-        const [otherX, otherY] = project(other.x, other.y, mountNameplateHeight(other));
+        const [otherX, otherY] = project(other.x, other.y, castingPose?.nameplateLift ?? mountNameplateHeight(other));
         const compact = !other.ko && combat.pvpMotion() && Math.abs(x-otherX)<28 && Math.abs(y-otherY)<20;
         nameplatesOverlap ||= compact;
         drawNameplate(ctx, {...other, skin:other.player.skin,
@@ -773,6 +777,19 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       publishAction();
       return presence.sendGoldenWolf(cast);
     },
+    beginRiftCharge() {
+      publishAction();
+      presence.sendRiftCharge('begin');
+    },
+    swordArtVictim() {
+      const me=presence.me();
+      return Boolean(me && !safe() && !me.ko && !me.safe);
+    },
+    cancelRiftCharge:()=>presence.sendRiftCharge('cancel'),
+    announceSwordArt(cast) {
+      publishAction();
+      return presence.sendSwordArt(cast);
+    },
     announceHeavenSword(cast) {
       publishAction();
       presence.sendHeavenSword(cast);
@@ -804,5 +821,5 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
     dispose() { setLock(null); bossLock.targetId=null; offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
-      offMoonSword(); offGoldenWolf(); offHeavenSword(); offGuardianSword(); }};
+      offMoonSword(); offGoldenWolf(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
 }

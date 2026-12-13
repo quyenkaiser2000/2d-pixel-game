@@ -1,3 +1,4 @@
+import {sectMarkers} from './minimap.js';
 import {cameraRecoil} from '../../effects/sword-response.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {deerFormationDepth} from '../../characters/deer-art.js';
@@ -291,7 +292,7 @@ export function createMap(ctx,atlases) {
     if(type==='herb') {
       if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
       drawGardenHerb(ctx,item,time,effects.reducedEffects.matches);
-    } else if(type==='guide') drawGuide(ctx,item);
+    } else if(type==='guide') drawGuide(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='spirit-stone') {
       drawSpiritStone(ctx,atlases?.spiritStone,atlases?.spiritSmoke,x,y,time,effects.reducedEffects.matches,hero.player.spiritRoots.awakened,journey?.awakeningAge());
     }
@@ -644,7 +645,8 @@ export function createMap(ctx,atlases) {
     openChapterDialogue:id=>journey?.openChapterDialogue?.(id),
     trackedChapterWork:()=>journey?.trackedChapterWork?.(),
     chapterWorkProgress:id=>journey?.chapterWorkProgress(id),
-    createOverview:()=>overview??=createTerrainOverview(land),
+    minimapMarkers:sectMarkers,
+    createOverview:()=>atlases?.sectOverview ?? (overview??=createTerrainOverview(land)),
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
     dispose() {
       framingObserver?.disconnect();

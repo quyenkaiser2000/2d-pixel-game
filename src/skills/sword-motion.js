@@ -7,11 +7,13 @@ import {moonSwordSweepStages} from './moon-sword.js';
 import {goldenWolfEffect} from './golden-wolf.js';
 import {swordDomainTiming} from './sword-domain.js';
 import {heavenBladeTiming} from './heaven-blade.js';
+import {swordArts} from './sword-arts.js';
 
 export const dashAttackWindow = .115;
 export const swordInputWindow = .18;
 
 export const castLockDuration = Object.freeze({
+  ...Object.fromEntries(Object.entries(swordArts).map(([action,{effect}])=>[action,effect.recoveryAt])),
   'heaven-sword': getHeavenSwordProfile().releaseAt,
   'moon-sword': moonSwordSweepStages[0].at,
   'golden-wolf': goldenWolfEffect.recoveryAt,
@@ -35,6 +37,12 @@ export function castMoveRate(action, age) {
   const end = castLockDuration[action];
   if (!end || age >= end) return 1;
   switch (action) {
+    case 'myriad-swords': return 0;
+    case 'rift-slash': {
+      const {windup,duration}=swordArts[action].effect;
+      return ramp(age,windup+duration,end);
+    }
+    case 'star-vortex': return .48+.52*ramp(age,.12,end);
     case 'flying-sword': return .45 + .55*ramp(age, .38, .68);
     case 'moon-sword': return .7 + .3*ramp(age, .16, end);
     case 'heaven-sword': return .5 + .5*ramp(age, .12, .36);

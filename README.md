@@ -69,6 +69,21 @@ Mở **Kỹ năng → Kiếm Tu**. Chọn một **Võ kỹ** hoặc **Tâm pháp
 
 Kiếm Khí vốn miễn phí. Từ bậc Thuần thục, Xuyên Tuyết trúng đích hoàn thêm 1 chân khí. Xem [điều kiện học từng chiêu](src/skills/sword-study.js) và [hiệu ứng khi trúng đích](src/skills/sword-practice.js).
 
+#### Biến thức, Kiếm Ý và Tuyệt kỹ
+
+Cả **13 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** của một chiêu, chọn chiêu đó trong Kiếm Phổ rồi chọn một Biến thức hoặc quay về **Gốc**. Mỗi bộ chiêu lưu lựa chọn riêng. Đợi 5 giây sau giao tranh để thay đổi. Ví dụ, Xuyên Tuyết với **Tụ Ý** cho thêm 10 Kiếm Ý, còn **Hồi Khí** hoàn thêm 2 chân khí.
+
+| Võ kỹ | Điều kiện học | Biến thức | Tuyệt kỹ khi đủ 100 Kiếm Ý |
+| --- | --- | --- | --- |
+| Nhất Kiếm Cách Thế | Luyện Khí tầng 2 và 15 điểm Phá Phong Kiếm | Đoạn Không ưu tiên tụ lực, Vô Ảnh ưu tiên bấm nhanh | **Phá Giới** tăng 50% sát thương vết chém phát nổ |
+| Kiếm Dẫn Tinh Hà | Luyện Khí tầng 3 và 15 điểm Lưỡng Nghi Hồi Kiếm | Tinh Bạo tăng sát thương nổ, Hấp Tinh tăng lực hút | **Thiên Hà** tăng 25% lực hút và 40% sát thương nổ |
+| Vạn Kiếm Quy Tông | Luyện Khí tầng 5 và 60 điểm Ngự Kiếm Phi Hồng | Thiên Trụ tăng sức mạnh thần kiếm, Kiếm Vũ tăng sức mạnh bốn đợt đầu | **Thiên Môn** tăng 50% sát thương thần kiếm cuối |
+
+- Kiếm Khí trúng đích cho 6 Kiếm Ý mỗi thức, Xuyên Tuyết cộng thêm 12. Cả chuỗi ba thức cho 30. Chặn thành công bằng Kiếm Khí Hộ Thể cho 20. Các võ kỹ khác cho 12 khi trúng đích. Trúng vùng chính xác cộng 6, trúng mục tiêu thứ hai cộng 4, mỗi thưởng tính một lần mỗi chiêu.
+- Online chỉ tích Kiếm Ý từ đòn thực chiến do máy chủ xác nhận. Ngoại tuyến có thể thử trên cọc. Gục sẽ mất Kiếm Ý.
+- Khi thanh đầy, tự tay tung một trong ba chiêu trên để dùng hết 100 điểm. Auto giữ cả ba chiêu cho bạn. Hủy ngắm hoặc không đủ chân khí vẫn giữ điểm. Tuyệt kỹ vẫn nhận thông thạo và không tự nạp lại Kiếm Ý. Khi chưa đầy thanh, cả ba chiêu dùng bình thường.
+- Trong Kiếm Phổ, bấm **Xem sát thương tuyệt kỹ** để so sánh với chiêu thường theo Biến thức đã chọn. Xem [toàn bộ hiệu ứng](src/skills/sword-forms.js).
+
 ### Ngắm chiêu Kiếm Tu
 
 Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn cũng có thể kéo từ ô kỹ năng ra bản đồ. Trên điện thoại, kéo từ ô chiêu như dùng cần điều khiển thứ hai. Với chiêu đặt vùng, kéo càng xa thì tâm đánh càng cách xa nhân vật.
@@ -78,6 +93,9 @@ Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn
 | Phá Phong Kiếm, Thiên Kiếm Trảm | Chọn hướng lao hoặc hướng bổ kiếm. Mũi tên lao dừng trước vật cản. |
 | Thiên Kiếm Liệt Địa, Kim Lang Phệ | Chọn tâm đánh trong vòng nét đứt. Có thể đón đường kẻ địch. |
 | Ngự Kiếm Phi Hồng | Đưa tâm ngắm lên mục tiêu đến khi hiện khung xanh rồi thả. |
+| Vạn Kiếm Quy Tông | Đặt tâm trận vàng. Bốn đợt phi kiếm và một thần kiếm lần lượt giáng xuống vùng đó. |
+| Nhất Kiếm Cách Thế | Bấm nhanh để lướt hoặc giữ tối đa 1,2 giây để tăng tầm và sát thương. Thả để lướt theo hướng ngắm. Vết chém nổ sau khi dừng 0,5 giây. |
+| Kiếm Dẫn Tinh Hà | Đặt xoáy tím để gom quái. Trận nổ sau 2 giây. Người chơi chịu lực hút nhẹ hơn và thủ lĩnh miễn nhiễm lực hút. |
 
 Ngắm tay chỉ thay đổi đích của lần tung chiêu đó. **Q** vẫn giữ mục tiêu đã khóa. Bấm nhanh để dùng hướng hoặc mục tiêu sẵn có. Với chiêu đặt vùng hoặc chọn mục tiêu, khi chưa khóa, game tìm mục tiêu phù hợp gần nhất. Nếu chưa có đích hợp lệ, bấm lên bản đồ để chọn hoặc bấm lại ô chiêu để hủy.
 
@@ -116,7 +134,7 @@ Có thể đặt `BROWSER_EXECUTABLE` thành đường dẫn Chromium có sẵn.
 
 ### Kiểm tra Kiếm Phổ
 
-Chạy `python tests/sword_study_smoke.py` để thử luyện cọc, học và trang bị tâm pháp, đổi bộ chiêu rồi tải lại trên máy tính và màn hình cảm ứng. `npm test` kiểm tra thêm cách máy chủ xác nhận điểm, lưu trên SQLite và PostgreSQL, cùng khả năng đọc hồ sơ cũ.
+Chạy `python tests/sword_study_smoke.py` để thử luyện cọc, học và trang bị tâm pháp, đổi bộ chiêu, tải lại Biến thức, tích Kiếm Ý, hủy tụ lực và tung Tuyệt kỹ trên máy tính và màn hình cảm ứng. `npm test` kiểm tra thêm cách máy chủ xác nhận điểm, lưu trên SQLite và PostgreSQL, cùng khả năng đọc hồ sơ cũ.
 
 ### Kiểm tra chuyển động Kiếm Tu
 

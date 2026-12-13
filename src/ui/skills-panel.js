@@ -4,6 +4,8 @@ import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root
 import { getGuardianSwordProfileForTier } from '../skills/guardian-sword.js';
 import { swordDomainTiming } from '../skills/sword-domain.js';
 import { skillSlotCount } from '../skills/skill-book.js';
+import { swordForms, swordForm, swordFormThreshold, swordArtMultiplier, swordUltimate } from '../skills/sword-forms.js';
+import { swordIntent, swordIntentMax } from '../skills/sword-intent.js';
 import { dailyTrainingLimit } from '../skills/sword-archive.js';
 import { swordMastery, swordPassives, swordStudy, swordStudyOrder } from '../skills/sword-study.js';
 import { formatNumber, setText } from './hud.js';
@@ -94,7 +96,7 @@ function rootPassiveChip(profile, id, primaryId, modifiers) {
 }
 
 export function bindSkillsPanel(panel, {
-  assignSkill, learnSkill, assignPassive, switchSwordPreset, canEditSword, practicePath, setPracticePath
+  assignSkill, learnSkill, assignPassive, switchSwordPreset, selectSwordForm, canEditSword, practicePath, setPracticePath
 }) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
@@ -138,6 +140,17 @@ export function bindSkillsPanel(panel, {
             <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
           </div>
         </section>
+        <section class="skills-forms skills-frame" data-skills-forms hidden aria-labelledby="skills-forms-heading">
+          <div class="skills-bar-heading">
+            <h3 id="skills-forms-heading">Biến thức</h3>
+            <span data-skills-form-note aria-live="polite"></span>
+            <button type="button" data-skill-form="base">Gốc</button>
+          </div>
+          <div class="skills-form-options">
+            <button type="button" data-skill-form="focus"><strong></strong><span></span></button>
+            <button type="button" data-skill-form="flow"><strong></strong><span></span></button>
+          </div>
+        </section>
       </div>
       <div class="skills-column">
         <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
@@ -145,7 +158,7 @@ export function bindSkillsPanel(panel, {
             <h3 id="skills-bar-heading">Kiếm Phổ</h3>
             <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
               ${[0,1,2].map(index => `
-                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng cả võ kỹ và tâm pháp.">Bộ ${index + 1}</button>
+                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
               `).join('')}
             </div>
           </div>
@@ -174,6 +187,13 @@ export function bindSkillsPanel(panel, {
             <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
             <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
           </dl>
+          <section class="skills-ultimate" data-skills-ultimate hidden>
+            <div>
+              <strong>Tuyệt kỹ · ${swordIntentMax} Kiếm Ý</strong>
+              <button type="button" data-skills-empowered aria-pressed="false">Xem sát thương tuyệt kỹ</button>
+            </div>
+            <p></p>
+          </section>
           <div class="skills-damage" data-skills-damage hidden>
             <table class="skills-combo" aria-describedby="skills-damage-note">
               <thead><tr><th scope="col" data-skills-damage-heading>Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
@@ -182,6 +202,11 @@ export function bindSkillsPanel(panel, {
             </table>
             <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
           </div>
+          <details class="skills-training skills-intent" data-skills-intent>
+            <summary>Kiếm Ý <strong data-skills-intent-value></strong> · Cách tích và sử dụng</summary>
+            <p>Đánh trúng để tích Kiếm Ý. Đòn kết Kiếm Khí và đòn trúng vùng chính xác cho thêm điểm. Khi chơi online, chỉ đòn thực chiến được máy chủ xác nhận mới tích điểm.</p>
+            <p>Khi đủ ${swordIntentMax} điểm, tự tay dùng Vạn Kiếm Quy Tông, Nhất Kiếm Cách Thế hoặc Kiếm Dẫn Tinh Hà sẽ tiêu hết Kiếm Ý để tung tuyệt kỹ. Khi chưa đủ điểm, chiêu vẫn dùng như thường. Auto giữ lại Kiếm Ý.</p>
+          </details>
         </section>
       </div>
     </div>
@@ -203,6 +228,13 @@ export function bindSkillsPanel(panel, {
   const name = find('[data-skills-name]');
   const kind = find('[data-skills-kind]');
   const description = find('[data-skills-description]');
+  const forms = find('[data-skills-forms]');
+  const formButtons = Array.from(forms.querySelectorAll('[data-skill-form]'));
+  const formNote = find('[data-skills-form-note]');
+  const intent = find('[data-skills-intent]');
+  const intentValue = find('[data-skills-intent-value]');
+  const ultimate = find('[data-skills-ultimate]');
+  const empowered = find('[data-skills-empowered]');
   const damage = find('[data-skills-damage]');
   const damageHeading = find('[data-skills-damage-heading]');
   const damageNote = find('[data-skills-damage-note]');
@@ -242,23 +274,63 @@ export function bindSkillsPanel(panel, {
   let selected;
   let activeEntries = [];
 
+  function renderForms(skill, mastery, canEdit) {
+    forms.hidden = !mastery;
+    if (forms.hidden) return;
+    const choices = swordForms(skill.id);
+    const current = swordForm(player.skillBook.sword, skill.id) ?? 'base';
+    const locked = mastery.xp < swordFormThreshold;
+    const preset = player.skillBook.sword.preset + 1;
+    setText(formNote, locked ? `Mở ở ${swordFormThreshold} điểm · Còn ${swordFormThreshold - mastery.xp}`
+      : `Bộ ${preset} · ${choices.find(choice => choice.id === current)?.name ?? 'Gốc'}`);
+    for (const button of formButtons) {
+      const id = button.dataset.skillForm;
+      const choice = choices.find(item => item.id === id);
+      if (choice) {
+        setText(button.querySelector('strong'), choice.name);
+        setText(button.querySelector('span'), choice.description);
+      }
+      button.setAttribute('aria-pressed', String(id === current));
+      button.disabled = locked || !canEdit || assigning;
+    }
+  }
+
+  function renderIntent() {
+    if (!intent.hidden) setText(intentValue, `${swordIntent(player)}/${swordIntentMax}`);
+  }
+
   function renderDamage(skill) {
+    const effect = swordUltimate(skill.id);
+    ultimate.hidden = !effect;
+    if (effect) setText(ultimate.querySelector('p'), effect);
     damage.hidden = !skill.damageStages?.length;
     if (damage.hidden) return;
+    const preview = Boolean(effect) && empowered.getAttribute('aria-pressed') === 'true';
+    setText(empowered, preview ? 'Xem sát thương thường' : 'Xem sát thương tuyệt kỹ');
     const attack = player.stats?.attack ?? 0;
-    const hits = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
-    stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hits[index])));
-    const byArea = skill.action === 'heaven-sword' || skill.action === 'heaven-blade';
-    setText(damageHeading, byArea ? 'Vùng trúng' : 'Thức kiếm');
-    const count = skill.action === 'flying-sword' ? skill.effect.blades
-      : skill.action === 'sword-domain' ? swordDomainTiming.pulses : 1;
+    const form = swordForm(player.skillBook.sword, skill.id);
+    const {action} = skill;
+    const byCharge = action === 'rift-slash';
+    const byArea = action === 'heaven-sword' || action === 'heaven-blade';
+    const rows = skill.damageStages.map((stage, index) => {
+      if (!effect) return stage;
+      const cast = {action, form, empowered:preview, charge:byCharge ? index : 0};
+      const final = action !== 'myriad-swords' || index === skill.damageStages.length - 1;
+      return {...stage, damageMultiplier:swordArtMultiplier(cast, stage.damageMultiplier, final)};
+    });
+    const hits = rows.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
+    stages.replaceChildren(...rows.map((hit, index) => damageRow(hit, hits[index])));
+    setText(damageHeading, byArea ? 'Vùng trúng' : byCharge ? 'Tụ lực' : 'Thức kiếm');
+    const repeats = action === 'flying-sword' ? skill.effect.blades
+      : action === 'sword-domain' ? swordDomainTiming.pulses : 1;
     const condition = byArea ? ' Mỗi mục tiêu chỉ trúng một vùng.'
-      : count > 1 ? ' Bảng ghi sát thương từng nhịp.' : '';
-    setText(damageNote, 'Ước tính với mục tiêu có 0 phòng ngự.' + condition);
-    damageTotal.hidden = hits.length === 1 || byArea;
+      : byCharge ? ' Sát thương tăng theo thời gian giữ.'
+      : repeats > 1 || rows[0].count > 1 ? ' Bảng ghi sát thương từng nhịp.' : '';
+    setText(damageNote, (preview ? 'Tuyệt kỹ · ' : '') + 'Ước tính với mục tiêu có 0 phòng ngự.' + condition);
+    damageTotal.hidden = hits.length === 1 || byArea || byCharge;
     if (damageTotal.hidden) return;
-    const total = hits.reduce((sum, hit) => sum + hit, 0) + (count - 1) * hits[0];
-    setText(damageTotalLabel, skill.action === 'basic-attack' ? 'Tổng sát thương' : 'Tổng nếu trúng mọi nhịp');
+    const total = hits.reduce((sum, hit, index) => sum + hit * (rows[index].count ?? (index === 0 ? repeats : 1)), 0);
+    setText(damageTotalLabel, action === 'basic-attack' ? 'Tổng sát thương' : 'Tổng nếu trúng mọi nhịp');
     setText(comboDamage, formatNumber(total));
   }
 
@@ -332,7 +404,9 @@ export function bindSkillsPanel(panel, {
     activeEntries = studyEntries(player, 'active');
     const passive = category === 'passive';
     const entries = passive ? studyEntries(player, 'passive') : activeEntries;
+    const previous = selected?.skill.id;
     selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
+    if (previous !== selected?.skill.id) empowered.setAttribute('aria-pressed', 'false');
     selectedId = selected?.skill.id;
     const {skill, learned, slot, canLearn} = selected ?? {};
     const canEdit = canEditSword();
@@ -350,6 +424,9 @@ export function bindSkillsPanel(panel, {
     if (skill) {
       const mastery = learned && !passive ? swordMastery(player, skill.id) : null;
       renderStudy(selected, mastery);
+      renderForms(skill, mastery, canEdit);
+      intent.hidden = passive;
+      renderIntent();
       const summary = skill.action === 'guardian-sword'
         ? `Số linh kiếm ở cảnh giới hiện tại là ${getGuardianSwordProfileForTier(player.tier).bladeCount}. ${skill.description}`
         : skill.description ?? '';
@@ -362,8 +439,9 @@ export function bindSkillsPanel(panel, {
         setText(keys, state);
         setText(touchKeys, state);
       } else if (slot) {
-        setText(keys, skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
-        setText(touchKeys, `Chạm ô ${slot}`);
+        const charge = skill.action === 'rift-slash';
+        setText(keys, charge ? `Giữ phím ${slot}` : skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
+        setText(touchKeys, charge ? `Giữ ô ${slot}` : `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
       cooldownRow.hidden = !Number.isFinite(skill.cooldown);
@@ -381,8 +459,8 @@ export function bindSkillsPanel(panel, {
     }
 
     combatLock.hidden = canEdit;
-    setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu hoặc thay tâm pháp.'
-      : 'Quay về bộ Kiếm Tu để đổi bộ chiêu và thay tâm pháp.');
+    setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu, tâm pháp hoặc biến thức.'
+      : 'Quay về Kiếm Tu để đổi bộ chiêu, tâm pháp và biến thức.');
     for (const [index, button] of loadouts.entries()) {
       button.setAttribute('aria-pressed', String(player.skillBook.sword.preset === index));
       button.disabled = !canEdit;
@@ -490,6 +568,21 @@ export function bindSkillsPanel(panel, {
     });
   }
 
+  empowered.addEventListener('click', () => {
+    empowered.setAttribute('aria-pressed', String(empowered.getAttribute('aria-pressed') !== 'true'));
+    renderDamage(selected.skill);
+  });
+
+  for (const button of formButtons) {
+    button.addEventListener('click', () => {
+      if (!canEditSword() || assigning || button.getAttribute('aria-pressed') === 'true') return;
+      const form = button.dataset.skillForm;
+      const changed = selectSwordForm(selectedId, form === 'base' ? null : form);
+      render();
+      setText(status, changed ? '' : 'Chưa thể đổi biến thức.');
+    });
+  }
+
   assign.addEventListener('click', () => {
     assigning = true;
     setText(status, `Chọn ô cho ${selected.skill.name}`);
@@ -570,7 +663,9 @@ export function bindSkillsPanel(panel, {
     render();
     clearInterval(checkLock);
     checkLock = setInterval(() => {
-      if (!panel.hidden && combatLock.hidden !== canEditSword()) render();
+      if (panel.hidden) return;
+      if (combatLock.hidden !== canEditSword()) render();
+      else renderIntent();
     }, 500);
   };
 }

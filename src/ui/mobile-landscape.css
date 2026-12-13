@@ -409,7 +409,7 @@
   }
 }
 
-@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 300px) {
+@media (orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 312px) {
   .game-shell {
     --mobile-sidebar-width: clamp(112px, calc((100cqw - var(--mobile-left) - var(--mobile-right)
       - var(--mobile-combat-width) - 14px) / 2), 174px);

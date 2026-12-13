@@ -47,7 +47,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   };
   // Người chơi khác cũng đứng trên tuyết (cùng độ cao mặt tuyết, cùng bóng).
   const pvp=createPvp({ctx,atlases,effects,hero,hud,renderOptions:{project,drawShadow},fadeLocal:false,
-    trainingPosts:world.trainingPosts});
+    canWalk:world.canWalk,trainingPosts:world.trainingPosts});
   const combat=createCombat(character,world,input,effects,hud,{
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
     targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
@@ -76,6 +76,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
+    announceSwordArt:pvp.announceSwordArt, swordArtVictim:pvp.swordArtVictim, swordArtAtlas:atlases.swordArtAtlas,
+    swordImpactAtlas:atlases.swordImpactAtlas,
+    beginRiftCharge:pvp.beginRiftCharge, cancelRiftCharge:pvp.cancelRiftCharge,
     announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
     goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
     announceGuardianSword:pvp.announceGuardianSword,
@@ -145,6 +148,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       return landed;
     }
     return {key:mob.id,x:mob.x,y:mob.y,radius:12,
+      pull:point=>camps.pull(mob,point),
       hit:(multiplier,_axis,control)=>hit(multiplier,control),
       hitDirect:(multiplier,opening,_axis,control)=>hit(multiplier,control,true,opening),
       bind:()=>camps.stagger(mob,1)

@@ -182,3 +182,51 @@ test('Khôi phục Kiếm Phổ lọc cả bộ dự phòng trước khi học t
   const broken = {learned:'bad', passives:{}, training:{day:'2026-02-31', points:30}, presets:'bad'};
   assert.equal(createSkillBook(catalog, {sword:broken}).sword.snapshot(), undefined);
 });
+
+test('Cả 13 võ kỹ chọn được hai Biến thức từ 60 điểm, từng bộ giữ riêng từng lựa chọn', () => {
+  const learned = catalog.map(skill => skill.id);
+  const book = createSkillBook(catalog, {learned});
+  const {sword} = book;
+  assert.equal(learned.length, 13);
+  for (const id of learned) {
+    sword.award(id, 59);
+    assert.equal(sword.selectForm(id, 'focus'), false);
+    sword.award(id, 1);
+    assert.equal(sword.selectForm(id, 'focus'), true, id);
+    assert.equal(sword.selectForm(id, 'focus'), false);
+    assert.equal(sword.selectForm(id, 'unknown'), false);
+    assert.equal(sword.form(id), 'focus');
+  }
+  sword.switchPreset(1);
+  for (const id of learned) {
+    assert.equal(sword.form(id), 'focus');
+    assert.equal(sword.selectForm(id, 'flow'), true, id);
+  }
+  sword.switchPreset(2);
+  for (const id of learned) assert.equal(sword.selectForm(id, null), true);
+  const saved = book.snapshot();
+  assert.ok(!Object.hasOwn(saved.sword, 'forms'));
+  const restored = createSkillBook(catalog, saved);
+  saved.sword.presets[0].forms[basic] = 'flow';
+  assert.deepEqual(restored.snapshot(), book.snapshot());
+  for (const [index, form] of [[0,'focus'], [1,'flow'], [2,null]]) {
+    restored.sword.switchPreset(index);
+    for (const id of learned) assert.equal(restored.sword.form(id), form);
+  }
+});
+
+test('Loại Biến thức giả ở cả bộ đang dùng và bộ dự phòng trước khi học hoặc đạt mốc', () => {
+  const forms = {[basic]:'unknown', [lunge]:'focus', [heaven]:'flow', [first]:'flow', unknown:'focus'};
+  const book = createSkillBook(catalog, {learned:[basic,lunge], sword:{
+    mastery:{[basic]:60,[lunge]:59,[heaven]:60,[first]:90,unknown:100},
+    forms, presets:[null, {slots:[basic], forms}, null]
+  }});
+  assert.equal(book.sword.selectForm(heaven,'flow'),false);
+  book.learn(heaven);
+  book.sword.award(heaven,60);
+  book.sword.award(lunge,1);
+  assert.equal(book.sword.snapshot().forms,undefined);
+  assert.equal(book.sword.snapshot().presets[1].forms,undefined);
+  book.sword.switchPreset(1);
+  for (const id of Object.keys(forms)) assert.equal(book.sword.form(id), null);
+});

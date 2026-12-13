@@ -1,3 +1,4 @@
+import {sectMarkers} from './minimap.js';
 import {cameraRecoil} from '../../effects/sword-response.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {deerFormationDepth} from '../../characters/deer-art.js';
@@ -644,7 +645,8 @@ export function createMap(ctx,atlases) {
     openChapterDialogue:id=>journey?.openChapterDialogue?.(id),
     trackedChapterWork:()=>journey?.trackedChapterWork?.(),
     chapterWorkProgress:id=>journey?.chapterWorkProgress(id),
-    createOverview:()=>overview??=createTerrainOverview(land),
+    minimapMarkers:sectMarkers,
+    createOverview:()=>atlases?.sectOverview ?? (overview??=createTerrainOverview(land)),
     leavesFootprint:canWalk,emitsDashDust:canWalk,createRenderer,
     dispose() {
       framingObserver?.disconnect();

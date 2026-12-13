@@ -830,7 +830,7 @@ function showHero(hero, combatPower, noticeOptions) {
   showCultivation(cultivation);
   if (quietSeatDialog.open) seat.render();
   showPowerNotice(combatPower, noticeOptions);
-  minimap.draw(hero, false);
+  minimap.draw(hero, mapDialog.open && activeMap === defaultMap);
 }
 
 const mainQuestButton = document.querySelector('#journey-objective');
@@ -1472,6 +1472,7 @@ progressionDebugDialog = bindProgressionDebug({
 
 minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
+  document.querySelector('#map-npc-key').hidden = activeMap !== defaultMap;
   const yardLesson = player && activeMap === defaultMap && chapterOneView(player).step === 'lesson-map-yard';
   mapTrainingYard.hidden = !yardLesson;
   setText(mapRouteHint, yardLesson ? 'Chọn Sân Kiếm trên bản đồ để dẫn đường tới Hứa An.' : routeHint);

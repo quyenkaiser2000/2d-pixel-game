@@ -235,6 +235,7 @@
   image-rendering: pixelated;
   cursor: var(--game-cursor), crosshair;
 }
+#minimap-view.sect-map, #map-overview.sect-map { image-rendering: auto }
 #map-route-hint { margin: 8px 0 0; color: var(--muted); font-size: .85em }
 
 .hud-map-caption, .hud-map-key { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px }
@@ -242,7 +243,8 @@
 #map-zone-title { margin: 0; color: var(--jade); overflow-wrap: anywhere }
 .hud-map-key { margin: 0; color: var(--muted); font-size: .86em }
 .hud-map-key b { color: #ffebac }
-.hud-map-key span:last-child b { color: #cfa979 }
+.hud-map-key span:nth-child(2) b { color: #cfa979 }
+#map-npc-key b { color: #84ffce }
 #map-switcher { margin-top: 12px }
 #map-list { display: flex; flex-wrap: wrap; gap: 5px }
 #map-list button {

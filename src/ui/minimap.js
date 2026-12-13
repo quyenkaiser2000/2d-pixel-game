@@ -53,6 +53,7 @@ function makeRaster(world) {
   const {mapWidth, mapHeight} = world;
   const overview = world.ground ?? world.createOverview?.();
   if (!overview) return null;
+  if (world.minimapMarkers) return overview;
 
   const scale = Math.min(1, 560 / Math.max(mapWidth, mapHeight));
   const art = canvas(Math.round(mapWidth * scale), Math.round(mapHeight * scale));
@@ -129,6 +130,60 @@ function drawLandmarks(ctx, landmarks, x, y, scale, showNames) {
   }
 }
 
+// The sect has paired landmarks and NPCs only a few pixels apart on the overview.
+function drawSectMarkers(ctx,items,x,y,scale,whole) {
+  const {width,height}=ctx.canvas;
+  const pins=items.map(item=>({...item,px:Math.round(x+item.x*scale),py:Math.round(y+item.y*scale)}))
+    .filter(({px,py})=>px>=-6 && px<=width+6 && py>=-6 && py<=height+6);
+  ctx.save();
+  ctx.font=gameFont(13);
+  ctx.textBaseline='middle';
+  for (const pin of pins) {
+    const {px,py,name,kind,left}=pin;
+    const npc=kind==='npc';
+    const color=npc?'#84ffce':'#ffda88';
+    if (whole) {
+      const w=Math.ceil(ctx.measureText(name).width)+12;
+      const l=Math.max(1,Math.min(width-w-1,left?px-8-w:px+8));
+      const top=py+pin.dy-10;
+      if (pin.dy) {
+        ctx.beginPath();
+        ctx.moveTo(px,py);
+        ctx.lineTo(left?l+w:l,top+10);
+        ctx.strokeStyle=color;
+        ctx.lineWidth=1.5;
+        ctx.stroke();
+      }
+      pin.label={l,top,w};
+      ctx.beginPath();
+      ctx.roundRect(l+.5,top+.5,w,20,5);
+      ctx.fillStyle='#0b212af2';
+      ctx.fill();
+      ctx.lineWidth=1;
+      ctx.strokeStyle=color+'ad';
+      ctx.stroke();
+      ctx.fillStyle=color;
+      ctx.fillText(name,l+6,top+11);
+    }
+    ctx.beginPath();
+    if (npc) ctx.arc(px,py,4,0,2*Math.PI);
+    else {
+      ctx.moveTo(px,py-5);
+      ctx.lineTo(px+5,py);
+      ctx.lineTo(px,py+5);
+      ctx.lineTo(px-5,py);
+      ctx.closePath();
+    }
+    ctx.fillStyle=color;
+    ctx.strokeStyle='#0b212a';
+    ctx.lineWidth=2;
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+  return pins;
+}
+
 export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   const mini = {ctx:miniCanvas.getContext('2d')};
   const overview = {ctx:mapCanvas.getContext('2d')};
@@ -139,12 +194,14 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     if (next === world) return;
     world = next;
     raster = next ? makeRaster(next) : null;
-    landmarks = (next?.objects ?? []).filter(item => landmarkTypes.has(item.type)).flatMap(item => {
+    overview.pins = [];
+    landmarks = next?.minimapMarkers ?? (next?.objects ?? []).filter(item => landmarkTypes.has(item.type)).flatMap(item => {
       const name = item.name ?? (item.style === 'moon' ? 'Nguyệt Đài' : landmarkNames[item.type]);
       return name ? [{x:item.x, y:item.y, name}] : [];
     });
     for (const view of [mini, overview]) {
       view.previous = null;
+      view.ctx.canvas.classList.toggle('sect-map', !!next?.minimapMarkers);
       view.ctx.clearRect(0, 0, view.ctx.canvas.width, view.ctx.canvas.height);
     }
   }
@@ -167,11 +224,12 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
       : {scale:localScale,x:width/2-hero.x*localScale,y:height/2-hero.y*localScale};
     ctx.fillStyle = '#203741';
     ctx.fillRect(0, 0, width, height);
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = !!world.minimapMarkers;
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
-    drawLandmarks(ctx, visibleLandmarks, x, y, scale, showWholeMap);
+    if (world.minimapMarkers) view.pins=drawSectMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap);
+    else drawLandmarks(ctx, visibleLandmarks, x, y, scale, showWholeMap);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     for (const marker of markers) {
       const px=x+marker.x*scale, py=y+marker.y*scale;
@@ -194,6 +252,11 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     if(!displayScale) return null;
     const px=(clientX-box.left-(box.width-width*displayScale)/2)/displayScale;
     const py=(clientY-box.top-(box.height-height*displayScale)/2)/displayScale;
+    for (const pin of overview.pins) {
+      const {l,top,w}=pin.label;
+      if (Math.hypot(px-pin.px,py-pin.py)<=6 || (px>=l && px<=l+w && py>=top && py<=top+20))
+        return {x:pin.x,y:pin.y};
+    }
     const {x,y,scale}=overviewProjection(width,height,world);
     const point={x:(px-x)/scale,y:(py-y)/scale};
     return point.x>=0 && point.y>=0 && point.x<world.mapWidth && point.y<world.mapHeight ? point : null;

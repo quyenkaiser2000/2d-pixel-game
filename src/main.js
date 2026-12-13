@@ -1947,7 +1947,7 @@ async function showMap(id, route) {
     setResolution(id);
     const nextGame = module.createSession
       ? module.createSession(ctx, atlases, input, hud, reducedEffects, player, cameraZoom.update)
-      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update);
+      : createGame(ctx, module.createMap(ctx, atlases, player), atlases, input, hud, reducedEffects, player, cameraZoom.update, id);
     let authorizedPosition;
     if (onlineAccount && id!==activeMap) {
       try {

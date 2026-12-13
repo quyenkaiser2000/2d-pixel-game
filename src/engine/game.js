@@ -1,3 +1,4 @@
+import {entrancePerson} from '../npcs/people.js';
 import { clamp } from './pixels.js';
 import { createSwordsman } from '../characters/swordsman.js';
 import { createSwordsmanRenderer } from '../characters/render-swordsman.js';
@@ -7,7 +8,7 @@ import { createAutoRun } from './walking-route.js';
 import { createPvp } from '../net/pvp.js';
 import { createSwordControls } from '../skills/sword-action-buffer.js';
 
-export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom) {
+export function createGame(ctx, world, atlases, input, hud, reducedEffects, player, manualZoom, mapId) {
   const autoRun=createAutoRun(world);
   const character = createSwordsman(world.spawn, world.canWalk, world.leavesFootprint, input,
     undefined, player, world.movementSpeedAt, autoRun, world.slideAlong, () => pvp.active(), () => pvp.arena());
@@ -40,6 +41,15 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     meditateOnline:pvp.meditate
   });
   const renderer = pvp.attach(combat, createSwordsmanRenderer(ctx, atlases, hero, combat, effects));
+  const greeter=entrancePerson(mapId,world,atlases.entrancePeople,reducedEffects);
+  if (greeter) {
+    const drawHero=renderer.drawHero;
+    renderer.drawHero=(...args)=>{
+      if (greeter.y<=hero.y) greeter.draw(ctx);
+      drawHero(...args);
+      if (greeter.y>hero.y) greeter.draw(ctx);
+    };
+  }
   const controls = createSwordControls(combat,hero,autoRun,pvp,input,hud);
   const draw = world.createRenderer(character, renderer, effects, manualZoom, pvp.lockedWildCrane);
   const activities = world.createActivities?.(character, hud, combat);

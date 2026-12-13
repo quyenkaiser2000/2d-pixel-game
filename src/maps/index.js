@@ -1,3 +1,4 @@
+import {arrivals} from '../npcs/people.js';
 import {spiritSmokeUrl} from '../effects/spirit-smoke.js';
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
@@ -37,7 +38,7 @@ export const maps = new Map([
       thanhTam:new URL('../../assets/maps/tong-mon/thanh-tam-co-tung.webp',import.meta.url).href,
       vanDiep:new URL('../../assets/maps/tong-mon/van-diep-duoc-thu.webp',import.meta.url).href,
       nganNguyet:new URL('../../assets/maps/tong-mon/ngan-nguyet-linh-thu.webp',import.meta.url).href,
-      sectGuides:new URL('../../assets/maps/tong-mon/de-tu.webp',import.meta.url).href,
+      sectGuides:new URL('../../assets/npcs/sect.webp',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href
     }
@@ -62,6 +63,7 @@ export const maps = new Map([
     highRes:true,
     load:()=>import('./vong-trieu/map.js'),
     assets:{
+      townPeople:new URL('../../assets/npcs/town.webp',import.meta.url).href,
       tideGate:new URL('../../assets/maps/vong-trieu/cong-tran.webp',import.meta.url).href,
       tideHouse:new URL('../../assets/maps/vong-trieu/hoi-thuong.webp',import.meta.url).href,
       tideForge:new URL('../../assets/maps/vong-trieu/lo-ren.webp',import.meta.url).href,
@@ -136,3 +138,6 @@ export const maps = new Map([
     }
   }]
 ]);
+
+const entranceSheet=new URL('../../assets/npcs/entrances.webp',import.meta.url).href;
+for(const [id,map] of maps) if(arrivals[id]) map.assets.entrancePeople=entranceSheet;

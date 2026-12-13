@@ -146,7 +146,7 @@ export function createMap(ctx,atlases,player) {
   function drawObject(g,item,time,reduced=false) {
     if(item.image) drawSprite(g,item);
     else if(item.kind==='target') drawTarget(g,item,reduced);
-    else if(item.kind==='person') drawVillager(g,item,time);
+    else if(item.kind==='person') drawVillager(g,item,atlases.townPeople,time,reduced);
     else if(item.kind==='beacon') drawBeacon(g,time,state.drain>.48);
     else if(item.kind==='lever') drawLever(g,item,state.drain>0);
     else if(item.kind==='stele') drawStele(g,item);

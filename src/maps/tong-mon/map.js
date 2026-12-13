@@ -291,7 +291,7 @@ export function createMap(ctx,atlases) {
     if(type==='herb') {
       if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
       drawGardenHerb(ctx,item,time,effects.reducedEffects.matches);
-    } else if(type==='guide') drawGuide(ctx,item);
+    } else if(type==='guide') drawGuide(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='spirit-stone') {
       drawSpiritStone(ctx,atlases?.spiritStone,atlases?.spiritSmoke,x,y,time,effects.reducedEffects.matches,hero.player.spiritRoots.awakened,journey?.awakeningAge());
     }

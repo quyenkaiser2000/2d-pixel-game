@@ -65,7 +65,7 @@ export function createMap(ctx) {
   }
 
   function createOverview() {
-    const overview=canvas(480,360), g=overview.getContext('2d');
+    const overview=canvas(mapWidth,mapHeight), g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
     const bounds={x:0,y:0,width:mapWidth,height:mapHeight};

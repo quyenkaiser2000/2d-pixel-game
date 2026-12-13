@@ -97,7 +97,7 @@ export function createMap(ctx,{calderaOriginal}) {
   }
 
   function createOverview() {
-    const overview=canvas(800,Math.round(800*mapHeight/mapWidth));
+    const overview=canvas(Math.round(mapWidth*.6),Math.round(mapHeight*.6));
     const g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);

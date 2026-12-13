@@ -11,7 +11,7 @@ import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets, trainingTargetKey } from '../npcs/training-target.js';
 import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './combat-stats.js';
-import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate} from './sword-motion.js';
+import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate, swordInputWindow as inputWindow} from './sword-motion.js';
 import {swordCastPose, castPoseDuration} from './sword-poses.js';
 import {pickSwordTarget} from './sword-target.js';
 import {createSwordAim} from './sword-aim.js';
@@ -50,7 +50,6 @@ const landingDuration = .12;
 const dashRecoveryDuration = .14;
 const trainingCriticalChance = .15;
 const trainingCriticalMultiplier = 1.5;
-const inputWindow = .18;
 
 export function createCombat({hero, move, stopSliding, cancelRun}, world, input, effects, hud, {
   canAct:canActBase=()=>true,

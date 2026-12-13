@@ -50,6 +50,20 @@ Khi đang thu kiếm sau Xuyên Tuyết, bấm **J** một lần để bắt đ�
 
 Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém, Nhảy, Lướt hoặc kỹ năng.
 
+### Ngắm chiêu Kiếm Tu
+
+Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn cũng có thể kéo từ ô kỹ năng ra bản đồ. Trên điện thoại, kéo từ ô chiêu như dùng cần điều khiển thứ hai. Với chiêu đặt vùng, kéo càng xa thì tâm đánh càng cách xa nhân vật.
+
+| Chiêu | Cách ngắm |
+| --- | --- |
+| Phá Phong Kiếm, Thiên Kiếm Trảm | Chọn hướng lao hoặc hướng bổ kiếm. Mũi tên lao dừng trước vật cản. |
+| Thiên Kiếm Liệt Địa, Kim Lang Phệ | Chọn tâm đánh trong vòng nét đứt. Có thể đón đường kẻ địch. |
+| Ngự Kiếm Phi Hồng | Đưa tâm ngắm lên mục tiêu đến khi hiện khung xanh rồi thả. |
+
+Ngắm tay chỉ thay đổi đích của lần tung chiêu đó. **Q** vẫn giữ mục tiêu đã khóa. Bấm nhanh để dùng hướng hoặc mục tiêu sẵn có. Với chiêu đặt vùng hoặc chọn mục tiêu, khi chưa khóa, game tìm mục tiêu phù hợp gần nhất. Nếu chưa có đích hợp lệ, bấm lên bản đồ để chọn hoặc bấm lại ô chiêu để hủy.
+
+Nhấn **Esc**, kéo tới **×** hoặc kéo về điểm bắt đầu rồi thả để hủy. Khi tâm ngắm hiện đỏ, thả tay sẽ hủy chiêu. Hủy chiêu không tốn chân khí và không bắt đầu hồi chiêu.
+
 ## Tìm mã theo tính năng
 
 | Thư mục | Trách nhiệm |
@@ -82,6 +96,8 @@ python tests/browser_smoke.py
 Có thể đặt `BROWSER_EXECUTABLE` thành đường dẫn Chromium có sẵn. Script tự phục vụ project qua HTTP, kiểm tra bản đồ khởi đầu và thử điều khiển bàn phím lẫn cảm ứng.
 
 ### Kiểm tra chuyển động Kiếm Tu
+
+Chạy `python tests/sword_aim_smoke.py` để kiểm tra kéo thả, bấm nhanh, hủy chiêu, khóa mục tiêu và vừa di chuyển vừa ngắm bằng cảm ứng.
 
 ```bash
 python tests/sword_motion_smoke.py

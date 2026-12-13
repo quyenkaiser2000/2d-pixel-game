@@ -45,6 +45,8 @@ def aiming(page, slot):
 def released(page, slot, *, cast=False):
     expect(page.locator('#world[data-aiming]')).to_have_count(0)
     expect(page.locator('#skill-aim-hint')).to_be_hidden()
+    expect(page.locator('#sword-aim-cancel')).to_be_hidden()
+    expect(page.locator('#sword-aim-stick')).to_be_hidden()
     expect(page.locator('[data-skill-aiming]')).to_have_count(0)
     timer = button(page, slot).locator('.hud-skill-timer')
     if cast:
@@ -54,12 +56,42 @@ def released(page, slot, *, cast=False):
         expect(page.locator('#hero-qi-value')).to_have_text('60 / 60')
 
 
+def desktop_layout(page):
+    # The mouse must reach a slot directly, even in the two-row dock.
+    for width, height in [(740, 460), (800, 450), (1280, 720)]:
+        page.set_viewport_size({'width': width, 'height': height})
+        page.mouse.move(*center(button(page, 3)))
+        page.mouse.down()
+        aiming(page, 3)
+        expect(page.locator('.controls').first).to_be_hidden()
+        assert page.evaluate("""() => {
+            const box = selector => document.querySelector(selector).getBoundingClientRect();
+            const menu = box('#hud-shortcuts'), hint = box('#skill-aim-hint');
+            return box('#sword-aim-cancel').bottom < menu.top &&
+              menu.bottom <= box('.hud-skill-bar').top &&
+              hint.top > box('.hud-dock').bottom && hint.bottom <= innerHeight;
+        }"""), (width, height)
+        # A stationary press must not aim at the ground under the HUD.
+        expect(page.locator('.sword-aim-instruction')).to_contain_text('Kéo để ngắm')
+        page.mouse.up()
+        released(page, 3)
+        expect(page.locator('.controls').first).to_be_visible()
+
+
 def desktop(page):
     def drag(slot, x, y):
         page.mouse.move(*center(button(page, slot)))
         page.mouse.down()
         page.mouse.move(*world_point(page, x, y), steps=3)
         aiming(page, slot)
+
+    desktop_layout(page)
+    # Moving back to the hotbar cancels instead of casting through the HUD.
+    drag(2, 690, 310)
+    page.mouse.move(*center(button(page, 5)))
+    expect(page.locator('.sword-aim-instruction')).to_have_text('Thả để hủy')
+    page.mouse.up()
+    released(page, 2)
 
     # Ground skills with no enemy lock must not spend qi on an empty cast.
     page.keyboard.press('Digit5')
@@ -73,7 +105,16 @@ def desktop(page):
     page.keyboard.up('Digit3')
     released(page, 3)
 
+    # Tapping again cancels, but dragging the same slot must still work.
+    page.keyboard.press('Digit4')
+    aiming(page, 4)
     drag(4, 855, 300)  # Outside the 160-unit ground range.
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('Ngoài tầm')
+    page.mouse.up()
+    released(page, 4)
+
+    drag(4, 570, 290)
+    page.evaluate("window.dispatchEvent(new Event('blur'))")
     page.mouse.up()
     released(page, 4)
 
@@ -89,6 +130,7 @@ def desktop(page):
 
     # Missing a target must not silently switch to the nearest training post.
     drag(6, 742, 277)
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('Chọn mục tiêu trong tầm')
     page.mouse.up()
     released(page, 6)
 
@@ -98,6 +140,13 @@ def desktop(page):
     released(page, 4, cast=True)
     expect(page.locator('#hero-qi-value')).to_have_text('36 / 60')
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
+    # Holding a skill to prepare for cooldown expiry must not indicate
+    # that the game can already accept it or charge for it twice.
+    page.keyboard.down('Digit4')
+    expect(page.locator('.sword-aim-instruction')).to_contain_text('Đang hồi chiêu')
+    page.keyboard.up('Digit4')
+    expect(page.locator('#skill-aim-hint')).to_be_hidden()
+    expect(page.locator('#hero-qi-value')).to_have_text('36 / 60')
 
     # Q selects the left post at spawn. A free-aim lunge must go right
     # and up, then return control to the unchanged lock.
@@ -129,6 +178,13 @@ def landscape(page):
     try:
         skill = center(button(page, 5))
         drag = (skill[0] - 36, skill[1] - 30)
+        # Returning the stick to neutral after dragging ends the gesture.
+        touch('touchStart', skill)
+        touch('touchMove', drag)
+        aiming(page, 5)
+        touch('touchMove', skill)
+        touch('touchEnd')
+        released(page, 5)
         for cancel in ('touchCancel', 'touchEnd'):
             touch('touchStart', skill)
             touch('touchMove', drag)
@@ -160,6 +216,8 @@ def landscape(page):
 
 
 def portrait(page):
+    for name in ('character', 'skills', 'mounts'):
+        expect(page.locator(f'#hud-shortcuts [data-hud-page="{name}"]')).to_be_in_viewport(ratio=1)
     button(page, 5).tap()
     aiming(page, 5)
     page.touchscreen.tap(*world_point(page, 570, 300))

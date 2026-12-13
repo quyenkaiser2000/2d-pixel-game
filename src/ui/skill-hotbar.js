@@ -1,4 +1,5 @@
 import { setText } from './hud.js';
+import {swordAimProfile} from '../skills/sword-aim.js';
 import {convergence,fiveElements,hasAwakenedConvergence} from '../skills/five-elements.js';
 
 const seconds=new Intl.NumberFormat('vi-VN',{maximumFractionDigits:1});
@@ -68,7 +69,10 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
       const lowQi = skill !== returnSkill && hero.qi < (skill.qiCost ?? 0);
       const lowSeals = seals < (skill.minimumSeals ?? 0);
       const unavailable = String(cooling || lowQi || lowSeals);
-      const title = skill === returnSkill ? 'Về điểm đặt phù' : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn` : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí` : skill.name;
+      const title = skill === returnSkill ? 'Về điểm đặt phù'
+        : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn`
+        : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí`
+        : swordAimProfile(skill.action) ? `${skill.name} · Giữ phím ${slot} hoặc kéo để ngắm` : skill.name;
       const controls = isPrimary ? [primaryControls, binding.controls] : [binding.controls];
       for (const control of controls) {
         if (!control) continue;

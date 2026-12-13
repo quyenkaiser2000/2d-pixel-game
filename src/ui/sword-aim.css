@@ -7,6 +7,7 @@
   text-shadow: 0 1px 2px #081b20;
   background: linear-gradient(90deg, transparent, #102930ef 12% 88%, transparent);
 }
+#skill-aim-hint[data-sword] .sword-aim-instruction[data-invalid] { color: #ffb196 }
 #sword-aim-cancel {
   position: absolute;
   z-index: 4;
@@ -59,7 +60,51 @@
   border: 2px solid #fff3c5;
   box-shadow: 0 0 0 2px #15333a, inset 0 0 0 2px #55e3cd;
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+/* Keep the action bar and shortcuts visible. The aim prompt temporarily
+   takes the place of the keyboard legend below the dock. */
+@media (pointer: fine) and (orientation: landscape) {
+  [data-sword-mode] { --sword-menu-bottom: calc(var(--inset) + var(--slot) + 54px) }
+  #skill-aim-hint[data-sword] ~ .controls { visibility: hidden }
+  #skill-aim-hint[data-sword] {
+    bottom: max(3px, calc(var(--inset) - 6px));
+    padding: 3px 28px;
+    max-width: 98%;
+    line-height: 1.25;
+    font-size: clamp(10px, 1cqw, 14px);
+    background: linear-gradient(90deg, transparent, #102930f5 7% 93%, transparent);
+  }
+  #skill-aim-hint[data-sword] strong { display: inline; margin-right: .8em }
+  #sword-aim-cancel {
+    right: 8%;
+    bottom: calc(var(--sword-menu-bottom) + var(--shortcut-height) + 16px);
+  }
+}
+/* The second dock row used to put a menu button over every skill. */
+@media (pointer: fine) and (orientation: landscape) and (max-width: 860px) {
+  [data-sword-mode] .hud-shortcuts { bottom: var(--sword-menu-bottom) }
+  [data-sword-mode] .hud-dock { display: flex; justify-content: center; gap: 23px }
+  [data-sword-mode] .hud-actions { margin: 0 }
+}
+@media (pointer: fine) and (orientation: landscape) and (max-width: 560px) {
+  [data-sword-mode] { --sword-menu-bottom: calc(var(--inset) + var(--action-size) + var(--slot) + 72px) }
+  [data-sword-mode] .hud-dock { display: grid; row-gap: 18px }
+}
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 541px) {
+  [data-sword-mode] {
+    --sword-menu-bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--action-size) + 17px);
+  }
+  [data-sword-mode] .hud-shortcuts { bottom: var(--sword-menu-bottom) }
+  #skill-aim-hint[data-sword], #sword-aim-cancel {
+    bottom: calc(var(--sword-menu-bottom) + var(--shortcut-height) + 16px);
+  }
+  #skill-aim-hint[data-sword] { left: 23%; max-width: 38% }
+}
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 541px) and (max-width: 860px) {
+  [data-sword-mode] {
+    --sword-menu-bottom: calc(max(16px, env(safe-area-inset-bottom)) + var(--action-size) + var(--slot) + 36px);
+  }
+}
+@media (pointer: coarse) and (hover: none) and (orientation: landscape) and (max-height: 540px) {
   #sword-aim-cancel {
     bottom: calc(var(--mobile-bottom) + var(--mobile-combat-height) + 9px);
     right: calc(var(--mobile-right) + 1.7 * var(--slot));
@@ -68,4 +113,23 @@
 @media (orientation: portrait) {
   #sword-aim-cancel { right: 9px; bottom: calc(50% - 28.125vw + 10px) }
   #skill-aim-hint[data-sword] { top: calc(50% - 28.125vw + 3px); bottom: auto; padding: 3px 10px }
+}
+@media (orientation: portrait) and (max-width: 700px), (pointer: fine) and (max-width: 700px) {
+  [data-sword-mode] .hud-shortcuts {
+    max-width: calc(100% - 2 * var(--inset));
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--nav-rim) #13232b;
+  }
+  [data-sword-mode] .hud-shortcuts > button { flex-shrink: 0; touch-action: pan-x }
+}
+@media (pointer: coarse) and (max-aspect-ratio: 1/2) and (min-height: 780px) and (max-width: 700px) {
+  [data-sword-mode] .hud-shortcuts {
+    width: calc(100% - 2 * var(--inset));
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0,1fr));
+    overflow: visible;
+  }
+  [data-sword-mode] .hud-shortcuts > button { width: 100%; touch-action: manipulation }
 }

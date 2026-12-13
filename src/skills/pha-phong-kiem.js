@@ -17,8 +17,8 @@ export const phaPhongKiemSkill = Object.freeze({
   action:'sword-lunge',
   qiCost:6,
   cooldown:4,
-  description:'Hạ người, chĩa mũi kiếm về phía trước rồi lao thẳng theo hướng nhắm. Trượt qua mục tiêu đang khóa trong tầm ' +
-    'và đâm trúng mỗi mục tiêu trên đường lao một lần. Vật cản chặn đường lao. Có thể nhấn Kiếm Khí để nối đòn khi dừng lại.',
+  description:'Kéo để lao theo hướng mũi tên hoặc bấm nhanh để lao xuyên mục tiêu đang khóa trong tầm. ' +
+    'Đâm trúng mỗi mục tiêu trên đường lao một lần. Vật cản chặn đường lao. Có thể nhấn Kiếm Khí để nối đòn khi dừng lại.',
   damageStages:Object.freeze([
     Object.freeze({name:'Đâm lướt', damageMultiplier:phaPhongKiemEffect.damageMultiplier})
   ])

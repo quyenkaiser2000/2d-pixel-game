@@ -122,7 +122,41 @@ function snapPixel(position,scale,origin) {
   return (Math.round(position*scale+origin)-origin)/scale;
 }
 
-function paintFrame(ctx,art,rect,scale,mirrored) {
+// Tile-local outlines of the near antler. The breaks between its three
+// pendants expose the rider, while the tail and saddle stay behind them.
+const antlerEdges=[
+  [[166,45],[154,67],[156,91],[177,109],[188,128],[171,146],[150,149],[127,140],[116,124],[115,107],[125,122],[142,130],[159,128],[166,121],[143,109],[136,93],[140,70],[152,54]],
+  [[195,0],[418,0],[418,193],[370,180],[340,192],[313,187],[326,177],[305,165],[294,165],[292,185],[268,189],[246,183],[232,171],[204,171],[185,166],[173,150],[198,155],[184,135],[168,118],[173,104],[195,86],[189,66],[192,46]]
+];
+// Local offsets of the outer tine, broad beam and each jade drop per key.
+const antlerOffsets=[
+  [0,0,0,0,163,219,297],
+  [11,4,-1,0,166,222,298],
+  [0,3,-1,3,163,219,297],
+  [-2,14,-4,7,163,216,299]
+];
+
+function clipAntler(ctx,key,left,top,unitX,unitY) {
+  const [tx,ty,bx,by,outer,middle,inner]=antlerOffsets[key];
+  ctx.beginPath();
+  function outline(points,dx,dy) {
+    for (const [i,[x,y]] of points.entries()) {
+      const u=left+(x+dx)*unitX,v=top+(y+dy)*unitY;
+      if (i===0) ctx.moveTo(u,v);
+      else ctx.lineTo(u,v);
+    }
+    ctx.closePath();
+  }
+  outline(antlerEdges[0],tx,ty);
+  outline(antlerEdges[1],bx,by);
+  const drop=[[0,0],[-4,4],[-3,10],[-12,21],[-3,31],[-8,39],[-8,65],[0,73],[8,65],[8,39],[3,31],[12,21],[3,10],[4,4]];
+  outline(drop,outer,147+ty);
+  outline(drop,middle,172+by);
+  outline([[3,0],[-3,0],[-4,10],[-8,16],[-8,62],[0,70],[8,62],[8,16],[4,10]],inner,161+by);
+  ctx.clip();
+}
+
+function paintFrame(ctx,art,rect,scale,mirrored,antlerKey) {
   if (!rect) return;
   const [sx,sy,w,h,x,y]=rect;
   if (mirrored) ctx.scale(-1,1);
@@ -133,7 +167,12 @@ function paintFrame(ctx,art,rect,scale,mirrored) {
   // Keep narrow antlers and tassels continuous when reducing by more than half.
   ctx.imageSmoothingEnabled=Math.abs(a)*scale<.5;
   ctx.imageSmoothingQuality='high';
+  if (antlerKey!==undefined) {
+    ctx.save();
+    clipAntler(ctx,antlerKey,left,top,(right-left)/w,(bottom-top)/h);
+  }
   ctx.drawImage(art,sx,sy,w,h,left,top,right-left,bottom-top);
+  if (antlerKey!==undefined) ctx.restore();
   if (mirrored) ctx.scale(-1,1);
 }
 
@@ -197,7 +236,8 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   paintFrame(ctx,down || art,body,scale,mirrored);
   if (withRider) {
     drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer');
-    paintFrame(ctx,art,near,scale,mirrored);
+    if (down) paintFrame(ctx,down,body,scale,mirrored,key);
+    else paintFrame(ctx,art,near,scale,mirrored);
   }
   ctx.restore();
 }

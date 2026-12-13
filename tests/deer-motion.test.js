@@ -13,8 +13,8 @@ test('mounted deer keep both downward diagonals distinct from side gallops',()=>
       craneDiagonalRiders:{naturalWidth:512},craneRiders:{naturalWidth:1536}};
     for(const sign of [-1,1]) for(const deerBoost of [1,1.18]) {
       const actor={mounted,player:{skin:'nguyet-hoa'},stride:1,deerBoost};
-      const calls=[],scales=[];
-      const ctx={save(){},restore(){},beginPath(){},ellipse(){},fill(){},rotate(){},translate(){},
+      const calls=[],scales=[],clips=[];
+      const ctx={save(){},restore(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},clip:()=>clips.push(calls.length),ellipse(){},fill(){},rotate(){},translate(){},
         setTransform(){},getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0}),
         scale:x=>scales.push(x),drawImage:(...args)=>calls.push(args)};
       const seen=new Set();
@@ -26,7 +26,7 @@ test('mounted deer keep both downward diagonals distinct from side gallops',()=>
         assert.equal(calls[0][0],body);
         const side=calls[0].slice(1,5);
         actor.direction=directionFromVector(sign,1);
-        calls.length=scales.length=0;
+        calls.length=scales.length=clips.length=0;
         drawDeer(ctx,art,actor,time,false);
         assert.equal(calls[0][0],mounted==='tien-loc'?art.tienDeerDown:body);
         const frame=calls[0].slice(1,5);
@@ -38,6 +38,10 @@ test('mounted deer keep both downward diagonals distinct from side gallops',()=>
         assert.equal(calls[1][0],seated);
         assert.deepEqual(calls[1].slice(1,5),[0,384,192,192]);
         assert.equal(Math.sign(scales.at(-1)),sign);
+        if (mounted==='tien-loc') {
+          assert.deepEqual(clips,[2]);
+          assert.deepEqual(calls[2],calls[0]);
+        } else assert.equal(clips.length,0);
       }
       assert.equal(seen.size,3);
     }

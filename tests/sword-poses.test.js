@@ -37,8 +37,8 @@ test('Mỗi thức có 12 tư thế, trùng thời điểm chạm kiếm kể c�
   }
 });
 
-test('Tám kiếm kỹ có từ 8 đến 16 mốc riêng, kết thúc đúng hạn ở cả tám hướng',()=>{
-  assert.equal(Object.keys(castPoseDuration).length,8);
+test('Mười một kiếm kỹ có từ 8 đến 16 mốc riêng, kết thúc đúng hạn ở cả tám hướng',()=>{
+  assert.equal(Object.keys(castPoseDuration).length,11);
   for (const [name,duration] of Object.entries(castPoseDuration)) {
     const keys=collect(duration,age=>swordCastPose(name,age,1));
     assert.ok(keys>=8 && keys<=16,name);

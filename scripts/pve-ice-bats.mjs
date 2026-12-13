@@ -284,7 +284,20 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
       clear(from,edge) && hit(player,technique.damageMultiplier,now);
   }
 
-  return {id,tick,hit,melee,stun,generation:()=>generation,
+  function pull(point) {
+    if (!state.hp) return;
+    const {x,y}=traceWalk(canFly,state.x,state.y,point.x-state.x,point.y-state.y,1);
+    // Keep the announced dive or bite aligned with the bat after displacement.
+    if (attack && ['windup','dive','bite-windup'].includes(state.phase)) {
+      const startX=attack.x+x-state.x, startY=attack.y+y-state.y;
+      const end=traceWalk(canFly,startX,startY,attack.dx*attack.length,attack.dy*attack.length,1);
+      Object.assign(attack,{x:startX,y:startY,length:Math.hypot(end.x-startX,end.y-startY),landing:{x:end.x,y:end.y}});
+    }
+    Object.assign(state,{x,y});
+    clearRoute();
+  }
+
+  return {id,tick,hit,melee,stun,pull,generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({id,...state,maxHp,radius,generation,attack,phaseAgeMs:Math.max(0,now-phaseAt),
       windupMs:state.phase==='windup' || state.phase==='bite-windup'?Math.max(0,deadline-now):undefined,

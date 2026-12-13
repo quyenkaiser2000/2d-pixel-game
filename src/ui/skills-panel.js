@@ -231,6 +231,7 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
     seal.dataset.skillIcon = skill?.icon ?? '';
     seal.parentElement.hidden = !skill;
     setText(name, skill?.name ?? 'Chưa có kỹ năng');
+    name.parentElement.toggleAttribute('data-long-title', name.textContent.length > 11);
     kind.hidden = !skill;
     details.hidden = !skill;
     if (skill) {
@@ -246,14 +247,17 @@ export function bindSkillsPanel(panel, {assignSkill, learnSkill, practicePath, s
         const hitValues = skill.damageStages.map(hit => calculateHitDamage(hit.damageMultiplier, attack, 0));
         stages.replaceChildren(...skill.damageStages.map((hit, index) => damageRow(hit, hitValues[index])));
         setText(damageHeading, 'Thức kiếm');
-        damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword';
-        setText(damageTotalLabel, skill.action === 'moon-sword' ? 'Tổng nếu trúng mọi nhịp' : 'Tổng sát thương');
-        setText(comboDamage, formatNumber(hitValues.reduce((sum, hit) => sum + hit, 0)));
+        damageTotal.hidden = skill.damageStages.length === 1 || skill.action === 'heaven-sword' || skill.action === 'rift-slash';
+        const repeated = skill.action === 'moon-sword' || skill.action === 'myriad-swords';
+        setText(damageTotalLabel, repeated ? 'Tổng nếu trúng mọi nhịp' : 'Tổng sát thương');
+        const total = hitValues.reduce((sum, hit, index) => sum + hit * (skill.damageStages[index].count ?? 1), 0);
+        setText(comboDamage, formatNumber(total));
       }
       keysRow.hidden = !slot;
       if (slot) {
-        setText(keys, skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
-        setText(touchKeys, `Chạm ô ${slot}`);
+        const charge = skill.action === 'rift-slash';
+        setText(keys, charge ? `Giữ phím ${slot}` : skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
+        setText(touchKeys, charge ? `Giữ ô ${slot}` : `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
       cooldownRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.cooldown);

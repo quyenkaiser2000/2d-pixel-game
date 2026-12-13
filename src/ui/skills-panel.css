@@ -186,12 +186,15 @@
   white-space: nowrap;
 }
 
-.skills-stage[data-elemental] .skills-stage-caption { inset-inline: 49% 26% }
+.skills-stage[data-elemental] .skills-stage-caption,
+.skills-stage-caption[data-long-title] { inset-inline: 49% 26% }
 
-.skills-stage[data-elemental] .skills-stage-caption h3 {
+.skills-stage[data-elemental] .skills-stage-caption h3,
+.skills-stage-caption[data-long-title] h3 {
   font-size: clamp(9px, 3.2cqw, 18px);
-  line-height: 1.06;
+  line-height: 1.15;
   white-space: normal;
+  text-wrap: balance;
 }
 
 .skills-stage-caption p {
@@ -470,6 +473,9 @@
 [data-skill-icon="kim-lang-phe"] { --skill-image: url("../../assets/ui/skills/kim-lang-phe.webp") }
 [data-skill-icon="thien-kiem-tram"] { --skill-image: url("../../assets/ui/skills/thien-kiem-tram.webp") }
 [data-skill-icon="kiem-khi-ho-the"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
+[data-skill-icon="van-kiem-quy-tong"] { --skill-image: url("../../assets/ui/skills/van-kiem-quy-tong.webp") }
+[data-skill-icon="nhat-kiem-cach-the"] { --skill-image: url("../../assets/ui/skills/nhat-kiem-cach-the.webp") }
+[data-skill-icon="kiem-dan-tinh-ha"] { --skill-image: url("../../assets/ui/skills/kiem-dan-tinh-ha.webp") }
 [data-skill-icon="thien-kiem-liet-dia"] { --skill-image: url("../../assets/ui/skills/thien-kiem-liet-dia.png") }
 [data-skill-icon="linh-kiem-ho-than"] { --skill-image: url("../../assets/ui/skills/linh-kiem-ho-than.png") }
 [data-skill-icon="tang-phong-bo"] { --skill-image: url("../../assets/ui/skills/tang-phong-bo.png") }

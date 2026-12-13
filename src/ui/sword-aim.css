@@ -8,6 +8,18 @@
   background: linear-gradient(90deg, transparent, #102930ef 12% 88%, transparent);
 }
 #skill-aim-hint[data-sword] .sword-aim-instruction[data-invalid] { color: #ffb196 }
+.sword-charge {
+  display: inline-block;
+  width: 4.5em;
+  margin-right: .55em;
+  border: 1px solid #97fcff;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #19758c var(--charge), #081b25 var(--charge));
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
 #sword-aim-cancel {
   position: absolute;
   z-index: 4;

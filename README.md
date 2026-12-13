@@ -59,6 +59,9 @@ Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn
 | Phá Phong Kiếm, Thiên Kiếm Trảm | Chọn hướng lao hoặc hướng bổ kiếm. Mũi tên lao dừng trước vật cản. |
 | Thiên Kiếm Liệt Địa, Kim Lang Phệ | Chọn tâm đánh trong vòng nét đứt. Có thể đón đường kẻ địch. |
 | Ngự Kiếm Phi Hồng | Đưa tâm ngắm lên mục tiêu đến khi hiện khung xanh rồi thả. |
+| Vạn Kiếm Quy Tông | Đặt tâm trận vàng. Bốn đợt phi kiếm và một thần kiếm lần lượt giáng xuống vùng đó. |
+| Nhất Kiếm Cách Thế | Bấm nhanh để lướt hoặc giữ tối đa 1,2 giây để tăng tầm và sát thương. Thả để lướt theo hướng ngắm. Vết chém nổ sau khi dừng 0,5 giây. |
+| Kiếm Dẫn Tinh Hà | Đặt xoáy tím để gom quái. Trận nổ sau 2 giây. Người chơi chịu lực hút nhẹ hơn và thủ lĩnh miễn nhiễm lực hút. |
 
 Ngắm tay chỉ thay đổi đích của lần tung chiêu đó. **Q** vẫn giữ mục tiêu đã khóa. Bấm nhanh để dùng hướng hoặc mục tiêu sẵn có. Với chiêu đặt vùng hoặc chọn mục tiêu, khi chưa khóa, game tìm mục tiêu phù hợp gần nhất. Nếu chưa có đích hợp lệ, bấm lên bản đồ để chọn hoặc bấm lại ô chiêu để hủy.
 

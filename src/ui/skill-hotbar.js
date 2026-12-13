@@ -72,6 +72,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
       const title = skill === returnSkill ? 'Về điểm đặt phù'
         : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn`
         : lowQi ? `${skill.name} · Cần ${skill.qiCost} Chân khí`
+        : skill.action==='rift-slash' ? `${skill.name} · Giữ phím ${slot} để tụ lực, kéo chọn hướng rồi thả để lướt`
         : swordAimProfile(skill.action) ? `${skill.name} · Giữ phím ${slot} hoặc kéo để ngắm` : skill.name;
       const controls = isPrimary ? [primaryControls, binding.controls] : [binding.controls];
       for (const control of controls) {

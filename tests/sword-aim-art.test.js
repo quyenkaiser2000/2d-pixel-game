@@ -5,6 +5,7 @@ import {createSwordAim,swordAimProfile} from '../src/skills/sword-aim.js';
 import {goldenWolfEffect} from '../src/skills/golden-wolf.js';
 import {getHeavenSwordProfile} from '../src/skills/heaven-sword.js';
 import {heavenBladeEffect} from '../src/skills/heaven-blade.js';
+import {swordArts} from '../src/skills/sword-arts.js';
 
 const hero={x:200,y:250};
 const world={mapWidth:1000,mapHeight:1000,canWalk:(x,y)=>x<245};
@@ -28,7 +29,7 @@ function preview(action,point,targets=[]) {
 }
 
 test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ đích giả',()=>{
-  for (const action of ['heaven-sword','golden-wolf','flying-sword']) {
+  for (const action of ['heaven-sword','golden-wolf','flying-sword','myriad-swords','star-vortex']) {
     const {aim,fills,marks,strokes}=preview(action);
     assert.equal(fills.length,0);
     assert.equal(marks.length,0);
@@ -40,13 +41,27 @@ test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ �
 test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ mặt đất',()=>{
   const center={x:270,y:250};
   const {radius,innerRadius}=getHeavenSwordProfile();
-  for (const [action,radii] of [['heaven-sword',[radius,innerRadius]],['golden-wolf',[goldenWolfEffect.radius]]]) {
+  for (const [action,radii] of [['heaven-sword',[radius,innerRadius]],['golden-wolf',[goldenWolfEffect.radius]],
+      ['myriad-swords',[swordArts['myriad-swords'].effect.radius]],['star-vortex',[swordArts['star-vortex'].effect.radius]]]) {
     const {fills,aim,strokes}=preview(action,center);
     assert.ok(aim.valid);
     assert.deepEqual(fills.map(points=>points[0]),radii.map(r=>project(center.x,center.y-r)));
     const invalid=preview(action,{x:400,y:250});
     assert.equal(invalid.aim.valid,false);
     assert.notEqual(invalid.strokes.at(-1).color,strokes.at(-1).color);
+  }
+});
+
+test('Vệt ngắm Nhất Kiếm có đủ bề rộng sát thương và không vượt tường',()=>{
+  assert.equal(preview('rift-slash').fills.length,0);
+  const {fills,aim}=preview('rift-slash',{x:300,y:250});
+  const {lane}=swordArts['rift-slash'].effect;
+  assert.ok(aim.end.blocked);
+  assert.equal(fills.length,1);
+  assert.equal(Math.max(...fills[0].map(([x])=>x)),aim.end.x);
+  for (const sign of [-1,1]) {
+    const tip=project(aim.end.x,aim.end.y+lane*sign);
+    assert.ok(fills[0].some(([x,y])=>x===tip[0] && y===tip[1]));
   }
 });
 

@@ -944,7 +944,7 @@ def skills_hud(page, url, touch=False):
     expect(panel).to_be_visible()
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(entries).to_have_count(10)
+    expect(entries).to_have_count(13)
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -1028,7 +1028,7 @@ def skills_hud(page, url, touch=False):
         activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
     activate(shortcut)
-    expect(entries).to_have_count(10)
+    expect(entries).to_have_count(13)
     expect(skill).to_be_visible()
     for skill_id in (
         'kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'
@@ -1053,6 +1053,28 @@ def skills_hud(page, url, touch=False):
         ready(page, 'khe-truc')
         expect(page.locator('[data-cast-slot="2"]')).to_have_count(0)
         expect(page.locator('[data-cast-slot="3"]')).to_have_accessible_name('Ô 3, Ngự Kiếm Phi Hồng')
+
+        arts = ['van-kiem-quy-tong', 'nhat-kiem-cach-the', 'kiem-dan-tinh-ha']
+        activate(shortcut)
+        for slot, skill_id in enumerate(arts, 4):
+            activate(panel.locator(f'[data-skill-entry="{skill_id}"]'))
+            expect_skill_icon(panel.locator('[data-skills-seal]'), skill_id)
+            assert panel.locator('[data-skills-name]').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+            total = panel.locator('[data-skills-damage-total]')
+            if skill_id == 'van-kiem-quy-tong':
+                expect(total).to_be_visible()
+                wave, final = panel.locator('[data-skill-stage-damage]').all_text_contents()
+                expect(total.locator('td')).to_have_text(str(4 * int(wave) + int(final)))
+            else:
+                expect(total).to_be_hidden()
+            activate(panel.locator('[data-skills-action="learn"]'))
+            activate(panel.locator('[data-skills-action="assign"]'))
+            activate(panel.locator(f'[data-skill-slot="{slot}"]'))
+        activate(dialog.locator('.hud-dialog-close'))
+        page.reload()
+        ready(page, 'khe-truc', timeout=15000)
+        for slot, skill_id in enumerate(arts, 4):
+            expect_skill_icon(page.locator(f'[data-cast-slot="{slot}"] .hud-skill-art'), skill_id)
     finally:
         page.evaluate("""entries => entries.forEach(([key, value]) => {
           if (value === null) localStorage.removeItem(key);

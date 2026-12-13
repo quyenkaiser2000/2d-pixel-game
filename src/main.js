@@ -45,6 +45,7 @@ import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneVie
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
+import { swordArts } from './skills/sword-arts.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
@@ -1176,8 +1177,10 @@ function castAutoSkill(target,distance) {
       const aim=aimed?aimPoint:undefined;
       if (skillCasting.castSkill(hero,skill,selected=>castPracticeSkill(selected,aim))) return true;
     } else {
-      const range=swordAutoRanges[skill.action];
-      const usesLockedPoint=['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
+      const art=swordArts[skill.action]?.effect;
+      // Auto presses once. The longer Rift dash requires a manual hold.
+      const range=art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
+      const usesLockedPoint=Boolean(art) || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
       if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
       const previous=hero.direction;
       if (facing) hero.direction=facing;
@@ -1189,6 +1192,7 @@ function castAutoSkill(target,distance) {
 }
 
 function performSwordSkill(session,skill,aim) {
+  if (Object.hasOwn(swordArts,skill.action)) return session.castSwordArt(skill.action,aim);
   if (skill.action === 'sword-lunge') return session.castSwordLunge(aim);
   if (skill.action === 'guardian-sword') return session.castGuardianSword();
   if (skill.action === 'heaven-sword') return session.castHeavenSword(aim);
@@ -1214,7 +1218,9 @@ function castSwordSlot(state,aim) {
     skillCasting.castSkill(hero,skill,selected=>performSwordSkill(session,selected,aim));
   if (!cooldown && cast()) {
     if (skill.action!=='sword-guard' && skill.action!=='guardian-sword') session.swordActions?.clear();
-  } else session.swordActions?.queue(skill.action,cast,cooldown,aim);
+    return true;
+  }
+  return session.swordActions?.queue(skill.action,cast,cooldown,aim);
 }
 
 const swordAim=bindSwordAim({

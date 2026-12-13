@@ -5,6 +5,8 @@ import { costumeSwordVisuals, swordVisuals } from './sword-visuals.js';
 export const swordsmanFiles = {
   swordSilk:new URL('../../assets/characters/kiem-tu-silk.webp', import.meta.url).href,
   ...mountFiles,
+  swordImpactAtlas: new URL('../../assets/effects/kiem-tu/kiem-tran.webp',import.meta.url).href,
+  swordArtAtlas: new URL('../../assets/effects/kiem-tu/tuyet-ky.webp',import.meta.url).href,
   goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,
   goldenWolfSeal: new URL('../../assets/effects/kim-lang-phe/seal.png',import.meta.url).href,
   goldenWolfImpact: new URL('../../assets/effects/kim-lang-phe/impact.png',import.meta.url).href,

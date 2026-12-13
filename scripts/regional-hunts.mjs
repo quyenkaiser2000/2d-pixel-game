@@ -157,7 +157,14 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     return inStrikeArea(from,axis,technique,x,y,5) && hit(player,technique.damageMultiplier,now,{from});
   }
 
-  return {key,home,tick,hit,melee,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:reset,generation:()=>generation,
+  function pull(point) {
+    if (!state.hp) return;
+    const stand=(x,y)=>distance(home,{x,y})<=leash && canWalk(x,y);
+    const {x,y}=traceWalk(stand,state.x,state.y,point.x-state.x,point.y-state.y,1);
+    Object.assign(state,{x,y});
+  }
+
+  return {key,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:reset,generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
     snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
       index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)

@@ -12,7 +12,9 @@ import { directions, directionFromVector, directionReach } from '../characters/d
 import { strikeTrainingTarget, tickTrainingTargets, trainingTargetKey } from '../npcs/training-target.js';
 import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './combat-stats.js';
 import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate, swordInputWindow as inputWindow} from './sword-motion.js';
-import {swordCastPose, castPoseDuration} from './sword-poses.js';
+import {swordCastPose, castPoseDuration, riftChargePose} from './sword-poses.js';
+import {advanceSwordArt, artContains, pullPoint, riftContains, riftProgress, riftRange, swordArts} from './sword-arts.js';
+import {drawSwordArts} from '../effects/sword-arts-fx.js';
 import {pickSwordTarget} from './sword-target.js';
 import {createSwordAim} from './sword-aim.js';
 import {drawSwordAim} from '../effects/sword-aim.js';
@@ -81,6 +83,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   arenaNow=()=>NaN,
   announceMoonSword=()=>{},
   announceHeavenSword=()=>{},
+  announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas,
+  beginRiftCharge:announceCharge=()=>{}, cancelRiftCharge:announceCancel=()=>{},
   announceGoldenWolf=()=>undefined, goldenWolfArt, goldenWolfSeal, goldenWolfImpact,
   announceGuardianSword=()=>{},
   announceSwordLunge=()=>{},
@@ -112,6 +116,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const swordCasts = [];                     // phi kiếm đang bay: của mình và của người khác cùng map
   const moonCasts = [];
   const heavenCasts = [];
+  const artCasts = [];
+  let riftCharge;
   const goldenWolves = [];
   const goldenWolfSprites = {wolf:goldenWolfArt,seal:goldenWolfSeal,impact:goldenWolfImpact};
   let guardianCast;
@@ -148,7 +154,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const resumingCombo = () => dash.resumeUntil>0 && dash.resumeIndex>0;
 
   function sampleRenderFrame(elapsed) {
-    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length || heavenCasts.length || goldenWolves.length || guardianCast || remoteGuardians.size)) slowAbilityFrames = 0;
+    if (!Number.isFinite(elapsed) || elapsed > 250 || !(swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length || heavenCasts.length || artCasts.length || goldenWolves.length || guardianCast || remoteGuardians.size)) slowAbilityFrames = 0;
     else if (elapsed > 29) slowAbilityFrames = Math.min(16,slowAbilityFrames+1);
     else slowAbilityFrames = Math.max(0,slowAbilityFrames-.25);
   }
@@ -214,7 +220,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       pickSwordTarget(hero,directions[aimedFacing()],flyingSwordTargets(),range,canWalk);
   }
   const {previewSwordAim,quickSwordAim,resolve:resolveAim}=createSwordAim(hero,world,
-    ()=>swordTargetsFor({owner:'local',includePlayers:true}),flyingSwordLock);
+    ()=>swordTargetsFor({owner:'local',includePlayers:true}),flyingSwordLock,riftAxis);
 
   // One committed cast governs movement and the gesture. Its projectiles can
   // outlive it. Shields and companions never displace a major cast.
@@ -261,6 +267,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       const pose=swordCastPose(action,castAge(cast),cast.direction);
       if (pose) return pose;
     }
+    if (riftCharge) return riftChargePose(clock()-riftCharge.at,riftCharge.direction || hero.direction);
     if (quickGesture) return swordCastPose(quickGesture.action,clock()-quickGesture.at,quickGesture.direction);
   }
 
@@ -622,6 +629,153 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (!trainingPosts.length) return actors;
     const posts=trainingPosts.map((post,index)=>({key:trainingTargetKey(index),x:post.x,y:post.y-2,radius:13,post}));
     return posts.concat(actors);
+  }
+
+  function beginRiftCharge() {
+    if (!canAct() || hero.hp<=0 || !swordFighter(hero) || hero.player.classId!=='kiem-tu') return false;
+    riftCharge={at:clock()};
+    announceCharge();
+    return true;
+  }
+
+  function cancelRiftCharge() {
+    if (!riftCharge) return;
+    riftCharge=undefined;
+    announceCancel();
+  }
+
+  function riftAxis() {
+    const target=aimedTarget(swordArts['rift-slash'].effect.range);
+    if (target) {
+      const dx=target.x-hero.x, dy=target.y-hero.y;
+      const length=Math.hypot(dx,dy);
+      if (length>=1) return {x:dx/length,y:dy/length};
+    }
+    return directions[targetDirection() || aimedFacing()];
+  }
+
+  function castSwordArt(action,manual) {
+    if (!Object.hasOwn(swordArts,action) || !swordFighter(hero) ||
+        hero.player.classId!=='kiem-tu' || !canStartCast()) return false;
+    const {name,effect}=swordArts[action];
+    const aim=manual && resolveAim(action,manual);
+    if (manual && !aim) return false;
+    let x,y,charge=0;
+    if (action==='rift-slash') {
+      const axis=aim || riftAxis();
+      if (!Number.isFinite(manual?.charge ?? 0)) return false;
+      charge=clamp(manual?.charge ?? 0,0,1);
+      const reach=riftRange(charge);
+      ({x,y}=traceWalk(canWalk,hero.x,hero.y,axis.x*reach,axis.y*reach,1));
+      if (Math.hypot(x-hero.x,y-hero.y)<2) return false;
+      riftCharge=undefined;
+    } else {
+      const target=aim || aimedTarget(effect.range);
+      const facing=directions[aimedFacing()];
+      x=target?.x ?? clamp(hero.x+facing.x*effect.defaultReach,0,(world.mapWidth ?? Infinity)-1);
+      y=target?.y ?? clamp(hero.y+facing.y*effect.defaultReach,0,(world.mapHeight ?? Infinity)-1);
+      if (Math.hypot(x-hero.x,y-hero.y)>effect.range) {
+        spiritNotice=1.6;
+        showStatus(`Mục tiêu ở ngoài tầm ${name}`);
+        return false;
+      }
+    }
+    hero.direction=directionFromVector(x-hero.x,y-hero.y) || aimedFacing();
+    const cast={action,age:0,local:true,origin:{x:hero.x,y:hero.y},x,y,direction:hero.direction,charge};
+    artCasts.push(cast);
+    markCombat();
+    commitCast(action,cast);
+    qiDelay=qiRecoveryDelay;
+    spiritNotice=effect.impactAt+.25;
+    cast.serverId=announceSwordArt(cast);
+    playCombatCue(action);
+    showStatus(name);
+    return true;
+  }
+
+  function syncSwordArt(event,local) {
+    const {action,c,a,origin,x,y,direction,charge,at}=event;
+    if (!Object.hasOwn(swordArts,action)) return;
+    if (local) {
+      const cast=artCasts.find(entry=>entry.local && entry.serverId===c && entry.action===action);
+      if (cast && !cast.impacted) Object.assign(cast,{x,y,direction,charge,startAt:at});
+      return;
+    }
+    appendRemoteCast(artCasts,{action,age:0,origin,x,y,direction,charge,startAt:at,caster:a,local:false});
+  }
+
+  // Mark the part of the path actually crossed this step. The delayed cut
+  // follows those same actors, even if they leave the lane before impact.
+  function advanceRift(cast,previous) {
+    if (cast.impacted) return;
+    const start=riftProgress(previous), progress=riftProgress(cast.age);
+    if (!progress) return;
+    // A remote blade can warn this player. Only the server deals PvP damage.
+    if (!cast.local && !swordArtVictim()) return;
+    const targets=cast.local ? swordTargetsFor({owner:'local',includePlayers:true}) : [{key:'p:self',x:hero.x,y:hero.y}];
+    const marks=cast.marks ??= new Set();
+    if (progress>start && !cast.blocked && (!cast.local || canAct())) {
+      const at=t=>({x:cast.origin.x+(cast.x-cast.origin.x)*t,y:cast.origin.y+(cast.y-cast.origin.y)*t});
+      const origin=cast.local ? {x:hero.x,y:hero.y} : at(start);
+      const segment={origin,...at(progress)};
+      if (cast.local) {
+        cast.blocked=!stepAlong(segment.x-hero.x,segment.y-hero.y,1);
+        if (cast.blocked) {
+          segment.x=cast.x=hero.x;
+          segment.y=cast.y=hero.y;
+        }
+      }
+      for (const target of targets) {
+        if (target.protected || target.ko || target.hp<=0 || marks.has(target.key)) continue;
+        // Network mob coordinates already describe the nearest hit point.
+        const point=target.post ?? target;
+        const extra=target.aimX!==undefined || target.key.startsWith('p:') ? 0 : target.radius;
+        if (!riftContains(segment,point,extra)) continue;
+        if (traceWalk(canWalk,origin.x,origin.y,point.x-origin.x,point.y-origin.y,1).blocked) continue;
+        marks.add(target.key);
+      }
+    }
+    cast.markedTargets=targets.filter(target=>marks.has(target.key));
+  }
+
+  function updateSwordArts(dt,active=true) {
+    for (let i=artCasts.length-1;i>=0;i--) {
+      const cast=artCasts[i];
+      if (cast.local && hero.hp<=0) {
+        if (casting?.cast===cast) casting=undefined;
+        artCasts.splice(i,1);
+        continue;
+      }
+      const {action,age:previous}=cast;
+      const timing=swordArts[action].effect;
+      const synced=(arenaNow()-cast.startAt)/1000;
+      cast.age=Number.isFinite(synced) ? Math.max(previous,synced) : previous+dt;
+      if (active && action==='rift-slash') advanceRift(cast,previous);
+      if (active && cast.local && action==='star-vortex') {
+        const pulling=Math.min(cast.age,timing.impactAt)-Math.max(previous,timing.pullAt);
+        if (pulling>0) for (const target of pveSwordTargets()) {
+          if (!target.pull || target.boss || !artContains(cast,target,target.radius)) continue;
+          target.pull(pullPoint(cast,target,pulling));
+        }
+      }
+      advanceSwordArt(cast,cast.age,(multiplier,final)=>{
+        if (!active) return;
+        if (cast.local || Math.hypot(hero.x-cast.x,hero.y-cast.y)<280) {
+          playCombatCue(final ? action+'-hit' : 'sword-wave');
+        }
+        if (!cast.local) return;
+        if (final) swordKick(effects,action,cast.direction);
+        const rift=action==='rift-slash';
+        for (const target of rift ? cast.markedTargets ?? [] : pveSwordTargets()) {
+          if (target.key.startsWith('p:') || target.ko || target.hp<=0) continue;
+          if (!rift && !artContains(cast,target.post ?? target,target.post ? 0 : target.radius)) continue;
+          if (target.post) hitTrainingPost(target.post,directions[cast.direction],multiplier);
+          else if (target.hitDirect) hitFromCast(cast,target,multiplier);
+          else target.hit?.(multiplier);
+        }
+      });
+      if (cast.age>=timing.life) artCasts.splice(i,1);
+    }
   }
 
   function castGoldenWolf(manual) {
@@ -1101,6 +1255,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (stun > 0) {
       dismount(true);
       heroStatus.stun(now, stun);
+      cancelRiftCharge();
+      if (casting?.action==='rift-slash' && riftProgress(casting.cast.age)<1) {
+        Object.assign(casting.cast,{blocked:true,x:hero.x,y:hero.y});
+      }
       endSwordLunge();
       meditation.stop(false);
       fight.index = -1;
@@ -1126,6 +1284,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function remoteCasterPose(caster) {
+    const art=artCasts.findLast(c=>!c.local && c.caster===caster && c.age<castPoseDuration[c.action]);
+    if (art) return swordCastPose(art.action,art.age,art.direction);
     const blade=bladeCasts.findLast(c=>c.pvp && c.caster===caster && c.busy());
     if (blade) return swordCastPose('heaven-blade',blade.t,blade.direction);
     const volley=swordCasts.findLast(c=>c.pvp && c.caster===caster && c.busy());
@@ -1219,6 +1379,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
     updateGuardianSwords(dt,false);
     updateGoldenWolves(dt,false);
+    updateSwordArts(dt,false);
     recoverStamina(dt);
     // Suspended tabs must also age the finite combat recovery window.
     updateResources(dt,true);
@@ -1252,6 +1413,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     updateGuardianSwords(dt);
     updateHeavenSwords(dt);
     updateGoldenWolves(dt);
+    updateSwordArts(dt);
     updateMoonSwords(dt);
     updateFlyingSwords(dt);
     updateSwordDomains(dt);
@@ -1380,8 +1542,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     activeSpiritRoots:spiritRoots,
     castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,
+    castSwordArt, syncSwordArt, beginRiftCharge, cancelRiftCharge,
     attackQueued:()=>fight.queued.length>0 || dash.attacks.length>0 || jump.attack!==undefined,
     clearQueuedInputs() {
+      cancelRiftCharge();
       dash.requested=0;
       dash.attacks.length=0;
       jump.attack=undefined;
@@ -1398,10 +1562,23 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (talismanGesture?.until > clock()) return talismanGesture.direction;
     },
     clearPracticeSkills() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); },
+    drawSwordGround(ctx,project) {
+      // Put the opaque galaxy below target sprites. The raised fan belongs
+      // immediately behind its caster, above roofs and props farther away.
+      if (!artCasts.length) return;
+      const ground=artCasts.filter(c=>c.action==='star-vortex');
+      if (!ground.length) return;
+      const {arts}=drawCrowd(ctx,project,'back',{arts:ground},abilityDetail.matches);
+      drawSwordArts(ctx,project,'back',arts,swordArtAtlas,abilityDetail.matches);
+    },
     drawSpiritEffects(ctx, project, layer) {
       const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
-      if (aim?.sword) drawSwordAim(ctx,project,hero,aim.sword);
-      else if (hero.bodyStance) {
+      if (aim?.sword) {
+        if (riftCharge && aim.sword.action==='rift-slash' && aim.sword.axis) {
+          riftCharge.direction=directionFromVector(aim.sword.axis.x,aim.sword.axis.y);
+        }
+        drawSwordAim(ctx,project,hero,aim.sword,swordArtAtlas);
+      } else if (hero.bodyStance) {
         if (aim) drawBodyAim(ctx,project,hero,world,aim,body.seals(),body.empowered());
         const state = body.visual();
         bodyDomainFx.draw(ctx,project,layer,state,reducedEffects?.matches);
@@ -1415,7 +1592,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       if (guardianCast) guardians.push(guardianCast);
       const rich=drawCrowd(ctx,project,layer,{
         flying:swordCasts, domain:domainCasts, cleave:bladeCasts, moon:moonCasts, heaven:heavenCasts,
-        guard:guards, guardian:guardians, localGuardian:guardianCast,wolves:goldenWolves
+        guard:guards, guardian:guardians, localGuardian:guardianCast,wolves:goldenWolves,
+        arts:layer==='front' || !artCasts.length ? artCasts : artCasts.filter(c=>c.action!=='star-vortex')
       },abilityDetail.matches,goldenWolfSprites);
       swordFx.draw(ctx, project, layer, rich.flying);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
@@ -1425,6 +1603,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       moonFx.draw(ctx, project, layer, rich.moon);
       heavenFx.draw(ctx, project, layer, rich.heaven);
       drawGoldenWolf(ctx,project,layer,rich.wolves,goldenWolfSprites,abilityDetail.matches);
+      if (rich.arts.length) drawSwordArts(ctx,project,layer,rich.arts,swordArtAtlas,abilityDetail.matches);
       if (rich.guardian.length) guardianFx.draw(ctx,project,layer,rich.guardian);
     },
     spiritCasterPose, remoteCasterPose, captureSwordAim, withSwordAim,
@@ -1462,6 +1641,20 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { appendRemoteCast(moonCasts,{x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword,
-    clearSpiritEffects() { casting=quickGesture=undefined; skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); swordCasts.length=0; moonCasts.length=0; heavenCasts.length=0; goldenWolves.length=0; guardianCast=undefined; domainCasts.length=0; bladeCasts.length=0; heroStatus.clear(); knockedDown=false; recoveryAction=undefined; guardUntil=0; healingWindow=0; },
+    clearSpiritEffects() {
+      cancelRiftCharge();
+      casting=quickGesture=undefined;
+      skillAim=talismanGesture=undefined;
+      talisman.clear();
+      body.clear();
+      swordCasts.length=moonCasts.length=heavenCasts.length=goldenWolves.length=artCasts.length=0;
+      guardianCast=undefined;
+      domainCasts.length=bladeCasts.length=0;
+      heroStatus.clear();
+      knockedDown=false;
+      recoveryAction=undefined;
+      guardUntil=0;
+      healingWindow=0;
+    },
     hasSpiritNotice:()=>spiritNotice>0};
 }

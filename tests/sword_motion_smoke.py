@@ -29,9 +29,16 @@ CHECK_SPRITES = """async () => {
   canvas.height = 360;
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
   ctx.imageSmoothingEnabled = false;
-  let armed = false, contactRow;
+  let armed = false, contactRow, artDraws=0;
   const draw = ctx.drawImage.bind(ctx);
   ctx.drawImage = (image,...args)=>{
+    if (image===atlases.swordArtAtlas) {
+      const [u,v,w,h]=args;
+      if (ctx.imageSmoothingEnabled || args.length!==8 || !args.every(Number.isFinite) ||
+          u<0 || v<0 || u+w>image.naturalWidth || v+h>image.naturalHeight)
+        throw Error('Invalid sword texture region '+args);
+      artDraws++;
+    }
     const atlas = image.dataset?.atlas ?? image.src ?? '';
     if (atlas.includes('chem') || atlas==='sword-side' || atlas==='sword-vertical') {
       if (ctx.imageSmoothingEnabled) throw Error('Blurred attack '+atlas);
@@ -95,11 +102,15 @@ CHECK_SPRITES = """async () => {
         for (const reduced of [true,false]) {
           reducedEffects.matches=reduced;
           const project=(x,y,z=0)=>[x,y-z];
+          artDraws=0;
+          combat.drawSwordGround(ctx,project);
           combat.drawSpiritEffects(ctx,project,'back');
           view.drawDashGhosts();
           view.drawAfterimages();
           view.drawHero();
           combat.drawSpiritEffects(ctx,project,'front');
+          if (['myriad-swords','rift-slash','star-vortex'].includes(action) && !artDraws)
+            throw Error('Missing sword effects '+action);
         }
       }
       reducedEffects.matches = false;
@@ -141,6 +152,24 @@ CHECK_SPRITES = """async () => {
       sample(method);
       step(132);
     }
+    for (const [action,frames] of [['myriad-swords',72],['rift-slash',9],['star-vortex',18]]) {
+      const axis=directions[direction];
+      const point={x:hero.x+axis.x*90,y:hero.y+axis.y*90};
+      if (!combat.castSwordArt(action,combat.previewSwordAim(action,point,1))) throw Error('Rejected '+action);
+      step(frames);
+      if (combat.spiritCasterPose()?.action!==action) throw Error('Missing gesture '+action);
+      sample(action);
+      if(direction===1) {
+        const skill = (await import('/src/skills/sword-arts.js')).swordArts[action];
+        const at = Math.ceil(60*(skill.effect.impactAt+.08));
+        step(at-frames);
+        // Independently check the finisher, after brief casting poses have ended.
+        artDraws=0;
+        combat.drawSpiritEffects(ctx,(x,y,z=0)=>[x,y-z],'front');
+        if(!artDraws) throw Error('Missing impact '+action);
+        step(160-at+frames);
+      } else step(160);
+    }
   }
   // Interpolate two server samples while the remote actor backs away
   // from the target. Both a moving stride and an armed pose must survive.
@@ -174,7 +203,8 @@ CHECK_SPRITES = """async () => {
         ctx.setTransform(3,0,0,3,144,250);
         ctx.clearRect(-48,-84,96,124);
         view.drawHero();
-        const pixels=ctx.getImageData(114,145,60,105).data;
+        // Follow the feet while the caster floats above the ground anchor.
+        const pixels=ctx.getImageData(114,145-Math.round((casting?.height??0)*3),60,105).data;
         let hash=0;
         for (const value of pixels) hash=(Math.imul(hash,31)+value)|0;
         samples.add(hash);
@@ -231,8 +261,8 @@ def run():
             desktop.goto(url + 'README.md')
             checks = desktop.evaluate(CHECK_SPRITES)
             count = checks['count']
-            assert count == 1200 and checks['checked'] == 80, checks
-            assert checks['sequences'] == 70, checks
+            assert count == 1440 and checks['checked'] == 110, checks
+            assert checks['sequences'] == 85, checks
             print(f"{checks['sequences']} sequences, at least {checks['minimum']}/16 distinct body frames.")
             print(f"{checks['checked']} remote movement and casting samples.")
             print(f'{count} samples across 5 appearances, 8 directions and both effect modes.')

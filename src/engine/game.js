@@ -34,6 +34,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
+    announceSwordArt:pvp.announceSwordArt, swordArtVictim:pvp.swordArtVictim, swordArtAtlas:atlases.swordArtAtlas,
+    beginRiftCharge:pvp.beginRiftCharge, cancelRiftCharge:pvp.cancelRiftCharge,
     announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
     goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
     announceGuardianSword:pvp.announceGuardianSword,

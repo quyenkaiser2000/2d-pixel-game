@@ -8,6 +8,7 @@ const kicks={
   'sword-lunge':[1.65,.13], 'guardian-sword':[.57,.10],
   'moon-sword':[1.24,.14], 'moon-recall':[2.1,.185],
   'golden-wolf':[2.15,.18], 'heaven-sword':[2.48,.218], 'heaven-blade':[2.7,.224],
+  'myriad-swords':[2.8,.25], 'rift-slash':[2.15,.16], 'star-vortex':[2.28,.21],
   'flying-sword':[.45,.08], 'flying-blast':[2,.17],
   'sword-domain':[1.15,.145], 'domain-blast':[2.44,.205],
   wind:[1,.15], guard:[1.08,.13], critical:[1.56,.15], hurt:[1.12,.14]

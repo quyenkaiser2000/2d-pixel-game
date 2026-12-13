@@ -45,7 +45,7 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.deepEqual([heavenBlade.skill.qiCost, heavenBlade.skill.cooldown, heavenBlade.canLearn], [25, 14, true]);
   assert.equal(goldenWolf.skill.id, 'kim-lang-phe');
   assert.deepEqual([goldenWolf.learned,goldenWolf.slot,goldenWolf.canLearn],[false,null,true]);
-  assert.equal(book.entries(cultivationTiers[0]).length, 10);
+  assert.equal(book.entries(cultivationTiers[0]).length, 13);
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {
     learned:['kiem-khi'], slots:['kiem-khi', null, null, null, null, null, null, null]

@@ -24,13 +24,18 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
   const cancel=document.querySelector('#sword-aim-cancel');
   const stick=document.querySelector('#sword-aim-stick');
   const instruction=hint.querySelector('.sword-aim-instruction');
+  const meter=document.createElement('span');
+  meter.className='sword-charge';
+  // Keep the changing percentage out of the hint's live announcements.
+  meter.setAttribute('aria-hidden','true');
   let press;
 
-  function clear() {
+  function clear(committed=false) {
     if (!press) return false;
     const old=press;
     press=undefined;
     clearTimeout(old.timer);
+    if (old.chargeAt!==undefined && !committed) old.session.cancelRiftCharge();
     if (old.button?.hasPointerCapture(old.pointerId)) old.button.releasePointerCapture(old.pointerId);
     if (old.visible) {
       old.session.setSkillAim();
@@ -45,7 +50,15 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
 
   function current() {
     if (!press) return false;
-    if (allowed(press)) return true;
+    if (allowed(press)) {
+      // Holding during cooldown can prepare a cast, but only time within
+      // the valid input window counts toward a charge on either peer.
+      if (!press.profile.chargeTime || press.chargeAt!==undefined || cooling(press)) return true;
+      if (press.session.beginRiftCharge()) {
+        press.chargeAt=performance.now();
+        return true;
+      }
+    }
     clear();
     return false;
   }
@@ -83,14 +96,34 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
       return setText(instruction,pick+' · Bấm lại ô để hủy');
     }
     if (!aim) return setText(instruction,(button ? 'Kéo để ngắm' : 'Di chuột để ngắm')+' · Thả để hủy');
+    if (profile.chargeTime) {
+      if (meter.parentElement!==instruction) {
+        instruction.replaceChildren(meter,touch ? 'Thả để lướt' : 'Thả để lướt · Esc để hủy');
+      }
+      const level=Math.floor(aim.charge*100)+'%';
+      if (meter.textContent!==level) {
+        meter.style.setProperty('--charge',level);
+        meter.textContent=level;
+      }
+      return;
+    }
     setText(instruction,touch ? 'Thả để tung chiêu' : 'Thả để tung chiêu · Esc để hủy');
+  }
+
+  function selectedAim() {
+    const {profile,session,skill,chargeAt,canceling}=press;
+    if (canceling) return;
+    const center=point();
+    if (!profile.chargeTime) return center && session.previewSwordAim(skill.action,center);
+    if (chargeAt===undefined) return;
+    const charge=Math.min(1,(performance.now()-chargeAt)/(1000*profile.chargeTime));
+    return center ? session.previewSwordAim(skill.action,center,charge) : session.quickSwordAim(skill.action,charge);
   }
 
   function preview() {
     if (!press) return;
-    const {profile,session,skill,canceling}=press;
-    const center=!canceling && point();
-    const aim=center && session.previewSwordAim(skill.action,center);
+    const {profile,canceling}=press;
+    const aim=selectedAim();
     guide(aim);
     // With no pointer on the map, show reach only. Never suggest a cast
     // in the character's facing direction that release would not perform.
@@ -144,6 +177,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
       return true;
     }
     press=next;
+    if (!current()) return true;
     if (button) {
       next.button=button;
       next.pointerId=event.pointerId;
@@ -166,31 +200,34 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     const moved=Math.hypot(x-start.x,y-start.y)>=dragThreshold;
     if (!press.visible && !moved) return;
     show();
+    if (!press) return;
+    press.dragged ||= moved;
     // Pointer capture keeps event.target on the button even on the map.
     // Touch uses a relative stick. Mouse casts require an exposed map pixel.
     const over=document.elementFromPoint(x,y);
     cancel.toggleAttribute('data-hover',over===cancel);
     if (touch) {
       press.thumb=thumbVector(start,x,y);
-      press.canceling=over===cancel || !over;
+      press.canceling=over===cancel || !over || (press.dragged && !press.thumb);
       stick.style.setProperty('--aim-x',(press.thumb?.x ?? 0)*50+'%');
       stick.style.setProperty('--aim-y',(press.thumb?.y ?? 0)*50+'%');
     } else {
       press.pixels=moved && over===view ? canvasPixels(event) : undefined;
-      press.canceling=moved && !press.pixels;
+      press.canceling=press.dragged && !press.pixels;
     }
   }
 
   function release() {
     if (!current()) return;
     const state=press;
-    const center=state.visible && !state.canceling && point();
+    if (state.canceling || cooling(state)) return clear();
+    if (state.visible) {
+      const aim=selectedAim();
+      return clear(aim?.valid && cast(state,aim));
+    }
+    if (state.profile.chargeTime) return clear(cast(state));
     clear();
-    if (state.canceling || cooling(state)) return;
-    if (!state.visible) return tap(state);
-    if (!center) return;
-    const aim=state.session.previewSwordAim(state.skill.action,center);
-    if (aim?.valid) cast(state,aim);
+    return tap(state);
   }
 
   function place(center) {

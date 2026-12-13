@@ -5,8 +5,12 @@ import {goldenWolfEffect} from './golden-wolf.js';
 import {heavenBladeEffect} from './heaven-blade.js';
 import {getHeavenSwordProfile} from './heaven-sword.js';
 import {phaPhongKiemEffect} from './pha-phong-kiem.js';
+import {riftRange,swordArts} from './sword-arts.js';
 
 const profiles={
+  'myriad-swords':{kind:'ground',range:swordArts['myriad-swords'].effect.range},
+  'star-vortex':{kind:'ground',range:swordArts['star-vortex'].effect.range},
+  'rift-slash':{kind:'direction',range:swordArts['rift-slash'].effect.range,chargeTime:swordArts['rift-slash'].effect.chargeTime},
   'sword-lunge':{kind:'direction',range:phaPhongKiemEffect.distance},
   'heaven-blade':{kind:'direction',range:heavenBladeEffect.length},
   'heaven-sword':{kind:'ground',range:getHeavenSwordProfile().range},
@@ -37,7 +41,7 @@ function pickDistance(point,target) {
 
 // Aim does not change Q or retain a live actor. A queued shot carries only
 // its chosen axis, fixed map position or actor key until the cast starts.
-export function createSwordAim(hero,world,targets,lock) {
+export function createSwordAim(hero,world,targets,lock,riftAxis) {
   function eligible(target,profile) {
     return finite(target) && typeof target.key==='string' && target.key &&
       !target.ko && !(target.hp<=0) && !target.protected &&
@@ -66,7 +70,7 @@ export function createSwordAim(hero,world,targets,lock) {
     return selected;
   }
 
-  function previewSwordAim(action,point) {
+  function previewSwordAim(action,point,charge=0) {
     const profile=swordAimProfile(action);
     if (!profile || !finite(point)) return;
     const {kind,range}=profile;
@@ -77,8 +81,15 @@ export function createSwordAim(hero,world,targets,lock) {
       const length=Math.hypot(dx,dy);
       if (!(length>=1)) return aim;
       const axis={x:dx/length,y:dy/length};
-      const x=axis.x*range, y=axis.y*range;
-      const end=action==='sword-lunge' ? traceWalk(world.canWalk,hero.x,hero.y,x,y)
+      const rift=action==='rift-slash';
+      if (rift) {
+        if (!Number.isFinite(charge)) return aim;
+        aim.charge=Math.min(1,Math.max(0,charge));
+      }
+      const reach=rift ? riftRange(aim.charge) : range;
+      const x=axis.x*reach, y=axis.y*reach;
+      const end=rift ? traceWalk(world.canWalk,hero.x,hero.y,x,y,1)
+        : action==='sword-lunge' ? traceWalk(world.canWalk,hero.x,hero.y,x,y)
         : {x:hero.x+x,y:hero.y+y};
       return {...aim,axis,end,valid:Math.hypot(end.x-hero.x,end.y-hero.y)>=2};
     }
@@ -90,8 +101,13 @@ export function createSwordAim(hero,world,targets,lock) {
     return aim;
   }
 
-  function quickSwordAim(action) {
+  function quickSwordAim(action,charge=0) {
     const profile=swordAimProfile(action);
+    if (action==='rift-slash' && riftAxis) {
+      // A stationary hold can still charge along the usual Q / movement axis.
+      const axis=riftAxis();
+      return previewSwordAim(action,{x:hero.x+axis.x*profile.range,y:hero.y+axis.y*profile.range},charge);
+    }
     if (!profile || profile.kind==='direction') return;
     // Passing a movement direction here would clear the idle lock.
     const locked=lock();

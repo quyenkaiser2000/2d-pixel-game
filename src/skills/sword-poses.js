@@ -4,18 +4,16 @@ import {heavenBladeTiming} from './heaven-blade.js';
 import {getHeavenSwordProfile} from './heaven-sword.js';
 import {moonSwordSweepStages} from './moon-sword.js';
 import {swordDomainCasterPose, swordDomainTiming} from './sword-domain.js';
+import {swordArts} from './sword-arts.js';
+import {castLockDuration} from './sword-motion.js';
 
 // The same landmarks drive local and remote actors. A gesture can finish
 // before the spell ends. Only the combat rules decide when input is allowed.
 const heaven = getHeavenSwordProfile();
 const sweep = moonSwordSweepStages[0].at;
 export const castPoseDuration = Object.freeze({
-  'flying-sword':flyingSwordTiming.busy,
-  'golden-wolf':goldenWolfEffect.recoveryAt,
-  'heaven-blade':heavenBladeTiming.busy,
-  'heaven-sword':heaven.releaseAt,
+  ...castLockDuration,
   'moon-sword':sweep+.16,
-  'sword-domain':swordDomainTiming.busy,
   'guardian-sword':.34,
   'sword-guard':.22
 });
@@ -30,7 +28,29 @@ const draw=[0,0], twist=[0,1], cut=[0,2], low=[0,3];
 // and the trailing silk separately. Projectiles remain on the simulation clock.
 const wolf=goldenWolfEffect, domain=swordDomainTiming, blade=heavenBladeTiming;
 const summon=flyingSwordEffect.summon;
+const myriad=swordArts['myriad-swords'].effect;
+const rift=swordArts['rift-slash'].effect;
+const riftEnd=rift.windup+rift.duration;
 const gestures = {
+  'myriad-swords':[
+    [0,crouch,0,.38,0,1],[.09,crouch,-.45,.89,10,3],[.18,load,-.65,.46,-8,5],
+    [.32,lift,-.27,.08,16,8],[.49,lift,-.05,-.18,-7,10],[.66,high,.08,-.06,-6,8],
+    [.89,high,-.17,.05,3,5],[myriad.waveTimes[0],point,.66,.22,-14,10],
+    [myriad.waveTimes[1],point,.32,.08,6,5],[myriad.waveTimes[2],point,.65,.2,-9,9],
+    [myriad.waveTimes[3],point,.36,.11,8,6],[2.06,brace,-.56,.28,12,7],
+    [2.25,high,-.75,.06,-10,5],[myriad.impactAt-.08,cut,.27,.25,-30,9],
+    [myriad.impactAt,cut,1,.82,0,11],[myriad.impactAt+.12,low,.42,.64,6,7]
+  ],
+  'rift-slash':[
+    [0,brace,-.74,.84,-12,4],[rift.windup,point,.6,.43,-8,9],[.085,point,1,.12,0,11],
+    [.14,point,.86,.15,4,10],[riftEnd,cut,.75,.28,-17,9],[.22,cut,.54,.38,1,8],
+    [.255,low,.34,.5,7,6],[.3,recover,.1,.21,2,4]
+  ],
+  'star-vortex':[
+    [0,draw,-.04,.12,0,1],[.05,twist,-.4,.43,13,3],[.11,crouch,-.66,.82,-9,4],
+    [.16,lift,-.18,.24,17,6],[.23,high,.06,0,-7,5],[.28,point,.88,.38,-13,10],
+    [.32,point,.7,.31,6,9],[.36,brace,.36,.24,2,7],[.4,ready,.18,.17,0,4]
+  ],
   'moon-sword':[
     [0,draw,0,.1,0,1],[.065,draw,-.24,.28,-9,2],[.12,twist,-.5,.5,4,3],
     [.22,twist,-.63,.6,13,5],[.34,crouch,-.7,.66,2,4],[sweep-.17,load,-.75,.8,-12,3],
@@ -128,15 +148,37 @@ function sample(keys,age,duration) {
     silk:silk+((next?.[5] ?? 2)-silk)*ease};
 }
 
+export function myriadHeight(age) {
+  const rise=Math.min(1,Math.max(0,(age-.06)/.6));
+  const hover=Math.min(1,Math.max(0,(myriad.recoveryAt-age)/.44));
+  const t=rise*hover;
+  return 48*t*t*(3-2*t);
+}
+
+export function riftChargePose(age,direction) {
+  const charge=Math.min(1,age/rift.chargeTime);
+  const hold=Math.min(1,age/.24);
+  const tremor=charge*Math.sin(age*14);
+  return {action:'rift-slash',type:'line',height:0,progress:charge,direction,row:2,frame:hold<.45?0:1,lean:-.74*hold,bend:.84*hold,
+    arm:-12*hold+tremor*2,silk:2+charge*5+tremor};
+}
+
 export function swordCastPose(action,age,direction) {
   const duration=castPoseDuration[action];
   if (!(age>=0 && age<duration)) return;
   const pose=sample(gestures[action],age,duration);
-  const liftPose=action==='sword-domain' && swordDomainCasterPose(direction,age);
+  const height=action==='myriad-swords' ? myriadHeight(age) :
+    action==='sword-domain' ? swordDomainCasterPose(direction,age).height : 0;
   if (action==='flying-sword' && pose.frame===2 && pose.row===2) {
     pose.lean+=Math.sin((age-summon)*Math.PI/flyingSwordEffect.interval)*.13;
   }
-  return {...pose,action,direction,type:liftPose?'domain':'line',height:liftPose?.height ?? 0,progress:age/duration};
+  // Clear the open fan, then follow the caster down as the swords depart.
+  if (action==='myriad-swords') {
+    const opening=Math.min(1,age/.58);
+    const remaining=Math.max(0,Math.min(1,(myriad.waveTimes.at(-1)-age)/.48));
+    pose.nameplateLift=height+72*opening*remaining;
+  }
+  return {...pose,action,direction,type:action==='sword-domain' || action==='myriad-swords'?'domain':'line',height,progress:age/duration};
 }
 
 export function swordStrikePose(technique,age,freeze=0) {

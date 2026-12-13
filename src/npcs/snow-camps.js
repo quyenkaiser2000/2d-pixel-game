@@ -1,3 +1,5 @@
+import {traceWalk} from '../engine/walk-collision.js';
+
 const species = {
   'han-nha-thu': {name:'Hàn Nha Thử', maxHp:22, attack:5, defense:1, speed:68, reach:22, windup:.42, recovery:.64, defeatDuration:.44},
   'tuyet-dinh-trung': {name:'Tuyết Đinh Trùng', maxHp:26, attack:4, defense:3, speed:56, reach:20, windup:.48, recovery:.68, defeatDuration:.55},
@@ -78,6 +80,18 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
       mob.moving = true;
       return;
     }
+  }
+
+  // A vortex may move an idle creature. Keep it inside its patrol area so
+  // it can still walk home, even when a wall crosses the field.
+  function pull(mob, point) {
+    if (!active(mob)) return;
+    const inside=(x,y)=>Math.hypot(x-mob.camp.x,y-mob.camp.y)<=leashRange && canWalk(x,y);
+    const {x,y}=traceWalk(inside,mob.x,mob.y,point.x-mob.x,point.y-mob.y,1);
+    faceToward(mob,x);
+    mob.x=x;
+    mob.y=y;
+    if (mob.state==='idle') setState(mob,'chase');
   }
 
   function reset(mob) {
@@ -167,5 +181,5 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
     for (const mob of mobs) updateMob(mob, dt);
   }
 
-  return {mobs, update, hit, closest, active, stagger};
+  return {mobs, update, hit, pull, closest, active, stagger};
 }

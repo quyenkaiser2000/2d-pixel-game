@@ -8,6 +8,7 @@ import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
 import {dashProgress} from './pvp-rules.js';
+import {traceWalk} from '../engine/walk-collision.js';
 import {sharedPveMaps} from '../maps/shared-pve.js';
 import {iceBatName} from '../maps/dong-bang-mach/bat-rules.js';
 
@@ -28,6 +29,8 @@ const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
 const goldenWolfListeners = new Set();
+const swordArtListeners = new Set();
+let swordArtCast = 0, pendingPull, pullAck;
 let swordDomainCast = 0, heavenBladeCast = 0, goldenWolfCast = 0;
 let flyingSwordCast = 0;
 let meditationRequest = 0;
@@ -54,6 +57,7 @@ function resetArena() {
   arenaPrediction.reset();
   cavePrediction.reset();
   teleportAck=undefined;
+  pendingPull=pullAck=undefined;
   arenaOffset = arenaRtt = Infinity;
   lastClock = -Infinity;
 }
@@ -157,6 +161,14 @@ function connect() {
     }
     if (data.t === 'golden-wolf') {
       for (const listener of goldenWolfListeners) listener(data);
+      return;
+    }
+    if (data.t === 'sword-art') {
+      for (const listener of swordArtListeners) listener(data);
+      return;
+    }
+    if (data.t === 'sword-pull') {
+      pendingPull={x:(pendingPull?.x??0)+data.dx,y:(pendingPull?.y??0)+data.dy,q:data.q};
       return;
     }
     if (data.t === 'sdc') {
@@ -367,7 +379,7 @@ export const presence = {
     const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:cave?undefined:x, y:cave?undefined:y,
-      teleport:teleportAck,
+      teleport:teleportAck, pull:pullAck,
       q:cave?cavePrediction.sent(hero.x,hero.y):arena?arenaPrediction.sent(x,y):undefined,
       move:cave?walkIntent?.move:undefined, to:cave?walkIntent?.to:undefined,
       at:arena && Number.isFinite(arenaOffset) ? now + arenaOffset : undefined, d:hero.direction, st:Math.round(hero.stride),
@@ -381,6 +393,7 @@ export const presence = {
       w:hero.player.equipment.equipped.weapon ?? null
     }));
     teleportAck=undefined;
+    pullAck=undefined;
   },
   reconcileArena(hero, canWalk, dt) {
     if (positionCorrection) {
@@ -393,6 +406,16 @@ export const presence = {
           teleportAck=teleport;
         }
       }
+    }
+    if (pendingPull) {
+      if (canWalk && !me?.ko) {
+        const {x,y}=traceWalk(canWalk,hero.x,hero.y,pendingPull.x,pendingPull.y,1);
+        Object.assign(hero,{x,y});
+        // Pre-pull movement samples predate this displacement.
+        arenaPrediction.reset();
+      }
+      pullAck=pendingPull.q;
+      pendingPull=undefined;
     }
     if (sharedPveMaps.has(mapId) && meMap===mapId && !me?.ko && canWalk) {
       cavePrediction.acknowledge(me?.caveMotion);
@@ -453,6 +476,21 @@ export const presence = {
     return c;
   },
   onGoldenWolf(listener) { goldenWolfListeners.add(listener); return () => goldenWolfListeners.delete(listener); },
+  sendRiftCharge(phase) {
+    if (ready()) socket.send(JSON.stringify({t:'sword-art',m:mapId,action:'rift-slash',phase}));
+  },
+  sendSwordArt({action,x,y,direction,charge}) {
+    if (!ready()) return;
+    if (action==='rift-slash') {
+      // An acknowledgment for the takeoff point must not drag the actor back mid-dash.
+      arenaPrediction.reset();
+      cavePrediction.reset();
+    }
+    const c=++swordArtCast;
+    socket.send(JSON.stringify({t:'sword-art',m:mapId,c,action,x,y,direction,charge}));
+    return c;
+  },
+  onSwordArt(listener) { swordArtListeners.add(listener); return () => swordArtListeners.delete(listener); },
   sendSwordDomain(cast) {
     if (meMap !== mapId || !me || socket?.readyState !== WebSocket.OPEN) return undefined;
     const c = ++swordDomainCast;

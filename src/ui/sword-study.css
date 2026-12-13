@@ -1,9 +1,9 @@
-[data-skill-icon="dan-khi-quy-kiem"] { --skill-image: url("../../assets/ui/skills/ngoi-thien.webp") }
-[data-skill-icon="dap-tuyet"] { --skill-image: url("../../assets/ui/skills/nhay.webp") }
-[data-skill-icon="kiem-tam"] { --skill-image: url("../../assets/ui/skills/thien-kiem-liet-dia.png") }
-[data-skill-icon="kiem-anh"] { --skill-image: url("../../assets/ui/skills/linh-kiem-ho-than.png") }
-[data-skill-icon="tu-khi"] { --skill-image: url("../../assets/ui/skills/luong-nghi-hoi-kiem.png") }
-[data-skill-icon="thu-tran"] { --skill-image: url("../../assets/ui/skills/kiem-khi-ho-the.webp") }
+[data-skill-icon="dan-khi-quy-kiem"] { --skill-image: url("../../assets/ui/skills/dan-khi-quy-kiem.webp"); image-rendering: auto }
+[data-skill-icon="dap-tuyet"] { --skill-image: url("../../assets/ui/skills/dap-tuyet.webp"); image-rendering: auto }
+[data-skill-icon="kiem-tam"] { --skill-image: url("../../assets/ui/skills/kiem-tam.webp"); image-rendering: auto }
+[data-skill-icon="kiem-anh"] { --skill-image: url("../../assets/ui/skills/kiem-anh.webp"); image-rendering: auto }
+[data-skill-icon="tu-khi"] { --skill-image: url("../../assets/ui/skills/tu-khi.webp"); image-rendering: auto }
+[data-skill-icon="thu-tran"] { --skill-image: url("../../assets/ui/skills/thu-tran.webp"); image-rendering: auto }
 
 #sword-notice:not([hidden]) {
   display:block;

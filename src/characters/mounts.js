@@ -55,6 +55,7 @@ export const mountFiles = {
   ...Object.fromEntries(deerAtlasNames.map((name,index)=>[
     name,new URL(`../../assets/mounts/${deerMountIds[index]}-body.webp`,import.meta.url).href
   ])),
+  tienDeerDown:new URL('../../assets/mounts/tien-loc-down.webp',import.meta.url).href,
   deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   deerFormations:new URL('../../assets/mounts/deer-formations.webp',import.meta.url).href,
   deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,

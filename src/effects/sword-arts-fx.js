@@ -10,21 +10,17 @@ const myriad=swordArts['myriad-swords'].effect;
 const rift=swordArts['rift-slash'].effect;
 const vortex=swordArts['star-vortex'].effect;
 
-// Tight atlas regions. Each sprite is pivoted on the painted centre, except
-// the impact column which touches the ground near the bottom of its cell.
-const sunBlade=[104,4,220,410],sunWheel=[420,4,414,405],sunPillar=[838,0,415,411];
-const pillarLight=[1012,15,64,2];
-const moonBlade=[104,419,220,414],galaxy=[420,416,398,402],nova=[838,418,410,390];
+// The original atlas supplies the fan and Nhất Kiếm Cách Thế.
+const sunBlade=[104,4,220,410],sunWheel=[420,4,414,405];
 const cut=[1,950,414,148],crack=[418,878,418,284],flare=[838,831,413,391];
-const sunSeal=[16,1270,388,386],sunWave=[420,1256,408,397],gold=[846,1412,391,113];
-const starSeal=[15,1677,390,391],starWave=[423,1675,403,383],amethyst=[956,1691,170,359];
+const sunSeal=[16,1270,388,386],gold=[846,1412,391,113];
 const mintSeal=[32,2091,358,364],glass=[544,2105,158,332],wind=[842,2202,397,146];
 
 function paint(ctx,atlas) {
   const alpha=ctx.globalAlpha;
   ctx.imageSmoothingEnabled=false;
   return ([sx,sy,sw,sh],x,y,w,h,angle=0,opacity=1,light=false)=>{
-    if (opacity<=0 || w<.4 || h<.4) return;
+    if (!atlas || opacity<=0 || w<.4 || h<.4) return;
     ctx.save();
     ctx.globalAlpha=alpha*unit(opacity);
     if (light) ctx.globalCompositeOperation='lighter';
@@ -53,14 +49,14 @@ export function drawRiftCharge(ctx,project=flat,hero,aim,atlas) {
   ctx.restore();
 }
 
-export function drawSwordArts(ctx,project=flat,layer,casts,atlas,reduced=false) {
+export function drawSwordArts(ctx,project=flat,layer,casts,atlas,impactAtlas,reduced=false) {
   if (!atlas || !casts?.length) return;
   ctx.save();
-  const stamp=paint(ctx,atlas);
+  const stamp=paint(ctx,atlas), pixel=paint(ctx,impactAtlas);
   for (const cast of casts) {
     const draw=tracks[cast.action];
     if (!draw || cast.age<0 || cast.age>=swordArts[cast.action].effect.life) continue;
-    draw(ctx,stamp,project,cast,layer==='front',reduced);
+    draw(ctx,stamp,project,cast,layer==='front',reduced,pixel);
   }
   ctx.restore();
 }
@@ -68,36 +64,41 @@ const tracks={'myriad-swords':drawMyriad,'rift-slash':drawRift,'star-vortex':dra
 
 // All positions are sampled from spell age. The late frames of a remote
 // cast therefore need no catch-up simulation and never replay an impact.
-function burst(stamp,x,y,age,radius,solar,reduced) {
-  if (age<0) return;
-  const e=out(phase(age,0,.52));
-  const flash=phase(age,-.01,.063)*(1-phase(age,.1,.42));
-  const shock=radius*(.5+2.55*e);
-  stamp(solar ? sunWave : starWave,x,y,shock,shock*.76,0,1-phase(age,.14,.51));
-  const size=radius*(.28+2.45*out(phase(age,0,.22)));
-  const opacity=1-phase(age,.15,.54);
-  if (solar) {
-    // The beam exits the painted upper edge of the blast. Continue its
-    // actual light profile into the sky so that edge is never visible.
-    const height=540;
-    stamp(pillarLight,x,y-.777*size-height/2,size*64/415,height,0,opacity);
-  }
-  stamp(solar ? sunPillar : nova,x,y-(solar ? .31*size : 14),size,size,0,opacity);
+// kiem-tran.webp: eight 224×176 cells per row. The impact layers share
+// a world-space contact point but reserve different amounts of headroom.
+const fracture={row:0,lift:0,end:.83}, eruption={row:2,lift:38,end:.83};
+const starburst={row:4,lift:8,end:.76}, spiral=6;
+const day={edge:[0,1584,208,208],seal:[1344,1584,208,128],blade:[416,1584,64,144],
+  wave:[896,1584,224,176],spark:[544,1584,32,32]};
+const night={edge:[208,1584,208,208],blade:[480,1584,64,104],
+  wave:[1120,1584,224,176],spark:[576,1584,32,32]};
+const crystal=[608,1616,32,32],ice=[576,1616,32,32];
+const cell=(row,i)=>[i%8*224,(row+Math.floor(i/8))*176,224,176];
+
+function impact(pixel,{row,lift,end},x,y,age,reduced) {
+  if (age<0 || age>=end) return;
+  // Brief contact flash, then fast expansion with a longer debris tail.
+  const n=age<.3?Math.floor(age*30):9+Math.floor(7*(age-.3)/(end-.3));
+  pixel(cell(row,n),x,y-lift,224,176,0,(1-phase(age,.46,end))*(reduced ? .77 : 1));
+}
+
+// Gameplay uses a circular hit test. The narrow outer cue stays fixed at
+// its exact radius while only the inner runes follow the plane of the floor.
+function field(pixel,palette,x,y,t,arrival,reduced) {
+  const fade=phase(t,0,.14)*(1-phase(arrival,0,.16));
+  pixel(palette.edge,x,y,208,208,0,fade);
+  if (!fade) return;
+  const open=out(phase(t,0,.36));
+  // Pre-projected runes turn independently of the faster inward flow.
+  const rune=Math.floor(t*13)%16;
+  const seal=palette.seal ?? [rune%8*208,1792+128*Math.floor(rune/8),208,128];
+  pixel(seal,x,y,208*open,128*open,0,fade*.84);
   if (reduced) return;
-  stamp(solar ? gold : cut,x,y-9,3.55*radius,58,0,flash,true);
-  stamp(flare,x,y-10,radius,radius*1.6,.1,flash*.85,true);
-  // Launch fragments on arcs with independent speeds and landing times.
-  for (let i=0;i<34;i++) {
-    const a=i*2.4;
-    const t=age/(.47+(i*13%19)*.018);
-    if (t>=1) continue;
-    const r=radius*(.47+i*37%17/18)*(1-(1-t)**2);
-    const px=x+Math.cos(a)*r;
-    const py=y+Math.sin(a)*r*.61-(25+(i*31%47))*4*t*(1-t);
-    const s=4+(i*7%11)+i%5;
-    if (solar) stamp(gold,px,py,s*2.5,s*.8,a+t*3,1-t*t,true);
-    else stamp(amethyst,px,py,s*.68,s*1.45,a+t*4,1-t*t);
-    if (i%4===0) stamp(flare,px,py,12,12,a,1-t,true);
+  const r=(palette===night?vortex:myriad).radius*open;
+  for (let i=0;i<4;i++) {
+    const a=t*1.16+i*tau/4;
+    const d=12+5*Math.sin(7*t+i);
+    pixel(palette.spark,x+r*Math.cos(a),y+.64*r*Math.sin(a),d,d,0,fade);
   }
 }
 
@@ -113,7 +114,7 @@ const fan=[48,36,24].flatMap((count,row)=>Array.from({length:count},(_,i)=>{
     offsetX:r*Math.cos(land),offsetY:r*Math.sin(land)*.72,arc:38+(i%9)*6,large:i%3===0};
 }));
 
-function drawMyriad(ctx,stamp,project,cast,front,reduced) {
+function drawMyriad(ctx,stamp,project,cast,front,reduced,pixel) {
   const t=cast.age;
   const [x,y]=project(cast.x,cast.y);
   const [cx,cy]=project(cast.origin.x,cast.origin.y,myriadHeight(t)+21);
@@ -134,15 +135,13 @@ function drawMyriad(ctx,stamp,project,cast,front,reduced) {
     stamp(sunSeal,cx,cy,d*1.64,d*1.64,-t*.36,.73*fade);
     stamp(sunWheel,cx,cy,d,d,t*.54,.97*fade);
     stamp(sunSeal,cx,cy,d*.72,d*.72,-t*.84,.9*fade);
-    const size=myriad.radius*2.92;
-    stamp(sunSeal,x,y,size,size,t*.35,phase(t,0,.23)*(1-phase(arrival,0,.27))*.88);
-    const grow=out(phase(t,.06,.69));
-    stamp(sunWave,x,y,163*grow,163*grow,-t*.9,.72*(1-phase(arrival,-.15,.1)));
-    for (const [i,hit] of myriad.waveTimes.entries()) {
+    field(pixel,day,x,y,t,arrival,reduced);
+    for (const hit of myriad.waveTimes) {
       const k=phase(t,hit,hit+.29);
-      const w=36+152*out(k);
-      if (k>0 && k<1) stamp(sunWave,x,y,w,w*.7,i*.3,.92*(1-k),true);
+      const w=36+202*out(k);
+      if (k>0 && k<1) pixel(day.wave,x,y,w,w*176/224,0,.9*(1-k));
     }
+    impact(pixel,fracture,x,y,arrival,reduced);
   }
   if (t<2.08) {
     for (const b of fan) {
@@ -167,81 +166,72 @@ function drawMyriad(ctx,stamp,project,cast,front,reduced) {
         if (!reduced) stamp(gold,px-Math.cos(angle)*17,py-Math.sin(angle)*17,56,6,angle,.82,true);
         stamp(sunBlade,px,py,12,len,angle-Math.PI/2);
       } else {
-        const flash=1-phase(t,b.hit,b.hit+.115);
-        stamp(gold,px,py,35,12,0,flash,true);
-        stamp(sunPillar,px,py-7,31,30,0,flash);
+        const frame=Math.min(7,Math.floor((t-b.hit)*8/.115));
+        pixel([640+32*frame,1584,32,32],px,py-2,32,32);
       }
     }
   }
   if (!front) return;
-  if (arrival>-.65 && arrival<.43) {
+  if (arrival>-.65 && arrival<.56) {
     const gather=out(phase(arrival,-.65,-.16));
     const fall=phase(arrival,-.23,0)**3;
-    const fade=1-phase(arrival,.08,.43);
-    const h=145*gather;
-    const bladeY=y-h*.48-103*(1-fall);
-    if (!reduced) {
-      for (let i=0;i<16 && arrival<0;i++) {
+    const fade=1-phase(arrival,.25,.56);
+    const tip=y-103*(1-fall);
+    const h=144*gather;
+    if (!reduced && arrival<0) {
+      for (let i=0;i<16;i++) {
         const a=i*tau/16+t*2, r=(1-gather)*93;
-        stamp(gold,x+Math.cos(a)*r,bladeY+Math.sin(a)*r,20,6,a,gather,true);
+        pixel(day.spark,x+Math.cos(a)*r,tip-h*.52+Math.sin(a)*r,11,11,0,gather*(1-gather)*4);
       }
     }
-    stamp(sunBlade,x,bladeY,h*.53,h,0,fade);
-    stamp(gold,x,bladeY+h*.21,h*.78,12,Math.PI/2,fade*.79,true);
+    pixel(day.blade,x,tip-h*.46,h*64/144,h,0,fade);
+    pixel(day.spark,x,tip-h*.66,23,23,0,gather*fade);
   }
-  burst(stamp,x,y,arrival,myriad.radius,true,reduced);
+  impact(pixel,eruption,x,y,arrival,reduced);
 }
 
-// The boundary stays at gameplay radius while inner material accelerates
-// towards the sword. The last fraction of a second is a visible implosion.
-function drawVortex(ctx,stamp,project,cast,front,reduced) {
+function drawVortex(ctx,stamp,project,cast,front,reduced,pixel) {
   const [x,y]=project(cast.x,cast.y);
   const t=cast.age, arrival=t-vortex.impactAt;
   const open=out(phase(t,0,vortex.pullAt));
   const close=phase(arrival,-.36,0)**2;
-  const turn=t*(1+t*.62)+close*.85;
-  const r=vortex.radius;
+  const turns=.82*t+.28*t*t+close*.45;
   if (!front) {
-    const outer=r*2.92;
-    stamp(starSeal,x,y,outer,outer,-t*.44,phase(t,0,.15)*(1-phase(arrival,0,.25)));
-    const size=r*1.96*open*(1-close*.82);
-    const alpha=1-phase(arrival,-.05,.13);
-    stamp(galaxy,x,y,size,size,turn,.85*alpha);
-    stamp(galaxy,x,y,size*.68,size*.68,turn*1.46,.55*alpha);
-    stamp(starWave,x,y,size*1.08,size*1.08,turn*.33,.88*alpha);
-    if (!reduced) {
-      for (let i=0;i<2;i++) {
-        const p=(t*1.17+i*.5)%1;
-        const d=(1-p)*size;
-        stamp(starSeal,x,y,d,d,-turn,.65*Math.sin(p*Math.PI)*alpha,true);
-      }
+    field(pixel,night,x,y,t,arrival,reduced);
+    if (arrival>=0) return;
+    // A complete 24-frame loop advances the three arms by 120 degrees.
+    const frame=Math.floor(turns*24)%24;
+    const k=open*(1-.93*close);
+    pixel(cell(spiral,frame),x,y,224*k,176*k,0,open);
+    const ring=phase(t,vortex.pullAt,vortex.pullAt+.35);
+    if (ring>0 && ring<1) {
+      const d=out(ring);
+      pixel(night.wave,x,y,224*d,176*d,0,1-ring);
     }
   }
   if (t>=vortex.pullAt && !reduced && arrival<0) {
-    for (let i=0;i<22;i++) {
-      const f=(i*.381+t*(.52+(i%5)*.06))%1;
-      const a=turn+tau*(f*.45+i*.618);
+    for (let i=0;i<20;i++) {
+      const f=(i*.381+(t-vortex.pullAt)*(.65+(i%5)*.07))%1;
+      const a=tau*(turns/3+f*.63+i*.618);
       if (front!==(Math.sin(a)>0)) continue;
-      const reach=r*(1-.83*f)*(1-close);
-      const px=x+Math.cos(a)*reach,py=y+Math.sin(a)*reach*.85-7-Math.sin(f*Math.PI)*16;
-      const opacity=Math.sin(Math.PI*f);
-      if (i%3===0) stamp(amethyst,px,py,6,13,a+.44,opacity);
-      else stamp(flare,px,py,10,14,a,opacity,true);
+      const reach=vortex.radius*(1-.93*f)*(1-close);
+      const px=x+Math.cos(a)*reach,py=y+Math.sin(a)*reach*.64-(6+Math.sin(f*Math.PI)*14)*(1-close);
+      const opacity=Math.sin(Math.PI*f)*phase(t,vortex.pullAt,vortex.pullAt+.12);
+      if (i%3===0) pixel(i%2?crystal:ice,px,py,20,20,a+.44,opacity);
+      else pixel(night.spark,px,py,12,14,0,opacity);
     }
   }
   if (!front) return;
-  if (arrival<.26) {
+  if (arrival<.24) {
     const fall=phase(t,.07,vortex.pullAt)**3;
-    const h=91+close*19;
-    const sy=y-h*.45-144*(1-fall);
-    const fade=phase(t,0,.16)*(1-phase(arrival,-.03,.26));
-    stamp(moonBlade,x,sy,h*.53,h,0,fade);
-    stamp(cut,x,sy-h*.19,38,14,0,fade,true);
-    stamp(flare,x,y,34+close*42,34+close*92,0,fall*fade,true);
-    const ring=phase(t,vortex.pullAt,vortex.pullAt+.38);
-    if (ring>0 && ring<1) stamp(starWave,x,y,140*out(ring),74*out(ring),0,1-ring);
+    const tip=y-144*(1-fall);
+    const fade=phase(t,0,.16)*(1-phase(arrival,-.02,.24));
+    pixel(night.blade,x,tip-46,64,104,0,fade);
+    const d=20+4*Math.sin(t*13)+22*close;
+    pixel(night.spark,x,tip,d,d,0,fall*fade);
+    pixel(night.spark,x,tip-64,18,18,0,fade);
   }
-  burst(stamp,x,y,arrival,r,false,reduced);
+  impact(pixel,starburst,x,y,arrival,reduced);
 }
 
 function drawRift(ctx,stamp,project,cast,front,reduced) {

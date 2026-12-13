@@ -83,7 +83,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   arenaNow=()=>NaN,
   announceMoonSword=()=>{},
   announceHeavenSword=()=>{},
-  announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas,
+  announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas, swordImpactAtlas,
   beginRiftCharge:announceCharge=()=>{}, cancelRiftCharge:announceCancel=()=>{},
   announceGoldenWolf=()=>undefined, goldenWolfArt, goldenWolfSeal, goldenWolfImpact,
   announceGuardianSword=()=>{},
@@ -117,6 +117,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const moonCasts = [];
   const heavenCasts = [];
   const artCasts = [];
+  // Move the gold shockwaves and cracks below actors on contact. Until
+  // then the fan needs to stay above scenery, just behind the caster.
+  const groundArt = c => c.action==='star-vortex' ||
+    (c.action==='myriad-swords' && c.age>=swordArts[c.action].effect.impactAt);
   let riftCharge;
   const goldenWolves = [];
   const goldenWolfSprites = {wolf:goldenWolfArt,seal:goldenWolfSeal,impact:goldenWolfImpact};
@@ -1563,13 +1567,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     },
     clearPracticeSkills() { skillAim = talismanGesture = undefined; talisman.clear(); body.clear(); },
     drawSwordGround(ctx,project) {
-      // Put the opaque galaxy below target sprites. The raised fan belongs
-      // immediately behind its caster, above roofs and props farther away.
       if (!artCasts.length) return;
-      const ground=artCasts.filter(c=>c.action==='star-vortex');
+      const ground=artCasts.filter(groundArt);
       if (!ground.length) return;
       const {arts}=drawCrowd(ctx,project,'back',{arts:ground},abilityDetail.matches);
-      drawSwordArts(ctx,project,'back',arts,swordArtAtlas,abilityDetail.matches);
+      drawSwordArts(ctx,project,'back',arts,swordArtAtlas,swordImpactAtlas,abilityDetail.matches);
     },
     drawSpiritEffects(ctx, project, layer) {
       const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
@@ -1593,7 +1595,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       const rich=drawCrowd(ctx,project,layer,{
         flying:swordCasts, domain:domainCasts, cleave:bladeCasts, moon:moonCasts, heaven:heavenCasts,
         guard:guards, guardian:guardians, localGuardian:guardianCast,wolves:goldenWolves,
-        arts:layer==='front' || !artCasts.length ? artCasts : artCasts.filter(c=>c.action!=='star-vortex')
+        arts:layer==='front' || !artCasts.length ? artCasts : artCasts.filter(c=>!groundArt(c))
       },abilityDetail.matches,goldenWolfSprites);
       swordFx.draw(ctx, project, layer, rich.flying);
       const stunned = layer==='front' ? remoteStunned().concat(hero.stunned && hero.hp > 0 ? [hero] : []) : [];
@@ -1603,7 +1605,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       moonFx.draw(ctx, project, layer, rich.moon);
       heavenFx.draw(ctx, project, layer, rich.heaven);
       drawGoldenWolf(ctx,project,layer,rich.wolves,goldenWolfSprites,abilityDetail.matches);
-      if (rich.arts.length) drawSwordArts(ctx,project,layer,rich.arts,swordArtAtlas,abilityDetail.matches);
+      if (rich.arts.length) drawSwordArts(ctx,project,layer,rich.arts,swordArtAtlas,swordImpactAtlas,abilityDetail.matches);
       if (rich.guardian.length) guardianFx.draw(ctx,project,layer,rich.guardian);
     },
     spiritCasterPose, remoteCasterPose, captureSwordAim, withSwordAim,

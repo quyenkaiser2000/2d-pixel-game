@@ -32,7 +32,7 @@ CHECK_SPRITES = """async () => {
   let armed = false, contactRow, artDraws=0;
   const draw = ctx.drawImage.bind(ctx);
   ctx.drawImage = (image,...args)=>{
-    if (image===atlases.swordArtAtlas) {
+    if (image===atlases.swordArtAtlas || image===atlases.swordImpactAtlas) {
       const [u,v,w,h]=args;
       if (ctx.imageSmoothingEnabled || args.length!==8 || !args.every(Number.isFinite) ||
           u<0 || v<0 || u+w>image.naturalWidth || v+h>image.naturalHeight)

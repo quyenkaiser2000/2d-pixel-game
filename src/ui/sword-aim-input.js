@@ -1,6 +1,5 @@
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {groundPoint} from '../skills/ground-aim.js';
-import {directions} from '../characters/directions.js';
 import {setText} from './hud.js';
 
 const holdMs=155, dragThreshold=7;
@@ -21,7 +20,7 @@ function thumbVector(start,x,y) {
 
 // A pending press owns exactly one pointer or key. Movement and the other
 // practice paths keep their original handlers. Only release can spend qi.
-export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderHotbar,cast,ready}) {
+export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderHotbar,cast,cooling}) {
   const cancel=document.querySelector('#sword-aim-cancel');
   const stick=document.querySelector('#sword-aim-stick');
   const instruction=hint.querySelector('.sword-aim-instruction');
@@ -67,23 +66,43 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     return worldPoint(button ? pixels : mousePixels());
   }
 
+  function guide(aim) {
+    const {profile,placing,canceling,button,touch}=press;
+    const waiting=cooling(press);
+    const invalid=canceling || waiting || Boolean(aim && !aim.valid);
+    instruction.toggleAttribute('data-invalid',invalid);
+    if (canceling) return setText(instruction,'Thả để hủy');
+    if (waiting) return setText(instruction,'Đang hồi chiêu · Giữ để chờ');
+    if (invalid) {
+      const reason=profile.kind==='target' ? 'Chọn mục tiêu trong tầm'
+        : profile.kind==='ground' ? 'Ngoài tầm' : 'Đổi hướng ngắm';
+      return setText(instruction,placing ? reason : reason+' · Thả để hủy');
+    }
+    if (placing) {
+      const pick=profile.kind==='target' ? 'Chọn mục tiêu' : 'Chọn điểm';
+      return setText(instruction,pick+' · Bấm lại ô để hủy');
+    }
+    if (!aim) return setText(instruction,(button ? 'Kéo để ngắm' : 'Di chuột để ngắm')+' · Thả để hủy');
+    setText(instruction,touch ? 'Thả để tung chiêu' : 'Thả để tung chiêu · Esc để hủy');
+  }
+
   function preview() {
-    if (!press || press.canceling) return;
-    const {hero,profile,session,skill}=press;
-    const facing=directions[hero.direction] ?? directions[2];
-    const center=point() ?? {x:hero.x+facing.x*profile.range*.58,y:hero.y+facing.y*profile.range*.58};
-    return {sword:session.previewSwordAim(skill.action,center)};
+    if (!press) return;
+    const {profile,session,skill,canceling}=press;
+    const center=!canceling && point();
+    const aim=center && session.previewSwordAim(skill.action,center);
+    guide(aim);
+    // With no pointer on the map, show reach only. Never suggest a cast
+    // in the character's facing direction that release would not perform.
+    if (!canceling && (aim || profile.kind!=='direction')) return {sword:aim || profile};
   }
 
   function show() {
     if (!current() || press.visible) return;
     press.visible=true;
     const {skill,profile,session,placing,touch}=press;
-    const pick=profile.kind==='target' ? 'Chọn mục tiêu' : 'Chọn điểm';
-    press.help=placing ? pick+' · Bấm lại để hủy'
-      : touch ? 'Kéo để ngắm · Thả để tung chiêu' : 'Thả để tung chiêu · Esc để hủy';
     setText(hint.querySelector('strong'),skill.name);
-    setText(instruction,press.help);
+    guide();
     hint.dataset.sword=profile.kind;
     hint.hidden=cancel.hidden=false;
     if (touch && !placing) {
@@ -101,17 +120,16 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     renderHotbar();
   }
 
-  function waitForPoint(state) {
-    if (!ready(state)) return;
-    press={...state,placing:true,visible:false,button:undefined,code:undefined,pointerId:undefined};
-    show();
-  }
-
   function tap(state) {
-    if (state.profile.kind==='direction') return cast(state);
-    const aim=state.session.quickSwordAim(state.skill.action);
-    if (aim?.valid) cast(state,aim);
-    else waitForPoint(state);
+    // A second tap cancels placement, but a second press can still turn
+    // into a normal drag or a keyboard hold.
+    if (state.repeat || cooling(state)) return;
+    const {session,hero,skill,slot,profile}=state;
+    if (profile.kind==='direction') return cast(state);
+    const aim=session.quickSwordAim(skill.action);
+    if (aim?.valid) return cast(state,aim);
+    press={session,hero,skill,slot,profile,placing:true};
+    show();
   }
 
   function start(state,event,button) {
@@ -119,8 +137,8 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     const repeat=press?.placing && press.skill===state.skill;
     clear();
     if (!profile) return false;
-    if (repeat || !allowed(state)) return true;
-    const next={...state,profile};
+    if (!allowed(state)) return true;
+    const next={...state,profile,repeat};
     if (!event) {
       tap(next); // Accessible keyboard activation of a focused HUD button.
       return true;
@@ -138,20 +156,29 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
   }
 
   function move(event) {
+    if (press?.code && press.visible && event.pointerType!=='touch') {
+      press.canceling=event.target===cancel;
+      return;
+    }
     if (!press?.button || event.pointerId!==press.pointerId || !current()) return;
     const {start,touch}=press;
     const {clientX:x,clientY:y}=event;
-    if (!press.visible && Math.hypot(x-start.x,y-start.y)<dragThreshold) return;
+    const moved=Math.hypot(x-start.x,y-start.y)>=dragThreshold;
+    if (!press.visible && !moved) return;
     show();
-    const box=cancel.getBoundingClientRect();
-    press.canceling=x>=box.left && x<=box.right && y>=box.top && y<=box.bottom;
-    cancel.toggleAttribute('data-hover',press.canceling);
-    setText(instruction,press.canceling ? 'Thả để hủy' : press.help);
+    // Pointer capture keeps event.target on the button even on the map.
+    // Touch uses a relative stick. Mouse casts require an exposed map pixel.
+    const over=document.elementFromPoint(x,y);
+    cancel.toggleAttribute('data-hover',over===cancel);
     if (touch) {
       press.thumb=thumbVector(start,x,y);
+      press.canceling=over===cancel || !over;
       stick.style.setProperty('--aim-x',(press.thumb?.x ?? 0)*50+'%');
       stick.style.setProperty('--aim-y',(press.thumb?.y ?? 0)*50+'%');
-    } else press.pixels=canvasPixels(event);
+    } else {
+      press.pixels=moved && over===view ? canvasPixels(event) : undefined;
+      press.canceling=moved && !press.pixels;
+    }
   }
 
   function release() {
@@ -159,12 +186,9 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     const state=press;
     const center=state.visible && !state.canceling && point();
     clear();
-    if (state.canceling) return;
+    if (state.canceling || cooling(state)) return;
     if (!state.visible) return tap(state);
-    if (!center) {
-      if (state.touch && state.profile.kind!=='direction') waitForPoint(state);
-      return;
-    }
+    if (!center) return;
     const aim=state.session.previewSwordAim(state.skill.action,center);
     if (aim?.valid) cast(state,aim);
   }
@@ -189,7 +213,7 @@ export function bindSwordAim({view,hint,canvasPixels,mousePixels,allowed,renderH
     });
   }
   window.addEventListener('keyup',event=>{
-    if (press?.code===event.code) release();
+    if (press?.code && press.code===event.code) release();
   });
   cancel.addEventListener('click',()=>{ clear(); cancel.blur(); });
   return {start,clear,place,current,get skill(){return press?.visible ? press.skill : undefined;}};

@@ -37,9 +37,9 @@ const swordCultivatorSkills = Object.freeze([
     name:'Ngự Kiếm Phi Hồng',
     kind:'active',
     icon:flyingSwordSkillId,
-    description:'Kết kiếm luân 20 thanh tại vị trí thi triển. Có thể di chuyển khi phóng kiếm. Mỗi thanh chốt vị trí mục tiêu đang khóa ' +
-      '(hoặc vùng phía trước) lúc rời vòng và cắm thẳng xuống đó, gây 32% Tấn công. Thanh cuối cắm xong thì kiếm trận nổ, ' +
-      'gây 440% Tấn công trong vùng. Vòng báo đỏ hiện từ lúc kết kiếm luân; chạy hoặc lướt khỏi vòng là né được.',
+    description:'Kéo đến mục tiêu rồi thả để kết kiếm luân 20 thanh. Có thể di chuyển khi phóng kiếm. Mỗi thanh chốt vị trí mục tiêu ' +
+      'lúc rời vòng và cắm thẳng xuống đó, gây 32% Tấn công. Thanh cuối cắm xong thì kiếm trận nổ, ' +
+      'gây 440% Tấn công trong vùng. Chạy hoặc lướt khỏi vòng đỏ để né.',
     damageStages:Object.freeze([
       Object.freeze({name:'Phi kiếm ×20', damageMultiplier:flyingSwordEffect.bladeMultiplier, description:'Mỗi thanh cắm trúng một lần.'}),
       Object.freeze({name:'Kiếm trận nổ', damageMultiplier:flyingSwordEffect.explosionMultiplier, description:'Nổ tại điểm thanh cuối cắm xuống.'})
@@ -86,7 +86,7 @@ const swordCultivatorSkills = Object.freeze([
     kind:'active',
     icon:heavenBladeSkillId,
     description:'46 thanh kiếm từ bốn phía bay về hội tụ trên đầu thành một cự kiếm rực sáng, ngả ra sau lấy đà rồi bổ xuống ' +
-      'một dải thẳng phía trước dài 170, rộng 30 (theo mục tiêu đang khóa hoặc hướng nhìn). Dải đất nổ nối tiếp từ gần ra xa. ' +
+      'một dải thẳng dài 170, rộng 30. Kéo để chọn hướng bổ kiếm, kể cả khi đang khóa mục tiêu. Dải đất nổ nối tiếp từ gần ra xa. ' +
       'Có thể bước chậm khi tụ lực. Dừng chân lúc bổ kiếm. Dải báo trên đất cho đối thủ thời gian né hoặc dùng Hộ thể.',
     damageStages:Object.freeze([
       Object.freeze({name:'Nửa gần', damageMultiplier:heavenBladeEffect.multiplier + heavenBladeEffect.nearBonus, description:'Nửa dải sát người thi triển.'}),

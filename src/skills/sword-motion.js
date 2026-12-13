@@ -9,6 +9,7 @@ import {swordDomainTiming} from './sword-domain.js';
 import {heavenBladeTiming} from './heaven-blade.js';
 
 export const dashAttackWindow = .115;
+export const swordInputWindow = .18;
 
 export const castLockDuration = Object.freeze({
   'heaven-sword': getHeavenSwordProfile().releaseAt,

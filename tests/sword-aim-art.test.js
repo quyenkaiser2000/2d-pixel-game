@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawSwordAim} from '../src/effects/sword-aim.js';
-import {createSwordAim} from '../src/skills/sword-aim.js';
+import {createSwordAim,swordAimProfile} from '../src/skills/sword-aim.js';
 import {goldenWolfEffect} from '../src/skills/golden-wolf.js';
 import {getHeavenSwordProfile} from '../src/skills/heaven-sword.js';
 import {heavenBladeEffect} from '../src/skills/heaven-blade.js';
@@ -11,7 +11,7 @@ const world={mapWidth:1000,mapHeight:1000,canWalk:(x,y)=>x<245};
 const project=(x,y)=>[x,y-(x>220 ? 7 : 0)];
 function preview(action,point,targets=[]) {
   const {previewSwordAim}=createSwordAim(hero,world,()=>targets,()=>undefined);
-  const aim=previewSwordAim(action,point);
+  const aim=point ? previewSwordAim(action,point) : swordAimProfile(action);
   let depth=0,path=[];
   const fills=[],strokes=[],marks=[];
   const ctx={
@@ -26,6 +26,16 @@ function preview(action,point,targets=[]) {
   for (const [x,y] of [...fills.flat(),...marks]) assert.ok(Number.isFinite(x+y));
   return {aim,fills,strokes,marks};
 }
+
+test('Giữ ô chiêu khi chưa chọn điểm chỉ hiện tầm, không vẽ đích giả',()=>{
+  for (const action of ['heaven-sword','golden-wolf','flying-sword']) {
+    const {aim,fills,marks,strokes}=preview(action);
+    assert.equal(fills.length,0);
+    assert.equal(marks.length,0);
+    assert.equal(strokes.length,2);
+    assert.deepEqual(strokes[0].path[0],project(hero.x,hero.y-aim.range));
+  }
+});
 
 test('Vòng ngắm Kiếm Tu lấy đúng bán kính sát thương và cao độ mặt đất',()=>{
   const center={x:270,y:250};

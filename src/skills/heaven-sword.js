@@ -29,7 +29,7 @@ export const heavenSwordSkill = Object.freeze({
   id:'thien-kiem-liet-dia', name:'Thiên Kiếm Liệt Địa', kind:'active',
   icon:'thien-kiem-liet-dia', action:'heaven-sword', qiCost:24, cooldown:15,
   effect:baseProfile,
-  description:'Gọi một đại kiếm từ trời xuống điểm đã đánh dấu. Khi khóa mục tiêu, chốt vị trí của mục tiêu trong tầm lúc xuất chiêu. ' +
+  description:'Kéo để chọn điểm đại kiếm giáng xuống. Khi đang khóa mục tiêu trong tầm, bấm nhanh để đánh vào vị trí của mục tiêu lúc xuất chiêu. ' +
     'Đại kiếm chém vùng tâm, rồi mặt đất rạn ra tạo sóng xung kích ở vành ngoài. Mỗi mục tiêu chỉ chịu sát thương một lần.',
   damageStages:Object.freeze([
     Object.freeze({name:'Thiên Kiếm', damageMultiplier:baseProfile.impactMultiplier, description:'Đại kiếm cắm xuống tâm trận.'}),

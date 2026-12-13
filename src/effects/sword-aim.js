@@ -147,15 +147,19 @@ export function drawSwordAim(ctx,project,hero,aim) {
     if (axis && end) drawLane(ctx,project,hero,aim,colors);
     if (!valid) miss(ctx,project(center.x,center.y));
   } else {
-    const profile=kind==='target' ? flyingSwordEffect : action==='heaven-sword' ? getHeavenSwordProfile() : goldenWolfEffect;
-    // The Bắc Minh boss is wider than the viewport. Mark the selected
-    // part of its body instead of sending the reticle offscreen.
-    const focus=kind==='target' && target && (target.radius ?? 0)<=64 ? target : center;
-    const point=project(focus.x,focus.y);
+    const profile=!center ? aim : kind==='target' ? flyingSwordEffect : action==='heaven-sword' ? getHeavenSwordProfile() : goldenWolfEffect;
     circle(ctx,project,hero,profile.range);
     ctx.setLineDash([4,6]);
     outline(ctx,rangeGuide);
     ctx.setLineDash([]);
+    if (!center) {
+      ctx.restore();
+      return;
+    }
+    // The Bắc Minh boss is wider than the viewport. Mark the selected
+    // part of its body instead of sending the reticle offscreen.
+    const focus=kind==='target' && target && (target.radius ?? 0)<=64 ? target : center;
+    const point=project(focus.x,focus.y);
     const radius=kind==='target' ? Math.max(flyingSwordEffect.hitRadius,focus.radius ?? 0) : profile.radius;
     circle(ctx,project,focus,radius);
     outline(ctx,colors,true);

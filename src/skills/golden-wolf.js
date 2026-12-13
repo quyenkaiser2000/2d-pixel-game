@@ -22,7 +22,7 @@ export const goldenWolfSkill = Object.freeze({
   qiCost:24,
   cooldown:14,
   effect:goldenWolfEffect,
-  description:`Chốt một pháp trận bán kính ${goldenWolfEffect.radius} tại mục tiêu đang khóa trong tầm ${goldenWolfEffect.range}, hoặc phía trước mặt. Kim Lang trồi lên và đớp thẳng lên trời. Mọi mục tiêu còn trong vòng lúc hàm khép chịu sát thương một lần. Trong PvP, đối thủ trúng đòn bị hất ngã và choáng ${String(goldenWolfEffect.knockdownMs/1000).replace('.',',')} giây. Hộ thể đỡ được.`,
+  description:`Kéo để đặt pháp trận bán kính ${goldenWolfEffect.radius} trong tầm ${goldenWolfEffect.range}, hoặc bấm nhanh để nhắm mục tiêu đang khóa. Kim Lang trồi lên và đớp thẳng lên trời. Mọi mục tiêu còn trong vòng lúc hàm khép chịu sát thương một lần. Trong PvP, đối thủ trúng đòn bị hất ngã và choáng ${String(goldenWolfEffect.knockdownMs/1000).replace('.',',')} giây. Hộ thể đỡ được.`,
   damageStages:Object.freeze([
     Object.freeze({name:'Kim Lang đớp', damageMultiplier:goldenWolfEffect.damageMultiplier,
       description:'Một lần trên mỗi mục tiêu trong vòng khi hàm khép.'})

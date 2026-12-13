@@ -44,6 +44,7 @@ import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { createSkillCasting } from './skills/skill-casting.js';
+import { swordInputWindow } from './skills/sword-motion.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
@@ -328,6 +329,7 @@ function supportsPracticePath(scene, path) {
 function showPracticePath(path) {
   practicePath = path;
   const shell = view.closest('.game-shell');
+  shell.toggleAttribute('data-sword-mode', path === 'sword');
   shell.toggleAttribute('data-talisman-mode', path === 'talisman');
   shell.toggleAttribute('data-body-mode', path === 'body');
 }
@@ -1217,7 +1219,8 @@ function castSwordSlot(state,aim) {
 
 const swordAim=bindSwordAim({
   view,hint:aimHint,canvasPixels,mousePixels:()=>mousePoint,
-  allowed:swordPressAllowed,ready:({hero,skill})=>skillCasting.canCast(hero,skill),
+  allowed:swordPressAllowed,
+  cooling:({hero,skill})=>skillCasting.remaining(hero.player,skill.id)>swordInputWindow,
   renderHotbar:()=>{ if (liveHero) showSkillHotbar(liveHero); },cast:castSwordSlot
 });
 

@@ -832,7 +832,7 @@ function showHero(hero, combatPower, noticeOptions) {
   showCultivation(cultivation);
   if (quietSeatDialog.open) seat.render();
   showPowerNotice(combatPower, noticeOptions);
-  minimap.draw(hero, false);
+  minimap.draw(hero, mapDialog.open);
 }
 
 const mainQuestButton = document.querySelector('#journey-objective');
@@ -1589,7 +1589,7 @@ view.addEventListener('wheel', event => {
   // Ctrl-wheel includes browser pinch gestures and should keep its browser behavior.
   if (!game || pendingMap || playBlocked || isDialogOpen() || event.ctrlKey || event.metaKey || !event.deltaY) return;
   event.preventDefault();
-  if (!maps.get(activeMap)?.fixedCamera) cameraZoom.zoomBy(event.deltaY,event.deltaMode);
+  cameraZoom.zoomBy(event.deltaY,event.deltaMode);
 }, {passive:false});
 view.addEventListener('pointerdown', async event => {
   if (!game || pendingMap || advancingCultivation || isDialogOpen() || !liveHero) return;
@@ -1975,7 +1975,7 @@ async function showMap(id, route) {
       nextGame.setPracticePath?.(nextPath);
       nextGame.start();
       phase = 'Vẽ bản đồ nhỏ';
-      minimap.setWorld(nextGame.world);
+      minimap.setWorld(nextGame.world,id);
       if (liveHero) minimap.draw(liveHero, false);
     } catch (error) {
       nextGame.dispose?.();

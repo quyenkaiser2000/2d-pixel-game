@@ -51,10 +51,11 @@ export function createMap(ctx,atlases={}) {
   const objects=scenery.slice().sort((a,b)=>a.y-b.y);
 
   function createOverview() {
-    const width=560,height=Math.round(width*mapHeight/mapWidth);
+    const width=Math.min(1536,mapWidth),height=Math.round(width*mapHeight/mapWidth);
     const overview=canvas(width,height),g=overview.getContext('2d');
     g.scale(width/mapWidth,height/mapHeight);
     g.drawImage(art,0,0);
+    drawWater(g,0,0,0,mapWidth,mapHeight);
     for(const item of objects) item.draw(g);
     return overview;
   }

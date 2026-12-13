@@ -27,7 +27,7 @@ export function createMap(ctx,atlases) {
   }
 
   function createOverview() {
-    const overview=canvas(560,347), g=overview.getContext('2d');
+    const overview=canvas(mapWidth/2,mapHeight/2), g=overview.getContext('2d');
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
     drawSurface(g,{x:0,y:0,width:mapWidth,height:mapHeight},0);

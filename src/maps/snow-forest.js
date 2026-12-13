@@ -1,3 +1,4 @@
+import {drawSnowLandmark} from './snow-landmarks.js';
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {snowWidth as mapWidth, snowHeight as mapHeight, createSnowTrails, dryCreekEdge,
   frozenCrossings, lakeEdge, landmarks, onFrozenCrossing, riverHalfWidth, snowLocation, trailSigns} from './snow-expansion.js';
@@ -381,14 +382,15 @@ export function createMap(ctx, plantBend) {
 
   const bridgeDeck = ctx ? makeBridgeDeck() : undefined;
 
-  function drawBridgeDeck() {
+  const scene=ctx;
+  function drawBridgeDeck(ctx=scene) {
     ellipse(ctx,'#172b4b55',bridgeX+6,bridgeY+7,bridgeHalfLength,12);
     ellipse(ctx,'#192e453b',bridgeX+3,bridgeY+4,bridgeHalfLength-8,7);
     ctx.drawImage(bridgeDeck,bridgeX-bridgeHalfLength,bridgeY-17,
       bridgeDeck.width/sceneryScale,bridgeDeck.height/sceneryScale);
   }
 
-  function drawBridgeRail(y) {
+  function drawBridgeRail(y,ctx=scene) {
     const posts = [-36,-20,0,20,36].map(offset => {
       const x = bridgeX+offset;
       return [x,y-Math.round(surfaceHeightAt(x,y))];
@@ -455,7 +457,23 @@ export function createMap(ctx, plantBend) {
     'suong-bi-tru': {x:1171, y:388, spawns:[[1148,378], [1163,401], [1201,402]]}
   };
 
-  return {mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps,
+  function createOverview() {
+    const overview=canvas(mapWidth,mapHeight),g=overview.getContext('2d');
+    g.drawImage(ground,0,0,mapWidth,mapHeight);
+    drawBridgeDeck(g);
+    for(const item of objects) {
+      const {type,x,y,size}=item;
+      if(type==='tree') {
+        const w=86*size*item.widthScale,h=117*size;
+        g.drawImage(item.covers[0],x-w/2,y-h*.95,w,h);
+      } else if(type==='rock') drawRock(g,item);
+      else if(type==='bridgeRail') drawBridgeRail(y,g);
+      else if(['cave','shrine','outpost'].includes(type)) drawSnowLandmark(g,item);
+    }
+    return overview;
+  }
+
+  return {createOverview,mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps,
     surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, detailLine, range, pick, canWalk,
     wolfArena:{home:{x:885,y:172}, start:{x:700,y:172}, patrol:[{x:920,y:158},{x:850,y:186}], contains:(x,y)=>lakeEdge(x,y)<1},
     spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};

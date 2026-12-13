@@ -38,6 +38,7 @@ export const maps = new Map([
       thanhTam:new URL('../../assets/maps/tong-mon/thanh-tam-co-tung.webp',import.meta.url).href,
       vanDiep:new URL('../../assets/maps/tong-mon/van-diep-duoc-thu.webp',import.meta.url).href,
       nganNguyet:new URL('../../assets/maps/tong-mon/ngan-nguyet-linh-thu.webp',import.meta.url).href,
+      sectOverview:new URL('../../assets/maps/tong-mon/overview.webp',import.meta.url).href,
       sectGuides:new URL('../../assets/npcs/sect.webp',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href
@@ -101,7 +102,6 @@ export const maps = new Map([
     name:'Dung Nham',
     highRes:true,
     portraitView:true,
-    fixedCamera:true,
     renderResolution:{supersample:1,maxWidth:1920,maxHeight:2160,maxPixels:2_100_000},
     load:()=>import('./dung-nham/map.js'),
     assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}

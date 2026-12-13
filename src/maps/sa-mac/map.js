@@ -182,7 +182,7 @@ export function createMap(ctx,atlases) {
   }
 
   function createOverview() {
-    const width=560,height=Math.round(width*mapHeight/mapWidth);
+    const width=Math.min(1536,mapWidth),height=Math.round(width*mapHeight/mapWidth);
     const art=canvas(width,height),overview=art.getContext('2d');
     overview.scale(width/mapWidth,height/mapHeight);
     overview.drawImage(base,0,0);

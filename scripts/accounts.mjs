@@ -8,6 +8,7 @@ import {activeHuntLooks} from '../src/characters/hunt-cosmetics.js';
 import {fieldSupplyById} from '../src/characters/field-supplies.js';
 import {isPlayTab} from './play-session.mjs';
 import {createHash, randomBytes, scrypt as deriveKey, timingSafeEqual} from 'node:crypto';
+import {createPasswordSlots, PasswordBusyError} from './password-slots.mjs';
 import {promisify} from 'node:util';
 import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
@@ -95,7 +96,8 @@ function sessionCookie(req, token = '') {
   ].join('; ');
 }
 
-// Sau proxy (Railway) địa chỉ kết nối luôn là của proxy: lấy IP thật ở cuối chuỗi X-Forwarded-For (do proxy thêm vào).
+// Trên Fly.io, proxy của Fly nối IP thật của người chơi vào cuối X-Forwarded-For (và đặt Fly-Client-IP),
+// nên lấy mục cuối cùng; các mục trước đó do trình duyệt tự gửi và không đáng tin.
 function clientAddress(req) {
   const forwarded = req.headers['x-forwarded-for'];
   const last = typeof forwarded === 'string' ? forwarded.split(',').at(-1).trim() : '';
@@ -114,7 +116,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     ? openPostgresAccountStore(await connectPostgres(databaseUrl))
     : await openAccountStore(file, legacyFile));
   const attempts = new Map();
-  let activePasswordChecks = 0;
+  const passwordSlots = createPasswordSlots();
+  const tooManyLogins = () => new RequestError(429, 'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.');
   function limitPasswords(req) {
     const now = Date.now();
     for (const [address, attempt] of attempts) {
@@ -122,10 +125,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     }
     const address = clientAddress(req);
     const previous = attempts.get(address);
-    if (activePasswordChecks >= 4 || previous?.count >= 20) {
-      throw new RequestError(429, 'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.');
-    }
+    if (previous?.count >= 20) throw tooManyLogins();
     attempts.set(address, previous ? {...previous, count:previous.count + 1} : {count:1, until:now + 60_000});
+    return address;
   }
 
   async function credentials(req, body, register) {
@@ -134,15 +136,14 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         body.password.length < 8 || Buffer.byteLength(body.password) > 256) {
       throw new RequestError(400, 'Tên đăng nhập cần 3–24 ký tự a–z, 0–9 hoặc _. Mật khẩu cần ít nhất 8 ký tự.');
     }
-    limitPasswords(req);
+    const address = limitPasswords(req);
     const existing = await store.lookup(username);
     const salt = existing?.salt ?? randomBytes(16).toString('hex');
     let key;
-    activePasswordChecks++;
     try {
-      key = await scrypt(body.password, salt, 64);
-    } finally {
-      activePasswordChecks--;
+      key = await passwordSlots.run(address, () => scrypt(body.password, salt, 64));
+    } catch (error) {
+      throw error instanceof PasswordBusyError ? tooManyLogins() : error;
     }
     if (!register && (!existing || !timingSafeEqual(Buffer.from(existing.passwordHash, 'hex'), key))) {
       throw new RequestError(401, 'Sai tên đăng nhập hoặc mật khẩu.');

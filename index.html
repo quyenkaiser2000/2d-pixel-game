@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="./src/ui/world-boss.css">
   <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/tower.css">
+  <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
 <body>
@@ -342,6 +343,27 @@
     <button type="button" data-item-open="bag" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-bag-icon" aria-hidden="true"></span><span>Túi đồ</span>
     </button>
+    <button type="button" data-hud-page="skills" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Kỹ năng</span>
+    </button>
+    <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="quiet-seat-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
+    </button>
+    <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
+    </button>
+    <button id="mount-button" type="button" data-hud-page="mounts" aria-haspopup="dialog" aria-controls="feature-dialog" title="Thú cưỡi">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Thú cưỡi</span>
+    </button>
+    <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Chế tạo</span>
+    </button>
+    <button type="button" data-hud-page="enhancement" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Rèn đồ</span>
+    </button>
+    <button type="button" data-hud-page="alchemy" aria-haspopup="dialog" aria-controls="feature-dialog">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Phòng</span>
+    </button>
     <button type="button" data-item-open="hunts" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-hunt-icon" aria-hidden="true"></span><span>Săn quái</span>
     </button>
@@ -350,27 +372,6 @@
     </button>
     <button type="button" data-item-open="exchange" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-exchange-icon" aria-hidden="true"></span><span>Đổi thưởng</span>
-    </button>
-    <button type="button" data-hud-page="craft" aria-haspopup="dialog" aria-controls="feature-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Chế tạo</span>
-    </button>
-    <button type="button" data-hud-page="enhancement" aria-haspopup="dialog" aria-controls="feature-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Rèn đồ</span>
-    </button>
-    <button type="button" data-hud-page="skills" aria-haspopup="dialog" aria-controls="feature-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Kỹ năng</span>
-    </button>
-    <button type="button" data-hud-page="cultivation" aria-haspopup="dialog" aria-controls="quiet-seat-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Tu vi</span>
-    </button>
-    <button type="button" data-hud-page="alchemy" aria-haspopup="dialog" aria-controls="feature-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Phòng</span>
-    </button>
-    <button type="button" data-hud-page="spirit-roots" aria-haspopup="dialog" aria-controls="feature-dialog">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Linh căn</span>
-    </button>
-    <button id="mount-button" type="button" data-hud-page="mounts" aria-haspopup="dialog" aria-controls="feature-dialog" title="Thú cưỡi">
-      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Thú cưỡi</span>
     </button>
   </nav>
   <button id="interact" type="button" aria-keyshortcuts="E" hidden>

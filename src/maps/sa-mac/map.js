@@ -1,5 +1,6 @@
 import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
 import {canWalk,court,desertZone,gate,inOasis,mapHeight,mapWidth,markers,monument,oasis,oasisBankDepth,rippleOrigin,scenery,spawn,trainingSites} from './layout.js';
@@ -194,17 +195,14 @@ export function createMap(ctx,atlases) {
   }
 
   function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
-    const initial=canvasViewport(ctx);
+    const viewZoom=createViewZoom();
     const monumentFraming=()=>clamp((court.bottom+150-hero.y)/328,0,1)*
       clamp((480-Math.abs(hero.x-monument.x))/175,0,1);
-    const cameraZoom=()=>(.92-.31*monumentFraming())*mountZoomTarget(hero);
-    let zoom=Math.max(cameraZoom()*manualZoom(0,effects.reducedEffects.matches),initial.width/mapWidth,initial.height/mapHeight);
     return (dt,time)=>{
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const ease=reduced ? 1 : -Math.expm1(-6*dt);
-      const userZoom=manualZoom(dt,reduced);
-      zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,zoom+(cameraZoom()*userZoom-zoom)*ease);
+      const zoom=viewZoom({scene:.92-.31*monumentFraming(),mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:Math.max(viewport.width/mapWidth,viewport.height/mapHeight),dt,reduced});
       const width=viewport.width/zoom,height=viewport.height/zoom;
       const density=ctx.canvas.width/viewport.width*zoom;
       const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);

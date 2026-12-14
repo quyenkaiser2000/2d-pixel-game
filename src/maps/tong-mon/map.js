@@ -7,6 +7,7 @@ import {towerGroves,towerGroveObstacles} from '../../tower/groves.js';
 import {statueImage} from '../../tower/statues.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {deerFormationDepth} from '../../characters/deer-art.js';
 import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
 import {canvasViewport, clamp, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
@@ -449,7 +450,7 @@ export function createMap(ctx,atlases) {
       framingObserver.observe(medallion);
       if(location) framingObserver.observe(location);
     }
-    function framing(viewport, userZoom) {
+    function framing(viewport) {
       const central=clamp(1-Math.max(0,Math.abs(hero.x-courtAxis)-180)/245,0,1);
       const reveal=central*clamp((1500-hero.y)/120,0,1)*clamp((hero.y-1180)/105,0,1);
       const inCourt=central*clamp((greatGateY-hero.y)/170,0,1)*clamp((hero.y-440)/180,0,1);
@@ -499,11 +500,11 @@ export function createMap(ctx,atlases) {
       const groundDepth=deerFormationDepth(hero.mounted);
       const sealSpan=hero.y-sealAltar.y+sealAltar.h+groundDepth;
       const sealZoom=Math.max(.5,Math.min(viewport.width/420,viewport.height*(safeFeet-.06)/Math.max(1,sealSpan)));
-      const zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,
-        (fitted+atSeal*(Math.min(fitted,sealZoom)-fitted))*mountZoomTarget(hero)*userZoom);
-      return {zoom,northLimit:-78*atHall};
+      return {scene:fitted+atSeal*(Math.min(fitted,sealZoom)-fitted),northLimit:-78*atHall};
     }
-    let currentZoom=framing(canvasViewport(ctx),manualZoom(0,effects.reducedEffects.matches)).zoom;
+    // Many overlapping zones frame this map, so the view eases slowly and only
+    // zooms back in once the hero has clearly left a zone (see view-zoom.js).
+    const viewZoom=createViewZoom({response:4});
     let lastFootX=hero.x,lastFootY=hero.y,headingX=0,headingY=-1;
 
     return function draw(dt,time) {
@@ -528,9 +529,9 @@ export function createMap(ctx,atlases) {
       }
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const {zoom,northLimit}=framing(viewport,manualZoom(dt,reduced));
-      const ease=reduced ? 1 : -Math.expm1(-dt*5);
-      currentZoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,currentZoom+(zoom-currentZoom)*ease);
+      const {scene,northLimit}=framing(viewport);
+      const currentZoom=viewZoom({scene,mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:Math.max(viewport.width/mapWidth,viewport.height/mapHeight),dt,reduced});
       const width=viewport.width/currentZoom,height=viewport.height/currentZoom;
       const density=ctx.canvas.width/viewport.width*currentZoom;
       const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density,northLimit);

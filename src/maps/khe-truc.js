@@ -12,6 +12,7 @@ import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
 import {createWildCraneView} from './wild-crane-view.js';
 import { mountZoomTarget } from './mount-camera.js';
+import { createViewZoom } from '../engine/view-zoom.js';
 import {paintKheTrucGround, finishKheTrucPaving} from './khe-truc-paving.js';
 import {drawKheTrucGardens} from './khe-truc-gardens.js';
 import {createKheTrucFurnishings} from './khe-truc-furnishings.js';
@@ -376,9 +377,8 @@ export function createMap(ctx, atlases) {
     const waterLights=Array.from({length:32},()=>({x:range(layout.pond.x-layout.pond.rx,layout.pond.x+layout.pond.rx),y:range(layout.pond.y-layout.pond.ry,layout.pond.y+layout.pond.ry),phase:range(0,6.28)}));
 
     const hallFraming=()=>clamp((473-hero.y)/112,0,1)*clamp((370-Math.abs(hero.x-640))/178,0,1);
-    const seekZoom=framing=>(.94-.15*framing)*mountZoomTarget(hero);
     const minZoom=()=>Math.max(screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
-    let zoom=Math.max(minZoom(),seekZoom(hallFraming())*manualZoom(0,reducedEffects.matches));
+    const viewZoom=createViewZoom();
 
     function drawWindMark({x,y},pulse) {
       ellipse(ctx,'#447e725a',x,y+1,19,7);
@@ -397,9 +397,8 @@ export function createMap(ctx, atlases) {
         ({width:screenWidth,height:screenHeight} = viewport);
       }
       const reduced=reducedEffects.matches;
-      const framing=hallFraming(),ease=reduced?1:-Math.expm1(-6*dt);
-      const targetZoom=seekZoom(framing)*manualZoom(dt,reduced);
-      zoom=Math.max(minZoom(),zoom+(targetZoom-zoom)*ease);
+      const zoom=viewZoom({scene:.94-.15*hallFraming(),mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:minZoom(),dt,reduced});
       const width=Math.min(mapWidth,screenWidth/zoom),height=Math.min(mapHeight-layout.northView,screenHeight/zoom);
       const density=ctx.getTransform().a*zoom;
       const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density,layout.northView);

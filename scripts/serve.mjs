@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { createAccountApi } from './accounts.mjs';
 import { attachPresence } from './presence.mjs';
+import { fileValidators, isUnchanged } from './static-cache.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const host = process.env.HOST ?? '127.0.0.1';
@@ -53,7 +54,13 @@ const server = createServer(async (req, res) => {
       const preview = localDungeonPreview ? '<meta name="luyen-kiem-dungeon-preview" content="true">' : '';
       return res.end(html.replace('<!-- ACCOUNT_SERVER -->', online + preview));
     }
-    res.writeHead(200, {'Content-Type': type, 'Content-Length': file.size, 'Cache-Control': 'no-cache'});
+    const {etag, lastModified} = fileValidators(file);
+    const validators = {'Cache-Control': 'no-cache', 'ETag': etag, 'Last-Modified': lastModified};
+    if (isUnchanged(req.headers, {etag, lastModified})) {
+      res.writeHead(304, validators);
+      return res.end();
+    }
+    res.writeHead(200, {'Content-Type': type, 'Content-Length': file.size, ...validators});
     if (req.method === 'HEAD') return res.end();
     await pipeline(createReadStream(filename), res);
   } catch (error) {

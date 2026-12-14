@@ -2344,7 +2344,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 saveProgressNow = accounts.saveNow;
 async function leaveIceDungeon() {
   if (pendingMap || !dungeons.has(activeMap)) return;
-  const destination=dungeonReturnMap ?? defaultMap;
+  const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? defaultMap;
   if (await showMap(destination)) {
     dungeonReturnMap=undefined;
     rememberMapInUrl(destination);
@@ -2811,7 +2811,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
       if (mapDialog.open) mapDialog.close();
       if (dungeons.has(activeMap)) return await leaveIceDungeon();
       // Rời biển: về bản đồ lúc vào (máy chủ cũng chỉ cho về đó); tải lại trang thì về Vọng Triều.
-      const destination=dungeonReturnMap ?? 'vong-trieu';
+      const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
         rememberMapInUrl(destination);
@@ -2834,7 +2834,7 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
     else worldBossEntry=false;
   },
   async leave() {
-    const destination=dungeonReturnMap ?? 'vong-trieu';
+    const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);

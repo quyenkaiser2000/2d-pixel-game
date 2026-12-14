@@ -589,9 +589,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
               if (health.deadUntil || now-health.lastCombatAt<fieldPeaceMs && !player.dungeonRoom?.defeatedAt) {
                 return deny('Hãy rời giao tranh trước khi chuyển bản đồ.');
               }
-              if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??(from===seaMapId?'vong-trieu':'tong-mon'))) {
+              const entry=sharedPveMaps.has(from) ? returnPointFor(player) : undefined;
+              if (sharedPveMaps.has(from) && input.m!==(player.returnTravel??entry?.map??(from===seaMapId?'vong-trieu':'tong-mon'))) {
                 return deny('Hãy trở lại bản đồ lúc vào.');
               }
+              // Rời biển hoặc bí cảnh: về đúng chỗ đứng lúc vào thay vì điểm xuất hiện của bản đồ.
+              if (entry?.map===input.m && Number.isFinite(entry.x) && Number.isFinite(entry.y)) landing={x:entry.x,y:entry.y};
               // Bí cảnh và Biển Bắc Minh (boss thế giới) vào và ra qua bảng giao diện, không qua cổng trên bản đồ:
               // không bắt đứng ở điểm xuất phát. Biển vào được từ mọi bản đồ thường; lượt vào bí cảnh,
               // lịch mở biển và trạng thái giao tranh vẫn được kiểm.
@@ -666,7 +669,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           player.bossSkills = undefined;
           clearElements(player);
           if (player.map===wolfMap) player.wolfBattle=undefined;
-          if (sharedPveMaps.has(input.m) && player.map && player.map!==input.m) player.returnTravel=player.map;
+          if (sharedPveMaps.has(input.m) && player.map && player.map!==input.m) {
+            player.returnTravel=player.map;
+            if (player.accountId!=null && !sharedPveMaps.has(player.map)) {
+              returnPoints.set(player.accountId,{map:player.map,
+                ...(player.state && Number.isFinite(player.state.x) && Number.isFinite(player.state.y) && {x:player.state.x,y:player.state.y})});
+            }
+          } else if (!sharedPveMaps.has(input.m) && player.accountId!=null) returnPoints.delete(player.accountId);
           player.map = input.m;
           const terrain=terrainFor(player);
           if (landing && terrain && !terrain(landing.x,landing.y)) {
@@ -1239,6 +1248,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
     }
   }
+
+  // Where each account entered Biển Bắc Minh or a dungeon from a regular map. Leaving puts the
+  // hero back on that spot. Kept by account, like room positions, so it survives a reload.
+  const returnPoints=new Map();
+  const returnPointFor=player=>player.accountId==null ? undefined : returnPoints.get(player.accountId);
 
   function saveRoomPosition(player) {
     const {dungeonRoom,state,health,accountId}=player;
@@ -2474,7 +2488,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
         wolf:player.map===wolfMap && player.accountId!=null ? snowWolf.snapshot(now) : undefined,
         wolfReward:player.wolfReward,
-        me:{id:player.id, intent:player.health.deadUntil ? 0 : player.swordIntent, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+        me:{id:player.id, returnMap:sharedPveMaps.has(player.map) ? player.returnTravel??returnPointFor(player)?.map : undefined, intent:player.health.deadUntil ? 0 : player.swordIntent, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
            ...batEffectsSnapshot(player,now),
           kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           he:player.craneEscortPose,

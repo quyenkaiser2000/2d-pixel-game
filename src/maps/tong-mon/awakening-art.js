@@ -1,165 +1,223 @@
-import {drawSpiritSmoke as drawSmoke} from '../../effects/spirit-smoke.js';
-import { clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../../engine/pixels.js';
-import {arc,diamond,outline,wash} from './inlay-art.js';
+import {clamp,polygon,randomFrom} from '../../engine/pixels.js';
+import {fiveElements} from '../../skills/five-elements.js';
+import {arc,contour,diamond,outline,TAU,wash} from './inlay-art.js';
 
-const orbits = [
-  {height:98, radius:39, tilt:-.16}, // Kim
-  {height:83, radius:49, tilt:.14},  // Mộc
-  {height:68, radius:54, tilt:-.20}, // Thủy
-  {height:53, radius:49, tilt:.12},  // Hỏa
-  {height:38, radius:40, tilt:-.13}  // Thổ
-];
-const skySmoke = orbits.length;
-const turn = Math.PI * 2;
-export const awakeningReleaseAt = 1.22;
-export const awakeningDuration = 2.75;
+export const awakeningReleaseAt=1.22;
+export const awakeningDuration=2.75;
+const settle=awakeningDuration-awakeningReleaseAt;
 
-// The leading arc and its dimmer reverse complete the halo without a hard seam.
-function drawHalo(ctx, atlas, radius, depth, angle, opacity) {
-  drawSmoke(ctx, atlas, skySmoke, radius, depth, angle + Math.PI, opacity * .72);
-  drawSmoke(ctx, atlas, skySmoke, radius, depth, angle, opacity);
+function ease(value) {
+  const t=clamp(value,0,1);
+  return t*t*(3-2*t);
 }
 
-function drawOrbit(ctx, atlas, element, orbit, angle, lift, front, charge, awakened) {
-  const {height, radius, tilt} = orbit;
-  const size = radius * 1.18 + charge * 5;
-  ctx.save();
-  ctx.translate(0, lift - height);
-  ctx.rotate(tilt);
-  // Clip in the orbit's own plane so the ribbon passes behind the stone.
-  ctx.beginPath();
-  ctx.rect(-size, front ? 0 : -size, size * 2, size);
-  ctx.clip();
-  drawSmoke(ctx, atlas, element, size, .41, angle, .76 + charge * .21 + (awakened ? .03 : 0));
-  ctx.restore();
-}
-
-function drawGathering(ctx, atlas, clock, strength, reducedMotion) {
-  const light = ctx.createRadialGradient(0, -73, 4, 0, -73, 88);
-  light.addColorStop(0, '#efffe3e8');
-  light.addColorStop(.33, '#99ffd09e');
-  light.addColorStop(.67, '#47ffd74a');
-  light.addColorStop(1, '#47ffd700');
-  ctx.globalAlpha = strength * (reducedMotion ? .42 : .69);
-  ctx.fillStyle = light;
-  ctx.fillRect(-88, -161, 176, 176);
-  drawHalo(ctx, atlas, 74 - strength * 9, .35, clock * .52, .30 + strength * .34);
-}
-
-export function drawSpiritStone(ctx, sprite, smoke, x, y, time, reducedMotion, awakened, age) {
-  if (!sprite?.naturalWidth) return;
-  const clock = reducedMotion ? 0 : time;
-  const progress = age === undefined ? 0 : age / awakeningDuration;
-  const charge = age === undefined ? 0 : age < awakeningReleaseAt ? (age / awakeningReleaseAt) ** .65 :
-    Math.max(0, 1 - (age - awakeningReleaseAt) / (awakeningDuration - awakeningReleaseAt));
-  const boost = reducedMotion ? 0 : turn * 2 * progress * progress * (3 - 2 * progress);
-  const lift = Math.sin(clock * 1.65) * 4 - charge * (reducedMotion ? 0 : 10);
-  const height = 106;
-  const width = height * sprite.naturalWidth / sprite.naturalHeight;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ellipse(ctx, '#31584e43', 0, 0, 31, 11);
-  ellipse(ctx, '#c2ffd438', 0, -1, 23, 8);
-  if (age !== undefined) drawGathering(ctx, smoke, clock, charge, reducedMotion);
-  for (const front of [false, true]) {
-    if (front) {
-      ctx.globalAlpha = 1;
-      if (charge > 0) ctx.filter = `brightness(${1 + charge * .52}) saturate(${1 + charge * .25})`;
-      ctx.drawImage(sprite, -width / 2, -height - 22 + lift, width, height);
-      if (charge > 0) ctx.filter = 'none';
-    }
-    for (const [index, orbit] of orbits.entries()) {
-      const angle = .58 + clock * (1.12 + index * .015) + boost + index * turn / orbits.length;
-      drawOrbit(ctx, smoke, index, orbit, angle, lift, front, charge, awakened);
-    }
-  }
-  ctx.restore();
-}
-
-const columnTones=['#e0b270','#91d596','#86d9df','#e08f78','#c9a1d0'];
-
-function awakeningFlash(age) {
-  if(age===undefined || age<awakeningReleaseAt || age>=awakeningDuration) return 0;
-  const progress=(age-awakeningReleaseAt)/(awakeningDuration-awakeningReleaseAt);
-  return Math.min(1,progress/.09)*(1-progress)**1.1;
+// The profile is committed before age starts. Keep the five seals in balance
+// during gathering, reveal the chosen root at release, then follow proximity.
+export function ritualFrame(time,reduced,age,profile,distance) {
+  const clock=reduced?0:time;
+  const primary=profile?.awakened ? profile.primaryId ?? profile.rootIds?.[0] : undefined;
+  const color=fiveElements.find(({id})=>id===primary)?.color ?? '#73ffda';
+  const near=ease((93-distance)/55);
+  const elapsed=(age??0)-awakeningReleaseAt;
+  const windup=clamp((age??0)/awakeningReleaseAt,0,1);
+  const charge=ease(windup)*(1-ease(elapsed/settle));
+  const pulse=ease(elapsed/.16)*(1-ease((elapsed-.16)/1.04));
+  const burst=ease(elapsed/.11)*(1-ease((elapsed-.11)/.43));
+  // Integrate a linear increase in angular speed. The extra turns are
+  // complete at impact and independent of the slower ground and halo rings.
+  const spin=reduced?0:2*windup*windup;
+  const vortex=reduced?0:ease((windup-.05)/.5)*(1-ease(elapsed/.48));
+  const gather=reduced?0:ease((windup-.41)/.59)*(1-ease((elapsed-.68)/(settle-.68)));
+  const reveal=age===undefined ? near : ease((elapsed+.46)/.46)*(1-(1-near)*ease((elapsed-.8)/.73));
+  const resonance=primary?reveal:0;
+  // Add a complete turn instead of multiplying the entire session clock by a changing speed.
+  const turns=reduced?0:ease((age??0)/awakeningDuration);
+  const lift=reduced?0:Math.sin(clock*1.48)*3.3-10*charge;
+  return {clock,reduced,age,primary,color,near,resonance,charge,pulse,turns,lift,spin,vortex,gather,burst};
 }
 
 const random=randomFrom(85361);
-const risingSparks=Array.from({length:45},(_,i)=>({start:random()*.54,life:.32+random()*.62,
-  side:i%2?-1:1,spread:10+random()*47,lift:100+random()*416,phase:random()*turn,color:columnTones[i%5]}));
+const sparks=Array.from({length:36},(_,i)=>({
+  phase:random()*TAU,delay:random()*.43,life:.44+random()*.58,
+  spread:14+random()*63,rise:54+random()*207,hot:i%4===0
+}));
 
-function columnShape(ctx,head,foot,width,color) {
-  const rise=foot-head;
-  polygon(ctx,color,[[0,head],[-width*.55,head+rise*.08],[-width*.77,foot-rise*.15],[-width,foot],
-    [width,foot],[width*.82,foot-rise*.15],[width*.49,head+rise*.10]]);
+// A pair of translucent whorls unfolds behind the stone, leaving the central
+// facets and the player's silhouette in front of the brightest light.
+function bloom(g,rite,elapsed) {
+  const {color,pulse,reduced}=rite;
+  const open=reduced?1:ease(elapsed/.45);
+  g.save();
+  g.globalAlpha=pulse*(reduced ? .27 : .88);
+  // Keep the lower petals clear of the two northern seals.
+  g.translate(0,-7);
+  g.scale(1,.83);
+  wash(g,0,0,109,100,'#0c2143b6');
+  for(let row=0;row<2;row++) {
+    const r=(row?71:91)*(.48+.52*open);
+    g.rotate((row ? .5 : 0)*TAU/10+(reduced?0:elapsed*(row?-.48:.21)));
+    for(let i=0;i<10;i++) {
+      g.rotate(TAU/10);
+      g.beginPath();
+      g.moveTo(0,-13);
+      g.bezierCurveTo(-27,-r*.63,-7,-r*.71,0,-r);
+      g.bezierCurveTo(7,-r*.71,27,-r*.63,0,-13);
+      g.fillStyle=row?color+'7a':'#22527789';
+      g.fill();
+      g.strokeStyle=color+'58';
+      g.lineWidth=4;
+      g.stroke();
+      g.strokeStyle=row?'#fff6c0':color;
+      g.lineWidth=row?1.25:1.6;
+      g.stroke();
+      diamond(g,0,6-r,2.1,4.6,'#fffbd0');
+      if(!row) {
+        diamond(g,0,14-r,3,8,color);
+        diamond(g,0,17-r,1,5,'#fffee3');
+      }
+    }
+  }
+  g.restore();
 }
 
-export function drawAwakeningSky(ctx,smoke,x,y,age,reduced) {
-  const strength=awakeningFlash(age);
-  if(strength<=0) return;
+export function drawAwakeningSky(g,x,y,rite) {
+  const {age,color,lift,pulse,reduced}=rite;
+  if(!pulse) return;
   const elapsed=age-awakeningReleaseAt;
-  const scatter=clamp((elapsed-.78)/.55,0,1);
-  // A fast launch followed by a thin taper keeps the figure and stone readable.
-  const rise=reduced?267:92+484*(1-(1-clamp(elapsed/.48,0,1))**3)+elapsed*40;
-  const head=-rise,foot=-67-90*scatter,span=(17+Math.exp(-elapsed*8)*9)*(1-.73*scatter);
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.globalAlpha=strength*(reduced?.46:1);
-  const glow=ctx.createLinearGradient(-62,0,62,0);
-  glow.addColorStop(0,'#7ea2c900');
-  glow.addColorStop(.25,'#83b4df31');
-  glow.addColorStop(.42,'#7deccf6d');
-  glow.addColorStop(.53,'#b5f2cf8a');
-  glow.addColorStop(.71,'#98ccda52');
-  glow.addColorStop(1,'#9a8eeb00');
-  columnShape(ctx,head,foot,61,glow);
-  columnShape(ctx,head,foot,span*1.24,'#91efd875');
-  columnShape(ctx,head,foot,span*.77,'#c0ffe2aa');
-  columnShape(ctx,head,foot,span*.31,'#fffadc');
-  columnShape(ctx,head,foot,span*.13,'#ffffff');
-  wash(ctx,0,foot-3,52,23,'#b7ffe082');
-  if(!reduced) {
-    for(const [strand,tone] of columnTones.entries()) {
-      const points=[];
-      for(let dy=foot;dy>=head+14;dy-=9) {
-        const wave=(foot-dy)*.046-elapsed*15+strand*turn/5;
-        points.push([Math.sin(wave)*(span*1.15+(foot-dy)*.029),dy]);
-      }
-      ctx.globalAlpha=strength*.62;
-      outline(ctx,points,tone,1.25,false);
-    }
-    for(let i=0;i<4;i++) {
-      const p=(elapsed-i*.12)/.74;
-      if(p<=0 || p>=1) continue;
-      const lift=78+(rise-82)*p;
-      const radius=26+p*30;
-      ctx.globalAlpha=strength*Math.sin(p*Math.PI)*.88;
-      arc(ctx,0,-lift+1,radius,radius*.27,.07,Math.PI-.10,'#4e918d',1.6);
-      arc(ctx,0,-lift,radius,radius*.27,.07,Math.PI-.10,'#dcffed',1.5);
-      arc(ctx,0,-lift,radius,radius*.27,Math.PI+.24,turn-.15,'#9cdac6',1);
-      const angle=p*2.5+i*.51;
-      const rimX=Math.cos(angle)*radius,rimY=-lift+Math.sin(angle)*radius*.27;
-      diamond(ctx,rimX,rimY,2.3,1.6,'#fff4ce');
-    }
-    for(const {start,life,side,spread,lift,phase,color} of risingSparks) {
-      const p=(elapsed-start)/life;
-      if(p<=0 || p>=1) continue;
-      const px=side*spread*p+Math.sin(phase+p*4)*11,py=-78-lift*p*(.42+p*.58);
-      if(py<head) continue;
-      ctx.globalAlpha=Math.sin(p*Math.PI)*Math.min(1,(1.53-elapsed)*5);
-      pixel(ctx,px,py,1,1+p*3,color);
-      if(p>.47 && p<.68 && spread>44) diamond(ctx,px,py,2,4,'#ecffdf');
-    }
-    // The leading crown thins as it clears the hall and disappears into the sky.
-    ctx.save();
-    ctx.translate(0,head+17);
-    drawSmoke(ctx,smoke,skySmoke,42,.30,elapsed*4,strength*.45);
-    ctx.restore();
-    ctx.globalAlpha=strength*Math.max(0,1-elapsed*1.7);
-    wash(ctx,0,head+19,45,27,'#befce5a9');
-    detailLine(ctx,0,head+4,0,head+24,'#fffbd7');
-    diamond(ctx,0,head+16,6,11,'#efffe7');
+  const height=reduced?208:35+500*(1-(1-clamp(elapsed/.55,0,1))**3);
+  const width=6+13*pulse;
+  g.save();
+  g.translate(x,y-74+lift);
+  g.lineJoin=g.lineCap='round';
+  g.globalAlpha=pulse*(reduced ? .36 : 1);
+  const light=g.createLinearGradient(-64,0,64,0);
+  for(const [t,a] of [[0,'00'],[.30,'32'],[.5,'dd'],[.70,'32'],[1,'00']]) light.addColorStop(t,color+a);
+  g.fillStyle=light;
+  g.fillRect(-64,-height,128,height);
+  for(const [w,c] of [[1.35,color+'80'],[.76,color],[.38,'#fff8d6'],[.15,'#fff']]) {
+    const r=w*width;
+    polygon(g,c,[[-r,0],[-r*.45,-height],[r*.45,-height],[r,0]]);
   }
-  ctx.restore();
+  if(!reduced) {
+    // Once the five streams merge the column carries only the chosen root.
+    for(let i=0;i<fiveElements.length;i++) {
+      const points=[];
+      for(let dy=0;dy<height;dy+=7) {
+        const angle=dy*.046-elapsed*10+i*TAU/5;
+        points.push([Math.sin(angle)*(width*1.5+dy*.033),-dy]);
+      }
+      contour(g,points);
+      g.strokeStyle=color+'4a';
+      g.lineWidth=4.5;
+      g.stroke();
+      g.strokeStyle=i%2 ? '#fffde4ce' : color;
+      g.lineWidth=1.5;
+      g.stroke();
+    }
+    for(let i=0;i<3;i++) {
+      const t=(elapsed-.12*i)/.75;
+      if(t<=0 || t>=1) continue;
+      const r=25+42*t;
+      g.globalAlpha=Math.sin(t*Math.PI)*pulse;
+      arc(g,0,-height*t,r,r*.22,0,TAU,color,2.5);
+      arc(g,0,-height*t-1,r,r*.22,0,Math.PI,'#fffce1',1.1);
+    }
+    g.globalAlpha=pulse;
+    wash(g,0,-height,64,32,color+'c0');
+    diamond(g,0,-height,48,3,'#fffbdf');
+    diamond(g,0,-height,6,24,'#fff');
+  }
+  bloom(g,rite,elapsed);
+  if(!reduced) for(const s of sparks) {
+    const t=(elapsed-s.delay)/s.life;
+    if(t<=0 || t>=1) continue;
+    const u=s.spread*Math.sin(s.phase+t*2)*(.65+.35*t);
+    const v=8-s.rise*t*(.36+.64*t);
+    g.globalAlpha=Math.sin(t*Math.PI);
+    diamond(g,u,v,1.7,2+t*3,s.hot?'#fffce4':color);
+    diamond(g,u,v,.7,1.9,'#fff');
+  }
+  g.restore();
+}
+
+// The last motes break into the same shapes as the selected seal. Leaves
+// flutter, sparks climb, and the heavier earth fragments settle again.
+function rootMotes(g,{primary,color},x,y,t) {
+  for(let i=0;i<12;i++) {
+    const a=i*TAU/12,side=Math.cos(a),lift=23+9*(i%3);
+    let rise=lift*t,drift=0,angle=a;
+    if(primary==='tho') rise*=3.5*(1-t);
+    if(primary==='moc') drift=5*Math.sin(7*t+a);
+    if(primary==='hoa') {rise*=1.6;angle=.3*Math.sin(a+t*6);}
+    if(primary==='thuy') {rise*=2*(1-t*.75);angle=side*(1-t);}
+    g.save();
+    g.translate(x+side*(14+17*t)+drift,y+Math.sin(a)*9-rise);
+    g.rotate(angle);
+    if(primary==='moc') {
+      g.rotate(t*3);
+      g.beginPath();
+      g.moveTo(-1,4);
+      g.bezierCurveTo(-5,-1,1,-2,2,-5);
+      g.bezierCurveTo(4,0,3,3,-1,4);
+      g.fillStyle=color;g.fill();
+      outline(g,[[-1,4],[1,-2]],'#fffdd3',.8,false);
+    } else if(primary==='tho') {
+      polygon(g,color,[[-3,2],[-2,-3],[1,-4],[3,0],[1,3]]);
+      polygon(g,'#ffedac',[[-3,2],[-2,-3],[1,-4],[0,0]]);
+    } else if(primary==='kim') {
+      diamond(g,0,0,4,1,color);
+      diamond(g,0,0,1,5,'#fffde8');
+    } else if(primary==='hoa') {
+      g.beginPath();
+      g.moveTo(0,-6);
+      g.bezierCurveTo(3,0,2,3,0,3);
+      g.bezierCurveTo(-4,3,-3,-1,-2,-2);
+      g.quadraticCurveTo(-1,2,0,-6);
+      g.fillStyle=color;g.fill();
+      diamond(g,0,1,1.15,2.5,'#fff9a2');
+    } else {
+      g.beginPath();
+      g.moveTo(0,-6);
+      g.bezierCurveTo(-3.7,3,3.7,3,0,-6);
+      g.fillStyle=color;g.fill();
+      diamond(g,0,-1,.85,1.8,'#fffdd6');
+    }
+    g.restore();
+  }
+}
+
+// The last spark comes back down from the heart of the stone to the character.
+export function drawAwakeningReturn(g,x,y,hero,rite) {
+  const {age,lift,reduced,color}=rite;
+  const t=(age-awakeningReleaseAt-.43)/(settle-.43);
+  if(t<=0 || t>=1) return;
+  const u=hero.x,v=hero.y-(hero.jumpHeight??0);
+  g.save();
+  if(!reduced) {
+    const end=ease(t/.72);
+    const sourceY=y-74+lift;
+    const point=p=>[x+(u-x)*p+32*Math.sin(p*Math.PI),sourceY+(v-22-sourceY)*p];
+    const trail=[];
+    for(let i=0;i<=12;i++) trail.push(point(Math.max(0,end-(12-i)*.03)));
+    g.globalAlpha=ease(t/.16)*(1-ease((t-.52)/.24));
+    g.lineCap='round';
+    contour(g,trail);
+    g.strokeStyle=color+'93';g.lineWidth=4;g.stroke();
+    g.strokeStyle='#fffedf';g.lineWidth=1.15;g.stroke();
+    const [px,py]=point(end);
+    wash(g,px,py,17,17,color);
+    diamond(g,px,py,3.5,6,'#fffadf');
+  }
+  const arrived=ease((t-.51)/.18)*(1-ease((t-.71)/.29));
+  if(arrived>0) {
+    g.globalAlpha=arrived*(reduced ? .46 : .92);
+    const r=reduced?22:10+25*ease((t-.51)/.49);
+    g.globalCompositeOperation='lighter';
+    wash(g,u,v-20,29,34,color+'74');
+    g.globalCompositeOperation='source-over';
+    arc(g,u,v,r,r*.39,0,Math.PI,color,1.7);
+    arc(g,u,v,r-3,r*.39-1.5,0,Math.PI,'#fffde4',.8);
+    if(!reduced) rootMotes(g,rite,u,v,(t-.51)/.49);
+  }
+  g.restore();
 }

@@ -1,6 +1,7 @@
 import {canvas,clamp,pixel} from '../../engine/pixels.js';
 import {createSoftLayer,repeatingLayer,vaporNoise} from '../../effects/cloud-light.js';
 import {mapHeight,mapWidth} from './layout.js';
+import {hallCliff} from './plaza-layout.js';
 
 // The deep cloud deck moves more slowly than the sunlit wisps. Lighting
 // comes from the slope on the upper left side of each billow.
@@ -24,7 +25,9 @@ function cloudDeck(seed,w,h) {
   return repeatingLayer(image,w,h);
 }
 
-const north=100,step=5;
+// Cover the camera's full northern reach, with a texel to spare for the
+// soft layer's filtering when the player looks up at the citadel.
+const step=5,north=(Math.ceil(-hallCliff.y/step)+1)*step;
 function valleyMask(land) {
   const mask=canvas(Math.ceil(mapWidth/step),Math.ceil((mapHeight+north)/step));
   const g=mask.getContext('2d'),tex=g.createImageData(mask.width,mask.height);

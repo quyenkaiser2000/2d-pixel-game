@@ -1,5 +1,5 @@
 import {field} from './terrain-field.js';
-import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateWidth,greatGateY,insideCourt,
+import {bellArch,courtAxis,courtSigns,courtStairs,gatePavilions,greatGateWidth,greatGateY,insideCourt,
   hallRidge,mainHallWidth,mainHallY,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
@@ -94,6 +94,16 @@ export function stairPitch({top,bottom,run}) {
 
 export const stairRiserHeight=pitch=>Math.min(pitch-1,Math.max(2,Math.round(pitch*.42)));
 
+// Match the rounded boundaries used by drawMasonryFlight, including flights
+// whose length is not an integer multiple of the requested tread depth.
+export function stairTreadAt(stair,y) {
+  const pitch=stairPitch(stair),offset=y-stair.top;
+  const row=Math.ceil((Math.floor(offset)+.5)/pitch)-1;
+  const top=stair.top+Math.round(row*pitch),end=stair.top+Math.round((row+1)*pitch);
+  const riser=stairRiserHeight(end-top);
+  return {top,end,riser,nose:stair.reverse?top+riser:end-riser};
+}
+
 export const sites=[
   {type:'gate',x:1700,y:1940,width:226,style:'small',name:'Sơn Môn'},
   {type:'gate',x:courtAxis,y:greatGateY,width:greatGateWidth,style:'great',name:'Tông Môn'},
@@ -127,11 +137,7 @@ export const signs=[
   {x:1585,y:2122,text:'↑ Đường lên Tông Môn',mountain:true},
   {x:1496,y:1790,text:'← Bậc Tùng Nhai',mountain:true,singlePost:true},
   {x:1550,y:1480,text:'Vọng Vân →',mountain:true},
-  {x:1750,y:1353,text:'↑ Cổng lớn',mountain:true,singlePost:true},
-  {x:1197,y:895,text:'← Vấn Kiếm'},
-  {x:1309,y:1265,text:'← Linh Dược'},
-  {x:2196,y:927,text:'→ Nguyệt Đài · Tàng Vân'},
-  {x:2078,y:1148,text:'→ Trấn Uyên'},
+  ...courtSigns,
   {x:3025,y:679,text:'← Nguyệt Đài'},
   {x:798,y:1130,text:'↓ Linh Dược'},
   {x:854,y:1449,text:'Vườn Linh Dược'}

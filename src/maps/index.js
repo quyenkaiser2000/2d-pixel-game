@@ -1,5 +1,4 @@
 import {arrivals} from '../npcs/people.js';
-import {spiritSmokeUrl} from '../effects/spirit-smoke.js';
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
 import {mountArtFiles} from '../characters/mounts.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
@@ -23,12 +22,7 @@ export const maps = new Map([
     renderResolution:{supersample:1.12,maxWidth:2880,maxHeight:2160,maxPixels:4_200_000,maxNativeFloor:2240,pixelated:true},
     load:()=>import('./tong-mon/map.js'),
     assets:{
-      spiritSmoke:spiritSmokeUrl,
-      spiritStone:new URL('../../assets/maps/tong-mon/da-thu-linh.webp',import.meta.url).href,
       moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.webp',import.meta.url).href,
-      courtPavilion:new URL('../../assets/maps/tong-mon/choi-minh-tam.webp',import.meta.url).href,
-      bellArch:new URL('../../assets/maps/tong-mon/gac-chuong.webp',import.meta.url).href,
-      sectHall:new URL('../../assets/maps/tong-mon/thien-mon-chinh-dien.webp',import.meta.url).href,
       sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.webp',import.meta.url).href,
       herbHall:new URL('../../assets/maps/tong-mon/linh-duoc-cac.webp',import.meta.url).href,
       herbFountain:new URL('../../assets/maps/tong-mon/linh-duoc-fountain.png',import.meta.url).href,

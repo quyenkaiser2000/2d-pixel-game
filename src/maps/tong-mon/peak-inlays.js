@@ -1,15 +1,12 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentCheek,ascentFlights} from './ascent-layout.js';
-import {drawCitadelCourtFloor} from './citadel-court-art.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
 import {drawHerbGardenMotion} from './herb-garden-art.js';
 import {stairHalfWidthAt,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
-import {citadelFlights,courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
-import {cloudMark,arc,beveled,diamond,outline,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
+import {arc,beveled,diamond,outline,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
-const imperial=['#4d504a9c','#515655','#e1c387','#faf0c4'];
 const silver=['#294d62a0','#3d6274','#9ec9cb','#e2f6ed'];
 const violet=['#433952aa','#484059','#c4abcd','#e6cce8'];
 
@@ -90,41 +87,6 @@ export function stairGlow(ctx,time) {
       diamond(ctx,px,y-26-age*29,Math.sin(age*Math.PI),2*Math.sin(age*Math.PI),i?'#afffe4':'#ffe3a2');
     }
   }
-}
-
-function avenue(ctx,x,from,to,rx,colors) {
-  const [,edge,metal]=colors;
-  for(const side of [-1,1]) {
-    const px=x+side*(rx-10);
-    pixel(ctx,px-1,from,3,to-from,edge+'99');
-    pixel(ctx,px,from,1,to-from,metal+'bb');
-    for(let y=from+11;y<to-4;y+=19) diamond(ctx,px,y,4,2,metal);
-  }
-}
-
-function drawHeavenCourt(ctx) {
-  const {x,y,w,h}=lowerCourt;
-  const rim=beveled(x+w/2,y+h/2,w/2-14,h/2-10,15);
-  outline(ctx,rim,'#6f71607f',2);
-  avenue(ctx,courtAxis,1183,1297,80,imperial);
-  avenue(ctx,courtAxis,citadelFlights.at(-1).bottom+11,746,98,imperial);
-  stairMetal(ctx,courtStairs.filter(stair=>!stair.painted),imperial);
-  sealInlay(ctx,courtAxis,1235,52,28,imperial);
-  cloudMark(ctx,courtAxis,1240,30,'#fbdf9f');
-  drawCitadelCourtFloor(ctx);
-  for(const [x,y] of [[1387,1235],[2013,1235],[1980,703]]) {
-    wash(ctx,x,y,48,24,'#ffc8796c');
-  }
-  for(const side of [-1,1]) {
-    const x=courtAxis+side*318;
-    cloudMark(ctx,x,581,50,'#e4d0a990');
-    cloudMark(ctx,x,597,33,'#7f9d9677');
-    outline(ctx,[[x-78,615],[x+78,615]],'#af99796f',1,false);
-  }
-  const upperRim=beveled(courtAxis,680,upperCourt.w/2-19,97,16);
-  outline(ctx,upperRim,'#e1cd986c');
-  arc(ctx,ring.x,ring.y,ring.rx-16,ring.ry-13,0,TAU,'#e3ba85af',1.5);
-  arc(ctx,ring.x,ring.y,ring.rx-21,ring.ry-17,0,TAU,'#4937358a',2);
 }
 
 function clipCells(ctx,{x,y,w,h},contains) {
@@ -223,7 +185,6 @@ function swordMotion(ctx,time) {
 }
 
 export const peakInlays=[
-  {bounds:{x:1168,y:554,w:1062,h:788},paint:drawHeavenCourt},
   {bounds:{x:485,y:712,w:600,h:381},paint:drawSwordCourt,motion:swordMotion},
   {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:drawHerbGardenMotion},
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,

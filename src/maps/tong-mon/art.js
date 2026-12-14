@@ -11,14 +11,13 @@ import {libraryHallHeight,paintLibraryHall} from './tang-van-cac-art.js';
 import {smallBuildingSprite} from './small-building-art.js';
 import {herbHallHeight} from './herb-hall-layout.js';
 import {paintHerbHall} from './linh-duoc-hall.js';
-import {citadelHallHeight,paintCitadelHall} from './thien-mon-hall.js';
+import {citadelHallSprite} from './thien-mon-hall.js';
 import {drawMasonryCheeks,drawMasonryFlight,moonStone} from './masonry-art.js';
 import {moonStairs} from './moon-layout.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
   great:{tile:'#286d70',shadow:'#193f49',edge:'#8dc5b1',beam:'#794432',gold:'#e5bc75'},
-  citadel:{gold:'#e9bf78'},
   sword:{tile:'#5e8484',shadow:'#345259',edge:'#afd0c7',beam:'#65584b',gold:'#d3cea0'},
   herb:{tile:'#618357',shadow:'#314e39',edge:'#a9c18a',beam:'#735642',gold:'#e6c48a'},
   library:{tile:'#686187',shadow:'#3b3859',edge:'#ab9bbf',beam:'#5b484d',gold:'#ddba82'}
@@ -163,7 +162,7 @@ function paintedBuilding(item,image,cut) {
 
 function projectedHallSprite(item,texture,h,paint) {
   const w=item.width,density=3;
-  const signScale=item.style==='citadel'?1.72:1.18;
+  const signScale=1.18;
   const image=canvas(w*density,h*density), ctx=image.getContext('2d');
   ctx.scale(density,density);
   ctx.imageSmoothingQuality='high';
@@ -178,13 +177,13 @@ function projectedHallSprite(item,texture,h,paint) {
 }
 
 export function buildingSprite(item,atlases={}) {
-  if(item.type==='gate') return item.style==='great'?greatGateSprite(item,atlases.swordHall):entranceGate(item);
+  if(item.type==='gate') return item.style==='great'?greatGateSprite(item):entranceGate(item);
   if(item.type==='seal') return sealGateSprite(item);
   if(item.compound) return item.style==='sword'
     ? projectedHallSprite(item,atlases.swordHall,swordHallHeight,paintSwordHall)
     : projectedHallSprite(item,atlases.libraryHall,libraryHallHeight,paintLibraryHall);
   if(item.style==='herb') return projectedHallSprite(item,atlases.herbHall,herbHallHeight,paintHerbHall);
-  if(item.style==='citadel') return projectedHallSprite(item,atlases.sectHall,citadelHallHeight,paintCitadelHall);
+  if(item.style==='citadel') return citadelHallSprite(item);
   if(item.style==='precinct' || item.type==='gallery' || item.type==='island-structure')
     return smallBuildingSprite(item,atlases);
   const selected=item.style==='moon'?atlases.moonPavilion:undefined;

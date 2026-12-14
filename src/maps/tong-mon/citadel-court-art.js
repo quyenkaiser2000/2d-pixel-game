@@ -1,70 +1,86 @@
 import {canvas,ellipse,pixel,polygon} from '../../engine/pixels.js';
-import {frontRect,slab} from './architecture-materials.js';
-import {beveled,outline,TAU,wash} from './inlay-art.js';
+import {jewel,stoneCourse} from './seal-stone-art.js';
+import {beveled,diamond,outline,TAU,wash} from './inlay-art.js';
 import {citadelCourtLanterns,citadelCourtMedallion,citadelView} from './plaza-layout.js';
 
-const {depthScale,heightScale}=citadelView;
-const stone={edge:'#364f55',dark:'#546e73',face:'#7d9392',light:'#a3b5aa',trim:'#cbd2b7'};
-const gilt={edge:'#443d43',dark:'#745640',face:'#aa7e51',light:'#ba9b6b',trim:'#e6c38e'};
-const project=(x,depth,z)=>[x,depth*depthScale-z*heightScale];
-const footY=56,footX=23;
+const {depthScale}=citadelView;
+const stone=['#304655','#637f7b','#142639','#597477','#b6ceac'];
+const bronze=['#ad703a','#dda25a','#5b342a','#dca457','#fff0b4'];
+const ink='#0b182b',gilt='#f1b960';
+const width=50,height=78,foot=69;
 let lantern;
 
 function makeLantern() {
-  const image=canvas(48,67),g=image.getContext('2d');
-  g.translate(footX,footY);
-  ellipse(g,'#263d4162',3,2.4,15,5);
-  slab(g,project,-13,13,-9,9,0,4,stone,3.2);
-  slab(g,project,-10,10,-7,7,4,8,stone,2.5);
-  slab(g,project,-7,7,-5.5,5.5,8,12,gilt,1.9);
-  slab(g,project,-5,5,-4.3,4.3,12,34,stone,1.4);
-  frontRect(g,project,-3.5,2.8,4.5,16,29,'#526f73');
-  polygon(g,'#c4b18b',[[0,4.7,29],[2,4.7,24],[0,4.7,19],[-2,4.7,24]].map(p=>project(...p)));
-  slab(g,project,-7,7,-5.8,5.8,33,37,stone,2);
-  slab(g,project,-10.6,10.6,-8,8,36,40,gilt,2.6);
-  slab(g,project,-10.4,10.4,-7.8,7.8,40,51,{edge:'#47333d',dark:'#5e4648',
-    face:'#794f45',light:'#8c6250',trim:'#c49b6b'},2.5);
-  polygon(g,'#b68055',[[7.9,7.8,41.3],[10.4,5.3,42],[10.4,5.3,49.5],[7.9,7.8,50]]
-    .map(p=>project(...p)));
-  polygon(g,'#e8b66f',[[-10.4,5.3,42],[-7.9,7.8,41.3],[-7.9,7.8,50],[-10.4,5.3,49.5]]
-    .map(p=>project(...p)));
-  frontRect(g,project,-6.7,6.7,7.9,41.2,50,'#ffda96');
-  for(const x of [-6.6,-2.9,2.9,6.6]) frontRect(g,project,x-.55,x+.55,8,41,50.5,'#79513e');
+  const density=4,image=canvas(width*density,height*density),g=image.getContext('2d');
+  g.setTransform(density,0,0,density,width*density/2,foot*density);
+  g.lineJoin=g.lineCap='round';
+  ellipse(g,'#13213699',2,1,16,5);
+  stoneCourse(g,0,13,10,4,0,4,stone);
+  stoneCourse(g,0,11,8,3,4,6,bronze);
+  stoneCourse(g,0,9,7,3,6,9,stone);
+  stoneCourse(g,0,6,5,2,9,27,stone);
+  polygon(g,ink,beveled(0,-15,4.5,9,2));
+  jewel(g,0,-15,2.8,6,'#6bffdb');
+  diamond(g,0,-16,1,3,'#ebffde');
+  stoneCourse(g,0,9,6,3,25,28,bronze);
+  stoneCourse(g,0,12,8,4,28,32,stone);
+  const frame=beveled(0,-37,11,10,3);
+  const light=g.createLinearGradient(-10,0,10,0);
+  for(const [p,c] of [[0,'#e37829'],[.25,'#ffb83f'],[.5,'#fffbc2'],[.75,'#ffcc53'],[1,'#c3521e']])
+    light.addColorStop(p,c);
+  polygon(g,light,frame);
+  outline(g,frame,ink,3);
+  outline(g,frame,gilt,1.1);
+  for(const side of [-1,1]) {
+    const x=side*7;
+    pixel(g,x-1,-46,2,18,'#56272a');
+    outline(g,[[0,-46],[x,-37],[0,-28]],'#8b4726',1.3,false);
+  }
+  for(const y of [-46,-28]) {
+    pixel(g,-13,y-2,26,4,ink);
+    pixel(g,-12,y-1,24,1,gilt);
+  }
+  diamond(g,0,-37,3.2,6,'#fffde1');
 
-  slab(g,project,-13.5,13.5,-10.2,10.2,51,53.5,gilt,3.6);
-  const roof=[[-13,6,54],[-9.4,10,54],[9.4,10,54],[13,6,54]].map(p=>project(...p));
-  const ridge=[[-3.6,0,64],[3.6,0,64]].map(p=>project(...p));
-  polygon(g,'#304861',[...roof,ridge[1],ridge[0]]);
-  polygon(g,'#597384',[roof[0],roof[1],ridge[0],project(-7.3,-5,58.4)]);
-  polygon(g,'#3a5573',[roof[2],roof[3],project(7.3,-5,58.4),ridge[1]]);
-  for(let i=1;i<8;i++) {
-    const t=i/8,[a,b]=roof.slice(1,3),[l,r]=ridge;
-    outline(g,[[a[0]+t*(b[0]-a[0]),a[1]],[l[0]+t*(r[0]-l[0]),l[1]]],i%2?'#688097':'#263c55',.78,false);
+  // Curved tile ribs converge on the jade finial above the lantern.
+  const eave=u=>[u*17,-47-5*u**4];
+  const rim=Array.from({length:33},(_,i)=>eave(i/16-1));
+  const roof=[[-4,-59],[4,-59],...rim.toReversed()];
+  polygon(g,'#104552',roof);
+  outline(g,roof,ink,2.6);
+  for(let i=-4;i<=4;i++) {
+    const u=i/5;
+    g.beginPath();
+    g.moveTo(u*4,-59);
+    g.quadraticCurveTo(u*8,-52,...eave(u));
+    g.strokeStyle=ink;g.lineWidth=2.3;g.stroke();
+    g.strokeStyle='#73bbae';g.lineWidth=.95;g.stroke();
   }
-  outline(g,roof,'#e3bd85',1.45,false);
-  for(const [side,i] of [[-1,0],[1,3]]) {
-    const [x,y]=roof[i];
-    outline(g,[[x-side*1.8,y+.65],[x+side*1.3,y-.5],[x+side*2.1,y-3.15]],'#e1b781',1.25,false);
+  for(const side of [-1,1]) {
+    outline(g,[[4*side,-59],[13*side,-52],[18*side,-52],[19*side,-55]],gilt,1.6,false);
+    diamond(g,17*side,-50,1.6,3,'#88ffdf');
   }
-  outline(g,ridge,'#bfa177',1.6,false);
-  polygon(g,'#aa794e',[[0,0,70],[2.8,0,65],[0,0,62],[-2.8,0,65]].map(p=>project(...p)));
-  pixel(g,-.5,-54,1.2,2,'#f1d7a1');
+  outline(g,rim,ink,3.5,false);
+  outline(g,rim,'#ffcf79',1.6,false);
+  jewel(g,0,-60,3.5,5.5,'#7affde');
   return image;
 }
 
 export function drawCitadelCourtLantern(ctx,{x,y},time,reduced) {
   lantern??=makeLantern();
-  ctx.drawImage(lantern,x-footX,y-footY);
-  const phase=time%8*TAU/8+(x<citadelCourtMedallion.x?.52:2.09);
-  const pulse=reduced?.70:.69+.13*Math.sin(phase)+.05*Math.sin(phase*3+.22);
+  const phase=time*TAU/5+x*.29;
+  const pulse=reduced?0:Math.sin(phase)*.7+Math.sin(phase*2.4)*.3;
   ctx.save();
-  ctx.globalAlpha*=pulse;
-  pixel(ctx,x-1.5,y-32,3,4,'#fff3c6');
-  pixel(ctx,x-.5,y-33,1,4,'#ffffe2');
+  // Keep the halo behind the silhouette so the bronze ribs stay sharp.
+  wash(ctx,x,y-37,34+pulse*3,31,'#ffb342ad');
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(lantern,x-width/2,y-foot,width,height);
+  wash(ctx,x,y-37,6,8+pulse,'#fff7b994');
   ctx.restore();
 }
 
-const faceColors=['#49615d','#4b6360','#526b64','#465f5b'];
+const faceColors=['#225357','#27575b','#325e5e','#214852'];
 const gold='#d9c188';
 
 export function drawCitadelCourtFloor(ctx) {
@@ -73,10 +89,10 @@ export function drawCitadelCourtFloor(ctx) {
   const plate=(rx,ry,cut)=>beveled(0,0,rx,ry,cut).map(onFloor);
   const rim=plate(75,61,24),tile=plate(66,52,21),inner=plate(55,42,17);
 
-  polygon(ctx,'#5b6458',rim);
-  polygon(ctx,'#959677',plate(73,59,23));
+  polygon(ctx,'#173442',rim);
+  polygon(ctx,'#936e46',plate(73,59,23));
   outline(ctx,plate(71,57,23),'#e5d3a7',1.1);
-  polygon(ctx,'#384e4b',tile);
+  polygon(ctx,'#193343',tile);
   for(let i=0;i<8;i++) {
     const j=(i+1)%8;
     polygon(ctx,faceColors[i%4],[tile[i],tile[j],inner[j],inner[i]]);
@@ -88,7 +104,7 @@ export function drawCitadelCourtFloor(ctx) {
     polygon(ctx,gold,[corner(-3,0),corner(0,-4),corner(3,0),corner(0,4)]);
     pixel(ctx,sx-.5,sy-.5,1,1,'#f1e3b4');
   }
-  polygon(ctx,'#3f5755',inner);
+  polygon(ctx,'#1a434c',inner);
   outline(ctx,inner,'#bca974',1.2);
   outline(ctx,plate(51,38,15),'#7e9380',.8);
 
@@ -96,11 +112,11 @@ export function drawCitadelCourtFloor(ctx) {
     [24,18],[-25,17]];
   polygon(ctx,'#344a4a',mountains.map(onFloor));
   outline(ctx,mountains.map(onFloor),gold,1.22);
-  polygon(ctx,'#8f9b83',[[-5,-25],[-2,-10],[-10,3],[-25,12],[-17,-1]].map(onFloor));
-  polygon(ctx,'#6d8d7f',[[13,-18],[20,1],[27,8],[8,12],[3,-1]].map(onFloor));
+  polygon(ctx,'#65ba9c',[[-5,-25],[-2,-10],[-10,3],[-25,12],[-17,-1]].map(onFloor));
+  polygon(ctx,'#3c8c80',[[13,-18],[20,1],[27,8],[8,12],[3,-1]].map(onFloor));
   for(const wave of [[[-44,18],[-31,18],[-20,21],[-7,22],[2,18],[11,17],[24,21],[37,20],[44,17]],
     [[-34,26],[-23,26],[-13,29],[-1,29],[8,25],[16,25],[28,28],[35,27]]]) {
-    outline(ctx,wave.map(onFloor),'#b4c1a4',1,false);
+    outline(ctx,wave.map(onFloor),'#92dcbf',1,false);
   }
   for(const {x:lampX,y:lampY} of citadelCourtLanterns) {
     wash(ctx,lampX,lampY+1,25,11,'#ffcf836b');

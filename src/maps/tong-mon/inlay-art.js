@@ -8,6 +8,22 @@ export function path(ctx,points,closed=true) {
   if(closed) ctx.closePath();
 }
 
+// At .5 neighbouring quadratic segments share their tangent at the midpoint.
+// Shorter transitions retain points on carved details such as horns and leaves.
+export function contour(g,points,closed=false,round=.5) {
+  const n=points.length;
+  g.beginPath();
+  if(closed) g.moveTo((points[0][0]+points[n-1][0])/2,(points[0][1]+points[n-1][1])/2);
+  else g.moveTo(...points[0]);
+  for(let i=closed?0:1;i<(closed?n:n-1);i++) {
+    const [x,y]=points[i],[a,b]=points[(i+n-1)%n],[u,v]=points[(i+1)%n];
+    if(round<.5) g.lineTo(x+(a-x)*round,y+(b-y)*round);
+    g.quadraticCurveTo(x,y,x+(u-x)*round,y+(v-y)*round);
+  }
+  if(closed) g.closePath();
+  else g.lineTo(...points[n-1]);
+}
+
 export function outline(ctx,points,color,width=1,closed=true) {
   path(ctx,points,closed);
   ctx.strokeStyle=color;

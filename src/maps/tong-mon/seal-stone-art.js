@@ -88,11 +88,11 @@ function etch(g,points) {
   line(g,points.slice(0,2),glint,.6);
 }
 
-// Bake the masonry at double resolution, including chips in the exposed edges.
-function carving(width,above,below,seed,seams,paint) {
-  const image=canvas(width*2,(above+below)*2),g=image.getContext('2d');
+// Bake the masonry, including chips in the exposed edges.
+function carving(width,above,below,seed,seams,paint,density=2) {
+  const image=canvas(width*density,(above+below)*density),g=image.getContext('2d');
   const random=randomFrom(seed);
-  g.setTransform(2,0,0,2,width,2*above);
+  g.setTransform(density,0,0,density,image.width/2,density*above);
   g.lineJoin='round';
   paint(g);
   g.globalCompositeOperation='source-atop';

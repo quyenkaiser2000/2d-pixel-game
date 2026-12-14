@@ -1,14 +1,14 @@
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {ascentLamps,entranceCourt} from './ascent-layout.js';
-import {beveled,outline,path,wash} from './inlay-art.js';
+import {outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
 import {drawTransitStone} from './transit-array.js';
 import {drawAscentInlays,peakInlays,stairGlow} from './peak-inlays.js';
 import {ascentArtBounds,drawAscent} from './mountain-art.js';
-import {ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
-import {drawRitualPlatform} from './ritual-array.js';
+import {courtArenaLayer} from './court-arena.js';
+import {courtGardenLayers} from './court-gardens.js';
+import {courtInlays} from './court-inlays.js';
 
-const ritualBounds={x:1395,y:825,w:610,h:305};
 const moonBounds={x:2280,y:438,w:585,h:440};
 export function drawGateGround(ctx) {
   drawAscent(ctx);
@@ -37,38 +37,6 @@ export function drawGateGround(ctx) {
   drawTransitStone(ctx);
   for(const [px,py] of ascentLamps) wash(ctx,px,py,40,17,'#46e8bc54');
   for(const side of [-1,1]) wash(ctx,1700+side*51,1941,34,21,'#efbd7354');
-}
-
-function waterRim(ctx,pond) {
-  outline(ctx,ritualPondOutline(pond,3),'#293f41a8',3);
-  outline(ctx,ritualPondOutline(pond,5),'#c2af79ba');
-  ctx.save();
-  path(ctx,ritualPondOutline(pond,7));
-  ctx.clip();
-  wash(ctx,pond.x-28,pond.y-65,105,136,'#479d95a0');
-  wash(ctx,pond.x+40,pond.y+39,92,118,'#101e475d');
-  const random=randomFrom(pond.x);
-  for(let i=0;i<33;i++) {
-    const x=pond.x-64+random()*128,y=pond.y-93+random()*186;
-    detailLine(ctx,x-2,y+2,x+6+random()*20,y,i%3?'#a4dfc83f':'#d4e9bc50');
-  }
-  ctx.restore();
-}
-
-function drawRitualGround(ctx) {
-  const {x}=ritual;
-  for(const pond of ritualPonds) waterRim(ctx,pond);
-  for(const side of [-1,1]) {
-    const px=x+side*97;
-    pixel(ctx,px-3,868,6,206,'#5b77735c');
-    pixel(ctx,px,868,1,206,'#f1d08d9c');
-    for(const py of [887,923,1020,1056]) {
-      const tile=beveled(px,py,7,5,3);
-      polygon(ctx,'#3c646270',tile);
-      outline(ctx,tile,'#c6b586');
-    }
-  }
-  drawRitualPlatform(ctx);
 }
 
 function drawMoonGround(ctx) {
@@ -106,11 +74,11 @@ function overlaps(view,bounds) {
 export function createSectAmbience() {
   const layers=[
     ...peakInlays,
+    ...[...courtInlays,courtArenaLayer,...courtGardenLayers].map(layer=>({...layer,court:true})),
     {bounds:ascentArtBounds,paint:drawGateGround,motion:stairGlow,scale:2},
-    {bounds:ritualBounds,paint:drawRitualGround},
     {bounds:moonBounds,paint:drawMoonGround}
   ].map(layer=>({...layer,image:null}));
-  function drawGround(ctx,x,y,w,h,time,reduced) {
+  function drawGround(ctx,x,y,w,h,time,reduced,reduceCourt=reduced) {
     const view={x,y,w,h};
     for(const layer of layers) {
       const {bounds,scale=1}=layer;
@@ -123,10 +91,10 @@ export function createSectAmbience() {
         layer.paint(art);
       }
       ctx.save();
-      if(scale>1) ctx.imageSmoothingEnabled=ctx.getTransform().a<scale;
+      if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
       ctx.drawImage(layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
       ctx.restore();
-      if(!reduced) layer.motion?.(ctx,time);
+      if(!reduced && !(reduceCourt && layer.court)) layer.motion?.(ctx,time);
     }
   }
   return {drawGround};

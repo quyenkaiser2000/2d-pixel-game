@@ -1,23 +1,17 @@
+import {crestY,mountainRoof} from './mountain-roof.js';
 import {arc,beveled,diamond,outline,wash} from './inlay-art.js';
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {canvas,detailLine,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {gateFootings} from './scenery-collision.js';
-import {carveStone,jewel,mirrored,scroll,stoneCourse} from './seal-stone-art.js';
+import {carveStone,etch,jewel,mirrored,scroll,stoneCourse} from './seal-stone-art.js';
 import {gameFont} from '../../engine/game-font.js';
 
-const styles={
-  jade:{
-    tiles:['#132a34','#20454b','#2e5f60','#527f77','#95ad8c'],
-    wood:['#362829','#603831','#934d38','#c2784c','#edbb78'],
-    metal:['#574532','#a87a44','#d4a75d','#ffe0a0'],
-    stone:['#344548','#4b6260','#6d8279','#9eaa92','#d4ccb0'],
-    enamel:'#203f43'
-  }
-};
+const wood=['#281928','#592735','#a33f30','#db7243'];
+const metal=['#574532','#a87a44','#d4a75d','#ffe0a0'];
 const shale=['#485e5a','#859182','#2b4042','#9aa992','#dfd4af'];
 const basalt=['#28474a','#486965','#172e37','#65847a','#b6c5a3'];
 const brass=['#93673e','#d8ac6f','#563d34','#cf9858','#ffe2ac'];
 
-function rail(g,y,left,right,wood,metal) {
+function rail(g,y,left,right) {
   pixel(g,left,y,right-left,8,wood[0]);
   pixel(g,left+1,y,right-left-2,2,wood[3]);
   pixel(g,left+1,y+2,right-left-2,3,wood[2]);
@@ -25,8 +19,7 @@ function rail(g,y,left,right,wood,metal) {
   pixel(g,left+2,y+7,right-left-4,1,metal[1]);
 }
 
-function bracket(g,x,y,style,width) {
-  const {wood,metal}=style;
+function bracket(g,x,y,width) {
   polygon(g,wood[0],[[x-width,y],[x+width,y],[x+width-3,y+5],[x+7,y+5],
     [x+7,y+11],[x+3,y+11],[x+3,y+16],[x-4,y+16],[x-4,y+11],[x-8,y+11],
     [x-8,y+6],[x-width+3,y+6]]);
@@ -35,85 +28,6 @@ function bracket(g,x,y,style,width) {
   pixel(g,x-4,y+10,7,3,wood[3]);
   pixel(g,x-2,y+4,4,3,metal[2]);
   pixel(g,x-1,y+4,2,1,metal[3]);
-}
-
-function ridgeEnd(g,x,y,side,style,large) {
-  const {metal}=style, lift=large?10:7;
-  const form=(color,points)=>polygon(g,color,points.map(([dx,dy])=>[x+dx*side,y+dy]));
-  form(metal[0],[[-8,3],[-3,-1],[0,-4],[1,-lift],[5,-lift-2],[7,-lift],
-    [5,-lift+2],[5,-3],[1,1],[-4,4]]);
-  form(metal[2],[[-7,2],[-2,-2],[1,-5],[2,-lift],[5,-lift-1],
-    [6,-lift],[3,-lift+2],[3,-3],[-1,0]]);
-  pixel(g,x+side*3,y-lift,2,1,metal[3]);
-}
-
-function ridgeCap(g,x,y,style) {
-  const {metal}=style;
-  polygon(g,metal[0],[[x-7,y+1],[x-7,y-2],[x-4,y-5],[x-2,y-6],[x-1,y-10],
-    [x+2,y-10],[x+3,y-6],[x+6,y-5],[x+7,y-2],[x+7,y+1]]);
-  polygon(g,metal[2],[[x-6,y-1],[x-3,y-4],[x-1,y-5],[x,y-9],[x+1,y-7],
-    [x+2,y-5],[x+5,y-4],[x+6,y-1],[x+3,y-2],[x-2,y-2]]);
-  pixel(g,x-1,y-5,2,3,metal[3]);
-  pixel(g,x-5,y,11,1,metal[1]);
-}
-
-function entranceRoof(g,width,eave,depth,style,ornament=false) {
-  const {tiles,wood,metal}=style;
-  const half=width/2, ridge=half*.62;
-  const eaveFor=t=>eave-(Math.max(0,Math.abs(t)-.70)/.30)**2*15;
-  const point=(t,v)=>[
-    t*(ridge+(half-ridge)*v),
-    eave-depth+Math.abs(t)*2+(eaveFor(t)-eave+depth-Math.abs(t)*2)*v**.81
-  ];
-  const ribs=Math.round(width/5.7);
-  const edge=Array.from({length:ribs+1},(_,i)=>point(i/ribs*2-1,1));
-  const front=edge.slice().reverse();
-  const back=[point(-1,0),point(0,0),point(1,0)];
-  polygon(g,wood[0],[...edge.map(([x,y])=>[x,y-1]),
-    ...front.map(([x,y])=>[x*.96,y+7])]);
-  const random=randomFrom(width*31+depth*47);
-  polygon(g,tiles[0],[...back,...front]);
-  for(let i=0;i<ribs;i++){
-    const t=-1+2*i/ribs,next=t+2/ribs;
-    const mid=t+(next-t)*.41,far=t+(next-t)*.81;
-    const cool=random()>.48;
-    for(let course=0;course<5;course++){
-      const row=course/5,end=(course+1)/5;
-      const cut=end-.026;
-      const bright=course===0 || course===4;
-      polygon(g,tiles[cool?2:1],[point(t,row),point(next,row),point(next,cut),point(t,cut)]);
-      polygon(g,tiles[bright?3:2],[point(t,row),point(mid,row),point(mid,cut),point(t,cut)]);
-      polygon(g,tiles[1],[point(far,row),point(next,row),point(next,cut),point(far,cut)]);
-      // Raised glazed ribs catch the light on their upper left edges.
-      outline(g,[point(mid,row),point(mid,cut)],'#102a32',.7,false);
-      outline(g,[point(t,row),point(t,cut)],bright?'#9cb898':'#547e70',.55,false);
-      outline(g,[point(t,cut),point(mid,cut)],'#80ac96',.65,false);
-      const [lx,ly]=point(t+(next-t)*.24,row+.045);
-      if(bright || (i+course*3)%4===0) pixel(g,lx,ly,bright?2:1,1,tiles[(i+course)%5===0?4:3]);
-    }
-    const [ex,ey]=point(mid,1);
-    ellipse(g,tiles[0],ex,ey+1.4,2,1.8);
-    ellipse(g,tiles[2],ex,ey+1.2,1.45,1.3);
-    arc(g,ex,ey+1.2,1.35,1.3,Math.PI,Math.PI*1.8,tiles[4],.65);
-    diamond(g,ex,ey+1.2,.65,.6,metal[2]);
-    pixel(g,ex-1,ey+4,2,1,wood[3]);
-  }
-  for(const side of [-1,1]){
-    const [rx,ry]=point(side,0);
-    const [ex,ey]=point(side,1);
-    const elbow=point(side,.62);
-    polygon(g,metal[0],[[rx,ry-2],[elbow[0],elbow[1]],[ex+side*2,ey-4],
-      [ex+side,ey+1],[elbow[0],elbow[1]+3],[rx-side*2,ry+2]]);
-    detailLine(g,rx,ry-1,elbow[0],elbow[1],metal[2]);
-    detailLine(g,elbow[0],elbow[1],ex,ey-3,metal[1]);
-    ridgeEnd(g,ex-side*2,ey-1,side,style,ornament);
-  }
-  const crown=eave-depth;
-  polygon(g,metal[0],[[-ridge,crown],[-ridge+6,crown-3],[-ridge/2,crown-2],[ridge/2,crown-2],
-    [ridge-6,crown-3],[ridge,crown],[ridge-6,crown+2],[-ridge+6,crown+2]]);
-  detailLine(g,-ridge+7,crown-1,ridge-7,crown-1,metal[2]);
-  for(const side of [-1,1]) ridgeEnd(g,side*(ridge-3),crown,side,style,false);
-  if(ornament) ridgeCap(g,0,crown,style);
 }
 
 function entranceFoot(g,x,half,depth) {
@@ -135,8 +49,7 @@ function entranceFoot(g,x,half,depth) {
   g.restore();
 }
 
-function entrancePost(g,x,half,depth,top,style) {
-  const {wood,metal}=style;
+function entrancePost(g,x,half,depth,top) {
   entranceFoot(g,x,half,depth);
   const bottom=-depth+5, trunk=Math.round(half*.62);
   const shaft=g.createLinearGradient(x-trunk,0,x+trunk,0);
@@ -176,28 +89,38 @@ export function warmLantern(g,x,y,size=1) {
   g.restore();
 }
 
-function gateInscription(g,name,y,style) {
-  const {metal}=style;
-  g.font=gameFont(9);
+function gateInscription(g,name) {
+  g.save();
+  g.translate(0,-74);
+  g.font=gameFont(13);
   g.textAlign='center';
-  const width=Math.ceil(g.measureText(name).width/2)+9;
-  const edge=[[-width+2,y], [width-2,y],[width,y+2],[width,y+12],
-    [width-2,y+14],[-width+2,y+14],[-width,y+12],[-width,y+2]];
-  polygon(g,'#2e2d2e',edge);
-  pixel(g,-width+1,y+1,width*2-2,12,metal[1]);
-  pixel(g,-width+3,y+3,width*2-6,8,style.enamel);
-  pixel(g,-width+3,y+3,width*2-6,1,'#75826f');
-  pixel(g,-width+3,y+1,width*2-6,1,metal[3]);
-  for(const side of [-1,1]) pixel(g,side*(width-2)-1,y+5,2,3,metal[2]);
-  g.fillStyle='#fff1cb';
-  g.fillText(name,0,y+10);
+  const w=Math.ceil(g.measureText(name).width/2)+11;
+  const rim=beveled(0,0,w,11,4);
+  polygon(g,'#102133',rim);
+  outline(g,rim,'#21192b',4.5);
+  outline(g,rim,'#b87943',2.5);
+  outline(g,rim,'#ffe29b',1);
+  outline(g,beveled(0,0,w-2.5,8.5,3),'#598374',.9);
+  wash(g,0,1,w,12,'#40725e91');
+  mirrored(g,()=>{
+    jewel(g,w-3,0,2.4,4.2,'#82ffe2');
+    etch(g,[[w-16,11],[w-11,13],[w-6,13],[w-3,10]]);
+    pixel(g,w-10,-9,4,1,'#fbd289');
+  });
+  diamond(g,0,11,6,3,'#db9d54');
+  diamond(g,0,11,3,1.7,'#baffec');
+  g.fillStyle='#120f20';
+  g.fillText(name,.75,5.25);
+  g.fillStyle='#fff2b6';
+  g.fillText(name,0,4.25);
+  g.restore();
 }
 
 function gatePendant(g,x,y,lantern) {
   g.save();
   g.translate(x,y);
   // The hook, links and ferrule overlap so the suspended ornaments meet the lintel.
-  const hook=lantern?-19:-16;
+  const hook=lantern?-21:-30;
   for(let dy=hook;dy<=-10;dy+=3) {
     arc(g,0,dy,1.2,2.3,0,Math.PI*2,'#372733',1.8);
     arc(g,0,dy,1.1,2.1,0,Math.PI*2,'#dba965',.9);
@@ -213,68 +136,69 @@ function gatePendant(g,x,y,lantern) {
       polygon(g,'#56312b',beveled(0,dy,5,2,1));
       pixel(g,-4,dy-1,8,1,'#f4ba6b');
     }
+    mirrored(g,()=>{
+      etch(g,[[0,-12],[4,-9],[8,-8],[10,-10]]);
+      etch(g,[[0,11],[5,8],[9,8]]);
+    });
+    diamond(g,0,0,2.3,5,'#fff5ab');
     diamond(g,0,11,1.6,2.2,'#eca752');
     for(const dx of [-1,0,1]) pixel(g,dx,13,1,5-Math.abs(dx),dx?'#933623':'#fa9c4f');
   } else {
-    jewel(g,0,0,4.6,9.3,'#78ffdc');
-    mirrored(g,()=>scroll(g,1,-5,.41));
-    pixel(g,-1,10,2,6,'#593d33');
-    pixel(g,-1,10,1,6,'#d6a56a');
-    jewel(g,0,18,1.3,2.7,'#95f9cd');
+    mirrored(g,()=>{
+      etch(g,[[0,-14],[6,-9],[9,-2],[5,6],[0,11]]);
+      scroll(g,3,-6,.57);
+      pixel(g,3,12,1,8,'#ca5635');
+    });
+    jewel(g,0,0,6,12,'#55ffdd');
+    diamond(g,0,0,2.1,7.8,'#e2fff2');
+    pixel(g,-1,12,2,6,'#d6a56a');
+    jewel(g,0,20,1.4,3.3,'#95f9cd');
   }
   g.restore();
 }
 
-function gateGallery(g,y,style) {
-  // Inset a backlit lattice between the shadow of the upper eave and the sill.
-  const {wood,metal}=style;
-  polygon(g,wood[0],[[-50,y+12],[-44,y-17],[44,y-17],[50,y+12]]);
-  rail(g,y-12,-47,47,wood,metal);
-  const amber=g.createLinearGradient(0,y-6,0,y+7);
-  amber.addColorStop(0,'#752e21');
-  amber.addColorStop(.55,'#ffc371');
-  amber.addColorStop(1,'#c75734');
-  mirrored(g,()=>{
-    pixel(g,9,y-5,31,11,amber);
-    for(let i=0;i<6;i++){
-      const x=10+i*5;
-      outline(g,[[x,y-5],[x+2.5,y-2],[x,y+1],[x+2.5,y+4],[x+5,y+1],[x+2.5,y-2],[x+5,y-5]],
-        '#692d22',.8,false);
-    }
-    for(const x of [9,20,30,40]) {
-      pixel(g,x-1,y-6,3,14,wood[0]);
-      pixel(g,x-1,y-5,1,11,wood[3]);
-      pixel(g,x-1,y+5,3,1,metal[2]);
-    }
-    pixel(g,7,y+7,37,2,wood[1]);
-    pixel(g,7,y+7,37,1,metal[1]);
-    scroll(g,4,y+4,.49);
-  });
-  jewel(g,0,y,5.6,7.2,'#88ffdd');
-}
-
-function gateCrest(g) {
+function pillarInlay(g,x) {
   g.save();
-  g.translate(0,-193);
-  for(const [r,c,w] of [[12,'#372934',2.2],[12,'#e3b96d',1],[10,'#9d784f',.65]])
-    arc(g,0,0,r,r,0,Math.PI*2,c,w);
+  g.translate(x,-51);
+  const panel=beveled(0,0,6,19,4);
+  polygon(g,'#112736',panel);
+  outline(g,panel,'#3a1f26',2.6);
+  outline(g,panel,'#d69e5a',1);
   mirrored(g,()=>{
-    const leaf=[[2,12],[12,9],[21,-2],[16,7],[12,11],[6,12]];
-    polygon(g,'#866047',leaf);
-    outline(g,leaf,'#e8be76',1);
-    scroll(g,7,9,.6);
-    diamond(g,12,0,1.8,2.7,'#f5d68d');
+    etch(g,[[0,-17],[4,-11],[4,-7],[2,-9]]);
+    etch(g,[[0,17],[4,12],[4,9],[2,11]]);
+    // Paired bronze leaves spread from the stone collar.
+    const leaf=[[0,22],[6,17],[11,12],[10,20],[7,23]];
+    polygon(g,'#855137',leaf);
+    outline(g,leaf,'#e9b765',1);
+    outline(g,[[2,19],[7,15],[9,9],[8,5]],'#ffe097',.85,false);
   });
-  jewel(g,0,0,5,10,'#71ffdf');
-  diamond(g,-.6,-1,1.9,5.4,'#f1fff1');
-  stoneCourse(g,0,6,4,2,-12,-9,brass);
-  stoneCourse(g,0,9,5,3,-14,-12,basalt);
+  jewel(g,0,0,3.5,8,'#6cffdd');
+  diamond(g,0,0,1.2,4.7,'#fffbc7');
   g.restore();
 }
 
+function gateBrace(g) {
+  const beam=[[71,-86],[108,-89],[103,-81],[94,-78],[87,-71],[82,-60],[74,-57]];
+  polygon(g,'#50212a',beam);
+  outline(g,beam,'#1a1b2b',2.5);
+  outline(g,beam,'#d69953',1);
+  etch(g,[[78,-65],[83,-74],[91,-81],[101,-84]]);
+  scroll(g,75,-70,.86);
+  jewel(g,96,-83,2,2.7,'#63ebd2');
+  // The outer chain hangs from the curled eave to the jade pendant.
+  const chain=Array.from({length:17},(_,i)=>{
+    const t=i/16;
+    return [98+27*t,-85-29*t+56*t*(1-t)];
+  });
+  outline(g,chain,'#142132',2.7,false);
+  outline(g,chain,'#f4c27a',1,false);
+  for(const i of [5,9,13]) diamond(g,...chain[i],1.6,2.4,'#a4fcdc');
+  gatePendant(g,111,-68,false);
+}
+
 export function entranceGate(item) {
-  const style=styles.jade;
-  const w=282,h=220,anchor=9;
+  const w=282,h=234,anchor=9;
   const base=canvas(w*2,h*2),upper=canvas(w*2,h*2),image=canvas(w*2,h*2);
   const ground=base.getContext('2d'),g=upper.getContext('2d');
   for(const ctx of [ground,g]) {
@@ -287,51 +211,53 @@ export function entranceGate(item) {
     const rear=x*.89;
     ground.save();
     ground.translate(rear,-20);
-    entrancePost(ground,0,14,18,y+5,style);
+    entrancePost(ground,0,14,18,y+5);
     ground.restore();
     polygon(ground,'#2b2324',[[rear-11,y-15],[rear+11,y-15],[x+13,y+7],[x-13,y+7]]);
     detailLine(ground,rear-10,y-14,x-12,y+5,'#b78950',2);
     polygon(ground,'#213636',[[rear-14,-24],[rear+14,-24],[x+18,1],[x-18,1]]);
     polygon(ground,'#697d70',[[rear-14,-25],[rear+14,-25],[x+18,-5],[x-18,-5]]);
     wash(ground,x,-2,31,11,'#0a2022b0');
-    entrancePost(ground,x,footing.rx,26,y,style);
-    polygon(ground,style.metal[1],beveled(x,-50,6,18,3));
-    polygon(ground,style.enamel,beveled(x,-50,5,17,3));
-    for(const sign of [-1,1]) {
-      const line=[[x,-50+sign*15],[x+3,-50+sign*10],[x,-50+sign*6],[x-3,-50+sign*10]];
-      outline(ground,line,style.metal[2],1);
-    }
-    jewel(ground,x,-50,2.8,5.4,'#89ffdc');
-    bracket(g,x,y-11,style,13);
+    entrancePost(ground,x,footing.rx,26,y);
+    pillarInlay(ground,x);
+    bracket(g,x,y-11,13);
   }
-  rail(g,y-4,-span*.41,span*.41,style.wood,style.metal);
-  for(const x of [-.32,-.23,-.15,.15,.23,.32]) bracket(g,x*span,y-11,style,6);
-  for(const side of [-1,1]) {
-    const x=side*74;
-    const brace=[[x,y+27],[side*103,y],[side*89,y],[x,y+12]];
-    polygon(g,style.wood[1],brace);
-    outline(g,brace,style.metal[1]);
-    outline(g,[[x,y+16],[side*87,y+5],[side*93,y+5],[side*93,y+8],[side*89,y+8]],style.metal[2],1.3,false);
-    gatePendant(g,side*107,y+9,false);
-  }
-  entranceRoof(g,span,y-9,39,style,true);
-  g.save();
-  g.translate(0,-19);
-  g.scale(1.35,1);
-  gateGallery(g,y-38,style);
-  entranceRoof(g,120,y-50,30,style,true);
-  g.restore();
-  gateCrest(g);
-  g.save();
-  g.translate(0,y);
-  g.scale(1.4,1.35);
-  gateInscription(g,item.name,0,style);
-  g.restore();
+  rail(g,y-4,-span*.41,span*.41);
+  for(const x of [-.32,-.23,-.15,.15,.23,.32]) bracket(g,x*span,y-11,6);
+  mirrored(g,()=>gateBrace(g));
+  mountainRoof(g);
+  gateInscription(g,item.name);
   for(const side of [-1,1]) gatePendant(g,side*51,y+20,true);
   const composite=image.getContext('2d');
   composite.drawImage(base,0,0);
   composite.drawImage(upper,0,0);
   return {image,w,h,anchor,entranceLayers:{base,upper}};
+}
+
+// Wind bends the trailing end while the first point stays at the dragon's jaw.
+function dragonBreath(ctx,side,t) {
+  const drift=Math.sin(t*1.4+side)*4;
+  ctx.save();
+  ctx.scale(side,1);
+  ctx.translate(131,-114);
+  wash(ctx,0,0,15,12,'#62ffdf66');
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.bezierCurveTo(23,-2,14+drift,-21,1+drift,-24);
+  ctx.bezierCurveTo(-12+drift,-27,-18,-33,-13+drift,-41);
+  ctx.bezierCurveTo(-25,-31,-11+drift,-24,-2+drift,-22);
+  ctx.bezierCurveTo(13+drift,-18,14,-3,0,0);
+  ctx.fillStyle='#68ffdf57';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.bezierCurveTo(21,-3,12+drift,-20,drift,-23);
+  ctx.bezierCurveTo(-8+drift,-25,-14,-30,-9,-33);
+  ctx.strokeStyle='#a3ffeaac';
+  ctx.lineWidth=.75;
+  ctx.stroke();
+  diamond(ctx,0,0,2,2.6,'#afffed');
+  ctx.restore();
 }
 
 export function drawMountainGateLight(ctx,{x,y},time,reduced,cover) {
@@ -340,23 +266,27 @@ export function drawMountainGateLight(ctx,{x,y},time,reduced,cover) {
   const t=reduced?0:time;
   const pulse=Math.sin(t*1.7);
   for(const side of [-1,1]) {
-    wash(ctx,side*51,-63,28+side*pulse,32,'#ffad484e');
-    wash(ctx,side*74,-50,13,17,'#64ffce4f');
-    wash(ctx,side*107,-74,23+3*pulse,27,'#5bffdb66');
+    wash(ctx,side*51,-63,28+side*pulse,32,'#ffad485a');
+    wash(ctx,side*74,-51,13,22,'#64ffce56');
+    wash(ctx,side*111,-68,23+3*pulse,30,'#5bffdb78');
+    if(!reduced) dragonBreath(ctx,side,t);
   }
-  wash(ctx,0,-193,36+4*pulse,34,'#55ffce59');
-  wash(ctx,0,-193,12,18,'#82ffe373');
-  ctx.save();
-  ctx.globalAlpha*=1-cover*.9;
-  wash(ctx,0,-140,24,21,'#89ffc962');
-  ctx.restore();
+  // Keep the opaque parts of the crest on the masked roof layer.
+  ctx.globalAlpha*=1-cover*.64;
+  wash(ctx,0,crestY,47+4*pulse,41,'#46ffd34e');
+  wash(ctx,0,-136,23,19,'#6effd647');
   if(!reduced) {
-    for(let i=0;i<18;i++) {
+    for(let i=0;i<8;i++) {
+      const a=t*.38+i*Math.PI/4;
+      arc(ctx,0,crestY,23,23,a,a+.46,i%2?'#95ffe9ac':'#edce83b8',.8);
+      diamond(ctx,23*Math.cos(a),crestY+23*Math.sin(a),1.1,1.7,'#fff4bb');
+    }
+    for(let i=0;i<30;i++) {
       const side=i%2?1:-1;
       const age=(t*.26+i*.382)%1;
       const crest=i%3===0;
-      const px=side*((crest?9:107)+Math.sin(t+i*4)*6+age*9);
-      const py=(crest?-183:-69)-age*36;
+      const px=side*((crest?17:111)+Math.sin(t+i*4)*6+age*12);
+      const py=(crest?crestY+11:-60)-age*42;
       const size=Math.sin(age*Math.PI);
       diamond(ctx,px,py,size,2*size,i%4?'#a6ffe8':'#ffe59f');
     }

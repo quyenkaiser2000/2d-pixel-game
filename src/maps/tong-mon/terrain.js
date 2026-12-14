@@ -13,9 +13,9 @@ import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art
 import {bridgeOffset} from './bridges.js';
 import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
-import {shelfBounds,lowerShelves,drawHallCliffFoot} from './mountain-art.js';
+import {shelfBounds,lowerShelves,drawHallCliffFoot,treadAndCheek} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
-import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
+import {citadelPlatform,citadelWallHeight,courtStairs,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawStairFootShadow} from './masonry-art.js';
 import {canGrowWildPlant} from './planting-layout.js';
@@ -166,9 +166,11 @@ function drawRoads(ctx,left,top,w,h) {
 }
 
 function drawStaircase(ctx,stair) {
-  drawStairFootShadow(ctx,stair,10,courtStone);
-  drawMasonryFlight(ctx,stair,courtStone);
-  drawMasonryCheeks(ctx,stair,10,courtStone);
+  if(courtStairs.includes(stair)) return treadAndCheek(ctx,stair,10);
+  const stone=courtStone;
+  drawStairFootShadow(ctx,stair,10,stone);
+  drawMasonryFlight(ctx,stair,stone);
+  drawMasonryCheeks(ctx,stair,10,stone);
 }
 
 const meadowDetails=[
@@ -278,7 +280,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
         plazaArt=makeCanvas(plaza.w,plaza.h);
         const plazaCtx=plazaArt.getContext('2d');
         plazaCtx.translate(-plaza.x,-plaza.y);
-        drawPlaza(plazaCtx);
+        drawPlaza(plazaCtx,land);
       }
       ctx.drawImage(plazaArt,plaza.x,plaza.y);
     }

@@ -2,6 +2,7 @@ import {field} from './terrain-field.js';
 import {clamp, randomFrom} from '../../engine/pixels.js';
 import {mapWidth,stairPitch,stairRiserHeight} from './layout.js';
 import {ascentFlights} from './ascent-layout.js';
+import {courtAxis,lowerCourt,mainCourt,upperCourt} from './plaza-layout.js';
 import {sealCliff} from './tran-uyen-cliff.js';
 import {towerCliff} from '../../tower/cliff.js';
 
@@ -214,7 +215,7 @@ function paintTerraces(data,i,x,y,margin,grain) {
 }
 
 // Low, walkable stone shelves around the entrance. Blend into the last flight.
-function foothillSurface(data,i,x,y,margin,grain) {
+function foothillSurface(data,i,x,y,margin,grain,blend) {
   const fine=field(x*.065,y*.087,731)-.5;
   const patch=field(x*.016+fine*.22,y*.026,732)+fine*.3;
   const fold=field((x+y*.29)*.035,y*.064,733)+fine*.28;
@@ -224,7 +225,6 @@ function foothillSurface(data,i,x,y,margin,grain) {
   const edge=(lip<0?0:lip<3?-25:lip<6?-10:lip<8?17:0)*clamp((fold-.33)*3,0,1);
   const value=66+patch*21+fine*11+grain*2+(fold>.6?5:0)+
     (patch>.62?8:patch>.595?-6:0)+edge;
-  const blend=clamp((y-1850)/75,0,1);
   data[i]+=(value-18*moss-data[i])*blend;
   data[i+1]+=(value+12+7*moss-data[i+1])*blend;
   data[i+2]+=(value+11-15*moss-data[i+2])*blend;
@@ -250,6 +250,35 @@ function ascentRim(data,i,x,y,margin,grain) {
   data[i+2]+=(81+relief-32*moss-data[i+2])*alpha;
 }
 
+// Rock ribs below the side walls. Overlap the three courses and taper their
+// toes into the valley. Only paint below the walkable lip, behind the bridges.
+function courtFlank(data,i,x,y,grain) {
+  const dx=Math.abs(x-courtAxis);
+  if(dx<lowerCourt.w/2-10 || dx>mainCourt.w/2+54 || y<upperCourt.y-18 || y>lowerCourt.y+lowerCourt.h+140) return;
+  const fold=field(x/32,y/58,437),chip=field(x/8,y/11,438);
+  const grit=field(x/3,y/4,439);
+  const ridge=field((x+y*.12)/15,y/47,440);
+  const width=11+fold*21+chip*7+ridge*8+grit*3;
+  for(const court of [upperCourt,mainCourt,lowerCourt]) {
+    const out=dx-court.w/2;
+    if(out<-10 || out>width) continue;
+    const top=court.y+12-23*ridge-6*grit;
+    const fall=Math.max(0,y-court.y-court.h);
+    const lip=width-out-Math.max(0,top-y)*1.5-fall*.22;
+    if(lip<=0) continue;
+    const alpha=clamp(Math.min(lip/2,(out+10)/14,(y-top+15)/9,1-fall/(57+ridge*74)),0,1);
+    const seam=(x*.069+y*.008+ridge*.58+chip*.21+grit*.06)%1;
+    const ledge=(y+x*.4+fold*33+chip*9+grit*3)%36;
+    const light=(seam<.07?-28:seam<.17?17:seam<.48?5:seam>.77?-11:0)+
+      (ledge<1?-18:ledge<2?9:0)+Math.floor(chip*5)*5+Math.floor(ridge*5)*6+
+      grain*2-23-18*clamp(fall/65,0,1)+(lip<2?-17:lip<4?9:0);
+    const moss=clamp((fold*.48+chip*.36+grit*.25-.57)*7,0,1)*clamp(1-fall/32,0,1);
+    data[i]+=(46+light+15*moss-data[i])*alpha;
+    data[i+1]+=(68+light+37*moss-data[i+1])*alpha;
+    data[i+2]+=(81+light-20*moss-data[i+2])*alpha;
+  }
+}
+
 function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
   const fold=Math.sin(x*.039+y*.017)*7+Math.sin(x*.012-y*.020)*6;
   const fault=faultProfiles[clamp(Math.floor(x+drift+fold),0,faultProfiles.length-1)];
@@ -263,7 +292,8 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
     const dressed=tranUyenCliffEdge(x,sourceY);
     const biome=land.biomeAt(x,sourceY);
     const base=slate[biome];
-    const ascent=(x>1301 && x<1919 && sourceY>1260 && sourceY<1850) ||
+    const summit=biome===1 && sourceY>=upperCourt.y && sourceY<1450;
+    const ascent=summit || (x>1301 && x<1919 && sourceY>1260 && sourceY<1850) ||
       (sourceY>=1850 && biome===0 && x>1250 && x<2150);
     let distance=drops[depth];
     if(ascent) {
@@ -301,7 +331,7 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
       const ravine=clamp(distance/(100+rise*118),0,1);
       const shadow=18*ravine+Math.max(0,10-distance);
       r-=shadow; g-=shadow; b-=shadow*.6;
-      const fade=clamp(Math.min(x-1250,2150-x,bankY-1290)/65,0,1);
+      const fade=summit?1:clamp(Math.min(x-1250,2150-x,bankY-1290)/65,0,1);
       r+=(base[0]+relief+moss*13-r)*(1-fade);
       g+=(base[1]+relief+moss*24-g)*(1-fade);
       b+=(base[2]+relief-moss*2-b)*(1-fade);
@@ -313,6 +343,7 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
   data[i]=r+(weather[0]+grain*.42-r)*mist;
   data[i+1]=g+(weather[1]+grain*.42-g)*mist;
   data[i+2]=b+(weather[2]+grain*.42-b)*mist;
+  courtFlank(data,i,x,y,grain);
 }
 
 export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
@@ -333,8 +364,12 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
           paintTerraces(data,i,x,y,margin,grain);
         }
         const foothill=y>1850 && x>1250 && x<2150 && land.biomeAt(x,y)===0;
-        if(foothill) foothillSurface(data,i,x,y,margin,grain);
-        if(margin<36 && (onRidge(x,y) || foothill)) ascentRim(data,i,x,y,margin,grain);
+        const summit=y>=upperCourt.y && y<1450 && land.biomeAt(x,y)===1;
+        if(foothill) foothillSurface(data,i,x,y,margin,grain,clamp((y-1850)/75,0,1));
+        if(summit && y<1380 && (margin<50 || y>mainCourt.y+mainCourt.h)) {
+          foothillSurface(data,i,x,y,margin,grain,clamp((1380-y)/40,0,1));
+        }
+        if(margin<36 && (summit || onRidge(x,y) || foothill)) ascentRim(data,i,x,y,margin,grain);
         if(tower && margin<23) tower.rim(data,i,x,y,margin,grain);
       }
       else if(tower && tower.below(x,y)) tower.face(data,i,x,y,weather,grain);

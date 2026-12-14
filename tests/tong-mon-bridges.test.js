@@ -13,6 +13,7 @@ import {herbGardenBasins,herbGardenTiers} from '../src/maps/tong-mon/herb-garden
 import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairAt,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
+import {createGateMotion,gateOpening} from '../src/maps/tong-mon/gate-doors.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 
 test('Every Tông Môn crossing connects both banks with a clear lane and grounded rails',()=>{
@@ -154,6 +155,43 @@ test('Gate columns block movement while the center of each passage remains clear
     for(let y=site.y-26;y<=site.y+12;y++){
       for(const x of [site.x-18,site.x,site.x+18]) assert.equal(solid(x,y),false,site.name);
     }
+  }
+});
+
+test('The great gate opens from either side without closing on the stair or blocking the bridge',()=>{
+  const gate=sites.find(site=>site.type==='gate' && site.style==='great');
+  const solid=createSceneryCollision([gate]);
+  for(const dx of [-55,0,55]) {
+    for(let dy=-100;dy<=10;dy++) {
+      assert.equal(gateOpening(dx,dy),1);
+      assert.equal(solid(gate.x+dx,gate.y+dy),false);
+    }
+    assert.equal(gateOpening(dx,70),0);
+    assert.equal(gateOpening(dx,-160),0);
+    assert.equal(gateOpening(dx,62),1);
+  }
+  for(const side of [-1,1]) {
+    assert.equal(solid(gate.x+side*113,gate.y-14),false);
+    for(const x of [158,201,281]) assert.equal(solid(gate.x+side*x,gate.y-14),true);
+  }
+  const {points:[[x,y]],width}=bridges.find(bridge=>bridge.id==='thong-thien');
+  for(let py=y;py<=gate.y;py++) assert.equal(solid(x-width/2,py),false);
+});
+
+test('The great gate completes its travel even when the player stops at the trigger',()=>{
+  for(const [start,enter,edge] of [[90,62,65],[-180,-152,-155]]) {
+    const tick=createGateMotion();
+    assert.equal(tick(0,start,.1),0);
+    const opening=tick(0,enter,.1);
+    assert.ok(opening>0 && opening<1);
+    for(let i=0;i<20;i++) tick(0,enter,1/60);
+    assert.equal(tick(0,edge,.016),1);
+    const closing=tick(0,start,.2);
+    assert.ok(closing>0 && closing<1);
+    assert.equal(tick(0,start,.5),0);
+    assert.equal(tick(0,0,.016),1);
+    assert.equal(tick(0,start,.016,true),0);
+    assert.equal(tick(0,enter,.016,true),1);
   }
 });
 

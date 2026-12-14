@@ -12,7 +12,8 @@ const axis=entranceSteps.x;
 const shale=['#425856','#7d9483','#273d3c','#94a78f','#dfd1a4'];
 const jadeStone=['#264147','#4c716a','#192e35','#567971','#91b69e'];
 export const shelfBounds={x:1250,y:1840,w:900,h:395};
-export const ascentArtBounds={x:1376,y:1296,w:560,h:896};
+// The mirrored Vọng Vân pine overhangs the cliff to about x=1312.
+export const ascentArtBounds={x:1296,y:1296,w:640,h:896};
 
 export function drawHallCliffFoot(ctx,cliff) {
   const contact=cliff.y+cliff.h*.80;
@@ -85,10 +86,9 @@ export function drawHallCliffFoot(ctx,cliff) {
 }
 
 // Slabs share a lit bevel, a recessed front edge and worn mineral streaks.
-function flagstone(ctx,left,y,width,h,random) {
+export function flagstone(ctx,left,y,width,h,random,shades=['#9da994','#aab09b','#b4b59f','#99a799','#a9b3a1']) {
   const x=left+width/2,cut=1+random()*1.4;
   const face=beveled(x,y+h/2,width/2-.45,h/2-.4,cut);
-  const shades=['#9da994','#aab09b','#b4b59f','#99a799','#a9b3a1'];
   const tone=shades[Math.floor(random()*shades.length)];
   const bevel=ctx.createLinearGradient(0,y,0,y+h);
   bevel.addColorStop(0,'#687d71');
@@ -422,7 +422,7 @@ function carvedCoping(ctx,stair,side,cheek) {
   ctx.restore();
 }
 
-function treadAndCheek(ctx,stair,cheek=ascentCheek) {
+export function treadAndCheek(ctx,stair,cheek=ascentCheek) {
   const {x,top,bottom}=stair;
   const pitch=stairPitch(stair),random=randomFrom(top);
   drawStairFootShadow(ctx,stair,cheek,ascentStone);

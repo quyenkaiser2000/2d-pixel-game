@@ -1198,9 +1198,23 @@ async function toggleMount(fromPanel = false, selected) {
 }
 
 const autoButton=document.querySelector('#auto-combat-button');
-const autoCombat=createAutoCombat(active=>autoButton.setAttribute('aria-pressed',String(active)));
+// Auto chỉ bật/tắt bằng nút Auto. Đang bật thì nút luôn bấm được (để tắt), kể cả ở bản đồ không cho auto.
+let autoAllowedHere=true;
+function syncAutoButton() {
+  autoButton.disabled=!autoAllowedHere && !autoCombat.active;
+}
+const autoCombat=createAutoCombat(active=>{
+  autoButton.setAttribute('aria-pressed',String(active));
+  syncAutoButton();
+});
 
 autoButton.addEventListener('click',()=>{
+  if (autoCombat.active) {
+    autoCombat.toggle();
+    showStatus('Đã tắt Auto');
+    autoButton.blur();
+    return;
+  }
   if (pendingMap || isDialogOpen() || playBlocked || !liveHero || liveHero.hp<=0) return;
   if (autoCombat.toggle(game)) {
     clearSkillAim();
@@ -1307,33 +1321,33 @@ const input = createInput(hud, {
   cancelSkillPress:swordAim.clear,
   useSkill(slot,event,button) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    autoCombat.stop({keepTarget:practicePath==='sword'});
+    autoCombat.interrupt();
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const skill=liveHero.player.skillBook.skillAt(slot);
     if (!skill || liveHero.hp<=0 || liveHero.qi<swordQiCost(liveHero.player,skill)) return;
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
-  dash: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.dash(); },
-  jump: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.jump(); },
+  dash: () => { autoCombat.interrupt(); if (!pendingMap) game?.dash(); },
+  jump: () => { autoCombat.interrupt(); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
   meditate: () => {
-    autoCombat.stop();
+    autoCombat.interrupt();
     if (pendingMap || !liveHero) return;
     liveHero.cultivationIntent = false;
     game?.toggleMeditation();
   },
-  target: () => { autoCombat.stop(); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
+  target: () => { autoCombat.interrupt({retarget:true}); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
   interact: () => { if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     if (practicePath==='sword') game?.clearInputs?.();
-    autoCombat.stop();
+    autoCombat.interrupt();
     if (clearSkillAim()) return;
     game?.cancelRun?.();
     game?.stopMeditation();
     if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   },
-  blur: () => { autoCombat.stop(); clearSkillAim(); mousePoint = undefined; game?.blur(); }
+  blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
 bindMobileFullscreen(mobileFullscreenButton, mobileFullscreenDialog, mobileLandscape, openDialog, input.clear);
 mobileLandscape.addEventListener('change', () => {
@@ -1697,12 +1711,14 @@ view.addEventListener('pointerdown', async event => {
   }
   if (!point || event.button===0 && craneCaptureTarget) return;
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') {
-    if (event.button===0 && (game.pickWildCrane?.(point.x,point.y,autoCombat.stop) ||
-        game.pickTrainingTarget?.(point.x,point.y,autoCombat.stop))) event.preventDefault();
+    const follow=()=>autoCombat.interrupt({retarget:true});
+    if (event.button===0 && (game.pickWildCrane?.(point.x,point.y,follow) ||
+        game.pickTrainingTarget?.(point.x,point.y,follow))) event.preventDefault();
     return;
   }
   event.preventDefault();
-  autoCombat.stop({keepTarget:practicePath==='sword' && event.button===2});
+  // Bấm lên màn hình không tắt Auto: chuột trái khoá mục tiêu để Auto đánh tiếp, chuột phải tạm dừng để đi tới đó.
+  autoCombat.interrupt({retarget:event.button===0});
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
@@ -1725,7 +1741,7 @@ for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
 }
 targetButton.addEventListener('click', () => {
-  autoCombat.stop();
+  autoCombat.interrupt({retarget:true});
   if (!pendingMap) game?.target?.();
   targetButton.blur();
 });
@@ -1963,7 +1979,7 @@ function mapEntryIssue(id) {
 async function showMap(id, route) {
   if(tower?.active) return false;
   towerApproach=undefined;
-  autoCombat.stop();
+  autoCombat.interrupt();
   if (playBlocked) return;
   const map = maps.get(id);
   if (!player || !map) return;
@@ -2097,7 +2113,8 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
-    autoButton.disabled=safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id);
+    autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
+    syncAutoButton();
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
@@ -2201,9 +2218,10 @@ function tick(now) {
       }
       syncOnlinePractice();
       const axes=input.axes();
-      if (practicePath==='sword' && (axes.x || axes.y)) autoCombat.stop({keepTarget:true});
-      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
-        followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
+      if (axes.x || axes.y) autoCombat.interrupt();
+      // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
+      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute || craneCaptureTarget ||
+        followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
       if(tower?.active){
         game.frame(now);
         swordAim.current();
@@ -2296,7 +2314,8 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => {
   resetFrameSampling();
   if (document.hidden) {
-    autoCombat.stop();
+    // Không tắt Auto khi chuyển tab: tạm dừng và đánh tiếp khi quay lại.
+    autoCombat.interrupt();
     if (!pendingMap) saveGuestJourney();
     input.clear();
     game?.blur();
@@ -2481,7 +2500,7 @@ const mountSite=site=>craneSites.includes(site)||Boolean(groundBySite(site));
 function captureWildCrane(bird) {
   if (harvesting) return;
   harvesting=true;
-  autoCombat.stop();
+  autoCombat.interrupt();
   clearSkillAim();
   game?.cancelRun?.();
   input.clear();
@@ -2891,7 +2910,7 @@ async function approachTower(item){
   if(Math.hypot(liveHero.x-item.x,liveHero.y-item.y)<54) return hud.onTower(item);
   if(flyingCrane || followingRequiredTrainingRoute()) return;
   towerApproach=undefined;
-  autoCombat.stop();
+  autoCombat.interrupt();
   if(chapterRoute) clearChapterRoute();
   const current=game;
   const found=await game.goTo(item.x-(item.rank?0:38),item.y+(item.rank?18:12),{arrivalRadius:6});
@@ -2905,7 +2924,7 @@ hud.onTower=item=>{
   towerApproach=undefined;
   game.cancelRun();
   game.stopMeditation();
-  autoCombat.stop();
+  autoCombat.interrupt();
   tower.open(item);
 };
 
@@ -2920,25 +2939,27 @@ function initTower(){
       showNextForgeNews();
     },
     enter(session){
-      autoCombat.stop();
+      autoCombat.interrupt();
       input.clear();
       game.cancelRun();
       game.blur();
-      towerReturn={game,practicePath,autoDisabled:autoButton.disabled};
+      towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
       game=session;
       showPracticePath('sword');
-      autoButton.disabled=false;
+      autoAllowedHere=true;
+      syncAutoButton();
       shell.setAttribute('data-tower-battle','');
       mapName.textContent='Thanh Mộc Cảnh';
       resetFrameSampling();
     },
     leave(){
-      autoCombat.stop();
+      autoCombat.interrupt();
       input.clear();
       if(!towerReturn) return;
       game=towerReturn.game;
       showPracticePath(towerReturn.practicePath);
-      autoButton.disabled=towerReturn.autoDisabled;
+      autoAllowedHere=towerReturn.autoAllowed;
+      syncAutoButton();
       towerReturn=undefined;
       shell.removeAttribute('data-tower-battle');
       mapName.textContent=maps.get(activeMap).name;

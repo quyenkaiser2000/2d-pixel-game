@@ -18,38 +18,78 @@ export function chooseAutoTarget(hero,targets,preferred,excluded) {
   return nearest;
 }
 
+// Auto is switched on and off only by the Auto button. Everything else (a skill, a click,
+// manual movement, travel, a dialog, a hidden tab, a map change) only pauses it for a
+// while; it resumes by itself as soon as fighting is possible again.
 export function createAutoCombat(paint) {
-  let current, targetId, unreachable, blockedUntil=0, next=0, approach, moving=false, revision=0;
+  let enabled=false, current, targetId, unreachable, blockedUntil=0, next=0, approach, moving=false, revision=0;
+  let ownDestination, holdUntil=0, holdRequest=0, retarget=false;
 
   function cancelWalk() {
     revision++;
     if (moving) current?.cancelRun?.();
-    moving=false;
-    approach=undefined;
+    forgetWalk();
   }
 
-  function stop({keepTarget = false} = {}) {
-    if (!current) return;
-    cancelWalk();
-    if (!keepTarget) current.clearAutoTarget?.();
-    current=targetId=unreachable=undefined;
-    paint(false);
+  // Someone else now steers the hero (travel, a click, a quest route): drop the walk without cancelling theirs.
+  function forgetWalk() {
+    moving=false;
+    approach=undefined;
+    ownDestination=undefined;
   }
 
   function toggle(session) {
-    if (current) { stop(); return false; }
+    if (enabled) {
+      cancelWalk();
+      current?.clearAutoTarget?.();
+      enabled=false;
+      current=targetId=unreachable=undefined;
+      paint(false);
+      return false;
+    }
     if (!session?.canAutoCombat?.()) return false;
+    enabled=true;
     current=session;
-    next=0;
+    next=holdUntil=holdRequest=0;
     paint(true);
     return true;
   }
 
-  function tick(now,session,hero,blocked,cast) {
-    if (!current) return;
-    if (session!==current || hero?.hp<=0 || !hero || !session.canAutoCombat() || blocked) {
-      stop();
+  // A manual action takes over for a moment. Auto stays on and picks up again afterwards;
+  // with `retarget` it continues on the target the player just locked.
+  function interrupt({retarget:follow=false,hold=1200}={}) {
+    if (!enabled) return;
+    if (moving) cancelWalk();
+    // Converted on the next tick, on the same clock the caller passes to tick().
+    holdRequest=Math.max(holdRequest,hold);
+    if (follow) retarget=true;
+  }
+
+  function tick(now,session,hero,paused,cast) {
+    if (!enabled) return;
+    if (holdRequest) {
+      holdUntil=Math.max(holdUntil,now+holdRequest);
+      holdRequest=0;
+    }
+    if (session!==current) {
+      // New map or session: keep Auto on and continue there.
+      revision++;
+      forgetWalk();
+      current=session;
+      targetId=unreachable=undefined;
+    }
+    if (hero?.destination && hero.destination!==ownDestination) {
+      if (moving) { revision++; forgetWalk(); }
       return;
+    }
+    if (!session || !hero || hero.hp<=0 || paused || now<holdUntil || !session.canAutoCombat?.()) {
+      if (moving) cancelWalk();
+      return;
+    }
+    if (retarget) {
+      retarget=false;
+      targetId=session.lockedTargetId?.() ?? undefined;
+      cancelWalk();
     }
     if (now<next) return;
     next=now+170;
@@ -95,8 +135,11 @@ export function createAutoCombat(paint) {
       blockedUntil=now+1800;
     };
     if (!point) reject();
-    else void session.goTo(point.x,point.y,{arrivalRadius:7}).then(found=>{ if (!found) reject(); },reject);
+    else void session.goTo(point.x,point.y,{arrivalRadius:7}).then(found=>{
+      if (!found) reject();
+      else if (token===revision) ownDestination=hero.destination;
+    },reject);
   }
 
-  return {toggle,stop,tick};
+  return {toggle,interrupt,tick,get active(){ return enabled; }};
 }

@@ -62,7 +62,7 @@ test('Bấm hướng hủy hỗ trợ ngắm ở hang dơi nhưng giữ mục ti
   assert.equal(pvp.flyingSwordLock(1),undefined);
 });
 
-test('Chuyển đánh tay dừng chạy Auto và giữ mục tiêu cho chiêu kế tiếp',()=>{
+test('Chuyển đánh tay dừng chạy Auto, giữ mục tiêu và Auto tự đánh tiếp sau đó',()=>{
   const hero = {...origin,hp:100};
   const actions = [];
   const session = {
@@ -73,9 +73,12 @@ test('Chuyển đánh tay dừng chạy Auto và giữ mục tiêu cho chiêu k�
   const auto = createAutoCombat(active=>actions.push(active));
   auto.toggle(session);
   auto.tick(0,session,hero,false,()=>false);
-  auto.stop({keepTarget:true});
+  auto.interrupt();
   auto.tick(500,session,hero,false,()=>assert.fail('Auto vẫn đánh'));
-  assert.deepEqual(actions,[true,'walk','cancel',false]);
+  assert.deepEqual(actions,[true,'walk','cancel']);
+  assert.equal(auto.active,true);
+  auto.tick(2000,session,hero,false,()=>false);
+  assert.deepEqual(actions,[true,'walk','cancel','walk']);
 });
 
 test('Giữ hướng di chuyển khi gửi vị trí ngay trước đợt phi kiếm và vòng kiếm',t=>{

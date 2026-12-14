@@ -11,7 +11,7 @@ test('Auto giữ mục tiêu hợp lệ và ưu tiên đối thủ gần còn s�
   assert.equal(chooseAutoTarget(hero,targets,'near','near'),far);
 });
 
-test('Auto chạy tới mục tiêu hợp lệ, ưu tiên kỹ năng rồi đánh thường và dừng khi có điều khiển tay',async()=>{
+test('Auto chạy tới mục tiêu hợp lệ, ưu tiên kỹ năng rồi đánh thường; bị chặn chỉ tạm dừng, tắt bằng nút',async()=>{
   const modeChanges=[], actions=[];
   const hero={x:0,y:0,hp:100};
   const target={id:'wolf',x:100,y:0,hp:100};
@@ -30,8 +30,14 @@ test('Auto chạy tới mục tiêu hợp lệ, ưu tiên kỹ năng rồi đán
   hero.x=78;
   auto.tick(800,game,hero,false,()=>{ actions.push('skill'); return true; });
   auto.tick(1000,game,hero,false,()=>false);
+  // Blocked (dialog, travel, manual control...): Auto waits but stays on.
   auto.tick(1100,game,hero,true,()=>assert.fail('blocked'));
-  assert.deepEqual(actions,['walk','skill','cancel','attack','unlock']);
+  assert.equal(auto.active,true);
+  auto.tick(1300,game,hero,false,()=>false);
+  // Only the Auto button (toggle) turns it off.
+  assert.equal(auto.toggle(),false);
+  auto.tick(1500,game,hero,false,()=>assert.fail('off'));
+  assert.deepEqual(actions,['walk','skill','cancel','attack','attack','unlock']);
   assert.deepEqual(modeChanges,[true,false]);
 });
 
@@ -52,4 +58,29 @@ test('Auto tính tới mép vùng nhận sát thương và dừng ngoài vòng c
   hero.x=2150;
   auto.tick(200,game,hero,false,()=>false);
   assert.deepEqual(calls.at(-1),['walk',2261,1130]);
+});
+
+test('Auto giữ trạng thái khi đổi bản đồ, nhường đường đi khác và theo mục tiêu người chơi vừa khóa',async()=>{
+  const actions=[];
+  const near={id:'near',x:30,y:0,hp:10}, picked={id:'picked',x:40,y:0,hp:10};
+  const session=name=>({world:{canWalk:()=>true},canAutoCombat:()=>true,
+    autoTarget(preferred){ actions.push(name+':target:'+(preferred??'-')); return preferred==='picked'?picked:near; },
+    lockedTargetId:()=>'picked',clearAutoTarget(){},cancelRun(){ actions.push(name+':cancel'); },
+    async goTo(){ return true; },attack(){ actions.push(name+':attack'); }});
+  const first=session('A'), second=session('B');
+  const hero={x:0,y:0,hp:100};
+  const auto=createAutoCombat(()=>{});
+  auto.toggle(first);
+  auto.tick(0,first,hero,false,()=>false);
+  // A new map session: Auto stays on and fights there.
+  auto.tick(200,second,hero,false,()=>false);
+  // Someone else walks the hero (travel, a click): Auto waits and does not cancel that walk.
+  hero.destination={x:500,y:0};
+  auto.tick(400,second,hero,false,()=>assert.fail('Auto chen vào đường đi khác'));
+  hero.destination=undefined;
+  // The player locks a target by hand: Auto continues on it.
+  auto.interrupt({retarget:true,hold:0});
+  auto.tick(600,second,hero,false,()=>false);
+  assert.equal(auto.active,true);
+  assert.deepEqual(actions,['A:target:-','A:attack','B:target:-','B:attack','B:target:picked','B:attack']);
 });

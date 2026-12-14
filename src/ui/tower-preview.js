@@ -5,7 +5,10 @@ import {loadAtlases} from '../engine/assets.js';
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawBossPreview} from '../tower/boss-art.js';
-import {loadWolfArt,drawWolfPreview} from '../tower/wolf-art.js';
+import {loadCobraArt} from '../tower/cobra-art.js';
+import {loadBearArt} from '../tower/bear-art.js';
+import {loadWolfPreview} from '../tower/wolf-art.js';
+import {createWolfPreview} from '../tower/wolf-preview.js';
 import {drawTowerEffect,drawTowerLook,drawTowerTitle} from './tower-title.js';
 
 const width=448,height=336,center=width/2,ground=248;
@@ -149,8 +152,8 @@ export function animateTowerPreview(target,{floor,player,look}) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const fight={direction:1,index:-1,age:0};
   let actor,renderer,frame,stopped=false;
-  const densityFactor=floor===1?2:1;
-  let base=ground,scale=1,wolf;
+  const densityFactor=[1,2,3].includes(floor)?2:1;
+  let base=ground,scale=1,wolf,cobra,bear;
   backdrop??=forest();
   function draw(now) {
     frame=undefined;
@@ -174,9 +177,17 @@ export function animateTowerPreview(target,{floor,player,look}) {
     g.fillStyle=halo;
     g.fillRect(center-150,ground-207,300,243);
     if(floor===1) {
-      if(wolf) drawWolfPreview(g,wolf,center,ground+2,time);
-    } else if(floor) {
-      drawBossPreview(g,floor,center,ground+3,1.7,time);
+      if(wolf) wolf(g,center,ground+2,time);
+    } else if(floor===3 && bear!==null) {
+      if(bear) {
+        g.save();
+        g.translate(center,ground+1);
+        g.scale(1.94,1.94);
+        bear(g,{x:0,y:0,hp:1},time,null,reduced.matches);
+        g.restore();
+      }
+    } else if(floor && (floor!==2 || cobra!==undefined)) {
+      drawBossPreview(g,floor,center,ground+3,1.7,time,cobra);
     } else if(renderer) {
       const slash=look==='moc-anh';
       const strike=techniques[0];
@@ -214,10 +225,21 @@ export function animateTowerPreview(target,{floor,player,look}) {
   observer.observe(target);
   observer.observe(target.nextElementSibling);
   if(floor===1) {
-    loadWolfArt().then(art=>{
-      wolf=art;
+    loadWolfPreview().then(image=>{
+      if(stopped) return;
+      wolf=createWolfPreview(image);
       schedule();
     }).catch(()=>{ /* Starting the fight retries the assets and reports any error. */ });
+  }
+  if(floor===2 || floor===3) {
+    const load=floor===2?loadCobraArt:loadBearArt;
+    load().catch(()=>null).then(draw=>{
+      if(stopped) return;
+      // Keep the small procedural preview available if the atlas is offline.
+      if(floor===2) cobra=draw;
+      else bear=draw;
+      schedule();
+    });
   }
   if(player) {
     actor={player:{...player,tower:undefined},hp:1,x:0,y:0,direction:look==='moc-anh'?1:2,stride:0};

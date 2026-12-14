@@ -1,4 +1,5 @@
 import {clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
+import {drawBearThreat} from './bear-zone.js';
 
 const tau=Math.PI*2;
 const poison=new Set(['spit','venom']);
@@ -53,7 +54,7 @@ function burst(g,a,age,rng) {
       pixel(g,u,v-2,2,2,'#fffac4');
     }
   }
-  if(['quake','tremor','leap','rock'].includes(skill)) {
+  if(['tremor','leap','rock'].includes(skill)) {
     for(let i=0;i<10;i++) {
       const theta=i*2.41;
       const dx=Math.cos(theta)*r,dy=Math.sin(theta)*r;
@@ -65,7 +66,7 @@ function burst(g,a,age,rng) {
       pixel(g,u-3,v-3,6,3,'#b6b294');
     }
   }
-  if(skill==='claw' || skill==='rake' || skill==='bite') {
+  if(skill==='rake' || skill==='bite') {
     g.save();
     g.translate(x,y);
     g.rotate(a.id%2?.81:-.81);
@@ -187,7 +188,11 @@ function danger(g,a,reduced) {
 }
 
 export function drawTowerThreats(ctx,snapshot,reduced=false) {
-  for(const a of snapshot.attacks) danger(ctx,a,reduced);
+  for(const a of snapshot.attacks) {
+    if(a.skill==='quake' || a.skill==='claw') {
+      drawBearThreat(ctx,a,snapshot.enemies.find(e=>e.id===a.owner),reduced);
+    } else danger(ctx,a,reduced);
+  }
   const king=snapshot.enemies.find(enemy=>enemy.shield);
   if(!king) return;
   ctx.save();

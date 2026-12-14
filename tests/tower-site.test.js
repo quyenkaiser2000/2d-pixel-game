@@ -6,7 +6,8 @@ import {createJourney,getJourneyState} from '../src/maps/tong-mon/activities.js'
 import {createLand,stairAt,zoneAt} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {sectMarkers} from '../src/maps/tong-mon/minimap.js';
-import {towerKeeper,towerHall,towerStatues,towerSiteAt,towerStair} from '../src/tower/site.js';
+import {towerKeeper,towerHall,towerLamps,towerStatues,towerSiteAt,towerStair,towerWalls} from '../src/tower/site.js';
+import {towerGroveObstacles} from '../src/tower/groves.js';
 
 test('Cầu Thanh Mộc has a walkable route to the keeper, stairs and three podiums',()=>{
   const land=createLand(),canWalk=createSectWalkability(land);
@@ -28,6 +29,25 @@ test('Cầu Thanh Mộc has a walkable route to the keeper, stairs and three pod
     assert.equal(canWalk(statue.x,statue.y),false);
     assert.equal(canWalk(statue.x,statue.y+18),true);
     assert.equal(towerSiteAt(statue.x+31,statue.y+14),statue);
+  }
+});
+
+test('The tower court has solid parapets and rooted gardens with two open side landings',()=>{
+  const canWalk=createSectWalkability();
+  for(const line of towerWalls) for(let i=1;i<line.length;i++) {
+    const [x,y]=line[i-1],[bx,by]=line[i];
+    for(let k=0;k<=10;k++) assert.equal(canWalk(x+(bx-x)*k/10,y+(by-y)*k/10),false);
+  }
+  for(const {x,y} of [...towerLamps,...towerGroveObstacles]) assert.equal(canWalk(x,y),false);
+  for(const y of [1711,1717,1723]) assert.equal(traceWalk(canWalk,2010,y,364,0).blocked,false);
+  for(const side of [-1,1]) {
+    const x=towerHall.x+side*92;
+    assert.equal(canWalk(x,towerHall.y-18),false);
+    assert.equal(canWalk(x,towerHall.y-10),true);
+    for(const y of [1659,1670,1685]) {
+      assert.equal(canWalk(towerHall.x+side*23,y),true);
+      assert.equal(canWalk(towerHall.x+side*34,y),false);
+    }
   }
 });
 

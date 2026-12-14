@@ -6,14 +6,16 @@ import {courtRails,courtWalls} from './plaza-layout.js';
 
 export const connectorFlags=[[181,185,180],[184,192,189],[171,181,183],[174,183,184]];
 const deckFlags={
+  jade:['#a3b4a4','#acbcae','#9cae9f','#b8c0a7'],
   cloud:['#aab5ba','#a2b0ba','#b3c0bf','#99a9b4'],
   garden:['#abb9a6','#a8b3a3','#b5bcb0','#a0afb1'],
   moon:['#9db8c6','#a6c1cd','#a6bcc7','#99afbf'],
   distant:['#a6a9b8','#b1b3c1','#a3a6bb','#acaeba']
 };
 const bridgeSurfaces={southwest:'garden','west-loop':'garden',library:'moon','moon-link':'moon',
-  eastern:'distant','east-loop':'distant'};
+  eastern:'distant','east-loop':'distant','thong-thien':'jade'};
 const spiritStone={
+  jade:['#22635a','#69ceb5','#faffcf'],
   cloud:['#477871','#8fc6b3','#daf5ce'],
   garden:['#657e4a','#c4cc7f','#f2edb5'],
   moon:['#4d6d89','#93bfd3','#d7e9fc'],
@@ -401,7 +403,7 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
   if(stone) {
     drawBridgeApron(ctx,bridge,marginAt,true,stone);
     if(id==='moon-link') drawLibraryBridgeLanding(ctx,bridge);
-    else drawBridgeApron(ctx,bridge,marginAt,false,stone);
+    else if(id!=='thong-thien') drawBridgeApron(ctx,bridge,marginAt,false,stone);
   }
   for(const rail of rails) drawRail(ctx,along,rail,stone);
 }

@@ -8,6 +8,8 @@ import {drawForest,drawLeaves,forestView} from './forest.js';
 import {courtView,drawCourt,spiritLeaves} from './bamboo-court.js';
 import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
 import {createWolfRenderer,wolfFrame} from './wolf-art.js';
+import {cobraBattleScale} from './cobra-art.js';
+import {bearFrame} from './bear-art.js';
 import {createTowerDuel} from './duel.js';
 import {towerTimeLimit} from './progress.js';
 
@@ -15,12 +17,12 @@ const noop=()=>{};
 const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
 const limit=towerTimeLimit/1000;
 export function createTowerSession(player,options){
-  const {ctx,atlases,reducedEffects,audio,panel,floor,weekly,send,onFinish,wolfArt}=options;
+  const {ctx,atlases,reducedEffects,audio,panel,floor,weekly,send,onFinish,wolfArt,cobra,bear}=options;
   const duel=createTowerDuel(player,options);
   const {hero,world,combat,effects,buttons}=duel;
   const actor=createSwordsmanRenderer(ctx,atlases,hero,combat,effects);
   const wolf=wolfArt && createWolfRenderer(wolfArt);
-  let victory,receivedAt=0;
+  let victory,receivedAt=0,previousBear;
   let last,ended=false,cx=0,cy=0,density=1,latest=0,warning,until=0;
   const numbers=[];
   function events(state){
@@ -50,7 +52,12 @@ export function createTowerSession(player,options){
   }
   function draw(time,fade=0){
     const reduced=reducedEffects.matches;
-    const state=wolf && send && !victory?wolfFrame(duel.state(),time-receivedAt):duel.state();
+    let state=duel.state();
+    if(send && !victory) {
+      if(wolf) state=wolfFrame(state,time-receivedAt);
+      if(bear) state=bearFrame(state,time-receivedAt,previousBear);
+    }
+    const bearAttack=bear && state.attacks.find(a=>a.skill==='quake' || a.skill==='claw');
     const {width,height}=ctx.canvas;
     const focus=wolf?state.enemies[0]:duel.focus();
     ({cx,cy,density}=(wolf?courtView:forestView)(width,height,hero));
@@ -67,19 +74,32 @@ export function createTowerSession(player,options){
       combat.drawSwordGround(ctx,project);
       if(focus && !victory){
         const {x,y,radius}=focus;
+        const rx=wolf || bear?43:cobra?68*cobraBattleScale:radius+5;
+        const ry=wolf || bear?17:cobra?19*cobraBattleScale:radius*.48+3;
         ctx.beginPath();
-        ctx.ellipse(x,y,wolf?43:radius+5,wolf?17:radius*.48+3,0,0,Math.PI*2);
+        ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
         ctx.strokeStyle='#ffd57c';
         ctx.lineWidth=1;
         ctx.stroke();
-        ellipse(ctx,'#fff5ab',x,y+(wolf?17:radius*.48+3),3,2);
+        ellipse(ctx,'#fff5ab',x,y+ry,3,2);
       }
       actor.drawDashGhosts();
       actor.drawAfterimages();
       const enemies=wolf?state.enemies:state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
-      const enemyArt=e=>wolf?wolf(ctx,e,hero,state,reduced,fade):drawTowerEnemy(ctx,e,time,reduced);
-      // At the same depth keep the player visible in front of the wolf's muzzle.
-      const depth=hero.y+(wolf?15:0);
+      // Smooth only the visual pose between server snapshots. The attack
+      // warning and hit detection remain on the authoritative timeline.
+      const cast=cobra && send && state.attacks.find(a=>!a.resolved);
+      const enemyArt=e=>{
+        if(wolf) return wolf(ctx,e,hero,state,reduced,fade);
+        if(bear) return bear(ctx,e,time,bearAttack,reduced);
+        if(cast && cast.owner===e.id) {
+          const elapsed=cast.age+clamp(time-receivedAt,0,.066);
+          e={...e,windup:clamp(elapsed/cast.windup,0,1)};
+        }
+        drawTowerEnemy(ctx,e,time,reduced,cobra);
+      };
+      // Keep the player visible in front of large guardians at close range.
+      const depth=hero.y+(wolf?15:bear?9:0);
       for(const e of enemies) if(e.y<=depth) enemyArt(e);
       drawConvergence(ctx,hero,project,time,reduced,()=>{
         if(!reduced) Object.assign(effects.impact,{age:0,life:.24,direction:hero.direction,force:5,sword:false});
@@ -87,7 +107,17 @@ export function createTowerSession(player,options){
       actor.drawHero();
       for(const e of enemies) if(e.y>depth){
         ctx.save();
-        if(Math.abs(e.x-hero.x)<(wolf?66:e.radius+15) && e.y-hero.y<(wolf?83:e.radius*2)) ctx.globalAlpha=wolf?.4:.65;
+        const dx=Math.abs(e.x-hero.x),dy=e.y-hero.y;
+        if(bear) {
+          const overlap=Math.min(57-dx,(bearAttack?.skill==='quake'?130:101)-dy);
+          ctx.globalAlpha=1-.62*clamp(overlap/14,0,1);
+        } else if(cobra) {
+          // Only the low coils span the full width. Fade gradually as
+          // the player crosses behind the narrower raised hood.
+          const width=46+19*clamp((40-dy/cobraBattleScale)/12,0,1);
+          const overlap=Math.min(width*cobraBattleScale+10-dx,114*cobraBattleScale-dy);
+          ctx.globalAlpha=1-.6*clamp(overlap/14,0,1);
+        } else if(dx<(wolf?66:e.radius+15) && dy<(wolf?83:e.radius*2)) ctx.globalAlpha=wolf?.4:.65;
         enemyArt(e);
         ctx.restore();
       }
@@ -117,10 +147,11 @@ export function createTowerSession(player,options){
       ctx.restore();
       for(const n of numbers){
         const age=state.elapsed-n.at+fade*.56;
-        const side=wolf && n.type==='hurt'?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
+        const side=(wolf || bear) && n.type==='hurt' && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
+        const offset=n.type!=='damage'?30:wolf?78:bear?106:cobra?120*cobraBattleScale:30;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
-          Math.round(n.x+side),Math.round(n.y-(wolf && n.type==='damage'?78:30)-age*51),
+          Math.round(n.x+side),Math.round(n.y-offset-age*51),
           n.type==='hurt'?'#ff947a':n.type==='heal'?'#a7ff9e':n.critical?'#ffce55':'#fffde4',(n.critical?15:10)*legibility);
       }
     }finally{ctx.restore();}
@@ -158,6 +189,7 @@ export function createTowerSession(player,options){
   return {...buttons,world,frame,start:()=>frame(performance.now()),blur,
     accept(snapshot){
       receivedAt=performance.now()/1000;
+      if(bear) previousBear=duel.state().enemies[0];
       duel.accept(snapshot);
     },
     advance:noop,advanceAmbient:noop,meditationReady:()=>false,toggleMeditation:()=>false,stopMeditation:noop,

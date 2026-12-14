@@ -2208,7 +2208,10 @@ function tick(now) {
           flyingCrane=undefined;
         }
       }
-      game?.frame(now, previousHiddenTick !== undefined);
+      // Keep simulation and networking live, but budget fewer paints for
+      // the dimmed map behind the animated tower guardian.
+      const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
+      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : 0);
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();

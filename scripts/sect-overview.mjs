@@ -9,6 +9,7 @@ import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.j
 import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
 import {drawSealWard,drawWallLights} from '../src/maps/tong-mon/seal-wards.js';
+import {drawTowerSite} from '../src/tower/site-art.js';
 
 export async function buildOverview() {
   const map=maps.get('tong-mon');
@@ -28,6 +29,10 @@ export async function buildOverview() {
   drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
+    if(type==='tower-lamp' || type==='sky-tower') {
+      drawTowerSite(ctx,item,viewer,undefined,0,true);
+      continue;
+    }
     if(type==='seal-altar') drawSealAltar(ctx,viewer,light,0);
     if(type==='rune') drawSealRune(ctx,item,viewer,restingSeal,0,true);
     if(type==='seal-ward') {

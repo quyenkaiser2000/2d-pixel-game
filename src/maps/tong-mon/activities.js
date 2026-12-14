@@ -261,6 +261,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(journeySpeech.textContent!==speech) journeySpeech.textContent=speech;
     journeySpeech.hidden=speechTime===0;
     interactButton.hidden=!nearby;
+    interactButton.toggleAttribute?.('data-tower-hint',nearby===towerKeeper || towerStatues.includes(nearby));
     if(nearby) {
       if(nearby===spiritStone && awakeningAge!==undefined) {
         interactButton.hidden=true;

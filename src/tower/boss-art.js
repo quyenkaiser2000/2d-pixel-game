@@ -1,5 +1,6 @@
 import {canvas,clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {towerBosses} from './enemies.js';
+import {cobraBattleScale} from './cobra-art.js';
 export {drawTowerThreats} from './threat-art.js';
 
 const ink='#14182a',gold='#d89b49',sun='#ffea9f',bronze='#74462c';
@@ -11,7 +12,7 @@ const coats={
   alpha:['#2c1c30','#61233a','#ab3443','#e95437','#fbb36d','#ffdf68'],
   panther:['#151a31','#282645','#394473','#6b76a3','#9eabd1','#92fcff'],
   rhino:['#1b2035','#36415a','#536181','#8196a1','#bdcbbf','#fbc865'],
-  cobra:['#112638','#184848','#27846a','#75be67','#e5ed95','#fc6740'],
+  cobra:['#112638','#184848','#27846a','#75be67','#e5ed95','#9ff565'],
   jade:['#112638','#184848','#27846a','#75be67','#e5ed95','#fc6740'],
   ivory:['#1b2e4c','#436289','#84a9c8','#c0e4e1','#f7ffdf','#70eeff'],
   ape:['#30253b','#665269','#9e8992','#d6ccc0','#fff7de','#ffb868'],
@@ -370,18 +371,19 @@ function picture(kind,phase,frame,pose) {
   return img;
 }
 
-function drawActor(ctx,enemy,time,reduced=false) {
+function drawActor(ctx,enemy,time,reduced=false,cobra) {
   const {kind,phase=1,hidden,facing=1,windup=0,hurt=0,lift=0,moving,shield}=enemy;
   const pose=windup>.4?'cast':moving?'walk':'idle';
   const frame=reduced?0:Math.floor(time*(moving?20:9))%16;
-  const img=picture(kind,phase,frame,pose);
+  const serpent=kind==='cobra' && !!cobra;
+  const img=serpent?cobra(reduced?0:time,reduced?0:windup):picture(kind,phase,frame,pose);
   const size=kind==='sapling'?.5:kind==='cub'?.58:phase>=3?1.15:1;
   const tint=phase>=4?'#fb5436':coats[kind]?.[5]??jade;
   ctx.save();
   ctx.scale(size,size);
   if(hidden) ctx.globalAlpha*=.16;
-  ellipse(ctx,'#08101f6e',0,0,36,9);
-  ellipse(ctx,'#1413277a',0,-2,28,6);
+  ellipse(ctx,'#08101f6e',0,0,serpent?61:36,serpent?11:9);
+  ellipse(ctx,'#1413277a',0,-2,serpent?50:28,serpent?8:6);
   ctx.translate(0,-lift);
   if(shield || phase>=3 || windup>.4) {
     const pulse=reduced?0:Math.sin(time*5)*3;
@@ -399,27 +401,29 @@ function drawActor(ctx,enemy,time,reduced=false) {
     }
   }
   ctx.scale(facing<0?-1:1,1);
-  ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(img,-76-(reduced?0:hurt*18),-118);
+  ctx.imageSmoothingEnabled=serpent;
+  ctx.translate(-76-(reduced?0:hurt*18),serpent?-116.5:-118);
+  ctx.drawImage(img,0,0,152,120);
   if(!reduced && hurt>0) {
     ctx.globalCompositeOperation='lighter';
     ctx.globalAlpha*=clamp(hurt*3,0,.5);
-    ctx.drawImage(img,-76-hurt*18,-118);
+    ctx.drawImage(img,0,0,152,120);
   }
   ctx.restore();
 }
 
-export function drawTowerEnemy(ctx,enemy,time,reduced=false) {
+export function drawTowerEnemy(ctx,enemy,time,reduced=false,cobra) {
   if(enemy.hp<=0) return;
   ctx.save();
   ctx.translate(enemy.x,enemy.y);
-  const scale=enemy.kind==='king'?.86:.76;
+  if(enemy.kind==='cobra') ctx.imageSmoothingQuality='medium';
+  const scale=enemy.kind==='king'?.86:enemy.kind==='cobra'?cobraBattleScale:.76;
   ctx.scale(scale,scale);
-  drawActor(ctx,enemy,time,reduced);
+  drawActor(ctx,enemy,time,reduced,cobra);
   ctx.restore();
 }
 
-export function drawBossPreview(ctx,floor,x,y,scale=1,time=0) {
+export function drawBossPreview(ctx,floor,x,y,scale=1,time=0,cobra) {
   const boss=towerBosses[floor-1];
   if(!boss) return;
   ctx.save();
@@ -431,6 +435,6 @@ export function drawBossPreview(ctx,floor,x,y,scale=1,time=0) {
     drawActor(ctx,{kind:'jade'},time);
     ctx.translate(80,11);
     drawActor(ctx,{kind:'ivory',facing:-1},time+.7);
-  } else drawActor(ctx,boss,time);
+  } else drawActor(ctx,boss,time,false,cobra);
   ctx.restore();
 }

@@ -3,6 +3,8 @@ import {playerCharacter} from '../characters/player.js';
 import {createTowerPanel} from '../ui/tower.js';
 import {applyTower,getTower,grantTowerRewards,weekKey,weeklyChallenge} from './progress.js';
 import {loadWolfArt} from './wolf-art.js';
+import {loadCobraArt} from './cobra-art.js';
+import {loadBearArt} from './bear-art.js';
 import {createTowerSession} from './arena.js';
 import {createTowerAudio} from './boss-sound.js';
 
@@ -84,9 +86,11 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     const startAt=Date.now(),week=weekKey(startAt);
     // Load before the server starts its clock, including direct retries and weekly rotations.
     const guardian=weekly?weeklyChallenge(startAt).order[floor-1]:floor;
-    let wolfArt,accepted;
+    let wolfArt,cobra,bear,accepted;
     try {
       if(guardian===1) wolfArt=await loadWolfArt();
+      if(guardian===2) cobra=await loadCobraArt();
+      if(guardian===3) bear=await loadBearArt();
       accepted=await action({type:'start',floor,weekly,week});
     } catch(error) {
       audio.dispose();
@@ -97,7 +101,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     try{
       const {player:actor}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       actor.name=player.name;
-      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,elementCooldowns:guestCooldowns,
+      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,cobra,bear,elementCooldowns:guestCooldowns,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
         onFinish(won,ms,reason){
           const data=won?applyTower(player,{type:'clear',floor,weekly,week,ms}):fail(reason);
@@ -140,7 +144,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   let nextRefresh=0;
   return {
     get active(){return Boolean(run);},
-    isOpen:panel.isOpen,exit,
+    isOpen:panel.isOpen,previewingGuardian:panel.previewingGuardian,exit,
     update(){
       const now=Date.now();
       if(now<nextRefresh || now-lastUpdate<60000 || run || writing || viewing) return;

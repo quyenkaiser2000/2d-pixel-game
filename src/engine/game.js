@@ -72,7 +72,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     activities?.update(dt);
   }
 
-  function frame(now, resumed = false) {
+  let lastPaint, paintDelta = 0;
+  function frame(now, resumed = false, minPaintMs = 0) {
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     if (!resumed) combat.sampleRenderFrame(now-last);
     last = now;
@@ -86,10 +87,16 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     }
     pvp.update(now, dt);
     combat.updateHUD();
-    draw(dt, now / 1000);
+    paintDelta += dt;
+    if (minPaintMs && !resumed && now-lastPaint < minPaintMs) return;
+    draw(paintDelta, now / 1000);
+    lastPaint = now;
+    paintDelta = 0;
   }
 
   function start() {
+    lastPaint = undefined;
+    paintDelta = 0;
     world.fog?.reveal(hero.x,hero.y,performance.now()<hero.lootLightUntil);
     displayedZone = idleTitle();
     hud.showStatus(displayedZone);

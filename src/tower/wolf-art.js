@@ -5,6 +5,11 @@ import {clamp,ellipse} from '../engine/pixels.js';
 const asset=name=>new URL('../../assets/tower/truc-lam-lang/'+name+'.webp',import.meta.url).href;
 const files={side:asset('guardian'),angles:asset('directions'),court:asset('san-truc')};
 
+export async function loadWolfPreview() {
+  const {side}=await loadAtlases({side:files.side});
+  return side;
+}
+
 export function loadWolfArt(){
   return loadAtlases(files);
 }
@@ -45,17 +50,6 @@ function sprite(ctx,art,direction,pose,scale,flash=0){
     ctx.globalAlpha*=flash;
     draw();
   }
-  ctx.restore();
-}
-
-export function drawWolfPreview(ctx,art,x,y,time) {
-  const beat=time%6;
-  const pose=beat<1.9?0:beat<2.6?1:beat<3.25?7:beat<3.63?1:beat<4.55?6:0;
-  ctx.save();
-  ctx.translate(x+21,y);
-  ellipse(ctx,'#081b24a6',-8,0,106,14);
-  ellipse(ctx,'#05152266',4,0,75,9);
-  sprite(ctx,art,1,pose,.69);
   ctx.restore();
 }
 

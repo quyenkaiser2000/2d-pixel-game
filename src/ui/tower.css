@@ -184,6 +184,10 @@
   background:linear-gradient(#081f28a6,transparent 24%,transparent 57%,#082428b0 72%,#091f28fc);
   box-shadow:inset 0 0 30px #021f24ae;
 }
+.tt-detailed .tt-scene canvas { image-rendering:auto }
+.tt-detailed .tt-scene::before {
+  background:linear-gradient(#081f2899,transparent 24%,transparent 64%,#08242842 74%,#091f28fc 92%);
+}
 .tt-demo .tt-scene::before { background:linear-gradient(transparent 63%,#091f28fc) }
 .tt-rank-label {
   align-self:start;
@@ -431,6 +435,10 @@ body:has(.game-shell[data-tower-battle]) .training-overlay { display:none!import
     width:auto;
     right:calc(var(--mobile-right,var(--inset)) + 64px);
   }
+}
+/* On short desktop layouts the centered action prompt would cover the statues. */
+@media (pointer:fine) and (min-aspect-ratio: 5/3) and (min-width: 861px) {
+  #interact[data-tower-hint] { left:calc(50% + min(31vw, 46vh)) }
 }
 @media (orientation:portrait) {
   .game-shell[data-tower-available] .minimap-tools {

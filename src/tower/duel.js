@@ -17,6 +17,7 @@ import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-i
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
 import {createTowerBattle,towerStart} from './enemies.js';
+import {pickCobra} from './cobra-art.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -232,9 +233,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   return {hero,world,combat,effects,advance,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
     pick(x,y){
-      const hit=available().find(e=>e.kind==='wolf'
-        ? ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1
-        : Math.hypot(e.x-x,e.y-18-y)<=e.radius+18);
+      const hit=available().find(e=>{
+        if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
+        if(e.kind==='cobra') return pickCobra(x-e.x,y-e.y);
+        if(e.kind==='bear') return ((e.x-x)/46)**2+((e.y-46-y)/56)**2<=1;
+        return Math.hypot(e.x-x,e.y-18-y)<=e.radius+18;
+      });
       if(hit) lock=hit.id;
       return !!hit;
     },

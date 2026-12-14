@@ -746,7 +746,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   return {hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
     lockTrainingAt, lockedTrainingTarget, lockWildCraneAt, lockedWildCrane,
-    canAutoCombat, autoTarget, autoCandidates, lockAutoTarget,
+    canAutoCombat, autoTarget, autoCandidates, lockAutoTarget, lockedTargetId:()=>lockedId,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword,
     announceMoonSword() {
       publishAction();

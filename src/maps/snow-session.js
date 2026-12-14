@@ -311,6 +311,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
 
   return {world,start,frame,advance,blur,cancelRun,advanceAmbient:combat.advanceAmbient,
     autoTarget, clearAutoTarget, canAutoCombat:()=>true,
+    lockedTargetId:()=>enemy.encounter.targeted?'wolf':lockedCamp?.id??pvp.lockedTargetId(),
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
     meditationReady:combat.meditationReady,
     toggleMount:combat.toggleMount,
@@ -332,6 +333,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     },
     dispose(){ offHuntDefeat(); cancelRun(); combat.stopMeditation(); pvp.dispose(); },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
+    routeNearest:()=>autoRun.nearest,
+    // Hidden tab: send the position after background movement without drawing a frame.
+    network(now,dt){ pvp.update(now,dt); },
     restorePosition(x,y){
       if (!(x>=0 && y>=0 && x<world.mapWidth && y<world.mapHeight && world.canWalk(x,y))) return;
       combat.stopMeditation();

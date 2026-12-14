@@ -112,7 +112,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
-    autoTarget:pvp.autoTarget, canAutoCombat:pvp.canAutoCombat, clearAutoTarget:pvp.unlockPlayer,
+    autoTarget:pvp.autoTarget, canAutoCombat:pvp.canAutoCombat, clearAutoTarget:pvp.unlockPlayer, lockedTargetId:pvp.lockedTargetId,
     meditationReady:combat.meditationReady,
     combatRecovery:combat.combatRecovery,
     toggleMount:combat.toggleMount,
@@ -139,6 +139,9 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       Object.assign(hero,{x,y});
     },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
+    routeNearest:()=>autoRun.nearest,
+    // Hidden tab: send the position after background movement without drawing a frame.
+    network(now,dt){ pvp.update(now,dt); },
     ...controls,
     target:() => pvp.cycleTarget(),
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.

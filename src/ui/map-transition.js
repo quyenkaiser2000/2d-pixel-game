@@ -2,6 +2,15 @@ import {setText} from './hud.js';
 
 const minimumLoadingMs = 1000;
 
+// Animations do not advance in a hidden tab, so their `finished` never settles there.
+// Resolves at once when the tab is hidden, or as soon as it becomes hidden.
+function untilHidden(signal) {
+  if (document.hidden) return Promise.resolve();
+  return new Promise(resolve => {
+    document.addEventListener('visibilitychange', () => { if (document.hidden) resolve(); }, {signal});
+  });
+}
+
 export function bindMapTransition(overlay, reducedMotion) {
   const fog = overlay.querySelector('.map-transition-fog');
   const content = overlay.querySelector('.map-transition-content');
@@ -48,7 +57,9 @@ export function bindMapTransition(overlay, reducedMotion) {
     // Animation timelines can advance in large ticks when a browser tab is backgrounded.
     const minimum = new Promise(resolve => setTimeout(resolve,minimumLoadingMs));
     sweepFog(-24,0,175);
-    const cover = fade(opacity, 1, 175, minimumLoadingMs).finished.catch(() => {});
+    const waiting = new AbortController();
+    const cover = Promise.race([fade(opacity, 1, 175, minimumLoadingMs).finished.catch(() => {}), untilHidden(waiting.signal)])
+      .finally(() => waiting.abort());
     return Promise.all([minimum,cover]);
   }
 

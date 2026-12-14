@@ -55,6 +55,7 @@ import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
+import { createBackgroundClock } from './engine/background-clock.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindMobileFeatureMenu, mobileLandscapeQuery } from './ui/mobile-feature-menu.js';
 import { bindMobileFullscreen } from './ui/mobile-fullscreen.js';
@@ -1197,9 +1198,23 @@ async function toggleMount(fromPanel = false, selected) {
 }
 
 const autoButton=document.querySelector('#auto-combat-button');
-const autoCombat=createAutoCombat(active=>autoButton.setAttribute('aria-pressed',String(active)));
+// Auto chỉ bật/tắt bằng nút Auto. Đang bật thì nút luôn bấm được (để tắt), kể cả ở bản đồ không cho auto.
+let autoAllowedHere=true;
+function syncAutoButton() {
+  autoButton.disabled=!autoAllowedHere && !autoCombat.active;
+}
+const autoCombat=createAutoCombat(active=>{
+  autoButton.setAttribute('aria-pressed',String(active));
+  syncAutoButton();
+});
 
 autoButton.addEventListener('click',()=>{
+  if (autoCombat.active) {
+    autoCombat.toggle();
+    showStatus('Đã tắt Auto');
+    autoButton.blur();
+    return;
+  }
   if (pendingMap || isDialogOpen() || playBlocked || !liveHero || liveHero.hp<=0) return;
   if (autoCombat.toggle(game)) {
     clearSkillAim();
@@ -1306,33 +1321,33 @@ const input = createInput(hud, {
   cancelSkillPress:swordAim.clear,
   useSkill(slot,event,button) {
     if (!game || pendingMap || !liveHero || isDialogOpen()) return;
-    autoCombat.stop({keepTarget:practicePath==='sword'});
+    autoCombat.interrupt();
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const skill=liveHero.player.skillBook.skillAt(slot);
     if (!skill || liveHero.hp<=0 || liveHero.qi<swordQiCost(liveHero.player,skill)) return;
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
-  dash: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.dash(); },
-  jump: () => { autoCombat.stop({keepTarget:practicePath==='sword'}); if (!pendingMap) game?.jump(); },
+  dash: () => { autoCombat.interrupt(); if (!pendingMap) game?.dash(); },
+  jump: () => { autoCombat.interrupt(); if (!pendingMap) game?.jump(); },
   mount:() => toggleMount(),
   meditate: () => {
-    autoCombat.stop();
+    autoCombat.interrupt();
     if (pendingMap || !liveHero) return;
     liveHero.cultivationIntent = false;
     game?.toggleMeditation();
   },
-  target: () => { autoCombat.stop(); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
+  target: () => { autoCombat.interrupt({retarget:true}); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
   interact: () => { if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     if (practicePath==='sword') game?.clearInputs?.();
-    autoCombat.stop();
+    autoCombat.interrupt();
     if (clearSkillAim()) return;
     game?.cancelRun?.();
     game?.stopMeditation();
     if (chapterRoute) clearChapterRoute('Đã dừng dẫn đường.');
   },
-  blur: () => { autoCombat.stop(); clearSkillAim(); mousePoint = undefined; game?.blur(); }
+  blur: () => { clearSkillAim(); mousePoint = undefined; game?.blur(); }
 });
 bindMobileFullscreen(mobileFullscreenButton, mobileFullscreenDialog, mobileLandscape, openDialog, input.clear);
 mobileLandscape.addEventListener('change', () => {
@@ -1575,7 +1590,8 @@ mapOverview.addEventListener('click',async event=>{
   const activeGame=game, token=Symbol();
   mapRouteRequest=token;
   setText(mapRouteHint,'Đang tìm đường…');
-  const found=await activeGame.goTo(point.x,point.y);
+  // Điểm bị chặn hoặc nằm ở vùng không nối tới: đi đến chỗ gần nhất có thể tới.
+  const found=await activeGame.goTo(point.x,point.y,{nearest:true});
   if(mapRouteRequest!==token || game!==activeGame || !mapDialog.open) return;
   mapRouteRequest=undefined;
   if(!found){
@@ -1584,6 +1600,7 @@ mapOverview.addEventListener('click',async event=>{
   }
   input.clear();
   mapDialog.close();
+  if(activeGame.routeNearest?.()) showStatus('Đang đi đến vị trí gần nhất có thể tới.');
 });
 mapDialog.addEventListener('close',()=>{
   if(!mapDialog.open && mapRouteRequest){
@@ -1694,12 +1711,14 @@ view.addEventListener('pointerdown', async event => {
   }
   if (!point || event.button===0 && craneCaptureTarget) return;
   if (settings.controlMode() !== 'mouse' || event.pointerType === 'touch') {
-    if (event.button===0 && (game.pickWildCrane?.(point.x,point.y,autoCombat.stop) ||
-        game.pickTrainingTarget?.(point.x,point.y,autoCombat.stop))) event.preventDefault();
+    const follow=()=>autoCombat.interrupt({retarget:true});
+    if (event.button===0 && (game.pickWildCrane?.(point.x,point.y,follow) ||
+        game.pickTrainingTarget?.(point.x,point.y,follow))) event.preventDefault();
     return;
   }
   event.preventDefault();
-  autoCombat.stop({keepTarget:practicePath==='sword' && event.button===2});
+  // Bấm lên màn hình không tắt Auto: chuột trái khoá mục tiêu để Auto đánh tiếp, chuột phải tạm dừng để đi tới đó.
+  autoCombat.interrupt({retarget:event.button===0});
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
@@ -1722,7 +1741,7 @@ for (const dialog of [mapDialog, featureDialog]) {
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
 }
 targetButton.addEventListener('click', () => {
-  autoCombat.stop();
+  autoCombat.interrupt({retarget:true});
   if (!pendingMap) game?.target?.();
   targetButton.blur();
 });
@@ -1908,13 +1927,15 @@ async function walkToDeparture(id) {
   const point=travelPoint(activeMap,id);
   if (!onlineAccount || !game || !point || atTravelPoint(activeMap,id,liveHero)) return true;
   const token=++departureToken, session=game, from=activeMap, hero=liveHero;
-  if (!await game.goTo(...point,{arrivalRadius:42})) {
+  // Dừng sâu trong vòng 64 px máy chủ cho phép, để vị trí phía máy chủ lệch vài px vẫn được đổi bản đồ.
+  if (!await game.goTo(...point,{arrivalRadius:24})) {
     showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
     return false;
   }
   showStatus(`Đang đi tới điểm chuyển bản đồ để sang ${maps.get(id)?.name ?? id}…`);
   for (;;) {
-    await new Promise(resolve=>setTimeout(resolve,120));
+    // Chờ theo nhịp game (cả khi tab ẩn), không dùng setTimeout vốn bị trình duyệt làm chậm ở tab nền.
+    await nextTick();
     // Chọn đích khác, đổi bản đồ hoặc phiên chơi mới: bỏ chuyến này.
     if (token!==departureToken || game!==session || activeMap!==from || liveHero!==hero || pendingMap) return false;
     if (atTravelPoint(activeMap,id,liveHero)) return true;
@@ -1959,7 +1980,7 @@ function mapEntryIssue(id) {
 async function showMap(id, route) {
   if(tower?.active) return false;
   towerApproach=undefined;
-  autoCombat.stop();
+  autoCombat.interrupt();
   if (playBlocked) return;
   const map = maps.get(id);
   if (!player || !map) return;
@@ -2093,7 +2114,8 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
-    autoButton.disabled=safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id);
+    autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
+    syncAutoButton();
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
     if (!nextGame.interact) hud.interactButton.hidden = true;
     view.setAttribute('aria-label', map.name + '. Dùng WASD hoặc phím mũi tên để di chuyển.');
@@ -2147,6 +2169,16 @@ function saveGuestJourney() {
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
 let lastHiddenTick;
+// Promises waiting for the next game tick (animation frame, or the background clock while hidden).
+const tickWaiters=[];
+const nextTick=()=>new Promise(resolve=>tickWaiters.push(resolve));
+// Frames stop or stall (hidden tab, slow frame): advance the game without drawing.
+function tickWithoutFrames() {
+  const now = performance.now();
+  if (now-lastAnimationFrame >= 100) tick(now);
+}
+// Timers are throttled in a hidden tab (once a second, later once a minute): a worker keeps the beat there.
+const backgroundClock=createBackgroundClock(tickWithoutFrames);
 let lastPracticeSave = 0;
 let lastPracticeTick = performance.now();
 
@@ -2157,6 +2189,7 @@ function resetFrameSampling() {
 }
 
 function tick(now) {
+  for (const resolve of tickWaiters.splice(0)) resolve();
   if (playBlocked) return;
   const hidden = document.hidden;
   const previousHiddenTick = lastHiddenTick;
@@ -2167,6 +2200,7 @@ function tick(now) {
     if (previousHiddenTick !== undefined && game && !tower?.active) {
       // Background timers can be delayed. Process elapsed time with the usual collision steps.
       let cursor = previousHiddenTick;
+      const moving = Boolean(liveHero?.destination);
       while (cursor < now && liveHero?.destination) {
         const step = Math.min(50, now - cursor);
         game.advance(step / 1000);
@@ -2174,6 +2208,8 @@ function tick(now) {
       }
       // Movement steps already include ambient effects and restoration.
       game.advanceAmbient(Math.max(0,now-cursor)/1000);
+      // Report the new position so the server follows the hero while the tab is hidden.
+      if (moving && hidden) game.network?.(now, (now-previousHiddenTick)/1000);
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
@@ -2183,9 +2219,10 @@ function tick(now) {
       }
       syncOnlinePractice();
       const axes=input.axes();
-      if (practicePath==='sword' && (axes.x || axes.y)) autoCombat.stop({keepTarget:true});
-      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
-        followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
+      if (axes.x || axes.y) autoCombat.interrupt();
+      // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
+      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute || craneCaptureTarget ||
+        followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
       if(tower?.active){
         game.frame(now);
         swordAim.current();
@@ -2278,13 +2315,17 @@ function frame(now) {
 document.addEventListener('visibilitychange', () => {
   resetFrameSampling();
   if (document.hidden) {
-    autoCombat.stop();
+    // Không tắt Auto khi chuyển tab: tạm dừng và đánh tiếp khi quay lại.
+    autoCombat.interrupt();
     if (!pendingMap) saveGuestJourney();
     input.clear();
     game?.blur();
     lastHiddenTick = lastAnimationFrame;
+    backgroundClock.start();
   } else {
-    tick(lastAnimationFrame);
+    backgroundClock.stop();
+    // Catch up to the present; the next animation frame then resumes drawing.
+    tick(performance.now());
   }
 });
 window.addEventListener('pagehide', () => {
@@ -2323,7 +2364,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 saveProgressNow = accounts.saveNow;
 async function leaveIceDungeon() {
   if (pendingMap || !dungeons.has(activeMap)) return;
-  const destination=dungeonReturnMap ?? defaultMap;
+  const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? defaultMap;
   if (await showMap(destination)) {
     dungeonReturnMap=undefined;
     rememberMapInUrl(destination);
@@ -2460,7 +2501,7 @@ const mountSite=site=>craneSites.includes(site)||Boolean(groundBySite(site));
 function captureWildCrane(bird) {
   if (harvesting) return;
   harvesting=true;
-  autoCombat.stop();
+  autoCombat.interrupt();
   clearSkillAim();
   game?.cancelRun?.();
   input.clear();
@@ -2790,7 +2831,7 @@ for (const button of document.querySelectorAll('.dungeon-leave')) {
       if (mapDialog.open) mapDialog.close();
       if (dungeons.has(activeMap)) return await leaveIceDungeon();
       // Rời biển: về bản đồ lúc vào (máy chủ cũng chỉ cho về đó); tải lại trang thì về Vọng Triều.
-      const destination=dungeonReturnMap ?? 'vong-trieu';
+      const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
       if (await showMap(destination)) {
         dungeonReturnMap=undefined;
         rememberMapInUrl(destination);
@@ -2813,7 +2854,7 @@ const worldBossPanel=bindWorldBoss(document.querySelector('#world-boss-dialog'),
     else worldBossEntry=false;
   },
   async leave() {
-    const destination=dungeonReturnMap ?? 'vong-trieu';
+    const destination=presence.me()?.returnMap ?? dungeonReturnMap ?? 'vong-trieu';
     if (await showMap(destination)) {
       dungeonReturnMap=undefined;
       rememberMapInUrl(destination);
@@ -2870,7 +2911,7 @@ async function approachTower(item){
   if(Math.hypot(liveHero.x-item.x,liveHero.y-item.y)<54) return hud.onTower(item);
   if(flyingCrane || followingRequiredTrainingRoute()) return;
   towerApproach=undefined;
-  autoCombat.stop();
+  autoCombat.interrupt();
   if(chapterRoute) clearChapterRoute();
   const current=game;
   const found=await game.goTo(item.x-(item.rank?0:38),item.y+(item.rank?18:12),{arrivalRadius:6});
@@ -2884,7 +2925,7 @@ hud.onTower=item=>{
   towerApproach=undefined;
   game.cancelRun();
   game.stopMeditation();
-  autoCombat.stop();
+  autoCombat.interrupt();
   tower.open(item);
 };
 
@@ -2899,25 +2940,27 @@ function initTower(){
       showNextForgeNews();
     },
     enter(session){
-      autoCombat.stop();
+      autoCombat.interrupt();
       input.clear();
       game.cancelRun();
       game.blur();
-      towerReturn={game,practicePath,autoDisabled:autoButton.disabled};
+      towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
       game=session;
       showPracticePath('sword');
-      autoButton.disabled=false;
+      autoAllowedHere=true;
+      syncAutoButton();
       shell.setAttribute('data-tower-battle','');
       mapName.textContent='Thanh Mộc Cảnh';
       resetFrameSampling();
     },
     leave(){
-      autoCombat.stop();
+      autoCombat.interrupt();
       input.clear();
       if(!towerReturn) return;
       game=towerReturn.game;
       showPracticePath(towerReturn.practicePath);
-      autoButton.disabled=towerReturn.autoDisabled;
+      autoAllowedHere=towerReturn.autoAllowed;
+      syncAutoButton();
       towerReturn=undefined;
       shell.removeAttribute('data-tower-battle');
       mapName.textContent=maps.get(activeMap).name;
@@ -2992,7 +3035,4 @@ accounts.init().then(async ({account, offline}) => {
 });
 setInterval(() => rewards.scan(player), 120);
 requestAnimationFrame(frame);
-setInterval(() => {
-  const now = performance.now();
-  if (now-lastAnimationFrame >= 100) tick(now);
-}, 33);
+setInterval(tickWithoutFrames, 33);

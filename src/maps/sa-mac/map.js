@@ -1,4 +1,4 @@
-import {cameraRecoil} from '../../effects/sword-response.js';
+import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
@@ -197,40 +197,17 @@ export function createMap(ctx,atlases) {
     const initial=canvasViewport(ctx);
     const monumentFraming=()=>clamp((court.bottom+150-hero.y)/328,0,1)*
       clamp((480-Math.abs(hero.x-monument.x))/175,0,1);
-    const cameraLeft=(width,userZoom)=>{
-      const lead=(hero.x-monument.x)*monumentFraming()*.74;
-      const offset=userZoom>1 ? clamp(lead,-width*.39,width*.39) : lead;
-      return clamp(hero.x-offset-width/2,0,mapWidth-width);
-    };
-    const cameraTop=height=>{
-      const nearGate=clamp(1-Math.hypot((hero.x-gate.x)/220,(hero.y-gate.y-59)/220),0,1);
-      const ideal=(hero.y-height/2-42-78*nearGate)*(1-monumentFraming());
-      const courtView=clamp((hero.y-court.top-64)/106,0,1)*
-        clamp((court.width/2+55-Math.abs(hero.x-court.x))/130,0,1);
-      const courtTop=ideal+(court.top-139-ideal)*courtView;
-      return clamp(Math.max(ideal,courtTop,hero.y-height*.84),0,mapHeight-height);
-    };
     const cameraZoom=()=>(.92-.31*monumentFraming())*mountZoomTarget(hero);
-    let userZoom=manualZoom(0,effects.reducedEffects.matches);
-    let zoom=Math.max(cameraZoom()*userZoom,initial.width/mapWidth,initial.height/mapHeight);
-    let width=initial.width/zoom,height=initial.height/zoom;
-    let cx=cameraLeft(width,userZoom),cy=cameraTop(height);
+    let zoom=Math.max(cameraZoom()*manualZoom(0,effects.reducedEffects.matches),initial.width/mapWidth,initial.height/mapHeight);
     return (dt,time)=>{
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
       const ease=reduced ? 1 : -Math.expm1(-6*dt);
-      userZoom=manualZoom(dt,reduced);
+      const userZoom=manualZoom(dt,reduced);
       zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,zoom+(cameraZoom()*userZoom-zoom)*ease);
-      const nextWidth=viewport.width/zoom,nextHeight=viewport.height/zoom;
-      cx+=(width-nextWidth)/2;
-      cy+=(height-nextHeight)/2;
-      width=nextWidth;height=nextHeight;
-      cx+=(cameraLeft(width,userZoom)-cx)*ease;
-      cy+=(cameraTop(height)-cy)*ease;
+      const width=viewport.width/zoom,height=viewport.height/zoom;
       const density=ctx.canvas.width/viewport.width*zoom;
-      const recoil=cameraRecoil(effects,density,'desert');
-      const left=clamp(Math.round((cx+recoil.x)*density)/density,0,mapWidth-width);
-      const top=clamp(Math.round((cy+recoil.y)*density)/density,0,mapHeight-height);
+      const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;

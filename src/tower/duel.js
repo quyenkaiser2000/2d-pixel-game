@@ -11,7 +11,7 @@ import {swordGuardEffect} from '../skills/sword-guard.js';
 import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
-import {createTowerBattle} from './enemies.js';
+import {createTowerBattle,towerStart} from './enemies.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -32,8 +32,8 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
   const guardian=challenge?challenge.order[floor-1]:floor;
-  // Diagonal opening keeps the 244-unit gap, clear of the HUD and hotbar.
-  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:guardian===1?[548,417]:[480,472],
+  // Open side-on at the same 244-unit range, clear of the HUD on a centered camera.
+  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:towerStart(guardian),
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
     environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
@@ -58,7 +58,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
   const controlsInput={axes,isBlocked:()=>input?.isBlocked?.()??false};
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
   const {hero}=character;
-  hero.direction=guardian===1?-3:-2;
+  hero.direction=-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player)};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);

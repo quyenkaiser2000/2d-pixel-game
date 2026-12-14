@@ -3,8 +3,9 @@ import {drawNameplate} from '../characters/nameplate.js';
 import {gameFont} from '../engine/game-font.js';
 import {clamp,ellipse} from '../engine/pixels.js';
 import {drawTowerEnemy,drawTowerThreats} from './boss-art.js';
-import {drawForest,drawLeaves} from './forest.js';
-import {courtView,drawCourt,drawWolfWind,spiritLeaves} from './bamboo-court.js';
+import {drawForest,drawLeaves,forestView} from './forest.js';
+import {courtView,drawCourt,spiritLeaves} from './bamboo-court.js';
+import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
 import {createWolfRenderer,wolfFrame} from './wolf-art.js';
 import {createTowerDuel} from './duel.js';
 import {towerTimeLimit} from './progress.js';
@@ -51,24 +52,17 @@ export function createTowerSession(player,options){
     const state=wolf && send && !victory?wolfFrame(duel.state(),time-receivedAt):duel.state();
     const {width,height}=ctx.canvas;
     const focus=wolf?state.enemies[0]:duel.focus();
-    if(wolf) {
-      ({cx,cy,density}=courtView(width,height,hero));
-    } else {
-      density=Math.max(width/1260,height/790,Math.min(width/955,height/625));
-      const w=width/density,h=height/density;
-      const towards=(a,b)=>a+clamp((b-a)*.4,-86,86);
-      const targetX=towards(hero.x,focus?.x??480),targetY=towards(hero.y,focus?.y??320);
-      cx=Math.round(480+(targetX-480)*.72-w/2);
-      cy=Math.round(320+(targetY-320)*.69-h*.52);
-    }
+    ({cx,cy,density}=(wolf?courtView:forestView)(width,height,hero));
     ctx.save();
     try{
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
       if(wolf) drawCourt(ctx,wolfArt,time,reduced);
       else drawForest(ctx,time,reduced);
-      if(!victory) drawTowerThreats(ctx,state,reduced);
-      if(wolf && !victory && !reduced) drawWolfWind(ctx,state);
+      if(!victory) {
+        if(wolf) drawWolfThreats(ctx,state.attacks,reduced);
+        else drawTowerThreats(ctx,state,reduced);
+      }
       combat.drawSwordGround(ctx,project);
       if(focus && !victory){
         const {x,y,radius}=focus;
@@ -83,14 +77,17 @@ export function createTowerSession(player,options){
       actor.drawAfterimages();
       const enemies=wolf?state.enemies:state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
       const enemyArt=e=>wolf?wolf(ctx,e,hero,state,reduced,fade):drawTowerEnemy(ctx,e,time,reduced);
-      for(const e of enemies) if(e.y<=hero.y) enemyArt(e);
+      // At the same depth keep the player visible in front of the wolf's muzzle.
+      const depth=hero.y+(wolf?15:0);
+      for(const e of enemies) if(e.y<=depth) enemyArt(e);
       actor.drawHero();
-      for(const e of enemies) if(e.y>hero.y){
+      for(const e of enemies) if(e.y>depth){
         ctx.save();
-        if(Math.abs(e.x-hero.x)<(wolf?56:e.radius+15) && e.y-hero.y<(wolf?83:e.radius*2)) ctx.globalAlpha=.65;
+        if(Math.abs(e.x-hero.x)<(wolf?66:e.radius+15) && e.y-hero.y<(wolf?83:e.radius*2)) ctx.globalAlpha=wolf?.4:.65;
         enemyArt(e);
         ctx.restore();
       }
+      if(wolf && !victory) drawWolfImpacts(ctx,state.attacks,reduced);
       effects.drawCombatMotes();
       effects.drawPowder();
       drawLeaves(ctx,time,reduced);
@@ -116,9 +113,10 @@ export function createTowerSession(player,options){
       ctx.restore();
       for(const n of numbers){
         const age=state.elapsed-n.at+fade*.56;
+        const side=wolf && n.type==='hurt'?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+n.amount+(n.critical?'!':''),
-          Math.round(n.x+((n.id%3)-1)*15),Math.round(n.y-(wolf && n.type==='damage'?78:30)-age*51),
+          Math.round(n.x+side),Math.round(n.y-(wolf && n.type==='damage'?78:30)-age*51),
           n.type==='hurt'?'#ff947a':n.type==='heal'?'#a7ff9e':n.critical?'#ffce55':'#fffde4',(n.critical?15:10)*legibility);
       }
     }finally{ctx.restore();}

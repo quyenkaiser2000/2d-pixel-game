@@ -2,7 +2,7 @@ import {sectMarkers} from './minimap.js';
 import {towerHall,towerKeeper,towerStatues,towerSolidAt} from '../../tower/site.js';
 import {drawTowerSite,towerSprite} from '../../tower/site-art.js';
 import {statueImage} from '../../tower/statues.js';
-import {cameraRecoil} from '../../effects/sword-response.js';
+import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {deerFormationDepth} from '../../characters/deer-art.js';
 import { drawAwakeningSky, drawSpiritStone } from './awakening-art.js';
@@ -493,24 +493,9 @@ export function createMap(ctx,atlases) {
       const sealZoom=Math.max(.5,Math.min(viewport.width/420,viewport.height*(safeFeet-.06)/Math.max(1,sealSpan)));
       const zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,
         (fitted+atSeal*(Math.min(fitted,sealZoom)-fitted))*mountZoomTarget(hero)*userZoom);
-      const lead=32+reveal*39+inCourt*24+atHall*182+atIsland*46+atMaple*61+atSword*95+
-        atLibrary*89+atHerbHall*103+atGreatGate*70+atTower*135+Math.max(atMoon*91,atGrove*96);
-      const arrival=clamp((hero.x-2200)/140,0,1)*clamp((2520-hero.x)/181,0,1)*
-        clamp((hero.y-526)/53,0,1)*clamp((747-hero.y)/85,0,1);
-      const eastLead=arrival*Math.min(118,viewport.width*.15/zoom);
-      const height=viewport.height/zoom;
-      const hallLead=hero.y-hallRoof-(.5-safeRoof)*height;
-      const sealLead=sealSpan-groundDepth-.44*height;
-      const towerLead=hero.y-towerHall.y+towerHall.h-towerHall.anchor-(.5-safeRoof)*height;
-      const lookAhead=Math.min(lead+Math.max(0,hallLead-lead)*atHall+Math.max(0,sealLead-lead)*atSeal+Math.max(0,towerLead-lead)*atTower,
-        (safeFeet-.5)*height-groundDepth);
-      return {zoom,eastLead,lookAhead,groundDepth,northLimit:-78*atHall};
+      return {zoom,northLimit:-78*atHall};
     }
-    const viewport=canvasViewport(ctx);
-    const opening=framing(viewport,manualZoom(0,effects.reducedEffects.matches));
-    const initialW=viewport.width/opening.zoom, initialH=viewport.height/opening.zoom;
-    const camera={x:clamp(hero.x-initialW/2+opening.eastLead,0,mapWidth-initialW),
-      y:clamp(hero.y-initialH/2-opening.lookAhead,opening.northLimit,mapHeight-initialH),zoom:opening.zoom};
+    let currentZoom=framing(canvasViewport(ctx),manualZoom(0,effects.reducedEffects.matches)).zoom;
     let lastFootX=hero.x,lastFootY=hero.y,headingX=0,headingY=-1;
 
     return function draw(dt,time) {
@@ -535,22 +520,12 @@ export function createMap(ctx,atlases) {
       }
       const viewport=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const {zoom,eastLead,lookAhead,groundDepth,northLimit}=framing(viewport,manualZoom(dt,reduced));
+      const {zoom,northLimit}=framing(viewport,manualZoom(dt,reduced));
       const ease=reduced ? 1 : -Math.expm1(-dt*5);
-      camera.zoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,camera.zoom+(zoom-camera.zoom)*ease);
-      const width=viewport.width/camera.zoom,height=viewport.height/camera.zoom;
-      const cxTarget=clamp(hero.x-width/2+eastLead,0,mapWidth-width);
-      const cyTarget=clamp(hero.y-height/2-lookAhead,northLimit,mapHeight-height);
-      // Nhân vật ở ngoài khung hình (vừa truyền tống về, khôi phục vị trí) thì nhảy camera tới luôn, không trượt qua cả map.
-      const jumped=Math.abs(cxTarget-camera.x)>width || Math.abs(cyTarget-camera.y)>height;
-      camera.x+=jumped?cxTarget-camera.x:(cxTarget-camera.x)*ease;
-      camera.y+=jumped?cyTarget-camera.y:(cyTarget-camera.y)*ease;
-      // At the hall the composition leads the player without pushing their feet into the hotbar.
-      camera.y=Math.max(camera.y,Math.min(mapHeight-height,hero.y-height*safeFeet+groundDepth));
-      const density=ctx.canvas.width/viewport.width*camera.zoom;
-      const recoil=cameraRecoil(effects,density,'sect');
-      const cx=clamp(Math.round((camera.x+recoil.x)*density)/density,0,mapWidth-width);
-      const cy=clamp(Math.round((camera.y+recoil.y)*density)/density,northLimit,mapHeight-height);
+      currentZoom=Math.max(viewport.width/mapWidth,viewport.height/mapHeight,currentZoom+(zoom-currentZoom)*ease);
+      const width=viewport.width/currentZoom,height=viewport.height/currentZoom;
+      const density=ctx.canvas.width/viewport.width*currentZoom;
+      const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density,northLimit);
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
@@ -646,12 +621,12 @@ export function createMap(ctx,atlases) {
       effects.drawCombatMotes();
       effects.drawPowder();
       // Keep the glyph above scenery and at a consistent size as the camera zooms.
-      const markerMargin=25/camera.zoom;
+      const markerMargin=25/currentZoom;
       for(const {id,x,y,h=43} of guideObjects) {
         const head=y-h-5;
         if(x<cx-markerMargin || x>cx+width+markerMargin || head<cy || head>cy+height+markerMargin) continue;
         const marker=journey?.questMarker?.(id);
-        if(marker) drawQuestMarker(ctx,x,head,marker,camera.zoom);
+        if(marker) drawQuestMarker(ctx,x,head,marker,currentZoom);
       }
       drawTrainingDamage(ctx,trainingPosts,reduced);
       ctx.restore();

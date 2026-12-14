@@ -1,3 +1,4 @@
+import {centeredView} from '../engine/player-camera.js';
 import {cameraRecoil} from '../effects/sword-response.js';
 import {kheTrucLayout,kheTrucCanWalk,kheWaterAt as waterAt,kheTerrainNoise as terrainNoise} from './khe-truc-layout.js';
 import { canvas, canvasViewport, clamp, detailLine, ellipse, pixel, polygon, randomFrom } from '../engine/pixels.js';
@@ -5,7 +6,7 @@ import { plantBend } from '../effects/plant-motion.js';
 import { createTrainingTargets, drawTarget, drawTrainingDamage } from '../npcs/training-target.js';
 import {groundBranches,groundBySite} from '../characters/mount-stable.js';
 import {drawWildTiger} from '../characters/tiger-art.js';
-import {deerFormationDepth,drawWildDeer} from '../characters/deer-art.js';
+import {drawWildDeer} from '../characters/deer-art.js';
 import {craneFlockGuide,craneRoutes,craneSites,craneProfile} from '../characters/crane.js';
 import {drawWildCrane} from '../characters/crane-flight-art.js';
 import {presence} from '../net/presence.js';
@@ -377,17 +378,7 @@ export function createMap(ctx, atlases) {
     const hallFraming=()=>clamp((473-hero.y)/112,0,1)*clamp((370-Math.abs(hero.x-640))/178,0,1);
     const seekZoom=framing=>(.94-.15*framing)*mountZoomTarget(hero);
     const minZoom=()=>Math.max(screenWidth/mapWidth,screenHeight/(mapHeight-layout.northView));
-    const frame=(width,height,framing)=>{
-      const depth=deerFormationDepth(hero.mounted);
-      const lead=76+18*framing;
-      // Keep the front of the seal above the hotbar even at maximum zoom.
-      const offset=depth ? Math.min(lead,height*.24-depth) : lead;
-      return [clamp(hero.x-width/2,0,mapWidth-width),
-        clamp(hero.y-height/2-offset,layout.northView,mapHeight-height)];
-    };
-    const startingFraming=hallFraming();
-    let zoom=Math.max(minZoom(),seekZoom(startingFraming)*manualZoom(0,reducedEffects.matches));
-    let [cameraX,cameraY]=frame(screenWidth/zoom,screenHeight/zoom,startingFraming);
+    let zoom=Math.max(minZoom(),seekZoom(hallFraming())*manualZoom(0,reducedEffects.matches));
 
     function drawWindMark({x,y},pulse) {
       ellipse(ctx,'#447e725a',x,y+1,19,7);
@@ -410,23 +401,15 @@ export function createMap(ctx, atlases) {
       const targetZoom=seekZoom(framing)*manualZoom(dt,reduced);
       zoom=Math.max(minZoom(),zoom+(targetZoom-zoom)*ease);
       const width=Math.min(mapWidth,screenWidth/zoom),height=Math.min(mapHeight-layout.northView,screenHeight/zoom);
-      const [targetX,targetY]=frame(width,height,framing);
-      cameraX+=(targetX-cameraX)*ease;
-      cameraY+=(targetY-cameraY)*ease;
-      // As in Liên Vụ Đàm, align the camera to pixels of the canvas, not the world.
       const density=ctx.getTransform().a*zoom;
-      const recoil=cameraRecoil(effects,density,'axis');
-      const left=clamp(Math.round((cameraX+recoil.x)*density),
-        0,Math.floor((mapWidth-width)*density));
-      const top=clamp(Math.round((cameraY+recoil.y)*density),
-        Math.ceil(layout.northView*density),Math.floor((mapHeight-height)*density));
-      const cx=left/density,cy=top/density;
+      const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density,layout.northView);
+      const recoil=cameraRecoil(effects,density,'axis'); // Only affects drifting snow.
       const sourceX=Math.floor(cx),sourceY=Math.floor(cy);
       const sourceWidth=Math.min(mapWidth,Math.ceil(cx+width))-sourceX;
       const sourceHeight=Math.min(mapHeight,Math.ceil(cy+height))-sourceY;
       ctx.save();
       ctx.imageSmoothingEnabled=false;
-      ctx.setTransform(density,0,0,density,-left,-top);
+      ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
       ctx.drawImage(ground,sourceX,sourceY,sourceWidth,sourceHeight,sourceX,sourceY,sourceWidth,sourceHeight);
       drawExposedGround(cx,cy,width,height);
       const pond=layout.pond;

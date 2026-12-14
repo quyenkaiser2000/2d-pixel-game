@@ -1,3 +1,4 @@
+import {centeredView} from '../engine/player-camera.js';
 import {entrancePerson} from '../npcs/people.js';
 import {cameraRecoil,swordFighter} from '../effects/sword-response.js';
 import {wolfGaitLift, wolfRunPose, wolfWalkFrame} from '../characters/snow-wolf-motion.js';
@@ -316,7 +317,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const waterLights = Array.from({length: 76}, () => ({
     y:range(0,mapHeight), offset:range(-riverHalfWidth*.53,riverHalfWidth*.53), phase:range(0,6.28)
   }));
-  const camera = {x: hero.x - width/2, y: hero.y - height/2 - 11};
+  let lastCenterX=hero.x, lastCenterY=hero.y;
   let vignette=createVignette();
 
   function createVignette() {
@@ -368,18 +369,16 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   function drawScene(dt, time) {
     resizeViewport();
     const zoom=Math.max(mountZoom(dt)*manualZoom(dt,reducedEffects.matches),screenWidth/mapWidth,screenHeight/mapHeight);
-    const nextWidth=screenWidth/zoom, nextHeight=screenHeight/zoom;
-    camera.x+=(width-nextWidth)/2;
-    camera.y+=(height-nextHeight)/2;
-    width=nextWidth;
-    height=nextHeight;
-    const previousX=camera.x, previousY=camera.y;
-    camera.x += (clamp(hero.x-width/2,0,mapWidth-width)-camera.x) * Math.min(1,dt*5);
-    camera.y += (clamp(hero.y-height/2-11,0,mapHeight-height)-camera.y) * Math.min(1,dt*5);
-    const recoil=cameraRecoil(effects,ctx.canvas.width/width,'axis');
-    const cx=renderPixel(clamp(camera.x+recoil.x,0,mapWidth-width));
-    const cy=renderPixel(clamp(camera.y+recoil.y,0,mapHeight-height));
-    const scrollX=camera.x-previousX, scrollY=camera.y-previousY;
+    width=screenWidth/zoom;
+    height=screenHeight/zoom;
+    const density=ctx.canvas.width/width;
+    const contact={x:hero.x,y:hero.y-surfaceHeightAt(hero.x,hero.y)};
+    const {cx,cy}=centeredView(contact,width,height,mapWidth,mapHeight,density);
+    // Measure parallax by centre rather than corner, so zoom alone cannot shift snow.
+    const scrollX=cx+width/2-lastCenterX, scrollY=cy+height/2-lastCenterY;
+    lastCenterX=cx+width/2;
+    lastCenterY=cy+height/2;
+    const recoil=cameraRecoil(effects,density,'axis');
     ctx.drawImage(ground,cx*sceneryScale,cy*sceneryScale,
       width*sceneryScale,height*sceneryScale,0,0,screenWidth,screenHeight);
     ctx.save();

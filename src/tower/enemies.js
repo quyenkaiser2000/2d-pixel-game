@@ -31,12 +31,15 @@ const skills={
   thicket:['Vạn Mộc','Cuồng nộ, liên tiếp dựng rừng gai dưới chân.']
 };
 
-function guardian(name,kind,tip,ids) {
-  return {name,kind,tip,skills:ids.map(id=>({id,name:skills[id][0],description:skills[id][1]}))};
+function guardian(name,kind,tip,ids,cooldowns) {
+  return {name,kind,tip,skills:ids.map(id=>({
+    id,name:skills[id][0],description:skills[id][1],
+    ...(cooldowns && {cooldown:cooldowns[id]})
+  }))};
 }
 
 export const towerBosses=[
-  guardian('Trúc Lâm Lang','wolf','Lách ngang cú lao rồi phản công từ sườn.',['rush','bite']),
+  guardian('Trúc Lâm Lang','wolf','Lách ngang cú lao rồi phản công từ sườn.',['rush','bite'],{rush:6,bite:2}),
   guardian('Thanh Độc Xà','cobra','Dẫn các vũng độc ra rìa sân để giữ lối đi.',['spit','venom']),
   guardian('Thiết Bì Hùng','bear','Nhảy qua sóng chấn động rồi áp sát.',['quake','claw']),
   guardian('Bạch Viên','ape','Rời vòng đá rơi, chờ vượn tiếp đất để đánh.',['leap','rock']),
@@ -57,7 +60,7 @@ const floorStats=[
 ];
 
 const rotation={
-  wolf:['rush','bite','bite'], cub:['bite'], cobra:['spit','venom','spit'],
+  cub:['bite'], cobra:['spit','venom','spit'],
   bear:['quake','claw','claw'], ape:['leap','rock','rock'],
   treant:['root','vine','vine','mend'], alpha:['pack','howl','rush','bite','bite','rush'],
   rhino:['ram','ram','tremor','snare'], panther:['veil','rake','gust','snare'],
@@ -71,8 +74,16 @@ const sizes={wolf:23,cobra:23,bear:28,ape:24,treant:31,alpha:30,rhino:34,panther
   jade:22,ivory:22,king:36,cub:15,sapling:17};
 const speeds={wolf:122,cub:139,bear:85,alpha:143,panther:164,king:92,rhino:113};
 const approach={bite:42,claw:61,quake:76,bloom:87,tremor:83};
+const rushRange=345;
+// Lay out the opening across the screen, away from the boss meter.
+export const towerStart=guardian=>guardian===1?[589,282]:[602,320];
 const floorPoint=(x,y)=>({x:clamp(x,128,832),y:clamp(y,104,536)});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const attackSpeed=modifier=>modifier==='fury'?1.15:1;
+
+export function skillCooldown(skill,modifier) {
+  return (skill.cooldown??0)/attackSpeed(modifier);
+}
 
 // Width is the radius of a swept disk, also used for endpoints in the telegraph.
 export function insideThreat(action,point) {
@@ -90,7 +101,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   const enemies=[],attacks=[],events=[];
   const status={stun:0,root:0,armorBreak:0};
   const ai=new Map();
-  const haste=modifier==='fury'?1.15:1;
+  const haste=attackSpeed(modifier);
   let serial=0,elapsed=0,won=false;
 
   function notify(type,enemy,skill,text,point=enemy,extra={}) {
@@ -104,16 +115,21 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const enemy={id:'tower-'+(++serial),name,kind,x,y,hp:maxHp,maxHp,boss:isBoss,defense,
       radius:sizes[kind],phase:1,facing:x<=480?1:-1,hidden:false,shield:false,
       moving:false,lift:0,hurt:0,windup:0,skill:'',bound:0};
+    if(kind==='wolf') {
+      enemy.cooldowns={rush:0,bite:0};
+      enemy.cooldownDurations=Object.fromEntries(boss.skills.map(skill=>[skill.id,skillCooldown(skill,modifier)]));
+    }
     enemies.push(enemy);
     ai.set(enemy,{wait:delay,index:0,cast:null,heal:1.5});
     return enemy;
   }
 
+  // Face the player from the left, keeping the old distances to both snakes.
   if(boss.kind==='twins') {
-    spawn('jade','Thanh Xà',368,225,.53,1);
-    spawn('ivory','Bạch Xà',592,225,.47,2.3);
+    spawn('jade','Thanh Xà',355,208,.53,1);
+    spawn('ivory','Bạch Xà',355,432,.47,2.3);
   } else if(boss.kind==='wolf') spawn(boss.kind,boss.name,345,282,1,1);
-  else spawn(boss.kind,boss.name,480,228,1,1);
+  else spawn(boss.kind,boss.name,358,320,1,1);
 
   function heal(enemy,ratio,cap=1) {
     const amount=Math.min(Math.round(enemy.maxHp*ratio),Math.ceil(enemy.maxHp*cap)-enemy.hp);
@@ -221,7 +237,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       a.travel=Math.max(.14,Math.hypot(a.x-a.tx,a.y-a.ty)/810);
     };
     switch(skill) {
-      case 'rush': dash(345,31,.75,1.13);recovery=.57;break;
+      case 'rush': dash(rushRange,31,.75,1.13);recovery=.57;break;
       case 'bite': {
         const cub=kind==='cub',target=ahead(Math.min(30,length));
         circle(target,cub?35:45,.48,cub?.32:.65);
@@ -293,6 +309,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     }
     state.wait=recovery/speed;
     state.cast=active;
+    // Start once at windup. Both delayed bite impacts belong to this cast.
+    if(enemy.cooldowns) enemy.cooldowns[skill]=enemy.cooldownDurations[skill];
     enemy.skill=skill;
     enemy.moving=false;
     const warning=skill==='haven'?'Vào vòng ngọc an toàn':skills[skill][0];
@@ -304,6 +322,9 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const {kind,phase}=enemy;
     enemy.hurt=Math.max(0,enemy.hurt-dt);
     enemy.bound=Math.max(0,enemy.bound-dt);
+    if(enemy.cooldowns) {
+      for(const {id} of boss.skills) enemy.cooldowns[id]=Math.max(0,enemy.cooldowns[id]-dt);
+    }
     if(kind==='sapling') {
       state.heal-=dt;
       if(state.heal<=0) {
@@ -317,13 +338,16 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     let cycle=rotation[kind];
     if(kind==='treant' && phase>1) cycle=lateTreant;
     if(kind==='king' && phase>2) cycle=phase===3?transformed:frenzied;
-    const skill=cycle[state.index%cycle.length];
+    // While Lang Đột recharges, pursue the target even if Liên Nha is also cooling down.
+    const skill=kind==='wolf' ? (enemy.cooldowns.rush>0?'bite':'rush') : cycle[state.index%cycle.length];
     const range=distance(hero,enemy);
     const speed=speeds[kind]??0;
-    const reach=approach[skill];
+    const reach=kind==='wolf' && skill==='rush'?rushRange:approach[skill];
     enemy.moving=false;
     state.wait-=dt;
-    if(reach && range>reach && state.wait<.65 && state.wait>-3.5) {
+    // Allow for diagonal steps ending a fraction of a pixel outside melee range.
+    const closing=kind==='wolf'?range>reach+1e-6:range>reach && state.wait>-3.5;
+    if(reach && closing && state.wait<.65) {
       if(enemy.bound>0) return;
       const velocity=speed*(kind==='king' && phase>=3?1.66:1);
       const step=Math.min(range-reach,velocity*dt);
@@ -332,7 +356,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       Object.assign(enemy,target);
       return;
     }
-    if(state.wait<=0) {
+    if(state.wait<=0 && !enemy.cooldowns?.[skill]) {
       state.index++;
       prepare(enemy,hero,skill);
     }
@@ -446,7 +470,9 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   }
 
   function snapshot() {
-    return {enemies:enemies.map(e=>({...e})),attacks:attacks.filter(a=>!a.cancelled).map(a=>({...a})),
+    return {enemies:enemies.map(e=>e.cooldowns
+      ? {...e,cooldowns:{...e.cooldowns},cooldownDurations:{...e.cooldownDurations}}
+      : {...e}),attacks:attacks.filter(a=>!a.cancelled).map(a=>({...a})),
       elapsed,status:{...status},won,events:events.slice()};
   }
   return {enemies,attacks,events,status,hit,bind,update,snapshot,

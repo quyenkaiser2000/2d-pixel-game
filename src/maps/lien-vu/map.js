@@ -2,7 +2,7 @@ import {createWildCraneView} from '../wild-crane-view.js';
 import {presence} from '../../net/presence.js';
 import {kunBranch} from '../../characters/kun.js';
 import {createConRenderer} from '../../characters/con-swim.js';
-import {cameraRecoil} from '../../effects/sword-response.js';
+import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
@@ -63,17 +63,9 @@ export function createMap(ctx,atlases={}) {
   function createRenderer({hero},actor,effects,manualZoom=()=>1,lockedWildCrane=()=>undefined) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
     const zoomTarget=()=>(.86-.06*dockView())*mountZoomTarget(hero);
-    const frame=(width,height)=>{
-      const vista=dockView();
-      return [
-        clamp(hero.x-width*(.5-.1*vista),0,Math.max(0,mapWidth-width)),
-        clamp(hero.y-height*(.56+.13*vista),0,Math.max(0,mapHeight-height))
-      ];
-    };
     const initial=canvasViewport(ctx);
     let zoom=Math.max(zoomTarget()*manualZoom(0,effects.reducedEffects.matches),
       initial.width/mapWidth,initial.height/mapHeight);
-    let [cx,cy]=frame(initial.width/zoom,initial.height/zoom);
 
     function drawHero() {
       actor.drawAfterimages();
@@ -88,23 +80,15 @@ export function createMap(ctx,atlases={}) {
       const minimumZoom=Math.max(view.width/mapWidth,view.height/mapHeight);
       zoom=Math.max(minimumZoom,zoom+(zoomTarget()*manualZoom(dt,reduced)-zoom)*ease);
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
-      const [targetX,targetY]=frame(width,height);
-      cx+=(targetX-cx)*ease;
-      cy+=(targetY-cy)*ease;
-
-      // Snap the camera in canvas pixels and sample whole pixels from the terrain.
       const density=ctx.canvas.width/view.width*zoom;
-      const recoil=cameraRecoil(effects,density);
-      const cameraX=clamp(Math.round((cx+recoil.x)*density),0,Math.floor((mapWidth-width)*density));
-      const cameraY=clamp(Math.round((cy+recoil.y)*density),0,Math.floor((mapHeight-height)*density));
-      const left=cameraX/density,top=cameraY/density;
+      const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);
       const sourceX=Math.floor(left),sourceY=Math.floor(top);
       const sourceWidth=Math.min(mapWidth,Math.ceil(left+width))-sourceX;
       const sourceHeight=Math.min(mapHeight,Math.ceil(top+height))-sourceY;
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
-      ctx.setTransform(density,0,0,density,-cameraX,-cameraY);
+      ctx.setTransform(density,0,0,density,-Math.round(left*density),-Math.round(top*density));
       ctx.drawImage(art,sourceX,sourceY,sourceWidth,sourceHeight,sourceX,sourceY,sourceWidth,sourceHeight);
       drawWater(ctx,effects.reducedEffects.matches?0:time,left,top,width,height);
       effects.drawExposedGround(left,top,width,height);

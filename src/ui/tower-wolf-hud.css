@@ -3,7 +3,32 @@
 .game-shell[data-tower-battle] #hud-navigator.hud-navigator {
   grid-template-columns: max-content;
 }
-.tt-wolf-portrait, .tt-wolf-cast { display: none }
+.tt-wolf-portrait, .tt-wolf-cast, .tt-wolf-skills { display: none }
+[data-tower-wolf] .tt-wolf-skills {
+  display:flex;
+  justify-content:center;
+  gap:.42em;
+  margin-top:.22em;
+}
+.tt-wolf-skills span {
+  display:grid;
+  place-items:center;
+  width:clamp(28px,2.75cqw,42px);
+  aspect-ratio:1;
+  border-radius:19%;
+  border:1px solid #e9c77a;
+  box-shadow:0 0 0 1px #231d17,0 2px 4px #041315ac;
+  background:conic-gradient(#091322bc var(--cooling,0turn),transparent 0),var(--sign) center/cover #142927;
+  color:#fff9e5;
+  font-weight:bold;
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px #000,0 0 3px #000,1px 0 2px #000;
+  image-rendering:auto;
+}
+.tt-wolf-skills [data-casting] {
+  border-color:#fffdc2;
+  box-shadow:0 0 0 1px #ff9a35,0 0 10px #ffaa46;
+}
 
 [data-tower-wolf] {
   --tt-edge: var(--mobile-right,var(--inset));
@@ -165,5 +190,9 @@
     left: 50%;
     translate: -50% 0;
     white-space: nowrap;
+  }
+  [data-tower-wolf] .tt-wolf-skills {
+    justify-content:flex-start;
+    margin-left:calc(var(--mobile-sidebar-width,174px) + 6px);
   }
 }

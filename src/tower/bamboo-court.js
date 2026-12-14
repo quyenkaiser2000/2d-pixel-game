@@ -1,18 +1,15 @@
-import {clamp,ellipse,pixel,polygon} from '../engine/pixels.js';
+import {centeredView} from '../engine/player-camera.js';
+import {ellipse,pixel,polygon} from '../engine/pixels.js';
 
 const lamps=[[74,64],[886,64],[35,539],[925,539]];
 const left=-32, top=-54, width=1024, height=784;
 const right=left+width,bottom=top+height;
 
-// Keep the camera still in the centre of the arena. Follow the player near the
-// edges so that the boss meter and touch controls don't cover the character.
+// The reflected foliage on both sides is part of the drawable court.
+const rimWidth=214;
 export function courtView(w,h,hero) {
   const density=Math.max(w/1160,h/780,Math.min(w/936,h/449));
-  const visibleW=w/density,visibleH=h/density;
-  const half=visibleW/2;
-  const x=clamp(480,hero.x-half*.57,hero.x+half*.57);
-  const y=clamp(309,hero.y-visibleH*.32,hero.y+visibleH*.18);
-  return {density,cx:Math.round(x-half),cy:Math.round(y-visibleH/2)};
+  return {density,...centeredView(hero,w/density,h/density,right+rimWidth,bottom,density,top,left-rimWidth)};
 }
 
 function lanterns(ctx,time) {
@@ -39,7 +36,7 @@ export function drawCourt(ctx,art,time,reduced) {
     ctx.save();
     ctx.translate(side===1?right:left,top);
     ctx.scale(-1,1);
-    ctx.drawImage(img,side===1?img.width-128:0,0,128,img.height,side===1?-214:0,0,214,height);
+    ctx.drawImage(img,side===1?img.width-128:0,0,128,img.height,side===1?-rimWidth:0,0,rimWidth,height);
     ctx.scale(-side,1);
     const rim=ctx.createLinearGradient(-26,0,190,0);
     rim.addColorStop(0,'#07262a00');
@@ -65,29 +62,6 @@ export function drawCourt(ctx,art,time,reduced) {
       ellipse(ctx,'#ffe99b66',x+27*beam,y,2+beam,1);
       pixel(ctx,x+27*beam,y,1,1,'#fff6b5');
     }
-  }
-  ctx.restore();
-}
-
-// A trail in the wolf's wake. It follows the same swept segment as Lang Đột.
-export function drawWolfWind(ctx,state) {
-  const a=state.attacks.find(hit=>hit.skill==='rush' && hit.age>=hit.windup);
-  if(!a) return;
-  const t=(a.age-a.windup)/a.travel;
-  const length=Math.hypot(a.tx-a.x,a.ty-a.y);
-  const head=length*Math.min(t,1),tail=Math.max(0,length*t-149);
-  if(tail>=head) return;
-  ctx.save();
-  ctx.translate(a.x,a.y);
-  ctx.rotate(Math.atan2(a.ty-a.y,a.tx-a.x));
-  for(let i=0;i<12;i++){
-    const side=i%2?-1:1;
-    const h=head-i*3;
-    const y=side*(13+1.7*i);
-    const x=tail+((i*41)%72);
-    if(x>=h) continue;
-    polygon(ctx,i%3?'#96f5cbaa':'#ffe08a',[[x,y],[h,y-side*4],[h,y+side*1.7]]);
-    ellipse(ctx,'#fff1aa',x,y,2.8,1);
   }
   ctx.restore();
 }

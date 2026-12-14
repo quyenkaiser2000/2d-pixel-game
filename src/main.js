@@ -2983,7 +2983,11 @@ function initTower(){
       autoCombat.interrupt();
       input.clear();
       game.cancelRun();
-      game.blur();
+      // Each floor owns a fresh hero. Clear the suspended gate character as
+      // well, so restoring it cannot bring its old cooldowns back.
+      game.suspendForTower();
+      skillCasting.reset(player);
+      presence.clearTowerEntryEffects();
       towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
       game=session;
       showPracticePath('sword');

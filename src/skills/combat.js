@@ -20,7 +20,7 @@ import {pickSwordTarget} from './sword-target.js';
 import {createSwordAim} from './sword-aim.js';
 import {drawSwordAim} from '../effects/sword-aim.js';
 import { swordRestartDelays, techniques } from './sword-combo.js';
-import { recordSwordDash, recordSwordHit } from './sword-practice.js';
+import { recordSwordDash, recordSwordHit, resetSwordPassives } from './sword-practice.js';
 import { spareEffect } from '../effects/pool.js';
 import { recoverEnvironment } from '../effects/background-recovery.js';
 import { createMeditation, meditationCombatWait } from './meditation.js';
@@ -1578,6 +1578,16 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
     activeSpiritRoots:spiritRoots,
+    resetSkillTimers() {
+      resetSwordPassives(hero.player.skillBook);
+      resetJump();
+      dash.active=false;
+      dash.cooldown=dash.resumeUntil=0;
+      fight.index=-1;
+      fight.freeze=nextOpening=0;
+      for(const ghost of dashGhosts) ghost.life=0;
+      for(const image of afterimages) image.life=0;
+    },
     castSwordLunge, swordActionBuffer, sampleRenderFrame, previewSwordAim,quickSwordAim,
     castSwordArt, syncSwordArt, beginRiftCharge, cancelRiftCharge,
     attackQueued:()=>fight.queued.length>0 || dash.attacks.length>0 || jump.attack!==undefined,

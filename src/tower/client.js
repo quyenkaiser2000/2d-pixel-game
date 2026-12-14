@@ -12,7 +12,6 @@ const fail=message=>({ok:false,message});
 export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce}){
   let serial=0,run,viewing,writing=false,lastUpdate=0;
   const requests=new Map();
-  const guestCooldowns=online?undefined:new Map();
   const panel=createTowerPanel({player,openDialog,onRefresh:refresh,onStart:start,onAction:action,onExit:exit});
   function request(command){
     if(!online) return Promise.resolve(applyTower(player,command));
@@ -101,7 +100,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     try{
       const {player:actor}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       actor.name=player.name;
-      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,cobra,bear,elementCooldowns:guestCooldowns,
+      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,cobra,bear,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
         onFinish(won,ms,reason){
           const data=won?applyTower(player,{type:'clear',floor,weekly,week,ms}):fail(reason);

@@ -34,7 +34,7 @@ const seconds=towerTimeLimit/1000;
 
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
-export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',elementCooldowns,
+export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',
   input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
@@ -67,12 +67,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const {hero}=character;
   hero.direction=-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
-  // Effects belong to this attempt. Only the account's cooldown uses wall time
-  // and survives a change of floor or a return to the world.
-  const elementTime=()=>now+elapsed()*1000;
+  // Every attempt gets a new actor, skill book and combat clock. Even the
+  // lotus cooldown is local to this floor, including retries and weekly runs.
+  const elementTime=()=>elapsed()*1000;
   const elements=()=>elementSnapshot(actor,elementTime(),{self:true});
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player),
-    accountId,elementCooldowns,spiritRoots:player.spiritRoots,
+    accountId,spiritRoots:player.spiritRoots,
     restoreElementQi(amount){hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
   const pet=companion(actor),mount=createMountCombat();

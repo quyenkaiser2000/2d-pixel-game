@@ -22,129 +22,244 @@ function clearSegment(canWalk,a,b) {
   return true;
 }
 
+// Opposite of each entry in `directions`, so a blocked edge is recorded from both ends.
+const opposite = [1,0,3,2,7,6,5,4];
+// Long enough that the page draws only a few frames during a search, short enough to stay responsive.
+const sliceMs = 30;
+
 class OpenNodes {
   nodes=[];
+  ranks=[];
 
-  push(node) {
-    const queue=this.nodes;
-    let index=queue.length;
-    queue.push(node);
+  get size() { return this.nodes.length; }
+
+  push(node,rank) {
+    const {nodes,ranks}=this;
+    let index=nodes.length;
+    nodes.push(node);
+    ranks.push(rank);
     while(index>0){
       const parent=(index-1)>>1;
-      if(queue[parent].rank<=node.rank) break;
-      queue[index]=queue[parent];
+      if(ranks[parent]<=rank) break;
+      nodes[index]=nodes[parent];
+      ranks[index]=ranks[parent];
       index=parent;
     }
-    queue[index]=node;
+    nodes[index]=node;
+    ranks[index]=rank;
   }
 
   pop() {
-    const queue=this.nodes;
-    const best=queue[0], last=queue.pop();
-    if(!queue.length) return best;
+    const {nodes,ranks}=this;
+    const best=nodes[0], node=nodes.pop(), rank=ranks.pop();
+    if(!nodes.length) return best;
     let index=0;
-    while(index*2+1<queue.length){
+    while(index*2+1<nodes.length){
       let next=index*2+1;
-      if(next+1<queue.length && queue[next+1].rank<queue[next].rank) next++;
-      if(last.rank<=queue[next].rank) break;
-      queue[index]=queue[next];
+      if(next+1<nodes.length && ranks[next+1]<ranks[next]) next++;
+      if(rank<=ranks[next]) break;
+      nodes[index]=nodes[next];
+      ranks[index]=ranks[next];
       index=next;
     }
-    queue[index]=last;
+    nodes[index]=node;
+    ranks[index]=rank;
     return best;
   }
 }
 
-export async function findWalkingRoute(world,start,requested,signal) {
+// Hand control back to the page between search slices. A message is not
+// clamped like setTimeout(0), and keeps running while the tab is hidden.
+function pause() {
+  if(typeof MessageChannel==='undefined') return new Promise(resolve=>setTimeout(resolve,0));
+  return new Promise(resolve=>{
+    const channel=new MessageChannel();
+    channel.port1.onmessage=()=>{
+      channel.port1.close();
+      resolve();
+    };
+    channel.port2.postMessage(0);
+  });
+}
+
+// Walkability on a half-step lattice: even points are route nodes, odd points
+// are the middles of the edges between them. Each point is sampled at most once
+// per search, which replaces the full segment scan for every edge the search tries.
+function createLattice(world) {
+  const {mapWidth,mapHeight,canWalk}=world;
+  const cols=Math.ceil(mapWidth/step), rows=Math.ceil(mapHeight/step);
+  const width=cols*2-1, half=step/2;
+  const samples=new Int8Array(width*(rows*2-1));
+  const sample=(fx,fy)=>{
+    const index=fx+fy*width;
+    if(!samples[index]) samples[index]=canWalk(fx*half,fy*half)?1:-1;
+    return samples[index]===1;
+  };
+  return {cols,rows,canWalk,sample,
+    indexOf:(col,row)=>col+row*cols,
+    point:index=>({x:index%cols*step,y:Math.floor(index/cols)*step}),
+    open:index=>sample(index%cols*2,Math.floor(index/cols)*2)};
+}
+
+function nearbyNodes(lattice,position,radius,connect) {
+  const {cols,rows,indexOf,point,open,canWalk}=lattice;
+  const x0=Math.round(position.x/step),y0=Math.round(position.y/step);
+  const candidates=[];
+  for(let row=Math.max(0,y0-radius);row<=Math.min(rows-1,y0+radius);row++){
+    for(let col=Math.max(0,x0-radius);col<=Math.min(cols-1,x0+radius);col++){
+      const index=indexOf(col,row), node=point(index);
+      if(open(index) && (!connect || clearSegment(canWalk,position,node))) {
+        candidates.push({index,gap:distance(position,node)});
+      }
+    }
+  }
+  return candidates.sort((a,b)=>a.gap-b.gap);
+}
+
+// The open node closest to a point, searched in growing rings around it.
+function closestOpenNode(lattice,position) {
+  const {cols,rows,indexOf,point,open}=lattice;
+  const x0=Math.min(cols-1,Math.max(0,Math.round(position.x/step)));
+  const y0=Math.min(rows-1,Math.max(0,Math.round(position.y/step)));
+  let best, bestGap=Infinity;
+  for(let radius=0;radius<Math.max(cols,rows);radius++){
+    // Nodes in a later ring are at least `radius-1` steps away.
+    if((radius-1)*step>bestGap) break;
+    for(let row=y0-radius;row<=y0+radius;row++){
+      if(row<0 || row>=rows) continue;
+      const edge=row===y0-radius || row===y0+radius;
+      for(let col=x0-radius;col<=x0+radius;col+=edge?1:radius*2||1){
+        if(col<0 || col>=cols) continue;
+        const index=indexOf(col,row);
+        if(!open(index)) continue;
+        const gap=distance(point(index),position);
+        if(gap<bestGap) { best=index; bestGap=gap; }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * A walking route from `start` toward `requested`, as waypoints ending at the destination.
+ * Returns null when the destination cannot be reached. With `nearest`, an unreachable or
+ * blocked destination is replaced by the closest point the hero can actually walk to.
+ */
+export async function findWalkingRoute(world,start,requested,signal,{nearest=false}={}) {
   const {mapWidth,mapHeight,canWalk}=world;
   const inside=({x,y})=>x>=0 && y>=0 && x<mapWidth && y<mapHeight;
   if(!Number.isFinite(requested.x) || !Number.isFinite(requested.y) || !inside(requested) || signal?.aborted) return null;
-  const cols=Math.ceil(mapWidth/step), rows=Math.ceil(mapHeight/step);
-  const indexOf=(x,y)=>x+y*cols;
-  const point=index=>({x:index%cols*step,y:Math.floor(index/cols)*step});
-  const walkable=new Int8Array(cols*rows);
-  function openAt(index) {
-    if(!walkable[index]){
-      const {x,y}=point(index);
-      walkable[index]=canWalk(x,y)?1:-1;
-    }
-    return walkable[index]===1;
-  }
-  function nearby(position,radius,connect) {
-    const x0=Math.round(position.x/step),y0=Math.round(position.y/step);
-    const candidates=[];
-    for(let row=Math.max(0,y0-radius);row<=Math.min(rows-1,y0+radius);row++){
-      for(let col=Math.max(0,x0-radius);col<=Math.min(cols-1,x0+radius);col++){
-        const index=indexOf(col,row), node=point(index);
-        if(openAt(index) && (!connect || clearSegment(canWalk,position,node))) {
-          candidates.push({index,gap:distance(position,node)});
-        }
-      }
-    }
-    return candidates.sort((a,b)=>a.gap-b.gap);
-  }
+  const lattice=createLattice(world);
+  const {cols,rows,indexOf,point,open,sample}=lattice;
 
   const exact=canWalk(requested.x,requested.y);
   if(exact && clearSegment(canWalk,start,requested)) return [requested];
-  const goals=nearby(requested,exact?2:4,exact).filter(({gap})=>gap<=(exact?18:32));
-  if(!goals.length) return null;
-  const destination=exact?requested:point(goals[0].index);
-  if(!exact && clearSegment(canWalk,start,destination)) return [destination];
-  const starts=nearby(start,2,true);
+  let goals=nearbyNodes(lattice,requested,exact?2:4,exact).filter(({gap})=>gap<=(exact?18:32));
+  let destination=exact?requested:goals[0] && point(goals[0].index);
+  if(!goals.length) {
+    if(!nearest) return null;
+    const closest=closestOpenNode(lattice,requested);
+    if(closest===undefined) return null;
+    goals=[{index:closest,gap:0}];
+    destination=point(closest);
+  }
+  if(!exact && clearSegment(canWalk,start,destination)) return Object.assign([destination],{nearest:true});
+  const starts=nearbyNodes(lattice,start,2,true);
   if(!starts.length) return null;
   const goalNodes=new Set(exact?goals.map(goal=>goal.index):[goals[0].index]);
-  const score=new Float64Array(cols*rows).fill(Infinity);
-  const parent=new Int32Array(cols*rows).fill(-1);
-  const closed=new Uint8Array(cols*rows);
-  const queue=new OpenNodes();
-  for(const {index,gap} of starts){
-    score[index]=gap;
-    queue.push({index,cost:gap,rank:gap+distance(point(index),destination)});
-  }
 
-  let deadline=performance.now()+9;
-  while(queue.nodes.length){
-    if(performance.now()>deadline){
-      await new Promise(resolve=>setTimeout(resolve,0));
-      if(signal?.aborted) return null;
-      deadline=performance.now()+9;
+  // Edges are first judged on the lattice. Only the edges of a finished route get the
+  // full segment scan; a failing edge is excluded and the search runs again.
+  const blocked=new Set(), verified=new Set();
+  const edgeClear=(from,direction)=>{
+    const key=from*8+direction;
+    if(verified.has(key)) return true;
+    const [dx,dy]=directions[direction];
+    const to=indexOf(from%cols+dx,Math.floor(from/cols)+dy);
+    const clear=clearSegment(canWalk,point(from),point(to));
+    (clear?verified:blocked).add(key).add(to*8+opposite[direction]);
+    return clear;
+  };
+
+  const total=cols*rows;
+  const score=new Float64Array(total), parent=new Int32Array(total), via=new Int8Array(total);
+  const closed=new Uint8Array(total);
+  let deadline=performance.now()+sliceMs;
+  for(let attempt=0;attempt<256;attempt++){
+    score.fill(Infinity);
+    parent.fill(-1);
+    closed.fill(0);
+    const queue=new OpenNodes();
+    for(const {index,gap} of starts){
+      score[index]=gap;
+      queue.push(index,gap+distance(point(index),destination));
     }
-    const {index,cost}=queue.pop();
-    if(closed[index] || score[index]!==cost) continue;
-    if(goalNodes.has(index)){
-      const result=[destination];
-      for(let cursor=index;cursor!==-1;cursor=parent[cursor]) result.push(point(cursor));
-      result.reverse();
-      // Collapse nearby segments only when their full length remains walkable.
-      const route=[];
-      for(let i=0,anchor=start;i<result.length;){
-        let next=Math.min(i+9,result.length-1);
-        while(next>i && !clearSegment(canWalk,anchor,result[next])) next--;
-        anchor=result[next];
-        route.push(anchor);
-        i=next+1;
+    let reached=-1, closest=-1, closestGap=Infinity;
+    while(queue.size){
+      if(performance.now()>deadline){
+        await pause();
+        if(signal?.aborted) return null;
+        deadline=performance.now()+sliceMs;
       }
-      return route;
+      const index=queue.pop();
+      if(closed[index]) continue;
+      closed[index]=1;
+      if(goalNodes.has(index)) { reached=index; break; }
+      const col=index%cols,row=Math.floor(index/cols), from=point(index), cost=score[index];
+      const gap=distance(from,destination);
+      if(gap<closestGap) { closest=index; closestGap=gap; }
+      for(let direction=0;direction<8;direction++){
+        const [dx,dy]=directions[direction];
+        const x=col+dx,y=row+dy;
+        if(x<0 || y<0 || x>=cols || y>=rows) continue;
+        const next=indexOf(x,y);
+        if(closed[next] || !open(next)) continue;
+        if(dx && dy && (!open(indexOf(x,row)) || !open(indexOf(col,y)))) continue;
+        if(!sample(col*2+dx,row*2+dy) || blocked.has(index*8+direction)) continue;
+        const nextCost=cost+Math.hypot(dx,dy)*step;
+        if(nextCost>=score[next]) continue;
+        parent[next]=index;
+        via[next]=direction;
+        score[next]=nextCost;
+        queue.push(next,nextCost+distance(point(next),destination));
+      }
     }
-    closed[index]=1;
-    const col=index%cols,row=Math.floor(index/cols), from=point(index);
-    for(const [dx,dy] of directions){
-      const x=col+dx,y=row+dy;
-      if(x<0 || y<0 || x>=cols || y>=rows) continue;
-      const next=indexOf(x,y), to=point(next), nextCost=cost+Math.hypot(dx,dy)*step;
-      if(closed[next] || nextCost>=score[next] || !openAt(next)) continue;
-      if(dx && dy && (!openAt(indexOf(x,row)) || !openAt(indexOf(col,y)))) continue;
-      if(!clearSegment(canWalk,from,to)) continue;
-      parent[next]=index;
-      score[next]=nextCost;
-      queue.push({index:next,cost:nextCost,rank:nextCost+distance(to,destination)});
+    // The destination lies in another walkable area: walk to the closest place reached.
+    let partial=false;
+    if(reached<0) {
+      // Not worth moving when no reachable place is closer than where the hero stands.
+      if(!nearest || closest<0 || closestGap>=distance(start,destination)) return null;
+      reached=closest;
+      partial=true;
     }
+    const nodes=[];
+    for(let cursor=reached;cursor!==-1;cursor=parent[cursor]) nodes.push(cursor);
+    nodes.reverse();
+    let valid=true;
+    for(let i=1;i<nodes.length;i++){
+      if(edgeClear(nodes[i-1],via[nodes[i]])) continue;
+      valid=false;
+      break;
+    }
+    if(!valid) continue;
+    const result=nodes.map(point);
+    if(!partial) result.push(destination);
+    // Collapse nearby segments only when their full length remains walkable.
+    const route=[];
+    for(let i=0,anchor=start;i<result.length;){
+      let next=Math.min(i+9,result.length-1);
+      while(next>i && !clearSegment(canWalk,anchor,result[next])) next--;
+      anchor=result[next];
+      route.push(anchor);
+      i=next+1;
+    }
+    return !exact || partial ? Object.assign(route,{nearest:true}) : route;
   }
   return null;
 }
 
 export function createAutoRun(world) {
-  let search, route=[], cursor=0, manual=false;
+  let search, route=[], cursor=0, manual=false, nearestRoute=false;
 
   function cancel(hero) {
     manual=false;
@@ -155,15 +270,16 @@ export function createAutoRun(world) {
     hero.destination=undefined;
   }
 
-  async function goTo(hero,x,y,{arrivalRadius=0,manual:byMouse=false}={}) {
+  async function goTo(hero,x,y,{arrivalRadius=0,manual:byMouse=false,nearest=false}={}) {
     cancel(hero);
+    nearestRoute=false;
     if(hero.hp<=0) return false;
     const goal={x,y}, start={x:hero.x,y:hero.y};
     if(arrivalRadius>0 && distance(start,goal)<arrivalRadius) return true;
     manual=byMouse;
     const pending=new AbortController();
     search=pending;
-    const next=await findWalkingRoute(world,start,goal,pending.signal);
+    const next=await findWalkingRoute(world,start,goal,pending.signal,{nearest});
     if(pending.signal.aborted) return false;
     search=undefined;
     if(!next || hero.hp<=0) return false;
@@ -178,6 +294,7 @@ export function createAutoRun(world) {
       }
       next.length=index+1;
     }
+    nearestRoute=Boolean(next.nearest);
     route=next;
     hero.destination=route.at(-1);
     return true;
@@ -189,5 +306,6 @@ export function createAutoRun(world) {
     return route[cursor];
   }
 
-  return {goTo,cancel,target,get manual(){return manual;}};
+  // nearest: the last route ends at the closest reachable place instead of the requested point.
+  return {goTo,cancel,target,get manual(){return manual;},get nearest(){return nearestRoute;}};
 }

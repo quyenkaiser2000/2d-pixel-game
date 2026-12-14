@@ -139,6 +139,9 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
       Object.assign(hero,{x,y});
     },
     goTo(x,y,options){ combat.stopMeditation(); return autoRun.goTo(hero,x,y,options); },
+    routeNearest:()=>autoRun.nearest,
+    // Hidden tab: send the position after background movement without drawing a frame.
+    network(now,dt){ pvp.update(now,dt); },
     ...controls,
     target:() => pvp.cycleTarget(),
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.

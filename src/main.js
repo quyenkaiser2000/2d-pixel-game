@@ -55,6 +55,7 @@ import { bindFeatureDialog } from './ui/feature-dialog.js';
 import { bindQuestDialogue } from './ui/quest-dialogue.js';
 import { bindCharacterPortrait, bindCultivationHud, bindMeter, bindTargetHud, displayedStamina, formatNumber, setText } from './ui/hud.js';
 import { createMinimap } from './ui/minimap.js';
+import { createBackgroundClock } from './engine/background-clock.js';
 import { bindMapTransition } from './ui/map-transition.js';
 import { bindMobileFeatureMenu, mobileLandscapeQuery } from './ui/mobile-feature-menu.js';
 import { bindMobileFullscreen } from './ui/mobile-fullscreen.js';
@@ -1575,7 +1576,8 @@ mapOverview.addEventListener('click',async event=>{
   const activeGame=game, token=Symbol();
   mapRouteRequest=token;
   setText(mapRouteHint,'Đang tìm đường…');
-  const found=await activeGame.goTo(point.x,point.y);
+  // Điểm bị chặn hoặc nằm ở vùng không nối tới: đi đến chỗ gần nhất có thể tới.
+  const found=await activeGame.goTo(point.x,point.y,{nearest:true});
   if(mapRouteRequest!==token || game!==activeGame || !mapDialog.open) return;
   mapRouteRequest=undefined;
   if(!found){
@@ -1584,6 +1586,7 @@ mapOverview.addEventListener('click',async event=>{
   }
   input.clear();
   mapDialog.close();
+  if(activeGame.routeNearest?.()) showStatus('Đang đi đến vị trí gần nhất có thể tới.');
 });
 mapDialog.addEventListener('close',()=>{
   if(!mapDialog.open && mapRouteRequest){
@@ -1914,7 +1917,8 @@ async function walkToDeparture(id) {
   }
   showStatus(`Đang đi tới điểm chuyển bản đồ để sang ${maps.get(id)?.name ?? id}…`);
   for (;;) {
-    await new Promise(resolve=>setTimeout(resolve,120));
+    // Chờ theo nhịp game (cả khi tab ẩn), không dùng setTimeout vốn bị trình duyệt làm chậm ở tab nền.
+    await nextTick();
     // Chọn đích khác, đổi bản đồ hoặc phiên chơi mới: bỏ chuyến này.
     if (token!==departureToken || game!==session || activeMap!==from || liveHero!==hero || pendingMap) return false;
     if (atTravelPoint(activeMap,id,liveHero)) return true;
@@ -2147,6 +2151,16 @@ function saveGuestJourney() {
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
 let lastHiddenTick;
+// Promises waiting for the next game tick (animation frame, or the background clock while hidden).
+const tickWaiters=[];
+const nextTick=()=>new Promise(resolve=>tickWaiters.push(resolve));
+// Frames stop or stall (hidden tab, slow frame): advance the game without drawing.
+function tickWithoutFrames() {
+  const now = performance.now();
+  if (now-lastAnimationFrame >= 100) tick(now);
+}
+// Timers are throttled in a hidden tab (once a second, later once a minute): a worker keeps the beat there.
+const backgroundClock=createBackgroundClock(tickWithoutFrames);
 let lastPracticeSave = 0;
 let lastPracticeTick = performance.now();
 
@@ -2157,6 +2171,7 @@ function resetFrameSampling() {
 }
 
 function tick(now) {
+  for (const resolve of tickWaiters.splice(0)) resolve();
   if (playBlocked) return;
   const hidden = document.hidden;
   const previousHiddenTick = lastHiddenTick;
@@ -2167,6 +2182,7 @@ function tick(now) {
     if (previousHiddenTick !== undefined && game && !tower?.active) {
       // Background timers can be delayed. Process elapsed time with the usual collision steps.
       let cursor = previousHiddenTick;
+      const moving = Boolean(liveHero?.destination);
       while (cursor < now && liveHero?.destination) {
         const step = Math.min(50, now - cursor);
         game.advance(step / 1000);
@@ -2174,6 +2190,8 @@ function tick(now) {
       }
       // Movement steps already include ambient effects and restoration.
       game.advanceAmbient(Math.max(0,now-cursor)/1000);
+      // Report the new position so the server follows the hero while the tab is hidden.
+      if (moving && hidden) game.network?.(now, (now-previousHiddenTick)/1000);
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
@@ -2283,8 +2301,11 @@ document.addEventListener('visibilitychange', () => {
     input.clear();
     game?.blur();
     lastHiddenTick = lastAnimationFrame;
+    backgroundClock.start();
   } else {
-    tick(lastAnimationFrame);
+    backgroundClock.stop();
+    // Catch up to the present; the next animation frame then resumes drawing.
+    tick(performance.now());
   }
 });
 window.addEventListener('pagehide', () => {
@@ -2992,7 +3013,4 @@ accounts.init().then(async ({account, offline}) => {
 });
 setInterval(() => rewards.scan(player), 120);
 requestAnimationFrame(frame);
-setInterval(() => {
-  const now = performance.now();
-  if (now-lastAnimationFrame >= 100) tick(now);
-}, 33);
+setInterval(tickWithoutFrames, 33);

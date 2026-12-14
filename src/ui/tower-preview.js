@@ -5,6 +5,7 @@ import {loadAtlases} from '../engine/assets.js';
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawBossPreview} from '../tower/boss-art.js';
+import {loadWolfArt,drawWolfPreview} from '../tower/wolf-art.js';
 import {drawTowerEffect,drawTowerLook,drawTowerTitle} from './tower-title.js';
 
 const width=448,height=336,center=width/2,ground=248;
@@ -148,19 +149,21 @@ export function animateTowerPreview(target,{floor,player,look}) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const fight={direction:1,index:-1,age:0};
   let actor,renderer,frame,stopped=false;
-  let base=ground,scale=1;
+  const densityFactor=floor===1?2:1;
+  let base=ground,scale=1,wolf;
   backdrop??=forest();
   function draw(now) {
     frame=undefined;
     if(stopped || !target.isConnected) return;
     const time=reduced.matches?0:now/1000;
-    g.setTransform(1,0,0,1,0,0);
+    g.setTransform(densityFactor,0,0,densityFactor,0,0);
     g.imageSmoothingEnabled=false;
     const vertical=base/ground;
-    const boardWidth=Math.max(target.width,width*vertical);
-    const top=(base-ground*Math.max(vertical,(target.height-base)/(height-ground)));
-    g.drawImage(backdrop,(target.width-boardWidth)/2,top,boardWidth,(base-top)*height/ground);
-    g.translate(target.width/2,base);
+    const stageWidth=target.width/densityFactor;
+    const boardWidth=Math.max(stageWidth,width*vertical);
+    const top=(base-ground*Math.max(vertical,(height-base)/(height-ground)));
+    g.drawImage(backdrop,(stageWidth-boardWidth)/2,top,boardWidth,(base-top)*height/ground);
+    g.translate(stageWidth/2,base);
     g.scale(scale,scale);
     g.translate(-center,-ground);
     leaves(g,time,false);
@@ -170,7 +173,9 @@ export function animateTowerPreview(target,{floor,player,look}) {
     halo.addColorStop(1,'#adffaa00');
     g.fillStyle=halo;
     g.fillRect(center-150,ground-207,300,243);
-    if(floor) {
+    if(floor===1) {
+      if(wolf) drawWolfPreview(g,wolf,center,ground+2,time);
+    } else if(floor) {
       drawBossPreview(g,floor,center,ground+3,1.7,time);
     } else if(renderer) {
       const slash=look==='moc-anh';
@@ -199,14 +204,21 @@ export function animateTowerPreview(target,{floor,player,look}) {
     if(!w || !h) return;
     const caption=target.nextElementSibling.getBoundingClientRect().height;
     const density=height/h;
-    target.width=Math.ceil(w*density);
+    target.width=Math.ceil(w*density)*densityFactor;
+    target.height=height*densityFactor;
     base=Math.max(96,Math.min(ground,height-(caption+3)*density));
-    scale=Math.min(1.12,target.width/284,base/245);
+    scale=Math.min(1.12,target.width/densityFactor/284,base/245);
     schedule();
   };
   const observer=new ResizeObserver(fit);
   observer.observe(target);
   observer.observe(target.nextElementSibling);
+  if(floor===1) {
+    loadWolfArt().then(art=>{
+      wolf=art;
+      schedule();
+    }).catch(()=>{ /* Starting the fight retries the assets and reports any error. */ });
+  }
   if(player) {
     actor={player:{...player,tower:undefined},hp:1,x:0,y:0,direction:look==='moc-anh'?1:2,stride:0};
     characters??=loadAtlases(swordsmanFiles).catch(()=>{ characters=undefined; });

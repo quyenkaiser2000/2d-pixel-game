@@ -1,7 +1,8 @@
 import {restorePlayer,snapshotPlayer} from '../characters/player-save.js';
 import {playerCharacter} from '../characters/player.js';
 import {createTowerPanel} from '../ui/tower.js';
-import {applyTower,getTower,grantTowerRewards,weekKey} from './progress.js';
+import {applyTower,getTower,grantTowerRewards,weekKey,weeklyChallenge} from './progress.js';
+import {loadWolfArt} from './wolf-art.js';
 import {createTowerSession} from './arena.js';
 import {createTowerAudio} from './boss-sound.js';
 
@@ -64,24 +65,38 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     leave();
   }
   function result(won,ms,data){
-    if(!run) return;
+    if(!run || run.finished) return;
     const {floor,weekly}=run;
+    run.finished=true;
     apply(data,won);
-    restore();
-    panel.refresh(data);
-    panel.result({floor,weekly,won,ms,rewards:data.rewards,reason:data.message});
+    function showResult(){
+      restore();
+      panel.refresh(data);
+      panel.result({floor,weekly,won,ms,rewards:data.rewards,reason:data.message});
+    }
+    if(won) run.session.celebrate(showResult);
+    else showResult();
   }
   async function start(floor,weekly){
     const audio=createTowerAudio();
     audio.start();
-    const week=weekKey();
-    const accepted=await action({type:'start',floor,weekly,week});
+    const startAt=Date.now(),week=weekKey(startAt);
+    // Load before the server starts its clock, including direct retries and weekly rotations.
+    const guardian=weekly?weeklyChallenge(startAt).order[floor-1]:floor;
+    let wolfArt,accepted;
+    try {
+      if(guardian===1) wolfArt=await loadWolfArt();
+      accepted=await action({type:'start',floor,weekly,week});
+    } catch(error) {
+      audio.dispose();
+      throw error;
+    }
     if(!accepted.ok){audio.dispose();return accepted;}
     const {runId,now,snapshot}=accepted;
     try{
       const {player:actor}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       actor.name=player.name;
-      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,
+      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
         onFinish(won,ms,reason){
           const data=won?applyTower(player,{type:'clear',floor,weekly,week,ms}):fail(reason);

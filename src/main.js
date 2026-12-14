@@ -1927,7 +1927,8 @@ async function walkToDeparture(id) {
   const point=travelPoint(activeMap,id);
   if (!onlineAccount || !game || !point || atTravelPoint(activeMap,id,liveHero)) return true;
   const token=++departureToken, session=game, from=activeMap, hero=liveHero;
-  if (!await game.goTo(...point,{arrivalRadius:42})) {
+  // Dừng sâu trong vòng 64 px máy chủ cho phép, để vị trí phía máy chủ lệch vài px vẫn được đổi bản đồ.
+  if (!await game.goTo(...point,{arrivalRadius:24})) {
     showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
     return false;
   }

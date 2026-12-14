@@ -5,7 +5,8 @@ import {gameFont} from '../engine/game-font.js';
 import {clamp,ellipse} from '../engine/pixels.js';
 import {drawTowerEnemy,drawTowerThreats} from './boss-art.js';
 import {drawForest,drawLeaves,forestView} from './forest.js';
-import {courtView,drawCourt,spiritLeaves} from './bamboo-court.js';
+import {courtView,drawCourt,drawFlurries,spiritLeaves} from './bamboo-court.js';
+import {drawMountainThreats,drawMountainImpacts} from './mountain-zone.js';
 import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
 import {drawCobraThreats,drawCobraImpacts} from './cobra-zone.js';
 import {createWolfRenderer,wolfFrame} from './wolf-art.js';
@@ -16,6 +17,7 @@ import {towerTimeLimit} from './progress.js';
 const noop=()=>{};
 const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
 const limit=towerTimeLimit/1000;
+const fallSeconds=.96;
 export function createTowerSession(player,options){
   const {ctx,atlases,reducedEffects,audio,panel,floor,weekly,send,onFinish,wolfArt,guardianArt}=options;
   const duel=createTowerDuel(player,options);
@@ -33,7 +35,7 @@ export function createTowerSession(player,options){
     for(const event of state.events){
       if(event.id<=latest) continue;
       latest=event.id;
-      if(event.type==='warning' || event.type==='phase'){
+      if(event.type==='phase' || (!featured && event.type==='warning')){
         if(event.type==='phase' || until-state.elapsed<1){
           warning=event.text;
           until=event.at+(event.type==='phase'?2.5:1.05);
@@ -56,12 +58,20 @@ export function createTowerSession(player,options){
   function draw(time,fade=0){
     const reduced=reducedEffects.matches;
     let state=duel.state();
+    if(victory && featured) {
+      // Keep breathing and hit reactions alive while the last spell finishes.
+      // Only the rendering clock advances beyond the winning snapshot.
+      const boss=state.enemies[0],age=victory.age;
+      state={...state,elapsed:state.elapsed+age,enemies:[{...boss,moving:false,
+        hurt:Math.max(0,boss.hurt-age),lift:victory.lift*clamp(1-age/.23,0,1)}]};
+    }
     if(send && !victory) {
       if(wolf) state=wolfFrame(state,time-receivedAt);
       if(guardian) state=guardianFrame(state,time-receivedAt,previousGuardian);
     }
     const bear=guardian && state.enemies[0].kind==='bear';
     const cobra=guardian && state.enemies[0].kind==='cobra';
+    const mountain=guardian && ['ape','treant'].includes(state.enemies[0].kind);
     const {width,height}=ctx.canvas;
     const focus=featured?state.enemies[0]:duel.focus();
     ({cx,cy,density}=(featured?courtView:forestView)(width,height,hero));
@@ -69,11 +79,12 @@ export function createTowerSession(player,options){
     try{
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
-      if(court) drawCourt(ctx,court,time,reduced);
+      if(court) drawCourt(ctx,court,time,reduced,focus.kind);
       else drawForest(ctx,time,reduced);
       if(!victory) {
         if(wolf) drawWolfThreats(ctx,state.attacks,reduced);
         else if(cobra) drawCobraThreats(ctx,state.attacks,reduced);
+        else if(mountain) drawMountainThreats(ctx,state.attacks,reduced);
         else drawTowerThreats(ctx,state,reduced);
       }
       combat.drawSwordGround(ctx,project);
@@ -106,7 +117,9 @@ export function createTowerSession(player,options){
         ctx.save();
         const dx=Math.abs(e.x-hero.x),dy=e.y-hero.y;
         if(guardian) {
-          const overlap=Math.min(59-dx,(bear?114:97)-dy);
+          const feet=dy-e.lift;
+          const overlap=mountain?Math.min(66-dx,(e.kind==='ape'?115:131)-feet,feet+46):
+            Math.min(59-dx,(bear?114:97)-dy);
           ctx.globalAlpha=1-.62*clamp(overlap/14,0,1);
         } else if(dx<(wolf?66:e.radius+15) && dy<(wolf?83:e.radius*2)) ctx.globalAlpha=wolf?.4:.65;
         enemyArt(e);
@@ -114,10 +127,13 @@ export function createTowerSession(player,options){
       }
       if(wolf && !victory) drawWolfImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
+      if(mountain && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
       effects.drawCombatMotes();
       effects.drawPowder();
-      drawLeaves(ctx,time,reduced);
-      if(victory && featured) spiritLeaves(ctx,enemies[0],fade);
+      if(mountain) {
+        if(!reduced) drawFlurries(ctx,time,focus.kind);
+      } else drawLeaves(ctx,time,reduced);
+      if(featured && fade>.48 && fade<1) spiritLeaves(ctx,enemies[0],(fade-.48)/.52);
       for(const e of enemies){
         if(e.hidden) continue;
         const x=Math.round(e.x),y=Math.round(e.y-e.lift-e.radius*2-12);
@@ -131,16 +147,17 @@ export function createTowerSession(player,options){
       }
       const legibility=featured?clamp(1400/window.innerWidth,1,1.45):1;
       ctx.save();
-      ctx.translate(hero.x,hero.y-(hero.jumpHeight||0)-54);
+      const nameLift=combat.spiritCasterPose()?.nameplateLift??hero.jumpHeight??0;
+      ctx.translate(hero.x,hero.y-nameLift-54);
       ctx.scale(legibility,legibility);
       drawNameplate(ctx,{name:player.name,skin:player.skin,hp:hero.hp,maxHp:player.stats.maxHp,
         towerTitle:player.tower?.equipped?.title},0,54,
         {local:true,showHealth:true,now:time,reducedEffects:reduced});
       ctx.restore();
       for(const n of numbers){
-        const age=state.elapsed-n.at+fade*.56;
+        const age=state.elapsed-n.at;
         const side=featured && n.type==='hurt' && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
-        const offset=n.type!=='damage'?30:wolf?78:bear?112:guardian?101:30;
+        const offset=n.type==='hurt'?30:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
           Math.round(n.x+side),Math.round(n.y-offset-age*51),
@@ -151,7 +168,32 @@ export function createTowerSession(player,options){
     const {stun,root,armorBreak}=state.status;
     const control=stun?'Choáng':root?'Trói chân':armorBreak?'Phá giáp':'';
     panel.battle({floor,weekly,enemies:state.enemies,attacks:state.attacks,remaining:Math.max(0,limit-state.elapsed),
-      warning:featured?control:until>state.elapsed?warning:control});
+      warning:until>state.elapsed?warning:control});
+  }
+  function finishHud(){
+    const state=duel.state();
+    events(state);
+    combat.updateHUD();
+    panel.battle({floor,weekly,enemies:state.enemies,attacks:[],remaining:Math.max(0,limit-state.elapsed),finished:true});
+  }
+  function beginVictory(){
+    blur();
+    combat.setSkillAim(undefined);
+    victory={last:performance.now(),age:0,fall:0,lift:previousGuardian?.lift??0};
+    finishHud();
+  }
+  function playVictory(now){
+    const dt=clamp((now-victory.last)/1000,0,.1);
+    victory.last=now;
+    victory.age+=dt;
+    duel.advanceVictory(dt);
+    // Wait for the actual sword trails, projectiles and five-element burst.
+    // Passive buffs do not postpone the collapse.
+    if(!featured || victory.fall || (victory.age>=.12 && !combat.hasAttackAnimation() && !hero.ngBurst)) {
+      victory.fall=clamp(victory.fall+dt/(featured?fallSeconds:.56),0,1);
+    }
+    if(victory.fall>=1 && victory.done) return victory.done();
+    draw(now/1000,victory.fall);
   }
   function frame(now){
     if(ended) return;
@@ -164,12 +206,7 @@ export function createTowerSession(player,options){
       }
       return;
     }
-    if(victory){
-      const age=(now-victory.at)/560;
-      if(age>=1) return victory.done();
-      draw(now/1000,clamp(age,0,1));
-      return;
-    }
+    if(victory) return playVictory(now);
     const dt=Math.max(0,(now-(last??now))/1000);
     last=now;
     if(!send && dt>=limit-duel.elapsed()) return onFinish(false,towerTimeLimit,'Đã hết 180 giây.');
@@ -192,15 +229,11 @@ export function createTowerSession(player,options){
       receivedAt=performance.now()/1000;
       if(guardian) previousGuardian=duel.state().enemies[0];
       duel.accept(snapshot);
+      // The last frame can precede the result by a database round trip.
+      if(snapshot.won && featured && !victory) beginVictory();
     },
     advance:noop,advanceAmbient:noop,meditationReady:()=>false,toggleMeditation:()=>false,stopMeditation:noop,
     finish(won,done){
-      // The last network frame and result can arrive in the same paint.
-      // Commit both health bars now, even for a timeout or reduced motion.
-      const state=duel.state();
-      events(state);
-      combat.updateHUD();
-      panel.battle({floor,weekly,enemies:state.enemies,attacks:[],remaining:Math.max(0,limit-state.elapsed),finished:true});
       function settle(){
         const {width,height}=ctx.canvas;
         finalFrame={time:performance.now()/1000,width,height};
@@ -209,10 +242,21 @@ export function createTowerSession(player,options){
         blur();
         done();
       }
-      if(!won) return settle();
+      if(!won) {
+        finishHud();
+        return settle();
+      }
+      if(!victory) beginVictory();
       const lotusImpact=hero.ngBurst && hero.ngCooldownUntil>performance.now();
-      victory={at:performance.now(),done:settle};
-      if((!featured && !lotusImpact) || reducedEffects.matches || document.hidden) settle();
+      victory.done=settle;
+      if((!featured && !lotusImpact) || reducedEffects.matches || document.hidden) {
+        if(featured) {
+          combat.clearSpiritEffects();
+          combat.resetSkillTimers();
+          hero.ngBurst=undefined;
+        }
+        settle();
+      }
     },
     combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended && !victory && !finalFrame,
     clearAutoTarget:noop,autoTarget:duel.autoTarget,goTo:duel.goTo,cancelRun:duel.cancelRun,

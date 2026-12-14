@@ -3,7 +3,7 @@ import {playerCharacter} from '../characters/player.js';
 import {createTowerPanel} from '../ui/tower.js';
 import {applyTower,getTower,grantTowerRewards,weekKey,weeklyChallenge} from './progress.js';
 import {loadWolfArt} from './wolf-art.js';
-import {loadGuardianArt} from './guardian-art.js';
+import {hasGuardianSheet,loadGuardianArt} from './guardian-art.js';
 import {createTowerSession} from './arena.js';
 import {createTowerAudio} from './boss-sound.js';
 
@@ -101,7 +101,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     let wolfArt,guardianArt,accepted;
     try {
       if(guardian===1) wolfArt=await loadWolfArt();
-      if(guardian===2 || guardian===3) guardianArt=await loadGuardianArt(guardian);
+      if(hasGuardianSheet(guardian)) guardianArt=await loadGuardianArt(guardian);
       await covered;
       accepted=await action({type:'start',floor,weekly,week});
     } catch(error) {

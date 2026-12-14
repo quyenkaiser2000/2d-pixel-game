@@ -1,5 +1,6 @@
 import {ellipse} from '../engine/pixels.js';
 import {createPreviewMesh,ease} from './preview-mesh.js';
+import {guardianSize} from './guardian-art.js';
 
 // Anchor the coils. The hood follows the neck as a unit, while the free
 // tail tip moves independently behind it.
@@ -41,10 +42,41 @@ function bearPose(points,uv,t) {
   }
 }
 
+function apeJoint(x,y) {
+  const torso=ease((292-y)/134);
+  const arm=ease((Math.abs(x-170)-48)/32)*ease((y-117)/70)*ease((309-y)/64);
+  const head=ease((x-166)/51)*ease((188-y)/52);
+  return {x,y,torso,arm,head};
+}
+
+function treeJoint(x,y) {
+  const trunk=ease((284-y)/100);
+  const crown=ease((171-y)/85);
+  const branch=ease((Math.abs(x-176)-64)/38)*ease((y-133)/115);
+  return {x,y,trunk,crown,branch};
+}
+
+function treePose(points,uv,t) {
+  const sway=3*Math.sin(t*1.48),breath=3*Math.sin(t*1.84);
+  const wind=4*Math.sin(t*1.48-.82),swing=.046*Math.sin(t*1.84-.48);
+  let i=0;
+  for(const {x,y,trunk,crown,branch} of points) {
+    uv[i++]=x+trunk*sway+crown*wind-branch*(y-170)*swing;
+    uv[i++]=y+trunk*breath+crown*(x-176)*wind*.006+branch*(x-176)*swing;
+  }
+}
+
+const previews={
+  cobra:[cobraJoint,cobraPose,47,219,108,'#ffdc4280'],
+  bear:[bearJoint,bearPose,42,255,116,'#ffac4480'],
+  ape:[apeJoint,bearPose,47,234,115,'#ffac4480'],
+  treant:[treeJoint,treePose,52,217,170,'#9fff7580']
+};
+
 export function createGuardianPreview(image,kind) {
-  const bear=kind==='bear';
-  const mesh=createPreviewMesh(image,352,352,0,bear?bearJoint:cobraJoint,bear?bearPose:cobraPose);
-  const shadow=bear?42:47,scale=(bear?118:110)/352;
+  const [joint,pose,shadow,eyeX,eyeY,light]=previews[kind];
+  const mesh=createPreviewMesh(image,352,352,0,joint,pose);
+  const scale=guardianSize[kind]/352;
   return (g,x,y,time)=>{
     g.save();
     g.translate(x,y);
@@ -56,8 +88,8 @@ export function createGuardianPreview(image,kind) {
     g.imageSmoothingEnabled=true;
     mesh.draw(g,time);
     g.globalCompositeOperation='lighter';
-    if(bear) mesh.glint(g,255,116,9,'#ffac4480');
-    else mesh.glint(g,219,108,10,'#ffdc4280');
+    mesh.glint(g,eyeX,eyeY,10,light);
+    if(kind==='treant') mesh.glint(g,203,228,23+6*Math.sin(time*1.84),'#ffaa3d95');
     g.restore();
   };
 }

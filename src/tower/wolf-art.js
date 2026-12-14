@@ -3,7 +3,7 @@ import {loadAtlases} from '../engine/assets.js';
 import {clamp,ellipse} from '../engine/pixels.js';
 
 const asset=name=>new URL('../../assets/tower/truc-lam-lang/'+name+'.webp',import.meta.url).href;
-const files={side:asset('guardian'),angles:asset('directions'),court:asset('san-truc')};
+const files={side:asset('guardian'),angles:asset('directions'),court:asset('san-truc'),collapse:asset('collapse')};
 
 export async function loadWolfPreview() {
   const {side}=await loadAtlases({side:files.side});
@@ -98,23 +98,34 @@ export function wolfPose(enemy,hero,attacks,time,previous=2){
   return {direction,pose,lift};
 }
 
+function collapse(ctx,image,facing,fade){
+  const axis=directions[facing];
+  const row=axis.y===0?0:axis.y<0?3:axis.x===0?1:2;
+  const cell=image.width/4;
+  const size=[168,136,149,136][row];
+  const frame=Math.min(3,Math.floor(fade*6.5));
+  if(axis.x<0) ctx.scale(-1,1);
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(image,frame*cell,row*cell,cell,cell,-size/2,-size*.935,size,size);
+}
+
 export function createWolfRenderer(art) {
   let facing=2;
   return function draw(ctx,enemy,hero,state,reduced,fade=0){
     const motion=wolfPose(enemy,hero,state.attacks,state.elapsed,facing);
-    if(!fade) facing=motion.direction;
+    if(!fade && enemy.hp!==0) facing=motion.direction;
     const side=Math.abs(facing)===1;
-    let pose=motion.pose;
-    if(fade) pose=side?11:1;
-    else if(reduced && enemy.moving && !enemy.skill) pose=0;
+    let pose=enemy.hp===0?(side && state.elapsed%3>2.25?1:0):motion.pose;
+    if(reduced && enemy.moving && !enemy.skill) pose=0;
     const lift=reduced?0:motion.lift;
     ctx.save();
     ctx.translate(enemy.x,enemy.y);
-    ctx.globalAlpha*=1-fade;
+    ctx.globalAlpha*=clamp((1-fade)*2.5,0,1);
     ellipse(ctx,'#071e2590',0,0,side?49:38,12);
     ellipse(ctx,'#0619227a',0,0,side?34:27,8);
     ctx.translate(0,-lift);
-    sprite(ctx,art,facing,pose,side ? .411 : .403,reduced?0:clamp(enemy.hurt*2.5+fade,0,.65));
+    if(fade) collapse(ctx,art.collapse,facing,fade);
+    else sprite(ctx,art,facing,pose,side ? .411 : .403,reduced?0:clamp(enemy.hurt*2.5,0,.65));
     ctx.restore();
   };
 }

@@ -29,7 +29,7 @@ function skillIcons(row,kind) {
 // Follow the actual hit windows, including the delayed second bite. An
 // existing poison pool must never hide the next cast.
 function showCast(node,icons,boss,attacks) {
-  const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<=a.windup && !a.resolved);
+  const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<=a.windup && !a.resolved && !a.secondary && !a.cancelled);
   const skill=next && icons.find(item=>item.skill.id===next.skill)?.skill;
   text(node,skill?.name??'');
   if(skill) node.style.setProperty('--cast',String(next.age/next.windup));
@@ -37,13 +37,15 @@ function showCast(node,icons,boss,attacks) {
     const {id,name}=ability;
     const left=boss.cooldowns?.[id]??0;
     const total=boss.cooldownDurations?.[id]??ability.cooldown;
-    const label=left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
+    const locked=id==='briar' && boss.kind==='treant' && boss.phase===1;
+    const label=locked?'50%':left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
     const casting=id===skill?.id;
+    icon.toggleAttribute('data-locked',locked);
     icon.toggleAttribute('data-casting',casting);
     const turn=Math.min(1,left/total).toFixed(3)+'turn';
     if(icon.style.getPropertyValue('--cooling')!==turn) icon.style.setProperty('--cooling',turn);
     text(icon,label);
-    const status=name+(casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
+    const status=name+(locked?' mở khi còn 50% máu':casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
     if(icon.getAttribute('aria-label')!==status) icon.setAttribute('aria-label',status);
   }
 }
@@ -145,7 +147,8 @@ export function createTowerHud(shell,onExit) {
     for(let i=0;i<meters.length;i++) meters[i].update(bosses[i]);
     if(featured) {
       showCast(cast,icons,lead,state.attacks);
-      text(warning,state.warning??'');
+      const mend=state.attacks?.find(a=>a.skill==='mend' && !a.resolved && !a.cancelled);
+      text(warning,mend?'Ngắt Dẫn Sinh · Cần thêm '+mend.interrupt+' sát thương':state.warning??'');
       return;
     }
     if(lead?.phase>previousPhase) {

@@ -358,7 +358,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     const id=weekly?trial.order[selection-1]:selection;
     const boss=towerBosses[id-1];
     if(hasGuardianArt(boss.kind)) scene.dataset.guardian=boss.kind;
-    scene.classList.toggle('tt-detailed',boss.kind==='cobra' || boss.kind==='bear');
+    scene.classList.toggle('tt-detailed',hasGuardianArt(boss.kind) && boss.kind!=='wolf');
     const complete=selection<=mode.highest;
     const center=stage({floor:id},boss.name,boss.tip);
     const badge=node('div','tt-rank-label',guardianType(id));

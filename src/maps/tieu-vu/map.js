@@ -1,5 +1,6 @@
 import {centeredView} from '../../engine/player-camera.js';
-import {createMountZoom} from '../mount-camera.js';
+import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
 import {canWalk, center, mapHeight, mapWidth, pool, spawn, waterAt} from './layout.js';
@@ -90,7 +91,7 @@ export function createMap(ctx) {
   }
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
-    const mountZoom=createMountZoom(hero);
+    const viewZoom=createViewZoom();
 
     return (dt,time)=>{
       const view=canvasViewport(ctx), portrait=view.width<view.height;
@@ -98,8 +99,8 @@ export function createMap(ctx) {
       const usableWidth=view.width*(portrait ? 1.46 : 1.23);
       const usableHeight=view.height*(compact ? .855 : .87);
       const poolZoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2));
-      const zoom=Math.max(view.width/mapWidth,view.height/mapHeight,
-        poolZoom*mountZoom(dt)*manualZoom(dt,effects.reducedEffects.matches));
+      const zoom=viewZoom({scene:poolZoom,mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced:effects.reducedEffects.matches});
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
       const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density);

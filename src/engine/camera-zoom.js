@@ -4,11 +4,11 @@ const minimumZoom = .72;
 const maximumZoom = 1.55;
 const wheelUnits = [1, 32, 240];
 const wheelSensitivity = .00155;
-const zoomResponse = 16;
 
+// The wheel sets a target only. The map's view zoom (view-zoom.js) combines
+// it with the map framing and eases the result once.
 export function createCameraZoom() {
-  let zoom = 1;
-  let target = zoom;
+  let target = 1;
 
   function zoomBy(deltaY, deltaMode = 0) {
     if (!Number.isFinite(deltaY) || deltaY === 0) return false;
@@ -19,14 +19,5 @@ export function createCameraZoom() {
     return true;
   }
 
-  function update(dt, reduced = false) {
-    if (reduced) zoom = target;
-    else if (dt > 0 && Number.isFinite(dt)) {
-      zoom += (target - zoom) * -Math.expm1(-zoomResponse * dt);
-      if (Math.abs(target - zoom) < .0002) zoom = target;
-    }
-    return zoom;
-  }
-
-  return {zoomBy, update};
+  return {zoomBy, target: () => target};
 }

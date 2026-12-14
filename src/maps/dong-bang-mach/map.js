@@ -1,7 +1,8 @@
 import {centeredView} from '../../engine/player-camera.js';
 import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {gameFont} from '../../engine/game-font.js';
-import {createMountZoom} from '../mount-camera.js';
+import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {beds, canWalk, iceVeinMapId, isBossRoom, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
 import {createTerrain, footingPalette} from './terrain.js';
 import {drawGardenWater, drawLakeIce, drawMineCart} from './branch-details.js';
@@ -129,24 +130,22 @@ export function createMap(ctx, atlases, player) {
   }
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
-    let arenaBlend;
-    const mountZoom=createMountZoom(hero);
+    const viewZoom=createViewZoom({response:5});
     const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects);
     const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const portrait=view.width<view.height;
-      const followZoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454))*mountZoom(dt);
+      const followZoom=Math.min(view.width/(portrait?442:752),view.height/(portrait?530:454));
       const lake=rooms.lake;
       const arenaFit=Math.min(view.width/(lake.rx*2+100),view.height/(lake.ry*2+112));
-      const arenaZoom=Math.min(followZoom,arenaFit*1.46);
-      const arenaTarget=Number(isBossRoom(hero.x,hero.y));
-      const transition=effects.reducedEffects.matches ? 1 : -Math.expm1(-5*dt);
-      arenaBlend ??= arenaTarget;
-      arenaBlend+=(arenaTarget-arenaBlend)*transition;
-      const zoom=Math.max(view.width/mapWidth,view.height/mapHeight,
-        (followZoom+(arenaZoom-followZoom)*arenaBlend)*manualZoom(dt,effects.reducedEffects.matches));
+      // In the arena the mount no longer widens the view; the arena fit is the frame.
+      const inArena=isBossRoom(hero.x,hero.y);
+      const mount=mountZoomTarget(hero);
+      const zoom=viewZoom({scene:inArena?Math.min(followZoom*mount,arenaFit*1.46):followZoom,
+        mount:inArena?1:mount,user:manualZoom(),
+        fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced:effects.reducedEffects.matches});
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
       const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);

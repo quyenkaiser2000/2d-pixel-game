@@ -1,5 +1,6 @@
 import {centeredView} from '../../engine/player-camera.js';
-import {createMountZoom} from '../mount-camera.js';
+import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
 import {banners,bell,buildings,district,landmarks,lampPosts,mapHeight,mapWidth,planters,riverAt,riverRocks,spawn,
@@ -168,11 +169,11 @@ export function createMap(ctx,atlases,player) {
   }
 
   function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
-    const mountZoom=createMountZoom(hero);
+    const viewZoom=createViewZoom();
     return (dt,time)=>{
       const view=canvasViewport(ctx);
-      const zoom=Math.max(.89*mountZoom(dt)*manualZoom(dt,effects.reducedEffects.matches),
-        view.width/mapWidth,view.height/mapHeight);
+      const zoom=viewZoom({scene:.89,mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced:effects.reducedEffects.matches});
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
       const density=ctx.canvas.width/view.width*zoom;
       const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);

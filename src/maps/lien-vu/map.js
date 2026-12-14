@@ -4,6 +4,7 @@ import {kunBranch} from '../../characters/kun.js';
 import {createConRenderer} from '../../characters/con-swim.js';
 import {centeredView} from '../../engine/player-camera.js';
 import {mountZoomTarget} from '../mount-camera.js';
+import {createViewZoom} from '../../engine/view-zoom.js';
 import {canvas,canvasViewport,clamp,pixel} from '../../engine/pixels.js';
 import {canWalk,mapHeight,mapWidth,movementSpeedAt,spawn,waterAt,waterDepthAt,zoneAt} from './layout.js';
 import {createTerrain} from './terrain.js';
@@ -62,10 +63,7 @@ export function createMap(ctx,atlases={}) {
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1,lockedWildCrane=()=>undefined) {
     const dockView=()=>clamp(1-Math.hypot(hero.x-spawn[0],hero.y-spawn[1])/390,0,1);
-    const zoomTarget=()=>(.86-.06*dockView())*mountZoomTarget(hero);
-    const initial=canvasViewport(ctx);
-    let zoom=Math.max(zoomTarget()*manualZoom(0,effects.reducedEffects.matches),
-      initial.width/mapWidth,initial.height/mapHeight);
+    const viewZoom=createViewZoom();
 
     function drawHero() {
       actor.drawAfterimages();
@@ -76,9 +74,8 @@ export function createMap(ctx,atlases={}) {
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const reduced=effects.reducedEffects.matches;
-      const ease=reduced ? 1 : -Math.expm1(-6*dt);
-      const minimumZoom=Math.max(view.width/mapWidth,view.height/mapHeight);
-      zoom=Math.max(minimumZoom,zoom+(zoomTarget()*manualZoom(dt,reduced)-zoom)*ease);
+      const zoom=viewZoom({scene:.86-.06*dockView(),mount:mountZoomTarget(hero),user:manualZoom(),
+        fit:Math.max(view.width/mapWidth,view.height/mapHeight),dt,reduced});
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
       const density=ctx.canvas.width/view.width*zoom;
       const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);

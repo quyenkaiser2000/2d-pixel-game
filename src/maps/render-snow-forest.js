@@ -11,7 +11,8 @@ import {drawTarget,drawTrainingDamage} from '../npcs/training-target.js';
 import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
-import {createMountZoom} from './mount-camera.js';
+import {mountZoomTarget} from './mount-camera.js';
+import {createViewZoom} from '../engine/view-zoom.js';
 
 export function createSnowRenderer(ctx, world, character, combat, effects, enemy, swordsman, sprites, reducedEffects,
   renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
@@ -248,7 +249,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   let {width:screenWidth,height:screenHeight}=canvasViewport(ctx);
   let width=screenWidth, height=screenHeight;
-  const mountZoom=createMountZoom(hero);
+  const viewZoom=createViewZoom();
 
   function drawObject(item, cameraCenter) {
     if (item.type === 'tree') {
@@ -368,7 +369,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function drawScene(dt, time) {
     resizeViewport();
-    const zoom=Math.max(mountZoom(dt)*manualZoom(dt,reducedEffects.matches),screenWidth/mapWidth,screenHeight/mapHeight);
+    const zoom=viewZoom({scene:1,mount:mountZoomTarget(hero),user:manualZoom(),
+      fit:Math.max(screenWidth/mapWidth,screenHeight/mapHeight),dt,reduced:reducedEffects.matches});
     width=screenWidth/zoom;
     height=screenHeight/zoom;
     const density=ctx.canvas.width/width;

@@ -5,7 +5,8 @@ import {loadAtlases} from '../engine/assets.js';
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawBossPreview} from '../tower/boss-art.js';
-import {loadGuardianArt} from '../tower/guardian-art.js';
+import {towerBosses} from '../tower/enemies.js';
+import {hasGuardianSheet,loadGuardianArt} from '../tower/guardian-art.js';
 import {createGuardianPreview} from '../tower/guardian-preview.js';
 import {loadWolfPreview} from '../tower/wolf-art.js';
 import {createWolfPreview} from '../tower/wolf-preview.js';
@@ -131,7 +132,7 @@ function forest() {
   return scene;
 }
 
-function leaves(g,time,front) {
+function leaves(g,time,front,floor) {
   for(let i=0;i<(front?9:38);i++) {
     const age=(i*.713+time*(.052+i%6*.007))%1;
     const x=(i*97+age*126+Math.sin(age*12+i)*12)%(width+50)-25;
@@ -139,7 +140,8 @@ function leaves(g,time,front) {
     const angle=i+age*8,dx=Math.sin(angle)*(front?9:4);
     if(front && Math.abs(x-center)<76 && y>100 && y<245) continue;
     g.globalAlpha=Math.min(age*10,(1-age)*8,1);
-    polygon(g,i%3?'#91c85e':'#f2e598',[[x-dx,y+3],[x,y-2],[x+dx,y-3],[x,y+2]]);
+    if(floor===4) ellipse(g,'#eefbffd0',x,y,front?2:1,front?2:1);
+    else polygon(g,floor===5?'#ffbdb4':i%3?'#91c85e':'#f2e598',[[x-dx,y+3],[x,y-2],[x+dx,y-3],[x,y+2]]);
   }
   g.globalAlpha=1;
 }
@@ -152,7 +154,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const fight={direction:1,index:-1,age:0};
   let actor,renderer,frame,stopped=false;
-  const densityFactor=[1,2,3].includes(floor)?2:1;
+  const densityFactor=floor===1 || hasGuardianSheet(floor)?2:1;
   let base=ground,scale=1,wolf,guardian;
   backdrop??=forest();
   function draw(now) {
@@ -169,16 +171,20 @@ export function animateTowerPreview(target,{floor,player,look}) {
     g.translate(stageWidth/2,base);
     g.scale(scale,scale);
     g.translate(-center,-ground);
-    leaves(g,time,false);
+    if(floor===4) {
+      g.fillStyle='#577cd152';
+      g.fillRect(0,0,width,height);
+    }
+    leaves(g,time,false,floor);
     const radius=79+Math.sin(time)*3;
     const halo=g.createRadialGradient(center,ground-63,radius*.3,center,ground-63,radius*1.6);
-    halo.addColorStop(0,'#f2ffbe99');
+    halo.addColorStop(0,floor===4?'#c2faffad':'#f2ffbe99');
     halo.addColorStop(1,'#adffaa00');
     g.fillStyle=halo;
     g.fillRect(center-150,ground-207,300,243);
     if(floor===1) {
       if(wolf) wolf(g,center,ground+2,time);
-    } else if((floor===2 || floor===3) && guardian!==null) {
+    } else if(hasGuardianSheet(floor) && guardian!==null) {
       if(guardian) guardian(g,center,ground+1,time);
     } else if(floor) {
       drawBossPreview(g,floor,center,ground+3,1.7,time);
@@ -198,7 +204,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
       if(look==='so-nhap' || look==='de-nhat') drawTowerTitle(g,0,-80,look,time);
       g.restore();
     }
-    leaves(g,time,true);
+    leaves(g,time,true,floor);
     if(!reduced.matches) frame=requestAnimationFrame(draw);
   }
   function schedule() {
@@ -225,10 +231,10 @@ export function animateTowerPreview(target,{floor,player,look}) {
       schedule();
     }).catch(()=>{ /* Starting the fight retries the assets and reports any error. */ });
   }
-  if(floor===2 || floor===3) {
+  if(hasGuardianSheet(floor)) {
     loadGuardianArt(floor,true).catch(()=>null).then(art=>{
       if(stopped) return;
-      guardian=art && createGuardianPreview(art.side,floor===2?'cobra':'bear');
+      guardian=art && createGuardianPreview(art.side,towerBosses[floor-1].kind);
       schedule();
     });
   }

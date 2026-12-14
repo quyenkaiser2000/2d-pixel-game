@@ -1,8 +1,14 @@
 import {directionFromVector,directions} from '../characters/directions.js';
 import {loadAtlases} from '../engine/assets.js';
 import {clamp,ellipse} from '../engine/pixels.js';
+import {leapPosition} from './enemies.js';
 
-const paths={2:['thanh-doc-xa','san-xa'],3:['thiet-bi-hung','san-hung']};
+const paths={
+  2:['thanh-doc-xa','san-xa'],3:['thiet-bi-hung','san-hung'],
+  4:['bach-vien','san-tuyet'],5:['thanh-moc-thu-yeu','san-moc']
+};
+export const hasGuardianSheet=id=>Object.hasOwn(paths,id);
+export const guardianSize={cobra:110,bear:118,ape:130,treant:146};
 const asset=(folder,name)=>new URL('../../assets/tower/'+folder+'/'+name+'.webp',import.meta.url).href;
 
 // The panel only needs the lateral poses. Load the other sheets and court
@@ -25,16 +31,22 @@ export function guardianFrame(state,seconds,previous) {
   const actor=state.enemies[0];
   const moving=actor.moving && previous?.id===actor.id;
   const t=dt/.066;
-  const enemies=moving?[{...actor,x:previous.x+(actor.x-previous.x)*t,
+  let enemies=moving?[{...actor,x:previous.x+(actor.x-previous.x)*t,
     y:previous.y+(actor.y-previous.y)*t}]:state.enemies;
   const attacks=state.attacks.map(a=>({...a,age:a.resolved?a.age+dt:Math.min(a.age+dt,a.windup)}));
+  if(actor.kind==='ape'){
+    const jump=attacks.find(a=>a.skill==='leap' && !a.resolved);
+    if(jump) enemies=[{...actor,...leapPosition(jump)}];
+  }
   return {...state,elapsed:state.elapsed+dt,enemies,attacks};
 }
 
 const row={2:0,3:1,'-4':1,'-2':2,'-3':3,4:3};
 const idle={
   cobra:[0,0,0,1,1,2,1,1,0,0,1,1,2,3,2,1],
-  bear:[0,0,1,1,2,2,1,0,3,3]
+  bear:[0,0,1,1,2,2,1,0,3,3],
+  ape:[0,0,1,1,1,0,0,3,3,0,0,1,2,2,1,0],
+  treant:[0,0,1,1,2,2,1,1,0,0,3,3,0,0]
 };
 function idlePose(kind,time) {
   const frames=idle[kind];
@@ -78,21 +90,52 @@ function turnStrike(attack,offset) {
   return {sheet:'turns',pose:offset+frame};
 }
 
+// A skill has one clock for its illustration, warning and flight. The boulder
+// leaves the hand at release. Landings wait for a confirmed server hit.
+export const rockRelease=.49;
+const sequences={
+  leap:  ['attacks',0,[.14,.29,.48,.62,.85],6],
+  rock:  ['attacks',8,[.08,.16,.26,.38,rockRelease,.61,.8],7],
+  root:  ['side',8,[.32],2],
+  vine:  ['side',12,[.29,.87],3],
+  mend:  ['attacks',0,[.08,.22,.39,.58,.92],6],
+  briar: ['attacks',8,[.13,.34,.53,.91],5]
+};
+function mountainStrike({skill,age,windup,resolved},side,offset) {
+  const t=age/windup,after=age-windup;
+  if(side) {
+    const [sheet,start,times,hit]=sequences[skill];
+    let index=0;
+    while(index<times.length && t>=times[index]) index++;
+    if(resolved) index=Math.min(sheet==='side'?3:7,hit+Math.floor(after/.115));
+    return {sheet,pose:start+index};
+  }
+  const turns=i=>({sheet:'turns',pose:offset+i});
+  const extra={sheet:'recovery',pose:offset};
+  const rest={sheet:'idle',pose:offset};
+  if(skill==='rock') return t<.15?turns(0):t<rockRelease?turns(3):t<.85?extra:rest;
+  if(skill==='mend') return resolved?rest:extra;
+  if(skill==='vine' && (resolved || t>.88)) return after>.19?rest:turns(3);
+  if(resolved) return after>.22?rest:turns(2);
+  return turns(t<(skill==='leap'?.48:.29)?0:1);
+}
+
 // Each frame is a complete drawing registered on its supporting feet or
 // coils. The cast direction is locked, even if the player crosses behind it.
 export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
   const {kind,x,y,moving,bound,hurt}=enemy;
-  const attack=state.attacks.find(a=>a.owner===enemy.id && a.age>=0 && a.age<a.windup+.32);
+  const attack=state.attacks.find(a=>a.owner===enemy.id && !a.cancelled && !a.secondary && a.age>=0 && a.age<a.windup+.32);
   const target=Math.hypot(hero.x-x,hero.y-y)>4?directionFromVector(hero.x-x,hero.y-y):previous;
-  const direction=fade?previous:attack?.direction??target;
+  const direction=fade || enemy.hp===0?previous:attack?.direction??target;
   const side=Math.abs(direction)===1;
   const offset=side?0:row[direction]*4;
-  if(fade) return side?{direction,sheet:'reaction',pose:4+Math.min(3,Math.floor(fade*5))}:
-    {direction,sheet:'recovery',pose:offset+(fade<.12?1:fade<.4?2:3)};
+  if(fade) return side?{direction,sheet:'reaction',pose:4+Math.min(3,Math.floor(fade*6.5))}:
+    {direction,sheet:'recovery',pose:offset+(fade<.16?1:fade<.41?2:3)};
+  if(attack && (kind==='ape' || kind==='treant')) return {direction,...mountainStrike(attack,side,offset)};
   if(attack) return side?{direction,sheet:'attacks',pose:sideStrike(attack)}:
     {direction,...turnStrike(attack,offset)};
   if(!reduced && moving && !bound) {
-    const step=Math.floor(state.elapsed*(kind==='bear'?9:7))%4;
+    const step=Math.floor(state.elapsed*(kind==='ape'?10:kind==='bear'?9:7))%4;
     return {direction,sheet:side?'side':'stride',pose:(side?4:offset)+step};
   }
   if(!reduced && hurt>0) {
@@ -103,13 +146,14 @@ export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
   return {direction,sheet:side?'side':'idle',pose:offset+beat};
 }
 
-function sprite(g,image,kind,pose,flip,flash) {
+function sprite(g,image,kind,pose,flip,flash,lift) {
   const cell=image.width/4;
-  const size=kind==='bear'?118:110;
+  const size=guardianSize[kind];
   const sx=(pose%4)*cell,sy=Math.floor(pose/4)*cell;
-  const shadow=kind==='bear'?42:47;
+  const shadow=(kind==='bear'?42:kind==='treant'?52:47)*(1-lift/280);
   ellipse(g,'#04172280',0,0,shadow,11);
   ellipse(g,'#04162069',0,0,shadow*.72,7);
+  if(lift) g.translate(0,-lift);
   if(flip) g.scale(-1,1);
   g.imageSmoothingEnabled=true;
   g.imageSmoothingQuality='medium';
@@ -131,7 +175,7 @@ export function createGuardianRenderer(art) {
     g.translate(enemy.x,enemy.y);
     g.globalAlpha*=clamp((1-fade)*2.5,0,1);
     sprite(g,art[sheet],enemy.kind,pose,directions[facing].x<0,
-      reduced?0:clamp(fade*.5+enemy.hurt*2,0,.6));
+      reduced?0:clamp(fade*.5+enemy.hurt*2,0,.6),enemy.lift??0);
     g.restore();
   };
 }

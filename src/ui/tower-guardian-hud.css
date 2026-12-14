@@ -29,6 +29,11 @@
   border-color:#fffdc2;
   box-shadow:0 0 0 1px #ff9a35,0 0 10px #ffaa46;
 }
+.tt-guardian-skills [data-locked] {
+  filter:grayscale(.85);
+  background:linear-gradient(#0e1724aa,#0e1724aa),var(--sign) center/cover;
+  font-size:.88em;
+}
 
 [data-guardian] {
   --tt-edge: var(--mobile-right,var(--inset));
@@ -92,6 +97,7 @@
   --blood: linear-gradient(#ffae71,#df5e36 24%,#ac3031 61%,#852837 86%,#bb493f);
 }
 [data-guardian] .tt-meter strong { color: #ffe4a3; font-size: 1.24em; white-space: nowrap }
+[data-guardian="treant"] .tt-meter strong { font-size:1.07em }
 [data-guardian] .tt-meter span {
   position: absolute;
   inset: auto 0 0;
@@ -196,4 +202,22 @@
     justify-content:flex-start;
     margin-left:calc(var(--mobile-sidebar-width,174px) + 6px);
   }
+}
+/* Keep long names and the active cast in the meter, away from the clock. */
+[data-guardian="treant"] .tt-meters { container-type:inline-size }
+@container (max-width:225px) {
+  [data-guardian="treant"] .tt-meter strong { font-size:1em }
+  [data-guardian="treant"] .tt-guardian-cast:not(:empty) {
+    position:relative;
+    inset:auto;
+    translate:none;
+    padding-inline:.25em;
+  }
+}
+@container (max-width:192px) {
+  [data-guardian="treant"] .tt-meter div:has(.tt-guardian-cast:not(:empty)) strong {
+    position:absolute;
+    clip-path:inset(50%);
+  }
+  [data-guardian="treant"] .tt-guardian-cast:not(:empty) { margin:auto }
 }

@@ -1441,7 +1441,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
-  function update(dt) {
+  function update(dt,finishing=false) {
     comboAge+=dt;
     if (hero.hp <= 0 || hero.cultivationRite) dismount();
     if (hero.meditating && directedInput()) meditation.stop();
@@ -1460,9 +1460,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (quickGesture && clock()-quickGesture.at>=castPoseDuration[quickGesture.action]) quickGesture=undefined;
     hero.speedScale = heroStatus.speedScale(clock());
     hero.stunned = heroStatus.stunned(clock());
-    updateResources(dt);
-    recoverStamina(dt);
-    meditation.update(dt);
+    if(!finishing) {
+      updateResources(dt);
+      recoverStamina(dt);
+      meditation.update(dt);
+    }
     effects.update(dt);
     ageTrails(dt);
     tickTrainingTargets(trainingPosts, dt);
@@ -1577,6 +1579,14 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   return {fight,dash,dashDuration,afterimages,dashGhosts,burst,update,updateHUD,recoverStamina,attack:attackInput,requestDash,requestJump,resetJump,
+    // A cast can outlive its gesture. Wait for projectiles and the last
+    // explosion, but never for a shield or an idle hovering sword to expire.
+    hasAttackAnimation() {
+      return Boolean(fight.index>=0 || dash.active || hero.jumpProgress!==undefined || spiritCasterPose() ||
+        swordCasts.length || domainCasts.length || bladeCasts.length || moonCasts.length ||
+        heavenCasts.length || goldenWolves.length || artCasts.length ||
+        guardianCast?.blades.some(blade=>blade.phase!=='hover'));
+    },
     activeSpiritRoots:spiritRoots,
     resetSkillTimers() {
       resetSwordPassives(hero.player.skillBook);

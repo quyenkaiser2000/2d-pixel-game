@@ -1,3 +1,9 @@
+[data-guardian="ape"] {
+  --guardian-portrait:url("../../assets/tower/bach-vien/portrait.webp");
+}
+[data-guardian="treant"] {
+  --guardian-portrait:url("../../assets/tower/thanh-moc-thu-yeu/portrait.webp");
+}
 [data-guardian="cobra"] {
   --guardian-portrait:url("../../assets/tower/thanh-doc-xa/portrait.webp");
 }
@@ -124,6 +130,12 @@
 [data-guardian] [data-skill="claw"] {
   --sign:url("../../assets/tower/thiet-bi-hung/thiet-trao.webp");
 }
+[data-guardian] [data-skill="leap"] { --sign:url("../../assets/tower/bach-vien/phi-than.webp") }
+[data-guardian] [data-skill="rock"] { --sign:url("../../assets/tower/bach-vien/lac-thach.webp") }
+[data-guardian] [data-skill="root"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dia-phuoc.webp") }
+[data-guardian] [data-skill="vine"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dang-tien.webp") }
+[data-guardian] [data-skill="mend"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dan-sinh.webp") }
+[data-guardian] [data-skill="briar"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/kinh-cuc.webp") }
 #tower-dialog [data-guardian] .tt-gifts {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -171,7 +183,13 @@
 #tower-dialog .tt-summary[data-guardian][data-defeat] h2 { color:#ffae8a }
 .tt-summary[data-guardian] .tt-tools { width:100%;margin-top:.35em }
 
-/* Short landscape screens retain the two dodge cues and all three loot names. */
+/* Reserve room for four skills on the grove keeper's panel. */
+#tower-dialog [data-guardian="treant"] .tt-section { margin:.55em 0 .25em }
+#tower-dialog [data-guardian="treant"] .tt-region { padding-bottom:.45em }
+[data-guardian="treant"] .tt-skills li { padding-block:.24em;row-gap:.06em }
+#tower-dialog [data-guardian="treant"] .tt-gifts li { padding-block:.35em }
+
+/* Short landscape screens retain the dodge cues and loot names. */
 @media (max-height:730px), (max-width:980px) {
   #tower-dialog [data-guardian].tt-climb { grid-template-columns:20% minmax(0,1fr) 34% }
   #tower-dialog [data-guardian] .tt-detail-scroll { padding:.65em }
@@ -217,4 +235,8 @@
   #tower-dialog [data-guardian] .tt-gifts li { padding:.1em 0; gap:.15em }
   [data-guardian] .tt-gifts img { width:1.65em; height:1.65em }
   [data-guardian] .tt-skills li { padding-block:.14em }
+  #tower-dialog [data-guardian="treant"] .tt-skills li { padding-block:0;line-height:1.1 }
+  #tower-dialog [data-guardian="treant"] .tt-skills li::before { width:2em }
+  #tower-dialog [data-guardian="treant"] .tt-gifts img { width:1.36em;height:1.36em }
+  #tower-dialog [data-guardian="treant"] .tt-gifts li { gap:0 .25em }
 }

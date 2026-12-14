@@ -3,8 +3,8 @@ import {clamp} from '../engine/pixels.js';
 
 // The same skill ids drive targeting, the visual warnings and their sound cues.
 const skills={
-  rush:['Lang Đột','Lao theo vệt đỏ. Lách ngang khi sói hạ vai.'],
-  bite:['Liên Nha','Hai cú cắn vào cùng một chỗ. Rời vòng vuốt.'],
+  rush:['Lang Đột','Né ngang khi sói hạ vai lao tới.'],
+  bite:['Liên Nha','Rời vòng đỏ để tránh cả hai cú cắn.'],
   spit:['Độc Tiễn','Phun một tia độc dài theo hướng đã ngắm.'],
   venom:['Độc Đàm','Để lại vũng độc gây sát thương theo nhịp.'],
   quake:['Chấn Địa','Dậm đất gây choáng. Nhảy hoặc lướt qua sóng.'],
@@ -112,7 +112,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   if(boss.kind==='twins') {
     spawn('jade','Thanh Xà',368,225,.53,1);
     spawn('ivory','Bạch Xà',592,225,.47,2.3);
-  } else spawn(boss.kind,boss.name,480,228,1,1);
+  } else if(boss.kind==='wolf') spawn(boss.kind,boss.name,345,282,1,1);
+  else spawn(boss.kind,boss.name,480,228,1,1);
 
   function heal(enemy,ratio,cap=1) {
     const amount=Math.min(Math.round(enemy.maxHp*ratio),Math.ceil(enemy.maxHp*cap)-enemy.hp);

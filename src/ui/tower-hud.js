@@ -14,6 +14,16 @@ function text(node,value) {
   if(node.textContent!==value) node.textContent=value;
 }
 
+// Liên Nha has a second, delayed bite after the first cast clears enemy.skill.
+// Follow the actual hit windows, including the faster weekly challenge.
+const wolfSkills=towerBosses.find(boss=>boss.kind==='wolf').skills;
+function showWolfCast(node,boss,attacks) {
+  const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<a.windup && !a.resolved);
+  const skill=next && wolfSkills.find(s=>s.id===next.skill);
+  text(node,skill?.name??'');
+  if(skill) node.style.setProperty('--cast',String(next.age/next.windup));
+}
+
 function bossMeter() {
   const meter=document.createElement('div');
   meter.className='tt-meter';
@@ -44,6 +54,7 @@ export function createTowerHud(shell,onExit) {
   hud.setAttribute('aria-label','Thông Thiên Tháp');
   hud.innerHTML=`
     <div class="tt-combat">
+      <div class="tt-wolf-portrait" aria-hidden="true"></div>
       <div class="tt-clock"><strong></strong><time></time></div>
       <div class="tt-meters"></div>
       <button type="button" aria-label="Rời tháp">Rời tháp</button>
@@ -56,6 +67,10 @@ export function createTowerHud(shell,onExit) {
   introduction.innerHTML='<span></span><b></b>';
   shell.append(introduction);
   const meters=[bossMeter(),bossMeter()];
+  const cast=document.createElement('b');
+  cast.className='tt-wolf-cast';
+  cast.setAttribute('role','status');
+  meters[0].meter.firstElementChild.append(cast);
   hud.querySelector('.tt-meters').append(...meters.map(item=>item.meter));
   const timer=hud.querySelector('time');
   const warning=hud.querySelector('.tt-warning'),floorLabel=hud.querySelector('.tt-clock strong');
@@ -64,6 +79,7 @@ export function createTowerHud(shell,onExit) {
   function resetExit() {
     clearTimeout(exitTimer);
     exit.textContent='Rời tháp';
+    exit.setAttribute('aria-label',exit.textContent);
     exitTimer=undefined;
   }
   exit.addEventListener('click',()=>{
@@ -72,6 +88,7 @@ export function createTowerHud(shell,onExit) {
       onExit();
     } else {
       exit.textContent='Xác nhận';
+      exit.setAttribute('aria-label','Xác nhận rời tháp');
       exitTimer=setTimeout(resetExit,2600);
     }
   });
@@ -80,6 +97,7 @@ export function createTowerHud(shell,onExit) {
     if(!state) {
       if(!hud.hidden) {
         hud.hidden=true;
+        shell.removeAttribute('data-tower-wolf');
         introduction.hidden=true;
         previousFloor=undefined;
         resetExit();
@@ -89,12 +107,14 @@ export function createTowerHud(shell,onExit) {
     const {floor,weekly,remaining,enemies}=state;
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];
+    const wolf=lead?.kind==='wolf';
     if(hud.hidden || previousFloor!==floor) {
       previousFloor=floor;
       previousPhase=1;
       warningUntil=0;
       hud.hidden=false;
-      introduction.hidden=false;
+      shell.toggleAttribute('data-tower-wolf',wolf);
+      introduction.hidden=wolf;
       const label=(weekly?'Tuần · ':'')+'Tầng '+floor;
       text(floorLabel,label);
       text(introduction.querySelector('span'),'Thanh Mộc Cảnh · '+label);
@@ -107,6 +127,11 @@ export function createTowerHud(shell,onExit) {
     text(timer,towerClock(remaining));
     timer.toggleAttribute('data-urgent',remaining<=20);
     for(let i=0;i<meters.length;i++) meters[i].update(bosses[i]);
+    if(wolf) {
+      showWolfCast(cast,lead,state.attacks);
+      text(warning,'');
+      return;
+    }
     if(lead?.phase>previousPhase) {
       previousPhase=lead.phase;
       phaseAlert=lead.kind==='king'?
@@ -119,6 +144,7 @@ export function createTowerHud(shell,onExit) {
 
   return {draw,dispose(){
     resetExit();
+    shell.removeAttribute('data-tower-wolf');
     introduction.remove();
     hud.remove();
   }};

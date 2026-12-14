@@ -31,13 +31,15 @@ const seconds=towerTimeLimit/1000;
 export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
-  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:[480,472],
+  const guardian=challenge?challenge.order[floor-1]:floor;
+  // Diagonal opening keeps the 244-unit gap, clear of the HUD and hotbar.
+  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:guardian===1?[548,417]:[480,472],
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
     environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
   let remote,move=zero,destination,lock,guardUntil=0,chargeAt,lastPacket=-1,clock=0;
   const blocked=new WeakSet();
-  const battle=createTowerBattle(challenge?challenge.order[floor-1]:floor,{level:floor,modifier,onDamage});
+  const battle=createTowerBattle(guardian,{level:floor,modifier,onDamage});
   const state=()=>remote??battle;
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
@@ -56,7 +58,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
   const controlsInput={axes,isBlocked:()=>input?.isBlocked?.()??false};
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
   const {hero}=character;
-  hero.direction=-2;
+  hero.direction=guardian===1?-3:-2;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player)};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
@@ -197,7 +199,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
   }
   return {hero,world,combat,effects,advance,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
     pick(x,y){
-      const hit=available().find(e=>Math.hypot(e.x-x,e.y-18-y)<=e.radius+18);
+      const hit=available().find(e=>e.kind==='wolf'
+        ? ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1
+        : Math.hypot(e.x-x,e.y-18-y)<=e.radius+18);
       if(hit) lock=hit.id;
       return !!hit;
     },

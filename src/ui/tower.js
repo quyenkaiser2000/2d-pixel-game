@@ -68,6 +68,7 @@ function bossInfo(parent,boss,level,weekly,complete) {
   const skills=node('ul','tt-skills');
   for(const skill of boss.skills) {
     const item=node('li');
+    item.dataset.skill=skill.id;
     item.append(node('strong','',skill.name),node('span','',skill.description));
     skills.append(item);
   }
@@ -122,7 +123,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   shell.append(dialog);
   const hud=createTowerHud(shell,onExit);
   let tab='climb',selection=1,weeklyRanking=false,look='so-nhap';
-  let board,profile,outcome,stopPreview,weekTimer,statusTimer;
+  let board,profile,outcome,stopPreview,weekTimer,statusTimer,battleBoss;
   let busy=false,disposed=false,activeBattle=false;
   let generation=0;
   const tabButtons=new Map();
@@ -323,6 +324,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     }
     const id=weekly?trial.order[selection-1]:selection;
     const boss=towerBosses[id-1];
+    scene.classList.toggle('tt-wolf',boss.kind==='wolf');
     const complete=selection<=mode.highest;
     const center=stage({floor:id},boss.name,boss.tip);
     const badge=node('div','tt-rank-label',guardianType(id));
@@ -333,7 +335,13 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     info.append(node('div','tt-kicker',weekly?trial.name:'Thanh Mộc Cảnh'),
       node('h2','','Tầng '+selection));
     const best=mode.times[selection];
-    info.append(node('p','tt-muted','Giới hạn '+towerClock(towerTimeLimit/1000)+(best?' · Kỷ lục '+towerTime(best):'')));
+    const limit=towerClock(towerTimeLimit/1000);
+    if(boss.kind==='wolf') {
+      const clock=node('div','tt-limit');
+      clock.append(node('span','tt-muted','Giới hạn'),node('time','',limit));
+      info.append(clock);
+      if(best) info.append(node('p','tt-best','Kỷ lục cá nhân · '+towerTime(best)));
+    } else info.append(node('p','tt-muted','Giới hạn '+limit+(best?' · Kỷ lục '+towerTime(best):'')));
     if(weekly) info.append(node('p','tt-trial',trial.description+' '+resetNote));
     scroll.append(info);
     bossInfo(scroll,boss,selection,weekly,complete);
@@ -459,11 +467,17 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     const {floor,weekly,reason,won,seconds,ms,rewards:items}=outcome;
     const body=node('section','tt-summary');
     const subheading=weekly?'Thử thách tuần':'Thanh Mộc Cảnh';
-    body.append(node('div','tt-kicker',subheading+' · Tầng '+floor),
+    const wolf=battleBoss?.kind==='wolf';
+    if(wolf) {
+      body.classList.add('tt-wolf');
+      body.toggleAttribute('data-defeat',!won);
+    }
+    body.append(node('div','tt-kicker',subheading+' · Tầng '+floor+(wolf?' · '+battleBoss.name:'')),
       node('h2','',won?'Vượt tầng thành công':'Khiêu chiến thất bại'));
     const elapsed=ms??Math.round(seconds*1000);
     if(Number.isFinite(elapsed)) body.append(node('time','',towerTime(elapsed)));
     if(reason) body.append(node('p','',reason));
+    if(wolf && !won) body.append(node('p','tt-muted',battleBoss.tip));
     if(won && items?.length) body.append(rewards(items));
     if(won && !weekly && towerMilestones.some(item=>item.floor===floor) && !getTower(player).claimed.includes(floor)) {
       body.append(node('p','tt-note','Có thưởng mới trong mục Thành tích.'));
@@ -501,6 +515,9 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   function battle(state) {
     if(disposed) return;
     if(state && !activeBattle) {
+      // Weekly encounters rotate. Keep the actual opponent even if the week changes during the fight.
+      const kind=state.enemies.find(enemy=>enemy.boss)?.kind;
+      battleBoss=towerBosses.find(boss=>boss.kind===kind);
       close();
       outcome=undefined;
     }

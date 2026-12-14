@@ -2066,7 +2066,14 @@ async function showMap(id, route) {
   loadError.hidden = true;
   view.setAttribute('aria-busy', 'true');
   if (!game) showStatus('Đang tải bản đồ…');
-  const covered = mapTransition.start(map.name, Boolean(game));
+  const departing = !document.hidden && !reducedEffects.matches && activeMap !== id &&
+    game?.world?.startTransit?.(liveHero, 'out');
+  // Load assets during the lift. Only cover the scene after the runes flare.
+  const covered = departing
+    ? new Promise(resolve => setTimeout(resolve, 620)).then(() => {
+        if (token === request) return mapTransition.start(map.name, true);
+      })
+    : mapTransition.start(map.name, Boolean(game));
   let phase = 'Tải dữ liệu';
 
   try {
@@ -2162,6 +2169,7 @@ async function showMap(id, route) {
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
     }
+    nextGame.world.startTransit?.(liveHero, 'in');
     mapTransition.finish(true);
     return true;
   } catch (error) {

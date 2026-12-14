@@ -5,6 +5,7 @@ import {canvas, clamp, detailLine, ellipse, pixel, polygon} from '../../engine/p
 import {entranceGate,warmLantern} from './gate-art.js';
 import {greatGateSprite} from './great-gate-art.js';
 import {beveled,diamond,outline} from './inlay-art.js';
+import {jewel,stoneCourse} from './seal-stone-art.js';
 import {paintSwordHall,swordHallHeight} from './van-kiem-hall.js';
 import {libraryHallHeight,paintLibraryHall} from './tang-van-cac-art.js';
 import {smallBuildingSprite} from './small-building-art.js';
@@ -211,11 +212,40 @@ export function buildingSprite(item,atlases={}) {
   return {image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
 }
 
+function mountainSign(ctx,{x,y,text,singlePost},half) {
+  ctx.translate(x,y);
+  const grey=['#546a62','#8e9c88','#334849','#a1ac94','#d2cea6'];
+  for(const side of singlePost?[0]:[-1,1]) {
+    ctx.save();
+    ctx.translate(side*(half-9),0);
+    ellipse(ctx,'#102936a9',2,1,10,3);
+    stoneCourse(ctx,0,6,5,2,0,4,grey);
+    pixel(ctx,-2,-15,5,12,'#302627');
+    pixel(ctx,-1,-15,2,12,'#8b5c38');
+    pixel(ctx,-2,-7,5,1,'#c49056');
+    ctx.restore();
+  }
+  polygon(ctx,'#1b2930',beveled(0,-17,half,9,3));
+  polygon(ctx,'#8d6740',beveled(0,-19,half,9,3));
+  polygon(ctx,'#17373a',beveled(0,-19,half-1.3,7.6,2));
+  outline(ctx,[[-half,-22],[-half+3,-26],[half-3,-26],[half,-22]],'#edc989',1,false);
+  outline(ctx,[[-half+4,-12],[half-4,-12]],'#d0a266',.8,false);
+  for(const side of [-1,1]) jewel(ctx,side*(half-3),-19,1.5,2.3,'#89dbbf');
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff0c7';
+  ctx.fillText(text,0,-16);
+}
+
 export function drawSign(ctx,item) {
   const {x,y,text}=item;
   ctx.save();
   ctx.font=gameFont(7);
   const half=Math.ceil(ctx.measureText(text).width/2)+7;
+  if(item.mountain) {
+    mountainSign(ctx,item,half+2);
+    ctx.restore();
+    return;
+  }
   ellipse(ctx,'#27363863',x+2,y+1,9,2.2);
   polygon(ctx,'#667167',[[x-5,y-2],[x-3,y-5],[x+3,y-5],[x+6,y-2],[x+5,y+1],[x-4,y+1]]);
   pixel(ctx,x-4,y-3,8,1,'#a5af95');

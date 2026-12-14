@@ -192,10 +192,14 @@ export function greatGateSprite(item,texture) {
   return {image,w,h,anchor,entranceLayers:{base,upper}};
 }
 
-let cutaway;
+const cutaways=new WeakMap();
 export function drawGreatGateRoof(ctx,{x,y,w,h,anchor,entranceLayers:{upper}},hero,opacity) {
   const left=x-w/2,top=y+anchor-h,density=upper.width/w;
-  cutaway??=canvas(upper.width,upper.height);
+  let cutaway=cutaways.get(upper);
+  if(!cutaway) {
+    cutaway=canvas(upper.width,upper.height);
+    cutaways.set(upper,cutaway);
+  }
   const layer=cutaway.getContext('2d');
   layer.clearRect(0,0,upper.width,upper.height);
   layer.drawImage(upper,0,0);

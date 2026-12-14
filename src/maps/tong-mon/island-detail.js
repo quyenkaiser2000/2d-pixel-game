@@ -18,7 +18,7 @@ export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompound
 export const sealConfig={area:{x:2380,y:960,w:1000,h:820},court:islandCourts.seal,beds:sealBeds,
   surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],
   extra:()=>false};
-export const mainConfig={area:{x:1150,y:1340,w:1120,h:760},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
+export const mainConfig={area:{x:1150,y:1340,w:1120,h:890},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
   surface:'meadow',seed:61127,edge:['#3a5432','#5a7c44','#68884c','#b8d08a'],moss:['#4a6a3c','#6a8c4c'],
   extra:(x,y,pad)=>stairs.some(s=>Math.abs(x-s.x)<s.width/2+22+pad && y>s.top-14 && y<s.bottom+14)};
 let area,court,beds,cfg;
@@ -28,6 +28,18 @@ const nearCourt=(x,y,pad)=>Math.hypot((x-court.x)/(court.rx+pad),(y-court.y)/(co
 const nearBed=(x,y,pad)=>beds.some(([bx,by,rx,ry])=>Math.hypot((x-bx)/(rx+pad),(y-by)/(ry+pad))<1);
 const nearPool=(x,y,pad)=>islandPools.some(p=>Math.hypot((x-p.x)/(p.rx+pad),(y-p.y)/(p.ry+pad))<1) || cfg.extra(x,y,pad);
 
+// Moss spreads around damp seams, leaving dry stretches of the lip exposed.
+function bankMoss(ctx,x,y,depth) {
+  const damp=vnoise(x/47+17,y/34);
+  const seam=vnoise(x/9,y/13+12);
+  const fleck=hash(x,y);
+  const coverage=damp*.68+seam*.32+(fleck-.5)*.17;
+  if(coverage<.59+depth*.014) return;
+  const shade=coverage>.78?'#62865bd4':seam>.55?'#496548ce':'#354f41ab';
+  pixel(ctx,x,y,2,2,shade);
+  if(fleck>.94 && seam>.53) pixel(ctx,x,y,2,1,'#889967');
+}
+
 /* Viền cỏ và mặt vách của các đảo. */
 export function drawSwordGround(ctx,land,config=swordConfig) {
   use(config);
@@ -35,7 +47,12 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
   // bờ cỏ: viền sáng + vệt tối sát mép vách
   for(let y=area.y;y<area.y+area.h;y+=2) for(let x=area.x;x<area.x+area.w;x+=2) {
     const m=land.marginAt(x,y);
-    if(m<=0 || m>7) continue;
+    if(m<=0) continue;
+    if(config===mainConfig) {
+      if(m<17) bankMoss(ctx,x,y,m);
+      continue;
+    }
+    if(m>7) continue;
     if(m<2.4) pixel(ctx,x,y,2,2,cfg.edge[0]);
     else if(m<4.2) pixel(ctx,x,y,2,2,random()<.55?cfg.edge[1]:cfg.edge[2]);
     else if(random()<.35) pixel(ctx,x,y,2,1,cfg.edge[3]);
@@ -43,7 +60,10 @@ export function drawSwordGround(ctx,land,config=swordConfig) {
   // vách đá: mảng sáng/tối theo khối, nứt dọc mảnh, gờ ngang lệch, rêu ở mép trên
   for(let y=area.y;y<area.y+area.h+110;y+=2) for(let x=area.x;x<area.x+area.w;x+=2) {
     if(land.marginAt(x,y)>0 || land.marginAt(x,y-40)<=0) continue;
-    if(land.marginAt(x,y-6)>0) {pixel(ctx,x,y,2,2,hash(x,y)<.5?cfg.moss[0]:cfg.moss[1]);continue;}
+    if(config===mainConfig) {
+      const drop=4+vnoise(x/6,y/38)*22;
+      if(land.marginAt(x,y-drop)>0) bankMoss(ctx,x,y,-land.marginAt(x,y)*1.5);
+    } else if(land.marginAt(x,y-6)>0) {pixel(ctx,x,y,2,2,hash(x,y)<.5?cfg.moss[0]:cfg.moss[1]);continue;}
     const block=vnoise(x*.035,y*.06), crack=vnoise(x*.42+y*.03,y*.045), ledge=vnoise(x*.02,y*.3), fine=hash(x,y);
     if(block>.62) pixel(ctx,x,y,2,2,'#c4d0cb26');
     else if(block<.36) pixel(ctx,x,y,2,2,'#1c2b3030');

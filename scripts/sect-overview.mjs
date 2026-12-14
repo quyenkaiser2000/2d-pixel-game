@@ -8,6 +8,8 @@ import {createLand,mapWidth,mapHeight} from '../src/maps/tong-mon/layout.js';
 import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.js';
 import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
+import {drawGateGround} from '../src/maps/tong-mon/ambience.js';
+import {drawMountainLamp} from '../src/maps/tong-mon/gate-art.js';
 import {drawSealWard,drawWallLights} from '../src/maps/tong-mon/seal-wards.js';
 import {drawTowerSite} from '../src/tower/site-art.js';
 
@@ -25,10 +27,12 @@ export async function buildOverview() {
   // The floor and altar are separate from terrain and the gate sprite in play.
   const restingSeal=createSealMotion(),viewer={x:0,y:mapHeight};
   const light=restingSeal.lighting(true);
+  drawGateGround(ctx);
   drawSealPaving(ctx);
   drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
+    if(type==='lamp' && item.mountain) drawMountainLamp(ctx,item,0,true);
     if(type==='tower-lamp' || type==='sky-tower') {
       drawTowerSite(ctx,item,viewer,undefined,0,true);
       continue;
@@ -45,9 +49,9 @@ export async function buildOverview() {
     if(item.roofImage) ctx.drawImage(item.roofImage,x-w/2,y+anchor-h,w,h);
   }
   world.dispose();
-  const output=canvas(2105,1050).getContext('2d');
+  const output=canvas(mapWidth/2,mapHeight/2).getContext('2d');
   output.imageSmoothingQuality='high';
-  output.drawImage(ctx.canvas,0,0,2105,1050);
+  output.drawImage(ctx.canvas,0,0,output.canvas.width,output.canvas.height);
   return output.canvas.toDataURL('image/webp',.91);
 }
 

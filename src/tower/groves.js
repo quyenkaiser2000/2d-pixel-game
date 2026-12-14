@@ -136,7 +136,7 @@ function pinePad(g,random,x,y,r) {
   }
 }
 
-function pine(g,random) {
+export function pine(g,random) {
   const trunk=[[0,0,10],[-4,-10,8],[1,-25,6],[14,-35,5],[15,-46,4.6],[9,-58,4.1],
     [15,-68,3.8],[33,-77,3.1],[39,-90,2.5],[36,-104,2],[49,-114,.6]]
     .map(([x,y,r],i)=>[i?x+random()*7-4:x,y,r]);

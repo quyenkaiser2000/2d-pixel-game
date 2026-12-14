@@ -110,3 +110,21 @@ test('Bí cảnh và Biển Bắc Minh vào qua bảng giao diện, không bắt
   const desert=await enter({map:'sa-mac',x:900,y:900},'bac-minh');
   assert.equal(desert.message,undefined);
 });
+
+test('Máy chủ cho đi qua giới hạn cũ xuống cuối đường đá Sơn Môn',async t=>{
+  const map='tong-mon', x=1682;
+  const server=createServer();
+  const presence=attachPresence(server,()=>({accountId:17,location:{map,x,y:2060}}),undefined,{strictTravel:true});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+  t.after(async()=>{socket.terminate();await presence.close();await new Promise(resolve=>server.close(resolve));});
+  await new Promise(resolve=>socket.once('open',resolve));
+  const send=msg=>socket.send(JSON.stringify(msg));
+  send({t:'map',m:map,request:1});
+  for(let y=2070;y<=2190;y+=10) {
+    await wait(100);
+    send({t:'s',m:map,d:1,x,y});
+  }
+  await wait(100);
+  assert.deepEqual(presence.livePosition({accountId:17}),{map,x,y:2190});
+});

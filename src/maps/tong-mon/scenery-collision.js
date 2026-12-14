@@ -16,7 +16,7 @@ export function gateFootings(site) {
     return [-1,1].map(side=>({x:site.x+side*offset,y:site.y+(back+front)/2,rx:halfWidth,ry:(front-back)/2}));
   }
   if(type!=='gate') return [];
-  if(style==='small') return pairedFootings(site,width*.325,width*.085,16);
+  if(style==='small') return pairedFootings(site,width*.325,width*.085,29);
   return greatGatePosts.flatMap(({offset,halfWidth,back,front})=>[-1,1].map(side=>({
     x:site.x+side*offset,y:site.y+(back+front)/2,rx:halfWidth,ry:(front-back)/2
   })));

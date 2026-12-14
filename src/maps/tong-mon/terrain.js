@@ -13,7 +13,7 @@ import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art
 import {bridgeOffset} from './bridges.js';
 import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
-import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
+import {shelfBounds,lowerShelves,drawHallCliffFoot} from './mountain-art.js';
 import {ascentLandings} from './ascent-layout.js';
 import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
@@ -223,8 +223,8 @@ function touches(section,left,top,w,h,margin) {
 
 const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
-  stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
-  stamp(ascentArtBounds.x,ascentArtBounds.y,ascentArtBounds.w,ascentArtBounds.h,drawAscent),
+  stamp(1150,1340,1120,890,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
+  stamp(shelfBounds.x,shelfBounds.y,shelfBounds.w,shelfBounds.h,lowerShelves),
   stamp(230,420,1000,980,(ctx,land)=>{
     drawSwordGround(ctx,land);
     drawVanKiemCliffLip(ctx,land);

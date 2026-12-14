@@ -3,7 +3,11 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
+import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
+import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
+import {kunReady} from './characters/kun-art.js';
+import {tigerReady} from './characters/tiger-loader.js';
+import {isTiger} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -1154,13 +1158,33 @@ function canToggleMount(fromPanel) {
     (fromPanel ? featureDialog.open && !mountPanel.hidden : !isDialogOpen());
 }
 
-async function toggleMount(fromPanel = false, selected) {
-  if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
-  const session = game, avatar = liveHero.player, skin = avatar.skin;
+// The mount the R key boards when the player names none.
+function preferredMount(avatar) {
   const legacy=!onlineAccount || avatar.journeys.kun?.legacy;
   const animal=defaultAnimal(avatar,legacy);
   const branch=animal && groundBranches.find(b=>b.activeRecord(avatar)===animal);
-  const preferred=animal ? (branch?branch.mountIds[animal.tier-1]:craneMounts[animal.tier-1].id) : conMount.id;
+  return {legacy,mount:animal ? (branch?branch.mountIds[animal.tier-1]:craneMounts[animal.tier-1].id) : conMount.id};
+}
+
+// Fetch the player's own mount sheet once the map is up, so boarding is instant.
+function preloadOwnMount(atlases,avatar) {
+  if (!avatar) return;
+  const {legacy,mount}=preferredMount(avatar);
+  if (mount===conMount.id && !legacy) return;
+  const later=globalThis.requestIdleCallback ?? (run=>setTimeout(run,1500));
+  later(()=>{
+    if (currentAtlases!==atlases) return;
+    void loadMountArt(atlases,mount).catch(()=>{});
+    // Kun and tiger sheets already load on demand; start theirs too.
+    kunReady(atlases,mount);
+    if (isTiger(mount)) tigerReady(atlases,mount,true);
+  },{timeout:3000});
+}
+
+async function toggleMount(fromPanel = false, selected) {
+  if (mounting || !liveHero || !canToggleMount(fromPanel)) return false;
+  const session = game, avatar = liveHero.player, skin = avatar.skin;
+  const {legacy,mount:preferred}=preferredMount(avatar);
   const mount=selected??liveHero.mounted??preferred;
   const owner=groundByMount(mount);
   if (mount===conMount.id && !legacy) {
@@ -1176,6 +1200,16 @@ async function toggleMount(fromPanel = false, selected) {
       await loadAtlases({[mount]:kunFiles[mount]});
     } catch {
       hud.showStatus('Chưa tải được hoạt ảnh Côn. Hãy thử lại.');
+      return false;
+    } finally { mounting=false; }
+    if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
+  }
+  if (mount!==liveHero.mounted && currentAtlases && mountArtKeys(mount).required.length) {
+    mounting=true;
+    try {
+      await loadMountArt(currentAtlases,mount);
+    } catch {
+      hud.showStatus('Chưa tải được hình thú cưỡi. Hãy thử lại.');
       return false;
     } finally { mounting=false; }
     if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
@@ -2018,6 +2052,11 @@ async function showMap(id, route) {
   const files = {...swordsmanFiles, ...map.assets};
   if (id===kunBranch.map) files['linh-ngu']=kunFiles['linh-ngu'];
   if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
+  // Mount sheets load on demand; bring the one the hero is riding with the map.
+  if (liveHero?.mounted) {
+    const {required,optional}=mountArtKeys(liveHero.mounted);
+    for (const key of [...required,...optional]) files[key]=mountArtFiles[key];
+  }
   const total = Object.keys(files).length + 1;
   let loaded = 0;
   const markLoaded = () => {
@@ -2087,6 +2126,7 @@ async function showMap(id, route) {
     game?.dispose?.();
     game = nextGame;
     currentAtlases=atlases;
+    preloadOwnMount(atlases,player);
     view.closest('.game-shell').toggleAttribute('data-tower-available',id==='tong-mon');
     if (practicePath !== nextPath) {
       showPracticePath(nextPath);

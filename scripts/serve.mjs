@@ -5,9 +5,11 @@ import { homedir } from 'node:os';
 import { extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlib, gzip } from 'node:zlib';
 import { createAccountApi } from './accounts.mjs';
 import { attachPresence } from './presence.mjs';
-import { fileValidators, isUnchanged } from './static-cache.mjs';
+import { cacheControl, compressible, fileValidators, isUnchanged, preferredEncoding } from './static-cache.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const host = process.env.HOST ?? '127.0.0.1';
@@ -29,6 +31,22 @@ const contentTypes = new Map([
   ['.woff2', 'font/woff2']
 ]);
 
+const compressors = {
+  br: buffer => promisify(brotliCompress)(buffer, {params: {[zlib.BROTLI_PARAM_QUALITY]: 9}}),
+  gzip: buffer => promisify(gzip)(buffer, {level: 9})
+};
+// Compressed copies of code files, kept until the file changes (a few MB in all).
+const compressed = new Map();
+
+async function compressedFile(filename, etag, encoding) {
+  const key = `${encoding} ${filename}`;
+  const cached = compressed.get(key);
+  if (cached?.etag === etag) return cached.body;
+  const body = await compressors[encoding](await readFile(filename));
+  compressed.set(key, {etag, body});
+  return body;
+}
+
 function respond(res, status) {
   res.writeHead(status);
   res.end();
@@ -49,16 +67,28 @@ const server = createServer(async (req, res) => {
     if (!file.isFile()) return respond(res, 404);
     if (homePage && req.method === 'GET') {
       const html = await readFile(filename, 'utf8');
-      res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache'});
       const online = '<meta name="luyen-kiem-online" content="true">';
       const preview = localDungeonPreview ? '<meta name="luyen-kiem-dungeon-preview" content="true">' : '';
-      return res.end(html.replace('<!-- ACCOUNT_SERVER -->', online + preview));
+      const page = Buffer.from(html.replace('<!-- ACCOUNT_SERVER -->', online + preview));
+      const encoding = preferredEncoding(req.headers['accept-encoding']);
+      const body = encoding ? await compressors[encoding](page) : page;
+      res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache', 'Vary':'Accept-Encoding',
+        'Content-Length':body.length, ...(encoding ? {'Content-Encoding':encoding} : {})});
+      return res.end(body);
     }
     const {etag, lastModified} = fileValidators(file);
-    const validators = {'Cache-Control': 'no-cache', 'ETag': etag, 'Last-Modified': lastModified};
+    const validators = {'Cache-Control': cacheControl(url.pathname), 'ETag': etag, 'Last-Modified': lastModified};
+    const textFile = compressible(type);
+    if (textFile) validators.Vary = 'Accept-Encoding';
     if (isUnchanged(req.headers, {etag, lastModified})) {
       res.writeHead(304, validators);
       return res.end();
+    }
+    const encoding = textFile ? preferredEncoding(req.headers['accept-encoding']) : undefined;
+    if (encoding) {
+      const body = await compressedFile(filename, etag, encoding);
+      res.writeHead(200, {'Content-Type': type, 'Content-Length': body.length, 'Content-Encoding': encoding, ...validators});
+      return res.end(req.method === 'HEAD' ? undefined : body);
     }
     res.writeHead(200, {'Content-Type': type, 'Content-Length': file.size, ...validators});
     if (req.method === 'HEAD') return res.end();

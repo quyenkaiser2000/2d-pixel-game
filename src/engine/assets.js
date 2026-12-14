@@ -33,14 +33,19 @@ function loadImage(url) {
   return pendingImages.get(url);
 }
 
+// Keep six downloads going at once. The old loader waited for a whole group of
+// six (often one big sheet) before starting the next group.
 export async function loadAtlases(files, onImageReady) {
   const entries = Object.entries(files);
   const atlases = {};
-  for (let index = 0; index < entries.length; index += batchSize) {
-    await Promise.all(entries.slice(index, index + batchSize).map(async ([name, url]) => {
+  let next = 0;
+  async function worker() {
+    while (next < entries.length) {
+      const [name, url] = entries[next++];
       atlases[name] = await loadImage(url);
       onImageReady?.();
-    }));
+    }
   }
+  await Promise.all(Array.from({length: Math.min(batchSize, entries.length)}, worker));
   return atlases;
 }

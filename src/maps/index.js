@@ -1,6 +1,7 @@
 import {arrivals} from '../npcs/people.js';
 import {spiritSmokeUrl} from '../effects/spirit-smoke.js';
 import {snowWolfFiles} from '../characters/snow-wolf-motion.js';
+import {mountArtFiles} from '../characters/mounts.js';
 import {canEnterRetreat, retreatMapId, retreatName, retreatRequirement} from './cultivation-retreat.js';
 
 import {lavaMapId} from './dung-nham/layout.js';
@@ -133,7 +134,10 @@ export const maps = new Map([
     load: () => import('./khe-truc.js'),
     assets: {
       hall: new URL('../../assets/maps/khe-truc/hall.webp', import.meta.url).href,
-      gate: new URL('../../assets/maps/khe-truc/gate.webp', import.meta.url).href
+      gate: new URL('../../assets/maps/khe-truc/gate.webp', import.meta.url).href,
+      // Wild deer and cranes roam this yard.
+      sonDeer: mountArtFiles.sonDeer,
+      craneBody: mountArtFiles.craneBody
     }
   }]
 ]);

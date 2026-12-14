@@ -25,7 +25,7 @@ export function createTowerSession(player,options){
   const guardian=guardianArt && createGuardianRenderer(guardianArt);
   const featured=wolf || guardian;
   const court=wolfArt || guardianArt;
-  let victory,receivedAt=0,previousGuardian;
+  let victory,finalFrame,receivedAt=0,previousGuardian;
   let last,ended=false,cx=0,cy=0,density=1,latest=0,warning,until=0;
   const numbers=[];
   function events(state){
@@ -147,7 +147,7 @@ export function createTowerSession(player,options){
           n.type==='hurt'?'#ff947a':n.type==='heal'?'#a7ff9e':n.critical?'#ffce55':'#fffde4',(n.critical?15:10)*legibility);
       }
     }finally{ctx.restore();}
-    if(victory) return;
+    if(victory || finalFrame) return;
     const {stun,root,armorBreak}=state.status;
     const control=stun?'Choáng':root?'Trói chân':armorBreak?'Phá giáp':'';
     panel.battle({floor,weekly,enemies:state.enemies,attacks:state.attacks,remaining:Math.max(0,limit-state.elapsed),
@@ -155,6 +155,15 @@ export function createTowerSession(player,options){
   }
   function frame(now){
     if(ended) return;
+    if(finalFrame){
+      // Resizing the canvas clears its bitmap, including behind the result.
+      const {width,height}=ctx.canvas;
+      if(width!==finalFrame.width || height!==finalFrame.height){
+        Object.assign(finalFrame,{width,height});
+        draw(finalFrame.time,victory?1:0);
+      }
+      return;
+    }
     if(victory){
       const age=(now-victory.at)/560;
       if(age>=1) return victory.done();
@@ -185,16 +194,27 @@ export function createTowerSession(player,options){
       duel.accept(snapshot);
     },
     advance:noop,advanceAmbient:noop,meditationReady:()=>false,toggleMeditation:()=>false,stopMeditation:noop,
-    celebrate(done){
-      const lotusImpact=hero.ngBurst && hero.ngCooldownUntil>performance.now();
-      if((!featured && !lotusImpact) || reducedEffects.matches || document.hidden) return done();
-      // The clear is already settled. Stop simulation and show the final pose locally.
-      victory={at:performance.now(),done};
+    finish(won,done){
+      // The last network frame and result can arrive in the same paint.
+      // Commit both health bars now, even for a timeout or reduced motion.
       const state=duel.state();
       events(state);
-      panel.battle({floor,weekly,enemies:state.enemies.filter(e=>e.boss).map(e=>({...e,hp:0})),attacks:[],remaining:limit-state.elapsed});
+      combat.updateHUD();
+      panel.battle({floor,weekly,enemies:state.enemies,attacks:[],remaining:Math.max(0,limit-state.elapsed),finished:true});
+      function settle(){
+        const {width,height}=ctx.canvas;
+        finalFrame={time:performance.now()/1000,width,height};
+        draw(finalFrame.time,victory?1:0);
+        audio.dispose();
+        blur();
+        done();
+      }
+      if(!won) return settle();
+      const lotusImpact=hero.ngBurst && hero.ngCooldownUntil>performance.now();
+      victory={at:performance.now(),done:settle};
+      if((!featured && !lotusImpact) || reducedEffects.matches || document.hidden) settle();
     },
-    combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended && !victory,
+    combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended && !victory && !finalFrame,
     clearAutoTarget:noop,autoTarget:duel.autoTarget,goTo:duel.goTo,cancelRun:duel.cancelRun,
     pointAt:(px,py)=>({x:cx+px/density,y:cy+py/density}),pick:duel.pick,pickTrainingTarget:duel.pick,
     target:duel.target,dispose(){ended=true;audio.dispose();panel.battle(null);blur();}};

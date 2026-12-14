@@ -5,7 +5,8 @@ import {loadAtlases} from '../engine/assets.js';
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawBossPreview} from '../tower/boss-art.js';
-import {loadGuardianArt,drawGuardianPreview} from '../tower/guardian-art.js';
+import {loadGuardianArt} from '../tower/guardian-art.js';
+import {createGuardianPreview} from '../tower/guardian-preview.js';
 import {loadWolfPreview} from '../tower/wolf-art.js';
 import {createWolfPreview} from '../tower/wolf-preview.js';
 import {drawTowerEffect,drawTowerLook,drawTowerTitle} from './tower-title.js';
@@ -178,7 +179,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
     if(floor===1) {
       if(wolf) wolf(g,center,ground+2,time);
     } else if((floor===2 || floor===3) && guardian!==null) {
-      if(guardian) drawGuardianPreview(g,guardian,floor===2?'cobra':'bear',center,ground+1,time);
+      if(guardian) guardian(g,center,ground+1,time);
     } else if(floor) {
       drawBossPreview(g,floor,center,ground+3,1.7,time);
     } else if(renderer) {
@@ -227,7 +228,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   if(floor===2 || floor===3) {
     loadGuardianArt(floor,true).catch(()=>null).then(art=>{
       if(stopped) return;
-      guardian=art;
+      guardian=art && createGuardianPreview(art.side,floor===2?'cobra':'bear');
       schedule();
     });
   }

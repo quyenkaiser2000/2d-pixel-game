@@ -2972,6 +2972,7 @@ hud.onTower=item=>{
 function initTower(){
   const shell=view.closest('.game-shell');
   return createTowerClient({player,online:Boolean(onlineAccount),presence,accounts,saveGuest:saveGuestJourney,openDialog,
+    mapTransition,returnMapName:()=>maps.get(activeMap).name,
     sessionOptions:()=>({ctx,atlases:currentAtlases,input,hud,reducedEffects}),
     announce({name,weekly,floor,ms}){
       if(forgeNewsQueue.length>=8) forgeNewsQueue.shift();
@@ -2985,10 +2986,12 @@ function initTower(){
       game.cancelRun();
       // Each floor owns a fresh hero. Clear the suspended gate character as
       // well, so restoring it cannot bring its old cooldowns back.
-      game.suspendForTower();
+      if(!towerReturn){
+        game.suspendForTower();
+        towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
+      }
       skillCasting.reset(player);
       presence.clearTowerEntryEffects();
-      towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
       game=session;
       showPracticePath('sword');
       autoAllowedHere=true;

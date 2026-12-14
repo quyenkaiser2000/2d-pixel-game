@@ -94,12 +94,9 @@ export function createTowerRooms({players,send,store,resetWorldSkills}) {
         if(dt>3) {void finish(ws,room,now,'Kết nối bị gián đoạn. Hãy thử lại.');continue;}
         duel.advance(dt);
         if(duel.state().won || !duel.hero.hp || duel.elapsed()>=towerTimeLimit/1000) {
-          // A lethal lotus also needs its impact and cooldown delivered before
-          // the result dialog replaces the arena.
-          if(duel.state().won) {
-            const snapshot=duel.snapshot();
-            if(snapshot.hero.ngBurst && snapshot.hero.ngCooldown) send(ws,{t:'tower-frame',runId,snapshot});
-          }
+          // Deliver the decisive hit (including HP and lotus effects) before
+          // settling rewards. Never skip this frame due to backpressure.
+          send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
           void finish(ws,room,now,duel.state().won?'':duel.hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
         } else if(ws.bufferedAmount<65536) send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
       }catch(error){

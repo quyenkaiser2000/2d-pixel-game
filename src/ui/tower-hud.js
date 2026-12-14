@@ -102,23 +102,9 @@ export function createTowerHud(shell,onExit) {
   const timer=hud.querySelector('time');
   const warning=hud.querySelector('.tt-warning'),floorLabel=hud.querySelector('.tt-clock strong');
   const exit=hud.querySelector('button');
-  let previousPhase,previousFloor,warningUntil=0,phaseAlert='',exitTimer;
-  function resetExit() {
-    clearTimeout(exitTimer);
-    exit.textContent='Rời tháp';
-    exit.setAttribute('aria-label',exit.textContent);
-    exitTimer=undefined;
-  }
-  exit.addEventListener('click',()=>{
-    if(exitTimer) {
-      resetExit();
-      onExit();
-    } else {
-      exit.textContent='Xác nhận';
-      exit.setAttribute('aria-label','Xác nhận rời tháp');
-      exitTimer=setTimeout(resetExit,2600);
-    }
-  });
+  let previousPhase,previousFloor,warningUntil=0,phaseAlert='';
+  exit.setAttribute('aria-haspopup','dialog');
+  exit.addEventListener('click',onExit);
 
   function draw(state) {
     if(!state) {
@@ -127,11 +113,11 @@ export function createTowerHud(shell,onExit) {
         delete shell.dataset.guardian;
         introduction.hidden=true;
         previousFloor=undefined;
-        resetExit();
       }
       return;
     }
     const {floor,weekly,remaining,enemies}=state;
+    hud.toggleAttribute('data-finished',!!state.finished);
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];
     const featured=hasGuardianArt(lead?.kind);
@@ -173,7 +159,6 @@ export function createTowerHud(shell,onExit) {
   }
 
   return {draw,dispose(){
-    resetExit();
     delete shell.dataset.guardian;
     introduction.remove();
     hud.remove();

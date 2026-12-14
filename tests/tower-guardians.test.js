@@ -6,6 +6,14 @@ import {guardianFrame,guardianPose} from '../src/tower/guardian-art.js';
 
 const hero={x:602,y:320,hp:500};
 
+test('Rắn và Hùng hồi chiêu lâu hơn 50% cả trong bảng chọn và trận đấu',()=>{
+  for(const [floor,expected] of [[2,{spit:4.5,venom:10.5}],[3,{quake:10.5,claw:3.75}]]) {
+    const {skills}=towerBosses[floor-1];
+    assert.deepEqual(Object.fromEntries(skills.map(s=>[s.id,s.cooldown])),expected);
+    assert.deepEqual(createTowerBattle(floor).snapshot().enemies[0].cooldownDurations,expected);
+  }
+});
+
 for(const floor of [2,3]) {
   const {name,kind,skills}=towerBosses[floor-1];
   test(name+' hồi riêng từng chiêu, tính cả tuần Cuồng Nộ và lượt mới',()=>{

@@ -406,6 +406,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
   accountApi.settleIceDungeon = (...args) => store.settleIceDungeon(...args);
   accountApi.persistBossLoot = (...args) => store.persistBossLoot(...args);
   accountApi.awardWolf = (...args) => store.awardWolf(...args);
+  accountApi.tower = (...args) => store.tower(...args);
   accountApi.readHealth = accountId => store.readHealth(accountId);
   accountApi.saveHealth = (accountId, health) => store.saveHealth(accountId, health);
   accountApi.purgeLoot = now => store.purgeLoot(now);

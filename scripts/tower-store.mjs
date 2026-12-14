@@ -1,0 +1,86 @@
+import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {applyTower,restoreTower,setTowerChampion,towerProfile,weekKey} from '../src/tower/progress.js';
+
+export const sqliteTowerSchema=`
+  create table if not exists tower_scores (
+    account_id integer not null references accounts(id) on delete cascade,
+    mode text not null check (mode in ('permanent','weekly')),
+    period text not null,
+    floor integer not null check (floor between 1 and 100),
+    elapsed integer not null check (elapsed between 1 and 180000),
+    reached_at integer not null,
+    profile text not null,
+    primary key (account_id,mode)
+  ) strict;
+  create index if not exists tower_board on tower_scores
+    (mode,period,floor desc,elapsed,reached_at,account_id);
+  create table if not exists tower_pioneers (
+    floor integer primary key,
+    account_id integer,
+    profile text
+  ) strict;
+  insert or ignore into tower_pioneers(floor) values (10);
+`;
+
+export const towerSaveKey='thong-thien-thap';
+export function readTower(quests) {
+  const row=quests.find(item=>item.map===towerSaveKey);
+  if(!row) return {};
+  return {tower:restoreTower(JSON.parse(row.objective))};
+}
+
+const query=(sql,...params)=>({sql,params});
+const ordered=`order by floor desc, elapsed, reached_at, account_id`;
+const score=(mode,period)=>query(`select account_id,profile,floor,elapsed from @tower_scores
+  where mode=? and period=? ${ordered} limit 100`,mode,period);
+
+function entry(row,accountId) {
+  return {...JSON.parse(row.profile),mine:String(row.account_id)===String(accountId)};
+}
+
+// The caller locks the account and commits the progress, inventory and score together.
+export function* settleTower(accountId,saved,command,now) {
+  const {type,weekly,floor,ms,revision}=command??{};
+  const {player,location}=restorePlayer(saved.progress);
+  const profile=saved.character;
+  if(profile) {
+    player.name=profile.legacy?saved.username:profile.name;
+    player.appearance=profile.appearance;
+    player.skin=profile.skin;
+  }
+  // Serialize record announcements across accounts, including a simultaneous first clear.
+  const lock=type==='clear'?' @lock':'';
+  const [pioneer]=yield query('select account_id,profile from @tower_pioneers where floor=10'+lock);
+  const week=weekKey(now);
+  const board={
+    permanent:(yield score('permanent','')).map(row=>entry(row,accountId)),
+    weekly:(yield score('weekly',week)).map(row=>entry(row,accountId)),
+    first:pioneer?.profile?entry(pioneer,accountId):null
+  };
+  const stale=revision!==undefined && revision!==saved.revision && ['buy','claim','equip'].includes(type);
+  const result=applyTower(player,stale?{type:'view'}:command,now,board);
+  if(stale) return {...result,ok:false,message:'Tiến độ đã thay đổi. Hãy mở lại Thông Thiên Tháp.'};
+  if(!result.ok || type==='start' || type==='view') {
+    return {...result,progress:saved.progress,revision:saved.revision};
+  }
+  if(type==='clear' && result.record) {
+    const mode=weekly?'weekly':'permanent';
+    const period=weekly?week:'';
+    const previous=board[mode][0];
+    const record={...towerProfile(player),floor,ms};
+    const serialized=JSON.stringify(record);
+    yield query(`insert into @tower_scores(account_id,mode,period,floor,elapsed,reached_at,profile)
+      values(?,?,?,?,?,?,?) on conflict(account_id,mode) do update set
+      period=excluded.period,floor=excluded.floor,elapsed=excluded.elapsed,
+      reached_at=excluded.reached_at,profile=excluded.profile`,
+      accountId,mode,period,floor,ms,now,serialized);
+    if(!weekly && floor===10 && !board.first) {
+      yield query('update @tower_pioneers set account_id=?,profile=? where floor=10 and profile is null',accountId,serialized);
+      board.first={...record,mine:true};
+    }
+    board[mode]=(yield score(mode,period)).map(row=>entry(row,accountId));
+    result.record=!previous || floor>previous.floor || floor===previous.floor && ms<previous.ms;
+    if(weekly) setTowerChampion(player.tower,board.weekly[0].mine);
+  }
+  return {...result,progress:snapshotPlayer(player,location),revision:saved.revision+1};
+}

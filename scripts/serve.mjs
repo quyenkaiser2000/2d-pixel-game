@@ -62,6 +62,7 @@ const server = createServer(async (req, res) => {
   }
 });
 const presence = attachPresence(server, accounts.identify, {
+  tower:accounts.tower,
   readHealth:accounts.readHealth,
   saveHealth:accounts.saveHealth,
   saveLocation:accounts.saveLocation,

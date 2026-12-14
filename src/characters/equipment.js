@@ -59,6 +59,7 @@ export const equipmentMaterials = Object.freeze([
     id,label:'Mồi Thuần '+name,source:'Đã ngừng sử dụng',available:false
   })),
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
+  {id:'tan-trang-kiem-pho',label:'Tàn Trang Kiếm Phổ',source:'Thông Thiên Tháp',available:true},
   {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
   {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},
   ...regionalMaterials.map(({id,name,area})=>({id,label:name,source:`${area}${materialSources.has(id)?' · '+materialSources.get(id):''}`,available:materialSources.has(id)})),

@@ -33,6 +33,8 @@ import { phaPhongKiemEffect } from '../skills/pha-phong-kiem.js';
 import { createHitPoseRenderer } from './hit-poses.js';
 import { costumeSwordVisuals, createHeldSwordArt } from './sword-visuals.js';
 
+import {drawTowerLook,drawTowerEffect} from '../ui/tower-title.js';
+
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
   project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
   drawShadow,
@@ -285,6 +287,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'back');
     ctx.save();
     const ground=project(hero.x,hero.y);
+    const adornment=hero.player?.tower?.equipped;
+    if(adornment?.look==='truc-diep') drawTowerLook(ctx,...ground,reducedEffects.matches?0:now);
     ctx.translate(...ground);
     const pet=follow(hero,now);
     if (pet) {
@@ -366,6 +370,9 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
     drawCultivationRite(now, true);
+    if(adornment?.effect==='moc-anh' && (fight.index>=0 || casting || dash.swordLunge && dash.active)) {
+      drawTowerEffect(ctx,0,0,reducedEffects.matches?0:now,fight.index>=0?fight.direction:hero.direction);
+    }
     ctx.restore();
     if (hero.meditating) drawFiveElementsAura(ctx,hero,project,now,reducedEffects.matches,true);
     if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');

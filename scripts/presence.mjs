@@ -148,6 +148,8 @@ function clean(input, previous) {
   return state;
 }
 
+import {createTowerRooms} from './tower-room.mjs';
+
 export function attachPresence(server, identify, persistence, {movementLimit = true, bossSchedule = worldBossSchedule,
   localDungeonPreview = false, strictTravel=Boolean(persistence?.saveLocation)} = {}) {
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
@@ -482,6 +484,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         let input;
         try { input = JSON.parse(raw); } catch { return; }
         if (!input || typeof input !== 'object') return;
+        if (input.t==='tower-input') {towerRooms.input(ws,input,Date.now());return;}
+        if (towerRooms.active(ws) && input.t!=='tower') return;
         if (input.t==='kun-ranking') {
           player.kunRankingView=['current','last'].includes(input.view) ? input.view : undefined;
           player.kunSentView=undefined;
@@ -508,6 +512,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         const now = Date.now();
         player.lastReceivedAt=now;
+        if (input.t==='tower') return towerRooms.request(ws,player,input,now);
+        if (towerRooms.active(ws)) return;
         // Vừa hồi sinh: máy chủ đã chuyển người này về Tông Môn. Tin vị trí cũ (tab bị khuất, nối lại mạng) bị bỏ qua
         // và nhắc lại lệnh truyền tống, cho tới khi trình duyệt báo đã ở Tông Môn.
         if (health.respawnTo && (input.t === 'map' || input.t === 's')) {
@@ -897,6 +903,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
+  const towerRooms=createTowerRooms({players,send,store:persistence?.tower});
   // Báo người nhận đồ vừa rơi (quái vùng, dơi, rương bí cảnh, Côn Tổ); client tự nhận vào túi.
   // gifts null nghĩa là đã hết lượt thưởng của nguồn này trong khung giờ hoặc ngày.
   function deliverLoot({source,event,accountId,gifts,damage,ineligible}) {
@@ -1247,6 +1254,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const player=players.get(ws);
     if (!player) return;
     saveRoomPosition(player);
+    towerRooms.drop(ws);
     players.delete(ws);
     if (!closing && !player.disconnectUntil && player.accountId!=null && player.swordIntent && !player.health.deadUntil) {
       reconnectIntent.set(player.accountId, {points:player.swordIntent, until:Date.now()+combatDisconnectMs});
@@ -2203,6 +2211,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       for (const player of players.values()) player.budget = 40;
     }
     const now = Date.now();
+    towerRooms.tick(now);
     // Wait one sample for movement to bracket the strike, then resolve at its original time.
     const roomPlayers=new Map();
     for (const [ws,player] of players) {
@@ -2392,7 +2401,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const byMap = new Map();
     const batsByRoom = new Map();
     for (const player of players.values()) {
-      if (!player.map || !player.state || player.state.x === undefined) continue;
+      if (towerRooms.active(player.ws) || !player.map || !player.state || player.state.x === undefined) continue;
       if (!byMap.has(roomKey(player))) byMap.set(roomKey(player), []);
       if (player.craneFlight) {
         const flight=player.craneFlight;
@@ -2425,7 +2434,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (player.swordPose?.until<=now) player.swordPose=null;
       const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
       const poseAge=pose ? (now-pose.at)/1000 : 0;
-      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,
+      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
@@ -2454,7 +2463,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     craneCapture.tick(now);
     const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
     for (const [ws, player] of players) {
-      if (ws.readyState !== ws.OPEN || !player.map) continue;
+      if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
       const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
       const room=player.dungeonRoom;
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));

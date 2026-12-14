@@ -256,6 +256,10 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
   }
 
   return {
+    towerRevision:()=>account?.revision,
+    acceptTower(revision) {
+      if (account && Number.isSafeInteger(revision) && revision>=account.revision) account.revision=revision;
+    },
     init, saveNow, signOut, forge, play, acceptPlay, loseControl, tab, forging:() => Boolean(forgeRequest),
     createCharacter:fields => saveCharacter('character', 'POST', fields),
     setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin}),

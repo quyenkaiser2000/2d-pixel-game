@@ -24,6 +24,8 @@ const enhanceStones = level => 10 + 5 * level + level ** 2;
 export function guardProgress(saved, incoming, accountId) {
   const {player:base} = restorePlayer(saved ?? undefined);
   const {player, location:claimed} = restorePlayer(incoming);
+  // The tower settles its rewards and times on the server, independently of autosave.
+  player.tower=base.tower;
   // location === null: máy chủ không thấy vị trí trực tiếp, giữ vị trí đã lưu thay vì tin trình duyệt.
   const location = incoming?.location === null ? restorePlayer(saved ?? undefined).location : claimed;
   const notes = [];

@@ -1,0 +1,137 @@
+import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
+import {drawNameplate} from '../characters/nameplate.js';
+import {gameFont} from '../engine/game-font.js';
+import {clamp,ellipse} from '../engine/pixels.js';
+import {drawTowerEnemy,drawTowerThreats} from './boss-art.js';
+import {drawForest,drawLeaves} from './forest.js';
+import {createTowerDuel} from './duel.js';
+import {towerTimeLimit} from './progress.js';
+
+const noop=()=>{};
+const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
+const limit=towerTimeLimit/1000;
+export function createTowerSession(player,options){
+  const {ctx,atlases,reducedEffects,audio,panel,floor,weekly,send,onFinish}=options;
+  const duel=createTowerDuel(player,options);
+  const {hero,world,combat,effects,buttons}=duel;
+  const actor=createSwordsmanRenderer(ctx,atlases,hero,combat,effects);
+  let last,ended=false,cx=0,cy=0,density=1,latest=0,warning,until=0;
+  const numbers=[];
+  function events(state){
+    audio.update(state);
+    for(const event of state.events){
+      if(event.id<=latest) continue;
+      latest=event.id;
+      if(event.type==='warning' || event.type==='phase'){
+        if(event.type==='phase' || until-state.elapsed<1){
+          warning=event.text;
+          until=event.at+(event.type==='phase'?2.5:1.05);
+        }
+      }
+      if(['damage','hurt','heal'].includes(event.type)) numbers.push(event);
+    }
+    while(numbers.length && state.elapsed-numbers[0].at>.78) numbers.shift();
+  }
+  function label(text,x,y,color,size=8){
+    ctx.textAlign='center';
+    ctx.font=gameFont(size);
+    ctx.lineWidth=2;
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#102027';
+    ctx.strokeText(text,x,y);
+    ctx.fillStyle=color;
+    ctx.fillText(text,x,y);
+  }
+  function draw(time){
+    const state=duel.state(),reduced=reducedEffects.matches;
+    const {width,height}=ctx.canvas;
+    const focus=duel.focus();
+    density=Math.max(width/1260,height/790,Math.min(width/955,height/625));
+    const w=width/density,h=height/density;
+    const towards=(a,b)=>a+clamp((b-a)*.4,-86,86);
+    const targetX=towards(hero.x,focus?.x??480),targetY=towards(hero.y,focus?.y??320);
+    cx=Math.round(480+(targetX-480)*.72-w/2);
+    cy=Math.round(320+(targetY-320)*.69-h*.52);
+    ctx.save();
+    try{
+      ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
+      ctx.imageSmoothingEnabled=false;
+      drawForest(ctx,time,reduced);
+      drawTowerThreats(ctx,state,reduced);
+      combat.drawSwordGround(ctx,project);
+      if(focus){
+        const {x,y,radius}=focus;
+        ctx.beginPath();
+        ctx.ellipse(x,y,radius+5,radius*.48+3,0,0,Math.PI*2);
+        ctx.strokeStyle='#ffd57c';
+        ctx.lineWidth=1;
+        ctx.stroke();
+        ellipse(ctx,'#fff5ab',x,y+radius*.48+3,3,2);
+      }
+      actor.drawDashGhosts();
+      actor.drawAfterimages();
+      const enemies=state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
+      for(const e of enemies) if(e.y<=hero.y) drawTowerEnemy(ctx,e,time,reduced);
+      actor.drawHero();
+      for(const e of enemies) if(e.y>hero.y){
+        ctx.save();
+        if(Math.abs(e.x-hero.x)<e.radius+15 && e.y-hero.y<e.radius*2) ctx.globalAlpha=.65;
+        drawTowerEnemy(ctx,e,time,reduced);
+        ctx.restore();
+      }
+      effects.drawCombatMotes();
+      effects.drawPowder();
+      drawLeaves(ctx,time,reduced);
+      for(const e of enemies){
+        if(e.hidden) continue;
+        const x=Math.round(e.x),y=Math.round(e.y-e.lift-e.radius*2-12);
+        if(e.shield || !e.boss || enemies.length>1) {
+          label(e.shield?'Hộ trận · Phá mộc tâm':e.name,x,y-3,'#ffe7ac');
+          ctx.fillStyle='#182220';
+          ctx.fillRect(x-19,y,38,4);
+          ctx.fillStyle=e.shield?'#8befcd':'#f5815d';
+          ctx.fillRect(x-18,y+1,Math.ceil(36*e.hp/e.maxHp),2);
+        }
+      }
+      drawNameplate(ctx,{name:player.name,skin:player.skin,hp:hero.hp,maxHp:player.stats.maxHp,
+        towerTitle:player.tower?.equipped?.title},hero.x,hero.y-(hero.jumpHeight||0),
+        {local:true,showHealth:true,now:time,reducedEffects:reduced});
+      for(const n of numbers){
+        const age=state.elapsed-n.at;
+        ctx.globalAlpha=clamp((.78-age)*4,0,1);
+        label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+n.amount+(n.critical?'!':''),
+          Math.round(n.x+((n.id%3)-1)*15),Math.round(n.y-30-age*51),
+          n.type==='hurt'?'#ff947a':n.type==='heal'?'#a7ff9e':n.critical?'#ffce55':'#fffde4',n.critical?15:10);
+      }
+    }finally{ctx.restore();}
+    const {stun,root,armorBreak}=state.status;
+    const control=stun?'Choáng':root?'Trói chân':armorBreak?'Phá giáp':'';
+    panel.battle({floor,weekly,enemies:state.enemies,remaining:Math.max(0,limit-state.elapsed),
+      warning:until>state.elapsed?warning:control});
+  }
+  function frame(now){
+    if(ended) return;
+    const dt=Math.max(0,(now-(last??now))/1000);
+    last=now;
+    if(!send && dt>=limit-duel.elapsed()) return onFinish(false,towerTimeLimit,'Đã hết 180 giây.');
+    combat.sampleRenderFrame(dt*1000);
+    duel.advance(send?Math.min(.1,dt):dt);
+    const state=duel.state();
+    events(state);
+    if(!send && (state.won || !hero.hp || state.elapsed>=limit)){
+      return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
+    }
+    combat.updateHUD();
+    draw(now/1000);
+  }
+  function blur(){
+    buttons.clearInputs();
+    duel.cancelRun();
+  }
+  return {...buttons,world,frame,start:()=>frame(performance.now()),blur,accept:duel.accept,
+    advance:noop,advanceAmbient:noop,meditationReady:()=>false,toggleMeditation:()=>false,stopMeditation:noop,
+    combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended,
+    clearAutoTarget:noop,autoTarget:duel.autoTarget,goTo:duel.goTo,cancelRun:duel.cancelRun,
+    pointAt:(px,py)=>({x:cx+px/density,y:cy+py/density}),pick:duel.pick,pickTrainingTarget:duel.pick,
+    target:duel.target,dispose(){ended=true;audio.dispose();panel.battle(null);blur();}};
+}

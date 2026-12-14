@@ -17,6 +17,7 @@ const regionalIcons=new Set([
 ]);
 
 const materialAliases={
+  'tan-trang-kiem-pho':'ban-ve','hac-bi-kip-vu-ho':'ban-ve',
   'ngoc-linh-ngu':'trieu-ngoc',
   'ngoc-van-ly':'lien-tam-chau','ngoc-linh-kinh':'bang-mach-tinh-hach','an-hai-kinh':'vo-hai-loa','ngoc-hai-luu':'hai-linh-chau',
   'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',

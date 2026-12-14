@@ -3,6 +3,7 @@ import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
+import {readTower,settleTower} from './tower-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
@@ -62,7 +63,7 @@ export function openPostgresAccountStore(db) {
         rootIds:allowRoots ? [...savedRoots.rootIds, ...incoming.spiritRoots.rootIds] : savedRoots.rootIds}
       : incoming.spiritRoots;
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
-    const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = snapshotPlayer(player, location);
+    const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots, tower} = snapshotPlayer(player, location);
     const stored=scaleStoredLocation(location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -86,7 +87,7 @@ export function openPostgresAccountStore(db) {
       const index = skills.slots.indexOf(skill);
       await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
     }
-    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword)) {
+    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword, tower)) {
       await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
     }
     if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
@@ -116,6 +117,7 @@ export function openPostgresAccountStore(db) {
           enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
         },
         skills:readSkills(skills, quests),
+        ...readTower(quests),
         spiritRoots:await rootsFor(q, id, quests),
         journeys:readQuests(quests),
         location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
@@ -238,6 +240,16 @@ export function openPostgresAccountStore(db) {
       }).catch(lootTransactionError);
     },
     equippedAchievement: id => equippedAchievement(db.query, id),
+    tower(id,command,now=Date.now()) {
+      return db.transaction(async q=>{
+        const [account]=await q('select id, username from game.accounts where id=$1 for update',[id]);
+        if(!account) return {ok:false,message:'Không tìm thấy tài khoản.'};
+        const saved=await readAccount(q,account);
+        const result=await runPostgres(q,settleTower(id,saved,command,now));
+        if(result.ok && result.revision>saved.revision) await writeProgress(q,id,result.revision,result.progress);
+        return result;
+      });
+    },
     dungeonRun: (id,dungeonId) => runPostgres(db.query,findDungeonRun(id,dungeonId)),
     enterDungeonRun: (runId,accountId,now) => db.transaction(q=>runPostgres(q,enterDungeonRun(runId,accountId,now))),
     loadWorldBoss: id => runPostgres(db.query,loadWorldBoss(id)),

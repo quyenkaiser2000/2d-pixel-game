@@ -1,3 +1,4 @@
+import {drawTowerTitle} from '../ui/tower-title.js';
 import {gameFont} from '../engine/game-font.js';
 import {drawHuntFrame,drawHuntTitle,hasHuntNameplate,huntFrameHalfHeight} from '../effects/hunt-appearance.js';
 
@@ -52,7 +53,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     ctx.fillStyle = '#10181dcc'; ctx.fillRect(-14, 4, 28, 4);
     ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(-13, 5, Math.round(26 * fill), 2);
   }
-  if (achievement && !compact) {
+  if (hero.towerTitle && !compact) {
+    drawTowerTitle(ctx,0,titleBottom-9,hero.towerTitle,reducedEffects?0:now);
+  } else if (achievement && !compact) {
     const customTitle=hasHuntNameplate(achievement);
     if (customTitle) drawHuntTitle(ctx,achievement,framed ? titleBottom - 8 : -28,reducedEffects?0:now);
     const image = customTitle ? undefined : frameFor(achievement.rarity);

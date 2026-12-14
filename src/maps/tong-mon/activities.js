@@ -6,6 +6,7 @@ import {learnIntroCultivation, starterStones} from '../../characters/intro-culti
 import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
+import {towerKeeper,towerStatues} from '../../tower/site.js';
 import {sealContact as seal} from './island-layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
@@ -243,7 +244,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(practice && practice.tier!==hero.player.tier.id) practice=undefined;
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
     speechTime=Math.max(0,speechTime-dt);
-    const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance];
+    const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance,towerKeeper,...towerStatues];
     if(gathersAlchemyHerb()) candidates.push(...herbs);
     else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(!needsAwakening() && (state.warden || sealReady() || currentChapter()?.step==='sect-stability')) candidates.push(seal);
@@ -430,6 +431,7 @@ export function createJourney(state,hero,hud,training,runes) {
 
   function interact() {
     if(!nearby) return;
+    if(nearby===towerKeeper || towerStatues.includes(nearby)) return hud.onTower?.(nearby);
     const {id,name,kind}=nearby;
     if(id===spiritStone.id) interactStone();
     else if(id===retreatEntrance.id) {

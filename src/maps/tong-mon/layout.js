@@ -8,6 +8,7 @@ import {islandCompounds,libraryStairFlights,sealGate,sealNorthStair,sealTerraceS
 import {ascentFlights,ascentLandings,climb} from './ascent-layout.js';
 import {herbHall,herbHallFlights} from './herb-hall-layout.js';
 import {herbGardenTiers} from './herb-garden-layout.js';
+import {towerRidge,towerStair} from '../../tower/site.js';
 
 export {climb} from './ascent-layout.js';
 export {herbBeds,herbBedAt,herbChannels,herbGarden,herbs,herbSupply} from './herb-garden-layout.js';
@@ -28,6 +29,8 @@ export const peaks=[
 const {west,east,y:crossingY,width:crossingWidth}=skywalk;
 const skywalkStart=west.x+20,skywalkEnd=east.x+east.w-20;
 export const bridges=[
+  {id:'thong-thien',label:'Cầu Thanh Mộc',points:[[2070,1304],[2070,1660]],
+    bend:[[2064,1434],[2018,1460]],width:48,entries:[null,null]},
   {id:'west',label:'Cầu Vấn Kiếm',points:[[1012,916],[1195,913]],bend:[[1078,941],[1132,916]],width:48,
     entries:['meadow',null]},
   {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46,
@@ -74,7 +77,7 @@ export const stairs=[
   ...ascentFlights,
   ...courtStairs,...moonStairs,...swordStairFlights,swordExitStair,...libraryStairFlights,...herbHallFlights,
   ...herbGardenTiers.map(({stair})=>stair),
-  sealTerraceStair,sealNorthStair
+  sealTerraceStair,sealNorthStair,towerStair
 ];
 
 export function stairAt(x,y) {
@@ -134,6 +137,7 @@ export const signs=[
 
 const foothills={id:'foothills',name:'Sơn môn',x:1700,y:2001,rx:393,ry:163};
 const ridgePockets=[
+  towerRidge,
   {id:'van-kiem',x:1000,y:1035,rx:135,ry:92},
   {id:'van-kiem',x:575,y:1060,rx:160,ry:85},
   {id:'van-kiem',x:785,y:1105,rx:190,ry:78},
@@ -261,6 +265,7 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
 }
 
 export function zoneAt(x,y) {
+  if(mountainDistance(x,y,towerRidge)>-5) return 'Thông Thiên Tháp';
   if(moonTerrainMargin(x,y)>-2) return moonIslet.name;
   if(terraces.some(terrace=>insideCourt(x,y,terrace,18))) return 'Thiên Môn Phong';
   if (y>1880 && x>1320 && x<2040) return 'Sơn môn';

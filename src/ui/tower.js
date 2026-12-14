@@ -1,0 +1,527 @@
+import {getEquipmentItem} from '../characters/equipment.js';
+import {wardrobePreview} from '../characters/heroine-previews.js';
+import {getSkillCatalog} from '../skills/skill-catalog.js';
+import {towerBosses} from '../tower/enemies.js';
+import {
+  canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
+  towerTimeLimit,towerUnlocked,weeklyChallenge
+} from '../tower/progress.js';
+import {materialIcon} from './loot-icons.js';
+import {createTowerHud,towerClock,towerTime} from './tower-hud.js';
+import {animateTowerPreview} from './tower-preview.js';
+
+const tabs=[
+  ['climb','Leo tháp'],['weekly','Thử thách tuần'],['achievements','Thành tích'],
+  ['rank','Xếp hạng'],['shop','Thông Thiên Các']
+];
+const resetNote='Làm mới lúc 0 giờ thứ Hai, giờ Việt Nam.';
+const number=new Intl.NumberFormat('vi-VN');
+const skillNames=new Map(getSkillCatalog('kiem-tu').map(({id,name})=>[id,name]));
+const cosmeticNotes={
+  'so-nhap':'Danh hiệu khi chinh phục tầng 10.',
+  'de-nhat':'Danh hiệu dành cho người đứng đầu thử thách tuần.',
+  'truc-diep':'Lá trúc xoay quanh nhân vật.',
+  'moc-anh':'Kiếm quang ngọc bích khi ra đòn.'
+};
+const icons={
+  points:'thanh-lien-tu',
+  'so-nhap':'an-kiem-dau','de-nhat':'an-hai-kinh','truc-diep':'truc-bi','moc-anh':'kiem-quang-bang-vu'
+};
+
+function node(tag,style='',text) {
+  const element=document.createElement(tag);
+  if(style) element.className=style;
+  if(text!==undefined) element.textContent=text;
+  return element;
+}
+
+function button(label,click,style='') {
+  const action=node('button',style,label);
+  action.type='button';
+  action.addEventListener('click',click);
+  return action;
+}
+
+function icon(id) {
+  return materialIcon(icons[id]??id);
+}
+
+function rewards(items) {
+  const list=node('ul','tt-gifts');
+  for(const {id,name,amount} of items) {
+    const item=node('li');
+    item.append(icon(id),node('span','',name),node('b','','×'+number.format(amount)));
+    list.append(item);
+  }
+  return list;
+}
+
+function guardianType(id) {
+  if(id===10) return 'Trấn Tháp Chi Chủ';
+  if(id===9) return 'Song thủ vệ';
+  if(id>=6) return 'Thủ vệ tinh anh';
+  if(id===5) return 'Đại thủ vệ';
+  return 'Thủ vệ';
+}
+
+function bossInfo(parent,boss,level,weekly,complete) {
+  const skills=node('ul','tt-skills');
+  for(const skill of boss.skills) {
+    const item=node('li');
+    item.append(node('strong','',skill.name),node('span','',skill.description));
+    skills.append(item);
+  }
+  const title=complete?'Đã nhận thưởng':weekly?'Thưởng tuần này':'Thưởng lần đầu';
+  parent.append(node('h3','tt-section','Kỹ năng'),skills,node('h3','tt-section',title),
+    rewards(floorRewards(level,weekly)));
+}
+
+function showProfile(entry) {
+  const info=node('section','tt-profile');
+  const art=node('img');
+  const skin=wardrobePreview({appearance:entry.appearance==='female'?'female':'male',skin:entry.skin});
+  art.src=skin.figure;
+  art.alt=skin.name;
+  const image=node('div','tt-portrait');
+  image.append(art);
+  const details=node('div','tt-profile-detail');
+  details.append(node('h2','',entry.name),node('p','tt-muted',entry.tier),
+    node('h3','tt-section','Trang bị'));
+  const gear=(entry.equipment??[]).map(getEquipmentItem).filter(Boolean);
+  for(const item of gear) {
+    const line=node('div','tt-item-line');
+    line.append(node('b','',item.name),node('span','tt-muted',item.qualityLabel));
+    details.append(line);
+  }
+  if(!gear.length) details.append(node('p','tt-muted','Chưa trang bị'));
+  const skills=(entry.skills??[]).map(id=>skillNames.get(id)??id);
+  details.append(node('h3','tt-section','Kỹ năng'),node('p','',skills.join(' · ')||'Chưa chọn kỹ năng'),
+    node('h3','tt-section','Thú cưỡi'),node('p','',entry.mount||'Chưa có'));
+  info.append(image,details);
+  return info;
+}
+
+export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openDialog}) {
+  const shell=document.querySelector('.game-shell')??document.body;
+  const dialog=node('dialog','tower-dialog');
+  dialog.id='tower-dialog';
+  dialog.setAttribute('aria-labelledby','tt-title');
+  const header=node('header','tt-header');
+  const heading=node('h2','','Thông Thiên Tháp');
+  heading.id='tt-title';
+  const balance=node('span','tt-balance');
+  const closeButton=button('×',()=>outcome?leave():close(),'tt-close');
+  closeButton.setAttribute('aria-label','Đóng');
+  header.append(heading,balance,closeButton);
+  const nav=node('nav','tt-tabs');
+  nav.setAttribute('aria-label','Thông Thiên Tháp');
+  const content=node('div','tt-content');
+  const status=node('div','tt-message');
+  status.setAttribute('role','status');
+  dialog.append(header,nav,content,status);
+  shell.append(dialog);
+  const hud=createTowerHud(shell,onExit);
+  let tab='climb',selection=1,weeklyRanking=false,look='so-nhap';
+  let board,profile,outcome,stopPreview,weekTimer,statusTimer;
+  let busy=false,disposed=false,activeBattle=false;
+  let generation=0;
+  const tabButtons=new Map();
+  for(const [key,label] of tabs) {
+    const control=button(label,()=>selectTab(key));
+    nav.append(control);
+    tabButtons.set(key,control);
+  }
+
+  function tell(message='',error=false) {
+    clearTimeout(statusTimer);
+    status.textContent=message;
+    status.toggleAttribute('data-error',error);
+    if(message) statusTimer=setTimeout(()=>status.textContent='',4000);
+  }
+
+  function release() {
+    stopPreview?.();
+    stopPreview=undefined;
+    clearInterval(weekTimer);
+    clearTimeout(statusTimer);
+    generation++;
+  }
+
+  function close() {
+    if(dialog.open) dialog.close();
+    release();
+  }
+
+  function dismiss() {
+    if(busy) return;
+    if(profile) {
+      profile=undefined;
+      tab='rank';
+      render();
+    } else if(outcome) {
+      leave();
+    } else close();
+  }
+
+  function leave() {
+    close();
+    onExit();
+  }
+
+  dialog.addEventListener('cancel',event=>{
+    event.preventDefault();
+    dismiss();
+  });
+  for(const eventName of ['keydown','keyup','wheel','pointerdown','pointerup']) {
+    dialog.addEventListener(eventName,event=>event.stopPropagation());
+  }
+  dialog.addEventListener('close',()=>{
+    if(!dialog.open) release();
+  });
+
+  function display() {
+    if(!dialog.open) {
+      if(openDialog) openDialog(dialog);
+      else dialog.showModal();
+    }
+    tell();
+    render();
+  }
+
+  function refresh(data) {
+    if(disposed) return;
+    if(data?.tower) player.tower=data.tower;
+    if(data?.board) board=data.board;
+    if(dialog.open) render();
+    if(data?.message && dialog.open) tell(data.message,data.ok===false);
+  }
+
+  async function load() {
+    if(!onRefresh) return;
+    const id=++generation;
+    try {
+      const data=await onRefresh();
+      if(id===generation && data && !disposed) refresh(data);
+    } catch(error) {
+      if(id===generation && !disposed) tell(error.message,true);
+    }
+  }
+
+  async function perform(callback,message) {
+    if(busy || disposed) return;
+    generation++;
+    busy=true;
+    dialog.setAttribute('aria-busy','true');
+    content.inert=nav.inert=true;
+    closeButton.disabled=true;
+    tell(message);
+    try {
+      const response=await callback();
+      if(disposed) return;
+      tell();
+      if(response) refresh(response);
+    } catch(error) {
+      if(!disposed) tell(error.message||'Chưa thể thực hiện, hãy thử lại.',true);
+    } finally {
+      busy=false;
+      dialog.removeAttribute('aria-busy');
+      content.inert=nav.inert=false;
+      closeButton.disabled=false;
+    }
+  }
+
+  function action(command) {
+    return perform(()=>onAction(command),'Đang cập nhật…');
+  }
+
+  function start(floor,weekly) {
+    return perform(()=>onStart(floor,weekly),'Đang vào tầng '+floor+'…');
+  }
+
+  function selectTab(next) {
+    tab=next;
+    profile=undefined;
+    const tower=getTower(player);
+    if(next==='climb' || next==='weekly') {
+      const mode=next==='weekly'?tower.weekly:tower;
+      selection=Math.min(mode.highest+1,towerFloors);
+    } else if(next==='achievements') look='so-nhap';
+    else if(next==='shop') look='truc-diep';
+    tell();
+    render();
+    if(next==='rank') void load();
+  }
+
+  function open(next='climb') {
+    if(disposed) return;
+    outcome=profile=undefined;
+    weeklyRanking=next==='weekly';
+    tab=next;
+    const tower=getTower(player);
+    selection=Math.min((weeklyRanking?tower.weekly:tower).highest+1,towerFloors);
+    look=next==='shop'?'truc-diep':'so-nhap';
+    display();
+    void load();
+    let week=tower.weekly.week;
+    clearInterval(weekTimer);
+    weekTimer=setInterval(()=>{
+      const challenge=weeklyChallenge();
+      if(challenge.week===week) return;
+      week=challenge.week;
+      board=undefined;
+      selectTab(tab);
+      if(tab!=='rank') void load();
+    },15000);
+  }
+
+  function inspect(entry) {
+    if(disposed || !entry) return;
+    tab='rank';
+    outcome=undefined;
+    profile=entry;
+    display();
+    void load();
+  }
+
+  function stage(config,caption,comment) {
+    const scene=node('section','tt-scene');
+    const art=node('canvas');
+    art.setAttribute('aria-label',caption);
+    art.setAttribute('role','img');
+    const captionArea=node('div','tt-caption');
+    captionArea.append(node('h3','',caption),node('p','',comment));
+    scene.append(art,captionArea);
+    stopPreview=animateTowerPreview(art,config);
+    return scene;
+  }
+
+  function climb(tower) {
+    const weekly=tab==='weekly';
+    const trial=weeklyChallenge();
+    const mode=weekly?tower.weekly:tower;
+    const scene=node('div','tt-climb');
+    const stairs=node('div','tt-stairs');
+    const list=node('div','tt-floor-list');
+    const cap=node('h3','tt-stairs-title','Tầng tháp');
+    cap.append(node('span','',mode.highest+' / '+towerFloors));
+    stairs.append(cap,list);
+    for(let level=towerFloors;level>=1;level--) {
+      const index=weekly?trial.order[level-1]:level;
+      const item=button('',()=>{
+        selection=level;
+        render();
+      },'tt-floor');
+      const state=mode.highest>=level?'done':mode.highest+1===level?'current':'locked';
+      const label=node('div');
+      label.append(node('b','','Tầng '+String(level).padStart(2,'0')),node('small','',towerBosses[index-1].name));
+      item.dataset.state=state;
+      item.setAttribute('aria-pressed',String(level===selection));
+      const marker=node('i',state==='locked'?'hud-icon icon-lock':'tt-marker');
+      marker.setAttribute('aria-label',{done:'Đã qua',current:'Đang mở',locked:'Chưa mở'}[state]);
+      item.append(marker,label);
+      list.append(item);
+    }
+    const id=weekly?trial.order[selection-1]:selection;
+    const boss=towerBosses[id-1];
+    const complete=selection<=mode.highest;
+    const center=stage({floor:id},boss.name,boss.tip);
+    const badge=node('div','tt-rank-label',guardianType(id));
+    center.prepend(badge);
+    const details=node('section','tt-details');
+    const scroll=node('div','tt-detail-scroll');
+    const info=node('div','tt-region');
+    info.append(node('div','tt-kicker',weekly?trial.name:'Thanh Mộc Cảnh'),
+      node('h2','','Tầng '+selection));
+    const best=mode.times[selection];
+    info.append(node('p','tt-muted','Giới hạn '+towerClock(towerTimeLimit/1000)+(best?' · Kỷ lục '+towerTime(best):'')));
+    if(weekly) info.append(node('p','tt-trial',trial.description+' '+resetNote));
+    scroll.append(info);
+    bossInfo(scroll,boss,selection,weekly,complete);
+    const label=!towerUnlocked(player)?'Cần Luyện Khí tầng 3':
+      selection>mode.highest+1?'Vượt tầng '+(selection-1)+' để mở':complete?'Khiêu chiến lại':'Khiêu chiến';
+    const challenge=button(label,()=>start(selection,weekly),'tt-primary');
+    challenge.disabled=!canAttempt(player,selection,weekly);
+    details.append(scroll,challenge);
+    scene.append(stairs,center,details);
+    return scene;
+  }
+
+  function rankView() {
+    if(profile) {
+      const view=node('div','tt-inspect');
+      view.append(button('‹  Xếp hạng',dismiss),showProfile(profile));
+      return view;
+    }
+    const table=node('section','tt-board');
+    const tools=node('div','tt-tools');
+    for(const [weekly,label] of [[false,'Toàn máy chủ'],[true,'Tuần này']]) {
+      const mode=button(label,()=>{
+        weeklyRanking=weekly;
+        render();
+        void load();
+      });
+      mode.setAttribute('aria-pressed',String(weeklyRanking===weekly));
+      tools.append(mode);
+    }
+    tools.append(button('Làm mới',()=>void load(),'tt-reload'));
+    const note=weeklyRanking?'Hạng 1 nhận danh hiệu Đệ Nhất Thông Thiên. '+resetNote:
+      board?.first?'Người đầu tiên vượt tầng 10 · '+board.first.name:'Chưa có người vượt tầng 10.';
+    table.append(tools,node('p','tt-note',note));
+    const list=node('div','tt-ranking');
+    const labels=node('div','tt-ranking-row tt-column-head');
+    for(const title of ['Hạng','Nhân vật','Cảnh giới','Tầng','Thời gian']) labels.append(node('b','',title));
+    list.append(labels);
+    const entries=board?.[weeklyRanking?'weekly':'permanent']??[];
+    if(!entries.length) list.append(node('p','tt-empty',board?'Chưa có ai vượt tầng.':'Đang tải xếp hạng…'));
+    entries.forEach((entry,i)=>{
+      const row=button('',()=>{
+        profile=entry;
+        render();
+      },'tt-ranking-row');
+      row.dataset.place=i+1;
+      row.toggleAttribute('data-own',entry.mine);
+      row.append(node('b','','#'+(i+1)),node('strong','',entry.name+(entry.mine?' · Bạn':'')),
+        node('span','',entry.tier),node('b','',entry.floor),node('time','',towerTime(entry.ms)));
+      list.append(row);
+    });
+    table.append(list);
+    return table;
+  }
+
+  function cosmeticView(tower) {
+    const section=node('div','tt-cosmetics');
+    const options=node('div','tt-offers');
+    const shop=tab==='shop';
+    if(shop) {
+      options.append(node('p','tt-note',resetNote));
+      for(const item of towerShop) {
+        const bought=tower.weekly.purchases[item.id]??0;
+        const owned=item.slot && tower.cosmetics.includes(item.id);
+        const row=node('div','tt-offer');
+        const copy=node('div');
+        copy.append(node('strong','',item.name+(item.amount>1?' ×'+item.amount:'')));
+        if(item.slot) {
+          const preview=button('Xem thử',()=>{
+            look=item.id;
+            render();
+          },'tt-link');
+          preview.setAttribute('aria-pressed',String(item.id===look));
+          copy.append(preview);
+        } else copy.append(node('small','tt-muted','Còn '+(item.limit-bought)+' / '+item.limit+' lượt tuần này'));
+        const exchange=button(owned?'Đã sở hữu':item.cost+' điểm',()=>action({type:'buy',id:item.id}));
+        exchange.disabled=owned || bought>=item.limit || tower.points<item.cost || !towerUnlocked(player);
+        row.append(icon(item.id),copy,exchange);
+        options.append(row);
+      }
+    } else {
+      options.append(node('h3','tt-section','Cột mốc leo tháp'));
+      for(const milestone of towerMilestones) {
+        const {floor,name}=milestone;
+        const claimed=tower.claimed.includes(floor);
+        const item=node('article','tt-milestone');
+        const bar=node('div','tt-tools');
+        bar.append(node('strong','','Tầng '+floor+' · '+name));
+        const claim=button(claimed?'Đã nhận':'Nhận thưởng',()=>action({type:'claim',floor}));
+        claim.disabled=claimed || tower.highest<floor;
+        bar.append(claim);
+        item.append(bar);
+        if(floor===10) item.append(node('p','tt-muted','Mở danh hiệu vĩnh viễn.'));
+        else item.append(rewards(milestone.rewards));
+        options.append(item);
+      }
+    }
+    options.append(node('h3','tt-section','Ngoại hình'));
+    const list=node('div','tt-looks');
+    for(const item of towerCosmetics) {
+      const control=button(item.name,()=>{
+        look=item.id;
+        render();
+      });
+      control.setAttribute('aria-pressed',String(item.id===look));
+      if(tower.equipped[item.slot]===item.id) control.append(node('span','tt-worn',' ✓'));
+      list.append(control);
+    }
+    options.append(list);
+    const selected=towerCosmetics.find(item=>item.id===look);
+    const preview=stage({player,look},selected.name,cosmeticNotes[look]);
+    const worn=tower.equipped[selected.slot]===look;
+    const owns=tower.cosmetics.includes(look);
+    const equip=button(worn?'Tháo':owns?'Trang bị':'Chưa sở hữu',
+      ()=>action({type:'equip',slot:selected.slot,id:worn?'':look}),'tt-primary');
+    equip.disabled=!owns;
+    const demo=node('div','tt-demo');
+    demo.append(preview,equip);
+    section.append(options,demo);
+    return section;
+  }
+
+  function endScreen() {
+    const {floor,weekly,reason,won,seconds,ms,rewards:items}=outcome;
+    const body=node('section','tt-summary');
+    const subheading=weekly?'Thử thách tuần':'Thanh Mộc Cảnh';
+    body.append(node('div','tt-kicker',subheading+' · Tầng '+floor),
+      node('h2','',won?'Vượt tầng thành công':'Khiêu chiến thất bại'));
+    const elapsed=ms??Math.round(seconds*1000);
+    if(Number.isFinite(elapsed)) body.append(node('time','',towerTime(elapsed)));
+    if(reason) body.append(node('p','',reason));
+    if(won && items?.length) body.append(rewards(items));
+    if(won && !weekly && towerMilestones.some(item=>item.floor===floor) && !getTower(player).claimed.includes(floor)) {
+      body.append(node('p','tt-note','Có thưởng mới trong mục Thành tích.'));
+    }
+    const controls=node('div','tt-tools');
+    const next=won && floor<towerFloors;
+    controls.append(button('Rời tháp',leave),
+      button(next?'Lên tầng '+(floor+1):'Khiêu chiến lại',()=>start(next?floor+1:floor,weekly),'tt-primary'));
+    body.append(controls);
+    return body;
+  }
+
+  function render() {
+    if(!dialog.open) return;
+    const tower=getTower(player);
+    const oldScroll=content.querySelector('.tt-offers, .tt-ranking');
+    const oldPosition=oldScroll?.scrollTop;
+    stopPreview?.();
+    stopPreview=undefined;
+    dialog.toggleAttribute('data-result',Boolean(outcome));
+    nav.hidden=balance.hidden=Boolean(outcome);
+    balance.replaceChildren(icon('points'),node('span','',number.format(tower.points)+' điểm'));
+    balance.title='Điểm Thông Thiên';
+    for(const [key,control] of tabButtons) control.setAttribute('aria-pressed',String(key===tab));
+    if(outcome) content.replaceChildren(endScreen());
+    else if(tab==='climb' || tab==='weekly') content.replaceChildren(climb(tower));
+    else if(tab==='rank') content.replaceChildren(rankView());
+    else content.replaceChildren(cosmeticView(tower));
+    const scroll=content.querySelector('.tt-offers, .tt-ranking');
+    if(scroll && oldScroll?.className===scroll.className) scroll.scrollTop=oldPosition;
+    const level=content.querySelector('.tt-floor[aria-pressed=true]');
+    if(level) level.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+
+  function battle(state) {
+    if(disposed) return;
+    if(state && !activeBattle) {
+      close();
+      outcome=undefined;
+    }
+    activeBattle=Boolean(state);
+    hud.draw(state);
+  }
+
+  function result(data) {
+    if(disposed) return;
+    battle(null);
+    outcome=data;
+    display();
+  }
+
+  return {
+    open,close,isOpen:()=>dialog.open,refresh,inspect,battle,result,
+    dispose() {
+      disposed=true;
+      close();
+      hud.dispose();
+      dialog.remove();
+    }
+  };
+}

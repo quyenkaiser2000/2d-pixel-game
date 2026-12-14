@@ -36,6 +36,8 @@ import { applyEquipment, applyPlayerTier, clampPlayerResources, playerCharacter,
 import { restorePlayer, snapshotPlayer } from './characters/player-save.js';
 import { isCharacterSkin } from './characters/appearance.js';
 import { awakenConvergence, createSpiritRootProfile, getSpiritRoot, rollSpiritRoots, unlockSpiritRoot, withPrimarySpiritRoot } from './characters/spirit-roots.js';
+import {createTowerClient} from './tower/client.js';
+import {towerKeeper,towerSiteAt} from './tower/site.js';
 import { defaultMap, maps } from './maps/index.js';
 import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
@@ -792,7 +794,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
 let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
-const isDialogOpen = () => itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+let tower, towerReturn, currentAtlases, towerApproach;
+const isDialogOpen = () => tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -802,8 +805,8 @@ const forgeNewsQueue = [];
 let forgeNewsTimer;
 function showNextForgeNews() {
   if (forgeNewsTimer || !forgeNewsQueue.length) return;
-  const {username, item} = forgeNewsQueue.shift();
-  setText(forgeNews.firstElementChild, `${username} vừa chế tạo ${item} · Thượng phẩm`);
+  const {username, item, towerText} = forgeNewsQueue.shift();
+  setText(forgeNews.firstElementChild, towerText ?? `${username} vừa chế tạo ${item} · Thượng phẩm`);
   forgeNews.showPopover();
   forgeNewsTimer = setTimeout(() => {
     forgeNews.hidePopover();
@@ -894,7 +897,7 @@ function showHero(hero, combatPower, noticeOptions) {
   showCultivation(cultivation);
   if (quietSeatDialog.open) seat.render();
   showPowerNotice(combatPower, noticeOptions);
-  minimap.draw(hero, mapDialog.open);
+  if (!tower?.active) minimap.draw(hero, mapDialog.open);
 }
 
 const mainQuestButton = document.querySelector('#journey-objective');
@@ -1320,7 +1323,7 @@ const input = createInput(hud, {
     game?.toggleMeditation();
   },
   target: () => { autoCombat.stop(); if (!pendingMap && !craneCaptureTarget) game?.target?.(); },
-  interact: () => { if (!pendingMap && !tryLootInteract()) game?.interact?.(); },
+  interact: () => { if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.(); },
   cancelMovement: () => {
     if (practicePath==='sword') game?.clearInputs?.();
     autoCombat.stop();
@@ -1681,6 +1684,10 @@ view.addEventListener('pointerdown', async event => {
     if (accepted) clearSkillAim();
     return;
   }
+  if (event.button===0 && point && activeMap==='tong-mon' && !tower?.active) {
+    const site=towerSiteAt(point.x,point.y);
+    if(site){event.preventDefault();void approachTower(site);return;}
+  }
   if (event.button === 0 && point && game.world.touchSpiritStone?.(point.x, point.y)) {
     event.preventDefault();
     return;
@@ -1724,7 +1731,7 @@ retryEncounter.addEventListener('click', () => {
   retryEncounter.blur();
 });
 hud.interactButton.addEventListener('click', () => {
-  if (!pendingMap && !tryLootInteract()) game?.interact?.();
+  if (!tower?.active && !pendingMap && !tryLootInteract()) game?.interact?.();
   hud.interactButton.blur();
 });
 
@@ -1950,6 +1957,8 @@ function mapEntryIssue(id) {
 }
 
 async function showMap(id, route) {
+  if(tower?.active) return false;
+  towerApproach=undefined;
   autoCombat.stop();
   if (playBlocked) return;
   const map = maps.get(id);
@@ -2056,6 +2065,8 @@ async function showMap(id, route) {
     phase = 'Vào bản đồ';
     game?.dispose?.();
     game = nextGame;
+    currentAtlases=atlases;
+    view.closest('.game-shell').toggleAttribute('data-tower-available',id==='tong-mon');
     if (practicePath !== nextPath) {
       showPracticePath(nextPath);
       if (liveHero) showSkillHotbar(liveHero);
@@ -2129,8 +2140,8 @@ async function showMapFromHash() {
 
 function saveGuestJourney() {
   if (onlineAccount || !player?.journeys?.['tong-mon'] || !liveHero || !activeMap) return;
-  const {tier,cultivation,journeys,currency,equipment} = snapshotPlayer(player);
-  savePlayerData('journey', player, {tier,cultivation,journeys,currency,equipment});
+  const {tier,cultivation,journeys,currency,equipment,tower} = snapshotPlayer(player);
+  savePlayerData('journey', player, {tier,cultivation,journeys,currency,equipment,tower});
 }
 
 let lastAnimationFrame = performance.now();
@@ -2153,7 +2164,7 @@ function tick(now) {
   lastPracticeTick = now;
   lastHiddenTick = hidden ? now : undefined;
   try {
-    if (previousHiddenTick !== undefined && game) {
+    if (previousHiddenTick !== undefined && game && !tower?.active) {
       // Background timers can be delayed. Process elapsed time with the usual collision steps.
       let cursor = previousHiddenTick;
       while (cursor < now && liveHero?.destination) {
@@ -2175,6 +2186,19 @@ function tick(now) {
       if (practicePath==='sword' && (axes.x || axes.y)) autoCombat.stop({keepTarget:true});
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute ||
         followingRequiredTrainingRoute() || liveHero?.meditating || isMounted(liveHero?.mounted) || axes.x || axes.y),castAutoSkill);
+      if(tower?.active){
+        game.frame(now);
+        swordAim.current();
+        return;
+      }
+      if (activeMap==='tong-mon' && !pendingMap && liveHero) {
+        tower?.update();
+        if(towerApproach && !liveHero.destination && !isDialogOpen()){
+          const item=towerApproach;
+          towerApproach=undefined;
+          if(Math.hypot(liveHero.x-item.x,liveHero.y-item.y)<56) hud.onTower(item);
+        }
+      }
       if (flyingCrane && liveHero) {
         const flight=flyingCrane;
         const progress=Math.max(0,Math.min(1,(now-flight.at)/flight.ms));
@@ -2269,7 +2293,7 @@ resizeMap();
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resizeMap).observe(view);
 window.addEventListener('resize', resizeMap);
 const accounts = bindAccounts(accountDialog, document.querySelector('#account-button'), () => {
-  if (game && liveHero && !pendingMap) {
+  if (game && liveHero && !pendingMap && !tower?.active) {
     const {x,y} = liveHero;
     const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
     snapshot.skills.formsVersion = 1;
@@ -2838,6 +2862,68 @@ presence.onDungeonDenied(async id=>{
       : 'Lượt vào bí cảnh đã hết hiệu lực. Mở Bí cảnh để vào lại.');
   }
 });
+async function approachTower(item){
+  if(!tower || !liveHero || !game || tower.active || activeMap!=='tong-mon' || pendingMap || isDialogOpen()) return;
+  if(Math.hypot(liveHero.x-item.x,liveHero.y-item.y)<54) return hud.onTower(item);
+  if(flyingCrane || followingRequiredTrainingRoute()) return;
+  towerApproach=undefined;
+  autoCombat.stop();
+  if(chapterRoute) clearChapterRoute();
+  const current=game;
+  const found=await game.goTo(item.x-(item.rank?0:38),item.y+(item.rank?18:12),{arrivalRadius:6});
+  if(game!==current) return;
+  if(found) towerApproach=item;
+  else showStatus('Không tìm thấy đường đến Thông Thiên Tháp.');
+}
+document.querySelector('#tower-button')?.addEventListener('click',()=>void approachTower(towerKeeper));
+hud.onTower=item=>{
+  if(tower?.active || activeMap!=='tong-mon' || pendingMap || isDialogOpen() || !liveHero?.hp) return;
+  towerApproach=undefined;
+  game.cancelRun();
+  game.stopMeditation();
+  autoCombat.stop();
+  tower.open(item);
+};
+
+function initTower(){
+  const shell=view.closest('.game-shell');
+  return createTowerClient({player,online:Boolean(onlineAccount),presence,accounts,saveGuest:saveGuestJourney,openDialog,
+    sessionOptions:()=>({ctx,atlases:currentAtlases,input,hud,reducedEffects}),
+    announce({name,weekly,floor,ms}){
+      if(forgeNewsQueue.length>=8) forgeNewsQueue.shift();
+      forgeNewsQueue.push({towerText:name+' lập kỷ lục '+(weekly?'Thí Luyện Tuần':'Thông Thiên Tháp')+
+        ' · Tầng '+floor+' · '+(ms/1000).toFixed(2)+' giây'});
+      showNextForgeNews();
+    },
+    enter(session){
+      autoCombat.stop();
+      input.clear();
+      game.cancelRun();
+      game.blur();
+      towerReturn={game,practicePath,autoDisabled:autoButton.disabled};
+      game=session;
+      showPracticePath('sword');
+      autoButton.disabled=false;
+      shell.setAttribute('data-tower-battle','');
+      mapName.textContent='Thanh Mộc Cảnh';
+      resetFrameSampling();
+    },
+    leave(){
+      autoCombat.stop();
+      input.clear();
+      if(!towerReturn) return;
+      game=towerReturn.game;
+      showPracticePath(towerReturn.practicePath);
+      autoButton.disabled=towerReturn.autoDisabled;
+      towerReturn=undefined;
+      shell.removeAttribute('data-tower-battle');
+      mapName.textContent=maps.get(activeMap).name;
+      game.start();
+      resetFrameSampling();
+    }
+  });
+}
+
 const chooseCharacter = bindCharacterCreation(characterCreationDialog, openDialog);
 accounts.init().then(async ({account, offline}) => {
   if (offline) {
@@ -2881,6 +2967,7 @@ accounts.init().then(async ({account, offline}) => {
     }
   }
   if (!player) return;
+  tower=initTower();
   if (onlineAccount) setTimeout(()=>void sweepPendingLoot(),3000);
   if (onlinePractice?.view.active && onlineAccount) {
     resumingPractice=true;

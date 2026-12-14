@@ -5,6 +5,7 @@ import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
+import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -142,7 +143,7 @@ export const primaryRootRow = 'linh-can';
 export const convergenceRootRow = 'ngu-hanh-quy-nguyen';
 const swordBookRow = 'kiem-pho';
 
-export function questRows(journeys, initiation, spiritRoots, sword) {
+export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
@@ -153,6 +154,7 @@ export function questRows(journeys, initiation, spiritRoots, sword) {
   if (spiritRoots?.primaryId) rows.push([primaryRootRow, spiritRoots.primaryId]);
   // Một bản Kiếm Phổ cho mọi bộ chiêu. Bảng skills chỉ chứa chiêu chủ động và ô đang dùng.
   if (sword) rows.push([swordBookRow, JSON.stringify(sword)]);
+  if (tower) rows.push([towerSaveKey, JSON.stringify(tower)]);
   if (initiation?.rootFragments) rows.push(['tu-luyen', `rootFragments:${initiation.rootFragments}`]);
   if (initiation?.learned) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
@@ -267,6 +269,7 @@ export async function openAccountStore(file, legacyFile) {
     db.exec(sqlitePartySchema);
     db.exec(sqliteWorldBossSchema);
     db.exec(sqliteLootSchema);
+    db.exec(sqliteTowerSchema);
     for (const column of ['entered_at','eliminated_at']) {
       if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name=?").get(column)) {
         db.exec(`alter table dungeon_run_members add column ${column} integer`);
@@ -371,7 +374,7 @@ export async function openAccountStore(file, legacyFile) {
         const index = skills.slots.indexOf(skill);
         insertSkill.run(id, skill, index === -1 ? null : index + 1);
       }
-      for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword)) insertQuest.run(id, map, objective);
+      for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword, progress.tower)) insertQuest.run(id, map, objective);
       if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
         for (const [index, rootId] of spiritRoots.rootIds.entries()) {
           if (!savedRoots.rootIds.includes(rootId)) insertRoot.run(id, rootId, index + 1);
@@ -397,6 +400,7 @@ export async function openAccountStore(file, legacyFile) {
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
           skills:readSkills(skills, quests),
+          ...readTower(quests),
           spiritRoots:readSpiritRoots(rootsFor.all(id), quests),
           journeys:readQuests(quests),
           location:character.map === null ? undefined : scaleStoredLocation({map:character.map,x:character.x,y:character.y},true)
@@ -530,6 +534,16 @@ export async function openAccountStore(file, legacyFile) {
         }); } catch (error) { return lootTransactionError(error); }
       },
       equippedAchievement: id => chosenAchievement.get(id),
+      tower(id,command,now=Date.now()) {
+        return transaction(()=>{
+          const account=db.prepare('select id, username from accounts where id=?').get(id);
+          if(!account) return {ok:false,message:'Không tìm thấy tài khoản.'};
+          const saved=readAccount(account);
+          const result=runSqlite(db,settleTower(id,saved,command,now));
+          if(result.ok && result.revision>saved.revision) writeProgress(id,result.revision,result.progress);
+          return result;
+        });
+      },
       dungeonRun: (id,dungeonId) => runSqlite(db,findDungeonRun(id,dungeonId)),
       enterDungeonRun: (runId,accountId,now) => runSqlite(db,enterDungeonRun(runId,accountId,now)),
       loadWorldBoss: id => runSqlite(db,loadWorldBoss(id)),

@@ -87,6 +87,7 @@ function connect() {
   socket.addEventListener('message', event => {
     let data;
     try { data = JSON.parse(event.data); } catch { return; }
+    if (typeof data.t==='string' && data.t.startsWith('tower-')) {presence.onTower?.(data);return;}
     if (data.t==='sword-intent') { receiveIntent(data.intent); return; }
     if (data.t==='sword-practice') { for (const listener of swordPracticeListeners) listener(data); return; }
     if (data.t==='travel-result') {
@@ -267,6 +268,7 @@ function connect() {
     for (const id of remotes.keys()) if (!seen.has(id)) remotes.delete(id);
   });
   socket.addEventListener('close', event => {
+    presence.onTower?.({t:'tower-disconnected'});
     const wasMeditating = Boolean(me?.meditating) || Boolean(resumeMeditation);
     socket = undefined;
     resetArena();
@@ -329,6 +331,11 @@ function flushMeditation() {
 }
 
 export const presence = {
+  sendTower(message){
+    if(!ready()) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  },
   configurePlay(identity,onState,onBlocked) {
     wolfState = wolfReward = worldBossState = undefined;
     iceBats=[];
@@ -628,6 +635,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.appearance = state.appearance;
       hero.player.skin = state.skin;
       hero.player.huntLooks=state.huntLooks;
+      hero.player.tower=state.adornment?{equipped:state.adornment}:undefined;
       hero.player.equipment.equipped.weapon = state.w;
       hero.name = state.n;
       hero.achievement = state.achievement;

@@ -5,6 +5,7 @@ import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
 import {drawSealGround,sealGroundBounds} from './tran-uyen-ground.js';
+import {drawTowerCourt} from '../../tower/site-art.js';
 import {drawHerbValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
@@ -242,6 +243,7 @@ const landmarks=[
     drawSwordPaths(ctx,land,libraryConfig);
     drawLibraryApproach(ctx);
   }),
+  stamp(1990,1540,410,330,drawTowerCourt),
   {...sealGroundBounds,draw(ctx,land) {
     drawSealGround(ctx,land);
     drawTranUyen(ctx);

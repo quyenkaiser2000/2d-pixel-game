@@ -9,6 +9,7 @@ import {restoreIntroCultivation} from './intro-cultivation.js';
 import {bagBaseSize, bagMaxSize, canUseEquipment, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
 import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
+import {restoreTower} from '../tower/progress.js';
 import {maps} from '../maps/index.js';
 import {chapterOneKey, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
@@ -25,6 +26,7 @@ function entries(values, allowed) {
 export function snapshotPlayer(player, location) {
   return {
     tier: player.tier.id,
+    ...(player.tower && {tower:restoreTower(player.tower)}),
     cultivation: player.cultivation,
     currency: player.currency,
     skills: player.skillProgress,
@@ -45,6 +47,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
     onSpiritRootsAwakened
   });
   const {equipment, cultivation, currency} = player;
+  if(save?.tower) player.tower=restoreTower(save.tower);
   const savedEquipment = save?.equipment;
   equipment.inventory = Array.isArray(savedEquipment?.inventory)
     ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];

@@ -448,12 +448,12 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         const [otherX, otherY] = project(other.x, other.y, castingPose?.nameplateLift ?? mountNameplateHeight(other));
         const compact = !other.ko && combat.pvpMotion() && Math.abs(x-otherX)<28 && Math.abs(y-otherY)<20;
         nameplatesOverlap ||= compact;
-        drawNameplate(ctx, {...other, skin:other.player.skin,
+        drawNameplate(ctx, {...other, skin:other.player.skin,towerTitle:other.player.tower?.equipped?.title,
           achievement:equippedHuntLook(other.player,'title')??other.achievement,frame:equippedHuntLook(other.player,'frame')}, otherX, otherY, {showHealth, reducedEffects, now, compact});
       }
       if (!nameplatesOverlap) {
         const {name, tier, skin, stats} = hero.player;
-        drawNameplate(ctx, {name, realm:tier.label, skin, achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,frame:equippedHuntLook(hero.player,'frame'),
+        drawNameplate(ctx, {name, realm:tier.label, skin, towerTitle:hero.player.tower?.equipped?.title, achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,frame:equippedHuntLook(hero.player,'frame'),
           hp:hero.hp, maxHp:stats.maxHp}, x, y, {local:true, showHealth:true, reducedEffects, now});
       }
     }};

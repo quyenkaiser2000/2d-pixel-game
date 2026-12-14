@@ -1,0 +1,211 @@
+import {createSwordsman} from '../characters/swordsman.js';
+import {directionFromVector,directionReach} from '../characters/directions.js';
+import {craneProfile} from '../characters/crane.js';
+import {groundBranches,otherCompanion} from '../characters/mount-stable.js';
+import {companion,createMountCombat,kunHit,absorbCraneShield,mountBoost,pruneEffects,tickKunRecovery} from '../characters/mount-combat.js';
+import {createCombat} from '../skills/combat.js';
+import {createSwordControls} from '../skills/sword-action-buffer.js';
+import {calculateHitDamage} from '../skills/combat-stats.js';
+import {createSkillCasting} from '../skills/skill-casting.js';
+import {swordGuardEffect} from '../skills/sword-guard.js';
+import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
+import {swordAimProfile} from '../skills/sword-aim.js';
+import {createSwordEffects} from '../effects/sword-environment.js';
+import {createTowerBattle} from './enemies.js';
+import {weeklyChallenge,towerTimeLimit} from './progress.js';
+
+const noop=()=>{};
+const silent={update:noop,burst:noop,beginSwordWind:noop,scatterPowder:noop,impact:{},reducedEffects:{matches:true}};
+const zero={x:0,y:0};
+const actions={
+  'basic-attack':'attack','sword-guard':'castSwordGuard','guardian-sword':'castGuardianSword',
+  'sword-domain':'castSwordDomain','heaven-blade':'castHeavenBlade','golden-wolf':'castGoldenWolf',
+  'heaven-sword':'castHeavenSword','moon-sword':'castMoonSword','sword-lunge':'castSwordLunge',
+  'flying-sword':'castFlyingSword',dash:'dash',jump:'jump',charge:'beginRiftCharge',cancel:'cancelRiftCharge'
+};
+const arts=['rift-slash','star-vortex','myriad-swords'];
+const seconds=towerTimeLimit/1000;
+
+// The browser predicts movement and sword animations. In a network room only the
+// server advances the monsters, checks the equipped skills and awards a clear.
+export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
+  const challenge=weekly && weeklyChallenge(now);
+  const modifier=challenge?.modifier;
+  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:[480,472],
+    canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
+    movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
+    environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
+  let remote,move=zero,destination,lock,guardUntil=0,chargeAt,lastPacket=-1,clock=0;
+  const blocked=new WeakSet();
+  const battle=createTowerBattle(challenge?challenge.order[floor-1]:floor,{level:floor,modifier,onDamage});
+  const state=()=>remote??battle;
+  const elapsed=()=>state().elapsed;
+  const status=()=>state().status;
+  const mobile=()=>!status().root && !status().stun;
+  function cancelRun(){destination=undefined;hero.destination=undefined;}
+  function axes(){
+    if (!mobile()) return zero;
+    const v=input?.axes()??move;
+    if (v.x || v.y) cancelRun();
+    if (!destination) return v;
+    const x=destination.x-hero.x,y=destination.y-hero.y;
+    if (Math.hypot(x,y)<3) {cancelRun();return zero;}
+    const length=Math.hypot(x,y*1.3);
+    return {x:x/length,y:y*1.3/length};
+  }
+  const controlsInput={axes,isBlocked:()=>input?.isBlocked?.()??false};
+  const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
+  const {hero}=character;
+  hero.direction=-2;
+  const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
+  const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player)};
+  for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
+  const pet=companion(actor),mount=createMountCombat();
+  if (pet) hero[pet.kind+'Companion']=pet.animal.tier;
+  const casting=createSkillCasting(elapsed);
+  const available=()=>state().enemies.filter(e=>e.hp>0 && !e.hidden && !e.shield);
+  const distance=e=>Math.hypot(e.x-hero.x,e.y-hero.y);
+  function focus(){
+    const enemies=available();
+    const e=enemies.find(e=>e.id===lock)??enemies.sort((a,b)=>distance(a)-distance(b))[0];
+    lock=e?.id;
+    return e;
+  }
+  function onDamage(raw,attack){
+    if (blocked.has(attack)) return 0;
+    if (elapsed()<guardUntil) {
+      guardUntil=0;
+      blocked.add(attack);
+      combat.guardBroken(hero,attack);
+      return 0;
+    }
+    const defense=player.stats.defense*(status().armorBreak?.5:1);
+    const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
+    const damage=combat.absorbMonsterDamage(hit-absorbCraneShield(actor,hit,elapsed()*1000));
+    hero.hp=Math.max(0,hero.hp-damage);
+    combat.markCombat(true);
+    return damage;
+  }
+  function damage(e,multiplier,direct=false,opening=direct){
+    if (send) return true;
+    const critical=Math.random()<(modifier==='crit'?.35:.15);
+    const bonus=modifier==='sword'?1.15:modifier==='mount' && pet?1.2:1;
+    const raw=calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense,
+      {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp});
+    const dealt=battle.hit(e.id,raw,critical);
+    if(dealt) kunHit(actor,dealt,elapsed()*1000);
+    return dealt>0;
+  }
+  function target(e){
+    if(!e) return;
+    return {...e,key:e.id,hit:multi=>damage(e,multi),hitDirect:(multi,opening)=>damage(e,multi,true,opening),
+      bind:duration=>!send && battle.bind(e.id,duration)};
+  }
+  const targets=()=>available().map(target);
+  const combat=createCombat(character,world,controlsInput,effects,hud,{
+    ...atlases,canAct:()=>!status().stun && hero.hp>0,
+    targetDirection(){const e=focus();return e?directionFromVector(e.x-hero.x,e.y-hero.y):0;},
+    domainTargets:targets,flyingSwordTargets:targets,flyingSwordLock:()=>target(focus()),
+    announceGuard(){guardUntil=elapsed()+swordGuardEffect.duration;},
+    hitEnemy(technique,axis){
+      return available().filter(e=>{
+        const dx=e.x-hero.x,dy=e.y-hero.y,along=dx*axis.x+dy*axis.y;
+        return along>=-e.radius && along<=technique.reach*directionReach(axis)+e.radius &&
+          Math.abs(dx*axis.lx+dy*axis.ly)<=technique.lane+e.radius && damage(e,technique.damageMultiplier,true);
+      }).map(e=>e.id);
+    }
+  });
+  const controls=createSwordControls(combat,hero,{cancel:cancelRun},{active:()=>false,knockedOut:()=>!hero.hp},controlsInput,hud);
+  function packet(act,aim,empowered){
+    if (!send) return;
+    lastPacket=clock;
+    const {x,y}=axes();
+    send({x,y,lock,act,center:aim?.center,charge:aim?.charge,empowered});
+  }
+  function perform(act,aim,empowered){
+    if (status().stun || !hero.hp || (!mobile() && ['dash','sword-lunge','rift-slash'].includes(act))) return false;
+    const accepted=arts.includes(act)?controls.castSwordArt(act,aim,empowered):controls[actions[act]](aim);
+    if (accepted!==false) packet(act,aim,empowered);
+    return accepted;
+  }
+  const buttons={...controls,castSwordArt:perform};
+  for (const [act,key] of Object.entries(actions)) buttons[key]=aim=>perform(act,aim);
+  function receive({x,y,lock:id,act,center,charge,empowered}){
+    if (![x,y].every(n=>Number.isFinite(n) && Math.abs(n)<=1)) return false;
+    move={x,y};
+    if(available().some(e=>e.id===id)) lock=id;
+    if(!act) return true;
+    if(!Object.hasOwn(actions,act) && !arts.includes(act)) return false;
+    if (act==='dash'||act==='jump'||act==='cancel') {
+      if (act==='cancel') chargeAt=undefined;
+      return perform(act);
+    }
+    const skill=Array.from({length:8},(_,i)=>player.skillBook.skillAt(i+1))
+      .find(s=>s?.action===(act==='charge'?'rift-slash':act));
+    if(!skill) return false;
+    if (act==='charge') {
+      if(!perform(act)) return false;
+      chargeAt=elapsed();
+      return true;
+    }
+    let aim;
+    if (center && swordAimProfile(act)) {
+      if (!Number.isFinite(center.x)||!Number.isFinite(center.y)) return false;
+      const limit=chargeAt===undefined?0:(elapsed()-chargeAt)/swordAimProfile('rift-slash').chargeTime;
+      aim=combat.previewSwordAim(act,{x:center.x,y:center.y},Number.isFinite(charge)?Math.min(limit,charge):0);
+      if(!aim?.valid && act!=='flying-sword') return false;
+      if(!aim?.valid) aim=undefined;
+    }
+    if(act==='rift-slash') chargeAt=undefined;
+    return casting.castSkill(hero,skill,()=>arts.includes(act)
+      ?castWithSwordIntent(player,skill,empowered===true,powered=>perform(act,aim,powered)):perform(act,aim));
+  }
+  function advance(dt){
+    clock+=dt;
+    if(send && clock-lastPacket>=.055) packet();
+    const steps=Math.ceil(dt*60);
+    for(let i=0;i<steps && hero.hp>0 && !state().won && elapsed()<seconds;i++){
+      const step=Math.min(dt/steps,seconds-elapsed());
+      const {x,y}=hero;
+      if(pet){
+        const ms=elapsed()*1000;
+        tickKunRecovery(actor,ms);
+        pruneEffects(actor,ms);
+        if(mount.cast(actor,ms) && !send) status().root=0;
+        for(const kind of ['crane','deer','tiger']) hero[kind==='crane'?'craneRate':kind+'Boost']=mountBoost(actor,kind,ms);
+      }
+      controls.advanceCombat(step);
+      if(!mobile()) Object.assign(hero,{x,y});
+      if(!send){
+        const stunned=status().stun;
+        battle.update(step,{...hero,dashing:combat.dash.active});
+        if(status().stun>stunned) combat.applyStatus({stun:status().stun});
+      }
+    }
+  }
+  function snapshot(){
+    const {hp,qi,stamina,x,y,direction}=hero;
+    return {...battle.snapshot(),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player)}};
+  }
+  function accept(data){
+    if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
+    remote=data;
+    const {hp,qi,stamina,x,y,intent}=data.hero;
+    Object.assign(hero,{hp,qi,stamina});
+    syncSwordIntent(player,intent);
+    if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
+  }
+  return {hero,world,combat,effects,advance,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
+    pick(x,y){
+      const hit=available().find(e=>Math.hypot(e.x-x,e.y-18-y)<=e.radius+18);
+      if(hit) lock=hit.id;
+      return !!hit;
+    },
+    target(){const all=available();lock=all[(all.findIndex(e=>e.id===lock)+1)%all.length]?.id;},
+    autoTarget:focus,goTo(x,y){
+      if(!world.canWalk(x,y)) return Promise.resolve(false);
+      hero.destination=destination={x,y};
+      return Promise.resolve(true);
+    }
+  };
+}

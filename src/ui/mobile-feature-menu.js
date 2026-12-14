@@ -5,6 +5,8 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
   const achievements = navigator.querySelector('#achievements-button');
   const dungeons = navigator.querySelector('#dungeons-button');
   const worldBoss = navigator.querySelector('#world-boss-button');
+  const tower = navigator.querySelector('#tower-button');
+  const activities = [worldBoss, dungeons, tower, achievements].filter(Boolean);
   const achievementTools = achievements.parentElement;
   const account = navigator.querySelector('#account-button');
   const settings = navigator.querySelector('#settings-button');
@@ -19,9 +21,9 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
 
   function updateLayout({matches}) {
     close(false);
-    if (matches) shortcuts.append(worldBoss, dungeons, achievements, account, settings);
+    if (matches) shortcuts.append(...activities, account, settings);
     else {
-      achievementTools.append(worldBoss, dungeons, achievements);
+      achievementTools.append(...activities);
       toggle.before(account, settings);
     }
   }

@@ -214,6 +214,14 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     return true;
   }
 
+  function stun(id,seconds) {
+    const enemy=enemies.find(e=>e.id===id);
+    if(!enemy?.hp || enemy.boss || enemy.shield || enemy.hidden) return;
+    cancel(enemy);
+    enemy.moving=false;
+    enemy.stun=Math.max(enemy.stun??0,seconds);
+  }
+
   function prepare(enemy,hero,skill) {
     const state=ai.get(enemy);
     const {x,y,kind,phase}=enemy;
@@ -322,6 +330,10 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const {kind,phase}=enemy;
     enemy.hurt=Math.max(0,enemy.hurt-dt);
     enemy.bound=Math.max(0,enemy.bound-dt);
+    if(enemy.stun>0) {
+      enemy.stun=Math.max(0,enemy.stun-dt);
+      return;
+    }
     if(enemy.cooldowns) {
       for(const {id} of boss.skills) enemy.cooldowns[id]=Math.max(0,enemy.cooldowns[id]-dt);
     }
@@ -475,6 +487,6 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       : {...e}),attacks:attacks.filter(a=>!a.cancelled).map(a=>({...a})),
       elapsed,status:{...status},won,events:events.slice()};
   }
-  return {enemies,attacks,events,status,hit,bind,update,snapshot,
+  return {enemies,attacks,events,status,hit,bind,stun,update,snapshot,
     get won(){return won;},get elapsed(){return elapsed;}};
 }

@@ -1,4 +1,5 @@
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
+import {drawConvergence} from '../effects/five-elements-fx.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {gameFont} from '../engine/game-font.js';
 import {clamp,ellipse} from '../engine/pixels.js';
@@ -80,6 +81,9 @@ export function createTowerSession(player,options){
       // At the same depth keep the player visible in front of the wolf's muzzle.
       const depth=hero.y+(wolf?15:0);
       for(const e of enemies) if(e.y<=depth) enemyArt(e);
+      drawConvergence(ctx,hero,project,time,reduced,()=>{
+        if(!reduced) Object.assign(effects.impact,{age:0,life:.24,direction:hero.direction,force:5,sword:false});
+      });
       actor.drawHero();
       for(const e of enemies) if(e.y>depth){
         ctx.save();
@@ -91,7 +95,7 @@ export function createTowerSession(player,options){
       effects.drawCombatMotes();
       effects.drawPowder();
       drawLeaves(ctx,time,reduced);
-      if(victory) spiritLeaves(ctx,enemies[0],fade);
+      if(victory && wolf) spiritLeaves(ctx,enemies[0],fade);
       for(const e of enemies){
         if(e.hidden) continue;
         const x=Math.round(e.x),y=Math.round(e.y-e.lift-e.radius*2-12);
@@ -115,7 +119,7 @@ export function createTowerSession(player,options){
         const age=state.elapsed-n.at+fade*.56;
         const side=wolf && n.type==='hurt'?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
-        label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+n.amount+(n.critical?'!':''),
+        label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
           Math.round(n.x+side),Math.round(n.y-(wolf && n.type==='damage'?78:30)-age*51),
           n.type==='hurt'?'#ff947a':n.type==='heal'?'#a7ff9e':n.critical?'#ffce55':'#fffde4',(n.critical?15:10)*legibility);
       }
@@ -158,11 +162,13 @@ export function createTowerSession(player,options){
     },
     advance:noop,advanceAmbient:noop,meditationReady:()=>false,toggleMeditation:()=>false,stopMeditation:noop,
     celebrate(done){
-      if(!wolf || reducedEffects.matches || document.hidden) return done();
+      const lotusImpact=hero.ngBurst && hero.ngCooldownUntil>performance.now();
+      if((!wolf && !lotusImpact) || reducedEffects.matches || document.hidden) return done();
       // The clear is already settled. Stop simulation and show the final pose locally.
       victory={at:performance.now(),done};
       const state=duel.state();
-      panel.battle({floor,weekly,enemies:[{...state.enemies[0],hp:0}],attacks:[],remaining:limit-state.elapsed});
+      events(state);
+      panel.battle({floor,weekly,enemies:state.enemies.filter(e=>e.boss).map(e=>({...e,hp:0})),attacks:[],remaining:limit-state.elapsed});
     },
     combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended && !victory,
     clearAutoTarget:noop,autoTarget:duel.autoTarget,goTo:duel.goTo,cancelRun:duel.cancelRun,

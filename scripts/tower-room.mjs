@@ -3,6 +3,7 @@ import {restorePlayer} from '../src/characters/player-save.js';
 import {createTowerDuel} from '../src/tower/duel.js';
 import {towerTimeLimit,weekKey} from '../src/tower/progress.js';
 import {towerKeeper} from '../src/tower/site.js';
+import {clearElements} from './five-elements.mjs';
 
 const allowed=new Set(['start','view','buy','equip','claim']);
 const failure=message=>({ok:false,message});
@@ -28,7 +29,8 @@ export function createTowerRooms({players,send,store}) {
       if(result.ok && type==='start'){
         if(!atGate(player)) return reply(failure('Bạn đã rời cổng tháp.'));
         const {player:hero}=restorePlayer(progress);
-        const duel=createTowerDuel(hero,{floor,weekly,now});
+        const duel=createTowerDuel(hero,{floor,weekly,now,accountId:id,elementCooldowns:player.elementCooldowns});
+        clearElements(player);
         const runId=randomUUID();
         rooms.set(ws,{id,runId,duel,floor,weekly,week:weekKey(now),last:Date.now(),player});
         Object.assign(result,{runId,now,snapshot:duel.snapshot()});
@@ -80,6 +82,12 @@ export function createTowerRooms({players,send,store}) {
         if(dt>3) {void finish(ws,room,now,'Kết nối bị gián đoạn. Hãy thử lại.');continue;}
         duel.advance(dt);
         if(duel.state().won || !duel.hero.hp || duel.elapsed()>=towerTimeLimit/1000) {
+          // A lethal lotus also needs its impact and cooldown delivered before
+          // the result dialog replaces the arena.
+          if(duel.state().won) {
+            const snapshot=duel.snapshot();
+            if(snapshot.hero.ngBurst && snapshot.hero.ngCooldown) send(ws,{t:'tower-frame',runId,snapshot});
+          }
           void finish(ws,room,now,duel.state().won?'':duel.hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
         } else if(ws.bufferedAmount<65536) send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
       }catch(error){

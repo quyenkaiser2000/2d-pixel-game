@@ -30,7 +30,7 @@ import {buildingSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,d
 import {createJourney,getJourneyState} from './activities.js';
 import {retreatEntrance} from '../cultivation-retreat.js';
 import {createSceneryCollision,gateFootings} from './scenery-collision.js';
-import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,
+import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,islandPoolMonuments,libraryPondLamps,
   islandStructures,islandWaterAt,libraryHallFootprintAt,libraryStairFlights,sealContact,sealPlaza,sealStairBraziers,
   swordHallFootprintAt,swordPlaza,swordStairFlights,
   nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
@@ -171,9 +171,8 @@ function spawnObjects(land,atlases) {
   }
   for(const [x,y,gap] of [
     [courtAxis,1352,112],[courtAxis,1268,157],[courtAxis,1188,85],
-
-    [3330,549,139],[3330,677,91],
   ]) objects.push(...lampPairs(x,y,gap));
+  for(const [x,y] of [...libraryPondLamps,[3469,549],[3421,677]]) objects.push({type:'lamp',x,y});
   for(const [x,y] of [[497,878],[497,960],[1073,878],[1073,960],[730,1092],[840,1092],[630,850],[940,850],[640,985],[930,985]]) objects.push({type:'lamp',x,y});
   for(const [x,y] of [[1438,1180],[1962,1180],[1361,720],[2039,720],[612,912],[958,912]]) {
     objects.push({type:'banner',x,y});

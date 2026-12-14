@@ -2,6 +2,7 @@ import {courtStone,drawMasonryFlight,drawMasonryCheeks,drawRetainingEdge,drawSta
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {paveRegion,rgb} from './island-art.js';
 import {ascentLandings,ascentFlights,entranceCourt,landingRails} from './ascent-layout.js';
+import {outline} from './inlay-art.js';
 
 const stone=rgb(['#a3aa99','#acb2a1','#929e92','#b3b6a5']);
 const axis=1700;
@@ -124,10 +125,63 @@ function cutDeck(ctx,{x,y,w,h},foothill=false) {
     const a=Math.min(px-x,x+w-px),b=Math.min(py-y,bottom-py);
     return Math.min(a,b,(a+b-cut)/Math.SQRT2);
   };
-  const drop=foothill?10:18;
+  const drop=foothill?10:29;
+  if(!foothill) {
+    const left=x,right=x+w;
+    polygon(ctx,'#3149395d',[[left-11,y+19],[right+13,y+22],[right+15,bottom+19],
+      [right-4,bottom+drop+6],[left+8,bottom+drop+5],[left-13,bottom+16]]);
+    for(const side of [-1,1]) {
+      const edge=side<0?left:right;
+      const footing=[[edge,y+cut],[edge+side*8,y+cut+10],[edge+side*10,bottom-3],
+        [edge-side*cut,bottom+drop-4],[edge,bottom-cut]];
+      polygon(ctx,side<0?'#647769':'#4b6359',footing);
+      detailLine(ctx,edge+side*7,y+cut+16,edge+side*9,bottom-3,'#839183',1.5);
+    }
+  }
   drawRetainingEdge(ctx,pts.slice(3,7),drop,courtStone,x+y);
+  if(!foothill) {
+    for(const offset of [20,w-20]) {
+      const px=x+offset;
+      polygon(ctx,'#53695e',[[px-5,bottom-2],[px+5,bottom-2],[px+7,bottom+drop],
+        [px-7,bottom+drop],[px-8,bottom+drop-5]]);
+      polygon(ctx,'#889b86',[[px-4,bottom+2],[px+3,bottom+2],[px+4,bottom+drop-5],[px-5,bottom+drop-5]]);
+      pixel(ctx,px-5,bottom+drop-6,10,2,'#9bab95');
+    }
+  }
   paveRegion(ctx,x-1,y-1,w+2,h+2,floorEdge,()=>stone,
     ([r,g,b])=>[r*.90+11,g*.95+10,b*.90+8],false);
+}
+
+function stairFoundation(ctx,{x,top,bottom,width}) {
+  const length=bottom-top,half=width/2;
+  const random=randomFrom(x+top*31);
+  for(const side of [-1,1]) {
+    const wall=x+side*(half+4),segments=Math.round(length/14);
+    const ledge=Array.from({length:segments+1},(_,i)=>{
+      const progress=i/segments,py=top+length*progress;
+      const spread=5+(1-progress)*(side<0?13:18);
+      return [wall+side*(spread+(random()-.5)*4),py];
+    });
+    const flank=[[wall,top],...ledge,[wall,bottom+2]];
+    const shadow=ledge.map(([px,py],i)=>[px+side*(4+(1-i/segments)*11),py+3]);
+    const falloff=ctx.createLinearGradient(wall,0,shadow[0][0],0);
+    falloff.addColorStop(0,'#253f37a6');
+    falloff.addColorStop(1,'#253f3700');
+    polygon(ctx,falloff,[[wall,top],...shadow,[wall,bottom+5]]);
+    polygon(ctx,side<0?'#586e61':'#415950',flank);
+    for(let i=1;i<ledge.length;i++) {
+      const [a,b]=[ledge[i-1],ledge[i]],y0=a[1],y1=b[1];
+      const face=side<0?['#778679','#83907c','#687f6e']:['#5a7165','#63776a','#4f695d'];
+      const front=b[0]-side*2;
+      polygon(ctx,face[i%face.length],[[wall,y0],[a[0]-side*2,y0+1],[front,y1-2],[wall,y1-1]]);
+      detailLine(ctx,wall,y0+1,a[0]-side*2,y0+1,'#a1ab927a');
+      detailLine(ctx,wall,y1-1,front,y1-2,'#304d449b',1.3);
+      if(i%4===1) {
+        polygon(ctx,'#93a28485',[[front,y1-7],[front+side*2,y1-5],[front+side,y1-1],[wall,y1-2]]);
+      }
+    }
+    outline(ctx,ledge,side<0?'#879980':'#718873',1.25,false);
+  }
 }
 
 function treadAndCheek(ctx,stair) {
@@ -155,6 +209,7 @@ export function drawAscent(ctx) {
   polygon(ctx,'#737f70',threshold);
   pixel(ctx,axis-54,bottom-3,108,10,'#a4aa98');
   pixel(ctx,axis-54,bottom+5,108,1,'#c9cbb4');
+  for(const stair of ascentFlights) stairFoundation(ctx,stair);
   for(const landing of ascentLandings) {
     cutDeck(ctx,landing);
     for(const rail of landingRails(landing)) landingRail(ctx,rail);

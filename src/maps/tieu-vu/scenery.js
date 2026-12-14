@@ -1,6 +1,7 @@
 import {canvas, detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
+import {breezeAt} from '../../effects/mountain-air.js';
 import {createLampLight, drawLampRim, drawLampStone} from './lamp.js';
-import {retreatScenery} from './layout.js';
+import {center, pool, radiusAt, retreatScenery} from './layout.js';
 
 // All sprites share a foot origin. The same silhouette can cast a shadow and
 // be sorted against a character without baking either into the ground tiles.
@@ -63,13 +64,15 @@ function crag(g,x,y,width,height,seed) {
   g.restore();
 }
 
-function planting(g,seed,withBamboo=true) {
-  const random=randomFrom(seed);
+function stems(g,random) {
   const height=65+random()*18;
-  for(let i=0;i<(withBamboo?7:0);i++) {
+  for(let i=0;i<7;i++) {
     const x=(i-3)*10+random()*6, y=-3-random()*8;
     bamboo(g,x,y,height*(.67+random()*.48),x*.76+(random()-.5)*17,random,i<4);
   }
+}
+
+function planting(g,seed,random) {
   crag(g,-17,-3,42,45+random()*12,seed+5);
   crag(g,11,-5,27,39,seed+28);
   crag(g,-31,0,21,16,seed+9);
@@ -181,15 +184,24 @@ export function createRetreatScenery() {
   const youngPlum=sprite(g=>floweringPlum(g,981,true));
   const sprites={
     lamp:[lamp],plum:[plum],youngPlum:[youngPlum],
-    rocks:[sprite(g=>planting(g,574,false))],
-    bamboo:[731,256,933].map(seed=>sprite(g=>planting(g,seed)))
+    rocks:[sprite(g=>planting(g,574,randomFrom(574)))],
+    bamboo:[731,256,933].map(seed=>{
+      const random=randomFrom(seed);
+      return sprite(g=>stems(g,random),g=>planting(g,seed,random));
+    })
   };
   const objects=retreatScenery.map(([x,y,scale,kind,variant=0])=>
     [x,y,scale,sprites[kind][variant],x*.013+y*.007]);
+  const lampReflections=objects.filter(([, , ,sprite])=>sprite===lamp).map(([x,y,scale,,phase])=>{
+    const atRim=1/radiusAt(x,y,pool),dx=(x-center.x)*atRim,dy=(y-center.y)*atRim;
+    return {x:center.x+dx*.96,y:center.y+dy*.96,dx:-dx*.12,dy:-dy*.12,scale,phase};
+  });
+  let lampLayer;
+
   function visible(x,y,scale,b) {
     return x+192*scale>b.x && x-98*scale<b.x+b.width && y+64*scale>b.y && y-166*scale<b.y+b.height;
   }
-  function drawGround(g,bounds,time=0) {
+  function drawGround(g,bounds,{time,sunlightAt}) {
     g.save();
     for(const [x,y,scale,s,phase] of objects) {
       if(!visible(x,y,scale,bounds)) continue;
@@ -199,27 +211,78 @@ export function createRetreatScenery() {
       if(s===lamp) lampLight.drawGround(g,time+phase);
       else ellipse(g,'#293e4636',2,2,43,10);
       g.transform(1,0,-.62,-.29,0,0);
-      g.globalAlpha=.26;
+      g.globalAlpha=.26*sunlightAt(x,y)**2;
       g.drawImage(s.shadow,-footX,-footY);
       g.restore();
     }
     g.restore();
   }
-  function drawObjects(g,bounds,time,minY=-Infinity,maxY=Infinity) {
+
+  function drawWaterLights(g,bounds,time) {
+    for(const {x,y,dx,dy,scale,phase} of lampReflections) {
+      if(x+55<bounds.x || x-55>bounds.x+bounds.width ||
+        y+50<bounds.y || y-50>bounds.y+bounds.height) continue;
+      lampLight.drawReflection(g,x,y,dx*scale,dy*scale,time+phase);
+    }
+  }
+
+  function paintLamp(g,time) {
+    g.drawImage(lamp.art,-footX,-footY);
+    const frame=lampLight.drawFire(g,time);
+    g.drawImage(lamp.front,-footX,-footY);
+    lampLight.drawFireLight(g,frame);
+    lampLight.drawRimLight(g,time);
+  }
+
+  function drawLamp(g,left,top,scale,time,hero) {
+    g.save();
+    g.translate(left,top);
+    g.scale(scale,scale);
+    const localX=hero?(hero.x-left)/scale-footX:Infinity;
+    const localY=hero?(hero.y-top)/scale-footY:Infinity;
+    if(Math.abs(localX)<53 && localY>=-122 && localY<0) {
+      lampLayer??=canvas(tileWidth,tileHeight);
+      const layer=lampLayer.getContext('2d');
+      layer.clearRect(0,0,tileWidth,tileHeight);
+      layer.save();
+      layer.translate(footX,footY);
+      paintLamp(layer,time);
+      layer.translate(localX,localY-(25+(hero.jumpHeight??0))/scale);
+      layer.scale(23/scale,36/scale);
+      const gap=layer.createRadialGradient(0,0,.28,0,0,1);
+      gap.addColorStop(0,'#000f');
+      gap.addColorStop(.55,'#000c');
+      gap.addColorStop(1,'#0000');
+      layer.globalCompositeOperation='destination-out';
+      layer.fillStyle=gap;
+      layer.fillRect(-1,-1,2,2);
+      layer.restore();
+      g.drawImage(lampLayer,0,0);
+    } else {
+      g.translate(footX,footY);
+      paintLamp(g,time);
+    }
+    g.restore();
+  }
+
+  function drawObjects(g,bounds,time,reduced,minY=-Infinity,maxY=Infinity,hero) {
     for(const [x,y,scale,s,phase] of objects) {
       if(y<minY || y>=maxY || !visible(x,y,scale,bounds)) continue;
       const left=Math.round(x-footX*scale), top=Math.round(y-footY*scale);
-      g.drawImage(s.art,left,top,tileWidth*scale,tileHeight*scale);
       if(s===lamp) {
-        g.save();
-        g.translate(left+footX*scale,top+footY*scale);
-        g.scale(scale,scale);
-        lampLight.drawFire(g,time+phase);
-        g.drawImage(lamp.front,-footX,-footY);
-        lampLight.drawRimLight(g,time+phase);
-        g.restore();
+        drawLamp(g,left,top,scale,time+phase,hero);
+        continue;
       }
-      if(s===plum || s===youngPlum) {
+      if(s.front) {
+        // Let the upper bamboo bend in the wind without moving the rocks.
+        g.save();
+        g.translate(x,y);
+        if(!reduced) g.transform(1,0,-breezeAt(x,y,time)*.047,1,0,0);
+        g.drawImage(s.art,left-x,top-y,tileWidth*scale,tileHeight*scale);
+        g.restore();
+        g.drawImage(s.front,left,top,tileWidth*scale,tileHeight*scale);
+      } else g.drawImage(s.art,left,top,tileWidth*scale,tileHeight*scale);
+      if(!reduced && (s===plum || s===youngPlum)) {
         const breeze=s===plum?1:-1;
         g.save();
         for(let i=0;i<5;i++) {
@@ -236,5 +299,5 @@ export function createRetreatScenery() {
       }
     }
   }
-  return {drawGround,drawObjects};
+  return {drawGround,drawObjects,drawWaterLights};
 }

@@ -3,10 +3,10 @@ import {ascentFlights,ascentLandings,landingRails} from './ascent-layout.js';
 import {drawCitadelCourtFloor} from './citadel-court-art.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
 import {drawHerbGardenMotion} from './herb-garden-art.js';
-import {libraryPond,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
+import {sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
 import {citadelFlights,courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
-import {arc,beveled,diamond,outline,path,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
+import {arc,beveled,diamond,outline,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
 const imperial=['#4d504a9c','#515655','#e1c387','#faf0c4'];
@@ -138,19 +138,6 @@ function drawSwordCourt(ctx) {
   }
 }
 
-function pondSurface(ctx,{x,y,rx,ry,outline:bank},color,seed) {
-  ctx.save();
-  if(bank) path(ctx,bank);
-  else {
-    ctx.beginPath();
-    ctx.ellipse(x,y,rx-3,ry-3,0,0,TAU);
-  }
-  ctx.clip();
-  wash(ctx,x-rx*.3,y-ry*.42,rx*1.28,ry*1.28,color);
-  poolGlints(ctx,x,y,rx*.87,ry*.85,randomFrom(seed),57,'#cbe8e367');
-  ctx.restore();
-}
-
 function drawHerbCourts(ctx) {
   ctx.save();
   const crossing=herbBrookCrossing;
@@ -165,7 +152,6 @@ function drawHerbCourts(ctx) {
 }
 
 function drawLibraryCourt(ctx) {
-  pondSurface(ctx,libraryPond,'#8f9cd298',5050);
   const x=3500,y=637;
   sealInlay(ctx,x,y,73,49,violet,12);
   const stars=[[-46,6],[-35,-16],[-11,-13],[-5,5],[17,3],[29,-15],[43,0],[23,19],

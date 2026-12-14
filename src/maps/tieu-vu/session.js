@@ -3,8 +3,8 @@ import { retreatName } from '../cultivation-retreat.js';
 import { center, pool, radiusAt, waterAt } from './layout.js';
 import { createMap as createPool } from './map.js';
 
-export function createMap(ctx, atlases) {
-  const world = createPool(ctx, atlases);
+export function createMap(ctx) {
+  const world = createPool(ctx);
   let hero, hud;
 
   const atWater = () => Boolean(hero && waterAt(hero.x, hero.y));

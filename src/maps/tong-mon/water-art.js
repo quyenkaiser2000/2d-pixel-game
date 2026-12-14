@@ -1,6 +1,6 @@
 import {clamp,detailLine,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,TAU,wash} from './inlay-art.js';
-import {islandPools,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
+import {islandPools,libraryPondLamps,libraryPondWaterline,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
 import {moonLake} from './moon-layout.js';
 import {ritualPondOutline,ritualPonds} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
@@ -148,6 +148,23 @@ function drawMoonReflection(ctx,pavilion,time) {
   ctx.restore();
 }
 
+function drawLibraryReflections(ctx,time) {
+  for(const [i,[lampX,lampY]] of libraryPondLamps.entries()) {
+    const direction=i===0?1:-1;
+    const x=lampX+(i===0?17:4),y=lampY+direction*10;
+    wash(ctx,x,y+direction*5,12,17,'#e4bc7d48');
+    for(let row=0;row<9;row++) {
+      const phase=row*.81+time*1.65+i*2.3;
+      const py=y+direction*row*2.2,px=x+Math.sin(phase)*2+row*(i===0?.68:-.15);
+      const spread=2+row*.7+Math.sin(phase+1)*1.8;
+      ctx.globalAlpha=(1-row/10)*(.49+Math.cos(phase)*.21);
+      pixel(ctx,px-spread/2,py,spread,1,'#ecce9c');
+      if(row%3===0) pixel(ctx,px-1,py-1,3,1,'#f8dfab');
+    }
+    ctx.globalAlpha=1;
+  }
+}
+
 function drawSurface(ctx,surface,time,reduced) {
   const {x,y,rx,ry,outline,colors,shine,rings}=surface;
   if(!surface.mask) {
@@ -161,6 +178,7 @@ function drawSurface(ctx,surface,time,reduced) {
   ctx.save();
   ctx.clip(surface.mask);
   if(surface.pavilion) drawMoonReflection(ctx,surface.pavilion,reduced?0:time);
+  if(surface.theme==='library') drawLibraryReflections(ctx,reduced?0:time);
   if(reduced) {
     ctx.restore();
     return;
@@ -228,7 +246,7 @@ export function createSectWater(pavilion) {
       rings:[[-79,-28,7.1,45,.16],[52,27,8.8,51,.54],[108,-17,5.9,34,.74]]},
     ...islandPools.map(pond=>pond.theme==='herb'
       ? {...pond,count:14,wide:8,rings:[]}
-      : {...pond,count:25,wide:12,rings:[[-16,-8,5.3,34,.22],[23,12,6.4,25,.68]]}),
+      : {...pond,outline:libraryPondWaterline,count:16,wide:9,rings:[[-22,-9,7.5,29,.22],[25,30,9.1,27,.61]]}),
     ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,
       count:19,rings:[[2,-2,4.5,24,x*.001]]})),
     ...swordPlaza.spouts.map(({pool})=>({...pool,count:6,wide:5,rings:[[0,0,1.15,13,.2],[0,0,1.15,13,.66]]}))
@@ -246,7 +264,7 @@ export function createSectWater(pavilion) {
   })];
   return (ctx,x,y,w,h,time,reduced)=>{
     for(const surface of surfaces) {
-      if(reduced && !surface.pavilion) continue;
+      if(reduced && !surface.pavilion && surface.theme!=='library') continue;
       const {x:px,y:py,rx,ry}=surface;
       if(px+rx<x || px-rx>x+w || py+ry<y || py-ry>y+h) continue;
       drawSurface(ctx,surface,time,reduced);

@@ -1,4 +1,5 @@
 import {canvas, detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
+import {drawLotusFire,drawLotusLight,flameFrame,lotusTones} from '../../effects/lotus-fire.js';
 
 const stone=['#acb39a','#728e85','#486963','#314d50','#657c70'];
 const stoneLight=['#c6c4a8','#a1ac91','#668075','#415d57','#8f9f8b'];
@@ -97,57 +98,51 @@ function makeGlow(color,opacity) {
   return light;
 }
 
-const flicker=t=>.75+Math.sin(t*8.7)*.11+Math.sin(t*16.3+1)*.08+Math.sin(t*23.4)*.06;
-
-function drawFlame(g,t,intensity) {
-  const sway=Math.sin(t*5.1)*2.4+Math.sin(t*11.7)*1.2;
-  const tip=Math.round(sway+2);
-  const top=Math.round(-72-intensity*11);
-  const curl=Math.round(Math.sin(t*8.3)*3);
-  polygon(g,'#bd583a',[[-9,-54],[-10,-59],[-7,-65],[-7+curl,-70],[-2,-66],[-3,top+9],
-    [tip,top],[tip+5,top+8],[tip+4,-66],[8,-69],[10,-62],[9,-56],[5,-51],[-4,-51]]);
-  polygon(g,'#f48b43',[[-7,-55],[-7,-61],[-4,-65],[-4+curl,-69],[-1,-63],[0,top+9],
-    [tip,top+2],[tip+3,top+10],[tip+2,-65],[7,-66],[8,-61],[5,-54],[2,-51]]);
-  polygon(g,'#ffbc54',[[-5,-54],[-5,-60],[-2,-63],[1,-67],[tip,top+7],
-    [tip+2,top+13],[tip+1,-64],[5,-60],[4,-55],[2,-52]]);
-  polygon(g,'#ffefad',[[-3,-54],[-3,-59],[0,-62],[tip+1,Math.round(-69-intensity*4)],
-    [tip+2,-64],[3,-59],[3,-55],[0,-53]]);
-  pixel(g,-1,-57,3,3,'#fff5cf');
-}
+const flameScale=.77, coalY=-52;
+const colors=lotusTones.jade;
+const flicker=t=>flameFrame(t).pulse;
 
 export function createLampLight() {
-  const groundGlow=makeGlow('251,183,99',.52);
-  const airGlow=makeGlow('255,167,68',.72);
-  const contactShadow=makeGlow('30,50,53',.54);
+  const groundGlow=makeGlow('77,241,209',.50);
+  const contactShadow=makeGlow('30,50,53',.56);
   return {
     drawGround(g,t) {
-      g.globalAlpha=.44+flicker(t)*.30;
-      g.drawImage(groundGlow,-48,-18,96,46);
+      g.globalAlpha=.37+flicker(t)*.37;
+      g.drawImage(groundGlow,-51,-18,102,39);
+      g.drawImage(groundGlow,-28,-11,56,23);
       g.globalAlpha=1;
       g.drawImage(contactShadow,-28,-8,56,21);
     },
     drawFire(g,t) {
+      const frame=flameFrame(t);
+      drawLotusFire(g,colors,frame,0,coalY,flameScale);
+      return frame;
+    },
+    drawFireLight(g,frame) {
+      drawLotusLight(g,colors,frame,0,coalY,flameScale,.88);
+    },
+    drawReflection(g,x,y,dx,dy,t) {
       const intensity=flicker(t);
-      g.globalAlpha=.63+intensity*.22;
-      g.drawImage(airGlow,-35,-98,70,64);
-      g.drawImage(groundGlow,-24,-76,48,44);
-      g.globalAlpha=1;
-      drawFlame(g,t,intensity);
-      for(let i=0;i<7;i++) {
-        const age=(t*(.47+i*.036)+i*.381)%1;
-        const x=(i%2===0?-1:1)*(2+age*(5+i))+Math.sin(t*2.2+age*4+i)*3;
-        const y=-60-age*(25+(i%3)*5);
-        g.globalAlpha=Math.sin(age*Math.PI)*(1-age*.52);
-        pixel(g,x,y,1,i%3===0?2:1,age<.38?'#ffdf8a':'#ed9b54');
+      g.globalAlpha=.40+intensity*.25;
+      g.drawImage(groundGlow,x-23,y-20,46,40);
+      for(let row=0;row<12;row++) {
+        const wave=t*2.6+row*.83,depth=row/11;
+        const px=x+dx*depth+Math.sin(wave)*(1+depth*4);
+        const py=y+dy*depth;
+        const width=2+row*.7+(1+Math.sin(wave+1))*2;
+        g.globalAlpha=(1-depth)*(.24+.13*(1+Math.cos(wave)))*intensity;
+        pixel(g,px-width/2,py,width,1,row%4===0?colors[6]:colors[4]);
       }
       g.globalAlpha=1;
     },
     drawRimLight(g,t) {
-      g.globalAlpha=flicker(t)*.58;
-      detailLine(g,-8,-53,-5,-57,'#ffd39a');
-      detailLine(g,-3,-53,-1,-56,'#ffe3af');
-      detailLine(g,2,-53,5,-57,'#e8ba77');
-      detailLine(g,-11,-44,5,-44,'#e5ae76');
+      g.globalAlpha=flicker(t)*.75;
+      detailLine(g,-8,-53,-5,-57,colors[4]);
+      detailLine(g,-3,-53,-1,-56,colors[6]);
+      detailLine(g,2,-53,5,-57,colors[3]);
+      detailLine(g,-11,-44,5,-44,colors[5]);
+      pixel(g,-4,-51,3,1,colors[5]);
+      pixel(g,4,-51,3,1,'#ec9c55');
       g.globalAlpha=1;
     }
   };

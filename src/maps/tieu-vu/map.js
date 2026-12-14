@@ -4,6 +4,7 @@ import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
 import {canWalk, center, mapHeight, mapWidth, pool, spawn, waterAt} from './layout.js';
 import {createTerrain, drawWaterRing} from './terrain.js';
+import {createSpringLight} from './spring-light.js';
 import {createAtmosphere} from './atmosphere.js';
 import {createRetreatScenery} from './scenery.js';
 import {createUnderwaterLife} from './water-life.js';
@@ -45,23 +46,35 @@ function drawCultivation(g,hero,time) {
 }
 
 export function createMap(ctx) {
-  const {drawWater,drawWaterLife,drawPaving}=createTerrain();
+  const {drawWater,drawLotuses,drawPaving}=createTerrain();
+  const drawSpringLight=createSpringLight();
   const drawUnderwater=createUnderwaterLife();
   const scenery=createRetreatScenery();
-  const drawAir=createAtmosphere();
+  const atmosphere=createAtmosphere();
+  const poolSurface=new Path2D();
+  poolSurface.ellipse(center.x,center.y,pool.rx,pool.ry,0,0,Math.PI*2);
 
-  function drawBasin(g,bounds,time,drawRipples) {
+  function drawBasin(g,bounds,sky,drawRipples) {
+    const {time,reduced,sunlightAt}=sky;
     drawPaving(g,bounds);
     g.save();
-    g.beginPath();
-    g.ellipse(center.x,center.y,pool.rx,pool.ry,0,0,Math.PI*2);
-    g.clip();
+    g.clip(poolSurface);
     drawWater(g);
     drawUnderwater(g,time);
-    drawWaterLife(g,time);
+    drawLotuses(g,time);
+    g.restore();
+
+    atmosphere.drawGround(g,bounds,sky);
+
+    g.save();
+    g.clip(poolSurface);
+    drawSpringLight(g,bounds,time,reduced,sunlightAt);
+    atmosphere.drawSurface(g,sky);
+    scenery.drawWaterLights(g,bounds,time);
     drawRipples?.();
     g.restore();
-    scenery.drawGround(g,bounds,time);
+    scenery.drawGround(g,bounds,sky);
+    atmosphere.drawWisps(g,bounds,sky);
   }
 
   function createOverview() {
@@ -69,9 +82,10 @@ export function createMap(ctx) {
     g.imageSmoothingEnabled=false;
     g.scale(overview.width/mapWidth,overview.height/mapHeight);
     const bounds={x:0,y:0,width:mapWidth,height:mapHeight};
-    drawBasin(g,bounds,0);
-    scenery.drawObjects(g,bounds,0);
-    drawAir(g,bounds,0);
+    const sky=atmosphere.frame(0,true);
+    drawBasin(g,bounds,sky);
+    scenery.drawObjects(g,bounds,0,true);
+    atmosphere.drawAir(g,bounds,sky);
     return overview;
   }
 
@@ -104,21 +118,22 @@ export function createMap(ctx) {
       const recoil=cameraRecoil(effects,density);
       const cameraX=Math.round((camera.x-width*anchorX+recoil.x)*density);
       const cameraY=Math.round((camera.y-height*anchorY+recoil.y)*density);
-      const animationTime=effects.reducedEffects.matches?0:time;
+      const reduced=effects.reducedEffects.matches,animationTime=reduced?0:time;
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-cameraX,-cameraY);
       const bounds={x:cameraX/density,y:cameraY/density,width,height};
-      drawBasin(ctx,bounds,animationTime,effects.drawWaterRipples);
-      scenery.drawObjects(ctx,bounds,animationTime,-Infinity,hero.y);
+      const sky=atmosphere.frame(animationTime,reduced);
+      drawBasin(ctx,bounds,sky,effects.drawWaterRipples);
+      scenery.drawObjects(ctx,bounds,animationTime,reduced,-Infinity,hero.y);
       actor.drawDashGhosts();
       actor.drawAfterimages();
       actor.drawHero();
       drawWaterContact(ctx,hero,animationTime);
       if (hero.meditating && world.isCultivating?.()) drawCultivation(ctx,hero,animationTime);
-      scenery.drawObjects(ctx,bounds,animationTime,hero.y,Infinity);
-      drawAir(ctx,bounds,animationTime);
+      scenery.drawObjects(ctx,bounds,animationTime,reduced,hero.y,Infinity,hero);
+      atmosphere.drawAir(ctx,bounds,sky,hero);
       effects.drawCombatMotes();
       effects.drawPowder();
       ctx.restore();

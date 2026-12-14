@@ -102,7 +102,8 @@ export function citadelSolidAt(x,y) {
   if(y<citadelFlights[0].top) return true;
   return pointInOutline(x,y,citadelPlatform);
 }
-export const arenaStairs={x:ring.x,top:ring.y+ring.ry-12,bottom:ring.y+ring.ry+22,width:76,run:10};
+export const arenaPlatformDepth=16;
+export const arenaStairs={x:ring.x,top:ring.y+ring.ry-12,bottom:ring.y+ring.ry+22,width:76,run:8,painted:true};
 export const courtStairs=[
   palaceStairs,...sideStairs,entranceStairs,
   {x:courtAxis,top:1298,bottom:1338,width:120,run:10},...citadelFlights,arenaStairs
@@ -169,10 +170,11 @@ export function hitsPavilionBase(x,y) {
 export function hitsArenaEdge(x,y) {
   if(insideCourt(x,y,{x:arenaStairs.x-arenaStairs.width/2,y:arenaStairs.top,
     w:arenaStairs.width,h:arenaStairs.bottom-arenaStairs.top})) return false;
-  const dx=Math.abs(x-ring.x),dy=Math.abs(y-ring.y);
-  const inside=(width,depth)=>{
-    const a=dx/width,b=dy/depth;
+  const dx=Math.abs(x-ring.x),dy=y-ring.y;
+  const inside=(width,depth,offset)=>{
+    const a=dx/width,b=offset/depth;
     return a<=1 && b<=1 && a*.54+b*.37<=.7102;
   };
-  return inside(ring.rx+2,ring.ry+5) && !inside(ring.rx-8,ring.ry-9);
+  const atBase=dy>0?Math.max(0,dy-arenaPlatformDepth+4):-dy;
+  return inside(ring.rx+2,ring.ry+5,atBase) && !inside(ring.rx-8,ring.ry-9,Math.abs(dy));
 }

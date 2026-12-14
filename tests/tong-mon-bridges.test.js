@@ -1,4 +1,4 @@
-import {arenaStairs,braziers,courtAxis,gatePavilions,hitsArenaEdge,hitsPavilionBase,
+import {arenaPlatformDepth,arenaStairs,braziers,courtAxis,gatePavilions,hitsArenaEdge,hitsPavilionBase,
   pavilionPlatform,ring,ritualBrazierBase,ritualBrazierSolidAt} from '../src/maps/tong-mon/plaza-layout.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -265,6 +265,8 @@ test('The training arena stairs meet the floor without a collision seam',()=>{
     }
   }
   assert.ok(hitsArenaEdge(ring.x+96,ring.y+45));
+  assert.ok(hitsArenaEdge(ring.x+60,ring.y+ring.ry+arenaPlatformDepth-5));
+  assert.ok(!hitsArenaEdge(ring.x+60,ring.y+ring.ry+arenaPlatformDepth+3));
 });
 
 test('Vấn Kiếm Điện has a continuous climb, solid stair cheeks, and a closed doorway',()=>{

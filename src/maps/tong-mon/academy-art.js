@@ -1,5 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {islandCompounds,islandStructures,libraryPond} from './island-layout.js';
+import {islandCompounds,islandStructures,libraryPond,libraryPondWaterline} from './island-layout.js';
+import {outline} from './inlay-art.js';
 import {courtStone,drawRetainingEdge,sealStone} from './masonry-art.js';
 
 const stone={
@@ -108,33 +109,52 @@ function trainingGround(ctx) {
   }
 }
 
-function lakeWater(ctx,pond) {
-  const {x,y,rx,ry,outline}=pond;
-  const curb=outline.map(([px,py])=>[x+(px-x)*1.067,y+(py-y)*1.09]);
-  polygon(ctx,'#57585a',curb.map(([px,py])=>[px+1,py+3]));
-  polygon(ctx,'#b4a99a',curb);
+function drawLibraryPond(ctx) {
+  const {x,y,rx,ry,outline:bank}=libraryPond;
+  const waterline=libraryPondWaterline;
+  const curb=bank.map(([px,py])=>[x+(px-x)*1.075,y+(py-y)*(py>y?1.095:1.085)]);
+  polygon(ctx,'#4c435766',curb.map(([px,py])=>[px+2,py+5]));
+  drawRetainingEdge(ctx,curb.slice(5,13),5,sealStone,9173);
+  polygon(ctx,'#807b84',curb);
+  polygon(ctx,'#37535e',bank);
+  const split=([x,y],[u,v],t)=>[x+(u-x)*t,y+(v-y)*t];
   for(let i=0;i<curb.length;i++){
-    const [ax,ay]=curb[i],[bx,by]=curb[(i+1)%curb.length];
-    const n=Math.ceil(Math.hypot(bx-ax,by-ay)/15);
-    for(let k=1;k<=n;k++){
-      const t=k/n,px=ax+(bx-ax)*t,py=ay+(by-ay)*t;
-      detailLine(ctx,px,py,x+(px-x)*.92,y+(py-y)*.9,'#7d7681');
+    const next=(i+1)%curb.length;
+    const [a,b]=[curb[i],curb[next]],[c,d]=[bank[i],bank[next]];
+    const pieces=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/17);
+    const near=(a[1]+b[1])/2>y;
+    const tones=near?['#bab1a7','#b1a9a3','#c2b7a9']:['#a6a0a0','#ada6a7','#b8b0aa'];
+    for(let k=0;k<pieces;k++){
+      const t=k/pieces,s=(k+.95)/pieces;
+      const start=split(a,b,t),end=split(a,b,s),insideStart=split(c,d,t),insideEnd=split(c,d,s);
+      polygon(ctx,tones[(i+k)%tones.length],[start,end,insideEnd,insideStart]);
+      outline(ctx,[start,end],near?'#d7c9b6':'#c0b7ac',1,false);
+      outline(ctx,[insideStart,insideEnd],near?'#7e777d':'#d6c6ad',1,false);
+    }
+    const lowA=waterline[i],lowB=waterline[next];
+    polygon(ctx,near?'#2c4153':'#55737d',[c,d,lowB,lowA]);
+    if(!near) {
+      const midA=split(c,lowA,.54),midB=split(d,lowB,.54);
+      polygon(ctx,'#3f5967',[midA,midB,lowB,lowA]);
+      outline(ctx,[midA,midB],'#293f51',1,false);
+      outline(ctx,[c,lowA],'#384f5f',.8,false);
     }
   }
-  polygon(ctx,'#38525a',outline);
+  polygon(ctx,'#37535e',waterline);
   ctx.save();
   ctx.clip();
-  const grad=ctx.createLinearGradient(x-rx,y-ry,x+rx,y+ry);
-  grad.addColorStop(0,'#65847c');
-  grad.addColorStop(.3,'#416971');
-  grad.addColorStop(.75,'#3e6474');
-  grad.addColorStop(1,'#67867e');
+  const grad=ctx.createLinearGradient(x-8,y-ry,x+24,y+ry);
+  grad.addColorStop(0,'#537987');
+  grad.addColorStop(.29,'#355569');
+  grad.addColorStop(.61,'#244357');
+  grad.addColorStop(.87,'#365f6d');
+  grad.addColorStop(1,'#496f76');
   ctx.fillStyle=grad;
   ctx.fillRect(x-rx-2,y-ry-2,rx*2+4,ry*2+4);
   const random=randomFrom(64159);
-  for(let k=0;k<520;k++){
+  for(let k=0;k<283;k++){
     const px=x+(random()-.5)*rx*2,py=y+(random()-.5)*ry*2;
-    const glints=['#a5c0b12d','#aebca66c','#2f4d5b4c','#779c9d4a','#e3cba25a'];
+    const glints=['#a5c0b12d','#aebca650','#2f4d5b4c','#779c9d3d','#b5b6a039'];
     pixel(ctx,px,py,1+random()*12,1,glints[k%glints.length]);
   }
   for(const [px,py] of [[3216,558],[3221,562],[3223,567],[3336,646],[3349,635],
@@ -151,10 +171,9 @@ function lakeWater(ctx,pond) {
     }
   }
   ctx.restore();
-  const wetRim=outline.map(([px,py])=>[x+(px-x)*.977,y+(py-y)*.977]);
-  for(let i=0;i<outline.length;i++){
-    const a=wetRim[i],b=wetRim[(i+1)%outline.length];
-    detailLine(ctx,...a,...b,i<8?'#aac0aca0':'#294c5c99');
+  for(let i=0;i<waterline.length;i++){
+    const a=waterline[i],b=waterline[(i+1)%waterline.length];
+    outline(ctx,[a,b],(a[1]+b[1])/2<y?'#7eafb88a':'#1c334a',1.2,false);
   }
 }
 
@@ -200,7 +219,7 @@ export function drawAcademyGround(ctx,theme) {
     entrancePlinth(ctx,hall,theme);
     trainingGround(ctx);
   } else {
-    lakeWater(ctx,libraryPond);
+    drawLibraryPond(ctx);
     libraryBenches(ctx);
   }
   for(const item of islandStructures) if(item.theme===theme) timberWalk(ctx,item);

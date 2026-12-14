@@ -266,34 +266,6 @@ function paintLotuses() {
   });
 }
 
-function paintMist() {
-  const mist=canvas(144,44), g=mist.getContext('2d');
-  const image=g.createImageData(mist.width,mist.height), data=image.data;
-  for(let y=0;y<mist.height;y++) for(let x=0;x<mist.width;x++) {
-    const u=(x+.5)/mist.width;
-    const drift=Math.sin(u*7)*4+(noise(u*6+9,2)-.5)*7;
-    const distance=(y-22-drift)/13;
-    const falloff=smooth(clamp(1-Math.abs(2*u-1),0,1));
-    const texture=.54+noise(u*8+9,y*.12+5)*.46;
-    const distanceSquared=distance*distance;
-    const ribbon=Math.exp(-distanceSquared*3);
-    const halo=Math.exp(-distanceSquared*1.25);
-    const fadedEdge=smooth(Math.min(1,y/8,(mist.height-1-y)/8));
-    const i=(y*mist.width+x)*4;
-    data[i]=214;
-    data[i+1]=243;
-    data[i+2]=234;
-    data[i+3]=(ribbon*86+halo*55)*texture*falloff*fadedEdge;
-  }
-  g.putImageData(image,0,0);
-  return mist;
-}
-
-const mistBanks=[
-  [499,340,1.02,.2],[735,382,1.05,1.4],[563,468,1.18,2.7],
-  [784,518,.94,.8],[550,583,.99,1.2]
-];
-
 function drawHornwort(g,x,y,seed) {
   const random=randomFrom(seed);
   g.save();
@@ -358,32 +330,8 @@ export function drawWaterRing(g,x,y,rx,ry,start,end,color) {
   }
 }
 
-function drawSpring(g,time) {
-  const {x,y}=spring;
-  for(let i=0;i<3;i++) {
-    const wave=(time*.40+i/3+.11)%1, radius=9+wave*63;
-    g.globalAlpha=Math.sin(wave*Math.PI)*(.58-wave*.31);
-    drawWaterRing(g,x+i*2,y-i,radius,radius*.41,i*.97,3.3+i*.91,'#b9e8d3');
-    drawWaterRing(g,x+i*2,y-i,radius-3,radius*.41-1,4.45+i*.2,6.1+i*.37,'#91d4bd');
-  }
-  for(let i=0;i<7;i++) {
-    const surge=(time*.67+i*.285)%1;
-    const offset=(i*7)%15-7;
-    g.globalAlpha=Math.sin(surge*Math.PI)*.70;
-    pixel(g,x+offset+(surge-.5)*6,y-surge*10+(i%3)*2,2+i%4,1,'#e5f4d9');
-  }
-  for(let i=0;i<19;i++) {
-    const age=(time*(.36+(i%5)*.029)+i*.137)%1;
-    const drift=(i*13)%29-14, rise=10+(i*7)%23;
-    const spread=(age+.42)*drift;
-    g.globalAlpha=Math.sin(age*Math.PI)*.76;
-    pixel(g,x+spread,y-age*rise+(i%4)*2-2,1+i%3,i%4===0?2:1,i%3===0?'#e1f8d9':'#96e6d5');
-  }
-  g.globalAlpha=1;
-}
-
 export function createTerrain() {
-  const {art,sheen}=paintWater(), lotus=paintLotuses(), mist=paintMist();
+  const {art,sheen}=paintWater(), lotus=paintLotuses();
   const stone=paintPaving(), garden=paintGardenFloor();
   const patterns=new WeakMap();
   const bed=canvas(art.width*step,art.height*step), bedPaint=bed.getContext('2d');
@@ -395,37 +343,16 @@ export function createTerrain() {
   for (const [x,y,seed] of hornwort) drawHornwort(bedPaint,x,y,seed);
   bedPaint.restore();
   bedPaint.drawImage(sheen,0,0,bed.width,bed.height);
-  const random=randomFrom(84127);
-  const motes=Array.from({length:107},()=>({
-    x:180+random()*924,y:170+random()*615,phase:random(),
-    warm:random()<.28
-  }));
 
   function drawWater(g) {
     g.drawImage(bed,waterLeft,waterTop);
   }
 
-  function drawWaterLife(g,time) {
+  function drawLotuses(g,time) {
     for(const {x,y,art:group} of lotus) {
       const drift=Math.sin(time*.37+x*.1)*1.6;
       g.drawImage(group,Math.round(x-group.width/2+drift),Math.round(y-group.height/2-drift*.5));
     }
-    for(const {x,y,phase,warm} of motes) {
-      g.globalAlpha=Math.sin(((time*(.15+phase*.12)+phase)%1)*Math.PI)**3*.51;
-      pixel(g,x+Math.sin(time*.4+phase*7)*3,y,warm?2:1,1,warm?'#eadba4':'#baece0');
-    }
-    g.globalAlpha=1;
-    g.save();
-    g.imageSmoothingEnabled=true;
-    for(const [x,y,scale,phase] of mistBanks) {
-      const shift=Math.sin(time*.17+phase)*41;
-      const lift=Math.sin(time*.13+phase)*9;
-      const width=mist.width*scale*3.05, height=mist.height*scale*2.75;
-      g.globalAlpha=.86+Math.sin(time*.22+phase)*.12;
-      g.drawImage(mist,x+shift-width/2,y+lift-height/2,width,height);
-    }
-    g.restore();
-    drawSpring(g,time);
   }
 
   function drawPaving(g, bounds) {
@@ -435,5 +362,5 @@ export function createTerrain() {
     g.drawImage(stone,0,0,mapWidth,mapHeight);
   }
 
-  return {drawWater,drawWaterLife,drawPaving};
+  return {drawWater,drawLotuses,drawPaving};
 }

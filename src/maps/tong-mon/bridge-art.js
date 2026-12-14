@@ -1,5 +1,7 @@
 import {clamp,detailLine,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {bridgeOffset as offset} from './bridges.js';
+import {diamond,outline} from './inlay-art.js';
+import {drawRetainingEdge,sealStone} from './masonry-art.js';
 import {courtRails,courtWalls} from './plaza-layout.js';
 
 export const connectorFlags=[[181,185,180],[184,192,189],[171,181,183],[174,183,184]];
@@ -154,8 +156,9 @@ export function drawBridgeStructure(ctx,bridge,marginAt) {
   ctx.restore();
 }
 
-export function drawBridgePaths(ctx,{along,length,width,start,end,entries},colors) {
-  for(const [surface,first,last,bank] of [[entries[0],0,start,start],[entries[1],end,length,end]]) {
+export function drawBridgePaths(ctx,{id,along,length,width,start,end,entries},colors) {
+  const endSurface=id==='moon-link'?null:entries[1];
+  for(const [surface,first,last,bank] of [[entries[0],0,start,start],[endSurface,end,length,end]]) {
     if(!surface || last-first<1) continue;
     const [edge,fill]=colors[surface];
     const points=sample(along,first,last);
@@ -183,6 +186,46 @@ export function drawBridgePaths(ctx,{along,length,width,start,end,entries},color
       }
     }
     detailLine(ctx,...offset(along(bank),-lane),...offset(along(bank),lane),'#758d947f');
+  }
+}
+
+function drawLibraryBridgeLanding(ctx,{along,end,length,width}) {
+  const half=width/2,run=length-end,finish=along(length);
+  const stations=[-1,9,20,31,43,56,run,run+8,run+18].map((distance,index)=>{
+    const at=distance>run?{...finish,x:finish.x+distance-run,tx:1,ty:0}:along(end+distance);
+    const flare=[0,0,1,3,5,5,3,2,1][index];
+    return {at,half:half+flare};
+  });
+  const edge=side=>stations.map(({at,half})=>offset(at,side*half));
+  const near=edge(1),far=edge(-1);
+  const perimeter=[...far,...near.toReversed()];
+  const palette=['#a8b9c3','#abb9c1','#aab3bc','#a8a8b4','#ada9b4','#a49fab','#ada6ae','#a29ca5'];
+  polygon(ctx,'#554d6470',perimeter.map(([x,y])=>[x+1,y+4]));
+  drawRetainingEdge(ctx,near.slice(0,5),5,sealStone,30107);
+  polygon(ctx,'#746e7c',perimeter);
+  for(const [i,nearStation] of stations.slice(1).entries()){
+    const farStation=stations[i];
+    const joint=i%2===0?-7:8;
+    const tile=(station,t)=>offset(station.at,t*(station.half-3));
+    const join=joint/(half-3),shift=i%3===0?.014:-.016;
+    for(const [j,[left,right]] of [[-1,join-.016],[join+.016,1]].entries()){
+      const a=tile(farStation,left),b=tile(farStation,right);
+      const c=tile(nearStation,right+shift),d=tile(nearStation,left+shift);
+      polygon(ctx,palette[Math.max(0,i-j)], [a,b,c,d]);
+      outline(ctx,[a,b],'#ddd4c357',1,false);
+      outline(ctx,[b,c],'#60647760',.8,false);
+    }
+  }
+  for(const side of [-1,1]){
+    const border=edge(side);
+    outline(ctx,border.slice(0,7),'#b8b8ba',1.5,false);
+    const inset=stations.slice(0,5).map(({at,half})=>offset(at,side*(half-10)));
+    outline(ctx,inset,'#5c6880',2,false);
+    outline(ctx,inset,'#9eaec6',1,false);
+  }
+  for(const {at} of [stations[3],stations[5]]) {
+    diamond(ctx,at.x,at.y,6,3.2,'#777085');
+    diamond(ctx,at.x,at.y-1,4,1.7,'#c5b5cf');
   }
 }
 
@@ -357,7 +400,8 @@ export function drawIslandBridge(ctx,bridge,marginAt) {
   }
   if(stone) {
     drawBridgeApron(ctx,bridge,marginAt,true,stone);
-    drawBridgeApron(ctx,bridge,marginAt,false,stone);
+    if(id==='moon-link') drawLibraryBridgeLanding(ctx,bridge);
+    else drawBridgeApron(ctx,bridge,marginAt,false,stone);
   }
   for(const rail of rails) drawRail(ctx,along,rail,stone);
 }

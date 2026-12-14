@@ -12,6 +12,13 @@ test('Linh Trì is registered as a peaceful map', () => {
   assert.ok(safeMaps.has('tieu-vu'));
 });
 
+test('Linh Trì and Tông Môn no longer download the old brazier animation', () => {
+  for(const id of ['tieu-vu','tong-mon']) {
+    const assets=Object.values(maps.get(id).assets);
+    assert.ok(!assets.some(url=>url.includes('tran-uyen-brazier.png')));
+  }
+});
+
 test('Phàm Nhân mở Linh Trì sau khi hoàn tất bài luyện Nhập Môn Đan', () => {
   const {canEnter} = maps.get('tieu-vu');
   const cultivation = {initiation:{learned:true}};

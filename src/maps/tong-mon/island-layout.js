@@ -9,6 +9,10 @@ export const libraryPond={x:3274,y:603,rx:103,ry:79,theme:'library',outline:[
   [3197,555],[3224,540],[3265,528],[3312,532],[3355,554],[3371,580],[3377,616],
   [3360,647],[3331,669],[3294,680],[3250,672],[3217,660],[3188,633],[3171,594],[3177,572]
 ]};
+export const libraryPondWaterline=libraryPond.outline.map(([x,y])=>[
+  libraryPond.x+(x-libraryPond.x)*.96,y+Math.max(-3,4-(y-libraryPond.y)*.11)
+]);
+export const libraryPondLamps=[[3191,549],[3239,677]];
 
 export const herbPond={x:462,y:1628,rx:82,ry:54,theme:'herb'};
 export const herbFountain={x:herbPond.x,y:herbPond.y,w:110,h:79};

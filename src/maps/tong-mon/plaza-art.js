@@ -1,7 +1,7 @@
 import {detailLine, ellipse, pixel, polygon, randomFrom} from '../../engine/pixels.js';
 import {drawCitadelGround} from './citadel-ground.js';
-import {courtStone,drawRetainingEdge} from './masonry-art.js';
-import {bellFootings, citadelFlights, citadelStairCheek, courtAxis, courtRails, courtWalls, galleries,
+import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
+import {arenaPlatformDepth,arenaStairs,bellFootings, citadelFlights, citadelStairCheek, courtAxis, courtRails, courtWalls, galleries,
   gardens, gatePavilions, lowerCourt, mainCourt, pavilionPlatform,
   ring, ritualPondEdge, ritualPondOutline, ritualPonds, ritualTablet, skywalk, upperCourt} from './plaza-layout.js';
 
@@ -310,11 +310,29 @@ function carvedBasin(ctx,pond,index) {
 
 function arena(ctx) {
   const {x,y,rx,ry}=ring;
-  polygon(ctx,'#3a454f66',octagon(x+3,y+9,rx+6,ry+4));
-  polygon(ctx,'#6c7676',octagon(x,y+5,rx+1,ry+1));
-  polygon(ctx,'#cfd2c6',octagon(x,y,rx,ry));
-  polygon(ctx,'#a9b0ab',octagon(x,y+1,rx-3,ry-3));
-  polygon(ctx,'#5b4a44',octagon(x,y,rx-8,ry-7));
+  const platform=octagon(x,y,rx,ry),south=y+ry,cheek=6;
+  const opening=arenaStairs.width/2+cheek;
+  const [a,b,c,d]=platform.slice(3,7);
+  const walls=[[a,b,[x+opening,south]],[[x-opening,south],c,d]];
+  polygon(ctx,'#3a454f59',octagon(x+3,y+10,rx+5,ry+10));
+  for(const [i,edge] of walls.entries()) drawRetainingEdge(ctx,edge,arenaPlatformDepth,courtStone,6264+i);
+  polygon(ctx,'#a7ab9d',platform);
+  polygon(ctx,'#d2c7ad',octagon(x,y,rx-2,ry-2));
+  polygon(ctx,'#65766b',octagon(x,y,rx-6,ry-5));
+  polygon(ctx,'#594337',octagon(x,y,rx-9,ry-7));
+  for(const [left,right] of [[a,b],[c,d]]) {
+    polygon(ctx,'#513d34',[left,right,[right[0],right[1]+5],[left[0],left[1]+5]]);
+    detailLine(ctx,...left,...right,'#d1be93');
+  }
+  for(const side of [-1,1]) {
+    const start=x+side*opening,end=x+side*rx*.63;
+    pixel(ctx,Math.min(start,end),south+1,Math.abs(end-start),5,'#5f4635');
+    pixel(ctx,Math.min(start,end),south+1,Math.abs(end-start),1,'#ac8257');
+    for(let px=start+side*8;(end-px)*side>2;px+=side*17) {
+      pixel(ctx,px-2,south+2,4,3,'#443b34');
+      pixel(ctx,px-1,south+2,2,1,'#c3a075');
+    }
+  }
   const points=octagon(x,y,rx-11,ry-9);
   polygon(ctx,'#9e7d5c',points);
   ctx.save();
@@ -322,15 +340,23 @@ function arena(ctx) {
   for(const p of points) ctx.lineTo(...p);
   ctx.closePath();
   ctx.clip();
-  for(let row=-ry;row<ry;row+=9) {
-    pixel(ctx,x-rx,y+row,rx*2,1,'#5c4742');
-    pixel(ctx,x-rx,y+row+1,rx*2,1,'#cfac7b72');
-    for(let col=-rx+(row%2?26:0);col<rx;col+=54) pixel(ctx,x+col,y+row,1,8,'#6c5046');
+  const plank=['#9f805f','#a68460','#987955','#a48a66'],random=randomFrom(84191);
+  for(let row=0,py=y-ry;py<y+ry;py+=9,row++) {
+    for(let col=0,px=x-rx-(row%2)*27;px<x+rx;px+=54,col++) {
+      pixel(ctx,px,py,53,8,plank[(row+col*3)%plank.length]);
+      pixel(ctx,px,py,53,1,'#d1ae7d60');
+      pixel(ctx,px,py+8,54,1,'#594338');
+      pixel(ctx,px+2,py+2,1,5,'#775a46');
+      for(let j=0;j<3;j++) pixel(ctx,px+8+random()*23,py+2+random()*5,5+random()*16,1,'#5e473437');
+    }
   }
   ctx.restore();
   polygon(ctx,'#745748',octagon(x,y,37,21));
   polygon(ctx,'#b5a083',octagon(x,y,31,17));
   polygon(ctx,'#986755',[[x-22,y],[x,y-12],[x+22,y],[x,y+12]]);
+  drawStairFootShadow(ctx,arenaStairs,cheek,courtStone);
+  drawMasonryFlight(ctx,arenaStairs,courtStone);
+  drawMasonryCheeks(ctx,arenaStairs,cheek,courtStone);
 }
 
 function plantingBed(ctx,{x,y,w,h},index) {

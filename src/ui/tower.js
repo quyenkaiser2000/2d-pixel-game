@@ -1,7 +1,7 @@
 import {getEquipmentItem} from '../characters/equipment.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
-import {towerBosses} from '../tower/enemies.js';
+import {towerBosses,skillCooldown} from '../tower/enemies.js';
 import {
   canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
   towerTimeLimit,towerUnlocked,weeklyChallenge
@@ -64,12 +64,15 @@ function guardianType(id) {
   return 'Thủ vệ';
 }
 
-function bossInfo(parent,boss,level,weekly,complete) {
+function bossInfo(parent,boss,level,weekly,complete,modifier) {
   const skills=node('ul','tt-skills');
   for(const skill of boss.skills) {
     const item=node('li');
     item.dataset.skill=skill.id;
-    item.append(node('strong','',skill.name),node('span','',skill.description));
+    const heading=node('strong','',skill.name);
+    const seconds=skillCooldown(skill,modifier);
+    if(seconds) heading.append(node('small','','Hồi '+seconds.toLocaleString('vi-VN',{maximumFractionDigits:2})+'s'));
+    item.append(heading,node('span','',skill.description));
     skills.append(item);
   }
   const title=complete?'Đã nhận thưởng':weekly?'Thưởng tuần này':'Thưởng lần đầu';
@@ -344,7 +347,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     } else info.append(node('p','tt-muted','Giới hạn '+limit+(best?' · Kỷ lục '+towerTime(best):'')));
     if(weekly) info.append(node('p','tt-trial',trial.description+' '+resetNote));
     scroll.append(info);
-    bossInfo(scroll,boss,selection,weekly,complete);
+    bossInfo(scroll,boss,selection,weekly,complete,weekly && trial.modifier);
     const label=!towerUnlocked(player)?'Cần Luyện Khí tầng 3':
       selection>mode.highest+1?'Vượt tầng '+(selection-1)+' để mở':complete?'Khiêu chiến lại':'Khiêu chiến';
     const challenge=button(label,()=>start(selection,weekly),'tt-primary');

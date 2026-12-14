@@ -1,3 +1,4 @@
+import {centeredView} from '../engine/player-camera.js';
 import {canvas,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 
@@ -7,6 +8,11 @@ const ink='#192d35',copper='#a98b5d',gold='#e1cd91',bronze='#7f643c';
 const line=(g,points,color,size=1)=>outline(g,points,color,size,false);
 const lamps=[[90,86],[258,74],[480,74],[702,74],[870,86],[90,302],[870,302],
   [90,557],[870,557],[250,584],[710,584]];
+
+export function forestView(w,h,hero) {
+  const density=Math.max(w/1260,h/790,Math.min(w/955,h/625));
+  return {density,...centeredView(hero,w/density,h/density,left+width,top+height,density,top,left)};
+}
 
 function mountains(g,rng) {
   const dawn=g.createLinearGradient(0,top,0,22);

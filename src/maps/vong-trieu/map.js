@@ -1,4 +1,4 @@
-import {cameraRecoil} from '../../effects/sword-response.js';
+import {centeredView} from '../../engine/player-camera.js';
 import {createMountZoom} from '../mount-camera.js';
 import {canvas,canvasViewport,clamp,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {createTrainingTargets,drawTarget,drawTrainingDamage} from '../../npcs/training-target.js';
@@ -169,32 +169,13 @@ export function createMap(ctx,atlases,player) {
 
   function createRenderer({hero,feet},actor,effects,manualZoom=()=>1) {
     const mountZoom=createMountZoom(hero);
-    const frame=(width,height)=>{
-      const dockLook=clamp(1-Math.abs(hero.y-655)/136,0,1);
-      const gateLook=clamp((350-hero.y)/150,0,1);
-      return [
-        clamp(hero.x-width/2,0,Math.max(0,mapWidth-width)),
-        clamp(hero.y-height*.51+73*dockLook-72*gateLook,0,Math.max(0,mapHeight-height))
-      ];
-    };
-    const initial=canvasViewport(ctx);
-    const initialZoom=Math.max(.89*mountZoom(0)*manualZoom(0,effects.reducedEffects.matches),
-      initial.width/mapWidth,initial.height/mapHeight);
-    let [cx,cy]=frame(initial.width/initialZoom,initial.height/initialZoom);
-
     return (dt,time)=>{
       const view=canvasViewport(ctx);
       const zoom=Math.max(.89*mountZoom(dt)*manualZoom(dt,effects.reducedEffects.matches),
         view.width/mapWidth,view.height/mapHeight);
       const width=Math.min(mapWidth,view.width/zoom),height=Math.min(mapHeight,view.height/zoom);
-      const [targetX,targetY]=frame(width,height);
-      const ease=-Math.expm1(-6*dt);
-      cx+=(targetX-cx)*ease;
-      cy+=(targetY-cy)*ease;
       const density=ctx.canvas.width/view.width*zoom;
-      const recoil=cameraRecoil(effects,density);
-      const left=clamp(Math.round((cx+recoil.x)*density)/density,0,mapWidth-width);
-      const top=clamp(Math.round((cy+recoil.y)*density)/density,0,mapHeight-height);
+      const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);
       const visible=(x,y,w,h)=>x+w>left&&x-w<left+width&&y+14>top&&y-h<top+height;
 
       ctx.save();

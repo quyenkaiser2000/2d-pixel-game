@@ -1,5 +1,5 @@
-import {cameraRecoil} from '../../effects/sword-response.js';
-import {canvas, canvasViewport, clamp, pixel} from '../../engine/pixels.js';
+import {centeredView} from '../../engine/player-camera.js';
+import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {gameFont} from '../../engine/game-font.js';
 import {createMountZoom} from '../mount-camera.js';
 import {beds, canWalk, iceVeinMapId, isBossRoom, landmarks, mapHeight, mapWidth, obstacles, rooms, spawn, toWorldPoint, zoneAt} from './layout.js';
@@ -129,7 +129,7 @@ export function createMap(ctx, atlases, player) {
   }
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
-    let camera, arenaBlend;
+    let arenaBlend;
     const mountZoom=createMountZoom(hero);
     const boss=createIceBossRenderer(atlases.iceBoss,atlases.iceBossMotion,effects.reducedEffects);
     const bats=createBatCampArt(atlases.caveBat,effects.reducedEffects);
@@ -145,20 +145,11 @@ export function createMap(ctx, atlases, player) {
       const transition=effects.reducedEffects.matches ? 1 : -Math.expm1(-5*dt);
       arenaBlend ??= arenaTarget;
       arenaBlend+=(arenaTarget-arenaBlend)*transition;
-      const zoom=(followZoom+(arenaZoom-followZoom)*arenaBlend)*manualZoom(dt,effects.reducedEffects.matches);
-      const density=ctx.canvas.width/(view.width/zoom);
-      camera ??= {x:hero.x,y:hero.y};
-      const ease=-Math.expm1(-9*dt);
-      camera.x+=(hero.x-camera.x)*ease;
-      camera.y+=(hero.y-camera.y)*ease;
-      const width=ctx.canvas.width/density, height=ctx.canvas.height/density;
-      const followLeft=clamp(camera.x-width/2,0,Math.max(0,mapWidth-width));
-      const followTop=clamp(camera.y-height*(portrait ? .48 : .46),0,Math.max(0,mapHeight-height));
-      const arenaLeft=clamp(lake.x-width/2,camera.x-width*.8,camera.x-width*.2);
-      const arenaTop=clamp(lake.y-height/2,camera.y-height*.76,camera.y-height*.24);
-      const recoil=cameraRecoil(effects,density);
-      const left=followLeft+(arenaLeft-followLeft)*arenaBlend+recoil.x;
-      const top=followTop+(arenaTop-followTop)*arenaBlend+recoil.y;
+      const zoom=Math.max(view.width/mapWidth,view.height/mapHeight,
+        (followZoom+(arenaZoom-followZoom)*arenaBlend)*manualZoom(dt,effects.reducedEffects.matches));
+      const width=view.width/zoom, height=view.height/zoom;
+      const density=ctx.canvas.width/width;
+      const {cx:left,cy:top}=centeredView(hero,width,height,mapWidth,mapHeight,density);
       const right=left+width, bottom=top+height;
       const bounds={left,top,right,bottom};
       const reducedMotion=effects.reducedEffects.matches;

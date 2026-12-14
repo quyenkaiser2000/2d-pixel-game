@@ -538,14 +538,18 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   // sát thương xử lý tại đây. Mục tiêu mạng chờ xác nhận riêng từ máy chủ.
   function hitSwordTarget(skillId,cast,target,axis,multiplier,{direct=true,precision=false,args=[]}={}) {
     let accepted;
+    // Pass the original cast through every pulse and target of a tower skill.
+    let opening=direct;
+    if (direct && (target.hitDirect || target.hitSkill) &&
+        (skillId===moonSwordSkill.id || skillId===flyingSwordSkillId || Object.hasOwn(swordArts,cast.action))) {
+      const hits=cast.directHits ??= new Set();
+      opening=!hits.has(target.key);
+      hits.add(target.key);
+    }
     if (target.post) accepted=hitTrainingPost(target.post,axis,multiplier);
-    else if (direct && target.hitDirect) {
-      if (skillId===moonSwordSkill.id || skillId===flyingSwordSkillId || Object.hasOwn(swordArts,cast.action)) {
-        const hits=cast.directHits ??= new Set();
-        accepted=target.hitDirect(multiplier,!hits.has(target.key));
-        hits.add(target.key);
-      } else accepted=target.hitDirect(multiplier);
-    } else if (target.hit) accepted=target.hit(multiplier,...args);
+    else if (target.hitSkill) accepted=target.hitSkill(cast,multiplier,direct,opening);
+    else if (direct && target.hitDirect) accepted=target.hitDirect(multiplier,opening);
+    else if (target.hit) accepted=target.hit(multiplier,...args);
     else return;
     if (accepted===false || (target.post && !canPracticeOnPosts()) || target.serverOwned || typeof target.key!=='string' ||
         target.key.startsWith('p:') || !practicingSword()) return;

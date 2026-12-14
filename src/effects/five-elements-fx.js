@@ -54,6 +54,17 @@ export function syncFiveElements(hero,snapshot,now) {
   }
 }
 
+// Convert remaining times from the simulation into local HUD deadlines once
+// per snapshot. The world and the tower can both render a frame many times.
+export function syncPlayerElements(hero,snapshot,now) {
+  if (!hero.ngCount && (snapshot?.ng || (snapshot?.ngBurst && snapshot.ngBurst[2]!==hero.ngBurstId))) loadConvergenceArt();
+  syncFiveElements(hero,snapshot,now);
+  if (hero.ngTimerSnapshot===snapshot) return;
+  hero.ngTimerSnapshot=snapshot;
+  hero.ngCooldownUntil=now+(snapshot?.ngCooldown ?? 0);
+  hero.ngEffectUntil=snapshot?.ngEffects?.map(ms=>now+ms);
+}
+
 const meditationOrbits=[
   {height:20,radius:24},
   {height:15,radius:28},

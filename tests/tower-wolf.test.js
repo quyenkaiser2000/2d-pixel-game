@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {directions} from '../src/characters/directions.js';
 import {createTowerBattle} from '../src/tower/enemies.js';
 import {wolfFrame,wolfPose} from '../src/tower/wolf-art.js';
+import {createPlayer} from '../src/characters/player.js';
+import {createTowerDuel} from '../src/tower/duel.js';
 import {courtView} from '../src/tower/bamboo-court.js';
 
 test('Trúc Lâm Lang faces in eight directions and commits to the indicated rush',()=>{
@@ -33,11 +35,11 @@ test('Liên Nha displays both bites after the first cast ends',()=>{
 });
 
 test('The opening on the bamboo court fits below the boss meter and above the controls',()=>{
+  const {hero}=createTowerDuel(createPlayer(),{floor:1});
   for(const [width,height] of [[844,390],[667,375],[1440,850],[1920,1080]]){
-    const hero={x:548,y:417};
     const {cx,cy,density}=courtView(width,height,hero);
     assert.ok((282-110-cy)*density>height*.16);
-    assert.ok((hero.y-cy)*density<height*.81);
-    assert.ok((hero.x-cx)*density<width*.67);
+    assert.ok(Math.abs((hero.y-cy)*density-height/2)<=.500001);
+    assert.ok(Math.abs((hero.x-cx)*density-width/2)<=.500001);
   }
 });

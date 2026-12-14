@@ -6,12 +6,17 @@ import {companion,createMountCombat,kunHit,absorbCraneShield,mountBoost,pruneEff
 import {createCombat} from '../skills/combat.js';
 import {createSwordControls} from '../skills/sword-action-buffer.js';
 import {calculateHitDamage} from '../skills/combat-stats.js';
+import {absorbElementShield,duringElementCast,elementHit,elementSnapshot,tickElements} from '../skills/element-cycle.js';
+import {convergence} from '../skills/five-elements.js';
+import {swordDomainContains} from '../skills/sword-domain.js';
+import {nearestInArea} from '../net/pvp-rules.js';
+import {syncPlayerElements} from '../effects/five-elements-fx.js';
 import {createSkillCasting} from '../skills/skill-casting.js';
 import {swordGuardEffect} from '../skills/sword-guard.js';
 import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
-import {createTowerBattle} from './enemies.js';
+import {createTowerBattle,towerStart} from './enemies.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -28,12 +33,13 @@ const seconds=towerTimeLimit/1000;
 
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
-export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
+export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',elementCooldowns,
+  input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
   const guardian=challenge?challenge.order[floor-1]:floor;
-  // Diagonal opening keeps the 244-unit gap, clear of the HUD and hotbar.
-  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:guardian===1?[548,417]:[480,472],
+  // Open side-on at the same 244-unit range, clear of the HUD on a centered camera.
+  const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:towerStart(guardian),
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
     environment:{palette:{cloudLight:['#ceeace','#dbebbd'],cloudShadow:'#31565c',cloudMid:'#77a59a',dustLight:'#bfd68b',dustShadow:'#49716d'},groundTraceOpacity:0,showsGroundTrace:()=>false,showsWindTrace:()=>false,emitsWindDust:()=>false}};
@@ -58,9 +64,15 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
   const controlsInput={axes,isBlocked:()=>input?.isBlocked?.()??false};
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
   const {hero}=character;
-  hero.direction=guardian===1?-3:-2;
+  hero.direction=-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
-  const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player)};
+  // Effects belong to this attempt. Only the account's cooldown uses wall time
+  // and survives a change of floor or a return to the world.
+  const elementTime=()=>now+elapsed()*1000;
+  const elements=()=>elementSnapshot(actor,elementTime(),{self:true});
+  const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player),
+    accountId,elementCooldowns,spiritRoots:player.spiritRoots,
+    restoreElementQi(amount){hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
   const pet=companion(actor),mount=createMountCombat();
   if (pet) hero[pet.kind+'Companion']=pet.animal.tier;
@@ -83,24 +95,42 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
     }
     const defense=player.stats.defense*(status().armorBreak?.5:1);
     const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
-    const damage=combat.absorbMonsterDamage(hit-absorbCraneShield(actor,hit,elapsed()*1000));
+    const remaining=absorbElementShield(actor,hit,elementTime());
+    const damage=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elapsed()*1000));
     hero.hp=Math.max(0,hero.hp-damage);
     combat.markCombat(true);
     return damage;
   }
+  function explodeElements(center) {
+    for(const e of available()) {
+      if(!swordDomainContains(center,nearestInArea(center,e,e.radius))) continue;
+      const damage=calculateHitDamage(convergence.damage,player.stats.attack,e.defense);
+      if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
+    }
+  }
   function damage(e,multiplier,direct=false,opening=direct){
     if (send) return true;
+    if(!e.hp || e.hidden || e.shield) return false;
     const critical=Math.random()<(modifier==='crit'?.35:.15);
     const bonus=modifier==='sword'?1.15:modifier==='mount' && pet?1.2:1;
-    const raw=calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense,
-      {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp});
+    // HP in the tower is integral. Carry fractional burn ticks forward so a
+    // small opening hit still deals its full rounded burn over five seconds.
+    let remainder=0;
+    const raw=elementHit(actor,amount=>{
+      remainder+=amount;
+      const tick=Math.round(remainder);
+      remainder-=tick;
+      if(tick>0) battle.hit(e.id,tick);
+    },pierce=>calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
+      {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
     const dealt=battle.hit(e.id,raw,critical);
     if(dealt) kunHit(actor,dealt,elapsed()*1000);
     return dealt>0;
   }
   function target(e){
     if(!e) return;
-    return {...e,key:e.id,hit:multi=>damage(e,multi),hitDirect:(multi,opening)=>damage(e,multi,true,opening),
+    return {...e,key:e.id,
+      hitSkill:(cast,multi,direct,opening)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening)),
       bind:duration=>!send && battle.bind(e.id,duration)};
   }
   const targets=()=>available().map(target);
@@ -110,11 +140,11 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
     domainTargets:targets,flyingSwordTargets:targets,flyingSwordLock:()=>target(focus()),
     announceGuard(){guardUntil=elapsed()+swordGuardEffect.duration;},
     hitEnemy(technique,axis){
-      return available().filter(e=>{
+      return duringElementCast(actor,technique,elementTime(),()=>available().filter(e=>{
         const dx=e.x-hero.x,dy=e.y-hero.y,along=dx*axis.x+dy*axis.y;
         return along>=-e.radius && along<=technique.reach*directionReach(axis)+e.radius &&
           Math.abs(dx*axis.lx+dy*axis.ly)<=technique.lane+e.radius && damage(e,technique.damageMultiplier,true);
-      }).map(e=>e.id);
+      }).map(e=>e.id),{accumulates:false});
     }
   });
   const controls=createSwordControls(combat,hero,{cancel:cancelRun},{active:()=>false,knockedOut:()=>!hero.hp},controlsInput,hud);
@@ -181,19 +211,22 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),input,
       if(!send){
         const stunned=status().stun;
         battle.update(step,{...hero,dashing:combat.dash.active});
+        if(hero.hp>0 && !battle.won) tickElements(actor,elementTime(),explodeElements);
         if(status().stun>stunned) combat.applyStatus({stun:status().stun});
       }
     }
+    if(!send && ctx) syncPlayerElements(hero,elements(),performance.now());
   }
   function snapshot(){
     const {hp,qi,stamina,x,y,direction}=hero;
-    return {...battle.snapshot(),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player)}};
+    return {...battle.snapshot(),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player),...elements()}};
   }
   function accept(data){
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
     const {hp,qi,stamina,x,y,intent}=data.hero;
     Object.assign(hero,{hp,qi,stamina});
+    syncPlayerElements(hero,data.hero,performance.now());
     syncSwordIntent(player,intent);
     if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
   }

@@ -5,7 +5,7 @@ import {itemPoints,kheDrillHarvest,nearbyItemPoints} from '../maps/harvest-sites
 import {huntSpecies} from '../maps/regional-hunts.js';
 import {createHuntRenderer} from '../maps/render-regional-hunts.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
-import {drawConvergence,loadConvergenceArt,syncFiveElements} from '../effects/five-elements-fx.js';
+import {drawConvergence,syncPlayerElements} from '../effects/five-elements-fx.js';
 import {convergence} from '../skills/five-elements.js';
 import {goldenWolfSkill} from '../skills/golden-wolf.js';
 import {swordArts} from '../skills/sword-arts.js';
@@ -707,13 +707,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     hero.deerCompanion=me?.lc;
     hero.craneEscort=me?.he;
     hero.craneRibbon=me?.hw;
-    if (me?.ng===1 && !hero.ngCount) loadConvergenceArt();
-    syncFiveElements(hero,me,now);
-    if (hero.ngTimerSnapshot!==me) {
-      hero.ngTimerSnapshot=me;
-      hero.ngCooldownUntil=now+(me?.ngCooldown ?? 0);
-      hero.ngEffectUntil=me?.ngEffects?.map(ms=>now+ms);
-    }
+    syncPlayerElements(hero,me,now);
     if (me?.ngQi) {
       const [at,ticks]=me.ngQi;
       const previous=hero.ngQiAt===at?hero.ngQiTicks:0;

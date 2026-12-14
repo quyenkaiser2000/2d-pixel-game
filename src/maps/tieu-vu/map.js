@@ -1,4 +1,4 @@
-import {cameraRecoil} from '../../effects/sword-response.js';
+import {centeredView} from '../../engine/player-camera.js';
 import {createMountZoom} from '../mount-camera.js';
 import {canvas, canvasViewport, pixel} from '../../engine/pixels.js';
 import {retreatName} from '../cultivation-retreat.js';
@@ -90,40 +90,25 @@ export function createMap(ctx) {
   }
 
   function createRenderer({hero},actor,effects,manualZoom=()=>1) {
-    let camera;
     const mountZoom=createMountZoom(hero);
-    const followOutside = (distance, deadZone) => Math.sign(distance)*Math.max(0,Math.abs(distance)-deadZone);
 
     return (dt,time)=>{
       const view=canvasViewport(ctx), portrait=view.width<view.height;
       const compact=!portrait && ctx.canvas.clientHeight<480;
       const usableWidth=view.width*(portrait ? 1.46 : 1.23);
       const usableHeight=view.height*(compact ? .855 : .87);
-      const zoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2))*mountZoom(dt)*
-        manualZoom(dt,effects.reducedEffects.matches);
+      const poolZoom=Math.min(usableWidth/(pool.rx*2),usableHeight/(pool.ry*2));
+      const zoom=Math.max(view.width/mapWidth,view.height/mapHeight,
+        poolZoom*mountZoom(dt)*manualZoom(dt,effects.reducedEffects.matches));
       const width=view.width/zoom, height=view.height/zoom;
       const density=ctx.canvas.width/width;
-      const anchorX=portrait ? .565 : .5;
-      const anchorY=portrait ? .425 : compact ? .31 : .42;
-      const horizontalDeadZone=width*(portrait ? .085 : .19);
-      const verticalDeadZone=height*(portrait ? .115 : compact ? .17 : .21);
-      const target={
-        x:center.x+followOutside(hero.x-center.x,horizontalDeadZone),
-        y:center.y+followOutside(hero.y-center.y,verticalDeadZone)
-      };
-      camera ??= {...target};
-      const ease=-Math.expm1(-9*dt);
-      camera.x+=(target.x-camera.x)*ease;
-      camera.y+=(target.y-camera.y)*ease;
-      const recoil=cameraRecoil(effects,density);
-      const cameraX=Math.round((camera.x-width*anchorX+recoil.x)*density);
-      const cameraY=Math.round((camera.y-height*anchorY+recoil.y)*density);
+      const {cx,cy}=centeredView(hero,width,height,mapWidth,mapHeight,density);
       const reduced=effects.reducedEffects.matches,animationTime=reduced?0:time;
 
       ctx.save();
       ctx.imageSmoothingEnabled=false;
-      ctx.setTransform(density,0,0,density,-cameraX,-cameraY);
-      const bounds={x:cameraX/density,y:cameraY/density,width,height};
+      ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
+      const bounds={x:cx,y:cy,width,height};
       const sky=atmosphere.frame(animationTime,reduced);
       drawBasin(ctx,bounds,sky,effects.drawWaterRipples);
       scenery.drawObjects(ctx,bounds,animationTime,reduced,-Infinity,hero.y);

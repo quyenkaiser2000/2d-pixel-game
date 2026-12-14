@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createTowerBattle,insideThreat,towerBosses} from '../src/tower/enemies.js';
+import {createTowerBattle,insideThreat,towerBosses,towerStart} from '../src/tower/enemies.js';
 
-const hero={x:480,y:472,hp:122,direction:-2};
+const [x,y]=towerStart(2);
+const hero={x,y,hp:122,direction:-1};
 
 test('All ten guardians telegraph damaging skills and keep snapshots serializable',()=>{
   assert.equal(towerBosses.length,10);

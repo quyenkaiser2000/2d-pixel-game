@@ -17,11 +17,34 @@ function text(node,value) {
 // Liên Nha has a second, delayed bite after the first cast clears enemy.skill.
 // Follow the actual hit windows, including the faster weekly challenge.
 const wolfSkills=towerBosses.find(boss=>boss.kind==='wolf').skills;
-function showWolfCast(node,boss,attacks) {
+function wolfIcons(row) {
+  return wolfSkills.map(skill=>{
+    const icon=document.createElement('span');
+    icon.dataset.skill=skill.id;
+    icon.setAttribute('role','img');
+    row.append(icon);
+    return {icon,skill};
+  });
+}
+
+function showWolfCast(node,icons,boss,attacks) {
   const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<a.windup && !a.resolved);
   const skill=next && wolfSkills.find(s=>s.id===next.skill);
   text(node,skill?.name??'');
   if(skill) node.style.setProperty('--cast',String(next.age/next.windup));
+  for(const {icon,skill:ability} of icons) {
+    const {id,name}=ability;
+    const left=boss.cooldowns?.[id]??0;
+    const total=boss.cooldownDurations?.[id]??ability.cooldown;
+    const label=left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
+    const casting=id===skill?.id;
+    icon.toggleAttribute('data-casting',casting);
+    const turn=Math.min(1,left/total).toFixed(3)+'turn';
+    if(icon.style.getPropertyValue('--cooling')!==turn) icon.style.setProperty('--cooling',turn);
+    text(icon,label);
+    const status=name+(casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
+    if(icon.getAttribute('aria-label')!==status) icon.setAttribute('aria-label',status);
+  }
 }
 
 function bossMeter() {
@@ -59,6 +82,7 @@ export function createTowerHud(shell,onExit) {
       <div class="tt-meters"></div>
       <button type="button" aria-label="Rời tháp">Rời tháp</button>
     </div>
+    <div class="tt-wolf-skills"></div>
     <strong class="tt-warning" role="status"></strong>`;
   (shell.querySelector('.hud-overlay')??shell).append(hud);
   const introduction=document.createElement('div');
@@ -67,6 +91,7 @@ export function createTowerHud(shell,onExit) {
   introduction.innerHTML='<span></span><b></b>';
   shell.append(introduction);
   const meters=[bossMeter(),bossMeter()];
+  const icons=wolfIcons(hud.querySelector('.tt-wolf-skills'));
   const cast=document.createElement('b');
   cast.className='tt-wolf-cast';
   cast.setAttribute('role','status');
@@ -128,7 +153,7 @@ export function createTowerHud(shell,onExit) {
     timer.toggleAttribute('data-urgent',remaining<=20);
     for(let i=0;i<meters.length;i++) meters[i].update(bosses[i]);
     if(wolf) {
-      showWolfCast(cast,lead,state.attacks);
+      showWolfCast(cast,icons,lead,state.attacks);
       text(warning,'');
       return;
     }

@@ -122,18 +122,6 @@ function sprite(g,image,kind,pose,flip,flash) {
   }
 }
 
-export function drawGuardianPreview(g,art,kind,x,y,time) {
-  g.save();
-  g.translate(x,y);
-  g.scale(1.94,1.94);
-  // Alternate the two short skill demonstrations with the breathing loop.
-  const phase=time%8;
-  const beat=phase%4;
-  const pose=beat<3?idlePose(kind,beat):(phase<4?8:12)+Math.min(3,Math.floor((beat-3)*4));
-  sprite(g,art.side,kind,pose,false,0);
-  g.restore();
-}
-
 export function createGuardianRenderer(art) {
   let facing=1;
   return (g,enemy,hero,state,reduced,fade=0)=>{

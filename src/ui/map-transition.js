@@ -68,6 +68,26 @@ export function bindMapTransition(overlay, reducedMotion) {
     setText(status, 'Đang chuẩn bị lối vào…');
   }
 
+  // Tower transitions also run with a warm cache or a suspended map.
+  // Fill the bar during the cover, then wait for assets / server readiness.
+  async function startTimed(name, message) {
+    const covered=start(name,false);
+    setText(status,message);
+    const current=animation;
+    const began=performance.now();
+    let frame;
+    function tick(now) {
+      if(animation!==current) return;
+      progress.value=Math.min(90,90*(now-began)/minimumLoadingMs);
+      if(progress.value<90) frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
+    await covered;
+    cancelAnimationFrame(frame);
+    // Preserve the filled portion through the handoff to finish().
+    if(animation===current) progress.value=90;
+  }
+
   function finish(ready) {
     if (ready) {
       progress.value = 100;
@@ -87,5 +107,5 @@ export function bindMapTransition(overlay, reducedMotion) {
     }, () => {});
   }
 
-  return {start, prepare, finish, setProgress:value => { progress.value = value; }};
+  return {start, startTimed, prepare, finish, setProgress:value => { progress.value = value; }};
 }

@@ -40,8 +40,8 @@ function guardian(name,kind,tip,ids,cooldowns) {
 
 export const towerBosses=[
   guardian('Trúc Lâm Lang','wolf','Lách ngang cú lao rồi phản công từ sườn.',['rush','bite'],{rush:6,bite:2}),
-  guardian('Thanh Độc Xà','cobra','Dẫn các vũng độc ra rìa sân để giữ lối đi.',['spit','venom'],{spit:3,venom:7}),
-  guardian('Thiết Bì Hùng','bear','Nhảy qua sóng chấn động rồi áp sát.',['quake','claw'],{quake:7,claw:2.5}),
+  guardian('Thanh Độc Xà','cobra','Dẫn các vũng độc ra rìa sân để giữ lối đi.',['spit','venom'],{spit:4.5,venom:10.5}),
+  guardian('Thiết Bì Hùng','bear','Nhảy qua sóng chấn động rồi áp sát.',['quake','claw'],{quake:10.5,claw:3.75}),
   guardian('Bạch Viên','ape','Rời vòng đá rơi, chờ vượn tiếp đất để đánh.',['leap','rock']),
   guardian('Thanh Mộc Thụ Yêu','treant','Đánh dồn khi hoa nở. Dưới nửa máu, nó còn gọi gai.',['root','vine','mend','briar']),
   guardian('Huyết Nha Lang Vương','alpha','Diệt đàn sói, tránh gai rồi né cú lao kế tiếp.',['pack','howl','rush','bite']),

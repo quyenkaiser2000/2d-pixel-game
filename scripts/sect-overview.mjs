@@ -6,6 +6,9 @@ import {canvas} from '../src/engine/pixels.js';
 import {loadAtlases} from '../src/engine/assets.js';
 import {createLand,mapWidth,mapHeight} from '../src/maps/tong-mon/layout.js';
 import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.js';
+import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
+import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
+import {drawSealWard,drawWallLights} from '../src/maps/tong-mon/seal-wards.js';
 
 export async function buildOverview() {
   const map=maps.get('tong-mon');
@@ -18,8 +21,19 @@ export async function buildOverview() {
     for(let x=0;x<mapWidth;x+=tileSize) ctx.drawImage(tile(x/tileSize,y/tileSize),x,y);
   }
   const world=createMap(ctx,assets);
+  // The floor and altar are separate from terrain and the gate sprite in play.
+  const restingSeal=createSealMotion(),viewer={x:0,y:mapHeight};
+  const light=restingSeal.lighting(true);
+  drawSealPaving(ctx);
+  drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
+    if(type==='seal-altar') drawSealAltar(ctx,viewer,light,0);
+    if(type==='rune') drawSealRune(ctx,item,viewer,restingSeal,0,true);
+    if(type==='seal-ward') {
+      drawSealWard(ctx,item,viewer,light,0);
+      continue;
+    }
     if(!image || type==='guide') continue;
     const anchor=item.anchor??(type==='tree'?7:8)*(size??1);
     ctx.drawImage(image,x-w/2,y+anchor-h,w,h);

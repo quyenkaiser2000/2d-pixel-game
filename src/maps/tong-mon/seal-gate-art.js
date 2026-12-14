@@ -1,206 +1,340 @@
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {canvas,clamp,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {gameFont} from '../../engine/game-font.js';
-import {beveled,diamond,outline} from './inlay-art.js';
-import {sealGateFootprint,sealPlaza} from './island-layout.js';
+import {beveled,diamond,outline,TAU,wash} from './inlay-art.js';
+import {sealContact,sealGateFootprint} from './island-layout.js';
+import {carveStone,etch,jewel,mirrored,runeGlyphs,scroll,stoneCourse} from './seal-stone-art.js';
 
-const stone=['#242236','#3b354c','#534a65','#736984','#9d8eab','#bfadc0'];
-const tiles=['#211e34','#342d4c','#423956','#514462','#66536e','#755a6f'];
-const brass=['#624446','#89604b','#b68a62','#e4ba80'];
-const P=(x,depth,height)=>[x,depth-height];
+// The entire silhouette fits on the south landing, below even the outer seal wave.
+export const sealGateRise=126;
+const ink='#17162e',gold='#c2925d',light='#ffe4ae',violet='#b79dd6';
+const basalt=['#3a3754','#625e78','#25233c','#605e7e','#aba8c3'];
+const brass=['#906247','#c69963','#513644','#bf9158','#ffe3af'];
+const {offset,halfWidth,front,back}=sealGateFootprint;
+const sigils=[[-offset,-53],[offset,-53],[0,-108]];
+const rail=[[12,-99],[29,-94],[57,-94],[74,-95],[93,-99],[110,-105],[122,-112]];
 
-function stoneCourse(ctx,x,front,back,half,low,high,cap) {
-  const rim=beveled(x,(front+back)/2,half,(front-back)/2,Math.min(5,(front-back)/3));
-  const face=z=>rim.map(([px,y])=>P(px,y,z));
-  const upper=face(high),lower=face(low);
-  for(const [a,b,color] of [[2,3,stone[1]],[3,4,stone[2]],[4,5,stone[cap?3:2]],[5,6,stone[3]],[6,7,stone[2]]]) {
-    polygon(ctx,color,[upper[a],upper[b],lower[b],lower[a]]);
-  }
-  polygon(ctx,stone[cap?4:3],upper);
-  outline(ctx,upper.slice(3,7),stone[5],1.2,false);
-  for(let i=1;i<=3;i++) {
-    const px=x-half+i*half*.5;
-    const y=front-high;
-    detailLine(ctx,px,y+1,px+(i%2?-.6:1),front-low,stone[1]);
-  }
+function line(g,points,color,width=1) {
+  outline(g,points,color,width,false);
 }
 
-function pillar(ctx,x,rng) {
-  const {halfWidth,back,front}=sealGateFootprint;
-  stoneCourse(ctx,x,front,back,halfWidth,0,7,false);
-  stoneCourse(ctx,x,front-2,back+2,halfWidth-2,7,14,true);
-  stoneCourse(ctx,x,front-4,back+4,halfWidth-5,14,19,false);
-  const near=front-7,far=back+7,foot=19,top=111;
-  const width=halfWidth-8;
-  const shaft=beveled(x,(near+far)/2,width,(near-far)/2,4);
-  const face=(a,b,c)=>polygon(ctx,c,[
-    P(...shaft[a],top),P(...shaft[b],top),P(...shaft[b],foot),P(...shaft[a],foot)
-  ]);
-  face(2,3,stone[1]);
-  face(3,4,stone[2]);
-  face(4,5,stone[3]);
-  face(5,6,stone[4]);
-  face(6,7,stone[2]);
-  const surface=near;
-  for(let z=24;z<104;z+=16) {
-    const y=surface-z;
-    detailLine(ctx,x-width+4,y,x+width-4,y,stone[2]);
-    detailLine(ctx,x-width+5,y+1,x+width-7,y+1,stone[4]);
-  }
-  for(let i=0;i<39;i++) {
-    const dx=(rng()-.5)*(width-5)*2,z=23+rng()*83;
-    pixel(ctx,x+dx,surface-z,1+rng()*3,1,i%3?stone[2]:stone[4]);
-  }
-  const panel=surface-76;
-  const panelShape=beveled(x,panel,8.5,22,3);
-  polygon(ctx,stone[1],panelShape);
-  outline(ctx,panelShape,brass[1],1);
-  outline(ctx,beveled(x,panel,6.5,20,2),stone[4],.65);
-  const glyph=[[-1,-12],[3,-9],[-3,-5],[2,-4],[0,1],[-4,5],[4,7],[1,11],[1,14]];
-  outline(ctx,glyph.map(([u,v])=>[x+u,panel+v]),'#df945f',1.4,false);
-  diamond(ctx,x,panel,2.4,3.2,'#ffe2a3');
-  for(const dy of [-17,17]) detailLine(ctx,x-3,panel+dy,x+3,panel+dy,brass[2]);
-  stoneCourse(ctx,x,front-3,back+2,halfWidth-5,106,114,true);
-  stoneCourse(ctx,x,front-1,back,halfWidth-2,114,119,false);
+function pier(g,x) {
+  g.save();
+  g.translate(x,(back+front)/2);
+  const depth=front-back;
+  stoneCourse(g,0,halfWidth,depth,7,0,5,basalt,11);
+  stoneCourse(g,0,halfWidth-1,depth-2,6,5,10);
+  stoneCourse(g,0,17,21,5,10,14,basalt);
+  stoneCourse(g,0,18,23,6,14,16,brass);
+  stoneCourse(g,0,16,19,5,16,20);
+  stoneCourse(g,0,15,17,5,20,69,basalt);
+  mirrored(g,side=>{
+    const color=side<0?'#9694ae':'#504a69';
+    line(g,[[12,-13],[12,-55]],ink,3);
+    line(g,[[12,-13],[12,-55]],color,1.5);
+    line(g,[[14,-19],[11,-22],[13,-25],[13,-31]],'#29233c',1);
+    line(g,[[14,-20],[11.7,-22],[13.5,-25]],color,.65);
+    line(g,[[14,5],[16,4],[19,2]],ink,.9);
+    line(g,[[1,10],[8,10],[11,8],[14,8]],'#342c47',1.5);
+  });
+  stoneCourse(g,0,17,21,5,65,68,brass);
+  stoneCourse(g,0,20,24,6,68,72);
+  stoneCourse(g,0,22,26,6,72,76,basalt);
+  g.restore();
 }
 
-function beam(ctx,half,front,back,low,high,dark,frontColor,topColor) {
-  polygon(ctx,topColor,[P(-half,back,high),P(half,back,high),P(half,front,high),P(-half,front,high)]);
-  polygon(ctx,frontColor,[P(-half,front,high),P(half,front,high),P(half,front,low),P(-half,front,low)]);
-  const lip=front-low;
-  detailLine(ctx,-half,front-high,half,front-high,topColor,2);
-  detailLine(ctx,-half,lip-1,half,lip-1,dark,2);
-  for(let x=-half+6;x<half-3;x+=11) {
-    pixel(ctx,x,lip-4,4,2,dark);
-    pixel(ctx,x,lip-5,3,1,topColor);
-  }
+function tablet(g,x) {
+  g.save();
+  g.translate(x,-53);
+  // A deeply recessed tablet, flanked by bevels that catch the brazier light.
+  const face=[[-11,-17],[11,-17],[11,10],[7,15],[0,19],[-7,15],[-11,10]];
+  polygon(g,'#252140',face);
+  outline(g,face,ink,3);
+  outline(g,face,'#a48267',1.35);
+  mirrored(g,()=>{
+    line(g,[[0,-14],[6,-14],[8,-12],[8,8],[4,13],[0,15]],'#605474',1.3);
+    etch(g,[[0,-18],[6,-15],[11,-15],[13,-12],[13,-9]]);
+    etch(g,[[0,17],[9,11],[9,7],[12,5]]);
+    line(g,[[4,17],[9,18],[11,21]],'#a09897',1);
+  });
+  jewel(g,0,17,3,4,'#715690');
+  g.restore();
 }
 
-function roof(ctx,{eave,ridge,ridgeDepth,far,near,lift},rng) {
-  const rowCount=7,columnCount=Math.round(eave/4.7);
-  const at=(u,v,depth)=>{
-    const bend=Math.abs(u)**6;
-    const half=ridge+(eave-ridge)*v;
-    return P(u*half,ridgeDepth+(depth-ridgeDepth)*v,
-      lift+23*(1-v)**1.16+bend*(4+13*v));
-  };
-  for(const depth of [far,near]) {
-    const lit=depth===near;
-    for(let row=0;row<rowCount;row++) {
-      const v0=row/rowCount,v1=(row+1)/rowCount;
-      for(let col=0;col<columnCount;col++) {
-        const u0=-1+2*col/columnCount,u1=-1+2*(col+1)/columnCount;
-        const a=at(u0,v0,depth),b=at(u1,v0,depth),c=at(u1,v1,depth),d=at(u0,v1,depth);
-        const shade=(lit?2:3)+Math.floor(rng()*2)+(row===0?1:0);
-        polygon(ctx,tiles[shade],[a,b,c,d]);
-        outline(ctx,[d,c,b],tiles[lit?0:1],.78,false);
-        const um=u0+(u1-u0)*.36;
-        if((row+col)%7!==0) {
-          const head=at(um,v0+.023,depth),foot=at(um,v1-.018,depth);
-          detailLine(ctx,...head,...foot,tiles[lit?4:5]);
-        }
-      }
+function brace(g) {
+  const block=[[22,-80],[90,-88],[85,-74],[78,-70],[73,-62],
+    [48,-54],[44,-54],[41,-60],[36,-61],[34,-65],[27,-67]];
+  polygon(g,'#302743',block);
+  outline(g,block,ink,1.8);
+  line(g,[[25,-74],[31,-70],[38,-68],[40,-64],[47,-63],[48,-57]],'#83758a',3);
+  etch(g,[[25,-75],[34,-71],[39,-71],[45,-67],[46,-61],[43,-63],[43,-65]]);
+  etch(g,[[71,-67],[77,-74],[82,-75],[86,-82]]);
+  // Bracket stacks step out from the capital to support the sweeping corners.
+  for(let i=0;i<3;i++) {
+    const x=69+i*5,y=-75-4*i;
+    polygon(g,ink,beveled(x,y,15,3,1.5));
+    polygon(g,i%2?'#544666':'#80605a',beveled(x,y-1,14,1.5,1));
+    line(g,[[x+5,y-2],[x+12,y-2]],gold,.9);
+  }
+  jewel(g,41,-69,2.7,3.8,'#9f86b3');
+  // A pendant drops from the end of the bronze tie, just clear of the flames.
+  line(g,[[88,-83],[88,-41]],ink,2);
+  line(g,[[88,-83],[88,-43]],gold,.85);
+  for(const y of [-73,-68,-48]) diamond(g,88,y,1.8,1.8,'#ddad6c');
+  const pendant=[[88,-68],[94,-60],[92,-55],[88,-50],[84,-55],[82,-60]];
+  polygon(g,'#322a48',pendant);
+  outline(g,pendant,ink,2);
+  outline(g,pendant,gold,1);
+  jewel(g,88,-59,3,5,violet);
+}
+
+function lintel(g,name) {
+  polygon(g,ink,beveled(0,-82,88,9,4));
+  polygon(g,'#4e425e',beveled(0,-83,85,7,3));
+  for(const y of [-87,-76]) {
+    line(g,[[-83,y],[83,y]],ink,3);
+    line(g,[[-82,y],[82,y]],gold,1.2);
+  }
+  mirrored(g,()=>{
+    for(let x=45;x<79;x+=8) {
+      diamond(g,x,-81,3.9,3.3,ink);
+      diamond(g,x,-81,2.3,1.9,'#ba905e');
     }
-    const lip=Array.from({length:35},(_,i)=>at(i/17-1,1,depth));
-    outline(ctx,lip,tiles[0],4,false);
-    outline(ctx,lip.map(([x,y])=>[x,y-1]),brass[1],1.35,false);
-    for(const side of [-1,1]) {
-      const [x,y]=at(side,1,depth);
-      polygon(ctx,tiles[0],[[x-9*side,y+2],[x,y],[x+7*side,y-5],[x+10*side,y-15],
-        [x+3*side,y-10],[x+1*side,y-4]]);
-      detailLine(ctx,x-2*side,y,x+7*side,y-11,brass[2]);
+    etch(g,[[33,-77],[43,-77],[46,-81],[49,-77],[60,-77]]);
+    jewel(g,62,-75,3,4,'#a296bb');
+  });
+  g.font=gameFont(11.5);
+  g.textAlign='center';
+  const half=Math.ceil(g.measureText(name).width/2)+10;
+  const board=beveled(0,-80,half,10.5,4);
+  polygon(g,'#281e32',board);
+  outline(g,board,ink,3.5);
+  outline(g,board,gold,1.5);
+  outline(g,beveled(0,-80,half-2.5,8,2.8),'#71505a',1);
+  for(const side of [-1,1]) jewel(g,side*(half-2),-80,2.3,3.1,'#9972b4');
+  g.fillStyle=light;
+  g.fillText(name,0,-76.2);
+}
+
+// Rows widen towards the viewer. The low ridge and the forward curl have
+// different cross sections so that the caps follow the ends of the tile ribs.
+function tile(u,v) {
+  return [u*(79+45*v),-113+24*v**.89-(3+20*v)*u**6];
+}
+
+function roof(g) {
+  const random=randomFrom(2130);
+  const rows=5,cols=46;
+  const glaze=['#232441','#363550','#414668','#565979'];
+  const edge=v=>Array.from({length:cols+1},(_,i)=>tile(2*i/cols-1,v));
+  const lip=edge(1);
+  const fascia=lip.map(([x,y])=>[x*.955,y+6]);
+  polygon(g,'#29233b',[...lip,...fascia.toReversed()]);
+  line(g,fascia,ink,2.2);
+  line(g,fascia.map(([x,y])=>[x,y-1.5]),gold,1);
+  for(const [x,y] of fascia) {
+    pixel(g,x-1.5,y-5,3,3,'#81504b');
+    pixel(g,x-1,y-5,2,1,'#e5bc78');
+  }
+  polygon(g,ink,[...edge(0),...lip.toReversed()]);
+  for(let i=0;i<cols;i++) {
+    const u=2*i/cols-1,dx=2/cols;
+    const rib=[];
+    for(let j=0;j<rows;j++) {
+      const v=j/rows,next=(j+1)/rows;
+      const a=tile(u,v),b=tile(u+dx,v),c=tile(u+dx,next),d=tile(u,next);
+      polygon(g,glaze[Math.floor(random()*2)+(j<2?1:0)+(i%5===0?1:0)],[a,b,c,d]);
+      line(g,[d,c],ink,.7);
+      rib.push(a);
+      if(random()>.23) line(g,[tile(u+dx*.33,v+.03),tile(u+dx*.33,next-.04)],'#b2b6d65c',.75);
+      if(j===rows-1) line(g,[d,c],'#c2b48e',1);
     }
+    rib.push(tile(u,1));
+    line(g,rib,'#18182e',1.8);
+    line(g,rib.map(([x,y])=>[x-.65,y]),'#7b86a0',.7);
+    const [x,y]=rib.at(-1);
+    ellipse(g,'#101529',x,y,1.9,1.6);
+    ellipse(g,'#ad9a88',x-.3,y-.4,1,.8);
   }
-  const crest=Array.from({length:33},(_,i)=>at(i/16-1,0,near));
-  outline(ctx,crest.map(([x,y])=>[x,y-2]),tiles[0],7,false);
-  outline(ctx,crest.map(([x,y])=>[x,y-4]),brass[2],2,false);
-  for(const side of [-1,1]) {
-    const [x,y]=at(side,0,near);
-    polygon(ctx,tiles[1],[[x-10*side,y],[x,y],[x+5*side,y-7],[x+3*side,y-16],
-      [x-4*side,y-19],[x-9*side,y-13],[x-6*side,y-8]]);
-    outline(ctx,[[x-10*side,y-1],[x+2*side,y-8],[x+2*side,y-15],[x-4*side,y-16]],brass[2],1.5,false);
-    diamond(ctx,x-4*side,y-12,1.5,1.5,'#f1cd87');
-  }
+  const ridge=edge(0);
+  line(g,ridge,ink,5);
+  line(g,ridge,'#825438',3.3);
+  line(g,ridge.map(([x,y])=>[x,y-1]),'#dfb675',1.3);
+  mirrored(g,()=>{
+    const hip=Array.from({length:11},(_,i)=>tile(1,i/10));
+    line(g,hip,ink,5.4);
+    line(g,hip,'#875d44',3.4);
+    line(g,hip.map(([x,y])=>[x,y-.8]),'#e6c48d',1.2);
+    // Paired bronze cloud hooks grow out of the ridge, not free-floating tips.
+    scroll(g,73,-114,.74);
+    const hook=[[91,-95],[109,-102],[121,-111],[126,-116],[125,-119],
+      [122,-119],[121,-117],[118,-118],[121,-123],[127,-123],[130,-119],[129,-114],
+      [133,-115],[121,-101],[104,-95]];
+    polygon(g,'#86604d',hook);
+    outline(g,hook,ink,1.4);
+    line(g,hook.slice(0,11),'#ecc57e',1.3);
+    line(g,[[101,-96],[116,-101],[126,-110],[119,-108]],'#e1b479',1.3);
+    line(g,rail,ink,3.2);
+    line(g,rail,'#98839a',1.15);
+    jewel(g,81,-96,2.6,2.7,'#836696');
+  });
+}
+
+function crest(g) {
+  mirrored(g,()=>{
+    const wing=[[5,-92],[18,-93],[31,-97],[41,-107],[31,-104],[20,-105],[11,-111]];
+    polygon(g,'#51485f',wing);
+    outline(g,wing,ink,2);
+    etch(g,[[10,-95],[22,-97],[32,-101],[39,-106]]);
+    scroll(g,12,-101,.95);
+    jewel(g,27,-101,2,2.3,'#745d96');
+  });
+  const bezel=[[0,-125],[6,-120],[12,-117],[12,-105],[8,-98],[0,-91],
+    [-8,-98],[-12,-105],[-12,-117],[-6,-120]];
+  polygon(g,'#282641',bezel);
+  outline(g,bezel,ink,2);
+  outline(g,bezel,gold,1.2);
+  outline(g,bezel.map(([x,y])=>[x*.78,(y+108)*.80-108]),'#777293',1);
+  diamond(g,0,-92,3.5,3,light);
+}
+
+function glyph(g,i,color,width) {
+  const [x,y]=sigils[i];
+  for(const stroke of runeGlyphs[i]) line(g,stroke.map(([u,v])=>[x+u*1.2,y+v*1.15]),color,width);
 }
 
 export function sealGateSprite(item) {
-  const w=item.width+28,h=282,anchor=9,density=2;
-  const base=canvas(w*density,h*density),upper=canvas(w*density,h*density);
-  const back=base.getContext('2d'),roofCtx=upper.getContext('2d');
-  for(const ctx of [back,roofCtx]) ctx.setTransform(density,0,0,density,w*density/2,(h-anchor)*density);
-
-  const rng=randomFrom(5150);
-  for(const side of [-1,1]) pillar(back,side*sealGateFootprint.offset,rng);
-  beam(roofCtx,99,0,-33,97,112,stone[1],'#64516a','#9b8493');
-  beam(roofCtx,110,3,-39,109,119,stone[0],'#4c3e55','#79677c');
-  for(const side of [-1,1]) {
-    const x=side*88;
-    detailLine(roofCtx,x,-105,x,-92,brass[2]);
-    polygon(roofCtx,stone[0],beveled(x,-85,5,8,2));
-    polygon(roofCtx,'#9d603d',beveled(x,-85,3.6,5.7,1.5));
-    diamond(roofCtx,x,-84,2,3.8,'#ffc680');
-    detailLine(roofCtx,x,-78,x,-73,'#82433e');
-  }
-  roof(roofCtx,{eave:127,ridge:78,ridgeDepth:-17,far:-58,near:14,lift:129},rng);
-
-  beam(roofCtx,76,-5,-31,145,158,tiles[0],'#5d485e','#8a6c7b');
-  roof(roofCtx,{eave:102,ridge:65,ridgeDepth:-18,far:-57,near:4,lift:170},rng);
-
-  polygon(roofCtx,stone[0],beveled(0,-104,38,9,3));
-  polygon(roofCtx,'#473243',beveled(0,-104,35,7,2));
-  outline(roofCtx,beveled(0,-104,36,7.5,2.5),brass[2],1.5);
-  roofCtx.fillStyle='#f4d4a2';
-  roofCtx.textAlign='center';
-  roofCtx.textBaseline='middle';
-  roofCtx.font=gameFont(10);
-  roofCtx.fillText(item.name,0,-103.5);
-  const crestY=-18-193;
-  diamond(roofCtx,0,crestY-6,6,10,brass[0]);
-  diamond(roofCtx,0,crestY-8,4,6,brass[3]);
-  ellipse(roofCtx,'#c99b77',0,crestY-8,1.5,2);
-
-  const image=canvas(base.width,base.height);
-  const ctx=image.getContext('2d');
-  ctx.drawImage(base,0,0);
-  ctx.drawImage(upper,0,0);
-  return {image,w,h,anchor,entranceLayers:{base,upper}};
+  const w=item.width,anchor=6,h=sealGateRise+anchor;
+  const seams=[[-71,-9],[-43,-5],[51,-12],[75,-77],[-67,-84],[49,-106],[-29,-91]];
+  const image=carveStone(w,sealGateRise,anchor,5150,seams,g=>{
+    for(const x of [-offset,offset]) pier(g,x);
+    mirrored(g,()=>brace(g));
+    for(const x of [-offset,offset]) tablet(g,x);
+    roof(g);
+    lintel(g,item.name);
+    crest(g);
+    for(let i=0;i<sigils.length;i++) {
+      glyph(g,i,'#100f27',3.5);
+      glyph(g,i,violet,1.5);
+    }
+  });
+  return {image,w,h,anchor};
 }
 
-let fadedRoof;
-export function drawSealGateRoof(ctx,item,hero,cover,courtReveal) {
-  const {x,y,w,h,anchor,entranceLayers:{upper}}=item;
-  const left=x-w/2,top=y+anchor-h;
-  const dx=hero.x-left,dy=hero.y-top-28-(hero.jumpHeight??0);
-  fadedRoof??=canvas(upper.width,upper.height);
-  const layer=fadedRoof.getContext('2d'),density=upper.width/w;
-  layer.clearRect(0,0,upper.width,upper.height);
-  layer.drawImage(upper,0,0);
-  if(courtReveal>0) {
-    const courtEdge=sealPlaza.y+sealPlaza.ry-top;
-    const fade=layer.createLinearGradient(0,(courtEdge-38)*density,0,(courtEdge+7)*density);
-    fade.addColorStop(0,'#000000f5');
+// Each tablet receives its own socket's arrival. A seal touch lights all three,
+// including a later chapter's return to the gate without an initial trial.
+export function gateRuneLight({runes,pulses,flare},i) {
+  const flash=Math.max(pulses[i],flare);
+  return {lit:Math.max(Math.min(1,runes[i]*2),flare),flash};
+}
+
+export function drawThresholdLight(g,{charge,flare,release}) {
+  if(!charge && !flare) return;
+  g.save();
+  g.translate(sealContact.x,sealContact.y);
+  g.globalCompositeOperation='lighter';
+  g.globalAlpha*=Math.min(1,.27*charge+.73*flare+.25*Math.sin(Math.PI*release));
+  wash(g,0,0,47,23,'#3478fb92');
+  outline(g,beveled(0,0,22,10,7),'#67cdff',1.15);
+  diamond(g,0,0,6,3,'#aeffff');
+  for(const side of [-1,1]) {
+    const x=side*(offset-halfWidth-5);
+    line(g,[[22*side,0],[x,0]],'#5fb9ff',1);
+    diamond(g,x,0,3,2,'#c3fcff');
+    wash(g,x,0,14,8,'#537dff');
+  }
+  g.restore();
+}
+
+function resonance(g,state,time) {
+  const phase=state.reduced?0:time%5/5*TAU;
+  const {charge,flare,release}=state;
+  const breath=state.reduced?.5:.5+.5*Math.sin(3*phase);
+  g.save();
+  g.globalCompositeOperation='lighter';
+  g.lineCap='round';
+  g.lineJoin='round';
+  for(const [i,[x,y]] of sigils.entries()) {
+    const {lit,flash}=gateRuneLight(state,i);
+    g.save();
+    g.globalAlpha*=.09+.04*breath+.28*lit+.59*flash;
+    wash(g,x,y,20,i===2?17:26,lit?'#128fff':'#904cff');
+    wash(g,x,y,10,15,lit?'#2eb6fb':'#b36eff');
+    g.restore();
+    if(!lit) continue;
+    g.save();
+    g.globalAlpha*=lit;
+    g.globalCompositeOperation='source-over';
+    glyph(g,i,'#2586c3',2.65);
+    glyph(g,i,flash>.5?'#efffff':'#82f7ff',1.4+.5*flash);
+    if(i<2) {
+      for(const dy of [-22,17]) diamond(g,x,y+dy,2,3,'#76eaff');
+      const pendantX=Math.sign(x)*88;
+      diamond(g,pendantX,-59,2.1,3.8,'#83faff');
+      g.globalCompositeOperation='lighter';
+      wash(g,pendantX,-59,11,13,'#388bffaa');
+      wash(g,x,-24,19,8,'#4d7eff6b');
+    }
+    g.restore();
+  }
+  const echo=Math.sin(Math.PI*release);
+  if(charge || flare || echo) mirrored(g,()=>{
+    g.globalAlpha*=Math.min(1,.21*charge+.79*flare+.38*echo);
+    line(g,rail,'#3678ff81',4);
+    line(g,rail,'#94faff',1.35);
+    diamond(g,81,-96,2.3,2.5,'#ddfeff');
+    wash(g,81,-96,19,13,'#486cfb');
+    // The returning wave travels along the roof's carved channel to the tip.
+    if(!release) return;
+    const u=release*(rail.length-1),i=Math.floor(u);
+    const [a,b]=rail[i],[c,d]=rail[i+1];
+    const x=a+(c-a)*(u-i),y=b+(d-b)*(u-i);
+    g.globalAlpha*=echo;
+    wash(g,x,y,21,12,'#469cff');
+    diamond(g,x,y,5,1.6,'#cffcff');
+    diamond(g,x,y,1.3,5,'#ffffff');
+  });
+  g.restore();
+}
+
+function paintGate(g,item,state,time) {
+  g.drawImage(item.image,-item.w/2,-sealGateRise,item.w,item.h);
+  resonance(g,state,time);
+}
+
+let maskedGate;
+export function drawSealGate(ctx,item,hero,state,time) {
+  const {x,y,w,h,image}=item;
+  const dx=hero.x-x,dy=hero.y-y-(hero.jumpHeight??0);
+  const riding=hero.mounted;
+  const radius=riding?50:29,height=riding?60:40;
+  // Keep the opening clear at the touch point. Only mask masonry directly
+  // over a passing actor, including the inscriptions on the two pillars.
+  const clearance=riding?0:24*clamp((38-Math.abs(dx))/13,0,1);
+  const cover=hero.y<y && Math.abs(dx)<w/2+radius && dy>-sealGateRise-height ?
+    clamp((-dy-clearance)/8,0,1) : 0;
+  ctx.save();
+  ctx.translate(x,y);
+  if(!cover) {
+    paintGate(ctx,item,state,time);
+  } else {
+    maskedGate??=canvas(image.width,image.height);
+    const g=maskedGate.getContext('2d');
+    g.setTransform(2,0,0,2,w,2*sealGateRise);
+    g.clearRect(-w/2,-sealGateRise,w,h);
+    paintGate(g,item,state,time);
+    g.save();
+    g.translate(dx,dy-(riding?29:21));
+    g.scale(radius,height);
+    g.globalCompositeOperation='destination-out';
+    g.globalAlpha=cover;
+    const fade=g.createRadialGradient(0,0,.42,0,0,1);
+    fade.addColorStop(0,'#000000f2');
+    fade.addColorStop(.52,'#000000b8');
     fade.addColorStop(1,'#00000000');
-    layer.save();
-    layer.globalCompositeOperation='destination-out';
-    layer.globalAlpha=courtReveal;
-    layer.fillStyle=fade;
-    layer.fillRect(0,0,upper.width,(courtEdge+7)*density);
-    layer.restore();
+    g.fillStyle=fade;
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+    ctx.drawImage(maskedGate,-w/2,-sealGateRise,w,h);
   }
-  if(cover<=0) {
-    ctx.drawImage(fadedRoof,left,top,w,h);
-    return;
-  }
-  layer.save();
-  layer.translate(dx*density,dy*density);
-  layer.scale(33*density,51*density);
-  layer.globalCompositeOperation='destination-out';
-  layer.globalAlpha=cover;
-  const fade=layer.createRadialGradient(0,0,.31,0,0,1);
-  fade.addColorStop(0,'#000000ed');
-  fade.addColorStop(.64,'#000000af');
-  fade.addColorStop(1,'#00000000');
-  layer.fillStyle=fade;
-  layer.fillRect(-1,-1,2,2);
-  layer.restore();
-  ctx.drawImage(fadedRoof,left,top,w,h);
+  ctx.restore();
 }

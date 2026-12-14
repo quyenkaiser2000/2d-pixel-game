@@ -4,8 +4,9 @@ import {drawIslandCompound,drawIslandCourt} from './island-art.js';
 import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
-import {drawHerbValley,drawSealValley} from './valley-art.js';
-import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig,sealConfig} from './island-detail.js';
+import {drawSealGround,sealGroundBounds} from './tran-uyen-ground.js';
+import {drawHerbValley} from './valley-art.js';
+import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {bridgeOffset} from './bridges.js';
@@ -241,11 +242,11 @@ const landmarks=[
     drawSwordPaths(ctx,land,libraryConfig);
     drawLibraryApproach(ctx);
   }),
-  stamp(2380,960,1000,820,(ctx,land)=>{
-    drawSwordGround(ctx,land,sealConfig);
-    drawSwordPaths(ctx,land,sealConfig);
-    drawTranUyen(ctx,land);
-  }),];
+  {...sealGroundBounds,draw(ctx,land) {
+    drawSealGround(ctx,land);
+    drawTranUyen(ctx);
+  }}
+];
 
 export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
   const plazaTop=Math.min(...citadelPlatform.map(([,y])=>y))-citadelWallHeight-4;

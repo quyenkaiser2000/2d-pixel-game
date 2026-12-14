@@ -42,7 +42,7 @@ export function createSceneryCollision(objects) {
     if(item.type==='tree') {
       const {rx,ry,dy=0}=item.planter??item.footprint??{rx:5*item.size+1.5,ry:4*item.size+1.5};
       add({x:item.x,y:item.y+dy,rx,ry},true);
-    } else if(item.type==='rock') {
+    } else if(item.type==='rock' || item.type==='seal-ward') {
       const {rx,ry,dy=0}=item.footprint??{rx:item.w*.29,ry:7*item.size+1,dy:-2*item.size};
       add({x:item.x,y:item.y+dy,rx,ry},true);
     }

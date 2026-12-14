@@ -1,106 +1,188 @@
-import {ellipse,pixel} from '../../engine/pixels.js';
+import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,TAU,wash} from './inlay-art.js';
 
-const cycle=4;
-// Pairs of left/right edges from the foot of the flame to its tip.
-const poses=[
-  [[-4,4],[-7,7],[-7,6],[-6,6],[-4,7],[-1,7],[4,6]],
-  [[-4,4],[-8,7],[-8,6],[-6,4],[-3,4],[0,5],[5,6]],
-  [[-4,5],[-7,8],[-8,7],[-8,4],[-9,1],[-8,-2],[-5,-4]],
-  [[-4,5],[-6,8],[-5,8],[-6,6],[-8,3],[-8,0],[-6,-5]]
-];
-const backColors=['#145776','#348fb2','#6ce5ee'];
-const frontColors=['#167c9b','#389dbc','#8af9f6'];
-const motes=[
-  {start:.17,life:.79,side:-1,lift:15},
-  {start:1.46,life:1.10,side:1,lift:20},
-  {start:2.86,life:.71,side:-1,lift:13},
-  {start:3.58,life:1.02,side:1,lift:17}
-];
-const lerp=(from,to,t)=>from+(to-from)*t;
+// U Minh Chân Hỏa. Heights are positive above the water in the seal bowl.
+const sin=Math.sin,cos=Math.cos;
+const tide=['#234493','#1266bc','#16b8ed','#54f3ff','#c2ffff'];
+const dusk=['#3f307e','#5246c2','#787aff','#afaaff','#e6ebff'];
 
-function shapeFlame(ctx,phase,x,height,scale,colors,main) {
-  const poseIndex=Math.floor(phase),from=poses[poseIndex%poses.length],to=poses[(poseIndex+1)%poses.length];
-  const a=phase-poseIndex,blend=a*a*(3-2*a);
-  const rows=Math.round(height);
-  for(let row=0;row<rows;row++) {
-    const p=row/(rows-1),sample=p*(from.length-1);
-    const index=Math.min(Math.floor(sample),from.length-2),part=sample-index;
-    const [l0,r0]=from[index], [l1,r1]=from[index+1];
-    const [l2,r2]=to[index], [l3,r3]=to[index+1];
-    const left=lerp(lerp(l0,l1,part),lerp(l2,l3,part),blend);
-    const right=lerp(lerp(r0,r1,part),lerp(r2,r3,part),blend);
-    const bend=(Math.sin(phase*TAU-p*4.1)*1.9+x)*p*p;
-    const start=Math.round(x+bend+Math.min(left*scale,right*scale));
-    const width=Math.round(x+bend+Math.max(left*scale,right*scale))-start+1;
-    pixel(ctx,start,-row,width,1,colors[main && p>.77?1:0]);
-    if(width>2) pixel(ctx,start+1,-row,width-2,1,colors[p>.69?2:1]);
-    if(main && p>.08) {
-      const crest=Math.sin(phase*TAU-p*9.2);
-      pixel(ctx,start,-row,1,1,p>.78 || crest>-.24?'#d4ffff':'#64e4e8');
-      if(width>2) pixel(ctx,start+width-1,-row,1,1,crest<.12?'#a9fbfa':'#4bceed');
-    } else if(!main && p>.53) {
-      pixel(ctx,x<0?start:start+width-1,-row,1,1,'#9df3f9');
-    }
-    if(main && width>4 && p<.72) {
-      const ridge=start+Math.round(width*(.23+.18*p));
-      pixel(ctx,ridge,-row,Math.max(1,Math.round(width*(.39-.40*p))),1,colors[2]);
-      if(p<.35) pixel(ctx,ridge+1,-row,p<.20?3:2,1,'#efffff');
+function stroke(g,x,h,r,color) {
+  const l=Math.round(x-r),right=Math.round(x+r);
+  pixel(g,l,-h,right-l+1,1,color);
+}
+
+function tongue(g,a,height,power) {
+  for(let h=0;h<height;h++) {
+    const z=h/height,wave=4*a-8*z;
+    const drift=sin(2*a-6*z)+.5*sin(5*a-10*z);
+    const x=z*(5.2*drift+3.6*sin(7*z-.7))*(1-power*.4);
+    const r=(7.3+3.6*sin(5.5*z)+sin(wave)+.7*cos(7*a-14*z))*(1-z)**.75;
+    // Cool shadow under the crest, a broken hot edge, then a twisting inner sheet.
+    stroke(g,x,h,r+.8,tide[0]);
+    stroke(g,x,h,r,tide[1]);
+    stroke(g,x+.25*r*sin(wave),h,r*.74,tide[2]);
+    stroke(g,x+.32*r*cos(wave),h,r*.42,tide[3]);
+    if(z>.22) stroke(g,x-r,h,.35,z>.64 || sin(wave)>.5?tide[4]:tide[3]);
+    if(cos(wave)>.15) stroke(g,x+r,h,.36,tide[3]);
+    if(z>.43 && z<.96) stroke(g,x+.27*r*cos(wave),h,r*.16,tide[4]);
+  }
+}
+
+// The two streams curl in opposite directions. Their tips lag behind the
+// foot, leaving pockets of air between the tongues and the central flame.
+function current(g,a,side,height,power) {
+  const palette=side<0?tide:dusk;
+  const phase=a*3+side*1.9;
+  const peak=height*(.63+side*.07+.12*sin(phase)+.06*sin(a*5+side));
+  for(let h=0;h<peak;h++) {
+    const z=h/peak,wave=phase-z*5;
+    const x=side*(4+10.8*sin(2.8*z+.10)+z*(3.4*cos(wave)+2.5*sin(8*z))+
+      3.2*power*sin(z*Math.PI));
+    const r=(3.8+.85*sin(phase*2-9*z))*(1-z)**1.35;
+    stroke(g,x,h,r+.45,palette[1]);
+    stroke(g,x+side*.36*r,h,r*.76,palette[2]);
+    stroke(g,x+side*.66*r,h,r*.38,palette[3]);
+    if(z>.12 && (z<.62 || cos(wave)>.12)) stroke(g,x+side*r,h,.38,palette[4]);
+    const fork=z+.10*sin(phase*2);
+    if(fork>.19 && fork<.58) {
+      stroke(g,x+side*(r+9*(fork-.19)),h,1.9*(.58-fork),palette[3]);
     }
   }
 }
 
-function idleHeight(angle) {
-  return 23+2.6*Math.sin(angle+.5)+1.15*Math.sin(3*angle);
-}
-
-function drawMotes(ctx,t) {
-  const alpha=ctx.globalAlpha;
-  for(const {start,life,side,lift} of motes) {
-    const age=(t-start+cycle)%cycle/life;
-    if(age>=1) continue;
-    const up=1-(1-age)**2;
-    const x=side*(4+age*8)+2*Math.sin(age*3.8+start);
-    const sourceHeight=idleHeight(start/cycle*TAU);
-    const y=-sourceHeight*.74-up*lift;
-    ctx.globalAlpha=alpha*Math.sin(age*Math.PI)*.68;
-    wash(ctx,x,y,3+age*2,4+age*2,'#55dbef82');
-    pixel(ctx,x,y,1,1,age<.47?'#d4ffff':'#75bfce');
-    if(age<.36) pixel(ctx,x-side,y+1,1,1,'#6ccee5');
+function heart(g,a,height,power) {
+  // A white wisp spiralling out of an ink-blue hollow.
+  const peak=height*(.54+.04*cos(3*a)) + 4*power;
+  for(let h=0;h<peak;h++) {
+    const z=h/peak;
+    const x=z*(2.9*sin(6*z+3*a)+1.8*sin(7*z));
+    const r=(4.6+3.1*sin(4.4*z))*(1-z)**.81;
+    stroke(g,x,h,r+1,'#9cffff');
+    stroke(g,x,h,r,'#14367f');
+    stroke(g,x-.26*r,h,r*.70,'#006fb5');
+    if(z>.06) {
+      const curl=.53*sin(6*z+2*a);
+      stroke(g,x+r*curl,h,r*.61,'#42edff');
+      stroke(g,x+r*curl,h,r*.43,'#fdffff');
+    }
   }
-  ctx.globalAlpha=alpha;
 }
 
-export function drawSealFlame(ctx,y,time,{arrival,flare,reduced}) {
+const rng=randomFrom(28451375);
+const motes=Array.from({length:18},(_,i)=>({
+  side:i%2?1:-1,offset:rng(),speed:i%3?2:3,radius:13+11*rng(),height:24+31*rng(),phase:TAU*rng()
+}));
+
+function star(g,x,y,size,color) {
+  pixel(g,x-size,y,2*size+1,1,color);
+  pixel(g,x,y-size-1,1,3+size*2,color);
+  pixel(g,x,y,1,1,'#ffffff');
+}
+
+function drawInflow(g,a,power) {
+  // Sparks sink and accelerate into the bowl while the fire climbs.
+  for(const {side,offset,speed,radius,height,phase} of motes) {
+    const u=(a/TAU*speed+offset)%1;
+    const x=side*((radius+4*sin(phase+4*u))*(1-u**4)+3);
+    const y=-height*(1-u*u)-2;
+    const strength=sin(Math.PI*u);
+    g.globalAlpha=strength*(.84+power*.16);
+    wash(g,x,y,4,6,side<0?'#35d8ff79':'#8877ff9a');
+    if(phase>4.9 && strength>.73) star(g,Math.round(x),Math.round(y),1,side<0?tide[3]:dusk[3]);
+    else pixel(g,x,y,1,u>.65?2:1,side<0?tide[4]:dusk[4]);
+  }
+  g.globalAlpha=1;
+}
+
+// Each lit socket contributes one star. Project its trail in two passes so
+// it disappears behind the fire, then rises with the expanding floor wave.
+function sealStars(g,a,runes,front,lift,opacity) {
+  if(opacity<=0) return;
+  g.globalCompositeOperation='lighter';
+  for(let i=0;i<runes.length;i++) {
+    if(!runes[i]) continue;
+    for(let j=12;j>=0;j--) {
+      const u=Math.max(0,lift-j*.014);
+      const angle=a+i*TAU/3+u*3.8-.052*j;
+      const depth=sin(angle);
+      if((depth>=0)!==front) continue;
+      const x=(20+8*u)*cos(angle);
+      const y=-10+depth*(7+4*u)-x*.16-58*u;
+      g.globalAlpha=Math.min(1,2*runes[i])*opacity*(1-j/13);
+      if(j) pixel(g,x,y,1,1+u,j>5?dusk[3]:tide[3]);
+      else {
+        wash(g,x,y,6,8,'#58dfffaa');
+        star(g,Math.round(x),Math.round(y),1+Math.round(u),'#d6ffff');
+      }
+    }
+  }
+  g.globalCompositeOperation='source-over';
+  g.globalAlpha=1;
+}
+
+function drawStars(g,a,{runes,release},front) {
+  const flight=Math.min(1,release*9,(1-release)*3);
+  sealStars(g,a,runes,front,0,1-flight);
+  if(flight>0) sealStars(g,a,runes,front,1-(1-release)**2,flight);
+}
+
+// Flatten opaque overlapping strokes before fading behind the player.
+// Reuse one pixel surface across frames, even during an activation.
+let surface;
+function drawSpirit(ctx,a,height,power,state) {
+  surface??=canvas(80,96);
+  const g=surface.getContext('2d');
+  g.setTransform(1,0,0,1,40,90);
+  g.clearRect(-40,-90,80,96);
+  if(!state.reduced) drawInflow(g,a,power);
+  drawStars(g,a,state,false);
+  current(g,a,1,height,power);
+  tongue(g,a,height,power);
+  current(g,a,-1,height,power);
+  heart(g,a,height,power);
+  for(let x=-10;x<=10;x++) {
+    const y=Math.round(2*cos(x*.15));
+    pixel(g,x,y-1,1,2,sin(5*a+x)>.3?tide[2]:tide[3]);
+    if(Math.abs(x)<6) pixel(g,x,y-1,1,1,tide[4]);
+  }
+  drawStars(g,a,state,true);
+  g.globalCompositeOperation='lighter';
+  wash(g,0,-height*.30,11,14+10*power,'#32eaff57');
+  if(power>0) {
+    g.globalAlpha=power;
+    wash(g,0,-height*.43,15,height*.64,'#45a8ff86');
+    g.globalAlpha=1;
+  }
+  g.globalCompositeOperation='source-over';
+  ctx.drawImage(surface,-40,-90);
+}
+
+export function drawSealFlame(ctx,y,time,state) {
+  const {arrival,charge,flare,reduced}=state;
   ctx.save();
   ctx.translate(0,y);
-  const t=reduced?.35:(time%cycle+cycle)%cycle;
-  const angle=t/cycle*TAU;
-  const energy=reduced?0:Math.max(arrival*.36,flare);
-  const height=idleHeight(angle)+energy*14;
-  const phase=t/cycle*poses.length;
-
-  // Composite the halo behind the crisp pixels and contain it within the altar.
+  const a=reduced?.65:(time%5)/5*TAU;
+  const power=Math.max(.46*arrival,flare);
+  const height=33+4*charge+22*power+3*sin(3*a)+1.8*cos(7*a);
+  const light=.72+.06*sin(3*a)+.10*charge+.18*power;
   ctx.save();
   ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha*=.86+energy*.14;
-  wash(ctx,0,-height*.45,30+energy*4,height*.57+5,'#328db266');
-  wash(ctx,0,-height*.44,14+energy*3,height*.44+3,'#51eaf36c');
+  ctx.globalAlpha*=Math.min(1,light);
+  wash(ctx,2,-height*.56,37+9*power,height*.54+10,'#5660ff9f');
+  wash(ctx,-1,-height*.36,25+6*power,height*.69,'#12e2ffae');
+  wash(ctx,0,1,40,16,'#38c9eeae');
   ctx.restore();
-  ellipse(ctx,'#43b6c88c',0,1,12+energy*3,3.5);
-  ellipse(ctx,'#a9f1e5ad',-1,.5,5.8+energy*2,2);
-  arc(ctx,0,0,17.5,5.4,.46,2.7,'#a2e2deaa',.85);
+
+  ellipse(ctx,'#087aafad',0,0,16,4.8);
+  ellipse(ctx,'#53f1ffcc',0,0,11+power*2,3);
+  arc(ctx,0,0,17.3,5.5,.37,2.72,'#92eaff',.85);
   if(!reduced) {
-    const ripple=t%2/2;
+    const u=(time*3/5)%1;
     ctx.save();
-    ctx.globalAlpha*=Math.sin(Math.PI*ripple)*(.47+energy*.20);
-    arc(ctx,0,.5,6+ripple*11,1.6+ripple*2.9,.19,2.9,'#afe8d9',.8);
+    ctx.globalAlpha*=sin(Math.PI*u)*.87;
+    arc(ctx,0,0,17-u*11,5.3-u*3.4,.12,2.96,'#d7ffff',.92);
     ctx.restore();
   }
-
-  shapeFlame(ctx,phase+1.47,-4,height*(.62+.14*Math.sin(2*angle)),.64,backColors,false);
-  shapeFlame(ctx,phase+.5,4,height*(.50+.12*Math.cos(2*angle)),-.65,backColors,false);
-  shapeFlame(ctx,phase,0,height,1+energy*.16,frontColors,true);
-  if(!reduced) drawMotes(ctx,t);
+  drawSpirit(ctx,a,height,power,state);
   ctx.restore();
 }

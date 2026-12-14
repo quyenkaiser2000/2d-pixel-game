@@ -17,7 +17,7 @@ const huyetPlanting={id:'huyet-phong',name:'Huyết Phong Trấn Mạch',x:3203,
   aura:['#a34e47','#ee9862','#ffedc2'],flow:'embers'};
 
 // These four trees are the named plantings maintained by the sect.
-const sacredPlantings=[
+export const sacredPlantings=[
   {id:'thanh-tam',name:'Thanh Tâm Cổ Tùng',x:1337.5,y:997,kind:'jade',seed:8105,
     asset:'thanhTam',size:.94,radius:110,planter:{rx:69,ry:25,dy:-1},signOffset:[10,47],
     aura:['#398374','#80daba','#d8ffdb'],flow:'spiral'},
@@ -77,8 +77,7 @@ const pockets=[
   [1480,1958,79,0],[1875,1969,78,0],[1637,1605,48,0],
   [472,736,81,2],[1050,611,81,2],[501,1019,53,2],
   [376,1507,67,3],[992,1782,72,3],[1054,1441,64,3],
-  [3090,480,68,4],[3652,470,83,4],[3578,771,63,4],
-  [2560,1282,68,5],[3135,1300,71,5],[2656,1571,54,5]
+  [3090,480,68,4],[3652,470,83,4],[3578,771,63,4]
 ];
 
 // The low growth fills small pockets instead of putting a uniform wall of trees along the paths.

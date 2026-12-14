@@ -2,7 +2,7 @@ import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/p
 import {ascentFlights,ascentLamps,entranceCourt} from './ascent-layout.js';
 import {beveled,outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
-import {peakInlays,peakMotes} from './peak-inlays.js';
+import {peakInlays} from './peak-inlays.js';
 import {ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
 import {drawRitualPlatform} from './ritual-array.js';
 
@@ -105,19 +105,6 @@ function drawMoonGround(ctx) {
   }
 }
 
-function motes(ctx,x,y,rx,ry,color,count,time) {
-  ctx.save();
-  for(let i=0;i<count;i++) {
-    const a=i*2.399,r=Math.sqrt((i+1)/count);
-    const px=x+Math.cos(a)*rx*r+Math.sin(time*.54+a)*8;
-    const py=y+Math.sin(a)*ry*r+Math.sin(time*.85+a)*5;
-    ctx.globalAlpha=.23+.34*(.5+.5*Math.sin(a+time*.85));
-    pixel(ctx,px,py,i%7===0?2:1,1,color);
-    if(i%7===0) pixel(ctx,px-1,py-1,1,3,color+'75');
-  }
-  ctx.restore();
-}
-
 function overlaps(view,bounds) {
   return view.x<bounds.x+bounds.w && view.x+view.w>bounds.x &&
     view.y<bounds.y+bounds.h && view.y+view.h>bounds.y;
@@ -130,11 +117,6 @@ export function createSectAmbience() {
     {bounds:ritualBounds,paint:drawRitualGround},
     {bounds:moonBounds,paint:drawMoonGround}
   ].map(layer=>({...layer,image:null}));
-  const particles=[...peakMotes,[1702,1940,178,82,'#fff2ad',21],[2580,629,245,133,'#d9f8ff',23]]
-    .map(spec=>{
-      const [x,y,rx,ry]=spec;
-      return {spec,bounds:{x:x-rx-8,y:y-ry-5,w:2*rx+16,h:2*ry+10}};
-    });
   function drawGround(ctx,x,y,w,h,time,reduced) {
     const view={x,y,w,h};
     for(const layer of layers) {
@@ -148,10 +130,6 @@ export function createSectAmbience() {
       }
       ctx.drawImage(layer.image,bounds.x,bounds.y);
       if(!reduced) layer.motion?.(ctx,time);
-    }
-    if(reduced) return;
-    for(const {spec,bounds} of particles) {
-      if(overlaps(view,bounds)) motes(ctx,...spec,time);
     }
   }
   return {drawGround};

@@ -1,4 +1,4 @@
-import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentFlights,ascentLandings,landingRails} from './ascent-layout.js';
 import {drawCitadelCourtFloor} from './citadel-court-art.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
@@ -7,13 +7,11 @@ import {libraryPond,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
 import {citadelFlights,courtAxis,courtStairs,lowerCourt,ring,upperCourt} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
 import {arc,beveled,diamond,outline,path,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
-import {drawSealConduits} from './seal-altar.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
 const imperial=['#4d504a9c','#515655','#e1c387','#faf0c4'];
 const silver=['#294d62a0','#3d6274','#9ec9cb','#e2f6ed'];
 const violet=['#433952aa','#484059','#c4abcd','#e6cce8'];
-const abyss=['#25223899','#373548','#9da9c3','#c6dded'];
 
 function stairMetal(ctx,stairs,colors) {
   const [,edge,metal]=colors;
@@ -186,37 +184,8 @@ function drawLibraryCourt(ctx) {
 }
 
 function drawAbyssCourt(ctx) {
-  const {x,y,braziers}=sealPlaza;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(2525,1137,661,534);
-  ctx.moveTo(x+37,y);
-  ctx.ellipse(x,y,37,21,0,0,TAU);
-  ctx.clip('evenodd');
-  wash(ctx,x,y-8,175,101,'#233153aa');
-  sealInlay(ctx,x,y-1,117,73,abyss,12);
-  for(let i=0;i<6;i++) {
-    const a=i*TAU/6, arcStart=a+.08,arcEnd=a+.56;
-    arc(ctx,x,y-1,124,78,arcStart,arcEnd,'#b3bbdfa0',2);
-    arc(ctx,x,y-1,130,82,arcStart,arcEnd,'#7160a1ad');
-  }
-  for(const [a,b] of [[0,-92],[-91,-48],[91,-48],[-88,53],[88,53],[0,88]]) {
-    const px=x+a,py=y+b;
-    diamond(ctx,px,py,9,5,'#222738');
-    diamond(ctx,px,py,5,3,'#9cbacf');
-  }
-  ctx.restore();
-  for(const [px,py] of braziers) {
+  for(const [px,py] of sealPlaza.braziers) {
     wash(ctx,px,py,49,26,'#ea9f6666');
-    arc(ctx,px,py,23,11,0,TAU,'#b89d8d82',1.3);
-  }
-  drawSealConduits(ctx);
-  for(const [px,py] of [[2708,1216],[3004,1198],[2650,1368],[3089,1335],[2595,1459],[3096,1536]]) {
-    const root=[[px-14,py+9],[px-3,py],[px-1,py-9],[px+10,py-14],[px+18,py-28]];
-    outline(ctx,root,'#272132',5,false);
-    outline(ctx,root,'#9679bb96',1.7,false);
-    detailLine(ctx,px-1,py-9,px+5,py-16,'#b197cbb5');
-    wash(ctx,px+2,py-8,22,18,'#b08ee84f');
   }
 }
 
@@ -232,12 +201,6 @@ function swordMotion(ctx,time) {
   movingArc(ctx,x,y+23,78,44,time,'#d0f7e4a8');
 }
 
-function abyssMotion(ctx,time) {
-  const {x,y}=sealPlaza;
-  movingArc(ctx,x,y-1,117,73,time,'#a7dfea99',3);
-  movingArc(ctx,x,y-1,89,55,-time*.7,'#c5aedb99');
-}
-
 export const peakInlays=[
   {bounds:{x:1430,y:1348,w:410,h:507},paint:drawAscentInlays},
   {bounds:{x:1168,y:554,w:1062,h:788},paint:drawHeavenCourt},
@@ -245,11 +208,11 @@ export const peakInlays=[
   {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:drawHerbGardenMotion},
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
     motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},
-  {bounds:{x:2525,y:1137,w:661,h:534},paint:drawAbyssCourt,motion:abyssMotion}
+  {bounds:{x:2636,y:1264,w:418,h:224},paint:drawAbyssCourt}
 ];
 
 export const peakMotes=[
-  [1626,1503,137,30,'#d0e8bd',14],[1698,674,341,98,'#f5ddb1',24],
-  [785,916,263,121,'#ccf6e4',19],[750,1544,275,117,'#e1f2b6',22],
-  [3414,632,278,96,'#dbdbf8',21],[2845,1362,186,119,'#d0c0ef',24]
+  [1626,1503,137,40,'jade',18],[1698,674,341,98,'dawn',34],
+  [785,916,263,121,'jade',29],[750,1544,275,117,'leaf',26],
+  [3414,632,278,96,'lilac',28],[2845,1362,186,119,'lilac',28]
 ];

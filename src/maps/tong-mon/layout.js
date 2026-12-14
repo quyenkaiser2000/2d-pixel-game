@@ -110,7 +110,7 @@ export const guides=[
   {id:'herbalist',name:'Dược sư',x:herbHall.x+138,y:herbHall.y-8,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'instructor',name:'Giáo tập Nội môn',x:1780,y:931,style:'gold'},
-  {id:'warden',name:'Hộ pháp',x:2740,y:1586,style:'red'}
+  {id:'warden',name:'Hộ pháp',x:sealGate.x-116,y:sealGate.y+3,style:'red'}
 ];
 export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:ritual.x, y:ritual.y, h:136, w:118, label:'Đá Thử Linh'};
 export const interactionRadius = 38;
@@ -129,8 +129,7 @@ export const signs=[
   {x:2078,y:1148,text:'→ Trấn Uyên'},
   {x:3025,y:679,text:'← Nguyệt Đài'},
   {x:798,y:1130,text:'↓ Linh Dược'},
-  {x:854,y:1449,text:'Vườn Linh Dược'},
-  {x:2748,y:1030,text:'↓ Trấn Uyên'}
+  {x:854,y:1449,text:'Vườn Linh Dược'}
 ];
 
 const foothills={id:'foothills',name:'Sơn môn',x:1700,y:2001,rx:393,ry:163};

@@ -31,7 +31,6 @@ export const maps = new Map([
       sectHallMountain:new URL('../../assets/maps/tong-mon/vach-nui-thien-mon.webp',import.meta.url).href,
       herbHall:new URL('../../assets/maps/tong-mon/linh-duoc-cac.webp',import.meta.url).href,
       herbFountain:new URL('../../assets/maps/tong-mon/linh-duoc-fountain.png',import.meta.url).href,
-      stairBrazier:new URL('../../assets/maps/tong-mon/tran-uyen-brazier.png',import.meta.url).href,
       swordWaterfall:new URL('../../assets/maps/tong-mon/van-kiem-waterfall.png?loop=2s-30fps',import.meta.url).href,
       swordSpout:new URL('../../assets/maps/tong-mon/van-kiem-spout.png?loop=2s-30fps',import.meta.url).href,
       huyetPhong:new URL('../../assets/maps/tong-mon/huyet-phong-tran-mach.webp',import.meta.url).href,

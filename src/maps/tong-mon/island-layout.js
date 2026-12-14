@@ -155,36 +155,37 @@ export function libraryHallSolidAt(x,y) {
   return Boolean(footprint && y>=footprint.back && y<footprint.front && !(section && side<half));
 }
 
-/* Trấn Uyên (dựng lại theo ảnh mẫu): sân bát giác đổ nát nâng cao, cổng đá cổ trên thềm bắc,
-   bệ lửa linh ở tâm, bốn lư lửa ở bốn góc, bậc thang nam. */
+// Trấn Uyên. Both causeways meet the northern flight. The gate faces south.
 export const sealPlaza={
   x:2845,y:1375, rx:215, ry:135, chamfer:92,
-  terrace:{x:2700,y:1500,w:290,face:1632,bottom:1646},
+  terrace:{x:2700,y:1500,w:290,face:1643,bottom:1666},
   north:{x:2800,w:90}, south:{x:2805,w:80,depth:34},
   pedestal:{rx:45,ry:23,cut:10},
   braziers:[[2688,1292],[3002,1292],[2688,1458],[3002,1458]]
 };
 export const sealStairBraziers=[
-  {type:'stair-brazier',x:2770,y:1626,phase:0},
-  {type:'stair-brazier',x:2920,y:1626,phase:19}
+  {type:'stair-brazier',x:2770,y:sealPlaza.terrace.face-6,phase:0},
+  {type:'stair-brazier',x:2920,y:sealPlaza.terrace.face-6,phase:19}
 ];
 export const sealStairBrazierBase={rx:18,ry:5};
 export const sealGate={type:'seal',x:sealPlaza.x,y:1616,width:268,name:'Trấn Uyên'};
+export const sealContact={id:'seal',x:sealGate.x,y:sealGate.y-20,label:'Chạm phong ấn'};
 export const sealGateFootprint={offset:62,halfWidth:21,back:-29,front:0};
-export const sealTerraceStair={x:sealPlaza.x,top:sealPlaza.terrace.face-1,bottom:1661,width:88,run:5,painted:true};
+export const sealTerraceStair={x:sealPlaza.x,top:sealPlaza.terrace.face-1,bottom:1691,width:88,run:7,painted:true};
 const sealNorthEdge=sealPlaza.y-sealPlaza.ry;
-export const sealNorthStair={x:sealPlaza.x,top:sealNorthEdge-26,bottom:sealNorthEdge+4,
-  width:sealPlaza.north.w,run:5,reverse:true,painted:true};
+export const sealNorthStair={x:sealPlaza.x,top:sealNorthEdge-38,bottom:sealNorthEdge+4,
+  width:sealPlaza.north.w,run:7,reverse:true,painted:true};
 
 export function sealPlazaEdge(x,y) {
   const {x:cx,y:cy,rx,ry,chamfer}=sealPlaza, a=rx-Math.abs(x-cx), b=ry-Math.abs(y-cy);
   return Math.min(a,b,(a+b-chamfer)/Math.SQRT2);
 }
 export function sealSolidAt(x,y) {
-  const {x:cx,y:cy,ry,terrace,north,south,pedestal,braziers}=sealPlaza;
+  const {x:cx,y:cy,terrace,north,pedestal,braziers}=sealPlaza;
   const e=sealPlazaEdge(x,y);
-  // lan can / tường đổ quanh sân, chừa lối bắc và nam
+  // Leave both stair mouths open but keep their side walls solid.
   if(e>-4 && e<4 && Math.abs(x-cx)>=north.w/2) return true;
+  if(y>=sealNorthStair.top && y<=sealNorthStair.bottom && Math.abs(Math.abs(x-cx)-north.w/2-3)<5) return true;
   const dx=Math.abs(x-cx),dy=Math.abs(y-cy);
   if(dx<=pedestal.rx && dy<=pedestal.ry && dx+dy<=pedestal.rx+pedestal.ry-pedestal.cut) return true;
   if(braziers.some(([bx,by])=>((x-bx)/15)**2+((y-by)/8)**2<1)) return true;
@@ -193,7 +194,7 @@ export function sealSolidAt(x,y) {
   // The center stairs interrupt the retaining wall, with solid stone on either side.
   const stairSide=Math.abs(x-sealTerraceStair.x)-sealTerraceStair.width/2;
   if(y>=terrace.face && y<terrace.bottom && x>terrace.x && x<terrace.x+terrace.w && stairSide>=-2) return true;
-  if(y>=terrace.bottom && y<sealTerraceStair.bottom && Math.abs(stairSide)<2) return true;
+  if(y>=terrace.bottom && y<sealTerraceStair.bottom && Math.abs(stairSide-3)<5) return true;
   if(y>terrace.y+12 && y<terrace.bottom && (Math.abs(x-terrace.x)<4 || Math.abs(x-terrace.x-terrace.w)<4)) return true;
   return false;
 }

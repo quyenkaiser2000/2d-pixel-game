@@ -1,6 +1,7 @@
 import {clamp, randomFrom} from '../../engine/pixels.js';
 import {mapWidth} from './layout.js';
 import {ascentFlights} from './ascent-layout.js';
+import {sealCliff} from './tran-uyen-cliff.js';
 
 const grass=[
   [84,115,86],[137,144,120],[66,108,104],
@@ -174,6 +175,7 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
 export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
   const art=ctx.createImageData(w,h), data=art.data;
   const sample=sampleClimate(left,top,w,h,stepX,stepY), weather=new Float32Array(5);
+  const cliff=sealCliff(land,field,left,top,w*stepX,h*stepY);
   for(let row=0;row<h;row++) {
     const y=top+row*stepY, drift=y*.054+Math.sin(y*.028)*8, wave=Math.sin(y*.041)*4;
     const flight=ascentFlights.find(({top,bottom})=>y>top && y<bottom);
@@ -181,10 +183,15 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
       const x=left+col*stepX, margin=land.marginAt(x,y), i=(row*w+col)*4;
       const grain=(((x*739 ^ y*1531 ^ (x*y*71))>>>3)&7)*.52-1.82;
       sample(x,y,weather);
-      if(margin>0) paintMeadow(data,i,land,x,y,margin,weather,grain,flight);
+      if(margin>0) {
+        paintMeadow(data,i,land,x,y,margin,weather,grain,flight);
+        if(cliff && margin<14 && land.biomeAt(x,y)===5) cliff.rim(data,i,x,y,margin,grain);
+      }
+      else if(cliff && y>=cliff.frontAt(x)) cliff.face(data,i,x,y,weather,grain);
       else paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
       data[i+3]=255;
     }
   }
+  if(cliff && stepX===1 && stepY===1) cliff.details(data,left,top,w,h);
   ctx.putImageData(art,0,0);
 }

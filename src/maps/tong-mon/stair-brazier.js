@@ -1,16 +1,15 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {drawLotusFire,drawLotusFloor,drawLotusLight,flameFrame,lotusFireRise,lotusTones} from '../../effects/lotus-fire.js';
 import {arc,beveled,diamond,outline,path,wash} from './inlay-art.js';
 import {sealPlaza,sealStairBrazierBase} from './island-layout.js';
 import {ritualBrazierBase} from './plaza-layout.js';
 
-// The PixelFX atlas packs color, aerial light, and the floor glow in each cell.
-const width=112,height=148,columns=12,floorTop=128,floorHeight=height-floorTop;
-const originX=56,originY=136,cellHeight=height*2+floorHeight,frameCount=90;
-export const stairBrazierHeight=originY;
-const courtScale=.67,courtLift=9;
-export const courtBrazierHeight=Math.ceil(originY*courtScale+courtLift);
-const ritualScale=.61,ritualLift=20;
-export const ritualBrazierHeight=Math.ceil(originY*ritualScale+ritualLift);
+const courtScale=.67,ritualScale=.61;
+const bowlHeight=25,ritualBowlHeight=36;
+export const stairBrazierHeight=bowlHeight+lotusFireRise;
+export const courtBrazierHeight=bowlHeight+Math.ceil(lotusFireRise*courtScale);
+export const ritualBrazierHeight=ritualBowlHeight+Math.ceil(lotusFireRise*ritualScale);
+const width=112,originX=width/2,originY=stairBrazierHeight,height=originY+12;
 
 const lotusX=26,lotusY=38;
 
@@ -35,7 +34,7 @@ function createLotus() {
   detailLine(back,-11,-3,-7,-3,'#b29b9c');
   detailLine(back,7,-3,11,-3,'#81697b');
 
-  // The far petals sit behind the original burning coals.
+  // The far petals sit behind the heart of the flame.
   ellipse(back,'#352638',0,-25,18,5);
   for(const side of [-1,1]) {
     const mirror=points=>points.map(([x,y])=>[x*side,y]);
@@ -174,84 +173,50 @@ function createRitualBrazier() {
 }
 
 const fixtures={
-  'stair-brazier':{scale:1,lift:0,light:1,height:142,reach:74,build:createLotus},
-  'seal-brazier':{scale:courtScale,lift:courtLift,light:.78,height:courtBrazierHeight+6,reach:56,build:createCourtBrazier},
-  'ritual-brazier':{scale:ritualScale,lift:ritualLift,light:.62,height:ritualBrazierHeight,reach:43,build:createRitualBrazier}
+  'stair-brazier':{scale:1,coalY:-bowlHeight,colors:lotusTones.vermilion,light:1,reach:74,build:createLotus},
+  'seal-brazier':{scale:courtScale,coalY:-bowlHeight,colors:lotusTones.vermilion,light:.97,reach:56,build:createCourtBrazier},
+  'ritual-brazier':{scale:ritualScale,coalY:-ritualBowlHeight,colors:lotusTones.gold,light:.80,reach:43,build:createRitualBrazier}
 };
 
-function frameAt(item,time,reduced) {
-  const index=(reduced?0:Math.floor(time*30)+item.phase)%frameCount;
-  return {sx:index%columns*width,sy:Math.floor(index/columns)*cellHeight};
-}
-
-export function drawRitualBrazierGround(ctx,item,sheet,time,reduced) {
-  const {x,y}=item;
-  const {sx,sy}=frameAt(item,time,reduced);
-  const top=y+(floorTop-originY)*ritualScale;
+export function drawBrazierGround(ctx,item,time,reduced) {
+  const {x,y,type}=item;
+  const {scale,colors}=fixtures[type];
+  const frame=flameFrame(time,item.phase,reduced);
   ctx.save();
-  const pulse=reduced?.79:.81+.12*Math.sin(time*2.6+item.phase*.17);
-  ctx.globalAlpha*=pulse;
-  wash(ctx,x+1,y+2,28,14,'#e8a35a45');
-  if(sheet) {
+  if(type==='ritual-brazier') {
+    wash(ctx,x+1,y+2,28,14,'#e8a35a45');
     ctx.beginPath();
     ctx.ellipse(x,y+2,26,13,0,0,Math.PI*2);
-    ctx.clip();
-    ctx.globalCompositeOperation='lighter';
     ctx.globalAlpha*=.55;
-    ctx.drawImage(sheet,sx,sy+height*2,width,floorHeight,x-originX*ritualScale,top,
-      width*ritualScale,floorHeight*ritualScale);
-  }
-  ctx.restore();
-}
-
-export function drawTranUyenBrazierGround(ctx,item,sheet,time,reduced) {
-  const {sx,sy}=frameAt(item,time,reduced);
-  const inCourt=item.type==='seal-brazier',scale=inCourt?courtScale:1;
-  const x=item.x-originX*scale,top=item.y+(floorTop-originY)*scale;
-  ctx.save();
-  if(inCourt) {
+  } else if(type==='seal-brazier') {
     const {x,y,rx,ry,chamfer}=sealPlaza;
     path(ctx,beveled(x,y,rx,ry,chamfer));
     ctx.globalAlpha*=.75;
   } else {
     ctx.beginPath();
-    ctx.rect(x,top,width,sealPlaza.terrace.face-top);
+    ctx.rect(x-originX,y-14,width,sealPlaza.terrace.face-y+14);
   }
   ctx.clip();
-  ctx.globalCompositeOperation='lighter';
-  ctx.drawImage(sheet,sx,sy+height*2,width,floorHeight,x,top,width*scale,floorHeight*scale);
+  drawLotusFloor(ctx,colors,frame,x,y,scale);
   ctx.restore();
 }
 
-function drawFire(ctx,sheet,sx,sy,x,y,fixture) {
+function drawFire(ctx,frame,x,y,fixture) {
   const {rear,front,anchorX=lotusX,anchorY=lotusY}=fixture.art??=fixture.build();
-  const {scale,lift,light}=fixture;
+  const {scale,coalY,colors,light}=fixture;
   const left=x-anchorX,top=y-anchorY;
-  const flameX=Math.round(x-originX*scale),flameY=Math.round(y-originY*scale-lift);
   ctx.drawImage(rear,left,top);
-  if(!sheet) {
-    const coal=y+Math.round(-25*scale-lift);
-    polygon(ctx,'#d67643',[[x-8,coal],[x-5,coal-8],[x-3,coal-20],
-      [x+3,coal-12],[x+6,coal-15],[x+9,coal-2],[x+4,coal+1]]);
-    polygon(ctx,'#ffdf8c',[[x-5,coal],[x-1,coal-13],[x+5,coal-4],[x+3,coal+1]]);
-    ctx.drawImage(front,left,top);
-    return;
-  }
-  ctx.drawImage(sheet,sx,sy,width,height,flameX,flameY,width*scale,height*scale);
+  drawLotusFire(ctx,colors,frame,x,y+coalY,scale);
   ctx.drawImage(front,left,top);
-  ctx.save();
-  ctx.globalCompositeOperation='lighter';
-  ctx.globalAlpha*=light;
-  ctx.drawImage(sheet,sx,sy+height,width,height,flameX,flameY,width*scale,height*scale);
-  ctx.restore();
+  drawLotusLight(ctx,colors,frame,x,y+coalY,scale,light);
 }
 
 let maskedFire;
-export function drawSectBrazier(ctx,item,sheet,time,reduced,hero) {
-  const {sx,sy}=frameAt(item,time,reduced),fixture=fixtures[item.type];
+export function drawSectBrazier(ctx,item,time,reduced,hero) {
+  const frame=flameFrame(time,item.phase,reduced),fixture=fixtures[item.type];
   const dx=hero.x-item.x,dy=hero.y-item.y;
-  if(dy>=0 || dy< -fixture.height || Math.abs(dx)>fixture.reach) {
-    drawFire(ctx,sheet,sx,sy,item.x,item.y,fixture);
+  if(dy>=0 || dy< -item.h || Math.abs(dx)>fixture.reach) {
+    drawFire(ctx,frame,item.x,item.y,fixture);
     return;
   }
   // Soften only the overlap when a player is behind the flame.
@@ -259,7 +224,7 @@ export function drawSectBrazier(ctx,item,sheet,time,reduced,hero) {
   const layer=maskedFire.getContext('2d');
   layer.imageSmoothingEnabled=false;
   layer.clearRect(0,0,width,height);
-  drawFire(layer,sheet,sx,sy,originX,originY,fixture);
+  drawFire(layer,frame,originX,originY,fixture);
   layer.save();
   layer.translate(originX+dx,originY+dy-24-(hero.jumpHeight??0));
   layer.scale(21,35);
@@ -274,5 +239,3 @@ export function drawSectBrazier(ctx,item,sheet,time,reduced,hero) {
   layer.restore();
   ctx.drawImage(maskedFire,item.x-originX,item.y-originY);
 }
-
-export const drawTranUyenBrazier=drawSectBrazier;

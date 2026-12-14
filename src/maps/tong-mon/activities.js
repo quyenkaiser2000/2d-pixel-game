@@ -6,6 +6,7 @@ import {learnIntroCultivation, starterStones} from '../../characters/intro-culti
 import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
 import {guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
+import {sealContact as seal} from './island-layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
 import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 
@@ -125,7 +126,6 @@ export function createJourney(state,hero,hud,training,runes) {
   const teaching=()=>hero.player?.spiritRoots.awakened && !hero.player.cultivation.initiation.learned;
   restoreHits(training,trainingHits);
   restoreHits(runes,runeHits);
-  const seal={id:'seal', x:2845,y:1596,label:'Chạm phong ấn'};
   const sealReady=()=>state.sealed || runeHits.size===runes.length;
 
   function say(message) {

@@ -332,19 +332,3 @@ export function drawBanner(ctx,x,y,muted=false) {
   detailLine(ctx,x,y-31,x-4,y-36,'#edc989');
   pixel(ctx,x-2,y-60,5,3,'#dbb477');
 }
-
-export function drawRune(ctx,item,opacity=1) {
-  const {x,y,recoil}=item;
-  const active=item.hitCount>0;
-  ctx.save();
-  ctx.globalAlpha*=opacity;
-  ellipse(ctx,'#2d294769',x,y,19,5);
-  polygon(ctx,'#392f46',[[x-13,y],[x-17,y-21],[x-6,y-36],[x+6,y-38],[x+17,y-24],[x+13,y]]);
-  polygon(ctx,'#746689',[[x-14,y-20],[x-5,y-34],[x+6,y-36],[x+13,y-23],[x+4,y-19],[x-6,y-20]]);
-  const lit=active?'#bcf6df':'#b99ec4';
-  ellipse(ctx,recoil>.1?'#a8ede268':active?'#8cd8cc38':'#ab81bd23',x,y-19,10,12);
-  for(const [ax,ay,bx,by] of [[-6,-25,0,-28],[0,-28,6,-22],[6,-22,-4,-17],[-4,-17,2,-11]]) {
-    detailLine(ctx,x+ax,y+ay,x+bx,y+by,lit);
-  }
-  ctx.restore();
-}

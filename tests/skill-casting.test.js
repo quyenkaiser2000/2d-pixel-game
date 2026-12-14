@@ -28,6 +28,17 @@ test('Kỹ năng chỉ tiêu Chân khí và bắt đầu hồi chiêu khi phiên
   assert.equal(remaining(hero.player, skill.id), 6);
 });
 
+test('Đặt lại hồi chiêu chỉ tác động nhân vật chuyển cảnh và không hoàn lại Chân khí', () => {
+  const hero = readyHero(), other = readyHero();
+  const {cast, remaining, reset} = createSkillCasting(() => 1);
+  for(const actor of [hero,other]) assert.equal(cast(actor,2,()=>true),true);
+  reset(hero.player);
+  assert.equal(remaining(hero.player,skill.id),0);
+  assert.equal(remaining(other.player,skill.id),6);
+  assert.equal(hero.qi,18);
+  assert.equal(cast(hero,2,()=>true),true);
+});
+
 test('Hồi chiêu đi theo kỹ năng khi chuyển ô và được giữ riêng cho từng nhân vật', () => {
   let time = 3;
   const hero = readyHero();

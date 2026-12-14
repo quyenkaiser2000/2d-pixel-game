@@ -17,7 +17,6 @@ import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-i
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
 import {createTowerBattle,towerStart} from './enemies.js';
-import {pickCobra} from './cobra-art.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -32,9 +31,17 @@ const actions={
 const arts=['rift-slash','star-vortex','myriad-swords'];
 const seconds=towerTimeLimit/1000;
 
+// The raised hood, neck and wider coils share a single target. Leave the
+// combat radius alone so clicking the silhouette doesn't extend melee reach.
+function pickCobra(x,y) {
+  return (x/47)**2+((y+69)/29)**2<=1 ||
+    (x/22)**2+((y+38)/21)**2<=1 ||
+    (x/56)**2+((y+15)/21)**2<=1;
+}
+
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
-export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',elementCooldowns,
+export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',
   input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
@@ -67,12 +74,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const {hero}=character;
   hero.direction=-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
-  // Effects belong to this attempt. Only the account's cooldown uses wall time
-  // and survives a change of floor or a return to the world.
-  const elementTime=()=>now+elapsed()*1000;
+  // Every attempt gets a new actor, skill book and combat clock. Even the
+  // lotus cooldown is local to this floor, including retries and weekly runs.
+  const elementTime=()=>elapsed()*1000;
   const elements=()=>elementSnapshot(actor,elementTime(),{self:true});
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player),
-    accountId,elementCooldowns,spiritRoots:player.spiritRoots,
+    accountId,spiritRoots:player.spiritRoots,
     restoreElementQi(amount){hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
   const pet=companion(actor),mount=createMountCombat();
@@ -236,7 +243,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       const hit=available().find(e=>{
         if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
         if(e.kind==='cobra') return pickCobra(x-e.x,y-e.y);
-        if(e.kind==='bear') return ((e.x-x)/46)**2+((e.y-46-y)/56)**2<=1;
+        if(e.kind==='bear') return ((e.x-x)/50)**2+((e.y-48-y)/61)**2<=1;
         return Math.hypot(e.x-x,e.y-18-y)<=e.radius+18;
       });
       if(hit) lock=hit.id;

@@ -912,7 +912,33 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
 
   const send = (ws, data) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(data));
-  const towerRooms=createTowerRooms({players,send,store:persistence?.tower});
+  const towerRooms=createTowerRooms({players,send,store:persistence?.tower,resetWorldSkills});
+
+  // Only an accepted tower transition may reset world timers. Some skills
+  // store their deadlines on shared PvE health, others on a connection.
+  function resetWorldSkills(player) {
+    for(const key of ['flyingSwordReadyAt','swordDomainReadyAt','heavenBladeReadyAt',
+      'goldenWolfReadyAt','guardReadyAt','moonSwordReadyAt']) {
+      delete player[key];
+      delete player.health[key];
+    }
+    const account=player.account??player.id;
+    for(const locks of [heavenSwordLocks,guardianSwordLocks,swordLungeLocks]) locks.delete(account);
+    for(const action of Object.keys(swordArts)) swordArtLocks.delete(artLockKey(player,action));
+    mountCombat.reset(player);
+    player.craneReadyAt=0;
+    player.combatRide=undefined;
+    // A cast left at the gate must not fire again after a quick exit.
+    endGuardianSword(player);
+    player.guard=createGuardState();
+    player.flyingSwords.clear();
+    player.moonSword=player.heavenSword=player.swordLunge=undefined;
+    player.swordArts=player.swordPose=player.bladeLock=undefined;
+    player.riftStart=player.riftDash=player.groundDash=player.technique=undefined;
+    for(const casts of [domains,heavenBlades,goldenWolves]) {
+      for(let i=casts.length-1;i>=0;i--) if(casts[i].player===player) casts.splice(i,1);
+    }
+  }
   // Báo người nhận đồ vừa rơi (quái vùng, dơi, rương bí cảnh, Côn Tổ); client tự nhận vào túi.
   // gifts null nghĩa là đã hết lượt thưởng của nguồn này trong khung giờ hoặc ngày.
   function deliverLoot({source,event,accountId,gifts,damage,ineligible}) {

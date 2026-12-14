@@ -170,7 +170,8 @@ export function createMountCombat() {
       const effect=makeEffect(player,pet,now);
       (player.mountEffects??={})[slot]=effect;
       const duration=effect.cooldown;
-      for (const key of keys(player,slot,pet.animal)) timers.set(key,{readyAt:now+duration,duration});
+      const entry={accountId:player.accountId,readyAt:now+duration,duration};
+      for (const key of keys(player,slot,pet.animal)) timers.set(key,entry);
       if (effect.id==='thanh-phong') cleanse=true;
     }
     return cleanse;
@@ -193,5 +194,9 @@ export function createMountCombat() {
   function expire(now) {
     for (const [key,timer] of timers) if (timer.readyAt<=now) timers.delete(key);
   }
-  return {cast,snapshot,expire};
+  function reset(player) {
+    for(const [key,entry] of timers) if(entry.accountId===player.accountId) timers.delete(key);
+    player.mountEffects=player.supportPending=player.craneReturnedAt=undefined;
+  }
+  return {cast,snapshot,expire,reset};
 }

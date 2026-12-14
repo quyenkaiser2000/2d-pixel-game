@@ -12,9 +12,9 @@ const profile=(convergenceAwakened=true)=>({
   tier:'luyen-khi-4',skills:{learned:slots,slots},
   spiritRoots:{awakened:true,rootIds:fiveElements.map(e=>e.id),convergenceAwakened}
 });
-function challenge({awakened=true,now=5000,elementCooldowns=new Map()}={}) {
+function challenge({awakened=true,now=5000,floor=1,weekly=false}={}) {
   const {player}=restorePlayer(profile(awakened));
-  return createTowerDuel(player,{floor:1,now,accountId:7,elementCooldowns});
+  return createTowerDuel(player,{floor,weekly,now,accountId:7});
 }
 
 function cast(duel,act,seconds) {
@@ -35,9 +35,8 @@ test('Trong tháp, chém thường và nhân vật chưa thức tỉnh không t�
   }
 });
 
-test('Kiếm Vực chỉ tích một hành khi trúng, đủ năm chiêu thì nổ sen và giữ hồi chiêu qua lượt tháp',()=>{
-  const elementCooldowns=new Map();
-  const duel=challenge({elementCooldowns});
+test('Ngũ Hành chỉ hồi trong lượt hiện tại, bắt đầu lại khi đánh lại, đổi tầng và vào tháp tuần',()=>{
+  const duel=challenge();
   assert.equal(cast(duel,'sword-domain',.5).ng??0,0);
   duel.advance(.5);
   const first=duel.snapshot().hero;
@@ -64,23 +63,42 @@ test('Kiếm Vực chỉ tích một hành khi trúng, đủ năm chiêu thì n�
   assert.equal(after.qi,fifth.qi+convergence.qi);
   assert.equal(after.ng??0,0);
   assert.ok(after.ngCooldown>29000 && after.ngCooldown<=convergence.cooldownMs);
-  const next=challenge({elementCooldowns,now:5000+duel.elapsed()*1000+1000});
-  const locked=cast(next,'sword-domain',1);
-  assert.equal(locked.ng??0,0);
-  assert.ok(locked.ngCooldown>27000 && locked.ngCooldown<=28000);
+  duel.advance(1);
+  assert.ok(duel.snapshot().hero.ngCooldown>28000);
+  for(const options of [{floor:1},{floor:2},{floor:1,weekly:true}]) {
+    const next=challenge({...options,now:5000+duel.elapsed()*1000});
+    assert.equal(next.snapshot().hero.ngCooldown??0,0);
+    next.hero.x=next.focus().x+60;
+    assert.equal(cast(next,'sword-domain',1).ng,1);
+  }
 });
 
-test('Vào phòng tháp chỉ mang theo hồi chiêu của đúng tài khoản, không mang các hành tích ngoài map',async()=>{
-  const ws={},now=Date.now(),out=[];
+test('Chỉ vào và rời phòng hợp lệ mới xóa hồi chiêu của đúng người chơi',async()=>{
+  const ws={},now=Date.now(),out=[],resets=[];
   const player={accountId:7,map:'tong-mon',state:towerKeeper,health:{hp:100},elementCycle:{count:3},
     elementCooldowns:new Map([[7,now+8500],[8,now+14000]])};
   const rooms=createTowerRooms({
     players:new Map([[ws,player]]),send:(_,message)=>out.push(message),
-    store:async()=>({ok:true,tower:{},progress:profile()})
+    store:async(_,command)=>command.floor===3?{ok:false}:{ok:true,tower:{},progress:profile()},
+    resetWorldSkills:p=>resets.push(p.accountId)
   });
-  await rooms.request(ws,player,{request:1,command:{type:'start',floor:1}},now);
-  const {hero}=out[0].result.snapshot;
-  assert.equal(hero.ngCooldown,8500);
+  await rooms.request(ws,player,{request:1,command:{type:'view'}},now);
+  await rooms.request(ws,player,{request:2,command:{type:'start',floor:3}},now);
+  assert.deepEqual(resets,[]);
+  assert.equal(player.elementCycle.count,3);
+  assert.equal(player.elementCooldowns.get(7),now+8500);
+  await rooms.request(ws,player,{request:3,command:{type:'start',floor:1}},now);
+  const {runId,snapshot:{hero}}=out.at(-1).result;
+  assert.equal(hero.ngCooldown??0,0);
   assert.equal(hero.ng??0,0);
   assert.equal(player.elementCycle,undefined);
+  assert.equal(player.elementCooldowns.has(7),false);
+  assert.deepEqual(resets,[7]);
+  player.elementCooldowns.set(7,now+8500);
+  rooms.input(ws,{runId:'stale',leave:true},now);
+  assert.equal(player.elementCooldowns.get(7),now+8500);
+  rooms.input(ws,{runId,leave:true},now);
+  assert.equal(rooms.active(ws),false);
+  assert.deepEqual(resets,[7,7]);
+  assert.deepEqual([...player.elementCooldowns],[[8,now+14000]]);
 });

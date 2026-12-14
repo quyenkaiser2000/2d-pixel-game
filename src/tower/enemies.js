@@ -1,12 +1,12 @@
-import {directions} from '../characters/directions.js';
+import {directionFromVector,directions} from '../characters/directions.js';
 import {clamp} from '../engine/pixels.js';
 
 // The same skill ids drive targeting, the visual warnings and their sound cues.
 const skills={
   rush:['Lang Đột','Né ngang khi sói hạ vai lao tới.'],
   bite:['Liên Nha','Rời vòng đỏ để tránh cả hai cú cắn.'],
-  spit:['Độc Tiễn','Phun một tia độc dài theo hướng đã ngắm.'],
-  venom:['Độc Đàm','Để lại vũng độc gây sát thương theo nhịp.'],
+  spit:['Độc Tiễn','Né ngang khỏi đường độc đã đánh dấu.'],
+  venom:['Độc Đàm','Tránh vũng độc tím trong 4,5 giây.'],
   quake:['Chấn Địa','Nện đất gây choáng. Nhảy hoặc lướt qua sóng.'],
   claw:['Thiết Trảo','Quét vuốt về phía trước. Né ngang khỏi vùng đỏ.'],
   leap:['Phi Thân','Nhảy bổ vào vị trí đã đánh dấu.'],
@@ -40,8 +40,8 @@ function guardian(name,kind,tip,ids,cooldowns) {
 
 export const towerBosses=[
   guardian('Trúc Lâm Lang','wolf','Lách ngang cú lao rồi phản công từ sườn.',['rush','bite'],{rush:6,bite:2}),
-  guardian('Thanh Độc Xà','cobra','Dẫn các vũng độc ra rìa sân để giữ lối đi.',['spit','venom']),
-  guardian('Thiết Bì Hùng','bear','Nhảy qua sóng chấn động rồi áp sát.',['quake','claw']),
+  guardian('Thanh Độc Xà','cobra','Dẫn các vũng độc ra rìa sân để giữ lối đi.',['spit','venom'],{spit:3,venom:7}),
+  guardian('Thiết Bì Hùng','bear','Nhảy qua sóng chấn động rồi áp sát.',['quake','claw'],{quake:7,claw:2.5}),
   guardian('Bạch Viên','ape','Rời vòng đá rơi, chờ vượn tiếp đất để đánh.',['leap','rock']),
   guardian('Thanh Mộc Thụ Yêu','treant','Đánh dồn khi hoa nở. Dưới nửa máu, nó còn gọi gai.',['root','vine','mend','briar']),
   guardian('Huyết Nha Lang Vương','alpha','Diệt đàn sói, tránh gai rồi né cú lao kế tiếp.',['pack','howl','rush','bite']),
@@ -60,8 +60,7 @@ const floorStats=[
 ];
 
 const rotation={
-  cub:['bite'], cobra:['spit','venom','spit'],
-  bear:['quake','claw','claw'], ape:['leap','rock','rock'],
+  cub:['bite'], ape:['leap','rock','rock'],
   treant:['root','vine','vine','mend'], alpha:['pack','howl','rush','bite','bite','rush'],
   rhino:['ram','ram','tremor','snare'], panther:['veil','rake','gust','snare'],
   jade:['venom','spit','spit'], ivory:['frost','bond','frost'],
@@ -72,9 +71,10 @@ const transformed=['bloom','vine','haven','briar'];
 const frenzied=['thicket','vine','thicket','bloom','thicket','haven'];
 const sizes={wolf:23,cobra:23,bear:28,ape:24,treant:31,alpha:30,rhino:34,panther:24,
   jade:22,ivory:22,king:36,cub:15,sapling:17};
-const speeds={wolf:122,cub:139,bear:85,alpha:143,panther:164,king:92,rhino:113};
+const speeds={wolf:122,cub:139,cobra:84,bear:85,alpha:143,panther:164,king:92,rhino:113};
 const approach={bite:42,claw:61,quake:76,bloom:87,tremor:83};
-const rushRange=345;
+const rushRange=345,spitRange=538;
+export const hasGuardianArt=kind=>kind==='wolf' || kind==='cobra' || kind==='bear';
 // Lay out the opening across the screen, away from the boss meter.
 export const towerStart=guardian=>guardian===1?[589,282]:[602,320];
 const floorPoint=(x,y)=>({x:clamp(x,128,832),y:clamp(y,104,536)});
@@ -115,8 +115,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const enemy={id:'tower-'+(++serial),name,kind,x,y,hp:maxHp,maxHp,boss:isBoss,defense,
       radius:sizes[kind],phase:1,facing:x<=480?1:-1,hidden:false,shield:false,
       moving:false,lift:0,hurt:0,windup:0,skill:'',bound:0};
-    if(kind==='wolf') {
-      enemy.cooldowns={rush:0,bite:0};
+    if(isBoss && boss.skills.every(skill=>skill.cooldown>0)) {
+      enemy.cooldowns=Object.fromEntries(boss.skills.map(skill=>[skill.id,0]));
       enemy.cooldownDurations=Object.fromEntries(boss.skills.map(skill=>[skill.id,skillCooldown(skill,modifier)]));
     }
     enemies.push(enemy);
@@ -225,8 +225,9 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   function prepare(enemy,hero,skill) {
     const state=ai.get(enemy);
     const {x,y,kind,phase}=enemy;
-    const length=distance(hero,enemy) || 1;
-    const dx=(hero.x-x)/length,dy=(hero.y-y)/length;
+    const distanceToHero=distance(hero,enemy);
+    const length=distanceToHero || 1;
+    const dx=!distanceToHero && kind==='cobra'?enemy.facing:(hero.x-x)/length,dy=(hero.y-y)/length;
     const ahead=range=>floorPoint(x+dx*range,y+dy*range);
     const rage=kind==='king' && phase>=3;
     const speed=haste*(rage?1.17:1);
@@ -253,7 +254,15 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         recovery=cub?1.5:1.13;
         break;
       }
-      case 'spit': line(538,27,.84,1.05);break;
+      case 'spit': {
+        if(kind!=='cobra') {line(spitRange,27,.84,1.05);break;}
+        // Stop at the first edge along the aim ray. Clamping x and y
+        // separately rotates a diagonal shot away from the marked player.
+        const edge=(at,dir,min,max)=>dir===0?Infinity:((dir>0?max:min)-at)/dir;
+        const reach=Math.min(spitRange,edge(x,dx,110,850),edge(y,dy,88,552));
+        mark(enemy,{x:x+dx*reach,y:y+dy*reach},27,.84,1.05);
+        break;
+      }
       case 'frost': line(525,27,.96,.82);break;
       case 'venom': {
         const pool=circle(hero,65,1,.54);
@@ -317,6 +326,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     }
     state.wait=recovery/speed;
     state.cast=active;
+    if(kind==='bear' || kind==='cobra') active.direction=directionFromVector(dx,dy) || enemy.facing;
     // Start once at windup. Both delayed bite impacts belong to this cast.
     if(enemy.cooldowns) enemy.cooldowns[skill]=enemy.cooldownDurations[skill];
     enemy.skill=skill;
@@ -350,15 +360,22 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     let cycle=rotation[kind];
     if(kind==='treant' && phase>1) cycle=lateTreant;
     if(kind==='king' && phase>2) cycle=phase===3?transformed:frenzied;
-    // While Lang Đột recharges, pursue the target even if Liên Nha is also cooling down.
-    const skill=kind==='wolf' ? (enemy.cooldowns.rush>0?'bite':'rush') : cycle[state.index%cycle.length];
     const range=distance(hero,enemy);
+    let skill;
+    if(kind==='wolf') skill=enemy.cooldowns.rush>0?'bite':'rush';
+    else if(kind==='bear') skill=enemy.cooldowns.quake>0?'claw':'quake';
+    else if(kind==='cobra') {
+      // Open with a straight shot, then place a pool as soon as it is ready.
+      const poolReady=!enemy.cooldowns.venom && (state.index>0 || range>spitRange);
+      skill=poolReady?'venom':'spit';
+    } else skill=cycle[state.index%cycle.length];
     const speed=speeds[kind]??0;
-    const reach=kind==='wolf' && skill==='rush'?rushRange:approach[skill];
+    const reach=kind==='wolf' && skill==='rush'?rushRange:
+      kind==='cobra' && skill==='spit'?(enemy.cooldowns.spit?224:spitRange):approach[skill];
     enemy.moving=false;
     state.wait-=dt;
     // Allow for diagonal steps ending a fraction of a pixel outside melee range.
-    const closing=kind==='wolf'?range>reach+1e-6:range>reach && state.wait>-3.5;
+    const closing=enemy.cooldowns?range>reach+1e-6:range>reach && state.wait>-3.5;
     if(reach && closing && state.wait<.65) {
       if(enemy.bound>0) return;
       const velocity=speed*(kind==='king' && phase>=3?1.66:1);

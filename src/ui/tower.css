@@ -1,6 +1,6 @@
-@import url("./tower-wolf-panel.css");
+@import url("./tower-guardian-panel.css");
 
-@import "./tower-wolf-hud.css";
+@import "./tower-guardian-hud.css";
 
 #tower-dialog {
   --gap:clamp(10px,1.2vw,20px);

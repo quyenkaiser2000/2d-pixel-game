@@ -5,8 +5,7 @@ import {loadAtlases} from '../engine/assets.js';
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {techniques} from '../skills/sword-combo.js';
 import {drawBossPreview} from '../tower/boss-art.js';
-import {loadCobraArt} from '../tower/cobra-art.js';
-import {loadBearArt} from '../tower/bear-art.js';
+import {loadGuardianArt,drawGuardianPreview} from '../tower/guardian-art.js';
 import {loadWolfPreview} from '../tower/wolf-art.js';
 import {createWolfPreview} from '../tower/wolf-preview.js';
 import {drawTowerEffect,drawTowerLook,drawTowerTitle} from './tower-title.js';
@@ -153,7 +152,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   const fight={direction:1,index:-1,age:0};
   let actor,renderer,frame,stopped=false;
   const densityFactor=[1,2,3].includes(floor)?2:1;
-  let base=ground,scale=1,wolf,cobra,bear;
+  let base=ground,scale=1,wolf,guardian;
   backdrop??=forest();
   function draw(now) {
     frame=undefined;
@@ -178,16 +177,10 @@ export function animateTowerPreview(target,{floor,player,look}) {
     g.fillRect(center-150,ground-207,300,243);
     if(floor===1) {
       if(wolf) wolf(g,center,ground+2,time);
-    } else if(floor===3 && bear!==null) {
-      if(bear) {
-        g.save();
-        g.translate(center,ground+1);
-        g.scale(1.94,1.94);
-        bear(g,{x:0,y:0,hp:1},time,null,reduced.matches);
-        g.restore();
-      }
-    } else if(floor && (floor!==2 || cobra!==undefined)) {
-      drawBossPreview(g,floor,center,ground+3,1.7,time,cobra);
+    } else if((floor===2 || floor===3) && guardian!==null) {
+      if(guardian) drawGuardianPreview(g,guardian,floor===2?'cobra':'bear',center,ground+1,time);
+    } else if(floor) {
+      drawBossPreview(g,floor,center,ground+3,1.7,time);
     } else if(renderer) {
       const slash=look==='moc-anh';
       const strike=techniques[0];
@@ -232,12 +225,9 @@ export function animateTowerPreview(target,{floor,player,look}) {
     }).catch(()=>{ /* Starting the fight retries the assets and reports any error. */ });
   }
   if(floor===2 || floor===3) {
-    const load=floor===2?loadCobraArt:loadBearArt;
-    load().catch(()=>null).then(draw=>{
+    loadGuardianArt(floor,true).catch(()=>null).then(art=>{
       if(stopped) return;
-      // Keep the small procedural preview available if the atlas is offline.
-      if(floor===2) cobra=draw;
-      else bear=draw;
+      guardian=art;
       schedule();
     });
   }

@@ -3,14 +3,14 @@
 .game-shell[data-tower-battle] #hud-navigator.hud-navigator {
   grid-template-columns: max-content;
 }
-.tt-wolf-portrait, .tt-wolf-cast, .tt-wolf-skills { display: none }
-[data-tower-wolf] .tt-wolf-skills {
+.tt-guardian-portrait, .tt-guardian-cast, .tt-guardian-skills { display: none }
+[data-guardian] .tt-guardian-skills {
   display:flex;
   justify-content:center;
   gap:.42em;
   margin-top:.22em;
 }
-.tt-wolf-skills span {
+.tt-guardian-skills span {
   display:grid;
   place-items:center;
   width:clamp(28px,2.75cqw,42px);
@@ -25,18 +25,18 @@
   text-shadow:0 1px 2px #000,0 0 3px #000,1px 0 2px #000;
   image-rendering:auto;
 }
-.tt-wolf-skills [data-casting] {
+.tt-guardian-skills [data-casting] {
   border-color:#fffdc2;
   box-shadow:0 0 0 1px #ff9a35,0 0 10px #ffaa46;
 }
 
-[data-tower-wolf] {
+[data-guardian] {
   --tt-edge: var(--mobile-right,var(--inset));
   --tt-action: clamp(76px,6.6cqw,104px);
   --tt-action-gap: 7px;
   --tt-action-height: clamp(36px,3.1cqw,46px);
 }
-[data-tower-wolf] .tower-hud {
+[data-guardian] .tower-hud {
   inset: var(--mobile-top,var(--inset)) var(--tt-edge) auto var(--mobile-left,var(--inset));
   translate: none;
   width: auto;
@@ -44,7 +44,7 @@
   line-height: 1.2;
   text-shadow: 0 1px 2px #061316;
 }
-[data-tower-wolf] .tt-combat {
+[data-guardian] .tt-combat {
   width: min(41cqw,580px);
   margin-inline: auto;
   grid-template-columns: auto minmax(0,1fr) auto;
@@ -56,7 +56,7 @@
   border-image: url("../../assets/ui/hud-kiem-tu-plaque.png") 43 129 43 110 fill / 1.7em 3em stretch;
   image-rendering: pixelated;
 }
-[data-tower-wolf] .tt-wolf-portrait {
+[data-guardian] .tt-guardian-portrait {
   display: grid;
   place-items: center;
   width: 4.45em;
@@ -65,34 +65,34 @@
   background: url("../../assets/ui/hud-kiem-tu-medallion.png") center / contain no-repeat;
   filter: drop-shadow(0 2px 3px #08131d88);
 }
-[data-tower-wolf] .tt-wolf-portrait::after {
+[data-guardian] .tt-guardian-portrait::after {
   content: "";
   width: 74%;
   aspect-ratio: 1;
   border-radius: 50%;
   translate: 0 -2%;
-  background: #163a36 url("../../assets/tower/truc-lam-lang/portrait.webp") center / cover no-repeat;
+  background: #163a36 var(--guardian-portrait) center / cover no-repeat;
   image-rendering: auto;
 }
-[data-tower-wolf] .tt-meters { grid-area: 1/2 }
-[data-tower-wolf] .tt-clock {
+[data-guardian] .tt-meters { grid-area: 1/2 }
+[data-guardian] .tt-clock {
   grid-area: 1/3;
   min-width: 4.7em;
   padding-inline-start: .8em;
   gap: .18em;
   border-inline-start: 1px solid #e3b97069;
 }
-[data-tower-wolf] .tt-clock strong { color: #ead59c }
-[data-tower-wolf] .tt-clock time:not([data-urgent]) { color: #b0f4d0 }
-[data-tower-wolf] .tt-meter {
+[data-guardian] .tt-clock strong { color: #ead59c }
+[data-guardian] .tt-clock time:not([data-urgent]) { color: #b0f4d0 }
+[data-guardian] .tt-meter {
   position: relative;
   display: grid;
   gap: .32em;
   --health: 1.36em;
   --blood: linear-gradient(#ffae71,#df5e36 24%,#ac3031 61%,#852837 86%,#bb493f);
 }
-[data-tower-wolf] .tt-meter strong { color: #ffe4a3; font-size: 1.24em }
-[data-tower-wolf] .tt-meter span {
+[data-guardian] .tt-meter strong { color: #ffe4a3; font-size: 1.24em; white-space: nowrap }
+[data-guardian] .tt-meter span {
   position: absolute;
   inset: auto 0 0;
   font-size: 1em;
@@ -101,23 +101,24 @@
   line-height: var(--health);
   text-shadow: 0 1px 2px #270c0b, 1px 0 1px #270c0b;
 }
-[data-tower-wolf] .tt-meter progress {
+[data-guardian] .tt-meter progress {
   height: var(--health);
   border: 1px solid #d7ae68;
   border-radius: 3px;
   overflow: hidden;
 }
-[data-tower-wolf] .tt-meter progress::-webkit-progress-value { background: var(--blood) }
-[data-tower-wolf] .tt-meter progress::-moz-progress-bar { background: var(--blood) }
-[data-tower-wolf] .tt-wolf-cast:not(:empty) {
+[data-guardian] .tt-meter progress::-webkit-progress-value { background: var(--blood) }
+[data-guardian] .tt-meter progress::-moz-progress-bar { background: var(--blood) }
+[data-guardian] .tt-guardian-cast:not(:empty) {
   display: block;
+  white-space: nowrap;
   position: relative;
   color: #ffdaa2;
   padding-inline: .5em;
   background: #68291e;
   outline: 1px solid #ae5738;
 }
-[data-tower-wolf] .tt-wolf-cast::after {
+[data-guardian] .tt-guardian-cast::after {
   content: "";
   position: absolute;
   inset: auto 0 -3px;
@@ -128,16 +129,16 @@
   transform-origin: left;
 }
 
-[data-tower-wolf] .tt-combat button {
+[data-guardian] .tt-combat button {
   position: absolute;
   inset: 0 0 auto auto;
   background: linear-gradient(#654338,#412724);
 }
-[data-tower-wolf] #hud-navigator {
+[data-guardian] #hud-navigator {
   inset-inline-end: calc(var(--tt-edge) + var(--tt-action) + var(--tt-action-gap));
 }
-[data-tower-wolf] .tt-combat button,
-.game-shell[data-tower-wolf] #auto-combat-button {
+[data-guardian] .tt-combat button,
+.game-shell[data-guardian] #auto-combat-button {
   width: var(--tt-action);
   height: var(--tt-action-height);
   color: #ffe4a4;
@@ -148,50 +149,50 @@
   border-radius: 4px;
   touch-action: manipulation;
 }
-[data-tower-wolf] #auto-combat-button[aria-pressed="true"] {
+[data-guardian] #auto-combat-button[aria-pressed="true"] {
   color: #c6ffe5;
   border-color: #85e6c5;
   background: #20584c;
 }
 
 @media (orientation: landscape) and (max-width: 780px) {
-  [data-tower-wolf] #hud-navigator {
+  [data-guardian] #hud-navigator {
     inset-inline-end: var(--tt-edge);
     top: calc(var(--mobile-top,var(--inset)) + var(--tt-action-height) + var(--tt-action-gap));
   }
-  [data-tower-wolf] .tt-combat {
+  [data-guardian] .tt-combat {
     width: auto;
     margin-inline: calc(var(--mobile-sidebar-width,174px) + 2em) calc(var(--tt-action) + 6px);
   }
 }
 @media (max-height: 540px), (max-width: 780px) {
-  [data-tower-wolf] .tt-combat { padding-right: 1em; gap: .4em; border-width: 5px; border-image-width: 1.3em 2em }
-  [data-tower-wolf] .tt-wolf-portrait { width: 3.6em; margin-left: -1.4em }
-  [data-tower-wolf] .tt-clock { min-width: 4em; padding-left: .35em }
-  [data-tower-wolf] .tt-meter { gap: .2em }
-  [data-tower-wolf] .tt-meter strong { font-size: 1.1em }
-  [data-tower-wolf] .tt-wolf-cast { font-size: .9em }
+  [data-guardian] .tt-combat { padding-right: 1em; gap: .4em; border-width: 5px; border-image-width: 1.3em 2em }
+  [data-guardian] .tt-guardian-portrait { width: 3.6em; margin-left: -1.4em }
+  [data-guardian] .tt-clock { min-width: 4em; padding-left: .35em }
+  [data-guardian] .tt-meter { gap: .2em }
+  [data-guardian] .tt-meter strong { font-size: 1.1em }
+  [data-guardian] .tt-guardian-cast { font-size: .9em }
 }
 @media (orientation: portrait) {
-  [data-tower-wolf] .tt-combat { width: auto; margin-left: 1.6em }
-  [data-tower-wolf] .tt-combat button { top: auto; bottom: calc(100% + 10px) }
+  [data-guardian] .tt-combat { width: auto; margin-left: 1.6em }
+  [data-guardian] .tt-combat button { top: auto; bottom: calc(100% + 10px) }
 }
 @media (orientation: portrait) and (pointer: coarse) {
-  [data-tower-wolf] #hud-navigator { inset: 0 0 auto auto; position: absolute; grid-area: auto }
-  .game-shell[data-tower-battle][data-tower-wolf] .tower-hud { position: static; grid-area: 4/1/5/-1 }
-  [data-tower-wolf] .tt-combat button { top: calc(var(--tt-action-height) + var(--tt-action-gap)); bottom: auto }
+  [data-guardian] #hud-navigator { inset: 0 0 auto auto; position: absolute; grid-area: auto }
+  .game-shell[data-tower-battle][data-guardian] .tower-hud { position: static; grid-area: 4/1/5/-1 }
+  [data-guardian] .tt-combat button { top: calc(var(--tt-action-height) + var(--tt-action-gap)); bottom: auto }
 }
 @media (max-width: 565px) and (orientation: landscape) {
-  [data-tower-wolf] .tt-combat { margin-left: calc(var(--mobile-sidebar-width,174px) + 6px) }
-  [data-tower-wolf] .tt-wolf-portrait { display: none }
-  [data-tower-wolf] .tt-wolf-cast:not(:empty) {
+  [data-guardian] .tt-combat { margin-left: calc(var(--mobile-sidebar-width,174px) + 6px) }
+  [data-guardian] .tt-guardian-portrait { display: none }
+  [data-guardian] .tt-guardian-cast:not(:empty) {
     position: absolute;
     top: calc(100% + 1em);
     left: 50%;
     translate: -50% 0;
     white-space: nowrap;
   }
-  [data-tower-wolf] .tt-wolf-skills {
+  [data-guardian] .tt-guardian-skills {
     justify-content:flex-start;
     margin-left:calc(var(--mobile-sidebar-width,174px) + 6px);
   }

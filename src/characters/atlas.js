@@ -1,10 +1,10 @@
-import {mountFiles} from './mounts.js';
+import {mountBaseFiles} from './mounts.js';
 import {bodyAtlas} from './body-poses.js';
 import { costumeSwordVisuals, swordVisuals } from './sword-visuals.js';
 
 export const swordsmanFiles = {
   swordSilk:new URL('../../assets/characters/kiem-tu-silk.webp', import.meta.url).href,
-  ...mountFiles,
+  ...mountBaseFiles,
   swordImpactAtlas: new URL('../../assets/effects/kiem-tu/kiem-tran.webp',import.meta.url).href,
   swordArtAtlas: new URL('../../assets/effects/kiem-tu/tuyet-ky.webp',import.meta.url).href,
   goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,

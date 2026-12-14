@@ -48,7 +48,9 @@ export const kunFiles=Object.fromEntries(kunMountIds.slice(0,4).map(id=>[
   id,new URL(`../../assets/mounts/${id}-body.webp?v=tail9`,import.meta.url).href
 ]));
 
-export const mountFiles = {
+// Large mount sheets (each 20-40 MB once decoded). They load when someone on
+// the map actually rides or shows that mount (see mount-art.js), not with every map.
+export const mountArtFiles = {
   ...Object.fromEntries(craneAtlasNames.map((name,index)=>[
     name,new URL(`../../assets/mounts/${craneArt[index]}-body.webp?v=${index<2?'diagonal':'evolution'}`,import.meta.url).href
   ])),
@@ -56,15 +58,21 @@ export const mountFiles = {
     name,new URL(`../../assets/mounts/${deerMountIds[index]}-body.webp`,import.meta.url).href
   ])),
   tienDeerDown:new URL('../../assets/mounts/tien-loc-down.webp',import.meta.url).href,
-  deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   deerFormations:new URL('../../assets/mounts/deer-formations.webp',import.meta.url).href,
+  craneEffects:new URL('../../assets/mounts/crane-effects.webp?v=luminous-rings',import.meta.url).href,
+  conSwim: new URL('../../assets/mounts/con-swim.webp', import.meta.url).href
+};
+
+// Small shared sheets that every map still loads up front.
+export const mountBaseFiles = {
+  deerEffects:new URL('../../assets/mounts/deer-effects.webp',import.meta.url).href,
   deerIdleRiders:new URL('../../assets/mounts/deer-idle-riders.webp',import.meta.url).href,
   craneRiders:new URL('../../assets/mounts/crane-riders.webp?v=diagonal',import.meta.url).href,
   craneDiagonalRiders:new URL('../../assets/mounts/crane-diagonal-riders.webp',import.meta.url).href,
-  craneEffects:new URL('../../assets/mounts/crane-effects.webp?v=luminous-rings',import.meta.url).href,
-  conSwim: new URL('../../assets/mounts/con-swim.webp', import.meta.url).href,
   conCrest: new URL('../../assets/mounts/con-crest.webp', import.meta.url).href
 };
+
+export const mountFiles = {...mountArtFiles, ...mountBaseFiles};
 
 export function isMounted(appearance) {
   return kunMountIds.includes(appearance) || appearance === conMount.id || isCrane(appearance) || isDeer(appearance) || isTiger(appearance);

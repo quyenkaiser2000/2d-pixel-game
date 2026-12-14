@@ -41,7 +41,7 @@ export function mountNameplateHeight(hero) {
 }
 
 export function createConRenderer(ctx, atlases) {
-  const {conSwim,conCrest}=atlases;
+  const {conCrest}=atlases;
   const motion = createConMotion();
   const youngMotion=createKunMotion();
 
@@ -93,7 +93,8 @@ export function createConRenderer(ctx, atlases) {
     const [sourceX,sourceY] = swimAtlasOrigin(row,fallback);
     const seat = seatPose(row,fallback);
     ctx.imageSmoothingEnabled = screenScale < swimDensity;
-    ctx.drawImage(conSwim,sourceX,sourceY,width*swimDensity,height*swimDensity,
+    // con-swim.webp loads on demand (mount-art.js); callers wait for it first.
+    ctx.drawImage(atlases.conSwim,sourceX,sourceY,width*swimDensity,height*swimDensity,
       left-seatX,top-seatY,width,height);
 
     ctx.save();

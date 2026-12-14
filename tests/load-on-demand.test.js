@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {swordsmanFiles} from '../src/characters/atlas.js';
+import {mountArtFiles, mountBaseFiles, mountFiles, craneMounts} from '../src/characters/mounts.js';
+import {deerMountIds} from '../src/characters/deer.js';
+import {kunMountIds} from '../src/characters/kun.js';
+import {mountArtKeys} from '../src/characters/mount-art.js';
+import {maps} from '../src/maps/index.js';
+import {cacheControl, compressible, preferredEncoding} from '../scripts/static-cache.mjs';
+
+test('Maps no longer load every large mount sheet up front', () => {
+  for (const key of Object.keys(mountArtFiles)) assert.ok(!(key in swordsmanFiles), key);
+  for (const key of Object.keys(mountBaseFiles)) assert.equal(swordsmanFiles[key], mountBaseFiles[key]);
+  assert.deepEqual(Object.keys(mountFiles).sort(), [...Object.keys(mountArtFiles), ...Object.keys(mountBaseFiles)].sort());
+});
+
+test('Each crane, deer and Côn names the sheets it needs', () => {
+  for (const mount of craneMounts) {
+    const {required} = mountArtKeys(mount.id);
+    assert.equal(required.length, 1);
+    assert.ok(mountArtFiles[required[0]], mount.id);
+  }
+  for (const id of deerMountIds) assert.ok(mountArtFiles[mountArtKeys(id).required[0]], id);
+  assert.ok(mountArtKeys('tien-loc').optional.includes('tienDeerDown'));
+  assert.deepEqual(mountArtKeys(kunMountIds[4]).required, ['conSwim']);
+  assert.deepEqual(mountArtKeys(kunMountIds[0]).required, []);
+  for (const {required, optional} of [...craneMounts.map(m => m.id), ...deerMountIds].map(mountArtKeys)) {
+    for (const key of [...required, ...optional]) assert.ok(mountArtFiles[key], key);
+  }
+});
+
+test('Võ Quán Khê Trúc still brings the wild deer and crane sheets', () => {
+  const {assets} = maps.get('khe-truc');
+  assert.equal(assets.sonDeer, mountArtFiles.sonDeer);
+  assert.equal(assets.craneBody, mountArtFiles.craneBody);
+});
+
+test('Images are kept for a day; code and the page are checked every time', () => {
+  assert.equal(cacheControl('/assets/mounts/crane-body.webp'), 'public, max-age=86400');
+  assert.equal(cacheControl('/assets/fonts/game.woff2'), 'public, max-age=86400');
+  assert.equal(cacheControl('/assets/game.webmanifest'), 'no-cache');
+  assert.equal(cacheControl('/src/main.js'), 'no-cache');
+  assert.equal(cacheControl('/index.html'), 'no-cache');
+});
+
+test('Text files are compressed with the best encoding the browser accepts', () => {
+  assert.ok(compressible('text/javascript; charset=utf-8'));
+  assert.ok(compressible('application/manifest+json; charset=utf-8'));
+  assert.ok(!compressible('image/webp'));
+  assert.equal(preferredEncoding('gzip, deflate, br, zstd'), 'br');
+  assert.equal(preferredEncoding('gzip, deflate'), 'gzip');
+  assert.equal(preferredEncoding('br;q=0, gzip'), 'gzip');
+  assert.equal(preferredEncoding('identity'), undefined);
+  assert.equal(preferredEncoding(undefined), undefined);
+});

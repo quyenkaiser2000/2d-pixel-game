@@ -3,7 +3,8 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
-import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted} from './characters/mounts.js';
+import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
+import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, practiceAdvancePlan, practiceCultivation, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
@@ -1180,6 +1181,16 @@ async function toggleMount(fromPanel = false, selected) {
     } finally { mounting=false; }
     if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
   }
+  if (mount!==liveHero.mounted && currentAtlases && mountArtKeys(mount).required.length) {
+    mounting=true;
+    try {
+      await loadMountArt(currentAtlases,mount);
+    } catch {
+      hud.showStatus('Chưa tải được hình thú cưỡi. Hãy thử lại.');
+      return false;
+    } finally { mounting=false; }
+    if (game!==session || liveHero?.player!==avatar || !canToggleMount(fromPanel)) return false;
+  }
   if (boarding && (mount===conMount.id || mount===kunMountIds[4])) {
     mounting = true;
     try {
@@ -2018,6 +2029,11 @@ async function showMap(id, route) {
   const files = {...swordsmanFiles, ...map.assets};
   if (id===kunBranch.map) files['linh-ngu']=kunFiles['linh-ngu'];
   if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
+  // Mount sheets load on demand; bring the one the hero is riding with the map.
+  if (liveHero?.mounted) {
+    const {required,optional}=mountArtKeys(liveHero.mounted);
+    for (const key of [...required,...optional]) files[key]=mountArtFiles[key];
+  }
   const total = Object.keys(files).length + 1;
   let loaded = 0;
   const markLoaded = () => {

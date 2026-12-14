@@ -19,3 +19,37 @@ export function isUnchanged(headers, {etag, lastModified}) {
   const since = Date.parse(headers['if-modified-since'] ?? '');
   return Number.isFinite(since) && Date.parse(lastModified) <= since;
 }
+
+// Images and fonts change rarely and are large, so the browser keeps them for a
+// day without asking again. A changed image shows at once when its URL gets a new
+// ?v= (as the mount sheets already do); otherwise within a day. Code and the
+// page itself stay no-cache so a deploy shows at once.
+const assetMaxAge = 24 * 60 * 60;
+const longLived = new Set(['.png', '.webp', '.woff2']);
+
+export function cacheControl(pathname) {
+  const extension = pathname.slice(pathname.lastIndexOf('.')).toLowerCase();
+  return pathname.startsWith('/assets/') && longLived.has(extension)
+    ? `public, max-age=${assetMaxAge}` : 'no-cache';
+}
+
+// Text files (code, styles, manifest) shrink to about a third when compressed.
+// Images are already compressed.
+export function compressible(type) {
+  return /^(text\/|application\/(manifest\+)?json)/.test(type);
+}
+
+export function preferredEncoding(acceptEncoding = '') {
+  const accepted = new Map();
+  for (const part of String(acceptEncoding).split(',')) {
+    const [name, ...params] = part.trim().toLowerCase().split(';');
+    if (!name) continue;
+    const q = params.map(p => p.trim()).find(p => p.startsWith('q='));
+    accepted.set(name, q ? Number(q.slice(2)) : 1);
+  }
+  for (const encoding of ['br', 'gzip']) {
+    const q = accepted.get(encoding) ?? accepted.get('*');
+    if (q > 0) return encoding;
+  }
+  return undefined;
+}

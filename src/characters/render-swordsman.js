@@ -2,12 +2,14 @@ import {kunReady} from './kun-art.js';
 import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
 import {tigerReady} from './tiger-loader.js';
+import {mountArtReady} from './mount-art.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
-import {isCrane,isDeer,isTiger,isMounted} from './mounts.js';
+import {craneMounts,isCrane,isDeer,isTiger,isMounted} from './mounts.js';
+import {deerMountIds} from './deer.js';
 import {drawDeer,drawDeerCompanion} from './deer-art.js';
 import {drawCrane,drawCraneCompanion,drawCraneEscort} from './crane-flight-art.js';
 import {bodyArt,drawBodyFrame} from './body-poses.js';
@@ -61,7 +63,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     ctx.restore();
   }
   const shadow=drawShadow ?? drawCourtShadow;
-  const drawMount = atlases.conSwim && atlases.deerIdleRiders && atlases.craneRiders && atlases.conCrest
+  const drawMount = atlases.deerIdleRiders && atlases.craneRiders && atlases.conCrest
     ? createConRenderer(ctx, atlases) : null;
 
   let drawKunCompanion;
@@ -295,21 +297,23 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const [px,py]=project(pet.x,pet.y);
       ctx.save();
       ctx.translate(px-ground[0],py-ground[1]);
-      if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1])) {
+      if (pet.kind==='kun' && drawMount && kunReady(atlases,kunMountIds[pet.kunCompanion-1]) &&
+          mountArtReady(atlases,kunMountIds[pet.kunCompanion-1])) {
         ctx.scale(.54,.54);
         drawKunCompanion??=createConRenderer(ctx,atlases);
         drawKunCompanion({...pet,motionKey:pet,mounted:kunMountIds[pet.kunCompanion-1],player:{}},now,reducedEffects.matches,false);
       }
-      else if (pet.kind==='crane') drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
+      else if (pet.kind==='crane') mountArtReady(atlases,craneMounts[hero.craneCompanion-1]?.id) && drawCraneCompanion(ctx,atlases,hero.craneCompanion,pet.direction,pet.stride>0,now,reducedEffects.matches);
       else if (pet.kind==='tiger' && tigerReady(atlases,pet.tigerCompanion,false)) drawTigerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
-      else if (pet.kind==='deer') drawDeerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
+      else if (pet.kind==='deer') mountArtReady(atlases,deerMountIds[pet.deerCompanion-1]) && drawDeerCompanion(ctx,atlases,pet,now,reducedEffects.matches);
       ctx.restore();
     }
-    if (hero.craneEscort) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
+    if (hero.craneEscort && mountArtReady(atlases,craneMounts[0].id)) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
     if (!hit && drawMount && isMounted(hero.mounted) && kunReady(atlases,hero.mounted) && !hero.ko && hero.hp > 0 &&
+        mountArtReady(atlases,hero.mounted) &&
         (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
       ctx.globalAlpha *= opacity();
-      if (isCrane(hero.mounted) && atlases.craneBody) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
+      if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);

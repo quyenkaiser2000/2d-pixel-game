@@ -340,22 +340,37 @@ function inscription(g) {
 }
 
 function crown(g) {
-  // Tapered metal finial with a shallow lotus cup under the suspended relic.
-  for(let i=0;i<4;i++){
-    const y=-313-3*i,r=12-2*i;
-    ellipse(g,ink,0,y,r+1,4);
-    ellipse(g,brass,0,y-1,r,3);
-    ellipse(g,gold,0,y-2,r-1,2);
-    ellipse(g,'#603a2b',0,y-2,r-3,1);
+  // The collar follows the pitch of the roof, with three stepped bronze lips.
+  ellipse(g,'#05152899',0,-311,18,5);
+  for(const [y,r] of [[-312,15],[-316,12],[-320,9]]) {
+    ellipse(g,ink,0,y,r+1,4.5);
+    ellipse(g,'#78402b',0,y-1,r,4);
+    ellipse(g,gold,0,y-2,r,3.5);
+    ellipse(g,'#164445',0,y-2,r-2,2.7);
+    arc(g,0,y-2,r-1,3,.7,2.7,ivory,.7);
   }
-  pixel(g,-2,-333,4,11,brass);
-  pixel(g,-1,-333,1,11,ivory);
-  for(const s of [-1,1]) {
-    gilt(g,[[0,-325],[8*s,-328],[13*s,-333],[13*s,-337],[11*s,-335]],1.7);
-    polygon(g,'#1d726d',[[0,-324],[2*s,-331],[8*s,-334],[6*s,-328]]);
-    stroke(g,[[0,-324],[2*s,-331],[8*s,-334]],gold,1);
+  for(const side of [-1,1]) {
+    g.save();
+    g.scale(side,1);
+    // Swept cloud horns curl inward at the tips.
+    const horn=[[3,-321],[12,-324],[20,-331],[24,-340],[23,-348],
+      [19,-354],[20,-346],[18,-338],[12,-331],[4,-328]];
+    polygon(g,'#154149',horn);
+    outline(g,horn,ink,2.5);
+    outline(g,horn,gold,1.15);
+    polygon(g,'#46988a',[[10,-327],[20,-335],[22,-346],[18,-336]]);
+    gilt(g,[[14,-327],[23,-331],[29,-338],[30,-343],[27,-344],[26,-341]],1.5);
+    cutStone(g,22,-337,2,3.5);
+    for(const [x,y,w] of [[17,-334,7],[10,-336,5]]) {
+      const petal=[[0,-320],[x*.65,-322],[x,-327],[x,y],[x-w,-330],[2,-328]];
+      polygon(g,'#13545b',petal);
+      outline(g,petal,ink,2);
+      outline(g,petal,gold,.9);
+      polygon(g,jade,[[3,-323],[x-1,y+2],[x-3,-327]]);
+    }
+    g.restore();
   }
-  cutStone(g,0,-328,3,5);
+  cutStone(g,0,-324,4,7);
 }
 
 function lantern(g,x) {
@@ -396,54 +411,136 @@ export function towerSprite() {
   return {...towerHall,image};
 }
 
+// Draw the bell and link at the same camera resolution, even during rotation.
+function bronzeBell(g) {
+  arc(g,0,0,1.5,2,0,TAU,ink,2);
+  arc(g,0,0,1.5,2,0,TAU,gold,.95);
+  const metal=g.createLinearGradient(-5,0,5,0);
+  for(const [u,c] of [[0,'#73402c'],[.19,'#cf833f'],[.34,'#ffdf87'],
+    [.51,'#d99643'],[.78,'#824127'],[1,'#efb752']]) metal.addColorStop(u,c);
+  g.beginPath();
+  g.moveTo(-6,10);
+  g.bezierCurveTo(-2.8,7,-5.2,1,0,1);
+  g.bezierCurveTo(5.2,1,2.8,7,6,10);
+  g.quadraticCurveTo(0,13,-6,10);
+  g.closePath();
+  g.strokeStyle=ink;
+  g.lineWidth=2;
+  g.stroke();
+  g.fillStyle=metal;
+  g.fill();
+  for(const [y,r] of [[2.6,3],[8,4.5],[10,6]]) {
+    arc(g,0,y,r,1.25,0,TAU,'#603524',1.35);
+    arc(g,0,y-.36,r,1.25,0,TAU,gold,.78);
+    arc(g,0,y-.36,r,1.25,1.6,2.9,ivory,.78);
+  }
+  diamond(g,0,6.5,1.6,2,'#663522');
+  diamond(g,0,6.3,.86,1.25,jade);
+  ellipse(g,'#432628',0,11,6.1,1.55);
+  arc(g,0,10.7,6.1,1.65,0,Math.PI,gold,.92);
+  arc(g,0,10.7,6.1,1.65,1.5,2.84,ivory,.82);
+}
+
 function chime(g,tier,level,s,t) {
   const [x,y]=tile(tier,s*.96,1);
-  const angle=.11*Math.sin(t*1.72+s*2+level*1.1)+.07*Math.sin(t*2.3+level);
+  const phase=t*1.58+level*.82+s*.53;
+  const swing=.14*Math.sin(phase)+.045*Math.sin(t*2.62+level);
+  const lag=.18*Math.sin(phase-.83)+.06*Math.sin(t*2.62+level-.65);
   g.save();
-  g.translate(x*.97,y+4);
-  g.rotate(angle);
-  stroke(g,[[0,0],[0,22]],'#4a362c',1.6);
-  stroke(g,[[0,0],[0,21]],gold,.7);
-  cutStone(g,0,5,1.6,2.6);
-  const bell=[[-4,14],[-2.4,11],[-2,8],[2,8],[2.4,11],[4,14]];
-  polygon(g,brass,bell);
-  outline(g,bell,'#482c20',.8);
-  stroke(g,[[-3,13],[3,13]],ivory,1.1);
-  pixel(g,-1,9,1,4,gold);
-  diamond(g,0,18,2.2,3.5,jade);
-  wash(g,0,18,9,10,'#74ffd85b');
+  g.translate(x*.97,y+3);
+  g.scale(1-level*.042,1-level*.042);
+  // Recess the fixed eye under the eave, behind the swinging link.
+  g.lineCap='round';
+  for(const [color,width] of [[ink,2.2],['#bc7939',1.1]]) {
+    arc(g,0,.45,1.15,1.42,0,Math.PI,color,width);
+  }
+  g.rotate(swing);
+  g.save();
+  g.translate(0,7);
+  g.rotate(lag-swing);
+  bronzeBell(g);
+  g.restore();
+  // Front half of the link crosses the bail and curls into its opening.
+  g.beginPath();
+  g.moveTo(0,1.3);
+  g.quadraticCurveTo(5*(lag-swing)-.55,3,-.55,4.35);
+  g.translate(0,7);
+  g.rotate(lag-swing);
+  g.bezierCurveTo(-.82,-1.3,-.52,-.55,.28,-.65);
+  for(const [color,width] of [[ink,1.8],[gold,.88]]) {
+    g.strokeStyle=color;
+    g.lineWidth=width;
+    g.stroke();
+  }
+  g.translate(0,11);
+  g.rotate(.28*Math.sin(phase-1.5)-lag);
+  ellipse(g,'#593425',0,1.2,1.55,1.9);
+  ellipse(g,gold,-.3,1.4,1,1.25);
+  stroke(g,[[0,2],[0,5]],brass,1);
+  wash(g,0,6,9,10,'#5cffd986');
+  diamond(g,0,6,2.65,4.35,'#123938');
+  diamond(g,0,6,2.1,3.7,'#20aa94');
+  polygon(g,'#b4ffe0',[[0,2.3],[-2.1,6],[0,9.7],[.7,6]]);
+  diamond(g,0,5.7,.78,1.9,'#ffffdf');
+  g.restore();
+}
+
+// Split the inclined orbit at the silhouette so the far side passes behind the jade.
+function orbit(g,t,front) {
+  g.save();
+  g.rotate(-.25);
+  const start=front?0:Math.PI;
+  arc(g,0,0,29,7,start,start+Math.PI,'#89ffe574',.7);
+  for(let i=0;i<3;i++) {
+    const a=(t*.86+i*TAU/3)%TAU;
+    const end=a<.48 && !front?a+TAU:a;
+    const lo=Math.max(start,end-.48),hi=Math.min(start+Math.PI,end);
+    if(hi>lo) arc(g,0,0,29,7,lo,hi,ivory,1);
+    if((a<Math.PI)!==front) continue;
+    const x=29*Math.cos(a),y=7*Math.sin(a);
+    wash(g,x,y,5,5,'#fdf282af');
+    diamond(g,x,y,1.55,2.8,'#fffbd7');
+  }
   g.restore();
 }
 
 function relic(g,t) {
-  const y=-346+1.2*Math.sin(t*1.55);
-  const glow=.75+Math.sin(t*1.55)*.12;
+  const pulse=(1+Math.sin(t*1.7))*.5;
   g.save();
-  g.translate(0,y);
-  wash(g,0,0,31,28,'#30f1cc8e');
-  wash(g,0,0,16,20,'#ddffb494');
-  const ring=t*.47;
-  arc(g,0,0,16,16,ring,ring+TAU,'#c79554',1.1);
-  for(let j=0;j<6;j++) {
-    const a=ring+j*TAU/6;
-    diamond(g,16*Math.cos(a),16*Math.sin(a),1.5,j%3===0?3.2:1.8,ivory);
-  }
-  diamond(g,0,0,7,12,'#164744');
-  diamond(g,0,0,6,11,'#1a9b8e');
-  polygon(g,'#aeffcf',[[0,-11],[0,2],[-6,0]]);
-  polygon(g,'#68efc2',[[0,-11],[5,0],[0,2]]);
-  polygon(g,'#bafddd',[[0,11],[0,2],[5,0]]);
-  polygon(g,'#feffd6',[[0,-6],[2,0],[0,6],[-2,0]]);
-  g.globalAlpha*=glow;
-  wash(g,0,0,10,16,'#deffcfb3');
-  for(let i=0;i<14;i++) {
-    const a=i*2.4,age=(t*.23+i*.618)%1;
-    const x=Math.cos(a+age*1.4)*(13+age*21),py=12-age*30;
+  g.translate(0,-345-2.4*pulse);
+  g.globalCompositeOperation='lighter';
+  wash(g,0,11,46,35,'#31ecd96b');
+  wash(g,0,0,16,37,'#34ffe593');
+  wash(g,0,-15,3,43,'#96ffeb88');
+  for(let i=0;i<18;i++) {
+    const age=(t*(.18+i%4*.027)+i*.618)%1;
+    const x=Math.cos(i*2.4+age*2)*(10+age*26);
     g.save();
-    g.globalAlpha*=Math.min(1,age*5,(1-age)*5);
-    pixel(g,x,py,1,1+i%2,i%3===0?ivory:jade);
+    g.globalAlpha*=Math.sin(age*Math.PI);
+    diamond(g,x,19-age*51,.8,1.3+i%3*.7,i%3?jade:ivory);
     g.restore();
   }
+  g.globalCompositeOperation='source-over';
+  orbit(g,t,false);
+  const gem=[[0,-16],[8,-5],[9,2],[0,14],[-9,2],[-8,-5]];
+  polygon(g,'#07696b',gem);
+  outline(g,gem,'#082b3b',2.5);
+  outline(g,gem,'#befff1',1);
+  const seam=2.6*Math.sin(t*1.1);
+  for(const s of [-1,1]) {
+    polygon(g,s<0?'#86ffe2':'#29caac',[[0,-16],[8*s,-5],[seam,2]]);
+    polygon(g,s<0?'#20989e':'#0b686e',[[8*s,-5],[9*s,2],[seam,2]]);
+    polygon(g,s<0?'#0f7278':'#52f6c5',[[seam,2],[9*s,2],[0,14]]);
+  }
+  wash(g,0,0,13,18,'#53fff4bf');
+  diamond(g,0,-1,3.7,10,'#c8fff5');
+  diamond(g,0,-1,2,7,'#ffffe9');
+  orbit(g,t,true);
+  const star=1+Math.pow(pulse,4);
+  g.globalCompositeOperation='lighter';
+  wash(g,0,-16,9*star,9*star,'#9dffe6bd');
+  diamond(g,0,-16,1.2,5*star,'#fffce2');
+  diamond(g,0,-16,5*star,.8,'#fffce2');
   g.restore();
 }
 

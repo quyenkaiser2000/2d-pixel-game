@@ -1,7 +1,7 @@
 import {getEquipmentItem} from '../characters/equipment.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
-import {hasGuardianArt,towerBosses,skillCooldown} from '../tower/enemies.js';
+import {guardianKind,hasGuardianArt,towerBosses,skillCooldown} from '../tower/enemies.js';
 import {
   canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
   towerTimeLimit,towerUnlocked,weeklyChallenge
@@ -357,8 +357,11 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     }
     const id=weekly?trial.order[selection-1]:selection;
     const boss=towerBosses[id-1];
-    if(hasGuardianArt(boss.kind)) scene.dataset.guardian=boss.kind;
-    scene.classList.toggle('tt-detailed',hasGuardianArt(boss.kind) && boss.kind!=='wolf');
+    const featured=hasGuardianArt(boss.kind);
+    if(featured) scene.dataset.guardian=boss.kind;
+    scene.classList.toggle('tt-detailed',featured && boss.kind!=='wolf');
+    scene.classList.toggle('tt-four-skills',featured && boss.skills.length===4);
+    scene.classList.toggle('tt-elite',featured && id>=6);
     const complete=selection<=mode.highest;
     const center=stage({floor:id},boss.name,boss.tip);
     const badge=node('div','tt-rank-label',guardianType(id));
@@ -370,7 +373,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
       node('h2','','Tầng '+selection));
     const best=mode.times[selection];
     const limit=towerClock(towerTimeLimit/1000);
-    if(hasGuardianArt(boss.kind)) {
+    if(featured) {
       const clock=node('div','tt-limit');
       clock.append(node('span','tt-muted','Giới hạn'),node('time','',limit));
       info.append(clock);
@@ -551,7 +554,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     if((!state || state.finished) && confirmation.open) confirmation.close();
     if(state && !activeBattle) {
       // Weekly encounters rotate. Keep the actual opponent even if the week changes during the fight.
-      const kind=state.enemies.find(enemy=>enemy.boss)?.kind;
+      const kind=guardianKind(state.enemies.find(enemy=>enemy.boss)?.kind);
       battleBoss=towerBosses.find(boss=>boss.kind===kind);
       close();
       outcome=undefined;

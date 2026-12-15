@@ -219,7 +219,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
     target.width=Math.ceil(w*density)*densityFactor;
     target.height=height*densityFactor;
     base=Math.max(96,Math.min(ground,height-(caption+3)*density));
-    scale=Math.min(1.12,target.width/densityFactor/284,base/245);
+    scale=Math.min(1.12,target.width/densityFactor/(floor===9?332:284),base/245);
     schedule();
   };
   const observer=new ResizeObserver(fit);
@@ -235,7 +235,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   if(hasGuardianSheet(floor)) {
     loadGuardianArt(floor,true).catch(()=>null).then(art=>{
       if(stopped) return;
-      guardian=art && createGuardianPreview(art.side,towerBosses[floor-1].kind);
+      guardian=art && createGuardianPreview(art.side,towerBosses[floor-1].kind,art.ivory?.side);
       schedule();
     });
   }

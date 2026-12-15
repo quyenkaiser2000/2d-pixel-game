@@ -38,19 +38,19 @@ for(const outcome of ['win','defeat','timeout']) {
   });
 }
 
-test('Chiêu đang đánh chạy hết sau đòn quyết định, giữ nguyên kết quả và khóa lệnh mới ở cả bảy tầng',()=>{
-  for(const floor of [1,2,3,4,5,6,7]) {
+test('Chiêu đang đánh chạy hết sau đòn quyết định, giữ nguyên kết quả và khóa lệnh mới ở cả chín tầng',()=>{
+  for(const floor of [1,2,3,4,5,6,7,8,9]) {
     const {player}=restorePlayer({tier:'truc-co-1',skills:{learned:slots,slots}});
     const packets=[];
     const duel=createTowerDuel(player,{floor,send:p=>packets.push(p)});
     duel.hero.x=duel.focus().x+50;
-    const action=['','attack','castHeavenSword','castFlyingSword','castSwordDomain','castMoonSword','castHeavenSword','castSwordDomain'][floor];
+    const action=['','attack','castHeavenSword','castFlyingSword','castSwordDomain','castMoonSword','castHeavenSword','castSwordDomain','castHeavenSword','castMoonSword'][floor];
     assert.ok(duel.buttons[action](),action);
     duel.advance(.15);
     assert.ok(duel.combat.hasAttackAnimation());
     const end=duel.snapshot();
     end.won=true;
-    end.enemies[0].hp=0;
+    for(const enemy of end.enemies) enemy.hp=0;
     end.hero.hp=130;
     end.hero.stamina=50;
     end.hero.qi=20;

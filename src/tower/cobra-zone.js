@@ -106,7 +106,7 @@ function pool(g,a,reduced) {
 
 export function drawCobraThreats(g,attacks,reduced) {
   for(const a of attacks) {
-    if(a.age<0) continue;
+    if(a.age<0 || a.cancelled) continue;
     g.save();
     if(a.resolved && !a.duration) g.globalAlpha*=clamp(1-(a.age-a.windup)/.37,0,1);
     if(a.skill==='spit') lane(g,a,reduced);
@@ -121,13 +121,14 @@ export function drawCobraImpacts(g,enemy,attacks,reduced) {
   if(reduced) return;
   for(const a of attacks) {
     const axis=directions[a.direction];
-    if(!axis || a.age<0) continue;
+    if(!axis || a.age<0 || a.cancelled || a.owner!==enemy.id || a.skill==='bond') continue;
     const t=clamp(a.age/a.windup,0,1);
     const after=a.age-a.windup;
-    const spit=a.skill==='spit';
+    const frost=a.skill==='frost',spit=a.skill==='spit' || frost;
     if(spit?(!a.resolved || after>.32):(t<.57 || a.resolved)) continue;
-    const x=enemy.x+axis.x*(spit?34:20);
-    const y=enemy.y-(spit?53:79)+axis.y*17;
+    const twin=enemy.kind!=='cobra';
+    const x=enemy.x+axis.x*(spit?(twin?46:34):20);
+    const y=enemy.y-(spit?(twin?46:53):(twin?89:79))+axis.y*17;
     g.save();
     g.lineCap='round';
     if(spit) {
@@ -137,14 +138,14 @@ export function drawCobraImpacts(g,enemy,attacks,reduced) {
       g.moveTo(x,y);
       g.bezierCurveTo(x+dx*.12,y+dy*.12,a.x+dx*.21,a.y+dy*.21-7,a.x+dx*.36,a.y+dy*.36-7);
       g.lineTo(a.tx,a.ty-7);
-      stroke(g,15,'#87ee3640');
-      stroke(g,7,'#9efe3b');
+      stroke(g,15,frost?'#38dcff58':'#87ee3640');
+      stroke(g,7,frost?'#83edff':'#9efe3b');
       stroke(g,2.8,'#ffffc7');
       const rng=randomFrom(a.id);
       for(let i=0;i<52;i++) {
         const u=.24+rng()*.76,spread=(rng()-.5)*45;
         const h=Math.sin(after*9)*(4+25*rng());
-        ellipse(g,i%3?'#b3ff35':'#fff4af',a.x+dx*u+axis.y*spread,a.y+dy*u-axis.x*spread-h,2,2);
+        ellipse(g,frost?(i%3?'#d5fcff':'#56c7ff'):i%3?'#b3ff35':'#fff4af',a.x+dx*u+axis.y*spread,a.y+dy*u-axis.x*spread-h,2,2);
       }
     } else {
       for(let i=8;i>=0;i--) {

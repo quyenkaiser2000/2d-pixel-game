@@ -97,7 +97,7 @@
   --blood: linear-gradient(#ffae71,#df5e36 24%,#ac3031 61%,#852837 86%,#bb493f);
 }
 [data-guardian] .tt-meter strong { color: #ffe4a3; font-size: 1.24em; white-space: nowrap }
-:is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-meter strong { font-size:1.07em }
+:is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-meter strong { font-size:1.07em }
 [data-guardian] .tt-meter span {
   position: absolute;
   inset: auto 0 0;
@@ -204,10 +204,10 @@
   }
 }
 /* Keep long names and the active cast in the meter, away from the clock. */
-:is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-meters { container-type:inline-size }
+:is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-meters { container-type:inline-size }
 @container (max-width:225px) {
-  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-meter strong { font-size:1em }
-  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-guardian-cast:not(:empty) {
+  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-meter strong { font-size:1em }
+  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-guardian-cast:not(:empty) {
     position:relative;
     inset:auto;
     translate:none;
@@ -215,9 +215,30 @@
   }
 }
 @container (max-width:192px) {
-  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-meter div:has(.tt-guardian-cast:not(:empty)) strong {
+  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-meter div:has(.tt-guardian-cast:not(:empty)) strong {
     position:absolute;
     clip-path:inset(50%);
   }
-  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"]) .tt-guardian-cast:not(:empty) { margin:auto }
+  :is([data-guardian="treant"],[data-guardian="alpha"],[data-guardian="rhino"],[data-guardian="panther"]) .tt-guardian-cast:not(:empty) { margin:auto }
+}
+
+/* Keep each serpent's cast above its own life bar. */
+[data-guardian="twins"] .tt-meters { display:grid;gap:.36em;container-type:inline-size }
+[data-guardian="twins"] .tt-meter { gap:.12em;--health:1.21em }
+[data-guardian="twins"] .tt-meter strong { font-size:1.02em;color:#a7f3c0 }
+[data-guardian="twins"] .tt-meter + .tt-meter strong { color:#c1ebff }
+[data-guardian="twins"] .tt-guardian-cast:not(:empty) {
+  position:relative;
+  inset:auto;
+  translate:none;
+  margin:0;
+  padding-inline:.3em;
+  font-size:.92em;
+}
+[data-guardian="twins"] [data-owner="jade"] { border-color:#97ef9c }
+[data-guardian="twins"] [data-owner="ivory"] { border-color:#8ae3ff }
+[data-guardian="twins"] [data-owner="jade"] + [data-owner="ivory"] { margin-left:.7em }
+[data-guardian="twins"] [data-fallen] { filter:grayscale(1);opacity:.52 }
+@container (max-width:150px) {
+  [data-guardian="twins"] .tt-meter div:has(.tt-guardian-cast:not(:empty)) strong { position:absolute;clip-path:inset(50%) }
 }

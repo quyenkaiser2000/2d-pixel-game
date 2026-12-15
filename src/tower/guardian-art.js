@@ -1,32 +1,44 @@
 import {directionFromVector,directions} from '../characters/directions.js';
 import {loadAtlases} from '../engine/assets.js';
 import {clamp,ellipse} from '../engine/pixels.js';
-import {leapPosition} from './enemies.js';
+import {elitePose} from './elite-art.js';
+import {isSerpent,leapPosition} from './enemies.js';
 import {beastPose,beastColumns} from './beast-art.js';
 
 const paths={
   2:['thanh-doc-xa','san-xa'],3:['thiet-bi-hung','san-hung'],
   4:['bach-vien','san-tuyet'],5:['thanh-moc-thu-yeu','san-moc'],
   6:['huyet-nha-lang-vuong','san-truc','truc-lam-lang'],
-  7:['doc-giac-te','san-hung','thiet-bi-hung']
+  7:['doc-giac-te','san-hung','thiet-bi-hung'],
+  8:['tat-phong-bao','san-moc','thanh-moc-thu-yeu'],
+  9:['song-xa/thanh-xa','san-xa','thanh-doc-xa']
 };
 export const hasGuardianSheet=id=>Object.hasOwn(paths,id);
-export const guardianSize={cobra:110,bear:118,ape:130,treant:146,alpha:139,rhino:149,cub:78};
+export const guardianSize={cobra:110,bear:118,ape:130,treant:146,alpha:139,rhino:149,cub:78,panther:149,jade:129,ivory:129};
+const elite=kind=>kind==='panther' || isSerpent(kind);
 const asset=(folder,name)=>new URL('../../assets/tower/'+folder+'/'+name+'.webp',import.meta.url).href;
 
 // The panel only needs the lateral poses. Load the other sheets and court
 // together before asking the server to start the timer.
-export function loadGuardianArt(id,preview=false) {
-  const [folder,court,courtFolder=folder]=paths[id];
+function guardianFiles(folder,id,preview) {
   // Invalidate the old joint-based images cached for the early floors.
   const files={side:asset(folder,'guardian')+'?v=2'};
   if(!preview) Object.assign(files,{
     turns:asset(folder,'directions'),stride:asset(folder,'stride'),attacks:asset(folder,'attacks'),idle:asset(folder,'idle'),
-    court:asset(courtFolder,court),
     ...(id===6 && {pack:asset(folder,'pack')}),
     ...(id<6 && {reaction:asset(folder,'reaction'),recovery:asset(folder,'recovery')})
   });
-  return loadAtlases(files);
+  return files;
+}
+
+export async function loadGuardianArt(id,preview=false) {
+  const [folder,court,courtFolder=folder]=paths[id];
+  const files=guardianFiles(folder,id,preview);
+  if(!preview) files.court=asset(courtFolder,court);
+  if(id!==9) return loadAtlases(files);
+  const [jade,ivory]=await Promise.all([loadAtlases(files),
+    loadAtlases(guardianFiles('song-xa/bach-xa',id,preview))]);
+  return {...jade,ivory};
 }
 
 // Interpolate the walk and windup between packets. A slam or splash can
@@ -136,11 +148,12 @@ function mountainStrike({skill,age,windup,resolved},side,offset) {
 export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
   const {kind,x,y,moving,bound,hurt}=enemy;
   const attack=state.attacks.find(a=>a.owner===enemy.id && !a.cancelled && !a.secondary &&
-    a.age>=0 && a.age<a.windup+(a.travel??0)+(a.skill==='bite'?.17:.32));
+    !(a.skill==='veil' && a.resolved) && a.age>=0 && a.age<a.windup+(a.travel??0)+(a.skill==='bite'?.17:.32));
   const target=Math.hypot(hero.x-x,hero.y-y)>4?directionFromVector(hero.x-x,hero.y-y):previous;
-  const heading=kind==='cub' && moving?enemy.direction:undefined;
+  const heading=(kind==='cub' || isSerpent(kind)) && moving?enemy.direction:undefined;
   const direction=fade || enemy.hp===0?previous:attack?.direction??heading??target;
   const side=Math.abs(direction)===1;
+  if(elite(kind)) return {direction,...elitePose(enemy,state.elapsed,attack,side?undefined:row[direction],reduced,fade)};
   if(beastColumns[kind]) return {direction,...beastPose(enemy,state.elapsed,attack,side?undefined:row[direction],reduced,fade)};
   const offset=side?0:row[direction]*4;
   if(fade) return side?{direction,sheet:'reaction',pose:4+Math.min(3,Math.floor(fade*6.5))}:
@@ -161,7 +174,7 @@ export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
 }
 
 function sprite(g,image,kind,sheet,pose,flip,flash,lift) {
-  const columns=beastColumns[kind] && sheet==='idle'?2:sheet==='attacks'?4:beastColumns[kind]??4;
+  const columns=elite(kind)?5:beastColumns[kind] && sheet==='idle'?2:sheet==='attacks'?4:beastColumns[kind]??4;
   const cell=image.width/columns;
   const size=guardianSize[kind];
   const sx=(pose%columns)*cell,sy=Math.floor(pose/columns)*cell;
@@ -189,7 +202,8 @@ export function createGuardianRenderer(art) {
     g.save();
     g.translate(enemy.x,enemy.y);
     g.globalAlpha*=clamp((1-fade)*2.5,0,1);
-    sprite(g,art[sheet],enemy.kind,sheet,pose,directions[direction].x<0,
+    const atlas=enemy.kind==='ivory'?art.ivory:art;
+    sprite(g,atlas[sheet],enemy.kind,sheet,pose,directions[direction].x<0,
       reduced?0:clamp(fade*.5+enemy.hurt*2,0,.6),enemy.lift??0);
     g.restore();
   };

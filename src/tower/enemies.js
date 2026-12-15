@@ -20,20 +20,30 @@ const skills={
   ram:['Liên Hoàn Húc','Húc hai lần, giảm 50% giáp trong 4 giây.'],
   tremor:['Địa Chấn','Nhảy qua vùng đá nứt.'],
   snare:['Mộc Trận','Gai độc chặn lối, giữ khoảng trống để lướt.'],
-  veil:['Ẩn Phong','Ẩn thân rồi áp sát sau lưng. Quan sát dấu móng.'],
-  rake:['Phong Trảo','Cào chéo vào điểm vừa phục kích.'],
-  gust:['Truy Phong','Lướt cắt ngang vệt gió.'],
-  frost:['Hàn Nha','Bạch Xà phun băng trói chân.'],
-  bond:['Song Sinh','Bạch Xà truyền sinh lực cho Thanh Xà khi còn sống.'],
+  veil:['Ẩn Phong','Ẩn thân rồi vồ từ sau.'],
+  rake:['Phong Trảo','Né hai vệt vuốt chéo.'],
+  gust:['Truy Phong','Né ngang đường lao tới.'],
+  frost:['Hàn Nha','Tia băng trói chân 1 giây.'],
+  bond:['Song Sinh','Hồi 5% máu cho Thanh Xà.'],
   seed:['Tam Mộc','Ba cây bảo hộ và hồi máu cho Yêu Vương. Phá hết để gỡ khiên.'],
   bloom:['Mộc Hóa','Hóa thân, tăng tốc và đánh rộng quanh thân.'],
   haven:['Sơn Hà','Tìm vòng ngọc an toàn hoặc lướt đúng lúc trận nổ.'],
   thicket:['Vạn Mộc','Cuồng nộ, liên tiếp dựng rừng gai dưới chân.']
 };
 
+export const isSerpent=kind=>kind==='jade' || kind==='ivory';
+export const guardianKind=kind=>isSerpent(kind)?'twins':kind;
+
+const skillTips={
+  treant:{briar:'Từ 50% máu, gai mọc từ giữa ra hai bên.'},
+  panther:{snare:'Tránh bãi gai độc 3,6 giây.'},
+  twins:{spit:'Né ngang tia độc xanh.',venom:'Tránh vũng độc tím 4,5 giây.'}
+};
+
 function guardian(name,kind,tip,ids,cooldowns) {
   return {name,kind,tip,skills:ids.map(id=>({
-    id,name:skills[id][0],description:kind==='treant' && id==='briar'?'Từ 50% máu, gai mọc từ giữa ra hai bên.':skills[id][1],
+    id,name:skills[id][0],description:skillTips[kind]?.[id]??skills[id][1],
+    ...(kind==='twins' && {owner:id==='spit' || id==='venom'?'jade':'ivory'}),
     ...(cooldowns && {cooldown:cooldowns[id]})
   }))};
 }
@@ -50,8 +60,10 @@ export const towerBosses=[
     {pack:18,howl:10.5,rush:6,bite:3}),
   guardian('Độc Giác Tê','rhino','Để dành lướt cho cú húc thứ hai.',['ram','tremor','snare'],
     {ram:9,tremor:10.5,snare:7.5}),
-  guardian('Tật Phong Báo','panther','Khi báo biến mất, đổi hướng và tránh vệt móng sau lưng.',['veil','rake','gust','snare']),
-  guardian('Thanh Xà – Bạch Xà','twins','Hạ Bạch Xà trước để cắt nguồn hồi máu cho Thanh Xà.',['spit','venom','frost','bond']),
+  guardian('Tật Phong Báo','panther','Né dấu chân, lướt ngang cú vồ.',['veil','rake','gust','snare'],
+    {veil:12,rake:4.5,gust:6,snare:9}),
+  guardian('Thanh Xà – Bạch Xà','twins','Hạ Bạch Xà trước để ngắt hồi máu.',['spit','venom','frost','bond'],
+    {spit:4.5,venom:10.5,frost:6,bond:12}),
   guardian('Thanh Mộc Yêu Vương','king','Phá ba cây ở mốc 70%. Canh vòng ngọc sau khi biến thân, né gai liên tục dưới 15%.',
     ['vine','briar','seed','bloom','haven','thicket'])
 ];
@@ -67,7 +79,7 @@ const rotation={
   cub:['bite'], ape:['leap','rock'],
   treant:['root','vine','mend'], alpha:['pack','howl','rush','bite'],
   rhino:['ram','tremor','snare'], panther:['veil','rake','gust','snare'],
-  jade:['venom','spit','spit'], ivory:['frost','bond','frost'],
+  jade:['venom','spit'], ivory:['frost','bond'],
   king:['vine','briar','vine']
 };
 const lateTreant=['briar','vine','mend','root'];
@@ -75,12 +87,13 @@ const transformed=['bloom','vine','haven','briar'];
 const frenzied=['thicket','vine','thicket','bloom','thicket','haven'];
 const sizes={wolf:23,cobra:23,bear:28,ape:24,treant:31,alpha:30,rhino:34,panther:24,
   jade:22,ivory:22,king:36,cub:15,sapling:17};
-const speeds={wolf:122,cub:139,cobra:84,bear:85,ape:118,treant:56,alpha:143,panther:164,king:92,rhino:113};
-const approach={bite:42,claw:61,quake:76,bloom:87,tremor:83};
+const speeds={wolf:122,cub:139,cobra:84,bear:85,ape:118,treant:56,alpha:143,panther:164,jade:82,ivory:82,king:92,rhino:113};
+const gustRange=369,frostRange=525;
+const approach={rake:82,gust:gustRange,bite:42,claw:61,quake:76,bloom:87,tremor:83};
 const rushRange=345,spitRange=538,ramRange=440;
-export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant','alpha','rhino'].includes(kind);
+export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant','alpha','rhino','panther','twins'].includes(guardianKind(kind));
 // Lay out the opening across the screen, away from the boss meter.
-export const towerStart=guardian=>guardian===1?[589,282]:[602,320];
+export const towerStart=guardian=>guardian===1?[589,282]:guardian===9?[480,320]:[602,320];
 const floorPoint=(x,y)=>({x:clamp(x,128,832),y:clamp(y,104,536)});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const attackSpeed=modifier=>modifier==='fury'?1.15:1;
@@ -126,18 +139,19 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       radius:sizes[kind],phase:1,facing:x<=480?1:-1,hidden:false,shield:false,
       moving:false,lift:0,hurt:0,windup:0,skill:'',bound:0};
     if(isBoss && boss.skills.every(skill=>skill.cooldown>0)) {
-      enemy.cooldowns=Object.fromEntries(boss.skills.map(skill=>[skill.id,0]));
-      enemy.cooldownDurations=Object.fromEntries(boss.skills.map(skill=>[skill.id,skillCooldown(skill,modifier)]));
+      const own=boss.skills.filter(skill=>!skill.owner || skill.owner===kind);
+      enemy.cooldowns=Object.fromEntries(own.map(skill=>[skill.id,0]));
+      enemy.cooldownDurations=Object.fromEntries(own.map(skill=>[skill.id,skillCooldown(skill,modifier)]));
     }
     enemies.push(enemy);
     ai.set(enemy,{wait:delay,index:0,cast:null,heal:1.5});
     return enemy;
   }
 
-  // Face the player from the left, keeping the old distances to both snakes.
+  // Flank the player so both raised hoods are visible below the HUD.
   if(boss.kind==='twins') {
-    spawn('jade','Thanh Xà',355,208,.53,1);
-    spawn('ivory','Bạch Xà',355,432,.47,2.3);
+    spawn('jade','Thanh Xà',244,348,.53,1);
+    spawn('ivory','Bạch Xà',724,267,.47,2.3);
   } else if(boss.kind==='wolf') spawn(boss.kind,boss.name,345,282,1,1);
   else spawn(boss.kind,boss.name,358,320,1,1);
 
@@ -184,6 +198,12 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   function defeat(enemy) {
     cancel(enemy);
     notify('death',enemy,'','');
+    if(isSerpent(enemy.kind)) {
+      // Preserve who fell first even if several snapshots are skipped.
+      enemy.defeatedAt=elapsed;
+      const mate=enemies.find(e=>e!==enemy && e.hp>0);
+      if(mate?.skill==='bond') cancel(mate);
+    }
     if(enemy.kind==='sapling' && !enemies.some(e=>e.kind==='sapling' && e.hp>0)) {
       enemies[0].shield=false;
       notify('phase',enemies[0],'seed','Khiên Mộc Linh đã vỡ');
@@ -237,7 +257,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const {x,y,kind,phase}=enemy;
     const distanceToHero=distance(hero,enemy);
     const length=distanceToHero || 1;
-    const useFacing=!distanceToHero && ['cobra','treant','rhino','alpha'].includes(kind);
+    const useFacing=!distanceToHero && ['cobra','treant','rhino','alpha','panther','jade','ivory'].includes(kind);
     const dx=useFacing?enemy.facing:(hero.x-x)/length,dy=(hero.y-y)/length;
     const ahead=range=>floorPoint(x+dx*range,y+dy*range);
     const rage=kind==='king' && phase>=3;
@@ -261,7 +281,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     };
     const dash=(range,radius,windup,power)=>{
       const reach=Math.min(range,length+(skill==='ram'?118:54));
-      const a=(kind==='alpha' || kind==='rhino'?ray:line)(reach,radius,windup,power);
+      const a=(kind==='wolf'?line:ray)(reach,radius,windup,power);
       a.travel=Math.max(.14,Math.hypot(a.x-a.tx,a.y-a.ty)/810);
     };
     switch(skill) {
@@ -273,8 +293,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         recovery=cub?1.5:1.13;
         break;
       }
-      case 'spit': (kind==='cobra'?ray:line)(spitRange,27,.84,1.05);break;
-      case 'frost': line(525,27,.96,.82);break;
+      case 'spit': ray(spitRange,27,.84,1.05);break;
+      case 'frost': ray(frostRange,27,.96,.82);break;
       case 'venom': {
         const pool=circle(hero,65,1,.54);
         pool.duration=4.5;
@@ -328,17 +348,19 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       case 'veil': {
         const axis=directions[hero.direction]??directions[2];
         const point=floorPoint(hero.x-axis.x*51,hero.y-axis.y*51);
-        circle(point,33,.88,0);
+        const portal=circle(point,33,.88,0);
+        portal.fromX=x;
+        portal.fromY=y;
         enemy.hidden=true;
         recovery=.08;
         break;
       }
       case 'rake': circle(ahead(Math.min(39,length)),68,.65,1.33);recovery=.74;break;
-      case 'gust': dash(369,30,.66,1.17);break;
+      case 'gust': dash(gustRange,30,.66,1.17);break;
       case 'bond': {
         const jade=enemies.find(e=>e.kind==='jade' && e.hp);
-        if(jade) mark(enemy,jade,14,1.32,0);
-        else return prepare(enemy,hero,'frost');
+        const link=mark(enemy,jade,14,1.32,0);
+        link.direction=directionFromVector(jade.x-x,jade.y-y) || enemy.facing;
         break;
       }
       case 'bloom': circle(enemy,158,1.28,1.55);break;
@@ -376,7 +398,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       return;
     }
     if(enemy.cooldowns) {
-      for(const {id} of boss.skills) enemy.cooldowns[id]=Math.max(0,enemy.cooldowns[id]-dt);
+      for(const id in enemy.cooldowns) enemy.cooldowns[id]=Math.max(0,enemy.cooldowns[id]-dt);
     }
     if(kind==='sapling') {
       state.heal-=dt;
@@ -415,6 +437,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         const next=(state.index+i)%cycle.length;
         const id=cycle[next];
         if(enemy.cooldowns[id] || (id==='mend' && enemy.hp>=enemy.maxHp)) continue;
+        if(id==='bond' && !enemies.some(e=>e.kind==='jade' && e.hp>0 && e.hp<e.maxHp)) continue;
         if(id==='pack' && enemies.filter(e=>e.kind==='cub' && e.hp).length>=2) continue;
         skill=id;
         chosen=next;
@@ -423,23 +446,29 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     } else skill=cycle[state.index%cycle.length];
     const speed=speeds[kind]??0;
     const reach=skill==='rush'?rushRange:skill==='ram'?ramRange:
-      !skill && (kind==='alpha' || kind==='rhino')?112:
+      !skill && (kind==='alpha' || kind==='rhino' || kind==='panther')?112:
+      isSerpent(kind)?(skill==='spit'?spitRange:skill==='frost'?frostRange:skill?undefined:273):
       kind==='ape'?(skill==='leap'?385:skill==='rock'?560:112):
       kind==='treant'?(skill==='vine'?645:skill?undefined:224):
       kind==='cobra' && skill==='spit'?(enemy.cooldowns.spit?224:spitRange):approach[skill];
     enemy.moving=false;
     state.wait-=dt;
-    // Allow for diagonal steps ending a fraction of a pixel outside melee range.
-    const destination=kind==='cub'?flankPoint(hero,state.flank):hero;
-    const gap=kind==='cub'?distance(enemy,destination):range;
+    // Keep the two ranged attackers on different sides of the hero when closing.
+    let destination=kind==='cub'?flankPoint(hero,state.flank):hero;
+    if(isSerpent(kind) && range>reach) {
+      destination=floorPoint(hero.x,hero.y+(kind==='jade'?-110:110));
+    }
+    const gap=destination===hero?range:distance(enemy,destination);
     const stop=kind==='cub'?4:reach;
-    const closing=gap>stop+1e-6 && (enemy.cooldowns || kind==='cub' || state.wait>-3.5);
+    const remaining=kind==='cub'?gap:range;
+    // Allow for diagonal steps ending a fraction of a pixel outside melee range.
+    const closing=remaining>stop+1e-6 && (enemy.cooldowns || kind==='cub' || state.wait>-3.5);
     if(stop && closing && state.wait<.65) {
       if(enemy.bound>0) return;
       const velocity=speed*(kind==='king' && phase>=3?1.66:1);
-      const step=Math.min(gap-stop,velocity*dt);
+      const step=Math.min(remaining-stop,velocity*dt);
       const target=floorPoint(enemy.x+(destination.x-enemy.x)*step/gap,enemy.y+(destination.y-enemy.y)*step/gap);
-      if(kind==='cub') enemy.direction=directionFromVector(destination.x-enemy.x,destination.y-enemy.y);
+      if(kind==='cub' || isSerpent(kind)) enemy.direction=directionFromVector(destination.x-enemy.x,destination.y-enemy.y);
       enemy.moving=true;
       Object.assign(enemy,target);
       return;
@@ -497,6 +526,11 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     if(state.cast===a) {
       enemy.windup=t;
       if(a.skill==='leap') Object.assign(enemy,leapPosition(a));
+    }
+    if(a.skill==='bond') {
+      const jade=enemies[0];
+      a.tx=jade.x;
+      a.ty=jade.y;
     }
     const elapsedStrike=a.age-a.windup;
     if(elapsedStrike<0) return;

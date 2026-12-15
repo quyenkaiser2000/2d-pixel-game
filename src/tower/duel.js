@@ -16,7 +16,7 @@ import {swordGuardEffect} from '../skills/sword-guard.js';
 import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
-import {createTowerBattle,towerStart} from './enemies.js';
+import {createTowerBattle,isSerpent,towerStart} from './enemies.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -46,7 +46,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
   const guardian=challenge?challenge.order[floor-1]:floor;
-  // Open side-on at the same 244-unit range, clear of the HUD on a centered camera.
+  // Keep the opening clear of the HUD, with the twins on opposite sides of the player.
   const world={mapWidth:960,mapHeight:640,title:'Thanh Mộc Cảnh',spawn:towerStart(guardian),
     canWalk:(x,y)=>x>=110 && x<=850 && y>=88 && y<=552,
     movementSpeedAt:()=>1,leavesFootprint:()=>false,objects:[],trainingPosts:[],
@@ -250,9 +250,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
     pick(x,y){
       const hit=available().sort((a,b)=>b.y-a.y).find(e=>{
-        if(e.kind==='alpha' || e.kind==='rhino') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;
+        if(e.kind==='alpha' || e.kind==='rhino' || e.kind==='panther') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;
         if(e.kind==='cub') return ((e.x-x)/33)**2+((e.y-23-y)/33)**2<=1;
         if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
+        if(isSerpent(e.kind)) return pickCobra((x-e.x)*.9,(y-e.y)*.88);
         if(e.kind==='cobra') return pickCobra(x-e.x,y-e.y);
         if(e.kind==='bear') return ((e.x-x)/50)**2+((e.y-48-y)/61)**2<=1;
         if(e.kind==='ape') return ((e.x-x)/53)**2+((e.y-e.lift-49-y)/60)**2<=1;

@@ -1,4 +1,5 @@
 import {swordsmanFiles} from '../characters/atlas.js';
+import {loadCostumeArt,ownCostumeFiles} from '../characters/costume-art.js';
 import {createConRenderer} from '../characters/con-swim.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {mountFiles} from '../characters/mounts.js';
@@ -121,7 +122,9 @@ function bindHuntAppearancePreview(canvas,look,player) {
     });
   } else if (slot!=='forge') {
     characterAtlases??=loadAtlases(swordsmanFiles).catch(()=>{ characterAtlases=undefined; });
-    void characterAtlases.then(atlases=>{
+    void characterAtlases.then(async atlases=>{
+      // Bring this player's costume before the first drawing.
+      if (atlases) await loadCostumeArt(atlases,ownCostumeFiles(player)).catch(()=>{});
       if (!stopped && atlases) {
         character=createSwordsmanRenderer(ctx,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},
           {drawSpirit:false});

@@ -33,6 +33,13 @@ function loadImage(url) {
   return pendingImages.get(url);
 }
 
+// Forget images the cache no longer needs, such as the last map's own sheets.
+// A decoded image is kept alive by any reference, so a module that still holds
+// one keeps it; once nothing does, the browser can free its memory.
+export function releaseImages(urls) {
+  for (const url of urls) pendingImages.delete(url);
+}
+
 // Keep six downloads going at once. The old loader waited for a whole group of
 // six (often one big sheet) before starting the next group.
 export async function loadAtlases(files, onImageReady) {

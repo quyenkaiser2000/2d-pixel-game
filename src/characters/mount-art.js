@@ -6,7 +6,7 @@ import {kunMountIds} from './kun.js';
 // The crane, deer and Côn sheets are 20-40 MB each once decoded, so a map only
 // loads the ones someone there rides. Until a sheet arrives the rider is drawn
 // on foot, as tiger-loader.js already does for tigers. Every actor on a map
-// shares one request, and assets.js keeps decoded images across maps.
+// shares one request.
 const requests=new WeakMap();
 
 // Sheets a mount cannot be drawn without, then sheets it draws when present.

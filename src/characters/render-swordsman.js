@@ -3,6 +3,7 @@ import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
 import {tigerReady} from './tiger-loader.js';
 import {mountArtReady} from './mount-art.js';
+import {costumeArtReady,talismanArtReady} from './costume-art.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
@@ -49,9 +50,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const drawDrapery=createDrapery(ctx,atlases.swordSilk,hero);
   const drawBlade=createHeldSwordArt(atlases);
   const drawHitPose=createHitPoseRenderer(ctx,atlases.hitPoses,hero,drawBlade);
-  const heroine=atlases.heroine && atlases.heroineMoon ? createHeroineArt(ctx,atlases,hero.player) : undefined;
-  const costumeActive=()=>heroine && (hero.player.appearance==='female' ||
-    (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin && atlases.azureMotion && atlases.azureAttack));
+  const heroine=createHeroineArt(ctx,atlases,hero.player);
+  // A costume is drawn once its sheets have loaded; until then the plain look.
+  const costumeActive=()=>(hero.player.appearance==='female' ||
+    (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin)) && costumeArtReady(atlases,hero.player);
   let swordsman;
   const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
     (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches),drawBlade);
@@ -110,7 +112,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       }
       ctx.globalAlpha=alpha*.23;
       if (hero.bodyStance) drawBodyFrame(ctx,atlases.body,ghost.direction,bodyArt.dash);
-      else if (hero.talismanStance) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash);
+      else if (hero.talismanStance && talismanArtReady(atlases)) drawTalismanPose(ctx,atlases.talisman,hero.player,ghost.direction,talismanPose.dash);
       ctx.transform(axis.x,axis.y,axis.lx,axis.ly,0,0);
       ctx.globalAlpha=alpha*.58;
       polygon(ctx,'#b4e6eb',[[-19,-3],[5,-4],[13,-2],[3,0],[-15,0],[-7,-2]]);
@@ -360,7 +362,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         ctx.translate(0,-walkLift);
         drawPose();
       }
-    } else if (hero.talismanStance) drawTalismanHero(now,walkLift);
+    } else if (hero.talismanStance && talismanArtReady(atlases)) drawTalismanHero(now,walkLift);
+    // A talisman fighter is drawn in the sword look until its sheet loads.
     else drawSwordsman(now,walkLift,casting);
     ctx.restore();
     if (hit && !showHitPose && !hit.down && age<75 && !reducedEffects.matches) {

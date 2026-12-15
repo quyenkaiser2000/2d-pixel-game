@@ -1,4 +1,5 @@
 import {swordsmanFiles} from '../characters/atlas.js';
+import {loadCostumeArt,ownCostumeFiles} from '../characters/costume-art.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {loadAtlases} from '../engine/assets.js';
@@ -244,7 +245,9 @@ export function animateTowerPreview(target,{floor,player,look}) {
   if(player) {
     actor={player:{...player,tower:undefined},hp:1,x:0,y:0,direction:look==='moc-anh'?1:2,stride:0};
     characters??=loadAtlases(swordsmanFiles).catch(()=>{ characters=undefined; });
-    void characters.then(atlases=>{
+    void characters.then(async atlases=>{
+      // Bring this player's costume before the first drawing.
+      if (atlases) await loadCostumeArt(atlases,ownCostumeFiles(player)).catch(()=>{});
       if(stopped || !atlases) return;
       renderer=createSwordsmanRenderer(g,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},{drawSpirit:false});
       schedule();

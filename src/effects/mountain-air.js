@@ -138,10 +138,9 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
   mask.fillStyle=fade;
   mask.fillRect(0,0,80,80);
 
-  // Quầng sáng dưới cột nắng và quanh đèn là ảnh 80 px kéo giãn rất lớn, toàn bộ là cộng sáng.
-  // Vẽ chúng vào lớp mềm (2 đơn vị thế giới mỗi điểm) chỉ trong vùng có quầng sáng, rồi cộng
-  // lên cảnh một lần, thay vì cộng từng quầng lớn chồng lên nhau ở độ phân giải màn hình.
-  const glowLayer=createSoftLayer((g,b,sky)=>{
+  function drawGround(g,b,sky) {
+    g.save();
+    sky.drawGround(g,b);
     g.imageSmoothingEnabled=true;
     g.globalCompositeOperation='lighter';
     for(const {x,y,w,glow,opacity,phase} of beams) {
@@ -155,33 +154,7 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
       g.globalAlpha=power*(.94+.06*Math.sin(sky.time*1.4+phase));
       g.drawImage(glow,x-rx,y-ry,2*rx,2*ry);
     }
-  },{blend:'lighter'});
-
-  function glowExtent(b) {
-    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    const add=(x,y,rx,ry)=>{
-      if(!visible(b,x,y,rx,ry)) return;
-      x0=Math.min(x0,x-rx);
-      x1=Math.max(x1,x+rx);
-      y0=Math.min(y0,y-ry);
-      y1=Math.max(y1,y+ry);
-    };
-    for(const {x,y,w} of beams) add(x,y,w+8,w*.42);
-    for(const {x,y,rx,ry} of pools) add(x,y,rx,ry);
-    x0=Math.max(x0,b.x);
-    y0=Math.max(y0,b.y);
-    x1=Math.min(x1,b.x+b.width);
-    y1=Math.min(y1,b.y+b.height);
-    if(!(x1>x0 && y1>y0)) return;
-    return {x:x0,y:y0,width:x1-x0,height:y1-y0};
-  }
-
-  function drawGround(g,b,sky) {
-    g.save();
-    sky.drawGround(g,b);
     g.restore();
-    const part=glowExtent(b);
-    if(part) glowLayer(g,part,sky);
   }
 
   function drawMist(g,b,sky) {

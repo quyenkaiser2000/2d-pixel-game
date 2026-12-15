@@ -352,13 +352,10 @@ export class Painter {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const n = pts.length;
-    // Toạ độ đỉnh trải sẵn ra mảng số: phép thử chạy cho từng điểm ảnh, tránh tách mảng mỗi lần.
-    const xs = new Float64Array(n), ys = new Float64Array(n);
-    for (let i = 0; i < n; i++) { xs[i] = pts[i][0]; ys[i] = pts[i][1]; }
     this.shade(x0, y0, x1, y1, (x, y, o) => {
       let inside = false;
       for (let i = 0, j = n - 1; i < n; j = i++) {
-        const xi = xs[i], yi = ys[i], xj = xs[j], yj = ys[j];
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
         if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
       }
       if (!inside) return;

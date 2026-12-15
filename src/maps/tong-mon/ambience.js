@@ -1,5 +1,4 @@
 import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
-import {chunkCanvas,drawChunked} from '../../engine/chunked-canvas.js';
 import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
 import {outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
@@ -85,19 +84,15 @@ export function createSectAmbience() {
       const {bounds,scale=1}=layer;
       if(!overlaps(view,bounds)) continue;
       if(!layer.image) {
-        const image=canvas(bounds.w*scale,bounds.h*scale);
-        const art=image.getContext('2d');
+        layer.image=canvas(bounds.w*scale,bounds.h*scale);
+        const art=layer.image.getContext('2d');
         art.scale(scale,scale);
         art.translate(-bounds.x,-bounds.y);
         layer.paint(art);
-        // Drawn whole, a layer counted 4-9 MB toward a frame's canvas sources
-        // even when a sliver was on screen; pieces draw only what is visible.
-        layer.image=chunkCanvas(image);
-        image.width=image.height=0;
       }
       ctx.save();
       if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
-      drawChunked(ctx,layer.image,bounds.x,bounds.y,bounds.w,bounds.h,view);
+      ctx.drawImage(layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
       ctx.restore();
       if(!reduced && !(reduceCourt && layer.court)) layer.motion?.(ctx,time);
     }

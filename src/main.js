@@ -30,7 +30,7 @@ import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
 import { createCameraZoom } from './engine/camera-zoom.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
-import { costumeArtFiles, swordsmanFiles } from './characters/atlas.js';
+import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers, mortalTier, perfectedTier } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
@@ -2237,9 +2237,6 @@ async function showMap(id, route) {
     if (activeMap && activeMap!==id) {
       const needed=new Set(Object.values(files));
       releaseImages(Object.values(maps.get(activeMap)?.assets ?? {}).filter(url=>!needed.has(url)));
-      // Thú cưỡi, trang phục nạp theo người trên bản đồ cũ (mỗi tấm 20-50 MB khi giải nén):
-      // bỏ khỏi bộ nhớ đệm; bản đồ mới cần tấm nào sẽ nạp lại khi gặp.
-      releaseImages([...Object.values(mountArtFiles),...Object.values(costumeArtFiles)].filter(url=>!needed.has(url)));
     }
     preloadOwnMount(atlases,player);
     view.closest('.game-shell').toggleAttribute('data-tower-available',id==='tong-mon');
@@ -2324,8 +2321,12 @@ function saveGuestJourney() {
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
-// Vẽ mọi lần màn hình làm mới. Không tự hạ xuống vẽ cách khung: trên màn 144 Hz
-// luật đó giữ game ở 72 khung/giây dù máy vẽ kịp nhanh hơn.
+// Screens refreshing at 90-144 Hz would otherwise paint up to 144 frames a
+// second. Paint about 60 and keep the simulation on every animation frame.
+let refreshInterval = 1000/60;
+function paintInterval() {
+  return Math.max(0, 1000/60 - refreshInterval/2);
+}
 let lastHiddenTick;
 // Promises waiting for the next game tick (animation frame, or the background clock while hidden).
 const tickWaiters=[];
@@ -2407,7 +2408,7 @@ function tick(now) {
       // Keep simulation and networking live, but budget fewer paints for
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
-      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : 0);
+      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : paintInterval());
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();
@@ -2454,6 +2455,7 @@ function frame(now) {
   } else {
     slowFrames = 0;
   }
+  if (!skipFrameSample && elapsed>0 && elapsed<50) refreshInterval += (elapsed-refreshInterval)*.1;
   skipFrameSample = false;
   lastAnimationFrame = now;
   tick(now);

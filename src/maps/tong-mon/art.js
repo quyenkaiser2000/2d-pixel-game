@@ -1,4 +1,5 @@
 import {sectRoles,drawPerson,drawSpirit} from '../../npcs/people.js';
+import {drawStill,fontKey} from '../../engine/art-cache.js';
 import {sealGateSprite} from './seal-gate-art.js';
 import {gameFont} from '../../engine/game-font.js';
 import {canvas, clamp, detailLine, ellipse, pixel, polygon} from '../../engine/pixels.js';
@@ -235,7 +236,25 @@ function mountainSign(ctx,{x,y,text,singlePost},half) {
   ctx.fillText(text,0,-16);
 }
 
+function signHalf(ctx,text) {
+  ctx.save();
+  ctx.font=gameFont(7);
+  const half=Math.ceil(ctx.measureText(text).width/2)+7;
+  ctx.restore();
+  return half;
+}
+
+// Signs never change; each is drawn once into a copy, again once the font loads.
+export function signBounds(ctx,item) {
+  const half=signHalf(ctx,item.text)+(item.mountain?2:0);
+  return {left:item.x-half-6,top:item.y-30,width:half*2+12,height:36};
+}
+
 export function drawSign(ctx,item) {
+  drawStill(ctx,item,()=>signBounds(ctx,item),g=>paintSign(g,item),fontKey(gameFont(7)));
+}
+
+export function paintSign(ctx,item) {
   const {x,y,text}=item;
   ctx.save();
   ctx.font=gameFont(7);

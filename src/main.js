@@ -5,6 +5,7 @@ import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alc
 import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
 import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
+import {loadCostumeArt,ownCostumeFiles} from './characters/costume-art.js';
 import {kunReady} from './characters/kun-art.js';
 import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
@@ -22,7 +23,7 @@ import { nearestInArea, respawnPoint, safeMaps } from './net/pvp-rules.js';
 import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
-import { loadAtlases } from './engine/assets.js';
+import { loadAtlases, releaseImages } from './engine/assets.js';
 import { loadGameFont } from './engine/game-font.js';
 import { createGame } from './engine/game.js?v=practice-path';
 import { presence } from './net/presence.js';
@@ -626,8 +627,14 @@ const showFeature = bindFeatureDialog(featureDialog, {
   gather:gatherNearbyAlchemyHerb,
 
   practicePath:() => practicePath,
-  setPracticePath(path) {
+  async setPracticePath(path) {
     if (!game || pendingMap || !liveHero || (path==='body' && liveHero.player.appearance!=='male')) return;
+    if (path==='talisman' && currentAtlases) {
+      // The talisman sheet loads on demand; switch once it is here.
+      const scene=game;
+      await loadCostumeArt(currentAtlases,ownCostumeFiles(undefined,path)).catch(()=>{});
+      if (game!==scene || pendingMap || !liveHero) return;
+    }
     if (!supportsPracticePath(game, path)) {
       featureDialog.close();
       showStatus('Tải lại trang để dùng bộ kỹ năng này.');
@@ -692,8 +699,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const selectedPlayer = player;
     const mountedArt = [conMount.id,kunMountIds[4]].includes(liveHero.mounted) ? preloadConPair({...player,skin}) : undefined;
+    const costumeArt = currentAtlases ? loadCostumeArt(currentAtlases,ownCostumeFiles({...player,skin})).catch(()=>{}) : undefined;
     const character = await accounts.setCharacterSkin(skin);
     await mountedArt;
+    await costumeArt;
     if (player !== selectedPlayer) return false;
     player.skin = character.skin;
     refreshHeroHud();
@@ -1115,8 +1124,11 @@ function setResolution(id) {
     const resolution = map.renderResolution;
     const normalWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));
     const nativeWidth = cssWidth * window.devicePixelRatio;
-    const requestedWidth = resolution ? Math.max(normalWidth, nativeWidth) * resolution.supersample : nativeWidth;
-    const preferredWidth = Math.round(requestedWidth / 16) * 16;
+    // Draw no more pixels than the screen shows. The browser fits a larger
+    // canvas to the screen with image-rendering: pixelated, which drops the
+    // extra pixels, so they cost a frame without adding detail.
+    // Match the screen exactly so pixelated scaling never doubles a column.
+    const preferredWidth = Math.max(16, Math.round(nativeWidth));
     let maximumWidth = maximumDetailWidth;
     if (resolution) {
       maximumWidth = Math.min(resolution.maxWidth, resolution.maxHeight * aspect,
@@ -1126,11 +1138,12 @@ function setResolution(id) {
       const normalFloor = resolution.maxNativeFloor
         ? Math.round(Math.min(nativeWidth,resolution.maxNativeFloor))
         : normalWidth;
-      detailFloor = Math.min(maximumWidth, Math.max(normalFloor, Math.round(cssWidth)));
+      detailFloor = Math.min(maximumWidth, preferredWidth, Math.max(normalFloor, Math.round(cssWidth)));
     } else {
-      detailFloor = standardWidth;
+      // Slow machines can step down to the screen's own size, not below it.
+      detailFloor = Math.min(standardWidth, preferredWidth);
     }
-    const width = Math.min(maximumWidth, Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit));
+    const width = Math.min(maximumWidth, preferredWidth, Math.max(detailFloor, detailLimit));
     scale = width / worldWidth;
   }
   const width = Math.round(worldWidth * scale);
@@ -2049,7 +2062,8 @@ async function showMap(id, route) {
     if (token !== request) throw error;
     return map.load();
   });
-  const files = {...swordsmanFiles, ...map.assets};
+  // Costume sheets load on demand; bring the player's own look with the map.
+  const files = {...swordsmanFiles, ...map.assets, ...ownCostumeFiles(player, practicePath)};
   if (id===kunBranch.map) files['linh-ngu']=kunFiles['linh-ngu'];
   if (id==='khe-truc') files.sonTiger=tigerFiles.sonTiger;
   // Mount sheets load on demand; bring the one the hero is riding with the map.
@@ -2133,6 +2147,11 @@ async function showMap(id, route) {
     game?.dispose?.();
     game = nextGame;
     currentAtlases=atlases;
+    // The last map's own sheets are 100-200 MB decoded; let them go.
+    if (activeMap && activeMap!==id) {
+      const needed=new Set(Object.values(files));
+      releaseImages(Object.values(maps.get(activeMap)?.assets ?? {}).filter(url=>!needed.has(url)));
+    }
     preloadOwnMount(atlases,player);
     view.closest('.game-shell').toggleAttribute('data-tower-available',id==='tong-mon');
     if (practicePath !== nextPath) {
@@ -2216,6 +2235,12 @@ function saveGuestJourney() {
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
+// Screens refreshing at 90-144 Hz would otherwise paint up to 144 frames a
+// second. Paint about 60 and keep the simulation on every animation frame.
+let refreshInterval = 1000/60;
+function paintInterval() {
+  return Math.max(0, 1000/60 - refreshInterval/2);
+}
 let lastHiddenTick;
 // Promises waiting for the next game tick (animation frame, or the background clock while hidden).
 const tickWaiters=[];
@@ -2296,7 +2321,7 @@ function tick(now) {
       // Keep simulation and networking live, but budget fewer paints for
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
-      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : 0);
+      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : paintInterval());
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();
@@ -2343,6 +2368,7 @@ function frame(now) {
   } else {
     slowFrames = 0;
   }
+  if (!skipFrameSample && elapsed>0 && elapsed<50) refreshInterval += (elapsed-refreshInterval)*.1;
   skipFrameSample = false;
   lastAnimationFrame = now;
   tick(now);

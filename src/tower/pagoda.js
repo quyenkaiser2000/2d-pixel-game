@@ -2,6 +2,7 @@ import {canvas,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {gameFont} from '../engine/game-font.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {towerHall} from './site.js';
+import {artFrame,artTime,createArtCache} from '../engine/art-cache.js';
 
 const ink='#101f2b',brass='#ba8544',gold='#e7b765',ivory='#ffe8ad',jade='#80ebca';
 const tiers=[
@@ -544,13 +545,22 @@ function relic(g,t) {
   g.restore();
 }
 
-export function drawPagoda(g,item,time,reduced) {
-  const t=reduced?0:time;
-  g.drawImage(item.image,-item.w/2,item.anchor-item.h,item.w,item.h);
+// The ten swinging bells are a few hundred strokes each frame. They are drawn
+// into a copy a few times a second; the additive relic glow stays live.
+export function drawChimes(g,t) {
   for(const s of [-1,1]) {
     for(let i=0;i<tiers.length;i++) chime(g,tiers[i],i,s,t);
     wash(g,s*25,-40,20+Math.sin(t*3+s),21,'#ffb84d3f');
   }
   wash(g,0,-14,36,7,'#f8ba654a');
+}
+
+export const chimeBounds={left:-152,top:-314,width:304,height:310};
+const chimeCache=createArtCache(chimeBounds);
+
+export function drawPagoda(g,item,time,reduced) {
+  const t=reduced?0:time,frame=reduced?-1:artFrame(time);
+  g.drawImage(item.image,-item.w/2,item.anchor-item.h,item.w,item.h);
+  chimeCache(g,frame,c=>drawChimes(c,reduced?0:artTime(frame)));
   relic(g,t);
 }

@@ -1,5 +1,6 @@
 import {getEquipmentItem} from '../characters/equipment.js';
 import {swordsmanFiles} from '../characters/atlas.js';
+import {costumeArtReady} from '../characters/costume-art.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {loadAtlases} from '../engine/assets.js';
 import {canvas} from '../engine/pixels.js';
@@ -35,6 +36,8 @@ export function statueImage(entry,rank) {
     });
     return;
   }
+  // Only the costumes standing on a podium are fetched.
+  if(!costumeArtReady(atlases,entry)) return;
   const weapon=entry.equipment?.find(id=>getEquipmentItem(id)?.slot==='weapon');
   const key=[entry.appearance,entry.skin,weapon].join('/');
   if(podiums.get(rank)?.key!==key) podiums.set(rank,{key,image:castStatue(atlases,entry,rank,weapon)});

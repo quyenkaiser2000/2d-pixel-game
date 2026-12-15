@@ -53,3 +53,17 @@ test('Text files are compressed with the best encoding the browser accepts', () 
   assert.equal(preferredEncoding('identity'), undefined);
   assert.equal(preferredEncoding(undefined), undefined);
 });
+
+test('Costume and talisman sheets load only for the looks in use', async () => {
+  const {costumeArtFiles} = await import('../src/characters/atlas.js');
+  const {costumeArtKeys, ownCostumeFiles} = await import('../src/characters/costume-art.js');
+  for (const key of Object.keys(costumeArtFiles)) assert.ok(!(key in swordsmanFiles), key);
+  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'default'}), []);
+  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'lam-phong'}), ['azureMotion', 'azureAttack']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'default'}), ['heroine', 'heroineAttack']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'nguyet-hoa'}), ['heroineMoon', 'heroineMoonAttack']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack']);
+  assert.deepEqual(Object.keys(ownCostumeFiles({appearance:'female', skin:'truc-anh'}, 'talisman')),
+    ['heroineBamboo', 'heroineBambooAttack', 'talisman']);
+  for (const url of Object.values(ownCostumeFiles({appearance:'female'}, 'talisman'))) assert.ok(url);
+});

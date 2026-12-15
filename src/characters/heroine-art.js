@@ -60,13 +60,14 @@ const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
 export function createHeroineArt(ctx, atlases, player) {
   // Remote actors receive their appearance after the renderer is constructed.
   const isMale=()=>player.appearance==='male';
-  const {heroine, heroineMoon, heroineBamboo, heroineAttack, heroineMoonAttack, heroineBambooAttack}=atlases;
-  const defaultArt={motion:heroine, attack:heroineAttack};
+  // Sheets arrive on demand (costume-art.js), so read them when drawing.
+  const sheets=(motion,attack)=>({get motion() { return atlases[motion]; }, get attack() { return atlases[attack]; }});
+  const defaultArt=sheets('heroine','heroineAttack');
   const skinArt=new Map([
-    ['nguyet-hoa', {motion:heroineMoon, attack:heroineMoonAttack}],
-    ['truc-anh', {motion:heroineBamboo, attack:heroineBambooAttack}]
+    ['nguyet-hoa', sheets('heroineMoon','heroineMoonAttack')],
+    ['truc-anh', sheets('heroineBamboo','heroineBambooAttack')]
   ]);
-  const azureArt={motion:atlases.azureMotion, attack:atlases.azureAttack};
+  const azureArt=sheets('azureMotion','azureAttack');
   const activeArt=()=>isMale() ? azureArt : skinArt.get(player.skin) ?? defaultArt;
   const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
@@ -99,7 +100,7 @@ export function createHeroineArt(ctx, atlases, player) {
 
   return {
     hasMoonSkin,
-    hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(heroineBambooAttack),
+    hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(atlases.heroineBambooAttack),
     drawWalkingHero(direction,stride) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
       draw(direction,frame);

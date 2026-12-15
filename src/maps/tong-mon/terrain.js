@@ -317,7 +317,11 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
 
 export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   const cache=new Map(), renderTile=createTerrainTileRenderer(land,cliffImage);
-  let worker, ready=false, disposed=false, previousBounds='', visible;
+  // One composite canvas, reused, covering the visible tiles plus a margin of
+  // one tile. Margin tiles the worker has not delivered yet stay blank until
+  // they arrive, so walking never waits for a tile to be painted.
+  const missing=new Set();
+  let worker, ready=false, disposed=false, previousBounds='', visible, composite;
 
   function remember(key,source) {
     const previous=cache.get(key);
@@ -352,7 +356,10 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
         } else if(data.bitmap) {
           const key=tileKey(data.x,data.y);
           if(cache.has(key) || disposed) data.bitmap.close();
-          else remember(key,data.bitmap);
+          else {
+            remember(key,data.bitmap);
+            if(missing.delete(key)) paintTile(data.x,data.y,data.bitmap);
+          }
         }
       });
       const cliff=cliffImage?await createImageBitmap(cliffImage):null;
@@ -386,25 +393,54 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     worker.postMessage({tiles:next});
   }
 
+  function paintTile(cx,cy,tile) {
+    composite.getContext('2d').drawImage(tile,cx*tileSize-visible.left,cy*tileSize-visible.top);
+  }
+
+  function tileFor(cx,cy,required) {
+    const key=tileKey(cx,cy);
+    let tile=cache.get(key);
+    if(!tile && required) tile=renderTile(cx,cy);
+    if(tile) remember(key,tile);
+    else missing.add(key);
+    return tile;
+  }
+
+  function rebuild(x0,y0,x1,y1) {
+    // The hall's framing can lift the camera above the map, into row -1.
+    const cx0=Math.max(0,x0-1),cy0=Math.max(Math.min(0,y0),y0-1);
+    const cx1=Math.min(tileColumns-1,x1+1),cy1=Math.min(tileRows-1,y1+1);
+    const left=cx0*tileSize,top=cy0*tileSize;
+    const width=Math.min(mapWidth,(cx1+1)*tileSize)-left,height=Math.min(mapHeight,(cy1+1)*tileSize)-top;
+    if(!composite || composite.width<width || composite.height<height) {
+      composite=canvas(Math.max(width,composite?.width ?? 0),Math.max(height,composite?.height ?? 0));
+      composite.dataset.map='tong-mon';
+    }
+    composite.getContext('2d').clearRect(0,0,composite.width,composite.height);
+    missing.clear();
+    visible={image:composite,x0:cx0,y0:cy0,x1:cx1,y1:cy1,left,top};
+    for(let cy=cy0;cy<=cy1;cy++) {
+      for(let cx=cx0;cx<=cx1;cx++) {
+        const tile=tileFor(cx,cy,cx>=x0 && cx<=x1 && cy>=y0 && cy<=y1);
+        if(tile) paintTile(cx,cy,tile);
+      }
+    }
+  }
+
   function drawGround(ctx,x,y,w,h,dx=0,dy=-1) {
     const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.floor(y/tileSize);
     const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
     const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
     // Keep the current composite while it still covers the camera.
     if(!visible || x0<visible.x0 || y0<visible.y0 || x1>visible.x1 || y1>visible.y1) {
-      const left=x0*tileSize,top=y0*tileSize;
-      const image=canvas(Math.min(mapWidth,(x1+1)*tileSize)-left,Math.min(mapHeight,(y1+1)*tileSize)-top);
-      image.dataset.map='tong-mon';
-      const target=image.getContext('2d');
+      rebuild(x0,y0,x1,y1);
+    } else if(missing.size) {
+      // A margin tile came into view before the worker delivered it.
       for(let cy=y0;cy<=y1;cy++) {
         for(let cx=x0;cx<=x1;cx++) {
-          const key=tileKey(cx,cy);
-          const tile=cache.get(key) ?? renderTile(cx,cy);
-          remember(key,tile);
-          target.drawImage(tile,cx*tileSize-left,cy*tileSize-top);
+          if(missing.delete(tileKey(cx,cy))) paintTile(cx,cy,tileFor(cx,cy,true));
         }
       }
-      visible={image,x0,y0,x1,y1,left,top};
     }
     const left=Math.floor(x),top=Math.floor(y);
     const width=Math.min(mapWidth,Math.ceil(x+w))-left;
@@ -420,6 +456,8 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     disposed=true;
     stopWorker();
     visible=undefined;
+    composite=undefined;
+    missing.clear();
     for(const tile of cache.values()) tile.close?.();
     cache.clear();
   }

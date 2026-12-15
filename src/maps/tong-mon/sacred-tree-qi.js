@@ -1,6 +1,7 @@
 import {canvas,clamp,pixel,polygon} from '../../engine/pixels.js';
 import {TAU} from './inlay-art.js';
 import {moonLake} from './moon-layout.js';
+import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 function glow(colors) {
   const image=canvas(48,48),ctx=image.getContext('2d');
@@ -175,17 +176,47 @@ const painters={
   'thanh-tam':drawPineCurrents,'van-diep':drawOrchard,'ngan-nguyet':drawMoonDew
 };
 
+// The pine's currents are a few hundred soft dabs. They are redrawn into a
+// copy a few times a second, and whenever the hero moves near enough to thin them.
+export function pineBounds(tree) {
+  const half=Math.max(tree.w*.45+45,tree.planter.rx*1.03+45),top=tree.h*.85+60;
+  return {left:-half,top:-top,width:half*2,height:top+60};
+}
+const pineCaches=new WeakMap();
+function pineCache(tree,front) {
+  let caches=pineCaches.get(tree);
+  if(!caches) pineCaches.set(tree,caches=[createArtCache(pineBounds(tree)),createArtCache(pineBounds(tree))]);
+  return caches[front?1:0];
+}
+
+function paintQi(ctx,tree,time,front,heroX,heroY) {
+  if(tree.id!=='thanh-tam') {
+    painters[tree.id](ctx,tree,time,front,heroX,heroY);
+    return;
+  }
+  const frame=artFrame(time);
+  // The hero only thins the front currents, from behind the trunk and within
+  // about 100 units of them (see clarity).
+  const {left,top,width}=pineBounds(tree);
+  const near=front && heroY<0 && heroX>left-100 && heroX<left+width+100 && heroY>top-110;
+  const key=near?frame+':'+Math.round(heroX)+':'+Math.round(heroY):frame;
+  pineCache(tree,front)(ctx,key,g=>{
+    g.imageSmoothingEnabled=true;
+    drawPineCurrents(g,tree,artTime(frame),front,heroX,heroY);
+  });
+}
+
 export function drawGroveRearQi(ctx,tree,time) {
   ctx.save();
   ctx.translate(tree.x,tree.y);
   ctx.imageSmoothingEnabled=true;
-  painters[tree.id](ctx,tree,time,false,0,0);
+  paintQi(ctx,tree,time,false,0,0);
   ctx.restore();
 }
 
 export function drawGroveFrontQi(ctx,tree,heroX,heroY,time) {
   ctx.save();
   ctx.imageSmoothingEnabled=true;
-  painters[tree.id](ctx,tree,time,true,heroX,heroY);
+  paintQi(ctx,tree,time,true,heroX,heroY);
   ctx.restore();
 }

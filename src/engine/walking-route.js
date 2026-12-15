@@ -24,8 +24,8 @@ function clearSegment(canWalk,a,b) {
 
 // Opposite of each entry in `directions`, so a blocked edge is recorded from both ends.
 const opposite = [1,0,3,2,7,6,5,4];
-// Long enough that the page draws only a few frames during a search, short enough to stay responsive.
-const sliceMs = 30;
+// Short enough that the page keeps drawing at full rate while a long route is searched.
+const sliceMs = 6;
 
 class OpenNodes {
   nodes=[];
@@ -185,6 +185,12 @@ export async function findWalkingRoute(world,start,requested,signal,{nearest=fal
   const score=new Float64Array(total), parent=new Int32Array(total), via=new Int8Array(total);
   const closed=new Uint8Array(total);
   let deadline=performance.now()+sliceMs;
+  // True when the search was cancelled while the page had control.
+  const yieldNow=async()=>{
+    await pause();
+    deadline=performance.now()+sliceMs;
+    return Boolean(signal?.aborted);
+  };
   for(let attempt=0;attempt<256;attempt++){
     score.fill(Infinity);
     parent.fill(-1);
@@ -196,11 +202,7 @@ export async function findWalkingRoute(world,start,requested,signal,{nearest=fal
     }
     let reached=-1, closest=-1, closestGap=Infinity;
     while(queue.size){
-      if(performance.now()>deadline){
-        await pause();
-        if(signal?.aborted) return null;
-        deadline=performance.now()+sliceMs;
-      }
+      if(performance.now()>deadline && await yieldNow()) return null;
       const index=queue.pop();
       if(closed[index]) continue;
       closed[index]=1;
@@ -237,6 +239,7 @@ export async function findWalkingRoute(world,start,requested,signal,{nearest=fal
     nodes.reverse();
     let valid=true;
     for(let i=1;i<nodes.length;i++){
+      if(performance.now()>deadline && await yieldNow()) return null;
       if(edgeClear(nodes[i-1],via[nodes[i]])) continue;
       valid=false;
       break;
@@ -247,6 +250,7 @@ export async function findWalkingRoute(world,start,requested,signal,{nearest=fal
     // Collapse nearby segments only when their full length remains walkable.
     const route=[];
     for(let i=0,anchor=start;i<result.length;){
+      if(performance.now()>deadline && await yieldNow()) return null;
       let next=Math.min(i+9,result.length-1);
       while(next>i && !clearSegment(canWalk,anchor,result[next])) next--;
       anchor=result[next];

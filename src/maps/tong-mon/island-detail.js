@@ -1,5 +1,6 @@
 import {ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {herbGarden,roads,segments,stairs} from './layout.js';
+import {ascentY} from './ascent-layout.js';
 import {herbIslandBeds,libraryBeds,sealBeds,islandCompounds,islandCourts,islandPools,swordBeds} from './island-layout.js';
 import {onHerbHallCourt} from './herb-hall-layout.js';
 
@@ -18,7 +19,7 @@ export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompound
 export const sealConfig={area:{x:2380,y:960,w:1000,h:820},court:islandCourts.seal,beds:sealBeds,
   surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],
   extra:()=>false};
-export const mainConfig={area:{x:1150,y:1340,w:1120,h:890},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
+export const mainConfig={area:{x:1150,y:ascentY(1340),w:1120,h:890},court:{x:-9999,y:-9999,rx:1,ry:1},beds:[],
   surface:'meadow',seed:61127,edge:['#3a5432','#5a7c44','#68884c','#b8d08a'],moss:['#4a6a3c','#6a8c4c'],
   extra:(x,y,pad)=>stairs.some(s=>Math.abs(x-s.x)<s.width/2+22+pad && y>s.top-14 && y<s.bottom+14)};
 let area,court,beds,cfg;

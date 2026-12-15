@@ -1,7 +1,8 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {swordExitStair,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
-import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
-import {drawSwordApproach,drawSwordFoundation} from './van-kiem-architecture.js';
+import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,jadeCourtStone} from './masonry-art.js';
+import {arc,beveled,diamond,outline,wash} from './inlay-art.js';
+import {jewel,stoneCourse} from './seal-stone-art.js';
 
 /* Vấn Kiếm Phong dựng lại theo ảnh mẫu:
    bệ điện cao phía bắc → nền vuông nâng cao có lan can → sân tròn giữa → bốn hồ sen bốn góc
@@ -22,10 +23,10 @@ const S={
   warm:['#ddd3b8','#e4dabf','#d3c9ae','#dad0b4'].map(rgb),
   granite:['#9da39c','#a8aea6','#939a94','#a2a8a0'].map(rgb),
   wall:['#8c938d','#979e97','#838a85','#909790'].map(rgb),
-  mortar:rgb('#8f8c7f'), joint:rgb('#7b7a70'),
+  mortar:rgb('#8f8c7f'),
   copeTop:rgb('#f0ecdc'), cope:rgb('#d6d2c1'), copeDark:rgb('#5c605a'),
-  gold:rgb('#c9a75a'), goldDark:rgb('#8a744a'),
-  deep:rgb('#1d585c'), shallow:rgb('#55a093'), sheen:rgb('#a6dccb'), moss:rgb('#6f8f5f')
+  deep:rgb('#103852'), shallow:rgb('#459f94'), sheen:rgb('#a3f8df'), moss:rgb('#6f8f5f'),
+  ledge:rgb('#233948'), wetStone:rgb('#385d62'), reflection:rgb('#13283c')
 };
 
 const {x:CX,y:CY,plaza,coping,platform:PL,plinth:PN,arms,openings,spouts}=swordPlaza;
@@ -46,15 +47,27 @@ function brick(px,py,ox,oy,w,h,palette,seed) {
   return c;
 }
 
-function waterColor(px,py,bank,scale=20) {
-  const t=Math.min(1,Math.max(0,bank/scale)), d=t*t*(3-2*t), n=vnoise(px*.05,py*.08);
-  let c=mix(S.shallow,S.deep,d);
-  c=tint(c,-n*12);
-  const sheen=Math.sin((px*.5-py*1.2)*.075+n*5)*.5+.5;
-  c=mix(c,S.sheen,sheen*.10);
-  if(Math.sin(px*.09+py*.31+vnoise(px*.1,py*.2)*7)>.95) c=tint(c,14);
-  if(hash(Math.floor(px),Math.floor(py))>.994) c=tint(c,70);
-  return c;
+function waterColor(px,py,bank) {
+  // The north wall has a visible face above the waterline. The near rim
+  // hides its own face, so the reflected edge is narrower on that side.
+  const face=bank<10 && !swordPondAt(px-2,py-7);
+  const below=bank-(face?6:1.5);
+  if(below<0) {
+    if(bank<1.5 || px%23<1) return S.ledge;
+    return tint(S.wetStone,-bank*3);
+  }
+  const ripple=vnoise(px*.06,py*.30);
+  const shade=vnoise(px*.017,py*.032);
+  const t=Math.min(1,below/(14+shade*23));
+  let color=mix(S.shallow,S.deep,t*t*(3-2*t));
+  // Broken sunlight on pale stone beneath the surface, with a narrow line
+  // of reflected sky at the contact between the mortar and water.
+  const wave=Math.sin(px*.087+py*.27+ripple*4+shade*5);
+  color=mix(color,S.sheen,shade*.12+Math.max(0,wave-.78)*(1-t)*.69);
+  if(below<1.4 && ripple>.36) color=mix(color,S.sheen,ripple*.72);
+  const shadow=bank<30 && !swordPondAt(px-5,py-20-ripple*6);
+  if(shadow) color=mix(color,S.reflection,Math.max(0,1-below/24)*.58);
+  return tint(color,Math.floor(ripple*5)*3-8);
 }
 
 /* Mọi bề mặt của quần thể vẽ theo điểm ảnh, cùng hệ đá, nước khoét vào nền. */
@@ -65,7 +78,7 @@ function paintComplex(ctx) {
   art.width=w; art.height=h;
   const g=art.getContext('2d'), img=g.createImageData(w,h), d=img.data;
   for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
-    const px=left+i+.5, py=top+j+.5, n=vnoise(px*.06,py*.09);
+    const px=left+i+.5, py=top+j+.5;
     let c=null;
     const inPlinth=px>=PN.x && px<=PN.x+PN.w && py>=PN.y && py<PN.bottom;
     const inPlat=px>=PL.x && px<=PR && py>=PL.y && py<PB;
@@ -84,37 +97,21 @@ function paintComplex(ctx) {
     } else if(inPlat) {
       const edge=Math.min(px-PL.x,PR-px,PB-py,py-PL.y);
       const arm=arms.find(r=>inRect(px,py,r));
-      const rP=radial(px,py,plaza), rC=radial(px,py,coping);
-      if(edge<PL.inset && !arm) {
+      if(radial(px,py,plaza)<=1) {
+        // The finished ring is cached with the higher-resolution court inlays.
+        c=S.wetStone;
+      } else if(edge<PL.inset && !arm) {
         const along=(px-PL.x)+(py-PL.y), seg=Math.floor(along/22);
         c=S.granite[Math.floor(hash(seg,2)*4)].slice();
         if(edge<2) c=S.copeDark.slice(); else if(edge<4) c=S.copeTop.slice(); else if(edge>PL.inset-2) c=S.copeTop.slice();
         else if(along%22<1) c=tint(c,-24);
       } else if(swordPondAt(px,py)) {
         const bank=Math.min(edge-PL.inset,-toEdge(px,py,coping),...arms.map(r=>rectDist(px,py,r)));
-        if(bank<2) c=rgb('#2a463f');
-        else if(bank<3.5) c=mix(S.shallow,S.sheen,.3);
-        else c=waterColor(px,py,bank-3.5);
-        if(bank<10 && (py-PL.y-PL.inset)<bank+1) c=tint(c,-12);
-      } else if(rP<=1) {
-        const bands=[.30,.44,.58,.71,.84,1.0];
-        const b=bands.findIndex(v=>rP<v);
-        const ang=Math.atan2((py-CY)/plaza.ry,(px-CX)/plaza.rx);
-        const r0=b?bands[b-1]:0, r1=bands[b], mid=(r0+r1)/2;
-        const count=Math.max(8,Math.round(2*Math.PI*mid*plaza.rx/(b===5?24:30)));
-        const s=(ang/(2*Math.PI)+1)*count+(b&1)*.5, seg=Math.floor(s), fr=s-seg;
-        const pal=b===5?S.granite:S.tiles;
-        c=pal[Math.floor(hash(seg,b*13)*pal.length)].slice();
-        const tr=(rP-r0)/(r1-r0);
-        if(tr<.07) c=S.joint.slice(); else if(fr<.03) c=tint(c,-22); else if(tr<.16) c=tint(c,10);
-        if(b===5 && tr>.40 && tr<.52) c=S.gold.slice();
-        if(b===5 && tr>.52 && tr<.58) c=S.goldDark.slice();
-        if(b===2 && tr>.44 && tr<.56) c=mix(c,S.gold,.55);
-        if(b<5 && hash(seg*7,b)<.08 && Math.abs(fr-.5-(tr-.5)*.4)<.03) c=tint(c,-20);
-        c=tint(c,(n-.5)*8);
-      } else if(rC<=1 && !arm) {
-        const e=-toEdge(px,py,coping);
-        c=e<2?S.copeDark.slice():e<4?S.copeTop.slice():S.cope.slice();
+        c=waterColor(px,py,bank);
+      } else if(radial(px,py,coping)<=1 && !arm) {
+        const e=toEdge(px,py,coping);
+        const face=py>CY && e<4;
+        c=e<1.5?S.ledge:face?S.wetStone:e<(py>CY?5:3)?S.copeTop:S.granite[2];
         const seg=Math.atan2((py-CY)/coping.ry,(px-CX)/coping.rx)*coping.rx/16;
         if(Math.abs(seg-Math.round(seg))<.07) c=tint(c,-20);
       } else if(arm) {
@@ -129,43 +126,15 @@ function paintComplex(ctx) {
     d[p]=Math.max(0,Math.min(255,c[0]));d[p+1]=Math.max(0,Math.min(255,c[1]));d[p+2]=Math.max(0,Math.min(255,c[2]));d[p+3]=255;
   }
   g.putImageData(img,0,0);
-  ctx.save();
-  ctx.fillStyle='#1d322b40';
-  ctx.fillRect(PL.x+6,PB+16,PL.w,14);
-  ctx.fillRect(PR,PL.y+10,8,PL.h+20);
-  ctx.restore();
+  const baseShadow=ctx.createLinearGradient(0,PB+17,0,PB+39);
+  baseShadow.addColorStop(0,'#0b2332ce');
+  baseShadow.addColorStop(1,'#0b233200');
+  pixel(ctx,PL.x,PB+17,PL.w,22,baseShadow);
+  const sideShadow=ctx.createLinearGradient(PR,0,PR+19,0);
+  sideShadow.addColorStop(0,'#0b2332ad');
+  sideShadow.addColorStop(1,'#0b233200');
+  pixel(ctx,PR,PL.y+9,19,PL.h+13,sideShadow);
   ctx.drawImage(art,left,top);
-}
-
-function emblem(ctx) {
-  const rx=plaza.rx*.30, ry=plaza.ry*.30;
-  ellipse(ctx,'#5d6a6a',CX,CY+1,rx,ry);
-  ellipse(ctx,'#3f5355',CX,CY,rx-2,ry-2);
-  ellipse(ctx,'#c9a75a',CX,CY,rx-5,ry-4);
-  ellipse(ctx,'#2f4648',CX,CY,rx-7,ry-6);
-  ellipse(ctx,'#3d5a5a',CX,CY-1,rx-13,ry-11);
-  for(let k=0;k<8;k++) {
-    const a=k*Math.PI/4, px=CX+Math.cos(a)*(rx-17), py=CY+Math.sin(a)*(ry-14);
-    for(let l=0;l<3;l++) {
-      const broken=((k>>l)&1)===1, y=py-3+l*3;
-      if(broken){pixel(ctx,px-5,y,4,1,'#d9bd72');pixel(ctx,px+1,y,4,1,'#d9bd72');}
-      else pixel(ctx,px-5,y,10,1,'#d9bd72');
-    }
-  }
-  polygon(ctx,'#e9d18a',[[CX,CY-ry+12],[CX+3,CY-ry+18],[CX+2,CY+ry-20],[CX,CY+ry-15],[CX-2,CY+ry-20],[CX-3,CY-ry+18]]);
-  detailLine(ctx,CX,CY-ry+14,CX,CY+ry-18,'#fff3c8');
-  polygon(ctx,'#b88f45',[[CX-12,CY+ry-22],[CX+12,CY+ry-22],[CX+9,CY+ry-19],[CX-9,CY+ry-19]]);
-  pixel(ctx,CX-1,CY+ry-19,3,6,'#8a6a3a');
-  ellipse(ctx,'#e9d18a',CX,CY+ry-12,3,2);
-  for(const s of [-1,1]) for(const [ox,oy,r] of [[15,-4,4],[21,-1,3],[18,3,3]]) {
-    ellipse(ctx,'#c9a75a',CX+s*ox,CY+oy,r,r*.7);
-    ellipse(ctx,'#2f4648',CX+s*ox,CY+oy,r-1.4,r*.7-1);
-  }
-  for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]) {
-    const x=CX+dx*plaza.rx*.92, y=CY+dy*plaza.ry*.92;
-    polygon(ctx,'#8a744a',[[x-7,y],[x,y-4],[x+7,y],[x,y+4]]);
-    polygon(ctx,'#e3c77c',[[x-4,y],[x,y-2],[x+4,y],[x,y+2]]);
-  }
 }
 
 export function drawPondLily(ctx,x,y,r,flower,random) {
@@ -206,122 +175,198 @@ function pondPlants(ctx) {
   }
 }
 
-function balustrade(ctx,points,{gapAt=()=>false,posts=24,height=10}={}) {
-  let run=posts;
-  for(let i=0;i<points.length-1;i++) {
-    const [ax,ay]=points[i],[bx,by]=points[i+1];
-    if(gapAt((ax+bx)/2,(ay+by)/2)) {run=posts;continue;}
-    const len=Math.hypot(bx-ax,by-ay);
-    detailLine(ctx,ax+1,ay+2,bx+1,by+2,'#33403a60');
-    detailLine(ctx,ax,ay,bx,by,'#9c998b');
-    for(let t=0;t<len;t+=4) {
-      const px=ax+(bx-ax)*t/len,py=ay+(by-ay)*t/len;
-      pixel(ctx,px,py-height+2,1,height-3,'#ccc8b8');
-      pixel(ctx,px+1,py-height+2,1,height-3,'#8f8c80');
+// The stone coping projects towards the viewer. The shadow and the lower
+// course meet at ground level, so all four corners can share a single post.
+const ink='#142c3a',silver='#d0dfcb',gold='#d2ab69';
+const slate=['#3e5962','#708e8b','#21384a','#638181','#b4c9b1'];
+const pale=['#65817d','#8da49a','#3b525e','#97aca0',silver];
+
+function railPost(ctx,x,y,end) {
+  ctx.save();
+  ctx.translate(x,y);
+  ellipse(ctx,'#0c243796',2,1,9,3.5);
+  stoneCourse(ctx,0,7,6,3,-1,3,slate);
+  stoneCourse(ctx,0,4.5,4.5,2,3,15,slate);
+  stoneCourse(ctx,0,6.5,5.5,3,15,18,pale);
+  stoneCourse(ctx,0,5.5,4.5,2,18,20,slate);
+  pixel(ctx,-4,-13,8,1,gold);
+  jewel(ctx,0,-7,1.6,2.7,'#7fd4bb');
+  if(end) {
+    diamond(ctx,0,-20,3.8,2,gold);
+    jewel(ctx,0,-23,2.6,4.7,'#69ead7');
+    wash(ctx,0,-23,10,13,'#63e9de52');
+  } else diamond(ctx,0,-20,2.8,1.5,silver);
+  ctx.restore();
+}
+
+function frontRail(ctx,x,right,y,count) {
+  const w=right-x,span=w/count;
+  pixel(ctx,x,y-1,w,5,'#132d4066');
+  pixel(ctx,x,y-15,w,16,ink);
+  for(const [dy,h,tint] of [[-15,3,'#829e96'],[-15,1,silver],[-12,2,'#344d5c'],[-10,1,gold],
+    [-8,5,'#37565e'],[-2,1,'#899e8f'],[-1,1,'#536d73']]) pixel(ctx,x,y+dy,w,h,tint);
+  for(let i=0;i<count;i++) {
+    const u=x+span*(i+.5),v=y-5.5,half=span/2-6;
+    polygon(ctx,'#163943',beveled(u,v,half,2.8,2));
+    for(const side of [-1,1]) {
+      outline(ctx,[[u+side*3,v+1],[u+side*(half-4),v+1],[u+side*(half-2),v-1]],
+        '#a8966b',1,false);
     }
-    detailLine(ctx,ax,ay-height+1,bx,by-height+1,'#8f8c7f');
-    detailLine(ctx,ax,ay-height,bx,by-height,'#f3efe2');
-    if(run>=posts) {
-      run=0;
-      pixel(ctx,ax-2,ay-height-3,5,height+4,'#a29f91');
-      pixel(ctx,ax-2,ay-height-3,3,height+3,'#e6e2d2');
-      pixel(ctx,ax-3,ay-height-5,7,3,'#f5f1e4');
-      pixel(ctx,ax-3,ay-height-3,7,1,'#8c897c');
-      pixel(ctx,ax-1,ay-height-7,3,2,'#d9bd72');
-    }
-    run+=len;
+    diamond(ctx,u,v,4.5,2.5,gold);
+    diamond(ctx,u,v,2.3,1.5,'#7fe0c7');
+    if(i) railPost(ctx,x+i*span,y,false);
   }
 }
-const line=(ax,ay,bx,by,step=6)=>{
-  const len=Math.hypot(bx-ax,by-ay), n=Math.max(1,Math.round(len/step)), pts=[];
-  for(let k=0;k<=n;k++) pts.push([ax+(bx-ax)*k/n,ay+(by-ay)*k/n]);
-  return pts;
-};
+
+function sideRail(ctx,x,back,front,side) {
+  const h=front-back,y=back-14;
+  const count=Math.max(1,Math.round(h/39));
+  // A foreshortened cap with the same mitre and width as the front posts.
+  pixel(ctx,x-5,y,10,h+14,ink);
+  pixel(ctx,x-4,y,8,h,'#607e7e');
+  pixel(ctx,x-3,y,1,h,silver);
+  pixel(ctx,x+3,y,1,h,'#2c4855');
+  pixel(ctx,x-2,y,4,h,'#274b54');
+  pixel(ctx,x-side,y,1,h,'#a48b60');
+  for(let i=0;i<count;i++) {
+    const v=back+h*i/count;
+    jewel(ctx,x,v+h/(2*count)-12,1.65,4.25,'#77c7bb');
+    if(i) railPost(ctx,x,v,false);
+  }
+}
+
+function southButtresses(ctx,x,stair,y) {
+  for(let i=0;i<=5;i++) {
+    const u=x+(stair-x)*i/5;
+    if(spouts.some(spout=>Math.abs(spout.x-u)<16)) continue;
+    ctx.save();
+    ctx.translate(u,y);
+    ellipse(ctx,'#0e233583',1,23,10,3.5);
+    stoneCourse(ctx,0,7,5,2,-22,-18,slate);
+    stoneCourse(ctx,0,5,4,2,-18,-2,slate);
+    stoneCourse(ctx,0,7,5,2,-4,0,pale);
+    jewel(ctx,0,12,1.5,3,'#78aeab');
+    ctx.restore();
+  }
+}
 
 function rails(ctx) {
-  const e=openings.east, s=openings.south, inset=4;
-  const sideGap=(x,y)=>y>e.y-2 && y<e.y+e.h+2;
-  balustrade(ctx,line(PL.x+inset,PL.y+inset,PN.x,PL.y+inset));
-  balustrade(ctx,line(PN.x+PN.w,PL.y+inset,PR-inset,PL.y+inset));
-  balustrade(ctx,line(PN.x+4,PN.face,PN.x+PN.w-4,PN.face,8),{gapAt:x=>Math.abs(x-CX)<62,posts:32,height:11});
-  const [,south,west,east]=arms;
-  for(const r of [west,east]) {
-    const from=r===west?r.x+PL.inset:r.x, to=r===west?r.x+r.w:r.x+r.w-PL.inset;
-    for(const y of [r.y+3,r.y+r.h-2]) balustrade(ctx,line(from,y,to,y,6).filter(([x])=>radial(x,y,coping)>1.02),{posts:20,height:8});
+  const {east,south}=openings;
+  const back=PL.y+2,front=PB-2,a=east.y-3,b=east.y+east.h+3;
+  for(const side of [-1,1]) {
+    const x=side<0?PL.x+2:PR-2, stair=side<0?south.x-4:south.x+south.w+4;
+    const face=(to,y,n)=>frontRail(ctx,Math.min(x,to),Math.max(x,to),y,n);
+    face(side<0?PN.x:PN.x+PN.w,back,1);
+    sideRail(ctx,x,back,a,side);
+    railPost(ctx,x,back,true);
+    // Trim the four returns at the actual ellipse, clear of the practice ring.
+    for(const y of [a,b]) {
+      const far=CX+side*(coping.rx*Math.sqrt(1-((y-CY)/coping.ry)**2)+7);
+      face(far,y,2);
+      railPost(ctx,far,y,false);
+    }
+    sideRail(ctx,x,b,front,side);
+    southButtresses(ctx,x,stair,front);
+    face(stair,front,5);
+    for(const y of [a,b,front]) railPost(ctx,x,y,true);
+    railPost(ctx,stair,front,true);
   }
-  for(const x of [south.x+2,south.x+south.w-2])
-    balustrade(ctx,line(x,south.y-20,x,PB-PL.inset,6).filter(([px,py])=>radial(px,py,coping)>1.02),{posts:20,height:8});
-  balustrade(ctx,line(PL.x+inset,PL.y+inset,PL.x+inset,PB-inset,6),{gapAt:sideGap});
-  balustrade(ctx,line(PR-inset,PL.y+inset,PR-inset,PB-inset,6),{gapAt:sideGap});
-  balustrade(ctx,line(PL.x+inset,PB-inset,PR-inset,PB-inset,6),{gapAt:x=>x>s.x-2&&x<s.x+s.w+2,posts:26});
 }
 
-/* Vòi đầu rồng trên tường nam, hồ hứng bờ đá, suối lượn ra mép vách. */
+// The receiver is cut open at the south end. Its lip, moving glints and
+// cliff cascade all follow the same centreline as the walkability mask.
 function spoutsAndStreams(ctx) {
   const random=randomFrom(7717);
   for(const sp of spouts) {
-    const {pool}=sp;
-    for(let y=pool.y;y<sp.edge;y+=1) {
-      const x=swordRunoffX(sp,y), t=(y-pool.y)/(sp.edge-pool.y);
-      pixel(ctx,x-8,y,16,1,'#4d6a58');
-      pixel(ctx,x-6,y,12,1,'#3f7f78');
-      pixel(ctx,x-4,y,8,1,'#5aa39a');
-      if((y*7+Math.floor(x))%11<2) pixel(ctx,x-3+((y*3)%6),y,3,1,'#cdeee4');
-      if(random()<.14) {const side=random()<.5?-1:1;ellipse(ctx,'#7f8a84',x+side*8,y,2.4,1.4);pixel(ctx,x+side*8-1,y-1,2,1,'#c2c9c1');}
-      if(t>.9) pixel(ctx,x-6,y,12,1,'#e8f6f2aa');
+    const {pool,edge}=sp;
+    for(let y=pool.y;y<=edge;y++) {
+      const x=swordRunoffX(sp,y),t=(y-pool.y)/(edge-pool.y);
+      const spill=t>.88?(t-.88)/.12:0;
+      for(const side of [-1,1]) {
+        const bank=x+side*(7+random()*2+spill);
+        pixel(ctx,bank-3,y,7,1,'#132e3c9f');
+        pixel(ctx,bank-2,y,5,1,'#546f6b');
+        pixel(ctx,bank-1,y,2,1,'#7a927c');
+        if(random()<.15 && t<.93) {
+          const px=bank+side*(3+random()*3),r=1.7+random()*3.2;
+          ellipse(ctx,'#162c39',px,y+1,r,r*.6);
+          polygon(ctx,random()<.5?'#476265':'#6b8173',beveled(px,y,r,r*.6,r*.31));
+          pixel(ctx,px-r*.6,y-1,r,1,'#adbfa1');
+        }
+      }
+      pixel(ctx,x-6-spill*2,y,12+spill*4,1,'#163a47');
+      pixel(ctx,x-5-spill*2,y,10+spill*4,1,'#38827f');
+      pixel(ctx,x-2+Math.sin(y*.19),y,5,1,'#286372');
+      if(random()<.3) pixel(ctx,x+(random()<.5?-5:3),y,2,1,'#94ccba');
+      if(spill) pixel(ctx,x-6-spill,y,12+2*spill,1,'rgba(150,233,227,'+spill*.7+')');
     }
-    for(let k=0;k<14;k++) {
-      const a=k/14*Math.PI*2, bx=pool.x+Math.cos(a)*(pool.rx+3), by=pool.y+Math.sin(a)*(pool.ry+3);
-      ellipse(ctx,'#4f5a54',bx+1,by+1.5,4.4,2.6);
-      ellipse(ctx,['#8f9891','#a3aaa2','#858e88'][k%3],bx,by,4,2.4);
-      pixel(ctx,bx-2,by-1.5,3,1,'#d1d6cd');
+    const {x,y,rx,ry}=pool;
+    const rear=beveled(x,y,rx+5,ry+3,8);
+    polygon(ctx,'#223d46',rear);
+    outline(ctx,rear,ink,2);
+    polygon(ctx,'#204d59',beveled(x,y,rx,ry,7));
+    ellipse(ctx,'#307a7b',x,y+1,rx-2,ry-2);
+    arc(ctx,x,y+1,rx-4,ry-4,0,Math.PI,'#83c6bf',1);
+    const exit=swordRunoffX(sp,y+ry);
+    pixel(ctx,exit-5,y+4,10,ry+1,'#368487');
+    for(const side of [-1,1]) {
+      const section=[[exit+side*6,y+ry+3],[x+side*(rx-3),y+ry+3],
+        [x+side*(rx+5),y+ry-5],[x+side*(rx+5),y-3]];
+      outline(ctx,section,ink,6,false);
+      outline(ctx,section,'#658780',4,false);
+      outline(ctx,section.map(([u,v])=>[u,v-1]),'#c1d9b8',1,false);
+      diamond(ctx,x+side*16,y+ry+3,2.5,1.5,gold);
     }
-    ellipse(ctx,'#2e5d5a',pool.x,pool.y,pool.rx,pool.ry);
-    ellipse(ctx,'#4b958c',pool.x,pool.y-1,pool.rx-3,pool.ry-2.5);
-    ellipse(ctx,'#e6f5f1aa',sp.x,pool.y-3,6,2.4);
   }
 }
 
 function dragonHeads(ctx) {
-  for(const sp of spouts) {
-    const y=sp.wall+4;
-    polygon(ctx,'#5f665f',[[sp.x-7,y-2],[sp.x+7,y-2],[sp.x+5,y+7],[sp.x-5,y+7]]);
-    polygon(ctx,'#b8b6a6',[[sp.x-6,y-3],[sp.x+6,y-3],[sp.x+4,y+4],[sp.x-4,y+4]]);
-    pixel(ctx,sp.x-4,y-1,2,1,'#3a3e3a');pixel(ctx,sp.x+2,y-1,2,1,'#3a3e3a');
-    pixel(ctx,sp.x-2,y+3,4,2,'#2b3532');
-    pixel(ctx,sp.x-6,y-5,3,2,'#d9bd72');pixel(ctx,sp.x+3,y-5,3,2,'#d9bd72');
+  for(const {x,wall} of spouts) {
+    ctx.save();
+    ctx.translate(x,wall+8);
+    ellipse(ctx,'#142a3a9e',2,2,20,9);
+    const stone=beveled(0,-1,14,10,5);
+    polygon(ctx,'#2c515b',stone);
+    outline(ctx,stone,ink,2);
+    for(const side of [-1,1]) {
+      ctx.save();
+      ctx.scale(side,1);
+      const horn=[[6,-4],[13,-6],[15,-12],[21,-15],[18,-10],[17,-5],[10,-1]];
+      polygon(ctx,'#966c48',horn);
+      outline(ctx,horn,ink,1.8);
+      outline(ctx,horn.slice(0,4),'#ffdb87',1.4,false);
+      polygon(ctx,'#738e82',[[0,-7],[6,-11],[13,-5],[9,1],[2,3],[0,-1]]);
+      polygon(ctx,'#3d6363',[[10,-6],[13,-5],[9,2],[2,3],[0,0]]);
+      outline(ctx,[[0,-7],[6,-11],[13,-5]],silver,1.3,false);
+      polygon(ctx,ink,[[3,-4],[10,-6],[7,-2],[4,-2]]);
+      pixel(ctx,5,-4,3,1,'#95ffe1');
+      outline(ctx,[[6,3],[11,3],[14,0],[19,0],[20,3],[17,4]],gold,1.3,false);
+      ctx.restore();
+    }
+    jewel(ctx,0,-7,2,3.5,'#92f6d8');
+    polygon(ctx,'#749b92',beveled(0,0,6,4,2));
+    polygon(ctx,ink,beveled(0,1,5,3,2));
+    pixel(ctx,-3,0,6,2,'#58b3b7');
+    pixel(ctx,-2,0,4,1,'#c9f9eb');
+    ctx.restore();
   }
 }
 
 export function drawVanKiemPlaza(ctx) {
-  spoutsAndStreams(ctx);
   paintComplex(ctx);
   const {x,width}=swordExitStair, cheek=4,half=width/2+cheek;
-  drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,courtStone,313);
-  drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,courtStone,314);
+  drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,jadeCourtStone,313);
+  drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,jadeCourtStone,314);
+  spoutsAndStreams(ctx);
   drawStairFootShadow(ctx,swordExitStair,cheek,courtStone);
   drawMasonryFlight(ctx,swordExitStair,courtStone);
   drawMasonryCheeks(ctx,swordExitStair,cheek,courtStone);
-  drawSwordFoundation(ctx);
   pondPlants(ctx);
-  emblem(ctx);
-  rails(ctx);
-  drawSwordApproach(ctx);
-  dragonHeads(ctx);
 }
 
-export function drawVanKiemCliffLip(ctx,land) {
-  const random=randomFrom(31337);
-  for(let x=300;x<1140;x+=2) {
-    let y=900; while(land.marginAt(x,y)>0 && y<1300) y++;
-    if(y>=1300 || land.marginAt(x,y-30)<=0) continue;
-    if(random()<.7) pixel(ctx,x,y-1,2,2+random()*3,random()<.5?'#4f7a56':'#3d6448');
-    if(random()<.08) {
-      const len=10+random()*26;
-      for(let k=0;k<len;k+=2) pixel(ctx,x+Math.sin(k*.4+x)*1.5,y+k,1,2,k%4?'#3f6a4a':'#5f8f5c');
-      pixel(ctx,x-1+Math.sin(len*.4+x)*1.5,y+len,3,2,'#7fae6e');
-    }
-  }
+export function drawSwordPondRails(ctx) {
+  rails(ctx);
+  dragonHeads(ctx);
 }
 
 export function drawWaterfall(ctx,{x,y,w,length},time) {

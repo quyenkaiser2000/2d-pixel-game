@@ -1,13 +1,13 @@
-import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {ascentCheek,ascentFlights} from './ascent-layout.js';
+import {ellipse,pixel,polygon} from '../../engine/pixels.js';
+import {ascentCheek,ascentFlights,ascentY} from './ascent-layout.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
 import {drawHerbGardenMotion} from './herb-garden-art.js';
-import {stairHalfWidthAt,sealPlaza,swordPlaza,swordPondAt} from './island-layout.js';
+import {stairHalfWidthAt,sealPlaza} from './island-layout.js';
 import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
-import {arc,beveled,diamond,outline,poolGlints,sealInlay,TAU,wash} from './inlay-art.js';
+import {arc,beveled,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
+import {swordCourtLayer} from './van-kiem-court.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
-const silver=['#294d62a0','#3d6274','#9ec9cb','#e2f6ed'];
 const violet=['#433952aa','#484059','#c4abcd','#e6cce8'];
 
 function stairMetal(ctx,stairs,colors) {
@@ -74,7 +74,7 @@ export function stairGlow(ctx,time) {
     const drift=side*(85+49*Math.sin(phase));
     for(let i=0;i<7;i++) {
       const px=x+drift+side*(i*17-46);
-      const py=y+Math.sin(phase*2+i*.71)*6+i*1.8;
+      const py=ascentY(y)+Math.sin(phase*2+i*.71)*6+i*1.8;
       wash(ctx,px,py,49+i*4,6+i*2,i<3?'#d8faff15':'#c3eeff24');
     }
   }
@@ -86,52 +86,6 @@ export function stairGlow(ctx,time) {
       const px=x+Math.sin(phase+i*4+age*2)*(4+age*6);
       diamond(ctx,px,y-26-age*29,Math.sin(age*Math.PI),2*Math.sin(age*Math.PI),i?'#afffe4':'#ffe3a2');
     }
-  }
-}
-
-function clipCells(ctx,{x,y,w,h},contains) {
-  ctx.beginPath();
-  for(let py=y;py<y+h;py+=2) {
-    let from;
-    for(let px=x;px<=x+w;px+=2) {
-      if(px<x+w && contains(px+1,py+1)) from??=px;
-      else if(from!==undefined) {
-        ctx.rect(from,py,px-from,2);
-        from=undefined;
-      }
-    }
-  }
-  ctx.clip();
-}
-
-function drawSwordCourt(ctx) {
-  const {x,y,platform}=swordPlaza;
-  ctx.save();
-  clipCells(ctx,platform,swordPondAt);
-  const random=randomFrom(90215);
-  for(const dx of [-174,174]) for(const dy of [-99,81]) {
-    wash(ctx,x+dx,y+dy,110,71,'#429c99a6');
-    poolGlints(ctx,x+dx,y+dy,100,68,random,34,'#b4f0d257');
-  }
-  ctx.restore();
-  arc(ctx,x,y,185,100,0,TAU,'#426972c6',2);
-  arc(ctx,x,y,178,95,0,TAU,'#d5e5c28f');
-  sealInlay(ctx,x,y+23,79,45,silver,12);
-  // Twin blades engraved in the slate, clear of the training posts.
-  for(const side of [-1,1]) {
-    const blade=[[0,-29],[4,-20],[3,9],[13,9],[13,12],[3,13],[2,24],[-2,24],
-      [-3,13],[-13,12],[-13,9],[-3,9],[-4,-20]];
-    ctx.save();
-    ctx.translate(x+side*7,y+22);
-    ctx.rotate(side*.66);
-    polygon(ctx,'#79a5a8',blade);
-    outline(ctx,blade,'#d5ead3b5');
-    pixel(ctx,-1,-24,1,31,'#e3f2d9aa');
-    ctx.restore();
-  }
-  for(const [dx,dy] of [[-178,0],[178,0],[0,117]]) {
-    diamond(ctx,x+dx,y+dy,14,6,'#50797a');
-    diamond(ctx,x+dx,y+dy,9,3,'#c7e5cf');
   }
 }
 
@@ -179,13 +133,8 @@ function movingArc(ctx,x,y,rx,ry,time,color,count=2) {
   }
 }
 
-function swordMotion(ctx,time) {
-  const {x,y}=swordPlaza;
-  movingArc(ctx,x,y+23,78,44,time,'#d0f7e4a8');
-}
-
 export const peakInlays=[
-  {bounds:{x:485,y:712,w:600,h:381},paint:drawSwordCourt,motion:swordMotion},
+  swordCourtLayer,
   {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:drawHerbGardenMotion},
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
     motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},
@@ -193,7 +142,7 @@ export const peakInlays=[
 ];
 
 export const peakMotes=[
-  [1626,1503,137,40,'jade',18],[1698,674,341,98,'dawn',34],
+  [1626,ascentY(1503),137,40,'jade',18],[1698,674,341,98,'dawn',34],
   [785,916,263,121,'jade',29],[750,1544,275,117,'leaf',26],
   [3414,632,278,96,'lilac',28],[2845,1362,186,119,'lilac',28]
 ];

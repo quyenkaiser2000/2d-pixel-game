@@ -138,13 +138,17 @@ function boulderSprite(rock,biome) {
   return {image,w,h,anchor};
 }
 
+export function rockProfile(biome,index) {
+  const form=regionalForms[biome][index],seed=1873+biome*267+index*601,random=randomFrom(seed);
+  const rx=34+random()*8,ry=9+random()*5;
+  const height=(form==='blade'?47:form==='shelf'?26:34)+random()*14;
+  return {rx,ry,height,seed,form,footprint:{rx:rx*.82,ry:ry*.83}};
+}
+
 export function createRockModels() {
-  return regionalForms.map((variants,biome)=>variants.map((form,index)=>{
-    const seed=1873+biome*267+index*601,random=randomFrom(seed);
-    const rx=34+random()*8,ry=9+random()*5;
-    const height=(form==='blade'?47:form==='shelf'?26:34)+random()*14;
-    const art=boulderSprite({rx,ry,height,seed,form},biome);
-    return {...art,footprint:{rx:rx*.82,ry:ry*.83}};
+  return regionalForms.map((variants,biome)=>variants.map((_,index)=>{
+    const profile=rockProfile(biome,index);
+    return {...boulderSprite(profile,biome),footprint:profile.footprint};
   }));
 }
 

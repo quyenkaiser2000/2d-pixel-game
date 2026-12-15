@@ -3,13 +3,13 @@ import {beveled,diamond,outline,path,wash} from './inlay-art.js';
 import {jewel,mirrored,stoneCourse} from './seal-stone-art.js';
 import {citadelFlights,citadelLandings,citadelPlatform,citadelStairCheek,citadelView,citadelWallFootY,
   citadelWallHeight,courtAxis} from './plaza-layout.js';
-import {drawApproach} from './van-kiem-architecture.js';
-import {jadeCourtStone} from './masonry-art.js';
+import {drawMasonryFlight,drawStairFootShadow,jadeCourtStone} from './masonry-art.js';
+import {stairTreadAt} from './layout.js';
 
 const stairStone={
   ...jadeCourtStone,
-  finial:['#1c3140','#3d6668','#95af9c','#e2cb91','#7f5538','#5fdbc6','#fff6c0'],
-  landing:['#889d91','#567974','#69867f','#163649','#e4bc74']
+  tread:['#b7c3ac','#acbda9','#b7bca1'],riser:['#456265','#526966'],
+  shadow:'#142d3b',nose:'#f2deb1',riserJoint:'#223f47'
 };
 const ink='#162d3b',gold='#d3a561',glint='#fce2a0',jade='#7cffe0';
 const basalt=['#365861','#5b8079','#1c3445','#6a8783','#b7c8a5'];
@@ -98,13 +98,18 @@ function rampartOutline(inset,depthInset,rise) {
 
 // Every course is projected from the same plan as the walkability footprint.
 const footing=rampartOutline(1,1,5);
-const footBevel=rampartOutline(7,5,9);
-const wallBase=rampartOutline(7,5,12);
-const wallTop=rampartOutline(21,13,citadelWallHeight-11);
-const cornice=rampartOutline(12,8,citadelWallHeight-11);
-const corniceTop=rampartOutline(12,8,citadelWallHeight-6);
-const terraceDeck=rampartOutline(18,15,citadelWallHeight-4);
+// Keep the chamfer vertical in the camera projection. Only the coping
+// and the plinth step out from the masonry.
+const footBevel=rampartOutline(5,5,9);
+const wallBase=rampartOutline(5,5,12);
+const wallTop=rampartOutline(5,5,citadelWallHeight-9);
+const cornice=rampartOutline(2,2,citadelWallHeight-5);
+const corniceTop=rampartOutline(2,2,citadelWallHeight);
+const terraceDeck=rampartOutline(9,9,citadelWallHeight+2);
 const visibleFaces=[4,5,6];
+// Follow one continuous stone cap from the back of the east wing around
+// both chamfers to the back of the west wing.
+const coping=[2,3,4,5,6,7,0,1];
 const join=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
 
 function rampartCourse(ctx,upper,lower,materials) {
@@ -166,6 +171,9 @@ function lowerRampart(ctx) {
   polygon(ctx,contact,[...edge,...edge.map(([x,y])=>[x+6,y+14]).reverse()]);
 
   deck(ctx,terraceDeck,25184);
+  for(const i of [4,7]) {
+    polygon(ctx,'#284450',[cornice[i],wallTop[i],wallBase[i],footBevel[i],footing[i]]);
+  }
   rampartCourse(ctx,footing,citadelPlatform,['#27384a','#354b53','#2f414a']);
   rampartCourse(ctx,footBevel,footing,['#6c8580','#99af9a','#779288']);
   rampartCourse(ctx,wallBase,footBevel,['#2a4951','#486667','#405a60']);
@@ -174,16 +182,17 @@ function lowerRampart(ctx) {
   rampartMasonry(ctx,6,darkStone);
   rampartCourse(ctx,cornice,wallTop,['#162838','#1c3942','#233f48']);
   rampartCourse(ctx,corniceTop,cornice,['#35575f','#506c6c','#456765']);
-  rampartCourse(ctx,terraceDeck,corniceTop,['#93afa2','#c3c9b3','#a2b49f']);
-  outline(ctx,corniceTop.slice(4),gold,1,false);
-  outline(ctx,terraceDeck.slice(4),'#73877d',1,false);
-  for(const i of visibleFaces) {
-    const count=i===5?24:2;
+  for(let n=0;n<coping.length-1;n++) {
+    const i=coping[n],j=coping[n+1];
+    polygon(ctx,i===5?'#bdc5b1':'#9daf9f',[terraceDeck[i],terraceDeck[j],corniceTop[j],corniceTop[i]]);
+    const count=i===5?24:(i===3 || i===7 ? 7 : 2);
     for(let mark=1;mark<count;mark++) {
-      outline(ctx,[join(terraceDeck[i],terraceDeck[i+1],mark/count),
-        join(corniceTop[i],corniceTop[i+1],mark/count)],'#75887a',.8,false);
+      outline(ctx,[join(terraceDeck[i],terraceDeck[j],mark/count),
+        join(corniceTop[i],corniceTop[j],mark/count)],'#75887a',.8,false);
     }
   }
+  outline(ctx,coping.map(i=>corniceTop[i]),gold,1,false);
+  outline(ctx,coping.map(i=>terraceDeck[i]),'#73877d',1,false);
   for(const side of [-1,1]) {
     for(const offset of [119,226,334,430]) rampartPillar(ctx,courtAxis+side*offset);
   }
@@ -239,18 +248,110 @@ function balustrade(g,a,b,y) {
   }
 }
 
-function landing(g,x,top,bottom,edge,trim) {
-  const {topWidth,width}=citadelLandings.find(l=>l.top===top);
-  const a=Math.min(38,topWidth*.26),b=Math.min(38,width*.26),y=(top+bottom)/2;
-  polygon(g,'#325b5b',[[x-a,top],[x+a,top],[x+b,bottom],[x-b,bottom]]);
-  for(const s of [-1,1]) {
-    const line=[[x+a*s,top],[x+b*s,bottom]];
-    outline(g,line,edge,3,false);
-    outline(g,line,trim,1,false);
-    outline(g,[[x+s*6,y],[x+s*14,y-3],[x+s*21,y],[x+s*14,y+3],[x+s*6,y]],trim,1);
-    diamond(g,x+s*26,y,3,2,trim);
+function landing(g,{x,top,bottom,topWidth,width}) {
+  const corners=[[x-topWidth/2,top],[x+topWidth/2,top],[x+width/2,bottom],[x-width/2,bottom]];
+  deck(g,corners,top);
+  pixel(g,x-topWidth/2,top,topWidth,2,'#233e4980');
+  pixel(g,x-width/2,bottom-1,width,1,'#c6ccae');
+}
+
+// The cloth widens with distance travelled on horizontal surfaces only.
+// The border turns straight down each riser and resumes on the next tread.
+function runner(g) {
+  const x=courtAxis;
+  let radius=28;
+  function band(y,end,face=false) {
+    const next=radius+(face?0:(end-y)*.115);
+    const quad=(a,b,c,d,color)=>polygon(g,color,[[x+a,y],[x+b,y],[x+c,end],[x+d,end]]);
+    quad(-radius,radius,next,-next,face?'#133d43':'#296461');
+    for(const side of [-1,1]) {
+      const stripe=(u,v,color)=>quad(side*(radius-u),side*(radius-v),side*(next-v),side*(next-u),color);
+      stripe(-1,5,'#122f38');
+      stripe(0,1.5,face?'#8d7046':'#edca82');
+      stripe(3,4,face?'#7b643d':'#cba567');
+    }
+    pixel(g,x-radius,y,2*radius,1,face?'#0b202988':'#142c385c');
+    if(!face) pixel(g,x-next,end-1,2*next,1,'#b9ead36b');
+    radius=next;
   }
-  jewel(g,x,y,6,4,jade);
+  for(const section of stairSections) {
+    if(!section.run) {
+      band(section.top,section.bottom);
+      const y=(section.top+section.bottom)/2;
+      diamond(g,x,y,15,6,gold);
+      diamond(g,x,y,12,5,ink);
+      diamond(g,x,y,7,3,jade);
+      for(const s of [-1,1]) {
+        outline(g,[[x+s*13,y],[x+s*20,y-2],[x+s*25,y],[x+s*20,y+2]],gold);
+      }
+      continue;
+    }
+    for(let y=section.top;y<section.bottom;) {
+      const {nose,end}=stairTreadAt(section,y);
+      band(y,nose);
+      band(nose,end,true);
+      y=end;
+    }
+  }
+  const foot=citadelFlights.at(-1).bottom;
+  band(foot,foot+5);
+  pixel(g,x-radius,foot+4,2*radius,1,gold);
+  for(let u=-radius+1;u<radius;u+=3) pixel(g,x+u,foot+5,1,2,'#cca963');
+}
+
+// Each rail follows the actual flight widths. The cap is raised vertically
+// from the curb, so the horizontal returns meet the rakes at their posts.
+const stairSections=[...citadelFlights,...citadelLandings].sort((a,b)=>a.top-b.top);
+function stairPost(g,x,y,terminal) {
+  g.save();
+  g.translate(x,y);
+  const h=terminal?22:18;
+  stoneCourse(g,0,6,6,2,0,4,basalt);
+  stoneCourse(g,0,4.6,5,2,4,h-3,basalt);
+  pixel(g,-2,5-h,4,h-12,ink);
+  diamond(g,0,(-h+1)/2,1.6,3.1,jade);
+  stoneCourse(g,0,5.3,5,2,h-3,h-1,bronze);
+  stoneCourse(g,0,6,6,2,h-1,h+1,basalt);
+  if(terminal) {
+    diamond(g,0,-h-4,4,6,ink);
+    diamond(g,0,-h-4,3,4.5,gold);
+    diamond(g,0,-h-4,2,3,jade);
+    pixel(g,-1,-h-6,1,2,'#ffffe1');
+  }
+  g.restore();
+}
+
+function stairRail(g,side) {
+  const span=citadelStairCheek;
+  const axis=width=>courtAxis+side*(width+span)/2;
+  const last=stairSections.at(-1);
+  for(const {top,bottom,topWidth,width} of stairSections) {
+    const a=axis(topWidth),b=axis(width);
+    const strip=(u,v,rise,drop,color)=>{
+      polygon(g,color,[[a+side*u,top-rise],[a+side*v,top-drop],
+        [b+side*v,bottom-drop],[b+side*u,bottom-rise]]);
+    };
+    strip(-span/2,span/2,1,1,'#213b47');
+    strip(-5,5,4,4,'#819585');
+    strip(-5,-3,4,7,'#425e5d');
+    strip(-3,3,7,7,'#506f69');
+    const x=(a+b)/2,y=(top+bottom)/2;
+    if(bottom-top>22) {
+      pixel(g,x-2,y-13,5,9,ink);
+      pixel(g,x-1,y-13,3,8,'#92a994');
+    }
+    strip(-4,4,11,11,'#1a3945');
+    strip(-5,-4,11,15,ink);
+    strip(-4,4,15,15,'#9fb49b');
+    strip(-3,3,15,15,'#527971');
+    strip(-1,0,15,15,gold);
+    outline(g,[[a-side*4,top-15],[b-side*4,bottom-15]],'#e5d49f',1,false);
+  }
+  stairPost(g,axis(stairSections[0].topWidth),stairSections[0].top,true);
+  for(const {top,bottom,topWidth,width} of citadelLandings) {
+    stairPost(g,axis((topWidth+width)/2),(top+bottom)/2,false);
+  }
+  stairPost(g,axis(last.width),last.bottom-2,true);
 }
 
 export function drawCitadelGround(ctx) {
@@ -258,7 +359,20 @@ export function drawCitadelGround(ctx) {
   for(const side of [-1,1]) upperRampart(ctx,side);
   const x=courtAxis,door=citadelView.doorY;
   polygon(ctx,'#ad9e74',[[x-61,door-4],[x+61,door-4],[x+widthAtTop,door],[x-widthAtTop,door]]);
-  drawApproach(ctx,citadelFlights,citadelLandings,citadelStairCheek,stairStone,71831,landing);
+  drawStairFootShadow(ctx,citadelFlights.at(-1),citadelStairCheek,stairStone);
+  const random=randomFrom(71831);
+  for(const section of stairSections) {
+    if(section.run) drawMasonryFlight(ctx,section,stairStone,random);
+    else landing(ctx,section);
+  }
+  runner(ctx);
+  for(const {top,bottom,topWidth,width} of stairSections) {
+    for(const side of [-1,1]) {
+      const a=x+side*topWidth/2,b=x+side*width/2;
+      polygon(ctx,'#11263577',[[a+side*10,top],[b+side*10,bottom],
+        [b-side*6,bottom],[a-side*6,top]]);
+    }
+  }
   const {top,bottom,topWidth}=citadelFlights[0];
   const shine=ctx.createLinearGradient(0,top,0,bottom);
   shine.addColorStop(0,'#ffc98140');
@@ -334,7 +448,8 @@ function carvings(g) {
     relief(g,168,door+22,37,true);
     relief(g,302,437,36,false);
     relief(g,417,420,17,false);
-    for(const x of [172,280,382]) relief(g,x,wallTop[5][1]+21,34,x===280);
+    const panelY=(wallTop[5][1]+wallBase[5][1])/2;
+    for(const x of [172,280,382]) relief(g,x,panelY,34,x===280);
     for(const x of [119,226,334,430]) {
       polygon(g,ink,beveled(x,521,5,15,4));
       outline(g,beveled(x,521,5,15,4),gold,.95);
@@ -342,13 +457,18 @@ function carvings(g) {
     }
   });
   for(const x of lamps) terraceLamp(g,x);
+  // Draw over the doorway sill so the two upper posts stay visible.
+  g.save();
+  g.translate(-courtAxis,0);
+  for(const side of [-1,1]) stairRail(g,side);
+  g.restore();
 }
 
 let facing;
 export function drawCitadelRails(ctx,time=0,reduced=false) {
   // This layer is composited above the hall. The terrain worker only paints
   // the masonry below it, so it never needs a browser canvas.
-  const top=368,w=912,h=180;
+  const top=368,w=912,h=citadelFlights.at(-1).bottom+4-top;
   if(!facing) {
     facing=canvas(w*2,h*2);
     const g=facing.getContext('2d');

@@ -1,6 +1,6 @@
 import {clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,TAU,wash} from './inlay-art.js';
-import {citadelPlan,citadelView,hallCliff} from './plaza-layout.js';
+import {citadelPlan,citadelView,summitBounds} from './plaza-layout.js';
 import {carveStone,etch,jewel,mirrored,scroll,stoneCourse} from './seal-stone-art.js';
 import {glazedRoof,lotusWings} from './mountain-roof.js';
 import {imperialBoard,palaceCrown,palaceLantern,windChime} from './citadel-ornaments.js';
@@ -254,11 +254,12 @@ export function citadelFraming(viewport,hall,heroY,central,safeFeet,safeRoof) {
   const focus=central*clamp((775-heroY)/140,0,1);
   const lookUp=(feet-.5)*focus*focus*(3-2*focus);
   const roof=hall.y+hall.anchor-hall.h;
-  // On a short viewport, pulling back past the top of the mountain cannot
-  // create any more space above the halo. Keep the approach legible there.
-  const header=Math.min(safeRoof,feet*(roof-hallCliff.y)/(heroY-hallCliff.y));
-  const hallZoom=Math.min(viewport.width*.91/hall.w,viewport.height*(feet-header)/Math.max(1,heroY-roof));
-  return {atHall,lookUp,hallZoom,northLimit:hallCliff.y*atHall};
+  // Reveal the saddle above the halo without pulling back past the north
+  // edge or shrinking the player again on short screens with a tall HUD.
+  const saddle=roof-158;
+  const header=Math.min(safeRoof,feet*(saddle-summitBounds.y)/(heroY-summitBounds.y));
+  const hallZoom=Math.min(viewport.width*.91/hall.w,viewport.height*(feet-header)/Math.max(1,heroY-saddle));
+  return {atHall,lookUp,hallZoom,northLimit:summitBounds.y*atHall};
 }
 
 export function drawCitadel(g,item,hero,time,reduced) {

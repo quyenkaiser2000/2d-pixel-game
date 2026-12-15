@@ -151,7 +151,7 @@ export function drawCourtBanner(g,{x,y,index},time,reduced) {
   diamond(g,0,-67,4,7,ink);
   diamond(g,0,-67,3,6,gold);
   diamond(g,0,-67,2,4,'#8bffdb');
-  const wind=flags[index];
+  const wind=flags[index%flags.length];
   g.translate(-wind.x,0);
   drawHangingBanner(g,wind,reduced?0:time+y*.017);
   g.restore();

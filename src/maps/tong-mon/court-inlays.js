@@ -1,14 +1,15 @@
 import {clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,TAU,wash} from './inlay-art.js';
 import {drawCitadelCourtFloor} from './citadel-court-art.js';
-import {courtAxis as axis,courtStairs,citadelCourtMedallion,ritual,skywalk} from './plaza-layout.js';
+import {courtAxis as axis,courtBanners,courtCrossings,courtLamps,courtStairs,citadelCourtMedallion,citadelFlights,forecourtY,
+  gatePavilions,gateStairs,lowerCourt,ritual,skywalk} from './plaza-layout.js';
 import {stairHalfWidthAt} from './island-layout.js';
 import {stairPitch,stairRiserHeight} from './layout.js';
 import {drawRitualPlatform} from './ritual-array.js';
 
 const ink='#1d3742',gold='#dcb678',ivory='#ffedba',jade='#80e1c2';
 const sides=[-1,1];
-const forecourtY=1238;
+const lotusScale=1.55;
 
 function gem(g,x,y,w,h) {
   diamond(g,x,y,w+1,h+1,ink);
@@ -71,7 +72,8 @@ function procession(g,top,bottom,r) {
     for(const d of [-10,10,14]) pixel(g,axis+s*(r+d),top,1,bottom-top,d===10?'#604a3daf':'#ffe5aaba');
     for(const d of [0,1]) {
       const y=d?bottom-6:top+6;
-      scroll(g,axis+s*(r-8),y,-s*.58,d?1:-1);
+      const offset=top===citadelFlights.at(-1).bottom && !d?10:0;
+      scroll(g,axis+s*(r-8),y+offset,-s*.58,d?1:-1);
     }
   }
 }
@@ -80,6 +82,29 @@ function lotusSeal(g) {
   g.save();
   g.translate(axis,forecourtY);
   g.scale(1,.57);
+  // Recessed stone sectors bridge the lotus and the four avenues.
+  wash(g,0,0,173,168,'#192d3aaa');
+  ellipse(g,'#213a44',0,0,142,142);
+  for(let i=0;i<32;i++) {
+    const a=i*TAU/32;
+    arc(g,0,0,125,125,a+.006,a+TAU/32-.006,['#516866','#536561','#445c5e','#3e595c'][i%4],29);
+    arc(g,0,0,137,137,a+.006,a+TAU/32-.006,'#adac87',1.5);
+  }
+  for(const r of [110,134,140]) arc(g,0,0,r,r,0,TAU,gold,1.5);
+  for(let i=0;i<32;i++) {
+    g.save();
+    g.rotate(i*TAU/32);
+    if(i%4===0) {
+      polygon(g,ink,[[0,-149],[-16,-123],[0,-105],[16,-123]]);
+      gem(g,0,-125,11,18);
+    } else {
+      outline(g,[[-9,-119],[0,-128],[9,-119]],'#223e45',4,false);
+      outline(g,[[-9,-119],[0,-128],[9,-119]],'#debe7f',1.5,false);
+      diamond(g,0,-118,3,4,i%2?gold:jade);
+    }
+    g.restore();
+  }
+  g.scale(lotusScale,lotusScale);
   wash(g,0,0,94,90,'#143a45e3');
   for(const [r,c] of [[69,ink],[67,'#a07b4f'],[65,'#183d4a'],[57,'#907456'],[55,'#236360'],[41,'#1a3947']])
     ellipse(g,c,0,0,r,r);
@@ -108,6 +133,7 @@ function lotusSeal(g) {
 }
 
 function stairs(g,stair) {
+  if(citadelFlights.includes(stair)) return;
   const {x,top,bottom,width}=stair,central=x===axis;
   const pitch=stairPitch(stair),rows=Math.round((bottom-top)/pitch);
   for(let i=0;i<rows;i++) {
@@ -205,13 +231,61 @@ function middle(g) {
   drawRitualPlatform(g);
 }
 
-function lower(g) {
+function forecourtWing(g,side) {
+  const reach=lowerCourt.w/2-49,mid=(reach+112)/2;
+  g.save();
+  g.translate(axis,forecourtY);
+  g.scale(side,1);
+  // A broad stone field with a low-contrast key fret leaves room for players.
+  const frame=beveled(mid,141,reach-mid,95,27);
+  polygon(g,'#24605d19',frame);
+  outline(g,frame,'#203a4299',5);
+  outline(g,frame,'#cfb67f',1);
+  outline(g,beveled(mid,141,reach-mid-9,86,22),'#2b555593',1.5);
   for(const s of sides) {
-    const x=axis+s*199;
-    lane(g,x-82,x+82,1243,25);
-    wash(g,axis+s*313,1206,91,38,'#102c3a9c');
+    for(const d of sides) {
+      const x=mid+s*(reach-mid-18),y=141+d*77;
+      const step=[[0,-29],[0,-11],[-11,0],[-27,0],[-27,-9],[-18,-9],[-18,-17],[-31,-17]]
+        .map(([u,v])=>[x+s*u,y+d*v]);
+      outline(g,step,'#244245a6',4,false);
+      outline(g,step,'#dec588',1,false);
+      gem(g,x-s*7,y-d*7,4,3);
+    }
+    const y=141+s*90;
+    for(const d of sides) scroll(g,mid+d*9,y,d*.84,-s);
+    gem(g,mid,y,10,6);
   }
-  procession(g,1180,1298,64);
+  // The crossing runs below the pavilions and through the lotus centre.
+  lane(g,130,reach,0,22);
+  g.restore();
+}
+
+export function drawForecourt(g) {
+  for(const {x,y} of gatePavilions) {
+    wash(g,x,y-26,96,41,'#102c3a9c');
+    for(const s of sides) scroll(g,x+s*10,y+16,s*.63);
+    gem(g,x,y+16,9,5);
+  }
+  for(const s of sides) forecourtWing(g,s);
+  // Flush bronze sockets sit below the poles, clear of their walkable edges.
+  for(const {type,x,y} of [...courtBanners,...courtLamps]) {
+    if(y<lowerCourt.y+50 || y>=gateStairs.top) continue;
+    const r=type==='court-banner'?27:19;
+    const base=beveled(x,y,r,r*.5,r*.29);
+    wash(g,x+2,y+2,r+11,r*.7,'#0e2038bd');
+    polygon(g,'#27474d',base);
+    outline(g,base,'#bd9e68',1.3);
+    polygon(g,'#56716a',beveled(x,y,r-4,r*.5-2,r*.23));
+    outline(g,beveled(x,y,r-7,r*.5-4,r*.19),ink,1.5);
+    for(const d of sides) diamond(g,x+d*(r-3),y,4,2,gold);
+  }
+  const [tx,ty]=courtCrossings.tower;
+  for(const s of sides) pathBorder(g,tx+s*23,forecourtY+241,ty+10);
+  procession(g,1180,gateStairs.top,64);
+  for(const y of [1222,forecourtY+153]) {
+    for(const s of sides) scroll(g,axis+s*10,y,s*.63);
+    gem(g,axis,y,10,7);
+  }
   lotusSeal(g);
   for(const stair of courtStairs) if(stair.top>=1120) stairs(g,stair);
 }
@@ -250,13 +324,18 @@ function summitLight(g,t) {
 }
 
 function sealLight(g,t) {
-  channelLight(g,t,64,1186,1291);
-  wash(g,axis,forecourtY,45,25,'#69ffd66a');
+  channelLight(g,t,64,1186,forecourtY-77);
+  channelLight(g,t,64,forecourtY+77,gateStairs.top-8);
+  g.save();
+  g.translate(axis,forecourtY);
+  g.scale(lotusScale,lotusScale);
+  wash(g,0,0,45,25,'#69ffd66a');
   for(let i=0;i<4;i++) {
     const a=t*.37+i*TAU/4;
-    arc(g,axis,forecourtY,53,30,a-.53,a,'#93fddda1',1.6);
-    diamond(g,axis+Math.cos(a)*53,forecourtY+Math.sin(a)*30,2.7,1.6,'#ecffe5');
+    arc(g,0,0,53,30,a-.53,a,'#93fddda1',1.6);
+    diamond(g,Math.cos(a)*53,Math.sin(a)*30,2.7,1.6,'#ecffe5');
   }
+  g.restore();
 }
 
 // The engraving lights only on the tread under the player's feet, even when
@@ -285,5 +364,5 @@ export function drawStepLight(g,hero,stair,{top,end,nose}) {
 export const courtInlays=[
   {bounds:{x:1194,y:423,w:1012,h:438},paint:palace,motion:summitLight,scale:2},
   {bounds:{x:1176,y:855,w:1026,h:270},paint:middle,motion:(g,t)=>channelLight(g,t,102,875,1068),scale:2},
-  {bounds:{x:1310,y:1112,w:780,h:234},paint:lower,motion:sealLight,scale:2}
+  {bounds:{...lowerCourt,y:lowerCourt.y-18,h:lowerCourt.h+29},paint:drawForecourt,motion:sealLight,scale:2}
 ];

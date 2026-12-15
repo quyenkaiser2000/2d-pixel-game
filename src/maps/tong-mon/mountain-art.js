@@ -4,16 +4,18 @@ import {stairPitch,stairRiserHeight} from './layout.js';
 import {pine} from '../../tower/groves.js';
 import {courtStone,drawMasonryFlight,drawMasonryCheeks,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {ascentLamps,ascentCheek,ascentShelves,ascentLandings,ascentFlights,entranceCourt,entranceSteps,courtDrop,sideEntryY,landingRails} from './ascent-layout.js';
+import {ascentLamps,ascentCheek,ascentShelves,ascentLandings,ascentFlights,ascentY,
+  entranceCourt,entranceGateY,entranceSteps,courtDrop,sideEntryY,landingRails} from './ascent-layout.js';
+import {plazaExtension} from './plaza-layout.js';
 import {beveled,diamond,outline,path,landingInlay,wash} from './inlay-art.js';
 import {etch,jewel,stoneCourse} from './seal-stone-art.js';
 
 const axis=entranceSteps.x;
 const shale=['#425856','#7d9483','#273d3c','#94a78f','#dfd1a4'];
 const jadeStone=['#264147','#4c716a','#192e35','#567971','#91b69e'];
-export const shelfBounds={x:1250,y:1840,w:900,h:395};
+export const shelfBounds={x:1250,y:ascentY(1840),w:900,h:395};
 // The mirrored Vọng Vân pine overhangs the cliff to about x=1312.
-export const ascentArtBounds={x:1296,y:1296,w:640,h:896};
+export const ascentArtBounds={x:1296,y:ascentY(1296),w:640,h:896};
 
 export function drawHallCliffFoot(ctx,cliff) {
   const contact=cliff.y+cliff.h*.80;
@@ -137,7 +139,7 @@ function entryTrail(ctx,top,bottom) {
 }
 
 function approachThreshold(ctx) {
-  const y=2150;
+  const y=ascentY(2150);
   wash(ctx,axis,y+17,86,22,'#0d2228e0');
   const apron=beveled(axis,y,68,24,15);
   paveDeck(ctx,apron,axis-68,y-24,136,48);
@@ -172,7 +174,7 @@ function approachThreshold(ctx) {
 }
 
 function paveDeck(ctx,pts,x,y,w,h) {
-  const random=randomFrom(x+y);
+  const random=randomFrom(x+y-plazaExtension);
   ctx.save();
   path(ctx,pts);
   ctx.clip();
@@ -343,7 +345,7 @@ function cutDeck(ctx,{x,y,w,h},foothill=false) {
       detailLine(ctx,edge+side*7,y+cut+16,edge+side*9,bottom-3,'#839183',1.5);
     }
   }
-  drawRetainingEdge(ctx,pts.slice(3,7),drop,courtStone,x+y);
+  drawRetainingEdge(ctx,pts.slice(3,7),drop,courtStone,x+y-plazaExtension);
   if(!foothill) landingBase(ctx,x,bottom,w,drop);
   paveDeck(ctx,pts,x,y,w,h);
 }
@@ -351,7 +353,7 @@ function cutDeck(ctx,{x,y,w,h},foothill=false) {
 function stairFoundation(ctx,stair) {
   const {x,top,bottom,width}=stair;
   const length=bottom-top,half=width/2;
-  const random=randomFrom(x+top*31);
+  const random=randomFrom(x+(top-plazaExtension)*31);
   for(const side of [-1,1]) {
     const edge=x+side*half;
     const contactShade=ctx.createLinearGradient(edge,0,edge+side*42,0);
@@ -424,7 +426,7 @@ function carvedCoping(ctx,stair,side,cheek) {
 
 export function treadAndCheek(ctx,stair,cheek=ascentCheek) {
   const {x,top,bottom}=stair;
-  const pitch=stairPitch(stair),random=randomFrom(top);
+  const pitch=stairPitch(stair),random=randomFrom(stair.ascent || stair===entranceSteps ? top-plazaExtension : top);
   drawStairFootShadow(ctx,stair,cheek,ascentStone);
   drawMasonryFlight(ctx,stair,ascentStone);
   for(let i=0;i<Math.round((bottom-top)/pitch);i++) {
@@ -518,7 +520,7 @@ function shelfPine(ctx,x,y,scale) {
     ctx.translate(x,y);
     ctx.scale(scale,Math.abs(scale));
     ellipse(ctx,'#182b31aa',3,2,24,5);
-    pine(ctx,randomFrom(x*31+y));
+    pine(ctx,randomFrom(x*31+y-plazaExtension));
     ctx.restore();
 }
 
@@ -526,7 +528,7 @@ export function lowerShelves(ctx,land) {
   const rng=randomFrom(21931);
   const {x,y,w,h}=entranceCourt;
   for(let n=0;n<605;n++) {
-    const px=1290+rng()*820,py=1870+rng()*350;
+    const px=1290+rng()*820,py=ascentY(1870)+rng()*350;
     const margin=land.marginAt(px,py);
     if(margin<8 || land.biomeAt(px,py)!==0 || Math.abs(px-axis)<75 ||
       (px>x-15 && px<x+w+15 && py<y+h+18)) continue;
@@ -551,25 +553,26 @@ export function lowerShelves(ctx,land) {
         [122,2066,15],[79,2078,16],[52,2079,16]]
       : [[166,1963,13],[187,1967,13],[190,2005,12],[178,2058,14],[117,2069,15],
         [83,2068,15],[52,2073,17]];
-    footpath(ctx,path.map(([dx,py,r])=>[axis+side*dx,py,r]),513+side,
+    footpath(ctx,path.map(([dx,py,r])=>[axis+side*dx,ascentY(py),r]),513+side,
       ['#989a7840','#889786c9','#9a9f8ac7']);
-    wash(ctx,axis+side*152,1971,39,60,'#152e3788');
+    wash(ctx,axis+side*152,ascentY(1971),39,60,'#152e3788');
   }
-  wash(ctx,axis,2040,210,26,'#142832ad');
+  wash(ctx,axis,ascentY(2040),210,26,'#142832ad');
 }
 
 // Keep stonework out of the 1x terrain tiles so zoom reveals the carving.
 export function drawAscent(ctx) {
   const bottom=entranceCourt.y+entranceCourt.h;
-  entryTrail(ctx,entranceSteps.bottom-2,2143);
+  entryTrail(ctx,entranceSteps.bottom-2,ascentY(2143));
   approachThreshold(ctx);
   wash(ctx,axis,bottom+courtDrop,211,26,'#0f222dda');
   cutDeck(ctx,entranceCourt,true);
   courtSteps(ctx,bottom);
-  polygon(ctx,'#172b3059',[[1587,1916],[1802,1916],[1821,1941],[1598,1941]]);
+  const gate=entranceGateY;
+  polygon(ctx,'#172b3059',[[1587,gate-24],[1802,gate-24],[1821,gate+1],[1598,gate+1]]);
   for(const side of [-1,1]) {
     const px=axis+side*74;
-    wash(ctx,px,1936,42,18,'#122328b0');
+    wash(ctx,px,gate-4,42,18,'#122328b0');
   }
   for(const [lampX,lampY] of ascentLamps) {
     for(const [dy,color] of [[3,'#203939'],[0,'#879887'],[-2,'#4a6358']]) {

@@ -1,21 +1,25 @@
 import {stairHalfWidthAt} from './island-layout.js';
+import {plazaExtension} from './plaza-layout.js';
 
+// Translate the whole mountain approach without stretching any flight or landing.
+export const ascentY=y=>y+plazaExtension;
 export const ascentCheek=12;
-const stair=(x,top,bottom,width)=>({x,top,bottom,width,topWidth:width-12,run:9,worn:true,ascent:true});
+const stair=(x,top,bottom,width)=>({x,top:ascentY(top),bottom:ascentY(bottom),width,topWidth:width-12,run:9,worn:true,ascent:true});
 
-export const entranceCourt={x:1531,y:1909,w:338,h:123};
+export const entranceCourt={x:1531,y:ascentY(1909),w:338,h:123};
+export const entranceGateY=entranceCourt.y+31;
 export const ascentFlights=[stair(1700,1839,1913,88),stair(1558,1532,1783,94),stair(1700,1357,1474,102)];
 export const ascentLandings=[
-  {x:1485,y:1474,w:281,h:58,exits:[1700,1558],name:'Vọng Vân'},
-  {x:1472,y:1783,w:291,h:56,exits:[1558,1700],name:'Tùng Nhai'}
+  {x:1485,y:ascentFlights[2].bottom,w:281,h:58,exits:[1700,1558],name:'Vọng Vân'},
+  {x:1472,y:ascentFlights[1].bottom,w:291,h:56,exits:[1558,1700],name:'Tùng Nhai'}
 ];
 export const climb=[
   [1700,1942],[1700,1807],[1558,1807],[1558,1501],[1700,1501],[1700,1357]
-];
-export const ascentLamps=[[1562,2017],[1838,2017]];
+].map(([x,y])=>[x,ascentY(y)]);
+export const ascentLamps=[1562,1838].map(x=>[x,ascentY(2017)]);
 
-export const entranceSteps={x:1700,top:2027,bottom:2063,width:104,topWidth:90,run:12,painted:true};
-export const sideEntryY=1963;
+export const entranceSteps={x:1700,top:ascentY(2027),bottom:ascentY(2063),width:104,topWidth:90,run:12,painted:true};
+export const sideEntryY=ascentY(1963);
 export const courtDrop=22;
 
 function courtBlocks(x,y) {
@@ -68,7 +72,7 @@ export function ascentBlocks(x,y) {
       !landing.exits.some((exit,index)=>Math.abs(x-exit)<42 &&
         Math.abs(y-(landing.y+(index?landing.h:0)))<=8)) return true;
   }
-  if(y>1383 && y<1880 && x>1305 && x<1940) return !onAscent(x,y);
+  if(y>ascentY(1383) && y<ascentY(1880) && x>1305 && x<1940) return !onAscent(x,y);
   return ascentFlights.some(stair=>y>=stair.top && y<stair.bottom && !inAscentLanding(x,y) &&
     Math.abs(x-stair.x)>=stairHalfWidthAt(stair,y) && Math.abs(x-stair.x)<stairHalfWidthAt(stair,y)+ascentCheek);
 }
@@ -81,4 +85,4 @@ export const ascentShelves=[
   [1648,1671,28,51,0],[1429,1711,46,67,-.69],
   [1470,1760,35,49,0],[1799,1799,41,68,1.04],
   [1450,1833,40,36,-.67],[1560,1850,48,23,0]
-];
+].map(([x,y,...shape])=>[x,ascentY(y),...shape]);

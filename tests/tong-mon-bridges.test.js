@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {bridgeOffset,slideAlongBridge} from '../src/maps/tong-mon/bridges.js';
-import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
+import {ascentBlocks,ascentY,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
 import {islandPools,islandWaterAt,sealGate,sealSolidAt,sealTerraceStair,swordHallFootprintAt,swordPlaza,
   stairHalfWidthAt,swordPlazaSolidAt,swordStairFlights,swordStairLandings} from '../src/maps/tong-mon/island-layout.js';
 import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
@@ -232,10 +232,10 @@ test('The Sơn Môn stair flights open into both switchback landings',()=>{
       assert.ok(!ascentBlocks(x,y),`blocked ascent at ${x},${y}`);
     }
   }
-  assert.ok(ascentBlocks(1700,1660));
-  assert.ok(overlapsAscent(1503,1605,1540,1650));
-  assert.ok(!overlapsAscent(1405,1605,1460,1650));
-  assert.ok(!ascentBlocks(1700,1942));
+  assert.ok(ascentBlocks(1700,ascentY(1660)));
+  assert.ok(overlapsAscent(1503,ascentY(1605),1540,ascentY(1650)));
+  assert.ok(!overlapsAscent(1405,ascentY(1605),1460,ascentY(1650)));
+  assert.ok(!ascentBlocks(1700,ascentY(1942)));
 });
 
 test('Scenery collision is confined to tree roots and boulder bases',()=>{

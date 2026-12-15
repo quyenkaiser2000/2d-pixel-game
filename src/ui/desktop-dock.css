@@ -1,0 +1,84 @@
+#shortcut-fold { display: none }
+
+@media (pointer: fine) {
+  .game-shell {
+    --tile-width: clamp(58px, 4.3vw, 66px);
+    --tile-height: clamp(45px, 3.4vw, 52px);
+    --bar-height: clamp(34px, 2.85vw, 46px);
+  }
+  .game-shell .hud-dock {
+    --slot: var(--bar-height);
+    --action-size: var(--bar-height);
+    --slot-gap: 4px;
+    --cultivation-size: calc(2.25 * var(--slot));
+    --cultivation-gap: calc(.88 * var(--cultivation-size));
+    bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 25px;
+  }
+  .game-shell .hud-actions { margin: 0 }
+  .game-shell .hud-skill-bar::before,
+  .game-shell .hud-skill-bar::after {
+    inset-block: -15px -11px;
+    border-image-width: 20px 36px;
+  }
+  .game-shell .hud-actions::before { inset-block: -12px -10px }
+  .game-shell .hud-dock kbd { font-size: clamp(9px, .73vw, 12px); padding-inline: 2px }
+  .game-shell .controls { display: none }
+  .game-shell #skill-aim-hint[data-sword] { bottom: calc(2.25 * var(--bar-height) + 18px) }
+
+  #hud-shortcuts:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(7, var(--tile-width));
+    gap: 3px;
+    inset: auto 7px 6px auto;
+    width: max-content;
+    max-width: none;
+    overflow: visible;
+  }
+  #hud-shortcuts > button {
+    width: var(--tile-width);
+    min-height: var(--tile-height);
+    padding: 4px 1px;
+    gap: 1px;
+    font-size: clamp(10px, .74vw, 11px);
+  }
+  #hud-shortcuts .hud-shortcut-icon { width: calc(var(--tile-height) - 23px) }
+  #shortcut-fold { display: grid; color: #ffdc91; border-color: #ccab69 }
+  #hud-shortcuts:has(#shortcut-fold[aria-expanded="false"]) {
+    grid-template-columns: auto;
+  }
+  #hud-shortcuts:has(#shortcut-fold[aria-expanded="false"]) > button:not(#shortcut-fold) {
+    display: none;
+  }
+  #shortcut-fold[aria-expanded="false"] svg { transform: rotate(180deg) }
+}
+
+/* Wrap the menu within the space beside the centered combat bar. */
+@media (pointer: fine) and (min-width: 1080px) and (max-width: 1699px) {
+  #hud-shortcuts:not([hidden]):has(#shortcut-fold[aria-expanded="true"]) {
+    grid-template-columns: repeat(5, var(--tile-width));
+  }
+  #shortcut-fold[aria-expanded="true"] { grid-column: -2 }
+}
+@media (pointer: fine) and (min-width: 1080px) and (max-width: 1199px) {
+  #hud-shortcuts:not([hidden]):has(#shortcut-fold[aria-expanded="true"]) {
+    grid-template-columns: repeat(4, var(--tile-width));
+  }
+}
+@media (pointer: fine) and (max-width: 1079px) {
+  #hud-shortcuts:not([hidden]):has(#shortcut-fold[aria-expanded="true"]) {
+    bottom: calc(2.25 * var(--bar-height) + 20px);
+  }
+}
+@media (pointer: fine) and (max-width: 700px) {
+  #hud-shortcuts:not([hidden]):has(#shortcut-fold[aria-expanded="true"]) {
+    grid-template-columns: repeat(5, var(--tile-width));
+    bottom: 136px;
+  }
+  .game-shell .hud-dock { display: grid; grid-template-columns: 1fr; gap: 19px }
+  .game-shell .hud-skill-bar, .game-shell .hud-actions { justify-self: center }
+  .game-shell .hud-dock { --slot: min(7.4vw, 34px); --slot-gap: 2px }
+}

@@ -1,8 +1,8 @@
-import {clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
+import {canvas,clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {bridgeOffset} from '../maps/tong-mon/bridges.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from '../maps/tong-mon/masonry-art.js';
-import {towerKeeper,towerLamps,towerRidge,towerStair,towerStatues,towerWalls} from './site.js';
+import {towerHall,towerKeeper,towerLamps,towerRailBounds,towerRidge,towerStair,towerStatues,towerWalls} from './site.js';
 
 const ink='#193b40',metal='#c7a15f',light='#ffe4a2',jade='#a4ffd8';
 const stone={...courtStone,tread:['#b3c1ad','#d0ceb0','#bdc6ab'],riser:['#6c897b','#5a7d73'],
@@ -71,7 +71,7 @@ function paving(g,random) {
   path(g,court);
   g.clip();
   for(let j=0;j<17;j++) for(let i=0;i<11;i++) {
-    const x=1999+i*35+(j%2)*17,y=1608+j*14;
+    const x=west[0][0]-33+i*35+(j%2)*17,y=north[1][1]-4+j*14;
     pixel(g,x,y,35,14,'#697e73');
     pixel(g,x+1,y+1,34,13,flags[Math.floor(random()*flags.length)]);
     pixel(g,x+1,y+1,34,1,'#ebebc6b0');
@@ -85,19 +85,19 @@ function paving(g,random) {
   }
   for(const [w,c] of [[29,'#556c6377'],[24,'#e4dfb2'],[22,'#57786d'],[18,'#839a85'],[8,'#344f4f']]) outline(g,court,c,w);
   for(const s of [-1,1]) {
-    const x=cx+s*112;
+    const x=cx+s*112,y=cy-12;
     // Worn side panels with cloud scrolls at the four corners.
-    const panel=beveled(x,1709,24,40,9);
+    const panel=beveled(x,y,24,40,9);
     polygon(g,'#829e8785',panel);
     outline(g,panel,'#697e66',3);
     outline(g,panel,'#efdb9c');
     for(const a of [-1,1]) for(const b of [-1,1]) {
       const line=[[19,15],[19,29],[14,35],[4,35],[4,31],[11,31],[15,26],[11,23],[8,26]]
-        .map(([u,v])=>[x+a*u,1709+b*v]);
+        .map(([u,v])=>[x+a*u,y+b*v]);
       outline(g,line,'#5c786e',3,false);
       outline(g,line,'#d6d298',1,false);
     }
-    for(const [w,c] of [[14,'#4c695f'],[11,'#d7c98e'],[9,'#456461'],[4,'#aec3a0']]) diamond(g,x,1709,w,w*1.35,c);
+    for(const [w,c] of [[14,'#4c695f'],[11,'#d7c98e'],[9,'#456461'],[4,'#aec3a0']]) diamond(g,x,y,w,w*1.35,c);
   }
   g.restore();
 }
@@ -138,21 +138,21 @@ function parapet(g,a,b,h,random) {
       g.transform(1,dy/dx,0,1,0,0);
       const span=Math.min(20,dx*.5-6);
       const frame=beveled(0,0,span,3.5,2);
-      polygon(g,'#203e40',frame);
-      outline(g,frame,'#859982',.8);
+      polygon(g,'#0c2834',frame);
+      outline(g,frame,'#d1bb80',.95);
       for(const side of [-1,1]) {
         const curl=[[2,0],[5,-1.8],[span-2,-1.8],[span-4,1.5],[5,1.5],[6,0]];
-        outline(g,curl.map(([x,y])=>[side*x,y]),'#c6ad77',.8,false);
+        outline(g,curl.map(([x,y])=>[side*x,y]),'#ffcf79',1,false);
       }
       diamond(g,0,0,3,2.6,metal);
-      diamond(g,0,0,1.7,1.6,'#8cd7b9');
+      diamond(g,0,0,1.7,1.6,'#abffe6');
       g.restore();
     }
   }
   const cap=slab(0,1,h);
   polygon(g,'#96aa95',cap);
-  outline(g,cap,'#293f40',1.3);
-  for(const [d,color] of [[-.63,'#576f68'],[.32,'#748b77'],[.76,'#e2dfb7']])
+  outline(g,cap,'#102738',1.5);
+  for(const [d,color] of [[-.63,'#4b6969'],[.32,'#849e89'],[.76,'#fff0bf']])
     outline(g,[at(0,h,d),at(1,h,d)],color,1,false);
   for(let i=1;i<count;i++) {
     const t=i/count;
@@ -188,13 +188,13 @@ function pier(g,x,y,h,drop) {
   }
   course(6,3,0,'#3b5854','#839981');
   course(5,5,3,'#506c64','#a6b399');
-  course(4,h-4,5,'#345752','#667f72');
-  course(5,h-2,h-4,'#997343','#c8ac76');
+  course(4,h-4,5,'#1e444b','#667f72');
+  course(5,h-2,h-4,'#b3813e','#ffd586');
   course(6,h,h-2,'#57766d','#a8b69b');
   diamond(g,0,-h,4,2,'#3c625b');
   diamond(g,0,-h,2.3,1.2,light);
-  diamond(g,0,2-h*.5,2.3,3.6,metal);
-  diamond(g,0,2-h*.5,1.4,2.5,'#285e58');
+  diamond(g,0,2-h*.5,2.3,3.6,'#ffcc74');
+  diamond(g,0,2-h*.5,1.4,2.5,'#5ce5c7');
   g.restore();
 }
 
@@ -214,8 +214,26 @@ function rail(g,points,random) {
   for(const [x,y] of posts) {
     // Staff sockets serve as the end stones at the bridge and garden gates.
     if(towerLamps.some(lamp=>Math.hypot(lamp.x-x,lamp.y-y)<9)) continue;
-    pier(g,x,y,h+5,front && y>1755);
+    pier(g,x,y,h+5,front && y>south[1][1]+3);
   }
+}
+
+// Preserve fine diagonal carving through zoom changes. The terrain tiles
+// carry the foundation only. Reuse the same rail art for the overview.
+let railArt;
+export function drawTowerRails(g) {
+  const {x:left,y:top,w,h}=towerRailBounds,scale=3;
+  if(!railArt) {
+    railArt=canvas(w*scale,h*scale);
+    const layer=railArt.getContext('2d'),random=randomFrom(2165);
+    layer.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+    layer.lineJoin='round';
+    for(const line of towerWalls) rail(layer,line,random);
+  }
+  g.save();
+  g.imageSmoothingEnabled=true;
+  g.drawImage(railArt,left,top,w,h);
+  g.restore();
 }
 
 function lotus(g) {
@@ -265,16 +283,15 @@ export function drawTowerCourt(g,land) {
   paving(g,random);
   approach(g,land.crossings.find(bridge=>bridge.id==='thong-thien'),random);
   for(const side of [-1,1]) {
-    const x=side<0?2032:2360;
+    const [x,y]=side<0?west[0]:north.at(-1);
     for(let i=3;i>=0;i--) {
       const left=x+side*(i*5-5)-(side<0?5:0);
-      pixel(g,left,1693,6,45,ink);
-      pixel(g,left,1694,5,43,i%2?'#9dac94':'#849b87');
-      pixel(g,left,1694,1,43,'#d9d3aa');
-      pixel(g,left,1710+i%2*8,5,1,'#637d74');
+      pixel(g,left,y+1,6,45,ink);
+      pixel(g,left,y+2,5,43,i%2?'#9dac94':'#849b87');
+      pixel(g,left,y+2,1,43,'#d9d3aa');
+      pixel(g,left,y+18+i%2*8,5,1,'#637d74');
     }
   }
-  for(const line of towerWalls) rail(g,line,random);
   for(const {x,y} of towerLamps) {
     const shadow=g.createLinearGradient(x,y,x+21,y+11);
     shadow.addColorStop(0,'#102436ab');
@@ -282,23 +299,24 @@ export function drawTowerCourt(g,land) {
     polygon(g,shadow,[[x-3,y+1],[x+4,y-1],[x+18,y+6],[x+24,y+8],
       [x+22,y+13],[x+15,y+11],[x+14,y+9],[x+5,y+5]]);
   }
-  const shadow=g.createLinearGradient(0,1632,0,1691);
+  const shadow=g.createLinearGradient(0,towerHall.y-23,0,towerHall.y+36);
   shadow.addColorStop(0,'#0f223bcb');
   shadow.addColorStop(1,'#1a2f3a00');
-  polygon(g,shadow,[[2098,1618],[2320,1618],[2347,1663],[2310,1690],[2140,1683],[2100,1650]]);
+  polygon(g,shadow,[[-114,-37],[108,-37],[135,8],[98,35],[-72,28],[-112,-5]]
+    .map(([dx,dy])=>[towerHall.x+dx,towerHall.y+dy]));
   lotus(g);
   drawStairFootShadow(g,towerStair,9,stone);
   drawMasonryFlight(g,towerStair,stone);
   drawMasonryCheeks(g,towerStair,9,stone);
   for(const side of [-1,1]) {
-    const x=cx+side*36;
-    pixel(g,x-6,1670,12,16,ink);
-    pixel(g,x-5,1673,9,12,'#92a58e');
-    pixel(g,x-6,1671,12,2,light);
-    pixel(g,x-7,1682,14,3,'#466960');
-    diamond(g,x,1670,7,4,'#c9b177');
-    diamond(g,x,1666,5,7,ink);
-    diamond(g,x,1666,3,5,jade);
+    const x=towerStair.x+side*36,y=towerStair.bottom-16;
+    pixel(g,x-6,y,12,16,ink);
+    pixel(g,x-5,y+3,9,12,'#92a58e');
+    pixel(g,x-6,y+1,12,2,light);
+    pixel(g,x-7,y+12,14,3,'#466960');
+    diamond(g,x,y,7,4,'#c9b177');
+    diamond(g,x,y-4,5,7,ink);
+    diamond(g,x,y-4,3,5,jade);
   }
   g.restore();
 }

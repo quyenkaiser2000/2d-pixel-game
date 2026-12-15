@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {centeredView} from '../src/engine/player-camera.js';
 import {citadelFraming} from '../src/maps/tong-mon/thien-mon-hall.js';
 import {skyHeight} from '../src/maps/tong-mon/citadel-sky.js';
-import {citadelView,courtAxis,mainHallWidth,mainHallY} from '../src/maps/tong-mon/plaza-layout.js';
+import {citadelView,courtAxis,hallCliff,mainHallWidth,mainHallY,summitBounds} from '../src/maps/tong-mon/plaza-layout.js';
 import {mapWidth,mapHeight} from '../src/maps/tong-mon/layout.js';
 
 const roof=citadelView.doorY-skyHeight;
@@ -30,5 +30,19 @@ test('The citadel camera releases when leaving by a side passage or descending t
     assert.equal(view.atHall,0);
     assert.equal(view.lookUp,0);
     assert.ok(view.northLimit===0);
+  }
+});
+
+test('The high pass and outer ridges are in view without changing the cliff foot',()=>{
+  assert.equal(summitBounds.y+summitBounds.h,hallCliff.y+hallCliff.h);
+  assert.equal(summitBounds.x+summitBounds.w/2,courtAxis);
+  const width=640,height=360;
+  for(const y of [citadelView.doorY,530,585,623]) {
+    const {hallZoom,lookUp,northLimit}=citadelFraming({width,height},hall,y,1,.75,.04);
+    const zoom=Math.min(.6,hallZoom);
+    const {cx,cy}=centeredView({x:courtAxis,y:y-height/zoom*lookUp},
+      width/zoom,height/zoom,mapWidth,mapHeight,zoom*3,northLimit);
+    assert.ok(cy>=summitBounds.y && cy<=-163,`mountain above the halo at ${y}`);
+    assert.ok(cx<courtAxis-721 && cx+width/zoom>courtAxis+721,`flanking ridges at ${y}`);
   }
 });

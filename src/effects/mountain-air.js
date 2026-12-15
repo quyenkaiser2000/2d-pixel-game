@@ -119,8 +119,8 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
   const frame=createCloudLight(seed,ambient),random=randomFrom(seed);
   const glow={},rays={},mist=[0,1,2].map(paintMist);
   const halo=tint=>glow[tint]??=radial(colors[tint]);
-  const beams=shafts.map(([x,y,w,h,tint,opacity,tilt=.54])=>({
-    x,y,w,h,opacity,tilt,phase:random()*tau,glow:halo(tint),art:rays[tint]??=paintShaft(tint)
+  const beams=shafts.map(([x,y,w,h,tint,opacity,tilt=.54,phase=random()*tau])=>({
+    x,y,w,h,opacity,tilt,phase,glow:halo(tint),art:rays[tint]??=paintShaft(tint)
   }));
   const fog=banks.map(([x,y,w,h,index,opacity])=>({
     x,y,w,h,opacity,art:mist[index],phase:random(),period:19+random()*15

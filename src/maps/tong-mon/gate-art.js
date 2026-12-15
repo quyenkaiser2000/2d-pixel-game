@@ -350,13 +350,15 @@ function mountainLampArt() {
   });
 }
 
-export function drawMountainLamp(ctx,{x,y},time,reduced) {
+export function drawMountainLamp(ctx,{x,y,type},time,reduced) {
   lampArt??=mountainLampArt();
-  wash(ctx,x+3,y-1,26,9,'#122530da');
-  ctx.drawImage(lampArt,x-24,y-80,48,90);
-  const pulse=reduced?0:Math.sin(time*1.65+x);
   ctx.save();
-  ctx.translate(x,y-51+pulse*.75);
+  ctx.translate(x,y);
+  if(type==='court-lamp') ctx.scale(.76,.76);
+  wash(ctx,3,-1,26,9,'#122530da');
+  ctx.drawImage(lampArt,-24,-80,48,90);
+  const pulse=reduced?0:Math.sin(time*1.65+x);
+  ctx.translate(0,-51+pulse*.75);
   wash(ctx,0,0,29+pulse*3,26,'#41ffcd54');
   wash(ctx,0,0,13,15,'#5effe0b0');
   diamond(ctx,0,0,5.7,8.7,'#2ac7b4');

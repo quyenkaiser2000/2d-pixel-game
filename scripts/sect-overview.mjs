@@ -9,9 +9,14 @@ import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.j
 import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
 import {drawGateGround} from '../src/maps/tong-mon/ambience.js';
+import {drawSwordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
+import {drawSwordCourt} from '../src/maps/tong-mon/van-kiem-court.js';
+import {drawForecourt} from '../src/maps/tong-mon/court-inlays.js';
+import {drawCourtBanner} from '../src/maps/tong-mon/gate-flags.js';
 import {drawMountainLamp} from '../src/maps/tong-mon/gate-art.js';
 import {drawSealWard,drawWallLights} from '../src/maps/tong-mon/seal-wards.js';
 import {drawTowerSite} from '../src/tower/site-art.js';
+import {drawTowerRails} from '../src/tower/court.js';
 
 export async function buildOverview() {
   const map=maps.get('tong-mon');
@@ -23,16 +28,21 @@ export async function buildOverview() {
   for(let y=0;y<mapHeight;y+=tileSize) {
     for(let x=0;x<mapWidth;x+=tileSize) ctx.drawImage(tile(x/tileSize,y/tileSize),x,y);
   }
+  drawTowerRails(ctx);
   const world=createMap(ctx,assets);
   // The floor and altar are separate from terrain and the gate sprite in play.
   const restingSeal=createSealMotion(),viewer={x:0,y:mapHeight};
   const light=restingSeal.lighting(true);
   drawGateGround(ctx);
+  drawForecourt(ctx);
+  drawSwordCourt(ctx);
   drawSealPaving(ctx);
   drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
-    if(type==='lamp' && item.mountain) drawMountainLamp(ctx,item,0,true);
+    if(type==='court-lamp' || (type==='lamp' && item.mountain)) drawMountainLamp(ctx,item,0,true);
+    if(type==='sword-stele') drawSwordStele(ctx,null,0,true);
+    if(type==='court-banner') drawCourtBanner(ctx,item,0,true);
     if(type==='tower-lamp' || type==='sky-tower') {
       drawTowerSite(ctx,item,viewer,undefined,0,true);
       continue;

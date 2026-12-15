@@ -1,10 +1,10 @@
 import {createTransitArray} from './transit-array.js';
 import {drawMountainGateLight,drawMountainLamp} from './gate-art.js';
 import {sectMarkers} from './minimap.js';
-import {inTowerGrounds,towerHall,towerKeeper,towerLamps,towerStatues,towerSolidAt} from '../../tower/site.js';
+import {inTowerGrounds,towerHall,towerKeeper,towerLamps,towerStatues,towerSolidAt,towerRailBounds,towerOffset} from '../../tower/site.js';
 import {drawTowerSite} from '../../tower/site-art.js';
 import {towerSprite} from '../../tower/pagoda.js';
-import {drawTowerLight} from '../../tower/court.js';
+import {drawTowerLight,drawTowerRails} from '../../tower/court.js';
 import {towerGroves,towerGroveObstacles} from '../../tower/groves.js';
 import {statueImage} from '../../tower/statues.js';
 import {centeredView} from '../../engine/player-camera.js';
@@ -35,9 +35,9 @@ import {createGateMotion} from './gate-doors.js';
 import {drawCourtBanner} from './gate-flags.js';
 import {courtBrazierHeight,drawBrazierGround,drawSectBrazier,
   ritualBrazierHeight,stairBrazierHeight} from './stair-brazier.js';
-import {ascentBlocks,ascentShelves,ascentLamps,entranceCourt,overlapsAscent} from './ascent-layout.js';
+import {ascentBlocks,ascentShelves,ascentLamps,ascentY,entranceCourt,overlapsAscent} from './ascent-layout.js';
 import {slideAlongBridge} from './bridges.js';
-import {buildingSprite,drawBanner,drawEntranceBase,drawEntranceUpper,drawGuide,drawPillarLantern,
+import {buildingSprite,drawEntranceBase,drawEntranceUpper,drawGuide,drawPillarLantern,
   drawSacredTreeSign,drawSign,guideSprite} from './art.js';
 import {createJourney,getJourneyState} from './activities.js';
 import {retreatEntrance} from '../cultivation-retreat.js';
@@ -64,6 +64,9 @@ import {createLand,guides,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spir
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {createSectAmbience} from './ambience.js';
 import {drawCourtPonds} from './court-ponds.js';
+import {drawSwordStele,swordGarden,swordGardenSolidAt,swordGroveObstacles} from './van-kiem-garden.js';
+import {drawSwordImpacts} from './van-kiem-court.js';
+import {drawSwordHallLight} from './van-kiem-hall.js';
 import {drawArenaImpact} from './court-arena.js';
 import {drawStepLight} from './court-inlays.js';
 import {courtGardenSolidAt} from './court-gardens.js';
@@ -72,8 +75,8 @@ import {drawRitualArray} from './ritual-array.js';
 import {drawPlazaPillar,drawRitualTablet,plazaPillars} from './plaza-art.js';
 import {drawCitadelCourtLantern} from './citadel-court-art.js';
 import {citadelFraming,drawCitadel} from './thien-mon-hall.js';
-import {braziers,citadelCourtLanterns,citadelSolidAt,courtAxis,galleries,arenaTargets,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
-  grounds,inRitualWater,insideCourt,plazaObstacles,courtBanners,courtLamps,courtStairs,ritualBrazierSolidAt,ritualTablet,skywalk,terraces} from './plaza-layout.js';
+import {braziers,citadelCourtLanterns,citadelFlights,citadelSolidAt,courtAxis,galleries,arenaTargets,gardenTrees,greatGateY,hallCliff,hitsArenaEdge,hitsPavilionBase,
+  grounds,inRitualWater,insideCourt,lowerCourt,plazaObstacles,courtBanners,courtLamps,courtStairs,ritualBrazierSolidAt,ritualTablet,skywalk,terraces} from './plaza-layout.js';
 
 const tranUyenBraziers=[
   ...sealPlaza.braziers.map(([x,y],index)=>({type:'seal-brazier',x,y,h:courtBrazierHeight,phase:index*22})),
@@ -135,13 +138,14 @@ function spawnObjects(land,atlases) {
     onIslandCourt(x,y,36) || islandWaterAt(x,y,24) || behindIslandHall(x,y) ||
     (x>605 && x<978 && y>735 && y<1034) || (x>479 && x<1053 && y>1415 && y<1695) ||
     (x>2374+tangShift && x<2727+tangShift && y>525 && y<722) || (x>2420 && x<3340 && y>1000 && y<1780) ||
-    (x>1440 && x<1970 && y>1215 && y<1390) || insideCourt(x,y,entranceCourt,15) ||
-    (Math.abs(x-1700)<108 && y>1330);
+    (x>1440 && x<1970 && y>greatGateY-119 && y<greatGateY+56) || insideCourt(x,y,entranceCourt,15) ||
+    (Math.abs(x-1700)<108 && y>greatGateY-4);
   function addPlant(x,y,biome,size,type,form,keep=true) {
     const count=type==='tree'?11:rocks[biome].length;
     const variant=Math.floor(random()*count);
     const widthScale=.79+random()*.42;
-    if(!keep) return;
+    // Vấn Kiếm uses hand-placed groves. Keep the seed sequence for other islands.
+    if(!keep || biome===2) return;
     if(type==='tree') {
       if(!canGrowWildPlant(land,x,y,13)) return;
       objects.push(wildTree(x,y,biome,form??variant,size,widthScale));
@@ -168,8 +172,8 @@ function spawnObjects(land,atlases) {
   for(const [x,y,size] of [[2451,1340,.87],[2478,1332,.38],[2500,1519,.69],
     [2523,1529,.32],[3219,1231,.96],[3192,1238,.47]]) addPlant(x,y,5,size,'rock');
   for(const [x,y,biome,size,form] of [
-    [1505,1965,0,1.14],[1858,1959,0,1.16],[1540,1912,0,1],[1862,1928,0,.91],
-    [1266,1327,1,.93],[2134,1327,1,1.02],[1144,1083,1,.78],[2256,1083,1,.84],
+    [1505,ascentY(1965),0,1.14],[1858,ascentY(1959),0,1.16],[1540,ascentY(1912),0,1],[1862,ascentY(1928),0,.91],
+    [1144,1083,1,.78],[2256,1083,1,.84],
     [1169,733,1,1.03],[2159,749,1,.94],[1188,624,1,1.16],[2209,686,1,.95],
     [1262,475,1,1.28],[1360,400,1,1.09],[1956,418,1,1.19],[2082,450,1,1.30],
     [1415,346,1,1.24],[1585,334,1,.94],[1795,314,1,1.17],[1969,360,1,.98],
@@ -191,10 +195,6 @@ function spawnObjects(land,atlases) {
   }
   objects.push(...courtLamps,...courtBanners);
   for(const [x,y] of [...libraryPondLamps,[3469,549],[3421,677]]) objects.push({type:'lamp',x,y});
-  for(const [x,y] of [[497,878],[497,960],[1073,878],[1073,960],[730,1092],[840,1092],[630,850],[940,850],[640,985],[930,985]]) objects.push({type:'lamp',x,y});
-  for(const [x,y] of [[612,912],[958,912]]) {
-    objects.push({type:'banner',x,y});
-  }
   objects.push(...plazaPillars(),...citadelCourtLanterns,astrolabe,
     ...tranUyenBraziers,...sealWardObjects(),
     sealAltar,
@@ -225,12 +225,12 @@ function rockFits(land,{x,y,footprint:{rx,ry}}) {
   return !land.onRoad(x,y) && land.marginAt(x,y)>=8;
 }
 
-export function createSectWalkability(land=createLand(),scenerySolidAt=createSceneryCollision([...sites,...towerGroveObstacles])) {
+export function createSectWalkability(land=createLand(),scenerySolidAt=createSceneryCollision([...sites,...towerGroveObstacles,...swordGroveObstacles])) {
   return function canWalk(x,y) {
     if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
-    if(ascentBlocks(x,y) || towerSolidAt(x,y)) return false;
+    if(ascentBlocks(x,y) || towerSolidAt(x,y) || swordGardenSolidAt(x,y)) return false;
     if(land.bridgeRailAt(x,y)) return false;
-    const edgeInset=y>2090 && Math.abs(x-spawn[0])<410 ? 1.5 : 5;
+    const edgeInset=y>ascentY(2090) && Math.abs(x-spawn[0])<410 ? 1.5 : 5;
     if(!land.bridgeAt(x,y) && !(moonWalkableAt(x,y,land.crossings) ?? (land.marginAt(x,y)>=edgeInset))) return false;
     if(herbGardenSolidAt(x,y) || valleySolidAt(x,y) || scenerySolidAt(x,y)) return false;
     if(citadelSolidAt(x,y)) return false;
@@ -253,7 +253,7 @@ export function createMap(ctx,atlases) {
   let state=getJourneyState();
   let journey;
   // Reserve the curved approaches for both mature trees and late understory.
-  const onCourtPath=(x,y)=>y>1940 && y<2100 && Math.abs(x-spawn[0])<(y<2055?226:184);
+  const onCourtPath=(x,y)=>y>ascentY(1940) && y<ascentY(2100) && Math.abs(x-spawn[0])<(y<ascentY(2055)?226:184);
   const scenery=spawnObjects(land,atlases).filter(item=>{
     const {type,x,y,w,h,anchor}=item;
     if(item.gardenTree) return true;
@@ -276,7 +276,7 @@ export function createMap(ctx,atlases) {
   });
   const objects=plantSacredTrees([...scenery,...sealGroves(land)],atlases);
   objects.push(...understory(land,objects).filter(item=>!onAscentShelf(item) && !onCourtPath(item.x,item.y)),
-    ...sacredTreeSigns,...towerGroves(land));
+    ...sacredTreeSigns,...towerGroves(land),...swordGarden(rockModels[2]));
   objects.push(herbKilnSprite(herbKiln),...herbOutcrops.map(rock=>valleyRockSprite(rock,false)),
     ...sealOutcrops.map(rock=>valleyRockSprite(rock,true)));
   const scenerySolidAt=createSceneryCollision(objects);
@@ -328,18 +328,11 @@ export function createMap(ctx,atlases) {
     else if(type==='sign') drawSign(ctx,item);
     else if(type==='sacred-tree-sign') drawSacredTreeSign(ctx,item,hero);
     else if(type==='lamp' && item.mountain) drawMountainLamp(ctx,item,time,reducedScenery);
-    else if(type==='court-lamp') {
-      ctx.save();
-      ctx.translate(x,y);
-      ctx.scale(.76,.76);
-      ctx.translate(-x,-y);
-      drawMountainLamp(ctx,item,time,effects.reducedEffects.matches);
-      ctx.restore();
-    }
+    else if(type==='court-lamp') drawMountainLamp(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='court-banner') drawCourtBanner(ctx,item,time,effects.reducedEffects.matches);
     else if(type==='lamp') drawPillarLantern(ctx,x,y);
     else if(type==='citadel-court-lantern') drawCitadelCourtLantern(ctx,item,time,effects.reducedEffects.matches);
-    else if(type==='banner') drawBanner(ctx,x,y,item.muted);
+    else if(type==='sword-stele') drawSwordStele(ctx,hero,time,effects.reducedEffects.matches);
     else if(type==='plaza-pillar') drawPlazaPillar(ctx,item);
     else if(type==='moon-light') drawMoonLantern(ctx,item,time,reducedScenery);
     else if(type==='island-marker') drawIslandMarker(ctx,item);
@@ -361,6 +354,7 @@ export function createMap(ctx,atlases) {
       ctx.save();
       ctx.globalAlpha*=1-cover*.62;
       ctx.drawImage(item.image,x-item.w/2,y+item.anchor-item.h,item.w,item.h);
+      if(item===swordHall) drawSwordHallLight(ctx,x,time,effects.reducedEffects.matches);
       ctx.restore();
     }
     else if(item===greatGate) drawGreatGate(ctx,item,hero,time,effects.reducedEffects.matches);
@@ -478,7 +472,13 @@ export function createMap(ctx,atlases) {
     }
     function framing(viewport) {
       const central=clamp(1-Math.max(0,Math.abs(hero.x-courtAxis)-180)/245,0,1);
-      const reveal=central*clamp((1500-hero.y)/120,0,1)*clamp((hero.y-1180)/105,0,1);
+      const reveal=central*clamp((greatGateY+166-hero.y)/120,0,1)*clamp((hero.y-lowerCourt.y)/126,0,1);
+      // Look into the open square as the player crosses the threshold. Reserve
+      // the same clearance above the skill bar as the view of the main hall.
+      const focus=reveal*clamp((greatGateY+64-hero.y)/132,0,1)*
+        clamp((hero.y-greatGateY+316)/215,0,1);
+      const gateLook=Math.min(78/viewport.height,clamp(safeFeet-.5,0,.13))*focus*focus*(3-2*focus);
+      const courtZoom=clamp(viewport.width/(lowerCourt.w+48),.74,.83);
       const inCourt=central*clamp((greatGateY-hero.y)/170,0,1)*clamp((hero.y-440)/180,0,1);
       const atMoon=clamp(1-Math.max(0,Math.abs(hero.x-moonIslet.x)-180)/165,0,1)*
         clamp((850-hero.y)/110,0,1)*clamp((hero.y-475)/180,0,1);
@@ -492,16 +492,16 @@ export function createMap(ctx,atlases) {
       const groveDistance=greatGroves.reduce((nearest,{x,y})=>
         Math.min(nearest,Math.hypot((hero.x-x)*.86,hero.y-y+60)),Infinity);
       const atGrove=clamp((310-groveDistance)/200,0,1);
-      const baseZoom=1-Math.max(reveal*.13,inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18,atMaple*.25,atGrove*.28);
-      const atSword=clamp((160-Math.abs(hero.x-swordHall.x))/110,0,1)*
-        clamp((895-hero.y)/119,0,1)*clamp((hero.y-605)/55,0,1);
+      const baseZoom=1-Math.max(reveal*(1-courtZoom),inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18,atMaple*.25,atGrove*.28);
+      const atSword=clamp((288-Math.abs(hero.x-swordHall.x))/146,0,1)*
+        clamp((939-hero.y)/136,0,1)*clamp((hero.y-550)/102,0,1);
+      const swordLook=clamp(safeFeet-.5,0,.16)*atSword*atSword*(3-2*atSword);
       const atLibrary=clamp((148-Math.abs(hero.x-libraryHall.x))/106,0,1)*
         clamp((637-hero.y)/98,0,1)*clamp((hero.y-431)/50,0,1);
       const atHerbHall=clamp((215-Math.abs(hero.x-herbHall.x))/142,0,1)*
         clamp((herbHall.y+135-hero.y)/78,0,1)*clamp((hero.y-herbHall.y+83)/44,0,1);
       const atGreatGate=central*clamp((greatGateY+177-hero.y)/99,0,1)*clamp((hero.y-greatGateY+118)/84,0,1);
-      // The camera follows the hero's feet at mid-screen. Leave headroom for
-      // the halo as the gate comes into view from the final flight of steps.
+      // Leave headroom for the halo on the final flight of steps.
       const gateZoom=viewport.height*.48/Math.max(1,hero.y-greatGateY+greatGate.h-greatGate.anchor);
       const atTower=clamp((300-Math.hypot(hero.x-towerHall.x,hero.y-towerHall.y-55))/145,0,1);
       // The three podiums are part of the view on arrival. Frame the whole
@@ -515,7 +515,7 @@ export function createMap(ctx,atlases) {
         (1-towerTop)/(mapHeight-towerRoof));
       const zoomForRoof=({y,h,anchor})=>viewport.height*(safeFeet-safeRoof)/Math.max(1,hero.y-(y+anchor-h));
       const fitted=baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall+
-        (Math.min(baseZoom,zoomForRoof(swordHall))-baseZoom)*atSword+
+        (Math.min(baseZoom,zoomForRoof(swordHall),viewport.width/(swordHall.w+90))-baseZoom)*atSword+
         (Math.min(baseZoom,zoomForRoof(libraryHall))-baseZoom)*atLibrary+
         (Math.min(baseZoom,zoomForRoof(herbHall))-baseZoom)*atHerbHall+
         (Math.min(baseZoom,gateZoom,viewport.width*.92/greatGate.w)-baseZoom)*atGreatGate+
@@ -527,7 +527,7 @@ export function createMap(ctx,atlases) {
       const groundDepth=deerFormationDepth(hero.mounted);
       const sealSpan=hero.y-sealAltar.y+sealAltar.h+groundDepth;
       const sealZoom=Math.max(.5,Math.min(viewport.width/420,viewport.height*(safeFeet-.06)/Math.max(1,sealSpan)));
-      return {scene:fitted+atSeal*(Math.min(fitted,sealZoom)-fitted),northLimit,lookUp};
+      return {scene:fitted+atSeal*(Math.min(fitted,sealZoom)-fitted),northLimit,lookUp:Math.max(lookUp,gateLook,swordLook)};
     }
     // Many overlapping zones frame this map, so the view eases slowly and only
     // zooms back in once the hero has clearly left a zone (see view-zoom.js).
@@ -575,9 +575,12 @@ export function createMap(ctx,atlases) {
       ctx.imageSmoothingEnabled=false;
       ctx.setTransform(density,0,0,density,-Math.round(cx*density),-Math.round(cy*density));
       painter.drawGround(ctx,cx,cy,width,height,headingX,headingY);
+      const rails=towerRailBounds;
+      if(cx<rails.x+rails.w && cx+width>rails.x && cy<rails.y+rails.h && cy+height>rails.y) drawTowerRails(ctx);
       ambience.drawGround(ctx,cx,cy,width,height,time,reducedScenery,effects.reducedEffects.matches);
       if(onCourtStep) drawStepLight(ctx,hero,stair,tread);
       if(!effects.reducedEffects.matches) {
+        if(cx<1000 && cx+width>570 && cy<900 && cy+height>820) drawSwordImpacts(ctx,training);
         for(const target of sparring) if(target.recoil>0) drawArenaImpact(ctx,target);
       }
       drawCourtPonds(ctx,cx,cy,width,height,time,effects.reducedEffects.matches,hero);
@@ -587,7 +590,8 @@ export function createMap(ctx,atlases) {
       if(inSealCourt) drawSealPaving(ctx);
       const sky=atmosphere.frame(time,reducedScenery);
       atmosphere.drawGround(ctx,bounds,sky);
-      if(cx<2450 && cx+width>1945 && cy<1900 && cy+height>1510) drawTowerLight(ctx,hero,time,reducedScenery);
+      if(cx<2450+towerOffset.x && cx+width>1945+towerOffset.x && cy<1900+towerOffset.y &&
+        cy+height>1510+towerOffset.y) drawTowerLight(ctx,hero,time,reducedScenery);
       const awakeningAge=journey?.awakeningAge();
       const ritualVisible=spiritStone.x>=cx-112 && spiritStone.x<=cx+width+112 &&
         spiritStone.y>=cy-82 && spiritStone.y<=cy+height+190;
@@ -608,7 +612,7 @@ export function createMap(ctx,atlases) {
           drawBrazierGround(ctx,item,time,reducedScenery);
         }
       }
-      if(cx<hallLeft+hall.w && cx+width>hallLeft && cy<hallBottom && cy+height>hallBottom-hall.h) {
+      if(cx<hallLeft+hall.w && cx+width>hallLeft && cy<citadelFlights.at(-1).bottom+4 && cy+height>hallBottom-hall.h) {
         drawCitadel(ctx,hall,hero,time,effects.reducedEffects.matches);
       }
       let porchHall;

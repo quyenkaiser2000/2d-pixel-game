@@ -397,7 +397,7 @@ function terraceFoot(ctx,x,y,w) {
 // Sparse growth in the exposed pockets. The hanging tips follow the outside
 // of each wall, and the gaps between walls stay clear for bridge landings.
 function banks(ctx,land) {
-  const random=randomFrom(74123);
+  const random=randomFrom(74123),foot=lowerCourt.y+lowerCourt.h;
   for(const {x,y,w,h} of courtWalls) {
     if(w!==10) continue;
     const s=x<courtAxis?-1:1;
@@ -416,7 +416,7 @@ function banks(ctx,land) {
       }
     }
   }
-  for(const [x,y,w,h] of [[1176,1147,104,92],[1450,1348,161,25],[1790,1348,156,25]]) {
+  for(const [x,y,w,h] of [[1176,1147,lowerCourt.x-1181,92],[1450,foot+13,161,25],[1790,foot+13,156,25]]) {
     for(let i=0;i<36;i++) {
       const u=x+random()*w,v=y+random()*h;
       if(land.marginAt(u,v)<6 || land.nearBridge(u,v)) continue;
@@ -455,7 +455,7 @@ export function drawPlaza(ctx,land) {
   terraceFoot(ctx,lowerCourt.x,foot,courtAxis-70-lowerCourt.x);
   terraceFoot(ctx,courtAxis+70,foot,lowerCourt.x+lowerCourt.w-courtAxis-70);
   gateLanding(ctx,foot);
-  avenue(ctx,courtAxis-88,1130,176,205);
+  avenue(ctx,courtAxis-88,lowerCourt.y,176,lowerCourt.h);
   avenue(ctx,courtAxis-103,795,206,335);
   const {bottom,width}=citadelFlights.at(-1),approachWidth=width+citadelStairCheek*2;
   avenue(ctx,courtAxis-approachWidth/2,bottom,approachWidth,upperCourt.y+upperCourt.h-bottom);

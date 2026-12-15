@@ -1,5 +1,5 @@
 import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
-import {ascentLamps,entranceCourt} from './ascent-layout.js';
+import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
 import {outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
 import {drawTransitStone} from './transit-array.js';
@@ -14,13 +14,13 @@ export function drawGateGround(ctx) {
   drawAscent(ctx);
   drawAscentInlays(ctx);
   const {y,h}=entranceCourt;
-  wash(ctx,1545,1955,119,111,'#143d404d');
-  wash(ctx,1820,1960,110,109,'#143d404d');
+  wash(ctx,1545,entranceGateY+15,119,111,'#143d404d');
+  wash(ctx,1820,entranceGateY+20,110,109,'#143d404d');
 
   for(const side of [-1,1]) {
     const inner=1700+side*55,outer=1700+side*148;
-    const rim=[[inner,y+9],[outer,y+9],[outer+side*10,y+19],[outer+side*10,1946]];
-    const front=[[inner,y+h-8],[outer,y+h-8],[outer+side*10,y+h-18],[outer+side*10,1981]];
+    const rim=[[inner,y+9],[outer,y+9],[outer+side*10,y+19],[outer+side*10,y+37]];
+    const front=[[inner,y+h-8],[outer,y+h-8],[outer+side*10,y+h-18],[outer+side*10,y+72]];
     for(const points of [rim,front]) {
       outline(ctx,points,'#294743',5,false);
       outline(ctx,points,'#daba7b',1,false);
@@ -28,15 +28,15 @@ export function drawGateGround(ctx) {
   }
   for(const side of [-1,1]) {
     const x=1700+side*112;
-    for(const y of [1931,2013]) {
+    for(const py of [y+22,y+h-19]) {
       const turn=side*19;
-      outline(ctx,[[x-turn,y],[x,y],[x,y+5],[x-turn*.5,y+5],[x-turn*.5,y+2]],'#405d52',2,false);
+      outline(ctx,[[x-turn,py],[x,py],[x,py+5],[x-turn*.5,py+5],[x-turn*.5,py+2]],'#405d52',2,false);
     }
-    wash(ctx,1700+side*74,1943,38,12,'#132e32a8');
+    wash(ctx,1700+side*74,entranceGateY+3,38,12,'#132e32a8');
   }
   drawTransitStone(ctx);
   for(const [px,py] of ascentLamps) wash(ctx,px,py,40,17,'#46e8bc54');
-  for(const side of [-1,1]) wash(ctx,1700+side*51,1941,34,21,'#efbd7354');
+  for(const side of [-1,1]) wash(ctx,1700+side*51,entranceGateY+1,34,21,'#efbd7354');
 }
 
 function drawMoonGround(ctx) {

@@ -1,46 +1,103 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {libraryHallFootprints,libraryHallGroundY,libraryStairCheek,libraryStairFlights,libraryStairLandings,
-  swordHallFootprints,swordHallGroundY,swordPlaza,swordStairCheek,swordStairFlights,
+  stairHalfWidthAt,swordHallFootprints,swordHallGroundY,swordPlaza,swordStairCheek,swordStairFlights,
   swordStairLandings} from './island-layout.js';
-import {outline} from './inlay-art.js';
-import {drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
+import {beveled,diamond,outline,wash} from './inlay-art.js';
+import {stoneCourse,jewel} from './seal-stone-art.js';
+import {stairTreadAt} from './layout.js';
+import {drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,jadeCourtStone} from './masonry-art.js';
+
+const jade='#80f4da',ink='#112938',gold='#d4ac70',glint='#fee6b5';
+const basalt=['#3a5960','#69847b','#203c49','#6f928a','#bcd3bb'];
+const silver=['#74968b','#a8bfa8','#3a5d60','#aac2b2','#e7efcb'];
+
+function railPost(ctx,x,y,terminal) {
+  ctx.save();
+  ctx.translate(x,y);
+  const h=terminal?19:14;
+  ellipse(ctx,'#0e263780',2,1,9,3.5);
+  stoneCourse(ctx,0,6,5,2,0,4,basalt);
+  stoneCourse(ctx,0,4,4,2,4,h-4,silver);
+  pixel(ctx,-1,5-h,2,h-8,ink);
+  stoneCourse(ctx,0,5.5,4,2,h-4,h-2,basalt);
+  stoneCourse(ctx,0,5,4,2,h-2,h,silver);
+  if(terminal) {
+    jewel(ctx,0,-h-3,3.2,5,jade);
+    wash(ctx,0,-h-4,10,12,'#6effe575');
+  } else diamond(ctx,0,-h,2.8,1.5,gold);
+  ctx.restore();
+}
+
+function wallPanel(ctx,x,y,w) {
+  const frame=beveled(x,y,w,6,2);
+  polygon(ctx,'#183442',frame);
+  outline(ctx,frame,ink,2.6);
+  outline(ctx,frame,gold,.8);
+  for(const side of [-1,1]) {
+    const curl=[[2,1],[5,-2],[w-4,-2],[w-2,0],[w-4,2],[w-6,1],[w-5,0]]
+      .map(([dx,dy])=>[x+dx*side,y+dy]);
+    outline(ctx,curl,'#8cb5a4',1,false);
+  }
+  jewel(ctx,x,y,2.6,3.4,jade);
+}
 
 export function drawSwordFoundation(ctx) {
   const {x,y,w,face,bottom}=swordPlaza.plinth;
-  const right=x+w, axis=swordPlaza.x;
-  polygon(ctx,'#364e50',[[x-7,y+10],[x,y],[x,bottom-5],[x-17,bottom+5],[x-17,face+3]]);
-  polygon(ctx,'#526760',[[right,y],[right+9,y+8],[right+15,face+2],[right+15,bottom+4],[right,bottom-6]]);
-  drawRetainingEdge(ctx,[[x,face],[right,face]],bottom-face,swordStairStone,4379);
-
-  // Contact shadows use the same footprint as the visible stone bases.
+  const axis=swordPlaza.x;
+  // Keep the top paving visible under each recessed gallery. The stepped
+  // silhouette at the base casts a shorter shadow than the timber eaves.
+  pixel(ctx,x,y,w,face-y,'#2659645e');
   for(const {left,right,front,back} of swordHallFootprints) {
     const a=axis+left,b=axis+right,near=swordHallGroundY(front),far=swordHallGroundY(back);
-    polygon(ctx,'#354d4962',[[a,far],[b,far],[b+11,near+5],[b+8,near+10],[a+6,near+8]]);
+    polygon(ctx,'#132c4091',[[a,far],[b,far],[b+11,near+5],[b+8,near+10],[a+6,near+8]]);
+    const contact=ctx.createLinearGradient(0,near,0,near+13);
+    contact.addColorStop(0,'#0f1f32c9');
+    contact.addColorStop(1,'#0f1f3200');
+    pixel(ctx,a,near,b-a,13,contact);
   }
-
-  const posts=[65,104,149,193,215];
+  const baseShade=ctx.createLinearGradient(0,bottom,0,bottom+15);
+  baseShade.addColorStop(0,'#081728ae');
+  baseShade.addColorStop(1,'#11283600');
+  pixel(ctx,x,bottom,w,15,baseShade);
+  drawRetainingEdge(ctx,[[x,face],[x+w,face]],bottom-face,swordStairStone,4379);
+  const posts=[60,99,139,179,w/2-6];
   for(const side of [-1,1]) {
-    for(let i=0;i<posts.length-1;i++) {
-      const p=axis+side*posts[i], q=axis+side*posts[i+1];
-      const left=Math.min(p,q)+6, right=Math.max(p,q)-6, mid=(left+right)/2, py=face+11;
-      const frame=[[left+2,py],[right-2,py],[right,py+2],[right,py+11],[right-2,py+13],
-        [left+2,py+13],[left,py+11],[left,py+2]];
-      polygon(ctx,'#4d6359',frame);
-      pixel(ctx,left+2,py+2,right-left-4,9,'#778775');
-      outline(ctx,frame.slice(7).concat(frame.slice(0,3)),'#adb8a0',1,false);
-      for(const flank of [-1,1]) {
-        outline(ctx,[[mid,py+10],[mid+flank*2,py+5],[mid+flank*5,py+4],[mid+flank*7,py+7],
-          [mid+flank*4,py+8],[mid+flank*3,py+6]],'#adb69d',.8,false);
+    // The return rises directly over the solid masonry at the platform edge.
+    const out=axis+side*w/2;
+    const edge=[[out-side*3,y+8],[out-side*3,face]];
+    for(const [width,color] of [[9,ink],[6,side<0?'#6e8c80':'#44666b'],[1,gold]])
+      outline(ctx,edge,color,width,false);
+    for(let v=y+12;v<face-12;v+=28) railPost(ctx,out-side*3,v,v===y+12);
+    const span=posts.at(-1)-posts[0],start=axis+side*posts[0];
+    const left=Math.min(start,start+side*span);
+    pixel(ctx,left,face-4,span,4,ink);
+    pixel(ctx,left,face-4,span,1,gold);
+    pixel(ctx,left,face-12,span,4,ink);
+    pixel(ctx,left,face-12,span,1,glint);
+    pixel(ctx,left,face-11,span,1,'#89aa96');
+    pixel(ctx,left,face+3,span,1,gold);
+    for(let i=1;i<posts.length;i++) {
+      const dist=posts[i]-posts[i-1],mid=axis+side*(posts[i]+posts[i-1])/2;
+      wallPanel(ctx,mid,face+16,dist/2-7);
+      for(const dx of [-10,10]) {
+        pixel(ctx,mid+dx-1,face-9,3,6,ink);
+        pixel(ctx,mid+dx-1,face-9,1,5,'#9bb1a2');
       }
-      polygon(ctx,'#c0c5a8',[[mid,py+4],[mid+1.6,py+6],[mid,py+8],[mid-1.6,py+6]]);
+      diamond(ctx,mid,face-6,7,4,ink);
+      diamond(ctx,mid,face-6,5,3,gold);
+      diamond(ctx,mid,face-6,3,1.7,'#2c6366');
     }
     for(const offset of posts) {
       const px=axis+side*offset;
-      pixel(ctx,px-4,face+6,8,bottom-face-7,'#556d61');
-      pixel(ctx,px-3,face+7,5,bottom-face-9,'#899b87');
-      pixel(ctx,px-3,face+7,1,bottom-face-10,'#b8c0a8');
-      pixel(ctx,px-5,face+5,10,3,'#bdc6ae');
-      pixel(ctx,px-5,bottom-6,10,3,'#a9b59f');
+      ctx.save();
+      ctx.translate(px,bottom-2);
+      stoneCourse(ctx,0,7,5,2,0,5,basalt);
+      stoneCourse(ctx,0,4.5,5,2,5,25,silver);
+      pixel(ctx,-1,-24,3,20,ink);
+      diamond(ctx,.5,-13,1.5,5,gold);
+      stoneCourse(ctx,0,6,5,2,24,29,basalt);
+      ctx.restore();
+      railPost(ctx,px,face-1,offset===posts[0] || offset===posts.at(-1));
     }
   }
 }
@@ -50,11 +107,9 @@ function stairStone(ctx,x,y0,y1,upper,lower,color) {
 }
 
 const swordStairStone={
-  wall:['#3d5352','#74867c','#687c73','#b5c0a9','#9cad9d','#d9dfbf','#677d70','#7d8e7c','#657870','#bfcaaf'],
-  finial:['#51635b','#9aab95','#c4cbb0','#d5d8b6','#355a55','#81b8a0','#c0dbb4'],
-  tread:['#bcc2ad','#c4c7af','#b3beaa'], riser:['#60766e','#667e74'],
-  nose:'#e4e2c8',shadow:'#435b55',joint:'#8e9e8e',riserJoint:'#536961',fleck:'#879b8755',
-  landing:['#bfc2aa','#a2af9b','#8d9e8d','#7b9786','#c7d0b1'],groundShadow:'#2b414766'
+  ...jadeCourtStone,
+  tread:['#aabaae','#bcc8ba','#a8b8a6'],riser:['#456269','#567472'],
+  nose:'#f9edc3',shadow:'#1c3640',riserJoint:'#29424a'
 };
 const libraryStairStone={
   wall:['#48415d','#82788f','#685d7b','#b8acc3','#a599b4','#ded0de','#7a6d8c','#867b97','#726482','#c6b7cd'],
@@ -99,12 +154,73 @@ export function drawApproach(ctx,flights,landings,cheek,stone,seed,paintMark) {
   }
 }
 
+const approach=[...swordStairFlights,...swordStairLandings].sort((a,b)=>a.top-b.top);
+
+// Use the projected step boundaries for the inlaid spine. The leading edge
+// of each tread meets a vertical riser before the border turns outwards.
+function stairInlay(ctx,section) {
+  const {x,top,bottom,run}=section;
+  const band=(a,b,start,end,face)=>{
+    stairStone(ctx,x,a,b,start,end,face?'#183745':'#325961');
+    for(const side of [-1,1]) {
+      const points=[[x+side*(start-2),a],[x+side*(end-2),b]];
+      outline(ctx,points,ink,4,false);
+      outline(ctx,points,face?'#907555':gold,1.25,false);
+    }
+    if(!face) outline(ctx,[[x-end,b-.5],[x+end,b-.5]],'#b4d7c3',1,false);
+  };
+  for(let y=top;y<bottom;) {
+    const {end,nose}=run?stairTreadAt(section,y):{end:bottom,nose:bottom};
+    const a=stairHalfWidthAt(section,y)*.55,b=stairHalfWidthAt(section,end)*.55;
+    band(y,nose,a,b,false);
+    if(run) band(nose,end,b,b,true);
+    else {
+      const h=Math.min(5,(end-y-2)/2),cy=(y+end)/2;
+      diamond(ctx,x,cy,16,h,gold);
+      diamond(ctx,x,cy,13,h-.7,ink);
+      diamond(ctx,x,cy,5,h-1,jade);
+    }
+    y=end;
+  }
+}
+
+function stairRails(ctx,side,sections) {
+  const axis=swordPlaza.x;
+  const edge=(section,y)=>[axis+side*(stairHalfWidthAt(section,y)+swordStairCheek/2),y];
+  const feet=[edge(sections[0],sections[0].top),...sections.map(section=>edge(section,section.bottom))];
+  const cap=feet.map(([x,y])=>[x,y-11]);
+  ctx.save();
+  ctx.lineJoin='round';
+  for(const [width,color] of [[8,ink],[6,'#577b76'],[3,'#283e4d'],[1,gold]])
+    outline(ctx,cap,color,width,false);
+  outline(ctx,cap.map(([x,y])=>[x-2,y]),'#d6e5c9',1.2,false);
+  for(const section of sections) if(section.run)
+    railPost(ctx,...edge(section,section.bottom),section===sections.at(-1));
+  ctx.restore();
+}
+
+// The upper railing overlaps the portico in projection. Draw that part on
+// the sprite so it remains visible in front of the carved stone foundation.
+export function drawPorchRails(ctx) {
+  for(const side of [-1,1]) stairRails(ctx,side,[swordStairFlights[0]]);
+}
+
 export function drawSwordApproach(ctx) {
-  drawApproach(ctx,swordStairFlights,swordStairLandings,swordStairCheek,swordStairStone,76237,(g,x,top,bottom,ink,trim)=>{
-    const mark=[[x,top+2],[x+16,(top+bottom)/2],[x,bottom-3],[x-16,(top+bottom)/2]];
-    polygon(g,ink,mark);
-    outline(g,mark,trim);
-  });
+  const lower=swordStairFlights.at(-1),random=randomFrom(76237);
+  drawStairFootShadow(ctx,lower,swordStairCheek,swordStairStone);
+  for(const section of approach) {
+    const {x,top,bottom,run,topWidth,width}=section;
+    if(run) drawMasonryFlight(ctx,section,swordStairStone,random);
+    else {
+      stairStone(ctx,x,top,bottom,topWidth/2,width/2,'#99aa9d');
+      pixel(ctx,x-topWidth/2,top,topWidth,2,'#294450');
+      for(const sign of [-1,1]) detailLine(ctx,x+sign*35,top+1,x+sign*35,bottom-1,'#627b73');
+      pixel(ctx,x-width/2,bottom-1,width,1,glint);
+    }
+    stairInlay(ctx,section);
+    drawMasonryCheeks(ctx,section,swordStairCheek,swordStairStone);
+  }
+  for(const side of [-1,1]) stairRails(ctx,side,approach.slice(1));
 }
 
 export function drawLibraryApproach(ctx) {

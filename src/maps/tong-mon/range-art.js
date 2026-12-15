@@ -1,9 +1,10 @@
 import {field} from './terrain-field.js';
 import {clamp, randomFrom} from '../../engine/pixels.js';
 import {mapWidth,stairPitch,stairRiserHeight} from './layout.js';
-import {ascentFlights} from './ascent-layout.js';
+import {ascentFlights,ascentY} from './ascent-layout.js';
 import {courtAxis,lowerCourt,mainCourt,upperCourt} from './plaza-layout.js';
 import {sealCliff} from './tran-uyen-cliff.js';
+import {swordCliff} from './van-kiem-cliff.js';
 import {towerCliff} from '../../tower/cliff.js';
 
 const grass=[
@@ -135,7 +136,7 @@ function contourY(line,x) {
 }
 
 // Divide each climb's projected rise between its successive rock bands.
-const onRidge=(x,y)=>x>1301 && x<1919 && y>1340 && y<1940;
+const onRidge=(x,y)=>x>1301 && x<1919 && y>ascentY(1340) && y<ascentY(1940);
 const terraces=[];
 for(const [index,first,count] of [[2,0,2],[1,2,4],[0,6,2]]) {
   const flight=ascentFlights[index],pitch=stairPitch(flight);
@@ -146,7 +147,7 @@ for(const [index,first,count] of [[2,0,2],[1,2,4],[0,6,2]]) {
     const rim=new Float32Array(620);
     for(let k=0;k<rim.length;k++) {
       const x=k+1300;
-      rim[k]=contourY(strata[row],x)+
+      rim[k]=ascentY(contourY(strata[row],x))+
         (field(x/19,row,513)-.5)*9+(field(x/5,row,517)-.5)*3;
     }
     terraces.push({rim,rise});
@@ -168,8 +169,8 @@ function paintTerraces(data,i,x,y,margin,grain) {
     height=rise;
     depth=d;
   }
-  const level=clamp((1910-y)/540,0,1);
-  const blend=clamp(Math.min((y-1340)/39,(1940-y)/78,(margin-2)/12,
+  const level=clamp((ascentY(1910)-y)/540,0,1);
+  const blend=clamp(Math.min((y-ascentY(1340))/39,(ascentY(1940)-y)/78,(margin-2)/12,
     (x-1301)/74,(1919-x)/75),0,1);
   const rock=field(x/23,(y+x*.27)/9,613);
   const grit=Math.floor(chip*6)*2+grain*2-6;
@@ -292,9 +293,9 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
     const dressed=tranUyenCliffEdge(x,sourceY);
     const biome=land.biomeAt(x,sourceY);
     const base=slate[biome];
-    const summit=biome===1 && sourceY>=upperCourt.y && sourceY<1450;
-    const ascent=summit || (x>1301 && x<1919 && sourceY>1260 && sourceY<1850) ||
-      (sourceY>=1850 && biome===0 && x>1250 && x<2150);
+    const summit=biome===1 && sourceY>=upperCourt.y && sourceY<ascentY(1450);
+    const ascent=summit || (x>1301 && x<1919 && sourceY>ascentY(1260) && sourceY<ascentY(1850)) ||
+      (sourceY>=ascentY(1850) && biome===0 && x>1250 && x<2150);
     let distance=drops[depth];
     if(ascent) {
       // Interpolate the crossing of the bank between consecutive depth samples.
@@ -327,11 +328,11 @@ function paintEscarpment(data,i,land,x,y,weather,grain,drift,wave) {
       b=78+light-lichen*14;
       // Upper cliffs stay exposed for longer before descending into cloud.
       const bankY=y-distance;
-      const rise=clamp((1850-bankY)/490,0,1);
+      const rise=clamp((ascentY(1850)-bankY)/490,0,1);
       const ravine=clamp(distance/(100+rise*118),0,1);
       const shadow=18*ravine+Math.max(0,10-distance);
       r-=shadow; g-=shadow; b-=shadow*.6;
-      const fade=summit?1:clamp(Math.min(x-1250,2150-x,bankY-1290)/65,0,1);
+      const fade=summit?1:clamp(Math.min(x-1250,2150-x,bankY-ascentY(1290))/65,0,1);
       r+=(base[0]+relief+moss*13-r)*(1-fade);
       g+=(base[1]+relief+moss*24-g)*(1-fade);
       b+=(base[2]+relief-moss*2-b)*(1-fade);
@@ -350,6 +351,7 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
   const art=ctx.createImageData(w,h), data=art.data;
   const sample=sampleClimate(left,top,w,h,stepX,stepY), weather=new Float32Array(5);
   const cliff=sealCliff(land,field,left,top,w*stepX,h*stepY);
+  const sword=swordCliff(land,field,left,top,w*stepX,h*stepY);
   const tower=towerCliff(land,field,left,top,w*stepX,h*stepY);
   for(let row=0;row<h;row++) {
     const y=top+row*stepY, drift=y*.054+Math.sin(y*.028)*8, wave=Math.sin(y*.041)*4;
@@ -359,26 +361,28 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
       sample(x,y,weather);
       if(margin>0) {
         paintMeadow(data,i,land,x,y,margin,weather,grain);
+        if(sword && margin<32 && land.biomeAt(x,y)===2) sword.rim(data,i,x,y,margin,grain);
         if(cliff && margin<14 && land.biomeAt(x,y)===5) cliff.rim(data,i,x,y,margin,grain);
         if(onRidge(x,y)) {
           paintTerraces(data,i,x,y,margin,grain);
         }
-        const foothill=y>1850 && x>1250 && x<2150 && land.biomeAt(x,y)===0;
-        const summit=y>=upperCourt.y && y<1450 && land.biomeAt(x,y)===1;
-        if(foothill) foothillSurface(data,i,x,y,margin,grain,clamp((y-1850)/75,0,1));
-        if(summit && y<1380 && (margin<50 || y>mainCourt.y+mainCourt.h)) {
-          foothillSurface(data,i,x,y,margin,grain,clamp((1380-y)/40,0,1));
+        const foothill=y>ascentY(1850) && x>1250 && x<2150 && land.biomeAt(x,y)===0;
+        const summit=y>=upperCourt.y && y<ascentY(1450) && land.biomeAt(x,y)===1;
+        if(foothill) foothillSurface(data,i,x,y,margin,grain,clamp((y-ascentY(1850))/75,0,1));
+        if(summit && y<ascentY(1380) && (margin<50 || y>mainCourt.y+mainCourt.h)) {
+          foothillSurface(data,i,x,y,margin,grain,clamp((ascentY(1380)-y)/40,0,1));
         }
         if(margin<36 && (summit || onRidge(x,y) || foothill)) ascentRim(data,i,x,y,margin,grain);
         if(tower && margin<23) tower.rim(data,i,x,y,margin,grain);
       }
       else if(tower && tower.below(x,y)) tower.face(data,i,x,y,weather,grain);
       else if(cliff && y>=cliff.frontAt(x)) cliff.face(data,i,x,y,weather,grain);
-      else paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
+      else if(!sword || !sword.face(data,i,x,y,weather,grain)) paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
       data[i+3]=255;
     }
   }
   if(cliff && stepX===1 && stepY===1) cliff.details(data,left,top,w,h);
+  if(sword && stepX===1 && stepY===1) sword.details(data,left,top,w,h);
   if(tower && stepX===1 && stepY===1) tower.details(data,left,top,w,h);
   ctx.putImageData(art,0,0);
 }

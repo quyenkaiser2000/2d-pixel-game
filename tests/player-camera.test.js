@@ -34,18 +34,20 @@ test('custom map bounds and views larger than the scene', () => {
 });
 
 test('forest guardians start in view with a centered player and room below the HUD', async () => {
-  const {forestView}=await import('../src/tower/forest.js');
+  const {courtView}=await import('../src/tower/bamboo-court.js');
   const {towerStart,createTowerBattle}=await import('../src/tower/enemies.js');
-  for(const floor of [2,9]) {
+  for(const floor of [2,9,10]) {
     const [x,y]=towerStart(floor);
     const {enemies}=createTowerBattle(floor);
     for(const [w,h] of [[844,390],[667,375],[1440,850],[1920,1080]]) {
-      const {cx,cy,density}=forestView(w,h,{x,y});
+      const {cx,cy,density}=courtView(w,h,{x,y});
       assert.ok(Math.abs((x-cx)*density-w/2)<=.500001);
       assert.ok(Math.abs((y-cy)*density-h/2)<=.500001);
       for(const boss of enemies) {
         const gap=Math.hypot(x-boss.x,y-boss.y);
-        assert.equal(gap,floor===9?Math.hypot(247,112):244);
+        const offsets={jade:[236,28],ivory:[244,53],king:[184,49],cobra:[244,0]};
+        assert.equal(gap,Math.hypot(...offsets[boss.kind]));
+        if(floor===9) assert.equal(boss.x<x,boss.kind==='jade');
         assert.ok((boss.y-cy-boss.radius*2-12)*density>h*.16);
         assert.ok((boss.y-cy+boss.radius)*density<h*.8);
       }

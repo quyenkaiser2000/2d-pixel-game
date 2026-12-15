@@ -16,7 +16,7 @@ import {swordGuardEffect} from '../skills/sword-guard.js';
 import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
-import {createTowerBattle,isSerpent,towerStart} from './enemies.js';
+import {createTowerBattle,isSerpent,kingIntroSeconds,towerStart} from './enemies.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -55,10 +55,14 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const blocked=new WeakSet();
   const battle=createTowerBattle(guardian,{level:floor,modifier,onDamage});
   const state=()=>remote??battle;
+  // The authoritative clock also drives the cinematic. Do not tick combat,
+  // auto, elemental effects or the leaderboard timer until the reveal ends.
+  let intro=guardian===10?kingIntroSeconds:0;
+  const introLeft=()=>intro;
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
   const mobile=()=>!status().root && !status().stun;
-  const over=()=>state().won || !hero.hp || elapsed()>=seconds;
+  const over=()=>introLeft()>0 || state().won || !hero.hp || elapsed()>=seconds;
   function cancelRun(){destination=undefined;hero.destination=undefined;}
   function axes(){
     if (over() || !mobile()) return zero;
@@ -86,7 +90,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const pet=companion(actor),mount=createMountCombat();
   if (pet) hero[pet.kind+'Companion']=pet.animal.tier;
   const casting=createSkillCasting(elapsed);
-  const available=()=>state().enemies.filter(e=>e.hp>0 && !e.hidden && !e.shield);
+  const available=()=>introLeft()>0?[]:state().enemies.filter(e=>e.hp>0 && !e.hidden && !e.shield && !e.changing);
   const distance=e=>Math.hypot(e.x-hero.x,e.y-hero.y);
   function focus(){
     const enemies=available();
@@ -144,7 +148,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   const targets=()=>available().map(target);
   const combat=createCombat(character,world,controlsInput,effects,hud,{
-    ...atlases,canAct:()=>!status().stun && hero.hp>0,
+    ...atlases,canAct:()=>!introLeft() && !status().stun && hero.hp>0,
     targetDirection(){const e=focus();return e?directionFromVector(e.x-hero.x,e.y-hero.y):0;},
     domainTargets:targets,flyingSwordTargets:targets,flyingSwordLock:()=>target(focus()),
     announceGuard(){guardUntil=elapsed()+swordGuardEffect.duration;},
@@ -172,6 +176,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const buttons={...controls,castSwordArt:perform};
   for (const [act,key] of Object.entries(actions)) buttons[key]=aim=>perform(act,aim);
   function receive({x,y,lock:id,act,center,charge,empowered}){
+    if (over()) return false;
     if (![x,y].every(n=>Number.isFinite(n) && Math.abs(n)<=1)) return false;
     move={x,y};
     if(available().some(e=>e.id===id)) lock=id;
@@ -202,7 +207,12 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       ?castWithSwordIntent(player,skill,empowered===true,powered=>perform(act,aim,powered)):perform(act,aim));
   }
   function advance(dt){
-    if(over()) return;
+    if(!send && intro>0) {
+      const spent=Math.min(dt,intro);
+      intro-=spent;
+      dt-=spent;
+    }
+    if(over() || dt<=0) return;
     clock+=dt;
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
@@ -236,21 +246,24 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   function snapshot(){
     const {hp,qi,stamina,x,y,direction}=hero;
-    return {...battle.snapshot(),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player),...elements()}};
+    return {...battle.snapshot(),...(intro>0 && {intro}),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player),...elements()}};
   }
   function accept(data){
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
+    intro=data.intro??0;
     const {hp,qi,stamina,x,y,intent}=data.hero;
     Object.assign(hero,{hp,qi,stamina});
     syncPlayerElements(hero,data.hero,performance.now());
     syncSwordIntent(player,intent);
     if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
   }
-  return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
+  return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,introLeft,buttons,cancelRun,
     pick(x,y){
       const hit=available().sort((a,b)=>b.y-a.y).find(e=>{
         if(e.kind==='alpha' || e.kind==='rhino' || e.kind==='panther') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;
+        if(e.kind==='king') return ((e.x-x)/(e.phase>=3?83:54))**2+((e.y-68-y)/78)**2<=1;
+        if(e.kind==='sapling') return ((e.x-x)/35)**2+((e.y-27-y)/36)**2<=1;
         if(e.kind==='cub') return ((e.x-x)/33)**2+((e.y-23-y)/33)**2<=1;
         if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
         if(isSerpent(e.kind)) return pickCobra((x-e.x)*.9,(y-e.y)*.88);

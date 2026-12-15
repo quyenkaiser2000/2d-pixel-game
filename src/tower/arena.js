@@ -8,6 +8,7 @@ import {drawForest,drawLeaves,forestView} from './forest.js';
 import {courtView,drawCourt,drawFlurries,spiritLeaves} from './bamboo-court.js';
 import {drawMountainThreats,drawMountainImpacts} from './mountain-zone.js';
 import {drawEliteThreats,drawEliteImpacts} from './elite-zone.js';
+import {kingOpening,kingAura,kingBurst} from './king-scene.js';
 import {isSerpent} from './enemies.js';
 import {drawBeastThreats,drawBeastImpacts} from './beast-zone.js';
 import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
@@ -90,32 +91,37 @@ export function createTowerSession(player,options){
     const mountain=guardian && ['ape','treant'].includes(state.enemies[0].kind);
     const {width,height}=ctx.canvas;
     const lead=state.enemies[0];
+    const king=guardian && lead.kind==='king';
+    const opening=king && !victory && !finalFrame && duel.introLeft()>0;
+    const remaining=opening?Math.max(0,duel.introLeft()-(send?clamp(time-receivedAt,0,.08):0)):0;
+    if(opening) state={...state,elapsed:0};
     // Match the lock to the interpolated position of the chosen target.
     let focus=featured?(lead.hidden?undefined:lead):duel.focus();
-    if(twins || (beast && state.enemies.length>1)) {
+    if(king || twins || (beast && state.enemies.length>1)) {
       const selected=duel.focus();
-      focus=state.enemies.find(e=>e.id===selected?.id)??lead;
+      focus=state.enemies.find(e=>e.id===selected?.id)??(king?undefined:lead);
     }
     ({cx,cy,density}=(featured?courtView:forestView)(width,height,hero));
     ctx.save();
     try{
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
-      if(court) drawCourt(ctx,court,time,reduced,panther?'treant':lead.kind);
+      if(court) drawCourt(ctx,court,time,reduced,panther || king?'treant':lead.kind);
       else drawForest(ctx,time,reduced);
       if(!victory) {
+        if(king) kingAura(ctx,state,reduced,remaining);
         if(wolf) drawWolfThreats(ctx,state.attacks,reduced);
         else if(panther || twins) drawEliteThreats(ctx,state,reduced);
         else if(beast) drawBeastThreats(ctx,state.attacks,reduced);
         else if(cobra) drawCobraThreats(ctx,state.attacks,reduced);
-        else if(mountain) drawMountainThreats(ctx,state.attacks,reduced);
+        else if(mountain || king) drawMountainThreats(ctx,state.attacks,reduced);
         else drawTowerThreats(ctx,state,reduced);
       }
       combat.drawSwordGround(ctx,project);
       if(focus && !victory){
         const {x,y,radius}=focus;
-        const rx=focus.kind==='cub'?25:wolf?43:guardian?50:radius+5;
-        const ry=focus.kind==='cub'?10:featured?17:radius*.48+3;
+        const rx=focus.kind==='sapling'?26:king && lead.phase>=3?75:focus.kind==='cub'?25:wolf?43:guardian?50:radius+5;
+        const ry=focus.kind==='cub' || focus.kind==='sapling'?10:featured?17:radius*.48+3;
         ctx.beginPath();
         ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
         ctx.strokeStyle='#ffd57c';
@@ -129,7 +135,7 @@ export function createTowerSession(player,options){
       const enemies=state.enemies.filter(e=>!e.hidden && (e.hp>0 || (featured && e.boss && fall(e)<1)))
         .sort((a,b)=>a.y-b.y);
       const enemyArt=e=>{
-        if(featured) featured(ctx,e,hero,state,reduced,fall(e));
+        if(featured) featured(ctx,e,hero,state,reduced,fall(e),remaining);
         else drawTowerEnemy(ctx,e,time,reduced);
       };
       // Keep the player visible in front of large guardians at close range.
@@ -144,7 +150,8 @@ export function createTowerSession(player,options){
         const dx=Math.abs(e.x-hero.x),dy=e.y-hero.y;
         if(guardian) {
           const feet=dy-e.lift;
-          const overlap=e.kind==='cub'?Math.min(33-dx,62-dy):
+          const overlap=king?(e.boss?Math.min((lead.phase>=3?89:57)-dx,147-dy):Math.min(39-dx,67-dy)):
+            e.kind==='cub'?Math.min(33-dx,62-dy):
             beast || panther || twins?Math.min(62-dx,112-dy):
             mountain?Math.min(66-dx,(e.kind==='ape'?115:131)-feet,feet+46):
             Math.min(59-dx,(bear?114:97)-dy);
@@ -153,22 +160,24 @@ export function createTowerSession(player,options){
         enemyArt(e);
         ctx.restore();
       }
+      if(king && !victory) kingBurst(ctx,state,reduced,remaining);
       if(wolf && !victory) drawWolfImpacts(ctx,state.attacks,reduced);
       if((panther || twins) && !victory) drawEliteImpacts(ctx,state,reduced,hero);
       if(beast && !victory) drawBeastImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
-      if(mountain && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
+      if((mountain || king) && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
       effects.drawCombatMotes();
       effects.drawPowder();
-      if(mountain || panther) {
+      if(mountain || panther || king) {
         if(!reduced) drawFlurries(ctx,time,panther?'treant':lead.kind);
       } else drawLeaves(ctx,time,reduced);
       for(const e of enemies){
         const progress=fall(e);
         if(featured && progress>.48 && progress<1) spiritLeaves(ctx,e,(progress-.48)/.52);
-        const x=Math.round(e.x),y=Math.round(e.y-e.lift-(e.kind==='cub'?63:e.radius*2+12));
+        const lift=e.kind==='king'?155:e.kind==='sapling'?79:e.kind==='cub'?63:e.radius*2+12;
+        const x=Math.round(e.x),y=Math.round(e.y-e.lift-lift);
         if(e.shield || !e.boss || (!featured && enemies.length>1)) {
-          label(e.shield?'Hộ trận · Phá mộc tâm':e.name,x,y-3,'#ffe7ac');
+          label(e.shield?'Tam Mộc hộ thể':e.name,x,y-3,'#ffe7ac');
           ctx.fillStyle='#182220';
           ctx.fillRect(x-19,y,38,4);
           ctx.fillStyle=e.shield?'#8befcd':'#f5815d';
@@ -187,7 +196,7 @@ export function createTowerSession(player,options){
       for(const n of numbers){
         const age=state.elapsed-n.at;
         const side=featured && n.type==='hurt' && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
-        const offset=n.type==='hurt'?30:beast && n.enemyId!==lead.id?74:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
+        const offset=n.type==='hurt'?30:king?(n.enemyId===lead.id?143:80):beast && n.enemyId!==lead.id?74:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
           Math.round(n.x+side),Math.round(n.y-offset-age*51),
@@ -195,9 +204,10 @@ export function createTowerSession(player,options){
       }
     }finally{ctx.restore();}
     if(victory || finalFrame) return;
+    if(opening) kingOpening(ctx,guardianArt.intro,remaining,reduced,floor);
     const {stun,root,armorBreak}=state.status;
     const control=stun?'Choáng':root?'Trói chân':armorBreak?'Phá giáp':'';
-    panel.battle({floor,weekly,enemies:state.enemies,attacks:state.attacks,remaining:Math.max(0,limit-state.elapsed),
+    panel.battle({floor,weekly,opening,enemies:state.enemies,attacks:state.attacks,remaining:Math.max(0,limit-state.elapsed),
       warning:until>state.elapsed?warning:control});
   }
   function finishHud(){
@@ -239,11 +249,12 @@ export function createTowerSession(player,options){
     if(victory) return playVictory(now);
     const dt=Math.max(0,(now-(last??now))/1000);
     last=now;
-    if(!send && dt>=limit-duel.elapsed()) return onFinish(false,towerTimeLimit,'Đã hết 180 giây.');
+    if(!send && dt>=limit-duel.elapsed()+duel.introLeft()) return onFinish(false,towerTimeLimit,'Đã hết 180 giây.');
     combat.sampleRenderFrame(dt*1000);
     duel.advance(send?Math.min(.1,dt):dt);
     const state=duel.state();
-    events(state);
+    if(duel.introLeft()) audio.opening();
+    else events(state);
     if(!send && (state.won || !hero.hp || state.elapsed>=limit)){
       return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
     }
@@ -288,7 +299,7 @@ export function createTowerSession(player,options){
         settle();
       }
     },
-    combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!ended && !victory && !finalFrame,
+    combatRecovery:combat.combatRecovery,setSkillAim:combat.setSkillAim,canAutoCombat:()=>!duel.introLeft() && !ended && !victory && !finalFrame,
     clearAutoTarget:noop,autoTarget:duel.autoTarget,goTo:duel.goTo,cancelRun:duel.cancelRun,
     pointAt:(px,py)=>({x:cx+px/density,y:cy+py/density}),pick:duel.pick,pickTrainingTarget:duel.pick,
     target:duel.target,dispose(){ended=true;audio.dispose();panel.battle(null);blur();}};

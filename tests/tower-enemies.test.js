@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {createTowerBattle,insideThreat,towerBosses,towerStart} from '../src/tower/enemies.js';
+import {createTowerBattle,insideThreat,kingChangeSeconds,towerBosses,towerStart} from '../src/tower/enemies.js';
 
 const [x,y]=towerStart(2);
 const hero={x,y,hp:122,direction:-1};
@@ -90,8 +90,12 @@ test('King thresholds stop lethal overkill and the three healing wards can be de
   assert.equal(king.shield,false);
   b.hit(king.id,99999);
   assert.equal(king.phase,3);
+  assert.equal(b.hit(king.id,99999),0);
+  b.update(kingChangeSeconds[3]+.01,hero);
   b.hit(king.id,99999);
   assert.equal(king.phase,4);
+  assert.equal(b.hit(king.id,99999),0);
+  b.update(kingChangeSeconds[4]+.01,hero);
   assert.equal(b.won,false);
   b.hit(king.id,99999);
   assert.equal(b.won,true);

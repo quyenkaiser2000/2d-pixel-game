@@ -3,8 +3,8 @@ import {clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {rockRelease} from './guardian-art.js';
 
 const tau=Math.PI*2;
-const light={leap:'#9feaff',rock:'#ffd379',root:'#ffcb72',vine:'#d6ff68',briar:'#ff9cea',mend:'#86ffc1'};
-const dark={leap:'#285078',rock:'#683128',root:'#713318',vine:'#245326',briar:'#6c1755',mend:'#156649'};
+const light={leap:'#9feaff',rock:'#ffd379',root:'#ffcb72',vine:'#d6ff68',briar:'#ff9cea',mend:'#86ffc1',bloom:'#ffd45b',thicket:'#ff752d'};
+const dark={leap:'#285078',rock:'#683128',root:'#713318',vine:'#245326',briar:'#6c1755',mend:'#156649',bloom:'#981714',thicket:'#84152d'};
 
 function stroke(g,color,width) {
   g.lineWidth=width;
@@ -131,13 +131,59 @@ function fracture(g,r,t,color,rng) {
   }
 }
 
+// Sơn Hà is the inverse of other circular hits. Leave the safe area clear
+// and mark the rest of the arena, including the corners, as dangerous.
+function haven(g,a,t,reduced) {
+  const {tx:x,ty:y,radius:r,resolved}=a;
+  g.save();
+  if(resolved) g.globalAlpha=1-t;
+  g.beginPath();
+  g.rect(0,0,960,640);
+  g.moveTo(x+r,y);
+  g.arc(x,y,r,0,tau);
+  g.fillStyle=resolved?'#ff56256b':'#970a2657';
+  g.fill('evenodd');
+  g.translate(x,y);
+  arc(g,r);
+  g.fillStyle='#02bf916b';
+  g.fill();
+  stroke(g,'#082d36',7);
+  stroke(g,'#34ffe2',4);
+  stroke(g,'#faffc5',1.8);
+  arc(g,r-6,-tau/4,t*tau-tau/4);
+  stroke(g,'#ffed8a',3);
+  if(!reduced) g.rotate(t*1.5);
+  for(let i=0;i<8;i++) {
+    g.rotate(tau/8);
+    const d=r+13+(reduced?0:6*Math.sin(t*12));
+    polygon(g,'#0a352e',[[d+9,-11],[d+9,11],[d-10,0]]);
+    polygon(g,'#8affcd',[[d+7,-8],[d+7,8],[d-7,0]]);
+  }
+  g.restore();
+}
+
+function roar(g,r,t,reduced) {
+  g.globalAlpha=1-t;
+  const burst=r*(.32+.68*Math.min(1,t*2));
+  arc(g,burst);
+  stroke(g,'#ff6233',9);
+  stroke(g,'#ffe994',3);
+  if(reduced) return;
+  for(let i=0;i<24;i++) {
+    g.rotate(tau/24);
+    const dx=burst*(i%2?.94:.74);
+    polygon(g,'#fff3ac',[[dx,0],[dx-24,-3],[dx-12,0],[dx-24,3]]);
+  }
+}
+
 export function drawMountainThreats(g,attacks,reduced) {
   for(const a of attacks) {
     if(a.cancelled || a.age<0) continue;
     const {skill,radius:r}=a;
     const t=clamp(a.resolved?(a.age-a.windup)/.37:a.age/a.windup,0,1);
     g.save();
-    if(skill==='vine') {
+    if(skill==='haven') haven(g,a,t,reduced);
+    else if(skill==='vine') {
       if(!a.resolved) vine(g,a,t,false);
     } else {
       g.translate(a.tx,a.ty);
@@ -197,7 +243,7 @@ function bloom(g,a,t,reduced) {
 
 function eruption(g,a,t,reduced) {
   const {skill,radius:r}=a;
-  const rng=randomFrom(a.id),wood=skill==='root' || skill==='briar';
+  const rng=randomFrom(a.id),wood=skill==='root' || skill==='briar' || skill==='thicket';
   const count=reduced?4:wood?10:16;
   g.globalAlpha=1-t*t;
   for(let i=0;i<count;i++) {
@@ -213,7 +259,7 @@ function eruption(g,a,t,reduced) {
       polygon(g,dark[skill],points);
       stroke(g,'#341832',1.5);
       polygon(g,light[skill],[[-7,-h*.36],[dx,-h],[-2,-h*.48],[-3,0]]);
-      polygon(g,skill==='root'?'#a9df57':'#ef5ca6',[[0,-h*.48],[10,-h*.78],[4,-h*.31]]);
+      polygon(g,skill==='root'?'#a9df57':skill==='thicket'?'#ffbc4b':'#ef5ca6',[[0,-h*.48],[10,-h*.78],[4,-h*.31]]);
     } else {
       const height=(10+35*rng())*Math.sin(t*Math.PI);
       g.translate(x*(t-.32),y*(t-.32)-height);
@@ -232,7 +278,14 @@ export function drawMountainImpacts(g,attacks,reduced) {
     const {skill}=a;
     const t=clamp(a.resolved?(a.age-a.windup)/.37:a.age/a.windup,0,1);
     g.save();
-    if(skill==='rock' && !a.resolved && t>=rockRelease) boulder(g,a,(t-rockRelease)/(1-rockRelease),reduced);
+    if(skill==='haven') {
+      if(a.resolved) {
+        g.translate(a.tx,a.ty);
+        arc(g,a.radius+233*(1-t));
+        g.globalAlpha=1-t;
+        stroke(g,'#ffab6e',5);
+      }
+    } else if(skill==='rock' && !a.resolved && t>=rockRelease) boulder(g,a,(t-rockRelease)/(1-rockRelease),reduced);
     else if(skill==='vine') {
       if(a.resolved) vine(g,a,t,true);
     } else {
@@ -240,7 +293,8 @@ export function drawMountainImpacts(g,attacks,reduced) {
       if(skill==='mend') {
         if(a.resolved) g.globalAlpha=1-t;
         bloom(g,a,a.resolved?1:t,reduced || a.resolved);
-      } else if(a.resolved) eruption(g,a,t,reduced);
+      } else if(a.resolved && skill==='bloom') roar(g,a.radius,t,reduced);
+      else if(a.resolved) eruption(g,a,t,reduced);
     }
     g.restore();
   }

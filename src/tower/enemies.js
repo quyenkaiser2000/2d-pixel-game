@@ -35,6 +35,8 @@ export const isSerpent=kind=>kind==='jade' || kind==='ivory';
 export const guardianKind=kind=>isSerpent(kind)?'twins':kind;
 
 const skillTips={
+  king:{vine:'Né ngang roi gai.',briar:'Nhảy qua hàng gai.',seed:'Phá ba cây hồi máu.',
+    bloom:'Rời vòng chấn động.',haven:'Vào vòng ngọc.',thicket:'Né các đợt gai đỏ.'},
   treant:{briar:'Từ 50% máu, gai mọc từ giữa ra hai bên.'},
   panther:{snare:'Tránh bãi gai độc 3,6 giây.'},
   twins:{spit:'Né ngang tia độc xanh.',venom:'Tránh vũng độc tím 4,5 giây.'}
@@ -43,6 +45,7 @@ const skillTips={
 function guardian(name,kind,tip,ids,cooldowns) {
   return {name,kind,tip,skills:ids.map(id=>({
     id,name:skills[id][0],description:skillTips[kind]?.[id]??skills[id][1],
+    ...(kind==='king' && {unlock:({seed:70,bloom:40,haven:40,thicket:15})[id]??100}),
     ...(kind==='twins' && {owner:id==='spit' || id==='venom'?'jade':'ivory'}),
     ...(cooldowns && {cooldown:cooldowns[id]})
   }))};
@@ -64,8 +67,8 @@ export const towerBosses=[
     {veil:12,rake:4.5,gust:6,snare:9}),
   guardian('Thanh Xà – Bạch Xà','twins','Hạ Bạch Xà trước để ngắt hồi máu.',['spit','venom','frost','bond'],
     {spit:4.5,venom:10.5,frost:6,bond:12}),
-  guardian('Thanh Mộc Yêu Vương','king','Phá ba cây ở mốc 70%. Canh vòng ngọc sau khi biến thân, né gai liên tục dưới 15%.',
-    ['vine','briar','seed','bloom','haven','thicket'])
+  guardian('Thanh Mộc Yêu Vương','king','70% gọi Mộc Linh · 40% hóa thú · 15% cuồng nộ',
+    ['vine','briar','seed','bloom','haven','thicket'],{vine:4.5,briar:6,bloom:7.5,haven:12,thicket:3})
 ];
 
 // Balance is tied to the floor attempted, even when a weekly trial swaps its guardian.
@@ -75,6 +78,8 @@ const floorStats=[
   [2800,62,14],[3620,78,16],[4920,103,19],[6810,137,22],[9500,202,26]
 ];
 
+export const kingIntroSeconds=3.8;
+export const kingChangeSeconds={2:1,3:1.8,4:.75};
 const rotation={
   cub:['bite'], ape:['leap','rock'],
   treant:['root','vine','mend'], alpha:['pack','howl','rush','bite'],
@@ -91,9 +96,9 @@ const speeds={wolf:122,cub:139,cobra:84,bear:85,ape:118,treant:56,alpha:143,pant
 const gustRange=369,frostRange=525;
 const approach={rake:82,gust:gustRange,bite:42,claw:61,quake:76,bloom:87,tremor:83};
 const rushRange=345,spitRange=538,ramRange=440;
-export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant','alpha','rhino','panther','twins'].includes(guardianKind(kind));
+export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant','alpha','rhino','panther','twins','king'].includes(guardianKind(kind));
 // Lay out the opening across the screen, away from the boss meter.
-export const towerStart=guardian=>guardian===1?[589,282]:guardian===9?[480,320]:[602,320];
+export const towerStart=guardian=>guardian===1?[589,282]:guardian===9?[480,320]:guardian===10?[550,320]:[602,320];
 const floorPoint=(x,y)=>({x:clamp(x,128,832),y:clamp(y,104,536)});
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const attackSpeed=modifier=>modifier==='fury'?1.15:1;
@@ -138,8 +143,9 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const enemy={id:'tower-'+(++serial),name,kind,x,y,hp:maxHp,maxHp,boss:isBoss,defense,
       radius:sizes[kind],phase:1,facing:x<=480?1:-1,hidden:false,shield:false,
       moving:false,lift:0,hurt:0,windup:0,skill:'',bound:0};
-    if(isBoss && boss.skills.every(skill=>skill.cooldown>0)) {
-      const own=boss.skills.filter(skill=>!skill.owner || skill.owner===kind);
+    if(isBoss) {
+      // Tam Mộc triggers once at 70% and has no recast timer.
+      const own=boss.skills.filter(skill=>skill.cooldown && (!skill.owner || skill.owner===kind));
       enemy.cooldowns=Object.fromEntries(own.map(skill=>[skill.id,0]));
       enemy.cooldownDurations=Object.fromEntries(own.map(skill=>[skill.id,skillCooldown(skill,modifier)]));
     }
@@ -153,6 +159,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     spawn('jade','Thanh Xà',244,348,.53,1);
     spawn('ivory','Bạch Xà',724,267,.47,2.3);
   } else if(boss.kind==='wolf') spawn(boss.kind,boss.name,345,282,1,1);
+  else if(boss.kind==='king') spawn(boss.kind,boss.name,366,369,1,1);
   else spawn(boss.kind,boss.name,358,320,1,1);
 
   function heal(enemy,ratio,cap=1) {
@@ -174,8 +181,14 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   function transition(enemy,phase,label) {
     cancel(enemy);
     enemy.phase=phase;
+    if(enemy.kind==='king') {
+      enemy.phaseAt=elapsed;
+      enemy.moving=false;
+      // A burst cannot skip the reveal or the final rage cue.
+      if(phase>=3) enemy.changing=kingChangeSeconds[phase];
+    }
     Object.assign(ai.get(enemy),{index:0,wait:.85});
-    notify('phase',enemy,enemy.kind==='treant'?'briar':phase===2?'seed':'bloom',label);
+    notify('phase',enemy,enemy.kind==='treant'?'briar':phase===2?'seed':phase===3?'bloom':'thicket',label);
   }
 
   function phaseChange(enemy) {
@@ -185,13 +198,13 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     if(enemy.kind!=='king') return;
     const fraction=enemy.hp/enemy.maxHp;
     if(enemy.phase===1 && fraction<=.7) {
-      transition(enemy,2,'Phá ba cây hộ mệnh');
+      transition(enemy,2,'Tam Mộc · Phá ba cây hộ mệnh');
       enemy.shield=true;
-      for(const [x,y] of [[480,132],[308,344],[652,344]]) spawn('sapling','Mộc Linh',x,y,.052,0,false);
+      for(const [x,y] of [[522,332],[232,337],[363,485]]) spawn('sapling','Mộc Linh',x,y,.052,0,false);
     } else if(enemy.phase===2 && fraction<=.4) {
-      transition(enemy,3,'Yêu Vương hóa thân');
+      transition(enemy,3,'Yêu Vương hiện chân thân');
     } else if(enemy.phase===3 && fraction<=.15) {
-      transition(enemy,4,'Cuồng nộ · Né rừng gai');
+      transition(enemy,4,'Cuồng nộ · Né gai đỏ');
     }
   }
 
@@ -217,7 +230,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
 
   function hit(id,amount,critical=false) {
     const enemy=enemies.find(e=>e.id===id);
-    if(!enemy?.hp || enemy.hidden || enemy.shield || !Number.isFinite(amount) || amount<=0) return 0;
+    if(!enemy?.hp || enemy.hidden || enemy.shield || enemy.changing || !Number.isFinite(amount) || amount<=0) return 0;
     const threshold=enemy.kind==='king'?[.7,.4,.15,0][enemy.phase-1]:0;
     const dealt=Math.min(Math.round(amount),enemy.hp-Math.floor(enemy.maxHp*threshold));
     if(dealt<=0) return 0;
@@ -239,7 +252,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
 
   function bind(id,seconds) {
     const enemy=enemies.find(e=>e.id===id);
-    if(!enemy?.hp || enemy.hidden || enemy.shield || !Number.isFinite(seconds)) return false;
+    if(!enemy?.hp || enemy.hidden || enemy.shield || enemy.changing || !Number.isFinite(seconds)) return false;
     enemy.bound=Math.max(enemy.bound,Math.min(seconds,enemy.boss?.85:2));
     return true;
   }
@@ -257,7 +270,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     const {x,y,kind,phase}=enemy;
     const distanceToHero=distance(hero,enemy);
     const length=distanceToHero || 1;
-    const useFacing=!distanceToHero && ['cobra','treant','rhino','alpha','panther','jade','ivory'].includes(kind);
+    const useFacing=!distanceToHero && ['cobra','treant','rhino','alpha','panther','jade','ivory','king'].includes(kind);
     const dx=useFacing?enemy.facing:(hero.x-x)/length,dy=(hero.y-y)/length;
     const ahead=range=>floorPoint(x+dx*range,y+dy*range);
     const rage=kind==='king' && phase>=3;
@@ -305,19 +318,19 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       case 'leap': mark(enemy,floorPoint(hero.x,hero.y),86,1.16,1.36);recovery=1.38;break;
       case 'rock': mark(enemy,hero,55,1.25,1.05);recovery=1.05;break;
       case 'root': circle(hero,58,.88,.71);recovery=.66;break;
-      case 'vine': (kind==='treant'?ray:line)(645,34,.84,1.13);break;
+      case 'vine': ray(645,34,.84,1.13);break;
       case 'mend':
         circle(enemy,57,2.4,0).interrupt=Math.ceil(enemy.maxHp*.035);
         break;
       case 'briar': case 'thicket': {
         const furious=skill==='thicket';
-        if(kind==='treant') state.briarHit=false;
+        state.briarHit=false;
         for(const i of [0,-1,1,-2,2]) {
           const offset=i*72;
           const point={x:hero.x-dy*offset,y:hero.y+dx*offset};
           if(point.x>80 && point.x<880 && point.y>62 && point.y<578) {
             const spike=circle(point,43,furious?.82:.98,1,Math.abs(i)*.08);
-            if(kind==='treant' && i) spike.secondary=true;
+            if(i) spike.secondary=true;
           }
         }
         if(furious) recovery=.35;
@@ -400,6 +413,10 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     if(enemy.cooldowns) {
       for(const id in enemy.cooldowns) enemy.cooldowns[id]=Math.max(0,enemy.cooldowns[id]-dt);
     }
+    if(enemy.changing>0) {
+      enemy.changing=Math.max(0,enemy.changing-dt);
+      return;
+    }
     if(kind==='sapling') {
       state.heal-=dt;
       if(state.heal<=0) {
@@ -449,6 +466,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       !skill && (kind==='alpha' || kind==='rhino' || kind==='panther')?112:
       isSerpent(kind)?(skill==='spit'?spitRange:skill==='frost'?frostRange:skill?undefined:273):
       kind==='ape'?(skill==='leap'?385:skill==='rock'?560:112):
+      kind==='king'?(skill==='vine'?645:skill==='bloom'?126:skill?undefined:phase>=3?96:215):
       kind==='treant'?(skill==='vine'?645:skill?undefined:224):
       kind==='cobra' && skill==='spit'?(enemy.cooldowns.spit?224:spitRange):approach[skill];
     enemy.moving=false;
@@ -503,7 +521,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     }
     if(a.power<=0) return;
     // The overlapping circles in a single wave count as one attack.
-    const wave=skill==='briar' && enemy.kind==='treant';
+    const wave=skill==='briar' || skill==='thicket';
     if(wave && ai.get(enemy).briarHit) return;
     if((!a.travel && !insideThreat(a,hero)) || hero.dashing) return;
     if(hero.jumpHeight>=11 && ['quake','root','tremor','snare','howl','briar','thicket','venom'].includes(skill)) return;

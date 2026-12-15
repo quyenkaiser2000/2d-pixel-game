@@ -1970,10 +1970,33 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
 // Máy chủ chỉ cho đổi bản đồ khi đứng ở điểm chuyển của bản đồ hiện tại.
 // Đang ở xa thì tự chạy tới đó; tới nơi là đổi bản đồ luôn, không phải chọn lại.
 let departureToken=0;
+// Đang chuẩn bị chuyển bản đồ (đi tới điểm chuyển, chờ hết giao tranh): Auto tạm dừng, không kéo người chơi vào trận.
+let preparingTravel=false;
 async function walkToDeparture(id) {
+  preparingTravel=true;
+  try { return await prepareDeparture(id); }
+  finally { preparingTravel=false; }
+}
+
+// Máy chủ từ chối chuyển bản đồ khi mới giao tranh dưới 5 giây: chờ hết thời gian đó trước khi mở màn hình chờ.
+async function waitForPeace(token,session,from,hero) {
+  for (;;) {
+    const wait=session.combatRecovery?.() ?? 0;
+    if (wait<=0) return true;
+    showStatus(`Đang rời giao tranh, chuyển bản đồ sau ${Math.ceil(wait)} giây…`);
+    await nextTick();
+    if (token!==departureToken || game!==session || activeMap!==from || liveHero!==hero || pendingMap) return false;
+    if (liveHero.hp<=0) return false;
+  }
+}
+
+async function prepareDeparture(id) {
   const point=travelPoint(activeMap,id);
-  if (!onlineAccount || !game || !point || atTravelPoint(activeMap,id,liveHero)) return true;
+  if (!onlineAccount || !game) return true;
   const token=++departureToken, session=game, from=activeMap, hero=liveHero;
+  autoCombat.interrupt();
+  game.cancelRun?.();
+  if (!point || atTravelPoint(activeMap,id,liveHero)) return waitForPeace(token,session,from,hero);
   // Dừng sâu trong vòng 64 px máy chủ cho phép, để vị trí phía máy chủ lệch vài px vẫn được đổi bản đồ.
   if (!await game.goTo(...point,{arrivalRadius:24})) {
     showStatus('Chưa tìm được lối đến điểm chuyển bản đồ.');
@@ -1985,7 +2008,7 @@ async function walkToDeparture(id) {
     await nextTick();
     // Chọn đích khác, đổi bản đồ hoặc phiên chơi mới: bỏ chuyến này.
     if (token!==departureToken || game!==session || activeMap!==from || liveHero!==hero || pendingMap) return false;
-    if (atTravelPoint(activeMap,id,liveHero)) return true;
+    if (atTravelPoint(activeMap,id,liveHero)) return waitForPeace(token,session,from,hero);
     // Hết đường mà chưa tới (người chơi tự di chuyển hoặc nhân vật bị hạ): dừng, không đổi bản đồ.
     if (!liveHero.destination || liveHero.hp<=0) {
       showStatus('Đã dừng đi tới điểm chuyển bản đồ.');
@@ -2116,7 +2139,17 @@ async function showMap(id, route) {
     let authorizedPosition;
     if (onlineAccount && id!==activeMap) {
       try {
-        authorizedPosition=await presence.requestMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
+        // Máy chủ còn tính giao tranh (vd. vừa bị quái đánh): chờ thêm rồi xin lại, không bỏ chuyến đi giữa màn hình chờ.
+        for (let attempt=0;;attempt++) {
+          try {
+            authorizedPosition=await presence.requestMap(id,{preview:localDungeonEntry && id===iceVeinMapId});
+            break;
+          } catch (error) {
+            if (attempt>=6 || !/giao tranh/.test(error.message) || token!==request) throw error;
+            await new Promise(resolve=>setTimeout(resolve,1000));
+            if (token!==request) throw error;
+          }
+        }
       } catch (error) {
         nextGame.dispose?.();
         if (activeMap) setResolution(activeMap);
@@ -2294,7 +2327,7 @@ function tick(now) {
       const axes=input.axes();
       if (axes.x || axes.y) autoCombat.interrupt();
       // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
-      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || isDialogOpen() || chapterRoute || craneCaptureTarget ||
+      autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
         followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
       if(tower?.active){
         game.frame(now);

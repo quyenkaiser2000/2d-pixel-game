@@ -61,10 +61,17 @@ export function createTowerAudio() {
       if(event.type==='phase' && event.skill==='mend') {
         note(784,196,.25,.051,now,'triangle');
       } else if(event.type==='warning' || event.type==='phase') {
+        if(event.skill==='pack' || event.skill==='howl') {
+          note(a*.8,b,.78,.046,now,'triangle');
+          note(b,b*.73,.45,.033,now+.55);
+        }
         note(a,a*.94,.38,.062,now,'triangle');
         note(b,b*.94,.42,.05,now+.115);
       } else if(event.type==='impact') {
-        if(event.skill==='leap' || event.skill==='rock') {
+        if(event.skill==='ram' || event.skill==='tremor') {
+          note(115,31,.42,.085,now,'triangle');
+          note(203,64,.24,.05,now+.075,'triangle');
+        } else if(event.skill==='leap' || event.skill==='rock') {
           note(148,43,.46,.085,now,'triangle');
           note(event.skill==='rock'?530:860,165,.18,.032,now+.04);
         } else if(event.skill==='mend') {

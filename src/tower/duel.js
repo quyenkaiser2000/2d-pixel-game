@@ -249,7 +249,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
     pick(x,y){
-      const hit=available().find(e=>{
+      const hit=available().sort((a,b)=>b.y-a.y).find(e=>{
+        if(e.kind==='alpha' || e.kind==='rhino') return ((e.x-x)/57)**2+((e.y-43-y)/57)**2<=1;
+        if(e.kind==='cub') return ((e.x-x)/33)**2+((e.y-23-y)/33)**2<=1;
         if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
         if(e.kind==='cobra') return pickCobra(x-e.x,y-e.y);
         if(e.kind==='bear') return ((e.x-x)/50)**2+((e.y-48-y)/61)**2<=1;

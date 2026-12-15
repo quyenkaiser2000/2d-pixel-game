@@ -7,6 +7,7 @@ import {drawTowerEnemy,drawTowerThreats} from './boss-art.js';
 import {drawForest,drawLeaves,forestView} from './forest.js';
 import {courtView,drawCourt,drawFlurries,spiritLeaves} from './bamboo-court.js';
 import {drawMountainThreats,drawMountainImpacts} from './mountain-zone.js';
+import {drawBeastThreats,drawBeastImpacts} from './beast-zone.js';
 import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
 import {drawCobraThreats,drawCobraImpacts} from './cobra-zone.js';
 import {createWolfRenderer,wolfFrame} from './wolf-art.js';
@@ -71,18 +72,26 @@ export function createTowerSession(player,options){
     }
     const bear=guardian && state.enemies[0].kind==='bear';
     const cobra=guardian && state.enemies[0].kind==='cobra';
+    const beast=guardian && ['alpha','rhino'].includes(state.enemies[0].kind);
     const mountain=guardian && ['ape','treant'].includes(state.enemies[0].kind);
     const {width,height}=ctx.canvas;
-    const focus=featured?state.enemies[0]:duel.focus();
+    const lead=state.enemies[0];
+    // Use the interpolated position for the selected wolf's targeting ring.
+    let focus=featured?lead:duel.focus();
+    if(beast && state.enemies.length>1) {
+      const selected=duel.focus();
+      focus=state.enemies.find(e=>e.id===selected?.id)??lead;
+    }
     ({cx,cy,density}=(featured?courtView:forestView)(width,height,hero));
     ctx.save();
     try{
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
-      if(court) drawCourt(ctx,court,time,reduced,focus.kind);
+      if(court) drawCourt(ctx,court,time,reduced,lead.kind);
       else drawForest(ctx,time,reduced);
       if(!victory) {
         if(wolf) drawWolfThreats(ctx,state.attacks,reduced);
+        else if(beast) drawBeastThreats(ctx,state.attacks,reduced);
         else if(cobra) drawCobraThreats(ctx,state.attacks,reduced);
         else if(mountain) drawMountainThreats(ctx,state.attacks,reduced);
         else drawTowerThreats(ctx,state,reduced);
@@ -90,8 +99,8 @@ export function createTowerSession(player,options){
       combat.drawSwordGround(ctx,project);
       if(focus && !victory){
         const {x,y,radius}=focus;
-        const rx=wolf?43:guardian?50:radius+5;
-        const ry=featured?17:radius*.48+3;
+        const rx=focus.kind==='cub'?25:wolf?43:guardian?50:radius+5;
+        const ry=focus.kind==='cub'?10:featured?17:radius*.48+3;
         ctx.beginPath();
         ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
         ctx.strokeStyle='#ffd57c';
@@ -101,7 +110,7 @@ export function createTowerSession(player,options){
       }
       actor.drawDashGhosts();
       actor.drawAfterimages();
-      const enemies=featured?state.enemies:state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
+      const enemies=featured && state.enemies.length===1?state.enemies:state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
       const enemyArt=e=>{
         if(featured) featured(ctx,e,hero,state,reduced,fade);
         else drawTowerEnemy(ctx,e,time,reduced);
@@ -118,7 +127,9 @@ export function createTowerSession(player,options){
         const dx=Math.abs(e.x-hero.x),dy=e.y-hero.y;
         if(guardian) {
           const feet=dy-e.lift;
-          const overlap=mountain?Math.min(66-dx,(e.kind==='ape'?115:131)-feet,feet+46):
+          const overlap=e.kind==='cub'?Math.min(33-dx,62-dy):
+            beast?Math.min(62-dx,112-dy):
+            mountain?Math.min(66-dx,(e.kind==='ape'?115:131)-feet,feet+46):
             Math.min(59-dx,(bear?114:97)-dy);
           ctx.globalAlpha=1-.62*clamp(overlap/14,0,1);
         } else if(dx<(wolf?66:e.radius+15) && dy<(wolf?83:e.radius*2)) ctx.globalAlpha=wolf?.4:.65;
@@ -126,6 +137,7 @@ export function createTowerSession(player,options){
         ctx.restore();
       }
       if(wolf && !victory) drawWolfImpacts(ctx,state.attacks,reduced);
+      if(beast && !victory) drawBeastImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
       if(mountain && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
       effects.drawCombatMotes();
@@ -136,8 +148,8 @@ export function createTowerSession(player,options){
       if(featured && fade>.48 && fade<1) spiritLeaves(ctx,enemies[0],(fade-.48)/.52);
       for(const e of enemies){
         if(e.hidden) continue;
-        const x=Math.round(e.x),y=Math.round(e.y-e.lift-e.radius*2-12);
-        if(e.shield || !e.boss || enemies.length>1) {
+        const x=Math.round(e.x),y=Math.round(e.y-e.lift-(e.kind==='cub'?63:e.radius*2+12));
+        if(e.shield || !e.boss || (!featured && enemies.length>1)) {
           label(e.shield?'Hộ trận · Phá mộc tâm':e.name,x,y-3,'#ffe7ac');
           ctx.fillStyle='#182220';
           ctx.fillRect(x-19,y,38,4);
@@ -157,7 +169,7 @@ export function createTowerSession(player,options){
       for(const n of numbers){
         const age=state.elapsed-n.at;
         const side=featured && n.type==='hurt' && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
-        const offset=n.type==='hurt'?30:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
+        const offset=n.type==='hurt'?30:beast && n.enemyId!==lead.id?74:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
           Math.round(n.x+side),Math.round(n.y-offset-age*51),
@@ -179,7 +191,7 @@ export function createTowerSession(player,options){
   function beginVictory(){
     blur();
     combat.setSkillAim(undefined);
-    victory={last:performance.now(),age:0,fall:0,lift:previousGuardian?.lift??0};
+    victory={last:performance.now(),age:0,fall:0,lift:previousGuardian?.[0]?.lift??0};
     finishHud();
   }
   function playVictory(now){
@@ -227,7 +239,7 @@ export function createTowerSession(player,options){
   return {...buttons,world,frame,start:()=>frame(performance.now()),blur,
     accept(snapshot){
       receivedAt=performance.now()/1000;
-      if(guardian) previousGuardian=duel.state().enemies[0];
+      if(guardian) previousGuardian=duel.state().enemies;
       duel.accept(snapshot);
       // The last frame can precede the result by a database round trip.
       if(snapshot.won && featured && !victory) beginVictory();

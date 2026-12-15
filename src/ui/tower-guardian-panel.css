@@ -1,3 +1,9 @@
+[data-guardian="rhino"] {
+  --guardian-portrait:url("../../assets/tower/doc-giac-te/portrait.webp");
+}
+[data-guardian="alpha"] {
+  --guardian-portrait:url("../../assets/tower/huyet-nha-lang-vuong/portrait.webp");
+}
 [data-guardian="ape"] {
   --guardian-portrait:url("../../assets/tower/bach-vien/portrait.webp");
 }
@@ -136,6 +142,13 @@
 [data-guardian] [data-skill="vine"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dang-tien.webp") }
 [data-guardian] [data-skill="mend"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dan-sinh.webp") }
 [data-guardian] [data-skill="briar"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/kinh-cuc.webp") }
+[data-guardian="alpha"] [data-skill="pack"] { --sign:url("../../assets/tower/huyet-nha-lang-vuong/lang-dan.webp") }
+[data-guardian="alpha"] [data-skill="howl"] { --sign:url("../../assets/tower/huyet-nha-lang-vuong/huyet-khieu.webp") }
+[data-guardian="alpha"] [data-skill="rush"] { --sign:url("../../assets/tower/huyet-nha-lang-vuong/lang-dot.webp") }
+[data-guardian="alpha"] [data-skill="bite"] { --sign:url("../../assets/tower/huyet-nha-lang-vuong/lien-nha.webp") }
+[data-guardian="rhino"] [data-skill="ram"] { --sign:url("../../assets/tower/doc-giac-te/lien-hoan-huc.webp") }
+[data-guardian="rhino"] [data-skill="tremor"] { --sign:url("../../assets/tower/doc-giac-te/dia-chan.webp") }
+[data-guardian="rhino"] [data-skill="snare"] { --sign:url("../../assets/tower/doc-giac-te/moc-tran.webp") }
 #tower-dialog [data-guardian] .tt-gifts {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -183,11 +196,11 @@
 #tower-dialog .tt-summary[data-guardian][data-defeat] h2 { color:#ffae8a }
 .tt-summary[data-guardian] .tt-tools { width:100%;margin-top:.35em }
 
-/* Reserve room for four skills on the grove keeper's panel. */
-#tower-dialog [data-guardian="treant"] .tt-section { margin:.55em 0 .25em }
-#tower-dialog [data-guardian="treant"] .tt-region { padding-bottom:.45em }
-[data-guardian="treant"] .tt-skills li { padding-block:.24em;row-gap:.06em }
-#tower-dialog [data-guardian="treant"] .tt-gifts li { padding-block:.35em }
+/* Reserve room for four skills on the guardian panel. */
+#tower-dialog :is([data-guardian="treant"],[data-guardian="alpha"]) .tt-section { margin:.55em 0 .25em }
+#tower-dialog :is([data-guardian="treant"],[data-guardian="alpha"]) .tt-region { padding-bottom:.45em }
+:is([data-guardian="treant"],[data-guardian="alpha"]) .tt-skills li { padding-block:.24em;row-gap:.06em }
+#tower-dialog :is([data-guardian="treant"],[data-guardian="alpha"]) .tt-gifts li { padding-block:.35em }
 
 /* Short landscape screens retain the dodge cues and loot names. */
 @media (max-height:730px), (max-width:980px) {
@@ -217,10 +230,6 @@
   #tower-dialog .tt-summary[data-guardian] { gap:.32em;padding:.4em }
   .tt-summary[data-guardian]::before { width:3.4em }
 }
-@media (max-height:410px) and (min-width:561px) {
-  #tower-dialog [data-guardian] .tt-region + .tt-section { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
-  #tower-dialog [data-guardian] .tt-skills { margin-top:.25em }
-}
 @media (min-width:561px) and (max-width:700px) {
   #tower-dialog [data-guardian].tt-climb { grid-template-columns:17% minmax(0,1fr) 38% }
   [data-guardian] .tt-floor[data-state=current][aria-pressed=true] .tt-marker { width:1.8em }
@@ -229,6 +238,8 @@
   #tower-dialog [data-guardian].tt-climb { grid-template-columns:1fr }
 }
 @media (max-height:410px) and (min-width:561px) {
+  #tower-dialog [data-guardian] .tt-region + .tt-section { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
+  #tower-dialog [data-guardian] .tt-skills { margin-top:.25em }
   #tower-dialog [data-guardian] .tt-detail-scroll { padding-block:4px }
   #tower-dialog [data-guardian] .tt-region { gap:.2em .45em; padding-bottom:.2em }
   #tower-dialog [data-guardian] .tt-section { margin:.2em 0 }
@@ -239,4 +250,22 @@
   #tower-dialog [data-guardian="treant"] .tt-skills li::before { width:2em }
   #tower-dialog [data-guardian="treant"] .tt-gifts img { width:1.36em;height:1.36em }
   #tower-dialog [data-guardian="treant"] .tt-gifts li { gap:0 .25em }
+}
+@media (max-height:450px) and (min-width:561px) {
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-region:has(.tt-best):not(:has(.tt-trial)) .tt-kicker { display:none }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-region { gap:.2em .4em;padding-bottom:.2em }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-region h2 { white-space:nowrap }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-limit { order:1 }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-region + .tt-section { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-detail-scroll { padding:3px 6px }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-section { margin:.18em 0 }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-skills { margin-top:.25em }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-skills li { padding-block:0;line-height:1.1 }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-skills li::before { width:2em }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-gifts img { width:1.35em;height:1.35em }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-gifts li { padding-block:0;gap:0 .18em;line-height:1.08 }
+}
+@media (max-height:450px) and (min-width:561px) and (max-width:760px) {
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]).tt-climb { grid-template-columns:17% minmax(0,1fr) 42% }
+  #tower-dialog :is([data-guardian="alpha"],[data-guardian="rhino"]) .tt-details { gap:4px }
 }

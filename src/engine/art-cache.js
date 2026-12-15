@@ -1,0 +1,77 @@
+import {canvas} from './pixels.js';
+
+// Some scenery is drawn from thousands of small strokes every frame. This keeps
+// the result in an offscreen canvas at the screen's own pixel density and the
+// same sub-pixel phase, so drawing the copy lands on exactly the pixels the
+// strokes would have covered. Source-over drawing is associative, so a copy
+// drawn at full opacity matches drawing the strokes straight onto the scene.
+// Art that mixes plain and additive drawing does not belong here. Art that is
+// additive throughout can use `blend: 'lighter'`: additive light sums the same
+// way in the copy as on the scene, and the copy is added on top.
+
+// Animated art is redrawn this many times a second. Its slow turns and swings
+// look the same at this rate, and the copy is reused between redraws.
+export const artFrameRate = 20;
+
+export function artFrame(time, rate = artFrameRate) {
+  return Math.floor(time * rate);
+}
+
+export function artTime(frame, rate = artFrameRate) {
+  return frame / rate;
+}
+
+// `bounds` is the art's extent in its local units, around the origin the
+// caller has translated to. `draw(ctx, key)` reuses the copy while `key` and the
+// pixel grid are unchanged, and otherwise calls `paint(g)` with `g` set up like
+// `ctx` and cleared.
+export function createArtCache({left, top, width, height, blend = 'source-over'}) {
+  let image, key, scale, phaseX, phaseY, used;
+  const pad = 2;
+  return function draw(ctx, nextKey, paint) {
+    const m = ctx.getTransform();
+    const s = Math.hypot(m.a, m.b);
+    // Rotated or mirrored art cannot share the copy; draw it directly.
+    if (!(s > 0) || Math.abs(m.b) > 1e-6 || Math.abs(m.c) > 1e-6 || m.a < 0 || Math.abs(m.d - m.a) > 1e-6) {
+      ctx.save();
+      paint(ctx);
+      ctx.restore();
+      return;
+    }
+    const x = m.a * left + m.e, y = m.d * top + m.f;
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = Math.round((x - ix) * 64) / 64, fy = Math.round((y - iy) * 64) / 64;
+    const w = Math.ceil(width * s + fx) + pad * 2, h = Math.ceil(height * s + fy) + pad * 2;
+    if (!image || key !== nextKey || scale !== s || phaseX !== fx || phaseY !== fy) {
+      // While the view eases between zooms the copy changes size every frame.
+      // Grow the canvas with some room to spare instead of resizing it each time.
+      if (!image || image.width < w || image.height < h) {
+        image ??= canvas(1, 1);
+        image.width = Math.ceil(w * 1.1);
+        image.height = Math.ceil(h * 1.1);
+      }
+      const g = image.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, image.width, image.height);
+      g.imageSmoothingEnabled = ctx.imageSmoothingEnabled;
+      g.imageSmoothingQuality = ctx.imageSmoothingQuality;
+      g.setTransform(s, 0, 0, s, pad + fx - left * s, pad + fy - top * s);
+      g.save();
+      paint(g);
+      g.restore();
+      key = nextKey;
+      scale = s;
+      used = [w, h];
+      phaseX = fx;
+      phaseY = fy;
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = blend;
+    const [uw, uh] = used;
+    ctx.drawImage(image, 0, 0, uw, uh, ix - pad, iy - pad, uw, uh);
+    ctx.restore();
+  };
+}

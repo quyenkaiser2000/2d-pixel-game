@@ -6,10 +6,10 @@ import {clamp} from './pixels.js';
 // about 0.22, twenty times the usual drawn area) and the two eases fought.
 // Maps now hand their framing here; the product is clamped and eased once.
 
-// The player and the mount cannot pull the view out past this. A map's own
-// framing may still go lower, to fit a tower or an arena, but nothing else
-// widens it further.
-export const viewZoomFloor = .55;
+// Nothing pulls the view out past this: not the wheel, not the mount and not
+// a map's own framing of a tower or an arena. Below it the screen shows so
+// much of the map that drawing it all drops the frame rate.
+export const viewZoomFloor = .7;
 export const viewZoomCeiling = 1.6;
 // A map must keep asking to zoom in this long before the view follows, so
 // walking along a zone edge does not pump the zoom. Zooming out still follows
@@ -20,7 +20,7 @@ const wheelResponse = 12;
 const wheelBoost = .3;
 
 export function viewZoomLimits(scene, fit = 0) {
-  const low = Math.max(fit, Math.min(viewZoomFloor, scene));
+  const low = Math.max(fit, viewZoomFloor);
   return {low, high: Math.max(low, viewZoomCeiling)};
 }
 
@@ -35,6 +35,7 @@ export function createViewZoom({response = 6} = {}) {
   let zoom, held, lastUser, waiting = 0, boost = 0;
   return function update({scene, mount = 1, user = 1, fit = 0, dt = 0, reduced = false}) {
     if (!(scene > 0)) scene = held ?? 1;
+    scene = Math.max(scene, viewZoomFloor);
     if (held === undefined || reduced || scene <= held) {
       held = scene;
       waiting = 0;

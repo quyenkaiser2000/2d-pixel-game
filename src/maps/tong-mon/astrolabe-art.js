@@ -1,5 +1,6 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,TAU,wash} from './inlay-art.js';
+import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 const pitch=.57, elevation=Math.sqrt(1-pitch*pitch), center=80;
 const project=([x,depth,z])=>[x,depth*pitch-z*elevation];
@@ -180,18 +181,11 @@ function drawSparks(ctx,cycle,near) {
   }
 }
 
-export function drawAstrolabe(ctx,{x,y},time,reducedMotion,opacity=1) {
-  pedestal??=makePedestal();
-  crystalGlow??=makeGlow(41,39,'#7ce4f58c');
-  socketGlow??=makeGlow(30,15,'#a2ecee9a');
+function drawInstrument(ctx,time,reducedMotion) {
   const cycle=reducedMotion?.11:time%16/16,phase=cycle*TAU;
   const [outer,middle,inner]=movingRings(reducedMotion?1.4:time);
   const glint=phase*2+middle.spin;
   const pulse=.76+.24*Math.sin(phase*3);
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.drawImage(pedestal,-36,-45);
-  ctx.globalAlpha*=opacity;
   const instrumentAlpha=ctx.globalAlpha;
   ctx.globalAlpha*=pulse;
   ctx.drawImage(socketGlow,-30,-49);
@@ -210,5 +204,21 @@ export function drawAstrolabe(ctx,{x,y},time,reducedMotion,opacity=1) {
   horizonLight(ctx,middle,glint,true);
   drawRing(ctx,outer,true);
   if(!reducedMotion) drawSparks(ctx,cycle,true);
+}
+
+// The rings, crystal and sparks are a few thousand strokes. They turn slowly,
+// so they are redrawn into a copy a few times a second and the copy is shown.
+const instrumentCache=createArtCache({left:-54,top:-114,width:108,height:132});
+
+export function drawAstrolabe(ctx,{x,y},time,reducedMotion,opacity=1) {
+  pedestal??=makePedestal();
+  crystalGlow??=makeGlow(41,39,'#7ce4f58c');
+  socketGlow??=makeGlow(30,15,'#a2ecee9a');
+  const frame=reducedMotion?-1:artFrame(time);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.drawImage(pedestal,-36,-45);
+  ctx.globalAlpha*=opacity;
+  instrumentCache(ctx,frame,g=>drawInstrument(g,reducedMotion?0:artTime(frame),reducedMotion));
   ctx.restore();
 }

@@ -3,6 +3,7 @@ import {bridgeOffset} from '../maps/tong-mon/bridges.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from '../maps/tong-mon/masonry-art.js';
 import {towerKeeper,towerLamps,towerRidge,towerStair,towerStatues,towerWalls} from './site.js';
+import {artFrame,artTime,createArtCache} from '../engine/art-cache.js';
 
 const ink='#193b40',metal='#c7a15f',light='#ffe4a2',jade='#a4ffd8';
 const stone={...courtStone,tread:['#b3c1ad','#d0ceb0','#bdc6ab'],riser:['#6c897b','#5a7d73'],
@@ -305,12 +306,8 @@ export function drawTowerCourt(g,land) {
 
 // The ten stones record permanent clears. Light runs beneath actors, even
 // when a visitor is standing in the middle of a channel.
-export function drawTowerLight(g,hero,time,reduced) {
-  const t=reduced?0:time,near=clamp(1-Math.hypot(hero.x-cx,hero.y-cy)/184,0,1);
-  const lit=hero.player?.tower?.highest??0;
-  g.save();
+export function drawTowerLightLayer(g,t,lit,reduced) {
   g.globalCompositeOperation='lighter';
-  g.globalAlpha*=.55+near*.4;
   wash(g,cx,cy,78,40,'#47db985d');
   wash(g,cx,towerStair.top+7,49,26,'#ffc45465');
   for(const s of [-1,1]) wash(g,cx+36*s,towerStair.bottom-20,14,15,'#6effc388');
@@ -349,5 +346,17 @@ export function drawTowerLight(g,hero,time,reduced) {
     pixel(g,px,py,1+i%2,1,i%4?jade:light);
     g.restore();
   }
+}
+
+// The light is additive throughout, so its copy is added onto the court.
+export const towerLightBounds={left:cx-218,top:cy-113,width:404,height:200};
+const lightCache=createArtCache({...towerLightBounds,blend:'lighter'});
+
+export function drawTowerLight(g,hero,time,reduced) {
+  const near=clamp(1-Math.hypot(hero.x-cx,hero.y-cy)/184,0,1);
+  const lit=hero.player?.tower?.highest??0,frame=reduced?-1:artFrame(time);
+  g.save();
+  g.globalAlpha*=.55+near*.4;
+  lightCache(g,frame+':'+lit,c=>drawTowerLightLayer(c,reduced?0:artTime(frame),lit,reduced));
   g.restore();
 }

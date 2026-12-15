@@ -17,15 +17,17 @@ test('Wheel and mount cannot stack the view past the floor', () => {
   assert.ok(combinedZoom(1, 1, 1.55) <= viewZoomCeiling);
 });
 
-test('A map framing below the floor is kept but not widened further', () => {
-  assert.equal(combinedZoom(.4, .82, .72), .4);
-  assert.ok(Math.abs(combinedZoom(.4, 1, 1.5) - .6) < 1e-9);
+test('A map framing below the floor is held at the floor', () => {
+  assert.equal(combinedZoom(.31, .82, .72), viewZoomFloor);
+  assert.equal(combinedZoom(.31, 1, 1.5), viewZoomFloor);
+  const update = createViewZoom();
+  assert.equal(update({scene: .31, user: .72}), viewZoomFloor);
 });
 
 test('The zoom that fills the screen still wins', () => {
-  assert.equal(combinedZoom(.6, 1, .72, .7), .7);
+  assert.equal(combinedZoom(.6, 1, .72, .8), .8);
   const update = createViewZoom();
-  assert.equal(update({scene: .6, user: .72, fit: .7}), .7);
+  assert.equal(update({scene: .6, user: .72, fit: .8}), .8);
 });
 
 test('The combined zoom is eased once toward its target', () => {
@@ -40,11 +42,11 @@ test('The combined zoom is eased once toward its target', () => {
 test('Zooming out follows at once, zooming back in waits for the hero to leave', () => {
   const update = createViewZoom();
   update({scene: 1});
-  run(update, {scene: .7}, 2);
+  run(update, {scene: .8}, 2);
   // A brief step back out of the zone does not pump the zoom.
   const brief = run(update, {scene: 1}, .2);
-  assert.ok(Math.abs(brief - .7) < 1e-3);
-  run(update, {scene: .7}, .1);
+  assert.ok(Math.abs(brief - .8) < 1e-3);
+  run(update, {scene: .8}, .1);
   // Staying out does zoom back in.
   assert.ok(run(update, {scene: 1}, 3) > .99);
 });

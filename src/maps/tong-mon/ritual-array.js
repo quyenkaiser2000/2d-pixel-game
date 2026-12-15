@@ -2,6 +2,7 @@ import {clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pi
 import {awakeningDuration,awakeningReleaseAt} from './awakening-art.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from './inlay-art.js';
 import {ritual} from './plaza-layout.js';
+import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 const {x,y}=ritual;
 const centerY=y+5;
@@ -156,8 +157,21 @@ function groundWisps(ctx,time,power) {
   ctx.globalAlpha=1;
 }
 
+// Outside an awakening the array only drifts and breathes. It is redrawn into
+// a copy a few times a second; an awakening is drawn live so its burst stays smooth.
+const idleCache=createArtCache({left:x-86,top:centerY-61,width:172,height:122});
+
 export function drawRitualArray(ctx,time,reduced,age) {
   if(reduced && age===undefined) return;
+  if(age===undefined) {
+    const frame=artFrame(time);
+    idleCache(ctx,frame,g=>drawArray(g,artTime(frame),reduced,age));
+    return;
+  }
+  drawArray(ctx,time,reduced,age);
+}
+
+function drawArray(ctx,time,reduced,age) {
   const gather=age===undefined?0:clamp(age/awakeningReleaseAt,0,1);
   const pulse=pulseAt(age);
   const power=age===undefined?0:gather*(age<awakeningReleaseAt?1:clamp((awakeningDuration-age)/1.1,0,1));

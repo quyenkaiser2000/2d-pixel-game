@@ -3,6 +3,16 @@ import {gameFont} from '../engine/game-font.js';
 import {drawPerson,sectRoles} from '../npcs/people.js';
 import {arc,beveled,diamond,outline,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {drawPagoda} from './pagoda.js';
+import {createArtCache} from '../engine/art-cache.js';
+
+// The podiums and the lamp bases are hundreds of still strokes. Each one is
+// drawn once into a copy at the screen's density; only the lights move.
+const baseCaches=new Map();
+function cachedBase(g,item,bounds,paint) {
+  let cache=baseCaches.get(item);
+  if(!cache) baseCaches.set(item,cache=createArtCache(bounds));
+  cache(g,0,paint);
+}
 
 const gold='#d6a658',glint='#ffe6a0',ink='#112d33',jade='#a8ffda';
 
@@ -43,9 +53,9 @@ function course(g,y,r,h,d,top,front,trim) {
   outline(g,pts,trim,.85);
 }
 
-function jadeStaff(g,t) {
-  const pulse=.5+.5*Math.sin(t*1.8);
-  const y=-55+1.4*pulse;
+export const staffBounds={left:-14,top:-66,width:28,height:72};
+
+export function staffBase(g) {
   ellipse(g,'#10283499',1,1,9,3.8);
   course(g,-5,7,3,3,'#a1b6a2','#4d6c67','#d9c88f');
   course(g,-8,5,3,2.3,'#738f7d','#25474a','#e0ba75');
@@ -79,6 +89,12 @@ function jadeStaff(g,t) {
   arc(g,0,-48,5.5,2,0,Math.PI,glint,1.1);
   diamond(g,0,-45,3,3,'#85542e');
   diamond(g,0,-46,2.4,2.3,glint);
+}
+
+function jadeStaff(g,t,item) {
+  const pulse=.5+.5*Math.sin(t*1.8);
+  const y=-55+1.4*pulse;
+  cachedBase(g,item,staffBounds,staffBase);
 
   g.save();
   g.globalCompositeOperation='lighter';
@@ -128,7 +144,9 @@ function dais(g,y,r,h,top,front,trim) {
   outline(g,[rim[0],rim[5],rim[4]],'#ffffda73',.7,false);
 }
 
-function honorBase(g,rank,p) {
+export const honorBounds={left:-36,top:-45,width:72,height:60};
+
+export function honorBase(g,rank,p=honors[rank]) {
   const {radius:r,height:h,metal,edge,dark}=p;
   ellipse(g,'#091e29a3',3,1,r+3,10);
   dais(g,-4,r,4,'#6f887e','#30474a','#b9bea2');
@@ -166,10 +184,10 @@ function honorBase(g,rank,p) {
   g.fillText(String(rank),0,cy+.6);
 }
 
-function drawStatue(g,rank,t,statue) {
-  const p=honors[rank],scale=rank===1?1.15:1;
+function drawStatue(g,item,t,statue) {
+  const {rank}=item,p=honors[rank],scale=rank===1?1.15:1;
   const phase=t*1.6+rank,breath=Math.sin(phase);
-  honorBase(g,rank,p);
+  cachedBase(g,item,honorBounds,c=>honorBase(c,rank,p));
   g.save();
   g.translate(0,-p.height-2);
   const y=statue?-30*scale:-18+breath*1.3;
@@ -228,7 +246,7 @@ export function drawTowerSite(g,item,hero,atlas,time,reduced,statueImage) {
     drawPagoda(g,item,t,reduced);
   } else if(item.type==='tower-lamp') {
     if(dx<12 && depth>0 && depth<66) g.globalAlpha*=.3;
-    jadeStaff(g,t+item.x*.1+item.y*.035);
+    jadeStaff(g,t+item.x*.1+item.y*.035,item);
   } else if(item.type==='tower-keeper') {
     if(dx<22 && depth>0 && depth<56) g.globalAlpha*=.35;
     halo(g,-39,13,t,gold);
@@ -241,7 +259,7 @@ export function drawTowerSite(g,item,hero,atlas,time,reduced,statueImage) {
     const half=depth>34?22:34;
     g.save();
     if(depth>0) g.globalAlpha*=1-.73*clamp((half-dx)/8,0,1)*clamp((height-depth)/10,0,1);
-    drawStatue(g,item.rank,t,statue);
+    drawStatue(g,item,t,statue);
     g.restore();
     if(entry && (dx>48 || depth>0 || depth<-85)) label(g,13,entry.name,item.rank===1?82:68,8);
   }

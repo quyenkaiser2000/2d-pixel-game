@@ -88,10 +88,11 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     pvp.update(now, dt);
     combat.updateHUD();
     paintDelta += dt;
-    if (minPaintMs && !resumed && now-lastPaint < minPaintMs) return;
+    if (minPaintMs && !resumed && now-lastPaint < minPaintMs) return false;
     draw(paintDelta, now / 1000);
     lastPaint = now;
     paintDelta = 0;
+    return true;
   }
 
   function start() {

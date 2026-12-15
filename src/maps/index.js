@@ -20,7 +20,7 @@ export const maps = new Map([
   ['tong-mon', {
     name:'Tông Môn',
     highRes:true,
-    renderResolution:{supersample:1.12,maxWidth:2880,maxHeight:2160,maxPixels:4_200_000,maxNativeFloor:2240,pixelated:true},
+    renderResolution:{maxWidth:2880,maxHeight:2160,maxPixels:4_200_000,maxNativeFloor:2240,pixelated:true},
     load:()=>import('./tong-mon/map.js'),
     assets:{
       spiritSmoke:spiritSmokeUrl,
@@ -102,7 +102,7 @@ export const maps = new Map([
     name:'Dung Nham',
     highRes:true,
     portraitView:true,
-    renderResolution:{supersample:1,maxWidth:1920,maxHeight:2160,maxPixels:2_100_000},
+    renderResolution:{maxWidth:1920,maxHeight:2160,maxPixels:2_100_000},
     load:()=>import('./dung-nham/map.js'),
     assets:{calderaOriginal:new URL('../../assets/maps/dung-nham/caldera-original.png',import.meta.url).href}
   }],

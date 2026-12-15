@@ -1115,8 +1115,11 @@ function setResolution(id) {
     const resolution = map.renderResolution;
     const normalWidth = Math.min(standardWidth, Math.round(worldWidth * renderScale));
     const nativeWidth = cssWidth * window.devicePixelRatio;
-    const requestedWidth = resolution ? Math.max(normalWidth, nativeWidth) * resolution.supersample : nativeWidth;
-    const preferredWidth = Math.round(requestedWidth / 16) * 16;
+    // Draw no more pixels than the screen shows. The browser fits a larger
+    // canvas to the screen with image-rendering: pixelated, which drops the
+    // extra pixels, so they cost a frame without adding detail.
+    // Match the screen exactly so pixelated scaling never doubles a column.
+    const preferredWidth = Math.max(16, Math.round(nativeWidth));
     let maximumWidth = maximumDetailWidth;
     if (resolution) {
       maximumWidth = Math.min(resolution.maxWidth, resolution.maxHeight * aspect,
@@ -1126,11 +1129,12 @@ function setResolution(id) {
       const normalFloor = resolution.maxNativeFloor
         ? Math.round(Math.min(nativeWidth,resolution.maxNativeFloor))
         : normalWidth;
-      detailFloor = Math.min(maximumWidth, Math.max(normalFloor, Math.round(cssWidth)));
+      detailFloor = Math.min(maximumWidth, preferredWidth, Math.max(normalFloor, Math.round(cssWidth)));
     } else {
-      detailFloor = standardWidth;
+      // Slow machines can step down to the screen's own size, not below it.
+      detailFloor = Math.min(standardWidth, preferredWidth);
     }
-    const width = Math.min(maximumWidth, Math.max(normalWidth, preferredWidth), Math.max(detailFloor, detailLimit));
+    const width = Math.min(maximumWidth, preferredWidth, Math.max(detailFloor, detailLimit));
     scale = width / worldWidth;
   }
   const width = Math.round(worldWidth * scale);
@@ -2208,6 +2212,12 @@ function saveGuestJourney() {
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
+// Screens refreshing at 90-144 Hz would otherwise paint up to 144 frames a
+// second. Paint about 60 and keep the simulation on every animation frame.
+let refreshInterval = 1000/60;
+function paintInterval() {
+  return Math.max(0, 1000/60 - refreshInterval/2);
+}
 let lastHiddenTick;
 // Promises waiting for the next game tick (animation frame, or the background clock while hidden).
 const tickWaiters=[];
@@ -2288,7 +2298,7 @@ function tick(now) {
       // Keep simulation and networking live, but budget fewer paints for
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
-      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : 0);
+      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : paintInterval());
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();
@@ -2335,6 +2345,7 @@ function frame(now) {
   } else {
     slowFrames = 0;
   }
+  if (!skipFrameSample && elapsed>0 && elapsed<50) refreshInterval += (elapsed-refreshInterval)*.1;
   skipFrameSample = false;
   lastAnimationFrame = now;
   tick(now);

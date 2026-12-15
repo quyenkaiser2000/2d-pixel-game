@@ -145,57 +145,79 @@ const swordAngle={
   up:[.74,.67]
 };
 const bladeTintCache=new WeakMap();
+// Each tinted atlas is a full-size canvas, so keep only the few weapons on screen.
+const tintedWeaponLimit=3;
+
+function bladeMask(mask) {
+  let tint=bladeTintCache.get(mask);
+  if (tint) return tint;
+  const width=mask.naturalWidth, height=mask.naturalHeight;
+  const image=canvas(width,height);
+  const context=image.getContext('2d');
+  context.drawImage(mask,0,0);
+  const pixels=context.getImageData(0,0,width,height).data;
+  const alpha=new Uint8Array(width*height);
+  const offsets=[], shades=[];
+  for (let offset=0;offset<pixels.length;offset+=4) {
+    const opacity=pixels[offset+3];
+    if (!opacity) continue;
+    alpha[offset>>2]=opacity;
+    offsets.push(offset);
+    shades.push(clamp((pixels[offset]-40)/200,0,1));
+  }
+  tint={width,height,alpha,offsets:Int32Array.from(offsets),shades:Float64Array.from(shades),
+    segments:new Map(),weapons:new Map()};
+  bladeTintCache.set(mask,tint);
+  return tint;
+}
 
 function swordBladeOverlay(mask,weapon) {
   const visual=swordVisuals[weapon];
   if (!visual) return mask;
 
-  // The mask covers only the blade. Reuse one shared tinted atlas across maps and weapons.
-  let tint=bladeTintCache.get(mask);
-  if (!tint) {
-    const image=canvas(mask.naturalWidth,mask.naturalHeight);
-    const context=image.getContext('2d');
-    context.drawImage(mask,0,0);
-    const imageData=context.getImageData(0,0,image.width,image.height);
-    const pixels=imageData.data;
-    const bladePixels=[];
-    for (let offset=0;offset<pixels.length;offset+=4) {
-      if (pixels[offset+3]) bladePixels.push([offset,clamp((pixels[offset]-40)/200,0,1)]);
-    }
-    tint={image,context,imageData,bladePixels,segments:new Map(),weapon:null};
-    bladeTintCache.set(mask,tint);
+  // The mask covers only the blade. Each weapon's colours are painted once and
+  // kept, so actors holding different weapons never repaint the atlas per frame.
+  const tint=bladeMask(mask);
+  let image=tint.weapons.get(weapon);
+  if (image) {
+    tint.weapons.delete(weapon);
+    tint.weapons.set(weapon,image);
+    return image;
   }
-  if (tint.weapon!==weapon) {
-    const colors=visual.bladeColors;
-    const pixels=tint.imageData.data;
-    for (const [offset,shade] of tint.bladePixels) {
-      const middle=.62;
-      const [dark,light,weight]=shade<middle
-        ? [colors[0],colors[1],shade/middle]
-        : [colors[1],colors[2],(shade-middle)/(1-middle)];
-      for (let channel=0;channel<3;channel++) {
-        pixels[offset+channel]=dark[channel]+(light[channel]-dark[channel])*weight;
-      }
+  const colors=visual.bladeColors;
+  const imageData=new ImageData(tint.width,tint.height);
+  const pixels=imageData.data;
+  const middle=.62;
+  for (let index=0;index<tint.offsets.length;index++) {
+    const offset=tint.offsets[index], shade=tint.shades[index];
+    const [dark,light,weight]=shade<middle
+      ? [colors[0],colors[1],shade/middle]
+      : [colors[1],colors[2],(shade-middle)/(1-middle)];
+    for (let channel=0;channel<3;channel++) {
+      pixels[offset+channel]=dark[channel]+(light[channel]-dark[channel])*weight;
     }
-    tint.context.putImageData(tint.imageData,0,0);
-    tint.image.dataset.atlas=`hero-sword:${weapon}`;
-    tint.weapon=weapon;
+    pixels[offset+3]=tint.alpha[offset>>2];
   }
-  return tint.image;
+  image=canvas(tint.width,tint.height);
+  image.getContext('2d').putImageData(imageData,0,0);
+  image.dataset.atlas=`hero-sword:${weapon}`;
+  tint.weapons.set(weapon,image);
+  // A dropped atlas is never reused, so a layer that still holds it draws correctly.
+  if (tint.weapons.size>tintedWeaponLimit) tint.weapons.delete(tint.weapons.keys().next().value);
+  return image;
 }
 
 function bladeSegment(mask,frameX,frameY,width,height) {
-  const tint=bladeTintCache.get(mask);
+  const tint=bladeMask(mask);
   const key=frameY*mask.naturalWidth+frameX;
   if (tint.segments.has(key)) return tint.segments.get(key);
 
-  const pixels=tint.imageData.data;
+  const alpha=tint.alpha;
   const points=[];
   let sumX=0, sumY=0, xx=0, xy=0, yy=0;
   for (let y=0;y<height;y++) {
     for (let x=0;x<width;x++) {
-      const alpha=((frameY+y)*mask.naturalWidth+frameX+x)*4+3;
-      if (pixels[alpha]<96) continue;
+      if (alpha[(frameY+y)*mask.naturalWidth+frameX+x]<96) continue;
       points.push([x,y]);
       sumX+=x;
       sumY+=y;

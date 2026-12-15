@@ -80,6 +80,38 @@ function valleyMask(land) {
   return mask;
 }
 
+// Mây chỉ hiện nơi mặt nạ còn độ phủ. Chia mặt nạ thành ô lớn và ghi ô nào có mây, để mỗi
+// khung chỉ tô, dán phần màn hình thật sự thấy mây thay vì cả màn hình.
+const cellSize=16;
+function maskCoverage(mask) {
+  const {width,height}=mask,{data}=mask.getContext('2d').getImageData(0,0,width,height);
+  const columns=Math.ceil(width/cellSize),rows=Math.ceil(height/cellSize);
+  const covered=new Uint8Array(columns*rows);
+  for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
+    if(data[(y*width+x)*4+3]) covered[Math.floor(y/cellSize)*columns+Math.floor(x/cellSize)]=1;
+  }
+  const world=cellSize*step;
+  // Phần màn hình b cần vẽ mây (đơn vị thế giới), hoặc undefined nếu không thấy mây.
+  return b=>{
+    const c0=Math.max(0,Math.floor(b.x/world)-1),c1=Math.min(columns-1,Math.floor((b.x+b.width)/world)+1);
+    const r0=Math.max(0,Math.floor((b.y+north)/world)-1),r1=Math.min(rows-1,Math.floor((b.y+b.height+north)/world)+1);
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    for(let r=r0;r<=r1;r++) for(let c=c0;c<=c1;c++) {
+      if(!covered[r*columns+c]) continue;
+      if(c<x0) x0=c;
+      if(c>x1) x1=c;
+      if(r<y0) y0=r;
+      if(r>y1) y1=r;
+    }
+    if(x0>x1) return;
+    // Chừa một ô quanh vùng có mây cho bộ lọc mượt của mặt nạ và của lớp mềm.
+    const left=Math.max(b.x,(x0-1)*world),top=Math.max(b.y,(y0-1)*world-north);
+    const right=Math.min(b.x+b.width,(x1+2)*world),bottom=Math.min(b.y+b.height,(y1+2)*world-north);
+    if(right<=left || bottom<=top) return;
+    return {x:left,y:top,width:right-left,height:bottom-top};
+  };
+}
+
 // Distant cranes fly below the peaks. Composite them into the valley mask
 // so a flock can pass behind a cliff or bridge, never across the path.
 const routes=[
@@ -112,13 +144,17 @@ function drawCranes(g,{x,y,width,height},t) {
 }
 
 export function createCloudSea(land) {
-  const mask=valleyMask(land);
+  const mask=valleyMask(land),visibleSea=maskCoverage(mask);
   const far=cloudDeck(8217,1202,396),near=cloudDeck(6351,808,287);
-  return createSoftLayer((g,b,{time,reduced})=>{
+  const layer=createSoftLayer((g,b,{time,reduced})=>{
     far(g,b,time*6,time*.73,.84);
     if(!reduced) drawCranes(g,b,time);
     near(g,b,time*13,time*1.4,.62);
     g.globalCompositeOperation='destination-in';
     g.drawImage(mask,0,-north,mask.width*step,mask.height*step);
   });
+  return (g,b,sky)=>{
+    const part=visibleSea(b);
+    if(part) layer(g,part,sky);
+  };
 }

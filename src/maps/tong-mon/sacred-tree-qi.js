@@ -185,7 +185,8 @@ export function pineBounds(tree) {
 const pineCaches=new WeakMap();
 function pineCache(tree,front) {
   let caches=pineCaches.get(tree);
-  if(!caches) pineCaches.set(tree,caches=[createArtCache(pineBounds(tree)),createArtCache(pineBounds(tree))]);
+  // Khí là các đốm sáng mềm: giữ bản sao ở nửa độ phân giải màn hình, ít điểm ảnh phải vẽ lại.
+  if(!caches) pineCaches.set(tree,caches=[createArtCache({...pineBounds(tree),detail:.5}),createArtCache({...pineBounds(tree),detail:.5})]);
   return caches[front?1:0];
 }
 
@@ -199,7 +200,8 @@ function paintQi(ctx,tree,time,front,heroX,heroY) {
   // about 100 units of them (see clarity).
   const {left,top,width}=pineBounds(tree);
   const near=front && heroY<0 && heroX>left-100 && heroX<left+width+100 && heroY>top-110;
-  const key=near?frame+':'+Math.round(heroX)+':'+Math.round(heroY):frame;
+  // Làm mỏng theo vị trí nhân vật từng 3 đơn vị, không vẽ lại ở mỗi bước nhỏ.
+  const key=near?frame+':'+Math.round(heroX/3)+':'+Math.round(heroY/3):frame;
   pineCache(tree,front)(ctx,key,g=>{
     g.imageSmoothingEnabled=true;
     drawPineCurrents(g,tree,artTime(frame),front,heroX,heroY);

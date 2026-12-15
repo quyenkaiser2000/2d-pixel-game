@@ -63,7 +63,9 @@ export function repeatingLayer(image,w,h) {
 
 // Use the same world grid for the distant clouds and the veil in front of
 // the scenery. A zoom change inside a 128 px bucket reuses the same buffer.
-export function createSoftLayer(paint) {
+// `blend: 'lighter'` is for light that is additive throughout: it sums the same way
+// in the buffer as on the scene, and the buffer is then added on top.
+export function createSoftLayer(paint,{blend='source-over'}={}) {
   const buffer=canvas(1,1),g=buffer.getContext('2d');
   return (ctx,b,sky,hero)=>{
     const step=2,left=Math.floor(b.x/step)-1,top=Math.floor(b.y/step)-1;
@@ -78,6 +80,7 @@ export function createSoftLayer(paint) {
     g.restore();
     ctx.save();
     ctx.imageSmoothingEnabled=true;
+    ctx.globalCompositeOperation=blend;
     ctx.drawImage(buffer,0,0,w,h,left*step,top*step,w*step,h*step);
     ctx.restore();
   };

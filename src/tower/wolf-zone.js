@@ -163,21 +163,29 @@ function bite(g,a,reduced,showFangs) {
 }
 
 // Keep the second warning visible as the first bite closes, with only
-// one set of fangs on screen at any time.
+// one set of fangs per wolf, even if two wolves attack together.
 const biteDuration=.17;
-const pendingBite=a=>a.skill==='bite' && a.age>=0 && a.age<a.windup;
-const striking=a=>a.skill==='bite' && a.age>=a.windup && a.age<a.windup+biteDuration;
+const pendingBite=a=>!a.cancelled && a.skill==='bite' && a.age>=0 && a.age<a.windup;
+const striking=a=>!a.cancelled && a.skill==='bite' && a.age>=a.windup && a.age<a.windup+biteDuration;
+
+function nextBite(a,attacks) {
+  return pendingBite(a) && attacks.find(b=>b.owner===a.owner && pendingBite(b))===a;
+}
 
 export function drawWolfThreats(g,attacks,reduced) {
-  const next=attacks.find(pendingBite);
-  if(next) bite(g,next,reduced,reduced || !attacks.some(striking));
-  for(const a of attacks) if(a.skill==='rush' && a.age>=0) rush(g,a,reduced);
+  for(const a of attacks) {
+    if(a.age<0 || a.cancelled) continue;
+    if(a.skill==='rush' || a.skill==='ram') rush(g,a,reduced);
+    if(nextBite(a,attacks)) {
+      bite(g,a,reduced,reduced || !attacks.some(b=>b.owner===a.owner && striking(b)));
+    }
+  }
 }
 
 // Keep the near arc readable in melee even when the wolf covers the ground.
 export function drawWolfImpacts(g,attacks,reduced) {
-  const next=attacks.find(pendingBite);
-  if(next) {
+  for(const next of attacks) {
+    if(!nextBite(next,attacks)) continue;
     g.save();
     g.translate(next.tx,next.ty);
     circle(g,next.radius,.12,Math.PI-.12);
@@ -185,8 +193,8 @@ export function drawWolfImpacts(g,attacks,reduced) {
     g.restore();
   }
   if(reduced) return;
-  const a=attacks.find(striking);
-  if(a) {
+  for(const a of attacks) {
+    if(!striking(a)) continue;
     const t=(a.age-a.windup)/biteDuration;
     g.save();
     g.translate(a.tx,a.ty);

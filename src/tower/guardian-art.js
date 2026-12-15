@@ -2,24 +2,29 @@ import {directionFromVector,directions} from '../characters/directions.js';
 import {loadAtlases} from '../engine/assets.js';
 import {clamp,ellipse} from '../engine/pixels.js';
 import {leapPosition} from './enemies.js';
+import {beastPose,beastColumns} from './beast-art.js';
 
 const paths={
   2:['thanh-doc-xa','san-xa'],3:['thiet-bi-hung','san-hung'],
-  4:['bach-vien','san-tuyet'],5:['thanh-moc-thu-yeu','san-moc']
+  4:['bach-vien','san-tuyet'],5:['thanh-moc-thu-yeu','san-moc'],
+  6:['huyet-nha-lang-vuong','san-truc','truc-lam-lang'],
+  7:['doc-giac-te','san-hung','thiet-bi-hung']
 };
 export const hasGuardianSheet=id=>Object.hasOwn(paths,id);
-export const guardianSize={cobra:110,bear:118,ape:130,treant:146};
+export const guardianSize={cobra:110,bear:118,ape:130,treant:146,alpha:139,rhino:149,cub:78};
 const asset=(folder,name)=>new URL('../../assets/tower/'+folder+'/'+name+'.webp',import.meta.url).href;
 
 // The panel only needs the lateral poses. Load the other sheets and court
 // together before asking the server to start the timer.
 export function loadGuardianArt(id,preview=false) {
-  const [folder,court]=paths[id];
-  // The previous guardian.webp contained individual joints, not a 4x4 sheet.
+  const [folder,court,courtFolder=folder]=paths[id];
+  // Invalidate the old joint-based images cached for the early floors.
   const files={side:asset(folder,'guardian')+'?v=2'};
   if(!preview) Object.assign(files,{
     turns:asset(folder,'directions'),stride:asset(folder,'stride'),attacks:asset(folder,'attacks'),idle:asset(folder,'idle'),
-    reaction:asset(folder,'reaction'),recovery:asset(folder,'recovery'),court:asset(folder,court)
+    court:asset(courtFolder,court),
+    ...(id===6 && {pack:asset(folder,'pack')}),
+    ...(id<6 && {reaction:asset(folder,'reaction'),recovery:asset(folder,'recovery')})
   });
   return loadAtlases(files);
 }
@@ -28,16 +33,22 @@ export function loadGuardianArt(id,preview=false) {
 // only enter its impact frames once the server has confirmed the hit.
 export function guardianFrame(state,seconds,previous) {
   const dt=clamp(seconds,0,.066);
-  const actor=state.enemies[0];
-  const moving=actor.moving && previous?.id===actor.id;
-  const t=dt/.066;
-  let enemies=moving?[{...actor,x:previous.x+(actor.x-previous.x)*t,
-    y:previous.y+(actor.y-previous.y)*t}]:state.enemies;
-  const attacks=state.attacks.map(a=>({...a,age:a.resolved?a.age+dt:Math.min(a.age+dt,a.windup)}));
-  if(actor.kind==='ape'){
-    const jump=attacks.find(a=>a.skill==='leap' && !a.resolved);
-    if(jump) enemies=[{...actor,...leapPosition(jump)}];
-  }
+  const attacks=state.attacks.map(a=>({...a,age:a.resolved?a.age+dt:
+    Math.min(a.age+dt,a.windup+(a.travel??0))}));
+  // Match by id: wolves can enter or leave the pack between two packets.
+  const enemies=state.enemies.map(actor=>{
+    const cast=attacks.find(a=>a.owner===actor.id && !a.resolved && (a.travel || a.skill==='leap'));
+    if(cast?.skill==='leap') return {...actor,...leapPosition(cast)};
+    if(cast && cast.age>cast.windup) {
+      const t=(cast.age-cast.windup)/cast.travel;
+      return {...actor,x:cast.x+(cast.tx-cast.x)*t,y:cast.y+(cast.ty-cast.y)*t};
+    }
+    if(!actor.moving) return actor;
+    const prev=Array.isArray(previous)?previous.find(e=>e.id===actor.id):previous;
+    if(prev?.id!==actor.id) return actor;
+    const t=dt/.066;
+    return {...actor,x:prev.x+(actor.x-prev.x)*t,y:prev.y+(actor.y-prev.y)*t};
+  });
   return {...state,elapsed:state.elapsed+dt,enemies,attacks};
 }
 
@@ -124,10 +135,13 @@ function mountainStrike({skill,age,windup,resolved},side,offset) {
 // coils. The cast direction is locked, even if the player crosses behind it.
 export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
   const {kind,x,y,moving,bound,hurt}=enemy;
-  const attack=state.attacks.find(a=>a.owner===enemy.id && !a.cancelled && !a.secondary && a.age>=0 && a.age<a.windup+.32);
+  const attack=state.attacks.find(a=>a.owner===enemy.id && !a.cancelled && !a.secondary &&
+    a.age>=0 && a.age<a.windup+(a.travel??0)+(a.skill==='bite'?.17:.32));
   const target=Math.hypot(hero.x-x,hero.y-y)>4?directionFromVector(hero.x-x,hero.y-y):previous;
-  const direction=fade || enemy.hp===0?previous:attack?.direction??target;
+  const heading=kind==='cub' && moving?enemy.direction:undefined;
+  const direction=fade || enemy.hp===0?previous:attack?.direction??heading??target;
   const side=Math.abs(direction)===1;
+  if(beastColumns[kind]) return {direction,...beastPose(enemy,state.elapsed,attack,side?undefined:row[direction],reduced,fade)};
   const offset=side?0:row[direction]*4;
   if(fade) return side?{direction,sheet:'reaction',pose:4+Math.min(3,Math.floor(fade*6.5))}:
     {direction,sheet:'recovery',pose:offset+(fade<.16?1:fade<.41?2:3)};
@@ -146,11 +160,12 @@ export function guardianPose(enemy,hero,state,previous=1,reduced=false,fade=0) {
   return {direction,sheet:side?'side':'idle',pose:offset+beat};
 }
 
-function sprite(g,image,kind,pose,flip,flash,lift) {
-  const cell=image.width/4;
+function sprite(g,image,kind,sheet,pose,flip,flash,lift) {
+  const columns=beastColumns[kind] && sheet==='idle'?2:sheet==='attacks'?4:beastColumns[kind]??4;
+  const cell=image.width/columns;
   const size=guardianSize[kind];
-  const sx=(pose%4)*cell,sy=Math.floor(pose/4)*cell;
-  const shadow=(kind==='bear'?42:kind==='treant'?52:47)*(1-lift/280);
+  const sx=(pose%columns)*cell,sy=Math.floor(pose/columns)*cell;
+  const shadow=(kind==='cub'?23:kind==='bear'?42:kind==='treant'?52:47)*(1-lift/280);
   ellipse(g,'#04172280',0,0,shadow,11);
   ellipse(g,'#04162069',0,0,shadow*.72,7);
   if(lift) g.translate(0,-lift);
@@ -167,14 +182,14 @@ function sprite(g,image,kind,pose,flip,flash,lift) {
 }
 
 export function createGuardianRenderer(art) {
-  let facing=1;
+  const facings=new Map();
   return (g,enemy,hero,state,reduced,fade=0)=>{
-    const {direction,sheet,pose}=guardianPose(enemy,hero,state,facing,reduced,fade);
-    facing=direction;
+    const {direction,sheet,pose}=guardianPose(enemy,hero,state,facings.get(enemy.id)??enemy.facing,reduced,fade);
+    facings.set(enemy.id,direction);
     g.save();
     g.translate(enemy.x,enemy.y);
     g.globalAlpha*=clamp((1-fade)*2.5,0,1);
-    sprite(g,art[sheet],enemy.kind,pose,directions[facing].x<0,
+    sprite(g,art[sheet],enemy.kind,sheet,pose,directions[direction].x<0,
       reduced?0:clamp(fade*.5+enemy.hurt*2,0,.6),enemy.lift??0);
     g.restore();
   };

@@ -66,7 +66,22 @@ function treePose(points,uv,t) {
   }
 }
 
+// Both beasts keep their paws planted while the shoulders and muzzle breathe.
+function beastJoint(x,y) {
+  const weight=ease((314-y)/104);
+  return {x,y,weight,muzzle:ease((x-210)/76)*weight,tail:ease((92-x)/52)*weight};
+}
+function beastPose(points,uv,t) {
+  const breath=3.2*Math.sin(t*2.2),nod=.034*Math.sin(t*2.2-.55),sway=3*Math.sin(t*1.9);
+  let i=0;
+  for(const {x,y,weight,muzzle,tail} of points) {
+    uv[i++]=x+weight*breath*.4-muzzle*(y-172)*nod;
+    uv[i++]=y+weight*breath+muzzle*(x-228)*nod+tail*sway;
+  }
+}
 const previews={
+  alpha:[beastJoint,beastPose,47,267,161,'#ff7128cf'],
+  rhino:[beastJoint,beastPose,50,255,206,'#ffce44af'],
   cobra:[cobraJoint,cobraPose,47,219,108,'#ffdc4280'],
   bear:[bearJoint,bearPose,42,255,116,'#ffac4480'],
   ape:[apeJoint,bearPose,47,234,115,'#ffac4480'],

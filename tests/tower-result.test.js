@@ -38,13 +38,13 @@ for(const outcome of ['win','defeat','timeout']) {
   });
 }
 
-test('Chiêu đang đánh chạy hết sau đòn quyết định, giữ nguyên kết quả và khóa lệnh mới ở cả năm tầng',()=>{
-  for(const floor of [1,2,3,4,5]) {
+test('Chiêu đang đánh chạy hết sau đòn quyết định, giữ nguyên kết quả và khóa lệnh mới ở cả bảy tầng',()=>{
+  for(const floor of [1,2,3,4,5,6,7]) {
     const {player}=restorePlayer({tier:'truc-co-1',skills:{learned:slots,slots}});
     const packets=[];
     const duel=createTowerDuel(player,{floor,send:p=>packets.push(p)});
     duel.hero.x=duel.focus().x+50;
-    const action=['','attack','castHeavenSword','castFlyingSword','castSwordDomain','castMoonSword'][floor];
+    const action=['','attack','castHeavenSword','castFlyingSword','castSwordDomain','castMoonSword','castHeavenSword','castSwordDomain'][floor];
     assert.ok(duel.buttons[action](),action);
     duel.advance(.15);
     assert.ok(duel.combat.hasAttackAnimation());

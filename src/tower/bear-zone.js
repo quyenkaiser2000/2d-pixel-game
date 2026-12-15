@@ -190,7 +190,7 @@ function claw(g,r,angle,t,rng,reduced) {
 
 export function drawBearThreat(g,a,bear,reduced=false) {
   if(a.age<0) return;
-  const r=a.radius,slam=a.skill==='quake';
+  const r=a.radius,slam=a.skill==='quake' || a.skill==='tremor';
   const t=a.resolved?clamp((a.age-a.windup)/.37,0,1):-1;
   const angle=bear?Math.atan2(a.ty-bear.y,a.tx-bear.x):0;
   g.save();

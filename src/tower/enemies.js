@@ -15,10 +15,10 @@ const skills={
   vine:['Đằng Tiên','Lướt ngang tránh dây leo quất thẳng.'],
   mend:['Dẫn Sinh','Rút 3,5% máu tối đa để ngắt hồi máu.'],
   briar:['Kinh Cức','Gai mọc từ giữa ra hai bên.'],
-  pack:['Lang Đàn','Gọi một cặp sói bao vây. Diệt đàn trước.'],
-  howl:['Huyết Khiếu','Hú gọi gai nở dưới chân rồi lao tới.'],
-  ram:['Liên Hoàn Húc','Quay đầu húc lần hai, làm giảm một nửa phòng ngự.'],
-  tremor:['Địa Chấn','Dậm vỡ đất. Nhảy qua vùng đá nứt.'],
+  pack:['Lang Đàn','Gọi hai sói bọc sườn.'],
+  howl:['Huyết Khiếu','Tránh bãi gai máu 3,6 giây.'],
+  ram:['Liên Hoàn Húc','Húc hai lần, giảm 50% giáp trong 4 giây.'],
+  tremor:['Địa Chấn','Nhảy qua vùng đá nứt.'],
   snare:['Mộc Trận','Gai độc chặn lối, giữ khoảng trống để lướt.'],
   veil:['Ẩn Phong','Ẩn thân rồi áp sát sau lưng. Quan sát dấu móng.'],
   rake:['Phong Trảo','Cào chéo vào điểm vừa phục kích.'],
@@ -46,8 +46,10 @@ export const towerBosses=[
     ['leap','rock'],{leap:9,rock:4.5}),
   guardian('Thanh Mộc Thụ Yêu','treant','Dồn sát thương khi hoa nở để ngắt Dẫn Sinh.',
     ['root','vine','mend','briar'],{root:9,vine:4.5,mend:18,briar:7.5}),
-  guardian('Huyết Nha Lang Vương','alpha','Diệt đàn sói, tránh gai rồi né cú lao kế tiếp.',['pack','howl','rush','bite']),
-  guardian('Độc Giác Tê','rhino','Giữ một lần lướt cho cú húc quay đầu.',['ram','tremor','snare']),
+  guardian('Huyết Nha Lang Vương','alpha','Diệt sói con, né gai và cú lao.',['pack','howl','rush','bite'],
+    {pack:18,howl:10.5,rush:6,bite:3}),
+  guardian('Độc Giác Tê','rhino','Để dành lướt cho cú húc thứ hai.',['ram','tremor','snare'],
+    {ram:9,tremor:10.5,snare:7.5}),
   guardian('Tật Phong Báo','panther','Khi báo biến mất, đổi hướng và tránh vệt móng sau lưng.',['veil','rake','gust','snare']),
   guardian('Thanh Xà – Bạch Xà','twins','Hạ Bạch Xà trước để cắt nguồn hồi máu cho Thanh Xà.',['spit','venom','frost','bond']),
   guardian('Thanh Mộc Yêu Vương','king','Phá ba cây ở mốc 70%. Canh vòng ngọc sau khi biến thân, né gai liên tục dưới 15%.',
@@ -63,8 +65,8 @@ const floorStats=[
 
 const rotation={
   cub:['bite'], ape:['leap','rock'],
-  treant:['root','vine','mend'], alpha:['pack','howl','rush','bite','bite','rush'],
-  rhino:['ram','ram','tremor','snare'], panther:['veil','rake','gust','snare'],
+  treant:['root','vine','mend'], alpha:['pack','howl','rush','bite'],
+  rhino:['ram','tremor','snare'], panther:['veil','rake','gust','snare'],
   jade:['venom','spit','spit'], ivory:['frost','bond','frost'],
   king:['vine','briar','vine']
 };
@@ -75,8 +77,8 @@ const sizes={wolf:23,cobra:23,bear:28,ape:24,treant:31,alpha:30,rhino:34,panther
   jade:22,ivory:22,king:36,cub:15,sapling:17};
 const speeds={wolf:122,cub:139,cobra:84,bear:85,ape:118,treant:56,alpha:143,panther:164,king:92,rhino:113};
 const approach={bite:42,claw:61,quake:76,bloom:87,tremor:83};
-const rushRange=345,spitRange=538;
-export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant'].includes(kind);
+const rushRange=345,spitRange=538,ramRange=440;
+export const hasGuardianArt=kind=>['wolf','cobra','bear','ape','treant','alpha','rhino'].includes(kind);
 // Lay out the opening across the screen, away from the boss meter.
 export const towerStart=guardian=>guardian===1?[589,282]:[602,320];
 const floorPoint=(x,y)=>({x:clamp(x,128,832),y:clamp(y,104,536)});
@@ -230,12 +232,13 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     enemy.stun=Math.max(enemy.stun??0,seconds);
   }
 
-  function prepare(enemy,hero,skill) {
+  function prepare(enemy,hero,skill,returning=false) {
     const state=ai.get(enemy);
     const {x,y,kind,phase}=enemy;
     const distanceToHero=distance(hero,enemy);
     const length=distanceToHero || 1;
-    const dx=!distanceToHero && (kind==='cobra' || kind==='treant')?enemy.facing:(hero.x-x)/length,dy=(hero.y-y)/length;
+    const useFacing=!distanceToHero && ['cobra','treant','rhino','alpha'].includes(kind);
+    const dx=useFacing?enemy.facing:(hero.x-x)/length,dy=(hero.y-y)/length;
     const ahead=range=>floorPoint(x+dx*range,y+dy*range);
     const rage=kind==='king' && phase>=3;
     const speed=haste*(rage?1.17:1);
@@ -243,7 +246,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     function mark(start,end,radius,windup,power,delay=0) {
       const action={id:++serial,owner:enemy.id,skill,x:start.x,y:start.y,tx:end.x,ty:end.y,
         radius,power,windup:windup/speed,age:-delay/speed,resolved:false};
-      if(hasGuardianArt(kind) && kind!=='wolf') action.direction=directionFromVector(dx,dy) || enemy.facing;
+      if((hasGuardianArt(kind) && kind!=='wolf') || kind==='cub') action.direction=directionFromVector(dx,dy) || enemy.facing;
       attacks.push(action);
       if(!active) active=action;
       return action;
@@ -257,7 +260,8 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       return mark(enemy,{x:x+dx*reach,y:y+dy*reach},...args);
     };
     const dash=(range,radius,windup,power)=>{
-      const a=line(Math.min(range,length+54),radius,windup,power);
+      const reach=Math.min(range,length+(skill==='ram'?118:54));
+      const a=(kind==='alpha' || kind==='rhino'?ray:line)(reach,radius,windup,power);
       a.travel=Math.max(.14,Math.hypot(a.x-a.tx,a.y-a.ty)/810);
     };
     switch(skill) {
@@ -299,14 +303,26 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         if(furious) recovery=.35;
         break;
       }
-      case 'pack': circle(enemy,81,1,0);break;
+      case 'pack': {
+        // Lock the portals at cast time so the pair appears exactly on its marks.
+        const alive=enemies.filter(e=>e.kind==='cub' && e.hp);
+        const portals=[1,-1].map(side=>floorPoint(x+dx*46-dy*side*87,y+dy*46+dx*side*87));
+        if(alive.length) portals.sort((a,b)=>distance(b,alive[0])-distance(a,alive[0]));
+        for(const point of portals.slice(0,2-alive.length)) {
+          const secondary=!!active;
+          const portal=circle(point,31,1,0);
+          if(secondary) portal.secondary=true;
+        }
+        break;
+      }
       case 'howl': case 'snare':
         circle(hero,60,.96,.69).duration=3.6;
         recovery=.35;
         break;
       case 'ram':
-        dash(440,39,.83,1.15);
-        recovery=state.index%4===1?.33:1.36;
+        dash(ramRange,39,.83,1.15);
+        active.pass=returning?2:1;
+        recovery=returning?1.36:.33;
         break;
       case 'tremor': circle(enemy,131,1.03,1.18);break;
       case 'veil': {
@@ -335,11 +351,19 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     state.wait=recovery/speed;
     state.cast=active;
     // Start once at windup. Both delayed bite impacts belong to this cast.
-    if(enemy.cooldowns) enemy.cooldowns[skill]=enemy.cooldownDurations[skill];
+    if(enemy.cooldowns && !returning) enemy.cooldowns[skill]=enemy.cooldownDurations[skill];
     enemy.skill=skill;
     enemy.moving=false;
     const warning=skill==='haven'?'Vào vòng ngọc an toàn':skills[skill][0];
     notify('warning',enemy,skill,warning);
+  }
+
+  // Each wolf keeps one flank. At a wall turn the unavailable flank inward
+  // instead of stacking the pair on top of the player's name and health.
+  function flankPoint(hero,side) {
+    const x=hero.x+side*51;
+    if(x<128 || x>832) return floorPoint(hero.x,hero.y+(hero.y>320?-54:54));
+    return floorPoint(x,hero.y+side*19);
   }
 
   function decide(enemy,hero,dt) {
@@ -369,38 +393,53 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     if(kind==='king' && phase>2) cycle=phase===3?transformed:frenzied;
     const range=distance(hero,enemy);
     let skill,chosen=state.index;
+    if(state.returnRam) {
+      // The second pass starts a new warning aimed at the player's new position.
+      state.wait-=dt;
+      if(state.wait<=0) {
+        state.returnRam=false;
+        prepare(enemy,hero,'ram',true);
+      }
+      return;
+    }
     if(kind==='wolf') skill=enemy.cooldowns.rush>0?'bite':'rush';
     else if(kind==='bear') skill=enemy.cooldowns.quake>0?'claw':'quake';
     else if(kind==='cobra') {
       // Open with a straight shot, then place a pool as soon as it is ready.
       const poolReady=!enemy.cooldowns.venom && (state.index>0 || range>spitRange);
       skill=poolReady?'venom':'spit';
-    } else if(kind==='ape' || kind==='treant') {
+    } else if(enemy.cooldowns) {
       // Rotate through ready skills. Skip healing at full health and do
       // not stall a whole rotation waiting on the longest cooldown.
       for(let i=0;i<cycle.length;i++){
         const next=(state.index+i)%cycle.length;
         const id=cycle[next];
         if(enemy.cooldowns[id] || (id==='mend' && enemy.hp>=enemy.maxHp)) continue;
+        if(id==='pack' && enemies.filter(e=>e.kind==='cub' && e.hp).length>=2) continue;
         skill=id;
         chosen=next;
         break;
       }
     } else skill=cycle[state.index%cycle.length];
     const speed=speeds[kind]??0;
-    const reach=kind==='wolf' && skill==='rush'?rushRange:
+    const reach=skill==='rush'?rushRange:skill==='ram'?ramRange:
+      !skill && (kind==='alpha' || kind==='rhino')?112:
       kind==='ape'?(skill==='leap'?385:skill==='rock'?560:112):
       kind==='treant'?(skill==='vine'?645:skill?undefined:224):
       kind==='cobra' && skill==='spit'?(enemy.cooldowns.spit?224:spitRange):approach[skill];
     enemy.moving=false;
     state.wait-=dt;
     // Allow for diagonal steps ending a fraction of a pixel outside melee range.
-    const closing=enemy.cooldowns?range>reach+1e-6:range>reach && state.wait>-3.5;
-    if(reach && closing && state.wait<.65) {
+    const destination=kind==='cub'?flankPoint(hero,state.flank):hero;
+    const gap=kind==='cub'?distance(enemy,destination):range;
+    const stop=kind==='cub'?4:reach;
+    const closing=gap>stop+1e-6 && (enemy.cooldowns || kind==='cub' || state.wait>-3.5);
+    if(stop && closing && state.wait<.65) {
       if(enemy.bound>0) return;
       const velocity=speed*(kind==='king' && phase>=3?1.66:1);
-      const step=Math.min(range-reach,velocity*dt);
-      const target=floorPoint(enemy.x+(hero.x-enemy.x)*step/range,enemy.y+(hero.y-enemy.y)*step/range);
+      const step=Math.min(gap-stop,velocity*dt);
+      const target=floorPoint(enemy.x+(destination.x-enemy.x)*step/gap,enemy.y+(destination.y-enemy.y)*step/gap);
+      if(kind==='cub') enemy.direction=directionFromVector(destination.x-enemy.x,destination.y-enemy.y);
       enemy.moving=true;
       Object.assign(enemy,target);
       return;
@@ -427,11 +466,9 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         break;
       }
       case 'pack': {
-        const count=enemies.filter(e=>e.kind==='cub' && e.hp).length;
-        for(let i=count;i<2;i++) {
-          const where=floorPoint(enemy.x+(i===0?78:-78),enemy.y+32);
-          spawn('cub','Huyết Nha Lang',where.x,where.y,.063,.6+i*.27,false);
-        }
+        const other=enemies.find(e=>e.kind==='cub' && e.hp);
+        const cub=spawn('cub','Huyết Nha Lang',tx,ty,.063,a.secondary?.87:.6,false);
+        ai.get(cub).flank=other?-ai.get(other).flank:ty>=hero.y?1:-1;
         break;
       }
     }
@@ -478,6 +515,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     }
     if(!a.resolved) {
       a.resolved=true;
+      if(a.skill==='ram' && a.pass===1) state.returnRam=true;
       if(state.cast===a) {
         state.cast=null;
         enemy.skill='';

@@ -63,5 +63,5 @@ test('Fury shortens both wolf timers, with no carryover to new attempts or other
   trial.update(1.2,hero);
   assert.ok(wolf.cooldowns.rush>0 && wolf.cooldowns.rush<base.rush/1.15);
   assert.deepEqual(createTowerBattle(1).enemies[0].cooldowns,{rush:0,bite:0});
-  assert.equal(createTowerBattle(6).enemies[0].cooldowns,undefined);
+  assert.deepEqual(createTowerBattle(6).enemies[0].cooldowns,{pack:0,howl:0,rush:0,bite:0});
 });

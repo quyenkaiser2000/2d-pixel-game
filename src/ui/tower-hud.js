@@ -31,7 +31,7 @@ function skillIcons(row,kind) {
 function showCast(node,icons,boss,attacks) {
   const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<=a.windup && !a.resolved && !a.secondary && !a.cancelled);
   const skill=next && icons.find(item=>item.skill.id===next.skill)?.skill;
-  text(node,skill?.name??'');
+  text(node,next?.pass?'Húc '+next.pass+'/2':skill?.name??'');
   if(skill) node.style.setProperty('--cast',String(next.age/next.windup));
   for(const {icon,skill:ability} of icons) {
     const {id,name}=ability;

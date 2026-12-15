@@ -1,9 +1,10 @@
 import {canvas,clamp,pixel,randomFrom} from '../engine/pixels.js';
+import {createFlameStamp} from './flame-stamp.js';
 
 // Liên Tâm Hỏa. All coordinates are relative to the centre of the bowl.
 // The closed cycle uses integer harmonics, including the travelling crests.
 const tau=2*Math.PI,rate=30,frames=120;
-const width=80,height=100,base=94,columns=12;
+const width=80,height=100,base=94;
 export const lotusFireRise=base;
 export const lotusTones={
   vermilion:['#a3173c','#df283b','#ff4925','#ff812c','#ffbd43','#fff085','#fff9cb','#fffefa'],
@@ -44,12 +45,14 @@ function pool(g,image,x,y,rx,ry,alpha) {
 const tipAt=a=>39+3.4*Math.sin(3*a)+2.8*Math.sin(7*a+.5)+1.8*Math.sin(11*a);
 const bendAt=(a,z)=>z*(4.7*Math.sin(3*a-5*z)+2.9*Math.sin(5*a-8*z)+1.7*Math.sin(8*a-13*z));
 
+let petals;
 function crown(g,p,{angle:a,pulse}) {
+  petals??=createFlameStamp(width,height,width/2,base);
   const tip=tipAt(a);
   const heart=12+1.3*Math.sin(2*a);
   const span=(x,y,r,ink)=>{
     const left=Math.round(x-r);
-    pixel(g,left,-y,Math.max(1,Math.round(x+r)-left),1,p[ink]);
+    petals.span(left,-y,Math.max(1,Math.round(x+r)-left),p[ink]);
   };
   for(let y=0;y<tip;y++) {
     const z=y/tip,flow=6*a-y*.42;
@@ -93,6 +96,7 @@ function crown(g,p,{angle:a,pulse}) {
       span(x,y,core*.81,7);
     }
   }
+  petals.draw(g);
   for(let i=-12;i<=12;i++) {
     const y=Math.round(Math.cos(i*.12)*2);
     const fleck=Math.sin(7*a+i*3)+Math.sin(3*a+i*.8);
@@ -157,7 +161,7 @@ const cache=new Map();
 function artwork(colors) {
   if(!cache.has(colors)) {
     cache.set(colors,{colors,halo:glow(colors[2]),glint:glow(colors[4]),
-      sheet:canvas(width*columns,height*frames/columns),ready:new Set()});
+      cells:new Array(frames)});
   }
   return cache.get(colors);
 }
@@ -166,20 +170,17 @@ function artwork(colors) {
 // colour, then sampled at the map's pixel scale without external textures.
 export function drawLotusFire(g,colors,frame,x,y,scale) {
   const art=artwork(colors),{index}=frame;
-  const sx=index%columns*width,sy=Math.floor(index/columns)*height;
-  if(!art.ready.has(index)) {
-    const c=art.sheet.getContext('2d');
-    c.save();
-    c.beginPath();
-    c.rect(sx,sy,width,height);
-    c.clip();
-    c.translate(sx+width/2,sy+base);
+  // Keep completed frames immutable. A second brazier can request a new
+  // phase while the previous draw is still queued by the browser.
+  let cell=art.cells[index];
+  if(!cell) {
+    cell=art.cells[index]=canvas(width,height);
+    const c=cell.getContext('2d');
+    c.translate(width/2,base);
     plume(c,art,frame);
     crown(c,colors,frame);
-    c.restore();
-    art.ready.add(index);
   }
-  g.drawImage(art.sheet,sx,sy,width,height,x-width*.5*scale,y-base*scale,width*scale,height*scale);
+  g.drawImage(cell,x-width*.5*scale,y-base*scale,width*scale,height*scale);
 }
 
 // Add light after the front lip has occluded the base. The ground and

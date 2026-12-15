@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
-import {swordPlaza,swordPondAt,swordStairFlights} from '../src/maps/tong-mon/island-layout.js';
-import {createLand,guides,trainingLocations} from '../src/maps/tong-mon/layout.js';
+import {stairHalfWidthAt,swordExitStair,swordPlaza,swordPondAt,swordStairFlights} from '../src/maps/tong-mon/island-layout.js';
+import {createLand,guides,stairAt,stairTreadAt,trainingLocations} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {swordFixtures,swordGroveObstacles,swordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
 
@@ -30,6 +30,25 @@ test('Vấn Kiếm connects the two bridges, hall steps and western terrace thro
   for(const side of [-12,0,12]) checkLane(swordStele.x,y+side,east.along(0).x,y+side);
 });
 
+test('Vấn Kiếm south steps widen towards the bridge and stop feet at both cheeks',()=>{
+  const {x,top,bottom}=swordExitStair;
+  let y=top;
+  for(let row=0;row<5;row++) {
+    const {end,nose}=stairTreadAt(swordExitStair,y);
+    assert.ok(y<nose && nose<end);
+    for(;y<end;y++) {
+      const half=stairHalfWidthAt(swordExitStair,y);
+      for(const s of [-1,1]) {
+        const inside=x+s*(half-2);
+        assert.equal(stairAt(inside,y),swordExitStair);
+        assert.ok(canWalk(inside,y));
+        assert.ok(!canWalk(x+s*(half+3),y));
+      }
+    }
+  }
+  assert.equal(y,bottom);
+});
+
 test('The trainer, smith and all three dummies have open approaches from the floor seal',()=>{
   const {x,y}=swordPlaza;
   for(const id of ['smith','trainer']) {
@@ -42,7 +61,18 @@ test('The trainer, smith and all three dummies have open approaches from the flo
   }
 });
 
-test('Vấn Kiếm lamps, banners, stele, rocks and trees have solid bases entirely on dry land',()=>{
+test('Vấn Kiếm keeps freestanding lamps outside the ring and both side gates',()=>{
+  const {platform,openings:{south}}=swordPlaza;
+  assert.equal(trainingLocations.length,3);
+  assert.equal(swordFixtures.length,2);
+  for(const {type,x,y,footprint:{rx,ry}} of swordFixtures) {
+    assert.equal(type,'court-lamp');
+    assert.ok(y-ry>platform.y+platform.h);
+    assert.ok(x+rx<south.x || x-rx>south.x+south.w);
+  }
+});
+
+test('Vấn Kiếm lamps, stele, rocks and trees have solid bases entirely on dry land',()=>{
   for(const object of [...swordFixtures,swordStele,...swordGroveObstacles]) {
     const {x,y,type,footprint:{rx,ry}}=object;
     const label=`${type} at ${x}, ${y}`;

@@ -1,5 +1,7 @@
 import {createMountainAir} from '../../effects/mountain-air.js';
+import {graphics} from '../../engine/graphics.js';
 import {peakMotes} from './peak-inlays.js';
+import {drawStaticSprite} from './static-sprite.js';
 import {createCloudSea} from './cloud-sea.js';
 import {createSummitWeather} from './citadel-mountain.js';
 import {ascentY,entranceGateY} from './ascent-layout.js';
@@ -24,9 +26,9 @@ const shafts=[
   // used by the rest of the map's light, fog and particles.
   [1494,91,263,364,'dawn',1.14,.74,0],[2079,134,181,386,'ice',.85,.49,Math.PI],
   // Western peaks and the herb garden.
-  [646,852,185,490,'jade',.71],[914,993,146,510,'dawn',.72],
+  [646,852,185,490,'ice',.71],[914,993,146,510,'dawn',.72],
   [424,889,108,366,'ice',.7,.36,1.25],[773,667,183,442,'ice',.65,.44,3.7],
-  [1097,969,101,412,'jade',.54],[776,1182,170,467,'ice',.69],
+  [1097,969,101,412,'ice',.54],[776,1182,170,467,'ice',.69],
   [551,1519,219,546,'dawn',.84],[467,1673,114,511,'jade',.74],
   [872,1648,198,558,'leaf',.88],[1080,1476,111,527,'dawn',.68],
   [1158,1310,148,463,'ice',.73],
@@ -60,8 +62,8 @@ const banks=[
 const lights=[
   [courtAxis,entranceGateY+10,182,88,'dawn',.17],[courtAxis,greatGateY-23,223,132,'dawn',.14],
   [1700,584,249,125,'dawn',.21],[1700,970,145,121,'jade',.14],
-  [411,873,83,51,'ice',.2],[786,911,167,95,'jade',.13],
-  [787,790,157,89,'jade',.21],[462,1628,118,88,'jade',.24],
+  [411,873,83,51,'ice',.2],[786,911,167,95,'ice',.13],
+  [787,790,157,89,'ice',.21],[462,1628,118,88,'jade',.24],
   [891,1606,203,118,'leaf',.10],[2557,656,213,147,'ice',.24],
   [3428,608,220,127,'lilac',.2],[2845,1374,209,155,'lilac',.15],
   [3154,1442,169,105,'peach',.2],
@@ -78,7 +80,7 @@ export function createSectAtmosphere(land,objects) {
   const lamps=objects.filter(({type})=>type==='lamp' || type==='moon-light' || type==='citadel-court-lantern')
     .map(({x,y,type})=>[x,y,57,26,type==='moon-light'?'ice':'dawn',.25]);
   const air=createMountainAir({
-    seed:72183,ambient:.18,shafts,banks,lights:[...lights,...lamps],
+    seed:72183,ambient:.18,shafts,banks,lights:[...lights,...lamps],drawPool:drawStaticSprite,
     wisps:[...peakMotes,...bridgeMotes,
       [1702,entranceGateY,178,82,'dawn',28],[2580,629,245,133,'ice',29],
       [1694,greatGateY-28,218,73,'dawn',27],[1361,553,152,89,'ice',26],
@@ -88,7 +90,7 @@ export function createSectAtmosphere(land,objects) {
   });
   function drawGround(g,b,sky) {
     air.drawGround(g,b,sky);
-    sea(g,b,sky);
+    if(graphics.sea) sea(g,b,sky);
     summitWeather(g,b,sky);
   }
   return {...air,drawGround};

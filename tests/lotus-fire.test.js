@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {flameFrame} from '../src/effects/lotus-fire.js';
+import {createFlameStamp} from '../src/effects/flame-stamp.js';
+
+test('Opaque flame strokes overlap in order and leave no trace in the next frame',t=>{
+  const original=globalThis.document;
+  t.after(()=>{
+    if(original===undefined) delete globalThis.document;
+    else globalThis.document=original;
+  });
+  let painted;
+  globalThis.document={createElement:()=>({getContext:()=>({
+    createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+    putImageData:frame=>{painted=Array.from(frame.data);}
+  })})};
+  const stamp=createFlameStamp(4,2,2,1);
+  const target={drawImage:(_,x,y)=>assert.deepEqual([x,y],[-2,-1])};
+  stamp.span(-2,-1,3,'#112233');
+  stamp.span(0,-1,2,'#efffff');
+  stamp.draw(target);
+  assert.deepEqual(painted.slice(0,16),[17,34,51,255,17,34,51,255,239,255,255,255,239,255,255,255]);
+  stamp.draw(target);
+  assert.ok(painted.every(value=>value===0));
+});
 
 test('Lotus fire has a seamless four-second clock independent of the render frame rate',()=>{
   for(const phase of [0,19,42,66]) {

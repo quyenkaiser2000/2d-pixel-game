@@ -1,8 +1,12 @@
 import {clamp,randomFrom} from '../../engine/pixels.js';
 import {swordPlaza} from './island-layout.js';
 import {peaks} from './layout.js';
+import {swordPalette} from './van-kiem-palette.js';
 
 const peak=peaks.find(p=>p.id==='van-kiem');
+// Ice in the bright quartz veins, mixed with the silver of the weathered face.
+const quartzRGB=[1,3,5].map(i=>(parseInt(swordPalette.ice.slice(i,i+2),16)+
+  parseInt(swordPalette.silver.slice(i,i+2),16))/320);
 const west=peak.x-peak.rx-24,east=peak.x+peak.rx+16;
 const north=peak.y-peak.ry-24,south=peak.y+peak.ry+60;
 const cache=new WeakMap();
@@ -50,23 +54,52 @@ function build(land,noise) {
     }
   }
 
+  // A thin alpine turf over blue slate. Sample along the bedding, with
+  // shorter distances in the receding axis of the ground plane.
+  function sward(x,y) {
+    const stratum=noise((x+y*.35)/39,(y-x*.14)/18,916);
+    return noise(x/78+stratum*.23,y/46,917)*.62+stratum*.38;
+  }
+  function surface(data,i,x,y,margin,weather,grain) {
+    const chip=noise(x/7,y/4,915)-.5;
+    const fold=noise((x+y*.42)/19,y/9,903);
+    const cover=sward(x,y)+chip*.14;
+    const moss=unit((cover-.28)*3.7);
+    // Project the front edge of each low bank down the slope. Sample in
+    // world space so the cast shadow continues across adjacent tiles.
+    let relief=0;
+    if(cover>.22 && cover<.86) {
+      const level=.54+grain*.005;
+      if(cover>level) {
+        if(sward(x,y+2)+chip*.14<level) relief=18;
+      } else if(sward(x-1,y-4)+chip*.1>level) {
+        relief=-17+chip*9;
+      }
+    }
+    const edge=cover>.65?6:cover>.63?-4:0;
+    const value=weather[4]*.72+grain+chip*9+fold*12+edge+relief;
+    data[i]=59+value-13*moss;
+    data[i+1]=74+value+38*moss;
+    data[i+2]=102+value-10*moss;
+    if(margin<32) rim(data,i,x,y,margin,grain,fold);
+  }
+
   // Blue-grey slate breaks through the turf in scattered shelves. Vary both
   // the width of the shelves and the distance moss descends over their edges.
-  function rim(data,i,x,y,margin,grain) {
+  function rim(data,i,x,y,margin,grain,fold) {
     const patch=noise(x/45,y/27,901),chip=noise(x/6,y/5,902);
     const d=margin+(chip-.5)*4+grain*.28;
     const amount=unit((6+21*patch+5*chip-d)/8);
     if(!amount) return;
-    const fold=noise((x+y*.42)/19,y/9,903);
     const joint=(x*.053+y*.027+fold*.62+chip*.15)%1;
     const ledge=d-(2+patch*6+fold*3);
     const cut=joint<.07?-24:joint<.15?13:joint>.77?-9:2;
     const light=cut+grain*2+Math.floor(fold*5)*8+
       (d<1?-16:ledge<0?-8:ledge<1.5?24:ledge<3?-9:0);
     const lichen=unit((patch*.22+chip*.36+fold*.29+noise(x/13,y/9,913)*.34+d*.007-.66)*7);
-    data[i]+=(54+light+lichen*5-data[i])*amount;
-    data[i+1]+=(82+light+lichen*23-data[i+1])*amount;
-    data[i+2]+=(96+light-lichen*21-data[i+2])*amount;
+    data[i]+=(52+light+lichen*5-data[i])*amount;
+    data[i+1]+=(75+light+lichen*32-data[i+1])*amount;
+    data[i+2]+=(108+light-lichen*19-data[i+2])*amount;
   }
 
   // The steep folds converge under the mountain. Thin diagonal seams of
@@ -114,9 +147,9 @@ function build(land,noise) {
       const moss=unit((noise(x/15,y/23,909)+chip*.32-.46)*7)*unit(1-depth/65);
       const vein=rock.quartz && t<.5 && fold>.36 ? Math.abs(joint-2.5-.59*Math.min(8,seam)) : 20;
       const quartz=unit(1-depth/107)*fracture*(unit(1-vein/6)*32+(vein<.79?113:0));
-      data[i]+=(45+light+quartz-data[i])*opacity;
-      data[i+1]+=(67+light+quartz*1.2+moss*27-data[i+1])*opacity;
-      data[i+2]+=(87+light*.91+quartz*1.25-moss*24-data[i+2])*opacity;
+      data[i]+=(43+light+quartz*quartzRGB[0]-data[i])*opacity;
+      data[i+1]+=(61+light+quartz*quartzRGB[1]+moss*31-data[i+1])*opacity;
+      data[i+2]+=(99+light*.94+quartz*quartzRGB[2]-moss*29-data[i+2])*opacity;
       return true;
     }
     return false;
@@ -167,9 +200,9 @@ function build(land,noise) {
         const light=shade+plane+chip*17;
         const moss=unit((noise(px/11,y/7,912)+chip*.23-.53)*6)*unit(1-(y-ledge)/11);
         const opacity=.9*unit((foot-y)/(foot-ledge));
-        data[i]+=(47+light+moss*11-data[i])*opacity;
-        data[i+1]+=(73+light+moss*29-data[i+1])*opacity;
-        data[i+2]+=(86+light-moss*27-data[i+2])*opacity;
+        data[i]+=(46+light+moss*11-data[i])*opacity;
+        data[i+1]+=(67+light+moss*32-data[i+1])*opacity;
+        data[i+2]+=(101+light-moss*32-data[i+2])*opacity;
       }
     }
     function dot(x,y,r,g,b) {
@@ -178,8 +211,8 @@ function build(land,noise) {
       data[i]=r; data[i+1]=g; data[i+2]=b;
     }
     for(const {tx,ty,leaf} of roots) {
-      dot(tx+1,ty+1,19,41,48);
-      dot(tx,ty,79,105,88);
+      dot(tx+1,ty+1,19,35,56);
+      dot(tx,ty,79,105,96);
       if(leaf) {
         dot(tx+leaf,ty-1,61,103,73);
         dot(tx+leaf,ty,36,74,63);
@@ -187,5 +220,5 @@ function build(land,noise) {
       }
     }
   }
-  return {rim,face,details};
+  return {surface,face,details};
 }

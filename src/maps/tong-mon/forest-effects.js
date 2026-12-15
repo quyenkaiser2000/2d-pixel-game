@@ -1,5 +1,6 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {ascentY} from './ascent-layout.js';
+import {graphics} from '../../engine/graphics.js';
 import {drawHuyetFoundation,drawHuyetRearQi} from './huyet-phong.js';
 import {islandWaterAt} from './island-layout.js';
 import {drawGroveRearQi} from './sacred-tree-qi.js';
@@ -169,7 +170,7 @@ export function createForestEffects(land,trees) {
         ctx.drawImage(grove.halo,tree.x-150,tree.y-tree.h-26);
       }
       ctx.drawImage(grove.ground.image,grove.ground.left,grove.ground.top);
-      if(reduced) continue;
+      if(reduced || !graphics.treeAura) continue;
       if(tree.huyetPhong) drawHuyetRearQi(ctx,tree,time);
       else if(tree.drawCanopyBody || tree.id==='van-diep') drawGroveRearQi(ctx,tree,time);
       else drawSacredQi(ctx,tree,time);

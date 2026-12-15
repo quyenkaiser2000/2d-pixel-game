@@ -360,8 +360,8 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
       const grain=(((x*739 ^ y*1531 ^ (x*y*71))>>>3)&7)*.52-1.82;
       sample(x,y,weather);
       if(margin>0) {
-        paintMeadow(data,i,land,x,y,margin,weather,grain);
-        if(sword && margin<32 && land.biomeAt(x,y)===2) sword.rim(data,i,x,y,margin,grain);
+        if(sword && land.biomeAt(x,y)===2) sword.surface(data,i,x,y,margin,weather,grain);
+        else paintMeadow(data,i,land,x,y,margin,weather,grain);
         if(cliff && margin<14 && land.biomeAt(x,y)===5) cliff.rim(data,i,x,y,margin,grain);
         if(onRidge(x,y)) {
           paintTerraces(data,i,x,y,margin,grain);

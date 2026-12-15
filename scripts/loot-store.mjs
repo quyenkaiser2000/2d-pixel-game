@@ -9,7 +9,7 @@ import {applyGroundAction} from './ground-progress.mjs';
 import {groundByKind,groundBranches} from '../src/characters/mount-stable.js';
 import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
-import {fieldSupplyById} from '../src/characters/field-supplies.js';
+import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
@@ -17,6 +17,8 @@ import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-craf
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
+import {purgeDaily,recordDaily} from './daily-store.mjs';
+import {lootDailyEvent} from '../src/quests/daily-quests.js';
 
 export const sqliteLootSchema=`
   create table if not exists loot_receipts (
@@ -94,6 +96,9 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
   const gifts=markerOnly?[]:rollLoot(source);
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
+  // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
+  const daily=lootDailyEvent(sourceId);
+  if (daily) yield* recordDaily(accountId,'loot:'+eventId,daily,now);
   // Danh sách đồ vừa quay (có thể rỗng). undefined nghĩa là không ghi: đã ghi trước đó hoặc hết lượt.
   return gifts;
 }
@@ -101,6 +106,7 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
 export function* purgeLoot(now=Date.now()) {
   const cutoff=now-30*24*60*60_000;
   yield query('delete from @loot_receipts where claimed_at<?',cutoff);
+  yield* purgeDaily(now);
 }
 
 export function* rewardPvpVictory(winner,loser,now) {
@@ -195,10 +201,11 @@ export function lootTransactionError(error) {
   throw error;
 }
 
-function addGifts(player,gifts) {
+export function grantGifts(player,gifts) {
   for (const {id,count} of gifts) {
     if (id==='linh-thach') player.currency.linhThach+=count;
-    else if (id==='alchemy:frost') player.cultivation.initiation.alchemy.materials.frost+=count;
+    else if (['alchemy:frost','alchemy:herb','alchemy:core'].includes(id)) player.cultivation.initiation.alchemy.materials[id.slice(8)]+=count;
+    else if (id==='root-fragment') player.cultivation.initiation.rootFragments=(player.cultivation.initiation.rootFragments??0)+count;
     else {
       if (!materialIds.has(id)) throw new Error('Vật phẩm thưởng không tồn tại: '+id);
       player.equipment.materials[id]=(player.equipment.materials[id]??0)+count;
@@ -331,7 +338,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   } else if (action==='use') {
     supply=fieldSupplyById.get(id);
     if (!supply || !player.equipment.materials[id] || !live?.useAllowed) return failure('Chưa thể dùng vật phẩm lúc này.');
-    const kind=['hp','qi','stamina','bleed','cold','heat','poison'].includes(supply.effect)?'combat':'utility';
+    const kind=['hp','qi','stamina','bleed','cold','heat','poison'].includes(supplyEffectBase(supply.effect))?'combat':'utility';
     marker='use:'+kind;
     const [prior]=yield query('select used_at as last from @loot_action_clock where account_id=? and source=?',accountId,marker);
     const cooldown=kind==='combat'?30_000:45_000;
@@ -369,7 +376,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
     gifts=[exchange.gift];
     spend(exchange.cost.id,exchange.cost.count);
   }
-  addGifts(player,gifts);
+  grantGifts(player,gifts);
   if (getLive && (['harvest','collection','exchange'].includes(action) || action==='crane' && craneSites.some(site=>site.id===id) ||
       branch?.sites.some(site=>site.id===id))) {
     const latest=getLive();
@@ -388,6 +395,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
   for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
+  if (['harvest','brew','smith'].includes(action)) yield* recordDaily(accountId,`${action}:${id}:${now}`,{kind:action,target:id},now);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
     ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
       ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),

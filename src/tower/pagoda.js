@@ -561,6 +561,11 @@ const chimeCache=createArtCache(chimeBounds);
 export function drawPagoda(g,item,time,reduced) {
   const t=reduced?0:time,frame=reduced?-1:artFrame(time);
   g.drawImage(item.image,-item.w/2,item.anchor-item.h,item.w,item.h);
-  chimeCache(g,frame,c=>drawChimes(c,reduced?0:artTime(frame)));
-  relic(g,t);
+  // Only the spire reaches Trấn Uyên. At the foot of the tower the camera
+  // often sees the bells but none of the relic, including its outer bloom.
+  const {a,b,c,d,e,f}=g.getTransform();
+  const visible=(radius,top,bottom)=>b || c || a<=0 || d<=0 ||
+    (e+a*radius>=0 && e-a*radius<=g.canvas.width && f+d*bottom>=0 && f+d*top<=g.canvas.height);
+  if(visible(156,-318,0)) chimeCache(g,frame,c=>drawChimes(c,reduced?0:artTime(frame)));
+  if(visible(49,-410,-295)) relic(g,t);
 }

@@ -2,6 +2,7 @@ import {canvas,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,contour,diamond,outline,path,TAU,wash} from './inlay-art.js';
 import {ritualPondEdge,ritualPondOutline,ritualPonds,pondRimWidth as waterline} from './plaza-layout.js';
 import {jewel} from './seal-stone-art.js';
+import {drawStaticSprite} from './static-sprite.js';
 
 const ink='#112337',brass='#d4a668',jade='#8affe2';
 const basins=ritualPonds.map((pond,index)=>({
@@ -244,7 +245,7 @@ export function drawCourtPonds(ctx,x,y,w,h,time,reduced,hero) {
     const t=(reduced?0:time)+index*4.37;
     ctx.save();
     ctx.imageSmoothingEnabled=ctx.getTransform().a<2;
-    ctx.drawImage(art.bed,art.left,art.top,art.w,art.h);
+    drawStaticSprite(ctx,art.bed,art.left,art.top,art.w,art.h);
     path(ctx,water);
     ctx.clip();
     for(let i=0;i<shoal.length;i++) koi(ctx,pond,shoal[i],i,t);
@@ -252,7 +253,7 @@ export function drawCourtPonds(ctx,x,y,w,h,time,reduced,hero) {
       surface(ctx,basin,t);
       footsteps(ctx,pond,hero,time);
     }
-    ctx.drawImage(art.pads,art.left,art.top,art.w,art.h);
+    drawStaticSprite(ctx,art.pads,art.left,art.top,art.w,art.h);
     ctx.restore();
   }
 }

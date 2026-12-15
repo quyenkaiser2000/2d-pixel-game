@@ -1,4 +1,5 @@
 import {canvas,pixel,randomFrom} from '../engine/pixels.js';
+import {graphics} from '../engine/graphics.js';
 import {createCloudLight,createSoftLayer,vaporNoise} from './cloud-light.js';
 
 const tau=Math.PI*2;
@@ -91,7 +92,9 @@ function newWisp(random) {
 function drawWisps(g,b,sky,group) {
   const {x,y,rx,ry,tint,points,glow}=group;
   if(!visible(b,x,y,rx+45,ry+60)) return;
-  for(const {dx,dy,phase,speed,drift,rise,size} of points) {
+  const count=Math.round(points.length*graphics.particles/100);
+  for(let i=0;i<count;i++) {
+    const {dx,dy,phase,speed,drift,rise,size}=points[i];
     const life=(phase+sky.time*speed)%1,angle=(life+phase)*tau;
     const px=x+rx*dx+(life-.5)*drift+Math.sin(angle)*7;
     const py=y+ry*dy-life*rise+Math.cos(angle*1.28)*5;
@@ -115,7 +118,7 @@ function drawWisps(g,b,sky,group) {
 
 // Shafts, mist, and light pools are specified in map coordinates. Composite
 // just the soft layers on a coarse world-aligned grid, never the pixel art.
-export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}) {
+export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[],drawPool}) {
   const frame=createCloudLight(seed,ambient),random=randomFrom(seed);
   const glow={},rays={},mist=[0,1,2].map(paintMist);
   const halo=tint=>glow[tint]??=radial(colors[tint]);
@@ -140,7 +143,8 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
 
   function drawGround(g,b,sky) {
     g.save();
-    sky.drawGround(g,b);
+    if(graphics.cloudShadow) sky.drawGround(g,b);
+    if(!graphics.light) { g.restore(); return; }
     g.imageSmoothingEnabled=true;
     g.globalCompositeOperation='lighter';
     for(const {x,y,w,glow,opacity,phase} of beams) {
@@ -149,10 +153,12 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
       g.globalAlpha=opacity*sky.sunlightAt(x,y)**3*.37;
       g.drawImage(glow,x+sway-w,y-w*.42,w*2,w*.84);
     }
-    for(const {x,y,rx,ry,power,glow,phase} of pools) {
+    for(const pool of pools) {
+      const {x,y,rx,ry,power,glow,phase}=pool;
       if(!visible(b,x,y,rx,ry)) continue;
       g.globalAlpha=power*(.94+.06*Math.sin(sky.time*1.4+phase));
-      g.drawImage(glow,x-rx,y-ry,2*rx,2*ry);
+      if(drawPool) drawPool(g,glow,x-rx,y-ry,2*rx,2*ry,pool);
+      else g.drawImage(glow,x-rx,y-ry,2*rx,2*ry);
     }
     g.restore();
   }
@@ -170,10 +176,10 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
     }
   }
 
-  const drawAir=createSoftLayer((air,b,sky,hero)=>{
-    sky.drawCanopy(air,b);
-    drawMist(air,b,sky);
-    for(const {x,y,w,h,art,tilt,phase,opacity} of beams) {
+  const compositeAir=createSoftLayer((air,b,sky,hero)=>{
+    if(graphics.cloudShadow) sky.drawCanopy(air,b);
+    if(graphics.mist) drawMist(air,b,sky);
+    if(graphics.rays) for(const {x,y,w,h,art,tilt,phase,opacity} of beams) {
       const offset=h*tilt;
       if(!visible(b,x-offset*.4,y-h*.36,(w+offset)*.5+10,h*.5)) continue;
       const sway=Math.sin(sky.time*.24+phase)*8;
@@ -192,8 +198,11 @@ export function createMountainAir({seed,ambient,shafts,banks,lights=[],wisps=[]}
     }
   });
 
+  function drawAir(g,b,sky,hero) {
+    if(graphics.cloudShadow || graphics.mist || graphics.rays) compositeAir(g,b,sky,hero);
+  }
   function drawWispsBehindPlayer(g,b,sky) {
-    if(sky.reduced) return;
+    if(sky.reduced || !graphics.particles) return;
     g.save();
     g.imageSmoothingEnabled=true;
     g.globalCompositeOperation='lighter';

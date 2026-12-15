@@ -1,5 +1,6 @@
 import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,TAU,wash} from './inlay-art.js';
+import {createFlameStamp} from '../../effects/flame-stamp.js';
 
 // U Minh Chân Hỏa. Heights are positive above the water in the seal bowl.
 const sin=Math.sin,cos=Math.cos;
@@ -8,7 +9,7 @@ const dusk=['#3f307e','#5246c2','#787aff','#afaaff','#e6ebff'];
 
 function stroke(g,x,h,r,color) {
   const l=Math.round(x-r),right=Math.round(x+r);
-  pixel(g,l,-h,right-l+1,1,color);
+  g.span(l,-h,right-l+1,color);
 }
 
 function tongue(g,a,height,power) {
@@ -128,7 +129,7 @@ function drawStars(g,a,{runes,release},front) {
 
 // Flatten opaque overlapping strokes before fading behind the player.
 // Reuse one pixel surface across frames, even during an activation.
-let surface;
+let surface,flame;
 function drawSpirit(ctx,a,height,power,state) {
   surface??=canvas(80,96);
   const g=surface.getContext('2d');
@@ -136,10 +137,12 @@ function drawSpirit(ctx,a,height,power,state) {
   g.clearRect(-40,-90,80,96);
   if(!state.reduced) drawInflow(g,a,power);
   drawStars(g,a,state,false);
-  current(g,a,1,height,power);
-  tongue(g,a,height,power);
-  current(g,a,-1,height,power);
-  heart(g,a,height,power);
+  flame??=createFlameStamp(80,96,40,90);
+  current(flame,a,1,height,power);
+  tongue(flame,a,height,power);
+  current(flame,a,-1,height,power);
+  heart(flame,a,height,power);
+  flame.draw(g);
   for(let x=-10;x<=10;x++) {
     const y=Math.round(2*cos(x*.15));
     pixel(g,x,y-1,1,2,sin(5*a+x)>.3?tide[2]:tide[3]);

@@ -2,6 +2,7 @@ import { canvas, detailLine, ellipse, pixel, polygon } from '../engine/pixels.js
 
 const trims = {
   sect:    ['#204d47','#387663','#80b890','#acdfac'],
+  sword:   ['#152548','#345399','#90b6ff','#79dcff'],
   bamboo:  ['#47482b','#747748','#b0b276','#e1d79c'],
   snow:    ['#253e56','#456785','#8daec8','#cbeaf3'],
   desert:  ['#62362d','#a45139','#df8a5e','#f4ba7a'],

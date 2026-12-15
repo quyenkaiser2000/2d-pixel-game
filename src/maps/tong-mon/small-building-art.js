@@ -1,4 +1,5 @@
 import {canvas,clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
+import {drawStaticSprite} from './static-sprite.js';
 import {beam,column,frontRect,lattice,slab} from './architecture-materials.js';
 import {warmLantern} from './gate-art.js';
 import {arc,contour,diamond,outline,TAU,wash} from './inlay-art.js';
@@ -243,7 +244,7 @@ export function drawSmallBuilding(ctx,item,hero,time=0,reduced=false) {
     ctx.imageSmoothingEnabled=true;
     ctx.globalAlpha*=1-.68*cover;
   }
-  ctx.drawImage(image,left,top,w,h);
+  drawStaticSprite(ctx,image,left,top,w,h);
   if(item.bellImage) {
     ctx.save();
     ctx.translate(x,y+bellPivot);
@@ -253,7 +254,7 @@ export function drawSmallBuilding(ctx,item,hero,time=0,reduced=false) {
     ctx.restore();
   }
   if(!lamps) ctx.globalAlpha*=1-.68*cover;
-  ctx.drawImage(roofImage,left,top,w,h);
+  drawStaticSprite(ctx,roofImage,left,top,w,h);
   if(lamps) for(const [dx,dy] of lamps) {
     const radius=17+2*Math.sin(t*2.3+x+dx*.1);
     wash(ctx,x+dx,y+dy,radius,radius*1.14,'#ffa03556');

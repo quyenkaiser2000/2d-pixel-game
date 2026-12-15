@@ -6,7 +6,9 @@ export function bindMobileFeatureMenu(toggle, shortcuts, landscape) {
   const dungeons = navigator.querySelector('#dungeons-button');
   const worldBoss = navigator.querySelector('#world-boss-button');
   const tower = navigator.querySelector('#tower-button');
-  const activities = [worldBoss, dungeons, tower, achievements].filter(Boolean);
+  const daily = navigator.querySelector('#daily-button');
+  const checkin = navigator.querySelector('#checkin-button');
+  const activities = [daily, checkin, worldBoss, dungeons, tower, achievements].filter(Boolean);
   const achievementTools = achievements.parentElement;
   const account = navigator.querySelector('#account-button');
   const settings = navigator.querySelector('#settings-button');

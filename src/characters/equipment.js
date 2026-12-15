@@ -59,12 +59,13 @@ export const equipmentMaterials = Object.freeze([
     id,label:'Mồi Thuần '+name,source:'Đã ngừng sử dụng',available:false
   })),
   {id:'thuc-an-linh-thu',label:'Thức Ăn Linh Thú',source:'Bãi Hạc · Khe Trúc',available:true},
-  {id:'tan-trang-kiem-pho',label:'Tàn Trang Kiếm Phổ',source:'Thông Thiên Tháp',available:true},
+  {id:'tan-trang-kiem-pho',label:'Tàn Trang Kiếm Phổ',source:'Thông Thiên Tháp · dùng chép Phù Hộ Rèn',available:true},
   {id:'long-hac-rung',label:'Lông Hạc Rụng',source:'Bãi lau · Khe Trúc',available:true},
   {id:'linh-vu-so-khai',label:'Linh Vũ Sơ Khai',source:'Cứu Hạc bị thương · Khe Trúc',available:true},
   ...regionalMaterials.map(({id,name,area})=>({id,label:name,source:`${area}${materialSources.has(id)?' · '+materialSources.get(id):''}`,available:materialSources.has(id)})),
   ...huntCosmetics.map(({id,name})=>({id,label:name,source:'Săn quái và thành tích',available:true})),
-  ...smithSupplies.map(({id,name,source})=>({id,label:name,source,available:true})),
+  // Phù Hộ Rèn đã có mục riêng ở cuối danh sách (kèm tỷ lệ rơi).
+  ...smithSupplies.filter(({id})=>id!==enhancementProtectionId).map(({id,name,source})=>({id,label:name,source,available:true})),
   ...fieldSupplies.map(({id,name})=>({id,label:name,source:'Đan Phòng',available:true})),
   ...harvestSites.filter(({id})=>id.startsWith('di-vat-')).flatMap(({map,gifts})=>
     gifts.map(({id,name})=>({id,label:name,source:map,available:true}))),
@@ -72,7 +73,7 @@ export const equipmentMaterials = Object.freeze([
   ...lootCollectibles.filter(({id})=>!studyPlans.some(plan=>plan.id===id)).map(({id,name})=>({id,label:name,source:'Phần thưởng',available:false})),
   {id:'fang', label:'Nanh Tuyết Lang', source:'Tuyết Lang', available:true},
   {id:'hide', label:'Da Tuyết Lang', source:'Tuyết Lang', available:true},
-  {id:'frost', label:'Hàn tinh', source:'Tuyết Lang', available:true},
+  {id:'frost', label:'Hàn tinh', source:'Tuyết Lang · Rừng Tuyết · Động Băng Mạch', available:true},
   {id:'thorn', label:'Gai Phong Nha', source:'Phong Nha Trư · Xích Phong Sa Mạc', available:true},
   {id:'scale', label:'Vảy Hàn Tinh', source:'Điểm thu bên hang dơi · Động Băng Mạch', available:true},
   {id:'moon', label:'Tơ Nguyệt Ảnh', source:'Nguyệt Ảnh Chu · Liên Vụ Đàm', available:true},

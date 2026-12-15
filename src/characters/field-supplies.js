@@ -12,8 +12,15 @@ export const fieldSupplies=[
   supply('linh-hoa-dang','Linh Hỏa Đăng','Soi sáng lối trong Động Băng Mạch trong 60 giây.',{'truc-bi':1,'hoa-tinh':1},'light'),
   supply('khinh-hanh-phu','Khinh Hành Phù','Tăng tốc chạy ngoài giao tranh trong 45 giây.',{'truc-bi':1,'day-hai-dang':2},'speed'),
   supply('tu-linh-huong','Tụ Linh Hương','Tích thêm linh khí bằng một nhịp tĩnh tu ngắn ở Linh Trì.',{herb:2,'linh-lo':2},'cultivation'),
-  supply('dan-yeu-huong','Dẫn Yêu Hương','Gọi lại một quái thường đã bị hạ ở bãi săn gần bạn.',{herb:2,'hai-diem':1},'lure')
+  supply('dan-yeu-huong','Dẫn Yêu Hương','Gọi lại một quái thường đã bị hạ ở bãi săn gần bạn.',{herb:2,'hai-diem':1},'lure'),
+  // Bản mạnh dùng nguyên liệu thủ lĩnh và vùng biển, chung hồi chiêu với bản thường.
+  supply('dai-hoi-xuan-dan','Đại Hồi Xuân Đan','Hồi 50% máu tối đa trong PvE.',{herb:3,'lien-tam-chau':1},'hp-major'),
+  supply('hai-linh-khi-dan','Hải Linh Khí Đan','Hồi 60% chân khí tối đa trong PvE.',{herb:2,'hai-linh-chau':1},'qi-major'),
+  supply('lam-trieu-tan','Lam Triều Tán','Hồi 70% thể lực tối đa trong PvE.',{herb:1,'lam-trieu-sa':2},'stamina-major')
 ];
+// Hiệu ứng gốc và mức hồi của bản mạnh.
+export const supplyEffectBase=effect=>effect?.endsWith('-major')?effect.slice(0,-6):effect;
+export const supplyRestoreShare=effect=>({hp:.25,qi:.3,stamina:.35,'hp-major':.5,'qi-major':.6,'stamina-major':.7})[effect];
 export const fieldSupplyById=new Map(fieldSupplies.map(item=>[item.id,item]));
 
 export const fieldPeaceMs=5000;

@@ -48,6 +48,8 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const commitGain=active && (rateChanged || expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
     player.cultivation.progress===1);
   let changed=commitGain && gained;
+  // Số giây vận công vừa được chốt, để Nhật Vụ tính việc Tĩnh tu.
+  const practiced=commitGain && gained ? Math.floor(Math.max(0,until-state.started)/1000) : 0;
   if (commitGain) delete state.started;
   if (expired || interrupted || ['stop','release','revoke','disconnect','advance'].includes(action) || player.cultivation.progress===1) active=false;
   if (starting && canAct && canCultivateTier(player) && player.cultivation.progress<1 && !active) {
@@ -124,7 +126,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
-  return {status:200,state:next,progress,view:{
+  return {status:200,state:next,progress,practiced,view:{
     at:now, active, spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,

@@ -1,8 +1,10 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {swordExitStair,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
-import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,jadeCourtStone} from './masonry-art.js';
+import {drawRetainingEdge} from './masonry-art.js';
 import {arc,beveled,diamond,outline,wash} from './inlay-art.js';
 import {jewel,stoneCourse} from './seal-stone-art.js';
+import {swordStairStone} from './van-kiem-architecture.js';
+import {swordPalette} from './van-kiem-palette.js';
 
 /* Vấn Kiếm Phong dựng lại theo ảnh mẫu:
    bệ điện cao phía bắc → nền vuông nâng cao có lan can → sân tròn giữa → bốn hồ sen bốn góc
@@ -18,15 +20,16 @@ const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 const tint=(c,k)=>c.map(v=>v+k);
 
+const {ink,lapis,ice,silver,gold,ivory}=swordPalette;
 const S={
-  tiles:['#d2cebd','#dbd7c6','#c8c4b3','#d6d2c0','#cdc9b7'].map(rgb),
-  warm:['#ddd3b8','#e4dabf','#d3c9ae','#dad0b4'].map(rgb),
-  granite:['#9da39c','#a8aea6','#939a94','#a2a8a0'].map(rgb),
-  wall:['#8c938d','#979e97','#838a85','#909790'].map(rgb),
-  mortar:rgb('#8f8c7f'),
-  copeTop:rgb('#f0ecdc'), cope:rgb('#d6d2c1'), copeDark:rgb('#5c605a'),
-  deep:rgb('#103852'), shallow:rgb('#459f94'), sheen:rgb('#a3f8df'), moss:rgb('#6f8f5f'),
-  ledge:rgb('#233948'), wetStone:rgb('#385d62'), reflection:rgb('#13283c')
+  tiles:['#aec0d5','#bdcde1','#a7bad3','#b8cadd',silver].map(rgb),
+  terrace:['#b0bfd8','#bbcae1','#a1b5cd','#b0c2da'].map(rgb),
+  granite:['#8498b9','#8ca5c8','#7e92b3','#8ba2bf'].map(rgb),
+  wall:['#627699','#6e82a1','#506789','#697f9f'].map(rgb),
+  mortar:rgb('#647893'),
+  copeTop:rgb('#e3edfa'), cope:rgb('#c7d3e3'), copeDark:rgb('#374e6b'),
+  deep:rgb('#102950'), shallow:rgb('#407fb0'), sheen:rgb('#a1e6ff'), moss:rgb('#6f8f5f'),
+  ledge:rgb('#192c4b'), wetStone:rgb('#355579'), reflection:rgb(ink)
 };
 
 const {x:CX,y:CY,plaza,coping,platform:PL,plinth:PN,arms,openings,spouts}=swordPlaza;
@@ -92,7 +95,7 @@ function paintComplex(ctx) {
         if(hash(bx,ly>9?7:8)<.25 && ly>12) c=mix(c,S.moss,.5);
       } else {
         const e=Math.min(px-PN.x,PN.x+PN.w-px,py-PN.y);
-        c=e<2?S.copeDark.slice():e<4?S.copeTop.slice():e<7?S.cope.slice():brick(px,py,PN.x,PN.y,48,16,S.warm,11);
+        c=e<2?S.copeDark.slice():e<4?S.copeTop.slice():e<7?S.cope.slice():brick(px,py,PN.x,PN.y,48,16,S.terrace,11);
       }
     } else if(inPlat) {
       const edge=Math.min(px-PL.x,PR-px,PB-py,py-PL.y);
@@ -127,12 +130,12 @@ function paintComplex(ctx) {
   }
   g.putImageData(img,0,0);
   const baseShadow=ctx.createLinearGradient(0,PB+17,0,PB+39);
-  baseShadow.addColorStop(0,'#0b2332ce');
-  baseShadow.addColorStop(1,'#0b233200');
+  baseShadow.addColorStop(0,ink+'ce');
+  baseShadow.addColorStop(1,ink+'00');
   pixel(ctx,PL.x,PB+17,PL.w,22,baseShadow);
   const sideShadow=ctx.createLinearGradient(PR,0,PR+19,0);
-  sideShadow.addColorStop(0,'#0b2332ad');
-  sideShadow.addColorStop(1,'#0b233200');
+  sideShadow.addColorStop(0,ink+'ad');
+  sideShadow.addColorStop(1,ink+'00');
   pixel(ctx,PR,PL.y+9,19,PL.h+13,sideShadow);
   ctx.drawImage(art,left,top);
 }
@@ -177,9 +180,8 @@ function pondPlants(ctx) {
 
 // The stone coping projects towards the viewer. The shadow and the lower
 // course meet at ground level, so all four corners can share a single post.
-const ink='#142c3a',silver='#d0dfcb',gold='#d2ab69';
-const slate=['#3e5962','#708e8b','#21384a','#638181','#b4c9b1'];
-const pale=['#65817d','#8da49a','#3b525e','#97aca0',silver];
+const slate=['#32476d','#7388a9','#1e304d','#576e95',silver];
+const pale=['#5a7394','#90a2bd','#324562','#94aec8','#e0ebf9'];
 
 function railPost(ctx,x,y,end) {
   ctx.save();
@@ -190,11 +192,11 @@ function railPost(ctx,x,y,end) {
   stoneCourse(ctx,0,6.5,5.5,3,15,18,pale);
   stoneCourse(ctx,0,5.5,4.5,2,18,20,slate);
   pixel(ctx,-4,-13,8,1,gold);
-  jewel(ctx,0,-7,1.6,2.7,'#7fd4bb');
+  jewel(ctx,0,-7,1.6,2.7,ice);
   if(end) {
     diamond(ctx,0,-20,3.8,2,gold);
-    jewel(ctx,0,-23,2.6,4.7,'#69ead7');
-    wash(ctx,0,-23,10,13,'#63e9de52');
+    jewel(ctx,0,-23,2.6,4.7,ice);
+    wash(ctx,0,-23,10,13,ice+'52');
   } else diamond(ctx,0,-20,2.8,1.5,silver);
   ctx.restore();
 }
@@ -203,17 +205,17 @@ function frontRail(ctx,x,right,y,count) {
   const w=right-x,span=w/count;
   pixel(ctx,x,y-1,w,5,'#132d4066');
   pixel(ctx,x,y-15,w,16,ink);
-  for(const [dy,h,tint] of [[-15,3,'#829e96'],[-15,1,silver],[-12,2,'#344d5c'],[-10,1,gold],
-    [-8,5,'#37565e'],[-2,1,'#899e8f'],[-1,1,'#536d73']]) pixel(ctx,x,y+dy,w,h,tint);
+  for(const [dy,h,tint] of [[-15,3,'#8097bd'],[-15,1,silver],[-12,2,'#314866'],[-10,1,gold],
+    [-8,5,'#3d5685'],[-2,1,'#8599b9'],[-1,1,'#4d6488']]) pixel(ctx,x,y+dy,w,h,tint);
   for(let i=0;i<count;i++) {
     const u=x+span*(i+.5),v=y-5.5,half=span/2-6;
-    polygon(ctx,'#163943',beveled(u,v,half,2.8,2));
+    polygon(ctx,lapis,beveled(u,v,half,2.8,2));
     for(const side of [-1,1]) {
       outline(ctx,[[u+side*3,v+1],[u+side*(half-4),v+1],[u+side*(half-2),v-1]],
-        '#a8966b',1,false);
+        '#c79863',1,false);
     }
     diamond(ctx,u,v,4.5,2.5,gold);
-    diamond(ctx,u,v,2.3,1.5,'#7fe0c7');
+    diamond(ctx,u,v,2.3,1.5,ice);
     if(i) railPost(ctx,x+i*span,y,false);
   }
 }
@@ -223,20 +225,21 @@ function sideRail(ctx,x,back,front,side) {
   const count=Math.max(1,Math.round(h/39));
   // A foreshortened cap with the same mitre and width as the front posts.
   pixel(ctx,x-5,y,10,h+14,ink);
-  pixel(ctx,x-4,y,8,h,'#607e7e');
+  pixel(ctx,x-4,y,8,h,'#617aa1');
   pixel(ctx,x-3,y,1,h,silver);
-  pixel(ctx,x+3,y,1,h,'#2c4855');
-  pixel(ctx,x-2,y,4,h,'#274b54');
-  pixel(ctx,x-side,y,1,h,'#a48b60');
+  pixel(ctx,x+3,y,1,h,'#273759');
+  pixel(ctx,x-2,y,4,h,lapis);
+  pixel(ctx,x-side,y,1,h,'#c79863');
   for(let i=0;i<count;i++) {
     const v=back+h*i/count;
-    jewel(ctx,x,v+h/(2*count)-12,1.65,4.25,'#77c7bb');
+    jewel(ctx,x,v+h/(2*count)-12,1.65,4.25,ice);
     if(i) railPost(ctx,x,v,false);
   }
 }
 
 function southButtresses(ctx,x,stair,y) {
-  for(let i=0;i<=5;i++) {
+  // The last bay ends at the sloping stair cheek.
+  for(let i=0;i<5;i++) {
     const u=x+(stair-x)*i/5;
     if(spouts.some(spout=>Math.abs(spout.x-u)<16)) continue;
     ctx.save();
@@ -245,7 +248,7 @@ function southButtresses(ctx,x,stair,y) {
     stoneCourse(ctx,0,7,5,2,-22,-18,slate);
     stoneCourse(ctx,0,5,4,2,-18,-2,slate);
     stoneCourse(ctx,0,7,5,2,-4,0,pale);
-    jewel(ctx,0,12,1.5,3,'#78aeab');
+    jewel(ctx,0,12,1.5,3,ice);
     ctx.restore();
   }
 }
@@ -285,36 +288,36 @@ function spoutsAndStreams(ctx) {
       for(const side of [-1,1]) {
         const bank=x+side*(7+random()*2+spill);
         pixel(ctx,bank-3,y,7,1,'#132e3c9f');
-        pixel(ctx,bank-2,y,5,1,'#546f6b');
-        pixel(ctx,bank-1,y,2,1,'#7a927c');
+        pixel(ctx,bank-2,y,5,1,'#536680');
+        pixel(ctx,bank-1,y,2,1,'#7b90a2');
         if(random()<.15 && t<.93) {
           const px=bank+side*(3+random()*3),r=1.7+random()*3.2;
           ellipse(ctx,'#162c39',px,y+1,r,r*.6);
-          polygon(ctx,random()<.5?'#476265':'#6b8173',beveled(px,y,r,r*.6,r*.31));
-          pixel(ctx,px-r*.6,y-1,r,1,'#adbfa1');
+          polygon(ctx,random()<.5?'#435975':'#697f99',beveled(px,y,r,r*.6,r*.31));
+          pixel(ctx,px-r*.6,y-1,r,1,silver);
         }
       }
-      pixel(ctx,x-6-spill*2,y,12+spill*4,1,'#163a47');
-      pixel(ctx,x-5-spill*2,y,10+spill*4,1,'#38827f');
-      pixel(ctx,x-2+Math.sin(y*.19),y,5,1,'#286372');
-      if(random()<.3) pixel(ctx,x+(random()<.5?-5:3),y,2,1,'#94ccba');
-      if(spill) pixel(ctx,x-6-spill,y,12+2*spill,1,'rgba(150,233,227,'+spill*.7+')');
+      pixel(ctx,x-6-spill*2,y,12+spill*4,1,'#192f52');
+      pixel(ctx,x-5-spill*2,y,10+spill*4,1,'#397eab');
+      pixel(ctx,x-2+Math.sin(y*.19),y,5,1,'#2c598e');
+      if(random()<.3) pixel(ctx,x+(random()<.5?-5:3),y,2,1,'#98cafa');
+      if(spill) pixel(ctx,x-6-spill,y,12+2*spill,1,'rgba(166,222,255,'+spill*.7+')');
     }
     const {x,y,rx,ry}=pool;
     const rear=beveled(x,y,rx+5,ry+3,8);
-    polygon(ctx,'#223d46',rear);
+    polygon(ctx,'#263953',rear);
     outline(ctx,rear,ink,2);
-    polygon(ctx,'#204d59',beveled(x,y,rx,ry,7));
-    ellipse(ctx,'#307a7b',x,y+1,rx-2,ry-2);
-    arc(ctx,x,y+1,rx-4,ry-4,0,Math.PI,'#83c6bf',1);
+    polygon(ctx,'#1d406f',beveled(x,y,rx,ry,7));
+    ellipse(ctx,'#3072a4',x,y+1,rx-2,ry-2);
+    arc(ctx,x,y+1,rx-4,ry-4,0,Math.PI,ice,1);
     const exit=swordRunoffX(sp,y+ry);
-    pixel(ctx,exit-5,y+4,10,ry+1,'#368487');
+    pixel(ctx,exit-5,y+4,10,ry+1,'#397eab');
     for(const side of [-1,1]) {
       const section=[[exit+side*6,y+ry+3],[x+side*(rx-3),y+ry+3],
         [x+side*(rx+5),y+ry-5],[x+side*(rx+5),y-3]];
       outline(ctx,section,ink,6,false);
-      outline(ctx,section,'#658780',4,false);
-      outline(ctx,section.map(([u,v])=>[u,v-1]),'#c1d9b8',1,false);
+      outline(ctx,section,'#687da6',4,false);
+      outline(ctx,section.map(([u,v])=>[u,v-1]),silver,1,false);
       diamond(ctx,x+side*16,y+ry+3,2.5,1.5,gold);
     }
   }
@@ -326,7 +329,7 @@ function dragonHeads(ctx) {
     ctx.translate(x,wall+8);
     ellipse(ctx,'#142a3a9e',2,2,20,9);
     const stone=beveled(0,-1,14,10,5);
-    polygon(ctx,'#2c515b',stone);
+    polygon(ctx,lapis,stone);
     outline(ctx,stone,ink,2);
     for(const side of [-1,1]) {
       ctx.save();
@@ -334,33 +337,30 @@ function dragonHeads(ctx) {
       const horn=[[6,-4],[13,-6],[15,-12],[21,-15],[18,-10],[17,-5],[10,-1]];
       polygon(ctx,'#966c48',horn);
       outline(ctx,horn,ink,1.8);
-      outline(ctx,horn.slice(0,4),'#ffdb87',1.4,false);
-      polygon(ctx,'#738e82',[[0,-7],[6,-11],[13,-5],[9,1],[2,3],[0,-1]]);
-      polygon(ctx,'#3d6363',[[10,-6],[13,-5],[9,2],[2,3],[0,0]]);
+      outline(ctx,horn.slice(0,4),ivory,1.4,false);
+      polygon(ctx,'#738db9',[[0,-7],[6,-11],[13,-5],[9,1],[2,3],[0,-1]]);
+      polygon(ctx,'#3d5886',[[10,-6],[13,-5],[9,2],[2,3],[0,0]]);
       outline(ctx,[[0,-7],[6,-11],[13,-5]],silver,1.3,false);
       polygon(ctx,ink,[[3,-4],[10,-6],[7,-2],[4,-2]]);
-      pixel(ctx,5,-4,3,1,'#95ffe1');
+      pixel(ctx,5,-4,3,1,ice);
       outline(ctx,[[6,3],[11,3],[14,0],[19,0],[20,3],[17,4]],gold,1.3,false);
       ctx.restore();
     }
-    jewel(ctx,0,-7,2,3.5,'#92f6d8');
-    polygon(ctx,'#749b92',beveled(0,0,6,4,2));
+    jewel(ctx,0,-7,2,3.5,ice);
+    polygon(ctx,'#829fc7',beveled(0,0,6,4,2));
     polygon(ctx,ink,beveled(0,1,5,3,2));
-    pixel(ctx,-3,0,6,2,'#58b3b7');
-    pixel(ctx,-2,0,4,1,'#c9f9eb');
+    pixel(ctx,-3,0,6,2,'#58b3d7');
+    pixel(ctx,-2,0,4,1,'#cef5ff');
     ctx.restore();
   }
 }
 
 export function drawVanKiemPlaza(ctx) {
   paintComplex(ctx);
-  const {x,width}=swordExitStair, cheek=4,half=width/2+cheek;
-  drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,jadeCourtStone,313);
-  drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,jadeCourtStone,314);
+  const {x,topWidth}=swordExitStair,half=topWidth/2+4;
+  drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,swordStairStone,313);
+  drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,swordStairStone,314);
   spoutsAndStreams(ctx);
-  drawStairFootShadow(ctx,swordExitStair,cheek,courtStone);
-  drawMasonryFlight(ctx,swordExitStair,courtStone);
-  drawMasonryCheeks(ctx,swordExitStair,cheek,courtStone);
   pondPlants(ctx);
 }
 
@@ -373,15 +373,15 @@ export function drawWaterfall(ctx,{x,y,w,length},time) {
   const top=y-2;
   for(let k=0;k<length;k+=2) {
     const spread=w+6+k*.16, a=Math.max(0,.5-k/length*.5);
-    pixel(ctx,x-spread/2,top+k,spread,2,`rgba(120,176,186,${a})`);
+    pixel(ctx,x-spread/2,top+k,spread,2,`rgba(112,165,225,${a})`);
   }
   for(let k=0;k<length;k++) {
     const spread=w+k*.12, fade=Math.max(0,1-k/length);
     const py=top+k, wl=Math.sin(k*.21+time*5)*1.4, wr=Math.sin(k*.17-time*4.3+1)*1.4;
     const a=.85*fade+.05;
-    pixel(ctx,x-spread/2+wl,py,spread-wl+wr,1,`rgba(170,214,220,${a*.85})`);
-    pixel(ctx,x-spread/2+wl,py,2,1,`rgba(84,134,142,${a})`);
-    pixel(ctx,x+spread/2+wr-2,py,2,1,`rgba(84,134,142,${a})`);
+    pixel(ctx,x-spread/2+wl,py,spread-wl+wr,1,`rgba(170,214,255,${a*.85})`);
+    pixel(ctx,x-spread/2+wl,py,2,1,`rgba(73,123,177,${a})`);
+    pixel(ctx,x+spread/2+wr-2,py,2,1,`rgba(73,123,177,${a})`);
     if((k+Math.floor(time*40))%9===0) pixel(ctx,x-spread/2+wl+3,py,spread-6,1,`rgba(255,255,255,${a*.35})`);
   }
   for(let s=0;s<Math.max(3,w/2);s++) {
@@ -414,10 +414,10 @@ export function drawKoi(ctx,{cx,cy,ax,ay,phase,speed,color},time,reduced) {
     const tailX=x-ux*16,tailY=y-uy*16;
     for(const side of [-1,1]) {
       const wx=tailX-uy*side*3,wy=tailY+ux*side*2;
-      if(swordPondAt(wx,wy) && swordPondAt(x,y)) detailLine(ctx,x,y,wx,wy,'#d0f7e54e');
+      if(swordPondAt(wx,wy) && swordPondAt(x,y)) detailLine(ctx,x,y,wx,wy,'#cbeaff4e');
     }
   }
-  ellipse(ctx,'#12343366',x+1,y+2,5,2);
+  ellipse(ctx,'#102b5166',x+1,y+2,5,2);
   for(let k=0;k<6;k++) {
     const px=x-ux*k*1.6+(-uy)*wag*k*.12, py=y-uy*k*1.6+ux*wag*k*.12;
     pixel(ctx,px-1,py-1,k<4?3:2,k<4?2:1,k===1&&color==='kohaku'?'#f4f0e6':color==='gold'?'#f0b54a':'#e86a3a');

@@ -5,6 +5,7 @@ import {gateFootings} from './scenery-collision.js';
 import {carveStone,etch,jewel,mirrored,scroll,stoneCourse} from './seal-stone-art.js';
 import {gameFont} from '../../engine/game-font.js';
 import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
+import {swordPalette as sword} from './van-kiem-palette.js';
 
 const wood=['#281928','#592735','#a33f30','#db7243'];
 const metal=['#574532','#a87a44','#d4a75d','#ffe0a0'];
@@ -306,10 +307,21 @@ function paintMountainGateLight(ctx,time,reduced,cover) {
   ctx.restore();
 }
 
-let lampArt;
+// The two finishes share one carving, but each has its own baked sprite.
+const jadeLamp={
+  basalt,shale,ink:'#162b34',tile:['#1c3841','#246062','#347471','#88a996','#578479'],
+  crest:'#67ffdc',base:'#142d34',edge:'#86a394',jewel:'#67ffe2',glass:'#122e38',rim:'#539486',
+  halo:'#41ffcd54',light:'#5effe0b0',crystal:'#2ac7b4',facet:'#8cffdf',spark:'#bcffed'
+};
+const swordLamp={
+  basalt:[sword.lapis,'#526a92',sword.ink,'#748bb1',sword.silver],
+  shale:['#4a5e7b','#8a9eb7','#2d405e',sword.silver,sword.ivory],
+  ink:sword.ink,tile:[sword.lapis,sword.blue,'#4267a9',sword.silver,'#789cd8'],
+  crest:sword.ice,base:sword.ink,edge:sword.silver,jewel:sword.ice,glass:'#142248',rim:'#7998ce',
+  halo:sword.glow+'72',light:sword.ice+'a9',crystal:'#4688ef',facet:sword.ice,spark:'#caf6ff'
+};
 // Tile courses fan from a raised ridge. Cut the side planes back to expose the eave.
-function lampCanopy(g) {
-  const ink='#162b34';
+function lampCanopy(g,{ink,tile:colors,crest}) {
   polygon(g,ink,[[-17,-66],[-10,-70],[10,-70],[17,-66],[12,-59],[7,-57],[-7,-57],[-12,-59]]);
   const point=(t,v)=>{
     const edge=Math.abs(t);
@@ -320,9 +332,9 @@ function lampCanopy(g) {
     for(let i=-6;i<6;i++) {
       const left=i/6,right=(i+1)/6;
       const tile=[point(left,v),point(right,v),point(right,end),point(left,end)];
-      polygon(g,i>=4?'#1c3841':row===1?'#246062':'#347471',tile);
+      polygon(g,i>=4?colors[0]:row===1?colors[1]:colors[2],tile);
       outline(g,tile,ink,.7);
-      outline(g,[tile[0],tile[3]],i<2?'#88a996':'#578479',.55,false);
+      outline(g,[tile[0],tile[3]],i<2?colors[3]:colors[4],.55,false);
       if(row===2) diamond(g,...point((i+.5)/6,end),.9,.65,'#ddbc82');
     }
   }
@@ -331,57 +343,59 @@ function lampCanopy(g) {
     outline(g,[[0,-71],[5,-72],[10,-68],[17,-66]],'#efbd75',1.2,false);
     scroll(g,15,-65,.42);
   });
-  jewel(g,0,-73,1.8,3.3,'#67ffdc');
+  jewel(g,0,-73,1.8,3.3,crest);
 }
 
-function mountainLampArt() {
+function mountainLampArt(finish) {
+  const {basalt,shale}=finish;
   return carveStone(48,80,10,923,[[-10,-3],[6,-7],[8,-36]],g=>{
     g.translate(0,-2);
     stoneCourse(g,0,15,13,6,0,5,basalt);
     stoneCourse(g,0,13,11,5,5,9,shale);
     stoneCourse(g,0,10,9,4,9,11,brass);
     stoneCourse(g,0,8,8,3,11,34,basalt);
-    polygon(g,'#142d34',beveled(0,-19,4,10,2));
+    polygon(g,finish.base,beveled(0,-19,4,10,2));
     mirrored(g,()=>{
-      outline(g,[[6,-10],[6,-26],[5,-29]],'#86a394',.8,false);
+      outline(g,[[6,-10],[6,-26],[5,-29]],finish.edge,.8,false);
       outline(g,[[0,-11],[3,-16],[3,-21],[0,-26]],'#cd995d',1,false);
     });
-    jewel(g,0,-18.5,1.8,3.6,'#67ffe2');
+    jewel(g,0,-18.5,1.8,3.6,finish.jewel);
     stoneCourse(g,0,10,9,4,32,35,brass);
     stoneCourse(g,0,13,11,5,35,39,shale);
     stoneCourse(g,0,11,9,4,39,42,basalt);
-    polygon(g,'#122e38',beveled(0,-50,10,11,3));
+    polygon(g,finish.glass,beveled(0,-50,10,11,3));
     mirrored(g,side=>{
       pixel(g,8,-60,3,20,'#5a4734');
       pixel(g,8,-60,1,19,side<0?'#ffdc8c':'#c08f54');
-      pixel(g,7,-59,1,17,'#539486');
+      pixel(g,7,-59,1,17,finish.rim);
       outline(g,[[3,-41],[9,-45],[9,-53],[5,-58]],'#cfaa63',1.1,false);
       scroll(g,7,-39,.45);
     });
-    lampCanopy(g);
+    lampCanopy(g,finish);
   });
 }
 
-export function drawMountainLamp(ctx,{x,y,type},time,reduced) {
-  lampArt??=mountainLampArt();
+export function drawMountainLamp(ctx,{x,y,type,theme},time,reduced) {
+  const finish=theme==='sword'?swordLamp:jadeLamp;
+  finish.art??=mountainLampArt(finish);
   ctx.save();
   ctx.translate(x,y);
   if(type==='court-lamp') ctx.scale(.76,.76);
   wash(ctx,3,-1,26,9,'#122530da');
-  ctx.drawImage(lampArt,-24,-80,48,90);
+  ctx.drawImage(finish.art,-24,-80,48,90);
   const pulse=reduced?0:Math.sin(time*1.65+x);
   ctx.translate(0,-51+pulse*.75);
-  wash(ctx,0,0,29+pulse*3,26,'#41ffcd54');
-  wash(ctx,0,0,13,15,'#5effe0b0');
-  diamond(ctx,0,0,5.7,8.7,'#2ac7b4');
-  polygon(ctx,'#8cffdf',[[-5.7,0],[0,-8.7],[0,5]]);
+  wash(ctx,0,0,29+pulse*3,26,finish.halo);
+  wash(ctx,0,0,13,15,finish.light);
+  diamond(ctx,0,0,5.7,8.7,finish.crystal);
+  polygon(ctx,finish.facet,[[-5.7,0],[0,-8.7],[0,5]]);
   diamond(ctx,0,0,2.8,6,'#edfff0');
   diamond(ctx,-1,-2,1.7,2.4,'#fffdd3');
   if(!reduced) for(let i=0;i<5;i++) {
     const age=(time*.3+i*.2+x*.03)%1;
     const dx=(i%2?1:-1)*(7+age*8)+Math.sin(age*5+i)*2;
     const r=Math.sin(age*Math.PI);
-    diamond(ctx,dx,4-age*27,r,r*1.9,i%3?'#bcffed':'#ffe9b3');
+    diamond(ctx,dx,4-age*27,r,r*1.9,i%3?finish.spark:'#ffe9b3');
   }
   ctx.restore();
 }

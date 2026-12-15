@@ -1,0 +1,186 @@
+/* Nút Hằng ngày đứng đầu nhóm Hoạt động, cùng khung với nút Tháp. */
+:is(#daily-button, #checkin-button)[hidden] { display: none !important }
+.minimap-tools :is(#daily-button, #checkin-button) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(35px, 3.7vw, 48px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid #ac8c58;
+  border-radius: 8px;
+  background: radial-gradient(ellipse, #6b4a2b, #2a1c16);
+  box-shadow: inset 0 0 0 2px #3b2a22, 0 2px 5px #070e16a8;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.minimap-tools :is(#daily-button, #checkin-button):is(:hover, :focus-visible) { border-color: #f7d68b; filter: brightness(1.25) }
+.minimap-tools :is(#daily-button, #checkin-button) svg { width: 86% }
+.minimap-tools :is(#daily-button, #checkin-button) span {
+  position: absolute;
+  top: calc(100% + 3px);
+  width: max-content;
+  color: #ffe6ae;
+  text-shadow: 0 1px 3px #060b12;
+  font: 700 11px/1.2 var(--ui-font);
+}
+.hud-shortcuts :is(#daily-button, #checkin-button) svg { width: 23px }
+/* Chấm đỏ khi có quà chờ nhận hoặc chưa điểm danh. */
+:is(#daily-button, #checkin-button)[data-pending]::after {
+  content: "";
+  position: absolute;
+  inset: -3px -3px auto auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5a4a;
+  border: 2px solid #2a1410;
+  animation: daily-pulse 1.6s ease-in-out infinite;
+}
+@keyframes daily-pulse { 50% { transform: scale(1.25); opacity: .7 } }
+@media (prefers-reduced-motion: reduce) { :is(#daily-button, #checkin-button)[data-pending]::after { animation: none } }
+
+.daily-dialog {
+  width: min(860px, calc(100% - 24px));
+  background: linear-gradient(160deg, #2c2a22, #1a2a2c 45%, #101e27);
+  color: #f3e7c6;
+}
+.daily-dialog[data-busy] { cursor: progress }
+.daily-dialog h3 { margin: 0; color: #ffe6ae; font-size: 16px }
+.daily-dialog section { margin-block: 12px; padding: 10px 12px; border: 1px solid #6e5c3d; border-radius: 10px; background: #0b1a22b8 }
+.daily-dialog section > header { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.daily-meta { display: flex; justify-content: space-between; gap: 12px; color: #c9d9c9; font-size: 13px }
+.daily-meta [data-daily-reset] { color: #ffd77a; font-variant-numeric: tabular-nums }
+.daily-note { margin: 6px 0; color: #bccbc0; font-size: 12px }
+.daily-dialog button {
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid #8f7a52;
+  border-radius: 6px;
+  background: #1d3a40;
+  color: #fff2cc;
+  font: 700 12px/1.2 var(--ui-font);
+  cursor: pointer;
+}
+.daily-dialog button:is(:hover, :focus-visible):not(:disabled) { border-color: #f7d68b; background: #285059 }
+.daily-dialog button:disabled { opacity: .55; cursor: default }
+.daily-dialog .daily-primary { background: #8a4a22; border-color: #e8b860 }
+.daily-dialog .daily-primary:is(:hover, :focus-visible):not(:disabled) { background: #a65a2a }
+
+/* Lịch điểm danh: mỗi ô là một lần điểm danh trong tháng. */
+.daily-calendar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.daily-day {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  min-height: 58px;
+  padding: 3px 2px;
+  border: 1px solid #3f5552;
+  border-radius: 7px;
+  background: #142a31;
+}
+.daily-day-number { color: #9fb5ad; font-size: 11px; font-weight: 700 }
+.daily-day[data-big] { border-color: #d9a24a; background: linear-gradient(#3a2d1a, #1b2a2c) }
+.daily-day[data-next] , .daily-day[data-state="next"] { border-color: #ffd77a; box-shadow: 0 0 0 2px #ffd77a55 }
+.daily-day[data-state="done"] { opacity: .55 }
+.daily-day[data-state="done"]::after {
+  content: "✓";
+  position: absolute;
+  inset: 2px 4px auto auto;
+  color: #7ff0a8;
+  font-weight: 900;
+}
+
+.daily-gift { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: #fff0c4 }
+.daily-gift img { width: 22px; height: 22px; image-rendering: pixelated }
+
+/* Timeline Cống hiến: thanh 0–100 và 5 mốc. */
+.daily-points { color: #ffd77a; font-size: 18px; font-variant-numeric: tabular-nums }
+.daily-track { position: relative; margin: 14px 8px 4px; padding-top: 10px }
+.daily-track > i {
+  display: block;
+  height: 10px;
+  border: 1px solid #6e5c3d;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e8a13a, #ffe08a) 0 0 / var(--daily-progress, 0%) 100% no-repeat, #0a161c;
+}
+.daily-track ol { position: relative; height: 92px; margin: 0; padding: 0; list-style: none }
+.daily-mark {
+  position: absolute;
+  top: -22px;
+  left: var(--at);
+  translate: -100% 0;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  padding-top: 18px;
+}
+.daily-mark::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -7px;
+  width: 14px;
+  height: 14px;
+  rotate: 45deg;
+  border: 2px solid #6e5c3d;
+  background: #0a161c;
+}
+.daily-mark[data-state="ready"]::before { background: #ffd77a; border-color: #fff2c0; box-shadow: 0 0 8px #ffd77a }
+.daily-mark[data-state="claimed"]::before { background: #4fbf83; border-color: #b8f5cf }
+.daily-mark-gifts { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 130px }
+.daily-dialog .daily-mark[data-state="ready"] .daily-mark-button { background: #8a4a22; border-color: #ffd77a; animation: daily-pulse 1.6s ease-in-out infinite }
+
+/* 7 thẻ việc. */
+.daily-quests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.daily-quest {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid #3f5552;
+  border-radius: 8px;
+  background: #13262d;
+}
+.daily-quest[data-slot="thu-thach"] { border-color: #b4783c; background: linear-gradient(#2c2217, #13262d) }
+.daily-quest[data-done] { border-color: #4fbf83; opacity: .8 }
+.daily-quest-head { display: flex; justify-content: space-between; gap: 6px }
+.daily-quest-head h4 { margin: 0; color: #ffe6ae; font-size: 14px }
+.daily-quest-points { color: #ffd77a; font-weight: 800 }
+.daily-quest-text { margin: 0; color: #d7e2d6; font-size: 12.5px }
+.daily-quest-bar {
+  position: relative;
+  height: 18px;
+  border: 1px solid #45605a;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #3c8f6c, #6fd29b) 0 0 / var(--quest-progress, 0%) 100% no-repeat, #0a161c;
+}
+.daily-quest-bar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000 }
+.daily-quest-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end }
+.daily-quest-actions:empty { display: none }
+.daily-status { min-height: 1.3em; margin: 4px 0 0; color: #c9d9c9 }
+.daily-status[data-tone="error"] { color: #ff9a8a }
+.daily-status[data-tone="ok"] { color: #9ff0b8 }
+
+@media (max-width: 620px), (max-height: 540px) {
+  .daily-track ol { height: 104px }
+  .daily-mark-gifts { max-width: 64px }
+  .daily-calendar { grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)) }
+}
+#checkin-dialog { width: min(620px, calc(100% - 24px)) }
+#checkin-dialog .daily-note { margin: 0 }

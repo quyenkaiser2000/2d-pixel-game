@@ -18,6 +18,7 @@ const regionalIcons=new Set([
 
 const materialAliases={
   'tan-trang-kiem-pho':'ban-ve','hac-bi-kip-vu-ho':'ban-ve',
+  'tung-moc-chi-tuy':'tung-moc-tam','dai-hoi-xuan-dan':'hoi-xuan-tan','hai-linh-khi-dan':'hoi-khi-tan','lam-trieu-tan':'duong-tuc-tan',
   'ngoc-linh-ngu':'trieu-ngoc',
   'ngoc-van-ly':'lien-tam-chau','ngoc-linh-kinh':'bang-mach-tinh-hach','an-hai-kinh':'vo-hai-loa','ngoc-hai-luu':'hai-linh-chau',
   'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',

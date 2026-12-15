@@ -17,6 +17,7 @@ import {bodyArt,drawBodyFrame} from './body-poses.js';
 import {walkCycleFrame} from './swordsman-walk-art.js';
 import {maleCosmeticSkin} from './appearance.js';
 import { clamp, ellipse, pixel, polygon } from '../engine/pixels.js';
+import {graphics} from '../engine/graphics.js';
 import { createEquippedSwordAura } from '../effects/equipped-sword-aura.js';
 import { drawOrbitingTalismans } from '../effects/talisman-orbit.js';
 import { drawTalismanPose, talismanPose, talismanWalkPose } from './talisman-poses.js';
@@ -93,7 +94,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawDashGhosts() {
-    if (reducedEffects.matches) return;
+    if (!graphics.trails || reducedEffects.matches) return;
     const weapon=hero.talismanStance || hero.bodyStance ? undefined : equippedSwordVisual();
     for (const ghost of dashGhosts) {
       if (ghost.age>=ghost.life) continue;
@@ -156,7 +157,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   }
 
   function drawAfterimages() {
-    if (hero.bodyStance || hero.talismanStance || reducedEffects.matches) return;
+    if (!graphics.trails || hero.bodyStance || hero.talismanStance || reducedEffects.matches) return;
     const weapon=equippedSwordVisual();
     for (const image of afterimages) {
       if (image.age>=image.life) continue;

@@ -9,7 +9,7 @@ import {canWalk as retreatWalk} from '../src/maps/tieu-vu/layout.js';
 import {walkable as marketWalk} from '../src/maps/vong-trieu/layout.js';
 import {advanceKheDrill,counterKheDrill,startKheDrill} from './khe-truc-drill.mjs';
 import {kheDrillMap} from '../src/maps/khe-truc-drill.js';
-import {fieldPeaceMs,fieldSpeedActive} from '../src/characters/field-supplies.js';
+import {fieldPeaceMs,fieldSpeedActive,supplyEffectBase,supplyRestoreShare} from '../src/characters/field-supplies.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {createRegionalHunts} from './regional-hunts.mjs';
 import {huntSpecies} from '../src/maps/regional-hunts.js';
@@ -2594,6 +2594,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player?.play.tab===tab) return craneCapture.begin(player,site,Date.now());
   }
   function canUseLoot(hash,effect) {
+    effect=supplyEffectBase(effect);
     const player=activeLootPlayer(hash), now=Date.now();
     if (!player || player.health.deadUntil>now || player.state.mt || player.health.meditator) return false;
     const peaceful=now-player.health.lastCombatAt>=fieldPeaceMs;
@@ -2638,18 +2639,20 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
   function useLoot(player,effect,origin) {
     if (player.map!==origin.map) return {};
+    const share=supplyRestoreShare(effect);
+    effect=supplyEffectBase(effect);
     if (effect==='qi') {
       const qi=player.bossSkills??player.wolfBattle;
-      qi?.restoreQi(player.stats.maxQi*.3);
+      qi?.restoreQi(player.stats.maxQi*share);
       return qi ? {qi:qi.qi()} : {};
     }
     if (effect==='stamina') {
-      player.caveMotion?.recoverStamina(player.stats.maxStamina*.35);
+      player.caveMotion?.recoverStamina(player.stats.maxStamina*share);
       return player.caveMotion ? {stamina:player.caveMotion.stamina()} : {};
     }
     if (effect==='hp') {
       const {maxHp}=player.stats;
-      player.health.hp=Math.min(maxHp,player.health.hp+Math.ceil(maxHp*.25));
+      player.health.hp=Math.min(maxHp,player.health.hp+Math.ceil(maxHp*share));
       void healthStore.flush(player.health);
     } else if (effect==='speed') player.lootSpeedUntil=Date.now()+45_000;
     else if (effect==='bleed') player.iceBatBleed=undefined;

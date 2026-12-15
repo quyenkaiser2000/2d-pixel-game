@@ -1,4 +1,5 @@
 import {appendRemoteCast,createSwordCrowdFx} from '../effects/sword-crowd-fx.js';
+import {graphics} from '../engine/graphics.js';
 import {conMount,getMount,isMounted} from '../characters/mounts.js';
 import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
 import {playCombatCue} from '../effects/combat-sound.js';
@@ -132,7 +133,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const remoteGuardians = new Map();
   let slowAbilityFrames = 0;
   const drawCrowd = createSwordCrowdFx();
-  const abilityDetail = {get matches() { return reducedEffects.matches || slowAbilityFrames >= 4; }};
+  const abilityDetail = {get matches() {
+    return reducedEffects.matches || graphics.skills === 'low' ||
+      (graphics.skills === 'auto' && slowAbilityFrames >= 4);
+  }};
   const swordFx = createFlyingSwordFx(abilityDetail);
   const domainCasts = [];
   const domainFx = createSwordDomainFx(abilityDetail);

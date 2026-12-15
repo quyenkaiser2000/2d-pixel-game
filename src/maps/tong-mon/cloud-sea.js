@@ -77,7 +77,24 @@ function valleyMask(land) {
       g.stroke();
     }
   }
-  return mask;
+  // A fully opaque island hides both decks and the cranes. Keep conservative
+  // bounds for each strip of the valley, including the bilinear filter fringe.
+  const strips=[];
+  for(let y=0;y<mask.height;y+=12) {
+    let start=-1;
+    for(let x=0;x<=mask.width;x++) {
+      let visible=false;
+      for(let v=y;x<mask.width && v<Math.min(y+12,mask.height);v++) {
+        if(tex.data[(v*mask.width+x)*4+3]) {visible=true;break;}
+      }
+      if(visible && start<0) start=x;
+      if(!visible && start>=0) {
+        strips.push([start*step-12,y*step-north-12,x*step+12,(y+12)*step-north+12]);
+        start=-1;
+      }
+    }
+  }
+  return {mask,strips};
 }
 
 // Distant cranes fly below the peaks. Composite them into the valley mask
@@ -112,13 +129,28 @@ function drawCranes(g,{x,y,width,height},t) {
 }
 
 export function createCloudSea(land) {
-  const mask=valleyMask(land);
+  const {mask,strips}=valleyMask(land);
   const far=cloudDeck(8217,1202,396),near=cloudDeck(6351,808,287);
-  return createSoftLayer((g,b,{time,reduced})=>{
+  const draw=createSoftLayer((g,b,{time,reduced},view)=>{
     far(g,b,time*6,time*.73,.84);
-    if(!reduced) drawCranes(g,b,time);
+    if(!reduced) drawCranes(g,view,time);
     near(g,b,time*13,time*1.4,.62);
     g.globalCompositeOperation='destination-in';
     g.drawImage(mask,0,-north,mask.width*step,mask.height*step);
   });
+  return (ctx,b,sky)=>{
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const [x,y,u,v] of strips) {
+      if(u<b.x || x>b.x+b.width || v<b.y || y>b.y+b.height) continue;
+      left=Math.min(left,x);
+      top=Math.min(top,y);
+      right=Math.max(right,u);
+      bottom=Math.max(bottom,v);
+    }
+    if(left===Infinity) return;
+    left=Math.max(left,b.x);
+    top=Math.max(top,b.y);
+    draw(ctx,{x:left,y:top,width:Math.min(right,b.x+b.width)-left,
+      height:Math.min(bottom,b.y+b.height)-top},sky,b);
+  };
 }

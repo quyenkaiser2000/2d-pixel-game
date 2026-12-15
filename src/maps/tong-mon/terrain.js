@@ -318,8 +318,8 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
 export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   const cache=new Map(), renderTile=createTerrainTileRenderer(land,cliffImage);
   // One composite canvas, reused, covering the visible tiles plus a margin of
-  // one tile. Margin tiles the worker has not delivered yet stay blank until
-  // they arrive, so walking never waits for a tile to be painted.
+  // one tile. New margin tiles stay in the worker cache until they enter
+  // view, so arrivals don't repeatedly invalidate the full GPU texture.
   const missing=new Set();
   let worker, ready=false, disposed=false, previousBounds='', visible, composite;
 
@@ -356,10 +356,7 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
         } else if(data.bitmap) {
           const key=tileKey(data.x,data.y);
           if(cache.has(key) || disposed) data.bitmap.close();
-          else {
-            remember(key,data.bitmap);
-            if(missing.delete(key)) paintTile(data.x,data.y,data.bitmap);
-          }
+          else remember(key,data.bitmap);
         }
       });
       const cliff=cliffImage?await createImageBitmap(cliffImage):null;
@@ -434,14 +431,18 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     // Keep the current composite while it still covers the camera.
     if(!visible || x0<visible.x0 || y0<visible.y0 || x1>visible.x1 || y1>visible.y1) {
       rebuild(x0,y0,x1,y1);
-    } else if(missing.size) {
-      // A margin tile came into view before the worker delivered it.
+    } else if(missing.size && (x0!==visible.minX || x1!==visible.maxX ||
+      y0!==visible.minY || y1!==visible.maxY)) {
+      // A margin tile entered the view. Prefer the prefetched bitmap, with
+      // the same synchronous fallback if the camera overtook the worker.
       for(let cy=y0;cy<=y1;cy++) {
         for(let cx=x0;cx<=x1;cx++) {
           if(missing.delete(tileKey(cx,cy))) paintTile(cx,cy,tileFor(cx,cy,true));
         }
       }
     }
+    visible.minX=x0; visible.maxX=x1;
+    visible.minY=y0; visible.maxY=y1;
     const left=Math.floor(x),top=Math.floor(y);
     const width=Math.min(mapWidth,Math.ceil(x+w))-left;
     const height=Math.min(mapHeight,Math.ceil(y+h))-top;

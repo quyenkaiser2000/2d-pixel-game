@@ -4,7 +4,7 @@ export const kunFinMarks='an-san-con';
 export const wolfEncounterExtras=Object.freeze({stones:12,core:1,frost:1,fragments:1});
 export const regionalMaterials=Object.freeze([
   material('tung-moc-tam','Tùng Mộc Tâm','Tông Môn'),
-  material('truc-bi','Trúc Bì','Khê Trúc'),
+  material('truc-bi','Trúc Bì','Tông Môn'),
   material('linh-lo','Linh Lộ','Khu tĩnh tu'),
   material('da-suong-bi','Da Sương Bì','Rừng Tuyết'),
   material('thanh-lien-tu','Thanh Liên Tử','Liên Vụ Đàm'),
@@ -78,14 +78,18 @@ export const lootSources=Object.freeze({
   'pvp-victory':{name:'Đấu Kiếm',limit:3,guaranteed:[reward('an-kiem-dau','Ấn Kiếm Đấu')]},
   'ice-bat':{
     name:'Hàn Dực Băng Bức',limit:3,window:'run',
-    separate:[chance(65,reward('frost','Hàn tinh')),chance(12,reward('linh-thiet','Linh Thiết'))]
+    separate:[chance(65,reward('frost','Hàn tinh')),chance(12,reward('linh-thiet','Linh Thiết')),
+      chance(20,reward('alchemy:frost','Hàn Tinh Luyện Đan'))]
   },
   'ice-boss':{
     name:'Hàn Băng Huyền Thú',
-    guaranteed:[reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),reward('frost','Hàn tinh',2),reward('linh-thach','Linh Thạch',15)],
+    guaranteed:[reward('bang-mach-tinh-hach','Băng Mạch Tinh Hạch'),reward('frost','Hàn tinh',2),reward('linh-thach','Linh Thạch',15),
+      reward('alchemy:frost','Hàn Tinh Luyện Đan',2)],
     bonus:[chance(6,reward('han-suong-bang-tam','Hàn Sương Băng Tâm')),
       chance(.5,token('kiem-quang-bang-vu','Kiếm Quang Băng Vũ'))]
   },
+  // Mốc Nhật Vụ quên nhận ở ngày cũ, máy chủ chuyển vào Thưởng chờ nhận.
+  'daily-quest':{name:'Nhật Vụ Tông Môn'},
   'kun-boss':{
     name:'Côn Tổ Bắc Minh',limit:2,minDamage:160,
     guaranteed:[reward('vay-con-to','Vảy Côn Tổ'),reward(kunFinMarks,'Ấn Săn Côn')],

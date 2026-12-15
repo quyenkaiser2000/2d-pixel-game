@@ -272,6 +272,20 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res,200,progress?{...response,equipment:progress.equipment,currency:progress.currency}:response);
         return;
       }
+      if (path === '/api/daily' && ['GET','POST'].includes(req.method)) {
+        if (!tab) playError(401);
+        const command=req.method==='POST'?await readJson(req):undefined;
+        if (command && (!['checkin','claim','reroll','turn-in'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+            (command.id!==undefined && (typeof command.id!=='string' || !/^[a-z0-9-]{1,40}$/.test(command.id))))) {
+          throw new RequestError(400,'Yêu cầu Nhật Vụ không hợp lệ.');
+        }
+        const outcome=await store.daily(digest,tab,command && {action:command.action,id:command.id,revision:command.revision});
+        const {status,message,progress,...response}=outcome;
+        playError(status);
+        if (status!==200) throw new RequestError(status,message);
+        send(res,200,progress?{...response,equipment:progress.equipment,currency:progress.currency}:response);
+        return;
+      }
       if (path === '/api/achievements'  && (req.method === 'GET' || req.method === 'PUT')) {
         if (!tab) playError(401);
         const writing = req.method === 'PUT';

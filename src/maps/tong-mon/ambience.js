@@ -1,3 +1,4 @@
+import {drawStaticSprite} from './static-sprite.js';
 import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
@@ -93,7 +94,7 @@ export function createSectAmbience() {
       }
       ctx.save();
       if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
-      ctx.drawImage(layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
+      drawStaticSprite(ctx,layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
       ctx.restore();
       if(!reduced && !(reduceCourt && layer.court) && layer.motion) drawMotion(ctx,layer,view,time);
     }
@@ -104,9 +105,11 @@ export function createSectAmbience() {
   const margin=96, overflow=80;
   function drawMotion(ctx,layer,view,time) {
     if(layer.liveMotion) { layer.motion(ctx,time); return; }
-    // Nét sáng có thể tràn ra ngoài khung của lớp một chút: ảnh tạm chừa thêm `overflow`.
-    const bx=layer.bounds.x-overflow,by=layer.bounds.y-overflow;
-    const bx1=layer.bounds.x+layer.bounds.w+overflow,by1=layer.bounds.y+layer.bounds.h+overflow;
+    // Khung riêng đã bao gồm quầng sáng. Các lớp khác chừa thêm mép ngoài.
+    const bounds=layer.motionBounds ?? layer.bounds;
+    const pad=layer.motionBounds?0:overflow;
+    const bx=bounds.x-pad,by=bounds.y-pad;
+    const bx1=bounds.x+bounds.w+pad,by1=bounds.y+bounds.h+pad;
     const x0=Math.max(bx,view.x),y0=Math.max(by,view.y);
     const x1=Math.min(bx1,view.x+view.w),y1=Math.min(by1,view.y+view.h);
     if(x1<=x0 || y1<=y0) return;

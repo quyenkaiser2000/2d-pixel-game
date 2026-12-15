@@ -3,20 +3,23 @@ import {bridgeOffset as offset} from './bridges.js';
 import {diamond,outline} from './inlay-art.js';
 import {drawRetainingEdge,sealStone} from './masonry-art.js';
 import {courtRails,courtWalls} from './plaza-layout.js';
+import {swordPalette} from './van-kiem-palette.js';
 
 export const connectorFlags=[[181,185,180],[184,192,189],[171,181,183],[174,183,184]];
 const deckFlags={
-  sword:['#758d90','#8fa09a','#6d898d','#8b9b95'],
+  sword:['#8194b4','#9baac0','#788daa','#90a4bd'],
+  ravine:['#758d90','#8fa09a','#6d898d','#8b9b95'],
   jade:['#a3b4a4','#acbcae','#9cae9f','#b8c0a7'],
   cloud:['#aab5ba','#a2b0ba','#b3c0bf','#99a9b4'],
   garden:['#abb9a6','#a8b3a3','#b5bcb0','#a0afb1'],
   moon:['#9db8c6','#a6c1cd','#a6bcc7','#99afbf'],
   distant:['#a6a9b8','#b1b3c1','#a3a6bb','#acaeba']
 };
-const bridgeSurfaces={west:'sword',southwest:'garden','west-loop':'sword',library:'moon','moon-link':'moon',
+const bridgeSurfaces={west:'sword',southwest:'garden','west-loop':'ravine',library:'moon','moon-link':'moon',
   eastern:'distant','east-loop':'distant','thong-thien':'jade'};
 const spiritStone={
-  sword:['#1c4555','#64cbbd','#eaffd6'],
+  sword:[swordPalette.lapis,swordPalette.ice,swordPalette.ivory],
+  ravine:['#1c4555','#64cbbd','#eaffd6'],
   jade:['#22635a','#69ceb5','#faffcf'],
   cloud:['#477871','#8fc6b3','#daf5ce'],
   garden:['#657e4a','#c4cc7f','#f2edb5'],
@@ -31,7 +34,8 @@ const approachStone={
   seal:['#96939e','#858391','#a4a0a9']
 };
 const apronStone={
-  sword:['#819b98','#95aba0','#759292','#70878a'],
+  sword:['#869ab8','#a1b2c8','#7c91ad','#71839f'],
+  ravine:['#819b98','#95aba0','#759292','#70878a'],
   seal:['#a4aab6','#aaafb9','#9c9eae','#9794a5','#8c879a','#827b8e'],
   library:['#b4afbf','#b8b3c2','#a9a3b5','#a19aaf','#978fa6','#8a8197'],
   meadow:['#a9b5a8','#b5bdab','#a3ad99','#9aa38d','#939d85','#818d7b'],
@@ -237,10 +241,11 @@ function drawLibraryBridgeLanding(ctx,{along,end,length,width}) {
 function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
   const {along,start,end,width,length,entries,moonBank,id}=bridge;
   const side=atStart?'start':'end';
-  const theme=atStart && bridgeSurfaces[id]==='sword'?'sword':
+  const bankStone=bridgeSurfaces[id];
+  const theme=atStart && (bankStone==='sword' || bankStone==='ravine')?bankStone:
     entries[atStart?0:1] ?? (moonBank===side?'moon':id==='shortcut'?'skywalk':'court');
   const half=width/2;
-  const paved=theme==='court' || theme==='moon' || theme==='skywalk' || theme==='sword';
+  const paved=theme==='court' || theme==='moon' || theme==='skywalk' || theme==='sword' || theme==='ravine';
   const run=Math.min(atStart?start:length-end,paved?28:70);
   const stationAt=distance=>along(atStart?start-distance:end+distance);
   const mouth=stationAt(0),reach=run+half+10;
@@ -303,12 +308,26 @@ function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
   ctx.restore();
 }
 
+// The two bridges leaving Vấn Kiếm have the same carved balustrade but
+// different finishes. Keep the jade of the southern Dược Cốc crossing.
+const railFinishes=new Map([
+  [spiritStone.sword,{
+    courses:[[2,2.6,swordPalette.ink],[0,2.6,'#64779b'],[-9,2.6,swordPalette.lapis],[-11,2.2,'#869cba'],[-12,1,swordPalette.gold]],
+    panel:swordPalette.lapis,trim:swordPalette.gold,accent:'#7494c6',gem:swordPalette.ice,
+    face:'#495e87',light:swordPalette.silver,shade:'#243454',cap:swordPalette.lapis,bevel:'#93aaca'
+  }],
+  [spiritStone.ravine,{
+    courses:[[2,2.6,'#142c3c'],[0,2.6,'#6a8987'],[-9,2.6,'#193644'],[-11,2.2,'#89a5a0'],[-12,1,'#e1cf9d']],
+    panel:'#274650',trim:'#d0a366',accent:'#7faca1',gem:'#9eebd9',
+    face:'#496a71',light:'#a4bbae',shade:'#253f4d',cap:'#203c4b',bevel:'#94a69a'
+  }]
+]);
+
 function drawRail(ctx,along,{lateral,first,last},stone) {
   if(last<=first) return;
   const points=sample(along,first,last);
-  const sword=stone===spiritStone.sword;
-  const courses=sword ? [[2,2.6,'#142c3c'],[0,2.6,'#6a8987'],[-9,2.6,'#193644'],[-11,2.2,'#89a5a0'],[-12,1,'#e1cf9d']]
-    : [[2,2.4,'#5f7889'],[0,2.5,'#b5c3bf'],[-8,2,'#647e8e'],[-11,2.15,'#d4d8cb']];
+  const finish=railFinishes.get(stone);
+  const courses=finish?.courses ?? [[2,2.4,'#5f7889'],[0,2.5,'#b5c3bf'],[-8,2,'#647e8e'],[-11,2.15,'#d4d8cb']];
   for(const [drop,width,color] of courses) {
     ribbon(ctx,points,lateral-width,lateral+width,color,drop);
   }
@@ -317,29 +336,29 @@ function drawRail(ctx,along,{lateral,first,last},stone) {
     const a=first+(last-first)*i/count,b=first+(last-first)*(i+1)/count;
     const inset=Math.min(6,(b-a)*.35);
     const p=along(a+inset),q=along(b-inset);
-    polygon(ctx,sword?'#274650':'#8c9eaa',[offset(p,lateral,0,-9),offset(q,lateral,0,-9),
+    polygon(ctx,finish?.panel??'#8c9eaa',[offset(p,lateral,0,-9),offset(q,lateral,0,-9),
       offset(q,lateral,0,-2),offset(p,lateral,0,-2)]);
     const r=along(a+inset+2),s=along(b-inset-2);
-    detailLine(ctx,...offset(r,lateral,0,-6),...offset(s,lateral,0,-6),sword?'#d0a366':'#4f687a');
-    detailLine(ctx,...offset(r,lateral,0,-4),...offset(s,lateral,0,-4),sword?'#7faca1':'#c4cac0');
-    if(sword) diamond(ctx,...offset(along((a+b)/2),lateral,0,-6),2.5,2,'#9eebd9');
+    detailLine(ctx,...offset(r,lateral,0,-6),...offset(s,lateral,0,-6),finish?.trim??'#4f687a');
+    detailLine(ctx,...offset(r,lateral,0,-4),...offset(s,lateral,0,-4),finish?.accent??'#c4cac0');
+    if(finish) diamond(ctx,...offset(along((a+b)/2),lateral,0,-6),2.5,2,finish.gem);
   }
   for(let i=0;i<=count;i++) {
     const [x,y]=offset(along(first+(last-first)*i/count),lateral);
     const end=i===0 || i===count;
     const width=end?9:6, height=end?16:13;
     const left=Math.round(x-width/2);
-    if(sword) {
+    if(finish) {
       pixel(ctx,left-1,y-height-1,width+2,height+4,'#172c42');
-      pixel(ctx,left,y-height,width,height,'#496a71');
-      pixel(ctx,left,y-height,2,height,'#a4bbae');
-      pixel(ctx,left+width-2,y-height,2,height,'#253f4d');
+      pixel(ctx,left,y-height,width,height,finish.face);
+      pixel(ctx,left,y-height,2,height,finish.light);
+      pixel(ctx,left+width-2,y-height,2,height,finish.shade);
       for(const v of [y-1,y-height-2]) {
         pixel(ctx,left-2,v,width+4,4,'#172c42');
         pixel(ctx,left-1,v,width+2,1,'#d2b579');
       }
-      diamond(ctx,x,y-height-2,width*.72,3.2,'#203c4b');
-      diamond(ctx,x,y-height-2,width*.54,2,'#94a69a');
+      diamond(ctx,x,y-height-2,width*.72,3.2,finish.cap);
+      diamond(ctx,x,y-height-2,width*.54,2,finish.bevel);
       if(end) {
         diamond(ctx,x,y-height-7,4.4,7.8,'#18333b');
         diamond(ctx,x,y-height-7,3.6,6.5,'#dfbe76');

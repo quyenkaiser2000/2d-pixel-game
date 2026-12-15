@@ -1,5 +1,6 @@
 import {clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {beveled,diamond} from './inlay-art.js';
+import {swordPalette} from './van-kiem-palette.js';
 
 const ink='#122536',gold='#e4ad61',ivory='#ffedab';
 
@@ -12,7 +13,7 @@ const flags=[
   {x:305,exposure:1,rate:2.87,phase:5.1,twist:-1,length:.99}
 ];
 
-export function drawHangingBanner(g,{x,exposure,rate,phase,twist,length},t) {
+export function drawHangingBanner(g,{x,exposure,rate,phase,twist,length},t,sword=false) {
   g.save();
   g.translate(x,-59);
   const air=t-x/360;
@@ -80,32 +81,47 @@ export function drawHangingBanner(g,{x,exposure,rate,phase,twist,length},t) {
   g.fill();
   g.restore();
   hem(13,41);
-  g.fillStyle='#145463';
+  g.fillStyle=sword?swordPalette.lapis:'#145463';
   g.fill();
   stroke(ink,2.6);
   stroke(gold,1.25);
   hem(10.5,38);
-  g.fillStyle='#197779';
+  g.fillStyle=sword?swordPalette.blue:'#197779';
   g.fill();
   stroke('#f3cb88',.8);
 
-  // Curled clouds surround a small jade flame embroidered into the cloth.
-  g.beginPath();
-  for(const side of [-1,1]) {
-    g.moveTo(...cloth(0,12));
-    g.bezierCurveTo(...cloth(side*3,19),...cloth(side*9,15),...cloth(side*8,22));
-    g.bezierCurveTo(...cloth(side*7,27),...cloth(side*1,21),...cloth(side*6,21));
-    g.moveTo(...cloth(side*7,27));
-    g.quadraticCurveTo(...cloth(side*2,27),...cloth(0,33));
+  if(sword) {
+    // The long embroidered blade bends with the centre seam of the banner.
+    g.beginPath();
+    g.moveTo(...cloth(0,7));
+    seam(0,7,15);
+    for(const side of [-1,1]) {
+      g.moveTo(...cloth(0,15));
+      g.quadraticCurveTo(...cloth(side*6,12),...cloth(side*8,18));
+      g.moveTo(...cloth(side*2,16));
+      seam(side*2,16,25);
+      g.lineTo(...cloth(0,36));
+    }
+    stroke(swordPalette.ivory,1.3);
+    polygon(g,swordPalette.ice,[cloth(0,11),cloth(2.5,15),cloth(0,19),cloth(-2.5,15)]);
+  } else {
+    g.beginPath();
+    for(const side of [-1,1]) {
+      g.moveTo(...cloth(0,12));
+      g.bezierCurveTo(...cloth(side*3,19),...cloth(side*9,15),...cloth(side*8,22));
+      g.bezierCurveTo(...cloth(side*7,27),...cloth(side*1,21),...cloth(side*6,21));
+      g.moveTo(...cloth(side*7,27));
+      g.quadraticCurveTo(...cloth(side*2,27),...cloth(0,33));
+    }
+    stroke(ivory,1.55);
+    g.beginPath();
+    for(const [u,v] of [[0,17.5],[2.3,22],[0,27],[-2.3,22]]) g.lineTo(...cloth(u,v));
+    g.fillStyle='#c5ffe1';
+    g.fill();
   }
-  stroke(ivory,1.55);
-  g.beginPath();
-  for(const [u,v] of [[0,17.5],[2.3,22],[0,27],[-2.3,22]]) g.lineTo(...cloth(u,v));
-  g.fillStyle='#c5ffe1';
-  g.fill();
 
   const alpha=g.globalAlpha;
-  for(const [u,w,tint] of [[-6,3,'#91ffe43b'],[0,4,'#0d28452d'],[7,2,'#06223c60']]) {
+  for(const [u,w,tint] of [[-6,3,sword?'#a7ddff4a':'#91ffe43b'],[0,4,'#0d28452d'],[7,2,'#06223c60']]) {
     g.globalAlpha=alpha*(.68+.32*Math.sin(wave+u*.35));
     const bottom=46-Math.abs(u)*.65;
     g.beginPath();
@@ -136,13 +152,14 @@ export function drawGateFlags(ctx,time,reduced) {
   ctx.restore();
 }
 
-export function drawCourtBanner(g,{x,y,index},time,reduced) {
+export function drawCourtBanner(g,{x,y,index,theme},time,reduced) {
+  const sword=theme==='sword';
   g.save();
   g.translate(x,y);
   g.lineCap=g.lineJoin='round';
   ellipse(g,'#14283471',4,1,14,4);
   polygon(g,ink,beveled(0,-3,9,5,3));
-  polygon(g,'#536f70',beveled(0,-6,9,3,3));
+  polygon(g,sword?'#667ea6':'#536f70',beveled(0,-6,9,3,3));
   pixel(g,-7,-4,14,1,gold);
   pixel(g,-3,-64,6,58,ink);
   pixel(g,-2,-64,3,57,'#8b5035');
@@ -150,9 +167,9 @@ export function drawCourtBanner(g,{x,y,index},time,reduced) {
   for(const py of [-64,-12,-9]) pixel(g,-4,py,8,2,gold);
   diamond(g,0,-67,4,7,ink);
   diamond(g,0,-67,3,6,gold);
-  diamond(g,0,-67,2,4,'#8bffdb');
+  diamond(g,0,-67,2,4,sword?swordPalette.ice:'#8bffdb');
   const wind=flags[index%flags.length];
   g.translate(-wind.x,0);
-  drawHangingBanner(g,wind,reduced?0:time+y*.017);
+  drawHangingBanner(g,wind,reduced?0:time+y*.017,sword);
   g.restore();
 }

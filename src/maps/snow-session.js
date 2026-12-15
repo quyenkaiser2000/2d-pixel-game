@@ -273,7 +273,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     story.update(dt);
   }
 
-  function frame(now,resumed=false) {
+  let paintDelta=0;
+  function frame(now,resumed=false,minPaintMs=0,skipPaint=false) {
     const dt=resumed || last===undefined?0:clamp((now-last)/1000,0,.05);
     if (!resumed) combat.sampleRenderFrame(now-last);
     last=now;
@@ -282,7 +283,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     updateTargetHud();
     combat.updateHUD();
     if (!hero.meditating && !dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();
-    renderer.drawScene(dt,now/1000);
+    paintDelta+=dt;
+    if(skipPaint) return false;
+    renderer.drawScene(paintDelta,now/1000);
+    paintDelta=0;
   }
 
   function updateLocation() {

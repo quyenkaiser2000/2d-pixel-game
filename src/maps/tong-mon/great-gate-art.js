@@ -1,3 +1,4 @@
+import {drawStaticSprite} from './static-sprite.js';
 import {canvas,clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {gameFont} from '../../engine/game-font.js';
 import {arc,beveled,contour,diamond,outline,TAU,wash} from './inlay-art.js';
@@ -458,7 +459,7 @@ export function drawGreatGate(ctx,item,hero,time,reduced) {
   if(cover>0) drawGateCutaway(ctx,item,image,hero,cover,time,reduced);
   else {
     drawDoors(ctx,item);
-    ctx.drawImage(image,x-w/2,y+anchor-h,w,h);
+    drawStaticSprite(ctx,image,x-w/2,y+anchor-h,w,h);
     ctx.translate(x,y);
     drawGateFlags(ctx,time,reduced);
     greatGateLight(ctx,time,reduced,item.open);

@@ -73,7 +73,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
   }
 
   let lastPaint, paintDelta = 0;
-  function frame(now, resumed = false, minPaintMs = 0) {
+  function frame(now, resumed = false, minPaintMs = 0, skipPaint = false) {
     const dt = resumed || last === undefined ? 0 : clamp((now-last)/1000, 0, .05);
     if (!resumed) combat.sampleRenderFrame(now-last);
     last = now;
@@ -88,7 +88,7 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     pvp.update(now, dt);
     combat.updateHUD();
     paintDelta += dt;
-    if (minPaintMs && !resumed && now-lastPaint < minPaintMs) return false;
+    if (skipPaint || (minPaintMs && !resumed && now-lastPaint < minPaintMs)) return false;
     draw(paintDelta, now / 1000);
     lastPaint = now;
     paintDelta = 0;

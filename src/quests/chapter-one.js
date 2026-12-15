@@ -101,8 +101,9 @@ const reachLevel = level => guideStep(`cultivate-${level}`, `Tu luyện lên Luy
   {level, complete:player => cultivationLevel(player) >= level, control:'#open-cultivation-hud', icon:'meditation',
     describe:player => cultivationGuide(player, level)});
 
-const materialSources = {herb:'hái ở luống thuốc Linh Dược Các, mỗi phút một lần', core:'hạ Tuyết Lang ở Rừng Tuyết, hoặc thưởng Thông Thiên Tháp',
-  frost:'hạ Tuyết Lang ở Rừng Tuyết hoặc vào Động Băng Mạch'};
+const materialSources = {herb:'hái ở luống thuốc Linh Dược Các, mỗi phút một lần, hoặc nhận từ Nhật Vụ và Điểm danh',
+  core:'kết liễu Tuyết Lang ở Rừng Tuyết, thưởng và cửa hàng Thông Thiên Tháp, hoặc Nhật Vụ và Điểm danh',
+  frost:'kết liễu Tuyết Lang hoặc Tuyết Đinh Tinh Anh ở Rừng Tuyết, hạ dơi và Hàn Băng Huyền Thú trong Động Băng Mạch, hoặc Nhật Vụ'};
 
 // Bài tu luyện đổi lời dẫn theo tình trạng: đang tích tu vi, thiếu nguyên liệu luyện đan, thiếu đan hay đã sẵn sàng tiến tầng.
 export function cultivationGuide(player, level) {
@@ -149,7 +150,7 @@ export const mainPath = Object.freeze([
   storyTask('snow-patrol', {objective:'Mở Bản đồ, sang Rừng Tuyết và kiểm tra mốc tuần ở đầu cầu. Bấm Khóa mục tiêu để tự nhắm quái gần nhất.'}),
   guideStep('guide-hunts', 'Săn quái và phần thưởng',
     'Mở Săn quái để xem bãi quái từng vùng và vật phẩm rơi. Quặng, da và linh dược từ săn quái là nguyên liệu rèn đồ và luyện đan. Thưởng và Đổi thưởng nằm ngay bên cạnh.',
-    {map:forest, control:'[data-item-open="hunts"]', unlocks:['hunts','rewards','exchange'], icon:'snow'}),
+    {map:forest, control:'[data-item-open="hunts"]', unlocks:['hunts','rewards','exchange','daily'], icon:'snow'}),
   storyTask('snow-ice', {objective:'Khảo sát dấu băng ngược dòng ở bờ bên kia cầu. Hạ Tuyết Lang trong rừng để lấy Yêu đan Tuyết Lang, nguyên liệu luyện đan tiến tầng. Canh lúc sói lấy đà vồ để Lướt sang bên rồi phản công.'}),
   reachLevel(2),
   storyTask('sect-compare'),

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="./src/ui/loot-panel.css">
   <link rel="stylesheet" href="./src/ui/item-workspace.css">
   <link rel="stylesheet" href="./src/ui/navigation.css">
+  <link rel="stylesheet" href="./src/ui/graphics.css">
   <link rel="stylesheet" href="./src/ui/chapter-journal.css">
   <link rel="stylesheet" href="./src/ui/quest-dialogue.css">
   <link rel="stylesheet" href="./src/ui/awakening.css">
@@ -39,6 +40,7 @@
   <link rel="stylesheet" href="./src/ui/world-boss.css">
   <link rel="stylesheet" href="./src/ui/mounts.css">
   <link rel="stylesheet" href="./src/ui/tower.css">
+  <link rel="stylesheet" href="./src/ui/daily.css">
   <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
@@ -205,6 +207,31 @@
     </div>
     <div id="hud-navigator" class="hud-navigator" hidden>
       <div class="minimap-tools" role="group" aria-label="Tính năng">
+        <button id="daily-button" type="button" aria-label="Nhật Vụ hằng ngày" title="Nhật Vụ hằng ngày"
+          aria-haspopup="dialog" aria-controls="daily-dialog" hidden>
+          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
+            <path fill="#7a3a29" d="M6 5h20v3H6zM6 24h20v3H6z"/>
+            <path fill="#d17846" d="M5 6h2v20H5zM25 6h2v20h-2z"/>
+            <path fill="#f3e2b4" d="M8 8h16v16H8z"/>
+            <path fill="#c9ad74" d="M8 22h16v2H8zM22 8h2v16h-2z"/>
+            <path fill="#305158" d="M10 11h10v2H10zM10 15h8v2H10zM10 19h6v2H10z"/>
+            <path fill="#e0473d" d="M19 17h4v4h-4zM20 16h2v6h-2zM18 18h6v2h-6z"/>
+            <path fill="#ffd75f" d="M20 18h2v2h-2z"/>
+          </svg>
+          <span>Hằng ngày</span>
+        </button>
+        <button id="checkin-button" type="button" aria-label="Điểm danh tháng" title="Điểm danh tháng"
+          aria-haspopup="dialog" aria-controls="checkin-dialog" hidden>
+          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
+            <path fill="#7a3a29" d="M5 6h22v2H5zM5 26h22v2H5zM5 6h2v22H5zM25 6h2v22h-2z"/>
+            <path fill="#e0473d" d="M7 8h18v4H7z"/>
+            <path fill="#f3e2b4" d="M7 12h18v14H7z"/>
+            <path fill="#305158" d="M10 4h2v6h-2zM20 4h2v6h-2z"/>
+            <path fill="#c9ad74" d="M9 14h3v3H9zM14 14h3v3h-3zM19 14h3v3h-3zM9 19h3v3H9zM14 19h3v3h-3z"/>
+            <path fill="#3f9a4f" d="M18 21h2v2h-2zM20 23h2v2h-2zM22 21h2v2h-2zM24 19h2v2h-2z"/>
+          </svg>
+          <span>Điểm danh</span>
+        </button>
         <button id="world-boss-button" type="button" aria-label="Boss thế giới" title="Boss thế giới"
           aria-haspopup="dialog" aria-controls="world-boss-dialog"><span>Boss</span></button>
         <button id="dungeons-button" type="button" aria-label="Bí cảnh" title="Bí cảnh"
@@ -428,6 +455,39 @@
     </div>
     <p class="item-workspace-status" role="status" data-item-status></p>
   </dialog>
+  <dialog id="daily-dialog" class="hud-dialog daily-dialog" aria-labelledby="daily-heading">
+    <header class="hud-dialog-heading">
+      <h2 id="daily-heading">Nhật Vụ Tông Môn</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng Nhật Vụ" autofocus>×</button>
+    </header>
+    <div class="daily-meta"><span data-daily-band></span><span data-daily-reset></span></div>
+    <section class="daily-timeline" aria-labelledby="daily-timeline-title">
+      <header>
+        <h3 id="daily-timeline-title">Cống hiến hôm nay</h3>
+        <b class="daily-points" data-daily-points>0/100</b>
+      </header>
+      <div class="daily-track"><i data-daily-fill></i><ol data-daily-track></ol></div>
+    </section>
+    <section class="daily-board" aria-labelledby="daily-board-title">
+      <h3 id="daily-board-title">7 việc hôm nay · làm theo thứ tự nào cũng được</h3>
+      <ol class="daily-quests" data-daily-quests></ol>
+    </section>
+    <p class="daily-status" role="status" data-daily-status></p>
+  </dialog>
+  <dialog id="checkin-dialog" class="hud-dialog daily-dialog" aria-labelledby="checkin-heading">
+    <header class="hud-dialog-heading">
+      <h2 id="checkin-heading">Điểm danh tháng</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng Điểm danh" autofocus>×</button>
+    </header>
+    <section class="daily-checkin" aria-label="Lịch điểm danh">
+      <header>
+        <p class="daily-note" data-daily-checkin-note></p>
+        <button type="button" class="daily-primary" data-daily-checkin>Điểm danh</button>
+      </header>
+      <ol class="daily-calendar" data-daily-calendar></ol>
+    </section>
+    <p class="daily-status" role="status" data-daily-status></p>
+  </dialog>
   <dialog id="world-boss-dialog" class="hud-dialog" aria-labelledby="world-boss-heading" data-phase="closed">
     <header class="hud-dialog-heading">
       <h2 id="world-boss-heading">Boss thế giới</h2>
@@ -532,8 +592,28 @@
   <dialog id="settings-dialog" class="hud-dialog" aria-labelledby="settings-title">
     <header class="hud-dialog-heading">
       <h2 id="settings-title">Cài đặt</h2>
+      <span class="graphics-meter" data-frame-rate>Đang đo FPS…</span>
       <button type="button" class="hud-dialog-close" aria-label="Đóng cài đặt" autofocus>×</button>
     </header>
+    <nav class="settings-pages" aria-label="Nhóm cài đặt">
+      <button type="button" aria-controls="graphics-panel" aria-pressed="true">Đồ họa</button>
+      <button type="button" aria-controls="controls-panel" aria-pressed="false">Điều khiển</button>
+    </nav>
+    <section id="graphics-panel" aria-label="Đồ họa">
+      <div class="graphics-scroll">
+        <div class="graphics-presets" role="group" aria-label="Cấu hình nhanh"></div>
+        <p class="graphics-summary"></p>
+        <div class="graphics-fields"></div>
+      </div>
+      <footer class="graphics-actions">
+        <button type="button" data-defaults>Mặc định</button>
+        <button type="button" data-preview>Xem cảnh</button>
+        <button type="button" data-undo>Hoàn tác</button>
+        <button type="button" data-save>Áp dụng</button>
+      </footer>
+      <small class="graphics-status" role="status"></small>
+    </section>
+    <div id="controls-panel" hidden>
     <fieldset class="settings-group">
       <legend>Kiểu điều khiển</legend>
       <label class="settings-option">
@@ -547,6 +627,12 @@
     </fieldset>
     <button id="settings-ice-vein" class="settings-option settings-shortcut" type="button"
         aria-haspopup="dialog" aria-controls="dungeons-dialog">Động Băng Mạch <span aria-hidden="true">›</span></button>
+    </div>
+    <div class="graphics-compare" hidden>
+      <span class="graphics-meter" data-frame-rate></span>
+      <button type="button" data-switch>So với bản đã lưu</button>
+      <button type="button" data-return>Quay lại</button>
+    </div>
   </dialog>
   <dialog id="feature-dialog" class="hud-dialog" aria-labelledby="feature-heading">
     <header class="hud-dialog-heading">

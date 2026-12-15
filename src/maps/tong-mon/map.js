@@ -1,4 +1,5 @@
 import {createTransitArray} from './transit-array.js';
+import {graphics} from '../../engine/graphics.js';
 import {drawMountainGateLight,drawMountainLamp} from './gate-art.js';
 import {sectMarkers} from './minimap.js';
 import {inTowerGrounds,towerHall,towerKeeper,towerLamps,towerStatues,towerSolidAt,towerRailBounds,towerOffset} from '../../tower/site.js';
@@ -299,7 +300,7 @@ export function createMap(ctx,atlases) {
   const greatGroves=objects.filter(item=>item.drawCanopyBody && !item.huyetPhong);
   const [moonStair]=moonStairs;
   const hallLeft=hall.x-hall.w/2, hallBottom=hall.y+hall.anchor;
-  const training=createTrainingTargets(trainingLocations);
+  const training=createTrainingTargets(trainingLocations,'sword');
   const runes=createTrainingTargets(runeLocations);
   const sparring=createTrainingTargets(arenaTargets);
   const trainingPosts=[...training,...runes,...sparring];
@@ -314,7 +315,7 @@ export function createMap(ctx,atlases) {
     if(bridge) return slideAlongBridge(bridge,x,y,dx,dy);
   }
 
-  function drawObject(item,hero,effects,time) {
+  function drawObject(item,hero,effects,time,bounds) {
     const {x,y,type}=item;
     if(type==='herb') {
       if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
@@ -354,7 +355,7 @@ export function createMap(ctx,atlases) {
       ctx.save();
       ctx.globalAlpha*=1-cover*.62;
       ctx.drawImage(item.image,x-item.w/2,y+item.anchor-item.h,item.w,item.h);
-      if(item===swordHall) drawSwordHallLight(ctx,x,time,effects.reducedEffects.matches);
+      if(item===swordHall) drawSwordHallLight(ctx,x,time,effects.reducedEffects.matches,bounds);
       ctx.restore();
     }
     else if(item===greatGate) drawGreatGate(ctx,item,hero,time,effects.reducedEffects.matches);
@@ -383,15 +384,17 @@ export function createMap(ctx,atlases) {
       ctx.save();
       ctx.translate(x,y);
       ctx.imageSmoothingEnabled=false;
-      item.drawCanopyBody(ctx,px,py,time,reducedScenery);
-      if(item.huyetPhong) drawHuyetFrontQi(ctx,px,py,time,reducedScenery);
-      else drawGroveFrontQi(ctx,item,px,py,time);
+      item.drawCanopyBody(ctx,px,py,time,reducedScenery || !graphics.foliage);
+      if(graphics.treeAura) {
+        if(item.huyetPhong) drawHuyetFrontQi(ctx,px,py,time,reducedScenery);
+        else drawGroveFrontQi(ctx,item,px,py,time);
+      }
       ctx.restore();
     }
     else {
       const {image,w,h,age}=item;
       const anchor=item.anchor ?? (type==='tree'?7:8)*item.size;
-      const plant=type==='tree' || type==='shrub';
+      const plant=graphics.foliage && (type==='tree' || type==='shrub');
       const breeze=plant?breezeAt(x,y,time)*(age==='sacred'?.009:.03):0;
       const lean=plant?breeze+plantBend(item,reducedScenery)*(age==='sacred'?.072:.135):0;
       ctx.save();
@@ -409,6 +412,15 @@ export function createMap(ctx,atlases) {
 
   const shadowObjects=objects.filter(({type})=>
     type==='tree' || type==='rock' || type==='valley-rock' || type==='gate' || type==='seal' || type==='bell-arch');
+  // Scenery anchors stay fixed even while leaves, cloth and lights move.
+  // Retain painter order and the original overhang of each sprite.
+  const sceneryBounds=objects.map(item=>{
+    const margin=item.drawCanopyBody?Math.max(-item.spriteLeft,item.w+item.spriteLeft)+85:
+      Math.max(80,(item.w ?? item.bounds?.w ?? 0)/2);
+    const overhang=item.drawCanopyBody?item.anchor+12:item.type==='waterfall'?item.length+14:item.overhang??14;
+    const above=item.drawCanopyBody?item.h-item.anchor+40:item.h ?? item.bounds?.h ?? 60;
+    return {item,left:item.x-margin,right:item.x+margin,top:item.y-above,bottom:item.y+overhang};
+  });
   const treePoints=[[-5,2],[9,-2],[20,0],[18,4],[33,5],[29,8],[54,14],
     [48,21],[38,20],[33,16],[22,15],[12,10],[4,6]];
   const onTop=(x,y)=>moonWalkableAt(x,y,land.crossings) ?? land.marginAt(x,y)>2;
@@ -451,7 +463,7 @@ export function createMap(ctx,atlases) {
     const overlay=ctx.canvas.parentElement;
     const medallion=overlay?.querySelector('#hud-cultivation');
     const location=overlay?.querySelector('.hud-location');
-    let safeFeet=.75,safeRoof=.04;
+    let safeFeet=.75,safeRoof=.04,swordFeet=.83;
     function measureFraming() {
       if(!medallion) return;
       const box=ctx.canvas.getBoundingClientRect();
@@ -460,6 +472,7 @@ export function createMap(ctx,atlases) {
       const top=box.top+(box.height-height)/2;
       const freeHeight=medallion.getBoundingClientRect().top-top-10;
       safeFeet=clamp(freeHeight/height,.44,.75);
+      swordFeet=clamp(freeHeight/height,.44,.83);
       if(location) safeRoof=clamp((location.getBoundingClientRect().bottom-top+8)/height,.04,.23);
     }
     measureFraming();
@@ -495,7 +508,10 @@ export function createMap(ctx,atlases) {
       const baseZoom=1-Math.max(reveal*(1-courtZoom),inCourt*.12,atMoon*.23,atHall*.40,atIsland*.29,atGarden*.18,atMaple*.25,atGrove*.28);
       const atSword=clamp((288-Math.abs(hero.x-swordHall.x))/146,0,1)*
         clamp((939-hero.y)/136,0,1)*clamp((hero.y-550)/102,0,1);
-      const swordLook=clamp(safeFeet-.5,0,.16)*atSword*atSword*(3-2*atSword);
+      // Reveal the sword above the ridge as the player climbs, keeping feet
+      // above the actual HUD and respecting the map's normal zoom floor.
+      const climb=clamp((swordStairFlights.at(-1).bottom-hero.y)/130,0,1);
+      const swordLook=clamp(swordFeet-.5,0,.23+.10*climb*climb*(3-2*climb))*atSword*atSword*(3-2*atSword);
       const atLibrary=clamp((148-Math.abs(hero.x-libraryHall.x))/106,0,1)*
         clamp((637-hero.y)/98,0,1)*clamp((hero.y-431)/50,0,1);
       const atHerbHall=clamp((215-Math.abs(hero.x-herbHall.x))/142,0,1)*
@@ -532,6 +548,21 @@ export function createMap(ctx,atlases) {
     // Many overlapping zones frame this map, so the view eases slowly and only
     // zooms back in once the hero has clearly left a zone (see view-zoom.js).
     const viewZoom=createViewZoom({response:4});
+    let region;
+    const nearby=[],shadows=[];
+    function updateRegion(x,y,w,h) {
+      if(region && x>=region.left && y>=region.top && x+w<=region.right && y+h<=region.bottom) return;
+      const left=x-96,right=x+w+96,top=y-96,bottom=y+h+96;
+      region={left,right,top,bottom};
+      nearby.length=shadows.length=0;
+      for(const box of sceneryBounds) {
+        if(box.item===spiritStone || (box.right>=left && box.left<=right && box.bottom>=top && box.top<=bottom))
+          nearby.push(box);
+      }
+      for(const item of shadowObjects) {
+        if(item.x>=left-65 && item.x<=right+65 && item.y>=top-6 && item.y<=bottom+38) shadows.push(item);
+      }
+    }
     let lastFootX=hero.x,lastFootY=hero.y,headingX=0,headingY=-1;
 
     return function draw(dt,time) {
@@ -583,8 +614,8 @@ export function createMap(ctx,atlases) {
         if(cx<1000 && cx+width>570 && cy<900 && cy+height>820) drawSwordImpacts(ctx,training);
         for(const target of sparring) if(target.recoil>0) drawArenaImpact(ctx,target);
       }
-      drawCourtPonds(ctx,cx,cy,width,height,time,effects.reducedEffects.matches,hero);
-      waterSurfaces(ctx,cx,cy,width,height,time,reducedScenery);
+      drawCourtPonds(ctx,cx,cy,width,height,time,effects.reducedEffects.matches || !graphics.water,hero);
+      waterSurfaces(ctx,cx,cy,width,height,time,reducedScenery || !graphics.water);
       const bounds={x:cx,y:cy,width,height};
       const inSealCourt=sealArrayVisible(bounds);
       if(inSealCourt) drawSealPaving(ctx);
@@ -632,7 +663,8 @@ export function createMap(ctx,atlases) {
         if(onMoonStair) drawMoonPavilionUpper(ctx,moonPavilion);
       }
       forestEffects(ctx,cx,cy,width,height,time,reducedScenery);
-      for(const item of shadowObjects) {
+      updateRegion(cx,cy,width,height);
+      if(graphics.shadows) for(const item of shadows) {
         if(item.x>=cx-65 && item.x<cx+width+65 && item.y>=cy-6 && item.y<cy+height+38) {
           drawSceneryShadow(item,sky);
         }
@@ -660,12 +692,12 @@ export function createMap(ctx,atlases) {
       if(receiving) drawSpiritStone(ctx,spiritStone.x,spiritStone.y,rite);
       const drawPlayer=()=>{
         // Draw the hall after the trees behind it, then the player on its porch.
-        if(porchHall) drawObject(porchHall,hero,effects,time);
+        if(porchHall) drawObject(porchHall,hero,effects,time,bounds);
         actor.drawAfterimages();
         actor.drawHero(lift,receiving ? {hideNameplate:true} : undefined);
       };
       let heroDrawn=false;
-      for(const item of objects) {
+      for(const {item,left,right,top,bottom} of nearby) {
         if(item===hall || (item===moonPavilion && onMoonStair) || item===porchHall) continue;
         if(!heroDrawn && item.y>hero.y) {drawPlayer();heroDrawn=true;}
         if(item===spiritStone) {
@@ -677,12 +709,8 @@ export function createMap(ctx,atlases) {
           }
           continue;
         }
-        const margin=item.drawCanopyBody?Math.max(-item.spriteLeft,item.w+item.spriteLeft)+85:
-          Math.max(80,(item.w ?? item.bounds?.w ?? 0)/2);
-        const overhang=item.drawCanopyBody?item.anchor+12:item.type==='waterfall'?item.length+14:item.overhang??14;
-        const above=item.drawCanopyBody?item.h-item.anchor+40:item.h ?? item.bounds?.h ?? 60;
-        if(item.x<cx-margin || item.x>cx+width+margin || item.y<cy-overhang || item.y>cy+height+above) continue;
-        drawObject(item,hero,effects,time);
+        if(right<cx || left>cx+width || bottom<cy || top>cy+height) continue;
+        drawObject(item,hero,effects,time,bounds);
       }
       if(!heroDrawn) drawPlayer();
       if(awakeningAge!==undefined) drawAwakeningReturn(ctx,spiritStone.x,spiritStone.y,hero,rite);

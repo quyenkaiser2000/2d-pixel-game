@@ -2,6 +2,7 @@ import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
 import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
@@ -23,6 +24,7 @@ import { nearestInArea, respawnPoint, safeMaps } from './net/pvp-rules.js';
 import {sharedPveMaps} from './maps/shared-pve.js';
 import { createDeathScreen } from './ui/death-screen.js';
 import { bindSettings } from './ui/settings.js';
+import { graphics, createPaintGate, renderSize } from './engine/graphics.js';
 import { loadAtlases, releaseImages } from './engine/assets.js';
 import { loadGameFont } from './engine/game-font.js';
 import { createGame } from './engine/game.js?v=practice-path';
@@ -83,6 +85,9 @@ import {materialIconUrl} from './ui/loot-icons.js';
 import {lootSources} from './characters/loot-catalog.js';
 import { bindDungeons } from './ui/dungeons.js';
 import { bindWorldBoss } from './ui/world-boss.js';
+import { bindDailyPanel } from './ui/daily-panel.js';
+import { dailyMapName, dailyUnlocked } from './quests/daily-quests.js';
+import { harvestSites } from './maps/harvest-sites.js';
 import { worldBossSchedule } from './maps/bac-minh/boss-schedule.js';
 import { kunBoss } from './maps/bac-minh/boss-rules.js';
 import { seaMapId } from './maps/bac-minh/layout.js';
@@ -123,7 +128,7 @@ const featureControls = {
   skills:'#hud-shortcuts [data-hud-page="skills"]', enhancement:'#hud-shortcuts [data-hud-page="enhancement"]',
   mounts:'#mount-button', achievements:'#achievements-button', appearance:'[data-open-appearance]',
   hunts:'[data-item-open="hunts"]', rewards:'[data-item-open="rewards"]', exchange:'[data-item-open="exchange"]',
-  tower:'#tower-button', dungeons:'#dungeons-button', 'world-boss':'#world-boss-button'
+  tower:'#tower-button', dungeons:'#dungeons-button', 'world-boss':'#world-boss-button', daily:'#daily-button, #checkin-button'
 };
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
@@ -768,21 +773,8 @@ const showFeature = bindFeatureDialog(featureDialog, {
     return result;
   },
   async travelToMaterial() {
-    const mapId = 'rung-tuyet';
-    if (activeMap !== mapId) await showMap(mapId);
-    if (activeMap !== mapId || pendingMap || !game) {
-      showStatus('Chưa thể đến Rừng Tuyết.');
-      return;
-    }
-    rememberMapInUrl(mapId);
-    const activeGame = game;
-    if (!await activeGame.goTo(150, activeGame.world.bridgeY)) {
-      if (game === activeGame) showStatus('Không tìm thấy lối đến chỗ Tuyết Lang.');
-      return;
-    }
-    if (game !== activeGame) return;
-    input.clear();
     if (featureDialog.open) featureDialog.close();
+    await guideToItemPoint(snowWolfDen,snowWolfDen);
   },
   enhanceEquipment(itemId, options) {
     if (!game || pendingMap || !liveHero || accounts.forging()) return null;
@@ -1124,6 +1116,7 @@ let request = 0;
 let detailLimit = maximumDetailWidth;
 let detailFloor = standardWidth;
 let slowFrames = 0;
+let stableFrames = 0, dynamicWidth = Infinity, dynamicMax = 0;
 
 function setResolution(id) {
   const {clientWidth, clientHeight} = view;
@@ -1157,11 +1150,18 @@ function setResolution(id) {
       // Slow machines can step down to the screen's own size, not below it.
       detailFloor = Math.min(standardWidth, preferredWidth);
     }
-    const width = Math.min(maximumWidth, preferredWidth, Math.max(detailFloor, detailLimit));
+    const limit = graphics.resolution === 'auto' ? detailLimit : Infinity;
+    const width = Math.min(maximumWidth, preferredWidth, Math.max(detailFloor, limit));
     scale = width / worldWidth;
   }
-  const width = Math.round(worldWidth * scale);
-  const height = Math.max(1, Math.round(worldWidth / aspect * scale));
+  const nativeWidth = Math.max(1, Math.round(worldWidth * scale));
+  const nativeHeight = Math.max(1, Math.round(worldWidth / aspect * scale));
+  const {width,height,min,max} = renderSize(nativeWidth,nativeHeight,graphics,dynamicWidth);
+  if (graphics.resolution === 'dynamic') {
+    detailFloor = min;
+    dynamicMax = max;
+  }
+  scale *= width / nativeWidth;
   if (view.width !== width || view.height !== height) {
     view.width = width;
     view.height = height;
@@ -1172,6 +1172,8 @@ function setResolution(id) {
 }
 
 function resizeMap() {
+  dynamicWidth = Infinity;
+  stableFrames = 0;
   setResolution(activeMap);
 }
 
@@ -1723,7 +1725,11 @@ featureDialog.addEventListener('close', () => {
   clearChapterRoute('Đã dừng dẫn đường.');
 });
 const settings = bindSettings(document.querySelector('#settings-button'), settingsDialog, openDialog,
-  document.querySelector('.controls'));
+  document.querySelector('.controls'), () => {
+    detailLimit = maps.get(activeMap)?.renderResolution?.maxWidth ?? maximumDetailWidth;
+    resizeMap();
+    resetFrameSampling();
+  });
 
 /* Điều khiển chuột (chọn trong Cài đặt): chuột phải chạy tới chỗ bấm, chuột trái khoá người chơi / quái
    được bấm trúng. Kỹ năng và lướt dùng phím, theo hướng nhân vật đang đi. */
@@ -1898,7 +1904,8 @@ const trackedChapterWorkFor = scene => scene?.world.trackedChapterWork?.() ?? sc
 
 function refreshQuestTracker() {
   refreshFeatureLocks();
-  const chapter = chapterDestinationFor(game) || activeMap === retreatMapId ? chapterOneView(player) : undefined;
+  // Bản đồ không có điểm nhiệm vụ vẫn bật nút: bấm sẽ dẫn về đúng bản đồ của nhiệm vụ.
+  const chapter = player && game ? chapterOneView(player) : undefined;
   showTrainingPrompt(chapter);
   mainQuestButton.disabled = !chapter;
   setText(document.querySelector('#journey-main-kind'),chapter?.step === 'complete' ? 'Hoạt động' : 'Nhiệm vụ chính');
@@ -1962,8 +1969,7 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
   if (id === 'lesson-retreat-practice' && current.step === id) {
     if (featureDialog.open) featureDialog.close();
     if (activeMap === retreatMapId) return hud.openRetreatPractice();
-    if (!await showMap(retreatMapId)) return 'Chưa thể vào Linh Trì.';
-    rememberMapInUrl(retreatMapId);
+    if (!await travelToMap(retreatMapId)) return 'Chưa thể vào Linh Trì.';
     return true;
   }
   if (current.step===id && current.main && current.control && !followMap) {
@@ -1974,10 +1980,7 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
   if (current.step===id && current.page && !followMap) {
     if (current.page==='map') {
       if (featureDialog.open) featureDialog.close();
-      if (activeMap !== map) {
-        if (!await showMap(map)) return 'Chưa thể về Tông Môn.';
-        rememberMapInUrl(map);
-      }
+      if (activeMap !== map && !await travelToMap(map)) return 'Chưa thể về Tông Môn.';
       minimapButton.click();
     } else {
       showFeature(current.page,liveHero,liveCombatPower);
@@ -1996,9 +1999,9 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
     return message;
   };
   if (route.loadingMap) {
-    if (!await showMap(map, route)) return fail(`Chưa thể đến ${maps.get(map).name}.`);
+    const arrived = activeMap === map ? await showMap(map, route) : await travelToMap(map, route);
+    if (!arrived) return chapterRoute === route ? fail(`Chưa thể đến ${maps.get(map).name}.`) : false;
     if (chapterRoute !== route) return false;
-    rememberMapInUrl(map);
     if (!hasChapterObjective(id, map)) return fail('Nhiệm vụ đã chuyển bước. Bấm mục tiêu mới để dẫn đường.');
   }
   const getDestination = chapterDestinationFor(game);
@@ -2029,6 +2032,24 @@ async function walkToDeparture(id) {
   preparingTravel=true;
   try { return await prepareDeparture(id); }
   finally { preparingTravel=false; }
+}
+
+// Đi tới bản đồ đích, kể cả khi phải qua Tông Môn (Linh Trì chỉ nối với Tông Môn).
+// Mỗi chặng đều chạy tới điểm chuyển trước, vì máy chủ chỉ cho đổi bản đồ tại đó.
+async function travelToMap(id, route) {
+  if (activeMap===id) return true;
+  if (sharedPveMaps.has(activeMap)) {
+    const message='Hãy rời bí cảnh hoặc Biển Bắc Minh trước khi đi nơi khác.';
+    showStatus(message);
+    return false;
+  }
+  const viaSect=activeMap!==defaultMap && id!==defaultMap && (activeMap===retreatMapId || id===retreatMapId);
+  for (const hop of viaSect ? [defaultMap,id] : [id]) {
+    if (route && chapterRoute!==route) return false;
+    if (!await walkToDeparture(hop) || !await showMap(hop, route)) return false;
+    rememberMapInUrl(hop);
+  }
+  return true;
 }
 
 // Máy chủ từ chối chuyển bản đồ khi mới giao tranh dưới 5 giây: chờ hết thời gian đó trước khi mở màn hình chờ.
@@ -2081,16 +2102,14 @@ for (const [id, info] of maps) {
     mapDialog.close();
     // Return keyboard shortcuts to the game after making a selection.
     if (document.activeElement === button) button.blur();
-    if (await walkToDeparture(id) && await showMap(id)) rememberMapInUrl(id);
+    await travelToMap(id);
   });
   switcher.append(button);
 }
 
 hud.travelToMap = async id => {
   if (!game || !liveHero || liveHero.hp <= 0 || pendingMap || isDialogOpen()) return;
-  if (await walkToDeparture(id) && await showMap(id)) {
-    rememberMapInUrl(id);
-  }
+  await travelToMap(id);
 };
 
 function mapEntryIssue(id) {
@@ -2182,6 +2201,8 @@ async function showMap(id, route) {
       if (token !== request) return;
     }
     input.clear();
+    dynamicWidth = Infinity;
+    stableFrames = 0;
     if (map.highRes && activeMap !== id) {
       detailLimit = map.renderResolution?.maxWidth ?? maximumDetailWidth;
     }
@@ -2331,6 +2352,7 @@ let skipFrameSample = true;
 let refreshInterval = 1000/60;
 let paintCost = 0, paintEvery = 1;
 function paintInterval() {
+  if (graphics.fps !== 0) return 0;
   return paintEvery === 1 ? 0 : refreshInterval * (paintEvery - .5);
 }
 function samplePaintCost(ms) {
@@ -2357,6 +2379,29 @@ function resetFrameSampling() {
   skipFrameSample = true;
   slowFrames = 0;
 }
+
+// Count completed paints, not the faster simulation ticks.
+function createFpsMeter() {
+  const badge = document.createElement('span');
+  badge.hidden = true;
+  badge.style.cssText = 'position:fixed;top:4px;left:50%;transform:translateX(-50%);z-index:9999;pointer-events:none;background:#091d21e8;color:#a6ffdb;padding:3px 8px;border-radius:4px;font: bold 13px monospace';
+  view.parentElement.append(badge);
+  let start, count = 0;
+  document.addEventListener('visibilitychange', () => { start = undefined; });
+  return (now, painted) => {
+    badge.hidden = !graphics.meter || !game;
+    if (!graphics.meter && !settingsDialog.open) { start = undefined; return; }
+    if (start === undefined) { start = now; count = 0; return; }
+    if (painted) count++;
+    if (now-start < 1000) return;
+    badge.textContent = game ? Math.round(count*1000/(now-start))+' FPS · '+view.width+'×'+view.height : 'Vào bản đồ để đo FPS';
+    settings.updateMeter(badge.textContent);
+    start = now;
+    count = 0;
+  };
+}
+const updateFps = createFpsMeter();
+const paintDue = createPaintGate();
 
 function tick(now) {
   for (const resolve of tickWaiters.splice(0)) resolve();
@@ -2394,8 +2439,10 @@ function tick(now) {
       // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
         followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
+      const resumed = previousHiddenTick !== undefined;
+      const skipPaint = !paintDue(now,graphics.fps,resumed);
       if(tower?.active){
-        game.frame(now);
+        updateFps(now, game.frame(now,resumed,0,skipPaint) !== false);
         swordAim.current();
         return;
       }
@@ -2420,7 +2467,8 @@ function tick(now) {
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
       const paintStart = performance.now();
-      const painted = game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : paintInterval());
+      const painted = game?.frame(now, resumed, behindPreview ? 200 : paintInterval(), skipPaint);
+      updateFps(now, Boolean(game) && painted !== false);
       if (painted !== false && !behindPreview && previousHiddenTick === undefined) samplePaintCost(performance.now() - paintStart);
       showItemInteraction();
       syncCraneCapture();
@@ -2455,19 +2503,30 @@ function tick(now) {
 
 function frame(now) {
   const elapsed = now-lastAnimationFrame;
-  if (!skipFrameSample && !document.hidden && game && maps.get(activeMap)?.highRes &&
-      !pendingMap && !isDialogOpen() && view.width>detailFloor) {
+  const sampling = !skipFrameSample && !document.hidden && game && !pendingMap && !isDialogOpen();
+  const dynamic = graphics.resolution === 'dynamic';
+  if (sampling && (dynamic || (graphics.resolution === 'auto' && maps.get(activeMap)?.highRes)) &&
+      view.width>detailFloor) {
     // Sustained stalls count even when the visible game falls below 11 FPS.
     if (elapsed>26) slowFrames += elapsed>=90 ? 3 : 1;
     else slowFrames = Math.max(0,slowFrames-1);
     if (slowFrames>=9) {
-      detailLimit = Math.max(detailFloor,view.width-320);
+      if (dynamic) dynamicWidth = Math.max(detailFloor,view.width-Math.round(dynamicMax*.1));
+      else detailLimit = Math.max(detailFloor,view.width-320);
       slowFrames = 0;
       setResolution(activeMap);
     }
   } else {
     slowFrames = 0;
   }
+  if (dynamic && sampling && view.width<dynamicMax && elapsed<21) {
+    stableFrames += elapsed;
+    if (stableFrames>5000) {
+      dynamicWidth = Math.min(dynamicMax,view.width+Math.ceil(dynamicMax*.05));
+      stableFrames = 0;
+      setResolution(activeMap);
+    }
+  } else stableFrames = 0;
   if (!skipFrameSample && elapsed>0 && elapsed<50) refreshInterval += (elapsed-refreshInterval)*.1;
   skipFrameSample = false;
   lastAnimationFrame = now;
@@ -2568,9 +2627,9 @@ async function submitLoot(command) {
     }
   });
   if (!result?.effect || !liveHero) return result;
-  const {effect}=result;
-  if (effect==='qi') liveHero.qi=result.qi??liveHero.qi+player.stats.maxQi*.3;
-  else if (effect==='stamina') liveHero.stamina=result.stamina??liveHero.stamina+player.stats.maxStamina*.35;
+  const effect=supplyEffectBase(result.effect), share=supplyRestoreShare(result.effect);
+  if (effect==='qi') liveHero.qi=result.qi??liveHero.qi+player.stats.maxQi*share;
+  else if (effect==='stamina') liveHero.stamina=result.stamina??liveHero.stamina+player.stats.maxStamina*share;
   else if (effect==='light') liveHero.lootLightUntil=performance.now()+60_000;
   else if (effect==='home' || effect==='entrance') {
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -2815,13 +2874,12 @@ function interactWithItemPoint(site) {
     if (result) hud.showStatus('Đã thu thập '+site.name+'.');
   }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
 }
+// Hang Tuyết Lang ở Rừng Tuyết (wolfArena.home của bản đồ).
+const snowWolfDen={map:'rung-tuyet',name:'Tuyết Lang',points:[[885,172]]};
 async function guideToItemPoint(point, hunt) {
   if (!point) return;
   itemWorkspace.close();
-  if (point.map!==activeMap) {
-    if (!await walkToDeparture(point.map) || !await showMap(point.map)) return;
-    rememberMapInUrl(point.map);
-  }
+  if (point.map!==activeMap && !await travelToMap(point.map)) return;
   if (!game) return;
   if (hunt) {
     const radius=huntLeash+26;
@@ -3048,6 +3106,94 @@ setInterval(()=>{
 document.querySelector('#dungeons-button').addEventListener('click',()=>{
   if (liveHero && !pendingMap && !isDialogOpen()) dungeonPanel.open();
 });
+// Nhật Vụ Tông Môn: bảng 7 việc hằng ngày và Điểm danh tháng. Máy chủ giữ tiến độ, trình duyệt chỉ vẽ.
+const dailyDialog=document.querySelector('#daily-dialog');
+const dailyButton=document.querySelector('#daily-button');
+const checkinDialog=document.querySelector('#checkin-dialog');
+const checkinButton=document.querySelector('#checkin-button');
+// Hai bảng dùng chung một lượt tải: bảng nào tải xong cũng cập nhật bảng kia.
+const loadDaily=async()=>{
+  const result=await accounts.loadDaily();
+  for (const panel of [dailyPanel,checkinPanel]) panel?.accept(result.view);
+  return result;
+};
+const dailyOptions={
+  openDialog,online:()=>Boolean(onlineAccount),load:loadDaily,
+  async act(command) {
+    let response;
+    const result=await accounts.forge('daily',command,reply=>{
+      response=reply;
+      if (reply.cultivation) Object.assign(player.cultivation,reply.cultivation);
+      applyForgeSave(reply);
+    });
+    if (result===null) throw new Error('Đang lưu thao tác khác. Hãy thử lại sau giây lát.');
+    if (response?.view) for (const panel of [dailyPanel,checkinPanel]) panel.accept(response.view);
+    return {view:response?.view,message:result?.message};
+  },
+  async go(quest) {
+    if (!liveHero || pendingMap) return 'Chưa thể di chuyển lúc này.';
+    const leave=()=>dailyDialog.close();
+    if (quest.kind==='hunt') {
+      const camp=huntSpecies.get(quest.targets[0]);
+      leave();
+      await guideToItemPoint({map:camp.area,name:camp.name},camp);
+      return;
+    }
+    if (quest.kind==='harvest') {
+      // Ưu tiên điểm thu thập trên bản đồ đang đứng, rồi tới điểm gần nhất trong danh sách.
+      const sites=quest.targets.map(id=>harvestSites.find(item=>item.id===id)).filter(Boolean);
+      const gap=item=>Math.hypot(item.x-liveHero.x,item.y-liveHero.y);
+      const site=sites.filter(item=>item.map===activeMap).sort((a,b)=>gap(a)-gap(b))[0] ?? sites[0];
+      leave();
+      await guideToItemPoint(site);
+      return;
+    }
+    if (quest.kind==='herb') {
+      const [herb]=herbs;
+      leave();
+      await guideToItemPoint({map:defaultMap,x:herb.x,y:herb.y,name:'Linh Dược Các'});
+      return;
+    }
+    if (quest.kind==='wolf') { leave(); await guideToItemPoint(snowWolfDen,snowWolfDen); return; }
+    if (quest.kind==='brew' || quest.kind==='pill') { leave(); openItemFeature('alchemy'); return; }
+    if (quest.kind==='smith') { leave(); openItemFeature('enhancement'); return 'Chọn mục Vật tư và chuyển rèn để rèn vật tư.'; }
+    if (quest.kind==='practice') {
+      leave();
+      if (activeMap===retreatMapId) return void await hud.openRetreatPractice();
+      if (canEnterRetreat(player)) {
+        const result=await goToChapterObjective(cultivationDestination);
+        if (typeof result==='string') return result;
+        return;
+      }
+      return 'Mở bảng Tu Vi và bấm Vận công ở nơi không giao tranh.';
+    }
+    if (quest.kind==='tower') { leave(); document.querySelector('#tower-button')?.click(); return; }
+    if (['ice-bat','ice-clear'].includes(quest.kind)) { leave(); dungeonPanel.open(); return; }
+    if (quest.kind==='kun-boss') { leave(); worldBossPanel.open(); return; }
+    return quest.kind==='practice' ? 'Mở bảng Tu Vi và bấm Vận công, đứng trong Linh Trì sẽ nhanh hơn.' : `Việc này làm ở ${dailyMapName(quest.map)}.`;
+  }
+};
+const dailyPanel=bindDailyPanel(dailyDialog,dailyOptions);
+const checkinPanel=bindDailyPanel(checkinDialog,dailyOptions);
+for (const [button,panel] of [[dailyButton,dailyPanel],[checkinButton,checkinPanel]]) {
+  button.addEventListener('click',()=>{
+    if (!liveHero || pendingMap || isDialogOpen()) return;
+    void panel.open().then(message=>{ if (message) showStatus(message); });
+  });
+}
+// Nút chỉ hiện khi đăng nhập và đã mở Nhật Vụ; chấm đỏ khi có quà chờ nhận.
+let dailyPeekAt=0;
+setInterval(()=>{
+  const available=Boolean(onlineAccount && player && dailyUnlocked(player));
+  for (const button of [dailyButton,checkinButton]) if (button.hidden===available) button.hidden=!available;
+  if (!available) return;
+  if (Date.now()-dailyPeekAt>60_000 && !dailyDialog.open && !checkinDialog.open && !playBlocked) {
+    dailyPeekAt=Date.now();
+    void loadDaily().catch(()=>{});
+  }
+  dailyButton.toggleAttribute('data-pending',dailyPanel.pending());
+  checkinButton.toggleAttribute('data-pending',checkinPanel.pending());
+},1000);
 const iceVeinShortcut=document.querySelector('#settings-ice-vein');
 const localDungeonPreview=Boolean(document.querySelector('meta[name="luyen-kiem-dungeon-preview"]'));
 if (localDungeonPreview) iceVeinShortcut.firstChild.textContent='Vào thẳng Động Băng Mạch ';

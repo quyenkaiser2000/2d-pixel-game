@@ -222,7 +222,7 @@ export function createTowerSession(player,options){
     victory={last:performance.now(),age:0,fall:0,lift:previousGuardian?.[0]?.lift??0};
     finishHud();
   }
-  function playVictory(now){
+  function playVictory(now,skipPaint){
     const dt=clamp((now-victory.last)/1000,0,.1);
     victory.last=now;
     victory.age+=dt;
@@ -233,10 +233,11 @@ export function createTowerSession(player,options){
       victory.fall=clamp(victory.fall+dt/(featured?fallSeconds:.56),0,1);
     }
     if(victory.fall>=1 && victory.done) return victory.done();
+    if(skipPaint) return false;
     draw(now/1000,victory.fall);
   }
-  function frame(now){
-    if(ended) return;
+  function frame(now,resumed=false,minPaintMs=0,skipPaint=false){
+    if(ended) return false;
     if(finalFrame){
       // Resizing the canvas clears its bitmap, including behind the result.
       const {width,height}=ctx.canvas;
@@ -244,9 +245,9 @@ export function createTowerSession(player,options){
         Object.assign(finalFrame,{width,height});
         draw(finalFrame.time,victory?1:0);
       }
-      return;
+      return false;
     }
-    if(victory) return playVictory(now);
+    if(victory) return playVictory(now,skipPaint);
     const dt=Math.max(0,(now-(last??now))/1000);
     last=now;
     if(!send && dt>=limit-duel.elapsed()+duel.introLeft()) return onFinish(false,towerTimeLimit,'Đã hết 180 giây.');
@@ -259,6 +260,7 @@ export function createTowerSession(player,options){
       return onFinish(state.won,Math.max(1,Math.round(state.elapsed*1000)),hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
     }
     combat.updateHUD();
+    if(skipPaint) return false;
     draw(now/1000);
   }
   function blur(){

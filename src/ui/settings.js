@@ -1,4 +1,4 @@
-// Cài đặt người chơi (lưu trong trình duyệt). Hiện có: kiểu điều khiển.
+import { bindGraphics } from './graphics.js';
 const storageKey = 'luyen-kiem-settings';
 const controlHints = {
   keyboard: '<kbd>WASD / ↑←↓→</kbd> Di chuyển · <kbd>1 / J</kbd> Nhấn 3 lần để nối đòn · <kbd>Space</kbd> Nhảy · <kbd>Shift</kbd> Lướt',
@@ -9,7 +9,8 @@ function load() {
   try { return JSON.parse(localStorage.getItem(storageKey)) ?? {}; } catch { return {}; }
 }
 
-export function bindSettings(button, dialog, openDialog, hint) {
+export function bindSettings(button, dialog, openDialog, hint, resize) {
+  const graphics = bindGraphics(dialog, resize);
   const settings = {controlMode:'keyboard', ...load()};
   const choices = dialog.querySelectorAll('input[name="control-mode"]');
 
@@ -27,8 +28,8 @@ export function bindSettings(button, dialog, openDialog, hint) {
       apply();
     });
   }
-  button.addEventListener('click', () => { openDialog(dialog); button.blur(); });
+  button.addEventListener('click', () => { graphics.open(); openDialog(dialog); button.blur(); });
   dialog.querySelector('.hud-dialog-close').addEventListener('click', () => dialog.close());
   apply();
-  return {controlMode:() => settings.controlMode};
+  return {controlMode:() => settings.controlMode, updateMeter:graphics.updateMeter};
 }

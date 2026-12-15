@@ -4,6 +4,7 @@ import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {readTower,settleTower} from './tower-store.mjs';
+import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
 import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
@@ -152,6 +153,7 @@ export function openPostgresAccountStore(db) {
         if (result.state) await q(`insert into game.play_sessions values ($1,$2::text::jsonb)
           on conflict (account_id) do update set state=excluded.state`,[account.id,JSON.stringify(result.state)]);
         else await q('delete from game.play_sessions where account_id = $1',[account.id]);
+        await runPostgres(q,recordPlayDaily(account.id,action,result,details,Date.now()));
         return {status:200,revision,view:result.view,previous,account};
       });
     },
@@ -238,6 +240,20 @@ export function openPostgresAccountStore(db) {
         verifyLootCommit(command);
         return {...result,revision};
       }).catch(lootTransactionError);
+    },
+    daily(hash,tab,command,now=Date.now()) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        const saved=await readAccount(q,account);
+        if (!command) return runPostgres(q,dailyView(account.id,saved,now));
+        const result=await runPostgres(q,applyDaily(account.id,saved,command,now));
+        if (result.status!==200) return result;
+        const revision=saved.revision+1;
+        await writeProgress(q,account.id,revision,result.progress);
+        return {...result,revision};
+      });
     },
     equippedAchievement: id => equippedAchievement(db.query, id),
     tower(id,command,now=Date.now()) {

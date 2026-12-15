@@ -2,11 +2,13 @@
 // Mọi thông tin lấy từ các bảng dữ liệu của game, nên đổi tỷ lệ hay công thức ở đó là bảng này tự đúng.
 import {lootExchanges,lootSources} from '../characters/loot-catalog.js';
 import {harvestSites,tideExchange} from '../maps/harvest-sites.js';
-import {fieldSupplies,fieldSupplyById} from '../characters/field-supplies.js';
+import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/field-supplies.js';
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {studyPlans,relicIds} from '../characters/collections.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
-import {alchemyMaterials,pillRecipes} from '../characters/alchemy.js';
+import {alchemyMaterials,herbHarvestCooldown,pillRecipes} from '../characters/alchemy.js';
+import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
+import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
 import {forgeBoosters} from '../characters/equipment-crafting.js';
 import {maps} from '../maps/index.js';
@@ -39,6 +41,26 @@ function kindOf(id) {
   return 'Nguyên liệu';
 }
 
+// Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
+const sourceMaps={'tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
+// Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
+const sameItem=(giftId,id)=>giftId===id || (id==='herb' || id==='core') && giftId==='alchemy:'+id;
+const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');
+
+// Nguồn từ Nhật Vụ, Điểm danh và Thông Thiên Tháp.
+function activitySources(id) {
+  const lines=[];
+  const marks=dailyMilestones.filter(mark=>[1,2,3].some(band=>milestoneRewards(band,mark).some(gift=>sameItem(gift.id,id))));
+  if (marks.length) lines.push(`Nhật Vụ Tông Môn · mốc ${marks.join(', ')} Cống hiến`);
+  const days=Array.from({length:31},(_,index)=>index+1).filter(count=>checkinReward(count).some(gift=>sameItem(gift.id,id)));
+  if (days.length) lines.push(`Điểm danh tháng · lần ${listNumbers(days)}`);
+  const floors=Array.from({length:10},(_,index)=>index+1).filter(floor=>floorRewards(floor).some(gift=>sameItem(gift.id,id)));
+  if (floors.length) lines.push(`Thông Thiên Tháp · thưởng tầng ${floors.join(', ')}`);
+  for (const milestone of towerMilestones) if (milestone.rewards.some(gift=>sameItem(gift.id,id))) lines.push(`Thông Thiên Tháp · ${milestone.name} (tầng ${milestone.floor})`);
+  for (const goods of towerShop) if (sameItem(goods.id,id)) lines.push(`Cửa hàng Thông Thiên Tháp · ${goods.cost} Điểm Thông Thiên, tối đa ${goods.limit} lần mỗi tuần`);
+  return lines;
+}
+
 export function lootEligibility(source) {
   const period=source.window==='hour'?'mỗi giờ':source.window==='run'?'mỗi lượt bí cảnh':'mỗi ngày';
   return [
@@ -56,16 +78,18 @@ export function describeItem(id,player) {
     const again=Number.isFinite(site.cooldown) ? `mọc lại sau ${Math.round(site.cooldown/1000)} giây` : 'nhặt một lần';
     sources.push(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`);
   }
+  if (id==='herb') sources.push(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một lần`);
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
-    for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (gift.id===id) notes.push(`chắc chắn ×${gift.count}`);
-    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (gift.id===id) notes.push(`${percent.format(odds)}%`);
+    for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ×${gift.count}`);
+    for (const {odds,gift} of [...source.separate??[],...source.bonus??[]]) if (sameItem(gift.id,id)) notes.push(`${percent.format(odds)}%`);
     if (!notes.length) continue;
     const extra=lootEligibility(source);
-    const area=huntSpecies.get(key)?.area;
+    const area=huntSpecies.get(key)?.area ?? sourceMaps[key];
     const location=area?` · ${mapName(area)}`:'';
     sources.push(`${source.name}${location} · ${notes.join(', ')}${extra?' · '+extra:''}`);
   }
+  sources.push(...activitySources(id));
   const brewed=fieldSupplyById.get(id);
   if (brewed) sources.push(`Luyện tại Đan Phòng · ${costText(brewed.costs)}`);
   const smithed=smithSupplies.find(item=>item.id===id);
@@ -79,7 +103,7 @@ export function describeItem(id,player) {
     if (fallback) sources.push(fallback);
   }
 
-  if (brewed) uses.push(`${brewed.description} Hồi chiêu chung ${['hp','qi','stamina','bleed','cold','heat','poison'].includes(brewed.effect)?'30':'45'} giây.`);
+  if (brewed) uses.push(`${brewed.description} Hồi chiêu chung ${['hp','qi','stamina','bleed','cold','heat','poison'].includes(supplyEffectBase(brewed.effect))?'30':'45'} giây.`);
   const look=huntLookById.get(id);
   if (look) uses.push(`Trang bị trong Nhân vật → Ngoại trang để hiện ${slotLabels[look.slot]?.toLowerCase()??'ngoại hình'} trong game.`);
   const plan=studyPlans.find(item=>item.id===id);

@@ -6,6 +6,7 @@ import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
+import {applyDaily,dailyView,recordDaily,recordPlayDaily,sqliteDailySchema} from './daily-store.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
@@ -270,6 +271,7 @@ export async function openAccountStore(file, legacyFile) {
     db.exec(sqliteWorldBossSchema);
     db.exec(sqliteLootSchema);
     db.exec(sqliteTowerSchema);
+    db.exec(sqliteDailySchema);
     for (const column of ['entered_at','eliminated_at']) {
       if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name=?").get(column)) {
         db.exec(`alter table dungeon_run_members add column ${column} integer`);
@@ -455,6 +457,7 @@ export async function openAccountStore(file, legacyFile) {
           });
           if (result.state) putPlay.run(account.id,JSON.stringify(result.state));
           else deletePlay.run(account.id);
+          runSqlite(db,recordPlayDaily(account.id,action,result,details,now));
           return {status:200,revision,view:result.view,previous,account};
         });
       },
@@ -532,6 +535,20 @@ export async function openAccountStore(file, legacyFile) {
           verifyLootCommit(command);
           return {...result,revision};
         }); } catch (error) { return lootTransactionError(error); }
+      },
+      daily(hash,tab,command,now=Date.now()) {
+        return transaction(()=>{
+          const account=session.get(hash,now);
+          if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
+          const saved=readAccount(account);
+          if (!command) return runSqlite(db,dailyView(account.id,saved,now));
+          const result=runSqlite(db,applyDaily(account.id,saved,command,now));
+          if (result.status!==200) return result;
+          const revision=saved.revision+1;
+          writeProgress(account.id,revision,result.progress);
+          return {...result,revision};
+        });
       },
       equippedAchievement: id => chosenAchievement.get(id),
       tower(id,command,now=Date.now()) {

@@ -183,10 +183,33 @@ export function pineBounds(tree) {
   return {left:-half,top:-top,width:half*2,height:top+60};
 }
 const pineCaches=new WeakMap();
-function pineCache(tree,front) {
+// The pine straddles two camera zones. Keep the original pixel phase while
+// avoiding hundreds of rotated glows on the far side of the tree.
+function pineCache(ctx,tree,front,bounds) {
+  const {a,b,c,d,e,f}=ctx.getTransform();
+  const {left,top,width,height}=bounds;
+  let x=left,y=top,right=x+width,bottom=y+height;
+  if(a>0 && d>0 && !b && !c) {
+    x=Math.max(x,-e/a);
+    y=Math.max(y,-f/d);
+    right=Math.min(right,(ctx.canvas.width-e)/a);
+    bottom=Math.min(bottom,(ctx.canvas.height-f)/d);
+    if(right<=x || bottom<=y) return;
+  }
   let caches=pineCaches.get(tree);
-  if(!caches) pineCaches.set(tree,caches=[createArtCache(pineBounds(tree)),createArtCache(pineBounds(tree))]);
-  return caches[front?1:0];
+  if(!caches) pineCaches.set(tree,caches=[{},{}]);
+  const area=caches[front?1:0];
+  if(!area.draw || x<area.x || y<area.y || right>area.right || bottom>area.bottom) {
+    const pad=32;
+    area.x=Math.max(left,x-pad);
+    area.y=Math.max(top,y-pad);
+    area.right=Math.min(left+width,right+pad);
+    area.bottom=Math.min(top+height,bottom+pad);
+    const region={left:area.x,top:area.y,width:area.right-area.x,height:area.bottom-area.y};
+    if(area.draw) area.draw.setBounds(region);
+    else area.draw=createArtCache(region);
+  }
+  return area.draw;
 }
 
 function paintQi(ctx,tree,time,front,heroX,heroY) {
@@ -197,10 +220,11 @@ function paintQi(ctx,tree,time,front,heroX,heroY) {
   const frame=artFrame(time);
   // The hero only thins the front currents, from behind the trunk and within
   // about 100 units of them (see clarity).
-  const {left,top,width}=pineBounds(tree);
+  const bounds=pineBounds(tree);
+  const {left,top,width}=bounds;
   const near=front && heroY<0 && heroX>left-100 && heroX<left+width+100 && heroY>top-110;
   const key=near?frame+':'+Math.round(heroX)+':'+Math.round(heroY):frame;
-  pineCache(tree,front)(ctx,key,g=>{
+  pineCache(ctx,tree,front,bounds)?.(ctx,key,g=>{
     g.imageSmoothingEnabled=true;
     drawPineCurrents(g,tree,artTime(frame),front,heroX,heroY);
   });

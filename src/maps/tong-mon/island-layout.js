@@ -38,7 +38,7 @@ export const swordPlaza={
   spouts:[{x:600,wall:1040,pool:{x:600,y:1062,rx:20,ry:9},edge:1142},{x:972,wall:1040,pool:{x:972,y:1060,rx:20,ry:9},edge:1119}]
 };
 export const swordExitStair={x:swordPlaza.x,top:swordPlaza.platform.y+swordPlaza.platform.h,
-  bottom:1084,width:swordPlaza.openings.south.w,run:5,painted:true};
+  bottom:1084,topWidth:swordPlaza.openings.south.w,width:swordPlaza.openings.south.w+8,cheek:8,run:9,painted:true};
 const inRectP=(x,y,r,p=0)=>x>r.x-p&&x<r.x+r.w+p&&y>r.y-p&&y<r.y+r.h+p;
 const plazaR=(x,y,e)=>((x-swordPlaza.x)/e.rx)**2+((y-swordPlaza.y)/e.ry)**2;
 export function swordPondAt(x,y,padding=0) {
@@ -61,35 +61,36 @@ export function swordPlazaSolidAt(x,y) {
   // lan can bao quanh nền (chừa bốn lối), tường nam
   const nearX=Math.min(Math.abs(x-pl.x),Math.abs(x-right)), nearY=Math.abs(y-bottom);
   if(y>pl.y && y<bottom+4 && nearX<4 && !(y>openings.east.y && y<openings.east.y+openings.east.h)) return true;
-  if(x>pl.x-4 && x<right+4 && y>bottom-4 && y<bottom+14 && !(x>openings.south.x && x<openings.south.x+openings.south.w)) return true;
+  if(x>pl.x-4 && x<right+4 && y>bottom-4 && y<bottom+14 &&
+    Math.abs(x-swordExitStair.x)>=stairHalfWidthAt(swordExitStair,Math.max(bottom,y))) return true;
   // lan can mép trên nền hai bên bệ điện
   if(Math.abs(y-pl.y)<4 && ((x>pl.x && x<plinth.x) || (x>plinth.x+plinth.w && x<right))) return true;
   const side=Math.abs(x-swordPlaza.x);
   const section=swordStairSections.find(stair=>y>=stair.top && y<=stair.bottom);
   const half=section ? stairHalfWidthAt(section,y) : 0;
   // The steps occupy the opening in the retaining wall. Their stone cheeks are solid.
-  if(section && side>=half && side<half+swordStairCheek) return true;
+  if(section && side>=half && side<half+(section.cheek??swordStairCheek)) return true;
   if(y>=plinth.face && y<plinth.bottom && x>plinth.x && x<plinth.x+plinth.w && side>=half) return true;
   if(y>=plinth.y+12 && y<plinth.bottom && (Math.abs(x-plinth.x)<4 || Math.abs(x-plinth.x-plinth.w)<4)) return true;
   const footprint=swordHallFootprintAt(x);
   return Boolean(footprint && y>=footprint.back && y<footprint.front && !(section && side<half));
 }
 const swordOutline=[[505,1040],[505,740],[560,740],[560,652],[1010,652],[1010,740],[1065,740],[1065,1040],
-  [827,1040],[827,1084],[743,1084],[743,1040]];
+  [827,1040],[831,1084],[739,1084],[743,1040]];
 
 export const swordStairCheek=9;
 const swordSection=(top,bottom,topWidth,width)=>({x:swordPlaza.x,top,bottom,topWidth,width});
 const swordFlight=(top,bottom,topWidth,width,run)=>({...swordSection(top,bottom,topWidth,width),run,painted:true});
 export const swordStairFlights=[
-  swordFlight(652,694,58,78,7),
-  swordFlight(703,731,82,96,7),
-  swordFlight(750,798,96,112,8)
+  swordFlight(652,694,58,78,8),
+  swordFlight(703,731,82,96,9),
+  swordFlight(750,798,96,112,10)
 ];
 export const swordStairLandings=[
   swordSection(694,703,78,82),
   swordSection(731,750,96,96)
 ];
-const swordStairSections=[...swordStairFlights,...swordStairLandings];
+const swordStairSections=[...swordStairFlights,...swordStairLandings,swordExitStair];
 
 // The depth axis runs north-south. The porch meets the hall at elevation zero.
 export const swordHallView={depthScale:.62,heightScale:.79,doorY:swordStairFlights[0].top,groundHeight:-54};

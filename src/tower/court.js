@@ -1,5 +1,6 @@
 import {canvas,clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {bridgeOffset} from '../maps/tong-mon/bridges.js';
+import {drawStaticSprite} from '../maps/tong-mon/static-sprite.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from '../maps/tong-mon/masonry-art.js';
 import {towerHall,towerKeeper,towerLamps,towerRailBounds,towerRidge,towerStair,towerStatues,towerWalls} from './site.js';
@@ -233,7 +234,7 @@ export function drawTowerRails(g) {
   }
   g.save();
   g.imageSmoothingEnabled=true;
-  g.drawImage(railArt,left,top,w,h);
+  drawStaticSprite(g,railArt,left,top,w,h);
   g.restore();
 }
 

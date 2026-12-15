@@ -7,8 +7,10 @@ import {herbHallCanalCrossing} from './herb-hall-layout.js';
 import {drawHerbFountainRipples} from './herb-pond-art.js';
 import {herbChannels,herbGardenWaterCovers} from './herb-garden-layout.js';
 import {drawWaterfall as drawProceduralFall} from './van-kiem-art.js';
+import {swordPalette} from './van-kiem-palette.js';
 
 const waterColors={
+  sword:['#142a55',swordPalette.ice,'#e1f6ff'],
   jade:['#133e49','#7dc4b3','#d5f8df'],
   herb:['#214740','#83bba0','#ebf9ca'],
   library:['#283852','#a4b8dd','#e3e8f4'],
@@ -59,14 +61,14 @@ export function drawSwordWaterfall(ctx,item,atlases,time,reduced) {
   ctx.save();
   if(!spout) {
     if(marginAt) ctx.clip(item.airMask??=cascadeMask(item));
-    wash(ctx,x,y+length*.36,17,length*.43,'#213c4f75');
+    wash(ctx,x,y+length*.36,17,length*.43,'#192f6475');
     // At this height the spray disappears into the cloud sea below the peaks.
     for(let i=0;i<5;i++) {
       const age=reduced?i/5:fraction(time*.36+i/5+x*.013);
       const drift=Math.sin(i*2.37)*age*26;
       const px=x+drift,py=y+length*(.79+age*.15);
       ctx.globalAlpha=.8*Math.sin(age*Math.PI);
-      wash(ctx,px,py,14+age*27,5+age*10,'#cce9ea68');
+      wash(ctx,px,py,14+age*27,5+age*10,'#d3e5ff68');
     }
     ctx.globalAlpha=1;
   }
@@ -89,22 +91,25 @@ function polygonMask(outline) {
   return mask;
 }
 
-let swordMask;
-function swordWaterMask() {
-  if(swordMask) return swordMask;
+// Each pool reuses just the part of the two-unit shoreline grid that its
+// wavelets can touch. Include drift, the full streak and its trailing fleck.
+function swordWaterMask(surface) {
   const {x,y,w,h}=swordPlaza.platform;
-  swordMask=new Path2D();
+  const mask=new Path2D();
+  const left=Math.max(x,x+2*Math.floor((surface.x-surface.rx-36-x)/2));
+  const right=Math.min(x+w,surface.x+surface.rx+36);
   for(let py=y;py<y+h;py+=2) {
+    if(Math.abs(py-surface.y)>surface.ry+10) continue;
     let start;
-    for(let px=x;px<=x+w;px+=2) {
-      if(swordPondAt(px+1,py+1)) start??=px;
+    for(let px=left;px<=right+2;px+=2) {
+      if(px<right && swordPondAt(px+1,py+1)) start??=px;
       else if(start!==undefined) {
-        swordMask.rect(start,py,px-start,2);
+        mask.rect(start,py,px-start,2);
         start=undefined;
       }
     }
   }
-  return swordMask;
+  return mask;
 }
 
 function markCrest(ctx,x,y,radius,age,angle,skew,colors) {
@@ -167,7 +172,7 @@ function drawLibraryReflections(ctx,time) {
 function drawSurface(ctx,surface,time,reduced) {
   const {x,y,rx,ry,outline,colors,shine,rings}=surface;
   if(!surface.mask) {
-    if(surface.sword) surface.mask=swordWaterMask();
+    if(surface.sword) surface.mask=swordWaterMask(surface);
     else if(outline) surface.mask=polygonMask(outline);
     else {
       surface.mask=new Path2D();
@@ -244,9 +249,9 @@ export function createSectWater(pavilion) {
     ...islandPools.map(pond=>pond.theme==='herb'
       ? {...pond,count:14,wide:8,rings:[]}
       : {...pond,outline:libraryPondWaterline,count:16,wide:9,rings:[[-22,-9,7.5,29,.22],[25,30,9.1,27,.61]]}),
-    ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,
+    ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,theme:'sword',
       count:19,rings:[[2,-2,4.5,24,x*.001]]})),
-    ...swordPlaza.spouts.map(({pool})=>({...pool,count:6,wide:5,rings:[[0,0,1.15,13,.2],[0,0,1.15,13,.66]]}))
+    ...swordPlaza.spouts.map(({pool})=>({...pool,theme:'sword',count:6,wide:5,rings:[[0,0,1.15,13,.2],[0,0,1.15,13,.66]]}))
   ].map(makeSurface);
   const channels=[prepChannel(herbBrook,6,28,'herb',[herbBrookCrossing]),
     ...herbChannels.map(({points,width},i)=>prepChannel(points,(width-2)*.45,i<3?17:11,'herb',
@@ -257,7 +262,7 @@ export function createSectWater(pavilion) {
       const y=Math.min(edge,pool.y+i*8);
       return [swordRunoffX(spout,y),y];
     });
-    return prepChannel(points,6,52,'jade');
+    return prepChannel(points,6,52,'sword');
   })];
   return (ctx,x,y,w,h,time,reduced)=>{
     for(const surface of surfaces) {

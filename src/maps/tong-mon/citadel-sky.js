@@ -1,3 +1,4 @@
+import {drawStaticSprite} from './static-sprite.js';
 import {canvas,ellipse,pixel} from '../../engine/pixels.js';
 import {arc,diamond,outline,TAU,wash} from './inlay-art.js';
 import {citadelView} from './plaza-layout.js';
@@ -100,7 +101,7 @@ export function drawCitadelSky(g,{x},time,reduced) {
   g.save();
   g.translate(x,citadelView.doorY);
   g.imageSmoothingEnabled=true;
-  g.drawImage(sky,-468,-skyHeight,936,skyHeight);
+  drawStaticSprite(g,sky,-468,-skyHeight,936,skyHeight);
   for(const [x,y,scale] of clouds) {
     const phase=(reduced?0:time)*(.23+.09*Math.abs(scale))+x*.027;
     g.save();

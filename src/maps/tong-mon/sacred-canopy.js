@@ -49,7 +49,7 @@ function createCanopyPainter(image,width,height,profile) {
   const w=Math.ceil(width*1.5),h=Math.ceil(height*1.5),padding=9;
   const sx=w/width,sy=h/height;
   const {wind=1,sway=1}=profile;
-  let frame,paint,parts,lastTick,lastX,lastY;
+  let frame,paint,parts,lastTick,lastX,lastY,painted;
   function drawCanopies(time) {
     parts??=isolateCanopies(image,w,h,profile);
     paint.drawImage(parts.body,padding,padding);
@@ -84,18 +84,44 @@ function createCanopyPainter(image,width,height,profile) {
   }
   return {
     paddingX:padding/sx,paddingY:padding/sy,
-    render(time,reduced,playerX,playerY) {
+    render(target,left,top,time,reduced,playerX,playerY) {
       const tick=reduced?-1:Math.floor(time*30);
+      const {a,b,c,d,e,f}=target.getTransform();
+      const fw=w+2*padding,fh=h+2*padding;
+      let x0=0,y0=0,x1=fw,y1=fh;
+      if(a>0 && d>0 && !b && !c) {
+        // Invert the final drawImage placement in the padded source grid.
+        x0=Math.max(0,Math.floor((-e/a-left)*sx)+padding);
+        y0=Math.max(0,Math.floor((-f/d-top)*sy)+padding);
+        x1=Math.min(fw,Math.ceil(((target.canvas.width-e)/a-left)*sx)+padding);
+        y1=Math.min(fh,Math.ceil(((target.canvas.height-f)/d-top)*sy)+padding);
+        if(x1<=x0 || y1<=y0) return null;
+      }
+      if(tick===lastTick && playerX===lastX && playerY===lastY &&
+        x0>=painted.x0 && y0>=painted.y0 && x1<=painted.x1 && y1<=painted.y1) return frame;
       if(!frame) {
-        frame=canvas(w+2*padding,h+2*padding);
+        frame=canvas(fw,fh);
         paint=frame.getContext('2d');
         paint.imageSmoothingQuality='high';
       }
-      if(tick===lastTick && playerX===lastX && playerY===lastY) return frame;
-      paint.clearRect(0,0,frame.width,frame.height);
+      const partial=(x1-x0)*(y1-y0)<fw*fh*.8;
+      if(partial) {
+        // Leave room for camera movement between two 30 Hz leaf updates.
+        x0=Math.max(0,x0-14); y0=Math.max(0,y0-14);
+        x1=Math.min(fw,x1+14); y1=Math.min(fh,y1+14);
+        paint.save();
+        paint.beginPath();
+        paint.rect(x0,y0,x1-x0,y1-y0);
+        paint.clip();
+      } else {
+        x0=y0=0; x1=fw; y1=fh;
+      }
+      paint.clearRect(x0,y0,x1-x0,y1-y0);
       if(reduced) paint.drawImage(image,padding,padding,w,h);
       else drawCanopies(tick/30);
       if(playerX!==undefined) clearPlayer(playerX,playerY);
+      if(partial) paint.restore();
+      painted={x0,y0,x1,y1};
       lastTick=tick;
       lastX=playerX;
       lastY=playerY;
@@ -124,8 +150,9 @@ export function sacredCanopySprite(image,{width,height,left,top},profile) {
       target.drawImage(image,left,top,width,height);
       return;
     }
-    const frame=canopy.render(time,reduced,
+    const frame=canopy.render(target,left,top,time,reduced,
       inFront?undefined:Math.round(x-left),inFront?undefined:Math.round(y-top));
+    if(!frame) return;
     const {paddingX,paddingY}=canopy;
     target.drawImage(frame,left-paddingX,top-paddingY,width+2*paddingX,height+2*paddingY);
   }

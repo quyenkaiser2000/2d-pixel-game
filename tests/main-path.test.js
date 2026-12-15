@@ -97,7 +97,7 @@ test('Bài tu luyện chỉ rõ đan cần dùng và nguyên liệu còn thiếu
   const need = 2 * player.spiritRoots.rootIds.length;          // tầng 2: hai viên cho mỗi Linh căn
   assert.match(view.objective, new RegExp(`cần ${need} viên`));
   assert.match(view.objective, new RegExp(`Linh thảo 0/${need}`));
-  assert.match(view.objective, new RegExp(`Yêu đan Tuyết Lang 0/${need}: hạ Tuyết Lang`));
+  assert.match(view.objective, new RegExp(`Yêu đan Tuyết Lang 0/${need}: kết liễu Tuyết Lang`));
   assert.equal(view.page, 'alchemy');
 
   initiation.alchemy.materials.herb = need;

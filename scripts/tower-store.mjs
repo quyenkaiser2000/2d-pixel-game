@@ -1,5 +1,6 @@
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
 import {applyTower,restoreTower,setTowerChampion,towerProfile,weekKey} from '../src/tower/progress.js';
+import {recordDaily} from './daily-store.mjs';
 
 export const sqliteTowerSchema=`
   create table if not exists tower_scores (
@@ -63,6 +64,8 @@ export function* settleTower(accountId,saved,command,now) {
   if(!result.ok || type==='start' || type==='view') {
     return {...result,progress:saved.progress,revision:saved.revision};
   }
+  // Nhật Vụ: mỗi lần vượt tầng do phòng tháp trên máy chủ báo về.
+  if(type==='clear' && result.ok && Number.isSafeInteger(floor)) yield* recordDaily(accountId,`tower:${floor}:${now}`,{kind:'tower',target:floor},now);
   if(type==='clear' && result.record) {
     const mode=weekly?'weekly':'permanent';
     const period=weekly?week:'';

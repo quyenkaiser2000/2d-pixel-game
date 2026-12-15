@@ -361,8 +361,17 @@ export function drawStepLight(g,hero,stair,{top,end,nose}) {
   g.restore();
 }
 
+// Only the central aisle glows. Include the 12×23 light halos, their trails
+// and the full span of the rotating lotus in the forecourt.
+function lightStrip(halfWidth,top,bottom) {
+  return {x:axis-halfWidth,y:top-28,w:halfWidth*2,h:bottom-top+56};
+}
+
 export const courtInlays=[
-  {bounds:{x:1194,y:423,w:1012,h:438},paint:palace,motion:summitLight,scale:2},
-  {bounds:{x:1176,y:855,w:1026,h:270},paint:middle,motion:(g,t)=>channelLight(g,t,102,875,1068),scale:2},
-  {bounds:{...lowerCourt,y:lowerCourt.y-18,h:lowerCourt.h+29},paint:drawForecourt,motion:sealLight,scale:2}
+  {bounds:{x:1194,y:423,w:1012,h:438},paint:palace,scale:2,
+    motion:summitLight,motionBounds:lightStrip(96,594,736)},
+  {bounds:{x:1176,y:855,w:1026,h:270},paint:middle,scale:2,
+    motion:(g,t)=>channelLight(g,t,102,875,1068),motionBounds:lightStrip(120,875,1068)},
+  {bounds:{...lowerCourt,y:lowerCourt.y-18,h:lowerCourt.h+29},paint:drawForecourt,scale:2,
+    motion:sealLight,motionBounds:lightStrip(96,1186,gateStairs.top-8)}
 ];

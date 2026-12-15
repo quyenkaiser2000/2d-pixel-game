@@ -1,3 +1,4 @@
+import {drawStaticSprite} from './static-sprite.js';
 import {clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,TAU,wash} from './inlay-art.js';
 import {citadelPlan,citadelView,summitBounds} from './plaza-layout.js';
@@ -269,7 +270,7 @@ export function drawCitadel(g,item,hero,time,reduced) {
   g.save();
   drawCitadelSky(g,item,t,reduced);
   g.imageSmoothingEnabled=true;
-  g.drawImage(image,x-w/2,y-h,w,h);
+  drawStaticSprite(g,image,x-w/2,y-h,w,h);
   g.save();
   g.translate(x,citadelView.doorY);
   g.lineJoin=g.lineCap='round';

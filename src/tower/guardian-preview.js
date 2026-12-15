@@ -80,6 +80,9 @@ function beastPose(points,uv,t) {
   }
 }
 const previews={
+  panther:[beastJoint,beastPose,48,280,185,'#5deaffcd'],
+  jade:[cobraJoint,cobraPose,42,262,120,'#d7ff55ba'],
+  ivory:[cobraJoint,cobraPose,42,265,141,'#74dcffcc'],
   alpha:[beastJoint,beastPose,47,267,161,'#ff7128cf'],
   rhino:[beastJoint,beastPose,50,255,206,'#ffce44af'],
   cobra:[cobraJoint,cobraPose,47,219,108,'#ffdc4280'],
@@ -88,7 +91,20 @@ const previews={
   treant:[treeJoint,treePose,52,217,170,'#9fff7580']
 };
 
-export function createGuardianPreview(image,kind) {
+export function createGuardianPreview(image,kind,second) {
+  if(kind==='twins') {
+    const jade=createGuardianPreview(image,'jade');
+    const ivory=createGuardianPreview(second,'ivory');
+    return (g,x,y,time)=>{
+      g.save();
+      g.translate(x,y);
+      g.scale(.81,.81);
+      jade(g,-80,-15,time);
+      g.scale(-1,1);
+      ivory(g,-80,3,time+.92);
+      g.restore();
+    };
+  }
   const [joint,pose,shadow,eyeX,eyeY,light]=previews[kind];
   const mesh=createPreviewMesh(image,352,352,0,joint,pose);
   const scale=guardianSize[kind]/352;

@@ -7,6 +7,8 @@ import {drawTowerEnemy,drawTowerThreats} from './boss-art.js';
 import {drawForest,drawLeaves,forestView} from './forest.js';
 import {courtView,drawCourt,drawFlurries,spiritLeaves} from './bamboo-court.js';
 import {drawMountainThreats,drawMountainImpacts} from './mountain-zone.js';
+import {drawEliteThreats,drawEliteImpacts} from './elite-zone.js';
+import {isSerpent} from './enemies.js';
 import {drawBeastThreats,drawBeastImpacts} from './beast-zone.js';
 import {drawWolfThreats,drawWolfImpacts} from './wolf-zone.js';
 import {drawCobraThreats,drawCobraImpacts} from './cobra-zone.js';
@@ -19,6 +21,14 @@ const noop=()=>{};
 const project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)];
 const limit=towerTimeLimit/1000;
 const fallSeconds=.96;
+
+// Only the final knockout waits for the player's finishing move. Use the
+// simulation timestamp for the first serpent, including on skipped packets.
+export function guardianFall(enemy,elapsed,winTime,fade) {
+  if(enemy.hp>0) return 0;
+  if(enemy.defeatedAt==null || enemy.defeatedAt===winTime) return fade;
+  return clamp((elapsed-enemy.defeatedAt)/fallSeconds,0,1);
+}
 export function createTowerSession(player,options){
   const {ctx,atlases,reducedEffects,audio,panel,floor,weekly,send,onFinish,wolfArt,guardianArt}=options;
   const duel=createTowerDuel(player,options);
@@ -59,12 +69,16 @@ export function createTowerSession(player,options){
   function draw(time,fade=0){
     const reduced=reducedEffects.matches;
     let state=duel.state();
+    const winTime=victory?state.elapsed:undefined;
+    const twins=guardian && isSerpent(state.enemies[0].kind);
+    const panther=guardian && state.enemies[0].kind==='panther';
     if(victory && featured) {
       // Keep breathing and hit reactions alive while the last spell finishes.
       // Only the rendering clock advances beyond the winning snapshot.
-      const boss=state.enemies[0],age=victory.age;
-      state={...state,elapsed:state.elapsed+age,enemies:[{...boss,moving:false,
-        hurt:Math.max(0,boss.hurt-age),lift:victory.lift*clamp(1-age/.23,0,1)}]};
+      const age=victory.age;
+      const enemies=state.enemies.filter(e=>e.boss).map(e=>({...e,moving:false,
+        hurt:Math.max(0,e.hurt-age),lift:victory.lift*clamp(1-age/.23,0,1)}));
+      state={...state,elapsed:state.elapsed+age,enemies};
     }
     if(send && !victory) {
       if(wolf) state=wolfFrame(state,time-receivedAt);
@@ -76,9 +90,9 @@ export function createTowerSession(player,options){
     const mountain=guardian && ['ape','treant'].includes(state.enemies[0].kind);
     const {width,height}=ctx.canvas;
     const lead=state.enemies[0];
-    // Use the interpolated position for the selected wolf's targeting ring.
-    let focus=featured?lead:duel.focus();
-    if(beast && state.enemies.length>1) {
+    // Match the lock to the interpolated position of the chosen target.
+    let focus=featured?(lead.hidden?undefined:lead):duel.focus();
+    if(twins || (beast && state.enemies.length>1)) {
       const selected=duel.focus();
       focus=state.enemies.find(e=>e.id===selected?.id)??lead;
     }
@@ -87,10 +101,11 @@ export function createTowerSession(player,options){
     try{
       ctx.setTransform(density,0,0,density,-cx*density,-cy*density);
       ctx.imageSmoothingEnabled=false;
-      if(court) drawCourt(ctx,court,time,reduced,lead.kind);
+      if(court) drawCourt(ctx,court,time,reduced,panther?'treant':lead.kind);
       else drawForest(ctx,time,reduced);
       if(!victory) {
         if(wolf) drawWolfThreats(ctx,state.attacks,reduced);
+        else if(panther || twins) drawEliteThreats(ctx,state,reduced);
         else if(beast) drawBeastThreats(ctx,state.attacks,reduced);
         else if(cobra) drawCobraThreats(ctx,state.attacks,reduced);
         else if(mountain) drawMountainThreats(ctx,state.attacks,reduced);
@@ -110,9 +125,11 @@ export function createTowerSession(player,options){
       }
       actor.drawDashGhosts();
       actor.drawAfterimages();
-      const enemies=featured && state.enemies.length===1?state.enemies:state.enemies.filter(e=>e.hp>0).sort((a,b)=>a.y-b.y);
+      const fall=e=>guardianFall(e,state.elapsed,winTime,fade);
+      const enemies=state.enemies.filter(e=>!e.hidden && (e.hp>0 || (featured && e.boss && fall(e)<1)))
+        .sort((a,b)=>a.y-b.y);
       const enemyArt=e=>{
-        if(featured) featured(ctx,e,hero,state,reduced,fade);
+        if(featured) featured(ctx,e,hero,state,reduced,fall(e));
         else drawTowerEnemy(ctx,e,time,reduced);
       };
       // Keep the player visible in front of large guardians at close range.
@@ -128,7 +145,7 @@ export function createTowerSession(player,options){
         if(guardian) {
           const feet=dy-e.lift;
           const overlap=e.kind==='cub'?Math.min(33-dx,62-dy):
-            beast?Math.min(62-dx,112-dy):
+            beast || panther || twins?Math.min(62-dx,112-dy):
             mountain?Math.min(66-dx,(e.kind==='ape'?115:131)-feet,feet+46):
             Math.min(59-dx,(bear?114:97)-dy);
           ctx.globalAlpha=1-.62*clamp(overlap/14,0,1);
@@ -137,17 +154,18 @@ export function createTowerSession(player,options){
         ctx.restore();
       }
       if(wolf && !victory) drawWolfImpacts(ctx,state.attacks,reduced);
+      if((panther || twins) && !victory) drawEliteImpacts(ctx,state,reduced,hero);
       if(beast && !victory) drawBeastImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
       if(mountain && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
       effects.drawCombatMotes();
       effects.drawPowder();
-      if(mountain) {
-        if(!reduced) drawFlurries(ctx,time,focus.kind);
+      if(mountain || panther) {
+        if(!reduced) drawFlurries(ctx,time,panther?'treant':lead.kind);
       } else drawLeaves(ctx,time,reduced);
-      if(featured && fade>.48 && fade<1) spiritLeaves(ctx,enemies[0],(fade-.48)/.52);
       for(const e of enemies){
-        if(e.hidden) continue;
+        const progress=fall(e);
+        if(featured && progress>.48 && progress<1) spiritLeaves(ctx,e,(progress-.48)/.52);
         const x=Math.round(e.x),y=Math.round(e.y-e.lift-(e.kind==='cub'?63:e.radius*2+12));
         if(e.shield || !e.boss || (!featured && enemies.length>1)) {
           label(e.shield?'Hộ trận · Phá mộc tâm':e.name,x,y-3,'#ffe7ac');

@@ -87,7 +87,7 @@ function rush(g,a,reduced) {
         g.quadraticCurveTo(x+13,h*.75,x+26,0);
         g.lineTo(x+14,0);
         g.quadraticCurveTo(x+11,h*.47,x-8,h);
-        g.fillStyle='#ff912f';
+        g.fillStyle=a.skill==='gust'?'#47fff9':'#ff912f';
         g.fill();
         polygon(g,ivory,[[x-8,h],[x+12,h*.68],[x+26,0],[x+20,0],[x+10,h*.58]]);
         polygon(g,'#ffe89cb8',[[x-19,h*.64],[x+5,h*.37],[x+11,0]]);
@@ -175,7 +175,7 @@ function nextBite(a,attacks) {
 export function drawWolfThreats(g,attacks,reduced) {
   for(const a of attacks) {
     if(a.age<0 || a.cancelled) continue;
-    if(a.skill==='rush' || a.skill==='ram') rush(g,a,reduced);
+    if(a.skill==='rush' || a.skill==='ram' || a.skill==='gust') rush(g,a,reduced);
     if(nextBite(a,attacks)) {
       bite(g,a,reduced,reduced || !attacks.some(b=>b.owner===a.owner && striking(b)));
     }

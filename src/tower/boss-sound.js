@@ -68,13 +68,20 @@ export function createTowerAudio() {
         note(a,a*.94,.38,.062,now,'triangle');
         note(b,b*.94,.42,.05,now+.115);
       } else if(event.type==='impact') {
-        if(event.skill==='ram' || event.skill==='tremor') {
+        if(event.skill==='veil' || event.skill==='gust') {
+          note(186,790,.19,.035,now,'triangle');
+          note(922,133,.18,.045,now+.13);
+        } else if(event.skill==='rake') {
+          for(const offset of [0,.07]) note(1500,126,.13,.04,now+offset,'triangle');
+        } else if(event.skill==='frost') {
+          for(const [i,pitch] of [1318,1760,2349].entries()) note(pitch,pitch*.98,.42,.03,now+i*.047);
+        } else if(event.skill==='ram' || event.skill==='tremor') {
           note(115,31,.42,.085,now,'triangle');
           note(203,64,.24,.05,now+.075,'triangle');
         } else if(event.skill==='leap' || event.skill==='rock') {
           note(148,43,.46,.085,now,'triangle');
           note(event.skill==='rock'?530:860,165,.18,.032,now+.04);
-        } else if(event.skill==='mend') {
+        } else if(event.skill==='mend' || event.skill==='bond') {
           for(const [i,pitch] of [523,659,784].entries()) note(pitch,pitch,.55,.035,now+i*.08);
         } else note(a*.6,b*.26,.26,.057,now,'triangle');
       }

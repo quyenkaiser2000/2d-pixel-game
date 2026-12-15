@@ -314,6 +314,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     lockedTargetId:()=>enemy.encounter.targeted?'wolf':lockedCamp?.id??pvp.lockedTargetId(),
     interact:story.interact, trackedChapterWork:story.trackedChapterWork,
     meditationReady:combat.meditationReady,
+    combatRecovery:combat.combatRecovery,
     toggleMount:combat.toggleMount,
     toggleMeditation(){ cancelRun(); return combat.toggleMeditation(); },
     stopMeditation:combat.stopMeditation,

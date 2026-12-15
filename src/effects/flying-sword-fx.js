@@ -6,10 +6,12 @@
    Nhịp chiêu: kiếm luân 20 thanh kết sau lưng và quay nhanh dần -> từng thanh rời vòng, vút lên rồi cắm chúi xuống
    điểm đã chốt (có vòng báo đỏ trên đất) -> rừng kiếm cắm trên đất -> kiếm trận nổ: cột sáng vàng, sóng xung kích,
    vết nứt, kiếm cắm vỡ tung. */
-import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, seg, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {DUST, GOLD, JADE, WARN, dust, shards, sparks, spikesFor, star, spriteSword as sword} from './pixel-fx/sword-art.js';
 import {flyingSwordEffect, flyingSwordTiming, ringRadius} from '../skills/flying-sword.js';
 
+// Cỡ kiếm (k * .6 như spriteSword) của các thanh kiếm bay.
+export const flyingSwordScales = [1.15 * .6, 1.3 * .6];
 const impactLife = .36, explosionLife = 1.15, maxSide = 640;
 
 // ---------- kiếm luân sau lưng
@@ -320,13 +322,12 @@ export function createFlyingSwordFx(reducedEffects = {}) {
   }
 
   function prepare(region) {
-    if (!frame || frame.w !== region.w || frame.h !== region.h) {
-      frame = createFrame(region.w, region.h, region.x0, region.y0);
+    if (!frame) {
+      frame = createFrame(region.w, region.h);
       painter = new Painter(frame);
-    }
+    } else resizeFrame(frame, region.w, region.h);
     frame.ox = region.x0; frame.oy = region.y0;
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     return painter.reset();
   }
 

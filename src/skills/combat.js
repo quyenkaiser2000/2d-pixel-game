@@ -28,10 +28,11 @@ import { createFlyingSwordCast, flyingSwordEffect, flyingSwordSkillId, pickFlyin
 import { applySwordDomainStatus, createStatus, createSwordDomainCast, swordDomainEffect, swordDomainSkillId, swordDomainTiming } from './sword-domain.js';
 import { createSwordDomainFx } from '../effects/sword-domain-fx.js';
 import { swordGuardEffect, swordGuardSkillId } from './sword-guard.js';
-import { createSwordGuardFx } from '../effects/sword-guard-fx.js';
-import { createFlyingSwordFx, seedEvents } from '../effects/flying-sword-fx.js';
+import { createSwordGuardFx, guardSwordScale } from '../effects/sword-guard-fx.js';
+import { createFlyingSwordFx, flyingSwordScales, seedEvents } from '../effects/flying-sword-fx.js';
 import { createHeavenBladeCast, heavenBladeAim, heavenBladeEffect, heavenBladeLockEnd, heavenBladeSkillId } from './heaven-blade.js';
-import { createHeavenBladeFx } from '../effects/heaven-blade-fx.js';
+import { createHeavenBladeFx, heavenBladeSwordScales } from '../effects/heaven-blade-fx.js';
+import { warmSwordSprites } from '../effects/sword-sprite.js';
 import { moonSwordSkill, moonSwordLife, moonSwordRecallStage, advanceMoonSword } from './moon-sword.js';
 import { createMoonSwordFx } from '../effects/moon-sword-fx.js';
 import { advanceHeavenSword, getHeavenSwordProfile, heavenSwordSeed, heavenSwordSkill } from './heaven-sword.js';
@@ -146,6 +147,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const moonFx = createMoonSwordFx(abilityDetail);
   const heavenFx = createHeavenSwordFx(abilityDetail);
   const guardianFx = createGuardianSwordFx(abilityDetail);
+  warmSwordSprites([...heavenBladeSwordScales, ...flyingSwordScales, guardSwordScale]);
   let localCastId = 0;
   let qiDelay = 0, spiritNotice = 0, healingWindow = 0;
   let lungeHits;

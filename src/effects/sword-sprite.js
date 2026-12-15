@@ -99,6 +99,33 @@ function rotated(angle, scale) {
   return sprite;
 }
 
+// Tính sẵn mọi góc xoay của các cỡ kiếm mà chiêu dùng, từng chút lúc máy rảnh,
+// để lần tung chiêu đầu tiên không phải tính hàng trăm hình giữa trận.
+// Mỗi cỡ được tính đúng như lúc chiêu tự gọi, nên hình kiếm không đổi.
+const warmQueue = [];
+let warming = false;
+const idle = (run) => (globalThis.requestIdleCallback
+  ? globalThis.requestIdleCallback(run, {timeout:2000})
+  : setTimeout(() => run({timeRemaining:() => 8}), 50));
+
+export function warmSwordSprites(scales) {
+  if (typeof window === 'undefined') return;
+  for (const scale of scales) {
+    for (let step = 0; step < steps; step++) warmQueue.push([step / steps * Math.PI * 2, scale]);
+  }
+  if (warming || !warmQueue.length) return;
+  warming = true;
+  const work = deadline => {
+    while (warmQueue.length && deadline.timeRemaining() > 1) {
+      const [angle, scale] = warmQueue.shift();
+      rotated(angle, scale);
+    }
+    if (warmQueue.length) idle(work);
+    else warming = false;
+  };
+  idle(work);
+}
+
 /**
  * Vẽ kiếm vào bộ vẽ pixel tại (x, y) (gốc ở giữa lưỡi), góc angle (radian), phóng to scale.
  * options: a (độ đậm, mờ bằng dither), ghost (tô cả thanh một màu ngọc nhạt làm tàn ảnh),

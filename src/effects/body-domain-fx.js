@@ -1,4 +1,4 @@
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, hash, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, hash, seg, smooth, clearFrame} from './pixel-fx/painter.js';
 import {band, flare, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
 import {drawStunStars} from './sword-domain-fx.js';
@@ -191,8 +191,7 @@ export function createBodyDomainFx() {
     const {frame,painter,blit}=buffer;
     frame.ox=Math.floor(x-frame.w/2);
     frame.oy=Math.floor(y-(small?50:179));
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     draw(painter.reset().place(x,y));
     blit(ctx,frame,reduced?.58:.91);
   }

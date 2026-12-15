@@ -1,7 +1,7 @@
 import {ascentArea, bodyAim, bodyTiming} from '../skills/body-combat.js';
 import {traceSkillArea} from '../skills/ground-aim.js';
 import {directionFromVector, directions} from '../characters/directions.js';
-import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, hash, hex, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, createCompositor, createFrame, ease, fit, hash, hex, seg, smooth, clearFrame} from './pixel-fx/painter.js';
 import {band, flare, sparkle} from './pixel-fx/sim.js';
 import {slash, through} from './pixel-fx/melee.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
@@ -72,8 +72,7 @@ function makePaint() {
     const {frame,painter,blit}=bufferFor(w,h);
     frame.ox=Math.floor(x-w/2);
     frame.oy=Math.floor(y-up);
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     draw(painter.reset().place(x,y));
     blit(ctx,frame,reduced?.58:.94);
   };

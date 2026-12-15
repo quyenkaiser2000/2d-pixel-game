@@ -7,7 +7,7 @@
    chạm đất: sao nổ trắng, sàn nóng chảy, sóng xung kích, đá và sạn văng, bụi lăn hai phía;
    dải đất nổ nối tiếp từ gần ra xa (cột sáng, tia lửa, rãnh nứt cháy rồi nguội);
    cuối cùng cự kiếm tách lại thành 46 thanh, vút lên rồi lượn về xoáy quanh người thi triển và tan thành hạt sáng. */
-import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, clamp, createCompositor, createFrame, ease, hex, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, clamp, createCompositor, createFrame, ease, hex, seg, smooth, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {P, Particles, band, sparkle} from './pixel-fx/sim.js';
 import {GroundImpact} from './pixel-fx/ground-impact.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
@@ -15,6 +15,8 @@ import {drawSwordSprite} from './sword-sprite.js';
 import {heavenBladeEffect, heavenBladeTiming} from '../skills/heaven-blade.js';
 
 const L = 88, pivotZ = 32, smallScale = .42, n = JADE.length;
+// Cỡ kiếm của chiêu: kiếm thường, và các bậc nhỏ dần lúc kiếm bay về.
+export const heavenBladeSwordScales = [smallScale, .35, .3, .25];
 const thetaEnd = Math.acos(-pivotZ / L);
 const maxSide = 720;
 const ST = {dark:hex('#25222b')};
@@ -358,8 +360,8 @@ export function createHeavenBladeFx(reducedEffects = {}) {
     if (!casts.length) return;
     const reduced = Boolean(reducedEffects.matches), region = bounds(casts, project, view);
     if (!(region.w > 0 && region.h > 0)) return;
-    if (!frame || frame.w !== region.w || frame.h !== region.h) { frame = createFrame(region.w, region.h, region.x0, region.y0); painter = new Painter(frame); }
-    frame.ox = region.x0; frame.oy = region.y0; frame.color.fill(0); frame.light.fill(0);
+    if (!frame) { frame = createFrame(region.w, region.h); painter = new Painter(frame); } else resizeFrame(frame, region.w, region.h);
+    frame.ox = region.x0; frame.oy = region.y0; clearFrame(frame);
     const p = painter.reset();
     for (const cast of casts) {
       const state = stateOf(cast, reduced);

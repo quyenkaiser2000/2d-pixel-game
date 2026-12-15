@@ -99,8 +99,42 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v
 const OUT = {c:0, a:1, l:0, k:0};
 const call = (v, ...args) => (typeof v === 'function' ? v(...args) : v);
 
+// Each frame remembers the rectangle that holds paint in each layer, so it can
+// be cleared and shown without touching the empty pixels around the effect.
+const emptyBounds = frame => {
+  frame.cx0 = frame.lx0 = Infinity; frame.cy0 = frame.ly0 = Infinity;
+  frame.cx1 = frame.lx1 = -1; frame.cy1 = frame.ly1 = -1;
+  return frame;
+};
+
 export function createFrame(w, h, ox = 0, oy = 0) {
-  return {w, h, ox, oy, color:new Uint32Array(w * h), light:new Uint32Array(w * h)};
+  return emptyBounds({w, h, ox, oy, color:new Uint32Array(w * h), light:new Uint32Array(w * h)});
+}
+
+/** Xóa phần đã vẽ của khung. Mọi điểm ngoài hai hình chữ nhật đã ghi vẫn là 0. */
+export function clearFrame(frame) {
+  const {w} = frame;
+  if (frame.cy1 >= 0) frame.color.fill(0, frame.cy0 * w, (frame.cy1 + 1) * w);
+  if (frame.ly1 >= 0) frame.light.fill(0, frame.ly0 * w, (frame.ly1 + 1) * w);
+  return emptyBounds(frame);
+}
+
+/** Đổi cỡ khung mà giữ vùng nhớ cũ khi còn đủ chỗ, để không cấp phát mỗi khung hình. */
+export function resizeFrame(frame, w, h) {
+  if (frame.w === w && frame.h === h) return frame;
+  clearFrame(frame);
+  const size = w * h;
+  if (size > frame.color.buffer.byteLength / 4) {
+    const room = Math.max(size, Math.ceil(frame.color.buffer.byteLength / 4 * 1.25));
+    frame.color = new Uint32Array(new ArrayBuffer(room * 4), 0, size);
+    frame.light = new Uint32Array(new ArrayBuffer(room * 4), 0, size);
+  } else {
+    frame.color = new Uint32Array(frame.color.buffer, 0, size);
+    frame.light = new Uint32Array(frame.light.buffer, 0, size);
+  }
+  frame.w = w;
+  frame.h = h;
+  return frame;
 }
 
 export function canvasViewport(ctx, tile = 32) {
@@ -153,6 +187,14 @@ export class Painter {
     const x = sx - this.ox, y = sy - this.oy;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     this.C[y * this.w + x] = c;
+    this.paintedColor(x, y);
+  }
+  paintedColor(x, y) {
+    const f = this.frame;
+    if (x < f.cx0) f.cx0 = x;
+    if (x > f.cx1) f.cx1 = x;
+    if (y < f.cy0) f.cy0 = y;
+    if (y > f.cy1) f.cy1 = y;
   }
   add(sx, sy, c, k = 1) {
     k *= this.fade * this.lightK;
@@ -164,6 +206,11 @@ export class Painter {
     const g = Math.min(255, ((d >>> 8) & 255) + ((c >>> 8) & 255) * k) | 0;
     const b = Math.min(255, ((d >>> 16) & 255) + ((c >>> 16) & 255) * k) | 0;
     this.L[i] = ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    const f = this.frame;
+    if (x < f.lx0) f.lx0 = x;
+    if (x > f.lx1) f.lx1 = x;
+    if (y < f.ly0) f.ly0 = y;
+    if (y > f.ly1) f.ly1 = y;
   }
 
   /** Phủ màu trong mờ lên điểm đang có (khói, bụi, hơi): giữ alpha của kết quả. */
@@ -175,6 +222,7 @@ export class Painter {
     const i = y * this.w + x, d = this.C[i], da = (d >>> 24) / 255, oa = a + da * (1 - a), k = a / oa;
     const ch = s => ((((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255);
     this.C[i] = ((((oa * 255) & 255) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0;
+    this.paintedColor(x, y);
   }
   blend(x, y, c, a) { this.blendPx(this.cellX(x, y), this.cellY(x, y), c, a); }
   disc(cx, cy, r, c, a) {
@@ -378,11 +426,30 @@ export function writeLightLayer(out, light, lightStrength = 1) {
   return lit;
 }
 
+// Như writeLightLayer, nhưng chỉ trong hình chữ nhật đã có ánh sáng.
+function writeLightRect(out, light, w, x0, y0, x1, y1, lightStrength) {
+  let lit = false;
+  for (let y = y0; y <= y1; y++) {
+    for (let i = y * w + x0, end = y * w + x1; i <= end; i++) {
+      const l = light[i];
+      if (!l) { out[i] = 0; continue; }
+      const r = Math.min(255, (l & 255) * lightStrength), g = Math.min(255, ((l >>> 8) & 255) * lightStrength);
+      const b = Math.min(255, ((l >>> 16) & 255) * lightStrength), a = Math.max(r, g, b);
+      if (a < 1) { out[i] = 0; continue; }
+      const f = 255 / a;
+      out[i] = ((a << 24) | ((b * f) << 16) | ((g * f) << 8) | (r * f)) >>> 0;
+      lit = true;
+    }
+  }
+  return lit;
+}
+
 /* Ghép hai bộ đệm lên canvas của bản đồ: màu vẽ thường, ánh sáng vẽ cộng ("lighter").
-   Mỗi điểm của bộ đệm là một đơn vị thế giới, nên hiệu ứng giữ đúng độ thô pixel của game. */
+   Mỗi điểm của bộ đệm là một đơn vị thế giới, nên hiệu ứng giữ đúng độ thô pixel của game.
+   Chỉ phần đã vẽ được tải lên và ghép; phần còn lại trong suốt nên kết quả y hệt. */
 export function createCompositor() {
-  let colorCanvas, lightCanvas, colorCtx, lightCtx, colorImage, lightImage;
-  let colorPixels, lightPixels;
+  let colorCanvas, lightCanvas, colorCtx, lightCtx;
+  let colorSource, colorImage, lightStore, lightImage, lightPixels;
 
   function ensure(w, h) {
     if (!colorCanvas) {
@@ -395,30 +462,50 @@ export function createCompositor() {
       colorCanvas.width = lightCanvas.width = Math.max(w, colorCanvas.width);
       colorCanvas.height = lightCanvas.height = Math.max(h, colorCanvas.height);
     }
-    if (!colorImage || colorImage.width !== w || colorImage.height !== h) {
-      colorImage = new ImageData(w, h);
-      lightImage = new ImageData(w, h);
-      colorPixels = new Uint32Array(colorImage.data.buffer);
-      lightPixels = new Uint32Array(lightImage.data.buffer);
+  }
+
+  // The colour layer already has ImageData's byte order, so it is shown in place.
+  function colorOf(frame) {
+    const {w, h, color} = frame;
+    if (colorSource !== color || colorImage.width !== w || colorImage.height !== h) {
+      colorSource = color;
+      colorImage = new ImageData(new Uint8ClampedArray(color.buffer, color.byteOffset, w * h * 4), w, h);
     }
+    return colorImage;
+  }
+
+  function lightOf(w, h) {
+    if (!lightImage || lightImage.width !== w || lightImage.height !== h) {
+      if (!lightStore || lightStore.byteLength < w * h * 4) lightStore = new ArrayBuffer(w * h * 4);
+      lightImage = new ImageData(new Uint8ClampedArray(lightStore, 0, w * h * 4), w, h);
+      lightPixels = new Uint32Array(lightStore, 0, w * h);
+    }
+    return lightImage;
   }
 
   return function blit(ctx, frame, lightStrength = 1) {
-    const {w, h, ox, oy, color, light} = frame;
+    const {w, h, ox, oy, light} = frame;
     if (w < 1 || h < 1 || typeof OffscreenCanvas === 'undefined') return;
+    const painted = frame.cy1 >= frame.cy0, glowing = frame.ly1 >= frame.ly0;
+    if (!painted && !glowing) return;
     ensure(w, h);
-    colorPixels.set(color);
-    const lit = writeLightLayer(lightPixels, light, lightStrength);
-    colorCtx.putImageData(colorImage, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(colorCanvas, 0, 0, w, h, ox, oy, w, h);
-    if (lit) {
-      lightCtx.putImageData(lightImage, 0, 0);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(lightCanvas, 0, 0, w, h, ox, oy, w, h);
+    if (painted) {
+      const x = frame.cx0, y = frame.cy0, cw = frame.cx1 - x + 1, ch = frame.cy1 - y + 1;
+      colorCtx.putImageData(colorOf(frame), 0, 0, x, y, cw, ch);
+      ctx.drawImage(colorCanvas, x, y, cw, ch, ox + x, oy + y, cw, ch);
+    }
+    if (glowing) {
+      const image = lightOf(w, h);
+      const x = frame.lx0, y = frame.ly0, lw = frame.lx1 - x + 1, lh = frame.ly1 - y + 1;
+      if (writeLightRect(lightPixels, light, w, x, y, frame.lx1, frame.ly1, lightStrength)) {
+        lightCtx.putImageData(image, 0, 0, x, y, lw, lh);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(lightCanvas, x, y, lw, lh, ox + x, oy + y, lw, lh);
+      }
     }
     ctx.restore();
   };

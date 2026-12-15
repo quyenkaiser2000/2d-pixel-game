@@ -28,10 +28,7 @@ export function artTime(frame, rate = artFrameRate) {
 const copiedState = ['imageSmoothingEnabled', 'imageSmoothingQuality', 'lineJoin', 'lineCap', 'miterLimit',
   'font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing'];
 
-// `detail` below 1 keeps the copy at that fraction of the screen's density and
-// stretches it smoothly when drawn: only for soft art (glows, haze) whose
-// edges carry no pixel detail, where it cuts the pixels painted per redraw.
-export function createArtCache({left, top, width, height, blend = 'source-over', detail = 1}) {
+export function createArtCache({left, top, width, height, blend = 'source-over'}) {
   let image, key, scale, phaseX, phaseY, used;
   const pad = 2;
   function draw(ctx, nextKey, paint) {
@@ -47,8 +44,7 @@ export function createArtCache({left, top, width, height, blend = 'source-over',
     const x = m.a * left + m.e, y = m.d * top + m.f;
     const ix = Math.floor(x), iy = Math.floor(y);
     const fx = Math.round((x - ix) * 64) / 64, fy = Math.round((y - iy) * 64) / 64;
-    const rs = s * detail;
-    const w = Math.ceil(width * rs + fx * detail) + pad * 2, h = Math.ceil(height * rs + fy * detail) + pad * 2;
+    const w = Math.ceil(width * s + fx) + pad * 2, h = Math.ceil(height * s + fy) + pad * 2;
     if (!image || key !== nextKey || scale !== s || phaseX !== fx || phaseY !== fy) {
       // While the view eases between zooms the copy changes size every frame.
       // Grow the canvas with some room to spare instead of resizing it each time.
@@ -64,7 +60,7 @@ export function createArtCache({left, top, width, height, blend = 'source-over',
       g.clearRect(0, 0, image.width, image.height);
       // Carry over the drawing state the art may rely on without setting it.
       for (const name of copiedState) if (ctx[name] !== undefined) g[name] = ctx[name];
-      g.setTransform(rs, 0, 0, rs, pad + fx * detail - left * rs, pad + fy * detail - top * rs);
+      g.setTransform(s, 0, 0, s, pad + fx - left * s, pad + fy - top * s);
       g.save();
       paint(g);
       g.restore();
@@ -78,11 +74,7 @@ export function createArtCache({left, top, width, height, blend = 'source-over',
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = blend;
     const [uw, uh] = used;
-    if (detail === 1) ctx.drawImage(image, 0, 0, uw, uh, ix - pad, iy - pad, uw, uh);
-    else {
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(image, 0, 0, uw, uh, ix - pad / detail, iy - pad / detail, uw / detail, uh / detail);
-    }
+    ctx.drawImage(image, 0, 0, uw, uh, ix - pad, iy - pad, uw, uh);
     ctx.restore();
   }
   // Move the cached extent (for art cached only where the view is) and keep the canvas.

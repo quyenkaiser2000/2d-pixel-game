@@ -3,7 +3,6 @@ import {arc,diamond,outline,TAU,wash} from './inlay-art.js';
 import {spawn} from './layout.js';
 import {ascentLamps} from './ascent-layout.js';
 import {etch,jewel} from './seal-stone-art.js';
-import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 const [x,y]=spawn;
 const {sin,cos,PI}=Math;
@@ -285,15 +284,9 @@ export function createTransitArray() {
   }
 
   const progress=time=>Math.min(1,Math.max(0,(time-at)/(out?.95:1.65)));
-  // Ánh sáng trận toàn bộ là cộng sáng ('lighter'): vẽ 20 lần mỗi giây vào ảnh tạm rồi cộng lên cảnh.
-  const glowCache=createArtCache({left:x-160,top:y-80,width:320,height:160,blend:'lighter'});
   function draw(g,bounds,time,reduced) {
     if(x+150<bounds.x || x-150>bounds.x+bounds.width ||
       y+64<bounds.y || y-65>bounds.y+bounds.height) return;
-    const frame=artFrame(time);
-    glowCache(g,frame,c=>paintGlow(c,artTime(frame),reduced));
-  }
-  function paintGlow(g,time,reduced) {
     const p=progress(time);
     const power=p<1?sin(PI*p)**2:0;
     const phase=reduced?0:time;

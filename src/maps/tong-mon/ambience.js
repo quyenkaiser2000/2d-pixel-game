@@ -1,6 +1,5 @@
 import {drawStaticSprite} from './static-sprite.js';
 import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
-import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
 import {outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
@@ -96,33 +95,8 @@ export function createSectAmbience() {
       if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
       drawStaticSprite(ctx,layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
       ctx.restore();
-      if(!reduced && !(reduceCourt && layer.court) && layer.motion) drawMotion(ctx,layer,view,time);
+      if(!reduced && !(reduceCourt && layer.court)) layer.motion?.(ctx,time);
     }
-  }
-  // Ánh sáng, sương và đèn chuyển động chậm: vẽ phần đang thấy vào ảnh tạm 20 lần mỗi giây
-  // rồi dùng lại giữa hai lần vẽ, thay vì vẽ lại hàng trăm nét và gradient mỗi khung.
-  // Ảnh tạm phủ thêm một khoảng quanh màn hình nên đi bộ không phải vẽ lại vì lệch khung nhìn.
-  const margin=96, overflow=80;
-  function drawMotion(ctx,layer,view,time) {
-    if(layer.liveMotion) { layer.motion(ctx,time); return; }
-    // Khung riêng đã bao gồm quầng sáng. Các lớp khác chừa thêm mép ngoài.
-    const bounds=layer.motionBounds ?? layer.bounds;
-    const pad=layer.motionBounds?0:overflow;
-    const bx=bounds.x-pad,by=bounds.y-pad;
-    const bx1=bounds.x+bounds.w+pad,by1=bounds.y+bounds.h+pad;
-    const x0=Math.max(bx,view.x),y0=Math.max(by,view.y);
-    const x1=Math.min(bx1,view.x+view.w),y1=Math.min(by1,view.y+view.h);
-    if(x1<=x0 || y1<=y0) return;
-    let area=layer.motionArea;
-    if(!area || x0<area.x || y0<area.y || x1>area.x+area.w || y1>area.y+area.h) {
-      const ax=Math.max(bx,Math.floor(x0-margin)),ay=Math.max(by,Math.floor(y0-margin));
-      const aw=Math.min(bx1,Math.ceil(x1+margin))-ax,ah=Math.min(by1,Math.ceil(y1+margin))-ay;
-      const extent={left:ax,top:ay,width:aw,height:ah};
-      if(area) area.cache.setBounds(extent);
-      area=layer.motionArea={x:ax,y:ay,w:aw,h:ah,cache:area?.cache ?? createArtCache(extent)};
-    }
-    const frame=artFrame(time);
-    area.cache(ctx,frame,g=>layer.motion(g,artTime(frame)));
   }
   return {drawGround};
 }

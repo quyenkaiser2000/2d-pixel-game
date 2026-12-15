@@ -32,7 +32,7 @@ import { presence } from './net/presence.js';
 import { createInput } from './engine/input.js';
 import { createCameraZoom } from './engine/camera-zoom.js';
 import { renderScale, viewWidth, viewHeight } from './engine/pixels.js';
-import { costumeArtFiles, swordsmanFiles } from './characters/atlas.js';
+import { swordsmanFiles } from './characters/atlas.js';
 import { advanceCultivation } from './characters/cultivation.js';
 import { cultivationTiers, mortalTier, perfectedTier } from './characters/cultivation-tiers.js';
 import { grantSpiritStones } from './characters/currency.js';
@@ -2258,9 +2258,6 @@ async function showMap(id, route) {
     if (activeMap && activeMap!==id) {
       const needed=new Set(Object.values(files));
       releaseImages(Object.values(maps.get(activeMap)?.assets ?? {}).filter(url=>!needed.has(url)));
-      // Thú cưỡi, trang phục nạp theo người trên bản đồ cũ (mỗi tấm 20-50 MB khi giải nén):
-      // bỏ khỏi bộ nhớ đệm; bản đồ mới cần tấm nào sẽ nạp lại khi gặp.
-      releaseImages([...Object.values(mountArtFiles),...Object.values(costumeArtFiles)].filter(url=>!needed.has(url)));
     }
     preloadOwnMount(atlases,player);
     view.closest('.game-shell').toggleAttribute('data-tower-available',id==='tong-mon');
@@ -2345,10 +2342,7 @@ function saveGuestJourney() {
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
-// Vẽ theo đúng tần số màn hình để chuyển động đều. Trước đây chỉ vẽ khoảng 60 khung/giây:
-// màn 100 Hz vẽ 50, màn 165 Hz cứ 3 lần làm mới mới vẽ 1, khung giãn không đều gây giật.
-// Chỉ khi một khung vẽ tốn gần hết thời gian giữa hai lần làm mới (màn tần số cao, máy yếu)
-// mới vẽ cách một khung, luôn đúng nhịp 1/2 để chuyển động vẫn đều.
+// Adaptive paint sampling only applies to the Auto setting.
 let refreshInterval = 1000/60;
 let paintCost = 0, paintEvery = 1;
 function paintInterval() {
@@ -2466,10 +2460,10 @@ function tick(now) {
       // Keep simulation and networking live, but budget fewer paints for
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
-      const paintStart = performance.now();
+      const paintStart = graphics.fps === 0 ? performance.now() : 0;
       const painted = game?.frame(now, resumed, behindPreview ? 200 : paintInterval(), skipPaint);
       updateFps(now, Boolean(game) && painted !== false);
-      if (painted !== false && !behindPreview && previousHiddenTick === undefined) samplePaintCost(performance.now() - paintStart);
+      if (graphics.fps === 0 && painted !== false && !behindPreview && previousHiddenTick === undefined) samplePaintCost(performance.now() - paintStart);
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();

@@ -213,6 +213,5 @@ export function drawSwordImpacts(g,targets) {
 
 export const swordCourtLayer={
   bounds:{x:platform.x-20,y:595,w:platform.w+40,h:505},scale:2,
-  // Ánh sáng trộn 'screen' với nền nên phải vẽ thẳng lên cảnh, không qua ảnh tạm.
-  paint:drawSwordCourt,motion:light,court:true,liveMotion:true
+  paint:drawSwordCourt,motion:light,court:true
 };

@@ -2324,20 +2324,8 @@ function saveGuestJourney() {
 
 let lastAnimationFrame = performance.now();
 let skipFrameSample = true;
-// Vẽ theo đúng tần số màn hình để chuyển động đều. Trước đây chỉ vẽ khoảng 60 khung/giây:
-// màn 100 Hz vẽ 50, màn 165 Hz cứ 3 lần làm mới mới vẽ 1, khung giãn không đều gây giật.
-// Chỉ khi một khung vẽ tốn gần hết thời gian giữa hai lần làm mới (màn tần số cao, máy yếu)
-// mới vẽ cách một khung, luôn đúng nhịp 1/2 để chuyển động vẫn đều.
-let refreshInterval = 1000/60;
-let paintCost = 0, paintEvery = 1;
-function paintInterval() {
-  return paintEvery === 1 ? 0 : refreshInterval * (paintEvery - .5);
-}
-function samplePaintCost(ms) {
-  paintCost += (ms - paintCost) * .1;
-  if (paintEvery === 1 && refreshInterval < 12 && paintCost > refreshInterval * .85) paintEvery = 2;
-  else if (paintEvery === 2 && paintCost < refreshInterval * .5) paintEvery = 1;
-}
+// Vẽ mọi lần màn hình làm mới. Không tự hạ xuống vẽ cách khung: trên màn 144 Hz
+// luật đó giữ game ở 72 khung/giây dù máy vẽ kịp nhanh hơn.
 let lastHiddenTick;
 // Promises waiting for the next game tick (animation frame, or the background clock while hidden).
 const tickWaiters=[];
@@ -2419,9 +2407,7 @@ function tick(now) {
       // Keep simulation and networking live, but budget fewer paints for
       // the dimmed map behind the animated tower guardian.
       const behindPreview=activeMap==='tong-mon' && tower?.previewingGuardian();
-      const paintStart = performance.now();
-      const painted = game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : paintInterval());
-      if (painted !== false && !behindPreview && previousHiddenTick === undefined) samplePaintCost(performance.now() - paintStart);
+      game?.frame(now, previousHiddenTick !== undefined, behindPreview ? 200 : 0);
       showItemInteraction();
       syncCraneCapture();
       syncMountSupportButton();
@@ -2468,7 +2454,6 @@ function frame(now) {
   } else {
     slowFrames = 0;
   }
-  if (!skipFrameSample && elapsed>0 && elapsed<50) refreshInterval += (elapsed-refreshInterval)*.1;
   skipFrameSample = false;
   lastAnimationFrame = now;
   tick(now);

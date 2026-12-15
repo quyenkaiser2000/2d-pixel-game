@@ -31,7 +31,7 @@ const copiedState = ['imageSmoothingEnabled', 'imageSmoothingQuality', 'lineJoin
 export function createArtCache({left, top, width, height, blend = 'source-over'}) {
   let image, key, scale, phaseX, phaseY, used;
   const pad = 2;
-  function draw(ctx, nextKey, paint) {
+  return function draw(ctx, nextKey, paint) {
     const m = ctx.getTransform();
     const s = Math.hypot(m.a, m.b);
     // Rotated or mirrored art cannot share the copy; draw it directly.
@@ -76,13 +76,7 @@ export function createArtCache({left, top, width, height, blend = 'source-over'}
     const [uw, uh] = used;
     ctx.drawImage(image, 0, 0, uw, uh, ix - pad, iy - pad, uw, uh);
     ctx.restore();
-  }
-  // Move the cached extent (for art cached only where the view is) and keep the canvas.
-  draw.setBounds = bounds => {
-    ({left, top, width, height} = bounds);
-    key = undefined;
   };
-  return draw;
 }
 
 // Still scenery drawn from many strokes keeps one copy per object. `bounds`

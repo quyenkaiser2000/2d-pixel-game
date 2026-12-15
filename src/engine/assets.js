@@ -15,22 +15,7 @@ async function decodeImage(url) {
     // Some embedded browsers reject explicit decoding after loading a drawable image.
     if (!image.complete || !image.naturalWidth) throw error;
   }
-  return readyBitmap(image);
-}
-
-// Ảnh <img> được trình duyệt giải nén lười và có thể bỏ bản giải nén bất cứ lúc nào:
-// lần vẽ đầu (hoặc sau khi bị bỏ) phải giải nén lại ngay giữa khung hình, làm khựng
-// khi tung chiêu có ảnh lớn. ImageBitmap giữ sẵn điểm ảnh đã giải nén cho tới khi
-// không còn ai giữ nó. Giữ các thuộc tính của <img> mà mã vẽ đang dùng.
-async function readyBitmap(image) {
-  if (typeof createImageBitmap !== 'function') return image;
-  try {
-    const bitmap = await createImageBitmap(image);
-    return Object.assign(bitmap, {naturalWidth:bitmap.width, naturalHeight:bitmap.height, complete:true,
-      dataset:{}, decode:() => Promise.resolve()});
-  } catch {
-    return image;
-  }
+  return image;
 }
 
 function loadImage(url) {

@@ -186,7 +186,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
     if(floor===1) {
       if(wolf) wolf(g,center,ground+2,time);
     } else if(hasGuardianSheet(floor) && guardian!==null) {
-      if(guardian) guardian(g,center,ground+1,time);
+      if(guardian) guardian(g,center,ground+1,time,target.hasAttribute('data-beast'));
     } else if(floor) {
       drawBossPreview(g,floor,center,ground+3,1.7,time);
     } else if(renderer) {
@@ -224,6 +224,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   };
   const observer=new ResizeObserver(fit);
   observer.observe(target);
+  target.addEventListener('formchange',schedule);
   observer.observe(target.nextElementSibling);
   if(floor===1) {
     loadWolfPreview().then(image=>{
@@ -235,7 +236,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   if(hasGuardianSheet(floor)) {
     loadGuardianArt(floor,true).catch(()=>null).then(art=>{
       if(stopped) return;
-      guardian=art && createGuardianPreview(art.side,towerBosses[floor-1].kind,art.ivory?.side);
+      guardian=art && createGuardianPreview(art.side,towerBosses[floor-1].kind,art.ivory?.side??art.beast?.side);
       schedule();
     });
   }
@@ -254,6 +255,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
   reduced.addEventListener('change',schedule);
   return ()=>{
     stopped=true;
+    target.removeEventListener('formchange',schedule);
     observer.disconnect();
     cancelAnimationFrame(frame);
     reduced.removeEventListener('change',schedule);

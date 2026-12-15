@@ -36,6 +36,18 @@ export function createTowerAudio() {
     source.start(at);
     source.stop(at+life);
   }
+  let introduced=false;
+  function opening() {
+    if(introduced || audio?.state!=='running' || document.hidden) return;
+    introduced=true;
+    const now=audio.currentTime;
+    note(110,49,2.8,.1,now,'triangle');
+    for(const [i,pitch] of [293.66,440,587.33,880].entries()) {
+      note(pitch,pitch*.997,1.7,.035,now+.48+i*.135);
+      note(pitch*2,pitch*2,.6,.012,now+.48+i*.135);
+    }
+    note(125,36,.95,.14,now+3.24,'triangle');
+  }
   function update(snapshot) {
     if(audio?.state!=='running' || document.hidden) return;
     const now=audio.currentTime;
@@ -58,7 +70,11 @@ export function createTowerAudio() {
       const call=calls[event.skill];
       if(!call) continue;
       const [a,b]=call;
-      if(event.type==='phase' && event.skill==='mend') {
+      if(event.type==='phase' && event.skill==='bloom') {
+        note(84,490,.96,.074,now,'triangle');
+        note(155,34,1.05,.15,now+.89,'triangle');
+        for(const pitch of [220,330,440]) note(pitch,65,.8,.043,now+1);
+      } else if(event.type==='phase' && event.skill==='mend') {
         note(784,196,.25,.051,now,'triangle');
       } else if(event.type==='warning' || event.type==='phase') {
         if(event.skill==='pack' || event.skill==='howl') {
@@ -92,5 +108,5 @@ export function createTowerAudio() {
     audio=undefined;
     beat=nextBeat=lastEvent=previousTime=0;
   }
-  return {start,update,dispose};
+  return {start,opening,update,dispose};
 }

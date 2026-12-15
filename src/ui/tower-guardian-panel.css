@@ -294,3 +294,20 @@
   #tower-dialog .tt-elite.tt-climb { grid-template-columns:17% minmax(0,1fr) 42% }
   #tower-dialog .tt-elite .tt-details { gap:4px }
 }
+
+[data-guardian="king"] { --guardian-portrait:url("../../assets/tower/thanh-moc-yeu-vuong/portrait.webp") }
+[data-guardian="king"] [data-skill="vine"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/dang-tien.webp") }
+[data-guardian="king"] [data-skill="briar"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/kinh-cuc.webp") }
+[data-guardian="king"] [data-skill="seed"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/tam-moc.webp") }
+[data-guardian="king"] [data-skill="bloom"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/moc-hoa.webp") }
+[data-guardian="king"] [data-skill="haven"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/son-ha.webp") }
+[data-guardian="king"] [data-skill="thicket"] { --sign:url("../../assets/tower/thanh-moc-yeu-vuong/van-moc.webp") }
+#tower-dialog .tt-forms { display:grid;grid-template-columns:1fr 1fr;gap:.35em;margin:.6em 0 .35em }
+#tower-dialog .tt-forms button { padding:.3em .2em;min-height:2em }
+#tower-dialog .tt-forms [aria-pressed=true] { color:#fff2ce;background:#296053;border-color:#ebb959 }
+#tower-dialog .tt-forms button:last-child[aria-pressed=true] { background:#753821 }
+#tower-dialog .tt-skills li[hidden] { display:none }
+@media (max-height:485px) and (min-width:561px) {
+  #tower-dialog .tt-forms { margin:.24em 0 0 }
+  #tower-dialog .tt-forms button { padding:0;min-height:1.7em }
+}

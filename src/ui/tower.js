@@ -64,19 +64,40 @@ function guardianType(id) {
   return 'Thủ vệ';
 }
 
-function bossInfo(parent,boss,level,weekly,complete,modifier) {
+function bossInfo(parent,boss,level,weekly,complete,modifier,preview) {
   const skills=node('ul','tt-skills');
+  const king=boss.kind==='king';
+  const titleRow=node(king?'div':'h3',king?'tt-forms':'tt-section',king?'':'Kỹ năng');
+  if(king) {
+    const canvas=preview.querySelector('canvas');
+    function choose(beast) {
+      canvas.toggleAttribute('data-beast',beast);
+      canvas.dispatchEvent(new Event('formchange'));
+      for(const [i,b] of [...titleRow.children].entries()) b.setAttribute('aria-pressed',String(!!i===beast));
+      for(const item of skills.children) item.hidden=item.hasAttribute('data-beast')!==beast;
+    }
+    titleRow.setAttribute('role','group');
+    titleRow.setAttribute('aria-label','Xem hình dạng và kỹ năng');
+    titleRow.append(button('Yêu Vương',()=>choose(false)),button('Chân thân',()=>choose(true)));
+    titleRow.firstChild.setAttribute('aria-pressed','true');
+    titleRow.lastChild.setAttribute('aria-pressed','false');
+  }
   for(const skill of boss.skills) {
     const item=node('li');
     item.dataset.skill=skill.id;
+    if(king && skill.unlock<=40) {
+      item.hidden=true;
+      item.dataset.beast='';
+    }
     const heading=node('strong','',skill.name);
     const seconds=skillCooldown(skill,modifier);
     if(seconds) heading.append(node('small','','Hồi '+seconds.toLocaleString('vi-VN',{maximumFractionDigits:2})+'s'));
+    if(king && !seconds) heading.append(node('small','','70% máu'));
     item.append(heading,node('span','',skill.description));
     skills.append(item);
   }
   const title=complete?'Đã nhận thưởng':weekly?'Thưởng tuần này':'Thưởng lần đầu';
-  parent.append(node('h3','tt-section','Kỹ năng'),skills,node('h3','tt-section',title),
+  parent.append(titleRow,skills,node('h3','tt-section',title),
     rewards(floorRewards(level,weekly)));
 }
 
@@ -381,7 +402,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     } else info.append(node('p','tt-muted','Giới hạn '+limit+(best?' · Kỷ lục '+towerTime(best):'')));
     if(weekly) info.append(node('p','tt-trial',trial.description+' '+resetNote));
     scroll.append(info);
-    bossInfo(scroll,boss,selection,weekly,complete,weekly && trial.modifier);
+    bossInfo(scroll,boss,selection,weekly,complete,weekly && trial.modifier,center);
     const label=!towerUnlocked(player)?'Cần Luyện Khí tầng 3':
       selection>mode.highest+1?'Vượt tầng '+(selection-1)+' để mở':complete?'Khiêu chiến lại':'Khiêu chiến';
     const challenge=button(label,()=>start(selection,weekly),'tt-primary');

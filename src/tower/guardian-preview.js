@@ -92,6 +92,18 @@ const previews={
 };
 
 export function createGuardianPreview(image,kind,second) {
+  if(kind==='king') {
+    return (g,x,y,time,transformed)=>{
+      const atlas=transformed?second:image,cell=atlas.width/4;
+      const size=transformed?260:232;
+      const pose=[0,0,1,1,2,2,1,1][Math.floor(time*3)%8];
+      g.save();
+      ellipse(g,'#051e24a6',x,y,transformed?90:64,15);
+      g.imageSmoothingEnabled=true;
+      g.drawImage(atlas,pose*cell,0,cell,cell,x-size/2,y-size*.935,size,size);
+      g.restore();
+    };
+  }
   if(kind==='twins') {
     const jade=createGuardianPreview(image,'jade');
     const ivory=createGuardianPreview(second,'ivory');

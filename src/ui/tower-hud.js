@@ -1,4 +1,4 @@
-import {guardianKind,hasGuardianArt,towerBosses} from '../tower/enemies.js';
+import {guardianKind,hasGuardianArt,kingChangeSeconds,towerBosses} from '../tower/enemies.js';
 
 const pad=value=>String(value).padStart(2,'0');
 export function towerClock(seconds) {
@@ -40,16 +40,18 @@ function showCast(node,icons,boss,attacks,lead) {
     const left=boss.cooldowns?.[id]??0;
     const total=boss.cooldownDurations?.[id]??ability.cooldown;
     const fallen=owner && (!boss.hp || (id==='bond' && !lead.hp));
-    const locked=id==='briar' && boss.kind==='treant' && boss.phase===1;
-    const label=fallen?'×':locked?'50%':left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
-    const casting=!fallen && id===skill?.id;
+    const threshold=boss.kind==='king'?ability.unlock:id==='briar' && boss.kind==='treant'?50:100;
+    const locked=threshold<100 && (threshold===15?boss.phase<4:threshold===40?boss.phase<3:boss.phase===1);
+    const ward=id==='seed' && !locked;
+    const label=fallen?'×':locked?threshold+'%':ward?(boss.shield?'':'✓'):left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
+    const casting=!fallen && (id===skill?.id || (ward && boss.shield));
     icon.toggleAttribute('data-fallen',!!fallen);
     icon.toggleAttribute('data-locked',locked);
     icon.toggleAttribute('data-casting',casting);
-    const turn=Math.min(1,left/total).toFixed(3)+'turn';
+    const turn=Math.min(1,left/(total || 1)).toFixed(3)+'turn';
     if(icon.style.getPropertyValue('--cooling')!==turn) icon.style.setProperty('--cooling',turn);
     text(icon,label);
-    const status=name+(fallen?' đã ngừng':locked?' mở khi còn 50% máu':casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
+    const status=name+(fallen?' đã ngừng':locked?' mở khi còn '+threshold+'% máu':ward?(boss.shield?' đang bảo hộ':' đã bị phá'):casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
     if(icon.getAttribute('aria-label')!==status) icon.setAttribute('aria-label',status);
   }
 }
@@ -116,6 +118,7 @@ export function createTowerHud(shell,onExit) {
   exit.addEventListener('click',onExit);
 
   function draw(state) {
+    shell.toggleAttribute('data-tower-opening',!!state?.opening);
     if(!state) {
       if(!hud.hidden) {
         hud.hidden=true;
@@ -130,6 +133,8 @@ export function createTowerHud(shell,onExit) {
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];
     const kind=guardianKind(lead?.kind);
+    hud.toggleAttribute('data-beast',kind==='king' && lead.phase>=3 && (lead.phase===4 || lead.changing<=kingChangeSeconds[3]/2));
+    hud.toggleAttribute('data-rage',kind==='king' && lead.phase===4);
     const featured=hasGuardianArt(kind);
     if(hud.hidden || previousFloor!==floor) {
       previousFloor=floor;
@@ -153,6 +158,14 @@ export function createTowerHud(shell,onExit) {
     text(timer,towerClock(remaining));
     timer.toggleAttribute('data-urgent',remaining<=20);
     for(let i=0;i<meters.length;i++) meters[i].update(bosses[i]);
+    if(kind==='king') {
+      const haven=state.attacks?.find(a=>a.skill==='haven' && !a.resolved && !a.cancelled);
+      const count=enemies.filter(e=>!e.boss && e.hp>0).length;
+      const cue=haven?'Vào vòng ngọc an toàn':lead.shield?'Phá Mộc Linh · Còn '+count+'/3':state.warning;
+      text(warning,cue??'');
+      showCast(casts[0],icons,lead,state.attacks,lead);
+      return;
+    }
     if(featured) {
       for(const [index,boss] of bosses.entries()) showCast(casts[index],icons,boss,state.attacks,lead);
       const mend=state.attacks?.find(a=>a.skill==='mend' && !a.resolved && !a.cancelled);
@@ -171,6 +184,7 @@ export function createTowerHud(shell,onExit) {
 
   return {draw,dispose(){
     delete shell.dataset.guardian;
+    shell.removeAttribute('data-tower-opening');
     introduction.remove();
     hud.remove();
   }};

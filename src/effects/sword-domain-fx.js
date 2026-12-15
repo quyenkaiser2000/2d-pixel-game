@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, canvasViewport, createCompositor, createFrame, ease, hex, mix, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, createCompositor, createFrame, ease, hex, mix, seg, smooth, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {sparkle} from './pixel-fx/sim.js';
 import {GOLD, JADE, WARN} from './pixel-fx/sword-art.js';
 import {drawSwordDomainBlade} from './sword-domain-blade.js';
@@ -289,15 +289,14 @@ export function createSwordDomainFx(reducedEffects={}) {
     const {left,top,right,bottom} = bounds;
     const width = right-left, height = bottom-top;
     if (width<=0 || height<=0) return;
-    if (buffer.frame?.w!==width || buffer.frame.h!==height) {
+    if (!buffer.frame) {
       buffer.frame = createFrame(width,height);
       buffer.painter = new Painter(buffer.frame);
-    }
+    } else resizeFrame(buffer.frame,width,height);
     const {frame,painter,blit} = buffer;
     frame.ox = left;
     frame.oy = top;
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     draw(painter.reset());
     blit(ctx,frame,reduced ? .53 : .87);
   }

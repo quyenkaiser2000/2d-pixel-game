@@ -1,5 +1,5 @@
 import { areaVertices, traceSkillArea } from '../skills/ground-aim.js';
-import { Painter, TAU, WHITE, clamp, createCompositor, createFrame, ease, ramp, seg } from './pixel-fx/painter.js';
+import { Painter, TAU, WHITE, clamp, createCompositor, createFrame, ease, ramp, seg, clearFrame } from './pixel-fx/painter.js';
 import { GOLD, sparks } from './pixel-fx/sword-art.js';
 
 const jade = ramp(['#102b2b', '#164b44', '#23826b', '#42ad83', '#7edcaa', '#b8ffd0', '#efffec']);
@@ -279,8 +279,7 @@ export function createTalismanFx(reducedEffects = {}) {
       }
       frame.ox = Math.floor(x) - width / 2;
       frame.oy = Math.floor(y) - headroom;
-      frame.color.fill(0);
-      frame.light.fill(0);
+      clearFrame(frame);
       drawEffect(painter.reset());
       blit(ctx, frame, reducedEffects.matches ? .43 : .72);
     };

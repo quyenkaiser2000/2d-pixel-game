@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, smooth, clearFrame} from './pixel-fx/painter.js';
 import {GOLD, JADE} from './pixel-fx/sword-art.js';
 import {directions} from '../characters/directions.js';
 import {swordGuardEffect} from '../skills/sword-guard.js';
@@ -95,7 +95,7 @@ function drawGuard(p, project, who, age, front, reduced) {
       age,.45+.13*bloom);
   }
   const angle = -Math.PI/2+.19+.23*axis.x+(reduced ? 0 : .044*Math.sin(age*2.1));
-  drawSwordSprite(p,sx,sy,angle,{scale:.54,tipCut:21*(1-rise),glow:reduced ? .27 : .43+.15*bloom});
+  drawSwordSprite(p,sx,sy,angle,{scale:guardSwordScale,tipCut:21*(1-rise),glow:reduced ? .27 : .43+.15*bloom});
   if (!reduced) {
     const catchLight = .23+.26*Math.max(0,Math.sin(age*3.7));
     p.dot(anchorX-Math.cos(angle)*3,anchorY-Math.sin(angle)*3,GOLD[5],catchLight);
@@ -121,6 +121,8 @@ function drawBreak(p, age, reduced) {
   if (!reduced) p.glow(12,0,8,JADE[6],flare*.50);
 }
 
+export const guardSwordScale = .54;
+
 export function createSwordGuardFx(reducedEffects = {}) {
   // Reuse one actor-sized buffer for the aura and its short directional break.
   const frame = createFrame(113,113);
@@ -136,8 +138,7 @@ export function createSwordGuardFx(reducedEffects = {}) {
   function paint(ctx, x, y, reduced, draw) {
     frame.ox = Math.floor(x-frame.w/2);
     frame.oy = Math.floor(y-frame.h/2);
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     draw(painter.reset());
     blit(ctx,frame,reduced ? .56 : .86);
   }

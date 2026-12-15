@@ -1,4 +1,4 @@
-import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, seg, smooth} from './pixel-fx/painter.js';
+import {Painter, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, seg, smooth, clearFrame} from './pixel-fx/painter.js';
 import {GOLD, JADE, sparks, sword} from './pixel-fx/sword-art.js';
 
 const flatProjection = (x,y,z=0) => [x,y-z];
@@ -119,8 +119,7 @@ export function createGuardianSwordFx(reducedEffects={}) {
     const {frame,painter,blit} = getBuffer(radius);
     frame.ox=Math.floor(x-frame.w/2);
     frame.oy=Math.floor(y-frame.h/2);
-    frame.color.fill(0);
-    frame.light.fill(0);
+    clearFrame(frame);
     draw(painter.reset());
     blit(ctx,frame,reduced ? .53 : 1);
   }

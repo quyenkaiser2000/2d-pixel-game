@@ -1,4 +1,4 @@
-import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, hex, seg} from './pixel-fx/painter.js';
+import {Painter, Rng, TAU, WHITE, canvasViewport, outsideViewport, createCompositor, createFrame, ease, hex, seg, clearFrame, resizeFrame} from './pixel-fx/painter.js';
 import {DUST, GOLD, WARN, dust, sparks, spikesFor, star} from './pixel-fx/sword-art.js';
 import {drawFallenStarSword} from './fallen-star-sword-art.js';
 
@@ -382,16 +382,15 @@ export function createHeavenSwordFx(reducedEffects={}) {
       const kind = back ? 'ground' : tracksFall ? 'sky' : 'impact';
       const w = 2*pad+1, h = pad+overhead+1;
       let buffer = buffers.get(kind);
-      if (!buffer || buffer.frame.w!==w || buffer.frame.h!==h) {
+      if (!buffer) {
         const frame = createFrame(w,h);
         buffer = {frame,painter:new Painter(frame),blit:createCompositor()};
         buffers.set(kind,buffer);
-      }
+      } else resizeFrame(buffer.frame,w,h);
       const {frame,painter,blit} = buffer;
       frame.ox = Math.floor(x)-pad;
       frame.oy = Math.floor(y)-overhead;
-      frame.color.fill(0);
-      frame.light.fill(0);
+      clearFrame(frame);
       const p = painter.reset();
       if (falling) {
         if (back) drawWarning(p,cast,project,reduced);

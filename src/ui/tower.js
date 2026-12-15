@@ -1,7 +1,7 @@
 import {getEquipmentItem} from '../characters/equipment.js';
 import {wardrobePreview} from '../characters/heroine-previews.js';
 import {getSkillCatalog} from '../skills/skill-catalog.js';
-import {towerBosses,skillCooldown} from '../tower/enemies.js';
+import {hasGuardianArt,towerBosses,skillCooldown} from '../tower/enemies.js';
 import {
   canAttempt,floorRewards,getTower,towerCosmetics,towerFloors,towerMilestones,towerShop,
   towerTimeLimit,towerUnlocked,weeklyChallenge
@@ -123,8 +123,24 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   const status=node('div','tt-message');
   status.setAttribute('role','status');
   dialog.append(header,nav,content,status);
-  shell.append(dialog);
-  const hud=createTowerHud(shell,onExit);
+  const confirmation=node('dialog','tt-exit');
+  const title=node('h2','','Rời tháp?');
+  title.id='tt-exit-title';
+  const note=node('p','','Kết quả các tầng đã vượt vẫn được giữ.');
+  note.id='tt-exit-note';
+  confirmation.setAttribute('aria-labelledby',title.id);
+  confirmation.setAttribute('aria-describedby',note.id);
+  const controls=node('div','tt-tools');
+  const stay=button('Ở lại',()=>confirmation.close());
+  stay.autofocus=true;
+  controls.append(stay,button('Xác nhận',leave,'tt-primary'));
+  confirmation.append(title,note,controls);
+  shell.append(dialog,confirmation);
+  const hud=createTowerHud(shell,()=>{
+    if(!activeBattle || confirmation.open) return;
+    if(openDialog) openDialog(confirmation);
+    else confirmation.showModal();
+  });
   let tab='climb',selection=1,weeklyRanking=false,look='so-nhap';
   let board,profile,outcome,stopPreview,weekTimer,statusTimer,battleBoss;
   let busy=false,disposed=false,activeBattle=false;
@@ -152,6 +168,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   }
 
   function close() {
+    if(confirmation.open) confirmation.close();
     if(dialog.open) dialog.close();
     release();
   }
@@ -168,7 +185,8 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   }
 
   function leave() {
-    close();
+    if(busy) return;
+    if(confirmation.open) confirmation.close();
     onExit();
   }
 
@@ -178,6 +196,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   });
   for(const eventName of ['keydown','keyup','wheel','pointerdown','pointerup']) {
     dialog.addEventListener(eventName,event=>event.stopPropagation());
+    confirmation.addEventListener(eventName,event=>event.stopPropagation());
   }
   dialog.addEventListener('close',()=>{
     if(!dialog.open) release();
@@ -239,7 +258,18 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
   }
 
   function start(floor,weekly) {
-    return perform(()=>onStart(floor,weekly),'Đang vào tầng '+floor+'…');
+    return perform(async()=>{
+      // Keep modal input capture during the map transition. On failure the
+      // selected floor or result is still available with its error message.
+      dialog.setAttribute('data-loading','');
+      stopPreview?.();
+      stopPreview=undefined;
+      try { return await onStart(floor,weekly); }
+      finally {
+        dialog.removeAttribute('data-loading');
+        if(dialog.open) render();
+      }
+    });
   }
 
   function selectTab(next) {
@@ -327,8 +357,8 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     }
     const id=weekly?trial.order[selection-1]:selection;
     const boss=towerBosses[id-1];
-    scene.classList.toggle('tt-wolf',boss.kind==='wolf');
-    scene.classList.toggle('tt-detailed',boss.kind==='cobra' || boss.kind==='bear');
+    if(hasGuardianArt(boss.kind)) scene.dataset.guardian=boss.kind;
+    scene.classList.toggle('tt-detailed',hasGuardianArt(boss.kind) && boss.kind!=='wolf');
     const complete=selection<=mode.highest;
     const center=stage({floor:id},boss.name,boss.tip);
     const badge=node('div','tt-rank-label',guardianType(id));
@@ -340,7 +370,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
       node('h2','','Tầng '+selection));
     const best=mode.times[selection];
     const limit=towerClock(towerTimeLimit/1000);
-    if(boss.kind==='wolf') {
+    if(hasGuardianArt(boss.kind)) {
       const clock=node('div','tt-limit');
       clock.append(node('span','tt-muted','Giới hạn'),node('time','',limit));
       info.append(clock);
@@ -471,17 +501,17 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
     const {floor,weekly,reason,won,seconds,ms,rewards:items}=outcome;
     const body=node('section','tt-summary');
     const subheading=weekly?'Thử thách tuần':'Thanh Mộc Cảnh';
-    const wolf=battleBoss?.kind==='wolf';
-    if(wolf) {
-      body.classList.add('tt-wolf');
+    const featured=hasGuardianArt(battleBoss?.kind);
+    if(featured) {
+      body.dataset.guardian=battleBoss.kind;
       body.toggleAttribute('data-defeat',!won);
     }
-    body.append(node('div','tt-kicker',subheading+' · Tầng '+floor+(wolf?' · '+battleBoss.name:'')),
+    body.append(node('div','tt-kicker',subheading+' · Tầng '+floor+(featured?' · '+battleBoss.name:'')),
       node('h2','',won?'Vượt tầng thành công':'Khiêu chiến thất bại'));
     const elapsed=ms??Math.round(seconds*1000);
     if(Number.isFinite(elapsed)) body.append(node('time','',towerTime(elapsed)));
     if(reason) body.append(node('p','',reason));
-    if(wolf && !won) body.append(node('p','tt-muted',battleBoss.tip));
+    if(featured && !won) body.append(node('p','tt-muted',battleBoss.tip));
     if(won && items?.length) body.append(rewards(items));
     if(won && !weekly && towerMilestones.some(item=>item.floor===floor) && !getTower(player).claimed.includes(floor)) {
       body.append(node('p','tt-note','Có thưởng mới trong mục Thành tích.'));
@@ -518,6 +548,7 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
 
   function battle(state) {
     if(disposed) return;
+    if((!state || state.finished) && confirmation.open) confirmation.close();
     if(state && !activeBattle) {
       // Weekly encounters rotate. Keep the actual opponent even if the week changes during the fight.
       const kind=state.enemies.find(enemy=>enemy.boss)?.kind;
@@ -531,18 +562,19 @@ export function createTowerPanel({player,onStart,onExit,onAction,onRefresh,openD
 
   function result(data) {
     if(disposed) return;
-    battle(null);
     outcome=data;
     display();
   }
 
   return {
-    open,close,isOpen:()=>dialog.open,refresh,inspect,battle,result,
-    previewingGuardian:()=>dialog.open && !!stopPreview && (tab==='climb' || tab==='weekly'),
+    open,close,isOpen:()=>dialog.open || confirmation.open,refresh,inspect,battle,result,
+    previewingGuardian:()=>dialog.open && (dialog.hasAttribute('data-loading') ||
+      (!!stopPreview && (tab==='climb' || tab==='weekly'))),
     dispose() {
       disposed=true;
       close();
       hud.dispose();
+      confirmation.remove();
       dialog.remove();
     }
   };

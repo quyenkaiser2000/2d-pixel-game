@@ -1,19 +1,20 @@
 import {canvas,clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
-import {beam,column,frontRect,lattice,paintTextureSample,slab} from './architecture-materials.js';
+import {beam,column,frontRect,lattice,slab} from './architecture-materials.js';
 import {warmLantern} from './gate-art.js';
-import {outline} from './inlay-art.js';
+import {arc,contour,diamond,outline,TAU,wash} from './inlay-art.js';
+import {glazedRoof,lotusWings} from './mountain-roof.js';
+import {etch,jewel,mirrored,scroll} from './seal-stone-art.js';
 import {swordHallView} from './island-layout.js';
 import {bellFootings,galleryPosts} from './plaza-layout.js';
 import {libraryRoofMaterial} from './tang-van-cac-art.js';
 import {drawProjectedRoof} from './van-kiem-roof.js';
 
 const {depthScale,heightScale}=swordHallView;
-const redWood={edge:'#402e28',dark:'#673c31',face:'#9a5540',light:'#ce8462',trim:'#d6ad78'};
-const cedar={edge:'#38302a',dark:'#594236',face:'#815d47',light:'#b28764',trim:'#c6a473'};
+const ink='#152638',gold='#e0af68',jade='#85ffdd';
+const redWood={edge:'#2e2031',dark:'#522738',face:'#934237',light:'#cf7444',trim:'#edbd75'};
 const plumWood={edge:'#423544',dark:'#594351',face:'#775b65',light:'#ad858b',trim:'#cba681'};
-const stone={edge:'#455457',dark:'#626c67',face:'#89968a',light:'#bbc4af',trim:'#d1d0b9'};
+const stone={edge:'#1b2b41',dark:'#354558',face:'#506773',light:'#829791',trim:'#d3ca9e'};
 const purpleStone={edge:'#49404f',dark:'#645767',face:'#867587',light:'#b5a1b3',trim:'#d6bcc6'};
-const bellStone={edge:'#46403e',dark:'#605957',face:'#857d78',light:'#b0a79d',trim:'#ccc1ad'};
 
 const roofMaterial=([shadow,dark,mid,light,nose],tileSample)=>({
   glaze:[
@@ -24,8 +25,6 @@ const roofMaterial=([shadow,dark,mid,light,nose],tileSample)=>({
   ],
   tileSample,highlights:nose,caps:[shadow,nose,light]
 });
-const pavilionTiles=roofMaterial(['#303346','#404358','#525570','#666b86','#abadc9'],[.467,.293,.064,.074]);
-const copperTiles=roofMaterial(['#402d2a','#56392e','#784d38','#8f6547','#ba9271']);
 const annexTiles=roofMaterial(['#30273b','#45354e','#593f5a','#735575','#bba0ba'],libraryRoofMaterial.tileSample);
 const heights={pavilion:130,'bell-arch':124,gallery:114,'island-structure':136};
 
@@ -38,91 +37,135 @@ function balustrade(ctx,project,left,right,d,wood) {
   }
 }
 
-function finial(ctx,x,y,c) {
-  pixel(ctx,x-5,y-1,10,2,c.edge);
-  pixel(ctx,x-3,y-4,6,3,c.face);
-  polygon(ctx,c.edge,[[x,y-16],[x+4,y-9],[x+3,y-4],[x-3,y-4],[x-4,y-9]]);
-  polygon(ctx,c.face,[[x,y-14],[x+3,y-9],[x+1,y-5],[x-2,y-6],[x-3,y-9]]);
-  pixel(ctx,x-1,y-10,2,2,c.trim);
+// Lantern sockets are shared by the baked silk and the moving light pass.
+const lights={
+  pavilion:[[-33,-41,.74],[33,-41,.74]],
+  gallery:[[-55,-24,.6],[-11,-24,.6],[11,-24,.6],[55,-24,.6]],
+  'bell-arch':[[-29,-45,.68],[29,-45,.68]]
+};
+
+function canopy(g,type,roof,finial) {
+  for(const [x,y,size] of lights[type]) {
+    const cord=[[x,roof.crown+roof.depth+2],[x,y-6*size]];
+    outline(g,cord,ink,2.7,false);
+    outline(g,cord,gold,1,false);
+    warmLantern(g,x,y,size);
+    pixel(g,x-4*size,y-9*size,8*size,2,gold);
+    diamond(g,x,y+10*size,2*size,3*size,'#ffde92');
+    wash(g,x,y,17,17,'#ffb13a61');
+  }
+  glazedRoof(g,roof);
+  lotusWings(g,roof.crown-.5,finial);
+  jewel(g,0,roof.crown-5,5,9,jade);
+  diamond(g,0,roof.crown-5,1.7,5,'#f6ffe1');
+  wash(g,0,roof.crown-5,18,14,'#60ffcf52');
 }
 
-function pavilion(base,cap,project,texture) {
-  const rear=-52,front=-22,axes=[-46,-20,20,46],wood=redWood;
-  for(const x of [-39,39]) column(base,project,x,rear,0,59,3.3,wood,stone);
-  balustrade(base,project,-39,39,rear,wood);
-  beam(base,project,-43,43,rear,56,[-39,39],wood);
-  for(const x of axes) column(base,project,x,front,0,57,3.6,wood,stone);
-  for(const [a,b] of [[-46,-20],[20,46]]) balustrade(base,project,a,b,front+2,wood);
-  beam(cap,project,-52,52,front,54,axes,wood);
-  for(const x of [-34,34]) {
-    const [px,py]=project(x,front+1,48);
-    warmLantern(cap,px,py,.43);
-  }
-  const apex=drawProjectedRoof(cap,project,texture,{left:-63,right:63,front:-5,back:-62,eave:65,rise:41,hip:60},pavilionTiles);
-  finial(cap,...apex,wood);
+function post(g,project,x,d,z,half) {
+  const [u,v]=project(x,d,0);
+  ellipse(g,'#1623328a',u+1,v,half+4,2);
+  column(g,project,x,d,0,z,half,redWood,stone);
+  for(const h of [9,z-9]) slab(g,project,x-half-.7,x+half+.7,d-2,d+2,h,h+2,redWood,1);
+  pixel(g,u-half,v-7,half*2,1,gold);
+  jewel(g,u,v-13,1.6,3,jade);
 }
 
-function gallery(base,cap,project,item,texture) {
-  const {bounds}=item,axes=galleryPosts(bounds).map(post=>post.x+post.w/2-item.x);
-  const front=-1/depthScale,half=bounds.w/2;
-  for(const x of axes) column(base,project,x,front,0,53,3.15,cedar,stone);
-  beam(cap,project,-half+8,half-8,front,49,axes,cedar);
-  drawProjectedRoof(cap,project,texture,{left:-half-10,right:half+10,front:10,back:-64,eave:57,rise:20,hip:24});
+function pavilion(base,cap,project) {
+  const rear=-52,front=-22,axes=[-46,-20,20,46];
+  const [u,v]=project(0,0,0);
+  wash(base,u,v-19,58,22,'#172638cc');
+  for(const x of [-39,39]) column(base,project,x,rear,0,59,3.3,redWood,stone);
+  balustrade(base,project,-39,39,rear,redWood);
+  beam(base,project,-43,43,rear,56,[-39,39],redWood);
+  // The round moon window sits between two translucent amber screens.
+  for(const px of [-25,25]) lattice(base,project,px,rear,13,9,29,redWood);
+  ellipse(base,ink,u,v-52,15,15);
+  arc(base,u,v-52,13,13,0,TAU,gold,1.3);
+  ellipse(base,'#22605c',u,v-52,11,11);
+  arc(base,u,v-52,9,9,.8,4.3,'#a0d7ad',1);
+  jewel(base,u,v-52,4,7,jade);
+  for(const x of axes) post(base,project,x,front,57,3.6);
+  for(const [a,b] of [[-46,-20],[20,46]]) balustrade(base,project,a,b,front+2,redWood);
+  beam(cap,project,-52,52,front,54,axes,redWood);
+  mirrored(cap,()=>{
+    etch(cap,[[12,-57],[20,-49],[28,-57]]);
+    scroll(cap,9,-50,.55);
+  });
+  canopy(cap,'pavilion',{half:63,span:22,crown:-98,depth:34,lift:16,cols:20},.52);
 }
 
-function bronzeBell(ctx,x,y,texture) {
-  const silhouette=[[x-3,y],[x+3,y],[x+7,y+5],[x+9,y+12],[x+11,y+19],[x+16,y+25],
-    [x+17,y+28],[x+11,y+30],[x-11,y+30],[x-17,y+28],[x-16,y+25],[x-11,y+19],
-    [x-9,y+12],[x-7,y+5]];
-  const metal=ctx.createLinearGradient(x-17,y,x+17,y);
-  for(const [stop,color] of [[0,'#614735'],[.2,'#9e7447'],[.44,'#d6a75e'],[.64,'#a07847'],[1,'#523c33']])
-    metal.addColorStop(stop,color);
-  outline(ctx,silhouette,'#46372c',1.8);
-  polygon(ctx,metal,silhouette);
-  if(texture) {
-    ctx.save();
-    ctx.clip();
-    ctx.globalAlpha*=.64;
-    paintTextureSample(ctx,texture,[.422,.448,.152,.168],x-16,y+6,32,21);
-    ctx.restore();
-  }
-  ellipse(ctx,'#3e3029',x,y+28.8,15.4,2.2);
-  ellipse(ctx,'#aa7c49',x,y+27.1,15.1,1.35);
-  for(const [row,half] of [[7,7],[14,9],[22,13],[26,16]]) {
-    outline(ctx,[[x-half,y+row],[x,y+row+1.7],[x+half,y+row]],'#69492f',1.5,false);
-    outline(ctx,[[x-half,y+row-1],[x,y+row+.7],[x+half,y+row-1]],'#dfb77a',.65,false);
-  }
-  for(const shift of [-6,0,6]) {
-    outline(ctx,[[x+shift,y+15],[x+shift+1.5,y+18],[x+shift,y+20],[x+shift-1.5,y+18]],'#e3bc7d',.7);
-  }
-  pixel(ctx,x-1,y+30,2,3,'#765331');
-}
-
-function bellArch(base,cap,project,item,texture) {
-  const axes=bellFootings.map(footing=>footing.x+footing.w/2-item.x),wood=redWood,d=-4/depthScale;
+function gallery(base,cap,project,item) {
+  const axes=galleryPosts(item.bounds).map(post=>post.x+post.w/2-item.x);
+  const front=-2/depthScale,half=item.bounds.w/2;
+  const [u,v]=project(0,0,0);
+  wash(base,u,v-14,half+10,18,'#132339b8');
+  for(const x of axes) post(base,project,x,front,53,3.15);
+  beam(cap,project,-half+8,half-8,front,49,axes,redWood);
   for(const x of axes) {
-    slab(base,project,x-16,x+16,-13/depthScale,3/depthScale,0,5,bellStone,2.5);
-    slab(base,project,x-12,x+12,-11/depthScale,1/depthScale,5,11,bellStone,2);
-    column(base,project,x,d,10,83,8.4,bellStone,bellStone);
-    const [px,py]=project(x,d,80);
-    if(texture) paintTextureSample(base,texture,[.201,.47,.022,.33],px-4,py+6,8,41);
-    for(const z of [18,72,83]) slab(base,project,x-9,x+9,d-2,d+3,z,z+3,bellStone,1.15);
+    etch(cap,[[x-7,-41],[x,-34],[x+7,-41]]);
+    jewel(cap,x,-35,2,3,jade);
   }
-  beam(cap,project,-66,66,d+3,79,[],wood);
-  for(const side of [-1,1]) {
-    const [px,py]=project(axes[side<0?0:1],d+4,76);
-    const hem=[[px,py],[px-side*11,py+9],[px-side*19,py+7],[px-side*26,py-3]];
-    outline(cap,hem,'#674135',4,false);
-    outline(cap,hem,'#ad6043',2.8,false);
-    outline(cap,hem.map(([hx,hy])=>[hx,hy-1]),'#d99965',.75,false);
-    polygon(cap,'#914c3c',[[px-2,py],[px+2,py],[px+side*4,py+24],[px+side,py+26]]);
-    outline(cap,[[px,py],[px+side*1.5,py+13],[px+side*3,py+23]],'#d38c62',.9,false);
-    pixel(cap,px+side*2-1,py+24,3,4,'#eccd9a');
+  for(const x of [-33,33]) {
+    pixel(cap,x-1,-43,2,14,gold);
+    jewel(cap,x,-28,3.4,6,jade);
   }
-  const [x,y]=project(0,d+2,73);
-  outline(cap,[[x,y-7],[x,y+6]],'#a88251',2,false);
-  bronzeBell(cap,x,y+5,texture);
-  drawProjectedRoof(cap,project,null,{left:-70,right:70,front:3,back:-27,eave:99,rise:9,hip:22},copperTiles);
+  canopy(cap,'gallery',{half:84,span:57,crown:-73,depth:24,lift:11,cols:28},.62);
+}
+
+const bellPivot=-64;
+
+function bronzeBell(density) {
+  const image=canvas(48*density,54*density),g=image.getContext('2d');
+  g.setTransform(density,0,0,density,24*density,2*density);
+  g.lineJoin='round';
+  arc(g,0,5,3,5,0,TAU,ink,3);
+  arc(g,0,5,3,5,0,TAU,gold,1.45);
+  g.translate(0,10);
+  const metal=g.createLinearGradient(-17,0,17,0);
+  for(const [stop,color] of [[0,'#513734'],[.17,'#bb8441'],[.35,'#ffda86'],[.54,'#bf813a'],
+    [.86,'#614133'],[1,'#bf8848']]) metal.addColorStop(stop,color);
+  contour(g,[[-6,0],[6,0],[11,7],[12,18],[18,25],[18,29],[-18,29],[-18,25],
+    [-12,18],[-11,7]],true,.3);
+  g.fillStyle=metal;
+  g.fill();
+  g.strokeStyle=ink;
+  g.lineWidth=1.5;
+  g.stroke();
+  ellipse(g,ink,0,29,18,3.3);
+  arc(g,0,29,17,3,0,TAU,gold,1.1);
+  for(const [y,r] of [[6,10],[20,13],[24,17]]) {
+    const band=[[-r,y],[0,y+1.6],[r,y]];
+    outline(g,band,'#633822',2.8,false);
+    outline(g,band,gold,1.2,false);
+  }
+  mirrored(g,()=>scroll(g,4,17,.52));
+  jewel(g,0,14,3.6,5,jade);
+  pixel(g,-1,29,2,6,gold);
+  jewel(g,0,35,2.2,3.6,jade);
+  return image;
+}
+
+function bellArch(base,cap,project,item) {
+  const axes=bellFootings.map(footing=>footing.x+footing.w/2-item.x),d=-4/depthScale;
+  const [u,v]=project(0,0,0);
+  ellipse(base,'#17263842',u,v-5,21,4);
+  for(const x of axes) {
+    const [px,py]=project(x,d,0);
+    ellipse(base,'#16233293',px+1,py+1,21,6);
+    slab(base,project,x-18,x+18,-13/depthScale,3/depthScale,0,5,stone,2.5);
+    slab(base,project,x-13,x+13,-11/depthScale,1/depthScale,5,11,stone,2);
+    column(base,project,x,d,10,83,8.4,stone,stone);
+    polygon(base,ink,[[px,py-60],[px+5,py-53],[px+5,py-20],[px,py-14],[px-5,py-20],[px-5,py-53]]);
+    for(const sign of [-1,1]) etch(base,[[px,py-57],[px+sign*4,py-39],[px,py-17]]);
+    jewel(base,px,py-37,3.5,9,jade);
+    for(const z of [18,72,83]) slab(base,project,x-9,x+9,d-2,d+3,z,z+3,redWood,1.15);
+  }
+  beam(cap,project,-66,66,d+3,79,axes,redWood);
+  mirrored(cap,()=>{
+    etch(cap,[[20,-65],[28,-59],[36,-58],[46,-65]]);
+    scroll(cap,39,-57,.72);
+  });
+  canopy(cap,'bell-arch',{half:74,span:43,crown:-98,depth:25,lift:14,cols:24},.81);
 }
 
 function facade(ctx,project,{half,front,back,z,height,bays,wood,foot,door=false}) {
@@ -176,21 +219,44 @@ export function smallBuildingSprite(item,atlases) {
     ctx.imageSmoothingQuality='high';
   }
   const project=(x,d,z)=>[w/2+x,h-anchor+d*depthScale-z*heightScale];
-  if(type==='pavilion') pavilion(base,cap,project,atlases.courtPavilion);
-  else if(type==='bell-arch') bellArch(base,cap,project,item,atlases.bellArch);
-  else if(type==='gallery') gallery(base,cap,project,item,atlases.swordHall);
-  else annex(base,cap,project,item,atlases.libraryHall);
-  return {image,roofImage,w,h,anchor};
+  if(lights[type]) {
+    base.translate(w/2,h-anchor);
+    cap.translate(w/2,h-anchor);
+    cap.lineJoin=base.lineJoin='round';
+    const local=(x,d,z)=>[x,d*depthScale-z*heightScale];
+    if(type==='pavilion') pavilion(base,cap,local);
+    else if(type==='gallery') gallery(base,cap,local,item);
+    else bellArch(base,cap,local,item);
+  } else annex(base,cap,project,item,atlases.libraryHall);
+  const bellImage=type==='bell-arch'?bronzeBell(density):undefined;
+  return {image,roofImage,w,h,anchor,bellImage};
 }
 
-export function drawSmallBuilding(ctx,item,hero) {
+export function drawSmallBuilding(ctx,item,hero,time=0,reduced=false) {
   const {x,y,w,h,anchor,image,roofImage}=item,left=x-w/2,top=y+anchor-h;
   const depth=y-hero.y;
   const cover=clamp((w*.49-Math.abs(x-hero.x))/14,0,1)*
     clamp((depth+3)/12,0,1)*clamp((h-depth-13)/20,0,1);
-  ctx.drawImage(image,left,top,w,h);
+  const lamps=lights[item.type],t=reduced?0:time;
   ctx.save();
-  ctx.globalAlpha*=1-.68*cover;
+  if(lamps) {
+    ctx.imageSmoothingEnabled=true;
+    ctx.globalAlpha*=1-.68*cover;
+  }
+  ctx.drawImage(image,left,top,w,h);
+  if(item.bellImage) {
+    ctx.save();
+    ctx.translate(x,y+bellPivot);
+    ctx.rotate(.072*Math.sin(t*2.1)+.024*Math.sin(t*1.07));
+    ctx.drawImage(item.bellImage,-24,-2,48,54);
+    wash(ctx,0,24,12,13,'#80ffdc42');
+    ctx.restore();
+  }
+  if(!lamps) ctx.globalAlpha*=1-.68*cover;
   ctx.drawImage(roofImage,left,top,w,h);
+  if(lamps) for(const [dx,dy] of lamps) {
+    const radius=17+2*Math.sin(t*2.3+x+dx*.1);
+    wash(ctx,x+dx,y+dy,radius,radius*1.14,'#ffa03556');
+  }
   ctx.restore();
 }

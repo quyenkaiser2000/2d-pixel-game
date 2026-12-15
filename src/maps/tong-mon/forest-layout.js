@@ -1,4 +1,5 @@
 import {randomFrom} from '../../engine/pixels.js';
+import {ascentY} from './ascent-layout.js';
 import {forestSprite} from './forest-art.js';
 import {huyetPhongSprite} from './huyet-phong.js';
 import {sculptedSacredTree} from './sacred-tree-art.js';
@@ -74,7 +75,7 @@ function coversSacredSign(x,y,width) {
 }
 
 const pockets=[
-  [1480,1958,79,0],[1875,1969,78,0],[1637,1605,48,0],
+  [1480,ascentY(1958),79,0],[1875,ascentY(1969),78,0],[1637,ascentY(1605),48,0],
   [472,736,81,2],[1050,611,81,2],[501,1019,53,2],
   [376,1507,67,3],[992,1782,72,3],[1054,1441,64,3],
   [3090,480,68,4],[3652,470,83,4],[3578,771,63,4]

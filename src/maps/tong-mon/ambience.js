@@ -1,81 +1,42 @@
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {ascentFlights,ascentLamps,entranceCourt} from './ascent-layout.js';
-import {beveled,outline,path,wash} from './inlay-art.js';
+import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
+import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
+import {outline,path,wash} from './inlay-art.js';
 import {moonLake,moonWaterAt} from './moon-layout.js';
-import {peakInlays} from './peak-inlays.js';
-import {ritual,ritualPondOutline,ritualPonds} from './plaza-layout.js';
-import {drawRitualPlatform} from './ritual-array.js';
+import {drawTransitStone} from './transit-array.js';
+import {drawAscentInlays,peakInlays,stairGlow} from './peak-inlays.js';
+import {ascentArtBounds,drawAscent} from './mountain-art.js';
+import {courtArenaLayer} from './court-arena.js';
+import {courtGardenLayers} from './court-gardens.js';
+import {courtInlays} from './court-inlays.js';
 
-const gateBounds={x:1370,y:1725,w:660,h:375};
-const ritualBounds={x:1395,y:825,w:610,h:305};
 const moonBounds={x:2280,y:438,w:585,h:440};
-function drawGateGround(ctx) {
-  const {x,y,w,h}=entranceCourt;
-  wash(ctx,1510,1955,152,132,'#163f3d85');
-  wash(ctx,1910,1960,140,139,'#163f3d85');
+export function drawGateGround(ctx) {
+  drawAscent(ctx);
+  drawAscentInlays(ctx);
+  const {y,h}=entranceCourt;
+  wash(ctx,1545,entranceGateY+15,119,111,'#143d404d');
+  wash(ctx,1820,entranceGateY+20,110,109,'#143d404d');
 
-  const apron=beveled(x+w/2,y+h*.50,w/2-9,h/2-7,13);
-  outline(ctx,apron,'#243f3d80',3);
-  outline(ctx,beveled(x+w/2,y+h*.50,w/2-13,h/2-10,12),'#e2c68a78');
-
-  const runner=beveled(1700,1973,43,26,9);
-  polygon(ctx,'#274b466c',runner);
-  outline(ctx,runner,'#cdb478b0',2);
-  outline(ctx,beveled(1700,1973,39,22,8),'#d8c99856');
-  const crest=[[1700,1956],[1728,1973],[1700,1990],[1672,1973]];
-  polygon(ctx,'#315954',crest);
-  outline(ctx,crest,'#e6c98a',1.5);
-  outline(ctx,[[1687,1974],[1695,1968],[1700,1971],[1707,1964],[1714,1974],[1700,1980]],'#f0d69c',1.5,false);
   for(const side of [-1,1]) {
-    for(let n=0;n<4;n++) {
-      const px=1700+side*(55+16*n),py=1973;
-      outline(ctx,[[px-5,py],[px,py-3],[px+5,py],[px,py+3]],'#cfba82b0');
+    const inner=1700+side*55,outer=1700+side*148;
+    const rim=[[inner,y+9],[outer,y+9],[outer+side*10,y+19],[outer+side*10,y+37]];
+    const front=[[inner,y+h-8],[outer,y+h-8],[outer+side*10,y+h-18],[outer+side*10,y+72]];
+    for(const points of [rim,front]) {
+      outline(ctx,points,'#294743',5,false);
+      outline(ctx,points,'#daba7b',1,false);
     }
   }
-  for(const flight of ascentFlights) {
-    if(flight.top<gateBounds.y) continue;
-    const {x:axis,top,bottom,width}=flight;
-    for(const side of [-1,1]) {
-      const edge=axis+side*(width/2-6);
-      pixel(ctx,edge-1,top,3,bottom-top,'#3959549c');
-      pixel(ctx,edge,top,1,bottom-top,'#deca927f');
-    }
-  }
-  for(const [px,py] of ascentLamps) wash(ctx,px,py,44,20,'#eab66c9a');
-  wash(ctx,1670,1944,41,27,'#efbd737f');
-  wash(ctx,1730,1944,41,27,'#efbd737f');
-}
-
-function waterRim(ctx,pond) {
-  outline(ctx,ritualPondOutline(pond,3),'#293f41a8',3);
-  outline(ctx,ritualPondOutline(pond,5),'#c2af79ba');
-  ctx.save();
-  path(ctx,ritualPondOutline(pond,7));
-  ctx.clip();
-  wash(ctx,pond.x-28,pond.y-65,105,136,'#479d95a0');
-  wash(ctx,pond.x+40,pond.y+39,92,118,'#101e475d');
-  const random=randomFrom(pond.x);
-  for(let i=0;i<33;i++) {
-    const x=pond.x-64+random()*128,y=pond.y-93+random()*186;
-    detailLine(ctx,x-2,y+2,x+6+random()*20,y,i%3?'#a4dfc83f':'#d4e9bc50');
-  }
-  ctx.restore();
-}
-
-function drawRitualGround(ctx) {
-  const {x}=ritual;
-  for(const pond of ritualPonds) waterRim(ctx,pond);
   for(const side of [-1,1]) {
-    const px=x+side*97;
-    pixel(ctx,px-3,868,6,206,'#5b77735c');
-    pixel(ctx,px,868,1,206,'#f1d08d9c');
-    for(const py of [887,923,1020,1056]) {
-      const tile=beveled(px,py,7,5,3);
-      polygon(ctx,'#3c646270',tile);
-      outline(ctx,tile,'#c6b586');
+    const x=1700+side*112;
+    for(const py of [y+22,y+h-19]) {
+      const turn=side*19;
+      outline(ctx,[[x-turn,py],[x,py],[x,py+5],[x-turn*.5,py+5],[x-turn*.5,py+2]],'#405d52',2,false);
     }
+    wash(ctx,1700+side*74,entranceGateY+3,38,12,'#132e32a8');
   }
-  drawRitualPlatform(ctx);
+  drawTransitStone(ctx);
+  for(const [px,py] of ascentLamps) wash(ctx,px,py,40,17,'#46e8bc54');
+  for(const side of [-1,1]) wash(ctx,1700+side*51,entranceGateY+1,34,21,'#efbd7354');
 }
 
 function drawMoonGround(ctx) {
@@ -113,23 +74,27 @@ function overlaps(view,bounds) {
 export function createSectAmbience() {
   const layers=[
     ...peakInlays,
-    {bounds:gateBounds,paint:drawGateGround},
-    {bounds:ritualBounds,paint:drawRitualGround},
+    ...[...courtInlays,courtArenaLayer,...courtGardenLayers].map(layer=>({...layer,court:true})),
+    {bounds:ascentArtBounds,paint:drawGateGround,motion:stairGlow,scale:2},
     {bounds:moonBounds,paint:drawMoonGround}
   ].map(layer=>({...layer,image:null}));
-  function drawGround(ctx,x,y,w,h,time,reduced) {
+  function drawGround(ctx,x,y,w,h,time,reduced,reduceCourt=reduced) {
     const view={x,y,w,h};
     for(const layer of layers) {
-      const {bounds}=layer;
+      const {bounds,scale=1}=layer;
       if(!overlaps(view,bounds)) continue;
       if(!layer.image) {
-        layer.image=canvas(bounds.w,bounds.h);
+        layer.image=canvas(bounds.w*scale,bounds.h*scale);
         const art=layer.image.getContext('2d');
+        art.scale(scale,scale);
         art.translate(-bounds.x,-bounds.y);
         layer.paint(art);
       }
-      ctx.drawImage(layer.image,bounds.x,bounds.y);
-      if(!reduced) layer.motion?.(ctx,time);
+      ctx.save();
+      if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
+      ctx.drawImage(layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
+      ctx.restore();
+      if(!reduced && !(reduceCourt && layer.court)) layer.motion?.(ctx,time);
     }
   }
   return {drawGround};

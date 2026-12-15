@@ -22,6 +22,23 @@ test('Hai Hổ cùng bậc dùng hai kỹ năng riêng, đổi vai không xóa h
   assert.equal(companion(player),undefined);
 });
 
+test('Đặt lại cả hai ô thú và từng thú khi chuyển tầng, giữ nguyên hồi chiêu của người khác',()=>{
+  const battle=createMountCombat();
+  const crane={id:'a',tier:3,skills:['vu-ho'],support:'vu-ho',attributes:{life:0}};
+  const player={accountId:1,state:{mt:'bach-hac'},stats:{maxHp:1000},health:{},crane,
+    otherCompanion:{kind:'crane',animal:{...crane,id:'b',skills:['thanh-phong'],support:'thanh-phong',deployed:true}}};
+  const other={...player,accountId:2};
+  for(const actor of [player,other]) assert.equal(battle.cast(actor,100),true);
+  battle.reset(player);
+  for(const key of ['craneSupport','secondSupport']) {
+    assert.equal(battle.snapshot(player,101)[key].remaining,0);
+    assert.equal(battle.snapshot(player,101)[key].effect,undefined);
+    assert.ok(battle.snapshot(other,101)[key].remaining>0);
+  }
+  assert.equal(battle.cast(player,102),true);
+  assert.equal(battle.snapshot(player,103).craneSupport.effect.shield,80);
+});
+
 test('Cưỡi Hạc và triệu Hạc khác giữ khiên và tăng tốc sau khi tự xuống đánh',()=>{
   const battle=createMountCombat();
   const crane={id:'a',tier:3,skills:['vu-ho'],support:'vu-ho',attributes:{life:0}};

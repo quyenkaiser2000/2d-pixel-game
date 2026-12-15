@@ -7,6 +7,10 @@ export const courtStone={tread:['#c4bfaa','#d1c9b3','#bebca8'],riser:['#737e75',
   nose:'#e9dfc3',shadow:'#495e59',joint:'#92968a',riserJoint:'#5a6e64',fleck:'#7c8a785a',
   wall:['#455e5c','#81948a','#5f786f','#afbaaa','#9fac9e','#d4d8c0','#667e74','#878f7f','#677d74','#bac5b1'],
   groundShadow:'#364d4f75'};
+export const jadeCourtStone={...courtStone,tread:['#9da998','#aeb29a','#91a49a'],
+  riser:['#5d7977','#567071'],nose:'#e4d8aa',shadow:'#253c46',joint:'#72847b',
+  wall:['#192e3e','#4a6566','#324f57','#738a7c','#617e76','#cdd3a9','#223d49','#456163','#2a484c','#879f90'],
+  groundShadow:'#1426369e'};
 export const moonStone={tread:['#a9b7c8','#bbcad7','#a3b2c5'],riser:['#74869f','#7e91a8'],
   nose:'#cedce6',shadow:'#465e7b',joint:'#8596ac',riserJoint:'#536a85',fleck:'#e6edf256',
   wall:['#405772','#7e95aa','#5c748e','#a2b5c7','#92a5bc','#d2dee5','#59738e','#8295ab','#5d758f','#bccbdb'],

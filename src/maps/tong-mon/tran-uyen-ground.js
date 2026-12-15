@@ -67,7 +67,7 @@ function flake(g,x,y,r,rand) {
   if(r>12) line(g,[shape[6],[x+r*.19,y],[x-r*.06,y-d*.13],[x+r*.09,y-d*.66]],'#373344a4',1);
 }
 
-function sedge(g,x,y,rng,bright) {
+export function sedge(g,x,y,rng,bright) {
   ellipse(g,'#211c397a',x,y,5,1.7);
   const palette=bright?['#2b3a48','#406960','#699783','#b7beb2']:['#332840','#544357','#876172','#db9879'];
   for(let i=0;i<6;i++) {
@@ -181,9 +181,9 @@ function causeway(g,points,seed) {
   }
 }
 
-function footpath(g,points,seed) {
+export function footpath(g,points,seed,colors=['#89738b49','#757184b8','#857b8cb2']) {
   const rows=sealPathRows(points,15),rng=randomFrom(seed);
-  ribbon(g,rows,'#89738b49');
+  ribbon(g,rows,colors[0]);
   for(let i=1;i<rows.length;i++) {
     const a=rows[i-1],b=rows[i];
     for(let j=0;j<12;j++) {
@@ -194,7 +194,7 @@ function footpath(g,points,seed) {
     const left=-.65-rng()*.23,right=.64+rng()*.24;
     const split=rng()>.47;
     const joint=rng()*.45-.25;
-    const tint=()=>rng()>.5?'#757184b8':'#857b8cb2';
+    const tint=()=>rng()>.5?colors[1]:colors[2];
     slab(g,a,b,left,split?joint-.04:right,tint(),rng,2);
     if(split) slab(g,a,b,joint+.04,right,tint(),rng,2);
   }

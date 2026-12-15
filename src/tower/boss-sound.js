@@ -58,10 +58,19 @@ export function createTowerAudio() {
       const call=calls[event.skill];
       if(!call) continue;
       const [a,b]=call;
-      if(event.type==='warning' || event.type==='phase') {
+      if(event.type==='phase' && event.skill==='mend') {
+        note(784,196,.25,.051,now,'triangle');
+      } else if(event.type==='warning' || event.type==='phase') {
         note(a,a*.94,.38,.062,now,'triangle');
         note(b,b*.94,.42,.05,now+.115);
-      } else if(event.type==='impact') note(a*.6,b*.26,.26,.057,now,'triangle');
+      } else if(event.type==='impact') {
+        if(event.skill==='leap' || event.skill==='rock') {
+          note(148,43,.46,.085,now,'triangle');
+          note(event.skill==='rock'?530:860,165,.18,.032,now+.04);
+        } else if(event.skill==='mend') {
+          for(const [i,pitch] of [523,659,784].entries()) note(pitch,pitch,.55,.035,now+i*.08);
+        } else note(a*.6,b*.26,.26,.057,now,'triangle');
+      }
     }
   }
   function dispose() {

@@ -2080,7 +2080,14 @@ async function showMap(id, route) {
   loadError.hidden = true;
   view.setAttribute('aria-busy', 'true');
   if (!game) showStatus('Đang tải bản đồ…');
-  const covered = mapTransition.start(map.name, Boolean(game));
+  const departing = !document.hidden && !reducedEffects.matches && activeMap !== id &&
+    game?.world?.startTransit?.(liveHero, 'out');
+  // Load assets during the lift. Only cover the scene after the runes flare.
+  const covered = departing
+    ? new Promise(resolve => setTimeout(resolve, 620)).then(() => {
+        if (token === request) return mapTransition.start(map.name, true);
+      })
+    : mapTransition.start(map.name, Boolean(game));
   let phase = 'Tải dữ liệu';
 
   try {
@@ -2181,6 +2188,7 @@ async function showMap(id, route) {
     for (const button of switcher.children) {
       button.setAttribute('aria-pressed', String(button.dataset.map === id));
     }
+    nextGame.world.startTransit?.(liveHero, 'in');
     mapTransition.finish(true);
     return true;
   } catch (error) {
@@ -2998,6 +3006,7 @@ hud.onTower=item=>{
 function initTower(){
   const shell=view.closest('.game-shell');
   return createTowerClient({player,online:Boolean(onlineAccount),presence,accounts,saveGuest:saveGuestJourney,openDialog,
+    mapTransition,returnMapName:()=>maps.get(activeMap).name,
     sessionOptions:()=>({ctx,atlases:currentAtlases,input,hud,reducedEffects}),
     announce({name,weekly,floor,ms}){
       if(forgeNewsQueue.length>=8) forgeNewsQueue.shift();
@@ -3009,8 +3018,14 @@ function initTower(){
       autoCombat.interrupt();
       input.clear();
       game.cancelRun();
-      game.blur();
-      towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
+      // Each floor owns a fresh hero. Clear the suspended gate character as
+      // well, so restoring it cannot bring its old cooldowns back.
+      if(!towerReturn){
+        game.suspendForTower();
+        towerReturn={game,practicePath,autoAllowed:autoAllowedHere};
+      }
+      skillCasting.reset(player);
+      presence.clearTowerEntryEffects();
       game=session;
       showPracticePath('sword');
       autoAllowedHere=true;

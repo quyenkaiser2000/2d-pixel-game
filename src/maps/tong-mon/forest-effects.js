@@ -1,4 +1,5 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {ascentY} from './ascent-layout.js';
 import {drawHuyetFoundation,drawHuyetRearQi} from './huyet-phong.js';
 import {islandWaterAt} from './island-layout.js';
 import {drawGroveRearQi} from './sacred-tree-qi.js';
@@ -6,8 +7,8 @@ import {moonWaterAt} from './moon-layout.js';
 import {arc,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
 
 const driftingGroves=[
-  [1514,1941,85,53,'#bbd395',14],[1858,1943,94,61,'#e0ca86',16],
-  [1570,1628,96,83,'#9ccdae',17],[1935,647,180,52,'#c0def0',18],
+  [1514,ascentY(1941),85,53,'#bbd395',14],[1858,ascentY(1943),94,61,'#e0ca86',16],
+  [1570,ascentY(1628),96,83,'#9ccdae',17],[1935,647,180,52,'#c0def0',18],
   [517,795,105,79,'#ace8cd',24],[1066,692,105,77,'#9fe4c9',24],
   [428,1535,106,86,'#eff2ae',22],[984,1666,135,98,'#f9db9c',23],
   [3653,526,139,104,'#e8bdf2',27],[3102,561,102,120,'#c6adea',20],

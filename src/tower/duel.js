@@ -17,7 +17,6 @@ import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-i
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
 import {createTowerBattle,towerStart} from './enemies.js';
-import {pickCobra} from './cobra-art.js';
 import {weeklyChallenge,towerTimeLimit} from './progress.js';
 
 const noop=()=>{};
@@ -32,9 +31,17 @@ const actions={
 const arts=['rift-slash','star-vortex','myriad-swords'];
 const seconds=towerTimeLimit/1000;
 
+// The raised hood, neck and wider coils share a single target. Leave the
+// combat radius alone so clicking the silhouette doesn't extend melee reach.
+function pickCobra(x,y) {
+  return (x/47)**2+((y+69)/29)**2<=1 ||
+    (x/22)**2+((y+38)/21)**2<=1 ||
+    (x/56)**2+((y+15)/21)**2<=1;
+}
+
 // The browser predicts movement and sword animations. In a network room only the
 // server advances the monsters, checks the equipped skills and awards a clear.
-export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',elementCooldowns,
+export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accountId='guest',
   input,send,ctx,atlases={},hud={showStatus:noop},reducedEffects}={}) {
   const challenge=weekly && weeklyChallenge(now);
   const modifier=challenge?.modifier;
@@ -51,9 +58,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   const elapsed=()=>state().elapsed;
   const status=()=>state().status;
   const mobile=()=>!status().root && !status().stun;
+  const over=()=>state().won || !hero.hp || elapsed()>=seconds;
   function cancelRun(){destination=undefined;hero.destination=undefined;}
   function axes(){
-    if (!mobile()) return zero;
+    if (over() || !mobile()) return zero;
     const v=input?.axes()??move;
     if (v.x || v.y) cancelRun();
     if (!destination) return v;
@@ -62,17 +70,17 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const length=Math.hypot(x,y*1.3);
     return {x:x/length,y:y*1.3/length};
   }
-  const controlsInput={axes,isBlocked:()=>input?.isBlocked?.()??false};
+  const controlsInput={axes,isBlocked:()=>over() || (input?.isBlocked?.()??false)};
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,controlsInput,undefined,player);
   const {hero}=character;
   hero.direction=-1;
   const effects=ctx?createSwordEffects(ctx,world,hero,reducedEffects):silent;
-  // Effects belong to this attempt. Only the account's cooldown uses wall time
-  // and survives a change of floor or a return to the world.
-  const elementTime=()=>now+elapsed()*1000;
+  // Every attempt gets a new actor, skill book and combat clock. Even the
+  // lotus cooldown is local to this floor, including retries and weekly runs.
+  const elementTime=()=>elapsed()*1000;
   const elements=()=>elementSnapshot(actor,elementTime(),{self:true});
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player),
-    accountId,elementCooldowns,spiritRoots:player.spiritRoots,
+    accountId,spiritRoots:player.spiritRoots,
     restoreElementQi(amount){hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
   for(const branch of groundBranches) actor[branch.kind]=branch.profile(player);
   const pet=companion(actor),mount=createMountCombat();
@@ -156,7 +164,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     send({x,y,lock,act,center:aim?.center,charge:aim?.charge,empowered});
   }
   function perform(act,aim,empowered){
-    if (status().stun || !hero.hp || (!mobile() && ['dash','sword-lunge','rift-slash'].includes(act))) return false;
+    if (over() || status().stun || (!mobile() && ['dash','sword-lunge','rift-slash'].includes(act))) return false;
     const accepted=arts.includes(act)?controls.castSwordArt(act,aim,empowered):controls[actions[act]](aim);
     if (accepted!==false) packet(act,aim,empowered);
     return accepted;
@@ -194,6 +202,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       ?castWithSwordIntent(player,skill,empowered===true,powered=>perform(act,aim,powered)):perform(act,aim));
   }
   function advance(dt){
+    if(over()) return;
     clock+=dt;
     if(send && clock-lastPacket>=.055) packet();
     const steps=Math.ceil(dt*60);
@@ -218,6 +227,13 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     }
     if(!send && ctx) syncPlayerElements(hero,elements(),performance.now());
   }
+  // Play out the local attack without advancing the battle, mounts, inputs
+  // or resources. In a won duel the combat system has no remaining targets.
+  function advanceVictory(dt){
+    if(!state().won) return;
+    const steps=Math.ceil(dt*60);
+    for(let i=0;i<steps;i++) combat.update(dt/steps,true);
+  }
   function snapshot(){
     const {hp,qi,stamina,x,y,direction}=hero;
     return {...battle.snapshot(),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player),...elements()}};
@@ -231,12 +247,14 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     syncSwordIntent(player,intent);
     if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});
   }
-  return {hero,world,combat,effects,advance,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
+  return {hero,world,combat,effects,advance,advanceVictory,snapshot,receive,accept,state,focus,elapsed,buttons,cancelRun,
     pick(x,y){
       const hit=available().find(e=>{
         if(e.kind==='wolf') return ((e.x-x)/56)**2+((e.y-47-y)/62)**2<=1;
         if(e.kind==='cobra') return pickCobra(x-e.x,y-e.y);
-        if(e.kind==='bear') return ((e.x-x)/46)**2+((e.y-46-y)/56)**2<=1;
+        if(e.kind==='bear') return ((e.x-x)/50)**2+((e.y-48-y)/61)**2<=1;
+        if(e.kind==='ape') return ((e.x-x)/53)**2+((e.y-e.lift-49-y)/60)**2<=1;
+        if(e.kind==='treant') return ((e.x-x)/60)**2+((e.y-56-y)/68)**2<=1;
         return Math.hypot(e.x-x,e.y-18-y)<=e.radius+18;
       });
       if(hit) lock=hit.id;
@@ -244,7 +262,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     },
     target(){const all=available();lock=all[(all.findIndex(e=>e.id===lock)+1)%all.length]?.id;},
     autoTarget:focus,goTo(x,y){
-      if(!world.canWalk(x,y)) return Promise.resolve(false);
+      if(over() || !world.canWalk(x,y)) return Promise.resolve(false);
       hero.destination=destination={x,y};
       return Promise.resolve(true);
     }

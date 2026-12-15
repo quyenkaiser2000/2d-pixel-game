@@ -12,6 +12,15 @@ function practice(book) {
   return sessions.get(book);
 }
 
+// Preserve mastery proofs and pending progression when a tower run starts.
+export function resetSwordPassives(book) {
+  const state=sessions.get(book);
+  if(!state) return;
+  state.ready.clear();
+  state.follow?.clear();
+  state.dashUntil=state.echoUntil=undefined;
+}
+
 // Dùng chung ở máy chủ và sân tập. Mỗi lần thi triển chỉ ghi nhận lần trúng đầu,
 // lần đầu trúng vùng chính xác và lần đầu có thêm mục tiêu, kể cả mưa kiếm 20 nhịp.
 export function swordImpact(cast, {targetKey, training = false, precision = false, finisher = false}) {

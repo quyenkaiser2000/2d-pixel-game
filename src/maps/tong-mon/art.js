@@ -5,19 +5,19 @@ import {canvas, clamp, detailLine, ellipse, pixel, polygon} from '../../engine/p
 import {entranceGate,warmLantern} from './gate-art.js';
 import {greatGateSprite} from './great-gate-art.js';
 import {beveled,diamond,outline} from './inlay-art.js';
+import {jewel,stoneCourse} from './seal-stone-art.js';
 import {paintSwordHall,swordHallHeight} from './van-kiem-hall.js';
 import {libraryHallHeight,paintLibraryHall} from './tang-van-cac-art.js';
 import {smallBuildingSprite} from './small-building-art.js';
 import {herbHallHeight} from './herb-hall-layout.js';
 import {paintHerbHall} from './linh-duoc-hall.js';
-import {citadelHallHeight,paintCitadelHall} from './thien-mon-hall.js';
+import {citadelHallSprite} from './thien-mon-hall.js';
 import {drawMasonryCheeks,drawMasonryFlight,moonStone} from './masonry-art.js';
 import {moonStairs} from './moon-layout.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
   great:{tile:'#286d70',shadow:'#193f49',edge:'#8dc5b1',beam:'#794432',gold:'#e5bc75'},
-  citadel:{gold:'#e9bf78'},
   sword:{tile:'#5e8484',shadow:'#345259',edge:'#afd0c7',beam:'#65584b',gold:'#d3cea0'},
   herb:{tile:'#618357',shadow:'#314e39',edge:'#a9c18a',beam:'#735642',gold:'#e6c48a'},
   library:{tile:'#686187',shadow:'#3b3859',edge:'#ab9bbf',beam:'#5b484d',gold:'#ddba82'}
@@ -162,7 +162,7 @@ function paintedBuilding(item,image,cut) {
 
 function projectedHallSprite(item,texture,h,paint) {
   const w=item.width,density=3;
-  const signScale=item.style==='citadel'?1.72:1.18;
+  const signScale=1.18;
   const image=canvas(w*density,h*density), ctx=image.getContext('2d');
   ctx.scale(density,density);
   ctx.imageSmoothingQuality='high';
@@ -177,13 +177,13 @@ function projectedHallSprite(item,texture,h,paint) {
 }
 
 export function buildingSprite(item,atlases={}) {
-  if(item.type==='gate') return item.style==='great'?greatGateSprite(item,atlases.swordHall):entranceGate(item);
+  if(item.type==='gate') return item.style==='great'?greatGateSprite(item):entranceGate(item);
   if(item.type==='seal') return sealGateSprite(item);
   if(item.compound) return item.style==='sword'
     ? projectedHallSprite(item,atlases.swordHall,swordHallHeight,paintSwordHall)
     : projectedHallSprite(item,atlases.libraryHall,libraryHallHeight,paintLibraryHall);
   if(item.style==='herb') return projectedHallSprite(item,atlases.herbHall,herbHallHeight,paintHerbHall);
-  if(item.style==='citadel') return projectedHallSprite(item,atlases.sectHall,citadelHallHeight,paintCitadelHall);
+  if(item.style==='citadel') return citadelHallSprite(item);
   if(item.style==='precinct' || item.type==='gallery' || item.type==='island-structure')
     return smallBuildingSprite(item,atlases);
   const selected=item.style==='moon'?atlases.moonPavilion:undefined;
@@ -211,11 +211,40 @@ export function buildingSprite(item,atlases={}) {
   return {image,w:image.width/2,h:image.height/2,anchor:image.height/2-156*scale};
 }
 
+function mountainSign(ctx,{x,y,text,singlePost},half) {
+  ctx.translate(x,y);
+  const grey=['#546a62','#8e9c88','#334849','#a1ac94','#d2cea6'];
+  for(const side of singlePost?[0]:[-1,1]) {
+    ctx.save();
+    ctx.translate(side*(half-9),0);
+    ellipse(ctx,'#102936a9',2,1,10,3);
+    stoneCourse(ctx,0,6,5,2,0,4,grey);
+    pixel(ctx,-2,-15,5,12,'#302627');
+    pixel(ctx,-1,-15,2,12,'#8b5c38');
+    pixel(ctx,-2,-7,5,1,'#c49056');
+    ctx.restore();
+  }
+  polygon(ctx,'#1b2930',beveled(0,-17,half,9,3));
+  polygon(ctx,'#8d6740',beveled(0,-19,half,9,3));
+  polygon(ctx,'#17373a',beveled(0,-19,half-1.3,7.6,2));
+  outline(ctx,[[-half,-22],[-half+3,-26],[half-3,-26],[half,-22]],'#edc989',1,false);
+  outline(ctx,[[-half+4,-12],[half-4,-12]],'#d0a266',.8,false);
+  for(const side of [-1,1]) jewel(ctx,side*(half-3),-19,1.5,2.3,'#89dbbf');
+  ctx.textAlign='center';
+  ctx.fillStyle='#fff0c7';
+  ctx.fillText(text,0,-16);
+}
+
 export function drawSign(ctx,item) {
   const {x,y,text}=item;
   ctx.save();
   ctx.font=gameFont(7);
   const half=Math.ceil(ctx.measureText(text).width/2)+7;
+  if(item.mountain) {
+    mountainSign(ctx,item,half+2);
+    ctx.restore();
+    return;
+  }
   ellipse(ctx,'#27363863',x+2,y+1,9,2.2);
   polygon(ctx,'#667167',[[x-5,y-2],[x-3,y-5],[x+3,y-5],[x+6,y-2],[x+5,y+1],[x-4,y+1]]);
   pixel(ctx,x-4,y-3,8,1,'#a5af95');

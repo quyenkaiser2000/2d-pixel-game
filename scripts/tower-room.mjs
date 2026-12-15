@@ -7,8 +7,20 @@ import {clearElements} from './five-elements.mjs';
 
 const allowed=new Set(['start','view','buy','equip','claim']);
 const failure=message=>({ok:false,message});
-export function createTowerRooms({players,send,store}) {
+export function createTowerRooms({players,send,store,resetWorldSkills}) {
   const rooms=new Map(),busy=new Set();
+  function resetSkills(player) {
+    clearElements(player);
+    player.elementCooldowns?.delete(player.accountId);
+    player.elementReadyAt=undefined;
+    resetWorldSkills?.(player);
+  }
+  function drop(ws) {
+    const room=rooms.get(ws);
+    if(!room) return;
+    rooms.delete(ws);
+    resetSkills(room.player);
+  }
   const atGate=p=>p.map==='tong-mon' && p.state && p.health.hp>0 && !p.craneFlight &&
     Math.hypot(p.state.x-towerKeeper.x,p.state.y-towerKeeper.y)<=110;
 
@@ -29,9 +41,9 @@ export function createTowerRooms({players,send,store}) {
       if(result.ok && type==='start'){
         if(!atGate(player)) return reply(failure('Bạn đã rời cổng tháp.'));
         const {player:hero}=restorePlayer(progress);
-        const duel=createTowerDuel(hero,{floor,weekly,now,accountId:id,elementCooldowns:player.elementCooldowns});
-        clearElements(player);
+        const duel=createTowerDuel(hero,{floor,weekly,now,accountId:id});
         const runId=randomUUID();
+        resetSkills(player);
         rooms.set(ws,{id,runId,duel,floor,weekly,week:weekKey(now),last:Date.now(),player});
         Object.assign(result,{runId,now,snapshot:duel.snapshot()});
       }
@@ -45,7 +57,7 @@ export function createTowerRooms({players,send,store}) {
     const room=rooms.get(ws);
     if(!room || room.runId!==msg.runId || room.finished) return;
     room.player.lastReceivedAt=now;
-    if(msg.leave===true) {rooms.delete(ws);return;}
+    if(msg.leave===true) {drop(ws);return;}
     room.duel.receive(msg);
   }
   async function finish(ws,room,now,reason){
@@ -66,7 +78,7 @@ export function createTowerRooms({players,send,store}) {
       console.error('Lỗi lưu điểm Thông Thiên Tháp',error);
       result=failure('Không lưu được thành tích. Vui lòng kiểm tra lại bảng xếp hạng.');
     }finally{
-      if(rooms.get(ws)===room) rooms.delete(ws);
+      if(rooms.get(ws)===room) drop(ws);
     }
     send(ws,{t:'tower-result',runId,won:result.ok,ms,result});
   }
@@ -74,7 +86,7 @@ export function createTowerRooms({players,send,store}) {
     for(const [ws,room] of rooms){
       if(room.finished) continue;
       const {duel,runId}=room;
-      if(players.get(ws)!==room.player || ws.readyState!==ws.OPEN) {rooms.delete(ws);continue;}
+      if(players.get(ws)!==room.player || ws.readyState!==ws.OPEN) {drop(ws);continue;}
       try{
         const dt=(now-room.last)/1000;
         if(dt<=0) continue;
@@ -82,12 +94,9 @@ export function createTowerRooms({players,send,store}) {
         if(dt>3) {void finish(ws,room,now,'Kết nối bị gián đoạn. Hãy thử lại.');continue;}
         duel.advance(dt);
         if(duel.state().won || !duel.hero.hp || duel.elapsed()>=towerTimeLimit/1000) {
-          // A lethal lotus also needs its impact and cooldown delivered before
-          // the result dialog replaces the arena.
-          if(duel.state().won) {
-            const snapshot=duel.snapshot();
-            if(snapshot.hero.ngBurst && snapshot.hero.ngCooldown) send(ws,{t:'tower-frame',runId,snapshot});
-          }
+          // Deliver the decisive hit (including HP and lotus effects) before
+          // settling rewards. Never skip this frame due to backpressure.
+          send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
           void finish(ws,room,now,duel.state().won?'':duel.hero.hp?'Đã hết 180 giây.':'Bạn đã bị đánh bại.');
         } else if(ws.bufferedAmount<65536) send(ws,{t:'tower-frame',runId,snapshot:duel.snapshot()});
       }catch(error){
@@ -96,5 +105,5 @@ export function createTowerRooms({players,send,store}) {
       }
     }
   }
-  return {request,input,tick,active:ws=>rooms.has(ws),drop:ws=>rooms.delete(ws)};
+  return {request,input,tick,active:ws=>rooms.has(ws),drop};
 }

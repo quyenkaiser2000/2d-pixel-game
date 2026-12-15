@@ -9,7 +9,7 @@ import {guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js
 import {towerKeeper,towerStatues} from '../../tower/site.js';
 import {sealContact as seal} from './island-layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
-import {insideCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
+import {courtAxis,greatGateY,insideCourt,lowerCourt,mainCourt,ritualTablet,upperCourt} from './plaza-layout.js';
 
 const guidance={
   smith:'Đây là Xưởng rèn Vấn Kiếm Phong. Hãy mang nguyên liệu tới khi muốn rèn trang bị.',
@@ -206,7 +206,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(state.trialReady) return 'Đến Trấn Uyên gặp Hộ pháp';
     if(state.elder) return 'Linh thảo '+state.herbs.size+'/3 · '+(state.library?'Đã gặp Thủ các':'Gặp Thủ các tại Tàng Vân Các');
     if(state.drilled) return 'Trình diện Trưởng lão ở Thiên Môn Điện';
-    if(state.reachedCourt) return hero.y>1420 && Math.abs(hero.x-1700)<280
+    if(state.reachedCourt) return hero.y>greatGateY+86 && Math.abs(hero.x-courtAxis)<280
       ? 'Lên quảng trường rồi qua cầu Vấn Kiếm'
       : 'Đến Vấn Kiếm Phong · Chém cọc '+trainingHits.size+'/3';
     if(state.revealed) return 'Qua cổng lớn, lên quảng trường';
@@ -225,8 +225,9 @@ export function createJourney(state,hero,hud,training,runes) {
       }
     }
     const zone=zoneAt(hero.x,hero.y);
-    state.reachedCourt ||= zone===moonIslet.name || [mainCourt,upperCourt].some(court=>insideCourt(hero.x,hero.y,court));
-    state.revealed ||= state.reachedCourt || (hero.y<1380 && Math.abs(hero.x-1700)<190);
+    state.reachedCourt ||= zone===moonIslet.name || [mainCourt,upperCourt].some(court=>insideCourt(hero.x,hero.y,court)) ||
+      (hero.y<greatGateY-62 && insideCourt(hero.x,hero.y,lowerCourt));
+    state.revealed ||= state.reachedCourt || (hero.y<greatGateY+46 && Math.abs(hero.x-courtAxis)<190);
     if(!needsAwakening() && hero.player.cultivation.initiation.learned) {
       const totalHits=trainingHits.size+runeHits.size;
       rememberHits(training,trainingHits);

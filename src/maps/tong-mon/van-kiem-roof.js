@@ -1,5 +1,5 @@
 import {ellipse,pixel,polygon} from '../../engine/pixels.js';
-import {outline,path} from './inlay-art.js';
+import {arc,diamond,outline,path,wash} from './inlay-art.js';
 import {paintTextureSample} from './architecture-materials.js';
 
 const glaze=[
@@ -8,8 +8,8 @@ const glaze=[
   {bands:['#385c69','#355563','#2d4b5b','#2e4a55','#284653','#25424e'],texture:.56},
   {bands:['#34595f','#387079','#3a7880','#376d77','#335c68','#2c535d'],texture:.83}
 ];
-const swordRoofMaterial={glaze,tileSample:[.409,.206,.048,.072],highlights:'#94d1c087',
-  caps:['#294b55','#8fb9a5','#628c84']};
+const swordRoofMaterial={glaze,tileSample:[.409,.206,.048,.072],highlights:'#b6efd693',
+  caps:['#163040','#e6d69c','#86ada7'],gilt:'#e2b574'};
 const crestSample=[.449,.020,.104,.238];
 const mix=(a,b,t)=>a+(b-a)*t;
 
@@ -97,6 +97,26 @@ function joinedRoofTip(ctx,root,sign,near) {
   ctx.restore();
 }
 
+function giltCourses(ctx,surface,length) {
+  // The cap bands follow the raised tile noses, including both upturned corners.
+  const row=t=>Array.from({length:49},(_,i)=>surface(i/48,t));
+  polygon(ctx,'#101e33a6',[...row(.925),...row(.974).reverse()]);
+  outline(ctx,row(.925),'#cca56e',.95,false);
+  outline(ctx,row(.974),'#ffe6a6',.8,false);
+  const count=2*Math.max(1,Math.round(length/23));
+  for(let i=1;i<count;i++) {
+    const [x,y]=surface(i/count,.953);
+    diamond(ctx,x,y,i%2?1.1:1.7,1.15,i%2?'#d9b779':'#8ce8cc');
+  }
+  if(length<160) return;
+  for(const u of [.16,.84]) {
+    const spine=Array.from({length:17},(_,i)=>surface(u,i/17));
+    outline(ctx,spine,'#183240',3.7,false);
+    outline(ctx,spine,'#b78d56',1.55,false);
+    outline(ctx,spine.map(([x,y])=>[x-.32,y]),'#ffe098',.75,false);
+  }
+}
+
 export function drawProjectedRoof(ctx,project,texture,{left,right,front,back,eave,rise,hip,backInset=0},material=swordRoofMaterial) {
   const center=(front+back)/2, ridge=eave+rise, a=left+hip,b=right-hip;
   const farLeft=left+backInset,farRight=right-backInset;
@@ -125,6 +145,7 @@ export function drawProjectedRoof(ctx,project,texture,{left,right,front,back,eav
     const length=Math.hypot(edge[2]-edge[0],edge[3]-edge[1]);
     const run=Math.hypot((back-front)/2,rise);
     const tiles=tileFace(ctx,texture,surface,palette,length,run,material);
+    if(material===swordRoofMaterial && index===3) giltCourses(ctx,surface,length);
     carvedEave(ctx,surface,index===3,tiles,material.caps,material.gilt);
     if(index===0 || index===3) for(const u of [0,1]) {
       const near=index===3;
@@ -169,5 +190,24 @@ export function drawSwordCrest(ctx,texture,x,y,size) {
   path(ctx,crest.map(([u,v])=>[left+u*w,top+v*h]));
   ctx.clip();
   paintTextureSample(ctx,texture,crestSample,left,top,w,h);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x,y-size*.36);
+  ctx.scale(size/16,size/16);
+  wash(ctx,0,-4,24,32,'#8df9e9ac');
+  for(const [r,color,width] of [[15,'#1a3543',3.8],[15,'#cfaa69',2],[14,'#ffefa6',.8]])
+    arc(ctx,0,0,r,r,Math.PI*.65,Math.PI*2.35,color,width);
+  for(const side of [-1,1]) {
+    const line=[[5,8],[12,5],[18,-1],[26,-3],[30,-9],[28,-12],[25,-11],[26,-9]]
+      .map(([u,v])=>[u*side,v]);
+    outline(ctx,line,'#183440',4,false);
+    outline(ctx,line,'#c99860',2.4,false);
+    outline(ctx,line.map(([u,v])=>[u,v-.55]),'#ffe6a7',.9,false);
+    diamond(ctx,side*15,0,2.8,4,'#d3ad71');
+    diamond(ctx,side*15,0,1.4,2.6,'#84eddf');
+  }
+  for(const [rx,ry,color] of [[7,29,'#132e3e'],[6,26,'#e4bd73'],[4.5,21,'#225661'],[3.6,17,'#7ff9df']])
+    diamond(ctx,0,-3,rx,ry,color);
+  polygon(ctx,'#fff9d9',[[0,-19],[-3,-3],[0,11]]);
   ctx.restore();
 }

@@ -1,6 +1,8 @@
 import {canvas,clamp,pixel} from '../../engine/pixels.js';
 import {createSoftLayer,repeatingLayer,vaporNoise} from '../../effects/cloud-light.js';
 import {mapHeight,mapWidth} from './layout.js';
+import {ascentY} from './ascent-layout.js';
+import {courtAxis,summitBounds} from './plaza-layout.js';
 
 // The deep cloud deck moves more slowly than the sunlit wisps. Lighting
 // comes from the slope on the upper left side of each billow.
@@ -24,7 +26,9 @@ function cloudDeck(seed,w,h) {
   return repeatingLayer(image,w,h);
 }
 
-const north=100,step=5;
+// Cover the camera's full northern reach, with a texel to spare for the
+// soft layer's filtering when the player looks up at the citadel.
+const step=5,north=(Math.ceil(-summitBounds.y/step)+1)*step;
 function valleyMask(land) {
   const mask=canvas(Math.ceil(mapWidth/step),Math.ceil((mapHeight+north)/step));
   const g=mask.getContext('2d'),tex=g.createImageData(mask.width,mask.height);
@@ -39,6 +43,29 @@ function valleyMask(land) {
   g.globalCompositeOperation='destination-out';
   g.scale(1/step,1/step);
   g.translate(0,north);
+  // The high ridges project beyond the island's shoreline. Leave the
+  // lower cloud deck in the gaps and feather it up the foot of each spur.
+  g.save();
+  g.translate(courtAxis,-44);
+  g.scale(summitBounds.w*.49,468);
+  const highlands=g.createRadialGradient(0,0,0,0,0,1);
+  highlands.addColorStop(0,'#000');
+  highlands.addColorStop(.61,'#000');
+  highlands.addColorStop(.81,'#0009');
+  highlands.addColorStop(1,'#0000');
+  g.fillStyle=highlands;
+  g.fillRect(-1,-1,2,2);
+  g.restore();
+  // Thin the foreground deck at the Vấn Kiếm summits, leaving moving
+  // strands of mist between the spires and above the northern shore.
+  for(const [x,y,w,h] of [[452,347,337,190],[825,328,363,181]]) {
+    g.save();
+    g.translate(x,y);
+    g.scale(w,h);
+    g.globalAlpha=.53;
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+  }
   g.lineCap='round';
   g.lineJoin='round';
   for(const {stations,width} of land.crossings) {
@@ -56,7 +83,7 @@ function valleyMask(land) {
 // Distant cranes fly below the peaks. Composite them into the valley mask
 // so a flock can pass behind a cliff or bridge, never across the path.
 const routes=[
-  [1195,1865,981,-101,39,.67],[715,1204,704,-108,35,.15],
+  [1195,ascentY(1865),981,-101,39,.67],[715,1204,704,-108,35,.15],
   [1970,1054,810,-130,42,.41],[2680,510,800,-70,46,.28],
   [2960,1164,764,-194,40,.86],[2022,644,666,-211,36,.69]
 ];

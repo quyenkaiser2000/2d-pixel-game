@@ -1,4 +1,4 @@
-import {towerBosses} from '../tower/enemies.js';
+import {hasGuardianArt,towerBosses} from '../tower/enemies.js';
 
 const pad=value=>String(value).padStart(2,'0');
 export function towerClock(seconds) {
@@ -14,11 +14,10 @@ function text(node,value) {
   if(node.textContent!==value) node.textContent=value;
 }
 
-// Liên Nha has a second, delayed bite after the first cast clears enemy.skill.
-// Follow the actual hit windows, including the faster weekly challenge.
-const wolfSkills=towerBosses.find(boss=>boss.kind==='wolf').skills;
-function wolfIcons(row) {
-  return wolfSkills.map(skill=>{
+function skillIcons(row,kind) {
+  row.replaceChildren();
+  const skills=towerBosses.find(boss=>boss.kind===kind).skills;
+  return skills.map(skill=>{
     const icon=document.createElement('span');
     icon.dataset.skill=skill.id;
     icon.setAttribute('role','img');
@@ -27,22 +26,26 @@ function wolfIcons(row) {
   });
 }
 
-function showWolfCast(node,icons,boss,attacks) {
-  const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<a.windup && !a.resolved);
-  const skill=next && wolfSkills.find(s=>s.id===next.skill);
+// Follow the actual hit windows, including the delayed second bite. An
+// existing poison pool must never hide the next cast.
+function showCast(node,icons,boss,attacks) {
+  const next=attacks?.find(a=>a.owner===boss.id && a.age>=0 && a.age<=a.windup && !a.resolved && !a.secondary && !a.cancelled);
+  const skill=next && icons.find(item=>item.skill.id===next.skill)?.skill;
   text(node,skill?.name??'');
   if(skill) node.style.setProperty('--cast',String(next.age/next.windup));
   for(const {icon,skill:ability} of icons) {
     const {id,name}=ability;
     const left=boss.cooldowns?.[id]??0;
     const total=boss.cooldownDurations?.[id]??ability.cooldown;
-    const label=left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
+    const locked=id==='briar' && boss.kind==='treant' && boss.phase===1;
+    const label=locked?'50%':left>0?String(Math.ceil(left*10)/10).replace('.',','):'';
     const casting=id===skill?.id;
+    icon.toggleAttribute('data-locked',locked);
     icon.toggleAttribute('data-casting',casting);
     const turn=Math.min(1,left/total).toFixed(3)+'turn';
     if(icon.style.getPropertyValue('--cooling')!==turn) icon.style.setProperty('--cooling',turn);
     text(icon,label);
-    const status=name+(casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
+    const status=name+(locked?' mở khi còn 50% máu':casting?' đang thi triển':label?' hồi sau '+label+' giây':' sẵn sàng');
     if(icon.getAttribute('aria-label')!==status) icon.setAttribute('aria-label',status);
   }
 }
@@ -77,12 +80,12 @@ export function createTowerHud(shell,onExit) {
   hud.setAttribute('aria-label','Thông Thiên Tháp');
   hud.innerHTML=`
     <div class="tt-combat">
-      <div class="tt-wolf-portrait" aria-hidden="true"></div>
+      <div class="tt-guardian-portrait" aria-hidden="true"></div>
       <div class="tt-clock"><strong></strong><time></time></div>
       <div class="tt-meters"></div>
       <button type="button" aria-label="Rời tháp">Rời tháp</button>
     </div>
-    <div class="tt-wolf-skills"></div>
+    <div class="tt-guardian-skills"></div>
     <strong class="tt-warning" role="status"></strong>`;
   (shell.querySelector('.hud-overlay')??shell).append(hud);
   const introduction=document.createElement('div');
@@ -91,55 +94,45 @@ export function createTowerHud(shell,onExit) {
   introduction.innerHTML='<span></span><b></b>';
   shell.append(introduction);
   const meters=[bossMeter(),bossMeter()];
-  const icons=wolfIcons(hud.querySelector('.tt-wolf-skills'));
+  const row=hud.querySelector('.tt-guardian-skills');
+  let icons;
   const cast=document.createElement('b');
-  cast.className='tt-wolf-cast';
+  cast.className='tt-guardian-cast';
   cast.setAttribute('role','status');
   meters[0].meter.firstElementChild.append(cast);
   hud.querySelector('.tt-meters').append(...meters.map(item=>item.meter));
   const timer=hud.querySelector('time');
   const warning=hud.querySelector('.tt-warning'),floorLabel=hud.querySelector('.tt-clock strong');
   const exit=hud.querySelector('button');
-  let previousPhase,previousFloor,warningUntil=0,phaseAlert='',exitTimer;
-  function resetExit() {
-    clearTimeout(exitTimer);
-    exit.textContent='Rời tháp';
-    exit.setAttribute('aria-label',exit.textContent);
-    exitTimer=undefined;
-  }
-  exit.addEventListener('click',()=>{
-    if(exitTimer) {
-      resetExit();
-      onExit();
-    } else {
-      exit.textContent='Xác nhận';
-      exit.setAttribute('aria-label','Xác nhận rời tháp');
-      exitTimer=setTimeout(resetExit,2600);
-    }
-  });
+  let previousPhase,previousFloor,warningUntil=0,phaseAlert='';
+  exit.setAttribute('aria-haspopup','dialog');
+  exit.addEventListener('click',onExit);
 
   function draw(state) {
     if(!state) {
       if(!hud.hidden) {
         hud.hidden=true;
-        shell.removeAttribute('data-tower-wolf');
+        delete shell.dataset.guardian;
         introduction.hidden=true;
         previousFloor=undefined;
-        resetExit();
       }
       return;
     }
     const {floor,weekly,remaining,enemies}=state;
+    hud.toggleAttribute('data-finished',!!state.finished);
     const bosses=enemies.filter(enemy=>enemy.boss);
     const lead=bosses[0];
-    const wolf=lead?.kind==='wolf';
+    const featured=hasGuardianArt(lead?.kind);
     if(hud.hidden || previousFloor!==floor) {
       previousFloor=floor;
       previousPhase=1;
       warningUntil=0;
       hud.hidden=false;
-      shell.toggleAttribute('data-tower-wolf',wolf);
-      introduction.hidden=wolf;
+      if(featured) {
+        shell.dataset.guardian=lead.kind;
+        icons=skillIcons(row,lead.kind);
+      } else delete shell.dataset.guardian;
+      introduction.hidden=featured;
       const label=(weekly?'Tuần · ':'')+'Tầng '+floor;
       text(floorLabel,label);
       text(introduction.querySelector('span'),'Thanh Mộc Cảnh · '+label);
@@ -152,9 +145,10 @@ export function createTowerHud(shell,onExit) {
     text(timer,towerClock(remaining));
     timer.toggleAttribute('data-urgent',remaining<=20);
     for(let i=0;i<meters.length;i++) meters[i].update(bosses[i]);
-    if(wolf) {
-      showWolfCast(cast,icons,lead,state.attacks);
-      text(warning,'');
+    if(featured) {
+      showCast(cast,icons,lead,state.attacks);
+      const mend=state.attacks?.find(a=>a.skill==='mend' && !a.resolved && !a.cancelled);
+      text(warning,mend?'Ngắt Dẫn Sinh · Cần thêm '+mend.interrupt+' sát thương':state.warning??'');
       return;
     }
     if(lead?.phase>previousPhase) {
@@ -168,8 +162,7 @@ export function createTowerHud(shell,onExit) {
   }
 
   return {draw,dispose(){
-    resetExit();
-    shell.removeAttribute('data-tower-wolf');
+    delete shell.dataset.guardian;
     introduction.remove();
     hud.remove();
   }};

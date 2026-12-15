@@ -1,11 +1,12 @@
-import {bellArch,courtAxis,courtStairs,gatePavilions,greatGateWidth,greatGateY,insideCourt,
-  hallRidge,mainHallWidth,mainHallY,ritual,skywalk,terraces} from './plaza-layout.js';
+import {field} from './terrain-field.js';
+import {bellArch,courtAxis,courtCrossings,courtSigns,courtStairs,gatePavilions,greatGateWidth,greatGateY,insideCourt,
+  hallRidge,mainHallWidth,mainHallY,plazaExtension,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
 import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
 import {islandCompounds,libraryStairFlights,sealGate,sealNorthStair,sealTerraceStair,stairHalfWidthAt,
   swordExitStair,swordStairFlights} from './island-layout.js';
-import {ascentFlights,ascentLandings,climb} from './ascent-layout.js';
+import {ascentFlights,ascentLandings,ascentY,climb,entranceGateY,entranceSteps} from './ascent-layout.js';
 import {herbHall,herbHallFlights} from './herb-hall-layout.js';
 import {herbGardenTiers} from './herb-garden-layout.js';
 import {towerRidge,towerStair} from '../../tower/site.js';
@@ -14,8 +15,9 @@ export {climb} from './ascent-layout.js';
 export {herbBeds,herbBedAt,herbChannels,herbGarden,herbs,herbSupply} from './herb-garden-layout.js';
 
 export const mapWidth=4210;
-export const mapHeight=2100;
-export const spawn=[1700,2020];
+// The southern cliff and cloud sea leave room to center the arrival camera.
+export const mapHeight=2560+plazaExtension;
+export const spawn=[1700,ascentY(1986)];
 export const tangShift=800;
 
 export const peaks=[
@@ -29,11 +31,11 @@ export const peaks=[
 const {west,east,y:crossingY,width:crossingWidth}=skywalk;
 const skywalkStart=west.x+20,skywalkEnd=east.x+east.w-20;
 export const bridges=[
-  {id:'thong-thien',label:'Cầu Thanh Mộc',points:[[2070,1304],[2070,1660]],
-    bend:[[2064,1434],[2018,1460]],width:48,entries:[null,null]},
+  {id:'thong-thien',label:'Cầu Thanh Mộc',points:[courtCrossings.tower,[towerRidge.x-120,towerRidge.y-35]],
+    bend:[[courtCrossings.tower[0],greatGateY+100],[towerRidge.x-171,towerRidge.y-235]],width:48,entries:[null,null]},
   {id:'west',label:'Cầu Vấn Kiếm',points:[[1012,916],[1195,913]],bend:[[1078,941],[1132,916]],width:48,
     entries:['meadow',null]},
-  {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],[1302,1260]],bend:[[1105,1333],[1200,1244]],width:46,
+  {id:'southwest',label:'Cầu Linh Dược',points:[[1040,1380],courtCrossings.herb],bend:[[1102,1337],[1140,1254]],width:46,
     entries:['herb',null]},
   {id:'west-loop',label:'Cầu Dược Cốc',points:[[785,1150],[760,1290]],bend:[[785,1190],[735,1245]],width:42,
     entries:['meadow','herb']},
@@ -43,18 +45,18 @@ export const bridges=[
     entries:[null,'library'],moonBank:'start'},
   {id:'shortcut',label:'Hành lang Thiên Vân',points:[[skywalkStart,crossingY],[skywalkEnd,crossingY]],
     bend:[[west.x+west.w,crossingY],[east.x,crossingY]],width:crossingWidth,entries:[null,null]},
-  {id:'eastern',label:'Cầu Trấn Uyên',points:[[2098,1163],[2590,1130]],bend:[[2244,1160],[2438,1200]],width:52,
+  {id:'eastern',label:'Cầu Trấn Uyên',points:[courtCrossings.seal,[2590,1130]],bend:[[2274,1181],[2438,1200]],width:52,
     entries:[null,'seal'],endApron:true},
   {id:'east-loop',label:'Cầu Vân Uyên',points:[[2674+tangShift,790],[2726,1089]],bend:[[3490,975],[3032,1016]],width:44,
     entries:['library','seal']}
 ].map(buildBridge);
 
 export const roads=[
-  {points:[[courtAxis,1358],[courtAxis,mainHallY]],width:79,stone:true},
+  {points:[[courtAxis,greatGateY+24],[courtAxis,mainHallY]],width:79,stone:true},
   {points:[[1475,886],[1241,912],[1170,912]],width:26,stone:true},
-  {points:[[1530,1217],[1360,1255],[1302,1260]],width:29,stone:true},
+  {points:[[1530,1297],[1330,1297],courtCrossings.herb],width:29,stone:true},
   {points:[[2122,961],[2221,963]],width:24,stone:true},
-  {points:[[1990,1179],[2110,1162]],width:26,stone:true},
+  {points:[[1990,1183],courtCrossings.seal],width:26,stone:true},
   {points:[[1012,916],[918,921],[785,921],[785,1150]],width:30},
   {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
   {points:[[760,1290],[749,1330],[751,1374],[778,1407],[824,1430],[891,1452]],width:25,surface:'herb'},
@@ -74,7 +76,7 @@ export const roads=[
 ];
 
 export const stairs=[
-  ...ascentFlights,
+  ...ascentFlights,entranceSteps,
   ...courtStairs,...moonStairs,...swordStairFlights,swordExitStair,...libraryStairFlights,...herbHallFlights,
   ...herbGardenTiers.map(({stair})=>stair),
   sealTerraceStair,sealNorthStair,towerStair
@@ -92,8 +94,18 @@ export function stairPitch({top,bottom,run}) {
 
 export const stairRiserHeight=pitch=>Math.min(pitch-1,Math.max(2,Math.round(pitch*.42)));
 
+// Match the rounded boundaries used by drawMasonryFlight, including flights
+// whose length is not an integer multiple of the requested tread depth.
+export function stairTreadAt(stair,y) {
+  const pitch=stairPitch(stair),offset=y-stair.top;
+  const row=Math.ceil((Math.floor(offset)+.5)/pitch)-1;
+  const top=stair.top+Math.round(row*pitch),end=stair.top+Math.round((row+1)*pitch);
+  const riser=stairRiserHeight(end-top);
+  return {top,end,riser,nose:stair.reverse?top+riser:end-riser};
+}
+
 export const sites=[
-  {type:'gate',x:1700,y:1940,width:184,style:'small',name:'Sơn Môn'},
+  {type:'gate',x:1700,y:entranceGateY,width:226,style:'small',name:'Sơn Môn'},
   {type:'gate',x:courtAxis,y:greatGateY,width:greatGateWidth,style:'great',name:'Tông Môn'},
   {type:'hall',x:courtAxis,y:mainHallY,width:mainHallWidth,style:'citadel',name:'Thiên Môn Điện'},
   ...gatePavilions,
@@ -106,7 +118,7 @@ export const sites=[
 ];
 
 export const guides=[
-  {id:'escort',name:'Đệ tử dẫn đường',x:1760,y:1973,style:'jade'},
+  {id:'escort',name:'Đệ tử dẫn đường',x:1795,y:ascentY(1970),style:'jade'},
   {id:'smith',name:'Thợ rèn Tần Thiết',x:931,y:955,style:'gold'},
   {id:'trainer',name:'Kiếm sư',x:662,y:943,style:'red'},
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
@@ -121,35 +133,32 @@ export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 
 export const signs=[
-  {x:946,y:934,text:'Xưởng rèn'},
-  {x:1618,y:2046,text:'↑ Đường lên Tông Môn'},
-  {x:1736,y:1801,text:'← Bậc Tùng Nhai'},
-  {x:1525,y:1514,text:'Vọng Vân →'},
-  {x:1765,y:1360,text:'↑ Cổng lớn'},
-  {x:1197,y:895,text:'← Vấn Kiếm'},
-  {x:1309,y:1265,text:'← Linh Dược'},
-  {x:2196,y:927,text:'→ Nguyệt Đài · Tàng Vân'},
-  {x:2078,y:1148,text:'→ Trấn Uyên'},
+  {x:981,y:953,text:'Xưởng rèn',mountain:true,singlePost:true},
+  {x:1585,y:ascentY(2122),text:'↑ Đường lên Tông Môn',mountain:true},
+  {x:1496,y:ascentY(1790),text:'← Bậc Tùng Nhai',mountain:true,singlePost:true},
+  {x:1550,y:ascentY(1480),text:'Vọng Vân →',mountain:true},
+  ...courtSigns,
   {x:3025,y:679,text:'← Nguyệt Đài'},
-  {x:798,y:1130,text:'↓ Linh Dược'},
+  {x:840,y:1136,text:'↓ Linh Dược',mountain:true,singlePost:true},
   {x:854,y:1449,text:'Vườn Linh Dược'}
 ];
 
-const foothills={id:'foothills',name:'Sơn môn',x:1700,y:2001,rx:393,ry:163};
+const foothills={id:'foothills',name:'Sơn môn',x:1700,y:ascentY(2001),rx:393,ry:163};
+const southShelf={...foothills,y:ascentY(2024),rx:415,ry:186};
 const ridgePockets=[
   towerRidge,
   {id:'van-kiem',x:1000,y:1035,rx:135,ry:92},
   {id:'van-kiem',x:575,y:1060,rx:160,ry:85},
   {id:'van-kiem',x:785,y:1105,rx:190,ry:78},
-  {id:'foothills',x:1648,y:1873,rx:240,ry:137},
-  {id:'foothills',x:1536,y:1638,rx:169,ry:209},
-  {id:'foothills',x:1622,y:1504,rx:200,ry:105},
-  {id:'foothills',x:1710,y:1407,rx:119,ry:116},
+  {id:'foothills',x:1648,y:ascentY(1873),rx:240,ry:137},
+  {id:'foothills',x:1536,y:ascentY(1638),rx:169,ry:209},
+  {id:'foothills',x:1622,y:ascentY(1504),rx:200,ry:105},
+  {id:'foothills',x:1710,y:ascentY(1407),rx:119,ry:116},
   {id:'thien-mon',x:1530,y:490,rx:255,ry:214},
   {id:'thien-mon',x:1840,y:422,rx:260,ry:204},
   hallRidge,
   {id:'thien-mon',x:2019,y:595,rx:174,ry:187},
-  {id:'thien-mon',x:1700,y:1302,rx:225,ry:143},
+  {id:'thien-mon',x:1700,y:ascentY(1302),rx:225,ry:143},
   {id:'thien-mon',x:1274,y:1210,rx:106,ry:70},
   {id:'tran-uyen',x:2595,y:1133,rx:105,ry:83},
   {id:'tang-van',x:3035,y:714,rx:117,ry:95},
@@ -187,9 +196,13 @@ const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
 
 function mountainDistance(x,y,form) {
   const {x:cx,y:cy,rx,ry}=form;
-  const dx=(x-cx)/rx,dy=(y-cy)/ry;
+  // Recess only the east lip of the herb island opposite the new west wall.
+  // The bank under Cầu Linh Dược and the garden terraces stay in place.
+  const recess=form.id==='linh-duoc' && x>cx ? 42*Math.max(0,1-((y-1540)/166)**2)**2 : 0;
+  const dx=(x-cx)/(rx-recess),dy=(y-cy)/ry;
   if (Math.abs(dx)>1.4 || Math.abs(dy)>1.4) return -80;
-  const ridge=Math.sin(x*.026+y*.015)*.021+Math.sin(x*.047-y*.031)*.017;
+  const ridgeY=form.id==='foothills' ? y-plazaExtension : y;
+  const ridge=Math.sin(x*.026+ridgeY*.015)*.021+Math.sin(x*.047-ridgeY*.031)*.017;
   return (1-Math.hypot(dx,dy)+ridge)*Math.min(rx,ry);
 }
 
@@ -198,15 +211,34 @@ let landRaster;
 function buildLandRaster() {
   const step=landStep,columns=landColumns,rows=landRows;
   const margins=new Int16Array(columns*rows), biomes=new Uint8Array(margins.length);
+  const plantingMargins=new Map();
   const forms=[foothills,...peaks,...ridgePockets];
   const indices=new Map([foothills,...peaks,{id:'moon'}].map((peak,i)=>[peak.id,i]));
   for(let row=0;row<rows;row++) for(let col=0;col<columns;col++) {
     const x=col*step,y=row*step;
+    // Sample erosion in the original mountain coordinates to keep the cliff silhouette.
+    const localY=y-plazaExtension;
     let margin=-80, biome=0;
     for (const form of forms) {
       const distance=mountainDistance(x,y,form);
-      if (distance>margin) {margin=distance;biome=indices.get(form.id);}
+      // Blend the eastern shoulders of the two landings into the narrow ridge.
+      if(form.id==='foothills' && biome===0 && x>1630 && x<1850 && localY>1510 && localY<1810) {
+        const influence=Math.min(1,(x-1630)/55,(1850-x)/55,(localY-1510)/60,(1810-localY)/55);
+        const radius=68*influence;
+        const overlap=Math.max(0,radius-Math.abs(distance-margin));
+        margin=Math.max(margin,distance)+overlap*overlap/(4*radius);
+      } else if (distance>margin) {margin=distance;biome=indices.get(form.id);}
     }
+    const bankMargin=margin;
+    if(localY>1830 && x>1240 && x<2160) margin=Math.max(margin,mountainDistance(x,y,southShelf));
+    if(biome===0 && localY>1350 && x>1270 && x<2130 && Math.abs(margin)<36) {
+      const blend=Math.min(1,(36-Math.abs(margin))/23,(localY-1350)/70,(x-1270)/45,(2130-x)/45);
+      const spur=(field(x/68,localY/53,861)-.46)*24;
+      const notch=field((x+localY*.38)/24,localY/23,862);
+      const rubble=(field(x/11,localY/12,863)-.5)*4;
+      margin+=blend*(spur+5-10*notch+rubble);
+    }
+    const erodedMargin=margin;
     const lunar=moonTerrainMargin(x,y);
     if(lunar>margin) {margin=lunar;biome=indices.get('moon');}
     for(const {bounds:{x:left,y:top,w,h},biome:surface,rough} of stoneGround) {
@@ -223,10 +255,12 @@ function buildLandRaster() {
       if (edge>margin) margin=edge;
     }
     const index=row*columns+col;
+    // Keep the seeded scenery sequence stable across bank edits.
+    if(erodedMargin!==bankMargin && margin===erodedMargin) plantingMargins.set(index,Math.round(bankMargin));
     margins[index]=Math.round(margin);
     biomes[index]=biome;
   }
-  return {margins,biomes};
+  return {margins,biomes,plantingMargins};
 }
 
 export function createLand(raster=landRaster??=buildLandRaster()) {
@@ -236,10 +270,15 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
     return Math.min(rows-1,Math.max(0,Math.round(y/step)))*columns+
       Math.min(columns-1,Math.max(0,Math.round(x/step)));
   }
-  function marginAt(x,y) {
+  function marginAt(x,y,planting=false) {
     const px=Math.min(columns-1,Math.max(0,x/step)),py=Math.min(rows-1,Math.max(0,y/step));
     const col=Math.min(columns-2,Math.floor(px)), row=Math.min(rows-2,Math.floor(py));
     const xBlend=px-col,yBlend=py-row, i=row*columns+col;
+    if(planting && raster.plantingMargins) {
+      const sample=j=>raster.plantingMargins.get(j)??margins[j];
+      return (sample(i)*(1-xBlend)+sample(i+1)*xBlend)*(1-yBlend)+
+        (sample(i+columns)*(1-xBlend)+sample(i+columns+1)*xBlend)*yBlend;
+    }
     const near=margins[i]*(1-xBlend)+margins[i+1]*xBlend;
     const far=margins[i+columns]*(1-xBlend)+margins[i+columns+1]*xBlend;
     return near*(1-yBlend)+far*yBlend;
@@ -252,7 +291,8 @@ export function createLand(raster=landRaster??=buildLandRaster()) {
     });
   }
   return {
-    marginAt,
+    marginAt:(x,y)=>marginAt(x,y),
+    plantingMarginAt:(x,y)=>marginAt(x,y,true),
     // Structured clone sends these immutable samples to the terrain worker.
     raster,
     crossings,
@@ -268,8 +308,8 @@ export function zoneAt(x,y) {
   if(mountainDistance(x,y,towerRidge)>-5) return 'Thông Thiên Tháp';
   if(moonTerrainMargin(x,y)>-2) return moonIslet.name;
   if(terraces.some(terrace=>insideCourt(x,y,terrace,18))) return 'Thiên Môn Phong';
-  if (y>1880 && x>1320 && x<2040) return 'Sơn môn';
-  if (y>1370 && y<=1880 && x>1340 && x<1900) return 'Bậc đá lên núi';
+  if (y>ascentY(1880) && x>1320 && x<2040) return 'Sơn môn';
+  if (y>ascentY(1370) && y<=ascentY(1880) && x>1340 && x<1900) return 'Bậc đá lên núi';
   for (const peak of peaks) {
     if (mountainDistance(x,y,peak)>-5) return peak.name;
   }

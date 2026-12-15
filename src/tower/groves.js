@@ -1,6 +1,10 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {outline} from '../maps/tong-mon/inlay-art.js';
 import {valleyRockSprite} from '../maps/tong-mon/rock-art.js';
+import {towerOffset} from './site.js';
+
+// Use the planting plan for the seed so relocating the island keeps each crown.
+const planting=(x,y)=>({x:x+towerOffset.x,y:y+towerOffset.y,seed:x*397+y});
 
 // The large crowns reach out over the cliff. Their much smaller bases are the
 // same on the server and client, independent of any local canvas or sprite.
@@ -8,7 +12,7 @@ const trees=[
   [1997,1674,'pine',1.08,-1],[1986,1753,'gold',.54,-1],
   [2372,1640,'gold',.86,1],[2395,1732,'pine',.83,1],
   [2032,1795,'pine',.37,-1],[2390,1769,'gold',.32,1]
-].map(([x,y,kind,size,lean])=>({type:'tree',kind,x,y,size,lean,
+].map(([x,y,kind,size,lean])=>({type:'tree',kind,...planting(x,y),size,lean,
   // Both crowns lean out over the cliff, away from the path.
   coverOffset:(kind==='pine'?46:15)*size*lean,
   age:size>.8?'ancient':'mature',footprint:{rx:10*size,ry:6*size}}));
@@ -18,7 +22,7 @@ const crags=[
   [1997,1732,10,5,11],[2028,1772,14,6,19],[2055,1805,9,5,10],
   [2350,1617,14,7,26],[2375,1657,11,5,12],[2394,1684,15,8,24],
   [2377,1702,10,6,12],[2390,1743,13,5,13],[2364,1784,12,6,18]
-].map(([x,y,rx,ry,height])=>({type:'rock',x,y,rx,ry,height,seed:x*43+y,
+].map(([x,y,rx,ry,height])=>({type:'rock',x:x+towerOffset.x,y:y+towerOffset.y,rx,ry,height,seed:x*43+y,
   footprint:{rx:rx*.83,ry:ry*.83}}));
 export const towerGroveObstacles=[...trees,...crags];
 
@@ -35,7 +39,7 @@ function sprite(site,w,h,anchor,paint) {
   if(!models.has(site)) {
     const image=canvas(2*w,2*h),g=image.getContext('2d');
     g.setTransform(2*site.lean,0,0,2,w,2*(h-anchor));
-    paint(g,randomFrom(site.x*397+site.y));
+    paint(g,randomFrom(site.seed));
     models.set(site,image);
   }
   return {...site,image:models.get(site),w:w*site.size,h:h*site.size,anchor:anchor*site.size};
@@ -136,7 +140,7 @@ function pinePad(g,random,x,y,r) {
   }
 }
 
-function pine(g,random) {
+export function pine(g,random) {
   const trunk=[[0,0,10],[-4,-10,8],[1,-25,6],[14,-35,5],[15,-46,4.6],[9,-58,4.1],
     [15,-68,3.8],[33,-77,3.1],[39,-90,2.5],[36,-104,2],[49,-114,.6]]
     .map(([x,y,r],i)=>[i?x+random()*7-4:x,y,r]);
@@ -203,8 +207,8 @@ function orchid(g,rng) {
   }
 }
 
-const beds=[...shrubs.map(([x,y,size,lean])=>({x,y,type:'shrub',size,lean,kind:'bamboo'})),
-  ...orchids.map(([x,y])=>({x,y,type:'shrub',size:.77,lean:x%2?1:-1,kind:'orchid'}))];
+const beds=[...shrubs.map(([x,y,size,lean])=>({...planting(x,y),type:'shrub',size,lean,kind:'bamboo'})),
+  ...orchids.map(([x,y])=>({...planting(x,y),type:'shrub',size:.77,lean:x%2?1:-1,kind:'orchid'}))];
 export function towerGroves(land) {
   return [
     ...trees.map(tree=>tree.kind==='gold'?sprite(tree,188,186,12,maple):sprite(tree,196,149,10,pine)),

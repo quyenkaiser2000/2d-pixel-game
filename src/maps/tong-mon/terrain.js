@@ -1,10 +1,12 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {herbGarden,mapHeight,mapWidth,roads,segments,stairs} from './layout.js';
-import {drawIslandCompound,drawIslandCourt} from './island-art.js';
-import {drawVanKiemCliffLip,drawVanKiemPlaza} from './van-kiem-art.js';
+import {drawIslandCompound} from './island-art.js';
+import {drawSwordLandscape} from './van-kiem-landscape.js';
+import {drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
 import {drawSealGround,sealGroundBounds} from './tran-uyen-ground.js';
+import {towerOffset} from '../../tower/site.js';
 import {drawTowerCourt} from '../../tower/court.js';
 import {drawHerbValley} from './valley-art.js';
 import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig} from './island-detail.js';
@@ -13,9 +15,9 @@ import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art
 import {bridgeOffset} from './bridges.js';
 import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
 import {drawPlaza} from './plaza-art.js';
-import {ascentArtBounds,drawAscent,drawHallCliffFoot} from './mountain-art.js';
-import {ascentLandings} from './ascent-layout.js';
-import {citadelPlatform,citadelWallHeight,grounds,hallCliff,ritualPonds,terraces} from './plaza-layout.js';
+import {shelfBounds,lowerShelves,treadAndCheek} from './mountain-art.js';
+import {ascentLandings,ascentY} from './ascent-layout.js';
+import {citadelPlatform,citadelWallHeight,courtStairs,grounds,summitBounds,ritualPonds,terraces} from './plaza-layout.js';
 import {drawRangeSurface,tranUyenCliffEdge} from './range-art.js';
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawStairFootShadow} from './masonry-art.js';
 import {canGrowWildPlant} from './planting-layout.js';
@@ -166,9 +168,11 @@ function drawRoads(ctx,left,top,w,h) {
 }
 
 function drawStaircase(ctx,stair) {
-  drawStairFootShadow(ctx,stair,10,courtStone);
-  drawMasonryFlight(ctx,stair,courtStone);
-  drawMasonryCheeks(ctx,stair,10,courtStone);
+  if(courtStairs.includes(stair)) return treadAndCheek(ctx,stair,10);
+  const stone=courtStone;
+  drawStairFootShadow(ctx,stair,10,stone);
+  drawMasonryFlight(ctx,stair,stone);
+  drawMasonryCheeks(ctx,stair,10,stone);
 }
 
 const meadowDetails=[
@@ -223,13 +227,11 @@ function touches(section,left,top,w,h,margin) {
 
 const stamp=(x,y,w,h,draw)=>({x,y,w,h,draw});
 const landmarks=[
-  stamp(1150,1340,1120,760,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
-  stamp(ascentArtBounds.x,ascentArtBounds.y,ascentArtBounds.w,ascentArtBounds.h,drawAscent),
-  stamp(230,420,1000,980,(ctx,land)=>{
-    drawSwordGround(ctx,land);
-    drawVanKiemCliffLip(ctx,land);
+  stamp(1150,ascentY(1340),1120,890,(ctx,land)=>drawSwordGround(ctx,land,mainConfig)),
+  stamp(shelfBounds.x,shelfBounds.y,shelfBounds.w,shelfBounds.h,lowerShelves),
+  stamp(90,132,1120,1060,(ctx,land)=>{
+    drawSwordLandscape(ctx,land);
     drawIslandCompound(ctx,'sword',swordBeds);
-    drawSwordPaths(ctx,land);
     drawVanKiemPlaza(ctx);
   }),
   stamp(230,1230,960,690,(ctx,land)=>{
@@ -243,7 +245,7 @@ const landmarks=[
     drawSwordPaths(ctx,land,libraryConfig);
     drawLibraryApproach(ctx);
   }),
-  stamp(1948,1510,494,381,drawTowerCourt),
+  stamp(1948+towerOffset.x,1510+towerOffset.y,494,381,drawTowerCourt),
   {...sealGroundBounds,draw(ctx,land) {
     drawSealGround(ctx,land);
     drawTranUyen(ctx);
@@ -266,11 +268,10 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
     scarring(ctx,left,top,w,h,land);
     drawRoads(ctx,left,top,w,h);
     for(const bridge of crossings) drawBankTrails(ctx,bridge,land);
-    const {x:cliffX,y:cliffY,w:cliffW,h:cliffH}=hallCliff;
-    if(cliffImage && top<cliffY+cliffH && left<cliffX+cliffW+19 && left+w>cliffX-19) {
-      drawHallCliffFoot(ctx,hallCliff);
+    const {x:sx,y:sy,w:sw,h:sh}=summitBounds;
+    if(cliffImage && top<sy+sh && top+h>sy && left<sx+sw && left+w>sx) {
       ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(cliffImage,cliffX,cliffY,cliffW,cliffH);
+      ctx.drawImage(cliffImage,sx,sy,sw,sh);
     }
     for(const bridge of crossings) drawBridgeStructure(ctx,bridge,land.marginAt);
     if(plaza.x<left+w && plaza.x+plaza.w>left && plaza.y<top+h && plaza.y+plaza.h>top) {
@@ -278,7 +279,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
         plazaArt=makeCanvas(plaza.w,plaza.h);
         const plazaCtx=plazaArt.getContext('2d');
         plazaCtx.translate(-plaza.x,-plaza.y);
-        drawPlaza(plazaCtx);
+        drawPlaza(plazaCtx,land);
       }
       ctx.drawImage(plazaArt,plaza.x,plaza.y);
     }

@@ -331,6 +331,13 @@ function flushMeditation() {
 }
 
 export const presence = {
+  clearTowerEntryEffects() {
+    // The gate session resumes before its first new world packet arrives.
+    if(!me) return;
+    me={...me,ng:0,ngBurst:undefined,ngCooldown:0,ngEffects:undefined,ngQi:undefined,
+      craneSupport:undefined,deerSupport:undefined,tigerSupport:undefined,kunSupport:undefined,
+      secondSupport:undefined,craneRate:1,deerBoost:1,tigerBoost:1,guard:0};
+  },
   sendTower(message){
     if(!ready()) return false;
     socket.send(JSON.stringify(message));

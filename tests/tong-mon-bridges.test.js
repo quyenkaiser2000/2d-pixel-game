@@ -5,7 +5,7 @@ import {test} from 'node:test';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {bridgeOffset,slideAlongBridge} from '../src/maps/tong-mon/bridges.js';
-import {ascentBlocks,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
+import {ascentBlocks,ascentY,climb,overlapsAscent} from '../src/maps/tong-mon/ascent-layout.js';
 import {islandPools,islandWaterAt,sealGate,sealSolidAt,sealTerraceStair,swordHallFootprintAt,swordPlaza,
   stairHalfWidthAt,swordPlazaSolidAt,swordStairFlights,swordStairLandings} from '../src/maps/tong-mon/island-layout.js';
 import {herbBrook,herbBrookCrossing,valleySolidAt} from '../src/maps/tong-mon/valley-layout.js';
@@ -13,6 +13,7 @@ import {herbGardenBasins,herbGardenTiers} from '../src/maps/tong-mon/herb-garden
 import {bridges,createLand,herbBedAt,herbBeds,herbGarden,herbs,sites,stairAt,stairs} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {createSceneryCollision,gateFootings} from '../src/maps/tong-mon/scenery-collision.js';
+import {createGateMotion,gateOpening} from '../src/maps/tong-mon/gate-doors.js';
 import {moonBridgeLanding,moonGroves,moonSolidAt,moonStairs,moonTerrace,moonWalkableAt} from '../src/maps/tong-mon/moon-layout.js';
 
 test('Every Tông Môn crossing connects both banks with a clear lane and grounded rails',()=>{
@@ -157,6 +158,43 @@ test('Gate columns block movement while the center of each passage remains clear
   }
 });
 
+test('The great gate opens from either side without closing on the stair or blocking the bridge',()=>{
+  const gate=sites.find(site=>site.type==='gate' && site.style==='great');
+  const solid=createSceneryCollision([gate]);
+  for(const dx of [-55,0,55]) {
+    for(let dy=-100;dy<=10;dy++) {
+      assert.equal(gateOpening(dx,dy),1);
+      assert.equal(solid(gate.x+dx,gate.y+dy),false);
+    }
+    assert.equal(gateOpening(dx,70),0);
+    assert.equal(gateOpening(dx,-160),0);
+    assert.equal(gateOpening(dx,62),1);
+  }
+  for(const side of [-1,1]) {
+    assert.equal(solid(gate.x+side*113,gate.y-14),false);
+    for(const x of [158,201,281]) assert.equal(solid(gate.x+side*x,gate.y-14),true);
+  }
+  const {points:[[x,y]],width}=bridges.find(bridge=>bridge.id==='thong-thien');
+  for(let py=y;py<=gate.y;py++) assert.equal(solid(x-width/2,py),false);
+});
+
+test('The great gate completes its travel even when the player stops at the trigger',()=>{
+  for(const [start,enter,edge] of [[90,62,65],[-180,-152,-155]]) {
+    const tick=createGateMotion();
+    assert.equal(tick(0,start,.1),0);
+    const opening=tick(0,enter,.1);
+    assert.ok(opening>0 && opening<1);
+    for(let i=0;i<20;i++) tick(0,enter,1/60);
+    assert.equal(tick(0,edge,.016),1);
+    const closing=tick(0,start,.2);
+    assert.ok(closing>0 && closing<1);
+    assert.equal(tick(0,start,.5),0);
+    assert.equal(tick(0,0,.016),1);
+    assert.equal(tick(0,start,.016,true),0);
+    assert.equal(tick(0,enter,.016,true),1);
+  }
+});
+
 test('The four ritual brazier bases block their footprint and leave the center aisle open',()=>{
   const {rx,ry}=ritualBrazierBase;
   assert.equal(braziers.length,4);
@@ -194,10 +232,10 @@ test('The Sơn Môn stair flights open into both switchback landings',()=>{
       assert.ok(!ascentBlocks(x,y),`blocked ascent at ${x},${y}`);
     }
   }
-  assert.ok(ascentBlocks(1700,1660));
-  assert.ok(overlapsAscent(1503,1605,1540,1650));
-  assert.ok(!overlapsAscent(1405,1605,1460,1650));
-  assert.ok(!ascentBlocks(1700,1942));
+  assert.ok(ascentBlocks(1700,ascentY(1660)));
+  assert.ok(overlapsAscent(1503,ascentY(1605),1540,ascentY(1650)));
+  assert.ok(!overlapsAscent(1405,ascentY(1605),1460,ascentY(1650)));
+  assert.ok(!ascentBlocks(1700,ascentY(1942)));
 });
 
 test('Scenery collision is confined to tree roots and boulder bases',()=>{

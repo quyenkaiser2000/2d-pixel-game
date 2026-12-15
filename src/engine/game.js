@@ -112,6 +112,14 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
 
   const cancelRun=()=>autoRun.cancel(hero);
   return {world, start, frame, advance, blur, cancelRun, advanceAmbient:combat.advanceAmbient,
+    suspendForTower() {
+      blur();
+      combat.clearSpiritEffects();
+      combat.resetSkillTimers();
+      hero.ngCount=0;
+      hero.ngBurst=hero.ngBurstId=hero.ngTimerSnapshot=undefined;
+      hero.ngCooldownUntil=hero.ngEffectUntil=hero.ngQiAt=hero.ngQiTicks=undefined;
+    },
     autoTarget:pvp.autoTarget, canAutoCombat:pvp.canAutoCombat, clearAutoTarget:pvp.unlockPlayer, lockedTargetId:pvp.lockedTargetId,
     meditationReady:combat.meditationReady,
     combatRecovery:combat.combatRecovery,

@@ -89,13 +89,13 @@ test('Quest routes stop within reach and reject a fallback outside interaction r
 test('Auto-run clears the outer footing at the great Tông Môn gate',async()=>{
   const gate=sites.find(site=>site.type==='gate' && site.style==='great');
   const solid=createSceneryCollision([gate]);
-  const gateWorld={mapWidth:1860,mapHeight:1400,canWalk:(x,y)=>!solid(x,y)};
+  const gateWorld={mapWidth:1860,mapHeight:gate.y+66,canWalk:(x,y)=>!solid(x,y)};
   const autoRun=createAutoRun(gateWorld);
-  const character=createSwordsman([1556.313,1357.379],gateWorld.canWalk,()=>false,
+  const character=createSwordsman([1556.313,gate.y+23.379],gateWorld.canWalk,()=>false,
     {axes:()=>({x:0,y:0})},undefined,undefined,undefined,autoRun);
   const {hero}=character;
-  assert.ok(await autoRun.goTo(hero,1587,1320));
+  assert.ok(await autoRun.goTo(hero,1587,gate.y-14));
   for(let i=0;i<180 && hero.destination;i++) character.move(1/30);
-  assert.deepEqual([hero.x,hero.y],[1587,1320]);
+  assert.deepEqual([hero.x,hero.y],[1587,gate.y-14]);
   assert.equal(hero.destination,undefined);
 });

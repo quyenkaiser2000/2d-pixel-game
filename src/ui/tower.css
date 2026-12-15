@@ -1,8 +1,8 @@
-@import url("./tower-wolf-panel.css");
+@import url("./tower-guardian-panel.css");
 
-@import "./tower-wolf-hud.css";
+@import "./tower-guardian-hud.css";
 
-#tower-dialog {
+#tower-dialog,.tt-exit {
   --gap:clamp(10px,1.2vw,20px);
   --line:#516f65;
   --edge:#aa8f58;
@@ -24,14 +24,30 @@
   overscroll-behavior:contain;
 }
 #tower-dialog[open] { display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:var(--gap) }
-#tower-dialog::backdrop { background:#07141bcf }
+#tower-dialog::backdrop,.tt-exit::backdrop { background:#07141bcf }
+#tower-dialog[data-loading] { visibility:hidden }
+#tower-dialog[data-loading]::backdrop { background:transparent }
+.tt-exit {
+  margin:auto;
+  width:min(92vw,368px);
+  height:fit-content;
+  max-height:92dvh;
+  overflow:auto;
+  text-align:center;
+  padding:14px 18px;
+  font-size:clamp(15px,1.1vw,16px);
+}
+.tt-exit h2 { margin:0;color:var(--gold);font-size:1.4em }
+.tt-exit p { margin:.5em 0 .9em;line-height:1.45;text-wrap:balance }
+.tt-exit .tt-tools { display:grid;grid-template-columns:1fr 1fr;align-items:stretch }
+.tt-exit .tt-tools button { min-height:44px;font-size:1em;font-weight:bold }
 #tower-dialog :is(p,h2,h3,ul) { margin:0 }
 #tower-dialog :is(div,section,ul,article,nav) { min-width:0;min-height:0 }
 #tower-dialog * { scrollbar-width:thin;scrollbar-color:#91825d #112f31 }
 #tower-dialog ul { padding:0;list-style:none }
 #tower-dialog :is(h2,h3) { color:var(--gold) }
 #tower-dialog h2 { font-size:clamp(22px,2.4vw,34px);line-height:1.2 }
-#tower-dialog button,.tt-combat button {
+#tower-dialog button,.tt-exit button,.tt-combat button {
   min-height:36px;
   border:1px solid var(--line,#55776b);
   border-radius:3px;
@@ -40,7 +56,7 @@
   color:var(--ink);
   touch-action:manipulation;
 }
-#tower-dialog button:not(:disabled):hover,.tt-combat button:hover { background-color:#33554c;border-color:#c6bf8a }
+#tower-dialog button:not(:disabled):hover,.tt-exit button:hover,.tt-combat button:hover { background-color:#33554c;border-color:#c6bf8a }
 #tower-dialog button[aria-pressed=true] {
   border-color:var(--gold);
   color:#ffe7af;
@@ -48,7 +64,7 @@
   box-shadow:inset 0 0 0 2px #163633;
 }
 #tower-dialog button:disabled { opacity:.58;cursor:default }
-#tower-dialog .tt-primary {
+#tower-dialog .tt-primary,.tt-exit .tt-primary {
   display:block;
   min-height:clamp(42px,6dvh,64px);
   width:100%;
@@ -61,7 +77,7 @@
   text-shadow:0 1px 1px #472217;
   font-weight:bold;
 }
-#tower-dialog .tt-primary:not(:disabled):hover { filter:brightness(1.17) }
+#tower-dialog .tt-primary:not(:disabled):hover,.tt-exit .tt-primary:hover { filter:brightness(1.17) }
 #tower-dialog .tt-primary:disabled { opacity:.82;filter:saturate(.22) }
 .tt-header,.tt-tabs,.tt-tools,.tt-balance,.tt-item-line,.tt-stairs-title {
   display:flex;align-items:center;gap:var(--gap);justify-content:space-between;
@@ -299,6 +315,11 @@
   box-shadow:0 2px 4px #09171c99,inset 0 0 0 2px #152d2b;
 }
 .tt-combat button { min-height:32px;padding:.45em .6em;pointer-events:auto }
+.tower-hud[data-finished] .tt-combat button { visibility:hidden;pointer-events:none }
+.tower-hud[data-finished] :is(.tt-guardian-skills,.tt-warning) { display:none }
+.game-shell[data-tower-battle]:has(.tower-hud[data-finished]) #forge-news {
+  inset:auto 0 max(.6rem,env(safe-area-inset-bottom));
+}
 .tt-clock { display:grid }
 .tt-clock strong { font-size:.92em;color:var(--gold) }
 .tt-clock time { font-weight:bold;font-size:1.22em;font-variant-numeric:tabular-nums }

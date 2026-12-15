@@ -2,7 +2,6 @@ import {clamp,detailLine,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,TAU,wash} from './inlay-art.js';
 import {islandPools,libraryPondLamps,libraryPondWaterline,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
 import {moonLake} from './moon-layout.js';
-import {ritualPondOutline,ritualPonds} from './plaza-layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
 import {drawHerbFountainRipples} from './herb-pond-art.js';
@@ -240,8 +239,6 @@ function drawCurrent(ctx,channel,time) {
 
 export function createSectWater(pavilion) {
   const surfaces=[
-    ...ritualPonds.map(pond=>({...pond,outline:ritualPondOutline(pond,8),count:21,
-      rings:[[-19,-26,5,32,.23],[19,41,6.8,23,.67]]})),
     {x:2561,y:657,rx:163,ry:92,outline:moonLake,theme:'moon',count:40,wide:19,pavilion,
       rings:[[-79,-28,7.1,45,.16],[52,27,8.8,51,.54],[108,-17,5.9,34,.74]]},
     ...islandPools.map(pond=>pond.theme==='herb'

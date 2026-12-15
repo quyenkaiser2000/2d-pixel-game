@@ -3,16 +3,15 @@ import {playerCharacter} from '../characters/player.js';
 import {createTowerPanel} from '../ui/tower.js';
 import {applyTower,getTower,grantTowerRewards,weekKey,weeklyChallenge} from './progress.js';
 import {loadWolfArt} from './wolf-art.js';
-import {loadCobraArt} from './cobra-art.js';
-import {loadBearArt} from './bear-art.js';
+import {hasGuardianSheet,loadGuardianArt} from './guardian-art.js';
 import {createTowerSession} from './arena.js';
 import {createTowerAudio} from './boss-sound.js';
 
 const fail=message=>({ok:false,message});
-export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce}){
-  let serial=0,run,viewing,writing=false,lastUpdate=0;
+export function createTowerClient({player,online,presence,accounts,saveGuest,openDialog,sessionOptions,enter,leave,announce,
+  mapTransition,returnMapName}){
+  let serial=0,run,viewing,writing=false,leaving=false,lastUpdate=0;
   const requests=new Map();
-  const guestCooldowns=online?undefined:new Map();
   const panel=createTowerPanel({player,openDialog,onRefresh:refresh,onStart:start,onAction:action,onExit:exit});
   function request(command){
     if(!online) return Promise.resolve(applyTower(player,command));
@@ -47,7 +46,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     return viewing;
   }
   async function action(command){
-    if(writing || run) return fail('Đang xử lý lượt khiêu chiến.');
+    if(writing || leaving || (run && !(run.settled && command.type==='start'))) return fail('Đang xử lý lượt khiêu chiến.');
     writing=true;
     try{
       await viewing;
@@ -56,41 +55,54 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       return apply(result,command.type!=='start');
     }finally{writing=false;}
   }
-  function exit(){
-    if(!run) return;
-    if(online) presence.sendTower({t:'tower-input',runId:run.runId,leave:true});
-    restore();
-  }
-  function restore(){
-    const previous=run;
-    run=undefined;
-    previous.session.dispose();
-    leave();
+  async function exit(){
+    if(!run || leaving || (run.finished && !run.settled)) return;
+    leaving=true;
+    const covered=mapTransition.startTimed(returnMapName(),'Đang rời Thông Thiên Tháp…');
+    try{
+      if(online && !run.settled) presence.sendTower({t:'tower-input',runId:run.runId,leave:true});
+      run.session.dispose();
+      panel.close();
+      await covered;
+      run=undefined;
+      leave();
+    }finally{
+      leaving=false;
+      mapTransition.finish(true);
+    }
   }
   function result(won,ms,data){
-    if(!run || run.finished) return;
+    if(!run || run.finished || leaving) return;
     const {floor,weekly}=run;
     run.finished=true;
     apply(data,won);
-    function showResult(){
-      restore();
+    run.session.finish(won,()=>{
+      run.settled=true;
       panel.refresh(data);
       panel.result({floor,weekly,won,ms,rewards:data.rewards,reason:data.message});
-    }
-    if(won) run.session.celebrate(showResult);
-    else showResult();
+    });
   }
   async function start(floor,weekly){
+    const covered=mapTransition.startTimed('Thông Thiên Tháp','Đang chuẩn bị tầng '+floor+'…');
+    let accepted;
+    try{
+      accepted=await startDuel(floor,weekly,covered);
+      return accepted;
+    }finally{
+      mapTransition.finish(Boolean(accepted?.ok));
+    }
+  }
+  async function startDuel(floor,weekly,covered){
     const audio=createTowerAudio();
     audio.start();
     const startAt=Date.now(),week=weekKey(startAt);
     // Load before the server starts its clock, including direct retries and weekly rotations.
     const guardian=weekly?weeklyChallenge(startAt).order[floor-1]:floor;
-    let wolfArt,cobra,bear,accepted;
+    let wolfArt,guardianArt,accepted;
     try {
       if(guardian===1) wolfArt=await loadWolfArt();
-      if(guardian===2) cobra=await loadCobraArt();
-      if(guardian===3) bear=await loadBearArt();
+      if(hasGuardianSheet(guardian)) guardianArt=await loadGuardianArt(guardian);
+      await covered;
       accepted=await action({type:'start',floor,weekly,week});
     } catch(error) {
       audio.dispose();
@@ -101,7 +113,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     try{
       const {player:actor}=restorePlayer(snapshotPlayer(player),undefined,{character:playerCharacter(player)});
       actor.name=player.name;
-      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,cobra,bear,elementCooldowns:guestCooldowns,
+      const session=createTowerSession(actor,{...sessionOptions(),audio,panel,floor,weekly,now,wolfArt,guardianArt,
         send:online?input=>presence.sendTower({t:'tower-input',runId,...input}):undefined,
         onFinish(won,ms,reason){
           const data=won?applyTower(player,{type:'clear',floor,weekly,week,ms}):fail(reason);
@@ -109,6 +121,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
         }
       });
       if(snapshot) session.accept(snapshot);
+      run?.session.dispose();
       run={runId,floor,weekly,session};
       panel.close();
       enter(session);
@@ -116,10 +129,14 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
       return accepted;
     }catch(error){
       audio.dispose();
-      if(run) exit();
-      else if(online) presence.sendTower({t:'tower-input',runId,leave:true});
+      if(online) presence.sendTower({t:'tower-input',runId,leave:true});
+      if(run?.session && !run.settled){
+        run.session.dispose();
+        run=undefined;
+        leave();
+      }
       console.error(error);
-      panel.open(weekly?'weekly':'climb');
+      if(!panel.isOpen()) panel.open(weekly?'weekly':'climb');
       return fail('Không tải được đấu trường.');
     }
   }
@@ -136,7 +153,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
     }else if(data.t==='tower-news'){
       announce(data);
       lastUpdate=0;
-    }else if(run && run.runId===data.runId){
+    }else if(run && !run.finished && !leaving && run.runId===data.runId){
       if(data.t==='tower-frame') run.session.accept(data.snapshot);
       if(data.t==='tower-result') result(data.won,data.ms,data.result);
     }
@@ -144,7 +161,7 @@ export function createTowerClient({player,online,presence,accounts,saveGuest,ope
   let nextRefresh=0;
   return {
     get active(){return Boolean(run);},
-    isOpen:panel.isOpen,previewingGuardian:panel.previewingGuardian,exit,
+    isOpen:()=>leaving || panel.isOpen(),previewingGuardian:panel.previewingGuardian,exit,
     update(){
       const now=Date.now();
       if(now<nextRefresh || now-lastUpdate<60000 || run || writing || viewing) return;

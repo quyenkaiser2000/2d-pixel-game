@@ -1,0 +1,242 @@
+[data-guardian="ape"] {
+  --guardian-portrait:url("../../assets/tower/bach-vien/portrait.webp");
+}
+[data-guardian="treant"] {
+  --guardian-portrait:url("../../assets/tower/thanh-moc-thu-yeu/portrait.webp");
+}
+[data-guardian="cobra"] {
+  --guardian-portrait:url("../../assets/tower/thanh-doc-xa/portrait.webp");
+}
+[data-guardian="bear"] {
+  --guardian-portrait:url("../../assets/tower/thiet-bi-hung/portrait.webp");
+}
+[data-guardian="wolf"] {
+  --guardian-portrait:url("../../assets/tower/truc-lam-lang/portrait.webp");
+}
+#tower-dialog [data-guardian].tt-climb {
+  grid-template-columns:20% minmax(0,1fr) 31%;
+}
+[data-guardian] .tt-floor[data-state=current][aria-pressed=true] .tt-marker {
+  width:2.45em;
+  aspect-ratio:1;
+  border:1px solid var(--gold);
+  border-radius:50%;
+  background:var(--guardian-portrait) center/cover no-repeat,#0c3235;
+}
+[data-guardian] .tt-floor[data-state=current][aria-pressed=true] .tt-marker::before { content:none }
+@media (min-height:740px) and (min-width:981px) {
+  [data-guardian] .tt-floor-list { grid-auto-rows:minmax(40px,1fr) }
+  #tower-dialog [data-guardian] .tt-floor { padding-block:0;line-height:1.2 }
+}
+#tower-dialog [data-guardian] .tt-scene::after {
+  content:'';
+  pointer-events:none;
+  position:absolute;
+  inset:4px;
+  border:1px solid #efd49665;
+  background:
+    linear-gradient(135deg,#eccb82 8px,transparent 8px),
+    linear-gradient(225deg,#eccb82 8px,transparent 8px),
+    linear-gradient(315deg,#eccb82 8px,transparent 8px),
+    linear-gradient(45deg,#eccb82 8px,transparent 8px);
+}
+#tower-dialog [data-guardian] .tt-rank-label {
+  padding-inline:2.2em;
+  background:linear-gradient(90deg,#152c29cf,#19443e,#152c29cf);
+}
+#tower-dialog [data-guardian] .tt-caption {
+  background:linear-gradient(transparent,#081f26d9);
+}
+#tower-dialog [data-guardian] .tt-caption h3 {
+  color:#ffe8a8;
+  text-shadow:0 2px 1px #301810,0 0 8px #07262b;
+}
+#tower-dialog [data-guardian] .tt-detail-scroll {
+  padding:var(--gap);
+  border:1px solid #557467;
+  box-shadow:inset 0 0 0 3px #0d262b;
+  background:linear-gradient(155deg,#24514a,#15363b 42%,#0e2931);
+}
+#tower-dialog [data-guardian] .tt-region {
+  display:grid;
+  grid-template-columns:1fr auto;
+  align-items:center;
+}
+[data-guardian] .tt-limit {
+  grid-area:1/2/3/3;
+  padding-left:1em;
+  text-align:right;
+  border-left:1px solid #84ab8e69;
+}
+[data-guardian] .tt-limit time {
+  display:block;
+  font-size:1.45em;
+  font-variant-numeric:tabular-nums;
+  color:#ffedc5;
+  font-weight:bold;
+}
+[data-guardian] .tt-region p { grid-column:1/-1 }
+[data-guardian] .tt-best { color:var(--jade) }
+#tower-dialog [data-guardian] .tt-section {
+  display:flex;
+  align-items:center;
+  gap:.6em;
+}
+[data-guardian] .tt-section::after {
+  content:'';
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,#bea06787,transparent);
+}
+[data-guardian] .tt-skills li {
+  grid-template-columns:auto 1fr;
+  align-items:center;
+  column-gap:.8em;
+  padding-block:.35em .6em;
+}
+[data-guardian] .tt-skills li::before {
+  content:'';
+  grid-row:1/3;
+  width:2.8em;
+  aspect-ratio:1;
+  background:var(--sign) center/cover no-repeat #092b32;
+  image-rendering:auto;
+  border:1px solid #bc9a65;
+  box-shadow:inset 0 0 0 2px #0c2024;
+  border-radius:4px;
+}
+[data-guardian] .tt-skills strong {
+  display:flex;
+  gap:.45em;
+  justify-content:space-between;
+  align-items:baseline;
+}
+[data-guardian] .tt-skills small { font-size:.88em;color:#eac688;white-space:nowrap }
+[data-guardian] [data-skill="rush"] {
+  --sign:url("../../assets/tower/truc-lam-lang/lang-dot.webp");
+}
+[data-guardian] [data-skill="bite"] {
+  --sign:url("../../assets/tower/truc-lam-lang/lien-nha.webp");
+}
+[data-guardian] [data-skill="spit"] {
+  --sign:url("../../assets/tower/thanh-doc-xa/doc-tien.webp");
+}
+[data-guardian] [data-skill="venom"] {
+  --sign:url("../../assets/tower/thanh-doc-xa/doc-dam.webp");
+}
+[data-guardian] [data-skill="quake"] {
+  --sign:url("../../assets/tower/thiet-bi-hung/chan-dia.webp");
+}
+[data-guardian] [data-skill="claw"] {
+  --sign:url("../../assets/tower/thiet-bi-hung/thiet-trao.webp");
+}
+[data-guardian] [data-skill="leap"] { --sign:url("../../assets/tower/bach-vien/phi-than.webp") }
+[data-guardian] [data-skill="rock"] { --sign:url("../../assets/tower/bach-vien/lac-thach.webp") }
+[data-guardian] [data-skill="root"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dia-phuoc.webp") }
+[data-guardian] [data-skill="vine"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dang-tien.webp") }
+[data-guardian] [data-skill="mend"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/dan-sinh.webp") }
+[data-guardian] [data-skill="briar"] { --sign:url("../../assets/tower/thanh-moc-thu-yeu/kinh-cuc.webp") }
+#tower-dialog [data-guardian] .tt-gifts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  width:100%;
+  gap:.45em;
+}
+#tower-dialog [data-guardian] .tt-gifts li {
+  grid-template-columns:auto auto;
+  grid-template-rows:auto 1fr;
+  justify-content:center;
+  gap:.35em;
+  padding:.6em .16em;
+  text-align:center;
+  background:#071e247d;
+  border-block:1px solid #79947d68;
+  text-wrap:balance;
+  line-height:1.18;
+}
+[data-guardian] .tt-gifts img { justify-self:end }
+[data-guardian] .tt-gifts b { justify-self:start;font-size:1.12em }
+[data-guardian] .tt-gifts span { grid-area:2/1/3/3;align-self:start }
+#tower-dialog [data-guardian] .tt-primary {
+  background:linear-gradient(#c38a3c,#90451c 65%,#813b19);
+  color:#fff7d8;
+}
+#tower-dialog[data-result]:has(.tt-summary[data-guardian]) {
+  height:fit-content;
+  grid-template-rows:max-content max-content;
+}
+#tower-dialog .tt-summary[data-guardian] {
+  justify-items:center;
+  gap:.65em;
+  background:radial-gradient(ellipse at center top,#36706288,transparent 63%);
+}
+.tt-summary[data-guardian]::before {
+  content:'';
+  width:5em;
+  aspect-ratio:1;
+  background:var(--guardian-portrait) center/cover no-repeat,#0c3235;
+  border:2px solid #e1b871;
+  box-shadow:0 0 0 3px #152729,0 0 0 4px #b1925b,0 4px 22px #91d7a75c;
+  border-radius:50%;
+  margin-bottom:.4em;
+}
+#tower-dialog .tt-summary[data-guardian][data-defeat] h2 { color:#ffae8a }
+.tt-summary[data-guardian] .tt-tools { width:100%;margin-top:.35em }
+
+/* Reserve room for four skills on the grove keeper's panel. */
+#tower-dialog [data-guardian="treant"] .tt-section { margin:.55em 0 .25em }
+#tower-dialog [data-guardian="treant"] .tt-region { padding-bottom:.45em }
+[data-guardian="treant"] .tt-skills li { padding-block:.24em;row-gap:.06em }
+#tower-dialog [data-guardian="treant"] .tt-gifts li { padding-block:.35em }
+
+/* Short landscape screens retain the dodge cues and loot names. */
+@media (max-height:730px), (max-width:980px) {
+  #tower-dialog [data-guardian].tt-climb { grid-template-columns:20% minmax(0,1fr) 34% }
+  #tower-dialog [data-guardian] .tt-detail-scroll { padding:.65em }
+  #tower-dialog [data-guardian] .tt-section { margin:.6em 0 .3em }
+  #tower-dialog [data-guardian] .tt-region { padding-bottom:.45em }
+  #tower-dialog [data-guardian] .tt-region h2 { margin:0;font-size:1.55em }
+  [data-guardian] .tt-skills li { padding:.24em 0;column-gap:.6em }
+  [data-guardian] .tt-skills li::before { width:2.4em }
+  #tower-dialog [data-guardian] .tt-gifts li { padding:.35em .08em;gap:.23em }
+}
+@media (max-height:485px) and (min-width:561px) {
+  #tower-dialog [data-guardian].tt-climb { grid-template-columns:20% minmax(0,1fr) 35% }
+  #tower-dialog [data-guardian] .tt-detail-scroll { padding:5px 8px;line-height:1.15 }
+  #tower-dialog [data-guardian] .tt-region { display:flex;flex-wrap:wrap;gap:.36em .64em }
+  #tower-dialog [data-guardian] .tt-region h2 { order:-1;font-size:1.34em }
+  #tower-dialog [data-guardian] .tt-region p { margin:0 }
+  [data-guardian] .tt-limit { margin-left:auto;padding-left:.55em }
+  [data-guardian] .tt-limit .tt-muted { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
+  [data-guardian] .tt-limit time { font-size:1.18em }
+  #tower-dialog [data-guardian] .tt-section { margin:.33em 0 .15em;font-size:1.05em }
+  [data-guardian] .tt-skills li { padding:.19em 0 }
+  [data-guardian] .tt-skills span { font-size:1em }
+  #tower-dialog [data-guardian] .tt-gifts li { padding:.22em 0;border:0;gap:.15em }
+  [data-guardian] .tt-gifts img { width:1.94em;height:1.94em;padding:0 }
+  #tower-dialog .tt-summary[data-guardian] { gap:.32em;padding:.4em }
+  .tt-summary[data-guardian]::before { width:3.4em }
+}
+@media (max-height:410px) and (min-width:561px) {
+  #tower-dialog [data-guardian] .tt-region + .tt-section { position:absolute;width:1px;height:1px;clip-path:inset(50%) }
+  #tower-dialog [data-guardian] .tt-skills { margin-top:.25em }
+}
+@media (min-width:561px) and (max-width:700px) {
+  #tower-dialog [data-guardian].tt-climb { grid-template-columns:17% minmax(0,1fr) 38% }
+  [data-guardian] .tt-floor[data-state=current][aria-pressed=true] .tt-marker { width:1.8em }
+}
+@media (max-width:560px) {
+  #tower-dialog [data-guardian].tt-climb { grid-template-columns:1fr }
+}
+@media (max-height:410px) and (min-width:561px) {
+  #tower-dialog [data-guardian] .tt-detail-scroll { padding-block:4px }
+  #tower-dialog [data-guardian] .tt-region { gap:.2em .45em; padding-bottom:.2em }
+  #tower-dialog [data-guardian] .tt-section { margin:.2em 0 }
+  #tower-dialog [data-guardian] .tt-gifts li { padding:.1em 0; gap:.15em }
+  [data-guardian] .tt-gifts img { width:1.65em; height:1.65em }
+  [data-guardian] .tt-skills li { padding-block:.14em }
+  #tower-dialog [data-guardian="treant"] .tt-skills li { padding-block:0;line-height:1.1 }
+  #tower-dialog [data-guardian="treant"] .tt-skills li::before { width:2em }
+  #tower-dialog [data-guardian="treant"] .tt-gifts img { width:1.36em;height:1.36em }
+  #tower-dialog [data-guardian="treant"] .tt-gifts li { gap:0 .25em }
+}

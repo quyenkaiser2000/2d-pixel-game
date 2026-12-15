@@ -25,6 +25,9 @@ export function artTime(frame, rate = artFrameRate) {
 // caller has translated to. `draw(ctx, key)` reuses the copy while `key` and the
 // pixel grid are unchanged, and otherwise calls `paint(g)` with `g` set up like
 // `ctx` and cleared.
+const copiedState = ['imageSmoothingEnabled', 'imageSmoothingQuality', 'lineJoin', 'lineCap', 'miterLimit',
+  'font', 'textAlign', 'textBaseline', 'direction', 'letterSpacing'];
+
 export function createArtCache({left, top, width, height, blend = 'source-over'}) {
   let image, key, scale, phaseX, phaseY, used;
   const pad = 2;
@@ -55,8 +58,8 @@ export function createArtCache({left, top, width, height, blend = 'source-over'}
       g.globalAlpha = 1;
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, image.width, image.height);
-      g.imageSmoothingEnabled = ctx.imageSmoothingEnabled;
-      g.imageSmoothingQuality = ctx.imageSmoothingQuality;
+      // Carry over the drawing state the art may rely on without setting it.
+      for (const name of copiedState) if (ctx[name] !== undefined) g[name] = ctx[name];
       g.setTransform(s, 0, 0, s, pad + fx - left * s, pad + fy - top * s);
       g.save();
       paint(g);
@@ -74,4 +77,26 @@ export function createArtCache({left, top, width, height, blend = 'source-over'}
     ctx.drawImage(image, 0, 0, uw, uh, ix - pad, iy - pad, uw, uh);
     ctx.restore();
   };
+}
+
+// Still scenery drawn from many strokes keeps one copy per object. `bounds`
+// is read when the object is first drawn and again whenever `key` changes.
+const stillCopies = new WeakMap();
+export function drawStill(ctx, owner, bounds, paint, key = 0) {
+  let copy = stillCopies.get(owner);
+  if (!copy || copy.key !== key) {
+    copy = {key, cache: createArtCache(typeof bounds === 'function' ? bounds() : bounds)};
+    stillCopies.set(owner, copy);
+  }
+  copy.cache(ctx, key, paint);
+}
+
+// Text drawn before a web font arrives would keep the fallback face, so the
+// copy is redrawn once the font is ready.
+export function fontKey(font) {
+  try {
+    return globalThis.document?.fonts?.check?.(font) ? 1 : 0;
+  } catch {
+    return 0;
+  }
 }

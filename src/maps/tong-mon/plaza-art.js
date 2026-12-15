@@ -1,4 +1,5 @@
 import {detailLine, ellipse, pixel, polygon,randomFrom} from '../../engine/pixels.js';
+import {drawStill} from '../../engine/art-cache.js';
 import {flagstone} from './mountain-art.js';
 import {jewel,stoneCourse} from './seal-stone-art.js';
 import {sedge} from './tran-uyen-ground.js';
@@ -281,7 +282,13 @@ export function plazaPillars() {
   });
 }
 
-export function drawPlazaPillar(ctx,{x,y,decorated}) {
+// Each pillar is about a hundred still strokes; it is drawn once into a copy.
+export const plazaPillarBounds=({x,y})=>({left:x-20,top:y-49,width:40,height:55});
+export function drawPlazaPillar(ctx,item) {
+  drawStill(ctx,item,()=>plazaPillarBounds(item),g=>paintPlazaPillar(g,item));
+}
+
+export function paintPlazaPillar(ctx,{x,y,decorated}) {
   ctx.save();
   ctx.translate(x,y);
   ellipse(ctx,'#13283e91',3,1,11,3);

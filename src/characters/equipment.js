@@ -1,3 +1,4 @@
+import {activeArtifact,artifactStats,canUseArtifact,createArtifacts} from './artifact-catalog.js';
 import {kunBranch} from './kun.js';
 import {tigerBait,tigerMaterials} from './tiger.js';
 import {craneBait,craneMaterials} from './crane.js';
@@ -115,7 +116,10 @@ const regionalSets = [
   {id:'tran-sa',name:'Trấn Sa',grade:2,tier:'luyen-khi-7',material:'sa-giap-hach',attack:8,hp:49,defense:7,stamina:19,qi:13},
   {id:'bang-mach',name:'Băng Mạch',grade:2,tier:'luyen-khi-vien-man',material:'bang-mach-tinh-hach',attack:14,hp:90,defense:9,stamina:25,qi:30,dropOnly:true},
   {id:'xich-lo',name:'Xích Lô',grade:3,tier:'truc-co-1',material:'dung-hoa-tam',attack:19,hp:115,defense:9,stamina:25,qi:26},
-  {id:'bac-minh',name:'Bắc Minh',grade:3,tier:'truc-co-1',material:'vay-con-to',attack:18,hp:106,defense:8,stamina:35,qi:34,dropOnly:true}
+  {id:'bac-minh',name:'Bắc Minh',grade:3,tier:'truc-co-1',material:'vay-con-to',attack:18,hp:106,defense:8,stamina:35,qi:34,dropOnly:true},
+  {id:'van-truc',name:'Vân Trúc',grade:1,tier:'luyen-khi-5',material:'tung-moc-tam',attack:5,hp:19,defense:3,stamina:32,qi:18},
+  {id:'tu-dien',name:'Tử Điện',grade:2,tier:'luyen-khi-8',material:'trieu-ngoc',attack:11,hp:41,defense:5,stamina:18,qi:30},
+  {id:'nhat-luan',name:'Nhật Luân',grade:3,tier:'truc-co-1',material:'hai-linh-chau',attack:20,hp:96,defense:7,stamina:25,qi:42}
 ];
 
 for (const set of regionalSets) {
@@ -165,9 +169,9 @@ const hoangBlueprints = hoangSets.flatMap((set, setIndex) => {
   return equipmentSlots.map(({id:slot, label}) => {
     const id = `${hoang.id}-${set.id}-${slot}`;
     const name = `${slot === 'weapon' ? 'Kiếm' : label} ${set.name}`;
-    const visualId = `${hoang.id}-${nativeGrade.id}-${slot}`;
+    const visualId = set.tier ? id : `${hoang.id}-${nativeGrade.id}-${slot}`;
     const variants = hoang.grades.map(grade => Object.freeze({
-      id:set.tier && grade === nativeGrade ? id : grade === nativeGrade ? visualId : `${hoang.id}-${set.id}-${grade.id}-${slot}`,
+      id:grade === nativeGrade ? visualId : `${hoang.id}-${set.id}-${grade.id}-${slot}`,
       visualId,
       blueprintId:id, minimumTier:set.tier,
       name, slot, rankId:hoang.id, gradeId:grade.id, setId:set.id,
@@ -178,6 +182,9 @@ const hoangBlueprints = hoangSets.flatMap((set, setIndex) => {
       ? Object.freeze({'da-suong-bi':slot==='weapon' || slot==='armor'?4:3})
       : recipeForSlot(slot,set.grade??setIndex,set.material);
     const extras={
+      'van-truc':{'truc-bi':3},
+      'tu-dien':{'xich-sa-thach':2},
+      'nhat-luan':{'hoa-tinh':4},
       'tran-sa':{ 'sa-thiet':2 },
       'xich-lo':slot==='armor'?{'hoa-toi-thach':1,'giap-xich-nham':1}:
         {'hoa-toi-thach':1,'hac-dieu-thach':1}
@@ -229,7 +236,9 @@ export function newItemInstanceId(inventory, baseId) {
 }
 
 export const bagBaseSize = 50;
-export const bagMaxSize = 200;
+const trialBag=typeof document==='undefined' ? globalThis.process?.argv?.[2]==='--local-admin'
+  : Boolean(document.querySelector?.('meta[name="local-admin-trial"]'));
+export const bagMaxSize = trialBag ? 500 : 200;
 export const bagSlotsPerPurchase = 5;
 
 export function bagCapacity(equipment) {
@@ -253,7 +262,7 @@ export function getEquipmentSet(id) {
 
 export function createEquipment() {
   return {
-    inventory:[], equipped:{}, enhancements:{}, bagExtra:0,
+    inventory:[], equipped:{}, enhancements:{}, bagExtra:0, artifacts:createArtifacts(),
     materials:Object.fromEntries(equipmentMaterials.map(({id}) => [id, 0]))
   };
 }
@@ -295,11 +304,13 @@ export function collectEquipmentSets(equipped) {
   return activeSetBonuses(wornItems(equipped));
 }
 
-export function collectEquipmentStats(tier, equipped, enhancements) {
+export function collectEquipmentStats(tier, equipped, enhancements, artifacts) {
   const stats = {...tier.stats};
   const items = wornItems(equipped);
   const enhancementState = {enhancements};
   const bonuses = items.map(item => getEnhancedItemStats(enhancementState, item));
+  const artifact=activeArtifact({artifacts});
+  if (artifact && canUseArtifact(tier,artifact)) bonuses.push(artifactStats(artifact,artifact.level));
   for (const entry of activeSetBonuses(items)) bonuses.push(...entry.bonuses.map(bonus => bonus.stats));
   for (const bonus of bonuses) {
     for (const [stat, amount] of Object.entries(bonus)) {
@@ -326,5 +337,5 @@ export function previewEquipment(player, slot, itemId) {
     if (item?.slot !== slot || !equipment.inventory.includes(itemId) || !canUseEquipment(tier,item)) return null;
     equipped[slot] = itemId;
   }
-  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements)};
+  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, equipment.artifacts)};
 }

@@ -57,7 +57,16 @@ const azureLoaded=[
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
   [64,75,70,89],[61,76,67,89],[33,75,27.5,83],[32,76,26,89]];
 
-export function createHeroineArt(ctx, atlases, player) {
+// Landmarks on each 96x112 motion cell. Only light the exposed section of
+// the blade: these costumes have their own sword baked into the artwork.
+const defaultBlade=[[35,70,23,91],[37,70,27,91],[46,71,38,92],[59,70,66,92],
+  [61,70,71,91],[61,72,67,89],[34,75,27,86],[34,70,22,91]];
+const bambooBlade=[[32,68,15,88],[34,68,16,88],[50,69,67,90],[65,68,79,88],
+  [65,68,78,88],[31,68,17,88],[43,68,28,90],[65,68,80,88]];
+const azureBlade=[[35,69,21,91],[34,69,22,90],[51,70,46,94],[65,69,76,91],
+  [68,69,79,91],[32,69,21,91],[34,70,40,94],[60,70,73,91]];
+
+export function createHeroineArt(ctx, atlases, player, drawAura) {
   // Remote actors receive their appearance after the renderer is constructed.
   const isMale=()=>player.appearance==='male';
   // Sheets arrive on demand (costume-art.js), so read them when drawing.
@@ -101,9 +110,15 @@ export function createHeroineArt(ctx, atlases, player) {
   return {
     hasMoonSkin,
     hasBambooPose:() => player.appearance === 'female' && player.skin === 'truc-anh' && Boolean(atlases.heroineBambooAttack),
-    drawWalkingHero(direction,stride) {
+    drawWalkingHero(direction,stride,weapon,auraTime) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
       draw(direction,frame);
+      if (drawAura && weapon && auraTime!==undefined) {
+        const blades=isMale()?azureBlade:hasMoonSkin()?moonBlade:player.skin==='truc-anh'?bambooBlade:defaultBlade;
+        const [x,y,tx,ty]=blades[rows[direction]??0];
+        const k=isMale() ? .5 : scale;
+        drawAura(weapon,(x-anchorX)*k,(y-anchorY)*k,(tx-anchorX)*k,(ty-anchorY)*k,auraTime);
+      }
     },
     drawIdleBladeGlint(direction,now) {
       const phase=(now%3.1)/.64;

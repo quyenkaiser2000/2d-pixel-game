@@ -1,3 +1,5 @@
+import {bindArtifactBadge} from './ui/artifact-badge.js';
+import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
@@ -108,6 +110,7 @@ const retryEncounter = document.querySelector('#retry-encounter');
 const showTarget = bindTargetHud(encounterPanel, targetButton, document.querySelector('#encounter-notice'));
 const playerPanel = document.querySelector('#player-panel');
 const showCharacterPortrait = bindCharacterPortrait(playerPanel);
+const showArtifactBadge=bindArtifactBadge(playerPanel);
 const rewards = bindRewardToasts(document.querySelector('#reward-toasts'), view.closest('.game-shell'));
 const mapName = document.querySelector('#hud-map-name');
 const status = document.querySelector('#combat-status');
@@ -529,7 +532,7 @@ function rollForge() {
 
 function refreshForgedEquipment() {
   const {equipped, enhancements} = player.equipment;
-  player.stats = collectEquipmentStats(player.tier, equipped, enhancements);
+  player.stats = collectEquipmentStats(player.tier, equipped, enhancements, player.equipment.artifacts);
   if (liveHero) {
     clampPlayerResources(liveHero);
     refreshHeroHud();
@@ -719,6 +722,16 @@ const showFeature = bindFeatureDialog(featureDialog, {
     refreshHeroHud();
     return true;
   },
+  artifactAction(command) {
+    if (!game || pendingMap || !liveHero || accounts.forging()) return null;
+    if (onlineAccount) return accounts.forge('artifact',command,applyForgeSave);
+    const result=applyArtifact(player,command);
+    if (result) {
+      clampPlayerResources(liveHero);
+      refreshHeroHud();
+    }
+    return result;
+  },
   changeEquipment(slot, itemId) {
     if (!game || pendingMap || !liveHero || accounts.forging() || !applyEquipment(liveHero, slot, itemId)) return false;
     refreshHeroHud();
@@ -895,6 +908,7 @@ function showHero(hero, combatPower, noticeOptions) {
   liveCombatPower = combatPower;
   setText(heroName, name);
   showCharacterPortrait(hero.player);
+  showArtifactBadge(hero);
   setText(heroPath, tier===mortalTier ? 'Đệ tử tập sự' : ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
   setText(heroRealm, tier.label);
   setText(heroPower, formatNumber(combatPower));
@@ -3307,6 +3321,10 @@ accounts.init().then(async ({account, offline}) => {
     }));
   } else if (account) {
     onlineAccount = account;
+    if (account.localAdmin) {
+      const {bindLocalAdmin}=await import('./ui/local-admin.js');
+      bindLocalAdmin(settingsDialog,openDialog,accounts,()=>!pendingMap && liveHero);
+    }
     playBlocked=false;
     presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.loseControl);
     const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);

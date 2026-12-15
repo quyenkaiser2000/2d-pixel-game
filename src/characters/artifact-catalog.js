@@ -1,0 +1,62 @@
+import {cultivationTiers} from './cultivation-tiers.js';
+
+export const maxArtifactLevel=5;
+
+// Each treasure has two growing attributes and an extra seal at levels III and V.
+export const artifacts=[
+  {id:'thanh-lien', name:'Thanh Liên Đài', tier:'luyen-khi-1', color:'#2bd4af', light:'#baffdb',
+    seal:'Liên Tâm', stones:8, recipe:{fang:2,hide:1},
+    base:{maxHp:12,maxQi:6}, growth:{maxHp:5,maxQi:3}, bonus:{defense:1}},
+  {id:'huyen-chung', name:'Huyền Kim Chung', tier:'luyen-khi-3', color:'#e99b42', light:'#fff0a1',
+    seal:'Kim Cang', stones:18, recipe:{'da-suong-bi':3,frost:2},
+    base:{defense:2,maxHp:16}, growth:{defense:1,maxHp:9}, bonus:{maxStamina:5}},
+  {id:'xich-ho-lo', name:'Xích Ngọc Hồ Lô', tier:'luyen-khi-4', color:'#fe6950', light:'#ffd295',
+    seal:'Chân Hỏa', stones:24, recipe:{'thanh-lien-tu':3,'vu-lan':2},
+    base:{attack:3,maxStamina:12}, growth:{attack:1,maxStamina:5}, bonus:{maxHp:15}},
+  {id:'bang-kinh', name:'Băng Tâm Kính', tier:'luyen-khi-6', color:'#55b4ff', light:'#bbf9ff',
+    seal:'Ngưng Sương', stones:36, recipe:{'trieu-ngoc':2,frost:6},
+    base:{maxQi:26,defense:3}, growth:{maxQi:14,defense:1}, bonus:{maxHp:32}},
+  {id:'loi-an', name:'Tử Lôi Ấn', tier:'luyen-khi-8', color:'#ac79ff', light:'#f4ceff',
+    seal:'Thiên Lôi', stones:55, recipe:{'xich-sa-thach':5,'sa-giap-hach':1},
+    base:{attack:7,maxQi:12}, growth:{attack:2,maxQi:5}, bonus:{maxStamina:6}},
+  {id:'nhat-nguyet', name:'Nhật Nguyệt Luân', tier:'truc-co-1', color:'#ffac36', light:'#fff4bf',
+    seal:'Lưỡng Nghi', stones:90, recipe:{'hai-linh-chau':2,'hoa-tinh':6},
+    base:{maxHp:105,attack:11}, growth:{maxHp:32,attack:3}, bonus:{defense:3}}
+].map(item=>Object.freeze({...item,minimumTier:cultivationTiers.find(t=>t.id===item.tier)}));
+
+const byId=new Map(artifacts.map(item=>[item.id,item]));
+export const getArtifact=id=>byId.get(id);
+export const createArtifacts=()=>({levels:{},active:null});
+
+export function restoreArtifacts(raw) {
+  const state=createArtifacts();
+  for (const {id} of artifacts) {
+    const level=raw?.levels?.[id];
+    if (Number.isInteger(level) && level>0 && level<=maxArtifactLevel) {
+      state.levels[id]=level;
+      if (raw.active===id) state.active=id;
+    }
+  }
+  return state;
+}
+
+export function activeArtifact(equipment) {
+  const state=equipment?.artifacts;
+  const item=getArtifact(state?.active);
+  const level=item && state.levels?.[item.id];
+  if (!Number.isInteger(level) || level<1 || level>maxArtifactLevel) return null;
+  return {...item,level};
+}
+
+export function canUseArtifact(tier,item) {
+  return cultivationTiers.indexOf(tier)>=cultivationTiers.indexOf(item.minimumTier);
+}
+
+export function artifactStats(item,level) {
+  if (!item || !Number.isInteger(level) || level<1 || level>maxArtifactLevel) return {};
+  const stats={};
+  for (const [key,value] of Object.entries(item.base)) stats[key]=value+item.growth[key]*(level-1);
+  const seals=Number(level>=3)+Number(level>=5);
+  if (seals) for(const [key,value] of Object.entries(item.bonus)) stats[key]=value*seals;
+  return stats;
+}

@@ -9,6 +9,7 @@ import {
   getForgeRecipe, previewEquipment, refinementMaterialId
 } from '../src/characters/equipment.js';
 import { applyEquipment, applyPlayerTier, createPlayer, startingTier } from '../src/characters/player.js';
+import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import { calculateCombatPower } from '../src/skills/combat-stats.js';
 
 const successfulRoll = {roll: () => 0, qualityRoll: () => 0};
@@ -27,7 +28,7 @@ function grantTestItem(player, id) {
   player.equipment.inventory.push(id);
 }
 
-test('Hoàng cấp có 54 công thức và 264 biến thể, giữ nguyên ID và diện mạo món cũ', () => {
+test('Hoàng cấp có 72 công thức và 336 biến thể, giữ nguyên ID của bốn bộ ban đầu', () => {
   const {equipment} = createPlayer();
   assert.deepEqual(equipmentLadder.map(rank => rank.id), ['hoang', 'huyen', 'dia', 'thien']);
   for (const rank of equipmentLadder) {
@@ -36,8 +37,8 @@ test('Hoàng cấp có 54 công thức và 264 biến thể, giữ nguyên ID v�
   assert.equal(equipmentSlots.length, 6);
   assert.deepEqual(equipment.inventory, []);
   for (const {id} of equipmentMaterials) assert.equal(equipment.materials[id], 0);
-  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 54);
-  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 264);
+  assert.equal(new Set(forgeRecipes.map(recipe => recipe.id)).size, 72);
+  assert.equal(new Set(equipmentItems.map(item => item.id)).size, 336);
 
   for (const {id:slot} of equipmentSlots) {
     hoangSets.forEach((setId, index) => {
@@ -62,6 +63,55 @@ test('Hoàng cấp có 54 công thức và 264 biến thể, giữ nguyên ID v�
     });
   }
 });
+
+test('Đồ vùng dùng hình đúng bộ và ô, kể cả bản sao và đồ rơi', () => {
+  for (const item of equipmentItems.filter(item => item.minimumTier)) {
+    const visualId = `hoang-${item.setId}-${item.slot}`;
+    assert.equal(item.visualId, visualId);
+    assert.equal(getEquipmentItem(item.id + '#2').visualId, visualId);
+    assert.equal(getForgeRecipe(item.blueprintId).visualId, visualId);
+  }
+});
+
+for (const [setId, tierId, rare, extra] of [
+  ['van-truc', 'luyen-khi-5', 'tung-moc-tam', 'truc-bi'],
+  ['tu-dien', 'luyen-khi-8', 'trieu-ngoc', 'xich-sa-thach'],
+  ['nhat-luan', 'truc-co-1', 'hai-linh-chau', 'hoa-tinh']
+]) {
+  test(`Bộ ${setId} mở ở ${tierId}, rèn và tinh luyện đủ sáu món, giữ đúng khi tải lại`, () => {
+    const index = cultivationTiers.findIndex(tier => tier.id === tierId);
+    const hero = createHero(cultivationTiers[index]);
+    const {player} = hero;
+    const early = createPlayer(cultivationTiers[index - 1]);
+    for (const {id:slot} of equipmentSlots) {
+      const recipe = getForgeRecipe(`hoang-${setId}-${slot}`);
+      assert.ok(forgeRecipes.includes(recipe));
+      assert.equal(recipe.rareMaterial, rare);
+      assert.ok(recipe.recipe[rare] && recipe.recipe[extra]);
+      for (const key of Object.keys(recipe.recipe)) {
+        assert.ok(equipmentMaterials.some(m => m.id === key && m.available), key);
+      }
+      addCraftMaterials(early.equipment, recipe.recipe);
+      assert.equal(craftEquipment(early, recipe.id, successfulRoll), null);
+
+      addCraftMaterials(player.equipment, recipe.recipe);
+      const {item} = craftEquipment(player, recipe.id, {roll:() => 0, qualityRoll:() => .99});
+      assert.equal(item.gradeId, 'thuong');
+      assert.ok(applyEquipment(hero, slot, item.id));
+      const refine = {mode:'refine'};
+      addCraftMaterials(player.equipment, previewForge(player, recipe, refine).recipe);
+      const result = craftEquipment(player, recipe.id, {...refine, ...successfulRoll});
+      assert.equal(result.item.gradeId, 'cuc');
+      assert.equal(player.equipment.equipped[slot], result.item.id);
+    }
+    const {player:restored} = restorePlayer(snapshotPlayer(player));
+    assert.deepEqual(restored.equipment.equipped, player.equipment.equipped);
+    assert.deepEqual(restored.stats, player.stats);
+    const [active] = collectEquipmentSets(restored.equipment.equipped);
+    assert.equal(active.set.id, setId);
+    assert.deepEqual(active.bonuses.map(b => b.count), [2, 4, 6]);
+  });
+}
 
 test('Mỗi bộ Hoàng cấp phát huy đầy đủ chỉ số từ sáu món và hiệu ứng bộ', () => {
   const cases = [

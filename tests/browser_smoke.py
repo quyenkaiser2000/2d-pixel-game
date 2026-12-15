@@ -1126,7 +1126,7 @@ def cultivation_admin(page):
 
 def expect_equipment_icon(icon, item_id):
     expect(icon).to_be_visible()
-    expect(icon).to_have_attribute('src', re.compile(rf'/assets/ui/equipment/{re.escape(item_id)}\.png$'))
+    expect(icon).to_have_attribute('src', re.compile(rf'/assets/ui/equipment/{re.escape(item_id)}\.png(?:\?v=[\w-]+)?$'))
     assert icon.evaluate('async image => { await image.decode(); return image.naturalWidth > 0; }'), item_id
 
 
@@ -1171,7 +1171,7 @@ def expect_world_sword(page, item_id, *, source='icon'):
     page.wait_for_function("""([id, source]) => {
       const sword = window.worldSword;
       return sword?.id === id
-        && (source !== 'icon' || sword.source?.endsWith(`/assets/ui/equipment/${id}.png`))
+        && (source !== 'icon' || sword.source?.split("?")[0].endsWith(`/assets/ui/equipment/${id}.png`))
         && (source !== 'overlay' || sword.source === null);
     }""", arg=[item_id, source])
 

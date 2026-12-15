@@ -1,4 +1,5 @@
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
+import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
 import {isMounted} from '../characters/mounts.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
@@ -34,6 +35,7 @@ const heavenSwordListeners = new Set();
 const guardianSwordListeners = new Set();
 const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
+const artifactListeners = new Set();
 const goldenWolfListeners = new Set();
 const swordArtListeners = new Set();
 let swordArtCast = 0, pendingPull, pullAck;
@@ -166,6 +168,10 @@ function connect() {
     }
     if (data.t === 'tkc' || data.t === 'tkc-result') {
       for (const listener of heavenBladeListeners) listener(data);
+      return;
+    }
+    if (data.t === 'artifact-skill') {
+      for (const listener of artifactListeners) listener(data);
       return;
     }
     if (data.t === 'golden-wolf') {
@@ -498,6 +504,7 @@ export const presence = {
     socket.send(JSON.stringify({t:'golden-wolf',m:mapId,c,x,y}));
     return c;
   },
+  onArtifactSkill(listener) { artifactListeners.add(listener); return () => artifactListeners.delete(listener); },
   onGoldenWolf(listener) { goldenWolfListeners.add(listener); return () => goldenWolfListeners.delete(listener); },
   sendRiftCharge(phase) {
     if (ready()) socket.send(JSON.stringify({t:'sword-art',m:mapId,action:'rift-slash',phase}));
@@ -644,6 +651,13 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.huntLooks=state.huntLooks;
       hero.player.tower=state.adornment?{equipped:state.adornment}:undefined;
       hero.player.equipment.equipped.weapon = state.w;
+      // Server profile only. A movement packet cannot equip an artifact.
+      if (actor.artifact!==state.artifact) {
+        actor.artifact=state.artifact;
+        const [active,level]=Array.isArray(state.artifact) ? state.artifact : [];
+        hero.player.equipment.artifacts=getArtifact(active) && Number.isInteger(level) && level>0 && level<=maxArtifactLevel
+          ? {active,levels:{[active]:level}} : undefined;
+      }
       hero.name = state.n;
       hero.achievement = state.achievement;
       hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;

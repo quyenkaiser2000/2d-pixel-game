@@ -1,3 +1,4 @@
+import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
 import {huntCamps,huntAttackContains,huntLeash} from '../src/maps/regional-hunts.js';
@@ -147,7 +148,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier*playerMultiplier(player),player.stats.attack,species.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:species.hp,direct,opening
     }));
-    apply(damage,now);
+    apply(artifactStrike(player,state,now,damage,species.defense,species.hp),now);
     return true;
   }
 

@@ -260,6 +260,17 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     acceptTower(revision) {
       if (account && Number.isSafeInteger(revision) && revision>=account.revision) account.revision=revision;
     },
+    async administer(command) {
+      if (!account?.localAdmin || !control || closing || playRequest || forgeRequest || !await saveNow())
+        throw Error('Hãy đợi lưu tiến độ rồi thử lại.');
+      closing=true;
+      try {
+        await boundRequest('local-admin','POST',{...command,revision:account.revision});
+        sessionStorage.setItem('luyen-kiem:transferred-tab',tab);
+        reloading=true;
+        location.reload();
+      } catch (err) { closing=false; throw err; }
+    },
     init, saveNow, signOut, forge, play, acceptPlay, loseControl, tab, forging:() => Boolean(forgeRequest),
     createCharacter:fields => saveCharacter('character', 'POST', fields),
     setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin}),

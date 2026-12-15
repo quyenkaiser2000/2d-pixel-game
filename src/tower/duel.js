@@ -1,3 +1,5 @@
+import {activeArtifact,canUseArtifact} from '../characters/artifact-catalog.js';
+import {artifactGuard,artifactHit,artifactStatus} from '../skills/artifact-combat.js';
 import {createSwordsman} from '../characters/swordsman.js';
 import {directionFromVector,directionReach} from '../characters/directions.js';
 import {craneProfile} from '../characters/crane.js';
@@ -82,6 +84,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   // Every attempt gets a new actor, skill book and combat clock. Even the
   // lotus cooldown is local to this floor, including retries and weekly runs.
   const elementTime=()=>elapsed()*1000;
+  const treasure=activeArtifact(player.equipment);
+  const artifact=treasure && canUseArtifact(player.tier,treasure) ? [treasure.id,treasure.level] : undefined;
+  const artifactState={};
   const elements=()=>elementSnapshot(actor,elementTime(),{self:true});
   const actor={stats:player.stats,health:hero,state:hero,crane:craneProfile(player),otherCompanion:player.journeys && otherCompanion(player),
     accountId,spiritRoots:player.spiritRoots,
@@ -109,7 +114,8 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const defense=player.stats.defense*(status().armorBreak?.5:1);
     const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
     const remaining=absorbElementShield(actor,hit,elementTime());
-    const damage=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elapsed()*1000));
+    const unguarded=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elementTime()));
+    const damage=artifactGuard(artifactState,artifact,elementTime(),hero,player.stats,unguarded);
     hero.hp=Math.max(0,hero.hp-damage);
     combat.markCombat(true);
     return damage;
@@ -123,7 +129,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   function damage(e,multiplier,direct=false,opening=direct){
     if (send) return true;
-    if(!e.hp || e.hidden || e.shield) return false;
+    if(!e.hp || e.hidden || e.shield || e.changing) return false;
     const critical=Math.random()<(modifier==='crit'?.35:.15);
     const bonus=modifier==='sword'?1.15:modifier==='mount' && pet?1.2:1;
     // HP in the tower is integral. Carry fractional burn ticks forward so a
@@ -136,7 +142,11 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       if(tick>0) battle.hit(e.id,tick);
     },pierce=>calculateHitDamage(multiplier*bonus*(critical?1.5:1),player.stats.attack,e.defense*(1-pierce),
       {direct,opening,attackerRoots:player.spiritRoots,targetHp:e.hp,targetMaxHp:e.maxHp}));
-    const dealt=battle.hit(e.id,raw,critical);
+    // Resolve once per confirmed strike, never on delayed elemental burn ticks.
+    const strike=artifactHit(artifactState,artifact,elementTime(),hero,player.stats,e,raw);
+    const dealt=battle.hit(e.id,strike.damage,critical);
+    if(strike.heal>0) battle.artifactHeal(hero,strike.heal);
+    if(dealt && strike.cast) hero.artifactCast={...strike.cast,at:elapsed(),tx:e.x,ty:e.y-e.lift};
     if(dealt) kunHit(actor,dealt,elapsed()*1000);
     return dealt>0;
   }
@@ -235,7 +245,11 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
         if(status().stun>stunned) combat.applyStatus({stun:status().stun});
       }
     }
-    if(!send && ctx) syncPlayerElements(hero,elements(),performance.now());
+    if(!send) {
+      hero.artifactStatus=artifactStatus(artifactState,elementTime());
+      if(hero.artifactCast && elapsed()-hero.artifactCast.at>=1.6) hero.artifactCast=undefined;
+      if(ctx) syncPlayerElements(hero,elements(),performance.now());
+    }
   }
   // Play out the local attack without advancing the battle, mounts, inputs
   // or resources. In a won duel the combat system has no remaining targets.
@@ -245,15 +259,16 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     for(let i=0;i<steps;i++) combat.update(dt/steps,true);
   }
   function snapshot(){
-    const {hp,qi,stamina,x,y,direction}=hero;
-    return {...battle.snapshot(),...(intro>0 && {intro}),hero:{hp,qi,stamina,x,y,direction,intent:swordIntent(player),...elements()}};
+    const {hp,qi,stamina,x,y,direction,artifactCast,artifactStatus}=hero;
+    return {...battle.snapshot(),...(intro>0 && {intro}),
+      hero:{hp,qi,stamina,x,y,direction,artifactCast,artifactStatus,intent:swordIntent(player),...elements()}};
   }
   function accept(data){
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
     intro=data.intro??0;
-    const {hp,qi,stamina,x,y,intent}=data.hero;
-    Object.assign(hero,{hp,qi,stamina});
+    const {hp,qi,stamina,x,y,intent,artifactCast,artifactStatus}=data.hero;
+    Object.assign(hero,{hp,qi,stamina,artifactCast,artifactStatus});
     syncPlayerElements(hero,data.hero,performance.now());
     syncSwordIntent(player,intent);
     if(Math.hypot(hero.x-x,hero.y-y)>22 || !mobile()) Object.assign(hero,{x,y});

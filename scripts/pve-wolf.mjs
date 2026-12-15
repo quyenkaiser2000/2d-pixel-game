@@ -1,3 +1,4 @@
+import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {duringElementCast,elementHit} from './five-elements.mjs';
 import {directions} from '../src/characters/directions.js';
@@ -30,6 +31,7 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
     },{scatterPowder:noop},{showStatus:noop},null,reducedEffects,undefined,{
       onHurt:damage=>actor && hurt(actor,damage,clock),
       onDefeat:()=>{respawnAt=clock+30_000;if(actor) defeated(actor,clock);},
+      onStrike:(wolf,raw,stats)=>artifactStrike(actor,wolf,clock,raw,stats.defense,stats.maxHp),
       onElementHit(burn,calculate) {
         const source=actor;
         return elementHit(source,(amount,at)=>{

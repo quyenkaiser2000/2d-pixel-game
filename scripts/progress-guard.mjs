@@ -23,7 +23,10 @@ const enhanceStones = level => 10 + 5 * level + level ** 2;
 
 export function guardProgress(saved, incoming, accountId) {
   const {player:base} = restorePlayer(saved ?? undefined);
-  const {player, location:claimed} = restorePlayer(incoming);
+  // Only the revision-checked artifact endpoint may change ownership, levels or the active slot.
+  const {player, location:claimed} = restorePlayer({
+    ...incoming, equipment:{...incoming?.equipment, artifacts:base.equipment.artifacts}
+  });
   // The tower settles its rewards and times on the server, independently of autosave.
   player.tower=base.tower;
   // location === null: máy chủ không thấy vị trí trực tiếp, giữ vị trí đã lưu thay vì tin trình duyệt.

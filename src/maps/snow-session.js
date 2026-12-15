@@ -1,3 +1,4 @@
+import {localArtifactCombat} from '../skills/local-artifact.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {presence} from '../net/presence.js';
 import { clamp, ellipse, polygon, renderScale } from '../engine/pixels.js';
@@ -92,7 +93,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   // Đang khoá người chơi thì khung mục tiêu thuộc về người đó, sói không ghi đè.
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || pvp.lockedTrainingTarget() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:false,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
-  const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects);
+  const localArtifact=serverWolf ? undefined : localArtifactCombat(hero,pvp.showArtifact);
+  const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects,undefined,localArtifact);
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut(),{serverWolf});
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
@@ -107,7 +109,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       attackerRoots:direct ? combat.activeSpiritRoots() : undefined,
       targetHp:mob.hp,targetMaxHp:mob.maxHp,direct,opening
     });
-    if (!camps.hit(mob,damage)) return false;
+    const dealt=localArtifact ? localArtifact.onStrike(mob,damage,mob) : damage;
+    if (!camps.hit(mob,dealt)) return false;
     combat.markCombat(true);
     const direction=swordFighter(hero) && directionFromVector(mob.x-hero.x,mob.y-hero.y);
     effects.burst(mob.x,mob.y,8,direction || hero.direction,reducedEffects.matches?2:5,false);
@@ -198,7 +201,8 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     }
     if (hero.jumpHeight>7) return;
     const damage=calculateHitDamage(1,attack,hero.player.stats.defense,{defenderRoots:combat.activeSpiritRoots()});
-    const remaining=Math.min(hero.hp,combat.absorbMonsterDamage(damage));
+    const raw=combat.absorbMonsterDamage(damage);
+    const remaining=Math.min(hero.hp,localArtifact ? localArtifact.onGuard(raw) : raw);
     if (!remaining) return;
     hero.hp-=remaining;
     combat.markCombat(true);
@@ -280,6 +284,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     last=now;
     advance(dt);
     pvp.update(now,dt);
+    localArtifact?.update(now);
     updateTargetHud();
     combat.updateHUD();
     if (!hero.meditating && !dash.active && fight.index<0 && !combat.hasSpiritNotice() && !pvp.knockedOut() && hero.hp>0) updateLocation();

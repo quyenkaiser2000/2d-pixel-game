@@ -25,9 +25,12 @@ export function createDashArt(ctx,sheet,drawBlade,drawSwordAura) {
     const [handX,handY]=hands[row];
     const x=handX-feetX, y=handY-feetY;
     const [dx,dy]=blade;
-    drawBlade(ctx,x,y,dx,dy,weapon);
+    const length=drawBlade(ctx,x,y,dx,dy,weapon);
     drawBody(column,row);
-    if (auraTime!==undefined) drawSwordAura(weapon,x,y,x+dx*21,y+dy*21,auraTime);
+    if (auraTime!==undefined && length) {
+      const reach=length/Math.hypot(dx,dy);
+      drawSwordAura(weapon,x,y,x+dx*reach,y+dy*reach,auraTime);
+    }
   }
 
   return {

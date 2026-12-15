@@ -179,7 +179,14 @@ export function openItemDetail(id,player,options={}) {
   copy.append(name,kind);
   const close=Object.assign(document.createElement('button'),{type:'button',textContent:'Đóng'});
   close.addEventListener('click',()=>box.close());
-  header.append(icon,copy,close);
+  if (icon.dataset.grade) {
+    const frame = document.createElement('span');
+    frame.className = 'equipment-icon-frame';
+    frame.append(icon);
+    header.append(frame, copy, close);
+  } else {
+    header.append(icon, copy, close);
+  }
   const body = document.createElement('div');
   if (options.content) options.content(body);
   else body.append(

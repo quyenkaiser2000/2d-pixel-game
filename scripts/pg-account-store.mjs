@@ -7,7 +7,7 @@ import {readTower,settleTower} from './tower-store.mjs';
 import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
-import {primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
+import {inventoryRows, readInventory, primaryRootRow, convergenceRootRow, questRows, readQuests, readSkills, readSpiritRoots, scaleStoredLocation} from './account-store.mjs';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runPostgres} from './party-dungeons.mjs';
 
@@ -76,7 +76,7 @@ export function openPostgresAccountStore(db) {
     for (const table of ['inventory', 'equipment', 'skills', 'quest_progress']) {
       await q(`delete from game.${table} where account_id = $1`, [id]);
     }
-    for (const [material, quantity] of Object.entries(equipment.materials)) {
+    for (const [material, quantity] of inventoryRows(equipment)) {
       if (quantity) await q('insert into game.inventory (account_id, material, quantity) values ($1,$2,$3)', [id, material, quantity]);
     }
     const slots = new Map(Object.entries(equipment.equipped).map(([slot, item]) => [item, slot]));
@@ -113,7 +113,7 @@ export function openPostgresAccountStore(db) {
         currency:{linhThach:Number(character.spirit_stones)},
         equipment:{
           inventory:items.map(({item}) => item),
-          materials:Object.fromEntries(materials.map(({material, quantity}) => [material, quantity])),
+          ...readInventory(materials),
           equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item, slot}) => [slot, item])),
           enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item, enhancement}) => [item, enhancement]))
         },

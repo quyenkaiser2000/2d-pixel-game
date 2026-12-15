@@ -41,9 +41,9 @@ async function serve(t,location) {
         }
         assert.fail('Thiếu kết quả chuyển bản đồ');
       },
-      async me() {
+      async me(map) {
         for (let i=0;i<100;i++) {
-          const world=messages.findLast(m=>m.t==='w' && m.me);
+          const world=messages.findLast(m=>m.t==='w' && m.m===map && m.me);
           if (world) return world.me;
           await wait(10);
         }
@@ -61,7 +61,7 @@ for (const target of ['bac-minh','dong-bang-mach']) {
     await client.travel(plaza.map);
     const entered=await client.travel(target);
     assert.equal(entered.message,undefined);
-    assert.equal((await client.me()).returnMap,'tong-mon');
+    assert.equal((await client.me(target)).returnMap,'tong-mon');
     const left=await client.travel('tong-mon');
     assert.equal(left.message,undefined);
     assert.deepEqual(left.position,{x:plaza.x,y:plaza.y});
@@ -80,7 +80,7 @@ test('Tải lại trang khi đang ở Biển Bắc Minh vẫn nhớ bản đồ 
   profile.location={map:'bac-minh',...entered.position};
   const second=await connect();
   await second.travel('bac-minh');
-  assert.equal((await second.me()).returnMap,'tong-mon');
+  assert.equal((await second.me('bac-minh')).returnMap,'tong-mon');
   const left=await second.travel('tong-mon');
   assert.equal(left.message,undefined);
   assert.deepEqual(left.position,{x:plaza.x,y:plaza.y});

@@ -1,4 +1,6 @@
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
+import {playCombatCue} from '../effects/combat-sound.js';
+import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {drawConvergence} from '../effects/five-elements-fx.js';
 import {drawNameplate} from '../characters/nameplate.js';
 import {gameFont} from '../engine/game-font.js';
@@ -39,7 +41,7 @@ export function createTowerSession(player,options){
   const guardian=guardianArt && createGuardianRenderer(guardianArt);
   const featured=wolf || guardian;
   const court=wolfArt || guardianArt;
-  let victory,finalFrame,receivedAt=0,previousGuardian;
+  let victory,finalFrame,receivedAt=0,previousGuardian,lastArtifactCue;
   let last,ended=false,cx=0,cy=0,density=1,latest=0,warning,until=0;
   const numbers=[];
   function events(state){
@@ -66,6 +68,9 @@ export function createTowerSession(player,options){
     ctx.strokeText(text,x,y);
     ctx.fillStyle=color;
     ctx.fillText(text,x,y);
+  }
+  function artifactAge(extra=0){
+    return hero.artifactCast ? duel.elapsed()+extra-hero.artifactCast.at : Infinity;
   }
   function draw(time,fade=0){
     const reduced=reducedEffects.matches;
@@ -166,6 +171,22 @@ export function createTowerSession(player,options){
       if(beast && !victory) drawBeastImpacts(ctx,state.attacks,reduced);
       if(cobra && !victory) drawCobraImpacts(ctx,focus,state.attacks,reduced);
       if((mountain || king) && !victory) drawMountainImpacts(ctx,state.attacks,reduced);
+      // Use the duel clock across repeated snapshots. Only interpolate the gap between packets.
+      const cast=hero.artifactCast;
+      const age=artifactAge(victory?.age??(send?clamp(time-receivedAt,0,.08):0));
+      if(!finalFrame && cast && age>=0 && age<1.6) {
+        if(lastArtifactCue!==cast.at) {
+          lastArtifactCue=cast.at;
+          playCombatCue('bao-'+cast.id);
+        }
+        drawArtifactSkill(ctx,{...cast,x:hero.x,y:hero.y,age},reduced);
+        if(age<1 && cast.shield>0) {
+          ctx.save();
+          ctx.globalAlpha=clamp((1-age)*4,0,1);
+          label('Khiên +'+Math.round(cast.shield),hero.x+32,hero.y-30-(reduced?0:age*22),'#ffe699',10);
+          ctx.restore();
+        }
+      }
       effects.drawCombatMotes();
       effects.drawPowder();
       if(mountain || panther || king) {
@@ -195,8 +216,9 @@ export function createTowerSession(player,options){
       ctx.restore();
       for(const n of numbers){
         const age=state.elapsed-n.at;
-        const side=featured && n.type==='hurt' && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
-        const offset=n.type==='hurt'?30:king?(n.enemyId===lead.id?143:80):beast && n.enemyId!==lead.id?74:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
+        const onHero=n.type==='hurt' || n.skill==='artifact';
+        const side=featured && onHero && focus?(focus.x>=n.x?-38:38):((n.id%3)-1)*15;
+        const offset=onHero?30:king?(n.enemyId===lead.id?143:80):beast && n.enemyId!==lead.id?74:mountain?120+focus.lift:n.type==='heal'?30:wolf?78:bear?112:guardian?101:30;
         ctx.globalAlpha=clamp((.78-age)*4,0,1);
         label((n.type==='heal'?'+':n.type==='hurt'?'−':'')+Math.ceil(n.amount)+(n.critical?'!':''),
           Math.round(n.x+side),Math.round(n.y-offset-age*51),
@@ -227,9 +249,10 @@ export function createTowerSession(player,options){
     victory.last=now;
     victory.age+=dt;
     duel.advanceVictory(dt);
-    // Wait for the actual sword trails, projectiles and five-element burst.
+    // Give a finishing artifact strike time to land before the guardian fades.
     // Passive buffs do not postpone the collapse.
-    if(!featured || victory.fall || (victory.age>=.12 && !combat.hasAttackAnimation() && !hero.ngBurst)) {
+    if(!featured || victory.fall || (victory.age>=.12 && !combat.hasAttackAnimation() &&
+        !hero.ngBurst && artifactAge(victory.age)>=.68)) {
       victory.fall=clamp(victory.fall+dt/(featured?fallSeconds:.56),0,1);
     }
     if(victory.fall>=1 && victory.done) return victory.done();

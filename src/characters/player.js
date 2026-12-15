@@ -26,7 +26,7 @@ export function createPlayer(tier = mortalTier, {
   const player = {
     ...character,
     tier,
-    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements),
+    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements, equipment.artifacts),
     cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootTiers:{}, rootFragments:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
@@ -80,7 +80,7 @@ export function applyPlayerTier(hero, tier) {
   if (player.tier === tier) return false;
   player.tier = tier;
   const {equipped, enhancements} = player.equipment;
-  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements));
+  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements, player.equipment.artifacts));
   return true;
 }
 

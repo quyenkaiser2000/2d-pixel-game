@@ -7,6 +7,7 @@ import {costumeArtReady,talismanArtReady} from './costume-art.js';
 import {drawTiger,drawTigerCompanion} from './tiger-art.js';
 import {equippedHuntLook} from './hunt-cosmetics.js';
 import {drawFrostPrint} from '../effects/hunt-appearance.js';
+import {drawArtifactOrbit} from '../effects/artifact-orbit.js';
 import {drawFiveElementsAura} from '../effects/five-elements-fx.js';
 import {createConRenderer} from './con-swim.js';
 import {craneMounts,isCrane,isDeer,isTiger,isMounted} from './mounts.js';
@@ -49,15 +50,20 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   const {fight,dash,dashDuration,afterimages,dashGhosts}=combat;
   const swordAura=createEquippedSwordAura(ctx);
   const drawDrapery=createDrapery(ctx,atlases.swordSilk,hero);
-  const drawBlade=createHeldSwordArt(atlases);
+  const equippedSword=()=>getEquipmentItem(hero.player.equipment.equipped.weapon);
+  const drawBlade=createHeldSwordArt(atlases,()=>equippedSword()?.gradeId);
   const drawHitPose=createHitPoseRenderer(ctx,atlases.hitPoses,hero,drawBlade);
-  const heroine=createHeroineArt(ctx,atlases,hero.player);
+  function drawAura(weapon,gx,gy,tx,ty,time) {
+    const item=equippedSword();
+    swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches,item?.gradeId);
+  }
+  const heroine=createHeroineArt(ctx,atlases,hero.player,drawAura);
   // A costume is drawn once its sheets have loaded; until then the plain look.
   const costumeActive=()=>(hero.player.appearance==='female' ||
     (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin)) && costumeArtReady(atlases,hero.player);
   let swordsman;
   const poses=()=>costumeActive() ? heroine : swordsman ??= createSwordsmanPoses(ctx,atlases,
-    (weapon,gx,gy,tx,ty,time)=>swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches),drawBlade);
+    drawAura,drawBlade);
   const meditation=createMeditationArt(ctx,atlases.heroMeditation,reducedEffects);
   function drawHeroineMeditation(frame) {
     ctx.save();
@@ -71,7 +77,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
 
   let drawKunCompanion;
   function equippedSwordVisual() {
-    return getEquipmentItem(hero.player.equipment.equipped.weapon)?.visualId;
+    return equippedSword()?.visualId;
   }
 
   function visibleSwordVisual() {
@@ -344,6 +350,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const showHitPose = hit && (hit.down ? age < hit.down || !acting :
       !acting || (hit.heavy || !sword) && age < 105);
     drawCultivationRite(now, false);
+    drawArtifactOrbit(ctx,hero,now,reducedEffects.matches,crowded());
     ctx.save();
     // Keep input and ground position live while the posed sprite reacts to contact.
     if (sword && hit && !showHitPose && !hit.down && !reducedEffects.matches && age<90) {

@@ -163,16 +163,22 @@
   /* Center of the curled fingers in the 192×384 portrait. */
   left: 21.6%;
   top: 52.7%;
-  width: 62%;
+  width: 57%;
   height: auto;
   image-rendering: pixelated;
   transform-origin: var(--sword-grip-x) var(--sword-grip-y);
   transform: translate(calc(-1 * var(--sword-grip-x)), calc(-1 * var(--sword-grip-y))) rotate(var(--sword-angle));
 }
 
-[data-equipment-character-sword][data-visual-id="hoang-cuc-weapon"] {
-  /* Crop the loose tassel in the held pose, where the icon is upside down. */
-  clip-path: polygon(0 0, 100% 0, 100% 73.4%, 33.8% 73.4%, 33.8% 100%, 0 100%);
+[data-equipment-character-sword][data-grade="trung"] {
+  filter: drop-shadow(0 0 2px color-mix(in srgb,var(--blade-light,#83dcff) 52%,transparent));
+}
+[data-equipment-character-sword][data-grade="thuong"] {
+  filter: drop-shadow(0 0 2px var(--blade-light,#e0b0ff));
+}
+[data-equipment-character-sword][data-grade="cuc"] {
+  filter: drop-shadow(0 0 2px var(--blade-light,#ffdb87))
+          drop-shadow(0 0 5px color-mix(in srgb,var(--blade-light,#ffdb87) 60%,transparent));
 }
 
 [data-equipment-character-grip] {
@@ -249,19 +255,31 @@
   inset: 0;
   pointer-events: none;
   content: '';
+  --edge: linear-gradient(var(--filigree, currentColor) 0 0);
+  --glass: linear-gradient(var(--inlay, transparent) 0 0);
+  --corner-dot: linear-gradient(var(--filigree, transparent) 0 0);
   background:
-    linear-gradient(currentColor, currentColor) top left / 6px 2px,
-    linear-gradient(currentColor, currentColor) top left / 2px 6px,
-    linear-gradient(currentColor, currentColor) top right / 6px 2px,
-    linear-gradient(currentColor, currentColor) top right / 2px 6px,
-    linear-gradient(currentColor, currentColor) bottom left / 6px 2px,
-    linear-gradient(currentColor, currentColor) bottom left / 2px 6px,
-    linear-gradient(currentColor, currentColor) bottom right / 6px 2px,
-    linear-gradient(currentColor, currentColor) bottom right / 2px 6px;
+    var(--edge) top left / var(--corner,6px) 2px,
+    var(--edge) top left / 2px var(--corner,6px),
+    var(--edge) top right / var(--corner,6px) 2px,
+    var(--edge) top right / 2px var(--corner,6px),
+    var(--edge) bottom left / var(--corner,6px) 2px,
+    var(--edge) bottom left / 2px var(--corner,6px),
+    var(--edge) bottom right / var(--corner,6px) 2px,
+    var(--edge) bottom right / 2px var(--corner,6px),
+    var(--corner-dot) left 3px top 3px / 2px 2px,
+    var(--corner-dot) right 3px top 3px / 2px 2px,
+    var(--corner-dot) left 3px bottom 3px / 2px 2px,
+    var(--corner-dot) right 3px bottom 3px / 2px 2px,
+    var(--glass) left center / 2px 8px,
+    var(--glass) right center / 2px 8px,
+    var(--glass) left center / var(--facet, 0px) 4px,
+    var(--glass) right center / var(--facet, 0px) 4px;
   background-repeat: no-repeat;
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="ha"]),
+.equipment-icon-frame:has(> img[data-grade="ha"]),
 .equipment-set-grade[data-grade="ha"],
 [data-forge-grade="ha"] {
   --grade-rim: #5aab72;
@@ -270,6 +288,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="trung"]),
+.equipment-icon-frame:has(> img[data-grade="trung"]),
 .equipment-set-grade[data-grade="trung"],
 [data-forge-grade="trung"] {
   --grade-rim: #5e9ed5;
@@ -278,6 +297,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="thuong"]),
+.equipment-icon-frame:has(> img[data-grade="thuong"]),
 .equipment-set-grade[data-grade="thuong"],
 [data-forge-grade="thuong"] {
   --grade-rim: #b184df;
@@ -286,6 +306,7 @@
 }
 
 :is(.equipment-choice, .equipment-inspect-overview, .forge-choice, .forge-plan):has(img[data-grade="cuc"]),
+.equipment-icon-frame:has(> img[data-grade="cuc"]),
 .equipment-set-grade[data-grade="cuc"],
 [data-forge-grade="cuc"] {
   --grade-rim: #e98b37;
@@ -293,8 +314,28 @@
   --grade-shade: #603622;
 }
 
-.equipment-icon-frame:has(> img[data-grade="cuc"]:not([hidden])) {
-  box-shadow: inset 0 0 0 1px #472719, inset 0 0 0 2px #b75c2c66, 0 0 7px #e98b374a;
+.equipment-icon-frame:has(> img[data-grade="trung"]) { --inlay: #77ceff }
+.equipment-icon-frame:has(> img[data-grade]:not([hidden])) {
+  color: var(--grade-light);
+  background:
+    radial-gradient(ellipse at 50% 108%,color-mix(in srgb,var(--grade-rim) 40%,transparent),transparent 57%),
+    radial-gradient(circle at 48% 42%,var(--grade-shade),#111724 84%);
+}
+.equipment-icon-frame > img[data-grade] { filter: drop-shadow(0 2px 0 #091020b3) }
+.equipment-icon-frame > img:is([data-grade="thuong"],[data-grade="cuc"]) {
+  filter: drop-shadow(0 2px 0 #0e0c1c) drop-shadow(0 0 3px color-mix(in srgb,var(--grade-rim) 63%,transparent));
+}
+.equipment-icon-frame:has(> img:is([data-grade="thuong"],[data-grade="cuc"])) {
+  --corner: 9px;
+  --inlay: var(--grade-light);
+  --filigree: #ffdb87;
+  --facet: 3px;
+  box-shadow: inset 0 0 0 1px #14121f, inset 0 0 0 2px var(--grade-shade), inset 0 0 8px var(--grade-shade);
+}
+.equipment-icon-frame:has(> img[data-grade="cuc"]) {
+  --facet: 4px;
+  --filigree: #fff8bd;
+  box-shadow: inset 0 0 0 1px #472719, inset 0 0 12px #fb833353, 0 0 6px #e98b374a;
 }
 
 @property --equipment-shimmer-angle {
@@ -323,6 +364,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   /* One angle keeps the highlight aligned even when the inventory is rebuilt. */
+  :is(#item-workspace, .item-detail)[open]:has(.equipment-icon-frame > img[data-grade="cuc"]),
   #feature-dialog[open]:has([data-hud-panel]:not([hidden]) .equipment-icon-frame > img[data-grade="cuc"]:not([hidden])) {
     animation: equipment-orange-shimmer 3.6s linear infinite;
   }
@@ -390,6 +432,7 @@
 
 .equipment-items {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
   max-block-size: 280px;
   overflow-y: auto;
   padding: 3px;

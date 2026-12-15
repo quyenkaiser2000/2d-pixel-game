@@ -1,3 +1,4 @@
+import {activeArtifact} from '../characters/artifact-catalog.js';
 import {
   bagCapacity, bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, collectEquipmentSets, equipmentSlots, getEnhancedItemStats, getEnhancementLevel, getEquipmentItem, getEquipmentSet, previewEquipment
 } from '../characters/equipment.js';
@@ -76,7 +77,7 @@ export function showItemImage(image, item) {
   else delete image.dataset.grade;
   const visualId = item.visualId ?? item.id;
   image.dataset.visualId = visualId;
-  const source = new URL(`../../assets/ui/equipment/${visualId}.png`, import.meta.url).href;
+  const source = new URL(`../../assets/ui/equipment/${visualId}.png?v=regalia1`, import.meta.url).href;
   if (image.src !== source) image.src = source;
 }
 
@@ -88,6 +89,7 @@ function renderCharacterWeapon(portrait, sword, grip, player, weapon) {
   showItemImage(sword, pose && weapon);
   grip.hidden = !pose;
   if (!pose) return;
+  sword.style.setProperty('--blade-light',pose.light);
   sword.style.setProperty('--sword-grip-x', `${pose.grip[0] / 64 * 100}%`);
   sword.style.setProperty('--sword-grip-y', `${pose.grip[1] / 64 * 100}%`);
   sword.style.setProperty('--sword-angle', `${pose.portraitAngle}deg`);
@@ -108,6 +110,9 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
   panel.innerHTML = `
     <div class="equipment-summary">
       <span data-equipment-realm></span>
+      <button type="button" class="bao-open" data-open-artifacts>
+        <img alt=""><span>Pháp Bảo</span><small></small> ›
+      </button>
       <span class="equipment-power" aria-live="polite">Chiến lực <strong data-equipment-power></strong>
         <span class="equipment-power-change" data-equipment-power-change hidden></span>
       </span>
@@ -354,6 +359,10 @@ export function bindEquipmentPanel(panel, {changeEquipment, buyBagSlots}) {
     activeHero = hero;
     const {player} = hero;
     const {inventory, equipped} = player.equipment;
+    const relic=activeArtifact(player.equipment);
+    const link=panel.querySelector('[data-open-artifacts]');
+    link.querySelector('img').src=new URL('../../assets/ui/artifacts/'+(relic?.id??'thanh-lien')+'.png',import.meta.url).href;
+    link.querySelector('small').textContent=relic ? relic.name+' · Tầng '+relic.level : 'Chưa trang bị';
     const wornId = equipped[selectedSlot];
     renderCharacterWeapon(characterImage, heldSword, swordGrip, player, getEquipmentItem(equipped.weapon));
     panel.querySelector('[data-equipment-realm]').textContent = player.tier.label;

@@ -14,6 +14,7 @@ import {openAccountStore} from './account-store.mjs';
 import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
+import {activeArtifact, applyArtifact, canUseArtifact} from '../src/characters/artifacts.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
 import {chapterOneKey, chapterOneView, featureUnlocked, recordInitiationLesson} from '../src/quests/chapter-one.js';
 import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
@@ -28,6 +29,7 @@ import {characterAppearance, startingAppearance} from '../src/characters/appeara
 export function publicProfile(progress) {
   const {player} = restorePlayer(progress);
   const vacant=mountStableSlots(player).includes(null);
+  const equippedArtifact=activeArtifact(player.equipment);
   return {
     stats:player.stats,
     realm:player.tier.label,
@@ -43,6 +45,7 @@ export function publicProfile(progress) {
     tiger:tigerProfile(player)??null,
     mountSlotFree:vacant,
     huntLooks:activeHuntLooks(player.equipment.materials),
+    artifact:equippedArtifact && canUseArtifact(player.tier,equippedArtifact) ? [equippedArtifact.id,equippedArtifact.level] : null,
     learnedSkills:player.skillBook.snapshot().learned,
     sword:player.skillBook.sword.snapshot()
   };
@@ -110,11 +113,11 @@ function sessionHash(req) {
   return token && /^[a-f0-9]{64}$/.test(token) ? hash(token) : null;
 }
 
-export async function createAccountApi(file, legacyFile, {databaseUrl = process.env.DATABASE_URL, store: given} = {}) {
+export async function createAccountApi(file, legacyFile, {databaseUrl = process.env.DATABASE_URL, store: given, trialName} = {}) {
   // Có DATABASE_URL (Supabase) thì lưu trên Postgres, không thì dùng SQLite cục bộ như cũ.
   const store = given ?? (databaseUrl
     ? openPostgresAccountStore(await connectPostgres(databaseUrl))
-    : await openAccountStore(file, legacyFile));
+    : await openAccountStore(file, legacyFile, trialName));
   const attempts = new Map();
   const passwordSlots = createPasswordSlots();
   const tooManyLogins = () => new RequestError(429, 'Quá nhiều yêu cầu đăng nhập. Vui lòng thử lại sau.');
@@ -179,11 +182,20 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       if ((tab || bound) && (!isPlayTab(tab) || !digest || bound!==binding(digest))) playError(401);
       if (req.method === 'GET' && path === '/api/account') {
         const account = await store.authenticated(digest);
-        send(res, 200, {account:account ? {...await store.publicAccount(account),session:binding(digest)} : null});
+        send(res, 200, {account:account ? {...await store.publicAccount(account),...(store.trialId && account.id===store.trialId && {localAdmin:true}),session:binding(digest)} : null});
         return;
       }
       const site = req.headers['sec-fetch-site'];
       if (site && !['same-origin', 'none'].includes(site)) throw new RequestError(403, 'Yêu cầu không cùng nguồn.');
+      if (req.method==='POST' && path==='/api/local-admin' && store.trialId) {
+        if (!tab || req.socket.remoteAddress!=='127.0.0.1') throw new RequestError(403,'Chỉ dùng ở máy local.');
+        const result=store.administer(digest,tab,await readJson(req));
+        if (result.status!==200) throw new RequestError(result.status,'Kiểm tra phiên chơi, số lượng và lựa chọn.');
+        const account=await store.authenticated(digest);
+        accountApi.onProgressSaved?.(account.username,publicProfile(result.progress));
+        send(res,200,{revision:result.revision});
+        return;
+      }
       if (req.method === 'POST' && (path === '/api/login' || path === '/api/register')) {
         const register = path === '/api/register';
         const {account, token} = await credentials(req, await readJson(req), register);
@@ -343,7 +355,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         accountApi.onCharacterSaved?.(account.username, character);
         return;
       }
-      if (req.method === 'POST' && (path === '/api/forge' || path === '/api/forge/sell')) {
+      if (req.method === 'POST' && (path === '/api/forge' || path === '/api/forge/sell' || path === '/api/artifact')) {
         const account = await store.authenticated(digest);
         if (!account) throw new RequestError(401, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.');
         const body = await readJson(req);
@@ -351,12 +363,13 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const saved = await store.publicAccount(account);
         if (body.revision !== saved.revision) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         const {player, location} = restorePlayer(saved.progress);
-        const selling = path === '/api/forge/sell';
+        const artifact = path === '/api/artifact';
+        const forging = path === '/api/forge';
         const count = body.count === undefined ? 1 : body.count;
-        if (!selling && !(Number.isSafeInteger(count) && count >= 1 && count <= maxBatchSize)) {
+        if (forging && !(Number.isSafeInteger(count) && count >= 1 && count <= maxBatchSize)) {
           throw new RequestError(400, 'Số lần chế không hợp lệ.');
         }
-        const trainingRecipe = !selling && body.recipeId === trainingForgeRecipe;
+        const trainingRecipe = forging && body.recipeId === trainingForgeRecipe;
         const lesson = trainingRecipe && chapterOneView(player);
         if (lesson?.step === 'lesson-wear-forged' && lesson.forgeItem) {
           const item = getEquipmentItem(lesson.forgeItem);
@@ -366,7 +379,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         }
         const training = lesson?.step === 'lesson-craft';
         const options = {mode:body.mode, useBooster:body.useBooster === true};
-        const result = selling ? sellForgedItem(player, body.itemId)
+        const result = artifact ? applyArtifact(player,{action:body.action,id:body.id})
+          : !forging ? sellForgedItem(player, body.itemId)
           : training ? craftEquipment(player, trainingForgeRecipe, {mode:'forge', useBooster:true})
           : count === 1 ? craftEquipment(player, body.recipeId, options)
           : craftEquipmentBatch(player, body.recipeId, {...options, count});
@@ -379,8 +393,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {result, revision, equipment:progress.equipment, currency:progress.currency,
           ...(advanced ? {chapter:progress.journeys[chapterOneKey]} : {})});
-        accountApi.onProgressSaved?.(account.username, publicProfile(progress));
-        if (!selling) {
+        accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:artifact});
+        if (forging) {
           for (const item of result.items ?? [result.item]) {
             if (item?.gradeId === 'thuong') {
               const displayName = saved.character?.legacy ? account.username : saved.character?.name ?? account.username;

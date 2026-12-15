@@ -16,25 +16,55 @@ const regionalIcons=new Set([
   'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
 ]);
 
-const materialAliases={
-  'tan-trang-kiem-pho':'ban-ve','hac-bi-kip-vu-ho':'ban-ve',
-  'tung-moc-chi-tuy':'tung-moc-tam','dai-hoi-xuan-dan':'hoi-xuan-tan','hai-linh-khi-dan':'hoi-khi-tan','lam-trieu-tan':'duong-tuc-tan',
-  'ngoc-linh-ngu':'trieu-ngoc',
-  'ngoc-van-ly':'lien-tam-chau','ngoc-linh-kinh':'bang-mach-tinh-hach','an-hai-kinh':'vo-hai-loa','ngoc-hai-luu':'hai-linh-chau',
-  'an-san-con':'an-kiem-dau','alchemy:core':'fang','root-fragment':'linh-lo','alchemy:frost':'bang-mach-tinh-hach','herb':'linh-lo',
-  'moi-thuan-ho':'thanh-lien-tu','ho-nha-thach':'truc-bi','ho-ngoc-so-khai':'linh-lo',
-  'ho-an-lam':'tung-moc-tam','ho-an-huyen':'bang-mach-tinh-hach','ho-an-than':'lien-tam-chau',
-  'ho-phach':'trieu-ngoc','ho-bi-kip-loi-anh':'ban-ve',
-  'moi-thuan-loc':'thanh-lien-tu','son-loc-thao':'truc-bi','loc-ngoc-so-khai':'linh-lo',
-  'loc-qua-rung':'tung-moc-tam','loc-ngoc-bach':'bang-mach-tinh-hach','loc-an-tien':'lien-tam-chau',
-  'loc-ngoc-truc':'trieu-ngoc','loc-bi-kip-van-bo':'ban-ve'};
+const extraIcons = new Set([
+  "tan-trang-kiem-pho",
+  "hac-bi-kip-vu-ho",
+  "tung-moc-chi-tuy",
+  "dai-hoi-xuan-dan",
+  "hai-linh-khi-dan",
+  "lam-trieu-tan",
+  "ngoc-linh-ngu",
+  "ngoc-van-ly",
+  "ngoc-linh-kinh",
+  "an-hai-kinh",
+  "ngoc-hai-luu",
+  "an-san-con",
+  "moi-thuan-ho",
+  "ho-nha-thach",
+  "ho-ngoc-so-khai",
+  "ho-an-lam",
+  "ho-an-huyen",
+  "ho-an-than",
+  "ho-phach",
+  "ho-bi-kip-loi-anh",
+  "moi-thuan-loc",
+  "son-loc-thao",
+  "loc-ngoc-so-khai",
+  "loc-qua-rung",
+  "loc-ngoc-bach",
+  "loc-an-tien",
+  "loc-ngoc-truc",
+  "loc-bi-kip-van-bo"
+]);
+const dailyMaterials = new Map([
+  ['alchemy:core', 'core'], ['alchemy:frost', 'frost'], ['alchemy:herb', 'herb'], ['herb', 'herb'],
+  ...['linh-thach', 'linh-thiet', 'cuc-linh-tuy', 'thuc-an-linh-thu', 'phu-ho-ren', 'root-fragment'].map(id => [id, id])
+]);
+const mountMaterials = new Map([
+  ['hac-vuot-gio', 'vu'], ['hac-tien-vu', 'vu'], ['hac-bi-kip-dan-phong', 'bi-kip'],
+  ['thuy-lan', 'thuy-lan']
+]);
 export function materialIconUrl(id) {
-  if (id==='thuy-lan') return new URL('../../assets/ui/mounts/thuy-lan.webp',import.meta.url).href;
-  id=materialAliases[id]??id;
+  const mount = mountMaterials.get(id);
+  if (mount) return new URL('../../assets/ui/mounts/' + mount + '.webp?v=pixel2', import.meta.url).href;
+  if (id === 'hac-van-thach') id = 'trieu-ngoc';
+  const reward = dailyMaterials.get(id);
+  if (reward) return new URL('../../assets/ui/daily/' + reward + '.png?v=pixel2', import.meta.url).href;
+  if (extraIcons.has(id)) return new URL('../../assets/ui/loot/' + id + '.png?v=pixel2',import.meta.url).href;
   if (regionalIcons.has(id) || id?.startsWith('ban-ve-')) {
-    return new URL(`../../assets/ui/loot/${id.startsWith('ban-ve-')?'ban-ve':id}.png`,import.meta.url).href;
+    return new URL(`../../assets/ui/loot/${id.startsWith('ban-ve-')?'ban-ve':id}.png?v=pixel2`,import.meta.url).href;
   }
-  return new URL(`../../assets/ui/forge/${forgeIcons.has(id)?id:'frost'}.png`,import.meta.url).href;
+  return new URL(`../../assets/ui/forge/${forgeIcons.has(id)?id:'frost'}.png?v=pixel2`,import.meta.url).href;
 }
 
 export function materialIcon(id) {

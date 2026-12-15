@@ -1,7 +1,9 @@
+import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon,sqliteLootSchema} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
+import {artifacts,restoreArtifacts} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
@@ -17,6 +19,30 @@ import {chapterOneKey, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {iceVeinMapId, positionScale} from '../src/maps/dong-bang-mach/layout.js';
 import {addWorldBossDamage,loadWorldBoss,loadWorldBossResult,saveWorldBoss,sqliteWorldBossSchema,worldBossContributions} from './world-boss.mjs';
 import {eliminateDungeonRun,enterDungeonRun,findDungeonRun,finishDungeonRun,saveDungeonPosition,managePartyDungeons,runSqlite,sqlitePartySchema} from './party-dungeons.mjs';
+
+// SQLite and Postgres share the same inventory schema. Keep the reserved
+// rows private to storage so artefact levels never appear as loot or reagents.
+export function* inventoryRows(equipment) {
+  yield* Object.entries(equipment.materials);
+  for (const [id, level] of Object.entries(equipment.artifacts.levels)) {
+    yield ['bao-'+id, level];
+    if (equipment.artifacts.active === id) yield ['mac-bao-'+id, 1];
+  }
+}
+
+export function readInventory(rows) {
+  const materials = Object.fromEntries(rows.map(({material,quantity}) => [material,quantity]));
+  const levels = {};
+  let active = null;
+  for (const {id} of artifacts) {
+    const key = 'bao-'+id, equipped = 'mac-bao-'+id;
+    if (materials[key]) levels[id] = materials[key];
+    if (materials[equipped] === 1) active = id;
+    delete materials[key];
+    delete materials[equipped];
+  }
+  return {materials, artifacts:restoreArtifacts({levels,active})};
+}
 
 // Keep Ice Vein locations in the original coordinate units on disk.
 export function scaleStoredLocation(location, reading=false) {
@@ -259,11 +285,13 @@ export function readSpiritRoots(rows, quests = []) {
     convergenceAwakened:quests.some(({map,objective})=>map===convergenceRootRow && objective==='awakened')});
 }
 
-export async function openAccountStore(file, legacyFile) {
-  await mkdir(dirname(file), {recursive:true, mode:0o700});
-  const handle = await open(file, 'a', 0o600);
-  await handle.close();
-  const db = new DatabaseSync(file);
+export async function openAccountStore(file, legacyFile, trialName) {
+  if (!trialName) {
+    await mkdir(dirname(file), {recursive:true, mode:0o700});
+    const handle = await open(file, 'a', 0o600);
+    await handle.close();
+  }
+  const db = new DatabaseSync(trialName ? ':memory:' : file);
   try {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     db.exec(schema);
@@ -367,7 +395,7 @@ export async function openAccountStore(file, legacyFile) {
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
         cultivation.breakthroughPills, currency.linhThach, stored?.map ?? null, stored?.x ?? null, stored?.y ?? null);
       for (const clear of clearProgress) clear.run(id);
-      for (const [material, quantity] of Object.entries(equipment.materials)) {
+      for (const [material, quantity] of inventoryRows(equipment)) {
         if (quantity) insertMaterial.run(id, material, quantity);
       }
       const slots = new Map(Object.entries(equipment.equipped).map(([slot, item]) => [item, slot]));
@@ -397,7 +425,7 @@ export async function openAccountStore(file, legacyFile) {
           currency:{linhThach:character.spirit_stones},
           equipment:{
             inventory:items.map(({item}) => item),
-            materials:Object.fromEntries(materialsFor.all(id).map(({material,quantity}) => [material,quantity])),
+            ...readInventory(materialsFor.all(id)),
             equipped:Object.fromEntries(items.filter(({slot}) => slot !== null).map(({item,slot}) => [slot,item])),
             enhancements:Object.fromEntries(items.filter(({enhancement}) => enhancement > 0).map(({item,enhancement}) => [item,enhancement]))
           },
@@ -412,7 +440,7 @@ export async function openAccountStore(file, legacyFile) {
     const publicAccount = account => transaction(() => readAccount(account), true);
 
     const imported = db.prepare('SELECT name FROM migrations WHERE name = ?');
-    if (legacyFile && !imported.get(legacyMigration)) {
+    if (!trialName && legacyFile && !imported.get(legacyMigration)) {
       let legacy;
       try {
         legacy = JSON.parse(await readFile(legacyFile, 'utf8'));
@@ -432,7 +460,47 @@ export async function openAccountStore(file, legacyFile) {
       });
     }
 
+    // The admin instance has no writable handle to the on-disk database.
+    let trialId,original;
+    if (trialName) {
+      const source=new DatabaseSync(file,{readOnly:true});
+      try {
+        trialId=source.prepare('SELECT account_id FROM character_appearances WHERE name=?').get(trialName)?.account_id;
+        if (!trialId) throw Error('Không tìm thấy nhân vật thử nghiệm.');
+        for(const table of ['accounts','sessions','character_appearances','characters','inventory','equipment','skills','spirit_roots','quest_progress']) {
+          const column=table==='accounts'?'id':'account_id';
+          for(const row of source.prepare('SELECT * FROM '+table+' WHERE '+column+'=?').all(trialId)) {
+            const values=Object.values(row);
+            db.prepare('INSERT INTO '+table+' VALUES ('+values.map(()=>'?').join(',')+')').run(...values);
+          }
+        }
+      } finally {source.close();}
+      original=readAccount({id:trialId});
+      if (!original.progress) throw Error('Nhân vật chưa có tiến độ.');
+      const p=normalize(original.progress);
+      const first=grantTrial(grantTrial(p,{action:'artifacts'}),{action:'tier',tier:'truc-co-1'});
+      writeProgress(trialId,original.revision+1,first);
+    }
+    function normalize(progress) {
+      const {player,location}=restorePlayer(progress);
+      return snapshotPlayer(player,location);
+    }
+    function administer(hash,tab,body) {
+      return transaction(()=>{
+        const account=session.get(hash,Date.now());
+        if (!trialId || !account || account.id!==trialId || !tab || !allowed(trialId,hash,tab)) return {status:403};
+        const saved=readAccount(account);
+        if (saved.revision!==body.revision) return {status:409};
+        const progress=body.action==='reset' ? normalize(original.progress) : grantTrial(normalize(saved.progress),body);
+        if (!progress) return {status:400};
+        db.prepare('DELETE FROM spirit_roots WHERE account_id=?').run(trialId);
+        deletePlay.run(trialId);
+        writeProgress(trialId,saved.revision+1,progress);
+        return {status:200,revision:saved.revision+1,progress:readAccount(account).progress};
+      });
+    }
     return {
+      ...(trialId && {trialId,administer}),
       lookup:username => lookup.get(username),
       authenticated:hash => session.get(hash, Date.now()),
       publicAccount,

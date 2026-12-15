@@ -23,6 +23,8 @@
   <link rel="stylesheet" href="./src/ui/progression-debug.css">
   <link rel="stylesheet" href="./src/ui/spirit-roots-panel.css">
   <link rel="stylesheet" href="./src/ui/equipment-panel.css">
+  <link rel="stylesheet" href="./src/ui/artifact-panel.css">
+  <link rel="stylesheet" href="./src/ui/local-admin.css">
   <link rel="stylesheet" href="./src/ui/forge-panel.css">
   <link rel="stylesheet" href="./src/ui/alchemy-panel.css">
   <link rel="stylesheet" href="./src/ui/forge-dialog.css">
@@ -209,27 +211,12 @@
       <div class="minimap-tools" role="group" aria-label="Tính năng">
         <button id="daily-button" type="button" aria-label="Nhật Vụ hằng ngày" title="Nhật Vụ hằng ngày"
           aria-haspopup="dialog" aria-controls="daily-dialog" hidden>
-          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
-            <path fill="#7a3a29" d="M6 5h20v3H6zM6 24h20v3H6z"/>
-            <path fill="#d17846" d="M5 6h2v20H5zM25 6h2v20h-2z"/>
-            <path fill="#f3e2b4" d="M8 8h16v16H8z"/>
-            <path fill="#c9ad74" d="M8 22h16v2H8zM22 8h2v16h-2z"/>
-            <path fill="#305158" d="M10 11h10v2H10zM10 15h8v2H10zM10 19h6v2H10z"/>
-            <path fill="#e0473d" d="M19 17h4v4h-4zM20 16h2v6h-2zM18 18h6v2h-6z"/>
-            <path fill="#ffd75f" d="M20 18h2v2h-2z"/>
-          </svg>
-          <span>Hằng ngày</span>
+          <img src="./assets/ui/daily/daily.png" width="48" height="48" alt="">
+          <span>Nhật Vụ</span>
         </button>
         <button id="checkin-button" type="button" aria-label="Điểm danh tháng" title="Điểm danh tháng"
           aria-haspopup="dialog" aria-controls="checkin-dialog" hidden>
-          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
-            <path fill="#7a3a29" d="M5 6h22v2H5zM5 26h22v2H5zM5 6h2v22H5zM25 6h2v22h-2z"/>
-            <path fill="#e0473d" d="M7 8h18v4H7z"/>
-            <path fill="#f3e2b4" d="M7 12h18v14H7z"/>
-            <path fill="#305158" d="M10 4h2v6h-2zM20 4h2v6h-2z"/>
-            <path fill="#c9ad74" d="M9 14h3v3H9zM14 14h3v3h-3zM19 14h3v3h-3zM9 19h3v3H9zM14 19h3v3h-3z"/>
-            <path fill="#3f9a4f" d="M18 21h2v2h-2zM20 23h2v2h-2zM22 21h2v2h-2zM24 19h2v2h-2z"/>
-          </svg>
+          <img src="./assets/ui/daily/checkin.png" width="48" height="48" alt="">
           <span>Điểm danh</span>
         </button>
         <button id="world-boss-button" type="button" aria-label="Boss thế giới" title="Boss thế giới"
@@ -455,8 +442,37 @@
     </div>
     <p class="item-workspace-status" role="status" data-item-status></p>
   </dialog>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><symbol id="daily-summit" viewBox="0 0 1200 168" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#102139"/><stop offset=".65" stop-color="#377575"/><stop offset="1" stop-color="#77af95"/></linearGradient>
+ <linearGradient id="shade"><stop stop-color="#071621" stop-opacity=".2"/><stop offset=".37" stop-color="#091c29" stop-opacity=".91"/><stop offset=".63" stop-color="#091c29" stop-opacity=".91"/><stop offset="1" stop-color="#071621" stop-opacity=".12"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#ffffcd"/><stop offset=".3" stop-color="#fde9a0" stop-opacity=".68"/><stop offset="1" stop-color="#ffecac" stop-opacity="0"/></radialGradient>
+ <g id="roof">
+  <path fill="#081726" stroke="#d8ac65" stroke-width="1.8" d="M-50-18Q-41-5-16-17L0-27 16-17Q42-5 50-18L43-7 25-2H-25L-43-7Z"/>
+  <path fill="#347376" d="M-40-11Q-21-9 0-25Q22-9 40-11L23-7H-23Z"/>
+  <path fill="#102532" d="M-27-3H27V20H-27Z"/>
+  <path stroke="#fdd990" stroke-width="4" d="M-18 1v10m6-10v10m9-10v10m6-10v10m9-10v10m6-10v10"/>
+ </g>
+ <g id="hall"><path stroke="#edc177" stroke-width="2" d="M0-69v41"/><use href="#roof" transform="translate(0 -36) scale(.59)"/><use href="#roof" transform="translate(0 -20) scale(.8)"/><use href="#roof"/><path fill="#071927" d="M-38 14H38L55 33H-55Z"/></g>
+ <g id="pine" fill="#09222a"><path d="M-6 0L2-38-1-61 4-84 4-58 10-34 4 0M3-30L-20-43-32-56-14-45 5-39M3-52L22-62 34-74 23-58 4-46"/>
+ <path d="M-49-48q3-11 11-10 5-9 12-5 9-3 12 6 11-2 14 7l-16 2-9-2-8 4zM8-62q3-10 13-10 4-10 14-6 6-4 9 4 10-1 13 8l-24 3-7-2zM-22-76q2-8 11-9 9-14 20-6 11-1 14 12l-22 1-5 3z"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1200v168H0z"/>
+<circle cx="224" cy="66" r="99" fill="url(#halo)"/><circle cx="224" cy="66" r="35" fill="#fff4c7"/>
+<path fill="#467974" d="M0 100L61 49 75 54 110 22 120 29 155 85 196 67 226 88 252 77 330 104 470 39 720 80 901 50 936 79 995 16 1014 24 1059 74 1150 36 1200 67V168H0Z"/>
+<path fill="#25525b" d="M0 72L51 30 86 81 119 52 129 57 142 87 188 109 241 90 303 41 315 45 365 120 800 90 868 19 880 42 906 64 961 112 1041 54 1086 75 1104 38 1135 9 1177 58 1200 41V168H0Z"/>
+<path fill="#b0edd6" opacity=".36" d="M0 93Q90 88 140 97L310 91 224 99 366 107 0 116ZM1200 68L977 73 1094 80 799 101 1200 87Z"/>
+<use href="#hall" transform="translate(137 114) scale(1.16)"/><use href="#hall" transform="translate(66 120) scale(.58)"/><use href="#hall" transform="translate(1044 104) scale(1.25)"/><use href="#hall" transform="translate(963 116) scale(.67)"/>
+<path fill="#102e38" d="M0 106L91 124 162 120 254 138 315 105 550 141 927 120 1067 117 1200 82V168H0Z"/>
+<use href="#pine" transform="translate(33 143) scale(1.45)"/><use href="#pine" transform="translate(1167 133) scale(-1.35 1.35)"/><use href="#pine" transform="translate(1104 133) scale(.85)"/>
+<path fill="url(#shade)" d="M0 0h1200v168H0z"/>
+<path fill="none" stroke="#f7d893" stroke-width="1.6" d="M0 159H360l22-7H522l12 6H666l12-6H818l22 7H1200M390 106H518q19 0 19-10c0-14-22-11-17-2q3 5 9 1M810 106H682q-19 0-19-10c0-14 22-11 17-2q-3 5-9 1M541 101q26-4 47 5-28 11-45 0M659 101q-26-4-47 5 28 11 45 0"/>
+<path fill="#83ffe1" stroke="#ffda81" stroke-width="2" d="M600 94l11 12-11 12-11-12Z"/>
+<path fill="#fff4bb" d="M334 29l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM892 59l2 5 5 2-5 2-2 5-2-5-5-2 5-2ZM797 21l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/>
+</symbol></svg>
   <dialog id="daily-dialog" class="hud-dialog daily-dialog" aria-labelledby="daily-heading">
     <header class="hud-dialog-heading">
+      <svg class="daily-scenery" aria-hidden="true"><use href="#daily-summit" width="100%" height="100%"/></svg>
       <h2 id="daily-heading">Nhật Vụ Tông Môn</h2>
       <button type="button" class="hud-dialog-close" aria-label="Đóng Nhật Vụ" autofocus>×</button>
     </header>
@@ -467,23 +483,27 @@
         <b class="daily-points" data-daily-points>0/100</b>
       </header>
       <div class="daily-track"><i data-daily-fill></i><ol data-daily-track></ol></div>
+      <p data-reward-detail aria-live="polite"></p>
     </section>
     <section class="daily-board" aria-labelledby="daily-board-title">
-      <h3 id="daily-board-title">7 việc hôm nay · làm theo thứ tự nào cũng được</h3>
+      <header><h3 id="daily-board-title">Nhiệm vụ hôm nay</h3><span data-summary></span></header>
       <ol class="daily-quests" data-daily-quests></ol>
     </section>
     <p class="daily-status" role="status" data-daily-status></p>
   </dialog>
   <dialog id="checkin-dialog" class="hud-dialog daily-dialog" aria-labelledby="checkin-heading">
     <header class="hud-dialog-heading">
-      <h2 id="checkin-heading">Điểm danh tháng</h2>
+      <svg class="daily-scenery" aria-hidden="true"><use href="#daily-summit" width="100%" height="100%"/></svg>
+      <h2 id="checkin-heading">Điểm danh</h2>
       <button type="button" class="hud-dialog-close" aria-label="Đóng Điểm danh" autofocus>×</button>
     </header>
+    <div class="daily-meta"><span data-month></span><span data-daily-reset></span></div>
     <section class="daily-checkin" aria-label="Lịch điểm danh">
       <header>
         <p class="daily-note" data-daily-checkin-note></p>
         <button type="button" class="daily-primary" data-daily-checkin>Điểm danh</button>
       </header>
+      <div class="daily-preview" aria-live="polite"></div>
       <ol class="daily-calendar" data-daily-calendar></ol>
     </section>
     <p class="daily-status" role="status" data-daily-status></p>
@@ -662,6 +682,7 @@
       </div>
     </section>
     <section data-hud-panel="equipment" hidden></section>
+    <section data-hud-panel="artifacts" class="bao-panel" hidden></section>
     <section data-hud-panel="craft" hidden></section>
     <section data-hud-panel="alchemy" class="forge-panel alchemy-panel" hidden>
       <div class="forge-workspace alchemy-workspace">

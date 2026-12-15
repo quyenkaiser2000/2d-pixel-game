@@ -4,6 +4,7 @@ import {craneJourney,restoreCraneRoster} from './crane.js';
 import {deerJourney,restoreDeerRoster} from './deer.js';
 import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
+import {restoreArtifacts} from './artifact-catalog.js';
 import {forgeBoosters} from './equipment-crafting.js';
 import {restoreIntroCultivation} from './intro-cultivation.js';
 import {bagBaseSize, bagMaxSize, canUseEquipment, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
@@ -31,7 +32,11 @@ export function snapshotPlayer(player, location) {
     currency: player.currency,
     skills: player.skillProgress,
     spiritRoots: player.spiritRoots,
-    equipment: {...player.equipment, materials:{...player.equipment.materials, [bagExtraKey]:player.equipment.bagExtra ?? 0}},
+    equipment: {
+      ...player.equipment,
+      artifacts:restoreArtifacts(player.equipment.artifacts),
+      materials:{...player.equipment.materials, [bagExtraKey]:player.equipment.bagExtra ?? 0}
+    },
     journeys: JSON.parse(JSON.stringify(player.journeys ?? {}, (_, value) =>
       value instanceof Set ? [...value] : value)),
     location
@@ -49,6 +54,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   const {equipment, cultivation, currency} = player;
   if(save?.tower) player.tower=restoreTower(save.tower);
   const savedEquipment = save?.equipment;
+  equipment.artifacts = restoreArtifacts(savedEquipment?.artifacts);
   equipment.inventory = Array.isArray(savedEquipment?.inventory)
     ? [...new Set(savedEquipment.inventory.filter(id => getEquipmentItem(id)))] : [];
   for (const id of [...Object.keys(equipment.materials), ...forgeBoosters.map(booster=>booster.id), ...studyPlans.map(plan=>learnedPlanKey(plan.id)), ...huntCosmetics.map(look=>huntLookKey(look.id))]) {
@@ -72,7 +78,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots, cultivation.progress, player.tier);
   cultivation.progress = cultivation.initiation.rootProgress[cultivation.initiation.element] ?? 0;
   currency.linhThach = count(save?.currency?.linhThach);
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements);
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts);
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];

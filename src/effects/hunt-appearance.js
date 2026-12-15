@@ -23,7 +23,7 @@ const illustrations=new Map();
 function getIllustration(id) {
   if (!illustrations.has(id)) {
     const image=new Image();
-    image.src=new URL(`../../assets/ui/loot/${id}.png`,import.meta.url).href;
+    image.src=new URL(`../../assets/ui/loot/${id}.png?v=pixel2`,import.meta.url).href;
     illustrations.set(id,image);
   }
   return illustrations.get(id);

@@ -25,7 +25,7 @@ export const swordsmanFiles = {
   diagonalDown: new URL('../../assets/characters/kiem-khach-chem-cheo-xuong.png', import.meta.url).href,
   diagonalWalk: new URL('../../assets/characters/kiem-khach-di-cheo.png', import.meta.url).href,
   ...Object.fromEntries(Object.keys(swordVisuals).map(id =>
-    [id, new URL(`../../assets/ui/equipment/${id}.png`, import.meta.url).href]))
+    [id, new URL(`../../assets/ui/equipment/${id}.png?v=regalia1`, import.meta.url).href]))
 };
 
 // Costume and talisman sheets are 10-19 MB each once decoded, so a map only

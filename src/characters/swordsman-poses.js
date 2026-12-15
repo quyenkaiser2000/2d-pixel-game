@@ -341,7 +341,7 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
   }
 
   function drawReadySword(facing,x,y,weapon) {
-    drawBlade(ctx,x,y,...swordAngle[facing],weapon);
+    return drawBlade(ctx,x,y,...swordAngle[facing],weapon);
   }
 
   const dashArt=createDashArt(ctx,images.heroDash,drawBlade,drawSwordAura);
@@ -362,10 +362,11 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
       const shape=poseShape(pose,heroAtlas.frameHeight,axis);
       const [gripX,gripY]=posePoint(shape,handX,handY);
       const x=gripX-24, y=gripY-56;
-      if (facing==='up') drawReadySword(facing,x,y,weapon);
+      let length;
+      if (facing==='up') length=drawReadySword(facing,x,y,weapon);
       drawSpriteFrame(ctx,heroAtlas,frame,row,-24,-56,false,undefined,shape);
       if (facing!=='up') {
-        drawReadySword(facing,x,y,weapon);
+        length=drawReadySword(facing,x,y,weapon);
         // The knuckles cover the handle while the guard and blade stay in front of the coat.
         ctx.imageSmoothingEnabled=false;
         const width=3, height=3;
@@ -373,9 +374,9 @@ export function createSwordsmanPoses(ctx,images,drawSwordAura,drawBlade=createHe
           (row*heroAtlas.frameHeight+handY-1)*spriteScale,width*spriteScale,height*spriteScale,
           x-1,y-1,width,height);
       }
-      if (auraTime!==undefined && swordVisuals[weapon]) {
+      if (auraTime!==undefined && length) {
         const [dx,dy]=swordAngle[facing];
-        const reach=swordVisuals[weapon].bladeLength/Math.hypot(dx,dy);
+        const reach=length/Math.hypot(dx,dy);
         drawSwordAura(weapon,x,y,x+dx*reach,y+dy*reach,auraTime);
       }
     }

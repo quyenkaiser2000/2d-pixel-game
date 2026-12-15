@@ -1,3 +1,4 @@
+import {swordVisuals} from '../characters/sword-visuals.js';
 import { pixel, polygon } from '../engine/pixels.js';
 
 const cycle = time => time - Math.floor(time);
@@ -91,35 +92,152 @@ function nguyetHoa(ctx, length, time, reduced) {
   }
 }
 
-const auras = new Map([
-  ['hoang-ha-weapon', {draw:tungMoc, light:'#f1ad4e'}],
-  ['hoang-trung-weapon', {draw:thanhPhong, light:'#68cdae'}],
-  ['hoang-thuong-weapon', {draw:hanSuong, light:'#69cfff'}],
-  ['hoang-cuc-weapon', {draw:nguyetHoa, light:'#c891ff'}]
-]);
+// All accents live in blade coordinates. This keeps the same motion on a
+// mirrored actor, an attack mask and the small sword painted into a costume.
+const classic = {pine:tungMoc, wind:thanhPhong, frost:hanSuong, moon:nguyetHoa};
+const intensity = {ha:0, trung:1, thuong:2, cuc:3};
+
+function glint(ctx,x,y,r,color) {
+  ctx.fillStyle=color;
+  ctx.beginPath();
+  ctx.moveTo(x-r,y);
+  ctx.lineTo(x-.22*r,y-.22*r);
+  ctx.lineTo(x,y-r*1.35);
+  ctx.lineTo(x+.22*r,y-.22*r);
+  ctx.lineTo(x+r,y);
+  ctx.lineTo(x+.22*r,y+.22*r);
+  ctx.lineTo(x,y+r*1.35);
+  ctx.lineTo(x-.22*r,y+.22*r);
+  ctx.fill();
+}
+
+function signature(ctx,visual,length,time,reduced,level) {
+  const {motif,light,enamel}=visual;
+  const alpha=ctx.globalAlpha;
+  const phase=time*turn*.56;
+  const x=length*.71, y=6+.75*Math.sin(phase);
+  if (Object.hasOwn(classic,motif)) {
+    classic[motif](ctx,length,time,reduced);
+    return;
+  }
+  if (motif==='sun') {
+    // A small rotating solar crown, with an open centre over the fuller.
+    ctx.save();
+    ctx.translate(length*.44,0);
+    ctx.rotate(phase*.42);
+    ctx.strokeStyle='#ffc648';
+    ctx.lineWidth=.9;
+    ctx.beginPath();
+    ctx.arc(0,0,5.1,0,turn);
+    ctx.stroke();
+    for(let i=0;i<8;i++) {
+      ctx.rotate(turn/8);
+      polygon(ctx,i%2?enamel:light,[[5,-.9],[i%2?6.4:8,0],[5,.9]]);
+    }
+    ctx.restore();
+  } else if(motif==='storm') {
+    const offset=1.1*Math.sin(phase*3);
+    ctx.beginPath();
+    ctx.moveTo(length*.22,0);
+    ctx.lineTo(length*.54,-5+offset);
+    ctx.lineTo(length*.48,-1+offset);
+    ctx.lineTo(length*.81,-6-offset);
+    ctx.lineTo(length*.75,-3-offset);
+    ctx.lineTo(length,0);
+    ctx.lineWidth=2.1;
+    ctx.strokeStyle=enamel;
+    ctx.stroke();
+    ctx.lineWidth=.85;
+    ctx.strokeStyle=light;
+    ctx.stroke();
+  } else if(motif==='wave'||motif==='tide') {
+    ctx.beginPath();
+    ctx.moveTo(length*.23,1);
+    ctx.bezierCurveTo(x-4,y+2,x+6,y+1,x+3,y-2);
+    ctx.quadraticCurveTo(x+1,y-4,x,y-1);
+    ctx.lineWidth=1.5;
+    ctx.strokeStyle=light;
+    ctx.stroke();
+    glint(ctx,x+5,y,1.4,'#eeffff');
+  } else {
+    for(let i=0;i<(reduced?1:level+1);i++) {
+      const age=reduced ? .48 : cycle(time*.65+(i+.5)/(level+1));
+      const u=length*(.36+.59*age), v=(i%2?-1:1)*(4+age*4);
+      ctx.globalAlpha=alpha*Math.sin(age*Math.PI);
+      if(motif==='flame') {
+        polygon(ctx,enamel,[[u-2,v],[u,v-2],[u+4,v-2.8],[u+1,v+.9]]);
+        glint(ctx,u,v,1.7,light);
+      } else if(motif==='lotus'||motif==='bamboo') {
+        polygon(ctx,light,[[u-2.5,v+1],[u-1,v-1],[u+2.6,v-1.7],[u+1,v+.5]]);
+        pixel(ctx,u,v,1,1,'#ffffed');
+      } else {
+        glint(ctx,u,v,motif==='ice'?2.8:1.8,light);
+      }
+    }
+  }
+}
 
 export function createEquippedSwordAura(ctx) {
-  return function draw(weaponId, gripX, gripY, tipX, tipY, timeSeconds, reducedMotion) {
-    const aura = auras.get(weaponId);
-    if (!aura) return;
-    const dx = tipX - gripX;
-    const dy = tipY - gripY;
-    const length = Math.hypot(dx, dy);
-    if (length < 1) return;
-
+  return function draw(weaponId, gripX, gripY, tipX, tipY, timeSeconds, reducedMotion, grade) {
+    const visual=swordVisuals[weaponId];
+    if(!visual) return;
+    const dx=tipX-gripX, dy=tipY-gripY, span=Math.hypot(dx,dy);
+    if(span<1) return;
+    const unit=Math.min(1,span/19);
+    const length=span/unit;
+    const level=intensity[grade]??0;
+    const time=reducedMotion?0:timeSeconds;
+    const alpha=ctx.globalAlpha;
+    const pulse=.5+.5*Math.sin(time*3.2);
     ctx.save();
-    ctx.transform(dx / length, dy / length, -dy / length, dx / length, gripX, gripY);
-    const alpha = ctx.globalAlpha;
-    ctx.globalAlpha = alpha * (reducedMotion ? .15 : .24);
-    ctx.strokeStyle = aura.light;
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 3.6;
+    ctx.transform(dx/length,dy/length,-dy/length,dx/length,gripX,gripY);
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+    // Feather the light towards the outline, without a blur pass on every actor.
     ctx.beginPath();
-    ctx.moveTo(length * .28, 0);
-    ctx.lineTo(length * .96, 0);
+    ctx.moveTo(length*.24,0);
+    ctx.lineTo(length*.94,0);
+    ctx.strokeStyle=visual.enamel;
+    for (let band=0;band<=level;band++) {
+      ctx.globalAlpha=alpha*(.085-.018*band);
+      ctx.lineWidth=4.4+2.15*band;
+      ctx.stroke();
+    }
+    ctx.strokeStyle=visual.light;
+    ctx.globalAlpha=alpha*(.13+level*.042+pulse*.065);
+    ctx.lineWidth=2.1+level*.32;
     ctx.stroke();
-    ctx.globalAlpha = alpha;
-    aura.draw(ctx, length, reducedMotion ? 0 : timeSeconds, reducedMotion);
+    if(level>=2) {
+      // Twisting wisps taper into the point. Freeze at a readable phase
+      // under reduced motion rather than running particles in a tight loop.
+      for(const side of [-1,1]) {
+        const arc=side*(3+level+1.7*Math.sin(4*time+side));
+        ctx.beginPath();
+        ctx.moveTo(length*.17,0);
+        ctx.bezierCurveTo(length*.45,arc*1.65,length*.71,-arc*.5,length*1.04,0);
+        ctx.globalAlpha=alpha*(.51+.10*pulse);
+        ctx.strokeStyle=side>0?visual.light:'#fffbdc';
+        ctx.lineWidth=level===3?1.1:.7;
+        ctx.stroke();
+      }
+    }
+    ctx.save();
+    ctx.globalAlpha=alpha*(.58+level*.14);
+    const scale=.58+level*.125;
+    ctx.scale(scale,scale);
+    signature(ctx,visual,length/scale,time,reducedMotion,level);
+    ctx.restore();
+    if(level>0) {
+      const phase=reducedMotion ? .75 : cycle(.54*time);
+      ctx.globalAlpha=alpha*Math.sin(phase*Math.PI);
+      glint(ctx,length*(.24+phase*.74),0,1.1+level*.65,'#fffef0');
+    }
+    if(level===3) {
+      ctx.globalAlpha=alpha*(.78+.2*pulse);
+      glint(ctx,length,0,1.65+pulse*.7,visual.light);
+      glint(ctx,length,0,1.15,'#ffffef');
+      glint(ctx,length*.17,0,1.7,'#fffde4');
+    }
     ctx.restore();
   };
 }

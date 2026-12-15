@@ -1,3 +1,4 @@
+import {cultivationTiers} from '../characters/cultivation-tiers.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
 import {
   enhancementMetalId, enhancementProtectionId, refinementMaterialId, equipmentLadder, equipmentMaterials,
@@ -14,6 +15,7 @@ const craftMaterials = equipmentMaterials.filter(({id}) =>
   id!==enhancementMetalId && id!==enhancementProtectionId && (recipeMaterials.has(id) || id===refinementMaterialId));
 const materialNames = new Map([...craftMaterials, ...forgeBoosters].map(({id, label}) => [id, label]));
 const formatChance = new Intl.NumberFormat('vi-VN', {style:'percent', maximumFractionDigits:1});
+const tierNames = new Map(cultivationTiers.map(({id, label}) => [id, label]));
 const slotNames = new Map(equipmentSlots.map(({id, label}) => [id, label]));
 const forgeDuration = 2400;
 const gradeRank = new Map(equipmentLadder.flatMap(({grades}) => grades.map(({id}, index) => [id, index])));
@@ -315,6 +317,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     frame.append(image);
     label.textContent = recipe.name;
     if (odds.canCraft) status.textContent = refining ? 'Có thể tinh luyện' : 'Có thể chế tạo';
+    else if (!odds.tierReady) status.textContent = 'Cần ' + tierNames.get(recipe.minimumTier);
     else if (odds.bagFull) status.textContent = 'Túi đã đầy';
     else if (refining && !odds.hasSource) status.textContent = 'Thiếu món Thượng';
     else status.textContent = 'Thiếu nguyên liệu';
@@ -432,7 +435,7 @@ export function bindForgePanel(panel, {craftEquipment, sellCraftedItem, travelTo
     const forgeLabel = refining ? 'Tinh luyện lên Cực' : 'Chế phôi';
     setText(forge, batchCount > 1 && !quantity.hidden ? `${forgeLabel} ×${formatNumber(batchCount)}` : forgeLabel);
     if (odds.canCraft) setText(state, `Đủ nguyên liệu. Túi: ${equipment.inventory.length}/${bagCapacity(equipment)} ô.`);
-    else if (!odds.tierReady) setText(state,'Cảnh giới hiện tại chưa đủ để chế món này.');
+    else if (!odds.tierReady) setText(state, 'Yêu cầu ' + tierNames.get(selectedItem.minimumTier) + ' trở lên.');
     else if (odds.bagFull) setText(state, `Túi đồ đã đầy (${equipment.inventory.length}/${bagCapacity(equipment)}). Phân rã món cũ hoặc mua thêm ô túi.`);
     else if (refining && !odds.hasSource) setText(state, 'Cần món Thượng phẩm cùng bộ và cùng ô.');
     else setText(state, 'Cần thêm nguyên liệu.');

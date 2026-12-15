@@ -1,3 +1,4 @@
+import {createArtifactEffects} from '../effects/artifact-casts.js';
 import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
 import {drawKheDrill} from '../maps/render-khe-drill.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
@@ -182,6 +183,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   }
 
   const offMoonSword = presence.onMoonSword(({x,y}) => combat?.addRemoteMoonSword(x,y));
+  const artifactEffects=createArtifactEffects(hero,canSee);
+  const offArtifact=presence.onArtifactSkill(event=>artifactEffects.add(event,event.a===presence.me()?.id));
   const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
   const offSwordArt = presence.onSwordArt(event => combat?.syncSwordArt(event,event.a === presence.me()?.id));
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
@@ -374,14 +377,21 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         : event.s === 'fs' ? (event.b === 'x' ? 'Kiếm trận của' : 'Phi kiếm của')
         : event.s === 'kv' ? 'Kiếm Vực của' : event.s === 'tk' ? 'Thiên Kiếm Trảm của' : '';
       if (event.ko) hud.showStatus(`Bị ${event.an} hạ gục`);
+      else if (event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
       else if (event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
       else hud.showStatus(verb ? `${verb} ${event.an} trúng bạn −${event.dmg}` : `${event.an} chém trúng bạn −${event.dmg}`);
     } else if (event.ko) hud.showStatus(`${event.an} đã hạ gục ${event.vn}`);
+    else if (event.a===me?.id && event.artifactAbsorbed) hud.showStatus(artifactShieldHit(event));
     else if (event.a===me?.id && event.craneAbsorbed) hud.showStatus(craneShieldHit(event));
     else if (arena() && event.a === me?.id && contact) {
       hud.showStatus(`${technique?.name ?? art?.name ?? (wolfBite ? goldenWolfSkill.name : event.s === 'tk' ? 'Thiên Kiếm Trảm' : phaPhongKiemSkill.name)} · Trúng −${event.dmg}`);
     }
   });
+
+  function artifactShieldHit(event) {
+    return 'Pháp bảo của '+event.vn+' đỡ '+event.artifactAbsorbed+
+      (event.craneAbsorbed?' · Vũ Hộ đỡ '+event.craneAbsorbed:'')+(event.dmg?' · −'+event.dmg+' máu':'');
+  }
 
   function craneShieldHit(event) {
     return `Vũ Hộ của ${event.vn} đỡ ${event.craneAbsorbed}` + (event.dmg ? ` · −${event.dmg} máu` : '');
@@ -438,6 +448,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
       others.draw(other => other.y > hero.y && visible(other), lockedId);
+      artifactEffects.draw(ctx,project,drawAt,effects.reducedEffects.matches,id=>others.actor(id));
       const now = performance.now() / 1000;
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
@@ -696,6 +707,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function update(now, dt) {
     const me = presence.me();
+    if (presence.hasPlaySession()) hero.artifactStatus=me?.artifactStatus;
     hero.lootSpeedBoost=me?.lootSpeed===true;
     hero.craneRate=me?.craneRate??(me?.craneBoost?1.15:1);
     hero.deerBoost=me?.deerBoost??1;
@@ -744,7 +756,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function hurt() {}
 
-  return {hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
+  return {showArtifact:event=>artifactEffects.add(event,true),
+    hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
     lockTrainingAt, lockedTrainingTarget, lockWildCraneAt, lockedWildCrane,
     canAutoCombat, autoTarget, autoCandidates, lockAutoTarget, lockedTargetId:()=>lockedId,
     flyingSwordTargets, flyingSwordLock, announceFlyingSword,
@@ -815,5 +828,5 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
     dispose() { setLock(null); bossLock.targetId=null; offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
-      offMoonSword(); offGoldenWolf(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
+      offMoonSword(); offArtifact(); offGoldenWolf(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
 }

@@ -1,3 +1,4 @@
+import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {canWalk,mapWidth,mapHeight} from '../src/maps/dong-bang-mach/layout.js';
 import {iceBatIds,inIceBatCamp} from '../src/maps/dong-bang-mach/bat-rules.js';
@@ -249,7 +250,7 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,10*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:maxHp,direct,opening
     }));
-    applyDamage(player,damage,now);
+    applyDamage(player,artifactStrike(player,state,now,damage,10,maxHp),now);
     return true;
   }
 

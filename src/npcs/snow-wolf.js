@@ -16,7 +16,7 @@ const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
 export const wolfSpiritStones = wolfEncounterExtras.stones;
 
-export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit} = {}) {
+export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,resetJump}=combat;
@@ -114,7 +114,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     const calculate=pierce=>calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense*(1-pierce),{
       attackerRoots:direct ? spiritRoots() : undefined, targetHp:wolf.hp, targetMaxHp:wolfMaxHealth, direct, opening
     });
-    return onElementHit ? onElementHit(amount=>damageWolf(amount),calculate) : calculate(0);
+    const raw=onElementHit ? onElementHit(amount=>damageWolf(amount),calculate) : calculate(0);
+    return onStrike ? onStrike(wolf,raw,wolfStats) : raw;
   }
 
   // Ngự Kiếm Phi Hồng: sói là một mục tiêu cho phi kiếm, sát thương tính tại chỗ như các chiêu khác.
@@ -312,7 +313,8 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       return;
     }
     const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense,{defenderRoots:spiritRoots()});
-    const remaining=absorbMonsterDamage(damage);
+    const incoming=absorbMonsterDamage(damage);
+    const remaining=onGuard ? onGuard(incoming) : incoming;
     if (!remaining) return;
     if (onHurt && !onHurt(remaining)) return;
     hero.hp=Math.max(0,hero.hp-remaining);

@@ -199,6 +199,14 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(importedAccount.progress.skills.slots[1], null);
   assert.equal(importedAccount.progress.skills.slots[2], null);
   assert.equal(importedAccount.progress.skills.slots[3], 'ngu-kiem-phi-hong');
+  const artifacts = {levels:{'thanh-lien':3,'huyen-chung':1}, active:'thanh-lien'};
+  const collector = {...imported, username:'collector', character:null, progress:{...progress,
+    tier:'luyen-khi-3', equipment:{...progress.equipment, artifacts}}};
+  assert.equal(await store.importAccount(collector), true);
+  const {progress:loaded} = await store.publicAccount(await store.lookup(collector.username));
+  assert.deepEqual(loaded.equipment.artifacts, artifacts);
+  assert.equal(loaded.equipment.materials.frost, 3);
+  assert.equal(loaded.equipment.materials['bao-thanh-lien'], undefined);
   const namedWithoutProgress = {...imported, username:'imported_new', revision:0, progress:null,
     character:{name:'Tuyết Linh', appearance:'female', skin:'nguyet-hoa'}};
   assert.equal(await store.importAccount(namedWithoutProgress), true);

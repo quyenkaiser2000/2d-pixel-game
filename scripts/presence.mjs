@@ -1,3 +1,5 @@
+import {artifactStatus} from '../src/skills/artifact-combat.js';
+import {artifactStrike,artifactProtection,equipCombatArtifact} from './artifact-combat.mjs';
 import {kunBranch,kunMountIds} from '../src/characters/kun.js';
 import {kunHit,tickKunRecovery,companion,rememberRide,createMountCombat,absorbCraneShield,mountBoost,pruneEffects,returnMark} from './mount-combat.mjs';
 import {tigerBranch,tigerMountIds} from '../src/characters/tiger.js';
@@ -165,6 +167,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const reconnectIntent = new Map();
   const artLockKey=(player,action)=>action+':'+(player.accountId??player.account??player.id);
   const elementCooldowns = new Map();
+  const artifactCooldowns = new Map();
   const mountCombat=createMountCombat();
   const pendingMelee = [];
   const dungeonRooms=new Map();
@@ -439,12 +442,12 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const id = randomBytes(4).toString('hex');
       const realm = profile?.realm ?? baseProfile.realm, power = profile?.power ?? baseProfile.power;
       players.set(ws, {id, ws, accountId:profile?.accountId, account:profile?.username ?? profile?.name, name:profile?.name ?? 'Khách ' + id.slice(0, 3),
-        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
+        appearance:profile?.appearance, skin:profile?.skin, achievement:profile?.achievement, huntLooks:profile?.huntLooks, artifact:profile?.artifact, crane:profile?.crane,otherCompanion:profile?.otherCompanion,
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
         play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
-        spiritRoots:profile?.spiritRoots, elementCooldowns,
+        spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
       if (profile?.accountId != null) {
@@ -456,6 +459,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           actor.disconnectUntil = undefined;
           actor.play = profile.play;
           actor.achievement = profile.achievement;
+          equipCombatArtifact(actor,profile.artifact);
           actor.spiritRoots = profile.spiritRoots;
           actor.learnedSkills = profile.learnedSkills ?? [];
           actor.sword = profile.sword;
@@ -472,6 +476,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           void healthStore.release(health);
         }
         const current = players.get(ws);
+        const lock=artifactCooldowns.get(current.accountId);
+        if (lock>Date.now()) (current.health.artifactState??={}).readyAt=lock;
         const savedIntent = reconnectIntent.get(current.accountId);
         if (!previous && !current.health.deadUntil && savedIntent?.until > Date.now()) current.swordIntent = savedIntent.points;
         reconnectIntent.delete(current.accountId);
@@ -1129,6 +1135,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     send(player.ws, {m:player.map,...message, intent:player.swordIntent, empowered:cast.empowered});
   }
 
+  function onArtifactCast(player,target,cast,now) {
+    if (player.accountId!=null) artifactCooldowns.set(player.accountId,player.health.artifactState.readyAt);
+    const event={t:'artifact-skill',m:player.map,a:player.id,...cast,
+      x:player.state.x,y:player.state.y,tx:target.x,ty:target.y,at:now};
+    for (const [socket] of inPlayerRoom(player)) send(socket,event);
+    if (cast.heal) void healthStore.flush(player.health);
+  }
+
   function* worldBossTargets(player,now,cast,from=player.state) {
     for(const {key,encounter} of pveEncounters(player,from)) {
       const target=encounter.target(from);
@@ -1434,8 +1448,16 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       attackerRoots:attacker.spiritRoots, defenderRoots:target.spiritRoots,
       targetHp:target.health.hp, targetMaxHp:target.stats.maxHp, direct, opening
     });
-    const absorbed = absorbCraneShield(target, incoming, contact?.at ?? now);
-    const damage = incoming - absorbed;
+    let absorbed,deflected;
+    function mitigate(strike) {
+      absorbed=absorbCraneShield(target,strike,contact?.at ?? now);
+      const net=artifactProtection(target,now,strike-absorbed,true);
+      deflected=strike-absorbed-net;
+      return net;
+    }
+    const damage=attacker.artifact && attacker.health!==target.health
+      ? artifactStrike(attacker,{...target.state,hp:target.health.hp,spiritRoots:target.spiritRoots,mitigate},
+          now,incoming,target.stats.defense,target.stats.maxHp,true) : mitigate(incoming);
     if (damage > 0 && attacker.health !== target.health) practiceSword(attacker,cast,'p:'+target.id,multiplier,direct);
     const slow=kunHit(attacker,Math.min(target.health.hp,damage),now);
     if (slow) {
@@ -1469,7 +1491,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [ws] of inPlayerRoom(attacker)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
-        dmg:damage, craneAbsorbed:absorbed || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
+        dmg:damage, craneAbsorbed:absorbed || undefined, artifactAbsorbed:deflected || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
@@ -2170,6 +2192,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       remaining=Math.max(0,Math.ceil(remaining*(1-(pet.animal.attributes.guard??0)*.003)));
     }
     remaining-=absorbCraneShield(player,remaining,now);
+    remaining=artifactProtection(player,now,remaining);
     player.health.hp = Math.max(0, player.health.hp - remaining);
     player.health.hurtAt = now;
     if (player.health.hp === 0) {
@@ -2181,7 +2204,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, sword, huntLooks, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2191,6 +2214,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (realmId) player.realmId = realmId;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
+      if (artifact!==undefined) equipCombatArtifact(player,artifact);
       if (mountSlotFree!==undefined) player.mountSlotFree=mountSlotFree;
       if (legacyCon!==undefined) player.legacyCon=legacyCon;
       if (kun!==undefined) {
@@ -2383,6 +2407,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [account, time] of swordLungeLocks) {
       if (time <= now) swordLungeLocks.delete(account);
     }
+    for (const [account,time] of artifactCooldowns) if (time<=now) artifactCooldowns.delete(account);
     for (const [account, time] of elementCooldowns) {
       if (time<=now) elementCooldowns.delete(account);
     }
@@ -2475,6 +2500,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
       const poseAge=pose ? (now-pose.at)/1000 : 0;
       byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
+        artifact:player.artifact ?? undefined,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
@@ -2515,7 +2541,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         wolf:player.map===wolfMap && player.accountId!=null ? snowWolf.snapshot(now) : undefined,
         wolfReward:player.wolfReward,
         me:{id:player.id, returnMap:sharedPveMaps.has(player.map) ? player.returnTravel??returnPointFor(player)?.map : undefined, intent:player.health.deadUntil ? 0 : player.swordIntent, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
-           ...batEffectsSnapshot(player,now),
+          artifactStatus:player.artifact ? artifactStatus(player.health.artifactState,now) : undefined,
+          ...batEffectsSnapshot(player,now),
           kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),
           he:player.craneEscortPose,
           ...mountView(player,now),

@@ -1,24 +1,31 @@
 import {detailLine, polygon} from '../engine/pixels.js';
 
-// Grip and tip are measured in the same 64px item image used in Trang bị.
-export const swordVisuals = {
-  'hoang-ha-weapon': {
-    grip:[20.5, 45.5], tip:[53, 9], portraitAngle:184, bladeLength:22,
-    bladeColors:[[61, 37, 19], [190, 111, 40], [255, 225, 149]]
-  },
-  'hoang-trung-weapon': {
-    grip:[44, 19], tip:[15, 54], portraitAngle:4, bladeLength:21,
-    bladeColors:[[31, 53, 47], [144, 171, 156], [242, 251, 232]]
-  },
-  'hoang-thuong-weapon': {
-    grip:[46, 17], tip:[14, 56], portraitAngle:5, bladeLength:23,
-    bladeColors:[[23, 44, 75], [102, 169, 230], [225, 250, 255]]
-  },
-  'hoang-cuc-weapon': {
-    grip:[20.5, 44.5], tip:[54, 9], portraitAngle:181, bladeLength:24,
-    bladeColors:[[47, 29, 71], [157, 122, 206], [247, 233, 255]]
-  }
-};
+// Sprite coordinates are shared with scripts/render-swords.mjs and the portrait.
+// Each row specifies a silhouette, reach in pose space, shadows, enamel, edge and gem.
+const blades = [
+  ['ha',        'pine',    21, '572729', 'c97830', 'fff2a4', '7dffbd'],
+  ['trung',     'wind',    22, '143b42', '29b597', 'd9fff3', '98ffcc'],
+  ['thuong',    'frost',   23, '1f336a', '519cfa', 'efffff', '6dffff'],
+  ['cuc',       'moon',    24, '442060', 'b46dff', 'fff0ff', 'ff9cde'],
+  ['suong-liep','fang',    21, '263251', '819aba', 'ffffff', '66ddff'],
+  ['lien-vu',   'lotus',   22, '144563', '2adac6', 'ebffda', 'ffadc8'],
+  ['vong-trieu','wave',    22, '172369', '3978d5', 'adfffe', '63fff3'],
+  ['tran-sa',   'dune',    23, '512034', 'db641b', 'ffef9b', 'ffc237'],
+  ['bang-mach', 'ice',     23, '133192', '06caff', 'ffffff', '9bfbff'],
+  ['xich-lo',   'flame',   24, '4c1026', 'ff3826', 'ffdc82', 'ffa933'],
+  ['bac-minh',  'tide',    24, '15205d', '2550dd', 'c2fbff', '54ffe1'],
+  ['van-truc',  'bamboo',  22, '134238', '6cbb34', 'f4ffc1', 'baff53'],
+  ['tu-dien',   'storm',   23, '352068', '8b55f9', 'f4eaff', '56faff'],
+  ['nhat-luan', 'sun',     24, '882528', 'ff8427', 'fffcec', 'fff47b']
+];
+
+const rgb = hex => hex.match(/../g).map(pair => Number.parseInt(pair,16));
+export const swordVisuals = Object.fromEntries(blades.map(([id, motif, bladeLength, dark, mid, edge, gem]) =>
+  [`hoang-${id}-weapon`, {
+    motif, grip:[14.5,49.5], tip:[59.5,4.5], portraitAngle:166, bladeLength,
+    bladeColors:[dark,mid,edge].map(rgb), light:'#'+gem, enamel:'#'+mid
+  }]
+));
 
 // Pivots of the original in-sprite swords, in the unscaled front idle cells.
 export const costumeSwordVisuals = {
@@ -30,13 +37,15 @@ export const costumeSwordVisuals = {
 
 const woodenBlade=['#523824','#ba8146','#ebc181'];
 
-export function createHeldSwordArt(images) {
+// Cosmetic only: no changes to hitboxes or combat range.
+const gradeScale={ha:.87,trung:.92,thuong:.96,cuc:1};
+export function createHeldSwordArt(images, getGrade=()=>undefined) {
   const readySwords=Object.fromEntries(Object.entries({...swordVisuals,...costumeSwordVisuals}).map(([id,visual])=>{
     const image=images[id];
     const [gripX,gripY]=visual.grip;
     const tipX=visual.tip[0]-gripX, tipY=visual.tip[1]-gripY;
     image.dataset.atlas=`hero-sword:${id}`;
-    return [id,{image,gripX,gripY,angle:Math.atan2(tipY,tipX),scale:visual.scale ?? visual.bladeLength/Math.hypot(tipX,tipY)}];
+    return [id,{image,bladeLength:visual.bladeLength,gripX,gripY,angle:Math.atan2(tipY,tipX),scale:visual.scale ?? visual.bladeLength/Math.hypot(tipX,tipY)}];
   }));
 
   return function drawBlade(ctx,x,y,dx,dy,weapon) {
@@ -46,10 +55,14 @@ export function createHeldSwordArt(images) {
       ctx.imageSmoothingEnabled=false;
       ctx.translate(x,y);
       ctx.rotate(Math.atan2(dy,dx)-sword.angle);
-      ctx.scale(sword.scale,sword.scale);
-      ctx.drawImage(sword.image,-sword.gripX,-sword.gripY);
+      const factor=sword.bladeLength ? gradeScale[getGrade()]??1 : 1;
+      const scale=sword.scale*factor;
+      ctx.scale(scale,scale);
+      // Equipment grips use a 64px canvas. Costume sprites have their own native pivots.
+      if (sword.bladeLength) ctx.drawImage(sword.image,-sword.gripX,-sword.gripY,64,64);
+      else ctx.drawImage(sword.image,-sword.gripX,-sword.gripY);
       ctx.restore();
-      return;
+      return sword.bladeLength && sword.bladeLength*factor;
     }
     const [edge,body,highlight]=woodenBlade;
     const point=(forward,side)=>[x+dx*forward-dy*side,y+dy*forward+dx*side];

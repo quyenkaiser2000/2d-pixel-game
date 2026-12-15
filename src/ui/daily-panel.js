@@ -1,6 +1,6 @@
 // Bảng Hằng ngày: Điểm danh tháng, timeline mốc Cống hiến và 7 việc Nhật Vụ.
 // Mọi số liệu do máy chủ trả về; bảng chỉ vẽ và gửi thao tác.
-import {materialIconUrl} from './loot-icons.js';
+import {materialIconUrl as iconFor} from './loot-icons.js';
 import {bandNames, dailyMapName, dailyMaxPoints} from '../quests/daily-quests.js';
 
 const pad = value => String(value).padStart(2, '0');
@@ -8,7 +8,6 @@ const clock = ms => {
   const total = Math.max(0, Math.ceil(ms / 1000));
   return `${pad(Math.floor(total / 3600))}:${pad(Math.floor(total % 3600 / 60))}:${pad(total % 60)}`;
 };
-const iconFor = id => materialIconUrl(id === 'alchemy:herb' ? 'herb' : id);
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -17,11 +16,17 @@ function element(tag, className, text) {
   return node;
 }
 
+const taskIcons = {
+  'tinh-tu':'thanh-lien-tu', 'thu-hai':'truc-bi', lo:'linh-hoa-dang',
+  'tuan-tra':'kiem-truc-tap', 'vung-xa':'kiem-bach-nha',
+  'tong-mon':'hoi-tong-phu', 'thu-thach':'an-kiem-dau'
+};
+
 function giftChip({id, name, count}) {
   const chip = element('span', 'daily-gift');
   chip.title = `${name} ×${count}`;
   const image = new Image(22, 22);
-  image.alt = '';
+  image.alt = name;
   image.src = iconFor(id);
   chip.append(image, element('b', '', '×' + count));
   return chip;
@@ -43,7 +48,7 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
   const track = find('[data-daily-track]');
   const fill = find('[data-daily-fill]');
   const quests = find('[data-daily-quests]');
-  let view, busy = false, timer;
+  let selected, month, view, busy = false, timer;
 
   find('.hud-dialog-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => clearInterval(timer));
@@ -61,6 +66,7 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
     try {
       const result = await act(command);
       if (result?.view) view = result.view;
+      if (command.action === 'checkin') selected = undefined;
       say(result?.message ?? '', 'ok');
       render();
     } catch (error) {
@@ -75,31 +81,76 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
     const {checkin} = view;
     checkinButton.disabled = checkin.done || checkin.count >= checkin.days;
     checkinButton.textContent = checkin.done ? 'Đã điểm danh hôm nay' : 'Điểm danh';
-    checkinNote.textContent = `Đã điểm danh ${checkin.count}/${checkin.days} lần trong tháng ${Number(checkin.month.slice(5))}. Không cần liên tục, mốc 7 · 14 · 21 · 28 có quà lớn.`;
+    if (month !== checkin.month) selected = undefined;
+    month = checkin.month;
+    find('[data-month]').textContent = 'Tháng ' + Number(month.slice(5)) + ' · ' + checkin.count + '/' + checkin.days + ' lần';
+    checkinNote.textContent = 'Tích lũy theo số lần, không cần liên tục. Quà lớn ở lần ' + checkin.milestones.join(' · ') + '.';
+    const current = checkin.count + (checkin.done ? 0 : 1);
+    function preview(count) {
+      const label = count === current ? 'Hôm nay' : count <= checkin.count ? 'Đã nhận' : 'Phần thưởng';
+      find('.daily-preview').textContent = label + ' · Lần ' + count + ' — ' +
+        checkin.rewards[count - 1].map(gift => gift.name + ' ×' + gift.count).join(' · ');
+      for (const [index, button] of calendar.querySelectorAll('button').entries()) {
+        button.setAttribute('aria-pressed', String(index + 1 === count));
+      }
+    }
     calendar.replaceChildren(...checkin.rewards.map((gifts, index) => {
       const count = index + 1;
       const cell = element('li', 'daily-day');
       if (count <= checkin.count) cell.dataset.state = 'done';
       else if (count === checkin.count + 1 && !checkin.done) cell.dataset.state = 'next';
       if (checkin.milestones.includes(count)) cell.dataset.big = '';
-      cell.append(element('span', 'daily-day-number', String(count)), ...gifts.slice(0, 2).map(giftChip));
+      const button = element('button', 'daily-cell');
+      button.type = 'button';
+      button.append(element('span', 'daily-day-number', String(count)), giftChip(gifts[0]));
+      if (gifts.length > 1) {
+        const bonus = element('span', 'daily-bonus');
+        for (const gift of gifts.slice(1)) {
+          const extra = new Image(24, 24);
+          extra.src = iconFor(gift.id);
+          extra.alt = gift.name;
+          bonus.append(extra);
+        }
+        button.append(bonus);
+      }
+      button.addEventListener('click', () => {
+        selected = count;
+        preview(count);
+      });
+      cell.append(button);
       cell.title = `Lần ${count}: ` + gifts.map(({name, count}) => `${name} ×${count}`).join(', ');
+      button.setAttribute('aria-label', cell.title);
       return cell;
     }));
+    preview(selected ?? Math.min(current, checkin.days));
   }
 
   function renderTimeline() {
     points.textContent = `${view.points}/${dailyMaxPoints}`;
-    fill.style.setProperty('--daily-progress', `${view.points}%`);
+    const first = view.milestones[0].points;
+    const progress = Math.max(0, (view.points - first) / (dailyMaxPoints - first));
+    fill.style.setProperty('--daily-progress', (progress * 100) + '%');
+    find('[data-reward-detail]').textContent = '';
     track.replaceChildren(...view.milestones.map(mark => {
       const node = element('li', 'daily-mark');
-      node.style.setProperty('--at', `${mark.points}%`);
+      node.append(element('strong', '', mark.points + ' điểm'));
       node.dataset.state = mark.claimed ? 'claimed' : mark.ready ? 'ready' : 'locked';
       const gifts = element('div', 'daily-mark-gifts');
-      gifts.append(...mark.gifts.map(giftChip));
-      const button = element('button', 'daily-mark-button', mark.claimed ? 'Đã nhận' : mark.ready ? 'Nhận' : `${mark.points}`);
+      const inspect = element('button', 'daily-inspect');
+      inspect.type = 'button';
+      inspect.append(...mark.gifts.map(giftChip));
+      const details = mark.points + ' điểm — ' + mark.gifts.map(gift => gift.name + ' ×' + gift.count).join(' · ');
+      inspect.setAttribute('aria-label', details);
+      inspect.title = details;
+      inspect.addEventListener('click', () => {
+        const note = find('[data-reward-detail]');
+        note.textContent = note.textContent === details ? '' : details;
+      });
+      gifts.append(inspect);
+      const button = element('button', 'daily-mark-button', mark.claimed ? 'Đã nhận' : mark.ready ? 'Nhận' : 'Chưa đủ');
       button.type = 'button';
-      button.disabled = !mark.ready;
+      button.disabled = !mark.ready || mark.claimed;
+      button.setAttribute('aria-label', button.textContent + ' · ' + mark.points + ' điểm');
       button.addEventListener('click', () => run({action:'claim', id:String(mark.points)}));
       node.append(gifts, button);
       return node;
@@ -107,6 +158,8 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
   }
 
   function renderQuests() {
+    find('[data-summary]').textContent = view.quests.filter(q => q.done).length + '/' + view.quests.length +
+      ' xong · Còn ' + view.rerolls.left + ' lượt đổi';
     quests.replaceChildren(...view.quests.map(quest => {
       const card = element('li', 'daily-quest');
       card.dataset.slot = quest.slot;
@@ -140,10 +193,33 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
         reroll.addEventListener('click', () => run({action:'reroll', id:quest.slot}));
         actions.append(reroll);
       }
-      card.append(head, text, bar, actions);
+      const emblem = element('div', 'daily-emblem');
+      const icon = new Image(36, 36);
+      icon.alt = '';
+      icon.src = iconFor(taskIcons[quest.slot]);
+      emblem.append(icon);
+      const task = element('div', 'daily-task');
+      task.append(head, text);
+      card.append(emblem, task, bar, actions);
       return card;
     }));
   }
+
+  // Refit only after content or viewport changes, never on the countdown tick.
+  function fitBoard() {
+    if (!dialog.open) return;
+    dialog.style.zoom = '';
+    const scale = Math.min(1, (document.documentElement.clientHeight - 12) / dialog.offsetHeight,
+      (document.documentElement.clientWidth - 8) / dialog.offsetWidth);
+    if (scale < 1) dialog.style.zoom = Math.floor(scale * 1000) / 1000;
+  }
+  const changes = new MutationObserver(records => {
+    if (records.some(record => record.target !== countdown)) fitBoard();
+  });
+  dialog.addEventListener('close', () => {
+    changes.disconnect();
+    window.removeEventListener('resize', fitBoard);
+  });
 
   function tick() {
     if (!view) return;
@@ -177,11 +253,15 @@ export function bindDailyPanel(dialog, {openDialog, load, act, go, online}) {
   return {
     async open() {
       if (!online()) return 'Nhật Vụ Tông Môn cần đăng nhập để máy chủ ghi tiến độ.';
-      say('');
+      selected = undefined;
+      say('Đang tải…');
       openDialog(dialog);
+      changes.observe(dialog, {childList:true, subtree:true});
+      window.addEventListener('resize', fitBoard);
+      document.fonts.ready.then(fitBoard);
       clearInterval(timer);
       timer = setInterval(tick, 1000);
-      if (!await refresh()) return;
+      if (await refresh()) say('');
     },
     refresh,
     accept(next) {

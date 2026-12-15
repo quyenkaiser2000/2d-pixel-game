@@ -1,3 +1,4 @@
+import {bindArtifactPanel} from './artifact-panel.js';
 import {bindAlchemyPanel} from './alchemy-panel.js';
 import {bindMountPanel,createCraneForgeView} from './mount-panel.js';
 import { calculateDamageReduction, calculateSwordComboDamage } from '../skills/combat-stats.js';
@@ -15,6 +16,7 @@ import { bindAchievementPanel } from './achievement-panel.js';
 import { featureUnlocked } from '../quests/chapter-one.js';
 
 const pageNames = {
+  artifacts: 'Pháp Bảo',
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
   skills: 'Kỹ năng', cultivation: 'Tu vi', 'spirit-roots': 'Linh căn', appearance: 'Ngoại trang',
   quests: 'Nhiệm vụ', achievements: 'Thành tựu', mounts: 'Thú cưỡi'
@@ -66,6 +68,19 @@ export function bindFeatureDialog(dialog, actions) {
   const showMounts = bindMountPanel(dialog.querySelector('[data-hud-panel="mounts"]'), actions);
   const showChapterJournal = bindChapterJournal(dialog.querySelector('[data-hud-panel="quests"]'), actions);
   let viewedHero, viewedCombatPower;
+  const artifactPanel=dialog.querySelector('[data-hud-panel="artifacts"]');
+  const showArtifacts=bindArtifactPanel(artifactPanel,actions.artifactAction);
+  const artifactsLink=dialog.querySelector('[data-open-artifacts]');
+  artifactsLink.addEventListener('click',()=>{
+    showFeature('artifacts',viewedHero,viewedCombatPower);
+    dialog.scrollTop=0;
+    artifactPanel.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+  });
+  artifactPanel.querySelector('[data-bao-back]').addEventListener('click',()=>{
+    showFeature('equipment',viewedHero,viewedCombatPower);
+    dialog.scrollTop=0;
+    artifactsLink.focus({preventScroll:true});
+  });
 
   confirmDefense.addEventListener('click', () => {
     if (actions.inspectTrainingArmor()) showFeature('character', viewedHero, viewedCombatPower);
@@ -126,6 +141,7 @@ export function bindFeatureDialog(dialog, actions) {
       }
     }
     if (page === 'equipment') showEquipment(hero);
+    if (page === 'artifacts') showArtifacts(hero);
     if (page === 'craft') { showCraft(hero); craftTools.showMain(); }
     if (page === 'alchemy') showAlchemy(player);
     if (page === 'enhancement') { showEnhancement(hero); riftTools.showMain(); }

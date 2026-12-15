@@ -1,3 +1,4 @@
+import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {iceBoss, iceBossHits} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {canWalk,isBossRoom} from '../src/maps/dong-bang-mach/layout.js';
@@ -215,7 +216,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:iceBoss.maxHp,direct,opening
     }));
-    applyDamage(player,damage,now);
+    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,iceBoss.maxHp),now);
     return true;
   }
 

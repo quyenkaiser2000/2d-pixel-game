@@ -20,7 +20,11 @@ const defaultDatabase = process.env.GAME_DATA_FILE
   ? legacyFile.replace(/\.json$/i, '') + '.sqlite' : resolve(dataDirectory, 'game.sqlite');
 const dataFile = resolve(process.env.GAME_DB_FILE ?? defaultDatabase);
 if (dataFile === legacyFile) throw new Error('GAME_DB_FILE must differ from the legacy JSON file.');
-const accounts = await createAccountApi(dataFile, legacyFile);
+const trialName=process.argv[2]==='--local-admin' ? process.argv[3] : undefined;
+if (process.argv[2]==='--local-admin' && (!trialName || host!=='127.0.0.1' || process.env.DATABASE_URL)) {
+  throw Error('Dùng node scripts/serve.mjs --local-admin "Tên nhân vật" với SQLite trên 127.0.0.1');
+}
+const accounts = await createAccountApi(dataFile, legacyFile,{trialName});
 const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'],
@@ -69,7 +73,7 @@ const server = createServer(async (req, res) => {
       const html = await readFile(filename, 'utf8');
       const online = '<meta name="luyen-kiem-online" content="true">';
       const preview = localDungeonPreview ? '<meta name="luyen-kiem-dungeon-preview" content="true">' : '';
-      const page = Buffer.from(html.replace('<!-- ACCOUNT_SERVER -->', online + preview));
+      const page = Buffer.from(html.replace('<!-- ACCOUNT_SERVER -->', online + preview + (trialName ? '<meta name="local-admin-trial">' : '')));
       const encoding = preferredEncoding(req.headers['accept-encoding']);
       const body = encoding ? await compressors[encoding](page) : page;
       res.writeHead(200, {'Content-Type':type, 'Cache-Control':'no-cache', 'Vary':'Accept-Encoding',

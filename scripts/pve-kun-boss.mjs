@@ -1,3 +1,4 @@
+import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {randomUUID} from 'node:crypto';
 import {clamp} from '../src/engine/pixels.js';
@@ -133,7 +134,7 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:kunBoss.maxHp,direct,opening
     }));
-    applyDamage(player,damage,now);
+    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,kunBoss.maxHp),now);
     return true;
   }
 

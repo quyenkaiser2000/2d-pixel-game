@@ -169,6 +169,10 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     notify('heal',enemy,'mend','+'+amount,enemy,{amount});
   }
 
+  function artifactHeal(hero,amount) {
+    notify('heal',hero,'artifact','+'+amount,hero,{amount});
+  }
+
   function cancel(enemy) {
     const state=ai.get(enemy);
     state.cast=null;
@@ -613,6 +617,6 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       : {...e}),attacks:attacks.filter(a=>!a.cancelled).map(a=>({...a})),
       elapsed,status:{...status},won,events:events.slice()};
   }
-  return {enemies,attacks,events,status,hit,bind,stun,update,snapshot,
+  return {enemies,attacks,events,status,hit,bind,stun,update,snapshot,artifactHeal,
     get won(){return won;},get elapsed(){return elapsed;}};
 }

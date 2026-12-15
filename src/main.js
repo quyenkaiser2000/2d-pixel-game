@@ -1255,6 +1255,13 @@ const autoCombat=createAutoCombat(active=>{
   syncAutoButton();
 });
 
+// Người chơi tự bấm đi tới một chỗ: tắt hẳn Auto (bật lại bằng nút Auto).
+function stopAutoForManualMove() {
+  if (!autoCombat.active) return;
+  autoCombat.toggle();
+  showStatus('Đã tắt Auto');
+}
+
 autoButton.addEventListener('click',()=>{
   if (autoCombat.active) {
     autoCombat.toggle();
@@ -1634,6 +1641,7 @@ mapOverview.addEventListener('click',async event=>{
     setText(mapRouteHint,'Đi bộ đến vùng này để mở đường trên bản đồ.');
     return;
   }
+  stopAutoForManualMove();
   const activeGame=game, token=Symbol();
   mapRouteRequest=token;
   setText(mapRouteHint,'Đang tìm đường…');
@@ -1764,8 +1772,9 @@ view.addEventListener('pointerdown', async event => {
     return;
   }
   event.preventDefault();
-  // Bấm lên màn hình không tắt Auto: chuột trái khoá mục tiêu để Auto đánh tiếp, chuột phải tạm dừng để đi tới đó.
-  autoCombat.interrupt({retarget:event.button===0});
+  // Chuột trái khoá mục tiêu để Auto đánh tiếp; chuột phải là bấm di chuyển: tắt Auto.
+  if (event.button === 2) stopAutoForManualMove();
+  else autoCombat.interrupt({retarget:event.button===0});
   if (event.button === 2) {
     const activeGame = game;
     if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
@@ -2325,7 +2334,8 @@ function tick(now) {
       }
       syncOnlinePractice();
       const axes=input.axes();
-      if (axes.x || axes.y) autoCombat.interrupt();
+      // Tự di chuyển bằng phím AWSD / cần điều khiển: tắt Auto.
+      if (axes.x || axes.y) stopAutoForManualMove();
       // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
         followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);

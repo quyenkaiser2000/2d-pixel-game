@@ -156,7 +156,8 @@ function plume(g,art,{angle:a}) {
 const cache=new Map();
 function artwork(colors) {
   if(!cache.has(colors)) {
-    cache.set(colors,{colors,halo:glow(colors[2]),glint:glow(colors[4]),cells:new Map()});
+    cache.set(colors,{colors,halo:glow(colors[2]),glint:glow(colors[4]),
+      sheet:canvas(width*columns,height*frames/columns),ready:new Set()});
   }
   return cache.get(colors);
 }
@@ -165,19 +166,20 @@ function artwork(colors) {
 // colour, then sampled at the map's pixel scale without external textures.
 export function drawLotusFire(g,colors,frame,x,y,scale) {
   const art=artwork(colors),{index}=frame;
-  // One small canvas per cell: drawing from the whole sheet counted it in full
-  // (about 4 MB) toward the canvas sources a frame may use before Chrome
-  // flushes mid-frame. A cell is a few hundred kilobytes.
-  let cell=art.cells.get(index);
-  if(!cell) {
-    cell=canvas(width,height);
-    const c=cell.getContext('2d');
-    c.translate(width/2,base);
+  const sx=index%columns*width,sy=Math.floor(index/columns)*height;
+  if(!art.ready.has(index)) {
+    const c=art.sheet.getContext('2d');
+    c.save();
+    c.beginPath();
+    c.rect(sx,sy,width,height);
+    c.clip();
+    c.translate(sx+width/2,sy+base);
     plume(c,art,frame);
     crown(c,colors,frame);
-    art.cells.set(index,cell);
+    c.restore();
+    art.ready.add(index);
   }
-  g.drawImage(cell,0,0,width,height,x-width*.5*scale,y-base*scale,width*scale,height*scale);
+  g.drawImage(art.sheet,sx,sy,width,height,x-width*.5*scale,y-base*scale,width*scale,height*scale);
 }
 
 // Add light after the front lip has occluded the base. The ground and

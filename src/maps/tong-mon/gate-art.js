@@ -4,6 +4,7 @@ import {canvas,detailLine,ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {gateFootings} from './scenery-collision.js';
 import {carveStone,etch,jewel,mirrored,scroll,stoneCourse} from './seal-stone-art.js';
 import {gameFont} from '../../engine/game-font.js';
+import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 const wood=['#281928','#592735','#a33f30','#db7243'];
 const metal=['#574532','#a87a44','#d4a75d','#ffe0a0'];
@@ -260,9 +261,20 @@ function dragonBreath(ctx,side,t) {
   ctx.restore();
 }
 
-export function drawMountainGateLight(ctx,{x,y},time,reduced,cover) {
+// Ánh sáng cổng chuyển động chậm: vẽ 20 lần mỗi giây vào ảnh tạm rồi dùng lại.
+const gateLightCaches=new WeakMap();
+export function drawMountainGateLight(ctx,item,time,reduced,cover) {
+  let cache=gateLightCaches.get(item);
+  if(!cache) gateLightCaches.set(item,cache=createArtCache({left:-185,top:-245,width:370,height:240}));
+  const frame=reduced?-1:artFrame(time),shade=Math.round(cover*32);
   ctx.save();
-  ctx.translate(x,y);
+  ctx.translate(item.x,item.y);
+  cache(ctx,frame*64+shade,g=>paintMountainGateLight(g,reduced?0:artTime(frame),reduced,shade/32));
+  ctx.restore();
+}
+
+function paintMountainGateLight(ctx,time,reduced,cover) {
+  ctx.save();
   const t=reduced?0:time;
   const pulse=Math.sin(t*1.7);
   for(const side of [-1,1]) {

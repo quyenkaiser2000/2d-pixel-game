@@ -36,13 +36,22 @@ export function beveled(x,y,rx,ry,cut) {
     [x+rx-cut,y+ry],[x-rx+cut,y+ry],[x-rx,y+ry-cut],[x-rx,y-ry+cut]];
 }
 
+// Gradient của wash luôn nằm trong ô đơn vị (đã scale theo rx, ry), nên mỗi màu chỉ cần
+// tạo một lần rồi dùng lại thay vì tạo mới hàng chục gradient mỗi khung hình.
+const washGradients=new Map();
 export function wash(ctx,x,y,rx,ry,color) {
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(rx,ry);
-  const gradient=ctx.createRadialGradient(0,0,0,0,0,1);
-  gradient.addColorStop(0,color);
-  gradient.addColorStop(1,'transparent');
+  let gradient=washGradients.get(color);
+  if(!gradient) {
+    gradient=ctx.createRadialGradient(0,0,0,0,0,1);
+    gradient.addColorStop(0,color);
+    gradient.addColorStop(1,'transparent');
+    // Màu tính theo thời gian có thể sinh nhiều giá trị: giữ bộ nhớ đệm nhỏ.
+    if(washGradients.size>=256) washGradients.clear();
+    washGradients.set(color,gradient);
+  }
   ctx.fillStyle=gradient;
   ctx.fillRect(-1,-1,2,2);
   ctx.restore();

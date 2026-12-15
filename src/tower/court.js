@@ -4,6 +4,8 @@ import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-
 import {courtStone,drawMasonryCheeks,drawMasonryFlight,drawRetainingEdge,drawStairFootShadow} from '../maps/tong-mon/masonry-art.js';
 import {towerHall,towerKeeper,towerLamps,towerRailBounds,towerRidge,towerStair,towerStatues,towerWalls} from './site.js';
 import {artFrame,artTime,createArtCache} from '../engine/art-cache.js';
+// Redraw a quarter step apart from the other animated pieces.
+const lightLane=.5;
 
 const ink='#193b40',metal='#c7a15f',light='#ffe4a2',jade='#a4ffd8';
 const stone={...courtStone,tread:['#b3c1ad','#d0ceb0','#bdc6ab'],riser:['#6c897b','#5a7d73'],
@@ -372,9 +374,9 @@ const lightCache=createArtCache({...towerLightBounds,blend:'lighter'});
 
 export function drawTowerLight(g,hero,time,reduced) {
   const near=clamp(1-Math.hypot(hero.x-cx,hero.y-cy)/184,0,1);
-  const lit=hero.player?.tower?.highest??0,frame=reduced?-1:artFrame(time);
+  const lit=hero.player?.tower?.highest??0,frame=reduced?-1:artFrame(time,lightLane);
   g.save();
   g.globalAlpha*=.55+near*.4;
-  lightCache(g,frame+':'+lit,c=>drawTowerLightLayer(c,reduced?0:artTime(frame),lit,reduced));
+  lightCache(g,frame+':'+lit,c=>drawTowerLightLayer(c,reduced?0:artTime(frame,lightLane),lit,reduced));
   g.restore();
 }

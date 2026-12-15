@@ -3,6 +3,8 @@ import {gameFont} from '../engine/game-font.js';
 import {arc,beveled,diamond,outline,path,TAU,wash} from '../maps/tong-mon/inlay-art.js';
 import {towerHall} from './site.js';
 import {artFrame,artTime,createArtCache} from '../engine/art-cache.js';
+// Redraw a quarter step apart from the other animated pieces.
+const chimeLane=.25;
 
 const ink='#101f2b',brass='#ba8544',gold='#e7b765',ivory='#ffe8ad',jade='#80ebca';
 const tiers=[
@@ -559,8 +561,8 @@ export const chimeBounds={left:-152,top:-314,width:304,height:310};
 const chimeCache=createArtCache(chimeBounds);
 
 export function drawPagoda(g,item,time,reduced) {
-  const t=reduced?0:time,frame=reduced?-1:artFrame(time);
+  const t=reduced?0:time,frame=reduced?-1:artFrame(time,chimeLane);
   g.drawImage(item.image,-item.w/2,item.anchor-item.h,item.w,item.h);
-  chimeCache(g,frame,c=>drawChimes(c,reduced?0:artTime(frame)));
+  chimeCache(g,frame,c=>drawChimes(c,reduced?0:artTime(frame,chimeLane)));
   relic(g,t);
 }

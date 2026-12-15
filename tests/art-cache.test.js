@@ -66,4 +66,8 @@ test('Mirrored art is drawn directly', () => {
 test('Animated art steps at a fixed rate', () => {
   assert.equal(artFrame(1.26), 25);
   assert.equal(artTime(artFrame(1.26)), 1.25);
+  // A lane shifts when the piece redraws, never how fast it moves.
+  assert.equal(artFrame(1.26, .5), 25);
+  assert.equal(artFrame(1.28, .5), 26);
+  assert.equal(artTime(26, .5), 1.275);
 });

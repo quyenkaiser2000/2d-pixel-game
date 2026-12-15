@@ -1,6 +1,8 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,beveled,diamond,outline,TAU,wash} from './inlay-art.js';
 import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
+// Redraw a quarter step apart from the other animated pieces.
+const instrumentLane=0;
 
 const pitch=.57, elevation=Math.sqrt(1-pitch*pitch), center=80;
 const project=([x,depth,z])=>[x,depth*pitch-z*elevation];
@@ -214,11 +216,11 @@ export function drawAstrolabe(ctx,{x,y},time,reducedMotion,opacity=1) {
   pedestal??=makePedestal();
   crystalGlow??=makeGlow(41,39,'#7ce4f58c');
   socketGlow??=makeGlow(30,15,'#a2ecee9a');
-  const frame=reducedMotion?-1:artFrame(time);
+  const frame=reducedMotion?-1:artFrame(time,instrumentLane);
   ctx.save();
   ctx.translate(x,y);
   ctx.drawImage(pedestal,-36,-45);
   ctx.globalAlpha*=opacity;
-  instrumentCache(ctx,frame,g=>drawInstrument(g,reducedMotion?0:artTime(frame),reducedMotion));
+  instrumentCache(ctx,frame,g=>drawInstrument(g,reducedMotion?0:artTime(frame,instrumentLane),reducedMotion));
   ctx.restore();
 }

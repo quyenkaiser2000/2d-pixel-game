@@ -2,6 +2,8 @@ import {canvas,clamp,pixel,polygon} from '../../engine/pixels.js';
 import {TAU} from './inlay-art.js';
 import {moonLake} from './moon-layout.js';
 import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
+// Redraw a quarter step apart from the other animated pieces.
+const pineLane=.75;
 
 function glow(colors) {
   const image=canvas(48,48),ctx=image.getContext('2d');
@@ -194,7 +196,7 @@ function paintQi(ctx,tree,time,front,heroX,heroY) {
     painters[tree.id](ctx,tree,time,front,heroX,heroY);
     return;
   }
-  const frame=artFrame(time);
+  const frame=artFrame(time,pineLane);
   // The hero only thins the front currents, from behind the trunk and within
   // about 100 units of them (see clarity).
   const {left,top,width}=pineBounds(tree);
@@ -202,7 +204,7 @@ function paintQi(ctx,tree,time,front,heroX,heroY) {
   const key=near?frame+':'+Math.round(heroX)+':'+Math.round(heroY):frame;
   pineCache(tree,front)(ctx,key,g=>{
     g.imageSmoothingEnabled=true;
-    drawPineCurrents(g,tree,artTime(frame),front,heroX,heroY);
+    drawPineCurrents(g,tree,artTime(frame,pineLane),front,heroX,heroY);
   });
 }
 

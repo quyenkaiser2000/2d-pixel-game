@@ -13,12 +13,14 @@ import {canvas} from './pixels.js';
 // look the same at this rate, and the copy is reused between redraws.
 export const artFrameRate = 20;
 
-export function artFrame(time, rate = artFrameRate) {
-  return Math.floor(time * rate);
+// Each animated piece takes its own `lane` (a fraction of one redraw), so
+// the pieces do not all redraw in the same frame and make it slow.
+export function artFrame(time, lane = 0, rate = artFrameRate) {
+  return Math.floor(time * rate + lane);
 }
 
-export function artTime(frame, rate = artFrameRate) {
-  return frame / rate;
+export function artTime(frame, lane = 0, rate = artFrameRate) {
+  return (frame - lane) / rate;
 }
 
 // `bounds` is the art's extent in its local units, around the origin the

@@ -9,7 +9,7 @@ import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {previewDecompose} from '../src/characters/equipment-crafting.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
-import {acceptChapterWork, chapterOneKey, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
+import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
@@ -188,7 +188,7 @@ function guardSwordBook(base, claim, accountId, notes) {
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.
 const serverFlags = new Set(['wolf', 'lesson-craft']);        // chỉ máy chủ ghi (thưởng Tuyết Lang, rèn áo tập)
-const legacyFlags = new Set(['drill','bridge','ice','compare','camp','report','breath','tablet','stability','pill','first-practice','lesson-target']);
+const legacyFlags = new Set(['stability','pill','first-practice','lesson-target']);
 function replayChapter(base, player, claimed, notes) {
   const saved = restoreChapterOne(base.journeys?.[chapterOneKey]);
   const wanted = restoreChapterOne(claimed);
@@ -210,6 +210,9 @@ function replayChapter(base, player, claimed, notes) {
       } else if (flag.startsWith('camp/')) {
         const [, id, spawn] = flag.split('/');
         ok = recordChapterCampDefeat(player, id, spawn);
+      } else if (isMainEvent(flag)) {
+        // Chính tuyến: chỉ nhận đúng bước hiện tại, thưởng Linh thạch tính qua hàm ghi nhận của game.
+        ok = recordChapterOne(player, flag).changed;
       } else if (legacyFlags.has(flag)) { state.flags.push(flag); ok = true; }
       if (ok) { flags.splice(flags.indexOf(flag), 1); progress = true; }
     }

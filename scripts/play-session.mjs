@@ -1,7 +1,7 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, practiceAdvancePlan, practiceCultivation,
   selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
-import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining} from '../src/quests/chapter-one.js';
+import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
@@ -97,8 +97,8 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     reason = applied ? 'Thức tỉnh Linh căn thành công.' : 'Hãy chọn Linh căn ở Đá Thử Linh.';
   }
   if (action==='unlock-root') {
-    applied = canAct && !active && unlockSpiritRoot(player,details.element);
-    reason = applied ? 'Đã mở Linh căn mới.' : 'Chưa thể mở Linh căn. Kiểm tra Mảnh Linh Căn và trạng thái giao tranh.';
+    applied = canAct && !active && featureUnlocked(player,'root-unlock') && unlockSpiritRoot(player,details.element);
+    reason = applied ? 'Đã mở Linh căn mới.' : !featureUnlocked(player,'root-unlock') ? 'Mở thêm Linh căn sau nhiệm vụ chính Một vòng qua mạch tuyết.' : 'Chưa thể mở Linh căn. Kiểm tra Mảnh Linh Căn và trạng thái giao tranh.';
   }
   if (action==='awaken-convergence') {
     applied = canAct && !active && awakenConvergence(player);

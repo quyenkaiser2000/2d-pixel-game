@@ -48,7 +48,7 @@ test('Tông Môn restores partial and completed trial progress for the same shar
   visit.state.runeHits.add(1);
   const restored=enter(player);
   assert.equal(restored.hud.journeySpeech.hidden,true);
-  assert.match(restored.hud.journeyObjective.textContent,/Chọn hoạt động tiếp theo/);
+  assert.match(restored.hud.journeyObjective.textContent,/Hộ pháp Yến Thạch/);
   assert.deepEqual([...restored.state.herbs],[first.id,second.id]);
   assert.equal(restored.training[0].hitCount,1);
   assert.equal(restored.runes[1].hitCount,1);

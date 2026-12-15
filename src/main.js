@@ -2,7 +2,7 @@ import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
-import {herbs, interactionRadius, spiritStone} from './maps/tong-mon/layout.js';
+import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
 import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
 import {loadCostumeArt,ownCostumeFiles} from './characters/costume-art.js';
@@ -48,7 +48,7 @@ import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
-import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
+import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, featureUnlocked, recordFeatureControl, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
 import { availableSwordStudies, learnSwordSkill, swordQiCost } from './skills/sword-study.js';
 import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
@@ -119,6 +119,12 @@ const mapTrainingYard = document.querySelector('#training-yard-marker');
 const featureDialog = document.querySelector('#feature-dialog');
 const mountPanel = featureDialog.querySelector('[data-hud-panel="mounts"]');
 const mountButton = document.querySelector('#mount-button');
+const featureControls = {
+  skills:'#hud-shortcuts [data-hud-page="skills"]', enhancement:'#hud-shortcuts [data-hud-page="enhancement"]',
+  mounts:'#mount-button', achievements:'#achievements-button', appearance:'[data-open-appearance]',
+  hunts:'[data-item-open="hunts"]', rewards:'[data-item-open="rewards"]', exchange:'[data-item-open="exchange"]',
+  tower:'#tower-button', dungeons:'#dungeons-button', 'world-boss':'#world-boss-button'
+};
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
 const quietSeatDialog = document.querySelector('#quiet-seat-dialog');
@@ -978,6 +984,8 @@ function trainingTarget() {
     ? (atCultivationSeat() ? find('[data-practice-advance]') : find('#go-to-spirit-pool'))
     : undefined;
   if (isDialogOpen() || chapterRoute) return;
+  // Bài ba thức chỉ chỉ vào ô chiêu khi đã đứng đúng trước cọc, nếu không thì chỉ vào nhiệm vụ để tự dẫn tới cọc.
+  if (step === 'lesson-sword' && !atSwordPost()) return find('#journey-objective');
   if (hint && lesson.atYard && atCombatTrainingYard()) {
     const control = find(hint);
     return control?.dataset.castSlot === '1' ? find('#mobile-primary-skill') ?? control : control;
@@ -1035,6 +1043,12 @@ function followingRequiredTrainingRoute() {
   return chapterOneView(player).tutorial?.step === chapterRoute.id;
 }
 
+// Đứng ngay dưới một cọc và quay mặt lên: ba thức Kiếm Khí chắc chắn chạm cọc.
+function atSwordPost() {
+  if (activeMap !== 'tong-mon' || !liveHero || liveHero.direction !== directionFromVector(0,-1)) return false;
+  return trainingLocations.some(([x,y]) => Math.abs(liveHero.x-x) <= 20 && liveHero.y-y >= 30 && liveHero.y-y <= 75);
+}
+
 function atCombatTrainingYard() {
   return activeMap === 'tong-mon' && liveHero && liveHero.x >= 600 && liveHero.x <= 995 && liveHero.y >= 770 && liveHero.y <= 1035;
 }
@@ -1049,7 +1063,7 @@ function onTrainingAction(event, itemId) {
 }
 
 const mobileTrainingPrompts = {
-  'lesson-sword': 'Chạm nhiệm vụ để đến trước cọc. Chạm Chém liên tiếp ba lần để nối Kiếm Khí. Nhát cuối phải chạm cọc.',
+  'lesson-sword': 'Chạm vào nhiệm vụ để tự đi tới trước cọc gỗ. Tới nơi, chạm Chém liên tiếp ba lần để nối Kiếm Khí. Nhát thứ ba phải chạm cọc.',
   'lesson-dash': 'Chạm Lướt để lướt ngang sân và né đòn.',
   'lesson-jump': 'Chạm Nhảy để vượt qua bậc đá.'
 };
@@ -1166,7 +1180,7 @@ window.addEventListener('pointerdown', unlockCombatAudio, {once:true});
 let mounting=false, flyingCrane;
 
 function canToggleMount(fromPanel) {
-  return Boolean(game?.toggleMount) && !flyingCrane && !pendingMap && !playBlocked && !advancingCultivation &&
+  return Boolean(game?.toggleMount) && Boolean(player) && featureUnlocked(player,'mounts') && !flyingCrane && !pendingMap && !playBlocked && !advancingCultivation &&
     !followingRequiredTrainingRoute() && !trainingTarget() &&
     (fromPanel ? featureDialog.open && !mountPanel.hidden : !isDialogOpen());
 }
@@ -1787,6 +1801,30 @@ document.addEventListener('close', () => {
   if (active instanceof HTMLButtonElement && !active.closest('dialog[open]')) active.blur();
 }, true);
 
+// Tính năng mở dần theo chính tuyến: nút chưa được hướng dẫn thì ẩn, nút của bước hiện tại được làm nổi.
+function refreshFeatureLocks() {
+  if (!player) return;
+  for (const [feature, selector] of Object.entries(featureControls)) {
+    const locked = !featureUnlocked(player, feature);
+    for (const element of document.querySelectorAll(selector)) {
+      if (element.hasAttribute('data-feature-locked') !== locked) element.toggleAttribute('data-feature-locked', locked);
+    }
+  }
+  const view = chapterOneView(player);
+  const target = view.main && view.control ? document.querySelector(view.control) : null;
+  for (const element of document.querySelectorAll('[data-guide-target]')) if (element !== target) element.removeAttribute('data-guide-target');
+  if (target && !target.hasAttribute('data-guide-target')) target.setAttribute('data-guide-target', '');
+}
+setInterval(refreshFeatureLocks, 1000);
+// Bước "mở bảng" của chính tuyến hoàn thành khi bấm đúng nút được dạy.
+document.addEventListener('click', event => {
+  if (!player || !liveHero || pendingMap || !(event.target instanceof Element)) return;
+  const {changed, message} = recordFeatureControl(player, event.target);
+  if (!changed) return;
+  if (message) showStatus(message);
+  hud.onChapterProgress();
+}, true);
+
 document.querySelector('#achievements-button').addEventListener('click', () => {
   if (!liveHero || pendingMap || isDialogOpen()) return;
   showFeature('achievements', liveHero, liveCombatPower);
@@ -1859,6 +1897,7 @@ const chapterDestinationFor = scene => scene?.world.chapterDestination ?? scene?
 const trackedChapterWorkFor = scene => scene?.world.trackedChapterWork?.() ?? scene?.trackedChapterWork?.();
 
 function refreshQuestTracker() {
+  refreshFeatureLocks();
   const chapter = chapterDestinationFor(game) || activeMap === retreatMapId ? chapterOneView(player) : undefined;
   showTrainingPrompt(chapter);
   mainQuestButton.disabled = !chapter;
@@ -1925,6 +1964,11 @@ async function goToChapterObjective({id,map,title,followMap = false}) {
     if (activeMap === retreatMapId) return hud.openRetreatPractice();
     if (!await showMap(retreatMapId)) return 'Chưa thể vào Linh Trì.';
     rememberMapInUrl(retreatMapId);
+    return true;
+  }
+  if (current.step===id && current.main && current.control && !followMap) {
+    if (featureDialog.open) featureDialog.close();
+    document.querySelector(current.control)?.click();
     return true;
   }
   if (current.step===id && current.page && !followMap) {

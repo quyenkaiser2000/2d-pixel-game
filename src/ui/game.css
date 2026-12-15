@@ -1187,3 +1187,25 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   color: #e2fff3;
 }
 .auto-combat-controls button:disabled { opacity: .52 }
+
+/* Tính năng chưa được chính tuyến hướng dẫn thì ẩn hẳn. */
+[data-feature-locked] {
+  display: none !important;
+}
+
+/* Nút của bước chính tuyến hiện tại: viền vàng nhịp nhẹ để người chơi biết cần bấm vào đâu. */
+[data-guide-target] {
+  position: relative;
+  outline: 2px solid #f1cf73;
+  outline-offset: 2px;
+  animation: guide-target-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes guide-target-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(241, 207, 115, .55); }
+  50% { box-shadow: 0 0 0 6px rgba(241, 207, 115, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-guide-target] { animation: none; }
+}

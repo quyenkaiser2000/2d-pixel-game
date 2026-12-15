@@ -168,7 +168,8 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(chapterOneView(player,{journal:true}).stages.find(stage=>stage.id==='lesson-retreat-practice').done,true);
   assert.equal(player.tier.level,1);
   assert.equal(player.cultivation.progress,0);
-  assert.equal(chapterOneView(player).step,'complete');
+  // Qua nhập môn thì chính tuyến nối tiếp ngay bằng bài nghiệm kiếm khí.
+  assert.equal(chapterOneView(player).step,'sect-drill');
 });
 
 test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần đủ ba cọc mới nhận Linh thạch', () => {
@@ -207,14 +208,20 @@ test('Nhận thử luyện lưu riêng với trả nhiệm vụ và vẫn cần 
   assert.equal(saves(),2);
 });
 
-test('Sau nhập môn, dẫn đường vẫn mở đúng việc phụ tại Hộ pháp', () => {
+test('Sau nhập môn, Hộ pháp giao chính tuyến và vẫn mở đúng việc phụ', () => {
   const {player,hud,journey,goTo}=sectFixture(1);
   let dialog;
   hud.openQuestDialogue=next=>{ dialog=next; return true; };
+  assert.equal(chapterOneView(player).step,'sect-drill');
   assert.equal(journey.chapterDestination('watch-errand').npcId,'warden');
   assert.equal(journey.openChapterDialogue('watch-errand'),false);
   goTo('warden');
-  assert.equal(journey.questMarker('warden'),'!');
+  assert.equal(journey.openChapterDialogue('sect-drill'),true);
+  assert.equal(dialog.kind,'turn-in');
+  dialog.onConfirm();
+  assert.ok(player.journeys[chapterOneKey].flags.includes('drill'));
+  assert.equal(player.currency.linhThach,2);
+  assert.equal(chapterOneView(player).step,'guide-skills');
   assert.equal(journey.openChapterDialogue('sect-drill'),false);
   assert.equal(journey.openChapterDialogue('watch-errand'),true);
   assert.equal(dialog.title,'Thở bên trận đá');
@@ -238,7 +245,6 @@ test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhi�
     else player.cultivation.initiation.alchemy.pills[id]=index < 8 ? ((index + 1) % 3 + 1) * player.spiritRoots.rootIds.length : 1;
     assert.equal(advanceFromPractice(hero),true);
     assert.equal(player.cultivation.progress,0);
-    assert.equal(chapterOneView(player).step,'complete');
   }
   assert.equal(player.tier.realmId,'truc-co');
   assert.equal(player.cultivation.breakthroughCount,1);

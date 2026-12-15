@@ -1,4 +1,5 @@
 import {cultivationTiers} from '../characters/cultivation-tiers.js';
+import {featureUnlocked} from '../quests/chapter-one.js';
 import {craneJourney,craneNames} from '../characters/crane.js';
 import {groundBranches} from '../characters/mount-stable.js';
 
@@ -32,7 +33,9 @@ export function weeklyChallenge(now=Date.now()) {
 
 export function towerUnlocked(player) {
   const tier=player?.tier?.id??player?.tier;
-  return cultivationTiers.findIndex(entry=>entry.id===tier)>=2;
+  if(cultivationTiers.findIndex(entry=>entry.id===tier)<2) return false;
+  // Hồ sơ đi theo chính tuyến mới chỉ vào Tháp khi nhiệm vụ đã giới thiệu.
+  return !player?.journeys || featureUnlocked(player,'tower');
 }
 
 export const towerCosmetics=[

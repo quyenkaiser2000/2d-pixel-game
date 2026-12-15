@@ -11,7 +11,7 @@ import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
 import {restoreTower} from '../tower/progress.js';
 import {maps} from '../maps/index.js';
-import {chapterOneKey, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
+import {chapterOneKey, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
@@ -102,6 +102,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
     player.journeys[chapterOneKey] = restoreChapterOne(chapter);
     recoverTrainingForgeItem(player);
   }
+  markGuidedStart(player);
   const wolfReward = save?.journeys?.['tuyet-lang-reward'];
   if (wolfReward && typeof wolfReward === 'object') player.journeys['tuyet-lang-reward'] = wolfReward;
   const location = save?.location;

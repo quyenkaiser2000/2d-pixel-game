@@ -6,7 +6,7 @@ import {test} from 'node:test';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
-import {chapterOneView} from '../src/quests/chapter-one.js';
+import {chapterOneView, mainPath} from '../src/quests/chapter-one.js';
 import {initiationLessons, trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {spiritStone} from '../src/maps/tong-mon/layout.js';
@@ -125,6 +125,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   await api.saveHealth(accountId, health);
   const chapter = {flags:['drill', 'bridge', 'camp/tuyet-dinh-trung/2'],
     work:['sword-drill/1', 'snow-tracks/2', 'accepted/gate-errand/2']};
+  // Hồ sơ Phàm Nhân được đánh dấu để mở dần tính năng theo chính tuyến.
+  const guidedChapter = {...chapter, flags:[...chapter.flags, 'guided-start']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2},
     currency:{linhThach:25},
@@ -153,8 +155,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(player.equipment.materials.frost, 3);
   assert.deepEqual(location, progress.location);
   assert.deepEqual([...getJourneyState(player).herbs], ['thanh-diep']);
-  assert.deepEqual(account.progress.journeys['chuong-1'], chapter);
-  assert.deepEqual(player.journeys['chuong-1'], chapter);
+  assert.deepEqual(account.progress.journeys['chuong-1'], guidedChapter);
+  assert.deepEqual(player.journeys['chuong-1'], guidedChapter);
   assert.deepEqual(account.progress.spiritRoots, {awakened:false, rootIds:[]});
 
   const loginToken = login.headers.get('set-cookie').split(';')[0];
@@ -178,7 +180,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const {account:resumedAccount} = await resumed.json();
   assert.equal(resumedAccount.revision, 4);
   assert.deepEqual(resumedAccount.progress.spiritRoots, roots);
-  assert.deepEqual(resumedAccount.progress.journeys['chuong-1'], chapter);
+  assert.deepEqual(resumedAccount.progress.journeys['chuong-1'], guidedChapter);
   assert.equal(resumedAccount.progress.skills.slots[1], null);
   assert.equal(resumedAccount.progress.skills.slots[2], null);
   const restored = restorePlayer(resumedAccount.progress).player;
@@ -193,7 +195,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   const importedAccount = await store.publicAccount(await store.lookup(imported.username));
   assert.deepEqual(importedAccount.character, imported.character);
   assert.deepEqual(importedAccount.progress.spiritRoots, roots);
-  assert.deepEqual(importedAccount.progress.journeys['chuong-1'], chapter);
+  assert.deepEqual(importedAccount.progress.journeys['chuong-1'], guidedChapter);
   assert.equal(importedAccount.progress.skills.slots[1], null);
   assert.equal(importedAccount.progress.skills.slots[2], null);
   assert.equal(importedAccount.progress.skills.slots[3], 'ngu-kiem-phi-hong');
@@ -218,7 +220,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal(sale.status, 200);
   assert.equal((await sale.json()).currency.linhThach, 45);
   const {account:afterSale} = await (await call('account', {token:loginToken})).json();
-  assert.deepEqual(afterSale.progress.journeys['chuong-1'], chapter);
+  assert.deepEqual(afterSale.progress.journeys['chuong-1'], guidedChapter);
   const forgedProgress = {
     ...afterSale.progress,
     tier:'pham-nhan',
@@ -262,7 +264,11 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(recovered.equipment.inventory, trained.equipment.inventory);
   assert.equal(recovered.equipment.materials.hide, trained.equipment.materials.hide);
 
+  // Hồ sơ này bắt đầu từ Phàm Nhân nên phải đi chính tuyến tới bài điều tức mới được mở thêm Linh căn.
+  const throughBreath=mainPath.slice(0,mainPath.findIndex(step=>step.step==='sect-breath')+1).filter(step=>!step.complete).map(step=>step.event);
   const positioned={...afterForge.progress,tier:'luyen-khi-3',location:{map:'tong-mon',x:1760,y:1039},
+    journeys:{...afterForge.progress.journeys,'chuong-1':{...afterForge.progress.journeys['chuong-1'],
+      flags:[...afterForge.progress.journeys['chuong-1'].flags,...throughBreath],work:['gate-errand/3']}},
     cultivation:{...afterForge.progress.cultivation,
       initiation:{...afterForge.progress.journeys['tu-luyen'],rootFragments:2}}};
   await api.saveHealth(accountId,{...health,lastCombatAt:0});

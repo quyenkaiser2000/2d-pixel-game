@@ -18,6 +18,8 @@ test('Progress survives restarting the account service and belongs to the logged
   const credentials = {username:'thanh_van', password:'test-password-123'};
   const spiritRoots = {awakened:true, rootIds:['kim']};
   const chapter = {flags:['drill'], work:['gate-errand/1', 'accepted/sword-drill/1']};
+  // Hồ sơ Phàm Nhân được đánh dấu để mở dần tính năng theo chính tuyến.
+  const guidedChapter = {...chapter, flags:[...chapter.flags, 'guided-start']};
   const progress = {
     cultivation:{progress:.4, breakthroughPills:2, initiation:{learned:true, practiced:true, element:'kim', stoneTime:6}},
     currency:{linhThach:25},
@@ -91,8 +93,8 @@ test('Progress survives restarting the account service and belongs to the logged
   const journey = getJourneyState(player);
   assert.deepEqual([...journey.herbs], ['thanh-diep']);
   assert.deepEqual([...journey.trainingHits], [0]);
-  assert.deepEqual(account.progress.journeys['chuong-1'], chapter);
-  assert.deepEqual(player.journeys['chuong-1'], chapter);
+  assert.deepEqual(account.progress.journeys['chuong-1'], guidedChapter);
+  assert.deepEqual(player.journeys['chuong-1'], guidedChapter);
   const wolfReceipt = await api.awardWolf(accountId, 'sqlite-wolf-test');
   assert.equal(wolfReceipt.count, 1);
   assert.deepEqual(await api.awardWolf(accountId, 'sqlite-wolf-test'), wolfReceipt);

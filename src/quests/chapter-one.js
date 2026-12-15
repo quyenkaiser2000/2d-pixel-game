@@ -3,11 +3,16 @@ import { getEquipmentItem, previewEquipment } from '../characters/equipment.js';
 import { retreatMapId } from '../maps/tieu-vu/layout.js';
 import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
+import { alchemyMaterials, pillCount } from '../characters/alchemy.js';
+import { allCultivationRootsFull, practiceAdvancePlan } from '../characters/intro-cultivation.js';
 
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
 const forest = 'rung-tuyet';
-const rewards = {drill:2, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:0, stability:0, pill:0};
+const rewards = {drill:2, bridge:5, wolf:8, ice:6, compare:6, camp:7, report:9, breath:8, tablet:10, stability:0, pill:0,
+  'guide-skills':3, 'guide-collection':2, 'guide-hunts':3, 'guide-enhance':3, 'guide-tower':3, 'guide-mounts':3, 'guide-dungeons':4, 'guide-world-boss':4};
+// Hồ sơ bắt đầu nhập môn từ bản có hướng dẫn mở dần tính năng. Hồ sơ cũ không có cờ này nên giữ mọi tính năng đang mở.
+export const guidedStartFlag = 'guided-start';
 const jobs = {
   'gate-errand': {title:'Dấu giày dưới Sơn Môn', map:sect, contact:'Đệ tử dẫn đường', min:1, icon:'sect',
     objective:'Gặp Đệ tử dẫn đường để kiểm tra lối tuần qua Sơn Môn.'},
@@ -36,7 +41,7 @@ const campIds = Object.keys(camps);
 const campSpawns = ['1', '2', '3'];
 const campFlag = (id, spawn) => `camp/${id}/${spawn}`;
 const campByEvent = new Map(campIds.map(id => [camps[id].event, id]));
-const validFlags = [...Object.keys(rewards), ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => campSpawns.map(spawn => campFlag(id, spawn)))];
+const validFlags = [...Object.keys(rewards), guidedStartFlag, ...initiationLessonIds, 'first-practice', 'lesson-retreat-entrance', 'lesson-retreat-practice', 'lesson-target', ...campIds.flatMap(id => campSpawns.map(spawn => campFlag(id, spawn)))];
 const validWork = Object.entries(jobs).flatMap(([id, {min}]) =>
   [1, 2, 3].filter(level => level >= min).map(level => `${id}/${level}`));
 const acceptedKey = work => `accepted/${work}`;
@@ -87,6 +92,93 @@ tasks.push(
     objective:'Gặp Dược sư Lục Uyển ở Linh Dược Các để nhận Trúc Cơ Đan.',
     done:'Đã nhận một Trúc Cơ Đan. Hãy tích đủ tu vi tại chỗ tĩnh tu để đột phá.'}
 );
+const storyTask = (step, extra) => ({...tasks.find(task => task.step === step), ...extra});
+const guideStep = (step, title, objective, extra) => ({step, event:step, title, map:sect, objective, ...extra});
+const shortcut = page => `#hud-shortcuts [data-hud-page="${page}"]`;
+const reachLevel = level => guideStep(`cultivate-${level}`, `Tu luyện lên Luyện Khí tầng ${level}`,
+  `Mở Tu vi và vận công cho tới khi mọi Linh căn đã thức tỉnh đều đầy 100%, rồi Tiến tầng lên Luyện Khí tầng ${level}. ` +
+  'Trong vùng nước Linh Trì tu vi tăng nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. Mỗi lần tiến tầng cần đan luyện ở Đan Phòng, số viên tăng theo tầng và số Linh căn.',
+  {level, complete:player => cultivationLevel(player) >= level, control:'#open-cultivation-hud', icon:'meditation',
+    describe:player => cultivationGuide(player, level)});
+
+const materialSources = {herb:'hái ở luống thuốc Linh Dược Các, mỗi phút một lần', core:'hạ Tuyết Lang ở Rừng Tuyết, hoặc thưởng Thông Thiên Tháp',
+  frost:'hạ Tuyết Lang ở Rừng Tuyết hoặc vào Động Băng Mạch'};
+
+// Bài tu luyện đổi lời dẫn theo tình trạng: đang tích tu vi, thiếu nguyên liệu luyện đan, thiếu đan hay đã sẵn sàng tiến tầng.
+export function cultivationGuide(player, level) {
+  const plan = practiceAdvancePlan(player);
+  if (!plan) return {};
+  const {pill, cost} = plan;
+  const owned = pillCount(player, pill.id);
+  const missingPills = Math.max(0, cost - owned);
+  const {materials} = player.cultivation.initiation.alchemy;
+  const lacking = Object.entries(pill.costs)
+    .map(([id, each]) => ({id, need:each * missingPills, have:materials[id] ?? 0}))
+    .filter(({need, have}) => have < need);
+  const pillLine = `Lên tầng ${level} cần ${cost} viên ${pill.name} (đang có ${owned}).`;
+  const recipe = `Mỗi viên luyện từ ${Object.entries(pill.costs).map(([id, each]) => `${each} ${alchemyMaterials[id]}`).join(' và ')}.`;
+  const shopping = lacking.map(({id, need, have}) => `${alchemyMaterials[id]} ${have}/${need}: ${materialSources[id]}`).join('. ');
+  if (!allCultivationRootsFull(player)) {
+    return {objective:`Mở Tu vi và vận công cho tới khi mọi Linh căn đều đầy 100%. Vận công trong vùng nước Linh Trì nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. ${pillLine}` +
+      (missingPills ? ` ${recipe} Trong lúc chờ có thể chuẩn bị nguyên liệu.` : '')};
+  }
+  if (!missingPills) return {objective:`Mọi Linh căn đã đầy và đã đủ ${cost} viên ${pill.name}. Mở Tu vi và bấm Tiến tầng để lên Luyện Khí tầng ${level}.`};
+  if (lacking.length) {
+    return {objective:`Tu vi đã đầy. ${pillLine} ${recipe} Còn thiếu nguyên liệu: ${shopping}. Đủ rồi thì mở Đan Phòng để luyện.`,
+      control:'#hud-shortcuts [data-hud-page="alchemy"]', page:'alchemy'};
+  }
+  return {objective:`Tu vi đã đầy. ${pillLine} Đã đủ nguyên liệu: mở Đan Phòng, chọn ${pill.name} và luyện thêm ${missingPills} viên.`,
+    control:'#hud-shortcuts [data-hud-page="alchemy"]', page:'alchemy'};
+}
+
+// Chính tuyến sau nhập môn. Mỗi bước tự ghi điều kiện, không suy ra từ vị trí trong danh sách.
+// `unlocks`: tính năng mở khi bước này trở thành bước hiện tại, để người chơi dùng được ngay lúc được dạy.
+// `control`: nút cần bấm ở bước "mở bảng"; bấm đúng nút là hoàn thành bước.
+// `complete`: bước tự hoàn thành theo trạng thái hồ sơ (đủ tầng, đã xong việc phụ...), nên làm trước hay sau đều được tính.
+export const mainPath = Object.freeze([
+  storyTask('sect-drill', {objective:'Gặp Hộ pháp Yến Thạch ở Trấn Uyên để nghiệm bài kiếm khí. Từ nay chính tuyến sẽ giới thiệu dần từng tính năng của Tông Môn.'}),
+  guideStep('guide-skills', 'Bí kíp và thanh kỹ năng',
+    'Mở Kỹ năng. Ở đây xem chiêu đã học, điểm luyện chiêu và kéo chiêu vào thanh kỹ năng. Chiêu mạnh lên khi được dùng trong giao tranh.',
+    {page:'skills', control:shortcut('skills'), unlocks:['skills'], icon:'training'}),
+  guideStep('guide-errand', 'Việc vặt Tông Môn',
+    'NPC có dấu ! đang có việc phụ. Nhận và hoàn thành một việc để nhận Linh thạch. Linh thạch dùng để tăng tốc tu luyện, cường hóa và mở rộng túi.',
+    {complete:player => chapterState(player).work.some(key => !key.startsWith('accepted/')), unlocks:['errands'], icon:'scroll'}),
+  guideStep('guide-collection', 'Thành tựu và Ngoại trang',
+    'Mở Thành tựu để xem các mục tiêu dài hạn và danh hiệu. Ngoại trang nằm trong bảng Nhân vật, chỉ đổi dáng vẻ, không đổi sức mạnh.',
+    {control:'#achievements-button', unlocks:['achievements','appearance'], icon:'scroll'}),
+  storyTask('snow-patrol', {objective:'Mở Bản đồ, sang Rừng Tuyết và kiểm tra mốc tuần ở đầu cầu. Bấm Khóa mục tiêu để tự nhắm quái gần nhất.'}),
+  guideStep('guide-hunts', 'Săn quái và phần thưởng',
+    'Mở Săn quái để xem bãi quái từng vùng và vật phẩm rơi. Quặng, da và linh dược từ săn quái là nguyên liệu rèn đồ và luyện đan. Thưởng và Đổi thưởng nằm ngay bên cạnh.',
+    {map:forest, control:'[data-item-open="hunts"]', unlocks:['hunts','rewards','exchange'], icon:'snow'}),
+  storyTask('snow-ice', {objective:'Khảo sát dấu băng ngược dòng ở bờ bên kia cầu. Hạ Tuyết Lang trong rừng để lấy Yêu đan Tuyết Lang, nguyên liệu luyện đan tiến tầng. Canh lúc sói lấy đà vồ để Lướt sang bên rồi phản công.'}),
+  reachLevel(2),
+  storyTask('sect-compare'),
+  guideStep('guide-enhance', 'Cường hóa trang bị',
+    'Mở Rèn đồ để cường hóa áo giáp bằng Linh Thiết và Linh thạch. Mỗi cấp cường hóa tăng chỉ số trang bị, cách tăng sức mạnh chắc chắn nhất khi chưa lên tầng.',
+    {page:'enhancement', control:shortcut('enhancement'), unlocks:['enhancement'], icon:'training'}),
+  reachLevel(3),
+  guideStep('guide-tower', 'Thông Thiên Tháp',
+    'Bấm Thông Thiên Tháp để tới tháp ở Tông Môn. Tháp có mười hộ vệ, thưởng lần đầu và thử thách đổi theo tuần. Vượt tầng nào cũng được, không bắt buộc để đi tiếp chính tuyến.',
+    {control:'#tower-button', unlocks:['tower'], icon:'training'}),
+  storyTask('snow-camp'),
+  guideStep('guide-mounts', 'Thú cưỡi',
+    'Mở Thú cưỡi để xem cách thuần phục và nuôi thú. Có thú rồi, nhấn R để cưỡi và đi đường xa nhanh hơn.',
+    {page:'mounts', control:'#mount-button', unlocks:['mounts'], icon:'snow'}),
+  storyTask('sect-report'),
+  guideStep('guide-dungeons', 'Bí cảnh và tổ đội',
+    'Mở Bí cảnh. Động Băng Mạch cho 1–3 người, có lượt vào mỗi ngày. Lập tổ đội để cùng vào, chết trong bí cảnh sẽ mất lượt.',
+    {control:'#dungeons-button', unlocks:['dungeons'], icon:'ice'}),
+  guideStep('guide-world-boss', 'Boss thế giới',
+    'Mở Boss thế giới để xem giờ xuất hiện. Boss dùng chung thanh máu cho mọi người, phần thưởng chia theo đóng góp.',
+    {control:'#world-boss-button', unlocks:['world-boss'], icon:'ice'}),
+  storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Sau bài này có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
+    unlocks:['root-unlock']}),
+  reachLevel(4),
+  storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối Lệnh bài dưới tuyết.'})
+]);
+const mainEvents = new Set(mainPath.filter(step => !step.complete).map(step => step.event));
+export const isMainEvent = event => mainEvents.has(event);
+
 const start = {step:'awakening', title:'Lễ thức tỉnh Linh căn', map:sect, objective:'Gặp Đệ tử dẫn đường ở Sơn Môn.'};
 const guidance = {step:'learn-qi', title:'Học Pháp quyết vận công', map:sect,
   objective:'Gặp Giáo tập Nội môn ở quảng trường Thiên Môn Phong để học cách luyện Linh khí thành Tu vi.'};
@@ -99,7 +191,7 @@ const retreatEntranceLesson = {step:'lesson-retreat-entrance', event:'lesson-ret
 const retreatPracticeLesson = {step:'lesson-retreat-practice', title:'Tiến lên Luyện Khí tầng 1', map:retreatMapId,
   objective:'Xuống vùng nước Linh Trì rồi bấm Dùng Nhập Môn Đan trong bảng Tu Vi để lên Luyện Khí tầng 1.'};
 const intro = {step:'intro', title:'Ấn môn vọng lạnh', map:sect, objective:'Hoàn thành thử luyện nhập môn tại Tông Môn.'};
-const end = {step:'complete', title:'Đã hoàn thành nhập môn', map:sect, objective:'Chọn hoạt động tiếp theo trong Nhật ký.'};
+const end = {step:'complete', title:'Đã hoàn thành Luyện Khí Sơ kỳ', map:sect, objective:'Chặng Trung kỳ đang được chuẩn bị. Trong lúc chờ, chọn hoạt động trong Nhật ký và tiếp tục tu luyện.'};
 const stageIcons = {
   awakening:'awakening', 'learn-qi':'scroll', 'lesson-gather-herb':'herbs', 'lesson-brew-pill':'herbs', 'lesson-retreat-practice':'meditation', intro:'sect', 'sect-drill':'training',
   'snow-patrol':'snow', 'snow-ice':'ice', 'sect-compare':'herbs',
@@ -107,10 +199,43 @@ const stageIcons = {
   'sect-tablet':'scroll'
 };
 const empty = Object.freeze({flags:Object.freeze([]), work:Object.freeze([])});
+// Tầng thật để mở chính tuyến (Trúc Cơ trở lên coi như đã vượt mọi tầng Luyện Khí).
+const cultivationLevel = ({tier}) => tier === mortalTier ? 0 : tier.realmId === 'luyen-khi' ? tier.level : Infinity;
 const levelOf = ({tier}) => tier === mortalTier ? 0 : Math.min(3, tier.realmId === 'luyen-khi' ? tier.level : 3);
 
 function chapterState(player) {
   return player.journeys?.[chapterOneKey] ?? empty;
+}
+
+function mainStepDone(player, step) {
+  return step.complete ? step.complete(player) : chapterState(player).flags.includes(step.event);
+}
+
+// Hồ sơ được hướng dẫn mở dần tính năng: chỉ hồ sơ bắt đầu nhập môn từ bản này.
+export function guidedProfile(player) {
+  return chapterState(player).flags.includes(guidedStartFlag);
+}
+
+// Đánh dấu hồ sơ còn ở Phàm Nhân để các tính năng mở dần theo chính tuyến.
+export function markGuidedStart(player) {
+  if (player.tier !== mortalTier) return false;
+  const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
+  if (state.flags.includes(guidedStartFlag)) return false;
+  state.flags.push(guidedStartFlag);
+  return true;
+}
+
+export const lockedFeatures = Object.freeze([...new Set(mainPath.flatMap(step => step.unlocks ?? []))]);
+
+// Tính năng mở khi bước dạy nó đã xong hoặc đang là bước hiện tại. Hồ sơ cũ giữ mọi tính năng.
+export function featureUnlocked(player, feature) {
+  if (!lockedFeatures.includes(feature) || !guidedProfile(player)) return true;
+  if (player.tier === mortalTier || !player.spiritRoots?.awakened || !player.cultivation?.initiation?.learned) return false;
+  for (const step of mainPath) {
+    if (step.unlocks?.includes(feature)) return true;
+    if (!mainStepDone(player, step)) return false;
+  }
+  return true;
 }
 
 function isTrainingArmor(id) {
@@ -215,24 +340,27 @@ export function chapterOneView(player, {journal = false} = {}) {
   const lesson = mortal && [...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson].find(stage => !completed(stage));
   const retreatLesson = mortal && (completed(retreatEntranceLesson) ? retreatPracticeLesson : retreatEntranceLesson);
   const tutorial = !awakened ? start : !initiation.learned ? guidance : mortal ? lesson || retreatLesson : undefined;
-  const task = tutorial || end;
-  const availableWork = active ? Object.keys(jobs).filter(id => {
+  const mainStep = active && !tutorial ? mainPath.find(step => !mainStepDone(player, step)) : undefined;
+  const task = tutorial || mainStep || end;
+  const availableWork = active && featureUnlocked(player, 'errands') ? Object.keys(jobs).filter(id => {
     const job = jobs[id];
     if (level < job.min || state.work.includes(`${id}/${level}`)) return false;
     return !job.once || !state.work.some(key => key.startsWith(`${id}/`));
   }) : [];
   const acceptedWork = availableWork.filter(id => state.work.includes(acceptedKey(`${id}/${level}`)));
   const objective = task === start && journey?.shownStone ? 'Đến Đá Thử Linh ở quảng trường Thiên Môn Phong. Chạm vào đá để thức tỉnh Linh Căn.' : currentObjective(player, task);
-  const view = {step:task.step, title:task.title, objective, targetMap:task.map, page:task.page, hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], active, tutorial, availableWork, acceptedWork,
+  const guide = mainStep?.describe?.(player) ?? {};
+  const view = {step:task.step, title:task.title, objective:guide.objective ?? objective, targetMap:task.map, page:guide.page ?? task.page,
+    control:guide.control ?? task.control, main:Boolean(mainStep), hint:task.hint, atYard:task.atYard, forgeItem, reward:rewards[task.event], active, tutorial, availableWork, acceptedWork,
     work:availableWork.map(id => ({id,...jobs[id],objective:currentObjective(player, {event:id,objective:jobs[id].objective}),
       accepted:acceptedWork.includes(id),reward:workReward(level)}))
   };
   if (!journal) return view;
-  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, ...tasks].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
-    objective:stage === task ? objective : stage.objective,icon:stageIcons[stage.step],reward:rewards[stage.event],
+  const stages = [start, guidance, ...initiationLessons, ...forgeLessons, gatherHerbLesson, brewPillLesson, retreatEntranceLesson, retreatPracticeLesson, intro, ...mainPath].map(stage => ({id:stage.step,map:stage.map,title:stage.title,
+    objective:stage === task ? guide.objective ?? objective : stage.objective,icon:stage.icon ?? stageIcons[stage.step],reward:rewards[stage.event],
     done:stage === start ? awakened : stage === guidance ? initiation.learned :
       stage === retreatEntranceLesson ? !mortal || completed(stage) : stage === retreatPracticeLesson ? !mortal : stage === intro ? Boolean(journey?.sealed) :
-      completed(stage), current:stage === task}));
+      mainPath.includes(stage) ? !mortal && mainStepDone(player, stage) : completed(stage), current:stage === task}));
   const completedWork = state.work.filter(key => !key.startsWith('accepted/')).map(key => {
     const [id,rank] = key.split('/');
     return {id,...jobs[id],level:Number(rank)};
@@ -263,6 +391,7 @@ export function acceptChapterWork(player, id) {
 export function recordChapterOne(player, event) {
   const view = chapterOneView(player);
   if (!view.active || typeof event !== 'string') return {changed:false};
+  if (mainEvents.has(event)) return recordMainStep(player, view, event);
   const job = view.availableWork.includes(event) ? jobs[event] : undefined;
   if (!job) return {changed:false};
   const camp = chapterCampProgress(player, event);
@@ -278,4 +407,23 @@ export function recordChapterOne(player, event) {
   const earned = grantSpiritStones(player, amount) ? amount : 0;
   const message = `Đã hoàn thành ${job.title}.`;
   return {changed:true, message:earned ? `${message} Nhận ${earned} Linh thạch.` : message};
+}
+
+function recordMainStep(player, view, event) {
+  const step = mainPath.find(entry => entry.event === event);
+  if (!view.main || view.step !== step.step) return {changed:false};
+  const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
+  if (state.flags.includes(event)) return {changed:false};
+  state.flags.push(event);
+  const amount = rewards[event] ?? 0;
+  const earned = amount && grantSpiritStones(player, amount) ? amount : 0;
+  const message = `Đã hoàn thành ${step.title}.`;
+  return {changed:true, message:earned ? `${message} Nhận ${earned} Linh thạch.` : message};
+}
+
+// Bước "mở bảng": bấm đúng nút được dạy là hoàn thành.
+export function recordFeatureControl(player, element) {
+  const view = chapterOneView(player);
+  if (!view.main || !view.control || !mainEvents.has(view.step) || !element?.closest?.(view.control)) return {changed:false};
+  return recordChapterOne(player, view.step);
 }

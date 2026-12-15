@@ -15,7 +15,7 @@ import {connectPostgres, openPostgresAccountStore} from './pg-account-store.mjs'
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {craftEquipment, craftEquipmentBatch, maxBatchSize, sellForgedItem} from '../src/characters/equipment-crafting.js';
 import {getEquipmentItem} from '../src/characters/equipment.js';
-import {chapterOneKey, chapterOneView, recordInitiationLesson} from '../src/quests/chapter-one.js';
+import {chapterOneKey, chapterOneView, featureUnlocked, recordInitiationLesson} from '../src/quests/chapter-one.js';
 import {craneProfile,wildCraneSite} from '../src/characters/crane.js';
 import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
@@ -295,6 +295,14 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (path==='/api/party' && !['create','ready','leave'].includes(action)) {
           throw new RequestError(400,'Thao tác tổ đội không hợp lệ.');
         }
+        // Bí cảnh và tổ đội chỉ mở khi chính tuyến đã hướng dẫn tới (hồ sơ cũ giữ nguyên quyền vào).
+        if (req.method==='POST') {
+          const account=await store.authenticated(digest);
+          const progress=account && (await store.publicAccount(account)).progress;
+          if (progress && !featureUnlocked(restorePlayer(progress).player,'dungeons')) {
+            throw new RequestError(403,'Bí cảnh mở sau nhiệm vụ chính Bí cảnh và tổ đội.');
+          }
+        }
         const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id});
         playError(status);
         if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
@@ -441,7 +449,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     const name = character?.legacy ? account.username : character?.name ?? account.username;
     const achievement = await store.equippedAchievement(account.id);
     let location=progress?.location;
-    if ((location?.map==='bac-minh' && !worldBossSchedule(Date.now()).open) ||
+    const guide=progress && restorePlayer(progress).player;
+    if ((location?.map==='bac-minh' && (!worldBossSchedule(Date.now()).open || (guide && !featureUnlocked(guide,'world-boss')))) ||
+        (dungeons.has(location?.map) && guide && !featureUnlocked(guide,'dungeons')) ||
         (dungeons.has(location?.map) && !await store.dungeonRun(account.id,location.map))) location=undefined;
     return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],

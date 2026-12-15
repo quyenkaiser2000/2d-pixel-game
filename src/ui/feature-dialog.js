@@ -12,6 +12,7 @@ import { bindChapterJournal } from './chapter-journal.js';
 import {bindSmithSupplies} from './smith-supplies-panel.js';
 import {bindStudyPlans} from './item-workspace.js';
 import { bindAchievementPanel } from './achievement-panel.js';
+import { featureUnlocked } from '../quests/chapter-one.js';
 
 const pageNames = {
   character: 'Nhân vật', equipment: 'Trang bị', craft: 'Chế tạo', alchemy: 'Đan Phòng', enhancement: 'Rèn đồ',
@@ -140,7 +141,7 @@ export function bindFeatureDialog(dialog, actions) {
       const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
         trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
-        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, unlockable:profile.awakened && player.tier.level > 0});
+        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, unlockable:profile.awakened && player.tier.level > 0 && featureUnlocked(player, 'root-unlock')});
     }
   }
 }

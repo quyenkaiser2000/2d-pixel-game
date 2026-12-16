@@ -13,6 +13,7 @@ import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordCha
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
 import {starterStones} from '../src/characters/intro-cultivation.js';
 import {mortalTier} from '../src/characters/cultivation-tiers.js';
+import {comprehensionJourney} from '../src/skills/comprehension.js';
 
 /* Bản lưu do trình duyệt gửi chỉ được "tiêu" hoặc đổi chỗ tài sản, không được tự sinh thêm.
    Phần tăng thêm chỉ chấp nhận khi có nguồn hợp lệ mà máy chủ kiểm lại được:
@@ -68,7 +69,7 @@ export function guardProgress(saved, incoming, accountId) {
     }
   }
 
-  for (const key of journeyKeys) {
+  for (const key of [...journeyKeys, comprehensionJourney]) {
     if (base.journeys?.[key]) player.journeys[key]=structuredClone(base.journeys[key]);
     else delete player.journeys[key];
   }

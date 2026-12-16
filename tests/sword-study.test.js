@@ -6,12 +6,16 @@ import {cultivationTiers, foundationTier} from '../src/characters/cultivation-ti
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
 import {trainingDay} from '../src/skills/sword-archive.js';
 import {applySwordImpact, attachSwordProofs, recordSwordHit, takeSwordUpdate} from '../src/skills/sword-practice.js';
-import {learnSwordSkill, swordMastery, swordPassives, swordStudy, swordStudyOrder} from '../src/skills/sword-study.js';
+import {comprehendSwordSkill, learnSwordSkill, swordMastery, swordPassives, swordStudy, swordStudyOrder} from '../src/skills/sword-study.js';
+import {grantSpiritStones} from '../src/characters/currency.js';
 import {guardProgress} from '../scripts/progress-guard.mjs';
 import {creditSwordHit} from '../scripts/sword-ledger.mjs';
 
 const basic = 'kiem-khi', passive = 'dan-khi-quy-kiem', lunge = 'tang-phong-bo';
 const account = 17;
+const sure = {roll:() => 0};
+// Tham Ngộ chắc chắn thành: cấp Linh thạch rồi gieo 0.
+const comprehend = (p, id) => (grantSpiritStones(p, 500), comprehendSwordSkill(p, id, sure).learned === true);
 
 test('Bài nhập môn mở đúng bí kíp, vẫn cần xác nhận học một lần', () => {
   const p = createPlayer();
@@ -29,17 +33,18 @@ test('Bài nhập môn mở đúng bí kíp, vẫn cần xác nhận học một
   assert.equal(p.skillBook.assign(2, lunge), true);
 });
 
-test('Có đủ đường luyện cho 13 võ kỹ và 6 tâm pháp, kể cả nhân vật bỏ qua nhiệm vụ', () => {
+test('Có đủ đường luyện cho 13 võ kỹ, 6 tâm pháp và 8 kỹ năng Căn Cơ, kể cả nhân vật bỏ qua nhiệm vụ', () => {
   const player = createPlayer(foundationTier);
   const active = getSkillCatalog('kiem-tu');
-  assert.equal(active.length, 13);
+  assert.equal(active.filter(skill => skill.path !== 'can-co').length, 13);
+  assert.equal(active.filter(skill => skill.path === 'can-co').length, 8);
   assert.equal(swordPassives.length, 6);
   assert.deepEqual(new Set(swordStudyOrder), new Set([...active,...swordPassives].map(s => s.id)));
   for (const id of swordStudyOrder) {
-    if (id !== basic) assert.equal(learnSwordSkill(player, id), true, id);
+    if (id !== basic) assert.equal(comprehend(player, id), true, id);
     if (player.skillBook.hasLearned(id)) player.skillBook.sword.award(id, 60);
   }
-  assert.equal(player.skillBook.snapshot().learned.length, 13);
+  assert.equal(player.skillBook.snapshot().learned.length, 21);
   assert.equal(player.skillBook.sword.snapshot().learned.length, 6);
   assert.equal(learnSwordSkill(createPlayer(undefined, {character:{classId:'the-tu'}}), passive), false);
 });
@@ -50,9 +55,11 @@ test('Tàng Vân Các yêu cầu đã hoàn thành việc, không chỉ nhận v
   p.journeys = {'chuong-1':{work:['accepted/library-errand/1']}};
   assert.deepEqual(swordStudy(p,id).requirements.map(r => r.met), [false,false]);
   p.journeys['chuong-1'].work.push('library-errand/1');
-  assert.equal(learnSwordSkill(p, id), false);
-  p.tier = cultivationTiers[1];
-  assert.equal(learnSwordSkill(p, id), true);
+  assert.equal(learnSwordSkill(p, id), false, 'bí kíp không phải nhập môn không học thẳng được');
+  assert.equal(comprehend(p, id), false, 'chưa tới ngưỡng tham ngộ');
+  p.tier = cultivationTiers[2];
+  assert.equal(swordStudy(p, id).canComprehend, true);
+  assert.equal(comprehend(p, id), true);
 });
 
 test('Học và luyện trong chế độ thử linh căn không thay đổi hồ sơ thật', () => {
@@ -92,11 +99,17 @@ test('Kiểm tra cả chuỗi học, luyện chiêu mới và đổi bộ giữa
   assert.ok(learnSwordSkill(p, lunge));
   p.skillBook.assign(2, lunge);
   p.skillBook.sword.award(lunge, 5, true);
-  assert.ok(learnSwordSkill(p, 'dap-tuyet'));
+  // Chiêu Tham Ngộ do máy chủ ghi vào bản lưu gốc; bản lưu tự khai thì bị gạt.
+  const forged = snapshotPlayer(p);
+  assert.ok(comprehend(p, 'dap-tuyet'));
+  const claimed = snapshotPlayer(p);
+  claimed.currency = forged.currency;
+  assert.ok(!guardProgress(forged, claimed, account).progress.skills.sword.learned.includes('dap-tuyet'));
   p.skillBook.sword.assignPassive(1,'dap-tuyet');
   p.skillBook.sword.switchPreset(2);
   p.skillBook.assign(3, lunge);
-  const {progress,notes} = guardProgress(old, snapshotPlayer(p), account);
+  const base = {...old, skills:{...old.skills, sword:{...old.skills.sword, learned:['dap-tuyet']}}};
+  const {progress,notes} = guardProgress(base, snapshotPlayer(p), account);
   assert.deepEqual(notes, []);
   assert.deepEqual(progress.skills, p.skillProgress);
   const restored = restorePlayer(progress).player;

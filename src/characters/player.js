@@ -6,6 +6,7 @@ import { awakenSpiritRoots, createSpiritRootProfile, withPrimarySpiritRoot } fro
 import { createSkillBook } from '../skills/skill-book.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
 import { restoreCharacterAppearance, startingAppearance } from './appearance.js';
+import { foundationStats } from '../skills/foundation-skills.js';
 
 export const startingTier = cultivationTiers[0];
 export const startingCharacter = Object.freeze({id:'thanh-van', classId:'kiem-tu', cultivationPath:'Kiếm tu', ...startingAppearance});
@@ -38,10 +39,22 @@ export function createPlayer(tier = mortalTier, {
     }
     return layeredRoots;
   }
+  // Chỉ số gốc từ cảnh giới và trang bị. Căn Cơ thụ động cộng thêm khi đọc.
+  let baseStats = collectEquipmentStats(tier, equipment.equipped, equipment.enhancements, equipment.artifacts);
+  let shownStats, shownFrom, shownBonus;
   const player = {
     ...character,
     tier,
-    stats: collectEquipmentStats(tier, equipment.equipped, equipment.enhancements, equipment.artifacts),
+    get stats() {
+      const bonus = (testSkillBook ?? skillBook).hasLearned('co-ban-boi-nguyen');
+      if (shownFrom !== baseStats || shownBonus !== bonus) {
+        shownFrom = baseStats;
+        shownBonus = bonus;
+        shownStats = foundationStats(baseStats, bonus ? ['co-ban-boi-nguyen'] : []);
+      }
+      return shownStats;
+    },
+    set stats(stats) { baseStats = stats; },
     cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootTiers:{}, rootFragments:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },

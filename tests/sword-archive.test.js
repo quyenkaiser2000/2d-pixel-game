@@ -184,7 +184,8 @@ test('Khôi phục Kiếm Phổ lọc cả bộ dự phòng trước khi học t
 });
 
 test('Cả 13 võ kỹ chọn được hai Biến thức từ 60 điểm, từng bộ giữ riêng từng lựa chọn', () => {
-  const learned = catalog.map(skill => skill.id);
+  // Căn Cơ không có thông thạo nên không có Biến thức.
+  const learned = catalog.filter(skill => skill.path !== 'can-co').map(skill => skill.id);
   const book = createSkillBook(catalog, {learned});
   const {sword} = book;
   assert.equal(learned.length, 13);

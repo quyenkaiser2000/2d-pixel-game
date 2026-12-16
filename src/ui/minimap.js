@@ -132,6 +132,19 @@ function drawMarkers(ctx,items,x,y,scale,whole) {
   return pins;
 }
 
+// Chấm thần thức: quái săn tìm được bằng Thần Thức Tảo Quét.
+function drawScanMarker(ctx, x, y, radius) {
+  ctx.save();
+  ctx.fillStyle = '#ff8f6b';
+  ctx.strokeStyle = '#2a1410';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   const mini = {ctx:miniCanvas.getContext('2d')};
   const overview = {ctx:mapCanvas.getContext('2d')};
@@ -182,7 +195,9 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     for (const marker of markers) {
       const px=x+marker.x*scale, py=y+marker.y*scale;
-      if (px>=-20 && px<=width+20 && py>=-20 && py<=height+20) drawBossMarker(ctx, px, py, showWholeMap ? 26 : 16);
+      if (px<-20 || px>width+20 || py<-20 || py>height+20) continue;
+      if (marker.kind === 'scan') drawScanMarker(ctx, px, py, showWholeMap ? 5 : 4);
+      else drawBossMarker(ctx, px, py, showWholeMap ? 26 : 16);
     }
     drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);
   }

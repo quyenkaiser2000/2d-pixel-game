@@ -541,6 +541,12 @@ export const presence = {
         ? performance.now() + arenaOffset : undefined}));
     }
   },
+  // Căn Cơ: máy chủ kiểm tra đã học và hồi chiêu rồi tự tính khiên, hồi máu.
+  sendFoundation(skillId) {
+    if (socket?.readyState !== WebSocket.OPEN || meMap !== mapId) return false;
+    socket.send(JSON.stringify({t:'cca', m:mapId, s:skillId}));
+    return true;
+  },
   sendFlyingSwordHit(c, blade, targetId) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'fsh', c, b:blade, v:targetId}));
   },

@@ -84,6 +84,35 @@ Cả **13 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** c�
 - Khi thanh đầy, tự tay tung một trong ba chiêu trên để dùng hết 100 điểm. Auto giữ cả ba chiêu cho bạn. Hủy ngắm hoặc không đủ chân khí vẫn giữ điểm. Tuyệt kỹ vẫn nhận thông thạo và không tự nạp lại Kiếm Ý. Khi chưa đầy thanh, cả ba chiêu dùng bình thường.
 - Trong Kiếm Phổ, bấm **Xem sát thương tuyệt kỹ** để so sánh với chiêu thường theo Biến thức đã chọn. Xem [toàn bộ hiệu ứng](src/skills/sword-forms.js).
 
+#### Cây kỹ năng và Căn Cơ
+
+Kiếm Phổ mở thẳng vào **cây kỹ năng**: hàng là nhánh (Kiếm Thuật, Ngự Kiếm, Kiếm Trận, Hộ Kiếm, Trọng Kiếm, Kỳ Ngộ, Tâm Pháp), cột là phẩm giai (Hoàng, Huyền, Địa, Thiên; Tiên và Thần giai gấp lại). Mỗi nút hiện phẩm, ngưỡng thử và **tỷ lệ ngộ** theo tu vi hiện tại (xanh trên 60%, vàng 25–60%, đỏ dưới 25%). Nút **Sắp mở** là 15 võ kỹ đã thiết kế, bấm vào để xem trước. Bấm **Dạng danh sách** để về kiểu cũ.
+
+**Tham Ngộ.** Trừ ba bí kíp nhập môn (Kiếm Khí, Phá Phong Kiếm, Dẫn Khí Quy Kiếm), mọi bí kíp phải tham ngộ: mỗi lần tốn Linh thạch theo phẩm và 20% Chân khí tối đa, có tỷ lệ thành công.
+
+- Tỷ lệ = 50% ở mốc ngộ của bộ đó, mỗi điểm tu vi chênh lệch ±8%. Luyện Khí tầng n là n điểm, Viên Mãn 10, Trúc Cơ tầng n là 10 + n.
+- Cộng thêm: chủ linh căn hợp tính +20% (linh căn phụ +10%), ngộ tính ẩn (3–8, lộ ra ở lần đầu), thông thạo chiêu tiền đề +5/+10/+15%.
+- Thất bại được **Tâm Đắc**: +8% cho chính bộ đó, nên thử mãi thì chắc chắn thành. Kẹp 1–95%.
+- Tỷ lệ dưới 15% mà thất bại thì có thể **tẩu hỏa nhập ma**: 5 phút không tham ngộ được.
+- Ngộ trước mốc **phát huy đủ** thì bị **Lực bất tòng tâm**: uy lực từ 60% tăng dần lên 100%, tốn Chân khí thêm tới 30%. Chiêu đã học trước bản Tham Ngộ giữ nguyên uy lực.
+
+Khi chơi online, máy chủ gieo kết quả (`/api/loot`, `comprehend`) và giữ Tâm Đắc, ngộ tính; bản lưu trình duyệt không tự thêm được chiêu. Từ Trúc Cơ trở lên, cùng Thể Tu và Phù Tu, hiện **Chưa khai mở**.
+
+Thẻ **Căn Cơ** chứa kỹ năng dùng cho mọi loại tu. Căn Cơ cũng qua Tham Ngộ nhưng rất dễ ngộ. Năm Căn Cơ thụ động luôn bật sau khi học, không chiếm ô. Ba thuật chủ động gán vào ô 2–8 như võ kỹ, không có thông thạo hay Biến thức.
+
+| Căn Cơ | Được thử từ | Hiệu ứng |
+| --- | --- | --- |
+| Khinh Thân Thuật | Luyện Khí tầng 1 | +5% tốc chạy sau 5 giây rời giao tranh |
+| Điều Tức Pháp | Luyện Khí tầng 1 | Ngồi thiền hồi chân khí nhanh hơn 20% |
+| Linh Mục Thuật | Luyện Khí tầng 1 | Khóa quái săn thì thấy Tấn công và Phòng ngự |
+| Linh Khí Hộ Thuẫn | Luyện Khí tầng 2, bài Ba thức liên hoàn hoặc 15 điểm Kiếm Khí | Khiên 8% Máu tối đa trong 4 giây · 12 chân khí · hồi 24 giây |
+| Thần Thức Tảo Quét | Luyện Khí tầng 2 | Quái săn trong bán kính 300 hiện trên bản đồ nhỏ 10 giây · 6 chân khí · hồi 20 giây |
+| Hồi Xuân Thuật | Luyện Khí tầng 3 | Hồi 12% Máu trong 4 giây, trúng đòn thì ngắt · 15 chân khí · hồi 30 giây |
+| Truy Phong Bộ | Luyện Khí tầng 3, bài Lướt qua sân gỗ hoặc 15 điểm Phá Phong Kiếm | Lướt tốn 18 thể lực thay vì 20 |
+| Cố Bản Bồi Nguyên | Luyện Khí tầng 4 | +3% Máu tối đa |
+
+Khi chơi online, máy chủ kiểm tra đã học và hồi chiêu rồi tự tính khiên và hồi máu. Xem [kế hoạch cây kỹ năng](docs/cay-ky-nang.md), [dữ liệu cây](src/skills/skill-tree.js), [Tham Ngộ](src/skills/comprehension.js), [15 võ kỹ đã thiết kế](src/skills/sword-designs.js) và [Căn Cơ](src/skills/foundation-skills.js).
+
 ### Ngắm chiêu Kiếm Tu
 
 Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn cũng có thể kéo từ ô kỹ năng ra bản đồ. Trên điện thoại, kéo từ ô chiêu như dùng cần điều khiển thứ hai. Với chiêu đặt vùng, kéo càng xa thì tâm đánh càng cách xa nhân vật.

@@ -1,3 +1,6 @@
+import { swordSkillPower } from './sword-study.js';
+import { comprehensionEarly } from './comprehension.js';
+import { cultivationPoints } from './skill-grades.js';
 import {appendRemoteCast,createSwordCrowdFx} from '../effects/sword-crowd-fx.js';
 import {graphics} from '../engine/graphics.js';
 import {conMount,getMount,isMounted} from '../characters/mounts.js';
@@ -12,6 +15,7 @@ import { clamp } from '../engine/pixels.js';
 import { directions, directionFromVector, directionReach } from '../characters/directions.js';
 import { strikeTrainingTarget, tickTrainingTargets, trainingTargetKey } from '../npcs/training-target.js';
 import { calculateCombatPower, calculateHitDamage, dashStaminaCost } from './combat-stats.js';
+import { castFoundationEffect, foundationDashCost, foundationSwift, foundationValues, tickFoundation } from './foundation-skills.js';
 import {castLockDuration, castMoveRate, dashAttackWindow, meleeMoveRate, swordInputWindow as inputWindow} from './sword-motion.js';
 import {swordCastPose, castPoseDuration, riftChargePose} from './sword-poses.js';
 import {advanceSwordArt, artContains, pullPoint, riftContains, riftProgress, riftRange, swordArts} from './sword-arts.js';
@@ -82,6 +86,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   remoteGuards=()=>[],
   remoteStunned=()=>[],
   announceGuard=()=>undefined,
+  announceFoundation=()=>undefined,
   // Thiên Kiếm Trảm: báo máy chủ khi thi triển (người chơi do máy chủ tính).
   announceHeavenBlade=()=>undefined,
   arenaCombat=()=>false,
@@ -113,6 +118,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const canAct = () => canActBase() && !heroStatus.stunned(clock());
   const spiritRoots=()=>onlineHealth() ? hero.player.spiritRoots : hero.player.testSpiritRoots ?? hero.player.spiritRoots;
   const meditation=createMeditation(hero,{canAct,send:meditateOnline,showStatus,idleTitle,spiritRoots});
+  // Truy Phong Bộ giảm thể lực mỗi lần lướt.
+  const dashCost = () => foundationDashCost(hero.player, dashStaminaCost);
   const fight = { index:-1, age:0, queued:[], direction:hero.direction, freeze:0, hits:0 };
   let comboAge=0, nextOpening=0;
   const openerDelay = () => hero.bodyStance || hero.talismanStance ? 0 : Math.max(0,nextOpening-comboAge);
@@ -369,7 +376,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function requestDash() {
     if (bufferKnockdownRecovery(requestDash)) return true;
     const sword=!hero.bodyStance && !hero.talismanStance;
-    if (body.busy() || !canAct() || hero.hp<=0 || hero.stamina<dashStaminaCost || dash.active || dash.cooldown>(sword ? inputWindow : .12)) return false;
+    if (body.busy() || !canAct() || hero.hp<=0 || hero.stamina<dashCost() || dash.active || dash.cooldown>(sword ? inputWindow : .12)) return false;
     if (castLockLeft()>inputWindow) return false;
     meditation.stop();
     // Không bấm hướng (vd. đang chạy bằng chuột): lướt theo hướng nhân vật đang đi/đang quay mặt.
@@ -389,8 +396,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function startDash(inAir=false) {
     dash.requested=0;
-    if (!canAct() || hero.stamina < dashStaminaCost) return false;
-    hero.stamina-=dashStaminaCost;
+    if (!canAct() || hero.stamina < dashCost()) return false;
+    hero.stamina-=dashCost();
     spiritNotice=0;
     dash.staminaDelay=staminaRecoveryDelay;
     dash.cooldown=dashCooldown;
@@ -544,6 +551,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   // sát thương xử lý tại đây. Mục tiêu mạng chờ xác nhận riêng từ máy chủ.
   function hitSwordTarget(skillId,cast,target,axis,multiplier,{direct=true,precision=false,args=[]}={}) {
     let accepted;
+    // Lực bất tòng tâm: chiêu học trước mốc phát huy đủ chỉ ra một phần uy lực.
+    multiplier*=swordSkillPower(cultivationPoints(hero.player?.tier),skillId,comprehensionEarly(hero.player));
     // Pass the original cast through every pulse and target of a tower skill.
     let opening=direct;
     if (direct && (target.hitDirect || target.hitSkill) &&
@@ -1173,6 +1182,17 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
+  // Căn Cơ: bật tức thì, không dừng bước. Online máy chủ tính khiên và hồi máu, ở đây giữ bản sao để hiển thị.
+  function castFoundationArt(skill) {
+    if (!canAct() || hero.hp <= 0 || !skill?.action) return false;
+    if (skill.action === 'can-co-scan') hero.foundationScanUntil = performance.now() + foundationValues.scanMs;
+    else if (!castFoundationEffect(hero, skill.id, hero.player.stats.maxHp, clock() * 1000)) return false;
+    announceFoundation(skill.id);
+    spiritNotice = 1.2;
+    showStatus(skill.name);
+    return true;
+  }
+
   /** Hộ thể vỡ (đỡ được một chiêu): of là {x,y} người bị đánh, from là chỗ người ra chiêu. */
   function guardBroken(of, from) {
     if (of === hero) {
@@ -1342,6 +1362,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (healingTime > 0 && combatHealingRate > 0 && !onlineHealth() && hero.hp < maxHp) {
       hero.hp = Math.min(maxHp, hero.hp + maxHp * combatHealingRate * healingTime);
     }
+    // Hồi Xuân Thuật khi chơi một mình. Online, máy chủ cộng máu và gửi về.
+    const foundationHeal = tickFoundation(hero, clock() * 1000);
+    if (foundationHeal > 0 && !onlineHealth()) hero.hp = Math.min(maxHp, hero.hp + foundationHeal);
     if (ambient || !canAct()) return;
     const recoveryTime = Math.max(0, dt - qiDelay);
     qiDelay = Math.max(0, qiDelay - dt);
@@ -1464,7 +1487,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (casting && (hero.hp<=0 || (casting.action==='heaven-sword' && !canAct()) ||
         !windingUp() && castAge(casting.cast)>=castPoseDuration[casting.action])) casting=undefined;
     if (quickGesture && clock()-quickGesture.at>=castPoseDuration[quickGesture.action]) quickGesture=undefined;
-    hero.speedScale = heroStatus.speedScale(clock());
+    // Khinh Thân Thuật: đã rời giao tranh đủ lâu thì chạy nhanh hơn. Máy chủ cho phép cùng mức này.
+    const peaceful = meditation.remaining() <= 0 && foundationSwift(hero.player, -Infinity, 0);
+    hero.speedScale = heroStatus.speedScale(clock()) * (peaceful ? foundationValues.swiftSpeed : 1);
     hero.stunned = heroStatus.stunned(clock());
     if(!finishing) {
       updateResources(dt);
@@ -1546,10 +1571,10 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function updateHUD() {
     showHero(hero, calculateCombatPower(hero.player.stats));
-    const dashUnavailable = String(hero.stamina < dashStaminaCost);
+    const dashUnavailable = String(hero.stamina < dashCost());
     if (dashButton.getAttribute('aria-disabled') !== dashUnavailable) {
       dashButton.setAttribute('aria-disabled', dashUnavailable);
-      dashButton.title = dashUnavailable === 'true' ? `Lướt cần ${dashStaminaCost} thể lực` : 'Lướt';
+      dashButton.title = dashUnavailable === 'true' ? `Lướt cần ${dashCost()} thể lực` : 'Lướt';
     }
     const cooling = dash.cooldown > 0;
     const charge = `${Math.round((1 - dash.cooldown / dashCooldown) * 100)}%`;
@@ -1697,7 +1722,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     addRemoteHeavenSword(x,y,seed,rank) {
       appendRemoteCast(heavenCasts,{x,y,seed,age:0,profile:getHeavenSwordProfile(rank),local:false});
     },
-    castSwordDomain, addRemoteSwordDomain, applyStatus, applyKnockdown, castSwordGuard, guardBroken, castHeavenBlade, addRemoteHeavenBlade,
+    castSwordDomain, addRemoteSwordDomain, applyStatus, applyKnockdown, castSwordGuard, castFoundationArt, guardBroken, castHeavenBlade, addRemoteHeavenBlade,
     clearSlow:heroStatus.clearSlow,
     applyLocalStatus:(first)=>applySwordDomainStatus(heroStatus, clock(), first),
     castMoonSword, addRemoteMoonSword(x,y) { appendRemoteCast(moonCasts,{x,y,age:0,local:false}); },

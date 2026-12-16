@@ -12,6 +12,11 @@ import { formatNumber, setText } from './hud.js';
 import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
+import { bindSkillTree } from './skill-tree-panel.js';
+import { foundationPathId, isFoundationSkill } from '../skills/foundation-skills.js';
+import { cultivationPoints, pointsLabel } from '../skills/skill-grades.js';
+import { backlashLeft, comprehensionInsight, comprehensionRules, comprehensionWit, witText } from '../skills/comprehension.js';
+import { getSpiritStones } from '../characters/currency.js';
 
 const slots = Array.from({length:skillSlotCount}, (_, index) => index + 1);
 const passiveSlots = [1, 2, 3];
@@ -23,9 +28,11 @@ function icon() {
   return element;
 }
 
+// kind: active = võ kỹ Kiếm Tu, foundation = Căn Cơ, book = mọi mục trong sổ (dùng khi kéo thả), passive = tâm pháp.
 function studyEntries(player, kind) {
   const book = player.skillBook;
-  const entries = kind === 'active' ? book.entries(player.tier) : swordPassives.map(skill => ({
+  const inBook = entry => kind === 'book' || (entry.skill.path === foundationPathId) === (kind === 'foundation');
+  const entries = kind !== 'passive' ? book.entries(player.tier).filter(inBook) : swordPassives.map(skill => ({
     skill,
     slot:passiveSlots.find(slot => book.sword.passiveAt(slot) === skill.id)
   }));
@@ -34,7 +41,8 @@ function studyEntries(player, kind) {
 }
 
 function skillState(entry) {
-  if (!entry.learned) return entry.canLearn ? 'Có thể học' : 'Chưa mở';
+  if (!entry.learned) return entry.canLearn ? 'Có thể học' : entry.canComprehend ? `Tham ngộ ${entry.chance}%` : 'Chưa mở';
+  if (entry.skill.kind === 'foundation') return 'Luôn bật';
   if (entry.skill.fixedSlot && entry.slot) return `Ô ${entry.slot} cố định`;
   if (entry.slot) return `Ô ${entry.slot}`;
   return 'Đã học';
@@ -100,29 +108,48 @@ export function bindSkillsPanel(panel, {
 }) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
-    <div class="skills-layout">
-      <div class="skills-column">
-        <section class="skills-library skills-frame" aria-labelledby="skills-library-heading">
+    <div class="skills-layout" data-skills-view="tree">
+      <header class="skills-realm skills-frame" data-skills-realm>
+        <p><span>Cảnh giới</span> <strong data-skills-realm-name></strong></p>
+        <p><span>Ngộ tính</span> <strong data-skills-realm-wit></strong></p>
+        <p><span>Linh thạch</span> <strong data-skills-realm-stones></strong></p>
+        <p class="skills-backlash" data-skills-backlash hidden></p>
+        <button type="button" class="skills-tree-toggle" data-skills-view-toggle aria-pressed="false">Dạng danh sách</button>
+      </header>
+      <div class="skills-main">
+        <section class="skills-tree skills-frame" data-skills-tree aria-labelledby="skills-tree-heading"></section>
+        <section class="skills-library skills-frame" aria-labelledby="skills-library-heading" hidden>
           <div class="skills-bar-heading">
             <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
             <div class="skills-tabs" role="group" aria-label="Loại kỹ năng">
               <button type="button" data-skill-kind="active">Võ kỹ</button>
               <button type="button" data-skill-kind="passive">Tâm pháp</button>
+              <button type="button" data-skill-kind="foundation">Căn Cơ</button>
             </div>
           </div>
           <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
         </section>
+      </div>
+      <div class="skills-column skills-side">
         <section class="skills-stage skills-frame" aria-labelledby="skills-name">
           <div class="skills-stage-caption">
             <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
             <div>
               <h3 id="skills-name" data-skills-name></h3>
               <p data-skills-kind></p>
+              <p class="skills-grade" data-skills-grade></p>
             </div>
           </div>
           <p class="skills-source"><strong>Nguồn học</strong> <span data-skills-source></span></p>
           <p class="skills-note" data-skills-note hidden></p>
+          <p class="skills-note skills-power" data-skills-outgrown hidden></p>
           <ul class="skills-requirements" data-skills-requirements aria-label="Điều kiện học"></ul>
+          <section class="skills-comprehend" data-skills-comprehend hidden aria-label="Tham Ngộ">
+            <p class="skills-chance"><span>Tỷ lệ ngộ</span> <strong data-skills-chance></strong></p>
+            <ul class="skills-chance-parts" data-skills-chance-parts></ul>
+            <p class="skills-cost" data-skills-cost></p>
+            <p class="skills-risk" data-skills-risk hidden></p>
+          </section>
           <div class="skills-mastery" data-skills-mastery hidden>
             <div class="skills-rank"><strong data-skills-rank></strong><span data-skills-xp></span></div>
             <progress data-skills-progress aria-label="Độ thuần thục"></progress>
@@ -150,30 +177,6 @@ export function bindSkillsPanel(panel, {
             <button type="button" data-skill-form="focus"><strong></strong><span></span></button>
             <button type="button" data-skill-form="flow"><strong></strong><span></span></button>
           </div>
-        </section>
-      </div>
-      <div class="skills-column">
-        <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
-          <div class="skills-bar-heading">
-            <h3 id="skills-bar-heading">Kiếm Phổ</h3>
-            <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
-              ${[0,1,2].map(index => `
-                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
-              `).join('')}
-            </div>
-          </div>
-          <p class="skills-combat-lock" data-skills-combat-lock hidden></p>
-          <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
-            ${slots.map(slot => `
-              <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
-            `).join('')}
-          </ol>
-          <ol class="skills-passivebar" aria-label="Tâm pháp đang dùng">
-            ${passiveSlots.map(slot => `
-              <li><button type="button" data-passive-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong></button></li>
-            `).join('')}
-          </ol>
-          <p data-skills-status role="status"></p>
         </section>
         <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
           <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
@@ -209,6 +212,28 @@ export function bindSkillsPanel(panel, {
           </details>
         </section>
       </div>
+      <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
+        <div class="skills-bar-heading">
+          <h3 id="skills-bar-heading">Kiếm Phổ</h3>
+          <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
+            ${[0,1,2].map(index => `
+              <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
+            `).join('')}
+          </div>
+        </div>
+        <p class="skills-combat-lock" data-skills-combat-lock hidden></p>
+        <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
+          ${slots.map(slot => `
+            <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
+          `).join('')}
+        </ol>
+        <ol class="skills-passivebar" aria-label="Tâm pháp đang dùng">
+          ${passiveSlots.map(slot => `
+            <li><button type="button" data-passive-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong></button></li>
+          `).join('')}
+        </ol>
+        <p data-skills-status role="status"></p>
+      </section>
     </div>
   `;
 
@@ -266,6 +291,33 @@ export function bindSkillsPanel(panel, {
   const assign = find('[data-skills-action="assign"]');
   const cancel = find('[data-skills-action="cancel"]');
   const remove = find('[data-skills-action="remove"]');
+  const viewToggle = find('[data-skills-view-toggle]');
+  const layout = find('.skills-layout');
+  const library = find('.skills-library');
+  const treeSection = find('[data-skills-tree]');
+  const realmName = find('[data-skills-realm-name]');
+  const realmWit = find('[data-skills-realm-wit]');
+  const realmStones = find('[data-skills-realm-stones]');
+  const backlash = find('[data-skills-backlash]');
+  const comprehendBox = find('[data-skills-comprehend]');
+  const chanceText = find('[data-skills-chance]');
+  const chanceParts = find('[data-skills-chance-parts]');
+  const costText = find('[data-skills-cost]');
+  const riskText = find('[data-skills-risk]');
+  let learning = false;
+  const gradeBadge = find('[data-skills-grade]');
+  const outgrown = find('[data-skills-outgrown]');
+  const tree = bindSkillTree(treeSection, {
+    onSelect(id) {
+      const kind = isFoundationSkill(id) ? 'foundation' : swordPassives.some(skill => skill.id === id) ? 'passive' : 'active';
+      select(id, false, kind);
+    },
+    onPath(path) {
+      select(null, false, path === 'can-co' ? 'foundation' : 'active');
+    },
+    canDrag:id => canMoveSkill(activeEntries.find(entry => entry.skill.id === id))
+  });
+  const categoryOf = id => isFoundationSkill(id) ? 'foundation' : 'active';
 
   let player;
   let selectedId;
@@ -334,13 +386,51 @@ export function bindSkillsPanel(panel, {
     setText(comboDamage, formatNumber(total));
   }
 
+  function comprehendBlock(entry) {
+    if (!entry.canComprehend) return '';
+    const wait = backlashLeft(player);
+    if (wait) return `Tẩu hỏa nhập ma: tĩnh dưỡng thêm ${Math.ceil(wait / 60000)} phút.`;
+    if (getSpiritStones(player) < entry.cost) return `Cần ${entry.cost} Linh thạch.`;
+    return '';
+  }
+
+  // Bảng Tham Ngộ: tỷ lệ, từng phần cộng trừ, giá, Tâm Đắc và cảnh báo khi tỷ lệ quá thấp.
+  function renderComprehension(entry) {
+    const show = !entry.learned && !entry.profile?.entry && Boolean(entry.chanceParts);
+    comprehendBox.hidden = !show;
+    if (!show) return;
+    comprehendBox.dataset.band = entry.chance > 60 ? 'high' : entry.chance >= 25 ? 'mid' : 'low';
+    setText(chanceText, entry.requirements.some(r => r.kind === 'gate' && !r.met) ? `Chưa tới ngưỡng (${entry.chance}%)` : `${entry.chance}%`);
+    chanceParts.replaceChildren(...entry.chanceParts.map(({label, value}) => {
+      const item = document.createElement('li');
+      item.dataset.sign = value > 0 ? 'up' : value < 0 ? 'down' : 'zero';
+      item.textContent = `${label}: ${value > 0 ? '+' : ''}${value}`;
+      return item;
+    }));
+    const qi = Math.ceil(player.stats.maxQi * comprehensionRules.qiShare);
+    const insight = comprehensionInsight(player, entry.skill.id);
+    setText(costText, `Mỗi lần: ${entry.cost} Linh thạch, ${qi} Chân khí.` + (insight ? ` Tâm Đắc ${insight} lần (+${insight * comprehensionRules.insight}%).` : ' Thất bại được Tâm Đắc, lần sau dễ hơn.'));
+    riskText.hidden = !entry.risky;
+    setText(riskText, entry.risky ? 'Tỷ lệ dưới 15%: thất bại có thể tẩu hỏa nhập ma, phải tĩnh dưỡng 5 phút mới thử lại được.' : '');
+  }
+
   function renderStudy(entry, mastery) {
-    const {skill, learned, grade, source, practice, canLearn} = entry;
-    setText(kind, `${skill.kind === 'passive' ? 'Bị động' : 'Chủ động'} · ${grade}`);
+    const {skill, learned, grade, rank:gradeRank, source, practice, canLearn, canComprehend} = entry;
+    const kindLabel = skill.kind === 'passive' ? 'Bị động' : skill.kind === 'foundation' ? 'Căn Cơ · Luôn bật' :
+      skill.path === foundationPathId ? 'Căn Cơ · Chủ động' : 'Chủ động';
+    setText(kind, kindLabel);
+    setText(gradeBadge, grade ?? '');
+    gradeBadge.hidden = !grade;
+    if (gradeRank) gradeBadge.style.setProperty('--grade-color', gradeRank.color);
+    // Lực bất tòng tâm: ngộ được trước "mốc phát huy đủ" thì uy lực thấp hơn và tốn Chân khí hơn.
+    const weak = (entry.power ?? 1) < 1;
+    outgrown.hidden = !weak;
+    setText(outgrown, weak ? `Lực bất tòng tâm: uy lực còn ${Math.round(entry.power * 100)}%, tốn Chân khí hơn. Phát huy đủ ở ${entry.fullAt}.` : '');
+    renderComprehension(entry);
     setText(find('[data-skills-source]'), source);
     tip.hidden = Boolean(mastery) || !practice;
     setText(tip, practice);
-    note.hidden = learned || canLearn;
+    note.hidden = learned || canLearn || canComprehend;
     setText(note, 'Chưa đủ điều kiện học');
     requirements.hidden = learned || !entry.requirements.length;
     requirements.replaceChildren(...entry.requirements.map(({text, met}) => {
@@ -401,9 +491,9 @@ export function bindSkillsPanel(panel, {
   }
 
   function render() {
-    activeEntries = studyEntries(player, 'active');
+    activeEntries = studyEntries(player, 'book');
     const passive = category === 'passive';
-    const entries = passive ? studyEntries(player, 'passive') : activeEntries;
+    const entries = studyEntries(player, category);
     const previous = selected?.skill.id;
     selected = entries.find(entry => entry.skill.id === selectedId) ?? entries[0];
     if (previous !== selected?.skill.id) empowered.setAttribute('aria-pressed', 'false');
@@ -425,7 +515,7 @@ export function bindSkillsPanel(panel, {
       const mastery = learned && !passive ? swordMastery(player, skill.id) : null;
       renderStudy(selected, mastery);
       renderForms(skill, mastery, canEdit);
-      intent.hidden = passive;
+      intent.hidden = passive || category === 'foundation';
       renderIntent();
       const summary = skill.action === 'guardian-sword'
         ? `Số linh kiếm ở cảnh giới hiện tại là ${getGuardianSwordProfileForTier(player.tier).bladeCount}. ${skill.description}`
@@ -448,16 +538,29 @@ export function bindSkillsPanel(panel, {
       metadata.hidden = keysRow.hidden && qiCostRow.hidden && cooldownRow.hidden;
       if (!qiCostRow.hidden) setText(qiCost, formatNumber(mastery?.qiCost ?? skill.qiCost));
       if (!cooldownRow.hidden) setText(cooldown, `${formatNumber(skill.cooldown)} giây`);
-      learn.hidden = learned || !canLearn;
+      const study = selected.canComprehend;
+      learn.hidden = learned || !(canLearn || study);
+      const blocked = study ? comprehendBlock(selected) : '';
+      learn.disabled = learning || Boolean(blocked);
+      learn.title = blocked;
       assign.hidden = !editable || assigning;
       cancel.hidden = !assigning;
       remove.hidden = !editable || !slot || assigning;
       edit.hidden = learn.hidden && assign.hidden && cancel.hidden && remove.hidden;
-      setText(learn, passive ? 'Học tâm pháp' : 'Học kỹ năng');
+      setText(learn, learning ? 'Đang tham ngộ…' : study ? `Tham Ngộ · ${selected.cost} Linh thạch` : passive ? 'Học tâm pháp' : 'Học kỹ năng');
       setText(assign, slot ? 'Đổi vị trí' : passive ? 'Trang bị' : 'Gán vào thanh');
       setText(remove, passive ? 'Gỡ tâm pháp' : 'Gỡ khỏi thanh');
     }
 
+    setText(realmName, player.tier.label);
+    const points = cultivationPoints(player.tier);
+    realmName.title = `Điểm tu vi ${points} · ${pointsLabel(points)}`;
+    setText(realmWit, witText(comprehensionWit(player)));
+    setText(realmStones, formatNumber(getSpiritStones(player)));
+    const wait = backlashLeft(player);
+    backlash.hidden = !wait;
+    setText(backlash, wait ? `Tẩu hỏa nhập ma · còn ${Math.ceil(wait / 60000)} phút` : '');
+    if (!treeSection.hidden) tree.show({player}, selectedId, category === 'foundation' ? 'can-co' : 'kiem-tu');
     combatLock.hidden = canEdit;
     setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu, tâm pháp hoặc biến thức.'
       : 'Quay về Kiếm Tu để đổi bộ chiêu, tâm pháp và biến thức.');
@@ -521,7 +624,7 @@ export function bindSkillsPanel(panel, {
       setText(status, `Không thể gán vào ô ${slot}`);
       return false;
     }
-    select(id, false, passive ? 'passive' : 'active');
+    select(id, false, passive ? 'passive' : categoryOf(id));
     setText(status, `Đã gán ${selected.skill.name} vào ô ${slot}`);
     (passive ? passiveButtons : slotButtons)[slot - 1].focus({preventScroll:true});
     return true;
@@ -551,6 +654,17 @@ export function bindSkillsPanel(panel, {
   list.addEventListener('click', event => {
     const entry = event.target.closest('[data-skill-entry]');
     if (entry) select(entry.dataset.skillEntry, true);
+  });
+
+  // Cây là màn hình chính. Dạng danh sách giữ cho ai quen kiểu cũ hoặc cần kéo thả trên điện thoại.
+  viewToggle.addEventListener('click', () => {
+    const list = treeSection.hidden;
+    treeSection.hidden = !list;
+    library.hidden = list;
+    layout.dataset.skillsView = list ? 'tree' : 'list';
+    viewToggle.setAttribute('aria-pressed', String(!list));
+    setText(viewToggle, list ? 'Dạng danh sách' : 'Dạng cây');
+    render();
   });
 
   for (const button of kindButtons) {
@@ -596,7 +710,7 @@ export function bindSkillsPanel(panel, {
     button.addEventListener('click', () => {
       if (!assigning) {
         const equipped = player.skillBook.skillAt(slot);
-        if (equipped) select(equipped.id, false, 'active');
+        if (equipped) select(equipped.id, false, categoryOf(equipped.id));
         return;
       }
       placeSkill(selectedId, slot);
@@ -632,14 +746,28 @@ export function bindSkillsPanel(panel, {
     assign.focus();
   });
 
-  learn.addEventListener('click', () => {
-    if (!learnSkill(selectedId)) {
-      render();
-      setText(status, 'Chưa thể học kỹ năng này.');
+  learn.addEventListener('click', async () => {
+    if (learning) return;
+    const name = selected.skill.name;
+    learning = true;
+    render();
+    let outcome;
+    try {
+      outcome = await learnSkill(selectedId);
+    } finally {
+      learning = false;
+    }
+    render();
+    if (!outcome?.ok) {
+      setText(status, outcome?.reason ?? 'Chưa thể học kỹ năng này.');
       return;
     }
-    setText(status, `Đã học ${selected.skill.name}`);
-    render();
+    if (!outcome.success) {
+      const tail = outcome.backlash ? ' Tẩu hỏa nhập ma, cần tĩnh dưỡng 5 phút.' : ' Được thêm Tâm Đắc, lần sau dễ hơn.';
+      setText(status, `Tham ngộ ${name} thất bại (${outcome.chance}%).${tail}`);
+      return;
+    }
+    setText(status, outcome.chance < 100 ? `Ngộ ra ${name}! (${outcome.chance}%)` : `Đã học ${name}`);
     const next = assign.hidden ? list.querySelector('[aria-pressed="true"]') : assign;
     next?.focus();
   });

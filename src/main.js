@@ -55,7 +55,9 @@ import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivati
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, featureUnlocked, recordFeatureControl, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
-import { availableSwordStudies, learnSwordSkill, swordQiCost } from './skills/sword-study.js';
+import { acceptComprehendedSkill, availableSwordStudies, comprehendSwordSkill, learnSwordSkill, swordQiCost, swordStudy } from './skills/sword-study.js';
+import { comprehensionJourney, comprehensionRules } from './skills/comprehension.js';
+import { foundationValues, isFoundationAction } from './skills/foundation-skills.js';
 import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
@@ -455,10 +457,18 @@ function castPracticeSlot(slot) {
 }
 
 // Boss thế giới hiện trên bản đồ nhỏ và bản đồ lớn ngay tại vị trí của nó khi còn sống.
+// Thần Thức Tảo Quét hiện quái săn còn sống quanh nhân vật trong lúc hiệu lực.
+function foundationScanMarkers() {
+  if (!liveHero || !(liveHero.foundationScanUntil > performance.now())) return [];
+  const {x, y} = liveHero;
+  return presence.hunts().filter(mob => mob.hp > 0 && Math.hypot(mob.x - x, mob.y - y) <= foundationValues.scanRadius)
+    .map(mob => ({x:mob.x, y:mob.y, kind:'scan'}));
+}
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
-  if (activeMap !== seaMapId) return [];
+  const scanned = foundationScanMarkers();
+  if (activeMap !== seaMapId) return scanned;
   const boss = presence.worldBoss();
-  return boss && boss.hp > 0 && Number.isFinite(boss.x) && Number.isFinite(boss.y) ? [{x:boss.x, y:boss.y}] : [];
+  return boss && boss.hp > 0 && Number.isFinite(boss.x) && Number.isFinite(boss.y) ? [...scanned, {x:boss.x, y:boss.y}] : scanned;
 });
 const routeHint = 'Bấm vào bản đồ để tự chạy đến điểm chọn.';
 let mapRouteRequest;
@@ -831,8 +841,33 @@ const showFeature = bindFeatureDialog(featureDialog, {
   assignSkill(slot, skillId) {
     return updateSwordBook(player.skillBook.assign(slot, skillId));
   },
-  learnSkill(skillId) {
-    return updateSwordBook(learnSwordSkill(player, skillId));
+  // Bí kíp nhập môn học thẳng. Bí kíp khác phải Tham Ngộ: tốn Linh thạch và Chân khí, có tỷ lệ.
+  // Online, máy chủ gieo kết quả (/api/loot comprehend); chơi một mình thì trình duyệt tự gieo.
+  async learnSkill(skillId) {
+    const study = swordStudy(player, skillId);
+    if (study?.canLearn) return {ok:updateSwordBook(learnSwordSkill(player, skillId)), success:true, chance:100};
+    if (!study?.canComprehend) return {ok:false, reason:'Chưa đủ điều kiện tham ngộ.'};
+    if (!canEditSword()) return {ok:false, reason:'Không thể tham ngộ khi đang giao chiến.'};
+    const qiNeed = Math.ceil(player.stats.maxQi * comprehensionRules.qiShare);
+    if ((liveHero?.qi ?? 0) < qiNeed) return {ok:false, reason:`Cần ${qiNeed} Chân khí để tĩnh tâm tham ngộ.`};
+    let outcome;
+    if (onlineAccount) {
+      try {
+        outcome = (await submitLoot({action:'comprehend', id:skillId}))?.comprehension;
+      } catch (error) {
+        return {ok:false, reason:error?.message || 'Chưa thể tham ngộ lúc này.'};
+      }
+      if (!outcome) return {ok:false, reason:'Chưa thể tham ngộ lúc này.'};
+      if (outcome.state) (player.journeys ??= {})[comprehensionJourney] = outcome.state;
+      if (outcome.success) acceptComprehendedSkill(player, skillId);
+    } else {
+      outcome = comprehendSwordSkill(player, skillId);
+      if (!outcome.ok) return outcome;
+      saveGuestJourney();
+    }
+    if (liveHero) liveHero.qi = Math.max(0, liveHero.qi - qiNeed);
+    if (outcome.success) updateSwordBook(true);
+    return outcome;
   },
   canEditSword,
   assignPassive(slot, id) {
@@ -1401,6 +1436,7 @@ function performSwordSkill(session,skill,aim,manual=false) {
   if (skill.action === 'sword-guard') return session.castSwordGuard?.() ?? false;
   if (skill.action === 'heaven-blade') return session.castHeavenBlade?.(aim) ?? false;
   if (skill.action === 'golden-wolf') return session.castGoldenWolf?.(aim) ?? false;
+  if (isFoundationAction(skill.action)) return session.castFoundationArt?.(skill) ?? false;
   return false;
 }
 

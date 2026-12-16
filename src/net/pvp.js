@@ -10,6 +10,7 @@ import {drawConvergence,syncPlayerElements} from '../effects/five-elements-fx.js
 import {convergence} from '../skills/five-elements.js';
 import {goldenWolfSkill} from '../skills/golden-wolf.js';
 import {swordArts} from '../skills/sword-arts.js';
+import {hasFoundation} from '../skills/foundation-skills.js';
 import {mountNameplateHeight} from '../characters/con-swim.js';
 import {bossLock} from './boss-lock.js';
 import { createRemoteRenderer, presence } from './presence.js';
@@ -679,7 +680,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const species=huntSpecies.get(target.species);
       shownLock=true;
       hud.showTarget({name:species.name,rank:species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
-        visible:true,locked:true,detail:target.phase==='windup'?'Quái sắp đánh':''});
+        visible:true,locked:true,detail:target.phase==='windup'?'Quái sắp đánh':
+          hasFoundation(hero.player,'linh-muc-thuat')?`Tấn công ${species.attack} · Phòng ngự ${species.defense}`:''});
       return;
     }
     if (!target) {
@@ -814,6 +816,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       publishAction();
       return presence.sendGuard();
     },
+    announceFoundation:skillId => presence.sendFoundation(skillId),
     announceHeavenBlade(cast) {
       publishAction();
       return presence.sendHeavenBlade(cast);

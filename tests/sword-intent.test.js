@@ -7,9 +7,13 @@ import {swordArts, advanceSwordArt, pullPoint} from '../src/skills/sword-arts.js
 import {swordForm, swordForms, swordFormThreshold, swordUltimate} from '../src/skills/sword-forms.js';
 import {castWithSwordIntent, swordIntent, swordIntentGain, syncSwordIntent, useOnlineSwordIntent} from '../src/skills/sword-intent.js';
 import {applySwordImpact, recordSwordHit, takeSwordUpdate} from '../src/skills/sword-practice.js';
-import {learnSwordSkill, masteryThresholds} from '../src/skills/sword-study.js';
+import {comprehendSwordSkill, learnSwordSkill, masteryThresholds} from '../src/skills/sword-study.js';
+import {grantSpiritStones} from '../src/characters/currency.js';
 
-const active = getSkillCatalog('kiem-tu').map(s => s.id);
+const catalog = getSkillCatalog('kiem-tu');
+const active = catalog.map(s => s.id);
+// Căn Cơ dùng chung ô võ kỹ nhưng không có Biến thức hay Tuyệt kỹ.
+const swordActive = catalog.filter(s => s.path !== 'can-co').map(s => s.id);
 const basic = 'kiem-khi', lunge = 'tang-phong-bo', guardian = 'linh-kiem-ho-than';
 function swordsman() {
   const player = createPlayer(undefined, {savedSkills:{learned:active}});
@@ -24,7 +28,7 @@ function select(hero, id, form) {
 test('Mỗi võ kỹ có hai Biến thức khác tên, chỉ ba bí kíp mới có Tuyệt kỹ', () => {
   assert.equal(swordFormThreshold, masteryThresholds[2]);
   const names = new Set();
-  for (const id of active) {
+  for (const id of swordActive) {
     const forms = swordForms(id);
     assert.deepEqual(forms.map(f => f.id), ['focus','flow']);
     for (const f of forms) {
@@ -33,25 +37,29 @@ test('Mỗi võ kỹ có hai Biến thức khác tên, chỉ ba bí kíp mới c
     }
   }
   assert.equal(names.size, 26);
-  assert.deepEqual(new Set(active.filter(swordUltimate)), new Set(Object.values(swordArts).map(s => s.id)));
+  assert.deepEqual(new Set(swordActive.filter(swordUltimate)), new Set(Object.values(swordArts).map(s => s.id)));
   assert.deepEqual(swordForms('vo-danh'), []);
 });
 
-test('Học ba võ kỹ mới cần đủ cả cảnh giới và thông thạo chiêu tiền đề', () => {
-  for (const [skill, tier, prerequisite, xp] of [
-    ['nhat-kiem-cach-the', 2, lunge, 15],
-    ['kiem-dan-tinh-ha', 3, 'luong-nghi-hoi-kiem', 15],
-    ['van-kiem-quy-tong', 5, 'ngu-kiem-phi-hong', 60]
+test('Tham ngộ ba võ kỹ mới cần đủ ngưỡng tu vi và thông thạo chiêu tiền đề', () => {
+  const sure = {roll:() => 0};
+  // gate: điểm tu vi tối thiểu. Luyện Khí tầng n là cultivationTiers[n-1], Viên Mãn là cultivationTiers[9].
+  for (const [skill, gate, prerequisite, xp] of [
+    ['nhat-kiem-cach-the', 5, lunge, 15],
+    ['kiem-dan-tinh-ha', 7, 'luong-nghi-hoi-kiem', 15],
+    ['van-kiem-quy-tong', 10, 'ngu-kiem-phi-hong', 60]
   ]) {
-    const player = createPlayer(cultivationTiers[tier-1], {savedSkills:{learned:[prerequisite]}});
+    const player = createPlayer(cultivationTiers[gate-1], {savedSkills:{learned:[prerequisite]}});
+    grantSpiritStones(player, 1000);
     player.skillBook.sword.award(prerequisite, xp-1);
-    assert.equal(learnSwordSkill(player, skill), false);
+    assert.equal(comprehendSwordSkill(player, skill, sure).ok, false, `${skill} thiếu thông thạo`);
     player.skillBook.sword.award(prerequisite, 1);
-    player.tier = cultivationTiers[tier-2];
-    assert.equal(learnSwordSkill(player, skill), false);
-    player.tier = cultivationTiers[tier-1];
-    assert.equal(learnSwordSkill(player, skill), true);
-    assert.equal(learnSwordSkill(player, skill), false);
+    player.tier = cultivationTiers[gate-2];
+    assert.equal(comprehendSwordSkill(player, skill, sure).ok, false, `${skill} chưa tới ngưỡng`);
+    player.tier = cultivationTiers[gate-1];
+    assert.equal(learnSwordSkill(player, skill), false, 'không học thẳng');
+    assert.equal(comprehendSwordSkill(player, skill, sure).learned, true);
+    assert.equal(comprehendSwordSkill(player, skill, sure).ok, false);
   }
 });
 

@@ -47,6 +47,7 @@ import {swordDomainContains, swordDomainEffect, swordDomainPvpControl, swordDoma
 import {heavenBladeEffect, heavenBladeLockEnd, heavenBladeMultiplier, heavenBladeSkillId, heavenBladeTiming} from '../src/skills/heaven-blade.js';
 import {createGuardState, guardAgainst, raiseGuard, swordGuardSkillId} from '../src/skills/sword-guard.js';
 import {restorePlayer} from '../src/characters/player-save.js';
+import {swordSkillPower} from '../src/skills/sword-study.js';
 import {createPresenceHealth} from './presence-health.mjs';
 import {createSharedWolf, snowCanWalk, wolfMap} from './pve-wolf.mjs';
 import {canWalk as lakeCanWalk, spawn as lakeSpawn} from '../src/maps/lien-vu/layout.js';
@@ -58,6 +59,7 @@ import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
 import {iceVeinMapId,canWalk as iceCanWalk,spawn as iceSpawn} from '../src/maps/dong-bang-mach/layout.js';
 import {seaMapId} from '../src/maps/bac-minh/layout.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
+import {absorbFoundationShield, castFoundationEffect, clearFoundation, foundationSkills, foundationSwift, foundationValues, interruptFoundationHeal, tickFoundation} from '../src/skills/foundation-skills.js';
 import {iceBoss} from '../src/maps/dong-bang-mach/boss-rules.js';
 import {iceBatIds,iceBatName,inIceBatCamp} from '../src/maps/dong-bang-mach/bat-rules.js';
 import {createIceBoss} from './pve-ice-boss.mjs';
@@ -446,7 +448,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
-        play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
@@ -752,7 +754,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           if (movementLimit && !cave && !arena && previous && Number.isFinite(previous.x) && Number.isFinite(player.state.x)) {
             const dt = Math.min(1, Math.max(0, now - player.stateAt) / 1000);
             const boost=mountBoost(player,'deer',now)*mountBoost(player,'tiger',now)*mountBoost(player,'crane',now);
-            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*(player.tideUntil>now ? .8 : 1);
+            const swift=foundationSwift(player,health.lastCombatAt,now)?foundationValues.swiftSpeed:1;
+            const scale=(fieldSpeedActive(player.lootSpeedUntil,health.lastCombatAt,now)?1.12:1)*boost*swift*(player.tideUntil>now ? .8 : 1);
             const cap=moveBurst*scale;
             const budget=Math.min(cap,(player.moveBudget??cap)+moveRate*scale*dt);
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
@@ -890,6 +893,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (input.t === 'sdc' && input.m === player.map) castSwordDomain(ws, player, input, now);
         if (input.t === 'tkc' && input.m === player.map) castHeavenBlade(ws, player, input, bladeOrigin, now);
         if (input.t === 'grc' && input.m === player.map) castGuard(ws, player, now, input.at);
+        if (input.t === 'cca' && input.m === player.map) castFoundation(player, input, now);
         if (input.t === 'fsh' && typeof input.v === 'string') flyingSwordHit(player, input, now);
         if (input.t === 'fsx' && typeof input.v === 'string') flyingSwordBlast(player, input, now);
       });
@@ -1220,6 +1224,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function moveToRespawn(player, now) {
     player.swordIntent=0;
+    clearFoundation(player);
     endGuardianSword(player);
     if (player.dungeonRoom) {
       const {id,positions}=player.dungeonRoom;
@@ -1444,15 +1449,19 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     attacker.health.lastPvpAt=target.health.lastPvpAt=now;
     markCombat(attacker, now);
     markCombat(target, now);
-    const incoming = calculateHitDamage(multiplier, attacker.stats.attack, target.stats.defense, {
+    // Lực bất tòng tâm: chiêu học trước mốc phát huy đủ chỉ ra một phần uy lực.
+    const scaled = multiplier * swordSkillPower(attacker.points ?? 0, cast?.swordId, attacker.earlySkills);
+    const incoming = calculateHitDamage(scaled, attacker.stats.attack, target.stats.defense, {
       attackerRoots:attacker.spiritRoots, defenderRoots:target.spiritRoots,
       targetHp:target.health.hp, targetMaxHp:target.stats.maxHp, direct, opening
     });
-    let absorbed,deflected;
+    let absorbed,deflected,warded;
     function mitigate(strike) {
-      absorbed=absorbCraneShield(target,strike,contact?.at ?? now);
-      const net=artifactProtection(target,now,strike-absorbed,true);
-      deflected=strike-absorbed-net;
+      const shielded=absorbFoundationShield(target,strike,now);
+      warded=strike-shielded;
+      absorbed=absorbCraneShield(target,shielded,contact?.at ?? now);
+      const net=artifactProtection(target,now,shielded-absorbed,true);
+      deflected=shielded-absorbed-net;
       return net;
     }
     const damage=attacker.artifact && attacker.health!==target.health
@@ -1466,6 +1475,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     target.health.hp = Math.max(0, target.health.hp - damage);
     target.health.hurtAt = now;
+    if (damage > 0) interruptFoundationHeal(target);
     const ko = target.health.hp === 0;
     if (ko && attacker.map===arenaMap && persistence?.rewardPvpVictory && attacker.accountId!=null && target.accountId!=null &&
         attacker.accountId!==target.accountId && attacker.realmId===target.realmId &&
@@ -1491,7 +1501,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     for (const [ws] of inPlayerRoom(attacker)) {
       send(ws, {t:'hit', m:attacker.map, a:attacker.id, an:attacker.name, v:target.id, vn:target.name, ...detail,
         x:contact?.point.x ?? target.state?.x, y:contact?.point.y ?? target.state?.y, at:contact?.at,
-        dmg:damage, craneAbsorbed:absorbed || undefined, artifactAbsorbed:deflected || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
+        dmg:damage, craneAbsorbed:absorbed || undefined, artifactAbsorbed:deflected || undefined, shieldAbsorbed:warded || undefined, hp:target.health.hp, mh:target.stats.maxHp, ko});
     }
     void healthStore.flush(attacker.health);
     void healthStore.flush(target.health);
@@ -1964,6 +1974,15 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     dealDamage(player,target,flyingSwordEffect.explosionMultiplier,{cast,i:-1,s:'fs',b:'x'},now);
   }
 
+  /* Căn Cơ: Linh Khí Hộ Thuẫn và Hồi Xuân Thuật do máy chủ tính. Thần Thức chỉ cần khớp hồi chiêu. */
+  const foundationArts=new Map(foundationSkills.filter(skill=>skill.kind==='active').map(skill=>[skill.id,skill]));
+  function castFoundation(player, input, now) {
+    const skill=foundationArts.get(input.s);
+    if (!skill || !player.learnedSkills.includes(skill.id) || player.health.deadUntil > now || !player.state) return;
+    if (!startSkillCooldown(player,'foundation:'+skill.id,(skill.cooldown-.5)*1000,now)) return;
+    castFoundationEffect(player,skill.id,player.stats.maxHp,now);
+  }
+
   /* Kiếm Khí Hộ Thể: bật hộ thể 4 giây; kỹ năng đầu tiên trúng thì chặn trọn lần thi triển đó rồi vỡ. */
   function castGuard(ws, player, now, inputAt) {
     if (!player.learnedSkills.includes(swordGuardSkillId) || player.health.deadUntil > now || !player.state) return;
@@ -2187,12 +2206,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     markCombat(player,now);
     const ward=element && player.lootWard?.kind===element && player.lootWard.expires>now;
     let remaining=absorbElementShield(player,ward?Math.max(1,Math.round(damage*.8)):damage,now);
+    remaining=absorbFoundationShield(player,remaining,now);
     const pet=companion(player);
     if (pet?.kind==='crane' && pveSupportAllowed(player,now)) {
       remaining=Math.max(0,Math.ceil(remaining*(1-(pet.animal.attributes.guard??0)*.003)));
     }
     remaining-=absorbCraneShield(player,remaining,now);
     remaining=artifactProtection(player,now,remaining);
+    if (remaining > 0) interruptFoundationHeal(player);
     player.health.hp = Math.max(0, player.health.hp - remaining);
     player.health.hurtAt = now;
     if (player.health.hp === 0) {
@@ -2204,7 +2225,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   // Bản lưu mới của tài khoản (thay đồ, cường hoá...): áp chỉ số mới, máu tăng/giảm theo phần máu tối đa thay đổi.
-  function updateStats(account, {stats, realm, realmId, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
+  function updateStats(account, {stats, realm, realmId, cultivationPoints:points, earlySkills, power, spiritRoots, learnedSkills, sword, huntLooks, artifact, otherCompanion, crane, mountSlotFree, deer, tiger, kun, legacyCon, retreatReady,marketOpen,preserveCurrentHp}) {
     const updated = new Set();
     for (const player of players.values()) {
       if (player.account !== account) continue;
@@ -2212,6 +2233,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (retreatReady!==undefined) player.retreatReady=retreatReady;
       if (marketOpen!==undefined) player.marketOpen=marketOpen;
       if (realmId) player.realmId = realmId;
+      if (Number.isSafeInteger(points)) player.points = points;
+      if (Array.isArray(earlySkills)) player.earlySkills = earlySkills;
       player.power = power;
       if (huntLooks) player.huntLooks=huntLooks;
       if (artifact!==undefined) equipCombatArtifact(player,artifact);
@@ -2420,6 +2443,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       }
       if (player.wolfBattle) player.wolfBattle.tick(tickMs/1000,now);
       tickElements(player,now,center=>explodeElements(player,center,now));
+      const foundationHeal=tickFoundation(player,now);
+      if (foundationHeal>0 && !player.health.deadUntil) player.health.hp=Math.min(player.stats.maxHp,player.health.hp+foundationHeal);
       tickMoonSword(player,now);
       tickHeavenSword(player,now);
       tickSwordArts(player,now);

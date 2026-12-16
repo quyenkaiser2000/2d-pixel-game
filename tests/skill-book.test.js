@@ -45,7 +45,9 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.deepEqual([heavenBlade.skill.qiCost, heavenBlade.skill.cooldown, heavenBlade.canLearn], [25, 14, true]);
   assert.equal(goldenWolf.skill.id, 'kim-lang-phe');
   assert.deepEqual([goldenWolf.learned,goldenWolf.slot,goldenWolf.canLearn],[false,null,true]);
-  assert.equal(book.entries(cultivationTiers[0]).length, 13);
+  // 13 võ kỹ Kiếm Tu và 8 kỹ năng Căn Cơ.
+  assert.equal(book.entries(cultivationTiers[0]).length, 21);
+  assert.equal(book.entries(cultivationTiers[0]).filter(entry => entry.skill.path === 'can-co').length, 8);
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {
     learned:['kiem-khi'], slots:['kiem-khi', null, null, null, null, null, null, null]
@@ -77,8 +79,8 @@ test('Học kỹ năng kiểm tra cả mốc cảnh giới và kỹ năng tiên 
   assert.equal(entry(passive, cultivationTiers[2]).canLearn, true);
   assert.equal(book.learn(passive.id, cultivationTiers[2]), true);
   assert.equal(book.learn(passive.id, cultivationTiers[2]), false);
-  assert.equal(entry(active, cultivationTiers[9]).canLearn, false);
-  assert.equal(book.learn(active.id, cultivationTiers[9]), false);
+  assert.equal(entry(active, cultivationTiers[8]).canLearn, false);
+  assert.equal(book.learn(active.id, cultivationTiers[8]), false);
   assert.equal(entry(active, perfectedTier).canLearn, true);
   assert.equal(book.learn(active.id, foundationTier), true);
   assert.deepEqual(entry(active, foundationTier), {skill:active, learned:true, slot:null, canLearn:false});

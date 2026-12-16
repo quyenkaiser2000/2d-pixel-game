@@ -1,5 +1,6 @@
 import { meditationHpFractionPerSecond } from '../net/pvp-rules.js';
 import { spiritRootModifiers } from '../characters/spirit-root-passives.js';
+import { foundationMeditationScale } from './foundation-skills.js';
 
 const qiPerSecond = 15;
 const combatWaitMs = 5000;
@@ -73,7 +74,7 @@ export function createMeditation(hero,{canAct,send,showStatus,idleTitle,now=()=>
   }
 
   function recoverQi(dt) {
-    hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+qiPerSecond*dt);
+    hero.qi=Math.min(hero.player.stats.maxQi,hero.qi+qiPerSecond*foundationMeditationScale(hero.player)*dt);
   }
 
   function update(dt) {

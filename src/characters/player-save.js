@@ -13,6 +13,7 @@ import {cultivationTiers, legacyTierIds, mortalTier} from './cultivation-tiers.j
 import {createPlayer} from './player.js';
 import {createSpiritRootProfile} from './spirit-roots.js';
 import {restoreTower} from '../tower/progress.js';
+import {comprehensionJourney, restoreComprehension} from '../skills/comprehension.js';
 import {maps} from '../maps/index.js';
 import {chapterOneKey, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
@@ -116,6 +117,9 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   markGuidedStart(player);
   const wolfReward = save?.journeys?.['tuyet-lang-reward'];
   if (wolfReward && typeof wolfReward === 'object') player.journeys['tuyet-lang-reward'] = wolfReward;
+  // Tham Ngộ: ngộ tính, Tâm Đắc và tẩu hỏa. Chỉ máy chủ ghi khi chơi online.
+  const insight = restoreComprehension(save?.journeys?.[comprehensionJourney]);
+  if (insight) player.journeys[comprehensionJourney] = insight;
   const location = save?.location;
   return {player, location:maps.has(location?.map) && Number.isFinite(location.x) && Number.isFinite(location.y)
     ? {map:location.map, x:location.x, y:location.y} : undefined};

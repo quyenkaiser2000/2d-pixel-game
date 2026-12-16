@@ -10,6 +10,7 @@ import {guardianSwordSkill} from './guardian-sword.js';
 import {phaPhongKiemSkill} from './pha-phong-kiem.js';
 import {goldenWolfSkill} from './golden-wolf.js';
 import {swordArts} from './sword-arts.js';
+import {foundationSkills} from './foundation-skills.js';
 
 const swordStageDescriptions = {
   'hoanh-tram': 'Chém ngang vùng trước mặt.',
@@ -103,7 +104,9 @@ const swordCultivatorSkills = Object.freeze([
   guardianSwordSkill,
   phaPhongKiemSkill,
   goldenWolfSkill,
-  ...Object.values(swordArts)
+  ...Object.values(swordArts),
+  // Căn Cơ dùng chung cho mọi loại tu, xếp sau võ kỹ của đạo thống.
+  ...foundationSkills
 ]);
 
 const catalogsByClass = new Map([['kiem-tu', swordCultivatorSkills]]);

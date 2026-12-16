@@ -15,6 +15,9 @@ import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catal
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {randomInt} from 'node:crypto';
+import {comprehendSwordSkill} from '../src/skills/sword-study.js';
+import {comprehensionJourney} from '../src/skills/comprehension.js';
 import {addWorldBossDamage,loadWorldBossResult,saveWorldBossResult,saveWorldBoss,worldBossContributions} from './world-boss.mjs';
 import {finishDungeonRun,saveDungeonPosition} from './party-dungeons.mjs';
 import {purgeDaily,recordDaily} from './daily-store.mjs';
@@ -221,7 +224,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   const {player,location}=restorePlayer(saved.progress);
   const branch=groundByKind(action);
   let destination=location;
-  let gifts,claimedIds,marker,supply,message,training,released;
+  let gifts,claimedIds,marker,supply,message,training,released,comprehension;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };
   if (action==='crane') {
     const site=craneSites.find(point=>point.id===id);
@@ -312,6 +315,12 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
       return {status:200,progress:snapshotPlayer(player,location),result:{action,id,items:[],
         gifts:Object.entries(dismantled.refunds).map(([id,count])=>({id,count,name:equipmentMaterials.find(m=>m.id===id)?.label??id}))}};
     }
+  } else if (action==='comprehend') {
+    // Tham Ngộ: máy chủ gieo kết quả bằng số ngẫu nhiên của mình, trừ Linh thạch và ghi Tâm Đắc vào bản lưu.
+    const outcome=comprehendSwordSkill(player,id,{roll:()=>randomInt(1_000_000)/1_000_000,now});
+    if (!outcome.ok) return failure(outcome.reason??'Chưa thể tham ngộ bí kíp này.');
+    comprehension={...outcome,state:player.journeys[comprehensionJourney]??null};
+    gifts=[];
   } else if (action==='study') {
     const plan=studyPlans.find(plan=>plan.id===id);
     if (plan?.retired) return failure('Bản vẽ này đã ngừng sử dụng.');
@@ -399,5 +408,6 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
     ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
       ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),
-    ...(action==='use' && {effect:supply.effect})},cultivation:player.cultivation};
+    ...(action==='use' && {effect:supply.effect}),
+    ...(action==='comprehend' && {comprehension})},cultivation:player.cultivation};
 }

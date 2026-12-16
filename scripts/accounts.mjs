@@ -22,6 +22,8 @@ import {deerProfile,wildDeerSite} from '../src/characters/deer.js';
 import {mountStableSlots,otherCompanion} from '../src/characters/mount-stable.js';
 import {trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
+import {cultivationPoints} from '../src/skills/skill-grades.js';
+import {comprehensionEarly} from '../src/skills/comprehension.js';
 import {characterAppearance, startingAppearance} from '../src/characters/appearance.js';
 
 
@@ -34,6 +36,8 @@ export function publicProfile(progress) {
     stats:player.stats,
     realm:player.tier.label,
     realmId:player.tier.realmId,
+    cultivationPoints:cultivationPoints(player.tier),
+    earlySkills:comprehensionEarly(player),
     power:calculateCombatPower(player.stats),
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
@@ -234,7 +238,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;
-        if (command && (!['claim','exchange','harvest','brew','use','study','collection','appearance','smith','salvage','transfer','crane','deer','tiger','kun'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
+        if (command && (!['claim','exchange','harvest','brew','use','study','comprehend','collection','appearance','smith','salvage','transfer','crane','deer','tiger','kun'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
             typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
@@ -274,7 +278,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const {status,message,progress,...response}=outcome;
         playError(status);
         if (status!==200) throw new RequestError(status,message);
-        if (progress && ['appearance','exchange','transfer','salvage','crane','deer','tiger','kun'].includes(command.action)) {
+        if (progress && ['appearance','exchange','transfer','salvage','comprehend','crane','deer','tiger','kun'].includes(command.action)) {
           const account=await store.authenticated(digest);
           if (account) {
             accountApi.onProgressSaved?.(account.username,{...publicProfile(progress),preserveCurrentHp:true});

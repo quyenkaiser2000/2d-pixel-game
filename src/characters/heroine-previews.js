@@ -11,14 +11,7 @@ const bamboo={id:'truc-anh', name:'Trúc Ảnh',
   portrait:new URL('../../assets/characters/nu-kiem-tu/chan-dung-truc-anh.webp',import.meta.url).href
 };
 
-function jadePreview(sex) {
-  return {
-    id:'thanh-ngoc', name:'Thanh Ngọc',
-    figure:new URL(`../../assets/characters/thanh-ngoc/${sex}.webp`,import.meta.url).href,
-    portrait:new URL(`../../assets/characters/thanh-ngoc/${sex}-face.webp`,import.meta.url).href
-  };
-}
-export const heroineSkins=[base,moon,bamboo,jadePreview('female')];
+export const heroineSkins=[base,moon,bamboo];
 
 export function heroinePreview(player) {
   if (player.appearance==='female') return heroineSkins.find(skin=>skin.id===player.skin) ?? base;
@@ -34,7 +27,7 @@ const azure={
   figure:new URL('../../assets/characters/lam-phong/chon.webp',import.meta.url).href,
   portrait:new URL('../../assets/characters/lam-phong/chan-dung.webp',import.meta.url).href
 };
-export const characterSkins={female:heroineSkins,male:[maleDefault,azure,jadePreview('male')]};
+export const characterSkins={female:heroineSkins,male:[maleDefault,azure]};
 
 export function wardrobePreview(player) {
   const skins=characterSkins[player.appearance];
@@ -42,6 +35,5 @@ export function wardrobePreview(player) {
 }
 
 export function characterSkinArtwork(player) {
-  if (player.appearance==='female') return heroinePreview(player);
-  return characterSkins.male.find(skin=>skin.id!==maleDefault.id && skin.id===player.skin);
+  return player.appearance==='female' ? heroinePreview(player) : player.skin===azure.id ? azure : undefined;
 }

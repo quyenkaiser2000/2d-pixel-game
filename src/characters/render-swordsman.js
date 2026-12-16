@@ -1,4 +1,3 @@
-import {drawJadeWalk} from './jade-walk.js';
 import {kunReady} from './kun-art.js';
 import {kunMountIds} from './kun.js';
 import {createMountFollower} from './mount-follower.js';
@@ -529,10 +528,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         });
       }
     } else {
-      if (!hero.ko && hero.player.skin==='thanh-ngoc' && costumeArtReady(atlases,hero.player)) {
-        drawJadeWalk(ctx,hero,atlases);
-        return;
-      }
       const moonIdle=costume && heroine.hasMoonSkin() && !hero.stride && !hero.ko;
       if (moonIdle) drawMoonSkinGround(ctx,now,reducedEffects.matches);
       ctx.save();

@@ -17,11 +17,11 @@ export function characterAppearance(value) {
   const name = normalizeCharacterName(value?.name);
   const appearance = value?.appearance;
   if (!name || (appearance !== 'female' && appearance !== 'male')) return null;
-  return {name, appearance, skin:value.skin === 'thanh-ngoc' ? 'thanh-ngoc' : defaultSkin};
+  return {name, appearance, skin:defaultSkin};
 }
 
 export function isCharacterSkin(appearance, skin) {
-  return skin === defaultSkin || (skin === 'thanh-ngoc' && (appearance === 'female' || appearance === 'male')) || (appearance === 'female' && femaleSkins.has(skin)) ||
+  return skin === defaultSkin || (appearance === 'female' && femaleSkins.has(skin)) ||
     (appearance === 'male' && skin === maleCosmeticSkin);
 }
 

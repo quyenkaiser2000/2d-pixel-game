@@ -85,7 +85,6 @@
 @media (max-width: 670px) {
   .body-cultivator-panel { grid-template-columns: 1fr }
   .body-cultivator-stage canvas { max-height: 210px; object-fit: contain }
-  .skills-panel .skill-paths { flex-wrap: wrap }
 }
 
 .body-cultivator-controls .body-practice-toggle {

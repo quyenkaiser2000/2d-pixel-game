@@ -942,6 +942,8 @@ def skills_hud(page, url, touch=False):
     expect(dialog).to_be_visible()
     expect(dialog.locator('#feature-heading')).to_have_text('Kỹ năng')
     expect(panel).to_be_visible()
+    expect(panel.locator('[data-tree-grid] [data-tree-node]')).to_have_count(13)
+    activate(panel.locator('[data-skills-page="book"]'))
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
     expect(entries).to_have_count(13)
@@ -983,13 +985,14 @@ def skills_hud(page, url, touch=False):
       return image.naturalWidth > 0;
     }"""), 'Ảnh nền Bí kíp tải được'
 
+    activate(panel.locator('[data-skills-page="build"]'))
     slots = panel.locator('[data-skill-slot]')
     expect(slots).to_have_count(8)
     expect(panel.locator('[data-skill-slot="1"]')).to_have_attribute('data-slot-state', 'fixed')
     for slot in range(2, 9):
         empty = panel.locator(f'[data-skill-slot="{slot}"]')
         expect(empty).to_have_attribute('data-slot-state', 'empty')
-        expect(empty).to_be_disabled()
+        expect(empty).to_be_enabled()
     for element in (dialog, panel, panel.locator('.skills-hotbar')):
         assert element.evaluate('element => element.scrollWidth <= element.clientWidth + 1')
 
@@ -1028,6 +1031,7 @@ def skills_hud(page, url, touch=False):
         activate(admin.locator('#debug-add-spirit-root'))
     activate(admin.locator('#debug-close'))
     activate(shortcut)
+    activate(panel.locator('[data-skills-page="book"]'))
     expect(entries).to_have_count(13)
     expect(skill).to_be_visible()
     for skill_id in (
@@ -1044,11 +1048,13 @@ def skills_hud(page, url, touch=False):
     saved_keys = [roots_key, skills_key, journey_key]
     previous = page.evaluate('keys => keys.map(key => localStorage.getItem(key))', saved_keys)
     try:
+        # Test assignment with already learned arts independently of the Tham Ngộ roll.
         page.evaluate("""([roots, skills, journey]) => {
           localStorage.setItem(journey, JSON.stringify({tier:'luyen-khi-5'}));
           localStorage.setItem(roots, JSON.stringify({awakened:true, rootIds:['hoa','thuy']}));
           localStorage.setItem(skills, JSON.stringify({
-            learned:['liet-hoa-chuong','ngu-kiem-phi-hong','tang-phong-bo','luong-nghi-hoi-kiem'],
+            learned:['liet-hoa-chuong','ngu-kiem-phi-hong','tang-phong-bo','luong-nghi-hoi-kiem',
+                     'van-kiem-quy-tong','nhat-kiem-cach-the','kiem-dan-tinh-ha'],
             slots:[null,'liet-hoa-chuong','ngu-kiem-phi-hong'],
             sword:{mastery:{'ngu-kiem-phi-hong':60,'tang-phong-bo':15,'luong-nghi-hoi-kiem':15}}
           }));
@@ -1061,6 +1067,7 @@ def skills_hud(page, url, touch=False):
         arts = ['van-kiem-quy-tong', 'nhat-kiem-cach-the', 'kiem-dan-tinh-ha']
         activate(shortcut)
         for slot, skill_id in enumerate(arts, 4):
+            activate(panel.locator('[data-skills-page="book"]'))
             activate(panel.locator(f'[data-skill-entry="{skill_id}"]'))
             expect_skill_icon(panel.locator('[data-skills-seal]'), skill_id)
             assert panel.locator('[data-skills-name]').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
@@ -1080,7 +1087,7 @@ def skills_hud(page, url, touch=False):
             assert int(stages.last.text_content()) > int(base[-1])
             activate(preview)
             expect(stages).to_have_text(base)
-            activate(panel.locator('[data-skills-action="learn"]'))
+            expect(panel.locator('[data-skills-action="learn"]')).to_be_hidden()
             activate(panel.locator('[data-skills-action="assign"]'))
             activate(panel.locator(f'[data-skill-slot="{slot}"]'))
         activate(dialog.locator('.hud-dialog-close'))

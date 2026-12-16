@@ -109,15 +109,19 @@ export function bindSkillsPanel(panel, {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
     <div class="skills-layout" data-skills-view="tree">
-      <header class="skills-realm skills-frame" data-skills-realm>
-        <p><span>Cảnh giới</span> <strong data-skills-realm-name></strong></p>
-        <p><span>Ngộ tính</span> <strong data-skills-realm-wit></strong></p>
-        <p><span>Linh thạch</span> <strong data-skills-realm-stones></strong></p>
-        <p class="skills-backlash" data-skills-backlash hidden></p>
-        <button type="button" class="skills-tree-toggle" data-skills-view-toggle aria-pressed="false">Dạng danh sách</button>
-      </header>
-      <div class="skills-main">
-        <section class="skills-tree skills-frame" data-skills-tree aria-labelledby="skills-tree-heading"></section>
+      <nav class="skills-pages" aria-label="Quản lý kỹ năng">
+        <button type="button" data-skills-page="tree">Cây kỹ năng</button>
+        <button type="button" data-skills-page="book">Kiếm phổ</button>
+        <button type="button" data-skills-page="build">Bộ chiêu</button>
+      </nav>
+      <section class="skills-tree skills-frame" data-skills-tree aria-label="Cây kỹ năng"></section>
+      <div class="skills-workspace" hidden>
+        <header class="skills-realm skills-frame" data-skills-realm>
+          <p><span>Cảnh giới</span> <strong data-skills-realm-name></strong></p>
+          <p><span>Ngộ tính</span> <strong data-skills-realm-wit></strong></p>
+          <p><span>Linh thạch</span> <strong data-skills-realm-stones></strong></p>
+          <p class="skills-backlash" data-skills-backlash hidden></p>
+        </header>
         <section class="skills-library skills-frame" aria-labelledby="skills-library-heading" hidden>
           <div class="skills-bar-heading">
             <h3 id="skills-library-heading">Danh sách kỹ năng</h3>
@@ -129,121 +133,123 @@ export function bindSkillsPanel(panel, {
           </div>
           <ul class="skills-list" aria-labelledby="skills-library-heading"></ul>
         </section>
-      </div>
-      <div class="skills-column skills-side">
-        <section class="skills-stage skills-frame" aria-labelledby="skills-name">
-          <div class="skills-stage-caption">
-            <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
-            <div>
-              <h3 id="skills-name" data-skills-name></h3>
-              <p data-skills-kind></p>
-              <p class="skills-grade" data-skills-grade></p>
+        <div class="skills-column skills-side">
+          <section class="skills-stage skills-frame" aria-labelledby="skills-name">
+            <div class="skills-stage-caption">
+              <div class="skills-seal" aria-hidden="true"><span class="skills-art" data-skills-seal></span></div>
+              <div>
+                <h3 id="skills-name" data-skills-name></h3>
+                <p data-skills-kind></p>
+                <p class="skills-grade" data-skills-grade></p>
+              </div>
             </div>
-          </div>
-          <p class="skills-source"><strong>Nguồn học</strong> <span data-skills-source></span></p>
-          <p class="skills-note" data-skills-note hidden></p>
-          <p class="skills-note skills-power" data-skills-outgrown hidden></p>
-          <ul class="skills-requirements" data-skills-requirements aria-label="Điều kiện học"></ul>
-          <section class="skills-comprehend" data-skills-comprehend hidden aria-label="Tham Ngộ">
-            <p class="skills-chance"><span>Tỷ lệ ngộ</span> <strong data-skills-chance></strong></p>
-            <ul class="skills-chance-parts" data-skills-chance-parts></ul>
-            <p class="skills-cost" data-skills-cost></p>
-            <p class="skills-risk" data-skills-risk hidden></p>
+            <p class="skills-source"><strong>Nguồn học</strong> <span data-skills-source></span></p>
+            <p class="skills-note" data-skills-note hidden></p>
+            <p class="skills-note skills-power" data-skills-outgrown hidden></p>
+            <ul class="skills-requirements" data-skills-requirements aria-label="Điều kiện học"></ul>
+            <section class="skills-comprehend" data-skills-comprehend hidden aria-label="Tham Ngộ">
+              <p class="skills-chance"><span>Tỷ lệ ngộ</span> <strong data-skills-chance></strong></p>
+              <ul class="skills-chance-parts" data-skills-chance-parts></ul>
+              <p class="skills-cost" data-skills-cost></p>
+              <p class="skills-risk" data-skills-risk hidden></p>
+            </section>
+            <div class="skills-mastery" data-skills-mastery hidden>
+              <div class="skills-rank"><strong data-skills-rank></strong><span data-skills-xp></span></div>
+              <progress data-skills-progress aria-label="Độ thuần thục"></progress>
+              <p data-skills-benefits></p>
+              <p data-skills-practice></p>
+              <details class="skills-training">
+                <summary data-skills-training></summary>
+                <p>Cọc tập cho 1 điểm mỗi lần ra chiêu trúng đích. Khi chơi online, luyện cọc ở Tông Môn. Đánh trúng quái hoặc đối thủ được 3 điểm mỗi chiêu, không giới hạn ngày.</p>
+              </details>
+            </div>
+            <div class="skills-edit" data-skills-edit hidden>
+              <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
+              <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào bộ chiêu</button>
+            </div>
           </section>
-          <div class="skills-mastery" data-skills-mastery hidden>
-            <div class="skills-rank"><strong data-skills-rank></strong><span data-skills-xp></span></div>
-            <progress data-skills-progress aria-label="Độ thuần thục"></progress>
-            <p data-skills-benefits></p>
-            <p data-skills-practice></p>
-            <details class="skills-training">
-              <summary data-skills-training></summary>
-              <p>Cọc tập cho 1 điểm mỗi lần ra chiêu trúng đích. Khi chơi online, luyện cọc ở Tông Môn. Đánh trúng quái hoặc đối thủ được 3 điểm mỗi chiêu, không giới hạn ngày.</p>
+          <section class="skills-forms skills-frame" data-skills-forms hidden aria-labelledby="skills-forms-heading">
+            <div class="skills-bar-heading">
+              <h3 id="skills-forms-heading">Biến thức</h3>
+              <span data-skills-form-note aria-live="polite"></span>
+              <button type="button" data-skill-form="base">Gốc</button>
+            </div>
+            <div class="skills-form-options">
+              <button type="button" data-skill-form="focus"><strong></strong><span></span></button>
+              <button type="button" data-skill-form="flow"><strong></strong><span></span></button>
+            </div>
+          </section>
+          <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
+            <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
+            <p class="skills-description" data-skills-description></p>
+            <p class="skills-note" data-skills-tip hidden></p>
+            <dl class="skills-meta">
+              <div class="skills-keys" data-skills-keys-row>
+                <dt>Thi triển</dt>
+                <dd><span data-skills-keys></span><span class="skills-touch-keys"></span></dd>
+              </div>
+              <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
+              <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
+            </dl>
+            <section class="skills-ultimate" data-skills-ultimate hidden>
+              <div>
+                <strong>Tuyệt kỹ · ${swordIntentMax} Kiếm Ý</strong>
+                <button type="button" data-skills-empowered aria-pressed="false">Xem sát thương tuyệt kỹ</button>
+              </div>
+              <p></p>
+            </section>
+            <div class="skills-damage" data-skills-damage hidden>
+              <table class="skills-combo" aria-describedby="skills-damage-note">
+                <thead><tr><th scope="col" data-skills-damage-heading>Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
+                <tbody data-skill-stages></tbody>
+                <tfoot data-skills-damage-total><tr><th scope="row" colspan="2">Tổng sát thương</th><td data-skills-combo-damage></td></tr></tfoot>
+              </table>
+              <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
+            </div>
+            <details class="skills-training skills-intent" data-skills-intent>
+              <summary>Kiếm Ý <strong data-skills-intent-value></strong> · Cách tích và sử dụng</summary>
+              <p>Đánh trúng để tích Kiếm Ý. Đòn kết Kiếm Khí và đòn trúng vùng chính xác cho thêm điểm. Khi chơi online, chỉ đòn thực chiến được máy chủ xác nhận mới tích điểm.</p>
+              <p>Khi đủ ${swordIntentMax} điểm, tự tay dùng Vạn Kiếm Quy Tông, Nhất Kiếm Cách Thế hoặc Kiếm Dẫn Tinh Hà sẽ tiêu hết Kiếm Ý để tung tuyệt kỹ. Khi chưa đủ điểm, chiêu vẫn dùng như thường. Auto giữ lại Kiếm Ý.</p>
             </details>
-          </div>
-          <div class="skills-edit" data-skills-edit hidden>
-            <button type="button" class="skills-primary" data-skills-action="learn" hidden>Học kỹ năng</button>
-            <button type="button" class="skills-primary" data-skills-action="assign" hidden>Gán vào thanh</button>
-            <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
-            <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
-          </div>
-        </section>
-        <section class="skills-forms skills-frame" data-skills-forms hidden aria-labelledby="skills-forms-heading">
-          <div class="skills-bar-heading">
-            <h3 id="skills-forms-heading">Biến thức</h3>
-            <span data-skills-form-note aria-live="polite"></span>
-            <button type="button" data-skill-form="base">Gốc</button>
-          </div>
-          <div class="skills-form-options">
-            <button type="button" data-skill-form="focus"><strong></strong><span></span></button>
-            <button type="button" data-skill-form="flow"><strong></strong><span></span></button>
-          </div>
-        </section>
-        <section class="skills-detail skills-frame" data-skills-detail aria-labelledby="skills-detail-heading">
-          <h3 id="skills-detail-heading">Chi tiết kỹ năng</h3>
-          <p class="skills-description" data-skills-description></p>
-          <p class="skills-note" data-skills-tip hidden></p>
-          <dl class="skills-meta">
-            <div class="skills-keys" data-skills-keys-row>
-              <dt>Thi triển</dt>
-              <dd><span data-skills-keys></span><span class="skills-touch-keys"></span></dd>
-            </div>
-            <div data-skills-qi-cost-row><dt>Chân khí</dt><dd data-skills-qi-cost></dd></div>
-            <div data-skills-cooldown-row><dt>Hồi chiêu</dt><dd data-skills-cooldown></dd></div>
-          </dl>
-          <section class="skills-ultimate" data-skills-ultimate hidden>
-            <div>
-              <strong>Tuyệt kỹ · ${swordIntentMax} Kiếm Ý</strong>
-              <button type="button" data-skills-empowered aria-pressed="false">Xem sát thương tuyệt kỹ</button>
-            </div>
-            <p></p>
           </section>
-          <div class="skills-damage" data-skills-damage hidden>
-            <table class="skills-combo" aria-describedby="skills-damage-note">
-              <thead><tr><th scope="col" data-skills-damage-heading>Thức kiếm</th><th scope="col">Hệ số</th><th scope="col">Sát thương</th></tr></thead>
-              <tbody data-skill-stages></tbody>
-              <tfoot data-skills-damage-total><tr><th scope="row" colspan="2">Tổng sát thương</th><td data-skills-combo-damage></td></tr></tfoot>
-            </table>
-            <p class="skills-note" id="skills-damage-note" data-skills-damage-note>Ước tính với mục tiêu có 0 phòng ngự.</p>
+          <section class="skills-root-passives skills-frame" data-skills-root-passives aria-labelledby="skills-root-passives-heading" hidden>
+            <h3 id="skills-root-passives-heading">Nội tại Linh căn</h3>
+            <ul class="skills-root-list"></ul>
+          </section>
+        </div>
+        <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
+          <div class="skills-bar-heading">
+            <h3 id="skills-bar-heading">Võ kỹ</h3>
+            <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
+              ${[0,1,2].map(index => `
+                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
+              `).join('')}
+            </div>
           </div>
-          <details class="skills-training skills-intent" data-skills-intent>
-            <summary>Kiếm Ý <strong data-skills-intent-value></strong> · Cách tích và sử dụng</summary>
-            <p>Đánh trúng để tích Kiếm Ý. Đòn kết Kiếm Khí và đòn trúng vùng chính xác cho thêm điểm. Khi chơi online, chỉ đòn thực chiến được máy chủ xác nhận mới tích điểm.</p>
-            <p>Khi đủ ${swordIntentMax} điểm, tự tay dùng Vạn Kiếm Quy Tông, Nhất Kiếm Cách Thế hoặc Kiếm Dẫn Tinh Hà sẽ tiêu hết Kiếm Ý để tung tuyệt kỹ. Khi chưa đủ điểm, chiêu vẫn dùng như thường. Auto giữ lại Kiếm Ý.</p>
-          </details>
+          <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
+            ${slots.map(slot => `
+              <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong><kbd>${slot}</kbd></button></li>
+            `).join('')}
+          </ol>
+          <h3 class="skills-passive-title">Tâm pháp</h3>
+          <ol class="skills-passivebar" aria-label="Tâm pháp đang dùng">
+            ${passiveSlots.map(slot => `
+              <li><button type="button" data-passive-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong></button></li>
+            `).join('')}
+          </ol>
+          <div class="skills-edit skills-slot-actions">
+            <button type="button" data-skills-action="remove" hidden>Gỡ khỏi thanh</button>
+            <button type="button" data-skills-action="cancel" hidden>Hủy chọn ô</button>
+          </div>
+          <p class="skills-note" data-build-note></p>
         </section>
       </div>
-      <section class="skills-bar skills-frame" aria-labelledby="skills-bar-heading">
-        <div class="skills-bar-heading">
-          <h3 id="skills-bar-heading">Kiếm Phổ</h3>
-          <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
-            ${[0,1,2].map(index => `
-              <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
-            `).join('')}
-          </div>
-        </div>
-        <p class="skills-combat-lock" data-skills-combat-lock hidden></p>
-        <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
-          ${slots.map(slot => `
-            <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><kbd>${slot}</kbd></button></li>
-          `).join('')}
-        </ol>
-        <ol class="skills-passivebar" aria-label="Tâm pháp đang dùng">
-          ${passiveSlots.map(slot => `
-            <li><button type="button" data-passive-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong></button></li>
-          `).join('')}
-        </ol>
-        <p data-skills-status role="status"></p>
-      </section>
+      <p class="skills-combat-lock" data-skills-combat-lock hidden></p>
+      <p data-skills-status role="status"></p>
     </div>
   `;
 
   const showTalisman = bindTalismanPanel(panel, {practicePath, setPracticePath});
-  panel.insertAdjacentHTML('beforeend', `
-    <section class="skills-root-passives skills-frame" data-skills-root-passives aria-labelledby="skills-root-passives-heading" hidden>
-      <h3 id="skills-root-passives-heading">Nội tại Linh căn</h3>
-      <ul class="skills-root-list"></ul>
-    </section>
-  `);
   const find = selector => panel.querySelector(selector);
   const passives = find('[data-skills-root-passives]');
   const rootList = passives.querySelector('.skills-root-list');
@@ -291,7 +297,12 @@ export function bindSkillsPanel(panel, {
   const assign = find('[data-skills-action="assign"]');
   const cancel = find('[data-skills-action="cancel"]');
   const remove = find('[data-skills-action="remove"]');
-  const viewToggle = find('[data-skills-view-toggle]');
+  const pages = Array.from(panel.querySelectorAll('[data-skills-page]'));
+  const workspace = find('.skills-workspace');
+  const side = find('.skills-side');
+  const bar = find('.skills-bar');
+  const buildNote = find('[data-build-note]');
+  const realm = find('[data-skills-realm]');
   const layout = find('.skills-layout');
   const library = find('.skills-library');
   const treeSection = find('[data-skills-tree]');
@@ -312,19 +323,40 @@ export function bindSkillsPanel(panel, {
       const kind = isFoundationSkill(id) ? 'foundation' : swordPassives.some(skill => skill.id === id) ? 'passive' : 'active';
       select(id, false, kind);
     },
-    onPath(path) {
-      select(null, false, path === 'can-co' ? 'foundation' : 'active');
-    },
-    canDrag:id => canMoveSkill(activeEntries.find(entry => entry.skill.id === id))
+    onOpen() { showPage('book'); }
   });
   const categoryOf = id => isFoundationSkill(id) ? 'foundation' : 'active';
 
   let player;
-  let selectedId;
+  let selectedId = 'kiem-khi';
   let category = 'active';
+  let page = 'tree';
   let assigning = false;
+  let targetSlot = null;
   let selected;
   let activeEntries = [];
+
+  function showPage(next, chooseSlot = false) {
+    page = next;
+    assigning = chooseSlot;
+    targetSlot = null;
+    setText(status, chooseSlot ? 'Chọn ô cho ' + selected.skill.name : '');
+    workspace.scrollTop = side.scrollTop = list.scrollTop = 0;
+    render();
+    if (page === 'book') list.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+  }
+
+  function renderPage() {
+    layout.dataset.skillsView = page;
+    for (const button of pages) {
+      button.setAttribute('aria-pressed', String(button.dataset.skillsPage === page));
+    }
+    treeSection.hidden = page !== 'tree';
+    workspace.hidden = page === 'tree';
+    library.hidden = page === 'tree';
+    realm.hidden = side.hidden = page !== 'book';
+    bar.hidden = page !== 'build';
+  }
 
   function renderForms(skill, mastery, canEdit) {
     forms.hidden = !mastery;
@@ -465,11 +497,12 @@ export function bindSkillsPanel(panel, {
       const art = icon();
       const label = document.createElement('strong');
       const state = document.createElement('span');
-      const draggable = !assigning && canMoveSkill(entry);
+      const draggable = page === 'build' && !assigning && canMoveSkill(entry);
       button.type = 'button';
       button.dataset.skillEntry = listed.id;
       button.dataset.learned = String(learned);
-      button.dataset.canLearn = String(entry.canLearn);
+      button.dataset.canLearn = String(entry.canLearn || entry.canComprehend);
+      button.disabled = page === 'build' && ((category === 'passive' && !canEditSword()) || targetSlot === entry.slot && targetSlot !== null);
       button.dataset.skillDraggable = String(draggable);
       button.setAttribute('aria-pressed', String(listed.id === selectedId));
       art.dataset.skillIcon = listed.icon ?? '';
@@ -491,7 +524,12 @@ export function bindSkillsPanel(panel, {
   }
 
   function render() {
-    activeEntries = studyEntries(player, 'book');
+    renderPage();
+    // Picking a node does not need the damage table, forms or hotbar.
+    if (page === 'tree') {
+      tree.show({player}, selectedId);
+      return;
+    }
     const passive = category === 'passive';
     const entries = studyEntries(player, category);
     const previous = selected?.skill.id;
@@ -501,11 +539,35 @@ export function bindSkillsPanel(panel, {
     const {skill, learned, slot, canLearn} = selected ?? {};
     const canEdit = canEditSword();
     const editable = passive ? learned && canEdit : canMoveSkill(selected);
+    if (passive && !canEdit) targetSlot = null;
     if (!editable && assigning) {
       assigning = false;
       setText(status, '');
     }
-    renderList(entries);
+    if (page === 'build') {
+      // Include active Căn Cơ skills in the same pool as other movable skills.
+      activeEntries = studyEntries(player, 'book');
+      const choices = passive ? entries.filter(entry => entry.learned) : activeEntries.filter(canMoveSkill);
+      renderList(choices);
+      for (const button of kindButtons) {
+        button.hidden = button.dataset.skillKind === 'foundation';
+        button.setAttribute('aria-pressed', String(button.dataset.skillKind === (passive ? 'passive' : 'active')));
+      }
+      setText(find('#skills-library-heading'), targetSlot ? 'Chọn chiêu cho ô ' + targetSlot : 'Đã học');
+      setText(buildNote, assigning ? 'Chọn ô sáng để đặt ' + skill.name + '.' :
+        targetSlot ? 'Chọn một ' + (passive ? 'tâm pháp' : 'võ kỹ') + ' đã học để đặt vào ô ' + targetSlot + '.' :
+        'Chọn ô để thay chiêu hoặc kéo võ kỹ vào ô 2–8. Ô 1 cố định Kiếm Khí.');
+      if (!choices.length) {
+        const empty = document.createElement('li');
+        empty.className = 'skills-empty';
+        empty.textContent = passive ? 'Chưa học tâm pháp. Mở Kiếm phổ để học.' : 'Chưa có võ kỹ để xếp. Mở Kiếm phổ để học.';
+        list.append(empty);
+      }
+    } else {
+      setText(find('#skills-library-heading'), 'Danh sách kỹ năng');
+      for (const button of kindButtons) button.hidden = false;
+      renderList(entries);
+    }
     seal.dataset.skillIcon = skill?.icon ?? '';
     seal.parentElement.hidden = !skill;
     setText(name, skill?.name ?? 'Chưa có kỹ năng');
@@ -544,12 +606,12 @@ export function bindSkillsPanel(panel, {
       learn.disabled = learning || Boolean(blocked);
       learn.title = blocked;
       assign.hidden = !editable || assigning;
-      cancel.hidden = !assigning;
-      remove.hidden = !editable || !slot || assigning;
-      edit.hidden = learn.hidden && assign.hidden && cancel.hidden && remove.hidden;
+      cancel.hidden = !assigning && !targetSlot;
+      remove.hidden = !editable || !slot || assigning || (targetSlot && slot !== targetSlot);
+      edit.hidden = learn.hidden && assign.hidden;
       setText(learn, learning ? 'Đang tham ngộ…' : study ? `Tham Ngộ · ${selected.cost} Linh thạch` : passive ? 'Học tâm pháp' : 'Học kỹ năng');
-      setText(assign, slot ? 'Đổi vị trí' : passive ? 'Trang bị' : 'Gán vào thanh');
-      setText(remove, passive ? 'Gỡ tâm pháp' : 'Gỡ khỏi thanh');
+      setText(assign, slot ? 'Đổi vị trí trong bộ' : passive ? 'Trang bị' : 'Gán vào bộ chiêu');
+      setText(remove, 'Gỡ ' + skill.name);
     }
 
     setText(realmName, player.tier.label);
@@ -560,7 +622,6 @@ export function bindSkillsPanel(panel, {
     const wait = backlashLeft(player);
     backlash.hidden = !wait;
     setText(backlash, wait ? `Tẩu hỏa nhập ma · còn ${Math.ceil(wait / 60000)} phút` : '');
-    if (!treeSection.hidden) tree.show({player}, selectedId, category === 'foundation' ? 'can-co' : 'kiem-tu');
     combatLock.hidden = canEdit;
     setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu, tâm pháp hoặc biến thức.'
       : 'Quay về Kiếm Tu để đổi bộ chiêu, tâm pháp và biến thức.');
@@ -578,8 +639,9 @@ export function bindSkillsPanel(panel, {
       button.dataset.assignable = String(available);
       button.dataset.skillDraggable = String(!assigning && equipped?.kind === 'active' && !isFixed);
       button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
-      button.disabled = assigning ? !available : !equipped;
-      button.setAttribute('aria-pressed', String(Boolean(equipped && equipped.id === selectedId)));
+      setText(button.querySelector('strong'), equipped?.name ?? 'Trống');
+      button.disabled = assigning ? !available : isFixed;
+      button.setAttribute('aria-pressed', String(!passive && (targetSlot ? number === targetSlot : equipped?.id === selectedId)));
       button.setAttribute('aria-label', `Ô ${number}, ${label}${isFixed ? ', cố định' : ''}`);
       const action = slot ? 'Đổi chỗ với' : 'Thay';
       button.title = available && equipped ? `${action} ${equipped.name} ở ô ${number}` : `Ô ${number} · ${label}`;
@@ -592,8 +654,8 @@ export function bindSkillsPanel(panel, {
       button.dataset.assignable = String(available);
       button.querySelector('.skills-art').dataset.skillIcon = equipped?.icon ?? '';
       setText(button.querySelector('strong'), equipped?.name ?? `Tâm pháp ${number}`);
-      button.disabled = assigning && !available;
-      button.setAttribute('aria-pressed', String(Boolean(equipped && equipped.id === selectedId)));
+      button.disabled = assigning ? !available : !canEdit;
+      button.setAttribute('aria-pressed', String(passive && (targetSlot ? number === targetSlot : equipped?.id === selectedId)));
       const label = `Ô tâm pháp ${number} · ${equipped?.name ?? 'Trống'}`;
       button.setAttribute('aria-label', label);
       button.title = available ? `Gán ${skill.name} vào ${label.toLowerCase()}` : label;
@@ -605,16 +667,19 @@ export function bindSkillsPanel(panel, {
     category = kind;
     selectedId = id;
     assigning = false;
+    targetSlot = null;
     setText(status, '');
     render();
-    if (focusList) list.querySelector('[aria-pressed="true"]')?.focus();
+    if (focusList) list.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    if (page === 'book') side.scrollTop = 0;
   }
 
   function cancelAssignment() {
+    targetSlot = null;
     assigning = false;
     setText(status, '');
     render();
-    assign.focus();
+    pages.find(button => button.dataset.skillsPage === page)?.focus();
   }
 
   function placeSkill(id, slot, passive = false) {
@@ -626,7 +691,7 @@ export function bindSkillsPanel(panel, {
     }
     select(id, false, passive ? 'passive' : categoryOf(id));
     setText(status, `Đã gán ${selected.skill.name} vào ô ${slot}`);
-    (passive ? passiveButtons : slotButtons)[slot - 1].focus({preventScroll:true});
+    (passive ? passiveButtons : slotButtons)[slot - 1].focus();
     return true;
   }
 
@@ -653,19 +718,20 @@ export function bindSkillsPanel(panel, {
 
   list.addEventListener('click', event => {
     const entry = event.target.closest('[data-skill-entry]');
-    if (entry) select(entry.dataset.skillEntry, true);
+    if (!entry) return;
+    const id = entry.dataset.skillEntry;
+    if (page !== 'build') return select(id, true);
+    if (targetSlot) return placeSkill(id, targetSlot, category === 'passive');
+    select(id, true, category === 'passive' ? 'passive' : categoryOf(id));
+    if (!selected.learned || (category === 'passive' && !canEditSword())) return;
+    assigning = true;
+    render();
+    find('[data-assignable="true"]')?.focus();
   });
 
-  // Cây là màn hình chính. Dạng danh sách giữ cho ai quen kiểu cũ hoặc cần kéo thả trên điện thoại.
-  viewToggle.addEventListener('click', () => {
-    const list = treeSection.hidden;
-    treeSection.hidden = !list;
-    library.hidden = list;
-    layout.dataset.skillsView = list ? 'tree' : 'list';
-    viewToggle.setAttribute('aria-pressed', String(!list));
-    setText(viewToggle, list ? 'Dạng danh sách' : 'Dạng cây');
-    render();
-  });
+  for (const button of pages) {
+    button.addEventListener('click', () => showPage(button.dataset.skillsPage));
+  }
 
   for (const button of kindButtons) {
     button.addEventListener('click', () => {
@@ -698,20 +764,28 @@ export function bindSkillsPanel(panel, {
   }
 
   assign.addEventListener('click', () => {
-    assigning = true;
-    setText(status, `Chọn ô cho ${selected.skill.name}`);
-    render();
+    showPage('build', true);
     const available = find('[data-assignable="true"]');
     (available ?? cancel).focus();
   });
+
+  function chooseTarget(slot, id, kind) {
+    if (slot === targetSlot && (kind === 'passive') === (category === 'passive')) return cancelAssignment();
+    category = kind;
+    selectedId = id;
+    targetSlot = slot;
+    setText(status, '');
+    render();
+    list.scrollTop = 0;
+    list.querySelector('button:not(:disabled)')?.focus();
+  }
 
   for (const [index, button] of slotButtons.entries()) {
     const slot = slots[index];
     button.addEventListener('click', () => {
       if (!assigning) {
         const equipped = player.skillBook.skillAt(slot);
-        if (equipped) select(equipped.id, false, categoryOf(equipped.id));
-        return;
+        return chooseTarget(slot, equipped?.id, categoryOf(equipped?.id));
       }
       placeSkill(selectedId, slot);
     });
@@ -722,14 +796,13 @@ export function bindSkillsPanel(panel, {
     button.addEventListener('click', () => {
       if (assigning) return placeSkill(selectedId, slot, true);
       const id = player.skillBook.sword.passiveAt(slot);
-      select(id ?? (category === 'passive' ? selectedId : null), false, 'passive');
-      if (!id && canEditSword()) setText(status, 'Chọn một tâm pháp đã học rồi nhấn Trang bị.');
+      chooseTarget(slot, id, 'passive');
     });
   }
 
   cancel.addEventListener('click', cancelAssignment);
   panel.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !assigning) return;
+    if (event.key !== 'Escape' || (!assigning && !targetSlot)) return;
     event.preventDefault();
     cancelAssignment();
   });
@@ -741,9 +814,11 @@ export function bindSkillsPanel(panel, {
       setText(status, 'Không thể gỡ lúc này.');
       return;
     }
+    targetSlot = null;
     setText(status, `Đã gỡ ${selected.skill.name}`);
+    const origin = (category === 'passive' ? passiveButtons : slotButtons)[selected.slot - 1];
     render();
-    assign.focus();
+    origin.focus();
   });
 
   learn.addEventListener('click', async () => {
@@ -768,6 +843,7 @@ export function bindSkillsPanel(panel, {
       return;
     }
     setText(status, outcome.chance < 100 ? `Ngộ ra ${name}! (${outcome.chance}%)` : `Đã học ${name}`);
+    if (page !== 'book' || selected?.skill.name !== name) return;
     const next = assign.hidden ? list.querySelector('[aria-pressed="true"]') : assign;
     next?.focus();
   });
@@ -786,12 +862,13 @@ export function bindSkillsPanel(panel, {
     const modifiers = spiritRootModifiers(profile);
     rootList.replaceChildren(...ordered.map(id=>rootPassiveChip(profile,id,primary,modifiers)));
     passives.hidden = ordered.length === 0;
+    targetSlot = null;
     assigning = false;
     setText(status, '');
     render();
     clearInterval(checkLock);
     checkLock = setInterval(() => {
-      if (panel.hidden) return;
+      if (panel.hidden || page === 'tree') return;
       if (combatLock.hidden !== canEditSword()) render();
       else renderIntent();
     }, 500);

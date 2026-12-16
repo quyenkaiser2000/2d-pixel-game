@@ -244,6 +244,8 @@ function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
   const bankStone=bridgeSurfaces[id];
   const theme=atStart && (bankStone==='sword' || bankStone==='ravine')?bankStone:
     entries[atStart?0:1] ?? (moonBank===side?'moon':id==='shortcut'?'skywalk':'court');
+  // The herb avenues include their own courses right up to the deck.
+  if(theme==='herb') return;
   const half=width/2;
   const paved=theme==='court' || theme==='moon' || theme==='skywalk' || theme==='sword' || theme==='ravine';
   const run=Math.min(atStart?start:length-end,paved?28:70);

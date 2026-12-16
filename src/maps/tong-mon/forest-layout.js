@@ -22,8 +22,8 @@ export const sacredPlantings=[
   {id:'thanh-tam',name:'Thanh Tâm Cổ Tùng',x:1337.5,y:997,kind:'jade',seed:8105,
     asset:'thanhTam',size:.94,radius:110,planter:{rx:69,ry:25,dy:-1},signOffset:[10,47],
     aura:['#398374','#80daba','#d8ffdb'],flow:'spiral'},
-  {id:'van-diep',name:'Vạn Diệp Dược Thụ',x:617,y:1696,kind:'gold',seed:3567,
-    asset:'vanDiep',size:1.02,radius:135,planter:{rx:87,ry:32,dy:-1},signOffset:[17,66],
+  {id:'van-diep',name:'Vạn Diệp Dược Thụ',x:1055,y:1752,kind:'gold',seed:3567,
+    asset:'vanDiep',size:1.02,radius:135,planter:{rx:82,ry:34,dy:-1},signOffset:[-47,61],
     aura:['#769035','#c9e58b','#fff1b4'],flow:'pollen'},
   {id:'ngan-nguyet',name:'Ngân Nguyệt Linh Thụ',x:2743,y:716,kind:'silver',seed:4691,
     asset:'nganNguyet',size:.93,radius:111,planter:{rx:61,ry:27,dy:-1},signOffset:[-37,62],
@@ -77,7 +77,7 @@ function coversSacredSign(x,y,width) {
 const pockets=[
   [1480,ascentY(1958),79,0],[1875,ascentY(1969),78,0],[1637,ascentY(1605),48,0],
   [472,736,81,2],[1050,611,81,2],[501,1019,53,2],
-  [376,1507,67,3],[992,1782,72,3],[1054,1441,64,3],
+  [376,1507,67,3],[834,1840,51,3],[1054,1441,64,3],
   [3090,480,68,4],[3652,470,83,4],[3578,771,63,4]
 ];
 

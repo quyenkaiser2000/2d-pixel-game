@@ -44,13 +44,17 @@ function tileFace(ctx,texture,surface,palette,length,run,material) {
   const tiles=silkBlue?Math.max(8,Math.round(length/(foreshortened?6:3.8))):
     texture ? across*8 : Math.max(8,Math.round(length/4.3));
   const rows=Math.max(4,Math.round(run/8));
-  if(!texture || material===swordRoofMaterial) for(let i=1;i<tiles;i++) {
+  if(!texture || silkBlue || material.groove) for(let i=1;i<tiles;i++) {
     const u=i/tiles;
     const groove=Array.from({length:8},(_,j)=>surface(u,j/7));
     if(material===swordRoofMaterial) {
       outline(ctx,groove,foreshortened?'#09133362':'#09133399',1.45,false);
       outline(ctx,groove.map(([x,y])=>[x-.8,y]),foreshortened?'#93cbff40':'#93cbff80',.85,false);
-    } else outline(ctx,groove,'#193d4c90',.68,false);
+    } else {
+      outline(ctx,groove,material.groove ?? '#193d4c90',material.groove ? .9 : .68,false);
+      if(material.glazeRim)
+        outline(ctx,groove.map(([x,y])=>[x-.64,y]),material.glazeRim,.55,false);
+    }
   }
   for(let j=1;j<rows;j++) {
     const v=j/rows;
@@ -284,7 +288,7 @@ export function drawProjectedRoof(ctx,project,texture,{left,right,front,back,eav
         (index===1?7:index===2?-7:0)*bow,v);
       const d=mix(mix(peak[1],peak[3],u),mix(edge[1],edge[3],u)+(index===0?5:index===3?3:0)*bow,v);
       const curl=sword?((broad?24:16)*Math.abs(2*u-1)**5-3*bow)*v**5:
-        (8*Math.abs(2*u-1)**6-2*bow)*v**7;
+        ((material.curl ?? 8)*Math.abs(2*u-1)**6-2*bow)*v**7;
       // The central gable lifts whole tile courses, diminishing toward the ridge.
       const lift=index===3 && gable ? gable*bow**5*v*v : 0;
       return project(x,d,eave+rise*(1-v)**1.31+curl+lift);
@@ -297,8 +301,8 @@ export function drawProjectedRoof(ctx,project,texture,{left,right,front,back,eav
     const length=Math.hypot(edge[2]-edge[0],edge[3]-edge[1]);
     const run=Math.hypot((back-front)/2,rise);
     const tiles=tileFace(ctx,texture,surface,palette,length,run,material);
+    if(index===3 && (sword || material.frontTrim)) frontFace=surface;
     if(sword && index===3) {
-      frontFace=surface;
       swordSoffit(ctx,surface,length);
       giltCourses(ctx,surface,length);
     }
@@ -334,5 +338,6 @@ export function drawProjectedRoof(ctx,project,texture,{left,right,front,back,eav
   const reach=Math.min(5,(end[0]-start[0])/2);
   joinedRoofTip(ctx,[[start[0]+reach,start[1]],start],-1,true);
   joinedRoofTip(ctx,[[end[0]-reach,end[1]],end],1,true);
+  material.frontTrim?.(ctx,frontFace,right-left);
   return project((a+b)/2,center,ridge);
 }

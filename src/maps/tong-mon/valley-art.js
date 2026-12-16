@@ -1,18 +1,20 @@
-import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {islandPools} from './island-layout.js';
+import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {islandPools,herbIslandBeds} from './island-layout.js';
 import {runeLocations} from './layout.js';
+import {drawKilnTerrace} from './kiln-terrace.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
-import {herbHall,herbHallCanalCrossing,herbHallCheek,herbHallCourt,herbHallFlights,herbHallLandings} from './herb-hall-layout.js';
-import {drawApproach} from './van-kiem-architecture.js';
+import {herbHallCanalCrossing} from './herb-hall-layout.js';
+import {drawHerbFlight,drawHerbHallCourt,herbRetainingFace,herbStairStone,herbRosette} from './herb-court-art.js';
 import {drawStoneChip} from './rock-art.js';
-import {drawHerbPond} from './herb-pond-art.js';
 import {drawHerbGarden} from './herb-garden-art.js';
+import {drawHerbPavedPaths,gardenLandings} from './herb-paths.js';
+import {beveled,diamond,outline} from './inlay-art.js';
 import {herbSupply} from './herb-garden-layout.js';
 import {drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,sealStone} from './masonry-art.js';
 
 const limestone={
-  shade:'#475447',mortar:'#807961',rim:'#d7cb9d',
-  slabs:['#b3a686','#a99f82','#b7ad8f','#a09a82','#bdb094'],wall:['#666554','#797664','#939078']
+  shade:'#4e6555',mortar:'#8a8e77',rim:'#eee2b7',
+  slabs:['#c9c2a4','#cac8aa','#d2c9ab','#bcbc9f','#ddd0b4'],wall:['#637266','#8a9277','#aca68a']
 };
 const slate={
   shade:'#343544',mortar:'#555460',rim:'#9c929b',
@@ -58,14 +60,21 @@ function ledge(ctx,outline,edge,stone,height,seed) {
   polygon(ctx,stone.shade+'57',outline.map(([x,y])=>[x+4,y+height+3]));
   fieldstone(ctx,outline,stone,seed);
   const masonry=stone===slate?sealStone:herbStairStone;
-  for(const face of edge) drawRetainingEdge(ctx,face,height,masonry,seed+17);
+  for(const face of edge) {
+    if(stone===slate) drawRetainingEdge(ctx,face,height,masonry,seed+17);
+    else for(let i=1;i<face.length;i++) {
+      const [a,b]=[face[i-1],face[i]].sort((u,v)=>u[0]-v[0]);
+      herbRetainingFace(ctx,a,b,height,seed+i*107);
+    }
+  }
 }
 
 function steps(ctx,x,y,width,rows,stone) {
   const stair={x,top:y,bottom:y+rows*7,topWidth:width,width:width+(rows-1)*3,run:7,painted:true};
   const masonry=stone===slate?sealStone:herbStairStone;
   drawStairFootShadow(ctx,stair,0,masonry);
-  drawMasonryFlight(ctx,stair,masonry);
+  if(stone===slate) drawMasonryFlight(ctx,stair,masonry);
+  else drawHerbFlight(ctx,stair);
 }
 
 function rockRubble(ctx,x,y,rx,ry,colors,seed,count) {
@@ -107,12 +116,37 @@ function watercourse(ctx,points,wide,material='brook') {
   }
 }
 
-function culvert(ctx,x,y,span) {
-  pixel(ctx,x-span/2-3,y-3,span+6,9,'#576457');
-  pixel(ctx,x-span/2-2,y-4,span+4,3,'#c3b792');
-  pixel(ctx,x-span/2,y-1,span,5,'#365e55');
-  pixel(ctx,x-span/2+2,y+4,span-4,2,'#86b4a1');
-  for(let p=x-span/2+3;p<x+span/2;p+=3) pixel(ctx,p,y,1,4,'#818a68');
+// A single L-shaped landing joins the court to the pool walk. The
+// culvert passes under the short leg, the open stream under the long one.
+function springBridge(ctx) {
+  const {x,y,w,h}=herbBrookCrossing;
+  const {x:u,y:v,w:span}=herbHallCanalCrossing;
+  const end=u+span,foot=y+h;
+  const plan=[[u,v],[end,v],[end,foot-7],[end-8,foot],[x-7,foot],[x-7,y],[u-5,y],[u,y-4]];
+  ledge(ctx,plan,[[plan[4],plan[3],plan[2]]],limestone,6,14351);
+  for(const side of [x-5,u+span-7]) {
+    const top=side<u?y:v;
+    pixel(ctx,side,top,5,foot-top-3,'#465f51');
+    pixel(ctx,side+1,top,2,foot-top-3,'#d4bd84');
+  }
+  for(const [a,b,py] of [[x-5,u,y],[x-5,end-5,foot-4]]) {
+    pixel(ctx,a,py,b-a,4,'#3b5f51');
+    pixel(ctx,a,py+1,b-a,1,'#e2c284');
+    for(let i=a+6;i<b-3;i+=12) diamond(ctx,i,py+1.5,2.6,1.6,'#a1d9ae');
+  }
+  for(let i=0;i<4;i++) {
+    const l=x+i*w/4;
+    pixel(ctx,l,y+4,1,h-8,'#727e69');
+    pixel(ctx,l+1,y+4,1,h-8,'#e7dbb8');
+  }
+  herbRosette(ctx,u+span/2,y+h/2-1,16);
+  for(const [a,b] of [[x,y],[x,foot-1],[u-2,y],[end-4,foot-5]]) {
+    ellipse(ctx,'#2e493d79',a+1,b+1,6,2.5);
+    polygon(ctx,'#355649',beveled(a,b-3,4,5,2));
+    polygon(ctx,'#8ea184',beveled(a,b-6,5,3,2));
+    outline(ctx,beveled(a,b-6,5,3,2),'#d6c593',.9);
+    diamond(ctx,a,b-7,2.6,2.1,'#355e4a');
+  }
 }
 
 function spring(ctx,pond,stone,colors,seed) {
@@ -146,118 +180,24 @@ function spring(ctx,pond,stone,colors,seed) {
   }
 }
 
-function jar(ctx,x,y,variant) {
-  const clay=variant?['#56493e','#9a7557','#c29a70']:['#4e6958','#718979','#a3ac83'];
-  ellipse(ctx,'#393d3755',x+2,y,7,2.7);
-  polygon(ctx,clay[0],[[x-5,y],[x-7,y-4],[x-5,y-10],[x-3,y-12],[x+3,y-12],
-    [x+6,y-8],[x+7,y-4],[x+4,y+1]]);
-  polygon(ctx,clay[1],[[x-5,y-3],[x-5,y-8],[x-3,y-10],[x+3,y-9],[x+5,y-5],
-    [x+3,y],[x-3,y]]);
-  ellipse(ctx,clay[2],x,y-11,4,2);
-  ellipse(ctx,clay[0],x,y-11,2.5,1);
-  pixel(ctx,x-4,y-6,2,4,clay[2]);
-}
-
-export function herbKilnSprite({x,y}) {
-  const w=52,h=55,anchor=6,image=canvas(w,h),ctx=image.getContext('2d');
-  ctx.translate(25,h-anchor);
-  ellipse(ctx,'#343d354c',3,1,20,5);
-  polygon(ctx,'#555748',[[-17,-5],[-11,-11],[9,-11],[17,-5],[16,2],[-15,2]]);
-  polygon(ctx,'#9c9679',[[-17,-5],[-11,-11],[9,-11],[16,-5],[13,-3],[-15,-3]]);
-  pixel(ctx,-14,-4,27,1,'#c3b695');
-  polygon(ctx,'#5c5041',[[-12,-6],[-13,-17],[-10,-29],[6,-29],[11,-17],[11,-6]]);
-  polygon(ctx,'#8c785a',[[-11,-6],[-11,-16],[-7,-27],[2,-25],[6,-17],[6,-6]]);
-  polygon(ctx,'#42443a',[[-7,-6],[-7,-15],[-4,-21],[1,-21],[4,-16],[4,-6]]);
-  polygon(ctx,'#654d3a',[[-5,-7],[-5,-14],[-2,-18],[1,-16],[2,-13],[2,-7]]);
-  pixel(ctx,-4,-9,6,2,'#b26f43');
-  pixel(ctx,-2,-11,3,3,'#eeb773');
-  pixel(ctx,-10,-14,2,1,'#b5a481');
-  pixel(ctx,4,-15,4,1,'#9c8c6d');
-  polygon(ctx,'#5b5546',[[0,-22],[2,-32],[1,-40],[11,-40],[11,-22],[9,-18]]);
-  pixel(ctx,3,-38,3,15,'#9b8c73');
-  pixel(ctx,7,-34,3,3,'#747058');
-  pixel(ctx,1,-41,12,3,'#776a55');
-  pixel(ctx,2,-42,10,1,'#a89779');
-  ellipse(ctx,'#4e5a4a',-5,-26,10,5);
-  polygon(ctx,'#718879',[[-14,-27],[-11,-24],[-9,-19],[-1,-19],[3,-24],[4,-27]]);
-  pixel(ctx,-11,-24,2,3,'#b0b89a');
-  ellipse(ctx,'#a6ae8a',-5,-27,9,3.5);
-  ellipse(ctx,'#485349',-5,-28,6,2);
-  jar(ctx,15,-6,false);
-  jar(ctx,18,0,true);
-  return {type:'valley-rock',x,y,w,h,anchor,image};
-}
-
-const herbStairStone={
-  wall:['#4b5040','#84836b','#797d61','#beb298','#a8a68b','#dbd0a5','#78815e','#89876d','#686c50','#b9b490'],
-  finial:['#555c44','#9c9f7e','#c2bfa0','#d9cfab','#4f6241','#8ba668','#bace91'],
-  tread:['#c2b597','#c8bc9e','#bbae8e'],riser:['#817d64','#8c8668'],
-  nose:'#e5d6ae',shadow:'#575d47',joint:'#968e73',riserJoint:'#6c7054',fleck:'#8d8c6b55',
-  landing:['#c1b395','#a9a479','#8f906e','#77865b','#d3c38d'],groundShadow:'#48534456'
-};
-
-function herbHallCourtArt(ctx) {
-  ledge(ctx,herbHallCourt,[herbHallCourt.slice(5,9),herbHallCourt.slice(10,14)],limestone,6,51636);
-  const {x}=herbHall;
-  const [,lower]=herbHallFlights;
-  const entry=[[x-50,lower.bottom-3],[x+50,lower.bottom-3],[x+31,lower.bottom+23],[x-29,lower.bottom+23]];
-  fieldstone(ctx,entry,{...limestone,slabs:['#bdb398','#beb29a','#c2b79d']},551,.83);
-  for(const side of [-1,1]) {
-    const e=x+side*75,y=lower.bottom-18;
-    detailLine(ctx,e,y,e,y+22,'#92876a',2);
-    detailLine(ctx,e,y+22,e+side*37,y+22,'#92876a',2);
-    polygon(ctx,'#b5a57d',[[e-4,y],[e,y-4],[e+4,y],[e,y+4]]);
-  }
-  drawApproach(ctx,herbHallFlights,herbHallLandings,herbHallCheek,herbStairStone,42907,(g,cx,top,bottom,ink,trim)=>{
-    const y=(top+bottom)/2;
-    const mark=[[cx-14,y+2],[cx-9,y-2],[cx-3,y-3],[cx+12,y-2],[cx+9,y+1],[cx+3,y+3],[cx-5,y+4]];
-    polygon(g,ink,mark);
-    detailLine(g,cx-11,y+2,cx+9,y-2,trim);
-  });
-}
-
-export function drawHerbValley(ctx) {
+export function drawHerbValley(ctx,land) {
+  drawHerbPavedPaths(ctx,land);
   watercourse(ctx,herbBrook,13);
-  drawHerbPond(ctx);
-  for(const [x,y] of [[539,1528],[510,1547],[491,1568]]){
+  for(const [x,y] of herbBrook.slice(1,-1)){
     for(let k=-2;k<=2;k++) pixel(ctx,x+k*2,y+k%2,2+k%2,1,'#a8d0b5bc');
   }
-  // The old service apron still carries the water supply to the garden.
-  ledge(ctx,[[532,1441],[556,1429],[623,1427],[665,1434],[689,1452],[702,1496],
-    [683,1525],[651,1536],[577,1541],[545,1531],[532,1515]],
-  [[[544,1531],[577,1541],[584,1541]],[[636,1537],[652,1536],[683,1525]]],limestone,11,9131);
-  steps(ctx,610,1535,52,3,limestone);
-  herbHallCourtArt(ctx);
+  drawKilnTerrace(ctx);
+  drawHerbHallCourt(ctx);
   watercourse(ctx,herbSupply,7,'formal');
-  const {x:deckX,y:deckY,w:deckW,h:deckH}=herbHallCanalCrossing;
-  const deck=[[deckX,deckY],[deckX+deckW,deckY],[deckX+deckW,deckY+deckH],[deckX,deckY+deckH]];
-  ledge(ctx,deck,[[deck[3],deck[2]]],limestone,3,14351);
-  for(const y of [deckY,deckY+deckH-3]) {
-    pixel(ctx,deckX,y,deckW,3,'#817d65');
-    pixel(ctx,deckX+1,y,deckW-2,1,'#c4b996');
-  }
-  for(const [x,y] of [[549,1526],[613,1486],[690,1471]]) culvert(ctx,x,y,12);
-  for(const [x,y] of [[604,1512],[611,1516],[618,1512],[651,1492],[657,1489],[663,1494]]) jar(ctx,x,y,x%2);
-  // The crossing spans the brook from bank to bank on one level.
-  const {x,y,w:span,h}=herbBrookCrossing;
-  const bankStone={...limestone,mortar:'#797863',slabs:['#a7a287','#b3aa8e','#a19e84','#b0a993']};
-  for(const direction of [-1,1]) {
-    const bank=direction<0?x:x+span;
-    const outline=[[bank,y],[bank+7*direction,y-2],[bank+17*direction,y+3],
-      [bank+20*direction,y+h-5],[bank+8*direction,y+h+2],[bank,y+h]];
-    fieldstone(ctx,outline,bankStone,1520+direction,.62);
-    const [left,right]=[bank+20*direction,bank+26*direction].sort((a,b)=>a-b);
-    polygon(ctx,'#a29d85',[[left,y+6],[right-1,y+5],[right,y+12],[left+1,y+13]]);
-  }
-  const crossing=[[x,y],[x+span,y],[x+span,y+h],[x,y+h]];
-  fieldstone(ctx,crossing,limestone,1481,.65);
-  detailLine(ctx,x,y,x+span,y,limestone.rim);
-  drawRetainingEdge(ctx,[[x,y+h],[x+span,y+h]],4,herbStairStone,1483);
+  springBridge(ctx);
+  gardenLandings(ctx);
 
   drawHerbGarden(ctx);
-  for(const x of [704,1077]) jar(ctx,x,1523,x%2);
-  for(const [x,y,rx,ry] of [[302,1470,15,10],[630,1660,34,13],[1119,1530,17,35],[985,1775,37,11]])
-    rockRubble(ctx,x,y,rx,ry,wetRock,x+y,23);
+}
+
+export function drawHerbRubble(ctx) {
+  for(const [x,y,rx,ry] of herbIslandBeds)
+    rockRubble(ctx,x,y,rx*.86,ry*.83,wetRock,x+y,23);
 }
 
 function inlay(ctx,x,y,rx,ry) {

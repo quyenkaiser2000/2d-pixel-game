@@ -276,49 +276,70 @@ function rails(ctx) {
   }
 }
 
-// The receiver is cut open at the south end. Its lip, moving glints and
-// cliff cascade all follow the same centreline as the walkability mask.
-function spoutsAndStreams(ctx) {
+// The wet rock and the water share the same curved channel. Broaden the
+// channel only at the precipice, where its sides meet the falling sheet.
+function runoffBeds(ctx) {
   const random=randomFrom(7717);
   for(const sp of spouts) {
     const {pool,edge}=sp;
-    for(let y=pool.y;y<=edge;y++) {
+    for(let y=pool.y+4;y<=edge;y++) {
       const x=swordRunoffX(sp,y),t=(y-pool.y)/(edge-pool.y);
-      const spill=t>.88?(t-.88)/.12:0;
+      const spill=Math.max(0,(t-.82)/.18);
       for(const side of [-1,1]) {
-        const bank=x+side*(7+random()*2+spill);
-        pixel(ctx,bank-3,y,7,1,'#132e3c9f');
-        pixel(ctx,bank-2,y,5,1,'#536680');
-        pixel(ctx,bank-1,y,2,1,'#7b90a2');
-        if(random()<.15 && t<.93) {
+        const rock=vnoise(sp.x+side,y*.16);
+        const bank=x+side*(7+rock*1.8+spill*2);
+        pixel(ctx,bank-4,y+1,9,1,'#0a213b7e');
+        pixel(ctx,bank-3,y,7,1,'#293e5d');
+        pixel(ctx,bank-2,y,5,1,rock>.55?'#536680':'#476081');
+        pixel(ctx,bank-1+side,y,2,1,rock>.65?'#9fb9d1':'#6d88a7');
+        if(random()<.17 && t<.93) {
           const px=bank+side*(3+random()*3),r=1.7+random()*3.2;
           ellipse(ctx,'#162c39',px,y+1,r,r*.6);
           polygon(ctx,random()<.5?'#435975':'#697f99',beveled(px,y,r,r*.6,r*.31));
           pixel(ctx,px-r*.6,y-1,r,1,silver);
         }
       }
-      pixel(ctx,x-6-spill*2,y,12+spill*4,1,'#192f52');
-      pixel(ctx,x-5-spill*2,y,10+spill*4,1,'#397eab');
-      pixel(ctx,x-2+Math.sin(y*.19),y,5,1,'#2c598e');
-      if(random()<.3) pixel(ctx,x+(random()<.5?-5:3),y,2,1,'#98cafa');
-      if(spill) pixel(ctx,x-6-spill,y,12+2*spill,1,'rgba(166,222,255,'+spill*.7+')');
+      const r=6+spill*2,light=vnoise(sp.x,y*.12);
+      pixel(ctx,x-r,y,r*2,1,'#112845');
+      pixel(ctx,x-r+1,y,r*2-2,1,light>.5?'#3788b4':'#3374a4');
+      pixel(ctx,x-3+Math.sin(y*.19),y,5,1,light>.51?'#246598':'#214d83');
+      if(random()<.3) pixel(ctx,x+(random()<.5?-5:3),y,2,1,'#89ceef');
+      if(spill) pixel(ctx,x-r,y,r*2,1,'rgba(146,218,255,'+spill*.76+')');
     }
-    const {x,y,rx,ry}=pool;
-    const rear=beveled(x,y,rx+5,ry+3,8);
-    polygon(ctx,'#263953',rear);
-    outline(ctx,rear,ink,2);
-    polygon(ctx,'#1d406f',beveled(x,y,rx,ry,7));
-    ellipse(ctx,'#3072a4',x,y+1,rx-2,ry-2);
-    arc(ctx,x,y+1,rx-4,ry-4,0,Math.PI,ice,1);
-    const exit=swordRunoffX(sp,y+ry);
-    pixel(ctx,exit-5,y+4,10,ry+1,'#397eab');
+  }
+}
+
+// Cached with the high-resolution rails. Leave the south sill open all
+// the way through the stone face so the stream can run out of the bowl.
+function receivers(ctx) {
+  for(const sp of spouts) {
+    const {x,y,rx,ry}=sp.pool;
+    const rim=beveled(x,y,rx+5,ry+3,8);
+    polygon(ctx,'#526b97',rim);
+    outline(ctx,rim,ink,2);
+    const well=beveled(x,y,rx+1,ry+1,7);
+    polygon(ctx,'#122952',well);
+    outline(ctx,well,'#93abc5',1);
+    const water=ctx.createLinearGradient(x,y-ry,x,y+ry);
+    water.addColorStop(0,'#0e2145');
+    water.addColorStop(.48,'#205381');
+    water.addColorStop(.8,'#367fae');
+    water.addColorStop(1,'#214c85');
+    polygon(ctx,water,beveled(x,y+1.5,rx,ry-1,6));
+    arc(ctx,x,y+1,rx-2,ry-3,.2,2.92,'#86cef1',.88);
+    const exit=swordRunoffX(sp,y+ry+4);
+    polygon(ctx,'#4087b8',[[x-5,y+4],[x+7,y+4],[exit+5,y+ry+4],[exit-5,y+ry+4]]);
+    polygon(ctx,'#226197',[[x-2,y+4],[x+4,y+4],[exit+2,y+ry+4],[exit-3,y+ry+4]]);
     for(const side of [-1,1]) {
-      const section=[[exit+side*6,y+ry+3],[x+side*(rx-3),y+ry+3],
+      const section=[[exit+side*7,y+ry+3],[x+side*(rx-3),y+ry+3],
         [x+side*(rx+5),y+ry-5],[x+side*(rx+5),y-3]];
-      outline(ctx,section,ink,6,false);
-      outline(ctx,section,'#687da6',4,false);
-      outline(ctx,section.map(([u,v])=>[u,v-1]),silver,1,false);
-      diamond(ctx,x+side*16,y+ry+3,2.5,1.5,gold);
+      for(const [dy,w,tone] of [[3,6,ink],[3,4,'#2c4371'],[0,6,ink],[0,4,'#6c89ac'],[-1.4,1,silver]])
+        outline(ctx,section.map(([u,v])=>[u,v+dy]),tone,w,false);
+      outline(ctx,section.slice(0,3),gold,.83,false);
+      jewel(ctx,x+side*15,y+ry+3,1.9,1.27,ice);
+      const gate=exit+side*6;
+      outline(ctx,[[gate,y+ry+4],[gate-side*1.8,y+ry]],ink,1.6,false);
+      pixel(ctx,gate-side*2,y+ry+1,1,3,'#aadfff');
     }
   }
 }
@@ -360,12 +381,13 @@ export function drawVanKiemPlaza(ctx) {
   const {x,topWidth}=swordExitStair,half=topWidth/2+4;
   drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,swordStairStone,313);
   drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,swordStairStone,314);
-  spoutsAndStreams(ctx);
+  runoffBeds(ctx);
   pondPlants(ctx);
 }
 
 export function drawSwordPondRails(ctx) {
   rails(ctx);
+  receivers(ctx);
   dragonHeads(ctx);
 }
 

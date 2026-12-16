@@ -135,7 +135,10 @@ test('The Dược Cốc brook ends at the shore and opens only at its bridge',()
   for(let px=bridge.x;px<=bridge.x+bridge.w;px+=2){
     assert.equal(valleySolidAt(px,bridge.y+bridge.h/2),false);
   }
-  assert.equal(valleySolidAt(517,1535),true);
+  for(const [px,py] of herbBrook) {
+    const underDeck=px>=bridge.x && px<=bridge.x+bridge.w && py>=bridge.y && py<=bridge.y+bridge.h;
+    assert.equal(valleySolidAt(px,py),!underDeck,`Brook at ${px}, ${py}`);
+  }
 });
 
 test('Gate columns block movement while the center of each passage remains clear',()=>{

@@ -3,13 +3,14 @@ import {herbGarden,mapHeight,mapWidth,roads,segments,stairs} from './layout.js';
 import {drawIslandCompound} from './island-art.js';
 import {drawSwordLandscape} from './van-kiem-landscape.js';
 import {drawVanKiemPlaza} from './van-kiem-art.js';
+import {drawHerbIslandLand,herbLandscapeBounds} from './herb-island-land.js';
 import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
 import {drawSealGround,sealGroundBounds} from './tran-uyen-ground.js';
 import {towerOffset} from '../../tower/site.js';
 import {drawTowerCourt} from '../../tower/court.js';
-import {drawHerbValley} from './valley-art.js';
-import {drawSwordGround,drawSwordPaths,herbConfig,libraryConfig,mainConfig} from './island-detail.js';
+import {drawHerbRubble} from './valley-art.js';
+import {drawSwordGround,drawSwordPaths,libraryConfig,mainConfig} from './island-detail.js';
 import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {bridgeOffset} from './bridges.js';
@@ -28,14 +29,14 @@ export const tileSize=256;
 const tileColumns=Math.ceil(mapWidth/tileSize);
 const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
-const paths=roads.map(road=>({...road,line:segments(road.points)}));
+// Dược Đảo has its own projected paving, including the shoulders.
+const paths=roads.filter(road=>road.surface!=='herb').map(road=>({...road,line:segments(road.points)}));
 const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
   herb:['#81875f','#a5a17b'], library:['#7a6d86','#9e8fa8'], seal:['#6b6471','#847a8b']
 };
 const trailGravel={
   meadow:['#61776286','#c3c2a762','#7b8e7585'],
-  herb:['#786d5267','#c9bd895e','#8a825d88'],
   library:['#73678099','#c4b4c570','#8a7a998a'],
   seal:['#605b6caa','#a69ca263','#716674a5']
 };
@@ -196,6 +197,7 @@ function scarring(ctx,left,top,w,h,land) {
       const margin=land.marginAt(x,y);
       if(margin<19 && tranUyenCliffEdge(x,y)) continue;
       const biome=land.biomeAt(x,y),colors=meadowDetails[biome];
+      if(biome===3) continue; // Herb meadows have separate fern and orchid patches.
       const grove=Math.sin(x*.017+Math.cos(y*.013))*Math.cos(y*.021);
       const chance=margin<18?.63:.40+grove*.21;
       if(random()>chance) continue;
@@ -234,11 +236,10 @@ const landmarks=[
     drawIslandCompound(ctx,'sword',swordBeds);
     drawVanKiemPlaza(ctx);
   }),
-  stamp(230,1230,960,690,(ctx,land)=>{
-    drawSwordGround(ctx,land,herbConfig);
-    drawHerbValley(ctx);
-    drawSwordPaths(ctx,land,herbConfig);
-  }),
+  {...herbLandscapeBounds,draw(ctx,land) {
+    drawHerbIslandLand(ctx,land);
+    drawHerbRubble(ctx);
+  }},
   stamp(2960,180,900,760,(ctx,land)=>{
     drawSwordGround(ctx,land,libraryConfig);
     drawIslandCompound(ctx,'library',libraryBeds);

@@ -14,14 +14,14 @@ export const libraryPondWaterline=libraryPond.outline.map(([x,y])=>[
 ]);
 export const libraryPondLamps=[[3191,549],[3239,677]];
 
-export const herbPond={x:462,y:1628,rx:82,ry:54,theme:'herb'};
-export const herbFountain={x:herbPond.x,y:herbPond.y,w:110,h:79};
+export const herbPond={x:393,y:1630,rx:82,ry:54,theme:'herb'};
+export const herbFountain={x:herbPond.x,y:herbPond.y,w:164,h:80,overhang:45};
 export const islandPools=[herbPond,libraryPond];
 
 export const swordBeds=[];
 export const libraryBeds=[[3216,447,33,16],[3096,597,18,14],[3697,607,21,23],[3583,753,24,14]];
 export const sealBeds=[];
-export const herbIslandBeds=[[302,1470,17,12],[630,1660,38,16],[1120,1530,22,40],[985,1775,40,13]];
+export const herbIslandBeds=[[302,1470,17,12],[306,1741,18,8],[1100,1505,22,25],[864,1857,25,10]];
 export function onSwordBed(x,y,padding=0) {
   return [...swordBeds,...herbIslandBeds,...libraryBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
 }
@@ -205,8 +205,8 @@ export function sealSolidAt(x,y) {
 }
 
 export const islandMarkers=[
-  {x:382,y:1510,theme:'herb'},{x:358,y:1714,theme:'herb'},
-  {x:559,y:1752,theme:'herb'},{x:717,y:1512,theme:'herb'},
+  {x:372,y:1509,theme:'herb'},{x:417,y:1713,theme:'herb'},
+  {x:641,y:1806,theme:'herb'},{x:751,y:1806,theme:'herb'},
   {x:3438,y:546,theme:'library'},{x:3561,y:546,theme:'library'},
   {x:3153,y:681,theme:'library'},{x:3404,y:708,theme:'library'}
 ];

@@ -2,9 +2,60 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {inflateSync} from 'node:zlib';
-import {swordPlaza} from '../src/maps/tong-mon/island-layout.js';
+import {herbFountain,herbPond,pointInOutline,swordPlaza} from '../src/maps/tong-mon/island-layout.js';
+import {herbWaterline} from '../src/maps/tong-mon/herb-pond-art.js';
+import {fountainJets} from '../src/maps/tong-mon/jade-spring.js';
 import {createLand} from '../src/maps/tong-mon/layout.js';
+import {dropFraction} from '../src/maps/tong-mon/cliff-waterfall.js';
+import {springSection} from '../src/maps/tong-mon/valley-layout.js';
 import {fitSwordCascade} from '../src/maps/tong-mon/water-art.js';
+import {herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
+
+test('Dược Đảo water is recessed behind the front coping and inside the back wall',()=>{
+  const {x,y,rx,ry}=herbPond;
+  assert.deepEqual([herbFountain.x,herbFountain.y],[x,y]);
+  assert.ok(pointInOutline(x,y,herbWaterline));
+  for(const [u,v] of herbWaterline) assert.ok(((u-x)/rx)**2+((v-y)/ry)**2<1);
+  const ys=herbWaterline.map(([,v])=>v-y);
+  assert.ok(-Math.min(...ys)>Math.max(...ys));
+  assert.ok(!pointInOutline(x,y+ry-8,herbWaterline));
+});
+
+test('Lotus jets stay seated, crest and fall onto the correct level as pressure varies',()=>{
+  const {x,y,w,h,overhang}=herbFountain;
+  const main=fountainJets.filter(j=>j.layer!=='crown');
+  assert.equal(main.length,4);
+  for(const j of fountainJets) {
+    const start=j.at(0,0);
+    if(j.layer==='crown') {
+      assert.ok((j.endX/22.5)**2+((j.endY+34)/9.4)**2<1);
+    } else {
+      for(const dx of [-7,7]) for(const dy of [-3,3])
+        assert.ok(pointInOutline(x+j.endX+dx,y+j.endY+dy,herbWaterline));
+    }
+    for(let frame=0;frame<100;frame++) {
+      const t=frame/25;
+      assert.deepEqual(j.at(0,t),start);
+      assert.deepEqual(j.at(1,t),[j.endX,j.endY]);
+      assert.ok(j.at(.125,t)[1]<start[1] && j.at(.875,t)[1]<j.endY);
+      for(let i=0;i<=24;i++) {
+        const [u,v]=j.at(i/24,t);
+        assert.ok(Math.abs(u)+j.width<w/2 && v>-h && v<overhang);
+      }
+    }
+  }
+});
+
+test('Dược Đảo cascades begin on the mapped cliff lip beyond the walking routes',()=>{
+  const land=createLand();
+  const falls=herbCascades(land);
+  assert.equal(falls.length,3);
+  for(const {x,y,length,edge} of falls) {
+    assert.ok(!land.onRoad(x,y) && !land.nearBridge(x,y));
+    assert.ok(land.marginAt(x,y-4)>0 && land.marginAt(x,y+length)<0);
+    for(const [u,v] of edge) assert.ok(land.marginAt(u,v-2)>0 && land.marginAt(u,v+2)<0);
+  }
+});
 
 test('Each Vấn Kiếm waterfall fades before the lower bank',()=>{
   const land=createLand();
@@ -18,7 +69,33 @@ test('Each Vấn Kiếm waterfall fades before the lower bank',()=>{
   assert.ok(cascades[0].length<cascades[1].length);
 });
 
-test('Tông Môn water atlases animate through all 60 frames',async()=>{
+test('The channel, foam and accelerating curtain share one lip and fade in open air',()=>{
+  const land=createLand(),springs=herbCascades(land);
+  const falls=[...springs,...swordPlaza.spouts.map(sp=>fitSwordCascade(land,sp))];
+  assert.equal(springs.filter(f=>f.branches.length===2).length,1);
+  for(const {x,width,y,length,branches,sword} of falls) {
+    for(const {bank,crest,end} of branches) {
+      assert.equal(bank.length,crest.length);
+      assert.ok(end<=y+length);
+      for(const [i,[u,v]] of bank.entries()) {
+        if(!sword) assert.deepEqual(springSection(x,width,u,v,0),[u,v]);
+        const [px,py]=crest[i];
+        assert.equal(px,u);
+        assert.ok(py>v && end>py);
+        let prev=py,speed=0;
+        for(let frame=1;frame<=60;frame++) {
+          const h=py+(end-py)*dropFraction(frame/60);
+          assert.ok(h-prev>speed);
+          speed=h-prev;
+          prev=h;
+        }
+        assert.equal(prev,end);
+      }
+    }
+  }
+});
+
+test('Legacy Tông Môn water atlases retain all 60 frames',async()=>{
   const sheets=[['van-kiem-waterfall',64,158],['van-kiem-spout',50,44],['linh-duoc-fountain',120,104]];
   for(const [file,width,height] of sheets) {
     const png=await readFile(new URL(`../assets/maps/tong-mon/${file}.png`,import.meta.url));

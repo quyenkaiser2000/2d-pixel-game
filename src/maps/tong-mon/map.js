@@ -19,7 +19,7 @@ import {plantBend} from '../../effects/plant-motion.js';
 import {breezeAt} from '../../effects/mountain-air.js';
 import {createTrainingTargets, drawTarget, drawTrainingDamage} from '../../npcs/training-target.js';
 import {createForestEffects} from './forest-effects.js';
-import {forestObject,plantSacredTrees,sacredTreeSigns,understory,wildTree} from './forest-layout.js';
+import {forestObject,plantSacredTrees,sacredPlantings,sacredTreeSigns,understory,wildTree} from './forest-layout.js';
 import {sealGroves} from './seal-groves.js';
 import {canGrowWildPlant} from './planting-layout.js';
 import {drawHuyetFrontQi} from './huyet-phong.js';
@@ -49,11 +49,14 @@ import {behindIslandHall,islandCompoundSolidAt,islandCourts,islandMarkers,island
   nearIslandWalk,onIslandCourt,onSwordBed} from './island-layout.js';
 import {drawIslandMarker,drawPoolMonument} from './island-art.js';
 import {herbHallFlights,herbHallFootprintAt,herbHallSolidAt,onHerbHallCourt} from './herb-hall-layout.js';
+import {kilnJars} from './kiln-jars.js';
+import {drawMedicineKiln,medicineKiln} from './medicine-kiln.js';
+import {drawHerbCascades,herbCascades} from './herb-island-effects.js';
+import {herbGroveObstacles,herbGroves} from './herb-island-groves.js';
 import {herbGardenSolidAt} from './herb-garden-layout.js';
 import {drawGardenHerb} from './herb-garden-art.js';
 import {drawSmallBuilding} from './small-building-art.js';
 import {canStartAlchemyTraining} from '../../quests/chapter-one.js';
-import {herbKilnSprite} from './valley-art.js';
 import {createRockModels,placeRock,valleyRockSprite} from './rock-art.js';
 import {herbKiln,herbOutcrops,sealOutcrops,valleySceneryAt,valleySolidAt} from './valley-layout.js';
 import {astrolabe,moonGroves,moonIslet,moonLights,moonSolidAt,moonStairs,moonTerrainMargin,moonWalkableAt} from './moon-layout.js';
@@ -67,6 +70,7 @@ import {createSectAmbience} from './ambience.js';
 import {drawCourtPonds} from './court-ponds.js';
 import {drawSwordStele,swordGarden,swordGardenSolidAt,swordGroveObstacles} from './van-kiem-garden.js';
 import {drawSwordImpacts} from './van-kiem-court.js';
+import {drawHerbHallLight} from './herb-court-art.js';
 import {drawSwordHallLight} from './van-kiem-hall.js';
 import {drawArenaImpact} from './court-arena.js';
 import {drawStepLight} from './court-inlays.js';
@@ -145,8 +149,8 @@ function spawnObjects(land,atlases) {
     const count=type==='tree'?11:rocks[biome].length;
     const variant=Math.floor(random()*count);
     const widthScale=.79+random()*.42;
-    // Vấn Kiếm uses hand-placed groves. Keep the seed sequence for other islands.
-    if(!keep || biome===2) return;
+    // These two islands use hand-placed groves. Keep the seed sequence for the other islands.
+    if(!keep || biome===2 || biome===3) return;
     if(type==='tree') {
       if(!canGrowWildPlant(land,x,y,13)) return;
       objects.push(wildTree(x,y,biome,form??variant,size,widthScale));
@@ -181,7 +185,6 @@ function spawnObjects(land,atlases) {
     [470,700,2,1.2,1],[1100,705,2,1.15,3],[440,860,2,1.05,0],[1110,840,2,1.0,2],[455,1020,2,.95,4],[1085,1000,2,.9,1],
     [520,560,2,1.25,0],[620,505,2,1.3,2],[950,505,2,1.28,1],[1050,560,2,1.22,3],[700,470,2,1.1,4],[870,475,2,1.12,0],
     [380,760,2,1.0,2],
-    [486,1479,3,.92],[487,1536,3,.76],[952,1680,3,1.1],[617,1696,3,1.12],
     [2393+tangShift,587,4,1,5],[2734+tangShift,655,4,1.18,7],[2394+tangShift,698,4,.98,9],[2619+tangShift,740,4,.82,5]
   ]) addPlant(x,y,biome,size,'tree',form);
   for(const [x,y,size] of [[2614,1630,.54],[2950,1728,.63],[3102,1662,.74],[3201,1564,.51]]) addPlant(x,y,5,size,'rock');
@@ -200,7 +203,7 @@ function spawnObjects(land,atlases) {
     ...tranUyenBraziers,...sealWardObjects(),
     sealAltar,
     ...swordPlaza.spouts.flatMap(sp=>[
-      {type:'waterfall',spout:true,x:sp.x,y:sp.wall+8,w:5,length:sp.pool.y-sp.wall-8,h:10},
+      {type:'waterfall',spout:true,source:sp,x:sp.x,y:sp.wall+8,w:5,length:sp.edge-sp.wall-8,h:14},
       fitSwordCascade(land,sp)]),
     ...[[600,800,34,10,0,.5,'kohaku'],[972,800,34,10,2,-.45,'gold'],[556,998,22,8,1,.6,'red'],
       [1012,998,22,8,3,-.55,'kohaku'],[620,806,30,9,4,-.4,'red']]
@@ -226,7 +229,10 @@ function rockFits(land,{x,y,footprint:{rx,ry}}) {
   return !land.onRoad(x,y) && land.marginAt(x,y)>=8;
 }
 
-export function createSectWalkability(land=createLand(),scenerySolidAt=createSceneryCollision([...sites,...towerGroveObstacles,...swordGroveObstacles])) {
+export function createSectWalkability(land=createLand(),scenerySolidAt=createSceneryCollision([
+  ...sites,...towerGroveObstacles,...swordGroveObstacles,...herbGroveObstacles,
+  ...sacredPlantings.map(tree=>({...tree,type:'tree'}))
+])) {
   return function canWalk(x,y) {
     if(x<14 || y<14 || x>mapWidth-14 || y>mapHeight-14) return false;
     if(ascentBlocks(x,y) || towerSolidAt(x,y) || swordGardenSolidAt(x,y)) return false;
@@ -277,8 +283,8 @@ export function createMap(ctx,atlases) {
   });
   const objects=plantSacredTrees([...scenery,...sealGroves(land)],atlases);
   objects.push(...understory(land,objects).filter(item=>!onAscentShelf(item) && !onCourtPath(item.x,item.y)),
-    ...sacredTreeSigns,...towerGroves(land),...swordGarden(rockModels[2]));
-  objects.push(herbKilnSprite(herbKiln),...herbOutcrops.map(rock=>valleyRockSprite(rock,false)),
+    ...sacredTreeSigns,...towerGroves(land),...swordGarden(rockModels[2]),...herbGroves(rockModels[3]));
+  objects.push(medicineKiln(herbKiln),...kilnJars(herbKiln),...herbOutcrops.map(rock=>valleyRockSprite(rock,false)),
     ...sealOutcrops.map(rock=>valleyRockSprite(rock,true)));
   const scenerySolidAt=createSceneryCollision(objects);
   const hall=objects.find(item=>item.style==='citadel');
@@ -292,9 +298,10 @@ export function createMap(ctx,atlases) {
     [herbHall,{footprintAt:herbHallFootprintAt,porch:herbHallFlights[0]}]
   ]);
   const moonPavilion=objects.find(item=>item.style==='moon');
-  const ambience=createSectAmbience();
+  const ambience=createSectAmbience(land);
   const atmosphere=createSectAtmosphere(land,objects);
   const waterSurfaces=createSectWater(moonPavilion);
+  const herbFalls=herbCascades(land);
   const forestEffects=createForestEffects(land,objects);
   const greatMaple=objects.find(item=>item.huyetPhong);
   const greatGroves=objects.filter(item=>item.drawCanopyBody && !item.huyetPhong);
@@ -319,7 +326,7 @@ export function createMap(ctx,atlases) {
     const {x,y,type}=item;
     if(type==='herb') {
       if(state.herbs.has(item.id) && !(hero.player && canStartAlchemyTraining(hero.player))) return;
-      drawGardenHerb(ctx,item,time,reducedScenery);
+      drawGardenHerb(ctx,item,time,effects.reducedEffects.matches);
     } else if(type==='sky-tower' || type==='tower-keeper' || type==='tower-statue' || type==='tower-lamp') {
       drawTowerSite(ctx,item,hero,atlases?.sectGuides,time,reducedScenery,statueImage);
     } else if(type==='guide') drawGuide(ctx,item,time,effects.reducedEffects.matches);
@@ -336,10 +343,11 @@ export function createMap(ctx,atlases) {
     else if(type==='sword-stele') drawSwordStele(ctx,hero,time,effects.reducedEffects.matches);
     else if(type==='plaza-pillar') drawPlazaPillar(ctx,item);
     else if(type==='moon-light') drawMoonLantern(ctx,item,time,reducedScenery);
-    else if(type==='island-marker') drawIslandMarker(ctx,item);
-    else if(type==='pool-monument') drawPoolMonument(ctx,item,time,reducedScenery,atlases?.herbFountain);
+    else if(type==='island-marker') drawIslandMarker(ctx,item,effects.reducedEffects.matches?0:time,graphics.light);
+    else if(type==='pool-monument') drawPoolMonument(ctx,item,time,effects.reducedEffects.matches || !graphics.water,hero);
+    else if(type==='herb-kiln') drawMedicineKiln(ctx,item,time,effects.reducedEffects.matches || !graphics.light,hero);
     else if(item.roofImage) drawSmallBuilding(ctx,item,hero,time,effects.reducedEffects.matches);
-    else if(type==='waterfall') drawSwordWaterfall(ctx,item,atlases,time,reducedScenery);
+    else if(type==='waterfall') drawSwordWaterfall(ctx,item,time,effects.reducedEffects.matches || !graphics.water);
     else if(type==='koi') drawKoi(ctx,item,time,reducedScenery);
     else if(type==='seal-altar') drawSealAltar(ctx,hero,sealMotion.lighting(reducedScenery),time);
     else if(type==='seal') drawSealGate(ctx,item,hero,sealMotion.lighting(reducedScenery),time);
@@ -356,6 +364,7 @@ export function createMap(ctx,atlases) {
       ctx.globalAlpha*=1-cover*.62;
       ctx.drawImage(item.image,x-item.w/2,y+item.anchor-item.h,item.w,item.h);
       if(item===swordHall) drawSwordHallLight(ctx,x,time,effects.reducedEffects.matches,bounds);
+      else if(item===herbHall && graphics.light) drawHerbHallLight(ctx,time,effects.reducedEffects.matches);
       ctx.restore();
     }
     else if(item===greatGate) drawGreatGate(ctx,item,hero,time,effects.reducedEffects.matches);
@@ -403,7 +412,7 @@ export function createMap(ctx,atlases) {
         ctx.globalAlpha=1-cover*(type==='tree'?.67:.46);
       }
       ctx.translate(x,y);
-      ctx.imageSmoothingEnabled=false;
+      ctx.imageSmoothingEnabled=type==='kiln-jar' && ctx.getTransform().a<3;
       if(lean) ctx.transform(1,0,-lean,1,0,0);
       ctx.drawImage(image,-w/2,anchor-h,w,h);
       ctx.restore();
@@ -514,8 +523,9 @@ export function createMap(ctx,atlases) {
       const swordLook=clamp(swordFeet-.5,0,.23+.10*climb*climb*(3-2*climb))*atSword*atSword*(3-2*atSword);
       const atLibrary=clamp((148-Math.abs(hero.x-libraryHall.x))/106,0,1)*
         clamp((637-hero.y)/98,0,1)*clamp((hero.y-431)/50,0,1);
-      const atHerbHall=clamp((215-Math.abs(hero.x-herbHall.x))/142,0,1)*
-        clamp((herbHall.y+135-hero.y)/78,0,1)*clamp((hero.y-herbHall.y+83)/44,0,1);
+      const atHerbHall=clamp((251-Math.abs(hero.x-herbHall.x))/142,0,1)*
+        clamp((herbHall.y+161-hero.y)/115,0,1)*clamp((hero.y-herbHall.y+113)/62,0,1);
+      const herbLook=clamp(safeFeet-.5,0,.23)*atHerbHall*atHerbHall*(3-2*atHerbHall);
       const atGreatGate=central*clamp((greatGateY+177-hero.y)/99,0,1)*clamp((hero.y-greatGateY+118)/84,0,1);
       // Leave headroom for the halo on the final flight of steps.
       const gateZoom=viewport.height*.48/Math.max(1,hero.y-greatGateY+greatGate.h-greatGate.anchor);
@@ -543,7 +553,7 @@ export function createMap(ctx,atlases) {
       const groundDepth=deerFormationDepth(hero.mounted);
       const sealSpan=hero.y-sealAltar.y+sealAltar.h+groundDepth;
       const sealZoom=Math.max(.5,Math.min(viewport.width/420,viewport.height*(safeFeet-.06)/Math.max(1,sealSpan)));
-      return {scene:fitted+atSeal*(Math.min(fitted,sealZoom)-fitted),northLimit,lookUp:Math.max(lookUp,gateLook,swordLook)};
+      return {scene:fitted+atSeal*(Math.min(fitted,sealZoom)-fitted),northLimit,lookUp:Math.max(lookUp,gateLook,swordLook,herbLook)};
     }
     // Many overlapping zones frame this map, so the view eases slowly and only
     // zooms back in once the hero has clearly left a zone (see view-zoom.js).
@@ -615,8 +625,9 @@ export function createMap(ctx,atlases) {
         for(const target of sparring) if(target.recoil>0) drawArenaImpact(ctx,target);
       }
       drawCourtPonds(ctx,cx,cy,width,height,time,effects.reducedEffects.matches || !graphics.water,hero);
-      waterSurfaces(ctx,cx,cy,width,height,time,reducedScenery || !graphics.water);
+      waterSurfaces(ctx,cx,cy,width,height,time,effects.reducedEffects.matches || !graphics.water);
       const bounds={x:cx,y:cy,width,height};
+      drawHerbCascades(ctx,herbFalls,bounds,time,effects.reducedEffects.matches || !graphics.water);
       const inSealCourt=sealArrayVisible(bounds);
       if(inSealCourt) drawSealPaving(ctx);
       const sky=atmosphere.frame(time,reducedScenery);

@@ -40,14 +40,14 @@ test('Tông Môn academies have continuous approaches at both bridge entrances',
 test('Wild plants stay off stone terraces, bridge landings and road shoulders',()=>{
   const land=createLand();
   for(const [x,y] of [[1770,553],[1700,546],[1620,1950],[2354,769],[2301,600],
-    [3160,651],[700,920],[610,1512],[2898,1560]]) {
+    [3160,651],[700,920],[610,1512],[380,1654],[2898,1560]]) {
     assert.ok(land.marginAt(x,y)>8);
     assert.equal(canGrowWildPlant(land,x,y),false,`Unexpected planting on the paved surface at ${x}, ${y}`);
   }
   // The walkway clearance applies beyond the end of the center line as well as its sides.
   assert.equal(land.onRoad(785,1188,7),false);
   assert.equal(land.onRoad(785,1188,13),true);
-  for(const [x,y] of [[450,740],[380,1654],[2676,1180]]) assert.ok(canGrowWildPlant(land,x,y,8));
+  for(const [x,y] of [[450,740],[462,1680],[2676,1180]]) assert.ok(canGrowWildPlant(land,x,y,8));
 });
 
 test('Pond outline and roof footing block only their visible footprints',()=>{

@@ -1,9 +1,10 @@
 import {ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {ascentCheek,ascentFlights,ascentY} from './ascent-layout.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
+import {drawHerbValley} from './valley-art.js';
 import {drawHerbGardenMotion} from './herb-garden-art.js';
 import {stairHalfWidthAt,sealPlaza} from './island-layout.js';
-import {herbBrook,herbBrookCrossing,herbKiln} from './valley-layout.js';
+import {herbPondLayer} from './herb-pond-art.js';
 import {arc,beveled,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
 import {swordCourtLayer} from './van-kiem-court.js';
 
@@ -89,19 +90,6 @@ export function stairGlow(ctx,time) {
   }
 }
 
-function drawHerbCourts(ctx) {
-  ctx.save();
-  const crossing=herbBrookCrossing;
-  ctx.beginPath();
-  ctx.rect(355,1388,744,388);
-  ctx.rect(crossing.x,crossing.y,crossing.w,crossing.h);
-  ctx.clip('evenodd');
-  ctx.lineJoin='round';
-  outline(ctx,herbBrook,'#a7dfc292',2,false);
-  ctx.restore();
-  wash(ctx,herbKiln.x,herbKiln.y,37,21,'#efb16c80');
-}
-
 function drawLibraryCourt(ctx) {
   const x=3500,y=637;
   sealInlay(ctx,x,y,73,49,violet,12);
@@ -135,7 +123,8 @@ function movingArc(ctx,x,y,rx,ry,time,color,count=2) {
 
 export const peakInlays=[
   swordCourtLayer,
-  {bounds:{x:355,y:1388,w:744,h:388},paint:drawHerbCourts,motion:drawHerbGardenMotion},
+  {bounds:{x:240,y:1240,w:850,h:626},scale:2,court:true,paint:drawHerbValley,motion:drawHerbGardenMotion},
+  herbPondLayer,
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
     motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},
   {bounds:{x:2636,y:1264,w:418,h:224},paint:drawAbyssCourt}
@@ -143,6 +132,6 @@ export const peakInlays=[
 
 export const peakMotes=[
   [1626,ascentY(1503),137,40,'jade',18],[1698,674,341,98,'dawn',34],
-  [785,916,263,121,'ice',29],[750,1544,275,117,'leaf',26],
+  [785,916,263,121,'ice',29],[696,1622,222,159,'leaf',26],
   [3414,632,278,96,'lilac',28],[2845,1362,186,119,'lilac',28]
 ];

@@ -5,6 +5,7 @@ import {ascentFlights,ascentY} from './ascent-layout.js';
 import {courtAxis,lowerCourt,mainCourt,upperCourt} from './plaza-layout.js';
 import {sealCliff} from './tran-uyen-cliff.js';
 import {swordCliff} from './van-kiem-cliff.js';
+import {herbIslandCliff} from './herb-island-cliff.js';
 import {towerCliff} from '../../tower/cliff.js';
 
 const grass=[
@@ -352,6 +353,7 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
   const sample=sampleClimate(left,top,w,h,stepX,stepY), weather=new Float32Array(5);
   const cliff=sealCliff(land,field,left,top,w*stepX,h*stepY);
   const sword=swordCliff(land,field,left,top,w*stepX,h*stepY);
+  const herbs=herbIslandCliff(land,left,top,w*stepX,h*stepY);
   const tower=towerCliff(land,field,left,top,w*stepX,h*stepY);
   for(let row=0;row<h;row++) {
     const y=top+row*stepY, drift=y*.054+Math.sin(y*.028)*8, wave=Math.sin(y*.041)*4;
@@ -361,6 +363,7 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
       sample(x,y,weather);
       if(margin>0) {
         if(sword && land.biomeAt(x,y)===2) sword.surface(data,i,x,y,margin,weather,grain);
+        else if(herbs && land.biomeAt(x,y)===3) herbs.surface(data,i,x,y,margin,weather,grain);
         else paintMeadow(data,i,land,x,y,margin,weather,grain);
         if(cliff && margin<14 && land.biomeAt(x,y)===5) cliff.rim(data,i,x,y,margin,grain);
         if(onRidge(x,y)) {
@@ -377,12 +380,15 @@ export function drawRangeSurface(ctx,land,left,top,w,h,stepX=1,stepY=1) {
       }
       else if(tower && tower.below(x,y)) tower.face(data,i,x,y,weather,grain);
       else if(cliff && y>=cliff.frontAt(x)) cliff.face(data,i,x,y,weather,grain);
-      else if(!sword || !sword.face(data,i,x,y,weather,grain)) paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
+      else if(!herbs?.face(data,i,x,y,weather,grain) && !sword?.face(data,i,x,y,weather,grain)) {
+        paintEscarpment(data,i,land,x,y,weather,grain,drift,wave);
+      }
       data[i+3]=255;
     }
   }
   if(cliff && stepX===1 && stepY===1) cliff.details(data,left,top,w,h);
   if(sword && stepX===1 && stepY===1) sword.details(data,left,top,w,h);
+  if(herbs && stepX===1 && stepY===1) herbs.details(data,left,top,w,h);
   if(tower && stepX===1 && stepY===1) tower.details(data,left,top,w,h);
   ctx.putImageData(art,0,0);
 }

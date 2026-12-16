@@ -14,7 +14,7 @@ const profiles={
     ]
   },
   'van-diep':{
-    width:472,height:355,origin:[.545,.906],wind:1.06,sway:1,
+    width:346,height:286,origin:[.545,.906],wind:1.06,sway:1,
     foliage:(r,g,b)=>clamp((g-b-15)/44,0,1)*clamp((g-r*.55)/29,0,1),
     clusters:[
       {pivot:[401,443],patches:[[218,392,214,145],[117,535,110,142],[296,268,147,118]],phase:.58,reach:1.19},

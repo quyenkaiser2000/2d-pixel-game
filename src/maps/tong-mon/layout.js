@@ -8,7 +8,7 @@ import {islandCompounds,libraryStairFlights,sealGate,sealNorthStair,sealTerraceS
   swordExitStair,swordStairFlights} from './island-layout.js';
 import {ascentFlights,ascentLandings,ascentY,climb,entranceGateY,entranceSteps} from './ascent-layout.js';
 import {herbHall,herbHallFlights} from './herb-hall-layout.js';
-import {herbGardenTiers} from './herb-garden-layout.js';
+import {herbGarden,herbGardenTiers} from './herb-garden-layout.js';
 import {towerRidge,towerStair} from '../../tower/site.js';
 
 export {climb} from './ascent-layout.js';
@@ -58,15 +58,19 @@ export const roads=[
   {points:[[2122,961],[2221,963]],width:24,stone:true},
   {points:[[1990,1183],courtCrossings.seal],width:26,stone:true},
   {points:[[1012,916],[918,921],[785,921],[785,1150]],width:30},
-  {points:[[1040,1380],[950,1411],[891,1452],[891,1480]],width:26,surface:'herb'},
-  {points:[[760,1290],[749,1330],[751,1374],[778,1407],[824,1430],[891,1452]],width:25,surface:'herb'},
-  {points:[[778,1407],[731,1416],[692,1443],[665,1456],[604,1456],[563,1476],[541,1497],[herbHall.x,1504],
+  // The two bridges meet above the planting terraces. Both ends of the
+  // central aisle lead to the same circuit without crossing the beds.
+  {points:[[1040,1380],[973,1406],[919,1424],[845,1427],[766,1431],[herbGarden.axis,1465]],
+    width:26,surface:'herb',approach:'southwest'},
+  {points:[[760,1290],[749,1330],[751,1374],[733,1417],[herbGarden.axis,1465],[herbGarden.axis,herbGarden.y+35]],
+    width:25,surface:'herb',approach:'west-loop'},
+  {points:[[herbGarden.axis,1465],[643,1463],[574,1470],[558,1497],[550,1503],[herbHall.x,1503],
     [herbHall.x,herbHallFlights.at(-1).bottom]],width:23,surface:'herb'},
-  {points:[[602,1504],[572,1509],[540,1515],[herbHall.x,1504]],width:20,surface:'herb'},
-  {points:[[602,1504],[640,1510],[690,1511],[711,1490],[714,1468],[744,1455],[824,1430]],width:22,surface:'herb'},
-  {points:[[602,1504],[572,1509],[548,1514],[529,1525],[503,1530],[470,1535],[427,1535],[365,1533],
-    [302,1661],[342,1719],[420,1756],[590,1792],[721,1780],[891,1757],[891,1736]],
-    width:20,surface:'herb'},
+  {points:[[herbHall.x,1503],[herbHall.x,1539],[444,1539],[380,1539],[317,1567],[279,1612],[276,1658],
+    [334,1699],[412,1746],[482,1793],[591,1829],[herbGarden.axis,1832],[herbGarden.axis,herbGarden.y+herbGarden.h-9]],
+    width:18,surface:'herb',trail:true,loop:'spring'},
+  {points:[[919,1424],[941,1465],[942,1515],[921,1582],[908,1650],[910,1717],[911,1761],[897,1796],
+    [853,1809],[770,1830],[herbGarden.axis,1832]],width:17,surface:'herb',trail:true,loop:'orchard'},
   {points:[[3008,702],[3110,705],[3211,713],[3293,716],[3392,720],[3478,724],[2674+tangShift,790]],width:27,surface:'library'},
   {points:[[3478,724],[3482,665],[3482,610],[3500,555]],width:25,surface:'library'},
   {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
@@ -122,7 +126,7 @@ export const guides=[
   {id:'smith',name:'Thợ rèn Tần Thiết',x:931,y:955,style:'gold'},
   {id:'trainer',name:'Kiếm sư',x:662,y:943,style:'red'},
   {id:'elder',name:'Trưởng lão',x:1740,y:602,style:'gold'},
-  {id:'herbalist',name:'Dược sư',x:herbHall.x+138,y:herbHall.y-8,style:'jade'},
+  {id:'herbalist',name:'Dược sư',x:herbHall.x+118,y:herbHall.y+27,style:'jade'},
   {id:'librarian',name:'Thủ các',x:3490,y:573,style:'violet'},
   {id:'instructor',name:'Giáo tập Nội môn',x:1780,y:931,style:'gold'},
   {id:'warden',name:'Hộ pháp',x:sealGate.x-116,y:sealGate.y+3,style:'red'}
@@ -140,7 +144,7 @@ export const signs=[
   ...courtSigns,
   {x:3025,y:679,text:'← Nguyệt Đài'},
   {x:840,y:1136,text:'↓ Linh Dược',mountain:true,singlePost:true},
-  {x:854,y:1449,text:'Vườn Linh Dược'}
+  {x:herbGarden.axis+108,y:1396,text:'↓ Vườn Linh Dược',mountain:true,singlePost:true}
 ];
 
 const foothills={id:'foothills',name:'Sơn môn',x:1700,y:ascentY(2001),rx:393,ry:163};
@@ -196,10 +200,12 @@ const stoneGround=[...terraces.map(bounds=>({bounds,biome:1,rough:true})),
 
 function mountainDistance(x,y,form) {
   const {x:cx,y:cy,rx,ry}=form;
-  // Recess only the east lip of the herb island opposite the new west wall.
-  // The bank under Cầu Linh Dược and the garden terraces stay in place.
-  const recess=form.id==='linh-duoc' && x>cx ? 42*Math.max(0,1-((y-1540)/166)**2)**2 : 0;
-  const dx=(x-cx)/(rx-recess),dy=(y-cy)/ry;
+  // Keep the ravine open opposite the west wall. The southeast spur
+  // broadens gradually to support the root bed and the tree's nameplate.
+  const eastBank=form.id==='linh-duoc' && x>cx;
+  const recess=eastBank ? 42*Math.max(0,1-((y-1540)/166)**2)**2 : 0;
+  const spur=eastBank ? 102*Math.max(0,1-((y-1795)/151)**2)**2 : 0;
+  const dx=(x-cx)/(rx-recess+spur),dy=(y-cy)/ry;
   if (Math.abs(dx)>1.4 || Math.abs(dy)>1.4) return -80;
   const ridgeY=form.id==='foothills' ? y-plazaExtension : y;
   const ridge=Math.sin(x*.026+ridgeY*.015)*.021+Math.sin(x*.047-ridgeY*.031)*.017;

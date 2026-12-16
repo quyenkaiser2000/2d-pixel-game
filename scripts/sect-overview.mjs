@@ -9,7 +9,12 @@ import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.j
 import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
 import {drawGateGround} from '../src/maps/tong-mon/ambience.js';
+import {drawHerbValley} from '../src/maps/tong-mon/valley-art.js';
+import {drawHerbPond} from '../src/maps/tong-mon/herb-pond-art.js';
+import {drawIslandMarker,drawPoolMonument} from '../src/maps/tong-mon/island-art.js';
+import {drawHerbCascades,drawOrchardPlinth,herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
 import {drawSwordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
+import {drawSwordWaterfall} from '../src/maps/tong-mon/water-art.js';
 import {drawSwordCourt} from '../src/maps/tong-mon/van-kiem-court.js';
 import {drawForecourt} from '../src/maps/tong-mon/court-inlays.js';
 import {drawCourtBanner} from '../src/maps/tong-mon/gate-flags.js';
@@ -24,7 +29,8 @@ export async function buildOverview() {
   const {sectOverview,...sources}=map.assets;
   const assets=await loadAtlases(sources);
   const ctx=canvas(mapWidth,mapHeight).getContext('2d');
-  const tile=createTerrainTileRenderer(createLand(),assets.sectHallMountain);
+  const land=createLand();
+  const tile=createTerrainTileRenderer(land,assets.sectHallMountain);
   for(let y=0;y<mapHeight;y+=tileSize) {
     for(let x=0;x<mapWidth;x+=tileSize) ctx.drawImage(tile(x/tileSize,y/tileSize),x,y);
   }
@@ -36,11 +42,22 @@ export async function buildOverview() {
   drawGateGround(ctx);
   drawForecourt(ctx);
   drawSwordCourt(ctx);
+  drawHerbCascades(ctx,herbCascades(land),{x:0,y:0,width:mapWidth,height:mapHeight},0,true);
+  drawHerbValley(ctx,land);
+  drawHerbPond(ctx);
+  const orchard=world.objects.find(o=>o.id==='van-diep');
+  if(orchard) {
+    const {x,y,seed,planter:{rx,ry,dy}}=orchard;
+    drawOrchardPlinth(ctx,x,y+dy,rx,ry,seed);
+  }
   drawSealPaving(ctx);
   drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
     if(type==='court-lamp' || (type==='lamp' && item.mountain)) drawMountainLamp(ctx,item,0,true);
+    if(type==='island-marker' && item.theme==='herb') drawIslandMarker(ctx,item,0,false);
+    if(type==='pool-monument' && item.theme==='herb') drawPoolMonument(ctx,item,0,true);
+    if(type==='waterfall') drawSwordWaterfall(ctx,item,0,true);
     if(type==='sword-stele') drawSwordStele(ctx,null,0,true);
     if(type==='court-banner') drawCourtBanner(ctx,item,0,true);
     if(type==='tower-lamp' || type==='sky-tower') {
@@ -55,7 +72,7 @@ export async function buildOverview() {
     }
     if(!image || type==='guide') continue;
     const anchor=item.anchor??(type==='tree'?7:8)*(size??1);
-    ctx.drawImage(image,x-w/2,y+anchor-h,w,h);
+    ctx.drawImage(image,x+(item.spriteLeft??-w/2),y+anchor-h,w,h);
     if(item.roofImage) ctx.drawImage(item.roofImage,x-w/2,y+anchor-h,w,h);
   }
   world.dispose();

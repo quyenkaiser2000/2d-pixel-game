@@ -4,9 +4,10 @@ import {islandPools,libraryPondLamps,libraryPondWaterline,swordPlaza,swordPondAt
 import {moonLake} from './moon-layout.js';
 import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
-import {drawHerbFountainRipples} from './herb-pond-art.js';
+import {drawHerbFountainRipples,herbWaterline} from './herb-pond-art.js';
 import {herbChannels,herbGardenWaterCovers} from './herb-garden-layout.js';
-import {drawWaterfall as drawProceduralFall} from './van-kiem-art.js';
+import {drawCliffWater} from './cliff-waterfall.js';
+import {drawSwordSpout} from './sword-spout.js';
 import {swordPalette} from './van-kiem-palette.js';
 
 const waterColors={
@@ -17,9 +18,6 @@ const waterColors={
   moon:['#172b52','#8ec1e2','#e1f3ff']
 };
 
-const cloudFall={width:64,height:158,lipX:32,lipY:6,drop:152,span:16};
-const dragonJet={width:50,height:44,lipX:25,lipY:5,drop:25,span:8};
-const loop=2, fps=30, columns=8;
 const fraction=value=>value-Math.floor(value);
 
 export function fitSwordCascade(land,spout) {
@@ -34,7 +32,12 @@ export function fitSwordCascade(land,spout) {
       break;
     }
   }
-  return {type:'waterfall',x,y,w,length,h:15,marginAt:land.marginAt};
+  const edge=Array.from({length:w+1},(_,i)=>[x-w/2+i,y-1]);
+  const mouth=edge.map(([u],i)=>[u,y+3.2+1.8*Math.sin(Math.PI*i/w)+.53*Math.cos(2*i)]);
+  const drift=spout.x<swordPlaza.platform.x+swordPlaza.platform.w/2?-4:6;
+  const launch=(x-swordRunoffX(spout,y-6))*5;
+  const branches=[{crest:mouth,bank:edge,mid:x,end:y+length,drift,launch}];
+  return {type:'waterfall',sword:true,x,y,w,width:w,length,h:26,edge,mouth,branches,drift,marginAt:land.marginAt};
 }
 
 function cascadeMask({x,y,length,marginAt}) {
@@ -54,33 +57,11 @@ function cascadeMask({x,y,length,marginAt}) {
   return mask;
 }
 
-export function drawSwordWaterfall(ctx,item,atlases,time,reduced) {
-  const {x,y,w,length,spout,marginAt}=item;
-  const image=spout?atlases?.swordSpout:atlases?.swordWaterfall;
-  const sheet=spout?dragonJet:cloudFall;
+export function drawSwordWaterfall(ctx,item,time,reduced) {
+  if(item.spout) return drawSwordSpout(ctx,item,time,reduced);
   ctx.save();
-  if(!spout) {
-    if(marginAt) ctx.clip(item.airMask??=cascadeMask(item));
-    wash(ctx,x,y+length*.36,17,length*.43,'#192f6475');
-    // At this height the spray disappears into the cloud sea below the peaks.
-    for(let i=0;i<5;i++) {
-      const age=reduced?i/5:fraction(time*.36+i/5+x*.013);
-      const drift=Math.sin(i*2.37)*age*26;
-      const px=x+drift,py=y+length*(.79+age*.15);
-      ctx.globalAlpha=.8*Math.sin(age*Math.PI);
-      wash(ctx,px,py,14+age*27,5+age*10,'#d3e5ff68');
-    }
-    ctx.globalAlpha=1;
-  }
-  if(image) {
-    const frame=reduced?10:Math.floor((time+x*.006)*fps)%(loop*fps);
-    const sx=frame%columns*sheet.width,sy=Math.floor(frame/columns)*sheet.height;
-    const scaleX=w/sheet.span,scaleY=length/sheet.drop;
-    ctx.drawImage(image,sx,sy,sheet.width,sheet.height,x-sheet.lipX*scaleX,y-sheet.lipY*scaleY,
-      sheet.width*scaleX,sheet.height*scaleY);
-  } else {
-    drawProceduralFall(ctx,item,reduced?0:time);
-  }
+  ctx.clip(item.airMask??=cascadeMask(item));
+  drawCliffWater(ctx,item,time,reduced);
   ctx.restore();
 }
 
@@ -247,23 +228,14 @@ export function createSectWater(pavilion) {
     {x:2561,y:657,rx:163,ry:92,outline:moonLake,theme:'moon',count:40,wide:19,pavilion,
       rings:[[-79,-28,7.1,45,.16],[52,27,8.8,51,.54],[108,-17,5.9,34,.74]]},
     ...islandPools.map(pond=>pond.theme==='herb'
-      ? {...pond,count:14,wide:8,rings:[]}
+      ? {...pond,outline:herbWaterline,count:14,wide:8,rings:[]}
       : {...pond,outline:libraryPondWaterline,count:16,wide:9,rings:[[-22,-9,7.5,29,.22],[25,30,9.1,27,.61]]}),
     ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,theme:'sword',
-      count:19,rings:[[2,-2,4.5,24,x*.001]]})),
-    ...swordPlaza.spouts.map(({pool})=>({...pool,theme:'sword',count:6,wide:5,rings:[[0,0,1.15,13,.2],[0,0,1.15,13,.66]]}))
+      count:19,rings:[[2,-2,4.5,24,x*.001]]}))
   ].map(makeSurface);
-  const channels=[prepChannel(herbBrook,6,28,'herb',[herbBrookCrossing]),
+  const channels=[prepChannel(herbBrook,6,28,'herb',[{...herbBrookCrossing,h:herbBrookCrossing.h+6}]),
     ...herbChannels.map(({points,width},i)=>prepChannel(points,(width-2)*.45,i<3?17:11,'herb',
-      i===0?[herbHallCanalCrossing]:herbGardenWaterCovers)),
-    ...swordPlaza.spouts.map(spout=>{
-    const {pool,edge}=spout;
-    const points=Array.from({length:Math.ceil((edge-pool.y)/8)+1},(_,i)=>{
-      const y=Math.min(edge,pool.y+i*8);
-      return [swordRunoffX(spout,y),y];
-    });
-    return prepChannel(points,6,52,'sword');
-  })];
+      i===0?[herbHallCanalCrossing]:herbGardenWaterCovers))];
   return (ctx,x,y,w,h,time,reduced)=>{
     for(const surface of surfaces) {
       if(reduced && !surface.pavilion && surface.theme!=='library') continue;

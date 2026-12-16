@@ -72,7 +72,7 @@ function overlaps(view,bounds) {
     view.y<bounds.y+bounds.h && view.y+view.h>bounds.y;
 }
 
-export function createSectAmbience() {
+export function createSectAmbience(land) {
   const layers=[
     ...peakInlays,
     ...[...courtInlays,courtArenaLayer,...courtGardenLayers].map(layer=>({...layer,court:true})),
@@ -89,7 +89,7 @@ export function createSectAmbience() {
         const art=layer.image.getContext('2d');
         art.scale(scale,scale);
         art.translate(-bounds.x,-bounds.y);
-        layer.paint(art);
+        layer.paint(art,land);
       }
       ctx.save();
       if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;

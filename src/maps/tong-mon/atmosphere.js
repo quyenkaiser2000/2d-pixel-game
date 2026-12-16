@@ -6,7 +6,9 @@ import {createCloudSea} from './cloud-sea.js';
 import {createSummitWeather} from './citadel-mountain.js';
 import {ascentY,entranceGateY} from './ascent-layout.js';
 import {courtAxis,forecourtY,greatGateY,ritualPonds} from './plaza-layout.js';
-import {islandPools} from './island-layout.js';
+import {herbGarden} from './herb-garden-layout.js';
+import {herbKiln} from './valley-layout.js';
+import {herbPond,islandPools} from './island-layout.js';
 
 // The gate and high court face the first golden light. Silver mist gathers
 // to the east. The seal valley is lit mainly by the altar and hot stone.
@@ -29,8 +31,9 @@ const shafts=[
   [646,852,185,490,'ice',.71],[914,993,146,510,'dawn',.72],
   [424,889,108,366,'ice',.7,.36,1.25],[773,667,183,442,'ice',.65,.44,3.7],
   [1097,969,101,412,'ice',.54],[776,1182,170,467,'ice',.69],
-  [551,1519,219,546,'dawn',.84],[467,1673,114,511,'jade',.74],
-  [872,1648,198,558,'leaf',.88],[1080,1476,111,527,'dawn',.68],
+  [491,1399,174,427,'dawn',.71,.39,1.7],
+  [herbPond.x,herbPond.y+20,125,495,'jade',.66,.47,2.8],
+  [herbGarden.axis,herbGarden.y+90,175,462,'leaf',.62,.58,4.4],[1055,1635,112,494,'dawn',.54],
   [1158,1310,148,463,'ice',.73],
   // Nguyệt Đài, Tàng Vân and the approaches to Trấn Uyên.
   [2403,716,183,498,'ice',.85],[2622,724,141,568,'ice',.75],
@@ -48,13 +51,14 @@ const banks=[
   [1223,693,559,135,1,.61],[2087,627,491,106,0,.59],
   [1380,308,693,193,0,.58],[2016,239,625,192,0,.62],[1701,49,968,188,0,.44],
   [520,721,476,118,1,.6],[1002,850,398,103,1,.49],[754,1131,685,136,0,.61],
-  [454,1418,576,132,1,.62],[808,1384,439,96,1,.44],[913,1718,424,95,1,.43],
-  [483,1764,556,99,0,.62],[2577,410,652,154,0,.6],[2444,783,421,89,0,.48],
+  [381,1397,338,86,1,.42],[808,1384,410,96,1,.35],[1021,1728,308,62,1,.45],
+  [497,1851,478,85,0,.29],[646,1960,458,113,1,.40],
+  [2577,410,652,154,0,.6],[2444,783,421,89,0,.48],
   [3442,329,682,156,2,.57],[3120,642,430,118,2,.58],[3600,745,396,121,0,.5],
   [2630,1270,467,126,2,.54],[3047,1194,488,129,2,.46],[2889,1570,527,113,2,.48],
   [3165,1657,441,137,2,.54],[2905,1758,537,130,0,.68],
   ...ritualPonds.map(({x,y})=>[x,y+17,175,76,1,.51]),
-  ...islandPools.map(({x,y,theme})=>[x,y+8,198,76,theme==='herb'?1:2,.54]),
+  ...islandPools.map(({x,y,theme})=>theme==='herb'?[x+24,y+41,180,47,1,.29]:[x,y+8,198,76,2,.54]),
   [2564,667,368,95,0,.66],
   [526,409,543,83,1,.63],[876,485,420,92,0,.47],[393,1020,301,57,0,.36]
 ];
@@ -63,8 +67,9 @@ const lights=[
   [courtAxis,entranceGateY+10,182,88,'dawn',.17],[courtAxis,greatGateY-23,223,132,'dawn',.14],
   [1700,584,249,125,'dawn',.21],[1700,970,145,121,'jade',.14],
   [411,873,83,51,'ice',.2],[786,911,167,95,'ice',.13],
-  [787,790,157,89,'ice',.21],[462,1628,118,88,'jade',.24],
-  [891,1606,203,118,'leaf',.10],[2557,656,213,147,'ice',.24],
+  [787,790,157,89,'ice',.21],[herbPond.x,herbPond.y,95,58,'jade',.10],
+  [483,1215,137,105,'leaf',.19],[herbKiln.x,herbKiln.y-3,54,30,'dawn',.15],
+  [herbGarden.axis,herbGarden.y+herbGarden.h/2,203,118,'leaf',.10],[2557,656,213,147,'ice',.24],
   [3428,608,220,127,'lilac',.2],[2845,1374,209,155,'lilac',.15],
   [3154,1442,169,105,'peach',.2],
   ...ritualPonds.map(({x,y})=>[x,y,91,126,'jade',.17])

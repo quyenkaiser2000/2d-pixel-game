@@ -6,7 +6,7 @@ const palettes=[
   {tones:['#414d45','#5a6656','#71806a','#899579','#a6aa89','#bdba98'],growth:['#647c4c','#8a9a61'],seam:'#424b3e'},
   {tones:['#435253','#596b64','#728276','#8c9888','#a7b09d','#c1c5aa'],growth:['#5d7659','#819367'],seam:'#415655'},
   {tones:['#354b52','#4a6268','#607880','#79929a','#9badb0','#bdc7bb'],growth:['#55786c','#739483'],seam:'#38545c'},
-  {tones:['#434c3b','#5d684e','#748062','#8f9a73','#aab385','#c2c397'],growth:['#627d49','#8ca85f'],seam:'#49563c'},
+  {tones:['#384f46','#587168','#798e83','#99aa98','#b9c2a9','#d0d5b7'],growth:['#537957','#94a869'],seam:'#42584e'},
   {tones:['#464054','#5e5670','#7a718a','#96889d','#b0a3b9','#c5b8ca'],growth:['#686775','#908696'],seam:'#504963'},
   {tones:['#232138','#343147','#433e58','#57516c','#686780','#9390aa'],growth:['#2c4a49','#4d7764'],seam:'#211e34'}
 ];
@@ -25,7 +25,7 @@ const regionalForms=[
   ['face','weathered','shelf','fractured','weathered','shelf','blade'],
   ['face','blade','shelf','fractured','blade','face','shelf'],
   ['blade','face','fractured','shelf','blade','fractured','face'],
-  ['weathered','shelf','face','weathered','fractured','shelf','weathered'],
+  ['weathered','shelf','fractured','weathered','fractured','shelf','weathered'],
   ['fractured','blade','shelf','weathered','face','fractured','blade'],
   ['fractured','shelf','blade','fractured','face','shelf','weathered']
 ];

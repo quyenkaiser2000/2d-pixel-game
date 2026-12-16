@@ -14,7 +14,16 @@ const species={
   violet:['pine','#292d45','#41445e','#616582','#9295ae','#d1cadf'],
   silver:['cascade','#2e4d64','#496b88','#80adc0','#b7d5dc','#f0f8e9'],
   ember:['broad','#442835','#6f3844','#a64d50','#df7770','#ffd1a0'],
+  magnolia:['broad','#304535','#526d49','#859277','#b3bf97','#e4dfbb'],
+  medicinalPlum:['broad','#55334a','#7d4967','#ae6d91','#d89cbb','#f9d7da'],
+  wisteria:['cascade','#293e43','#526482','#8d84b4','#ba9ccb','#eed5e6'],
   ash:['bare','#343146','#484153','#66596c','#a09299','#c5aeb3']
+};
+
+const blossoms={
+  magnolia:['#a7a580','#f7e9c5','#fff8e9','#d28b6f'],
+  medicinalPlum:['#98668a','#e9a7c4','#ffdeee','#f2bd8a'],
+  wisteria:['#776992','#b49bd2','#e0c6ed','#fff1d4']
 };
 
 const crowns={
@@ -235,6 +244,25 @@ function leafPad(ctx,x,y,rx,ry,palette,random,bright,pine) {
   }
 }
 
+function floweringPad(kind) {
+  const [shade,petal,tip,heart]=blossoms[kind];
+  return (ctx,x,y,rx,ry,palette,random,bright)=>{
+    leafPad(ctx,x,y,rx,ry,palette,random,bright,false);
+    const count=Math.floor(rx*(kind==='magnolia'?.48:.84));
+    for(let i=0;i<count;i++) {
+      const dx=(random()-.50)*rx*1.54,dy=(random()-.63)*ry*1.19;
+      if((dx/rx)**2+(dy/ry)**2>.54) continue;
+      const u=x+dx,v=y+dy;
+      pixel(ctx,u-2,v,5,2,shade);
+      pixel(ctx,u-1,v-2,3,3,petal);
+      pixel(ctx,u-2,v-1,2,1,bright?tip:petal);
+      pixel(ctx,u+1,v,2,1,bright?petal:shade);
+      pixel(ctx,u,v-1,1,1,bright?heart:petal);
+      if(bright && i%4===0) pixel(ctx,u+1,v-2,1,1,tip);
+    }
+  };
+}
+
 function oldGoldPad(ctx,x,y,rx,ry,palette,random,bright) {
   const phase=random()*TAU, turn=random()<.5?-1:1;
   const sprays=canopyClusters.map(([dx,dy,width,height])=>({
@@ -344,9 +372,10 @@ export function forestSprite(kind,age,seed) {
   const oldGold=kind==='gold' && age==='ancient';
   const hillsidePine=(kind==='jade' || kind==='pine') && age!=='sacred';
   const layout=oldGold?'oldGold':hillsidePine?'hillsidePine':form;
-  const drawPad=oldGold?oldGoldPad:hillsidePine?needlePad:leafPad;
+  const flowers=Boolean(blossoms[kind]);
+  const drawPad=flowers?floweringPad(kind):oldGold?oldGoldPad:hillsidePine?needlePad:leafPad;
   const trunkX=y=>lean*y/top+Math.sin(y/top*TAU*(oldGold?1.10:.81))*curve*(oldGold?1.38:1);
-  const shaped=age==='young'||age==='mature'||(age==='ancient'&&(form==='pine'||oldGold));
+  const shaped=age==='young'||age==='mature'||(age==='ancient'&&(form==='pine'||oldGold||flowers));
   const limbs=shaped?growBranches(spec,form,layout,trunkX,random):null;
   const tips=shaped?[]:branchesFor(spec,form,random);
   // Roots fan out from the collision point; the trunk keeps its heavier side in shadow.

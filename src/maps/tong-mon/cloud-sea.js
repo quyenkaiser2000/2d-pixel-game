@@ -56,9 +56,9 @@ function valleyMask(land) {
   g.fillStyle=highlands;
   g.fillRect(-1,-1,2,2);
   g.restore();
-  // Thin the foreground deck at the Vấn Kiếm summits, leaving moving
-  // strands of mist between the spires and above the northern shore.
-  for(const [x,y,w,h] of [[452,347,337,190],[825,328,363,181]]) {
+  // Reveal the Vấn Kiếm spires, western karst and Dược Đảo waterfall
+  // through the foreground deck while keeping a moving layer of mist.
+  for(const [x,y,w,h] of [[452,347,337,190],[825,328,363,181],[125,1378,208,284],[614,1942,228,116]]) {
     g.save();
     g.translate(x,y);
     g.scale(w,h);

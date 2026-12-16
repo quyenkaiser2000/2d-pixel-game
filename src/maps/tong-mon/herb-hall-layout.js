@@ -1,14 +1,16 @@
 import {hallFootprintAt,hallGroundY,pointInOutline,stairHalfWidthAt,swordHallView} from './island-layout.js';
+import {herbCrownHeight} from './herb-crown.js';
 
 export const herbHall={type:'hall',x:483,y:1445,width:428,style:'herb',name:'Linh Dược Các'};
-export const herbHallHeight=258;
+export const herbHallHeight=280+herbCrownHeight;
 const flight=(top,bottom,topWidth,width,run)=>({x:herbHall.x,top,bottom,topWidth,width,run,painted:true});
 export const herbHallFlights=[flight(1410,1438,54,70,7),flight(1450,1490,80,100,8)];
 export const herbHallLandings=[{x:herbHall.x,top:1438,bottom:1450,topWidth:70,width:80}];
 export const herbHallCheek=8;
-export const herbHallCanalCrossing={x:557,y:1499,w:36,h:20};
+export const herbHallCanalCrossing={x:463,y:1502,w:40,h:32};
 export const herbHallView={...swordHallView,doorY:herbHallFlights[0].top,groundHeight:-40};
 export const herbHallGroundY=depth=>hallGroundY(herbHallView,depth);
+export const herbHallCrownRoof={left:-74,right:74,front:-46,back:-126,eave:189,rise:29,hip:29};
 export const herbHallPlan={
   main:{left:-103,right:103,back:-131,front:0},
   wings:[

@@ -2,7 +2,7 @@ import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/p
 import {ascentY} from './ascent-layout.js';
 import {graphics} from '../../engine/graphics.js';
 import {drawHuyetFoundation,drawHuyetRearQi} from './huyet-phong.js';
-import {islandWaterAt} from './island-layout.js';
+import {drawOrchardPlinth} from './herb-island-effects.js';
 import {drawGroveRearQi} from './sacred-tree-qi.js';
 import {moonWaterAt} from './moon-layout.js';
 import {arc,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
@@ -32,9 +32,8 @@ function clipGround(ctx,land,x,y,rx,ry,waterAt) {
   ctx.clip();
 }
 
-function drawRootInlay(ctx,x,y,rx,ry,shade,middle,light,seed,nearHerbPond) {
-  const reach=nearHerbPond?1.48:2.25;
-  wash(ctx,x,y,rx*reach,ry*reach,shade+(nearHerbPond?'60':'ba'));
+function drawRootInlay(ctx,x,y,rx,ry,shade,middle,light,seed) {
+  wash(ctx,x,y,rx*2.25,ry*2.25,shade+'ba');
   ellipse(ctx,'#18282e80',x+2,y+2,rx,ry+2);
   sealInlay(ctx,x,y,rx,ry,['#24373570',shade,middle,light],10);
   arc(ctx,x,y,rx-5,ry-4,0,TAU,'#162f37a6',2.6);
@@ -59,13 +58,13 @@ function groundStamp(land,tree) {
   const span=tree.huyetPhong?194:142,depth=tree.huyetPhong?84:74;
   const left=Math.floor(x-span),top=Math.floor(y-depth);
   const image=canvas(span*2,depth+(tree.huyetPhong?84:66)),ctx=image.getContext('2d');
-  const nearHerbPond=tree.id==='van-diep';
-  const waterAt=nearHerbPond?(px,py)=>islandWaterAt(px,py,8):tree.id==='ngan-nguyet'?moonWaterAt:undefined;
+  const waterAt=tree.id==='ngan-nguyet'?moonWaterAt:undefined;
   ctx.translate(-left,-top);
   ctx.save();
   clipGround(ctx,land,x,y,span-7,depth-9,waterAt);
   if(tree.huyetPhong) drawHuyetFoundation(ctx,x,y+dy,rx,ry);
-  else drawRootInlay(ctx,x,y+dy,rx,ry,shade,middle,light,seed,nearHerbPond);
+  else if(tree.id==='van-diep') drawOrchardPlinth(ctx,x,y+dy,rx,ry,seed);
+  else drawRootInlay(ctx,x,y+dy,rx,ry,shade,middle,light,seed);
   ctx.restore();
   return {image,left,top};
 }

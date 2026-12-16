@@ -157,7 +157,8 @@ export function bindFeatureDialog(dialog, actions) {
       const {profile, testing} = choosingRoot ? {profile:player.spiritRoots, testing:false} : actions.getSpiritRootView(player);
       showSpiritRoots(profile, {testing, canSelectPrimary:actions.canSelectPrimaryRoot(player),
         trainingLesson:actions.trainingLesson(player) === 'lesson-channel-root',
-        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, unlockable:profile.awakened && player.tier.level > 0 && featureUnlocked(player, 'root-unlock')});
+        choosingRoot, rootFragments:player.cultivation.initiation.rootFragments, player:testing ? undefined : player,
+        unlockable:profile.awakened && player.tier.level > 0 && player.tier.realmId !== 'truc-co' && featureUnlocked(player, 'root-unlock')});
     }
   }
 }

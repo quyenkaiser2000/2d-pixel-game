@@ -1,3 +1,4 @@
+import { cultivationBaseStats } from './spirit-root-stats.js';
 import {activeArtifact,artifactStats,canUseArtifact,createArtifacts} from './artifact-catalog.js';
 import {kunBranch} from './kun.js';
 import {tigerBait,tigerMaterials} from './tiger.js';
@@ -304,8 +305,9 @@ export function collectEquipmentSets(equipped) {
   return activeSetBonuses(wornItems(equipped));
 }
 
-export function collectEquipmentStats(tier, equipped, enhancements, artifacts) {
-  const stats = {...tier.stats};
+// base: chỉ số gốc từ cảnh giới và Linh căn (spirit-root-stats.js). Thiếu thì dùng bảng của cảnh giới.
+export function collectEquipmentStats(tier, equipped, enhancements, artifacts, base = tier.stats) {
+  const stats = {...base};
   const items = wornItems(equipped);
   const enhancementState = {enhancements};
   const bonuses = items.map(item => getEnhancedItemStats(enhancementState, item));
@@ -337,5 +339,5 @@ export function previewEquipment(player, slot, itemId) {
     if (item?.slot !== slot || !equipment.inventory.includes(itemId) || !canUseEquipment(tier,item)) return null;
     equipped[slot] = itemId;
   }
-  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, equipment.artifacts)};
+  return {equipped, stats:collectEquipmentStats(tier, equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player))};
 }

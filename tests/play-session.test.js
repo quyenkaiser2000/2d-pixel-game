@@ -79,7 +79,7 @@ test('Chọn chủ căn tại Đá Thử Linh không đổi căn dẫn khí ho�
   assert.deepEqual(selected.view.roots, {kim:.2,moc:.41});
 });
 
-test('Máy chủ luyện đan và chỉ tiến tầng khi mọi căn đầy, tiêu đan đúng một lần', () => {
+test('Máy chủ luyện đan và cho từng Linh căn lên tầng riêng, tiêu đan đúng một lần', () => {
   const progress=fixture();
   progress.tier='luyen-khi-1';
   progress.spiritRoots.rootIds.push('moc');
@@ -87,17 +87,24 @@ test('Máy chủ luyện đan và chỉ tiến tầng khi mọi căn đầy, ti�
   progress.journeys['tu-luyen'].alchemy={materials:{herb:1,core:1},pills:{'so-ky':3}};
   const play=settle(undefined,progress);
   play('claim',1000);
-  assert.equal(play('advance',1001).view.changed,false);
-  assert.equal(play('brew',1002,'first','login',{recipe:'so-ky'}).view.alchemy.pills['so-ky'],4);
-  assert.equal(play('brew',1003,'first','login',{recipe:'so-ky'}).view.changed,false);
-  assert.equal(play('select-root',1004,'first','login',{element:'moc'}).view.progress,.99);
+  // Kim đã đầy: lên tầng 2 ngay, Mộc giữ nguyên Tu vi.
+  const first=play('advance',1001);
+  assert.equal(first.view.changed,true);
+  assert.equal(first.view.tier,'luyen-khi-2');
+  assert.deepEqual(first.view.rootTiers,{kim:2,moc:1});
+  assert.deepEqual(first.view.roots,{kim:0,moc:.99});
+  assert.equal(first.view.alchemy.pills['so-ky'],1);
+  assert.equal(play('advance',1002).view.changed,false);
+  assert.equal(play('brew',1003,'first','login',{recipe:'so-ky'}).view.alchemy.pills['so-ky'],2);
+  assert.equal(play('brew',1004,'first','login',{recipe:'so-ky'}).view.changed,false);
+  assert.equal(play('select-root',1005,'first','login',{element:'moc'}).view.progress,.99);
   play('start',1010);
   const filled=play('sync',11010);
-  assert.deepEqual(filled.view.roots,{kim:1,moc:1});
+  assert.deepEqual(filled.view.roots,{kim:0,moc:1});
   assert.equal(filled.view.active,false);
   const advanced=play('advance',11011);
   assert.equal(advanced.view.tier,'luyen-khi-2');
-  assert.deepEqual(advanced.view.roots,{kim:0,moc:0});
+  assert.deepEqual(advanced.view.rootTiers,{kim:2,moc:2});
   assert.equal(advanced.view.alchemy.pills['so-ky'],0);
   assert.equal(play('advance',11012).view.changed,false);
 });
@@ -114,7 +121,7 @@ test('Vận công ngoài Linh Trì cộng 0,001% mỗi giây và chốt theo nh�
   assert.ok(Math.abs(play('sync',30000).view.progress-.00003)<1e-12);
 });
 
-test('Máy chủ tăng tốc theo số căn thật và giữ nguyên Tu Vi cũ của căn chưa luyện', () => {
+test('Máy chủ tu mỗi Linh căn cùng tốc độ và giữ nguyên Tu Vi cũ của căn chưa luyện', () => {
   const progress = fixture();
   progress.tier = 'luyen-khi-1';
   progress.spiritRoots.rootIds.push('moc');
@@ -126,14 +133,13 @@ test('Máy chủ tăng tốc theo số căn thật và giữ nguyên Tu Vi cũ c
   assert.deepEqual(claim.view.roots, {kim:.2, moc:.4154321});
 
   const started = play('start', 1000, 'first', 'login', {rootCount:5, progress:.95});
-  assert.equal(started.view.rootCount, 2);
   assert.equal(started.view.progress, .2);
-  closeTo(play('sync', 3000).view.progress, .2 + 2 / 550);
+  closeTo(play('sync', 3000).view.progress, .2 + 2 / 1000);
   const boost = play('boost', 4000, 'first', 'login', {count:1});
   assert.equal(boost.view.stoneTime, 60);
-  closeTo(boost.view.progress, .2 + 3 / 550);
+  closeTo(boost.view.progress, .2 + 3 / 1000);
   const stopped = play('stop', 14000);
-  closeTo(stopped.view.progress, .2 + 18 / 550);
+  closeTo(stopped.view.progress, .2 + 18 / 1000);
   assert.equal(stopped.view.stoneTime, 50);
 
   const switched = play('select-root', 15000, 'first', 'login', {element:'moc'});
@@ -142,13 +148,13 @@ test('Máy chủ tăng tốc theo số căn thật và giữ nguyên Tu Vi cũ c
   assert.equal(switched.progress.spiritRoots.primaryId, 'kim');
   play('start', 16000);
   const moc = play('stop', 26000);
-  closeTo(moc.view.progress, .4154321 + 15 / 550);
+  closeTo(moc.view.progress, .4154321 + 15 / 1000);
   assert.equal(moc.view.roots.kim, stopped.view.roots.kim);
 
   const field = settle({map:'tong-mon', x:1700, y:2020}, progress);
   field('claim', 1000);
   assert.equal(field('start', 1000).view.inPool, false);
-  closeTo(field('stop', 11000).view.progress, .2 + 10 / 55000);
+  closeTo(field('stop', 11000).view.progress, .2 + 10 / 100000);
 });
 
 test('Phàm Nhân đa căn dùng tốc độ vận công nhập môn hiện hành', () => {
@@ -161,7 +167,7 @@ test('Phàm Nhân đa căn dùng tốc độ vận công nhập môn hiện hàn
   assert.deepEqual(stopped.view.roots, {kim:.01, moc:0, thuy:0});
 });
 
-test('Phiên vận công cũ chốt thời gian đã qua theo tốc độ cũ rồi tiếp tục ở tốc độ đa căn', () => {
+test('Phiên vận công cũ chốt thời gian đã qua rồi tiếp tục cùng tốc độ', () => {
   const progress = fixture();
   progress.tier = 'luyen-khi-1';
   progress.spiritRoots.rootIds.push('moc');
@@ -173,12 +179,11 @@ test('Phiên vận công cũ chốt thời gian đã qua theo tốc độ cũ r�
   const checkpoint = play('sync', 7000);
   assert.equal(checkpoint.view.active, true);
   assert.equal(checkpoint.view.rootCount, 2);
-  assert.equal(checkpoint.state.rateRootCount, 2);
   const stored = checkpoint.progress.cultivation.initiation.rootProgress;
   assert.ok(Math.abs(stored.kim - .206) < 1e-12);
   assert.equal(stored.moc, .41);
   const stopped = play('stop', 12000);
-  assert.ok(Math.abs(stopped.view.progress - (.206 + 5 / 550)) < 1e-12);
+  assert.ok(Math.abs(stopped.view.progress - (.206 + 5 / 1000)) < 1e-12);
   assert.equal(stopped.view.roots.moc, .41);
 });
 
@@ -211,7 +216,7 @@ test('Phàm Nhân phải tự hái và luyện Nhập Môn Đan rồi dùng tron
   assert.equal(play('advance').view.changed,false);
 });
 
-test('Linh căn mở thêm bắt đầu ở tầng 1, tu đuổi riêng và chỉ trừ một giao dịch tiến tầng chung', () => {
+test('Linh căn mở thêm bắt đầu ở tầng 1, lên tầng riêng với giá đan như căn đầu', () => {
   const progress=fixture();
   progress.tier='luyen-khi-3';
   progress.journeys['tu-luyen'].rootFragments=3;
@@ -227,28 +232,58 @@ test('Linh căn mở thêm bắt đầu ở tầng 1, tu đuổi riêng và ch�
   play('claim');
   assert.equal(play('unlock-root',{element:'thuy'}).view.changed,true);
   assert.equal(play('unlock-root',{element:'thuy'}).view.changed,false);
-  assert.equal(play('advance').view.changed,false);
   play('select-root',{element:'thuy'});
+  assert.equal(play('advance').view.changed,false);
   for (const [target,cost] of [[2,2],[3,3]]) {
     saved.progress.cultivation.progress=1;
     saved.progress.cultivation.initiation.rootProgress.thuy=1;
-    assert.equal(play('advance').view.catchUp,true);
+    assert.equal(play('advance').view.changed,true);
     assert.equal(saved.progress.tier,'luyen-khi-3');
     assert.equal(saved.progress.cultivation.initiation.rootTiers.thuy,target);
     assert.equal(saved.progress.cultivation.initiation.rootProgress.kim,1);
     assert.equal(saved.progress.cultivation.initiation.alchemy.pills['so-ky'],target===2 ? 5-cost : 0);
   }
-  saved.progress.cultivation.progress=1;
-  saved.progress.cultivation.initiation.rootProgress.thuy=1;
+  play('select-root',{element:'kim'});
   const advance=play('advance');
-  assert.equal(advance.view.catchUp,false);
   assert.equal(advance.view.tier,'luyen-khi-4');
-  assert.deepEqual(advance.view.rootTiers,{kim:4,thuy:4});
-  assert.equal(advance.view.alchemy.pills['trung-ky'],0);
+  assert.deepEqual(advance.view.rootTiers,{kim:4,thuy:3});
+  assert.equal(advance.view.alchemy.pills['trung-ky'],1);
   assert.equal(play('advance').view.changed,false);
 });
 
-test('Mở căn mới giữ chủ căn và Tu Vi hiện có, đồng thời cập nhật tốc độ cho lần vận công tiếp theo', () => {
+test('Máy chủ quay tỷ lệ Trúc Cơ, Hộ Mạch Đan giữ Tu vi khi thất bại', () => {
+  const progress=fixture();
+  progress.tier='luyen-khi-vien-man';
+  progress.spiritRoots.rootIds.push('tho');
+  progress.cultivation.breakthroughPills=2;
+  progress.journeys['tu-luyen'].rootTiers={kim:9,tho:9};
+  progress.journeys['tu-luyen'].rootProgress={kim:1,tho:1};
+  progress.journeys['tu-luyen'].alchemy={pills:{'ho-mach':1}};
+  let saved={progress:{...progress,location:{map:'tong-mon',x:1700,y:2020}}},state;
+  const play=(action,details,roll)=>{
+    const result=applyPlayAction(state,saved,{action,details,hash:'login',tab:'first',now:1000,roll});
+    state=result.state;
+    if (result.progress) saved={progress:result.progress};
+    return result;
+  };
+  play('claim');
+  assert.match(play('advance',{protect:true},()=>0).view.reason,/Linh Trì/);
+  saved.progress.location={map:'tieu-vu',x:640,y:450};
+  const shielded=play('advance',{protect:true},()=>.99);
+  assert.equal(shielded.view.outcome,'breakthrough-failed');
+  assert.match(shielded.view.reason,/Hộ Mạch Đan/);
+  assert.equal(shielded.view.pills,1);
+  assert.equal(shielded.view.alchemy.pills['ho-mach'],0);
+  assert.deepEqual(shielded.view.roots,{kim:1,tho:1});
+  assert.equal(shielded.view.foundationFailures,1);
+  const success=play('advance',{protect:true},()=>.7);
+  assert.equal(success.view.outcome,'breakthrough');
+  assert.equal(success.view.tier,'truc-co-1');
+  assert.equal(success.view.pills,0);
+  assert.equal(success.view.foundationFailures,0);
+});
+
+test('Mở căn mới giữ chủ căn, tầng và Tu Vi hiện có của các căn cũ', () => {
   const progress=fixture();
   progress.tier='luyen-khi-3';
   progress.spiritRoots={awakened:true,rootIds:['kim','moc'],primaryId:'moc'};
@@ -268,7 +303,7 @@ test('Mở căn mới giữ chủ căn và Tu Vi hiện có, đồng thời cậ
   const started=play('start',2000);
   assert.equal(started.state.rateRootCount,3);
   const stopped=play('stop',6000);
-  assert.ok(Math.abs(stopped.view.roots.kim-.63)<1e-12);
+  assert.ok(Math.abs(stopped.view.roots.kim-.624)<1e-12);
   assert.equal(stopped.view.roots.moc,.47);
   assert.equal(stopped.view.roots.thuy,0);
 });

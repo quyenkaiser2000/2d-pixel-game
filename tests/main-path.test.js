@@ -94,7 +94,7 @@ test('Bài tu luyện chỉ rõ đan cần dùng và nguyên liệu còn thiếu
   player.cultivation.progress = 1;
   view = chapterOneView(player);
   assert.match(view.objective, /Còn thiếu nguyên liệu/);
-  const need = 2 * player.spiritRoots.rootIds.length;          // tầng 2: hai viên cho mỗi Linh căn
+  const need = 2;          // tầng 2: hai viên cho Linh căn đang lên tầng, căn nào cũng như nhau
   assert.match(view.objective, new RegExp(`cần ${need} viên`));
   assert.match(view.objective, new RegExp(`Linh thảo 0/${need}`));
   assert.match(view.objective, new RegExp(`Yêu đan Tuyết Lang 0/${need}: kết liễu Tuyết Lang`));
@@ -105,7 +105,7 @@ test('Bài tu luyện chỉ rõ đan cần dùng và nguyên liệu còn thiếu
   assert.match(chapterOneView(player).objective, new RegExp(`luyện thêm ${need} viên`));
   initiation.alchemy.pills['so-ky'] = need;
   view = chapterOneView(player);
-  assert.match(view.objective, /bấm Tiến tầng/);
+  assert.match(view.objective, /bấm Lên tầng/);
   assert.equal(view.control, '#open-cultivation-hud');
 });
 

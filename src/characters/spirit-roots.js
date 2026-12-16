@@ -1,3 +1,5 @@
+import { perfectedTier, qiRefiningTier } from './cultivation-tiers.js';
+
 function root(id, name, role, talent) {
   return Object.freeze({id, name, role, talent:Object.freeze(talent)});
 }
@@ -91,7 +93,8 @@ export function awakenSpiritRoots(profile, roll = Math.random) {
 export const spiritRootUnlockCost = 3;
 
 export function unlockSpiritRoot(player, id) {
-  if (!getSpiritRoot(id) || player.tier.realmId === 'pham-nhan' || !player.spiritRoots.awakened ||
+  // Sau Trúc Cơ, Linh căn đã hợp thành Đạo Cơ nên không mở thêm.
+  if (!getSpiritRoot(id) || player.tier.realmId === 'pham-nhan' || player.tier.realmId === 'truc-co' || !player.spiritRoots.awakened ||
       player.spiritRoots.rootIds.includes(id)) return false;
   const practice = player.cultivation.initiation;
   if (!(practice.rootFragments >= spiritRootUnlockCost)) return false;
@@ -99,5 +102,7 @@ export function unlockSpiritRoot(player, id) {
   practice.rootFragments -= spiritRootUnlockCost;
   (practice.rootTiers ??= {})[id] = 1;
   (practice.rootProgress ??= {})[id] = 0;
+  // Có căn mới ở tầng 1 thì không còn Viên Mãn.
+  if (player.tier === perfectedTier) player.tier = qiRefiningTier(9);
   return true;
 }

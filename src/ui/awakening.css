@@ -131,6 +131,16 @@
 .cultivation-roots [data-selected] { background: #9fe5c715; color: #bbf4d9; }
 .cultivation-roots progress { width: 100%; }
 .cultivation-roots strong { text-align: end; }
+.cultivation-roots [data-max-layer] strong { color: #ffe19a; }
+.cultivation-foundation {
+  margin: .5rem 0;
+  padding: .55rem .65rem;
+  border: 1px solid #e3c27a77;
+  background: #2a22125c;
+}
+.cultivation-foundation p { margin: 0 0 .35rem; color: #ffe8b0; }
+.cultivation-protect { display: flex; gap: .5rem; align-items: center; }
+.cultivation-sheet .cultivation-protect input { min-height: 0; width: 1.1rem; height: 1.1rem; padding: 0; accent-color: #e3c27a; }
 .cultivation-stones {
   padding: .65rem;
   border: 1px solid #a58c5e66;

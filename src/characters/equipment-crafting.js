@@ -1,3 +1,4 @@
+import { cultivationBaseStats } from './spirit-root-stats.js';
 import {lootSources,rollLoot} from './loot-catalog.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
@@ -135,7 +136,7 @@ export function craftEquipment(player, recipeId, {
     const replacedEquipped = Boolean(sourceItem && equipment.equipped[item.slot] === sourceItem.id);
     if (replacedEquipped) {
       equipment.equipped[item.slot] = instance;
-      player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts);
+      player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
     }
     return {status:'success', chance, consumed, nextChance:null, item, replacedEquipped};
   }
@@ -187,7 +188,7 @@ export function sellForgedItem(player, itemId) {
   delete equipment.enhancements[itemId];
   if (equipment.equipped[item.slot] === itemId) {
     delete equipment.equipped[item.slot];
-    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts);
+    player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
   }
   return {item, price};
 }

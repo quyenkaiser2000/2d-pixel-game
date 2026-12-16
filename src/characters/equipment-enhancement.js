@@ -1,3 +1,4 @@
+import { cultivationBaseStats } from './spirit-root-stats.js';
 import { getSpiritStones, spendSpiritStones } from './currency.js';
 import {
   collectEquipmentStats, enhancementMetalId, enhancementProtectionId, getEnhancedItemStats,
@@ -46,8 +47,8 @@ export function previewEnhancement(player, itemId, {useProtection = false, useFr
     stoneCost, stoneBalance, costs, materials, levelOnFailure,
     statsBefore:getEnhancedItemStats(equipment, item, level),
     statsAfter:getEnhancedItemStats(equipment, item, nextLevel),
-    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts)),
-    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts))
+    powerBefore:calculateCombatPower(collectEquipmentStats(tier, equipped, enhancements, equipment.artifacts, cultivationBaseStats(player))),
+    powerAfter:calculateCombatPower(collectEquipmentStats(tier, equipped, upgraded, equipment.artifacts, cultivationBaseStats(player)))
   };
 }
 
@@ -69,7 +70,7 @@ export function enhanceEquipment(player, itemId, {useProtection = false, useFros
     const enhancements = equipment.enhancements ??= {};
     if (levelAfter === 0) delete enhancements[item.id];
     else enhancements[item.id] = levelAfter;
-    if (equippedChanged) player.stats = collectEquipmentStats(player.tier, equipment.equipped, enhancements, equipment.artifacts);
+    if (equippedChanged) player.stats = collectEquipmentStats(player.tier, equipment.equipped, enhancements, equipment.artifacts, cultivationBaseStats(player));
   }
   return {status:success ? 'success' : 'failure', item, levelBefore:level, levelAfter,
     protected:usingProtection, equippedChanged};

@@ -164,7 +164,7 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(restored.currency.linhThach,2);
   assert.equal(chapterOneView(player).step,'lesson-retreat-practice');
   assert.equal(advanceFromPractice(hero,false),false);
-  assert.equal(advanceFromPractice(hero,true),true);
+  assert.equal(advanceFromPractice(hero,true),'advanced');
   assert.equal(chapterOneView(player,{journal:true}).stages.find(stage=>stage.id==='lesson-retreat-practice').done,true);
   assert.equal(player.tier.level,1);
   assert.equal(player.cultivation.progress,0);
@@ -234,18 +234,24 @@ test('Sau nhập môn, Hộ pháp giao chính tuyến và vẫn mở đúng vi�
 
 test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhiệm vụ cũ chặn tiến tầng', () => {
   const {player, hero}=sectFixture(1);
-  for (const [index,tier] of cultivationTiers.slice(0,-1).entries()) {
-    assert.equal(player.tier,tier);
+  const [root]=player.spiritRoots.rootIds;
+  for (let level=1; level<9; level++) {
+    assert.equal(player.tier,cultivationTiers[level-1]);
     assert.equal(canCultivateTier(player),true);
     player.cultivation.progress=1;
-    player.cultivation.initiation.rootProgress=Object.fromEntries(player.spiritRoots.rootIds.map(id=>[id,1]));
+    player.cultivation.initiation.rootProgress={[root]:1};
     assert.equal(advanceFromPractice(hero),false);
-    const {id}=requiredPill(tier);
-    if (id==='truc-co') player.cultivation.breakthroughPills=1;
-    else player.cultivation.initiation.alchemy.pills[id]=index < 8 ? ((index + 1) % 3 + 1) * player.spiritRoots.rootIds.length : 1;
-    assert.equal(advanceFromPractice(hero),true);
+    const {id}=requiredPill(player.tier);
+    player.cultivation.initiation.alchemy.pills[id]=level % 3 + 1;
+    assert.equal(advanceFromPractice(hero),'advanced');
     assert.equal(player.cultivation.progress,0);
+    assert.equal(player.cultivation.initiation.alchemy.pills[id],0);
   }
+  player.cultivation.progress=1;
+  player.cultivation.initiation.rootProgress={[root]:1};
+  assert.equal(advanceFromPractice(hero,true),false);
+  player.cultivation.breakthroughPills=1;
+  assert.equal(advanceFromPractice(hero,true,{roll:()=>0}),'breakthrough');
   assert.equal(player.tier.realmId,'truc-co');
   assert.equal(player.cultivation.breakthroughCount,1);
   assert.equal(player.cultivation.breakthroughPills,0);

@@ -1,22 +1,29 @@
 import {canEnterRetreat} from '../maps/cultivation-retreat.js';
 import {pillCount} from '../characters/alchemy.js';
-import { allCultivationRootsFull, cultivationRate, cultivationRank, cultivationRootCount, cultivationRootProgress,
-  cultivationTimeMultiplier, formatCultivationPercent, practiceAdvancePlan, rootCultivationRank, rootCultivationTier,
-  stoneDuration } from '../characters/intro-cultivation.js';
+import { allCultivationRootsFull, cultivationRate, cultivationRootProgress, formatCultivationPercent, practiceAdvancePlan,
+  rootCultivationLevel, separateRootCultivation, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
-import { foundationTier, mortalTier, perfectedTier } from '../characters/cultivation-tiers.js';
+import { foundationTier, mortalTier, qiRefiningMaxLevel } from '../characters/cultivation-tiers.js';
 import { getSpiritStones } from '../characters/currency.js';
 import {getSpiritRoot, spiritRootColors} from '../characters/spirit-roots.js';
 import { setText } from './hud.js';
 
 const ratePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:5});
 
+const chancePercent = new Intl.NumberFormat('vi-VN',{style:'percent',maximumFractionDigits:0});
+
 function practiceSource(player, pool) {
-  const roots = cultivationRootCount(player);
-  if (roots === 1) return pool ? '1% mỗi 10 giây trong Linh Trì' : '0,001% mỗi giây ngoài Linh Trì';
-  const rate = ratePercent.format(cultivationRate(pool,roots));
-  const extra = ratePercent.format(cultivationTimeMultiplier(roots)-1);
-  return `${rate}/giây cho căn đang luyện ${pool ? 'trong' : 'ngoài'} Linh Trì · Tổng thời gian mỗi tầng +${extra}`;
+  if (!separateRootCultivation(player)) return 'Linh căn đã hợp thành Đạo Cơ, không còn tu riêng từng căn.';
+  const rate = pool ? '1% mỗi 10 giây trong Linh Trì' : `${ratePercent.format(cultivationRate(false))}/giây ngoài Linh Trì`;
+  return player.tier === mortalTier ? rate : `${rate} · Mỗi Linh căn tu riêng, lên tầng riêng`;
+}
+
+// Dòng giải thích tỷ lệ Trúc Cơ: gốc theo số Linh căn, cộng dồn sau thất bại, thưởng Ngũ hành.
+export function foundationChanceText(chance) {
+  const parts = [`Gốc ${chancePercent.format(chance.base)} với ${chance.roots} Linh căn`];
+  if (chance.persistence > 0) parts.push(`+${chancePercent.format(chance.persistence)} sau ${chance.failures} lần thất bại`);
+  if (chance.convergence > 0) parts.push(`+${chancePercent.format(chance.convergence)} Ngũ Hành Hội Tụ`);
+  return `Tỷ lệ thành công ${chancePercent.format(chance.total)} · ${parts.join(' · ')}`;
 }
 
 export function bindAwakeningNotice(notice, openRoots, onContinue) {
@@ -79,12 +86,17 @@ export function bindQuietSeat(dialog, openDialog, {
   const next = field('advance');
   const route = dialog.querySelector('#go-to-spirit-pool');
   const rootList = field('roots');
+  const foundation = field('foundation');
+  const chanceLine = field('chance');
+  const protect = field('protect');
+  const protectLabel = field('protect-label');
   let busy = false;
   let rootRows = [];
 
   element.addEventListener('change', async () => { await selectElement(element.value); render(); });
   count.addEventListener('input', render);
-  for (const [button, action] of [[start,toggle],[stone,()=>boost(count.valueAsNumber)],[next,advance]]) {
+  protect.addEventListener('change', render);
+  for (const [button, action] of [[start,toggle],[stone,()=>boost(count.valueAsNumber)],[next,()=>advance(protect.checked && !protect.disabled)]]) {
     button.addEventListener('click', async () => {
       if (busy) return;
       busy = true;
@@ -112,12 +124,14 @@ export function bindQuietSeat(dialog, openDialog, {
       rootList.replaceChildren(...rootRows.map(({row})=>row));
       element.replaceChildren(...ids.map(id=>new Option(getSpiritRoot(id).name,id)));
     }
+    const merged = !separateRootCultivation(player);
     for (const {id,row,label,progress,value} of rootRows) {
-      const tier = rootCultivationTier(player,id);
-      setText(label,player.tier === mortalTier ? getSpiritRoot(id).name : `${getSpiritRoot(id).name} · Tầng ${tier.level}`);
-      row.toggleAttribute('data-selected',id === selected);
-      progress.value = cultivationRootProgress(player,id);
-      setText(value,formatCultivationPercent(progress.value));
+      const level = rootCultivationLevel(player,id);
+      setText(label,player.tier === mortalTier ? getSpiritRoot(id).name : merged ? `${getSpiritRoot(id).name} · Đạo Cơ` : `${getSpiritRoot(id).name} · Tầng ${level}`);
+      row.toggleAttribute('data-selected',!merged && id === selected);
+      row.toggleAttribute('data-max-layer',!merged && level === qiRefiningMaxLevel);
+      progress.value = merged ? 1 : cultivationRootProgress(player,id);
+      setText(value,merged ? '—' : formatCultivationPercent(progress.value));
     }
     if (element.value !== selected && selected) element.value = selected;
   }
@@ -131,33 +145,44 @@ export function bindQuietSeat(dialog, openDialog, {
     const firstTier = player.tier === mortalTier;
     const introRite = firstTier && chapterOneView(player).step === 'lesson-retreat-practice';
     const full = allCultivationRootsFull(player);
-    const lagging = player.spiritRoots.rootIds.find(id => rootCultivationRank(player,id) < cultivationRank(player.tier));
-
     const allowed = canCultivateTier(player);
     const balance = getSpiritStones(player);
     const plan = practiceAdvancePlan(player);
     const pill = plan?.pill;
     const pills = pill ? pillCount(player,pill.id) : 0;
+    const rootName = id => getSpiritRoot(id)?.name ?? '';
+    const atMax = plan?.kind === 'foundation';
+    const lowest = player.spiritRoots.rootIds.find(id => rootCultivationLevel(player,id) < qiRefiningMaxLevel || cultivationRootProgress(player,id) < 1);
     setText(field('tier'),player.tier.label);
     setText(field('location'),pool ? 'Trong vùng nước Linh Trì' : inRetreat() ? 'Trên bờ Linh Trì' : 'Ngoài Linh Trì');
     setText(field('source'),practiceSource(player,pool));
     const nextTier = plan?.next;
     setText(field('state'), !initiation.learned ? 'Gặp Giáo tập Nội môn để học Pháp quyết.' :
-      player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' : ready ? (plan.catchUp ? `Đủ điều kiện tu đuổi lên ${nextTier.label}.` : firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : `Đủ điều kiện lên ${nextTier.label}.`) :
+      player.tier===foundationTier ? 'Đã đạt cảnh giới cao nhất hiện tại.' :
+      ready ? (firstTier ? 'Dùng Nhập Môn Đan để lên thẳng Luyện Khí tầng 1.' : atMax ? `Đủ điều kiện đột phá ${nextTier.label}.` : `Linh căn ${rootName(plan.element)} đủ điều kiện lên tầng ${nextTier.level}.`) :
       introRite ? (pool ? 'Cần 1 Nhập Môn Đan. Luyện thêm trong Đan Phòng.' : 'Xuống vùng nước Linh Trì để dùng Nhập Môn Đan.') :
-      full && !canFinishCultivationTraining(player) ? `Còn bài nhập môn «${chapterOneView(player).title}».` :
-      plan?.catchUp && progress < 1 ? 'Căn đang chọn cần tu đuổi đến tầng hiện tại.' :
-      plan?.catchUp && pills < plan.cost ? 'Cần thêm đan dược để tu đuổi.' :
-      full && plan && pills < plan.cost ? 'Cần thêm đan dược để tiến tầng.' :
-      full && player.tier===mortalTier && !pool ? 'Xuống vùng nước Linh Trì để tiến tầng.' :
-      progress===1 && lagging ? `Chọn căn ${getSpiritRoot(lagging).name} để tu đuổi.` :
-      progress===1 && !full ? 'Căn này đã đầy. Chọn Linh căn tiếp theo.' :
-      active ? 'Đang vận công.' : meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn hệ dẫn khí và bắt đầu vận công.');
+      progress===1 && !canFinishCultivationTraining(player) ? `Còn bài nhập môn «${chapterOneView(player).title}».` :
+      atMax && full && pills < 1 ? 'Cần 1 Trúc Cơ Đan để đột phá.' :
+      atMax && full && !pool ? 'Xuống vùng nước Linh Trì để đột phá Trúc Cơ.' :
+      atMax && progress===1 && lowest ? `Mọi Linh căn phải tầng 9 và đầy Tu vi. Chọn căn ${rootName(lowest)} để tu tiếp.` :
+      !atMax && progress===1 && plan && pills < plan.cost ? `Cần thêm ${pill.name} để Linh căn ${rootName(plan.element)} lên tầng.` :
+      active ? 'Đang vận công.' : meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn Linh căn dẫn khí và bắt đầu vận công.');
+    foundation.hidden = !atMax || !initiation.learned;
+    if (atMax) {
+      setText(chanceLine, foundationChanceText(plan.chance));
+      const owned = plan.protection.owned;
+      protect.disabled = busy || owned < 1;
+      if (owned < 1) protect.checked = false;
+      setText(protectLabel, owned > 0
+        ? `Dùng Hộ Mạch Đan (${owned}) · thất bại vẫn giữ nguyên Tu vi`
+        : 'Không có Hộ Mạch Đan · thất bại thì mọi Linh căn còn 50% Tu vi tầng 9');
+    }
     renderRoots(player);
-    element.disabled = busy || !initiation.learned || Boolean(meditating);
+    element.disabled = busy || !initiation.learned || Boolean(meditating) || !separateRootCultivation(player);
+    element.closest('label').hidden = !separateRootCultivation(player);
     meter.value = progress;
     setText(field('percent'),formatCultivationPercent(progress));
-    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})` : '');
+    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${atMax ? ' · Thành hay bại đều mất 1 viên' : ''}` : '');
     setText(field('stones'),`· Có ${balance}`);
     count.max = balance;
     const amount = count.valueAsNumber;
@@ -168,7 +193,7 @@ export function bindQuietSeat(dialog, openDialog, {
     setText(start, !initiation.learned ? 'Tìm Giáo tập Nội môn' : meditating ? 'Dừng vận công' : 'Vận công');
     start.hidden = ready || introRite;
     start.disabled = busy || (initiation.learned && (!allowed || progress===1 && !meditating));
-    setText(next,plan?.catchUp ? 'Tu đuổi Linh căn' : firstTier ? 'Dùng Nhập Môn Đan' : player.tier===perfectedTier ? 'Đột phá Trúc Cơ' : 'Tiến tầng');
+    setText(next,firstTier ? 'Dùng Nhập Môn Đan' : atMax ? 'Đột phá Trúc Cơ' : `Lên tầng ${nextTier?.level ?? ''}`);
     next.hidden = !ready;
     next.disabled = busy;
     route.hidden = pool || !allowed || !canEnterRetreat(player);

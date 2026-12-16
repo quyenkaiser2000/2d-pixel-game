@@ -1,3 +1,4 @@
+import { cultivationBaseStats } from './spirit-root-stats.js';
 import {getSpiritStones,spendSpiritStones} from './currency.js';
 import {collectEquipmentStats} from './equipment.js';
 import {canUseArtifact,getArtifact,maxArtifactLevel} from './artifact-catalog.js';
@@ -36,6 +37,6 @@ export function applyArtifact(player,command) {
   } else if (action==='unequip' && equipped) {
     artifacts.active=null;
   } else return null;
-  player.stats=collectEquipmentStats(player.tier,gear,enhancements,artifacts);
+  player.stats=collectEquipmentStats(player.tier,gear,enhancements,artifacts, cultivationBaseStats(player));
   return {status:'success',action,id,level:artifacts.levels[id]};
 }

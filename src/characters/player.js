@@ -1,6 +1,7 @@
 import {restoreAlchemy} from './alchemy.js';
 import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
+import { cultivationBaseStats, rootLayer } from './spirit-root-stats.js';
 import { awakenSpiritRoots, createSpiritRootProfile, withPrimarySpiritRoot } from './spirit-roots.js';
 import { createSkillBook } from '../skills/skill-book.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
@@ -23,6 +24,20 @@ export function createPlayer(tier = mortalTier, {
   const catalog = getSkillCatalog(character.classId);
   const skillBook = createSkillBook(catalog, savedSkills);
   let testSpiritRoots, testSkillBook;
+  // Hồ sơ Linh căn kèm tầng từng căn để thiên phú mạnh theo tầng. Giữ nguyên đối tượng khi tầng không đổi.
+  let layeredRoots, layeredSource, layeredKey;
+  function layered() {
+    if (!spiritRoots.awakened) return spiritRoots;
+    const layers = spiritRoots.rootIds.map(id => [id, Math.max(1, rootLayer(player, id))]);
+    const key = layers.join();
+    if (layeredSource !== spiritRoots || layeredKey !== key) {
+      // rootLayers không liệt kê được: không lọt vào bản lưu, JSON hay phép so sánh hồ sơ Linh căn.
+      layeredRoots = Object.freeze(Object.defineProperty({...spiritRoots}, 'rootLayers', {value:Object.freeze(Object.fromEntries(layers))}));
+      layeredSource = spiritRoots;
+      layeredKey = key;
+    }
+    return layeredRoots;
+  }
   const player = {
     ...character,
     tier,
@@ -30,7 +45,7 @@ export function createPlayer(tier = mortalTier, {
     cultivation: {progress:0, breakthroughCount:0, breakthroughPills:0, initiation:{learned:false, practiced:false, element:spiritRoots.rootIds[0], stoneTime:0, rootTiers:{}, rootFragments:0, rootProgress:{}, alchemy:restoreAlchemy()}},
     currency: {linhThach:0},
     get skillProgress() { return skillBook.snapshot(); },
-    get spiritRoots() { return spiritRoots; },
+    get spiritRoots() { return layered(); },
     equipment
   };
   // Keep runtime actions off the serializable character profile.
@@ -55,12 +70,23 @@ export function createPlayer(tier = mortalTier, {
       const awakened = awakenSpiritRoots(spiritRoots, roll);
       if (awakened.awakened && awakened !== spiritRoots) {
         spiritRoots = awakened;
-        onSpiritRootsAwakened?.(spiritRoots);
+        onSpiritRootsAwakened?.(layered());
       }
-      return spiritRoots;
+      return layered();
     }}
   });
+  player.stats = playerStats(player);
   return player;
+}
+
+// Chỉ số đầy đủ: cảnh giới và từng Linh căn, rồi cộng trang bị, pháp bảo.
+export function playerStats(player, equipped = player.equipment.equipped, enhancements = player.equipment.enhancements, artifacts = player.equipment.artifacts) {
+  return collectEquipmentStats(player.tier, equipped, enhancements, artifacts, cultivationBaseStats(player));
+}
+
+// Tính lại chỉ số sau khi Linh căn lên tầng hoặc đổi cảnh giới.
+export function refreshPlayerStats(hero) {
+  applyStats(hero, playerStats(hero.player));
 }
 
 function applyStats(hero, stats) {
@@ -79,8 +105,7 @@ export function applyPlayerTier(hero, tier) {
   const {player} = hero;
   if (player.tier === tier) return false;
   player.tier = tier;
-  const {equipped, enhancements} = player.equipment;
-  applyStats(hero, collectEquipmentStats(tier, equipped, enhancements, player.equipment.artifacts));
+  applyStats(hero, playerStats(player));
   return true;
 }
 

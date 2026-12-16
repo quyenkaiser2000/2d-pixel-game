@@ -8,12 +8,15 @@ export const spiritRootPassiveValues = Object.freeze({
   damageReduction:.06
 });
 
+export const spiritRootTalentFullLayer = 9;
+
+// Thiên phú mạnh dần theo tầng của chính Linh căn đó, tầng 9 là trọn hiệu lực.
 export function spiritRootWeight(profile, id) {
   const ids = profile?.rootIds;
   if (!profile?.awakened || !ids?.includes(id)) return 0;
-  if (ids.length === 1) return 1;
-  const primary = ids.includes(profile.primaryId) ? profile.primaryId : ids[0];
-  return id === primary ? .8 : .3 / (ids.length - 1);
+  const layer = profile.rootLayers?.[id];
+  if (!Number.isFinite(layer)) return 1;
+  return Math.max(0, Math.min(1, layer / spiritRootTalentFullLayer));
 }
 
 export function spiritRootModifiers(profile) {

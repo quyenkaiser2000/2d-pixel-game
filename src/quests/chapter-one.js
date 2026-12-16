@@ -4,7 +4,8 @@ import { retreatMapId } from '../maps/tieu-vu/layout.js';
 import { armorDefenseLesson, channelRootLesson, forgeLessons, initiationLessons, initiationLessonIds, mapYardLesson, trainingForgeRecipe } from './initiation-lessons.js';
 import { grantSpiritStones } from '../characters/currency.js';
 import { alchemyMaterials, pillCount } from '../characters/alchemy.js';
-import { allCultivationRootsFull, practiceAdvancePlan } from '../characters/intro-cultivation.js';
+import { cultivationRootProgress, practiceAdvancePlan } from '../characters/intro-cultivation.js';
+import { getSpiritRoot } from '../characters/spirit-roots.js';
 
 export const chapterOneKey = 'chuong-1';
 const sect = 'tong-mon';
@@ -96,8 +97,8 @@ const storyTask = (step, extra) => ({...tasks.find(task => task.step === step), 
 const guideStep = (step, title, objective, extra) => ({step, event:step, title, map:sect, objective, ...extra});
 const shortcut = page => `#hud-shortcuts [data-hud-page="${page}"]`;
 const reachLevel = level => guideStep(`cultivate-${level}`, `Tu luyện lên Luyện Khí tầng ${level}`,
-  `Mở Tu vi và vận công cho tới khi mọi Linh căn đã thức tỉnh đều đầy 100%, rồi Tiến tầng lên Luyện Khí tầng ${level}. ` +
-  'Trong vùng nước Linh Trì tu vi tăng nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. Mỗi lần tiến tầng cần đan luyện ở Đan Phòng, số viên tăng theo tầng và số Linh căn.',
+  `Mở Tu vi và vận công cho một Linh căn tới khi đầy 100%, rồi cho Linh căn đó lên Luyện Khí tầng ${level}. ` +
+  'Mỗi Linh căn tu và lên tầng riêng, cảnh giới tính theo căn cao tầng nhất. Trong vùng nước Linh Trì tu vi tăng nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. Mỗi lần lên tầng cần đan luyện ở Đan Phòng.',
   {level, complete:player => cultivationLevel(player) >= level, control:'#open-cultivation-hud', icon:'meditation',
     describe:player => cultivationGuide(player, level)});
 
@@ -116,14 +117,19 @@ export function cultivationGuide(player, level) {
   const lacking = Object.entries(pill.costs)
     .map(([id, each]) => ({id, need:each * missingPills, have:materials[id] ?? 0}))
     .filter(({need, have}) => have < need);
-  const pillLine = `Lên tầng ${level} cần ${cost} viên ${pill.name} (đang có ${owned}).`;
+  const rootName = getSpiritRoot(plan.element)?.name ?? '';
+  const pillLine = plan.kind === 'root'
+    ? `Linh căn ${rootName} lên tầng ${plan.next.level} cần ${cost} viên ${pill.name} (đang có ${owned}).`
+    : `Lên tầng ${level} cần ${cost} viên ${pill.name} (đang có ${owned}).`;
   const recipe = `Mỗi viên luyện từ ${Object.entries(pill.costs).map(([id, each]) => `${each} ${alchemyMaterials[id]}`).join(' và ')}.`;
   const shopping = lacking.map(({id, need, have}) => `${alchemyMaterials[id]} ${have}/${need}: ${materialSources[id]}`).join('. ');
-  if (!allCultivationRootsFull(player)) {
-    return {objective:`Mở Tu vi và vận công cho tới khi mọi Linh căn đều đầy 100%. Vận công trong vùng nước Linh Trì nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. ${pillLine}` +
+  if (plan.kind !== 'first' && cultivationRootProgress(player, plan.element) < 1) {
+    return {objective:`Mở Tu vi và vận công cho tới khi Linh căn ${rootName} đầy 100%. Mỗi Linh căn tu riêng, cảnh giới tính theo căn cao tầng nhất. Vận công trong vùng nước Linh Trì nhanh hơn nhiều, Linh thạch giúp tăng tốc thêm. ${pillLine}` +
       (missingPills ? ` ${recipe} Trong lúc chờ có thể chuẩn bị nguyên liệu.` : '')};
   }
-  if (!missingPills) return {objective:`Mọi Linh căn đã đầy và đã đủ ${cost} viên ${pill.name}. Mở Tu vi và bấm Tiến tầng để lên Luyện Khí tầng ${level}.`};
+  if (!missingPills) return {objective:plan.kind === 'root'
+    ? `Linh căn ${rootName} đã đầy và đã đủ ${cost} viên ${pill.name}. Mở Tu vi và bấm Lên tầng để Linh căn này lên tầng ${plan.next.level}.`
+    : `Tu vi đã đầy và đã đủ ${cost} viên ${pill.name}. Mở Tu vi và bấm Tiến tầng để lên Luyện Khí tầng ${level}.`};
   if (lacking.length) {
     return {objective:`Tu vi đã đầy. ${pillLine} ${recipe} Còn thiếu nguyên liệu: ${shopping}. Đủ rồi thì mở Đan Phòng để luyện.`,
       control:'#hud-shortcuts [data-hud-page="alchemy"]', page:'alchemy'};

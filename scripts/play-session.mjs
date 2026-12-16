@@ -1,5 +1,5 @@
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
-import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, practiceAdvancePlan, practiceCultivation,
+import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cultivationRootProgress, practiceAdvancePlan, practiceCultivation,
   selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
@@ -12,7 +12,7 @@ const leaseMs = 45_000;
 export const isPlayTab = value => typeof value==='string' && /^[a-f0-9-]{36}$/.test(value);
 export const ownsPlay = (state, hash, tab, now) => state?.hash===hash && state.tab===tab && now-state.seen<leaseMs;
 
-export function applyPlayAction(previous, saved, {hash,tab,action,now,health,confirmedAt,details={}}) {
+export function applyPlayAction(previous, saved, {hash,tab,action,now,health,confirmedAt,details={},roll=Math.random}) {
   const state = previous && typeof previous==='object' && !Array.isArray(previous) ? {...previous} : undefined;
   const current = ownsPlay(state, hash, tab, now);
   const releasing = ['release','disconnect'].includes(action) && state?.hash===hash && state.tab===tab;
@@ -108,19 +108,27 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   }
   changed ||= applied;
   if (edits && active) state.started=now;
-  let advanced = false;
+  let advanced = false, outcome;
   const plan = action === 'advance' ? practiceAdvancePlan(player) : undefined;
   if (action === 'advance') {
     if (player.tier === mortalTier && !inPool) reason = 'Hãy xuống vùng nước Linh Trì để lên Luyện Khí tầng 1.';
     else if (Number(health?.deadUntil) > now) reason = 'Hãy hồi sinh trước khi tiến tầng.';
     else if (!canAct) reason = 'Hãy đợi hết trạng thái giao tranh.';
     else if (player.tier === foundationTier || !plan) reason = 'Đã đạt cảnh giới cao nhất hiện tại.';
-    else if (plan.catchUp && player.cultivation.progress !== 1) reason = 'Cần đầy 100% Tu vi ở Linh căn đang tu đuổi.';
-    else if (!plan.catchUp && player.tier !== mortalTier && !allCultivationRootsFull(player)) reason = 'Tất cả Linh căn phải đồng tầng và đầy 100% Tu vi.';
+    else if (plan.kind === 'root' && cultivationRootProgress(player, plan.element) !== 1) reason = 'Cần đầy 100% Tu vi ở Linh căn đang chọn.';
+    else if (plan.kind === 'foundation' && !allCultivationRootsFull(player)) reason = 'Mọi Linh căn phải đạt tầng 9 và đầy 100% Tu vi mới đột phá Trúc Cơ.';
+    else if (plan.kind === 'foundation' && !inPool) reason = 'Hãy xuống vùng nước Linh Trì để đột phá Trúc Cơ.';
     else if (!canCultivateTier(player) || !canFinishCultivationTraining(player)) reason = 'Hãy hoàn thành bài nhập môn trước khi tiến tầng.';
     else if (pillCount(player,plan.pill.id) < plan.cost) reason = `Cần ${plan.cost} ${plan.pill.name} để tiến cảnh.`;
-    else advanced = advanceFromPractice({player,hp:player.stats.maxHp,qi:player.stats.maxQi,stamina:player.stats.maxStamina},inPool);
-    changed ||= advanced;
+    else {
+      outcome = advanceFromPractice({player,hp:player.stats.maxHp,qi:player.stats.maxQi,stamina:player.stats.maxStamina},inPool,
+        {protect:details.protect === true, roll});
+      advanced = outcome === 'advanced' || outcome === 'breakthrough';
+      if (outcome === 'breakthrough-failed') reason = details.protect === true && plan.protection?.owned > 0
+        ? 'Đột phá Trúc Cơ thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi.'
+        : `Đột phá Trúc Cơ thất bại. Mọi Linh căn còn ${Math.round(cultivationRootProgress(player) * 100)}% Tu vi tầng 9.`;
+    }
+    changed ||= Boolean(outcome);
   }
 
   const keep=!['release','revoke'].includes(action);
@@ -129,13 +137,14 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   return {status:200,state:next,progress,practiced,view:{
     at:now, active, spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
+    foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id,
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
     progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
     ...(edits || action==='advance' || action==='awaken-convergence'?{changed:action==='advance'?advanced:applied,
       balance:player.currency.linhThach}:{}),
     ...(action==='select-primary-root'?{changed:applied,primaryId:player.spiritRoots.primaryId}:{}),
-    ...(action==='advance'?{tier:player.tier.id,catchUp:Boolean(advanced && plan.catchUp),breakthroughCount:player.cultivation.breakthroughCount,
-      }:{}),
+    ...(action==='advance'?{tier:player.tier.id,catchUp:false,breakthroughCount:player.cultivation.breakthroughCount,
+      ...(outcome?{outcome}:{}),foundationFailures:initiation.foundationFailures ?? 0}:{}),
     ...(reason ? {reason} : {}),
     ...(starting && !active?{reason:original===1?'Tu vi tầng này đã đầy.':'Cần học Pháp quyết vận công và dừng giao tranh trước khi bắt đầu.'}:{})
   }};
@@ -144,7 +153,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
 // Progress fields updated by the server survive an autosave captured during practice.
 export function protectCultivation(saved, incoming) {
   if (!saved) return {...incoming,spiritRoots:undefined,tier:'pham-nhan',cultivation:{...incoming.cultivation,progress:0,breakthroughCount:0,breakthroughPills:0,
-    initiation:{...incoming.cultivation?.initiation,rootProgress:undefined,rootTiers:undefined,rootFragments:undefined,alchemy:undefined,stoneTime:0}},
+    initiation:{...incoming.cultivation?.initiation,rootProgress:undefined,rootTiers:undefined,rootFragments:undefined,foundationFailures:undefined,alchemy:undefined,stoneTime:0}},
     journeys:{...incoming.journeys,'tu-luyen':undefined}};
   const practice=saved.cultivation?.initiation ?? saved.journeys?.['tu-luyen'];
   const {cultivation}=incoming;
@@ -155,6 +164,7 @@ export function protectCultivation(saved, incoming) {
     breakthroughPills:saved.cultivation.breakthroughPills,
     initiation:{...cultivation?.initiation,learned:practice?.learned === true || cultivation?.initiation?.learned === true,
       element:selected ?? practice?.element,rootProgress:practice?.rootProgress,rootTiers:practice?.rootTiers,rootFragments:practice?.rootFragments, alchemy:practice?.alchemy,
+      foundationFailures:practice?.foundationFailures,
       stoneTime:practice?.stoneTime ?? 0,practiced:Boolean(practice?.practiced)}
   }};
 }

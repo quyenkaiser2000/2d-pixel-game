@@ -6,10 +6,12 @@ import {huntCosmetics,huntLookKey} from './hunt-cosmetics.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
 import {restoreArtifacts} from './artifact-catalog.js';
 import {forgeBoosters} from './equipment-crafting.js';
-import {restoreIntroCultivation} from './intro-cultivation.js';
+import {restoreIntroCultivation, syncCultivationRealm} from './intro-cultivation.js';
+import {cultivationBaseStats} from './spirit-root-stats.js';
 import {bagBaseSize, bagMaxSize, canUseEquipment, bagSlotsPerPurchase, collectEquipmentStats, equipmentSlots, getEquipmentItem} from './equipment.js';
-import {cultivationTiers, mortalTier} from './cultivation-tiers.js';
+import {cultivationTiers, legacyTierIds, mortalTier} from './cultivation-tiers.js';
 import {createPlayer} from './player.js';
+import {createSpiritRootProfile} from './spirit-roots.js';
 import {restoreTower} from '../tower/progress.js';
 import {maps} from '../maps/index.js';
 import {chapterOneKey, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
@@ -31,7 +33,7 @@ export function snapshotPlayer(player, location) {
     cultivation: player.cultivation,
     currency: player.currency,
     skills: player.skillProgress,
-    spiritRoots: player.spiritRoots,
+    spiritRoots: createSpiritRootProfile(player.spiritRoots),
     equipment: {
       ...player.equipment,
       artifacts:restoreArtifacts(player.equipment.artifacts),
@@ -44,7 +46,8 @@ export function snapshotPlayer(player, location) {
 }
 
 export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwakened} = {}) {
-  const tier = save?.tier === mortalTier.id ? mortalTier : cultivationTiers.find(tier => tier.id === save?.tier);
+  const savedTier = legacyTierIds[save?.tier] ?? save?.tier;
+  const tier = savedTier === mortalTier.id ? mortalTier : cultivationTiers.find(tier => tier.id === savedTier);
   const player = createPlayer(tier, {
     character,
     savedSkills:save?.skills ?? legacySkills,
@@ -75,10 +78,12 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   cultivation.progress = fraction(save?.cultivation?.progress);
   cultivation.breakthroughCount = count(save?.cultivation?.breakthroughCount);
   cultivation.breakthroughPills = count(save?.cultivation?.breakthroughPills);
-  cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots, cultivation.progress, player.tier);
+  cultivation.initiation = restoreIntroCultivation(save?.cultivation?.initiation ?? save?.journeys?.['tu-luyen'], player.spiritRoots, cultivation.progress, player.tier, save?.tier);
   cultivation.progress = cultivation.initiation.rootProgress[cultivation.initiation.element] ?? 0;
+  // Cảnh giới Luyện Khí lấy theo tầng cao nhất của các Linh căn.
+  if (player.spiritRoots.awakened) syncCultivationRealm(player);
   currency.linhThach = count(save?.currency?.linhThach);
-  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts);
+  player.stats = collectEquipmentStats(player.tier, equipment.equipped, equipment.enhancements, equipment.artifacts, cultivationBaseStats(player));
 
   const sect = save?.journeys?.['tong-mon'];
   const desert = save?.journeys?.['sa-mac'];

@@ -2,6 +2,28 @@ import {bindFiveElementsPanel,fiveElementsMarkup} from './five-elements-panel.js
 import { getSpiritRoot, spiritRoots, spiritRootUnlockCost } from '../characters/spirit-roots.js';
 import { spiritRootModifiers, spiritRootWeight } from '../characters/spirit-root-passives.js';
 import { setText } from './hud.js';
+import { calculateCombatPower } from '../skills/combat-stats.js';
+import { rootStatContributions, rootStatKeys } from '../characters/spirit-root-stats.js';
+import { spiritRootTalentFullLayer } from '../characters/spirit-root-passives.js';
+
+const statNames = {maxHp:'Máu', maxQi:'Chân khí', maxStamina:'Thể lực', attack:'Tấn công', defense:'Phòng ngự'};
+
+// Phần chỉ số và lực chiến mà từng Linh căn đang góp cho nhân vật.
+export function rootContributionView(player) {
+  if (!player?.spiritRoots?.awakened || !player.stats) return new Map();
+  const total = calculateCombatPower(player.stats);
+  return new Map(rootStatContributions(player).map(entry => {
+    const without = Object.fromEntries(Object.entries(player.stats).map(([key, value]) => [key, value - (entry.stats[key] ?? 0)]));
+    return [entry.id, {...entry, power:total - calculateCombatPower(without)}];
+  }));
+}
+
+export function rootContributionText(entry, foundation = false) {
+  const gains = rootStatKeys.filter(key => entry.stats[key] > 0).map(key => `+${entry.stats[key]} ${statNames[key]}`);
+  const where = foundation ? 'Đạo Cơ' : `Tầng ${entry.layer}`;
+  if (!gains.length) return `${where} · Chưa góp chỉ số. Tu lên tầng 2 để bắt đầu tăng chỉ số riêng.`;
+  return `${where} · ${gains.join(' · ')} · +${Math.max(0, entry.power)} lực chiến`;
+}
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 
 export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTrainingRoot, selectPrimaryRoot, awakenFiveElements}) {
@@ -45,6 +67,15 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
           <p data-spirit-root-talent-description></p>
           <p data-spirit-root-talent-effect></p>
         </div>
+        <div class="spirit-root-talent-card" data-spirit-root-growth hidden>
+          <header class="spirit-root-talent-heading">
+            <div>
+              <p class="spirit-root-label">Tu luyện riêng</p>
+              <h5 data-spirit-root-growth-title></h5>
+            </div>
+          </header>
+          <p data-spirit-root-growth-stats></p>
+        </div>
         <p class="spirit-root-preview" data-primary-root-hint hidden></p>
         <p class="spirit-root-preview" data-spirit-root-requirement hidden></p>
         <div class="cultivation-footer spirit-root-actions">
@@ -69,6 +100,9 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
   const talentDescription = find('data-spirit-root-talent-description');
   const effect = find('data-spirit-root-talent-effect');
   const weight = find('data-spirit-root-weight');
+  const growth = find('data-spirit-root-growth');
+  const growthTitle = find('data-spirit-root-growth-title');
+  const growthStats = find('data-spirit-root-growth-stats');
   const primary = find('data-select-primary-root');
   const primaryHint = find('data-primary-root-hint');
   const requirement = find('data-spirit-root-requirement');
@@ -81,6 +115,7 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
   let choosing = false, madeChoice = false, fragments = 0, canUnlock = false, busy = false;
   let previousProfile;
   let selectedId;
+  let contributions = new Map(), foundation = false;
 
   function rootRank(id) {
     if (!ownedIds.has(id)) return 'locked';
@@ -110,8 +145,15 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
     setText(choose, choosing ? `Xác nhận chọn ${root.name}` : training ? `Dẫn khí hệ ${root.name}` : `Mở Linh căn ${root.name}`);
     setText(talent, root.talent.name);
     setText(talentDescription, root.talent.description);
-    setText(weight, owned ? `${formatRootPercent(spiritRootWeight(previousProfile,id))} hiệu lực` : 'Xem trước · 100%');
-    const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id};
+    const layer = previousProfile?.rootLayers?.[id];
+    setText(weight, owned ? `${formatRootPercent(spiritRootWeight(previousProfile,id))} hiệu lực${Number.isFinite(layer) && !foundation ? ` · tầng ${layer}/${spiritRootTalentFullLayer}` : ''}` : 'Xem trước · tầng 9');
+    const contribution = owned ? contributions.get(id) : undefined;
+    growth.hidden = !contribution;
+    if (contribution) {
+      setText(growthTitle, contribution.rank === 0 ? 'Căn góp chính' : `Căn góp thứ ${contribution.rank + 1}`);
+      setText(growthStats, rootContributionText(contribution, foundation));
+    }
+    const reference = owned ? previousProfile : {awakened:true,rootIds:[id],primaryId:id,rootLayers:{[id]:spiritRootTalentFullLayer}};
     setText(effect, spiritRootEffectText(id,spiritRootModifiers(reference)));
     primary.hidden = choosing || rank !== 'secondary';
     primary.disabled = busy || !canChoosePrimary;
@@ -161,8 +203,10 @@ export function bindSpiritRootsPanel(section, {chooseFirst, unlockRoot, selectTr
 
   return function showSpiritRoots(profile, {
     testing = false, trainingLesson = false, canSelectPrimary = false,
-    choosingRoot = false, rootFragments = 0, unlockable = false
+    choosingRoot = false, rootFragments = 0, unlockable = false, player
   } = {}) {
+    contributions = rootContributionView(player);
+    foundation = player?.tier?.realmId === 'truc-co';
     training = trainingLesson;
     if (choosingRoot && !choosing) madeChoice = false;
     choosing = choosingRoot;

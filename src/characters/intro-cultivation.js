@@ -1,46 +1,118 @@
 import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapter-one.js';
 import { advanceCultivation } from './cultivation.js';
-import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
+import { cultivationTiers, foundationTier, mortalTier, perfectedTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
-import { pillCount, requiredPill, restoreAlchemy } from './alchemy.js';
+import { pillCount, protectionPillId, requiredPill, restoreAlchemy } from './alchemy.js';
+import { refreshPlayerStats } from './player.js';
 
 export const starterStones = 3;
 export const stoneDuration = 60;
 export const stoneMultiplier = 1.5;
 export const poolCultivationPerSecond = .001;
 export const fieldCultivationPerSecond = .00001;
-const extraTimePerRoot = .10;
 export const formatCultivationPercent = progress => `${progress === 1 ? 100 : Math.min(99, Math.floor(progress * 100 + 1e-10))}%`;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+
+// Tỷ lệ đột phá Trúc Cơ theo số Linh căn đã thức tỉnh.
+export const foundationChances = Object.freeze([.85, .70, .55, .42, .30]);
+// Mỗi lần thất bại cộng dồn thêm tỷ lệ cho lần sau, mất khi thành công.
+export const foundationFailureBonus = .05;
+export const foundationFailureBonusCap = .15;
+// Đủ Ngũ hành và đã thức tỉnh Ngũ Hành Hội Tụ.
+export const convergenceFoundationChance = .10;
+// Thất bại không có Hộ Mạch Đan: mọi Linh căn còn lại chừng này Tu vi tầng 9.
+export const foundationFailureProgress = .5;
+// Mảnh Linh Căn dư khi lên Trúc Cơ đổi ra Linh thạch.
+export const fragmentStonesOnFoundation = 1;
 
 export function cultivationRootCount(player) {
   return player.tier === mortalTier ? 1 : Math.max(1, player.spiritRoots.rootIds.length);
 }
 
-export function cultivationTimeMultiplier(rootCount) {
-  return 1 + (rootCount - 1) * extraTimePerRoot;
+// Mỗi Linh căn tu riêng với cùng tốc độ, mở sớm hay muộn đều như nhau.
+export function cultivationTimeMultiplier() {
+  return 1;
 }
 
-export function cultivationRate(inPool, rootCount = 1) {
-  const baseRate = inPool ? poolCultivationPerSecond : fieldCultivationPerSecond;
-  // Divide the layer's time budget evenly across its roots.
-  return baseRate * rootCount / cultivationTimeMultiplier(rootCount);
+export function cultivationRate(inPool) {
+  return inPool ? poolCultivationPerSecond : fieldCultivationPerSecond;
 }
 
-export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier = mortalTier) {
+export const cultivationRank = tier => cultivationTiers.indexOf(tier) + 1;
+
+// Tầng Luyện Khí của một Linh căn: 0 ở Phàm Nhân, 1 đến 9 ở Luyện Khí.
+export function rootCultivationLevel(player, id = player.cultivation.initiation.element) {
+  if (player.tier === mortalTier) return 0;
+  if (player.tier.realmId === 'truc-co') return qiRefiningMaxLevel;
+  const stored = player.cultivation.initiation.rootTiers?.[id];
+  return Number.isInteger(stored) ? Math.max(1, Math.min(qiRefiningMaxLevel, stored)) : Math.max(1, Math.min(qiRefiningMaxLevel, player.tier.level));
+}
+
+// Giữ tên cũ cho các chỗ gọi: hạng của căn chính là tầng của nó.
+export const rootCultivationRank = rootCultivationLevel;
+
+export function rootCultivationTier(player, id) {
+  const level = rootCultivationLevel(player, id);
+  return level > 0 ? qiRefiningTier(level) : mortalTier;
+}
+
+export function cultivationRootProgress(player, id = player.cultivation.initiation.element) {
+  const {cultivation} = player;
+  return cultivation.initiation.rootProgress?.[id] ?? (id === cultivation.initiation.element ? cultivation.progress : 0);
+}
+
+// Mọi Linh căn đều tầng 9 và đầy Tu vi: Luyện Khí Viên Mãn, sẵn sàng đột phá Trúc Cơ.
+export function allCultivationRootsFull(player) {
+  const roots = player.spiritRoots.rootIds;
+  return player.tier.realmId === 'luyen-khi' && roots.length > 0 &&
+    roots.every(id => rootCultivationLevel(player, id) === qiRefiningMaxLevel && cultivationRootProgress(player, id) === 1);
+}
+
+// Cảnh giới hiển thị là tầng cao nhất trong các Linh căn.
+export function qiRefiningRealm(player) {
+  if (allCultivationRootsFull(player)) return perfectedTier;
+  const highest = Math.max(1, ...player.spiritRoots.rootIds.map(id => rootCultivationLevel(player, id)));
+  return qiRefiningTier(highest);
+}
+
+// Cập nhật cảnh giới theo tầng các Linh căn. Không đổi Phàm Nhân và Trúc Cơ.
+export function syncCultivationRealm(player) {
+  if (player.tier.realmId !== 'luyen-khi') return false;
+  const tier = qiRefiningRealm(player);
+  if (tier === player.tier) return false;
+  player.tier = tier;
+  return true;
+}
+
+// Bản lưu cũ: hạng 10 và 11 (tầng 10, Viên Mãn) thành tầng 9 đầy Tu vi.
+function restoreRootLevel(stored, tier) {
+  if (tier === mortalTier) return 0;
+  if (tier.realmId === 'truc-co') return qiRefiningMaxLevel;
+  if (!Number.isInteger(stored) || stored < 1) return Math.min(qiRefiningMaxLevel, Math.max(1, tier.level));
+  return Math.min(qiRefiningMaxLevel, stored);
+}
+
+export function restoreIntroCultivation(saved, roots, legacyProgress = 0, tier = mortalTier, legacyTierId) {
   const learned = roots.awakened && saved?.learned === true;
   const element = roots.rootIds.includes(saved?.element) ? saved.element : roots.rootIds[0];
+  // Bản lưu cũ đi chung một cảnh giới: căn chưa lưu tầng thì theo cảnh giới đã lưu.
+  const legacyRank = legacyTierId === 'luyen-khi-10' ? 10 : legacyTierId === perfectedTier.id ? 11 : undefined;
+  const rootTiers = Object.fromEntries(roots.rootIds.map(id => {
+    const stored = saved?.rootTiers?.[id];
+    return [id, restoreRootLevel(Number.isInteger(stored) ? stored : legacyRank ?? tier.level, tier)];
+  }));
+  const rootProgress = Object.fromEntries(roots.rootIds.map(id => {
+    const stored = saved?.rootTiers?.[id];
+    const legacyFull = tier.realmId === 'luyen-khi' && ((Number.isInteger(stored) ? stored : legacyRank ?? 0) > qiRefiningMaxLevel);
+    return [id, legacyFull ? 1 : fraction(saved?.rootProgress ? saved.rootProgress[id] : id === element ? legacyProgress : 0)];
+  }));
+  const failures = saved?.foundationFailures;
   return {
     learned, practiced: learned && saved?.practiced === true, element,
     rootFragments: Number.isSafeInteger(saved?.rootFragments) && saved.rootFragments > 0 ? saved.rootFragments : 0,
-    rootTiers: Object.fromEntries(roots.rootIds.map(id => {
-      const rank = cultivationRank(tier);
-      const stored = saved?.rootTiers?.[id];
-      return [id, Number.isInteger(stored) && stored >= 0 && stored <= rank ? stored : rank];
-    })),
-    rootProgress: Object.fromEntries(roots.rootIds.map(id => [id,
-      fraction(saved?.rootProgress ? saved.rootProgress[id] : id === element ? legacyProgress : 0)])),
+    rootTiers, rootProgress,
     stoneTime: learned && Number.isFinite(saved?.stoneTime) ? Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, saved.stoneTime)) : 0,
+    ...(Number.isSafeInteger(failures) && failures > 0 ? {foundationFailures:Math.min(failures, 1000)} : {}),
     alchemy: restoreAlchemy(saved?.alchemy)
   };
 }
@@ -53,31 +125,16 @@ export function learnIntroCultivation(player) {
   return true;
 }
 
+// Sau Trúc Cơ, Linh căn không còn tách ra để tu riêng.
+export function separateRootCultivation(player) {
+  return player.tier.realmId !== 'truc-co';
+}
+
 export function selectCultivationElement(player, element) {
-  if (!player.cultivation.initiation.learned || !player.spiritRoots.rootIds.includes(element)) return false;
+  if (!player.cultivation.initiation.learned || !player.spiritRoots.rootIds.includes(element) || !separateRootCultivation(player)) return false;
   player.cultivation.initiation.element = element;
   player.cultivation.progress = cultivationRootProgress(player, element);
   return true;
-}
-
-export function cultivationRootProgress(player, id = player.cultivation.initiation.element) {
-  const {cultivation} = player;
-  return cultivation.initiation.rootProgress?.[id] ?? (id === cultivation.initiation.element ? cultivation.progress : 0);
-}
-
-export const cultivationRank = tier => cultivationTiers.indexOf(tier) + 1;
-
-export function rootCultivationRank(player, id = player.cultivation.initiation.element) {
-  return player.cultivation.initiation.rootTiers?.[id] ?? cultivationRank(player.tier);
-}
-
-export function rootCultivationTier(player, id) {
-  return cultivationTiers[rootCultivationRank(player,id) - 1] ?? mortalTier;
-}
-
-export function allCultivationRootsFull(player) {
-  const roots = player.spiritRoots.rootIds;
-  return roots.length > 0 && roots.every(id => rootCultivationRank(player,id) === cultivationRank(player.tier) && cultivationRootProgress(player,id) === 1);
 }
 
 export function startCultivationStone(player, count = 1) {
@@ -89,64 +146,124 @@ export function startCultivationStone(player, count = 1) {
   return true;
 }
 
-export function cultivationTick(progress, stoneTime, dt, inPool, rootCount = 1) {
-  const rate = cultivationRate(inPool, rootCount);
+export function cultivationTick(progress, stoneTime, dt, inPool) {
+  const rate = cultivationRate(inPool);
   const boosted = inPool ? Math.min(dt, stoneTime, (1 - progress) / (rate * stoneMultiplier)) : 0;
   const next = progress + (dt + boosted * (stoneMultiplier - 1)) * rate;
   return {progress:next >= 1 - 1e-12 ? 1 : next, stoneTime:Math.max(0, stoneTime - boosted)};
 }
 
-export function practiceCultivation(player, dt, inPool = false, rootCount = cultivationRootCount(player)) {
+export function practiceCultivation(player, dt, inPool = false) {
   const {cultivation} = player;
   const practice = cultivation.initiation;
   if (!canCultivateTier(player) || !player.spiritRoots.rootIds.includes(practice.element) ||
       cultivation.progress >= 1 || !(dt > 0)) return false;
-  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool, rootCount);
+  const next = cultivationTick(cultivation.progress, practice.stoneTime, dt, inPool);
   cultivation.progress = next.progress;
   (practice.rootProgress ??= {})[practice.element] = next.progress;
   practice.stoneTime = next.stoneTime;
   practice.practiced = true;
+  // Căn cuối cùng đầy ở tầng 9 thì thành Luyện Khí Viên Mãn. Chỉ số không đổi.
+  syncCultivationRealm(player);
   return true;
 }
 
+// Tỷ lệ đột phá Trúc Cơ và từng phần cộng vào, để giao diện giải thích rõ.
+export function foundationChance(player) {
+  const count = Math.max(1, player.spiritRoots.rootIds.length);
+  const base = foundationChances[Math.min(foundationChances.length, count) - 1];
+  const failures = player.cultivation.initiation.foundationFailures ?? 0;
+  const persistence = Math.min(foundationFailureBonusCap, failures * foundationFailureBonus);
+  const convergence = player.spiritRoots.convergenceAwakened === true ? convergenceFoundationChance : 0;
+  return {base, persistence, convergence, total:Math.min(1, base + persistence + convergence), roots:count, failures};
+}
+
 export function practiceAdvancePlan(player) {
-  const {element} = player.cultivation.initiation;
-  const rank = cultivationRank(player.tier);
-  const rootRank = rootCultivationRank(player, element);
-  const catchUp = rootRank < rank;
-  const from = catchUp ? rootCultivationTier(player,element) : player.tier;
-  const next = cultivationTiers[cultivationRank(from)];
-  const pill = requiredPill(from);
-  if (!pill || !next) return;
-  const level = next.level;
-  const cost = from !== mortalTier && next.realmId === 'luyen-khi' && level >= 2 && level <= 9
-    ? ((level - 1) % 3 + 1) * (catchUp ? 1 : player.spiritRoots.rootIds.length) : 1;
-  return {pill, cost, next, catchUp, element};
+  if (player.tier === foundationTier || player.tier.realmId === 'truc-co') return;
+  const {rootIds} = player.spiritRoots;
+  const chosen = player.cultivation.initiation.element;
+  const element = rootIds.includes(chosen) ? chosen : rootIds[0];
+  if (player.tier === mortalTier) {
+    return {kind:'first', pill:requiredPill(mortalTier), cost:1, next:cultivationTiers[0], element, catchUp:false};
+  }
+  const level = rootCultivationLevel(player, element);
+  if (level >= qiRefiningMaxLevel) {
+    return {kind:'foundation', pill:requiredPill(perfectedTier), cost:1, next:foundationTier, element, catchUp:false,
+      chance:foundationChance(player), protection:{id:protectionPillId, owned:pillCount(player, protectionPillId)}};
+  }
+  const next = qiRefiningTier(level + 1);
+  // Giá đan của mỗi Linh căn như nhau, mở sớm hay mở muộn.
+  const cost = next.level >= 2 ? (next.level - 1) % 3 + 1 : 1;
+  return {kind:'root', pill:requiredPill(qiRefiningTier(level)), cost, next, element, catchUp:false};
 }
 
 export function canPracticeAdvance(player) {
   const plan = practiceAdvancePlan(player);
-  return Boolean(plan && canCultivateTier(player) && canFinishCultivationTraining(player) &&
-    (player.tier === mortalTier || (plan.catchUp ? player.cultivation.progress === 1 : allCultivationRootsFull(player))) &&
-    pillCount(player,plan.pill.id) >= plan.cost);
+  if (!plan || !canCultivateTier(player) || !canFinishCultivationTraining(player)) return false;
+  const ready = plan.kind === 'first' ? true
+    : plan.kind === 'foundation' ? allCultivationRootsFull(player)
+    : cultivationRootProgress(player, plan.element) === 1;
+  return ready && pillCount(player, plan.pill.id) >= plan.cost;
 }
 
-export function advanceFromPractice(hero, inPool) {
+function finishFoundation(player) {
+  const practice = player.cultivation.initiation;
+  delete practice.foundationFailures;
+  if (practice.rootFragments > 0 && grantSpiritStones(player, practice.rootFragments * fragmentStonesOnFoundation)) practice.rootFragments = 0;
+  practice.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, qiRefiningMaxLevel]));
+  practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, 0]));
+  practice.stoneTime = 0;
+  player.cultivation.progress = 0;
+}
+
+// Kết quả: 'advanced' (lên tầng), 'breakthrough' (lên Trúc Cơ), 'breakthrough-failed', hoặc false nếu chưa đủ điều kiện.
+// protect: dùng Hộ Mạch Đan để giữ Tu vi nếu đột phá thất bại. roll trả về số trong [0, 1).
+export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.random} = {}) {
   const {player} = hero;
   if (!canPracticeAdvance(player) || (player.tier === mortalTier && !inPool)) return false;
-  const {pill, cost, next, catchUp, element} = practiceAdvancePlan(player);
+  const plan = practiceAdvancePlan(player);
   const {cultivation} = player;
   const practice = cultivation.initiation;
-  if (catchUp) {
-    (practice.rootTiers ??= {})[element] = cultivationRank(next);
-    (practice.rootProgress ??= {})[element] = 0;
-    cultivation.progress = 0;
-  } else {
-    const result = advanceCultivation(hero, {stabilized:true, storyReady:true, breakthroughSucceeded:true, introPillUsed:player.tier === mortalTier});
-    if (result !== 'advanced' && result !== 'breakthrough') return false;
-    practice.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id,cultivationRank(player.tier)]));
-    practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id,0]));
+  const pills = practice.alchemy.pills;
+
+  if (plan.kind === 'first') {
+    const result = advanceCultivation(hero, {introPillUsed:true});
+    if (result !== 'advanced') return false;
+    practice.rootTiers = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, 1]));
+    practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, 0]));
+    pills[plan.pill.id] -= plan.cost;
+    refreshPlayerStats(hero);
+    return 'advanced';
   }
-  if (pill.id !== 'truc-co') practice.alchemy.pills[pill.id] -= cost;
-  return true;
+
+  if (plan.kind === 'root') {
+    (practice.rootTiers ??= {})[plan.element] = plan.next.level;
+    (practice.rootProgress ??= {})[plan.element] = 0;
+    cultivation.progress = 0;
+    pills[plan.pill.id] -= plan.cost;
+    syncCultivationRealm(player);
+    refreshPlayerStats(hero);
+    return 'advanced';
+  }
+
+  // Đột phá Trúc Cơ: thành hay bại đều mất một Trúc Cơ Đan.
+  const shielded = protect === true && (pills[protectionPillId] ?? 0) > 0;
+  const success = roll() < plan.chance.total;
+  cultivation.breakthroughPills--;
+  if (success) {
+    cultivation.breakthroughCount++;
+    finishFoundation(player);
+    player.tier = foundationTier;
+    refreshPlayerStats(hero);
+    return 'breakthrough';
+  }
+  practice.foundationFailures = (practice.foundationFailures ?? 0) + 1;
+  if (shielded) pills[protectionPillId]--;
+  else {
+    practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, foundationFailureProgress]));
+    cultivation.progress = foundationFailureProgress;
+  }
+  syncCultivationRealm(player);
+  refreshPlayerStats(hero);
+  return 'breakthrough-failed';
 }

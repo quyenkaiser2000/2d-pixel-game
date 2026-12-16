@@ -1,3 +1,4 @@
+import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {activeArtifact, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
@@ -41,7 +42,7 @@ function halo() {
 
 function previewPower(player,id,level) {
   const {equipped,enhancements}=player.equipment;
-  return calculateCombatPower(collectEquipmentStats(player.tier,equipped,enhancements,{active:id,levels:{[id]:level}}));
+  return calculateCombatPower(collectEquipmentStats(player.tier,equipped,enhancements,{active:id,levels:{[id]:level}}, cultivationBaseStats(player)));
 }
 
 export function bindArtifactPanel(panel,act) {

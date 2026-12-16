@@ -349,6 +349,7 @@ test('Hỏa tăng sát thương nhịp mở khi Kiếm Khí đánh Tuyết Lang 
 });
 
 test('Thủy tăng hồi Chân khí tự nhiên và giữ độ trễ sau khi thi triển', () => {
+  // Phàm Nhân: Linh căn tính như tầng 1, thiên phú được 1/9 hiệu lực.
   const {combat, hero, advanceFrames} = prepareCombat();
   const draws = [0,.45].values();
   assert.deepEqual(hero.player.awakenSpiritRoots(() => draws.next().value).rootIds, ['thuy']);
@@ -357,12 +358,13 @@ test('Thủy tăng hồi Chân khí tự nhiên và giữ độ trễ sau khi th
   advanceFrames(59);
   assert.equal(hero.qi, 30);
   advanceFrames(21);
-  assert.ok(Math.abs(hero.qi - 32.52) < 1e-9, String(hero.qi));
+  assert.ok(Math.abs(hero.qi - (30 + 2.1 * (1 + .2 / 9))) < 1e-9, String(hero.qi));
 });
 
 test('Mộc hồi chậm trong giao tranh và tăng hồi máu khi đã ngồi thiền', t => {
   let now = 1000;
   t.mock.method(performance, 'now', () => now);
+  // Phàm Nhân: Linh căn tính như tầng 1, thiên phú được 1/9 hiệu lực.
   const {combat, hero} = prepareCombat();
   const draws = [0,.25].values();
   assert.deepEqual(hero.player.awakenSpiritRoots(() => draws.next().value).rootIds, ['moc']);
@@ -376,12 +378,12 @@ test('Mộc hồi chậm trong giao tranh và tăng hồi máu khi đã ngồi t
     now += 50;
     combat.update(.05);
   }
-  assert.ok(Math.abs(hero.hp - 70.5) < 1e-9, String(hero.hp));
+  assert.ok(Math.abs(hero.hp - (70 + .5 / 9)) < 1e-9, String(hero.hp));
   now += 5100;
   assert.equal(combat.toggleMeditation(), true);
   const before = hero.hp;
   combat.advanceAmbient(1);
-  assert.ok(Math.abs(hero.hp - before - 12.5) < 1e-9, String(hero.hp));
+  assert.ok(Math.abs(hero.hp - before - 10 * (1 + .25 / 9)) < 1e-9, String(hero.hp));
 });
 
 test('Phòng ngự giảm sát thương theo tỷ lệ và đòn trúng gây ít nhất 1 sát thương', () => {

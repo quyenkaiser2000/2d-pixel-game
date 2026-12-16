@@ -8,7 +8,7 @@ import { restorePlayer } from '../src/characters/player-save.js';
 import { calculateCombatPower, calculateHitDamage, calculateSwordComboDamage } from '../src/skills/combat-stats.js';
 
 const startingTier = cultivationTiers[0];
-const tenthTier = cultivationTiers[9];
+const ninthTier = cultivationTiers[8];
 
 function createHero(tier) {
   const player = createPlayer(tier);
@@ -22,12 +22,14 @@ test('Bảng chỉ số và chiến lực gốc theo tầng khớp các mốc đ
   assert.deepEqual(statsByTier, [
     [100, 60, 100, 10, 3], [110, 66, 100, 11, 4], [122, 73, 105, 12, 5],
     [224, 110, 110, 23, 8], [248, 121, 115, 25, 9], [275, 133, 120, 28, 10],
-    [505, 190, 125, 51, 14], [560, 209, 130, 56, 16], [620, 230, 135, 62, 18],
-    [685, 253, 140, 68, 20], [1240, 360, 145, 124, 28], [2250, 540, 160, 235, 40]
+    [560, 209, 130, 56, 16], [835, 274, 138, 83, 21], [1240, 360, 145, 124, 28],
+    [1240, 360, 145, 124, 28], [2250, 540, 160, 235, 40]
   ]);
   const scores = cultivationTiers.map(tier => calculateCombatPower(tier.stats));
-  assert.deepEqual(scores, [100, 110, 121, 224, 246, 278, 514, 575, 646, 723, 1382, 2774]);
-  for (const index of [2, 5, 9, 10]) {
+  assert.deepEqual(scores, [100, 110, 121, 224, 246, 278, 575, 883, 1382, 1382, 2774]);
+  // Luyện Khí chỉ còn 9 tầng, Viên Mãn là trạng thái mọi căn tầng 9 đầy Tu vi.
+  assert.equal(cultivationTiers.filter(tier => tier.realmId === 'luyen-khi' && tier !== perfectedTier).length, 9);
+  for (const index of [2, 5, 9]) {
     const ratio = scores[index + 1] / scores[index];
     assert.ok(ratio >= 1.8 && ratio <= 2.1, cultivationTiers[index + 1].label);
   }
@@ -44,7 +46,7 @@ test('Kiếm Khí (một phần năm sát thương) cần 14 combo để hạ m�
   assert.equal(Math.ceil(stats.maxHp / damage), 14);
 });
 
-test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và đặt lại tiến độ', () => {
+test('Tiến cảnh từ tầng 1 đến tầng 9 yêu cầu đầy tu vi và đặt lại tiến độ', () => {
   const hero = createHero(startingTier);
   const {player} = hero;
   const {cultivation} = player;
@@ -53,7 +55,7 @@ test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và �
   assert.equal(player.tier, startingTier);
   assert.equal(cultivation.progress, .99);
 
-  for (const tier of cultivationTiers.slice(1, 10)) {
+  for (const tier of cultivationTiers.slice(1, 9)) {
     cultivation.progress = 1;
     assert.equal(advanceCultivation(hero), 'advanced');
     assert.equal(player.tier, tier);
@@ -64,53 +66,33 @@ test('Tiến cảnh từ tầng 1 đến tầng 10 yêu cầu đầy tu vi và �
   assert.equal(hero.hp, 100);
 });
 
-test('Luyện đủ mọi căn ở Linh Trì tốn thêm 10% thời gian mỗi căn kể từ Luyện Khí', () => {
+test('Mỗi Linh căn tu riêng cùng một tốc độ, có bao nhiêu căn cũng vậy', () => {
   const elements = ['kim', 'moc', 'thuy', 'hoa', 'tho'];
-  for (const [index, totalSeconds] of [1000, 1100, 1200, 1300, 1400].entries()) {
-    const rootIds = elements.slice(0, index + 1);
+  for (let count = 1; count <= elements.length; count++) {
+    const rootIds = elements.slice(0, count);
     const {player} = restorePlayer({tier:startingTier.id,
       spiritRoots:{awakened:true, rootIds}, cultivation:{initiation:{learned:true, element:'kim'}}});
-    const secondsPerRoot = totalSeconds / rootIds.length;
     for (const element of rootIds) {
       assert.equal(selectCultivationElement(player, element), true);
       assert.equal(player.cultivation.progress, 0);
-      assert.equal(practiceCultivation(player, secondsPerRoot - 1, true), true);
-      assert.ok(player.cultivation.progress < 1, `${element} đầy sớm khi có ${rootIds.length} căn`);
+      assert.equal(practiceCultivation(player, 999, true), true);
+      assert.ok(player.cultivation.progress < 1, `${element} đầy sớm khi có ${count} căn`);
       assert.equal(practiceCultivation(player, 1, true), true);
-      assert.equal(player.cultivation.progress, 1, `${element} chưa đầy khi có ${rootIds.length} căn`);
+      assert.equal(player.cultivation.progress, 1, `${element} chưa đầy khi có ${count} căn`);
     }
-    assert.equal(allCultivationRootsFull(player), true);
+    // Đầy tầng 1 chưa phải Viên Mãn: Viên Mãn cần mọi căn ở tầng 9.
+    assert.equal(allCultivationRootsFull(player), false);
   }
 });
 
-test('Viên Mãn cần ổn định căn cơ, Trúc Cơ cần chính tuyến và tiêu hao đúng một viên đan mỗi lần thử', () => {
-  const hero = createHero(tenthTier);
+test('Luyện Khí tầng 9 lên Viên Mãn bằng đường cũ vẫn cần ổn định căn cơ', () => {
+  const hero = createHero(ninthTier);
   const {player} = hero;
-  const {cultivation} = player;
-  cultivation.progress = 1;
+  player.cultivation.progress = 1;
   assert.equal(advanceCultivation(hero), 'need-stability');
   assert.equal(advanceCultivation(hero, {stabilized:true}), 'advanced');
   assert.equal(player.tier, perfectedTier);
-
-  cultivation.progress = 1;
-  assert.equal(advanceCultivation(hero, {breakthroughSucceeded:true}), 'need-story');
-  assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'need-pill');
-  cultivation.breakthroughPills = 2;
-  assert.equal(advanceCultivation(hero, {storyReady:true}), 'need-result');
-  assert.equal(cultivation.breakthroughPills, 2);
-  assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:false}), 'breakthrough-failed');
-  assert.equal(cultivation.breakthroughPills, 1);
-  assert.equal(cultivation.progress, 1);
-  assert.equal(cultivation.breakthroughCount, 0);
-  assert.equal(player.tier, perfectedTier);
   assert.equal(calculateCombatPower(player.stats), 1382);
-
-  assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'breakthrough');
-  assert.equal(player.tier, foundationTier);
-  assert.equal(cultivation.progress, 0);
-  assert.equal(cultivation.breakthroughCount, 1);
-  assert.equal(cultivation.breakthroughPills, 0);
-  assert.equal(advanceCultivation(hero, {storyReady:true, breakthroughSucceeded:true}), 'max-tier');
 });
 
 test('Đổi mốc cảnh giới giới hạn tài nguyên theo trần mới và giữ nguyên lượng hiện có khi trần tăng', () => {

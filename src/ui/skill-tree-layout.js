@@ -58,40 +58,56 @@ function connection(from, to) {
   if (from.y === to.y) {
     const dir = Math.sign(dest - x);
     const end = dest - dir * (to.radius + 9);
-    return 'M' + (x + dir * (from.radius + 6)) + ' ' + from.cy + 'H' + end +
-      'm' + (-dir * 5) + ' -4l' + (dir * 5) + ' 4 ' + (-dir * 5) + ' 4';
+    const route = 'M' + (x + dir * (from.radius + 6)) + ' ' + from.cy + 'H' + end;
+    const arrow = 'm' + (-dir * 5) + ' -4l' + (dir * 5) + ' 4 ' + (-dir * 5) + ' 4';
+    return {route, arrow};
   }
   const y = from.bottom + 3, end = to.y - 7;
   const mid = Math.round((y + end) / 2);
   const r = Math.min(9, Math.max(0, mid - y - 2)), turn = Math.sign(dest - x) * r;
-  return 'M' + x + ' ' + y + (x === dest ? '' :
+  const route = 'M' + x + ' ' + y + (x === dest ? '' :
     'V' + (mid - r) + 'Q' + x + ' ' + mid + ' ' + (x + turn) + ' ' + mid +
     'H' + (dest - turn) + 'Q' + dest + ' ' + mid + ' ' + dest + ' ' + (mid + r)) +
-    'V' + end + 'm-4 -5l4 5 4 -5';
+    'V' + end;
+  return {route, arrow:'m-4 -5l4 5 4 -5'};
 }
 
-export function drawConnections(svg, nodes, selected, trail) {
-  const box = svg.getBoundingClientRect();
+export function drawConnections(layer, nodes, selected, trail) {
+  const svg = layer.querySelector('svg');
+  const box = layer.getBoundingClientRect();
   if (!box.width) return;
   const positions = new Map();
-  for (const button of svg.parentElement.querySelectorAll('[data-tree-node]')) {
+  for (const button of layer.parentElement.querySelectorAll('[data-tree-node]')) {
     const icon = button.querySelector('.skills-art').getBoundingClientRect();
     positions.set(button.dataset.treeNode, {
       x:Math.round(icon.left + icon.width / 2 - box.left), y:Math.round(icon.top - box.top),
       cy:Math.round(icon.top + icon.height / 2 - box.top), radius:icon.width / 2,
-      bottom:Math.round(button.getBoundingClientRect().bottom - box.top)
+      bottom:Math.round(button.getBoundingClientRect().bottom - box.top),
+      learned:button.dataset.state === 'learned'
     });
   }
-  const paths = [];
+  const paths = [], sparks = [];
   for (const [id, node] of nodes) {
     for (const parent of node.requires) {
       if (!positions.has(parent) || !positions.has(id)) continue;
       const path = document.createElementNS(svg.namespaceURI, 'path');
-      path.setAttribute('d', connection(positions.get(parent), positions.get(id)));
+      const target = positions.get(id);
+      const {route, arrow} = connection(positions.get(parent), target);
+      const active = id === selected || trail.has(id);
+      path.setAttribute('d', route + arrow);
       path.dataset.to = id;
-      if (id === selected || trail.has(id)) path.classList.add('on-route');
+      path.classList.toggle('on-route', active);
       paths.push(path);
+
+      // Use the same measured route for the light sprite, stopping before the arrowhead.
+      if (!active && !target.learned) continue;
+      const spark = document.createElement('span');
+      spark.className = active ? 'skills-spark is-gold' : 'skills-spark';
+      spark.style.offsetPath = 'path("' + route + '")';
+      spark.style.animationDelay = (-.57 * sparks.length) + 's';
+      sparks.push(spark);
     }
   }
   svg.replaceChildren(...paths);
+  layer.replaceChildren(svg, ...sparks);
 }

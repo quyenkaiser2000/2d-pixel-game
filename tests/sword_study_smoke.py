@@ -43,6 +43,11 @@ def study(page, url, touch):
         expect(panel.locator('.skills-hotbar')).to_be_hidden()
         activate(panel.locator('[data-tree-node="van-kiem-quy-tong"]'))
         expect(panel.locator('path.on-route')).to_have_count(2)
+        expect(panel.locator('.skills-spark.is-gold')).to_have_count(2)
+        page.emulate_media(reduced_motion='reduce')
+        expect(panel.locator('.skills-spark:visible')).to_have_count(0)
+        expect(panel.locator('path.on-route').first).to_be_visible()
+        page.emulate_media(reduced_motion='no-preference')
         expect(panel.locator('[data-tree-node="ngu-kiem-phi-hong"]')).to_have_class('skills-tree-node on-route')
         activate(panel.locator('[data-tree-open]'))
         expect(panel.locator('[data-skills-name]')).to_have_text('Vạn Kiếm Quy Tông')
@@ -69,6 +74,20 @@ def study(page, url, touch):
         }}""")
     page.goto(url + '#khe-truc')
     open_book()
+    # The banner, tabs and discipline picker must leave all buttons reachable.
+    assert dialog.evaluate(r"""async dialog => {
+      await document.fonts.ready;
+      const header = dialog.querySelector('.hud-dialog-heading');
+      const art = getComputedStyle(header, '::before').backgroundImage;
+      const image = new Image();
+      image.src = art.match(/url\("([^"]+)"\)/)?.[1] ?? '';
+      await image.decode();
+      const items = dialog.querySelectorAll('.hud-dialog-close, .skill-paths button, .skills-pages button');
+      return [...items].every(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+    }"""), 'Banner tải được và các nút điều hướng đều bấm được'
     if touch:
         expect(panel.locator('[data-skills-xp]')).to_have_text('15 / 60 điểm')
         activate(panel.locator('[data-skill-entry="tang-phong-bo"]'))

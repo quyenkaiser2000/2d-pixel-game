@@ -67,7 +67,7 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
     </div>
     <div class="skills-tree-scroll">
       <div class="skills-tree-grid" data-tree-grid role="group" aria-label="Sơ đồ kỹ năng">
-        <svg class="skills-tree-links" aria-hidden="true"></svg>
+        <div class="skills-tree-links" aria-hidden="true"><svg></svg></div>
       </div>
       <div class="skills-future" hidden></div>
       <aside class="skills-tree-preview" data-tree-preview hidden aria-live="polite"></aside>
@@ -78,7 +78,7 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
     </footer>`;
   const picker = container.querySelector('[data-tree-section]');
   const grid = container.querySelector('[data-tree-grid]');
-  const links = grid.querySelector('svg');
+  const links = grid.querySelector('.skills-tree-links');
   const scroll = container.querySelector('.skills-tree-scroll');
   const future = container.querySelector('.skills-future');
   const preview = container.querySelector('[data-tree-preview]');

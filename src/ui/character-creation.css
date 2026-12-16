@@ -473,3 +473,24 @@
   background: radial-gradient(ellipse at 55% 76%, #556e9a62, transparent 63%),
     linear-gradient(#172239, #253853 79%, #1a2939);
 }
+
+.creation-style {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.creation-style label {
+  flex: 1;
+  padding: 7px 2px;
+  border: 1px solid #8b7757;
+  background: #10262c;
+  text-align: center;
+  cursor: pointer;
+  font-size: .92rem;
+}
+.creation-style input { accent-color: #87debf }
+.creation-style label:has(:checked) {
+  background: #214843;
+  color: #ffe5ac;
+  border-color: #e8c48a;
+}

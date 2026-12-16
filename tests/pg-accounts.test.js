@@ -61,6 +61,7 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual((await submissions[0].json()).character, {name:'Minh Hạ', appearance:'male', skin:'default'});
   assert.equal((await call('character', {...oldSetup, body:{name:'Linh Chi', appearance:'female'}})).status, 409);
   assert.equal((await call('character/skin', {method:'PUT', token:oldToken, body:{skin:'truc-anh'}})).status, 400);
+  assert.equal((await call('character/skin', {method:'PUT', token:oldToken, body:{skin:'thanh-ngoc'}})).status, 200);
   const azure = await call('character/skin', {method:'PUT', token:oldToken, body:{skin:'lam-phong'}});
   assert.equal(azure.status, 200);
   assert.equal((await azure.json()).character.skin, 'lam-phong');
@@ -113,7 +114,8 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await call('register', {method:'POST', body:credentials})).status, 409);
   const token = registered.headers.get('set-cookie').split(';')[0];
   const status = async (path, method, body) => (await call(path, {method, token, body})).status;
-  assert.equal(await status('character', 'POST', {name:'Linh Vũ', appearance:'female'}), 201);
+  assert.equal(await status('character', 'POST', {name:'Linh Vũ', appearance:'female', skin:'thanh-ngoc'}), 201);
+  assert.equal((await (await call('account', {token})).json()).account.character.skin, 'thanh-ngoc');
   assert.equal(await status('character/skin', 'PUT', {skin:'nguyet-hoa'}), 200);
   assert.equal(await status('character/skin', 'PUT', {skin:'truc-anh'}), 200);
   assert.equal(await status('character/skin', 'PUT', {skin:'lam-phong'}), 400);

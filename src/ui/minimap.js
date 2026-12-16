@@ -135,6 +135,9 @@ function drawMarkers(ctx,items,x,y,scale,whole) {
 export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
   const mini = {ctx:miniCanvas.getContext('2d')};
   const overview = {ctx:mapCanvas.getContext('2d')};
+  for(const view of [mini,overview]) {
+    view.ctx.canvas.addEventListener?.('contextrestored',()=>{ view.previous=null; });
+  }
   let world, raster, landmarks, mapId, revision;
   bossIcon.addEventListener('load', () => { mini.previous = null; overview.previous = null; });
 

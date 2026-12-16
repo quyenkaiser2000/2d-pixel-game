@@ -317,7 +317,18 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
 }
 
 export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
-  const cache=new Map(), renderTile=createTerrainTileRenderer(land,cliffImage);
+  const cache=new Map();
+  let renderTile=createTerrainTileRenderer(land,cliffImage),screen,invalid=false;
+  function invalidate(event) {
+    if(event.target===screen || event.target===composite) invalid=true;
+  }
+  function clearSurfaces() {
+    visible=undefined;
+    composite=undefined;
+    missing.clear();
+    for(const tile of cache.values()) tile.close?.();
+    cache.clear();
+  }
   // One composite canvas, reused, covering the visible tiles plus a margin of
   // one tile. New margin tiles stay in the worker cache until they enter
   // view, so arrivals don't repeatedly invalidate the full GPU texture.
@@ -413,6 +424,8 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     if(!composite || composite.width<width || composite.height<height) {
       composite=canvas(Math.max(width,composite?.width ?? 0),Math.max(height,composite?.height ?? 0));
       composite.dataset.map='tong-mon';
+      composite.addEventListener?.('contextlost',invalidate);
+      composite.addEventListener?.('contextrestored',invalidate);
     }
     composite.getContext('2d').clearRect(0,0,composite.width,composite.height);
     missing.clear();
@@ -426,6 +439,18 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   }
 
   function drawGround(ctx,x,y,w,h,dx=0,dy=-1) {
+    if(screen!==ctx.canvas) {
+      screen?.removeEventListener?.('contextrestored',invalidate);
+      screen=ctx.canvas;
+      screen?.addEventListener?.('contextrestored',invalidate);
+    }
+    // A restored 2D canvas is blank even when the camera bounds still match.
+    if(invalid) {
+      clearSurfaces();
+      renderTile=createTerrainTileRenderer(land,cliffImage);
+      previousBounds='';
+      invalid=false;
+    }
     const x0=Math.max(0,Math.floor(x/tileSize)),y0=Math.floor(y/tileSize);
     const x1=Math.min(tileColumns-1,Math.ceil((x+w)/tileSize)-1);
     const y1=Math.min(tileRows-1,Math.ceil((y+h)/tileSize)-1);
@@ -457,11 +482,9 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   function dispose() {
     disposed=true;
     stopWorker();
-    visible=undefined;
-    composite=undefined;
-    missing.clear();
-    for(const tile of cache.values()) tile.close?.();
-    cache.clear();
+    screen?.removeEventListener?.('contextrestored',invalidate);
+    screen=undefined;
+    clearSurfaces();
   }
 
   start();

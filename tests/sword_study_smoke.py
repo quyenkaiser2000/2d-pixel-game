@@ -29,11 +29,24 @@ def study(page, url, touch):
     third = panel.locator('[data-passive-slot="3"]')
     presets = panel.locator('[data-skill-loadout]')
 
+    book = panel.locator('[data-skills-page="book"]')
+    build = panel.locator('[data-skills-page="build"]')
+
     def open_book():
         ready(page, 'khe-truc', timeout=30000)
         expect(page.locator('#map-transition')).to_be_hidden(timeout=15000)
         activate(shortcut)
         expect(panel).to_be_visible()
+        expect(panel.locator('[data-tree-grid] [data-tree-node]')).to_have_count(13)
+        expect(panel.locator('.skills-tree-scroll')).to_be_visible()
+        expect(panel.locator('.skills-stage')).to_be_hidden()
+        expect(panel.locator('.skills-hotbar')).to_be_hidden()
+        activate(panel.locator('[data-tree-node="van-kiem-quy-tong"]'))
+        expect(panel.locator('path.on-route')).to_have_count(2)
+        expect(panel.locator('[data-tree-node="ngu-kiem-phi-hong"]')).to_have_class('skills-tree-node on-route')
+        activate(panel.locator('[data-tree-open]'))
+        expect(panel.locator('[data-skills-name]')).to_have_text('Vạn Kiếm Quy Tông')
+        activate(panel.locator('[data-skill-entry="kiem-khi"]'))
         expect(panel.locator('[data-skill-entry]')).to_have_count(13)
         expect(panel.locator('[data-passive-slot]')).to_have_count(3)
         expect(panel.locator('[data-skill-slot="1"]')).to_have_attribute('data-slot-state', 'fixed')
@@ -42,6 +55,11 @@ def study(page, url, touch):
         for box in (dialog, panel, panel.locator('.skills-hotbar'), panel.locator('.skills-passivebar')):
             assert box.evaluate('el => el.scrollWidth <= el.clientWidth + 1')
 
+    page.add_init_script("""if (!localStorage.getItem("luyen-kiem:journey:v1:thanh-van")) {
+      localStorage.setItem("luyen-kiem:journey:v1:thanh-van",JSON.stringify({
+        tier:"luyen-khi-1",journeys:{"chuong-1":{flags:["drill","guide-skills"]}}
+      }));
+    }""")
     if touch:
         # A veteran keeps a high-tier skill even before meeting the new study conditions.
         page.add_init_script(f"""if (!localStorage.getItem('{STORAGE}')) {{
@@ -82,9 +100,11 @@ def study(page, url, touch):
         expect(presets.nth(1)).to_be_disabled()
         expect(panel.locator('[data-skills-combat-lock]')).to_be_visible()
         expect(presets.nth(1)).to_be_enabled(timeout=7500)
+        activate(book)
         activate(panel.locator('[data-skill-kind="active"]'))
         expect(panel.locator('[data-skills-xp]')).to_have_text('4 / 15 điểm')
 
+    activate(book)
     activate(passive_tab)
     expect(panel.locator('[data-skill-entry]')).to_have_count(6)
     activate(passive)
@@ -96,8 +116,8 @@ def study(page, url, touch):
     expect(first).to_contain_text('Dẫn Khí Quy Kiếm')
     activate(presets.nth(1))
     expect(first).to_have_attribute('data-slot-state', 'filled')
-    activate(assign)
     activate(third)
+    activate(passive)
     expect(first).to_have_attribute('data-slot-state', 'empty')
     activate(presets.nth(2))
     activate(panel.locator('[data-skills-action="remove"]'))
@@ -107,6 +127,7 @@ def study(page, url, touch):
     open_book()
     if not touch:
         expect(panel.locator('[data-skills-xp]')).to_have_text('4 / 15 điểm')
+    activate(build)
     expect(presets.nth(2)).to_have_attribute('aria-pressed', 'true')
     expect(panel.locator('[data-passive-slot][data-slot-state="filled"]')).to_have_count(0)
     activate(presets.nth(1))
@@ -140,6 +161,7 @@ def sword_intent(page, touch):
         expect(meter).to_be_visible()
         expect(meter).to_have_js_property('value', 0)
         activate(shortcut)
+        activate(panel.locator('[data-skills-page="book"]'))
         activate(panel.locator('[data-skill-entry="van-kiem-quy-tong"]'))
         expect(panel.locator('[data-skills-ultimate]')).to_be_visible()
 
@@ -151,12 +173,16 @@ def sword_intent(page, touch):
     expect(basic).to_have_attribute('aria-pressed', 'true')
     activate(focus)
     expect(focus).to_have_attribute('aria-pressed', 'true')
+    activate(panel.locator('[data-skills-page="build"]'))
     activate(presets.nth(1))
+    activate(panel.locator('[data-skills-page="book"]'))
     expect(focus).to_have_attribute('aria-pressed', 'true')
     activate(flow)
     reload_book()
     expect(flow).to_have_attribute('aria-pressed', 'true')
+    activate(panel.locator('[data-skills-page="build"]'))
     activate(presets.first)
+    activate(panel.locator('[data-skills-page="book"]'))
     expect(focus).to_have_attribute('aria-pressed', 'true')
     activate(page.locator('#feature-dialog .hud-dialog-close'))
 

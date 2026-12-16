@@ -31,6 +31,10 @@ export const swordsmanFiles = {
 // Costume and talisman sheets are 10-19 MB each once decoded, so a map only
 // loads the ones someone there wears. costume-art.js loads them on demand.
 export const costumeArtFiles = {
+  jadeMale:new URL('../../assets/characters/thanh-ngoc/male.webp',import.meta.url).href,
+  jadeMaleWalk:new URL('../../assets/characters/thanh-ngoc/male-walk.webp',import.meta.url).href,
+  jadeFemale:new URL('../../assets/characters/thanh-ngoc/female.webp',import.meta.url).href,
+  jadeFemaleWalk:new URL('../../assets/characters/thanh-ngoc/female-walk.webp',import.meta.url).href,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   azureMotion: new URL('../../assets/characters/lam-phong/chuyen-dong.webp', import.meta.url).href,
   azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,

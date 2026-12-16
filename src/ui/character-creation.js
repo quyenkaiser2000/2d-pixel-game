@@ -1,11 +1,23 @@
 import { normalizeCharacterName } from '../characters/appearance.js';
 
+import { wardrobePreview } from '../characters/heroine-previews.js';
+
 export function bindCharacterCreation(dialog, openDialog) {
   const form = dialog.querySelector('form');
   const name = form.elements.namedItem('name');
   const status = dialog.querySelector('[data-creation-status]');
   const logoutButton = form.querySelector('[data-creation-logout]');
   const controls = form.querySelectorAll('input, button');
+  const style = form.elements.namedItem('skin');
+  function showStyle() {
+    for (const option of form.querySelectorAll('.creation-option')) {
+      const appearance = option.querySelector('input').value;
+      option.querySelector('img').src = wardrobePreview({appearance, skin:style.value}).figure;
+    }
+  }
+  form.addEventListener('change', event => {
+    if (event.target.name === 'skin') showStyle();
+  });
   let ongoing;
 
   function setBusy(message) {
@@ -22,6 +34,7 @@ export function bindCharacterCreation(dialog, openDialog) {
   return function chooseCharacter(persist, logout) {
     if (ongoing) return ongoing;
     form.reset();
+    showStyle();
     status.textContent = '';
     logoutButton.hidden = !logout;
     ongoing = new Promise(resolve => {
@@ -48,7 +61,7 @@ export function bindCharacterCreation(dialog, openDialog) {
         }
         setBusy('Đang tạo nhân vật…');
         try {
-          const profile = await persist({name: normalizedName, appearance});
+          const profile = await persist({name: normalizedName, appearance, skin:style.value});
           listeners.abort();
           dialog.close();
           resolve(profile);

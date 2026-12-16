@@ -8,6 +8,12 @@ Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và ché
 
 Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 
+## Ngoại trang Thanh Ngọc
+
+Khi tạo nhân vật, chọn **Thanh Ngọc** rồi chọn **Kiếm tu nam** hoặc **Kiếm tu nữ**. Nhân vật đã tạo có thể đổi trang phục trong **Nhân vật → Ngoại trang**. Mặc định và các ngoại trang cũ vẫn giữ nguyên.
+
+Thanh Ngọc có chân dung, tư thế đứng và bước đi tám hướng cho Kiếm Tu. Các động tác khác dùng hình hiện có theo giới tính. SQLite tự cập nhật khi mở máy chủ. Với Supabase, áp dụng `supabase/migrations/20261216090000_thanh_ngoc_skin.sql` trước khi triển khai phiên bản này.
+
 ## Thức tỉnh và tu luyện
 
 Nhân vật bắt đầu là **Phàm Nhân**. Bấm **Nhiệm vụ chính** để gặp đệ tử ở Sơn Môn. Sau hội thoại, dẫn đường đưa bạn lên Đài Minh Tâm để chạm Đá Thử Linh. Lễ thức tỉnh mở Linh căn và hiện kết quả giữa màn hình. Giáo tập Nội môn và chỗ tĩnh tu đều nằm ở Đài Minh Tâm.

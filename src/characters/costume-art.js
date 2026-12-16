@@ -10,9 +10,6 @@ const requests=new WeakMap();
 // Sheets a player's sword-stance look is drawn from. The plain male look needs none.
 export function costumeArtKeys(player) {
   if (!player) return [];
-  if (player.skin==='thanh-ngoc') return player.appearance==='female'
-    ? ['jadeFemale','jadeFemaleWalk','heroine','heroineAttack']
-    : ['jadeMale','jadeMaleWalk'];
   if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack'] : [];
   if (player.appearance!=='female') return [];
   if (player.skin==='nguyet-hoa') return ['heroineMoon','heroineMoonAttack'];

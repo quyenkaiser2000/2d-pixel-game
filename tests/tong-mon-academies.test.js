@@ -5,7 +5,12 @@ import {
   libraryHallFootprintAt,libraryStairFlights,libraryStairLandings,onSwordBed,pointInOutline,stairHalfWidthAt
 } from '../src/maps/tong-mon/island-layout.js';
 import {createLand,guides,herbBedAt,roads,segments,stairAt,trainingLocations} from '../src/maps/tong-mon/layout.js';
-import {herbHall,herbHallCheek,herbHallCourt,herbHallFlights,herbHallSolidAt} from '../src/maps/tong-mon/herb-hall-layout.js';
+import {herbAttic,herbBanners,herbDoorDepth,herbGallery,herbHall,herbHallCheek,herbHallCourt,
+  herbHallFlights,herbHallFootprintAt,herbHallHeight,herbHallPlan,herbHallSolidAt,
+  herbHallView,herbLanterns,herbProjection,herbRidgeY,herbSideRoofs} from '../src/maps/tong-mon/herb-hall-layout.js';
+import {herbCrownHeight} from '../src/maps/tong-mon/herb-crown.js';
+import {lanternSwing} from '../src/maps/tong-mon/herb-lanterns.js';
+import {silkSurface} from '../src/maps/tong-mon/herb-banners.js';
 import {citadelFlights,citadelLandings,citadelWallFootY,skywalk} from '../src/maps/tong-mon/plaza-layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 import {canGrowWildPlant} from '../src/maps/tong-mon/planting-layout.js';
@@ -94,6 +99,93 @@ test('Tàng Vân Các connects both flights to the door and blocks the tapered s
   assert.ok(wing.front<libraryHallFootprintAt(x).front);
   assert.equal(clear(x+141,wing.front-2),false);
   assert.equal(clear(x+141,wing.front+2),true);
+});
+
+test('Linh Dược Các projects the recessed door, balconies and lit eaves inside the hall sprite',()=>{
+  const [porch]=herbHallFlights;
+  const {main,wings,towers}=herbHallPlan;
+  assert.deepEqual(herbProjection(0,main.front,0),[0,porch.top]);
+  const levels=[herbRidgeY,...[herbAttic,herbGallery].map(p=>herbProjection(0,p.front,p.z)[1]),
+    herbProjection(0,herbDoorDepth,0)[1],porch.top];
+  for(let i=1;i<levels.length;i++) assert.ok(levels[i]>levels[i-1]);
+  assert.ok(herbRidgeY-herbCrownHeight>=herbHall.y-herbHallHeight);
+  for(const part of [main,...wings,...towers]) {
+    const x=herbHall.x+(part.left+part.right)/2;
+    const base=herbHallFootprintAt(x);
+    assert.equal(herbProjection(0,part.front,herbHallView.groundHeight)[1],base.front);
+    assert.ok(base.front<herbHall.y);
+  }
+  for(const {at:[x,y]} of herbLanterns) {
+    assert.ok(Math.abs(x)>porch.width/2+herbHallCheek && Math.abs(x)<herbHall.width/2);
+    assert.ok(y>herbRidgeY && y<porch.top);
+    assert.ok(herbLanterns.some(l=>l.at[0]===-x && l.at[1]===y));
+  }
+});
+
+test('Linh Dược Các gourd lanterns swing smoothly out of phase and rest with reduced motion',()=>{
+  assert.equal(herbLanterns.length,4);
+  const dt=1/60,phases=[];
+  for(const {at:[dx,y],size} of herbLanterns) {
+    const x=herbHall.x+dx;
+    const crossings=[];
+    let previous,tasselMoved=false;
+    for(let frame=0;frame<=30/dt;frame++) {
+      const time=frame*dt;
+      assert.deepEqual(lanternSwing(x,y,size,time,true),{angle:0,tassel:0});
+      const swing=lanternSwing(x,y,size,time,false);
+      assert.ok(Math.abs(swing.angle)<.15 && Math.abs(swing.tassel)<.25);
+      if(previous) {
+        assert.ok(Math.abs(swing.angle-previous.angle)<dt);
+        assert.ok(Math.abs(swing.tassel-previous.tassel)<2*dt);
+        if(swing.tassel!==previous.tassel) tasselMoved=true;
+        if(previous.angle<=0 && swing.angle>0) crossings.push(frame);
+      }
+      previous=swing;
+    }
+    assert.ok(tasselMoved && crossings.length>0);
+    for(const other of phases) assert.notDeepEqual(crossings,other);
+    phases.push(crossings);
+  }
+});
+
+test('Linh Dược Các banners stay pinned and ripple independently, clear of the swinging gourds',()=>{
+  assert.equal(herbBanners.length,2);
+  const motion=herbBanners.map(anchor=>{
+    const side=Math.sign(anchor.x-herbHall.x);
+    const lamp=herbLanterns.find(({size,at})=>size===1 && Math.sign(at[0])===side);
+    const [dx,y]=lamp.at;
+    const offsets=[];
+    for(let frame=0;frame<900;frame++) {
+      const t=frame/60;
+      const {point}=silkSurface(anchor,t,false);
+      const {angle}=lanternSwing(herbHall.x+dx,y,lamp.size,t,false);
+      const lampX=herbHall.x+dx-21*Math.sin(angle);
+      for(const u of [-9,0,9]) assert.deepEqual(point(u,0),[u,0]);
+      assert.ok(Math.abs(anchor.x+point(side*10,16)[0]-lampX)>8);
+      const [x,h]=point(0,48);
+      assert.ok(h>46 && h<49 && Math.abs(x)<6);
+      if(frame) assert.ok(Math.abs(x-offsets.at(-1))<.15);
+      offsets.push(x);
+    }
+    assert.ok(Math.max(...offsets)-Math.min(...offsets)>2);
+    const rest=silkSurface(anchor,0,true);
+    assert.deepEqual(rest.point(0,48),silkSurface(anchor,9,true).point(0,48));
+    assert.equal(rest.angle,0);
+    return offsets;
+  });
+  assert.notDeepEqual(...motion);
+});
+
+test('Linh Dược Các centers a lotus bud on each mirrored tower ridge inside the hall sprite',()=>{
+  assert.equal(herbSideRoofs.length,2);
+  for(const {left,right,front,back,eave,rise,at} of herbSideRoofs) {
+    assert.deepEqual(at,herbProjection((left+right)/2,(front+back)/2,eave+rise));
+    const [dx,y]=at;
+    assert.ok(Math.abs(dx)>0 && Math.abs(dx)<herbHall.width/2);
+    assert.ok(y>herbHall.y-herbHallHeight && y<herbHall.y);
+  }
+  const [dx,y]=herbSideRoofs[0].at;
+  assert.deepEqual(herbSideRoofs[1].at,[-dx,y]);
 });
 
 test('Linh Dược Các leaves the Dược Cốc bridge exit and garden approaches clear',()=>{

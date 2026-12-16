@@ -19,7 +19,14 @@ function renderNext() {
 
 self.addEventListener('message',({data})=>{
   if('cliff' in data) {
-    renderTile=createTerrainTileRenderer(createLand(data.raster),data.cliff,(w,h)=>new OffscreenCanvas(w,h));
+    // Generating complex, offscreen terrain on the same GPU queue as the
+    // game can stall visible frames. Rasterize on this worker, then transfer
+    // completed bitmaps. The visible canvas keeps hardware acceleration.
+    renderTile=createTerrainTileRenderer(createLand(data.raster),data.cliff,(w,h)=>{
+      const surface=new OffscreenCanvas(w,h);
+      surface.getContext('2d',{willReadFrequently:true});
+      return surface;
+    });
     self.postMessage({ready:true});
   } else if(data.tiles) {
     queue=data.tiles;

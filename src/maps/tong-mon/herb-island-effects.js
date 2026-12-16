@@ -96,6 +96,6 @@ export function drawHerbCascades(g,falls,bounds,time,reduced) {
     const {x,y,length}=fall;
     if(x+78<left || x-78>left+w || y+length+20<top || y-42>top+h) continue;
     if(!reduced) springRipples(g,fall,time);
-    drawCliffWater(g,fall,time,reduced);
+    drawCliffWater(g,fall,time,reduced,bounds);
   }
 }

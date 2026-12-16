@@ -2,7 +2,6 @@ import {hallFootprintAt,hallGroundY,pointInOutline,stairHalfWidthAt,swordHallVie
 import {herbCrownHeight} from './herb-crown.js';
 
 export const herbHall={type:'hall',x:483,y:1445,width:428,style:'herb',name:'Linh Dược Các'};
-export const herbHallHeight=280+herbCrownHeight;
 const flight=(top,bottom,topWidth,width,run)=>({x:herbHall.x,top,bottom,topWidth,width,run,painted:true});
 export const herbHallFlights=[flight(1410,1438,54,70,7),flight(1450,1490,80,100,8)];
 export const herbHallLandings=[{x:herbHall.x,top:1438,bottom:1450,topWidth:70,width:80}];
@@ -10,7 +9,20 @@ export const herbHallCheek=8;
 export const herbHallCanalCrossing={x:463,y:1502,w:40,h:32};
 export const herbHallView={...swordHallView,doorY:herbHallFlights[0].top,groundHeight:-40};
 export const herbHallGroundY=depth=>hallGroundY(herbHallView,depth);
-export const herbHallCrownRoof={left:-74,right:74,front:-46,back:-126,eave:189,rise:29,hip:29};
+// All dimensions are in the same depth/height space as the stair threshold.
+// The foot of each upper storey is also the inner rim of the roof below it.
+export const herbGallery={left:-80,right:80,front:-24,back:-117,z:126};
+export const herbAttic={left:-54,right:54,front:-48,back:-103,z:192};
+export const herbMainEave={left:-122,right:122,front:13,back:-133,eave:108,arch:18};
+export const herbHallCrownRoof={left:-75,right:75,front:-36,back:-112,eave:231,rise:16,hip:54,arch:7};
+export function herbProjection(x,d,z) {
+  const {doorY,depthScale,heightScale}=herbHallView;
+  return [x*(1+Math.min(0,d)*.00047),doorY+d*depthScale-z*heightScale];
+}
+const {front,back,eave,rise}=herbHallCrownRoof;
+export const herbRidgeY=herbProjection(0,(front+back)/2,eave+rise)[1];
+export const herbHallHeight=Math.ceil(herbHall.y-herbRidgeY+herbCrownHeight);
+export const herbDoorDepth=-22;
 export const herbHallPlan={
   main:{left:-103,right:103,back:-131,front:0},
   wings:[
@@ -23,6 +35,35 @@ export const herbHallPlan={
   ]
 };
 export const herbHallFootprints=[herbHallPlan.main,...herbHallPlan.wings,...herbHallPlan.towers];
+// Share the upper roof geometry with the light pass. The live bud glow
+// needs the projected ridge centre, not the tower's ground position.
+export const herbSideRoofs=herbHallPlan.towers.map(tower=>{
+  const upper={left:tower.left+4,right:tower.right-4,front:tower.front-12,back:tower.back+4,z:96};
+  const lower={left:tower.left-10,right:tower.right+10,front:tower.front+9,back:tower.back-8,eave:82};
+  const left=tower.left-8,right=tower.right+8,front=upper.front+9,back=upper.back-7;
+  const eave=147,rise=19;
+  return {upper,lower,left,right,front,back,eave,rise,hip:24,
+    at:herbProjection((left+right)/2,(front+back)/2,eave+rise)};
+});
+// Hooks and front tiles follow the same curve under the arch and hips.
+export const fasciaDepth=7.4;
+export const eaveCut=span=>Math.min(span*.31,26);
+export const eaveLift=(bow,arch=0)=>arch*bow**8-4*bow;
+function hook({left,right,front,eave,arch},x,size) {
+  const span=(right-left)/2;
+  const offset=Math.abs(x-(left+right)/2)/(span-eaveCut(span));
+  const z=eave+3+eaveLift(Math.cos(offset*Math.PI/2),arch);
+  const [dx,y]=herbProjection(x,front,z);
+  return {at:[dx,y+fasciaDepth],size};
+}
+export const herbLanterns=[
+  ...herbSideRoofs.map(({lower})=>hook(lower,(lower.left+lower.right)/2,.79)),
+  ...[-1,1].map(side=>hook(herbMainEave,side*79,1))
+];
+export const herbBanners=[-56,56].map(dx=>{
+  const {at}=hook(herbMainEave,dx,1);
+  return {x:herbHall.x+at[0],y:at[1]+5};
+});
 const stairSections=[...herbHallFlights,...herbHallLandings];
 
 export function herbHallFootprintAt(x) {

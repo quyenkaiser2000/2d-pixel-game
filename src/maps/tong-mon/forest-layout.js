@@ -85,7 +85,7 @@ const pockets=[
 export function understory(land,objects) {
   const random=randomFrom(25151);
   const trees=objects.filter(item=>item.type==='tree');
-  const result=[];
+  const selected=[];
   for(const [cx,cy,r,biome] of pockets) {
     let added=0;
     for(let i=0;i<16 && added<3;i++) {
@@ -95,10 +95,13 @@ export function understory(land,objects) {
       if(!canGrowWildPlant(land,x,y,13) || valleySceneryAt(x,y)) continue;
       if(coversSacredSign(x,y,size*81) || inSacredRoots(x,y)) continue;
       if(trees.some(tree=>Math.hypot(x-tree.x,(y-tree.y)*1.32)<10+tree.size*12) ||
-          result.some(tree=>Math.abs(x-tree.x)<15 && Math.abs(y-tree.y)<11)) continue;
-      result.push(forestObject(x,y,kind,'young',10051+biome*93+i%3,size,i%4===0?1.3:1,'shrub'));
+          selected.some(tree=>Math.abs(x-tree.x)<15 && Math.abs(y-tree.y)<11)) continue;
+      selected.push({x,y,kind,size,biome,i});
       added++;
     }
   }
-  return result;
+  // Preserve spacing and the random stream used for later islands, but
+  // don't stack generic shrubs on either island's hand-planted groves.
+  return selected.filter(({biome})=>biome!==2 && biome!==3).map(({x,y,kind,size,biome,i})=>
+    forestObject(x,y,kind,'young',10051+biome*93+i%3,size,i%4===0?1.3:1,'shrub'));
 }

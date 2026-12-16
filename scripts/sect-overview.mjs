@@ -10,7 +10,11 @@ import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
 import {drawGateGround} from '../src/maps/tong-mon/ambience.js';
 import {drawHerbValley} from '../src/maps/tong-mon/valley-art.js';
+import {herbStepLayers} from '../src/maps/tong-mon/peak-inlays.js';
 import {drawHerbPond} from '../src/maps/tong-mon/herb-pond-art.js';
+import {drawMedicineKiln} from '../src/maps/tong-mon/medicine-kiln.js';
+import {drawHerbLanterns} from '../src/maps/tong-mon/herb-lanterns.js';
+import {drawHerbBanners} from '../src/maps/tong-mon/herb-banners.js';
 import {drawIslandMarker,drawPoolMonument} from '../src/maps/tong-mon/island-art.js';
 import {drawHerbCascades,drawOrchardPlinth,herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
 import {drawSwordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
@@ -44,6 +48,7 @@ export async function buildOverview() {
   drawSwordCourt(ctx);
   drawHerbCascades(ctx,herbCascades(land),{x:0,y:0,width:mapWidth,height:mapHeight},0,true);
   drawHerbValley(ctx,land);
+  for(const layer of herbStepLayers) layer.paint(ctx);
   drawHerbPond(ctx);
   const orchard=world.objects.find(o=>o.id==='van-diep');
   if(orchard) {
@@ -54,6 +59,10 @@ export async function buildOverview() {
   drawWallLights(ctx,light,0);
   for(const item of world.objects) {
     const {image,x,y,w,h,type,size}=item;
+    if(type==='herb-kiln') {
+      drawMedicineKiln(ctx,item,0,true);
+      continue;
+    }
     if(type==='court-lamp' || (type==='lamp' && item.mountain)) drawMountainLamp(ctx,item,0,true);
     if(type==='island-marker' && item.theme==='herb') drawIslandMarker(ctx,item,0,false);
     if(type==='pool-monument' && item.theme==='herb') drawPoolMonument(ctx,item,0,true);
@@ -73,6 +82,10 @@ export async function buildOverview() {
     if(!image || type==='guide') continue;
     const anchor=item.anchor??(type==='tree'?7:8)*(size??1);
     ctx.drawImage(image,x+(item.spriteLeft??-w/2),y+anchor-h,w,h);
+    if(item.style==='herb') {
+      drawHerbBanners(ctx,0,true);
+      drawHerbLanterns(ctx,0,true);
+    }
     if(item.roofImage) ctx.drawImage(item.roofImage,x-w/2,y+anchor-h,w,h);
   }
   world.dispose();

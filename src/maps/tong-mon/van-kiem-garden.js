@@ -1,8 +1,7 @@
 import {canvas,clamp,detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {diamond,outline,wash} from './inlay-art.js';
 import {stoneCourse,jewel} from './seal-stone-art.js';
-import {forestObject} from './forest-layout.js';
-import {pine} from '../../tower/groves.js';
+import {swordTreeSprite} from './van-kiem-trees.js';
 import {placeRock,rockProfile} from './rock-art.js';
 import {swordExitStair} from './island-layout.js';
 import {swordPalette} from './van-kiem-palette.js';
@@ -15,17 +14,19 @@ const brass=['#93643d',gold,'#583f33','#bf9558',ivory];
 
 // All solid bases are world-space, independent of the shape of the canopy.
 const pines=[
-  [411,676,1.05,-1],[533,590,.84,-1],[364,804,.7,-1],
-  [1062,694,.93,1],[1086,818,.64,1],
-  [470,1038,.91,-1],[1031,1096,.68,1]
-].map(([x,y,size,lean])=>({type:'tree',kind:'pine',age:'ancient',x,y,size,lean,
-  coverOffset:24*lean*size,footprint:{rx:9*size,ry:5*size}}));
+  [411,676,1.05,-1,'ridge'],[533,590,.84,-1,'spire'],[364,804,.7,-1,'ridge'],
+  [1062,694,.93,1,'pine'],[1086,818,.64,1,'ridge'],
+  [470,1038,.91,-1,'spire'],[1031,1096,.68,1,'pine']
+].map(([x,y,size,lean,form])=>({type:'tree',kind:'pine',age:'ancient',x,y,size,lean,form,
+  footprint:{rx:9*size,ry:5*size}}));
 
-const deciduous=[
-  [474,745,'silver',1.18],[385,732,'jade',.52],[541,700,'fern',.58],
-  [1085,739,'silver',.84],[1026,615,'jade',.79],[441,822,'jade',.56],
-  [532,1083,'silver',.82],[349,844,'fern',.55],[1097,1050,'jade',.58]
-].map(([x,y,kind,size])=>({type:'tree',kind,x,y,size,footprint:{rx:6*size,ry:4*size}}));
+const smallTrees=[
+  [474,745,'silver',1.18,.91],[385,732,'jade',.52,1],[541,700,'fern',.58,.84],
+  [1085,739,'silver',.84,.95],[1026,615,'jade',.79,.95],[441,822,'jade',.56,.91],
+  [532,1083,'silver',.82,.76],[349,844,'fern',.55,1],[1097,1050,'jade',.58,.85]
+].map(([x,y,kind,size,widthScale])=>({type:'tree',age:'mature',kind,x,y,size,widthScale,lean:x<swordExitStair.x?-1:1,
+  footprint:{rx:6*size,ry:4*size}}));
+const trees=[...pines,...smallTrees];
 
 const stones=[
   [421,640,1.25,1],[474,601,.7,2],[544,593,.53,0],[511,685,.5,1],[390,764,.57,0],
@@ -42,7 +43,7 @@ export const swordFixtures=sides.map(side=>({
 }));
 export const swordStele={type:'sword-stele',x:411,y:877,w:100,h:143,footprint:{rx:31,ry:12}};
 const fixtures=[...swordFixtures,swordStele];
-export const swordGroveObstacles=[...pines,...deciduous,
+export const swordGroveObstacles=[...trees,
   ...stones.map(([x,y,size,k])=>{
     const {rx,ry}=rockProfile(2,k).footprint;
     return {type:'rock',x,y,footprint:{rx:rx*size,ry:ry*size}};
@@ -53,26 +54,14 @@ export function swordGardenSolidAt(x,y) {
   return fixtures.some(({x:u,y:v,footprint:{rx,ry}})=>((x-u)/rx)**2+((y-v)/ry)**2<=1);
 }
 
-const models=new WeakMap();
-function leaningPine(tree) {
-  if(!models.has(tree)) {
-    const image=canvas(408,304),g=image.getContext('2d');
-    g.setTransform(2*tree.lean,0,0,2,204,280);
-    pine(g,randomFrom(tree.x*71+tree.y));
-    models.set(tree,image);
-  }
-  const {size}=tree;
-  return {...tree,w:204*size,h:152*size,anchor:12*size,image:models.get(tree)};
-}
-
 export function swordGarden(rocks) {
   return [
-    ...swordFixtures,swordStele,...pines.map(leaningPine),
-    ...deciduous.map(site=>({...forestObject(site.x,site.y,site.kind,'mature',site.x*17+site.y,site.size),...site})),
+    ...swordFixtures,swordStele,...trees.map(tree=>({...tree,...swordTreeSprite(tree)})),
     ...stones.map(([x,y,size,k])=>placeRock(rocks[k],x,y,size))
   ];
 }
 
+const models=new WeakMap();
 function steleModel(){
   const image=canvas(300,429),g=image.getContext('2d');
   g.setTransform(3,0,0,3,150,375);

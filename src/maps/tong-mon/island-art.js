@@ -3,8 +3,7 @@ import {islandCourts,islandPools,islandWaterAt,onIslandCourt} from './island-lay
 import {drawBrick} from './pond-walk-art.js';
 import {drawAcademyGround} from './academy-art.js';
 import {drawHerbFountain} from './herb-pond-art.js';
-import {diamond,outline,wash} from './inlay-art.js';
-import {stoneCourse} from './seal-stone-art.js';
+import {medicineLamp} from './herb-lotus.js';
 
 const themes={
   sword:{mortar:'#707f78',tiles:['#a2aaaa','#afb5ac','#959f9d','#a8aeaa'],rim:'#cfc9a6',
@@ -415,52 +414,6 @@ export function drawIslandCompound(ctx,theme,patches) {
   if(theme!=='sword') drawAcademyGround(ctx,theme);
 }
 
-const gardenStone=['#587261','#819d7e','#39594e','#aebea0','#eee0ae'];
-const enamel=['#19453f','#317361','#123936','#689779','#b8dba6'];
-const bronze=['#977249','#c79750','#634533','#ddb677','#ffeca6'];
-
-// A votive lamp in the form of a medicine bowl. The bronze leaves clasp
-// the glass from behind, then the small front petal overlaps the wick.
-function medicineLamp(ctx,x,y,time,lit) {
-  ctx.save();
-  ctx.translate(x,y);
-  ellipse(ctx,'#142f29a8',2,2,16,5);
-  stoneCourse(ctx,0,13,8,5,-1,3,gardenStone);
-  stoneCourse(ctx,0,11,7,5,3,6,enamel);
-  stoneCourse(ctx,0,9,6,4,6,8,bronze);
-  stoneCourse(ctx,0,6.8,5,3,8,23,gardenStone);
-  stoneCourse(ctx,0,7.5,6,3,22,24,bronze);
-  diamond(ctx,0,-12.7,4,6.6,'#263f38');
-  diamond(ctx,0,-12.7,2.8,5.3,'#e9c373');
-  diamond(ctx,0,-12.7,1.8,3.8,'#3b7965');
-  stoneCourse(ctx,0,10,7,4,24,27,enamel);
-  stoneCourse(ctx,0,11,8,5,27,29,bronze);
-  for(const side of [-1,1]) {
-    const leaf=[[side*3,-27],[side*10,-31],[side*14,-40],[side*7,-37],[0,-30]];
-    polygon(ctx,'#193c37',leaf);
-    outline(ctx,leaf,'#e8bf75',1);
-    outline(ctx,[[side*4,-29],[side*11,-36]],'#76bd8c',1.5,false);
-  }
-  const pulse=lit?.5+.5*Math.sin(time*1.65+x*.063):0;
-  diamond(ctx,0,-37,7.5,13,'#233b2e');
-  diamond(ctx,0,-37,6.5,11.5,'#eac980');
-  diamond(ctx,0,-37,5.4,10.2,'#39ae88');
-  polygon(ctx,'#9afabe',[[0,-47],[-5,-36],[0,-39],[4,-36]]);
-  diamond(ctx,0,-36,2.6,6+pulse,'#feffcf');
-  for(const side of [-1,1]) {
-    const petal=[[0,-25],[side*6,-27],[side*11,-34],[side*4,-32],[0,-29]];
-    polygon(ctx,side<0?'#528d6d':'#286553',petal);
-    outline(ctx,petal,'#e2bd72',1);
-  }
-  diamond(ctx,0,-29,3.2,5.1,'#f6d289');
-  diamond(ctx,0,-29,1.8,3.6,'#285c4f');
-  if(lit) {
-    wash(ctx,0,-37,22+pulse*5,23+pulse*4,'#82ffd682');
-    wash(ctx,0,-37,10,13,'#fffeb57d');
-    wash(ctx,0,0,27,10,'#a8ffc64d');
-  }
-  ctx.restore();
-}
 
 export function drawIslandMarker(ctx,{x,y,theme},time=0,lit=true) {
   if(theme==='herb') return medicineLamp(ctx,x,y,time,lit);

@@ -1,5 +1,24 @@
 import {canvas} from '../../engine/pixels.js';
 
+// Tiny repeated ornaments should not need a new raster on each step of a
+// camera zoom. Keep one high-density original per design, shared by instances.
+export function smallSprite(width,above,below,paint) {
+  const density=4,height=above+below;
+  let image;
+  return (ctx,x,y)=>{
+    if(!image) {
+      image=canvas(width*density,height*density);
+      const g=image.getContext('2d');
+      g.setTransform(density,0,0,density,image.width/2,above*density);
+      paint(g);
+    }
+    const smooth=ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(image,x-width/2,y-above,width,height);
+    ctx.imageSmoothingEnabled=smooth;
+  };
+}
+
 // Keep one raster per immutable source. Camera translation is snapped to whole
 // screen pixels, so even while walking the original sampling grid is preserved.
 const copies=new WeakMap();

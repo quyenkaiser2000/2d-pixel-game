@@ -1,5 +1,6 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,TAU} from './inlay-art.js';
+import {herbRosette} from './herb-court-art.js';
 import {createLand,roads} from './layout.js';
 import {herbCulverts,herbGarden} from './herb-garden-layout.js';
 import {herbBrookCrossing,herbKiln} from './valley-layout.js';
@@ -142,13 +143,7 @@ function junction(g,x,y) {
     const at=i=>t=>[t*(i===0 || i===4?18:32),i*8.25-16.5];
     for(const [l,r] of [[-1,cut],[cut,1]]) flagstone(g,at(row),at(row+1),l,r,pick(flag,rng),rng,false);
   }
-  for(const [w,c] of [[24,ink],[22,brass],[20,jade]]) diamond(g,0,0,w,w*.59,c);
-  for(const s of [-1,1]) {
-    polygon(g,'#c6d991',[[0,6],[s*2,.4],[s*13,-2],[s*9,3]]);
-    stroke(g,[[0,6],[s*8,1]],'#4c895f',1);
-  }
-  diamond(g,0,-3,3.6,6.5,ivory);
-  diamond(g,0,-3,1.6,4,'#86d3a4');
+  herbRosette(g,0,0,21);
   g.restore();
 }
 
@@ -171,20 +166,8 @@ function herbRoundel(g,x,y,r) {
       diamond(g,u,v,1.6,1.5,'#f5d27c');
     }
   }
-  g.scale((r-9)/26,(r-9)/26);
-  for(const [d,c] of [[26,ink],[25,brass],[23,'#234941'],[20,'#3e705c']]) ellipse(g,c,0,0,d,d);
-  for(let i=0;i<6;i++) {
-    g.rotate(TAU/6);
-    const leaf=[[0,-3],[-5,-10],[-4,-15],[0,-21],[5,-14],[5,-10]];
-    polygon(g,'#8cbf86',leaf);
-    polygon(g,'#38795f',leaf.slice(0,4));
-    outline(g,leaf,'#f1d698',1);
-    stroke(g,[[0,-3],[0,-17]],'#c4dea7',.96);
-    diamond(g,10,-17,1.5,2,ivory);
-  }
-  diamond(g,0,0,6,6,ink);
-  diamond(g,0,0,4.6,4.6,brass);
-  diamond(g,0,0,2.7,2.7,'#bdffe0');
+  g.scale(1,1/.56);
+  herbRosette(g,0,0,r-9);
   g.restore();
 }
 

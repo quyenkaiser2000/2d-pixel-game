@@ -2,9 +2,8 @@ import {clamp,detailLine,pixel,randomFrom} from '../../engine/pixels.js';
 import {arc,TAU,wash} from './inlay-art.js';
 import {islandPools,libraryPondLamps,libraryPondWaterline,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
 import {moonLake} from './moon-layout.js';
-import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
-import {drawHerbFountainRipples,herbWaterline} from './herb-pond-art.js';
+import {drawHerbFountainRipples,drawHerbInletCurrent,herbPondLayer,herbWaterline} from './herb-pond-art.js';
 import {herbChannels,herbGardenWaterCovers} from './herb-garden-layout.js';
 import {drawCliffWater} from './cliff-waterfall.js';
 import {drawSwordSpout} from './sword-spout.js';
@@ -217,7 +216,11 @@ function drawCurrent(ctx,channel,time) {
     if(covers.some(({x,y,w,h})=>Math.max(ax,bx)>=x && Math.min(ax,bx)<=x+w &&
       Math.max(ay,by)>=y-1 && Math.min(ay,by)<=y+h+1)) continue;
     ctx.globalAlpha=(.34+.30*phase)*clamp(Math.min(distance,length-distance)/8,0,1);
-    detailLine(ctx,ax,ay,bx,by,colors[1]);
+    // Full-length glints on the straight rills are single pixel runs.
+    // Preserve the sampled ends on bends and short, fading segments.
+    if((ax===bx || ay===by) && tail===5 && head===3) {
+      pixel(ctx,Math.min(ax,bx),Math.min(ay,by),ax===bx?1:9,ay===by?1:9,colors[1]);
+    } else detailLine(ctx,ax,ay,bx,by,colors[1]);
     pixel(ctx,x,y,1,1,colors[2]);
   }
   ctx.restore();
@@ -233,9 +236,10 @@ export function createSectWater(pavilion) {
     ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,theme:'sword',
       count:19,rings:[[2,-2,4.5,24,x*.001]]}))
   ].map(makeSurface);
-  const channels=[prepChannel(herbBrook,6,28,'herb',[{...herbBrookCrossing,h:herbBrookCrossing.h+6}]),
-    ...herbChannels.map(({points,width},i)=>prepChannel(points,(width-2)*.45,i<3?17:11,'herb',
-      i===0?[herbHallCanalCrossing]:herbGardenWaterCovers))];
+  // Extend the covered area to the projecting lip of the inlet.
+  const intake={...herbHallCanalCrossing,w:herbHallCanalCrossing.w+2};
+  const channels=herbChannels.map(({points,width,role})=>prepChannel(points,(width-2)*.45,role==='branch'?11:17,'herb',
+    role==='overflow'?[intake]:herbGardenWaterCovers));
   return (ctx,x,y,w,h,time,reduced)=>{
     for(const surface of surfaces) {
       if(reduced && !surface.pavilion && surface.theme!=='library') continue;
@@ -244,6 +248,8 @@ export function createSectWater(pavilion) {
       drawSurface(ctx,surface,time,reduced);
     }
     if(reduced) return;
+    const pond=herbPondLayer.bounds;
+    if(pond.x+pond.w>x && pond.x<x+w && pond.y+pond.h>y && pond.y<y+h) drawHerbInletCurrent(ctx,time);
     for(const channel of channels) {
       const {left,right,top,bottom}=channel.bounds;
       if(right>=x && left<=x+w && bottom>=y && top<=y+h) drawCurrent(ctx,channel,time);

@@ -25,11 +25,12 @@ export const maps = new Map([
       moonPavilion:new URL('../../assets/maps/tong-mon/nguyet-dai.webp',import.meta.url).href,
       sectHallMountain:new URL('../../assets/maps/tong-mon/dai-son-thien-mon.webp',import.meta.url).href,
       herbHall:new URL('../../assets/maps/tong-mon/linh-duoc-cac.webp',import.meta.url).href,
+      herbTerrain:new URL('../../assets/maps/tong-mon/duoc-dao-terrain.png',import.meta.url).href,
       huyetPhong:new URL('../../assets/maps/tong-mon/huyet-phong-tran-mach.webp',import.meta.url).href,
       thanhTam:new URL('../../assets/maps/tong-mon/thanh-tam-co-tung.webp',import.meta.url).href,
       vanDiep:new URL('../../assets/maps/tong-mon/van-diep-duoc-thu.webp',import.meta.url).href,
       nganNguyet:new URL('../../assets/maps/tong-mon/ngan-nguyet-linh-thu.webp',import.meta.url).href,
-      sectOverview:new URL('../../assets/maps/tong-mon/overview.webp?v=lo-dan-2',import.meta.url).href,
+      sectOverview:new URL('../../assets/maps/tong-mon/overview.webp?v=vuon-linh-duoc-1',import.meta.url).href,
       sectGuides:new URL('../../assets/npcs/sect.webp',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href

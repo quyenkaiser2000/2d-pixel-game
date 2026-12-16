@@ -1,13 +1,17 @@
 import {canvas,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {flameFrame} from '../../effects/lotus-fire.js';
 import {arc,contour,diamond,outline,TAU,wash} from './inlay-art.js';
+import {drawKilnFire} from './kiln-fire.js';
 import {kilnSeatHeight} from './kiln-terrace.js';
+import {smallSprite} from './static-sprite.js';
 
 const ink='#122428',sun='#ffeca8',gold='#d99a48',burnish='#7c4028';
 const bronze=['#78422d','#b57237','#ffe294','#ca853a','#ffdc88','#a56331','#6c3a28','#442b24'];
 const glaze=['#276352','#4c9880','#92ccb0','#3b9679','#247865','#16524c','#113941','#226054'];
 const stroke=(g,p,c,w=1)=>outline(g,p,c,w,false);
 const pitch=.47;
-const fireY=-14,pearlY=-58;
+const fireY=-14,collarY=-49;
+const pearlY=-11.8,ventX=12.4,ventY=-8.1;
 function finish(g,r,colors) {
   const grad=g.createLinearGradient(-r,0,r,0);
   colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
@@ -106,7 +110,7 @@ function belly(g) {
 // Recess the lit chamber behind a cast, scalloped bronze arch.
 function firebox(g) {
   g.save();g.translate(0,fireY);
-  for(const [r,color] of [[1.18,ink],[1.06,finish(g,9,bronze)],[.87,'#532922'],[.72,'#ad3821']]) {
+  for(const [r,color] of [[1.18,ink],[1.06,finish(g,9,bronze)],[.91,'#f5b963'],[.86,'#54251d'],[.81,'#260f18']]) {
     g.save();g.scale(r,r);
     g.beginPath();g.moveTo(-7,5);
     g.bezierCurveTo(-10,-4,-5,-5,0,-9);
@@ -114,15 +118,34 @@ function firebox(g) {
     g.quadraticCurveTo(0,9,-7,5);g.fillStyle=color;g.fill();
     g.restore();
   }
-  ellipse(g,'#fa8023',0,1,4.4,3.9);
-  polygon(g,'#ffe081',[[-4,3],[-4,-1],[-2,0],[0,-5],[1,-1],[4,-2],[3,3],[0,4]]);
+  // The near edge of the grate is below the opening, seen from above.
+  arc(g,0,3.12,6.55,2.39,.04,3.1,ink,1.65);
+  arc(g,0,3.12,6.55,2.39,.04,3.1,finish(g,6,bronze),1);
   for(let j=-1;j<=1;j++) {
-    stroke(g,[[j*3,3],[j*4,5.8]],burnish,1.5);
-    pixel(g,j*3,3,1,1,sun);
+    const y=j?4.02:4.62;
+    stroke(g,[[j*3.5,y],[j*4,y+1.18]],burnish,1.18);
+    ellipse(g,sun,j*3.5,y,.48,.3);
   }
-  arc(g,0,3,6,2,.03,3.1,gold,1.2);
   g.restore();
 }
+
+// Reflected light catches the inner cheeks, the sill, and the underside
+// of the lid. Keep the dark outer contour so the bronze still reads.
+const firelight=smallSprite(24,10,10,g=>{
+  wash(g,0,1,11,8,'#ff581837');
+  wash(g,0,4.5,6.7,1.7,'#ffb43587');
+  wash(g,0,-6.94,6,1.36,'#ff6d1e9c');
+  for(const side of [-1,1]) {
+    g.save();
+    g.scale(side,1);
+    wash(g,6.3,1.9,2.3,5.1,'#ff6b1390');
+    g.beginPath();
+    g.moveTo(6.25,3.6);
+    g.quadraticCurveTo(7.45,.4,5.57,-2.57);
+    g.strokeStyle='#ffb343b3';g.lineWidth=.44;g.stroke();
+    g.restore();
+  }
+});
 
 function lid(g) {
   band(g,-34,22,3,'#19352f');
@@ -158,37 +181,129 @@ function lid(g) {
     g.restore();
     stroke(g,[point(a,.82),point(m,.89),point(b,.82)],'#d9bd76',.7);
   }
-  band(g,-49,8.2,2.2,'#244f45');
-  for(const side of [-1,1]) {
-    g.beginPath();
-    g.moveTo(0,-48);
-    g.bezierCurveTo(side*7,-48,side*10,-52,side*12,-57);
-    g.quadraticCurveTo(side*3,-56,0,-48);
-    g.fillStyle='#298267';g.fill();
-    g.strokeStyle=ink;g.lineWidth=2.4;g.stroke();
-    g.strokeStyle=gold;g.lineWidth=.93;g.stroke();
-    stroke(g,[[0,-48],[side*9,-54]],'#97ebb2',.8);
-  }
-  const pearl=g.createRadialGradient(-1.8,pearlY-1.9,.45,0,pearlY,4.9);
-  for(const [stop,c] of [[0,'#ffffff'],[.32,'#a3ffe1'],[.68,'#36b295'],[1,'#115853']]) pearl.addColorStop(stop,c);
-  ellipse(g,ink,0,pearlY,6.1,6);
-  ellipse(g,gold,0,pearlY,5.5,5.5);
-  ellipse(g,pearl,0,pearlY,4.75,4.9);
-  arc(g,0,pearlY,4,4,.25,1.8,'#bcffcd',.72);
-  for(const s of [-1,1]) {
-    const petal=[[0,-48],[s*5,-51],[s*7,-57],[s*2,-54]];
-    polygon(g,'#0f5850',petal);outline(g,petal,sun,.91);
-  }
-  diamond(g,0,-51,2.4,4.5,gold);
-  diamond(g,0,-51.6,1.1,2.4,sun);
+  lotusFinial(g);
 }
 
-// Two vents feed the wisps. Only the particle positions change each frame.
+function petal(g,shape,fold,side) {
+  const blade=new Path2D(shape);
+  const jade=g.createLinearGradient(0,-2,6,-11);
+  jade.addColorStop(0,'#092e34');
+  jade.addColorStop(.55,side<0?'#23866e':'#145956');
+  jade.addColorStop(1,'#8bd5a7');
+  g.fillStyle=jade;g.fill(blade);
+  g.strokeStyle=ink;g.lineWidth=1.82;g.stroke(blade);
+  const rim=g.createLinearGradient(0,-13,0,0);
+  rim.addColorStop(0,sun);rim.addColorStop(.55,side<0?'#ffcf74':gold);
+  rim.addColorStop(1,burnish);
+  g.strokeStyle=rim;g.lineWidth=.86;g.stroke(blade);
+  g.fillStyle=side<0?'#aaefb5':'#57bc9f';
+  g.fill(new Path2D(fold));
+}
+
+function pearl(g) {
+  g.save();
+  g.translate(0,pearlY);
+  const glass=g.createRadialGradient(-1.2,-1.3,.26,0,0,5.9);
+  for(const [stop,c] of [[0,'#ffffd6'],[.26,'#a4ffba'],[.55,'#36e1ac'],[.8,'#0e947d'],[1,'#06383e']])
+    glass.addColorStop(stop,c);
+  ellipse(g,ink,0,0,6.45,6.45);
+  ellipse(g,glass,0,0,5.94,5.94);
+  arc(g,0,0,5.9,5.9,2.54,5.85,'#ceffdc',.58);
+  arc(g,0,0,5.51,5.51,.11,2.03,'#6df9d5',.59);
+  arc(g,.3,-.51,4.17,4.56,.61,2.46,'#d9ffc9',.43);
+  g.fillStyle='#defff1ae';
+  g.fill(new Path2D('M-4.8 -1.4 Q-4 -5.3 1 -5 Q-2 -4.5 -3.3 -2.3 Q-4.3 -.6 -4.8 -1.4'));
+  ellipse(g,'#ffffff',-3.21,-3.17,.79,.89);
+  ellipse(g,'#eaffd2',3.58,1.64,.46,.69);
+  g.restore();
+}
+
+// The cup sits on a short enamel neck. The outer petals return into
+// two hollow bronze lips, with a second row cupping the lower glass.
+function lotusFinial(g) {
+  g.save();
+  g.translate(0,collarY);
+  ellipse(g,'#071c22a6',.7,2.44,9.8,4.13);
+  band(g,0,8.45,1.63,'#183c38');
+  ellipse(g,finish(g,7,glaze),0,-.34,7.3,3.43);
+  band(g,-3.14,7.54,1.51,'#0f423f');
+  for(const s of [-1,1]) {
+    g.save();g.scale(s,1);
+    petal(g,'M2 -4 C1 -13 7 -11 9.5 -16 Q12 -6 2 -4Z',
+      'M4 -6 Q5 -10 9 -13.5 Q8 -10 4 -6',s);
+    petal(g,'M2 -2 Q5 -8 11 -7.8 L14 -8 Q12 -.6 2 -2Z',
+      'M5 -3 Q8 -6.7 12 -6.6 Q10 -6 5 -3',s);
+    ellipse(g,ink,ventX,ventY,2.27,1.39);
+    ellipse(g,gold,ventX,ventY,1.96,1.02);
+    ellipse(g,'#0a3434',ventX,ventY-.1,1.43,.63);
+    arc(g,ventX,ventY,1.88,.96,.34,2.85,sun,.48);
+    g.restore();
+  }
+  ellipse(g,ink,0,-5.16,7.43,3.27);
+  ellipse(g,finish(g,7,bronze),0,-5.52,7.12,3.07);
+  ellipse(g,'#103f37',0,-5.56,6.51,2.39);
+  pearl(g);
+  for(const s of [-1,1]) {
+    g.save();g.scale(s,1);
+    petal(g,'M.5 -.65 C2 -6 6 -5.1 8.7 -10 Q10 -.4 .5 -.65Z',
+      'M2 -2 Q4.2 -5 8 -8 Q6.8 -4.9 2 -2',s);
+    g.restore();
+  }
+  petal(g,'M0 .91 C-5.4 -1.6 -2 -4.8 0 -8 C2 -4.8 5.4 -1.6 0 .91Z',
+    'M0 -6 Q-3 -2.4 0 -.41 Q-.85 -3 0 -6',-1);
+  ellipse(g,sun,0,-2.5,.68,.98);
+  g.restore();
+}
+
+const pearlLight=smallSprite(34,17,17,g=>{
+  wash(g,0,0,16,16,'#54ffb675');
+  wash(g,0,-.8,7,7,'#caff9591');
+  for(const s of [-1,1]) wash(g,s*ventX,ventY-pearlY,4,3,'#7affbc87');
+});
+const glint=smallSprite(8,5,5,g=>{
+  wash(g,0,0,4,4,'#acffc7a1');
+  g.fillStyle='#fffeda';
+  g.fill(new Path2D('M0 -4 Q.26 -.4 3.4 0 Q.2 .28 0 4 Q-.32 .3 -3.4 0 Q-.26 -.42 0 -4'));
+});
 let vapour;
-function vapourStamp() {
-  const image=canvas(32,40);
-  wash(image.getContext('2d'),16,20,16,20,'#a5ffdc86');
-  return image;
+function drawFinialLight(g,time,reduced,particles) {
+  g.save();
+  g.translate(0,collarY);
+  g.globalCompositeOperation='screen';
+  const alpha=g.globalAlpha*g.globalAlpha;
+  const phase=reduced?0:time/6%1,a=phase*TAU;
+  const pulse=.5+.5*Math.sin(2*a);
+  g.globalAlpha=alpha*(.38+.27*pulse);
+  pearlLight(g,0,pearlY);
+  if(!reduced) {
+    g.globalAlpha=alpha*pulse**6;
+    glint(g,-3.21,pearlY-3.17);
+  }
+  const count=reduced?0:Math.round(particles/10);
+  if(count) {
+    if(!vapour) {
+      vapour=canvas(32,40);
+      const mist=vapour.getContext('2d');
+      wash(mist,16,20,16,20,'#71ffd5ae');
+      wash(mist,16,20,6,19,'#e2ffdda3');
+    }
+    // Narrow at the lip, then curl outwards before the breeze takes over.
+    g.imageSmoothingEnabled=true;
+    for(const s of [-1,1]) for(let i=0;i<count;i++) {
+      const t=(phase*(s<0?3:2)+i/count+(s+1)*.17)%1;
+      const life=Math.sin(t*Math.PI);
+      const curl=3.3*life+3.6*t*Math.sin(2*a-8*t+s*1.6);
+      const x=s*(ventX+curl)+4*t*t*Math.sin(a),y=ventY-t*27;
+      const rx=1.33+3.4*t,ry=3.5+3.6*t;
+      g.globalAlpha=alpha*life*.54;
+      g.drawImage(vapour,x-rx,y-ry,rx*2,ry*2);
+      if(i%4===0) {
+        g.globalAlpha=alpha*life*.82;
+        ellipse(g,'#fff5ae',x+s*1.5,y,.37,.64);
+      }
+    }
+  }
+  g.restore();
 }
 
 export function medicineKiln({x,y}) {
@@ -209,7 +324,7 @@ export function medicineKiln({x,y}) {
   return {type:'herb-kiln',x,y,w,h,anchor,image};
 }
 
-export function drawMedicineKiln(g,item,time,reduced,hero) {
+export function drawMedicineKiln(g,item,time,reduced,hero,particles=100) {
   const {x,y,w,h,anchor,image}=item;
   g.save();
   if(hero && hero.y<y) {
@@ -221,25 +336,21 @@ export function drawMedicineKiln(g,item,time,reduced,hero) {
   g.drawImage(image,-w/2,anchor-h,w,h);
   g.translate(0,-kilnSeatHeight);
   const alpha=g.globalAlpha;
-  const pulse=reduced?.55:.52+.24*Math.sin(time*3.6)+.13*Math.sin(time*7.7);
+  const frame=flameFrame(time,0,reduced);
+  const pulse=reduced?.55:frame.pulse;
+  g.save();
+  g.translate(0,fireY);
+  g.imageSmoothingEnabled=true;
+  // Fade the second, luminous layer faster to keep the hero visible.
+  g.globalAlpha*=alpha;
+  drawKilnFire(g,frame);
+  g.globalCompositeOperation='screen';
+  g.globalAlpha*=pulse;
+  firelight(g,0,0);
+  g.restore();
+  drawFinialLight(g,time,reduced,particles);
   g.globalCompositeOperation='lighter';
-  wash(g,0,fireY,12+pulse*4,12,'#ff872394');
-  wash(g,0,pearlY,13,13,'#71ffdf39');
   wash(g,0,2,8+pulse*4,3+pulse,'#ff96355f');
   wash(g,0,9,17,4,'#ffa65344');
-  if(!reduced) {
-    const tilt=Math.sin(time*7)*1.3;
-    polygon(g,'#ffeca29f',[[-2,fireY+2],[-1,fireY-1],[tilt,fireY-1-5*pulse],[2,fireY+1],[0,fireY+3]]);
-    vapour??=vapourStamp();
-    for(const s of [-1,1]) for(let i=0;i<10;i++) {
-      const t=(time*(s<0?.43:.37)+i/10+(s+1)*.19)%1;
-      const u=s*(10+Math.sin(t*7-time*1.65+s)*t*9)+7*t*t;
-      const v=-35-t*49;
-      const rx=2+t*7,ry=5+t*6;
-      g.globalAlpha=alpha*Math.sin(Math.PI*t)*.47;
-      g.drawImage(vapour,u-rx,v-ry,rx*2,ry*2);
-      if(i%4===0) pixel(g,u+s*3,v,1,2,sun);
-    }
-  }
   g.restore();
 }

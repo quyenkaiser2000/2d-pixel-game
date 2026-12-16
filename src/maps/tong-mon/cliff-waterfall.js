@@ -192,7 +192,7 @@ function mistTile(fall) {
   return fall.sword?(fogSilver??=plume(silver)):(fogJade??=plume(jade));
 }
 
-function drawMist(g,fall,time,alpha) {
+function drawMist(g,fall,time,alpha,top,bottom) {
   const tile=mistTile(fall);
   const {x,y,length,drift,width}=fall;
   for(let i=0;i<5;i++) {
@@ -200,6 +200,7 @@ function drawMist(g,fall,time,alpha) {
     const u=x+drift+Math.sin(i*2.3)*width*.27+t*15-6;
     const v=y+length*(.74+Math.cos(i*3)*.103+.075*t);
     const r=10+width*.34+23*t;
+    if(v-r*.5>bottom || v+r*.5<top) continue;
     g.globalAlpha=alpha*Math.sin(Math.PI*t)*.43;
     g.drawImage(tile,u-r,v-r*.5,2*r,r);
   }
@@ -225,39 +226,51 @@ function flow(g,p,t,time) {
   }
 }
 
-export function drawCliffWater(g,fall,time,reduced) {
+export function drawCliffWater(g,fall,time,reduced,bounds) {
   const c=tone(fall),alpha=g.globalAlpha;
   const {x,y,length}=fall;
+  // The garden often shows only the lip of a long fall. Keep a two-unit
+  // fringe for antialiasing and the camera's pixel-snapped translation.
+  const top=bounds?bounds.y-2:-Infinity,bottom=bounds?bounds.y+bounds.height+2:Infinity;
   fall.imageStamp??=bake(fall);
   g.drawImage(fall.imageStamp,x-pad,y-head,pad*2,length+head+6);
   const clock=reduced?0:time;
   for(const {a,b,grad} of fall.strips) {
+    if(Math.min(a.y-.6,b.y)>bottom || a.y+a.h<top) continue;
+    // Both edges descend monotonically to the same end. Retain the
+    // first sample outside the view so the visible polygons are unchanged.
+    let last=13;
+    while(last>1 && atY(a,(last-1)/13)>bottom && atY(b,(last-1)/13)>bottom) last--;
     g.beginPath();
     g.moveTo(a.x,a.y-.6);
-    for(let i=1;i<=13;i++) g.lineTo(atX(a,i/13,clock),atY(a,i/13));
-    for(let i=13;i>=0;i--) g.lineTo(atX(b,i/13,clock),atY(b,i/13));
+    for(let i=1;i<=last;i++) g.lineTo(atX(a,i/13,clock),atY(a,i/13));
+    for(let i=last;i>=0;i--) g.lineTo(atX(b,i/13,clock),atY(b,i/13));
     g.fillStyle=grad;
     g.fill();
   }
   if(reduced) return;
   const {ribbons,spray,foam}=fall.motion??=motion(fall);
-  if(graphics.mist) drawMist(g,fall,time,alpha);
+  if(graphics.mist) drawMist(g,fall,time,alpha,top,bottom);
   const pulse=.86+.14*Math.sin(time*3.2+x);
   if(graphics.light) {
     g.globalAlpha=alpha*pulse*.8;
     const halo=mistTile(fall);
     for(const {mid,crest} of fall.branches) {
       const r=crest.length+5;
-      g.drawImage(halo,mid-r,crest[Math.floor(crest.length/2)][1]-10,2*r,23);
+      const v=crest[Math.floor(crest.length/2)][1]-10;
+      if(v<=bottom && v+23>=top) g.drawImage(halo,mid-r,v,2*r,23);
     }
   }
   for(const p of ribbons) {
     const t=phase(time*p.rate+p.offset);
+    // Include the trailing control point and the droplets below the head.
+    if(atY(p,Math.max(0,t-p.tail))-p.size>bottom || atY(p,t)+p.size+5<top) continue;
     g.globalAlpha=alpha*Math.min(1,t*14,(1-t)*3.25)*(1-.59*t*t)*(p.size>1.7?.60:.96);
     g.fillStyle=c[p.color];
     flow(g,p,t,time);
   }
   for(const p of foam) {
+    if(p.y-2-2*p.r>bottom || p.y+8+4*p.r<top) continue;
     const t=phase(time*p.rate+p.offset);
     const r=p.r*(1-.76*t);
     g.globalAlpha=alpha*Math.sin(t*Math.PI)*.88;
@@ -275,9 +288,11 @@ export function drawCliffWater(g,fall,time,reduced) {
     if(i%4>=graphics.particles/25) continue;
     const p=spray[i],t=phase(time*p.rate+p.offset);
     const u=p.x+p.spread*t,v=p.y+t*((p.reach+p.lift)*t-p.lift);
-    g.globalAlpha=alpha*Math.sin(t*Math.PI)*(1-.4*t);
     const r=i%5?.87:1.35;
-    g.fillRect(u-r/2,v,r,r+t*t*p.reach*.042);
+    const h=r+t*t*p.reach*.042;
+    if(v-2>bottom || v+Math.max(h,3.5)<top) continue;
+    g.globalAlpha=alpha*Math.sin(t*Math.PI)*(1-.4*t);
+    g.fillRect(u-r/2,v,r,h);
     if(i%6===0 && graphics.light) {
       const glint=Math.max(0,1-Math.abs(t-.37)*7);
       if(glint>0) {
@@ -287,6 +302,6 @@ export function drawCliffWater(g,fall,time,reduced) {
       }
     }
   }
-  if(graphics.mist) drawMist(g,fall,time+1.83,alpha*.56);
+  if(graphics.mist) drawMist(g,fall,time+1.83,alpha*.56,top,bottom);
   g.globalAlpha=alpha;
 }

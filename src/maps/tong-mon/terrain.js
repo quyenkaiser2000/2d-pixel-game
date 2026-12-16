@@ -26,6 +26,8 @@ import {canGrowWildPlant} from './planting-layout.js';
 export {terrainNoise} from './range-art.js';
 
 export const tileSize=256;
+// Native-resolution terrain only. The worker still paints neighbouring tiles.
+export const herbTerrain={column:0,row:5,cols:5,rows:3};
 const tileColumns=Math.ceil(mapWidth/tileSize);
 const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
@@ -316,7 +318,10 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
   };
 }
 
-export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
+export function createTerrainPainter(land,cliffImage,{preload=false,herbSheet}={}) {
+  const {column,row,cols,rows}=herbTerrain;
+  const hasSheet=herbSheet?.width===cols*tileSize && herbSheet.height===rows*tileSize;
+  const baked=(x,y)=>hasSheet && x>=column && x<column+cols && y>=row && y<row+rows;
   const cache=new Map();
   let renderTile=createTerrainTileRenderer(land,cliffImage),screen,invalid=false;
   function invalidate(event) {
@@ -391,7 +396,7 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
     const next=[];
     for(let y=Math.max(0,y0-1+(headingY<0?-1:0));y<=Math.min(tileRows-1,y1+1+(headingY>0?1:0));y++) {
       for(let x=Math.max(0,x0-1+(headingX<0?-1:0));x<=Math.min(tileColumns-1,x1+1+(headingX>0?1:0));x++) {
-        if(cache.has(tileKey(x,y))) continue;
+        if(baked(x,y) || cache.has(tileKey(x,y))) continue;
         const offX=x<x0?x-x0:x>x1?x-x1:0, offY=y<y0?y-y0:y>y1?y-y1:0;
         const distance=Math.abs(offX)+Math.abs(offY);
         const ahead=offX*headingX+offY*headingY>0;
@@ -403,10 +408,16 @@ export function createTerrainPainter(land,cliffImage,{preload=false}={}) {
   }
 
   function paintTile(cx,cy,tile) {
-    composite.getContext('2d').drawImage(tile,cx*tileSize-visible.left,cy*tileSize-visible.top);
+    const g=composite.getContext('2d'),x=cx*tileSize-visible.left,y=cy*tileSize-visible.top;
+    if(tile===herbSheet) {
+      g.drawImage(tile,(cx-column)*tileSize,(cy-row)*tileSize,tileSize,tileSize,x,y,tileSize,tileSize);
+    } else g.drawImage(tile,x,y);
   }
 
   function tileFor(cx,cy,required) {
+    // Keep the original sheet outside the LRU. It survives a canvas restore,
+    // and an evicted tile must never close an image shared by the others.
+    if(baked(cx,cy)) return herbSheet;
     const key=tileKey(cx,cy);
     let tile=cache.get(key);
     if(!tile && required) tile=renderTile(cx,cy);

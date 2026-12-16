@@ -2,18 +2,62 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {traceWalk} from '../src/engine/walk-collision.js';
 import {findWalkingRoute} from '../src/engine/walking-route.js';
-import {sacredPlantings,sacredTreeSigns} from '../src/maps/tong-mon/forest-layout.js';
+import {sacredPlantings,sacredTreeSigns,understory} from '../src/maps/tong-mon/forest-layout.js';
 import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
-import {herbCulverts,herbGardenWaterCovers} from '../src/maps/tong-mon/herb-garden-layout.js';
+import {herbCulverts,herbGardenTiers,herbGardenWaterCovers} from '../src/maps/tong-mon/herb-garden-layout.js';
+import {herbHallCheek,herbHallFlights} from '../src/maps/tong-mon/herb-hall-layout.js';
+import {herbStepLayers,peakInlays} from '../src/maps/tong-mon/peak-inlays.js';
+import {drawHerbValley} from '../src/maps/tong-mon/valley-art.js';
 import {herbApproachRows} from '../src/maps/tong-mon/herb-paths.js';
 import {herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
 import {herbGroveObstacles} from '../src/maps/tong-mon/herb-island-groves.js';
+import {groveCover,shedPetals} from '../src/maps/tong-mon/grove-tree-art.js';
 import {herbPond,islandWaterAt} from '../src/maps/tong-mon/island-layout.js';
 import {createLand,guides,herbGarden,herbs,mapHeight,mapWidth,peaks,roads,segments} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
 
 const land=createLand(),canWalk=createSectWalkability(land);
 const world={mapWidth,mapHeight,canWalk};
+
+test('Dược Đảo keeps each flight, its lamps and the foot shadow inside one cached stair layer',()=>{
+  const valley=peakInlays.find(layer=>layer.paint===drawHerbValley);
+  assert.ok(valley);
+  const check=(stair,halfWidth,above,below)=>{
+    const matches=herbStepLayers.filter(({bounds:{x,y,w,h}})=>
+      x<=stair.x-halfWidth && x+w>=stair.x+halfWidth &&
+      y<=stair.top-above && y+h>=stair.bottom+below);
+    assert.equal(matches.length,1,`flight starting at y=${stair.top}`);
+    assert.ok(peakInlays.indexOf(matches[0])>peakInlays.indexOf(valley));
+    assert.ok(matches[0].scale>valley.scale);
+  };
+  const [upper,lower]=herbHallFlights;
+  check(upper,upper.width/2+herbHallCheek,22,4);
+  check(lower,(lower.width+herbHallCheek)/2+17,0,8);
+  for(const {stair} of herbGardenTiers) check(stair,32+8,8,5);
+});
+
+test('Orchard foliage fades only behind the crown or trunk, and respects the particle setting',()=>{
+  const plum=herbGroveObstacles.find(o=>o.kind==='medicinalPlum');
+  const item={...plum,w:154,h:125,trunk:[{x:0,y:0,r:5},{x:0,y:54,r:3}],crownPads:[{x:-36,y:70,rx:21,ry:12}]};
+  const cover=(dx,dy)=>groveCover(item,{x:item.x+dx,y:item.y+dy});
+  assert.equal(cover(0,1),0);
+  assert.equal(cover(0,-16),1);
+  assert.equal(cover(-36,-51),1);
+  assert.equal(cover(36,-51),0);
+  assert.equal(cover(-36,-95),0);
+  let drawn=0;
+  const ctx={globalAlpha:.33,fillRect:()=>{drawn++;}};
+  shedPetals(ctx,item,1,0);
+  assert.equal(drawn,0);
+  shedPetals(ctx,item,1,100);
+  assert.ok(drawn>0);
+  assert.equal(ctx.globalAlpha,.33);
+});
+
+test('Wild understory does not grow on top of planted orchard trees',()=>{
+  const orchardOnly={...land,marginAt:(x,y)=>land.biomeAt(x,y)===3?land.marginAt(x,y):-1};
+  assert.deepEqual(understory(orchardOnly,[]),[]);
+});
 const tree=sacredPlantings.find(o=>o.id==='van-diep');
 
 test('The two paved approaches meet their actual decks and stay on the bank',()=>{

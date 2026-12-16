@@ -1,21 +1,22 @@
-import {forestObject} from './forest-layout.js';
+import {herbTreeSprite} from './herb-tree-art.js';
 import {placeRock,rockProfile} from './rock-art.js';
 
 // Behind the hall the taller canopies frame its wings. Around the trail
 // and spring the smaller trees leave room to see the character and signs.
+// Keep each root's original collision size independent of crown growth.
 const trees=[
-  [548,1296,'magnolia','mature',.75,1.08],[631,1311,'jade','ancient',.94,.91],
-  [679,1345,'medicinalPlum','young',.64,.82],[849,1335,'medicinalPlum','ancient',.97,1.12],
-  [984,1351,'fern','mature',.71,.89],[1088,1431,'magnolia','mature',.84,1.07],
-  [1122,1471,'jade','young',.55,.97],[239,1549,'jade','ancient',.83,.91],
-  [276,1533,'medicinalPlum','mature',.75,1.05],[242,1638,'fern','young',.57,.83],
-  [279,1710,'wisteria','mature',.76,1.05],[389,1799,'magnolia','mature',.71,.94],
-  [337,1766,'medicinalPlum','mature',.65,1.01],[476,1719,'fern','young',.50,.94],
-  [449,1830,'fern','young',.47,1.10],[779,1873,'fern','young',.54,.84],
-  [830,1871,'medicinalPlum','mature',.58,.92],[1022,1463,'jade','mature',.73,.97],
-  [1114,1670,'wisteria','mature',.72,1.09],[1126,1625,'magnolia','young',.55,1.01]
-].map(([x,y,kind,age,size,widthScale])=>({
-  type:'tree',x,y,kind,age,size,widthScale,footprint:{rx:8.4*size,ry:5.4*size}
+  [548,1296,'magnolia','mature',.75,.83,1.08,-1],[631,1311,'jade','ancient',.94,.93,.88,1],
+  [679,1345,'medicinalPlum','young',.64,.61,.82,-1],[849,1335,'medicinalPlum','ancient',.97,.98,1.01,1],
+  [984,1351,'fern','mature',.71,.94,.92,-1],[1088,1431,'magnolia','mature',.84,.86,1.08,-1],
+  [1122,1471,'jade','young',.55,.55,.88,1],[239,1549,'jade','ancient',.83,.77,.80,-1],
+  [276,1533,'medicinalPlum','mature',.75,.81,1.03,1],[242,1638,'fern','young',.57,.65,.91,-1],
+  [279,1710,'wisteria','mature',.76,.86,1.01,-1],[389,1799,'magnolia','mature',.71,.70,.83,-1],
+  [337,1766,'medicinalPlum','mature',.65,.68,.98,-1],[476,1719,'fern','young',.50,.60,.94,-1],
+  [449,1830,'fern','young',.47,.65,1.10,-1],[779,1873,'fern','young',.54,.69,.94,1],
+  [830,1871,'medicinalPlum','mature',.58,.61,.94,1],[1022,1463,'jade','mature',.73,.68,.96,-1],
+  [1114,1670,'wisteria','mature',.72,.78,1.04,1],[1126,1625,'magnolia','young',.55,.55,1.01,-1]
+].map(([x,y,kind,age,size,crownSize,widthScale,direction])=>({
+  type:'tree',x,y,kind,age,size,crownSize,widthScale,direction,footprint:{rx:8.4*size,ry:5.4*size}
 }));
 
 const rocks=[
@@ -32,10 +33,7 @@ export const herbGroveObstacles=[...trees,...rocks];
 
 export function herbGroves(models) {
   return [
-    ...trees.map(tree=>({
-      ...forestObject(tree.x,tree.y,tree.kind,tree.age,tree.x*193+tree.y*997,tree.size,tree.widthScale),
-      ...tree
-    })),
+    ...trees.map(tree=>({...tree,...herbTreeSprite(tree)})),
     ...rocks.map(({x,y,size,variant})=>placeRock(models[variant],x,y,size))
   ];
 }

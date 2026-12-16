@@ -1,6 +1,9 @@
+import {herbHallCanalCrossing} from './herb-hall-layout.js';
+import {herbBrook} from './valley-layout.js';
+
 const axis=696, width=364;
 export const herbGarden={x:axis-width/2,y:1496,w:width,h:293,axis};
-const {x,y,w,h}=herbGarden;
+const {x,y,w}=herbGarden;
 const west=x+10,east=x+w-10,header=y+8;
 const rows=[
   {id:'thanh-diep',name:'Thanh Diệp',y:y+54},
@@ -9,34 +12,58 @@ const rows=[
 ];
 
 export const herbs=rows.map((row,kind)=>({...row,kind,x:axis+(kind===1?17:-17)}));
-export const herbBeds=rows.flatMap(({y},kind)=>[-93,93].map(side=>
+export const bedOffset=93;
+export const herbBeds=rows.flatMap(({y},kind)=>[-bedOffset,bedOffset].map(side=>
   ({x:axis+side,y,w:130,h:62,kind})));
 
-export const herbGardenTiers=[[y-2,y+88,6,13],[y+93,y+180,2,14],[y+185,y+280,-4,16]]
-  .map(([top,front,inset,depth])=>({top,front,left:x+inset,right:x+w-inset,depth,
-    stair:{x:axis,top:front-2,bottom:front+depth+1,topWidth:45,width:50,run:5,painted:true}}));
+// Each lower landing starts at the foot of the preceding wall. The
+// projected run extends past the face of the masonry on both sides.
+const wallOffset=30,wallHeight=12;
+export const herbGardenTiers=rows.map(({y:cy},i)=>{
+  const inset=6-5*i,last=i===rows.length-1;
+  const top=i===0?y-2:rows[i-1].y+wallOffset+wallHeight;
+  const front=cy+wallOffset+(last?6:0),depth=wallHeight+(last?3:0);
+  return {top,front,left:x+inset,right:x+w-inset,depth,
+    stair:{x:axis,top:front-4,bottom:front+depth+2,topWidth:43,width:51,run:6,painted:true}};
+});
 
-export const herbGardenBasins=[west+70,east-70].map(x=>({x,y:header,rx:17,ry:8}));
-export const herbGardenSluices=herbGardenTiers.flatMap(({front})=>[west,east].map(x=>({x,y:front+1})));
+const banks=[west,east];
+export const herbGardenBasins=banks.map((bank,i)=>({
+  x:bank+(i===0?70:-70),y:header,rx:21,ry:10,bank
+}));
+const lowest=herbGardenTiers.at(-1);
+export const herbGardenDrains=banks.map(x=>({x,y:lowest.front+lowest.depth+7}));
+export const herbGardenSluices=herbGardenTiers.flatMap(({front,depth})=>
+  banks.map(x=>({x,y:front-3,depth})));
 export const herbGardenIntakes=herbBeds.map(({x,y,w})=>{
   const side=Math.sign(x-axis);
-  return {x:x+side*(w/2-1),y:y-2,bank:side<0?west:east,side};
+  return {x:x+side*(w/2-3),y:y-16,bank:side<0?west:east,side,outlet:x+side*(w/2-11)};
 });
-export const herbSupply=[[west,header],[506,header+4],[484,1517],[465,1520]];
+
+// Points run downstream. Each spring feeds its own side of the garden.
+// At the western bend an overflow continues beneath the hall bridge.
+// Turn before the east abutment. The channel crosses the face squarely
+// and its entire stone surround fits under the paving.
+const deck=herbHallCanalCrossing;
+export const herbOverflowMouth={x:deck.x+deck.w,y:deck.y+10};
+const mouth=herbOverflowMouth;
+export const herbSupply=[[west,header],[mouth.x+7,mouth.y],[mouth.x-8,mouth.y],herbBrook[0]];
 export const herbChannels=[
-  {points:herbSupply,width:7},
-  {points:[[west,header],[west,y+h-1]],width:10},
-  {points:[[west,header],[east,header],[east,y+h-1]],width:10},
-  ...herbGardenIntakes.map(({x,y,bank})=>({width:6,points:[[bank,y],[x,y]]}))
+  {role:'overflow',points:herbSupply,width:7},
+  ...herbGardenBasins.map(({x,y,bank},i)=>({role:'feeder',width:11,
+    points:[[x,y],[bank,y],[bank,herbGardenDrains[i].y]]})),
+  ...herbGardenIntakes.map(({outlet,y,bank})=>({role:'branch',width:5,points:[[bank,y],[outlet,y]]}))
 ];
-// Cross the feeder channels at the foot of each internal riser.
-export const herbCulverts=herbGardenTiers.slice(0,-1).flatMap(({front})=>
-  [west,east].map(x=>({x:x-17,y:front+10,w:34,h:14})));
+// The drop is set back from the wall so water can settle before it
+// passes beneath the paving of the lower cross aisle.
+export const herbCulverts=herbGardenTiers.slice(0,-1).flatMap(({front,depth})=>
+  banks.map(x=>({x:x-17,y:front+depth,w:34,h:16})));
 export const herbGardenWaterCovers=[
   ...herbCulverts,
-  {x:axis-25,y:header-8,w:50,h:16},
-  ...herbGardenSluices.map(({x,y})=>({x:x-8,y:y-3,w:16,h:7})),
-  ...herbGardenIntakes.map(({x,y})=>({x:x-4,y:y-5,w:8,h:10}))
+  ...herbGardenBasins.map(({x,y,rx,ry})=>({x:x-rx,y:y-ry,w:rx*2,h:ry*2})),
+  ...herbGardenSluices.map(({x,y,depth})=>({x:x-9,y:y-2,w:18,h:depth+5})),
+  ...herbGardenIntakes.map(({x,y,outlet})=>({x:Math.min(x,outlet)-4,y:y-5,w:Math.abs(outlet-x)+8,h:10})),
+  ...herbGardenDrains.map(({x,y})=>({x:x-10,y:y-3,w:20,h:8}))
 ];
 
 export function herbBedAt(x,y,padding=0) {

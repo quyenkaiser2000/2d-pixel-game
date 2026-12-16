@@ -53,6 +53,7 @@ import {kilnJars} from './kiln-jars.js';
 import {drawMedicineKiln,medicineKiln} from './medicine-kiln.js';
 import {drawHerbCascades,herbCascades} from './herb-island-effects.js';
 import {herbGroveObstacles,herbGroves} from './herb-island-groves.js';
+import {groveCover,shedPetals} from './grove-tree-art.js';
 import {herbGardenSolidAt} from './herb-garden-layout.js';
 import {drawGardenHerb} from './herb-garden-art.js';
 import {drawSmallBuilding} from './small-building-art.js';
@@ -71,6 +72,8 @@ import {drawCourtPonds} from './court-ponds.js';
 import {drawSwordStele,swordGarden,swordGardenSolidAt,swordGroveObstacles} from './van-kiem-garden.js';
 import {drawSwordImpacts} from './van-kiem-court.js';
 import {drawHerbHallLight} from './herb-court-art.js';
+import {drawHerbLanterns} from './herb-lanterns.js';
+import {drawHerbBanners} from './herb-banners.js';
 import {drawSwordHallLight} from './van-kiem-hall.js';
 import {drawArenaImpact} from './court-arena.js';
 import {drawStepLight} from './court-inlays.js';
@@ -254,7 +257,7 @@ export function createMap(ctx,atlases) {
   // World scenery animates independently of camera and combat motion.
   const reducedScenery=false;
   const cliffImage=atlases?.sectHallMountain;
-  const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true});
+  const land=createLand(), painter=createTerrainPainter(land,cliffImage,{preload:true,herbSheet:atlases?.herbTerrain});
   const sealMotion=createSealMotion();
   const transit=createTransitArray();
   let state=getJourneyState();
@@ -345,7 +348,7 @@ export function createMap(ctx,atlases) {
     else if(type==='moon-light') drawMoonLantern(ctx,item,time,reducedScenery);
     else if(type==='island-marker') drawIslandMarker(ctx,item,effects.reducedEffects.matches?0:time,graphics.light);
     else if(type==='pool-monument') drawPoolMonument(ctx,item,time,effects.reducedEffects.matches || !graphics.water,hero);
-    else if(type==='herb-kiln') drawMedicineKiln(ctx,item,time,effects.reducedEffects.matches || !graphics.light,hero);
+    else if(type==='herb-kiln') drawMedicineKiln(ctx,item,time,effects.reducedEffects.matches || !graphics.light,hero,graphics.particles);
     else if(item.roofImage) drawSmallBuilding(ctx,item,hero,time,effects.reducedEffects.matches);
     else if(type==='waterfall') drawSwordWaterfall(ctx,item,time,effects.reducedEffects.matches || !graphics.water);
     else if(type==='koi') drawKoi(ctx,item,time,reducedScenery);
@@ -357,14 +360,25 @@ export function createMap(ctx,atlases) {
     }
     else if(item===moonPavilion) drawMoonPavilionUpper(ctx,item);
     else if(projectedHalls.has(item)) {
-      const depth=(projectedHalls.get(item).footprintAt(hero.x)?.back ?? y)-hero.y;
-      const cover=clamp((item.w/2-Math.abs(x-hero.x))/25,0,1)*
-        clamp(depth/18,0,1)*clamp((item.h-depth-5)/20,0,1);
+      const footprint=projectedHalls.get(item).footprintAt(hero.x);
+      const depth=(footprint?.back ?? y)-hero.y;
+      // At the apothecary the path touches the back wall. Keep the player
+      // visible right up to it, but do not fade from the island to the north.
+      const behind=item===herbHall
+        ? clamp(depth/18+(footprint?1:0),0,1)*clamp((hero.y-(y-item.h)-5)/20,0,1)
+        : clamp(depth/18,0,1)*clamp((item.h-depth-5)/20,0,1);
+      const cover=clamp((item.w/2-Math.abs(x-hero.x))/25,0,1)*behind;
       ctx.save();
       ctx.globalAlpha*=1-cover*.62;
+      if(item===herbHall) ctx.imageSmoothingEnabled=true;
       ctx.drawImage(item.image,x-item.w/2,y+item.anchor-item.h,item.w,item.h);
       if(item===swordHall) drawSwordHallLight(ctx,x,time,effects.reducedEffects.matches,bounds);
-      else if(item===herbHall && graphics.light) drawHerbHallLight(ctx,time,effects.reducedEffects.matches);
+      else if(item===herbHall) {
+        const reduced=effects.reducedEffects.matches;
+        if(graphics.light) drawHerbHallLight(ctx,time,reduced,bounds);
+        drawHerbBanners(ctx,time,reduced,bounds);
+        drawHerbLanterns(ctx,time,reduced,bounds,graphics.light,graphics.particles);
+      }
       ctx.restore();
     }
     else if(item===greatGate) drawGreatGate(ctx,item,hero,time,effects.reducedEffects.matches);
@@ -403,18 +417,24 @@ export function createMap(ctx,atlases) {
     else {
       const {image,w,h,age}=item;
       const anchor=item.anchor ?? (type==='tree'?7:8)*item.size;
-      const plant=graphics.foliage && (type==='tree' || type==='shrub');
-      const breeze=plant?breezeAt(x,y,time)*(age==='sacred'?.009:.03):0;
+      const grove=Boolean(item.crownPads);
+      const plant=graphics.foliage && (type==='tree' || type==='shrub') &&
+        !(grove && effects.reducedEffects.matches);
+      const flex=age==='sacred'?.009:grove?.015:.03;
+      const breeze=plant?breezeAt(x,y,time)*flex:0;
       const lean=plant?breeze+plantBend(item,reducedScenery)*(age==='sacred'?.072:.135):0;
       ctx.save();
-      if(y>hero.y && y-h<hero.y-15) {
-        const cover=clamp((w*.46-Math.abs(hero.x-x-(item.coverOffset??0)))/(w*.14),0,1);
+      if(y>hero.y && (grove || y-h<hero.y-15)) {
+        const cover=grove?groveCover(item,hero):
+          clamp((w*.46-Math.abs(hero.x-x-(item.coverOffset??0)))/(w*.14),0,1);
         ctx.globalAlpha=1-cover*(type==='tree'?.67:.46);
       }
       ctx.translate(x,y);
-      ctx.imageSmoothingEnabled=type==='kiln-jar' && ctx.getTransform().a<3;
+      ctx.imageSmoothingEnabled=grove?ctx.getTransform().a*w<image.width:
+        type==='kiln-jar' && ctx.getTransform().a<3;
       if(lean) ctx.transform(1,0,-lean,1,0,0);
       ctx.drawImage(image,-w/2,anchor-h,w,h);
+      if(grove && plant) shedPetals(ctx,item,time,graphics.particles);
       ctx.restore();
     }
   }
@@ -543,7 +563,7 @@ export function createMap(ctx,atlases) {
       const fitted=baseZoom+(Math.min(baseZoom,hallZoom)-baseZoom)*atHall+
         (Math.min(baseZoom,zoomForRoof(swordHall),viewport.width/(swordHall.w+90))-baseZoom)*atSword+
         (Math.min(baseZoom,zoomForRoof(libraryHall))-baseZoom)*atLibrary+
-        (Math.min(baseZoom,zoomForRoof(herbHall))-baseZoom)*atHerbHall+
+        (Math.min(baseZoom,zoomForRoof(herbHall),viewport.width/(herbHall.w+48))-baseZoom)*atHerbHall+
         (Math.min(baseZoom,gateZoom,viewport.width*.92/greatGate.w)-baseZoom)*atGreatGate+
         (Math.min(baseZoom,Math.max(.31,towerZoom))-baseZoom)*atTower;
       // At the seal the interaction is at the south gate, a full court away

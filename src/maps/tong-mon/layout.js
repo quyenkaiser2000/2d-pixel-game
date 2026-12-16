@@ -144,7 +144,7 @@ export const signs=[
   ...courtSigns,
   {x:3025,y:679,text:'← Nguyệt Đài'},
   {x:840,y:1136,text:'↓ Linh Dược',mountain:true,singlePost:true},
-  {x:herbGarden.axis+108,y:1396,text:'↓ Vườn Linh Dược',mountain:true,singlePost:true}
+  {x:herbGarden.axis+112,y:1358,text:'↓ Vườn Linh Dược',mountain:true,singlePost:true}
 ];
 
 const foothills={id:'foothills',name:'Sơn môn',x:1700,y:ascentY(2001),rx:393,ry:163};

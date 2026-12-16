@@ -5,10 +5,27 @@ import {bridgeOffset} from '../src/maps/tong-mon/bridges.js';
 import {stairHalfWidthAt,swordExitStair,swordPlaza,swordPondAt,swordStairFlights} from '../src/maps/tong-mon/island-layout.js';
 import {createLand,guides,stairAt,stairTreadAt,trainingLocations} from '../src/maps/tong-mon/layout.js';
 import {createSectWalkability} from '../src/maps/tong-mon/map.js';
+import {understory} from '../src/maps/tong-mon/forest-layout.js';
+import {groveCover} from '../src/maps/tong-mon/grove-tree-art.js';
 import {swordFixtures,swordGroveObstacles,swordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
 
 const land=createLand();
 const canWalk=createSectWalkability(land);
+
+test('Cliff pines fade along the leaning trunk and leave the open space below it clear',()=>{
+  const pine={x:411,y:676,w:240,h:158,crownPads:[{x:-80,y:104,rx:24,ry:8}],
+    trunk:[{x:0,y:0,r:9},{x:-36,y:53,r:5},{x:-60,y:86,r:3}]};
+  assert.equal(groveCover(pine,{x:375,y:631}),1);
+  assert.equal(groveCover(pine,{x:411,y:631}),0);
+  assert.equal(groveCover(pine,{x:331,y:594}),1);
+  assert.equal(groveCover(pine,{x:331,y:658}),0);
+  assert.equal(groveCover(pine,{x:411,y:677}),0);
+});
+
+test('Generic shrubs no longer grow into the planted sword groves',()=>{
+  const swordOnly={...land,marginAt:(x,y)=>land.biomeAt(x,y)===2?land.marginAt(x,y):-1};
+  assert.deepEqual(understory(swordOnly,[]),[]);
+});
 
 function checkLane(x,y,endX,endY) {
   const hit=traceWalk(canWalk,x,y,endX-x,endY-y,1);

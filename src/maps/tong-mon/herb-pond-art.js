@@ -1,6 +1,7 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,path,TAU,wash} from './inlay-art.js';
 import {herbPond} from './island-layout.js';
+import {herbBrook,herbBrookCrossing} from './valley-layout.js';
 import {etch,jewel,stoneCourse} from './seal-stone-art.js';
 
 export {drawHerbFountain,drawHerbFountainRipples} from './jade-spring.js';
@@ -9,9 +10,15 @@ const {x,y,rx,ry}=herbPond;
 const jade=['#56766b','#7d9580','#324e4c','#8aa18c','#f6edb5'];
 const brass=['#8a603b','#bc9454','#593f32','#d3ab67','#ffe8a4'];
 const ink='#192f34',gold='#e4b76e';
-// Keep a three-sample stone layer only around this small pool.
+// Cache the visible stream and its arch with the pool. A second raster
+// beginning at the waterline would leave a seam across the opening.
+const lip=herbBrookCrossing.y+herbBrookCrossing.h+6;
+const lipIndex=herbBrook.findIndex(([,v])=>v>=lip);
+const [ax,ay]=herbBrook[lipIndex-1],[bx,by]=herbBrook[lipIndex];
+const mouthX=ax+(bx-ax)*(lip-ay)/(by-ay)-x,mouthY=lip-y;
+const top=lip-9;
 export const herbPondLayer={
-  bounds:{x:x-rx-14,y:y-ry-20,w:2*rx+28,h:2*ry+32},
+  bounds:{x:x-rx-14,y:top,w:2*rx+28,h:y+ry+12-top},
   scale:3,paint:drawHerbPond
 };
 
@@ -120,23 +127,75 @@ function buttress(g,i) {
   g.restore();
 }
 
-// The stream under the apothecary bridge arrives from the northeast.
-// Recess the top blocks and expose a short, wet chute between them.
-function inlet(g) {
-  // The upper edge of the spillway is flush with the bridge fascia.
+// Pond-local positions. The flow turns towards the gap in the coping
+// and widens again at the same point as the fountain's incoming ripples.
+export function inletPoint(t,lane=0) {
+  const width=1-.18*Math.sin(t*Math.PI);
+  const u=mouthX+(19-mouthX)*t+.68*Math.sin(t*TAU);
+  return [u+lane*width,mouthY+(-41-mouthY)*t];
+}
+
+function inletVault(g) {
   g.save();
-  g.beginPath();
-  g.rect(0,-71,52,36);
-  g.clip();
-  const stream=[[41,-74],[32,-57],[23,-47],[19,-41]];
-  for(const [c,w] of [[ink,17],['#b1ba92',14],['#30544d',11],['#359a8b',8],['#92ccb2',4]])
-    line(g,stream,c,w);
-  line(g,[[37,-66],[31,-56],[22,-47],[18,-41]],'#c2f6d3',1);
-  polygon(g,'#0d303685',[[30,-71],[48,-71],[42,-65],[28,-65]]);
+  g.translate(mouthX,mouthY);
+  const arch=new Path2D('M-10.8 1.5 Q-8 -5 0 -5 Q8 -5 10.8 1.5');
+  g.lineCap='round';
+  for(const [w,color] of [[4.3,ink],[3.1,'#566e63'],[1.9,'#b6b595']]) {
+    g.lineWidth=w;g.strokeStyle=color;g.stroke(arch);
+  }
+  for(const s of [-1,1]) {
+    line(g,[[s*5.65,-5.83],[s*4.57,-2.8]],'#344e48',.85);
+    line(g,[[s*6.38,-5.23],[s*5.46,-3.13]],'#efdba0',.51);
+    g.save();
+    g.translate(10*s,2.1);
+    stoneCourse(g,0,3.13,2.67,1.36,-1.63,.67,jade);
+    g.restore();
+  }
+  polygon(g,ink,[[-3,-7.25],[3,-7.25],[1.97,-3.27],[-1.97,-3.27]]);
+  diamond(g,0,-5.46,2.12,1.36,gold);
+  diamond(g,0,-5.61,.98,.67,'#72dabb');
   g.restore();
-  polygon(g,'#103644',[[15,-45],[23,-50],[24,-46],[22,-41],[15,-40]]);
-  polygon(g,'#42c4b7',[[19,-49],[25,-46],[22,-41],[15,-40]]);
-  for(const dx of [-2,1,3]) line(g,[[dx+23,-48],[dx+20,-45],[dx+19,-41]],'#c7fff3',.94);
+}
+
+function inlet(g) {
+  g.save();
+  // Start the wet masonry and water inside the arch. Each course returns
+  // into the curved soffit, so even the darkest part has no square end.
+  function ribbon(r,base,paint) {
+    const edge=new Path2D();
+    edge.moveTo(mouthX-r,mouthY+1);
+    edge.quadraticCurveTo(mouthX,mouthY-9,mouthX+r,mouthY+1);
+    for(let i=1;i<=18;i++) edge.lineTo(...inletPoint(base*i/18,r));
+    for(let i=18;i>0;i--) edge.lineTo(...inletPoint(base*i/18,-r));
+    edge.closePath();
+    g.fillStyle=paint;g.fill(edge);
+  }
+  ribbon(10,.8,'#182f30');
+  ribbon(9,.8,'#889984');
+  ribbon(7.5,.81,'#324f4a');
+  ribbon(6.4,.83,'#102e35');
+  const current=g.createLinearGradient(mouthX,mouthY-3,19,-41);
+  for(const [t,tone] of [[0,'#051a20'],[.12,'#165052'],[.34,'#19716c'],
+    [.61,'#258d86'],[.85,'#51c7ae'],[1,'#99f2d7']]) current.addColorStop(t,tone);
+  ribbon(5.36,1,current);
+  for(const s of [-1,1]) {
+    for(const t of [.25,.48,.7]) line(g,[inletPoint(t,7.3*s),inletPoint(t-.018,9.4*s)],ink,.8);
+    line(g,[inletPoint(.08,8.7*s),inletPoint(.24,8.6*s),inletPoint(.43,8.55*s)],
+      s<0?'#d1d3a3':'#bec699',.72);
+  }
+  // Broken light along the current, darkening into the tunnel.
+  g.lineCap='round';
+  for(const [lane,start,end] of [[-3.6,.16,.36],[2.4,.31,.56],[-1,.46,.71],[-3,.74,.95],[1.2,.69,.96]]) {
+    const mid=(start+end)*.5;
+    line(g,[inletPoint(start,lane),inletPoint(mid,lane+.33),inletPoint(end,lane)],
+      start>.65?'#bbffea':'#75ded286',.83);
+  }
+  const shadow=g.createRadialGradient(mouthX+1,mouthY-1,1,mouthX+1,mouthY-1,13);
+  shadow.addColorStop(0,'#04161dce');
+  shadow.addColorStop(1,'#04161d00');
+  ribbon(10,.5,shadow);
+  inletVault(g);
+  g.restore();
   for(const i of [15.5,16.5]) {
     const [u,v]=point(i,-1,0);
     g.save();
@@ -150,6 +209,41 @@ function inlet(g) {
   }
   ellipse(g,'#83e9ceaa',19,-41,6,1.7);
   line(g,[[14,-42],[17,-40],[21,-40],[23,-42]],'#d3fff4',1);
+}
+
+// Keep the moving streaks on the same curve as the wet stone. The two
+// raised posts hide parts of the flow as it enters the basin.
+let inletMask;
+export function drawHerbInletCurrent(g,time) {
+  if(!inletMask) {
+    const [l,h]=point(15.5,-1,0),[r,k]=point(16.5,-1,0);
+    inletMask=new Path2D();
+    inletMask.moveTo(l+7,mouthY);
+    inletMask.lineTo(mouthX+6,mouthY);
+    inletMask.lineTo(mouthX+6,k-18);
+    inletMask.lineTo(r-3,k-18);
+    inletMask.lineTo(r-7,k-16);
+    inletMask.lineTo(r-7,-40);
+    inletMask.lineTo(l,-40);
+    inletMask.lineTo(l,h);
+    inletMask.lineTo(l+7,h-2);
+    inletMask.closePath();
+  }
+  g.save();
+  g.translate(x,y);
+  g.clip(inletMask);
+  g.lineCap='round';
+  for(let i=0;i<8;i++) {
+    const t=(time*(.87+.06*(i%3))+i*.38197)%1;
+    const lane=Math.sin(5.3*i+1)*3.7;
+    const start=t*(.88-.1*t);
+    const mid=(start+t)/2;
+    g.globalAlpha=.68*Math.sin(Math.PI*t);
+    line(g,[inletPoint(start,lane),inletPoint(mid,lane+.32),inletPoint(t,lane)],
+      i%2?'#64ede3':'#d5fff2',i%2?.83:.59);
+    ellipse(g,'#efffea',...inletPoint(t,lane),.52,.44);
+  }
+  g.restore();
 }
 
 function pool(g,random) {

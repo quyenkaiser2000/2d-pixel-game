@@ -18,8 +18,10 @@ export function springSection(x,width,u,v,t) {
   return [x+(u-x)*(1-.48*t)+bend,v-t*(width*.55+8)];
 }
 
-export const herbBrook=[[465,1520],[452,1524],[444,1535],[438,1550],[431,1560],[417,1579]];
 export const herbBrookCrossing={x:420,y:1525,w:49,h:28};
+// The narrow conduit widens into a brook only when it reaches the
+// long span. Its six-unit banks must clear both edges of the elbow.
+export const herbBrook=[[463,1532],[452,1533],[444,1537],[438,1550],[431,1560],[417,1579]];
 
 export const sealOutcrops=[];
 

@@ -2425,7 +2425,7 @@ const nextTick=()=>new Promise(resolve=>tickWaiters.push(resolve));
 // Frames stop or stall (hidden tab, slow frame): advance the game without drawing.
 function tickWithoutFrames() {
   const now = performance.now();
-  if (now-lastAnimationFrame >= 100) tick(now);
+  if (now-lastAnimationFrame >= 100) tick(now, true);
 }
 // Timers are throttled in a hidden tab (once a second, later once a minute): a worker keeps the beat there.
 const backgroundClock=createBackgroundClock(tickWithoutFrames);
@@ -2461,7 +2461,7 @@ function createFpsMeter() {
 const updateFps = createFpsMeter();
 const paintDue = createPaintGate();
 
-function tick(now) {
+function tick(now, simulationOnly = false) {
   for (const resolve of tickWaiters.splice(0)) resolve();
   if (playBlocked) return;
   const hidden = document.hidden;
@@ -2498,7 +2498,9 @@ function tick(now) {
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
         followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
       const resumed = previousHiddenTick !== undefined;
-      const skipPaint = !paintDue(now,graphics.fps,resumed);
+      // A slow visible frame can also wake the background timer. Do not
+      // queue another paint, or consume the next frame's FPS allowance.
+      const skipPaint = simulationOnly || !paintDue(now,graphics.fps,resumed);
       if(tower?.active){
         updateFps(now, game.frame(now,resumed,0,skipPaint) !== false);
         swordAim.current();

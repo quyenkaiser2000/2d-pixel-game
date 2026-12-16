@@ -3,7 +3,7 @@ import {beveled,diamond,outline,path,wash} from './inlay-art.js';
 import {field} from './terrain-field.js';
 import {stoneCourse} from './seal-stone-art.js';
 import {drawStoneChip} from './rock-art.js';
-import {pine} from '../../tower/groves.js';
+import {distantPine} from './van-kiem-trees.js';
 import {swordExitStair,swordMoatAt,swordPlaza,swordRunoffX} from './island-layout.js';
 import {canGrowWildPlant} from './planting-layout.js';
 import {swordGroveObstacles} from './van-kiem-garden.js';
@@ -71,9 +71,9 @@ function skyline(g,land) {
     [400,460,-.18],[321,501,.12],[887,382,.11],[1015,468,.17]]) {
     g.save();
     g.translate(x,y);
-    g.scale(size,Math.abs(size));
+    g.scale(size,-Math.abs(size));
     g.globalAlpha=.78;
-    pine(g,randomFrom(x*3+y));
+    distantPine(g,randomFrom(x*3+y));
     g.restore();
   }
   for(const [x,y,w,h] of [[418,432,235,38],[642,372,213,29],[918,346,178,34],[809,466,354,40],
@@ -157,7 +157,8 @@ function roots(g,land) {
       if(!turfAt(land,u,v,3)) continue;
       if(i%11===0) tuft(g,u,v,3+rand()*4,rand,frost);
       else {
-        const leaf=frost?(i%3?'#87bce097':'#d5f2ffce'):(i%3?'#43857baf':'#9fbd9891');
+        const leaf=frost?(i%3?'#87bce097':'#d5f2ffce'):
+          kind==='fern'?(i%3?'#caab618b':'#f5da9aad'):(i%3?'#43857baf':'#9fbd9891');
         pixel(g,u+1,v+1,3,1,'#10243985');
         pixel(g,u,v,1+rand()*2,1,leaf);
       }

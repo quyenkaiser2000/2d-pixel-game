@@ -2,7 +2,9 @@ import {ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {ascentCheek,ascentFlights,ascentY} from './ascent-layout.js';
 import {roads,stairPitch,stairRiserHeight} from './layout.js';
 import {drawHerbValley} from './valley-art.js';
-import {drawHerbGardenMotion} from './herb-garden-art.js';
+import {herbHallStepLayer} from './herb-court-art.js';
+import {drawHerbGardenMotion,gardenStepLayers} from './herb-garden-art.js';
+import {herbGarden} from './herb-garden-layout.js';
 import {stairHalfWidthAt,sealPlaza} from './island-layout.js';
 import {herbPondLayer} from './herb-pond-art.js';
 import {arc,beveled,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
@@ -121,9 +123,14 @@ function movingArc(ctx,x,y,rx,ry,time,color,count=2) {
   }
 }
 
+export const herbStepLayers=[herbHallStepLayer,...gardenStepLayers];
+
 export const peakInlays=[
   swordCourtLayer,
-  {bounds:{x:240,y:1240,w:850,h:626},scale:2,court:true,paint:drawHerbValley,motion:drawHerbGardenMotion},
+  {bounds:{x:240,y:1240,w:850,h:626},scale:2,court:true,paint:drawHerbValley,
+    motionBounds:{x:herbGarden.x-5,y:herbGarden.y-32,w:herbGarden.w+10,h:herbGarden.h+40},
+    motion:drawHerbGardenMotion},
+  ...herbStepLayers,
   herbPondLayer,
   {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
     motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},

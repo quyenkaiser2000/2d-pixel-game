@@ -1,146 +1,42 @@
 import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {beam,column,frontRect,paintTextureSample,slab} from './architecture-materials.js';
-import {herbHallCheek,herbHallCrownRoof,herbHallFlights,herbHallHeight,herbHallPlan,
-  herbHallView} from './herb-hall-layout.js';
-import {paintHerbCrown} from './herb-crown.js';
-import {beveled,contour,diamond,outline,path,wash} from './inlay-art.js';
-import {jewel,stoneCourse} from './seal-stone-art.js';
-import {drawProjectedRoof} from './van-kiem-roof.js';
+import {moonDoor,nameCrest} from './herb-portal.js';
+import {herbAttic,herbDoorDepth,herbGallery,herbHallCheek,herbHallCrownRoof,herbHallFlights,
+  herbHallHeight,herbHallPlan,herbHallView,herbMainEave,herbProjection,herbSideRoofs} from './herb-hall-layout.js';
+import {stairHalfWidthAt} from './island-layout.js';
+import {herbRoof} from './herb-roof.js';
+import {herbBalustrade,herbRelief,lotusCup} from './herb-lotus.js';
+import {paintHerbBud,paintHerbCrown} from './herb-crown.js';
+import {arc,beveled,contour,diamond,outline,path,wash} from './inlay-art.js';
 
-const shadow='#1a302d',gold='#c89d55',gilt='#f1d39a',ivory='#fff0c6',jade='#326959',sap='#a8cc8d';
+const shadow='#1a302d',gold='#c89d55',gilt='#f1d39a',ivory='#fff0c6',jade='#326959';
 const limestone={edge:'#5d5c4b',dark:'#7e826c',face:'#aaa68a',light:'#ddd5b5',trim:'#f5e4bb'};
 const footing={edge:'#343d34',dark:'#55604f',face:'#75816c',light:'#aea98a',trim:'#d9ce9f'};
 const marble={edge:'#5d6258',dark:'#8a8f78',face:'#c5bd9e',light:'#f2e5bd',trim:'#ead194'};
 const bronze={edge:'#392e22',dark:'#68513b',face:'#9e754a',light:'#d4a76a',trim:gilt};
 const jadeWood={edge:'#172c2b',dark:'#31463a',face:'#4e7160',light:'#8ca88a',trim:gilt};
-const seat=['#5d654f','#ada687','#3f4940','#c9c4a4','#ecdbad'];
-const gilded=['#896442','#ca9c5d','#5c4730','#d4b978','#fff0b5'];
 
 function leaf(ctx,x,y,span,rise,tone,shine=gilt) {
-  const blade=[[x,y],[x+span*.12,y-rise*.62],[x+span*.64,y-rise*.86],
-    [x+span,y-rise],[x+span*.78,y-rise*.45],[x+span*.42,y-rise*.04]];
-  polygon(ctx,tone,blade);
-  outline(ctx,[[x,y],[x+span*.45,y-rise*.42],[x+span,y-rise]],shine,.7,false);
-}
-
-function sprig(ctx,x,y,scale,palette=[sap,gilt]) {
   ctx.save();
   ctx.translate(x,y);
-  ctx.scale(scale,scale);
-  const [blade,vein]=palette;
-  outline(ctx,[[0,2],[-.5,-3],[1,-8],[.4,-14]],vein,1.05,false);
-  leaf(ctx,0,0,-6,6,blade,vein);
-  leaf(ctx,0,-3,7,6,blade,vein);
-  leaf(ctx,.5,-6,-4.5,6,blade,vein);
-  leaf(ctx,.8,-9,4.1,4.8,blade,vein);
-  leaf(ctx,.6,-11,-1,5,blade,vein);
+  const blade=new Path2D();
+  blade.moveTo(0,0);
+  blade.bezierCurveTo(span*.05,-rise*.88,span*.53,-rise*.68,span,-rise);
+  blade.quadraticCurveTo(span*.76,-rise*.04,0,0);
+  ctx.fillStyle=tone;
+  ctx.fill(blade);
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.quadraticCurveTo(span*.26,-rise*.43,span*.87,-rise*.86);
+  ctx.strokeStyle=shine;ctx.lineWidth=.62;ctx.stroke();
   ctx.restore();
 }
 
-function floralBadge(ctx,x,y,r) {
-  ellipse(ctx,shadow,x,y,r+1,r*.72+1);
-  ellipse(ctx,gold,x,y,r,r*.72);
-  ellipse(ctx,'#254e40',x,y,r-1.3,r*.72-1.3);
-  sprig(ctx,x,y+r*.34,r*.077);
-}
-
-// The gilt branches follow the curved tile field and curl into the centre
-// of the fascia. The pendants hang vertically from its underside.
-function lotusEave(ctx,surface,width) {
-  const main=width>200;
-  const [mid,hem]=surface(.5,1);
-  for(const side of [-1,1]) {
-    const spine=Array.from({length:16},(_,i)=>surface(.5+side*.335,i/15));
-    outline(ctx,spine.map(([x,y])=>[x+1.25,y+1]),'#071f20a8',3.1,false);
-    outline(ctx,spine,'#234139',3.6,false);
-    outline(ctx,spine,'#ca924f',1.9,false);
-    outline(ctx,spine.map(([x,y])=>[x-.48,y]),'#ffeba9',.75,false);
-    const [px,py]=surface(.5+side*.452,1);
-    ctx.save();
-    ctx.translate(px,py+3);
-    ctx.scale(main?1:.78,main?1:.78);
-    outline(ctx,[[0,0],[0,11]],'#293426',2.6,false);
-    outline(ctx,[[0,0],[0,10]],gilt,.85,false);
-    ellipse(ctx,'#8c5932',0,1,2.6,1.75);
-    ellipse(ctx,gilt,-.4,.55,1.5,1);
-    jewel(ctx,0,10,2.7,4.3,'#a2f4cb');
-    diamond(ctx,0,17,1.4,4.2,'#79c3a2');
-    wash(ctx,0,12,9,14,'#81edb964');
-    ctx.restore();
-  }
-  ctx.save();
-  ctx.translate(mid,hem);
-  const scale=main?1:.69;
-  ctx.scale(scale,scale);
-  ctx.lineJoin='round';
-  for(const side of [-1,1]) {
-    ctx.save();
-    ctx.scale(side,1);
-    const branch=[[0,0],[6,-6],[12,-8],[20,-6],[28,-4],[34,-6],[35,-9],[32,-10],[31,-8]];
-    for(const [tone,w] of [[shadow,4.25],['#b47b40',2.8],[gilt,1.1]]) {
-      contour(ctx,branch);
-      ctx.strokeStyle=tone;
-      ctx.lineWidth=w;
-      ctx.stroke();
-    }
-    leaf(ctx,8,-6,7,-3,'#81a070');
-    leaf(ctx,13,-8,10,4,'#598963');
-    leaf(ctx,23,-5,5,4,'#7f9963');
-    const petal=[[0,0],[4,-8],[12,-12],[9,-4],[4,0]];
-    polygon(ctx,'#245649',petal);
-    outline(ctx,petal,gold,1.3);
-    outline(ctx,[[2,-2],[9,-9]],'#afcf94',1,false);
-    ctx.restore();
-  }
-  for(const [r,h,c] of [[6.8,12,shadow],[5.7,10.7,gold],[4.6,9,'#136355'],[2.7,5.7,'#b7efbf']])
-    diamond(ctx,0,-6,r,h,c);
-  wash(ctx,0,-6,14,17,'#9bffb25e');
-  ctx.restore();
-}
-
-function roofTrim(ctx,surface,width) {
-  const course=depth=>Array.from({length:45},(_,i)=>surface(i/44,depth));
-  for(const depth of [.29,.57,.81]) {
-    const band=course(depth);
-    outline(ctx,band,'#0e322dba',1.35,false);
-    outline(ctx,band.map(([x,y])=>[x,y+.82]),'#91d5b79c',.7,false);
-  }
-  const rail=course(.92);
-  const lower=course(.974);
-  polygon(ctx,'#173531',[...rail,...lower.slice().reverse()]);
-  outline(ctx,rail,gold,1.1,false);
-  outline(ctx,lower,gilt,.7,false);
-  for(let i=1,n=Math.floor(width/9);i<n;i++) {
-    const [x,y]=surface(i/n,.956);
-    if(i%2) leaf(ctx,x-1.8,y+1.7,3.7,2,'#6b9d77',gilt);
-    else diamond(ctx,x,y+.9,1.5,1.12,gold);
-  }
-  // Caps overlap the fascia return, leaving a dark recess under the nose.
-  for(const u of [.12,.27,.73,.88]) {
-    const [x,y]=surface(u,1);
-    polygon(ctx,'#3a3d2e',[[x-3.5,y+3],[x+3.5,y+3],[x+2,y+8],[x-2,y+8]]);
-    outline(ctx,[[x-3.5,y+3],[x-2,y+7.8],[x+2,y+7.8]],gold,.8,false);
-    diamond(ctx,x,y+5,1.5,1.8,'#88a67c');
-  }
-  if(width>120) lotusEave(ctx,surface,width);
-}
-
-const roofMaterial={
-  glaze:[
-    {bands:['#317066','#30605a','#204e48','#183b39','#102f30'],texture:.16},
-    {bands:['#71b097','#589a83','#3c806c','#2d655c','#17463f'],texture:.19},
-    {bands:['#296664','#1b5250','#144442','#0c3537','#092e31'],texture:.13},
-    {bands:['#2b776d','#45a58b','#358972','#236b60','#14534c','#0e3638'],texture:.16}
-  ],
-  tileSample:[.416,.172,.115,.151],highlights:'#b9dcc083',caps:['#1e3d36',gilt,'#689784'],gilt,
-  curl:17,groove:'#0b2326de',glazeRim:'#befad0ad',frontTrim:roofTrim
-};
-const doorSample=[.406,.540,.181,.292];
 const screenSample=[.177,.616,.099,.124];
 
 const foundationStone={
-  sun:['#a9aa8e','#a1a185','#b3b095','#9ca18b'],
-  shade:['#5f7466','#657a6b','#6c816f','#71806d'],
+  sun:['#899684','#97a38e','#abae92','#8e9c83'],
+  shade:['#446356','#516a61','#536e61','#647966'],
   edge:'#364a3f',
   joint:'#536453'
 };
@@ -163,7 +59,13 @@ function foundationWall(ctx,project,from,to,low,high,front,random) {
       if(r<=l) continue;
       const block=section(l,r,bottom+.35,top-.27);
       polygon(ctx,palette[Math.floor(random()*palette.length)],block);
-      outline(ctx,block,foundationStone.joint,.52);
+      outline(ctx,block,foundationStone.joint,.62);
+      outline(ctx,block.slice(1,4),'#24383175',.87,false);
+      for(let k=0;k<Math.floor((r-l)*Math.abs(dx)*.35);k++) {
+        const [x,y]=at(l+(r-l)*random(),bottom+1.5+random()*(rise-3));
+        ctx.fillStyle=k%2?'#2b443727':'#fff1be48';
+        ctx.fillRect(x,y,.4+random()*1.6,.48);
+      }
       if(front || row===courses-1)
         outline(ctx,[at(Math.min(r,l+.014),top-1.1),at(Math.max(l,r-.014),top-1.1)],'#e7d9af76',.62,false);
       if(random()<.34) {
@@ -177,9 +79,10 @@ function foundationWall(ctx,project,from,to,low,high,front,random) {
   polygon(ctx,'#263a35a6',section(0,1,high-3,high));
   const [x,y]=at(0,low),[,top]=at(0,high);
   const aging=ctx.createLinearGradient(x,top,x,y);
-  aging.addColorStop(0,'#59493600');
-  aging.addColorStop(.52,'#5e654400');
-  aging.addColorStop(1,'#364d3698');
+  aging.addColorStop(0,'#0d241fe6');
+  aging.addColorStop(.26,'#263f3540');
+  aging.addColorStop(.55,'#f1c8780f');
+  aging.addColorStop(1,'#263e35a8');
   polygon(ctx,aging,section(0,1,low,high));
 }
 
@@ -191,43 +94,36 @@ function foundationFootprint({left,right,back,front},doorWidth=0) {
   ]:[{left,right,back,front,cut:0}];
 }
 
-function contactShadow(ctx,project,part,doorWidth) {
-  const z=herbHallView.groundHeight;
-  for(const {left,right,front,cut} of foundationFootprint(part,doorWidth)) {
-    const [a,y]=project(left,front,z),[b]=project(right,front,z);
-    const dark=ctx.createLinearGradient(0,y-2,0,y+15);
-    dark.addColorStop(0,'#243528cf');
-    dark.addColorStop(.36,'#26392d87');
-    dark.addColorStop(.68,'#29433233');
-    dark.addColorStop(1,'#2d433000');
-    polygon(ctx,dark,[[a-3,y-3],[b+2,y-3],[b+(cut===1?0:11),y+11],[b+(cut===1?0:6),y+15],
-      [a+(cut===-1?0:3),y+15]]);
-  }
-}
-
 function foundationCarving(ctx,project,l,r,d) {
   const [a,y]=project(l,d,-20);
   const [b]=project(r,d,-20);
-  const x=(a+b)/2,half=(b-a)/2-4;
+  const x=(a+b)/2,half=(b-a)/2-2;
   if(half<10) return;
-  const bed=beveled(x,y,half,7.1,3.4);
-  outline(ctx,bed,'#ece2b7',2.2);
-  polygon(ctx,'#617968',bed);
-  outline(ctx,bed,'#394f46',1.2);
-  outline(ctx,beveled(x,y,half-2.1,5.3,2.5),'#babe95',.84);
-  for(const s of [-1,1]) {
-    const vine=[[3,0],[6,-2.5],[half*.45,-2.5],[half*.61,.4],[half*.77,1.9],[half*.8,-.8]];
-    outline(ctx,vine.map(([u,v])=>[x+s*u,y+v]),'#d7c88e',.85,false);
-    if(half>20) leaf(ctx,x+s*7,y-1,s*6,-4,'#a8b08a','#cdd2a8');
-  }
-  diamond(ctx,x,y,4.4,4.5,'#36574a');
-  diamond(ctx,x,y,3.2,3.4,gilt);
-  diamond(ctx,x,y,2,2.3,'#8cbd8d');
+  const outer=beveled(x,y,half+1,8.6,4);
+  const moulding=ctx.createLinearGradient(0,y-9,0,y+9);
+  for(const [t,c] of [[0,'#ebdcb4'],[.2,'#97a58d'],[.63,'#6b826e'],[1,'#364f46']])
+    moulding.addColorStop(t,c);
+  polygon(ctx,'#122822ac',outer.map(([u,v])=>[u+1.3,v+1.5]));
+  polygon(ctx,moulding,outer);
+  outline(ctx,outer,'#435747',.92);
+  outline(ctx,outer.slice(0,3),'#f0dfb3',.83,false);
+  herbRelief(ctx,x,y,half-1.3,13);
 }
 
 function supportedFloor(ctx,project,part,doorWidth=0) {
   const low=herbHallView.groundHeight;
   for(const {left,right,back,front,cut} of foundationFootprint(part,doorWidth)) {
+    ctx.save();
+    if(cut) {
+      const upper=herbHallFlights[0];
+      const outer=cut===1?left-4:right+4;
+      const edge=y=>-cut*(stairHalfWidthAt(upper,y)+herbHallCheek-1);
+      const at=(x,y)=>project(x,0,(upper.top-y)/herbHallView.heightScale);
+      path(ctx,[at(outer,upper.top-2),at(edge(upper.top),upper.top-2),
+        at(edge(upper.bottom),upper.bottom),at(edge(upper.bottom),upper.bottom+8),
+        at(outer,upper.bottom+8)]);
+      ctx.clip();
+    }
     const bevel=3;
     const random=randomFrom(Math.round((left+205)*97+front*31));
     slab(ctx,project,left-(cut===-1?0:1.5),right+(cut===1?0:1.5),back,front+1.5,low,low+5,footing,bevel);
@@ -237,17 +133,30 @@ function supportedFloor(ctx,project,part,doorWidth=0) {
     foundationWall(ctx,project,[l,back+bevel],[l,d-bevel],low+5,-6,false,random);
     foundationWall(ctx,project,[l,d-bevel],[l+bevel,d],low+5,-6,true,random);
     foundationWall(ctx,project,[l+bevel,d],[r-bevel,d],low+5,-6,true,random);
-    foundationCarving(ctx,project,l+bevel+3,r-bevel-3,d);
+    foundationCarving(ctx,project,l+bevel+3+(cut===-1?15:0),r-bevel-3-(cut===1?15:0),d);
     // Short pilasters return the column loads to the base course.
-    for(const x of [l+3.4,r-3.4]) {
-      slab(ctx,project,x-2.5,x+2.5,d-1,d+1.9,low+5,-6,limestone,1);
-      slab(ctx,project,x-3.1,x+3.1,d-1,d+2.6,low+5,low+9,footing,1);
+    for(const x of [l+3.4+(cut===-1?15:0),r-3.4-(cut===1?15:0)]) {
+      const [u,v]=project(x,d,-6);
+      polygon(ctx,'#1a322c8c',[[u-2,v],[u+4,v],[u+6,v+21],[u+2,v+23],[u-2,v+22]]);
+      slab(ctx,project,x-2.9,x+2.9,d-1,d+2,low+5,-6,limestone,1.3);
+      frontRect(ctx,project,x-1.3,x+1.3,d+2,low+11,-12,'#486356');
+      outline(ctx,[project(x-1.1,d+2,low+11),project(x-1.1,d+2,-12)],'#dfd1ab',.74,false);
+      for(const z of [low+5,-11]) {
+        slab(ctx,project,x-3.65,x+3.65,d-1,d+2.8,z,z+4,footing,1);
+        slab(ctx,project,x-3.42,x+3.42,d-1,d+2.6,z+3,z+4,bronze,1.2);
+      }
     }
     // The coping returns into the walkway and casts its own narrow shadow.
     slab(ctx,project,left,right,back,front,-6,-3,footing,bevel);
     slab(ctx,project,left,right,back,front,-3,0,limestone,bevel);
+    frontRect(ctx,project,l+2,r-2,front,-3.4,-2.4,'#445c50');
+    for(let x=l+16;x<r-5;x+=19) {
+      outline(ctx,[project(x,front,0),project(x,front,-3)],'#5e6758',.72,false);
+      outline(ctx,[project(x+.6,front,0),project(x+.6,front,-2)],'#d4cea9',.49,false);
+    }
     const frontLine=[project(l+2,d+.57,-4.15),project(r-2,d+.57,-4.15)];
     outline(ctx,frontLine,'#e7d0a18c',.8,false);
+    ctx.restore();
   }
 }
 
@@ -272,20 +181,20 @@ function gourd(ctx,x,y,r,tone,light) {
 
 function windowBay(ctx,project,texture,x,d,z,half,height,index) {
   const [px,b]=project(x,d,z);
-  const w=half*2,h=height*.79;
+  const w=half*2,h=height*herbHallView.heightScale;
   const glass=[[px-half,b],[px-half,b-h*.69],[px-half*.65,b-h*.86],[px,b-h],
     [px+half*.65,b-h*.86],[px+half,b-h*.69],[px+half,b]];
   polygon(ctx,shadow,glass);
   const glow=ctx.createLinearGradient(px,b-h,px,b);
-  glow.addColorStop(0,'#425445');
-  glow.addColorStop(.43,index%3===1?'#dfb66e':'#ddb97a');
-  glow.addColorStop(.77,index%3===1?'#ffeac5':'#fbd69a');
-  glow.addColorStop(1,'#8e6f43');
+  glow.addColorStop(0,'#352d1c');
+  glow.addColorStop(.4,index%3===1?'#ffac49':'#f4983c');
+  glow.addColorStop(.77,index%3===1?'#fff9bb':'#ffdf89');
+  glow.addColorStop(1,'#73422a');
   ctx.save();
   path(ctx,glass);
   ctx.clip();
   pixel(ctx,px-half,b-h,w,h,glow);
-  texturePanel(ctx,project,texture,screenSample,x-half,x+half,d,z,z+height,.2);
+  texturePanel(ctx,project,texture,screenSample,x-half,x+half,d,z,z+height,.11);
   for(const level of [.17,.51]) {
     const shelf=b-h*level;
     pixel(ctx,px-half,shelf,w,1.5,'#665138');
@@ -293,9 +202,7 @@ function windowBay(ctx,project,texture,x,d,z,half,height,index) {
     for(const shift of [-.60,.23,.67]) {
       const jar=px+half*shift;
       const size=Math.max(1.1,1.5+(1+shift)*(index%3)*.25);
-      ellipse(ctx,'#645c3b',jar,shelf-size*.7,size,size*.84);
-      pixel(ctx,jar-.5,shelf-size*1.6,2,1,'#998964');
-      pixel(ctx,jar-.65,shelf-size*1.04,1,1,'#ffe2a4a8');
+      gourd(ctx,jar,shelf-size*.34,size,shift>0?'#763e23':'#29433a','#bd9764');
     }
   }
   for(const s of [-1,1]) {
@@ -308,7 +215,7 @@ function windowBay(ctx,project,texture,x,d,z,half,height,index) {
   outline(ctx,glass.slice(1,-1),gilt,1.1,false);
   pixel(ctx,px-half-2,b,w+4,1.8,'#d4ba8f');
   pixel(ctx,px-half-2,b+1.8,w+4,2.2,'#263d30');
-  wash(ctx,px,b-h*.35,half*1.65,h*.95,'#ffc3605c');
+  wash(ctx,px,b-h*.35,half*1.65,h*.95,'#ffad3933');
 }
 
 function pillar(ctx,project,x,d,z,height,half) {
@@ -316,7 +223,7 @@ function pillar(ctx,project,x,d,z,height,half) {
   const [px,py]=project(x,d,z+height*.55);
   const shaft=[[x-half+.8,z+7],[x+half-.9,z+7],[x+half*.82-.9,z+height-8],[x-half*.82+.8,z+height-8]];
   const polish=ctx.createLinearGradient(px-half,0,px+half,0);
-  for(const [u,tone] of [[0,'#647867'],[.22,'#e4d6ad'],[.36,'#fff0c7'],[.61,'#cfcdad'],[1,'#586e60']])
+  for(const [u,tone] of [[0,'#536353'],[.22,'#e4d6ad'],[.36,'#fff0c7'],[.61,'#c8b992'],[1,'#334d45']])
     polish.addColorStop(u,tone);
   polygon(ctx,polish,shaft.map(([u,v])=>project(u,d,v)));
   if(height>42) {
@@ -324,7 +231,36 @@ function pillar(ctx,project,x,d,z,height,half) {
     slab(ctx,project,x-half,x+half,d-1,d+1,z+height-12,z+height-8,jadeWood,1);
     for(const h of [12,height-14])
       outline(ctx,[project(x-half+.8,d,z+h),project(x+half-.8,d,z+h)],gold,1.1,false);
-    floralBadge(ctx,px,py,half-.85);
+    // The gilded collars sit on the shaft rather than floating as flat badges.
+    for(const h of [z+height-16,z+13]) {
+      const [a,b]=project(x,d,h);
+      ellipse(ctx,'#5a4129',a,b,half+.1,1.45);
+      ellipse(ctx,gilt,a-.1,b-.42,half,1.04);
+      ellipse(ctx,'#896642',a+.68,b-.72,half*.74,.69);
+    }
+    if(half>5) {
+      for(const level of [z+15,z+height-17]) {
+        const [u,v]=project(x,d,level);
+        const band=beveled(u,v,half-.15,3.1,1.5);
+        const lacquer=ctx.createLinearGradient(u-half,0,u+half,0);
+        for(const [stop,tone] of [[0,'#152e2a'],[.25,'#477c63'],[.55,'#205247'],[1,'#112d28']])
+          lacquer.addColorStop(stop,tone);
+        polygon(ctx,lacquer,band);
+        outline(ctx,band,'#d3a059',.8);
+        ellipse(ctx,gilt,u,v,1.86,2.2);
+        ellipse(ctx,'#1a7b64',u,v,1.27,1.62);
+        ellipse(ctx,ivory,u-.44,v-.52,.59,.68);
+      }
+      outline(ctx,[[px,py-17],[px,py+19]],'#b58a4890',.85,false);
+      ctx.save();
+      ctx.translate(px,py);
+      const bud=new Path2D('M0 -6 Q-5 1 0 5 Q5 1 0 -6Z');
+      ctx.fillStyle=jade;ctx.fill(bud);
+      ctx.lineWidth=.72;ctx.strokeStyle=gold;ctx.stroke(bud);
+      ellipse(ctx,'#bbecae',0,.24,1.21,2.86);
+      ellipse(ctx,ivory,-.51,-.76,.5,1.09);
+      ctx.restore();
+    }
   }
 }
 
@@ -339,7 +275,7 @@ function brackets(ctx,project,x,d,z) {
   }
 }
 
-function chamber(ctx,project,texture,part,z,height,bays,{entry=false,recess=0}={}) {
+function chamber(ctx,project,texture,part,z,height,bays,recess) {
   const {left,right,back,front:d}=part,width=(right-left)/bays;
   const screenDepth=d-recess;
   slab(ctx,project,left-2,right+2,back,d+2,z-5,z,limestone);
@@ -358,15 +294,14 @@ function chamber(ctx,project,texture,part,z,height,bays,{entry=false,recess=0}={
   }
   for(let i=0;i<bays;i++) {
     const x=left+(i+.5)*width;
-    if(entry && i===Math.floor(bays/2)) continue;
-    windowBay(ctx,project,texture,x,screenDepth+.8,z+height*.15,Math.min(15,width*.34),height*.62,i);
+    windowBay(ctx,project,texture,x,screenDepth+.8,z+height*.1,Math.min(15,width*.36),height*.73,i);
   }
   if(recess) {
     const [x,top]=project(left,screenDepth,z+height-6);
     const [rightX,bottom]=project(right,screenDepth,z+10);
     const shade=ctx.createLinearGradient(0,top,0,bottom);
     shade.addColorStop(0,'#142522d9');
-    shade.addColorStop(.6,'#14252254');
+    shade.addColorStop(.6,'#1425222b');
     shade.addColorStop(1,'#14252205');
     pixel(ctx,x,top,rightX-x,bottom-top,shade);
   }
@@ -377,216 +312,180 @@ function chamber(ctx,project,texture,part,z,height,bays,{entry=false,recess=0}={
   const [x,y]=project(left,d,z+height);
   const [rightX]=project(right,d,z+height);
   const shadowPaint=ctx.createLinearGradient(0,y,0,y+Math.min(height*.39,26));
-  shadowPaint.addColorStop(0,'#112622e8');
+  shadowPaint.addColorStop(0,'#071f20fe');
+  shadowPaint.addColorStop(.46,'#091d1e9c');
   shadowPaint.addColorStop(1,'#10232200');
   pixel(ctx,x,y,rightX-x,Math.min(height*.39,26),shadowPaint);
 }
 
-function door(ctx,project,texture) {
-  const [x,y]=project(0,0,0);
-  const frame=beveled(x,y-28,26,28,8);
-  const inset=beveled(x,y-28,21,26,7);
-  polygon(ctx,'#152d2b',frame);
-  outline(ctx,frame,'#29352c',5);
-  outline(ctx,frame,gold,2.7);
-  outline(ctx,frame,gilt,.92);
-  const glass=ctx.createLinearGradient(x-23,y,x+23,y-55);
-  glass.addColorStop(0,'#2d5345');
-  glass.addColorStop(.51,'#579078');
-  glass.addColorStop(1,'#284d42');
-  polygon(ctx,glass,inset);
-  ctx.save();
-  path(ctx,inset);
-  ctx.clip();
-  texturePanel(ctx,project,texture,doorSample,-21,21,0,2,68,.18);
-  for(const side of [-1,1]) {
-    const u=x+side*10.2;
-    polygon(ctx,'#243d32',beveled(u,y-25,8.5,19.5,3.5));
-    outline(ctx,beveled(u,y-25,8.4,19.4,3.5),gold,1);
-    ovalVine(ctx,u,y-13,side);
-    ellipse(ctx,gilt,x+side*4.6,y-23,1.5,2);
-  }
-  pixel(ctx,x-1,y-54,2,54,'#24362e');
-  outline(ctx,[[x,y-44],[x,y-2]],'#ffe9a3',1.12,false);
-  wash(ctx,x,y-20,14,31,'#ffbd5c70');
-  ctx.restore();
-  polygon(ctx,'#ded2ad',[[x-26,y-1],[x+26,y-1],[x+25,y+1.8],[x-25,y+1.8]]);
-  outline(ctx,[[x-25,y+1.8],[x+25,y+1.8]],'#42564a',1,false);
-  floralBadge(ctx,x,y-48,5.5);
-}
-
-function ovalVine(ctx,x,y,side) {
-  const vine=[[x,y],[x+side*4.7,y-7],[x+side*2.6,y-15],
-    [x-side*3.7,y-21],[x,y-29]];
-  outline(ctx,vine,gold,1.15,false);
-  leaf(ctx,x+side*4,y-7,-side*7,8,'#75996c');
-  leaf(ctx,x+side*3,y-15,side*5,7,'#98ac83');
-  leaf(ctx,x-side*3.2,y-20,-side*5,6,'#75996c');
-  diamond(ctx,x,y-28,1.4,2.8,ivory);
-}
-
-function silk(ctx,x,y,side) {
-  const body=[[x-11,y],[x+11,y],[x+10,y+31],[x+12,y+56],
-    [x+1,y+63],[x-10,y+56],[x-11,y+28]];
-  polygon(ctx,'#122924a9',body.map(([u,v])=>[u+3,v+3]));
-  const linen=ctx.createLinearGradient(x-11,y,x+11,y-.5);
-  for(const [u,tone] of [[0,'#baaf81'],[.14,'#fceabe'],[.25,'#dbcca0'],[.48,'#fff3ce'],
-    [.7,'#eee9c1'],[.81,'#c4bb91'],[.95,'#eddcb1'],[1,'#979a73']]) linen.addColorStop(u,tone);
-  polygon(ctx,linen,body);
-  outline(ctx,body,'#645a3b',1.25);
-  const hem=[[x-9,y+1],[x-8,y+54],[x+1,y+60],[x+10,y+54],[x+9,y+1]];
-  outline(ctx,hem,jade,2.6,false);
-  outline(ctx,hem,gilt,.8,false);
-  pixel(ctx,x-14,y,28,2,bronze.edge);
-  pixel(ctx,x-12,y,24,1,gilt);
-  floralBadge(ctx,x,y+19,8.7);
-  sprig(ctx,x+side*.5,y+51,1.08,['#316656','#ab8e49']);
-  for(const h of [30,55]) diamond(ctx,x+1,y+h,1.75,2,gold);
-  for(const u of [-10,12]) {
-    pixel(ctx,x+u,y+56,1,5,bronze.dark);
-    diamond(ctx,x+u,y+62,1.45,3,gold);
-  }
-}
-
-function palaceLamp(ctx,x,y,size) {
-  ctx.save();
-  ctx.translate(x,y);
-  ctx.scale(size,size);
-  outline(ctx,[[0,-11],[-.5,-7],[0,-4]],shadow,2,false);
-  pixel(ctx,-.5,-10,1,6,gilt);
-  wash(ctx,0,6,26,33,'#ffae48d6');
-  const frame=beveled(0,5,6.8,9.6,3.3);
-  const paper=ctx.createRadialGradient(-1,4,.3,0,5,11);
-  paper.addColorStop(0,'#ffffe9');
-  paper.addColorStop(.46,'#fff3b3');
-  paper.addColorStop(.78,'#ffb451');
-  paper.addColorStop(1,'#c4682f');
-  polygon(ctx,paper,frame);
-  outline(ctx,frame,'#553821',1.7);
-  for(const s of [-1,1]) {
-    outline(ctx,[[s*2,-4],[s*3.6,-1],[s*3.6,11],[s*2,14]],'#d78338',.85,false);
-    polygon(ctx,s<0?'#598a74':'#214b41',[[0,-9],[s*8,-4],[0,-3]]);
-  }
-  outline(ctx,[[-8,-4],[0,-3],[8,-4]],gilt,1.5,false);
-  ellipse(ctx,'#6a482e',0,14.4,4.4,1.7);
-  ellipse(ctx,gilt,0,13.7,3.6,1.05);
-  pixel(ctx,0,15,1,5,'#7d5838');
-  diamond(ctx,0,21,1.8,4,gold);
-  wash(ctx,0,4,12,16,'#ffefa463');
-  ctx.restore();
-}
-
-function apothecaryRack(ctx,project,left,right,d,z) {
-  const [a,y]=project(left,d,z);
-  const [b]=project(right,d,z);
-  const width=b-a;
-  polygon(ctx,'#1c2d2c7d',[[a-2,y-1],[b+1,y-1],[b+5,y+3],[a+1,y+4]]);
-  for(const x of [a,b-2]) pixel(ctx,x,y-16,2.5,17,bronze.dark);
-  for(const top of [y-20,y-8]) {
-    pixel(ctx,a-1,top,width+2,3,bronze.dark);
-    pixel(ctx,a-1,top,width+2,1,gilt);
-    for(let x=a+4;x<b-2;x+=7)
-      gourd(ctx,x,top-.25,x%2?2.65:2.2,top===y-20?'#4d7364':'#966441',top===y-20?'#a1b190':'#d4aa68');
-  }
-}
-
-function finial(ctx,x,y,scale) {
-  ctx.save();
-  ctx.translate(x,y+1);
-  ctx.scale(scale,scale);
-  stoneCourse(ctx,0,12,5,3,0,2,gilded);
-  stoneCourse(ctx,0,9,4,2,2,5,seat);
-  ellipse(ctx,'#285447',0,-5,6,2.2);
-  wash(ctx,0,-9,17,17,'#a3ffba6c');
-  gourd(ctx,0,-5,4.5,'#75ad82','#e2faca');
-  for(const s of [-1,1]) leaf(ctx,s,-5,s*9,6.5,'#527b62');
-  ctx.restore();
-}
-
-function nameCrest(ctx,x,y,paintSign) {
-  const plaque=beveled(x,y+1,45,11,5.5);
-  polygon(ctx,'#202c23',plaque);
-  outline(ctx,plaque,gold,2.25);
-  outline(ctx,beveled(x,y+1,42,9,5),gilt,.8);
-  for(const s of [-1,1]) {
-    outline(ctx,[[x+s*35,y-8],[x+s*45,y-12],[x+s*45,y-15],[x+s*40,y-15]],gold,1.5,false);
-    leaf(ctx,x+s*37,y-5,s*14,10,'#61896c');
-  }
-  floralBadge(ctx,x,y-12,8.8);
-  paintSign(x,y-8);
-}
-
 function porchHandrails(ctx,project) {
   const upper=herbHallFlights[0];
-  const end=upper.bottom-herbHallView.doorY;
-  const width=upper.width/2+herbHallCheek*.5,top=upper.topWidth/2+herbHallCheek*.5;
+  const [x,y]=project(0,0,0);
   for(const side of [-1,1]) {
-    const a=project(side*top,1,10);
-    const b=project(side*width,(end-1)/herbHallView.depthScale,10);
-    outline(ctx,[a,b],'#324b3e',5.2,false);
-    outline(ctx,[a,b],'#a9b194',3,false);
-    outline(ctx,[[a[0],a[1]-1],[b[0],b[1]-1]],gilt,.95,false);
-    for(const u of [0,.5,1]) {
-      const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u;
-      pixel(ctx,x-2,y-1,4.3,10,'#677a6b');
-      pixel(ctx,x-1,y,1,9,'#c8c2a3');
-      if(u===.5) continue;
-      ctx.save();
-      ctx.translate(x,y+9);
-      stoneCourse(ctx,0,6.3,4.6,2.3,0,2,seat);
-      stoneCourse(ctx,0,4.4,3.6,1.6,2,10,seat);
-      stoneCourse(ctx,0,5.5,4.1,2.1,10,13,gilded);
-      jewel(ctx,0,-14,2.4,3,'#b9dfa3');
-      ctx.restore();
-    }
+    const feet=[upper.top,(upper.top+upper.bottom)/2,upper.bottom].map(v=>
+      [x+side*(stairHalfWidthAt(upper,v)+herbHallCheek/2),y+v-upper.top]);
+    herbBalustrade(ctx,feet,true);
   }
 }
 
-export function paintHerbHall(ctx,texture,item,paintSign) {
-  const {doorY,depthScale,heightScale}=herbHallView;
-  const project=(x,d,z)=>[item.width/2+x*(1+Math.min(0,d)*.00047),
-    herbHallHeight+doorY-item.y+d*depthScale-z*heightScale];
-  const {main,wings,towers}=herbHallPlan;
-  const roof=dimensions=>drawProjectedRoof(ctx,project,texture,dimensions,roofMaterial);
-  for(const part of [...wings,...towers,main]) contactShadow(ctx,project,part,part===main?herbHallFlights[0].topWidth:0);
+// Drooping racemes are attached to the balcony trough. The leaves shade
+// the blooms nearest the stalk, with pale buds at the ends.
+function flowerTrail(g,x,y,side,rnd) {
+  for(let i=0;i<4;i++) {
+    const len=Math.floor(6+rnd()*9)+(i===1?8:0);
+    const u=x-side*(i*3-4);
+    const bend=(rnd()-.5)*5;
+    const at=t=>[u+side*Math.sin(t*Math.PI)*1.6+bend*t,y+len*t];
+    outline(g,[[x,y-1],at(0),at(.4),at(1)],'#193629',1.6,false);
+    for(let j=len;j>=0;j--) {
+      const t=j/len,[a,b]=at(t);
+      const size=1.8-t*.96;
+      const v=a+(j%2===0?1:-1)*size*.78;
+      ellipse(g,'#3b2753',v,b+.5,size+.4,1.5);
+      ellipse(g,j%2?'#b67ebf':'#946bb1',v,b,size,1.12);
+      pixel(g,v-.62,b-.75,1.3,1,'#f9c6f0');
+    }
+    for(let k=0;k<5;k++) leaf(g,u,y+2*rnd(),(rnd()-.5)*11,3+rnd()*5,'#37644f','#adc667');
+  }
+}
 
-  // Recess the connecting galleries behind the pavilions and the main portico.
+function herbBox(g,project,x,d,z,span,seed) {
+  const rnd=randomFrom(seed);
+  const left=x-span/2,right=x+span/2;
+  slab(g,project,left+1,right-1,d-6,d,z,z+4,jadeWood,1.8);
+  slab(g,project,left,right,d-7,d+.5,z+4,z+6,bronze,1.4);
+  const [a,y]=project(left+1,d-3,z+6),[b]=project(right-1,d-3,z+6);
+  ellipse(g,'#392e22',(a+b)/2,y,(b-a)/2,1.5);
+  const flora=['#254c36','#347153','#629953','#aac458'];
+  for(let i=0;i<span*1.5;i++) {
+    const u=a+rnd()*(b-a),rise=2+rnd()*6;
+    const reach=(rnd()-.5)*9;
+    const [dark,light]=i%3===0?flora.slice(2):flora.slice(0,2);
+    leaf(g,u,y+1,reach,rise,dark,light);
+    if(i%4===0) {
+      const h=y-rise,v=u+reach;
+      const bloom=seed%2?'#e3b4f5':'#ffd1c9';
+      ellipse(g,'#653859',v,h,2.1,1.4);
+      ellipse(g,bloom,v-.7,h-.56,1.22,.89);
+      ellipse(g,bloom,v+1,h-.68,1.05,1.27);
+      pixel(g,v,h,1,1,ivory);
+    }
+  }
+  for(const u of [a+2,b-2]) {
+    const turn=u<b-3?-1:1;
+    const drop=5+Math.floor(rnd()*10);
+    const branch=[[u,y],[u+turn*3,y+4],[u+turn*2,y+drop]];
+    contour(g,branch);
+    g.strokeStyle='#233d2e';g.lineWidth=1.4;g.stroke();
+    for(let j=0;j<drop-1;j+=2.4) leaf(g,u+turn*2,y+j,turn*(j%3>1?2.7:-2),-3.2,'#306241','#87b562');
+  }
+  if(z>0) flowerTrail(g,x<0?a+1:b-1,y+1,Math.sign(x),rnd);
+}
+
+function entrance(g,project,texture,main,name) {
+  const {left,right,back}=main,d=herbDoorDepth;
+  slab(g,project,left,right,back,d,0,103,jadeWood);
+  frontRect(g,project,left,right,d,0,104,'#0f312e');
+  // The rear edge of the flagstones sits inside the colonnade. Orthogonal
+  // joints in the gallery turn out towards the steps along the camera axis.
+  const floor=[[left,d,0],[right,d,0],[right,0,0],[left,0,0]].map(p=>project(...p));
+  const stone=g.createLinearGradient(0,floor[0][1],0,floor[2][1]);
+  stone.addColorStop(0,'#253832');stone.addColorStop(.7,'#86927b');stone.addColorStop(1,'#cbc39d');
+  polygon(g,stone,floor);
+  for(let i=-5;i<=5;i++) outline(g,[project(i*18,d,0),project(i*18,0,0)],'#2f59495e',.91,false);
+  for(const depth of [-10,0]) outline(g,[project(left,depth,0),project(right,depth,0)],'#fff0bf80',.94,false);
+  for(const side of [-1,1]) {
+    const end=side*101;
+    polygon(g,side===1?'#122522':'#244238',[[end,d,0],[end,0,0],[end,0,99],[end,d,99]].map(p=>project(...p)));
+    for(const [i,x] of [48,67,86].entries()) windowBay(g,project,texture,x*side,d+1,10,8.3,68,i);
+    for(const x of [37,57.5,76.5,96]) pillar(g,project,x*side,d+1,0,101,2.65);
+    const [u,v]=project(side*69,d,70);
+    wash(g,u,v,45,41,'#0d211eaa');
+  }
+  moonDoor(g,project);
+  const axes=[-96,-38,38,96];
+  for(const ax of axes) {
+    const [x,y]=project(ax,-4,0);
+    polygon(g,'#13261f99',[[x-6,y],[x-10,y-9],[x,y-9],[x+7,y]]);
+    pillar(g,project,ax,-4,0,105,5.95);
+  }
+  beam(g,project,left-2,right+2,0,101,axes,bronze);
+  for(const ax of axes) brackets(g,project,ax,1,99);
+  for(const side of [-1,1]) herbBox(g,project,side*73,-1,0,31,side===1?211:286);
+  herbRoof(g,project,herbMainEave,herbGallery);
+  const [x,y]=project(0,9,herbMainEave.eave);
+  nameCrest(g,x,y,name);
+}
+
+function herbRoundel(g,x,y,r) {
+  ellipse(g,shadow,x,y,r+2,r+2);
+  ellipse(g,gold,x,y,r+.7,r+.7);
+  const glass=g.createRadialGradient(x-1,y-1,1,x,y,r);
+  glass.addColorStop(0,'#9ce2b3');glass.addColorStop(.54,'#3c9676');glass.addColorStop(1,'#0c362f');
+  ellipse(g,glass,x,y,r-.88,r-.88);
+  arc(g,x,y,r-2,r-2,0,Math.PI*2,'#ffdc91',.83);
+  for(let i=0;i<8;i++) {
+    const angle=i*Math.PI/4;
+    diamond(g,x+Math.cos(angle)*(r-1),y+Math.sin(angle)*(r-1),1.18,1.18,ivory);
+  }
+  arc(g,x,y,r+.45,r+.45,Math.PI,Math.PI*1.76,ivory,.84);
+  arc(g,x,y,r+.45,r+.45,.05,Math.PI*.82,'#83532e',1.21);
+  lotusCup(g,x,y+r*.38,r/18);
+  wash(g,x,y-r*.16,r*1.12,r,'#ceff9c32');
+}
+
+function gallery(g,project,texture,part,height,bays) {
+  const {left,right,front,z}=part;
+  chamber(g,project,texture,part,z,height,bays,9);
+  const middle=part===herbGallery;
+  const r=height*.29;
+  if(middle) herbRoundel(g,...project(0,front+3,z+height*.47),r);
+  for(const s of [-1,1]) {
+    const outer=s<0?left:right;
+    const end=middle?s*(r+5):0;
+    const l=Math.min(end,outer),h=Math.max(end,outer);
+    slab(g,project,l,h,front+1,front+6,z,z+3,jadeWood,1);
+    for(let i=0;i<=4;i++) {
+      const u=l+2+(h-l-4)*i/4;
+      slab(g,project,u-1.3,u+1.3,front+2,front+5,z+2,z+11,limestone,.7);
+    }
+    slab(g,project,l,h,front+1,front+6,z+9,z+11,jadeWood,.8);
+    if(middle) herbBox(g,project,outer-s*16,front+5,z+8,23,s<0?63:197);
+  }
+}
+
+export function paintHerbHall(ctx,texture,item) {
+  const project=(x,d,z)=>{
+    const [u,v]=herbProjection(x,d,z);
+    return [item.width/2+u,herbHallHeight+v-item.y];
+  };
+  const {main,wings,towers}=herbHallPlan;
+  ctx.save();
+  ctx.lineJoin='round';
   for(const wing of wings) {
     supportedFloor(ctx,project,wing);
-    chamber(ctx,project,texture,wing,0,58,3,{recess:13});
-    roof({left:wing.left-12,right:wing.right+12,front:wing.front+10,back:wing.back-12,eave:61,rise:22,hip:20});
+    chamber(ctx,project,texture,wing,0,61,3,12);
+    herbRoof(ctx,project,{left:wing.left-10,right:wing.right+10,front:wing.front+10,
+      back:wing.back-6,eave:64,rise:19,hip:17});
   }
-  for(const tower of towers) {
+  for(const [i,tower] of towers.entries()) {
+    const {left,right,front}=tower,axis=(left+right)/2;
     supportedFloor(ctx,project,tower);
-    chamber(ctx,project,texture,tower,0,68,1,{recess:6});
-    const axis=(tower.left+tower.right)*.5;
-    palaceLamp(ctx,...project(axis,tower.front+4,57),.83);
-    roof({left:tower.left-8,right:tower.right+8,front:tower.front+11,back:tower.back-10,eave:71,rise:21,hip:20});
-    const upper={left:tower.left+3,right:tower.right-3,front:tower.front-14,back:tower.back+6};
-    chamber(ctx,project,texture,upper,81,34,1);
-    roof({left:upper.left-7,right:upper.right+7,front:upper.front+8,back:upper.back-13,
-      eave:118,rise:22,hip:19});
-    finial(ctx,...project(axis,(upper.front+upper.back-5)*.5,140),.67);
+    chamber(ctx,project,texture,tower,0,79,1,11);
+    const roof=herbSideRoofs[i],{upper}=roof;
+    herbRoof(ctx,project,roof.lower,upper);
+    chamber(ctx,project,texture,upper,upper.z,48,1,6);
+    const peak=herbRoof(ctx,project,roof);
+    paintHerbBud(ctx,...peak);
+    herbBox(ctx,project,axis,front,0,28,axis<0?89:340);
   }
-
   supportedFloor(ctx,project,main,herbHallFlights[0].topWidth);
-  chamber(ctx,project,texture,main,0,93,3,{entry:true});
-  door(ctx,project,texture);
-  for(const side of [-1,1]) {
-    silk(ctx,...project(side*60,10,86),side);
-    palaceLamp(ctx,...project(side*85,11,79),1.13);
-    apothecaryRack(ctx,project,side<0?-95:72,side<0?-72:95,6,1);
-  }
-  roof({left:-114,right:114,front:17,back:-148,eave:98,rise:33,hip:41,backInset:7,gable:9});
-  const [nameX,nameY]=project(0,19,85);
-  nameCrest(ctx,nameX,nameY,paintSign);
-
-  const second={left:-83,right:83,front:-29,back:-123};
-  chamber(ctx,project,texture,second,108,34,5);
-  roof({left:-95,right:95,front:-20,back:-135,eave:147,rise:28,hip:30,backInset:5});
-  const attic={left:-62,right:62,front:-55,back:-114};
-  chamber(ctx,project,texture,attic,156,29,3);
-  const summit=roof(herbHallCrownRoof);
+  entrance(ctx,project,texture,main,item.name);
+  gallery(ctx,project,texture,herbGallery,52,5);
+  herbRoof(ctx,project,{left:-100,right:100,front:-11,back:-121,eave:181,arch:10},herbAttic);
+  gallery(ctx,project,texture,herbAttic,37,3);
+  const summit=herbRoof(ctx,project,herbHallCrownRoof);
   paintHerbCrown(ctx,...summit);
   porchHandrails(ctx,project);
+  ctx.restore();
 }

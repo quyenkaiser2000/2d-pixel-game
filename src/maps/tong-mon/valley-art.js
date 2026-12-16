@@ -2,14 +2,14 @@ import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.j
 import {islandPools,herbIslandBeds} from './island-layout.js';
 import {runeLocations} from './layout.js';
 import {drawKilnTerrace} from './kiln-terrace.js';
-import {herbBrook,herbBrookCrossing} from './valley-layout.js';
+import {herbBrookCrossing} from './valley-layout.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
 import {drawHerbFlight,drawHerbHallCourt,herbRetainingFace,herbStairStone,herbRosette} from './herb-court-art.js';
 import {drawStoneChip} from './rock-art.js';
 import {drawHerbGarden} from './herb-garden-art.js';
 import {drawHerbPavedPaths,gardenLandings} from './herb-paths.js';
 import {beveled,diamond,outline} from './inlay-art.js';
-import {herbSupply} from './herb-garden-layout.js';
+import {herbOverflowMouth} from './herb-garden-layout.js';
 import {drawMasonryFlight,drawRetainingEdge,drawStairFootShadow,sealStone} from './masonry-art.js';
 
 const limestone={
@@ -93,12 +93,8 @@ function rockRubble(ctx,x,y,rx,ry,colors,seed,count) {
   }
 }
 
-function watercourse(ctx,points,wide,material='brook') {
-  const [bank,lip,waist,water,shine]={
-    formal:['#5f6559','#b4a782','#527d70','#4e9a88','#89ba9e'],
-    brook:['#5b6c57','#8a9a76','#356e64','#4c9080','#83b5a5'],
-    slate:['#4a4857','#6e6a78','#383f57','#56657d','#a3b1bb']
-  }[material];
+function slateWatercourse(ctx,points,wide) {
+  const [bank,lip,waist,water,shine]=['#4a4857','#6e6a78','#383f57','#56657d','#a3b1bb'];
   ctx.save();
   ctx.lineJoin='round';
   ctx.lineCap='round';
@@ -114,6 +110,34 @@ function watercourse(ctx,points,wide,material='brook') {
       pixel(ctx,x+(b-x)*u+(random()-.5)*wide*.6,y+(c-y)*u,2+random()*5,1,shine+'a8');
     }
   }
+}
+
+// The east mouth is seen edge-on. Return the two coping stones into
+// the abutment and let the water darken beneath its projecting lip.
+function overflowInlet(g) {
+  const {x,y}=herbOverflowMouth;
+  g.save();
+  g.translate(x,y);
+  const shade=g.createLinearGradient(0,0,10,0);
+  shade.addColorStop(0,'#07171bf5');
+  shade.addColorStop(.42,'#072b30a8');
+  shade.addColorStop(1,'#07555a00');
+  g.fillStyle=shade;
+  g.fillRect(0,-4.4,10,9);
+  outline(g,[[2,-4],[1,-2],[1,2.5],[2,4.5]],'#071a1c',2.3,false);
+  outline(g,[[5,2],[8,2],[12,.1]],'#92ecd0',.7,false);
+  for(const s of [-1,1]) {
+    const v=s*7;
+    const rim=beveled(1,v,5,3.4,1.4);
+    polygon(g,'#163832',rim.map(([u,v])=>[u,v+2]));
+    polygon(g,'#638573',rim);
+    outline(g,rim,'#213934',1.1);
+    outline(g,rim.slice(0,3),'#e5dbaf',.8,false);
+    polygon(g,'#244641',beveled(1,v,3.5,2.2,1.2));
+    diamond(g,1,v,2.3,1.55,'#eac17b');
+    diamond(g,1,v,1.12,.78,'#489687');
+  }
+  g.restore();
 }
 
 // A single L-shaped landing joins the court to the pool walk. The
@@ -140,6 +164,7 @@ function springBridge(ctx) {
     pixel(ctx,l+1,y+4,1,h-8,'#e7dbb8');
   }
   herbRosette(ctx,u+span/2,y+h/2-1,16);
+  overflowInlet(ctx);
   for(const [a,b] of [[x,y],[x,foot-1],[u-2,y],[end-4,foot-5]]) {
     ellipse(ctx,'#2e493d79',a+1,b+1,6,2.5);
     polygon(ctx,'#355649',beveled(a,b-3,4,5,2));
@@ -182,17 +207,11 @@ function spring(ctx,pond,stone,colors,seed) {
 
 export function drawHerbValley(ctx,land) {
   drawHerbPavedPaths(ctx,land);
-  watercourse(ctx,herbBrook,13);
-  for(const [x,y] of herbBrook.slice(1,-1)){
-    for(let k=-2;k<=2;k++) pixel(ctx,x+k*2,y+k%2,2+k%2,1,'#a8d0b5bc');
-  }
   drawKilnTerrace(ctx);
   drawHerbHallCourt(ctx);
-  watercourse(ctx,herbSupply,7,'formal');
-  springBridge(ctx);
   gardenLandings(ctx);
-
   drawHerbGarden(ctx);
+  springBridge(ctx);
 }
 
 export function drawHerbRubble(ctx) {
@@ -266,7 +285,7 @@ export function drawSealValley(ctx) {
   }
   const pond=islandPools.find(({theme})=>theme==='seal');
   const seep=[[2941,1482],[2951,1505],[2960,1517]];
-  watercourse(ctx,seep,6,'slate');
+  slateWatercourse(ctx,seep,6);
   spring(ctx,pond,slate,dryRock,96913);
   for(const [x,y,rx,ry] of [[2690,1179,42,16],[3000,1180,43,16],[2640,1490,35,18],
     [3170,1320,19,34],[2719,1427,24,9],[2987,1309,38,14],[3069,1481,32,19]])

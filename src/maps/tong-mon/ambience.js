@@ -95,7 +95,8 @@ export function createSectAmbience(land) {
       if(scale>1) ctx.imageSmoothingEnabled=layer.court || ctx.getTransform().a<scale;
       drawStaticSprite(ctx,layer.image,bounds.x,bounds.y,bounds.w,bounds.h);
       ctx.restore();
-      if(!reduced && !(reduceCourt && layer.court)) layer.motion?.(ctx,time);
+      if(!reduced && !(reduceCourt && layer.court) && (!layer.motionBounds || overlaps(view,layer.motionBounds)))
+        layer.motion?.(ctx,time);
     }
   }
   return {drawGround};

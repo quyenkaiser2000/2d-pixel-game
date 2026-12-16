@@ -3,11 +3,11 @@ import {readFile} from 'node:fs/promises';
 import {test} from 'node:test';
 import {inflateSync} from 'node:zlib';
 import {herbFountain,herbPond,pointInOutline,swordPlaza} from '../src/maps/tong-mon/island-layout.js';
-import {herbWaterline} from '../src/maps/tong-mon/herb-pond-art.js';
+import {herbPondLayer,herbWaterline,inletPoint} from '../src/maps/tong-mon/herb-pond-art.js';
 import {fountainJets} from '../src/maps/tong-mon/jade-spring.js';
 import {createLand} from '../src/maps/tong-mon/layout.js';
-import {dropFraction} from '../src/maps/tong-mon/cliff-waterfall.js';
-import {springSection} from '../src/maps/tong-mon/valley-layout.js';
+import {drawCliffWater,dropFraction} from '../src/maps/tong-mon/cliff-waterfall.js';
+import {herbBrook,herbBrookCrossing,springSection} from '../src/maps/tong-mon/valley-layout.js';
 import {fitSwordCascade} from '../src/maps/tong-mon/water-art.js';
 import {herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
 
@@ -19,6 +19,23 @@ test('Dược Đảo water is recessed behind the front coping and inside the ba
   const ys=herbWaterline.map(([,v])=>v-y);
   assert.ok(-Math.min(...ys)>Math.max(...ys));
   assert.ok(!pointInOutline(x,y+ry-8,herbWaterline));
+});
+
+test('Dược Đảo inlet clears the bridge arch and follows a continuous curve into the pond',()=>{
+  const {x,y}=herbPond;
+  const lip=herbBrookCrossing.y+herbBrookCrossing.h+6;
+  let [u,v]=inletPoint(0);
+  assert.equal(y+v,lip);
+  assert.ok(herbPondLayer.bounds.y<=lip-8);
+  const [a,b]=herbBrook.at(-3),[c,d]=herbBrook.at(-2);
+  assert.ok(Math.abs(x+u-(a+(c-a)*(lip-b)/(d-b)))<1e-6);
+  for(let i=1;i<=60;i++) {
+    const t=i/60,[nx,ny]=inletPoint(t);
+    assert.ok(nx<u && ny>v && Math.hypot(nx-u,ny-v)<1);
+    assert.ok(inletPoint(t,-4)[0]<nx && inletPoint(t,4)[0]>nx);
+    u=nx;v=ny;
+  }
+  assert.ok(pointInOutline(x+u,y+v,herbWaterline));
 });
 
 test('Lotus jets stay seated, crest and fall onto the correct level as pressure varies',()=>{
@@ -93,6 +110,27 @@ test('The channel, foam and accelerating curtain share one lip and fade in open 
       }
     }
   }
+});
+
+test('A cropped waterfall keeps the original edges through the first offscreen sample',()=>{
+  const edge=(x,y)=>({x,y,h:200-y,vx:1,ax:2,flight:1,seed:3});
+  const fall={x:10,y:40,length:160,imageStamp:{},strips:[{a:edge(9,40),b:edge(12,46)}]};
+  function samples(bottom) {
+    const points=[];
+    const add=(x,y)=>points.push([x,y]);
+    const g={drawImage(){},beginPath(){},moveTo:add,lineTo:add,fill(){}};
+    drawCliffWater(g,fall,0,true,bottom===undefined?undefined:{y:0,height:bottom});
+    return points;
+  }
+  const all=samples();
+  assert.deepEqual(samples(30),[]);
+  for(const bottom of [42,58,100,154]) {
+    const part=samples(bottom),mid=part.length/2;
+    assert.ok(part.length>0 && part.length<all.length);
+    assert.ok(part[mid-1][1]>bottom && part[mid][1]>bottom);
+    assert.deepEqual(part,[...all.slice(0,mid),...all.slice(-mid)]);
+  }
+  assert.deepEqual(samples(220),all);
 });
 
 test('Legacy Tông Môn water atlases retain all 60 frames',async()=>{

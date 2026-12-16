@@ -1,6 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {drawStaticSprite} from '../src/maps/tong-mon/static-sprite.js';
+import {drawStaticSprite,smallSprite} from '../src/maps/tong-mon/static-sprite.js';
+
+test('Shared garden art survives a changing camera scale without repainting',t=>{
+  const original=globalThis.document;
+  t.after(()=>{
+    if(original===undefined) delete globalThis.document;
+    else globalThis.document=original;
+  });
+  let paints=0;
+  const calls=[];
+  globalThis.document={createElement:()=>({getContext:()=>({setTransform(){}})})};
+  const sprite=smallSprite(32,35,2,()=>paints++);
+  const ctx={imageSmoothingEnabled:false,drawImage(...args){calls.push(args);}};
+  for(const scale of [2.3,2.42,2.6,3]) {
+    ctx.getTransform=()=>({a:scale,d:scale});
+    sprite(ctx,679,1550);
+    sprite(ctx,713,1642);
+  }
+  assert.equal(paints,1);
+  assert.equal(calls.length,8);
+  assert.ok(calls.every(call=>call[0]===calls[0][0]));
+  assert.deepEqual(calls[0].slice(1),[663,1515,32,37]);
+  assert.deepEqual(calls[1].slice(1),[697,1607,32,37]);
+  assert.equal(ctx.imageSmoothingEnabled,false);
+});
 
 test('Tông Môn reuses the raster only on the same pixel grid',t=>{
   const original=globalThis.document;

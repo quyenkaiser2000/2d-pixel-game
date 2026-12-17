@@ -221,6 +221,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         }
         if (['advance','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action) && (view.changed || view.outcome) && accountApi.onProgressSaved) {
           const current=await store.publicAccount(account);
+          if (view.outcome==='breakthrough' && view.tier==='truc-co-1') {
+            const name=current.character?.legacy?account.username:current.character?.name;
+            accountApi.onNews?.((name??'Một đạo hữu')+' vừa đột phá Trúc Cơ tầng 1!');
+          }
           accountApi.onProgressSaved(account.username,{...publicProfile(current.progress), preserveCurrentHp:action!=='advance'});
         }
         send(res,200,{view,revision});
@@ -489,6 +493,12 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
     return {accountId:account.id, username:account.username, name, appearance, skin, achievement, location,
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
+  };
+  accountApi.social=store.social;
+  accountApi.socialAccount=async id=>{
+    const a=await store.socialAccount(id);
+    if (!a?.character) return;
+    return {appearance:a.character.appearance,skin:a.character.skin,name:a.character.legacy?a.username:a.character.name,progress:a.progress};
   };
   return accountApi;
 }

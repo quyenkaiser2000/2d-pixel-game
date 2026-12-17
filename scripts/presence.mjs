@@ -1,3 +1,4 @@
+import {createSocial} from './social.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {artifactStatus} from '../src/skills/artifact-combat.js';
 import {artifactStrike,artifactProtection,equipCombatArtifact} from './artifact-combat.mjs';
@@ -212,6 +213,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       },
       onReset() { damageByRoom.clear(); },
       onDefeat(now) {
+        if (damageByRoom.size) social.news('Các đạo hữu vừa hạ '+iceBoss.name+' trong bí cảnh!');
         for (const [room,damage] of damageByRoom) {
           if (room.expiresAt<=now || room.defeatedAt) continue;
           const minimum=Math.min(50,iceBoss.maxHp*.02);
@@ -279,6 +281,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       byAccount.set(player.accountId,(byAccount.get(player.accountId) ?? 0)+dealt);
     },
     onDefeat(at) {
+      social.news('Các đạo hữu vừa hạ '+kunRules.name+' tại Bắc Minh!');
       const lifeId=kunEncounter.life();
       if (persistence?.persistBossLoot) kunDefeats.push({lifeId,at});
       else cacheKunResult({lifeId,at,entries:kunContribution.values()});
@@ -526,6 +529,14 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         const now = Date.now();
         player.lastReceivedAt=now;
+        if (input.t==='social') {
+          try { await social.receive(player,input,now); }
+          catch (error) {
+            console.error('social',error);
+            send(ws,{t:'social',error:'Không thể kết nối truyền âm.'});
+          }
+          return;
+        }
         if (input.t==='tower') return towerRooms.request(ws,player,input,now);
         if (towerRooms.active(ws)) return;
         // Vừa hồi sinh: máy chủ đã chuyển người này về Tông Môn. Tin vị trí cũ (tab bị khuất, nối lại mạng) bị bỏ qua
@@ -1083,6 +1094,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     },
     onCombat:markCombat,
     defeated(player,at,rank,winners) {
+      social.news(player.name+' vừa hạ Tuyết Lang Vương!');
       if (persistence?.awardWolf) wolfPending={winners,rank,at,id:randomUUID()};
     }
   },()=>!wolfPending);
@@ -1102,6 +1114,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
   let wolfWrite;
   const roomKey = player => player.dungeonRoom?.id ?? player.map;
+  const social=createSocial(players,send,roomKey,persistence);
   const inPlayerRoom = player => [...players].filter(([,other]) => roomKey(other)===roomKey(player));
 
   function bossEncounter(player) {
@@ -2620,6 +2633,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   heartbeat.unref?.();
 
   function announceForge(username, item) {
+    social.news(username+' vừa luyện thành '+item+'!');
     for (const ws of players.keys()) send(ws, {t:'forge-news', username, item});
   }
 
@@ -2764,6 +2778,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
-  return {updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
+  return {news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
     lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

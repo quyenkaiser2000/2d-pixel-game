@@ -1,3 +1,4 @@
+import {socialScene} from '../ui/social-scene.js';
 import {drawReadout,recordImpact} from '../effects/battle-readout.js';
 import {createArtifactEffects} from '../effects/artifact-casts.js';
 import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
@@ -468,11 +469,13 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawReadout(ctx,hero,footX,footY,drawAt,reducedEffects);
       // Reserve the local label first. Nearby hunters use short labels on
       // either side so the map banner does not cover the stack on small screens.
+      socialScene.begin(ctx,x,y);
       const labels=[];
       let crowded=false;
       for (const {hero:other,castingPose} of others.actors()) {
         if (!visible(other)) continue;
         const [otherX, otherY] = project(other.x, other.y, castingPose?.nameplateLift ?? mountNameplateHeight(other));
+        socialScene.actor(ctx,otherX,otherY,other.actorId);
         const compact=Math.abs(x-otherX)<88 && Math.abs(y-otherY)<48;
         crowded ||= compact;
         let labelX=otherX, labelY=otherY;
@@ -489,6 +492,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           if (lane===6) continue;
           labels.push({x:labelX,y:labelY});
         }
+        socialScene.label(ctx,labelX,labelY,other.actorId);
         drawNameplate(ctx, {...other, skin:other.player.skin,towerTitle:other.player.tower?.equipped?.title,
           achievement:equippedHuntLook(other.player,'title')??other.achievement,frame:equippedHuntLook(other.player,'frame')}, labelX, labelY, {showHealth, reducedEffects, now, compact});
       }

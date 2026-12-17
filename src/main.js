@@ -1,3 +1,4 @@
+import {bindSocial} from './ui/social.js';
 import { cultivationBaseStats } from './characters/spirit-root-stats.js';
 import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
@@ -917,7 +918,8 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
-const isDialogOpen = () => document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+let socialUI;
+const isDialogOpen = () => socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -1954,6 +1956,7 @@ view.addEventListener('pointerdown', async event => {
     if (accepted) clearSkillAim();
     return;
   }
+  if (event.button===0 && pixels && socialUI?.select(pixels)) return;
   if (event.button===0 && point && activeMap==='tong-mon' && !tower?.active) {
     const site=towerSiteAt(point.x,point.y);
     if(site){event.preventDefault();void approachTower(site);return;}
@@ -3541,6 +3544,9 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    socialUI=bindSocial({presence,player,openDialog,isDialogOpen,
+      enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
+      fighting:()=>game?.combatRecovery?.()>0});
     useOnlineSwordIntent(player);
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;

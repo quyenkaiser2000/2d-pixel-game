@@ -171,8 +171,8 @@ export function desertZone(x,y) {
   return 'Bãi Thạch Trụ';
 }
 
-export function canWalk(x,y) {
-  if(x<23 || x>mapWidth-23 || y>mapHeight-21 || byOasis(x,y,oasisBank) ||
+export function canWalk(x,y,flight=false) {
+  if(x<23 || x>mapWidth-23 || y>mapHeight-21 || (flight!==true && byOasis(x,y,oasisBank)) ||
     (y<=northRangeDepth && y<=northEdgeAt(x))) return false;
   if(gateCollision.some(({left,right,top,bottom})=>x>=left && x<=right && y>=top && y<=bottom)) return false;
   return !naturalScenery.some(item=>Math.abs(x-item.x)<item.w/2 && y>item.y-item.h && y<item.y &&

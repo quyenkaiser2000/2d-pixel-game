@@ -4,12 +4,15 @@ function hitDistance(from,target) {
   return Math.max(0,Math.hypot(target.x-from.x,target.y-from.y)-(target.radius??0));
 }
 
-export function chooseAutoTarget(hero,targets,preferred,excluded) {
+export function chooseAutoTarget(hero,targets,preferred,excluded,policy) {
   let nearest, distance=Infinity;
   for (const target of targets) {
     if (target.ko || target.hp<=0 || target.protected || target.id===excluded) continue;
+    if (policy && (target.playerTarget || Math.hypot(target.x-policy.x,target.y-policy.y)>policy.radius)) continue;
     if (target.id===preferred) return target;
-    const range=hitDistance(hero,target);
+    let range=hitDistance(hero,target);
+    if (policy?.priority==='elite' && (target.elite || target.mutant || target.rank>0)) range-=10000;
+    if (policy?.priority==='weak') range+=target.hp*1000;
     if (range<distance) {
       nearest=target;
       distance=range;
@@ -21,7 +24,12 @@ export function chooseAutoTarget(hero,targets,preferred,excluded) {
 // Auto is switched on and off only by the Auto button. Everything else (a skill, a click,
 // manual movement, travel, a dialog, a hidden tab, a map change) only pauses it for a
 // while; it resumes by itself as soon as fighting is possible again.
-export function createAutoCombat(paint) {
+export function createAutoCombat(paint,getPolicy=()=>undefined) {
+  let policy,resting=false,restRetry=0;
+  function stopRest() {
+    if (resting) current?.stopMeditation?.();
+    resting=false;
+  }
   let enabled=false, current, targetId, unreachable, blockedUntil=0, next=0, approach, moving=false, revision=0;
   let ownDestination, holdUntil=0, holdRequest=0, retarget=false;
 
@@ -40,6 +48,7 @@ export function createAutoCombat(paint) {
 
   function toggle(session) {
     if (enabled) {
+      stopRest();
       cancelWalk();
       current?.clearAutoTarget?.();
       enabled=false;
@@ -47,7 +56,8 @@ export function createAutoCombat(paint) {
       paint(false);
       return false;
     }
-    if (!session?.canAutoCombat?.()) return false;
+    policy=getPolicy(session);
+    if (!session?.canAutoCombat?.() && !policy) return false;
     enabled=true;
     current=session;
     next=holdUntil=holdRequest=0;
@@ -75,14 +85,16 @@ export function createAutoCombat(paint) {
       // New map or session: keep Auto on and continue there.
       revision++;
       forgetWalk();
+      stopRest();
       current=session;
+      policy=getPolicy(session);
       targetId=unreachable=undefined;
     }
     if (hero?.destination && hero.destination!==ownDestination) {
       if (moving) { revision++; forgetWalk(); }
       return;
     }
-    if (!session || !hero || hero.hp<=0 || paused || now<holdUntil || !session.canAutoCombat?.()) {
+    if (!session || !hero || hero.hp<=0 || paused || now<holdUntil || (!policy && !session.canAutoCombat?.())) {
       if (moving) cancelWalk();
       return;
     }
@@ -93,7 +105,36 @@ export function createAutoCombat(paint) {
     }
     if (now<next) return;
     next=now+170;
-    const target=session.autoTarget(targetId,now<blockedUntil?unreachable:undefined);
+    const target=session.autoTarget(targetId,now<blockedUntil?unreachable:undefined,policy);
+    if (policy?.heal) {
+      const fraction=hero.hp/hero.player.stats.maxHp;
+      if (resting && !hero.meditating) resting=false;
+      if ((resting || fraction<policy.heal) && fraction<.9 && (!target || hitDistance(hero,target)>90)) {
+        cancelWalk();
+        session.clearAutoTarget();
+        targetId=undefined;
+        if (!resting && now>=restRetry && !session.combatRecovery?.() && !hero.meditating) {
+          restRetry=now+1500;
+          hero.cultivationIntent=false;
+          resting=Boolean(session.toggleMeditation?.());
+        }
+        return;
+      }
+      stopRest();
+    }
+    if (policy && !target && Math.hypot(hero.x-policy.x,hero.y-policy.y)>32) {
+      session.clearAutoTarget();
+      targetId=undefined;
+      if (moving && approach?.camp && (hero.destination || now<approach.retryAt)) return;
+      cancelWalk();
+      moving=true;
+      approach={camp:true,retryAt:now+3000};
+      const token=++revision;
+      void session.goTo(policy.x,policy.y,{arrivalRadius:18,nearest:true}).then(ok=>{
+        if (token===revision && ok) ownDestination=hero.destination;
+      },()=>{});
+      return;
+    }
     if (!target) {
       cancelWalk();
       session.clearAutoTarget();
@@ -148,5 +189,5 @@ export function createAutoCombat(paint) {
     },reject);
   }
 
-  return {toggle,interrupt,tick,get active(){ return enabled; }};
+  return {toggle,interrupt,tick,get resting(){return resting;},get active(){ return enabled; }};
 }

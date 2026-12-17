@@ -601,18 +601,18 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));
   }
 
-  function nearbyHunts() {
+  function nearbyHunts(policy) {
     if (!presence.me() || presence.me().ko) return [];
     return presence.hunts().filter(mob=>mob.hp>0 && canSee(mob.x,mob.y) &&
-      Math.hypot(mob.x-hero.x,mob.y-hero.y)<=releaseRange).map(mob=>({...mob,huntTarget:true}));
+      (policy || Math.hypot(mob.x-hero.x,mob.y-hero.y)<=releaseRange)).map(mob=>({...mob,huntTarget:true,elite:huntSpecies.get(mob.species)?.elite}));
   }
 
   function canAutoCombat() {
     return Boolean(worldEncounter() || nearbyHunts().length || presence.me() && !safe());
   }
 
-  function autoCandidates() {
-    const targets=nearbyBats(batLockRange).concat(nearbyHunts());
+  function autoCandidates(policy) {
+    const targets=nearbyBats(batLockRange).concat(nearbyHunts(policy));
     const boss=nearbyWorldBoss();
     if (boss) targets.push({...boss,id:bossRules().id,radius:bossRules().hitRadius});
     if (presence.me() && !safe()) {
@@ -630,8 +630,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     setLock(target.id);
   }
 
-  function autoTarget(preferred,excluded) {
-    const target=chooseAutoTarget(hero,autoCandidates(),preferred,excluded);
+  function autoTarget(preferred,excluded,policy) {
+    const target=chooseAutoTarget(hero,autoCandidates(policy),preferred,excluded,policy);
     if (target) lockAutoTarget(target);
     return target;
   }

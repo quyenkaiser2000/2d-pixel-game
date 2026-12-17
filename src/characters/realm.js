@@ -12,7 +12,7 @@ export const milestones = [
   'Cộng hưởng Linh căn · Tăng 10% thiên phú · Tinh luyện',
   'Linh lực cực hạn · Luyện Trúc Cơ Đan',
   'Linh khí hội tụ · Đột phá tại Linh Trì',
-  'Trúc Cơ 1 · Uy áp kẻ yếu hơn · Ngự kiếm khi di chuyển'
+  'Trúc Cơ 1 · Uy áp đẩy lùi quái thường · Ngự kiếm qua sông và ốc đảo'
 ];
 export const featureLevels = Object.freeze({
   skills:1, errands:1, achievements:1, appearance:1, hunts:1, rewards:1, exchange:1,

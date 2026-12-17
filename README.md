@@ -45,13 +45,29 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 | LK8 | Tinh luyện và cộng hưởng thiên phú |
 | LK9 | Luyện Trúc Cơ Đan |
 | Viên Mãn | Mọi căn đều đầy tu vi tầng 9, có thể đột phá tại Linh Trì |
-| Trúc Cơ 1 | Uy áp và ngự kiếm tự động khi đi bộ, vẫn tuân theo va chạm bản đồ |
+| Trúc Cơ 1 | Uy áp và ngự kiếm tự động khi đi bộ, bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường |
 
 **Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Khi lên Trúc Cơ, nhân vật không mở thêm Linh căn được nữa.
 
 **Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
 
 **Săn quái** cho tài nguyên, không cộng tu vi. Quái vùng biến dị cho gấp đôi số lượng vật phẩm rơi. Bốn cấp Tuyết Lang lần lượt cho ×1, ×2, ×3 và ×5. Với Lang Vương, mỗi người gây từ 10% máu tối đa nhận một phần đầy đủ. Nếu không ai đạt ngưỡng, người đóng góp cao nhất nhận thưởng. Ba cấp thấp vẫn tính theo đòn kết liễu. Giới hạn online của cả chuỗi là 12 lần nhận mỗi giờ.
+
+### Đợt 2.1
+
+Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu ưu tiên và ngưỡng hồi máu cho Auto. Mặc định nhân vật nghỉ khi an toàn dưới 30% máu, tiếp tục săn khi đạt 90%. Có thể chỉnh riêng vị trí và cỡ cần di chuyển, kỹ năng và nút chiến đấu trên điện thoại ngang. Trình duyệt lưu các tùy chọn này trên thiết bị.
+
+Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn và khiến quái vùng thường còn đầy máu ở gần tránh xa. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
+
+Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn, không tăng tốc, thành công lần đầu. Thời lượng chỉ tính vận công, chưa cộng thời gian kiếm nguyên liệu.
+
+| Linh căn | Vận công | Linh thảo | Yêu đan | Hàn tinh |
+|---|---|---|---|---|
+| 1 | 2 giờ 30 | 40 | 26 | 14 |
+| 3 | 7 giờ 30 | 110 | 72 | 38 |
+| 5 | 12 giờ 30 | 180 | 118 | 62 |
+
+Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `python tests/browser_phase21.py` để kiểm tra giao diện bằng Playwright với Chromium.
 
 ## Chạy project
 

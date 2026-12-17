@@ -96,10 +96,19 @@ function createHunt(base,home,index,canWalk,defeated,hitPlayer,awaitingReward,pa
     }
     const nextAttack=species.attacks[sequence%species.attacks.length];
     const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
-    const target=players.filter(player=>distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
+    // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
+    const suppressed=p=>p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
+    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
         !traceWalk(canWalk,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
+      const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
+      if (source && distance(state,home)<leash-8) {
+        state.phase='chase';
+        const dx=state.x-source.state.x,dy=state.y-source.state.y;
+        move({x:state.x+(dx||1),y:state.y+dy},48,dt);
+        return;
+      }
       state.phase='idle';
       if (distance(state,home)>2) {
         state.phase='chase';

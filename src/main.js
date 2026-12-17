@@ -3,6 +3,7 @@ import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
+import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
@@ -898,7 +899,7 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
-const isDialogOpen = () => tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -974,6 +975,11 @@ function showHero(hero, combatPower, noticeOptions) {
   if (liveHero && liveHero !== hero && liveHero.player === hero.player) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
+  if (liveHero===hero && hero.previousRealm!==undefined && realmLevel(hero.player.tier)>hero.previousRealm &&
+      [4,7,10,11].includes(realmLevel(hero.player.tier))) {
+    showStatus(milestones[realmLevel(hero.player.tier)]);
+  }
+  hero.previousRealm=realmLevel(hero.player.tier);
   liveHero = hero;
   const mounted = String(isMounted(hero.mounted));
   if (mountButton.dataset.riding !== mounted) {
@@ -1372,6 +1378,7 @@ async function toggleMount(fromPanel = false, selected) {
   return true;
 }
 
+const huntSettings=bindHuntSettings(()=>huntCamps.get(activeMap)??[],()=>stopAutoForManualMove());
 const autoButton=document.querySelector('#auto-combat-button');
 // Auto chỉ bật/tắt bằng nút Auto. Đang bật thì nút luôn bấm được (để tắt), kể cả ở bản đồ không cho auto.
 let autoAllowedHere=true;
@@ -1381,7 +1388,8 @@ function syncAutoButton() {
 const autoCombat=createAutoCombat(active=>{
   autoButton.setAttribute('aria-pressed',String(active));
   syncAutoButton();
-});
+},session=>session && session===game && !tower?.active && liveHero &&
+  (onlineAccount || activeMap==='rung-tuyet') ? huntSettings.policy(liveHero) : undefined);
 
 // Người chơi tự bấm đi tới một chỗ: tắt hẳn Auto (bật lại bằng nút Auto).
 function stopAutoForManualMove() {
@@ -2450,6 +2458,7 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
+    huntSettings.refresh();
     autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
     syncAutoButton();
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
@@ -2597,7 +2606,7 @@ function tick(now, simulationOnly = false) {
       if (axes.x || axes.y) stopAutoForManualMove();
       // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
-        followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
+        followingRequiredTrainingRoute() || (liveHero?.meditating && !autoCombat.resting) || axes.x || axes.y),castAutoSkill);
       const resumed = previousHiddenTick !== undefined;
       // A slow visible frame can also wake the background timer. Do not
       // queue another paint, or consume the next frame's FPS allowance.
@@ -3524,6 +3533,7 @@ accounts.init().then(async ({account, offline}) => {
     } finally { resumingPractice=false; }
   } else await showMapFromHash();
   rewards.scan(player);
+  if (lastRetreat && liveHero) showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
   if (onlineAccount) void itemWorkspace.refresh();
 }).catch(error => {
   console.error(error);

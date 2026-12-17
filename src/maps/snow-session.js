@@ -28,7 +28,10 @@ const campLockRange = 122;
 
 export function createSession(ctx,atlases,input,hud,reducedEffects,player,manualZoom) {
   const renderPixel=value=>Math.round(value*renderScale)/renderScale;
-  const world=createMap(ctx,item=>effects.plantBend(item));
+  const terrain=createMap(ctx,item=>effects.plantBend(item));
+  // Ngự kiếm chỉ thay đổi đường đi của người chơi.
+  const world=player.tier?.realmId==='truc-co'
+    ? {...terrain,canWalk:(x,y)=>terrain.canWalk(x,y,true)} : terrain;
   const autoRun=createAutoRun(world);
   const character=createSwordsman(world.spawn,world.canWalk,world.leavesFootprint,input,world.onIce,player,
     world.movementSpeedAt,autoRun);
@@ -95,12 +98,12 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   const wolfHud={...hud,showTarget:target=>pvp.lockingPlayer() || pvp.lockedTrainingTarget() || lockedCamp || defeatedByCamp ? undefined : hud.showTarget(target && pvp.online() && target.canRetry
     ? {...target,canRetry:false,message:hero.hp>0?target.message:'Bạn đã gục'} : target)};
   const localArtifact=serverWolf ? undefined : localArtifactCombat(hero,pvp.showArtifact);
-  const enemy=createSnowWolf(world,hero,fight,combat,effects,wolfHud,input,reducedEffects,undefined,localArtifact);
+  const enemy=createSnowWolf(terrain,hero,fight,combat,effects,wolfHud,input,reducedEffects,undefined,localArtifact);
   const story=createSnowStory(world,hero,hud,enemy.encounter,()=>hero.hp>0 && !pvp.knockedOut(),{serverWolf});
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
   const hasHunts=chapterOneView(player).active;
-  const camps=createSnowCamps({canWalk:world.canWalk,chapterCamps:hasHunts && !serverWolf ? world.chapterCamps : undefined},hero,{
+  const camps=createSnowCamps({canWalk:terrain.canWalk,chapterCamps:hasHunts && !serverWolf ? world.chapterCamps : undefined},hero,{
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp
   });
@@ -126,13 +129,13 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     pvp.unlockPlayer();
   }
 
-  function autoTarget(preferred,excluded) {
-    const candidates=camps.mobs.filter(mob=>camps.active(mob) && Math.hypot(mob.x-hero.x,mob.y-hero.y)<=campLockRange+48);
+  function autoTarget(preferred,excluded,policy) {
+    const candidates=camps.mobs.filter(mob=>camps.active(mob) && (policy || Math.hypot(mob.x-hero.x,mob.y-hero.y)<=campLockRange+48));
     const {wolf}=enemy;
     if (enemy.canTarget() && (!serverWolf || displayedWolf)) {
       candidates.push({...wolf,id:'wolf',radius:enemy.wolfHitRadius});
     }
-    const target=chooseAutoTarget(hero,candidates.concat(pvp.autoCandidates()),preferred,excluded);
+    const target=chooseAutoTarget(hero,candidates.concat(pvp.autoCandidates(policy)),preferred,excluded,policy);
     if (!target) return;
     if (target.playerTarget || target.huntTarget) {
       lockedCamp=undefined;

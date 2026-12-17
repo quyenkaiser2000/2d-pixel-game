@@ -178,7 +178,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     [kheDrillMap,kheTrucCanWalk]]);
   const terrainFor=player=>player.map==='vong-trieu'
     ? (x,y)=>marketWalk(x,y,player.marketOpen)
-    : sectorWalk.get(player.map);
+    : player.realmId==='truc-co' && [wolfMap,'sa-mac','lien-vu'].includes(player.map)
+      ? (x,y)=>sectorWalk.get(player.map)(x,y,true) : sectorWalk.get(player.map);
   const strict=player=>strictTravel && player.accountId!=null;
 
 

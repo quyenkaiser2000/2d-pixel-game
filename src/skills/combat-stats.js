@@ -26,6 +26,7 @@ export function calculateHitDamage(damageMultiplier, attack, defense, {
   }
   if (attackerRoots?.realmLevel>=5 && direct) damageMultiplier*=1.05;
   if (defenderRoots?.realmLevel>=7) damageMultiplier*=.92;
+  if (defenderRoots?.realmLevel===11 && attackerRoots?.realmLevel<11) damageMultiplier*=.92;
   if (attackerRoots?.realmLevel===11 && (defenderRoots?.realmLevel??0)<11) damageMultiplier*=1.1;
   const resistance = 1 - values.damageReduction * spiritRootWeight(defenderRoots, 'tho');
   const damage = Math.round(damageMultiplier * attack * damageTakenRatio(defense) * resistance);

@@ -287,6 +287,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
   }
 
+  let lastStage, ascension;
   const follow=createMountFollower();
   function drawHero(walkLift=0) {
     const now=performance.now()/1000;
@@ -332,6 +333,11 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
+    if (lastStage!==undefined && stage>lastStage && [4,7,10,11].includes(stage) && !hero.realmLevel)
+      ascension={stage,start:now};
+    lastStage=stage;
+    if (ascension && now-ascension.start>1.45) ascension=undefined;
+    if (ascension) drawMilestone(ctx,ascension.stage,now-ascension.start,reducedEffects.matches);
     const flying=stage===11 && hero.stride && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
@@ -350,6 +356,17 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
+    if (stage===11 && !hero.ko && hero.hp>0) {
+      ctx.save();
+      ctx.globalAlpha*=.45;
+      ctx.strokeStyle='#ffcc78';
+      const pulse=reducedEffects.matches ? .4 : (t*.6)%1;
+      ctx.globalAlpha*=1-pulse;
+      ctx.beginPath();
+      ctx.ellipse(0,0,16+pulse*42,6+pulse*18,0,0,Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.globalAlpha*=opacity();
     const age = hit ? now * 1000 - hit.at : 0;
     const activeMove = dash.active || hero.jumpProgress !== undefined || fight.index >= 0 || hero.stride;
@@ -586,5 +603,46 @@ function drawFlyingSword(ctx,direction) {
   ctx.fillStyle='#fdce76';
   ctx.fillRect(-12,-5,3,11);
   ctx.fillRect(-19,-1,7,3);
+  ctx.restore();
+}
+
+// Một lần khi vượt mốc, kể cả Viên Mãn do thanh cuối cùng đầy.
+function drawMilestone(ctx,stage,age,reduced) {
+  const p=age/1.45;
+  const color={4:'#80ffe3',7:'#81c8ff',10:'#e8aaff',11:'#ffdc80'}[stage];
+  ctx.save();
+  ctx.fillStyle=ctx.strokeStyle=color;
+  ctx.globalAlpha*=Math.min(1,(1-p)*2)*.84;
+  ctx.translate(0,-15);
+  const turn=reduced?0:p;
+  if (stage===4) {
+    // Hai mạch sáng giao nhau từ chân lên đỉnh đầu.
+    for (let i=0;i<22;i++) {
+      const h=(i/22+turn*1.8)%1;
+      const dx=Math.cos(h*9)*10;
+      for(const side of [-1,1]) ctx.fillRect(Math.round(side*dx),Math.round(17-41*h),2,2);
+    }
+  } else if (stage===7) {
+    for(let i=0;i<6;i++) {
+      const a=i*Math.PI/3+turn*2;
+      ctx.beginPath();
+      ctx.arc(0,0,23+4*Math.sin(turn*Math.PI),a,a+.85);
+      ctx.stroke();
+      ctx.fillRect(Math.round(23*Math.cos(a)),Math.round(23*Math.sin(a)),3,3);
+    }
+  } else if (stage===10) {
+    for(let i=0;i<5;i++) {
+      ctx.rotate(Math.PI*2/5);
+      ctx.beginPath();
+      ctx.ellipse(0,-17,7,17,turn*.85,0,Math.PI*2);
+      ctx.stroke();
+    }
+  } else {
+    for(let i=-3;i<=3;i++) {
+      const x=i*10,y=12-Math.round((1-Math.abs(i)*.12)*turn*65);
+      ctx.fillRect(x,y-15,2,23);
+      ctx.fillRect(x-3,y+2,8,2);
+    }
+  }
   ctx.restore();
 }

@@ -1286,3 +1286,17 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 #journey.quest-folded:has(#fold-quest:not([hidden])) > :not(h2) { display:none }
 #journey.quest-folded:has(#fold-quest:not([hidden])) { min-height:0; height:fit-content; align-self:start }
 .hud-hotbar.compact-slots .hud-slot:not(:has(button)) { visibility:hidden; pointer-events:none }
+
+.skills-panel .skills-list .study-phase {grid-column:1/-1;padding:6px 8px;color:#ffda98;font-weight:700;background:linear-gradient(90deg,#62492a66,transparent);border-left:2px solid #c09856}
+#settings-dialog .phase-options {display:grid;gap:9px;flex:none;padding:12px}
+.phase-options label {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eee4c8}
+.phase-options input {accent-color:#89dcc7;max-width:48%}
+.phase-options small {line-height:1.4;color:#a8cfc8}
+#touch-reset {padding:7px;background:#193139;border:1px solid #a99565;color:#ffe0a2}
+#retreat-report {width:min(360px,92vw);height:fit-content;max-height:92dvh;text-align:center;overflow:auto;color:#d4e7dd}
+#retreat-report form {padding:10px 12px}
+#retreat-report small {color:#9acbbb;letter-spacing:2px}
+#retreat-report h2 {margin:5px 0;color:#fbd08a}
+#retreat-report strong {display:block;color:#91ffcd;font-size:22px}
+#retreat-report progress {width:88%;height:10px;accent-color:#52c49f}
+#retreat-report p {margin:9px 0;line-height:1.35}

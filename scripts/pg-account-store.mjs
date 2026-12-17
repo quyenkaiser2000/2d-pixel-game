@@ -1,9 +1,11 @@
+import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {readTower,settleTower} from './tower-store.mjs';
+import {socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {isCharacterSkin, restoreCharacterAppearance, startingAppearance} from '../src/characters/appearance.js';
@@ -65,6 +67,7 @@ export function openPostgresAccountStore(db) {
       : incoming.spiritRoots;
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots, tower} = snapshotPlayer(player, location);
+    await runPostgres(q,saveRank(id,player));
     const stored=scaleStoredLocation(location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -130,6 +133,11 @@ export function openPostgresAccountStore(db) {
     lookup:username => lookup(username),
     authenticated:hash => sessionAccount(hash),
     publicAccount,
+    social:(id,args)=>db.transaction(q=>runPostgres(q,socialQuery(id,args))),
+    async socialAccount(id) {
+      const [account]=await db.query('select id,username from game.accounts where id=$1',[id]);
+      return account && publicAccount(account);
+    },
     play(hash,tab,action,confirmedAt,details) {
       return db.transaction(async q=>{
         const account=await lockAccountSession(q,hash);

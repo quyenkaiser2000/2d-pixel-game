@@ -1,3 +1,4 @@
+import {allies,recordTeamHit} from './field-party.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {huntStats} from '../src/npcs/hunt-balance.js';
 import {pursuitPoint} from '../src/npcs/hunt-tactics.js';
@@ -30,7 +31,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
   let attack, impact, tideUntil=0;
   const hazardHits=new Set();
-  const contributions=new Map();
+  const contributions=new Map(),teamDamage=new Map();
   const releaseAttack=()=>pack.delete(key);
   const minShare=lootSources[species.id].minShare;
 
@@ -41,6 +42,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
     }
     releaseAttack();
     contributions.clear();
+    teamDamage.clear();
     tideUntil=0;
     retreatAt=0;
     sequence=0;
@@ -153,6 +155,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
       state.hp-=dealt;
       recordImpact(player,at,dealt);
       tideUntil=Math.max(tideUntil,at+kunHit(player,dealt,at));
+      recordTeamHit(teamDamage,player,dealt);
       if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
       if (!state.hp) {
         releaseAttack();
@@ -160,7 +163,8 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         downAt=at;
         respawnAt=at+(species.elite?75_000:species.leader?45_000:18_000);
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
-        defeated(species,key,player,recipients,at);
+        const shared=allies(teamDamage,player,species.hp).map(a=>Number(a.accountId));
+        defeated(species,key,player,[...new Set([...recipients,...shared])],at);
       }
     };
     const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier*playerMultiplier(player),player.stats.attack,species.defense*(1-pierce),{

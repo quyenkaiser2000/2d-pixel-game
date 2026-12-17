@@ -1,3 +1,5 @@
+import {bindRankings} from './ui/ranking.js';
+import {bindSocial} from './ui/social.js';
 import { cultivationBaseStats } from './characters/spirit-root-stats.js';
 import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
@@ -498,6 +500,7 @@ function foundationScanMarkers() {
 }
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
   const scanned = foundationScanMarkers();
+  if (socialUI) scanned.push(...socialUI.markers(activeMap));
   if (activeMap !== seaMapId) return scanned;
   const boss = presence.worldBoss();
   return boss && boss.hp > 0 && Number.isFinite(boss.x) && Number.isFinite(boss.y) ? [...scanned, {x:boss.x, y:boss.y}] : scanned;
@@ -919,7 +922,9 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
-const isDialogOpen = () => document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const rankingDialog=document.querySelector('#ranking-dialog');
+let socialUI;
+const isDialogOpen = () => rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -1960,6 +1965,7 @@ view.addEventListener('pointerdown', async event => {
     if (accepted) clearSkillAim();
     return;
   }
+  if (event.button===0 && pixels && socialUI?.select(pixels)) return;
   if (event.button===0 && point && activeMap==='tong-mon' && !tower?.active) {
     const site=towerSiteAt(point.x,point.y);
     if(site){event.preventDefault();void approachTower(site);return;}
@@ -3266,7 +3272,7 @@ async function sweepPendingLoot() {
 // Receipts may arrive after the combat event or while another screen is open.
 setInterval(()=>{ if (onlineAccount) void itemWorkspace.refresh(); },12000);
 const dungeonPanel=bindDungeons(dungeonDialog,{
-  openDialog,inviteDialog:partyInviteDialog,activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
+  openDialog,inviteDialog:partyInviteDialog,invite:()=>socialUI?.invite(),activeMap:()=>activeMap,online:()=>Boolean(onlineAccount),
   load:accounts.loadDungeons,updateParty:accounts.updateParty,
   async enter(id) {
     if (!liveHero || liveHero.hp<=0 || pendingMap) throw new Error('Chưa thể vào bí cảnh lúc này.');
@@ -3566,6 +3572,16 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
+    bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
+    socialUI=bindSocial({presence,player,openDialog,isDialogOpen,
+      refreshMap:()=>{if (liveHero && !tower?.active) minimap.draw(liveHero,mapDialog.open);},
+      enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
+      fighting:()=>game?.combatRecovery?.()>0,maps,
+      approach:async m=>{
+        if (activeMap!==m.map || pendingMap || !game?.goTo || followingRequiredTrainingRoute()) return;
+        stopAutoForManualMove();
+        if (!await game.goTo(m.x,m.y,{nearest:true,arrivalRadius:26})) showStatus('Chưa tìm được lối đến '+m.name+'.');
+      }});
     useOnlineSwordIntent(player);
     applyOnlinePractice(onlinePractice?.view);
     initialPosition = restored.location;

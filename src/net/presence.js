@@ -7,6 +7,7 @@ import {swordCastPose} from '../skills/sword-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
+import {socialScene} from '../ui/social-scene.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
 import {dashProgress} from './pvp-rules.js';
 import {traceWalk} from '../engine/walk-collision.js';
@@ -26,6 +27,7 @@ const swordIntentListeners = new Set();
 function receiveIntent(value) {
   if (Number.isInteger(value)) for (const listener of swordIntentListeners) listener(value);
 }
+const socialListeners=new Set();
 const hitListeners = new Set(), respawnListeners = new Set(), koListeners = new Set(), forgeListeners = new Set();
 const meleeResultListeners = new Set();
 const dungeonDeniedListeners = new Set();
@@ -115,6 +117,7 @@ function connect() {
     }
     // Đồ rơi khi hạ quái vùng: báo cả khi người chơi vừa đổi bản đồ, nên đọc trước bộ lọc map.
     if (data.t==='hunt-loot') { for (const listener of huntDefeatListeners) listener(data); return; }
+    if (data.t==='social') { for (const fn of socialListeners) fn(data); return; }
     if (data.t === 'forge-news') {
       for (const listener of forgeListeners) listener(data);
       return;
@@ -337,6 +340,12 @@ function flushMeditation() {
 }
 
 export const presence = {
+  onSocial(fn) { socialListeners.add(fn); },
+  social(data) {
+    if (!ready()) return false;
+    socket.send(JSON.stringify({...data,t:'social'}));
+    return true;
+  },
   clearTowerEntryEffects() {
     // The gate session resumes before its first new world packet arrives.
     if(!me) return;
@@ -668,6 +677,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
         hero.player.equipment.artifacts=getArtifact(active) && Number.isInteger(level) && level>0 && level<=maxArtifactLevel
           ? {active,levels:{[active]:level}} : undefined;
       }
+      hero.actorId=id;
       hero.name = state.n;
       hero.achievement = state.achievement;
       hero.hp = latest.h; hero.maxHp = latest.mh; hero.ko = latest.ko;
@@ -774,5 +784,5 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
   },
     actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
-      .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
+      .filter(entry => !entry.hero.ko && entry.distance <= range && (mapId===arenaMap || !socialScene.allies.has(entry.id))).sort((a, b) => a.distance - b.distance)};
 }

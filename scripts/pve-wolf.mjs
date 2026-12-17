@@ -1,3 +1,4 @@
+import {allies,recordTeamHit} from './field-party.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {inKingArt} from '../src/npcs/wolf-king.js';
@@ -33,9 +34,10 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
   function dashAge(player) {
     return player.state.da ? player.state.da[1]+(clock-player.stateAt)/1000 : Infinity;
   }
-  const contributions=new Map();
+  const contributions=new Map(),teamDamage=new Map();
   function reset() {
     contributions.clear();
+    teamDamage.clear();
     emptyFor=0;
     const life=createSnowWolf(world,hero,fight,{
       dash,burst:noop,resetJump:noop,absorbMonsterDamage:damage=>actor?.wolfBattle?.guardDamage(damage)??damage,markCombat:()=>{if (actor) onCombat(actor,clock);}
@@ -79,11 +81,14 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
       const damage=before-enemy.wolf.hp;
       if (damage>0) {
         const key=player.accountId??player;
+        recordTeamHit(teamDamage,player,damage);
         contributions.set(key,{player,total:(contributions.get(key)?.total??0)+damage});
         if (!enemy.wolf.hp) {
           const eligible=[...contributions.values()].filter(c=>c.total>=wolfRanks[rank].maxHp*.10);
           const winners=rank===3 ? (eligible.length ? eligible : [...contributions.values()].sort((a,b)=>b.total-a.total).slice(0,1)) : [{player}];
-          defeated(player,now,rank,winners.map(c=>c.player));
+          const awarded=new Map(winners.map(c=>[c.player.accountId??c.player,c.player]));
+          for (const ally of allies(teamDamage,player,wolfRanks[rank].maxHp)) awarded.set(ally.accountId,ally);
+          defeated(player,now,rank,[...awarded.values()]);
         }
       }
       recordImpact(player,now,damage,enemy.wolf.critical);

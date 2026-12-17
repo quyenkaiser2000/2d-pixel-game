@@ -1,3 +1,4 @@
+import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
@@ -8,6 +9,8 @@ import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
+import {registerSearch} from './chat-tools.mjs';
+import {sqliteSocialSchema,socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordDaily,recordPlayDaily,sqliteDailySchema} from './daily-store.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
 import {dirname} from 'node:path';
@@ -296,6 +299,8 @@ export async function openAccountStore(file, legacyFile, trialName) {
     db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
     db.exec(schema);
     db.exec(sqlitePartySchema);
+    db.exec(sqliteSocialSchema);
+    registerSearch(db);
     db.exec(sqliteWorldBossSchema);
     db.exec(sqliteLootSchema);
     db.exec(sqliteTowerSchema);
@@ -390,6 +395,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
         : incoming.spiritRoots;
       const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
       const progress = snapshotPlayer(player, location);
+      runSqlite(db,saveRank(id,player));
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       const stored = scaleStoredLocation(location);
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
@@ -504,6 +510,11 @@ export async function openAccountStore(file, legacyFile, trialName) {
       lookup:username => lookup.get(username),
       authenticated:hash => session.get(hash, Date.now()),
       publicAccount,
+      social:(id,args)=>transaction(()=>runSqlite(db,socialQuery(id,args))),
+      socialAccount(id) {
+        const account=db.prepare('select id,username from accounts where id=?').get(id);
+        return account && publicAccount(account);
+      },
       async play(hash,tab,action,confirmedAt,details) {
         return transaction(() => {
           const now=Date.now(), account=session.get(hash,now);

@@ -224,6 +224,8 @@ test('Bàn Thạch có thể nhả sớm, chỉ giảm và phản đòn trong th
   target.send(daoEvent(guard,570,{phase:'release'}));
   await caster.next(e=>e.action===guard && e.phase==='release');
   await step(270);
+  assert.deepEqual(target.inbox.filter(e=>e.action==='dao-hit' && e.skill===skill && e.targetId===ids.target)
+    .map(e=>e.index),[0,1,2]);
   const raw=damage(.9),reduction=Math.round(raw*.4);
   assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[raw-reduction,raw,raw]);
   assert.deepEqual(hits(caster).filter(e=>e.s==='dao-reflect').map(e=>e.dmg),[Math.floor(reduction/2)]);
@@ -243,6 +245,7 @@ test('Phong Lôi đi ba bước thật. Kinh Hồng tiêu Ảnh Ấn trên đún
   caster.send(daoEvent(finish,570,{targetId:ids.target,multiplier:9999}));
   await other.next(e=>e.action===finish);
   await step(140);
+  assert.equal(other.inbox.filter(e=>e.action==='dao-hit' && e.skill===finish && e.targetId===ids.target).length,1);
   const struck=hits(caster).find(e=>e.s===finish);
   const count=marks.find(e=>e.id===ids.target).count;
   assert.equal(struck.v,ids.target);

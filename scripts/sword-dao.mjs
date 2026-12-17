@@ -13,7 +13,7 @@ import {displacePlayer} from './sword-arts.mjs';
 const skills=new Map(daoSkills.map(skill=>[skill.id,skill]));
 const projectileSkills=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','thien-ha-dao-quyen',
   'ngu-kiem-phi-hong','linh-kiem-ho-than']);
-const impactEffects=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','phong-loi-bo-kiem']);
+const impactEffects=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','phong-loi-bo-kiem','luu-tinh-kiem','kinh-hong-nhat-thuan']);
 const moves=new Set(['phong-loi-bo-kiem','kinh-hong-nhat-thuan']);
 const options=(player,now)=>({now,dao:player.sword?.dao,level:daoLevel(player),
   equipped:id=>player.sword?.passives?.includes(id)===true});

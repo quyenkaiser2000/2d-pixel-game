@@ -1,3 +1,4 @@
+import {meteorThrust,shadowStep,moonCharge,shadowHit,shadowSkills} from './kiem-anh.js';
 import {triad,pursuit,river,qiImpact} from './kiem-khi.js';
 import {daoAim} from '../skills/dao-combat.js';
 
@@ -7,26 +8,17 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 const fade=(t,start,end)=>clamp((t-start)/(end-start));
 const arc=(p,r,a)=>({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)});
 const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-const along=(a,b,d,s=0)=>{
-  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
-  return {x:a.x+(dx*d-dy*s)/len,y:a.y+(dy*d+dx*s)/len};
-};
-const heading=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
 const valid=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
 
-// Three 576px sprite sheets. Rectangles exclude the neighbouring cells' light.
 // The gold sword has extra headroom, so that sheet does not have equal rows.
 const sprite=(sheet,x,y,w,h)=>[sheet,x,y,w,h];
 const cell=(sheet,y,h)=>frame=>sprite(sheet,192*frame+2,y,188,h);
-const slash=cell('anh',13,169), step=cell('anh',212,151), moon=cell('anh',389,172);
 const dome=cell('cuong',3,165), mirror=cell('cuong',169,160), quake=cell('cuong',330,244);
-const blade=sprite('khi',277,23,24,75), thunder=sprite('anh',202,259,79,42);
+const blade=sprite('khi',277,23,24,75);
 const star=sprite('impact',544,1584,32,32), ice=sprite('impact',576,1584,32,32);
 const violet=sprite('impact',608,1584,32,32), shard=sprite('impact',608,1616,32,32);
 const seal=sprite('impact',1344,1584,208,128), ripple=sprite('impact',896,1584,224,176);
 const sparks={khi:ice,anh:violet,cuong:star};
-const detail=(time,span)=>time<span*.22 ? 0 : time<span*.68 ? 1 : 2;
-
 function painter(ctx,project,atlases) {
   const alpha=ctx.globalAlpha;
   // Ground points stay in simulation coordinates, including on slopes and bridges.
@@ -54,34 +46,6 @@ function field({paint,at,reduced},p,r,glint,alpha,phase) {
     const a=tau*i/count, size=i%4 ? 7 : 12;
     paint(glint,at(arc(p,r,a)),size,size,0,alpha*(.76+.24*Math.sin(phase+4*a)));
   }
-}
-
-function thrust(view,e,t,profile) {
-  const {at,paint,front,source}=view;
-  for (const [i,beat] of profile.pulses.entries()) {
-    const q=(t-beat+105)/210;
-    if (q<0 || q>=1 || front!==(i!==1)) continue;
-    const dest=along(e.origin,e,profile.range);
-    const end={x:source.x+dest.x-e.origin.x,y:source.y+dest.y-e.origin.y};
-    const p=along(source,end,profile.range*(.18+.58*clamp(q*2)));
-    const angle=heading(at(source),at(end));
-    const size=profile.lane*2*(e.scale ?? 1);
-    paint(slash(detail(q,1)),at(p,11+i*3),46,size,angle+.36,1-fade(q,.54,1));
-  }
-}
-
-function afterimage({at,paint,front},from,to,age) {
-  if (front || age<0 || age>=260) return;
-  const a=at(from,14), b=at(to,14);
-  const distance=Math.hypot(b[0]-a[0],b[1]-a[1]);
-  if (distance<2) return;
-  const opacity=1-fade(age,55,260);
-  paint(thunder,at(mix(from,to,.5),14),distance,13,heading(a,b),opacity);
-  // Keep the phantom upright when running north/south.
-  const left=b[0]<a[0];
-  const cell=step(age<50 ? 0 : age<140 ? 1 : 2);
-  paint(cell,at(mix(from,to,.55),15),Math.min(distance+10,48),32,
-    Math.atan2(b[1]-a[1],Math.abs(b[0]-a[0]))*.3*(left ? -1 : 1),opacity,left);
 }
 
 function defense(view,e,t,profile) {
@@ -147,6 +111,7 @@ function rain(view,e,t) {
 const qiSkills=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','thien-ha-dao-quyen']);
 function impact(view,e,t) {
   const {front,at,paint}=view;
+  if (e.action==='dao-hit' && shadowSkills.has(e.skill)) return shadowHit(view,e,t);
   if (!front) return;
   if (e.action==='dao-hit' && qiSkills.has(e.skill)) return qiImpact(view,e,t,daoAim(e.skill));
   if (t>=240) return;
@@ -161,14 +126,7 @@ function impact(view,e,t) {
     if (t>95) paint(star,dst,40,40,0,alpha);
   } else if (e.action==='dao-crit') {
     paint(violet,p,48,42,0,alpha);
-  } else if (e.skill==='kinh-hong-nhat-thuan') {
-    const size=56+20*fade(t,0,125);
-    paint(moon(detail(t,240)),p,size,size*.77,0,alpha);
   } else {
-    if (e.chain) {
-      const o=at(a,14);
-      paint(thunder,at(mix(a,e,.5),14),Math.hypot(p[0]-o[0],p[1]-o[1]),14,heading(o,p),alpha);
-    }
     const glint=e.skill==='kim-cuong-tran-kiem' ? star : violet;
     paint(glint,p,22,22,0,alpha);
   }
@@ -213,13 +171,9 @@ export function drawDaoEffects(ctx,project=flat,layer,hero,events,status,reduced
       case 'tam-tai-phi-kiem': triad(view,e,t,profile); break;
       case 'truy-tinh-kiem': if (t<=profile.duration) pursuit(view,e,t,profile); break;
       case 'thien-ha-dao-quyen': river(view,e,t,profile); break;
-      case 'luu-tinh-kiem': thrust(view,e,t,profile); break;
-      case 'kinh-hong-nhat-thuan':
-        if (view.front && t<profile.duration) {
-          view.paint(moon(0),view.at(view.actor(e.targetId) ?? e,15),48,43,0,fade(t,0,95));
-        }
-        break;
-      case 'dao-step': afterimage(view,e.origin,e,t); break;
+      case 'luu-tinh-kiem': meteorThrust(view,e,t,profile); break;
+      case 'kinh-hong-nhat-thuan': moonCharge(view,e,t,profile); break;
+      case 'dao-step': shadowStep(view,e,t); break;
       case 'ban-thach-kiem-the':
       case 'thuy-kinh-hoi-phong': defense(view,e,t,profile); break;
       case 'kim-cuong-tran-kiem': slam(view,e,t,profile); break;

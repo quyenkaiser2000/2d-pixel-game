@@ -1,14 +1,30 @@
 .social-hud {
   position:absolute; bottom:var(--mobile-bottom,var(--inset)); left:46%; transform:translateX(-50%);
-  width:fit-content; max-width:min(27vw,340px); z-index:7; display:grid; text-align:left;
+  width:fit-content; max-width:min(27vw,340px);grid-template-columns:minmax(0,1fr); z-index:7; display:grid; text-align:left;
   gap:1px; padding:5px 14px; border:1px solid #ae905b; border-radius:8px 2px;
   background:linear-gradient(105deg,#08232def,#101e27cb); color:var(--gold);
   box-shadow:inset 0 0 0 2px #07191d94,0 2px 5px #03182070; font-size:clamp(11px,1vw,14px);
 }
 .social-hud b::before,#social header strong::before {content:'◆';color:#88dbbc;margin-right:7px;font-size:.75em}
 .social-hud span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#f8efdb}
-.social-hud span.s-dm {color:#ffbada}
-.social-hud span.s-news {color:#ffd487}
+.social-hud .s-preview {display:flex;align-items:center;line-height:1.35}
+.social-hud .s-channel {color:#97dfff}
+.social-hud .s-party .s-channel {color:#8bf2b9}
+.social-hud .s-world .s-channel,.social-hud span.s-news,.social-hud .s-news .s-channel {color:#ffd487}
+.social-hud .s-dm .s-channel {color:#ffbada}
+.social-hud .s-author {max-width:36%;flex:none;color:#c6ece4;font-weight:600}
+.social-hud .s-snippet {margin-left:.28em}
+.social-hud.has-new > b::after {
+  content:'';display:inline-block;width:7px;height:7px;vertical-align:middle;margin-left:7px;
+  border:1px solid #ffe49c;border-radius:50%;background:#ff7651;box-shadow:0 0 6px #ffae48
+}
+.social-hud.has-new {border-color:#f4cc79}
+@media (prefers-reduced-motion:no-preference) {
+  .social-hud.s-pulse {animation:transmission-glow .85s ease-in-out 2}
+  @keyframes transmission-glow {
+    45% {border-color:#fff1b0;box-shadow:inset 0 0 12px #ffca5545,0 0 9px #ffc358b3}
+  }
+}
 #social {
   width:min(660px,95vw); height:min(465px,94dvh);max-height:96dvh;
   padding:18px 23px; border:solid 2px transparent; border-image:var(--frame) 48 78 / 23px 37px stretch;
@@ -66,7 +82,7 @@
   #social[open] {gap:5px}
   #social nav {gap:3px}
   #social section {padding:6px 9px}
-  .social-hud {left:43%;max-width:26vw;padding:4px 10px}
+  .social-hud {left:43%;max-width:30vw;padding:4px 8px}
 }
 @media (max-width:520px) {
   #social nav button {font-size:11px;white-space:normal}

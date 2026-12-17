@@ -8,7 +8,7 @@ export const swordsmanFiles = {
   daoKhi: new URL('../../assets/effects/kiem-tu/dao-khi.webp',import.meta.url).href,
   khiPixel: new URL('../../assets/effects/kiem-tu/khi-pixel.webp',import.meta.url).href,
   daoAnh: new URL('../../assets/effects/kiem-tu/dao-anh.webp?v=2',import.meta.url).href,
-  daoCuong: new URL('../../assets/effects/kiem-tu/dao-cuong.webp',import.meta.url).href,
+  daoCuong: new URL('../../assets/effects/kiem-tu/dao-cuong.webp?v=2',import.meta.url).href,
   swordImpactAtlas: new URL('../../assets/effects/kiem-tu/kiem-tran.webp',import.meta.url).href,
   swordArtAtlas: new URL('../../assets/effects/kiem-tu/tuyet-ky.webp',import.meta.url).href,
   goldenWolfArt: new URL('../../assets/effects/kim-lang-phe/wolf.webp',import.meta.url).href,

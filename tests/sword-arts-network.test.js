@@ -283,6 +283,7 @@ test('Đỡ đúng lúc bằng Hộ Thể cũ nạp ba tầng cho Trấn Kiếm.
   target.send(daoEvent(skill));
   await caster.next(e=>e.action===skill);
   await step(450);
+  assert.ok(caster.inbox.some(e=>e.action==='dao-hit' && e.skill===skill));
   assert.deepEqual(hits(caster).filter(e=>e.s===skill).map(e=>e.dmg),[damage(3.2*1.3),damage(3.2*1.3)]);
   assert.equal(target.inbox.filter(e=>e.t==='dao-status').at(-1).stacks,0);
 });

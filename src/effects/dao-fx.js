@@ -1,3 +1,4 @@
+import {stoneGuard,defense,reflect,slam} from './kiem-cuong.js';
 import {meteorThrust,shadowStep,moonCharge,shadowHit,shadowSkills} from './kiem-anh.js';
 import {triad,pursuit,river,qiImpact} from './kiem-khi.js';
 import {daoAim} from '../skills/dao-combat.js';
@@ -7,17 +8,12 @@ const tau=2*Math.PI;
 const clamp=t=>Math.max(0,Math.min(1,t));
 const fade=(t,start,end)=>clamp((t-start)/(end-start));
 const arc=(p,r,a)=>({x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)});
-const mix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
 const valid=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
 
-// The gold sword has extra headroom, so that sheet does not have equal rows.
 const sprite=(sheet,x,y,w,h)=>[sheet,x,y,w,h];
-const cell=(sheet,y,h)=>frame=>sprite(sheet,192*frame+2,y,188,h);
-const dome=cell('cuong',3,165), mirror=cell('cuong',169,160), quake=cell('cuong',330,244);
 const blade=sprite('khi',277,23,24,75);
 const star=sprite('impact',544,1584,32,32), ice=sprite('impact',576,1584,32,32);
 const violet=sprite('impact',608,1584,32,32), shard=sprite('impact',608,1616,32,32);
-const seal=sprite('impact',1344,1584,208,128), ripple=sprite('impact',896,1584,224,176);
 const sparks={khi:ice,anh:violet,cuong:star};
 function painter(ctx,project,atlases) {
   const alpha=ctx.globalAlpha;
@@ -48,51 +44,6 @@ function field({paint,at,reduced},p,r,glint,alpha,phase) {
   }
 }
 
-function defense(view,e,t,profile) {
-  const {front,paint,at,source,events,status}=view;
-  const guard=e.action==='ban-thach-kiem-the';
-  if (e.phase==='release') return;
-  let end=profile.duration;
-  const release=events.find(v=>v.a===e.a && v.phase==='release' && v.at>=e.at && v.action===e.action);
-  if (release) end=Math.min(end,release.at-e.at);
-  if (t>end+135) return;
-  if (!e.a && !release && t<end && status && status.defense!==e.action) return;
-  const alpha=1-fade(t,end,end+135);
-  const frame=t<82 ? 0 : t<end ? 1 : 2;
-  if (guard) {
-    const w=62+3*Math.sin(t*.01);
-    if (!front) paint(seal,at(source),w,w*.61,0,alpha*.7);
-    else paint(dome(frame),at(source,18),w,w*.88,0,alpha*(t<400 ? .75 : .48));
-  } else {
-    if (!front) paint(mirror(frame),at(source,19),56,49,0,alpha*.88);
-    else paint(star,at(source,20),20,20,0,alpha*.7);
-  }
-}
-
-function slam(view,e,t,profile) {
-  const {at,paint,front,source}=view;
-  const age=t-profile.pulses[0];
-  // Freeze the contact point once. Walking away must never drag the crater.
-  if (age>=0) e.contact ??= {x:source.x,y:source.y};
-  const p=e.contact ?? source, radius=profile.range*(e.scale ?? 1);
-  const alpha=1-fade(age,210,680);
-  if (!front) {
-    field(view,p,radius,star,alpha,t*.009);
-    paint(seal,at(p),radius*1.95,radius*1.2,0,alpha*.82);
-    if (age>=0) {
-      const d=radius*2.55*(1-(1-clamp(age/265))**3);
-      paint(ripple,at(p),d,d*176/224,0,alpha);
-      paint(quake(2),at(p,31),96,126,0,alpha);
-    }
-  } else if (age<0) {
-    const q=clamp(1+age/360);
-    paint(sprite('impact',416,1584,64,144),at(p,37+90*(1-q**3)),36,81,0,fade(t,0,125));
-    paint(star,at(p),22,22,0,q);
-  } else if (age<440) {
-    paint(quake(age<66 ? 0 : 1),at(p,34),90,116,0,1-fade(age,130,440));
-  }
-}
-
 function rain(view,e,t) {
   const {paint,at,reduced,front}=view;
   const r=65*(e.scale ?? 1), opacity=1-fade(t,190,410);
@@ -114,17 +65,11 @@ function impact(view,e,t) {
   if (e.action==='dao-hit' && shadowSkills.has(e.skill)) return shadowHit(view,e,t);
   if (!front) return;
   if (e.action==='dao-hit' && qiSkills.has(e.skill)) return qiImpact(view,e,t,daoAim(e.skill));
+  if (e.action==='dao-reflect') return reflect(view,e,t);
   if (t>=240) return;
-  const a=e.origin, p=at(e,14);
   const alpha=1-fade(t,72,240);
-  if (e.action==='dao-reflect') {
-    const target=view.actor(e.targetId) ?? e;
-    const dst=at(target,13);
-    const q=clamp(t/145);
-    paint(mirror(1),at(a,16),34,29,0,alpha);
-    paint(star,at(mix(a,target,q),13),30,30,0,alpha);
-    if (t>95) paint(star,dst,40,40,0,alpha);
-  } else if (e.action==='dao-crit') {
+  const p=at(e,14);
+  if (e.action==='dao-crit') {
     paint(violet,p,48,42,0,alpha);
   } else {
     const glint=e.skill==='kim-cuong-tran-kiem' ? star : violet;
@@ -135,7 +80,7 @@ function impact(view,e,t) {
 function resources(view,hero,now) {
   const {front,at,paint,status,actor,reduced}=view;
   if (!status || hero.hp<=0 || hero.bodyStance || hero.talismanStance) return;
-  if (front && status.shield>0 && !status.defense) paint(dome(0),at(hero,17),57,50,0,.8);
+  if (status.shield>0 && !status.defense) stoneGuard(view,hero,now,.5);
   if (status.dao==='anh' && front) {
     for (const mark of status.marks ?? []) {
       const p=actor(mark.id);

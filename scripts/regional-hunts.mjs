@@ -23,7 +23,7 @@ const atLanding=(map,state)=>{
   return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
 };
 
-function createHunt(base,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
+function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
   let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
@@ -123,7 +123,7 @@ function createHunt(base,home,index,canWalk,defeated,hitPlayer,awaitingReward,pa
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range) {
       state.phase='chase';
-      move(pursuitPoint(state,target,index,range,canWalk),species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,slot,range,canWalk),species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
@@ -205,9 +205,16 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
     const canWalk=walkable.get(map);
     if (!canWalk) continue;
     byMap.set(map,camps.flatMap(species=>{
-      const pack=new Set();
-      return species.points.flatMap(([x,y],index)=>canWalk(x,y)?
-        [createHunt(species,{x,y},index,canWalk,defeated,hitPlayer,key=>pending.has(key),pack,playerMultiplier)]:[]);
+      // A pack shares attack slots only with neighbours at the same site.
+      let index=0;
+      return (species.sites ?? [{spawns:species.points}]).flatMap(site=>{
+        const pack=new Set();
+        return site.spawns.flatMap(([x,y],slot)=>{
+          const spawn={index:index++,slot};
+          return canWalk(x,y) ?
+            [createHunt(species,{x,y},spawn,canWalk,defeated,hitPlayer,key=>pending.has(key),pack,playerMultiplier)]:[];
+        });
+      });
     }));
   }
   function tick(players,now,dt) {

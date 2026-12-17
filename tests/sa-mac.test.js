@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {snowHeight,snowWidth} from '../src/maps/snow-expansion.js';
 import {canWalk,court,gate,mapHeight,mapWidth,markers,monument,northEdgeAt,northExtension,oasis,rippleOrigin,roads,rockArches,spawn,trainingSites} from '../src/maps/sa-mac/layout.js';
 
 test('The new mountains extend the established Xích Phong map northward',()=>{
-  const areaRatio=mapWidth*(mapHeight-northExtension)/(snowWidth*snowHeight);
-  assert.ok(areaRatio>1 && areaRatio<1.25);
+  // Xích Phong's original playable area stays intact when other maps expand.
+  assert.deepEqual([mapWidth,mapHeight-northExtension],[1650,1030]);
+  assert.ok(northExtension>0);
   assert.ok(gate.y-gate.h>court.bottom+16);
 });
 

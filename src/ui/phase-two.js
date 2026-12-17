@@ -65,9 +65,15 @@ export function bindHuntSettings(camps,onChange) {
       onChange();
     };
   }
+  function huntChoices() {
+    return camps().flatMap(camp=>camp.sites?.map((site,index)=>({
+      id:index ? camp.id+'@'+index : camp.id, name:site.name+' · '+camp.name,
+      area:camp.area, points:site.spawns
+    })) ?? [camp]);
+  }
   return {
     refresh() {
-      const list=camps();
+      const list=huntChoices();
       select.replaceChildren(new Option('Tại chỗ','here'),new Option('Bãi gần nhất','nearest'),
         ...list.map(c=>new Option(c.name,c.id)));
       const choice=state['camp-'+list[0]?.area];
@@ -75,7 +81,7 @@ export function bindHuntSettings(camps,onChange) {
       select.disabled=!list.length;
     },
     policy(hero) {
-      const list=camps();
+      const list=huntChoices();
       if (!list.length) return;
       const distance=([x,y])=>Math.hypot(hero.x-x,hero.y-y);
       const [x,y]=list.filter(c=>select.value==='nearest'||select.value===c.id)

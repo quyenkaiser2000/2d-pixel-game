@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {nearbyItemPoints} from '../src/maps/harvest-sites.js';
-import {createSharedWolf} from '../scripts/pve-wolf.mjs';
+import {createSharedWolf,snowCanWalk} from '../scripts/pve-wolf.mjs';
 import {createPveMotion} from '../scripts/pve-motion.mjs';
 import {createBossSkills} from '../scripts/pve-boss-skills.mjs';
+import {chapterCamps,snowHuntSites} from '../src/maps/snow-camp-layout.js';
+import {createSnowCamps} from '../src/npcs/snow-camps.js';
+import {mapMarkers} from '../src/maps/minimap-markers.js';
 
 const actor=(id,x,y,attack=14)=>({accountId:id,stats:{attack,defense:12,maxHp:240,maxQi:20,maxStamina:100},
   map:'rung-tuyet',state:{x,y,d:1},stateAt:Date.now(),trail:[],health:{hp:240,deadUntil:0,lastCombatAt:0}});
+const ratCamp=chapterCamps['han-nha-thu'];
+const beetleCamp=chapterCamps['tuyet-dinh-trung'];
 
 test('Quái vùng nhận sát thương chung, chỉ kết liễu có thưởng và chờ DB trước khi hồi sinh',async ()=>{
   const recorded=[];
@@ -16,7 +21,8 @@ test('Quái vùng nhận sát thương chung, chỉ kết liễu có thưởng v
     store:(source,event,ids)=>{recorded.push({source,event,ids});return new Promise(resolve=>{finish=resolve;});},
     notify(){},hitPlayer(){}
   });
-  const now=Date.now(), a=actor(1,324,280),b=actor(2,321,280,100);
+  const [x,y]=ratCamp.spawns[0];
+  const now=Date.now(), a=actor(1,x+5,y),b=actor(2,x+2,y,100);
   const hunt=hunts.nearby(a.map,a.state).find(entry=>entry.key==='han-nha-thu:1');
   const max=hunt.snapshot(now).hp;
   assert.ok(hunt.hit(a,.36,now));
@@ -83,7 +89,8 @@ test('Dưỡng Tức Tán hồi thể lực dùng cho lần lướt kế tiếp 
 test('Quái vùng không đánh người đứng ở điểm chuyển bản đồ Rừng Tuyết',()=>{
   const hits=[];
   const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer:player=>hits.push(player.accountId)});
-  const landing=actor(1,445,316), outside=actor(2,334,280);   // cạnh Hàn Nha Thử, cách điểm chuyển 116 px
+  const [x,y]=ratCamp.spawns[0];
+  const landing=actor(1,445,316), outside=actor(2,x+15,y);
   let now=Date.now();
   for (let i=0;i<120;i++) { hunts.tick([landing],now,.066); now+=66; }
   assert.deepEqual(hits,[]);
@@ -114,12 +121,71 @@ test('Thủ lĩnh trả thưởng theo đóng góp và không cộng sát thươ
 
 test('Bầy Hàn Nha Thử giới hạn hai con ra đòn cùng lúc',()=>{
   const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer(){}});
-  const a=actor(1,351,278);
+  const a=actor(1,ratCamp.x,ratCamp.y);
   const time=Date.now();
+  let peak=0;
   for (let step=0;step<70;step++) {
     const now=time+step*66;
     hunts.tick([a],now,.066);
-    assert.ok(hunts.snapshots(a.map,a.state,now)
-      .filter(mob=>mob.species==='han-nha-thu' && mob.phase==='windup').length<=2);
+    const attacking=hunts.snapshots(a.map,a.state,now)
+      .filter(mob=>mob.species==='han-nha-thu' && mob.phase==='windup').length;
+    peak=Math.max(peak,attacking);
+  }
+  assert.equal(peak,2);
+});
+
+test('Ba bãi xa Rừng Tuyết giữ nguyên mã, vị trí, địa bàn và nguồn thưởng giữa hai chế độ',()=>{
+  const map='rung-tuyet', now=Date.now(), canWalk=snowCanWalk;
+  const hero={hp:100}, world={canWalk,chapterCamps,spawn:[445,316],wolfArena:{home:{x:885,y:172}}};
+  const markers=mapMarkers(map,world);
+  const local=createSnowCamps(world,hero);
+  const defeated=[];
+  const online=createRegionalHunts(new Map([[map,canWalk]]),{
+    notify:(species,key)=>defeated.push([species.id,key]),hitPlayer(){}
+  });
+  assert.equal(snowHuntSites.length,3);
+  for (const {id,name,x,y,spawns} of snowHuntSites) {
+    const marker=markers.find(pin=>pin.kind==='hunt' && pin.siteName===name);
+    assert.deepEqual(marker?.target,{x,y});
+    const pack=online.nearby(map,{x,y}).filter(mob=>mob.key.startsWith(id+':'));
+    assert.equal(pack.length,3);
+    Object.assign(hero,{x,y});
+    local.update(1);
+    for (const [slot,[a,b]] of spawns.entries()) {
+      const key=id+':'+(4+slot);
+      const mob=local.mobs.find(m=>m.id===key), hunt=pack.find(h=>h.key===key);
+      assert.equal(marker.name,mob.name);
+      assert.deepEqual(mob.home,{x:a,y:b});
+      assert.deepEqual(hunt.home,mob.home);
+      assert.equal(mob.state,'chase');
+      assert.ok(hunt.hit(actor(1,x,y,200),1,now));
+      assert.deepEqual(defeated.at(-1),[id,key]);
+    }
+    online.tick([],now+18001,.1);
+    assert.ok(pack.every(entry=>entry.snapshot(now+18001).hp>0));
+  }
+});
+
+test('Hai bầy Tuyết Đinh Trùng có thể tung chiêu độc lập khi cùng có người săn',()=>{
+  const map='rung-tuyet', now=Date.now();
+  const hunts=createRegionalHunts(new Map([[map,()=>true]]),{notify(){},hitPlayer(){}});
+  const players=beetleCamp.sites.map((site,index)=>actor(index+1,...site.spawns[0]));
+  assert.equal(players.length,2);
+  hunts.tick(players,now,.05);
+  for (const player of players) {
+    assert.equal(hunts.snapshots(map,player.state,now)
+      .filter(mob=>mob.species==='tuyet-dinh-trung' && mob.phase==='windup').length,1);
+  }
+});
+
+test('Tọa độ bị chặn không làm đổi số thứ tự hạ quái chương một',()=>{
+  const [blockedX,blockedY]=beetleCamp.spawns[0];
+  const map='rung-tuyet', canWalk=(x,y)=>x!==blockedX || y!==blockedY;
+  const local=createSnowCamps({chapterCamps,canWalk},{hp:100});
+  const online=createRegionalHunts(new Map([[map,canWalk]]),{notify(){},hitPlayer(){}});
+  for (const site of beetleCamp.sites) {
+    const keys=online.nearby(map,site).map(m=>m.key).filter(id=>id.startsWith('tuyet-dinh-trung:'));
+    assert.deepEqual(keys,local.mobs.filter(m=>m.camp===site).map(m=>m.id));
+    assert.equal(keys[0],site===beetleCamp.sites[0]?'tuyet-dinh-trung:2':'tuyet-dinh-trung:4');
   }
 });

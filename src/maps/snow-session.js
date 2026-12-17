@@ -46,7 +46,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   const drawShadow=()=>{
     ctx.save();
     ctx.scale(swordsmanScale,swordsmanScale);
-    polygon(ctx,'#405c813d',[[-7,1],[5,3],[18,-1],[29,-9],[24,-12],[13,-8],[6,-3]]);
+    polygon(ctx,'#405c813d',[[-7,1],[5,-2],[17,1],[26,8],[23,11],[12,8],[6,3]]);
     ellipse(ctx,'#45586a65',0,1,9,3);
     ctx.restore();
   };
@@ -103,6 +103,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
   world.chapterDestination=story.chapterDestination;
   world.chapterWorkProgress=story.chapterWorkProgress;
   const hasHunts=chapterOneView(player).active;
+  world.snowHunts={regular:serverWolf || hasHunts,elite:serverWolf};
   const camps=createSnowCamps({canWalk:terrain.canWalk,chapterCamps:hasHunts && !serverWolf ? world.chapterCamps : undefined},hero,{
     onDefeat:mob=>story.defeatCampCreature(mob.campId,mob.spawnId),
     damageHero:hitByCamp

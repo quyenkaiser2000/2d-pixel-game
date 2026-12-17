@@ -60,6 +60,7 @@
 .graphics-row small { display:block; color:#aec7c1; font-size:12px; line-height:1.5; margin-top:2px }
 .graphics-row small.graphics-warning { color:#ffcf89 }
 #settings-dialog select { width:166px; flex:none; color:#c1f5e2; cursor:pointer }
+#settings-dialog #hunt-camp { width:min(340px,calc(100% - 64px)); min-width:0 }
 .graphics-slider { display:flex; align-items:center; gap:8px; flex:0 0 180px; color:var(--jade); font-weight:bold }
 .graphics-slider span { width:44px; text-align:right; font-variant-numeric:tabular-nums }
 .graphics-slider input { min-width:0; flex:1; width:0; accent-color:#8be4c9; cursor:pointer; height:28px }

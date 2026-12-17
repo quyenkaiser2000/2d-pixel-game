@@ -39,7 +39,8 @@ OBSERVE_CANVAS = """() => {
         window.desertHero = {x:(x-camera.e)/camera.a, y:(y-camera.f)/camera.d};
       }
       if (image.dataset?.atlas === 'hero' && window.snowCamera) {
-        window.snowHero = {x: x/3+window.snowCamera.x, y: y/3+window.snowCamera.y};
+        const camera = window.snowCamera;
+        window.snowHero = {x: x/camera.scale+camera.x, y: y/camera.scale+camera.y};
       }
       if (window.courtyardCamera) {
         const {x: cx, y: cy, scale} = window.courtyardCamera;
@@ -47,7 +48,9 @@ OBSERVE_CANVAS = """() => {
       }
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'rung-tuyet' && args.length === 8) {
-      window.snowCamera = {x: args[0]/2, y: args[1]/2, width: args[6], height: args[7]};
+      const density = Number(image.dataset.sceneryScale);
+      window.snowCamera = {x: args[0]/density, y: args[1]/density, width: args[6], height: args[7],
+                           scale:this.getTransform().a*args[6]*density/args[2]};
     }
     if (this.canvas.id === 'world' && image.dataset?.map === 'khe-truc' && args.length === 8) {
       const [x,y,w,h,dx,dy,dw,dh] = args;
@@ -2342,6 +2345,7 @@ def snow_expansion(page, url):
     routes = page.evaluate("""async url => {
       const {createMap} = await import(new URL('src/maps/snow-forest.js', url));
       const {lakeEdge} = await import(new URL('src/maps/snow-expansion.js', url));
+      const {snowClearings} = await import(new URL('src/maps/snow-camp-layout.js', url));
       const world = createMap(document.createElement('canvas').getContext('2d'), () => 0);
       const {mapWidth, mapHeight, canWalk, onIce, riverX, riverHalfWidth, snowLocation, spawn} = world;
       const step = 5, columns = Math.ceil(mapWidth / step);
@@ -2361,7 +2365,7 @@ def snow_expansion(page, url):
         visit(x,y-step);
       }
       const destinations = [[800,170],[600,110],[1205,375],[1135,165],[110,150],
-        [1275,650],[415,790],[145,295]];
+        [1275,650],[415,790],[145,295],[1570,935],...snowClearings.map(({x,y})=>[x,y])];
       let oldLake=0, newLake=0;
       for (let x=620;x<1180;x+=2) {
         for (let y=45;y<295;y+=2) {
@@ -2386,7 +2390,7 @@ def snow_expansion(page, url):
       };
     }""", url)
     assert routes == {
-        'size': [1500, 950], 'unreachable': [], 'north': True, 'south': True,
+        'size': [2600, 1940], 'unreachable': [], 'north': True, 'south': True,
         'blocked': True, 'riverWidth': 60, 'bridge': True, 'twiceLakeArea': True,
         'separated': True, 'waterfallPool': True, 'ridge': True,
     }, routes

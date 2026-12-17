@@ -1816,7 +1816,11 @@ minimapButton.addEventListener('click', () => {
   setText(mapZone, maps.get(activeMap)?.name ?? 'Chọn khu vực chơi');
   const yardLesson = player && activeMap === defaultMap && chapterOneView(player).step === 'lesson-map-yard';
   mapTrainingYard.hidden = !yardLesson;
-  setText(mapRouteHint, yardLesson ? 'Chọn Sân Kiếm trên bản đồ để dẫn đường tới Hứa An.' : routeHint);
+  const snow=activeMap==='rung-tuyet';
+  document.querySelector('#map-hunt-key').hidden=!snow || !game?.world?.snowHunts?.regular;
+  document.querySelector('#map-elite-key').hidden=!snow;
+  setText(mapRouteHint, yardLesson ? 'Chọn Sân Kiếm trên bản đồ để dẫn đường tới Hứa An.' :
+    snow ? 'Chọn tên quái để đi tới bãi săn. Dòng dưới là tên khu vực.' : routeHint);
   openDialog(mapDialog);
   if (liveHero) minimap.draw(liveHero, true);
 });

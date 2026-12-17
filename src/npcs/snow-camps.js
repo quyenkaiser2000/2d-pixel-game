@@ -25,16 +25,18 @@ function setState(mob, state) {
 export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
   const {canWalk, chapterCamps = {}} = world;
   const mobs = Object.entries(species).flatMap(([campId, stats]) => {
-    const camp = chapterCamps[campId];
-    return (camp?.spawns ?? []).map(([x, y], index) => {
-      const spawnId = String(index + 1);
+    const chapter = chapterCamps[campId];
+    if (!chapter) return [];
+    let index=0;
+    return (chapter.sites ?? [chapter]).flatMap(camp=>(camp.spawns??[]).map(([x, y], slot) => {
+      const spawnId = String(++index);
       return {
         ...stats,kills:0, campId, id:`${campId}:${spawnId}`, spawnId, camp, home:{x, y}, x, y, hp:stats.maxHp,
-        faceX:index === 1 ? -1 : 1, state:'idle', age:0, hurt:0, moving:false, gait:0, strikeDuration,
-        cooldown:0, detourSide:index === 1 ? -1 : 1
+        slot, faceX:slot === 1 ? -1 : 1, state:'idle', age:0, hurt:0, moving:false, gait:0, strikeDuration,
+        cooldown:0, detourSide:slot === 1 ? -1 : 1
       };
-    });
-  });
+    }));
+  }).filter(mob=>canWalk(mob.x,mob.y));
   const active = mob => Boolean(mob && mob.hp > 0);
 
   function closest(x, y, max = Infinity) {
@@ -159,7 +161,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
       case 'chase':
         faceToward(mob, hero.x);
         if (gap <= mob.reach && clearPath(mob.x, mob.y, hero.x, hero.y)) setState(mob, 'windup');
-        else moveToward(mob, pursuitPoint(mob,hero,Number(mob.spawnId)-1,mob.reach,canWalk), mob.speed * dt);
+        else moveToward(mob, pursuitPoint(mob,hero,mob.slot,mob.reach,canWalk), mob.speed * dt);
         break;
       case 'windup':
         if (mob.age < mob.windup) break;
@@ -171,7 +173,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
         break;
       case 'strike':
         if (mob.age >= strikeDuration) {
-          mob.cooldown = mob.recovery + Number(mob.spawnId) * .08;
+          mob.cooldown = mob.recovery + (mob.slot+1) * .08;
           setState(mob, 'recover');
         }
         break;

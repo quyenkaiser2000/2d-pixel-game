@@ -61,27 +61,57 @@ function drawPlayer(ctx, hero, x, y, size) {
 }
 
 // Try both sides of the anchor before moving a label up or down.
-function labelPosition(pin,pins,w,width,height) {
+function labelPosition(pin,pins,w,width,height,player) {
   const {px,py}=pin;
+  const h=pin.siteName?36:20, offset=pin.siteName?14:8;
   const preferred=pin.left??(px>width/2);
-  for(let step=0;step<height;step+=24) {
+  const stride=player?8:24;
+  for(let step=0;step<height;step+=stride) {
     for(const dy of step?[step,-step]:[pin.dy??0]) {
-      const top=py+dy-10;
-      if(top<1 || top+21>=height) continue;
+      const top=py+dy-h/2;
+      if(top<1 || top+h+1>=height) continue;
       for(const left of [preferred,!preferred]) {
-        const l=Math.max(1,Math.min(width-w-1,left?px-8-w:px+8));
+        const l=Math.max(1,Math.min(width-w-1,left?px-offset-w:px+offset));
+        if(player && player.x>l-11 && player.x<l+w+11 && player.y>top-11 && player.y<top+h+11) continue;
         const blocked=pins.some(other=>{
-          if(other.px>l-6 && other.px<l+w+6 && other.py>top-6 && other.py<top+26) return true;
+          const gap=other.siteName?11:6;
+          if(other.px>l-gap && other.px<l+w+gap && other.py>top-gap && other.py<top+h+gap) return true;
           const box=other.label;
-          return box && box.l<l+w+3 && box.l+box.w>l-3 && Math.abs(box.top-top)<23;
+          return box && box.l<l+w+3 && box.l+box.w>l-3 && box.top<top+h+3 && box.top+box.h>top-3;
         });
-        if(!blocked) return {l,top,w,left};
+        if(!blocked) return {l,top,w,h,left};
       }
     }
   }
 }
 
-function drawMarkers(ctx,items,x,y,scale,whole) {
+function huntBadge(ctx,px,py,elite,color,whole) {
+  ctx.save();
+  ctx.translate(px,py);
+  const radius=whole?9:7;
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  const sides=elite?10:5;
+  for(let i=0;i<sides;i++) {
+    const a=i*2*Math.PI/sides-Math.PI/2;
+    const r=elite && i%2?radius*.54:radius;
+    ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+  }
+  ctx.closePath();
+  ctx.strokeStyle='#171425';ctx.lineWidth=4;ctx.stroke();
+  ctx.fillStyle=elite?color:'#7e3329';ctx.fill();
+  ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();
+  if(!elite) {
+    ctx.scale(radius/9,radius/9);
+    ctx.fillStyle='#fff0ce';
+    for(const [x,y,r] of [[-3,-1,1.25],[0,-3,1.4],[3,-1,1.25],[0,2.5,2.8]]) {
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawMarkers(ctx,items,x,y,scale,whole,player) {
   const {width,height}=ctx.canvas;
   const pins=items.map(item=>({...item,px:Math.round(x+item.x*scale),py:Math.round(y+item.y*scale)}))
     .filter(({px,py})=>px>=-6 && px<=width+6 && py>=-6 && py<=height+6);
@@ -91,27 +121,47 @@ function drawMarkers(ctx,items,x,y,scale,whole) {
   for (const pin of pins) {
     const {px,py,name,kind}=pin;
     const npc=kind==='npc';
-    const color=npc?'#84ffce':'#ffda88';
-    if (whole) pin.label=labelPosition(pin,pins,Math.ceil(ctx.measureText(name).width)+12,width,height);
+    const hunt=kind==='hunt' || kind==='elite';
+    const color=hunt?(kind==='elite'?'#dfbaff':'#ffad80'):npc?'#84ffce':'#ffda88';
+    if (whole) {
+      const nameWidth=ctx.measureText(name).width;
+      let siteWidth=0;
+      if(pin.siteName) {
+        ctx.font=gameFont(11);
+        siteWidth=ctx.measureText(pin.siteName).width;
+        ctx.font=gameFont(13);
+      }
+      pin.label=labelPosition(pin,pins,Math.ceil(Math.max(nameWidth,siteWidth))+12,width,height,player);
+    }
     if (pin.label) {
-      const {l,top,w,left}=pin.label;
-      if (top+10!==py) {
+      const {l,top,w,h,left}=pin.label;
+      if (top+h/2!==py) {
         ctx.beginPath();
         ctx.moveTo(px,py);
-        ctx.lineTo(left?l+w:l,top+10);
+        ctx.lineTo(left?l+w:l,Math.min(top+h-4,Math.max(top+4,py)));
         ctx.strokeStyle=color;
         ctx.lineWidth=1.5;
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.roundRect(l+.5,top+.5,w,20,5);
-      ctx.fillStyle='#0b212af2';
+      ctx.roundRect(l+.5,top+.5,w,h,5);
+      ctx.fillStyle=hunt?(kind==='elite'?'#221a36f7':'#301f24f7'):'#0b212af2';
       ctx.fill();
       ctx.lineWidth=1;
       ctx.strokeStyle=color+'ad';
       ctx.stroke();
       ctx.fillStyle=color;
       ctx.fillText(name,l+6,top+11);
+      if(pin.siteName) {
+        ctx.font=gameFont(11);
+        ctx.fillStyle='#f2e8dc';
+        ctx.fillText(pin.siteName,l+6,top+26);
+        ctx.font=gameFont(13);
+      }
+    }
+    if(hunt) {
+      huntBadge(ctx,px,py,kind==='elite',color,whole);
+      continue;
     }
     ctx.beginPath();
     if (npc) ctx.arc(px,py,4,0,2*Math.PI);
@@ -191,7 +241,8 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     ctx.drawImage(raster, x, y, mapWidth * scale, mapHeight * scale);
     world.fog?.draw(ctx,x,y,mapWidth*scale,mapHeight*scale);
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
-    view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap);
+    const player=showWholeMap && mapId==='rung-tuyet'?{x:x+hero.x*scale,y:y+hero.y*scale}:undefined;
+    view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap,player);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
     for (const marker of markers) {
       const px=x+marker.x*scale, py=y+marker.y*scale;
@@ -219,7 +270,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     const py=(clientY-box.top-(box.height-height*displayScale)/2)/displayScale;
     for (const pin of overview.pins) {
       const box=pin.label;
-      if (Math.hypot(px-pin.px,py-pin.py)<=6 || (box && px>=box.l && px<=box.l+box.w && py>=box.top && py<=box.top+20))
+      if (Math.hypot(px-pin.px,py-pin.py)<=(pin.siteName?11:6) || (box && px>=box.l && px<=box.l+box.w && py>=box.top && py<=box.top+box.h))
         return pin.target??{x:pin.x,y:pin.y};
     }
     const {x,y,scale}=overviewProjection(width,height,world);

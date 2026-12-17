@@ -1,4 +1,6 @@
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
+import {graphics} from '../engine/graphics.js';
+import {breezeAt} from './mountain-air.js';
 import {directions, directionReach} from '../characters/directions.js';
 import {spareEffect} from './pool.js';
 import {createSwordMotes} from './sword-motes.js';
@@ -20,26 +22,35 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
   const snowTile = 4;
   const snowColumns = Math.ceil(mapWidth/snowTile);
   const exposedSnow = new Map();
-  const exposedGround = canvas(mapWidth,mapHeight);
   let snowClock = 0;
 
-  // Keep the shape and texture of the terrain underneath its snow cover.
-  {
-    const g = exposedGround.getContext('2d');
-    g.drawImage(ground,0,0,mapWidth,mapHeight);
-    const dirt = g.getImageData(0,0,mapWidth,mapHeight);
-    for (let y=0;y<mapHeight;y++) {
-      for (let x=0;x<mapWidth;x++) {
-        const i=(y*mapWidth+x)*4;
-        const light=dirt.data[i+1]-215;
-        const relief=terrainNoise(x,y)*21;
-        const speck=((Math.imul(x,523) ^ Math.imul(y,983) ^ (x*y*17)) & 31)-15;
-        dirt.data[i]=110+light*.48+relief+speck*.65;
-        dirt.data[i+1]=107+light*.47+relief+speck*.52;
-        dirt.data[i+2]=99+light*.45+relief+speck*.46;
-      }
+  // Sweeping a sword only exposes a few tiles. Avoid a full-map GPU readback
+  // and another 5 Mpx bitmap on entry. The relief stays continuous across
+  // chunks because the soil grain and terrain both use world coordinates.
+  const patchSize=64; // divisible by snowTile
+  const soil=new Map();
+  function soilPatch(left,top) {
+    const key=top*mapWidth+left;
+    if (soil.has(key)) return soil.get(key);
+    const patch=canvas(Math.min(patchSize,mapWidth-left),Math.min(patchSize,mapHeight-top));
+    const g=patch.getContext('2d');
+    const {width,height}=patch;
+    const dirt=g.createImageData(width,height);
+    for (let j=0;j<height;j++) for (let i=0;i<width;i++) {
+      const x=left+i, y=top+j, offset=(j*width+i)*4;
+      const relief=terrainNoise(x,y)*24;
+      const speck=((Math.imul(x,523) ^ Math.imul(y,983) ^ (x*y*17)) & 31)-15;
+      dirt.data[offset]=132+relief+speck*.75;
+      dirt.data[offset+1]=122+relief+speck*.58;
+      dirt.data[offset+2]=110+relief+speck*.52;
+      dirt.data[offset+3]=255;
     }
     g.putImageData(dirt,0,0);
+    g.globalCompositeOperation='multiply';
+    g.drawImage(ground,left*sceneryScale,top*sceneryScale,width*sceneryScale,height*sceneryScale,0,0,width,height);
+    if (soil.size>=48) soil.delete(soil.keys().next().value);
+    soil.set(key,patch);
+    return patch;
   }
 
   function snowOpacity(cover) {
@@ -77,7 +88,8 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
       if (x<cx-snowTile || y<cy-snowTile || x>cx+width || y>cy+height) continue;
       ctx.globalAlpha=snowOpacity(cover);
       const h=Math.min(snowTile,mapHeight-y), w=Math.min(snowTile,mapWidth-x);
-      ctx.drawImage(exposedGround,x,y,w,h,x,y,w,h);
+      const dx=x%patchSize,dy=y%patchSize;
+      ctx.drawImage(soilPatch(x-dx,y-dy),dx,dy,w,h,x,y,w,h);
     }
     ctx.globalAlpha=1;
   }
@@ -209,11 +221,13 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
   }
 
   function plantBend(item) {
-    if (!(item.sway>0)) return 0;
+    const wind=graphics.foliage && !reducedEffects.matches
+      ? breezeAt(item.x,item.y,snowClock)*(item.type==='tree' ? .055 : .088) : 0;
+    if (!(item.sway>0)) return wind;
     const left=item.sway/item.swayDuration;
     const age=item.swayDuration-item.sway;
     const recoil=Math.sin(age*14)*left**1.5;
-    return item.windDirection*(Math.min(1,age*17)*left*.60+recoil*.70)
+    return wind+item.windDirection*(Math.min(1,age*17)*left*.60+recoil*.70)
       *item.windStrength*(reducedEffects.matches?.53:1);
   }
 

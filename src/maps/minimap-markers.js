@@ -2,6 +2,7 @@ import {arrivals} from '../npcs/people.js';
 import {groundBranches} from '../characters/mount-stable.js';
 import {craneFlockGuide} from '../characters/crane.js';
 import {huntCamps} from './regional-hunts.js';
+import {snowElite} from './snow-camp-layout.js';
 import {tideExchange} from './harvest-sites.js';
 import {kunArena} from './bac-minh/boss-rules.js';
 import {spring} from './tieu-vu/layout.js';
@@ -12,6 +13,7 @@ const residents={
   apprentice:'Học việc lò rèn',accountant:'Chưởng quầy',lantern:'Người bán đèn',porter:'Phu khuân vác'
 };
 const names={cave:'Hang Tuyết Lang',shrine:'Miếu đá',outpost:'Trạm gác',hall:'Võ quán',gateTop:'Cổng võ quán'};
+const snowLabels={shrine:{left:true},outpost:{left:false,dy:-6},gate:{left:false}};
 
 // Keep the symbol on the building and route to the nearest accessible frontage.
 function approach(world,x,y) {
@@ -41,7 +43,8 @@ export function mapMarkers(id,world) {
     }
     else if(item.type in names || ['gate','tower','area'].includes(item.type)) {
       if(id==='vong-trieu' && item.kind==='bell' && !world.overviewRevision()) continue;
-      const layout=id==='vong-trieu'?{left:item.x<world.spawn[0],dy:item.kind==='beacon'?90:0}:{};
+      const layout=id==='vong-trieu'?{left:item.x<world.spawn[0],dy:item.kind==='beacon'?90:0}
+        :id==='rung-tuyet'?snowLabels[item.type]:{};
       add({x:item.x,y:item.y,name:item.name??names[item.type]},'site',layout);
     }
   }
@@ -62,7 +65,22 @@ export function mapMarkers(id,world) {
     add({x:world.spawn[0],y:world.spawn[1],name:'Bến Đá Bắc Minh'});
     add({x:kunArena.left,y:(kunArena.top+kunArena.bottom)/2,name:'Vùng Côn Tổ'});
   }
-  if(id==='rung-tuyet') add({...world.wolfArena.home,name:'Hồ băng'});
+  if(id==='rung-tuyet') {
+    // Fixed hunting grounds, independent of live scan dots and respawn times.
+    // The wolf and lake share one label. Keep every pack even near a landmark.
+    add({...world.wolfArena.home,name:'Tuyết Lang'},'elite',{siteName:'Hồ băng',left:false});
+    for(const camp of huntCamps.get(id)) {
+      if(camp.elite) {
+        if(world.snowHunts?.elite!==false) add({...snowElite,name:camp.name},'elite',{siteName:snowElite.name,left:true});
+      } else if(world.snowHunts?.regular!==false) {
+        for(const [index,site] of camp.sites.entries()) add({...site,name:camp.name},'hunt',{
+          siteName:site.name,left:site.x<500 || site.x>1900,
+          dy:index===0 && camp.id==='tuyet-dinh-trung'?34:0
+        });
+      }
+    }
+    return pins;
+  }
   if(id!=='dung-nham') {
     for(const camp of huntCamps.get(id)??[]) {
       const [[x,y]]=camp.points;

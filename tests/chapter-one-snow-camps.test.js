@@ -4,6 +4,7 @@ import {cultivationTiers} from '../src/characters/cultivation-tiers.js';
 import {createPlayer} from '../src/characters/player.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {createSnowStory} from '../src/maps/snow-story.js';
+import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {chapterCampProgress, chapterOneKey, chapterOneView, recordChapterOne, restoreChapterOne} from '../src/quests/chapter-one.js';
 
 function snowPlayer(level, flags, work=[]) {
@@ -17,9 +18,7 @@ function snowPlayer(level, flags, work=[]) {
 
 function snowFixture(player) {
   const hero = {player, x:0, y:0};
-  const world = {snowLocation:() => 'Rừng Tuyết', chapterCamps:{
-    'han-nha-thu':{x:345,y:265}, 'tuyet-dinh-trung':{x:668,y:174}, 'suong-bi-tru':{x:1171,y:388}
-  }};
+  const world = {snowLocation:() => 'Rừng Tuyết', chapterCamps};
   const hud = Object.fromEntries(['journey','journeyZone','journeyObjective','journeySpeech','interactButton','interactLabel']
     .map(id => [id,{textContent:'',hidden:true}]));
   let saves = 0;
@@ -54,7 +53,10 @@ test('Dấu chân dưới băng tính Tuyết Đinh Trùng và chỉ thưởng m
   const player = snowPlayer(3, ['drill','bridge','lesson-target']);
   const {story, enter} = snowFixture(player);
   assert.equal(chapterOneView(player).step, 'guide-skills');
-  assert.deepEqual(story.chapterDestination('snow-tracks'), {x:668,y:174,radius:22});
+  const {x,y}=chapterCamps['tuyet-dinh-trung'];
+  assert.deepEqual(story.chapterDestination('snow-tracks'), {x,y,radius:22});
+  // Beating the same species at Mỏ Hàn Tinh must not complete the lake patrol.
+  for (const id of ['4','5','6']) assert.equal(story.defeatCampCreature('tuyet-dinh-trung', id), false);
   assert.match(story.chapterWorkProgress('snow-tracks'), /0\/3/);
   assert.equal(story.defeatCampCreature('tuyet-dinh-trung', '1'), true);
   assert.equal(story.defeatCampCreature('tuyet-dinh-trung', 1), false);

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {chooseAutoTarget,createAutoCombat} from '../src/engine/auto-combat.js';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {createMap} from '../src/maps/snow-forest.js';
+import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {canWalk as desert,oasis} from '../src/maps/sa-mac/layout.js';
 import {canWalk as lake,trees} from '../src/maps/lien-vu/layout.js';
 import {restorePlayer} from '../src/characters/player-save.js';
@@ -20,11 +21,13 @@ test('Ngự kiếm qua sông, tán cây và ốc đảo, giữ biên giới',()=
 
 test('Uy áp đẩy quái thường chưa bị thương, quái bị đánh vẫn phản công',()=>{
   const area='rung-tuyet';
-  const hunt=createRegionalHunts(new Map([[area,()=>true]]),{notify(){},hitPlayer(){}}).nearby(area,{x:319,y:280})[0];
-  const p={realmId:'truc-co',state:{x:332,y:280},stats:{attack:4},accountId:1,health:{hp:100}};
+  const [x,y]=chapterCamps['han-nha-thu'].spawns[0];
+  const hunt=createRegionalHunts(new Map([[area,()=>true]]),{notify(){},hitPlayer(){}})
+    .nearby(area,{x,y}).find(mob=>mob.key==='han-nha-thu:1');
+  const p={realmId:'truc-co',state:{x:x+13,y},stats:{attack:4},accountId:1,health:{hp:100}};
   const at=Date.now();
   hunt.tick([p],at,.1);
-  assert.ok(hunt.snapshot(at).x<319);
+  assert.ok(hunt.snapshot(at).x<x);
   assert.ok(hunt.hit(p,.5,at+1));
   hunt.tick([p],at+2,.1);
   assert.equal(hunt.snapshot(at+2).phase,'windup');

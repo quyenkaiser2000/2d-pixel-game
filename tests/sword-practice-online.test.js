@@ -8,6 +8,7 @@ import {attachPresence} from '../scripts/presence.mjs';
 import {createPveMotion} from '../scripts/pve-motion.mjs';
 import {creditSwordHit, pendingSwordXP, verifiedSwordXP} from '../scripts/sword-ledger.mjs';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
+import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {flyingSwordSkillId, flyingSwordTiming} from '../src/skills/flying-sword.js';
 import {goldenWolfSkill, goldenWolfEffect} from '../src/skills/golden-wolf.js';
 import {moonSwordSkill, moonSwordLife} from '../src/skills/moon-sword.js';
@@ -19,6 +20,7 @@ import {swordDomainSkillId, swordDomainTiming} from '../src/skills/sword-domain.
 import {swordGuardSkillId} from '../src/skills/sword-guard.js';
 
 const skills = getSkillCatalog('kiem-tu').map(skill => skill.id);
+const ratCamp = chapterCamps['han-nha-thu'];
 const practice = event => event.t === 'sword-practice';
 
 async function scene(t, m, positions, sword) {
@@ -108,7 +110,7 @@ test('Mười nhịp và vụ nổ Kiếm Vực chung một lần luyện, Xuyê
 });
 
 test('Máy chủ xác nhận điểm khi Kiếm Vực trúng quái săn, không đếm lặp mỗi mục tiêu', async t => {
-  const {players:[hero,peer],advance} = await scene(t,'rung-tuyet',[[5,324,280],[9,855,172]]);
+  const {players:[hero,peer],advance} = await scene(t,'rung-tuyet',[[5,ratCamp.x,ratCamp.y],[9,855,172]]);
   hero.send({t:'sdc',c:1});
   await peer.next(e => e.t === 'sdc');
   advance(swordDomainTiming.explosion * 1000 + 20);
@@ -159,8 +161,10 @@ test('Kích hoạt đúng chiêu cho kiếm xoay, kiếm giáng, phi kiếm, lin
 });
 
 test('Kim Lang Phệ trượt không được điểm, trúng Tuyết Lang nhận điểm máy chủ', async t => {
-  const {players:[hero,peer],advance,ready} = await scene(t,'rung-tuyet',[[8,855,172],[10,324,280]]);
-  hero.send({t:'golden-wolf',x:855,y:300,c:1});
+  const {players:[hero,peer],advance,ready} = await scene(t,'rung-tuyet',[[8,855,172],[10,ratCamp.x,ratCamp.y]]);
+  // The southern shore now contains the patrol beetles. Aim the same
+  // distance north of the caster, away from the wolf and the other pack.
+  hero.send({t:'golden-wolf',x:855,y:44,c:1});
   await peer.next(e => e.t === 'golden-wolf' && e.c === 1);
   const end = advance(goldenWolfSkill.cooldown*1000 + 20);
   const frame = await hero.next(e => e.t === 'w' && e.at === end);

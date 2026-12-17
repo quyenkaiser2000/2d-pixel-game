@@ -325,7 +325,10 @@ export function bindItemWorkspace(dialog, actions) {
     if (camp.attacks) detail.append(itemList('Chiêu của quái',camp.attacks.map(({name})=>name)));
     if (guaranteed.length) detail.append(itemList('Rơi bảo đảm',guaranteed));
     if (chances.length) detail.append(itemList('Có thể rơi',chances));
-    if (camp.points.length) detail.append(button('Chỉ đường đến bãi săn',()=>actions.goToHunt(tab,camp)));
+    if (camp.sites) {
+      for (const site of camp.sites) detail.append(button('Chỉ đường đến '+site.name,
+        ()=>actions.goToHunt(tab,{...camp,points:site.spawns})));
+    } else if (camp.points.length) detail.append(button('Chỉ đường đến bãi săn',()=>actions.goToHunt(tab,camp)));
     if (camp.id==='suong-bi-tru') {
       detail.append(node('p',`Kiếm hoặc Pháp Y Sương Liệp cần 4 Da Sương Bì · Đang có ${amount('da-suong-bi')}/4`),
         button('Mở Chế tạo',()=>actions.openFeature('craft')));

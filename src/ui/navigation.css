@@ -244,6 +244,8 @@
 .hud-map-key b { color: #ffebac }
 .hud-map-key span:nth-child(2) b { color: #cfa979 }
 #map-npc-key b { color: #84ffce }
+#map-hunt-key b { color: #ffad80 }
+#map-elite-key b { color: #dfbaff }
 #map-switcher { margin-top: 12px }
 #map-list { display: flex; flex-wrap: wrap; gap: 5px }
 #map-list button {

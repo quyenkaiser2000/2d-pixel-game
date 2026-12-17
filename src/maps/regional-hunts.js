@@ -1,4 +1,5 @@
 import {combatSites} from './dung-nham/expedition-layout.js';
+import {chapterCamps,snowElite} from './snow-camp-layout.js';
 
 const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reach,width,windup,recovery,...extra});
 const circle=(name,reach,windup,recovery,extra={})=>({name,shape:'circle',reach,windup,recovery,...extra});
@@ -31,6 +32,11 @@ export function huntAttackContains(attack,origin,axis,point) {
   return forward>=0 && forward<=attack.reach && Math.abs(dx*axis.dy-dy*axis.dx)<=attack.width;
 }
 const camp=(id,name,art,area,hp,attack,defense,points,elite=false)=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite,attacks:profiles[id],suggestedTier:id==='nguyet-anh-chu'?'luyen-khi-vien-man':undefined});
+function snowCamp(id,name,hp,attack,defense) {
+  const {sites}=chapterCamps[id];
+  const points=sites.flatMap(site=>site.spawns);
+  return Object.freeze({...camp(id,name,id,'rung-tuyet',hp,attack,defense,points),sites});
+}
 export const huntCamps=new Map([
   ['khe-truc',[
     camp('truc-nha-thu','Trúc Nha Thử','han-nha-thu','khe-truc',28,5,1,[[1128,587],[1157,566]]),
@@ -38,10 +44,10 @@ export const huntCamps=new Map([
     camp('truc-nha-pha-gio','Trúc Nha Phá Gió','han-nha-thu','khe-truc',95,11,3,[[1179,624]])
   ]],
   ['rung-tuyet',[
-    camp('han-nha-thu','Hàn Nha Thử','han-nha-thu','rung-tuyet',22,5,1,[[319,280],[353,284],[382,267]]),
-    camp('tuyet-dinh-trung','Tuyết Đinh Trùng','tuyet-dinh-trung','rung-tuyet',26,4,3,[[635,154],[656,174],[679,149]]),
-    camp('suong-bi-tru','Sương Bì Trư','suong-bi-tru','rung-tuyet',34,7,4,[[1148,378],[1163,401],[1201,402]]),
-    camp('tuyet-dinh-tinh-anh','Tuyết Đinh Tinh Anh','tuyet-dinh-trung','rung-tuyet',119,11,5,[[700,208]],true)
+    snowCamp('han-nha-thu','Hàn Nha Thử',22,5,1),
+    snowCamp('tuyet-dinh-trung','Tuyết Đinh Trùng',26,4,3),
+    snowCamp('suong-bi-tru','Sương Bì Trư',34,7,4),
+    camp(snowElite.id,'Tuyết Đinh Tinh Anh','tuyet-dinh-trung','rung-tuyet',119,11,5,[[snowElite.x,snowElite.y]],true)
   ]],
   ['lien-vu',[
     camp('thuy-tuc-oa','Thủy Tức Oa','han-nha-thu','lien-vu',82,13,6,[[1281,1660],[1432,1704]]),

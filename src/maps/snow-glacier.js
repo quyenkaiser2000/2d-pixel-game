@@ -1,10 +1,15 @@
-import {detailLine, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
+import {ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
+import {graphics} from '../engine/graphics.js';
+import {arc,outline,TAU,wash} from './tong-mon/inlay-art.js';
+import {smallSprite} from './tong-mon/static-sprite.js';
+import {frost,icicle} from './snow-landmarks.js';
 
-// The foot of the ridge is also the collision boundary. The north and east faces run off the map.
+// The collision line follows the mountain foot all the way to the eastern saddle.
 const ridge = [
   [928,0],[947,32],[978,49],[1008,55],[1033,70],[1063,96],[1094,110],
   [1120,129],[1151,135],[1185,116],[1217,91],[1253,104],[1283,127],
-  [1320,137],[1360,126],[1401,144],[1441,131],[1473,137],[1500,123]
+  [1320,137],[1360,126],[1401,144],[1441,131],[1473,137],[1500,123],
+  [1524,119],[1548,99],[1581,96],[1607,70],[1617,43],[1648,25],[1660,0]
 ];
 
 const ridgeStart=ridge[0][0];
@@ -24,143 +29,228 @@ export function onWaterfallPool(x,y) {
   return ((x-pool.x)/pool.rx)**2+((y-pool.y)/pool.ry)**2<1;
 }
 
-export function drawGlacierCliff(ctx) {
-  const draw=(color,points)=>polygon(ctx,color,points);
-  const slope=[[928,0],...ridge.slice(1),[1500,0]];
+const line=(g,points,color,w=1)=>outline(g,points,color,w,false);
+const edge=x=>ridgeFoot[Math.round(x)-ridgeStart];
 
-  draw('#243e54',slope);
-  ctx.save();
-  ctx.beginPath();
-  for (const [x,y] of slope) ctx.lineTo(x,y);
-  ctx.closePath();
-  ctx.clip();
-
-  // Long, overlapping rock faces follow the bedding instead of forming an isolated rock sprite.
-  draw('#496b81',[[922,0],[1063,0],[1084,35],[1063,96],[1004,60],[949,27]]);
-  draw('#345469',[[987,0],[1050,0],[1068,31],[1040,52],[1008,55],[1018,25]]);
-  draw('#6c8998',[[944,0],[1001,0],[1023,19],[995,39],[966,33],[949,25]]);
-  draw('#38586e',[[1052,0],[1132,0],[1127,43],[1092,112],[1063,96],[1079,57]]);
-  draw('#5a788c',[[1058,8],[1088,19],[1100,40],[1085,63],[1072,89],[1063,84],[1080,48],[1067,29]]);
-  draw('#526f83',[[1190,0],[1293,0],[1310,49],[1289,93],[1253,104],[1217,91],[1179,116],[1202,60]]);
-  draw('#273f54',[[1209,0],[1237,0],[1219,39],[1231,62],[1216,90],[1198,100],[1207,63],[1195,39]]);
-  draw('#6b899b',[[1245,0],[1279,0],[1299,37],[1276,58],[1284,86],[1261,94],[1248,62],[1262,35]]);
-  draw('#47667d',[[1293,0],[1393,0],[1424,32],[1395,83],[1401,144],[1360,126],[1320,137],[1283,127],[1306,77]]);
-  draw('#345368',[[1304,20],[1334,15],[1348,40],[1328,68],[1340,88],[1318,126],[1295,119],[1312,85],[1302,61]]);
-  draw('#668394',[[1348,0],[1398,0],[1412,30],[1392,68],[1357,70],[1369,47],[1346,24]]);
-  draw('#293f55',[[1393,79],[1406,66],[1424,31],[1445,25],[1455,63],[1438,95],[1441,131],[1401,144]]);
-  draw('#526f85',[[1444,0],[1500,0],[1500,123],[1473,137],[1441,131],[1458,96],[1467,59]]);
-  draw('#6b8899',[[1493,1],[1500,0],[1500,99],[1483,114],[1479,96],[1486,77],[1474,47]]);
-
-  const snowShelves=[
-    [[918,0],[1041,0],[1049,11],[1038,21],[1027,18],[1011,29],[997,22],[982,27],[965,19],[950,20]],
-    [[1003,47],[1024,34],[1050,41],[1058,53],[1044,59],[1038,56],[1029,60],[1015,54]],
-    [[1080,0],[1134,0],[1123,16],[1107,12],[1094,18],[1084,10]],
-    [[1176,0],[1298,0],[1315,23],[1294,35],[1278,26],[1268,31],[1245,17],[1229,23],[1209,14],[1194,24]],
-    [[1229,69],[1253,59],[1276,67],[1297,68],[1287,81],[1268,83],[1259,79],[1246,84],[1231,78]],
-    [[1295,100],[1316,86],[1343,93],[1362,88],[1377,105],[1354,111],[1335,104],[1323,113],[1305,112]],
-    [[1331,0],[1421,0],[1442,23],[1417,31],[1400,21],[1386,27],[1373,16],[1353,20]],
-    [[1408,73],[1426,62],[1446,66],[1461,77],[1450,89],[1432,86],[1420,94]],
-    [[1470,0],[1500,0],[1500,58],[1492,53],[1483,57],[1475,42],[1461,37],[1466,23]]
-  ];
-  for (const points of snowShelves) {
-    draw('#9dbbc8',points.map(([x,y])=>[x,y+5]));
-    draw('#dce8e7',points);
-    for (let i=1;i<points.length;i++) {
-      const [x0,y0]=points[i-1], [x1,y1]=points[i];
-      if (i>4) detailLine(ctx,x0,y0,x1,y1,'#eff4ee');
+// Broken strata lean together. Lit faces follow one edge of each fracture,
+// leaving the opposing plane darker and blue with reflected skylight.
+function cliff(g,rng) {
+  const face=g.createLinearGradient(0,0,0,142);
+  face.addColorStop(0,'#698ba1');
+  face.addColorStop(.63,'#3a566d');
+  face.addColorStop(1,'#1c3044');
+  polygon(g,face,ridge);
+  g.save();
+  g.clip();
+  for(let x=924;x<1670;) {
+    const w=11+rng()*39;
+    const l=6+rng()*20;
+    const angle=rng()*.5-.26;
+    const flank=[],spine=[],shade=[];
+    for(let y=-16;y<191;y+=l) {
+      const u=x+angle*y+w*rng()*.48;
+      flank.push([u-w*.48,y]);
+      spine.push([u+w*.08,y+3]);
+      shade.push([u+w*(.27+rng()*.6),y-5]);
     }
+    polygon(g,rng()<.6?'#a6d2e342':'#c8e3dd21',[...flank,...spine.toReversed()]);
+    polygon(g,rng()<.5?'#0b1f3794':'#10163569',[...spine,...shade.reverse()]);
+    line(g,spine,'#a9d6ee6e',.75);
+    line(g,flank,'#1b314d73',1.33);
+    x+=w*.72;
   }
-
-  const random=randomFrom(21071);
-  for (let i=0;i<790;i++) {
-    const x=932+random()*568, y=random()*144;
-    if (!onMountain(x,y)) continue;
-    const length=1+random()*6;
-    pixel(ctx,x,y,length,1,i%3===0?'#b9cfda31':'#172b3d3c');
-    if (i%5===0) pixel(ctx,x+2,y+1,2,1,'#d6ebe740');
+  for(let i=0;i<2480;i++) {
+    const x=928+rng()*732,y=rng()*144;
+    if(!onMountain(x,y)) continue;
+    const w=.7+rng()*2.6,h=1.6+rng()**3*19,lean=-1.8+rng()*3;
+    const bright=i%3===0;
+    polygon(g,bright?'#bbe7fb36':'#11254044',[[x,y],[x+w,y+1],[x+lean+w*.7,y+h*.68],[x+lean,y+h]]);
+    if(i%4===1) pixel(g,x,y,2+rng()*4,1,bright?'#9db4c5':'#19324e');
   }
-  ctx.restore();
-
-  // The waterfall and both cliff faces run beyond the north edge.
-  draw('#314d61',[[1090,0],[1164,0],[1155,22],[1150,44],[1143,68],[1151,91],
-    [1143,117],[1130,136],[1100,138],[1087,115],[1096,88],[1101,59],[1092,46]]);
-  draw('#629bb4',[[1102,0],[1152,0],[1150,19],[1148,33],[1143,53],[1141,73],
-    [1133,88],[1135,102],[1138,119],[1135,133],[1126,142],[1101,141],[1091,133],
-    [1099,113],[1103,94],[1101,81],[1107,65],[1109,51],[1107,32],[1107,17]]);
-  draw('#99ccd9',[[1109,0],[1144,0],[1141,17],[1140,34],[1137,48],[1137,64],[1129,85],
-    [1131,102],[1129,119],[1134,133],[1126,141],[1105,140],[1102,134],[1107,113],
-    [1109,98],[1107,84],[1112,63],[1114,50],[1113,35],[1115,16]]);
-  draw('#c8e7ea',[[1117,0],[1127,0],[1129,17],[1127,36],[1124,53],[1125,67],[1117,82],[1119,95],
-    [1117,108],[1115,119],[1117,132],[1112,138],[1108,131],[1111,111],
-    [1110,96],[1112,82],[1116,66],[1117,52],[1120,35],[1120,17]]);
-  draw('#deeff0',[[1136,0],[1140,0],[1138,21],[1140,35],[1136,52],[1136,60],[1131,74],
-    [1129,74],[1130,62],[1131,52],[1134,35],[1133,21]]);
-  draw('#d6edf0',[[1125,91],[1128,97],[1126,111],[1128,122],[1132,132],[1128,139],
-    [1124,135],[1125,128],[1121,119],[1122,106]]);
-  detailLine(ctx,1121,0,1124,18,'#f6f9ee');
-  detailLine(ctx,1124,23,1122,44,'#e8f9f2');
-  detailLine(ctx,1116,38,1118,57,'#f6f9ee');
-  detailLine(ctx,1121,54,1120,71,'#d7f3ee');
-  detailLine(ctx,1133,48,1130,64,'#f5f9f0');
-  detailLine(ctx,1114,96,1113,115,'#eff9f3');
-  detailLine(ctx,1126,124,1129,136,'#eff9f3');
-  detailLine(ctx,1123,84,1114,86,'#e1f3f0');
-
-  // These same faceted ledges form the cliff walls and cut into each side of the water.
-  draw('#4a6b7d',[[1061,0],[1105,0],[1106,15],[1102,27],[1104,37],[1111,42],[1105,54],
-    [1108,64],[1099,77],[1095,92],[1101,104],[1096,113],[1092,125],[1080,119],
-    [1063,96],[1079,63],[1070,38],[1075,18]]);
-  draw('#638699',[[1073,0],[1099,0],[1097,17],[1102,25],[1094,33],[1086,27],[1080,15]]);
-  draw('#7895a1',[[1079,35],[1095,30],[1103,36],[1108,40],[1099,45],[1089,43],[1082,49],[1071,50]]);
-  draw('#c7dcdf',[[1077,34],[1089,29],[1096,30],[1105,37],[1097,36],[1090,39],[1078,38]]);
-  draw('#587b8b',[[1082,65],[1094,60],[1104,62],[1107,67],[1100,78],[1095,82],
-    [1083,78],[1092,72],[1078,73]]);
-  draw('#849fac',[[1084,95],[1096,91],[1101,94],[1103,102],[1096,106],[1087,103]]);
-  draw('#4d6d7f',[[1150,0],[1196,0],[1189,20],[1184,31],[1202,36],[1202,61],[1185,92],[1185,116],[1155,132],
-    [1139,133],[1133,124],[1143,111],[1135,100],[1135,87],[1143,73],[1141,60],
-    [1146,48],[1146,40],[1152,31],[1149,19]]);
-  draw('#6f8c9e',[[1156,0],[1181,0],[1176,13],[1178,22],[1167,33],[1153,31],[1156,18]]);
-  draw('#7796a5',[[1158,34],[1174,31],[1191,33],[1183,47],[1167,45],[1161,52],
-    [1145,51],[1149,43]]);
-  draw('#d9e8e7',[[1150,40],[1159,33],[1174,30],[1188,32],[1179,38],[1168,36],[1159,42]]);
-  draw('#7193a3',[[1144,76],[1163,72],[1170,81],[1165,93],[1152,96],[1138,92]]);
-  draw('#a6bac3',[[1143,77],[1152,74],[1162,73],[1165,79],[1154,82],[1146,82],[1140,85]]);
-  draw('#708d9d',[[1142,112],[1159,106],[1167,110],[1166,120],[1156,127],[1143,127],
-    [1134,124]]);
-  draw('#a5bdc4',[[1143,113],[1156,107],[1166,109],[1162,114],[1152,116],[1139,119]]);
-
-  // Open water, a narrow band of foam, and reflected highlights meet the surrounding ice.
-  ellipse(ctx,'#629bb6a0',pool.x,pool.y,pool.rx+5,pool.ry+3);
-  ellipse(ctx,'#4f89a8',pool.x,pool.y,pool.rx,pool.ry);
-  draw('#8bbdd0',[[1093,135],[1102,138],[1110,137],[1120,140],[1131,136],[1133,142],
-    [1125,147],[1112,147],[1107,152],[1098,149],[1091,143]]);
-  draw('#e2f3ee',[[1094,138],[1100,137],[1107,140],[1114,139],[1118,141],[1127,139],[1131,141],
-    [1127,144],[1120,143],[1114,145],[1110,143],[1101,144],[1097,141]]);
-  for (const [x,y,w] of [[1096,145,6],[1107,148,10],[1122,147,8],[1099,152,7],
-    [1113,154,12],[1089,149,4],[1118,159,7]]) pixel(ctx,x,y,w,1,'#d8eef0c5');
-  for (const [x,y,w,h] of [[1097,133,2,3],[1104,135,2,2],[1112,132,1,3],[1127,133,2,3],[1132,135,1,2]]) {
-    pixel(ctx,x,y,w,h,'#eaf6ef');
+  const shadow=ridge.map(([x,y])=>[x,y-12-rng()*28]);
+  const dim=g.createLinearGradient(0,25,0,133);
+  dim.addColorStop(0,'#192c4211');
+  dim.addColorStop(1,'#081d3480');
+  polygon(g,dim,[...ridge,...shadow.reverse()]);
+  // Snow accumulates on broad shelves, leaving vertical faces exposed.
+  const ledges=[
+    [977,14,38,15],[1018,43,29,9],[1037,7,25,12],[1060,63,18,10],
+    [1081,26,28,12],[1083,94,14,9],[1158,33,36,17],[1167,94,27,12],
+    [1192,11,25,12],[1210,70,14,7],[1242,19,47,21],[1259,78,35,13],
+    [1295,49,24,9],[1319,109,34,15],[1359,12,52,16],[1371,73,23,11],
+    [1408,98,19,12],[1434,28,33,16],[1469,87,43,17],[1505,8,35,18],
+    [1521,63,19,10],[1564,29,32,12],[1592,75,24,7],[1627,19,15,7]
+  ];
+  for(const [x,y,w,h] of ledges) {
+    const rim=[[x-w,y],[x-w*.57,y-h*.14],[x-w*.23,y],[x+w*.25,y-h*.25],[x+w*.64,y],[x+w,y-h*.22]];
+    polygon(g,'#13253e98',[...rim,[x+w*.64,y+h*.93],[x+w*.07,y+h*.67],[x-w*.72,y+h*1.22]]);
+    polygon(g,'#576f84',[[x-w,y],[x-w*.41,y],[x-w*.61,y+h*.54],[x-w*.9,y+h*.35]]);
+    polygon(g,'#32495f',[[x-w*.73,y],[x,y-h*.1],[x+w*.18,y+h*.53],[x-w*.5,y+h*.27]]);
+    for(let i=0;i<w*.39;i++) {
+      const u=x+w*(2*rng()-1)*.89;
+      icicle(g,u,y,.31+rng(),3+16*rng()**3);
+    }
+    frost(g,[[x-w,y],[x-w*.7,y-h*.77],[x-w*.51,y-h*.67],[x+w*.19,y-h],
+      [x+w*.57,y-h*.58],[x+w*.85,y-h*.61],...rim.reverse()],1+h*.22);
+  }
+  g.restore();
+  for(let x=931;x<1657;x+=3) {
+    const y=edge(x);
+    const shade=2+rng()*5;
+    ellipse(g,'#29476741',x+2,y,4+rng()*3,shade);
+    if(rng()<.61) pixel(g,x,y+shade+1,1+rng()*4,1,'#40627980');
+  }
+  for(let x=947;x<1646;) {
+    const y=edge(x)-rng()*6,w=4+rng()**2*17;
+    wash(g,x+5,y+1,w*1.9,w*.69,'#162e5370');
+    polygon(g,'#334c62',[[x-w,y-3],[x-w*.8,y-w*.55],[x+w*.25,y-w*.68],
+      [x+w*.9,y-4],[x+w*.73,y+1],[x,y+3],[x-w*.64,y+2]]);
+    polygon(g,'#476985',[[x-w,y-3],[x-w*.8,y-w*.55],[x,y-w*.6],[x-w*.43,y+1],[x-w*.64,y+2]]);
+    line(g,[[x,y-w*.51],[x-w*.27,y-.23*w],[x-w*.43,y+.6]],'#83aac9',.8);
+    frost(g,[[x-w*.88,y-w*.46],[x-w*.37,y-w*.79],[x+w*.26,y-w*.73],
+      [x+w*.67,y-w*.43],[x+w*.36,y-w*.27],[x-w*.12,y-w*.42]],1.55);
+    x+=w*.91+rng()*13;
   }
 }
 
-export function drawWaterfallFlow(ctx,time) {
-  const streams=[[1126,0,-3,33,.16],[1135,5,1,29,.65],[1120,40,-5,34,0],[1133,38,-4,34,.47],
-    [1116,88,-4,43,.24],[1124,92,1,41,.72]];
-  ctx.save();
-  ctx.strokeStyle='#d9f1ef';
-  ctx.lineWidth=1;
-  for (const [x,y,dx,dy,offset] of streams) {
-    const phase=(time*1.45+offset)%1;
-    const length=Math.min(.15,1-phase);
-    ctx.globalAlpha=.52*Math.sin(Math.PI*phase);
-    detailLine(ctx,x+dx*phase,y+dy*phase,x+dx*(phase+length),y+dy*(phase+length),'#f1fbf7');
+// Narrow thawing seam between two fluted walls of ice. The channel bends
+// at the lip and thins as water accelerates toward the impact pool.
+const channel=(t,lane)=>[1125-11*(1-(1-t)**2)+lane*(1-.18*t+.21*t**8),141*t];
+function icefall(g,rng) {
+  const strip=(a,b,c)=>{
+    const band=[];
+    for(let j=0;j<=18;j++) band.push(channel(j/18,a+rng()*.81));
+    for(let j=18;j>=0;j--) band.push(channel(j/18,b+rng()*.81));
+    polygon(g,c,band);
+  };
+  strip(-22,22,'#193852');
+  strip(-20,20,'#386c88');
+  strip(-14,14,'#4fa1b9');
+  strip(-9,9,'#83d1de');
+  for(let i=0;i<29;i++) {
+    const side=i%2?1:-1;
+    const u=side*(i+2)*.7;
+    strip(u,u+1.6,i%3===0?'#d2fcff8f':'#3e8aad69');
   }
-  for (const offset of [0,.5]) {
-    const phase=(time*.78+offset)%1;
-    ctx.globalAlpha=(1-phase)*.62;
-    ctx.beginPath();
-    ctx.ellipse(pool.x-4*phase,pool.y+5*phase,6+12*phase,2+3*phase,0,.30,Math.PI*.88);
-    ctx.stroke();
+  for(const s of [-1,1]) {
+    for(let i=0;i<26;i++) {
+      const offset=(10+rng()*11)*s;
+      const [x,y]=channel(rng()*.85,offset),length=Math.min(140-y,9+48*rng());
+      const w=(2+rng()*5)*s;
+      const face=[[x,y],[x+w,y-1],[x+w*.9-1.2,y+length*.34],[x+w*.31-1,y+length*.8],[x-1,y+length]];
+      polygon(g,i%3===0?'#4480a2':'#8ac6d8',face);
+      line(g,[face[0],face.at(-1)],s<0?'#d1f7fa':'#bdebf6',.8+rng());
+      line(g,face.slice(1,4),'#2c608588',.87);
+      if(i%2===0) icicle(g,x,y,w*.24,length);
+    }
+    for(const y of [3,48,94,123]) {
+      if(y===123 && s<0) continue;
+      const [x]=channel(y/141,21*s);
+      polygon(g,'#36536e',[[x-4*s,y],[x+16*s,y-3],[x+13*s,y+7],[x+3*s,y+9]]);
+      frost(g,[[x-4*s,y],[x+3*s,y-4],[x+13*s,y-3],[x+17*s,y+.5],[x+8*s,y],[x+4*s,y+2]],1.6);
+      for(let j=0;j<5;j++) icicle(g,x+2*s*j,y+.8,.66+rng(),4+rng()*9);
+    }
   }
-  ctx.restore();
+  g.save();
+  g.globalCompositeOperation='screen';
+  wash(g,pool.x,117,40,40,'#65edff79');
+  g.restore();
+  const water=g.createLinearGradient(0,134,0,152);
+  water.addColorStop(0,'#144669');
+  water.addColorStop(.48,'#267990');
+  water.addColorStop(1,'#78b9ce');
+  ellipse(g,water,pool.x,pool.y,pool.rx,pool.ry);
+  arc(g,pool.x,pool.y,pool.rx,pool.ry,0,Math.PI,'#def8ff',1.2);
+  arc(g,pool.x,pool.y,19,6,.3,2.7,'#9ad4e3',.8);
+  for(let i=0;i<27;i++) {
+    const x=pool.x+(rng()-.5)*38;
+    const y=pool.y+(rng()-.5)*6;
+    ellipse(g,i%2?'#6bb8cf':'#b9edf0',x,y,.7+rng()*2,.36+rng()*.9);
+  }
+  for(let i=0;i<73;i++) {
+    const x=pool.x+(rng()-.5)*29;
+    const y=pool.y-1.6-rng()**2*6;
+    ellipse(g,i%3?'#d8f9faad':'#ffffffba',x,y,.55+rng()*1.9,.43+rng()*.8);
+  }
+  g.save();
+  g.globalCompositeOperation='screen';
+  wash(g,pool.x,pool.y-4,27,13,'#ebffffb5');
+  g.restore();
+}
+
+export function drawGlacierCliff(g) {
+  const rng=randomFrom(21071);
+  g.save();
+  g.lineJoin='round';
+  cliff(g,rng);
+  icefall(g,rng);
+  g.restore();
+}
+
+// Stagger whole ribbons, including their tails, so there is no periodic
+// stop at the end of the descent. A longer fall gives a longer streak.
+const flowSeed=randomFrom(901);
+const streams=Array.from({length:36},()=>({
+  lane:flowSeed()*18-9,speed:.67+flowSeed()*.53,phase:flowSeed(),
+  width:.52+flowSeed()*1.3,span:.02+flowSeed()*.071
+}));
+const spray=Array.from({length:22},(_,i)=>({
+  start:flowSeed()*17-8.5,reach:(i%2?1:-1)*(4+flowSeed()*7),
+  height:3+flowSeed()**2*10,speed:1.36+flowSeed()*.9,phase:flowSeed()
+}));
+const plume=smallSprite(50,12,12,g=>{
+  g.scale(25,12);
+  const haze=g.createRadialGradient(0,0,0,0,0,1);
+  haze.addColorStop(0,'#e4fcffb5');
+  haze.addColorStop(1,'#e4fcff00');
+  g.fillStyle=haze;
+  g.fillRect(-1,-1,2,2);
+});
+
+export function drawWaterfallFlow(g,time) {
+  g.save();
+  const alpha=g.globalAlpha;
+  g.lineCap='round';
+  g.strokeStyle='#efffff';
+  for(const {lane,phase,speed,span,width} of streams) {
+    const t=(time*speed+phase)%1;
+    const head=t*(.52+.48*t),a=Math.max(0,t-span),tail=a*(.52+.48*a);
+    g.globalAlpha=alpha*Math.min(1,12*t,12*(1-t))*.77;
+    g.beginPath();
+    g.moveTo(...channel(tail,lane));
+    g.lineTo(...channel(head,lane));
+    g.lineWidth=width;
+    g.stroke();
+  }
+  // Near ripples stay on the unfrozen ellipse. The liquid core and foam
+  // are on separate planes, so the splash never slides with its reflection.
+  for(let i=0;i<3;i++) {
+    const u=(time*.81+i/3)%1;
+    const radius=1-(1-u)**2;
+    g.globalAlpha=alpha*(1-u)*.88;
+    arc(g,pool.x,pool.y,8+14*radius,2+6*radius,.2+i*.4,Math.PI-.1,'#defcfa',.8);
+    pixel(g,pool.x-5+Math.sin(u*TAU)*2,pool.y+8*radius,6+u*3,1,'#dffefd');
+  }
+  if(graphics.particles) {
+    const count=Math.ceil(spray.length*graphics.particles/100);
+    for(let i=0;i<count;i++) {
+      const {start,reach,height,speed,phase}=spray[i];
+      const u=(time*speed+phase)%1;
+      g.globalAlpha=alpha*Math.sin(Math.PI*u);
+      const x=pool.x+start+u*reach,y=pool.y-2+u*3-4*u*(1-u)*height;
+      ellipse(g,'#f1ffff',x,y,.63,.87);
+    }
+  }
+  if(graphics.mist) {
+    for(let i=0;i<5;i++) {
+      const t=(time*(.32+i*.046)+i*.29)%1;
+      g.save();
+      g.globalAlpha=alpha*Math.sin(t*Math.PI)*.64;
+      g.translate(pool.x+Math.cos(i*3.12)*(4+t*22),pool.y-2-9*t);
+      g.scale(.44+t*.56,.41+t*.59);
+      plume(g,0,0);
+      g.restore();
+    }
+  }
+  g.restore();
 }

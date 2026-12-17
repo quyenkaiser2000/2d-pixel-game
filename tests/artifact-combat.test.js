@@ -9,6 +9,7 @@ import {calculateHitDamage} from '../src/skills/combat-stats.js';
 import {techniques} from '../src/skills/sword-combo.js';
 import {createRegionalHunts} from '../scripts/regional-hunts.mjs';
 import {createSharedWolf} from '../scripts/pve-wolf.mjs';
+import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {attachPresence} from '../scripts/presence.mjs';
 
 const stats={maxHp:1000,maxQi:60,maxStamina:100,attack:100,defense:0};
@@ -112,8 +113,9 @@ test('Hàn Ngọc, Dẫn Lôi và song luân có điều kiện kích hoạt đ�
 
 test('Pháp bảo chỉ phát động trên đòn hợp lệ, dùng chung hồi chiêu cho Tuyết Lang và quái khu vực',()=>{
   const events=[];
+  const [x,y]=chapterCamps['han-nha-thu'].spawns[0];
   const player={stats,accountId:7,map:'rung-tuyet',health:{hp:300,deadUntil:0},
-    artifact:['thanh-lien',1],state:{x:324,y:280,d:1},onArtifactCast:(_p,_enemy,cast)=>events.push(cast)};
+    artifact:['thanh-lien',1],state:{x:x+5,y,d:1},onArtifactCast:(_p,_enemy,cast)=>events.push(cast)};
   const hunts=createRegionalHunts(new Map([['rung-tuyet',()=>true]]),{notify(){},hitPlayer(){}});
   const hunt=hunts.nearby(player.map,player.state).find(e=>e.key==='han-nha-thu:1');
   const now=Date.now();

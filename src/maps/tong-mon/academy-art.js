@@ -1,23 +1,21 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {islandCompounds,islandStructures,libraryPond,libraryPondWaterline} from './island-layout.js';
-import {outline} from './inlay-art.js';
-import {courtStone,drawRetainingEdge,sealStone} from './masonry-art.js';
+import {islandCompounds,islandStructures,libraryPond} from './island-layout.js';
+import {drawArchivePond} from './tang-van-pond.js';
+import {drawArchivePaving} from './tang-van-paving.js';
+import {courtStone,drawRetainingEdge} from './masonry-art.js';
 
 const stone={
   sword:{joint:'#787f75',edge:'#c5c2ac',dark:'#525e5b',face:'#6e7a72',
     tiles:['#a5aa9b','#b6b8a9','#989f93','#adb1a0'],shade:'#485d53',moss:'#78886b'},
-  library:{joint:'#74737b',edge:'#cbc0ac',dark:'#4e4f5c',face:'#716d77',
-    tiles:['#a29ca5','#ada6ae','#96929e','#aaa2a8'],shade:'#4f465b',moss:'#7c747d'}
+  library:{joint:'#55536c',edge:'#e3d6c4',dark:'#29283e',face:'#655978',
+    tiles:['#958fa3','#a8a1ac','#908ba1','#9f99a8','#9796a8','#a59ca9'],shade:'#393450',moss:'#7c747d'}
 };
 
-function withinOpening(theme,x,y){
-  return theme==='sword'
-    ? (x>1084 && y>898 && y<952) || (Math.abs(x-785)<42 && y>1053)
-    : (x<3045 && y>678 && y<728) || (Math.abs(x-3475)<29 && y>779);
+function withinOpening(x,y){
+  return (x>1084 && y>898 && y<952) || (Math.abs(x-785)<42 && y>1053);
 }
 
-function steppedFacing(ctx,outline,theme) {
-  const masonry=theme==='sword'?courtStone:sealStone;
+function steppedFacing(ctx,outline) {
   for(let i=0;i<outline.length;i++){
     const [ax,ay]=outline[i],[bx,by]=outline[(i+1)%outline.length];
     if(bx>ax+2) continue;
@@ -25,21 +23,21 @@ function steppedFacing(ctx,outline,theme) {
     const point=k=>[ax+(bx-ax)*k/n,ay+(by-ay)*k/n];
     let start=0;
     for(let k=0;k<=n;k++){
-      if(k<n && !withinOpening(theme,...point(k+.5))) continue;
-      if(k>start) drawRetainingEdge(ctx,[point(start),point(k)],12,masonry,7312+i*17+start);
+      if(k<n && !withinOpening(...point(k+.5))) continue;
+      if(k>start) drawRetainingEdge(ctx,[point(start),point(k)],12,courtStone,7312+i*17+start);
       start=k+1;
     }
   }
 }
 
-function stoneFloor(ctx,outline,theme) {
-  const colors=stone[theme];
+function stoneFloor(ctx,outline) {
+  const colors=stone.sword;
   polygon(ctx,colors.shade+'55',outline.map(([x,y])=>[x+3,y+10]));
   polygon(ctx,colors.joint,outline);
   const xs=outline.map(p=>p[0]),ys=outline.map(p=>p[1]);
   const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
-  const random=randomFrom(theme==='sword'?12219:80171);
-  const width=theme==='sword'?54:32,height=theme==='sword'?19:15;
+  const random=randomFrom(12219);
+  const width=54,height=19;
   ctx.save();
   ctx.clip();
   for(let y=top;y<bottom;y+=height){
@@ -61,7 +59,7 @@ function stoneFloor(ctx,outline,theme) {
     }
   }
   ctx.restore();
-  steppedFacing(ctx,outline,theme);
+  steppedFacing(ctx,outline);
 }
 
 function entrancePlinth(ctx,{x,y,width},theme) {
@@ -109,74 +107,6 @@ function trainingGround(ctx) {
   }
 }
 
-function drawLibraryPond(ctx) {
-  const {x,y,rx,ry,outline:bank}=libraryPond;
-  const waterline=libraryPondWaterline;
-  const curb=bank.map(([px,py])=>[x+(px-x)*1.075,y+(py-y)*(py>y?1.095:1.085)]);
-  polygon(ctx,'#4c435766',curb.map(([px,py])=>[px+2,py+5]));
-  drawRetainingEdge(ctx,curb.slice(5,13),5,sealStone,9173);
-  polygon(ctx,'#807b84',curb);
-  polygon(ctx,'#37535e',bank);
-  const split=([x,y],[u,v],t)=>[x+(u-x)*t,y+(v-y)*t];
-  for(let i=0;i<curb.length;i++){
-    const next=(i+1)%curb.length;
-    const [a,b]=[curb[i],curb[next]],[c,d]=[bank[i],bank[next]];
-    const pieces=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/17);
-    const near=(a[1]+b[1])/2>y;
-    const tones=near?['#bab1a7','#b1a9a3','#c2b7a9']:['#a6a0a0','#ada6a7','#b8b0aa'];
-    for(let k=0;k<pieces;k++){
-      const t=k/pieces,s=(k+.95)/pieces;
-      const start=split(a,b,t),end=split(a,b,s),insideStart=split(c,d,t),insideEnd=split(c,d,s);
-      polygon(ctx,tones[(i+k)%tones.length],[start,end,insideEnd,insideStart]);
-      outline(ctx,[start,end],near?'#d7c9b6':'#c0b7ac',1,false);
-      outline(ctx,[insideStart,insideEnd],near?'#7e777d':'#d6c6ad',1,false);
-    }
-    const lowA=waterline[i],lowB=waterline[next];
-    polygon(ctx,near?'#2c4153':'#55737d',[c,d,lowB,lowA]);
-    if(!near) {
-      const midA=split(c,lowA,.54),midB=split(d,lowB,.54);
-      polygon(ctx,'#3f5967',[midA,midB,lowB,lowA]);
-      outline(ctx,[midA,midB],'#293f51',1,false);
-      outline(ctx,[c,lowA],'#384f5f',.8,false);
-    }
-  }
-  polygon(ctx,'#37535e',waterline);
-  ctx.save();
-  ctx.clip();
-  const grad=ctx.createLinearGradient(x-8,y-ry,x+24,y+ry);
-  grad.addColorStop(0,'#537987');
-  grad.addColorStop(.29,'#355569');
-  grad.addColorStop(.61,'#244357');
-  grad.addColorStop(.87,'#365f6d');
-  grad.addColorStop(1,'#496f76');
-  ctx.fillStyle=grad;
-  ctx.fillRect(x-rx-2,y-ry-2,rx*2+4,ry*2+4);
-  const random=randomFrom(64159);
-  for(let k=0;k<283;k++){
-    const px=x+(random()-.5)*rx*2,py=y+(random()-.5)*ry*2;
-    const glints=['#a5c0b12d','#aebca650','#2f4d5b4c','#779c9d3d','#b5b6a039'];
-    pixel(ctx,px,py,1+random()*12,1,glints[k%glints.length]);
-  }
-  for(const [px,py] of [[3216,558],[3221,562],[3223,567],[3336,646],[3349,635],
-    [3328,655],[3298,666],[3193,605],[3200,608],[3203,622],[3323,550]]){
-    const r=3+random()*4;
-    ellipse(ctx,'#344e51',px+.8,py+2,r,r*.52);
-    ellipse(ctx,'#68876d',px,py,r,r*.55);
-    ellipse(ctx,'#8fab81',px-1,py-.7,r*.79,r*.39);
-    polygon(ctx,'#50787a',[[px,py],[px+r+.5,py-1],[px+r,py+1]]);
-    if(random()<.43){
-      pixel(ctx,px-2,py-3,5,2,'#b690a6');
-      pixel(ctx,px-1,py-5,3,3,'#edc4c1');
-      pixel(ctx,px,py-3,1,1,'#d8bd87');
-    }
-  }
-  ctx.restore();
-  for(let i=0;i<waterline.length;i++){
-    const a=waterline[i],b=waterline[(i+1)%waterline.length];
-    outline(ctx,[a,b],(a[1]+b[1])/2<y?'#7eafb88a':'#1c334a',1.2,false);
-  }
-}
-
 function timberWalk(ctx,item) {
   const {x,y,w,depth,theme}=item,l=x-w/2+5,span=w-10;
   const colors=stone[theme];
@@ -202,25 +132,15 @@ function timberWalk(ctx,item) {
   if(item.posts) for(const post of item.posts) ellipse(ctx,colors.dark+'70',post.x+1,post.y+1,6,3);
 }
 
-function libraryBenches(ctx) {
-  const colors=stone.library;
-  for(const [x,y,w] of [[3175,690,34],[3339,695,36],[3412,578,35]]){
-    pixel(ctx,x-w/2,y+1,w,6,colors.dark);
-    pixel(ctx,x-w/2,y,w,5,'#817065');
-    pixel(ctx,x-w/2-1,y-2,w+2,3,'#b49e86');
-    for(let px=x-w/2+5;px<x+w/2;px+=7) pixel(ctx,px,y,1,3,'#d3b994');
-  }
-}
-
 export function drawAcademyGround(ctx,theme) {
   const {hall,outline}=islandCompounds[theme];
-  stoneFloor(ctx,outline,theme);
   if(theme==='sword') {
+    stoneFloor(ctx,outline);
     entrancePlinth(ctx,hall,theme);
     trainingGround(ctx);
   } else {
-    drawLibraryPond(ctx);
-    libraryBenches(ctx);
+    drawArchivePaving(ctx,libraryPond.outline);
+    drawArchivePond(ctx);
   }
   for(const item of islandStructures) if(item.theme===theme) timberWalk(ctx,item);
 }

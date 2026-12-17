@@ -3,8 +3,8 @@ import {bellArch,courtAxis,courtCrossings,courtSigns,courtStairs,gatePavilions,g
   hallRidge,mainHallWidth,mainHallY,plazaExtension,ritual,skywalk,terraces} from './plaza-layout.js';
 
 import {bridgeDistance,buildBridge,fitBridgeToBanks,onBridgeRail} from './bridges.js';
-import {moonIslet,moonPavilion,moonStairs,moonTerrainMargin} from './moon-layout.js';
-import {islandCompounds,libraryStairFlights,sealGate,sealNorthStair,sealTerraceStair,stairHalfWidthAt,
+import {moonFlight,moonIslet,moonPavilion,moonTerrainMargin} from './moon-layout.js';
+import {islandCompounds,libraryExit,libraryGardenSteps,libraryStairFlights,sealGate,sealNorthStair,sealTerraceStair,stairHalfWidthAt,
   swordExitStair,swordStairFlights} from './island-layout.js';
 import {ascentFlights,ascentLandings,ascentY,climb,entranceGateY,entranceSteps} from './ascent-layout.js';
 import {herbHall,herbHallFlights} from './herb-hall-layout.js';
@@ -71,17 +71,21 @@ export const roads=[
     width:18,surface:'herb',trail:true,loop:'spring'},
   {points:[[919,1424],[941,1465],[942,1515],[921,1582],[908,1650],[910,1717],[911,1761],[897,1796],
     [853,1809],[770,1830],[herbGarden.axis,1832]],width:17,surface:'herb',trail:true,loop:'orchard'},
-  {points:[[3008,702],[3110,705],[3211,713],[3293,716],[3392,720],[3478,724],[2674+tangShift,790]],width:27,surface:'library'},
-  {points:[[3478,724],[3482,665],[3482,610],[3500,555]],width:25,surface:'library'},
-  {points:[[3110,705],[3146,654],[3148,594],[3155,551],[3217,538],[3233,531],[3243,528],[3271,515],[3357,523],[3423,561]],width:18,surface:'library'},
-  {points:[[3155,551],[3070,525],[3125,448],[3174,405],[3270,388],[3438,366],[3628,380],[3742,449],[3761,585],[3754,644],[3700,692],[3665,719],[3616,724]],width:19,surface:'library'},
+  {points:[[3008,702],[3022,702],[3474,716],[3474,779],[2674+tangShift,790]],width:20,surface:'library'},
+  {points:[[3474,716],[3500,636],[3500,555]],width:25,surface:'library'},
+  {points:[[3143,706],[3141,591],[3150,521],[3190,519],[3278,519],[3357,519],[3388,546],[3415,576],[3500,576]],width:16,surface:'library'},
+  {points:[[3121,591],[3141,591]],width:15,surface:'library'},
+  {points:[[3474,716],[3593,710],[3635,710],[3654,725.6]],width:15,surface:'library'},
+  {id:'archive-circuit',points:[[3121,591],[3067,591],[3040,564],[3044,490],[3106,440],[3174,405],[3270,388],
+    [3438,366],[3628,380],[3742,449],[3767,585],[3750,654],[3715,695],[3721,722],[3699,736],[3670,736],[3654,725.6]],
+    width:19,surface:'library'},
   {points:[[2590,1130],[2670,1112],[2750,1116],[2810,1145],[2838,1180],[2845,1212]],width:31,surface:'seal'},
   {points:[[2726,1089],[2752,1110],[2770,1124]],width:28,surface:'seal'}
 ];
 
 export const stairs=[
   ...ascentFlights,entranceSteps,
-  ...courtStairs,...moonStairs,...swordStairFlights,swordExitStair,...libraryStairFlights,...herbHallFlights,
+  ...courtStairs,moonFlight,...swordStairFlights,swordExitStair,...libraryStairFlights,libraryExit,libraryGardenSteps,...herbHallFlights,
   ...herbGardenTiers.map(({stair})=>stair),
   sealTerraceStair,sealNorthStair,towerStair
 ];
@@ -142,7 +146,8 @@ export const signs=[
   {x:1496,y:ascentY(1790),text:'← Bậc Tùng Nhai',mountain:true,singlePost:true},
   {x:1550,y:ascentY(1480),text:'Vọng Vân →',mountain:true},
   ...courtSigns,
-  {x:3025,y:679,text:'← Nguyệt Đài'},
+  {x:3045,y:675,text:'← Nguyệt Đài',mountain:true,singlePost:true},
+  {x:3401,y:795,text:'↓ Trấn Uyên',mountain:true,singlePost:true},
   {x:840,y:1136,text:'↓ Linh Dược',mountain:true,singlePost:true},
   {x:herbGarden.axis+112,y:1358,text:'↓ Vườn Linh Dược',mountain:true,singlePost:true}
 ];

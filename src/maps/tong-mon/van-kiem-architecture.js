@@ -134,46 +134,108 @@ export const swordStairStone={
   wall:['#192a41','#465a75','#304765','#768caa','#5e7391','#e4e8e3','#233754','#445d79','#253b53','#97aabd']
 };
 const libraryStairStone={
-  wall:['#48415d','#82788f','#685d7b','#b8acc3','#a599b4','#ded0de','#7a6d8c','#867b97','#726482','#c6b7cd'],
-  finial:['#504665','#9e90b1','#cdbbd2','#e2cadb','#6d567f','#b4a0d3','#e6d8f5'],
-  tread:['#b6acc7','#c2b6cf','#ada3c1'], riser:['#675a81','#746589'],
-  nose:'#e5d6e6',shadow:'#51455d',joint:'#8d809f',riserJoint:'#605472',fleck:'#8c7da755',
-  landing:['#b8acc9','#998daf','#867992','#80728e','#d4bf98'],groundShadow:'#38324e66'
+  wall:['#2e2742','#716786','#524762','#c3b6cf','#9e90af','#f3e3e5','#524866','#867b97','#685a7d','#dfd3de'],
+  tread:['#bcb1c8','#cabed5','#b4a9c2'],riser:['#655978','#716385'],
+  nose:'#f3e3df',shadow:'#302541',joint:'#918098',riserJoint:'#483957',fleck:'#8574966b',
+  groundShadow:'#180e32be'
 };
+const archiveBronze=['#84573e','#c78d54','#5f3845','#edbc7d','#fff4c7'];
+const archiveLimestone=['#746685','#b0a2bd','#4a3e5e','#cebfd8','#f9e4dd'];
 
-function stairFinial(ctx,x,y,near,{finial}) {
-  const [edge,face,light,cap,gemEdge,gem,gemLight]=finial;
-  const height=near?21:15;
-  ellipse(ctx,'#273d3e65',x+3,y+2,10,4);
-  polygon(ctx,edge,[[x-6,y-3],[x-5,y-height+4],[x+5,y-height+4],[x+6,y-3],[x+4,y],[x-5,y]]);
-  pixel(ctx,x-4,y-height+4,7,height-6,face);
-  pixel(ctx,x-4,y-height+5,2,height-8,light);
-  pixel(ctx,x-5,y-height+4,10,3,cap);
-  polygon(ctx,gemEdge,[[x,y-height-7],[x+5,y-height-1],[x+3,y-height+4],[x-3,y-height+4],[x-5,y-height-1]]);
-  polygon(ctx,gem,[[x,y-height-6],[x+3,y-height-1],[x,y-height+2],[x-3,y-height-1]]);
-  pixel(ctx,x-1,y-height-3,2,2,gemLight);
+function archiveFinial(g,x,y,near) {
+  g.save();
+  g.translate(x,y);
+  const h=near?15:11;
+  ellipse(g,'#190f3280',2,1,8,3);
+  stoneCourse(g,0,5.35,4,1.9,0,3,archiveLimestone);
+  stoneCourse(g,0,4.1,3.6,1.4,3,h-3,archiveLimestone);
+  stoneCourse(g,0,5,4,1.8,h-3,h-1,archiveBronze);
+  stoneCourse(g,0,4,3,1.2,h-1,h,archiveLimestone);
+  if(near) jewel(g,0,-h-2,1.95,3.65,'#ceb4ff');
+  else diamond(g,0,-h,2.6,1.35,'#ffdc94');
+  g.restore();
 }
 
-export function drawApproach(ctx,flights,landings,cheek,stone,seed,paintMark) {
-  const lower=flights.at(-1), axis=lower.x, random=randomFrom(seed);
-  drawStairFootShadow(ctx,lower,cheek,stone);
-
-  for(const section of [...flights,...landings].sort((a,b)=>a.top-b.top)) {
-    const {x,top,bottom,run,topWidth,width}=section;
-    if(!run) {
-      const [tile,ledge,joint,ink,trim]=stone.landing;
-      stairStone(ctx,x,top,bottom,topWidth/2,width/2,tile);
-      pixel(ctx,x-topWidth/2,top,topWidth,2,ledge);
-      for(const sign of [-1,1]) detailLine(ctx,x+sign*24,top+1,x+sign*25,bottom-1,joint);
-      paintMark(ctx,x,top,bottom,ink,trim);
-    } else {
-      drawMasonryFlight(ctx,section,stone,random);
+// Both the marble joints and the brocade turn at the collision tread nose.
+// The fabric spreads out on the tread but drops straight down the riser.
+function archiveRunner(g,section) {
+  const {x,top,bottom,run}=section;
+  const gold='#efbf79',ivory='#ffebbb';
+  for(let y=top;y<bottom;) {
+    const {nose,end}=run?stairTreadAt(section,y):{nose:bottom,end:bottom};
+    const a=stairHalfWidthAt(section,y)*.447,b=stairHalfWidthAt(section,end)*.447;
+    const silk=g.createLinearGradient(0,y,0,nose);
+    silk.addColorStop(0,'#291e47');
+    silk.addColorStop(.5,'#473771');
+    silk.addColorStop(1,'#67549a');
+    stairStone(g,x,y,nose,a,b,silk);
+    if(run) stairStone(g,x,nose,end,b,b,'#3e2f61');
+    for(const side of [-1,1]) {
+      for(const [offset,tone,w] of [[0,'#241a3d',1.6],[1.3,gold,1.1],[3.4,ivory,.6]]) {
+        const u=x+side*(a-offset),v=x+side*(b-offset);
+        outline(g,[[u,y],[v,nose],[v,end]],tone,w,false);
+      }
     }
-    drawMasonryCheeks(ctx,section,cheek,stone);
+    if(run) {
+      const mid=(y+nose)*.5;
+      diamond(g,x,mid,3.1,1.8,gold);
+      diamond(g,x,mid,1.3,.85,ivory);
+      if(end===bottom) for(const s of [-1,1]) {
+        const leaf=[[3,0],[7,-1.5],[11,-1],[13,.5],[10,1.5],[9,.5]];
+        outline(g,leaf.map(([u,v])=>[x+s*u,mid+v]),gold,.87,false);
+      }
+      g.fillStyle='#f8deff7a';g.fillRect(x-b,nose-.8,2*b,.8);
+      g.fillStyle='#10072da8';g.fillRect(x-b,nose,2*b,end-nose);
+    } else {
+      // An open scroll on the flat landing echoes the ridge above the door.
+      const ym=(top+bottom)*.5;
+      for(const s of [-1,1]) {
+        const page=[[0,-1],[4,-3],[10,-2],[10,2],[5,1],[0,3]].map(([u,v])=>[x+s*u,ym+v]);
+        polygon(g,'#8764aa',page);
+        outline(g,page,gold,1);
+        outline(g,[[x+s*10,ym-3],[x+s*10,ym+3]],ivory,1.25,false);
+      }
+      diamond(g,x,ym,1.7,3.6,ivory);
+    }
+    y=end;
   }
-  for(const side of [-1,1]) for(const [flight,near] of [[flights.at(-2),false],[lower,true]]) {
-    stairFinial(ctx,axis+side*(flight.width/2+4),flight.bottom+1,near,stone);
+}
+
+function archiveSteps(g,section,rand) {
+  const {x,top,bottom,width,topWidth,run}=section;
+  if(run) drawMasonryFlight(g,section,libraryStairStone,rand);
+  else {
+    stairStone(g,x,top,bottom,topWidth/2,width/2,'#b1a4be');
+    for(const s of [-1,1]) outline(g,[[x+s*23,top],[x+s*25,bottom]],'#746684',.8,false);
+    pixel(g,x-width/2,bottom-1,width,1,'#f4ead7');
   }
+  archiveRunner(g,section);
+  for(const s of [-1,1]) {
+    const u=x+s*topWidth/2,v=x+s*width/2;
+    const reach=s<0?11:7;
+    const shade=g.createLinearGradient(u,top,u-s*reach,top+(v-u)*s*reach/(bottom-top));
+    shade.addColorStop(0,'#1a0e35e3');shade.addColorStop(1,'#20143700');
+    polygon(g,shade,[[u,top],[v,bottom],[v-s*reach,bottom],[u-s*reach,top]]);
+  }
+  drawMasonryCheeks(g,section,libraryStairCheek,libraryStairStone);
+}
+
+// The upper flight is recessed between the two solid plinths. Continue the
+// guard from their front edge around the turn to the two lower finials.
+function archiveGuard(g,side) {
+  const [upper,lower]=libraryStairFlights;
+  const post=(s,y)=>[s.x+side*(stairHalfWidthAt(s,y)+libraryStairCheek/2),y];
+  const line=[post(upper,upper.bottom),post(lower,lower.top),post(lower,lower.bottom)];
+  g.save();
+  g.translate(...post(lower,(lower.top+lower.bottom)/2));
+  stoneCourse(g,0,2.6,2,1,4,11,archiveLimestone);
+  g.restore();
+  const rail=line.map(([x,y])=>[x,y-10]);
+  for(const [w,tone] of [[7,'#251c38'],[5,'#80748d'],[2.7,'#48375d'],[1,'#e5b874']])
+    outline(g,rail,tone,w,false);
+  outline(g,rail.map(([x,y])=>[x-2,y]),'#efdeec',.95,false);
+  archiveFinial(g,...line[1],false);
+  archiveFinial(g,...line[2],true);
 }
 
 const approach=[...swordStairFlights,...swordStairLandings].sort((a,b)=>a.top-b.top);
@@ -383,16 +445,19 @@ export function drawSwordApproach(ctx) {
 }
 
 export function drawLibraryApproach(ctx) {
-  const axis=libraryStairFlights[0].x;
+  const [upper,lower]=libraryStairFlights;
+  const axis=upper.x,rand=randomFrom(81671);
+  ctx.save();
+  ctx.lineJoin='round';
   for(const {left,right,front,back} of libraryHallFootprints) {
     const a=axis+left,b=axis+right,near=libraryHallGroundY(front),far=libraryHallGroundY(back);
-    polygon(ctx,'#39324a55',[[a,far],[b,far],[b+9,near+4],[b+7,near+8],[a+5,near+6]]);
+    polygon(ctx,'#25193666',[[a,far],[b,far],[b+12,near+5],[b+8,near+10],[a+3,near+7]]);
+    const shade=ctx.createLinearGradient(0,near,0,near+12);
+    shade.addColorStop(0,'#1e1532c9');shade.addColorStop(1,'#21163800');
+    pixel(ctx,a,near,b-a,12,shade);
   }
-  drawApproach(ctx,libraryStairFlights,libraryStairLandings,libraryStairCheek,libraryStairStone,81671,(g,x,top,bottom,ink,trim)=>{
-    const y=(top+bottom)/2, mark=[[x-11,y+1],[x-9,y-3],[x,y-1],[x+9,y-3],[x+11,y+1],
-      [x+9,y+3],[x,y+2],[x-9,y+3]];
-    polygon(g,ink,mark);
-    outline(g,mark,trim);
-    pixel(g,x,y,1,2,trim);
-  });
+  drawStairFootShadow(ctx,lower,libraryStairCheek,libraryStairStone);
+  for(const section of [upper,libraryStairLandings[0],lower]) archiveSteps(ctx,section,rand);
+  for(const side of [-1,1]) archiveGuard(ctx,side);
+  ctx.restore();
 }

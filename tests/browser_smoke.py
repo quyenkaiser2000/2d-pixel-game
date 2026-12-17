@@ -147,9 +147,36 @@ def startup_errors(browser, url):
         page.close()
 
 
+def astrolabe_motion(page, url):
+    # The one-second mark is a facet crossing. Sample four crystal poses
+    # within one metalwork frame so the moving hoops cannot hide a stall.
+    motion = page.evaluate("""async url => {
+      const {drawAstrolabe}=await import(new URL('src/maps/tong-mon/astrolabe-art.js',url));
+      const {moonPitch}=await import(new URL('src/maps/tong-mon/moon-layout.js',url));
+      const image=document.createElement('canvas');
+      image.width=96;image.height=162;
+      const ctx=image.getContext('2d',{willReadFrequently:true});
+      ctx.setTransform(3,0,0,3,48,81);
+      const origin={x:0,y:101*Math.sqrt(1-moonPitch**2)};
+      function sample(t,reduced=false) {
+        ctx.clearRect(-16,-27,32,54);
+        drawAstrolabe(ctx,origin,t,reduced);
+        return ctx.getImageData(0,0,96,162).data;
+      }
+      const delta=(a,b)=>a.reduce((sum,value,i)=>sum+Math.abs(value-b[i]),0);
+      const frames=[0,1,2,3].map(i=>sample(1+i/120));
+      const steps=frames.slice(1).map((frame,i)=>delta(frame,frames[i]));
+      return {steps,reduced:delta(sample(1,true),sample(12,true))};
+    }""", url)
+    steps = motion['steps']
+    assert min(steps) > 0 and max(steps) < 4 * min(steps), steps
+    assert motion['reduced'] == 0
+
+
 def tong_mon_start(page, url):
     page.goto(url)
     ready(page, 'tong-mon')
+    astrolabe_motion(page, url)
     expect(page.locator('#journey-zone')).to_have_text('Sơn môn')
     expect(page.locator('#journey-main-title')).to_have_text('Lễ thức tỉnh Linh căn')
     expect(page.locator('#journey .hud-quest-side')).to_be_hidden()
@@ -545,7 +572,7 @@ def chapter_snow_patrol(browser, url):
 
 
 def chapter_route_retries_map_downloads(browser, url):
-    image_path = re.compile(r'/assets/maps/tong-mon/nguyet-dai\.webp(?:\?|$)')
+    image_path = re.compile(r'/assets/maps/tong-mon/ngan-nguyet-linh-thu\.webp(?:\?|$)')
     cases = [(image_path, 1),
              ('**/src/maps/tong-mon/map.js', 1),
              (image_path, 2)]
@@ -575,7 +602,7 @@ def chapter_route_retries_map_downloads(browser, url):
             error = page.locator('#load-error')
             if failures == 2:
                 expect(error).to_contain_text('Chưa thể tải Tông Môn')
-                expect(error).to_contain_text('Không tải được ảnh nguyet-dai.webp')
+                expect(error).to_contain_text('Không tải được ảnh ngan-nguyet-linh-thu.webp')
                 expect(page.locator('[data-map="rung-tuyet"]')).to_have_attribute('aria-pressed', 'true')
                 expect(page.locator('#world')).not_to_have_attribute('aria-busy', 'true')
                 error.get_by_role('button', name='Thử lại').click()
@@ -594,7 +621,7 @@ def tong_mon_uses_loaded_images_if_explicit_decode_fails(browser, url):
       window.mapDecodeFallbacks = 0;
       const decode = HTMLImageElement.prototype.decode;
       HTMLImageElement.prototype.decode = function () {
-        if (!new URL(this.src).pathname.endsWith('/tong-mon/nguyet-dai.webp')) return decode.call(this);
+        if (!new URL(this.src).pathname.endsWith('/tong-mon/ngan-nguyet-linh-thu.webp')) return decode.call(this);
         window.mapDecodeFallbacks++;
         return Promise.reject(new DOMException('Explicit decoding unavailable', 'EncodingError'));
       };

@@ -405,7 +405,11 @@ export const presence = {
     sentSwingAge=fight.age;
     const arena = mapId === arenaMap;
     const cave = sharedPveMaps.has(mapId);
-    const x = arena ? +hero.x.toFixed(2) : Math.round(hero.x), y = arena ? +hero.y.toFixed(2) : Math.round(hero.y);
+    // Rounding a legal step beside a tapered stair or lamp to an integer can
+    // put the reported feet inside the obstacle for several packets in a row.
+    const precision=arena?2:mapId==='tong-mon'?3:0;
+    const x=precision?+hero.x.toFixed(precision):Math.round(hero.x);
+    const y=precision?+hero.y.toFixed(precision):Math.round(hero.y);
     socket.send(JSON.stringify({
       t:'s', m:mapId, x:cave?undefined:x, y:cave?undefined:y,
       teleport:teleportAck, pull:pullAck,

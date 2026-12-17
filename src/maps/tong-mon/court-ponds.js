@@ -3,6 +3,7 @@ import {arc,contour,diamond,outline,path,TAU,wash} from './inlay-art.js';
 import {ritualPondEdge,ritualPondOutline,ritualPonds,pondRimWidth as waterline} from './plaza-layout.js';
 import {jewel} from './seal-stone-art.js';
 import {drawStaticSprite} from './static-sprite.js';
+import {drawPondKoi,pondFish} from './pond-koi.js';
 
 const ink='#112337',brass='#d4a668',jade='#8affe2';
 const basins=ritualPonds.map((pond,index)=>({
@@ -165,35 +166,25 @@ function bake(basin) {
   return {bed,pads,left,top,w,h};
 }
 
-const shoal=[
-  {speed:.43,r:39,span:59,scale:1,body:'#ffdb8b',patch:'#e8582d'},
-  {speed:.43,r:36,span:57,scale:.86,body:'#e6f2ea',patch:'#ff7746'},
-  {speed:-.61,r:19,span:34,scale:.74,body:'#ffb654',patch:'#fff6c4'}
-];
-
-function koi(g,{x,y},fish,i,t) {
-  const {speed,r,span,scale,body,patch}=fish;
-  const a=t*speed+i*2.53+.16*Math.sin(t*1.2+i);
-  const px=x+r*Math.cos(a),py=y+span*Math.sin(a);
-  const yaw=Math.atan2(span*Math.cos(a)*speed,-r*Math.sin(a)*speed);
-  const beat=Math.sin(5*t+i*1.6);
-  ellipse(g,'#1027375e',px+2,py+4,6*scale,3*scale);
-  g.save();
-  g.translate(px,py);
-  g.rotate(yaw);
-  g.scale(scale,scale);
-  g.globalAlpha*=.83;
-  const tail=beat*4;
-  polygon(g,body,[[-3,-2],[-8,tail*.37-1],[-13,tail-4],[-11,tail],[-13,tail+4],[-8,tail*.37+1],[-3,2]]);
-  polygon(g,body,[[3,0],[-2,-6],[-3,-3],[-1,0],[-3,3],[-2,6]]);
-  ellipse(g,body,1,0,6.8,3.1);
-  ellipse(g,patch,4,0,2.3,2.1);
-  ellipse(g,patch,-1,1,2.6,1.8);
-  pixel(g,5,-2,1,1,ink);
-  pixel(g,5,1,1,1,ink);
-  pixel(g,-3,-2,4,1,'#fffee5');
-  g.restore();
-}
+// The long basins beside the Spirit Stone have opposite currents. Their
+// outer lanes pass under the pads while a smaller fish explores the inlay.
+export const courtKoi=ritualPonds.map((_,index)=>{
+  const lane=points=>index?points.map(([x,y])=>[-x*.95,y+x*.1]):points;
+  return [
+    pondFish('cinnabar',.91,23,1.2,lane([
+      [-29,-67],[-6,-80],[23,-73],[43,-52],[35,-25],[17,-2],[29,23],[43,49],
+      [23,75],[-12,80],[-36,62],[-42,34],[-25,15],[-28,-7],[-41,-26],[-44,-51]
+    ])),
+    pondFish('jade',.82,26,3.5,lane([
+      [30,9],[42,21],[37,37],[21,62],[-8,72],[-38,63],[-42,42],[-35,13],
+      [-29,-15],[-38,-41],[-25,-70],[6,-79],[33,-67],[41,-42],[22,-19],[19,-2]
+    ])),
+    pondFish('amber',.71,25,5.1,lane([
+      [-6,35],[-12,16],[-20,1],[-8,-22],[-13,-46],[3,-54],[21,-42],[15,-22],
+      [1,-14],[-4,-1],[13,15],[19,32],[6,48],[-11,60],[-24,52],[-20,42]
+    ]))
+  ];
+});
 
 function ripple(g,x,y,age,radius) {
   const r=2+radius*age*(2-age);
@@ -242,13 +233,13 @@ export function drawCourtPonds(ctx,x,y,w,h,time,reduced,hero) {
     const {pond,water,index}=basin;
     if(Math.abs(pond.x-x-w/2)>w/2+pond.rx+7 || Math.abs(pond.y-y-h/2)>h/2+pond.ry+7) continue;
     const art=basin.art??=bake(basin);
-    const t=(reduced?0:time)+index*4.37;
+    const t=reduced?11.5-index*1.15:time+index*4.37;
     ctx.save();
     ctx.imageSmoothingEnabled=ctx.getTransform().a<2;
     drawStaticSprite(ctx,art.bed,art.left,art.top,art.w,art.h);
     path(ctx,water);
     ctx.clip();
-    for(let i=0;i<shoal.length;i++) koi(ctx,pond,shoal[i],i,t);
+    drawPondKoi(ctx,pond.x,pond.y,courtKoi[index],t,reduced);
     if(!reduced) {
       surface(ctx,basin,t);
       footsteps(ctx,pond,hero,time);

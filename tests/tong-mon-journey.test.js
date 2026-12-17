@@ -8,6 +8,7 @@ import {createSealMotion,sealArrayState,sealFlameState,sealRuneState} from '../s
 import {sealArrayVisible} from '../src/maps/tong-mon/seal-array.js';
 import {gateRuneLight,sealGateRise} from '../src/maps/tong-mon/seal-gate-art.js';
 import {sealGate,sealPlaza} from '../src/maps/tong-mon/island-layout.js';
+import {astrolabe} from '../src/maps/tong-mon/moon-layout.js';
 import {createTrainingTargets,strikeTrainingTarget} from '../src/npcs/training-target.js';
 
 function enter(player) {
@@ -57,6 +58,23 @@ test('Tông Môn restores partial and completed trial progress for the same shar
   assert.match(independent.hud.journeyObjective.textContent,/Đệ tử dẫn đường/);
   assert.equal(independent.state.herbs.size,0);
   assert.equal(independent.training[0].hitCount,undefined);
+});
+
+test('Thiên Nghi pulses once per viewing and keeps the Tàng Vân directions',()=>{
+  const {hud,journey,interact}=enter(createPlayer(cultivationTiers[0]));
+  const viewer={x:astrolabe.x+27,y:astrolabe.y+20};
+  assert.equal(journey.astrolabePhase(),0);
+  interact(viewer);
+  journey.update(1.4);
+  assert.match(hud.journeySpeech.textContent,/Tàng Vân Các/);
+  assert.equal(journey.astrolabePhase(),.5);
+  interact(viewer);
+  assert.equal(journey.astrolabePhase(),.5);
+  journey.update(1.5);
+  assert.equal(journey.astrolabePhase(),0);
+  interact(viewer);
+  journey.update(.7);
+  assert.equal(journey.astrolabePhase(),.25);
 });
 
 test('Trấn Uyên routes each new strike to the altar and pulses the seal on interaction',()=>{

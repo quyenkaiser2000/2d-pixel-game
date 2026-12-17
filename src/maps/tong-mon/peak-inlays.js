@@ -1,17 +1,17 @@
 import {ellipse,pixel,polygon} from '../../engine/pixels.js';
 import {ascentCheek,ascentFlights,ascentY} from './ascent-layout.js';
-import {roads,stairPitch,stairRiserHeight} from './layout.js';
+import {stairPitch,stairRiserHeight} from './layout.js';
 import {drawHerbValley} from './valley-art.js';
 import {herbHallStepLayer} from './herb-court-art.js';
 import {drawHerbGardenMotion,gardenStepLayers} from './herb-garden-art.js';
 import {herbGarden} from './herb-garden-layout.js';
 import {stairHalfWidthAt,sealPlaza} from './island-layout.js';
 import {herbPondLayer} from './herb-pond-art.js';
-import {arc,beveled,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
+import {beveled,diamond,outline,wash} from './inlay-art.js';
+import {archiveLayer} from './tang-van-court.js';
 import {swordCourtLayer} from './van-kiem-court.js';
 
 const jade=['#224b4c9c','#314b4b','#baad7f','#deefc7'];
-const violet=['#433952aa','#484059','#c4abcd','#e6cce8'];
 
 function stairMetal(ctx,stairs,colors) {
   const [,edge,metal]=colors;
@@ -92,34 +92,9 @@ export function stairGlow(ctx,time) {
   }
 }
 
-function drawLibraryCourt(ctx) {
-  const x=3500,y=637;
-  sealInlay(ctx,x,y,73,49,violet,12);
-  const stars=[[-46,6],[-35,-16],[-11,-13],[-5,5],[17,3],[29,-15],[43,0],[23,19],
-    [3,26],[-5,5],[-26,21],[-46,6]].map(([a,b])=>[x+a,y+b]);
-  outline(ctx,stars,'#bfc9e8b6',1.35,false);
-  for(const [px,py] of stars) diamond(ctx,px,py,3,3,'#e7e3fc');
-  wash(ctx,x,y,65,45,'#a7a7d844');
-  for(const [px,py] of [[3438,546],[3561,546],[3153,681],[3404,708]]) {
-    wash(ctx,px,py+2,32,16,'#e5acd170');
-  }
-  const route=roads.find(road=>road.surface==='library');
-  for(const [px,py] of route.points.slice(1,-1)) {
-    diamond(ctx,px,py,9,4,'#4c4565a8');
-    diamond(ctx,px,py,6,2.5,'#d2b5d6');
-  }
-}
-
 function drawAbyssCourt(ctx) {
   for(const [px,py] of sealPlaza.braziers) {
     wash(ctx,px,py,49,26,'#ea9f6666');
-  }
-}
-
-function movingArc(ctx,x,y,rx,ry,time,color,count=2) {
-  for(let i=0;i<count;i++) {
-    const angle=time*.24+i*TAU/count;
-    arc(ctx,x,y,rx,ry,angle,angle+.34,color,1.6);
   }
 }
 
@@ -132,8 +107,7 @@ export const peakInlays=[
     motion:drawHerbGardenMotion},
   ...herbStepLayers,
   herbPondLayer,
-  {bounds:{x:3040,y:502,w:632,h:288},paint:drawLibraryCourt,
-    motion:(ctx,time)=>movingArc(ctx,3500,637,72,48,time,'#f5e4ff99')},
+  archiveLayer,
   {bounds:{x:2636,y:1264,w:418,h:224},paint:drawAbyssCourt}
 ];
 

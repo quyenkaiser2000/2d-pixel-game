@@ -9,6 +9,9 @@ import {createTerrainTileRenderer,tileSize} from '../src/maps/tong-mon/terrain.j
 import {createSealMotion,drawSealAltar,drawSealRune} from '../src/maps/tong-mon/seal-altar.js';
 import {drawSealPaving} from '../src/maps/tong-mon/seal-array.js';
 import {drawGateGround} from '../src/maps/tong-mon/ambience.js';
+import {drawMoonDetails} from '../src/maps/tong-mon/moon-art.js';
+import {drawMoonLantern} from '../src/maps/tong-mon/moon-lantern-art.js';
+import {drawAstrolabe} from '../src/maps/tong-mon/astrolabe-art.js';
 import {drawHerbValley} from '../src/maps/tong-mon/valley-art.js';
 import {herbStepLayers} from '../src/maps/tong-mon/peak-inlays.js';
 import {drawHerbPond} from '../src/maps/tong-mon/herb-pond-art.js';
@@ -18,8 +21,12 @@ import {drawHerbBanners} from '../src/maps/tong-mon/herb-banners.js';
 import {drawIslandMarker,drawPoolMonument} from '../src/maps/tong-mon/island-art.js';
 import {drawHerbCascades,drawOrchardPlinth,herbCascades} from '../src/maps/tong-mon/herb-island-effects.js';
 import {drawSwordStele} from '../src/maps/tong-mon/van-kiem-garden.js';
-import {drawSwordWaterfall} from '../src/maps/tong-mon/water-art.js';
+import {drawSwordPonds,drawSwordWaterfall} from '../src/maps/tong-mon/water-art.js';
+import {drawCourtPonds} from '../src/maps/tong-mon/court-ponds.js';
 import {drawSwordCourt} from '../src/maps/tong-mon/van-kiem-court.js';
+import {drawArchiveCourt} from '../src/maps/tong-mon/tang-van-court.js';
+import {drawArchiveLantern} from '../src/maps/tong-mon/tang-van-lantern.js';
+import {drawArchiveWater} from '../src/maps/tong-mon/tang-van-pond.js';
 import {drawForecourt} from '../src/maps/tong-mon/court-inlays.js';
 import {drawCourtBanner} from '../src/maps/tong-mon/gate-flags.js';
 import {drawMountainLamp} from '../src/maps/tong-mon/gate-art.js';
@@ -44,8 +51,13 @@ export async function buildOverview() {
   const restingSeal=createSealMotion(),viewer={x:0,y:mapHeight};
   const light=restingSeal.lighting(true);
   drawGateGround(ctx);
+  drawMoonDetails(ctx,world.objects.find(item=>item.style==='moon'));
   drawForecourt(ctx);
+  drawSwordPonds(ctx,0,0,mapWidth,mapHeight,0,true);
   drawSwordCourt(ctx);
+  drawCourtPonds(ctx,0,0,mapWidth,mapHeight,0,true);
+  drawArchiveCourt(ctx,land);
+  drawArchiveWater(ctx,0,true);
   drawHerbCascades(ctx,herbCascades(land),{x:0,y:0,width:mapWidth,height:mapHeight},0,true);
   drawHerbValley(ctx,land);
   for(const layer of herbStepLayers) layer.paint(ctx);
@@ -65,6 +77,7 @@ export async function buildOverview() {
     }
     if(type==='court-lamp' || (type==='lamp' && item.mountain)) drawMountainLamp(ctx,item,0,true);
     if(type==='island-marker' && item.theme==='herb') drawIslandMarker(ctx,item,0,false);
+    if(type==='island-marker' && item.theme==='library') drawArchiveLantern(ctx,item,0,true);
     if(type==='pool-monument' && item.theme==='herb') drawPoolMonument(ctx,item,0,true);
     if(type==='waterfall') drawSwordWaterfall(ctx,item,0,true);
     if(type==='sword-stele') drawSwordStele(ctx,null,0,true);
@@ -79,6 +92,8 @@ export async function buildOverview() {
       drawSealWard(ctx,item,viewer,light,0);
       continue;
     }
+    if(type==='moon-light') drawMoonLantern(ctx,item,0,true);
+    if(type==='astrolabe') drawAstrolabe(ctx,item,0,true);
     if(!image || type==='guide') continue;
     const anchor=item.anchor??(type==='tree'?7:8)*(size??1);
     ctx.drawImage(image,x+(item.spriteLeft??-w/2),y+anchor-h,w,h);

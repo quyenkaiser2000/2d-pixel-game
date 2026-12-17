@@ -5,25 +5,41 @@ export const islandCourts={
   seal:{x:2845,y:1375,rx:236,ry:156}
 };
 
-export const libraryPond={x:3274,y:603,rx:103,ry:79,theme:'library',outline:[
-  [3197,555],[3224,540],[3265,528],[3312,532],[3355,554],[3371,580],[3377,616],
-  [3360,647],[3331,669],[3294,680],[3250,672],[3217,660],[3188,633],[3171,594],[3177,572]
-]};
-export const libraryPondWaterline=libraryPond.outline.map(([x,y])=>[
-  libraryPond.x+(x-libraryPond.x)*.96,y+Math.max(-3,4-(y-libraryPond.y)*.11)
+const poolProfile=[
+  [3197,567],[3224,553],[3265,542],[3312,546],[3355,566],[3371,584],[3377,616],
+  [3360,643],[3331,664],[3294,674],[3250,666],[3217,655],[3188,633],[3171,594],[3177,578]
+];
+export const libraryPondWaterline=poolProfile.map(([x,y])=>[
+  3274+(x-3274)*.96,y+Math.max(-3,4-(y-603)*.11)
 ]);
-export const libraryPondLamps=[[3191,549],[3239,677]];
+// Orient the masonry in the horizontal plane. Only the far inner wall and
+// the outside of the near bank are visible from this elevation.
+export const libraryPondRim=libraryPondWaterline.map(([x,y],i,water)=>{
+  const pitch=.6;
+  const [a,b]=water.at(i-1),[u,v]=water[(i+1)%water.length];
+  const dx=u-a,dy=(v-b)/pitch,len=Math.hypot(dx,dy);
+  const nx=dy/len,ny=-dx/len;
+  const top=y-12*Math.min(1,Math.max(0,-ny*1.35));
+  const edge=[x+nx*10,top+ny*10*pitch];
+  return {lip:[x,top],edge,foot:[edge[0],edge[1]+5.6],line:[x,y]};
+});
+// Collision, lantern placement and the paving all use the outside at ground level.
+export const libraryPond={x:3274,y:603,rx:110,ry:81,theme:'library',outline:libraryPondRim.map(r=>r.foot)};
+// Freestanding lights on the two dry shoulders, beyond the bank and its coping.
+export const libraryPondLamps=[[3203,534],[3349,534]];
+export const libraryBankScale=.68;
 
 export const herbPond={x:393,y:1630,rx:82,ry:54,theme:'herb'};
 export const herbFountain={x:herbPond.x,y:herbPond.y,w:164,h:80,overhang:45};
 export const islandPools=[herbPond,libraryPond];
 
 export const swordBeds=[];
-export const libraryBeds=[[3216,447,33,16],[3096,597,18,14],[3697,607,21,23],[3583,753,24,14]];
+export const libraryBeds=[[3246,441,27,15],[3080,626,18,13],[3710,602,17,14],[3585,775,24,13]];
 export const sealBeds=[];
 export const herbIslandBeds=[[302,1470,17,12],[306,1741,18,8],[1100,1505,22,25],[864,1857,25,10]];
 export function onSwordBed(x,y,padding=0) {
-  return [...swordBeds,...herbIslandBeds,...libraryBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
+  return libraryBeds.some(([bx,by,rx,ry])=>((x-bx)/(rx+2+padding))**2+((y-by)/(ry+1+padding))**2<1) ||
+    [...swordBeds,...herbIslandBeds,...sealBeds].some(([bx,by,rx,ry])=>((x-bx)/(rx+9+padding))**2+((y-by)/(ry+7+padding))**2<1);
 }
 
 /* Vấn Kiếm Phong (dựng lại theo ảnh mẫu): bệ điện cao phía bắc, nền vuông nâng cao,
@@ -108,6 +124,16 @@ export const swordHallPlan={
 export const swordHallFootprints=[swordHallPlan.main,...swordHallPlan.galleries,...swordHallPlan.towers];
 
 const libraryAxis=3500;
+export const libraryExit={x:3474,top:751,bottom:779,topWidth:56,width:66,run:7,cheek:7,painted:true};
+export const libraryGardenSteps={x:3239,top:738,bottom:760,topWidth:34,width:40,cheek:5,run:7,painted:true};
+// These low galleries return at the corners, leaving the bridge mouths,
+// the pool path and the entrance to the east wing clear.
+export const libraryRails=[
+  [[3044,729],[3108,739],[3214,739]],
+  [[3264,739],[3408,739],[3438,751]],
+  [[3510,751],[3540,739],[3616,739]],
+  [[3684,640],[3684,508],[3665,490]]
+];
 export const libraryStairCheek=8;
 export const libraryStairFlights=[
   {x:libraryAxis,top:484,bottom:512,topWidth:54,width:64,run:7,painted:true},
@@ -115,6 +141,7 @@ export const libraryStairFlights=[
 ];
 export const libraryStairLandings=[{x:libraryAxis,top:512,bottom:523,topWidth:64,width:74}];
 const libraryStairSections=[...libraryStairFlights,...libraryStairLandings];
+const libraryAscents=[...libraryStairSections,libraryExit,libraryGardenSteps];
 export const libraryHallView={...swordHallView,doorY:libraryStairFlights[0].top,groundHeight:-38};
 export const libraryHallPlan={
   main:{left:-83,right:83,front:0,back:-112},
@@ -125,6 +152,22 @@ export const libraryHallFootprints=[libraryHallPlan.main,...libraryHallPlan.gall
 
 export function stairHalfWidthAt({top,bottom,width,topWidth=width},y) {
   return (topWidth+(width-topWidth)*(y-top)/(bottom-top))/2;
+}
+
+// On an uphill step the stone cheeks converge. Only guide a runner who
+// is already on the treads and whose straight step catches the inside edge.
+export function slideAlongLibraryStair(x,y,dx,dy) {
+  if(dy>=0 || Math.abs(dx)>Math.abs(dy)*.5 || y<libraryStairFlights[0].top || y>libraryExit.bottom) return;
+  const flight=libraryAscents.find(f=>y>=f.top && y<=f.bottom && Math.abs(x-f.x)<stairHalfWidthAt(f,y));
+  if(!flight) return;
+  const next=libraryAscents.find(f=>f.x===flight.x && y+dy>=f.top && y+dy<=f.bottom);
+  if(!next || Math.abs(x-flight.x)<stairHalfWidthAt(next,y+dy)) return;
+  // Include the steepest taper crossed at a change of flight. Do not
+  // accelerate the character when redirecting their movement.
+  const taper=f=>(f.width-f.topWidth)/(2*(f.bottom-f.top));
+  const slope=Math.max(taper(flight),taper(next))+.04;
+  const rise=-dy/Math.hypot(1,slope);
+  return [x-Math.sign(x-flight.x)*slope*rise,y-rise];
 }
 
 export function hallGroundY({doorY,depthScale,groundHeight,heightScale},depth) {
@@ -152,6 +195,19 @@ export const libraryHallFootprintAt=x=>hallFootprintAt({
 });
 
 export function libraryHallSolidAt(x,y) {
+  if(x<2998 || x>3691 || y<400 || y>libraryExit.bottom+3) return false;
+  if(y>=libraryGardenSteps.top) {
+    const stair=x<3360?libraryGardenSteps:libraryExit;
+    const d=Math.abs(x-stair.x)-stairHalfWidthAt(stair,y);
+    if(y>=stair.top && y<=stair.bottom && d>=0 && d<stair.cheek) return true;
+  }
+  for(const rail of libraryRails) for(let i=1;i<rail.length;i++) {
+    const [a,b]=rail[i-1],[u,v]=rail[i];
+    if(x<Math.min(a,u)-4 || x>Math.max(a,u)+4 || y<Math.min(b,v)-3 || y>Math.max(b,v)+3) continue;
+    const dx=u-a,dy=v-b;
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+    if(((x-a-t*dx)/4)**2+((y-b-t*dy)/3)**2<=1) return true;
+  }
   const side=Math.abs(x-libraryAxis);
   const section=libraryStairSections.find(stair=>y>=stair.top && y<=stair.bottom);
   const half=section ? stairHalfWidthAt(section,y) : 0;
@@ -207,8 +263,9 @@ export function sealSolidAt(x,y) {
 export const islandMarkers=[
   {x:372,y:1509,theme:'herb'},{x:417,y:1713,theme:'herb'},
   {x:641,y:1806,theme:'herb'},{x:751,y:1806,theme:'herb'},
-  {x:3438,y:546,theme:'library'},{x:3561,y:546,theme:'library'},
-  {x:3153,y:681,theme:'library'},{x:3404,y:708,theme:'library'}
+  ...libraryPondLamps.map(([x,y])=>({x,y,theme:'library',h:46,w:26,scale:libraryBankScale})),
+  ...[[3430,550],[3570,550],[3114,675,.82],[3389,681,.82],[3431,753],[3517,753]]
+    .map(([x,y,scale=1])=>({x,y,theme:'library',h:66,w:36,scale}))
 ];
 
 export const islandPoolMonuments=islandPools.filter(pool=>pool.theme!=='sword' && !pool.outline)
@@ -227,13 +284,20 @@ export const islandCompounds={
     hall:{...hall('library',libraryAxis,514,336,'Tàng Vân Các'),plantClearance:169},
     stair:libraryStairFlights.at(-1),
     court:islandCourts.library,
-    outline:[[3007,684],[3087,675],[3123,618],[3132,580],[3106,550],[3098,526],
-      [3111,485],[3146,474],[3241,474],[3262,492],[3300,485],[3386,497],[3420,476],
-      [3648,477],[3682,501],[3683,662],[3671,708],[3615,738],[3545,735],[3505,765],
-      [3502,806],[3447,806],[3445,773],[3411,737],[3293,743],[3217,730],[3106,737],[3010,723]]
+    outline:[[3022,677],[3088,671],[3121,618],[3121,574],[3094,548],[3094,492],[3112,474],
+      [3242,474],[3264,491],[3330,491],[3366,462],[3630,462],[3670,486],[3688,506],
+      [3688,690],[3678,714],[3618,743],[3541,743],[3510,755],[3509,779],[3439,779],
+      [3438,755],[3407,743],[3107,743],[3022,727]]
   }
 };
 const academyCourts=Object.values(islandCompounds);
+// Wild plant placement consumes one seeded stream across the whole map.
+// Preserve its exclusion area so an altered landing cannot move scenery
+// on later islands. Actual navigation and artwork use the new outline.
+const plantingReserve=[[3007,684],[3087,675],[3123,618],[3132,580],[3106,550],[3098,526],
+      [3111,485],[3146,474],[3241,474],[3262,492],[3300,485],[3386,497],[3420,476],
+      [3648,477],[3682,501],[3683,662],[3671,708],[3615,738],[3545,735],[3505,765],
+      [3502,806],[3447,806],[3445,773],[3411,737],[3293,743],[3217,730],[3106,737],[3010,723]];
 
 const arcade=(id,x,y,w,h,depth,columns)=>({
   type:'island-structure',kind:'arcade',id,x,y,w,h,depth,
@@ -245,7 +309,7 @@ const annex=(id,x,y,w,h,depth)=>({
 });
 
 export const islandStructures=[
-  {...annex('library-west',3176,528,144,85,31),theme:'library'},
+  {...annex('library-west',3169,504,144,85,31),theme:'library'},
   {...annex('library-east',3640,686,96,78,28),theme:'library'}
 ];
 
@@ -284,9 +348,10 @@ export function islandWaterAt(x,y,padding=0) {
   });
 }
 
-export function onIslandCourt(x,y,padding=0) {
+export function onIslandCourt(x,y,padding=0,planting=false) {
   if(academyCourts.some(({outline,court})=>Math.abs(x-court.x)<court.rx+padding+55 &&
-      Math.abs(y-court.y)<court.ry+padding+30 && pointInOutline(x,y,outline,padding))) return true;
+      Math.abs(y-court.y)<court.ry+padding+30 &&
+      pointInOutline(x,y,planting && court===islandCourts.library?plantingReserve:outline,padding))) return true;
   return [islandCourts.herb,islandCourts.seal].some(court=>((x-court.x)/(court.rx+padding))**2+
     ((y-court.y)/(court.ry+padding))**2<1);
 }

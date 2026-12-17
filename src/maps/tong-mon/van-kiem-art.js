@@ -155,7 +155,7 @@ export function drawPondLily(ctx,x,y,r,flower,random) {
   }
 }
 
-function pondPlants(ctx) {
+function pondLilies(ctx) {
   const random=randomFrom(26101);
   let placed=0;
   for(let k=0;k<1500 && placed<60;k++) {
@@ -168,6 +168,9 @@ function pondPlants(ctx) {
       if(swordPondAt(lx,ly,-6)) drawPondLily(ctx,lx,ly,4+random()*3.4,c===0&&random()<.5,random);
     }
   }
+}
+
+function cornerReeds(ctx) {
   for(const [x,y,s] of [[PL.x+18,PL.y+20,1],[PR-18,PL.y+20,-1],[PL.x+18,PB-20,1],[PR-18,PB-20,-1]]) {
     for(let k=0;k<8;k++) {
       const bx=x+s*k*2.6, by=y+(k%3)*2;
@@ -382,10 +385,12 @@ export function drawVanKiemPlaza(ctx) {
   drawRetainingEdge(ctx,[[PL.x,PB],[x-half,PB]],20,swordStairStone,313);
   drawRetainingEdge(ctx,[[x+half,PB],[PR,PB]],20,swordStairStone,314);
   runoffBeds(ctx);
-  pondPlants(ctx);
+  cornerReeds(ctx);
 }
 
 export function drawSwordPondRails(ctx) {
+  // Cache the floating pads with the court, between the water and the rails.
+  pondLilies(ctx);
   rails(ctx);
   receivers(ctx);
   dragonHeads(ctx);
@@ -424,27 +429,4 @@ export function drawWaterfall(ctx,{x,y,w,length},time) {
     ctx.fillStyle='rgba(236,248,246,.45)';
     ctx.beginPath();ctx.ellipse(x,top+length,w+3,3,0,0,Math.PI*2);ctx.fill();
   }
-}
-
-export function drawKoi(ctx,{cx,cy,ax,ay,phase,speed,color},time,reduced) {
-  if(reduced) time=0;
-  const t=phase+time*speed, x=cx+Math.sin(t)*ax, y=cy+Math.sin(t*2)*ay;
-  if(!swordPondAt(x,y,-6)) return;
-  const dx=Math.cos(t)*ax, dy=2*Math.cos(t*2)*ay, L=Math.hypot(dx,dy)||1, ux=dx/L*Math.sign(speed), uy=dy/L*Math.sign(speed);
-  const wag=Math.sin(time*9+phase)*1.2;
-  if(!reduced) {
-    const tailX=x-ux*16,tailY=y-uy*16;
-    for(const side of [-1,1]) {
-      const wx=tailX-uy*side*3,wy=tailY+ux*side*2;
-      if(swordPondAt(wx,wy) && swordPondAt(x,y)) detailLine(ctx,x,y,wx,wy,'#cbeaff4e');
-    }
-  }
-  ellipse(ctx,'#102b5166',x+1,y+2,5,2);
-  for(let k=0;k<6;k++) {
-    const px=x-ux*k*1.6+(-uy)*wag*k*.12, py=y-uy*k*1.6+ux*wag*k*.12;
-    pixel(ctx,px-1,py-1,k<4?3:2,k<4?2:1,k===1&&color==='kohaku'?'#f4f0e6':color==='gold'?'#f0b54a':'#e86a3a');
-  }
-  const tx=x-ux*10+(-uy)*wag, ty=y-uy*10+ux*wag;
-  pixel(ctx,tx-1,ty-1,3,2,color==='gold'?'#f7d27a':'#f5a07a');
-  pixel(ctx,x+ux*2-1,y+uy*2-1,2,1,'#fbe9d6');
 }

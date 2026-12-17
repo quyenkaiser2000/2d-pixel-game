@@ -12,18 +12,18 @@ const deckFlags={
   jade:['#a3b4a4','#acbcae','#9cae9f','#b8c0a7'],
   cloud:['#aab5ba','#a2b0ba','#b3c0bf','#99a9b4'],
   garden:['#abb9a6','#a8b3a3','#b5bcb0','#a0afb1'],
-  moon:['#9db8c6','#a6c1cd','#a6bcc7','#99afbf'],
+  moon:['#7c92ab','#92a8bc','#839bb0','#778da4'],
   distant:['#a6a9b8','#b1b3c1','#a3a6bb','#acaeba']
 };
 const bridgeSurfaces={west:'sword',southwest:'garden','west-loop':'ravine',library:'moon','moon-link':'moon',
-  eastern:'distant','east-loop':'distant','thong-thien':'jade'};
+  shortcut:'moon',eastern:'distant','east-loop':'distant','thong-thien':'jade'};
 const spiritStone={
   sword:[swordPalette.lapis,swordPalette.ice,swordPalette.ivory],
   ravine:['#1c4555','#64cbbd','#eaffd6'],
   jade:['#22635a','#69ceb5','#faffcf'],
   cloud:['#477871','#8fc6b3','#daf5ce'],
   garden:['#657e4a','#c4cc7f','#f2edb5'],
-  moon:['#4d6d89','#93bfd3','#d7e9fc'],
+  moon:['#203656','#78cceb','#edf9ff'],
   distant:['#61567c','#ae91c3','#e0c7f0']
 };
 const masonry=['#5b6a7c','#637485','#657789','#71808d','#54677d','#637788'];
@@ -41,7 +41,7 @@ const apronStone={
   meadow:['#a9b5a8','#b5bdab','#a3ad99','#9aa38d','#939d85','#818d7b'],
   herb:['#b9b79e','#c1bea5','#b0ad93','#a7a78e','#9ca084','#8d927b'],
   court:['#b5b9ae','#c3c4b5','#b6baad','#aab0a6'],
-  moon:['#a6bdc8','#b3c9d2','#a1b9c4','#93aeb9'],
+  moon:deckFlags.moon,
   skywalk:['#b7bfbc','#bfc7c0','#aeb8b7','#a6b1b0']
 };
 const apronCourses=[
@@ -208,10 +208,11 @@ function drawLibraryBridgeLanding(ctx,{along,end,length,width}) {
   const edge=side=>stations.map(({at,half})=>offset(at,side*half));
   const near=edge(1),far=edge(-1);
   const perimeter=[...far,...near.toReversed()];
-  const palette=['#a8b9c3','#abb9c1','#aab3bc','#a8a8b4','#ada9b4','#a49fab','#ada6ae','#a29ca5'];
+  const palette=['#a8b9c3','#abb9c1','#a6aabd','#a5a1b5','#a299b1','#928da6','#8b819b','#847a95'];
   polygon(ctx,'#554d6470',perimeter.map(([x,y])=>[x+1,y+4]));
-  drawRetainingEdge(ctx,near.slice(0,5),5,sealStone,30107);
-  polygon(ctx,'#746e7c',perimeter);
+  drawRetainingEdge(ctx,near,5,sealStone,30107);
+  polygon(ctx,'#554b67',perimeter);
+  const rng=randomFrom(31087);
   for(const [i,nearStation] of stations.slice(1).entries()){
     const farStation=stations[i];
     const joint=i%2===0?-7:8;
@@ -221,25 +222,36 @@ function drawLibraryBridgeLanding(ctx,{along,end,length,width}) {
       const a=tile(farStation,left),b=tile(farStation,right);
       const c=tile(nearStation,right+shift),d=tile(nearStation,left+shift);
       polygon(ctx,palette[Math.max(0,i-j)], [a,b,c,d]);
-      outline(ctx,[a,b],'#ddd4c357',1,false);
-      outline(ctx,[b,c],'#60647760',.8,false);
+      outline(ctx,[a,b],'#eee5d796',1,false);
+      outline(ctx,[b,c],'#53456288',1,false);
+      for(let k=0;k<8;k++) {
+        const t=rng()*.73+.09,v=rng()*.79+.09;
+        const [x,y]=a.map((n,i)=>(n+(b[i]-n)*t)*(1-v)+(d[i]+(c[i]-d[i])*t)*v);
+        pixel(ctx,x,y,1+2*rng(),1,k%2?'#f3ecd87d':'#50446766');
+      }
     }
   }
   for(const side of [-1,1]){
     const border=edge(side);
-    outline(ctx,border.slice(0,7),'#b8b8ba',1.5,false);
-    const inset=stations.slice(0,5).map(({at,half})=>offset(at,side*(half-10)));
-    outline(ctx,inset,'#5c6880',2,false);
-    outline(ctx,inset,'#9eaec6',1,false);
+    outline(ctx,border,'#d3c7c7',1.5,false);
+    const inset=stations.map(({at,half},i)=>offset(at,side*(i<6?half-10:17.5)));
+    outline(ctx,inset,'#423959',3.1,false);
+    outline(ctx,inset,'#aab6d2',1.12,false);
+    outline(ctx,inset.slice(4),'#e3bc83',1.12,false);
+    for(const {at,half} of stations.slice(1,-1)) {
+      outline(ctx,[offset(at,side*half),offset(at,side*(half-3))],'#4d405b',1,false);
+    }
   }
   for(const {at} of [stations[3],stations[5]]) {
-    diamond(ctx,at.x,at.y,6,3.2,'#777085');
-    diamond(ctx,at.x,at.y-1,4,1.7,'#c5b5cf');
+    for(const [r,c] of [[8,'#4c3e5f'],[6,'#ddbf95'],[4,'#685383'],[2,'#e0c8ef']])
+      polygon(ctx,c,[offset(at,0,r),offset(at,r*.61),offset(at,0,-r),offset(at,-r*.61)]);
   }
 }
 
 function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
   const {along,start,end,width,length,entries,moonBank,id}=bridge;
+  // The archive trail paves this bank continuously up to the first bridge slab.
+  if(id==='east-loop' && atStart) return;
   const side=atStart?'start':'end';
   const bankStone=bridgeSurfaces[id];
   const theme=atStart && (bankStone==='sword' || bankStone==='ravine')?bankStone:
@@ -310,9 +322,13 @@ function drawBridgeApron(ctx,bridge,marginAt,atStart,stone) {
   ctx.restore();
 }
 
-// The two bridges leaving Vấn Kiếm have the same carved balustrade but
-// different finishes. Keep the jade of the southern Dược Cốc crossing.
+// Share the carved profile while keeping each approach's stone and enamel.
 const railFinishes=new Map([
+  [spiritStone.moon,{
+    courses:[[2,2.6,'#162742'],[0,2.6,'#708ca5'],[-9,2.6,'#243b5b'],[-11,2.2,'#a2bbc9'],[-12,1,'#e6cb95']],
+    panel:'#304769',trim:'#e3c58d',accent:'#7097b8',gem:'#cafaff',
+    face:'#4e6c8e',light:'#b5c8d8',shade:'#263a5a',cap:'#293c60',bevel:'#abcfdd'
+  }],
   [spiritStone.sword,{
     courses:[[2,2.6,swordPalette.ink],[0,2.6,'#64779b'],[-9,2.6,swordPalette.lapis],[-11,2.2,'#869cba'],[-12,1,swordPalette.gold]],
     panel:swordPalette.lapis,trim:swordPalette.gold,accent:'#7494c6',gem:swordPalette.ice,

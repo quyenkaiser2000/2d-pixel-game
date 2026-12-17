@@ -1,7 +1,6 @@
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
 import {islandCourts,islandPools,islandWaterAt,onIslandCourt} from './island-layout.js';
 import {drawBrick} from './pond-walk-art.js';
-import {drawAcademyGround} from './academy-art.js';
 import {drawHerbFountain} from './herb-pond-art.js';
 import {medicineLamp} from './herb-lotus.js';
 
@@ -411,7 +410,6 @@ export const poolWater=(ctx,p)=>moatWater(ctx,p,null);
 export function drawIslandCompound(ctx,theme,patches) {
   for(const [x,y,rx,ry] of patches) plantedBed(ctx,x,y,rx,ry,theme);
   for(const pool of islandPools) if(pool.theme===theme && !pool.outline) swordPool(ctx,pool);
-  if(theme!=='sword') drawAcademyGround(ctx,theme);
 }
 
 

@@ -1,20 +1,52 @@
 import {clamp,detailLine,pixel,randomFrom} from '../../engine/pixels.js';
-import {arc,TAU,wash} from './inlay-art.js';
-import {islandPools,libraryPondLamps,libraryPondWaterline,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
-import {moonLake} from './moon-layout.js';
+import {arc,TAU} from './inlay-art.js';
+import {herbPond,libraryPond,swordPlaza,swordPondAt,swordRunoffX} from './island-layout.js';
+import {drawArchiveWater} from './tang-van-pond.js';
+import {createMoonSurface} from './moon-lake.js';
+import {lakeBounds} from './moon-ripples.js';
 import {herbHallCanalCrossing} from './herb-hall-layout.js';
 import {drawHerbFountainRipples,drawHerbInletCurrent,herbPondLayer,herbWaterline} from './herb-pond-art.js';
 import {herbChannels,herbGardenWaterCovers} from './herb-garden-layout.js';
 import {drawCliffWater} from './cliff-waterfall.js';
 import {drawSwordSpout} from './sword-spout.js';
 import {swordPalette} from './van-kiem-palette.js';
+import {drawPondKoi,pondFish} from './pond-koi.js';
+
+// Routes are local to each pool. The southern ponds narrow considerably
+// between the round training court and the rails above the spillways.
+export const swordKoiPools=[
+  {x:600,y:804,fish:[
+    pondFish('sapphire',.84,21,.68,[
+      [-43,-24],[-8,-34],[28,-24],[64,-28],[80,-18],[58,-3],[27,5],
+      [-3,21],[-30,47],[-55,46],[-63,23],[-56,5],[-66,-9],[-68,-20]
+    ]),
+    pondFish('silver',.73,23,2.7,[
+      [20,6],[-4,14],[-35,34],[-56,40],[-63,17],[-50,-4],[-56,-22],
+      [-31,-35],[4,-28],[30,-12],[64,-21],[89,-27],[92,-13],[62,0]
+    ])
+  ]},
+  {x:970,y:804,fish:[
+    pondFish('silver',.91,19,4.3,[
+      [-60,-27],[-19,-22],[10,-31],[48,-30],[65,-10],[54,13],[60,43],
+      [34,59],[14,37],[21,12],[-13,4],[-42,-5],[-76,0],[-88,-19]
+    ])
+  ]},
+  {x:594,y:989,fish:[
+    pondFish('silver',.75,15,1.9,[
+      [14,7],[27,18],[18,28],[-6,27],[-32,24],[-48,10],[-41,-10],[-14,-19],[3,-7]
+    ])
+  ]},
+  {x:978,y:988,fish:[
+    pondFish('sapphire',.76,16,5.6,[
+      [24,-19],[53,-16],[61,6],[37,22],[11,17],[-24,27],[-47,22],[-24,5],[5,-3]
+    ])
+  ]}
+];
 
 const waterColors={
   sword:['#142a55',swordPalette.ice,'#e1f6ff'],
   jade:['#133e49','#7dc4b3','#d5f8df'],
-  herb:['#214740','#83bba0','#ebf9ca'],
-  library:['#283852','#a4b8dd','#e3e8f4'],
-  moon:['#172b52','#8ec1e2','#e1f3ff']
+  herb:['#214740','#83bba0','#ebf9ca']
 };
 
 const fraction=value=>value-Math.floor(value);
@@ -71,15 +103,14 @@ function polygonMask(outline) {
   return mask;
 }
 
-// Each pool reuses just the part of the two-unit shoreline grid that its
-// wavelets can touch. Include drift, the full streak and its trailing fleck.
+// Include room for the full tail swing and the wave expanding from a turn.
 function swordWaterMask(surface) {
   const {x,y,w,h}=swordPlaza.platform;
   const mask=new Path2D();
   const left=Math.max(x,x+2*Math.floor((surface.x-surface.rx-36-x)/2));
   const right=Math.min(x+w,surface.x+surface.rx+36);
   for(let py=y;py<y+h;py+=2) {
-    if(Math.abs(py-surface.y)>surface.ry+10) continue;
+    if(Math.abs(py-surface.y)>surface.ry+32) continue;
     let start;
     for(let px=left;px<=right+2;px+=2) {
       if(px<right && swordPondAt(px+1,py+1)) start??=px;
@@ -115,41 +146,7 @@ function makeSurface(spec) {
   return {...spec,shine,colors:waterColors[spec.theme??'jade']};
 }
 
-function drawMoonReflection(ctx,pavilion,time) {
-  const {image,x,y,w,h,anchor}=pavilion;
-  const waterline=573, top=y+anchor-h-waterline;
-  const rows=Math.ceil(h/4);
-  ctx.save();
-  ctx.translate(0,waterline);
-  ctx.scale(1,-.82);
-  for(let i=0;i<rows;i++) {
-    const sy=Math.floor(i*image.height/rows),end=Math.floor((i+1)*image.height/rows);
-    const swell=Math.sin(i*.29-time*1.5),chop=Math.sin(i*1.52+time*.7);
-    const dx=swell*3.4+chop*1.8;
-    ctx.globalAlpha=.13+(i/rows)*.17+(swell+1)*.029;
-    ctx.drawImage(image,0,sy,image.width,end-sy,x-w/2+dx,top+i*h/rows,w,h/rows);
-  }
-  ctx.restore();
-}
-
-function drawLibraryReflections(ctx,time) {
-  for(const [i,[lampX,lampY]] of libraryPondLamps.entries()) {
-    const direction=i===0?1:-1;
-    const x=lampX+(i===0?17:4),y=lampY+direction*10;
-    wash(ctx,x,y+direction*5,12,17,'#e4bc7d48');
-    for(let row=0;row<9;row++) {
-      const phase=row*.81+time*1.65+i*2.3;
-      const py=y+direction*row*2.2,px=x+Math.sin(phase)*2+row*(i===0?.68:-.15);
-      const spread=2+row*.7+Math.sin(phase+1)*1.8;
-      ctx.globalAlpha=(1-row/10)*(.49+Math.cos(phase)*.21);
-      pixel(ctx,px-spread/2,py,spread,1,'#ecce9c');
-      if(row%3===0) pixel(ctx,px-1,py-1,3,1,'#f8dfab');
-    }
-    ctx.globalAlpha=1;
-  }
-}
-
-function drawSurface(ctx,surface,time,reduced) {
+function drawSurface(ctx,surface,time,reduced=false) {
   const {x,y,rx,ry,outline,colors,shine,rings}=surface;
   if(!surface.mask) {
     if(surface.sword) surface.mask=swordWaterMask(surface);
@@ -161,8 +158,7 @@ function drawSurface(ctx,surface,time,reduced) {
   }
   ctx.save();
   ctx.clip(surface.mask);
-  if(surface.pavilion) drawMoonReflection(ctx,surface.pavilion,reduced?0:time);
-  if(surface.theme==='library') drawLibraryReflections(ctx,reduced?0:time);
+  if(surface.fish) drawPondKoi(ctx,x,y,surface.fish,reduced?surface.rest:time,reduced);
   if(reduced) {
     ctx.restore();
     return;
@@ -226,33 +222,41 @@ function drawCurrent(ctx,channel,time) {
   ctx.restore();
 }
 
+const swordSurfaces=swordKoiPools.map((pool,i)=>makeSurface({
+  ...pool,rx:78,ry:53,sword:true,theme:'sword',count:19,rings:[[2,-2,4.5,24,pool.x*.001]],
+  rest:[6,0,1,0][i]
+}));
+
+export function drawSwordPonds(ctx,x,y,w,h,time,reduced) {
+  const p=swordPlaza.platform;
+  if(x>p.x+p.w || y>p.y+p.h || x+w<p.x || y+h<p.y) return;
+  for(const pond of swordSurfaces) {
+    if(Math.abs(pond.x-x-w/2)>w/2+pond.rx+36 || Math.abs(pond.y-y-h/2)>h/2+pond.ry+32) continue;
+    drawSurface(ctx,pond,time,reduced);
+  }
+}
+
 export function createSectWater(pavilion) {
-  const surfaces=[
-    {x:2561,y:657,rx:163,ry:92,outline:moonLake,theme:'moon',count:40,wide:19,pavilion,
-      rings:[[-79,-28,7.1,45,.16],[52,27,8.8,51,.54],[108,-17,5.9,34,.74]]},
-    ...islandPools.map(pond=>pond.theme==='herb'
-      ? {...pond,outline:herbWaterline,count:14,wide:8,rings:[]}
-      : {...pond,outline:libraryPondWaterline,count:16,wide:9,rings:[[-22,-9,7.5,29,.22],[25,30,9.1,27,.61]]}),
-    ...[[600,804],[970,804],[594,989],[978,988]].map(([x,y])=>({x,y,rx:78,ry:53,sword:true,theme:'sword',
-      count:19,rings:[[2,-2,4.5,24,x*.001]]}))
-  ].map(makeSurface);
+  const lake=createMoonSurface(pavilion);
+  const basin=makeSurface({...herbPond,outline:herbWaterline,count:14,wide:8,rings:[]});
   // Extend the covered area to the projecting lip of the inlet.
   const intake={...herbHallCanalCrossing,w:herbHallCanalCrossing.w+2};
   const channels=herbChannels.map(({points,width,role})=>prepChannel(points,(width-2)*.45,role==='branch'?11:17,'herb',
     role==='overflow'?[intake]:herbGardenWaterCovers));
-  return (ctx,x,y,w,h,time,reduced)=>{
-    for(const surface of surfaces) {
-      if(reduced && !surface.pavilion && surface.theme!=='library') continue;
-      const {x:px,y:py,rx,ry}=surface;
-      if(px+rx<x || px-rx>x+w || py+ry<y || py-ry>y+h) continue;
-      drawSurface(ctx,surface,time,reduced);
-    }
+  function draw(ctx,x,y,w,h,time,reduced) {
+    if(x<lakeBounds.x+lakeBounds.w && y<lakeBounds.y+lakeBounds.h &&
+        x+w>lakeBounds.x && y+h>lakeBounds.y) lake.draw(ctx,time,reduced);
+    const {x:u,y:v,rx,ry}=libraryPond;
+    if(x<u+rx && x+w>u-rx && y<v+ry && y+h>v-ry) drawArchiveWater(ctx,time,reduced);
     if(reduced) return;
+    if(Math.abs(basin.x-x-w/2)<=w/2+basin.rx && Math.abs(basin.y-y-h/2)<=h/2+basin.ry) drawSurface(ctx,basin,time);
     const pond=herbPondLayer.bounds;
     if(pond.x+pond.w>x && pond.x<x+w && pond.y+pond.h>y && pond.y<y+h) drawHerbInletCurrent(ctx,time);
     for(const channel of channels) {
       const {left,right,top,bottom}=channel.bounds;
       if(right>=x && left<=x+w && bottom>=y && top<=y+h) drawCurrent(ctx,channel,time);
     }
-  };
+  }
+  draw.dispose=lake.dispose;
+  return draw;
 }

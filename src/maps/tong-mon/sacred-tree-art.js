@@ -24,7 +24,7 @@ const profiles={
     ]
   },
   'ngan-nguyet':{
-    width:425,height:359,origin:[.695,.924],wind:.82,sway:1.29,
+    width:349,height:295,origin:[.695,.924],wind:.82,sway:1.29,
     foliage:(r,g,b)=>clamp((b-r-5)/23,0,1)*clamp((g-r+2)/23,0,1),
     clusters:[
       {pivot:[382,301],patches:[[178,478,166,225],[83,529,96,237],[229,435,126,233]],phase:.72,reach:1.23},

@@ -1,5 +1,4 @@
-import {clamp,polygon} from '../../engine/pixels.js';
-import {dab,groveSprite,rootFan,wood} from './grove-tree-art.js';
+import {dab,layeredTreeSprite} from './grove-tree-art.js';
 
 // Height is positive above the root. The long leader bends away from the
 // cliff, the smaller return limbs keep their weight over the root flare.
@@ -73,96 +72,6 @@ function frostFlower(g,x,y,s,lit) {
   dab(g,x-s,y+.5*s,1.3*s,s,'#ffeda2');
 }
 
-// Dark horizontal shelves with broken, upturned needle edges. In the
-// flowering crowns the same light falls on separate rounded sprays.
-function fan(g,kind,x,y,r,rear,rand) {
-  const {aspect,shades}=forms[kind],h=r*aspect;
-  const needle=kind==='pine'||kind==='jade';
-  const tilt=(rand()-.5)*.49;
-  const bank=[];
-  for(let i=0;i<8;i++) {
-    const t=(i%4)/3,u=t*1.55-.78+(rand()-.5)*.31;
-    const v=(i<4?-.25:.36)+(rand()-.5)*.46-.45*u*u+tilt*u;
-    const w=r*(.33+rand()*.18)*(1-.17*Math.abs(u));
-    const depth=h*(.48+rand()*.37);
-    const px=x+u*r,py=y+v*h;
-    const light=(i<4?0:2)+(u<.3?1:0)+(rear?0:1);
-    bank.push({px,py,w,depth,light});
-    g.fillStyle=shades[0];
-    g.beginPath();
-    g.ellipse(px,py-.8,w,depth,0,0,Math.PI*2);
-    g.fill();
-  }
-  for(const {px,py,w,depth,light} of bank) {
-    for(let i=0;i<2;i++) {
-      g.fillStyle=shades[light+i];
-      g.beginPath();
-      g.ellipse(px-.7*i,py+depth*.25*i,w*(.94-.18*i),depth*(.85-.24*i),0,0,Math.PI*2);
-      g.fill();
-    }
-    for(let i=0;i<Math.ceil(w*2.8);i++) {
-      const t=i*2.4,d=Math.sqrt(i/(w*2.8));
-      const u=Math.cos(t)*d,v=Math.sin(t)*d;
-      const a=px+w*u,b=py+depth*v;
-      const shade=clamp(light+Math.floor(rand()*2.1+1.3*v-u*.7),1,6);
-      const dir=u>0?1:-1;
-      const len=1+rand()*(needle?2.4:1.4),start=a+(u>0?0:-len);
-      dab(g,start,b-1,len+1,1.5,shades[shade-1]);
-      dab(g,start+dir,b,len,1.5,shades[shade]);
-      dab(g,start+dir*1.7,b+1,len*.75,1,shades[shade+1]);
-      if(needle && v>.06 && i%3===1) {
-        dab(g,a,b+.5,1,2,shades[shade]);
-        dab(g,a+.5*dir,b+2,.5,1,shades[shade+1]);
-      }
-      if(kind==='silver' && i%7===2 && light>=2) frostFlower(g,a,b,rand()*.43+.61,light>3);
-    }
-  }
-}
-
-function paintTree(g,kind,form,side,rand) {
-  const silver=kind==='silver';
-  const bark=silver?paleWood:oldWood;
-  const lean=(rand()-.5)*.19;
-  const reach=.90+rand()*.16;
-  const point=(x,y)=>[(x*reach+lean*y+(rand()-.5)*5)*side,y+(rand()-.5)*5];
-  const stem=form.stem.map(([x,y,r])=>y?[...point(x,y),r]:[0,0,r]);
-  const pads=[];
-  function branches(limbs,rear) {
-    const clusters=[];
-    for(const [joint,ex,ey,tx,ty,r] of limbs) {
-      const [x,y,radius]=stem[joint],[px,py]=stem[joint-1];
-      const [u,v]=point(ex,ey),[a,b]=point(tx,ty+rand()*6-3);
-      const dir=Math.sign(a-x),base=radius*(rear?.62:.79);
-      const crook=[u+(a-u)*.59,v+(b-v)*.56-3*rand(),base*.36];
-      wood(g,[[x+(px-x)*.39,y+(py-y)*.39,.4],[x+dir*base*.47,y,base],
-        [x+(u-x)*.5,y+(v-y)*.26,base*.81],[u,v,base*.61],crook,[a,b,.35]],rear,bark);
-      // Extend the leading shoots towards light. Stagger the forks so
-      // the branch can be seen through a gap in the upper foliage.
-      const fx=u+dir*(rand()-.5)*16,fy=v+8+rand()*9;
-      const bx=a+dir*(4+rand()*6),by=b+(rand()-.51)*r*.86;
-      wood(g,[[u,v,base*.53],[u-dir*2,v+(fy-v)*.45,base*.29],[fx,fy,.24]],rear,bark);
-      wood(g,[crook,[a-dir*3,b+(by-b)*.41,.7],[bx,by,.24]],rear,bark);
-      clusters.push({x:fx,y:fy,r:r*.51},{x:bx,y:by,r:r*.47},{x:a,y:b,r:r*(.81+rand()*.26)});
-      if(silver && !rear) {
-        // Fine flowering spur on the exposed side of the limb.
-        const qx=u+dir*10,qy=v-4;
-        wood(g,[[u,v,1.2],[u+dir*4,v-3,.7],[qx,qy,.25]],false,bark);
-        frostFlower(g,qx,qy,.96,true);
-        frostFlower(g,qx-dir*3,qy+1.5,.72,false);
-      }
-    }
-    if(!rear) clusters.push({x:stem.at(-1)[0],y:stem.at(-1)[1],r:form.crown});
-    clusters.sort((a,b)=>b.y-a.y);
-    for(const {x,y,r} of clusters) fan(g,kind,x,y,r,rear,rand);
-    pads.push(...clusters);
-  }
-  branches(form.back,true);
-  wood(g,stem,false,bark);
-  rootFan(g,stem,rand,bark);
-  branches(form.front,false);
-  return {pads,stem};
-}
-
 // The silhouettes on the rear ridges are only a few pixels wide.
 // Project the same skeleton with two tones instead of baking full trees.
 export function distantPine(g,rand) {
@@ -196,8 +105,7 @@ export function distantPine(g,rand) {
 }
 
 export function swordTreeSprite(tree) {
-  const {kind,lean,size,widthScale}=tree;
-  const form=forms[tree.form??kind];
-  return groveSprite(tree,{breadth:form.breadth,height:form.height,aspect:form.aspect,
-    widthScale,scale:size,paint:(g,rand)=>paintTree(g,kind,form,lean,rand)});
+  const {kind}=tree;
+  return layeredTreeSprite(tree,{...forms[tree.form??kind],needle:kind==='pine'||kind==='jade',
+    bark:kind==='silver'?paleWood:oldWood,flower:kind==='silver'?frostFlower:undefined});
 }

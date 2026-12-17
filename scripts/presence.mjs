@@ -54,7 +54,7 @@ import {createSharedWolf, snowCanWalk, wolfMap} from './pve-wolf.mjs';
 import {canWalk as lakeCanWalk, spawn as lakeSpawn} from '../src/maps/lien-vu/layout.js';
 import {canWalk as desertCanWalk} from '../src/maps/sa-mac/layout.js';
 import {canWalk as lavaCanWalk, lavaMapId} from '../src/maps/dung-nham/expedition-layout.js';
-import {traceWalk} from '../src/engine/walk-collision.js';
+import {clearAxisTurn, traceWalk} from '../src/engine/walk-collision.js';
 import {arenaTargetAt, dodgesDomainControl, meleeTargetAt, observeGroundDash} from './pvp-dash.mjs';
 import {arenaMap, arenaPosition} from '../src/net/arena-motion.js';
 import {iceVeinMapId,canWalk as iceCanWalk,spawn as iceSpawn} from '../src/maps/dong-bang-mach/layout.js';
@@ -131,12 +131,12 @@ function firstDirectHit(cast, target) {
   return true;
 }
 
-function clean(input, previous) {
+function clean(input, previous, precise=false) {
   if (!input || typeof input !== 'object') return previous;
   const state = {...previous};
   if (finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
-    state.x = Math.round(input.x);
-    state.y = Math.round(input.y);
+    state.x = precise ? +input.x.toFixed(3) : Math.round(input.x);
+    state.y = precise ? +input.y.toFixed(3) : Math.round(input.y);
   }
   if (direction(input.d)) state.d = input.d;
   if (finite(input.st, 0, 1e9)) state.st = Math.round(input.st);
@@ -756,7 +756,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             }
             if (!player.caveMotion.input(input,now)) return;
           }
-          player.state = clean(input, previous ?? {});
+          player.state = clean(input, previous ?? {}, player.map==='tong-mon');
           if (down) Object.assign(player.state, {x:previous.x, y:previous.y, f:0, da:0, j:undefined, jl:undefined, st:0, mt:undefined});
           if (arena && finite(input.x, 0, 20000) && finite(input.y, 0, 20000)) {
             player.arenaSequence = input.q;
@@ -774,16 +774,28 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
             const dx = player.state.x - previous.x, dy = player.state.y - previous.y, distance = Math.hypot(dx, dy);
             if (distance > budget) {
               // Nhảy xa quá sức: máy chủ chỉ cho đi tới mức tối đa, phần còn lại đuổi dần theo các gói sau.
-              player.state.x = Math.round(previous.x + dx * budget / distance);
-              player.state.y = Math.round(previous.y + dy * budget / distance);
+              const x = previous.x + dx * budget / distance, y = previous.y + dy * budget / distance;
+              player.state.x = player.map==='tong-mon' ? x : Math.round(x);
+              player.state.y = player.map==='tong-mon' ? y : Math.round(y);
               player.moveBudget = 0;
             } else player.moveBudget = budget - distance;
           }
           if (strict(player) && !cave && previous) {
             const canWalk=terrainFor(player);
             if (canWalk && Number.isFinite(player.state.x) && Number.isFinite(player.state.y)) {
-              const {x,y,blocked}=traceWalk(canWalk,previous.x,previous.y,player.state.x-previous.x,player.state.y-previous.y,1);
-              if (blocked) Object.assign(player.state,{x,y});
+              const dx=player.state.x-previous.x,dy=player.state.y-previous.y;
+              const {x,y,blocked}=traceWalk(canWalk,previous.x,previous.y,dx,dy,1);
+              if (blocked) {
+                // Several client frames may form a legal turn around a post.
+                // Check both legs and charge the extra distance, never skip a wall.
+                const distance=Math.abs(dx)+Math.abs(dy);
+                const extra=distance-Math.hypot(dx,dy);
+                const canTurn=player.map==='tong-mon' && dx!==0 && dy!==0 && distance<=24 &&
+                  (!movementLimit || extra<=player.moveBudget) && canWalk(player.state.x,player.state.y);
+                if (canTurn && clearAxisTurn(canWalk,previous,dx,dy)) {
+                  if(movementLimit) player.moveBudget-=extra;
+                } else Object.assign(player.state,{x,y});
+              }
             }
             if (Math.hypot(input.x-player.state.x,input.y-player.state.y)>5 &&
                 now-(player.correctionAt??0)>=120) {

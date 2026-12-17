@@ -77,12 +77,12 @@ export function ascentBlocks(x,y) {
     Math.abs(x-stair.x)>=stairHalfWidthAt(stair,y) && Math.abs(x-stair.x)<stairHalfWidthAt(stair,y)+ascentCheek);
 }
 
-// Front edges step down towards the valley. Each tree is rooted on its own shelf.
+// The last two entries are the signed tree scale (outward lean) and growth habit.
 export const ascentShelves=[
-  [1558,1418,60,47,-.70],[1803,1432,35,52,.72],
-  [1449,1518,43,73,0],[1422,1586,61,89,-1.12],
-  [1674,1610,39,69,.68],[1458,1661,42,56,0],
-  [1648,1671,28,51,0],[1429,1711,46,67,-.69],
-  [1470,1760,35,49,0],[1799,1799,41,68,1.04],
-  [1450,1833,40,36,-.67],[1560,1850,48,23,0]
+  [1558,1418,60,47,-.7,'cascade'],[1803,1432,35,52,.59,'cloud'],
+  [1449,1518,43,73,0],[1422,1586,61,89,-1.06,'ledge'],
+  [1674,1610,39,69,.61,'cloud'],[1458,1661,42,56,0],
+  [1648,1671,28,51,0],[1429,1711,46,67,-.63,'spire'],
+  [1470,1760,35,49,0],[1799,1799,41,68,1.04,'ledge'],
+  [1450,1833,40,36,-.79,'cascade'],[1560,1850,48,23,0]
 ].map(([x,y,...shape])=>[x,ascentY(y),...shape]);

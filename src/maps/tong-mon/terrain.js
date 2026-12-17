@@ -4,14 +4,13 @@ import {drawIslandCompound} from './island-art.js';
 import {drawSwordLandscape} from './van-kiem-landscape.js';
 import {drawVanKiemPlaza} from './van-kiem-art.js';
 import {drawHerbIslandLand,herbLandscapeBounds} from './herb-island-land.js';
-import {drawLibraryApproach} from './van-kiem-architecture.js';
 import {drawTranUyen} from './tran-uyen-art.js';
 import {drawSealGround,sealGroundBounds} from './tran-uyen-ground.js';
 import {towerOffset} from '../../tower/site.js';
 import {drawTowerCourt} from '../../tower/court.js';
 import {drawHerbRubble} from './valley-art.js';
-import {drawSwordGround,drawSwordPaths,libraryConfig,mainConfig} from './island-detail.js';
-import {islandCompounds,islandPools,libraryBeds,swordBeds} from './island-layout.js';
+import {drawSwordGround,mainConfig} from './island-detail.js';
+import {islandCompounds,islandPools,swordBeds} from './island-layout.js';
 import {drawBridgePaths,drawBridgeStructure,drawIslandBridge} from './bridge-art.js';
 import {bridgeOffset} from './bridges.js';
 import {drawMoonGround,drawMoonOverview,moonArtBounds} from './moon-art.js';
@@ -32,7 +31,7 @@ const tileColumns=Math.ceil(mapWidth/tileSize);
 const tileRows=Math.ceil(mapHeight/tileSize);
 const tileKey=(x,y)=>y*tileColumns+x;
 // Dược Đảo has its own projected paving, including the shoulders.
-const paths=roads.filter(road=>road.surface!=='herb').map(road=>({...road,line:segments(road.points)}));
+const paths=roads.filter(road=>road.surface!=='herb' && road.surface!=='library').map(road=>({...road,line:segments(road.points)}));
 const trailColors={
   meadow:['#70867a','#a3ae95'], stone:['#8c8073','#beb09e'],
   herb:['#81875f','#a5a17b'], library:['#7a6d86','#9e8fa8'], seal:['#6b6471','#847a8b']
@@ -242,12 +241,6 @@ const landmarks=[
     drawHerbIslandLand(ctx,land);
     drawHerbRubble(ctx);
   }},
-  stamp(2960,180,900,760,(ctx,land)=>{
-    drawSwordGround(ctx,land,libraryConfig);
-    drawIslandCompound(ctx,'library',libraryBeds);
-    drawSwordPaths(ctx,land,libraryConfig);
-    drawLibraryApproach(ctx);
-  }),
   stamp(1948+towerOffset.x,1510+towerOffset.y,494,381,drawTowerCourt),
   {...sealGroundBounds,draw(ctx,land) {
     drawSealGround(ctx,land);
@@ -276,7 +269,7 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       ctx.imageSmoothingEnabled=false;
       ctx.drawImage(cliffImage,sx,sy,sw,sh);
     }
-    for(const bridge of crossings) drawBridgeStructure(ctx,bridge,land.marginAt);
+    for(const bridge of crossings) if(!bridge.moonBank) drawBridgeStructure(ctx,bridge,land.marginAt);
     if(plaza.x<left+w && plaza.x+plaza.w>left && plaza.y<top+h && plaza.y+plaza.h>top) {
       if(!plazaArt) {
         plazaArt=makeCanvas(plaza.w,plaza.h);
@@ -296,6 +289,8 @@ export function createTerrainTileRenderer(land,cliffImage,makeCanvas=canvas) {
       }
       ctx.drawImage(moonArt,mx,my);
     }
+    // Project the two approach spans over the moon cliff, up to the abutments.
+    for(const bridge of crossings) if(bridge.moonBank) drawBridgeStructure(ctx,bridge,land.marginAt);
     for(const item of landmarks) {
       if(item.x>=left+w || item.x+item.w<=left || item.y>=top+h || item.y+item.h<=top) continue;
       if(!landmarkArt.has(item)) {

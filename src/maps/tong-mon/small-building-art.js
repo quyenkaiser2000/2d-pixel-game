@@ -1,4 +1,5 @@
 import {canvas,clamp,ellipse,pixel,polygon} from '../../engine/pixels.js';
+import {graphics} from '../../engine/graphics.js';
 import {drawStaticSprite} from './static-sprite.js';
 import {beam,column,frontRect,lattice,slab} from './architecture-materials.js';
 import {warmLantern} from './gate-art.js';
@@ -7,26 +8,15 @@ import {glazedRoof,lotusWings} from './mountain-roof.js';
 import {etch,jewel,mirrored,scroll} from './seal-stone-art.js';
 import {swordHallView} from './island-layout.js';
 import {bellFootings,galleryPosts} from './plaza-layout.js';
-import {libraryRoofMaterial} from './tang-van-cac-art.js';
-import {drawProjectedRoof} from './van-kiem-roof.js';
+import {archiveBay,archiveLamp} from './tang-van-cac-art.js';
+import {drawArchiveRoof} from './tang-van-roof.js';
 
 const {depthScale,heightScale}=swordHallView;
 const ink='#152638',gold='#e0af68',jade='#85ffdd';
 const redWood={edge:'#2e2031',dark:'#522738',face:'#934237',light:'#cf7444',trim:'#edbd75'};
-const plumWood={edge:'#423544',dark:'#594351',face:'#775b65',light:'#ad858b',trim:'#cba681'};
+const plumWood={edge:'#1d172e',dark:'#342139',face:'#623447',light:'#985465',trim:'#efbf79'};
 const stone={edge:'#1b2b41',dark:'#354558',face:'#506773',light:'#829791',trim:'#d3ca9e'};
-const purpleStone={edge:'#49404f',dark:'#645767',face:'#867587',light:'#b5a1b3',trim:'#d6bcc6'};
-
-const roofMaterial=([shadow,dark,mid,light,nose],tileSample)=>({
-  glaze:[
-    {bands:[mid,mid,dark,dark],texture:.48},
-    {bands:[mid,dark,dark,shadow],texture:.55},
-    {bands:[dark,dark,shadow,shadow],texture:.40},
-    {bands:[mid,light,light,mid,dark],texture:.72}
-  ],
-  tileSample,highlights:nose,caps:[shadow,nose,light]
-});
-const annexTiles=roofMaterial(['#30273b','#45354e','#593f5a','#735575','#bba0ba'],libraryRoofMaterial.tileSample);
+const purpleStone={edge:'#27213c',dark:'#443954',face:'#706583',light:'#beafcc',trim:'#e6caa7'};
 const heights={pavilion:130,'bell-arch':124,gallery:114,'island-structure':136};
 
 function balustrade(ctx,project,left,right,d,wood) {
@@ -169,46 +159,104 @@ function bellArch(base,cap,project,item) {
   canopy(cap,'bell-arch',{half:74,span:43,crown:-98,depth:25,lift:14,cols:24},.81);
 }
 
-function facade(ctx,project,{half,front,back,z,height,bays,wood,foot,door=false}) {
-  const d=front-3,bay=2*half/bays;
-  slab(ctx,project,-half,half,back,d,0,z,foot);
-  frontRect(ctx,project,-half+3,half-3,d,z,z+height,wood.dark);
-  frontRect(ctx,project,-half+3,half-3,d+.1,z+2,z+height-10,wood.face);
-  for(let i=0;i<bays;i++) {
-    const x=(i+.5)*bay-half;
-    if(door && i===Math.floor(bays/2)) {
-      const span=bay*.38;
-      frontRect(ctx,project,x-span-2,x+span+2,d,z,z+height-8,wood.edge);
-      frontRect(ctx,project,x-span,x+span,d+.2,z+2,z+height-10,wood.light);
-      frontRect(ctx,project,x-span+2,x+span-2,d+.3,z+3,z+height-12,wood.dark);
-      frontRect(ctx,project,x-.7,x+.7,d+.4,z+2,z+height-11,wood.edge);
-      for(const side of [-1,1]) {
-        const [px,py]=project(x+side*4,d+1,z+11);
-        ellipse(ctx,wood.trim,px,py,1.1,1.1);
-      }
-    } else lattice(ctx,project,x,d+.5,z+7,Math.min(9,bay*.32),height-17,wood);
+function annexDoors(g,x,y) {
+  g.save();g.translate(x,y);
+  // The transom and reveal sit behind the two front piers.
+  const frame=[[-10,0],[-10,-21],[-6,-26],[6,-26],[10,-21],[10,0]];
+  polygon(g,plumWood.edge,frame);
+  outline(g,frame,plumWood.trim,1.25,false);
+  arc(g,0,-19,7,5.6,Math.PI,TAU,'#ffcf79',1.32);
+  for(const s of [-1,1]) {
+    g.save();g.scale(s,1);
+    const panel=[[.6,-.6],[8,-.6],[8,-19],[.6,-19]];
+    polygon(g,'#61334d',panel);
+    outline(g,panel,plumWood.trim,.76);
+    outline(g,[[1.8,-2.3],[6.6,-2.3],[6.6,-17],[1.8,-17]],'#321f42',1.14);
+    // Quill, stem and ring pull.
+    polygon(g,'#f2cc92',[[2.4,-6.8],[3.9,-13.7],[6.2,-16],[5.5,-10.7]]);
+    outline(g,[[2.6,-6.8],[4.8,-13.3]],'#9e584b',.76,false);
+    arc(g,2.7,-6.4,1.1,1.58,0,TAU,'#ffe89e',.81);
+    g.restore();
   }
-  const axes=Array.from({length:bays+1},(_,i)=>i===0 ? -half+4 : i===bays ? half-4 : i*bay-half);
-  for(const x of axes) column(ctx,project,x,d+1,z,height,2.75,wood,foot);
-  beam(ctx,project,-half,half,d+2,z+height-4,axes,wood);
+  diamond(g,0,-21,2.6,3.2,'#f7c978');
+  diamond(g,0,-21,1.6,2.1,'#f2d7ff');
+  g.restore();
 }
 
-function annex(base,cap,project,item,texture) {
-  const half=item.wall.w/2,back=-item.wall.h/depthScale,west=item.depth>29;
-  facade(base,project,{half,front:0,back,z:7,height:35,bays:west?5:4,wood:plumWood,foot:purpleStone});
-  drawProjectedRoof(cap,project,texture,{left:-half-8,right:half+8,front:7,back:back-10,
-    eave:49,rise:west?19:26,hip:west?24:27},annexTiles);
+function bookFinial(g,x,y) {
+  g.save();g.translate(x,y);
+  ellipse(g,ink,0,.5,9,2.5);
+  ellipse(g,gold,0,-.6,8,1.7);
+  for(const s of [-1,1]) {
+    g.save();g.scale(s,1);
+    const folio=[[0,0],[0,-7],[5,-9],[11,-8],[12,-2],[5,-2.7]];
+    polygon(g,'#8062aa',folio);
+    outline(g,folio,plumWood.edge,2.5);
+    outline(g,folio,gold,1.21);
+    for(const v of [-4.9,-3]) outline(g,[[2,v],[5,v-1.3],[9,v-.9]],'#ffecbc',.71,false);
+    g.restore();
+  }
+  jewel(g,0,-7,1.66,4,'#efcdff');
+  g.restore();
+}
+
+function annex(base,cap,p,item) {
+  const half=item.wall.w/2,back=-item.wall.h/depthScale,west=item.id==='library-west';
+  const axes=west?[-60,-38,-14,14,38,60]:[-38,-14,14,38];
+  cap.lineJoin=base.lineJoin='round';
+  slab(base,p,-half,half,back,0,0,7,purpleStone);
+  slab(base,p,-half-1,half+1,back,1,7,8,purpleStone);
+  frontRect(base,p,-half+2,half-2,0,1.2,2.1,'#c5adc3');
+  frontRect(base,p,-half,half,-7,8,59,plumWood.dark);
+  for(let i=1;i<axes.length;i++) {
+    const a=axes[i-1],b=axes[i];
+    if(a<0 && b>0) annexDoors(base,...p(0,-7,8));
+    else {
+      frontRect(base,p,a+1,b-1,0,2.5,6.6,purpleStone.dark);
+      frontRect(base,p,a+3,b-3,0,3.6,4.5,'#b59184');
+      diamond(base,...p((a+b)/2,0,4.3),3,1.6,plumWood.trim);
+      diamond(base,...p((a+b)/2,0,4.3),1.5,.9,plumWood.dark);
+      const [x,y]=p(a+3.6,-7,43),[u,v]=p(b-3.6,-7,10);
+      archiveBay(base,x,y,u,v,Math.abs(a+b)<65);
+    }
+  }
+  for(const x of axes) {
+    slab(base,p,x-3.9,x+3.9,-4,1,0,7,purpleStone,1);
+    column(base,p,x,-3,8,49,2.5,plumWood,purpleStone);
+    frontRect(base,p,x-2.7,x+2.7,-3,15,16.5,plumWood.trim);
+  }
+  beam(base,p,-half,half,-2,54,axes,plumWood);
+  for(let i=0;i<3;i++) {
+    const r=12-i,d=7-i*3.3;
+    slab(base,p,-r,r,d-4,d,i*8/3,(i+1)*8/3,purpleStone,1);
+  }
+  const span=half+(west?6.2:4.6);
+  let crest=drawArchiveRoof(cap,p,{left:-span,right:span,front:5,back:back-7,
+    eave:63,rise:west?23:28,hip:west?25:21,gable:5});
   if(west) {
-    const upper=-26;
-    frontRect(cap,project,-30,30,upper,69,92,plumWood.dark);
-    for(const x of [-19,0,19]) lattice(cap,project,x,upper,74,5,12,plumWood);
-    beam(cap,project,-30,30,upper+1,90,[-27,-10,10,27],plumWood);
-    drawProjectedRoof(cap,project,texture,{left:-36,right:36,front:upper+5,back:back-10,eave:96,
-      rise:13,hip:15},annexTiles);
+    // A recessed second storey emerges from the front slope at the ridge.
+    const d=-23;
+    slab(cap,p,-32,32,d-4,d+4,62,68,purpleStone);
+    frontRect(cap,p,-30,30,d+4,63,66,plumWood.dark);
+    frontRect(cap,p,-30,30,d+4,65,66,plumWood.trim);
+    for(const x of [-19,0,19]) diamond(cap,...p(x,d+4,64),2.8,1.6,gold);
+    frontRect(cap,p,-30,30,d,68,101,plumWood.dark);
+    for(const x of [-19,0,19]) archiveBay(cap,...p(x-6.5,d,88),...p(x+6.5,d,71),false);
+    for(const x of [-28,-9.5,9.5,28]) column(cap,p,x,d+2,68,31,1.8,plumWood,purpleStone);
+    beam(cap,p,-30,30,d+3,96,[-28,-9.5,9.5,28],plumWood);
+    crest=drawArchiveRoof(cap,p,{left:-37,right:37,front:-19,back:-48,eave:102,
+      rise:14,hip:16,gable:3});
+  }
+  bookFinial(cap,...crest);
+  for(const side of [-1,1]) {
+    const [x,y]=p(side*14,0,36);
+    outline(base,[[x,y-14],[x,y-5]],plumWood.edge,2.1,false);
+    outline(base,[[x,y-14],[x,y-5]],gold,.87,false);
+    archiveLamp(base,x,y,.66);
   }
 }
 
-export function smallBuildingSprite(item,atlases) {
+export function smallBuildingSprite(item) {
   const {type}=item;
   const w=type==='gallery'?item.bounds.w+28:(item.width??item.w)+8;
   const h=heights[type];
@@ -228,7 +276,7 @@ export function smallBuildingSprite(item,atlases) {
     if(type==='pavilion') pavilion(base,cap,local);
     else if(type==='gallery') gallery(base,cap,local,item);
     else bellArch(base,cap,local,item);
-  } else annex(base,cap,project,item,atlases.libraryHall);
+  } else annex(base,cap,project,item);
   const bellImage=type==='bell-arch'?bronzeBell(density):undefined;
   return {image,roofImage,w,h,anchor,bellImage};
 }
@@ -258,6 +306,12 @@ export function drawSmallBuilding(ctx,item,hero,time=0,reduced=false) {
   if(lamps) for(const [dx,dy] of lamps) {
     const radius=17+2*Math.sin(t*2.3+x+dx*.1);
     wash(ctx,x+dx,y+dy,radius,radius*1.14,'#ffa03556');
+  }
+  if(item.theme==='library' && graphics.light) for(const s of [-1,1]) {
+    const dx=x+s*14,dy=y-36*heightScale,r=13+Math.sin(t*1.73+dx);
+    wash(ctx,dx,dy,r,r*1.12,'#ffa64f79');
+    wash(ctx,dx,dy,4,7,'#fff39a87');
+    wash(ctx,dx,y-3,r,5,'#ffca6342');
   }
   ctx.restore();
 }

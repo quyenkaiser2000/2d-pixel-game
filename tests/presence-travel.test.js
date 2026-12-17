@@ -7,6 +7,42 @@ import {attachPresence} from '../scripts/presence.mjs';
 import {spawn} from '../src/maps/tong-mon/layout.js';
 import {mapLandings} from '../src/maps/travel.js';
 
+test('Tàng Vân Các giữ bước sát chân đèn, rẽ qua góc và chặn xuyên trụ',async t=>{
+  let offset=0;
+  const clock=Date.now.bind(Date);
+  t.mock.method(Date,'now',()=>clock()+offset);
+  const server=createServer(),map='tong-mon';
+  const presence=attachPresence(server,()=>({accountId:7,location:{map,x:3191,y:538.31}}),undefined,{strictTravel:true});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const socket=new WebSocket('ws://127.0.0.1:'+server.address().port+'/ws');
+  t.after(async()=>{socket.terminate();await presence.close();await new Promise(resolve=>server.close(resolve));});
+  const messages=[];
+  socket.on('message',raw=>messages.push(JSON.parse(raw)));
+  await new Promise(resolve=>socket.once('open',resolve));
+  const position=()=>presence.livePosition({accountId:7});
+  async function until(check) {
+    for(let i=0;i<100;i++) {
+      if(check()) return;
+      await wait(10);
+    }
+    assert.fail('Chưa nhận được vị trí mong đợi, đang ở '+JSON.stringify(position()));
+  }
+  socket.send(JSON.stringify({t:'map',m:map,request:1}));
+  await until(()=>messages.some(m=>m.t==='travel-result' && m.position));
+  offset=1000;
+  const step=(x,y)=>socket.send(JSON.stringify({t:'s',m:map,d:1,x,y}));
+  for(const x of [3196,3202,3207,3213,3219]) step(x,538.31);
+  await until(()=>position().x===3219);
+  assert.equal(position().y,538.31);
+  step(3212,534);
+  step(3203,541);
+  await until(()=>position().x===3203 && position().y===541);
+  assert.ok(!messages.some(m=>m.t==='position-correction'));
+  step(3203,526);
+  await until(()=>messages.some(m=>m.t==='position-correction'));
+  assert.ok(position().y>538 && position().y<541);
+});
+
 test('Điểm vào lấy từ bản lưu, vách và hồ chặn di chuyển trước khi xét tương tác',async t=>{
   let offset=0;
   const clock=Date.now.bind(Date);

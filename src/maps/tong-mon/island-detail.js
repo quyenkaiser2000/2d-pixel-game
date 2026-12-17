@@ -1,15 +1,12 @@
 import {ellipse,pixel,randomFrom} from '../../engine/pixels.js';
 import {roads,segments,stairs} from './layout.js';
 import {ascentY} from './ascent-layout.js';
-import {libraryBeds,sealBeds,islandCompounds,islandCourts,islandPools,swordBeds} from './island-layout.js';
+import {sealBeds,islandCompounds,islandCourts,islandPools,swordBeds} from './island-layout.js';
 
 const hash=(x,y)=>{let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296;};
 const vnoise=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(xi,yi),b=hash(xi+1,yi),c=hash(xi,yi+1),e=hash(xi+1,yi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;};
 const swordConfig={area:{x:300,y:440,w:830,h:650},court:islandCompounds.sword.court,beds:swordBeds,
   surface:'meadow',seed:90417,edge:['#344e44','#517364','#648678','#9caf89'],moss:['#42645b','#5e8067'],
-  extra:()=>false};
-export const libraryConfig={area:{x:2960,y:180,w:900,h:760},court:islandCompounds.library.court,beds:libraryBeds,
-  surface:'library',seed:72211,edge:['#51475d','#6a5f76','#7c6d83','#ad9cae'],moss:['#566674','#71828c'],
   extra:()=>false};
 export const sealConfig={area:{x:2380,y:960,w:1000,h:820},court:islandCourts.seal,beds:sealBeds,
   surface:'seal',seed:33119,edge:['#414354','#555566','#626171','#968e9c'],moss:['#4c515e','#606570'],

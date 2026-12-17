@@ -1,286 +1,239 @@
-import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {drawAstrolabeInlay} from './astrolabe-art.js';
+import {ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
+import {drawAstrolabeInlay} from './moon-dial.js';
 import {drawMoonLanternGroundLight} from './moon-lantern-art.js';
-import {connectorFlags} from './bridge-art.js';
-import {bridgeDistance} from './bridges.js';
-import {drawRetainingEdge,drawStairFootShadow,moonStone} from './masonry-art.js';
-import {moonBank,moonBridgeLanding,moonForecourt,moonGroves,moonLake,moonLights,moonObservatory,moonPavilion,moonStairs,
-  moonTerrainMargin,moonWestLanding} from './moon-layout.js';
-import {insideCourt,skywalk} from './plaza-layout.js';
+import {arc,diamond,outline,path,TAU,wash} from './inlay-art.js';
+import {moonBank,moonBasinFoot,moonBridgeLanding,moonForecourt,moonLake,moonLights,moonObservatory,
+  moonPavilion,moonWestLanding,moonWillow} from './moon-layout.js';
+import {drawMoonCliff} from './moon-cliff.js';
+import {dressMoonTurf} from './moon-turf.js';
+import {drawMoonLake} from './moon-lake.js';
+import {drawStoneChip} from './rock-art.js';
+import {sealPathRows} from './tran-uyen-ground.js';
 
 export const moonArtBounds={x:2205,y:427,w:740,h:625};
 
-const stones=[[150,177,190],[163,189,199],[141,168,184],[154,181,193],[159,183,193]];
-const cliffFaces=['#536c82','#48637e','#617e92','#506983','#648099','#4e687e'];
+const blueStone=['#6d8299','#8394a9','#738598','#819aaaa','#7e90a4','#8598a8'];
+const rim='#30465f',gilt='#dfbf87',silver='#c8dde0';
+const lanes=[
+  [[2360,600,23],[2382,576,21],[2429,551,20],[2467,541,21]],
+  [[2360,600,24],[2354,657,22],[2372,712,21],[2417,764,22],[2442,792,25]],
+  [[2782,551,24],[2760,600,21],[2758,656,21],[2741,721,21],[2686,760,22],
+    [2620,785,22],[2552,778,21],[2501,778,23]],
+  [[2810,622,31],[2754,625,27]],
+  [[2416,821,30],[2441,795,28],[2457,781,27]],
+  [[2298,594,34],[2360,600,30]]
+];
 
-function outlinePath(ctx,points) {
-  ctx.moveTo(...points[0]);
-  for(const point of points.slice(1)) ctx.lineTo(...point);
-  ctx.closePath();
+// The cap joins the three abutments under the actual bridge deck. All
+// clipped ground work is stamped once into the streamed terrain atlas.
+export function drawMoonOverview(g,crossings) {
+  polygon(g,'#405e69',moonBank);
+  polygon(g,'#8394a9',moonWestLanding);
+  for(const bridge of crossings) if(bridge.moonBank) polygon(g,'#8394a9',moonBridgeLanding(bridge));
+  polygon(g,'#244873',moonLake);
+  ellipse(g,gilt,moonObservatory.x,moonObservatory.y,moonObservatory.rx,moonObservatory.ry);
 }
 
-function positiveWinding(points) {
-  const area=points.reduce((sum,[x,y],i)=>{
-    const [nextX,nextY]=points[(i+1)%points.length];
-    return sum+x*nextY-y*nextX;
-  },0);
-  return area>0?points:[...points].reverse();
-}
-
-function pavedBanks(crossings) {
-  return [moonBank,moonWestLanding,...crossings.filter(bridge=>bridge.moonBank).map(moonBridgeLanding)];
-}
-
-function steppedSegment(a,b,fn,spacing) {
-  const dx=b[0]-a[0],dy=b[1]-a[1],count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/spacing));
-  for(let i=0;i<count;i++) fn([a[0]+dx*i/count,a[1]+dy*i/count],
-    [a[0]+dx*(i+1)/count,a[1]+dy*(i+1)/count],i);
-}
-
-function dryRim(ctx,outlines,marginAt) {
-  const land=positiveWinding(outlines[0]);
-  const random=randomFrom(23840);
-  function contact(x,y) { return !marginAt || marginAt(x,y)<=1; }
-  for(let i=0;i<land.length;i++) {
-    const a=land[i],b=land[(i+1)%land.length];
-    if(b[0]>=a[0]) continue;
-    steppedSegment(a,b,([x,y],[u,v],n)=>{
-      const d=24+random()*77,shift=2+random()*9;
-      const groundX=(x+u)*.5,groundY=(y+v)*.5;
-      if(!contact(groundX,groundY+26)) return;
-      const face=[[x,y+4],[u,v+4],[u+shift*.42,v+d*.82],[u-shift,v+d+12],
-        [x-shift,y+d+8],[x+shift*.31,y+d*.47]];
-      polygon(ctx,cliffFaces[(i+n)%cliffFaces.length],face);
-      ctx.save();
-      ctx.clip();
-      polygon(ctx,'#728da059',[[x+1,y+11],[u+2,v+11],[u+shift*.42,v+d*.82],[u+2,v+d+8],
-        [x-4,y+d*.5]]);
-      polygon(ctx,'#2e465f75',[[x-1,y+18],[x+shift*.31,y+d*.47],[x-shift,y+d+8],[x+1,y+d+11],
-        [x+shift*.7,y+d*.49]]);
-      detailLine(ctx,u+1,v+14,u+2,v+d*.67,'#314b6585');
-      for(let j=0;j<6;j++) {
-        const px=u+random()*(x-u),py=v+10+random()*d;
-        pixel(ctx,px,py,1+random()*2,2+random()*8,j%3?'#97adba44':'#314a5f5f');
+// Select the lit edge in screen space, even where the path turns back
+// around the lake. The side facing the viewer sits above its turf shadow.
+function pave(g,points,rand) {
+  const rows=sealPathRows(points,14);
+  const run=span=>[...rows.map(at=>at(-span)),...rows.map(at=>at(span)).reverse()];
+  const edge=run(1);
+  polygon(g,'#0a1e365c',run(1.12).map(([x,y])=>[x+1,y+2.3]));
+  polygon(g,'#243550',edge.map(([x,y])=>[x,y+2]));
+  polygon(g,'#40546f',edge);
+  for(let i=1;i<rows.length;i++) {
+    const a=rows[i-1],b=rows[i],joint=(i%2?.18:-.18)+rand()*.14;
+    for(const [l,r] of [[-1,-.81],[-.81,joint],[joint,.81],[.81,1]]) {
+      const side=l===-1||r===1;
+      const slab=[a(l+.014,1.4),a(l+.053,.46),a(r-.014,.46),
+        b(r-.014,-1.13),b(r-.054,-.26),b(l+.014,-.26)];
+      const color=side?(i%3?'#637d98':'#7490a8'):blueStone[Math.floor(rand()*blueStone.length)];
+      polygon(g,color,slab);
+      for(let j=0;j<slab.length;j++) {
+        const p=slab[j],q=slab[(j+1)%slab.length];
+        const bright=q[0]-p[0]>(q[1]-p[1])*.45;
+        outline(g,[p,q],bright?'#d0ebf485':'#24395896',bright?.84:1.05,false);
       }
-      ctx.restore();
-    },31);
-  }
-
-  for(const outline of outlines) {
-    const boundary=positiveWinding(outline);
-    for(let i=0;i<boundary.length;i++) {
-      const a=boundary[i],b=boundary[(i+1)%boundary.length];
-      if(b[0]>=a[0]) continue;
-      const length=Math.hypot(a[0]-b[0],a[1]-b[1]),drop=4+12*(a[0]-b[0])/length;
-      steppedSegment(a,b,([x,y],[u,v],n)=>{
-        if(!contact((x+u)/2,(y+v)/2+drop)) return;
-        polygon(ctx,n%3?'#8197a2':'#8a9da7',[[x,y],[u,v],[u,v+drop],[x,y+drop]]);
-        detailLine(ctx,x,y+drop*.46,u,v+drop*.46,'#516d84');
-        detailLine(ctx,x,y+drop*.46+1,u,v+drop*.46+1,'#acbdbc50');
-        detailLine(ctx,x,y+drop*.5,x,y+drop,'#527084');
-      },18);
+      if(side && i%5===2) {
+        const d=(l+r)/2;
+        for(const [w,h,c] of [[.116,4.8,rim],[.076,3.4,gilt],[.041,2,'#beefff']]) {
+          polygon(g,c,[a(d-w,7),a(d,7-h),a(d+w,7),a(d,7+h)]);
+        }
+        continue;
+      }
+      const [px,py]=a((l+r)*.5,4+rand()*6);
+      const w=side?1:2+rand()*2;
+      pixel(g,px-1,py,w,1,'#29364e4f');
+      pixel(g,px,py+1,w*.73,1,'#d6e1ed59');
     }
   }
+  for(const s of [-1,1]) {
+    outline(g,rows.map(at=>at(s*.81)),'#284162',2,false);
+    outline(g,rows.map(at=>at(s*.81)),gilt+'cd',.95,false);
+    outline(g,rows.map(at=>at(s*.986)),silver+'b0',.85,false);
+  }
 }
 
-function bridgeBlend(x,y) {
-  return Math.max(0,1-Math.hypot((x-skywalk.east.x-38)/154,(y-skywalk.y)/102));
-}
-
-function terracePaving(ctx,outlines) {
-  const {x,y,w,h}=moonArtBounds;
-  const random=randomFrom(82799);
-  ctx.save();
-  ctx.beginPath();
-  for(const outline of outlines) outlinePath(ctx,positiveWinding(outline));
-  ctx.clip();
-  pixel(ctx,x,y,w,h,'#647f94');
-  for(let py=y+8,row=0;py<=883;py+=17,row++) {
-    for(let px=x+(row%2?-23:0);px<x+w;px+=47) {
-      const i=Math.floor(random()*stones.length),from=stones[i],near=connectorFlags[i%connectorFlags.length];
-      const blend=bridgeBlend(px+23,py+8);
-      const values=from.map((value,n)=>Math.round(value+(near[n]-value)*blend));
-      pixel(ctx,px,py,46,16,`rgb(${values.join(',')})`);
-      pixel(ctx,px+1,py,44,1,'#e7ede481');
-      pixel(ctx,px+1,py+14,43,2,'#506b7e41');
-      pixel(ctx,px+44,py+1,2,14,'#4a65754b');
-      pixel(ctx,px+3+random()*33,py+4+random()*8,3+random()*3,1,'#57778766');
-      if((i+row)%3===0) {
-        pixel(ctx,px+11,py+6,5,1,'#d8e0d763');
-        pixel(ctx,px+24,py+10,3,1,'#60778477');
+export function drawMoonGround(g,crossings,marginAt) {
+  drawMoonCliff(g,crossings,marginAt);
+  dressMoonTurf(g,marginAt);
+  const rand=randomFrom(7481);
+  const landings=[moonWestLanding,...crossings.filter(b=>b.moonBank).map(moonBridgeLanding)];
+  for(const shape of landings) {
+    g.save();
+    polygon(g,rim,shape);
+    path(g,shape);
+    g.clip();
+    const xs=shape.map(p=>p[0]),ys=shape.map(p=>p[1]);
+    const left=Math.min(...xs),right=Math.max(...xs),bottom=Math.max(...ys);
+    for(let y=Math.min(...ys),j=0;y<bottom;y+=12,j++) {
+      for(let x=left-11*(j%2);x<right;x+=23) {
+        pixel(g,x,y,22,11,blueStone[Math.floor(rand()*blueStone.length)]);
+        pixel(g,x,y,21,1,'#dbf7f87f');
+        pixel(g,x+1,y+10,21,1,'#31486577');
+        pixel(g,x+3+rand()*10,y+4+rand()*3,2+rand()*4,1,'#344d6a52');
       }
     }
+    outline(g,shape,rim,5);
+    outline(g,shape,'#acc2cd',2);
+    g.restore();
   }
-  ctx.restore();
+  for(const lane of lanes) pave(g,lane,rand);
 }
 
-function drawBankCap(ctx) {
-  ctx.save();
-  ctx.beginPath();
-  outlinePath(ctx,moonBank);
-  ctx.clip();
-  ctx.beginPath();
-  outlinePath(ctx,moonBank);
-  ctx.lineJoin='bevel';
-  ctx.strokeStyle='#6b8899';
-  ctx.lineWidth=11;
-  ctx.stroke();
-  ctx.strokeStyle='#b9c8c7';
-  ctx.lineWidth=6;
-  ctx.stroke();
-  for(let i=0;i<moonBank.length;i++) {
-    const a=moonBank[i],b=moonBank[(i+1)%moonBank.length];
-    if(b[0]>=a[0]) continue;
-    steppedSegment(a,b,([x,y],[u,v],n)=>{
-      if(n%3===1) detailLine(ctx,x,y-2,u,v-2,'#dbe0cf9a');
-      detailLine(ctx,x,y-4,x,y,'#5c788a7d');
-    },16);
+function moonSeal(g,x,y,r,side) {
+  g.save();
+  g.translate(x,y);g.scale(side,.61);
+  for(const [d,tone] of [[0,'#1c304c'],[1,silver],[2,'#405876'],[5,gilt],[6,'#283f60']]) {
+    ellipse(g,tone,0,0,r-d,r-d);
   }
-  ctx.restore();
+  for(let i=0;i<16;i++) {
+    const a=i*TAU/16,u=(r-3)*Math.cos(a),v=(r-3)*Math.sin(a);
+    diamond(g,u,v,1.55,2.1,i%4?silver:gilt);
+  }
+  g.beginPath();
+  g.moveTo(-3,-14);
+  g.bezierCurveTo(-24,-8,-12,24,10,10);
+  g.bezierCurveTo(-1,12,-10,-3,-3,-14);
+  g.fillStyle='#9dbad2';g.fill();
+  g.lineWidth=1;g.strokeStyle=gilt;g.stroke();
+  diamond(g,5,-3,2.5,7,'#d5ebfa');
+  diamond(g,5,-3,6,1.6,'#ffda88');
+  g.restore();
 }
 
-function lakeShore(ctx) {
-  ctx.save();
-  ctx.beginPath();
-  outlinePath(ctx,moonLake);
-  ctx.clip();
-  const light=ctx.createLinearGradient(0,566,0,748);
-  light.addColorStop(0,'#587f97');
-  light.addColorStop(.31,'#387493');
-  light.addColorStop(.65,'#2d6387');
-  light.addColorStop(1,'#173f65');
-  ctx.fillStyle=light;
-  ctx.fillRect(2390,560,343,198);
-
-  ctx.beginPath();
-  outlinePath(ctx,moonLake);
-  ctx.lineJoin='bevel';
-  for(const [width,color] of [[48,'#83a5a13c'],[29,'#82aeb358'],[16,'#416980b8'],[7,'#b7cdcc'],[2,'#e1e8dc']]) {
-    ctx.lineWidth=width;
-    ctx.strokeStyle=color;
-    ctx.stroke();
-  }
-
-  const random=randomFrom(650527);
-  for(let i=0;i<315;i++) {
-    const x=2394+random()*333,y=562+random()*188;
-    const pen=2+random()**2*20;
-    pixel(ctx,x,y,pen,1,i%5?'#afd2d33c':'#1d4e7359');
-    if(i%11===0) pixel(ctx,x+3,y+3,pen*.5,1,'#cce8e74b');
-  }
-  // Short warm reflections sit below the pavilion's lit frontage.
-  for(let i=0;i<56;i++) {
-    const x=2579+random()*116,y=593+random()**1.6*64;
-    pixel(ctx,x,y,3+random()*11,1,i%3?'#ddc58c52':'#b8d3cf46');
-  }
-  for(let i=0;i<moonLake.length;i++) {
-    const a=moonLake[i],b=moonLake[(i+1)%moonLake.length];
-    if(b[0]<a[0]) continue;
-    steppedSegment(a,b,([x,y],[u,v],n)=>{
-      polygon(ctx,n%3?'#617f96a6':'#7897a699',[[x,y+4],[u,v+4],[u,v+11],[x,y+11]]);
-      detailLine(ctx,x,y+4,u,v+4,'#c7d6d2');
-      detailLine(ctx,x,y+10,u,v+10,'#2c5776c9');
-      detailLine(ctx,x,y+5,x,y+9,'#496c84');
-    },17);
-  }
-  ctx.restore();
-}
-
-function pavilionGround(ctx) {
-  const {x,y,width}=moonPavilion;
-  const apron=ctx.createLinearGradient(0,y-26,0,y+28);
-  apron.addColorStop(0,'#344e6888');
-  apron.addColorStop(.48,'#3451685a');
-  apron.addColorStop(1,'#344e6800');
-  polygon(ctx,apron,moonForecourt);
-  const stairs=moonStairs[0];
-  const edge=width/2-2;
-  const plinth=[[x-edge,y-33],[x+edge,y-33],[x+edge,y-8],[x+edge-9,y+5],
-    [x+edge-14,y+9],[x-edge+14,y+9],[x-edge+7,y+4],[x-edge,y-6]];
-  const contact=ctx.createLinearGradient(0,y+5,0,y+19);
-  contact.addColorStop(0,'#425f775f');
-  contact.addColorStop(1,'#425f7700');
-  polygon(ctx,contact,[[x-edge+5,y+5],[x+edge-5,y+5],[x+edge+2,y+18],[x-edge+4,y+18]]);
-  const random=randomFrom(4259);
-  ctx.save();
-  ctx.beginPath();
-  outlinePath(ctx,plinth);
-  ctx.clip();
-  pixel(ctx,x-edge,y-33,edge*2,43,'#556b84');
-  for(let row=0;row<6;row++) {
-    const start=x-edge-27+(row%2)*17, top=y-33+row*7;
-    for(let px=start;px<x+edge;px+=33) {
-      const tone=stones[Math.floor(random()*stones.length)];
-      pixel(ctx,px,top,32,7,`rgb(${tone.map(value=>Math.round(value*.88)).join(',')})`);
-      pixel(ctx,px+1,top,31,1,'#d9e0d286');
-      pixel(ctx,px+1,top+6,30,1,'#3f5a7475');
-      pixel(ctx,px+4+random()*19,top+2+random()*3,5,1,'#4f687c7c');
+function apron(g) {
+  const {x,y}=moonPavilion;
+  const rand=randomFrom(80821);
+  g.save();
+  polygon(g,rim,moonForecourt);
+  path(g,moonForecourt);
+  g.clip();
+  for(let j=0;j<10;j++) {
+    const py=y-73+j*13;
+    for(let px=2400+j%2*14;px<2825;px+=31) {
+      g.fillStyle=blueStone[Math.floor(rand()*blueStone.length)];
+      g.fillRect(px,py,30.3,12.4);
+      g.fillStyle='#ccdee19e';g.fillRect(px+1,py,29,.75);
+      g.fillStyle='#44537473';g.fillRect(px,py+11,30.3,1.3);
+      pixel(g,px+4+rand()*13,py+5,3+rand()*3,1,'#41557741');
     }
   }
-  pixel(ctx,x-edge,y-29,edge*2,7,'#49607d');
-  pixel(ctx,x-edge,y-21,edge*2,1,'#afbbbe9b');
-  pixel(ctx,x-edge,y+6,edge*2,1,'#a8babf');
-  pixel(ctx,x-edge,y+8,edge*2,2,'#4f657d');
-  ctx.restore();
-  const half=stairs.width/2+6;
-  drawRetainingEdge(ctx,[[x-edge+7,y-5],[x-edge+14,y],[x-half,y]],9,moonStone,4261);
-  drawRetainingEdge(ctx,[[x+half,y],[x+edge-14,y],[x+edge-7,y-5]],9,moonStone,4262);
-  drawStairFootShadow(ctx,stairs,5,moonStone);
+  const light=g.createLinearGradient(0,y-13,0,y+16);
+  light.addColorStop(0,'#101631bb');
+  light.addColorStop(1,'#16254600');
+  g.fillStyle=light;g.fillRect(x-190,y-23,385,40);
+  // A continuation of the stair carpet laid flush with the stone.
+  for(const [r,c] of [[20,rim],[18,gilt],[17,'#2c4b6f'],[14,'#7c9dab'],[13,'#365c7d']]) {
+    g.fillStyle=c;g.fillRect(x-r,y-2,r*2,39);
+  }
+  for(const [r,c] of [[11,gilt],[9,'#253859'],[6,silver],[4,'#7fc8df']]) diamond(g,x,y+15,r,r*.61,c);
+  for(const [w,c] of [[9,'#304560'],[7,'#92a9b9'],[4,'#51627a'],[1.8,gilt]]) outline(g,moonForecourt,c,w);
+  g.restore();
 }
 
-function drawMoonPlanters(ctx,crossings) {
-  for(const {x:cx,y:cy,size} of moonGroves) {
-    if(insideCourt(cx,cy,skywalk.east,12) || crossings.some(bridge=>
-      bridgeDistance(bridge,cx,cy).side<bridge.width/2+16) || moonTerrainMargin(cx,cy)<16) continue;
-    const bed=(width,height,drop=0)=>[[-.68,-1],[.68,-1],[1,-.5],[1,.51],[.68,1],[-.68,1],[-1,.51],[-1,-.5]]
-      .map(([u,v])=>[cx+u*width*size,cy+v*height*size+drop]);
-    polygon(ctx,'#304f6260',bed(18,10,4));
-    polygon(ctx,'#688496',bed(17,9.5,2));
-    polygon(ctx,'#b6c4bd',bed(17,9));
-    polygon(ctx,'#667770',bed(13.5,6.5));
-    polygon(ctx,'#89998a',bed(11.5,5,-1));
-    pixel(ctx,cx-8,cy+3,3,1,'#b0ba9e');
-    pixel(ctx,cx+6,cy-3,3,1,'#536765');
+// The roots dip into the same ellipse targeted by the willow dew. Only
+// the near face is extruded, so the rim sits on the bank below the roots.
+function silverBasin(g,{x,y,planter:{rx,ry,dy}}) {
+  const cy=y+dy;
+  wash(g,x,cy+6,rx+28,ry+17,'#051126e8');
+  ellipse(g,'#101d36',x,moonBasinFoot.y,moonBasinFoot.rx,moonBasinFoot.ry);
+  for(const [r,h,tone] of [[2,4,'#7081a4'],[2,3,'#30486c'],
+    [0,2,gilt],[1,0,rim],[0,-1,silver],[-2,-1,'#546d88'],[-4,-1,gilt],
+    [-5,-1,'#152745'],[-7,1,'#295378']]) ellipse(g,tone,x,cy+h,rx+r,ry+r*.62);
+  for(let i=0;i<32;i++) {
+    const a=i*TAU/32,c=Math.cos(a),s=Math.sin(a);
+    const point=r=>[x+(rx-r)*c,cy-1+(ry-r*.62)*s];
+    outline(g,[point(0),point(5)],rim,.8,false);
+    if(!(i%4)) {
+      const [px,py]=point(2);
+      diamond(g,px,py,4.5,2.7,rim);
+      diamond(g,px,py,3,1.9,'#9deaf2');
+    }
+    arc(g,x,cy+1,rx-8-i%5,ry-4-i%6,a,a+.09,i%3?'#7dcfe189':'#bddde7',.8);
+  }
+  ellipse(g,'#132438',x,cy-1,rx*.58,ry*.51);
+  wash(g,x,cy+8,rx,ry,'#73efff55');
+  for(const s of [-1,1]) {
+    wash(g,x+s*39,cy+12,21,8,'#9befff83');
+    diamond(g,x+s*43,cy+12,2.6,1.2,'#bde6ff');
   }
 }
 
-function drawPavilionSlice(ctx,item,upper) {
-  const {image,x,y,w,h,anchor}=item;
-  const left=x-w/2,top=y+anchor-h;
-  const cut=moonStairs[0].top;
-  const sliceY=upper?top:Math.max(cut,top);
-  const sliceBottom=upper?Math.min(cut,y+anchor):y+anchor;
-  if(sliceBottom<=sliceY) return;
-  const ratio=image.height/h;
-  ctx.drawImage(image,0,(sliceY-top)*ratio,image.width,(sliceBottom-sliceY)*ratio,
-    left,sliceY,w,sliceBottom-sliceY);
+const gardens=[
+  [2294,538,20,12],[2427,488,18,13],[2301,670,21,27],[2370,692,10,7],
+  [2397,602,10,9],[2387,709,9,8],[2440,729,13,5],
+  [2343,786,14,7],[2482,830,19,9],[2530,820,16,9],
+  [2587,832,20,8],[2619,817,29,10],[2692,788,16,8],[2766,753,18,8],
+  [2811,683,16,12],[2811,567,10,9],[2729,619,10,10],[2712,594,20,11],
+  [2679,744,12,6],[2621,757,18,6],[2541,747,18,9],[2493,563,13,4]
+];
+const chips=['#293752','#455575','#63869e','#849eb0','#b8d7d0'];
+
+// Moonwort growing in clumps along the stone rather than a continuous trim.
+function moonwort(g,x,y,s,rand,bloom) {
+  ellipse(g,'#14243c82',x+1,y+1,7*s,2.85*s);
+  for(let i=-3;i<=3;i++) {
+    const dx=(i+rand()-.5)*2*s,dy=(rand()*4+6-Math.abs(i))*s;
+    polygon(g,i%2?'#286767':'#438984',[[x-1.6*s,y],[x+dx*.5-1.4*s,y-dy*.7],
+      [x+dx,y-dy],[x+dx*.66+1*s,y-dy*.35],[x+1*s,y]]);
+    outline(g,[[x,y-1],[x+dx,y-dy]],i%2?'#82b4ae':'#c3d7b2',.55,false);
+  }
+  if(!bloom) return;
+  const h=(9+rand()*5)*s;
+  outline(g,[[x,y],[x-1,y-h*.6],[x+1,y-h]],'#9ccba1',.8,false);
+  for(let i=0;i<5;i++) {
+    const a=TAU*i/5;
+    ellipse(g,i<2?'#a69ad9':bloom===1?'#d3f1ff':'#f1d9f9',
+      x+1+Math.cos(a)*2*s,y-h+Math.sin(a)*1.6*s,1.5*s,1.6*s);
+  }
+  ellipse(g,'#ffdd93',x+1,y-h,1.1*s,s);
 }
 
-export const drawMoonPavilionBase=(ctx,item)=>drawPavilionSlice(ctx,item,false);
-export const drawMoonPavilionUpper=(ctx,item)=>drawPavilionSlice(ctx,item,true);
-
-export function drawMoonOverview(ctx,crossings) {
-  for(const outline of pavedBanks(crossings)) polygon(ctx,'#a0b9be',outline);
-  polygon(ctx,'#356c8e',moonLake);
-  ellipse(ctx,'#d2cfab',moonObservatory.x,moonObservatory.y,moonObservatory.rx,moonObservatory.ry);
+function gardenBorders(g) {
+  const rand=randomFrom(2555682);
+  for(const [x,y,w,h] of gardens) {
+    wash(g,x,y,w+8,h+6,'#1d3f4ede');
+    for(let i=0;i<w*.35;i++) {
+      const px=x+(rand()-.5)*w*1.6,py=y+(rand()-.5)*h;
+      drawStoneChip(g,px,py,i?1+rand()*3:Math.min(11,w*.6),rand()-.5,chips);
+    }
+    for(let i=0;i<w*.8;i++) {
+      const a=rand()*TAU,r=Math.sqrt(rand());
+      moonwort(g,x+w*r*Math.cos(a),y+h*r*Math.sin(a),.38+rand()*.65,rand,i%3===0?1+i%2:0);
+    }
+  }
 }
 
-export function drawMoonGround(ctx,crossings,marginAt) {
-  const outlines=pavedBanks(crossings);
-  dryRim(ctx,outlines,marginAt);
-  terracePaving(ctx,outlines);
-  drawBankCap(ctx);
-  // Floor tiles on all three approach landings cover the terrace rim at their join.
-  terracePaving(ctx,outlines.slice(1));
-  lakeShore(ctx);
-  pavilionGround(ctx);
-  drawAstrolabeInlay(ctx,moonObservatory);
-  drawMoonPlanters(ctx,crossings);
-  ctx.save();
-  ctx.beginPath();
-  outlinePath(ctx,moonBank);
-  outlinePath(ctx,moonLake);
-  ctx.clip('evenodd');
-  for(const [x,y] of moonLights) drawMoonLanternGroundLight(ctx,{x,y});
-  ctx.restore();
+export function drawMoonDetails(g,pavilion) {
+  gardenBorders(g);
+  moonSeal(g,2358,599,28,1);
+  moonSeal(g,2759,624,25,-1);
+  silverBasin(g,moonWillow);
+  apron(g);
+  drawMoonLake(g,pavilion);
+  drawAstrolabeInlay(g,moonObservatory);
+  for(const [x,y] of moonLights) drawMoonLanternGroundLight(g,{x,y});
 }

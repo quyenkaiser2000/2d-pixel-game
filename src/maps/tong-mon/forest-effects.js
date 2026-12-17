@@ -4,7 +4,6 @@ import {graphics} from '../../engine/graphics.js';
 import {drawHuyetFoundation,drawHuyetRearQi} from './huyet-phong.js';
 import {drawOrchardPlinth} from './herb-island-effects.js';
 import {drawGroveRearQi} from './sacred-tree-qi.js';
-import {moonWaterAt} from './moon-layout.js';
 import {arc,diamond,outline,sealInlay,TAU,wash} from './inlay-art.js';
 
 const driftingGroves=[
@@ -17,12 +16,12 @@ const driftingGroves=[
   [2444,745,92,64,'#ceeafa',21]
 ];
 
-function clipGround(ctx,land,x,y,rx,ry,waterAt) {
+function clipGround(ctx,land,x,y,rx,ry) {
   ctx.beginPath();
   for(let py=Math.floor(y-ry);py<y+ry;py+=2) {
     let start;
     for(let px=Math.floor(x-rx);px<=x+rx+2;px+=2) {
-      if(px<x+rx && land.marginAt(px+1,py+1)>4 && !waterAt?.(px+1,py+1)) start??=px;
+      if(px<x+rx && land.marginAt(px+1,py+1)>4) start??=px;
       else if(start!==undefined) {
         ctx.rect(start,py,px-start,2);
         start=undefined;
@@ -58,10 +57,9 @@ function groundStamp(land,tree) {
   const span=tree.huyetPhong?194:142,depth=tree.huyetPhong?84:74;
   const left=Math.floor(x-span),top=Math.floor(y-depth);
   const image=canvas(span*2,depth+(tree.huyetPhong?84:66)),ctx=image.getContext('2d');
-  const waterAt=tree.id==='ngan-nguyet'?moonWaterAt:undefined;
   ctx.translate(-left,-top);
   ctx.save();
-  clipGround(ctx,land,x,y,span-7,depth-9,waterAt);
+  clipGround(ctx,land,x,y,span-7,depth-9);
   if(tree.huyetPhong) drawHuyetFoundation(ctx,x,y+dy,rx,ry);
   else if(tree.id==='van-diep') drawOrchardPlinth(ctx,x,y+dy,rx,ry,seed);
   else drawRootInlay(ctx,x,y+dy,rx,ry,shade,middle,light,seed);
@@ -163,12 +161,13 @@ export function createForestEffects(land,trees) {
       const {tree}=grove;
       const reach=tree.drawCanopyBody?Math.max(-tree.spriteLeft,tree.w+tree.spriteLeft)+85:153;
       if(!inView(tree.x,tree.y,reach,tree.h+(tree.huyetPhong?92:40),82,view)) continue;
-      grove.ground??=groundStamp(land,tree);
+      // The willow's basin is part of the high-resolution island floor.
+      if(tree.id!=='ngan-nguyet') grove.ground??=groundStamp(land,tree);
       if(!tree.drawCanopyBody && tree.id!=='van-diep') {
         grove.halo??=crownHalo(tree);
         ctx.drawImage(grove.halo,tree.x-150,tree.y-tree.h-26);
       }
-      ctx.drawImage(grove.ground.image,grove.ground.left,grove.ground.top);
+      if(grove.ground) ctx.drawImage(grove.ground.image,grove.ground.left,grove.ground.top);
       if(reduced || !graphics.treeAura) continue;
       if(tree.huyetPhong) drawHuyetRearQi(ctx,tree,time);
       else if(tree.drawCanopyBody || tree.id==='van-diep') drawGroveRearQi(ctx,tree,time);

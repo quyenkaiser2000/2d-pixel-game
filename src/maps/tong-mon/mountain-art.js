@@ -1,12 +1,12 @@
 import {footpath,sedge} from './tran-uyen-ground.js';
 import {stairHalfWidthAt} from './island-layout.js';
 import {stairPitch,stairRiserHeight} from './layout.js';
-import {pine} from '../../tower/groves.js';
 import {courtStone,drawMasonryFlight,drawMasonryCheeks,drawRetainingEdge,drawStairFootShadow} from './masonry-art.js';
 import {detailLine,ellipse,pixel,polygon,randomFrom} from '../../engine/pixels.js';
-import {ascentLamps,ascentCheek,ascentShelves,ascentLandings,ascentFlights,ascentY,
+import {ascentLamps,ascentCheek,ascentLandings,ascentFlights,ascentY,
   entranceCourt,entranceGateY,entranceSteps,courtDrop,sideEntryY,landingRails} from './ascent-layout.js';
 import {plazaExtension} from './plaza-layout.js';
+import {ascentTrees} from './ascent-groves.js';
 import {beveled,diamond,outline,path,landingInlay,wash} from './inlay-art.js';
 import {etch,jewel,stoneCourse} from './seal-stone-art.js';
 
@@ -14,8 +14,8 @@ const axis=entranceSteps.x;
 const shale=['#425856','#7d9483','#273d3c','#94a78f','#dfd1a4'];
 const jadeStone=['#264147','#4c716a','#192e35','#567971','#91b69e'];
 export const shelfBounds={x:1250,y:ascentY(1840),w:900,h:395};
-// The mirrored Vọng Vân pine overhangs the cliff to about x=1312.
-export const ascentArtBounds={x:1296,y:ascentY(1296),w:640,h:896};
+// Includes the soft shadows at the sides of the gate, from x=1426 to 1930.
+export const ascentArtBounds={x:1420,y:ascentY(1296),w:520,h:896};
 
 export function drawHallCliffFoot(ctx,cliff) {
   const contact=cliff.y+cliff.h*.80;
@@ -515,15 +515,6 @@ function landingSides(ctx,{x,y,w,h}) {
   }
 }
 
-function shelfPine(ctx,x,y,scale) {
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(scale,Math.abs(scale));
-    ellipse(ctx,'#182b31aa',3,2,24,5);
-    pine(ctx,randomFrom(x*31+y-plazaExtension));
-    ctx.restore();
-}
-
 export function lowerShelves(ctx,land) {
   const rng=randomFrom(21931);
   const {x,y,w,h}=entranceCourt;
@@ -545,6 +536,20 @@ export function lowerShelves(ctx,land) {
     for(let j=0;j<9;j++) {
       pixel(ctx,px+(rng()-.5)*r*2,py+(rng()-.5)*r,1+rng()*3,1,
         j%3?'#213f4080':'#bbc59b87');
+    }
+  }
+  // Bake the fallen needles and blossoms into the grass, behind the footpaths.
+  for(const tree of ascentTrees) {
+    if(tree.y<shelfBounds.y) continue;
+    const flower=tree.kind==='osmanthus',radius=tree.size*39;
+    const cx=tree.x+tree.lean*radius*.24;
+    wash(ctx,cx,tree.y,radius,radius*.44,flower?'#56603496':'#102e2fbf');
+    for(let i=0;i<radius*1.8;i++) {
+      const a=rng()*Math.PI*2,d=radius*Math.sqrt(rng());
+      const px=cx+d*Math.cos(a),py=tree.y+d*Math.sin(a)*.42;
+      if(land.marginAt(px,py)<9) continue;
+      if(i%16===0) sedge(ctx,px,py,rng,true);
+      else pixel(ctx,px,py,1+rng()*2,1,flower && i%3===0?'#ffe8a394':i%2?'#89a36080':'#203e37bb');
     }
   }
   for(const side of [-1,1]) {
@@ -587,7 +592,4 @@ export function drawAscent(ctx) {
     for(const rail of landingRails(landing)) landingRail(ctx,rail);
   }
   for(const stair of ascentFlights) treadAndCheek(ctx,stair);
-  for(const [x,y,,,scale] of ascentShelves) {
-    if(scale) shelfPine(ctx,x,y,scale);
-  }
 }

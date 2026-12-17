@@ -13,8 +13,7 @@ import {smallBuildingSprite} from './small-building-art.js';
 import {herbHallHeight} from './herb-hall-layout.js';
 import {paintHerbHall} from './linh-duoc-hall.js';
 import {citadelHallSprite} from './thien-mon-hall.js';
-import {drawMasonryCheeks,drawMasonryFlight,moonStone} from './masonry-art.js';
-import {moonStairs} from './moon-layout.js';
+import {moonPavilionSprite} from './moon-pavilion.js';
 
 const architecture={
   small:{tile:'#3f6460',shadow:'#243e40',edge:'#88aaa0',beam:'#693f34',gold:'#cfa66e'},
@@ -187,16 +186,7 @@ export function buildingSprite(item,atlases={}) {
   if(item.style==='citadel') return citadelHallSprite(item);
   if(item.style==='precinct' || item.type==='gallery' || item.type==='island-structure')
     return smallBuildingSprite(item,atlases);
-  const selected=item.style==='moon'?atlases.moonPavilion:undefined;
-  if(selected) {
-    const sprite=paintedBuilding(item,selected,[0,0,selected.naturalWidth,selected.naturalHeight]);
-    const {image,w,h,anchor}=sprite, ctx=image.getContext('2d');
-    ctx.setTransform(image.width/w,0,0,image.height/h,0,0);
-    ctx.translate(w/2-item.x,h-item.y-anchor);
-    drawMasonryFlight(ctx,moonStairs[0],moonStone);
-    drawMasonryCheeks(ctx,moonStairs[0],5,moonStone);
-    return sprite;
-  }
+  if(item.style==='moon') return moonPavilionSprite(item);
   if(atlases.sectGates) {
     if(item.type==='hall' && item.style==='great') return paintedBuilding(item,atlases.sectGates,entranceCuts.hall);
   }

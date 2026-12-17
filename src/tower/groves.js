@@ -1,6 +1,7 @@
 import {canvas,detailLine,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
 import {outline} from '../maps/tong-mon/inlay-art.js';
 import {valleyRockSprite} from '../maps/tong-mon/rock-art.js';
+import {towerTreeSprite} from './grove-trees.js';
 import {towerOffset} from './site.js';
 
 // Use the planting plan for the seed so relocating the island keeps each crown.
@@ -9,13 +10,11 @@ const planting=(x,y)=>({x:x+towerOffset.x,y:y+towerOffset.y,seed:x*397+y});
 // The large crowns reach out over the cliff. Their much smaller bases are the
 // same on the server and client, independent of any local canvas or sprite.
 const trees=[
-  [1997,1674,'pine',1.08,-1],[1986,1753,'gold',.54,-1],
-  [2372,1640,'gold',.86,1],[2395,1732,'pine',.83,1],
-  [2032,1795,'pine',.37,-1],[2390,1769,'gold',.32,1]
-].map(([x,y,kind,size,lean])=>({type:'tree',kind,...planting(x,y),size,lean,
-  // Both crowns lean out over the cliff, away from the path.
-  coverOffset:(kind==='pine'?46:15)*size*lean,
-  age:size>.8?'ancient':'mature',footprint:{rx:10*size,ry:6*size}}));
+  [1997,1674,'pine',1.08,-1,'cascade'],[1986,1753,'gold',.54,-1,'fan'],
+  [2372,1640,'gold',.86,1,'canopy'],[2395,1732,'pine',.83,1,'crest'],
+  [2032,1795,'pine',.37,-1,'sapling'],[2390,1769,'gold',.32,1,'sprout']
+].map(([x,y,kind,size,lean,form])=>({type:'tree',kind,...planting(x,y),size,lean,form,
+  age:size>.8?'ancient':size<.4?'young':'mature',footprint:{rx:10*size,ry:6*size}}));
 
 const crags=[
   [2008,1640,14,6,29],[2013,1686,12,6,13],[1987,1703,16,7,22],
@@ -45,59 +44,7 @@ function sprite(site,w,h,anchor,paint) {
   return {...site,image:models.get(site),w:w*site.size,h:h*site.size,anchor:anchor*site.size};
 }
 
-// Staggered sprays of amber leaves with cool shadows under the outer lip.
-const amber=['#3e3032','#673b29','#975024','#c37929','#eca638','#ffd66a','#fff0ab'];
-function goldSpray(g,random,x,y,r) {
-  const clusters=[];
-  for(let i=-2;i<=2;i++) {
-    const w=r*(.34+.19*random()),h=w*(.66+.36*random());
-    const cx=x+i*r*.37,cy=y+Math.abs(i)*r*.09+random()*4;
-    clusters.push({cx,cy,w,h});
-    const edge=Array.from({length:22},(_,j)=>{
-      const a=j*Math.PI/11,k=.82+.33*random();
-      return [cx+w*Math.cos(a)*k,cy+h*Math.sin(a)*k];
-    });
-    polygon(g,amber[0],edge);
-    polygon(g,amber[1],edge.map(([u,v])=>[u,cy+(v-cy)*.88-1]));
-  }
-  for(const {cx,cy,w,h} of clusters) {
-    for(let row=4;row>=0;row--) {
-      const v=row*.39-.88;
-      const span=w*Math.sqrt(1-v*v);
-      for(let u=-span;u<=span;u+=1.5+random()*2) {
-        const px=cx+u,py=cy+v*h+random()*3-2;
-        const shade=Math.max(1,Math.min(5,Math.floor(4-row*.65-u/w*.55+random()*1.6)));
-        const len=2+random()*3;
-        polygon(g,amber[shade],[[px-3,py],[px-1,py-2],[px+3,py],[px+1,py+len],[px-1,py+2]]);
-        pixel(g,px-2,py-1,3,1,amber[shade+1]);
-        if(random()<.26) pixel(g,px+2,py+len,2,2,amber[shade]);
-      }
-    }
-  }
-}
-
-function maple(g,random) {
-  const trunk=[[0,1,12],[-4,-11,10],[-3,-26,8],[9,-44,7],[12,-58,6],
-    [5,-73,5],[9,-86,4],[23,-99,3],[28,-116,2],[24,-131,.6]];
-  const tiers=[[4,-31,-89,22],[6,47,-102,22],[7,0,-119,22],[3,56,-64,21],
-    [4,36,-80,18],[5,-21,-72,19],[8,49,-121,18],[6,14,-100,21],[9,22,-137,25]];
-  ellipse(g,'#17232b80',0,1,25,6);
-  for(const side of [-1,1]) for(const d of [12,25]) {
-    bough(g,[[-3,-18,5],[side*6,-6,4],[side*d*.66,0,2.6],[d*side,d===12?8:3,.35]]);
-  }
-  bough(g,trunk);
-  for(const [joint,tx,ty,r] of tiers) {
-    const [x,y,s]=trunk[joint],dx=tx-x;
-    const tip=ty+random()*8-4;
-    const fork=[x+dx*.58,y+(tip-y)*.33,s*.56];
-    bough(g,[[x,y,s*.77],[x+dx*.28,y-2,s*.68],fork,[tx,tip+8,1.5],[tx,tip,.4]]);
-    for(const side of [-1,1]) {
-      bough(g,[fork,[tx+side*r*.34,tip+9,1.35],[tx+side*r*.75,tip+1,.4]]);
-    }
-    goldSpray(g,random,tx,tip,r);
-  }
-}
-
+// Retain the summit painter's compact silhouette and random sequence.
 function bough(g,points) {
   const rim=amount=>points.map(([x,y,r],i)=>{
     const a=points[Math.max(0,i-1)],b=points[Math.min(points.length-1,i+1)];
@@ -211,7 +158,7 @@ const beds=[...shrubs.map(([x,y,size,lean])=>({...planting(x,y),type:'shrub',siz
   ...orchids.map(([x,y])=>({...planting(x,y),type:'shrub',size:.77,lean:x%2?1:-1,kind:'orchid'}))];
 export function towerGroves(land) {
   return [
-    ...trees.map(tree=>tree.kind==='gold'?sprite(tree,188,186,12,maple):sprite(tree,196,149,10,pine)),
+    ...trees.map(tree=>({...tree,...towerTreeSprite(tree)})),
     ...crags.map(rock=>({...valleyRockSprite(rock,false),...rock})),
     ...beds.filter(s=>land.marginAt(s.x,s.y)>8 && !land.nearBridge(s.x,s.y)).map(site=>
       site.kind==='bamboo'?sprite(site,116,110,6,bamboo):sprite(site,35,24,6,orchid))

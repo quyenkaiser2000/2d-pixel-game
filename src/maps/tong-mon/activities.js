@@ -113,6 +113,7 @@ function rememberHits(targets,hits) {
 export function createJourney(state,hero,hud,training,runes) {
   const {journeyZone,journeyObjective,journeySpeech,interactButton,interactLabel}=hud;
   let speech='', speechTime=0, nearby, story, practice, trackedWork, awakeningAge, sealTouches=0;
+  let astrolabeProgress=1;
 
   const trainingHits=state.trainingHits ??= new Set();
   const runeHits=state.runeHits ??= new Set();
@@ -214,6 +215,7 @@ export function createJourney(state,hero,hud,training,runes) {
   }
 
   function update(dt) {
+    if(astrolabeProgress<1) astrolabeProgress=Math.min(1,astrolabeProgress+dt/2.8);
     if(awakeningAge!==undefined) {
       awakeningAge+=dt;
       if(hero.hp<=0) awakeningAge=undefined;
@@ -456,6 +458,7 @@ export function createJourney(state,hero,hud,training,runes) {
       hud.receiveRewards?.([{label:name, amount:1, tone:'material'}]);
       say('Đã thu '+name);
     } else if(id==='astrolabe') {
+      if(astrolabeProgress===1) astrolabeProgress=0;
       say('Thiên Nghi ghi lại đường đi của các vì sao. Cầu phía đông dẫn đến Tàng Vân Các.');
     } else if(id==='ritual') {
       say('Quảng trường Thiên Môn Phong. Lên bậc phía bắc để đến chính điện. Võ đài ở cánh đông, cầu Vấn Kiếm ở cánh tây.');
@@ -568,5 +571,6 @@ export function createJourney(state,hero,hud,training,runes) {
   }
 
   return {update,interact,activeGuide,questMarker,chapterDestination,openChapterDialogue,chapterWorkProgress,
+    astrolabePhase:()=>astrolabeProgress<1?astrolabeProgress:0,
     touchStone, sealTouchCount:()=>sealTouches, awakeningAge:()=>awakeningAge, trackedChapterWork:()=>trackedWork};
 }

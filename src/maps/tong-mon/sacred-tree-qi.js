@@ -1,6 +1,5 @@
 import {canvas,clamp,pixel,polygon} from '../../engine/pixels.js';
 import {TAU} from './inlay-art.js';
-import {moonLake} from './moon-layout.js';
 import {artFrame,artTime,createArtCache} from '../../engine/art-cache.js';
 
 function glow(colors) {
@@ -125,19 +124,16 @@ function drawOrchard(ctx,tree,time,front,heroX,heroY) {
   }
 }
 
-// The same cycle places each droplet and the ripple where it touches the lake.
-const dew=[[.19,.65,-205,-38,.14],[.36,.68,-128,-26,.64]];
+// Each drop ends in the shallow silver basin around the willow's roots.
+const dew=[[.54,.64,-47,15,.14],[.79,.53,42,17,.64]];
 const moonPhase=(time,offset)=>(time*.15+offset)%1;
 const driftDuration=.56;
 
 function drawMoonPool(ctx,tree,time) {
   ctx.save();
   ctx.beginPath();
-  for(const [i,[x,y]] of moonLake.entries()) {
-    if(i===0) ctx.moveTo(x-tree.x,y-tree.y);
-    else ctx.lineTo(x-tree.x,y-tree.y);
-  }
-  ctx.closePath();
+  const {rx,ry,dy}=tree.planter;
+  ctx.ellipse(0,dy,rx-4,ry-3,0,0,TAU);
   ctx.clip();
   for(const [,,x,y,offset] of dew) {
     const t=(moonPhase(time,offset)-driftDuration)/.29;

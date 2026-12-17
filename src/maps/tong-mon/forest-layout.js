@@ -5,6 +5,7 @@ import {huyetPhongSprite} from './huyet-phong.js';
 import {sculptedSacredTree} from './sacred-tree-art.js';
 import {canGrowWildPlant} from './planting-layout.js';
 import {valleySceneryAt} from './valley-layout.js';
+import {moonWillow} from './moon-layout.js';
 
 const groves=[
   ['pine','pine','pine','fern'], ['pine','pine','fern','gold'],
@@ -25,8 +26,8 @@ export const sacredPlantings=[
   {id:'van-diep',name:'Vạn Diệp Dược Thụ',x:1055,y:1752,kind:'gold',seed:3567,
     asset:'vanDiep',size:1.02,radius:135,planter:{rx:82,ry:34,dy:-1},signOffset:[-47,61],
     aura:['#769035','#c9e58b','#fff1b4'],flow:'pollen'},
-  {id:'ngan-nguyet',name:'Ngân Nguyệt Linh Thụ',x:2743,y:716,kind:'silver',seed:4691,
-    asset:'nganNguyet',size:.93,radius:111,planter:{rx:61,ry:27,dy:-1},signOffset:[-37,62],
+  {id:'ngan-nguyet',name:'Ngân Nguyệt Linh Thụ',...moonWillow,kind:'silver',seed:4691,
+    asset:'nganNguyet',size:.93,radius:111,
     aura:['#5986b9','#a7cbef','#edf8ff'],flow:'rain'},
   huyetPlanting
 ];
@@ -101,7 +102,7 @@ export function understory(land,objects) {
     }
   }
   // Preserve spacing and the random stream used for later islands, but
-  // don't stack generic shrubs on either island's hand-planted groves.
-  return selected.filter(({biome})=>biome!==2 && biome!==3).map(({x,y,kind,size,biome,i})=>
+  // don't stack generic shrubs on the hand-planted groves.
+  return selected.filter(({biome})=>biome!==0 && biome!==2 && biome!==3).map(({x,y,kind,size,biome,i})=>
     forestObject(x,y,kind,'young',10051+biome*93+i%3,size,i%4===0?1.3:1,'shrub'));
 }

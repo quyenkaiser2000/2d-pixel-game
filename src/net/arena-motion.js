@@ -1,4 +1,4 @@
-import {traceWalk} from '../engine/walk-collision.js';
+import {clearAxisTurn, traceWalk} from '../engine/walk-collision.js';
 
 export const arenaMap = 'lien-vu';
 
@@ -8,14 +8,7 @@ export function arenaPosition(canWalk, previous, requested, spawn) {
   if (Math.hypot(dx, dy) > 150) return {x:previous.x, y:previous.y};
   const direct = traceWalk(canWalk, previous.x, previous.y, dx, dy, 1);
   if (!direct.blocked) return requested;
-  // Local walking can slide along an edge. Accept either legal axis route around the corner.
-  for (const xFirst of [true, false]) {
-    const first = traceWalk(canWalk, previous.x, previous.y, xFirst ? dx : 0, xFirst ? 0 : dy, 1);
-    if (!first.blocked && !traceWalk(canWalk, first.x, first.y, xFirst ? 0 : dx, xFirst ? dy : 0, 1).blocked) {
-      return requested;
-    }
-  }
-  return direct;
+  return clearAxisTurn(canWalk, previous, dx, dy) ? requested : direct;
 }
 
 export function createArenaPrediction() {

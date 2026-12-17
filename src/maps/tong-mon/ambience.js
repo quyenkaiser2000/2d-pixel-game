@@ -1,8 +1,8 @@
 import {drawStaticSprite} from './static-sprite.js';
-import {canvas,ellipse,pixel,randomFrom} from '../../engine/pixels.js';
+import {canvas} from '../../engine/pixels.js';
 import {ascentLamps,entranceCourt,entranceGateY} from './ascent-layout.js';
-import {outline,path,wash} from './inlay-art.js';
-import {moonLake,moonWaterAt} from './moon-layout.js';
+import {outline,wash} from './inlay-art.js';
+import {drawMoonDetails} from './moon-art.js';
 import {drawTransitStone} from './transit-array.js';
 import {drawAscentInlays,peakInlays,stairGlow} from './peak-inlays.js';
 import {ascentArtBounds,drawAscent} from './mountain-art.js';
@@ -10,7 +10,7 @@ import {courtArenaLayer} from './court-arena.js';
 import {courtGardenLayers} from './court-gardens.js';
 import {courtInlays} from './court-inlays.js';
 
-const moonBounds={x:2280,y:438,w:585,h:440};
+const moonBounds={x:2260,y:435,w:605,h:445};
 export function drawGateGround(ctx) {
   drawAscent(ctx);
   drawAscentInlays(ctx);
@@ -40,32 +40,6 @@ export function drawGateGround(ctx) {
   for(const side of [-1,1]) wash(ctx,1700+side*51,entranceGateY+1,34,21,'#efbd7354');
 }
 
-function drawMoonGround(ctx) {
-  ctx.save();
-  path(ctx,moonLake);
-  ctx.clip();
-  wash(ctx,2572,624,182,122,'#1b355dbe');
-  wash(ctx,2654,626,108,113,'#9cbdf04f');
-  const random=randomFrom(6931);
-  for(let i=0;i<88;i++) {
-    const px=2414+random()*304,py=579+random()*161;
-    if(!moonWaterAt(px,py)) continue;
-    pixel(ctx,px,py,3+random()*17,1,i%5?'#a2c8e149':'#d6e5ed80');
-  }
-  ctx.restore();
-  outline(ctx,moonLake,'#cde0dd90',1.4);
-  for(const [px,py] of [[2428,690],[2676,714],[2710,668],[2474,591]]) {
-    for(let i=0;i<3;i++) {
-      const tx=px+i*6,ty=py+Math.sin(i*3)*4;
-      ellipse(ctx,'#2c606c',tx,ty,4,2);
-      ellipse(ctx,'#85b3ad',tx-1,ty-1,3,1);
-      if(i===1) {
-        pixel(ctx,tx-2,ty-4,4,2,'#d6bdda');
-        pixel(ctx,tx,ty-5,1,2,'#f4eadf');
-      }
-    }
-  }
-}
 
 function overlaps(view,bounds) {
   return view.x<bounds.x+bounds.w && view.x+view.w>bounds.x &&
@@ -77,7 +51,7 @@ export function createSectAmbience(land) {
     ...peakInlays,
     ...[...courtInlays,courtArenaLayer,...courtGardenLayers].map(layer=>({...layer,court:true})),
     {bounds:ascentArtBounds,paint:drawGateGround,motion:stairGlow,scale:2},
-    {bounds:moonBounds,paint:drawMoonGround}
+    {bounds:moonBounds,paint:g=>drawMoonDetails(g),scale:2}
   ].map(layer=>({...layer,image:null}));
   function drawGround(ctx,x,y,w,h,time,reduced,reduceCourt=reduced) {
     const view={x,y,w,h};

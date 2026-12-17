@@ -44,7 +44,9 @@ const wisps=[
   [602,105,62,35,'jade',10],[884,173,213,79,'ice',22],
   [1114,151,49,21,'jade',9],[1583,965,115,43,'dawn',18],
   [1910,420,138,77,'ice',21],[2130,1390,135,77,'jade',20],
-  [930,1530,129,77,'dawn',17]
+  [930,1530,129,77,'dawn',17],[443,1399,109,70,'ice',9],
+  [1762,1732,111,68,'lilac',18],[2226,558,92,60,'dawn',11],
+  [1220,1045,99,68,'ice',17]
 ];
 
 // The lake is frozen. The reflected curtains of light breathe slowly and
@@ -97,27 +99,6 @@ function createIceLight() {
     }
     g.restore();
   };
-}
-
-// Tiny, short-lived streams shed from a snowy bough. A moving crown never
-// drags the already airborne powder. They share the tree's depth and fade.
-export function drawBranchSnow(g,tree,time) {
-  const {x,y,size}=tree;
-  const seed=(Math.floor(x)*37+Math.floor(y)*59)%179;
-  if(seed*100>=graphics.particles*179) return;
-  const age=(time+seed*.35)%(12+seed%12);
-  if(age>2.4) return;
-  const startX=x+size*(seed%2?-1:1)*(9+seed%13),startY=y-size*(37+seed%32);
-  const opacity=g.globalAlpha;
-  for(let i=0;i<5;i++) {
-    const t=(age-i*.13)/(1.38+.12*i);
-    if(t<0 || t>1) continue;
-    const px=startX+13*t+(15+3*i)*t*t+Math.sin(i*7+t*4)*5;
-    const py=startY+(12+3*i)*t+(15-i)*t*t;
-    g.globalAlpha=opacity*.81*Math.sin(t*Math.PI);
-    pixel(g,px,py,i%2+1,1,'#f0faff');
-  }
-  g.globalAlpha=opacity;
 }
 
 export function createSnowAtmosphere() {

@@ -1,3 +1,4 @@
+import {createTransitLight} from '../transit-light.js';
 import {canvas,ellipse,polygon,randomFrom} from '../../engine/pixels.js';
 import {arc,diamond,outline,TAU,wash} from './inlay-art.js';
 import {spawn} from './layout.js';
@@ -192,19 +193,6 @@ function orbit(g,r,a,brightness) {
   }
 }
 
-// A ring of light sweeps across the engraving at touchdown or lift-off.
-function ripple(g,t) {
-  const r=13+82*(1-(1-t)**2);
-  g.globalAlpha=sin(PI*t);
-  arc(g,0,0,r,r*pitch,0,TAU,'#1eaba974',6);
-  arc(g,0,0,r,r*pitch,0,TAU,'#94ffef',1.1);
-  for(let i=0;i<24;i++) {
-    const a=i*TAU/24;
-    outline(g,[ground(r,a),ground(r-(i%3?3:8),a)],ivory,1,false);
-    if(i%3===0) diamond(g,...ground(r,a),2,1.5,jade);
-  }
-}
-
 // The wisps follow the projection of the two ends of a petal, then turn
 // upwards. Fade the tips before they reach a nameplate above the player.
 function wisp(g,a,t) {
@@ -222,68 +210,9 @@ function wisp(g,a,t) {
   diamond(g,px,py,1.2,2.4,ivory);
 }
 
-function column(g,p,out) {
-  // The descending crest touches down just before the wave opens.
-  // On departure the column stretches into the sky before the map fades.
-  const power=sin(PI*p)**1.6;
-  const lift=out?Math.min(1,p*1.42)**2:Math.max(0,1-p*1.9)**2;
-  const h=115+lift*133;
-  const light=g.createLinearGradient(0,0,0,-h);
-  light.addColorStop(0,'#57d4bb50');
-  light.addColorStop(.42,'#238cbf36');
-  light.addColorStop(1,'#64f9ff00');
-  g.globalAlpha=power;
-  wash(g,0,-38,69,116,'#146aa871');
-  polygon(g,light,[[-42,0],[-17,-h*.42],[-7,-h],[7,-h],[17,-h*.42],[42,0]]);
-  const progress=out?p:1-p;
-  for(let i=0;i<21;i++) {
-    const a=i*2.4;
-    const u=cos(a)*39,v=sin(a)*14;
-    const t=(i*.618+progress)%1;
-    const tip=u*(1-.48*t)+sin(t*6+a)*4;
-    g.globalAlpha=power*sin(PI*t);
-    outline(g,[[tip,v-h*t],[tip+(u-tip)*.18,v-h*t+14]],'#86f8da75',.85,false);
-    diamond(g,tip,v-h*t,1.1,2+i%3,i%3?jade:ivory);
-  }
-  // Thin overlapping curtains with a common vanishing point. The edge
-  // facing the light is narrow, the reverse side dissolves into the haze.
-  for(let j=0;j<5;j++) {
-    const edge=[],inner=[];
-    for(let i=0;i<=32;i++) {
-      const t=i/32,a=t*4-progress*3+j*TAU/5;
-      const r=(49-35*t)*(1-.14*sin(t*TAU));
-      const u=r*cos(a),v=-t*h+sin(a)*r*.36;
-      edge.push([u,v]);
-      inner.push([u*.66,v-4*sin(t*PI)]);
-    }
-    g.globalAlpha=power;
-    polygon(g,light,[...edge,...inner.reverse()]);
-    outline(g,edge,light,2.5,false);
-    const crest=Math.round(progress*22)+j%3;
-    outline(g,edge.slice(crest,crest+8),j%2?'#ffda929c':'#91fde6b0',1,false);
-  }
-  const height=lift*175+3;
-  const r=19+(1-lift)*32;
-  g.globalAlpha=power;
-  arc(g,0,-height,r,r*pitch,0,TAU,'#6cbcf88a',4);
-  arc(g,0,-height,r,r*pitch,0,TAU,'#d6ffe6',1);
-  for(let k=0;k<8;k++) {
-    const [u,v]=ground(r,k*sector+progress*2);
-    diamond(g,u,v-height,2,4,k%2?ivory:jade);
-    wash(g,u,v-height,5,9,'#77fbdea1');
-  }
-}
-
 export function createTransitArray() {
-  let at=-Infinity,out=false,light;
-  function start(hero,direction) {
-    if(!hero || Math.hypot((hero.x-x)/radius,(hero.y-y)/(radius*pitch))>1) return false;
-    out=direction==='out';
-    at=performance.now()/1000;
-    return true;
-  }
-
-  const progress=time=>Math.min(1,Math.max(0,(time-at)/(out?.95:1.65)));
+  const {start,progress,drawRipple,drawAir}=createTransitLight(x,y,radius,pitch);
+  let light;
   function draw(g,bounds,time,reduced) {
     if(x+150<bounds.x || x-150>bounds.x+bounds.width ||
       y+64<bounds.y || y-65>bounds.y+bounds.height) return;
@@ -318,19 +247,8 @@ export function createTransitArray() {
     if(!reduced) {
       orbit(g,55,phase*.6,.64+.3*power);
       orbit(g,19,-phase*.86,.42+.42*power);
-      if(p<1) ripple(g,out?Math.max(0,1-p*1.6):Math.max(0,(p-.47)/.53));
+      drawRipple(g,p);
     }
-    g.restore();
-  }
-  // Depth-sort the shaft in front of the eaves and behind every landing
-  // position on the dial. Ground illumination stays below all actors.
-  function drawAir(g,time,reduced) {
-    const p=progress(time);
-    if(reduced || p===1 || p===0) return;
-    g.save();
-    g.translate(x,y);
-    g.globalCompositeOperation='lighter';
-    column(g,p,out);
     g.restore();
   }
   const air={type:'transit-light',x,y:y-40,h:218,overhang:77};

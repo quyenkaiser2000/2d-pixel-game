@@ -1,4 +1,5 @@
-import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
+import {drawWinterTuft} from '../maps/snow-brush.js';
+import {canvas, clamp, pixel, polygon, randomFrom} from '../engine/pixels.js';
 import {graphics} from '../engine/graphics.js';
 import {breezeAt} from './mountain-air.js';
 import {directions, directionReach} from '../characters/directions.js';
@@ -7,7 +8,7 @@ import {createSwordMotes} from './sword-motes.js';
 import {drawSwordWake} from './sword-wake.js';
 
 export function createSnowEffects(ctx, world, hero, reducedEffects) {
-  const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,detailLine,leavesFootprint}=world;
+  const {mapWidth,mapHeight,atOpenRiver,sceneryScale,objects,ground,terrainNoise,surfaceHeightAt,leavesFootprint}=world;
 
   const fxRandom=randomFrom(34822);
   const {burst,accent,drawCombatMotes,updateMotes}=createSwordMotes(ctx,fxRandom,reducedEffects,surfaceHeightAt);
@@ -18,7 +19,7 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
   const waterRipples = Array.from({length:24}, () => ({age:0, life:0}));
   const powder = Array.from({length:295}, () => ({age:0, life:0}));
   const drifts = Array.from({length:60}, () => ({age:0, life:0}));
-  const movingPlants = objects.filter((item)=>item.type==='tree' || item.type==='shrub' || item.type==='tuft');
+  const movingPlants = objects.filter((item)=>item.type==='tree' || item.type==='frostTree' || item.type==='shrub' || item.type==='tuft');
   const snowTile = 4;
   const snowColumns = Math.ceil(mapWidth/snowTile);
   const exposedSnow = new Map();
@@ -170,11 +171,12 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
       stripGroundSnow(wave,x,y,spread,t);
       for (const plant of movingPlants) {
         if (plant.windStamp===wave.stamp) continue;
-        const reach=plant.type==='tree'?25:12;
+        const woody=plant.type==='tree' || plant.type==='frostTree';
+        const reach=woody?25:12;
         const dx=plant.x-x, dy=plant.y-y;
         if (Math.abs(dx*axis.x+dy*axis.y)>reach || Math.abs(dx*axis.lx+dy*axis.ly)>spread+reach*.68) continue;
         plant.windStamp=wave.stamp;
-        plant.swayDuration=plant.type==='tree'?1.28:.96;
+        plant.swayDuration=woody?1.28:.96;
         plant.sway=plant.swayDuration;
         plant.windDirection=axis.x || (plant.x < x ? -.75:.75);
         plant.windStrength=shape.plantForce*(1-t*.28);
@@ -268,11 +270,12 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
     const forward = (shape.start+(shape.reach-shape.start)*progress)*directionReach(axis);
     const sideways = waveCenter(wave,progress);
     const lift = [12,25,11][wave.index];
+    const x=wave.x+axis.x*forward+axis.lx*sideways;
+    const y=wave.y+axis.y*forward+axis.ly*sideways;
+    const base=Math.max(surfaceHeightAt(x,y),wave.baseHeight*(1-progress));
     return {
-      wave, axis, progress,
-      x:wave.x+axis.x*forward+axis.lx*sideways,
-      y:wave.y+axis.y*forward+axis.ly*sideways,
-      z:wave.baseHeight*(1-progress)+5*(1-progress)+lift*Math.sin(progress*Math.PI),
+      wave, axis, progress,x,y,
+      z:base+5*(1-progress)+lift*Math.sin(progress*Math.PI),
       spread:waveWidth(shape,progress)
     };
   }
@@ -339,16 +342,7 @@ export function createSnowEffects(ctx, world, hero, reducedEffects) {
   }
 
   function drawTuft(item) {
-    const {x,y,size}=item;
-    const bend=plantBend(item)*17;
-    ellipse(ctx,'#83969b41',x+1,y,7*size,2);
-    detailLine(ctx,x-4,y,x-8+bend,y-7*size,'#747e6d');
-    detailLine(ctx,x-3,y,x-4+bend*.85,y-10*size,'#929481');
-    detailLine(ctx,x,y,x+1+bend,y-12*size,'#61766d');
-    detailLine(ctx,x+3,y,x+6+bend*.72,y-8*size,'#7a8a75');
-    detailLine(ctx,x+4,y,x+10+bend*.51,y-5*size,'#8b927b');
-    pixel(ctx,x+bend,y-12*size,2,1,'#e4e7d6');
-    pixel(ctx,x-6,y,13,1,'#f4f5ea');
+    drawWinterTuft(ctx,item,plantBend(item));
   }
 
   return {windWaves, impact, scatterPowder, beginSwordWind, update:updateSwordWind, reducedEffects, burst, accent, drawCombatMotes, plantBend, snowOpacity, drawExposedGround, traceSnow, swordFront, drawSwordFront, drawWaterRipples, drawPowder, drawTuft};

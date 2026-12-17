@@ -1,5 +1,7 @@
+import {arrivals} from '../src/npcs/people.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {snowFraming} from '../src/maps/snow-valley.js';
 import {createMap} from '../src/maps/snow-forest.js';
 import {mapWidth,mapHeight} from '../src/maps/lien-vu/layout.js';
 import {hotSpring,snowPass,frozenCrossings,createSnowTrails} from '../src/maps/snow-expansion.js';
@@ -29,10 +31,41 @@ test('Snow hunting pins identify each separate pack and the lake wolf',()=>{
   assert.deepEqual(solo.filter(p=>p.kind==='elite').map(p=>p.name),['Tuyết Lang']);
 });
 
-test('Roaming packs leave the patrol stops, training yard and through trails outside aggro range',()=>{
+test('The snow arrival seal replaces all four training posts and keeps its approaches clear',()=>{
+  assert.deepEqual(map.trainingPosts,[]);
+  assert.ok(!map.objects.some(o=>o.type==='target'));
+  const name='Đài Truyền Tống';
+  const pin=mapMarkers('rung-tuyet',map).find(p=>p.name===name);
+  assert.deepEqual(pin.target,start);
+  const scout=arrivals['rung-tuyet'];
+  const guide={x:start.x+scout.dx,y:start.y+scout.dy};
+  assert.ok(map.canWalk(guide.x,guide.y));
+  assert.equal(map.startTransit(guide,'out'),false);
+  assert.ok(map.startTransit(start,'in'));
+  assert.ok(map.startTransit({x:start.x+60,y:start.y+30},'out'));
+  for(const [x,y] of [[293,292],[480,230],[595,350],[445,402]]) {
+    assert.equal(map.startTransit({x,y},'in'),false);
+    for(let i=0;i<=120;i++) {
+      const u=start.x+(x-start.x)*i/120,v=start.y+(y-start.y)*i/120;
+      assert.ok(map.canWalk(u,v));
+      assert.equal(map.leavesFootprint(u,v),false);
+      assert.equal(map.snowLocation(u,v),name);
+    }
+  }
+  for(const [x,y] of [[395,316],[495,316],[445,258],[445,377]]) {
+    assert.ok(map.canWalk(x,y));
+  }
+  for(const {type,x,y} of map.objects) {
+    if(['tree','rock','shrub','tuft'].includes(type) && map.snowLocation(x,y)===name)
+      assert.ok(map.leavesFootprint(x,y),type);
+  }
+});
+
+test('Roaming packs leave the patrol stops, arrival court and through trails outside aggro range',()=>{
   const trail=createSnowTrails(map.riverX);
-  const stops=[map.spawn,[293,292],[177,304],[702,189],[1207,374],[1171,388],[504,228],
-    ...map.trainingPosts.map(p=>[p.x,p.y])];
+  const scout=arrivals['rung-tuyet'];
+  const stops=[map.spawn,[293,292],[177,304],[702,189],[1207,374],[1171,388],[map.spawn[0]+scout.dx,map.spawn[1]+scout.dy],
+    [295,292],[480,230],[595,350],[445,402]];
   for(const camp of huntCamps.get('rung-tuyet')) {
     const radius=camp.elite?huntLeash:Math.max(85,...camp.attacks.map(a=>a.reach+10));
     for(const [x,y] of camp.points) {
@@ -78,4 +111,54 @@ test('Fords, pass supports and spring have consistent ground contact',()=>{
   assert.ok(!map.leavesFootprint(hotSpring.x,hotSpring.y));
   for(const side of [-1,1]) assert.ok(!map.canWalk(snowPass.x+side*58,snowPass.y));
   for(let y=860;y<=1050;y++) assert.ok(map.canWalk(snowPass.x,y));
+});
+
+test('Paving suppresses snow traces without changing the walkable route',()=>{
+  for(const [x,y] of [map.spawn,[287,292],[480,226],[599,350],[320,295],[445,389],[574,350],[1570,1001],[1208,383],[600,111],[map.riverX(map.bridgeY),map.bridgeY]]) {
+    assert.ok(map.canWalk(x,y),[x,y].join());
+    assert.equal(map.leavesFootprint(x,y),false);
+  }
+  for(const [x,y] of [[278,295],[1570,1095],[445,416],[503,178]]) {
+    assert.ok(map.leavesFootprint(x,y),[x,y].join());
+  }
+});
+
+test('Snow scenery keeps the gate and spring approaches visible at normal zoom',()=>{
+  const {scene,lookUp}=snowFraming({x:snowPass.x,y:snowPass.y+100});
+  assert.deepEqual(snowFraming(start),{scene:1,lookUp:0});
+  assert.ok((.5+lookUp)*360/scene>100+158);
+  assert.ok(lookUp<.2);
+  const bank=hotSpring.y+hotSpring.ry;
+  for(const o of map.objects) {
+    if(o.type==='tree' && Math.abs(o.x-hotSpring.x)<68 && o.y>bank) {
+      assert.ok(o.y-o.size*117>bank);
+    }
+  }
+});
+
+test('Wild plants, stones and tree roots have deterministic locations and depth order',()=>{
+  const positions=m=>m.objects.map(({type,x,y,size})=>[type,x,y,size]);
+  assert.deepEqual(positions(createMap()),positions(map));
+  let y=0;
+  for(const o of map.objects) {
+    assert.ok(o.y>=y);
+    y=o.y;
+    if(['tree','rock','frostTree','crag','beacon','vein'].includes(o.type)) {
+      assert.ok(!map.canWalk(o.x,o.y),o.type);
+    }
+  }
+});
+
+test('Conifers vary between neighbors without changing their trunk collision radius',()=>{
+  const trees=map.objects.filter(o=>o.type==='tree');
+  assert.equal(new Set(trees.map(t=>t.variant)).size,36);
+  assert.equal(new Set(trees.map(t=>t.mirror)).size,2);
+  const nearby=[];
+  for(const tree of trees) {
+    assert.equal(tree.rx,9*tree.size);
+    assert.equal(tree.ry,tree.rx);
+    assert.ok(!nearby.some(other=>other.variant===tree.variant &&
+      Math.abs(tree.x-other.x)<123 && Math.abs(tree.y-other.y)<100));
+    nearby.push(tree);
+  }
 });

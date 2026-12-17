@@ -2422,7 +2422,7 @@ def desktop(page, url):
     page.evaluate("""() => window.addEventListener('hashchange', event => {
       if (window.blockMapHashchange) event.stopImmediatePropagation();
     }, true)""")
-    for id, title in [('rung-tuyet', 'Bãi luyện kiếm'), ('khe-truc', 'Võ Quán Khê Trúc')]:
+    for id, title in [('rung-tuyet', 'Đài Truyền Tống'), ('khe-truc', 'Võ Quán Khê Trúc')]:
         page.evaluate('blocked => { window.blockMapHashchange = blocked; }', id == 'khe-truc')
         choose_map(page, id)
         ready(page, id)

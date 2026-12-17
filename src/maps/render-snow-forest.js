@@ -1,3 +1,7 @@
+import {downstream,riverLength} from './snow-river.js';
+import {createCanopySnow} from '../effects/canopy-snow.js';
+import {paintCourts} from './snow-court-art.js';
+import {snowFraming} from './snow-valley.js';
 import {drawKingArt} from '../effects/king-art.js';
 import {kingArts} from '../npcs/wolf-king.js';
 import {graphics} from '../engine/graphics.js';
@@ -11,11 +15,10 @@ import {gameFont} from '../engine/game-font.js';
 import {directions, directionReach, directionFromVector} from '../characters/directions.js';
 import {swordsmanScale} from '../characters/swordsman-poses.js';
 import {techniques} from '../skills/sword-combo.js';
-import {drawTarget,drawTrainingDamage} from '../npcs/training-target.js';
 import {drawSnowCampCreature} from '../npcs/snow-camp-creatures.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {drawWaterfallFlow} from './snow-glacier.js';
-import {createSnowAtmosphere,drawBranchSnow} from './snow-atmosphere.js';
+import {createSnowAtmosphere} from './snow-atmosphere.js';
 import {mountZoomTarget} from './mount-camera.js';
 import {createViewZoom} from '../engine/view-zoom.js';
 
@@ -23,8 +26,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   renderPixel, project, storyMarks = () => [], camps, manualZoom=()=>1) {
   const {hero,feet}=character;
   const {fight,drawSpiritEffects}=combat;
-  const {trainingPosts}=world;
-  const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,drawSnowScenery}=world;
+  const {mapWidth,mapHeight,atOpenRiver,sceneryScale,ground,objects,drawConifer,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,drawSnowScenery}=world;
   const {windWaves,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
   const {wolf,wolfHome,encounter,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
@@ -32,6 +34,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   const scout=entrancePerson('rung-tuyet',world,campAtlases.entrancePeople,reducedEffects);
   const atmosphere=createSnowAtmosphere();
+  const canopy=createCanopySnow(ctx,world);
 
   function drawSwordTelegraph() {
     if (fight.index<0) return;
@@ -276,47 +279,44 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   let {width:screenWidth,height:screenHeight}=canvasViewport(ctx);
   let width=screenWidth, height=screenHeight;
-  const viewZoom=createViewZoom();
+  const viewZoom=createViewZoom({response:4});
 
   function drawObject(item, cameraCenter, time) {
     if (item.type === 'tree') {
-      const {x,y,size,covers}=item;
+      const {x,y,size}=item;
       const loss=item.snowLoss?snowOpacity(item.snowLoss):0;
-      const art=covers[Math.round(loss*treeCoverLevels)];
       const scaledWidth = 86*size*item.widthScale;
       const scaledHeight = 117*size;
       // The trunk stays rooted while the higher crown shifts slightly with the camera.
       const parallax=clamp((x-cameraCenter)/width,-.5,.5)*.11;
-      const bend=plantBend(item)*.25+parallax;
-      const left = Math.round(x-scaledWidth/2), top = Math.round(y-scaledHeight*.95);
-      const drawnWidth = Math.round(scaledWidth), drawnHeight = Math.round(scaledHeight);
+      const bend=plantBend(item)*.25+parallax+canopy.rebound(item);
+      const top=y-scaledHeight*124/130;
       // Fade foreground trees that overlap the player so the sprite remains readable.
-      const behind = y > hero.y && hero.y-13*swordsmanScale > top && hero.y-42*swordsmanScale < top+drawnHeight;
+      const behind = y > hero.y && hero.y-13*swordsmanScale > top && hero.y-42*swordsmanScale < top+scaledHeight;
       const shift = bend*(y-hero.y+26*swordsmanScale);
       const opacity = behind ? .35+.65*clamp((Math.abs(hero.x-x-shift)-scaledWidth*.21)/(scaledWidth*.21),0,1) : 1;
       ctx.save();
       ctx.globalAlpha *= opacity;
-      if (Math.abs(bend)>.001) {
-        ctx.translate(x,y);
-        ctx.transform(1,0,-bend,1,0,0);
-        ctx.drawImage(art,left-x,top-y,drawnWidth,drawnHeight);
-      } else ctx.drawImage(art,left,top,drawnWidth,drawnHeight);
+      drawConifer(ctx,item,bend,loss,canopy.drawCaps);
       ctx.restore();
-      if (!reducedEffects.matches && graphics.foliage && graphics.particles && loss<.35 && opacity>.95) {
-        drawBranchSnow(ctx,item,time);
-      }
     } else if (item.type === 'rock') {
       drawRock(ctx, item);
     } else if (item.type === "shrub") {
       drawShrub(item);
     } else if (item.type === "tuft") {
       drawTuft(item);
-    } else if (item.type === "target") {
-      drawTarget(ctx,item,reducedEffects.matches);
     } else if (item.type === 'bridgeRail') {
       drawBridgeRail(item.y,ctx,reducedEffects.matches ? 0 : time);
-    } else if (!drawSnowScenery?.(ctx,item,time,reducedEffects.matches,hero)) {
-      drawSnowLandmark(ctx,item,reducedEffects.matches ? undefined : time,hero);
+    } else if (item.type==='frostTree') {
+      const bend=plantBend(item)*.095+canopy.rebound(item);
+      drawSnowScenery(ctx,item,time,reducedEffects.matches,hero,canopy.drawCaps,bend);
+    } else {
+      const lift=(item.type==='sign' || item.type==='beacon')?surfaceHeightAt(item.x,item.y):0;
+      if(lift) { ctx.save();ctx.translate(0,-lift); }
+      if(!drawSnowScenery?.(ctx,item,time,reducedEffects.matches,hero)) {
+        drawSnowLandmark(ctx,item,reducedEffects.matches ? undefined : time,hero);
+      }
+      if(lift) ctx.restore();
     }
   }
 
@@ -349,8 +349,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   const snowCount=()=>Math.max(1,Math.round(180*screenWidth*screenHeight/(viewWidth*viewHeight)));
   const snow = Array.from({length: snowCount()}, newSnowflake);
-  const waterLights = Array.from({length: Math.ceil(mapHeight/12)}, () => ({
-    y:range(0,mapHeight), offset:range(-riverHalfWidth*.53,riverHalfWidth*.53), phase:range(0,6.28)
+  const waterLights = Array.from({length:Math.ceil(riverLength/7)},()=>({
+    start:range(0,riverLength),lane:range(-.83,.83),phase:range(0,6.28),speed:range(6,13),long:random()<.34
   }));
   let lastCenterX=hero.x, lastCenterY=hero.y;
   let vignette=createVignette();
@@ -440,13 +440,15 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       }
     }
     resizeViewport();
-    const zoom=viewZoom({scene:1,mount:mountZoomTarget(hero),user:manualZoom(),
+    const {scene,lookUp}=snowFraming(hero);
+    const zoom=viewZoom({scene,mount:mountZoomTarget(hero),user:manualZoom(),
       fit:Math.max(screenWidth/mapWidth,screenHeight/mapHeight),dt,reduced:reducedEffects.matches});
     width=screenWidth/zoom;
     height=screenHeight/zoom;
     const density=ctx.canvas.width/width;
     const contact={x:hero.x,y:hero.y-surfaceHeightAt(hero.x,hero.y)};
-    let {cx,cy}=centeredView(contact,width,height,mapWidth,mapHeight,density);
+    const focus={x:contact.x,y:contact.y-height*lookUp};
+    let {cx,cy}=centeredView(focus,width,height,mapWidth,mapHeight,density);
     if (graphics.shake && feedbackAge<.12 && wolf.critical && !reducedEffects.matches && Math.hypot(hero.x-wolf.x,hero.y-wolf.y)<150) {
       cx=clamp(cx+Math.cos(feedbackAge*105)*1.7*(1-feedbackAge/.12),0,mapWidth-width);
     }
@@ -458,25 +460,40 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const view={x:cx,y:cy,width,height};
     const sky=atmosphere.frame(time,reducedEffects.matches);
     const heroX=(contact.x-cx)*zoom,heroY=(contact.y-cy-(hero.jumpHeight??0))*zoom;
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
     ctx.drawImage(ground,cx*sceneryScale,cy*sceneryScale,
       width*sceneryScale,height*sceneryScale,0,0,screenWidth,screenHeight);
+    ctx.restore();
     ctx.save();
     ctx.scale(zoom,zoom);
     ctx.translate(-cx,-cy);
     drawExposedGround(cx,cy,width,height);
+    paintCourts(ctx,view);
+    const activeLayers=[];
+    world.drawTransit(ctx,view,time,reducedEffects.matches,activeLayers);
     if (graphics.water && !reducedEffects.matches && cx<1166 && cx+width>1062 && cy<155) drawWaterfallFlow(ctx,time);
-    if (graphics.water && !reducedEffects.matches) for (const glint of waterLights) {
-      const flow = (glint.y + time * 4) % mapHeight;
-      if (flow<cy-1 || flow>cy+height+1) continue;
-      const x=riverX(flow)+glint.offset;
-      if (x<cx-4 || x>cx+width || !atOpenRiver(x,flow)) continue;
-      ctx.globalAlpha = .28 + .11 * Math.sin(time*2+glint.phase);
-      pixel(ctx,x,flow,4,1,'#e2eee7');
+    if(graphics.water && !reducedEffects.matches) for(const glint of waterLights) {
+      const d=glint.start+time*glint.speed;
+      const [x,y]=downstream(d,glint.lane);
+      if(y<cy-12 || y>cy+height+4 || x<cx-15 || x>cx+width+15 || !atOpenRiver(x,y)) continue;
+      const pulse=.5+.5*Math.sin(time*1.78+glint.phase);
+      ctx.globalAlpha=.18+.37*pulse;
+      pixel(ctx,x-1,y,2+pulse*2,1,'#d8fff9');
+      if(glint.long) {
+        for(let i=1;i<=8;i++) {
+          const [a,b]=downstream(d+i,glint.lane+.057*Math.sin(i*.47+glint.phase));
+          if(!atOpenRiver(a,b)) break;
+          ctx.globalAlpha=(1-i/9)*(.13+.19*pulse);
+          pixel(ctx,a,b,1.8,1,'#b2f6ea');
+        }
+      }
     }
     ctx.globalAlpha = 1;
     drawWaterRipples();
     for (const wave of windWaves) if (wave.age < wave.life) traceSnow(wave);
     drawBridgeDeck();
+    canopy.beginFrame(dt,view,reducedEffects.matches,activeLayers);
     atmosphere.drawGround(ctx,view,sky);
     drawSpiritEffects(ctx,project,'back');
     drawWolfTelegraph();
@@ -502,8 +519,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.save();
     ctx.scale(zoom,zoom);
     ctx.translate(-cx,-cy);
-    drawDashGhosts();
-    const activeLayers = [{ y:hero.y, draw:() => { drawAfterimages(); drawHero(); } }];
+    drawDashGhosts(activeLayers);
     if (scout) activeLayers.push({y:scout.y,draw:()=>scout.draw(ctx)});
     for (const mark of storyMarks()) {
       if (mark.x>=cx-60 && mark.x<=cx+width+60 && mark.y>=cy && mark.y<=cy+height+40) {
@@ -518,7 +534,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     for (const mob of camps?.mobs ?? []) {
       if (mob.state==='respawn' || mob.x<cx-40 || mob.x>cx+width+40 || mob.y<cy-15 || mob.y>cy+height+40) continue;
       activeLayers.push({y:mob.y,draw:()=>drawSnowCampCreature(ctx,mob,project,time,{
-        atlases:campAtlases, reduced:reducedEffects.matches, showLabel:mob===nearest, targeted:mob===selected
+        atlases:campAtlases, hero, reduced:reducedEffects.matches, showLabel:mob===nearest, targeted:mob===selected
       })});
     }
     for (const wave of windWaves) {
@@ -526,6 +542,8 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       const front=swordFront(wave);
       activeLayers.push({ y:front.y, draw:() => drawSwordFront(front) });
     }
+    // If both feet coincide, keep the hero in front of the charge.
+    activeLayers.push({y:hero.y,draw:()=>{ drawAfterimages(); drawHero(); }});
     activeLayers.sort((a,b) => a.y-b.y);
     let layer=0;
     for (const item of objects) {
@@ -536,12 +554,12 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       drawObject(item,cx+width/2,time);
     }
     while (layer<activeLayers.length) activeLayers[layer++].draw();
+    canopy.endFrame();
     atmosphere.drawAir(ctx,view,sky,hero);
     drawSpiritEffects(ctx,project,'front');
     drawCombatMotes();
     drawPowder();
     drawHuntFeedback();
-    drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
     ctx.restore();
 
     drawSnowLayer(true,dt,time,scrollX*zoom,scrollY*zoom,heroX,heroY,recoil.axis,recoil.wind);

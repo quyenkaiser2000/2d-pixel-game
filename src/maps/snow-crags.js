@@ -1,119 +1,187 @@
-import {canvas,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
-import {contour,outline,path,wash} from './tong-mon/inlay-art.js';
-import {distantPine} from './tong-mon/van-kiem-trees.js';
+import {clamp,ellipse,pixel,polygon,randomFrom} from '../engine/pixels.js';
+import {contour,outline,wash} from './tong-mon/inlay-art.js';
+import {shoulder,stoneTones} from './snow-cliff-art.js';
+import {dressFoot,footProfile,footSurface} from './snow-cliff-foot.js';
+import {icicle} from './snow-landmarks.js';
 
-const sky='#e9f7ff';
-function cap(g,rim,rng,depth) {
-  const snow=rim.map(([x,y])=>[x,y-depth*(.4+rng()*.6)]);
-  for(const [dy,fill] of [[depth,'#7296b6'],[depth*.57,'#afd0e3'],[0,sky]]) {
-    contour(g,snow.map(([x,y])=>[x,y+dy]),true,.28);
-    g.fillStyle=fill;
+const line=(g,points,color,width=1)=>outline(g,points,color,width,false);
+const mix=([x,y],[u,v],t)=>[x+(u-x)*t,y+(v-y)*t];
+
+// Low, windswept pines on narrow ledges. The leader and shoot positions
+// share the ridge's seed. Needle, snow and bark details use a separate
+// stream so additional flecks cannot change the next rock's silhouette.
+const pineForms=[
+  {stem:[0,-1,3,1,7,6,10],arms:[12,-8,10,-6,1],lift:1},
+  {stem:[0,2,7,6,11,16,15],arms:[-6,12,-8,9,0],lift:.77},
+  {stem:[0,-1,1,-2,2,2,4],arms:[-11,11,-7,6,1],lift:1.1},
+  {stem:[0,3,2,8,5,9,7],arms:[11,7,-9,6,-2],lift:.92}
+];
+const needles=[['#10273a','#1e514e','#488478'],['#10263c','#234764','#54899f'],
+  ['#0e2837','#1b4954','#377469']];
+
+function snowBough(g,tufts,tones,detail) {
+  // The outer fans droop under the load. Keep a dark fringe below the
+  // needles to separate the mantle from the next layer of snow.
+  const lip=[],crest=[];
+  for(const [x,y,r] of tufts) {
+    const h=1.8+detail()*1.7;
+    polygon(g,tones[0],[[x-r,y+2.4],[x-r*.61,y-1],[x,y-h],[x+r*.62,y-.67],
+      [x+r,y+2.3],[x+r*.43,y+1.7],[x+r*.57,y+3.36],[x,y+2.54],[x-r*.6,y+3.4],[x-r*.4,y+2.2]]);
+    ellipse(g,tones[1],x,y+.78,r*.87,1.62);
+    for(let j=0;j<4;j++) pixel(g,x+(detail()-.5)*r*1.62,y+.64+detail()*1.3,1,1,tones[2]);
+    lip.push([x-r*.31,y-.4],[x+r*.26,y+.15+detail()*.7]);
+    crest.push([x-r*.34,y-h],[x+r*.3,y-h+.69*detail()]);
+    if(detail()<.11) icicle(g,x-r*.53,y,.48,2.2+detail()*2.7);
+  }
+  const mantle=[...crest,...lip.reverse()];
+  for(const [dy,c] of [[.79,'#709ebc'],[0,'#bedfec'],[-.77,'#ecfbff']]) {
+    contour(g,mantle.map(([x,y])=>[x,y+dy]),true,.39);
+    g.fillStyle=c;
     g.fill();
   }
-  outline(g,snow.slice(0,3),'#fffef9',.8,false);
+  for(const [x,y] of tufts) {
+    pixel(g,x-1,y-2.5,1+detail()*1.8,1,'#fffff9');
+    pixel(g,x,y-1,1,1,'#d3ebf7');
+  }
 }
 
-// A recessed shoulder, exposed rock planes and a slab of snow all follow
-// the same irregular perimeter. Wall fissures run down the slope.
-function spur(g,x,y,w,d,h,rng) {
-  const lean=w*(rng()-.5)*.55;
-  const a=.29+.48*rng();
-  const corners=[[-1,-.22],[-.68,-.78],[.03,-1],[.76,-.71],[1,-.09],[.77,.66],[.25,.93],[-.43,.85],[-.83,.48]];
-  const ring=(t,s)=>corners.map(([u,v])=>[
-    x+lean*t+w*s*(u+(rng()-.5)*.12),y-t*h+d*s*(v+(rng()-.5)*.25)]);
-  const bottom=ring(0,1),mid=ring(.41,.86),top=ring(1,a);
-  const slope=(rng()-.5)*Math.min(h*.65,w*.9);
-  for(const p of top) p[1]+=slope*(p[0]-x-lean)/w;
-  for(let i=4;i<9;i++) {
-    const j=(i+1)%9;
-    const plane=[top[i],top[j],mid[j],bottom[j],bottom[i],mid[i]];
-    const shade=g.createLinearGradient(x,y-h,x,y+d);
-    shade.addColorStop(0,['#344661','#475c77','#607f99','#7795ae','#8dabc4'][i-4]);
-    shade.addColorStop(.72,['#172947','#293d57','#354f69','#45657d','#52758c'][i-4]);
-    shade.addColorStop(1,'#30455d');
-    polygon(g,shade,plane);
-    g.save();
-    path(g,plane);
-    g.clip();
-    const face=(t,z)=>{
-      const u=z<.59?top:mid, v=z<.59?mid:bottom, f=z<.59?z/.59:(z-.59)/.41;
-      return [0,1].map(k=>(u[i][k]*(1-t)+u[j][k]*t)*(1-f)+(v[i][k]*(1-t)+v[j][k]*t)*f);
-    };
-    for(let q=0;q<7;q++) {
-      const s=rng(),t=rng()*.46;
-      polygon(g,q%2?'#a4d4ed30':'#0d1b3939',[face(s,t),face(s+.08+rng()*.26,t-.1),
-        face(s+.08,t+.29),face(s+.13,t+.38),face(s-.06,.81+rng()*.18),face(s,t+.35)]);
-    }
-    const k=rng()*.45+.14;
-    const cleft=[face(.04,k),face(.5,k+.04),face(.73,k),face(1,k-.09)];
-    outline(g,cleft,'#202e47b8',.87,false);
-    outline(g,cleft.map(([u,v])=>[u,v+1]),'#9ec1d081',.64,false);
-    for(let q=0;q<h*.3;q++) {
-      const [u,v]=face(rng(),rng());
-      pixel(g,u,v,1,1+2*rng(),q%2?'#bbdef746':'#0a203959');
-    }
-    g.restore();
+export function cliffPine(g,x,y,size,side,rng) {
+  const branches=Array.from({length:5},()=>({
+    bend:rng(),shoots:Array.from({length:5},()=>[rng(),rng()])
+  }));
+  const detail=randomFrom(Math.round(branches[0].bend*2147483647));
+  const {stem,arms,lift}=pineForms[Math.floor(detail()*pineForms.length)];
+  const tones=needles[Math.floor(detail()*needles.length)];
+  const slope=(detail()-.5)*.92;
+  const trunk=stem.map((u,i)=>i?[u+slope*i+detail()*2-1,(-5*i+detail()*1.9)*lift]:[0,0]);
+  g.save();
+  g.translate(x,y);
+  g.scale(side*size,size);
+  g.lineJoin='round';
+  ellipse(g,'#40597773',1,0,6,1.57);
+  polygon(g,'#172534',[[-4,.28],trunk[1],[4,.12],[.7,-.27]]);
+  for(const [width,color] of [[2.92,'#152334'],[1.29,'#815940']]) {
+    contour(g,trunk,false,.28);
+    g.lineWidth=width;
+    g.strokeStyle=color;
+    g.stroke();
   }
-  cap(g,top,rng,Math.min(h*.18,2+w*.12));
-  if(h<28) return;
-  for(let i=0;i<5;i++) {
-    const [ax,ay]=top[6], [bx,by]=top[7], f=rng();
-    const u=ax+(bx-ax)*f,v=ay+(by-ay)*f,len=2+rng()*h*.19;
-    polygon(g,'#81bcdfb8',[[u-1.2,v],[u+1,v],[u-.26,v+len]]);
-    outline(g,[[u-.5,v],[u-.4,v+len*.67]],'#e8ffffd1',.6,false);
+  line(g,[mix(trunk[0],trunk[1],.36),trunk[1],mix(trunk[1],trunk[2],.64)],'#d2a978',.63);
+  for(const dx of [-3,2]) {
+    ellipse(g,'#9fbdd1',dx,.36,1.84,.96);
+    ellipse(g,'#ecfaff',dx-.31,-.28,1.56,.7);
   }
-  for(let i=0;i<w*.4;i++) {
-    const u=x+lean+(rng()-.5)*w*a*1.5;
-    pixel(g,u,y-h-d*.09+(rng()-.5)*d*.55,1+rng()*5,1,'#95b2ce86');
+  for(const [i,{bend,shoots}] of branches.entries()) {
+    const [a,b]=trunk[i+2],tip=i===4;
+    const dx=arms[i]*(.75+detail()*.41);
+    const u=a+dx,v=b-(tip?1.6:1.3)+bend*3-1.5;
+    const elbow=[a+dx*.55,b+detail()*1.86];
+    const reach=tip?4.1+detail()*2.1:5.1+detail()*2.72-i*.58;
+    if(!tip) {
+      line(g,[[a,b],elbow,[u,v]],'#182632',1.98);
+      line(g,[elbow,[u-dx*.14,v+1],[u+Math.sign(dx)*reach*.73,v+.52]],'#132531',1.28);
+      line(g,[[a,b-.61],[elbow[0],elbow[1]-.78],[u,v-.7]],'#d8f2fb',1);
+    }
+    const tufts=shoots.map(([rise,r],j)=>{
+      const px=u+(j-2)*reach*.46;
+      const py=v+rise*1.62+Math.abs(j-2)*(tip?1.5:.68)+(j-2)*(bend-.52)*1.22;
+      return [px,py,reach*(.41+r*.21)];
+    });
+    snowBough(g,tufts,tones,detail);
+  }
+  g.restore();
+}
+
+// Break the ridge into an uneven skyline, overlapping buttresses and
+// talus at the foot. Its ground contact follows the same ellipse as movement.
+function buttresses(item,rand) {
+  const {rx,ry,height}=item,blocks=[];
+  const summit=rand()*.6-.3,style=Math.floor(rand()*4),wind=rand()<.5?1:-1;
+  const crest=t=>Math.sqrt(Math.max(0,1-t*t));
+  const bend=wind*(.08+rand()*.25);
+  for(let rank=0;rank<3;rank++) {
+    const count=Math.max(3,Math.round(rx/[44,30,20][rank]+rand()*1.9));
+    let start=-1;
+    for(let i=0;i<count;i++) {
+      const end=i===count-1?1:2*(i+1+(rand()-.5)*.67)/count-1;
+      const t=(start+end)*.5,k=crest(t);
+      const w=Math.min(rx*(1-Math.abs(t))+2,rx*(end-start)*(.63+rand()*.31));
+      start=end;
+      const peak=1-Math.abs(t-summit)*.38;
+      const broken=style===0?.93-.23*Math.sin(4*t+summit):style===1?.63+rand()*.47:
+        style===2?.64+Math.abs(t)*.69:1.02-Math.abs(t)*.49;
+      const rise=clamp(peak*broken*(.88+rand()*.34),.33,1);
+      const y=ry*k*([-.36,.16,.72][rank]+(rand()-.5)*.13);
+      const h=height*k*rise*[1,.63,.25][rank]*(rank?.72+rand()*.63:1);
+      const d=ry*k*[.42,.35,.27][rank];
+      const sharp=rank===0 && (style===3 || i%3===1);
+      const cap=sharp?.28+rand()*.22:.47+rand()*.39;
+      const lean=w*(bend+(rand()-.5)*.54)*(1-.44*Math.abs(t));
+      const tilt=clamp(rand()*.42-.21+bend,-.39,.39)*Math.min(h*.79,w*1.05);
+      blocks.push({x:t*rx,y,w,d,h:Math.max(5,h),lean,cap,tilt,rank,seed:Math.floor(rand()*1e8)});
+    }
+  }
+  return blocks.sort((a,b)=>a.rank-b.rank || a.y+a.d-b.y-b.d);
+}
+
+// Carry the foot across the notches between the front boulders. The
+// top of this narrow band is behind the stone, its bottom touches soil.
+function apron(g,rx,edge,colors) {
+  const top=[],bottom=[];
+  for(let x=-rx;x<=rx;x+=2) {
+    const y=edge(x);
+    top.push([x,y*.68]);
+    bottom.push([x,y]);
+  }
+  if(bottom.at(-1)[0]!==rx) {
+    top.push([rx,0]);
+    bottom.push([rx,0]);
+  }
+  polygon(g,colors[1],[...top,...bottom.toReversed()]);
+  for(let i=1;i<top.length;i++) {
+    const a=top[i-1],b=top[i],c=bottom[i],d=bottom[i-1];
+    const k=Math.floor((Math.sin(a[0]*.23)+1)*1.45);
+    polygon(g,colors[k]+'76',[a,b,c,d]);
   }
 }
 
 export function cragArt(g,item) {
-  const {rx,ry,height}=item,rng=randomFrom(item.x*881+item.y);
-  const ridge=(u)=>Math.sqrt(Math.max(.01,1-u*u));
-  const peak=rng()*.58-.29;
-  // Rear spires emerge through a bank of mist above a lower belt of ledges.
-  for(let pass=0;pass<3;pass++) {
-    const n=Math.max(3,Math.round(rx/[48,31,17][pass]+rng()*2));
-    let start=-1;
-    for(let i=0;i<n;i++) {
-      const end=i===n-1?1:(i+1+(rng()-.5)*.66)*2/n-1;
-      const u=(start+end)/2, t=ridge(u);
-      const w=Math.min(rx*(1-Math.abs(u))+2,rx*(end-start)*(.84+rng()*.39));
-      start=end;
-      const d=Math.max(5,ry*t*(.37+.19*rng()));
-      const x=u*rx,y=(pass-1)*ry*t*.61;
-      const h=height*(.58+.48*rng())*t*(1-.47*Math.abs(u-peak))*[1,.59,.23][pass];
-      spur(g,x,y,w,d,h,rng);
-      if(pass>0 && rng()<.26 && h>18) {
-        const s=.15+rng()*.24;
-        g.save();
-        g.translate(x,y-h-1);
-        g.scale(s*(i%2?-1:1),-s);
-        distantPine(g,rng);
-        g.restore();
+  const {x,y,rx,ry,height}=item;
+  const rand=randomFrom(Math.imul(x+17,y*743+89));
+  const colors=stoneTones[Math.floor(rand()*stoneTones.length)];
+  const blocks=buttresses(item,rand),tips=[];
+  g.lineJoin='round';
+  const edge=footProfile(item);
+  polygon(g,'#20334eb5',Array.from({length:36},(_,i)=>{
+    const a=2*Math.PI*i/36;
+    return [rx*Math.cos(a)*.974,ry*Math.sin(a)*(i<18?.88:.43)];
+  }));
+  // A dark spine joins the separate outcrops, including narrow notches.
+  polygon(g,colors[1],[...blocks.filter(b=>!b.rank).sort((a,b)=>a.x-b.x)
+    .map(b=>[b.x,b.y-b.h*.54]),[rx*.96,0],[0,ry*.6],[-rx*.96,0]]);
+  for(let rank=0;rank<=2;rank++) {
+    if(rank===2) apron(g,rx,edge,colors);
+    for(const b of blocks) {
+      if(b.rank!==rank) continue;
+      const local=randomFrom(b.seed);
+      if(rank) wash(g,b.x+2,b.y,Math.min(b.w*1.35,rx+27-Math.abs(b.x)),b.d*1.32,'#081e38d8');
+      const [u,v]=shoulder(g,b,colors,local,tips,edge);
+      if(b.h>38 && b.w>21 && rank!==2) {
+        // A thin slab split from the main face still leans against its parent.
+        const side=b.lean>0?-1:1;
+        const shard={x:b.x+side*b.w*.48,y:b.y+b.d*.46,
+          w:b.w*(.24+local()*.26),d:b.d*.58,h:b.h*(.33+local()*.49),
+          lean:b.lean*.65,cap:.34+local()*.36,tilt:-side*b.w*.15,rank};
+        shoulder(g,shard,colors,local,tips,edge);
+      }
+      // Pines grow out of the deeper middle terraces. Their root collars
+      // are placed on the projected stone surface, not the point of a peak.
+      if(rank===1 && b.h>16 && b.w*b.cap>10 && Math.abs(u)<rx-9 && local()<.61) {
+        cliffPine(g,u,v,.63+local()*.62,u<0?-1:1,local);
       }
     }
-    if(!pass) wash(g,-rx*.04,-height*.53,rx,height*.63,'#a5dff78a');
+    if(!rank) wash(g,-rx*.09,-height*.44,rx*.98,height*.49,'#8cbcdf6d');
   }
-  for(let i=0;i<47;i++) {
-    const u=rng()*1.96-.98,x=u*rx,y=ry*ridge(u)*(.85+.2*rng());
-    const s=1+5*rng();
-    ellipse(g,'#617b967c',x+1,y+1,s*1.6,s*.68);
-    if(i%4===0) spur(g,x,y,s*1.8,s*.9,s*1.56,rng);
-    else ellipse(g,'#d3e4eb',x,y,s,s*.55);
-  }
-}
-
-const rocks=[];
-export function drawSnowRock(g,{x,y,size}) {
-  const key=Math.abs(Math.round(x+y))%9;
-  if(!rocks[key]) {
-    const img=canvas(90,72),p=img.getContext('2d'),rng=randomFrom(key*7481+345);
-    p.setTransform(2,0,0,2,45,54);
-    spur(p,0,0,14+rng()*3,6+rng()*2,13+7*rng(),rng);
-    spur(p,key%2?-10:10,3,5+rng()*4,3,4+rng()*6,rng);
-    rocks[key]=img;
-  }
-  g.drawImage(rocks[key],x-22.5*size,y-27*size,45*size,36*size);
+  dressFoot(g,-rx,rx,edge,(u,v)=>footSurface(x+u,y+v),colors,53*x+997*y);
+  return tips;
 }

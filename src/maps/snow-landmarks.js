@@ -3,6 +3,8 @@ import {gameFont} from '../engine/game-font.js';
 import {graphics} from '../engine/graphics.js';
 import {beam,column,frontRect,lattice,slab} from './tong-mon/architecture-materials.js';
 import {arc,beveled,contour,diamond,outline,TAU,wash} from './tong-mon/inlay-art.js';
+import {jewel,scroll} from './tong-mon/seal-stone-art.js';
+import {lotusWings} from './tong-mon/mountain-roof.js';
 import {smallSprite} from './tong-mon/static-sprite.js';
 
 const stone={edge:'#26384b',dark:'#3f5265',face:'#667b8f',light:'#9cb6c7',trim:'#d5e6ee'};
@@ -131,7 +133,7 @@ export function drawFrostRoof(g,half,ridge,top,rise,seed) {
 function footing(g,half,depth,width) {
   const p=project;
   wash(g,6,depth*.27,half+17,depth*.8,'#1d3558aa');
-  const contact=[[-half,-9],[half,-9],[half+15,6],[half+10,depth*.58],[-half+9,depth*.59],[-half,depth*.26]];
+  const contact=[[-half,-9],[half,-9],[half+8,6],[half+5,depth*.56],[-half+9,depth*.59],[-half,depth*.26]];
   polygon(g,'#29476355',contact);
   slab(g,p,-half,half,-depth,depth,0,6,stone,6);
   slab(g,p,-half-.5,half+.5,-depth,depth,6,8,stone,6);
@@ -183,16 +185,44 @@ function lamp(g,x) {
   g.restore();
 }
 
+function scrollAt(g,side,x,y,s) {
+  g.save();
+  g.scale(side,1);
+  scroll(g,x,y,s);
+  g.restore();
+}
+
+function lampAt(g,x,y) {
+  g.save();g.translate(x,y);
+  const glass=beveled(0,0,4.9,7.2,2.5);
+  polygon(g,'#f78229',glass);
+  outline(g,glass,ink,1.2);
+  for(const s of [-1,1]) {
+    line(g,[[s*2.8,-6],[s*3.4,0],[s*2.8,6]],'#a53d1d',.7);
+    pixel(g,-4,7*s-1,8,2,ink);
+    pixel(g,-3,7*s-1,6,1,gold);
+  }
+  diamond(g,0,0,3,6,sun);
+  pixel(g,-1,8,2,5,'#ae352d');
+  diamond(g,0,10,1.5,1.8,gold);
+  g.restore();
+}
+
 function shrine(g) {
   footing(g,31,12,11);
   frontRect(g,project,-17,17,-7,8,45,ink);
   slab(g,project,-14,14,-9,1,8,11,stone,1.5);
   ellipse(g,'#1d4356',0,-24,12,12);
   arc(g,0,-24,11.5,11.5,0,TAU,gold,.72);
+  arc(g,0,-24,8,8,0,TAU,'#74cad6',.6);
+  g.save();g.translate(0,-24);
   for(let i=0;i<8;i++) {
-    const a=i*TAU/8;
-    diamond(g,9.9*Math.cos(a),-24+9.9*Math.sin(a),1.3,1.3,ice);
+    g.rotate(TAU/8);
+    diamond(g,0,-9.9,1.35,1.45,ice);
+    diamond(g,0,-5,2.1,3.6,'#818765');
+    diamond(g,0,-5,1.5,3,'#66eed1');
   }
+  g.restore();
   for(const s of [-1,1]) {
     column(g,project,15*s,2,8,43,2.75,cedar,stone);
     trim(g,[[s*11,-34],[s*15,-30],[s*20,-34]],1.1);
@@ -200,8 +230,8 @@ function shrine(g) {
       pixel(g,s*15-3,y,6,2,ink);
       pixel(g,s*15-3,y,6,1,gold);
     }
-    diamond(g,s*15,-20,2,4,gold);
-    diamond(g,s*15,-20,1.3,3,ink);
+    jewel(g,s*15,-21,1.35,3.5,ice);
+    scrollAt(g,s,13,-33,.64);
     lamp(g,26*s);
   }
   beam(g,project,-23,23,1,46,[-15,15],cedar);
@@ -210,17 +240,19 @@ function shrine(g) {
   ellipse(g,ink,0,-12,8.2,2.7);
   ellipse(g,gold,0,-13.3,8,2.65);
   ellipse(g,'#22697b',0,-13.7,6,1.7);
+  for(const s of [-1,1]) {
+    const petal=[[0,-11],[s*5,-13],[s*10,-16],[s*8,-11],[s*3,-9],[0,-9]];
+    polygon(g,'#a86442',petal);
+    outline(g,petal,ink,.9);
+    line(g,petal.slice(0,3),sun,.9);
+  }
+  jewel(g,0,-10,1.9,1.45,ice);
   wash(g,0,-16,14,12,'#50e6ff88');
   roof(g,35,10,-66,26,86);
-  diamond(g,0,-39,5,5,ink);
-  diamond(g,0,-39,3.9,4,gold);
-  diamond(g,0,-39,2.9,3,'#1e5668');
-  diamond(g,0,-39,1.4,1.71,ice);
-  for(const s of [-1,1]) trim(g,[[0,-66],[s*6,-67],[s*9,-71]],1.45);
-  diamond(g,0,-70,5,9,ink);
-  diamond(g,0,-70,4,8,gold);
-  diamond(g,0,-70,3,6,'#327385');
-  diamond(g,0,-70,2,4,ice);
+  lotusWings(g,-39,.29);
+  jewel(g,0,-39,3.3,3.6,ice);
+  lotusWings(g,-69,.38);
+  jewel(g,0,-70,3.8,7.6,ice);
 }
 
 function spiritFire(g,time) {
@@ -230,6 +262,8 @@ function spiritFire(g,time) {
     g.save();
     g.globalCompositeOperation='screen';
     wash(g,0,-20,15+dx,17+dx,'#58eeff99');
+    wash(g,0,-70,13,13,'#67ffec99');
+    wash(g,0,1,17,7,'#66dfff52');
     g.restore();
   }
   contour(g,[[-4,-15],[-5,-20],[-3,-18],[-3,-23],[dx,h],[dx+1,-23],[4,-20],[5,-17],[3,-14],[0,-13]],true,.28);
@@ -310,107 +344,73 @@ function outpost(g) {
   frost(g,[[-29,-69],[-23,-69],[-12,-68],[-7,-66],[-24,-66]],1.5);
   frost(g,[[13,-68],[19,-68],[27,-69],[27,-66],[21,-66]],1.4);
   roof(g,38,15,-111,21,22);
-  diamond(g,0,-112,3,5,gold);
-  diamond(g,0,-112,1.75,3,ink);
-  // Abandoned watch flag. Its torn tail hangs clear of the snow.
-  line(g,[[48,-65],[48,-104]],ink,2.6);
-  line(g,[[47.5,-65],[47.5,-104]],'#b99369',.85);
-  diamond(g,48,-104,2,3.5,gold);
-  polygon(g,'#7c3436',[[49,-102],[58,-99],[67,-100],[73,-98],[68,-95],[70,-93],
-    [64,-94],[68,-89],[59,-91],[56,-89],[49,-92]]);
-  line(g,[[49,-102],[58,-99],[67,-100],[73,-98]],'#e0ae72',1);
-  line(g,[[49,-99],[54,-97],[56,-94],[63,-93]],'#be694f',1.2);
-  diamond(g,54,-96,2,2.5,gold);
-}
-
-// Cracked blue stone spurs, with the cold shaded plane facing east.
-function crag(g,x,y,w,h) {
-  const p=points=>points.map(([u,v])=>[x+w*u,y+h*v]);
-  const shape=p([[-.9,0],[-1,-.28],[-.76,-.8],[-.35,-1],[.3,-.93],[.64,-.67],[1,-.14],[.65,.04],[.1,.1]]);
-  polygon(g,'#304960',shape);
-  polygon(g,'#53748c',p([[-.9,0],[-1,-.28],[-.76,-.8],[-.35,-1],[.04,-.67],[-.2,-.38],[-.11,-.13]]));
-  polygon(g,'#41647d',p([[-.15,-.05],[-.22,-.25],[.05,-.6],[.3,-.93],[.64,-.67],[.41,-.36],[.65,.04]]));
-  line(g,p([[-.91,-.27],[-.41,-.39],[-.22,-.25],[.15,-.34]]),'#2637498c');
-  line(g,p([[-.24,-.29],[.09,-.36],[.25,-.59]]),'#99b4bd9c');
-  const rng=randomFrom(x*731+y*7);
-  g.save();
-  polygon(g,'#1a274022',shape);
-  g.clip();
-  for(let i=0;i<w*1.8;i++) {
-    const u=x+w*(rng()*2-1),v=y-h*rng()*.82;
-    const len=h*(.05+.27*rng());
-    const color=i%2?'#a3cbd551':'#09263b57';
-    line(g,[[u,v],[u-.13*len,v+.34*len],[u-.42*len,v+len]],color,.46+rng());
-    pixel(g,u-1,v,rng()*4,1,color);
+  lotusWings(g,-112,.38);
+  jewel(g,0,-112,2.8,5.7,'#8addd1');
+  // One surviving watch light. The other shutter is boarded up.
+  for(const s of [-1,1]) {
+    jewel(g,45*s,-21,1.65,3.8,s<0?'#7ccebf':'#53747a');
+    scrollAt(g,s,44,-41,.55);
+    line(g,[[s*54,-46],[s*54,-31]],ink,1.8);
+    diamond(g,s*54,-31,2,3,gold);
   }
-  g.restore();
-  frost(g,p([[-.85,-.73],[-.69,-.95],[-.26,-1.09],[.3,-1.04],[.65,-.83],[.8,-.64],[.13,-.77],[-.27,-.68],[-.52,-.74]]),Math.min(3,h*.13));
-}
-
-function cave(g) {
-  const rng=randomFrom(682);
-  wash(g,6,3,68,21,'#152f509e');
-  polygon(g,'#2b455d',[[-57,1],[-54,-39],[-41,-58],[-9,-78],[18,-71],[33,-55],[51,-38],[50,9],[3,14]]);
-  crag(g,7,-57,28,28);
-  crag(g,-22,-45,21,32);
-  crag(g,34,-34,18,25);
-  crag(g,-46,-15,13,36);
-  wash(g,1,-48,54,31,'#08223b8f');
-  const arch=[[-39,6],[-37,-21],[-28,-40],[-18,-46],[0,-54],[14,-49],[27,-41],[33,-24],[40,1],[29,12],[-19,14]];
-  polygon(g,'#162c42',arch);
-  line(g,arch.slice(0,8),'#7198ad',2.2);
-  const abyss=g.createRadialGradient(4,-20,1,4,-20,33);
-  abyss.addColorStop(0,'#050e19');
-  abyss.addColorStop(.72,'#0b1725');
-  abyss.addColorStop(1,'#19354b');
-  polygon(g,abyss,[[-30,8],[-32,-8],[-28,-24],[-17,-38],[-12,-37],[-3,-46],
-    [10,-43],[23,-31],[25,-17],[31,-13],[37,6],[11,12]]);
-  // The floor fades into the mouth, with glancing light on the ice.
-  const floor=g.createLinearGradient(0,-8,0,20);
-  floor.addColorStop(0,'#1f436500');
-  floor.addColorStop(.6,'#4d7896');
-  floor.addColorStop(1,'#a1bfd1');
-  polygon(g,floor,[[-38,-8],[38,-8],[42,13],[27,20],[13,18],[4,21],[-24,17],[-42,13]]);
-  for(let i=0;i<29;i++) pixel(g,-27+rng()*48,1+rng()*15,2+rng()*5,1,'#d7f7fb3d');
-  for(const [x,y,w,h] of [[-41,1,16,34],[-54,4,10,19],[44,-2,14,43],[32,8,11,27],[48,9,12,13],
-    [-29,8,9,21],[-46,10,12,11],[18,13,7,7]]) crag(g,x,y,w,h);
-  // Wind-carved lip casts a second, thinner layer of shadow above the entrance.
-  const lip=[[-44,-44],[-31,-59],[-16,-60],[-4,-66],[12,-61],[25,-57],[37,-42],
-    [24,-48],[16,-48],[7,-52],[-2,-49],[-14,-51],[-22,-47],[-31,-48]];
-  for(let i=0;i<32;i++) {
-    const x=-33+i*2.1,y=-49+Math.abs(x)*.17;
-    icicle(g,x,y,.47+rng()*1.84,3+rng()**2*16);
-  }
-  frost(g,lip,5);
-  for(const [x,y] of [[-27,-45],[-14,-48],[3,-47],[27,-44]]) {
-    for(let i=0;i<3;i++) icicle(g,x+i*1.85,y,.82,5+rng()*8);
-  }
-  for(const side of [-1,1]) {
-    frost(g,[[side*50,8],[side*39,4],[side*31,7],[side*25,12],[side*14,14],
-      [side*20,18],[side*39,19],[side*53,16]],2.55);
-    wash(g,side*25,-7,12,12,'#45cef34a');
-    for(let i=0;i<3;i++) {
-      const x=side*(21+i*2),tip=x+side*(i-1)*3,y=5-i,h=9+8*(i%2);
-      polygon(g,'#3b94bd',[[x-2,y],[tip,y-h],[x+3,y]]);
-      polygon(g,'#85e1eb',[[x-2,y],[tip,y-h],[x,y-h*.36]]);
-      line(g,[[x-1.7,y-3],[tip,y-h]],'#c9ffff',.86);
+  lampAt(g,-54,-21);
+  line(g,[[54,-31],[54,-28],[56,-26]],'#775844',1.1);
+  pixel(g,53,-28,3,1,ink);
+  // A snow-capped lintel marks the boarded entry.
+  const lintel=beveled(0,-39,14,4.4,2);
+  polygon(g,ink,lintel);
+  outline(g,lintel,gold,.89);
+  lotusWings(g,-39,.25);
+  jewel(g,0,-39,2.4,3.4,'#57cbbf');
+  for(const y of [-33,-17]) {
+    for(const s of [-1,1]) {
+      pixel(g,s*11,y,1,1,gold);
+      pixel(g,s*3,y,1,1,gold);
     }
   }
-  for(let i=0;i<4;i++) {
-    const x=-4+(i%2)*5+i*1.5,y=3+i*5;
-    ellipse(g,'#2f4966',x,y,1.85,1.3);
-    for(let j=-1;j<=1;j++) ellipse(g,'#254765',x+j*1.64,y-2.12+Math.abs(j)*.5,.6,.7);
+  line(g,[[48,-65],[48,-104]],ink,2.6);
+  line(g,[[47.5,-65],[47.5,-104]],'#b99369',.85);
+  jewel(g,48,-104,1.6,2.9,gold);
+  pixel(g,46,-68,5,3,ink);
+  pixel(g,46,-68,5,1,gold);
+}
+
+// The hoist stays fixed. Move the embroidery and the torn edge with the folds.
+function watchFlag(g,t=0) {
+  const point=(u,v)=>{
+    const bend=Math.sin(u*.31-t*4.3)+.44*Math.cos(u*.48-t*2.85);
+    return [49+u-.018*u*bend,-101+v+u*(.095+.064*bend)];
+  };
+  const top=row(12,k=>point(k*2,0));
+  const tail=[[22,2],[19,3],[22,5],[19,5.5],[16,5],[20,10],[17,9],[14,8],[11,10],[8,9],[6,8],[3,9],[0,9]];
+  const cloth=[...top,...tail.map(([u,v])=>point(u,v))];
+  g.save();
+  const alpha=g.globalAlpha;
+  polygon(g,'#922f38',cloth);
+  g.clip();
+  for(let i=0;i<12;i++) {
+    const a=i*2,b=a+2;
+    const lit=Math.cos(a*.31-t*4.3);
+    g.globalAlpha=alpha*(.12+Math.abs(lit)*.23);
+    polygon(g,lit<0?'#41192b':'#ff8f52',[point(a,0),point(b,0),point(b,11),point(a,11)]);
   }
+  g.restore();
+  outline(g,cloth,'#472537',.8);
+  line(g,top,gold,.9);
+  line(g,row(7,k=>point(k*2,7)),gold,.75);
+  diamond(g,...point(5,4.3),2.6,2.8,gold);
+  diamond(g,...point(5,4.3),1.5,1.8,'#732f3c');
 }
 
 function sign(g,{boards}) {
   const top=-9-boards.length*12;
-  ellipse(g,'#35506e80',3,1,8,2.6);
+  wash(g,4,1,13,4,'#35506e95');
   slab(g,project,-4,4,-4,4,0,4,stone,1);
   pixel(g,-2,top-4,4,3-top,ink);
   pixel(g,-1,top-4,2,2-top,'#96674b');
-  diamond(g,0,top-4,2.6,4,gold);
-  diamond(g,0,top-4,1.6,2.9,ink);
+  line(g,[[0,-3],[0,top-2]],'#e6ab68',.7);
+  frost(g,[[-5,-1],[-4,-2.2],[-1,-1.5],[1,.3],[-3,.2]],.9);
+  jewel(g,0,top-4,2.3,3.4,'#65d9d9');
   g.font=gameFont(6.8);
   g.textAlign='center';
   g.textBaseline='middle';
@@ -419,10 +419,18 @@ function sign(g,{boards}) {
     const caption=arrow==='←'?arrow+' '+label:label+' '+arrow;
     const w=Math.min(46,Math.max(23,Math.ceil(g.measureText(caption).width*.5)+5));
     const edge=beveled(0,y,w,5.65,2);
-    polygon(g,'#273449',edge);
+    polygon(g,'#123344',edge);
+    polygon(g,'#245266',[[1-w,y-3],[4-w,y-5],[w-4,y-5],[w-1,y-3],[w-1,y-1],[1-w,y-2]]);
     outline(g,edge,'#273347',1.5);
     outline(g,beveled(0,y,w-.8,4.85,1.8),'#be9261',.7);
-    for(const s of [-1,1]) diamond(g,s*(w-2.2),y,1,1.6,gold);
+    for(const s of [-1,1]) {
+      const u=s*(w-2.3);
+      diamond(g,u,y,1.9,2.9,gold);
+      diamond(g,u,y,1.3,2.1,ink);
+      diamond(g,u,y,.82,1.5,ice);
+    }
+    g.fillStyle='#101e34';
+    g.fillText(caption,0,y+1.1,w*2-8);
     g.fillStyle='#fff2cb';
     g.fillText(caption,0,y+.33,w*2-8);
     if(i===0) frost(g,[[-w,-6+y],[-w+3,-7+y],[-w*.42,y-7.5],[-w*.24,y-6.3],[0,y-6],[-w*.66,y-5.5]],.74);
@@ -439,8 +447,7 @@ function bake(width,height,paint) {
 
 const landmarks={
   shrine:bake(104,84,shrine),
-  outpost:bake(158,122,outpost),
-  cave:bake(150,96,cave)
+  outpost:bake(158,122,outpost)
 };
 const signs=new WeakMap();
 
@@ -455,12 +462,20 @@ export function drawSnowLandmark(ctx,item,time,hero) {
   ctx.save();
   ctx.translate(x,y);
   if(hero && hero.y<y) {
-    const h=type==='outpost'?116:type==='shrine'?76:type==='cave'?89:18+item.boards.length*12;
+    const h=type==='outpost'?116:type==='shrine'?76:18+item.boards.length*12;
     const rx=type==='sign'?43:item.rx+5;
     const edge=Math.max(Math.abs(x-hero.x)-rx,y-hero.y-h);
     ctx.globalAlpha*=.36+.64*clamp((edge+6)/13,0,1);
   }
   draw(ctx,0,0);
   if(type==='shrine') spiritFire(ctx,time);
+  if(type==='outpost') {
+    watchFlag(ctx,time);
+    if(graphics.light) {
+      ctx.globalCompositeOperation='screen';
+      wash(ctx,-54,-21,18,18,'#ff9a3abc');
+      wash(ctx,-51,1,16,8,'#ffa84886');
+    }
+  }
   ctx.restore();
 }

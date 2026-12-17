@@ -412,7 +412,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const offMeditation=presence.onMeditation((active,sequence,wait) => combat?.acknowledgeMeditation(active,sequence,wait));
 
   // Người chơi khác vẽ cùng lúc với nhân vật mình: ai đứng trên (y nhỏ hơn) thì vẽ trước.
-  const drawHunts=createHuntRenderer(ctx);
+  const drawHunts=createHuntRenderer(ctx,hero);
   function attach(nextCombat, localRenderer) {
     combat = nextCombat;
     others = createRemoteRenderer(ctx, atlases, effects, combat.dashDuration, renderOptions,
@@ -420,9 +420,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const visible=other=>canSee(other.x,other.y);
     const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
     // Each map paints this layer before hunts, remote actors and the local hero.
-    return {...localRenderer, drawDashGhosts() {
+    return {...localRenderer, drawDashGhosts(depthLayers) {
       combat.drawSwordGround(ctx,project);
-      drawHunts(presence.hunts().filter(visible),renderOptions.project??((x,y)=>[x,y]),lockedId,performance.now());
+      const hunts=presence.hunts().filter(visible),now=performance.now();
+      if(depthLayers) {
+        // In the forest a creature can cross in front of a tree or behind a gate.
+        for(const hunt of hunts) {
+          depthLayers.push({y:hunt.y,draw:()=>drawHunts([hunt],project,lockedId,now)});
+        }
+      } else drawHunts(hunts,project,lockedId,now);
       if (presence.me()) {
         const found=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !groundBySite(site));
         // Bản đồ có việc riêng cho phím E (Linh Trì: Tu Vi) có thể bớt điểm hoặc buộc hiện bảng chọn.

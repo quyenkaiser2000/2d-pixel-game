@@ -10,7 +10,7 @@ export const arrivals={
   'lien-vu':    {tile:1,dx:-54,dy:-8,role:'Người lái đò'},
   'vong-trieu': {tile:2,dx:-52,dy:-20,role:'Lính gác cổng trấn'},
   'sa-mac':     {tile:3,dx:-52,dy:-8,role:'Người dẫn đường sa mạc'},
-  'rung-tuyet': {tile:4,dx:59,dy:-88,role:'Trinh sát Tuyết Lâm'},
+  'rung-tuyet': {tile:4,dx:-77,dy:-61,role:'Trinh sát Tuyết Lâm'},
   'dung-nham':  {tile:5,dx:-56,dy:-8,role:'Hộ pháp Dung Nham'},
   'dong-bang-mach':{tile:6,dx:-66,dy:-8,role:'Trưởng lão Hàn Tinh'},
   'bac-minh':   {tile:7,dx:-56,dy:-8,role:'Tư tế Bắc Minh'},

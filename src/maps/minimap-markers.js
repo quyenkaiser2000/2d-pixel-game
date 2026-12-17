@@ -2,6 +2,7 @@ import {arrivals} from '../npcs/people.js';
 import {groundBranches} from '../characters/mount-stable.js';
 import {craneFlockGuide} from '../characters/crane.js';
 import {huntCamps} from './regional-hunts.js';
+import {arrivalCourt} from './snow-expansion.js';
 import {snowElite} from './snow-camp-layout.js';
 import {tideExchange} from './harvest-sites.js';
 import {kunArena} from './bac-minh/boss-rules.js';
@@ -12,7 +13,7 @@ const residents={
   ferry:'Người giữ đập',fruit:'Người bán quả',fish:'Ngư dân',lotus:'Người bán sen',
   apprentice:'Học việc lò rèn',accountant:'Chưởng quầy',lantern:'Người bán đèn',porter:'Phu khuân vác'
 };
-const names={cave:'Hang Tuyết Lang',shrine:'Miếu đá',outpost:'Trạm gác',hall:'Võ quán',gateTop:'Cổng võ quán'};
+const names={shrine:'Miếu đá',outpost:'Trạm gác',hall:'Võ quán',gateTop:'Cổng võ quán'};
 const snowLabels={shrine:{left:true},outpost:{left:false,dy:-6},gate:{left:false}};
 
 // Keep the symbol on the building and route to the nearest accessible frontage.
@@ -66,6 +67,7 @@ export function mapMarkers(id,world) {
     add({x:kunArena.left,y:(kunArena.top+kunArena.bottom)/2,name:'Vùng Côn Tổ'});
   }
   if(id==='rung-tuyet') {
+    add(arrivalCourt,'site',{left:false,dy:12});
     // Fixed hunting grounds, independent of live scan dots and respawn times.
     // The wolf and lake share one label. Keep every pack even near a landmark.
     add({...world.wolfArena.home,name:'Tuyết Lang'},'elite',{siteName:'Hồ băng',left:false});

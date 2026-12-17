@@ -395,7 +395,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       return false;
     },
     target(){
-      const westBank=hero.x<world.riverX(hero.y)-world.riverHalfWidth;
+      const westBank=hero.x<world.riverX(hero.y)-world.bankWidth(hero.y);
       const mob=hero.hp>0 && !(westBank && enemy.canTarget()) ? camps.closest(hero.x,hero.y,campLockRange) : undefined;
       pvp.cycleTarget({
         available:()=>Boolean(mob) || enemy.canTarget(),

@@ -1,34 +1,38 @@
+import {createSnowTransit} from './snow-transit.js';
+import {drawPassBridge} from './snow-pass-bridge.js';
+import {drawWinterShrub,drawWinterTuft} from './snow-brush.js';
+import {paintHuntGround} from './snow-hunt-ground.js';
+import {paintSnowfield} from './snowfield.js';
+import {paintDrifts} from './snow-drift-art.js';
+import {bankWidth,clearOfRiver,onPassBridge,openWidth,passBridge,riverX} from './snow-river.js';
+import {onPaving,paintCourts} from './snow-court-art.js';
 import {snowQuestCamps} from './snow-camp-layout.js';
-import {drawSnowRock as drawRock} from './snow-crags.js';
+import {drawSnowRock} from './snow-boulders.js';
 import {obstacleQuery, placeWildRocks, valleyLayout, springRadius} from './snow-valley.js';
 import {drawSnowScenery, paintValleyFloor} from './snow-valley-art.js';
 import {drawSnowLandmark} from './snow-landmarks.js';
 import {createSnowBridge} from './snow-bridge.js';
 import {drawSnowIce} from './snow-ice.js';
 import {canvas, clamp, ellipse, pixel, polygon, randomFrom} from '../engine/pixels.js';
-import {snowWidth as mapWidth, snowHeight as mapHeight, createSnowTrails, dryCreekEdge,
-  frozenCrossings, lakeEdge, landmarks, onFrozenCrossing, riverHalfWidth, snowLocation, trailSigns} from './snow-expansion.js';
+import {arrivalCourt,snowWidth as mapWidth, snowHeight as mapHeight, createSnowTrails, dryCreekEdge,
+  lakeEdge, landmarks, onFrozenCrossing, riverHalfWidth, snowLocation, trailSigns} from './snow-expansion.js';
 import {drawGlacierCliff, onMountain, onWaterfallPool} from './snow-glacier.js';
-import {coniferArt} from './snow-conifer.js';
-import {createTrainingTargets} from '../npcs/training-target.js';
+import {createConifers} from './snow-canopy.js';
 import {wash} from './tong-mon/inlay-art.js';
 
 export function createMap(ctx, plantBend) {
+  const transit=createSnowTransit();
   const bridgeY=292;
   const random=randomFrom(3049);
   const range=(a,b)=>a+(b-a)*random();
   const pick=list=>list[Math.floor(random()*list.length)];
 
-  function riverX(y) {
-    return 251 + 39 * Math.sin(y / 101 + 0.7) + 14 * Math.sin(y / 49);
-  }
-
   const trailDistance=createSnowTrails(riverX), valley=valleyLayout();
   const onIce=(x,y)=>lakeEdge(x,y)<.94;
-  const leavesFootprint=(x,y)=>Math.abs(x-riverX(y))>=riverHalfWidth+6 && !onIce(x,y) &&
+  const snowField=(x,y)=>Math.abs(x-riverX(y))>=bankWidth(y)+6 && !onPassBridge(x,y) && !onIce(x,y) &&
     (x<1840 || x>2200 || y<1060 || y>1260 || springRadius(x,y)>1.03);
-  const openRiverHalfWidth=riverHalfWidth*.61;
-  const atOpenRiver=(x,y)=>y>=0 && y<mapHeight && Math.abs(x-riverX(y))<openRiverHalfWidth &&
+  const leavesFootprint=(x,y)=>snowField(x,y) && !onPaving(x,y) && !onMountain(x,y) && !onWaterfallPool(x,y);
+  const atOpenRiver=(x,y)=>y>=0 && y<mapHeight && Math.abs(x-riverX(y))<openWidth(y) && !onPassBridge(x,y) &&
     Math.abs(y-bridgeY)>13 && !onFrozenCrossing(y);
 
   const bridgeX = Math.round(riverX(bridgeY));
@@ -68,147 +72,32 @@ export function createMap(ctx, plantBend) {
   const land = ground?.getContext('2d');
   land?.scale(sceneryScale,sceneryScale);
 
-  function drawTerrain() {
-    const picture = land.createImageData(mapWidth, mapHeight);
-    const rgba = picture.data;
-    const trailStep=3;
-    const trailColumns=Math.ceil(mapWidth/trailStep)+1;
-    const trailRows=Math.ceil(mapHeight/trailStep)+1;
-    const trailDistances=new Float32Array(trailColumns*trailRows);
-    for (let row=0;row<trailRows;row++) {
-      for (let col=0;col<trailColumns;col++) {
-        trailDistances[row*trailColumns+col]=trailDistance(col*trailStep,row*trailStep);
-      }
-    }
-    const grainRow=new Float32Array(mapWidth);
-    for (let y = 0; y < mapHeight; y++) {
-      const stream = riverX(y), path = pathX(y);
-      const trailRow=Math.floor(y/trailStep)*trailColumns;
-      const dy=(y%trailStep)/trailStep;
-      const wind=y*.073+Math.sin(y*.039)*2;
-      if(!(y&1)) for(let x=0;x<mapWidth;x+=2) grainRow[x]=terrainNoise(x,y);
-      const crossingDistance=Math.min(...frozenCrossings.map(crossing=>Math.abs(y-crossing)));
-      for (let x = 0; x < mapWidth; x++) {
-        const grain = grainRow[x & ~1];
-        const drift = Math.sin(x*.032 + wind) * .65
-          + Math.sin(x*.018 - y*.046) * .35;
-        const fleck = (((x * 739 ^ y * 1531 ^ (x * y * 71)) >>> 3) & 7) * .62 - 2;
-        const bank = Math.abs(x-stream);
-        const river = bank + grain * 5;
-        const eastTrail = y<895 ? Math.abs(x-path)+Math.max(0,y-760)*.31 : 100;
-        const westTrail = x<250 && y<350 ? Math.hypot((x - 144) * .47, (y - 292 + Math.sin(x / 55) * 3) * 1.7) : 100;
-        const crossingTrail = x < 560 ? Math.abs(y - bridgeY - Math.sin((x - 290) / 84) * 7) * 2.1 : 100;
-        const key=trailRow+Math.floor(x/trailStep),dx=x%trailStep/trailStep,bottom=key+trailColumns;
-        const d=(trailDistances[key]*(1-dx)+trailDistances[key+1]*dx)*(1-dy)
-          +(trailDistances[bottom]*(1-dx)+trailDistances[bottom+1]*dx)*dy;
-        const trail = Math.min(eastTrail,crossingTrail,westTrail+8,d*1.18) + grain * 7 + drift*2;
-        const light = Math.max(0,1-((x-413)/390)**2-((y-280)/280)**2);
-        const hollow=Math.max(0,1-((x-2105)/490)**2-((y-1305)/392)**2);
-        const shade = Math.floor(grain*12 + drift*6 + fleck) + light*8;
-        let r = 196+shade+light*7+hollow*14, g = 216+shade+hollow*8, b = 231+shade;
-        if (bank > riverHalfWidth && bank < riverHalfWidth+14) {
-          const lip = Math.max(0,1-Math.abs(bank-riverHalfWidth-3-grain*5)/5);
-          r -= 12*lip; g -= 6*lip;
-        }
-        if (trail < 29) {
-          const mix=clamp((26-trail)/13,0,1);
-          const lip=clamp(1-Math.abs(trail-25)/5,0,1);
-          const snow=Math.max(0,grain+.6*drift);
-          r+=lip*14-(29-snow*22)*mix;
-          g+=lip*12-(37-snow*23)*mix;
-          b+=lip*10-(46-snow*29)*mix;
-        }
-        const ice=lakeEdge(x,y)+grain*.13;
-        const creek=dryCreekEdge(x,y)+grain*4;
-        if (ice<1.06) {
-          const rim=clamp((ice-.83)*4,0,1);
-          const band=Math.sin(x*.041-y*.09+grain*2)*4;
-          r=118+shade+rim*82+band;
-          g=170+shade+rim*39+band;
-          b=198+shade+rim*26+band;
-        } else if (creek<29) {
-          const depth=clamp((29-creek)/15,0,1);
-          r-=depth*32;
-          g-=depth*43;
-          b-=depth*48;
-        }
-        if (river < riverHalfWidth) {
-          const edge = Math.sin(y * .09) * 1.5 + terrainNoise(x, y) * 3;
-          if (river > riverHalfWidth*.85 + edge) {
-            r=187+shade; g=211+shade; b=224+shade;
-          } else if (river > openRiverHalfWidth + edge) {
-            r = 129 + shade; g = 172 + shade; b = 196 + shade;
-          } else {
-            const depth = Math.max(0, 1-river/openRiverHalfWidth);
-            const ripple = Math.sin(x*.09 + y*.45) * Math.sin(y*.19) * 6;
-            r = 67 + grain*23 - depth*21 + ripple;
-            g = 113 + grain*27 - depth*28 + ripple;
-            b = 136 + grain*27 - depth*27 + ripple;
-          }
-          if (crossingDistance<19) {
-            const frost=clamp((14-crossingDistance+grain*4+Math.sin(x*.085)*2)/5,0,1);
-            r+=(173+shade-r)*frost;
-            g+=(205+shade-g)*frost;
-            b+=(216+shade-b)*frost;
-          }
-        }
-        const i = (y * mapWidth + x) * 4;
-        rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b; rgba[i + 3] = 255;
-      }
-    }
-    const terrain=canvas(mapWidth,mapHeight);
-    terrain.getContext('2d').putImageData(picture,0,0);
-    land.drawImage(terrain,0,0);
-
-  }
-
-  function scatterTerrain() {
-    const paint = land ? (...args) => pixel(land, ...args) : () => {};
-    for (let i = 0; i < 3200; i++) {
-      const x = range(0, mapWidth), y = range(0, mapHeight);
-      if (!leavesFootprint(x,y)) continue;
-      paint(x, y, range(1, 6), range(1, 2), pick(['#bed0d32c', '#9cafbf28', '#ffffff70', '#edf4ef']));
-    }
-    for (let i = 0; i < 375; i++) {
-      const y = range(0, mapHeight), x = riverX(y) + range(-openRiverHalfWidth+4,openRiverHalfWidth-4);
-      if (!atOpenRiver(x,y)) continue;
-      paint(x, y, range(1, 8), 1, pick(['#adcbd147', '#d0e2dc61', '#2d5a7787']));
-    }
-  }
-
   const objects = [];
   const rocks = [];
   const trees = [];
   const clearings = [[415,306,99],[583,205,67],[143,300,73],[554,475,67],
     [111,119,81],[600,83,67],[1130,147,101],[1205,335,97]];
 
-  const treeCoverLevels=8;
-  const treeSprites=ctx ? Array.from({length:18},(_,i)=>{
-    const seed=i*113+7;
-    const snowy=coniferArt(seed,true,2), bare=coniferArt(seed,false,2);
-    const covers=[snowy];
-    for (let j=1;j<treeCoverLevels;j++) {
-      const blend=canvas(snowy.width,snowy.height), g=blend.getContext('2d');
-      g.globalAlpha=1-j/treeCoverLevels;
-      g.drawImage(snowy,0,0);
-      g.globalCompositeOperation='lighter';
-      g.globalAlpha=j/treeCoverLevels;
-      g.drawImage(bare,0,0);
-      covers.push(blend);
-    }
-    covers.push(bare);
-    return covers;
-  }) : Array(18).fill(undefined);
+  const conifers=createConifers(Boolean(ctx));
 
   function addTree(x, y, size) {
-    if(valley.coversView(x,y,size)) return;
-    const item = { type: 'tree', x, y, size, covers: pick(treeSprites), ry: 9 * size, rx: 9 * size, widthScale: range(.89,1.13) };
+    if(valley.coversView(x,y,size) || !clearOfRiver(x,y,12*size,10*size)) return;
+    const roll=random();
+    const item={type:'tree',x,y,size,ry:9*size,rx:9*size,widthScale:range(.81,1.16)};
+    conifers.plant(item,roll,trees);
     trees.push(item);
     objects.push(item);
   }
 
+  function drawRock(g,item) {
+    if(!item.buried) drawSnowRock(g,item);
+  }
+
   function addRock(x, y, size) {
+    if(onPaving(x,y) || !clearOfRiver(x,y,16*size,8*size)) return;
     const item = { type: 'rock', x, y, size, ry: 7 * size, rx: 14 * size };
+    // Keep both colliders when two nearby boulders share one footprint.
+    item.buried=rocks.some(o=>Math.abs(o.x-x)<4 && Math.abs(o.y-y)<2 && o.size>=size);
     rocks.push(item);
     objects.push(item);
   }
@@ -218,7 +107,7 @@ export function createMap(ctx, plantBend) {
       [622,281,.94],[678,357,1.20],[477,190,1.01],[192,224,1.05],
       [396,436,1.09],[661,182,1.02],[703,254,1.14],[420,103,1.11],[570,131,.88],
       [674,467,1.23],[419,503,1.13],[711,122,1.06]].forEach(([x,y,size])=>{
-      if (!valley.reserved(x,y) && lakeEdge(x,y)>1.10 && !onMountain(x,y,24) && leavesFootprint(x,y) && trailDistance(x,y)>25) addTree(x,y,size);
+      if (!valley.reserved(x,y) && lakeEdge(x,y)>1.10 && !onMountain(x,y,24) && snowField(x,y) && trailDistance(x,y)>25) addTree(x,y,size);
     });
     for (let y = 40; y < mapHeight; y += 47) {
       for (let x = 22; x < mapWidth; x += 47) {
@@ -229,7 +118,7 @@ export function createMap(ctx, plantBend) {
           (ty<800 && Math.abs(tx-pathX(ty))<27) || trailDistance(tx,ty)<32;
         const stand=Math.sin(tx*.013+ty*.015)*Math.sin(ty*.024-tx*.006);
         if (!nearTree && !inClearing && !onTrail && !valley.reserved(tx,ty,17) && lakeEdge(tx,ty)>1.18 &&
-            dryCreekEdge(tx,ty)>32 && leavesFootprint(tx,ty) && !onMountain(tx,ty,32) && random()<.72+stand*.31) {
+            dryCreekEdge(tx,ty)>32 && snowField(tx,ty) && !onMountain(tx,ty,32) && random()<.72+stand*.31) {
           addTree(tx, ty, range(.60, 1.32)+stand*.17);
         }
       }
@@ -242,12 +131,26 @@ export function createMap(ctx, plantBend) {
       [1178,176,1.14],[1017,352,.80],[1142,420,.83],[1331,469,1.05],[1222,561,.81],
       [1312,604,.92],[1231,707,1.03],[1194,856,1.09],[910,788,.98],[360,744,.91],
       [76,166,.97],[171,130,.77],[69,487,1.05]].forEach(([x,y,size])=>{
-      if (!valley.reserved(x,y) && lakeEdge(x,y)>1.01 && !onMountain(x,y,15) && leavesFootprint(x,y) && trailDistance(x,y)>18 &&
+      if (!valley.reserved(x,y) && lakeEdge(x,y)>1.01 && !onMountain(x,y,15) && snowField(x,y) && trailDistance(x,y)>18 &&
           !landmarks.some(item=>Math.abs(x-item.x)<item.rx && Math.abs(y-item.y)<item.ry)) addRock(x,y,size);
     });
     placeWildRocks(addRock,(x,y)=> (x>1380 || y>870) && !valley.reserved(x,y,18) &&
-      !onMountain(x,y,24) && leavesFootprint(x,y) && trailDistance(x,y)>35 &&
+      !onMountain(x,y,24) && snowField(x,y) && trailDistance(x,y)>35 &&
       ![trees,rocks].some(list=>list.some(o=>Math.abs(o.y-y)<22 && Math.abs(o.x-x)<36)));
+    // A projected crown can cover the trail many steps north of its
+    // root. Keep the outer needles but let the ruts show through.
+    for(const tree of trees) {
+      for(let rise=25;rise<tree.size*108;rise+=8) {
+        if(trailDistance(tree.x,tree.y-rise)<13) {
+          tree.size=Math.min(tree.size,Math.max(.45,(rise-6)/108));
+          break;
+        }
+      }
+      if(tree.y>=1236 && tree.y<=1365 && Math.abs(tree.x-2020)<=69) {
+        tree.size=Math.min(tree.size,(tree.y-1235)/128,.52);
+      }
+      tree.rx=tree.ry=9*tree.size;
+    }
     objects.sort((a, b) => a.y - b.y);
   }
 
@@ -285,7 +188,7 @@ export function createMap(ctx, plantBend) {
   function drawForestFloor() {
     for (let i=0;i<1350;i++) {
       const x=range(5,mapWidth-5), y=range(3,mapHeight-6);
-      const bank=Math.abs(x-riverX(y)), onTrail=Math.abs(x-pathX(y))<21;
+      const bank=Math.abs(x-riverX(y)), onTrail=trailDistance(x,y)<21;
       if (!leavesFootprint(x,y) || dryCreekEdge(x,y)<23 ||
           (Math.abs(y-bridgeY)<14 && bank<bridgeHalfLength+6)) continue;
       if (random()<.3 && !onTrail) {
@@ -297,46 +200,52 @@ export function createMap(ctx, plantBend) {
         pixel(land,x,y,1+random()*3,1,pick(['#9fb1b64e','#a9a08f59','#5d6a6e31','#fffaf0aa']));
       }
     }
-    for (let i=0;i<270;i++) {
-      const y=range(5,mapHeight-5);
-      if (Math.abs(y-bridgeY)<15 || onFrozenCrossing(y)) continue;
-      const sign=random()<.5?-1:1, x=riverX(y)+sign*range(openRiverHalfWidth+2,riverHalfWidth-1);
-      const w=range(2,8), h=range(1,3);
-      polygon(land,'#c1d9e3',[[x-w,y],[x-w*.4,y-h],[x+w*.72,y-h],[x+w,y],[x+w*.25,y+h],[x-w*.48,y+h]]);
-      pixel(land,x-w*.5,y-h,w*.85,1,'#e0eaeb');
-    }
+
   }
 
   function drawExpansionFloor() {
     drawSnowIce(land,riverX,mapHeight,bridgeY);
-    for (let i=0;i<13;i++) {
-      const x=142-Math.max(0,i-4)*3+(i%2===0?-3:3), y=279-i*10;
-      ellipse(land,'#8fa9bb',x,y+2,2.5,2);
-      for (const dx of [-2,0,2]) pixel(land,x+dx,y,1,1,'#8fa9bb');
-    }
     drawGlacierCliff(land);
   }
 
   function drawShrub(item) {
-    const {x,y,size} = item;
-    ellipse(ctx,'#7b92a665',x+2,y,11*size,3*size);
-    const sway=plantBend(item)*16;
-    const stems=[[-8,-9,-5,-7],[-3,-15,-3,-9],[2,-12,6,-15],[8,-10,5,-5],[-10,-5,-8,-4]];
-    for (const [a,b,c,d] of stems) {
-      const jointX=x+a*size*.48+sway*.3, jointY=y+b*size*.46;
-      detailLine(ctx,x,y,jointX,jointY,'#655b57');
-      detailLine(ctx,jointX,jointY,x+a*size+sway,y+b*size,'#837067');
-      detailLine(ctx,jointX,jointY,x+c*size+sway,y+d*size,'#987c70');
-      pixel(ctx,x+a*size+sway,y+b*size,2,1,'#f5f4e9');
-      if (a===2 || a===-3) pixel(ctx,x+c*size+sway,y+d*size,2,2,'#aa6258');
-    }
-    pixel(ctx,x-4*size,y,8*size,1,'#f1f3eb');
+    drawWinterShrub(ctx,item,plantBend(item));
   }
 
+  function plantUndergrowth() {
+    // A separate seed keeps the obstacle map identical in a headless world.
+    const rand=randomFrom(19534);
+    for(let i=0;i<1090;i++) {
+      const root=trees[i];
+      const x=root?root.x+(rand()<.5?-1:1)*(12+rand()*15):rand()*mapWidth;
+      const y=root?root.y+rand()*11:rand()*mapHeight;
+      if(!leavesFootprint(x,y) || trailDistance(x,y)<20 || dryCreekEdge(x,y)<30 ||
+        (x<515 && Math.abs(y-bridgeY)<22) || (root && rand()<.62) || valley.reserved(x,y)) continue;
+      const type=rand()<(root ? .54 : .28)?'shrub':'tuft';
+      const size=.59+rand()*.54;
+      objects.push({type,x,y,size});
+    }
+  }
+
+  const shadows=new WeakMap();
   function drawTreeShadow(tree) {
     const x = tree.x, y = tree.y, s = tree.size;
     land.save();
     land.translate(x,y);
+    // Cast the crown down-slope from the trunk, then soften its contact patch.
+    const source=tree.model.full;
+    if(!shadows.has(source)) {
+      const mask=canvas(86,117),g=mask.getContext('2d');
+      g.drawImage(source,0,0,86,117);
+      g.globalCompositeOperation='source-in';
+      g.fillStyle='#2b477332';
+      g.fillRect(0,0,86,117);
+      shadows.set(source,mask);
+    }
+    land.save();
+    land.transform(.55*s*tree.widthScale*tree.mirror,-.13*s*tree.mirror,-.53*s,-.24*s,0,0);
+    land.drawImage(shadows.get(source),-43,-117*124/130);
+    land.restore();
     land.rotate(.42);
     wash(land,22*s,0,56*s,17*s,'#3b5a8696');
     wash(land,2*s,0,19*s,8*s,'#2c496da8');
@@ -349,71 +258,75 @@ export function createMap(ctx, plantBend) {
 
   function drawBridgeDeck(scene=ctx) {
     bridgeDeck.deck(scene,bridgeX,bridgeY);
+    drawPassBridge(scene,passBridge.x,passBridge.y);
   }
 
   function drawBridgeRail(y,scene=ctx,time=0) {
     bridgeDeck.drawRail(scene,bridgeX,y,y<bridgeY,time);
   }
-  if (ctx) drawTerrain();
-  scatterTerrain();
   placeObjects();
+  plantUndergrowth();
+  const blocked=obstacleQuery([...trees,...rocks,...landmarks,...valley.solids],mapWidth,mapHeight);
   if (ctx) {
+    paintSnowfield(land,mapWidth,mapHeight,trailDistance);
+    paintDrifts(land,{mapWidth,mapHeight,objects:[...objects,...valley.objects],trailDistance,leavesFootprint,riverX});
     drawForestFloor();
-    paintValleyFloor(land,valley.objects,trailDistance,leavesFootprint);
+    paintHuntGround(land,trailDistance,leavesFootprint);
+    paintValleyFloor(land,valley.objects,trailDistance,leavesFootprint,riverX,blocked);
     for (const tree of trees) drawTreeShadow(tree);
-    for (const rock of rocks) ellipse(land, '#7f98ae55', rock.x + 9*rock.size, rock.y, 20*rock.size, 5*rock.size);
     for (const tree of trees) drawGrass(tree.x + range(-7, 10), tree.y + 2, 26, 20 * tree.size, false);
     for (let i = 0; i < 360; i++) {
       const x = range(8, mapWidth - 8), y = range(8, mapHeight - 8);
-      if (Math.abs(x - pathX(y)) > 24 && Math.abs(y-bridgeY) > 18) drawGrass(x,y, range(3, 15), range(5, 13), true);
+      if (trailDistance(x,y)>21 && (x>540 || Math.abs(y-bridgeY)>18)) drawGrass(x,y, range(3, 15), range(5, 13), true);
     }
     drawExpansionFloor();
   }
-  for (const [x,y,size] of [[382,270,.9],[411,356,1.1],[467,319,.88],[513,345,.84],
-    [500,247,1.1],[325,285,.92],[552,292,.7],[198,310,1],[321,226,1],[594,330,1],
+  for (const [x,y,size] of [[198,310,1],[321,226,1],
     [561,456,1.2],[625,222,1.1],[143,313,.84],[281,362,.9],[356,470,.86],
     [430,151,1.1],[695,389,1],[775,215,1],[119,422,1.1],[181,128,.84]]) {
     if (leavesFootprint(x,y) && !valley.reserved(x,y)) objects.push({type:'shrub',x,y,size});
   }
-  for (const [x,y,size] of [[418,308,.9],[424,328,1],[465,307,1.15],[477,325,1.25],
-    [491,334,.86],[513,300,.85],[528,318,1.12],[389,305,1],[376,313,.8],
-    [338,285,1.1],[324,296,.95],[310,258,1.1],[311,315,.9],[202,292,1.1],
-    [192,306,.83],[580,451,1.2],[535,482,1],[419,193,.9],[495,224,1.14]]) {
+  for (const [x,y,size] of [[310,258,1.1],[202,292,1.1],[192,306,.83],
+    [580,451,1.2],[535,482,1],[419,193,.9],[518,214,1.14]]) {
     if (leavesFootprint(x,y) && !valley.reserved(x,y)) objects.push({type:'tuft',x,y,size});
   }
   objects.push({type:'bridgeRail',x:bridgeX,y:bridgeY-bridgeHalfWidth},
     {type:'bridgeRail',x:bridgeX,y:bridgeY+bridgeHalfWidth});
-  const trainingPosts=createTrainingTargets([[395,316],[495,316],[445,258],[445,377]],'snow');
-  objects.push(...landmarks,...trailSigns,...trainingPosts,...valley.objects);
+  objects.push(...landmarks,...trailSigns,...valley.objects);
   objects.sort((a,b) => a.y - b.y);
-  const blocked=obstacleQuery([...trees,...rocks,...landmarks,...valley.solids],mapWidth,mapHeight);
 
   function canWalk(x, y, flight=false) {
     if (!(x>=16 && x<=mapWidth-16 && y>=20 && y<=mapHeight-18)) return false;
     if (onMountain(x,y,5) || onWaterfallPool(x,y)) return false;
-    if (flight!==true && Math.abs(x-riverX(y))<riverHalfWidth && Math.abs(y-bridgeY)>7 && !onFrozenCrossing(y)) return false;
+    if(flight!==true) {
+      const dx=Math.abs(x-passBridge.x);
+      if(Math.abs(y-passBridge.y)<passBridge.halfLength-2 && dx>passBridge.halfWidth && dx<22) return false;
+      if(Math.abs(x-riverX(y))<bankWidth(y) && Math.abs(y-bridgeY)>7 &&
+        !onFrozenCrossing(y) && !onPassBridge(x,y)) return false;
+    }
     return !blocked(x,y,flight===true);
   }
 
   function createOverview() {
     const overview=canvas(mapWidth,mapHeight),g=overview.getContext('2d');
     g.drawImage(ground,0,0,mapWidth,mapHeight);
+    paintCourts(g);
     drawBridgeDeck(g);
     for(const item of objects) {
-      const {type,x,y,size}=item;
-      if(type==='tree') {
-        const w=86*size*item.widthScale,h=117*size;
-        g.drawImage(item.covers[0],x-w/2,y-h*.95,w,h);
-      } else if(type==='rock') drawRock(g,item);
+      const {type,y}=item;
+      if(type==='tree') conifers.draw(g,item);
+      else if(type==='rock') drawRock(g,item);
+      else if(type==='shrub') drawWinterShrub(g,item,0);
+      else if(type==='tuft') drawWinterTuft(g,item,0);
       else if(type==='bridgeRail') drawBridgeRail(y,g);
-      else if(['cave','shrine','outpost'].includes(type)) drawSnowLandmark(g,item);
+      else if(['shrine','outpost','sign'].includes(type)) drawSnowLandmark(g,item);
       else drawSnowScenery(g,item,0,true);
     }
     return overview;
   }
 
-  return {createOverview,mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps:snowQuestCamps,
+  return {createOverview,startTransit:transit.start,drawTransit:transit.draw,mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts:[], drawConifer:conifers.draw, riverX, terrainNoise, chapterCamps:snowQuestCamps,
     surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, drawSnowScenery, detailLine, range, pick, canWalk,
     wolfArena:{home:{x:885,y:172}, start:{x:700,y:172}, patrol:[{x:920,y:158},{x:850,y:186}], contains:(x,y)=>lakeEdge(x,y)<1},
-    spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};
+    spawn:[arrivalCourt.x,arrivalCourt.y], leavesFootprint, onIce, snowLocation, atOpenRiver,riverHalfWidth,bankWidth,openWidth};
 }

@@ -3115,7 +3115,7 @@ function interactWithItemPoint(site) {
     if (result) hud.showStatus('Đã thu thập '+site.name+'.');
   }).catch(error=>hud.showStatus(error.message)).finally(()=>{harvesting=false;});
 }
-// Hang Tuyết Lang ở Rừng Tuyết (wolfArena.home của bản đồ).
+// Tuyết Lang tuần tra trên hồ băng ở Rừng Tuyết.
 const snowWolfDen={map:'rung-tuyet',name:'Tuyết Lang',points:[[885,172]]};
 async function guideToItemPoint(point, hunt) {
   if (!point) return;

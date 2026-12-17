@@ -1,3 +1,4 @@
+import {drawWildDetails} from '../npcs/snow-wild-art.js';
 import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
 
@@ -18,7 +19,7 @@ const hardColors={
   'khe-truc':'#e7e7cb', 'rung-tuyet':'#d3ebff', 'lien-vu':'#8be6c8', 'sa-mac':'#f9cf8a', 'dung-nham':'#ffac79', 'vong-trieu':'#99e8ff'
 };
 
-export function createHuntRenderer(ctx) {
+export function createHuntRenderer(ctx,hero) {
   const images=new Map();
   return (hunts,project,locked,now)=>{
     for (const hunt of hunts) {
@@ -75,8 +76,17 @@ export function createHuntRenderer(ctx) {
           // Chỉ cắt một khung của sprite sheet, không vẽ cả tấm.
           const [row,frame]=sheetFrame(hunt,now);
           const height=Math.round(size*sheet.cellHeight/sheet.cellWidth);
-          ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
-            -size/2,-height+bob+6,size,height);
+          if(species.area==='rung-tuyet') {
+            // Keep the fur, armour and tusks on the same pixel grid as the base pose.
+            ctx.translate(0,bob);
+            ctx.scale(size/sheet.cellWidth,height/sheet.cellHeight);
+            ctx.drawImage(image,frame*64,row*48,64,48,-32,-38,64,48);
+            if(!hunt.flash) ctx.filter='none';
+            drawWildDetails(ctx,species.id,row,frame);
+          } else {
+            ctx.drawImage(image,frame*sheet.cellWidth,row*sheet.cellHeight,sheet.cellWidth,sheet.cellHeight,
+              -size/2,-height+bob+6,size,height);
+          }
         } else {
           const height=Math.round(size*image.naturalHeight/image.naturalWidth);
           const lean=hunt.phase==='windup' ? -2-4*progress(hunt) : hunt.phase==='recovery' ? 3 : 0;
@@ -87,13 +97,25 @@ export function createHuntRenderer(ctx) {
       }
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
-      const top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
+      let top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
+      const named=locked===hunt.id || species.elite || species.leader;
+      if(species.area==='rung-tuyet' && hero) {
+        const dx=Math.abs(hero.x-x),dy=hero.y-y;
+        if(named) {
+          if(dx<92 && top>dy-71 && top<dy+9) top=dy-71;
+        } else {
+          // An ordinary creature only needs a short bar. Keep it tied to
+          // its feet when the two actors overlap instead of moving with the hero.
+          top=Math.round(-size*.44)-2;
+          if(dx<46 && top>dy-68 && top<dy-24) top=7;
+        }
+      }
       ctx.fillStyle='#15232d';
       ctx.fillRect(-size*.35,top,size*.7,4);
       ctx.fillStyle=locked===hunt.id?'#ffcb83':'#c85b59';
       ctx.fillRect(-size*.35+1,top+1,(size*.7-2)*hunt.hp/hunt.maxHp,2);
       drawHuntMark(ctx,-size*.35-6,top+2,hunt.mutant,species.elite);
-      if (locked===hunt.id || species.elite || species.leader) {
+      if (named) {
         ctx.textAlign='center';
         ctx.font='bold 11px system-ui';
         ctx.strokeStyle='#13232e';

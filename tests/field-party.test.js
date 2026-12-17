@@ -1,3 +1,4 @@
+import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
@@ -92,6 +93,9 @@ test('team hunt and wolf grant one eligibility per participant, no idle share',a
   const hunts=createRegionalHunts(new Map([[a.map,()=>true]]),{
     store:async(source,event,ids)=>{events.push(ids);},notify(){},hitPlayer(){}
   });
+  // Stand the whole team next to the first pack on the expanded snow map.
+  const [x,y]=chapterCamps['han-nha-thu'].spawns[0];
+  for(const p of [a,b,c]) Object.assign(p.state,{x:x-12,y});
   const mob=hunts.nearby(a.map,a.state).find(e=>e.key==='han-nha-thu:1');
   b.stats.attack=120;
   assert.ok(mob.hit(a,.6,at));

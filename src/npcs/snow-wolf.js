@@ -358,7 +358,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     dash.requested=0;
     resetJump();
     hero.stride=0;
-    showStatus('Bãi luyện kiếm');
+    showStatus(world.snowLocation?.(hero.x,hero.y) ?? 'Rừng Tuyết');
   }
 
   function snapAtHero(wasDashing) {
@@ -572,7 +572,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     combat.updateHUD();
     for (const ghost of dashGhosts) ghost.life=0;
     input.clear();
-    showStatus('Bãi luyện kiếm');
+    showStatus(world.snowLocation?.(hero.x,hero.y) ?? 'Rừng Tuyết');
     updateEncounterHUD();
   }
 

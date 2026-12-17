@@ -1,16 +1,16 @@
 import {randomFrom} from '../engine/pixels.js';
-import {hotSpring, snowPass, trailSigns} from './snow-expansion.js';
+import {arrivalLamps,hotSpring, snowPass, trailSigns} from './snow-expansion.js';
 import {snowClearings} from './snow-camp-layout.js';
 
 // Horizontal runs describe connected outcrops. Thickness is the footprint
 // on the ground plane, distinct from the height of the visible rock face.
 const ranges=[
   [1820,186,215,58,238],[2078,190,220,75,301],[2315,212,196,74,254],[2528,308,149,88,324],
-  [2480,789,154,68,173],[2167,654,165,54,138],
+  [2480,789,154,68,173],[2167,654,165,54,59],
   [1446,580,136,55,115],[1364,939,135,46,89],[1754,929,120,40,114],
   [2026,1087,132,36,87],[2480,1277,160,61,148],[2245,1604,67,34,76],
-  [1593,1297,141,49,118],[1200,1303,92,40,94],
-  [794,684,196,56,130],[721,1128,108,48,120],[538,1486,142,44,97],
+  [1577,1323,141,49,118],[1200,1303,92,40,94],
+  [794,684,196,56,130],[721,1128,108,48,120],[538,1486,142,44,49],
   [765,1832,222,57,118],[1328,1892,196,53,100],[2060,1650,93,32,67],
   [2446,1852,181,77,218],[10,611,49,33,68]
 ];
@@ -49,7 +49,7 @@ export function valleyLayout() {
     [1385,996,1.04,-1],[1750,986,.98,1],[1769,1190,.91,-1],[1885,1101,1.1,1],
     [2198,1110,1.06,1],[2111,1256,.71,1],[2257,1341,1.33,1],[2010,1408,.92,-1],
     [895,1394,1.63,1],[776,1474,.98,-1],[1109,1538,.94,1],[704,1698,1.13,-1],
-    [1153,1663,.87,-1],[1728,1778,1.18,-1],[2195,1699,1.13,1],[393,1695,.84,-1]
+    [1153,1663,.87,-1],[1728,1778,.44,-1],[2195,1699,1.13,1],[393,1695,.84,-1]
   ];
   for(const [u,v,size,lean] of trees) {
     const kind=u===895?'elder':(v>1030 && u>1700 || u===383 || u===841?'plum':'rime');
@@ -57,11 +57,11 @@ export function valleyLayout() {
   }
   for(const [u,v,size] of [[1817,320,.9],[1933,298,1.6],[2019,481,.83],[1830,503,.47],
     [2051,303,.63],[1678,258,1.01],[2158,534,.81],[2485,446,1.21],[2391,852,.54],
-    [1364,230,.6],[1194,189,.52],[669,639,.46],[1623,829,.41],[1647,1365,.51],[1228,1350,.45],
+    [1364,230,.6],[1194,189,.52],[669,639,.46],[1623,829,.41],[1647,1383,.51],[1228,1350,.45],
     [1135,992,.56],[1285,974,.75],[1301,1093,.42]]) {
-    add('vein',u,v,24*size,9*size,{size,cullHeight:94*size});
+    add('vein',u,v,24*size,9*size,{size,cullHeight:94*size,cullBelow:27*size});
   }
-  for(const [u,v] of [[352,375],[545,375],[419,754],[1284,839],[1088,462],[1691,381],
+  for(const [u,v] of [...arrivalLamps,[419,754],[1284,839],[1088,462],[1691,381],
     [2013,374],[2231,932],[1942,1287],[2103,1552],[1735,1552],[1030,1478],[846,1475],
     [617,1268],[394,1766],[596,914],[650,360],[938,395]]) {
     add('beacon',u,v,6,4);
@@ -94,6 +94,30 @@ export function valleyLayout() {
       Math.abs(x-u)<w+size*33);
   }
   return {objects,solids,reserved,coversView};
+}
+
+// Hold the horizon steady through each clearing. The wide part of the view
+// starts on the approach, before the gate finial or ancient crown reaches it.
+const vistas=[
+  [snowPass.x,snowPass.y+66,114,90,145,.18,.145],
+  [hotSpring.x,hotSpring.y+63,155,89,130,.115,.09],
+  [895,1464,131,99,162,.29,.18],
+  [1208,375,85,50,105,.09,.06],
+  [934,168,207,104,122,.12,0],
+  [1970,399,155,77,135,.115,.065]
+];
+
+export function snowFraming({x,y}) {
+  let wide=0,lookUp=0;
+  for(const [cx,cy,rx,ry,blend,zoom,look] of vistas) {
+    const dx=Math.max(0,Math.abs(x-cx)-rx),dy=Math.max(0,Math.abs(y-cy)-ry);
+    if(dx>=blend || dy>=blend) continue;
+    const t=Math.max(0,1-Math.hypot(dx,dy)/blend);
+    const weight=t*t*(3-2*t);
+    wide=Math.max(wide,weight*zoom);
+    lookUp=Math.max(lookUp,weight*look);
+  }
+  return {scene:1-wide,lookUp};
 }
 
 // A uniform index also keeps diagonal and mount-speed sweeps cheap.

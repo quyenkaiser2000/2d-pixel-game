@@ -1,3 +1,4 @@
+import {drawWildDetails} from './snow-wild-art.js';
 import {drawHuntMark} from './hunt-balance.js';
 import {clamp, ellipse, pixel} from '../engine/pixels.js';
 import {loadAtlases} from '../engine/assets.js';
@@ -13,12 +14,12 @@ const art={
   'han-nha-thu': {image:'campRat',stride:29,breath:7,height:21,shadow:[12,3],tell:'#bf805b',thrust:2},
   'tuyet-dinh-trung': {image:'campBeetle',stride:32,breath:5,height:23,shadow:[13,4],tell:'#579eae',thrust:1},
   'suong-bi-tru': {image:'campBoar',stride:40,breath:4,height:29,shadow:[17,5],tell:'#af7650',thrust:4},
-  // Quái mới mượn sheet cũ, đổi màu và cỡ.
-  'bach-vi-thu': {image:'campRat',sheet:'han-nha-thu',stride:29,breath:7,height:23,shadow:[13,3],tell:'#9fc6dd',thrust:2,
+  // Các bầy ở rừng sâu dùng chung nhịp chuyển động và có lớp chi tiết theo từng khung hình.
+  'bach-vi-thu': {image:'campRat',sheet:'han-nha-thu',stride:29,breath:7,height:29,shadow:[13,3],tell:'#9fc6dd',thrust:2,
     filter:'grayscale(.75) brightness(1.35)',scale:1.1},
   'bang-tam': {image:'campBeetle',sheet:'tuyet-dinh-trung',stride:32,breath:5,height:24,shadow:[14,4],tell:'#9d8fe0',thrust:1,
     filter:'hue-rotate(95deg) saturate(1.3) brightness(1.15)',scale:1.05},
-  'han-son-tru': {image:'campBoar',sheet:'suong-bi-tru',stride:40,breath:4,height:45,shadow:[26,7],tell:'#d9a0a0',thrust:5,
+  'han-son-tru': {image:'campBoar',sheet:'suong-bi-tru',stride:40,breath:4,height:54,shadow:[26,7],tell:'#d9a0a0',thrust:5,
     filter:'grayscale(.55) brightness(.78) contrast(1.2)',scale:1.55}
 };
 
@@ -49,11 +50,15 @@ function frameFor(mob, profile, time, reduced) {
   return [rows.idle,reduced || mob.hurt>0 ? 0 : Math.floor(time*profile.breath+Number(mob.spawnId)*2)%frameCount];
 }
 
-function drawNameplate(ctx, mob, x, y, height, targeted) {
-  const baseline=y-height-8;
+function drawNameplate(ctx, mob, x, y, height, targeted, hero) {
+  let baseline=y-height-8;
   ctx.font=gameFont(8);
   ctx.textAlign='center';
   const width=Math.max(35,Math.ceil(ctx.measureText(mob.name).width)+10);
+  // At melee range keep the creature's bar above the player's name and rank.
+  if(hero && Math.abs(x-hero.x)<width/2+41 && baseline>hero.y-74 && baseline<hero.y+6) {
+    baseline=hero.y-74;
+  }
   const hp=clamp(mob.hp/mob.maxHp,0,1);
   pixel(ctx,x-width/2,baseline-8,width,14,'#152938ed');
   pixel(ctx,x-width/2,baseline-8,width,1,targeted?'#c6a473':'#587683');
@@ -78,7 +83,7 @@ function drawGroundCue(ctx,mob,x,y,profile,targeted) {
   ctx.restore();
 }
 
-export function drawSnowCampCreature(ctx,mob,project,time,{atlases,reduced=false,showLabel=false,targeted=false}={}) {
+export function drawSnowCampCreature(ctx,mob,project,time,{atlases,hero,reduced=false,showLabel=false,targeted=false}={}) {
   const profile=art[mob.campId];
   const down=mob.state==='down';
   if (!profile || (!down && mob.hp<=0)) return;
@@ -105,10 +110,14 @@ export function drawSnowCampCreature(ctx,mob,project,time,{atlases,reduced=false
   if (filter) ctx.filter=filter;
   ctx.scale((mob.faceX<0?-1:1)*(profile.scale??1),profile.scale??1);
   ctx.drawImage(image,column*cellWidth,row*cellHeight,cellWidth,cellHeight,-footX,-footY,cellWidth,cellHeight);
+  if(profile.sheet) {
+    ctx.filter='none';
+    drawWildDetails(ctx,mob.campId,row,column);
+  }
   ctx.restore();
 
   if (!down) drawHuntMark(ctx,x-18,y-profile.height-6,mob.mutant,false);
-  if (!down && (showLabel || targeted)) drawNameplate(ctx,mob,x,y,profile.height,targeted);
+  if (!down && (showLabel || targeted)) drawNameplate(ctx,mob,x,y,profile.height,targeted,hero);
   else if (!down && mob.hp<mob.maxHp) {
     pixel(ctx,x-11,y-profile.height-6,22,3,'#233845');
     pixel(ctx,x-10,y-profile.height-5,Math.max(1,20*mob.hp/mob.maxHp),1,'#c97f71');

@@ -31,9 +31,9 @@ const jobs = {
   'snow-tracks': {title:'Dấu chân dưới băng', map:forest, contact:'Vết rạn ven hồ', min:2, icon:'ice', once:true,
     objective:'Khảo sát vệt chân bên vết rạn ven hồ Rừng Tuyết.'},
   'snow-supply': {title:'Bếp âm bên bờ bắc', map:forest, contact:'Bếp nghỉ bờ đông', min:2, icon:'snow',
-    objective:'Nhóm lửa ở bếp nghỉ bên bãi luyện kiếm Rừng Tuyết.'},
+    objective:'Nhóm lửa ở bếp nghỉ phía đông Đài Truyền Tống ở Rừng Tuyết.'},
   'snow-lantern': {title:'Kéo rương khỏi gió', map:forest, contact:'Hòm tiếp tế', min:3, icon:'snow',
-    objective:'Kiểm tra hòm tiếp tế ở bãi luyện kiếm Rừng Tuyết.'},
+    objective:'Kiểm tra hòm tiếp tế phía nam Đài Truyền Tống ở Rừng Tuyết.'},
   // Hoạt động ở phần Rừng Tuyết mở rộng: viếng miếu, đưa nước ấm, dựng cờ ải và ba chuyến săn đầu tiên.
   'snow-shrine': {title:'Nén hương Miếu đá', map:forest, contact:'Miếu đá', min:1, icon:'scroll',
     objective:'Thắp lại hương ở Miếu đá phía bắc hồ băng cho đội tuần.'},

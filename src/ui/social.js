@@ -1,3 +1,4 @@
+import {face,faces,richText} from './chat-faces.js';
 import {getEquipmentItem,getEnhancedItemStats,getEnhancementLevel} from '../characters/equipment.js';
 import {spiritRoots,spiritRootColors} from '../characters/spirit-roots.js';
 import {showItemImage} from './equipment-panel.js';
@@ -41,15 +42,92 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
   panel.id='social';
   panel.setAttribute('aria-label','Truyền âm');
   panel.innerHTML=`<header><strong>Truyền âm</strong><span></span>
-    <button type="button" aria-label="Đóng">×</button></header>
+    <button class="s-settings" type="button">Bộ lọc</button>
+    <button class="s-close" type="button" aria-label="Đóng">×</button></header>
     <nav></nav><section></section><aside role="status"></aside>
     <form><button type="button" aria-label="Đính kèm trang bị">＋</button>
+    <button class="s-emoji" type="button" aria-label="Biểu cảm"></button>
     <input maxlength="160" autocomplete="off" aria-label="Nội dung tin nhắn">
     <button>Gửi</button></form>`;
   document.querySelector('.game-shell').append(hud,panel);
   const find=s=>panel.querySelector(s);
   const nav=find('nav'),body=find('section'),form=find('form'),input=find('input'),status=find('aside');
-  let self,contacts=[],nearby=[],lines=[],channel='map',target,mode,attachment,profile,unread=0;
+  let self,contacts=[],nearby=[],lines=[],channel='map',target,mode,attachment,profile;
+  let filters=new Set(),admin=false,results,queryText='',reported,queue,reading;
+  const unread=id=>lines.filter(m=>m.unread && m.to===self && (!id || m.from===id)).length;
+  const filterKey=()=>'truyen-am:an:'+self;
+  const stamp=t=>new Date(t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
+  function markThread() {
+    if (!panel.open || document.hidden || mode || channel!=='dm' || !target) return;
+    const last=lines.findLast(m=>m.from===target.id && m.to===self && m.unread);
+    if (last && reading!==last.key && presence.social({op:'read',target:target.id,key:last.key})) reading=last.key;
+  }
+  document.addEventListener('visibilitychange',markThread);
+  function tools() {
+    body.append(el('h3','','Kênh hiện ở khung chat thu gọn'),
+      el('p','s-hint','Bạn vẫn có thể đọc các kênh đã ẩn trong Truyền âm.'));
+    const grid=el('div','s-filters');
+    body.append(grid);
+    for (const key of ['map','world','party','dm','news']) {
+      const b=button('',()=>{
+        if (filters.has(key)) filters.delete(key); else filters.add(key);
+        try {localStorage.setItem(filterKey(),JSON.stringify([...filters]));} catch {}
+        if (key==='map') socialScene.clear();
+        refresh();drawHud();
+      },'s-person');
+      const refresh=()=>{
+        b.setAttribute('aria-pressed',String(!filters.has(key)));
+        b.replaceChildren(el('small','',filters.has(key)?'Ẩn':'◆ Hiện'),key==='news'?'Thông báo thiên hạ':channels[key]);
+      };
+      refresh();
+      grid.append(b);
+    }
+    if (admin) grid.append(button('Kiểm duyệt',()=>send('review'),'s-primary'));
+  }
+  function evidence(m) {
+    const box=el('article','s-evidence');
+    box.append(el('strong','',m.name+' · '+channels[m.channel]),el('small','',stamp(m.at)),
+      richText(m.text+(m.item?' ['+itemName(m.item)+']':'')));
+    return box;
+  }
+  function report() {
+    body.append(el('h3','','Báo cáo tin nhắn'),evidence(reported),
+      el('p','s-hint','Chọn lý do để gửi tin này cho quản trị viên xem xét.'));
+    for (const reason of ['Spam','Xúc phạm','Lừa đảo','Nội dung không phù hợp'])
+      body.append(button(reason,()=>send('report',{key:reported.key,reason}),'s-choice'));
+  }
+  function review() {
+    body.append(el('h3','','Chờ xử lý · '+queue.reports.length));
+    for (const {message,reason,reporter} of queue.reports) {
+      const row=el('div','s-row');
+      row.append(el('b','',reason));
+      for (const [decision,title] of [['dismiss','Bỏ qua'],['hour','Khóa 1 giờ'],['day','Khóa 24 giờ']])
+        row.append(button(title,()=>send('resolve',{decision,reporter,key:message.key})));
+      body.append(evidence(message),row);
+    }
+    body.append(el('h3','','Đang khóa chat · '+queue.muted.length));
+    for (const m of queue.muted) {
+      const row=el('div','s-row');
+      row.append(el('span','',m.name+' · đến '+stamp(m.until)),button('Mở khóa',()=>send('unmute',{target:m.id})));
+      body.append(row);
+    }
+  }
+  function emoji() {
+    body.append(el('h3','','Biểu cảm linh miêu'));
+    const grid=el('div','s-faces');
+    faces.forEach((name,i)=>{
+      const b=button('',()=>{
+        const code='['+name+']';
+        const start=input.selectionStart,end=input.selectionEnd;
+        if(input.value.length+code.length-end+start>160) {status.textContent='Tin nhắn tối đa 160 ký tự.';return;}
+        input.setRangeText(code,start,end,'end');
+        mode=null;render();input.focus();
+      });
+      b.append(face(i),el('small','',name));
+      grid.append(b);
+    });
+    body.append(grid);
+  }
   let connection,world=false,lastSync=0,waiting=0;
   const relation=id=>contacts.find(c=>c.id===id)?.kind;
   const requests=()=>contacts.filter(c=>c.kind==='request').length;
@@ -65,7 +143,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     send('inspect',person.actor?{actor:person.actor}:{target:person.id});
   }
   function switchTo(key,person) {
-    if (key==='dm') { unread=0; drawHud(); }
+    if (key!=='friends') { results=undefined; queryText=''; }
     if (channel!==key || target?.id!==person?.id) {
       input.value='';
       attachment=null;
@@ -83,12 +161,14 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     drawHud();
   }
   function drawHud() {
-    const n=unread+requests();
+    const n=(filters.has('dm')?0:unread())+requests();
     hud.replaceChildren(el('b','',n?'Truyền âm • '+n:'Truyền âm'));
-    for (const m of lines.slice(-2)) {
+    for (const m of lines.filter(m=>!filters.has(m.channel)).slice(-2)) {
       const brief=m.channel==='dm'?'Tin riêng · '+partner(m).name:
         (m.name?m.name:'Thiên hạ')+'  '+m.text+(m.item?' ['+itemName(m.item)+']':'');
-      hud.append(el('span','s-'+m.channel,brief));
+      const line=richText(brief);
+      line.className='s-'+m.channel;
+      hud.append(line);
     }
   }
   function roster(list,empty,dm=false) {
@@ -96,6 +176,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     for (const c of list) {
       const b=button(c.name,()=>dm?switchTo('dm',c):inspect(c),'s-person');
       b.append(el('small',c.online?'s-live':'',c.online?'● Trực tuyến':c.online===false?'Ngoại tuyến':'Nhắn tin'));
+      if (dm && unread(c.id)) b.append(el('b','s-count',unread(c.id)));
       const row=el('div','s-row');
       row.append(b);
       if (c.kind==='request') row.append(action('Nhận','accept',c),action('Từ chối','remove',c));
@@ -110,6 +191,22 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     });
   }
   function friends() {
+    const search=el('form','s-search');
+    const field=el('input');
+    field.placeholder='Tên đạo hữu · có thể gõ không dấu';
+    field.setAttribute('aria-label','Tên đạo hữu');
+    field.maxLength=24;field.value=queryText;
+    field.oninput=()=>{queryText=field.value;};
+    const go=el('button','','Tìm');
+    search.append(field,go);
+    search.onsubmit=e=>{e.preventDefault();send('search',{name:field.value});};
+    if (results) search.append(button('Xóa',()=>{queryText='';results=undefined;render();}));
+    body.append(search);
+    if (results) {
+      body.append(el('h3','','Kết quả · '+results.length));
+      roster(results,'Không tìm thấy đạo hữu.');
+      return;
+    }
     const groups=[
       ['Lời mời',contacts.filter(c=>c.kind==='request')],
       ['Hảo hữu',contacts.filter(c=>c.kind==='friend')],
@@ -121,7 +218,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
       body.append(el('h3','',title+' · '+list.length));
       roster(list);
     }
-    if (!body.childElementCount) body.append(el('p','s-muted','Chạm vào một đạo hữu trong khu vực hoặc tên trong chat để kết bạn.'));
+    if (body.childElementCount===1) body.append(el('p','s-muted','Chạm vào một đạo hữu trong khu vực hoặc tên trong chat để kết bạn.'));
   }
   function showProfile(c) {
     const info=el('article');
@@ -142,7 +239,8 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     if (!c.roots.length) roots.append('Chưa thức tỉnh');
     const row=el('div','s-row');
     const kind=relation(c.id);
-    if (c.online) row.append(button('Nhắn tin',()=>switchTo('dm',c),'s-primary'));
+    info.querySelector('strong').append(el('small',c.online?'s-live':'',c.online?'  ● Trực tuyến':'  · Ngoại tuyến'));
+    row.append(button('Nhắn tin',()=>switchTo('dm',c),'s-primary'));
     if (kind==='request') row.append(action('Đồng ý','accept',c));
     row.append(kind?action(({friend:'Hủy bạn',invite:'Rút lời mời',request:'Từ chối'})[kind],'remove',c):
       action('Kết bạn','invite',c),action('Chặn','block',c));
@@ -169,7 +267,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     nav.replaceChildren();
     for (const [key,label] of Object.entries(channels)) {
       if (key==='news') continue;
-      const b=button(label+(key==='friends'&&requests()?' • '+requests():key==='dm'&&unread?' • '+unread:''),()=>switchTo(key));
+      const b=button(label+(key==='friends'&&requests()?' • '+requests():key==='dm'&&unread()?' • '+unread():''),()=>switchTo(key));
       b.setAttribute('aria-pressed',String(key===channel && !mode));
       nav.append(b);
     }
@@ -179,8 +277,13 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     form.firstChild.textContent=attachment?'×':'＋';
     form.firstChild.setAttribute('aria-label',attachment?'Gỡ trang bị':'Đính kèm trang bị');
     body.replaceChildren();
+    body.scrollTop=0;
     if (mode || thread) body.append(button(mode?'‹ Quay lại':'‹ Hội thoại',()=>mode?switchTo(channel,target):switchTo('dm'),'s-back'));
-    if (mode==='profile') showProfile(profile);
+    if (mode==='tools') tools();
+    else if (mode==='report') report();
+    else if (mode==='review') review();
+    else if (mode==='emoji') emoji();
+    else if (mode==='profile') showProfile(profile);
     else if (mode==='loading') body.append(el('p','s-muted','Đang xem đạo hữu…'));
     else if (mode==='bag') {
       body.append(el('h3','','Chọn trang bị để chia sẻ'));
@@ -195,7 +298,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
       const people=new Map();
       for (const m of [...lines].reverse()) if (m.channel==='dm') people.set(partner(m).id,partner(m));
       for (const c of contacts) if (c.kind==='friend') people.set(c.id,c);
-      roster([...people.values()],'Chọn một đạo hữu để nhắn riêng.',true);
+      roster([...people.values()].sort((a,b)=>unread(b.id)-unread(a.id)),'Chọn một đạo hữu để nhắn riêng.',true);
     } else {
       const visible=lines.filter(m=>(m.channel===channel || channel==='world'&&m.channel==='news') &&
         (!thread || partner(m).id===target.id));
@@ -204,13 +307,19 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
       for (const m of visible) {
         const row=el('div','s-line s-'+m.channel);
         const name=m.from===self?'Bạn':m.name;
+        if (m.from && m.from!==self && m.key) {
+          const flag=button('⚑',()=>{reported=m;mode='report';render();},'s-flag');
+          flag.title='Báo cáo tin nhắn'; flag.setAttribute('aria-label',flag.title);
+          row.append(flag);
+        }
         row.append(el('time','',new Date(m.at).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})),
           m.from && m.from!==self?button(name,()=>inspect({id:m.from}),'s-name'):el('b','',name??'Thiên hạ'),
-          el('span','',m.text));
+          richText(m.text));
         if (m.item) row.append(button('['+itemName(m.item)+']',()=>detail(m.item),'s-link'));
         body.append(row);
       }
       body.scrollTop=scroll?body.scrollHeight:top;
+      markThread();
     }
   }
   form.firstChild.onclick=()=>{ if (attachment) attachment=null; else mode='bag'; render(); };
@@ -220,39 +329,59 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     waiting=Date.now();
     send('post',{channel,text:input.value,target:target?.id,item:attachment?.id});
   };
-  find('header button').onclick=()=>panel.close();
+  find('.s-close').onclick=()=>panel.close();
+  panel.addEventListener('close',()=>{hud.blur();});
+  find('.s-settings').onclick=()=>{mode=mode==='tools'?null:'tools';status.textContent='';render();};
+  find('.s-emoji').append(face(0));
+  find('.s-emoji').onclick=()=>{mode='emoji';render();};
   panel.addEventListener('keydown',e=>e.stopPropagation());
   panel.addEventListener('keyup',e=>e.stopPropagation());
   presence.onSocial(data=>{
+    if (data.results && channel==='friends' && !mode) {results=data.results;render();return;}
+    if (data.notice) {mode=null;render();status.textContent=data.notice;return;}
+    if (data.reports) {queue=data;mode='review';render();return;}
+    if (data.read) {
+      reading=null;
+      const end=lines.findIndex(m=>m.key===data.read);
+      for (const m of lines.slice(0,end+1)) if (m.from===data.target && m.to===self) delete m.unread;
+      if (panel.open && !mode && channel==='dm') render(false);
+    }
     if (data.error) {
       if (mode==='loading') { mode=null; render(); }
       waiting=0;
-      status.textContent=data.error;
+      reading=null;
+      status.textContent=data.error+(data.until?' Hết hạn '+stamp(data.until):'');
       return;
     }
-    if (data.refresh) { socialScene.clear(); return sync(); }
+    if (data.refresh) { results=undefined; socialScene.clear(); return sync(); }
     if (data.profile && mode==='loading') {
       profile=data.profile; mode='profile';render();
     }
     if (data.contacts) {
-      ({self,contacts,nearby,world}=data);
+      ({self,contacts,nearby,world,moderator:admin}=data);
+      reading=null;
+      try { filters=new Set(JSON.parse(localStorage.getItem(filterKey())||'[]')); } catch {}
+
       const blocked=new Set(data.blocked);
       if (blocked.has(target?.id) || (mode==='profile' && blocked.has(profile?.id))) switchTo('friends');
       lines=[...lines.filter(m=>['map','party'].includes(m.channel)&&!blocked.has(m.from)),...data.recent].sort((a,b)=>a.at-b.at);
-      if (panel.open && !mode) render(channel!=='friends');
+      if (panel.open && !mode && document.activeElement!==find('.s-search input')) render(channel!=='friends');
     }
     const m=data.post;
     if (m) {
+      if (m.key && lines.some(line=>line.key===m.key)) return;
       lines.push(m);
-      if (lines.length>240) lines.shift();
+      const bucket=lines.filter(line=>line.channel===m.channel);
+      if (bucket.length>60) lines.splice(lines.indexOf(bucket[0]),1);
       if (m.from===self) {
         if (waiting && channel===m.channel && (channel!=='dm'||m.to===target?.id)) {
           input.value='';attachment=null;
         }
         waiting=0;
-      } else if (m.channel==='dm' && (!panel.open || channel!=='dm' || target?.id!==m.from)) unread++;
-      if (m.channel==='map' && !fighting()) socialScene.say(m.from===self?'self':m.actor,m.text||itemName(m.item));
+      }
+      if (m.channel==='map' && !filters.has('map') && !fighting()) socialScene.say(m.from===self?'self':m.actor,m.text||itemName(m.item));
       if (panel.open && !mode && (channel===m.channel || channel==='world'&&m.channel==='news')) render();
+      else if (m.unread) nav.children[3].textContent=channels.dm+' • '+unread();
     }
     drawHud();
   });

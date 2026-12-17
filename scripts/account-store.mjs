@@ -8,6 +8,7 @@ import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
 import {guardProgress} from './progress-guard.mjs';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
+import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordDaily,recordPlayDaily,sqliteDailySchema} from './daily-store.mjs';
 import {mkdir, open, readFile} from 'node:fs/promises';
@@ -298,6 +299,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
     db.exec(schema);
     db.exec(sqlitePartySchema);
     db.exec(sqliteSocialSchema);
+    registerSearch(db);
     db.exec(sqliteWorldBossSchema);
     db.exec(sqliteLootSchema);
     db.exec(sqliteTowerSchema);

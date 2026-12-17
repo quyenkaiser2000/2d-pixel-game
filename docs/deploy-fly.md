@@ -40,3 +40,14 @@ Sau `git pull`, áp dụng các migration còn thiếu trong Supabase trước k
 
 - Fly: 1 máy shared-cpu-1x 256 MB, tự dừng khi không ai chơi, tự bật khi có người vào.
 - Supabase: gói Free.
+
+## Truyền âm và kiểm duyệt
+
+Áp dụng [bảng xã hội](../supabase/migrations/20261216090000_social.sql) rồi [bảng kiểm duyệt](../supabase/migrations/20261217090000_chat_tools.sql) trên Supabase trước khi cập nhật server. SQLite tự tạo bảng khi khởi động.
+
+Biến môi trường `GAME_CHAT_MODERATORS` nhận danh sách ID tài khoản quản trị cách nhau bằng dấu phẩy. Tra đúng `game.accounts.id` trong cơ sở dữ liệu của môi trường đang chạy. Khi biến trống, người chơi vẫn gửi được báo cáo nhưng không ai có quyền xử lý. Khởi động lại máy chủ sau khi thay đổi quyền.
+
+- Người chơi nhấn cờ cạnh tin nhận được và chọn lý do. Máy chủ lưu riêng tin bị báo cáo, mã người báo và kết quả xử lý. Giới hạn 10 báo cáo mỗi giờ cho mỗi tài khoản.
+- Quản trị viên vào **Truyền âm → Bộ lọc → Kiểm duyệt**. Chọn bỏ qua, khóa gửi ở mọi kênh trong 1 giờ hoặc 24 giờ, hoặc mở khóa sớm. Quản trị viên khác phải xử lý báo cáo về chính bạn.
+- Lịch sử lưu tối đa 60 tin thế giới kèm thông báo và 60 tin riêng gần nhất cho mỗi tài khoản, kể cả tin chưa đọc. Tin khu vực và tổ đội chỉ hiện trong phiên. Bộ lọc khung thu gọn lưu theo tài khoản trên trình duyệt.
+- Từ thư mục gốc, chạy `node scripts/chat-load.mjs` để thử 40 kết nối WebSocket với máy chủ cục bộ và SQLite tạm. Bài thử không kết nối tới cơ sở dữ liệu đang vận hành.

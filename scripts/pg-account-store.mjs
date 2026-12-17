@@ -1,3 +1,4 @@
+import {market,marketNotice,syncMarketLocks} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
@@ -58,7 +59,7 @@ export function openPostgresAccountStore(db) {
     return character;
   }
 
-  async function writeProgress(q, id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false} = {}) {
+  async function writeProgress(q, id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false, boundGifts=[]} = {}) {
     const rootChoice = await q('select map, objective from game.quest_progress where account_id = $1 and map in ($2,$3)', [id, primaryRootRow, convergenceRootRow]);
     const savedRoots = await rootsFor(q, id, rootChoice);
     const roots = savedRoots.awakened
@@ -68,6 +69,7 @@ export function openPostgresAccountStore(db) {
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots, tower} = snapshotPlayer(player, location);
     await runPostgres(q,saveRank(id,player));
+    await runPostgres(q,syncMarketLocks(id,player,boundGifts));
     const stored=scaleStoredLocation(location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())
@@ -249,6 +251,20 @@ export function openPostgresAccountStore(db) {
         return {...result,revision};
       }).catch(lootTransactionError);
     },
+    market(hash,tab,command,now=Date.now()) {
+      return db.transaction(async q=>{
+        const account=await lockAccountSession(q,hash);
+        if (!account) return {status:401};
+        if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (command==='notice') return await runPostgres(q,marketNotice(account.id,now));
+        const saved=await readAccount(q,account);
+        const result=await runPostgres(q,market(account.id,saved,command,now));
+        if (!result.progress) return result;
+        const revision=saved.revision+1;
+        await writeProgress(q,account.id,revision,result.progress);
+        return {...result,revision};
+      });
+    },
     daily(hash,tab,command,now=Date.now()) {
       return db.transaction(async q=>{
         const account=await lockAccountSession(q,hash);
@@ -259,7 +275,7 @@ export function openPostgresAccountStore(db) {
         const result=await runPostgres(q,applyDaily(account.id,saved,command,now));
         if (result.status!==200) return result;
         const revision=saved.revision+1;
-        await writeProgress(q,account.id,revision,result.progress);
+        await writeProgress(q,account.id,revision,result.progress,{boundGifts:command.action==='checkin'?result.result.gifts:[]});
         return {...result,revision};
       });
     },

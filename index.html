@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="./src/ui/daily.css">
   <link rel="stylesheet" href="./src/ui/social.css">
   <link rel="stylesheet" href="./src/ui/ranking.css">
+  <link rel="stylesheet" href="./src/ui/market.css">
   <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
@@ -259,6 +260,17 @@
             <path fill="#9affdc" d="M15 10h2v3h-2zM3 20h2v2h2v1H5v2H3v-2H1v-1h2zM26 1h2v2h-2zM27 20h2v2h2v1h-2v2h-2v-2h-2v-1h2z"/>
           </svg>
           <span>Xếp hạng</span>
+        </button>
+        <button id="market-button" hidden type="button" title="Phường Thị" aria-haspopup="dialog" aria-controls="market-dialog">
+          <svg viewBox="0 0 40 40" aria-hidden="true" shape-rendering="crispEdges">
+            <path fill="#472419" stroke="#e6ae55" d="M7 15h26v21H7z"/>
+            <path fill="#1c3941" d="M11 18h18v11H11z"/>
+            <path fill="#edbd6c" d="M4 28h32v4H4zM9 7h22v3H9zM17 2h6v5h-6z"/>
+            <path fill="#b73f29" stroke="#ffcc70" d="M2 12l6 1 6-7h12l6 7 6-1-3 6H5z"/>
+            <path fill="#ff9352" d="M9 14h22v2H9zM13 11h14v2H13z"/>
+            <path fill="#ffdf87" d="M3 19h5v7H3zM32 19h5v7h-5zM17 20h6v7h-6z"/>
+            <path fill="#a6462a" d="M19 22h2v3h-2z"/>
+          </svg><span>Phường Thị</span>
         </button>
       </div>
       <button id="dungeon-leave-button" class="dungeon-leave" type="button" hidden>Rời bí cảnh</button>
@@ -611,6 +623,35 @@
         <p class="dungeon-status" role="status" data-dungeon-status hidden></p>
       </div>
     </div>
+  </dialog>
+  <dialog id="market-dialog" class="hud-dialog" aria-labelledby="market-title">
+    <header class="hud-dialog-heading">
+      <h2 id="market-title">Phường Thị</h2>
+      <span class="mt-wallet"></span>
+      <button type="button" data-refresh aria-label="Làm mới">↻</button>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng Phường Thị" autofocus>×</button>
+    </header>
+    <nav aria-label="Khu vực Phường Thị">
+      <button data-tab="buy">Mua hàng</button><button data-tab="sell">Đăng bán</button>
+      <button data-tab="mine">Gian hàng</button><button data-tab="history">Lịch sử</button>
+    </nav>
+    <div class="mt-filter">
+      <input type="search" placeholder="Tìm vật phẩm…" aria-label="Tìm vật phẩm">
+      <select aria-label="Loại vật phẩm"><option value="">Tất cả loại</option></select>
+      <select aria-label="Phẩm chất"><option value="">Phẩm chất</option></select>
+      <input type="number" min="0" placeholder="Giá từ" aria-label="Giá từ">
+      <input type="number" min="0" placeholder="Đến" aria-label="Giá đến">
+      <select aria-label="Sắp xếp"><option value="new">Mới nhất</option><option value="up">Giá tăng</option><option value="down">Giá giảm</option></select>
+    </div>
+    <div class="mt-summary"></div>
+    <div class="mt-layout">
+      <section class="appearance-library">
+        <div class="mt-list"></div>
+        <div class="mt-pages"><button aria-label="Trang trước">‹</button><span></span><button aria-label="Trang sau">›</button></div>
+      </section>
+      <section class="appearance-preview mt-info" aria-label="Chi tiết giao dịch"></section>
+    </div>
+    <footer role="status"></footer>
   </dialog>
   <dialog id="ranking-dialog" class="hud-dialog" aria-labelledby="ranking-title">
     <header class="hud-dialog-heading">

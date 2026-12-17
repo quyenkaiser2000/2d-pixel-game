@@ -1,0 +1,114 @@
+#market-button {position:relative}
+.minimap-tools #market-button {
+  width:clamp(35px,3.7vw,48px);aspect-ratio:1;display:grid;place-items:center;pointer-events:auto;
+  background:radial-gradient(#345c50,#102937);border:1px solid #ba9758;border-radius:8px;
+  box-shadow:inset 0 0 0 2px #203632,0 2px 5px #070e16a8;padding:2px
+}
+.minimap-tools #market-button span {
+  position:absolute;top:calc(100% + 3px);width:max-content;color:#ffe6ae;
+  text-shadow:0 1px 3px #060b12;font:700 11px/1.2 var(--ui-font)
+}
+.minimap-tools #market-button svg {width:92%}
+.hud-shortcuts #market-button svg {width:26px}
+#market-button[data-pending]::after {
+  content:'';position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;
+  background:#ff6347;border:1px solid #fadd91;box-shadow:0 0 6px #ffc96d
+}
+#market-dialog {
+  width:min(944px,calc(100% - 20px));height:min(644px,calc(100dvh - 22px));
+  padding:16px 22px;font:500 15px/1.35 var(--ui-font);color:#f2e4c9;
+  background:linear-gradient(115deg,#203f3eeb,#112734f7 58%,#10212af5),url('../../assets/ui/craft-workshop.webp') center/cover
+}
+#market-dialog[open] {display:flex;flex-direction:column;gap:10px}
+#market-dialog header {margin:0;padding-bottom:7px}
+#market-dialog h2 {padding:4px 27px;text-shadow:1px 2px #031317;font-size:24px;
+  border-image:url('../../assets/ui/hud-kiem-tu-plaque.png') 43 129 43 110 fill / 14px 42px stretch}
+.mt-wallet {display:flex;align-items:center;gap:5px;margin-left:auto;color:#ffdb84;font-size:1.15em;font-weight:bold}
+#market-dialog :is(button,input,select) {
+  border:1px solid #6f8173;border-radius:3px;background:#112932;color:#f4e5c5;min-height:35px;
+  min-width:0;padding:4px 10px;font:inherit
+}
+#market-dialog input {background:#091e27}
+#market-dialog input::placeholder {color:#afc7c2}
+#market-dialog button {background:linear-gradient(135deg,#264540,#18303a);cursor:pointer}
+#market-dialog button:disabled {opacity:.58;cursor:default}
+#market-dialog button:enabled:is(:hover,:focus-visible) {border-color:#f4d69b;filter:brightness(1.13)}
+#market-dialog header button {min-width:37px;margin:0;font-size:19px}
+#market-dialog nav {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#market-dialog nav button {font-weight:bold}
+#market-dialog nav [aria-pressed=true] {background:linear-gradient(#386659,#173d39);color:#ffdf98;border-color:#e6bd70;box-shadow:inset 0 -2px #e6bd70}
+.mt-filter {display:grid;gap:6px;grid-template-columns:1.6fr 1.1fr 1.1fr .8fr .8fr 1fr}
+.mt-filter.mt-bag {grid-template-columns:2fr 1fr 1fr}
+.mt-summary,.mt-actions,.mt-pages {display:flex;align-items:center;justify-content:space-between;gap:7px;color:#c1e3d2}
+.mt-layout {display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:12px;flex:1;min-height:0;grid-template-rows:minmax(0,1fr)}
+.mt-layout .appearance-library {display:flex;flex-direction:column}
+.mt-list,.mt-info {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ad9365 #142c32}
+.mt-list {flex:1;padding:6px}
+.mt-pages {justify-content:center;padding:3px}
+#market-dialog .mt-row {
+  width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
+  gap:10px;text-align:left;min-height:58px;margin-bottom:4px;
+  background:linear-gradient(110deg,#1d393a,#132e37);border-color:#445f59
+}
+#market-dialog .mt-row[aria-pressed=true] {box-shadow:inset 3px 0 #e4b873;background:linear-gradient(110deg,#57452f,#204342);border-color:#c8a36b}
+.mt-row span {font-weight:700;overflow-wrap:anywhere}
+.mt-row small {font-size:.88em;color:#bdd6d0;display:block;font-weight:normal}
+.mt-row b,.mt-info b,.mt-info h3 {color:#ffdf99}
+.mt-row b {min-width:65px;text-align:right}
+.mt-layout img {width:39px;height:39px;object-fit:contain;image-rendering:pixelated;background:#0f252b;border:1px solid #917b54;border-radius:5px}
+.mt-info {padding:16px;text-align:center;background:radial-gradient(ellipse at 50% 20%,#2c5148,#102933 80%)}
+.mt-info img {width:62px;height:62px;border-color:#d1b275}
+.mt-info p,.mt-info h3,.mt-info b {display:block;margin:6px 0;overflow-wrap:anywhere}
+.mt-info p,.mt-empty,#market-dialog footer {color:#bdd8cf;font-size:.94em}
+.mt-empty {padding:25px 10px;text-align:center}
+.mt-info label {display:flex;align-items:center;justify-content:space-between;gap:5px;margin:6px 0}
+.mt-info input {width:52%;text-align:center}
+#market-dialog .mt-gold {background:linear-gradient(#ffe6ae,#d1a366);color:#31251a;border-color:#efc480;font-weight:bold}
+.mt-info button {min-width:48%;margin-top:6px}
+.mt-actions button {flex:1}
+#market-dialog footer {min-height:1.35em}
+@media(max-height:540px),(max-width:760px) {
+  #market-dialog {font-size:13px;padding:7px 14px}
+  #market-dialog[open] {gap:5px}
+  #market-dialog h2 {font-size:18px}
+  #market-dialog header {padding-bottom:4px}
+  #market-dialog :is(button,input,select) {min-height:31px;padding:3px 6px}
+  #market-dialog header button {font-size:16px}
+  #market-dialog .mt-row {min-height:45px;gap:6px}
+  .mt-layout {gap:6px}
+  .mt-info {padding:7px}
+  .mt-info img {float:left;width:35px;height:35px;margin-right:5px}
+  .mt-info :is(h3,p,b,label,button) {margin-block:3px}
+  .mt-info label {clear:both}
+  .mt-row img {width:30px;height:30px}
+  .mt-filter {gap:3px}
+  .mt-list {padding:3px}
+  .mt-wallet img {width:22px;height:22px}
+  .mt-row b {min-width:42px}
+}
+@media(max-width:620px) {
+  .mt-filter {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mt-filter.mt-bag {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #market-dialog {padding:7px}
+  #market-dialog header {gap:4px}
+  #market-dialog h2 {padding-inline:15px}
+  #market-dialog nav {gap:2px}
+  #market-dialog nav button {padding-inline:1px}
+  .mt-summary {flex-wrap:wrap}
+  .mt-layout {grid-template-columns:1fr;grid-template-rows:minmax(112px,1fr) minmax(125px,1fr)}
+  .mt-info input {width:35%}
+}
+
+/* Keep the centre map title clear when all eight shortcuts are visible. */
+@media (orientation:landscape) and (min-width:1100px) {
+  #hud-navigator .minimap-tools button {width:clamp(32px,2.9vw,48px);margin-inline-end:0}
+  #hud-navigator .minimap-tools #market-button {margin-inline-start:15px}
+  #hud-navigator .minimap-tools #daily-button {margin-inline-end:12px}
+  #hud-navigator .minimap-tools #checkin-button {margin-inline-end:6px}
+  #hud-navigator .minimap-tools span {font-size:clamp(9px,.75vw,11px)}
+}
+@media (orientation:landscape) and (max-width:1099px) and (pointer:fine) {
+  #hud-navigator .minimap-tools {display:grid;grid-template-columns:repeat(4,1fr);gap:21px 14px}
+  #hud-navigator .minimap-tools button {width:32px;margin-inline-end:0}
+  #hud-navigator .minimap-tools span {font-size:9px}
+}

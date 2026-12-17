@@ -241,6 +241,16 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         send(res, 200, {});
         return;
       }
+      if ((path==='/api/market' && ['GET','POST'].includes(req.method)) ||
+          (path==='/api/market/notice' && req.method==='GET')) {
+        if (!tab) playError(401);
+        const command=path.endsWith('/notice')?'notice':req.method==='POST'?await readJson(req):undefined;
+        const {status,message,progress,...response}=await store.market(digest,tab,command);
+        playError(status);
+        if (status!==200) throw new RequestError(status,message);
+        send(res,200,progress?{...response,equipment:progress.equipment,currency:progress.currency,cultivation:progress.cultivation}:response);
+        return;
+      }
       if (path === '/api/loot' && ['GET','POST'].includes(req.method)) {
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;

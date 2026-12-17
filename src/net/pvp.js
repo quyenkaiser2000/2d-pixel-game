@@ -155,7 +155,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const mobs=nearbyBats().concat(nearbyHunts()).map(mob=>flightTarget(origin,mob.id,mob));
     if ((mobs.length && !includePlayers) || !others || presence.me()?.ko || safe()) return mobs;
     const players=others.near(hero.x, hero.y, 320).map(({id, hero:other}) => ({key:`p:${id}`, x:other.x, y:other.y - 2, radius:12,
-      hp:other.hp, protected:other.protected || !canSee(other.x,other.y),
+      direction:other.direction, hp:other.hp, protected:other.protected || !canSee(other.x,other.y),
       hit(multiplier, explosion, blade, cast, point) {
         if (!cast?.serverId) return;
         if (explosion) presence.sendFlyingSwordBlast(cast.serverId, point, id);
@@ -189,6 +189,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   const artifactEffects=createArtifactEffects(hero,canSee);
   const offArtifact=presence.onArtifactSkill(event=>artifactEffects.add(event,event.a===presence.me()?.id));
   const offGoldenWolf = presence.onGoldenWolf(event => combat?.syncGoldenWolf(event,event.a === presence.me()?.id));
+  const offDao = presence.onDao(event => combat?.syncDao(event,event.a === presence.me()?.id));
   const offSwordArt = presence.onSwordArt(event => combat?.syncSwordArt(event,event.a === presence.me()?.id));
   const offHeavenSword = presence.onHeavenSword(({x,y,seed,rank}) => combat?.addRemoteHeavenSword(x,y,seed,rank));
   const offGuardianSword = presence.onGuardianSword(({phase,a,b,x,y,d,rank,mine,target,targetMine}) => {
@@ -857,6 +858,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       return Boolean(me && !safe() && !me.ko && !me.safe);
     },
     cancelRiftCharge:()=>presence.sendRiftCharge('cancel'),
+    daoActor:id=>id===presence.me()?.id ? hero : others?.actor(id),
+    announceDao(cast) {
+      publishAction();
+      return presence.sendDao(cast);
+    },
     announceSwordArt(cast) {
       publishAction();
       return presence.sendSwordArt(cast);
@@ -893,5 +899,5 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     active:() => Boolean(presence.me() && !safe()),
     arena, arenaNow:presence.arenaNow,
     dispose() { setLock(null); bossLock.targetId=null; offHit(); offMeleeResult(); offMeditation(); offFlyingSword(); offSwordDomain(); offHeavenBlade(); offStatus(); offGuard();
-      offMoonSword(); offArtifact(); offGoldenWolf(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
+      offMoonSword(); offArtifact(); offGoldenWolf(); offDao(); offSwordArt(); offHeavenSword(); offGuardianSword(); }};
 }

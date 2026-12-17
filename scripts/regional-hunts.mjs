@@ -1,3 +1,4 @@
+import {pveSwordOffense} from './sword-dao.mjs';
 import {allies,recordTeamHit} from './field-party.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {huntStats} from '../src/npcs/hunt-balance.js';
@@ -71,7 +72,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         const {x,y}=player.state;
         if (huntAttackContains(attack,impact,state,player.state) &&
             !traceWalk(canWalk,state.x,state.y,x-state.x,y-state.y).blocked) {
-          hitPlayer(player,species);
+          hitPlayer(player,species,1,key,Boolean(attack.aim));
           hazardHits.add(player.accountId);
         }
       }
@@ -89,7 +90,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         if (attack.linger && deadline-now>attack.recovery-attack.linger) {
           for (const player of players) {
             if (hazardHits.has(player.accountId) || !huntAttackContains(attack,impact,state,player.state)) continue;
-            if (hitPlayer(player,species,.55)) hazardHits.add(player.accountId);
+            if (hitPlayer(player,species,.55,key,false)) hazardHits.add(player.accountId);
           }
         }
         return;
@@ -142,18 +143,18 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
     deadline=now+attack.windup;
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.accountId==null || player.health.deadUntil ||
         distance(from,home)>leash+85 || distance(from,state)>320 ||
         traceWalk(canWalk,from.x,from.y,state.x-from.x,state.y-from.y).blocked) return false;
     const life=generation;
-    const apply=(damage,at)=>{
+    const apply=(damage,at,critical=false)=>{
       if (generation!==life || !state.hp || damage<=0) return;
       hitAt=at;
       const accountId=Number(player.accountId);
       const dealt=Math.min(state.hp,damage);
       state.hp-=dealt;
-      recordImpact(player,at,dealt);
+      recordImpact(player,at,dealt,critical);
       tideUntil=Math.max(tideUntil,at+kunHit(player,dealt,at));
       recordTeamHit(teamDamage,player,dealt);
       if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
@@ -167,10 +168,13 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         defeated(species,key,player,[...new Set([...recipients,...shared])],at);
       }
     };
+    if (reflected) { apply(reflected,now); return true; }
+    const strike=pveSwordOffense(player,{id:key,x:state.x,y:state.y,hp:state.hp,maxHp:species.hp},multiplier);
+    multiplier=strike.multiplier;
     const damage=elementHit(player,apply,pierce=>calculateHitDamage(multiplier*playerMultiplier(player),player.stats.attack,species.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:species.hp,direct,opening
     }));
-    apply(artifactStrike(player,state,now,damage,species.defense,species.hp),now);
+    apply(artifactStrike(player,state,now,damage,species.defense,species.hp),now,strike.critical);
     return true;
   }
 

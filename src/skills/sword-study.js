@@ -1,3 +1,4 @@
+import {daoTrial} from './sword-dao.js';
 import {getSkillCatalog} from './skill-catalog.js';
 import {foundationManuals, isFoundationSkill} from './foundation-skills.js';
 import {comprehensionChance, comprehensionEarly, entryProfile, manualProfile, rollComprehension, skillPower, skillQiScale} from './comprehension.js';
@@ -16,7 +17,16 @@ export const swordPassives = Object.freeze([
   passive('kiem-tam', 'Kiếm Tâm', 6, 'Đánh trúng tâm Thiên Kiếm Liệt Địa hoặc nửa gần Thiên Kiếm Trảm hoàn 6 chân khí.'),
   passive('kiem-anh', 'Kiếm Ảnh', 5, 'Sau khi Linh Kiếm Hộ Thân đánh trúng, dùng Kiếm Khí trúng đích trong 4 giây để hoàn 5 chân khí.'),
   passive('tu-khi', 'Tụ Khí', 5, 'Một lần dùng võ kỹ trúng hai mục tiêu khác nhau hoàn 5 chân khí.'),
-  passive('thu-tran', 'Thủ Trận', 8, 'Kiếm Vực hoặc Lưỡng Nghi Hồi Kiếm đánh trúng hoàn 12 thể lực để lướt thoát vây.')
+  passive('thu-tran', 'Thủ Trận', 8, 'Kiếm Vực hoặc Lưỡng Nghi Hồi Kiếm đánh trúng hoàn 12 thể lực để lướt thoát vây.'),
+  passive('van-kiem-dong-nguyen', 'Vạn Kiếm Đồng Nguyên', 0, 'Theo Kiếm Khí, một lần phóng phi kiếm trúng hai mục tiêu khác nhau tích thêm 1 tầng Ngưng Tụ.'),
+  passive('kiem-hai-vo-bien', 'Kiếm Hải Vô Biên', 0, 'Tăng 15% phạm vi công kích của các chiêu diện rộng.'),
+  passive('khi-quan-truong-hong', 'Khí Quán Trường Hồng', 0, 'Theo Kiếm Khí, tiêu 5 tầng Ngưng Tụ để gọi mưa kiếm sẽ hoàn 7 chân khí.'),
+  passive('anh-bo-vo-tung', 'Ảnh Bộ Vô Tung', 0, 'Theo Kiếm Ảnh, lướt trúng địch tăng 20% tỷ lệ chí mạng trong 2 giây.'),
+  passive('nhat-kich-tat-sat', 'Nhất Kích Tất Sát', 0, 'Tăng 15% sát thương lên mục tiêu còn dưới 30% Máu.'),
+  passive('tan-anh-hoi-phong', 'Tàn Ảnh Hồi Phong', 0, 'Theo Kiếm Ảnh, tích đủ 3 Ảnh Ấn giảm 1,5 giây hồi chiêu Phá Phong Kiếm.'),
+  passive('kim-cuong-kiem-cot', 'Kim Cương Kiếm Cốt', 0, 'Theo Kiếm Cương, mỗi tầng Cương Khí giảm thêm 3% sát thương phải chịu.'),
+  passive('ta-luc-da-luc', 'Tá Lực Đả Lực', 0, 'Sau khi đỡ đòn, nhát đánh tiếp theo trong 4 giây tăng 25% sát thương.'),
+  passive('bat-dong-kiem-tam', 'Bất Động Kiếm Tâm', 30, 'Khi trúng đòn còn dưới 30% Máu, tạo khiên bằng 15% Máu tối đa trong 5 giây.')
 ]);
 
 const skills = new Map(getSkillCatalog('kiem-tu').map(skill => [skill.id, skill]));
@@ -63,6 +73,7 @@ function manual(profile, source, practice, condition) {
 }
 const lesson = (flag, title, xp) => ({flag, title, id:basics, xp});
 const train = (id, xp) => ({id, xp});
+const requireLearned = id => ({id, learned:true});
 const p = manualProfile;
 const manuals = {
   'kiem-khi':manual(entryProfile(), 'Kiếm sư Hứa An', 'Nối ba thức ở sân gỗ. Xuyên Tuyết trúng đích được thêm 1 điểm.'),
@@ -84,6 +95,26 @@ const manuals = {
   'kiem-dan-tinh-ha':manual(p('huyen', 3, 7, 10, 10, ['thuy']), 'Kiếm trận Tinh Hà', 'Đặt tâm xoáy để gom địch trước khi phát nổ.', train('luong-nghi-hoi-kiem', 15)),
   'thien-kiem-liet-dia':manual(p('dia', 1, 10, 15, 11, ['hoa']), 'Truyền thừa Thiên Kiếm', 'Đặt tâm kiếm đúng lên mục tiêu được thêm 1 điểm.', train('thien-kiem-tram', 15)),
   'van-kiem-quy-tong':manual(p('dia', 2, 10, 18, 11, ['kim']), 'Truyền thừa Vạn Kiếm', 'Giữ mục tiêu trong trận đến nhát thần kiếm cuối. Bốn đợt phi kiếm cùng tính một lần luyện.', train('ngu-kiem-phi-hong', 60)),
+  'tam-tai-phi-kiem':manual(p('hoang', 3, 4, 5, 6, ['moc']), 'Kiếm sư Hứa An', 'Gọi kiếm trước khi áp sát để cả ba thanh kịp xuất kích.', train(basics, 15)),
+  'truy-tinh-kiem':manual(p('huyen', 2, 7, 8, 10, ['kim']), 'Bài luyện truy kích', 'Bám sát mục tiêu đến khi dấu kiếm phát nổ.', train('tam-tai-phi-kiem', 15)),
+  'thien-ha-dao-quyen':manual(p('dia', 2, 11, 13, 11, ['thuy']), 'Thử luyện Kiếm Khí', 'Chọn đạo Kiếm Khí. Dồn địch vào đường kiếm trước khi ra chiêu.', requireLearned('truy-tinh-kiem')),
+  'van-kiem-dong-nguyen':manual(p('hoang', 3, 4, 5, 6, ['moc']), 'Bài luyện Kiếm Khí', 'Đón hai mục tiêu vào tầm phi kiếm.', train(basics, 15)),
+  'kiem-hai-vo-bien':manual(p('huyen', 1, 7, 8, 9, ['thuy']), 'Bài luyện Kiếm Khí', 'Dùng kiếm trận để bao vây cả nhóm địch.', train('tam-tai-phi-kiem', 15)),
+  'khi-quan-truong-hong':manual(p('huyen', 3, 10, 11, 11, ['kim']), 'Bài luyện Kiếm Khí', 'Tích đủ Ngưng Tụ rồi ra đòn diện rộng để hoàn chân khí.', requireLearned('truy-tinh-kiem')),
+
+  'luu-tinh-kiem':manual(p('hoang', 3, 4, 5, 6, ['kim']), 'Tàng Vân Các', 'Canh cho nhát đâm cuối xuyên qua nhiều mục tiêu.', train(basics, 15)),
+  'phong-loi-bo-kiem':manual(p('huyen', 2, 7, 8, 10, ['kim']), 'Bài luyện bộ pháp', 'Lướt dọc hàng địch để tận dụng cả ba lần chém.', train('luu-tinh-kiem', 15)),
+  'kinh-hong-nhat-thuan':manual(p('dia', 2, 11, 13, 11, ['kim']), 'Thử luyện Kiếm Ảnh', 'Chọn đạo Kiếm Ảnh. Khóa mục tiêu trước khi xuất kiếm.', requireLearned('phong-loi-bo-kiem')),
+  'anh-bo-vo-tung':manual(p('hoang', 3, 4, 5, 6, ['thuy']), 'Bài luyện Kiếm Ảnh', 'Nối Lưu Tinh Kiếm ngay sau khi lướt trúng.', train(basics, 15)),
+  'nhat-kich-tat-sat':manual(p('huyen', 1, 7, 8, 9, ['kim']), 'Bài luyện Kiếm Ảnh', 'Dồn sát thương để kết liễu địch yếu máu.', train('luu-tinh-kiem', 15)),
+  'tan-anh-hoi-phong':manual(p('huyen', 3, 10, 11, 11, ['kim']), 'Bài luyện Kiếm Ảnh', 'Dùng Phá Phong Kiếm trước khi tích ấn thứ ba.', requireLearned('phong-loi-bo-kiem')),
+
+  'ban-thach-kiem-the':manual(p('hoang', 3, 4, 5, 6, ['tho']), 'Bài luyện hộ thể', 'Vào thế khi thấy địch lấy đà để đỡ đòn.', train(basics, 15)),
+  'thuy-kinh-hoi-phong':manual(p('huyen', 2, 7, 8, 10, ['thuy']), 'Bài luyện phản đòn', 'Chờ đòn bắn tới gần rồi mới dựng gương.', requireLearned('ban-thach-kiem-the')),
+  'kim-cuong-tran-kiem':manual(p('dia', 2, 11, 13, 11, ['tho']), 'Thử luyện Kiếm Cương', 'Chọn đạo Kiếm Cương. Tích Cương Khí bằng đỡ đòn rồi giáng kiếm giữa đám địch.', requireLearned('thuy-kinh-hoi-phong')),
+  'kim-cuong-kiem-cot':manual(p('hoang', 3, 4, 5, 6, ['tho']), 'Bài luyện Kiếm Cương', 'Giữ Cương Khí để giảm sát thương khi bị vây.', train(basics, 15)),
+  'ta-luc-da-luc':manual(p('huyen', 1, 7, 8, 9, ['tho']), 'Bài luyện Kiếm Cương', 'Đỡ đòn rồi chém trả trong 4 giây.', requireLearned('ban-thach-kiem-the')),
+  'bat-dong-kiem-tam':manual(p('huyen', 3, 10, 11, 11, ['tho']), 'Bài luyện Kiếm Cương', 'Tận dụng lúc khiên còn hiệu lực để hồi phục.', requireLearned('thuy-kinh-hoi-phong')),
   ...foundationManuals
 };
 
@@ -110,6 +141,7 @@ const learnedSword = (player, id) => skills.has(id) ? player.skillBook.hasLearne
 
 function sourceRequirement(player, condition) {
   const {flag, work, title, id:prerequisite, xp} = condition;
+  if (condition.learned) return {text:'Học ' + skills.get(prerequisite).name, met:learnedSword(player, prerequisite), kind:'source'};
   const chapter = player.journeys?.['chuong-1'];
   const done = (flag && chapter?.flags?.includes(flag)) || (work && chapter?.work?.some(key => key.startsWith(work + '/')));
   const points = player.skillBook.sword.xp(prerequisite);
@@ -124,6 +156,12 @@ export function swordStudy(player, id) {
   const learned = learnedSword(player, id);
   const requirements = [];
   if (condition) requirements.push(sourceRequirement(player, condition));
+  const skill = skills.get(id);
+  if (skill?.daoLevel === 3) {
+    const trial = daoTrial(player, skill.dao);
+    requirements.push({text:source + ' · ' + trial.skillName + ' ' + trial.progress + '/' + trial.goal + ' điểm',
+      met:trial.completed, kind:'source'});
+  }
   const hasManual = requirements.every(r => r.met);
   const prerequisiteXp = condition ? player.skillBook.sword.xp(condition.id) : 0;
   const odds = comprehensionChance(player, profile, {prerequisiteXp, id});
@@ -164,7 +202,7 @@ export function comprehendSwordSkill(player, id, {roll = Math.random, now = Date
   if (!study) return {ok:false, reason:'Không có bí kíp này.'};
   if (study.learned) return {ok:false, reason:'Đã lĩnh ngộ bí kíp này.'};
   if (study.canLearn) return {ok:grantSwordSkill(player, id), success:true, chance:100, cost:0, learned:true};
-  if (!study.hasManual) return {ok:false, reason:'Chưa có bí kíp. ' + study.requirements.find(r => r.kind === 'source')?.text};
+  if (!study.hasManual) return {ok:false, reason:'Chưa có bí kíp. ' + study.requirements.find(r => r.kind === 'source' && !r.met)?.text};
   const result = rollComprehension(player, id, study.profile, {roll, now, prerequisiteXp:study.prerequisiteXp});
   if (result.ok && result.success) result.learned = grantSwordSkill(player, id);
   return result;

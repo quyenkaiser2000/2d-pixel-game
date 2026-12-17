@@ -57,7 +57,7 @@ export function riftContains({origin,x,y},target,extraRadius=0) {
 }
 
 export function artContains(cast,target,extraRadius=0) {
-  return Math.hypot(target.x-cast.x,target.y-cast.y)<=swordArts[cast.action].effect.radius+extraRadius;
+  return Math.hypot(target.x-cast.x,target.y-cast.y)<=swordArts[cast.action].effect.radius*(cast.scale ?? 1)+extraRadius;
 }
 
 // The caller resolves terrain and immunity. A large frame may reach the centre but never cross it.

@@ -45,8 +45,8 @@ test('Kiếm tu học sẵn Kiếm Khí miễn phí ở ô 1 và còn bảy ô t
   assert.deepEqual([heavenBlade.skill.qiCost, heavenBlade.skill.cooldown, heavenBlade.canLearn], [25, 14, true]);
   assert.equal(goldenWolf.skill.id, 'kim-lang-phe');
   assert.deepEqual([goldenWolf.learned,goldenWolf.slot,goldenWolf.canLearn],[false,null,true]);
-  // 13 võ kỹ Kiếm Tu và 8 kỹ năng Căn Cơ.
-  assert.equal(book.entries(cultivationTiers[0]).length, 21);
+  // 22 võ kỹ Kiếm Tu và 8 kỹ năng Căn Cơ.
+  assert.equal(book.entries(cultivationTiers[0]).length, 30);
   assert.equal(book.entries(cultivationTiers[0]).filter(entry => entry.skill.path === 'can-co').length, 8);
   assert.equal(book.skillAt(1), basicSkill);
   assert.deepEqual(book.snapshot(), {

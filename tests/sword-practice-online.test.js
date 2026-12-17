@@ -53,7 +53,7 @@ async function scene(t, m, positions, sword) {
   }));
   const ready = await players[0].next(e => e.t === 'w' && e.p.length === positions.length-1);
   now += 3000;
-  return {players,ready,advance:ms => now += ms};
+  return {players,ready,presence,advance:ms => now += ms};
 }
 
 test('Kiếm Phổ PvP chỉ gửi riêng cho người đỡ thành công, bỏ qua đòn bị chặn và tin do khách tự khai', async t => {
@@ -76,7 +76,8 @@ test('Kiếm Phổ PvP chỉ gửi riêng cho người đỡ thành công, bỏ 
 });
 
 test('Mười nhịp và vụ nổ Kiếm Vực chung một lần luyện, Xuyên Tuyết và Thiên Kiếm Trảm nhận đúng điều kiện', async t => {
-  const {players:[attacker,defender],ready,advance} = await scene(t,'sa-mac',[[3,500,500],[4,560,500]]);
+  const {players:[attacker,defender],ready,advance,presence} = await scene(t,'sa-mac',[[3,500,500],[4,560,500]]);
+  assert.equal(presence.swordLocked(3), false);
   attacker.send({t:'sdc',c:1});
   await defender.next(e => e.t === 'sdc');
   advance(swordDomainTiming.explosion * 1000 + 20);
@@ -107,6 +108,11 @@ test('Mười nhịp và vụ nổ Kiếm Vực chung một lần luyện, Xuyê
   const blade = await attacker.next(e => practice(e) && e.skill === heavenBladeSkillId);
   assert.equal(blade.precision,true);
   assert.equal(blade.points,4);
+  assert.equal(presence.swordLocked(3), true);
+  assert.equal(presence.swordLocked('4'), true);
+  advance(5000);
+  assert.equal(presence.swordLocked(3), false);
+  assert.equal(presence.swordLocked(4), false);
 });
 
 test('Máy chủ xác nhận điểm khi Kiếm Vực trúng quái săn, không đếm lặp mỗi mục tiêu', async t => {

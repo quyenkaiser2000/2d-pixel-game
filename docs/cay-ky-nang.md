@@ -1,14 +1,13 @@
 # Kế hoạch hệ thống hóa cây kỹ năng · Kiếm Tu và Căn Cơ chung
 
-> **Đã triển khai Đợt 0 và Đợt 1** (khung cây, giao diện Cây kỹ năng, 8 kỹ năng Căn Cơ). Các chiêu còn lại hiện **Sắp mở** trong cây. Dữ liệu: [skill-tree.js](../src/skills/skill-tree.js), [foundation-skills.js](../src/skills/foundation-skills.js). Khác bản đề xuất: Căn Cơ đợt này không tốn linh thạch, và Thần Thức Tảo Quét chỉ hiện quái săn, chưa hiện điểm hái thuốc.
+> **Bản đang chơi** có cây kỹ năng, 8 kỹ năng Căn Cơ và ba hướng Kiếm Tu. Xem [cách chọn Kiếm Đạo](../README.md#ba-hướng-kiếm-đạo), [dữ liệu cây](../src/skills/skill-tree.js) và [điều kiện học](../src/skills/sword-study.js). Mục 2–8 bên dưới giữ lại đề xuất ban đầu.
 
-## 1. Hiện trạng đã đọc trong code
+## 1. Tình trạng triển khai
 
-- Chỉ **Kiếm Tu** chơi được (`classId: 'kiem-tu'`). Thể Tu (8 quyền pháp trong `body-combat.js`) và Phù Tu (4 phù trong `talisman.js`) mới là nguyên mẫu.
-- Kiếm Tu có **13 võ kỹ**, **6 tâm pháp**, 5 bậc thông thạo (0/15/60/150/300 điểm), 2 Biến thức mỗi chiêu ở 60 điểm, 3 Tuyệt kỹ dùng 100 Kiếm Ý. 8 ô võ kỹ (ô 1 cố định Kiếm Khí), 3 ô tâm pháp, 3 bộ chiêu.
-- Điều kiện học nằm trong `sword-study.js`: phẩm cấp, nguồn học, tầng Luyện Khí tối thiểu và điểm thông thạo của chiêu đi trước hoặc một bài học trong Chương 1.
-- Điều kiện cao nhất hiện tại chỉ đến **Luyện Khí tầng 5**. Từ tầng 6 đến Viên Mãn và Trúc Cơ tầng 1 chưa có chiêu nào để học. Đây là khoảng trống chính cần lấp.
-- Sổ Kiếm Phổ đang là danh sách phẳng, chưa có nhánh hay đường nối giữa các chiêu.
+- Kiếm Tu có **22 võ kỹ**, **15 tâm pháp**, 5 bậc thông thạo (0/15/60/150/300 điểm), 2 Biến thức mỗi võ kỹ ở 60 điểm và 3 Tuyệt kỹ dùng 100 Kiếm Ý.
+- Mỗi bộ có 8 ô võ kỹ (ô 1 cố định Kiếm Khí), 3 ô tâm pháp và một lựa chọn Kiếm Đạo. Người chơi lưu được 3 bộ độc lập.
+- [Kiếm Khí, Kiếm Ảnh và Kiếm Cương](../src/skills/sword-dao.js) có các mốc Luyện Khí tầng 4, tầng 7, thử luyện ở Viên Mãn và võ kỹ cuối ở Trúc Cơ tầng 1.
+- **Cây kỹ năng** cho xem đường học và lọc theo Kiếm Đạo. **Kiếm phổ** hiển thị bí kíp, thông thạo và Biến thức. **Bộ chiêu** cho chọn Kiếm Đạo, xếp võ kỹ và tâm pháp.
 
 ## 2. Cấu trúc cây
 
@@ -254,8 +253,8 @@ Bản v3 thay cho "mỗi cảnh giới một giai". Bản thiết kế đầy đ
 
 - Mỗi bí kíp có hồ sơ riêng: phẩm (Hoàng/Huyền/Địa/Thiên/Tiên/Thần × Hạ/Trung/Thượng), ngưỡng thử, mốc ngộ 50%, mốc phát huy đủ, linh căn hợp tính. Mã: `src/skills/comprehension.js`, `src/skills/skill-grades.js`.
 - Đã chốt: ngộ tính ẩn 3–8; tẩu hỏa chỉ khi tỷ lệ dưới 15%, có cảnh báo, phạt 5 phút; Tâm Đắc +8% mỗi lần thất bại.
-- 15 võ kỹ mới có đủ hồ sơ trong `src/skills/sword-designs.js`, hiện "Sắp mở" trong cây, chưa chơi được.
-- Cây: cột theo phẩm giai, mỗi nút hiện tỷ lệ theo tu vi người chơi.
+- Tám trong 15 võ kỹ dự kiến đã vào [danh mục Kiếm Đạo](../src/skills/dao-catalog.js) cùng chiêu Kim Cương Trấn Kiếm. Bảy võ kỹ còn lại nằm trong [mục xem trước](../src/skills/sword-designs.js).
+- Xem tỷ lệ tham ngộ theo tu vi của người chơi trong Kiếm phổ.
 
 Khác bản thiết kế, cần làm tiếp:
 

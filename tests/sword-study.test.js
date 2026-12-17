@@ -33,19 +33,19 @@ test('Bài nhập môn mở đúng bí kíp, vẫn cần xác nhận học một
   assert.equal(p.skillBook.assign(2, lunge), true);
 });
 
-test('Có đủ đường luyện cho 13 võ kỹ, 6 tâm pháp và 8 kỹ năng Căn Cơ, kể cả nhân vật bỏ qua nhiệm vụ', () => {
+test('Có đủ đường luyện cho 22 võ kỹ, 15 tâm pháp và 8 kỹ năng Căn Cơ, kể cả nhân vật bỏ qua nhiệm vụ', () => {
   const player = createPlayer(foundationTier);
   const active = getSkillCatalog('kiem-tu');
-  assert.equal(active.filter(skill => skill.path !== 'can-co').length, 13);
+  assert.equal(active.filter(skill => skill.path !== 'can-co').length, 22);
   assert.equal(active.filter(skill => skill.path === 'can-co').length, 8);
-  assert.equal(swordPassives.length, 6);
+  assert.equal(swordPassives.length, 15);
   assert.deepEqual(new Set(swordStudyOrder), new Set([...active,...swordPassives].map(s => s.id)));
   for (const id of swordStudyOrder) {
     if (id !== basic) assert.equal(comprehend(player, id), true, id);
     if (player.skillBook.hasLearned(id)) player.skillBook.sword.award(id, 60);
   }
-  assert.equal(player.skillBook.snapshot().learned.length, 21);
-  assert.equal(player.skillBook.sword.snapshot().learned.length, 6);
+  assert.equal(player.skillBook.snapshot().learned.length, 30);
+  assert.equal(player.skillBook.sword.snapshot().learned.length, 15);
   assert.equal(learnSwordSkill(createPlayer(undefined, {character:{classId:'the-tu'}}), passive), false);
 });
 

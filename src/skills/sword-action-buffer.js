@@ -87,6 +87,12 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
       return combat.beginRiftCharge();
     },
     cancelRiftCharge:combat.cancelRiftCharge,
+    daoStatus:combat.daoStatus,
+    releaseDao:combat.releaseDao,
+    castDao(action,aim) {
+      return cast(target=>combat.castDao(action,target),
+        action==='phong-loi-bo-kiem' || action==='kinh-hong-nhat-thuan')(aim);
+    },
     castSwordArt(action,aim,empowered=false) {
       return cast(target=>combat.castSwordArt(action,target,empowered),action==='rift-slash')(aim);
     },

@@ -1,3 +1,4 @@
+import {pveSwordOffense} from './sword-dao.mjs';
 import {guardFor,drainGuard} from '../src/skills/boss-poise.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
@@ -88,7 +89,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       const verdict=onHitPlayer(player,damage,now,attack.kind,attack.id);
       entry.result=verdict==='block' || verdict==='protected'?verdict:'hit';
       onResult(player,{attackId:attack.id,kind:attack.kind,result:entry.result,
-        damage:entry.result==='hit'?damage:undefined});
+        damage:entry.result==='hit' ? verdict?.damage??damage : undefined});
     }
   }
 
@@ -214,10 +215,13 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     }
   }
 
-  function hit(player, multiplier, now, {direct=true,opening=direct,from=player.state}={}) {
+  function hit(player, multiplier, now, {direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
-    const critical=direct && state.phase==='broken' && now<deadline;
-    if (critical) multiplier*=1.5;
+    if (reflected) { applyDamage(player,reflected,now); return true; }
+    const broken=direct && state.phase==='broken' && now<deadline;
+    const strike=pveSwordOffense(player,{id:iceBoss.id,x:state.x,y:state.y,hp:state.hp,maxHp:iceBoss.maxHp},multiplier,broken);
+    const critical=broken || strike.critical;
+    multiplier=strike.multiplier*(broken ? 1.5 : 1);
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);

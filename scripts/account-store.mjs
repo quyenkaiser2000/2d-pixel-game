@@ -8,7 +8,7 @@ import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {artifacts,restoreArtifacts} from '../src/characters/artifact-catalog.js';
 import {createSpiritRootProfile} from '../src/characters/spirit-roots.js';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
-import {guardProgress} from './progress-guard.mjs';
+import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {readTower,settleTower,sqliteTowerSchema,towerSaveKey} from './tower-store.mjs';
 import {registerSearch} from './chat-tools.mjs';
 import {sqliteSocialSchema,socialQuery} from './social.mjs';
@@ -702,7 +702,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           return result?.receipt;
         });
       },
-      save(hash, expectedRevision, progress, tab, {trusted = false} = {}) {
+      save(hash, expectedRevision, progress, tab, {trusted = false, swordLocked = false} = {}) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
@@ -712,11 +712,10 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const saved = readAccount(account).progress;
           const updated = preserveWolfReward(saved,progress);
           // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
-          const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id);
+          const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id, {swordLocked});
           if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
           writeProgress(account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-          return {status:200, revision:revision + 1,
-          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
+          return {status:200, revision:revision + 1, ...progressCorrections(guarded)};
         });
       },
       close:() => db.close()

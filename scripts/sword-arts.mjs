@@ -49,10 +49,13 @@ export function advanceRift(player,cast,age,now) {
 }
 
 export function pullPlayer(cast,victim,dt,canWalk,now) {
+  return displacePlayer(victim,pullPoint(cast,victim.state,dt,true),canWalk,now);
+}
+
+export function displacePlayer(victim,to,canWalk,now) {
   const {state}=victim;
   if (!canWalk || victim.riftDash || victim.craneFlight || victim.groundDash?.endsAt>now ||
       victim.knockdownUntil>now || state.j?.[0]>8) return;
-  const to=pullPoint(cast,state,dt,true);
   const {x,y}=traceWalk(canWalk,state.x,state.y,to.x-state.x,to.y-state.y,1);
   const dx=x-state.x, dy=y-state.y;
   if (!dx && !dy) return;

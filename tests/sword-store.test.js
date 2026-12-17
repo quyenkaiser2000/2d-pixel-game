@@ -97,6 +97,21 @@ async function roundTrip(store) {
   legacy.skills.formsVersion = 1;
   assert.equal((await store.save(hash, switched.revision, legacy, tab)).status, 200);
   assert.deepEqual((await read()).skills.sword, legacy.skills.sword);
+
+  // Kiếm Đạo đi cùng Kiếm Phổ khi đăng nhập lại. Cờ phiên bản chỉ gửi một chiều.
+  const daoHash = 'd'.repeat(64);
+  const daoAccount = await store.openSession('kiem_dao', {salt:'s',passwordHash:'h'}, daoHash, Date.now() + 60_000);
+  await store.save(daoHash, 0, progress, undefined, {trusted:true});
+  const builds = {...active, sword:{...sword, dao:'khi',
+    presets:[null, {...sword.presets[1], dao:'cuong'}, null]}};
+  const claim = {...progress, skills:{...builds, daoVersion:1}};
+  const chosen = await store.save(daoHash, 1, claim);
+  assert.equal(chosen.status, 200);
+  assert.deepEqual((await store.publicAccount(daoAccount)).progress.skills, builds);
+  claim.skills.sword = {...builds.sword, dao:'anh'};
+  const locked = await store.save(daoHash, chosen.revision, claim, undefined, {swordLocked:true});
+  assert.deepEqual(locked.corrected.skills, builds);
+  assert.deepEqual((await store.publicAccount(daoAccount)).progress.skills, builds);
 }
 
 test('SQLite giữ Kiếm Phổ khi cập nhật tu luyện và lưu từ trình duyệt cũ', async t => {

@@ -5,6 +5,7 @@ import {goldenWolfEffect} from '../skills/golden-wolf.js';
 import {getHeavenSwordProfile} from '../skills/heaven-sword.js';
 import {heavenBladeEffect} from '../skills/heaven-blade.js';
 import {phaPhongKiemEffect} from '../skills/pha-phong-kiem.js';
+import {daoAim,daoRangeScale} from '../skills/dao-combat.js';
 import {swordArts} from '../skills/sword-arts.js';
 import {drawRiftCharge} from './sword-arts-fx.js';
 
@@ -104,12 +105,14 @@ function groundSeal(ctx,project,focus,action,colors) {
 }
 
 function drawLane(ctx,project,hero,{axis,end,action},colors) {
-  const rush=action==='sword-lunge' || action==='rift-slash';
+  const rush=action==='sword-lunge' || action==='rift-slash' || action==='phong-loi-bo-kiem';
   const length=Math.hypot(end.x-hero.x,end.y-hero.y);
+  const dao=daoAim(action);
   const half=action==='rift-slash' ? swordArts[action].effect.lane
+    : dao ? dao.lane*daoRangeScale({equipped:id=>hero.player.skillBook.sword?.equipped(id)})
     : rush ? phaPhongKiemEffect.lane : heavenBladeEffect.halfWidth;
   const at=(d,s=0)=>project(hero.x+d*axis.x-s*axis.y,hero.y+d*axis.y+s*axis.x);
-  const start=rush ? 0 : -6; // Same rear tolerance as heavenBladeMultiplier.
+  const start=rush || dao ? 0 : -6; // Same rear tolerance as heavenBladeMultiplier.
   const tip=action==='sword-lunge' ? Math.max(0,length-12) : length;
   // Sample long edges so the guide follows raised bridges in Rừng Tuyết.
   const edge=(from,to,offset=0)=>{
@@ -124,7 +127,7 @@ function drawLane(ctx,project,hero,{axis,end,action},colors) {
   edge(tip,start,half);
   ctx.closePath();
   outline(ctx,colors,true);
-  if (!rush) {
+  if (action==='heaven-blade') {
     // The first half of Thiên Kiếm Trảm deals bonus damage.
     const mid=heavenBladeEffect.length/2;
     ctx.beginPath();
@@ -183,7 +186,7 @@ export function drawSwordAim(ctx,project,hero,aim,atlas) {
     if (valid && action==='rift-slash' && atlas) drawRiftCharge(ctx,project,hero,aim,atlas);
     if (!valid && center) miss(ctx,project(center.x,center.y));
   } else {
-    const profile=!center ? aim : kind==='target' ? flyingSwordEffect
+    const profile=!center ? aim : kind==='target' ? daoAim(action) ?? flyingSwordEffect
       : action==='heaven-sword' ? getHeavenSwordProfile() : swordArts[action]?.effect ?? goldenWolfEffect;
     circle(ctx,project,hero,profile.range);
     ctx.setLineDash([4,6]);

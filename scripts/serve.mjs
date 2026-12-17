@@ -143,6 +143,7 @@ for (const signal of ['SIGINT','SIGTERM']) {
 accounts.onPlayRevoked = presence.revokePlay;
 accounts.pendingRespawn = presence.pendingRespawn;
 accounts.livePosition = presence.livePosition;
+accounts.swordLocked = presence.swordLocked;
 accounts.beginLootUse = presence.beginLootUse;
 accounts.beginCraneCapture = presence.beginCraneCapture;
 accounts.lootContext = presence.lootContext;

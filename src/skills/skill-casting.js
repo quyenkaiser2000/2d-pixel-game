@@ -34,6 +34,11 @@ export function createSkillCasting(clock = () => performance.now() / 1000) {
     return true;
   }
 
+  function reduce(player,skillId,seconds) {
+    const timers=cooldowns.get(player);
+    if (timers?.has(skillId) && seconds>0) timers.set(skillId,timers.get(skillId)-seconds);
+  }
+
   const cast = (hero, slot, perform) => castSkill(hero, hero.player.skillBook.skillAt(slot), perform);
-  return {cast, castSkill, canCast, remaining, reset:player=>cooldowns.delete(player)};
+  return {cast, castSkill, canCast, remaining, reduce, reset:player=>cooldowns.delete(player)};
 }

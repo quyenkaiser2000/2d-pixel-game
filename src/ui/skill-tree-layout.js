@@ -1,16 +1,40 @@
 // Only positions live here. Edges and their direction come from skillTreeNodes().requires.
+import {daoSkills} from '../skills/dao-catalog.js';
+
+const chain = dao => daoSkills.filter(skill => skill.dao === dao).map(skill => skill.id);
+const khi = chain('khi'), anh = chain('anh'), cuong = chain('cuong');
 const swords = [
   ['luong-nghi-hoi-kiem', 'linh-kiem-ho-than', 'tang-phong-bo', 'kim-lang-phe', 'kiem-khi'],
   ['kiem-dan-tinh-ha', 'kiem-vuc', 'ngu-kiem-phi-hong', 'nhat-kiem-cach-the', 'kiem-khi-ho-the'],
-  [null, null, 'van-kiem-quy-tong', 'thien-kiem-tram', 'thien-kiem-liet-dia']
+  [khi[0], null, 'van-kiem-quy-tong', 'thien-kiem-tram', 'thien-kiem-liet-dia'],
+  [khi[1], null, ...anh],
+  [khi[2], null, ...cuong]
 ];
 const narrowSwords = [
   ['kim-lang-phe', 'tang-phong-bo', 'linh-kiem-ho-than'],
   ['nhat-kiem-cach-the', 'ngu-kiem-phi-hong', 'kiem-khi'],
   ['thien-kiem-tram', 'van-kiem-quy-tong', 'kiem-khi-ho-the'],
   ['thien-kiem-liet-dia', 'luong-nghi-hoi-kiem'],
-  [null, 'kiem-dan-tinh-ha', 'kiem-vuc']
+  [null, 'kiem-dan-tinh-ha', 'kiem-vuc'],
+  khi, anh, cuong
 ];
+
+// Cột đầu tiên dành cho ba võ kỹ của đạo. Đổi hàng thành cột để vừa ba ô ngang trên điện thoại.
+const daoColumns = {
+  khi:[khi, ['tang-phong-bo', 'ngu-kiem-phi-hong', 'van-kiem-quy-tong'],
+    ['luong-nghi-hoi-kiem', 'kiem-dan-tinh-ha', 'thien-kiem-tram'],
+    ['kiem-khi', 'kiem-vuc', 'thien-kiem-liet-dia']],
+  anh:[anh, ['tang-phong-bo', 'ngu-kiem-phi-hong', 'thien-kiem-tram'],
+    ['kiem-khi', 'nhat-kiem-cach-the', 'linh-kiem-ho-than']],
+  cuong:[cuong, ['tang-phong-bo', 'ngu-kiem-phi-hong', 'thien-kiem-tram'],
+    ['kiem-khi', 'kiem-khi-ho-the', 'thien-kiem-liet-dia'],
+    ['luong-nghi-hoi-kiem', 'kiem-vuc', 'linh-kiem-ho-than']]
+};
+
+function daoRows(dao, narrow) {
+  const columns = daoColumns[dao];
+  return narrow ? columns : columns[0].map((_, i) => columns.map(column => column[i]));
+}
 
 export function ancestors(nodes, id, result = new Set()) {
   for (const parent of nodes.get(id)?.requires ?? []) {
@@ -29,13 +53,15 @@ function chunk(items, count) {
 
 export function treeRows(nodes, section, narrow) {
   const ids = [...nodes.keys()];
-  if (section === 'active') {
-    const grid = narrow ? narrowSwords : swords;
+  const dao = section.startsWith('dao-') && section.slice(4);
+  if (section === 'active' || Object.hasOwn(daoColumns, dao)) {
+    const grid = dao ? daoRows(dao, narrow) : (narrow ? narrowSwords : swords);
     const placed = new Set(grid.flat());
-    return [...grid.map(row => row.map(id => nodes.has(id) ? id : null)),
+    const rows = grid.map(row => row.map(id => nodes.has(id) ? id : null)).filter(row => row.some(Boolean));
+    return [...rows,
       ...chunk(ids.filter(id => !placed.has(id)), grid[0].length)];
   }
-  if (section === 'passive') return chunk(ids, 3);
+  if (section === 'passive') return chunk(ids, narrow ? 3 : 5);
   if (section === 'foundation') {
     // Keep the two skills in each discipline in the same column.
     const columns = [...new Set([...nodes.values()].map(node => node.branch))]

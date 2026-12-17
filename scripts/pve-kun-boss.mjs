@@ -1,3 +1,4 @@
+import {pveSwordOffense} from './sword-dao.mjs';
 import {guardFor,drainGuard} from '../src/skills/boss-poise.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
@@ -82,8 +83,9 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       if (registered.has(player.health) || !kunAttackContains(attack,player.state,progress,lastProgress)) continue;
       registered.add(player.health);
       const damage=calculateHitDamage(kunBoss[kind].damage,stats.attack,player.stats.defense,{defenderRoots:player.spiritRoots});
-      const result=onHitPlayer(player,damage,now,kind,attack.id);
-      onResult(player,{attackId:attack.id,kind,result,damage:result==='hit'?damage:undefined});
+      const verdict=onHitPlayer(player,damage,now,kind,attack.id);
+      const result=verdict?.damage!=null ? 'hit' : verdict;
+      onResult(player,{attackId:attack.id,kind,result,damage:result==='hit' ? verdict?.damage??damage : undefined});
     }
     lastProgress=progress;
   }
@@ -132,10 +134,13 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (state.hp>0) return {...kunBoss.focus,radius:kunBoss.hitRadius};
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if (!target() || !from || player.health.deadUntil || !inKunWaters(from.x,from.y)) return false;
-    const critical=direct && state.phase==='broken' && now<deadline;
-    if (critical) multiplier*=1.5;
+    if (reflected) { applyDamage(player,reflected,now); return true; }
+    const broken=direct && state.phase==='broken' && now<deadline;
+    const strike=pveSwordOffense(player,{id:kunBoss.id,x:kunBoss.focus.x,y:kunBoss.focus.y,hp:state.hp,maxHp:kunBoss.maxHp},multiplier,broken);
+    const critical=broken || strike.critical;
+    multiplier=strike.multiplier*(broken ? 1.5 : 1);
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);

@@ -54,7 +54,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
   const primaryLabel = primaryButton.querySelector('.hud-action-label');
   const primaryControls = {button:primaryButton, timer:primaryButton.querySelector('.hud-skill-timer')};
 
-  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0, queued} = {}) {
+  return function showSkillHotbar(hero, book = hero.player.skillBook, {returnSkill, aimedSkill, powered = [], seals = 0, queued, defense} = {}) {
     dash?.toggleAttribute('data-queued',queued==='dash');
     jump?.toggleAttribute('data-queued',queued==='jump');
     const {player} = hero;
@@ -82,13 +82,15 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
       if (!binding.controls && !(isPrimary && skill)) continue;
 
       const time = remaining(player, skill.id);
-      const cooling = time > 0 && skill !== returnSkill;
+      const releasing = defense==='ban-thach-kiem-the' && skill.id===defense;
+      const cooling = time > 0 && skill !== returnSkill && !releasing;
       const cost = swordQiCost(player, skill);
-      const lowQi = skill !== returnSkill && hero.qi < cost;
+      const lowQi = !releasing && skill !== returnSkill && hero.qi < cost;
       const lowSeals = seals < (skill.minimumSeals ?? 0);
       const unavailable = String(cooling || lowQi || lowSeals);
       const empowered = ready && Boolean(swordUltimate(skill.id));
       const hint = skill === returnSkill ? 'Về điểm đặt phù'
+        : releasing ? `${skill.name} · Bấm lại để thu thế`
         : lowSeals ? `${skill.name} · Cần ${skill.minimumSeals} Long Ấn`
         : lowQi ? `${skill.name} · Cần ${cost} Chân khí`
         : skill.action==='rift-slash' ? `${skill.name} · Giữ phím ${slot} để tụ lực, kéo chọn hướng rồi thả để lướt`
@@ -100,7 +102,7 @@ export function bindSkillHotbar(bar, remaining, primaryButton) {
         const {button, timer} = control;
         button.toggleAttribute('data-queued',Boolean(queued && queued===skill.action));
         button.toggleAttribute('data-skill-aiming', skill === aimedSkill);
-        button.toggleAttribute('data-skill-return', skill === returnSkill);
+        button.toggleAttribute('data-skill-return', skill === returnSkill || releasing);
         button.toggleAttribute('data-skill-powered', powered.includes(skill));
         button.toggleAttribute('data-sword-empowered', empowered);
         timer.hidden = !cooling;

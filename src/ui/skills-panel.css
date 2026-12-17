@@ -1,3 +1,5 @@
+@import './sword-dao-panel.css';
+
 @font-face {
   font-family: "Sriracha Skills";
   src: url("../../assets/fonts/sriracha-skills.woff2") format("woff2");
@@ -1051,7 +1053,7 @@
 .skills-tree-footer div { flex: 1 1 200px; min-width: 0 }
 .skills-tree-footer small { margin-left: 12px; color: var(--skills-muted); font: 400 14px var(--ui-font) }
 .skills-tree-footer p { color: #d4e4e0; margin-top: 4px; line-height: 1.3 }
-.skills-tree-footer button, .skills-edit .skills-primary {
+.skills-tree-footer button, .skills-edit .skills-primary, .dao-picker footer .skills-primary {
   font: 700 16px var(--ui-font);
   min-height: 42px;
   padding: 7px 17px;
@@ -1062,6 +1064,12 @@
   box-shadow: inset 0 0 0 2px #a4754061;
 }
 .skills-tree-footer button:hover { filter: brightness(1.08) }
+@media (min-height: 541px) {
+  .skills-tree-grid[data-dense] { --tree-orb: clamp(42px, min(5cqw,5.8dvh),54px); padding-top: 14px }
+  .skills-tree-grid[data-dense] .skills-tree-node { gap: 6px; font-size: clamp(12px,1.36cqw,15px) }
+  .skills-tree-grid[data-dense] .skills-tree-node:not(.last-row) { margin-bottom: 25px }
+  .skills-tree-grid[data-dense] .skills-tree-mark { width: 17px; height: 17px; font-size: 11px }
+}
 .skills-future { padding: 12px 18px 22px }
 .skills-future section { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,205px),1fr)); gap: 6px }
 .skills-future h3 { grid-column: 1 / -1; margin: 10px 0 2px; text-shadow: 1px 2px #0a202d }

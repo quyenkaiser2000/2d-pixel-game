@@ -183,12 +183,12 @@ test('Khôi phục Kiếm Phổ lọc cả bộ dự phòng trước khi học t
   assert.equal(createSkillBook(catalog, {sword:broken}).sword.snapshot(), undefined);
 });
 
-test('Cả 13 võ kỹ chọn được hai Biến thức từ 60 điểm, từng bộ giữ riêng từng lựa chọn', () => {
+test('Cả 22 võ kỹ chọn được hai Biến thức từ 60 điểm, từng bộ giữ riêng từng lựa chọn', () => {
   // Căn Cơ không có thông thạo nên không có Biến thức.
   const learned = catalog.filter(skill => skill.path !== 'can-co').map(skill => skill.id);
   const book = createSkillBook(catalog, {learned});
   const {sword} = book;
-  assert.equal(learned.length, 13);
+  assert.equal(learned.length, 22);
   for (const id of learned) {
     sword.award(id, 59);
     assert.equal(sword.selectForm(id, 'focus'), false);

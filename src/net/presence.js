@@ -39,6 +39,7 @@ const flyingSwordListeners = new Set();
 const swordDomainListeners = new Set(), statusListeners = new Set(), guardListeners = new Set(), heavenBladeListeners = new Set();
 const artifactListeners = new Set();
 const goldenWolfListeners = new Set();
+const daoListeners = new Set();
 const swordArtListeners = new Set();
 let swordArtCast = 0, pendingPull, pullAck;
 let swordDomainCast = 0, heavenBladeCast = 0, goldenWolfCast = 0;
@@ -179,6 +180,10 @@ function connect() {
     }
     if (data.t === 'golden-wolf') {
       for (const listener of goldenWolfListeners) listener(data);
+      return;
+    }
+    if (data.t === 'dao' || data.t === 'dao-status') {
+      if (data.m === mapId) for (const listener of daoListeners) listener(data);
       return;
     }
     if (data.t === 'sword-art') {
@@ -521,6 +526,17 @@ export const presence = {
   onGoldenWolf(listener) { goldenWolfListeners.add(listener); return () => goldenWolfListeners.delete(listener); },
   sendRiftCharge(phase) {
     if (ready()) socket.send(JSON.stringify({t:'sword-art',m:mapId,action:'rift-slash',phase}));
+  },
+  onDao(listener) { daoListeners.add(listener); return () => daoListeners.delete(listener); },
+  sendDao({action,x,y,targetId,phase}) {
+    if (!ready()) return;
+    if (action==='phong-loi-bo-kiem' || action==='kinh-hong-nhat-thuan') {
+      arenaPrediction.reset();
+      cavePrediction.reset();
+    }
+    const c=++swordArtCast;
+    socket.send(JSON.stringify({t:'dao',m:mapId,c,action,x,y,targetId,phase}));
+    return c;
   },
   sendSwordArt({action,x,y,direction,charge,empowered}) {
     if (!ready()) return;

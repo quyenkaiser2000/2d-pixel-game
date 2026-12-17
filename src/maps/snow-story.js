@@ -9,7 +9,13 @@ const mainMarks = {
 const workMarks = [
   {event:'snow-tracks', x:702, y:189, label:'Khảo sát vệt chân ven hồ'},
   {event:'snow-lantern', x:446, y:348, label:'Kéo rương tiếp tế'},
-  {event:'snow-supply', x:543, y:319, label:'Nhóm bếp giữ ấm'}
+  {event:'snow-supply', x:543, y:319, label:'Nhóm bếp giữ ấm'},
+  {event:'snow-shrine', x:600, y:112, label:'Thắp hương Miếu đá'},
+  {event:'snow-spring', x:2020, y:1048, label:'Múc nước Ngọc Tuyền'},
+  {event:'snow-pass', x:1570, y:960, label:'Dựng cờ hiệu Thiên Tuyết Quan'},
+  {event:'snow-fox', x:431, y:1300, label:'Nhặt Tuyết Liên Tử'},
+  {event:'snow-silk', x:1700, y:1640, label:'Gỡ kén băng'},
+  {event:'snow-bear', x:2150, y:500, label:'Xem vết nanh trước hang'}
 ];
 
 function setText(element, message) {
@@ -94,9 +100,10 @@ export function createSnowStory(world, hero, hud, encounter, canInteract, {serve
   }
 
   function chapterWorkProgress(id) {
-    if (id !== 'snow-tracks') return;
-    const {name, count, target, ready} = chapterCampProgress(player, id);
-    return ready ? `${count}/${target} · Khảo sát vệt chân ven hồ` : `Hạ ${name} · ${count}/${target}`;
+    const camp = chapterCampProgress(player, id);
+    if (!camp) return;
+    const {name, count, target, ready} = camp;
+    return ready ? `${count}/${target} · ${workMarks.find(mark => mark.event === id)?.label}` : `Hạ ${name} · ${count}/${target}`;
   }
 
   return {update, interact, chapterDestination, chapterWorkProgress, defeatCampCreature,

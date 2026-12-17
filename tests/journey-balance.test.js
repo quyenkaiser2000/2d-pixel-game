@@ -3,7 +3,9 @@ import test from 'node:test';
 import {gatherAlchemyHerb} from '../src/characters/alchemy.js';
 import {applyPlayAction} from '../scripts/play-session.mjs';
 import {awardWolf} from '../scripts/wolf-reward.mjs';
-import {restorePlayer} from '../src/characters/player-save.js';
+import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
+import {lootSources,rollLoot} from '../src/characters/loot-catalog.js';
+import {grantGifts} from '../scripts/loot-store.mjs';
 import {practiceAdvancePlan} from '../src/characters/intro-cultivation.js';
 import {herbs} from '../src/maps/tong-mon/layout.js';
 import {initiationLessons,forgeLessons} from '../src/quests/initiation-lessons.js';
@@ -19,6 +21,15 @@ function journey({boost=false,failOnce=false}={}) {
       'tu-luyen':{learned:true,element:'kim'}}}};
   let picked=0;
   let state,now=1700000000000,seconds=0,harvests=0,wins=0,stones=0,failures=0;
+  const kills={'bach-vi-thu':0,'bang-tam':0,'han-son-tru':0};
+  const huntFor={'tuyet-lien':'bach-vi-thu','bang-tam':'bang-tam','tru-dam':'han-son-tru'};
+  // Một lần hạ quái ở bãi mới: roll .1 rơi món chính của bảng thưởng.
+  function hunt(source) {
+    const {player,location}=restorePlayer(saved.progress);
+    grantGifts(player,rollLoot(lootSources[source],()=>.1));
+    saved.progress=JSON.parse(JSON.stringify(snapshotPlayer(player,location)));
+    kills[source]++;
+  }
   const tiers=[];
   function play(action,details={},roll=0) {
     const result=applyPlayAction(state,saved,{action,now,tab:'test',hash:'test',details:{live:pool,...details},roll:()=>roll});
@@ -58,7 +69,11 @@ function journey({boost=false,failOnce=false}={}) {
       wins++;
       assert.ok(wins<50);
     }
-    for(let i=0;i<cost;i++) assert.ok(play('brew',{recipe:pill.id}).changed);
+    for(const [id,source] of Object.entries(huntFor)) {
+      while((materials()[id]??0)<cost*(needs[id]??0)) hunt(source);
+    }
+    // roll .5: lò thành, không nổ hũ.
+    for(let i=0;i<cost;i++) assert.ok(play('brew',{recipe:pill.id},.5).changed);
     if (plan.kind!=='first') {
       let view=play('start');
       assert.ok(view.active && view.inPool);
@@ -84,16 +99,17 @@ function journey({boost=false,failOnce=false}={}) {
     tiers.push(saved.progress.tier);
   }
   assert.equal(restorePlayer(saved.progress).player.tier.id,'truc-co-1');
-  return {seconds,picked,harvests,wins,stones,failures,tiers,elapsed:(now-1700000000000)/1000};
+  return {seconds,picked,harvests,wins,stones,failures,kills,tiers,elapsed:(now-1700000000000)/1000};
 }
 
 test('Phàm Nhân đến Trúc Cơ qua hái thuốc, nhận thưởng, luyện đan và vận công trên máy chủ',t=>{
   for (const options of [{},{boost:true},{failOnce:true}]) {
     const run=journey(options);
     t.diagnostic(JSON.stringify(run));
-    assert.ok(run.harvests<=15);
-    assert.ok(run.picked>=(options.failOnce?46:41));
-    assert.equal(run.wins,options.failOnce?12:11);
+    // Đan tiến tầng cần nhiều nguyên liệu hơn: Linh thảo, Yêu đan và nguyên liệu quái mới ở Rừng Tuyết.
+    assert.ok(run.harvests<=60);
+    assert.ok(run.picked>=(options.failOnce?92:84));
+    assert.equal(run.wins,options.failOnce?14:12);
     assert.equal(run.failures,options.failOnce?1:0);
     if (!options.boost) assert.equal(run.seconds,options.failOnce?9500:9000);
     else assert.ok(run.seconds>=6000 && run.seconds<6100);

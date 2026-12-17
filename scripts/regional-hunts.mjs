@@ -13,7 +13,7 @@ import {lootSources} from '../src/characters/loot-catalog.js';
 import {mapLandings} from '../src/maps/travel.js';
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const radiusFor=species=>species.elite?27:13;
+const radiusFor=species=>species.elite?27:species.leader?20:13;
 const leash=huntLeash;
 // Vùng an toàn quanh điểm chuyển bản đồ (máy chủ cho đổi bản đồ trong 64 px): quái vùng không nhắm
 // người đứng đây, để vừa tới nơi không bị kéo vào giao tranh và luôn rời bản đồ được.
@@ -158,7 +158,7 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
         releaseAttack();
         state.phase='down';
         downAt=at;
-        respawnAt=at+(species.elite?75_000:18_000);
+        respawnAt=at+(species.elite?75_000:species.leader?45_000:18_000);
         const recipients=minShare ? [...contributions].filter(([,total])=>total>=species.hp*minShare).map(([id])=>id) : [accountId];
         defeated(species,key,player,recipients,at);
       }

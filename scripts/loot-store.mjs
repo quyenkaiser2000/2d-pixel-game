@@ -13,6 +13,7 @@ import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
 import {realmAllows} from '../src/characters/realm.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
+import {alchemyMaterials} from '../src/characters/alchemy.js';
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
@@ -208,7 +209,10 @@ export function lootTransactionError(error) {
 export function grantGifts(player,gifts) {
   for (const {id,count} of gifts) {
     if (id==='linh-thach') player.currency.linhThach+=count;
-    else if (['alchemy:frost','alchemy:herb','alchemy:core'].includes(id)) player.cultivation.initiation.alchemy.materials[id.slice(8)]+=count;
+    else if (id.startsWith('alchemy:') && Object.hasOwn(alchemyMaterials,id.slice(8))) {
+      const materials=player.cultivation.initiation.alchemy.materials;
+      materials[id.slice(8)]=(materials[id.slice(8)]??0)+count;
+    }
     else if (id==='root-fragment') player.cultivation.initiation.rootFragments=(player.cultivation.initiation.rootFragments??0)+count;
     else {
       if (!materialIds.has(id)) throw new Error('Vật phẩm thưởng không tồn tại: '+id);

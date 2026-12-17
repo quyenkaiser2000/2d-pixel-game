@@ -5,26 +5,133 @@ export const foundationPillId = 'truc-co';
 // Giữ nguyên Tu vi nếu đột phá Trúc Cơ thất bại.
 export const protectionPillId = 'ho-mach';
 
+// Kho Đan Phòng. Thêm loại mới chỉ cần thêm khóa ở đây: bản lưu cũ thiếu khóa được tính là 0.
 export const alchemyMaterials = {
-  herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn tinh luyện đan'
+  herb: 'Linh thảo', core: 'Yêu đan Tuyết Lang', frost: 'Hàn tinh luyện đan',
+  'tuyet-lien': 'Tuyết Liên Tử', 'bang-tam': 'Băng Tàm Dịch', 'tru-dam': 'Trư Vương Đởm'
+};
+export const alchemyMaterialSources = {
+  herb: 'Linh Dược Các · Tông Môn',
+  core: 'Tuyết Lang · Rừng Tuyết',
+  frost: 'Tuyết Lang, Tuyết Đinh Tinh Anh · Động Băng Mạch',
+  'tuyet-lien': 'Bạch Vĩ Thử · Hang Thử Sương, Rừng Tuyết',
+  'bang-tam': 'Băng Tàm · Bãi Kén Băng, Rừng Tuyết',
+  'tru-dam': 'Hàn Sơn Trư Vương · Hang Trư Vương, Rừng Tuyết'
 };
 
+// chance: tỷ lệ thành công gốc của Đan Đồng chưa luyện lần nào. xp: kinh nghiệm Luyện Đan Sư khi luyện thành.
+// effect: hiệu ứng kèm theo phẩm chất viên đan (Hạ phẩm không có hiệu ứng kèm).
 export const pillRecipes = [
-  {id:'nhap-mon', name:'Nhập Môn Đan', costs:{herb:1}},
-  {id:'so-ky', name:'Luyện Khí Đan · Sơ kỳ', costs:{herb:1, core:1}},
-  {id:'trung-ky', name:'Luyện Khí Đan · Trung kỳ', costs:{herb:2, core:1, frost:1}},
-  {id:'hau-ky', name:'Luyện Khí Đan · Hậu kỳ', costs:{herb:3, core:2, frost:1}},
-  {id:'ho-mach', name:'Hộ Mạch Đan', costs:{herb:3, core:1, frost:2}},
-  {id:'truc-co', name:'Trúc Cơ Đan', costs:{herb:5, core:3, frost:2}}
+  {id:'nhap-mon', name:'Nhập Môn Đan', costs:{herb:1}, chance:1, xp:2, tutorial:true},
+  {id:'so-ky', name:'Luyện Khí Đan · Sơ kỳ', costs:{herb:3, core:1, 'tuyet-lien':1}, chance:.78, xp:6, effect:'surplus'},
+  {id:'trung-ky', name:'Luyện Khí Đan · Trung kỳ', costs:{herb:4, core:2, frost:1, 'bang-tam':2}, chance:.68, xp:10, effect:'surplus'},
+  {id:'hau-ky', name:'Luyện Khí Đan · Hậu kỳ', costs:{herb:6, core:3, frost:2, 'bang-tam':2, 'tru-dam':1}, chance:.58, xp:15, effect:'surplus'},
+  {id:'ho-mach', name:'Hộ Mạch Đan', costs:{herb:5, core:2, frost:3, 'tuyet-lien':2}, chance:.6, xp:14, effect:'guard'},
+  {id:'truc-co', name:'Trúc Cơ Đan', costs:{herb:8, core:4, frost:3, 'tuyet-lien':2, 'tru-dam':2}, chance:.5, xp:24, effect:'foundation'}
 ];
 const recipe = id => pillRecipes.find(item => item.id === id);
+export const getPillRecipe = recipe;
+
+// Phẩm chất viên đan, thấp tới cao. Hạ phẩm là mọi viên cũ và viên không ghi phẩm.
+export const pillQualities = Object.freeze([
+  {id:'ha', label:'Hạ phẩm'}, {id:'trung', label:'Trung phẩm'}, {id:'thuong', label:'Thượng phẩm'}, {id:'cuc', label:'Cực phẩm'}
+]);
+const gradedQualities = ['trung', 'thuong', 'cuc'];
+export const qualityLabel = id => pillQualities.find(quality => quality.id === id)?.label ?? 'Hạ phẩm';
+// Độ mạnh hiệu ứng kèm theo phẩm chất.
+export const pillEffects = Object.freeze({
+  // Tu vi có sẵn ở tầng mới khi dùng đan Luyện Khí lên tầng (trung bình các viên đã dùng).
+  surplus: {ha:0, trung:.04, thuong:.08, cuc:.15},
+  // Cộng vào tỷ lệ đột phá Trúc Cơ.
+  foundation: {ha:0, trung:.03, thuong:.06, cuc:.1},
+  // Hộ Mạch Đan đem theo khi đột phá cộng thêm tỷ lệ.
+  guard: {ha:0, trung:.01, thuong:.02, cuc:.04}
+});
+export function effectText(kind, quality) {
+  const value = pillEffects[kind]?.[quality];
+  if (!value) return '';
+  const percent = `${Math.round(value * 100)}%`;
+  if (kind === 'surplus') return `Dư lực: tầng mới có sẵn ${percent} Tu vi`;
+  if (kind === 'foundation') return `Tỷ lệ đột phá Trúc Cơ +${percent}`;
+  return `Mang theo khi đột phá: tỷ lệ +${percent}`;
+}
+
+// Luyện Đan Sư: phẩm cấp theo tổng kinh nghiệm, thành thạo theo số lần luyện từng loại đan.
+export const alchemistRanks = Object.freeze([
+  {xp:0, label:'Đan Đồng'}, {xp:40, label:'Nhất phẩm Đan Sư'}, {xp:150, label:'Nhị phẩm Đan Sư'},
+  {xp:400, label:'Tam phẩm Đan Sư'}, {xp:900, label:'Tứ phẩm Đan Sư'}, {xp:1800, label:'Ngũ phẩm Đan Sư'}
+]);
+export const masteryLevels = Object.freeze([
+  {brews:0, label:'Sơ học'}, {brews:5, label:'Nhập môn'}, {brews:15, label:'Thuần thục'},
+  {brews:35, label:'Tinh thông'}, {brews:70, label:'Hóa cảnh'}
+]);
+// Thất bại: trả lại một nửa mỗi loại nguyên liệu, làm tròn xuống.
+export const failureRefund = .5;
+export const maxSuccessChance = .97;
+export const maxBurstChance = .35;
 
 const quantity = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+const levelFor = (table, key, value) => table.reduce((level, entry, index) => value >= entry[key] ? index : level, 0);
+
+function restoreMaster(saved) {
+  const recipes = Object.fromEntries(pillRecipes.map(({id}) => [id, quantity(saved?.recipes?.[id])]).filter(([, count]) => count > 0));
+  return {xp:quantity(saved?.xp), recipes};
+}
+
+function restoreGraded(saved) {
+  const graded = {};
+  for (const {id} of pillRecipes) {
+    if (id === 'nhap-mon') continue;
+    const counts = Object.fromEntries(gradedQualities.map(quality => [quality, quantity(saved?.[id]?.[quality])]).filter(([, count]) => count > 0));
+    if (Object.keys(counts).length) graded[id] = counts;
+  }
+  return graded;
+}
 
 export function restoreAlchemy(saved) {
   const materials = Object.fromEntries(Object.keys(alchemyMaterials).map(id => [id, quantity(saved?.materials?.[id])]));
   const pills = Object.fromEntries(pillRecipes.filter(({id}) => id !== foundationPillId).map(({id}) => [id, quantity(saved?.pills?.[id])]));
-  return {materials, pills, lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
+  return {materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master),
+    lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
+}
+
+// Hồ sơ dựng tay (bản thử, công cụ admin) có thể chưa có các nhánh mới.
+function alchemyOf(player) {
+  const alchemy = player.cultivation.initiation.alchemy;
+  alchemy.graded ??= {};
+  alchemy.master ??= {xp:0, recipes:{}};
+  alchemy.master.recipes ??= {};
+  for (const id of Object.keys(alchemyMaterials)) alchemy.materials[id] ??= 0;
+  return alchemy;
+}
+
+export function alchemistProfile(player) {
+  const {master} = alchemyOf(player);
+  const grade = levelFor(alchemistRanks, 'xp', master.xp);
+  const next = alchemistRanks[grade + 1];
+  return {xp:master.xp, grade, label:alchemistRanks[grade].label, next:next?.xp, nextLabel:next?.label};
+}
+
+export function recipeMastery(player, id) {
+  const brews = alchemyOf(player).master.recipes[id] ?? 0;
+  const level = levelFor(masteryLevels, 'brews', brews);
+  return {brews, level, label:masteryLevels[level].label, next:masteryLevels[level + 1]?.brews};
+}
+
+// Tỷ lệ của lần luyện kế tiếp, để giao diện và máy chủ dùng cùng một công thức.
+export function brewOdds(player, id) {
+  const item = recipe(id);
+  if (!item) return;
+  const {grade} = alchemistProfile(player);
+  const {level} = recipeMastery(player, id);
+  if (item.tutorial) return {success:1, burst:0, grade, mastery:level, quality:{ha:1, trung:0, thuong:0, cuc:0}};
+  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03);
+  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02);
+  const skill = grade + level;
+  const cuc = Math.max(0, skill - 5) * .03;
+  const thuong = .04 + skill * .035;
+  const trung = .2 + skill * .025;
+  return {success, burst, grade, mastery:level, quality:{ha:Math.max(0, 1 - cuc - thuong - trung), trung, thuong, cuc}};
 }
 
 // Đan cần để rời cảnh giới này. Với Luyện Khí, tier là tầng hiện tại của Linh căn đang tiến tầng.
@@ -41,20 +148,125 @@ export function pillCount(player, id) {
   return id === foundationPillId ? player.cultivation.breakthroughPills : player.cultivation.initiation.alchemy.pills[id] ?? 0;
 }
 
-export function brewPill(player, id) {
-  if (id === foundationPillId && !realmAllows(player,'foundation-pill')) return false;
-  const recipe = pillRecipes.find(item => item.id === id);
+// Số viên theo phẩm chất. Tổng luôn bằng pillCount; viên không ghi phẩm là Hạ phẩm.
+export function pillGrades(player, id) {
+  const total = pillCount(player, id);
+  const stored = player.cultivation.initiation.alchemy.graded?.[id] ?? {};
+  let left = total;
+  const counts = {};
+  for (const quality of [...gradedQualities].reverse()) {
+    counts[quality] = Math.min(left, quantity(stored[quality]));
+    left -= counts[quality];
+  }
+  return {ha:left, trung:counts.trung, thuong:counts.thuong, cuc:counts.cuc};
+}
+
+export function bestPillQuality(player, id) {
+  const grades = pillGrades(player, id);
+  return [...pillQualities].reverse().find(({id:quality}) => grades[quality] > 0)?.id;
+}
+
+// Dùng viên tốt nhất trước. Trả về phẩm chất các viên đã dùng; tổng số viên do nơi gọi trừ.
+export function takePills(player, id, count) {
+  const grades = pillGrades(player, id);
+  const graded = alchemyOf(player).graded;
+  const taken = [];
+  for (const quality of ['cuc', 'thuong', 'trung', 'ha']) {
+    while (taken.length < count && grades[quality] > 0) {
+      grades[quality]--;
+      taken.push(quality);
+    }
+  }
+  const kept = Object.fromEntries(gradedQualities.map(quality => [quality, grades[quality]]).filter(([, value]) => value > 0));
+  if (Object.keys(kept).length) graded[id] = kept;
+  else delete graded[id];
+  return taken;
+}
+
+export function pillEffectValue(kind, qualities) {
+  const values = qualities.map(quality => pillEffects[kind]?.[quality] ?? 0);
+  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+}
+
+function rollQuality(weights, roll) {
+  let draw = roll();
+  for (const quality of ['cuc', 'thuong', 'trung']) {
+    if (draw < weights[quality]) return quality;
+    draw -= weights[quality];
+  }
+  return 'ha';
+}
+
+function addPills(player, id, count, quality) {
+  if (id === foundationPillId) player.cultivation.breakthroughPills += count;
+  else player.cultivation.initiation.alchemy.pills[id] += count;
+  if (quality !== 'ha') {
+    const graded = alchemyOf(player).graded;
+    const entry = graded[id] ??= {};
+    entry[quality] = (entry[quality] ?? 0) + count;
+  }
+}
+
+export function canBrewPill(player, id) {
+  if (id === foundationPillId && !realmAllows(player, 'foundation-pill')) return false;
+  const item = recipe(id);
   const {initiation} = player.cultivation;
-  if (!recipe || !initiation.learned) return false;
-  const {materials, pills, lastHarvest} = initiation.alchemy;
+  if (!item || !initiation.learned) return false;
+  const {materials, lastHarvest} = alchemyOf(player);
   if (player.tier === mortalTier && id === 'nhap-mon' && !lastHarvest) return false;
-  if (!Object.entries(recipe.costs).every(([key, cost]) => materials[key] >= cost) ||
-      !Number.isSafeInteger(pillCount(player, id) + 1)) return false;
-  for (const [key, cost] of Object.entries(recipe.costs)) materials[key] -= cost;
-  if (id === foundationPillId) player.cultivation.breakthroughPills++;
-  else pills[id]++;
-  if (id === 'nhap-mon' && lastHarvest > 0) initiation.alchemy.introBrewed = true;
-  return true;
+  return Object.entries(item.costs).every(([key, cost]) => (materials[key] ?? 0) >= cost) &&
+    Number.isSafeInteger(pillCount(player, id) + 3);
+}
+
+// Một mẻ luyện. Trả về false nếu chưa đủ điều kiện, nếu không thì kết quả mẻ:
+// {success, count, quality, burst, refund, xp, rankUp, mastery}. roll trả về số trong [0, 1).
+export function brewPill(player, id, roll = Math.random) {
+  if (!canBrewPill(player, id)) return false;
+  const item = recipe(id);
+  const alchemy = alchemyOf(player);
+  const before = alchemistProfile(player).grade;
+  const masteryBefore = recipeMastery(player, id).level;
+  const odds = brewOdds(player, id);
+  for (const [key, cost] of Object.entries(item.costs)) alchemy.materials[key] -= cost;
+  const success = item.tutorial || roll() < odds.success;
+  let count = 0, quality, burst = false, refund = {}, xp;
+  if (success) {
+    burst = !item.tutorial && roll() < odds.burst;
+    count = 1 + (burst ? 1 + (roll() < odds.grade * .06 ? 1 : 0) : 0);
+    quality = item.tutorial ? 'ha' : rollQuality(odds.quality, roll);
+    addPills(player, id, count, quality);
+    xp = Math.ceil(item.xp * (burst ? 1.5 : 1));
+  } else {
+    refund = Object.fromEntries(Object.entries(item.costs).map(([key, cost]) => [key, Math.floor(cost * failureRefund)]).filter(([, value]) => value > 0));
+    for (const [key, value] of Object.entries(refund)) alchemy.materials[key] += value;
+    xp = Math.ceil(item.xp / 2);
+  }
+  alchemy.master.xp = Math.min(Number.MAX_SAFE_INTEGER, alchemy.master.xp + xp);
+  alchemy.master.recipes[id] = (alchemy.master.recipes[id] ?? 0) + 1;
+  if (id === 'nhap-mon' && alchemy.lastHarvest > 0) alchemy.introBrewed = true;
+  const after = alchemistProfile(player);
+  const mastery = recipeMastery(player, id);
+  return {id, success, count, quality, burst, refund, xp,
+    rankUp:after.grade > before ? after.label : undefined, mastery:mastery.level > masteryBefore ? mastery.label : undefined};
+}
+
+export function brewMessage(result) {
+  if (!result) return 'Chưa đủ nguyên liệu luyện đan.';
+  const item = recipe(result.id);
+  const parts = [];
+  if (result.success) {
+    const graded = item.tutorial ? '' : ` ${qualityLabel(result.quality)}`;
+    parts.push(result.burst ? `Nổ hũ! Thu được ${result.count} viên ${item.name}${graded}.` : `Luyện thành ${item.name}${graded}.`);
+    const effect = item.effect && effectText(item.effect, result.quality);
+    if (effect) parts.push(`Hiệu ứng kèm: ${effect}.`);
+  } else {
+    const back = Object.entries(result.refund).map(([key, value]) => `${value} ${alchemyMaterials[key]}`).join(', ');
+    parts.push(`Lò đan thất bại${back ? `, thu hồi được ${back}` : ''}.`);
+  }
+  parts.push(`+${result.xp} kinh nghiệm Luyện Đan Sư.`);
+  if (result.rankUp) parts.push(`Đã thăng ${result.rankUp}!`);
+  if (result.mastery) parts.push(`Thành thạo ${item.name}: ${result.mastery}.`);
+  return parts.join(' ');
 }
 
 export const herbHarvestCooldown = 60_000;

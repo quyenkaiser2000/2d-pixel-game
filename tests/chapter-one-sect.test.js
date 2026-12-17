@@ -148,7 +148,7 @@ test('Lễ ở Đá Thử Linh, khẩu quyết và vận công lưu độc lập
   assert.equal(canEnterRetreat(player),false);
   assert.equal(gatherAlchemyHerb(player,60_001),true);
   assert.equal(chapterOneView(player).step,'lesson-brew-pill');
-  assert.equal(brewPill(player,'nhap-mon'),true);
+  assert.equal(brewPill(player,'nhap-mon')?.success,true);
   assert.equal(player.cultivation.initiation.alchemy.pills['nhap-mon'],1);
   assert.equal(canEnterRetreat(player),true);
   assert.equal(chapterOneView(player).step,'lesson-retreat-entrance');

@@ -1,7 +1,8 @@
 import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {herbCapacity, alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
+import {herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
+  pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
 import {materialIconUrl} from './loot-icons.js';
@@ -11,8 +12,49 @@ const pillColors = ['#b9ecc5','#b4e6fa','#e3bef8','#ffbe99','#ffe19a'];
 const materialImages = {
   herb: new URL('../../assets/ui/alchemy/herb.png',import.meta.url).href,
   core: new URL('../../assets/ui/alchemy/core.png',import.meta.url).href,
-  frost: new URL('../../assets/ui/forge/frost.png',import.meta.url).href
+  frost: new URL('../../assets/ui/forge/frost.png',import.meta.url).href,
+  'tuyet-lien': new URL('../../assets/ui/alchemy/tuyet-lien.png',import.meta.url).href,
+  'bang-tam': new URL('../../assets/ui/alchemy/bang-tam.png',import.meta.url).href,
+  'tru-dam': new URL('../../assets/ui/alchemy/tru-dam.png',import.meta.url).href
 };
+const percent = value => `${Math.round(value * 100)}%`;
+
+function oddsRows(player, recipe) {
+  if (recipe.field) return [];
+  const odds = brewOdds(player, recipe.id);
+  const mastery = recipeMastery(player, recipe.id);
+  const grades = pillGrades(player, recipe.id);
+  const rows = [['Thành công', recipe.tutorial ? 'Luôn thành' : `${percent(odds.success)} · thất bại thu hồi một nửa nguyên liệu`]];
+  if (!recipe.tutorial) {
+    rows.push(['Nổ hũ', `${percent(odds.burst)} · ra 2 đến 3 viên`]);
+    rows.push(['Thành thạo', `${mastery.label} · đã luyện ${mastery.brews}${mastery.next ? `/${mastery.next}` : ''}`]);
+    rows.push(['Phẩm chất', pillQualities.filter(({id}) => odds.quality[id] > 0)
+      .map(({id,label}) => ({id,text:`${label} ${percent(odds.quality[id])}`}))]);
+    const effects = pillQualities.map(({id,label}) => effectText(recipe.effect, id) && `${label}: ${effectText(recipe.effect, id)}`).filter(Boolean);
+    if (effects.length) rows.push(['Hiệu ứng kèm', effects.join(' · ')]);
+    const owned = pillQualities.filter(({id}) => grades[id] > 0).map(({id,label}) => ({id,text:`${label} ×${grades[id]}`}));
+    if (owned.length) rows.push(['Trong túi', owned]);
+  }
+  return rows;
+}
+
+function renderOdds(list, rows) {
+  if (!list) return;
+  list.replaceChildren(...rows.flatMap(([term, value]) => {
+    const dt = document.createElement('dt');
+    dt.textContent = term;
+    const dd = document.createElement('dd');
+    if (Array.isArray(value)) {
+      value.forEach(({id,text}, index) => {
+        const span = document.createElement('span');
+        span.dataset.quality = id;
+        span.textContent = (index ? ' · ' : '') + text;
+        dd.append(span);
+      });
+    } else dd.textContent = value;
+    return [dt, dd];
+  }));
+}
 
 function pillImage(id) {
   return new URL(`../../assets/ui/alchemy/${id}.png`,import.meta.url).href;
@@ -28,6 +70,10 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   const status = panel.querySelector('[data-alchemy-status]');
   const brewButton = panel.querySelector('[data-alchemy-brew]');
   const gatherButton = panel.querySelector('[data-alchemy-gather]');
+  const odds = panel.querySelector('[data-alchemy-odds]');
+  const rank = panel.querySelector('[data-alchemist-rank]');
+  const rankXp = panel.querySelector('[data-alchemist-xp]');
+  const rankMeter = panel.querySelector('[data-alchemist-progress]');
   let player, selected, busy = false;
 
   const supplyRecipes = fieldSupplies.map(recipe=>({...recipe,field:true}));
@@ -73,6 +119,12 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       setText(availability,ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
       if (active) preview.style.setProperty('--pill-accent',color);
     }
+    const profile = alchemistProfile(player);
+    if (rank) setText(rank, profile.label);
+    if (rankXp) setText(rankXp, profile.next ? `${profile.xp} / ${profile.next} kinh nghiệm · kế tiếp ${profile.nextLabel}` : `${profile.xp} kinh nghiệm · phẩm cấp cao nhất`);
+    const floor = alchemistRanks[profile.grade].xp;
+    if (rankMeter) rankMeter.value = profile.next ? (profile.xp - floor) / (profile.next - floor) : 1;
+    renderOdds(odds, oddsRows(player, selected));
     product.src = imageFor(selected);
     setText(title,selected.name);
     setText(owned,`Đang có · ${selected.field ? player.equipment.materials[selected.id]??0 : pillCount(player,selected.id)}`);
@@ -86,7 +138,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       icon.src = selected.field && material!=='herb' ? materialIconUrl(material) : materialImages[material] ?? materialIconUrl(material);
       const info = document.createElement('span');
       const source = document.createElement('small');
-      source.textContent = material === 'herb' ? `Linh Dược Các · từ LK1 tích ${herbCapacity} cây` : selected.field ? '' : 'Tuyết Lang · Rừng Tuyết';
+      source.textContent = material === 'herb' ? `Linh Dược Các · từ LK1 tích ${herbCapacity} cây` : selected.field ? '' : alchemyMaterialSources[material] ?? '';
       info.append(selected.field && material!=='herb' ? itemName(material) : alchemyMaterials[material],source);
       const amount = document.createElement('strong');
       amount.textContent = `${count(selected,material)} / ${required}`;

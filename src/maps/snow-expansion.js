@@ -1,5 +1,5 @@
 import {clamp} from '../engine/pixels.js';
-import {snowHuntSites,chapterCamps,snowElite} from './snow-camp-layout.js';
+import {snowHuntSites,snowWildSites,chapterCamps,snowElite} from './snow-camp-layout.js';
 
 export const snowWidth = 2600;
 export const snowHeight = 1940;
@@ -31,6 +31,7 @@ const regions = [
   ...Object.values(chapterCamps).map(({sites:[s]})=>[s.name,s.x,s.y,109,83]),
   [snowElite.name,snowElite.x,snowElite.y,130,102],
   ...snowHuntSites.map(site=>[site.name,site.x,site.y,220,170]),
+  ...snowWildSites.map(site=>[site.name,site.x,site.y,150,115]),
   [snowPass.name,snowPass.x,snowPass.y,203,176],
   [hotSpring.name,hotSpring.x,hotSpring.y,213,137],
   ['Khe Sương Lam',287,1350,210,425],

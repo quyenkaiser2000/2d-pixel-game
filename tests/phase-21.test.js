@@ -66,7 +66,7 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
     const {player}=restorePlayer({tier:'luyen-khi-1',spiritRoots:{awakened:true,rootIds},journeys:{realm:{kept:[]}},
       cultivation:{initiation:{learned:true,element:'kim'}}});
     const hero={player,hp:100,qi:60,stamina:100};
-    const used={herb:0,core:0,frost:0};
+    const used={herb:0,core:0,frost:0,'tuyet-lien':0,'bang-tam':0,'tru-dam':0};
     let seconds=0;
     function brew() {
       const {pill,cost}=practiceAdvancePlan(player);
@@ -75,7 +75,7 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
           used[name]+=q;
           player.cultivation.initiation.alchemy.materials[name]+=q;
         }
-        assert.ok(brewPill(player,pill.id));
+        assert.ok(brewPill(player,pill.id,()=>.5)?.success);
       }
     }
     for(const id of rootIds) {
@@ -93,7 +93,7 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
     assert.equal(advanceFromPractice(hero,true,{roll:()=>0}),'breakthrough');
     assert.equal(player.tier.id,'truc-co-1');
     assert.equal(seconds,9000*n);
-    assert.deepEqual(used,{herb:35*n+5,core:23*n+3,frost:12*n+2});
+    assert.deepEqual(used,{herb:75*n+8,core:35*n+4,frost:18*n+3,'tuyet-lien':5*n+2,'bang-tam':24*n,'tru-dam':6*n+2});
     t.diagnostic(JSON.stringify({n,seconds,used}));
   }
 });

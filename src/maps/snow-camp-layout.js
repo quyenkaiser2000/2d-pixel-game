@@ -5,6 +5,14 @@ export const snowHuntSites = [
   {id:'han-nha-thu', name:'Thung Bạch Chi', x:2138, y:1402, spawns:[[2098,1372],[2124,1443],[2192,1391]]},
   {id:'suong-bi-tru', name:'Rừng Tùng Cổ', x:925, y:1534, spawns:[[874,1524],[958,1501],[942,1578]]}
 ];
+// Bãi quái mới ở phần Rừng Tuyết mở rộng. Số thứ tự spawn được nhiệm vụ đếm, chỉ nối thêm ở cuối.
+export const snowWildSites = [
+  {id:'bach-vi-thu', name:'Hang Thử Sương', x:444, y:1400, spawns:[[397,1411],[449,1364],[487,1415]]},
+  {id:'bang-tam', name:'Bãi Kén Băng', x:1762, y:1732, spawns:[[1715,1743],[1767,1696],[1805,1747]]},
+  {id:'han-son-tru', name:'Hang Trư Vương', x:2226, y:558, spawns:[[2226,558]]}
+];
+// Vùng nhiệm vụ: các trại chương một và bãi quái mới, khóa theo mã loài.
+export const snowWildCamps = Object.fromEntries(snowWildSites.map(site=>[site.id,{x:site.x,y:site.y,spawns:site.spawns,sites:[site]}]));
 export const snowElite={id:'tuyet-dinh-tinh-anh', name:'Khe Hàn Sương', x:1220, y:1045};
 
 function chapterCamp(id,name,x,y,spawns) {
@@ -18,4 +26,5 @@ export const chapterCamps = {
   'suong-bi-tru':chapterCamp('suong-bi-tru','Suối Cạn',1083,586,[[1038,613],[1087,540],[1124,605]])
 };
 
-export const snowClearings=[...Object.values(chapterCamps).flatMap(camp=>camp.sites),snowElite];
+export const snowClearings=[...Object.values(chapterCamps).flatMap(camp=>camp.sites),snowElite,...snowWildSites];
+export const snowQuestCamps={...chapterCamps,...snowWildCamps};

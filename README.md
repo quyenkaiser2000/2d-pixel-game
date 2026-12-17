@@ -59,7 +59,40 @@ Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu 
 
 **Linh Dược Các** cho một cây khi hái lần đầu. Từ Luyện Khí 1, luống mọc một cây mỗi phút và tích tối đa 5 cây. Phải đến luống để thu hoạch. Nhật vụ ghi nhận số cây thực hái.
 
-Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim và thưởng theo thứ tự bốn hạng sói. Với 11 lượt nhận thưởng và thành công lần đầu, cần 41 Linh thảo tính cả Nhập Môn Đan. Hái theo nhu cầu từng tầng mất 13 lần thao tác, tổng thời gian chờ cây là 5 phút. Không tính thời gian di chuyển, chiến đấu hoặc chờ sói hồi sinh.
+Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim, thưởng theo thứ tự bốn hạng sói và mọi lò đan đều thành. Với 12 lượt nhận thưởng sói và thành công lần đầu, cần 84 Linh thảo tính cả Nhập Môn Đan, cùng 7 lần hạ Bạch Vĩ Thử, 24 lần hạ Băng Tàm và 8 lần hạ Hàn Sơn Trư Vương. Không tính thời gian di chuyển, chiến đấu, chờ quái hồi sinh hoặc lò đan thất bại.
+
+### Rừng Tuyết mở rộng và Luyện Đan Sư
+
+Phần mở rộng phía nam và đông Rừng Tuyết có ba bãi quái mới, mỗi loài rơi một nguyên liệu luyện đan riêng:
+
+| Quái | Bãi | Rơi |
+|---|---|---|
+| Bạch Vĩ Thử | Hang Thử Sương (Khe Sương Lam) | Tuyết Liên Tử 55%, Tuyết Vĩ Mao 30%, Linh thảo 6% |
+| Băng Tàm | Bãi Kén Băng (đường tuần sơn) | Băng Tàm Dịch 55%, Băng Tàm Ti 30%, Hàn tinh luyện đan 8% |
+| Hàn Sơn Trư Vương | Hang Trư Vương (Vọng Tuyết Lĩnh) | Bảo đảm Trư Vương Đởm và Da Trư Vương, Yêu đan 25%, Phù Hộ Rèn 10%. Tối đa 6 lượt mỗi giờ, người gây từ 15% máu đều nhận |
+
+Việc phụ mới ở Rừng Tuyết: Nén hương Miếu đá, Bầu nước Ngọc Tuyền (từ LK1) và Cờ hiệu Thiên Tuyết Quan (từ LK2) làm lại ở mỗi tầng. Ba chuyến săn đầu tiên chỉ làm một lần: Đuôi trắng trong sương (hạ 3 Bạch Vĩ Thử, 12 Linh thạch), Kén băng ven đường tuần (hạ 3 Băng Tàm, 15 Linh thạch) và Vết nanh trên Vọng Tuyết Lĩnh (hạ Trư Vương, 20 Linh thạch).
+
+**Đan tiến tầng** cần nhiều nguyên liệu hơn và có tỷ lệ thành:
+
+| Đan | Nguyên liệu mỗi lò | Tỷ lệ gốc |
+|---|---|---|
+| Nhập Môn Đan | 1 Linh thảo | Luôn thành |
+| Luyện Khí Đan · Sơ kỳ | 3 Linh thảo, 1 Yêu đan, 1 Tuyết Liên Tử | 78% |
+| Luyện Khí Đan · Trung kỳ | 4 Linh thảo, 2 Yêu đan, 1 Hàn tinh, 2 Băng Tàm Dịch | 68% |
+| Luyện Khí Đan · Hậu kỳ | 6 Linh thảo, 3 Yêu đan, 2 Hàn tinh, 2 Băng Tàm Dịch, 1 Trư Vương Đởm | 58% |
+| Hộ Mạch Đan | 5 Linh thảo, 2 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử | 60% |
+| Trúc Cơ Đan | 8 Linh thảo, 4 Yêu đan, 3 Hàn tinh, 2 Tuyết Liên Tử, 2 Trư Vương Đởm | 50% |
+
+Lò thất bại trả lại một nửa mỗi loại nguyên liệu (làm tròn xuống). Lò thành có thể **nổ hũ** ra 2 viên, từ Tam phẩm có thể ra 3 viên. Mỗi lò, kể cả thất bại, cho kinh nghiệm **Luyện Đan Sư** (Đan Đồng, Nhất phẩm đến Ngũ phẩm Đan Sư ở 40, 150, 400, 900 và 1800 kinh nghiệm) và tăng **thành thạo** của loại đan đó (Nhập môn 5 lò, Thuần thục 15, Tinh thông 35, Hóa cảnh 70). Mỗi phẩm cấp và mỗi bậc thành thạo cộng 3% tỷ lệ thành (tối đa 97%), lần lượt 2,5% và 2% tỷ lệ nổ hũ (tối đa 35%), và nâng cơ hội ra viên phẩm chất cao.
+
+Viên đan có bốn phẩm chất: Hạ, Trung, Thượng, Cực phẩm. Viên tốt nhất được dùng trước. Hiệu ứng kèm theo Trung/Thượng/Cực phẩm:
+
+- Luyện Khí Đan: tầng mới có sẵn 4%/8%/15% Tu vi (trung bình các viên đã dùng).
+- Trúc Cơ Đan: tỷ lệ đột phá +3%/6%/10%.
+- Hộ Mạch Đan mang theo khi đột phá: tỷ lệ +1%/2%/4%.
+
+Mọi đan và nguyên liệu cũ được giữ nguyên, viên cũ tính là Hạ phẩm. Số viên theo phẩm chất lưu trong `alchemy.graded`, kinh nghiệm và thành thạo trong `alchemy.master`, để sau này sàn giao dịch chuyển đan giữa người chơi mà vẫn giữ phẩm chất.
 
 Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn và khiến quái vùng thường còn đầy máu ở gần tránh xa. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
 

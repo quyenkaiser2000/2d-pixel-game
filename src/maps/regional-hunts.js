@@ -1,5 +1,5 @@
 import {combatSites} from './dung-nham/expedition-layout.js';
-import {chapterCamps,snowElite} from './snow-camp-layout.js';
+import {chapterCamps,snowElite,snowWildCamps} from './snow-camp-layout.js';
 
 const line=(name,reach,width,windup,recovery,extra={})=>({name,shape:'line',reach,width,windup,recovery,...extra});
 const circle=(name,reach,windup,recovery,extra={})=>({name,shape:'circle',reach,windup,recovery,...extra});
@@ -11,6 +11,9 @@ const profiles={
   'han-nha-thu':[line('Cắn táp',28,13,425,790)],
   'tuyet-dinh-trung':[line('Phun băng',66,12,650,950)],
   'suong-bi-tru':[line('Húc xé tuyết',86,17,735,1250,{charge:66})],
+  'bach-vi-thu':[line('Quẫy đuôi tuyết',34,14,520,880),circle('Sương mù hồ ảnh',38,760,1100)],
+  'bang-tam':[line('Phun tơ băng',72,12,690,1000)],
+  'han-son-tru':[line('Húc nanh',58,20,760,1150,{charge:30}),circle('Dậm đất băng',62,980,1500)],
   'tuyet-dinh-tinh-anh':[line('Xuyên băng',112,21,790,1150),circle('Băng đinh trồi',83,960,1350)],
   'thuy-tuc-oa':[circle('Nhảy đập nước',32,720,1040,{aim:74})],
   'vu-lan-ngu':[line('Lao ven bờ',76,14,665,1050,{charge:54})],
@@ -31,11 +34,16 @@ export function huntAttackContains(attack,origin,axis,point) {
   const forward=dx*axis.dx+dy*axis.dy;
   return forward>=0 && forward<=attack.reach && Math.abs(dx*axis.dy-dy*axis.dx)<=attack.width;
 }
-const camp=(id,name,art,area,hp,attack,defense,points,elite=false)=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite,attacks:profiles[id],suggestedTier:id==='nguyet-anh-chu'?'luyen-khi-vien-man':undefined});
+const camp=(id,name,art,area,hp,attack,defense,points,elite=false,extra={})=>Object.freeze({id,name,art,area,hp,attack,defense,points,elite,attacks:profiles[id],suggestedTier:id==='nguyet-anh-chu'?'luyen-khi-vien-man':undefined,...extra});
 function snowCamp(id,name,hp,attack,defense) {
   const {sites}=chapterCamps[id];
   const points=sites.flatMap(site=>site.spawns);
   return Object.freeze({...camp(id,name,id,'rung-tuyet',hp,attack,defense,points),sites});
+}
+// Quái mới dùng lại sprite sheet trại cũ, đổi màu (tint) và cỡ để nhận ra loài khác.
+function wildCamp(id,name,art,hp,attack,defense,look) {
+  const {sites}=snowWildCamps[id];
+  return Object.freeze({...camp(id,name,art,'rung-tuyet',hp,attack,defense,sites.flatMap(site=>site.spawns),false,look),sites});
 }
 export const huntCamps=new Map([
   ['khe-truc',[
@@ -47,6 +55,9 @@ export const huntCamps=new Map([
     snowCamp('han-nha-thu','Hàn Nha Thử',22,5,1),
     snowCamp('tuyet-dinh-trung','Tuyết Đinh Trùng',26,4,3),
     snowCamp('suong-bi-tru','Sương Bì Trư',34,7,4),
+    wildCamp('bach-vi-thu','Bạch Vĩ Thử','han-nha-thu',30,6,2,{tint:'grayscale(.75) brightness(1.35)',scale:1.1}),
+    wildCamp('bang-tam','Băng Tàm','tuyet-dinh-trung',46,8,5,{tint:'hue-rotate(95deg) saturate(1.3) brightness(1.15)',scale:1.05}),
+    wildCamp('han-son-tru','Hàn Sơn Trư Vương','suong-bi-tru',165,14,7,{tint:'grayscale(.55) brightness(.78) contrast(1.2)',scale:1.55,leader:true}),
     camp(snowElite.id,'Tuyết Đinh Tinh Anh','tuyet-dinh-trung','rung-tuyet',119,11,5,[[snowElite.x,snowElite.y]],true)
   ]],
   ['lien-vu',[

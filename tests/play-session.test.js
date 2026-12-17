@@ -10,11 +10,12 @@ function fixture() {
     journeys:{'tong-mon':{sealed:true},'chuong-1':{flags:initiationLessons.map(({event})=>event)},'tu-luyen':{learned:true,element:'kim'}},
     location:{map:'tong-mon',x:1760,y:1039}};
 }
-function settle(location = {map:'tieu-vu',x:640,y:450}, profile = fixture(), initialState) {
+// roll .5: lò đan thành, không nổ hũ, Hạ phẩm (ở Đan Đồng).
+function settle(location = {map:'tieu-vu',x:640,y:450}, profile = fixture(), initialState, roll = () => .5) {
   let state=initialState,saved={progress:{...profile,location}};
 
   return (action,now,tab='first',hash='login',details) => {
-    const response=applyPlayAction(state,saved,{action,now,tab,hash,details});
+    const response=applyPlayAction(state,saved,{action,now,tab,hash,details,roll});
     if (response.status===200 && response.view) {
       state=response.state;
       if (response.progress) saved={progress:response.progress};
@@ -84,7 +85,7 @@ test('Máy chủ luyện đan và cho từng Linh căn lên tầng riêng, tiêu
   progress.tier='luyen-khi-1';
   progress.spiritRoots.rootIds.push('moc');
   progress.journeys['tu-luyen'].rootProgress={kim:1,moc:.99};
-  progress.journeys['tu-luyen'].alchemy={materials:{herb:1,core:1},pills:{'so-ky':3}};
+  progress.journeys['tu-luyen'].alchemy={materials:{herb:3,core:1,'tuyet-lien':1},pills:{'so-ky':3}};
   const play=settle(undefined,progress);
   play('claim',1000);
   // Kim đã đầy: lên tầng 2 ngay, Mộc giữ nguyên Tu vi.

@@ -2,7 +2,7 @@ import { canCultivateTier, canFinishCultivationTraining } from '../quests/chapte
 import { advanceCultivation } from './cultivation.js';
 import { cultivationTiers, foundationTier, mortalTier, perfectedTier, qiRefiningMaxLevel, qiRefiningTier } from './cultivation-tiers.js';
 import { grantSpiritStones, spendSpiritStones } from './currency.js';
-import { pillCount, protectionPillId, requiredPill, restoreAlchemy } from './alchemy.js';
+import { bestPillQuality, foundationPillId, pillCount, pillEffects, pillEffectValue, protectionPillId, requiredPill, restoreAlchemy, takePills } from './alchemy.js';
 import { refreshPlayerStats } from './player.js';
 
 export const starterStones = 3;
@@ -169,13 +169,16 @@ export function practiceCultivation(player, dt, inPool = false) {
 }
 
 // Tỷ lệ đột phá Trúc Cơ và từng phần cộng vào, để giao diện giải thích rõ.
-export function foundationChance(player) {
+// pill: hiệu ứng kèm của viên Trúc Cơ Đan tốt nhất đang có; guard: của Hộ Mạch Đan nếu mang theo.
+export function foundationChance(player, {protect = false} = {}) {
   const count = Math.max(1, player.spiritRoots.rootIds.length);
   const base = foundationChances[Math.min(foundationChances.length, count) - 1];
   const failures = player.cultivation.initiation.foundationFailures ?? 0;
   const persistence = Math.min(foundationFailureBonusCap, failures * foundationFailureBonus);
   const convergence = player.spiritRoots.convergenceAwakened === true ? convergenceFoundationChance : 0;
-  return {base, persistence, convergence, total:Math.min(1, base + persistence + convergence), roots:count, failures};
+  const pill = pillEffects.foundation[bestPillQuality(player, foundationPillId)] ?? 0;
+  const guard = protect && pillCount(player, protectionPillId) > 0 ? pillEffects.guard[bestPillQuality(player, protectionPillId)] ?? 0 : 0;
+  return {base, persistence, convergence, pill, guard, total:Math.min(1, base + persistence + convergence + pill + guard), roots:count, failures};
 }
 
 export function practiceAdvancePlan(player) {
@@ -237,9 +240,11 @@ export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.
   }
 
   if (plan.kind === 'root') {
+    // Hiệu ứng kèm của đan Luyện Khí: tầng mới bắt đầu với sẵn một phần Tu vi.
+    const surplus = Math.min(.5, pillEffectValue('surplus', takePills(player, plan.pill.id, plan.cost)));
     (practice.rootTiers ??= {})[plan.element] = plan.next.level;
-    (practice.rootProgress ??= {})[plan.element] = 0;
-    cultivation.progress = 0;
+    (practice.rootProgress ??= {})[plan.element] = surplus;
+    cultivation.progress = surplus;
     pills[plan.pill.id] -= plan.cost;
     syncCultivationRealm(player);
     refreshPlayerStats(hero);
@@ -248,7 +253,9 @@ export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.
 
   // Đột phá Trúc Cơ: thành hay bại đều mất một Trúc Cơ Đan.
   const shielded = protect === true && (pills[protectionPillId] ?? 0) > 0;
-  const success = roll() < plan.chance.total;
+  const chance = foundationChance(player, {protect:shielded});
+  const success = roll() < chance.total;
+  takePills(player, foundationPillId, 1);
   cultivation.breakthroughPills--;
   if (success) {
     cultivation.breakthroughCount++;
@@ -258,7 +265,10 @@ export function advanceFromPractice(hero, inPool, {protect = false, roll = Math.
     return 'breakthrough';
   }
   practice.foundationFailures = (practice.foundationFailures ?? 0) + 1;
-  if (shielded) pills[protectionPillId]--;
+  if (shielded) {
+    takePills(player, protectionPillId, 1);
+    pills[protectionPillId]--;
+  }
   else {
     practice.rootProgress = Object.fromEntries(player.spiritRoots.rootIds.map(id => [id, foundationFailureProgress]));
     cultivation.progress = foundationFailureProgress;

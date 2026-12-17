@@ -12,10 +12,18 @@ const lateAtlases=new Map();
 const art={
   'han-nha-thu': {image:'campRat',stride:29,breath:7,height:21,shadow:[12,3],tell:'#bf805b',thrust:2},
   'tuyet-dinh-trung': {image:'campBeetle',stride:32,breath:5,height:23,shadow:[13,4],tell:'#579eae',thrust:1},
-  'suong-bi-tru': {image:'campBoar',stride:40,breath:4,height:29,shadow:[17,5],tell:'#af7650',thrust:4}
+  'suong-bi-tru': {image:'campBoar',stride:40,breath:4,height:29,shadow:[17,5],tell:'#af7650',thrust:4},
+  // Quái mới mượn sheet cũ, đổi màu và cỡ.
+  'bach-vi-thu': {image:'campRat',sheet:'han-nha-thu',stride:29,breath:7,height:23,shadow:[13,3],tell:'#9fc6dd',thrust:2,
+    filter:'grayscale(.75) brightness(1.35)',scale:1.1},
+  'bang-tam': {image:'campBeetle',sheet:'tuyet-dinh-trung',stride:32,breath:5,height:24,shadow:[14,4],tell:'#9d8fe0',thrust:1,
+    filter:'hue-rotate(95deg) saturate(1.3) brightness(1.15)',scale:1.05},
+  'han-son-tru': {image:'campBoar',sheet:'suong-bi-tru',stride:40,breath:4,height:45,shadow:[26,7],tell:'#d9a0a0',thrust:5,
+    filter:'grayscale(.55) brightness(.78) contrast(1.2)',scale:1.55}
 };
 
 function lateAtlas(campId) {
+  campId=art[campId]?.sheet ?? campId;
   // A scene opened before the atlas was added can fetch it on its first visible frame.
   if (!lateAtlases.has(campId)) {
     lateAtlases.set(campId,undefined);
@@ -93,8 +101,9 @@ export function drawSnowCampCreature(ctx,mob,project,time,{atlases,reduced=false
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.translate(x+hurtOffset+shove*(mob.attackX ?? mob.faceX),y+shove*(mob.attackY ?? 0));
-  if (mob.mutant) ctx.filter='hue-rotate(68deg) saturate(1.5)';
-  ctx.scale(mob.faceX<0?-1:1,1);
+  const filter=[profile.filter,mob.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ');
+  if (filter) ctx.filter=filter;
+  ctx.scale((mob.faceX<0?-1:1)*(profile.scale??1),profile.scale??1);
   ctx.drawImage(image,column*cellWidth,row*cellHeight,cellWidth,cellHeight,-footX,-footY,cellWidth,cellHeight);
   ctx.restore();
 

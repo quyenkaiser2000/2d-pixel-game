@@ -1,6 +1,6 @@
 import {canEnterRetreat} from '../maps/cultivation-retreat.js';
 import {pillCount} from '../characters/alchemy.js';
-import { allCultivationRootsFull, cultivationRate, cultivationRootProgress, formatCultivationPercent, practiceAdvancePlan,
+import { allCultivationRootsFull, foundationChance, cultivationRate, cultivationRootProgress, formatCultivationPercent, practiceAdvancePlan,
   rootCultivationLevel, separateRootCultivation, stoneDuration } from '../characters/intro-cultivation.js';
 import { canCultivateTier, canFinishCultivationTraining, chapterOneView } from '../quests/chapter-one.js';
 import { foundationTier, mortalTier, qiRefiningMaxLevel } from '../characters/cultivation-tiers.js';
@@ -23,6 +23,8 @@ export function foundationChanceText(chance) {
   const parts = [`Gốc ${chancePercent.format(chance.base)} với ${chance.roots} Linh căn`];
   if (chance.persistence > 0) parts.push(`+${chancePercent.format(chance.persistence)} sau ${chance.failures} lần thất bại`);
   if (chance.convergence > 0) parts.push(`+${chancePercent.format(chance.convergence)} Ngũ Hành Hội Tụ`);
+  if (chance.pill > 0) parts.push(`+${chancePercent.format(chance.pill)} phẩm chất Trúc Cơ Đan`);
+  if (chance.guard > 0) parts.push(`+${chancePercent.format(chance.guard)} Hộ Mạch Đan mang theo`);
   return `Tỷ lệ thành công ${chancePercent.format(chance.total)} · ${parts.join(' · ')}`;
 }
 
@@ -169,7 +171,7 @@ export function bindQuietSeat(dialog, openDialog, {
       active ? 'Đang vận công.' : meditating ? 'Đang xác nhận lượt vận công…' : 'Chọn Linh căn dẫn khí và bắt đầu vận công.');
     foundation.hidden = !atMax || !initiation.learned;
     if (atMax) {
-      setText(chanceLine, foundationChanceText(plan.chance));
+      setText(chanceLine, foundationChanceText(foundationChance(player,{protect:protect.checked && plan.protection.owned > 0})));
       const owned = plan.protection.owned;
       protect.disabled = busy || owned < 1;
       if (owned < 1) protect.checked = false;

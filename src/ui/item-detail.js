@@ -23,7 +23,7 @@ const labels=new Map([
   ['linh-thach','Linh Thạch'],['alchemy:core','Yêu Đan Tuyết Lang'],['root-fragment','Mảnh linh căn']
 ]);
 // Phần thưởng ghi 'alchemy:frost' là Hàn tinh luyện đan, nằm chung kho với nguyên liệu Đan Phòng.
-export const itemName=id=>id==='alchemy:frost'?alchemyMaterials.frost:labels.get(id)??id;
+export const itemName=id=>id?.startsWith?.('alchemy:') && id.slice(8) in alchemyMaterials ? alchemyMaterials[id.slice(8)] : labels.get(id)??id;
 const alchemyStockKey=id=>id.startsWith('alchemy:') ? id.slice(8) : id!=='frost' && id in alchemyMaterials ? id : undefined;
 const mapName=id=>maps.get(id)?.name??id;
 const costText=costs=>Object.entries(costs).map(([id,count])=>`${count} ${itemName(id)}`).join(' + ');
@@ -44,7 +44,7 @@ function kindOf(id) {
 // Nguồn thưởng không phải quái vùng: ghi rõ bản đồ.
 const sourceMaps={'tuyet-lang':'rung-tuyet','ice-bat':'dong-bang-mach','ice-boss':'dong-bang-mach','kun-boss':'bac-minh'};
 // Linh thảo và Yêu đan trong kho Đan Phòng được thưởng dưới mã 'alchemy:...'.
-const sameItem=(giftId,id)=>giftId===id || (id==='herb' || id==='core') && giftId==='alchemy:'+id;
+const sameItem=(giftId,id)=>giftId===id || id!=='frost' && id in alchemyMaterials && giftId==='alchemy:'+id;
 const listNumbers=numbers=>numbers.length>6?numbers.slice(0,5).join(', ')+'…':numbers.join(', ');
 
 // Nguồn từ Nhật Vụ, Điểm danh và Thông Thiên Tháp.

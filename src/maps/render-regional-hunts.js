@@ -34,7 +34,7 @@ export function createHuntRenderer(ctx) {
       }
       const color=hardColors[species.area];
       const [x,y]=project(hunt.x,hunt.y);
-      const size=species.elite?64:existing?46:34;
+      const size=Math.round((species.elite?64:existing?46:34)*(species.scale??1));
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
       if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
@@ -67,7 +67,7 @@ export function createHuntRenderer(ctx) {
       }
       if (image.complete && image.naturalWidth) {
         ctx.save();
-        ctx.filter=hunt.flash?'brightness(1.65)':hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'none';
+        ctx.filter=hunt.flash?'brightness(1.65)':[species.tint,hunt.mutant?'hue-rotate(68deg) saturate(1.5)':''].filter(Boolean).join(' ')||'none';
         ctx.imageSmoothingEnabled=false;
         if (hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
@@ -87,13 +87,13 @@ export function createHuntRenderer(ctx) {
       }
       if (!hunt.hp) { ctx.restore(); continue; }
       // Khung sprite sheet có khoảng trống phía trên con quái: đặt thanh máu sát đầu quái.
-      const top=existing?(species.elite?-43:-30):-size-5;
+      const top=existing?(species.elite?-43:Math.round(-30*(species.scale??1))):-size-5;
       ctx.fillStyle='#15232d';
       ctx.fillRect(-size*.35,top,size*.7,4);
       ctx.fillStyle=locked===hunt.id?'#ffcb83':'#c85b59';
       ctx.fillRect(-size*.35+1,top+1,(size*.7-2)*hunt.hp/hunt.maxHp,2);
       drawHuntMark(ctx,-size*.35-6,top+2,hunt.mutant,species.elite);
-      if (locked===hunt.id || species.elite) {
+      if (locked===hunt.id || species.elite || species.leader) {
         ctx.textAlign='center';
         ctx.font='bold 11px system-ui';
         ctx.strokeStyle='#13232e';

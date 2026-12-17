@@ -695,6 +695,11 @@
     <section data-hud-panel="alchemy" class="forge-panel alchemy-panel" hidden>
       <div class="forge-workspace alchemy-workspace">
         <div class="forge-library">
+          <section class="alchemist-card" aria-labelledby="alchemist-heading" data-alchemist>
+            <h3 id="alchemist-heading">Luyện Đan Sư</h3>
+            <p><strong data-alchemist-rank></strong> <span data-alchemist-xp></span></p>
+            <progress max="1" value="0" data-alchemist-progress></progress>
+          </section>
           <section class="forge-recipes" aria-labelledby="alchemy-recipes-heading">
             <h3 id="alchemy-recipes-heading">Công thức luyện đan</h3>
             <div class="forge-list alchemy-recipes" role="group" aria-label="Công thức luyện đan" data-alchemy-recipes></div>
@@ -713,6 +718,7 @@
           <section class="forge-plan" aria-labelledby="alchemy-product-name">
             <div class="forge-required">
               <p class="forge-muted" data-alchemy-description></p>
+              <dl class="alchemy-odds" data-alchemy-odds></dl>
               <h4>Nguyên liệu cần</h4>
               <ul data-alchemy-ingredients></ul>
             </div>

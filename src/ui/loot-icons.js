@@ -14,6 +14,7 @@ const regionalIcons=new Set([
   'tho-san-tuyet-lam', 'thuy-tuc-nang', 'ti-doc-dan', 'trieu-ngoc', 'truc-bi',
   'tu-linh-huong', 'tung-moc-tam', 'vay-con-to', 'vay-hoa-thach', 'vay-lam-ngoc',
   'vet-song-con', 'vo-hai-loa', 'vu-lan', 'vun-linh-thiet', 'xich-sa-thach',
+  'tuyet-vi-mao', 'bang-tam-ti', 'han-tru-bi',
 ]);
 
 const extraIcons = new Set([
@@ -46,6 +47,8 @@ const extraIcons = new Set([
   "loc-ngoc-truc",
   "loc-bi-kip-van-bo"
 ]);
+// Nguyên liệu Đan Phòng mới (Rừng Tuyết mở rộng) có icon riêng trong assets/ui/alchemy.
+const alchemyIcons = new Set(['tuyet-lien','bang-tam','tru-dam']);
 const dailyMaterials = new Map([
   ['alchemy:core', 'core'], ['alchemy:frost', 'frost'], ['alchemy:herb', 'herb'], ['herb', 'herb'],
   ...['linh-thach', 'linh-thiet', 'cuc-linh-tuy', 'thuc-an-linh-thu', 'phu-ho-ren', 'root-fragment'].map(id => [id, id])
@@ -55,6 +58,8 @@ const mountMaterials = new Map([
   ['thuy-lan', 'thuy-lan']
 ]);
 export function materialIconUrl(id) {
+  const alchemy = id?.startsWith?.('alchemy:') ? id.slice(8) : id;
+  if (alchemyIcons.has(alchemy)) return new URL('../../assets/ui/alchemy/' + alchemy + '.png', import.meta.url).href;
   const mount = mountMaterials.get(id);
   if (mount) return new URL('../../assets/ui/mounts/' + mount + '.webp?v=pixel2', import.meta.url).href;
   if (id === 'hac-van-thach') id = 'trieu-ngoc';

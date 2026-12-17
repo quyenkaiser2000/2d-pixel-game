@@ -213,8 +213,9 @@ export function bindItemWorkspace(dialog, actions) {
     if (page === 'rewards') return (receipts ?? []).filter(({source}) => tab==='all' || (groups[source]??'hunt')===tab)
       .map(receipt=>entry(receipt.id,lootSources[receipt.source].name,`${receipt.gifts.length} loại vật phẩm`,{receipt,icon:receipt.gifts[0]?.id}));
     if (page === 'hunts') return camps.get(tab).map(camp => {
-      const file = ['han-nha-thu','tuyet-dinh-trung','suong-bi-tru'].includes(camp.id)?'snow-camps':'regional-hunts';
-      const sprite = new URL(`../../assets/npcs/${file}/${camp.id}.png`,import.meta.url).href;
+      const sheet = camp.tint ? camp.art : camp.id;
+      const file = ['han-nha-thu','tuyet-dinh-trung','suong-bi-tru'].includes(sheet)?'snow-camps':'regional-hunts';
+      const sprite = new URL(`../../assets/npcs/${file}/${sheet}.png`,import.meta.url).href;
       return entry(camp.id,lootSources[camp.id].name,camp.id==='tuyet-lang'?'Thủ lĩnh chung':camp.elite?'Tinh anh / Thủ lĩnh':'Quái thường',
         {camp,icon:lootSources[camp.id].guaranteed?.[0]?.id??lootSources[camp.id].separate?.[0]?.gift.id, sprite:camp.id==='tuyet-lang'?undefined:sprite});
     });

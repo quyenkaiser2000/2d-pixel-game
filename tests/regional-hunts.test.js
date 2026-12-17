@@ -189,3 +189,20 @@ test('Tọa độ bị chặn không làm đổi số thứ tự hạ quái chư
     assert.equal(keys[0],site===beetleCamp.sites[0]?'tuyet-dinh-trung:2':'tuyet-dinh-trung:4');
   }
 });
+
+test('Ba loài mới của Rừng Tuyết mở rộng xuất hiện ở bãi riêng trên máy chủ lẫn bản chơi một mình', async ()=>{
+  const {snowWildSites,snowQuestCamps}=await import('../src/maps/snow-camp-layout.js');
+  const map='rung-tuyet', now=Date.now(), canWalk=snowCanWalk;
+  const defeated=[];
+  const online=createRegionalHunts(new Map([[map,canWalk]]),{notify:(species,key)=>defeated.push(key),hitPlayer(){}});
+  const local=createSnowCamps({canWalk,chapterCamps:snowQuestCamps},{hp:100,x:0,y:0});
+  const markers=mapMarkers(map,{canWalk,chapterCamps,spawn:[445,316],wolfArena:{home:{x:885,y:172}}});
+  for (const {id,name,x,y,spawns} of snowWildSites) {
+    const pack=online.nearby(map,{x,y}).filter(mob=>mob.key.startsWith(id+':'));
+    assert.equal(pack.length,spawns.length,id);
+    assert.deepEqual(local.mobs.filter(mob=>mob.campId===id).map(mob=>mob.id),pack.map(mob=>mob.key));
+    assert.ok(markers.some(pin=>pin.kind==='hunt' && pin.siteName===name),name);
+    for (const hunt of pack) assert.ok(hunt.hit(actor(1,x,y,2000),1,now));
+  }
+  assert.deepEqual(defeated,['bach-vi-thu:1','bach-vi-thu:2','bach-vi-thu:3','bang-tam:1','bang-tam:2','bang-tam:3','han-son-tru:1']);
+});

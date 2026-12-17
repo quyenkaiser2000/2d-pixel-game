@@ -14,7 +14,7 @@ const start={x:map.spawn[0],y:map.spawn[1]};
 test('Snow hunting pins identify each separate pack and the lake wolf',()=>{
   const markers=mapMarkers('rung-tuyet',map);
   const pins=markers.filter(p=>p.kind==='hunt' || p.kind==='elite');
-  assert.equal(pins.length,8);
+  assert.equal(pins.length,11);
   const packs=huntCamps.get('rung-tuyet');
   for(const site of snowClearings) {
     const pin=pins.find(p=>p.siteName===site.name);
@@ -25,7 +25,7 @@ test('Snow hunting pins identify each separate pack and the lake wolf',()=>{
   }
   assert.deepEqual(pins.find(p=>p.name==='Tuyết Lang').target,map.wolfArena.home);
   const solo=mapMarkers('rung-tuyet',{...map,snowHunts:{regular:true,elite:false}});
-  assert.equal(solo.filter(p=>p.kind==='hunt').length,6);
+  assert.equal(solo.filter(p=>p.kind==='hunt').length,9);
   assert.deepEqual(solo.filter(p=>p.kind==='elite').map(p=>p.name),['Tuyết Lang']);
 });
 

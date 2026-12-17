@@ -5,7 +5,7 @@ import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cult
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
-import {brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
+import {brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
 import {awakenConvergence, getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
 
@@ -68,7 +68,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     state.started=now;
     state.rateRootCount=rootCount;
   }
-  let reason, gathered, applied = false;
+  let reason, gathered, brewed, applied = false;
   if (action==='boost') {
     applied = active && state.inPool && startCultivationStone(player, details.count ?? 1);
     if (!applied) reason = 'Cần đang vận công trong Linh Trì và đủ Linh thạch.';
@@ -83,8 +83,9 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     if (!applied) reason = 'Đến cạnh Đá Thử Linh, kết thúc giao tranh và chọn một phụ căn đã thức tỉnh.';
   }
   if (action==='brew') {
-    applied = canAct && canStartAlchemyTraining(player) && brewPill(player, details.recipe);
-    reason = applied ? 'Luyện đan thành công.' : 'Chưa thể luyện đan. Hãy kiểm tra nguyên liệu và trạng thái giao tranh.';
+    brewed = canAct && canStartAlchemyTraining(player) ? brewPill(player, details.recipe, roll) : false;
+    applied = Boolean(brewed);
+    reason = applied ? brewMessage(brewed) : 'Chưa thể luyện đan. Hãy kiểm tra nguyên liệu và trạng thái giao tranh.';
   }
   if (action==='gather') {
     const ready = canStartAlchemyTraining(player);
@@ -150,6 +151,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     progress:player.cultivation.progress, practiced:initiation.practiced, stoneTime:initiation.stoneTime,
     ...(edits || action==='advance' || action==='awaken-convergence'?{changed:action==='advance'?advanced:applied,
       balance:player.currency.linhThach}:{}),
+    ...(brewed?{brew:brewed}:{}),
     ...(action==='select-primary-root'?{changed:applied,primaryId:player.spiritRoots.primaryId}:{}),
     ...(action==='advance'?{tier:player.tier.id,catchUp:false,breakthroughCount:player.cultivation.breakthroughCount,
       ...(outcome?{outcome}:{}),foundationFailures:initiation.foundationFailures ?? 0}:{}),

@@ -5,7 +5,11 @@ import {traceWalk} from '../engine/walk-collision.js';
 const species = {
   'han-nha-thu': {name:'Hàn Nha Thử', maxHp:22, attack:5, defense:1, speed:68, reach:22, windup:.42, recovery:.64, defeatDuration:.44},
   'tuyet-dinh-trung': {name:'Tuyết Đinh Trùng', maxHp:26, attack:4, defense:3, speed:56, reach:20, windup:.48, recovery:.68, defeatDuration:.55},
-  'suong-bi-tru': {name:'Sương Bì Trư', maxHp:34, attack:7, defense:4, speed:60, reach:26, windup:.62, recovery:.84, defeatDuration:.64}
+  'suong-bi-tru': {name:'Sương Bì Trư', maxHp:34, attack:7, defense:4, speed:60, reach:26, windup:.62, recovery:.84, defeatDuration:.64},
+  // Quái của phần Rừng Tuyết mở rộng (bản chơi không máy chủ).
+  'bach-vi-thu': {name:'Bạch Vĩ Thử', maxHp:30, attack:6, defense:2, speed:74, reach:24, windup:.46, recovery:.62, defeatDuration:.44},
+  'bang-tam': {name:'Băng Tàm', maxHp:46, attack:8, defense:5, speed:50, reach:22, windup:.55, recovery:.72, defeatDuration:.55},
+  'han-son-tru': {name:'Hàn Sơn Trư Vương', maxHp:165, attack:14, defense:7, speed:58, reach:32, windup:.74, recovery:.96, defeatDuration:.8}
 };
 const noticeRange = 68;
 const leashRange = 114;

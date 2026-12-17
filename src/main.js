@@ -5,7 +5,7 @@ import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
-import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
@@ -707,9 +707,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
       if (result?.changed) refreshQuestTracker();
       return result?.reason;
     }
-    if (!brewPill(player,recipe)) return 'Chưa đủ nguyên liệu luyện đan.';
+    const result = brewPill(player,recipe);
+    if (!result) return 'Chưa đủ nguyên liệu luyện đan.';
     hud.onChapterProgress();
-    return 'Luyện đan thành công.';
+    return brewMessage(result);
   },
   gather:gatherNearbyAlchemyHerb,
 

@@ -227,3 +227,15 @@ test('Thưởng Tuyết Lang được máy chủ ghi, và bản lưu của trìn
   assert.equal(after.progress.currency.linhThach, 5 + receipt.stones);
   for (const [id, amount] of Object.entries(receipt.materials)) assert.equal(after.progress.equipment.materials[id], amount);
 });
+
+test('Máy chủ chỉ thưởng chuyến săn Bạch Vĩ Thử ở Rừng Tuyết mở rộng sau khi đủ ba con', () => {
+  const active = saved({tier:'luyen-khi-1', spiritRoots:{awakened:true, rootIds:['kim']}, cultivation:{initiation:{learned:true, element:'kim'}},
+    currency:{linhThach:10}});
+  const early = guardProgress(active, {...active, currency:{linhThach:999}, journeys:{'chuong-1':{flags:['camp/bach-vi-thu/1'], work:['snow-fox/1']}}});
+  assert.equal(restorePlayer(early.progress).player.currency.linhThach, 10);
+  const kills = ['1','2','3'].map(spawn => `camp/bach-vi-thu/${spawn}`);
+  const done = guardProgress(active, {...active, currency:{linhThach:999}, journeys:{'chuong-1':{flags:kills, work:['snow-fox/1']}}});
+  const player = restorePlayer(done.progress).player;
+  assert.equal(player.currency.linhThach, 22);
+  assert.ok(chapterOneView(player, {journal:true}).completedWork.some(work => work.id === 'snow-fox'));
+});

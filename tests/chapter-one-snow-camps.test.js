@@ -85,3 +85,41 @@ test('Hồ sơ đã qua trạm giữ mục hoàn thành trong lịch sử và kh
   assert.equal(journal.step, 'guide-skills');
   assert.equal(journal.stages.find(stage => stage.id==='snow-camp').done,true);
 });
+
+test('Rừng Tuyết mở rộng có thêm việc viếng miếu, đưa nước, dựng cờ và ba chuyến săn đầu tiên', async () => {
+  const {snowWildCamps} = await import('../src/maps/snow-camp-layout.js');
+  const player = snowPlayer(3, ['drill','bridge','lesson-target']);
+  const world = {snowLocation:() => 'Rừng Tuyết', chapterCamps:{...chapterCamps, ...snowWildCamps}};
+  const hero = {player, x:0, y:0};
+  const hud = Object.fromEntries(['journey','journeyZone','journeyObjective','journeySpeech','interactButton','interactLabel']
+    .map(id => [id,{textContent:'',hidden:true}]));
+  hud.onChapterProgress = () => {};
+  const story = createSnowStory(world, hero, hud, {}, () => true);
+  const visit = id => { Object.assign(hero, story.chapterDestination(id)); story.update(0); story.interact(); };
+  const available = chapterOneView(player).availableWork;
+  for (const id of ['snow-shrine','snow-spring','snow-pass','snow-fox','snow-silk','snow-bear']) assert.ok(available.includes(id), id);
+
+  const stones = player.currency.linhThach;
+  visit('snow-shrine');
+  assert.equal(player.currency.linhThach, stones + 10);
+
+  // Bạch Vĩ Thử: hạ đủ ba con ở Hang Thử Sương rồi mới nhặt được Tuyết Liên Tử.
+  assert.deepEqual(story.chapterDestination('snow-fox'), {x:444, y:1400, radius:22});
+  assert.match(story.chapterWorkProgress('snow-fox'), /Hạ Bạch Vĩ Thử · 0\/3/);
+  assert.equal(recordChapterOne(player, 'snow-fox').changed, false);
+  for (const spawn of ['1','2','3']) assert.equal(story.defeatCampCreature('bach-vi-thu', spawn), true);
+  assert.match(story.chapterWorkProgress('snow-fox'), /3\/3 · Nhặt Tuyết Liên Tử/);
+  visit('snow-fox');
+  assert.equal(player.currency.linhThach, stones + 10 + 12);
+  assert.equal(chapterOneView(player).availableWork.includes('snow-fox'), false);
+
+  // Trư Vương chỉ cần hạ một con.
+  assert.equal(story.defeatCampCreature('han-son-tru', '2'), false);
+  assert.equal(story.defeatCampCreature('han-son-tru', '1'), true);
+  visit('snow-bear');
+  assert.equal(player.currency.linhThach, stones + 10 + 12 + 20);
+
+  const restored = restorePlayer(snapshotPlayer(player)).player;
+  assert.deepEqual(chapterOneView(restored, {journal:true}).completedWork.map(work => work.id).sort(), ['snow-bear','snow-fox','snow-shrine']);
+  assert.equal(chapterCampProgress(restored, 'snow-silk').count, 0);
+});

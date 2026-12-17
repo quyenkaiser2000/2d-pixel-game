@@ -1,4 +1,4 @@
-import {chapterCamps} from './snow-camp-layout.js';
+import {snowQuestCamps} from './snow-camp-layout.js';
 import {drawSnowRock as drawRock} from './snow-crags.js';
 import {obstacleQuery, placeWildRocks, valleyLayout, springRadius} from './snow-valley.js';
 import {drawSnowScenery, paintValleyFloor} from './snow-valley-art.js';
@@ -412,7 +412,7 @@ export function createMap(ctx, plantBend) {
     return overview;
   }
 
-  return {createOverview,mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps,
+  return {createOverview,mapWidth, mapHeight, bridgeY, sceneryScale, ground, objects, trainingPosts, treeCoverLevels, riverX, terrainNoise, chapterCamps:snowQuestCamps,
     surfaceHeightAt, groundPointAt, drawBridgeDeck, drawBridgeRail, drawRock, drawShrub, drawSnowScenery, detailLine, range, pick, canWalk,
     wolfArena:{home:{x:885,y:172}, start:{x:700,y:172}, patrol:[{x:920,y:158},{x:850,y:186}], contains:(x,y)=>lakeEdge(x,y)<1},
     spawn:[445,316], leavesFootprint, onIce, snowLocation, atOpenRiver, riverHalfWidth};

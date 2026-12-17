@@ -96,12 +96,16 @@ test('Bài tu luyện chỉ rõ đan cần dùng và nguyên liệu còn thiếu
   assert.match(view.objective, /Còn thiếu nguyên liệu/);
   const need = 2;          // tầng 2: hai viên cho Linh căn đang lên tầng, căn nào cũng như nhau
   assert.match(view.objective, new RegExp(`cần ${need} viên`));
-  assert.match(view.objective, new RegExp(`Linh thảo 0/${need}`));
+  // Sơ kỳ: 3 Linh thảo, 1 Yêu đan và 1 Tuyết Liên Tử mỗi lò.
+  assert.match(view.objective, new RegExp(`Linh thảo 0/${need * 3}`));
   assert.match(view.objective, new RegExp(`Yêu đan Tuyết Lang 0/${need}: kết liễu Tuyết Lang`));
+  assert.match(view.objective, new RegExp(`Tuyết Liên Tử 0/${need}: săn Bạch Vĩ Thử`));
+  assert.match(view.objective, /tỷ lệ thành 78%/);
   assert.equal(view.page, 'alchemy');
 
-  initiation.alchemy.materials.herb = need;
+  initiation.alchemy.materials.herb = need * 3;
   initiation.alchemy.materials.core = need;
+  initiation.alchemy.materials['tuyet-lien'] = need;
   assert.match(chapterOneView(player).objective, new RegExp(`luyện thêm ${need} viên`));
   initiation.alchemy.pills['so-ky'] = need;
   view = chapterOneView(player);

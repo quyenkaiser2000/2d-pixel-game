@@ -1,3 +1,4 @@
+import {rankings} from './realm-ranking.mjs';
 import {kunBranch} from '../src/characters/kun.js';
 import {tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
 import {isCraneProof} from './crane-proof-store.mjs';
@@ -342,6 +343,10 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         playError(status);
         if (status===409) throw new RequestError(409,message ?? 'Hãy tạo nhân vật trước khi vào bí cảnh.');
         if (status===400) throw new RequestError(400,message);
+        if (['create','leave'].includes(action) && accountApi.partyChanged) {
+          const actor=await store.authenticated(digest);
+          if (actor) await accountApi.partyChanged(actor.id).catch(error=>console.error('party refresh',error));
+        }
         send(res,200,{items,party});
         return;
       }
@@ -494,6 +499,7 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
       wolfReward:progress?.journeys?.['tuyet-lang-reward'],
       ...(tab && {play:{hash:digest,tab}}), ...publicProfile(progress)};
   };
+  accountApi.ranking=rankings(store);
   accountApi.social=store.social;
   accountApi.socialAccount=async id=>{
     const a=await store.socialAccount(id);

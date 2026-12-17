@@ -1,3 +1,4 @@
+import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
@@ -394,6 +395,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
         : incoming.spiritRoots;
       const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
       const progress = snapshotPlayer(player, location);
+      runSqlite(db,saveRank(id,player));
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       const stored = scaleStoredLocation(location);
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,

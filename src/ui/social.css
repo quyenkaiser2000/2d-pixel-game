@@ -49,6 +49,7 @@
 #social .s-person,#social .s-row>span {flex:1;text-align:left;min-width:120px;overflow-wrap:anywhere}
 #social .s-person small {float:right;margin-top:2px}
 #social .s-live {color:var(--jade)}
+#social aside.s-live {color:var(--jade)}
 #social article {display:grid;gap:6px;padding:10px;background:linear-gradient(95deg,#214d49,#122e38);border-left:3px solid #dcb976}
 #social article strong {font-size:1.25em;color:#ffdfa2}
 #social .s-card {display:inline-flex;width:calc(50% - 6px);margin:3px;text-align:left}
@@ -132,4 +133,24 @@
 .social-hud .s-face {width:16px;height:16px;vertical-align:middle;image-rendering:pixelated}
 @media(max-width:420px) {
   #social .s-filters .s-person {min-width:0;padding:4px 5px;font-size:11px}
+}
+
+/* Tổ đội */
+#social .s-party-title strong {flex:1;color:#ffdf97;font-size:1.1em}
+#social .s-invitation {border:1px solid #c69750;background:#373226;padding:8px}
+#social .s-members {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0}
+#social .s-member {border:1px solid #836c44;background:linear-gradient(130deg,#1e5148e8,#102632);padding:9px;border-radius:5px;overflow-wrap:anywhere}
+#social .s-member strong {color:#ffe5ad}
+#social .s-member small {display:block;margin:4px 0;color:var(--jade)}
+#social .s-member .s-row {margin-bottom:0;gap:4px}
+#social .s-member button {flex:1;padding:3px;font-size:.92em}
+#social .s-party-hp {position:relative;height:18px;background:#250f1a;border:1px solid #b69057;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+#social .s-party-hp i {display:block;height:100%;background:linear-gradient(#ff9170,#ab382d 45%,#6b2017 95%)}
+#social .s-party-hp b {position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:white;text-shadow:1px 1px #000}
+#social aside button {margin-left:5px}
+@media (max-width:520px) {
+  #social .s-members {grid-template-columns:1fr}
+  #social header .s-settings {padding:3px 5px;font-size:12px}
+  #social header strong {padding:4px 8px}
+  #social header {gap:3px}
 }

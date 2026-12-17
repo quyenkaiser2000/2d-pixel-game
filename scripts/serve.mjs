@@ -103,7 +103,7 @@ const server = createServer(async (req, res) => {
   }
 });
 const presence = attachPresence(server, accounts.identify, {
-  social:accounts.social, socialAccount:accounts.socialAccount,
+  ranking:accounts.ranking, social:accounts.social, socialAccount:accounts.socialAccount,
   tower:accounts.tower,
   readHealth:accounts.readHealth,
   saveHealth:accounts.saveHealth,
@@ -150,6 +150,7 @@ accounts.refreshCranePending = presence.refreshCranePending;
 accounts.onProgressSaved = presence.updateStats;
 accounts.onCharacterSaved = presence.updateCharacter;
 accounts.onAchievementSaved = presence.updateAchievement;
+accounts.partyChanged = presence.partyChanged;
 accounts.onNews = presence.news;
 accounts.onUpperGradeCrafted = presence.announceForge;
 

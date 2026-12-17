@@ -492,6 +492,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (!previous && !current.health.deadUntil && savedIntent?.until > Date.now()) current.swordIntent = savedIntent.points;
         reconnectIntent.delete(current.accountId);
         current.wolfReward ??= profile.wolfReward;
+        if (persistence?.social && current.play) void social.field.refresh(current).catch(error=>console.error('party',error));
         if (current.crane) void refreshCranePending(profile.accountId);
       }
       ws.on('message', async raw => {
@@ -1350,6 +1351,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     saveRoomPosition(player);
     towerRooms.drop(ws);
     players.delete(ws);
+    player.fieldDisconnected=true;
     if (!closing && !player.disconnectUntil && player.accountId!=null && player.swordIntent && !player.health.deadUntil) {
       reconnectIntent.set(player.accountId, {points:player.swordIntent, until:Date.now()+combatDisconnectMs});
     }
@@ -1386,10 +1388,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   /* Đòn đánh do người chơi báo, server kiểm tra lại rồi mới trừ máu (chống sửa code ở máy người chơi). */
+  const allied=(a,b)=>a.map!==arenaMap && a.fieldTeam && a.fieldTeam.id===b.fieldTeam?.id;
   function strike(attacker, targetId, index) {
     const now = Date.now(), technique = techniques[index];
     const target = [...players.values()].find(other => other.id === targetId);
-    if (!technique || !target || target === attacker || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
+    if (!technique || !target || target === attacker || allied(attacker,target) || target.map !== attacker.map || safeMaps.has(attacker.map)) return;
     if (!attacker.state || !target.state || attacker.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
     if (!attacker.technique || attacker.technique.resolved || attacker.technique.index !== index || now - attacker.technique.at > 600) return;
     const key = targetId + ':' + index;
@@ -1456,7 +1459,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (huntOnly || safeMaps.has(map)) return;
     let contacted = false;
     for (const [peer, target] of inPlayerRoom(attacker)) {
-      if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
+      if (allied(attacker,target) || target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||
           now - (attacker.lastHits.get(target.id + ':' + index) ?? 0) < 250) continue;
       const movement = arena ? arenaTargetAt(target.trail, at, canWalk) : meleeTargetAt(target.trail,at);
       if (!movement) continue;
@@ -1481,6 +1484,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   }
 
   function dealDamage(attacker, target, multiplier, {cast, direct=false, opening=direct, ...detail}, now, contact) {
+    if (allied(attacker,target)) return;
     attacker.health.lastPvpAt=target.health.lastPvpAt=now;
     markCombat(attacker, now);
     markCombat(target, now);
@@ -1575,7 +1579,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
     if (wolf) yield {...wolf,key:player.wolfBattle,hitWolf:wolf.hit};
     for (const [,target] of inPlayerRoom(player)) {
-      if (target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
+      if (allied(player,target) || target.health === player.health || target.health.deadUntil || target.safeUntil > now || !target.state) continue;
       yield {key:target.health, x:target.state.x, y:target.state.y, target};
     }
   }
@@ -1691,7 +1695,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
       if (wolf && goldenWolfContains(cast,wolf)) wolf.hitDirect(damageMultiplier);
       for (const [,victim] of inPlayerRoom(player)) {
-        if (victim.health === player.health || !victim.state || victim.health.deadUntil ||
+        if (allied(player,victim) || victim.health === player.health || !victim.state || victim.health.deadUntil ||
             victim.safeUntil > (cast.arena ? impactAt : now)) continue;
         const point=cast.arena ? arenaTargetAt(victim.trail,impactAt,lakeCanWalk)?.point : victim.state;
         if (!point || !goldenWolfContains(cast,point)) continue;
@@ -1738,7 +1742,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     const wolf=wolfElementTarget(player,player.wolfBattle?.target(),cast,now);
     if (wolf) yield wolf;
     for (const [,victim] of inPlayerRoom(player)) {
-      if (victim.health===player.health || victim.health.deadUntil || victim.safeUntil>at || !victim.state) continue;
+      if (allied(player,victim) || victim.health===player.health || victim.health.deadUntil || victim.safeUntil>at || !victim.state) continue;
       const point=cast.arena ? arenaTargetAt(victim.trail,at,lakeCanWalk)?.point??victim.state : victim.state;
       yield {x:point.x,y:point.y,key:victim.health,victim};
     }
@@ -1952,7 +1956,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function flyingSwordVictim(player, input, now) {
     const target = [...players.values()].find(other => other.id === input.v);
-    if (!target || target === player || target.map !== player.map || safeMaps.has(player.map)) return;
+    if (!target || target === player || allied(player,target) || target.map !== player.map || safeMaps.has(player.map)) return;
     if (!player.state || !target.state || player.health.deadUntil > now || target.health.deadUntil > now || target.safeUntil > now) return;
     return target;
   }
@@ -2060,7 +2064,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   function domainVictims(domain, now) {
     if (safeMaps.has(domain.map)) return [];
-    return [...players].filter(([socket, other]) => socket !== domain.ws && other.map === domain.map && other.state &&
+    return [...players].filter(([socket, other]) => socket !== domain.ws && !allied(domain.player,other) && other.map === domain.map && other.state &&
       other.health.deadUntil <= now && other.safeUntil <= now &&
       swordDomainContains(domain,other.state));
   }
@@ -2164,7 +2168,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (wolfMultiplier) wolf.hitDirect(wolfMultiplier);
       let result = 'miss';
       for (const [socket, victim] of players) {
-        if (socket === blade.ws || victim.health === blade.player.health || victim.map !== blade.map ||
+        if (socket === blade.ws || allied(blade.player,victim) || victim.health === blade.player.health || victim.map !== blade.map ||
             !victim.state || victim.health.deadUntil > now || victim.safeUntil > (blade.arena ? impactAt : now)) continue;
         const motion = blade.arena ? arenaTargetAt(victim.trail, impactAt, lakeCanWalk) : {point:victim.state};
         if (!motion) continue;
@@ -2331,6 +2335,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const timer = setInterval(() => {
     if ((budgetClock += tickMs) >= 1000) {
       budgetClock = 0;
+      social.field.tick(Date.now());
       for (const player of players.values()) player.budget = 40;
     }
     const now = Date.now();
@@ -2778,6 +2783,6 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       mounted:Boolean(player?.state?.mt),mountId:player?.state?.mt,
       kheDrillPassed:player?.kheDrill?.phase==='complete'};
   }
-  return {news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
+  return {partyChanged:social.field.changed,news:social.news, updateStats, updateCharacter, updateAchievement, announceForge, revokePlay, pendingRespawn, livePosition,
     lootContext, refreshCranePending, beginLootUse, beginCraneCapture, close};
 }

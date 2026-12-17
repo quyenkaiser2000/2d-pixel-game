@@ -7,6 +7,7 @@ import {swordCastPose} from '../skills/sword-poses.js';
 import {techniques} from '../skills/sword-combo.js';
 import {createPresenceTimeline} from './presence-timeline.js';
 import {directionFromVector} from '../characters/directions.js';
+import {socialScene} from '../ui/social-scene.js';
 import {arenaMap, createArenaPrediction} from './arena-motion.js';
 import {dashProgress} from './pvp-rules.js';
 import {traceWalk} from '../engine/walk-collision.js';
@@ -779,5 +780,5 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
   },
     actors:() => cache.values(), actor:id => cache.get(id)?.hero,
     near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
-      .filter(entry => !entry.hero.ko && entry.distance <= range).sort((a, b) => a.distance - b.distance)};
+      .filter(entry => !entry.hero.ko && entry.distance <= range && (mapId===arenaMap || !socialScene.allies.has(entry.id))).sort((a, b) => a.distance - b.distance)};
 }

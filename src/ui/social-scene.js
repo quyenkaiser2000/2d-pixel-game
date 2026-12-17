@@ -26,6 +26,7 @@ function bubble(ctx,x,y,id) {
   ctx.restore();
 }
 export const socialScene={
+  allies:new Set(),
   say(id,text) {
     for (const [key,line] of speech) if (line.end<performance.now()) speech.delete(key);
     speech.set(id,{text:Array.from(text).slice(0,24).join('')+(text.length>24?'…':''),end:performance.now()+4000});

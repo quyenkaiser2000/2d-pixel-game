@@ -13,7 +13,7 @@ function artwork(src) {
   return img;
 }
 
-export function bindDungeons(dialog,{openDialog,inviteDialog,activeMap,online,load,updateParty,enter,leave}) {
+export function bindDungeons(dialog,{openDialog,inviteDialog,invite,activeMap,online,load,updateParty,enter,leave}) {
   const find=selector=>dialog.querySelector(selector);
   const list=find('[data-dungeons-list]'), banner=find('[data-dungeon-banner]');
   const count=find('[data-dungeon-count]'), rewards=find('[data-dungeon-rewards]');
@@ -142,7 +142,11 @@ export function bindDungeons(dialog,{openDialog,inviteDialog,activeMap,online,lo
   for (const button of partyButtons) {
     button.addEventListener('click',()=>perform(()=>updateParty(button.dataset.partyAction)));
   }
-  find('[data-party-invite]').addEventListener('click',()=>openDialog(inviteDialog));
+  find('[data-party-invite]').addEventListener('click',()=>{
+    if (!online() || !invite) return openDialog(inviteDialog);
+    dialog.close();
+    invite();
+  });
   inviteDialog.querySelector('.hud-dialog-close').addEventListener('click',()=>inviteDialog.close());
   dialog.addEventListener('close',()=>clearInterval(polling));
 

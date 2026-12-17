@@ -1,3 +1,4 @@
+import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
@@ -66,6 +67,7 @@ export function openPostgresAccountStore(db) {
       : incoming.spiritRoots;
     const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
     const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots, tower} = snapshotPlayer(player, location);
+    await runPostgres(q,saveRank(id,player));
     const stored=scaleStoredLocation(location);
     await q(`insert into game.characters (account_id, revision, tier, cultivation, breakthroughs, pills, spirit_stones, map, x, y, updated_at)
       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now())

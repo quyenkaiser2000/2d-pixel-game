@@ -1,10 +1,12 @@
+import {fieldAction,createFieldParty} from './field-party.mjs';
+import {rankingSchema,rankingQuery} from './realm-ranking.mjs';
 import {randomUUID} from 'node:crypto';
 import {findPlayers,moderator,review,markRead,toolsSchema} from './chat-tools.mjs';
 import {getEquipmentItem,getEnhancementLevel} from '../src/characters/equipment.js';
 import {restorePlayer} from '../src/characters/player-save.js';
 import {calculateCombatPower} from '../src/skills/combat-stats.js';
 
-export const sqliteSocialSchema=toolsSchema+`
+export const sqliteSocialSchema=rankingSchema+toolsSchema+`
 create table if not exists social_links (
   owner integer not null references accounts(id) on delete cascade,
   peer integer not null references accounts(id) on delete cascade,
@@ -28,6 +30,9 @@ const unavailable='Không thể liên hệ đạo hữu này.';
 
 export function* socialQuery(id,args) {
   const {op,target,post,now=Date.now()}=args;
+  if (op==='field') return yield* fieldAction(id,args);
+  if (op==='ranking') return yield* rankingQuery(id,args);
+  if (op==='unranked') return yield query('select c.account_id from @characters c left join @realm_rankings r on c.account_id=r.account_id where r.account_id is null limit 25');
   if (op==='search') return yield* findPlayers(id,args.name);
   if (op==='read') return yield* markRead(id,target,args.key);
   if (['report','review','resolve','unmute'].includes(op)) return yield* review(id,args,now);
@@ -97,6 +102,7 @@ export function createSocial(players,send,roomKey,store) {
   const uid=p=>Number(p.accountId);
   const online=()=>[...players.values()].filter(p=>p.accountId && p.play && !p.disconnectUntil && p.map);
   const tell=(p,data)=>send(p.ws,{t:'social',...data});
+  const field=createFieldParty(online,tell,store,roomKey);
   const rates=new Map(),receipts=new WeakMap();
   function remember(p,m) {
     if (!m.key || m.from===uid(p)) return;
@@ -118,6 +124,11 @@ export function createSocial(players,send,roomKey,store) {
     const peer=online().find(a=>input.actor ? a.id===input.actor && roomKey(a)===room : uid(a)===input.target);
     const target=peer?uid(peer):Number.isSafeInteger(input.target)&&input.target>0?input.target:undefined;
     const ask=args=>store.social(id,{...args,now});
+    if (op==='field') return field.handle(p,input,now);
+    if (op==='ranking' && store.ranking) {
+      const order=input.order==='realm'?'realm':'power';
+      return tell(p,{order,viewer:id,ranking:await store.ranking(id,order)});
+    }
     if (op==='search') {
       const result=await ask({op,name:input.name});
       const ids=new Set(online().map(uid));
@@ -130,6 +141,7 @@ export function createSocial(players,send,roomKey,store) {
       return tell(p,await ask({op,target,key:input.key,reporter:input.reporter,decision:input.decision}));
     }
     if (op==='sync') {
+      if (p.realmAccess) await field.refresh(p);
       const {contacts,blocked,recent}=await ask({op});
       const all=online();
       for (const c of contacts) c.online=c.kind!=='block' && all.some(a=>uid(a)===c.id);
@@ -192,6 +204,6 @@ export function createSocial(players,send,roomKey,store) {
     for (const a of online()) tell(a,{post});
     Promise.resolve().then(()=>store.social(0,{op:'news',post})).catch(e=>console.error('social news',e));
   }
-  return {news,receive};
+  return {news,receive,field};
 }
 const itemView=(equipment,id)=>({id,level:getEnhancementLevel(equipment,id)});

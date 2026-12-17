@@ -317,7 +317,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (!others) return [];
     const guards = [], now = performance.now() / 1000;
     for (const [id, {state, receivedAt}] of presence.remotes()) {
-      if (!state?.gd) continue;
+      if (!state?.gd || (!arena() && socialScene.allies.has(id))) continue;
       const actor = others.actor(id);
       if (!actor || actor.ko) continue;
       // Máy chủ phiên bản cũ chỉ gửi cờ hộ thể đang bật.
@@ -493,8 +493,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           labels.push({x:labelX,y:labelY});
         }
         socialScene.label(ctx,labelX,labelY,other.actorId);
-        drawNameplate(ctx, {...other, skin:other.player.skin,towerTitle:other.player.tower?.equipped?.title,
-          achievement:equippedHuntLook(other.player,'title')??other.achievement,frame:equippedHuntLook(other.player,'frame')}, labelX, labelY, {showHealth, reducedEffects, now, compact});
+        const ally=!arena() && socialScene.allies.has(other.actorId);
+        drawNameplate(ctx, {...other, name:ally?'◆ '+other.name:other.name, skin:other.player.skin,towerTitle:other.player.tower?.equipped?.title,
+          achievement:equippedHuntLook(other.player,'title')??other.achievement,frame:equippedHuntLook(other.player,'frame')}, labelX, labelY, {showHealth:showHealth || ally, reducedEffects, now, compact});
       }
       if (!hero.cultivationRite) {
         const {name, tier, skin, stats} = hero.player;
@@ -601,7 +602,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     if (isBossLock(lockedId)) return nearbyWorldBoss();
     if (isBatLock(lockedId)) return nearbyBats().find(bat=>bat.id===lockedId);
     if (isHuntLock(lockedId)) return nearbyHunts().find(mob=>mob.id===lockedId);
-    return lockedId ? others?.actor(lockedId) : undefined;
+    return lockedId && (arena() || !socialScene.allies.has(lockedId)) ? others?.actor(lockedId) : undefined;
   }
 
   function nearbyWorldBoss() {

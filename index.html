@@ -44,6 +44,7 @@
   <link rel="stylesheet" href="./src/ui/tower.css">
   <link rel="stylesheet" href="./src/ui/daily.css">
   <link rel="stylesheet" href="./src/ui/social.css">
+  <link rel="stylesheet" href="./src/ui/ranking.css">
   <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
 </head>
@@ -247,6 +248,18 @@
         </button>
         <button id="achievements-button" type="button" aria-label="Thành tựu" title="Thành tựu"
           aria-haspopup="dialog" aria-controls="feature-dialog"><span class="mobile-achievements-label">Thành tựu</span></button>
+        <button id="ranking-button" hidden type="button" aria-label="Bảng xếp hạng" title="Bảng xếp hạng" aria-haspopup="dialog" aria-controls="ranking-dialog">
+          <svg aria-hidden="true" viewBox="0 0 32 32" shape-rendering="crispEdges">
+            <path fill="#47261b" d="M7 3h18v2h6v9h-2v3h-3v2h-5v3h-2v2h4v3h3v4H6v-4h3v-3h4v-2h-2v-3H6v-2H3v-3H1V5h6z"/>
+            <path fill="#db8740" d="M3 6h26v7h-2v3h-4v2h-3v2h-2v5h4v2H10v-2h4v-5h-2v-2H9v-2H5v-3H3z"/>
+            <path fill="#123238" d="M5 8h3v6H6v-2H5zM24 8h3v4h-1v2h-2z"/>
+            <path fill="#ffc65a" d="M8 4h16v8h-2v4h-2v2h-8v-2h-2v-4H8zM15 20h2v5h-2zM8 27h16v2H8z"/>
+            <path fill="#fff5ad" d="M8 4h16v2H8zM10 7h2v6h-2zM3 6h4v2H3zM25 6h4v2h-4zM11 25h9v1h-9z"/>
+            <path fill="#27786b" d="M15 8h2v2h2v3h-2v2h-2v-2h-2v-3h2zM7 29h18v1H7z"/>
+            <path fill="#9affdc" d="M15 10h2v3h-2zM3 20h2v2h2v1H5v2H3v-2H1v-1h2zM26 1h2v2h-2zM27 20h2v2h2v1h-2v2h-2v-2h-2v-1h2z"/>
+          </svg>
+          <span>Xếp hạng</span>
+        </button>
       </div>
       <button id="dungeon-leave-button" class="dungeon-leave" type="button" hidden>Rời bí cảnh</button>
       <button id="minimap-button" class="hud-minimap" type="button" aria-label="Mở bản đồ" aria-haspopup="dialog" aria-controls="map-dialog" title="Mở bản đồ">
@@ -599,12 +612,25 @@
       </div>
     </div>
   </dialog>
+  <dialog id="ranking-dialog" class="hud-dialog" aria-labelledby="ranking-title">
+    <header class="hud-dialog-heading">
+      <h2 id="ranking-title">Bảng xếp hạng</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng bảng xếp hạng">×</button>
+    </header>
+    <nav aria-label="Tiêu chí xếp hạng">
+      <button type="button" data-sort="power">Chiến lực</button>
+      <button type="button" data-sort="realm">Cảnh giới</button>
+      <span></span>
+    </nav>
+    <section aria-label="Top 50"></section>
+    <footer role="status"></footer>
+  </dialog>
   <dialog id="party-invite-dialog" class="hud-dialog" aria-labelledby="party-invite-title">
     <header class="hud-dialog-heading">
       <h2 id="party-invite-title">Mời tổ đội</h2>
       <button type="button" class="hud-dialog-close" aria-label="Đóng mời tổ đội" autofocus>×</button>
     </header>
-    <p>Danh sách người chơi online và lời mời sẽ có ở bản sau.</p>
+    <p>Đăng nhập để mời đạo hữu trực tuyến từ danh sách Hảo hữu.</p>
   </dialog>
   <dialog id="mobile-fullscreen-dialog" class="hud-dialog" aria-labelledby="mobile-fullscreen-title">
     <header class="hud-dialog-heading">

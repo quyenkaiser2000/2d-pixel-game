@@ -423,7 +423,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       combat.drawSwordGround(ctx,project);
       drawHunts(presence.hunts().filter(visible),renderOptions.project??((x,y)=>[x,y]),lockedId,performance.now());
       if (presence.me()) {
-        const nearby=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !groundBySite(site));
+        const found=nearbyItemPoints(presence.map(),hero).filter(site=>!craneSites.includes(site) && !groundBySite(site));
+        // Bản đồ có việc riêng cho phím E (Linh Trì: Tu Vi) có thể bớt điểm hoặc buộc hiện bảng chọn.
+        const prompt=hud?.itemPointPrompt?.(found) ?? {points:found,choice:found.length>1};
+        const nearby=prompt.points;
         if (presence.map()===kheDrillMap) drawKheDrill(ctx,project,presence.me().kheDrill);
         for (const site of itemPoints) {
           if (site===kheDrillHarvest || craneSites.includes(site) || groundBySite(site) || site.map!==presence.map() || !canSee(site.x,site.y) || Math.hypot(site.x-hero.x,site.y-hero.y)>520) continue;
@@ -436,7 +439,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           ctx.fillRect(-1,-5,2,6);
           if (site===nearby[0]) {
             ctx.textAlign='center'; ctx.font='bold 11px system-ui'; ctx.strokeStyle='#13232e'; ctx.lineWidth=3;
-            const label='E · '+(nearby.length>1?'Chọn điểm tương tác':site.name);
+            const label='E · '+(prompt.choice?'Chọn điểm tương tác':site.name);
             ctx.strokeText(label,0,-12); ctx.fillText(label,0,-12);
           }
           ctx.restore();

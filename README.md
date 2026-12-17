@@ -31,11 +31,27 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 
 Nhân vật bắt đầu là **Phàm Nhân**. Bấm **Nhiệm vụ chính** để gặp đệ tử ở Sơn Môn. Sau hội thoại, dẫn đường đưa bạn lên Đài Minh Tâm để chạm Đá Thử Linh. Lễ thức tỉnh mở Linh căn và hiện kết quả giữa màn hình. Giáo tập Nội môn và chỗ tĩnh tu đều nằm ở Đài Minh Tâm.
 
-Sau các bài kiếm cơ bản và thử luyện Ấn môn vọng lạnh, Phàm Nhân thực hành dẫn khí lần đầu ở Đài Minh Tâm. Sau đó gặp thợ rèn Tần Thiết ở Vấn Kiếm Phong, nhận nguyên liệu, rèn một áo giáp Tùng Mộc và mặc đúng món vừa rèn. Phân rã và bán đồ có thể dùng tùy ý trong giao diện trang bị và chế tạo.
+Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo và luyện Nhập Môn Đan. Dùng đan tại Linh Trì để lên **Luyện Khí 1**. Từ đây các nhiệm vụ chính tuyến đều tùy chọn. Dùng nút **−** để thu gọn nhiệm vụ. Bảng **Tu Vi** hiển thị năng lực hiện tại và mốc kế tiếp.
 
-Ở **Luyện Khí tầng 1**, sau khi báo bài kiếm khí với Hộ pháp Yến Thạch, theo mục tiêu đến cổng **Linh Trì** cạnh Đài Minh Tâm. Bấm **Vào Linh Trì**, **Xuống Linh Trì** rồi **Vận công** để làm quen với chỗ tĩnh tu mới.
+| Mốc | Chức năng của nhân vật mới |
+|---|---|
+| LK1 | Mở thêm Linh căn với 3 mảnh mỗi căn |
+| LK2 | Cường hóa, phân rã, Nhật vụ |
+| LK3 | Thông Thiên Tháp |
+| LK4 | Khai thông kinh mạch, thú cưỡi |
+| LK5 | Tổ đội và Bí cảnh |
+| LK6 | Pháp bảo, vẫn áp dụng cảnh giới riêng của từng món |
+| LK7 | Linh lực hộ thể và boss thế giới |
+| LK8 | Tinh luyện và cộng hưởng thiên phú |
+| LK9 | Luyện Trúc Cơ Đan |
+| Viên Mãn | Mọi căn đều đầy tu vi tầng 9, có thể đột phá tại Linh Trì |
+| Trúc Cơ 1 | Uy áp và ngự kiếm tự động khi đi bộ, vẫn tuân theo va chạm bản đồ |
 
-Mỗi tầng có một mốc chính tuyến bắt buộc trước khi được tích tu vi tiếp. Nhấn **V** hoặc mở bảng tĩnh tu tại Đài Minh Tâm. Mỗi tầng cần tích một lượng linh khí riêng. Tốc độ cơ bản là **10 linh khí/giây**. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu **gấp đôi trong 5 giây vận công**. Luyện Khí tầng 1 cần **200 linh khí**, vừa đủ với hai viên dùng nối tiếp trong 10 giây. Khi đầy tu vi, bấm **Tiến tầng**. Luyện Khí Viên Mãn có nhiệm vụ lấy Trúc Cơ Đan và nút **Đột phá Trúc Cơ**.
+**Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Khi lên Trúc Cơ, nhân vật không mở thêm Linh căn được nữa.
+
+**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
+
+**Săn quái** cho tài nguyên, không cộng tu vi. Quái vùng biến dị cho gấp đôi số lượng vật phẩm rơi. Bốn cấp Tuyết Lang lần lượt cho ×1, ×2, ×3 và ×5. Với Lang Vương, mỗi người gây từ 10% máu tối đa nhận một phần đầy đủ. Nếu không ai đạt ngưỡng, người đóng góp cao nhất nhận thưởng. Ba cấp thấp vẫn tính theo đòn kết liễu. Giới hạn online của cả chuỗi là 12 lần nhận mỗi giờ.
 
 ## Chạy project
 

@@ -100,6 +100,13 @@ export function createAutoCombat(paint) {
       targetId=undefined;
       return;
     }
+    // Khi yếu máu, không tự kéo thêm quái xa. Vẫn tự vệ trong tầm kiếm.
+    if (hero.hp<hero.player?.stats?.maxHp*.25 && target.id!==targetId && hitDistance(hero,target)>46) {
+      cancelWalk();
+      session.clearAutoTarget();
+      targetId=undefined;
+      return;
+    }
     if (targetId!==target.id) cancelWalk();
     targetId=target.id;
     const distance=Math.hypot(hero.x-target.x,hero.y-target.y);

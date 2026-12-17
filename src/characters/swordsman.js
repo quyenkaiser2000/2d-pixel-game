@@ -30,8 +30,9 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     }
     const length = Math.hypot(dx,dy) || 1;
     const x = hero.x, y = hero.y;
+    const flying=(player.tier?.realmId??player.realmId)==='truc-co' && !isMounted(hero.mounted) && !hero.meditating && !hero.ko;
     const groundBoost=(hero.deerBoost??1)*(hero.tigerBoost??1);
-    const speed=(movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*mountTravelRate(hero);
+    const speed=(flying ? 1.18 : movementSpeedAt?.(x,y) ?? 1)*(hero.speedScale ?? 1)*(hero.lootSpeedBoost?1.12:1)*(hero.craneRate??1)*groundBoost*(hero.craneSlow?.78:1)*rate*mountTravelRate(hero);
     const targetX=dx/length*walkSpeedX*speed, targetY=dy/length*walkSpeedY*speed;
     if (waypoint) {
       const fraction=Math.min(dt*speed/length,1);
@@ -49,7 +50,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
         hero.x=nx;
         hero.y=ny;
       }
-    } else if (isSlippery?.(x,y)) {
+    } else if (!flying && isSlippery?.(x,y)) {
       const grip=1-Math.exp(-dt*(dx || dy ? 9 : 5));
       vx+=(targetX-vx)*grip;
       vy+=(targetY-vy)*grip;
@@ -90,7 +91,7 @@ export function createSwordsman([x, y], canWalk, leavesFootprint, input, isSlipp
     hero.moved += traveled;
     if (hero.moved < 8) return;
     hero.moved = 0;
-    if (isMounted(hero.mounted) || !leavesFootprint(hero.x,hero.y)) return;
+    if (flying || isMounted(hero.mounted) || !leavesFootprint(hero.x,hero.y)) return;
     feet.push({ x: x + (feet.length % 2 ? 2 : -2), y: y + 2, age: 0, angle: Math.atan2(dy, dx) - Math.PI/2 });
     if (feet.length > 80) feet.shift();
   }

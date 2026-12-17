@@ -11,6 +11,7 @@ import {practiceCultivation} from '../src/characters/intro-cultivation.js';
 import {harvestSites,nearTideExchange,isNearItemPoint,relicCounter,relicCounterRange} from '../src/maps/harvest-sites.js';
 import {fieldSupplyById,supplyEffectBase} from '../src/characters/field-supplies.js';
 import {learnedPlanKey,relicIds,studyPlans} from '../src/characters/collections.js';
+import {realmAllows} from '../src/characters/realm.js';
 import {lootExchanges, lootSources, rollLoot} from '../src/characters/loot-catalog.js';
 import {getEnhancementLevel, equipmentMaterials, getEquipmentItem} from '../src/characters/equipment.js';
 import {decomposeEquipment,forgeBoosters} from '../src/characters/equipment-crafting.js';
@@ -83,7 +84,7 @@ function displayReceipts(rows) {
   return separate.sort((a,b)=>a.at-b.at);
 }
 
-export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false}={}) {
+export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=false,mutant=false}={}) {
   const source=lootSources[sourceId];
   if (!source || accountId==null) return;
   windowKey??=source.window==='hour' ? 'hour:'+Math.floor(now/3_600_000) : dayAt(now);
@@ -96,7 +97,7 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
       accountId,sourceId,windowKey);
     if (Number(row.total)>=source.limit) return;
   }
-  const gifts=markerOnly?[]:rollLoot(source);
+  const gifts=markerOnly?[]:rollLoot(source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
   // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
@@ -139,10 +140,10 @@ function* dungeonRecipients(runId,ids) {
 
 // Ghi thưởng cho từng người và trả về đồ vừa rơi để báo họ:
 // {accountId,source,event,gifts}; gifts null là đã hết lượt thưởng trong khung giờ hoặc ngày.
-function* rewardEach(ids,source,event,now,windowKey) {
+function* rewardEach(ids,source,event,now,windowKey,mutant=false) {
   const results=[];
   for (const id of ids) {
-    const gifts=yield* putLoot(id,event,source,now,windowKey);
+    const gifts=yield* putLoot(id,event,source,now,windowKey,{mutant});
     if (!gifts) {
       const [existing]=yield query('select event_id from @loot_receipts where account_id=? and event_id=?',id,event);
       if (existing) continue;
@@ -152,8 +153,8 @@ function* rewardEach(ids,source,event,now,windowKey) {
   return results;
 }
 
-export function* rewardHuntDefeat(source,event,ids,now,crane) {
-  const results=yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now);
+export function* rewardHuntDefeat(source,event,ids,now,crane,mutant=false) {
+  const results=yield* rewardEach([...new Set(ids)].sort((a,b)=>a-b),source,event,now,undefined,mutant);
   if (crane) yield* recordCraneHunt(crane,event,now);
   return results;
 }
@@ -223,6 +224,7 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (getLive) live=getLive();
   const {player,location}=restorePlayer(saved.progress);
   const branch=groundByKind(action);
+  if ((branch || action==='crane') && !realmAllows(player,'mounts')) return failure('Thú cưỡi mở từ Luyện Khí 4.',403);
   let destination=location;
   let gifts,claimedIds,marker,supply,message,training,released,comprehension;
   const spend=(id,count)=>{ player.equipment.materials[id]-=count; };

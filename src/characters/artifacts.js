@@ -1,3 +1,4 @@
+import {realmAllows} from './realm.js';
 import { cultivationBaseStats } from './spirit-root-stats.js';
 import {getSpiritStones,spendSpiritStones} from './currency.js';
 import {collectEquipmentStats} from './equipment.js';
@@ -10,7 +11,7 @@ export function previewArtifact(player,id) {
   const {artifacts,materials}=player.equipment;
   const level=artifacts.levels[id]??0;
   const equipped=artifacts.active===id;
-  const unlocked=canUseArtifact(player.tier,item);
+  const unlocked=realmAllows(player,'artifacts') && canUseArtifact(player.tier,item);
   const maxed=level===maxArtifactLevel;
   const costs=maxed ? {} : level===0 ? item.recipe :
     {'linh-thiet':level, ...(level>=3?{frost:level-2}:{})};

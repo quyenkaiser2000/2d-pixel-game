@@ -33,7 +33,9 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
   function dashAge(player) {
     return player.state.da ? player.state.da[1]+(clock-player.stateAt)/1000 : Infinity;
   }
+  const contributions=new Map();
   function reset() {
+    contributions.clear();
     emptyFor=0;
     const life=createSnowWolf(world,hero,fight,{
       dash,burst:noop,resetJump:noop,absorbMonsterDamage:damage=>actor?.wolfBattle?.guardDamage(damage)??damage,markCombat:()=>{if (actor) onCombat(actor,clock);}
@@ -51,7 +53,7 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
         }
       },
       rank,onHurt:damage=>actor && hurt(actor,damage,clock),
-      onDefeat:()=>{respawnAt=clock+30_000;if(actor) defeated(actor,clock);},
+      onDefeat:()=>{respawnAt=clock+30_000;},
       onStrike:(wolf,raw,stats)=>artifactStrike(actor,wolf,clock,raw,stats.defense,stats.maxHp),
       onElementHit(burn,calculate) {
         const source=actor;
@@ -74,7 +76,17 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
     const before=enemy.wolf.hp;
     try {
       const result=action();
-      recordImpact(player,now,before-enemy.wolf.hp,enemy.wolf.critical);
+      const damage=before-enemy.wolf.hp;
+      if (damage>0) {
+        const key=player.accountId??player;
+        contributions.set(key,{player,total:(contributions.get(key)?.total??0)+damage});
+        if (!enemy.wolf.hp) {
+          const eligible=[...contributions.values()].filter(c=>c.total>=wolfRanks[rank].maxHp*.10);
+          const winners=rank===3 ? (eligible.length ? eligible : [...contributions.values()].sort((a,b)=>b.total-a.total).slice(0,1)) : [{player}];
+          defeated(player,now,rank,winners.map(c=>c.player));
+        }
+      }
+      recordImpact(player,now,damage,enemy.wolf.critical);
       kunHit(player,before-enemy.wolf.hp,now);
       return result;
     }

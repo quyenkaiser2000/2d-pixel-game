@@ -1,7 +1,7 @@
 import {recordImpact} from '../effects/battle-readout.js';
 import {kingArts,rotation,inKingArt} from './wolf-king.js';
 import {freshWolf,pursuitPoint,wolfCue,wolfRanks} from './hunt-tactics.js';
-import {wolfEncounterExtras} from '../characters/loot-catalog.js';
+import {wolfEncounterExtras,wolfFactor} from '../characters/loot-catalog.js';
 import {clamp} from '../engine/pixels.js';
 import {grantSpiritStones} from '../characters/currency.js';
 import {directions, directionFromVector, directionReach} from '../characters/directions.js';
@@ -105,11 +105,14 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       encounter.outcome='won';
       if (onDefeat) { onDefeat(); return; }
       const loot = rollEquipmentDrops('tuyet-lang', rollLoot);
+      const factor=wolfFactor(rank);
+      for (const id of Object.keys(loot)) loot[id]*=factor;
       addCraftMaterials(hero.player.equipment, loot);
-      hero.player.cultivation.initiation.alchemy.materials.core+=wolfEncounterExtras.core;
-      hero.player.cultivation.initiation.alchemy.materials.frost+=wolfEncounterExtras.frost;
-      hero.player.cultivation.initiation.rootFragments+=wolfEncounterExtras.fragments;
-      grantSpiritStones(hero.player, wolfSpiritStones);
+      hero.player.cultivation.initiation.alchemy.materials.core+=factor*wolfEncounterExtras.core;
+      hero.player.cultivation.initiation.alchemy.materials.frost+=factor*wolfEncounterExtras.frost;
+      hero.player.cultivation.initiation.rootFragments+=factor*wolfEncounterExtras.fragments;
+      grantSpiritStones(hero.player, factor*wolfSpiritStones);
+      if (factor>1) hud.showStatus?.(wolfStats.name+' · Chiến lợi phẩm ×'+factor);
       encounter.rareLoot = Boolean(loot[refinementMaterialId]);
       encounter.protectionLoot = Boolean(loot[enhancementProtectionId]);
     }

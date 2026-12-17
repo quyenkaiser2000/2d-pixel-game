@@ -1,3 +1,4 @@
+import {realmAllows} from './realm.js';
 import { cultivationBaseStats } from './spirit-root-stats.js';
 import { getSpiritStones, spendSpiritStones } from './currency.js';
 import {
@@ -54,6 +55,7 @@ export function previewEnhancement(player, itemId, {useProtection = false, useFr
 
 export function enhanceEquipment(player, itemId, {useProtection = false, useFrost = false, roll = Math.random} = {}) {
   const preview = previewEnhancement(player, itemId, {useProtection, useFrost});
+  if (!realmAllows(player,'enhancement')) return null;
   if (!preview?.canEnhance) return null;
   if (preview.baseChance < 100
     && ((useProtection && !preview.usingProtection) || (useFrost && !preview.usingFrost))) return null;

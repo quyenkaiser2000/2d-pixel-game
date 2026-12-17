@@ -288,7 +288,7 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
         ready(page, 'tong-mon', timeout=20000)
         page.locator('#open-cultivation-hud').click()
         seat = page.locator('#quiet-seat-dialog')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(3/4)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(3/2)')
         expect(seat.get_by_role('button', name='Luyện đan')).to_have_count(0)
         expect(seat.get_by_role('button', name='Hái linh thảo')).to_have_count(0)
         seat.locator('.hud-dialog-close').click()
@@ -314,12 +314,12 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
         feature.locator('.hud-dialog-close').click()
 
         page.locator('#open-cultivation-hud').click()
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(4/4)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(4/2)')
         if captures:
             page.screenshot(path=str(captures / 'tu-vi-dung-dan.png'))
-        seat.get_by_role('button', name='Tiến tầng', exact=True).click()
-        expect(seat.locator('#cultivation-result')).to_contain_text('Tiến tầng thành công')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/6)')
+        seat.get_by_role('button', name='Lên tầng 2', exact=True).click()
+        expect(seat.locator('#cultivation-result')).to_contain_text('lên tầng 2 thành công')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(2/3)')
     finally:
         page.close()
 

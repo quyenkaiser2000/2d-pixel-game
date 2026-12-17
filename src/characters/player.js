@@ -1,3 +1,4 @@
+import {realmLevel} from './realm.js';
 import {restoreAlchemy} from './alchemy.js';
 import { cultivationTiers, mortalTier } from './cultivation-tiers.js';
 import { collectEquipmentStats, createEquipment, previewEquipment } from './equipment.js';
@@ -30,10 +31,10 @@ export function createPlayer(tier = mortalTier, {
   function layered() {
     if (!spiritRoots.awakened) return spiritRoots;
     const layers = spiritRoots.rootIds.map(id => [id, Math.max(1, rootLayer(player, id))]);
-    const key = layers.join();
+    const key = player.tier.id+layers.join();
     if (layeredSource !== spiritRoots || layeredKey !== key) {
       // rootLayers không liệt kê được: không lọt vào bản lưu, JSON hay phép so sánh hồ sơ Linh căn.
-      layeredRoots = Object.freeze(Object.defineProperty({...spiritRoots}, 'rootLayers', {value:Object.freeze(Object.fromEntries(layers))}));
+      layeredRoots = Object.freeze(Object.defineProperties({...spiritRoots}, {rootLayers:{value:Object.freeze(Object.fromEntries(layers))},realmLevel:{value:realmLevel(player.tier)}}));
       layeredSource = spiritRoots;
       layeredKey = key;
     }

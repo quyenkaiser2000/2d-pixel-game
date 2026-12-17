@@ -39,6 +39,7 @@ export function publicProfile(progress) {
     cultivationPoints:cultivationPoints(player.tier),
     earlySkills:comprehensionEarly(player),
     power:calculateCombatPower(player.stats),
+    realmAccess:{boss:featureUnlocked(player,'world-boss'),mount:featureUnlocked(player,'mounts'),dungeon:featureUnlocked(player,'dungeons')},
     retreatReady:canEnterRetreat(player),
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
@@ -325,12 +326,12 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (path==='/api/party' && !['create','ready','leave'].includes(action)) {
           throw new RequestError(400,'Thao tác tổ đội không hợp lệ.');
         }
-        // Bí cảnh và tổ đội chỉ mở khi chính tuyến đã hướng dẫn tới (hồ sơ cũ giữ nguyên quyền vào).
+        // Kiểm tra cảnh giới trên máy chủ (hồ sơ cũ giữ nguyên quyền vào).
         if (req.method==='POST') {
           const account=await store.authenticated(digest);
           const progress=account && (await store.publicAccount(account)).progress;
           if (progress && !featureUnlocked(restorePlayer(progress).player,'dungeons')) {
-            throw new RequestError(403,'Bí cảnh mở sau nhiệm vụ chính Bí cảnh và tổ đội.');
+            throw new RequestError(403,'Bí cảnh và tổ đội mở từ Luyện Khí tầng 5.');
           }
         }
         const {status,items,party,message}=await store.partyDungeons(digest,tab,{action,id:body.id});

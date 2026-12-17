@@ -1,3 +1,4 @@
+import {realmAllows} from './realm.js';
 import {mortalTier, perfectedTier, foundationTier, cultivationTiers} from './cultivation-tiers.js';
 
 export const foundationPillId = 'truc-co';
@@ -41,6 +42,7 @@ export function pillCount(player, id) {
 }
 
 export function brewPill(player, id) {
+  if (id === foundationPillId && !realmAllows(player,'foundation-pill')) return false;
   const recipe = pillRecipes.find(item => item.id === id);
   const {initiation} = player.cultivation;
   if (!recipe || !initiation.learned) return false;

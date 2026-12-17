@@ -189,7 +189,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
   let saving,nextWrite=0;
   const defeated=(species,key,killer,recipients,now)=>{
     const crane=craneProof?.(species,killer,now);
-    if (store && (recipients.length || crane)) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),recipients,now,crane});
+    if (store && (recipients.length || crane)) pending.set(key,{source:species.id,mutant:species.mutant,event:'hunt:'+randomUUID(),recipients,now,crane});
     notify(species,key,[Number(killer.accountId)]);
   };
   for (const [map,camps] of huntCamps) {
@@ -219,8 +219,8 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
     if (saving || !pending.size || now<nextWrite) return saving;
     saving=(async()=>{
       try {
-        for (const [key,{source,event,recipients,now,crane}] of pending) {
-          const results=await store(source,event,recipients,now,crane);
+        for (const [key,{source,event,recipients,now,crane,mutant}] of pending) {
+          const results=await store(source,event,recipients,now,crane,mutant);
           pending.delete(key);
           for (const result of results??[]) delivered?.(result);
         }

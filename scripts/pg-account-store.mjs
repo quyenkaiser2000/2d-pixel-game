@@ -312,7 +312,7 @@ export function openPostgresAccountStore(db) {
         return {status:200, equipped, username:account.username};
       });
     },
-    awardWolf(id, encounter,now=Date.now()) {
+    awardWolf(id, encounter,now=Date.now(),rank=0) {
       return db.transaction(async q => {
         const [account] = await q('select id, username from game.accounts where id = $1 for update',[id]);
         if (!account) return;
@@ -322,7 +322,7 @@ export function openPostgresAccountStore(db) {
           [id,encounter]);
         if (!win) return saved.progress.journeys[wolfRewardKey];
         if (!await runPostgres(q,putLoot(id,'wolf:'+encounter,'tuyet-lang',now,undefined,{markerOnly:true}))) return;
-        const result = awardWolf(saved, encounter);
+        const result = awardWolf(saved, encounter,rank);
         if (result?.progress) await writeProgress(q,id,saved.revision,result.progress);
         return result?.receipt;
       });

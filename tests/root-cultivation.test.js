@@ -84,8 +84,8 @@ test('Mỗi Linh căn góp chỉ số riêng theo hệ, căn mới mở không l
 
 test('Thiên phú trong giao tranh lấy tầng thật của từng căn', () => {
   const {player} = cultivator({kim:[9, 0], moc:[3, 0]});
-  assert.equal(spiritRootWeight(player.spiritRoots, 'kim'), 1);
-  assert.ok(Math.abs(spiritRootWeight(player.spiritRoots, 'moc') - 3 / 9) < 1e-9);
+  assert.equal(spiritRootWeight(player.spiritRoots, 'kim'), 1.1);
+  assert.ok(Math.abs(spiritRootWeight(player.spiritRoots, 'moc') - 1.1 * 3 / 9) < 1e-9);
   // Tầng không lọt vào bản lưu.
   assert.equal('rootLayers' in JSON.parse(JSON.stringify(snapshotPlayer(player))).spiritRoots, false);
 });

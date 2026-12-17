@@ -1188,10 +1188,16 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 .auto-combat-controls button:disabled { opacity: .52 }
 
-/* Tính năng chưa được chính tuyến hướng dẫn thì ẩn hẳn. */
-[data-feature-locked] {
-  display: none !important;
+[data-feature-locked] { position:relative; filter:saturate(.48) }
+[data-feature-locked]::after {
+  content:'🔒 ' attr(data-feature-locked); position:absolute; inset:0 0 auto auto; padding-inline:3px; border-radius:3px; z-index:4;
+  font:bold 10px/15px sans-serif; text-align:center; background:#09191bf5; color:#ffe7a3; pointer-events:none
 }
+.realm-tip { position:absolute; z-index:30; bottom:12%; left:50%; transform:translateX(-50%); white-space:nowrap;
+  background:#10262c; color:#ffe29e; padding:8px 14px; border:1px solid #b49453; border-radius:5px; pointer-events:none }
+.realm-info { border-left:2px solid #ceaa61; padding:4px 9px; background:#153234; font-size:13px; line-height:1.4; color:#ffe2a8 }
+.realm-info summary { cursor:pointer; color:#a9e7d3 }
+.realm-info p { margin:4px 0 }
 
 /* Nút của bước chính tuyến hiện tại: viền vàng nhịp nhẹ để người chơi biết cần bấm vào đâu. */
 [data-guide-target] {
@@ -1275,3 +1281,8 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
   #hunt-readout .hunt-action { padding: 1px 3px 3px }
   #hunt-readout .hunt-poise span { height: 4px }
 }
+.hud-journey-heading { display:flex; align-items:center }
+#fold-quest { flex:none; width:27px; height:26px; font:bold 18px/1 sans-serif; background:#102727; border:1px solid #a38c57; color:#ffe9af; cursor:pointer; pointer-events:auto }
+#journey.quest-folded:has(#fold-quest:not([hidden])) > :not(h2) { display:none }
+#journey.quest-folded:has(#fold-quest:not([hidden])) { min-height:0; height:fit-content; align-self:start }
+.hud-hotbar.compact-slots .hud-slot:not(:has(button)) { visibility:hidden; pointer-events:none }

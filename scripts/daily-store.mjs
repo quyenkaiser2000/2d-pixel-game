@@ -134,7 +134,7 @@ function describe(board, events, checkin, now) {
 export function* dailyView(accountId, saved, now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   const {player} = restorePlayer(saved.progress);
-  if (!dailyUnlocked(player)) return failure('Nhật Vụ Tông Môn mở ở nhiệm vụ chính Săn quái và phần thưởng (Luyện Khí tầng 1).', 403);
+  if (!dailyUnlocked(player)) return failure('Nhật Vụ Tông Môn mở từ Luyện Khí tầng 2.', 403);
   const board = yield* loadBoard(accountId, player, now);
   return {status:200, view:describe(board, yield* eventsFor(accountId, board.day), yield* checkinFor(accountId, now), now)};
 }

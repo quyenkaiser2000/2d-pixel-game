@@ -1,3 +1,4 @@
+import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
@@ -92,7 +93,9 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       row.append(icon,info,amount);
       return row;
     }));
-    brewButton.disabled = busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
+    const locked=selected.id==='truc-co' && !realmAllows(player,'foundation-pill');
+    if (locked) setText(panel.querySelector('[data-alchemy-description]'),'Mở luyện Trúc Cơ Đan từ Luyện Khí 9.');
+    brewButton.disabled = locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
     gatherButton.disabled = busy || !available;
   }
 

@@ -8,6 +8,7 @@ import {huntCosmetics,huntLookKey} from '../src/characters/hunt-cosmetics.js';
 import {learnedPlanKey,studyPlans} from '../src/characters/collections.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {previewDecompose} from '../src/characters/equipment-crafting.js';
+import {realmAllows} from '../src/characters/realm.js';
 import {bagMaxSize, bagSlotPrice, bagSlotsPerPurchase, enhancementMetalId} from '../src/characters/equipment.js';
 import {acceptChapterWork, chapterOneKey, isMainEvent, chapterOneView, recordChapterCampDefeat, recordChapterOne, recordInitiationLesson, restoreChapterOne} from '../src/quests/chapter-one.js';
 import {initiationLessonIds} from '../src/quests/initiation-lessons.js';
@@ -51,6 +52,12 @@ export function guardProgress(saved, incoming, accountId) {
   const allowance = {};
   for (const id of before.inventory) {
     if (equipment.inventory.includes(id)) continue;
+    if (!realmAllows(base,'decompose')) {
+      equipment.inventory.push(id);
+      if (before.enhancements[id]) equipment.enhancements[id]=before.enhancements[id];
+      notes.push('phan-ra:'+id);
+      continue;
+    }
     for (const [material, amount] of Object.entries(previewDecompose(base, id)?.refunds ?? {})) {
       allowance[material] = (allowance[material] ?? 0) + amount;
     }
@@ -69,7 +76,7 @@ export function guardProgress(saved, incoming, accountId) {
     }
   }
 
-  for (const key of [...journeyKeys, comprehensionJourney]) {
+  for (const key of [...journeyKeys, comprehensionJourney, 'realm']) {
     if (base.journeys?.[key]) player.journeys[key]=structuredClone(base.journeys[key]);
     else delete player.journeys[key];
   }
@@ -113,7 +120,7 @@ export function guardProgress(saved, incoming, accountId) {
     let to = equipment.enhancements[id] ?? 0;
     if (to <= from) continue;
     let level = from;
-    while (level < to && stones >= enhanceStones(level) && metal >= 1 + level) {
+    while (level < to && realmAllows(base,'enhancement') && stones >= enhanceStones(level) && metal >= 1 + level) {
       stones -= enhanceStones(level);
       metal -= 1 + level;
       level++;

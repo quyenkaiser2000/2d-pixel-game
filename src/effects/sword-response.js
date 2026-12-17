@@ -1,3 +1,4 @@
+import {graphics} from '../engine/graphics.js';
 import {directions,directionFromVector} from '../characters/directions.js';
 import {playCombatCue} from './combat-sound.js';
 
@@ -16,7 +17,7 @@ const kicks={
 
 export function swordKick(effects,kind,direction,scale=1) {
   const {impact,reducedEffects}=effects;
-  if (!impact || reducedEffects?.matches || !Object.hasOwn(kicks,kind)) return;
+  if (!graphics.shake || !impact || reducedEffects?.matches || !Object.hasOwn(kicks,kind)) return;
   const [volume,life]=kicks[kind];
   const force=Math.min(2.8,volume*scale);
   if (impact.age<impact.life && (impact.force*(1-impact.age/impact.life)**2>force ||
@@ -28,7 +29,7 @@ const still={x:0,y:0,wind:0,axis:directions[1]};
 
 // Add only to the final, pixel-snapped view, never the camera's follow target.
 export function cameraRecoil({impact,reducedEffects},density=1,legacy) {
-  if (!impact || reducedEffects?.matches || !(impact.age<impact.life)) return still;
+  if (!graphics.shake || !impact || reducedEffects?.matches || !(impact.age<impact.life)) return still;
   const {age,life,force,direction}=impact;
   const axis=directions[direction] ?? directions[2];
   const t=age/life, falloff=(1-t)**2;
@@ -60,6 +61,7 @@ export function timedDodge(dash,contactMs,local=false) {
 export function showDodge(hero,dash,effects,contactMs,local=false) {
   if (!swordFighter(hero)) return;
   const perfect=timedDodge(dash,contactMs,local);
+  hero.combatTip={text:perfect?'Né hoàn hảo':'Né',at:performance.now()};
   const direction=dash?.direction || hero.direction;
   effects.accent?.(hero.x,hero.y,15+(hero.jumpHeight||0),direction,perfect?'perfect':'dodge');
   playCombatCue(perfect?'sword-perfect':'sword-dodge');

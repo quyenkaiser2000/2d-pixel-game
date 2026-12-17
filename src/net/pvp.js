@@ -1,3 +1,4 @@
+import {drawReadout,recordImpact} from '../effects/battle-readout.js';
 import {createArtifactEffects} from '../effects/artifact-casts.js';
 import {kheDrillMap,kheDrillTarget} from '../maps/khe-truc-drill.js';
 import {drawKheDrill} from '../maps/render-khe-drill.js';
@@ -239,6 +240,14 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   });
   // Máy chủ báo mình dính Kiếm Vực: choáng rồi chậm.
   const offStatus = presence.onStatus(event => {
+    if (event.wolfDodge) {
+      const perfect=event.wolfDodge==='perfect';
+      hero.combatTip={text:perfect?'Né hoàn hảo':'Né',at:performance.now()};
+      effects.accent?.(hero.x,hero.y,15,hero.direction,perfect?'perfect':'dodge');
+      playCombatCue(perfect?'sword-perfect':'sword-dodge');
+      return;
+    }
+    if (event.worldBossResult?.result==='block') hero.combatTip={text:'Đỡ đòn',at:performance.now()};
     if (event.cleanseSlow) {
       combat?.clearSlow();
       return;
@@ -342,6 +351,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     const attacker = event.a === me?.id ? hero : others.actor(event.a);
     const fromAttacker = attacker && at ? directionFromVector(at.x-attacker.x, at.y-attacker.y) : undefined;
     const direction = event.d || fromAttacker || attacker?.direction || combat.fight.direction || 2;
+    if (event.a===me?.id) recordImpact(hero,performance.now(),event.dmg);
     if (actor) {
       const now = performance.now();
       const existingDown = actor.pvpReaction?.down && actor.pvpReaction.until > now;
@@ -454,6 +464,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const reducedEffects = effects.reducedEffects.matches;
       const showHealth = !safe();
       const [x, y] = project(hero.x, hero.y, combat.spiritCasterPose()?.nameplateLift ?? mountNameplateHeight(hero));
+      const [footX,footY]=project(hero.x,hero.y,0);
+      drawReadout(ctx,hero,footX,footY,drawAt,reducedEffects);
       let nameplatesOverlap = false;
       for (const {hero:other,castingPose} of others.actors()) {
         if (!visible(other)) continue;
@@ -663,8 +675,15 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const detail=boss.phase==='windup' ? rules[kind]?.name ?? iceBossWarnings[kind] : boss.phase==='pounce' ? 'Đang nhảy bổ' :
         boss.phase==='attack' ? rules[kind]?.name : boss.phase==='recovery' && kind!=='bite' ? 'Đang hồi thế' :
           boss.phase==='defeated' ? `Hồi sinh sau ${Math.ceil(boss.respawnMs/1000)} giây` : '';
-      hud.showTarget({name:rules.name,rank:'boss',hp:boss.hp,maxHp:rules.maxHp,visible:true,
-        locked:isBossLock(lockedId),detail,focusName:boss.target});
+      const broken=boss.phase==='broken';
+      const danger=boss.phase==='windup';
+      const hunt=boss.guard && boss.hp ? {
+        variant:rules.name,profile:{guard:boss.guard,color:'#ffda99'},poise:boss.poise,
+        cue:broken ? ['break','Phá thế · Bạo kích',1-boss.phaseAgeMs/2000] :
+          [danger?'danger':'move',detail || 'Đang giao chiến',danger?boss.phaseAgeMs/Math.max(1,boss.attack?.windupMs??(boss.phaseAgeMs+(boss.windupMs??0))):0]
+      } : undefined;
+      hud.showTarget({hunt,name:rules.name,rank:'boss',hp:boss.hp,maxHp:rules.maxHp,visible:true,
+        locked:isBossLock(lockedId),detail:hunt?'':detail,focusName:boss.target});
       return;
     }
     const bat=(isBatLock(lockedId) ? target : undefined) ?? nearbyBats(batLockRange)[0];
@@ -687,9 +706,9 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           : ['open',strike.linger?'Coi chừng dư chấn':'Phản công',target.attack.remaining/strike.recovery]
       } : undefined;
       shownLock=true;
-      hud.showTarget({name:species.name,rank:species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
+      hud.showTarget({name:species.name+(target.mutant?' Biến Dị':''),rank:species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
         visible:true,locked:true,hunt,detail:hunt?'':
-          hasFoundation(hero.player,'linh-muc-thuat')?`Tấn công ${species.attack} · Phòng ngự ${species.defense}`:''});
+          hasFoundation(hero.player,'linh-muc-thuat')?`Tấn công ${target.attackPower??species.attack} · Phòng ngự ${target.defense??species.defense}`:''});
       return;
     }
     if (!target) {
@@ -717,6 +736,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
 
   function update(now, dt) {
     const me = presence.me();
+    if (me?.impact && me.impact.at!==hero.lastServerHit) {
+      hero.lastServerHit=me.impact.at;
+      hero.lastImpact={...me.impact,at:performance.now()};
+    }
     if (presence.hasPlaySession()) hero.artifactStatus=me?.artifactStatus;
     hero.lootSpeedBoost=me?.lootSpeed===true;
     hero.craneRate=me?.craneRate??(me?.craneBoost?1.15:1);

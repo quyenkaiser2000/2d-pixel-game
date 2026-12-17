@@ -1,3 +1,4 @@
+import {recordImpact} from '../effects/battle-readout.js';
 import {localArtifactCombat} from '../skills/local-artifact.js';
 import {chooseAutoTarget} from '../engine/auto-combat.js';
 import {presence} from '../net/presence.js';
@@ -110,7 +111,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       targetHp:mob.hp,targetMaxHp:mob.maxHp,direct,opening
     });
     const dealt=localArtifact ? localArtifact.onStrike(mob,damage,mob) : damage;
+    const before=mob.hp;
     if (!camps.hit(mob,dealt)) return false;
+    recordImpact(hero,performance.now(),before-mob.hp);
     combat.markCombat(true);
     const direction=swordFighter(hero) && directionFromVector(mob.x-hero.x,mob.y-hero.y);
     effects.burst(mob.x,mob.y,8,direction || hero.direction,reducedEffects.matches?2:5,false);
@@ -203,7 +206,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     const damage=calculateHitDamage(1,attack,hero.player.stats.defense,{defenderRoots:combat.activeSpiritRoots()});
     const raw=combat.absorbMonsterDamage(damage);
     const remaining=Math.min(hero.hp,localArtifact ? localArtifact.onGuard(raw) : raw);
-    if (!remaining) return;
+    if (!remaining) {
+      hero.combatTip={text:'Miễn nhiễm',at:performance.now()};
+      return;
+    }
     hero.hp-=remaining;
     combat.markCombat(true);
     const direction=recoilActor(hero,mob,performance.now());

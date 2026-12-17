@@ -10,6 +10,21 @@ Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để l
 
 Đánh cạn thanh **Thế** để ngắt đòn và có 2 giây bạo kích bằng đòn trực tiếp. Mỗi lần gây sát thương trừ tối đa khoảng một phần ba thanh thế. Sói Biến Dị và Lang Vương di chuyển nhanh hơn khi còn nửa máu. Hạ Lang Vương sẽ bắt đầu lại vòng săn.
 
+### Đối đầu Tuyết Lang Vương
+
+| Chiêu | Cách đối phó |
+| --- | --- |
+| Lang Vương Hống | Ra ngoài vòng đỏ trước khi sóng chạm mép hoặc lướt đúng lúc. Trúng đòn gây choáng 0,65 giây. |
+| Băng Nha | Lách ngang khỏi đường băng. |
+| Triệu hồi lang đàn | Hai sói con lao chéo rồi biến mất. Rời cả hai làn đỏ trước khi đòn kết thúc. |
+| Tam Liên Vồ | Boss lấy hướng mới trước từng cú vồ. Theo dõi bộ đếm trên HUD và để dành thể lực. |
+
+**Phá thế** cũng áp dụng cho Hàn Băng Huyền Thú, Côn Tổ Bắc Minh và các thủ lĩnh trong tháp. Thanh thế bằng 18% máu tối đa, cần ít nhất 6 lần gây sát thương để phá. Phá thế ngắt đòn, mở 2 giây phản công rồi thanh hồi đầy.
+
+**Săn quái** có các lượt Biến Dị sau khi quái thường bị hạ. Mỗi vị trí có chu kỳ ba lần hồi sinh riêng. Dấu thoi tím chỉ quái Biến Dị, vương miện vàng chỉ quái Tinh Anh. Phần thưởng và tiến độ nhiệm vụ vẫn tính theo loài gốc.
+
+Vào **Cài đặt → Đồ họa → Chiến đấu** để bật/tắt **Rung màn hình** và **Số chiến đấu**. Bấm **Áp dụng** để lưu trên thiết bị. Chỉ báo sát thương màu trắng, bạo kích màu vàng, mất máu màu đỏ và hồi máu màu xanh. Chuỗi trúng đòn ngắt sau 1,6 giây.
+
 Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 
 ## Thức tỉnh và tu luyện

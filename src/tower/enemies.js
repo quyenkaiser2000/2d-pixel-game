@@ -1,3 +1,4 @@
+import {guardFor,drainGuard} from '../skills/boss-poise.js';
 import {directionFromVector,directions} from '../characters/directions.js';
 import {clamp} from '../engine/pixels.js';
 
@@ -144,6 +145,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
       radius:sizes[kind],phase:1,facing:x<=480?1:-1,hidden:false,shield:false,
       moving:false,lift:0,hurt:0,windup:0,skill:'',bound:0};
     if(isBoss) {
+      Object.assign(enemy,guardFor(maxHp));
       // Tam Mộc triggers once at 70% and has no recast timer.
       const own=boss.skills.filter(skill=>skill.cooldown && (!skill.owner || skill.owner===kind));
       enemy.cooldowns=Object.fromEntries(own.map(skill=>[skill.id,0]));
@@ -235,6 +237,10 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
   function hit(id,amount,critical=false) {
     const enemy=enemies.find(e=>e.id===id);
     if(!enemy?.hp || enemy.hidden || enemy.shield || enemy.changing || !Number.isFinite(amount) || amount<=0) return 0;
+    if (!critical && enemy.boss && !enemy.poise && enemy.stun>0) {
+      critical=true;
+      amount*=1.5;
+    }
     const threshold=enemy.kind==='king'?[.7,.4,.15,0][enemy.phase-1]:0;
     const dealt=Math.min(Math.round(amount),enemy.hp-Math.floor(enemy.maxHp*threshold));
     if(dealt<=0) return 0;
@@ -250,6 +256,12 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
         notify('phase',enemy,'mend','Đã ngắt Dẫn Sinh');
       }
       phaseChange(enemy);
+      if (enemy.boss && !enemy.changing && !enemy.shield && drainGuard(enemy,dealt)) {
+        cancel(enemy);
+        enemy.stun=2;
+        enemy.moving=false;
+        notify('phase',enemy,'','Phá thế');
+      }
     }
     return dealt;
   }
@@ -412,6 +424,7 @@ export function createTowerBattle(floor,{level=floor,modifier,onDamage,onEvent}=
     enemy.bound=Math.max(0,enemy.bound-dt);
     if(enemy.stun>0) {
       enemy.stun=Math.max(0,enemy.stun-dt);
+      if (!enemy.stun && enemy.boss) enemy.poise=enemy.guard;
       return;
     }
     if(enemy.cooldowns) {

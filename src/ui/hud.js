@@ -110,7 +110,7 @@ export function bindTargetHud(panel, lockButton, notice) {
       }
     }
     if (action.dataset.phase!==phase) action.dataset.phase=phase;
-    setText(action.firstElementChild,profile.label ?? 'LK '+profile.level);
+    setText(action.firstElementChild,profile.label ?? (profile.level?'LK '+profile.level:''));
     setText(action.lastElementChild,text);
     const progress=Math.round(clamp(ratio,0,1)*100)+'%';
     if (action.style.getPropertyValue('--charge')!==progress) action.style.setProperty('--charge',progress);

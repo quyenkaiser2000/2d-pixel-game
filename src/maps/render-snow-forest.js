@@ -1,3 +1,6 @@
+import {drawKingArt} from '../effects/king-art.js';
+import {kingArts} from '../npcs/wolf-king.js';
+import {graphics} from '../engine/graphics.js';
 import {wolfRanks} from '../npcs/hunt-tactics.js';
 import {centeredView} from '../engine/player-camera.js';
 import {entrancePerson} from '../npcs/people.js';
@@ -54,6 +57,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   function drawWolfTelegraph() {
     if (encounter.outcome) return;
+    if (wolf.state==='art') return drawKingArt(ctx,wolf,drawWolfMotion,reducedEffects.matches);
     if (wolf.state==='biteWindup') {
       ctx.save();
       ctx.translate(wolf.x,wolf.y);
@@ -67,7 +71,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       return;
     }
     if (wolf.state!=='windup') return;
-    const t=clamp(wolf.age/wolfWindup,0,1);
+    const t=clamp(wolf.age/(wolf.chain?kingArts.triple.windup:wolfWindup),0,1);
     const range=wolf.range;
     const endX=wolf.x+wolf.dx*range, endY=wolf.y+wolf.dy*range;
     ctx.save();
@@ -125,7 +129,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
         ctx.closePath();
         ctx.clip();
         ctx.globalAlpha=(1-t)**1.5;
-        drawWolfSprite(wolf.defeatFrame);
+        drawWolfSprite(wolf.defeatFrame,wolf.rank);
         ctx.restore();
       }
     }
@@ -244,12 +248,11 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     }
     const scale=1+wolf.rank*.055;
     ctx.scale(wolf.facing*scale,breath*crouch*scale);
-    if (wolf.rank) ctx.filter=['none','hue-rotate(-38deg)','hue-rotate(64deg)','sepia(.8) saturate(1.6)'][wolf.rank];
     if (recoil>0 && !wolfImpulse) ctx.translate(-recoil,0);
-    const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait));
-    if (!usedWalk && !drawWolfTween(tweenFrame) && !drawWolfMotion(motionFrame)) {
-      const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3);
-      if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0));
+    const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait),wolf.rank);
+    if (!usedWalk && !drawWolfTween(tweenFrame,wolf.rank) && !drawWolfMotion(motionFrame,wolf.rank)) {
+      const usedRunningFallback=running && drawWolfMotion(Math.floor(gait/2)%2+3,wolf.rank);
+      if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0),wolf.rank);
     }
     ctx.restore();
     if (state!=='idle' || wolf.hp<enemy.wolfMaxHealth) {
@@ -391,18 +394,18 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
 
   let lastImpact=0, feedbackAge=1, lastRank=0;
   function drawHuntFeedback() {
-    if (feedbackAge>.85) return;
-    const {x,y,critical,damage}=wolf;
+    if (!graphics.damageText || feedbackAge>.85 || !wolf.critical) return;
+    const {x,y}=wolf;
     const t=feedbackAge/.85;
     ctx.save();
     ctx.globalAlpha=Math.min(1,(1-t)*4);
     ctx.textAlign='center';
-    ctx.font=gameFont(critical?13:11,800);
+    ctx.font=gameFont(11,800);
     ctx.lineWidth=3;
     ctx.lineJoin='round';
     ctx.strokeStyle='#141c2b';
-    ctx.fillStyle=critical?'#ffdb75':'#fffaf0';
-    const label=(critical?'Bạo kích  ':'')+'−'+damage;
+    ctx.fillStyle='#ffdb75';
+    const label='Bạo kích';
     const top=y-59-(reducedEffects.matches?0:16*t);
     ctx.strokeText(label,x,top);
     ctx.fillText(label,x,top);
@@ -427,7 +430,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     const density=ctx.canvas.width/width;
     const contact={x:hero.x,y:hero.y-surfaceHeightAt(hero.x,hero.y)};
     let {cx,cy}=centeredView(contact,width,height,mapWidth,mapHeight,density);
-    if (feedbackAge<.12 && wolf.critical && !reducedEffects.matches && Math.hypot(hero.x-wolf.x,hero.y-wolf.y)<150) {
+    if (graphics.shake && feedbackAge<.12 && wolf.critical && !reducedEffects.matches && Math.hypot(hero.x-wolf.x,hero.y-wolf.y)<150) {
       cx=clamp(cx+Math.cos(feedbackAge*105)*1.7*(1-feedbackAge/.12),0,mapWidth-width);
     }
     // Measure parallax by centre rather than corner, so zoom alone cannot shift snow.

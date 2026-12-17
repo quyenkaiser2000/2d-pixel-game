@@ -1,3 +1,4 @@
+import {kingArts} from './wolf-king.js';
 import {qiRefiningTiers} from '../characters/cultivation-tiers.js';
 
 // Stable slots keep pack members on opposite flanks. Close straight in for the hit.
@@ -22,12 +23,16 @@ export const wolfRanks=[
 ];
 
 export function freshWolf(rank) {
-  return {rank,hp:wolfRanks[rank].maxHp,poise:wolfRanks[rank].guard,broken:0,impact:0,critical:false,damage:0};
+  return {rank,art:'',chain:0,hp:wolfRanks[rank].maxHp,poise:wolfRanks[rank].guard,broken:0,impact:0,critical:false,damage:0};
 }
 
 export function wolfCue(wolf,dodged) {
   if (!wolf.hp) return ['down','Đã hạ',0];
   if (wolf.broken>0) return ['break','Phá thế · Bạo kích',wolf.broken/2];
+  if (wolf.art) {
+    const skill=kingArts[wolf.art];
+    return ['danger',skill.label+(wolf.chain?' · '+wolf.chain+'/3':''),wolf.age/skill.windup];
+  }
   switch (wolf.state) {
     case 'windup': return ['danger','Sắp vồ · Lướt ngang',wolf.age/.64];
     case 'biteWindup': return ['danger','Sắp cắn · Lùi lại',wolf.age/.32];

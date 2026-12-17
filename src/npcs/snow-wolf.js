@@ -1,3 +1,5 @@
+import {recordImpact} from '../effects/battle-readout.js';
+import {kingArts,rotation,inKingArt} from './wolf-king.js';
 import {freshWolf,pursuitPoint,wolfCue,wolfRanks} from './hunt-tactics.js';
 import {wolfEncounterExtras} from '../characters/loot-catalog.js';
 import {clamp} from '../engine/pixels.js';
@@ -16,7 +18,7 @@ const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
 export const wolfSpiritStones = wolfEncounterExtras.stones;
 
-export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard, rank=0} = {}) {
+export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard, onArea, onDodge, rank=0} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,resetJump}=combat;
@@ -45,7 +47,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
     evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0};
   const encounter = {hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false};
-  let slow, stun=0, launch;
+  let slow, stun=0, launch, specialDelay=1.3, turn=0;
   function onWolfBank(x,y) {
     return arena ? arena.contains(x,y) : x<riverX(y)-riverHalfWidth-2;
   }
@@ -83,6 +85,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     if (damage>0) {
       wolf.damage=Math.min(wolf.hp,damage);
       wolf.impact++;
+      if (!onHurt) recordImpact(hero,performance.now(),wolf.damage,wolf.critical);
       if (wolfStats.guard && !wolf.broken && damage<wolf.hp) {
         wolf.poise=Math.max(0,wolf.poise-Math.min(damage,Math.ceil(wolfStats.guard/3)));
         if (!wolf.poise) {
@@ -97,7 +100,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     if (!wolf.hp) {
       wolf.target=null;
       wolf.defeatFrame=wolf.state==='lunge'?3:wolf.state==='windup'?2:wolf.moving?1:0;
-      wolf.state='down';
+      setWolfState('down');
       wolf.age=0;
       encounter.outcome='won';
       if (onDefeat) { onDefeat(); return; }
@@ -265,6 +268,10 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
 
   function setWolfState(state) {
     if (wolf.state===state) return;
+    if (state!=='lunge' && state!=='windup' && state!=='art') {
+      wolf.art='';
+      wolf.chain=0;
+    }
     wolf.state=state;
     wolf.age=0;
   }
@@ -324,17 +331,21 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   function wolfHitsHero(damageMultiplier,wasDashing) {
     if (wasDashing || dash.active) {
       encounter.dodged=true;
+      onDodge?.();
       return;
     }
     const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense,{defenderRoots:spiritRoots()});
     const incoming=absorbMonsterDamage(damage);
     const remaining=onGuard ? onGuard(incoming) : incoming;
-    if (!remaining) return;
+    if (!remaining) {
+      if (!onHurt) hero.combatTip={text:'Miễn nhiễm',at:performance.now()};
+      return;
+    }
     if (onHurt && !onHurt(remaining)) return;
     hero.hp=Math.max(0,hero.hp-remaining);
     combat.markCombat?.(true);
     encounter.hurt=.30;
-    if (hero.hp) return;
+    if (hero.hp || onHurt) return true;
     wolf.target=null;
     encounter.outcome='lost';
     fight.index=-1;
@@ -374,6 +385,13 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       wolfHitsHero(wolfPounceMultiplier,wasDashing);
     }
     if (wolf.traveled>=wolf.range) {
+      if (wolf.chain && wolf.chain<3 && wolf.target && onWolfBank(hero.x,hero.y) && hero.hp) {
+        wolf.chain++;
+        aimWolf(hero.x-wolf.x,hero.y-wolf.y,Math.hypot(hero.x-wolf.x,hero.y-wolf.y));
+        wolf.range=wolfPounceRange();
+        setWolfState('windup');
+        return;
+      }
       wolf.pounceCooldown=rank>=2 ? 1.9 : 3.3;
       scatterPowder(wolf.x,wolf.y,0,wolf.facing,reducedEffects.matches?3:10,40);
       setWolfState('recover');
@@ -403,10 +421,11 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       // Đang choáng: đứng im tại chỗ, đòn đang vồ dở bị ngắt.
       stun-=dt;
       wolf.moving=wolf.running=false;
-      if (wolf.state==='windup' || wolf.state==='biteWindup' || wolf.state==='lunge' || wolf.state==='bite') setWolfState('idle');
+      if (wolf.state==='windup' || wolf.state==='biteWindup' || wolf.state==='lunge' || wolf.state==='art' || wolf.state==='bite') setWolfState('idle');
       return;
     }
     if (wolf.broken) return;
+    if (rank===3 && wolf.target && !wolf.art) specialDelay-=dt;
     const enraged=rank>=2 && wolf.hp<=wolfStats.maxHp/2;
     const speedMultiplier=(slow?.multiplier ?? 1)*(enraged?1.3:1);
     if (slow) {
@@ -417,6 +436,16 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     wolf.moving=false;
     wolf.running=false;
     if (wolf.state==='windup' || wolf.state==='biteWindup') brakeWolf(dt);
+    if (wolf.state==='art') {
+      const skill=kingArts[wolf.art];
+      if (wolf.age<skill.windup) return;
+      if (onArea) onArea(wolf,skill);
+      else if (onWolfBank(hero.x,hero.y) && inKingArt(wolf,hero)) {
+        if (wolfHitsHero(skill.power,wasDashing) && wolf.art==='roar') combat.applyStatus({stun:.65});
+      }
+      setWolfState('recover');
+      return;
+    }
     if (wolf.state==='biteWindup') {
       if (wolf.age>=wolfBiteWindup) {
         snapAtHero(wasDashing);
@@ -426,7 +455,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     }
     if (wolf.state==='bite' && wolf.age<wolfBiteRecovery) return;
     if (wolf.state==='windup') {
-      if (wolf.age>=wolfWindup) {
+      if (wolf.age>=(wolf.chain?kingArts.triple.windup:wolfWindup)) {
         wolf.traveled=0;
         wolf.struck=false;
         encounter.dodged=false;
@@ -453,6 +482,21 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       return;
     }
     faceWolf(dx,dy);
+    if (rank===3 && specialDelay<=0 && distance<=110) {
+      const art=rotation[turn%rotation.length];
+      if (art!=='roar' || distance<=kingArts.roar.radius) {
+        turn++;
+        specialDelay=enraged ? .65 : 1.35;
+        aimWolf(dx,dy,distance);
+        wolf.art=art;
+        if (art==='triple') {
+          wolf.chain=1;
+          wolf.range=wolfPounceRange();
+          setWolfState('windup');
+        } else setWolfState('art');
+        return;
+      }
+    }
     if (tryWolfEvade(distance)) return;
     if (distance<=30) {
       aimWolf(dx,dy,distance);
@@ -516,6 +560,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       patrol:0,pressure:0,pounceCooldown:0,detourSide:1,
       evadeCooldown:0,evadeX:0,evadeY:0,defeatFrame:0});
     Object.assign(encounter,{hurt:0,outcome:'',dodged:false,targeted:false,rareLoot:false,protectionLoot:false,respawnAt:undefined});
+    specialDelay=1.3; turn=0;
     slow=launch=undefined; stun=0; wolf.bodyLift=0;
     resetJump();
     clearSpiritEffects();

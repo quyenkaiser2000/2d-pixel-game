@@ -1,7 +1,7 @@
 // Render preferences only. Neither simulation time nor combat cues depend on these.
 const key = 'luyen-kiem-graphics-v2';
 const original = {
-  scale:100, resolution:'fixed', fps:-1, meter:false, skills:'auto', trails:true,
+  scale:100, resolution:'fixed', fps:-1, meter:false, shake:true, damageText:true, skills:'auto', trails:true,
   cloudShadow:true, light:true, rays:true, mist:true, particles:100,
   sea:true, shadows:true, foliage:true, water:true, treeAura:true
 };
@@ -20,7 +20,7 @@ export const limits = [-1,0,30,45,60,90,120,144,165,240];
 export const dynamicFloor = scale => Math.min(scale, Math.max(85, Math.round(scale*.9)));
 
 export function chooseProfile(id, current) {
-  return {...profiles[id], meter:current.meter, fps:current.fps};
+  return {...profiles[id], meter:current.meter, fps:current.fps, shake:current.shake??true, damageText:current.damageText??true};
 }
 export function sanitizeGraphics(input) {
   const result = {...original};
@@ -38,7 +38,7 @@ export function sanitizeGraphics(input) {
 
 export function profileName(values) {
   return Object.keys(profiles).find(id => Object.keys(original).every(
-    k => k === 'meter' || k === 'fps' || profiles[id][k] === values[k])) ?? 'custom';
+    k => k === 'meter' || k === 'fps' || k === 'damageText' || k === 'shake' || profiles[id][k] === values[k])) ?? 'custom';
 }
 
 // Only v1 bundled resolution and FPS. Keep hand-edited effects and never

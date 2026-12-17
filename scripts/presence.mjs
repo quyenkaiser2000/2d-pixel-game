@@ -1,3 +1,4 @@
+import {recordImpact} from '../src/effects/battle-readout.js';
 import {artifactStatus} from '../src/skills/artifact-combat.js';
 import {artifactStrike,artifactProtection,equipCombatArtifact} from './artifact-combat.mjs';
 import {kunBranch,kunMountIds} from '../src/characters/kun.js';
@@ -198,7 +199,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           send(socket,{t:'ice-boss-result',m:iceVeinMapId,...result});
         }
       },
-      onDamage(player,dealt,now) {
+      onDamage(player,dealt,now,critical) {
+        recordImpact(player,now,dealt,critical);
         kunHit(player,dealt,now);
         const room=player.dungeonRoom;
         if (!room || room.preview || room.defeatedAt || player.accountId==null) return;
@@ -258,7 +260,8 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   const emptyKunRanking=rankWorldBossDamage([]);
   let kunSaved={lifeId:'',hp:-1}, kunSaving, kunNextSave=0, kunWindow, kunInfoAt=0, kunLoaded=!persistence?.loadWorldBoss;
   const kunEncounter=createKunBoss({
-    onDamage(player,dealt,now) {
+    onDamage(player,dealt,now,critical) {
+      recordImpact(player,now,dealt,critical);
       kunHit(player,dealt,now);
       if (player.accountId==null || !(dealt>0)) return;
       const life=kunEncounter.life();
@@ -1056,6 +1059,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
   });
   let wolfPending,wolfWriting=false,wolfRetryAt=0;
   const snowWolf=createSharedWolf({
+    roar(player,now) {
+      player.stunUntil=Math.max(player.stunUntil,now+650);
+      send(player.ws,{t:'status',m:wolfMap,stun:650,slow:0});
+    },
+    dodge(player,age) {
+      send(player.ws,{t:'status',m:wolfMap,stun:0,slow:0,wolfDodge:age<=.08?'perfect':'normal'});
+    },
     hurt(player,damage,now) {
       if (player.safeUntil>now || !hurt(player,damage,'cold')) return false;
       player.wolfHurtAt=player.health.hurtAt;
@@ -2565,7 +2575,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         kunBoss:player.map===seaMapId ? kunSnapshot : undefined,
         wolf:player.map===wolfMap && player.accountId!=null ? snowWolf.snapshot(now) : undefined,
         wolfReward:player.wolfReward,
-        me:{id:player.id, returnMap:sharedPveMaps.has(player.map) ? player.returnTravel??returnPointFor(player)?.map : undefined, intent:player.health.deadUntil ? 0 : player.swordIntent, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
+        me:{id:player.id, impact:now-player.lastImpact?.at<300?player.lastImpact:undefined, returnMap:sharedPveMaps.has(player.map) ? player.returnTravel??returnPointFor(player)?.map : undefined, intent:player.health.deadUntil ? 0 : player.swordIntent, ...elementSnapshot(player,now,{self:true}), achievement:player.achievement ?? undefined, wolfHurtAt:player.wolfHurtAt,
           artifactStatus:player.artifact ? artifactStatus(player.health.artifactState,now) : undefined,
           ...batEffectsSnapshot(player,now),
           kheDrill:player.kheDrill, huntHurt:player.huntHurt, worldBossHurtAt:player.worldBossHurtAt,caveMotion:player.caveMotion?.ack(),

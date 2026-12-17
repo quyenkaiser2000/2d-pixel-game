@@ -19,6 +19,8 @@ const groups = [
   ['Chiến đấu', 'Hiệu ứng nhân vật', [
     ['skills','Hiệu ứng kiếm kỹ','',
       [['auto','Tự động'],['low','Tinh giản'],['full','Đầy đủ']]],
+    ['shake','Rung màn hình','Rung nhẹ khi đòn đánh chạm mục tiêu.'],
+    ['damageText','Số chiến đấu','Hiện sát thương, hồi máu và chuỗi trúng đòn.'],
     ['trails','Tàn ảnh nhân vật','Vệt bóng phía sau khi lướt và ra đòn.']
   ]],
   ['Không khí', 'Tông Môn và Linh Trì', [

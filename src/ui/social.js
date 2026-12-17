@@ -37,6 +37,17 @@ function itemCard(item,run) {
 export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
   const hud=button('',()=>show(),'social-hud');
   hud.hidden=true;
+  let pendingPulse=false;
+  function notifyHud() {
+    hud.classList.add('has-new');
+    hud.setAttribute('aria-label','Truyền âm, có tin mới');
+    pendingPulse=true;
+  }
+  function acknowledgeHud() {
+    hud.classList.remove('has-new','s-pulse');
+    hud.setAttribute('aria-label','Truyền âm');
+    pendingPulse=false;
+  }
   hud.setAttribute('aria-label','Truyền âm');
   const panel=el('dialog');
   panel.id='social';
@@ -279,6 +290,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     if (isDialogOpen() || !enabled() || fighting()) return;
     sync();
     openDialog(panel);
+    if (panel.open) acknowledgeHud();
     if (actor) inspect({actor});
     else if (invites.length) switchTo('party');
     else switchTo(channel,target);
@@ -289,10 +301,12 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     hud.replaceChildren(el('b','',n?'Truyền âm • '+n:'Truyền âm'));
     if (invites.length) hud.append(el('span','s-news',invites[0].name+' mời vào đội'));
     for (const m of lines.filter(m=>!filters.has(m.channel)).slice(invites.length?-1:-2)) {
-      const brief=m.channel==='dm'?'Tin riêng · '+partner(m).name:
-        (m.name?m.name:'Thiên hạ')+'  '+m.text+(m.item?' ['+itemName(m.item)+']':'');
-      const line=richText(brief);
-      line.className='s-'+m.channel;
+      const line=el('span','s-preview s-'+m.channel);
+      const message=[m.text,m.item && '['+itemName(m.item)+']'].filter(Boolean).join(' ');
+      const content=richText(message);
+      content.className='s-snippet';
+      line.append(el('strong','s-channel','['+channels[m.channel]+']'),
+        el('span','s-author','['+(m.name||'Hệ thống')+']'),': ',content);
       hud.append(line);
     }
   }
@@ -462,6 +476,9 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     send('post',{channel,text:input.value,target:target?.id,item:attachment?.id});
   };
   find('.s-close').onclick=()=>panel.close();
+  hud.addEventListener('animationend',e=>{
+    if (e.animationName==='transmission-glow') hud.classList.remove('s-pulse');
+  });
   panel.addEventListener('close',()=>{hud.blur();});
   find('.s-settings').onclick=()=>{mode=mode==='tools'?null:'tools';status.textContent='';render();};
   find('.s-emoji').append(face(0));
@@ -506,6 +523,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     const m=data.post;
     if (m) {
       if (m.key && lines.some(line=>line.key===m.key)) return;
+      if (!panel.open && !filters.has(m.channel) && (m.channel==='news' || m.from!==self)) notifyHud();
       lines.push(m);
       const bucket=lines.filter(line=>line.channel===m.channel);
       if (bucket.length>60) lines.splice(lines.indexOf(bucket[0]),1);
@@ -541,6 +559,10 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     if (panel.open && (!enabled() || fighting())) panel.close();
     strip.hidden=!key || !strip.childElementCount || !enabled() || isDialogOpen();
     hud.hidden=!key || !enabled() || isDialogOpen() || fighting();
+    if (pendingPulse && !hud.hidden) {
+      pendingPulse=false;
+      if (!hud.classList.contains('s-pulse')) hud.classList.add('s-pulse');
+    }
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();

@@ -14,8 +14,8 @@
 .social-hud .s-dm .s-channel {color:#ffbada}
 .social-hud .s-author {max-width:36%;flex:none;color:#c6ece4;font-weight:600}
 .social-hud .s-snippet {margin-left:.28em}
-.social-hud.has-new > b::after {
-  content:'';display:inline-block;width:7px;height:7px;vertical-align:middle;margin-left:7px;
+.social-hud.has-new::after {
+  content:'';position:absolute;top:-5px;right:-5px;width:9px;height:9px;pointer-events:none;
   border:1px solid #ffe49c;border-radius:50%;background:#ff7651;box-shadow:0 0 6px #ffae48
 }
 .social-hud.has-new {border-color:#f4cc79}

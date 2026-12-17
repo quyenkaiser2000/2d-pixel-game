@@ -8,55 +8,54 @@
 .minimap-tools #ranking-button span {position:absolute;top:calc(100% + 3px);white-space:nowrap;
   color:#ffe6ae;text-shadow:0 1px 3px #060b12;font:700 11px/1.2 var(--ui-font)}
 .hud-shortcuts #ranking-button svg {width:22px}
-#ranking-dialog {
-  width:min(700px,96vw);height:min(540px,94dvh);max-height:96dvh;color:var(--ink);
-  background:linear-gradient(120deg,#092231fc,#113737eb 50%,#101c2aee),url("../../assets/ui/spirit-roots-sanctum.webp") center/cover;
-  border:2px solid transparent;border-image:var(--frame) 48 78 / 23px 37px stretch;padding:18px 24px;
-  font:500 14px/1.35 var(--ui-font);overflow:hidden
+#ranking-dialog {width:min(calc(100% - 24px),790px)}
+#ranking-dialog .hud-shortcut-icon svg {width:100%;height:100%}
+#ranking-dialog [data-my-rank] {margin-left:auto;color:#bce5d9}
+#ranking-dialog .hud-dialog-close {margin-left:6px}
+#ranking-dialog nav {display:flex;padding:0}
+#ranking-dialog nav button {
+  flex:1;min-height:42px;border:0;background:transparent;color:#bfcec6;font:inherit;padding:3px
 }
-#ranking-dialog[open] {display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:9px}
-#ranking-dialog .hud-dialog-heading {margin:0;border:0;padding:0;display:flex;justify-content:space-between;align-items:center}
-#ranking-dialog h2 {margin:0;color:#ffe6a4;font-size:1.45em;text-shadow:1px 2px #031317;padding:5px 28px;
-  border-image:url("../../assets/ui/hud-kiem-tu-plaque.png") 43 129 43 110 fill / 14px 42px stretch}
-#ranking-dialog nav {display:flex;gap:6px;align-items:center}
-#ranking-dialog nav span {margin-left:auto;color:var(--jade);font-size:.94em}
-#ranking-dialog button {border:1px solid #90744d;border-radius:5px;background:#102934;color:#f6dfaa;padding:5px 13px;min-height:34px}
-#ranking-dialog .hud-dialog-close {font-size:20px;padding:0 10px}
-#ranking-dialog button:is([aria-pressed=true],:hover) {background:linear-gradient(#2b6758,#133a36);border-color:#edc570}
-#ranking-dialog section {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a18756 #112d36;
-  background:#061623a8;padding:6px;border:1px solid #456259;border-radius:6px}
-#ranking-dialog .rank-entry {display:grid;align-items:center;width:100%;gap:10px;text-align:left;padding:7px 11px;
-  grid-template-columns:34px minmax(0,1fr) minmax(0,1.32fr) minmax(65px,auto);border-color:#416062}
-#ranking-dialog .rank-entry+.rank-entry {margin-top:5px}
-#ranking-dialog strong {overflow-wrap:anywhere}
-#ranking-dialog .rank-entry b {display:grid;place-items:center;width:32px;height:32px;color:#bed6cc}
-#ranking-dialog .rank-entry:is([data-place="1"],[data-place="2"],[data-place="3"]) b {
-  background:url("../../assets/ui/hud-kiem-tu-medallion.png") center/contain no-repeat,#123239;
-  image-rendering:pixelated;color:#fff2aa;text-shadow:1px 1px 1px #000;border-radius:50%
+#ranking-dialog nav button[aria-pressed=true] {
+  background:linear-gradient(#443929,#29413b);box-shadow:inset 0 -2px #e4b978;color:#ffe6ab
 }
-#ranking-dialog [data-place="1"] {background:linear-gradient(100deg,#674421,#1d3435);border-color:#deac5d;color:#ffde8a}
-#ranking-dialog [data-place="2"] b {filter:saturate(.14) brightness(1.3)}
-#ranking-dialog [data-place="3"] b {filter:hue-rotate(-16deg)}
-#ranking-dialog small,#ranking-dialog footer {color:#b9d4cc;font-size:.93em}
-#ranking-dialog .rank-entry span {text-align:right;font-weight:bold}
-#ranking-dialog [aria-current] {border-color:#7dedc1;box-shadow:inset 3px 0 #75d9ad;opacity:1;cursor:default}
-#ranking-dialog article,#ranking-dialog section div {display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px;
-  margin:9px 0;padding:9px;background:linear-gradient(95deg,#214d49,#122e38);border-left:3px solid #dcb976}
-#ranking-dialog article strong {font-size:1.3em;color:#ffe0a4}
-#ranking-dialog article img {grid-row:1/4;width:78px;height:78px;object-fit:cover;border-radius:50%;border:2px solid #dfb766}
-#ranking-dialog h3 {color:var(--gold);font-size:1em;margin:6px}
-#ranking-dialog section div {display:inline-grid;width:calc(50% - 6px);margin:3px;border:1px solid #826739;border-radius:4px;background:#142830}
-#ranking-dialog section div img {grid-row:1/3;width:36px;image-rendering:pixelated}
-@media(max-height:540px),(max-width:690px) {
-  #ranking-dialog {font-size:13px;padding:12px 18px;border-image-width:17px 26px}
-  #ranking-dialog[open] {gap:5px}
-  #ranking-dialog .rank-entry {padding:4px 8px}
+#ranking-dialog .appearance-library {display:grid;grid-template-rows:auto minmax(0,1fr)}
+#ranking-dialog .appearance-options {align-content:start;min-height:0;max-height:none}
+#ranking-dialog .appearance-layout {grid-template-rows:minmax(0,1fr);height:min(600px,calc(100dvh - 166px));min-height:230px}
+#ranking-dialog .rank-entry {gap:3px;min-height:0}
+#ranking-dialog .rank-entry small {font-size:12px;color:#c1daca}
+#ranking-dialog [aria-current] small {color:#8dffca}
+#ranking-dialog .appearance-preview {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#ranking-dialog .achievement-stage {height:auto;min-height:0;overflow:hidden}
+#ranking-dialog .achievement-stage img {max-height:100%;min-height:0;object-fit:contain}
+#ranking-dialog .appearance-summary strong {color:#ffe6ab}
+#ranking-dialog .appearance-status {margin:0;min-height:1.2em}
+#ranking-dialog article {overflow:auto;padding:12px;scrollbar-width:thin}
+#ranking-dialog article div {display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;border-bottom:1px solid #456259;padding:6px}
+#ranking-dialog article img {grid-row:1/3;width:38px;image-rendering:pixelated}
+#ranking-dialog article small {color:#bce5d9}
+@media(max-height:520px) {
+  #ranking-dialog {padding:7px 14px}
+  #ranking-dialog .hud-dialog-heading {margin-bottom:6px;padding-bottom:4px}
+  #ranking-dialog .hud-dialog-close {min-height:34px}
+  #ranking-dialog .appearance-layout {height:calc(100dvh - 104px);min-height:200px}
+  #ranking-dialog .appearance-list-title {padding:5px 10px}
+  #ranking-dialog nav button {min-height:30px}
+  #ranking-dialog .achievement-stage {padding:2px;gap:2px}
+  #ranking-dialog .achievement-preview-label {width:min(96%,49dvh);font-size:14px}
+  #ranking-dialog .achievement-frame b {font-size:12px}
+  #ranking-dialog .appearance-summary {padding:4px 9px;gap:2px 8px;font-size:14px}
+  #ranking-dialog .appearance-equip {min-height:30px}
+  #ranking-dialog .appearance-status {font-size:12px}
 }
-@media(max-width:520px) {
-  #ranking-dialog .rank-entry {grid-template-columns:32px 1fr auto;padding:4px;gap:2px 6px}
-  #ranking-dialog .rank-entry b {grid-row:1/3}
-  #ranking-dialog .rank-entry small {grid-column:2}
-  #ranking-dialog .rank-entry span {grid-column:3;grid-row:1/3}
-  #ranking-dialog nav button {padding:3px 6px}
-  #ranking-dialog section div {width:100%;margin-inline:0}
+@media(max-width:560px) {
+  #ranking-dialog {width:calc(100% - 12px);padding:7px}
+  #ranking-dialog .hud-dialog-heading {gap:3px}
+  #ranking-dialog h2 {font-size:16px}
+  #ranking-dialog [data-my-rank],#ranking-dialog nav button {font-size:12px}
+  #ranking-dialog .rank-entry {padding:3px 0;font-size:clamp(8px,2vw,11px)}
+  #ranking-dialog .rank-entry small {font-size:10px}
+  #ranking-dialog .achievement-preview-label {font-size:12px}
+  #ranking-dialog .achievement-frame b {font-size:10px}
+  #ranking-dialog .appearance-summary {font-size:13px}
 }

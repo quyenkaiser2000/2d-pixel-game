@@ -1,5 +1,5 @@
 import {wardrobePreview} from '../characters/heroine-previews.js';
-import {getEquipmentItem} from '../characters/equipment.js';
+import {getEquipmentItem,getEnhancementLevel} from '../characters/equipment.js';
 import {showItemImage} from './equipment-panel.js';
 import {spiritRoots} from '../characters/spirit-roots.js';
 
@@ -8,83 +8,104 @@ const node=(tag,text='')=>{
   n.textContent=text;
   return n;
 };
-export function bindRankings(dialog,{presence,openDialog,enabled}) {
+const rarity=rank=>['','mythic','limited','legendary'][rank]||'common';
+const power=c=>c.power.toLocaleString('vi-VN')+' CL';
+
+export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
   const trigger=document.querySelector('#ranking-button');
-  const body=dialog.querySelector('section'),footer=dialog.querySelector('footer');
-  const tabs=dialog.querySelectorAll('[data-sort]');
-  const hint=dialog.querySelector('nav span');
-  let self,order='power',rows=[],selected,scroll=0;
+  const find=selector=>dialog.querySelector(selector);
+  const list=find('ul'),tabs=dialog.querySelectorAll('[data-sort]');
+  const stage=find('.achievement-stage'),gear=find('article'),toggle=find('.appearance-equip');
+  const frame=find('.achievement-frame'),figure=find('img'),status=find('.appearance-status');
+  let selected,order='power';
+  find('.hud-shortcut-icon').append(trigger.querySelector('svg').cloneNode(true));
   trigger.hidden=false;
   trigger.onclick=()=>{
     if (!enabled()) return;
     openDialog(dialog);
     load(order);
   };
-  dialog.querySelector('.hud-dialog-close').onclick=()=>dialog.close();
+  find('.hud-dialog-close').onclick=()=>dialog.close();
   for (const tab of tabs) tab.onclick=()=>load(tab.dataset.sort);
+  function details(show) {
+    stage.hidden=show;
+    gear.hidden=!show;
+    toggle.textContent=show?'Mô phỏng':'Trang bị';
+    find('h3').textContent=show?'Trang bị · '+selected.name:'Mô phỏng';
+  }
+  toggle.onclick=()=>details(gear.hidden);
   function load(sort) {
     selected=null;
     order=sort;
     for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.sort===order));
-    hint.textContent='Top 50';
-    footer.textContent='';
-    body.replaceChildren(node('p','Đang cập nhật…'));
-    if (!presence.social({op:'ranking',order})) body.replaceChildren(node('p','Đang kết nối lại. Chọn một mục để thử lại.'));
+    find('[data-my-rank]').textContent='Top 50';
+    details(false);
+    toggle.disabled=frame.hidden=figure.hidden=true;
+    for (const el of [find('.appearance-summary strong'),find('.achievement-preview-label strong'),find('.achievement-preview-label small'),status]) el.textContent='';
+    list.replaceChildren(node('li','Đang cập nhật…'));
+    if (!presence.social({op:'ranking',order})) list.replaceChildren(node('li','Đang kết nối lại. Chọn một mục để thử lại.'));
   }
-  function list() {
-    selected=null;
-    body.replaceChildren();
+  function select(c,button,me) {
+    selected=c;
+    for (const entry of list.querySelectorAll('button')) entry.setAttribute('aria-pressed',String(entry===button));
+    details(false);
+    frame.hidden=false;
+    frame.dataset.rarity=rarity(c.rank);
+    frame.firstElementChild.textContent='Hạng '+c.rank;
+    find('.achievement-preview-label strong').textContent=c.name;
+    find('.achievement-preview-label small').textContent=c.realm;
+    find('.appearance-summary strong').textContent='Chiến lực · '+c.power.toLocaleString('vi-VN');
+    figure.hidden=toggle.disabled=true;
+    status.textContent='Đang tải nhân vật…';
+    if (me) {
+      const player=getPlayer(),equipment=player.equipment;
+      const items=Object.values(equipment.equipped).filter(id=>getEquipmentItem(id));
+      profile({...player,online:true,roots:player.spiritRoots.rootIds,gear:items.map(id=>({id,level:getEnhancementLevel(equipment,id)}))});
+    } else if (!presence.social({op:'inspect',target:c.id})) status.textContent='Đang kết nối lại.';
+  }
+  function render(rows,self) {
     const mine=rows.find(c=>c.id===self);
-    hint.textContent=mine?'Hạng của bạn · '+mine.rank:'Top 50';
-    footer.textContent=order==='realm'?'Cùng cảnh giới, ưu tiên chiến lực cao hơn.':'Cùng chiến lực, ưu tiên cảnh giới cao hơn.';
+    find('[data-my-rank]').textContent=mine?'Hạng của bạn · '+mine.rank:'Top 50';
+    list.replaceChildren();
     for (const c of rows) {
       const me=c.id===self;
-      const b=node('button');
+      const li=node('li'),b=node('button'),label=node('div');
       b.type='button';
-      b.className='rank-entry';
-      b.dataset.place=String(c.rank);
+      b.className='appearance-option achievement-choice rank-entry';
       if (me) b.setAttribute('aria-current','true');
-      b.append(node('b',c.rank),node('strong',c.name+(me?' · Bạn':'')),node('small',c.realm),node('span',c.power.toLocaleString('vi-VN')+' CL'));
-      b.disabled=me;
-      b.onclick=()=>{
-        scroll=body.scrollTop;
-        selected=c;
-        footer.textContent='Đang xem '+c.name+'…';
-        if (!presence.social({op:'inspect',target:c.id})) footer.textContent='Đang kết nối lại.';
-      };
-      body.append(b);
+      label.className='achievement-frame';
+      label.dataset.rarity=rarity(c.rank);
+      label.append(node('b',c.name));
+      b.append(label,node('small','Hạng '+c.rank+(me?' · Bạn':'')+' · '+(order==='power'?power(c):c.realm)));
+      b.onclick=()=>select(c,b,me);
+      li.append(b);
+      list.append(li);
     }
-    if (!rows.length) body.append(node('p','Chưa có nhân vật được xếp hạng.'));
+    list.scrollTop=0;
+    if (rows.length) list.querySelector('button').click();
+    else list.append(node('li','Chưa có nhân vật được xếp hạng.'));
   }
   function profile(c) {
-    const back=node('button','‹ Trở về bảng hạng');
-    back.onclick=()=>{list();body.scrollTop=scroll;};
-    const box=node('article'),portrait=node('img');
-    portrait.src=wardrobePreview(c).portrait;
-    portrait.alt='';
+    figure.src=wardrobePreview(c).figure;
+    figure.hidden=toggle.disabled=false;
     const roots=spiritRoots.filter(r=>c.roots.includes(r.id)).map(r=>r.name).join(' · ');
-    box.append(portrait,node('strong',c.name),node('span',c.realm+' · '+c.power+' CL'),node('small','Linh căn · '+(roots||'Chưa thức tỉnh')));
-    body.replaceChildren(back,box,node('h3','Trang bị đang mặc'));
+    gear.replaceChildren(node('strong','Linh căn · '+(roots||'Chưa thức tỉnh')));
     for (const item of c.gear) {
-      const gear=getEquipmentItem(item.id);
-      if (!gear) continue;
+      const equipment=getEquipmentItem(item.id);
+      if (!equipment) continue;
       const icon=node('img'),card=node('div');
-      showItemImage(icon,gear);icon.alt='';
-      card.append(icon,node('strong',gear.name+(item.level?' +'+item.level:'')),node('small',gear.qualityLabel));
-      body.append(card);
+      showItemImage(icon,equipment);icon.alt='';
+      card.append(icon,node('strong',equipment.name+(item.level?' +'+item.level:'')),node('small',equipment.qualityLabel));
+      gear.append(card);
     }
-    if (!c.gear.length) body.append(node('small','Chưa trang bị'));
-    body.scrollTop=0;
-    hint.textContent='Hạng '+selected.rank;
-    footer.textContent=c.online?'● Trực tuyến':'Ngoại tuyến';
+    if (!c.gear.length) gear.append(node('p','Chưa trang bị'));
+    gear.scrollTop=0;
+    status.textContent=c.online?'● Trực tuyến':'Ngoại tuyến';
   }
   presence.onSocial(data=>{
-    if (data.self) self=data.self;
     if (!dialog.open) return;
-    if (data.ranking && data.order===order) {
-      self=data.viewer;rows=data.ranking;
-      list();body.scrollTop=0;
-    } else if (data.profile && data.profile.id===selected?.id) profile(data.profile);
-    else if (data.error) footer.textContent=data.error;
+    if (data.ranking && data.order===order) render(data.ranking,data.viewer);
+    else if (data.profile && data.profile.id===selected?.id) profile(data.profile);
+    else if (data.error) status.textContent=data.error;
   });
 }

@@ -3546,7 +3546,7 @@ accounts.init().then(async ({account, offline}) => {
       }
     });
     player = restored.player;
-    bindRankings(rankingDialog,{presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
+    bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
     socialUI=bindSocial({presence,player,openDialog,isDialogOpen,
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
       fighting:()=>game?.combatRecovery?.()>0,maps,

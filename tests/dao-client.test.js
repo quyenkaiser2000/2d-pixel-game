@@ -166,3 +166,19 @@ test('Bậc ba trong tháp tuân theo bộ chiêu và đồng hồ của trận 
   assert.equal(duel.receive({x:0,y:0,act:'tam-tai-phi-kiem'}),false);
   assert.equal(duel.snapshot().hero.dao.dao,'cuong');
 });
+
+test('Thiên Hà đổi làn khi chạy ngang, quay lưng và trở về làn cũ',()=>{
+  const {controls,cast,hero,advance,posts}=setup('khi',{posts:[[600,500],[600,600],[400,600]]});
+  const id='thien-ha-dao-quyen';
+  assert.ok(cast(id,controls.quickSwordAim(id)));
+  const counts=()=>posts.map(post=>post.hitCount??0);
+  advance(350);
+  assert.deepEqual(counts(),[1,0,0]);
+  hero.y=600;
+  hero.direction=-1;
+  advance(1000);
+  assert.deepEqual(counts(),[1,2,0]);
+  hero.y=500;
+  advance(3650);
+  assert.deepEqual(counts(),[8,2,0]);
+});

@@ -15,7 +15,7 @@ export const daoSkills = Object.freeze([
       {name:'Tinh bạo', damageMultiplier:1.85, description:'Dấu kiếm phát nổ sau nhát thứ ba.'}
     ]),
   skill('khi', 3, 'thien-ha-dao-quyen', 'Thiên Hà Đảo Quyển', 34, 36, 210,
-    'Cuộn phi kiếm thành dòng sông trong 5 giây, đẩy lùi địch trên đường kiếm.', [
+    'Dòng kiếm theo bước chân trong 5 giây, giữ hướng phóng ban đầu và đẩy lùi địch trên đường kiếm.', [
       {name:'Kiếm triều ×10', count:10, damageMultiplier:.72, description:'Mỗi nhịp đánh các mục tiêu còn trong dòng kiếm.'}
     ]),
 

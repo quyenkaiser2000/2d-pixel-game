@@ -89,7 +89,7 @@ test('Truy Tinh chỉ nổ sau ba lần đánh trúng cùng mục tiêu, kể c�
   assert.equal(f.hits.length, 8);
 });
 
-test('Thiên Hà đánh mười nhịp theo đường cố định, mỗi quái chỉ một lần mỗi nhịp', () => {
+test('Thiên Hà đánh mười nhịp theo vị trí mới và hướng ban đầu, mỗi quái chỉ một lần mỗi nhịp', () => {
   const f = fight('khi',['kiem-hai-vo-bien']);
   f.opts.targets = [enemy('a',40,50),enemy('a',40,80),enemy('b',42,50),enemy('b',0,250),enemy('c',0,-1)];
   const cast = f.start('thien-ha-dao-quyen',{aim:point(0,40)});
@@ -98,10 +98,11 @@ test('Thiên Hà đánh mười nhịp theo đường cố định, mỗi quái 
   f.tick(350);
   assert.equal(f.hits.length, 1);
   f.opts.origin = point(400);
-  f.opts.targets.push(enemy('b',0,211,{radius:3}));
+  f.opts.targets.push(enemy('d',400,211,{radius:3}),enemy('d',400,200),enemy('e',400,-5));
   f.tick(5000);
-  assert.equal(f.hits.filter(hit => hit.id === 'a').length, 10);
-  assert.equal(f.hits.filter(hit => hit.id === 'b').length, 9);
+  assert.deepEqual(f.hits.map(h=>h.id),['a',...Array(9).fill('d')]);
+  assert.deepEqual(cast.origin,point(0));
+  assert.deepEqual(cast.aim,point(0,210));
   assert.equal(f.hits.filter(hit => hit.id === 'c').length, 0);
   assert.ok(f.hits.every(h => h.power === .72 && h.push === 8 && h.dx === 0 && h.dy === 1));
 });

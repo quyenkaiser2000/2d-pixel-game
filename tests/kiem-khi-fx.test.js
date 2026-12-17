@@ -49,3 +49,23 @@ test('Thiên Hà giữ hướng chéo, giảm số sprite ở cấu hình thấp
     assert.deepEqual(render([e],5180),[]);
   }
 });
+
+test('Thiên Hà dịch toàn bộ hiệu ứng theo người thi triển, cả khi xem đồng đội',()=>{
+  for (const remote of [false,true]) {
+    const event=cast('thien-ha-dao-quyen',remote?'ally':null);
+    function positions(actor) {
+      const points=[];
+      const ctx={globalAlpha:1,save(){},restore(){},drawImage(){},rotate(){},
+        translate(x,y){points.push([x,y]);}};
+      for(const layer of ['back','front']) {
+        drawDaoEffects(ctx,undefined,layer,remote?origin:actor,[event],null,false,
+          id=>id==='ally'?actor:undefined,null,{pixel:{}},850);
+      }
+      return points;
+    }
+    const before=positions(origin);
+    assert.ok(before.length>0);
+    assert.deepEqual(positions({x:origin.x+160,y:origin.y-80,direction:-1}),
+      before.map(([x,y])=>[x+160,y-80]));
+  }
+});

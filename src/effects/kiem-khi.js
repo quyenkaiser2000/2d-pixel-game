@@ -114,11 +114,11 @@ export function pursuit(view,e,t,profile) {
 
 export function river(view,e,t,profile) {
   const {paint,at,front,reduced}=view;
-  const {origin}=e, width=profile.lane*(e.scale??1);
-  const axis=Math.atan2(e.y-origin.y,e.x-origin.x);
+  const origin=view.source, width=profile.lane*(e.scale??1);
+  const axis=Math.atan2(e.y-e.origin.y,e.x-e.origin.x);
   const dx=Math.cos(axis),dy=Math.sin(axis);
   const point=(d,s,z=0)=>at({x:origin.x+dx*d-dy*s,y:origin.y+dy*d+dx*s},z);
-  const a=angle(at(origin),at(e)), f=frame(t);
+  const a=angle(at(origin),point(profile.range,0)), f=frame(t);
   const alpha=ramp(t,0,170)*(1-ramp(t,profile.duration-120,profile.duration+120));
   if (!alpha) return;
   if (!front) {

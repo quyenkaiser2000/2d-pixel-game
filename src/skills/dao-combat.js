@@ -180,7 +180,8 @@ function pulse(cast, opts, from, profile) {
       break;
     }
     case 'thien-ha-dao-quyen':
-      for (const target of inLane(targets, origin, axis, range, lane * scale)) hit(target);
+      // Move the lane with the caster, preserving the axis captured at cast time.
+      for (const target of inLane(targets, from, axis, range, lane * scale)) hit(target);
       break;
     case 'luu-tinh-kiem':
       for (const target of inLane(targets, from, axis, range, lane * scale)) {

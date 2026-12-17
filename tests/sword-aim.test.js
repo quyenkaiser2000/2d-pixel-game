@@ -26,10 +26,11 @@ function setup(options={},terrain={}) {
   return {hero,axes,combat,controls,skill,casting,use,preview:controls.previewSwordAim,quick:controls.quickSwordAim};
 }
 
-test('Đúng tám kiếm kỹ hỗ trợ ngắm, bấm nhanh vẫn dùng dữ liệu kỹ năng gốc',()=>{
+test('Đúng mười ba kiếm kỹ hỗ trợ ngắm, bấm nhanh vẫn dùng dữ liệu kỹ năng gốc',()=>{
   const book=getSkillCatalog('kiem-tu');
   assert.deepEqual(book.filter(skill=>swordAimProfile(skill.action)).map(s=>s.action).sort(),
-    ['flying-sword','golden-wolf','heaven-blade','heaven-sword','myriad-swords','rift-slash','star-vortex','sword-lunge']);
+    ['flying-sword','golden-wolf','heaven-blade','heaven-sword','kinh-hong-nhat-thuan','luu-tinh-kiem',
+      'myriad-swords','phong-loi-bo-kiem','rift-slash','star-vortex','sword-lunge','thien-ha-dao-quyen','truy-tinh-kiem']);
   const {controls,combat,hero,casting,skill}=setup();
   assert.ok(casting.castSkill(hero,skill('sword-lunge'),controls.castSwordLunge));
   assert.equal(combat.dash.swordTravel,phaPhongKiemEffect.distance);

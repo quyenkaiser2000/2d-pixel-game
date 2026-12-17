@@ -4,6 +4,8 @@ import { swordPassives, swordStudy } from '../skills/sword-study.js';
 import { getSkillCatalog } from '../skills/skill-catalog.js';
 import { hasAwakenedConvergence } from '../skills/five-elements.js';
 import { pointsLabel } from '../skills/skill-grades.js';
+import { daoBuilds } from '../skills/dao-builds.js';
+import { daoSchools } from '../skills/sword-dao.js';
 
 const icons = new Map([...getSkillCatalog('kiem-tu'), ...swordPassives].map(skill => [skill.id, skill.icon]));
 
@@ -43,14 +45,16 @@ const branches = [...skillTreeFor('kiem-tu'), ...skillTreeFor('can-co')];
 const names = new Map(branches.map(branch => [branch.id, branch.name]));
 const allNodes = [...skillTreeNodes('kiem-tu'), ...skillTreeNodes('can-co')];
 const live = new Map(allNodes.filter(node => node.status === 'live').map(node => [node.id, node]));
+const schoolSections = new Map(daoSchools.map(school => ['dao-' + school.id, school]));
 const sectionOf = node => skillTreeFor('can-co').some(branch => branch.id === node.branch)
   ? 'foundation' : node.branch === 'tam-phap' ? 'passive' : 'active';
 
 export function visibleTreeNodes(section) {
   if (sections.has(section)) return new Map([...live].filter(([, node]) => sectionOf(node) === section));
+  const build = daoBuilds[schoolSections.get(section)?.id];
   const result = new Map();
   for (const [id, node] of live) {
-    if (node.branch !== section) continue;
+    if (build ? !build.skills.includes(id) : node.branch !== section) continue;
     for (const parent of ancestors(live, id)) result.set(parent, live.get(parent));
     result.set(id, node);
   }
@@ -87,6 +91,10 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
   const open = footer.querySelector('button');
   let player, selectedId, nodes, trail, compact, redraw;
   for (const [key, label] of sections) picker.add(new Option(label, key));
+  const schools = element('optgroup');
+  schools.label = 'Theo Kiếm Đạo';
+  for (const [key, school] of schoolSections) schools.append(new Option('Đạo · ' + school.name, key));
+  picker.append(schools);
   const group = element('optgroup');
   group.label = 'Theo nhánh võ kỹ';
   for (const branch of skillTreeFor('kiem-tu')) {
@@ -102,14 +110,16 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
     else onSelect(id);
   }
 
-  picker.addEventListener('change', () => {
+  function changeSection() {
     scroll.scrollTop = 0;
     if (picker.value.startsWith('future-')) return renderFuture();
     nodes = visibleTreeNodes(picker.value);
     const branch = [...nodes.values()].find(node => node.branch === picker.value);
-    const id = nodes.has(selectedId) ? selectedId : branch?.id ?? nodes.keys().next().value;
+    const focus = schoolSections.get(picker.value)?.trialSkill;
+    const id = nodes.has(selectedId) ? selectedId : focus ?? branch?.id ?? nodes.keys().next().value;
     select(id);
-  });
+  }
+  picker.addEventListener('change', changeSection);
   open.addEventListener('click', () => onOpen(selectedId));
 
   function renderFuture() {
@@ -184,6 +194,7 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
     compact = needsCompactLayout();
     const rows = treeRows(nodes, picker.value, compact);
     const columns = Math.max(...rows.map(row => row.length));
+    grid.toggleAttribute('data-dense', !compact && rows.length > 3);
     grid.style.setProperty('--tree-rows', rows.length);
     grid.style.setProperty('--tree-cols', columns);
     rows.forEach((row, y) => row.forEach((id, x) => {
@@ -213,6 +224,8 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
 
   function highlight() {
     trail = ancestors(nodes, selectedId);
+    const school = schoolSections.get(picker.value);
+    const schoolRole = id => daoBuilds[school.id].skills.includes(id) ? 'Hợp ' + school.name : 'Chiêu tiên quyết';
     for (const button of grid.querySelectorAll('[data-tree-node]')) {
       const id = button.dataset.treeNode;
       button.setAttribute('aria-pressed', String(selectedId === id));
@@ -222,14 +235,14 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
       button.dataset.state = state;
       button.querySelector('.skills-tree-mark').textContent = skillTreeStates[state].mark;
       const status = id === convergence && state === 'locked' ? 'Cần đủ năm linh căn' : skillTreeStates[state].text;
-      button.title = [node.name, names.get(node.branch), node.rank.label, status].join(' · ');
+      button.title = [node.name, names.get(node.branch), node.rank.label, status, school && schoolRole(id)].filter(Boolean).join(' · ');
       button.setAttribute('aria-label', button.title);
     }
     const node = nodes.get(selectedId);
     const study = swordStudy(player, selectedId);
     const heading = footer.querySelector('h3');
     heading.replaceChildren(document.createTextNode(node.name),
-      element('small', '', names.get(node.branch) + ' · ' + node.rank.short));
+      element('small', '', (school ? schoolRole(selectedId) : names.get(node.branch)) + ' · ' + node.rank.short));
     const note = footer.querySelector('p');
     if (selectedId === convergence) {
       note.textContent = hasAwakenedConvergence(player.spiritRoots) ? 'Đã thức tỉnh' : 'Thức tỉnh đủ năm linh căn để mở.';
@@ -275,6 +288,12 @@ export function bindSkillTree(container, {onSelect, onOpen}) {
   }
 
   return {
+    showDao(id) {
+      picker.value = 'dao-' + id;
+      selectedId = schoolSections.get(picker.value).trialSkill;
+      changeSection();
+      picker.focus();
+    },
     show(hero, id) {
       player = hero.player;
       if (!live.has(id)) return;

@@ -102,7 +102,8 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     pending = boundRequest('progress', 'PUT', {revision:account.revision, progress}, true)
       .then(({revision, corrected}) => {
         account.revision = revision;
-        saved = serialized;
+        // Cho phép gửi lại đúng bộ chiêu vừa bị từ chối sau khi thoát giao chiến.
+        saved = corrected?.skills ? undefined : serialized;
         if (corrected) onCorrected(corrected);
         message('Đã lưu tiến độ.');
         return true;

@@ -16,6 +16,7 @@ import {syncPlayerElements} from '../effects/five-elements-fx.js';
 import {createSkillCasting} from '../skills/skill-casting.js';
 import {swordGuardEffect} from '../skills/sword-guard.js';
 import {castWithSwordIntent,swordIntent,syncSwordIntent} from '../skills/sword-intent.js';
+import {isDaoSkill} from '../skills/dao-combat.js';
 import {swordAimProfile} from '../skills/sword-aim.js';
 import {createSwordEffects} from '../effects/sword-environment.js';
 import {createTowerBattle,isSerpent,kingIntroSeconds,towerStart} from './enemies.js';
@@ -114,7 +115,9 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     const defense=player.stats.defense*(status().armorBreak?.5:1);
     const hit=calculateHitDamage(1,raw,defense,{defenderRoots:player.spiritRoots});
     const remaining=absorbElementShield(actor,hit,elementTime());
-    const unguarded=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elementTime()));
+    const unguarded=combat.absorbMonsterDamage(remaining-absorbCraneShield(actor,remaining,elementTime()),{
+      attackerId:attack.owner,projectile:Boolean(attack.travel),reflect:amount=>battle.hit(attack.owner,amount)
+    });
     const damage=artifactGuard(artifactState,artifact,elementTime(),hero,player.stats,unguarded);
     hero.hp=Math.max(0,hero.hp-damage);
     combat.markCombat(true);
@@ -127,10 +130,10 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
       if(battle.hit(e.id,damage) && !e.boss) battle.stun(e.id,convergence.stunMs/1000);
     }
   }
-  function damage(e,multiplier,direct=false,opening=direct){
+  function damage(e,multiplier,direct=false,opening=direct,daoCrit=false){
     if (send) return true;
     if(!e.hp || e.hidden || e.shield || e.changing) return false;
-    const critical=Math.random()<(modifier==='crit'?.35:.15);
+    const critical=!daoCrit && Math.random()<(modifier==='crit'?.35:.15);
     const bonus=modifier==='sword'?1.15:modifier==='mount' && pet?1.2:1;
     // HP in the tower is integral. Carry fractional burn ticks forward so a
     // small opening hit still deals its full rounded burn over five seconds.
@@ -153,20 +156,27 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   function target(e){
     if(!e) return;
     return {...e,key:e.id,
-      hitSkill:(cast,multi,direct,opening)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening)),
+      hitSkill:(cast,multi,direct,opening,crit)=>duringElementCast(actor,cast,elementTime(),()=>damage(e,multi,direct,opening,crit)),
       bind:duration=>!send && battle.bind(e.id,duration)};
   }
   const targets=()=>available().map(target);
   const combat=createCombat(character,world,controlsInput,effects,hud,{
+    daoAtlases:{khi:atlases.daoKhi,anh:atlases.daoAnh,cuong:atlases.daoCuong},
+    daoNow:elementTime,reduceSwordDash:ms=>{
+      casting.reduce(player,'tang-phong-bo',ms/1000);
+      hud.reduceSwordDash?.(player,ms);
+    },
     ...atlases,canAct:()=>!introLeft() && !status().stun && hero.hp>0,
     targetDirection(){const e=focus();return e?directionFromVector(e.x-hero.x,e.y-hero.y):0;},
     domainTargets:targets,flyingSwordTargets:targets,flyingSwordLock:()=>target(focus()),
     announceGuard(){guardUntil=elapsed()+swordGuardEffect.duration;},
-    hitEnemy(technique,axis){
+    hitEnemy(technique,axis,_hunt,impact){
       return duringElementCast(actor,technique,elementTime(),()=>available().filter(e=>{
         const dx=e.x-hero.x,dy=e.y-hero.y,along=dx*axis.x+dy*axis.y;
-        return along>=-e.radius && along<=technique.reach*directionReach(axis)+e.radius &&
-          Math.abs(dx*axis.lx+dy*axis.ly)<=technique.lane+e.radius && damage(e,technique.damageMultiplier,true);
+        if(along < -e.radius || along>technique.reach*directionReach(axis)+e.radius ||
+            Math.abs(dx*axis.lx+dy*axis.ly)>technique.lane+e.radius) return false;
+        const hit=impact(e);
+        return damage(e,hit.multiplier,true,true,hit.critical);
       }).map(e=>e.id),{accumulates:false});
     }
   });
@@ -178,12 +188,15 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     send({x,y,lock,act,center:aim?.center,charge:aim?.charge,empowered});
   }
   function perform(act,aim,empowered){
-    if (over() || status().stun || (!mobile() && ['dash','sword-lunge','rift-slash'].includes(act))) return false;
-    const accepted=arts.includes(act)?controls.castSwordArt(act,aim,empowered):controls[actions[act]](aim);
+    if (over() || status().stun || (!mobile() &&
+        ['dash','sword-lunge','rift-slash','phong-loi-bo-kiem','kinh-hong-nhat-thuan'].includes(act))) return false;
+    const accepted=act==='dao-release' ? controls.releaseDao()
+      : isDaoSkill(act) ? controls.castDao(act,aim)
+      : arts.includes(act)?controls.castSwordArt(act,aim,empowered):controls[actions[act]](aim);
     if (accepted!==false) packet(act,aim,empowered);
     return accepted;
   }
-  const buttons={...controls,castSwordArt:perform};
+  const buttons={...controls,castSwordArt:perform,castDao:perform,releaseDao:()=>perform('dao-release')};
   for (const [act,key] of Object.entries(actions)) buttons[key]=aim=>perform(act,aim);
   function receive({x,y,lock:id,act,center,charge,empowered}){
     if (over()) return false;
@@ -191,7 +204,8 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
     move={x,y};
     if(available().some(e=>e.id===id)) lock=id;
     if(!act) return true;
-    if(!Object.hasOwn(actions,act) && !arts.includes(act)) return false;
+    if(act==='dao-release') return perform(act);
+    if(!Object.hasOwn(actions,act) && !arts.includes(act) && !isDaoSkill(act)) return false;
     if (act==='dash'||act==='jump'||act==='cancel') {
       if (act==='cancel') chargeAt=undefined;
       return perform(act);
@@ -260,12 +274,16 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   function snapshot(){
     const {hp,qi,stamina,x,y,direction,artifactCast,artifactStatus}=hero;
+    const status=combat.daoStatus();
+    const dao=status.dao || status.defense || status.shield
+      ? {...status,at:performance.now()} : undefined;
     return {...battle.snapshot(),...(intro>0 && {intro}),
-      hero:{hp,qi,stamina,x,y,direction,artifactCast,artifactStatus,intent:swordIntent(player),...elements()}};
+      hero:{hp,qi,stamina,x,y,direction,artifactCast,artifactStatus,intent:swordIntent(player),...elements(),...(dao && {dao})}};
   }
   function accept(data){
     if(data.status.stun>status().stun) combat.applyStatus({stun:data.status.stun});
     remote=data;
+    if (data.hero.dao) combat.syncDao({...data.hero.dao,t:'dao-status',tower:true});
     intro=data.intro??0;
     const {hp,qi,stamina,x,y,intent,artifactCast,artifactStatus}=data.hero;
     Object.assign(hero,{hp,qi,stamina,artifactCast,artifactStatus});

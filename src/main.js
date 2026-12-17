@@ -1,3 +1,5 @@
+import {canChooseDao} from './skills/sword-dao.js';
+import {bindDaoMeter} from './ui/dao-meter.js';
 import {bindMarket} from './ui/market.js';
 import {bindRankings} from './ui/ranking.js';
 import {bindSocial} from './ui/social.js';
@@ -69,6 +71,7 @@ import { foundationValues, isFoundationAction } from './skills/foundation-skills
 import { applySwordImpact, attachSwordProofs, takeSwordUpdate } from './skills/sword-practice.js';
 import { createSkillCasting } from './skills/skill-casting.js';
 import { swordInputWindow } from './skills/sword-motion.js';
+import { daoAim, isDaoSkill } from './skills/dao-combat.js';
 import { swordArts } from './skills/sword-arts.js';
 import { castWithSwordIntent, swordIntent, swordIntentMax, syncSwordIntent, useOnlineSwordIntent } from './skills/sword-intent.js';
 import { bindFeatureDialog } from './ui/feature-dialog.js';
@@ -390,6 +393,7 @@ const comboCount = document.querySelector('#combo-count');
 const strikeButton = comboCount.parentElement;
 const strikeKeyLabel = comboCount.nextElementSibling;
 const skillCasting = createSkillCasting();
+const renderDaoMeter = bindDaoMeter(document.querySelector('#dao-meter'));
 const renderSwordIntent = bindSwordIntent(playerPanel, skillBar);
 const renderSkillHotbar = bindSkillHotbar(skillBar, skillCasting.remaining, primarySkillButton);
 const renderHotbarPassives = bindHotbarPassives(document.querySelector('.hud-root-passives'));
@@ -428,12 +432,14 @@ function showPracticePath(path) {
 function showSkillHotbar(hero) {
   if (hero.hp <= 0) syncSwordIntent(hero.player, 0);
   renderSwordIntent(hero, practicePath === 'sword');
+  const daoStatus=practicePath==='sword' && hero.hp>0 ? game?.daoStatus?.() : null;
+  renderDaoMeter(practicePath === 'sword' && canChooseDao(hero.player) && hero.player.skillBook.sword.dao,daoStatus);
   renderHotbarPassives(hero);
   const seals=practicePath==='body' ? game?.bodySeals?.() ?? 0 : 0;
   bodySealReadout.hidden=practicePath!=='body';
   if (!bodySealReadout.hidden) setText(bodySealReadout,`Long Ấn ${seals}/5`);
   renderSkillHotbar(hero, practiceBooks[practicePath] ?? hero.player.skillBook, {
-    seals, queued:practicePath==='sword' ? game?.queuedAction?.() : undefined,
+    seals, defense:daoStatus?.defense, queued:practicePath==='sword' ? game?.queuedAction?.() : undefined,
     returnSkill:game?.hasTalismanAnchor?.() ? talismanSkills[3] : undefined,
     aimedSkill:swordAim.skill ?? aimedSkill, powered:practicePath==='body' && game?.bodyEmpowered?.() ? [bodySkills[0],bodySkills[3]] : []
   });
@@ -911,6 +917,10 @@ const showFeature = bindFeatureDialog(featureDialog, {
   assignPassive(slot, id) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.assignPassive(slot, id));
   },
+  selectSwordDao(id) {
+    return canEditSword() && (id === null || canChooseDao(player)) &&
+      updateSwordBook(player.skillBook.sword.setDao(id));
+  },
   selectSwordForm(id, form) {
     return canEditSword() && updateSwordBook(player.skillBook.sword.selectForm(id, form));
   },
@@ -1216,6 +1226,7 @@ function showTrainingPrompt(chapter) {
 const hud = {
   receiveRewards: rewards.show,
   onTrainingAction,
+  reduceSwordDash:(player,ms)=>skillCasting.reduce(player,'tang-phong-bo',ms/1000),
   gatherAlchemyHerb:gatherNearbyAlchemyHerb,
   isCultivating,
   onCultivationReady() {
@@ -1497,8 +1508,9 @@ function castAutoSkill(target,distance) {
       // Reserve a charged art for the player's next manual command, including its cooldown.
       if (art && swordIntent(hero.player) === swordIntentMax) continue;
       // Auto presses once. The longer Rift dash requires a manual hold.
-      const range=art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
-      const usesLockedPoint=Boolean(art) || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
+      const dao=daoAim(skill.action);
+      const range=dao ? dao.range || 100 : art?.minRange ?? art?.range ?? swordAutoRanges[skill.action];
+      const usesLockedPoint=Boolean(art) || dao?.type==='target' || ['flying-sword','heaven-sword','golden-wolf','heaven-blade'].includes(skill.action);
       if (!range || (usesLockedPoint?aimDistance:distance)>range || target.playerTarget && skill.action==='guardian-sword') continue;
       const previous=hero.direction;
       if (facing) hero.direction=facing;
@@ -1510,6 +1522,7 @@ function castAutoSkill(target,distance) {
 }
 
 function performSwordSkill(session,skill,aim,manual=false) {
+  if (isDaoSkill(skill.action)) return session.castDao?.(skill.action,aim) ?? false;
   if (Object.hasOwn(swordArts,skill.action)) {
     return castWithSwordIntent(liveHero.player, skill, manual, empowered => session.castSwordArt(skill.action,aim,empowered));
   }
@@ -1561,7 +1574,9 @@ const input = createInput(hud, {
     autoCombat.interrupt();
     if (practiceBooks[practicePath]) return castPracticeSlot(slot);
     const skill=liveHero.player.skillBook.skillAt(slot);
-    if (!skill || liveHero.hp<=0 || liveHero.qi<swordQiCost(liveHero.player,skill)) return;
+    if (!skill || liveHero.hp<=0) return;
+    if (skill.action==='ban-thach-kiem-the' && game.releaseDao?.()) return;
+    if (liveHero.qi<swordQiCost(liveHero.player,skill)) return;
     const state={session:game,hero:liveHero,skill,slot};
     if (!swordAim.start(state,event,button)) castSwordSlot(state);
   },
@@ -2797,6 +2812,7 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
     const {x,y} = liveHero;
     const snapshot=snapshotPlayer(player,{map:activeMap,x,y});
     snapshot.skills.formsVersion = 1;
+    snapshot.skills.daoVersion = 1;
     attachSwordProofs(player, snapshot);
     const {initiation,breakthroughPills}=snapshot.cultivation;
     snapshot.cultivation={breakthroughPills,initiation:{learned:initiation.learned,element:initiation.element}};
@@ -2805,7 +2821,12 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
 },openDialog,{
   onPlay:applyOnlinePractice,
   // Máy chủ đã cắt phần không hợp lệ khỏi bản lưu: số Linh thạch hiển thị không được cao hơn số thật.
-  onCorrected({currency}) {
+  onCorrected({currency, skills}) {
+    if (skills && player?.skillBook.sword.restoreLayout(skills)) {
+      clearSkillAim();
+      game?.swordActions?.clear();
+      if (liveHero) showSkillHotbar(liveHero);
+    }
     if (player && Number.isSafeInteger(currency?.linhThach) && player.currency.linhThach > currency.linhThach) {
       player.currency.linhThach = currency.linhThach;
     }

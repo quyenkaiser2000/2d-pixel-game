@@ -40,6 +40,33 @@ const forms = new Map([
   ['thien-kiem-liet-dia', pair(
     ['Phá Tâm', 'Giáng trúng tâm nhận thêm 14 Kiếm Ý.', 'precision', 14],
     ['Dư Chấn', 'Đánh trúng hai mục tiêu trong cùng lần giáng kiếm hoàn 9 chân khí.', 'multiple', 9])],
+  ['tam-tai-phi-kiem', pair(
+    ['Tam Quang', 'Phi kiếm đầu tiên trúng đích nhận thêm 8 Kiếm Ý.', 'first', 8],
+    ['Hợp Khí', 'Phi kiếm trúng hai mục tiêu khác nhau hoàn 6 chân khí.', 'multiple', 6])],
+  ['truy-tinh-kiem', pair(
+    ['Truy Nguyệt', 'Nhát truy kích đầu tiên trúng đích nhận thêm 9 Kiếm Ý.', 'first', 9],
+    ['Dẫn Tinh', 'Nhát truy kích đầu tiên trúng đích hoàn 5 chân khí.', 'first', 5])],
+  ['thien-ha-dao-quyen', pair(
+    ['Đại Triều', 'Đánh trúng hai mục tiêu nhận thêm 16 Kiếm Ý.', 'multiple', 16],
+    ['Nghịch Lưu', 'Nhịp trúng đầu tiên hoàn 8 chân khí.', 'first', 8])],
+  ['luu-tinh-kiem', pair(
+    ['Xuyên Tinh', 'Đâm trúng hai mục tiêu nhận thêm 12 Kiếm Ý.', 'multiple', 12],
+    ['Phi Tinh', 'Nhát trúng đầu tiên hoàn 3 chân khí.', 'first', 3])],
+  ['phong-loi-bo-kiem', pair(
+    ['Lôi Bộ', 'Nhát trúng đầu tiên nhận thêm 9 Kiếm Ý.', 'first', 9],
+    ['Liên Lôi', 'Đánh trúng hai mục tiêu khác nhau hoàn 7 chân khí.', 'multiple', 7])],
+  ['kinh-hong-nhat-thuan', pair(
+    ['Hồng Quang', 'Chém trúng đích nhận thêm 13 Kiếm Ý.', 'first', 13],
+    ['Vô Thanh', 'Chém trúng đích hoàn 7 chân khí.', 'first', 7])],
+  ['ban-thach-kiem-the', pair(
+    ['Thạch Tâm', 'Đỡ được đòn đầu tiên nhận thêm 10 Kiếm Ý.', 'first', 10],
+    ['Trầm Khí', 'Đỡ được đòn đầu tiên hoàn 4 chân khí.', 'first', 4])],
+  ['thuy-kinh-hoi-phong', pair(
+    ['Minh Kính', 'Phản được đòn bắn nhận thêm 14 Kiếm Ý.', 'first', 14],
+    ['Hồi Lan', 'Phản được đòn bắn hoàn 6 chân khí.', 'first', 6])],
+  ['kim-cuong-tran-kiem', pair(
+    ['Địa Chấn', 'Giáng trúng hai mục tiêu nhận thêm 15 Kiếm Ý.', 'multiple', 15],
+    ['Trấn Tâm', 'Giáng trúng đích hoàn 7 chân khí.', 'first', 7])],
   ['van-kiem-quy-tong', pair(
     ['Thiên Trụ', 'Thần kiếm mạnh hơn 20%, bốn đợt phi kiếm yếu đi 20%.'],
     ['Kiếm Vũ', 'Bốn đợt phi kiếm mạnh hơn 35%, thần kiếm yếu đi 20%.'])],

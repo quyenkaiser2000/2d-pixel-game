@@ -1,3 +1,4 @@
+import {pveSwordOffense} from './sword-dao.mjs';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {canWalk,mapWidth,mapHeight} from '../src/maps/dong-bang-mach/layout.js';
@@ -242,8 +243,10 @@ function createIceBat(home,index,onStrike,onDefeat,canRespawn) {
     } else pursue(home,dt,now,clear(state,home));
   }
 
-  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
+  function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state,reflected}={}) {
     if(!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
+    if (reflected) { applyDamage(player,reflected,now); return true; }
+    multiplier=pveSwordOffense(player,{id,x:state.x,y:state.y,hp:state.hp,maxHp},multiplier).multiplier;
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);

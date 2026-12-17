@@ -140,7 +140,7 @@ Trên điện thoại, giữ cần điều khiển và dùng tay kia bấm Chém
 
 ### Kiếm Phổ
 
-Mở **Kỹ năng → Kiếm Tu**. Chọn một **Võ kỹ** hoặc **Tâm pháp** để xem nguồn học, cảnh giới và điểm còn thiếu. Khi đã đủ điều kiện, bấm **Học** rồi chọn ô trang bị. Các chiêu nhân vật đã học trước đây vẫn dùng được.
+Mở **Kỹ năng → Kiếm Tu**. Trong **Cây kỹ năng**, chọn một chiêu rồi bấm **Xem bí kíp** để mở **Kiếm phổ**. Tại đây bạn có thể xem nguồn học, cảnh giới, điểm còn thiếu và tỷ lệ tham ngộ. Học xong, vào **Bộ chiêu** để xếp võ kỹ và tâm pháp.
 
 - Tại sân gỗ Tông Môn, đứng gần cọc, nhấn **Q** rồi bấm **J** ba lần. Ba thức trúng liên tiếp cho 4 điểm Kiếm Khí. Đạt 3 điểm hoặc hoàn thành bài **Ba thức liên hoàn** để học **Dẫn Khí Quy Kiếm**. Khi đã trang bị, Xuyên Tuyết trúng đích hoàn 4 chân khí, tối đa một lần mỗi 4 giây.
 - Mỗi bộ có **8 ô võ kỹ** và **3 ô tâm pháp**. Kiếm Khí luôn ở ô 1. Lần đầu chuyển sang một bộ trống, game sao chép bố trí hiện tại. Sau đó ba bộ lưu riêng. Đợi 5 giây sau khi hết giao tranh để đổi bộ hoặc thay tâm pháp.
@@ -157,15 +157,39 @@ Mở **Kỹ năng → Kiếm Tu**. Chọn một **Võ kỹ** hoặc **Tâm pháp
 
 Kiếm Khí vốn miễn phí. Từ bậc Thuần thục, Xuyên Tuyết trúng đích hoàn thêm 1 chân khí. Xem [điều kiện học từng chiêu](src/skills/sword-study.js) và [hiệu ứng khi trúng đích](src/skills/sword-practice.js).
 
+#### Ba hướng Kiếm Đạo
+
+Từ **Luyện Khí tầng 4**, mở **Bộ chiêu → Kiếm Đạo**. Chọn hướng muốn thử rồi bấm nút xác nhận bên dưới. Mỗi bộ lưu một Kiếm Đạo riêng. Bạn có thể xem **Gợi ý bộ chiêu** và bấm vào từng võ kỹ hoặc tâm pháp để tra bí kíp. Việc chọn đạo giữ nguyên các ô đang trang bị.
+
+| Kiếm Đạo | Luyện Khí tầng 4 | Luyện Khí tầng 7 | Thử luyện ở Luyện Khí Viên Mãn | Trúc Cơ tầng 1 |
+| --- | --- | --- | --- | --- |
+| **Kiếm Khí** | Tam Tài Phi Kiếm | Truy Tinh Kiếm | 60 điểm Ngự Kiếm Phi Hồng | Thiên Hà Đảo Quyển |
+| **Kiếm Ảnh** | Lưu Tinh Kiếm | Phong Lôi Bộ Kiếm | 60 điểm Phá Phong Kiếm | Kinh Hồng Nhất Thuấn |
+| **Kiếm Cương** | Bàn Thạch Kiếm Thế | Thủy Kính Hồi Phong | Tổng 60 điểm Kiếm Khí Hộ Thể, Bàn Thạch Kiếm Thế và Thủy Kính Hồi Phong | Kim Cương Trấn Kiếm |
+
+- **Kiếm Khí** đánh xa và dọn nhóm quái. Mỗi lần ra chiêu trúng đích tích một tầng Ngưng Tụ. Khi đủ 5 tầng, chiêu trúng tiếp theo gọi mưa kiếm. Từ tầng 7, đánh trúng ít nhất ba địch trong một lần thi triển sẽ tích thêm một tầng. Thử gom quái bằng Kiếm Dẫn Tinh Hà rồi dồn kiếm vào tâm.
+- **Kiếm Ảnh** dùng Phá Phong Kiếm hoặc Phong Lôi Bộ Kiếm để lướt trúng địch và tích tối đa 3 Ảnh Ấn trên từng mục tiêu trong 5 giây. Nhát cuối Lưu Tinh Kiếm, Nhất Kiếm Cách Thế hoặc Kinh Hồng Nhất Thuấn tiêu ấn để tăng 10% sát thương mỗi ấn. Từ tầng 7, tiêu đủ 3 ấn bảo đảm chí mạng.
+- **Kiếm Cương** tích 2 tầng Cương Khí khi đỡ thành công hoặc 1 tầng mỗi giây khi chịu đòn, tối đa 5 tầng. Từ tầng 7, đỡ trong 0,4 giây đầu được thêm một tầng. Dùng Thiên Kiếm Trảm hoặc Kim Cương Trấn Kiếm để tiêu hết Cương Khí, tăng 10% sát thương mỗi tầng. Bấm Bàn Thạch Kiếm Thế lần nữa để thoát thế sớm.
+
+Để thử học võ kỹ đầu của mỗi hướng, cần **15 điểm Kiếm Khí** ở ô 1. Đến tầng 7, luyện Tam Tài Phi Kiếm hoặc Lưu Tinh Kiếm tới 15 điểm để học chiêu kế tiếp tương ứng. Với Kiếm Cương, chỉ cần học Bàn Thạch Kiếm Thế trước Thủy Kính Hồi Phong. Hai võ kỹ đầu vẫn dùng được khi đổi đạo. Muốn học chiêu Trúc Cơ, cần học chiêu tầng 7 và hoàn thành thử luyện cùng hướng. Thông thạo tích từ trước vẫn được tính. Khi thi triển chiêu Trúc Cơ, hãy chọn đúng Kiếm Đạo.
+
+Mỗi hướng có ba tâm pháp để thử học lần lượt từ tầng 4, tầng 7 và Viên Mãn. Bạn có thể phối hợp chúng với tâm pháp cũ trong ba ô hiện có.
+
+| Hướng | Luyện Khí tầng 4 | Luyện Khí tầng 7 | Luyện Khí Viên Mãn |
+| --- | --- | --- | --- |
+| Kiếm Khí | Vạn Kiếm Đồng Nguyên | Kiếm Hải Vô Biên | Khí Quán Trường Hồng |
+| Kiếm Ảnh | Ảnh Bộ Vô Tung | Nhất Kích Tất Sát | Tàn Ảnh Hồi Phong |
+| Kiếm Cương | Kim Cương Kiếm Cốt | Tá Lực Đả Lực | Bất Động Kiếm Tâm |
+
 #### Biến thức, Kiếm Ý và Tuyệt kỹ
 
-Cả **13 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** của một chiêu, chọn chiêu đó trong Kiếm Phổ rồi chọn một Biến thức hoặc quay về **Gốc**. Mỗi bộ chiêu lưu lựa chọn riêng. Đợi 5 giây sau giao tranh để thay đổi. Ví dụ, Xuyên Tuyết với **Tụ Ý** cho thêm 10 Kiếm Ý, còn **Hồi Khí** hoàn thêm 2 chân khí.
+Cả **22 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** của một chiêu, chọn chiêu đó trong Kiếm Phổ rồi chọn một Biến thức hoặc quay về **Gốc**. Mỗi bộ chiêu lưu lựa chọn riêng. Đợi 5 giây sau giao tranh để thay đổi. Ví dụ, Xuyên Tuyết với **Tụ Ý** cho thêm 10 Kiếm Ý, còn **Hồi Khí** hoàn thêm 2 chân khí.
 
 | Võ kỹ | Điều kiện học | Biến thức | Tuyệt kỹ khi đủ 100 Kiếm Ý |
 | --- | --- | --- | --- |
-| Nhất Kiếm Cách Thế | Luyện Khí tầng 2 và 15 điểm Phá Phong Kiếm | Đoạn Không ưu tiên tụ lực, Vô Ảnh ưu tiên bấm nhanh | **Phá Giới** tăng 50% sát thương vết chém phát nổ |
-| Kiếm Dẫn Tinh Hà | Luyện Khí tầng 3 và 15 điểm Lưỡng Nghi Hồi Kiếm | Tinh Bạo tăng sát thương nổ, Hấp Tinh tăng lực hút | **Thiên Hà** tăng 25% lực hút và 40% sát thương nổ |
-| Vạn Kiếm Quy Tông | Luyện Khí tầng 5 và 60 điểm Ngự Kiếm Phi Hồng | Thiên Trụ tăng sức mạnh thần kiếm, Kiếm Vũ tăng sức mạnh bốn đợt đầu | **Thiên Môn** tăng 50% sát thương thần kiếm cuối |
+| Nhất Kiếm Cách Thế | Luyện Khí tầng 5 và 15 điểm Phá Phong Kiếm | Đoạn Không ưu tiên tụ lực, Vô Ảnh ưu tiên bấm nhanh | **Phá Giới** tăng 50% sát thương vết chém phát nổ |
+| Kiếm Dẫn Tinh Hà | Luyện Khí tầng 7 và 15 điểm Lưỡng Nghi Hồi Kiếm | Tinh Bạo tăng sát thương nổ, Hấp Tinh tăng lực hút | **Thiên Hà** tăng 25% lực hút và 40% sát thương nổ |
+| Vạn Kiếm Quy Tông | Luyện Khí Viên Mãn và 60 điểm Ngự Kiếm Phi Hồng | Thiên Trụ tăng sức mạnh thần kiếm, Kiếm Vũ tăng sức mạnh bốn đợt đầu | **Thiên Môn** tăng 50% sát thương thần kiếm cuối |
 
 - Kiếm Khí trúng đích cho 6 Kiếm Ý mỗi thức, Xuyên Tuyết cộng thêm 12. Cả chuỗi ba thức cho 30. Chặn thành công bằng Kiếm Khí Hộ Thể cho 20. Các võ kỹ khác cho 12 khi trúng đích. Trúng vùng chính xác cộng 6, trúng mục tiêu thứ hai cộng 4, mỗi thưởng tính một lần mỗi chiêu.
 - Online chỉ tích Kiếm Ý từ đòn thực chiến do máy chủ xác nhận. Ngoại tuyến có thể thử trên cọc. Gục sẽ mất Kiếm Ý.
@@ -174,7 +198,7 @@ Cả **13 võ kỹ** đều có hai Biến thức. Khi đạt **60 điểm** c�
 
 #### Cây kỹ năng và Căn Cơ
 
-Kiếm Phổ mở thẳng vào **cây kỹ năng**: hàng là nhánh (Kiếm Thuật, Ngự Kiếm, Kiếm Trận, Hộ Kiếm, Trọng Kiếm, Kỳ Ngộ, Tâm Pháp), cột là phẩm giai (Hoàng, Huyền, Địa, Thiên; Tiên và Thần giai gấp lại). Mỗi nút hiện phẩm, ngưỡng thử và **tỷ lệ ngộ** theo tu vi hiện tại (xanh trên 60%, vàng 25–60%, đỏ dưới 25%). Nút **Sắp mở** là 15 võ kỹ đã thiết kế, bấm vào để xem trước. Bấm **Dạng danh sách** để về kiểu cũ.
+Trong **Cây kỹ năng**, dùng bộ lọc **Theo Kiếm Đạo** để xem các chiêu gợi ý cùng những chiêu phải học trước. Khi chọn một nút, đường sáng chỉ các bước cần luyện. Dùng **Võ kỹ**, **Tâm pháp** hoặc **Căn Cơ** để xem toàn bộ từng nhóm. Mục **Xem trước · Kiếm Tu** còn 7 võ kỹ mang nhãn **Sắp mở**.
 
 **Tham Ngộ.** Trừ ba bí kíp nhập môn (Kiếm Khí, Phá Phong Kiếm, Dẫn Khí Quy Kiếm), mọi bí kíp phải tham ngộ: mỗi lần tốn Linh thạch theo phẩm và 20% Chân khí tối đa, có tỷ lệ thành công.
 
@@ -184,7 +208,7 @@ Kiếm Phổ mở thẳng vào **cây kỹ năng**: hàng là nhánh (Kiếm Thu
 - Tỷ lệ dưới 15% mà thất bại thì có thể **tẩu hỏa nhập ma**: 5 phút không tham ngộ được.
 - Ngộ trước mốc **phát huy đủ** thì bị **Lực bất tòng tâm**: uy lực từ 60% tăng dần lên 100%, tốn Chân khí thêm tới 30%. Chiêu đã học trước bản Tham Ngộ giữ nguyên uy lực.
 
-Khi chơi online, máy chủ gieo kết quả (`/api/loot`, `comprehend`) và giữ Tâm Đắc, ngộ tính; bản lưu trình duyệt không tự thêm được chiêu. Từ Trúc Cơ trở lên, cùng Thể Tu và Phù Tu, hiện **Chưa khai mở**.
+Khi chơi online, máy chủ gieo kết quả (`/api/loot`, `comprehend`) và giữ Tâm Đắc, ngộ tính cùng danh sách chiêu đã học.
 
 Thẻ **Căn Cơ** chứa kỹ năng dùng cho mọi loại tu. Căn Cơ cũng qua Tham Ngộ nhưng rất dễ ngộ. Năm Căn Cơ thụ động luôn bật sau khi học, không chiếm ô. Ba thuật chủ động gán vào ô 2–8 như võ kỹ, không có thông thạo hay Biến thức.
 
@@ -199,7 +223,7 @@ Thẻ **Căn Cơ** chứa kỹ năng dùng cho mọi loại tu. Căn Cơ cũng q
 | Truy Phong Bộ | Luyện Khí tầng 3, bài Lướt qua sân gỗ hoặc 15 điểm Phá Phong Kiếm | Lướt tốn 18 thể lực thay vì 20 |
 | Cố Bản Bồi Nguyên | Luyện Khí tầng 4 | +3% Máu tối đa |
 
-Khi chơi online, máy chủ kiểm tra đã học và hồi chiêu rồi tự tính khiên và hồi máu. Xem [kế hoạch cây kỹ năng](docs/cay-ky-nang.md), [dữ liệu cây](src/skills/skill-tree.js), [Tham Ngộ](src/skills/comprehension.js), [15 võ kỹ đã thiết kế](src/skills/sword-designs.js) và [Căn Cơ](src/skills/foundation-skills.js).
+Khi chơi online, máy chủ kiểm tra đã học và hồi chiêu rồi tự tính khiên và hồi máu. Xem [kế hoạch cây kỹ năng](docs/cay-ky-nang.md), [dữ liệu cây](src/skills/skill-tree.js), [Tham Ngộ](src/skills/comprehension.js), [võ kỹ Kiếm Đạo](src/skills/dao-catalog.js), [7 võ kỹ xem trước](src/skills/sword-designs.js) và [Căn Cơ](src/skills/foundation-skills.js).
 
 ### Ngắm chiêu Kiếm Tu
 
@@ -207,6 +231,8 @@ Giữ phím số của chiêu, di chuột đến đích rồi nhả phím. Bạn
 
 | Chiêu | Cách ngắm |
 | --- | --- |
+| Truy Tinh Kiếm, Kinh Hồng Nhất Thuấn | Chọn một địch trong tầm. Giữ địch trong tầm đến khi chiêu chạm mục tiêu. |
+| Lưu Tinh Kiếm, Phong Lôi Bộ Kiếm, Thiên Hà Đảo Quyển | Chọn hướng đâm, lướt hoặc cuộn dòng kiếm. |
 | Phá Phong Kiếm, Thiên Kiếm Trảm | Chọn hướng lao hoặc hướng bổ kiếm. Mũi tên lao dừng trước vật cản. |
 | Thiên Kiếm Liệt Địa, Kim Lang Phệ | Chọn tâm đánh trong vòng nét đứt. Có thể đón đường kẻ địch. |
 | Ngự Kiếm Phi Hồng | Đưa tâm ngắm lên mục tiêu đến khi hiện khung xanh rồi thả. |

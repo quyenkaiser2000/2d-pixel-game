@@ -56,7 +56,7 @@ export function swordDomainFlight(cast, t) {
 }
 
 export function swordDomainContains(center, target) {
-  return Math.hypot(target.x-center.x,target.y-center.y)<=swordDomainEffect.radius;
+  return Math.hypot(target.x-center.x,target.y-center.y)<=swordDomainEffect.radius*(center.scale ?? 1);
 }
 
 /**
@@ -64,8 +64,8 @@ export function swordDomainContains(center, target) {
  * update(dt, targets, hooks): targets là {key, x, y}; hooks.pulse(target, index, first) mỗi nhịp chém trúng
  * (first là lần đầu người đó bị chém trong lần thi triển này: choáng), hooks.explode(caught) một lần khi nổ.
  */
-export function createSwordDomainCast({x, y, direction = 2, id = 0, owner = 'local'}) {
-  const cast = {id, owner, direction, x, y, point:{x,y}, t:0, pulsed:0, struck:new Set(), exploded:false};
+export function createSwordDomainCast({x, y, scale=1, direction = 2, id = 0, owner = 'local'}) {
+  const cast = {id, owner, direction, x, y, point:{x,y,scale}, t:0, pulsed:0, struck:new Set(), exploded:false};
   const inside = candidate => swordDomainContains(cast.point,candidate);
 
   cast.update = (dt, targets = [], hooks = {}) => {

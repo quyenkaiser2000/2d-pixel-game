@@ -57,10 +57,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
     targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
       (lockedCamp && directionFromVector(lockedCamp.x-hero.x,lockedCamp.y-hero.y)),
-    hitEnemy:(technique,axis,huntOnly)=>{
+    hitEnemy:(technique,axis,huntOnly,impact)=>{
       if (serverWolf) pvp.hitWolf(technique);
-      const wolfHit=!serverWolf && enemy.hitWolf(technique,axis);
-      const hits=hitCampWithSword(technique,axis);
+      const wolfHit=!serverWolf && enemy.hitWolf(technique,axis,impact);
+      const hits=hitCampWithSword(technique,axis,impact);
       if (wolfHit) hits.push('wolf');
       return pvp.hitPlayers(technique,axis,huntOnly) || hits;
     },
@@ -81,8 +81,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     onlineHealth:pvp.online,
     announceMoonSword:pvp.announceMoonSword,
     announceHeavenSword:pvp.announceHeavenSword,
+    announceDao:pvp.announceDao,daoActor:pvp.daoActor,
     announceSwordArt:pvp.announceSwordArt, swordArtVictim:pvp.swordArtVictim, swordArtAtlas:atlases.swordArtAtlas,
     swordImpactAtlas:atlases.swordImpactAtlas,
+    daoAtlases:{khi:atlases.daoKhi,anh:atlases.daoAnh,cuong:atlases.daoCuong},
     beginRiftCharge:pvp.beginRiftCharge, cancelRiftCharge:pvp.cancelRiftCharge,
     announceGoldenWolf:pvp.announceGoldenWolf, goldenWolfArt:atlases.goldenWolfArt,
     goldenWolfSeal:atlases.goldenWolfSeal, goldenWolfImpact:atlases.goldenWolfImpact,
@@ -157,7 +159,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       if (control?.stun || control?.launch) camps.stagger(mob,Math.max(control.stun ?? 0,control.launch ?? 0));
       return landed;
     }
-    return {key:mob.id,x:mob.x,y:mob.y,radius:12,
+    return {key:mob.id,x:mob.x,y:mob.y,direction:mob.faceX,radius:12,hp:mob.hp,maxHp:mob.maxHp,
       pull:point=>camps.pull(mob,point),
       hit:(multiplier,_axis,control)=>hit(multiplier,control),
       hitDirect:(multiplier,opening,_axis,control)=>hit(multiplier,control,true,opening),
@@ -186,7 +188,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     return targets;
   }
 
-  function hitCampWithSword(technique,axis) {
+  function hitCampWithSword(technique,axis,impact) {
     const hits=[];
     for (const mob of camps.mobs) {
       if (!camps.active(mob)) continue;
@@ -194,7 +196,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
       const forward=dx*axis.x+dy*axis.y;
       const side=dx*axis.lx+dy*axis.ly;
       if (forward>=-4 && forward<=technique.reach*directionReach(axis) && Math.abs(side)<=technique.lane+4) {
-        if (damageCamp(mob,technique.damageMultiplier,true)) hits.push(mob.id);
+        if (damageCamp(mob,impact(mob).multiplier,true)) hits.push(mob.id);
       }
     }
     return hits;
@@ -208,7 +210,7 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     }
     if (hero.jumpHeight>7) return;
     const damage=calculateHitDamage(1,attack,hero.player.stats.defense,{defenderRoots:combat.activeSpiritRoots()});
-    const raw=combat.absorbMonsterDamage(damage);
+    const raw=combat.absorbMonsterDamage(damage,{attackerId:mob.id,reflect:amount=>camps.hit(mob,amount)});
     const remaining=Math.min(hero.hp,localArtifact ? localArtifact.onGuard(raw) : raw);
     if (!remaining) {
       hero.combatTip={text:'Miễn nhiễm',at:performance.now()};

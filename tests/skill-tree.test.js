@@ -8,7 +8,7 @@ import {getSkillGrade} from '../src/skills/skill-grades.js';
 
 const catalog = getSkillCatalog('kiem-tu');
 
-test('Cây Kiếm Tu chứa đủ mọi chiêu đang có và 15 võ kỹ đã thiết kế, không trùng nút', () => {
+test('Cây Kiếm Tu chứa đủ mọi chiêu đang có và 7 võ kỹ đã thiết kế, không trùng nút', () => {
   const nodes = skillTreeNodes('kiem-tu');
   const ids = nodes.map(node => node.id);
   assert.equal(new Set(ids).size, ids.length);
@@ -16,7 +16,7 @@ test('Cây Kiếm Tu chứa đủ mọi chiêu đang có và 15 võ kỹ đã th
   const sword = [...catalog.filter(skill => skill.path !== 'can-co'), ...swordPassives].map(skill => skill.id);
   assert.deepEqual(new Set(live), new Set(sword));
   const designed = nodes.filter(node => node.status === 'designed');
-  assert.equal(designed.length, 15);
+  assert.equal(designed.length, 7);
   assert.deepEqual(new Set(designed.map(node => node.id)), new Set(swordDesigns.map(item => item.id)));
   assert.ok(nodes.filter(node => node.status === 'planned').length >= 20);
   assert.equal(swordTree.length, 7);
@@ -76,5 +76,5 @@ test('Mỗi võ kỹ thiết kế có mô tả, biến số và nguồn; chiêu 
     assert.ok(item.profile.gate <= item.profile.mark && item.profile.mark <= item.profile.full, item.id);
     if (item.hidden) assert.ok(item.hint, item.id);
   }
-  assert.equal(new Set(swordDesigns.map(item => item.branch)).size >= 6, true);
+  assert.deepEqual(new Set(swordDesigns.map(item => item.branch)), new Set(['kiem-thuat', 'kiem-tran', 'trong-kiem', 'ky-ngo']));
 });

@@ -1,3 +1,4 @@
+import {daoAim} from './dao-combat.js';
 import {traceWalk} from '../engine/walk-collision.js';
 import {validGroundAim} from './ground-aim.js';
 import {flyingSwordEffect} from './flying-sword.js';
@@ -19,7 +20,9 @@ const profiles={
 };
 
 export function swordAimProfile(action) {
-  return Object.hasOwn(profiles,action) ? profiles[action] : undefined;
+  if (Object.hasOwn(profiles,action)) return profiles[action];
+  const dao=daoAim(action);
+  if (dao && dao.type!=='self') return {kind:dao.type,range:dao.range,lane:dao.lane};
 }
 
 const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
@@ -88,7 +91,7 @@ export function createSwordAim(hero,world,targets,lock,riftAxis) {
       }
       const reach=rift ? riftRange(aim.charge) : range;
       const x=axis.x*reach, y=axis.y*reach;
-      const end=rift ? traceWalk(world.canWalk,hero.x,hero.y,x,y,1)
+      const end=rift || action==='phong-loi-bo-kiem' ? traceWalk(world.canWalk,hero.x,hero.y,x,y,1)
         : action==='sword-lunge' ? traceWalk(world.canWalk,hero.x,hero.y,x,y)
         : {x:hero.x+x,y:hero.y+y};
       return {...aim,axis,end,valid:Math.hypot(end.x-hero.x,end.y-hero.y)>=2};

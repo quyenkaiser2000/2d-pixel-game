@@ -16,7 +16,7 @@ const damage=multiplier=>calculateHitDamage(multiplier,stats.attack,stats.defens
 const hits=peer=>peer.inbox.filter(event=>event.t==='hit');
 
 // Keep network I/O and server ticks real, but advance the game clock at exact skill beats.
-async function room(t,map='sa-mac',startY=600,firstStep=3000) {
+async function room(t,map='sa-mac',startY=600,firstStep=3000,profiles={}) {
   let now=Date.now();
   t.mock.method(Date,'now',()=>now);
   const dungeon=map==='dong-bang-mach';
@@ -24,7 +24,7 @@ async function room(t,map='sa-mac',startY=600,firstStep=3000) {
   const presence=attachPresence(server,req=>{
     const name=req.headers['x-test-account'];
     return {name,stats,accountId:name,play:dungeon?{}:undefined,
-      learnedSkills:name==='caster'?Object.values(swordArts).map(skill=>skill.id):[swordGuardSkillId]};
+      learnedSkills:name==='caster'?Object.values(swordArts).map(skill=>skill.id):[swordGuardSkillId],...profiles[name]};
   },dungeon ? {
     play:async()=>({status:200}),
     dungeonRun:async name=>({id:name==='other'?'outside':'inside',enteredAt:now,expiresAt:now+60_000,
@@ -172,4 +172,148 @@ test('Đường lướt và lực hút dừng ở vật cản, mẫu đi bộ c�
   const acknowledged={x:58,y:10,pull:pull.q};
   reconcilePull(victim,acknowledged,180);
   assert.equal(acknowledged.x,58);
+});
+
+function disciple(dao,learnedSkills,passives=[]) {
+  return {learnedSkills,cultivationPoints:11,sword:{dao,passives,
+    mastery:{'ngu-kiem-phi-hong':60,'kiem-khi-ho-the':60,'tang-phong-bo':60}}};
+}
+const daoEvent=(action,x=570,rest={})=>({t:'dao',action,c:1,x,y:600,...rest});
+
+test('Truy Tinh xác minh mục tiêu, chiêu đã học và hồi chiêu. Gương chỉ phản một phi kiếm',async t=>{
+  const skill='truy-tinh-kiem',mirror='thuy-kinh-hoi-phong';
+  const {caster,target,other,ids,step}=await room(t,'sa-mac',600,3000,{
+    caster:disciple('khi',[skill,'kinh-hong-nhat-thuan'],['kiem-hai-vo-bien']),
+    target:disciple('cuong',[mirror])
+  });
+  target.send(daoEvent(mirror));
+  await caster.next(e=>e.action===mirror);
+  caster.send(daoEvent('constructor'));
+  caster.send(daoEvent('tam-tai-phi-kiem'));
+  caster.send(daoEvent('kinh-hong-nhat-thuan',570,{targetId:ids.target}));
+  caster.send(daoEvent(skill,570,{targetId:'no-such-actor'}));
+  caster.send(daoEvent(skill,570,{targetId:ids.target,c:5,damage:9999,form:'focus',scale:7}));
+  const cast=await other.next(e=>e.t==='dao');
+  assert.equal(cast.action,mirror);
+  const accepted=await other.next(e=>e.t==='dao');
+  assert.deepEqual([accepted.action,accepted.c,accepted.targetId,accepted.scale,accepted.form],[skill,5,ids.target,1.15,null]);
+  await step(179);
+  assert.equal(hits(caster).length,0);
+  await step(1);
+  assert.deepEqual(hits(caster).map(e=>[e.s,e.dmg]),[[skill,0],['dao-reflect',damage(.65)]]);
+  await target.next(e=>e.t==='dao-status' && e.reflect===damage(.65) && e.stacks===3 && !e.defense);
+  await step(860);
+  assert.deepEqual(hits(caster).map(e=>e.dmg),[0,damage(.65),damage(.65),damage(.65)]);
+  assert.equal(other.inbox.filter(e=>e.action==='dao-hit').length,3);
+  caster.send(daoEvent(skill,570,{targetId:ids.target,c:6}));
+  await step(1000);
+  assert.equal(other.inbox.some(e=>e.t==='dao' && e.action===skill),false);
+  assert.equal(caster.inbox.filter(e=>e.t==='sword-practice' && e.skill===skill).length,1);
+});
+
+test('Bàn Thạch có thể nhả sớm, chỉ giảm và phản đòn trong thời gian giữ',async t=>{
+  const skill='luu-tinh-kiem',guard='ban-thach-kiem-the';
+  const {caster,target,ids,step}=await room(t,'sa-mac',600,3000,{
+    caster:disciple('anh',[skill]),target:disciple('cuong',[guard])
+  });
+  target.send(daoEvent(guard));
+  await caster.next(e=>e.action===guard);
+  caster.send(daoEvent(skill));
+  await target.next(e=>e.action===skill);
+  await step(110);
+  target.send(daoEvent(guard,570,{phase:'release'}));
+  await caster.next(e=>e.action===guard && e.phase==='release');
+  await step(270);
+  const raw=damage(.9),reduction=Math.round(raw*.4);
+  assert.deepEqual(hits(caster).filter(e=>e.v===ids.target).map(e=>e.dmg),[raw-reduction,raw,raw]);
+  assert.deepEqual(hits(caster).filter(e=>e.s==='dao-reflect').map(e=>e.dmg),[Math.floor(reduction/2)]);
+});
+
+test('Phong Lôi đi ba bước thật. Kinh Hồng tiêu Ảnh Ấn trên đúng đối thủ, không nhận sát thương từ gói tin',async t=>{
+  const move='phong-loi-bo-kiem',finish='kinh-hong-nhat-thuan';
+  const {caster,other,ids,step}=await room(t,'sa-mac',600,3000,{caster:disciple('anh',[move,finish])});
+  caster.send(daoEvent(move,668));
+  await other.next(e=>e.action===move);
+  caster.move(668); // prediction must not double the distance
+  await step(470);
+  const steps=other.inbox.filter(e=>e.action==='dao-step');
+  assert.deepEqual(steps.map(e=>e.x),[556,612,668]);
+  assert.deepEqual(caster.inbox.filter(e=>e.move).map(e=>e.move.x),[556,612,668]);
+  const marks=(await caster.next(e=>e.t==='dao-status' && e.marks.some(m=>m.id===ids.target))).marks;
+  caster.send(daoEvent(finish,570,{targetId:ids.target,multiplier:9999}));
+  await other.next(e=>e.action===finish);
+  await step(140);
+  const struck=hits(caster).find(e=>e.s===finish);
+  const count=marks.find(e=>e.id===ids.target).count;
+  assert.equal(struck.v,ids.target);
+  assert.equal(struck.critical,true);
+  assert.equal(struck.dmg,damage(3.8*(1+.1*count)*1.5));
+  assert.ok(caster.inbox.filter(e=>e.t==='dao-status').at(-1).marks.every(m=>m.id!==ids.target));
+});
+
+test('Tam Tài đánh boss đúng nhịp trong phòng, không đánh người cùng đội hoặc phát hiệu ứng lọt phòng',async t=>{
+  const skill='tam-tai-phi-kiem';
+  const {caster,target,other,step}=await room(t,'dong-bang-mach',600,3000,{caster:disciple('khi',[skill])});
+  caster.send(daoEvent(skill,iceBoss.home.x,{y:iceBoss.home.y}));
+  await target.next(e=>e.action===skill);
+  assert.equal((await step(179)).iceBoss.hp,iceBoss.maxHp);
+  assert.ok((await step(1)).iceBoss.hp<iceBoss.maxHp);
+  await target.next(e=>e.action==='dao-hit' && e.targetId===iceBoss.id && e.index===0);
+  await caster.next(e=>e.t==='dao-status' && e.stacks===1);
+  await caster.next(e=>e.t==='sword-practice' && e.skill===skill && e.points===3);
+  assert.equal(other.inbox.some(e=>e.t==='dao' || e.iceBoss?.hp<iceBoss.maxHp),false);
+  assert.equal(hits(caster).length,0);
+});
+
+test('Đỡ đúng lúc bằng Hộ Thể cũ nạp ba tầng cho Trấn Kiếm. Một lần tung chiêu tiêu đúng một lần',async t=>{
+  const skill='kim-cuong-tran-kiem';
+  const {caster,target,ids,step}=await room(t,'sa-mac',600,3000,{
+    caster:disciple('anh',['luu-tinh-kiem']),target:disciple('cuong',[skill,swordGuardSkillId])
+  });
+  target.send({t:'grc'});
+  await caster.next(e=>e.t==='grd' && e.on);
+  caster.send(daoEvent('luu-tinh-kiem'));
+  await target.next(e=>e.action==='luu-tinh-kiem');
+  await step(380);
+  assert.equal(hits(caster).some(e=>e.v===ids.target),false);
+  await target.next(e=>e.t==='dao-status' && e.stacks===3);
+  target.send(daoEvent(skill));
+  await caster.next(e=>e.action===skill);
+  await step(450);
+  assert.deepEqual(hits(caster).filter(e=>e.s===skill).map(e=>e.dmg),[damage(3.2*1.3),damage(3.2*1.3)]);
+  assert.equal(target.inbox.filter(e=>e.t==='dao-status').at(-1).stacks,0);
+});
+
+test('Kiếm Khí dùng chung các chiêu cũ và mới, đủ năm tầng tạo đúng một mưa kiếm không tự tích lại',async t=>{
+  const wave='thien-ha-dao-quyen', chase='truy-tinh-kiem', orbit='tam-tai-phi-kiem';
+  const {caster,target,ids,step}=await room(t,'sa-mac',600,3000,{
+    caster:disciple('khi',[wave,'van-kiem-quy-tong',chase,orbit],['van-kiem-dong-nguyen','khi-quan-truong-hong'])
+  });
+  caster.send(daoEvent(wave,710));
+  await target.next(e=>e.action===wave);
+  await step(5000);
+  const stacks=()=>caster.inbox.filter(e=>e.t==='dao-status').at(-1).stacks;
+  assert.equal(stacks(),2);
+  assert.equal(target.inbox.filter(e=>e.t==='sword-pull').length,10);
+  caster.cast('myriad-swords',2,650);
+  await target.next(e=>e.action==='myriad-swords');
+  await step(3000);
+  assert.equal(stacks(),4);
+  caster.send(daoEvent(chase,650,{targetId:ids.target}));
+  await target.next(e=>e.action===chase);
+  await step(1100);
+  assert.equal(stacks(),5);
+  caster.send(daoEvent(orbit,500));
+  await target.next(e=>e.action===orbit);
+  await step(180);
+  const rain=await caster.next(e=>e.t==='dao-status' && e.rain);
+  assert.equal(rain.refundQi,7);
+  assert.equal(rain.stacks,0);
+  const count=hits(caster).length;
+  await step(179);
+  assert.equal(hits(caster).length,count);
+  await step(1);
+  assert.deepEqual(hits(caster).slice(count).map(e=>e.dmg),[damage(1),damage(1)]);
+  assert.equal(target.inbox.filter(e=>e.action==='dao-rain').length,1);
+  assert.equal(caster.inbox.filter(e=>e.t==='sword-practice' && e.skill===orbit && e.points>0).length,1);
 });

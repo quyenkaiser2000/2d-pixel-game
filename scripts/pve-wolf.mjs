@@ -1,3 +1,4 @@
+import {pveSwordOffense} from './sword-dao.mjs';
 import {allies,recordTeamHit} from './field-party.mjs';
 import {recordImpact} from '../src/effects/battle-readout.js';
 import {calculateHitDamage} from '../src/skills/combat-stats.js';
@@ -56,6 +57,8 @@ export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn)
       },
       rank,onHurt:damage=>actor && hurt(actor,damage,clock),
       onDefeat:()=>{respawnAt=clock+30_000;},
+      onSword:(wolf,multiplier,stats)=>pveSwordOffense(actor,
+        {id:'wolf',x:wolf.x,y:wolf.y,hp:wolf.hp,maxHp:stats.maxHp},multiplier),
       onStrike:(wolf,raw,stats)=>artifactStrike(actor,wolf,clock,raw,stats.defense,stats.maxHp),
       onElementHit(burn,calculate) {
         const source=actor;
@@ -218,6 +221,15 @@ function createWolfBattle(player,{withActor,targetFor,targetAt,enemy}) {
     return withActor(player,now,()=>enemy().hitWolf(technique,directions[pose[1]]));
   }
 
-  return {tick,strike,cast,targetAt,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),target:()=>select('flyingSwordTarget'),
+  function reflect(amount,now) {
+    const life=enemy();
+    if (!life.wolf.hp || player.health.deadUntil) return;
+    withActor(player,now,()=>{
+      life.wolf.critical=false;
+      life.damageWolf(amount);
+    });
+  }
+
+  return {tick,strike,cast,targetAt,reflect,guardDamage:body.guardDamage,stun:duration=>enemy().stun(duration),target:()=>select('flyingSwordTarget'),
     domain:()=>select('domainTarget'),qi:()=>hero.qi,restoreQi:amount=>{hero.qi=Math.min(player.stats.maxQi,hero.qi+amount);}};
 }

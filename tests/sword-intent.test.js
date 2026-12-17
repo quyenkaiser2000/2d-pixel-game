@@ -25,7 +25,7 @@ function select(hero, id, form) {
   assert.ok(sword.selectForm(id, form));
 }
 
-test('Mỗi võ kỹ có hai Biến thức khác tên, chỉ ba bí kíp mới có Tuyệt kỹ', () => {
+test('Mỗi võ kỹ có hai Biến thức khác tên, chỉ ba bí kíp dùng 100 Kiếm Ý để thi triển Tuyệt kỹ', () => {
   assert.equal(swordFormThreshold, masteryThresholds[2]);
   const names = new Set();
   for (const id of swordActive) {
@@ -36,12 +36,12 @@ test('Mỗi võ kỹ có hai Biến thức khác tên, chỉ ba bí kíp mới c
       names.add(f.name);
     }
   }
-  assert.equal(names.size, 26);
+  assert.equal(names.size, 2 * swordActive.length);
   assert.deepEqual(new Set(swordActive.filter(swordUltimate)), new Set(Object.values(swordArts).map(s => s.id)));
   assert.deepEqual(swordForms('vo-danh'), []);
 });
 
-test('Tham ngộ ba võ kỹ mới cần đủ ngưỡng tu vi và thông thạo chiêu tiền đề', () => {
+test('Tham ngộ ba võ kỹ có Tuyệt kỹ cần đủ ngưỡng tu vi và thông thạo chiêu tiền đề', () => {
   const sure = {roll:() => 0};
   // gate: điểm tu vi tối thiểu. Luyện Khí tầng n là cultivationTiers[n-1], Viên Mãn là cultivationTiers[9].
   for (const [skill, gate, prerequisite, xp] of [

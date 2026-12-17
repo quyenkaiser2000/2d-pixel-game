@@ -440,7 +440,8 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         const respawn = accountApi.pendingRespawn?.(account.id);
         const live = accountApi.livePosition?.({accountId:account.id});
         const progress = {...body.progress, location:respawn ? {...respawn} : live ?? null};
-        const {revision, status, corrected} = await store.save(digest, body.revision, progress, tab);
+        const swordLocked = accountApi.swordLocked?.(account.id);
+        const {revision, status, corrected} = await store.save(digest, body.revision, progress, tab, {swordLocked});
         playError(status);
         if (status === 409) throw new RequestError(409, 'Tiến độ đã được lưu từ nơi khác. Hãy tải lại game.');
         send(res, 200, {revision, ...(corrected && {corrected})});

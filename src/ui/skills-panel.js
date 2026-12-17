@@ -13,6 +13,7 @@ import { bindTalismanPanel } from './talisman-panel.js';
 import { bindSkillDrag } from './skill-drag.js';
 import { formatRootPercent, spiritRootEffectText } from './spirit-root-text.js';
 import { bindSkillTree } from './skill-tree-panel.js';
+import { bindSwordDao, daoCastRequirement, renderDaoTip } from './sword-dao-panel.js';
 import { foundationPathId, isFoundationSkill } from '../skills/foundation-skills.js';
 import { cultivationPoints, pointsLabel } from '../skills/skill-grades.js';
 import { backlashLeft, comprehensionInsight, comprehensionRules, comprehensionWit, witText } from '../skills/comprehension.js';
@@ -104,7 +105,7 @@ function rootPassiveChip(profile, id, primaryId, modifiers) {
 }
 
 export function bindSkillsPanel(panel, {
-  assignSkill, learnSkill, assignPassive, switchSwordPreset, selectSwordForm, canEditSword, practicePath, setPracticePath
+  assignSkill, learnSkill, assignPassive, switchSwordPreset, selectSwordForm, selectSwordDao, canEditSword, practicePath, setPracticePath
 }) {
   panel.classList.add('skills-panel');
   panel.innerHTML = `
@@ -144,6 +145,7 @@ export function bindSkillsPanel(panel, {
               </div>
             </div>
             <p class="skills-source"><strong>Nguồn học</strong> <span data-skills-source></span></p>
+            <p class="dao-tip" data-dao-tip hidden></p>
             <p class="skills-note" data-skills-note hidden></p>
             <p class="skills-note skills-power" data-skills-outgrown hidden></p>
             <ul class="skills-requirements" data-skills-requirements aria-label="Điều kiện học"></ul>
@@ -222,10 +224,11 @@ export function bindSkillsPanel(panel, {
             <h3 id="skills-bar-heading">Võ kỹ</h3>
             <div class="skills-tabs" role="group" aria-label="Bộ chiêu đã lưu">
               ${[0,1,2].map(index => `
-                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
+                <button type="button" data-skill-loadout="${index}" title="Lần đầu chọn sẽ sao chép bộ đang dùng. Mỗi bộ lưu riêng Kiếm Đạo, võ kỹ, tâm pháp và biến thức.">Bộ ${index + 1}</button>
               `).join('')}
             </div>
           </div>
+          <div class="dao-loadout" data-dao-loadout></div>
           <ol class="skills-hotbar" aria-label="Thanh kỹ năng">
             ${slots.map(slot => `
               <li><button type="button" data-skill-slot="${slot}"><span class="skills-art" aria-hidden="true"></span><strong></strong><kbd>${slot}</kbd></button></li>
@@ -326,6 +329,24 @@ export function bindSkillsPanel(panel, {
     onOpen() { showPage('book'); }
   });
   const categoryOf = id => isFoundationSkill(id) ? 'foundation' : 'active';
+  const dao = bindSwordDao(find('[data-dao-loadout]'), {
+    selectSwordDao, canEditSword, practicePath,
+    entries: kind => studyEntries(player, kind),
+    onChange(message) {
+      select(selectedId);
+      setText(status, message);
+    },
+    onStudy(id, kind) {
+      selectedId = id;
+      category = kind;
+      showPage('book');
+      list.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+    },
+    onTree(id) {
+      page = 'tree';
+      tree.showDao(id);
+    }
+  });
 
   let player;
   let selectedId = 'kiem-khi';
@@ -411,7 +432,7 @@ export function bindSkillsPanel(panel, {
       : byCharge ? ' Sát thương tăng theo thời gian giữ.'
       : repeats > 1 || rows[0].count > 1 ? ' Bảng ghi sát thương từng nhịp.' : '';
     setText(damageNote, (preview ? 'Tuyệt kỹ · ' : '') + 'Ước tính với mục tiêu có 0 phòng ngự.' + condition);
-    damageTotal.hidden = hits.length === 1 || byArea || byCharge;
+    damageTotal.hidden = (hits.length === 1 && !(rows[0].count > 1)) || byArea || byCharge;
     if (damageTotal.hidden) return;
     const total = hits.reduce((sum, hit, index) => sum + hit * (rows[index].count ?? (index === 0 ? repeats : 1)), 0);
     setText(damageTotalLabel, action === 'basic-attack' ? 'Tổng sát thương' : 'Tổng nếu trúng mọi nhịp');
@@ -460,6 +481,7 @@ export function bindSkillsPanel(panel, {
     setText(outgrown, weak ? `Lực bất tòng tâm: uy lực còn ${Math.round(entry.power * 100)}%, tốn Chân khí hơn. Phát huy đủ ở ${entry.fullAt}.` : '');
     renderComprehension(entry);
     setText(find('[data-skills-source]'), source);
+    renderDaoTip(find('[data-dao-tip]'), player, skill);
     tip.hidden = Boolean(mastery) || !practice;
     setText(tip, practice);
     note.hidden = learned || canLearn || canComprehend;
@@ -515,7 +537,7 @@ export function bindSkillsPanel(panel, {
       art.dataset.skillIcon = listed.icon ?? '';
       label.textContent = listed.name;
       state.className = 'skills-entry-state';
-      state.textContent = skillState(entry);
+      state.textContent = (learned && daoCastRequirement(player, listed)) || skillState(entry);
       button.append(art, label, state);
       if (draggable) {
         const handle = document.createElement('span');
@@ -558,6 +580,7 @@ export function bindSkillsPanel(panel, {
       setText(status, '');
     }
     if (page === 'build') {
+      dao.render(player);
       // Include active Căn Cơ skills in the same pool as other movable skills.
       activeEntries = studyEntries(player, 'book');
       const choices = passive ? entries.filter(entry => entry.learned) : activeEntries.filter(canMoveSkill);
@@ -605,8 +628,9 @@ export function bindSkillsPanel(panel, {
         setText(touchKeys, state);
       } else if (slot) {
         const charge = skill.action === 'rift-slash';
-        setText(keys, charge ? `Giữ phím ${slot}` : skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
-        setText(touchKeys, charge ? `Giữ ô ${slot}` : `Chạm ô ${slot}`);
+        const toggle = skill.action === 'ban-thach-kiem-the';
+        setText(keys, charge ? `Giữ phím ${slot}` : toggle ? `${slot} · Nhấn lại để hạ thế` : skill.action === 'basic-attack' ? `${slot} · J` : String(slot));
+        setText(touchKeys, charge ? `Giữ ô ${slot}` : toggle ? `Ô ${slot} · Chạm lại để hạ thế` : `Chạm ô ${slot}`);
       }
       qiCostRow.hidden = skill.kind !== 'active' || !Number.isFinite(skill.qiCost);
       cooldownRow.hidden = !Number.isFinite(skill.cooldown);
@@ -636,8 +660,8 @@ export function bindSkillsPanel(panel, {
     backlash.hidden = !wait;
     setText(backlash, wait ? `Tẩu hỏa nhập ma · còn ${Math.ceil(wait / 60000)} phút` : '');
     combatLock.hidden = canEdit;
-    setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu, tâm pháp hoặc biến thức.'
-      : 'Quay về Kiếm Tu để đổi bộ chiêu, tâm pháp và biến thức.');
+    setText(combatLock, practicePath() === 'sword' ? 'Khi giao chiến, không thể đổi bộ chiêu, Kiếm Đạo, tâm pháp hoặc biến thức.'
+      : 'Quay về Kiếm Tu để đổi bộ chiêu, Kiếm Đạo, tâm pháp và biến thức.');
     for (const [index, button] of loadouts.entries()) {
       button.setAttribute('aria-pressed', String(player.skillBook.sword.preset === index));
       button.disabled = !canEdit;
@@ -648,6 +672,8 @@ export function bindSkillsPanel(panel, {
       const isFixed = equipped?.fixedSlot === number;
       const available = assigning && !passive && player.skillBook.canAssignSlot(number) && number !== slot;
       const label = equipped ? equipped.name : 'Trống';
+      const requirement = daoCastRequirement(player, equipped);
+      button.toggleAttribute('data-dao-blocked', Boolean(requirement));
       button.dataset.slotState = isFixed ? 'fixed' : equipped ? 'filled' : 'empty';
       button.dataset.assignable = String(available);
       button.dataset.skillDraggable = String(!assigning && equipped?.kind === 'active' && !isFixed);
@@ -655,9 +681,9 @@ export function bindSkillsPanel(panel, {
       setText(button.querySelector('strong'), equipped?.name ?? 'Trống');
       button.disabled = assigning ? !available : isFixed;
       button.setAttribute('aria-pressed', String(!passive && (targetSlot ? number === targetSlot : equipped?.id === selectedId)));
-      button.setAttribute('aria-label', `Ô ${number}, ${label}${isFixed ? ', cố định' : ''}`);
+      button.setAttribute('aria-label', `Ô ${number}, ${label}${isFixed ? ', cố định' : ''}${requirement ? ', ' + requirement : ''}`);
       const action = slot ? 'Đổi chỗ với' : 'Thay';
-      button.title = available && equipped ? `${action} ${equipped.name} ở ô ${number}` : `Ô ${number} · ${label}`;
+      button.title = requirement || (available && equipped ? `${action} ${equipped.name} ở ô ${number}` : `Ô ${number} · ${label}`);
     }
     for (const [index, button] of passiveButtons.entries()) {
       const number = passiveSlots[index];

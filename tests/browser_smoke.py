@@ -993,11 +993,11 @@ def skills_hud(page, url, touch=False):
     expect(dialog).to_be_visible()
     expect(dialog.locator('#feature-heading')).to_have_text('Kỹ năng')
     expect(panel).to_be_visible()
-    expect(panel.locator('[data-tree-grid] [data-tree-node]')).to_have_count(13)
+    expect(panel.locator('[data-tree-grid] [data-tree-node]')).to_have_count(22)
     activate(panel.locator('[data-skills-page="book"]'))
     library_heading = panel.get_by_role('heading', name='Danh sách kỹ năng', exact=True)
     expect(library_heading).to_be_visible()
-    expect(entries).to_have_count(13)
+    expect(entries).to_have_count(22)
     skill = panel.locator('[data-skill-entry="kiem-khi"]')
     expect(skill).to_have_attribute('data-learned', 'true')
     activate(skill)
@@ -1083,7 +1083,7 @@ def skills_hud(page, url, touch=False):
     activate(admin.locator('#debug-close'))
     activate(shortcut)
     activate(panel.locator('[data-skills-page="book"]'))
-    expect(entries).to_have_count(13)
+    expect(entries).to_have_count(22)
     expect(skill).to_be_visible()
     for skill_id in (
         'kim-phong-tram', 'thanh-moc-hoi-nguyen', 'han-thuy-an', 'liet-hoa-chuong', 'thach-giap-quyet'

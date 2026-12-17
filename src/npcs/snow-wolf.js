@@ -18,7 +18,7 @@ const wolfPounceMultiplier = 1.95;
 const wolfMaterials = equipmentMaterialDrops['tuyet-lang'];
 export const wolfSpiritStones = wolfEncounterExtras.stones;
 
-export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard, onArea, onDodge, rank=0} = {}) {
+export function createSnowWolf(world, hero, fight, combat, effects, hud, input, reducedEffects, rollLoot, {onDefeat, onHurt, onElementHit, onStrike, onGuard, onSword, onArea, onDodge, rank=0} = {}) {
   const {bridgeY,canWalk,riverX,riverHalfWidth}=world;
   const {scatterPowder}=effects;
   const {dash,dashGhosts,burst,absorbMonsterDamage,clearSpiritEffects,resetJump}=combat;
@@ -118,19 +118,23 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     }
   }
 
-  function hitWolf(technique,axis) {
+  function hitWolf(technique,axis,impact) {
     if (!wolfInReach(technique,axis)) return false;
-    damageWolf(wolfDamage(technique.damageMultiplier,true));
+    const result=impact?.(flyingSwordTarget());
+    damageWolf(wolfDamage(result?.multiplier ?? technique.damageMultiplier,true,true,result?.critical));
     wolf.recoil=.19;
     scatterPowder(wolf.x,wolf.y,6,fight.direction,reducedEffects.matches?3:9,67);
     burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?5:16,false);
     return true;
   }
 
-  function wolfDamage(multiplier, direct = false, opening = direct) {
+  function wolfDamage(multiplier, direct = false, opening = direct, critical = false) {
     if (!wolf.hp || encounter.outcome) return 0;
-    wolf.critical=direct && (wolf.broken>0 || (wolf.state==='recover' && wolf.age<.6));
-    if (wolf.critical) multiplier*=1.5;
+    const sword=onSword?.(wolf,multiplier,wolfStats);
+    multiplier=sword?.multiplier ?? multiplier;
+    critical ||= sword?.critical;
+    wolf.critical=Boolean(critical || direct && (wolf.broken>0 || (wolf.state==='recover' && wolf.age<.6)));
+    if (wolf.critical && !critical) multiplier*=1.5;
     const calculate=pierce=>calculateHitDamage(multiplier,hero.player.stats.attack,wolfStats.defense*(1-pierce),{
       attackerRoots:direct ? spiritRoots() : undefined, targetHp:wolf.hp, targetMaxHp:wolfStats.maxHp, direct, opening
     });
@@ -141,13 +145,13 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
   // Ngự Kiếm Phi Hồng: sói là một mục tiêu cho phi kiếm, sát thương tính tại chỗ như các chiêu khác.
   function flyingSwordTarget() {
     if (wolf.hp<=0 || encounter.outcome) return;
-    function strike(multiplier,direct,opening) {
-      damageWolf(wolfDamage(multiplier,direct,opening));
+    function strike(multiplier,direct,opening,critical) {
+      damageWolf(wolfDamage(multiplier,direct,opening,critical));
       wolf.recoil=.19;
       burst(wolf.x,wolf.y,15,fight.direction,reducedEffects.matches?4:12,false);
     }
-    return {key:'wolf', x:wolf.x, y:wolf.y-4, radius:16, hit:multiplier=>strike(multiplier,false),
-      hitDirect:(multiplier,opening=true)=>strike(multiplier,true,opening)};
+    return {key:'wolf', hp:wolf.hp,maxHp:wolfStats.maxHp, x:wolf.x, y:wolf.y-4, radius:16, hit:multiplier=>strike(multiplier,false),
+      hitDirect:(multiplier,opening=true,critical=false)=>strike(multiplier,true,opening,critical)};
   }
 
   function talismanTarget() {
@@ -338,7 +342,7 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
       return;
     }
     const damage=calculateHitDamage(damageMultiplier,wolfStats.attack,hero.player.stats.defense,{defenderRoots:spiritRoots()});
-    const incoming=absorbMonsterDamage(damage);
+    const incoming=absorbMonsterDamage(damage,{attackerId:'wolf',reflect:damageWolf});
     const remaining=onGuard ? onGuard(incoming) : incoming;
     if (!remaining) {
       if (!onHurt) hero.combatTip={text:'Miễn nhiễm',at:performance.now()};
@@ -576,6 +580,6 @@ export function createSnowWolf(world, hero, fight, combat, effects, hud, input, 
     updateEncounterHUD();
   }
 
-  return {stun:seconds=>{ if (wolf.hp) stun=Math.max(stun,seconds); },wolfHome, wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, get wolfMaxHealth(){return wolfRanks[wolf.rank].maxHp;}, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
+  return {damageWolf,stun:seconds=>{ if (wolf.hp) stun=Math.max(stun,seconds); },wolfHome, wolf, encounter, flyingSwordTarget, domainTarget, talismanTarget, bodyTarget, get wolfMaxHealth(){return wolfRanks[wolf.rank].maxHp;}, wolfWindup, wolfHitRadius, wolfBiteWindup, wolfBiteReach, wolfBrakeTime, hitWolf, updateWolf, updateEncounterHUD, targetDirection, toggleTarget, retry,
     canTarget:()=>canTargetWolf(lockRange)};
 }

@@ -4,7 +4,7 @@ import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
 import {awardWolf, preserveWolfReward, wolfRewardKey} from './wolf-reward.mjs';
 import {applyPlayAction, ownsPlay, protectCultivation} from './play-session.mjs';
-import {guardProgress} from './progress-guard.mjs';
+import {guardProgress, progressCorrections} from './progress-guard.mjs';
 import {readTower,settleTower} from './tower-store.mjs';
 import {socialQuery} from './social.mjs';
 import {applyDaily,dailyView,recordPlayDaily} from './daily-store.mjs';
@@ -352,7 +352,7 @@ export function openPostgresAccountStore(db) {
         return result?.receipt;
       });
     },
-    save(hash, expectedRevision, progress, tab, {trusted = false} = {}) {
+    save(hash, expectedRevision, progress, tab, {trusted = false, swordLocked = false} = {}) {
       return db.transaction(async q => {
         const account = await lockAccountSession(q, hash);
         if (!account) return {status:401};
@@ -363,11 +363,10 @@ export function openPostgresAccountStore(db) {
         const saved = (await readAccount(q,account)).progress;
         const updated = preserveWolfReward(saved,progress);
         // Máy chủ tự tính (chế tạo, bán) thì tin; bản lưu từ trình duyệt phải qua kiểm tra.
-        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id);
+        const guarded = trusted ? {progress:updated, notes:[]} : guardProgress(saved, updated, account.id, {swordLocked});
         if (guarded.notes.length) console.warn('Bản lưu bị cắt phần không hợp lệ', account.username, guarded.notes.join(' | '));
         await writeProgress(q, account.id, revision + 1, trusted && !tab ? updated : protectCultivation(saved, guarded.progress));
-        return {status:200, revision:revision + 1,
-          ...(guarded.notes.length && {corrected:{currency:{linhThach:guarded.progress.currency.linhThach}}})};
+        return {status:200, revision:revision + 1, ...progressCorrections(guarded)};
       });
     },
     importAccount:record => db.transaction(async q => {

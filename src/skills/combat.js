@@ -1,3 +1,5 @@
+import {drawDaoEffects} from '../effects/dao-fx.js';
+import {createDaoClient} from './dao-client.js';
 import { swordSkillPower } from './sword-study.js';
 import { comprehensionEarly } from './comprehension.js';
 import { cultivationPoints } from './skill-grades.js';
@@ -93,7 +95,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   arenaNow=()=>NaN,
   announceMoonSword=()=>{},
   announceHeavenSword=()=>{},
-  announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas, swordImpactAtlas,
+  announceDao=()=>undefined, daoActor=()=>undefined, daoNow=()=>performance.now(),
+  reduceSwordDash=ms=>hud.reduceSwordDash?.(hero.player,ms),
+  announceSwordArt=()=>undefined, swordArtVictim=()=>false, swordArtAtlas, swordImpactAtlas, daoAtlases,
   beginRiftCharge:announceCharge=()=>{}, cancelRiftCharge:announceCancel=()=>{},
   announceGoldenWolf=()=>undefined, goldenWolfArt, goldenWolfSeal, goldenWolfImpact,
   announceGuardianSword=()=>{},
@@ -268,7 +272,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function castLockLeft() {
     if (!casting) return 0;
     const {action,cast}=casting;
-    const end=action==='heaven-blade' ? heavenBladeLockEnd(cast) : castLockDuration[action];
+    const end=cast.dao ? .2 : action==='heaven-blade' ? heavenBladeLockEnd(cast) : castLockDuration[action];
     return Math.max(0,end-castAge(cast));
   }
   const windingUp = () => castLockLeft()>0;
@@ -294,6 +298,22 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     if (riftCharge) return riftChargePose(clock()-riftCharge.at,riftCharge.direction || hero.direction);
     if (quickGesture) return swordCastPose(quickGesture.action,clock()-quickGesture.at,quickGesture.direction);
   }
+
+  const dao=createDaoClient({hero,world,hud,now:daoNow,resolvePlayer:daoActor,reduceDash:reduceSwordDash,
+    targets:()=>swordTargetsFor({owner:'local',includePlayers:true}),resolveAim,aimedTarget,aimedFacing,
+    canAct,canPracticeOnPosts,announce:announceDao,hitSwordTarget,
+    commit(id,name) {
+      const blocking=id==='ban-thach-kiem-the' || id==='thuy-kinh-hoi-phong';
+      const thrust=id==='luu-tinh-kiem' || id==='kinh-hong-nhat-thuan' || id==='phong-loi-bo-kiem';
+      markCombat();
+      commitCast(blocking ? 'sword-guard' : thrust ? 'moon-sword' : 'guardian-sword',
+        {dao:true,age:0,direction:hero.direction});
+      qiDelay=qiRecoveryDelay;
+      spiritNotice=1.2;
+      playCombatCue(blocking ? 'sword-guard' : thrust ? 'sword-thrust' : 'sword-wave');
+      showStatus(name);
+    }
+  });
 
   function stepAlong(dx,dy,stepSize) {
     const next = traceWalk(canWalk, hero.x, hero.y, dx, dy, stepSize);
@@ -531,12 +551,12 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     return true;
   }
 
-  function hitTrainingPost(post, axis, multiplier, techniqueIndex) {
+  function hitTrainingPost(post, axis, multiplier, techniqueIndex, forcedCritical=false) {
     // Match the skill panel's 0-defense reference on dummies with no health or defenses.
     const attack = hero.player.stats.attack;
     const damaging = multiplier > 0 && attack > 0;
-    const critical = post.type !== 'rune' && damaging && rollTrainingCritical() < trainingCriticalChance;
-    const amount = calculateHitDamage(multiplier * (critical ? trainingCriticalMultiplier : 1),attack,0);
+    const critical = post.type !== 'rune' && damaging && (forcedCritical || rollTrainingCritical() < trainingCriticalChance);
+    const amount = calculateHitDamage(multiplier * (critical && !forcedCritical ? trainingCriticalMultiplier : 1),attack,0);
     strikeTrainingTarget(post,axis,techniqueIndex,{damaging,amount,critical});
     if (critical && swordFighter(hero)) {
       const direction=directionFromVector(axis.x,axis.y) || hero.direction;
@@ -549,27 +569,34 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   // Một lần thi triển có thể trúng nhiều mục tiêu và nhiều nhịp. Chỉ ghi nhận
   // sát thương xử lý tại đây. Mục tiêu mạng chờ xác nhận riêng từ máy chủ.
-  function hitSwordTarget(skillId,cast,target,axis,multiplier,{direct=true,precision=false,args=[]}={}) {
+  function hitSwordTarget(skillId,cast,target,axis,multiplier,{direct=true,precision=false,args=[],critical=false}={}) {
     let accepted;
+    if (practicingSword() && !target.serverOwned && !(typeof target.key==='string' && target.key.startsWith('p:')) &&
+        (target.post ? canPracticeOnPosts() : target.hit || target.hitSkill || target.hitDirect)) {
+      ({multiplier,critical}=dao.impact(skillId,cast,target,multiplier,critical));
+    }
     // Lực bất tòng tâm: chiêu học trước mốc phát huy đủ chỉ ra một phần uy lực.
     multiplier*=swordSkillPower(cultivationPoints(hero.player?.tier),skillId,comprehensionEarly(hero.player));
     // Pass the original cast through every pulse and target of a tower skill.
     let opening=direct;
     if (direct && (target.hitDirect || target.hitSkill) &&
-        (skillId===moonSwordSkill.id || skillId===flyingSwordSkillId || Object.hasOwn(swordArts,cast.action))) {
+        (skillId===moonSwordSkill.id || skillId===flyingSwordSkillId || cast.swordId || Object.hasOwn(swordArts,cast.action))) {
       const hits=cast.directHits ??= new Set();
       opening=!hits.has(target.key);
       hits.add(target.key);
     }
-    if (target.post) accepted=hitTrainingPost(target.post,axis,multiplier);
-    else if (target.hitSkill) accepted=target.hitSkill(cast,multiplier,direct,opening);
-    else if (direct && target.hitDirect) accepted=target.hitDirect(multiplier,opening);
+    if (target.post) accepted=hitTrainingPost(target.post,axis,multiplier,undefined,critical);
+    else if (target.hitSkill) accepted=target.hitSkill(cast,multiplier,direct,opening,critical);
+    else if (direct && target.hitDirect) accepted=critical ? target.hitDirect(multiplier,opening,true) : target.hitDirect(multiplier,opening);
     else if (target.hit) accepted=target.hit(multiplier,...args);
     else return;
-    if (accepted===false || (target.post && !canPracticeOnPosts()) || target.serverOwned || typeof target.key!=='string' ||
-        target.key.startsWith('p:') || !practicingSword()) return;
-    recordSwordHit(hero,skillId,cast,{targetKey:target.key,training:Boolean(target.post) || onlineHealth(),
-      precision,empowered:Boolean(cast.empowered)});
+    if (accepted===false) return false;
+    if ((!target.post || canPracticeOnPosts()) && !target.serverOwned && typeof target.key==='string' &&
+        !target.key.startsWith('p:') && practicingSword()) {
+      recordSwordHit(hero,skillId,cast.source ?? cast,{targetKey:target.key,training:Boolean(target.post) || onlineHealth(),
+        precision,empowered:Boolean(cast.empowered)});
+    }
+    return true;
   }
 
   function strikeAlongLunge(from,axis) {
@@ -738,7 +765,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     hero.direction=directionFromVector(x-hero.x,y-hero.y) || aimedFacing();
     // A volley keeps its form even if the player later changes loadouts.
     const form=swordForm(hero.player.skillBook.sword,id);
-    const cast={action,age:0,local:true,origin:{x:hero.x,y:hero.y},x,y,direction:hero.direction,charge,
+    const cast={action,scale:dao.scale(),age:0,local:true,origin:{x:hero.x,y:hero.y},x,y,direction:hero.direction,charge,
       form,empowered:empowered===true};
     artCasts.push(cast);
     markCombat();
@@ -1163,7 +1190,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function castSwordDomain() {
     if (!canStartCast()) return false;
     hero.direction = aimedFacing();
-    const cast = createSwordDomainCast({x:hero.x, y:hero.y, direction:hero.direction, id:++localDomainId});
+    const cast = createSwordDomainCast({x:hero.x, y:hero.y, scale:dao.scale(), direction:hero.direction, id:++localDomainId});
     cast.pvp = fluidSwordMovement() && hasPvpOpponent(swordDomainEffect.radius+65);
     domainCasts.push(cast);
     markCombat();
@@ -1202,6 +1229,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   function guardBroken(of, from) {
     if (of === hero) {
       if (guardUntil > clock() && practicingSword() && !onlineHealth()) {
+        dao.defend(0,{blocked:true,guardSince:daoNow()-(clock()+swordGuardEffect.duration-guardUntil)*1000});
         recordSwordHit(hero,swordGuardSkillId,{},{targetKey:'guard'});
       }
       guardUntil = 0;
@@ -1393,7 +1421,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     burst(hero.x+axis.x*12,hero.y+axis.y*12,0,fight.direction,reducedEffects.matches?3:7,true);
     const swing=practicingSword() ? {} : undefined;
     const finisher=fight.index===techniques.length-1;
-    const struck=hitEnemy(technique,axis,fight.huntOnly);
+    const meleeImpact=target=>swing ? dao.impact('kiem-khi',swing,target,technique.damageMultiplier)
+      : {multiplier:technique.damageMultiplier};
+    const struck=hitEnemy(technique,axis,fight.huntOnly,meleeImpact);
     const enemyKeys=Array.isArray(struck) ? struck : struck ? ['enemy'] : [];
     if (enemyKeys.length) {
       if (swing) {
@@ -1409,7 +1439,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       const forward=dx*axis.x+dy*axis.y;
       const sideways=dx*axis.lx+dy*axis.ly;
       if (forward<3 || forward>technique.reach*directionReach(axis) || Math.abs(sideways)>technique.lane) continue;
-      const damaging=hitTrainingPost(target,axis,technique.damageMultiplier,fight.index);
+      const hit=canPracticeOnPosts() ? meleeImpact({...target,key:trainingTargetKey(index)}) : {multiplier:technique.damageMultiplier};
+      const damaging=hitTrainingPost(target,axis,hit.multiplier,fight.index,hit.critical);
       if (swing && damaging && canPracticeOnPosts()) recordSwordHit(hero,'kiem-khi',swing,{targetKey:trainingTargetKey(index),training:true,finisher});
       if (finisher) hud.onTrainingAction?.('lesson-sword');
       fight.hits++;
@@ -1445,6 +1476,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
 
   function advanceAmbient(dt) {
     if (!(dt>0)) return;
+    dao.suspend();
+    if (casting?.cast.dao) casting=undefined;
     comboAge+=dt;
     talisman.update(dt, hero.hp > 0);
     if (hero.bodyStance) body.update(dt,hero.hp>0 && canAct());
@@ -1489,6 +1522,8 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     updateFlyingSwords(dt);
     updateSwordDomains(dt);
     updateHeavenBlades(dt);
+    dao.update();
+    if (casting?.cast.dao) casting.cast.age+=dt;
     if (casting && (hero.hp<=0 || (casting.action==='heaven-sword' && !canAct()) ||
         !windingUp() && castAge(casting.cast)>=castPoseDuration[casting.action])) casting=undefined;
     if (quickGesture && clock()-quickGesture.at>=castPoseDuration[quickGesture.action]) quickGesture=undefined;
@@ -1624,7 +1659,11 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
         guardianCast?.blades.some(blade=>blade.phase!=='hover'));
     },
     activeSpiritRoots:spiritRoots,
+    castDao:(action,manual)=>practicingSword() && canStartCast() && dao.cast(action,manual),
+    releaseDao:()=>practicingSword() && canAct() && hero.hp>0 && dao.release(),
+    daoEffects:dao.effects,daoStatus:dao.status,syncDao:dao.sync,
     resetSkillTimers() {
+      dao.clear();
       resetSwordPassives(hero.player.skillBook);
       resetJump();
       dash.active=false;
@@ -1647,7 +1686,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     },
     advanceAmbient,toggleMeditation,meditationReady:meditation.ready,combatRecovery:meditation.remaining,
     stopMeditation:meditation.stop,acknowledgeMeditation:meditation.acknowledge,markCombat,toggleMount,dismount,
-    absorbMonsterDamage:body.guardDamage,
+    absorbMonsterDamage:(damage,incoming)=>practicingSword() ? dao.defend(damage,incoming) : body.guardDamage(damage),
     castTalisman, hasTalismanAnchor:talisman.hasAnchor,
     castBody, bodyPose:body.pose, bodyEmpowered:body.empowered, bodySeals:body.seals, bodyForm:body.form,
     setSkillAim(getAim) { skillAim = getAim; },
@@ -1663,6 +1702,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
       drawSwordArts(ctx,project,'back',arts,swordArtAtlas,swordImpactAtlas,abilityDetail.matches);
     },
     drawSpiritEffects(ctx, project, layer) {
+      drawDaoEffects(ctx,project,layer,hero,dao.effects,dao.status(),abilityDetail.matches,dao.resolveActor,swordImpactAtlas,daoAtlases);
       const aim = layer === 'back' ? skillAim?.(ctx) : undefined;
       if (aim?.sword) {
         if (riftCharge && aim.sword.action==='rift-slash' && aim.sword.axis) {
@@ -1733,6 +1773,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     castMoonSword, addRemoteMoonSword(x,y) { appendRemoteCast(moonCasts,{x,y,age:0,local:false}); },
     castFlyingSword, addRemoteFlyingSword,
     clearSpiritEffects() {
+      dao.clear();
       cancelRiftCharge();
       casting=quickGesture=undefined;
       skillAim=talismanGesture=undefined;

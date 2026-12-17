@@ -20,7 +20,7 @@ test('Lọc nhánh vẫn giữ điều kiện học chéo nhánh', () => {
 for (const compact of [false,true]) {
   test('Mỗi chiêu có đúng một vị trí, đường nối không xuyên qua chiêu khác ' + (compact ? 'trên điện thoại' : 'trên máy tính'), () => {
     const branches = skillTreeFor('kiem-tu').filter(b => b.id !== 'tam-phap').map(b => b.id);
-    for (const section of ['active','passive','foundation', ...branches]) {
+    for (const section of ['active','passive','foundation', 'dao-khi', 'dao-anh', 'dao-cuong', ...branches]) {
       const nodes = visibleTreeNodes(section);
       const rows = treeRows(nodes, section, compact);
       assert.deepEqual(rows.flat().filter(Boolean).sort(), [...nodes.keys()].sort(), section);

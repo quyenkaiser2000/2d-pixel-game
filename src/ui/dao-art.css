@@ -1,0 +1,58 @@
+.dao-portrait {
+  background: url("../../assets/ui/skills/kiem-dao.webp") 0 50% / 300% 100% no-repeat;
+  position: relative;
+}
+.dao-portrait[data-dao="anh"] { background-position-x: 50% }
+.dao-portrait[data-dao="cuong"] { background-position-x: 100% }
+.dao-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 12px #001319a1, inset 0 0 0 1px #eec78266;
+}
+
+#dao-meter:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  align-self: center;
+  color: var(--dao-light);
+  font-size: clamp(10px,.86cqw,14px);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #011;
+}
+#dao-meter[data-dao="khi"] { --dao-light:#8fffe8; --dao-art:url("../../assets/ui/skills/van-kiem-dong-nguyen.webp") }
+#dao-meter[data-dao="anh"] { --dao-light:#f2b5ff; --dao-art:url("../../assets/ui/skills/nhat-kich-tat-sat.webp") }
+#dao-meter[data-dao="cuong"] { --dao-light:#ffe083; --dao-art:url("../../assets/ui/skills/kim-cuong-kiem-cot.webp") }
+#dao-meter::before {
+  content: "";
+  border-radius: 50%;
+  width: 1.55em;
+  aspect-ratio: 1;
+  background: #152326 var(--dao-art) center / cover;
+}
+#dao-meter[data-full]::before { box-shadow: 0 0 6px 1px var(--dao-light) }
+#dao-meter[data-full] b { color: #fff; text-shadow: 0 0 5px var(--dao-light) }
+.hud-player-heading:has(#dao-meter:not([hidden])) #hero-path { display: none }
+@media (max-width: 640px), (max-height: 540px) {
+  #dao-meter span { position: absolute; width: 1px; height: 1px; clip-path: inset(100%) }
+}
+[data-skill-icon="tam-tai-phi-kiem"] { --skill-image:url("../../assets/ui/skills/tam-tai-phi-kiem.webp") }
+[data-skill-icon="truy-tinh-kiem"] { --skill-image:url("../../assets/ui/skills/truy-tinh-kiem.webp") }
+[data-skill-icon="thien-ha-dao-quyen"] { --skill-image:url("../../assets/ui/skills/thien-ha-dao-quyen.webp") }
+[data-skill-icon="luu-tinh-kiem"] { --skill-image:url("../../assets/ui/skills/luu-tinh-kiem.webp") }
+[data-skill-icon="phong-loi-bo-kiem"] { --skill-image:url("../../assets/ui/skills/phong-loi-bo-kiem.webp") }
+[data-skill-icon="kinh-hong-nhat-thuan"] { --skill-image:url("../../assets/ui/skills/kinh-hong-nhat-thuan.webp") }
+[data-skill-icon="ban-thach-kiem-the"] { --skill-image:url("../../assets/ui/skills/ban-thach-kiem-the.webp") }
+[data-skill-icon="thuy-kinh-hoi-phong"] { --skill-image:url("../../assets/ui/skills/thuy-kinh-hoi-phong.webp") }
+[data-skill-icon="kim-cuong-tran-kiem"] { --skill-image:url("../../assets/ui/skills/kim-cuong-tran-kiem.webp") }
+[data-skill-icon="van-kiem-dong-nguyen"] { --skill-image:url("../../assets/ui/skills/van-kiem-dong-nguyen.webp") }
+[data-skill-icon="kiem-hai-vo-bien"] { --skill-image:url("../../assets/ui/skills/kiem-hai-vo-bien.webp") }
+[data-skill-icon="khi-quan-truong-hong"] { --skill-image:url("../../assets/ui/skills/khi-quan-truong-hong.webp") }
+[data-skill-icon="anh-bo-vo-tung"] { --skill-image:url("../../assets/ui/skills/anh-bo-vo-tung.webp") }
+[data-skill-icon="nhat-kich-tat-sat"] { --skill-image:url("../../assets/ui/skills/nhat-kich-tat-sat.webp") }
+[data-skill-icon="tan-anh-hoi-phong"] { --skill-image:url("../../assets/ui/skills/tan-anh-hoi-phong.webp") }
+[data-skill-icon="kim-cuong-kiem-cot"] { --skill-image:url("../../assets/ui/skills/kim-cuong-kiem-cot.webp") }
+[data-skill-icon="ta-luc-da-luc"] { --skill-image:url("../../assets/ui/skills/ta-luc-da-luc.webp") }
+[data-skill-icon="bat-dong-kiem-tam"] { --skill-image:url("../../assets/ui/skills/bat-dong-kiem-tam.webp") }

@@ -1,5 +1,6 @@
 import {masteryThresholds, swordPassives} from './sword-study.js';
 import {swordForms, swordFormThreshold} from './sword-forms.js';
+import {isSwordDao, swordDefenseSkills} from './sword-dao.js';
 
 export const dailyTrainingLimit = 30;
 const dayOffset = 7 * 60 * 60 * 1000; // Cùng giờ đổi ngày với lượt vào bí cảnh.
@@ -11,12 +12,14 @@ export function trainingDay(now = Date.now()) {
 
 const passiveIds = new Set(swordPassives.map(skill => skill.id));
 const passiveCount = 3;
-const presetCount = 3;
-const isPreset = index => Number.isInteger(index) && index >= 0 && index < presetCount;
+export const swordPresetCount = 3;
+const isPreset = index => Number.isInteger(index) && index >= 0 && index < swordPresetCount;
 const isPassiveSlot = slot => Number.isInteger(slot) && slot >= 1 && slot <= passiveCount;
 const pointsUpTo = (value, limit) => Number.isSafeInteger(value) && value > 0 ? Math.min(value, limit) : 0;
 const maxXP = masteryThresholds.at(-1);
 const saveForms = forms => forms.size ? {forms:Object.fromEntries(forms)} : {};
+const readDao = id => isSwordDao(id) ? id : null;
+const saveDao = dao => dao ? {dao} : {};
 
 function readTraining(record) {
   const day = record?.day;
@@ -58,7 +61,7 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
     return choices;
   }
 
-  let forms = readForms(saved?.forms);
+  let forms, passives, dao, preset, presets;
   function selectForm(id, form) {
     if (form === null) return forms.delete(id);
     if (forms.get(id) === form || !allowsForm(id, form)) return false;
@@ -76,25 +79,45 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
     }
     return result;
   }
-  let passives = passiveSlots(saved?.passives);
-  let preset = isPreset(saved?.preset) ? saved.preset : 0;
-  // The current layout lives in skills.slots, sword.passives and sword.forms.
+  function setDao(id) {
+    if (!enabled || id === dao || (id !== null && !isSwordDao(id))) return false;
+    dao = id;
+    return true;
+  }
+  // The current layout lives in skills.slots, sword.passives, sword.forms and sword.dao.
   // Only inactive presets own a second set of slots.
-  const presets = Array.from({length:presetCount}, (_, index) => {
-    const layout = Array.isArray(saved?.presets) && saved.presets[index];
-    if (index === preset || !Array.isArray(layout?.slots)) return null;
-    return {slots:normalizeSlots(layout.slots), passives:passiveSlots(layout.passives), forms:readForms(layout.forms)};
-  });
+  function readLayouts(source) {
+    forms = readForms(source?.forms);
+    passives = passiveSlots(source?.passives);
+    dao = readDao(source?.dao);
+    preset = isPreset(source?.preset) ? source.preset : 0;
+    presets = Array.from({length:swordPresetCount}, (_, index) => {
+      const layout = Array.isArray(source?.presets) && source.presets[index];
+      if (index === preset || !Array.isArray(layout?.slots)) return null;
+      return {slots:normalizeSlots(layout.slots), passives:passiveSlots(layout.passives), forms:readForms(layout.forms), dao:readDao(layout.dao)};
+    });
+  }
+  readLayouts(saved);
+
+  // Có thể vừa vào giao chiến khi yêu cầu đổi bộ tới máy chủ. Khôi phục bố trí
+  // đã duyệt mà không ghi đè các điểm thông thạo vừa nhận trong lúc chờ.
+  function restoreLayout(skills) {
+    if (!enabled || !Array.isArray(skills?.slots)) return false;
+    setSlots(skills.slots);
+    readLayouts(skills.sword);
+    return true;
+  }
 
   function switchPreset(index) {
     if (!enabled || !isPreset(index) || index === preset) return false;
-    presets[preset] = {slots:getSlots(), passives:passives.slice(), forms:new Map(forms)};
+    presets[preset] = {slots:getSlots(), passives:passives.slice(), forms:new Map(forms), dao};
     const next = presets[index];
     // First use copies the current layout, so all equipped skills stay usable.
     if (next) {
       setSlots(next.slots);
       passives = next.passives;
       forms = next.forms;
+      dao = next.dao;
     }
     presets[index] = null;
     preset = index;
@@ -128,6 +151,8 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
     const current = mastery.get(id) ?? 0;
     let gain = pointsUpTo(points, maxXP - current);
     if (onPost) {
+      // Cọc gỗ không thể đánh trả. Chiêu đỡ đòn chỉ tính điểm thực chiến.
+      if (swordDefenseSkills.includes(id)) return 0;
       const left = trainingLeft(now);
       gain = Math.min(gain, left);
       if (gain) {
@@ -143,20 +168,21 @@ export function createSwordArchive(catalog, saved, {getSlots, setSlots, normaliz
   }
 
   function snapshot() {
-    if (!mastery.size && !learned.size && !training.points && !preset && !presets.some(Boolean)) return;
+    if (!mastery.size && !learned.size && !training.points && !preset && !presets.some(Boolean) && !dao) return;
     return {
       mastery:Object.fromEntries(mastery), training:{...training},
       ...(confirmed.size ? {confirmed:Object.fromEntries(confirmed)} : {}),
-      learned:[...learned], passives:passives.slice(), preset, ...saveForms(forms),
+      learned:[...learned], passives:passives.slice(), preset, ...saveForms(forms), ...saveDao(dao),
       presets:presets.map(layout => layout && {
-        slots:layout.slots.slice(), passives:layout.passives.slice(), ...saveForms(layout.forms)
+        slots:layout.slots.slice(), passives:layout.passives.slice(), ...saveForms(layout.forms), ...saveDao(layout.dao)
       })
     };
   }
 
   return {
     get preset() { return preset; },
-    switchPreset, selectForm, learnPassive, assignPassive, award, trainingLeft, snapshot,
+    get dao() { return dao; },
+    switchPreset, setDao, restoreLayout, selectForm, learnPassive, assignPassive, award, trainingLeft, snapshot,
     form:id => forms.get(id) ?? null,
     hasLearned:id => learned.has(id),
     equipped:id => learned.has(id) && passives.includes(id),

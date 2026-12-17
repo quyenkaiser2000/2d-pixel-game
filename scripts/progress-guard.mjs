@@ -1,6 +1,8 @@
+import {isDeepStrictEqual} from 'node:util';
 import {createSkillBook} from '../src/skills/skill-book.js';
 import {getSkillCatalog} from '../src/skills/skill-catalog.js';
-import {dailyTrainingLimit, trainingDay} from '../src/skills/sword-archive.js';
+import {dailyTrainingLimit, swordPresetCount, trainingDay} from '../src/skills/sword-archive.js';
+import {canChooseDao, isSwordDao} from '../src/skills/sword-dao.js';
 import {learnSwordSkill, swordPassives} from '../src/skills/sword-study.js';
 import {verifiedSwordXP} from './sword-ledger.mjs';
 import {journeyKeys} from '../src/characters/mount-stable.js';
@@ -23,7 +25,7 @@ import {comprehensionJourney} from '../src/skills/comprehension.js';
 const tutorialSupplies = {hide:8, 'tung-moc-chi-tuy':2};
 const enhanceStones = level => 10 + 5 * level + level ** 2;
 
-export function guardProgress(saved, incoming, accountId) {
+export function guardProgress(saved, incoming, accountId, {swordLocked = false} = {}) {
   const {player:base} = restorePlayer(saved ?? undefined);
   // Only the revision-checked artifact endpoint may change ownership, levels or the active slot.
   const {player, location:claimed} = restorePlayer({
@@ -133,11 +135,18 @@ export function guardProgress(saved, incoming, accountId) {
 
   const result = snapshotPlayer(player, location);
   base.journeys[chapterOneKey] = player.journeys[chapterOneKey];
-  result.skills = guardSwordBook(base, incoming?.skills, accountId, notes);
+  result.skills = guardSwordBook(base, incoming?.skills, accountId, notes, swordLocked);
   return {progress:result, notes};
 }
 
-function guardSwordBook(base, claim, accountId, notes) {
+export function progressCorrections({progress, notes}) {
+  if (!notes.length) return {};
+  const corrected = {currency:{linhThach:progress.currency.linhThach}};
+  if (notes.some(note => note.startsWith('bo-chieu:'))) corrected.skills = progress.skills;
+  return {corrected};
+}
+
+function guardSwordBook(base, claim, accountId, notes, swordLocked) {
   const book = base.skillBook;
   if (!claim) return book.snapshot();
   const catalog = getSkillCatalog(base.classId);
@@ -162,8 +171,7 @@ function guardSwordBook(base, claim, accountId, notes) {
       if (!Number.isSafeInteger(desired) || desired <= sword.xp(id)) continue;
       const verified = verifiedSwordXP(accountId, id, claim.proofs?.[id]);
       sword.award(id, Math.min(desired - sword.xp(id), verified - sword.confirmed(id)));
-      // Hộ Thể chỉ lên điểm khi máy chủ xác nhận chặn được một chiêu.
-      if (id !== 'kiem-khi-ho-the') budget -= sword.award(id, Math.min(desired - sword.xp(id), budget), true, now);
+      budget -= sword.award(id, Math.min(desired - sword.xp(id), budget), true, now);
       if (sword.xp(id) < desired) notes.push('thong-thao:' + id);
     }
   }
@@ -174,27 +182,45 @@ function guardSwordBook(base, claim, accountId, notes) {
     }
   }
 
-  // Đổi bộ trên hồ sơ đã duyệt trước để Biến thức nằm đúng bộ khi máy khách cũ
-  // gửi bố trí ô mới. Cờ formsVersion phân biệt gỡ hết Biến thức với chưa hỗ trợ.
+  // Giữ điểm vừa xác nhận kể cả khi yêu cầu đổi bộ đến giữa trận.
+  if (swordLocked && claim.sword?.preset != null && claim.sword.preset !== sword.preset) {
+    notes.push('bo-chieu:giao-chien');
+    return book.snapshot();
+  }
+  // Đổi bộ đã duyệt trước, sau đó ghép dữ liệu theo đúng số bộ. Các cờ phiên
+  // bản phân biệt gỡ hết lựa chọn với bản lưu của trình duyệt chưa hỗ trợ.
   sword.switchPreset(claim.sword?.preset);
   const accepted = book.snapshot();
+  const prior = accepted.sword;
   if (Array.isArray(claim.slots)) accepted.slots = claim.slots;
-  if (claim.sword) {
-    const prior = accepted.sword;
-    const {passives, forms, presets} = claim.sword;
-    const legacy = claim.formsVersion !== 1;
-    const layouts = legacy && prior && Array.isArray(presets)
-      ? prior.presets.map((saved, i) => {
-          const incoming = presets[i];
-          if (!Array.isArray(incoming?.slots)) return saved;
-          return {slots:incoming.slots, passives:incoming.passives, forms:incoming.forms ?? saved?.forms};
-        })
-      : presets;
-    accepted.sword = {...prior, passives:passives ?? prior?.passives,
-      forms:forms ?? (legacy ? prior?.forms : undefined), presets:layouts ?? prior?.presets};
+  if (claim.sword || claim.daoVersion === 1) {
+    function choices(incoming, saved) {
+      let dao = incoming?.dao;
+      if (dao === undefined && claim.daoVersion !== 1) dao = saved?.dao;
+      if (dao != null && (!isSwordDao(dao) || !canChooseDao(base))) {
+        notes.push('bo-chieu:kiem-dao');
+        dao = saved?.dao;
+      }
+      return {dao, passives:incoming?.passives ?? saved?.passives,
+        forms:incoming?.forms ?? (claim.formsVersion !== 1 ? saved?.forms : undefined)};
+    }
+    const presets = claim.sword?.presets;
+    const layouts = Array.from({length:swordPresetCount}, (_, i) => {
+      const saved = prior?.presets[i];
+      const incoming = Array.isArray(presets) && presets[i];
+      if (!Array.isArray(incoming?.slots)) return saved;
+      return {slots:incoming.slots, ...choices(incoming, saved)};
+    });
+    accepted.sword = {...prior, ...choices(claim.sword, prior), presets:layouts};
   }
   // Lọc lại mọi ô và Biến thức theo chiêu đã học và điểm máy chủ vừa xác nhận.
-  return createSkillBook(catalog, accepted).snapshot();
+  const result = createSkillBook(catalog, accepted).snapshot();
+  if (swordLocked && !isDeepStrictEqual(prior, result.sword)) {
+    notes.push('bo-chieu:giao-chien');
+    if (prior) result.sword = prior;
+    else delete result.sword;
+  }
+  return result;
 }
 
 // Đồ ngoài túi vẫn kiểm theo trạng thái mới (đã cắt), còn cờ và việc chương 1 bắt đầu từ bản đã lưu.

@@ -277,6 +277,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     loadAchievements:() => boundRequest('achievements'),
     equipAchievement:id => boundRequest('achievements', 'PUT', {id}),
     loadLoot:()=>boundRequest('loot'),
+    mail:read=>read===undefined?boundRequest('mail'):boundRequest('mail','POST',{read}),
     loadMarket:()=>boundRequest('market'),
     marketNotice:()=>boundRequest('market/notice'),
     loadDaily:()=>boundRequest('daily'),

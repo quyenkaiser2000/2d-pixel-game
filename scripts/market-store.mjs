@@ -23,6 +23,11 @@ create table if not exists market_log (
 );
 create index if not exists market_lot_log on market_log(lot);
 create index if not exists market_actor on market_log(actor,at_ms);
+create table if not exists mail_reads (
+ account_id integer not null references accounts(id) on delete cascade,
+ event_id text not null references market_log(id) on delete cascade,
+ primary key(account_id,event_id)
+);
 create index if not exists market_peer on market_log(peer,at_ms);
 `;
 const q=(sql,...params)=>({sql,params});
@@ -81,14 +86,38 @@ function* view(id,player,locks,now) {
   const mine=lots.filter(r=>Number(r.seller)===id);
   const history=yield q('select * from @market_log where (actor=? or peer=?) and at_ms>=? order by at_ms desc,id',id,id,now-30*day);
   return {now,quota:yield* dailyQuota(id,realmLevel(player.tier),now),slots:marketSlots(realmLevel(player.tier)),balance:player.currency.linhThach,
-    bag:marketBag(player,locks),lots:lots.map(r=>({...publicLot(r),mine:Number(r.seller)===id})),
+    bag:marketBag(player,locks).filter(entry=>entry.free>0).map(entry=>({...entry,count:entry.free})),lots:lots.map(r=>({...publicLot(r),mine:Number(r.seller)===id})),
     payout:mine.reduce((sum,l)=>sum+Number(l.payout),0),
     history:history.map(r=>({action:Number(r.peer)===id?'sold':r.action,item:r.item,qty:Number(r.amount),
       stones:Number(r.stones),tax:Number(r.tax),at:Number(r.at_ms)}))};
 }
+// A single completed purchase is the receipt for both participants.
+// Read state is private to the recipient and never touches the character save.
+const inboxFrom=`from @market_log m left join @mail_reads r on r.event_id=m.id and r.account_id=?
+  where m.action='buy' and (m.actor=? or m.peer=?) and m.at_ms>=?`;
+const inboxArgs=(id,now)=>[id,id,id,now-30*day];
+export function* marketMail(id,now,read) {
+  const args=inboxArgs(id,now);
+  if (read!==undefined) {
+    if (typeof read!=='string'||!read||read.length>64) return fail('Thư không hợp lệ.',400);
+    const all=read==='all';
+    yield q(`insert into @mail_reads(account_id,event_id)
+      select ?,m.id ${inboxFrom} and r.event_id is null ${all?'':'and m.id=?'}
+      on conflict(account_id,event_id) do nothing`,id,...args,...(all?[]:[read]));
+  }
+  const rows=yield q(`select m.id,m.actor,m.item,m.amount,m.stones,m.tax,m.at_ms,r.event_id
+    ${inboxFrom} order by m.at_ms desc,m.id`,...args);
+  const messages=rows.map(r=>{
+    const sold=Number(r.actor)!==Number(id);
+    return {id:r.id,sold,item:r.item,qty:Number(r.amount),total:Number(r.stones),
+      tax:sold?Number(r.tax):0,at:Number(r.at_ms),unread:r.event_id==null};
+  });
+  return {status:200,messages,unread:messages.filter(m=>m.unread).length};
+}
 export function* marketNotice(id,now) {
+  const [mail]=yield q(`select count(*) as n ${inboxFrom} and r.event_id is null`,...inboxArgs(id,now));
   const [row]=yield q('select count(*) as n from @market_lots where seller=? and (payout>0 or (remaining>0 and expires<=?))',id,now);
-  return {status:200,pending:Number(row.n)};
+  return {status:200,pending:Number(row.n),unread:Number(mail.n)};
 }
 function deliver(player,item,qty) {
   const e=player.equipment;

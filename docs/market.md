@@ -25,3 +25,9 @@ Chỉnh khung giá và hạn mức riêng trong `src/characters/market.js`. Mỗ
 Lịch sử trong game hiển thị 30 ngày. Nhật ký máy chủ lưu các giao dịch ở `market_log`. Cờ `price-ceiling` ghi nhận giao dịch ở giá trần. Cờ `repeat-pair` được ưu tiên từ lần mua thứ 5 giữa cùng người mua và người bán trong 24 giờ. Dùng để rà soát, không tự kết luận tài khoản phụ.
 
 Trang bị đã cường hóa tiếp tục bị khóa sau khi chuyển rèn. Với dữ liệu cũ, máy chủ chỉ khôi phục được mức cường hóa còn lưu và dự trù phần quà điểm danh theo số lượng còn giữ. Không truy lại được các lần chuyển rèn về +0 trước khi có bảng khóa.
+
+## Hộp thư
+
+Áp dụng thêm `supabase/migrations/20261220090000_mail.sql` sau migration Phường Thị. Mỗi giao dịch mua thành công trong 30 ngày gần nhất hiện thành một thư cho mỗi bên, kể cả khi người bán ngoại tuyến. Thư dựa trên nhật ký giao dịch nên giao dịch cũ trong thời hạn này cũng xuất hiện. Mỗi người lưu trạng thái đọc riêng trong `mail_reads`.
+
+Thư chỉ thông báo. Vật phẩm vào túi khi mua thành công. Người bán mở Gian hàng để nhận tiền sau thuế. Đọc thư không thay đổi số dư, túi hoặc hạn mức.

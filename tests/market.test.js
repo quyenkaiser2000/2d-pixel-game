@@ -88,6 +88,7 @@ test('Khóa +1 vĩnh viễn sau chuyển rèn, khóa trang bị đang mặc, tra
   const move=await store.loot(a.hash,tab,{action:'transfer',id:item,targetId:second,revision:(await a.read()).revision});
   assert.equal(move.status,200);
   for (const id of [item,second,item+'#3']) assert.equal((await sell(id)).status,409);
+  assert.deepEqual((await a.view()).bag.filter(m=>m.id.startsWith(item)).map(m=>m.id),[item+'#4']);
   assert.equal((await sell(item+'#4')).status,200);
   const lot=(await b.view()).lots[0].id;
   assert.equal((await b.run({action:'buy',qty:1,lot,price:25})).status,200);
@@ -124,7 +125,7 @@ test('Không mất tiền khi túi đầy, không bán quà điểm danh',async 
     const revision=(await a.read()).revision;
     assert.equal((await store.daily(a.hash,tab,{action:'checkin',revision},Date.now()+i*listingDuration)).status,200);
   }
-  assert.equal((await a.view()).bag.find(m=>m.id==='linh-thiet').free,0);
+  assert.equal((await a.view()).bag.some(m=>m.id==='linh-thiet'),false);
   assert.equal((await a.run({action:'sell',key:'linh-thiet',qty:1,price:10})).status,409);
 });
 test('Hạn mức 3 = đang treo + đã bán, trả chỗ khi hủy, không trừ hai lần khi đăng lại',async t=>{
@@ -187,4 +188,37 @@ test('Hạn mức riêng của vật phẩm tính cả hàng đang treo và đã
   assert.equal((await sell(1,16)).status,200);
   assert.equal((await a.view(at)).quota.items[key],2);
   assert.equal((await a.run({...sale,qty:3},at)).status,200);
+});
+for (const pg of [false,true]) test('Thư Phường Thị · riêng tư, đọc độc lập và không phát thưởng lần hai '+(pg?'Postgres':'SQLite'),async t=>{
+  const {user,store}=await fixture(t,pg);
+  const a=await user('seller',7), b=await user('buyer'), c=await user('other');
+  const mail=(who,read,now)=>store.market(who.hash,tab,{action:'mail',read},now);
+  const at=Date.now();
+  await a.run(sale,at);
+  const lot=(await b.view(at)).lots[0].id;
+  const buy={action:'buy',qty:1,price:7,lot};
+  assert.equal((await b.run({...buy,price:4},at)).status,409);
+  assert.equal((await mail(a)).unread,0);
+  for (let i=0;i<2;i++) assert.equal((await b.run(buy,at+i)).status,200);
+  const rev=(await a.read()).revision;
+  const inbox=await mail(a);
+  assert.equal(inbox.unread,2);
+  const receipt=inbox.messages[1];
+  assert.deepEqual([receipt.sold,receipt.item,receipt.qty,receipt.total,receipt.tax],[true,'fang',1,7,1]);
+  assert.equal(inbox.messages[0].tax,0);
+  assert.deepEqual((await mail(c,receipt.id)).messages,[]);
+  assert.equal((await store.market(a.hash,tab,'notice')).unread,2);
+  assert.equal((await mail(a,receipt.id)).unread,1);
+  assert.equal((await mail(a,receipt.id)).unread,1);
+  assert.equal((await mail(a,'all')).unread,0);
+  const buyer=await mail(b);
+  assert.equal(buyer.unread,2);
+  assert.equal(buyer.messages[1].sold,false);
+  assert.equal(buyer.messages[1].tax,0);
+  assert.equal((await a.read()).revision,rev);
+  assert.equal((await a.view()).payout,13);
+  assert.equal((await b.view()).balance,486);
+  assert.equal((await a.run({action:'claim'})).status,200);
+  assert.equal((await mail(a)).unread,0);
+  assert.equal((await a.view()).balance,513);
 });

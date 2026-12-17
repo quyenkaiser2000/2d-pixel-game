@@ -55,22 +55,45 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
   let tab='buy',view,page=0,busy=false,offset=0;
   const now=()=>Date.now()+offset;
   const notice=pending=>trigger.toggleAttribute('data-pending',pending);
+  const mail=document.querySelector('#mail-button');
+  let selected,noticeVersion=0;
+  function badge(unread) {
+    mail.toggleAttribute('data-pending',unread>0);
+    mail.title=unread?'Hộp thư · '+unread+' thư chưa đọc':'Hộp thư';
+    mail.setAttribute('aria-label',mail.title);
+    document.querySelector('#mobile-feature-toggle')?.toggleAttribute('data-mail',unread>0);
+  }
   async function poll() {
+    const version=noticeVersion;
     if (level()<3 || dialog.open || document.hidden || busy) return;
     try {
-      const {pending}=await accounts.marketNotice();
-      if (!dialog.open) notice(pending>0);
+      const {pending,unread}=await accounts.marketNotice();
+      if (!dialog.open && version===noticeVersion) {notice(pending>0);badge(unread);}
     } catch { /* Retry on the next poll. */ }
   }
-  trigger.hidden=false;
+  function start(section) {
+    tab=section;page=0;selected=view=undefined;
+    const inbox=tab==='mail';
+    const title=inbox?'Hộp thư':'Phường Thị';
+    find('#market-title').textContent=title;
+    find('.hud-dialog-close').setAttribute('aria-label','Đóng '+title);
+    find('nav').hidden=inbox;
+    filter.hidden=summary.hidden=pages.hidden=true;
+    for (const node of [list,info,find('.mt-wallet')]) node.replaceChildren();
+    reset();
+    if (!dialog.open) openDialog(dialog);
+    load();
+  }
+  mail.hidden=trigger.hidden=false;
+  mail.onclick=()=>{if (enabled() && !busy) start('mail');};
   trigger.onclick=()=>{
     if (!enabled() || busy) return;
     if (level()<3) return showStatus('Phường Thị mở từ Luyện Khí tầng 3.');
-    openDialog(dialog);
-    tab='buy';page=0;reset();load();
+    start('buy');
   };
   setTimeout(poll,4000);
   setInterval(poll,30000);
+  dialog.addEventListener('close',poll);
   find('.hud-dialog-close').onclick=()=>dialog.close();
   find('[data-refresh]').onclick=()=>load();
   dialog.addEventListener('keydown',e=>e.stopPropagation());
@@ -92,15 +115,23 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
   }
   async function load(command) {
     if (busy) return;
+    noticeVersion++;
     lock(true);
     let message='';
     footer.textContent=command?'Đang xử lý…':'Đang cập nhật…';
     try {
+      if (tab==='mail') {
+        view=await accounts.mail(command?.read);
+        badge(view.unread);
+        if (dialog.open) render();
+        return;
+      }
       if (command) {
         const result=await accounts.forge('market',command,apply);
         if (!result) throw Error('Đang lưu tiến độ. Vui lòng thử lại.');
         message=result.message;
       }
+      if (!command && !await accounts.saveNow()) throw Error('Chưa đồng bộ được túi đồ. Hãy làm mới.');
       const data=await accounts.loadMarket();
       view=data.view;
       offset=view.now-Date.now();
@@ -108,7 +139,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       if (dialog.open) render(message);
     } catch (err) {
       footer.textContent=(message?message+' ':'')+err.message;
-    } finally {lock(false);}
+    } finally {lock(false);if (!dialog.open) poll();}
   }
   function ask(command,description) {
     info.replaceChildren(el('h3','Xác nhận giao dịch'),el('p',description));
@@ -116,8 +147,64 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     controls.append(button('Quay lại',()=>render()),button('Xác nhận',()=>load(command),'mt-gold'));
     info.append(controls);
   }
+  function paginate(rows) {
+    const size=10,total=Math.max(1,Math.ceil(rows.length/size));
+    page=Math.max(0,Math.min(total-1,page));
+    pages.hidden=total===1;
+    pages.firstElementChild.disabled=page===0;pages.lastElementChild.disabled=page===total-1;
+    pages.children[1].textContent=(page+1)+' / '+total;
+    list.replaceChildren();info.replaceChildren();
+    list.scrollTop=0;
+    return rows.slice(page*size,(page+1)*size);
+  }
+  function renderMail() {
+    const {messages,unread}=view;
+    const previous=list.scrollTop;
+    const visible=paginate(messages);
+    find('.mt-wallet').textContent=unread+' chưa đọc';
+    summary.hidden=false;
+    const all=button('Đọc tất cả',()=>load({read:'all'}));
+    all.disabled=!unread;
+    summary.replaceChildren(el('b','Thư Phường Thị'),all);
+    footer.textContent='Thư được lưu 30 ngày · Giờ Việt Nam';
+    if (!messages.length) {
+      list.append(el('p','Chưa có thư.','mt-empty'));
+      info.append(el('h3','Hộp thư'),el('p','Khi mua hoặc bán thành công, bạn sẽ nhận được thư tại đây.'));
+      return;
+    }
+    const current=visible.find(m=>m.id===selected);
+    function show(m) {
+      selected=m.id;
+      const item=marketItem(m.item);
+      for (const row of list.children) row.setAttribute('aria-pressed',String(row.dataset.id===m.id));
+      info.replaceChildren(icon(item),el('h3',m.sold?'Bán thành công':'Mua thành công'),
+        el('b',m.qty+' × '+item.name),el('p','Đơn giá '+number(m.total/m.qty)+' LT'));
+      if (m.sold) {
+        info.append(el('p','Tổng '+number(m.total)+' LT · Thuế '+number(m.tax)+' LT'),
+          el('b','Thực nhận '+number(m.total-m.tax)+' LT'),
+          el('p','Tiền bán được chuyển vào Gian hàng.'));
+      } else {
+        info.append(el('b','Đã trả '+number(m.total)+' LT'),el('p','Vật phẩm đã được chuyển vào túi.'));
+      }
+      info.append(button(m.sold?'Đến gian hàng':'Mở Phường Thị',()=>start(m.sold?'mine':'buy'),'mt-gold'));
+      if (m.unread) info.append(button('Đánh dấu đã đọc',()=>load({read:m.id})));
+      info.scrollTop=0;
+    }
+    for (const m of visible) {
+      const item=marketItem(m.item);
+      const row=button('',()=>{show(m);if (m.unread) load({read:m.id});},'mt-row');
+      row.dataset.id=m.id;
+      const subject=el('span',(m.sold?'Đã bán ':'Đã mua ')+item.name+' ×'+m.qty);
+      subject.append(el('small',new Date(m.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})));
+      row.append(icon(item),subject,el('small',m.unread?'Mới':''),el('b',(m.sold?'+':'−')+number(m.total-m.tax)+' LT'));
+      list.append(row);
+    }
+    show(current??visible[0]);
+    if (current) list.scrollTop=previous;
+  }
   function render(message='') {
     if (!view) return;
+    if (tab==='mail') return renderMail();
     const buying=tab==='buy',selling=tab==='sell',mine=tab==='mine',history=tab==='history';
     for (const b of tabs) b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
     find('.mt-wallet').replaceChildren(materialIcon('linh-thach'),number(view.balance));
@@ -132,7 +219,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       claim.disabled=!view.payout && !view.lots.some(l=>l.mine && l.qty && l.expires<=now());
       summary.append(claim);
     }
-    let rows=history?view.history:selling?[...view.bag].sort((a,b)=>Boolean(b.free)-Boolean(a.free)):
+    let rows=history?view.history:selling?view.bag.filter(r=>r.free>0 && !r.reason):
       view.lots.filter(l=>l.qty>0 && (mine?l.mine:!l.mine && l.expires>now()));
     if (buying || selling) rows=rows.filter(r=>{
       const item=marketItem(r.item??r.id);
@@ -141,34 +228,28 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
         (!buying || ((!low.value || r.price>=Number(low.value)) && (!high.value || r.price<=Number(high.value))));
     });
     if (buying && sort.value!=='new') rows.sort((a,b)=>(a.price-b.price)*(sort.value==='up'?1:-1));
-    const size=10,total=Math.max(1,Math.ceil(rows.length/size));
-    page=Math.max(0,Math.min(total-1,page));
-    pages.hidden=total===1;
-    pages.firstElementChild.disabled=page===0;pages.lastElementChild.disabled=page===total-1;
-    pages.children[1].textContent=(page+1)+' / '+total;
-    list.replaceChildren();info.replaceChildren();
-    list.scrollTop=0;
+    const visible=paginate(rows);
     footer.textContent=message || (history?'Lịch sử 30 ngày · Giờ Việt Nam':buying?'Đơn giá tính bằng linh thạch (LT). Chọn món để xem chi tiết.':
       'Phí 5% khi bán · Hạn mức đặt lại lúc 0h Việt Nam · Hủy trả lại phần chưa bán.');
     function select(b,r,item) {
       for (const row of list.children) row.setAttribute('aria-pressed',String(row===b));
       detail(r,item);
     }
-    for (const r of rows.slice(page*size,(page+1)*size)) {
+    for (const r of visible) {
       const item=marketItem(r.item??r.id);
       const b=button('',()=>select(b,r,item),'mt-row');
       const copy=el('span',r.label??item.name);
       const sub=history?new Date(r.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):
         mine?timeLeft(r.expires-now()):r.reason || item.grade+' · '+item.kind;
       copy.append(el('small',sub));
-      const value=history?historyLabels[r.action]:selling?(r.reason?'Khóa':'Có '+r.free):number(r.price)+' LT';
+      const value=history?historyLabels[r.action]:selling?'Có '+r.free:number(r.price)+' LT';
       b.append(icon(item),copy,el('small',r.qty||r.count?'×'+(r.qty||r.count):''),el('b',value));
       list.append(b);
       if (list.childElementCount===1) select(b,r,item);
     }
     if (!rows.length) {
       const text=history?'Chưa có giao dịch trong 30 ngày qua.':mine?'Không có hàng đang treo hoặc chờ nhận.':
-        search.value||kind.value||grade.value||low.value||high.value?'Không có món phù hợp.':selling?'Túi chưa có vật phẩm.':'Chưa có đạo hữu nào khác đăng bán.';
+        search.value||kind.value||grade.value||low.value||high.value?'Không có món phù hợp.':selling?'Không có vật phẩm có thể đăng bán.':'Chưa có đạo hữu nào khác đăng bán.';
       list.append(el('p',text,'mt-empty'));
       info.append(icon({id:'linh-thach'}),el('h3',mine?'Kho ký gửi':'Phường Thị'),
         el('p',mine?'Linh thạch thu được sẽ chờ bạn nhận tại đây.':'Ký gửi 24 giờ, vẫn bán được khi ngoại tuyến.'));
@@ -205,7 +286,6 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       const prices=view.lots.filter(l=>l.item===item.id && l.qty && l.expires>now()).map(l=>l.price);
       add('Giá '+item.min+'–'+item.max+' LT · Thấp nhất '+(prices.length?Math.min(...prices)+' LT':'—'));
       add('Có thể treo thêm '+left+' · Tối đa '+item.daily+' món cùng loại/ngày'+(item.gear?' · Trang bị '+view.quota.gearUsed+'/'+view.quota.gearLimit:''));
-      if (r.count>r.free) add('Đã khóa '+(r.count-r.free)+' trong túi.');
       if (!left || relist && left<r.qty) return add('Không đủ hạn mức cho lô này.');
       info.append(price.box);
     }

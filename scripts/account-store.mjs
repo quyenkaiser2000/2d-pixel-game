@@ -1,4 +1,4 @@
-import {market,marketNotice,syncMarketLocks,marketSchema} from './market-store.mjs';
+import {market,marketMail,marketNotice,syncMarketLocks,marketSchema} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
@@ -623,6 +623,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const account=session.get(hash,now);
           if (!account) return {status:401};
           if (!allowed(account.id,hash,tab)) return {status:423};
+          if (command?.action==='mail') return runSqlite(db,marketMail(account.id,now,command.read));
           if (command==='notice') return runSqlite(db,marketNotice(account.id,now));
           const saved=readAccount(account);
           const result=runSqlite(db,market(account.id,saved,command,now));

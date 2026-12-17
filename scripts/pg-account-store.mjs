@@ -1,4 +1,4 @@
-import {market,marketNotice,syncMarketLocks} from './market-store.mjs';
+import {market,marketMail,marketNotice,syncMarketLocks} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
 import {verifyLootCommit,lootTransactionError,purgeLoot,rewardPvpVictory,putLoot,applyLoot,lootView,persistBossLoot,rewardHuntDefeat,rewardBatDefeat,settleIceDungeon} from './loot-store.mjs';
@@ -256,6 +256,7 @@ export function openPostgresAccountStore(db) {
         const account=await lockAccountSession(q,hash);
         if (!account) return {status:401};
         if (!await allowed(q,account.id,hash,tab)) return {status:423};
+        if (command?.action==='mail') return await runPostgres(q,marketMail(account.id,now,command.read));
         if (command==='notice') return await runPostgres(q,marketNotice(account.id,now));
         const saved=await readAccount(q,account);
         const result=await runPostgres(q,market(account.id,saved,command,now));

@@ -57,12 +57,12 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     canAct:()=>hero.hp>0 && !pvp.knockedOut(),
     targetDirection:()=>pvp.targetDirection() || enemy.targetDirection() ||
       (lockedCamp && directionFromVector(lockedCamp.x-hero.x,lockedCamp.y-hero.y)),
-    hitEnemy:(technique,axis)=>{
+    hitEnemy:(technique,axis,huntOnly)=>{
       if (serverWolf) pvp.hitWolf(technique);
       const wolfHit=!serverWolf && enemy.hitWolf(technique,axis);
       const hits=hitCampWithSword(technique,axis);
       if (wolfHit) hits.push('wolf');
-      return pvp.hitPlayers(technique,axis) || hits;
+      return pvp.hitPlayers(technique,axis,huntOnly) || hits;
     },
     announcePveCast:serverWolf ? (...args) => pvp.announcePveCast(...args) : undefined,
     talismanMonster:() => monsterTargets(serverWolf ? undefined : enemy.talismanTarget()),

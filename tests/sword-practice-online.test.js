@@ -243,3 +243,21 @@ test('Đạt mốc giữa hai lần lưu áp dụng cấp mới từ đòn kế 
   player.sword = {mastery:{[skill]:18}, confirmed:{[skill]:16}};
   assert.equal(pendingSwordXP(player,skill),0);
 });
+
+test('Auto đánh trúng Tuyết Lang nhưng không chém người cùng săn, đánh tay vẫn PK',async t=>{
+  const {players:[hero,peer],ready,advance}=await scene(t,'rung-tuyet',[[11,855,172],[12,875,172]]);
+  const pose={t:'s',x:855,y:172,d:1,f:[0,1,.14]};
+  // Server ignores targets without a location sample in the last 500 ms.
+  peer.send({t:'s',x:876,y:172,d:1});
+  await hero.next(e=>e.t==='w' && e.p.some(other=>other.x===876));
+  hero.send(pose);
+  hero.send({t:'hit',v:'wolf',i:0});
+  hero.send({t:'melee',huntOnly:true});
+  await peer.next(e=>e.t==='w' && e.wolf.hp<ready.wolf.hp);
+  assert.ok(!peer.inbox.some(e=>e.t==='hit'));
+  advance(300);
+  hero.send({...pose,f:undefined});
+  hero.send(pose);
+  hero.send({t:'melee'});
+  await peer.next(e=>e.t==='hit');
+});

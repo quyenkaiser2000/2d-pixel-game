@@ -634,9 +634,10 @@ async function gatherNearbyAlchemyHerb() {
     if (result?.changed) refreshQuestTracker();
     return result?.reason;
   }
+  const herbsBefore=player.cultivation.initiation.alchemy.materials.herb;
   if (!gatherAlchemyHerb(player,Date.now())) return 'Linh thảo đang mọc lại.';
   hud.onChapterProgress();
-  return 'Đã hái 1 Linh thảo.';
+  return `Đã hái ${player.cultivation.initiation.alchemy.materials.herb-herbsBefore} Linh thảo.`;
 }
 
 async function decomposeItem(itemId) {

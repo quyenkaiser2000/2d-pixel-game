@@ -511,6 +511,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
         // Giữ mẫu đi kèm lúc nhận đòn. Một gói vị trí mới có thể đến khi đang xác minh phiên.
         const melee = input.t === 'melee' && {
+          huntOnly:input.huntOnly===true,
           state:player.state && {...player.state}, swing:player.technique, receivedAt:Date.now(), stateAt:player.stateAt,
           at:player.arenaSequence ? player.trail.at(-1)?.at : undefined, map:player.map, arena:Boolean(player.arenaSequence)
         };
@@ -1405,7 +1406,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     return true;
   }
 
-  function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena}, now) {
+  function resolveMelee(ws, attacker, {state, swing, at, receivedAt, stateAt, arena, huntOnly}, now) {
     const {map} = attacker;
     if (!swing || swing.resolved || !state?.f || (safeMaps.has(map) && !sharedPveMaps.has(map) && !hunts.nearby(map,state).length) ||
         attacker.health.deadUntil || attacker.knockdownUntil > receivedAt || receivedAt - stateAt > tickMs * 2) return;
@@ -1439,7 +1440,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     }
     if (map===kheDrillMap && !state.da && !state.j && !state.mt && swing.initialAge<=.105 &&
         at-swing.startedAt>=Math.max(55,technique.strike*1000-120) && counterKheDrill(attacker,state,axis,technique,at)) return;
-    if (safeMaps.has(map)) return;
+    if (huntOnly || safeMaps.has(map)) return;
     let contacted = false;
     for (const [peer, target] of inPlayerRoom(attacker)) {
       if (target.health === attacker.health || !target.state || target.health.deadUntil || target.safeUntil > at ||

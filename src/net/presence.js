@@ -470,8 +470,8 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
-  sendMelee() {
-    if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId}));
+  sendMelee(huntOnly) {
+    if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId, huntOnly:huntOnly || undefined}));
   },
   sendSwordLunge(direction, axis, manual) {
     if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y, manual:manual || undefined}));

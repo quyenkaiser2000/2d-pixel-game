@@ -55,7 +55,11 @@ Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo
 
 ### Đợt 2.1
 
-Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu ưu tiên và ngưỡng hồi máu cho Auto. Mặc định nhân vật nghỉ khi an toàn dưới 30% máu, tiếp tục săn khi đạt 90%. Có thể chỉnh riêng vị trí và cỡ cần di chuyển, kỹ năng và nút chiến đấu trên điện thoại ngang. Trình duyệt lưu các tùy chọn này trên thiết bị.
+Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu ưu tiên và ngưỡng hồi máu cho Auto. Mặc định nhân vật nghỉ khi an toàn dưới 30% máu, tiếp tục săn khi đạt 90%. Có thể chỉnh riêng vị trí và cỡ cần di chuyển, kỹ năng và nút chiến đấu trên điện thoại ngang. Trình duyệt lưu các tùy chọn này trên thiết bị. Ở bãi săn cho phép PK, Auto dùng đòn thường khi có người khác trong phạm vi 360 đơn vị. Máy chủ bỏ qua sát thương lên người từ những nhát chém Auto săn quái. Đòn thủ công vẫn tuân theo luật PK của bản đồ.
+
+**Linh Dược Các** cho một cây khi hái lần đầu. Từ Luyện Khí 1, luống mọc một cây mỗi phút và tích tối đa 5 cây. Phải đến luống để thu hoạch. Nhật vụ ghi nhận số cây thực hái.
+
+Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim và thưởng theo thứ tự bốn hạng sói. Với 11 lượt nhận thưởng và thành công lần đầu, cần 41 Linh thảo tính cả Nhập Môn Đan. Hái theo nhu cầu từng tầng mất 13 lần thao tác, tổng thời gian chờ cây là 5 phút. Không tính thời gian di chuyển, chiến đấu hoặc chờ sói hồi sinh.
 
 Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn và khiến quái vùng thường còn đầy máu ở gần tránh xa. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
 

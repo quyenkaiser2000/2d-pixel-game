@@ -198,6 +198,6 @@ export function* applyDaily(accountId, saved, {action, id, revision}, now) {
 export function* recordPlayDaily(accountId, action, result, details, now) {
   if (result.practiced > 0) yield* recordDaily(accountId, `practice:${now}`, {kind:'practice', amount:result.practiced}, now);
   if (!result.view?.changed) return;
-  if (action === 'gather') yield* recordDaily(accountId, `herb:${now}`, {kind:'herb'}, now);
+  if (action === 'gather') yield* recordDaily(accountId, `herb:${now}`, {kind:'herb',amount:result.gathered}, now);
   if (action === 'brew') yield* recordDaily(accountId, `pill:${now}`, {kind:'pill', target:details?.recipe}, now);
 }

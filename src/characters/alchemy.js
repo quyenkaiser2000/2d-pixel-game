@@ -58,10 +58,20 @@ export function brewPill(player, id) {
 }
 
 export const herbHarvestCooldown = 60_000;
+export const herbCapacity=5;
+export function readyHerbs(player, now) {
+  const last=player.cultivation.initiation.alchemy.lastHarvest;
+  const grown=Math.floor((now-last)/herbHarvestCooldown);
+  return Math.max(0,Math.min(last && player.tier!==mortalTier ? herbCapacity : 1,grown));
+}
 export function gatherAlchemyHerb(player, now) {
   const {initiation} = player.cultivation;
-  if (!initiation.learned || now - initiation.alchemy.lastHarvest < herbHarvestCooldown) return false;
-  initiation.alchemy.lastHarvest = now;
-  initiation.alchemy.materials.herb++;
+  const amount=readyHerbs(player,now);
+  if (!initiation.learned || !amount || !Number.isSafeInteger(initiation.alchemy.materials.herb+amount)) return false;
+  const {alchemy}=initiation;
+  // A full garden stops growing. Otherwise preserve partial growth.
+  alchemy.lastHarvest=!alchemy.lastHarvest || player.tier===mortalTier || amount===herbCapacity
+    ? now : alchemy.lastHarvest+amount*herbHarvestCooldown;
+  alchemy.materials.herb+=amount;
   return true;
 }

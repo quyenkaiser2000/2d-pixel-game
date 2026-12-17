@@ -15,7 +15,7 @@ export function bindHuntSettings(camps,onChange) {
       <label>Bán kính <select id="hunt-range"><option value="100">100 bước</option><option value="180" selected>180 bước</option><option value="320">320 bước</option></select></label>
       <label>Ưu tiên <select id="hunt-priority"><option value="near">Gần nhất</option><option value="elite">Tinh anh, biến dị</option><option value="weak">Ít máu nhất</option></select></label>
       <label>Thiền hồi máu <select id="hunt-heal"><option value="0">Tắt</option><option value="0.3" selected>Dưới 30%</option><option value="0.5">Dưới 50%</option></select></label>
-      <small>Bật Auto trên bản đồ săn để áp dụng. Chỉ săn quái, nghỉ khi an toàn đến 90% máu. Di chuyển thủ công để tắt.</small>
+      <small>Bật Auto trên bản đồ săn để áp dụng. Chỉ săn quái. Gần người chơi ở vùng PK, Auto chỉ dùng đòn thường. Nghỉ khi an toàn đến 90% máu. Di chuyển thủ công để tắt.</small>
     </fieldset>
     <fieldset class="settings-group phase-options">
       <legend>Bố trí nút · Điện thoại ngang</legend>

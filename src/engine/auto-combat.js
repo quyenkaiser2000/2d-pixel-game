@@ -157,13 +157,14 @@ export function createAutoCombat(paint,getPolicy=()=>undefined) {
     const {canWalk}=session.world;
     const wall=edge>0 && traceWalk(canWalk,hero.x,hero.y,
       (target.x-hero.x)*edge/distance,(target.y-hero.y)*edge/distance).blocked;
-    if (!wall && cast(target,edge)) {
+    const crowded=policy && session.nearbyPlayers?.(360);
+    if (!wall && !crowded && cast(target,edge)) {
       cancelWalk();
       return;
     }
     if (edge<=reach && !wall) {
       cancelWalk();
-      session.attack();
+      session.attack(policy ? {huntOnly:true} : undefined);
       return;
     }
     if (approach && now<approach.retryAt && Math.hypot(target.x-approach.x,target.y-approach.y)<38) return;

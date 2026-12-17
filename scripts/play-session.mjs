@@ -68,7 +68,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     state.started=now;
     state.rateRootCount=rootCount;
   }
-  let reason, applied = false;
+  let reason, gathered, applied = false;
   if (action==='boost') {
     applied = active && state.inPool && startCultivationStone(player, details.count ?? 1);
     if (!applied) reason = 'Cần đang vận công trong Linh Trì và đủ Linh thạch.';
@@ -90,8 +90,10 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     const ready = canStartAlchemyTraining(player);
     const nearHerb = location?.map === 'tong-mon' && herbs.some(({x,y}) => Math.hypot(location.x-x,location.y-y) <= 38);
     const wait = Math.ceil((initiation.alchemy?.lastHarvest + herbHarvestCooldown - now) / 1000);
+    const before=initiation.alchemy.materials.herb;
     applied = canAct && ready && nearHerb && gatherAlchemyHerb(player,now);
-    reason = applied ? 'Đã hái 1 Linh thảo.'
+    if(applied) gathered=initiation.alchemy.materials.herb-before;
+    reason = applied ? `Đã hái ${gathered} Linh thảo.`
       : !ready ? 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.'
       : !nearHerb ? 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.'
       : !canAct ? 'Hãy đợi hết trạng thái giao tranh.'
@@ -140,7 +142,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
-  return {status:200,state:next,progress,practiced,view:{
+  return {status:200,state:next,progress,practiced,...(gathered?{gathered}:{}),view:{
     at:now, active, offlineMs, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id,

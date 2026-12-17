@@ -1,3 +1,4 @@
+import {arrivalHeight,arrivalGroundY,atArrivalWall,insideCourt} from './snow-arrival-layout.js';
 import {createSnowTransit} from './snow-transit.js';
 import {drawPassBridge} from './snow-pass-bridge.js';
 import {drawWinterShrub,drawWinterTuft} from './snow-brush.js';
@@ -40,14 +41,16 @@ export function createMap(ctx, plantBend) {
   const bridgeHalfWidth = 9;
   const bridgeHeight = 7;
 
-  function surfaceHeightAt(x, y) {
-    if (Math.abs(y - bridgeY) > bridgeHalfWidth) return 0;
-    return bridgeHeight * clamp((bridgeHalfLength - Math.abs(x - bridgeX)) / 12, 0, 1);
+  const bridgeLift=x=>bridgeHeight*clamp((bridgeHalfLength-Math.abs(x-bridgeX))/12,0,1);
+  function surfaceHeightAt(x,y) {
+    if(x>bridgeX+bridgeHalfLength) return arrivalHeight(x,y);
+    return Math.abs(y-bridgeY)<=bridgeHalfWidth?bridgeLift(x):0;
   }
 
-  function groundPointAt(x, y) {
-    const bridgeGroundY = y + surfaceHeightAt(x, bridgeY);
-    return {x, y:Math.abs(bridgeGroundY - bridgeY) <= bridgeHalfWidth ? bridgeGroundY : y};
+  function groundPointAt(x,y) {
+    if(x>bridgeX+bridgeHalfLength) return {x,y:arrivalGroundY(x,y)};
+    const bridgeGroundY=y+bridgeLift(x);
+    return {x,y:Math.abs(bridgeGroundY-bridgeY)<=bridgeHalfWidth?bridgeGroundY:y};
   }
 
   function pathX(y) {
@@ -123,7 +126,7 @@ export function createMap(ctx, plantBend) {
         }
       }
     }
-    [[365,253,.90],[628,339,1],[520,358,.9],[204,258,.85],[493,277,.6],[374,325,.63],
+    [[365,253,.90],[632,315,.84],[520,358,.9],[204,258,.85],[493,277,.6],[374,325,.63],
       [429,458,.86],[151,355,1],[593,315,.56],[327,407,.77],[651,222,1],
       [293,167,.67],[246,432,.73],[336,517,1.06],[744,441,.91],[731,301,.74],
       [451,204,.55],[592,95,.79],[107,256,.9],[143,155,.7],
@@ -140,6 +143,11 @@ export function createMap(ctx, plantBend) {
     // A projected crown can cover the trail many steps north of its
     // root. Keep the outer needles but let the ruts show through.
     for(const tree of trees) {
+      // Keep the roots of the pines behind the projected northern rim.
+      const back=arrivalCourt.y-arrivalCourt.h;
+      if(tree.y<back && insideCourt(arrivalCourt,tree.x,tree.y+arrivalCourt.rise,7)) {
+        tree.y=Math.min(tree.y,back-arrivalCourt.rise-7);
+      }
       for(let rise=25;rise<tree.size*108;rise+=8) {
         if(trailDistance(tree.x,tree.y-rise)<13) {
           tree.size=Math.min(tree.size,Math.max(.45,(rise-6)/108));
@@ -223,7 +231,7 @@ export function createMap(ctx, plantBend) {
         (x<515 && Math.abs(y-bridgeY)<22) || (root && rand()<.62) || valley.reserved(x,y)) continue;
       const type=rand()<(root ? .54 : .28)?'shrub':'tuft';
       const size=.59+rand()*.54;
-      objects.push({type,x,y,size});
+      if(!atArrivalWall(x,y)) objects.push({type,x,y,size});
     }
   }
 
@@ -281,13 +289,13 @@ export function createMap(ctx, plantBend) {
     }
     drawExpansionFloor();
   }
-  for (const [x,y,size] of [[198,310,1],[321,226,1],
+  for (const [x,y,size] of [[198,310,1],[312,213,1],
     [561,456,1.2],[625,222,1.1],[143,313,.84],[281,362,.9],[356,470,.86],
     [430,151,1.1],[695,389,1],[775,215,1],[119,422,1.1],[181,128,.84]]) {
     if (leavesFootprint(x,y) && !valley.reserved(x,y)) objects.push({type:'shrub',x,y,size});
   }
   for (const [x,y,size] of [[310,258,1.1],[202,292,1.1],[192,306,.83],
-    [580,451,1.2],[535,482,1],[419,193,.9],[518,214,1.14]]) {
+    [580,451,1.2],[535,482,1],[419,193,.9],[534,211,1.14]]) {
     if (leavesFootprint(x,y) && !valley.reserved(x,y)) objects.push({type:'tuft',x,y,size});
   }
   objects.push({type:'bridgeRail',x:bridgeX,y:bridgeY-bridgeHalfWidth},
@@ -299,6 +307,7 @@ export function createMap(ctx, plantBend) {
     if (!(x>=16 && x<=mapWidth-16 && y>=20 && y<=mapHeight-18)) return false;
     if (onMountain(x,y,5) || onWaterfallPool(x,y)) return false;
     if(flight!==true) {
+      if(atArrivalWall(x,y)) return false;
       const dx=Math.abs(x-passBridge.x);
       if(Math.abs(y-passBridge.y)<passBridge.halfLength-2 && dx>passBridge.halfWidth && dx<22) return false;
       if(Math.abs(x-riverX(y))<bankWidth(y) && Math.abs(y-bridgeY)>7 &&

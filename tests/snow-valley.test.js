@@ -7,7 +7,9 @@ import {mapWidth,mapHeight} from '../src/maps/lien-vu/layout.js';
 import {hotSpring,snowPass,frozenCrossings,createSnowTrails} from '../src/maps/snow-expansion.js';
 import {snowClearings,snowElite} from '../src/maps/snow-camp-layout.js';
 import {mapMarkers} from '../src/maps/minimap-markers.js';
-import {findWalkingRoute} from '../src/engine/walking-route.js';
+import {arrivalCourt,arrivalStairs} from '../src/maps/snow-arrival-layout.js';
+import {createSwordsman} from '../src/characters/swordsman.js';
+import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
 import {huntCamps,huntLeash} from '../src/maps/regional-hunts.js';
 
 const map=createMap();
@@ -43,7 +45,7 @@ test('The snow arrival seal replaces all four training posts and keeps its appro
   assert.equal(map.startTransit(guide,'out'),false);
   assert.ok(map.startTransit(start,'in'));
   assert.ok(map.startTransit({x:start.x+60,y:start.y+30},'out'));
-  for(const [x,y] of [[293,292],[480,230],[595,350],[445,402]]) {
+  for(const [x,y] of [[293,292],[480,230],[595,350],[445,395]]) {
     assert.equal(map.startTransit({x,y},'in'),false);
     for(let i=0;i<=120;i++) {
       const u=start.x+(x-start.x)*i/120,v=start.y+(y-start.y)*i/120;
@@ -58,6 +60,55 @@ test('The snow arrival seal replaces all four training posts and keeps its appro
   for(const {type,x,y} of map.objects) {
     if(['tree','rock','shrub','tuft'].includes(type) && map.snowLocation(x,y)===name)
       assert.ok(map.leavesFootprint(x,y),type);
+  }
+});
+
+test('The walls stop walkers, leaving only three usable flights up to the frost seal',async()=>{
+  const {rise}=arrivalCourt;
+  assert.equal(map.surfaceHeightAt(...map.spawn),rise);
+  assert.equal(arrivalStairs.length,3);
+  for(const [x,y] of [[295,330],[445,402],[445,230],[595,296],[319,384]]) {
+    assert.equal(map.canWalk(x,y),false,[x,y].join());
+    assert.equal(map.canWalk(x,y,true),true,[x,y].join());
+  }
+  for(const {point,width} of arrivalStairs) {
+    for(let i=0;i<=100;i++) {
+      const t=i/100;
+      for(const v of [-.7,0,.7]) {
+        const [x,y]=point(t,v*width(t)),z=map.surfaceHeightAt(x,y);
+        assert.ok(map.canWalk(x,y));
+        assert.equal(map.leavesFootprint(x,y),false);
+        assert.ok(Math.abs(z-(1-t)*rise)<1e-6);
+        assert.ok(Math.abs(map.groundPointAt(x,y-z).y-y)<1e-6);
+      }
+    }
+    for(const side of [-1,1]) assert.ok(!map.canWalk(...point(.5,width(.5)*side)));
+  }
+  // A click below the south wall must take an actual staircase, in either direction.
+  const autoRun=createAutoRun(map);
+  const {hero,move}=createSwordsman(map.spawn,map.canWalk,map.leavesFootprint,
+    {axes:()=>({x:0,y:0})},map.onIce,undefined,map.movementSpeedAt,autoRun);
+  for(const [x,y] of [[445,421],map.spawn]) {
+    assert.ok(await autoRun.goTo(hero,x,y,{manual:true}));
+    let slope=false;
+    for(let frame=0;frame<720 && hero.destination;frame++) {
+      const previous=map.surfaceHeightAt(hero.x,hero.y);
+      move(1/60);
+      const z=map.surfaceHeightAt(hero.x,hero.y);
+      if(z>0 && z<rise) slope=true;
+      assert.ok(Math.abs(previous-z)<2);
+    }
+    assert.ok(slope);
+    assert.deepEqual([hero.x,hero.y],[x,y]);
+  }
+});
+
+test('Screen-space aiming recovers every walkable point around the projected terrace',()=>{
+  for(let y=176;y<=415;y++) for(let x=274;x<=641;x++) {
+    if(!map.canWalk(x,y)) continue;
+    const projectedY=y-map.surfaceHeightAt(x,y);
+    const target=map.groundPointAt(x,projectedY);
+    assert.ok(Math.abs(target.y-y)<1e-6 && target.x===x);
   }
 });
 

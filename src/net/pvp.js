@@ -571,7 +571,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       return true;
     }
     if (lockTrainingAt(x,y)) return true;
-    const hit = others?.near(x, y + 20, 26)[0];      // thân nhân vật nằm khoảng 20 đơn vị trên chân
+    const hit = others?.near(x, y + 20, 26, renderOptions.project)[0];      // thân nhân vật nằm khoảng 20 đơn vị trên chân
     if (!hit) return false;
     setLock(hit.id);
     showLock();

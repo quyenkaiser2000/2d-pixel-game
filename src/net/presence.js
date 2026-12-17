@@ -783,6 +783,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
     for (const actor of cache.values()) if (!filter || filter(actor.hero)) actor.renderer.drawDashGhosts();
   },
     actors:() => cache.values(), actor:id => cache.get(id)?.hero,
-    near:(x, y, range) => [...cache].map(([id, {hero}]) => ({id, hero, distance:Math.hypot(hero.x - x, hero.y - y)}))
+    near:(x, y, range, projectHit) => [...cache].map(([id,{hero}])=>{
+      const [px,py]=projectHit?projectHit(hero.x,hero.y):[hero.x,hero.y];
+      return {id,hero,distance:Math.hypot(px-x,py-y)};
+    })
       .filter(entry => !entry.hero.ko && entry.distance <= range && (mapId===arenaMap || !socialScene.allies.has(entry.id))).sort((a, b) => a.distance - b.distance)};
 }

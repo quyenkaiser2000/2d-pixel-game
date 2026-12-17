@@ -4,6 +4,7 @@ import {smallSprite} from './tong-mon/static-sprite.js';
 import {frost} from './snow-landmarks.js';
 import {drawFrostSeal} from './snow-transit.js';
 import {arrivalCourt,arrivalStairs} from './snow-arrival-layout.js';
+import {drawFoundation} from './snow-court-foundation.js';
 
 const {w,h,cut,rise}=arrivalCourt;
 const ink='#172f40',gold='#d6a967',pearl='#ffe8ac',jade='#91eee3';
@@ -279,7 +280,7 @@ function snow(g,rand) {
 function court(g,lift) {
   const rand=randomFrom(19037);
   g.lineJoin='round';g.lineCap='round';
-  polygon(g,ink,frame(-2,3));
+  if(lift) drawFoundation(g,frame,lift,randomFrom(19037));
   floor(g,rand);
   edging(g);
   for(const side of [-1,1]) {

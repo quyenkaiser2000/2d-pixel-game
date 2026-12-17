@@ -1989,7 +1989,8 @@ view.addEventListener('pointerdown', async event => {
   else autoCombat.interrupt({retarget:event.button===0});
   if (event.button === 2) {
     const activeGame = game;
-    if (!await activeGame.goTo?.(point.x, point.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
+    const destination=groundPoint(activeGame.world,point);
+    if (!await activeGame.goTo?.(destination.x, destination.y, {manual:true}) && game === activeGame) showStatus('Không có lối tới chỗ này');
   } else if (event.button === 0) game.pick?.(point.x, point.y);    // chuột trái chỉ để khoá; đánh bằng phím kỹ năng
 });
 

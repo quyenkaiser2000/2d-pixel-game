@@ -1,3 +1,4 @@
+import {triad,pursuit,river,qiImpact} from './kiem-khi.js';
 import {daoAim} from '../skills/dao-combat.js';
 
 const flat=(x,y,z=0)=>[x,y-z];
@@ -17,7 +18,6 @@ const valid=p=>Number.isFinite(p?.x) && Number.isFinite(p?.y);
 // The gold sword has extra headroom, so that sheet does not have equal rows.
 const sprite=(sheet,x,y,w,h)=>[sheet,x,y,w,h];
 const cell=(sheet,y,h)=>frame=>sprite(sheet,192*frame+2,y,188,h);
-const triad=cell('khi',6,182), dart=cell('khi',243,90), tide=cell('khi',391,177);
 const slash=cell('anh',13,169), step=cell('anh',212,151), moon=cell('anh',389,172);
 const dome=cell('cuong',3,165), mirror=cell('cuong',169,160), quake=cell('cuong',330,244);
 const blade=sprite('khi',277,23,24,75), thunder=sprite('anh',202,259,79,42);
@@ -53,85 +53,6 @@ function field({paint,at,reduced},p,r,glint,alpha,phase) {
   for (let i=0;i<count;i++) {
     const a=tau*i/count, size=i%4 ? 7 : 12;
     paint(glint,at(arc(p,r,a)),size,size,0,alpha*(.76+.24*Math.sin(phase+4*a)));
-  }
-}
-
-function aerial({paint,at},from,to,q,offset,lift,size,alpha) {
-  const sample=t=>{
-    const s=Math.sin(Math.PI*t);
-    return at(along(mix(from,to,t),to,0,s*offset),14+lift*s);
-  };
-  const here=sample(q);
-  paint(dart(1),here,size,size*.49,heading(sample(q-.02),here),alpha);
-}
-
-function flying({front,paint,at,reduced},p,t,profile) {
-  const opacity=fade(t,0,135)*(1-fade(t,profile.duration-290,profile.duration));
-  if (!front && !reduced) {
-    const d=52+4*Math.sin(t*.005);
-    paint(triad(1),at(p,4),d,d*.49,0,.5*opacity);
-  }
-  for (let i=0;i<3;i++) {
-    const a=t*.0025+tau*i/3;
-    if (front!==(Math.sin(a)>0)) continue;
-    const q=arc(p,23,a);
-    const height=22+4*Math.cos(a*2);
-    paint(blade,at(q,height),8,25,Math.sin(a)*.16,opacity);
-    if (!reduced) paint(ice,at(q,height+10),11,11,0,opacity);
-  }
-}
-
-function pursuit(view,e,t,profile) {
-  const {front,actor,at,paint}=view;
-  const target=actor(e.targetId) ?? e;
-  if (!front || Math.hypot(target.x-view.source.x,target.y-view.source.y)>profile.range+1) return;
-  for (let i=0;i<3;i++) {
-    const time=t-profile.pulses[i];
-    if (time < -180 || time>55) continue;
-    const q=clamp(1+time/180);
-    aerial(view,e.origin,target,q,(i-1)*24,12+i*5,45,1-fade(time,0,55));
-  }
-  // The explosion is drawn only for a confirmed fourth hit, not on a timer.
-  if (t<profile.duration) paint(ice,at(target,15),17,17,0,.64);
-}
-
-function river(view,e,t,profile) {
-  const {paint,at,front,reduced}=view;
-  const {origin}=e, width=profile.lane*(e.scale ?? 1);
-  const alpha=fade(t,0,110)*(1-fade(t,profile.duration-110,profile.duration+160));
-  const point=(distance,side)=>along(origin,e,distance,side);
-  if (!front) {
-    // Keep both edges at the simulation half-width even for diagonal shots.
-    for (const side of [-width,width]) {
-      for (let i=0;i<=10;i++) {
-        if (reduced && i%2) continue;
-        const p=point(i*profile.range/10,side);
-        paint(ice,at(p),10,10,0,alpha*(.54+.36*Math.cos(i*.8-t*.01)));
-      }
-    }
-  }
-  for (const beat of profile.pulses) {
-    const u=(t-beat+350)/500;
-    if (u<0 || u>1.24) continue;
-    const length=profile.range;
-    const mid=point(length*clamp(u),0);
-    const angle=heading(at(origin),at(e));
-    // Flat currents below the combatants. Blades follow the tangent at height.
-    if (!front && u<1) {
-      const size=width*1.68;
-      paint(tide(detail(u,1)),at(mid),size,size*.89,angle+.36,alpha*.77);
-    }
-    const n=reduced ? 3 : 7;
-    for (let i=0;i<n;i++) {
-      const q=u-(i%3)*.09;
-      if (q<0 || q>1) continue;
-      const side=(i/(n-1)-.5)*width*1.6;
-      const p=point(12+(length-24)*q,side);
-      const lift=9+(i%3)*5+Math.sin(q*Math.PI)*5;
-      if (front!==((i%3)===1)) continue;
-      const dir=heading(at(point(length*q-5,side),lift),at(point(length*q+5,side),lift));
-      paint(dart(1),at(p,lift),i%2 ? 32 : 38,16,dir,alpha*(1-fade(q,.88,1)));
-    }
   }
 }
 
@@ -223,9 +144,12 @@ function rain(view,e,t) {
   }
 }
 
+const qiSkills=new Set(['tam-tai-phi-kiem','truy-tinh-kiem','thien-ha-dao-quyen']);
 function impact(view,e,t) {
   const {front,at,paint}=view;
   if (!front) return;
+  if (e.action==='dao-hit' && qiSkills.has(e.skill)) return qiImpact(view,e,t,daoAim(e.skill));
+  if (t>=240) return;
   const a=e.origin, p=at(e,14);
   const alpha=1-fade(t,72,240);
   if (e.action==='dao-reflect') {
@@ -237,16 +161,6 @@ function impact(view,e,t) {
     if (t>95) paint(star,dst,40,40,0,alpha);
   } else if (e.action==='dao-crit') {
     paint(violet,p,48,42,0,alpha);
-  } else if (e.skill==='tam-tai-phi-kiem') {
-    const q=clamp(t/100);
-    aerial(view,a,e,q,10*(1-e.index),14,42,alpha);
-    paint(ice,p,26,26,0,alpha);
-  } else if (e.skill==='truy-tinh-kiem' && e.index===3) {
-    for (let i=0;i<6;i++) {
-      const angle=i*tau/6;
-      paint(blade,at(arc(e,7+t*.09,angle),13),8,23,angle+Math.PI/2,alpha);
-    }
-    paint(ice,p,50,50,0,alpha);
   } else if (e.skill==='kinh-hong-nhat-thuan') {
     const size=56+20*fade(t,0,125);
     paint(moon(detail(t,240)),p,size,size*.77,0,alpha);
@@ -255,8 +169,7 @@ function impact(view,e,t) {
       const o=at(a,14);
       paint(thunder,at(mix(a,e,.5),14),Math.hypot(p[0]-o[0],p[1]-o[1]),14,heading(o,p),alpha);
     }
-    const glint=e.skill==='truy-tinh-kiem' || e.skill==='thien-ha-dao-quyen' ? ice
-      : e.skill==='kim-cuong-tran-kiem' ? star : violet;
+    const glint=e.skill==='kim-cuong-tran-kiem' ? star : violet;
     paint(glint,p,22,22,0,alpha);
   }
 }
@@ -294,10 +207,10 @@ export function drawDaoEffects(ctx,project=flat,layer,hero,events,status,reduced
   resources(view,hero,now);
   for (const e of events) {
     const t=now-e.at, profile=daoAim(e.action);
-    if (!(t>=0) || t>(profile ? profile.duration+700 : 440) || !valid(e.origin)) continue;
+    if (!(t>=0) || t>(profile ? profile.duration+700 : 500) || !valid(e.origin)) continue;
     view.source=e.a!=null ? view.actor(e.a) ?? e.origin : hero;
     switch (e.action) {
-      case 'tam-tai-phi-kiem': flying(view,view.source,t,profile); break;
+      case 'tam-tai-phi-kiem': triad(view,e,t,profile); break;
       case 'truy-tinh-kiem': if (t<=profile.duration) pursuit(view,e,t,profile); break;
       case 'thien-ha-dao-quyen': river(view,e,t,profile); break;
       case 'luu-tinh-kiem': thrust(view,e,t,profile); break;
@@ -313,7 +226,7 @@ export function drawDaoEffects(ctx,project=flat,layer,hero,events,status,reduced
       case 'dao-rain': rain(view,e,t); break;
       case 'dao-hit':
       case 'dao-reflect':
-      case 'dao-crit': if (t<240) impact(view,e,t); break;
+      case 'dao-crit': impact(view,e,t); break;
     }
   }
   ctx.restore();

@@ -678,9 +678,17 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
     }
     if (target?.huntTarget) {
       const species=huntSpecies.get(target.species);
+      const strike=species.attacks[target.attack?.index];
+      const warning=target.phase==='windup' && strike;
+      const recovering=target.phase==='recovery' && strike;
+      const hunt=warning || recovering ? {
+        variant:'regional',profile:{label:warning?'Né':'Hồi thế',color:'#ffda99'},
+        cue:warning ? ['danger',strike.name,1-target.attack.remaining/strike.windup]
+          : ['open',strike.linger?'Coi chừng dư chấn':'Phản công',target.attack.remaining/strike.recovery]
+      } : undefined;
       shownLock=true;
       hud.showTarget({name:species.name,rank:species.elite?'elite':undefined,hp:target.hp,maxHp:target.maxHp,
-        visible:true,locked:true,detail:target.phase==='windup'?'Quái sắp đánh':
+        visible:true,locked:true,hunt,detail:hunt?'':
           hasFoundation(hero.player,'linh-muc-thuat')?`Tấn công ${species.attack} · Phòng ngự ${species.defense}`:''});
       return;
     }

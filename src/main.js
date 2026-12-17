@@ -2523,6 +2523,7 @@ function tick(now, simulationOnly = false) {
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
       if (onlineAccount && player && applyWolfReward(player, presence.wolfReward())) {
+        if (liveHero) liveHero.wolfPickupUntil=performance.now()+1300;
         hud.onChapterProgress();
         void accounts.play('sync');
       }

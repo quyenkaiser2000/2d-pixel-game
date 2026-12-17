@@ -1,3 +1,4 @@
+import {pursuitPoint} from './hunt-tactics.js';
 import {traceWalk} from '../engine/walk-collision.js';
 
 const species = {
@@ -150,7 +151,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
       case 'chase':
         faceToward(mob, hero.x);
         if (gap <= mob.reach && clearPath(mob.x, mob.y, hero.x, hero.y)) setState(mob, 'windup');
-        else moveToward(mob, hero, mob.speed * dt);
+        else moveToward(mob, pursuitPoint(mob,hero,Number(mob.spawnId)-1,mob.reach,canWalk), mob.speed * dt);
         break;
       case 'windup':
         if (mob.age < mob.windup) break;

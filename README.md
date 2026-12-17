@@ -4,7 +4,11 @@ Game luyện kiếm trên trình duyệt. **Tông Môn** là bản đồ khởi 
 
 Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Dùng **E** hoặc nút tương tác khi đứng gần NPC, Đá Thử Linh, chỗ tĩnh tu, linh thảo hay ấn môn.
 
-Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và chém chéo. Qua cầu phía tây để đấu Tuyết Lang. Dùng Shift né cú vồ và nối combo khi sói hồi sức.
+Trong **Rừng Tuyết**, tới Hồ đóng băng để đấu Tuyết Lang. Nhấn **Q** để khóa mục tiêu. Khi thanh đỏ báo sắp vồ, lướt ngang bằng **Shift**. Trong 0,6 giây đầu sau cú vồ, đòn trực tiếp được nhân 1,5 sát thương trước khi làm tròn.
+
+Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để lần lượt gặp **Tuyết Lang Tinh Anh**, **Tuyết Lang Biến Dị** và **Tuyết Lang Vương**. Thua thì đấu lại cùng hạng. Online, cả khu vực dùng chung một con sói. Hạng tiếp theo xuất hiện sau 30 giây khi máy chủ đã lưu thưởng. Sau 60 giây không có người sống trong đấu trường, sói hạng cao trở về hạng thường.
+
+Đánh cạn thanh **Thế** để ngắt đòn và có 2 giây bạo kích bằng đòn trực tiếp. Mỗi lần gây sát thương trừ tối đa khoảng một phần ba thanh thế. Sói Biến Dị và Lang Vương di chuyển nhanh hơn khi còn nửa máu. Hạ Lang Vương sẽ bắt đầu lại vòng săn.
 
 Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 

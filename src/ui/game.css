@@ -1209,3 +1209,69 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 @media (prefers-reduced-motion: reduce) {
   [data-guide-target] { animation: none; }
 }
+
+/* Rừng Tuyết · nhịp ra đòn và thanh thế */
+#hunt-readout { margin-top: 5px; font-size: clamp(11px,.88cqw,15px); font-weight: 700 }
+.hunt-poise:not([hidden]), .hunt-action { display: flex; align-items: center; gap: 7px }
+.hunt-poise { color: var(--hunt-accent); margin: 3px 0 }
+.hunt-poise span { position: relative; flex: 1; height: 6px; background: #071721; box-shadow: 0 0 0 1px #ffffff35 }
+.hunt-poise span::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0b2231 0 10%) }
+.hunt-poise i { display: block; height: 100%; background: var(--hunt-accent); box-shadow: inset 0 -2px #102f4944 }
+.hunt-poise b { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums }
+.hunt-action { --cue: #c8e5ed; position: relative; color: var(--cue); padding: 3px 6px 5px; background: #061723aa }
+.hunt-action span { color: var(--hunt-accent); border-right: 1px solid #e1d2a84a; padding-right: 7px }
+.hunt-action strong { flex: 1 }
+.hunt-action::after { content: ''; position: absolute; bottom: 0; left: 0; height: 2px; width: var(--charge); background: currentColor }
+.hunt-action[data-phase="danger"] { --cue: #ffb59c; background: #54242a }
+.hunt-action[data-phase="break"] { --cue: #ffe38b; background: #50321c }
+.hunt-action[data-phase="open"] { --cue: #a0ffdc; background: #12453e }
+/* Only one title above the fight. Keep the arena clear even with a lock and a target. */
+.hud-center:has(.hud-target[data-rank="boss"]:not([hidden])) .hud-location,
+.hud-center:has(.hud-target:not([hidden]) #hunt-readout:not([hidden])) .hud-location { display: none }
+#encounter[data-rank="boss"], #encounter:has(#hunt-readout:not([hidden])) {
+  width: min(100%, clamp(238px, 26cqw, 354px));
+  padding: 6px 12px;
+  background: linear-gradient(180deg,#192d35f7,#0d1c26ee);
+  border-block: 1px solid #c5a66c;
+  clip-path: var(--target-shape);
+}
+#encounter[data-rank="boss"]::before, #encounter:has(#hunt-readout:not([hidden]))::before,
+#encounter:has(#hunt-readout:not([hidden]))::after { content: none }
+#encounter[data-rank="boss"] .hud-target-heading { margin-bottom: 3px }
+#encounter[data-rank="boss"] #hud-target-name { font-size: clamp(13px,1.12cqw,17px) }
+#encounter[data-rank="boss"] .hud-enemy-health { min-height: 15px; line-height: 1 }
+#encounter #hunt-readout:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+#hunt-readout .hunt-poise { margin: 0; flex: 1; gap: 4px }
+#hunt-readout .hunt-action { flex: 1.5; white-space: nowrap; padding: 2px 5px 4px }
+#hunt-readout:not([data-variant="regional"],[data-variant="camp"]) .hunt-action span { display: none }
+#encounter:has(#hunt-readout:not([hidden])) #hud-target-focus { margin-top: 2px }
+@media (max-height: 540px), (max-width: 760px) {
+  #encounter[data-rank="boss"], #encounter:has(#hunt-readout:not([hidden])) {
+    width: min(100%, 238px);
+    padding: 3px 9px;
+    --target-cut: 5px;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) .hud-target-heading {
+    margin-bottom: 2px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) #hud-target-focus,
+  #encounter:has(#hunt-readout:not([hidden])) .hud-target-sigil,
+  #encounter:has(#hunt-readout:not([hidden])) #hud-target-rank,
+  #hunt-readout .hunt-poise b { display: none }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) #hud-lock-state {
+    padding: 0; border: none; background: none; font-size: 0; gap: 0;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) .hud-enemy-health {
+    min-height: 12px; padding: 0; font: bold 11px/12px system-ui,sans-serif;
+  }
+  #encounter #hunt-readout:not([hidden]) { margin-top: 2px; font: 600 10px/12px system-ui,sans-serif }
+  #hunt-readout .hunt-action { padding: 1px 3px 3px }
+  #hunt-readout .hunt-poise span { height: 4px }
+}

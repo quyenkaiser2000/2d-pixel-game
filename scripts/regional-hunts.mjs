@@ -1,3 +1,4 @@
+import {pursuitPoint} from '../src/npcs/hunt-tactics.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
@@ -106,7 +107,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range) {
       state.phase='chase';
-      move(target,species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,index,range,canWalk),species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;

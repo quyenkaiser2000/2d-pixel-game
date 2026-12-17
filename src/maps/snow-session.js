@@ -225,9 +225,10 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
     if (pvp.lockingPlayer() || pvp.lockedTrainingTarget()) return;
     const mob=defeatedByCamp ?? lockedCamp;
     if (!mob) return enemy.updateEncounterHUD();
-    const message=defeatedByCamp ? `Bạn đã gục trước ${mob.name}` : mob.state==='windup'
-      ? 'Quái sắp đánh · Shift để lướt né' : '';
-    hud.showTarget({name:mob.name,hp:mob.hp,maxHp:mob.maxHp,locked:mob===lockedCamp,
+    const message=defeatedByCamp ? `Bạn đã gục trước ${mob.name}` : '';
+    const hunt=mob.state==='windup' ? {variant:'camp',profile:{label:'Né',color:'#ffda99'},
+      cue:['danger','Quái sắp đánh',mob.age/mob.windup]} : undefined;
+    hud.showTarget({hunt,name:mob.name,hp:mob.hp,maxHp:mob.maxHp,locked:mob===lockedCamp,
       focusName:hero.hp>0 && ['chase','windup','strike'].includes(mob.state) ? hero.player.name : '',
       message,canRetry:Boolean(defeatedByCamp) && !pvp.online()});
   }
@@ -256,8 +257,9 @@ export function createSession(ctx,atlases,input,hud,reducedEffects,player,manual
         const blend = displayedWolf ? Math.min(1,dt*20) : 1;
         const x = enemy.wolf.x + (state.x-enemy.wolf.x)*blend;
         const y = enemy.wolf.y + (state.y-enemy.wolf.y)*blend;
-        Object.assign(enemy.wolf,state,{x,y,target:tracking ? hero : null,
+        Object.assign(enemy.wolf,state,{x,y,focus:state.focus,target:tracking ? hero : null,
           age:state.age + Math.min(.1,(performance.now()-receivedAt)/1000)});
+        enemy.encounter.remote=true;
         displayedWolf = true;
         Object.assign(enemy.encounter,{outcome,hurt,dodged,respawnAt:respawnMs === undefined ? undefined : receivedAt + respawnMs});
 

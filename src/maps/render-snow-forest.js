@@ -1,3 +1,4 @@
+import {wolfRanks} from '../npcs/hunt-tactics.js';
 import {centeredView} from '../engine/player-camera.js';
 import {entrancePerson} from '../npcs/people.js';
 import {cameraRecoil,swordFighter} from '../effects/sword-response.js';
@@ -22,7 +23,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   const {mapWidth,mapHeight,riverHalfWidth,atOpenRiver,sceneryScale,ground,objects,treeCoverLevels,riverX,surfaceHeightAt,drawBridgeDeck,drawBridgeRail,drawRock,drawShrub,detailLine,range,pick}=world;
   const {windWaves,drawCombatMotes,plantBend,snowOpacity,drawExposedGround,traceSnow,swordFront,drawSwordFront,drawWaterRipples,drawPowder,drawTuft}=effects;
   const {drawDashGhosts,drawAfterimages,drawHero}=swordsman;
-  const {wolf,wolfHome,encounter,wolfMaxHealth,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
+  const {wolf,wolfHome,encounter,wolfWindup,wolfHitRadius,wolfBiteWindup,wolfBiteReach,wolfBrakeTime}=enemy;
   const {drawWolfSprite,drawWolfWalk,drawWolfMotion,drawWolfTween,campAtlases}=sprites;
 
   const scout=entrancePerson('rung-tuyet',world,campAtlases.entrancePeople,reducedEffects);
@@ -177,6 +178,18 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
   function drawWolf() {
     const {x,y,state,age}=wolf;
     if (state==='down') {
+      // Đốm linh khí chỉ minh họa. Phát thưởng vẫn do luồng hạ quái quyết định.
+      if (age<1.25 && !reducedEffects.matches && (!encounter.remote || hero.wolfPickupUntil>performance.now())) {
+        const t=Math.min(1,age/1.25);
+        const pull=Math.max(0,(t-.45)/.55)**2;
+        for (let i=-2;i<=2;i++) {
+          const u=x+(hero.x-x)*pull+11*i*Math.sin(t*Math.PI);
+          const v=y+(hero.y-y-14)*pull-(22+4*(i%2))*Math.sin(t*Math.PI);
+          ellipse(ctx,'#ffc55966',u,v,5,5);
+          pixel(ctx,u-2,v-2,4,4,i%2?'#72fbe9':'#ffe39a');
+          pixel(ctx,u-1,v-1,2,2,'#fff');
+        }
+      }
       if (age<wolfDissolveDuration) drawWolfDissolve(x,y,age);
       if (age>=wolfDissolveDuration*.7 && encounter.respawnAt !== undefined) drawWolfGrave(wolfHome.x,wolfHome.y);
       return;
@@ -229,7 +242,9 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     if (recoil>0 && wolfImpulse && !reducedEffects.matches) {
       ctx.translate(renderPixel(recoil*wolfImpulse.x),renderPixel(recoil*wolfImpulse.y));
     }
-    ctx.scale(wolf.facing,breath*crouch);
+    const scale=1+wolf.rank*.055;
+    ctx.scale(wolf.facing*scale,breath*crouch*scale);
+    if (wolf.rank) ctx.filter=['none','hue-rotate(-38deg)','hue-rotate(64deg)','sepia(.8) saturate(1.6)'][wolf.rank];
     if (recoil>0 && !wolfImpulse) ctx.translate(-recoil,0);
     const usedWalk=walking && drawWolfWalk(wolfWalkFrame(wolf.gait));
     if (!usedWalk && !drawWolfTween(tweenFrame) && !drawWolfMotion(motionFrame)) {
@@ -237,11 +252,18 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
       if (!usedRunningFallback) drawWolfSprite(frame || (wolf.moving && Math.floor(gait)%2?1:0));
     }
     ctx.restore();
-    if (state!=='idle' || wolf.hp<wolfMaxHealth) {
+    if (state!=='idle' || wolf.hp<enemy.wolfMaxHealth) {
       pixel(ctx,x-17,y-41,34,4,'#213342');
-      pixel(ctx,x-16,y-40,32*wolf.hp/wolfMaxHealth,2,'#da8a76');
+      pixel(ctx,x-16,y-40,32*wolf.hp/enemy.wolfMaxHealth,2,'#da8a76');
     }
-    if (encounter.targeted) {
+    if (wolf.rank) {
+      const tint=wolfRanks[wolf.rank].color;
+      for (let i=0;i<wolf.rank;i++) {
+        const u=x+6*i-3*(wolf.rank-1);
+        polygon(ctx,wolf.broken?'#ef613f':tint,[[u,y-48],[u+3,y-45],[u,y-42],[u-3,y-45]]);
+      }
+    }
+    if (encounter.targeted && !wolf.rank) {
       polygon(ctx,'#705536',[[x,y-53],[x+6,y-49],[x,y-44],[x-6,y-49]]);
       polygon(ctx,'#ffdf96',[[x,y-51],[x+3,y-49],[x,y-46],[x-3,y-49]]);
     }
@@ -367,7 +389,36 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     ctx.globalAlpha=1;
   }
 
+  let lastImpact=0, feedbackAge=1, lastRank=0;
+  function drawHuntFeedback() {
+    if (feedbackAge>.85) return;
+    const {x,y,critical,damage}=wolf;
+    const t=feedbackAge/.85;
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,(1-t)*4);
+    ctx.textAlign='center';
+    ctx.font=gameFont(critical?13:11,800);
+    ctx.lineWidth=3;
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#141c2b';
+    ctx.fillStyle=critical?'#ffdb75':'#fffaf0';
+    const label=(critical?'Bạo kích  ':'')+'−'+damage;
+    const top=y-59-(reducedEffects.matches?0:16*t);
+    ctx.strokeText(label,x,top);
+    ctx.fillText(label,x,top);
+    ctx.restore();
+  }
+
   function drawScene(dt, time) {
+    feedbackAge+=dt;
+    if (wolf.rank!==lastRank || wolf.impact!==lastImpact) {
+      lastRank=wolf.rank;
+      lastImpact=wolf.impact;
+      feedbackAge=wolf.impact?0:1;
+      if (wolf.impact && wolf.critical && !reducedEffects.matches && Math.hypot(hero.x-wolf.x,hero.y-wolf.y)<150) {
+        fight.freeze=Math.max(fight.freeze,.055);
+      }
+    }
     resizeViewport();
     const zoom=viewZoom({scene:1,mount:mountZoomTarget(hero),user:manualZoom(),
       fit:Math.max(screenWidth/mapWidth,screenHeight/mapHeight),dt,reduced:reducedEffects.matches});
@@ -375,7 +426,10 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     height=screenHeight/zoom;
     const density=ctx.canvas.width/width;
     const contact={x:hero.x,y:hero.y-surfaceHeightAt(hero.x,hero.y)};
-    const {cx,cy}=centeredView(contact,width,height,mapWidth,mapHeight,density);
+    let {cx,cy}=centeredView(contact,width,height,mapWidth,mapHeight,density);
+    if (feedbackAge<.12 && wolf.critical && !reducedEffects.matches && Math.hypot(hero.x-wolf.x,hero.y-wolf.y)<150) {
+      cx=clamp(cx+Math.cos(feedbackAge*105)*1.7*(1-feedbackAge/.12),0,mapWidth-width);
+    }
     // Measure parallax by centre rather than corner, so zoom alone cannot shift snow.
     const scrollX=cx+width/2-lastCenterX, scrollY=cy+height/2-lastCenterY;
     lastCenterX=cx+width/2;
@@ -459,6 +513,7 @@ export function createSnowRenderer(ctx, world, character, combat, effects, enemy
     drawSpiritEffects(ctx,project,'front');
     drawCombatMotes();
     drawPowder();
+    drawHuntFeedback();
     drawTrainingDamage(ctx,trainingPosts,reducedEffects.matches);
     ctx.restore();
 

@@ -1,3 +1,4 @@
+import {wolfRanks} from '../src/npcs/hunt-tactics.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {duringElementCast,elementHit} from './five-elements.mjs';
@@ -25,11 +26,13 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   const fight = {index:-1,queued:[]};
   const dash = {attacks:[]};
   const trail=[];
+  let rank=0, emptyFor=0;
   function reset() {
+    emptyFor=0;
     const life=createSnowWolf(world,hero,fight,{
       dash,burst:noop,resetJump:noop,absorbMonsterDamage:damage=>actor?.wolfBattle?.guardDamage(damage)??damage,markCombat:()=>{if (actor) onCombat(actor,clock);}
     },{scatterPowder:noop},{showStatus:noop},null,reducedEffects,undefined,{
-      onHurt:damage=>actor && hurt(actor,damage,clock),
+      rank,onHurt:damage=>actor && hurt(actor,damage,clock),
       onDefeat:()=>{respawnAt=clock+30_000;if(actor) defeated(actor,clock);},
       onStrike:(wolf,raw,stats)=>artifactStrike(actor,wolf,clock,raw,stats.defense,stats.maxHp),
       onElementHit(burn,calculate) {
@@ -61,7 +64,10 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   const alive=player=>player.state && !player.health.deadUntil && player.health.hp>0 && world.canWalk(player.state.x,player.state.y);
   function tick(players,dt,now) {
     if (!enemy.wolf.hp) {
-      if (now>=respawnAt && canRespawn()) reset();
+      if (now>=respawnAt && canRespawn()) {
+        rank=(rank+1)%wolfRanks.length;
+        reset();
+      }
       else {
         // Vẫn tăng tuổi trạng thái 'down' để client chạy hết hoạt ảnh tan biến rồi hiện mộ,
         // thay vì lặp mãi khung đầu (updateWolf tự dừng mọi hành vi khác khi trận đã kết thúc).
@@ -70,6 +76,11 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
       }
     }
     const living=players.filter(alive);
+    // An abandoned advanced encounter must not gate the next new player.
+    if (rank && !living.some(p=>world.wolfArena.contains(p.state.x,p.state.y))) {
+      emptyFor+=dt;
+      if (emptyFor>=60) { rank=0; reset(); }
+    } else emptyFor=0;
     const {wolf}=enemy;
     const locked=['windup','lunge','biteWindup'].includes(wolf.state);
     aiTarget=locked && living.includes(aiTarget) ? aiTarget : living
@@ -107,8 +118,9 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   function snapshot(now) {
     const {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift} = enemy.wolf;
     const {outcome,hurt,dodged}=enemy.encounter;
-    return {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
-      outcome,hurt,dodged,tracking:Boolean(enemy.wolf.target),...(!hp && {respawnMs:Math.max(0,respawnAt-now)})};
+    const {rank,poise,broken,impact,damage,critical}=enemy.wolf;
+    return {rank,poise,broken,impact,damage,critical,x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
+      outcome,hurt,dodged,focus:enemy.wolf.target ? aiTarget?.name : undefined,tracking:Boolean(enemy.wolf.target),...(!hp && {respawnMs:Math.max(0,respawnAt-now)})};
   }
   return {tick,snapshot,forPlayer:player=>createWolfBattle(player,{withActor,targetFor,targetAt,enemy:()=>enemy})};
 }

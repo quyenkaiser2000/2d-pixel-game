@@ -161,7 +161,7 @@ export function createTowerDuel(player,{floor,weekly=false,now=Date.now(),accoun
   }
   const targets=()=>available().map(target);
   const combat=createCombat(character,world,controlsInput,effects,hud,{
-    daoAtlases:{khi:atlases.daoKhi,anh:atlases.daoAnh,cuong:atlases.daoCuong},
+    daoAtlases:{pixel:atlases.khiPixel,khi:atlases.daoKhi,anh:atlases.daoAnh,cuong:atlases.daoCuong},
     daoNow:elementTime,reduceSwordDash:ms=>{
       casting.reduce(player,'tang-phong-bo',ms/1000);
       hud.reduceSwordDash?.(player,ms);

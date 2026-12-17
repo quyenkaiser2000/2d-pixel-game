@@ -133,6 +133,22 @@ function drawMarkers(ctx,items,x,y,scale,whole) {
 }
 
 // Chấm thần thức: quái săn tìm được bằng Thần Thức Tảo Quét.
+function drawAlly(ctx,x,y,size,leader) {
+  ctx.save();
+  ctx.fillStyle=leader?'#ffd376':'#59ffcc';
+  ctx.strokeStyle='#06242a';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(x,y-size);
+  ctx.lineTo(x+size,y);
+  ctx.lineTo(x,y+size);
+  ctx.lineTo(x-size,y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawScanMarker(ctx, x, y, radius) {
   ctx.save();
   ctx.fillStyle = '#ff8f6b';
@@ -174,7 +190,7 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     const {width, height} = ctx.canvas;
     const fogRevision=world.fog?.revision;
     const markers=getMarkers();
-    const markerKey=markers.map(item=>`${item.x|0},${item.y|0}`).join(';');
+    const markerKey=markers.map(item=>`${item.kind}:${item.leader?1:0}:${item.x|0},${item.y|0}`).join(';');
     if (previous?.x === hero.x && previous.y === hero.y && previous.direction === hero.direction &&
       previous.width === width && previous.height === height && previous.destination === hero.destination &&
       previous.fogRevision === fogRevision && previous.markerKey === markerKey) return;
@@ -193,10 +209,27 @@ export function createMinimap(miniCanvas, mapCanvas, getMarkers = () => []) {
     const visibleLandmarks=world.fog ? landmarks.filter(item=>world.fog.isExplored(item.x,item.y)) : landmarks;
     view.pins=drawMarkers(ctx,visibleLandmarks,x,y,scale,showWholeMap);
     if(hero.destination && isExplored(hero.destination)) drawDestination(ctx,x+hero.destination.x*scale,y+hero.destination.y*scale);
+    const hx=x+hero.x*scale,hy=y+hero.y*scale;
+    const allySize=showWholeMap?7:12;
+    let previousAlly;
     for (const marker of markers) {
       const px=x+marker.x*scale, py=y+marker.y*scale;
       if (px<-20 || px>width+20 || py<-20 || py>height+20) continue;
-      if (marker.kind === 'scan') drawScanMarker(ctx, px, py, showWholeMap ? 5 : 4);
+      if (marker.kind === 'ally') {
+        // At a shared spawn, keep both diamonds clear of the player's arrow.
+        let ax=px,ay=py;
+        const gap=allySize*2;
+        if (Math.hypot(px-hx,py-hy)<gap) {
+          ax=hx+(previousAlly?.x<hx ? gap : -gap);
+          ay=hy;
+        } else if (previousAlly && Math.hypot(px-previousAlly.x,py-previousAlly.y)<gap) {
+          ax+=px>hx?-gap:gap;
+          if (Math.hypot(ax-hx,ay-hy)<gap) ay+=py>hy?gap:-gap;
+        }
+        drawAlly(ctx,ax,ay,allySize,marker.leader);
+        previousAlly={x:ax,y:ay};
+      }
+      else if (marker.kind === 'scan') drawScanMarker(ctx, px, py, showWholeMap ? 5 : 4);
       else drawBossMarker(ctx, px, py, showWholeMap ? 26 : 16);
     }
     drawPlayer(ctx, hero, x + hero.x * scale, y + hero.y * scale, showWholeMap ? 10 : 11);

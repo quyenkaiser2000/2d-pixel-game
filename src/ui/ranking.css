@@ -88,3 +88,17 @@
   .rank-layout .appearance-equip {width:auto}
   .rank-layout article {font-size:14px}
 }
+#ranking-dialog :is([data-rank-refresh],[data-my-rank]) {
+  min-height:36px;border:1px solid #788578;background:#203841;border-radius:3px;
+  padding:4px 10px;color:#bce5d9;font-weight:700;cursor:pointer
+}
+#ranking-dialog [data-rank-refresh] {font:22px/1 sans-serif;color:#ffe6ab}
+#ranking-dialog :is([data-rank-refresh],[data-my-rank]):hover {border-color:#ffd376}
+@media(max-width:580px) {
+  #ranking-dialog select {order:4;margin-left:0;max-width:42%}
+  #ranking-dialog [data-rank-refresh] {order:5}
+  #ranking-dialog [data-my-rank] {order:6;width:auto;padding-inline:4px}
+  #ranking-dialog .hud-dialog-close {margin-left:auto}
+  #ranking-dialog .hud-dialog-heading h2 {flex:1 0 65%}
+  .rank-layout {height:calc(100dvh - 158px)}
+}

@@ -49,7 +49,8 @@ test('invites are bound to the recipient, single use, limited to three and prese
   assert.ok((await run(b,'kick',a)).error);
   const third=await invite(c),fourth=await invite(d);
   await run(c,'join',null,third);
-  assert.match((await run(d,'join',null,fourth)).error,/đủ/);
+  assert.equal(d.events.at(-1).cancelInvite,fourth);
+  assert.match((await run(d,'join',null,fourth)).error,/hết hạn/);
   assert.equal(b.fieldTeam.members.length,3);
   db.prepare("insert into dungeon_runs values('run',?,'ice',999999,null)").run(a.fieldTeam.id);
   assert.match((await run(b,'leave')).error,/bí cảnh/);
@@ -133,11 +134,79 @@ test('Postgres resolves party membership and ranks offline characters',async t=>
   const [leader,guest]=rows.map(r=>Number(r.id));
   const run=op=>runPostgres(async(sql,params)=>(await pg.query(sql,params)).rows,op);
   const now=Date.now();
-  const {team}=await run(fieldAction(leader,{action:'create',now}));
+  const {team}=await run(fieldAction(leader,{action:'invite',target:guest,now}));
   const joined=await run(fieldAction(guest,{action:'join',target:leader,team:team.id,now}));
   assert.equal(joined.team.members.length,2);
+  const transfer=await run(fieldAction(leader,{action:'transfer',target:guest,team:team.id,now}));
+  assert.equal(transfer.team.leader,guest);
   await run(saveRank(guest,restorePlayer({tier:'truc-co-1'}).player));
   await run(rankingQuery(leader,{initial:[{id:guest,progress:{}},{id:leader,progress:{}}]}));
   const board=await run(rankingQuery(leader,{order:'realm'}));
   assert.deepEqual(board.map(r=>r.id),[guest,leader]);
+});
+
+test('a failed invite leaves the sender free and transfer revokes old invitations',async t=>{
+  const {actors:[a,b,c,d],run,invite,db}=setup(t);
+  await run(b,'create');
+  assert.match((await run(a,'invite',b)).error,/đã có/);
+  assert.equal(a.fieldTeam,undefined);
+  assert.equal(db.prepare('select count(*) n from parties').get().n,1);
+  await run(b,'leave');
+  await run(b,'join',null,await invite(b));
+  const token=await invite(c);
+  assert.ok((await run(b,'transfer',a)).error);
+  assert.ok((await run(a,'transfer',d)).error);
+  const id=a.fieldTeam.id;
+  db.prepare("insert into dungeon_runs values('run',?,'ice',999999,null)").run(id);
+  assert.ok((await run(a,'transfer',b)).error);
+  db.exec('update dungeon_runs set completed_at=100');
+  await run(a,'transfer',b);
+  assert.equal(a.fieldTeam.leader,2);
+  assert.equal(b.fieldTeam.id,id);
+  assert.equal(c.events.at(-1).cancelInvite,token);
+  assert.ok((await run(a,'kick',b)).error);
+  await run(b,'kick',a);
+  assert.equal(a.fieldTeam,null);
+});
+
+test('field damage survives refresh and leadership change but not rejoining',async t=>{
+  const {actors:[a,b],run,invite,party}=setup(t);
+  await run(b,'join',null,await invite(b));
+  const log=new Map();
+  recordTeamHit(log,b,12);
+  await party.refresh(b);
+  await run(a,'transfer',b);
+  assert.equal(allies(log,a,100).length,1);
+  await run(b,'transfer',a);
+  for (const action of ['kick','leave']) {
+    if (action==='kick') await run(a,'kick',b);
+    else await run(b,'leave');
+    await run(b,'join',null,await invite(b));
+    assert.equal(allies(log,a,100).length,0);
+    recordTeamHit(log,b,1);
+    assert.equal(allies(log,a,100).length,0);
+    recordTeamHit(log,b,9);
+    assert.equal(allies(log,a,100).length,1);
+  }
+});
+
+test('two parties contest the same wolf through all four lives including Tuyết Lang Vương',async t=>{
+  const {actors,run,invite}=setup(t);
+  const [a,b,c,d]=actors;
+  await run(b,'join',null,await invite(b));
+  await run(c,'invite',d);
+  await run(d,'join',null,d.events.at(-1).partyInvite.token);
+  assert.notEqual(a.fieldTeam.id,c.fieldTeam.id);
+  const events=[];
+  const wolf=createSharedWolf({hurt(){},onCombat(){},defeated:(_p,_at,rank,players)=>events.push([rank,players.map(p=>p.accountId).sort()])},()=>true);
+  let now=Date.now();
+  for (const p of actors) Object.assign(p.state,{x:855,y:172});
+  for (let rank=0;rank<4;rank++) {
+    wolf.tick(actors,.016,now+=60000);
+    for (const p of [a,c,d,b]) {
+      p.stats.attack=rank===3?90:20;
+      wolf.forPlayer(p).target().hitDirect(p===b?50:1);
+    }
+  }
+  assert.deepEqual(events,[[0,[1,2]],[1,[1,2]],[2,[1,2]],[3,[1,2,3,4]]]);
 });

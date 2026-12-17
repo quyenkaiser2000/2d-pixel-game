@@ -20,6 +20,16 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
   const stage=find('.rank-profile'),gear=find('article'),toggle=find('.appearance-equip');
   const figure=find('img'),status=find('.appearance-status');
   let selected,order='power';
+  const mineButton=find('[data-my-rank]');
+  find('[data-rank-refresh]').onclick=()=>load(order);
+  mineButton.onclick=()=>{
+    const entry=list.querySelector('[aria-current]');
+    if (!entry) return;
+    entry.click();
+    list.scrollTop=entry.getBoundingClientRect().top-list.getBoundingClientRect().top+
+      list.scrollTop-(list.clientHeight-entry.offsetHeight)/2;
+    entry.focus({preventScroll:true});
+  };
   find('.hud-shortcut-icon').append(trigger.querySelector('svg').cloneNode(true));
   trigger.hidden=false;
   trigger.onclick=()=>{
@@ -45,7 +55,8 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
     find('[data-primary]').textContent=board.label;
     find('[data-secondary]').textContent=boards[board.secondary].label;
     list.dataset.order=order;
-    find('[data-my-rank]').textContent='Top 50';
+    mineButton.disabled=true;
+    mineButton.textContent='Top 50';
     details(false);
     toggle.disabled=figure.hidden=true;
     for (const el of [...stage.querySelectorAll('strong,span,b'),status]) el.textContent='';
@@ -69,7 +80,8 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
   }
   function render(rows,self) {
     const mine=rows.find(c=>c.id===self);
-    find('[data-my-rank]').textContent=mine?'Hạng của bạn · '+mine.rank:'Top 50';
+    mineButton.disabled=!mine;
+    mineButton.textContent=mine?'Hạng của bạn · '+mine.rank:'Top 50';
     list.replaceChildren();
     for (const c of rows) {
       const me=c.id===self;

@@ -499,6 +499,7 @@ function foundationScanMarkers() {
 }
 const minimap = createMinimap(document.querySelector('#minimap-view'), mapOverview, () => {
   const scanned = foundationScanMarkers();
+  if (socialUI) scanned.push(...socialUI.markers(activeMap));
   if (activeMap !== seaMapId) return scanned;
   const boss = presence.worldBoss();
   return boss && boss.hp > 0 && Number.isFinite(boss.x) && Number.isFinite(boss.y) ? [...scanned, {x:boss.x, y:boss.y}] : scanned;
@@ -3548,6 +3549,7 @@ accounts.init().then(async ({account, offline}) => {
     player = restored.player;
     bindRankings(rankingDialog,{getPlayer:()=>player,presence,openDialog,enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation && !isDialogOpen()});
     socialUI=bindSocial({presence,player,openDialog,isDialogOpen,
+      refreshMap:()=>{if (liveHero && !tower?.active) minimap.draw(liveHero,mapDialog.open);},
       enabled:()=>game && liveHero?.hp>0 && !pendingMap && !playBlocked && !tower?.active && !advancingCultivation,
       fighting:()=>game?.combatRecovery?.()>0,maps,
       approach:async m=>{

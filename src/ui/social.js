@@ -34,7 +34,7 @@ function itemCard(item,run) {
   return card;
 }
 
-export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,fighting,maps,approach}) {
+export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
   const hud=button('',()=>show(),'social-hud');
   hud.hidden=true;
   hud.setAttribute('aria-label','Truyền âm');
@@ -133,7 +133,37 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
   const requests=()=>contacts.filter(c=>c.kind==='request').length;
   const partner=m=>m.from===self?{id:m.to,name:m.recipient}:{id:m.from,name:m.name};
   const sync=()=>{ if (presence.social({op:'sync'})) lastSync=Date.now(); };
-  let team,canParty=false;
+  let team,canParty=false,markers=[];
+  const strip=el('section','party-vitals');
+  strip.hidden=true;
+  strip.setAttribute('aria-label','Máu đồng đội');
+  document.querySelector('#player-panel').after(strip);
+  function updatePartyHud() {
+    const others=self && team ? team.members.filter(c=>c.id!==self) : [];
+    markers=others.filter(c=>c.online && c.x!=null && c.y!=null)
+      .map(c=>({kind:'ally',map:c.map,x:c.x,y:c.y,leader:c.id===team.leader}));
+    refreshMap();
+    while (strip.childElementCount>others.length) strip.lastChild.remove();
+    others.forEach((c,i)=>{
+      let card=strip.children[i];
+      if (!card) {
+        card=el('div');
+        card.append(el('span'),el('b'),el('i'));
+        strip.append(card);
+      }
+      const percent=c.max?Math.max(0,Math.min(100,Math.ceil(c.hp*100/c.max))):0;
+      const state=c.online?percent+'%':'Vắng';
+      const label=c.name;
+      card.classList.toggle('party-lead',c.id===team.leader);
+      if (card.firstChild.textContent!==label) card.firstChild.textContent=label;
+      if (card.children[1].textContent!==state) {
+        card.children[1].textContent=state;
+        card.dataset.health=!c.online?'off':percent<=25?'low':'ok';
+        card.lastChild.style.setProperty('--hp',percent+'%');
+      }
+    });
+    strip.hidden=!others.length || !presence.me()?.id || !enabled() || isDialogOpen();
+  }
   let invites=[];
   const member=id=>team?.members.find(m=>m.id===id);
   const field=(action,extra={})=>send('field',{action,...extra});
@@ -170,11 +200,12 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
         card.append(hp);
         const actions=el('div','s-row');
         if (c.id!==self) {
-          if (c.x!=null) actions.append(button('Đến gần',()=>{
+          if (c.x!=null && !c.inDungeon) actions.append(button('Đến gần',()=>{
             const m=member(c.id);
             if (m?.x==null || m.map!==presence.map()) return;
             panel.close();approach(m);
           }));
+          if (lead() && c.online) actions.append(button('Nhường đội',()=>confirmParty('transfer',c)));
           if (lead()) actions.append(button('Mời rời',()=>confirmParty('kick',c)));
         } else actions.append(button('Chat đội',()=>{mode='chat';render();}));
         card.append(actions);grid.append(card);
@@ -185,7 +216,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     body.append(el('p','s-hint','Cùng săn quái vùng hoặc Tuyết Lang Vương với người kết liễu. Góp ít nhất 10% máu mục tiêu và ở gần để nhận phần riêng. Côn Tổ và bí cảnh giữ điều kiện thưởng hiện có.'));
   }
   function confirmParty(action,c) {
-    status.replaceChildren(el('span','',c?'Mời '+c.name+' rời đội?':lead()?'Giải tán tổ đội?':'Rời tổ đội?'),
+    status.replaceChildren(el('span','',action==='transfer'?'Chuyển quyền trưởng đội cho '+c.name+'?':c?'Mời '+c.name+' rời đội?':lead()?'Giải tán tổ đội?':'Rời tổ đội?'),
       button('Đồng ý',()=>field(action,{target:c?.id})),button('Hủy',()=>status.replaceChildren()));
   }
   function updateBars() {
@@ -198,12 +229,13 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
   function partyEvent(data) {
     if ('team' in data) {
       const shape=t=>t?.members.map(c=>[c.id,c.name,c.map,c.online,c.x!=null].join('/')).join(',');
-      const changed=shape(team)!==shape(data.team) || canParty!==data.canParty || team?.id!==data.team?.id;
+      const changed=team?.leader!==data.team?.leader || shape(team)!==shape(data.team) || canParty!==data.canParty || team?.id!==data.team?.id;
       if (team?.id!==data.team?.id) {
         lines=lines.filter(m=>m.channel!=='party');
         if (channel==='party') {input.value='';attachment=null;mode=null;}
       }
       team=data.team;canParty=data.canParty;
+      updatePartyHud();
       if (team) invites=[];
       if (!invites.length) nav.children[2]?.replaceChildren(channels.party);
       socialScene.allies=new Set(team?.members.map(c=>c.actor).filter(Boolean));
@@ -462,6 +494,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     }
     if (data.contacts) {
       ({self,contacts,nearby,world,moderator:admin}=data);
+      updatePartyHud();
       reading=null;
       try { filters=new Set(JSON.parse(localStorage.getItem(filterKey())||'[]')); } catch {}
 
@@ -492,6 +525,8 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     const key=presence.me()?.id && presence.me().id+'/'+presence.map();
     if (connection!==key) {
       connection=key;
+      markers=[];
+      refreshMap();
       socialScene.clear();
       lines=lines.filter(m=>m.channel!=='map');
       drawHud();
@@ -504,11 +539,12 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     }
     socialScene.muted=fighting();
     if (panel.open && (!enabled() || fighting())) panel.close();
+    strip.hidden=!key || !strip.childElementCount || !enabled() || isDialogOpen();
     hud.hidden=!key || !enabled() || isDialogOpen() || fighting();
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();
-  return {open:()=>panel.open,invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
+  return {markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open,invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
     const actor=socialScene.hit(pixels);
     if (!actor || !enabled() || fighting()) return false;
     show(actor);

@@ -19,7 +19,9 @@ export function* partyView(id) {
 // Serialise membership with dungeon reservations. Only the server can supply a live invitation.
 export function* fieldAction(id,{action,target,team,now}) {
   if (action==='view') return {team:yield* partyView(id)};
-  yield q('select id from @accounts where id=? @lock',id);
+  if (action==='invite') {
+    yield q('select id from @accounts where id in (?,?) order by id @lock',id,target);
+  } else yield q('select id from @accounts where id=? @lock',id);
   const before=yield* partyView(id);
   if (action==='leave' || action==='create') {
     if (action==='leave'&&!before) return failed('Bạn chưa có tổ đội.');
@@ -33,22 +35,32 @@ export function* fieldAction(id,{action,target,team,now}) {
     const joining=action==='join';
     const leader=joining?target:id, guest=joining?id:target;
     if (!guest || !leader || guest===leader) return failed('Lời mời không hợp lệ.');
-    const [party]=yield q('select leader_id from @parties where id=? @lock',team);
-    if (Number(party?.leader_id)!==leader) return failed('Chỉ trưởng đội có thể quản lý đội.');
-    if ((yield active(team,now)).length) return failed(busy);
-    if (action==='kick') {
-      if (!before?.members.some(m=>m.id===target)) return failed('Đạo hữu không còn trong đội.');
-      yield q('delete from @party_members where party_id=? and account_id=?',team,target);
-    } else {
+    if (action==='invite') team=before?.id;
+    if (action==='invite' || joining) {
       const [block]=yield q(`select owner from @social_links where kind='block' and
         ((owner=? and peer=?) or (owner=? and peer=?))`,leader,guest,guest,leader);
       if (block) return failed('Không thể mời đạo hữu này.');
       if ((yield teamOf(guest)).length) return failed('Đạo hữu đã có tổ đội.');
+      // Create a solo party only after validating the guest in this transaction.
+      if (!team && !joining) {
+        const created=yield* managePartyDungeons(id,{action:'create'},now);
+        if (created.status!==200) return failed(created.message);
+        return {before,team:yield* partyView(id)};
+      }
+    }
+    const [party]=yield q('select leader_id from @parties where id=? @lock',team);
+    if (Number(party?.leader_id)!==leader) return failed('Chỉ trưởng đội có thể quản lý đội.');
+    if ((yield active(team,now)).length) return failed(busy);
+    if (action==='transfer' || action==='kick') {
+      if (!(yield q('select account_id from @party_members where party_id=? and account_id=?',team,target)).length) return failed('Đạo hữu không còn trong đội.');
+      if (action==='transfer') yield q('update @parties set leader_id=? where id=?',target,team);
+      else yield q('delete from @party_members where party_id=? and account_id=?',team,target);
+    } else {
       const members=yield q('select account_id from @party_members where party_id=?',team);
       if (members.length>=3) return failed('Tổ đội đã đủ 3 người.');
       if (joining) yield q('insert into @party_members(account_id,party_id) values(?,?)',guest,team);
     }
-    if (joining || action==='kick') yield q('update @party_members set ready_until=0 where party_id=?',team);
+    if (joining || action==='kick' || action==='transfer') yield q('update @party_members set ready_until=0 where party_id=?',team);
   }
   return {before,team:yield* partyView(id)};
 }
@@ -66,7 +78,7 @@ export function createFieldParty(online,tell,store,roomKey) {
       if (!a) return {...m,online:false};
       const same=roomKey(p)===roomKey(a);
       return {...m,name:a.name,online:true,map:a.map,hp:Math.ceil(a.health.hp),max:a.stats.maxHp,
-        actor:same?a.id:undefined,...(same && a.state && !a.dungeonRoom && {x:Math.round(a.state.x),y:Math.round(a.state.y)})};
+        actor:same?a.id:undefined,...(same && a.state && {inDungeon:!!a.dungeonRoom,x:Math.round(a.state.x),y:Math.round(a.state.y)})};
     })};
   }
   const index=()=>new Map(online().map(p=>[uid(p),p]));
@@ -84,6 +96,7 @@ export function createFieldParty(online,tell,store,roomKey) {
   }
   function assign(p,team) {
     p.teamRevision=(p.teamRevision??0)+1;
+    if (p.fieldTeam?.id!==team?.id) p.membership=Symbol();
     p.fieldTeam=team;
     p.teamSignature=undefined;
   }
@@ -98,7 +111,9 @@ export function createFieldParty(online,tell,store,roomKey) {
   function update({before,team},actor) {
     const all=index();
     for (const [key,invite] of invitations) {
-      if ((invite.team===before?.id && team?.id!==before.id) || team?.members.some(m=>m.id===invite.guest)) {
+      const invalid=(invite.team===before?.id || invite.team===team?.id) &&
+        (team?.id!==invite.team || team.leader!==invite.leader || team.members.length>=3);
+      if (invalid || team?.members.some(m=>m.id===invite.guest)) {
         invitations.delete(key);
         const guest=all.get(invite.guest);
         if (guest) tell(guest,{cancelInvite:key});
@@ -150,22 +165,28 @@ export function createFieldParty(online,tell,store,roomKey) {
       if (!allowed(guest)) return error('Đạo hữu chưa mở tổ đội.');
       if (now-p.invitedAt<2000) return error('Vui lòng đợi trước khi mời tiếp.');
       p.invitedAt=now;
-      const created=await ask(p,'create',now);
-      if (created.error) return error(created.error);
-      update(created,p);
-      const result=await ask(p,'invite',now,target,created.team.id);
+      const result=await ask(p,'invite',now,target);
       if (result.error) return error(result.error);
+      update(result,p);
       for (const inv of invitations.values()) if (inv.guest===target && inv.leader===id && inv.expires>now)
         return error('Đã gửi lời mời, đang chờ phản hồi.');
       const key=randomUUID();
-      invitations.set(key,{guest:target,leader:id,team:created.team.id,expires:now+60000});
+      invitations.set(key,{guest:target,leader:id,team:result.team.id,expires:now+60000});
       tell(guest,{partyInvite:{token:key,name:p.name}});
       return notice('Đã mời '+guest.name+' · chờ 60 giây.');
     }
-    if (!['create','leave','kick'].includes(action)) return;
+    if (!['create','leave','kick','transfer'].includes(action)) return;
+    if (action==='transfer' && !all.has(target)) return error('Đạo hữu đang ngoại tuyến.');
     const result=await ask(p,action,now,target,p.fieldTeam?.id??'');
     if (result.error) return error(result.error);
     update(result,p);
+    if (action==='transfer') {
+      for (const m of result.team.members) {
+        const actor=all.get(m.id);
+        if (actor) tell(actor,{partyNote:all.get(target).name+' đã trở thành trưởng đội.'});
+      }
+      return;
+    }
     notice(action==='create'?'Đã lập đội.':action==='kick'?'Đã mời thành viên rời đội.':'Đã rời đội.');
   }
   return {refresh,changed,tick,handle};
@@ -176,7 +197,8 @@ export function recordTeamHit(log,p,damage) {
   const team=p.fieldTeam?.id;
   if (!team) return;
   const id=Number(p.accountId),old=log.get(id);
-  log.set(id,{team,player:p,total:damage+(old?.team===team?old.total:0)});
+  log.set(id,{team,player:p,membership:p.membership,
+    total:damage+(old?.team===team && old.membership===p.membership?old.total:0)});
 }
 export function allies(log,killer,hp) {
   const team=killer.fieldTeam;
@@ -184,7 +206,7 @@ export function allies(log,killer,hp) {
   const result=[];
   for (const {id} of team.members) {
     const hit=log.get(id),p=hit?.player;
-    if (hit?.team!==team.id || hit.total<hp*.1 || p===killer || p.fieldTeam?.id!==team.id ||
+    if (hit?.team!==team.id || hit.membership!==p.membership || hit.total<hp*.1 || p===killer || p.fieldTeam?.id!==team.id ||
         !p.state || p.fieldDisconnected || p.disconnectUntil || p.health.deadUntil>Date.now() || p.health.hp<=0 || p.map!==killer.map || p.dungeonRoom!==killer.dungeonRoom ||
         Math.hypot(p.state.x-killer.state.x,p.state.y-killer.state.y)>480) continue;
     result.push(p);

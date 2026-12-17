@@ -22,7 +22,8 @@ import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, culti
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import { unlockCombatAudio } from './effects/combat-sound.js';
+import {foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
+import { playCombatCue, unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
 import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
@@ -291,11 +292,18 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     quietSeatDialog.close();
     game.cancelRun?.();
     input.clear();
-    hero.cultivationRite = {phase:'gather', start:performance.now(), breakthrough};
+    const target=realmLevel(plan.next);
+    const stage=target>realmLevel(player.tier) ? target : 0;
+    prepareRite(stage);
+    hero.cultivationRite = {phase:'gather', start:performance.now(), stage};
+    if (!reducedEffects.matches) {
+      if ([4,7,11].includes(stage) && activeMap===retreatMapId) riteNotice.dataset.rite='gather';
+      playCombatCue(breakthrough?'rite-storm':'rite-gather');
+    }
     const wait = ms => new Promise(resolve => setTimeout(resolve, reducedEffects.matches ? Math.min(ms, 100) : ms));
     let advanced = false, failed = false, reason;
     try {
-      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect}) : null, wait(breakthrough ? 1500 : 950)]);
+      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect}) : null, wait(breakthrough ? foundationGather : 950)]);
       if (liveHero !== hero) return;
       if (onlineAccount) {
         reason = result?.reason;
@@ -321,12 +329,21 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
       if (advanced) {
         hero.cultivationIntent = false;
         game.stopMeditation();
-        hero.cultivationRite = {phase:'release', start:performance.now(), breakthrough};
-        setText(riteNotice, `${promotion} thành công${breakthrough ? ` · ${plan.next.label}` : ''}`);
+        hero.cultivationRite = {phase:'release', start:performance.now(), stage};
+        if (!reducedEffects.matches) {
+          if (breakthrough) {
+            riteNotice.dataset.rite='foundation';
+            playCombatCue('ascend');
+          }
+          if (!breakthrough && riteNotice.dataset.rite) riteNotice.dataset.rite='minor';
+          playCombatCue(breakthrough?'rite-bell':'bao-thanh-lien');
+        }
+        setText(riteNotice, breakthrough ? 'Đột Phá · Trúc Cơ' : stage===4 ? 'Luyện Khí · Trung kỳ' : stage===7 ? 'Luyện Khí · Hậu kỳ' : `${promotion} thành công`);
         hud.onChapterProgress();
-        await wait(950);
+        await wait(releaseTime(stage));
       }
     } finally {
+      delete riteNotice.dataset.rite;
       setText(riteNotice, '');
       delete hero.cultivationRite;
       advancingCultivation = false;
@@ -1196,6 +1213,25 @@ const hud = {
       allCultivationRootsFull(player) ? 'Tất cả Linh căn đã đầy Tu vi · Kiểm tra điều kiện tiến tầng' :
         'Linh căn đang luyện đã đầy · Mở Tu Vi để chọn căn khác');
     persistProgress();
+    // Viên Mãn comes from the final tick, without an advance button.
+    if (allCultivationRootsFull(player) && !advancingCultivation && liveHero &&
+        activeMap===retreatMapId && !reducedEffects.matches && (!isDialogOpen() || quietSeatDialog.open)) {
+      const hero=liveHero, reopen=quietSeatDialog.open;
+      if (reopen) quietSeatDialog.close();
+      advancingCultivation=true;
+      prepareRite(10);
+      hero.cultivationRite={stage:10,phase:'release',start:performance.now()};
+      riteNotice.dataset.rite='minor';
+      setText(riteNotice,'Luyện Khí · Viên Mãn');
+      playCombatCue('rite-bell');
+      setTimeout(()=>{
+        delete hero.cultivationRite;
+        delete riteNotice.dataset.rite;
+        setText(riteNotice,'');
+        advancingCultivation=false;
+        if (reopen && hero===liveHero) openCultivationSheet();
+      },releaseTime(10));
+    }
   },
   onChapterProgress() {
     if (pendingMap || !liveHero) return;

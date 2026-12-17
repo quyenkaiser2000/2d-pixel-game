@@ -1,3 +1,4 @@
+import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
 import {realmLevel} from './realm.js';
 import {kunReady} from './kun-art.js';
 import {kunMountIds} from './kun.js';
@@ -216,7 +217,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     }
     const drawPose = () => drawTalismanPose(ctx,atlases.talisman,hero.player,direction,pose);
     if (hero.airDashing && dash.active) drawAirDashWind(direction,dash.age/dashDuration);
-    if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.meditationAge ?? 0,drawPose);
+    if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.cultivationRite ? .4 : hero.meditationAge ?? 0,drawPose);
     else {
       ctx.save();
       ctx.translate(0, -walkLift);
@@ -224,37 +225,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     }
     if (orbit) drawOrbitingTalismans(ctx, now, 'front', hero, reduced);
-  }
-
-  function drawCultivationRite(now, front) {
-    const rite = hero.cultivationRite;
-    if (!rite) return;
-    const age = Math.max(0, now - rite.start / 1000);
-    const release = rite.phase === 'release';
-    const life = release ? Math.max(0, 1 - age / .95) : 1;
-    const radius = release ? 18 + age * (rite.breakthrough ? 105 : 66) : 20 + Math.sin(age * 6) * 2;
-    ctx.save();
-    ctx.globalAlpha *= life;
-    ctx.strokeStyle = rite.breakthrough ? '#ffe19b' : '#b0ffe6';
-    ctx.fillStyle = rite.breakthrough ? '#fff4bb' : '#defff1';
-    if (!front) {
-      for (let ring = 0; ring < (rite.breakthrough ? 3 : 2); ring++) {
-        ctx.beginPath();
-        ctx.ellipse(0, -1, radius + ring * 6, (radius + ring * 6) * .43, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-    if (!reducedEffects.matches) {
-      for (let i = 0; i < 30; i++) {
-        const angle = i * 2.39996 + age * 3;
-        const travel = (i * .37 + age * 1.3) % 1;
-        const spread = release ? radius * (.75 + travel * .4) : 8 + (1 - travel) * 31;
-        const y = Math.sin(angle) * spread * .38 - travel * (release ? 84 : 45);
-        if ((Math.sin(angle) >= 0) !== front) continue;
-        ctx.fillRect(Math.round(Math.cos(angle) * spread), Math.round(y), i % 4 ? 1 : 2, i % 4 ? 2 : 5);
-      }
-    }
-    ctx.restore();
   }
 
   const frostPrints=[];
@@ -333,15 +303,19 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       return;
     }
     const stage=hero.realmLevel??realmLevel(hero.player?.tier);
-    if (lastStage!==undefined && stage>lastStage && [4,7,10,11].includes(stage) && !hero.realmLevel)
-      ascension={stage,start:now};
+    if (lastStage!==undefined && stage>lastStage && [4,7,10,11].includes(stage) &&
+        !hero.realmLevel && !hero.cultivationRite && !reducedEffects.matches) {
+      prepareRite(stage);
+      ascension={stage,start:now*1000,phase:'release'};
+    }
     lastStage=stage;
-    if (ascension && now-ascension.start>1.45) ascension=undefined;
-    if (ascension) drawMilestone(ctx,ascension.stage,now-ascension.start,reducedEffects.matches);
+    if (hero.cultivationRite || hero.ko) ascension=undefined;
+    const rite=riteFrame(hero.cultivationRite ?? ascension,now,reducedEffects.matches);
+    if (!rite) ascension=undefined;
     const flying=stage===11 && hero.stride && !hero.ko && !hero.meditating && !hero.stunned &&
       !dash.active && fight.index<0 && hero.jumpProgress===undefined;
     const t=reducedEffects.matches ? 0 : now;
-    if (stage>=4 && !hero.ko && hero.hp>0) drawRealmAura(ctx,stage,t);
+    if (!rite && stage>=4 && !hero.ko && hero.hp>0) drawRealmAura(ctx,stage,t);
     const bodyPose=hero.bodyStance ? combat.bodyPose?.() : undefined;
     const sword=!hero.bodyStance && !hero.talismanStance;
     const casting=sword && !hero.meditating && !hero.ko && !hero.stunned && !dash.active &&
@@ -356,7 +330,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.translate(elevated[0]-ground[0],elevated[1]-ground[1]);
     } else shadow();
     if (flying) drawFlyingSword(ctx,hero.moveDirection??hero.direction);
-    if (stage===11 && !hero.ko && hero.hp>0) {
+    if (!rite && stage===11 && !hero.ko && hero.hp>0) {
       ctx.save();
       ctx.globalAlpha*=.45;
       ctx.strokeStyle='#ffcc78';
@@ -373,9 +347,10 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const acting = activeMove || casting;
     const showHitPose = hit && (hit.down ? age < hit.down || !acting :
       !acting || (hit.heavy || !sword) && age < 105);
-    drawCultivationRite(now, false);
+    drawBreakthrough(ctx,rite,atlases.swordArtAtlas,false);
     drawArtifactOrbit(ctx,hero,now,reducedEffects.matches,crowded());
     ctx.save();
+    if (rite?.lift) ctx.translate(0,-rite.lift);
     // Keep input and ground position live while the posed sprite reacts to contact.
     if (sword && hit && !showHitPose && !hit.down && !reducedEffects.matches && age<90) {
       const push=(hit.pulse?1.5:2.5)*Math.sin(Math.PI*age/90);
@@ -389,7 +364,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const pose=bodyPose?.column ?? (hero.meditating || hero.cultivationRite ? bodyArt.meditate : dash.active ? bodyArt.dash :
         hero.jumpProgress!==undefined ? bodyArt.jump : walkCycleFrame(hero.stride));
       const drawPose=()=>drawBodyFrame(ctx,atlases.body,direction,pose,1/3,combat.bodyForm?.());
-      if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.meditationAge ?? 0,drawPose);
+      if (hero.meditating || hero.cultivationRite) meditation.draw(now,hero.cultivationRite ? .4 : hero.meditationAge ?? 0,drawPose);
       else {
         ctx.translate(0,-walkLift);
         drawPose();
@@ -408,7 +383,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     }
     if (remaining > 0 && reaction.type === 'dodge') drawPvpDodge(remaining);
-    drawCultivationRite(now, true);
+    drawBreakthrough(ctx,rite,atlases.swordArtAtlas,true);
     if(adornment?.effect==='moc-anh' && (fight.index>=0 || casting || dash.swordLunge && dash.active)) {
       drawTowerEffect(ctx,0,0,reducedEffects.matches?0:now,fight.index>=0?fight.direction:hero.direction);
     }
@@ -531,7 +506,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       drawGesture(pose,technique,equippedHuntLook(hero.player,'sword'));
     } else if (hero.meditating || hero.cultivationRite) {
       ctx.scale(swordsmanScale,swordsmanScale);
-      meditation.draw(now,hero.meditationAge ?? 0,costume ? drawHeroineMeditation : undefined);
+      meditation.draw(now,hero.cultivationRite ? .4 : hero.meditationAge ?? 0,costume ? drawHeroineMeditation : undefined);
     } else if (casting) {
       drawGesture(casting);
     } else if (hero.jumpLanding>0) {
@@ -603,46 +578,5 @@ function drawFlyingSword(ctx,direction) {
   ctx.fillStyle='#fdce76';
   ctx.fillRect(-12,-5,3,11);
   ctx.fillRect(-19,-1,7,3);
-  ctx.restore();
-}
-
-// Một lần khi vượt mốc, kể cả Viên Mãn do thanh cuối cùng đầy.
-function drawMilestone(ctx,stage,age,reduced) {
-  const p=age/1.45;
-  const color={4:'#80ffe3',7:'#81c8ff',10:'#e8aaff',11:'#ffdc80'}[stage];
-  ctx.save();
-  ctx.fillStyle=ctx.strokeStyle=color;
-  ctx.globalAlpha*=Math.min(1,(1-p)*2)*.84;
-  ctx.translate(0,-15);
-  const turn=reduced?0:p;
-  if (stage===4) {
-    // Hai mạch sáng giao nhau từ chân lên đỉnh đầu.
-    for (let i=0;i<22;i++) {
-      const h=(i/22+turn*1.8)%1;
-      const dx=Math.cos(h*9)*10;
-      for(const side of [-1,1]) ctx.fillRect(Math.round(side*dx),Math.round(17-41*h),2,2);
-    }
-  } else if (stage===7) {
-    for(let i=0;i<6;i++) {
-      const a=i*Math.PI/3+turn*2;
-      ctx.beginPath();
-      ctx.arc(0,0,23+4*Math.sin(turn*Math.PI),a,a+.85);
-      ctx.stroke();
-      ctx.fillRect(Math.round(23*Math.cos(a)),Math.round(23*Math.sin(a)),3,3);
-    }
-  } else if (stage===10) {
-    for(let i=0;i<5;i++) {
-      ctx.rotate(Math.PI*2/5);
-      ctx.beginPath();
-      ctx.ellipse(0,-17,7,17,turn*.85,0,Math.PI*2);
-      ctx.stroke();
-    }
-  } else {
-    for(let i=-3;i<=3;i++) {
-      const x=i*10,y=12-Math.round((1-Math.abs(i)*.12)*turn*65);
-      ctx.fillRect(x,y-15,2,23);
-      ctx.fillRect(x-3,y+2,8,2);
-    }
-  }
   ctx.restore();
 }

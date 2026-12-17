@@ -269,3 +269,43 @@
 .training-pointer.points-left { scale: -1 1 }
 @keyframes training-point { to { translate: 7px 0 } }
 @media (prefers-reduced-motion: reduce) { .training-pointer { animation: none } }
+
+/* Keep the pool visible while the camera moves in for Trúc Cơ. */
+.game-shell:has(> #cultivation-rite-notice[data-rite]) :is(.hud-overlay,.hud-dock,.hud-shortcuts,.controls,.pad,#interact,#hud-power-notice) {
+  visibility: hidden;
+}
+#cultivation-rite-notice[data-rite="minor"]:not(:empty) {
+  top: 79%;
+  font-size: clamp(16px, 4.4vh, 26px);
+  padding: .32em 1.8em;
+  border: 0;
+}
+#cultivation-rite-notice[data-rite="foundation"]:not(:empty) {
+  top: 76%;
+  line-height: 1.15;
+  font-size: clamp(20px, min(5.8vh, 6vw), 43px);
+  letter-spacing: .07em;
+  font-weight: 700;
+  color: #fff6c6;
+  text-shadow: 0 2px #71380a, 0 0 12px #ffbc4a99;
+  border: 0;
+  padding: .42em 2em;
+  background: linear-gradient(90deg, transparent, #11182cde 26% 74%, transparent);
+  animation: foundation-title 3.5s both;
+}
+#cultivation-rite-notice[data-rite]:not(:empty)::before,
+#cultivation-rite-notice[data-rite]:not(:empty)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d29a40 30%, #fffacc, #d29a40 70%, transparent);
+}
+#cultivation-rite-notice[data-rite]:not(:empty)::before {top:0}
+#cultivation-rite-notice[data-rite]:not(:empty)::after {bottom:0}
+@keyframes foundation-title {
+  0%, 18% {opacity:0; transform:translate(-50%,10px)}
+  34%, 78% {opacity:1; transform:translate(-50%,0)}
+  100% {opacity:0; transform:translate(-50%,-6px)}
+}

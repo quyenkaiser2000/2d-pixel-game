@@ -134,7 +134,7 @@ function describe(board, events, checkin, now) {
 export function* dailyView(accountId, saved, now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   const {player} = restorePlayer(saved.progress);
-  if (!dailyUnlocked(player)) return failure('Nhật Vụ Tông Môn mở ở nhiệm vụ chính Săn quái và phần thưởng (Luyện Khí tầng 1).', 403);
+  if (!dailyUnlocked(player)) return failure('Nhật Vụ Tông Môn mở từ Luyện Khí tầng 2.', 403);
   const board = yield* loadBoard(accountId, player, now);
   return {status:200, view:describe(board, yield* eventsFor(accountId, board.day), yield* checkinFor(accountId, now), now)};
 }
@@ -198,6 +198,6 @@ export function* applyDaily(accountId, saved, {action, id, revision}, now) {
 export function* recordPlayDaily(accountId, action, result, details, now) {
   if (result.practiced > 0) yield* recordDaily(accountId, `practice:${now}`, {kind:'practice', amount:result.practiced}, now);
   if (!result.view?.changed) return;
-  if (action === 'gather') yield* recordDaily(accountId, `herb:${now}`, {kind:'herb'}, now);
+  if (action === 'gather') yield* recordDaily(accountId, `herb:${now}`, {kind:'herb',amount:result.gathered}, now);
   if (action === 'brew') yield* recordDaily(accountId, `pill:${now}`, {kind:'pill', target:details?.recipe}, now);
 }

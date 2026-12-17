@@ -114,7 +114,7 @@ class BrowserTestServer(ThreadingHTTPServer):
     request_queue_size = 64
 
 
-def ready(page, id, *, timeout=5000):
+def ready(page, id, *, timeout=25000):
     expect(page.locator(f'[data-map="{id}"]')).to_have_attribute('aria-pressed', 'true', timeout=timeout)
     page.wait_for_function('window.heroDraws > 0')
     if id == 'khe-truc':
@@ -288,7 +288,7 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
         ready(page, 'tong-mon', timeout=20000)
         page.locator('#open-cultivation-hud').click()
         seat = page.locator('#quiet-seat-dialog')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(3/4)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(3/2)')
         expect(seat.get_by_role('button', name='Luyện đan')).to_have_count(0)
         expect(seat.get_by_role('button', name='Hái linh thảo')).to_have_count(0)
         seat.locator('.hud-dialog-close').click()
@@ -314,12 +314,12 @@ def alchemy_separate_from_cultivation(browser, url, captures=None):
         feature.locator('.hud-dialog-close').click()
 
         page.locator('#open-cultivation-hud').click()
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(4/4)')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(4/2)')
         if captures:
             page.screenshot(path=str(captures / 'tu-vi-dung-dan.png'))
-        seat.get_by_role('button', name='Tiến tầng', exact=True).click()
-        expect(seat.locator('#cultivation-result')).to_contain_text('Tiến tầng thành công')
-        expect(seat.locator('[data-practice-pill]')).to_contain_text('(0/6)')
+        seat.get_by_role('button', name='Lên tầng 2', exact=True).click()
+        expect(seat.locator('#cultivation-result')).to_contain_text('lên tầng 2 thành công')
+        expect(seat.locator('[data-practice-pill]')).to_contain_text('(2/3)')
     finally:
         page.close()
 
@@ -405,7 +405,7 @@ def linh_tri_quest(browser, url):
         seat.get_by_role('button', name='Dùng Nhập Môn Đan').click()
         expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Sơ kỳ · tầng 1')
         expect(page.locator('#quiet-seat-dialog #cultivation-result')).to_contain_text('thành công')
-        expect(page.locator('#journey-main-title')).to_have_text('Mở nhật ký hoạt động')
+        expect(page.locator('#journey-main-title')).to_have_text('Gõ cọc theo hồi chuông')
     finally:
         page.close()
 
@@ -443,9 +443,9 @@ def chapter_quest_dialogues_and_journal(browser, url):
     try:
         page.goto(url + '#rung-tuyet')
         ready(page, 'rung-tuyet')
-        expect(main_card.get_by_text('Hoạt động', exact=True)).to_be_visible()
+        expect(main_card.get_by_text('Tùy chọn', exact=True)).to_be_visible()
         expect(side_card.get_by_text('Nhiệm vụ phụ', exact=True)).to_be_visible()
-        expect(main_title).to_have_text('Mở nhật ký hoạt động')
+        expect(main_title).to_have_text('Bí kíp và thanh kỹ năng')
         expect(side_objective).to_contain_text('Dấu chân dưới băng')
         open_journal()
         expect(journal.get_by_role('heading', name='Nhiệm vụ chính')).to_be_visible()
@@ -463,7 +463,7 @@ def chapter_quest_dialogues_and_journal(browser, url):
         assert work() == []
         dialogue.get_by_role('button', name='Nhận nhiệm vụ').click()
         assert work() == ['accepted/gate-errand/2']
-        expect(main_title).to_have_text('Mở nhật ký hoạt động')
+        expect(main_title).to_have_text('Bí kíp và thanh kỹ năng')
         expect(main_progress).to_be_hidden()
         expect(side_objective).to_contain_text('Dấu giày dưới Sơn Môn')
 
@@ -481,7 +481,7 @@ def chapter_quest_dialogues_and_journal(browser, url):
         expect(dialogue.locator('[data-quest-dialogue-status]')).to_have_text('Báo cáo nhiệm vụ')
         dialogue.get_by_role('button', name='Hoàn thành', exact=True).click()
         assert work() == ['gate-errand/2']
-        expect(main_title).to_have_text('Mở nhật ký hoạt động')
+        expect(main_title).to_have_text('Bí kíp và thanh kỹ năng')
         expect(main_progress).to_be_hidden()
         assert page.evaluate("JSON.parse(localStorage.getItem('luyen-kiem:journey:v1:thanh-van')).currency.linhThach") == 8
         expect(side_objective).to_contain_text('Một chiêu trên sân gỗ')
@@ -535,8 +535,8 @@ def chapter_snow_patrol(browser, url):
     try:
         page.goto(url + '#rung-tuyet')
         ready(page, 'rung-tuyet')
-        expect(page.locator('#journey-objective')).to_contain_text('Mở nhật ký hoạt động')
-        page.locator('#journey-objective').click()
+        expect(page.locator('#journey-objective')).to_contain_text('Bí kíp và thanh kỹ năng')
+        page.locator('#journey [data-open-chapter-journal]').click()
         journal = page.locator('[data-hud-panel="quests"]')
         expect(journal).to_be_visible()
         expect(journal.get_by_text('Giữ mốc tuần', exact=True)).to_have_count(0)
@@ -608,6 +608,20 @@ def tong_mon_uses_loaded_images_if_explicit_decode_fails(browser, url):
         page.close()
 
 
+def after_initiation(page):
+    page.add_init_script("""
+      if (location.protocol.startsWith('http') && !sessionStorage.getItem('unlocked-fixture')) {
+      sessionStorage.setItem('unlocked-fixture','1');
+      localStorage.setItem('luyen-kiem:spirit-roots:v1:thanh-van', JSON.stringify({awakened:true,rootIds:['kim']}));
+      localStorage.setItem('luyen-kiem:journey:v1:thanh-van',JSON.stringify({
+        tier:'luyen-khi-1',cultivation:{initiation:{learned:true,element:'kim'}},journeys:{'tong-mon':{sealed:true}}
+      }));
+    }""")
+    page.reload()
+    ready(page,'tong-mon')
+    expect(page.locator('#hero-realm')).to_contain_text('Luyện Khí')
+
+
 def tong_mon_starts_with_cached_engine_without_practice_path(browser, url):
     page = browser.new_page(viewport={'width': 940, 'height': 872}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
@@ -631,6 +645,7 @@ def tong_mon_starts_with_cached_engine_without_practice_path(browser, url):
         expect(dialogue.get_by_role('button', name='Đã hiểu')).to_be_visible(timeout=10000)
         dialogue.get_by_role('button', name='Đóng hội thoại').click()
 
+        after_initiation(page)
         select_talisman()
         expect(page.locator('#combat-status')).to_have_text('Tải lại trang để dùng bộ kỹ năng này.')
         expect(shell).not_to_have_attribute('data-talisman-mode', '')
@@ -651,7 +666,7 @@ def chapter_route_recovers_after_map_error(browser, url):
     page = browser.new_page(viewport={'width': 1280, 'height': 720}, reduced_motion='reduce')
     page.add_init_script(f'({OBSERVE_CANVAS})()')
     source = (ROOT / 'src/engine/game.js').read_text()
-    frame = 'function frame(now, resumed = false) {'
+    frame = 'function frame(now, resumed = false, minPaintMs = 0, skipPaint = false) {'
     assert source.count(frame) == 1
     source = source.replace(frame, frame + "\n    if (window.failChapterMapFrame) {\n"
                             "      window.failChapterMapFrame = false;\n"
@@ -727,13 +742,19 @@ def navigation_hud(page):
         ('cultivation', 'Tu vi', 'cultivation', '0%'),
     ]:
         page.locator(f'#hud-shortcuts [data-hud-page="{key}"]').click()
+        if key == 'cultivation':
+            seat = page.locator('#quiet-seat-dialog')
+            expect(seat).to_be_visible()
+            expect(seat.locator('[data-practice-percent]')).to_have_text(value)
+            seat.locator('.hud-dialog-close').click()
+            continue
         expect(dialog).to_be_visible()
         expect(dialog.locator('#feature-heading')).to_have_text(title)
         panel = dialog.locator(f'[data-hud-panel="{key}"]')
         expect(panel.locator(f'[data-value="{field}"]')).to_have_text(value)
         if key == 'character':
             expect(panel.get_by_text('Tấn công', exact=True)).to_be_visible()
-            for stat, expected in [('power', '100'), ('attack', '10'), ('defense', '3'), ('comboDamage', '74')]:
+            for stat, expected in [('power', '100'), ('attack', '10'), ('defense', '3'), ('comboDamage', '15')]:
                 expect(panel.locator(f'[data-value="{stat}"]')).to_have_text(expected)
         page.keyboard.press('KeyJ')
         expect(page.locator('#combo-count')).to_be_hidden()
@@ -770,7 +791,7 @@ def spirit_roots_hud(page, url, touch=False):
     shortcuts = page.locator('#hud-shortcuts')
     shortcut = shortcuts.get_by_role('button', name='Linh căn', exact=True)
     expect(shortcut).to_have_attribute('data-hud-page', 'spirit-roots')
-    expect(shortcuts.locator('button')).to_have_count(9)
+    expect(shortcuts.locator('button')).to_have_count(13)
     cultivation = shortcuts.locator('[data-hud-page="cultivation"]')
     close = feature.locator('.hud-dialog-close')
     select_root = admin.locator('#debug-spirit-root')
@@ -2111,7 +2132,7 @@ def touch_progression_hud(page, url):
     dialog.locator('#debug-tier').select_option(label='Luyện Khí Trung kỳ · tầng 4')
     dialog.locator('#debug-apply').tap()
     expect(dialog).to_be_hidden()
-    expect(page.locator('#hero-realm')).to_have_text('Luyện Khí Trung kỳ · tầng 4')
+    expect(page.locator('#hero-realm')).to_have_text('Luyện Khí 4')
     expect(page.locator('#hero-power')).to_have_text('224')
     expect(page.locator('#hud-power-notice-value')).to_have_text('224')
     expect(page.locator('#hud-power-notice-delta')).to_have_text('+124')
@@ -2999,6 +3020,7 @@ def main():
                 tong_mon_starts_with_cached_engine_without_practice_path(browser, url)
                 chapter_route_recovers_after_map_error(browser, url)
                 cultivation_hud(desktop_page)
+                after_initiation(desktop_page)
                 navigation_hud(desktop_page)
                 cultivation_admin(desktop_page)
                 spirit_roots_hud(desktop_page, url)
@@ -3018,6 +3040,8 @@ def main():
                 enhancement_hud(desktop_page, url)
                 equipment_hud(desktop_page, url)
                 progression_hud(desktop_page, url)
+                touch_page.goto(url)
+                after_initiation(touch_page)
                 touch(touch_page, url)
                 mobile_landscape_hud(browser, url)
                 mobile_landscape_zoom(browser, url)

@@ -1,3 +1,4 @@
+import {guardFor,drainGuard} from '../src/skills/boss-poise.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {randomUUID} from 'node:crypto';
@@ -43,7 +44,7 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
   let generation=0, attackSequence=0;
 
   function reset(now) {
-    state={...kunBoss.home,hp:kunBoss.maxHp,phase:'idle',direction:-1,target:''};
+    state={...guardFor(kunBoss.maxHp),...kunBoss.home,hp:kunBoss.maxHp,phase:'idle',direction:-1,target:''};
     phaseAt=now;
     deadline=turn=lastProgress=0;
     attack=registered=activeAt=flashAt=undefined;
@@ -98,6 +99,11 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       reset(now);
       return;
     }
+    if (state.phase==='broken') {
+      if (now<deadline) return;
+      state.poise=state.guard;
+      phase('idle',now);
+    }
     if (state.phase==='windup') {
       if (now>=deadline) phase('attack',now,kunBoss[attack.kind].duration);
       return;
@@ -128,22 +134,28 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
 
   function hit(player,multiplier,now,{direct=true,opening=direct,from=player.state}={}) {
     if (!target() || !from || player.health.deadUntil || !inKunWaters(from.x,from.y)) return false;
+    const critical=direct && state.phase==='broken' && now<deadline;
+    if (critical) multiplier*=1.5;
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:kunBoss.maxHp,direct,opening
     }));
-    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,kunBoss.maxHp),now);
+    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,kunBoss.maxHp),now,critical);
     return true;
   }
 
-  function applyDamage(player,damage,now) {
+  function applyDamage(player,damage,now,critical=false) {
     if (!state.hp) return;
     const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
+    if (drainGuard(state,dealt)) {
+      attack=registered=undefined;
+      phase('broken',now,2000);
+    }
     flashAt=activeAt=now;
-    onDamage(player,dealt,now);
+    onDamage(player,dealt,now,critical);
     if (!state.hp) {
       state.target='';
       attack=registered=undefined;

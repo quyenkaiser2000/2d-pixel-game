@@ -1,3 +1,4 @@
+import {guardFor,drainGuard} from '../src/skills/boss-poise.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {elementHit} from './five-elements.mjs';
 import {iceBoss, iceBossHits} from '../src/maps/dong-bang-mach/boss-rules.js';
@@ -41,7 +42,7 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
   let cooldowns, bites, chaseMs, specialAt, previousSpecial;
 
   function reset() {
-    state={...iceBoss.home,hp:iceBoss.maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
+    state={...guardFor(iceBoss.maxHp),...iceBoss.home,hp:iceBoss.maxHp,phase:'idle',facing:1,target:'',gait:0,lift:0};
     deadline=lastEnemyAt=phaseAt=bites=chaseMs=specialAt=0;
     attack=participants=lastHitAt=victim=previousSpecial=undefined;
     cooldowns=new Map();
@@ -146,6 +147,11 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
       reset();
       return;
     }
+    if (state.phase==='broken') {
+      if (now<deadline) return;
+      state.poise=state.guard;
+      setPhase('idle',now);
+    }
     if (state.phase==='windup') {
       track(players);
       if (now<deadline) return;
@@ -210,21 +216,27 @@ export function createIceBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
 
   function hit(player, multiplier, now, {direct=true,opening=direct,from=player.state}={}) {
     if (!state.hp || !from || player.health.deadUntil || !stand(from.x,from.y)) return false;
+    const critical=direct && state.phase==='broken' && now<deadline;
+    if (critical) multiplier*=1.5;
     const life=generation;
     const damage=elementHit(player,(amount,at)=>{
       if (life===generation) applyDamage(player,amount,at);
     },pierce=>calculateHitDamage(multiplier,player.stats.attack,stats.defense*(1-pierce),{
       attackerRoots:player.spiritRoots,targetHp:state.hp,targetMaxHp:iceBoss.maxHp,direct,opening
     }));
-    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,iceBoss.maxHp),now);
+    applyDamage(player,artifactStrike(player,state,now,damage,stats.defense,iceBoss.maxHp),now,critical);
     return true;
   }
 
-  function applyDamage(player,damage,now) {
+  function applyDamage(player,damage,now,critical=false) {
     if (!state.hp) return;
     const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
-    if (dealt>0) onDamage(player,dealt,now);
+    if (drainGuard(state,dealt)) {
+      attack=participants=undefined; state.lift=0;
+      setPhase('broken',now,2000);
+    }
+    if (dealt>0) onDamage(player,dealt,now,critical);
     lastHitAt=lastEnemyAt=now;
     if (!state.hp) {
       setPhase('defeated',now,respawnMs);

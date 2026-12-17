@@ -148,6 +148,7 @@
           <button type="button" class="hud-journey-journal" data-open-chapter-journal aria-haspopup="dialog" aria-controls="feature-dialog" aria-label="Mở nhật ký nhiệm vụ">
             <span class="hud-icon icon-quests" aria-hidden="true"></span>Nhiệm vụ
           </button>
+          <button type="button" id="fold-quest" aria-label="Thu gọn hoặc mở nhiệm vụ" aria-expanded="true" hidden>−</button>
         </h2>
         <p id="journey-zone"></p>
         <div class="hud-quest-list">
@@ -199,6 +200,10 @@
         <div class="hud-meter hud-enemy-health">
           <progress id="target-health" aria-label="Máu của mục tiêu"></progress>
           <span id="target-health-value" class="hud-meter-value" aria-hidden="true"></span>
+        </div>
+        <div id="hunt-readout" hidden>
+          <div class="hunt-poise" hidden>Thế <span role="meter" aria-label="Thế còn lại" aria-valuemin="0" aria-valuemax="100"><i></i></span><b></b></div>
+          <div class="hunt-action"><span></span><strong></strong></div>
         </div>
         <p id="hud-target-focus" hidden>Đang nhắm <strong id="hud-target-focus-name"></strong></p>
       </section>
@@ -636,6 +641,7 @@
     <div id="controls-panel" hidden>
     <fieldset class="settings-group">
       <legend>Kiểu điều khiển</legend>
+      <label class="settings-option"><input id="hide-empty-skills" type="checkbox"><span>Ẩn ô kỹ năng trống</span></label>
       <label class="settings-option">
         <input type="radio" name="control-mode" value="keyboard">
         <span><b>Bàn phím</b><small>WASD hoặc phím mũi tên để đi · J hoặc 1 để chém · Space nhảy · Shift lướt, kể cả khi đang nhảy · Q khoá mục tiêu</small></span>
@@ -893,6 +899,12 @@
     <div class="cultivation-body">
       <strong data-practice-tier></strong>
       <p data-practice-source></p>
+      <section class="realm-info">
+        <strong id="realm-now"></strong>
+        <details><summary>Mốc tiếp theo và tu luyện offline</summary>
+          <p id="realm-next"></p><p id="realm-offline"></p>
+        </details>
+      </section>
       <label class="practice-element">Hệ dẫn khí <select data-practice-element></select></label>
       <div class="practice-meter">
         <label for="practice-progress">Tu vi căn đang luyện</label><strong data-practice-percent></strong>

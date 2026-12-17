@@ -1,6 +1,9 @@
 let audio, rush;
 let lastContact=-Infinity;
 const cues={
+  'rite-storm':[116,32,2.1,.09,'triangle'],
+  'rite-gather':[220,660,.95,.032,'sine'],
+  'rite-bell':[794,784,2.85,.068,'sine'],
   convergence:[92,31,.55,.15,'sawtooth'],
   fist:[118,48,.11,.052,'triangle'],
   elbow:[145,58,.13,.062,'triangle'],
@@ -84,6 +87,19 @@ export function playCombatCue(kind) {
     noise.connect(band).connect(level).connect(audio.destination);
     noise.start(now);
     noise.stop(now+length);
+  }
+  if (kind==='rite-bell') {
+    // Slightly inharmonic upper partials and a low, longer ringing tone.
+    for (const [hz,peak,tail] of [[392,.08,2.9],[1177,.03,1.7],[1968,.014,1.1]]) {
+      const partial=audio.createOscillator(),level=audio.createGain();
+      partial.frequency.value=hz;
+      level.gain.setValueAtTime(.0001,now);
+      level.gain.exponentialRampToValueAtTime(peak,now+.012);
+      level.gain.exponentialRampToValueAtTime(.0001,now+tail);
+      partial.connect(level).connect(audio.destination);
+      partial.start(now);
+      partial.stop(now+tail);
+    }
   }
   const tone=audio.createOscillator(), filter=audio.createBiquadFilter(), gain=audio.createGain();
   tone.type=type;

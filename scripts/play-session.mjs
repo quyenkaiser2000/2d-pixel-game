@@ -1,3 +1,4 @@
+import {leavePool,settleRetreat,remaining} from '../src/characters/offline-retreat.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
 import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cultivationRootProgress, practiceAdvancePlan, practiceCultivation,
   selectCultivationElement, startCultivationStone} from '../src/characters/intro-cultivation.js';
@@ -48,6 +49,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const commitGain=active && (rateChanged || expired || interrupted || (edits || ['stop','release','revoke','disconnect','advance'].includes(action)) ||
     player.cultivation.progress===1);
   let changed=commitGain && gained;
+  const leaving=expired || releasing || action==='revoke';
+  if (active && leaving && !interrupted && state.inPool && leavePool(player,end)) changed=true;
+  // A release can follow a socket disconnect. Consume the marker only on return.
+  const offlineMs=claim || (current && !leaving) ? settleRetreat(player,now) : undefined;
+  if (offlineMs!==undefined) changed=true;
   // Số giây vận công vừa được chốt, để Nhật Vụ tính việc Tĩnh tu.
   const practiced=commitGain && gained ? Math.floor(Math.max(0,until-state.started)/1000) : 0;
   if (commitGain) delete state.started;
@@ -62,7 +68,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     state.started=now;
     state.rateRootCount=rootCount;
   }
-  let reason, applied = false;
+  let reason, gathered, applied = false;
   if (action==='boost') {
     applied = active && state.inPool && startCultivationStone(player, details.count ?? 1);
     if (!applied) reason = 'Cần đang vận công trong Linh Trì và đủ Linh thạch.';
@@ -84,8 +90,10 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     const ready = canStartAlchemyTraining(player);
     const nearHerb = location?.map === 'tong-mon' && herbs.some(({x,y}) => Math.hypot(location.x-x,location.y-y) <= 38);
     const wait = Math.ceil((initiation.alchemy?.lastHarvest + herbHarvestCooldown - now) / 1000);
+    const before=initiation.alchemy.materials.herb;
     applied = canAct && ready && nearHerb && gatherAlchemyHerb(player,now);
-    reason = applied ? 'Đã hái 1 Linh thảo.'
+    if(applied) gathered=initiation.alchemy.materials.herb-before;
+    reason = applied ? `Đã hái ${gathered} Linh thảo.`
       : !ready ? 'Hoàn tất bài rèn và kiểm tra Phòng ngự trước.'
       : !nearHerb ? 'Hãy đứng cạnh luống linh thảo tại Linh Dược Các, Tông Môn.'
       : !canAct ? 'Hãy đợi hết trạng thái giao tranh.'
@@ -100,7 +108,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   }
   if (action==='unlock-root') {
     applied = canAct && !active && featureUnlocked(player,'root-unlock') && unlockSpiritRoot(player,details.element);
-    reason = applied ? 'Đã mở Linh căn mới.' : !featureUnlocked(player,'root-unlock') ? 'Mở thêm Linh căn sau nhiệm vụ chính Một vòng qua mạch tuyết.' : 'Chưa thể mở Linh căn. Kiểm tra Mảnh Linh Căn và trạng thái giao tranh.';
+    reason = applied ? 'Đã mở Linh căn mới.' : !featureUnlocked(player,'root-unlock') ? 'Mở thêm Linh căn từ Luyện Khí tầng 1.' : 'Chưa thể mở Linh căn. Kiểm tra Mảnh Linh Căn và trạng thái giao tranh.';
   }
   if (action==='awaken-convergence') {
     applied = canAct && !active && awakenConvergence(player);
@@ -134,8 +142,8 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const keep=!['release','revoke'].includes(action);
   const next = keep ? {...state,hash,tab,seen:action==='disconnect'?end:now} : null;
   const progress=changed?snapshotPlayer(player,location):undefined;
-  return {status:200,state:next,progress,practiced,view:{
-    at:now, active, spiritRoots:player.spiritRoots, element:initiation.element,
+  return {status:200,state:next,progress,practiced,...(gathered?{gathered}:{}),view:{
+    at:now, active, offlineMs, offlineRemaining:remaining(player,now), spiritRoots:player.spiritRoots, element:initiation.element,
     roots:initiation.rootProgress, rootCount:cultivationRootCount(player), rootTiers:initiation.rootTiers, rootFragments:initiation.rootFragments,
     foundationFailures:initiation.foundationFailures ?? 0, tierId:player.tier.id,
     alchemy:initiation.alchemy, pills:player.cultivation.breakthroughPills, inPool:active ? state.inPool ?? true : false,
@@ -154,12 +162,12 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
 export function protectCultivation(saved, incoming) {
   if (!saved) return {...incoming,spiritRoots:undefined,tier:'pham-nhan',cultivation:{...incoming.cultivation,progress:0,breakthroughCount:0,breakthroughPills:0,
     initiation:{...incoming.cultivation?.initiation,rootProgress:undefined,rootTiers:undefined,rootFragments:undefined,foundationFailures:undefined,alchemy:undefined,stoneTime:0}},
-    journeys:{...incoming.journeys,'tu-luyen':undefined}};
+    journeys:{...incoming.journeys,realm:undefined,'tu-luyen':undefined}};
   const practice=saved.cultivation?.initiation ?? saved.journeys?.['tu-luyen'];
   const {cultivation}=incoming;
   const completedRootLesson = saved.journeys?.['chuong-1']?.flags?.includes('lesson-channel-root');
   const selected = completedRootLesson || saved.tier !== mortalTier.id ? practice?.element : cultivation?.initiation?.element;
-  return {...incoming,spiritRoots:saved.spiritRoots,tier:saved.tier,cultivation:{
+  return {...incoming,journeys:{...incoming.journeys,realm:restorePlayer(saved).player.journeys.realm},spiritRoots:saved.spiritRoots,tier:saved.tier,cultivation:{
     ...cultivation,progress:saved.cultivation.progress,breakthroughCount:saved.cultivation.breakthroughCount,
     breakthroughPills:saved.cultivation.breakthroughPills,
     initiation:{...cultivation?.initiation,learned:practice?.learned === true || cultivation?.initiation?.learned === true,

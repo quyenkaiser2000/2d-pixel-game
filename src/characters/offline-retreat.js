@@ -1,0 +1,45 @@
+import {practiceCultivation,poolCultivationPerSecond} from './intro-cultivation.js';
+import {featureLevels,realmLevel} from './realm.js';
+
+const dayMs=86400000, offset=7*3600000;
+const dayOf=at=>Math.floor((at+offset)/dayMs);
+export const quota=3600000;
+export function remaining(player,now) {
+  const record=player.journeys?.realm?.retreat;
+  return record?.day===dayOf(now) ? Math.max(0,quota-record.used) : quota;
+}
+
+// Only a pool practice session confirmed before leaving can be resumed.
+export function leavePool(player,at) {
+  if (realmLevel(player.tier)<1 || !player.tier.cultivationQi || player.cultivation.progress>=1) return false;
+  const realm=player.journeys.realm ??= {kept:Object.keys(featureLevels)};
+  realm.retreat={day:dayOf(at),used:quota-remaining(player,at),since:at,element:player.cultivation.initiation.element};
+  return true;
+}
+
+export function settleRetreat(player,now) {
+  const record=player.journeys?.realm?.retreat;
+  if (!Number.isFinite(record?.since)) return;
+  const {since,element}=record;
+  delete record.since;
+  const {initiation}=player.cultivation;
+  if (element!==initiation.element || since>=now) return 0;
+  let gained=0;
+  // One bar takes at most 1000 s, so a partial day and one fresh day suffice.
+  for (let at=since;at<now && player.cultivation.progress<1;) {
+    const day=dayOf(at), end=Math.min(now,(day+1)*dayMs-offset);
+    const available=remaining(player,at);
+    const ms=Math.min(end-at,available,Math.ceil((1-player.cultivation.progress)*1000/poolCultivationPerSecond));
+    if (ms>0) {
+      const stones=initiation.stoneTime;
+      initiation.stoneTime=0;
+      const ok=practiceCultivation(player,ms/1000,true);
+      initiation.stoneTime=stones;
+      if (!ok) break;
+      gained+=ms;
+      Object.assign(record,{day,used:quota-available+ms});
+    }
+    at=end;
+  }
+  return gained;
+}

@@ -1,3 +1,5 @@
+import {huntStats} from './hunt-balance.js';
+import {pursuitPoint} from './hunt-tactics.js';
 import {traceWalk} from '../engine/walk-collision.js';
 
 const species = {
@@ -27,7 +29,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
     return (camp?.spawns ?? []).map(([x, y], index) => {
       const spawnId = String(index + 1);
       return {
-        ...stats, campId, id:`${campId}:${spawnId}`, spawnId, camp, home:{x, y}, x, y, hp:stats.maxHp,
+        ...stats,kills:0, campId, id:`${campId}:${spawnId}`, spawnId, camp, home:{x, y}, x, y, hp:stats.maxHp,
         faceX:index === 1 ? -1 : 1, state:'idle', age:0, hurt:0, moving:false, gait:0, strikeDuration,
         cooldown:0, detourSide:index === 1 ? -1 : 1
       };
@@ -95,6 +97,12 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
   }
 
   function reset(mob) {
+    if (!mob.hp) {
+      const base=species[mob.campId];
+      const next=huntStats({...base,area:'rung-tuyet',hp:base.maxHp},++mob.kills,Number(mob.spawnId)-1);
+      Object.assign(mob,{maxHp:next.hp,attack:next.attack,defense:next.defense,mutant:next.mutant,
+        name:base.name+(next.mutant?' Biến Dị':''),speed:base.speed*(next.mutant?1.2:1),spawnAge:0});
+    }
     mob.x = mob.home.x;
     mob.y = mob.home.y;
     mob.hp = mob.maxHp;
@@ -127,6 +135,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
 
   function updateMob(mob, dt) {
     mob.age += dt;
+    if (mob.spawnAge<.5) mob.spawnAge+=dt;
     mob.moving = false;
     if (mob.state === 'down') {
       if (mob.age >= mob.defeatDuration) setState(mob, 'respawn');
@@ -150,7 +159,7 @@ export function createSnowCamps(world, hero, {onDefeat, damageHero} = {}) {
       case 'chase':
         faceToward(mob, hero.x);
         if (gap <= mob.reach && clearPath(mob.x, mob.y, hero.x, hero.y)) setState(mob, 'windup');
-        else moveToward(mob, hero, mob.speed * dt);
+        else moveToward(mob, pursuitPoint(mob,hero,Number(mob.spawnId)-1,mob.reach,canWalk), mob.speed * dt);
         break;
       case 'windup':
         if (mob.age < mob.windup) break;

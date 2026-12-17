@@ -16,7 +16,7 @@ export function spiritRootWeight(profile, id) {
   if (!profile?.awakened || !ids?.includes(id)) return 0;
   const layer = profile.rootLayers?.[id];
   if (!Number.isFinite(layer)) return 1;
-  return Math.max(0, Math.min(1, layer / spiritRootTalentFullLayer));
+  return Math.max(0, Math.min(1, layer / spiritRootTalentFullLayer)) * (profile.realmLevel>=8 ? 1.1 : 1);
 }
 
 export function spiritRootModifiers(profile) {
@@ -27,7 +27,7 @@ export function spiritRootModifiers(profile) {
     defensePierce:values.defensePierce * weight('kim'),
     healingBonus:values.healingBonus * wood,
     combatHealingRate:values.combatHealingRate * wood,
-    qiRecoveryBonus:values.qiRecoveryBonus * weight('thuy'),
+    qiRecoveryBonus:values.qiRecoveryBonus * weight('thuy') + (profile?.realmLevel>=4 ? .2 : profile?.realmLevel>=2 ? .05 : 0),
     openingBonus:values.openingBonus * weight('hoa'),
     damageReduction:values.damageReduction * weight('tho')
   };

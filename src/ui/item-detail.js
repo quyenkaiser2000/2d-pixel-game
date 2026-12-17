@@ -6,7 +6,7 @@ import {fieldSupplies,fieldSupplyById,supplyEffectBase} from '../characters/fiel
 import {smithSupplies} from '../characters/smith-supplies.js';
 import {studyPlans,relicIds} from '../characters/collections.js';
 import {huntLookById} from '../characters/hunt-cosmetics.js';
-import {alchemyMaterials,herbHarvestCooldown,pillRecipes} from '../characters/alchemy.js';
+import {alchemyMaterials,herbHarvestCooldown,herbCapacity,pillRecipes} from '../characters/alchemy.js';
 import {checkinReward,dailyMilestones,milestoneRewards} from '../quests/daily-quests.js';
 import {floorRewards,towerMilestones,towerShop} from '../tower/progress.js';
 import {enhancementMetalId,enhancementProtectionId,equipmentMaterials,forgeRecipes,getForgeRecipe,refinementMaterialId} from '../characters/equipment.js';
@@ -78,7 +78,7 @@ export function describeItem(id,player) {
     const again=Number.isFinite(site.cooldown) ? `mọc lại sau ${Math.round(site.cooldown/1000)} giây` : 'nhặt một lần';
     sources.push(`Thu thập ${site.name} · ${mapName(site.map)} · ×${gift.count} · ${again}`);
   }
-  if (id==='herb') sources.push(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một lần`);
+  if (id==='herb') sources.push(`Hái ở luống thuốc Linh Dược Các · ${mapName('tong-mon')} · mỗi ${Math.round(herbHarvestCooldown/1000)} giây một cây · từ LK1 tích tối đa ${herbCapacity} cây`);
   for (const [key,source] of Object.entries(lootSources)) {
     const notes=[];
     for (const gift of [...source.guaranteed??[],...source.extraRewards??[]]) if (sameItem(gift.id,id)) notes.push(`chắc chắn ×${gift.count}`);

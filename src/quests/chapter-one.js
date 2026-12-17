@@ -1,3 +1,4 @@
+import {featureLevels, realmAllows} from '../characters/realm.js';
 import { mortalTier } from '../characters/cultivation-tiers.js';
 import { getEquipmentItem, previewEquipment } from '../characters/equipment.js';
 import { retreatMapId } from '../maps/tieu-vu/layout.js';
@@ -178,7 +179,7 @@ export const mainPath = Object.freeze([
   guideStep('guide-world-boss', 'Boss thế giới',
     'Mở Boss thế giới để xem giờ xuất hiện. Boss dùng chung thanh máu cho mọi người, phần thưởng chia theo đóng góp.',
     {control:'#world-boss-button', unlocks:['world-boss'], icon:'ice'}),
-  storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Sau bài này có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
+  storyTask('sect-breath', {objective:'Hỏi Hộ pháp Yến Thạch cách điều tức qua mạch lạnh. Từ Luyện Khí 1 có thể dùng Mảnh Linh căn để thức tỉnh thêm Linh căn trong bảng Linh căn.',
     unlocks:['root-unlock']}),
   reachLevel(4),
   storyTask('sect-tablet', {objective:'Gặp Thủ các Kỷ Tàng ở Tàng Vân Các để nhận đầu mối Lệnh bài dưới tuyết.'})
@@ -223,7 +224,7 @@ export function guidedProfile(player) {
   return chapterState(player).flags.includes(guidedStartFlag);
 }
 
-// Đánh dấu hồ sơ còn ở Phàm Nhân để các tính năng mở dần theo chính tuyến.
+// Giữ dấu nhập môn để nhận diện quyền của hồ sơ cũ khi chuyển phiên bản.
 export function markGuidedStart(player) {
   if (player.tier !== mortalTier) return false;
   const state = (player.journeys ??= {})[chapterOneKey] ??= restoreChapterOne();
@@ -232,11 +233,21 @@ export function markGuidedStart(player) {
   return true;
 }
 
-export const lockedFeatures = Object.freeze([...new Set(mainPath.flatMap(step => step.unlocks ?? []))]);
+export const lockedFeatures = Object.freeze(Object.keys(featureLevels));
+export const featureUnlocked = realmAllows;
 
-// Tính năng mở khi bước dạy nó đã xong hoặc đang là bước hiện tại. Hồ sơ cũ giữ mọi tính năng.
-export function featureUnlocked(player, feature) {
-  if (!lockedFeatures.includes(feature) || !guidedProfile(player)) return true;
+export function restoreRealm(player, saved) {
+  if (saved && Array.isArray(saved.kept)) return {kept:lockedFeatures.filter(key=>saved.kept.includes(key)),
+    ...(saved.retreat && {retreat:saved.retreat})};
+  if (!guidedProfile(player)) return;
+  if (player.tier === mortalTier) return {kept:[]};
+  // Freeze previous permissions once. Later optional errands must never grant access.
+  return {kept:lockedFeatures.filter(key=>legacyUnlocked(player,key))};
+}
+
+// Chỉ dùng khi chuyển dữ liệu từ phiên bản mở khóa theo nhiệm vụ.
+function legacyUnlocked(player, feature) {
+  if (!mainPath.some(step=>step.unlocks?.includes(feature)) || !guidedProfile(player)) return true;
   if (player.tier === mortalTier || !player.spiritRoots?.awakened || !player.cultivation?.initiation?.learned) return false;
   for (const step of mainPath) {
     if (step.unlocks?.includes(feature)) return true;

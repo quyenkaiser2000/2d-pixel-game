@@ -182,7 +182,7 @@ export function bindQuietSeat(dialog, openDialog, {
     element.closest('label').hidden = !separateRootCultivation(player);
     meter.value = progress;
     setText(field('percent'),formatCultivationPercent(progress));
-    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${atMax ? ' · Thành hay bại đều mất 1 viên' : ''}` : '');
+    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${atMax ? ' · Tốn 1 viên mỗi lần · Lên Trúc Cơ sẽ không thể mở thêm Linh căn' : ''}` : '');
     setText(field('stones'),`· Có ${balance}`);
     count.max = balance;
     const amount = count.valueAsNumber;

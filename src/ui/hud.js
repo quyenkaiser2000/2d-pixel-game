@@ -86,6 +86,36 @@ export function bindTargetHud(panel, lockButton, notice) {
   const status = notice.querySelector('#encounter-status');
   const retry = notice.querySelector('#retry-encounter');
 
+  const hunt=panel.querySelector('#hunt-readout');
+  const poise=hunt.querySelector('.hunt-poise');
+  const gauge=poise.querySelector('span');
+  const fill=gauge.firstElementChild;
+  const count=poise.querySelector('b');
+  const action=hunt.querySelector('.hunt-action');
+  function updateHunt(data) {
+    if (hunt.hidden===Boolean(data)) hunt.hidden=!data;
+    if (!data) return;
+    const {profile,variant,cue:[phase,text,ratio]}=data;
+    if (hunt.dataset.variant!==String(variant)) {
+      hunt.dataset.variant=variant;
+      hunt.style.setProperty('--hunt-accent',profile.color);
+      poise.hidden=!profile.guard;
+    }
+    if (profile.guard) {
+      const percent=Math.round(100*data.poise/profile.guard);
+      if (gauge.getAttribute('aria-valuenow')!==String(percent)) {
+        gauge.setAttribute('aria-valuenow',percent);
+        fill.style.width=percent+'%';
+        setText(count,percent+'%');
+      }
+    }
+    if (action.dataset.phase!==phase) action.dataset.phase=phase;
+    setText(action.firstElementChild,profile.label ?? (profile.level?'LK '+profile.level:''));
+    setText(action.lastElementChild,text);
+    const progress=Math.round(clamp(ratio,0,1)*100)+'%';
+    if (action.style.getPropertyValue('--charge')!==progress) action.style.setProperty('--charge',progress);
+  }
+
   return function showTarget(target) {
     const locked = target?.locked === true;
     const pressed = String(locked);
@@ -109,13 +139,15 @@ export function bindTargetHud(panel, lockButton, notice) {
     if (retry.hidden !== hideRetry) retry.hidden = hideRetry;
     if (notice.hidden !== hideNotice) notice.hidden = hideNotice;
     if (hidePanel) return;
+    updateHunt(target.hunt);
 
     // Both ranks use the same live data. A boss selects the ornate frame and larger meter.
     const {name: targetName, rank: targetRank = 'normal', hp, maxHp, focusName: aimedAt = '', detail: about = ''} = target;
     setText(detail, about);
     if (detail.hidden !== (about === '')) detail.hidden = about === '';
     if (panel.dataset.rank !== targetRank) panel.dataset.rank = targetRank;
-    const hideRank = targetRank !== 'boss';
+    const hideRank = targetRank !== 'boss' && targetRank !== 'elite';
+    if (!hideRank) setText(rank,targetRank==='boss'?'Boss':'Tinh anh');
     if (rank.hidden !== hideRank) rank.hidden = hideRank;
     setText(name, targetName);
     const hasHealth = Number.isFinite(maxHp);

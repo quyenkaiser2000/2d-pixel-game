@@ -628,6 +628,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   }
 
   function beginAttack(index,direction) {
+    // Preserve the intent of each queued swing even if Auto stops before impact.
+    fight.huntOnly=direction?.huntOnly===true;
+    if (fight.huntOnly) direction=direction.facing;
     if (index===0) comboAge=0;
     nextOpening=swordRestartDelays[index];
     const inputDirection = direction || aimedInput();
@@ -648,7 +651,9 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     showStatus(`${index+1}/${techniques.length} · ${techniques[index].name} · ${directions[fight.direction].label}`);
   }
 
-  function attackInput() {
+  function attackInput(options) {
+    const huntOnly=options?.huntOnly===true;
+    const queuedAim=()=>huntOnly ? {huntOnly,facing:aimedInput()} : aimedInput();
     if (!canAct() || hero.hp<=0 || windingUp()) return false;
     // A dash can continue an existing combo. A fresh opener, even after a
     // dash into a wall, must wait. Aerial input is executed only on landing.
@@ -657,18 +662,18 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     meditation.stop();
     if (hero.jumpProgress!==undefined) {
       if (jump.attack!==undefined) return false;
-      jump.attack=aimedInput();
+      jump.attack=queuedAim();
       return true;
     }
     if (dash.active) {
       if (dash.attacks.length>=techniques.length-dash.resumeIndex) return false;
-      dash.attacks.push(aimedInput());
+      dash.attacks.push(queuedAim());
     } else if (fight.index===-1) {
-      beginAttack(dash.resumeUntil>0?dash.resumeIndex:0);
+      beginAttack(dash.resumeUntil>0?dash.resumeIndex:0,huntOnly?{huntOnly}:undefined);
       dash.resumeUntil=0;
     } else {
       if (fight.queued.length>=techniques.length-1-fight.index) return false;
-      fight.queued.push(aimedInput());
+      fight.queued.push(queuedAim());
     }
     return true;
   }
@@ -1388,7 +1393,7 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
     burst(hero.x+axis.x*12,hero.y+axis.y*12,0,fight.direction,reducedEffects.matches?3:7,true);
     const swing=practicingSword() ? {} : undefined;
     const finisher=fight.index===techniques.length-1;
-    const struck=hitEnemy(technique,axis);
+    const struck=hitEnemy(technique,axis,fight.huntOnly);
     const enemyKeys=Array.isArray(struck) ? struck : struck ? ['enemy'] : [];
     if (enemyKeys.length) {
       if (swing) {

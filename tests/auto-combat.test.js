@@ -84,3 +84,18 @@ test('Auto giữ trạng thái khi đổi bản đồ, nhường đường đi k
   assert.equal(auto.active,true);
   assert.deepEqual(actions,['A:target:-','A:attack','B:target:-','B:attack','B:target:picked','B:attack']);
 });
+
+test('Auto săn quái tránh tung chiêu lan gần người khác và giới hạn đòn thường vào quái',()=>{
+  let nearby=true;
+  const actions=[];
+  const hero={x:0,y:0,hp:100};
+  const session={world:{canWalk:()=>true},nearbyPlayers:()=>nearby,
+    autoTarget:()=>({id:'wolf',x:25,y:0,hp:100}),attack:options=>actions.push(options)};
+  const auto=createAutoCombat(()=>{},()=>({x:0,y:0,radius:180}));
+  const cast=()=>{actions.push('skill');return true;};
+  auto.toggle(session);
+  auto.tick(0,session,hero,false,cast);
+  nearby=false;
+  auto.tick(300,session,hero,false,cast);
+  assert.deepEqual(actions,[{huntOnly:true},'skill']);
+});

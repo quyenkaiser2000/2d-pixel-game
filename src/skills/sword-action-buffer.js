@@ -71,6 +71,7 @@ export function createSwordControls(combat,hero,autoRun,pvp,input,hud) {
         swordActions.flush();
       }
     },
+    nearbyPlayers:pvp.hasPvpOpponent,
     attack:cast(combat.attack),
     castSwordGuard:combat.castSwordGuard,
     castGuardianSword:combat.castGuardianSword,

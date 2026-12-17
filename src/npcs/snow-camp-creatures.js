@@ -1,3 +1,4 @@
+import {drawHuntMark} from './hunt-balance.js';
 import {clamp, ellipse, pixel} from '../engine/pixels.js';
 import {loadAtlases} from '../engine/assets.js';
 import {gameFont} from '../engine/game-font.js';
@@ -84,16 +85,20 @@ export function drawSnowCampCreature(ctx,mob,project,time,{atlases,reduced=false
   const shove=mob.state==='strike' && !reduced
     ? profile.thrust*(1-clamp(mob.age/(mob.strikeDuration ?? .16),0,1)) : 0;
   ctx.save();
+  if (!reduced && mob.spawnAge<.5) ctx.globalAlpha*=.25+mob.spawnAge*1.5;
+  if (down && !reduced) ctx.globalAlpha*=1-fade*fade;
   ellipse(ctx,down ? `rgba(52,78,102,${.36*(1-fade)})` : '#344e665d',x,y+1,shadowWidth,shadowHeight);
   if (!down) drawGroundCue(ctx,mob,x,y,profile,targeted);
 
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.translate(x+hurtOffset+shove*(mob.attackX ?? mob.faceX),y+shove*(mob.attackY ?? 0));
+  if (mob.mutant) ctx.filter='hue-rotate(68deg) saturate(1.5)';
   ctx.scale(mob.faceX<0?-1:1,1);
   ctx.drawImage(image,column*cellWidth,row*cellHeight,cellWidth,cellHeight,-footX,-footY,cellWidth,cellHeight);
   ctx.restore();
 
+  if (!down) drawHuntMark(ctx,x-18,y-profile.height-6,mob.mutant,false);
   if (!down && (showLabel || targeted)) drawNameplate(ctx,mob,x,y,profile.height,targeted);
   else if (!down && mob.hp<mob.maxHp) {
     pixel(ctx,x-11,y-profile.height-6,22,3,'#233845');

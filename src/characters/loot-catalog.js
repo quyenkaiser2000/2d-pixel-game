@@ -1,6 +1,7 @@
 import {huntLookById} from './hunt-cosmetics.js';
 const material=(id,name,area)=>Object.freeze({id,name,area});
 export const kunFinMarks='an-san-con';
+export const wolfFactor=rank=>[1,2,3,5][rank]??1;
 export const wolfEncounterExtras=Object.freeze({stones:12,core:1,frost:1,fragments:1});
 export const regionalMaterials=Object.freeze([
   material('tung-moc-tam','Tùng Mộc Tâm','Tông Môn'),

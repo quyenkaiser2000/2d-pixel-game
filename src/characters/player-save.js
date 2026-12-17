@@ -15,7 +15,7 @@ import {createSpiritRootProfile} from './spirit-roots.js';
 import {restoreTower} from '../tower/progress.js';
 import {comprehensionJourney, restoreComprehension} from '../skills/comprehension.js';
 import {maps} from '../maps/index.js';
-import {chapterOneKey, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
+import {chapterOneKey, restoreRealm, markGuidedStart, recoverTrainingForgeItem, restoreChapterOne} from '../quests/chapter-one.js';
 
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 const fraction = value => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
@@ -115,6 +115,8 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
     recoverTrainingForgeItem(player);
   }
   markGuidedStart(player);
+  const realm = restoreRealm(player,save?.journeys?.realm);
+  if (realm) player.journeys.realm = realm;
   const wolfReward = save?.journeys?.['tuyet-lang-reward'];
   if (wolfReward && typeof wolfReward === 'object') player.journeys['tuyet-lang-reward'] = wolfReward;
   // Tham Ngộ: ngộ tính, Tâm Đắc và tẩu hỏa. Chỉ máy chủ ghi khi chơi online.

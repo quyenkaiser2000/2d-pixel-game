@@ -1,3 +1,4 @@
+import {drawHuntMark} from '../npcs/hunt-balance.js';
 import {huntSpecies} from './regional-hunts.js';
 
 // Quái thường Rừng Tuyết dùng lại sprite sheet của trại cũ: 6 khung × 4 hàng (đứng, đi, đánh, gục), mỗi khung 64×48.
@@ -36,6 +37,7 @@ export function createHuntRenderer(ctx) {
       const size=species.elite?64:existing?46:34;
       ctx.save();
       ctx.translate(Math.round(x),Math.round(y));
+      if (hunt.spawnAge<500) ctx.globalAlpha*=.25+.0015*hunt.spawnAge;
       if (!hunt.hp) ctx.globalAlpha=Math.max(0,1-hunt.downAge/540);
       ctx.fillStyle='#12232a70';
       ctx.beginPath();
@@ -49,7 +51,8 @@ export function createHuntRenderer(ctx) {
         ctx.translate(tx-x,ty-y);
         ctx.globalAlpha=.45+charged*.55;
         ctx.fillStyle=hunt.phase==='recovery' && attack.linger?'#f0683a77':'#e47c5d49';
-        ctx.strokeStyle='#ffc494';
+        ctx.lineWidth=1.6;
+        ctx.strokeStyle=charged>.72?'#fff1ac':'#972833';
         if (attack.shape==='circle') {
           ctx.beginPath();
           ctx.arc(0,0,attack.reach,0,Math.PI*2);
@@ -64,7 +67,7 @@ export function createHuntRenderer(ctx) {
       }
       if (image.complete && image.naturalWidth) {
         ctx.save();
-        ctx.filter=hunt.flash?'brightness(1.65)':'none';
+        ctx.filter=hunt.flash?'brightness(1.65)':hunt.mutant?'hue-rotate(68deg) saturate(1.5)':'none';
         ctx.imageSmoothingEnabled=false;
         if (hunt.dx<0) ctx.scale(-1,1);
         const bob=hunt.phase==='chase'?Math.round(Math.sin(now/80)*2):0;
@@ -89,6 +92,7 @@ export function createHuntRenderer(ctx) {
       ctx.fillRect(-size*.35,top,size*.7,4);
       ctx.fillStyle=locked===hunt.id?'#ffcb83':'#c85b59';
       ctx.fillRect(-size*.35+1,top+1,(size*.7-2)*hunt.hp/hunt.maxHp,2);
+      drawHuntMark(ctx,-size*.35-6,top+2,hunt.mutant,species.elite);
       if (locked===hunt.id || species.elite) {
         ctx.textAlign='center';
         ctx.font='bold 11px system-ui';

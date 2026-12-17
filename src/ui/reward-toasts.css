@@ -71,3 +71,17 @@
   .reward-toasts li { animation: none }
   .reward-toasts [data-expired] { opacity: 0 }
 }
+
+.reward-toasts li {
+  --glint: #8de5c1;
+  border-inline-start: 2px solid var(--glint);
+  background: linear-gradient(90deg,#0b2029f2 0%,#102832d9 74%,transparent);
+  padding-inline-end: 1.6em;
+}
+.reward-toasts [data-reward-tone="currency"] { --glint: #ffdc84 }
+.reward-toasts [data-reward-tone="item"] { --glint: #d9b9ff }
+.reward-toasts li img { filter: drop-shadow(0 0 3px var(--glint)) }
+@media (prefers-reduced-motion: no-preference) {
+  .reward-toasts li:not([data-expired]) img { animation: pickup-pop 280ms ease-out }
+  @keyframes pickup-pop { from { transform: scale(.55) } 60% { transform: scale(1.16) } }
+}

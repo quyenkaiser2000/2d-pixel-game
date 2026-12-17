@@ -34,7 +34,6 @@ export function weeklyChallenge(now=Date.now()) {
 export function towerUnlocked(player) {
   const tier=player?.tier?.id??player?.tier;
   if(cultivationTiers.findIndex(entry=>entry.id===tier)<2) return false;
-  // Hồ sơ đi theo chính tuyến mới chỉ vào Tháp khi nhiệm vụ đã giới thiệu.
   return !player?.journeys || featureUnlocked(player,'tower');
 }
 

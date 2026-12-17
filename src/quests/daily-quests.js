@@ -38,7 +38,7 @@ export function dailyBand(player) {
 }
 export const bandNames = Object.freeze({1:'Bậc I · Sơ kỳ', 2:'Bậc II · Trung kỳ', 3:'Bậc III · Hậu kỳ'});
 
-// Mở cùng bước chính tuyến "Săn quái và phần thưởng". Hồ sơ cũ mở khi đã vào Luyện Khí.
+// Mở từ Luyện Khí 2. Hồ sơ cũ mở khi đã vào Luyện Khí.
 export function dailyUnlocked(player) {
   return dailyBand(player) > 0 && featureUnlocked(player, 'daily');
 }

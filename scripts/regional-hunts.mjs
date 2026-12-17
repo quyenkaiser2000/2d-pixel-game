@@ -1,3 +1,6 @@
+import {recordImpact} from '../src/effects/battle-readout.js';
+import {huntStats} from '../src/npcs/hunt-balance.js';
+import {pursuitPoint} from '../src/npcs/hunt-tactics.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {randomUUID} from 'node:crypto';
@@ -20,7 +23,8 @@ const atLanding=(map,state)=>{
   return point && Math.hypot(state.x-point[0],state.y-point[1])<=landingSafeRadius;
 };
 
-function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
+function createHunt(base,home,index,canWalk,defeated,hitPlayer,awaitingReward,pack,playerMultiplier) {
+  let kills=0,spawnAt, species=huntStats(base,kills,index);
   const key=species.id+':'+(index+1), radius=radiusFor(species);
   const state={x:home.x,y:home.y,hp:species.hp,phase:'idle',dx:0,dy:1};
   let respawnAt=0, deadline=0, hitAt=0, sequence=0, generation=0, downAt=0, retreatAt=0;
@@ -30,7 +34,11 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
   const releaseAttack=()=>pack.delete(key);
   const minShare=lootSources[species.id].minShare;
 
-  function reset() {
+  function reset(now) {
+    if (!state.hp) {
+      species=huntStats(base,++kills,index);
+      spawnAt=now;
+    }
     releaseAttack();
     contributions.clear();
     tideUntil=0;
@@ -54,7 +62,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
   }
 
   function tick(players,now,dt) {
-    if (!state.hp) { if (now>=respawnAt && !awaitingReward(key)) reset(); return; }
+    if (!state.hp) { if (now>=respawnAt && !awaitingReward(key)) reset(now); return; }
     if (state.phase==='windup') {
       if (now<deadline) return;
       for (const player of players) {
@@ -88,10 +96,19 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     }
     const nextAttack=species.attacks[sequence%species.attacks.length];
     const aggro=species.elite || state.hp<species.hp ? leash : Math.max(85,(nextAttack.aim??nextAttack.reach)+10);
-    const target=players.filter(player=>distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
+    // Uy áp chỉ đẩy lùi quái thường chưa tham chiến, không vô hiệu hóa tinh anh.
+    const suppressed=p=>p.realmId==='truc-co' && !species.elite && !species.mutant && state.hp===species.hp;
+    const target=players.filter(player=>!suppressed(player) && distance(player.state,home)<=leash && distance(player.state,state)<=aggro &&
         !traceWalk(canWalk,state.x,state.y,player.state.x-state.x,player.state.y-state.y).blocked)
       .sort((a,b)=>distance(a.state,state)-distance(b.state,state))[0]?.state;
     if (!target) {
+      const source=players.find(p=>suppressed(p) && distance(p.state,state)<58);
+      if (source && distance(state,home)<leash-8) {
+        state.phase='chase';
+        const dx=state.x-source.state.x,dy=state.y-source.state.y;
+        move({x:state.x+(dx||1),y:state.y+dy},48,dt);
+        return;
+      }
       state.phase='idle';
       if (distance(state,home)>2) {
         state.phase='chase';
@@ -106,7 +123,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     const range=nextAttack.aim ?? (nextAttack.shape==='circle'?nextAttack.reach*.82:nextAttack.reach-7);
     if (gap>range) {
       state.phase='chase';
-      move(target,species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
+      move(pursuitPoint(state,target,index,range,canWalk),species.mutant?82:species.elite?74:61,dt*(now<tideUntil ? .8 : 1));
       return;
     }
     if (pack.size>=(species.id==='han-nha-thu'?2:1)) return;
@@ -134,6 +151,7 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
       const accountId=Number(player.accountId);
       const dealt=Math.min(state.hp,damage);
       state.hp-=dealt;
+      recordImpact(player,at,dealt);
       tideUntil=Math.max(tideUntil,at+kunHit(player,dealt,at));
       if (minShare) contributions.set(accountId,(contributions.get(accountId)??0)+dealt);
       if (!state.hp) {
@@ -165,9 +183,11 @@ function createHunt(species,home,index,canWalk,defeated,hitPlayer,awaitingReward
     Object.assign(state,{x,y});
   }
 
-  return {key,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:reset,generation:()=>generation,
+  return {key,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
-    snapshot:now=>({...state,id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+    snapshot:now=>({...state,mutant:species.mutant||undefined,
+      spawnAge:now-spawnAt<500?now-spawnAt:undefined,
+      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
       index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
@@ -178,7 +198,7 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
   let saving,nextWrite=0;
   const defeated=(species,key,killer,recipients,now)=>{
     const crane=craneProof?.(species,killer,now);
-    if (store && (recipients.length || crane)) pending.set(key,{source:species.id,event:'hunt:'+randomUUID(),recipients,now,crane});
+    if (store && (recipients.length || crane)) pending.set(key,{source:species.id,mutant:species.mutant,event:'hunt:'+randomUUID(),recipients,now,crane});
     notify(species,key,[Number(killer.accountId)]);
   };
   for (const [map,camps] of huntCamps) {
@@ -208,8 +228,8 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
     if (saving || !pending.size || now<nextWrite) return saving;
     saving=(async()=>{
       try {
-        for (const [key,{source,event,recipients,now,crane}] of pending) {
-          const results=await store(source,event,recipients,now,crane);
+        for (const [key,{source,event,recipients,now,crane,mutant}] of pending) {
+          const results=await store(source,event,recipients,now,crane,mutant);
           pending.delete(key);
           for (const result of results??[]) delivered?.(result);
         }

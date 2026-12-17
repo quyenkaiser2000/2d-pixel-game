@@ -3,6 +3,7 @@ import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
+import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
@@ -15,11 +16,14 @@ import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
 import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,craneCaptureMs,craneFlightMs,craneFlightPosition,craneProfile,craneSites,craneJourney} from './characters/crane.js';
 import {preloadConPair} from './characters/con-pair-art.js';
+import {leavePool, settleRetreat, remaining} from './characters/offline-retreat.js';
+import {featureLevels, milestones, realmLevel} from './characters/realm.js';
 import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import { unlockCombatAudio } from './effects/combat-sound.js';
+import {foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
+import { playCombatCue, unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
 import {defaultAnimal,mountStableSlots,groundBranches,groundByMount,groundByKind,groundBySite} from './characters/mount-stable.js';
@@ -131,10 +135,11 @@ const featureDialog = document.querySelector('#feature-dialog');
 const mountPanel = featureDialog.querySelector('[data-hud-panel="mounts"]');
 const mountButton = document.querySelector('#mount-button');
 const featureControls = {
+  artifacts:'[data-open-artifacts]', decompose:'[data-equipment-action="decompose"]', refine:'[data-forge-mode="refine"]',
   skills:'#hud-shortcuts [data-hud-page="skills"]', enhancement:'#hud-shortcuts [data-hud-page="enhancement"]',
   mounts:'#mount-button', achievements:'#achievements-button', appearance:'[data-open-appearance]',
   hunts:'[data-item-open="hunts"]', rewards:'[data-item-open="rewards"]', exchange:'[data-item-open="exchange"]',
-  tower:'#tower-button', dungeons:'#dungeons-button', 'world-boss':'#world-boss-button', daily:'#daily-button, #checkin-button'
+  tower:'#tower-button', dungeons:'#dungeons-button, #settings-ice-vein', 'world-boss':'#world-boss-button', daily:'#daily-button, #checkin-button'
 };
 const questDialogue = document.querySelector('#npc-quest-dialog');
 const showQuestDialogue = bindQuestDialogue(questDialogue, openDialog);
@@ -176,7 +181,9 @@ function projectOnlinePractice() {
   }
 }
 
+let lastRetreat=0;
 function applyOnlinePractice(view) {
+  if (view?.offlineMs) lastRetreat=view.offlineMs;
   if (!view) return;
   const wasPracticing = onlinePractice?.view.active;
   onlinePractice={view,at:performance.now()};
@@ -279,16 +286,24 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     const plan = practiceAdvancePlan(hero.player);
     const breakthrough = plan.kind === 'foundation';
     const rootName = getSpiritRoot(plan.element)?.name;
+    const beforeStats=hero.player.stats;
     const promotion = breakthrough ? 'Đột phá Trúc Cơ' : plan.kind === 'root' ? `Linh căn ${rootName} lên tầng ${plan.next.level}` : 'Tiến tầng';
     advancingCultivation = true;
     quietSeatDialog.close();
     game.cancelRun?.();
     input.clear();
-    hero.cultivationRite = {phase:'gather', start:performance.now(), breakthrough};
+    const target=realmLevel(plan.next);
+    const stage=target>realmLevel(player.tier) ? target : 0;
+    prepareRite(stage);
+    hero.cultivationRite = {phase:'gather', start:performance.now(), stage};
+    if (!reducedEffects.matches) {
+      if ([4,7,11].includes(stage) && activeMap===retreatMapId) riteNotice.dataset.rite='gather';
+      playCombatCue(breakthrough?'rite-storm':'rite-gather');
+    }
     const wait = ms => new Promise(resolve => setTimeout(resolve, reducedEffects.matches ? Math.min(ms, 100) : ms));
     let advanced = false, failed = false, reason;
     try {
-      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect}) : null, wait(breakthrough ? 1500 : 950)]);
+      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect}) : null, wait(breakthrough ? foundationGather : 950)]);
       if (liveHero !== hero) return;
       if (onlineAccount) {
         reason = result?.reason;
@@ -314,19 +329,28 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
       if (advanced) {
         hero.cultivationIntent = false;
         game.stopMeditation();
-        hero.cultivationRite = {phase:'release', start:performance.now(), breakthrough};
-        setText(riteNotice, `${promotion} thành công${breakthrough ? ` · ${plan.next.label}` : ''}`);
+        hero.cultivationRite = {phase:'release', start:performance.now(), stage};
+        if (!reducedEffects.matches) {
+          if (breakthrough) {
+            riteNotice.dataset.rite='foundation';
+            playCombatCue('ascend');
+          }
+          if (!breakthrough && riteNotice.dataset.rite) riteNotice.dataset.rite='minor';
+          playCombatCue(breakthrough?'rite-bell':'bao-thanh-lien');
+        }
+        setText(riteNotice, breakthrough ? 'Đột Phá · Trúc Cơ' : stage===4 ? 'Luyện Khí · Trung kỳ' : stage===7 ? 'Luyện Khí · Hậu kỳ' : `${promotion} thành công`);
         hud.onChapterProgress();
-        await wait(950);
+        await wait(releaseTime(stage));
       }
     } finally {
+      delete riteNotice.dataset.rite;
       setText(riteNotice, '');
       delete hero.cultivationRite;
       advancingCultivation = false;
       if (liveHero === hero && !isDialogOpen() && !pendingMap) {
         openCultivationSheet();
         const message = advanced
-          ? `${promotion} thành công${breakthrough ? ` · ${plan.next.label}` : ''}`
+          ? `${promotion} thành công · Máu ${beforeStats.maxHp} → ${player.stats.maxHp} · Công ${beforeStats.attack} → ${player.stats.attack} · Thủ ${beforeStats.defense} → ${player.stats.defense}`
           : reason ?? 'Chưa thể tiến tầng. Kiểm tra điều kiện tu luyện và kết nối rồi thử lại.';
         setText(document.querySelector('#cultivation-result'), message);
       }
@@ -345,6 +369,13 @@ const mobileFullscreenButton = document.querySelector('#mobile-fullscreen-button
 const mobileFullscreenDialog = document.querySelector('#mobile-fullscreen-dialog');
 const mobileFeatureMenu = bindMobileFeatureMenu(mobileFeatureToggle, shortcuts, mobileLandscape);
 const skillBar = document.querySelector('.hud-hotbar');
+const hideEmpty=document.querySelector('#hide-empty-skills');
+try { hideEmpty.checked=localStorage.getItem('luyen-kiem:hide-empty')==='true'; } catch {}
+skillBar.classList.toggle('compact-slots',hideEmpty.checked);
+hideEmpty.addEventListener('change',()=>{
+  skillBar.classList.toggle('compact-slots',hideEmpty.checked);
+  try { localStorage.setItem('luyen-kiem:hide-empty',String(hideEmpty.checked)); } catch {}
+});
 const wideSkillBarLabel = skillBar.getAttribute('aria-label');
 const primarySkillButton = document.querySelector('#mobile-primary-skill');
 const craneSupportButton=document.querySelector('#crane-support-button');
@@ -603,9 +634,10 @@ async function gatherNearbyAlchemyHerb() {
     if (result?.changed) refreshQuestTracker();
     return result?.reason;
   }
+  const herbsBefore=player.cultivation.initiation.alchemy.materials.herb;
   if (!gatherAlchemyHerb(player,Date.now())) return 'Linh thảo đang mọc lại.';
   hud.onChapterProgress();
-  return 'Đã hái 1 Linh thảo.';
+  return `Đã hái ${player.cultivation.initiation.alchemy.materials.herb-herbsBefore} Linh thảo.`;
 }
 
 async function decomposeItem(itemId) {
@@ -885,7 +917,7 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
-const isDialogOpen = () => tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -961,6 +993,11 @@ function showHero(hero, combatPower, noticeOptions) {
   if (liveHero && liveHero !== hero && liveHero.player === hero.player) {
     hero.qi = Math.min(liveHero.qi, stats.maxQi);
   }
+  if (liveHero===hero && hero.previousRealm!==undefined && realmLevel(hero.player.tier)>hero.previousRealm &&
+      [4,7,10,11].includes(realmLevel(hero.player.tier))) {
+    showStatus(milestones[realmLevel(hero.player.tier)]);
+  }
+  hero.previousRealm=realmLevel(hero.player.tier);
   liveHero = hero;
   const mounted = String(isMounted(hero.mounted));
   if (mountButton.dataset.riding !== mounted) {
@@ -975,7 +1012,8 @@ function showHero(hero, combatPower, noticeOptions) {
   showCharacterPortrait(hero.player);
   showArtifactBadge(hero);
   setText(heroPath, tier===mortalTier ? 'Đệ tử tập sự' : ({talisman:'Phù tu',body:'Thể tu'})[practicePath] ?? cultivationPath);
-  setText(heroRealm, tier.label);
+  setText(heroRealm, view.clientWidth<=950 && tier.realmId==='luyen-khi'
+    ? tier.level===10 ? 'Viên Mãn' : 'Luyện Khí '+tier.level : tier.label);
   setText(heroPower, formatNumber(combatPower));
   showHeroHealth(hero.hp, stats.maxHp);
   showHeroQi(hero.qi, stats.maxQi);
@@ -986,11 +1024,30 @@ function showHero(hero, combatPower, noticeOptions) {
   }
   showSkillHotbar(hero);
   showCultivation(cultivation);
-  if (quietSeatDialog.open) seat.render();
+  if (quietSeatDialog.open) {
+    seat.render();
+    const level=realmLevel(player.tier);
+    const left=onlineAccount ? onlinePractice?.view.offlineRemaining ?? 3600000 : remaining(player,Date.now());
+    const seconds=Math.ceil(left/1000);
+    const clock=Math.floor(seconds/60)+' phút '+seconds%60+' giây';
+    setText(document.querySelector('#realm-now'),milestones[level]);
+    setText(document.querySelector('#realm-next'),level===11 ? 'Đã đạt giới hạn phiên bản' :
+      (level<9 ? 'LK'+(level+1)+' · ' : level===9 ? 'Viên Mãn · ' : '')+milestones[level+1]);
+    setText(document.querySelector('#realm-offline'),level>0 && level<10 ?
+      (lastRetreat ? 'Đã nhập định offline '+Math.round(lastRetreat/1000)+' giây. ' : '')+
+      'Offline còn '+clock+' · 60 phút/ngày, đặt lại 0h Việt Nam. Thoát khi đang vận công ở Linh Trì để tu ở tốc độ cơ bản. Dừng khi đầy, không dùng đá.' : '');
+  }
   showPowerNotice(combatPower, noticeOptions);
   if (!tower?.active) minimap.draw(hero, mapDialog.open);
 }
 
+const foldQuest=document.querySelector('#fold-quest');
+foldQuest.addEventListener('click',()=>{
+  const folded=hud.journey.classList.toggle('quest-folded');
+  foldQuest.textContent=folded?'+':'−';
+  foldQuest.setAttribute('aria-expanded',String(!folded));
+  try { localStorage.setItem(playerDataKey('fold-quest',player),JSON.stringify(folded)); } catch {}
+});
 const mainQuestButton = document.querySelector('#journey-objective');
 const mainQuestTitle = document.querySelector('#journey-main-title');
 const mainQuestProgress = document.querySelector('#journey-main-progress');
@@ -1157,6 +1214,25 @@ const hud = {
       allCultivationRootsFull(player) ? 'Tất cả Linh căn đã đầy Tu vi · Kiểm tra điều kiện tiến tầng' :
         'Linh căn đang luyện đã đầy · Mở Tu Vi để chọn căn khác');
     persistProgress();
+    // Viên Mãn comes from the final tick, without an advance button.
+    if (allCultivationRootsFull(player) && !advancingCultivation && liveHero &&
+        activeMap===retreatMapId && !reducedEffects.matches && (!isDialogOpen() || quietSeatDialog.open)) {
+      const hero=liveHero, reopen=quietSeatDialog.open;
+      if (reopen) quietSeatDialog.close();
+      advancingCultivation=true;
+      prepareRite(10);
+      hero.cultivationRite={stage:10,phase:'release',start:performance.now()};
+      riteNotice.dataset.rite='minor';
+      setText(riteNotice,'Luyện Khí · Viên Mãn');
+      playCombatCue('rite-bell');
+      setTimeout(()=>{
+        delete hero.cultivationRite;
+        delete riteNotice.dataset.rite;
+        setText(riteNotice,'');
+        advancingCultivation=false;
+        if (reopen && hero===liveHero) openCultivationSheet();
+      },releaseTime(10));
+    }
   },
   onChapterProgress() {
     if (pendingMap || !liveHero) return;
@@ -1339,6 +1415,7 @@ async function toggleMount(fromPanel = false, selected) {
   return true;
 }
 
+const huntSettings=bindHuntSettings(()=>huntCamps.get(activeMap)??[],()=>stopAutoForManualMove());
 const autoButton=document.querySelector('#auto-combat-button');
 // Auto chỉ bật/tắt bằng nút Auto. Đang bật thì nút luôn bấm được (để tắt), kể cả ở bản đồ không cho auto.
 let autoAllowedHere=true;
@@ -1348,7 +1425,8 @@ function syncAutoButton() {
 const autoCombat=createAutoCombat(active=>{
   autoButton.setAttribute('aria-pressed',String(active));
   syncAutoButton();
-});
+},session=>session && session===game && !tower?.active && liveHero &&
+  (onlineAccount || activeMap==='rung-tuyet') ? huntSettings.policy(liveHero) : undefined);
 
 // Người chơi tự bấm đi tới một chỗ: tắt hẳn Auto (bật lại bằng nút Auto).
 function stopAutoForManualMove() {
@@ -1907,17 +1985,36 @@ document.addEventListener('close', () => {
   if (active instanceof HTMLButtonElement && !active.closest('dialog[open]')) active.blur();
 }, true);
 
-// Tính năng mở dần theo chính tuyến: nút chưa được hướng dẫn thì ẩn, nút của bước hiện tại được làm nổi.
+function lockedControl(target) {
+  return Object.entries(featureControls).find(([feature,selector])=>target.closest(selector) && !featureUnlocked(player,feature))?.[0];
+}
+document.addEventListener('click',event=>{
+  if (!player || !(event.target instanceof Element)) return;
+  const feature=lockedControl(event.target);
+  if (!feature) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const message='Mở ở Luyện Khí tầng '+featureLevels[feature];
+  const dialog=event.target.closest('dialog');
+  if (!dialog) return showStatus(message);
+  const tip=document.createElement('output');
+  tip.className='realm-tip';
+  tip.textContent=message;
+  dialog.querySelector('.realm-tip')?.remove();
+  dialog.append(tip);
+  setTimeout(()=>tip.remove(),2000);
+},true);
 function refreshFeatureLocks() {
   if (!player) return;
   for (const [feature, selector] of Object.entries(featureControls)) {
     const locked = !featureUnlocked(player, feature);
     for (const element of document.querySelectorAll(selector)) {
-      if (element.hasAttribute('data-feature-locked') !== locked) element.toggleAttribute('data-feature-locked', locked);
+      if (locked && !element.hasAttribute('data-feature-locked')) element.dataset.featureLocked='LK'+featureLevels[feature];
+      else if (!locked) element.removeAttribute('data-feature-locked');
     }
   }
   const view = chapterOneView(player);
-  const target = view.main && view.control ? document.querySelector(view.control) : null;
+  const target = view.tutorial && view.control ? document.querySelector(view.control) : null;
   for (const element of document.querySelectorAll('[data-guide-target]')) if (element !== target) element.removeAttribute('data-guide-target');
   if (target && !target.hasAttribute('data-guide-target')) target.setAttribute('data-guide-target', '');
 }
@@ -2007,8 +2104,17 @@ function refreshQuestTracker() {
   // Bản đồ không có điểm nhiệm vụ vẫn bật nút: bấm sẽ dẫn về đúng bản đồ của nhiệm vụ.
   const chapter = player && game ? chapterOneView(player) : undefined;
   showTrainingPrompt(chapter);
+  const optional=Boolean(chapter && !chapter.tutorial);
+  foldQuest.hidden=!optional;
+  if (optional && !foldQuest.dataset.ready) {
+    foldQuest.dataset.ready='1';
+    const folded=readPlayerData('fold-quest',player)===true;
+    hud.journey.classList.toggle('quest-folded',folded);
+    foldQuest.textContent=folded?'+':'−';
+    foldQuest.setAttribute('aria-expanded',String(!folded));
+  }
   mainQuestButton.disabled = !chapter;
-  setText(document.querySelector('#journey-main-kind'),chapter?.step === 'complete' ? 'Hoạt động' : 'Nhiệm vụ chính');
+  setText(document.querySelector('#journey-main-kind'),chapter?.step === 'complete' ? 'Hoạt động' : chapter?.tutorial ? 'Nhiệm vụ chính' : 'Tùy chọn');
   setText(mainQuestTitle, chapter?.step === 'complete' ? 'Mở nhật ký hoạt động' : chapter?.title ?? '');
   if (activeMap === retreatMapId) setText(hud.journeyObjective, chapter?.objective ?? '');
   const tutorial = chapter && chapter.step === chapter.tutorial?.step;
@@ -2214,6 +2320,8 @@ hud.travelToMap = async id => {
 
 function mapEntryIssue(id) {
   const map = maps.get(id);
+  if (id===seaMapId && !featureUnlocked(player,'world-boss')) return 'Boss thế giới mở từ Luyện Khí 7.';
+  if (dungeons.has(id) && !featureUnlocked(player,'dungeons')) return 'Bí cảnh mở từ Luyện Khí 5.';
   if (id===seaMapId && (!onlineAccount || !worldBossEntry)) return 'Mở Boss thế giới cạnh Bí cảnh để vào Biển Bắc Minh.';
   if (dungeons.has(id) && (!onlineAccount || dungeonAdmission!==id)) return 'Mở Bí cảnh cạnh Thành tựu để vào Động Băng Mạch.';
   if (map?.canEnter && !map.canEnter(player)) return map.lockedMessage;
@@ -2387,6 +2495,7 @@ async function showMap(id, route) {
     mapHud.hidden = false;
     shortcuts.hidden = false;
     targetButton.hidden = !nextGame.target;
+    huntSettings.refresh();
     autoAllowedHere=!(safeMaps.has(id) && !sharedPveMaps.has(id) && !huntCamps.has(id));
     syncAutoButton();
     hud.journey.hidden = !nextGame.interact || dungeons.has(id);
@@ -2523,6 +2632,8 @@ function tick(now, simulationOnly = false) {
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
     if (!hidden) {
       if (onlineAccount && player && applyWolfReward(player, presence.wolfReward())) {
+        if (presence.wolfReward().rank) showStatus('Thưởng săn sói ×'+[1,2,3,5][presence.wolfReward().rank]);
+        if (liveHero) liveHero.wolfPickupUntil=performance.now()+1300;
         hud.onChapterProgress();
         void accounts.play('sync');
       }
@@ -2532,7 +2643,7 @@ function tick(now, simulationOnly = false) {
       if (axes.x || axes.y) stopAutoForManualMove();
       // Đang cưỡi thú không chặn Auto: đòn đánh và chiêu tự xuống thú (nhớ thú để cưỡi lại sau giao tranh).
       autoCombat.tick(now,game,liveHero,Boolean(pendingMap || preparingTravel || isDialogOpen() || chapterRoute || craneCaptureTarget ||
-        followingRequiredTrainingRoute() || liveHero?.meditating || axes.x || axes.y),castAutoSkill);
+        followingRequiredTrainingRoute() || (liveHero?.meditating && !autoCombat.resting) || axes.x || axes.y),castAutoSkill);
       const resumed = previousHiddenTick !== undefined;
       // A slow visible frame can also wake the background timer. Do not
       // queue another paint, or consume the next frame's FPS allowance.
@@ -2658,6 +2769,7 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  if (!onlineAccount && isCultivating() && atCultivationSeat()) leavePool(player,Date.now());
   saveGuestJourney();
 });
 window.addEventListener('hashchange', showMapFromHash);
@@ -3407,6 +3519,11 @@ accounts.init().then(async ({account, offline}) => {
         refreshQuestTracker();
       }
     }));
+    const elapsed=settleRetreat(player,Date.now());
+    if (elapsed!==undefined) {
+      savePlayerData('journey',player,{...guest,...snapshotPlayer(player)});
+      lastRetreat=elapsed;
+    }
   } else if (account) {
     onlineAccount = account;
     if (account.localAdmin) {
@@ -3453,6 +3570,7 @@ accounts.init().then(async ({account, offline}) => {
     } finally { resumingPractice=false; }
   } else await showMapFromHash();
   rewards.scan(player);
+  if (lastRetreat && liveHero) showRetreatReport(player,lastRetreat,onlineAccount ? onlinePractice.view.offlineRemaining : remaining(player,Date.now()),openDialog);
   if (onlineAccount) void itemWorkspace.refresh();
 }).catch(error => {
   console.error(error);

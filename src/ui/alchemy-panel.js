@@ -1,6 +1,7 @@
+import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
+import {herbCapacity, alchemyMaterials, pillCount, pillRecipes} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
 import {materialIconUrl} from './loot-icons.js';
@@ -85,14 +86,16 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       icon.src = selected.field && material!=='herb' ? materialIconUrl(material) : materialImages[material] ?? materialIconUrl(material);
       const info = document.createElement('span');
       const source = document.createElement('small');
-      source.textContent = material === 'herb' ? 'Linh Dược Các' : selected.field ? '' : 'Tuyết Lang · Rừng Tuyết';
+      source.textContent = material === 'herb' ? `Linh Dược Các · từ LK1 tích ${herbCapacity} cây` : selected.field ? '' : 'Tuyết Lang · Rừng Tuyết';
       info.append(selected.field && material!=='herb' ? itemName(material) : alchemyMaterials[material],source);
       const amount = document.createElement('strong');
       amount.textContent = `${count(selected,material)} / ${required}`;
       row.append(icon,info,amount);
       return row;
     }));
-    brewButton.disabled = busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
+    const locked=selected.id==='truc-co' && !realmAllows(player,'foundation-pill');
+    if (locked) setText(panel.querySelector('[data-alchemy-description]'),'Mở luyện Trúc Cơ Đan từ Luyện Khí 9.');
+    brewButton.disabled = locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
     gatherButton.disabled = busy || !available;
   }
 

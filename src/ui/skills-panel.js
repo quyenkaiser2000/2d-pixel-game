@@ -451,7 +451,7 @@ export function bindSkillsPanel(panel, {
     const kindLabel = skill.kind === 'passive' ? 'Bị động' : skill.kind === 'foundation' ? 'Căn Cơ · Luôn bật' :
       skill.path === foundationPathId ? 'Căn Cơ · Chủ động' : 'Chủ động';
     setText(kind, kindLabel);
-    setText(gradeBadge, grade ?? '');
+    setText(gradeBadge, grade ? grade+' · '+studyPhase(entry) : '');
     gradeBadge.hidden = !grade;
     if (gradeRank) gradeBadge.style.setProperty('--grade-color', gradeRank.color);
     // Lực bất tòng tâm: ngộ được trước "mốc phát huy đủ" thì uy lực thấp hơn và tốn Chân khí hơn.
@@ -486,11 +486,18 @@ export function bindSkillsPanel(panel, {
     setText(find('[data-skills-training]'), `Luyện tập hôm nay còn ${player.skillBook.sword.trainingLeft()}/${dailyTrainingLimit} điểm.`);
   }
 
+  function studyPhase(entry) {
+    const gate=entry.profile?.gate??0;
+    return gate>=10?'Viên Mãn':gate>=7?'Hậu kỳ':gate>=4?'Trung kỳ':gate>0?'Sơ kỳ':'Nhập môn';
+  }
+
   function renderList(entries) {
     for (const button of kindButtons) {
       button.setAttribute('aria-pressed', String(button.dataset.skillKind === category));
     }
-    list.replaceChildren(...entries.map(entry => {
+    let previousPhase;
+    const ordered=page==='build'?entries:[...entries].sort((a,b)=>(a.profile?.gate??0)-(b.profile?.gate??0));
+    list.replaceChildren(...ordered.flatMap(entry => {
       const {skill: listed, learned} = entry;
       const item = document.createElement('li');
       const button = document.createElement('button');
@@ -519,7 +526,13 @@ export function bindSkillsPanel(panel, {
         button.append(handle);
       }
       item.append(button);
-      return item;
+      const phase=studyPhase(entry);
+      if (page==='build' || phase===previousPhase) return [item];
+      previousPhase=phase;
+      const heading=document.createElement('li');
+      heading.className='study-phase';
+      heading.textContent=phase;
+      return [heading,item];
     }));
   }
 

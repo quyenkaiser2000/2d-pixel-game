@@ -440,11 +440,12 @@ export function createMap(ctx, plantBend) {
   objects.sort((a,b) => a.y - b.y);
   const obstacles = trees.concat(rocks,landmarks);
 
-  function canWalk(x, y) {
+  function canWalk(x, y, flight=false) {
     if (x < 16 || x > mapWidth - 16 || y < 20 || y > mapHeight - 18) return false;
     if (onMountain(x,y,5) || onWaterfallPool(x,y)) return false;
-    if (Math.abs(x-riverX(y))<riverHalfWidth && Math.abs(y-bridgeY)>7 && !onFrozenCrossing(y)) return false;
+    if (flight!==true && Math.abs(x-riverX(y))<riverHalfWidth && Math.abs(y-bridgeY)>7 && !onFrozenCrossing(y)) return false;
     for (const item of obstacles) {
+      if (flight===true && item.type==='rock') continue;
       if (Math.abs(x-item.x)>item.rx+3 || Math.abs(y-item.y)>item.ry+3) continue;
       if (((x-item.x)/(item.rx+3))**2 + ((y-item.y)/(item.ry+3))**2 < 1) return false;
     }

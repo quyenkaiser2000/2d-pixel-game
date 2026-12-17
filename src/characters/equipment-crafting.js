@@ -1,3 +1,4 @@
+import {realmAllows} from './realm.js';
 import { cultivationBaseStats } from './spirit-root-stats.js';
 import {lootSources,rollLoot} from './loot-catalog.js';
 import {studyPlans,learnedPlanKey} from './collections.js';
@@ -80,7 +81,7 @@ export function previewForge(player, blueprint, {mode = 'forge', useBooster = fa
     if (id === protectedId) protectedCosts[id] = amount;
     else failureCosts[id] = Math.ceil(amount / 2);
   }
-  const tierReady=canUseEquipment(player.tier,blueprint);
+  const tierReady=canUseEquipment(player.tier,blueprint) && (!refining || realmAllows(player,'refine'));
   const canCraft = tierReady && !bagFull && hasSource && Object.entries(recipe).every(([id, amount]) => (materials[id] ?? 0) >= amount);
   const chance = baseChance + boosterBonus;
   // Số lần tối đa theo nguyên liệu (tính như lần nào cũng thành công, tức mức tiêu hao nhiều nhất) và ô trống trong túi.
@@ -213,6 +214,7 @@ export function previewDecompose(player, itemId) {
 }
 
 export function decomposeEquipment(player, itemId) {
+  if (!realmAllows(player,'decompose')) return null;
   const preview = previewDecompose(player, itemId);
   if (!preview) return null;
   const {equipment} = player;

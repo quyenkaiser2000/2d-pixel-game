@@ -37,7 +37,7 @@ test('Trình duyệt không tự thêm Linh thạch, nguyên liệu, trang bị 
 });
 
 test('Tiêu tiền, cường hóa có trả phí, mua ô túi và phân giải đồ đều được giữ lại', () => {
-  const before = saved(owned());
+  const before = saved(owned({tier:'luyen-khi-2',journeys:{realm:{kept:[]}}}));
   // Cường hóa 0→2 tốn 10+16=26... tính theo công thức: bậc 0 là 10 Linh thạch và 1 Linh Thiết, bậc 1 là 16 và 2.
   const enhanced = guardProgress(before, {...before, currency:{linhThach:474},
     equipment:{...before.equipment, materials:{...before.equipment.materials, 'linh-thiet':17}, enhancements:{[sword]:2}}});

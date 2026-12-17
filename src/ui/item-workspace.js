@@ -239,6 +239,7 @@ export function bindItemWorkspace(dialog, actions) {
       if (!worn && refund) {
         const confirm = node('details');
         confirm.className = 'item-workspace-facts';
+        confirm.dataset.equipmentAction='decompose';
         const feedback = node('p');
         feedback.setAttribute('role','status');
         confirm.append(node('summary','Phân rã'),itemList('Nhận lại',Object.entries(refund.refunds).map(([id,count])=>`${itemName(id)} ×${count}`)),

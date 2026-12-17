@@ -470,8 +470,8 @@ export const presence = {
   sendHit(targetId, index) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({t:'hit', v:targetId, i:index}));
   },
-  sendMelee() {
-    if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId}));
+  sendMelee(huntOnly) {
+    if (ready()) socket.send(JSON.stringify({t:'melee', m:mapId, huntOnly:huntOnly || undefined}));
   },
   sendSwordLunge(direction, axis, manual) {
     if (ready()) socket.send(JSON.stringify({t:'sword-lunge', m:mapId, d:direction, ax:axis?.x, ay:axis?.y, manual:manual || undefined}));
@@ -687,7 +687,9 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.deerBoost=state.deerBoost??1;
       hero.craneEscort=state.he;
       hero.craneRibbon=state.hw;
-      hero.realm = state.r; hero.power = state.cp;
+      hero.realm = state.r;
+      hero.realmLevel=state.r?.startsWith('Trúc Cơ') ? 11 : state.r?.includes('Viên Mãn') ? 10 : Number(state.r?.match(/tầng (\d+)$/)?.[1]??0);
+      hero.power = state.cp;
       const fightAge = state.f ? state.f[2] + late : 0;
       const previousAttack = combat.fight.index;
       combat.fight.index = !hero.ko && state.f && fightAge < techniques[state.f[0]]?.end ? state.f[0] : -1;

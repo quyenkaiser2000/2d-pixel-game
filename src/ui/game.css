@@ -1188,10 +1188,16 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 }
 .auto-combat-controls button:disabled { opacity: .52 }
 
-/* Tính năng chưa được chính tuyến hướng dẫn thì ẩn hẳn. */
-[data-feature-locked] {
-  display: none !important;
+[data-feature-locked] { position:relative; filter:saturate(.48) }
+[data-feature-locked]::after {
+  content:'🔒 ' attr(data-feature-locked); position:absolute; inset:0 0 auto auto; padding-inline:3px; border-radius:3px; z-index:4;
+  font:bold 10px/15px sans-serif; text-align:center; background:#09191bf5; color:#ffe7a3; pointer-events:none
 }
+.realm-tip { position:absolute; z-index:30; bottom:12%; left:50%; transform:translateX(-50%); white-space:nowrap;
+  background:#10262c; color:#ffe29e; padding:8px 14px; border:1px solid #b49453; border-radius:5px; pointer-events:none }
+.realm-info { border-left:2px solid #ceaa61; padding:4px 9px; background:#153234; font-size:13px; line-height:1.4; color:#ffe2a8 }
+.realm-info summary { cursor:pointer; color:#a9e7d3 }
+.realm-info p { margin:4px 0 }
 
 /* Nút của bước chính tuyến hiện tại: viền vàng nhịp nhẹ để người chơi biết cần bấm vào đâu. */
 [data-guide-target] {
@@ -1209,3 +1215,88 @@ kbd { font: inherit; font-weight: 700; color: var(--gold) }
 @media (prefers-reduced-motion: reduce) {
   [data-guide-target] { animation: none; }
 }
+
+/* Rừng Tuyết · nhịp ra đòn và thanh thế */
+#hunt-readout { margin-top: 5px; font-size: clamp(11px,.88cqw,15px); font-weight: 700 }
+.hunt-poise:not([hidden]), .hunt-action { display: flex; align-items: center; gap: 7px }
+.hunt-poise { color: var(--hunt-accent); margin: 3px 0 }
+.hunt-poise span { position: relative; flex: 1; height: 6px; background: #071721; box-shadow: 0 0 0 1px #ffffff35 }
+.hunt-poise span::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0b2231 0 10%) }
+.hunt-poise i { display: block; height: 100%; background: var(--hunt-accent); box-shadow: inset 0 -2px #102f4944 }
+.hunt-poise b { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums }
+.hunt-action { --cue: #c8e5ed; position: relative; color: var(--cue); padding: 3px 6px 5px; background: #061723aa }
+.hunt-action span { color: var(--hunt-accent); border-right: 1px solid #e1d2a84a; padding-right: 7px }
+.hunt-action strong { flex: 1 }
+.hunt-action::after { content: ''; position: absolute; bottom: 0; left: 0; height: 2px; width: var(--charge); background: currentColor }
+.hunt-action[data-phase="danger"] { --cue: #ffb59c; background: #54242a }
+.hunt-action[data-phase="break"] { --cue: #ffe38b; background: #50321c }
+.hunt-action[data-phase="open"] { --cue: #a0ffdc; background: #12453e }
+/* Only one title above the fight. Keep the arena clear even with a lock and a target. */
+.hud-center:has(.hud-target[data-rank="boss"]:not([hidden])) .hud-location,
+.hud-center:has(.hud-target:not([hidden]) #hunt-readout:not([hidden])) .hud-location { display: none }
+#encounter[data-rank="boss"], #encounter:has(#hunt-readout:not([hidden])) {
+  width: min(100%, clamp(238px, 26cqw, 354px));
+  padding: 6px 12px;
+  background: linear-gradient(180deg,#192d35f7,#0d1c26ee);
+  border-block: 1px solid #c5a66c;
+  clip-path: var(--target-shape);
+}
+#encounter[data-rank="boss"]::before, #encounter:has(#hunt-readout:not([hidden]))::before,
+#encounter:has(#hunt-readout:not([hidden]))::after { content: none }
+#encounter[data-rank="boss"] .hud-target-heading { margin-bottom: 3px }
+#encounter[data-rank="boss"] #hud-target-name { font-size: clamp(13px,1.12cqw,17px) }
+#encounter[data-rank="boss"] .hud-enemy-health { min-height: 15px; line-height: 1 }
+#encounter #hunt-readout:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+#hunt-readout .hunt-poise { margin: 0; flex: 1; gap: 4px }
+#hunt-readout .hunt-action { flex: 1.5; white-space: nowrap; padding: 2px 5px 4px }
+#hunt-readout:not([data-variant="regional"],[data-variant="camp"]) .hunt-action span { display: none }
+#encounter:has(#hunt-readout:not([hidden])) #hud-target-focus { margin-top: 2px }
+@media (max-height: 540px), (max-width: 760px) {
+  #encounter[data-rank="boss"], #encounter:has(#hunt-readout:not([hidden])) {
+    width: min(100%, 238px);
+    padding: 3px 9px;
+    --target-cut: 5px;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) .hud-target-heading {
+    margin-bottom: 2px;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) #hud-target-focus,
+  #encounter:has(#hunt-readout:not([hidden])) .hud-target-sigil,
+  #encounter:has(#hunt-readout:not([hidden])) #hud-target-rank,
+  #hunt-readout .hunt-poise b { display: none }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) #hud-lock-state {
+    padding: 0; border: none; background: none; font-size: 0; gap: 0;
+  }
+  #encounter:is([data-rank="boss"],:has(#hunt-readout:not([hidden]))) .hud-enemy-health {
+    min-height: 12px; padding: 0; font: bold 11px/12px system-ui,sans-serif;
+  }
+  #encounter #hunt-readout:not([hidden]) { margin-top: 2px; font: 600 10px/12px system-ui,sans-serif }
+  #hunt-readout .hunt-action { padding: 1px 3px 3px }
+  #hunt-readout .hunt-poise span { height: 4px }
+}
+.hud-journey-heading { display:flex; align-items:center }
+#fold-quest { flex:none; width:27px; height:26px; font:bold 18px/1 sans-serif; background:#102727; border:1px solid #a38c57; color:#ffe9af; cursor:pointer; pointer-events:auto }
+#journey.quest-folded:has(#fold-quest:not([hidden])) > :not(h2) { display:none }
+#journey.quest-folded:has(#fold-quest:not([hidden])) { min-height:0; height:fit-content; align-self:start }
+.hud-hotbar.compact-slots .hud-slot:not(:has(button)) { visibility:hidden; pointer-events:none }
+
+.skills-panel .skills-list .study-phase {grid-column:1/-1;padding:6px 8px;color:#ffda98;font-weight:700;background:linear-gradient(90deg,#62492a66,transparent);border-left:2px solid #c09856}
+#settings-dialog .phase-options {display:grid;gap:9px;flex:none;padding:12px}
+.phase-options label {display:flex;align-items:center;justify-content:space-between;gap:8px;color:#eee4c8}
+.phase-options input {accent-color:#89dcc7;max-width:48%}
+.phase-options small {line-height:1.4;color:#a8cfc8}
+#touch-reset {padding:7px;background:#193139;border:1px solid #a99565;color:#ffe0a2}
+#retreat-report {width:min(360px,92vw);height:fit-content;max-height:92dvh;text-align:center;overflow:auto;color:#d4e7dd}
+#retreat-report form {padding:10px 12px}
+#retreat-report small {color:#9acbbb;letter-spacing:2px}
+#retreat-report h2 {margin:5px 0;color:#fbd08a}
+#retreat-report strong {display:block;color:#91ffcd;font-size:22px}
+#retreat-report progress {width:88%;height:10px;accent-color:#52c49f}
+#retreat-report p {margin:9px 0;line-height:1.35}

@@ -6,7 +6,7 @@ import {test} from 'node:test';
 import {createAccountApi} from '../scripts/accounts.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
 import {restorePlayer} from '../src/characters/player-save.js';
-import {chapterOneView, mainPath} from '../src/quests/chapter-one.js';
+import {chapterOneView} from '../src/quests/chapter-one.js';
 import {initiationLessons, trainingForgeRecipe} from '../src/quests/initiation-lessons.js';
 import {getJourneyState} from '../src/maps/tong-mon/activities.js';
 import {spiritStone} from '../src/maps/tong-mon/layout.js';
@@ -272,13 +272,10 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.deepEqual(recovered.equipment.inventory, trained.equipment.inventory);
   assert.equal(recovered.equipment.materials.hide, trained.equipment.materials.hide);
 
-  // Hồ sơ này bắt đầu từ Phàm Nhân nên phải đi chính tuyến tới bài điều tức mới được mở thêm Linh căn.
-  const throughBreath=mainPath.slice(0,mainPath.findIndex(step=>step.step==='sect-breath')+1).filter(step=>!step.complete).map(step=>step.event);
-  const positioned={...afterForge.progress,tier:'luyen-khi-3',location:{map:'tong-mon',x:1760,y:1039},
-    journeys:{...afterForge.progress.journeys,'chuong-1':{...afterForge.progress.journeys['chuong-1'],
-      flags:[...afterForge.progress.journeys['chuong-1'].flags,...throughBreath],work:['gate-errand/3']}},
+  // Người chơi mới đủ tầng vào tổ đội mà không cần đi chính tuyến.
+  const positioned={...afterForge.progress,tier:'luyen-khi-5',location:{map:'tong-mon',x:1760,y:1039},
     cultivation:{...afterForge.progress.cultivation,
-      initiation:{...afterForge.progress.journeys['tu-luyen'],rootFragments:2}}};
+      initiation:{...afterForge.progress.journeys['tu-luyen'],rootTiers:{hoa:5,kim:5},rootFragments:2}}};
   await api.saveHealth(accountId,{...health,lastCombatAt:0});
   const positionedRevision=afterForge.revision+1;
   assert.equal((await seed(loginToken,afterForge.revision,positioned)).status,200);

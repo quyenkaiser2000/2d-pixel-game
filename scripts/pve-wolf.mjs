@@ -1,3 +1,7 @@
+import {recordImpact} from '../src/effects/battle-readout.js';
+import {calculateHitDamage} from '../src/skills/combat-stats.js';
+import {inKingArt} from '../src/npcs/wolf-king.js';
+import {wolfRanks} from '../src/npcs/hunt-tactics.js';
 import {artifactStrike} from './artifact-combat.mjs';
 import {kunHit} from './mount-combat.mjs';
 import {duringElementCast,elementHit} from './five-elements.mjs';
@@ -18,19 +22,38 @@ const bodyById = new Map(bodySkills.map(skill=>[skill.id,skill]));
 const talismanById = new Map([...talismanSkills,returnTalisman].map(skill=>[skill.id,skill]));
 export const wolfMap = 'rung-tuyet';
 
-export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
+export function createSharedWolf({hurt,defeated,onCombat,roar,dodge},canRespawn) {
   let actor, aiTarget, clock=0, respawnAt=0, enemy;
   const hero={x:world.wolfArena.home.x,y:world.wolfArena.home.y,hp:100,direction:2,
     player:{get stats(){return actor.stats;},get spiritRoots(){return actor.spiritRoots;}}};
   const fight = {index:-1,queued:[]};
   const dash = {attacks:[]};
   const trail=[];
+  let rank=0, emptyFor=0, visitors=[];
+  function dashAge(player) {
+    return player.state.da ? player.state.da[1]+(clock-player.stateAt)/1000 : Infinity;
+  }
+  const contributions=new Map();
   function reset() {
+    contributions.clear();
+    emptyFor=0;
     const life=createSnowWolf(world,hero,fight,{
       dash,burst:noop,resetJump:noop,absorbMonsterDamage:damage=>actor?.wolfBattle?.guardDamage(damage)??damage,markCombat:()=>{if (actor) onCombat(actor,clock);}
     },{scatterPowder:noop},{showStatus:noop},null,reducedEffects,undefined,{
-      onHurt:damage=>actor && hurt(actor,damage,clock),
-      onDefeat:()=>{respawnAt=clock+30_000;if(actor) defeated(actor,clock);},
+      onDodge(){ if (actor) dodge?.(actor,dashAge(actor)); },
+      onArea(wolf,skill) {
+        for (const player of visitors) {
+          const {state,stats}=player;
+          if (!world.wolfArena.contains(state.x,state.y) || !inKingArt(wolf,state)) continue;
+          const age=dashAge(player);
+          if (age<dashDodgeSeconds) { dodge?.(player,age); continue; }
+          const raw=calculateHitDamage(skill.power,wolfRanks[rank].attack,stats.defense,{defenderRoots:player.spiritRoots});
+          const damage=player.wolfBattle?.guardDamage(raw)??raw;
+          if (damage && hurt(player,damage,clock) && wolf.art==='roar' && player.health.hp) roar?.(player,clock);
+        }
+      },
+      rank,onHurt:damage=>actor && hurt(actor,damage,clock),
+      onDefeat:()=>{respawnAt=clock+30_000;},
       onStrike:(wolf,raw,stats)=>artifactStrike(actor,wolf,clock,raw,stats.defense,stats.maxHp),
       onElementHit(burn,calculate) {
         const source=actor;
@@ -53,6 +76,17 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
     const before=enemy.wolf.hp;
     try {
       const result=action();
+      const damage=before-enemy.wolf.hp;
+      if (damage>0) {
+        const key=player.accountId??player;
+        contributions.set(key,{player,total:(contributions.get(key)?.total??0)+damage});
+        if (!enemy.wolf.hp) {
+          const eligible=[...contributions.values()].filter(c=>c.total>=wolfRanks[rank].maxHp*.10);
+          const winners=rank===3 ? (eligible.length ? eligible : [...contributions.values()].sort((a,b)=>b.total-a.total).slice(0,1)) : [{player}];
+          defeated(player,now,rank,winners.map(c=>c.player));
+        }
+      }
+      recordImpact(player,now,damage,enemy.wolf.critical);
       kunHit(player,before-enemy.wolf.hp,now);
       return result;
     }
@@ -61,7 +95,10 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   const alive=player=>player.state && !player.health.deadUntil && player.health.hp>0 && world.canWalk(player.state.x,player.state.y);
   function tick(players,dt,now) {
     if (!enemy.wolf.hp) {
-      if (now>=respawnAt && canRespawn()) reset();
+      if (now>=respawnAt && canRespawn()) {
+        rank=(rank+1)%wolfRanks.length;
+        reset();
+      }
       else {
         // Vẫn tăng tuổi trạng thái 'down' để client chạy hết hoạt ảnh tan biến rồi hiện mộ,
         // thay vì lặp mãi khung đầu (updateWolf tự dừng mọi hành vi khác khi trận đã kết thúc).
@@ -69,9 +106,15 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
         return;
       }
     }
-    const living=players.filter(alive);
+    clock=now;
+    const living=visitors=players.filter(alive);
+    // An abandoned advanced encounter must not gate the next new player.
+    if (rank && !living.some(p=>world.wolfArena.contains(p.state.x,p.state.y))) {
+      emptyFor+=dt;
+      if (emptyFor>=60) { rank=0; reset(); }
+    } else emptyFor=0;
     const {wolf}=enemy;
-    const locked=['windup','lunge','biteWindup'].includes(wolf.state);
+    const locked=['art','windup','lunge','biteWindup'].includes(wolf.state);
     aiTarget=locked && living.includes(aiTarget) ? aiTarget : living
       .filter(player=>!player.state.mt && world.wolfArena.contains(player.state.x,player.state.y))
       .sort((a,b)=>Math.hypot(a.state.x-wolf.x,a.state.y-wolf.y)-Math.hypot(b.state.x-wolf.x,b.state.y-wolf.y))[0];
@@ -107,8 +150,9 @@ export function createSharedWolf({hurt,defeated,onCombat},canRespawn) {
   function snapshot(now) {
     const {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift} = enemy.wolf;
     const {outcome,hurt,dodged}=enemy.encounter;
-    return {x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
-      outcome,hurt,dodged,tracking:Boolean(enemy.wolf.target),...(!hp && {respawnMs:Math.max(0,respawnAt-now)})};
+    const {rank,poise,broken,impact,damage,critical}=enemy.wolf;
+    return {art:enemy.wolf.art,chain:enemy.wolf.chain,rank,poise,broken,impact,damage,critical,x,y,hp,state,age,dx,dy,range,traveled,brakeX,brakeY,facing,recoil,moving,running,gait,defeatFrame,bodyLift,
+      outcome,hurt,dodged,focus:enemy.wolf.target ? aiTarget?.name : undefined,tracking:Boolean(enemy.wolf.target),...(!hp && {respawnMs:Math.max(0,respawnAt-now)})};
   }
   return {tick,snapshot,forPlayer:player=>createWolfBattle(player,{withActor,targetFor,targetAt,enemy:()=>enemy})};
 }

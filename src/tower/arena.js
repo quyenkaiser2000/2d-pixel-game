@@ -1,3 +1,4 @@
+import {graphics} from '../engine/graphics.js';
 import {createSwordsmanRenderer} from '../characters/render-swordsman.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
@@ -55,7 +56,7 @@ export function createTowerSession(player,options){
           until=event.at+(event.type==='phase'?2.5:1.05);
         }
       }
-      if(['damage','hurt','heal'].includes(event.type)) numbers.push(event);
+      if(graphics.damageText && ['damage','hurt','heal'].includes(event.type)) numbers.push(event);
     }
     while(numbers.length && state.elapsed-numbers[0].at>.78) numbers.shift();
   }
@@ -197,6 +198,13 @@ export function createTowerSession(player,options){
         if(featured && progress>.48 && progress<1) spiritLeaves(ctx,e,(progress-.48)/.52);
         const lift=e.kind==='king'?155:e.kind==='sapling'?79:e.kind==='cub'?63:e.radius*2+12;
         const x=Math.round(e.x),y=Math.round(e.y-e.lift-lift);
+        if (e.guard && e.hp && !e.shield && e.poise<e.guard) {
+          ctx.fillStyle='#142135';
+          ctx.fillRect(x-19,y+5,38,4);
+          ctx.fillStyle='#ffd174';
+          ctx.fillRect(x-18,y+6,36*e.poise/e.guard,2);
+          if (!e.poise) label('Phá thế',x,y+20,'#ffde85');
+        }
         if(e.shield || !e.boss || (!featured && enemies.length>1)) {
           label(e.shield?'Tam Mộc hộ thể':e.name,x,y-3,'#ffe7ac');
           ctx.fillStyle='#182220';

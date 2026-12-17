@@ -37,11 +37,11 @@ test('Hồ sơ Phàm Nhân mới được đánh dấu mở dần tính năng, h
   for (const feature of lockedFeatures) assert.equal(featureUnlocked(veteran, feature), true, feature);
 });
 
-test('Chính tuyến mở từng tính năng đúng lúc được hướng dẫn', () => {
+test('Chính tuyến tùy chọn, các tính năng mở độc lập theo tầng', () => {
   const player = guidedPlayer(1);
   assert.equal(chapterOneView(player).step, 'sect-drill');
-  assert.equal(featureUnlocked(player, 'skills'), false);
-  assert.deepEqual(chapterOneView(player).availableWork, []);
+  assert.equal(featureUnlocked(player, 'skills'), true);
+  assert.ok(chapterOneView(player).availableWork.includes('gate-errand'));
 
   assert.equal(recordChapterOne(player, 'bridge').changed, false);      // sai thứ tự không được tính
   assert.equal(recordChapterOne(player, 'drill').changed, true);
@@ -52,7 +52,7 @@ test('Chính tuyến mở từng tính năng đúng lúc được hướng dẫn
   assert.equal(skills.step, 'guide-skills');
   assert.equal(skills.page, 'skills');
   assert.equal(featureUnlocked(player, 'skills'), true);
-  assert.equal(featureUnlocked(player, 'errands'), false);
+  assert.equal(featureUnlocked(player, 'errands'), true);
   assert.equal(recordFeatureControl(player, pressing('#achievements-button')).changed, false);
   assert.equal(recordFeatureControl(player, pressing(skills.control)).changed, true);
 
@@ -66,7 +66,7 @@ test('Chính tuyến mở từng tính năng đúng lúc được hướng dẫn
 
   // Rừng Tuyết đến trước bài tu luyện để người chơi săn được Yêu đan luyện đan tiến tầng.
   assert.equal(chapterOneView(player).step, 'snow-patrol');
-  assert.equal(featureUnlocked(player, 'hunts'), false);
+  assert.equal(featureUnlocked(player, 'hunts'), true);
   assert.equal(recordChapterOne(player, 'bridge').changed, true);
   assert.equal(chapterOneView(player).step, 'guide-hunts');
   assert.equal(featureUnlocked(player, 'hunts'), true);
@@ -76,7 +76,7 @@ test('Chính tuyến mở từng tính năng đúng lúc được hướng dẫn
   assert.equal(recordChapterOne(player, 'compare').changed, false);
   setLevel(player, 2);
   assert.equal(chapterOneView(player).step, 'sect-compare');
-  assert.equal(featureUnlocked(player, 'enhancement'), false);
+  assert.equal(featureUnlocked(player, 'enhancement'), true);
   assert.equal(featureUnlocked(player, 'tower'), false);
 });
 
@@ -118,11 +118,13 @@ test('Lên tầng trước hay làm truyện trước đều mở đúng bước
   assert.equal(recordFeatureControl(ahead, pressing('#tower-button')).changed, true);
   assert.equal(chapterOneView(ahead).step, 'snow-camp');
   assert.equal(featureUnlocked(ahead, 'tower'), true);
-  assert.equal(featureUnlocked(ahead, 'mounts'), false);
+  assert.equal(featureUnlocked(ahead, 'mounts'), true);
 
   const done = guidedPlayer(4, mainPath.filter(step => !step.complete).map(step => step.event), ['gate-errand/1']);
   assert.equal(chapterOneView(done).step, 'complete');
-  for (const feature of lockedFeatures) assert.equal(featureUnlocked(done, feature), true, feature);
+  assert.ok(featureUnlocked(done,'mounts'));
+  assert.ok(!featureUnlocked(done,'dungeons'));
+  assert.ok(!featureUnlocked(done,'world-boss'));
   const journal = chapterOneView(done, {journal:true});
   assert.ok(journal.stages.filter(stage => mainPath.some(step => step.step === stage.id)).every(stage => stage.done));
 });

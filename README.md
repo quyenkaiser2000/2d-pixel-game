@@ -4,7 +4,26 @@ Game luyện kiếm trên trình duyệt. **Tông Môn** là bản đồ khởi 
 
 Giữ hai phím hướng cùng lúc để đi, chém hoặc lướt chéo. Dùng **E** hoặc nút tương tác khi đứng gần NPC, Đá Thử Linh, chỗ tĩnh tu, linh thảo hay ấn môn.
 
-Trong **Rừng Tuyết**, giữ hai phím hướng cùng lúc để đi và chém chéo. Qua cầu phía tây để đấu Tuyết Lang. Dùng Shift né cú vồ và nối combo khi sói hồi sức.
+Trong **Rừng Tuyết**, tới Hồ đóng băng để đấu Tuyết Lang. Nhấn **Q** để khóa mục tiêu. Khi thanh đỏ báo sắp vồ, lướt ngang bằng **Shift**. Trong 0,6 giây đầu sau cú vồ, đòn trực tiếp được nhân 1,5 sát thương trước khi làm tròn.
+
+Sau mỗi trận thắng, chọn **Đấu lại** ở chế độ khách để lần lượt gặp **Tuyết Lang Tinh Anh**, **Tuyết Lang Biến Dị** và **Tuyết Lang Vương**. Thua thì đấu lại cùng hạng. Online, cả khu vực dùng chung một con sói. Hạng tiếp theo xuất hiện sau 30 giây khi máy chủ đã lưu thưởng. Sau 60 giây không có người sống trong đấu trường, sói hạng cao trở về hạng thường.
+
+Đánh cạn thanh **Thế** để ngắt đòn và có 2 giây bạo kích bằng đòn trực tiếp. Mỗi lần gây sát thương trừ tối đa khoảng một phần ba thanh thế. Sói Biến Dị và Lang Vương di chuyển nhanh hơn khi còn nửa máu. Hạ Lang Vương sẽ bắt đầu lại vòng săn.
+
+### Đối đầu Tuyết Lang Vương
+
+| Chiêu | Cách đối phó |
+| --- | --- |
+| Lang Vương Hống | Ra ngoài vòng đỏ trước khi sóng chạm mép hoặc lướt đúng lúc. Trúng đòn gây choáng 0,65 giây. |
+| Băng Nha | Lách ngang khỏi đường băng. |
+| Triệu hồi lang đàn | Hai sói con lao chéo rồi biến mất. Rời cả hai làn đỏ trước khi đòn kết thúc. |
+| Tam Liên Vồ | Boss lấy hướng mới trước từng cú vồ. Theo dõi bộ đếm trên HUD và để dành thể lực. |
+
+**Phá thế** cũng áp dụng cho Hàn Băng Huyền Thú, Côn Tổ Bắc Minh và các thủ lĩnh trong tháp. Thanh thế bằng 18% máu tối đa, cần ít nhất 6 lần gây sát thương để phá. Phá thế ngắt đòn, mở 2 giây phản công rồi thanh hồi đầy.
+
+**Săn quái** có các lượt Biến Dị sau khi quái thường bị hạ. Mỗi vị trí có chu kỳ ba lần hồi sinh riêng. Dấu thoi tím chỉ quái Biến Dị, vương miện vàng chỉ quái Tinh Anh. Phần thưởng và tiến độ nhiệm vụ vẫn tính theo loài gốc.
+
+Vào **Cài đặt → Đồ họa → Chiến đấu** để bật/tắt **Rung màn hình** và **Số chiến đấu**. Bấm **Áp dụng** để lưu trên thiết bị. Chỉ báo sát thương màu trắng, bạo kích màu vàng, mất máu màu đỏ và hồi máu màu xanh. Chuỗi trúng đòn ngắt sau 1,6 giây.
 
 Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng Tu vi để xem Chương 1. Bản chơi hiện có chặng điều tra từ nhập môn đến đầu mối *Lệnh bài dưới tuyết*. Bấm vào một nhiệm vụ đang mở để tự chạy đến điểm thực hiện và mở bảng tương tác khi đến đúng vị trí. Dấu **!** báo nhiệm vụ mới, dấu **?** báo nhiệm vụ đã có thể trả. Nhấn phím di chuyển hoặc **Esc** để dừng dẫn đường. [Cốt truyện Chương 1](docs/chuong-1-luyen-khi/cot-truyen.md)
 
@@ -12,11 +31,47 @@ Bấm **Nhiệm vụ** trên HUD hoặc **Nhật ký nhiệm vụ** trong bảng
 
 Nhân vật bắt đầu là **Phàm Nhân**. Bấm **Nhiệm vụ chính** để gặp đệ tử ở Sơn Môn. Sau hội thoại, dẫn đường đưa bạn lên Đài Minh Tâm để chạm Đá Thử Linh. Lễ thức tỉnh mở Linh căn và hiện kết quả giữa màn hình. Giáo tập Nội môn và chỗ tĩnh tu đều nằm ở Đài Minh Tâm.
 
-Sau các bài kiếm cơ bản và thử luyện Ấn môn vọng lạnh, Phàm Nhân thực hành dẫn khí lần đầu ở Đài Minh Tâm. Sau đó gặp thợ rèn Tần Thiết ở Vấn Kiếm Phong, nhận nguyên liệu, rèn một áo giáp Tùng Mộc và mặc đúng món vừa rèn. Phân rã và bán đồ có thể dùng tùy ý trong giao diện trang bị và chế tạo.
+Sau khi học vận công, rèn và mặc áo Tùng Mộc, hãy hái linh thảo và luyện Nhập Môn Đan. Dùng đan tại Linh Trì để lên **Luyện Khí 1**. Từ đây các nhiệm vụ chính tuyến đều tùy chọn. Dùng nút **−** để thu gọn nhiệm vụ. Bảng **Tu Vi** hiển thị năng lực hiện tại và mốc kế tiếp.
 
-Ở **Luyện Khí tầng 1**, sau khi báo bài kiếm khí với Hộ pháp Yến Thạch, theo mục tiêu đến cổng **Linh Trì** cạnh Đài Minh Tâm. Bấm **Vào Linh Trì**, **Xuống Linh Trì** rồi **Vận công** để làm quen với chỗ tĩnh tu mới.
+| Mốc | Chức năng của nhân vật mới |
+|---|---|
+| LK1 | Mở thêm Linh căn với 3 mảnh mỗi căn |
+| LK2 | Cường hóa, phân rã, Nhật vụ |
+| LK3 | Thông Thiên Tháp |
+| LK4 | Khai thông kinh mạch, thú cưỡi |
+| LK5 | Tổ đội và Bí cảnh |
+| LK6 | Pháp bảo, vẫn áp dụng cảnh giới riêng của từng món |
+| LK7 | Linh lực hộ thể và boss thế giới |
+| LK8 | Tinh luyện và cộng hưởng thiên phú |
+| LK9 | Luyện Trúc Cơ Đan |
+| Viên Mãn | Mọi căn đều đầy tu vi tầng 9, có thể đột phá tại Linh Trì |
+| Trúc Cơ 1 | Uy áp và ngự kiếm tự động khi đi bộ, bay qua sông Rừng Tuyết, ốc đảo Sa Mạc và cây ở Liên Vụ. Núi, cổng và biên bản đồ vẫn chặn đường |
 
-Mỗi tầng có một mốc chính tuyến bắt buộc trước khi được tích tu vi tiếp. Nhấn **V** hoặc mở bảng tĩnh tu tại Đài Minh Tâm. Mỗi tầng cần tích một lượng linh khí riêng. Tốc độ cơ bản là **10 linh khí/giây**. Mỗi Linh thạch Hạ phẩm tăng tốc hấp thu **gấp đôi trong 5 giây vận công**. Luyện Khí tầng 1 cần **200 linh khí**, vừa đủ với hai viên dùng nối tiếp trong 10 giây. Khi đầy tu vi, bấm **Tiến tầng**. Luyện Khí Viên Mãn có nhiệm vụ lấy Trúc Cơ Đan và nút **Đột phá Trúc Cơ**.
+**Vận công** tăng 0,1% mỗi giây trong Linh Trì hoặc 0,001% mỗi giây ngoài hồ. Mỗi Linh thạch tăng tốc 1,5 lần trong 60 giây vận công tại hồ. Chọn từng Linh căn để tu và dùng đan tiến tầng. Khi lên Trúc Cơ, nhân vật không mở thêm Linh căn được nữa.
+
+**Tu offline** từ LK1 bằng cách thoát khi đang vận công trong nước Linh Trì. Mỗi ngày được tối đa 60 phút theo giờ Việt Nam, đặt lại lúc 0h. Tu ở tốc độ cơ bản, giữ nguyên thời gian tăng tốc, dừng khi đầy căn đang chọn và chỉ trừ thời gian thực dùng. Máy chủ tính khi quay lại. Chế độ khách dùng giờ trên máy và bản lưu trình duyệt.
+
+**Săn quái** cho tài nguyên, không cộng tu vi. Quái vùng biến dị cho gấp đôi số lượng vật phẩm rơi. Bốn cấp Tuyết Lang lần lượt cho ×1, ×2, ×3 và ×5. Với Lang Vương, mỗi người gây từ 10% máu tối đa nhận một phần đầy đủ. Nếu không ai đạt ngưỡng, người đóng góp cao nhất nhận thưởng. Ba cấp thấp vẫn tính theo đòn kết liễu. Giới hạn online của cả chuỗi là 12 lần nhận mỗi giờ.
+
+### Đợt 2.1
+
+Trong **Tùy chọn → Điều khiển**, chọn bãi, bán kính, mục tiêu ưu tiên và ngưỡng hồi máu cho Auto. Mặc định nhân vật nghỉ khi an toàn dưới 30% máu, tiếp tục săn khi đạt 90%. Có thể chỉnh riêng vị trí và cỡ cần di chuyển, kỹ năng và nút chiến đấu trên điện thoại ngang. Trình duyệt lưu các tùy chọn này trên thiết bị. Ở bãi săn cho phép PK, Auto dùng đòn thường khi có người khác trong phạm vi 360 đơn vị. Máy chủ bỏ qua sát thương lên người từ những nhát chém Auto săn quái. Đòn thủ công vẫn tuân theo luật PK của bản đồ.
+
+**Linh Dược Các** cho một cây khi hái lần đầu. Từ Luyện Khí 1, luống mọc một cây mỗi phút và tích tối đa 5 cây. Phải đến luống để thu hoạch. Nhật vụ ghi nhận số cây thực hái.
+
+Chạy `node --test tests/journey-balance.test.js` để kiểm tra từ Phàm Nhân đã học Pháp quyết và hoàn tất bài rèn đến Trúc Cơ 1. Mô phỏng dùng đồng hồ tăng tốc, một căn Kim và thưởng theo thứ tự bốn hạng sói. Với 11 lượt nhận thưởng và thành công lần đầu, cần 41 Linh thảo tính cả Nhập Môn Đan. Hái theo nhu cầu từng tầng mất 13 lần thao tác, tổng thời gian chờ cây là 5 phút. Không tính thời gian di chuyển, chiến đấu hoặc chờ sói hồi sinh.
+
+Kiếm phổ phân nhóm theo điều kiện học. LK4, LK7, Viên Mãn và Trúc Cơ có hiệu ứng riêng. Uy áp Trúc Cơ giảm 8% sát thương từ đối thủ thấp cảnh giới hơn và khiến quái vùng thường còn đầy máu ở gần tránh xa. Khi trở lại sau khi tu offline, báo cáo hiển thị căn đã tu, phần trăm tăng và thời gian còn lại trong ngày.
+
+Mô phỏng từ LK1 đến Trúc Cơ 1 tại Linh Trì, giữ nguyên số căn, không tăng tốc, thành công lần đầu. Thời lượng chỉ tính vận công, chưa cộng thời gian kiếm nguyên liệu.
+
+| Linh căn | Vận công | Linh thảo | Yêu đan | Hàn tinh |
+|---|---|---|---|---|
+| 1 | 2 giờ 30 | 40 | 26 | 14 |
+| 3 | 7 giờ 30 | 110 | 72 | 38 |
+| 5 | 12 giờ 30 | 180 | 118 | 62 |
+
+Chạy `node --test tests/phase-21.test.js` để kiểm tra cơ chế và `python tests/browser_phase21.py` để kiểm tra giao diện bằng Playwright với Chromium.
 
 ## Chạy project
 

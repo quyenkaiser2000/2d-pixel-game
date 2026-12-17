@@ -174,7 +174,7 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
   const rows = [];
   // Persist an explicit marker on first save so only pre-update characters keep the free mount.
   if (!journeys.kun) rows.push(['kun',JSON.stringify({slots:[],legacy:false})]);
-  for (const key of journeyKeys) {
+  for (const key of [...journeyKeys,'realm']) {
     if (journeys[key]) rows.push([key,JSON.stringify(journeys[key])]);
   }
   if (spiritRoots?.convergenceAwakened) rows.push([convergenceRootRow,'awakened']);
@@ -259,7 +259,7 @@ export function readQuests(rows) {
       if (objective !== 'started') desert.explored.push(objective);
     } else if (map === 'vong-trieu') {
       journeys[map] = {stage:objective};
-    } else if (journeyKeys.includes(map)) {
+    } else if (map==='realm' || journeyKeys.includes(map)) {
       try { journeys[map] = JSON.parse(objective); } catch {}
     } else if (map === wolfRewardKey) {
       try { journeys[wolfRewardKey] = JSON.parse(objective); } catch {}
@@ -662,13 +662,13 @@ export async function openAccountStore(file, legacyFile, trialName) {
           return {status:200, equipped, username:account.username};
         });
       },
-      awardWolf(id, encounter,now=Date.now()) {
+      awardWolf(id, encounter,now=Date.now(),rank=0) {
         return transaction(() => {
           const saved = readAccount({id});
           if (!saved.progress) return;
           if (!putWolfVictory.run(id,encounter).changes) return saved.progress.journeys[wolfRewardKey];
           if (!runSqlite(db,putLoot(id,'wolf:'+encounter,'tuyet-lang',now,undefined,{markerOnly:true}))) return;
-          const result = awardWolf(saved, encounter);
+          const result = awardWolf(saved, encounter,rank);
           if (result?.progress) writeProgress(id,saved.revision,result.progress);
           return result?.receipt;
         });

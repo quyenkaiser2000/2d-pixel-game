@@ -424,3 +424,18 @@
     }
   }
 }
+
+@media (orientation:landscape) and (pointer:coarse) and (hover:none) and (max-height:540px) {
+  .game-shell .pad {
+    translate:max(-2px,var(--pad-x,0px)) min(2px,var(--pad-y,0px));
+    scale:var(--pad-size,1);transform-origin:bottom left
+  }
+  .hud-hotbar > .hud-slot {
+    translate:min(3px,var(--skills-x,0px)) clamp(-50px,var(--skills-y,0px),12px);
+    scale:var(--skills-size,1)
+  }
+  .hud-actions > button {
+    translate:min(2px,var(--actions-x,0px)) min(2px,var(--actions-y,0px));
+    scale:var(--actions-size,1)
+  }
+}

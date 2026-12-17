@@ -1125,6 +1125,10 @@ test('Biển Bắc Minh: hai kết nối cùng nhận HP Côn, server bỏ qua v
   const [a,b]=await Promise.all([fighter,watcher].map(peer=>peer.next(m=>m.kunBoss?.hp<maxHp)));
   assert.equal(a.kunBoss.hp,maxHp-calculateHitDamage(.36,64,19,{direct:true}));
   assert.equal(a.kunBoss.hp,b.kunBoss.hp);
+  assert.ok(a.kunBoss.poise<a.kunBoss.guard);
+  assert.equal(a.kunBoss.poise,b.kunBoss.poise);
+  assert.equal(a.me.impact.amount,maxHp-a.kunBoss.hp);
+  assert.equal(b.me.impact,undefined);
   assert.equal(a.kunBoss.attack.id,b.kunBoss.attack.id);
   // No idle snapshot in between the two first-stage attacks. The second
   // opener and strike arrive while strafing across the previous aim.

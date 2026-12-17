@@ -1,0 +1,108 @@
+import {getSpiritRoot} from '../characters/spirit-roots.js';
+import {poolCultivationPerSecond} from '../characters/intro-cultivation.js';
+
+const storageKey='luyen-kiem:controls-v2';
+const read=()=>{try{return JSON.parse(localStorage.getItem(storageKey))??{};}catch{return {};}};
+const save=state=>{try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}};
+
+export function bindHuntSettings(camps,onChange) {
+  const state=read();
+  const panel=document.querySelector('#controls-panel');
+  panel.insertAdjacentHTML('beforeend',`
+    <fieldset class="settings-group phase-options" id="hunt-options">
+      <legend>Auto săn quái</legend>
+      <label>Bãi săn <select id="hunt-camp"></select></label>
+      <label>Bán kính <select id="hunt-range"><option value="100">100 bước</option><option value="180" selected>180 bước</option><option value="320">320 bước</option></select></label>
+      <label>Ưu tiên <select id="hunt-priority"><option value="near">Gần nhất</option><option value="elite">Tinh anh, biến dị</option><option value="weak">Ít máu nhất</option></select></label>
+      <label>Thiền hồi máu <select id="hunt-heal"><option value="0">Tắt</option><option value="0.3" selected>Dưới 30%</option><option value="0.5">Dưới 50%</option></select></label>
+      <small>Bật Auto trên bản đồ săn để áp dụng. Chỉ săn quái. Gần người chơi ở vùng PK, Auto chỉ dùng đòn thường. Nghỉ khi an toàn đến 90% máu. Di chuyển thủ công để tắt.</small>
+    </fieldset>
+    <fieldset class="settings-group phase-options">
+      <legend>Bố trí nút · Điện thoại ngang</legend>
+      <label>Nhóm <select id="touch-group"><option value="pad">Cần di chuyển</option><option value="skills">Kỹ năng</option><option value="actions">Nút chiến đấu</option></select></label>
+      <label>Kích thước <input type="range" min="85" max="115" step="5" id="touch-scale"></label>
+      <label>Dịch ngang <input type="range" min="-60" max="60" id="touch-x"></label>
+      <label>Dịch dọc <input type="range" min="-50" max="50" id="touch-y"></label>
+      <button type="button" id="touch-reset">Khôi phục bố trí</button>
+    </fieldset>`);
+  const find=id=>panel.querySelector('#'+id);
+  const select=find('hunt-camp'), group=find('touch-group');
+  const inputs=['scale','x','y'].map(key=>find('touch-'+key));
+  function apply() {
+    for (const id of ['pad','skills','actions']) {
+      const [scale,x,y]=state[id]??[100,0,0];
+      const css=document.documentElement.style;
+      css.setProperty('--'+id+'-size',String(scale/100));
+      css.setProperty('--'+id+'-x',x+'px');
+      css.setProperty('--'+id+'-y',y+'px');
+    }
+  }
+  function loadGroup() {
+    inputs[1].min=group.value==='pad'?-2:-60;
+    inputs[1].max={pad:60,skills:3,actions:2}[group.value];
+    inputs[2].max=group.value==='skills'?12:2;
+    const values=state[group.value]??[100,0,0];
+    inputs.forEach((input,i)=>input.value=values[i]);
+    apply();
+  }
+  group.onchange=loadGroup;
+  find('touch-reset').onclick=()=>{
+    for(const id of ['pad','skills','actions']) delete state[id];
+    save(state);
+    loadGroup();
+  };
+  inputs.forEach(input=>input.oninput=()=>{
+    state[group.value]=inputs.map(el=>el.valueAsNumber);
+    apply();
+    save(state);
+  });
+  loadGroup();
+  for(const el of panel.querySelectorAll('#hunt-options select')) {
+    if (state[el.id] && el!==select) el.value=state[el.id];
+    el.onchange=()=>{
+      state[el===select?'camp-'+camps()[0]?.area:el.id]=el.value;
+      save(state);
+      onChange();
+    };
+  }
+  return {
+    refresh() {
+      const list=camps();
+      select.replaceChildren(new Option('Tại chỗ','here'),new Option('Bãi gần nhất','nearest'),
+        ...list.map(c=>new Option(c.name,c.id)));
+      const choice=state['camp-'+list[0]?.area];
+      if (choice) select.value=choice;
+      select.disabled=!list.length;
+    },
+    policy(hero) {
+      const list=camps();
+      if (!list.length) return;
+      const distance=([x,y])=>Math.hypot(hero.x-x,hero.y-y);
+      const [x,y]=list.filter(c=>select.value==='nearest'||select.value===c.id)
+        .flatMap(c=>c.points).sort((a,b)=>distance(a)-distance(b))[0]??[hero.x,hero.y];
+      return {x,y,radius:Number(find('hunt-range').value),priority:find('hunt-priority').value,heal:Number(find('hunt-heal').value)};
+    }
+  };
+}
+
+export function showRetreatReport(player,elapsed,left,openDialog) {
+  const dialog=document.createElement('dialog');
+  dialog.id='retreat-report';
+  dialog.className='hud-dialog';
+  const duration=ms=>Math.floor(ms/60000)+' phút '+Math.floor(ms/1000)%60+' giây';
+  const percent=n=>(100*n).toLocaleString('vi-VN',{maximumFractionDigits:2})+'%';
+  const {progress,initiation}=player.cultivation;
+  const gain=Math.min(progress,elapsed/1000*poolCultivationPerSecond);
+  const root=getSpiritRoot(initiation.element)?.name??'';
+  dialog.innerHTML=`<form method="dialog">
+    <small>LINH TRÌ · NHẬP ĐỊNH</small><h2>Tu luyện offline</h2>
+    <p>Linh căn ${root} · ${duration(elapsed)}</p>
+    <strong>+${percent(gain)} tu vi</strong>
+    <progress value="${progress}" max="1"></progress>
+    <p>${percent(progress-gain)} → ${percent(progress)}</p>
+    <p>${progress===1?'Đã đầy tu vi. Mở Tu Vi để kiểm tra điều kiện tiến tầng.<br>':''}Thời gian còn lại hôm nay ${duration(left)}</p>
+    <button class="appearance-equip" autofocus>Tiếp tục</button></form>`;
+  document.body.append(dialog);
+  dialog.onclose=()=>dialog.remove();
+  openDialog(dialog);
+}

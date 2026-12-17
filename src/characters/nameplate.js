@@ -40,8 +40,8 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     const width=Math.min(106,ctx.measureText(name).width+18);
     drawHuntFrame(ctx,frame,width,nameY,reducedEffects?0:now);
   }
-  ctx.strokeText(name, 0, nameY, 102);
-  ctx.fillText(name, 0, nameY, 102);
+  ctx.strokeText(name, 0, nameY, compact ? 56 : 102);
+  ctx.fillText(name, 0, nameY, compact ? 56 : 102);
   if (realm && !compact) {
     ctx.font = gameFont(6, 600);
     ctx.fillStyle = '#b8dacd';

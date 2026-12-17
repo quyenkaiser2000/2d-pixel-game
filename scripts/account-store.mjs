@@ -1,3 +1,4 @@
+import {market,marketMail,marketNotice,syncMarketLocks,marketSchema} from './market-store.mjs';
 import {saveRank} from './realm-ranking.mjs';
 import {grantTrial} from './local-admin.mjs';
 import {readCranePending,recordCraneLanding} from './crane-proof-store.mjs';
@@ -305,6 +306,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
     db.exec(sqliteLootSchema);
     db.exec(sqliteTowerSchema);
     db.exec(sqliteDailySchema);
+    db.exec(marketSchema);
     for (const column of ['entered_at','eliminated_at']) {
       if (!db.prepare("select 1 from pragma_table_info('dungeon_run_members') where name=?").get(column)) {
         db.exec(`alter table dungeon_run_members add column ${column} integer`);
@@ -387,7 +389,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       }
     }
 
-    function writeProgress(id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false} = {}) {
+    function writeProgress(id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false, boundGifts=[]} = {}) {
       const savedRoots = readSpiritRoots(rootsFor.all(id), rootChoiceFor.all(id,primaryRootRow,convergenceRootRow));
       const roots = savedRoots.awakened
         ? {...savedRoots, convergenceAwakened:savedRoots.convergenceAwakened || awaken, primaryId:selectedRoot ?? savedRoots.primaryId,
@@ -396,6 +398,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
       const {player, location} = restorePlayer({...incoming, spiritRoots:roots});
       const progress = snapshotPlayer(player, location);
       runSqlite(db,saveRank(id,player));
+      runSqlite(db,syncMarketLocks(id,player,boundGifts));
       const {tier, cultivation, currency, equipment, skills, journeys, spiritRoots} = progress;
       const stored = scaleStoredLocation(location);
       insertCharacter.run(id, revision, tier, cultivation.progress, cultivation.breakthroughCount,
@@ -615,6 +618,21 @@ export async function openAccountStore(file, legacyFile, trialName) {
           return {...result,revision};
         }); } catch (error) { return lootTransactionError(error); }
       },
+      market(hash,tab,command,now=Date.now()) {
+        return transaction(()=>{
+          const account=session.get(hash,now);
+          if (!account) return {status:401};
+          if (!allowed(account.id,hash,tab)) return {status:423};
+          if (command?.action==='mail') return runSqlite(db,marketMail(account.id,now,command.read));
+          if (command==='notice') return runSqlite(db,marketNotice(account.id,now));
+          const saved=readAccount(account);
+          const result=runSqlite(db,market(account.id,saved,command,now));
+          if (!result.progress) return result;
+          const revision=saved.revision+1;
+          writeProgress(account.id,revision,result.progress);
+          return {...result,revision};
+        });
+      },
       daily(hash,tab,command,now=Date.now()) {
         return transaction(()=>{
           const account=session.get(hash,now);
@@ -625,7 +643,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const result=runSqlite(db,applyDaily(account.id,saved,command,now));
           if (result.status!==200) return result;
           const revision=saved.revision+1;
-          writeProgress(account.id,revision,result.progress);
+          writeProgress(account.id,revision,result.progress,{boundGifts:command.action==='checkin'?result.result.gifts:[]});
           return {...result,revision};
         });
       },

@@ -8,54 +8,83 @@
 .minimap-tools #ranking-button span {position:absolute;top:calc(100% + 3px);white-space:nowrap;
   color:#ffe6ae;text-shadow:0 1px 3px #060b12;font:700 11px/1.2 var(--ui-font)}
 .hud-shortcuts #ranking-button svg {width:22px}
-#ranking-dialog {width:min(calc(100% - 24px),790px)}
+#ranking-dialog {width:min(calc(100% - 24px),900px)}
 #ranking-dialog .hud-shortcut-icon svg {width:100%;height:100%}
+#ranking-dialog select {
+  margin-left:12px;max-width:32%;min-height:36px;padding:4px 12px;font:700 15px var(--ui-font);
+  background:#183738;color:#ffe6ab;border:1px solid #b29561;border-radius:3px;cursor:pointer
+}
 #ranking-dialog [data-my-rank] {margin-left:auto;color:#bce5d9}
 #ranking-dialog .hud-dialog-close {margin-left:6px}
-#ranking-dialog nav {display:flex;padding:0}
-#ranking-dialog nav button {
-  flex:1;min-height:42px;border:0;background:transparent;color:#bfcec6;font:inherit;padding:3px
+.rank-layout {
+  display:grid;grid-template-columns:minmax(0,2.2fr) minmax(225px,1fr);gap:14px;
+  grid-template-rows:minmax(0,1fr);height:clamp(240px,calc(100dvh - 170px),448px)
 }
-#ranking-dialog nav button[aria-pressed=true] {
-  background:linear-gradient(#443929,#29413b);box-shadow:inset 0 -2px #e4b978;color:#ffe6ab
+.rank-layout .appearance-library {display:grid;grid-template-rows:auto minmax(0,1fr)}
+.rank-layout .appearance-options {display:block;min-height:0;max-height:none;padding:0;scrollbar-gutter:stable}
+.rank-columns {
+  display:grid;grid-template-columns:48px minmax(0,1fr) minmax(0,1.38fr) minmax(0,.72fr);
+  align-items:center;gap:10px;padding:8px 10px;font-size:15px;text-align:left;overflow-wrap:anywhere
 }
-#ranking-dialog .appearance-library {display:grid;grid-template-rows:auto minmax(0,1fr)}
-#ranking-dialog .appearance-options {align-content:start;min-height:0;max-height:none}
-#ranking-dialog .appearance-layout {grid-template-rows:minmax(0,1fr);height:min(600px,calc(100dvh - 166px));min-height:230px}
-#ranking-dialog .rank-entry {gap:3px;min-height:0}
-#ranking-dialog .rank-entry small {font-size:12px;color:#c1daca}
-#ranking-dialog [aria-current] small {color:#8dffca}
-#ranking-dialog .appearance-preview {display:grid;grid-template-rows:auto minmax(0,1fr) auto}
-#ranking-dialog .achievement-stage {height:auto;min-height:0;overflow:hidden}
-#ranking-dialog .achievement-stage img {max-height:100%;min-height:0;object-fit:contain}
-#ranking-dialog .appearance-summary strong {color:#ffe6ab}
-#ranking-dialog .appearance-status {margin:0;min-height:1.2em}
-#ranking-dialog article {overflow:auto;padding:12px;scrollbar-width:thin}
-#ranking-dialog article div {display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center;border-bottom:1px solid #456259;padding:6px}
-#ranking-dialog article img {grid-row:1/3;width:38px;image-rendering:pixelated}
-#ranking-dialog article small {color:#bce5d9}
-@media(max-height:520px) {
-  #ranking-dialog {padding:7px 14px}
+.rank-layout:has([data-order=realm]) .rank-columns {grid-template-columns:48px minmax(0,1fr) minmax(0,.66fr) minmax(0,1.65fr)}
+.rank-columns>:first-child {text-align:center}
+.rank-columns>:last-child {text-align:right;color:#ffe2a3;font-weight:bold}
+.rank-columns.appearance-list-title {padding-right:20px;background:#1d3a3d}
+.rank-entry {
+  width:100%;min-height:46px;background:transparent;border:0;border-bottom:1px solid #344e50;
+  color:#f2e9d4;font-variant-numeric:tabular-nums;touch-action:manipulation
+}
+.rank-layout li:nth-child(even) .rank-entry {background:#162f39}
+.rank-layout .rank-entry:is([aria-pressed=true],:hover) {background:linear-gradient(90deg,#52442f,#234441);box-shadow:inset 3px 0 #e1b979}
+.rank-layout [data-order=realm] .rank-entry span {text-wrap:balance;font-size:14px}
+.rank-entry small {font-size:13px;color:#bfd6d1}
+.rank-entry[aria-current] strong {color:#8dffca}
+.rank-entry b {color:#afc6c4}
+.rank-entry[data-place="1"] b {color:#ffd26b}
+.rank-entry[data-place="2"] b {color:#d6ebff}
+.rank-entry[data-place="3"] b {color:#efa567}
+.rank-entry:is([data-place="1"],[data-place="2"],[data-place="3"]) b {
+  justify-self:center;border:1px solid currentColor;width:26px;line-height:24px;border-radius:50%;background:#0e212b
+}
+.rank-layout .appearance-preview {display:grid;grid-template-rows:auto minmax(0,1fr) auto;text-align:center}
+.rank-layout h3 {overflow-wrap:anywhere}
+.rank-profile {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;
+  background:radial-gradient(ellipse at 50% 48%,#2a5149,transparent 75%);overflow:auto
+}
+.rank-profile img {width:100%;height:clamp(74px,22dvh,154px);object-fit:contain;min-height:0}
+.rank-profile strong {font-size:19px;color:#ffe6ab;overflow-wrap:anywhere}
+.rank-profile span {font-size:14px;color:#c2d6d1}
+.rank-profile b {color:#f6d48c}
+.rank-layout .appearance-summary {grid-template-columns:1fr auto;padding:9px;gap:6px}
+.rank-layout .appearance-summary .appearance-status {grid-column:1;color:#badbd0}
+.rank-layout .appearance-equip {min-height:36px}
+.rank-layout article {overflow:auto;padding:10px;scrollbar-width:thin;text-align:left}
+.rank-layout article div {display:grid;grid-template-columns:auto 1fr;gap:0 8px;align-items:center;border-bottom:1px solid #456259;padding:6px}
+.rank-layout article img {grid-row:1/3;width:34px;image-rendering:pixelated}
+.rank-layout article small {color:#bce5d9}
+@media(max-height:530px),(max-width:760px) {
+  #ranking-dialog {padding:7px 10px}
   #ranking-dialog .hud-dialog-heading {margin-bottom:6px;padding-bottom:4px}
   #ranking-dialog .hud-dialog-close {min-height:34px}
-  #ranking-dialog .appearance-layout {height:calc(100dvh - 104px);min-height:200px}
-  #ranking-dialog .appearance-list-title {padding:5px 10px}
-  #ranking-dialog nav button {min-height:30px}
-  #ranking-dialog .achievement-stage {padding:2px;gap:2px}
-  #ranking-dialog .achievement-preview-label {width:min(96%,49dvh);font-size:14px}
-  #ranking-dialog .achievement-frame b {font-size:12px}
-  #ranking-dialog .appearance-summary {padding:4px 9px;gap:2px 8px;font-size:14px}
-  #ranking-dialog .appearance-equip {min-height:30px}
-  #ranking-dialog .appearance-status {font-size:12px}
+  .rank-layout {height:clamp(210px,calc(100dvh - 106px),438px);gap:8px;grid-template-columns:minmax(0,2.2fr) minmax(195px,1fr)}
+  .rank-layout .appearance-list-title {padding-block:6px;font-size:14px}
+  .rank-entry {min-height:40px;padding-block:5px;font-size:14px}
+  .rank-profile {gap:3px;font-size:14px}
+  .rank-profile strong {font-size:16px}
+  .rank-layout .appearance-summary {padding:5px;font-size:14px}
+  .rank-layout .appearance-equip {min-height:32px}
 }
-@media(max-width:560px) {
-  #ranking-dialog {width:calc(100% - 12px);padding:7px}
-  #ranking-dialog .hud-dialog-heading {gap:3px}
-  #ranking-dialog h2 {font-size:16px}
-  #ranking-dialog [data-my-rank],#ranking-dialog nav button {font-size:12px}
-  #ranking-dialog .rank-entry {padding:3px 0;font-size:clamp(8px,2vw,11px)}
-  #ranking-dialog .rank-entry small {font-size:10px}
-  #ranking-dialog .achievement-preview-label {font-size:12px}
-  #ranking-dialog .achievement-frame b {font-size:10px}
-  #ranking-dialog .appearance-summary {font-size:13px}
+@media(max-width:735px) {
+  .rank-layout .rank-columns,.rank-layout:has([data-order]) .rank-columns {grid-template-columns:44px 1fr 1.3fr;padding-inline:4px}
+  .rank-entry small,.rank-layout [data-secondary] {display:none}
+}
+@media(max-width:580px) {
+  #ranking-dialog .hud-dialog-heading {gap:3px;flex-wrap:wrap}
+  #ranking-dialog h2 {font-size:17px}
+  #ranking-dialog select {margin-left:auto;max-width:38%;font-size:13px;padding:3px}
+  #ranking-dialog [data-my-rank] {order:5;width:100%;text-align:right;font-size:13px}
+  .rank-layout {grid-template-columns:1fr;grid-template-rows:minmax(130px,1fr) 220px;height:calc(100dvh - 134px)}
+  .rank-layout .appearance-equip {width:auto}
+  .rank-layout article {font-size:14px}
 }

@@ -616,36 +616,31 @@
     <header class="hud-dialog-heading">
       <span class="hud-shortcut-icon" aria-hidden="true"></span>
       <h2 id="ranking-title">Bảng xếp hạng</h2>
+      <select aria-label="Loại xếp hạng"></select>
       <span data-my-rank></span>
       <button type="button" class="hud-dialog-close" aria-label="Đóng bảng xếp hạng" autofocus>×</button>
     </header>
-    <div class="achievement-panel">
-      <div class="appearance-layout">
-        <section class="appearance-library" aria-label="Top 50">
-          <nav class="appearance-list-title" aria-label="Tiêu chí xếp hạng">
-            <button type="button" data-sort="power">Chiến lực</button>
-            <button type="button" data-sort="realm">Cảnh giới</button>
-          </nav>
-          <ul class="appearance-options"></ul>
-        </section>
-        <section class="appearance-preview" aria-label="Thông tin nhân vật">
-          <h3 class="appearance-list-title">Mô phỏng</h3>
-          <div class="appearance-stage achievement-stage">
-            <div class="achievement-preview-label">
-              <div class="achievement-frame" hidden><b></b></div>
-              <strong></strong>
-              <small></small>
-            </div>
-            <img alt="" hidden>
-          </div>
-          <article hidden></article>
-          <div class="appearance-summary">
-            <strong></strong>
-            <button type="button" class="appearance-equip" disabled>Trang bị</button>
-            <p class="appearance-status" role="status"></p>
-          </div>
-        </section>
-      </div>
+    <div class="rank-layout">
+      <section class="appearance-library" aria-label="Top 50">
+        <div class="rank-columns appearance-list-title">
+          <span>Hạng</span><span>Đạo hữu</span><span data-secondary></span><span data-primary></span>
+        </div>
+        <ol class="appearance-options"></ol>
+      </section>
+      <section class="appearance-preview" aria-label="Thông tin nhân vật">
+        <h3 class="appearance-list-title">Thông tin</h3>
+        <div class="rank-profile">
+          <img alt="" hidden>
+          <strong></strong>
+          <span></span>
+          <b></b>
+        </div>
+        <article hidden></article>
+        <div class="appearance-summary">
+          <span class="appearance-status" role="status"></span>
+          <button type="button" class="appearance-equip" disabled>Trang bị</button>
+        </div>
+      </section>
     </div>
   </dialog>
   <dialog id="party-invite-dialog" class="hud-dialog" aria-labelledby="party-invite-title">

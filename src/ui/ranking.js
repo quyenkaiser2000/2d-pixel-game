@@ -8,15 +8,17 @@ const node=(tag,text='')=>{
   n.textContent=text;
   return n;
 };
-const rarity=rank=>['','mythic','limited','legendary'][rank]||'common';
-const power=c=>c.power.toLocaleString('vi-VN')+' CL';
+const boards={
+  power:{label:'Chiến lực',value:c=>c.power.toLocaleString('vi-VN'),secondary:'realm'},
+  realm:{label:'Cảnh giới',value:c=>c.realm,secondary:'power'}
+};
 
 export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
   const trigger=document.querySelector('#ranking-button');
   const find=selector=>dialog.querySelector(selector);
-  const list=find('ul'),tabs=dialog.querySelectorAll('[data-sort]');
-  const stage=find('.achievement-stage'),gear=find('article'),toggle=find('.appearance-equip');
-  const frame=find('.achievement-frame'),figure=find('img'),status=find('.appearance-status');
+  const list=find('ol'),picker=find('select');
+  const stage=find('.rank-profile'),gear=find('article'),toggle=find('.appearance-equip');
+  const figure=find('img'),status=find('.appearance-status');
   let selected,order='power';
   find('.hud-shortcut-icon').append(trigger.querySelector('svg').cloneNode(true));
   trigger.hidden=false;
@@ -26,22 +28,27 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
     load(order);
   };
   find('.hud-dialog-close').onclick=()=>dialog.close();
-  for (const tab of tabs) tab.onclick=()=>load(tab.dataset.sort);
+  for (const [key,board] of Object.entries(boards)) picker.add(new Option(board.label,key));
+  picker.onchange=()=>load(picker.value);
   function details(show) {
     stage.hidden=show;
     gear.hidden=!show;
-    toggle.textContent=show?'Mô phỏng':'Trang bị';
-    find('h3').textContent=show?'Trang bị · '+selected.name:'Mô phỏng';
+    toggle.textContent=show?'Thông tin':'Trang bị';
+    find('h3').textContent=show?selected.name:selected?'Hạng '+selected.rank:'Thông tin';
   }
   toggle.onclick=()=>details(gear.hidden);
   function load(sort) {
     selected=null;
     order=sort;
-    for (const tab of tabs) tab.setAttribute('aria-pressed',String(tab.dataset.sort===order));
+    picker.value=order;
+    const board=boards[order];
+    find('[data-primary]').textContent=board.label;
+    find('[data-secondary]').textContent=boards[board.secondary].label;
+    list.dataset.order=order;
     find('[data-my-rank]').textContent='Top 50';
     details(false);
-    toggle.disabled=frame.hidden=figure.hidden=true;
-    for (const el of [find('.appearance-summary strong'),find('.achievement-preview-label strong'),find('.achievement-preview-label small'),status]) el.textContent='';
+    toggle.disabled=figure.hidden=true;
+    for (const el of [...stage.querySelectorAll('strong,span,b'),status]) el.textContent='';
     list.replaceChildren(node('li','Đang cập nhật…'));
     if (!presence.social({op:'ranking',order})) list.replaceChildren(node('li','Đang kết nối lại. Chọn một mục để thử lại.'));
   }
@@ -49,12 +56,9 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
     selected=c;
     for (const entry of list.querySelectorAll('button')) entry.setAttribute('aria-pressed',String(entry===button));
     details(false);
-    frame.hidden=false;
-    frame.dataset.rarity=rarity(c.rank);
-    frame.firstElementChild.textContent='Hạng '+c.rank;
-    find('.achievement-preview-label strong').textContent=c.name;
-    find('.achievement-preview-label small').textContent=c.realm;
-    find('.appearance-summary strong').textContent='Chiến lực · '+c.power.toLocaleString('vi-VN');
+    stage.querySelector('strong').textContent=c.name;
+    stage.querySelector('span').textContent=c.realm;
+    stage.querySelector('b').textContent='Chiến lực · '+boards.power.value(c);
     figure.hidden=toggle.disabled=true;
     status.textContent='Đang tải nhân vật…';
     if (me) {
@@ -69,14 +73,13 @@ export function bindRankings(dialog,{presence,openDialog,enabled,getPlayer}) {
     list.replaceChildren();
     for (const c of rows) {
       const me=c.id===self;
-      const li=node('li'),b=node('button'),label=node('div');
+      const li=node('li'),b=node('button'),board=boards[order];
       b.type='button';
-      b.className='appearance-option achievement-choice rank-entry';
+      b.className='rank-entry rank-columns';
+      b.dataset.place=c.rank;
       if (me) b.setAttribute('aria-current','true');
-      label.className='achievement-frame';
-      label.dataset.rarity=rarity(c.rank);
-      label.append(node('b',c.name));
-      b.append(label,node('small','Hạng '+c.rank+(me?' · Bạn':'')+' · '+(order==='power'?power(c):c.realm)));
+      b.append(node('b',c.rank),node('strong',c.name+(me?' · Bạn':'')),
+        node('small',boards[board.secondary].value(c)),node('span',board.value(c)));
       b.onclick=()=>select(c,b,me);
       li.append(b);
       list.append(li);

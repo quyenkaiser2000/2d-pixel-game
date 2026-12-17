@@ -56,6 +56,7 @@ import { defaultMap, maps } from './maps/index.js';
 import { dungeons } from './maps/dungeons.js';
 import {iceVeinMapId} from './maps/dong-bang-mach/layout.js';
 import { canEnterRetreat, retreatEntrance, retreatMapId } from './maps/cultivation-retreat.js';
+import { retreatInteraction } from './maps/tieu-vu/interactions.js';
 import { trainingForgeRecipe } from './quests/initiation-lessons.js';
 import { canCultivateTier, canStartAlchemyTraining, chapterOneKey, chapterOneView, featureUnlocked, recordFeatureControl, recordInitiationLesson, trainingArmorDefense } from './quests/chapter-one.js';
 import { calculateCombatPower } from './skills/combat-stats.js';
@@ -2971,7 +2972,11 @@ function tryLootInteract() {
     return true;
   }
   const points=availableItemPoints();
-  if (points.length>1 && !mountSite(points[0])) itemWorkspace.chooseInteraction(points.map(site=>({
+  const seat=retreatSeatChoice(points);
+  if (seat) itemWorkspace.chooseInteraction([{label:seat.label,run:()=>game?.interact?.()},...points.map(site=>({
+    label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
+  }))]);
+  else if (points.length>1 && !mountSite(points[0])) itemWorkspace.chooseInteraction(points.map(site=>({
     label:itemPointLabel(site), run:()=>interactWithItemPoint(site)
   })));
   else if (points.length) interactWithItemPoint(points[0]);
@@ -2984,9 +2989,24 @@ function tryLootInteract() {
   return true;
 }
 
+// Ở Linh Trì, phím E vẫn phải mở được Tu Vi dù đứng cạnh Giọt sương.
+function retreatSeatChoice(points) {
+  if (activeMap!==retreatMapId || !points.length || !game?.world.atCultivationSeat) return;
+  return retreatInteraction({points,inWater:atCultivationSeat(),lessonStep:chapterOneView(player).step}).seat;
+}
+
+hud.itemPointPrompt=found=>{
+  if (activeMap!==retreatMapId) return;
+  const points=retreatInteraction({points:found,lessonStep:chapterOneView(player).step}).points;
+  return {points,choice:points.length>1 || Boolean(retreatSeatChoice(points))};
+};
+
 function availableItemPoints() {
   const profile=craneProfile(player);
-  return nearbyItemPoints(activeMap,liveHero).filter(site=>{
+  const nearby=nearbyItemPoints(activeMap,liveHero);
+  const points=activeMap===retreatMapId
+    ? retreatInteraction({points:nearby,lessonStep:chapterOneView(player).step}).points : nearby;
+  return points.filter(site=>{
     const branch=groundBySite(site);
     if (branch) return branch.visibleSite(site,branch.activeRecord(player),liveHero.mounted??null);
     if (!craneSites.includes(site)) return true;
@@ -3119,7 +3139,7 @@ function showItemInteraction() {
     else {
       const points=availableItemPoints();
       const nearby=nearbyWildMountName();
-      if (points.length) label=points.length===1 || mountSite(points[0])
+      if (points.length) label=(points.length===1 && !retreatSeatChoice(points)) || mountSite(points[0])
         ? itemPointLabel(points[0]):'Chọn điểm tương tác';
       else if (hint || nearby) {
         craneHint=true;

@@ -32,8 +32,9 @@ export function ordersPage(p,near,shop,disabled,now) {
         <img src="./assets/ui/alchemy/${id}.png" alt="">
         <div><b>${name}</b> · ${owned?'Đã học':price+' cống hiến'}
         <small>${description}</small>${q?`<small>${qualityLabel(q)} · ${effectText(effect,q)}</small>`:''}</div>
-        ${!owned?button('learn','Học · '+price,id,merit<price):q?
-          button('use','Dùng ×1 / '+pillCount(p,id),id,!canUseFormula(p,item),q):'<strong>Chưa có đan</strong>'}
+        ${q?
+          button('use','Dùng ×1 / '+pillCount(p,id),id,!canUseFormula(p,item),q):owned?'<strong>Chưa có đan</strong>':''}
+        ${!owned?button('learn','Học · '+price,id,merit<price):''}
       </div>`;
     }).join('');
 }

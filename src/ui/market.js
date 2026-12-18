@@ -1,4 +1,4 @@
-import {marketItem,marketKinds,marketGrades,allowance,marketTax} from '../characters/market.js';
+import {marketItem,marketKinds,marketGrades,allowance,marketTax,pillPairLimit} from '../characters/market.js';
 import {showItemImage} from './equipment-panel.js';
 import {materialIcon} from './loot-icons.js';
 
@@ -18,6 +18,12 @@ function button(text,run,cls='') {
   node.onclick=run;
   return node;
 }
+const displayName=item=>item.pill?item.name+' · '+item.grade:item.name;
+function gradeLine(item,text) {
+  const line=el('small',text);
+  if (item.pill) line.dataset.pill=item.quality;
+  return line;
+}
 function icon(item) {
   if (!item) return el('span','◆');
   if (item.gear) {
@@ -29,7 +35,8 @@ function icon(item) {
   if (item.id.startsWith('pill:')) {
     const img=new Image();
     img.alt='';
-    img.src=new URL('../../assets/ui/alchemy/'+item.id.slice(5)+'.png',import.meta.url);
+    img.dataset.pill=item.quality;
+    img.src=new URL('../../assets/ui/alchemy/'+item.pill+'.png',import.meta.url);
     return img;
   }
   return materialIcon(item.id);
@@ -178,7 +185,8 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       const item=marketItem(m.item);
       for (const row of list.children) row.setAttribute('aria-pressed',String(row.dataset.id===m.id));
       info.replaceChildren(icon(item),el('h3',m.sold?'Bán thành công':'Mua thành công'),
-        el('b',m.qty+' × '+item.name),el('p','Đơn giá '+number(m.total/m.qty)+' LT'));
+        el('b',m.qty+' × '+displayName(item)),el('p','Đơn giá '+number(m.total/m.qty)+' LT'));
+      if (item.pill) info.append(gradeLine(item,item.description));
       if (m.sold) {
         info.append(el('p','Tổng '+number(m.total)+' LT · Thuế '+number(m.tax)+' LT'),
           el('b','Thực nhận '+number(m.total-m.tax)+' LT'),
@@ -195,7 +203,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       const row=button('',()=>{show(m);if (m.unread) load({read:m.id});},'mt-row');
       row.dataset.id=m.id;
       const subject=el('span',(m.sold?'Đã bán ':'Đã mua ')+item.name+' ×'+m.qty);
-      subject.append(el('small',new Date(m.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})));
+      subject.append(gradeLine(item,(item.pill?item.grade+' · ':'')+new Date(m.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})));
       row.append(icon(item),subject,el('small',m.unread?'Mới':''),el('b',(m.sold?'+':'−')+number(m.total-m.tax)+' LT'));
       list.append(row);
     }
@@ -241,9 +249,9 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       const copy=el('span',r.label??item.name);
       const sub=history?new Date(r.at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):
         mine?timeLeft(r.expires-now()):r.reason || item.grade+' · '+item.kind;
-      copy.append(el('small',sub));
+      copy.append(gradeLine(item,(item.pill && (history||mine)?item.grade+' · ':'')+sub));
       const value=history?historyLabels[r.action]:selling?'Có '+r.free:number(r.price)+' LT';
-      b.append(icon(item),copy,el('small',r.qty||r.count?'×'+(r.qty||r.count):''),el('b',value));
+      b.append(icon(item),copy,el('small',!selling && (r.qty||r.count)?'×'+(r.qty||r.count):''),el('b',value));
       list.append(b);
       if (list.childElementCount===1) select(b,r,item);
     }
@@ -260,6 +268,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     info.replaceChildren(icon(item),el('h3',r.label??item.name));
     info.scrollTop=0;
     const add=text=>info.append(el('p',text));
+    if (item?.pill) info.append(gradeLine(item,item.grade+' · '+item.description));
     if (tab==='history') {
       add(historyLabels[r.action]+(r.qty?' · '+r.qty+' món':''));
       if (r.stones) add((r.action==='claim'?'Linh thạch':'Tổng giá')+' · '+number(r.stones)+' LT');
@@ -267,7 +276,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
       return;
     }
     if (item?.gear) add(Object.entries(item.gear.stats).map(([k,v])=>(stats[k]??k)+' +'+v).join(' · '));
-    else if (item?.description) add(item.description);
+    else if (!item?.pill && item?.description) add(item.description);
     if (r.reason) return add(r.reason+' · Không thể đăng bán.');
     const buying=tab==='buy',relist=tab==='mine';
     if (relist && r.expires>now()) {
@@ -277,7 +286,11 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     }
     if (!buying && !view.slots) return add('Cần Luyện Khí tầng 5 để đăng bán.');
     const left=allowance(view.quota,item);
-    const available=buying?r.qty:Math.min(left,relist?r.qty:r.free);
+    if (buying && item.pill) {
+      add('Khóa bán lại · Còn '+r.buyLeft+'/'+pillPairLimit+' viên/24h mỗi người bán.');
+      if (!r.buyLeft) return;
+    }
+    const available=buying?Math.min(r.qty,r.buyLeft??r.qty):Math.min(left,relist?r.qty:r.free);
     const qty=input('Số lượng',relist?r.qty:1,available);
     qty.field.disabled=relist || available<=1;
     const price=input('Đơn giá',r.price??item.min,item.max,item.min);
@@ -285,7 +298,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     else {
       const prices=view.lots.filter(l=>l.item===item.id && l.qty && l.expires>now()).map(l=>l.price);
       add('Giá '+item.min+'–'+item.max+' LT · Thấp nhất '+(prices.length?Math.min(...prices)+' LT':'—'));
-      add('Có thể treo thêm '+left+' · Tối đa '+item.daily+' món cùng loại/ngày'+(item.gear?' · Trang bị '+view.quota.gearUsed+'/'+view.quota.gearLimit:''));
+      add('Có thể treo thêm '+left+' · Tối đa '+item.daily+(item.pill?' viên/ngày chung mọi phẩm':' món cùng loại/ngày')+(item.gear?' · Trang bị '+view.quota.gearUsed+'/'+view.quota.gearLimit:''));
       if (!left || relist && left<r.qty) return add('Không đủ hạn mức cho lô này.');
       info.append(price.box);
     }
@@ -293,7 +306,7 @@ export function bindMarket(dialog,{accounts,openDialog,enabled,apply,level,showS
     const submit=button(actions[action],()=>{
       const amount=qty.field.valueAsNumber,unit=price.field.valueAsNumber;
       ask({action,lot:r.id,key:r.id,price:unit,qty:amount},
-        actions[action]+' '+amount+' × '+item.name+' với giá '+unit+' LT/món? '+total.textContent+(buying?'':' · Ký gửi 24 giờ.'));
+        actions[action]+' '+amount+' × '+displayName(item)+' với giá '+unit+' LT/món? '+total.textContent+(buying?'':' · Ký gửi 24 giờ.'));
     },'mt-gold');
     function update() {
       const cost=qty.field.valueAsNumber*price.field.valueAsNumber;

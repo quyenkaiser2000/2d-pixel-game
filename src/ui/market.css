@@ -117,3 +117,15 @@
   #hud-navigator .minimap-tools button {width:32px;margin-inline-end:0}
   #hud-navigator .minimap-tools span {font-size:9px}
 }
+#market-dialog [data-pill="ha"] {--pill-color:#d9e4e5}
+#market-dialog [data-pill="trung"] {--pill-color:#82eabb}
+#market-dialog [data-pill="thuong"] {--pill-color:#c7aeff}
+#market-dialog [data-pill="cuc"] {--pill-color:#ffcb67}
+#market-dialog img[data-pill] {border-color:var(--pill-color);box-shadow:inset 0 0 9px color-mix(in srgb,var(--pill-color) 25%,transparent)}
+#market-dialog small[data-pill] {color:var(--pill-color)}
+.mt-info small[data-pill] {display:block;line-height:1.35;font-size:.94em}
+@media (max-height:480px) {
+  .mt-info:has(img[data-pill]) {line-height:1.15}
+  .mt-info small[data-pill] {line-height:1.2}
+  .mt-info:has(img[data-pill]) :is(label,button,p,b) {margin-block:2px}
+}

@@ -1,6 +1,6 @@
 import {equipmentMaterials,baseItemId,getEquipmentItem,getEnhancementLevel} from './equipment.js';
 import {forgeSalePrice,forgeBoosters} from './equipment-crafting.js';
-import {alchemyMaterials,pillRecipes} from './alchemy.js';
+import {alchemyMaterials,pillRecipes,pillQualities,pillGrades,pillCount,effectText} from './alchemy.js';
 import {fieldSupplyById} from './field-supplies.js';
 
 export const marketSlots=level=>level>=11?10:level>=9?7:level>=7?5:level>=5?3:0;
@@ -25,13 +25,38 @@ band(4,14,6,'alchemy:core alchemy:frost');
 band(4,16,8,'hoi-xuan-tan hoi-khi-tan duong-tuc-tan chi-huyet-tan on-mach-dan thanh-nhiet-dan ti-doc-dan');
 band(6,22,5,'don-hanh-phu hoi-tong-phu linh-hoa-dang khinh-hanh-phu tu-linh-huong dan-yeu-huong');
 band(10,35,4,'dai-hoi-xuan-dan hai-linh-khi-dan lam-trieu-tan');
-band(5,22,5,'pill:so-ky');
-band(10,40,4,'pill:trung-ky');
-band(18,65,2,'pill:hau-ky pill:ho-mach');
-band(35,100,1,'pill:truc-co');
+// Giá mỗi viên theo thứ tự Hạ, Trung, Thượng, Cực. Cả bốn phẩm dùng chung hạn mức.
+const pillCatalog=new Map();
+function pricePill(id,daily,...prices) {
+  const recipe=pillRecipes.find(r=>r.id===id);
+  const family='pill:'+id;
+  for (const [i,{id:quality,label}] of pillQualities.entries()) {
+    // Lô hàng và thư trước 6.5 chỉ có mã loại, không lưu phẩm chất.
+    const key=i===0?family:family+':'+quality;
+    const [min,max]=prices[i];
+    const base={
+      surplus:'Dùng khi tiến tầng Luyện Khí.',
+      foundation:'Dùng khi đột phá Trúc Cơ.',
+      guard:'Giữ tu vi nếu đột phá Trúc Cơ thất bại.'
+    }[recipe.effect];
+    const description=[base,effectText(recipe.effect,quality)].filter(Boolean).join(' · ');
+    pillCatalog.set(key,{id:key,family,pill:id,quality,grade:label,name:recipe.name,kind:'Đan dược',
+      description,min,max,daily});
+  }
+}
+pricePill('so-ky',5,[5,22],[12,30],[20,42],[32,60]);
+pricePill('trung-ky',4,[10,40],[22,53],[36,72],[55,98]);
+pricePill('hau-ky',2,[18,65],[36,82],[58,108],[85,145]);
+pricePill('ho-mach',2,[18,65],[38,88],[62,115],[95,160]);
+pricePill('truc-co',1,[35,100],[65,135],[100,180],[150,240]);
+pricePill('tu-khi',5,[6,16],[10,22],[16,30],[23,40]);
+pricePill('ngung-than',3,[10,26],[18,36],[26,48],[38,68]);
+pricePill('thanh-tam',2,[16,38],[26,52],[40,70],[58,98]);
+export const pillPairLimit=3;
+export const marketFamily=id=>pillCatalog.get(id)?.family??id;
 export const dailyUnits=marketSlots;
 export function allowance(quota,item) {
-  return Math.max(0,Math.min(quota.limit-quota.used,item.daily-(quota.items[item.id]??0),
+  return Math.max(0,Math.min(quota.limit-quota.used,item.daily-(quota.items[marketFamily(item.id)]??0),
     item.gear?quota.gearLimit-quota.gearUsed:Infinity));
 }
 const rare=new Set(['cuc-linh-tuy','phu-ho-ren','vay-con-to','dung-hoa-tam','bang-mach-tinh-hach','lien-tam-chau','an-chuyen-ren']);
@@ -41,6 +66,7 @@ const labels=['Hạ phẩm','Trung phẩm','Thượng phẩm','Cực phẩm'];
 export const marketKinds=['Trang bị','Đan dược','Linh thảo','Khoáng thạch','Nguyên liệu','Vật tư'];
 export const marketGrades=labels;
 export function marketItem(id) {
+  if (pillCatalog.has(id)) return pillCatalog.get(id);
   const gear=getEquipmentItem(id);
   if (gear) {
     const floor=forgeSalePrice(gear);
@@ -48,15 +74,13 @@ export function marketItem(id) {
       min:floor,max:floor*(gear.minimumTier?8:5),daily:1,gear};
   }
   const supply=fieldSupplyById.get(id);
-  const pill=pillRecipes.find(p=>'pill:'+p.id===id && p.id!=='nhap-mon');
   const herb=id.startsWith('alchemy:') && Object.hasOwn(alchemyMaterials,id.slice(8)) && alchemyMaterials[id.slice(8)];
   const material=materials.get(id)??forgeBoosters.find(b=>b.id===id);
-  if (!limits.has(id) || !(pill || herb || supply || material)) return;
-  const kind=pill || supply && /-(dan|tan)$/.test(id)?'Đan dược':supply?'Vật tư':
+  if (!limits.has(id) || !(herb || supply || material)) return;
+  const kind=supply && /-(dan|tan)$/.test(id)?'Đan dược':supply?'Vật tư':
     herbs.has(id)?'Linh thảo':ores.has(id)?'Khoáng thạch':'Nguyên liệu';
-  const grade=pill?({ 'so-ky':0,'trung-ky':1,'hau-ky':2,'ho-mach':2,'truc-co':3 })[pill.id]:
-    rare.has(id)?2:supply || id==='alchemy:core' || id==='alchemy:frost' || id==='linh-thiet'?1:0;
-  return {id,name:herb||pill?.name||supply?.name||material.label,kind,grade:labels[grade],
+  const grade=rare.has(id)?2:supply || id==='alchemy:core' || id==='alchemy:frost' || id==='linh-thiet'?1:0;
+  return {id,name:herb||supply?.name||material.label,kind,grade:labels[grade],
     description:supply?.description||material?.source||'Đan Phòng',...limits.get(id)};
 }
 export function marketStock(player) {
@@ -68,9 +92,24 @@ export function marketStock(player) {
   for (const id of Object.keys(e.materials)) add(id,e.materials,id);
   for (const {id} of forgeBoosters) add(id,e.materials,id);
   for (const key of Object.keys(alchemyMaterials)) add('alchemy:'+key,c.initiation.alchemy.materials,key);
-  for (const {id} of pillRecipes) {
-    if (id==='truc-co') add('pill:'+id,c,'breakthroughPills');
-    else add('pill:'+id,c.initiation.alchemy.pills,id);
+  for (const [key,{pill,quality}] of pillCatalog) {
+    stock.set(key,{
+      get count(){return pillGrades(player,pill)[quality];},
+      get total(){return pillCount(player,pill);},
+      set count(value) {
+        const a=c.initiation.alchemy;
+        const grades=pillGrades(player,pill);
+        const total=pillCount(player,pill)+value-grades[quality];
+        grades[quality]=value;
+        if (pill==='truc-co') c.breakthroughPills=total;
+        else a.pills[pill]=total;
+        // Chỉ lưu phẩm cao hơn Hạ. Chuẩn hóa cả dữ liệu cũ trước khi tăng tổng.
+        const kept=Object.fromEntries(Object.entries(grades).filter(([q,n])=>q!=='ha' && n>0));
+        a.graded??={};
+        if (Object.keys(kept).length) a.graded[pill]=kept;
+        else delete a.graded[pill];
+      }
+    });
   }
   for (const id of e.inventory) stock.set(id,{count:1});
   return stock;

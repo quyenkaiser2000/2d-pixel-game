@@ -1,3 +1,4 @@
+import {pillGrades,pillRecipes,pillQualities} from '../src/characters/alchemy.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtemp,rm,readdir,readFile} from 'node:fs/promises';
@@ -6,7 +7,7 @@ import {join} from 'node:path';
 import {openAccountStore} from '../scripts/account-store.mjs';
 import {openPostgresAccountStore} from '../scripts/pg-account-store.mjs';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {marketSlots,listingDuration} from '../src/characters/market.js';
+import {marketItem,marketStock,marketSlots,listingDuration} from '../src/characters/market.js';
 import {equipmentItems} from '../src/characters/equipment.js';
 const tab='a'.repeat(36);
 async function fixture(t,postgres=false) {
@@ -221,4 +222,74 @@ for (const pg of [false,true]) test('Thư Phường Thị · riêng tư, đọc 
   assert.equal((await a.run({action:'claim'})).status,200);
   assert.equal((await mail(a)).unread,0);
   assert.equal((await a.view()).balance,513);
+});
+
+test('Mỗi đan phương có bốn khung giá, chuyển đúng phẩm kể cả kho Trúc Cơ riêng',()=>{
+  const {player}=restorePlayer({});
+  const stock=marketStock(player);
+  for (const recipe of pillRecipes.filter(r=>!r.tutorial)) {
+    let min=0,max=0;
+    for (const q of pillQualities) {
+      const key='pill:'+recipe.id+(q.id==='ha'?'':':'+q.id);
+      const item=marketItem(key);
+      assert.equal(item.grade,q.label);
+      assert.ok(item.min>min && item.max>max && item.max>=item.min && item.description);
+      min=item.min;
+      max=item.max;
+      stock.get(key).count+=2;
+    }
+    stock.get('pill:'+recipe.id+':thuong').count--;
+    assert.deepEqual(pillGrades(player,recipe.id),{ha:2,trung:2,thuong:1,cuc:2});
+  }
+  assert.equal(player.cultivation.breakthroughPills,7);
+  assert.equal(marketItem('pill:nhap-mon'),undefined);
+  assert.equal(marketItem('pill:truc-co:fake'),undefined);
+});
+
+for (const pg of [false,true]) test('Đan ký gửi · đúng phẩm khi mua lẻ, nhận thư, thu hồi và khóa bán lại '+(pg?'Postgres':'SQLite'),async t=>{
+  const {user,store}=await fixture(t,pg);
+  const a=await user('maker',9,p=>{
+    const alchemy=p.cultivation.initiation.alchemy;
+    alchemy.pills['thanh-tam']=4;
+    alchemy.graded['thanh-tam']={cuc:2,thuong:1};
+  });
+  const b=await user('buyer',7);
+  const key='pill:thanh-tam:cuc',cmd={action:'sell',key,price:70,qty:2};
+  const grades=async u=>pillGrades(restorePlayer((await u.read()).progress).player,'thanh-tam');
+  for (const change of [{price:57},{price:99},{qty:3},{key:'pill:thanh-tam:trung'}]) {
+    assert.equal((await a.run({...cmd,...change})).status,409);
+  }
+  assert.equal((await a.run(cmd)).status,200);
+  assert.deepEqual(await grades(a),{ha:1,trung:0,thuong:1,cuc:0});
+  assert.equal((await a.run({...cmd,key:'pill:thanh-tam',price:20,qty:1})).status,409);
+  const lot=(await b.view()).lots[0].id;
+  assert.equal((await b.run({action:'buy',lot,price:70,qty:1})).status,200);
+  assert.deepEqual(await grades(b),{ha:0,trung:0,thuong:0,cuc:1});
+  assert.ok(!(await b.view()).bag.some(r=>r.id===key));
+  assert.equal((await b.run({...cmd,qty:1})).status,409);
+  for (const u of [a,b]) {
+    const inbox=await store.market(u.hash,tab,{action:'mail',read:'all'});
+    assert.equal(inbox.messages[0].item,key);
+  }
+  assert.equal((await a.run({action:'cancel',lot})).status,200);
+  assert.equal((await a.view()).quota.items['pill:thanh-tam'],1);
+  assert.equal((await a.run({action:'claim'})).status,200);
+  assert.deepEqual(await grades(a),{ha:1,trung:0,thuong:1,cuc:1});
+  assert.equal((await a.run({...cmd,qty:1})).status,200);
+  assert.equal((await a.view()).quota.items['pill:thanh-tam'],2);
+});
+
+test('Giới hạn mua cùng người bán cộng dồn nhiều loại đan và nhiều lô',async t=>{
+  const {user}=await fixture(t);
+  const a=await user('seller',9,p=>Object.assign(p.cultivation.initiation.alchemy.pills,{'so-ky':4,'tu-khi':2}));
+  const b=await user('buyer',7);
+  for (const key of ['pill:so-ky','pill:tu-khi']) assert.equal((await a.run({...sale,key,qty:2})).status,200);
+  const [first,second]=(await b.view()).lots;
+  const buy=(lot,qty)=>b.run({action:'buy',lot:lot.id,qty,price:7});
+  assert.equal((await buy(first,2)).status,200);
+  assert.equal((await b.view()).lots.find(l=>l.id===second.id).buyLeft,1);
+  assert.equal((await buy(second,2)).status,409);
+  assert.equal((await buy(second,1)).status,200);
+  assert.equal((await buy(second,1)).status,409);
+  assert.equal((await b.view()).balance,479);
 });

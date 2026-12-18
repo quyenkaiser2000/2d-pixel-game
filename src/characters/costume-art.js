@@ -10,11 +10,11 @@ const requests=new WeakMap();
 // Sheets a player's sword-stance look is drawn from. The plain male look needs none.
 export function costumeArtKeys(player) {
   if (!player) return [];
-  if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack','azureIdle'] : [];
+  if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack','azureIdle','azureMove','azureExtra','azureReaction'] : [];
   if (player.appearance!=='female') return [];
   if (player.skin==='thanh-lien') return Object.keys(lotusFiles);
   if (player.skin==='nguyet-hoa') return ['heroineMoon','heroineMoonAttack'];
-  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle'];
+  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle','heroineBambooMove','heroineBambooExtra','heroineBambooReaction'];
   return ['heroine','heroineAttack'];
 }
 
@@ -58,4 +58,10 @@ export async function loadCostumeArt(atlases,files) {
   const missing=Object.entries(files).filter(([key])=>!atlases[key]);
   if (!missing.length) return;
   Object.assign(atlases,await loadAtlases(Object.fromEntries(missing)));
+}
+
+// Mount previews only need the seated pose, never the full combat set.
+export function riderFiles(player) {
+  const key=costumeArtKeys(player).find(name=>name.endsWith('Extra'));
+  return key ? {[key]:costumeArtFiles[key]} : {};
 }

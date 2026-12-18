@@ -1,4 +1,5 @@
 import os
+from costume_observer import TRACK_FRAMES
 from playwright.sync_api import expect, sync_playwright
 
 from heroine_skin_smoke import equip_skin, login, serve_game
@@ -7,8 +8,9 @@ OBSERVE_SPRITES = """() => {
   window.drawnCharacterSheets = new Set();
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function(source, ...args) {
-    if (this.canvas.id === 'world' && args.length === 8 && source.src) {
-      drawnCharacterSheets.add(new URL(source.src).pathname);
+    const [sheet,rect]=sourceFrame(source,args);
+    if (this.canvas.id === 'world' && rect.length === 8 && sheet.src) {
+      drawnCharacterSheets.add(new URL(sheet.src).pathname);
     }
     return drawImage.call(this, source, ...args);
   };
@@ -16,7 +18,7 @@ OBSERVE_SPRITES = """() => {
 
 
 def observe_character(page, url, username, name):
-    page.add_init_script(f'({OBSERVE_SPRITES})()')
+    page.add_init_script(f'({TRACK_FRAMES})(); ({OBSERVE_SPRITES})()')
     login(page, url, username)
     expect(page.locator('#hero-name')).to_have_text(name)
 
@@ -38,13 +40,13 @@ def run():
 
         equip_skin(male, 'lam-phong')
         equip_skin(female, 'truc-anh')
-        wait_for_sheet(female, 'lam-phong/chuyen-dong.webp')
-        wait_for_sheet(male, 'nu-kiem-tu/truc-anh.webp')
+        wait_for_sheet(female, 'lam-phong/dung-288.webp')
+        wait_for_sheet(male, 'nu-kiem-tu/truc-anh-dung-288.webp')
 
         # Reconnect with skins already equipped, without an equip request in either new socket.
         female.reload()
-        wait_for_sheet(female, 'lam-phong/chuyen-dong.webp')
-        wait_for_sheet(female, 'nu-kiem-tu/truc-anh.webp')
+        wait_for_sheet(female, 'lam-phong/dung-288.webp')
+        wait_for_sheet(female, 'nu-kiem-tu/truc-anh-dung-288.webp')
         assert not female.evaluate('drawnCharacterSheets.has("/assets/characters/nu-kiem-tu/mac-dinh.webp")')
         browser.close()
     print('Hai tài khoản thấy đúng Lam Phong và Trúc Ảnh khi đổi skin và tải lại.')

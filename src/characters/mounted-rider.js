@@ -1,3 +1,4 @@
+import {robeSheets,drawRobeRider} from './robe-poses.js';
 // Row order: front, down-right, right, up-right, back, up-left, left, down-left.
 const riderSkins={'nu-kiem-tu':0,'thanh-van':1,'nguyet-hoa':2,'truc-anh':3,'lam-phong':4};
 const riderSize=64;
@@ -27,6 +28,16 @@ function deerRiderClip(skin,heading) {
 }
 
 export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) {
+  const robes=robeSheets(atlases,player);
+  if (robes?.extra) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(row>4?-scale:scale,scale);
+    if (row!==0 && row!==4) ctx.rotate(lean);
+    drawRobeRider(ctx,robes,Math.min(row,8-row));
+    ctx.restore();
+    return;
+  }
   const skin=riderSkins[player.skin]??(player.appearance==='female'?0:1);
   // The idle sheet contains three right-facing angles per skin, anchored at the
   // same hip as the gallop. The straight front and back poses are already upright.

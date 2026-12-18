@@ -57,14 +57,20 @@ export const lotusFiles = {
 export const costumeArtFiles = {
   ...lotusFiles,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
+  azureMove: new URL('../../assets/characters/lam-phong/move-288.webp', import.meta.url).href,
+  azureReaction: new URL('../../assets/characters/lam-phong/reaction-288.webp', import.meta.url).href,
+  azureExtra: new URL('../../assets/characters/lam-phong/extra-288.webp', import.meta.url).href,
   azureIdle: new URL('../../assets/characters/lam-phong/dung-288.webp', import.meta.url).href,
-  azureMotion: new URL('../../assets/characters/lam-phong/chuyen-dong.webp', import.meta.url).href,
-  azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,
+  azureMotion: new URL('../../assets/characters/lam-phong/walk-288.webp', import.meta.url).href,
+  azureAttack: new URL('../../assets/characters/lam-phong/fight-288.webp', import.meta.url).href,
   heroine: new URL('../../assets/characters/nu-kiem-tu/mac-dinh.webp', import.meta.url).href,
   heroineMoon: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa.webp', import.meta.url).href,
+  heroineBambooMove: new URL('../../assets/characters/nu-kiem-tu/truc-anh-move-288.webp', import.meta.url).href,
+  heroineBambooReaction: new URL('../../assets/characters/nu-kiem-tu/truc-anh-reaction-288.webp', import.meta.url).href,
+  heroineBambooExtra: new URL('../../assets/characters/nu-kiem-tu/truc-anh-extra-288.webp', import.meta.url).href,
   heroineBambooIdle: new URL('../../assets/characters/nu-kiem-tu/truc-anh-dung-288.webp', import.meta.url).href,
-  heroineBamboo: new URL('../../assets/characters/nu-kiem-tu/truc-anh.webp', import.meta.url).href,
+  heroineBamboo: new URL('../../assets/characters/nu-kiem-tu/truc-anh-walk-288.webp', import.meta.url).href,
   heroineAttack: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-chem.webp', import.meta.url).href,
   heroineMoonAttack: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-chem.webp', import.meta.url).href,
-  heroineBambooAttack: new URL('../../assets/characters/nu-kiem-tu/truc-anh-chem.webp', import.meta.url).href
+  heroineBambooAttack: new URL('../../assets/characters/nu-kiem-tu/truc-anh-fight-288.webp', import.meta.url).href
 };

@@ -19,7 +19,7 @@ import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.j
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
 import {loadMountArt,mountArtKeys} from './characters/mount-art.js';
-import {loadCostumeArt,ownCostumeFiles} from './characters/costume-art.js';
+import {loadCostumeArt,ownCostumeFiles,riderFiles} from './characters/costume-art.js';
 import {kunReady} from './characters/kun-art.js';
 import {tigerReady} from './characters/tiger-loader.js';
 import {isTiger} from './characters/mounts.js';
@@ -820,7 +820,7 @@ const showFeature = bindFeatureDialog(featureDialog, {
   async setAppearance(skin) {
     if (!liveHero || pendingMap || !isCharacterSkin(player.appearance, skin)) return false;
     const selectedPlayer = player;
-    const mountedArt = [conMount.id,kunMountIds[4]].includes(liveHero.mounted) ? preloadConPair({...player,skin}) : undefined;
+    const mountedArt = [conMount.id,kunMountIds[4]].includes(liveHero.mounted) && !Object.keys(riderFiles({...player,skin})).length ? preloadConPair({...player,skin}) : undefined;
     const costumeArt = currentAtlases ? loadCostumeArt(currentAtlases,ownCostumeFiles({...player,skin})).catch(()=>{}) : undefined;
     const character = await accounts.setCharacterSkin(skin);
     await mountedArt;
@@ -1446,7 +1446,7 @@ async function toggleMount(fromPanel = false, selected) {
   if (boarding && (mount===conMount.id || mount===kunMountIds[4])) {
     mounting = true;
     try {
-      if (!await preloadConPair(avatar)) return false;
+      if (!Object.keys(riderFiles(avatar)).length && !await preloadConPair(avatar)) return false;
     } finally {
       mounting = false;
     }

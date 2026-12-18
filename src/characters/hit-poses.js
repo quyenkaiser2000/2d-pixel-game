@@ -1,3 +1,5 @@
+import {robeSheets,robeView,facingLeft} from './robe-poses.js';
+import {drawCostumeFrame} from './costume-frame.js';
 import {canvas, clamp} from '../engine/pixels.js';
 
 // Complete illustrated frames in pvp-hit-poses.webp, in the order used by pack-hit-sprites.py.
@@ -44,15 +46,27 @@ export function swordHitDisplacement(hit,age,remaining) {
   return peak*(1-(1-u)**3)*v*v*(3-2*v);
 }
 
-export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
+export function createHitPoseRenderer(ctx, atlas, hero, drawBlade, atlases={}) {
   let tint;
   return function drawHitPose(hit, age, remaining, flashAge, reduced, weapon) {
     const {appearance,skin}=hero.player;
     const costume=costumeRows[skin] ?? (appearance === 'female' ? 1 : 0);
     const style=hero.bodyStance ? 5 : costume;
     const column=reactionFrame(hit,age,remaining);
-    const sx=column*frameWidth*density, sy=style*frameHeight*density;
-    const width=frameWidth*density, height=frameHeight*density;
+    const art=!hero.bodyStance && robeSheets(atlases,hero.player);
+    const custom=art?.extra && art.reaction && art.move;
+    let sheet=atlas, width=frameWidth*density, height=frameHeight*density;
+    let sx=column*width, sy=style*height;
+    let dest=[-anchorX,-anchorY,frameWidth,frameHeight];
+    if (custom) {
+      const [action,cell]=[['extra',3],['move',0],['reaction',0],['reaction',1],['move',0],['reaction',1]][column];
+      sheet=art[action];
+      width=288;
+      height=336;
+      sx=cell*width;
+      sy=robeView(hero.direction)*height;
+      dest=[-48,-98,96,112].map(v=>v*art.scale);
+    }
 
     const distance=hit.down ? (remaining<150 ? 18*remaining/150 : 8+10*Math.min(1,age/65))
       : (hit.heavy ? 19 : hit.pulse ? 8 : 13)*Math.min(1,.55+age/52)*clamp(remaining/100,0,1);
@@ -60,22 +74,26 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
     const move=sword ? (reduced ? 0 : swordHitDisplacement(hit,age,remaining)) : distance*(reduced ? .6 : 1);
     ctx.save();
     ctx.translate(Math.round(hit.axis.x*move),Math.round(hit.axis.y*move));
-    const flip=(hit.axis.x || hit.axis.y)<0;
+    const flip=custom ? facingLeft(hero.direction) : (hit.axis.x || hit.axis.y)<0;
     if (flip) ctx.scale(-1,1);
     ctx.imageSmoothingEnabled=false;
-    if (sword) {
+    if (sword && !custom) {
       const [x,y]=(flip ? nearHand : farHand)[costume][column];
       const angle=(flip ? nearAngles : farAngles)[column];
       // Draw beneath the whole sprite so the painted hand covers the hilt.
       drawBlade(ctx,x,y,Math.cos(angle),Math.sin(angle),weapon);
     }
-    ctx.drawImage(atlas,sx,sy,width,height,-anchorX,-anchorY,frameWidth,frameHeight);
+    if (custom) {
+      ctx.save();
+      drawCostumeFrame(ctx,sheet,sx,sy,width,height,...dest);
+      ctx.restore();
+    } else ctx.drawImage(sheet,sx,sy,width,height,...dest);
 
     const flashDuration=hit.heavy ? 105 : hit.pulse ? 72 : 83;
     if (flashAge<flashDuration) {
-      tint ??= canvas(width,height).getContext('2d');
+      if (tint?.canvas.width!==width) tint=canvas(width,height).getContext('2d');
       tint.clearRect(0,0,width,height);
-      tint.drawImage(atlas,sx,sy,width,height,0,0,width,height);
+      tint.drawImage(sheet,sx,sy,width,height,0,0,width,height);
       tint.globalCompositeOperation='source-in';
       tint.fillStyle=flashAge<36 ? '#fff9e5' : '#ffd099';
       tint.fillRect(0,0,width,height);
@@ -84,7 +102,7 @@ export function createHitPoseRenderer(ctx, atlas, hero, drawBlade) {
       const peak=reduced ? .34 : hit.pulse ? .65 : sword ? .75 : .98;
       const strength=flashAge<36 ? 1 : .72*(1-(flashAge-36)/(flashDuration-36));
       ctx.globalAlpha*=peak*strength;
-      ctx.drawImage(tint.canvas,-anchorX,-anchorY,frameWidth,frameHeight);
+      ctx.drawImage(tint.canvas,...dest);
     }
     ctx.restore();
   };

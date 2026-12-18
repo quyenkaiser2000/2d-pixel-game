@@ -1,3 +1,4 @@
+import {drawRobe,robeSheets} from './robe-poses.js';
 import { walkCycleFrame } from './swordsman-walk-art.js';
 
 // Match one source texel to one canvas pixel at the game's default 3× render scale.
@@ -24,7 +25,13 @@ export function talismanWalkPose(stride) {
   return walkFrames[walkCycleFrame(stride)];
 }
 
-export function drawTalismanPose(ctx, sheet, player, direction, pose) {
+export function drawTalismanPose(ctx, sheet, player, direction, pose, atlases={}) {
+  const art=robeSheets(atlases,player);
+  if (art?.reaction && art.move && art.extra) {
+    const frames=[['reaction',2],['reaction',2],['reaction',3],['move',2],
+      ['move',1],['extra',1],['extra',0],['reaction',3]];
+    return drawRobe(ctx,art,direction,...frames[pose]);
+  }
   const [view, mirror] = views[direction] ?? views[2];
   const block = costumeBlock.get(player.skin) ?? (player.appearance === 'female' ? 0 : 1);
   const row = block * 5 + view;

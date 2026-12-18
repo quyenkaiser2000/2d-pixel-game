@@ -1,3 +1,4 @@
+import {robeSheets} from './robe-poses.js';
 import {drawKunRider} from './mounted-rider.js';
 import {createKunMotion} from './kun-motion.js';
 import {kunMountIds} from './kun.js';
@@ -76,7 +77,7 @@ export function createConRenderer(ctx, atlases) {
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
     if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
-    const paired = withRider && conPairImage(player);
+    const paired = withRider && !robeSheets(atlases,player)?.extra && conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
       const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);

@@ -47,9 +47,9 @@ test('Mirrored attacks retain direction and enlarged pixel art bypasses resampli
   assert.deepEqual(tilted.draw,[sheet,216,0,216,192,-36,-52,72,64]);
 });
 
-test('Lam Phong uses the 288px front idle without shifting the feet or changing walk frames',()=>{
-  const ctx={...context(6),save(){},restore(){}};
-  const azureMotion={naturalWidth:2304,naturalHeight:1344};
+test('Lam Phong uses the 288px front idle with the same foot anchor as walking',()=>{
+  const ctx={...context(6),save(){},restore(){},scale(){}};
+  const azureMotion={naturalWidth:1152,naturalHeight:1680};
   const azureIdle={naturalWidth:288,naturalHeight:336};
   const art=createHeroineArt(ctx,{azureMotion,azureIdle},{appearance:'male',skin:'lam-phong'});
   art.drawWalkingHero(2,0);
@@ -62,9 +62,9 @@ test('Lam Phong uses the 288px front idle without shifting the feet or changing 
   assert.equal(ctx.draw[0],azureMotion);
 });
 
-test('Trúc Ảnh uses the new sword and idle anchors only while facing forward at rest',()=>{
-  const ctx={...context(7),save(){},restore(){}};
-  const heroineBamboo={naturalWidth:2304,naturalHeight:1344};
+test('Trúc Ảnh keeps the same front blade alignment while walking',()=>{
+  const ctx={...context(7),save(){},restore(){},scale(){}};
+  const heroineBamboo={naturalWidth:1152,naturalHeight:1680};
   const heroineBambooIdle={naturalWidth:288,naturalHeight:336};
   const player={appearance:'female',skin:'truc-anh'};
   let blade;
@@ -77,7 +77,58 @@ test('Trúc Ảnh uses the new sword and idle anchors only while facing forward 
   art.drawWalkingHero(2,7,'sword',1);
   assert.deepEqual(ctx.transform,anchor);
   assert.equal(ctx.draw[0],heroineBamboo);
-  assert.deepEqual(blade,[-16,-30,-33,-10].map(v=>v*.47));
+  assert.deepEqual(blade,[-17,-29,-33,-8].map(v=>v*.47));
   art.drawWalkingHero(-3,0);
   assert.equal(ctx.draw[0],heroineBamboo);
+});
+
+test('Both robes use 288 × 336 frames for every heading and attack phase',async()=>{
+  const {costumeArtKeys}=await import('../src/characters/costume-art.js');
+  const {drawTalismanPose}=await import('../src/characters/talisman-poses.js');
+  const {drawMountedRider}=await import('../src/characters/mounted-rider.js');
+  const {createHitPoseRenderer}=await import('../src/characters/hit-poses.js');
+  const directions=[2,3,1,4,-2,-3,-1,-4];
+  const player={};
+  const atlases={};
+  let view,mirror,draws=0;
+  const ctx={...context(8),save(){},restore(){},translate(){},rotate(){},
+    scale(x){if (x<0) mirror=true;},
+    drawImage(sheet,x,y,w,h){
+      assert.ok(sheet?.name);
+      assert.deepEqual([w,h],[288,336]);
+      assert.equal(y,view*h);
+      assert.equal(x%w,0);
+      assert.ok(x>=0 && x+w<=sheet.naturalWidth);
+      assert.equal(mirror, directions.indexOf(hero.direction)>4);
+      mirror=false;
+      draws++;
+    }
+  };
+  const hero={player};
+  const art=createHeroineArt(ctx,atlases,player);
+  const hit=createHitPoseRenderer(ctx,null,hero,()=>assert.fail('unexpected legacy sword'),atlases);
+  for (const [appearance,skin] of [['male','lam-phong'],['female','truc-anh']]) {
+    Object.assign(player,{appearance,skin});
+    for (const name of costumeArtKeys(player)) {
+      atlases[name]={name,naturalWidth:name.endsWith('Idle')?288:name.endsWith('Attack')?1728:1152};
+    }
+    for (const [row,d] of directions.entries()) {
+      hero.direction=d;
+      view=Math.min(row,8-row);
+      mirror=false;
+      for (const stride of [0,1,7,14,21]) art.drawWalkingHero(d,stride);
+      for (const progress of [.05,.4,.9]) {
+        art.drawJumpPose(d,progress);
+        art.drawDashPose(d,progress);
+      }
+      for (let phase=0;phase<4;phase++) {
+        art.drawMeditation(d,phase);
+        for (let combo=0;combo<3;combo++) art.drawAttackPose(d,combo,phase);
+      }
+      for (let pose=0;pose<8;pose++) drawTalismanPose(ctx,null,player,d,pose,atlases);
+      drawMountedRider(ctx,atlases,player,row,0,0,0);
+      for (const age of [0,50,100,180,225,270]) hit({down:300,axis:{x:1,y:0}},age,300-age,120,false);
+    }
+  }
+  assert.equal(draws,2*8*42);
 });

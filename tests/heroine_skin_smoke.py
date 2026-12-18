@@ -1,4 +1,5 @@
 import os
+from costume_observer import TRACK_FRAMES
 import re
 import subprocess
 from contextlib import contextmanager
@@ -17,16 +18,17 @@ OBSERVE_HEROINE = """() => {
   window.smoothedHeroine = false;
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
-    const sheet = image.src?.split('/nu-kiem-tu/')[1];
-    if (this.canvas.id === 'world' && sheet && args.length === 8) {
-      const [x, y, width, height] = args;
+    const [source,rect]=sourceFrame(image,args);
+    const sheet = source.src?.split('/nu-kiem-tu/')[1];
+    if (this.canvas.id === 'world' && sheet && rect.length === 8) {
+      const [x, y, width, height] = rect;
       const mirrored = this.getTransform().a < 0;
       window.lastHeroineFrame = [sheet, y / height, x / width, mirrored].join(':');
       window.heroineFrames.add(window.lastHeroineFrame);
       // The translucent copies behind Xuyên Tuyết use its windup column.
       if (sheet.endsWith('-chem.webp') && this.globalAlpha > .25 && attackSequence.at(-1) !== lastHeroineFrame)
         attackSequence.push(lastHeroineFrame);
-      window.heroineSheets.set(sheet, image);
+      window.heroineSheets.set(sheet, source);
       window.smoothedHeroine ||= this.imageSmoothingEnabled;
     }
     return drawImage.call(this, image, ...args);
@@ -145,9 +147,13 @@ def equip_skin(page, skin):
 
 
 def check_desktop_moves(page, move_sheet, attack_sheet):
+    new = move_sheet.endswith('-288.webp')
     page.keyboard.press('KeyV')
     expect(page.locator('#hud-meditate')).to_have_attribute('aria-pressed', 'true')
-    wait_for_frames(page, move_sheet, 0, range(12, 16))
+    if new:
+        wait_for_frames(page, 'truc-anh-extra-288.webp', 0, [0])
+    else:
+        wait_for_frames(page, move_sheet, 0, range(12, 16))
     page.keyboard.press('KeyV')
     expect(page.locator('#hud-meditate')).to_have_attribute('aria-pressed', 'false')
 
@@ -161,11 +167,14 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
         for key in keys:
             page.keyboard.down(key)
         try:
-            wait_for_frames(page, move_sheet, row, range(1, 5))
+            if new:
+                wait_for_frames(page, move_sheet, min(row, 8-row), range(1, 4), mirrored=row>4)
+            else:
+                wait_for_frames(page, move_sheet, row, range(1, 5))
         finally:
             for key in keys:
                 page.keyboard.up(key)
-        page.wait_for_function('window.lastHeroineFrame?.endsWith(":0:false")')
+        page.wait_for_function('mirror => window.lastHeroineFrame?.endsWith(":0:" + mirror)', arg=new and row>4)
 
     page.keyboard.down('KeyS')
     page.keyboard.down('KeyA')
@@ -174,66 +183,81 @@ def check_desktop_moves(page, move_sheet, attack_sheet):
     finally:
         page.keyboard.up('KeyS')
         page.keyboard.up('KeyA')
-    wait_for_frames(page, move_sheet, 7, range(8, 12))
+    if new:
+        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [0, 2], mirrored=True)
+    else:
+        wait_for_frames(page, move_sheet, 7, range(8, 12))
     page.keyboard.press('Shift')
-    wait_for_frames(page, move_sheet, 7, range(5, 8))
+    if new:
+        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [0, 1], mirrored=True)
+    else:
+        wait_for_frames(page, move_sheet, 7, range(5, 8))
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
     expect(page.locator('#dash')).not_to_have_class(re.compile(r'\bcooldown\b'))
 
     page.evaluate('heroineFrames.clear()')
     page.keyboard.press('Space')
-    wait_for_frames(page, move_sheet, 7, [9])
+    if new:
+        wait_for_frames(page, 'truc-anh-move-288.webp', 1, [2], mirrored=True)
+    else:
+        wait_for_frames(page, move_sheet, 7, [9])
     page.keyboard.press('Shift')
     expect(page.locator('#combat-status')).to_contain_text('Lướt trên không')
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
-    page.wait_for_function('sheet => window.lastHeroineFrame === sheet + ":7:0:false"', arg=move_sheet)
+    idle = ':1:0:true' if new else ':7:0:false'
+    page.wait_for_function('frame => window.lastHeroineFrame === frame', arg=move_sheet + idle)
     page.evaluate('attackSequence.length = 0')
     for _ in range(3):
         page.keyboard.press('KeyJ')
-    for row in range(3, 6):
-        # Trúc Ảnh points down-left with the low cut drawing for the
-        # third hit. Its original thrust frame points straight sideways.
-        redirected = row == 5 and attack_sheet == 'truc-anh-chem.webp'
-        wait_for_frames(page, attack_sheet, row, [0, 1, 3] if redirected else range(4), mirrored=True)
-        if redirected:
-            sequence = page.evaluate('attackSequence')
-            assert sequence[-3:] == [
-                f'{attack_sheet}:{cell}:true' for cell in ('5:1', '3:2', '5:3')], sequence
+    if new:
+        wait_for_frames(page, attack_sheet, 1, [0, 1, 2, 3, 5], mirrored=True)
+    else:
+        for row in range(3, 6):
+            wait_for_frames(page, attack_sheet, row, range(4), mirrored=True)
     expect(page.locator('#combat-status')).to_have_text('Võ Quán Khê Trúc')
 
 
 def run(skin='truc-anh'):
     move_sheet, attack_sheet = f'{skin}.webp', f'{skin}-chem.webp'
+    new = skin == 'truc-anh'
+    if new:
+        move_sheet, attack_sheet = 'truc-anh-walk-288.webp', 'truc-anh-fight-288.webp'
     with serve_game() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv('BROWSER_EXECUTABLE'))
         desktop = browser.new_page(viewport={'width': 1280, 'height': 720})
         errors = []
         desktop.on('pageerror', lambda error: errors.append(str(error)))
-        desktop.add_init_script(f'({OBSERVE_HEROINE})()')
+        desktop.add_init_script(f'({TRACK_FRAMES})(); ({OBSERVE_HEROINE})()')
         login(desktop, url, 'skin_smoke')
         wait_for_frames(desktop, 'mac-dinh.webp', 0, [0])
         equip_skin(desktop, skin)
         check_desktop_moves(desktop, move_sheet, attack_sheet)
-        move_height = desktop.evaluate('sheet => heroineSheets.get(sheet).naturalHeight / 8', move_sheet)
-        verify_atlas(desktop, move_sheet, 16, 8, move_height * 6 / 7, move_height)
-        verify_atlas(desktop, attack_sheet, 4, 15, 216, 192)
+        if new:
+            verify_atlas(desktop, move_sheet, 4, 5, 288, 336)
+            verify_atlas(desktop, attack_sheet, 6, 5, 288, 336)
+        else:
+            move_height = desktop.evaluate('sheet => heroineSheets.get(sheet).naturalHeight / 8', move_sheet)
+            verify_atlas(desktop, move_sheet, 16, 8, move_height * 6 / 7, move_height)
+            verify_atlas(desktop, attack_sheet, 4, 15, 216, 192)
         assert not desktop.evaluate('window.smoothedHeroine')
 
         mobile = browser.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True,
                                      storage_state=desktop.context.storage_state()).new_page()
         mobile.on('pageerror', lambda error: errors.append(str(error)))
         desktop.close()
-        mobile.add_init_script(f'({OBSERVE_HEROINE})()')
+        mobile.add_init_script(f'({TRACK_FRAMES})(); ({OBSERVE_HEROINE})()')
         mobile.goto(url + '/#khe-truc')
         expect(mobile.locator('#minimap-title')).to_have_text('Võ Quán Khê Trúc', timeout=25000)
         expect(mobile.locator('#map-transition')).to_be_hidden(timeout=15000)
-        wait_for_frames(mobile, move_sheet, 0, [0])
+        wait_for_frames(mobile, 'truc-anh-dung-288.webp' if new else move_sheet, 0, [0])
+        if new:
+            move_sheet = 'truc-anh-move-288.webp'
         mobile.locator('#jump').tap()
-        wait_for_frames(mobile, move_sheet, 0, range(8, 12))
+        wait_for_frames(mobile, move_sheet, 0, [0, 2] if new else range(8, 12))
         mobile.locator('#dash').tap()
-        wait_for_frames(mobile, move_sheet, 0, range(5, 8))
+        wait_for_frames(mobile, move_sheet, 0, [0, 1] if new else range(5, 8))
         mobile.locator('#strike').tap()
-        wait_for_frames(mobile, attack_sheet, 0, range(4))
+        wait_for_frames(mobile, attack_sheet, 0, [0, 1, 5] if new else range(4))
         assert not mobile.evaluate('window.smoothedHeroine')
         assert not errors, errors
         browser.close()

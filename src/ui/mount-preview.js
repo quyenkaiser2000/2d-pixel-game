@@ -1,3 +1,4 @@
+import {riderFiles} from '../characters/costume-art.js';
 import {drawTiger} from '../characters/tiger-art.js';
 import {drawCrane} from '../characters/crane-flight-art.js';
 import {drawDeer} from '../characters/deer-art.js';
@@ -161,11 +162,12 @@ export function bindMountPreview(panel) {
     if (next.id==='tien-loc') names.push('tienDeerDown');
     if (deer && rank>=3) names.push('deerFormations');
     try {
-      const images=await loadAtlases(Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]])));
+      const riderArt=riderFiles(player);
+      const images=await loadAtlases({...riderArt,...Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]]))});
       if (ticket!==generation) return;
       if (!crane && !deer && !tiger) {
         con=createConRenderer(ctx,images);
-        if (!rank || rank===5) void preloadConPair(player)?.then(play);
+        if ((!rank || rank===5) && !Object.keys(riderArt).length) void preloadConPair(player)?.then(play);
       }
       atlases=images;
       play();

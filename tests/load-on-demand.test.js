@@ -62,8 +62,8 @@ test('Costume and talisman sheets load only for the looks in use', async () => {
   assert.deepEqual(costumeArtKeys({appearance:'male', skin:'lam-phong'}), ['azureMotion', 'azureAttack', 'azureIdle']);
   assert.deepEqual(costumeArtKeys({appearance:'female', skin:'default'}), ['heroine', 'heroineAttack']);
   assert.deepEqual(costumeArtKeys({appearance:'female', skin:'nguyet-hoa'}), ['heroineMoon', 'heroineMoonAttack']);
-  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack']);
+  assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle']);
   assert.deepEqual(Object.keys(ownCostumeFiles({appearance:'female', skin:'truc-anh'}, 'talisman')),
-    ['heroineBamboo', 'heroineBambooAttack', 'talisman']);
+    ['heroineBamboo', 'heroineBambooAttack', 'heroineBambooIdle', 'talisman']);
   for (const url of Object.values(ownCostumeFiles({appearance:'female'}, 'talisman'))) assert.ok(url);
 });

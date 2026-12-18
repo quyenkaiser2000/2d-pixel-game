@@ -14,7 +14,7 @@ export function costumeArtKeys(player) {
   if (player.appearance!=='female') return [];
   if (player.skin==='thanh-lien') return Object.keys(lotusFiles);
   if (player.skin==='nguyet-hoa') return ['heroineMoon','heroineMoonAttack'];
-  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack'];
+  if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack','heroineBambooIdle'];
   return ['heroine','heroineAttack'];
 }
 

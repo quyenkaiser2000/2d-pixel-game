@@ -82,7 +82,8 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
   const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
-    const frontIdle=isMale() && direction===2 && column===0 && atlases.azureIdle;
+    const frontIdle=direction===2 && column===0 &&
+      (isMale() ? atlases.azureIdle : player.skin==='truc-anh' && atlases.heroineBambooIdle);
     const sheet=frontIdle || activeArt().motion;
     const motionScale=isMale() ? .5 : scale;
     const row=rows[direction] ?? rows[2];
@@ -115,7 +116,8 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
       draw(direction,frame);
       if (drawAura && weapon && auraTime!==undefined) {
         const blades=isMale()?azureBlade:hasMoonSkin()?moonBlade:player.skin==='truc-anh'?bambooBlade:defaultBlade;
-        const [x,y,tx,ty]=blades[rows[direction]??0];
+        const [x,y,tx,ty]=blades===bambooBlade && direction===2 && frame===0 && atlases.heroineBambooIdle
+          ? [31,69,15,90] : blades[rows[direction]??0];
         const k=isMale() ? .5 : scale;
         drawAura(weapon,(x-anchorX)*k,(y-anchorY)*k,(tx-anchorX)*k,(ty-anchorY)*k,auraTime);
       }

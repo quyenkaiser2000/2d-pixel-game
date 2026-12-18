@@ -62,6 +62,7 @@ export const costumeArtFiles = {
   azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,
   heroine: new URL('../../assets/characters/nu-kiem-tu/mac-dinh.webp', import.meta.url).href,
   heroineMoon: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa.webp', import.meta.url).href,
+  heroineBambooIdle: new URL('../../assets/characters/nu-kiem-tu/truc-anh-dung-288.webp', import.meta.url).href,
   heroineBamboo: new URL('../../assets/characters/nu-kiem-tu/truc-anh.webp', import.meta.url).href,
   heroineAttack: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-chem.webp', import.meta.url).href,
   heroineMoonAttack: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa-chem.webp', import.meta.url).href,

@@ -61,3 +61,23 @@ test('Lam Phong uses the 288px front idle without shifting the feet or changing 
   art.drawWalkingHero(3,0);
   assert.equal(ctx.draw[0],azureMotion);
 });
+
+test('Trúc Ảnh uses the new sword and idle anchors only while facing forward at rest',()=>{
+  const ctx={...context(7),save(){},restore(){}};
+  const heroineBamboo={naturalWidth:2304,naturalHeight:1344};
+  const heroineBambooIdle={naturalWidth:288,naturalHeight:336};
+  const player={appearance:'female',skin:'truc-anh'};
+  let blade;
+  const art=createHeroineArt(ctx,{heroineBamboo,heroineBambooIdle},player,
+    (_,x,y,tx,ty)=>{blade=[x,y,tx,ty];});
+  art.drawWalkingHero(2,0,'sword',1);
+  assert.deepEqual(ctx.draw.slice(0,5),[heroineBambooIdle,0,0,288,336]);
+  assert.deepEqual(blade,[-17,-29,-33,-8].map(v=>v*.47));
+  const anchor=ctx.transform;
+  art.drawWalkingHero(2,7,'sword',1);
+  assert.deepEqual(ctx.transform,anchor);
+  assert.equal(ctx.draw[0],heroineBamboo);
+  assert.deepEqual(blade,[-16,-30,-33,-10].map(v=>v*.47));
+  art.drawWalkingHero(-3,0);
+  assert.equal(ctx.draw[0],heroineBamboo);
+});

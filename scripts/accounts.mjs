@@ -62,7 +62,7 @@ const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
 const binding = digest => digest ? hash('play:'+digest) : undefined;
-const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
 const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 

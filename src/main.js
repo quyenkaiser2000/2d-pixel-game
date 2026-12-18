@@ -10,7 +10,8 @@ import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
-import {brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {bindAlchemist} from './ui/alchemist.js';
+import {alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
@@ -933,10 +934,11 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
+const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -2036,6 +2038,7 @@ document.addEventListener('click',event=>{
 },true);
 function refreshFeatureLocks() {
   if (!player) return;
+  document.querySelector('#alchemist-button').toggleAttribute('data-exam-ready',!!alchemistTrial(player)?.ready);
   for (const [feature, selector] of Object.entries(featureControls)) {
     const locked = !featureUnlocked(player, feature);
     for (const element of document.querySelectorAll(selector)) {
@@ -2057,6 +2060,23 @@ document.addEventListener('click', event => {
   if (message) showStatus(message);
   hud.onChapterProgress();
 }, true);
+
+const openAlchemist=bindAlchemist(alchemistDialog,{
+  openDialog, getPlayer:()=>player,
+  async promote(target) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemist-exam',{count:target});
+      return result?.reason ?? 'Chưa kết nối được máy chủ. Hãy thử lại.';
+    }
+    const rank=canStartAlchemyTraining(player) && promoteAlchemist(player,target);
+    if (rank) hud.onChapterProgress();
+    return rank ? 'Thăng phẩm thành công · '+rank : 'Chưa đủ điều kiện thăng phẩm.';
+  }
+});
+document.querySelector('#alchemist-button').addEventListener('click',()=>{
+  if (!liveHero || pendingMap || isDialogOpen() || playBlocked) return;
+  openAlchemist();
+});
 
 document.querySelector('#achievements-button').addEventListener('click', () => {
   if (!liveHero || pendingMap || isDialogOpen()) return;

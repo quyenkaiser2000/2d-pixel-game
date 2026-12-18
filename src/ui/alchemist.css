@@ -1,0 +1,121 @@
+:is(#alchemist-button,#alchemist-dialog) .hud-shortcut-icon {
+  background:url("../../assets/ui/alchemy/ho-mach.png") center/contain no-repeat
+}
+#alchemist-dialog {
+  --jade:#8fe5c4;
+  --gold:#ffdf99;
+  --rule:#867650;
+  --gap:clamp(10px,1.5vw,18px);
+  width:min(950px,97vw);
+  height:min(608px,96dvh);
+  padding:clamp(13px,2vw,24px);
+  overflow:hidden;
+  font:500 clamp(14px,1.22vw,16px)/1.4 var(--ui-font);
+  color:#e0ede4
+}
+#alchemist-dialog[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
+.dan-layout {display:grid;grid-template-columns:21% minmax(0,1fr);gap:var(--gap);min-height:0}
+.dan-layout nav,.dan-body {border:1px solid var(--rule);background:#0e232cd9}
+.dan-layout nav {background:linear-gradient(180deg,#11292b,#132633);overflow:auto}
+.dan-layout button {
+  cursor:pointer;color:#f7e9c9;background:linear-gradient(#284942,#173436);border:1px solid #88784e;
+  padding:9px 12px;font:700 1em var(--ui-font);min-height:40px
+}
+.dan-layout button:disabled {cursor:default;color:#a3b5b3;background:#1b3036;border-color:#435b5c}
+.dan-layout nav button {
+  width:100%;border:0;border-bottom:1px solid #445751;
+  display:flex;align-items:center;gap:9px;padding:15px 9px;background:transparent;text-align:left
+}
+.dan-layout img {width:32px;height:32px;object-fit:contain;image-rendering:pixelated}
+.dan-layout button[aria-pressed=true],.dan-next button:enabled {
+  color:#ffe6a7;background:linear-gradient(105deg,#77522299,#59412755),#263738;
+  box-shadow:inset 3px 0 #ffd887,inset 0 0 0 1px #cca259
+}
+.dan-layout button:enabled:hover,.dan-body summary:hover {background-color:#365d54}
+.dan-body {overflow:auto;padding:var(--gap);overscroll-behavior:contain;scrollbar-color:#ab9668 #11262b}
+.dan-body h3,.dan-body h4,.dan-body p {margin:0}
+.dan-body h3,.dan-body h4 {color:var(--gold)}
+.dan-body h3 {font-size:1.35em}
+.dan-body h4 {font-size:1.12em;padding-bottom:6px;border-bottom:1px solid #907a4d77}
+.dan-body p,.dan-body small {color:#bdd3c8;font-size:.91em}
+.dan-body p {margin:8px 0 12px}
+.dan-banner {
+  border:1px solid #b08c4d;
+  background:linear-gradient(90deg,#091f25 2%,#0b2528 38%,#0c2527aa 52%,transparent 75%),url("../../assets/ui/alchemy/workshop.webp") right 76% / 62% auto no-repeat;
+  padding:clamp(12px,2vw,22px)
+}
+.dan-banner>div {width:50%}
+.dan-banner h3 {font-size:1.7em;text-shadow:0 2px 1px #130f05;margin:3px 0 12px}
+.dan-body progress {display:block;width:100%;height:10px;appearance:none;background:#0a161f;border:1px solid #8a8055;margin:6px 0 9px}
+.dan-body progress::-webkit-progress-bar {background:#0a161f}
+.dan-body progress::-webkit-progress-value {background:linear-gradient(#bafad2,#49be99,#217b72)}
+.dan-body progress::-moz-progress-bar {background:#49be99}
+.dan-columns {display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);margin-top:var(--gap)}
+.dan-columns section,.dan-exam {padding:12px;background:#183538;border:1px solid #506559}
+.dan-row,.dan-next {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dan-row {padding-top:8px}
+.dan-row strong,.dan-body summary span,.dan-pills .passed {color:var(--jade);text-align:right}
+.dan-next {margin-top:var(--gap);color:var(--gold)}
+.dan-next button {flex:none}
+.dan-body details {background:#173136;border:1px solid #516861;margin-top:6px}
+.dan-body details[open] {border-color:#bd9651}
+.dan-body summary {display:flex;align-items:center;cursor:pointer;padding:6px 12px;gap:12px}
+.dan-body summary::after {content:'+';color:var(--gold);font-size:1.4em}
+.dan-body details[open] summary::after {content:'−'}
+.dan-body summary span {margin-left:auto;flex:none}
+.dan-body summary small {display:block}
+.dan-detail {background:#0f252a;padding:8px 14px 14px;font-size:.94em}
+.dan-detail h4 {margin-top:16px}
+.dan-detail .dan-row {border-bottom:1px solid #82998724;padding:6px 0}
+.dan-ranks,.dan-pills {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:14px 0}
+.dan-ranks button {padding:5px 2px;font-size:.9em}
+.dan-pills span {display:grid;min-width:0;justify-items:center;align-content:start;text-align:center;font-size:.86em;color:#b7c3bf;gap:5px}
+.dan-pills img {width:40px;height:40px}
+.dan-pills span:not(.passed) img {filter:saturate(.35);opacity:.7}
+@media (max-height:540px),(max-width:800px) {
+  #alchemist-dialog {font-size:13px;padding:9px 12px;--gap:8px}
+  #alchemist-dialog .hud-dialog-heading {margin-bottom:6px;padding-bottom:4px}
+  #alchemist-dialog .hud-dialog-close {min-width:36px;min-height:34px;padding:0}
+  .dan-layout nav button {padding:10px 5px;gap:5px}
+  .dan-layout img {width:24px;height:24px}
+  .dan-body h3 {font-size:1.25em;margin:0}
+  .dan-body h4 {padding:0}
+  .dan-banner {padding:6px 12px}
+  .dan-columns section,.dan-exam {padding:6px 9px}
+  .dan-row {padding-top:3px}
+  .dan-body progress {margin:3px 0;height:7px}
+  .dan-ranks,.dan-pills,.dan-body p {margin:6px 0}
+  .dan-layout button {min-height:34px;padding:5px 9px}
+}
+@media (max-width:670px) {
+  .dan-layout {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .dan-layout nav {display:flex}
+  .dan-layout nav button {justify-content:center;padding:5px 0}
+  .dan-layout nav img {display:none}
+  .dan-columns {grid-template-columns:1fr}
+  .dan-banner>div {width:70%}
+  .dan-banner {background-size:auto,auto 100%;background-position:center,right -45px center}
+  .dan-body summary {padding:6px;gap:5px}
+  .dan-ranks button {padding:4px 1px}
+  .dan-next {flex-wrap:wrap}
+}
+@media (max-height:420px) and (min-width:671px) {
+  .dan-body:has(.dan-exam) {font-size:12px;padding:5px 8px}
+  .dan-body:has(.dan-exam) h3 {display:none}
+  .dan-ranks {margin-top:0}
+  .dan-pills span {gap:1px}
+  .dan-exam .dan-row {padding-top:2px}
+  .dan-body .dan-next {margin-top:5px}
+}
+@media (min-height:541px) and (min-width:801px) {
+  .dan-exam {padding-block:8px}
+  .dan-pills {margin:9px 0}
+  .dan-body .dan-exam p {margin:6px 0}
+  .dan-exam .dan-row {padding-top:5px}
+  .dan-exam + .dan-next {margin-top:9px}
+}
+#alchemist-button[data-exam-ready] {position:relative;border-color:#ffd995}
+#alchemist-button[data-exam-ready]::after {
+  content:"";position:absolute;top:4px;right:5px;width:7px;height:7px;transform:rotate(45deg);
+  background:#fff1aa;border:1px solid #be8438;box-shadow:0 0 6px #f4c55b
+}

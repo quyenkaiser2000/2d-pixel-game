@@ -73,7 +73,11 @@ function journey({boost=false,failOnce=false}={}) {
       while((materials()[id]??0)<cost*(needs[id]??0)) hunt(source);
     }
     // roll .5: lò thành, không nổ hũ.
-    for(let i=0;i<cost;i++) assert.ok(play('brew',{recipe:pill.id},.5).changed);
+    for(let i=0;i<cost;i++) {
+      const view=play('brew',{recipe:pill.id},.5);
+      assert.ok(view.changed && view.brew.success);
+      if (view.brew.examReady) assert.ok(play('alchemist-exam',{count:view.alchemy.master.grade+1}).changed);
+    }
     if (plan.kind!=='first') {
       let view=play('start');
       assert.ok(view.active && view.inPool);

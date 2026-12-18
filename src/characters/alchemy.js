@@ -75,7 +75,16 @@ const levelFor = (table, key, value) => table.reduce((level, entry, index) => va
 
 function restoreMaster(saved) {
   const recipes = Object.fromEntries(pillRecipes.map(({id}) => [id, quantity(saved?.recipes?.[id])]).filter(([, count]) => count > 0));
-  return {xp:quantity(saved?.xp), recipes};
+  const xp=quantity(saved?.xp);
+  // Pre-exam saves earned their rank directly from XP. Preserve it until their first new brew.
+  if (saved?.grade == null) return {xp,recipes};
+  const grade=Math.min(quantity(saved.grade),levelFor(alchemistRanks,'xp',xp));
+  const best={};
+  for (const {id,tutorial} of pillRecipes) {
+    const quality=saved.best?.[id];
+    if (!tutorial && recipes[id] && pillQualities.some(q=>q.id===quality)) best[id]=quality;
+  }
+  return {xp,recipes,grade,best};
 }
 
 function restoreGraded(saved) {
@@ -107,15 +116,38 @@ function alchemyOf(player) {
 
 export function alchemistProfile(player) {
   const {master} = alchemyOf(player);
-  const grade = levelFor(alchemistRanks, 'xp', master.xp);
+  const grade = master.grade ?? levelFor(alchemistRanks, 'xp', master.xp);
   const next = alchemistRanks[grade + 1];
   return {xp:master.xp, grade, label:alchemistRanks[grade].label, next:next?.xp, nextLabel:next?.label};
+}
+
+// Distinct formulas successfully brewed by this character, never inventory or purchases.
+export const alchemistTrials = [
+  null, {types:1,quality:0}, {types:2,quality:0}, {types:2,quality:1},
+  {types:3,quality:1}, {types:3,quality:2}
+];
+const qualityIndex=id=>pillQualities.findIndex(q=>q.id===id);
+
+export function alchemistTrial(player, target=alchemistProfile(player).grade+1) {
+  const trial=alchemistTrials[target];
+  if (!trial) return null;
+  const {master}=alchemyOf(player);
+  const passed=pillRecipes.filter(r=>!r.tutorial && qualityIndex(master.best?.[r.id])>=trial.quality);
+  const rank=alchemistRanks[target];
+  return {...trial,...rank,passed,ready:master.xp>=rank.xp && passed.length>=trial.types};
+}
+
+export function promoteAlchemist(player,target) {
+  const profile=alchemistProfile(player);
+  if (!player.cultivation.initiation.learned || profile.grade+1!==target || !alchemistTrial(player)?.ready) return false;
+  alchemyOf(player).master.grade=target;
+  return alchemistRanks[target].label;
 }
 
 export function recipeMastery(player, id) {
   const brews = alchemyOf(player).master.recipes[id] ?? 0;
   const level = levelFor(masteryLevels, 'brews', brews);
-  return {brews, level, label:masteryLevels[level].label, next:masteryLevels[level + 1]?.brews};
+  return {brews, best:alchemyOf(player).master.best?.[id], level, label:masteryLevels[level].label, next:masteryLevels[level + 1]?.brews};
 }
 
 // Tỷ lệ của lần luyện kế tiếp, để giao diện và máy chủ dùng cùng một công thức.
@@ -219,7 +251,7 @@ export function canBrewPill(player, id) {
 }
 
 // Một mẻ luyện. Trả về false nếu chưa đủ điều kiện, nếu không thì kết quả mẻ:
-// {success, count, quality, burst, refund, xp, rankUp, mastery}. roll trả về số trong [0, 1).
+// {success, count, quality, burst, refund, xp, examReady, mastery}. roll trả về số trong [0, 1).
 export function brewPill(player, id, roll = Math.random) {
   if (!canBrewPill(player, id)) return false;
   const item = recipe(id);
@@ -241,13 +273,18 @@ export function brewPill(player, id, roll = Math.random) {
     for (const [key, value] of Object.entries(refund)) alchemy.materials[key] += value;
     xp = Math.ceil(item.xp / 2);
   }
+  const master=alchemy.master;
+  master.grade=before;
+  master.best ??= {};
+  if (item.tutorial && master.recipes[id]) xp=0;
+  if (!item.tutorial && success && qualityIndex(quality)>qualityIndex(master.best[id])) master.best[id]=quality;
   alchemy.master.xp = Math.min(Number.MAX_SAFE_INTEGER, alchemy.master.xp + xp);
   alchemy.master.recipes[id] = (alchemy.master.recipes[id] ?? 0) + 1;
   if (id === 'nhap-mon' && alchemy.lastHarvest > 0) alchemy.introBrewed = true;
-  const after = alchemistProfile(player);
+
   const mastery = recipeMastery(player, id);
   return {id, success, count, quality, burst, refund, xp,
-    rankUp:after.grade > before ? after.label : undefined, mastery:mastery.level > masteryBefore ? mastery.label : undefined};
+    examReady:alchemistTrial(player)?.ready, mastery:mastery.level > masteryBefore ? mastery.label : undefined};
 }
 
 export function brewMessage(result) {
@@ -263,8 +300,8 @@ export function brewMessage(result) {
     const back = Object.entries(result.refund).map(([key, value]) => `${value} ${alchemyMaterials[key]}`).join(', ');
     parts.push(`Lò đan thất bại${back ? `, thu hồi được ${back}` : ''}.`);
   }
-  parts.push(`+${result.xp} kinh nghiệm Luyện Đan Sư.`);
-  if (result.rankUp) parts.push(`Đã thăng ${result.rankUp}!`);
+  if (result.xp) parts.push(`+${result.xp} kinh nghiệm Luyện Đan Sư.`);
+  if (result.examReady) parts.push('Đủ điều kiện khảo hạch tại Luyện Đan Sư.');
   if (result.mastery) parts.push(`Thành thạo ${item.name}: ${result.mastery}.`);
   return parts.join(' ');
 }

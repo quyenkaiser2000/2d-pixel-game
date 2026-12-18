@@ -7,7 +7,7 @@ import {chapterCamps} from '../src/maps/snow-camp-layout.js';
 import {canWalk as desert,oasis} from '../src/maps/sa-mac/layout.js';
 import {canWalk as lake,trees} from '../src/maps/lien-vu/layout.js';
 import {restorePlayer} from '../src/characters/player-save.js';
-import {brewPill} from '../src/characters/alchemy.js';
+import {brewPill, alchemistProfile, promoteAlchemist} from '../src/characters/alchemy.js';
 import {practiceCultivation,practiceAdvancePlan,selectCultivationElement,advanceFromPractice} from '../src/characters/intro-cultivation.js';
 import {awardWolf} from '../scripts/wolf-reward.mjs';
 
@@ -75,7 +75,9 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
           used[name]+=q;
           player.cultivation.initiation.alchemy.materials[name]+=q;
         }
-        assert.ok(brewPill(player,pill.id,()=>.5)?.success);
+        const batch=brewPill(player,pill.id,()=>.5);
+        assert.ok(batch?.success);
+        if (batch.examReady) assert.ok(promoteAlchemist(player,alchemistProfile(player).grade+1));
       }
     }
     for(const id of rootIds) {

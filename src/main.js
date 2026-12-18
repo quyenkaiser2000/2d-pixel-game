@@ -3314,30 +3314,39 @@ bindLootPanel(document.querySelector('[data-loot-kun]'),{...activityLoot,sources
 // Quái vùng tự trả đồ vào túi. Gói không nhận được vẫn còn trong Thưởng chờ nhận.
 const huntClaims=[];
 let claimingHunts=false;
+// Nhiều gói rơi cùng lúc gửi chung một yêu cầu (tối đa huntClaimBatch gói): máy chủ chỉ lưu tiến độ một lần.
+const huntClaimBatch=10;
 async function claimHuntLoot() {
   if (claimingHunts || playBlocked) return;
   claimingHunts=true;
   try {
     for (let busy=0;huntClaims.length && busy<40;) {
-      const claim=huntClaims[0];
-      const {event,gifts,name}=claim;
+      // Nhóm thưởng (group:…) nhận riêng; các gói lẻ liền nhau gom chung.
+      const single=huntClaims.findIndex(({event})=>event.startsWith('group:'));
+      const batch=huntClaims.slice(0,single===0 ? 1 : Math.min(huntClaimBatch,single<0 ? huntClaims.length : single));
+      const [claim]=batch;
       let result;
-      try { result=await submitLoot({action:'claim',id:event}); }
-      catch (error) {
+      try {
+        result=await submitLoot(batch.length>1 ? {action:'claim',id:claim.event,ids:batch.map(({event})=>event)} : {action:'claim',id:claim.event});
+      } catch (error) {
         if ((!error.status || error.status>=500) && (claim.retries??0)<3) {
           claim.retries=(claim.retries??0)+1;
           busy++;
           await new Promise(resolve=>setTimeout(resolve,650*claim.retries));
           continue;
         }
-        huntClaims.shift();
+        huntClaims.splice(0,batch.length);
         if (error.message==='Phần thưởng đã nhận hoặc chưa có.') continue;
-        rewards.show(gifts.map(({id,name:label,count})=>({label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
-        showStatus(`${error.message} Đồ của ${name} đang ở Thưởng chờ nhận.`);
+        for (const {gifts,name} of batch) {
+          rewards.show(gifts.map(({id,name:label,count})=>({label:`${label} · chờ nhận`,amount:count,icon:materialIconUrl(id)})));
+          showStatus(`${error.message} Đồ của ${name} đang ở Thưởng chờ nhận.`);
+        }
         continue;
       }
       if (result===null || result===undefined) { busy++; await new Promise(resolve=>setTimeout(resolve,500)); continue; }
-      huntClaims.shift();
+      // Gói không có trong danh sách đã nhận là gói đã nhận trước đó. Máy chủ cũ chưa trả danh sách thì chỉ bỏ gói đầu.
+      const done=Array.isArray(result.claimed) ? batch : [claim];
+      huntClaims.splice(0,done.length);
       // Đồ đã vào túi: bộ thông báo nhận đồ tự hiện theo số lượng tăng thêm.
     }
   } finally {

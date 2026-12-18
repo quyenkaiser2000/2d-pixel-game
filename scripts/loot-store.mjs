@@ -222,7 +222,7 @@ export function grantGifts(player,gifts) {
 }
 
 // The account store owns the transaction and the account write lock.
-export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,birdId,validateUse,validateCapture,captureProfile,getLive,amount,allocations},now) {
+export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId,birdId,validateUse,validateCapture,captureProfile,getLive,amount,allocations},now) {
   if (!saved.progress) return failure('Hãy tạo nhân vật trước.');
   if (revision!==saved.revision) return failure('Tiến độ đã thay đổi. Hãy tải lại game.');
   if (getLive) live=getLive();
@@ -372,9 +372,12 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   } else if (action==='claim') {
     const group=id.startsWith('group:')?id.slice(6):undefined;
     if (group && !lootSources[group]?.separate) return failure('Nhóm thưởng không hợp lệ.',400);
+    // Nhận nhiều gói rơi đồ trong một lần (ids): một lần đọc, một lần lưu tiến độ thay vì mỗi gói một lần.
+    const events=!group && Array.isArray(ids) ? [...new Set([id,...ids])] : [id];
     const rows=yield group
       ? query('select event_id,gifts from @loot_receipts where account_id=? and source=? and claimed_at is null',accountId,group)
-      : query("select event_id,gifts from @loot_receipts where account_id=? and event_id=? and claimed_at is null and source not like 'crane-proof:%'",accountId,id);
+      : query(`select event_id,gifts from @loot_receipts where account_id=? and event_id in (${events.map(()=>'?').join(',')})
+          and claimed_at is null and source not like 'crane-proof:%' order by rolled_at,event_id`,accountId,...events);
     if (!rows.length) return failure('Phần thưởng đã nhận hoặc chưa có.');
     gifts=mergeGifts(rows);
     claimedIds=rows.map(({event_id})=>event_id);
@@ -409,11 +412,13 @@ export function* applyLoot(accountId,saved,{action,id,revision,live,targetId,bir
   if (released) yield* retireCraneProofs(accountId,released,now);
   if (marker) yield query(`insert into @loot_action_clock(account_id,source,used_at) values (?,?,?)
     on conflict(account_id,source) do update set used_at=excluded.used_at`,accountId,marker,now);
-  for (const event of claimedIds??[]) yield query('update @loot_receipts set claimed_at=? where account_id=? and event_id=?',now,accountId,event);
+  if (claimedIds?.length) yield query(`update @loot_receipts set claimed_at=? where account_id=? and event_id in (${claimedIds.map(()=>'?').join(',')})`,
+    now,accountId,...claimedIds);
   if (['harvest','brew','smith'].includes(action)) yield* recordDaily(accountId,`${action}:${id}:${now}`,{kind:action,target:id},now);
   return {status:200,progress:snapshotPlayer(player,destination),result:{gifts,items:[],action,id,
     ...((action==='crane' || branch) && {message,training,crane:player.journeys[craneJourney],
       ...Object.fromEntries(groundBranches.map(({kind,journey})=>[kind,player.journeys[journey]]))}),
     ...(action==='use' && {effect:supply.effect}),
-    ...(action==='comprehend' && {comprehension})},cultivation:player.cultivation};
+    ...(action==='comprehend' && {comprehension}),
+    ...(action==='claim' && {claimed:claimedIds})},cultivation:player.cultivation};
 }

@@ -1,8 +1,9 @@
+import {startBrew,hues} from './alchemy-fire.js';
 import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 import {activeFurnace, herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
-  pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
+  qualityLabel, pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
 import {materialIconUrl} from './loot-icons.js';
@@ -81,7 +82,45 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   const rank = panel.querySelector('[data-alchemist-rank]');
   const rankXp = panel.querySelector('[data-alchemist-xp]');
   const rankMeter = panel.querySelector('[data-alchemist-progress]');
+  const hearth=panel.querySelector('.alchemy-hearth');
+  const skip=hearth.querySelector('.brew-skip input');
+  const resultBox=panel.querySelector('.brew-result');
+  const required=panel.querySelector('.forge-required');
   let player, selected, busy = false;
+  function clearResult() {
+    resultBox.hidden=true;
+    required.hidden=false;
+    setText(status,'');
+  }
+  function showResult(recipe,batch) {
+    const {success,quality,count,burst,refund,xp}=batch;
+    required.hidden=true;
+    resultBox.hidden=false;
+    resultBox.style.setProperty('--yield',success?hues[quality]??hues.ha:'#ffab84');
+    const image=new Image(54,54);
+    image.src=imageFor(recipe);
+    image.alt='';
+    const copy=document.createElement('div');
+    const heading=document.createElement('strong');
+    const grade=quality && !recipe.tutorial?' · '+qualityLabel(quality):'';
+    heading.textContent=success?(burst?'Bạo đan':'Thành đan')+grade+' · '+recipe.name+' ×'+count:'Luyện thất bại · '+recipe.name;
+    const note=document.createElement('p');
+    const returned=Object.entries(refund??{}).map(([k,v])=>alchemyMaterials[k]+' ×'+v).join(', ');
+    note.textContent=success?(recipe.description && !recipe.effect?recipe.description:effectText(recipe.effect,quality) ||
+      ({foundation:'Dùng để đột phá Trúc Cơ.',guard:'Giữ tu vi khi đột phá Trúc Cơ thất bại.',surplus:'Dùng để tiến tầng Luyện Khí.'}[recipe.effect]??'Dùng để bước vào Luyện Khí.')):
+      returned?'Thu hồi · '+returned:'Không thu hồi được nguyên liệu.';
+    const details=document.createElement('small');
+    details.textContent=[xp!==undefined && '+'+xp+' kinh nghiệm nghề',batch.refined && 'Tinh luyện tăng phẩm',
+      batch.mastery && 'Thành thạo · '+batch.mastery,batch.examReady && 'Đủ điều kiện khảo hạch'].filter(Boolean).join(' · ');
+    copy.append(heading,note,details);
+    const back=document.createElement('button');
+    back.type='button';
+    back.className='alchemy-secondary';
+    back.textContent='Công thức';
+    back.onclick=clearResult;
+    resultBox.replaceChildren(image,copy,back);
+    resultBox.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
 
   const supplyRecipes = fieldSupplies.map(recipe=>({...recipe,field:true}));
   const imageFor = recipe => recipe.field ? materialIconUrl(recipe.id) : pillImage(recipe.id);
@@ -103,6 +142,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     button.append(image,details);
     button.addEventListener('click', () => {
       if (busy || selected === recipe) return;
+      clearResult();
       selected = recipe;
       setText(status,'');
       render();
@@ -164,24 +204,24 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   }
 
   for (const [button,action] of [[brewButton,async ()=>{
-    if (!selected.field) {
-      const result=await brew(selected.id);
-      if (result?.batch?.success && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        product.animate([
-          {transform:'translateY(38px) scale(.1)',opacity:0},
-          {transform:'translateY(-5px) scale(1.3)',opacity:1,filter:'brightness(2) drop-shadow(0 0 12px gold)'},
-          {transform:'none',opacity:1}
-        ],{duration:660,easing:'ease-out'});
+    const recipe=selected,owner=player;
+    const animation=startBrew(hearth,[...ingredients.querySelectorAll('img')],product,vessel.dataset.vessel??'bronze',skip);
+    try {
+      const result=recipe.field ? await submitLoot({action:'brew',id:recipe.id}) : await brew(recipe.id);
+      const batch=recipe.field ? result && {success:true,count:1} : result?.batch;
+      await animation.finish(batch);
+      if (owner!==player || selected!==recipe || panel.hidden || !panel.closest('dialog')?.open) return '';
+      if (batch) {
+        showResult(recipe,batch);
+        return '';
       }
       return typeof result==='string'?result:result?.message;
-    }
-    const result=await submitLoot({action:'brew',id:selected.id});
-    return result ? `Đã luyện ${selected.name}.` : undefined;
+    } finally { animation.stop(); }
   }],[gatherButton,gather]]) {
     button.addEventListener('click', async () => {
       if (busy) return;
       busy = true;
-      setText(status,'');
+      clearResult();
       render();
       try {
         setText(status,(await action()) ?? 'Chưa nhận được phản hồi. Hãy thử lại.');
@@ -196,6 +236,8 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
 
   return current => {
     player = current;
+    if (busy) return;
+    clearResult();
     selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.find(r=>r.id==='truc-co');
     if (!busy) setText(status,player.cultivation.initiation.learned ? '' : 'Học Pháp quyết vận công để mở luyện đan.');
     render();

@@ -269,7 +269,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
   let lastStage, ascension;
   const follow=createMountFollower();
   function drawHero(walkLift=0) {
-    if (hero.mounted || hero.talismanStance || hero.pvpReaction) costumeActive();
+    if (hero.talismanStance || hero.pvpReaction) costumeActive();
     const now=performance.now()/1000;
     const reaction = hero.pvpReaction;
     const remaining = (reaction?.until ?? 0) - now * 1000;

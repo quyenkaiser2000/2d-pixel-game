@@ -1,4 +1,3 @@
-import {robeSheets,drawRobeRider} from './robe-poses.js';
 import {clipTigerWing} from './tiger-geometry.js';
 
 // The animal atlas tracks the seat in source pixels. These are small world-space
@@ -67,7 +66,7 @@ function nearWing(ctx,key) {
   ctx.clip();
 }
 
-export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=false,atlases={}) {
+export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=false) {
   if (!art) return;
   const skin=outfits[player.skin]??(player.appearance==='female'?0:1);
   const [px,py]=pads[skin][view];
@@ -101,12 +100,6 @@ export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=fals
     ctx.closePath();
     if (far) ctx.rect(-50,-64,100,100);
     ctx.clip('evenodd');
-  }
-  const robes=robeSheets(atlases,player);
-  if (robes?.extra) {
-    drawRobeRider(ctx,robes,view,'tiger',rank);
-    ctx.restore();
-    return;
   }
   const scale=.237;
   ctx.scale(scale,scale);

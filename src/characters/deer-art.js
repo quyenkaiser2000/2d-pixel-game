@@ -235,7 +235,7 @@ export function drawDeer(ctx,atlases,hero,time,reduced,withRider=true,rank=deerM
   if (rank===tienLocRank && row===0) drawRightSilk(ctx,art,body,scale,key);
   paintFrame(ctx,down || art,body,scale,mirrored);
   if (withRider) {
-    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer',rank);
+    drawMountedRider(ctx,atlases,hero.player,row,0,seat-(row===0?4:0),state.moving ? .085 : 0,.92,'deer');
     if (down) paintFrame(ctx,down,body,scale,mirrored,key);
     else paintFrame(ctx,art,near,scale,mirrored);
   }

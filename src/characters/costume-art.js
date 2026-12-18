@@ -59,9 +59,3 @@ export async function loadCostumeArt(atlases,files) {
   if (!missing.length) return;
   Object.assign(atlases,await loadAtlases(Object.fromEntries(missing)));
 }
-
-// Mount previews only need the seated pose, never the full combat set.
-export function riderFiles(player) {
-  const key=costumeArtKeys(player).find(name=>name.endsWith('Extra'));
-  return key ? {[key]:costumeArtFiles[key]} : {};
-}

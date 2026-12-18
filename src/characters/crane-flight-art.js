@@ -228,7 +228,7 @@ export function drawCrane(ctx, atlases, hero, time, reduced, withRider=true) {
   snapOrigin(ctx);
   sprite(ctx,art,body,row>4);
 
-  if (withRider) drawMountedRider(ctx,atlases,hero.player,row,seatX,seatY,pose.lean,1,'crane');
+  if (withRider) drawMountedRider(ctx,atlases,hero.player,row,seatX,seatY,pose.lean);
 
   // Keep the shoulder and nearer feathers in front of the far boot.
   sprite(ctx,art,foreground,row>4);

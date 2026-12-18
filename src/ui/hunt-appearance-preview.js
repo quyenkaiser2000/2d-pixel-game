@@ -1,5 +1,5 @@
 import {swordsmanFiles} from '../characters/atlas.js';
-import {loadCostumeArt,ownCostumeFiles,riderFiles} from '../characters/costume-art.js';
+import {loadCostumeArt,ownCostumeFiles} from '../characters/costume-art.js';
 import {createConRenderer} from '../characters/con-swim.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {mountFiles} from '../characters/mounts.js';
@@ -114,11 +114,9 @@ function bindHuntAppearancePreview(canvas,look,player) {
   }
   if (onMount) {
     mountAtlases??=loadAtlases(mountFiles).catch(()=>{ mountAtlases=undefined; });
-    const rider=riderFiles(player);
-    const art=Object.keys(rider).length ? loadAtlases(rider).catch(()=>({})) : preloadConPair(player).then(()=>({}));
-    void Promise.all([mountAtlases,art]).then(([atlases,images])=>{
+    void Promise.all([mountAtlases,preloadConPair(player)]).then(([atlases])=>{
       if (!stopped && atlases) {
-        mount=createConRenderer(ctx,{...atlases,...images});
+        mount=createConRenderer(ctx,atlases);
         schedule();
       }
     });

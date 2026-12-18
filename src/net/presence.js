@@ -780,22 +780,22 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
 
   const project = renderOptions.project ?? ((x, y, height = 0) => [x, y - height]);
   // Vòng đánh dấu dưới chân người đang bị mình khoá (Q).
-  function drawLockRing(hero, now) {
+  function drawLockRing(hero, now, social=false) {
     const [x, y] = project(hero.x, hero.y), pulse = 1 + .08 * Math.sin(now * 6);
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.scale(pulse, pulse);
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#ffd27acc';
+    ctx.strokeStyle = social?'#80ffe1':'#ffd27acc';
     ctx.beginPath(); ctx.ellipse(0, 1, 15, 5, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = '#ff9a4f88';
+    ctx.strokeStyle = social?'#d6ffd399':'#ff9a4f88';
     ctx.beginPath(); ctx.ellipse(0, 1, 19, 7, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
-  function draw(filter, markedId = null) {
+  function draw(filter, markedId = null, selectedId = null) {
     for (const [id, actor] of cache) {
       if (!filter(actor.hero)) continue;
-      if (id === markedId) drawLockRing(actor.hero, performance.now() / 1000);
+      if (id === markedId || id === selectedId) drawLockRing(actor.hero, effects.reducedEffects.matches?0:performance.now()/1000, id !== markedId);
       ctx.save();
       if (actor.hero.ko) ctx.globalAlpha *= .35;
       drawConvergence(ctx,actor.hero,project,performance.now()/1000,effects.reducedEffects.matches);

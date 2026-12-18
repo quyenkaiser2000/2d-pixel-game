@@ -465,11 +465,11 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       });
       bossLock.active=isBossLock(lockedId) && Boolean(presence.worldBoss()?.hp);
       bossLock.targetId=isBatLock(lockedId) ? lockedId : null;
-      others.draw(other => other.y <= hero.y && visible(other), lockedId);
+      others.draw(other => other.y <= hero.y && visible(other), lockedId, socialScene.selected);
       if (fadeLocal && presence.me()?.ko) {
         ctx.save(); ctx.globalAlpha *= .35; localRenderer.drawHero(...args); ctx.restore();
       } else localRenderer.drawHero(...args);
-      others.draw(other => other.y > hero.y && visible(other), lockedId);
+      others.draw(other => other.y > hero.y && visible(other), lockedId, socialScene.selected);
       artifactEffects.draw(ctx,project,drawAt,effects.reducedEffects.matches,id=>others.actor(id));
       const now = performance.now() / 1000;
       const reducedEffects = effects.reducedEffects.matches;

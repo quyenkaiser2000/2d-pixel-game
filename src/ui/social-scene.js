@@ -26,6 +26,7 @@ function bubble(ctx,x,y,id) {
   ctx.restore();
 }
 export const socialScene={
+  selected:null,
   allies:new Set(),
   say(id,text) {
     for (const [key,line] of speech) if (line.end<performance.now()) speech.delete(key);

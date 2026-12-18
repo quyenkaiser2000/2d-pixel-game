@@ -1,0 +1,105 @@
+/* Đạo hữu · the small plaque shares the player's portrait and nine-slice trim. */
+.hud-center:has(#peer-target:not([hidden])) {z-index:7}
+@media(min-height:541px) and (orientation:landscape) {
+  .hud-center:has(#peer-target:not([hidden])) .hud-location {min-height:clamp(68px,5.7vw,85px)}
+}
+@media(max-height:540px) {
+  .hud-center:has(#peer-target:not([hidden])) .hud-location:has(#combat-status[hidden]) {display:none}
+}
+#peer-target {
+  position:relative;isolation:isolate;pointer-events:auto;grid-column:1/-1;justify-self:center;
+  display:flex;align-items:center;gap:9px;padding:9px 16px 9px 12px;
+  width:min(286px,100%);font:600 14px/1.2 var(--ui-font);text-shadow:0 1px 2px #000;color:#ffe6ac
+}
+#peer-target::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  border-image:url("../../assets/ui/hud-kiem-tu-plaque.png") 43 129 43 110 fill / 20px 46px;
+  filter:drop-shadow(0 3px 4px #071621b0);image-rendering:pixelated
+}
+#peer-target button {padding:0;border:none;background:transparent}
+#peer-target .hud-portrait {width:58px;flex:none}
+#peer-target .hud-portrait::before {
+  content:"▾";position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);
+  color:#fff4b2;text-shadow:0 1px 2px #14170a;z-index:1;font-size:18px
+}
+#peer-target .hud-portrait:is(:hover,[aria-expanded=true]) {filter:drop-shadow(0 0 5px #ffd776)}
+.peer-meta {flex:1;min-width:0;display:grid;gap:2px}
+.peer-meta strong,.peer-meta small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.peer-meta strong {font-size:1.18em;padding-right:22px}
+.peer-meta small {color:#c7eddf;font-size:.88em}
+.peer-meta b {font-size:.85em;color:#ffcf85}
+.peer-meta b::before {content:"◆";font-size:.75em;margin-right:5px}
+.peer-hp {
+  position:relative;text-align:center;background:#381c23;border:1px solid #be985d;
+  font:700 .85em/1.15 var(--ui-font);color:#fff8da;clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)
+}
+.peer-hp i {position:absolute;inset:0 auto 0 0;background:linear-gradient(#ff9971,#ba3230 43%,#811b22 55%,#b94730)}
+.peer-hp span {position:relative}
+#peer-target .peer-dismiss {position:absolute;top:5px;right:6px;width:34px;height:32px;font-size:21px;color:#dcc89e}
+#peer-target .peer-dismiss:hover {color:white}
+#peer-actions,#peer-target output {
+  position:absolute;top:100%;left:0;min-width:172px;padding:6px;background:linear-gradient(125deg,#1e4242,#0b202c);
+  border:1px solid #d1ab68;box-shadow:inset 0 0 0 2px #0e2027,inset 0 0 0 3px #506758,0 5px 12px #060e19a8;
+  border-radius:5px;max-height:60dvh;overflow:auto
+}
+#peer-target output {width:100%;text-align:center;padding:10px}
+#peer-actions p {margin:6px;max-width:185px}
+#peer-actions button {width:100%;display:flex;align-items:center;text-align:left;gap:9px;min-height:39px;padding:0 10px;color:#f5e5bd}
+#peer-actions button+button {border-top:1px solid #b89c593b}
+#peer-actions i {width:18px;font:normal 18px serif;color:#93ebcd;text-align:center}
+#peer-actions button:enabled:hover {background:linear-gradient(90deg,#95663070,#bc98361c);color:#fff5c9}
+#peer-actions button:disabled {opacity:.55}
+#peer-actions button:nth-child(5) {color:#ffb09b}
+#peer-profile {width:min(790px,96vw);font-family:var(--ui-font)}
+.peer-layout {display:grid;grid-template-columns:39% 1fr;gap:14px}
+.peer-art,.peer-details {border:1px solid #827454;background:#102630;box-shadow:inset 0 0 0 2px #0b2026;min-width:0}
+.peer-art {position:relative;display:grid;grid-template-rows:1fr auto}
+#peer-profile .hunt-look-preview {
+  height:100%;border:none;border-radius:0;align-items:end;
+  background:linear-gradient(#09151f60,transparent 60%,#09151f62),url("../../assets/ui/character-creation-stage.webp") center/cover
+}
+#peer-profile canvas {width:100%;height:auto;aspect-ratio:280/288;image-rendering:pixelated}
+.peer-art strong {display:block;text-align:center;padding:9px;border-top:1px solid #93815b;color:#ffda8e;background:linear-gradient(90deg,#142830,#314441,#142830)}
+.peer-details {padding:14px;display:grid;align-content:start;gap:10px}
+.peer-roots,.peer-roots span,.peer-stats {display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.peer-roots {font-size:14px;color:#cedecd}
+.peer-roots span {gap:3px}
+.peer-roots img {width:23px;image-rendering:pixelated}
+.peer-roots b,.peer-details h3 {margin:0;color:#f3d194;font-size:16px}
+.peer-details h3 {padding-top:9px;border-top:1px solid #45615a}
+.peer-items {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.peer-items button {
+  display:flex;align-items:center;gap:7px;min-height:54px;border:1px solid #506b63;border-radius:3px;
+  color:#f3e5c4;background:linear-gradient(125deg,#23433e,#10252e);padding:5px 7px;
+  font:600 14px/1.2 var(--ui-font);text-align:left;overflow-wrap:anywhere
+}
+.peer-items button:disabled {color:#97b1ab;background:#0e202a;cursor:default}
+.peer-items button:enabled:is(:hover,[aria-pressed=true]) {border-color:#eeca80;background:linear-gradient(115deg,#584831,#243c38)}
+.peer-items img {width:40px;height:40px;image-rendering:pixelated;object-fit:contain}
+.peer-items button:disabled img {opacity:.35;filter:grayscale(1) sepia(.2)}
+.peer-items small {display:block;font-size:.84em;font-weight:400;opacity:.8}
+#peer-profile .hud-shortcut-icon {width:28px;height:28px}
+.peer-stats {color:#a4e5ca;font-size:14px;background:#0c1e26;padding:10px;gap:5px 14px;border-left:2px solid #ceac6a}
+.peer-stats strong {color:#ffdf9c;width:100%}
+@media(max-height:540px),(max-width:760px) {
+  #peer-target {width:min(224px,100%);font-size:11px;padding:7px 13px 7px 9px;gap:6px}
+  #peer-target .hud-portrait {width:44px}
+  .peer-meta {gap:1px}
+  #peer-actions {min-width:150px;font-size:13px}
+  #peer-actions button {min-height:35px}
+  #peer-profile {padding:9px;width:min(690px,97vw)}
+  #peer-profile .hud-dialog-heading {margin-bottom:6px;padding-bottom:4px}
+  #peer-profile .hud-dialog-close {min-height:32px;min-width:36px}
+  .peer-layout {grid-template-columns:34% 1fr;gap:7px}
+  .peer-details {padding:7px;gap:5px}
+  .peer-items button {min-height:39px;padding:3px 5px;font-size:12px}
+  .peer-items img {width:31px;height:31px}
+  .peer-roots,.peer-stats {font-size:12px;gap:3px 7px}
+  .peer-roots img {width:18px}
+  .peer-details h3,.peer-roots b {font-size:14px}
+  .peer-details h3,.peer-stats,.peer-art strong {padding:4px}
+}
+@media(max-width:540px) and (orientation:portrait) {
+  .peer-layout {grid-template-columns:1fr}
+  #peer-profile canvas {width:205px}
+}

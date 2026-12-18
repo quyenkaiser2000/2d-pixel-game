@@ -150,14 +150,16 @@ export function createSocial(players,send,roomKey,store) {
       return tell(p,{self:id,moderator:moderator(id),contacts,nearby,recent,blocked,world:p.realmId!=='pham-nhan'});
     }
     if (op==='inspect') {
-      if (!target || target===id) return tell(p,{error:unavailable});
+      // Keep on-map inspection replies separate from chat profiles, even after a new selection.
+      const reply=data=>tell(p,Number.isSafeInteger(input.selection)?{...data,selection:input.selection}:data);
+      if (!target || target===id) return reply({error:unavailable});
       const result=await ask({op,target});
-      if (result.error) return tell(p,result);
+      if (result.error) return reply(result);
       const account=await store.socialAccount(target);
-      if (!account) return tell(p,{error:unavailable});
+      if (!account) return reply({error:unavailable});
       const {player}=restorePlayer(account.progress);
       const gear=Object.values(player.equipment.equipped).filter(key=>getEquipmentItem(key)).map(key=>itemView(player.equipment,key));
-      return tell(p,{profile:{id:target,name:account.name,appearance:account.appearance,skin:account.skin,online:Boolean(peer),realm:player.tier.label,
+      return reply({profile:{id:target,name:account.name,appearance:account.appearance,skin:account.skin,online:Boolean(peer),realm:player.tier.label,
         power:calculateCombatPower(player.stats),roots:player.spiritRoots.rootIds,gear}});
     }
     if (op!=='post') {

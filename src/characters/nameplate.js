@@ -1,3 +1,4 @@
+import {playerScale} from './player-scale.js';
 import {drawTowerTitle} from '../ui/tower-title.js';
 import {gameFont} from '../engine/game-font.js';
 import {drawHuntFrame,drawHuntTitle,hasHuntNameplate,huntFrameHalfHeight} from '../effects/hunt-appearance.js';
@@ -20,13 +21,16 @@ function frameFor(rarity) {
   return frames.get(rarity);
 }
 
-function overheadFor(skin,local) {
-  return (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+function overheadFor({skin,mounted},local,spriteScale=playerScale) {
+  const height=skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49;
+  // Mounted art has its own seat offset. Keep the gap and label text at their original size.
+  const lift=mounted ? 0 : Math.round((height-10)*(spriteScale-1));
+  return height + lift + (local ? 5 : 0);
 }
 
 // Hit testing uses the same fixed anchor as drawing, independent of nearby players.
 export function nameplateBounds(ctx, hero, x, y, local=false) {
-  const overhead=overheadFor(hero.skin,local);
+  const overhead=overheadFor(hero,local);
   const titled=hero.towerTitle || hero.achievement;
   let half=62;
   if (!titled) {
@@ -43,10 +47,10 @@ export function nameplateBounds(ctx, hero, x, y, local=false) {
   return {x,half,top:bottom-10-height,bottom};
 }
 
-export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {
-  const {achievement, frame, name, realm, skin, hp, maxHp} = hero;
+export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now, spriteScale}) {
+  const {achievement, frame, name, realm, hp, maxHp} = hero;
   if (!name) return;
-  const overhead = overheadFor(skin,local);
+  const overhead = overheadFor(hero,local,spriteScale);
   const framed = frame;
   const nameY = framed ? -10 - huntFrameHalfHeight : -9;
   const titleBottom = framed ? nameY - huntFrameHalfHeight - 2 : -14;

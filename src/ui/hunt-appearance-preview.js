@@ -91,7 +91,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       name:player.name||'Kiếm tu', skin:player.skin, realm:player.tier.label,
       achievement:slot==='title'?look:undefined,
       frame:slot==='frame'?look:undefined
-    },0,-4,{now:time,reducedEffects:still});
+    },0,-4,{spriteScale:1,now:time,reducedEffects:still});
     ctx.restore();
   }
 
@@ -127,7 +127,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       if (atlases) await loadCostumeArt(atlases,ownCostumeFiles(player)).catch(()=>{});
       if (!stopped && atlases) {
         character=createSwordsmanRenderer(ctx,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},
-          {drawSpirit:false});
+          {spriteScale:1,drawSpirit:false});
         schedule();
       }
     });

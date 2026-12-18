@@ -1,3 +1,4 @@
+import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
 import {realmLevel} from './realm.js';
@@ -46,6 +47,7 @@ import {drawTowerLook,drawTowerEffect} from '../ui/tower-title.js';
 export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffects}, {
   project=(x,y,z=0)=>[Math.round(x),Math.round(y-z)],
   drawShadow,
+  spriteScale=playerScale,
   drawSpirit=true,
   crowded=()=>false,
   opacity=()=>1
@@ -113,6 +115,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const axis=directions[ghost.direction];
       ctx.save();
       ctx.translate(...project(ghost.x,ghost.y,ghost.z));
+      ctx.scale(spriteScale,spriteScale);
       if (!hero.bodyStance && !hero.talismanStance) {
         drawDashTrail(ctx,ghost);
         ctx.globalAlpha*=alpha*alpha*.21;
@@ -177,6 +180,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const axis=directions[image.direction];
       ctx.save();
       ctx.translate(...project(image.x,image.y));
+      ctx.scale(spriteScale,spriteScale);
       ctx.globalAlpha=fade*.21;
       if(lotusReady()){lotus.ghost(image.direction,.55,true);ctx.restore();continue}
       poses().drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8,weapon);
@@ -361,6 +365,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const push=(hit.pulse?1.5:2.5)*Math.sin(Math.PI*age/90);
       ctx.translate(Math.round(hit.axis.x*push),Math.round(hit.axis.y*push));
     }
+    ctx.scale(spriteScale,spriteScale);
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
     else if (dash.active && dash.swordLunge) {

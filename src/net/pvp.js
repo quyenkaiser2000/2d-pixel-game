@@ -479,7 +479,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       drawReadout(ctx,hero,footX,footY,drawAt,reducedEffects);
       socialScene.begin(ctx,x,y);
       const {name,tier,skin,stats}=hero.player;
-      const self={name,realm:tier.label,skin,towerTitle:hero.player.tower?.equipped?.title,
+      const self={name,mounted:hero.mounted,realm:tier.label,skin,towerTitle:hero.player.tower?.equipped?.title,
         achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,
         frame:equippedHuntLook(hero.player,'frame'),hp:hero.hp,maxHp:stats.maxHp};
       for (const {hero:other,castingPose} of others.actors()) {

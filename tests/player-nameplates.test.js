@@ -23,22 +23,22 @@ test('Danh hiệu và vùng chọn không dịch khi đi tới, đứng sát, đ
   const hero={name:'Linh Chi',skin:'thanh-lien',achievement:{name:'Song Long Chí Tôn'}};
   const neighbor={name:'Thanh Vân',towerTitle:'de-nhat',frame:{id:'khung-tuyet-nha'}};
   const fixed=nameplateBounds(ctx,hero,320,260);
-  assert.equal(fixed.bottom,260-79+10);
+  assert.equal(fixed.bottom,260-96+10);
   for (const dx of [200,125,121,80,45,1,0,-1,-45,-80,-125,-200]) {
     socialScene.begin(ctx,320+dx,260);
     const other=nameplateBounds(ctx,neighbor,320+dx,260,true);
-    assert.equal(other.bottom,260-54+10);
+    assert.equal(other.bottom,260-64+10);
     const bounds=nameplateBounds(ctx,hero,320,260);
     assert.deepEqual(bounds,fixed);
     socialScene.label(ctx,bounds,'lotus');
-    assert.equal(socialScene.hit({x:320,y:260-79-9}),'lotus');
+    assert.equal(socialScene.hit({x:320,y:260-96-9}),'lotus');
     assert.equal(socialScene.hit({x:320,y:260-57}),undefined);
   }
   socialScene.clear();
 });
 
 test('Bảng tên theo đúng tâm và độ cao của ngoại hình trong lúc di chuyển',()=>{
-  for (const [skin,lift] of [['default',49],['truc-anh',55],['thanh-lien',79]]) {
+  for (const [skin,lift] of [['default',59],['truc-anh',66],['thanh-lien',96]]) {
     for (const [x,y] of [[200,280],[310,260],[320,260],[330,260],[440,280]]) {
       const hero={name:'Linh Chi',skin};
       let anchor;
@@ -47,5 +47,17 @@ test('Bảng tên theo đúng tâm và độ cao của ngoại hình trong lúc 
       const bounds=nameplateBounds(ctx,hero,x,y);
       assert.deepEqual([bounds.x,bounds.bottom-10],anchor);
     }
+  }
+});
+
+test('Trúc Ảnh nâng thanh máu khi đi bộ và giữ độ cao cũ khi cưỡi thú',()=>{
+  const hero={name:'Linh Chi',skin:'truc-anh'};
+  for (const [mounted,lift] of [[undefined,71],['tiger',60]]) {
+    const player={...hero,mounted};
+    const bounds=nameplateBounds(ctx,player,320,260,true);
+    assert.equal(bounds.bottom,260-lift+10);
+    let anchor;
+    drawNameplate({...ctx,translate:(x,y)=>{anchor=y;},fillText(){}},player,320,260,{local:true});
+    assert.equal(anchor,bounds.bottom-10);
   }
 });

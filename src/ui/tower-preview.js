@@ -201,7 +201,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
       renderer.drawHero(0);
       if(slash && fight.index===0) drawTowerEffect(g,0,0,time,1);
       drawNameplate(g,{name:player.name||'Kiếm tu',realm:player.tier.label,skin:player.skin},0,-3,
-        {now:time,reducedEffects:reduced.matches});
+        {spriteScale:1,now:time,reducedEffects:reduced.matches});
       if(look==='so-nhap' || look==='de-nhat') drawTowerTitle(g,0,-80,look,time);
       g.restore();
     }
@@ -247,7 +247,7 @@ export function animateTowerPreview(target,{floor,player,look}) {
       // Bring this player's costume before the first drawing.
       if (atlases) await loadCostumeArt(atlases,ownCostumeFiles(player)).catch(()=>{});
       if(stopped || !atlases) return;
-      renderer=createSwordsmanRenderer(g,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},{drawSpirit:false});
+      renderer=createSwordsmanRenderer(g,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},{spriteScale:1,drawSpirit:false});
       schedule();
     });
   }

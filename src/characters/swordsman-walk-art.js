@@ -1,3 +1,5 @@
+import {drawCostumeFrame} from './costume-frame.js';
+
 // Walk cycle and neutral pose share an atlas, with one row per direction.
 const frameWidth=72, frameHeight=64;
 const feetX=36, feetY=60;
@@ -31,7 +33,9 @@ export function createWalkArt(ctx,sheet,drawBlade,drawSwordAura) {
     ctx.imageSmoothingEnabled=false;
     let length;
     if (!near) length=drawBlade(ctx,x,y,dx,dy,weapon);
-    ctx.drawImage(sheet,sourceX,sourceY,cellWidth,cellHeight,-feetX,-feetY,frameWidth,frameHeight);
+    ctx.save();
+    drawCostumeFrame(ctx,sheet,sourceX,sourceY,cellWidth,cellHeight,-feetX,-feetY,frameWidth,frameHeight);
+    ctx.restore();
     if (near) {
       length=drawBlade(ctx,x,y,dx,dy,weapon);
       // The hand is repainted over the handle only; the guard and blade stay visible.

@@ -1,3 +1,5 @@
+import {drawRobeAttack,drawRobeMotion,facingLeft,robeEdge,robeSheets,robeTip} from './robe-poses.js';
+import {drawCostumeFrame} from './costume-frame.js';
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
 
@@ -15,7 +17,6 @@ const attackWidth=216, attackHeight=192;
 const attackScale=1/3;
 const attackAnchorX=108*attackScale, attackAnchorY=156*attackScale;
 // Active tip positions measured from the foot anchor, in atlas row order.
-// The robes with a hat have a horizontal thrust even in diagonal cells.
 const bladeTips=[
   [17,-3],[15,-45],[1,2], [24,-10],[19,-41],[25,-14],
   [28,-7],[23,-41],[30,-20], [27,-34],[20,-46],[26,-43],
@@ -26,32 +27,10 @@ const moonBladeTips=[
   [25,-7],[23,-42],[28,-21], [26,-33],[20,-46],[26,-43],
   [22,-10],[10,-45],[6,-45]
 ];
-const bambooBladeTips=[
-  [6,3],[19,-44],[22,-23], [21,-2],[21,-44],[26,-23],
-  [26,-4],[21,-42],[29,-24], [26,-6],[18,-43],[27,-26],
-  [19,-8],[14,-42],[15,-25]
-];
-const azureBladeTips=[
-  [15,1],[17,-39],[1,2], [23,0],[23,-41],[27,-21],
-  [26,-4],[25,-42],[27,-22], [28,-4],[20,-44],[27,-26],
-  [22,-5],[15,-44],[23,-27]
-];
-// Loaded poses. On the hatted outfits the drawn sword remains low until
-// the cut, so a flash at the default costume's raised hand would float.
 const loadedTips=[
   [-20,-24],[-19,-5],[1,-2], [-19,-25],[-16,-10],[12,-14],
   [-22,-22],[-19,-10],[18,-17], [-18,-26],[18,-28],[15,-31],
   [21,-23],[21,-8],[7,-35]
-];
-const bambooLoaded=[
-  [-20,-17],[6,3],[-20,-17], [-19,-15],[20,-2],[-19,-15],
-  [-18,-15],[26,-4],[-18,-15], [-18,-13],[25,-6],[-18,-13],
-  [16,-14],[18,-8],[16,-14]
-];
-const azureLoaded=[
-  [-16,-10],[14,0],[-16,-10], [-16,-10],[22,0],[-16,-10],
-  [-16,-10],[24,-4],[-16,-10], [-14,-11],[26,-4],[-14,-11],
-  [19,-8],[22,-5],[19,-8]
 ];
 // Visible blade segments in the Nguyệt Hoa idle frames, in atlas row order.
 const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
@@ -61,47 +40,41 @@ const moonBlade=[[34,75,25,90],[39,75,31,89],[46,75,40,90],[62,75,67,89],
 // the blade: these costumes have their own sword baked into the artwork.
 const defaultBlade=[[35,70,23,91],[37,70,27,91],[46,71,38,92],[59,70,66,92],
   [61,70,71,91],[61,72,67,89],[34,75,27,86],[34,70,22,91]];
-const bambooBlade=[[32,68,15,88],[34,68,16,88],[50,69,67,90],[65,68,79,88],
-  [65,68,78,88],[31,68,17,88],[43,68,28,90],[65,68,80,88]];
-const azureBlade=[[35,69,21,91],[34,69,22,90],[51,70,46,94],[65,69,76,91],
-  [68,69,79,91],[32,69,21,91],[34,70,40,94],[60,70,73,91]];
-
 export function createHeroineArt(ctx, atlases, player, drawAura) {
   // Remote actors receive their appearance after the renderer is constructed.
   const isMale=()=>player.appearance==='male';
   // Sheets arrive on demand (costume-art.js), so read them when drawing.
   const sheets=(motion,attack)=>({get motion() { return atlases[motion]; }, get attack() { return atlases[attack]; }});
   const defaultArt=sheets('heroine','heroineAttack');
-  const skinArt=new Map([
-    ['nguyet-hoa', sheets('heroineMoon','heroineMoonAttack')],
-    ['truc-anh', sheets('heroineBamboo','heroineBambooAttack')]
-  ]);
-  const azureArt=sheets('azureMotion','azureAttack');
-  const activeArt=()=>isMale() ? azureArt : skinArt.get(player.skin) ?? defaultArt;
+  const moonArt=sheets('heroineMoon','heroineMoonAttack');
+  const activeArt=()=>hasMoonSkin()?moonArt:defaultArt;
+  const robes=()=>robeSheets(atlases,player);
   const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
+    const art=robes();
+    if (art) return drawRobeMotion(ctx,art,direction,column);
     const sheet=activeArt().motion;
-    const motionScale=isMale() ? .5 : scale;
+    const motionScale=scale;
     const row=rows[direction] ?? rows[2];
     const sourceHeight=sheet.naturalHeight/8;
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
     if (column*sourceWidth >= sheet.naturalWidth) column=12;
     ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
+    drawCostumeFrame(ctx,sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
       -anchorX*motionScale,-anchorY*motionScale,frameWidth*motionScale,frameHeight*motionScale);
     ctx.restore();
   }
 
   function drawAttackPose(direction,combo,phase,offsetX=0,offsetY=0) {
-    const sheet=activeArt().attack;
     const attackOffsetScale=swordsmanScale*(isMale() ? 1 : .94);
+    const art=robes();
+    if (art) return drawRobeAttack(ctx,art,direction,combo,phase,offsetX*attackOffsetScale,offsetY*attackOffsetScale);
+    const sheet=activeArt().attack;
     const row=attackRows[direction]+combo;
     ctx.save();
-    ctx.imageSmoothingEnabled=false;
     if (direction<0 && direction!==-2) ctx.scale(-1,1);
-    ctx.drawImage(sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
+    drawCostumeFrame(ctx,sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
       offsetX*attackOffsetScale-attackAnchorX,offsetY*attackOffsetScale-attackAnchorY,
       attackWidth*attackScale,attackHeight*attackScale);
     ctx.restore();
@@ -114,10 +87,11 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
       const frame=stride>0 ? 1+Math.floor(stride/7)%4 : 0;
       draw(direction,frame);
       if (drawAura && weapon && auraTime!==undefined) {
-        const blades=isMale()?azureBlade:hasMoonSkin()?moonBlade:player.skin==='truc-anh'?bambooBlade:defaultBlade;
-        const [x,y,tx,ty]=blades[rows[direction]??0];
-        const k=isMale() ? .5 : scale;
-        drawAura(weapon,(x-anchorX)*k,(y-anchorY)*k,(tx-anchorX)*k,(ty-anchorY)*k,auraTime);
+        const art=robes();
+        const [x,y,tx,ty]=art ? robeEdge(player,direction,frame) : (hasMoonSkin()?moonBlade:defaultBlade)[rows[direction]??0];
+        const k=art?.scale??scale;
+        const sign=art && facingLeft(direction)?-1:1;
+        drawAura(weapon,sign*(x-anchorX)*k,(y-anchorY)*k,sign*(tx-anchorX)*k,(ty-anchorY)*k,auraTime);
       }
     },
     drawIdleBladeGlint(direction,now) {
@@ -136,14 +110,9 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
     drawDashPose(direction,progress) {
       draw(direction,progress<.26 ? 5 : progress<.78 ? 6 : 7);
     },
-    lungeRow(direction) {
-      if (!isMale() && player.skin!=='truc-anh') return 2;
-      if (direction===2 || direction===3 || direction===-4) return 0;
-      return direction===-2 || direction===4 || direction===-3 ? 1 : 2;
-    },
     attackBladeTip(direction,combo,loaded=false) {
-      const tips=loaded ? (isMale() ? azureLoaded : player.skin==='truc-anh' ? bambooLoaded : loadedTips)
-        : (isMale() ? azureBladeTips : player.skin==='truc-anh' ? bambooBladeTips : hasMoonSkin() ? moonBladeTips : bladeTips);
+      if (robes()) return robeTip(player,direction,combo,loaded);
+      const tips=loaded ? loadedTips : hasMoonSkin() ? moonBladeTips : bladeTips;
       const [x,y]=tips[attackRows[direction]+combo];
       return [direction<0 && direction!==-2 ? -x : x,y];
     },

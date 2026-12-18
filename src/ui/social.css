@@ -89,6 +89,10 @@
   #social .s-card {width:100%}
   .social-hud {bottom:27%;max-width:46vw;left:50%}
 }
+@media (pointer:coarse) and (orientation:portrait) and (max-aspect-ratio: 3/5) {
+  /* Keep chat below the movement and action buttons on tall phones. */
+  .social-hud {bottom:max(10px,env(safe-area-inset-bottom));left:50%;max-width:70vw}
+}
 @media (min-height:541px) and (min-width:691px) {
   .social-hud {left:var(--inset);transform:none;max-width:min(23vw,325px);bottom:4.5vh}
 }

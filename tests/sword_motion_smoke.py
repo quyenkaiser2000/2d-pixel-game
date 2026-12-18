@@ -1,6 +1,7 @@
 """Run with BROWSER_EXECUTABLE=/path/to/chromium python tests/sword_motion_smoke.py."""
 
 import os
+from costume_observer import TRACK_FRAMES
 from functools import partial
 from threading import Thread
 
@@ -14,7 +15,7 @@ from browser_smoke import (ROOT, BrowserTestServer, QuietHandler, OBSERVE_CANVAS
 # step at a time so a slow machine cannot skip the contact frame under test.
 CHECK_SPRITES = """async () => {
   const {loadAtlases} = await import('/src/engine/assets.js');
-  const {swordsmanFiles} = await import('/src/characters/atlas.js');
+  const {swordsmanFiles,costumeArtFiles} = await import('/src/characters/atlas.js');
   const {createSwordsman} = await import('/src/characters/swordsman.js');
   const {createSwordsmanRenderer} = await import('/src/characters/render-swordsman.js');
   const {directions, directionFromVector} = await import('/src/characters/directions.js');
@@ -23,7 +24,7 @@ CHECK_SPRITES = """async () => {
   const {createSwordEffects} = await import('/src/effects/sword-environment.js');
   let now = 0;
   performance.now = ()=>now;
-  const atlases = await loadAtlases(swordsmanFiles);
+  const atlases = await loadAtlases({...swordsmanFiles,...costumeArtFiles});
   const canvas = document.createElement('canvas');
   canvas.width = 288;
   canvas.height = 360;
@@ -39,11 +40,12 @@ CHECK_SPRITES = """async () => {
         throw Error('Invalid sword texture region '+args);
       artDraws++;
     }
-    const atlas = image.dataset?.atlas ?? image.src ?? '';
-    if (atlas.includes('chem') || atlas==='sword-side' || atlas==='sword-vertical') {
+    const [source,rect]=sourceFrame(image,args);
+    const atlas = source.dataset?.atlas ?? source.src ?? '';
+    if (atlas.includes('chem') || atlas.includes('fight-288') || atlas==='sword-side' || atlas==='sword-vertical') {
       if (ctx.imageSmoothingEnabled) throw Error('Blurred attack '+atlas);
-      if ((image === atlases.azureAttack || image === atlases.heroineBambooAttack)
-          && args[0] === 2*args[2]) contactRow = args[1]/args[3];
+      if ((source === atlases.azureAttack || source === atlases.heroineBambooAttack)
+          && rect[0] > 0 && rect[0] < 4*rect[2]) contactRow = 3*rect[1]/rect[3]+rect[0]/rect[2]-1;
       armed = true;
     }
     draw(image,...args);
@@ -82,8 +84,8 @@ CHECK_SPRITES = """async () => {
           contactRow = undefined;
           view.drawHero();
           if (action==='xuyen-tuyet' && (skin==='lam-phong' || skin==='truc-anh')) {
-            // Both hatted outfits need a low cut or lift for non-horizontal thrusts.
-            const expected = {2:0,3:3,'-4':3,1:8,'-1':8,4:10,'-3':10,'-2':13};
+            // Each heading now has its own thrust in the third contact column.
+            const expected = {2:2,3:5,'-4':5,1:8,'-1':8,4:11,'-3':11,'-2':14};
             if (contactRow !== expected[direction])
               throw Error('Wrong thrust direction '+[skin,direction,reduced,contactRow]);
           }
@@ -259,6 +261,7 @@ def run():
                 page.on('pageerror', lambda error: failures.append(str(error)))
                 page.add_init_script(f'({OBSERVE_CANVAS})()')
             desktop.goto(url + 'README.md')
+            desktop.evaluate(TRACK_FRAMES)
             checks = desktop.evaluate(CHECK_SPRITES)
             count = checks['count']
             assert count == 1440 and checks['checked'] == 110, checks

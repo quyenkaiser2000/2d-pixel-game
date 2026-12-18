@@ -1,0 +1,80 @@
+import {drawCostumeFrame} from './costume-frame.js';
+
+// Front, front-right, right, back-right, back. Mirror the entire pose,
+// including the painted sword, for the three remaining directions.
+const views={2:0,3:1,1:2,4:3,'-2':4,'-3':3,'-1':2,'-4':1};
+export const robeView=direction=>views[direction]??0;
+export const facingLeft=direction=>direction<0 && direction!==-2;
+
+export function robeSheets(atlases,player) {
+  if (player.skin==='lam-phong') return {
+    idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
+    fight:atlases.azureAttack,extra:atlases.azureExtra,reaction:atlases.azureReaction,scale:.5
+  };
+  if (player.skin==='truc-anh') return {
+    idle:atlases.heroineBambooIdle,walk:atlases.heroineBamboo,move:atlases.heroineBambooMove,
+    fight:atlases.heroineBambooAttack,extra:atlases.heroineBambooExtra,reaction:atlases.heroineBambooReaction,scale:.47
+  };
+}
+
+// All poses share the standing frame's original foot anchor (144,294).
+// Keep the game-space scale separate from the density of the artwork.
+export function drawRobe(ctx,art,direction,action,column,offsetX=0,offsetY=0) {
+  const view=robeView(direction);
+  const sheet=action==='walk' && !column && !view ? art.idle : art[action];
+  const k=art.scale;
+  ctx.save();
+  if (facingLeft(direction)) ctx.scale(-1,1);
+  drawCostumeFrame(ctx,sheet,288*column,336*view,288,336,
+    offsetX-48*k,offsetY-98*k,96*k,112*k);
+  ctx.restore();
+}
+
+// Map the shared swordsman timeline to the new four-column sheets.
+const motion=[
+  ['walk',0],['walk',1],['walk',2],['walk',3],['walk',2],
+  ['move',0],['move',1],['move',0],
+  ['move',0],['move',2],['move',2],['move',0],
+  // After lowering into the seat, keep the eyes closed through both breath cycles.
+  ['extra',0],['move',0],['extra',0],['extra',0]
+];
+export function drawRobeMotion(ctx,art,direction,frame) {
+  drawRobe(ctx,art,direction,...motion[frame]);
+}
+
+export function drawRobeAttack(ctx,art,direction,combo,phase,x,y) {
+  const column=[4,0,combo+1,5][phase];
+  drawRobe(ctx,art,direction,'fight',column,x,y);
+}
+
+// Sword endpoints relative to the foot anchor, in map pixels.
+// Windup, downward slash, rising slash, thrust.
+const lamTips=[
+  [[-14,-5],[15,0],[19,-43],[0,0]],
+  [[-14,-7],[17,0],[18,-43],[7,0]],
+  [[-15,-7],[20,-2],[20,-43],[23,-20]],
+  [[-13,-7],[17,-3],[17,-43],[16,-38]],
+  [[15,-8],[18,-7],[17,-43],[11,-37]]
+];
+const trucTips=[
+  [[-12,-8],[14,0],[17,-39],[0,0]],
+  [[-13,-9],[14,0],[17,-40],[0,0]],
+  [[-13,-7],[16,-1],[18,-40],[20,-20]],
+  [[-12,-7],[17,-3],[17,-41],[15,-35]],
+  [[13,-7],[16,-6],[15,-40],[9,-37]]
+];
+export function robeTip(player,direction,combo,loaded) {
+  const tips=player.skin==='lam-phong'?lamTips:trucTips;
+  const [x,y]=tips[robeView(direction)][loaded?0:combo+1];
+  return [facingLeft(direction)?-x:x,y];
+}
+
+const lamEdges=[[35,69,21,91],[35,69,21,91],[43,71,40,94],[60,71,71,91],[65,70,77,90]];
+const trucEdges=[[31,69,15,90],[34,69,18,90],[37,70,23,91],[59,69,70,90],[64,69,77,90]];
+export function robeEdge(player,direction,frame) {
+  const male=player.skin==='lam-phong';
+  const view=robeView(direction);
+  const edge=(male?lamEdges:trucEdges)[view];
+  if (frame && view===2) return male?[43,71,39,94]:[40,70,35,92];
+  return edge;
+}

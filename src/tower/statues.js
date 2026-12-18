@@ -13,7 +13,7 @@ function castStatue(atlases,entry,rank,weapon) {
   const hero={player,hp:1,x:0,y:0,direction:2,stride:0};
   g.setTransform(3,0,0,3,108,150);
   createSwordsmanRenderer(g,atlases,hero,{fight:{index:-1},dash:{}},
-    {reducedEffects:{matches:true}},{drawSpirit:false,drawShadow:()=>{}}).drawHero();
+    {reducedEffects:{matches:true}},{spriteScale:1,drawSpirit:false,drawShadow:()=>{}}).drawHero();
   const tint=[null,[255,208,125],[203,245,231],[224,150,111]][rank];
   const pixels=g.getImageData(0,0,image.width,image.height),{data}=pixels;
   for(let i=0;i<data.length;i+=4) {

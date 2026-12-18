@@ -1,5 +1,5 @@
 import {swordsmanFiles} from '../characters/atlas.js';
-import {loadCostumeArt,ownCostumeFiles} from '../characters/costume-art.js';
+import {loadCostumeArt,ownCostumeFiles,riderFiles} from '../characters/costume-art.js';
 import {createConRenderer} from '../characters/con-swim.js';
 import {preloadConPair} from '../characters/con-pair-art.js';
 import {mountFiles} from '../characters/mounts.js';
@@ -91,7 +91,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       name:player.name||'Kiếm tu', skin:player.skin, realm:player.tier.label,
       achievement:slot==='title'?look:undefined,
       frame:slot==='frame'?look:undefined
-    },0,-4,{now:time,reducedEffects:still});
+    },0,-4,{spriteScale:1,now:time,reducedEffects:still});
     ctx.restore();
   }
 
@@ -114,9 +114,11 @@ function bindHuntAppearancePreview(canvas,look,player) {
   }
   if (onMount) {
     mountAtlases??=loadAtlases(mountFiles).catch(()=>{ mountAtlases=undefined; });
-    void Promise.all([mountAtlases,preloadConPair(player)]).then(([atlases])=>{
+    const rider=riderFiles(player);
+    const art=Object.keys(rider).length ? loadAtlases(rider).catch(()=>({})) : preloadConPair(player).then(()=>({}));
+    void Promise.all([mountAtlases,art]).then(([atlases,images])=>{
       if (!stopped && atlases) {
-        mount=createConRenderer(ctx,atlases);
+        mount=createConRenderer(ctx,{...atlases,...images});
         schedule();
       }
     });
@@ -127,7 +129,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
       if (atlases) await loadCostumeArt(atlases,ownCostumeFiles(player)).catch(()=>{});
       if (!stopped && atlases) {
         character=createSwordsmanRenderer(ctx,atlases,actor,{fight,dash:{}},{reducedEffects:reduced},
-          {drawSpirit:false});
+          {spriteScale:1,drawSpirit:false});
         schedule();
       }
     });

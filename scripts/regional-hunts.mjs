@@ -193,12 +193,15 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
 
   return {key,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
-    snapshot:now=>({...state,mutant:species.mutant||undefined,
+    snapshot:now=>({...state,x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,
-      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
       index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
+
+const round2=value=>Number.isFinite(value)?Math.round(value*100)/100:value;
+const round3=value=>Number.isFinite(value)?Math.round(value*1000)/1000:value;
 
 export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,craneProof,playerMultiplier=()=>1}) {
   const byMap=new Map();

@@ -2831,6 +2831,10 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
       player.currency.linhThach = currency.linhThach;
     }
   },
+  onReclaimed() {
+    playBlocked=false;
+    presence.resume();
+  },
   onBlocked() {
     playBlocked=true;
     input.clear();
@@ -3586,7 +3590,7 @@ accounts.init().then(async ({account, offline}) => {
       bindLocalAdmin(settingsDialog,openDialog,accounts,()=>!pendingMap && liveHero);
     }
     playBlocked=false;
-    presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.loseControl);
+    presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.playRefused);
     const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);
     const restored = restorePlayer(account.progress, undefined, {
       character:playerCharacter(appearance),

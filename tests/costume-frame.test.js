@@ -199,11 +199,35 @@ test('Both new ride sheets cover four mount families and eight headings',async()
           beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},
           scale(x){if (x<0) mirrored=true;}};
         if (mount==='tiger') drawTigerRider(ctx,{}, {skin},0,{row,view,frame:[0,0,0,0,0,0,0],key:0},false,atlases);
-        else drawMountedRider(ctx,atlases,{skin},row,0,0,.05,1,mount);
+        else drawMountedRider(ctx,atlases,{skin},row,0,0,0,1,mount);
         assert.equal(ctx.draw[0],atlases[key]);
         assert.deepEqual(ctx.draw.slice(1,5),[view*288,family*336,288,336]);
         assert.equal(mirrored,row>4);
       }
     }
+  }
+});
+
+test('Galloping deer use swept robes on both flanks and preserve the axial poses',async()=>{
+  const {drawMountedRider}=await import('../src/characters/mounted-rider.js');
+  for (const row of [0,1,2,3,4,5,6,7]) {
+    const ctx={...context(8),save(){},restore(){},translate(){},rotate(){},scale(){},
+      beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){}};
+    drawMountedRider(ctx,{azureRide:{}},{skin:'lam-phong'},row,0,0,.085,.92,'deer');
+    assert.equal(ctx.draw[2],row%4===0?336:672);
+  }
+});
+
+test('Projected side boots sit below the saddle, with a separate forward seat on the diagonal deer',async()=>{
+  const {drawRobeRider}=await import('../src/characters/ride-poses.js');
+  const ctx={...context(8,1),beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){}};
+  // Landmarks in the Lam Phong tiles, measured at the sole of the visible boot.
+  for (const [mount,view,u,v] of [['tiger',2,176,309],['deer',2,163,308],
+      ['deer',1,106,309],['crane',2,180,302],['kun',2,195,303]]) {
+    drawRobeRider(ctx,{},view,mount);
+    const [x,y,w,h]=ctx.draw.slice(5);
+    const footX=x+u*w/288,footY=y+v*h/336;
+    assert.ok(footY>=10 && footY<=18,mount+' sole height');
+    assert.ok(view===1 ? Math.abs(footX)<2 : footX>0 && footX<11,mount+' stirrup');
   }
 });

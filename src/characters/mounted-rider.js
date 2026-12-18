@@ -34,7 +34,7 @@ export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) 
     ctx.translate(x,y);
     ctx.scale(row>4?-scale:scale,scale);
     if (row!==0 && row!==4) ctx.rotate(lean);
-    drawRobeRider(ctx,robes,Math.min(row,8-row),mount);
+    drawRobeRider(ctx,robes,Math.min(row,8-row),mount,!!lean);
     ctx.restore();
     return;
   }

@@ -12,7 +12,7 @@ import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
-import {manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {learnAlchemy, manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
@@ -2064,6 +2064,15 @@ document.addEventListener('click', event => {
 
 const openAlchemist=bindAlchemist(alchemistDialog,{
   openDialog, getPlayer:()=>player,
+  async study(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemy-study',{study:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=canStartAlchemyTraining(player) && learnAlchemy(player,command);
+    if (result) hud.onChapterProgress();
+    return result || 'Chưa đủ điều kiện.';
+  },
   async furnace(command) {
     if (onlineAccount) {
       const result=await accounts.play('furnace',{furnace:command});

@@ -26,6 +26,10 @@ function oddsRows(player, recipe) {
   const grades = pillGrades(player, recipe.id);
   const rows = [['Thành công', recipe.tutorial ? 'Luôn thành' : `${percent(odds.success)} · thất bại thu hồi một nửa nguyên liệu`]];
   if (!recipe.tutorial) {
+    const bonus=odds.effects;
+    const notes=[bonus.salvage && ('Giữ nguyên liệu '+bonus.salvage+'% mỗi đơn vị còn mất'),
+      bonus.xp && ('Kinh nghiệm +'+bonus.xp+'%'),bonus.refine && ('Tinh luyện '+bonus.refine+'% · đã tính vào phẩm chất')].filter(Boolean);
+    if (notes.length) rows.push(['Đan thuật',notes.join(' · ')]);
     rows.push(['Nổ hũ', `${percent(odds.burst)} · ra 2 đến 3 viên`]);
     rows.push(['Thành thạo', `${mastery.label} · đã luyện ${mastery.brews}${mastery.next ? `/${mastery.next}` : ''}`]);
     rows.push(['Phẩm chất', pillQualities.filter(({id}) => odds.quality[id] > 0)

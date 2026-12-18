@@ -1,4 +1,5 @@
-import {activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
+import {skillTree,specialties} from './alchemy-study.js';
+import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
   qualityLabel, recipeMastery, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 
@@ -13,8 +14,9 @@ function overview(p,profile) {
   const list=pillRecipes.map(r=>recipeMastery(p,r.id));
   const floor=alchemistRanks[grade].xp;
   const trial=alchemistTrial(p);
+  const study=alchemyStudy(p);
   return `<div class="dan-banner">
-    <div><small>Phẩm cấp hiện tại</small><h3>${label}</h3>
+    <div><small>${study.school?.name ?? 'Phẩm cấp hiện tại'} · ${study.points} điểm Đan Đạo</small><h3>${label}</h3>
     ${row('Kinh nghiệm',next ? xp+' / '+next : xp)}
     ${next ? bar(xp-floor,next-floor) : bar(1,1)}
     <small>${next ? 'Kế tiếp · '+nextLabel : 'Đã đạt phẩm cấp cao nhất'}</small></div>
@@ -45,6 +47,7 @@ function recipes(p) {
         <div class="dan-detail">
         ${r.tutorial?'Luôn thành công · Chỉ mẻ đầu nhận kinh nghiệm nghề.':
           row('Luyện thành',pct(odds.success))+row('Bạo đan khi thành công',pct(odds.burst))+
+          (odds.effects.refine ? row('Tinh luyện (đã tính bên dưới)',pct(odds.effects.refine/100)):'')+
           row('Tốt nhất tự luyện',m.best?qualityLabel(m.best):'Chưa ghi nhận')+
           pillQualities.map(q=>row(q.label+' · '+pct(odds.quality[q.id]),effectText(r.effect,q.id)||'Hiệu quả cơ bản')).join('')}
         <h4>Nguyên liệu một mẻ</h4>
@@ -106,17 +109,21 @@ function furnacePage(p,id,busy) {
     'Chỉ lò đang trang bị có hiệu lực. Không áp dụng cho Nhập Môn Đan và vật tư.'}</p>`;
 }
 
-export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace}) {
+export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study}) {
   const body=dialog.querySelector('.dan-body');
   const pages=dialog.querySelectorAll('[data-page]');
-  let busy=false, page, selected, pot;
+  let busy=false, page, selected, pot, art='fire', choice;
   function show(name,rank,message='') {
     const p=getPlayer(),profile=alchemistProfile(p);
+    if (name!==page) choice=undefined;
     page=name;
     selected=rank ?? Math.min(profile.grade+1,alchemistRanks.length-1);
     for (const button of pages) button.setAttribute('aria-pressed',button.dataset.page===page);
     // Only static catalog labels and numeric game data are rendered here.
-    body.innerHTML=page==='furnace'?furnacePage(p,pot,busy):page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
+    const disabled=busy || !unlocked(p);
+    body.innerHTML=page==='arts'?skillTree(p,art,disabled):
+      page==='schools'?specialties(p,choice,disabled):
+      page==='furnace'?furnacePage(p,pot,busy):page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
     body.scrollTop=0;
     if (message) {
       const status=body.querySelector('[role=status]');
@@ -129,6 +136,29 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace}) {
     const button=event.target.closest('button');
     if (!button) return;
     const {page:to,go,rank}=button.dataset;
+    if (button.dataset.art) {
+      art=button.dataset.art;
+      return show('arts');
+    }
+    if (button.dataset.school || button.hasAttribute('data-cancel-school')) {
+      choice=button.dataset.school;
+      show('schools');
+      body.querySelector('[data-confirm-school]')?.scrollIntoView({block:'nearest'});
+      return;
+    }
+    if (!busy && (button.hasAttribute('data-learn') || button.hasAttribute('data-confirm-school'))) {
+      const player=getPlayer(),source=page;
+      const command=page==='arts'?{kind:'art',id:art,level:Number(button.dataset.learn)}:{kind:'school',id:choice};
+      choice=undefined;
+      busy=true;
+      show(page);
+      let message;
+      try { message=await study(command); }
+      catch { message='Chưa thể cập nhật Đan Đạo. Hãy thử lại.'; }
+      finally { busy=false; }
+      if (dialog.open && getPlayer()===player) show(page,selected,page===source?message:'');
+      return;
+    }
     if (button.dataset.pot) {
       pot=button.dataset.pot;
       return show('furnace');

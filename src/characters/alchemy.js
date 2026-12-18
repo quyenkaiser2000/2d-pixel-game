@@ -1,3 +1,4 @@
+import {arts,schools,artLimit,studyProfile,restoreStudy,studyEffects,finalGrades} from './alchemy-arts.js';
 import {realmAllows} from './realm.js';
 import {mortalTier, perfectedTier, foundationTier, cultivationTiers} from './cultivation-tiers.js';
 
@@ -84,7 +85,7 @@ function restoreMaster(saved) {
     const quality=saved.best?.[id];
     if (!tutorial && recipes[id] && pillQualities.some(q=>q.id===quality)) best[id]=quality;
   }
-  return {xp,recipes,grade,best};
+  return {xp,recipes,grade,best,...restoreStudy(saved,grade)};
 }
 
 function restoreGraded(saved) {
@@ -142,6 +143,30 @@ export function promoteAlchemist(player,target) {
   if (!player.cultivation.initiation.learned || profile.grade+1!==target || !alchemistTrial(player)?.ready) return false;
   alchemyOf(player).master.grade=target;
   return alchemistRanks[target].label;
+}
+
+export function alchemyStudy(player) {
+  return studyProfile(alchemyOf(player).master,alchemistProfile(player).grade);
+}
+
+export function learnAlchemy(player,command) {
+  if (!player.cultivation.initiation.learned || !command) return false;
+  const {levels,points,school,grade}=alchemyStudy(player);
+  const master=alchemyOf(player).master;
+  const {id,kind,level}=command;
+  if (kind==='school') {
+    const choice=schools.find(s=>s.id===id);
+    if (!choice || grade<3 || school) return false;
+    master.grade=grade;
+    master.school=id;
+    return 'Đã chọn '+choice.name;
+  }
+  const art=arts.find(a=>a.id===id);
+  if (kind!=='art' || !art || !points || level!==(levels[id]??0) || level>=artLimit) return false;
+  if (art.parent && (grade<2 || !levels[art.parent])) return false;
+  master.grade=grade;
+  master.arts={...levels,[id]:level+1};
+  return art.name+' · Cấp '+(level+1);
 }
 
 export function recipeMastery(player, id) {
@@ -223,14 +248,17 @@ export function brewOdds(player, id) {
   const {level} = recipeMastery(player, id);
   if (item.tutorial) return {success:1, burst:0, grade, mastery:level, quality:{ha:1, trung:0, thuong:0, cuc:0}};
   const furnace=activeFurnace(player);
+  const effects=studyEffects(alchemyStudy(player));
   const bonus=id=>furnace?.id===id ? furnace.bonus/100 : 0;
-  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03 + bonus('bronze'));
-  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember'));
+  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03 + bonus('bronze') + effects.success/100);
+  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember') + effects.burst/100);
   const skill = grade + level;
   const cuc = Math.max(0, skill - 5) * .03;
-  const thuong = .04 + skill * .035 + bonus('jade');
-  const trung = .2 + skill * .025;
-  return {success, burst, grade, mastery:level, quality:{ha:Math.max(0, 1 - cuc - thuong - trung), trung, thuong, cuc}};
+  const thuong = .04 + skill * .035 + bonus('jade') + effects.quality/100;
+  const trung = Math.min(.2 + skill * .025,1-cuc-thuong);
+  const base={ha:Math.max(0,1-cuc-thuong-trung),trung,thuong,cuc};
+  const quality=finalGrades(base,effects.refine/100);
+  return {success,burst,grade,mastery:level,quality,base,effects};
 }
 
 // Đan cần để rời cảnh giới này. Với Luyện Khí, tier là tầng hiện tại của Linh căn đang tiến tầng.
@@ -328,19 +356,35 @@ export function brewPill(player, id, roll = Math.random) {
   const odds = brewOdds(player, id);
   for (const [key, cost] of Object.entries(item.costs)) alchemy.materials[key] -= cost;
   const success = item.tutorial || roll() < odds.success;
-  let count = 0, quality, burst = false, refund = {}, xp;
+  let count = 0, quality, burst = false, refund = {}, xp, refined=false;
   if (success) {
     burst = !item.tutorial && roll() < odds.burst;
     count = 1 + (burst ? 1 + (roll() < odds.grade * .06 ? 1 : 0) : 0);
-    quality = item.tutorial ? 'ha' : rollQuality(odds.quality, roll);
+    quality = item.tutorial ? 'ha' : rollQuality(odds.base, roll);
+    if (odds.effects?.refine && quality!=='cuc' && roll()<odds.effects.refine/100) {
+      quality=pillQualities[qualityIndex(quality)+1].id;
+      refined=true;
+    }
     addPills(player, id, count, quality);
     xp = Math.ceil(item.xp * (burst ? 1.5 : 1));
   } else {
-    refund = Object.fromEntries(Object.entries(item.costs).map(([key, cost]) => [key, Math.floor(cost * failureRefund)]).filter(([, value]) => value > 0));
-    for (const [key, value] of Object.entries(refund)) alchemy.materials[key] += value;
+    for (const [key,cost] of Object.entries(item.costs)) {
+      let back=Math.floor(cost*failureRefund);
+      const lost=cost-back;
+      if (odds.effects.salvage) {
+        for (let i=0;i<lost;i++) if (roll()<odds.effects.salvage/100) back++;
+      }
+      if (back) refund[key]=back;
+      alchemy.materials[key]+=back;
+    }
     xp = Math.ceil(item.xp / 2);
   }
   const master=alchemy.master;
+  if (odds.effects?.xp) {
+    const earned=(master.carry??0)+xp*odds.effects.xp;
+    xp+=Math.floor(earned/100);
+    master.carry=earned%100;
+  }
   master.grade=before;
   master.best ??= {};
   if (item.tutorial && master.recipes[id]) xp=0;
@@ -350,7 +394,7 @@ export function brewPill(player, id, roll = Math.random) {
   if (id === 'nhap-mon' && alchemy.lastHarvest > 0) alchemy.introBrewed = true;
 
   const mastery = recipeMastery(player, id);
-  return {id, success, count, quality, burst, refund, xp,
+  return {id, success, count, quality, burst, refund, xp, refined,
     examReady:alchemistTrial(player)?.ready, mastery:mastery.level > masteryBefore ? mastery.label : undefined};
 }
 
@@ -359,6 +403,7 @@ export function brewMessage(result) {
   const item = recipe(result.id);
   const parts = [];
   if (result.success) {
+    if (result.refined) parts.push('Tinh luyện thành công · tăng một phẩm!');
     const graded = item.tutorial ? '' : ` ${qualityLabel(result.quality)}`;
     parts.push(result.burst ? `Nổ hũ! Thu được ${result.count} viên ${item.name}${graded}.` : `Luyện thành ${item.name}${graded}.`);
     const effect = item.effect && effectText(item.effect, result.quality);

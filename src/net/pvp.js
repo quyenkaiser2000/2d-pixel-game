@@ -24,7 +24,7 @@ import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
-import {drawNameplate} from '../characters/nameplate.js';
+import {drawNameplate,placeNameplate} from '../characters/nameplate.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
@@ -477,41 +477,26 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const [x, y] = project(hero.x, hero.y, combat.spiritCasterPose()?.nameplateLift ?? mountNameplateHeight(hero));
       const [footX,footY]=project(hero.x,hero.y,0);
       drawReadout(ctx,hero,footX,footY,drawAt,reducedEffects);
-      // Reserve the local label first. Nearby hunters use short labels on
-      // either side so the map banner does not cover the stack on small screens.
       socialScene.begin(ctx,x,y);
       const labels=[];
-      let crowded=false;
+      const {name,tier,skin,stats}=hero.player;
+      const self={name,realm:tier.label,skin,towerTitle:hero.player.tower?.equipped?.title,
+        achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,
+        frame:equippedHuntLook(hero.player,'frame'),hp:hero.hp,maxHp:stats.maxHp};
+      if (!hero.cultivationRite) placeNameplate(ctx,labels,self,x,y,true);
       for (const {hero:other,castingPose} of others.actors()) {
         if (!visible(other)) continue;
         const [otherX, otherY] = project(other.x, other.y, castingPose?.nameplateLift ?? mountNameplateHeight(other));
         socialScene.actor(ctx,otherX,otherY,other.actorId);
-        const compact=Math.abs(x-otherX)<88 && Math.abs(y-otherY)<48;
-        crowded ||= compact;
-        let labelX=otherX, labelY=otherY;
-        if (compact) {
-          const side=otherX<x ? -1 : 1;
-          const gap=Math.max(64, Math.abs(otherX-x));
-          let lane=0;
-          while (lane<6) {
-            labelX=x+(lane%2 ? -side : side)*gap;
-            labelY=y+8-Math.floor(lane/2)*26;
-            if (!labels.some(l=>Math.abs(l.x-labelX)<62 && l.y===labelY)) break;
-            lane++;
-          }
-          if (lane===6) continue;
-          labels.push({x:labelX,y:labelY});
-        }
-        socialScene.label(ctx,labelX,labelY,other.actorId);
         const ally=!arena() && socialScene.allies.has(other.actorId);
-        drawNameplate(ctx, {...other, name:ally?'◆ '+other.name:other.name, skin:other.player.skin,towerTitle:other.player.tower?.equipped?.title,
-          achievement:equippedHuntLook(other.player,'title')??other.achievement,frame:equippedHuntLook(other.player,'frame')}, labelX, labelY, {showHealth:showHealth || ally, reducedEffects, now, compact});
+        const peer={...other,name:ally?'◆ '+other.name:other.name,skin:other.player.skin,
+          towerTitle:other.player.tower?.equipped?.title,achievement:equippedHuntLook(other.player,'title')??other.achievement,
+          frame:equippedHuntLook(other.player,'frame')};
+        const [labelX,labelY]=placeNameplate(ctx,labels,peer,otherX,otherY);
+        socialScene.label(ctx,labelX,labelY,other.actorId);
+        drawNameplate(ctx,peer,labelX,labelY,{showHealth:showHealth || ally,reducedEffects,now});
       }
-      if (!hero.cultivationRite) {
-        const {name, tier, skin, stats} = hero.player;
-        drawNameplate(ctx, {name, realm:tier.label, skin, towerTitle:hero.player.tower?.equipped?.title, achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,frame:equippedHuntLook(hero.player,'frame'),
-          hp:hero.hp, maxHp:stats.maxHp}, x, y, {local:true, showHealth:true, reducedEffects, now, compact:crowded});
-      }
+      if (!hero.cultivationRite) drawNameplate(ctx,self,x,y,{local:true,showHealth:true,reducedEffects,now});
     }};
   }
 

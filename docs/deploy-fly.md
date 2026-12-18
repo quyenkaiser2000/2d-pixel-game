@@ -1,6 +1,6 @@
 # Đưa server game lên Fly.io (dữ liệu trên Supabase)
 
-- Server: `scripts/serve.mjs` (trang game + API tài khoản) chạy trên Fly.io, vùng Tokyo.
+- Server: `scripts/serve.mjs` (trang game + API tài khoản) chạy trên Fly.io, vùng Singapore (sin).
 - Dữ liệu người chơi: Postgres của Supabase, schema `game` (không mở qua REST API).
 - Không có `DATABASE_URL` thì server tự dùng SQLite như cũ (để chạy trên máy).
 

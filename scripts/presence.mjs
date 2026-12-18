@@ -78,6 +78,8 @@ import {createCraneCapture} from './crane-capture.mjs';
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
+// Phiên vận công: tin trong playTrustMs (dài hơn nhịp ping 20 giây), quá playRecheckMs thì xác minh lại ở nền.
+const playRecheckMs = 5000, playTrustMs = 30_000;
 const arenaCastLeadMs = 120;
 // Giới hạn di chuyển ngoài trường đấu: tốc độ đi khi cưỡi thú (136.5 × 1.5) có dư, cộng một khoản bộc phát cho lướt và Phá Phong Kiếm.
 const moveRate = 280, moveBurst = 260;
@@ -460,7 +462,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
-        play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        play:profile?.play, playCheckedAt:profile?.play ? Date.now() : undefined, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
@@ -472,6 +474,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           players.delete(old);
           actor.disconnectUntil = undefined;
           actor.play = profile.play;
+          actor.playCheckedAt = Date.now();
           actor.realmAccess=profile.realmAccess;
           actor.achievement = profile.achievement;
           equipCombatArtifact(actor,profile.artifact);
@@ -529,7 +532,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const bladeOrigin = input.t === 'tkc' ? player.state : undefined;
         const wolfOrigin = input.t === 'golden-wolf' && player.state ? {...player.state} : undefined;
         const skillSample=(input.t==='sword-art' || input.t==='dao') && {state:{...player.state},at:Date.now(),map:player.map,room:player.dungeonRoom};
-        if (player.play && input.t!=='s' && input.t!=='map') {
+        // Phiên vận công đã được xác minh lúc kết nối và tự gia hạn: đòn đánh, chiêu không phải chờ cơ sở dữ liệu.
+        // Chỉ khi lần xác minh gần nhất đã quá cũ (ví dụ cơ sở dữ liệu lỗi kéo dài) mới chờ như trước.
+        if (player.play && input.t!=='s' && input.t!=='map' && !trustPlay(ws,player,Date.now())) {
           const valid=await checkPlay(ws,player,'verify');
           if (!valid || players.get(ws)!==player) return;
         }
@@ -1340,15 +1345,28 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   async function checkPlay(ws,player,action) {
     const {hash,tab}=player.play;
+    const startedAt=Date.now();
     try {
       const {status,view,revision}=await persistence.play(hash,tab,action,player.lastReceivedAt);
       if (status!==200) { ws.close(status===401?4001:4002); return false; }
+      if (action==='verify' || action==='pulse') player.playCheckedAt=Math.max(player.playCheckedAt??0,startedAt);
       if (view) send(ws,{t:'cultivation-state',view,revision});
       return true;
     } catch (error) {
       console.error('Không kiểm tra được phiên vận công',error);
       return false;
     }
+  }
+
+  // Tin phiên trong playTrustMs kể từ lần xác minh gần nhất; quá playRecheckMs thì xác minh lại ở nền.
+  // Tab khác giành quyền hay đăng xuất vẫn đóng kết nối ngay qua revokePlay.
+  function trustPlay(ws,player,now) {
+    const age=now-(player.playCheckedAt??-Infinity);
+    if (!(age<playTrustMs)) return false;
+    if (age>=playRecheckMs && !player.playChecking) {
+      player.playChecking=checkPlay(ws,player,'verify').finally(()=>{ player.playChecking=undefined; });
+    }
+    return true;
   }
 
   function revokePlay(hash,tab,code) {
@@ -2305,8 +2323,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player.health.hp === 0) {
       player.health.deadUntil = now + respawnMs;
       player.swordIntent = 0;
+      // Gục thì ghi ngay. Máu bị trừ thường ghi theo nhịp mỗi giây (healthStore.tick).
+      void healthStore.flush(player.health);
     }
-    void healthStore.flush(player.health);
     return remaining;
   }
 

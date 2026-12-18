@@ -386,7 +386,10 @@ export function openPostgresAccountStore(db) {
 /* Kết nối Supabase bằng thư viện `postgres`. Dùng chuỗi "Session pooler" hoặc "Transaction pooler". */
 export async function connectPostgres(url) {
   const {default: postgres} = await import('postgres');
-  const sql = postgres(url, {prepare:false, max:5, idle_timeout:30, ssl:'require'});
+  // Mỗi lần lưu, nhận đồ hay vận công giữ một kết nối suốt giao dịch. Mặc định 10, dưới giới hạn
+  // Supavisor của gói miễn phí; đổi bằng biến môi trường PG_POOL_MAX nếu cần.
+  const max = Math.min(40, Math.max(1, Number.parseInt(process.env.PG_POOL_MAX ?? '', 10) || 10));
+  const sql = postgres(url, {prepare:false, max, idle_timeout:30, ssl:'require'});
   const wrap = runner => (text, params = []) => runner.unsafe(text, params);
   return {
     query:wrap(sql),

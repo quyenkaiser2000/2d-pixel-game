@@ -92,6 +92,7 @@ test('Both robes use 288 × 336 frames for every heading and attack phase',async
   const atlases={};
   let view,mirror,draws=0;
   const ctx={...context(8),save(){},restore(){},translate(){},rotate(){},
+    beginPath(){},rect(){},moveTo(){},lineTo(){},closePath(){},clip(){},
     scale(x){if (x<0) mirror=true;},
     drawImage(sheet,x,y,w,h){
       assert.ok(sheet?.name);
@@ -110,7 +111,7 @@ test('Both robes use 288 × 336 frames for every heading and attack phase',async
   for (const [appearance,skin] of [['male','lam-phong'],['female','truc-anh']]) {
     Object.assign(player,{appearance,skin});
     for (const name of costumeArtKeys(player)) {
-      atlases[name]={name,naturalWidth:name.endsWith('Idle')?288:name.endsWith('Attack')?1728:1152};
+      atlases[name]={name,naturalWidth:name.endsWith('Idle')?288:/(Attack|Extra)$/.test(name)?1728:1152};
     }
     for (const [row,d] of directions.entries()) {
       hero.direction=d;
@@ -148,6 +149,29 @@ test('Both robes keep the upright seated pose from settling through both breath 
       }
       drawTalismanPose(ctx,null,player,d,talismanPose.meditate,atlases);
       assert.deepEqual(ctx.draw.slice(0,5),expected);
+    }
+  }
+});
+
+test('Mounted costumes select the correct seat and mirror it in all eight directions',async()=>{
+  const {drawMountedRider}=await import('../src/characters/mounted-rider.js');
+  const {drawTigerRider}=await import('../src/characters/tiger-rider.js');
+  const atlases={azureExtra:{id:'lam-phong'},heroineBambooExtra:{id:'truc-anh'}};
+  for (const skin of ['lam-phong','truc-anh']) {
+    for (const [mount,column] of Object.entries({tiger:2,deer:4,crane:5,kun:0})) {
+      for (let row=0;row<8;row++) {
+        const view=Math.min(row,8-row);
+        let mirrored=false;
+        const ctx={...context(8),save(){},restore(){},translate(){},rotate(){},
+          beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},rect(){},quadraticCurveTo(){},stroke(){},fillRect(){},
+          scale(x){if (x<0) mirrored=!mirrored;}};
+        if (mount==='tiger') {
+          drawTigerRider(ctx,{}, {skin},0,{row,view,frame:[0,0,0,0,0,0,0],key:0},false,atlases);
+        } else drawMountedRider(ctx,atlases,{skin},row,0,0,.05,1,mount);
+        assert.equal(mirrored,row>4);
+        assert.equal(ctx.draw[0].id,skin);
+        assert.deepEqual(ctx.draw.slice(1,5),[288*column,336*view,288,336]);
+      }
     }
   }
 });

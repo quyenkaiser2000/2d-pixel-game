@@ -15,7 +15,7 @@ function tracePad(ctx, points) {
   ctx.closePath();
 }
 
-export function drawConSaddle(ctx, row) {
+export function drawConSaddle(ctx, row, stirrups=true) {
   const {pad,straps} = saddleViews[row];
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -23,7 +23,7 @@ export function drawConSaddle(ctx, row) {
   ctx.fillStyle = '#183d6659';
   ctx.fill();
 
-  for (const [topX,topY,footX,footY] of straps) {
+  for (const [topX,topY,footX,footY] of stirrups ? straps : []) {
     ctx.beginPath();
     ctx.moveTo(topX,topY);
     ctx.quadraticCurveTo(footX,topY+4,footX,footY);

@@ -8,11 +8,11 @@ export const facingLeft=direction=>direction<0 && direction!==-2;
 
 export function robeSheets(atlases,player) {
   if (player.skin==='lam-phong') return {
-    idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
+    hem:0,idle:atlases.azureIdle,walk:atlases.azureMotion,move:atlases.azureMove,
     fight:atlases.azureAttack,extra:atlases.azureExtra,reaction:atlases.azureReaction,scale:.5
   };
   if (player.skin==='truc-anh') return {
-    idle:atlases.heroineBambooIdle,walk:atlases.heroineBamboo,move:atlases.heroineBambooMove,
+    hem:1,idle:atlases.heroineBambooIdle,walk:atlases.heroineBamboo,move:atlases.heroineBambooMove,
     fight:atlases.heroineBambooAttack,extra:atlases.heroineBambooExtra,reaction:atlases.heroineBambooReaction,scale:.47
   };
 }
@@ -79,7 +79,74 @@ export function robeEdge(player,direction,frame) {
   return edge;
 }
 
-export function drawRobeRider(ctx,art,view) {
-  // Position the hips on the saddle, independently of the mount's gait.
-  drawCostumeFrame(ctx,art.extra,576,view*336,288,336,-24,-39,48,56);
+// Each family has its own silhouette. Align the pelvis rather than the
+// boots with the mount's animated saddle. Kun uses the folded lotus pose.
+const seats={
+  tiger:{column:2,top:38,x:[-2,-1,2,1,0]},
+  deer:{column:4,top:38,x:[0,-1,-1,-2,0]},
+  crane:{column:5,top:40,x:[-4,-5,-5,-10,-5]},
+  kun:{column:0,top:47,x:[0,-1,0,-1,0]}
+};
+
+// Rein sockets in saddle space, ordered from front to rear. The front
+// neck layer covers the far strap, and the coat hides both from behind.
+const reins={
+  deer:[null,[2,-7,12,0],[7,-8,20,-5],[7,-8,15,-7]],
+  tiger:[null,[6,1,15,6],[15,0,21,12],[17,-2,20,4]]
+};
+
+// Cut along the inner hem where a far boot would otherwise be painted
+// over the animal. Coordinates are in the unmirrored 288 × 336 tile.
+const hems={
+  tiger:[
+    [[0,248],[47,235],[78,241],[82,271],[93,275],[98,336],[0,336]],
+    [[0,253],[61,242],[96,251],[118,269],[120,336],[0,336]]
+  ],
+  deer:[
+    [[159,236],[177,232],[192,218],[222,215],[288,215],[288,336],[159,336]],
+    [[173,233],[190,227],[211,217],[288,217],[288,336],[173,336]]
+  ],
+  crane:[
+    [[196,269],[214,252],[235,250],[260,245],[288,245],[288,336],[196,336]],
+    [[207,264],[221,252],[254,247],[288,247],[288,336],[207,336]]
+  ]
+};
+
+function drawRein(ctx,mount,view,rank) {
+  const socket=reins[mount]?.[view];
+  if (!socket) return;
+  const [handX,handY,x,y]=socket;
+  const reach=1+rank*.09;
+  const endX=x*reach,endY=y*reach;
+  ctx.beginPath();
+  ctx.moveTo(handX,handY);
+  ctx.quadraticCurveTo((handX+endX)/2,(handY+endY)/2+5,endX,endY);
+  ctx.lineCap='round';
+  ctx.strokeStyle='#28192a';
+  ctx.lineWidth=1.4;
+  ctx.stroke();
+  ctx.strokeStyle='#e2b465';
+  ctx.lineWidth=.55;
+  ctx.stroke();
+  ctx.fillStyle='#523225';
+  ctx.fillRect(endX-1,endY-1,2,2);
+  ctx.fillStyle='#ffdc84';
+  ctx.fillRect(endX-.5,endY-.5,1,1);
+}
+
+export function drawRobeRider(ctx,art,view,mount='crane',rank=0) {
+  const {column,top,x}=seats[mount];
+  drawRein(ctx,mount,view,rank);
+  const left=x[view]-24;
+  const seam=hems[mount];
+  if (seam && view===(mount==='tiger'?3:1)) {
+    ctx.beginPath();
+    ctx.rect(left,-top,48,56);
+    const [start,...edge]=seam[art.hem];
+    ctx.moveTo(left+start[0]/6,start[1]/6-top);
+    for (const [u,v] of edge) ctx.lineTo(left+u/6,v/6-top);
+    ctx.closePath();
+    ctx.clip('evenodd');
+  }
+  drawCostumeFrame(ctx,art.extra,column*288,view*336,288,336,left,-top,48,56);
 }

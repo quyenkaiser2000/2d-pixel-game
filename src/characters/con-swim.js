@@ -77,7 +77,8 @@ export function createConRenderer(ctx, atlases) {
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
     if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
-    const paired = withRider && !robeSheets(atlases,player)?.extra && conPairImage(player);
+    const lotusSeat = withRider && robeSheets(atlases,player)?.extra;
+    const paired = withRider && !lotusSeat && conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
       const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);
@@ -102,7 +103,7 @@ export function createConRenderer(ctx, atlases) {
     if (fin) drawJadeFins(ctx,row,now,reduced);
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
-    drawConSaddle(ctx,row);
+    drawConSaddle(ctx,row,!lotusSeat);
     ctx.scale(flip ? -1 : 1, 1);
     if (withRider) drawKunRider(ctx,atlases,hero,0,1);
     ctx.restore();

@@ -104,7 +104,7 @@ export function drawTigerRider(ctx,art,player,rank,{row,view,frame,key},far=fals
   }
   const robes=robeSheets(atlases,player);
   if (robes?.extra) {
-    drawRobeRider(ctx,robes,view);
+    drawRobeRider(ctx,robes,view,'tiger',rank);
     ctx.restore();
     return;
   }

@@ -27,14 +27,14 @@ function deerRiderClip(skin,heading) {
   return path;
 }
 
-export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount) {
+export function drawMountedRider(ctx,atlases,player,row,x,y,lean,scale=1,mount,rank=0) {
   const robes=robeSheets(atlases,player);
   if (robes?.extra) {
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(row>4?-scale:scale,scale);
     if (row!==0 && row!==4) ctx.rotate(lean);
-    drawRobeRider(ctx,robes,Math.min(row,8-row));
+    drawRobeRider(ctx,robes,Math.min(row,8-row),mount,rank);
     ctx.restore();
     return;
   }

@@ -1,3 +1,4 @@
+import {drawCostumeFrame} from './costume-frame.js';
 import {clamp, pixel, polygon} from '../engine/pixels.js';
 import {swordsmanScale} from './swordsman-poses.js';
 
@@ -88,8 +89,7 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
     if (column*sourceWidth >= sheet.naturalWidth) column=12;
     ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
+    drawCostumeFrame(ctx,sheet,column*sourceWidth,row*sourceHeight,sourceWidth,sourceHeight,
       -anchorX*motionScale,-anchorY*motionScale,frameWidth*motionScale,frameHeight*motionScale);
     ctx.restore();
   }
@@ -99,9 +99,8 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
     const attackOffsetScale=swordsmanScale*(isMale() ? 1 : .94);
     const row=attackRows[direction]+combo;
     ctx.save();
-    ctx.imageSmoothingEnabled=false;
     if (direction<0 && direction!==-2) ctx.scale(-1,1);
-    ctx.drawImage(sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
+    drawCostumeFrame(ctx,sheet,phase*attackWidth,row*attackHeight,attackWidth,attackHeight,
       offsetX*attackOffsetScale-attackAnchorX,offsetY*attackOffsetScale-attackAnchorY,
       attackWidth*attackScale,attackHeight*attackScale);
     ctx.restore();

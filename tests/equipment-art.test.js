@@ -28,7 +28,7 @@ test('Each set and slot has its own sprite and each sword has an atlas profile',
 test('Changing quality keeps the grip fixed and light attached in eight directions', () => {
   const atlas=Object.fromEntries(Object.keys({...swordVisuals,...costumeSwordVisuals}).map(key=>[key,{dataset:{}}]));
   const calls=[];
-  const ctx={save(){},restore(){},rotate(){},scale(){},translate(x,y){calls.push([x,y]);},drawImage(){}};
+  const ctx={getTransform:()=>({a:2,b:0,c:0,d:2,e:0,f:0}),setTransform(){},save(){},restore(){},rotate(){},scale(){},translate(x,y){calls.push([x,y]);},drawImage(){}};
   let grade;
   const blade=createHeldSwordArt(atlas,()=>grade);
   let length;

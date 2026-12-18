@@ -132,3 +132,22 @@ test('Both robes use 288 × 336 frames for every heading and attack phase',async
   }
   assert.equal(draws,2*8*42);
 });
+
+test('Both robes keep the upright seated pose from settling through both breath phases',async()=>{
+  const {drawTalismanPose,talismanPose}=await import('../src/characters/talisman-poses.js');
+  const ctx={...context(8),save(){},restore(){},scale(){}};
+  for (const [appearance,skin,key] of [['male','lam-phong','azureExtra'],['female','truc-anh','heroineBambooExtra']]) {
+    const player={appearance,skin};
+    const atlases={azureMove:{},azureReaction:{},heroineBambooMove:{},heroineBambooReaction:{},[key]:{skin}};
+    const art=createHeroineArt(ctx,atlases,player);
+    for (const [row,d] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+      const expected=[atlases[key],0,Math.min(row,8-row)*336,288,336];
+      for (const frame of [1,2,3]) {
+        art.drawMeditation(d,frame);
+        assert.deepEqual(ctx.draw.slice(0,5),expected);
+      }
+      drawTalismanPose(ctx,null,player,d,talismanPose.meditate,atlases);
+      assert.deepEqual(ctx.draw.slice(0,5),expected);
+    }
+  }
+});

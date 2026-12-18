@@ -35,7 +35,8 @@ const motion=[
   ['walk',0],['walk',1],['walk',2],['walk',3],['walk',2],
   ['move',0],['move',1],['move',0],
   ['move',0],['move',2],['move',2],['move',0],
-  ['extra',0],['move',0],['move',3],['extra',0]
+  // After lowering into the seat, keep the eyes closed through both breath cycles.
+  ['extra',0],['move',0],['extra',0],['extra',0]
 ];
 export function drawRobeMotion(ctx,art,direction,frame) {
   drawRobe(ctx,art,direction,...motion[frame]);

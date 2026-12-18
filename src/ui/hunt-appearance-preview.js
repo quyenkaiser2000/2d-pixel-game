@@ -41,18 +41,16 @@ function bindHuntAppearancePreview(canvas,look,player) {
   if (!ctx) return ()=>{};
 
   const {slot}=look;
-  const peer=slot==='player';
-  if (peer) {canvas.width=280;canvas.height=288;}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const onMount=slot==='mountWake' || slot==='mountFin';
   const sword=slot==='sword';
-  const actor={player:peer?player:{...player,huntLooks:[look.id]},hp:1,x:0,y:0,direction:2,stride:0};
+  const actor={player:{...player,huntLooks:[look.id]},hp:1,x:0,y:0,direction:2,stride:0};
   const fight={index:-1,direction:1,age:0};
   let mount, character, animation, stopped=false, visible=false;
   const start=performance.now();
   function draw(now) {
     const time=Math.max(0,now-start)/1000, still=reduced.matches;
-    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.clearRect(0,0,width,height);
     if (slot==='forge') {
       ctx.save();
       ctx.translate(91,0);
@@ -74,7 +72,7 @@ function bindHuntAppearancePreview(canvas,look,player) {
     if (!character) return;
     const walking=slot==='trail' && !still;
     ctx.save();
-    ctx.translate(peer?140:sword?133:240,peer?253:sword?157:190);
+    ctx.translate(sword?133:240,sword?157:190);
     ctx.scale(sword?1.9:2,sword?1.9:2);
     if (walking) for (let step=0;step<8;step++) {
       const age=(time*.92+step*.125)%1;
@@ -89,7 +87,6 @@ function bindHuntAppearancePreview(canvas,look,player) {
       fight.index=fight.age<techniques[index].end?index:-1;
     }
     character.drawHero(walking?Math.sin(time*13)**2*1.4:0);
-    if (peer) drawNameplate(ctx,player,0,-4,{now:time,reducedEffects:still});
     if (slot==='title' || slot==='frame') drawNameplate(ctx,{
       name:player.name||'Kiếm tu', skin:player.skin, realm:player.tier.label,
       achievement:slot==='title'?look:undefined,

@@ -2,7 +2,7 @@ import {wardrobePreview} from '../characters/heroine-previews.js';
 import {equippedHuntLook} from '../characters/hunt-cosmetics.js';
 import {equipmentSlots,getEquipmentItem,getEnhancedItemStats} from '../characters/equipment.js';
 import {spiritRoots,spiritRootColors} from '../characters/spirit-roots.js';
-import {appendHuntAppearancePreview} from './hunt-appearance-preview.js';
+import {drawNameplate} from '../characters/nameplate.js';
 import {showItemImage} from './equipment-panel.js';
 import {socialScene} from './social-scene.js';
 
@@ -20,17 +20,48 @@ function bindProfile(openDialog,stats) {
   dialog.setAttribute('aria-labelledby','peer-heading');
   dialog.innerHTML=`<header class="hud-dialog-heading"><i class="hud-shortcut-icon"></i>
     <h2 id="peer-heading">Thông tin đạo hữu</h2><button class="hud-dialog-close" aria-label="Đóng thông tin">×</button></header>
-    <div class="peer-layout"><section class="peer-art"><div class="peer-model"></div><strong></strong></section>
+    <div class="peer-layout"><section class="peer-art rank-profile">
+      <img alt=""><canvas hidden aria-hidden="true"></canvas><strong></strong><span></span><b></b>
+    </section>
     <section class="peer-details"><div class="peer-roots"></div><h3>Trang bị đang mặc</h3>
     <div class="peer-items"></div><div class="peer-stats" aria-live="polite"></div></section></div>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s);
   find('button').onclick=()=>dialog.close();
-  let stop;
-  dialog.onclose=()=>stop?.();
+  const plate=find('.peer-art canvas');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let animation;
+  dialog.onclose=()=>cancelAnimationFrame(animation);
+  function identity(c,state) {
+    const art=find('.peer-art');
+    art.querySelector('img').src=wardrobePreview(c).figure;
+    art.querySelector('strong').textContent=c.name;
+    art.querySelector('span').textContent=c.realm;
+    art.querySelector('b').textContent='Chiến lực '+number(c.power);
+
+    // Only replace the plain name when the player has equipped a decoration.
+    const frame=equippedHuntLook(state,'frame');
+    const achievement=equippedHuntLook(state,'title')??state.achievement;
+    const towerTitle=state.adornment?.title;
+    const decorated=Boolean(frame || achievement || towerTitle);
+    plate.hidden=!decorated;
+    art.classList.toggle('has-regalia',decorated);
+    if (!decorated) return;
+    const ctx=plate.getContext('2d');
+    plate.width=264;
+    plate.height=(frame?64:34)+(towerTitle || achievement?62:0);
+    ctx.scale(2,2);
+    function paint(now) {
+      if (!dialog.open) return;
+      ctx.clearRect(0,0,plate.width/2,plate.height/2);
+      drawNameplate(ctx,{name:c.name,frame,achievement,towerTitle},66,plate.height/2+49,
+        {now:now/1000,reducedEffects:reduced.matches});
+      animation=requestAnimationFrame(paint);
+    }
+    animation=requestAnimationFrame(paint);
+  }
   return {dialog,show(c,state) {
-    const model=find('.peer-model'),items=find('.peer-items'),info=find('.peer-stats'),roots=find('.peer-roots');
-    model.replaceChildren();
+    const items=find('.peer-items'),info=find('.peer-stats'),roots=find('.peer-roots');
     items.replaceChildren();
     roots.replaceChildren(node('b','Linh căn'));
     for (const root of spiritRoots.filter(r=>c.roots.includes(r.id))) {
@@ -42,7 +73,6 @@ function bindProfile(openDialog,stats) {
       roots.append(chip);
     }
     if (!c.roots.length) roots.append('Chưa thức tỉnh');
-    const equipped={};
     let first;
     for (const slot of equipmentSlots) {
       const item=c.gear.find(g=>getEquipmentItem(g.id)?.slot===slot.id);
@@ -57,7 +87,6 @@ function bindProfile(openDialog,stats) {
         b.append(outline,label);
         continue;
       }
-      equipped[slot.id]=item.id;
       const gear=getEquipmentItem(item.id),img=node('img');
       const label=gear.name+(item.level?' +'+item.level:'');
       img.alt='';
@@ -75,11 +104,7 @@ function bindProfile(openDialog,stats) {
     }
     info.textContent='Chưa mặc trang bị';
     first?.click();
-    const player={...c,equipment:{equipped},huntLooks:state.huntLooks,tower:{equipped:state.adornment},
-      towerTitle:state.adornment?.title,achievement:equippedHuntLook(state,'title')??state.achievement,
-      frame:equippedHuntLook(state,'frame'),tier:{label:c.realm,realmId:c.realm.startsWith('Trúc Cơ')?'truc-co':undefined}};
-    find('.peer-art strong').textContent='Chiến lực  '+number(c.power);
-    stop=appendHuntAppearancePreview(model,{slot:'player',name:c.name},player);
+    identity(c,state);
     openDialog(dialog);
   }};
 }

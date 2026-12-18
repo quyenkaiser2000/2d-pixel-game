@@ -21,7 +21,7 @@ function bindProfile(openDialog,stats) {
   dialog.innerHTML=`<header class="hud-dialog-heading"><i class="hud-shortcut-icon"></i>
     <h2 id="peer-heading">Thông tin đạo hữu</h2><button class="hud-dialog-close" aria-label="Đóng thông tin">×</button></header>
     <div class="peer-layout"><section class="peer-art rank-profile">
-      <img alt=""><canvas hidden aria-hidden="true"></canvas><strong></strong><span></span><b></b>
+      <canvas hidden aria-hidden="true"></canvas><strong></strong><span></span><img alt=""><b></b>
     </section>
     <section class="peer-details"><div class="peer-roots"></div><h3>Trang bị đang mặc</h3>
     <div class="peer-items"></div><div class="peer-stats" aria-live="polite"></div></section></div>`;

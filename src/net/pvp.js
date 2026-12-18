@@ -24,7 +24,7 @@ import { heavenSwordSkill } from '../skills/heaven-sword.js';
 import { guardianSwordSkill } from '../skills/guardian-sword.js';
 import { phaPhongKiemSkill } from '../skills/pha-phong-kiem.js';
 import { swordGuardEffect } from '../skills/sword-guard.js';
-import {drawNameplate,placeNameplate} from '../characters/nameplate.js';
+import {drawNameplate,nameplateBounds} from '../characters/nameplate.js';
 import {playCombatCue} from '../effects/combat-sound.js';
 import {recoilActor,showDodge,swordFighter,swordKick} from '../effects/sword-response.js';
 import {arenaMap} from './arena-motion.js';
@@ -478,12 +478,10 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
       const [footX,footY]=project(hero.x,hero.y,0);
       drawReadout(ctx,hero,footX,footY,drawAt,reducedEffects);
       socialScene.begin(ctx,x,y);
-      const labels=[];
       const {name,tier,skin,stats}=hero.player;
       const self={name,realm:tier.label,skin,towerTitle:hero.player.tower?.equipped?.title,
         achievement:equippedHuntLook(hero.player,'title')??presence.me()?.achievement,
         frame:equippedHuntLook(hero.player,'frame'),hp:hero.hp,maxHp:stats.maxHp};
-      if (!hero.cultivationRite) placeNameplate(ctx,labels,self,x,y,true);
       for (const {hero:other,castingPose} of others.actors()) {
         if (!visible(other)) continue;
         const [otherX, otherY] = project(other.x, other.y, castingPose?.nameplateLift ?? mountNameplateHeight(other));
@@ -492,9 +490,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
         const peer={...other,name:ally?'◆ '+other.name:other.name,skin:other.player.skin,
           towerTitle:other.player.tower?.equipped?.title,achievement:equippedHuntLook(other.player,'title')??other.achievement,
           frame:equippedHuntLook(other.player,'frame')};
-        const [labelX,labelY]=placeNameplate(ctx,labels,peer,otherX,otherY);
-        socialScene.label(ctx,labels.at(-1),other.actorId);
-        drawNameplate(ctx,peer,labelX,labelY,{showHealth:showHealth || ally,reducedEffects,now});
+        socialScene.label(ctx,nameplateBounds(ctx,peer,otherX,otherY),other.actorId);
+        drawNameplate(ctx,peer,otherX,otherY,{showHealth:showHealth || ally,reducedEffects,now});
       }
       if (!hero.cultivationRite) drawNameplate(ctx,self,x,y,{local:true,showHealth:true,reducedEffects,now});
     }};

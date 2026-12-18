@@ -24,8 +24,7 @@ function overheadFor(skin,local) {
   return (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
 }
 
-// Reserve the player's own plate first. Move only overlapping plates, keeping
-// their complete artwork and using the same anchor for drawing and hit tests.
+// Keep the name centered on its owner. Only lift a colliding plate within one row.
 export function placeNameplate(ctx, placed, hero, x, y, local=false) {
   const overhead=overheadFor(hero.skin,local);
   const titled=hero.towerTitle || hero.achievement;
@@ -41,45 +40,24 @@ export function placeNameplate(ctx, placed, hero, x, y, local=false) {
   }
   const height=(hero.frame?30:15)+(titled?31:0);
   const bottom=y-overhead+10;
-  const free=(cx,cy)=>!placed.some(b=>cy>b.top && cy-10-height<b.bottom && Math.abs(cx-b.x)<half+b.half);
-  let cx=x, cy=bottom;
-  if (!free(cx,cy)) {
-    const {a,e,f,d}=ctx.getTransform();
-    const left=half-e/a, right=(ctx.canvas.width-e)/a-half;
-    const verticalCost=3; // Prefer side-by-side plates over stacking beneath the map banner.
-    let best=Infinity;
-    function tryPlace(px,py) {
-      const score=Math.hypot(px-x,(py-bottom)*verticalCost);
-      if (score<best && px>=left && px<=right && (py-10-height)*d+f>=0 && free(px,py)) {
-        cx=px; cy=py; best=score;
-      }
-    }
-    // Search the adjacent gaps on this row and above each occupied row.
-    const rows=new Set([bottom]);
-    for (const b of placed) if (b.top<bottom) rows.add(b.top);
-    for (const row of rows) {
-      if ((bottom-row)*verticalCost>=best) continue;
-      tryPlace(x,row);
+  const row=height+10;
+  let cy=bottom;
+  if (!local && placed.length) {
+    // Use the nearest free space above the head, never a neighbouring column.
+    // Avoid pushing the label offscreen or up an entire crowd of players.
+    const {d,f}=ctx.getTransform();
+    const limit=Math.max(bottom-Math.max(row,placed[0].bottom-placed[0].top)-5,row-f/d);
+    while (cy>limit) {
+      let next=cy;
       for (const b of placed) {
-        if (row<=b.top || row-10-height>=b.bottom) continue;
-        tryPlace(b.x+b.half+half,row);
-        tryPlace(b.x-b.half-half,row);
+        if (Math.abs(x-b.x)<half+b.half && cy>b.top && cy-row<b.bottom) next=Math.min(next,b.top);
       }
-    }
-    // When the space above is full, use free columns beside the characters.
-    if (!Number.isFinite(best)) {
-      const floor=(ctx.canvas.height-f)/d;
-      for (const b of placed) {
-        const row=b.bottom+10+height;
-        if (row<=floor) {
-          tryPlace(b.x+b.half+half,row);
-          tryPlace(b.x-b.half-half,row);
-        }
-      }
+      if (next===cy || next<limit) break;
+      cy=next;
     }
   }
-  placed.push({x:cx,half,top:cy-10-height,bottom:cy});
-  return [cx,cy+overhead-10];
+  placed.push({x,half,top:cy-row,bottom:cy});
+  return [x,y+(cy-bottom)];
 }
 
 export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {

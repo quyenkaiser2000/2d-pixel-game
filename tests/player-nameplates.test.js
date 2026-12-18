@@ -21,21 +21,32 @@ test('Đứng sát nhau vẫn hiện tên và cảnh giới của cả hai ngư�
     drawNameplate(g,hero,x,y,{local});
   }
   assert.deepEqual(lines,['Thanh Vân','Trúc Cơ tầng 1','Minh Phong','Trúc Cơ tầng 1']);
-  assert.notEqual(placed[0].x,placed[1].x);
+  assert.equal(placed[0].x,placed[1].x);
+  assert.equal(placed[1].bottom,placed[0].top);
 });
 
-test('Xếp đủ khung và danh hiệu khi hơn sáu người đứng cùng vị trí',()=>{
+test('Bảng tên không chạy ngang hay bị đẩy quá một hàng khi đứng giữa đám đông',()=>{
   const placed=[];
   const hero={name:'Kiếm Tâm',towerTitle:'de-nhat',frame:{id:'khung-tuyet-nha'}};
-  for (let i=0;i<9;i++) placeNameplate(ctx,placed,hero,320,260,i===0);
-  assert.equal(placed.length,9);
-  for (const [i,a] of placed.entries()) {
-    assert.ok(a.top>=0 && a.bottom<=400 && a.x>=a.half && a.x+a.half<=640);
-    for (const b of placed.slice(0,i)) {
-      assert.ok(a.bottom<=b.top || b.bottom<=a.top || Math.abs(a.x-b.x)>=a.half+b.half);
-    }
+  for (let i=0;i<9;i++) {
+    const [x,y]=placeNameplate(ctx,placed,hero,320,260,i===0);
+    assert.equal(x,320);
+    assert.ok(y<=260 && y>=260-76);
   }
+  assert.equal(placed.length,9);
   assert.deepEqual(placeNameplate(ctx,placed,hero,80,390),[80,390]);
+});
+
+test('Thanh Liên cạnh nhân vật có danh hiệu chỉ nhích lên phần giao nhau',()=>{
+  const hero={name:'Linh Chi',skin:'thanh-lien',achievement:{name:'Song Long Chí Tôn'}};
+  const placed=[];
+  placeNameplate(ctx,placed,{...hero,skin:'default',frame:{}},200,300,true);
+  for (const dx of [121,80,45,0,-45]) {
+    const [x,y]=placeNameplate(ctx,[...placed],hero,200+dx,260);
+    assert.equal(x,200+dx);
+    assert.equal(y,254);
+  }
+  assert.deepEqual(placeNameplate(ctx,placed,hero,200,200),[200,200]);
 });
 
 test('Thanh Liên giữ độ cao bảng tên và vùng chọn sau khi xếp cạnh người khác',()=>{
@@ -44,7 +55,7 @@ test('Thanh Liên giữ độ cao bảng tên và vùng chọn sau khi xếp c�
   placeNameplate(ctx,placed,hero,320,200,true);
   assert.equal(placed[0].bottom,200-84+10);
   const [x,y]=placeNameplate(ctx,placed,hero,320,200);
-  assert.notEqual(x,320);
+  assert.equal(x,320);
   let anchor;
   drawNameplate({...ctx,translate:(cx,cy)=>{anchor=cy;},fillText(){}},hero,x,y,{});
   assert.equal(anchor,y-79);

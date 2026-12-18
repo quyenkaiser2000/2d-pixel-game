@@ -159,6 +159,8 @@ export function createGame(ctx, world, atlases, input, hud, reducedEffects, play
     routeNearest:()=>autoRun.nearest,
     // Hidden tab: send the position after background movement without drawing a frame.
     network(now,dt){ pvp.update(now,dt); },
+    // Hidden tab: report one step of the catch-up walk, so the server checks short straight steps.
+    reportMovement(now){ pvp.publishMovement?.(now); },
     ...controls,
     target:() => pvp.cycleTarget(),
     // Điều khiển chuột: đổi điểm trên canvas ra toạ độ map, bấm vào người để khoá.

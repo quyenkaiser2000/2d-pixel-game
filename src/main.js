@@ -8,6 +8,7 @@ import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
+import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
@@ -2646,17 +2647,16 @@ function tick(now, simulationOnly = false) {
   lastHiddenTick = hidden ? now : undefined;
   try {
     if (previousHiddenTick !== undefined && game && !tower?.active) {
-      // Background timers can be delayed. Process elapsed time with the usual collision steps.
-      let cursor = previousHiddenTick;
+      // Background timers can be delayed. Walk with the usual collision steps, but no further
+      // than the server accepts in one go, and report each short step (see hidden-catch-up.js).
       const moving = Boolean(liveHero?.destination);
-      while (cursor < now && liveHero?.destination) {
-        const step = Math.min(50, now - cursor);
-        game.advance(step / 1000);
-        cursor += step;
-      }
+      const walked = catchUpHiddenWalk({from:previousHiddenTick, to:now,
+        walking:() => Boolean(liveHero?.destination),
+        advance:dt => game.advance(dt),
+        report:game.reportMovement ? at => game.reportMovement(at) : undefined});
       // Movement steps already include ambient effects and restoration.
-      game.advanceAmbient(Math.max(0,now-cursor)/1000);
-      // Report the new position so the server follows the hero while the tab is hidden.
+      game.advanceAmbient(Math.max(0,now-previousHiddenTick-walked)/1000);
+      // Apply server corrections and keep the shared state current while the tab is hidden.
       if (moving && hidden) game.network?.(now, (now-previousHiddenTick)/1000);
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.

@@ -62,7 +62,7 @@ const cookieName = 'luyen_kiem_session';
 const sessionDuration = 14 * 24 * 60 * 60;
 const hash = token => createHash('sha256').update(token).digest('hex');
 const binding = digest => digest ? hash('play:'+digest) : undefined;
-const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
+const playActions = new Set(['claim','takeover','sync','start','stop','boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence','release']);
 const playingElsewhere = 'Nhân vật đang hoạt động ở tab khác.';
 const jsonLimit = 32 * 1024;
 
@@ -210,11 +210,11 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         return;
       }
       if (req.method==='POST' && path==='/api/play') {
-        const {action, count, recipe, element, furnace, study, protect}=await readJson(req);
+        const {action, count, recipe, element, furnace, study, order, protect}=await readJson(req);
         if (!tab || !playActions.has(action)) throw new RequestError(400,'Yêu cầu điều khiển không hợp lệ.');
         if (action==='boost' && count!==undefined && (!Number.isSafeInteger(count) || count<1)) throw new RequestError(400,'Số Linh thạch không hợp lệ.');
         const live=accountApi.livePosition?.({hash:digest});
-        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,protect:protect===true});
+        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,order,protect:protect===true});
         playError(result.status);
         const {previous,view,revision,account}=result;
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {

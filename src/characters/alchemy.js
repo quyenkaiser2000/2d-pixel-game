@@ -1,3 +1,4 @@
+import {formulas,restoreOrders,recordOrder} from './alchemy-orders.js';
 import {arts,schools,artLimit,studyProfile,restoreStudy,studyEffects,finalGrades} from './alchemy-arts.js';
 import {realmAllows} from './realm.js';
 import {mortalTier, perfectedTier, foundationTier, cultivationTiers} from './cultivation-tiers.js';
@@ -28,7 +29,8 @@ export const pillRecipes = [
   {id:'trung-ky', name:'Luyện Khí Đan · Trung kỳ', costs:{herb:4, core:2, frost:1, 'bang-tam':2}, chance:.68, xp:10, effect:'surplus'},
   {id:'hau-ky', name:'Luyện Khí Đan · Hậu kỳ', costs:{herb:6, core:3, frost:2, 'bang-tam':2, 'tru-dam':1}, chance:.58, xp:15, effect:'surplus'},
   {id:'ho-mach', name:'Hộ Mạch Đan', costs:{herb:5, core:2, frost:3, 'tuyet-lien':2}, chance:.6, xp:14, effect:'guard'},
-  {id:'truc-co', name:'Trúc Cơ Đan', costs:{herb:8, core:4, frost:3, 'tuyet-lien':2, 'tru-dam':2}, chance:.5, xp:24, effect:'foundation'}
+  {id:'truc-co', name:'Trúc Cơ Đan', costs:{herb:8, core:4, frost:3, 'tuyet-lien':2, 'tru-dam':2}, chance:.5, xp:24, effect:'foundation'},
+  ...formulas
 ];
 const recipe = id => pillRecipes.find(item => item.id === id);
 export const getPillRecipe = recipe;
@@ -46,11 +48,17 @@ export const pillEffects = Object.freeze({
   // Cộng vào tỷ lệ đột phá Trúc Cơ.
   foundation: {ha:0, trung:.03, thuong:.06, cuc:.1},
   // Hộ Mạch Đan đem theo khi đột phá cộng thêm tỷ lệ.
+  pool:{ha:90,trung:120,thuong:150,cuc:180},
+  focus:{ha:4,trung:6,thuong:8,cuc:10},
+  study:{ha:20,trung:30,thuong:40,cuc:50},
   guard: {ha:0, trung:.01, thuong:.02, cuc:.04}
 });
 export function effectText(kind, quality) {
   const value = pillEffects[kind]?.[quality];
   if (!value) return '';
+  if (kind==='pool') return `Linh Trì ×1,5 trong ${value} giây`;
+  if (kind==='study') return `Mẻ kế tiếp +${value}% kinh nghiệm nghề`;
+  if (kind==='focus') return `Mẻ kế tiếp +${value} điểm % luyện thành`;
   const percent = `${Math.round(value * 100)}%`;
   if (kind === 'surplus') return `Dư lực: tầng mới có sẵn ${percent} Tu vi`;
   if (kind === 'foundation') return `Tỷ lệ đột phá Trúc Cơ +${percent}`;
@@ -100,8 +108,8 @@ function restoreGraded(saved) {
 
 export function restoreAlchemy(saved) {
   const materials = Object.fromEntries(Object.keys(alchemyMaterials).map(id => [id, quantity(saved?.materials?.[id])]));
-  const pills = Object.fromEntries(pillRecipes.filter(({id}) => id !== foundationPillId).map(({id}) => [id, quantity(saved?.pills?.[id])]));
-  return {materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master), ...restoreFurnaces(saved?.furnaces),
+  const pills = Object.fromEntries(pillRecipes.filter(({id,price}) => id !== foundationPillId && (!price || quantity(saved?.pills?.[id]))).map(({id}) => [id, quantity(saved?.pills?.[id])]));
+  return {...restoreOrders(saved?.orders),materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master), ...restoreFurnaces(saved?.furnaces),
     lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
 }
 
@@ -133,7 +141,7 @@ export function alchemistTrial(player, target=alchemistProfile(player).grade+1) 
   const trial=alchemistTrials[target];
   if (!trial) return null;
   const {master}=alchemyOf(player);
-  const passed=pillRecipes.filter(r=>!r.tutorial && qualityIndex(master.best?.[r.id])>=trial.quality);
+  const passed=pillRecipes.filter(r=>!r.tutorial && !r.price && qualityIndex(master.best?.[r.id])>=trial.quality);
   const rank=alchemistRanks[target];
   return {...trial,...rank,passed,ready:master.xp>=rank.xp && passed.length>=trial.types};
 }
@@ -248,7 +256,10 @@ export function brewOdds(player, id) {
   const {level} = recipeMastery(player, id);
   if (item.tutorial) return {success:1, burst:0, grade, mastery:level, quality:{ha:1, trung:0, thuong:0, cuc:0}};
   const furnace=activeFurnace(player);
-  const effects=studyEffects(alchemyStudy(player));
+  const effects={...studyEffects(alchemyStudy(player))};
+  const orders=alchemyOf(player).orders;
+  if (orders?.buff==='focus') effects.success+=pillEffects.focus[orders.grade];
+  if (orders?.buff==='study') effects.xp+=pillEffects.study[orders.grade];
   const bonus=id=>furnace?.id===id ? furnace.bonus/100 : 0;
   const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03 + bonus('bronze') + effects.success/100);
   const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember') + effects.burst/100);
@@ -326,7 +337,7 @@ function rollQuality(weights, roll) {
 
 function addPills(player, id, count, quality) {
   if (id === foundationPillId) player.cultivation.breakthroughPills += count;
-  else player.cultivation.initiation.alchemy.pills[id] += count;
+  else player.cultivation.initiation.alchemy.pills[id] = pillCount(player,id)+count;
   if (quality !== 'ha') {
     const graded = alchemyOf(player).graded;
     const entry = graded[id] ??= {};
@@ -338,7 +349,7 @@ export function canBrewPill(player, id) {
   if (id === foundationPillId && !realmAllows(player, 'foundation-pill')) return false;
   const item = recipe(id);
   const {initiation} = player.cultivation;
-  if (!item || !initiation.learned) return false;
+  if (!item || !initiation.learned || (item.price && !initiation.alchemy.orders?.known.includes(id))) return false;
   const {materials, lastHarvest} = alchemyOf(player);
   if (player.tier === mortalTier && id === 'nhap-mon' && !lastHarvest) return false;
   return Object.entries(item.costs).every(([key, cost]) => (materials[key] ?? 0) >= cost) &&
@@ -347,7 +358,7 @@ export function canBrewPill(player, id) {
 
 // Một mẻ luyện. Trả về false nếu chưa đủ điều kiện, nếu không thì kết quả mẻ:
 // {success, count, quality, burst, refund, xp, examReady, mastery}. roll trả về số trong [0, 1).
-export function brewPill(player, id, roll = Math.random) {
+export function brewPill(player, id, roll = Math.random, now=Date.now()) {
   if (!canBrewPill(player, id)) return false;
   const item = recipe(id);
   const alchemy = alchemyOf(player);
@@ -355,6 +366,10 @@ export function brewPill(player, id, roll = Math.random) {
   const masteryBefore = recipeMastery(player, id).level;
   const odds = brewOdds(player, id);
   for (const [key, cost] of Object.entries(item.costs)) alchemy.materials[key] -= cost;
+  if (!item.tutorial && alchemy.orders) {
+    delete alchemy.orders.buff;
+    delete alchemy.orders.grade;
+  }
   const success = item.tutorial || roll() < odds.success;
   let count = 0, quality, burst = false, refund = {}, xp, refined=false;
   if (success) {
@@ -366,6 +381,8 @@ export function brewPill(player, id, roll = Math.random) {
       refined=true;
     }
     addPills(player, id, count, quality);
+    if (id==='so-ky') recordOrder(alchemy.orders,'basic',1,now);
+    if (qualityIndex(quality)>=1) recordOrder(alchemy.orders,'quality',1,now);
     xp = Math.ceil(item.xp * (burst ? 1.5 : 1));
   } else {
     for (const [key,cost] of Object.entries(item.costs)) {
@@ -434,5 +451,6 @@ export function gatherAlchemyHerb(player, now) {
   alchemy.lastHarvest=!alchemy.lastHarvest || player.tier===mortalTier || amount===herbCapacity
     ? now : alchemy.lastHarvest+amount*herbHarvestCooldown;
   alchemy.materials.herb+=amount;
+  recordOrder(alchemy.orders,'herbs',amount,now);
   return true;
 }

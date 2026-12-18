@@ -69,7 +69,7 @@ import {archiveGarden,archiveGroves,archiveRocks,archiveStones} from './tang-van
 import {drawArchiveLantern} from './tang-van-lantern.js';
 import {drawMoonLantern,moonLanternHeight} from './moon-lantern-art.js';
 import {drawAstrolabe,drawAstrolabeLight} from './astrolabe-art.js';
-import {createLand,guides,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
+import {createLand,danElder,guides,herbGarden,herbs,mapHeight,mapWidth,runeLocations,spiritStone,
   signs,sites,spawn,stairAt,stairTreadAt,trainingLocations,tangShift} from './layout.js';
 import {createTerrainOverview,createTerrainPainter,terrainNoise} from './terrain.js';
 import {createSectAmbience} from './ambience.js';
@@ -220,6 +220,7 @@ function spawnObjects(land,atlases) {
     {...ritualTablet,type:'ritual-tablet'},
     ...ritualBraziers,
     ...signs.map(item=>({...item,type:'sign'})),
+    {...danElder,type:'guide',image:atlases?.danElder,tile:0,w:44,h:50},
     ...guides.map(item=>guideSprite({...item,type:'guide'},atlases?.sectGuides)),
     ...herbs.map(item=>({...item,type:'herb'})));
   objects.push(towerSprite(),towerKeeper,...towerStatues,...towerLamps);

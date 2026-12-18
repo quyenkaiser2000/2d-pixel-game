@@ -250,3 +250,31 @@
   .study-schools section {display:grid;grid-template-columns:44px 1fr}
   .study-schools p,.study-schools button,.study-schools strong {grid-column:1/-1}
 }
+
+.dan-elder,.dan-job,.dan-job-foot,.dan-ledger {display:flex;gap:var(--gap);align-items:center}
+.dan-elder {background:linear-gradient(110deg,#22594d88,transparent),#112f35;border:1px solid var(--rule);padding:6px 12px}
+.dan-elder img {width:64px;height:72px}
+.dan-elder strong,.dan-job strong,.dan-job button,.dan-job-foot button {margin-left:auto;white-space:nowrap;flex:none}
+.dan-elder strong,.dan-job b {color:var(--gold)}
+.dan-ledger,.dan-job-foot {margin:12px 0 0}
+.dan-ledger button {flex:1}
+.dan-job {padding:14px 6px;border-bottom:1px solid #8e804966;color:var(--jade)}
+.dan-job img {width:44px;height:44px}
+.dan-job small,.dan-elder small {display:block;color:#c7dcd7;font-size:.92em}
+.dan-job-foot small {color:#d3c4a6}
+@media(max-height:500px),(max-width:740px){
+  .dan-elder img,.dan-job img {width:36px;height:40px}
+  .dan-elder h3 {font-size:1.1em}
+  .dan-job {padding:8px 2px}
+  .dan-ledger,.dan-job-foot {margin-top:6px}
+}
+.dan-ledger + p:empty {display:none}
+@media(max-height:450px){
+  .dan-body:has(.dan-elder) {padding:5px 9px}
+  .dan-elder {padding:2px 9px}
+  .dan-job {padding:4px 2px}
+  .dan-job img {height:32px;width:32px}
+  .dan-job-foot,.dan-ledger {margin-top:4px}
+  .dan-ledger button,.dan-job button,.dan-job-foot button {min-height:34px;padding:4px 9px}
+  .dan-ledger ~ p {margin:3px 0}
+}

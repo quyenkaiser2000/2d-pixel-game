@@ -1,3 +1,4 @@
+import {ordersPage} from './alchemy-orders.js';
 import {skillTree,specialties} from './alchemy-study.js';
 import {alchemyStudy, activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
   qualityLabel, recipeMastery, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
@@ -45,6 +46,7 @@ function recipes(p) {
       return `<details name="dan-recipe"><summary>${icon(r.id)}<b>${r.name}</b>
         <span>${m.label}<small>${m.brews}${m.next?'/'+m.next:''} mẻ</small></span></summary>
         <div class="dan-detail">
+        ${r.price?row('Dược vụ',p.cultivation.initiation.alchemy.orders?.known.includes(r.id)?'Đã học':r.price+' cống hiến · Linh Dược Các'):''}
         ${r.tutorial?'Luôn thành công · Chỉ mẻ đầu nhận kinh nghiệm nghề.':
           row('Luyện thành',pct(odds.success))+row('Bạo đan khi thành công',pct(odds.burst))+
           (odds.effects.refine ? row('Tinh luyện (đã tính bên dưới)',pct(odds.effects.refine/100)):'')+
@@ -67,7 +69,7 @@ function exams(p,{grade,xp},selected,busy) {
     ${bar(xp,exam.xp)}
     ${done?'<p>Đã đạt phẩm cấp này.</p>':`
       ${row('Tự luyện đan từ '+pillQualities[exam.quality].label+' trở lên',exam.passed.length+' / '+exam.types+' loại')}
-      <div class="dan-pills">${pillRecipes.filter(r=>!r.tutorial).map(r=>
+      <div class="dan-pills">${pillRecipes.filter(r=>!r.tutorial && !r.price).map(r=>
         `<span class="${exam.passed.includes(r)?'passed':''}">${icon(r.id)}${r.name.replace('Luyện Khí Đan · ','')}${exam.passed.includes(r)?' ✓':''}</span>`).join('')}</div>
       <p>Tính từ khi có khảo hạch. Không trừ đan hoặc kinh nghiệm.</p>`}
     ${row('Mỗi lần thăng phẩm','+3% luyện thành · +2,5% bạo đan')}
@@ -109,10 +111,10 @@ function furnacePage(p,id,busy) {
     'Chỉ lò đang trang bị có hiệu lực. Không áp dụng cho Nhập Môn Đan và vật tư.'}</p>`;
 }
 
-export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study}) {
+export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study,nearElder,order,orderTime}) {
   const body=dialog.querySelector('.dan-body');
   const pages=dialog.querySelectorAll('[data-page]');
-  let busy=false, page, selected, pot, art='fire', choice;
+  let busy=false, shop=false, page, selected, pot, art='fire', choice;
   function show(name,rank,message='') {
     const p=getPlayer(),profile=alchemistProfile(p);
     if (name!==page) choice=undefined;
@@ -121,7 +123,8 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study
     for (const button of pages) button.setAttribute('aria-pressed',button.dataset.page===page);
     // Only static catalog labels and numeric game data are rendered here.
     const disabled=busy || !unlocked(p);
-    body.innerHTML=page==='arts'?skillTree(p,art,disabled):
+    body.innerHTML=page==='orders'?ordersPage(p,nearElder(),shop,disabled,orderTime()):
+      page==='arts'?skillTree(p,art,disabled):
       page==='schools'?specialties(p,choice,disabled):
       page==='furnace'?furnacePage(p,pot,busy):page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
     body.scrollTop=0;
@@ -136,6 +139,21 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study
     const button=event.target.closest('button');
     if (!button) return;
     const {page:to,go,rank}=button.dataset;
+    if (button.dataset.ledger) {
+      shop=button.dataset.ledger==='shop';
+      return show('orders');
+    }
+    if (button.dataset.order && !busy) {
+      const player=getPlayer(),{order:action,id,day,grade}=button.dataset;
+      busy=true;
+      show(page);
+      let message;
+      try { message=await order({action,id,day:Number(day),grade}); }
+      catch { message='Chưa thể cập nhật dược vụ.'; }
+      finally { busy=false; }
+      if (dialog.open && getPlayer()===player && page==='orders') show(page,selected,message);
+      return;
+    }
     if (button.dataset.art) {
       art=button.dataset.art;
       return show('arts');
@@ -186,5 +204,5 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace,study
     finally { busy=false; }
     if (dialog.open && getPlayer()===player && page!=='recipes') show(page,selected,page==='trial'?message:'');
   });
-  return ()=>{pot=activeFurnace(getPlayer())?.id ?? 'bronze';show('profile');openDialog(dialog);};
+  return (name='profile',use=false)=>{shop=use;pot=activeFurnace(getPlayer())?.id ?? 'bronze';show(name);openDialog(dialog);};
 }

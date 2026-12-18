@@ -12,6 +12,8 @@ import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
+import {handleOrder} from './characters/alchemy-service.js';
+import {nearDanElder} from './maps/tong-mon/layout.js';
 import {learnAlchemy, manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
@@ -2064,6 +2066,17 @@ document.addEventListener('click', event => {
 
 const openAlchemist=bindAlchemist(alchemistDialog,{
   openDialog, getPlayer:()=>player,
+  orderTime:()=>onlineAccount && onlinePractice?.view?.at ? onlinePractice.view.at+performance.now()-onlinePractice.at : Date.now(),
+  nearElder:()=>nearDanElder(activeMap,liveHero),
+  async order(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemy-order',{order:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=handleOrder(player,command,Date.now(),nearDanElder(activeMap,liveHero));
+    if (result) hud.onChapterProgress();
+    return result || 'Kiểm tra lại điều kiện và dược vụ hôm nay.';
+  },
   async study(command) {
     if (onlineAccount) {
       const result=await accounts.play('alchemy-study',{study:command});
@@ -2092,6 +2105,9 @@ const openAlchemist=bindAlchemist(alchemistDialog,{
     return rank ? 'Thăng phẩm thành công · '+rank : 'Chưa đủ điều kiện thăng phẩm.';
   }
 });
+hud.onDanElder=()=>{
+  if (liveHero && !pendingMap && !isDialogOpen() && !playBlocked) openAlchemist('orders');
+};
 document.querySelector('#alchemist-button').addEventListener('click',()=>{
   if (!liveHero || pendingMap || isDialogOpen() || playBlocked) return;
   openAlchemist();
@@ -3237,6 +3253,7 @@ function showItemInteraction() {
 function openItemFeature(page) {
   if (!liveHero || pendingMap) return;
   itemWorkspace.close();
+  if (page==='orders') return openAlchemist(page,true);
   if (page==='cultivation') {
     openCultivationSheet();
     return;

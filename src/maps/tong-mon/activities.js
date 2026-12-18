@@ -5,7 +5,8 @@ import { awakeningDuration } from './awakening-art.js';
 import {learnIntroCultivation, starterStones} from '../../characters/intro-cultivation.js';
 import {acceptChapterWork, canStartAlchemyTraining, chapterOneView, recordChapterOne} from '../../quests/chapter-one.js';
 import {canEnterRetreat, retreatEntrance, retreatMapId, retreatRequirement} from '../cultivation-retreat.js';
-import {guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
+import {orderView} from '../../characters/alchemy-orders.js';
+import {danElder,guides, herbs, interactionRadius, spiritStone, zoneAt} from './layout.js';
 import {towerKeeper,towerStatues} from '../../tower/site.js';
 import {sealContact as seal} from './island-layout.js';
 import {astrolabe,moonIslet} from './moon-layout.js';
@@ -186,6 +187,13 @@ export function createJourney(state,hero,hud,training,runes) {
   }
 
   function questMarker(npc) {
+    if (npc===danElder.id) {
+      if (!hero.player?.cultivation?.initiation?.learned || !canStartAlchemyTraining(hero.player)) return;
+      const view=orderView(hero.player);
+      if (!view.accepted) return '!';
+      if (view.jobs.some(job=>job.progress===job.goal)) return '?';
+      return;
+    }
     if(npc===spiritStone.id && needsAwakening() && awakeningAge===undefined) return '!';
     if(npc===retreatEntrance.id && guideTutorial()?.step==='lesson-retreat-entrance') return '!';
     if((npc==='escort' && needsAwakening() && !state.shownStone) || (npc==='instructor' && teaching())) return '!';
@@ -247,7 +255,7 @@ export function createJourney(state,hero,hud,training,runes) {
     if(practice && practice.tier!==hero.player.tier.id) practice=undefined;
     if(trackedWork && !story?.availableWork.includes(trackedWork)) trackedWork=undefined;
     speechTime=Math.max(0,speechTime-dt);
-    const candidates=[...guides,spiritStone,ritualTablet,astrolabe,retreatEntrance,towerKeeper,...towerStatues];
+    const candidates=[...guides,danElder,spiritStone,ritualTablet,astrolabe,retreatEntrance,towerKeeper,...towerStatues];
     if(gathersAlchemyHerb()) candidates.push(...herbs);
     else if(state.elder) candidates.push(...herbs.filter(herb=>!state.herbs.has(herb.id)));
     if(!needsAwakening() && (state.warden || sealReady() || currentChapter()?.step==='sect-stability')) candidates.push(seal);
@@ -435,6 +443,7 @@ export function createJourney(state,hero,hud,training,runes) {
 
   function interact() {
     if(!nearby) return;
+    if(nearby===danElder) return hud.onDanElder?.();
     if(nearby===towerKeeper || towerStatues.includes(nearby)) return hud.onTower?.(nearby);
     const {id,name,kind}=nearby;
     if(id===spiritStone.id) interactStone();

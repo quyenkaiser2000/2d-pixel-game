@@ -116,14 +116,15 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     const available = learned && canStartAlchemyTraining(player);
     const count = (recipe,material) => (recipe.field && material!=='herb' ?
       player.equipment.materials[material] : materials[material]) ?? 0;
+    const unknown=r=>r.price && !player.cultivation.initiation.alchemy.orders?.known.includes(r.id);
     const hasIngredients = recipe => Object.entries(recipe.costs).every(([material,required]) => count(recipe,material) >= required);
     for (const {recipe,button,availability,color} of recipes) {
-      const ready = hasIngredients(recipe);
+      const ready = !unknown(recipe) && hasIngredients(recipe);
       const active = selected === recipe;
       button.setAttribute('aria-pressed',String(active));
       button.dataset.ready = String(ready);
       button.disabled = busy;
-      setText(availability,ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
+      setText(availability,unknown(recipe)?'Chưa học · '+recipe.price+' cống hiến':ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
       if (active) preview.style.setProperty('--pill-accent',color);
     }
     const pot=activeFurnace(player);
@@ -157,7 +158,8 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     }));
     const locked=selected.id==='truc-co' && !realmAllows(player,'foundation-pill');
     if (locked) setText(panel.querySelector('[data-alchemy-description]'),'Mở luyện Trúc Cơ Đan từ Luyện Khí 9.');
-    brewButton.disabled = locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
+    if (unknown(selected)) setText(panel.querySelector('[data-alchemy-description]'),'Học tại Trưởng lão Đan Phòng · Linh Dược Các.');
+    brewButton.disabled = !!unknown(selected) || locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
     gatherButton.disabled = busy || !available;
   }
 
@@ -194,7 +196,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
 
   return current => {
     player = current;
-    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.at(-1);
+    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.find(r=>r.id==='truc-co');
     if (!busy) setText(status,player.cultivation.initiation.learned ? '' : 'Học Pháp quyết vận công để mở luyện đan.');
     render();
     requestAnimationFrame(() => {

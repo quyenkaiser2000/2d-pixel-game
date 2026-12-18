@@ -5,6 +5,8 @@ import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cult
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
+import {handleOrder} from '../src/characters/alchemy-service.js';
+import {nearDanElder} from '../src/maps/tong-mon/layout.js';
 import {learnAlchemy, manageFurnace, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
 import {awakenConvergence, getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
@@ -41,7 +43,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const interrupted = active && combatAt > state.started && combatAt <= now;
   const until = interrupted ? Math.min(end,combatAt) : end;
   if (active && state.element) selectCultivationElement(player,state.element);
-  const edits = ['boost','brew','alchemy-study','furnace','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
+  const edits = ['boost','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
   // Old sessions accrued at the single-root rate. Settle that time before changing their rate.
   const priorRootCount = active ? state.rateRootCount ?? 1 : rootCount;
   const rateChanged = active && priorRootCount !== rootCount;
@@ -82,6 +84,11 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     applied = !active && canAct && atStone && player.selectPrimarySpiritRoot(details.element);
     if (!applied) reason = 'Đến cạnh Đá Thử Linh, kết thúc giao tranh và chọn một phụ căn đã thức tỉnh.';
   }
+  if (action==='alchemy-order') {
+    const result=canAct && handleOrder(player,details.order,now,nearDanElder(location?.map,location));
+    applied=Boolean(result);
+    reason=result || (canAct?'Kiểm tra vị trí, điều kiện và dược vụ hôm nay.':'Hãy kết thúc giao tranh trước.');
+  }
   if (action==='alchemy-study') {
     const result=canAct && canStartAlchemyTraining(player) && learnAlchemy(player,details.study);
     applied=Boolean(result);
@@ -99,7 +106,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     reason=rank ? 'Thăng phẩm thành công · '+rank : !canAct ? 'Hãy kết thúc giao tranh trước.' : 'Chưa đủ điều kiện thăng phẩm.';
   }
   if (action==='brew') {
-    brewed = canAct && canStartAlchemyTraining(player) ? brewPill(player, details.recipe, roll) : false;
+    brewed = canAct && canStartAlchemyTraining(player) ? brewPill(player, details.recipe, roll,now) : false;
     applied = Boolean(brewed);
     reason = applied ? brewMessage(brewed) : 'Chưa thể luyện đan. Hãy kiểm tra nguyên liệu và trạng thái giao tranh.';
   }

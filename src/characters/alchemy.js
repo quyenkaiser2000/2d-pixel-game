@@ -100,7 +100,7 @@ function restoreGraded(saved) {
 export function restoreAlchemy(saved) {
   const materials = Object.fromEntries(Object.keys(alchemyMaterials).map(id => [id, quantity(saved?.materials?.[id])]));
   const pills = Object.fromEntries(pillRecipes.filter(({id}) => id !== foundationPillId).map(({id}) => [id, quantity(saved?.pills?.[id])]));
-  return {materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master),
+  return {materials, pills, graded:restoreGraded(saved?.graded), master:restoreMaster(saved?.master), ...restoreFurnaces(saved?.furnaces),
     lastHarvest:quantity(saved?.lastHarvest), ...(saved?.introBrewed === true ? {introBrewed:true} : {})};
 }
 
@@ -150,6 +150,71 @@ export function recipeMastery(player, id) {
   return {brews, best:alchemyOf(player).master.best?.[id], level, label:masteryLevels[level].label, next:masteryLevels[level + 1]?.brews};
 }
 
+// The starter pot is a permanent entitlement, including characters ranked before 6.2.
+export const furnaces = [
+  {id:'bronze',name:'Thanh Đồng Lô',tier:'Phàm',effect:'Luyện thành',base:3},
+  {id:'ember',name:'Xích Viêm Lô',tier:'Hoàng',effect:'Bạo đan',base:5,
+    craft:{stones:60,core:5,frost:3}},
+  {id:'jade',name:'Thanh Ngọc Lô',tier:'Huyền',effect:'Thượng phẩm',base:5,
+    craft:{stones:120,'tru-dam':3,frost:8,'bang-tam':5}}
+];
+export const furnaceLimit=5;
+
+function restoreFurnaces(saved) {
+  if (!saved) return {};
+  const levels={};
+  for (const {id} of furnaces) {
+    const n=saved.levels?.[id];
+    if (Number.isInteger(n) && n>=0 && n<=furnaceLimit) levels[id]=n;
+  }
+  const active=furnaces.find(f=>f.id===saved.active && (f.id==='bronze'||Object.hasOwn(levels,f.id)));
+  return {furnaces:{levels,active:active?.id ?? null}};
+}
+
+export function furnaceInfo(player,id) {
+  const spec=furnaces.find(f=>f.id===id);
+  if (!spec) return;
+  const a=alchemyOf(player), state=a.furnaces;
+  const unlocked=alchemistProfile(player).grade>=1;
+  const level=state?.levels[id] ?? 0;
+  const owned=unlocked && (!spec.craft || Object.hasOwn(state?.levels ?? {},id));
+  const active=owned && state?.active===id;
+  const next=level+1;
+  const cost=!owned ? spec.craft : level<furnaceLimit ?
+    {stones:next*15,core:next,frost:Math.ceil(next/2)} : undefined;
+  const affordable=!!cost && Object.entries(cost).every(([key,n])=>
+    (key==='stones'?player.currency.linhThach:a.materials[key])>=n);
+  return {...spec,level,owned,active,unlocked,cost,affordable,bonus:spec.base+level};
+}
+
+export function activeFurnace(player) {
+  const id=alchemyOf(player).furnaces?.active;
+  if (id) {
+    const info=furnaceInfo(player,id);
+    if (info?.active) return info;
+  }
+}
+
+// Check the expected level as well as ownership before spending, even on retries.
+export function manageFurnace(player,{id,operation,level}={}) {
+  const f=furnaceInfo(player,id);
+  if (!f?.unlocked || !player.cultivation.initiation.learned || level!==f.level) return false;
+  const a=alchemyOf(player);
+  const state=a.furnaces ?? {levels:{},active:null};
+  if (operation==='equip' && f.owned && !f.active) state.active=id;
+  else if (operation==='remove' && f.active) state.active=null;
+  else if (operation===(f.owned?'upgrade':'craft') && f.affordable) {
+    for (const [key,n] of Object.entries(f.cost)) {
+      if (key==='stones') player.currency.linhThach-=n;
+      else a.materials[key]-=n;
+    }
+    state.levels[id]=f.owned ? f.level+1 : 0;
+  } else return false;
+  a.furnaces=state;
+  const label={equip:'Đã trang bị',remove:'Đã tháo',craft:'Đã chế tạo',upgrade:'Đã nâng cấp'}[operation];
+  return label+' '+f.name+' +'+(state.levels[id] ?? 0);
+}
+
 // Tỷ lệ của lần luyện kế tiếp, để giao diện và máy chủ dùng cùng một công thức.
 export function brewOdds(player, id) {
   const item = recipe(id);
@@ -157,11 +222,13 @@ export function brewOdds(player, id) {
   const {grade} = alchemistProfile(player);
   const {level} = recipeMastery(player, id);
   if (item.tutorial) return {success:1, burst:0, grade, mastery:level, quality:{ha:1, trung:0, thuong:0, cuc:0}};
-  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03);
-  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02);
+  const furnace=activeFurnace(player);
+  const bonus=id=>furnace?.id===id ? furnace.bonus/100 : 0;
+  const success = Math.min(maxSuccessChance, item.chance + grade * .03 + level * .03 + bonus('bronze'));
+  const burst = Math.min(maxBurstChance, .04 + grade * .025 + level * .02 + bonus('ember'));
   const skill = grade + level;
   const cuc = Math.max(0, skill - 5) * .03;
-  const thuong = .04 + skill * .035;
+  const thuong = .04 + skill * .035 + bonus('jade');
   const trung = .2 + skill * .025;
   return {success, burst, grade, mastery:level, quality:{ha:Math.max(0, 1 - cuc - thuong - trung), trung, thuong, cuc}};
 }

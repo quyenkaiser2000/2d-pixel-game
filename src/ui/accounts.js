@@ -1,4 +1,5 @@
 import {setText} from './hud.js';
+import {createPlayRecovery} from './play-recovery.js';
 
 async function request(path, method = 'GET', data, keepalive = false, binding) {
   const response = await fetch(new URL('./api/' + path, document.baseURI), {
@@ -13,7 +14,7 @@ async function request(path, method = 'GET', data, keepalive = false, binding) {
   return result;
 }
 
-export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=>{}, onPlay=()=>{}, onCorrected=()=>{}}={}) {
+export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=>{}, onPlay=()=>{}, onCorrected=()=>{}, onReclaimed=()=>{}}={}) {
   const form = dialog.querySelector('form');
   const close = dialog.querySelector('[data-close-account]');
   const status = dialog.querySelector('[data-account-status]');
@@ -42,6 +43,15 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     onBlocked();
     if (!dialog.open) openDialog(dialog);
   }
+
+  // 423 từ máy chủ có thể chỉ là hạn giữ quyền của chính tab này đã trôi qua lúc mất kết nối.
+  // Xin lại một lần trước khi báo có tab khác; tab khác nhận quyền qua kênh dưới vẫn bị chặn ngay.
+  const playRefused = createPlayRecovery({
+    claim:()=>claim('claim'),
+    lose:code=>loseControl(code),
+    resumed:()=>onReclaimed()
+  });
+  const refuse = (code, sentAt) => playRefused(code, {holding:control && !blocked && !closing, sentAt});
 
   channel?.addEventListener('message', ({data})=>{
     if (!account || data.tab===tab) return;
@@ -99,6 +109,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
     if (!progress) return true;
     const serialized = JSON.stringify(progress);
     if (serialized === saved) return true;
+    const sentAt = Date.now();
     pending = boundRequest('progress', 'PUT', {revision:account.revision, progress}, true)
       .then(({revision, corrected}) => {
         account.revision = revision;
@@ -108,7 +119,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
         message('Đã lưu tiến độ.');
         return true;
       }).catch(error => {
-        if (error.status===401 || error.status===423) { loseControl(error.status); return false; }
+        if (error.status===401 || error.status===423) { void refuse(error.status, sentAt); return false; }
         blocked = error.status === 409;
         message(blocked ? error.message : 'Mất kết nối. Game sẽ thử lưu lại.');
         retry.hidden = !blocked;
@@ -201,13 +212,14 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
       if (pending && !await pending) return;
       if (forgeRequest) await forgeRequest.catch(()=>{});
       if (!control || blocked) return;
-      if (['start','boost','advance','gather','select-root','select-primary-root','brew','alchemist-exam','awaken-root','unlock-root','awaken-convergence'].includes(action) && !await save()) return;
+      if (['start','boost','advance','gather','select-root','select-primary-root','brew','furnace','alchemist-exam','awaken-root','unlock-root','awaken-convergence'].includes(action) && !await save()) return;
+      const sentAt=Date.now();
       try {
         const result=await boundRequest('play','POST',{action,...details});
         acceptPlay(result);
         return result.view;
       } catch (error) {
-        if (error.status===401 || error.status===423) loseControl(error.status);
+        if (error.status===401 || error.status===423) void refuse(error.status, sentAt);
         else message(error.message);
       }
     })().finally(()=>{ if (playRequest===operation) playRequest=undefined; });
@@ -272,7 +284,7 @@ export function bindAccounts(dialog, button, capture, openDialog, {onBlocked=()=
         location.reload();
       } catch (err) { closing=false; throw err; }
     },
-    init, saveNow, signOut, forge, play, acceptPlay, loseControl, tab, forging:() => Boolean(forgeRequest),
+    init, saveNow, signOut, forge, play, acceptPlay, loseControl, playRefused:(code,sentAt)=>refuse(code,sentAt), tab, forging:() => Boolean(forgeRequest),
     createCharacter:fields => saveCharacter('character', 'POST', fields),
     setCharacterSkin:skin => saveCharacter('character/skin', 'PUT', {skin}),
     loadAchievements:() => boundRequest('achievements'),

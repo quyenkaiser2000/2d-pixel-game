@@ -1,7 +1,7 @@
 import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
+import {activeFurnace, herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
   pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
@@ -17,7 +17,7 @@ const materialImages = {
   'bang-tam': new URL('../../assets/ui/alchemy/bang-tam.png',import.meta.url).href,
   'tru-dam': new URL('../../assets/ui/alchemy/tru-dam.png',import.meta.url).href
 };
-const percent = value => `${Math.round(value * 100)}%`;
+const percent = value => Number((value*100).toFixed(1))+'%';
 
 function oddsRows(player, recipe) {
   if (recipe.field) return [];
@@ -32,6 +32,8 @@ function oddsRows(player, recipe) {
       .map(({id,label}) => ({id,text:`${label} ${percent(odds.quality[id])}`}))]);
     const effects = pillQualities.map(({id,label}) => effectText(recipe.effect, id) && `${label}: ${effectText(recipe.effect, id)}`).filter(Boolean);
     if (effects.length) rows.push(['Hiệu ứng kèm', effects.join(' · ')]);
+    const pot=activeFurnace(player);
+    if (pot) rows.unshift([pot.name+' +'+pot.level,pot.effect+' +'+pot.bonus+'% · đã tính vào tỷ lệ']);
     const owned = pillQualities.filter(({id}) => grades[id] > 0).map(({id,label}) => ({id,text:`${label} ×${grades[id]}`}));
     if (owned.length) rows.push(['Trong túi', owned]);
   }
@@ -63,6 +65,7 @@ function pillImage(id) {
 export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   const list = panel.querySelector('[data-alchemy-recipes]');
   const preview = panel.querySelector('[data-alchemy-preview]');
+  const vessel=panel.querySelector('.alchemy-pot');
   const product = panel.querySelector('[data-alchemy-product]');
   const title = panel.querySelector('[data-alchemy-name]');
   const ingredients = panel.querySelector('[data-alchemy-ingredients]');
@@ -119,6 +122,9 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
       setText(availability,ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
       if (active) preview.style.setProperty('--pill-accent',color);
     }
+    const pot=activeFurnace(player);
+    if (pot) vessel.dataset.vessel=pot.id;
+    else delete vessel.dataset.vessel;
     const profile = alchemistProfile(player);
     if (rank) setText(rank, profile.label);
     if (rankXp) setText(rankXp, profile.next ? `${profile.xp} / ${profile.next} kinh nghiệm · kế tiếp ${profile.nextLabel}` : `${profile.xp} kinh nghiệm · phẩm cấp cao nhất`);
@@ -152,7 +158,17 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   }
 
   for (const [button,action] of [[brewButton,async ()=>{
-    if (!selected.field) return brew(selected.id);
+    if (!selected.field) {
+      const result=await brew(selected.id);
+      if (result?.batch?.success && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        product.animate([
+          {transform:'translateY(38px) scale(.1)',opacity:0},
+          {transform:'translateY(-5px) scale(1.3)',opacity:1,filter:'brightness(2) drop-shadow(0 0 12px gold)'},
+          {transform:'none',opacity:1}
+        ],{duration:660,easing:'ease-out'});
+      }
+      return typeof result==='string'?result:result?.message;
+    }
     const result=await submitLoot({action:'brew',id:selected.id});
     return result ? `Đã luyện ${selected.name}.` : undefined;
   }],[gatherButton,gather]]) {

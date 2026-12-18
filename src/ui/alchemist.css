@@ -119,3 +119,75 @@
   content:"";position:absolute;top:4px;right:5px;width:7px;height:7px;transform:rotate(45deg);
   background:#fff1aa;border:1px solid #be8438;box-shadow:0 0 6px #f4c55b
 }
+
+/* Eight square frames, one sheet per vessel. */
+[data-vessel] {
+  display:block;aspect-ratio:1;flex:none;background-size:800% 100%;image-rendering:pixelated;
+  background-repeat:no-repeat;pointer-events:none
+}
+[data-vessel="bronze"] {background-image:url("../../assets/ui/alchemy/bronze.webp");--fire:#ffbd52}
+[data-vessel="ember"] {background-image:url("../../assets/ui/alchemy/ember.webp");--fire:#ff5821}
+[data-vessel="jade"] {background-image:url("../../assets/ui/alchemy/jade.webp");--fire:#32f9de}
+.dan-layout nav [data-vessel] {width:32px}
+.dan-pots {display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.dan-pots button {display:flex;align-items:center;text-align:left;gap:5px;padding:5px;font-size:.94em}
+.dan-pots small {display:block;margin-top:2px;font-weight:400}
+.dan-pots i {width:26%}
+.dan-pot-view {display:grid;grid-template-columns:44% 1fr;margin:14px 0;gap:var(--gap)}
+.dan-pot-view section {padding:6px 0}
+.dan-pot-view h4 {margin:14px 0 4px;font-size:.98em}
+.dan-pot-view .dan-missing {color:#ffb199}
+.dan-stage,.alchemy-panel .alchemy-hearth:has([data-vessel]) {
+  background:linear-gradient(#091c2440 40%,#0c2022 98%),url("../../assets/ui/alchemy/workshop.webp") center top / 100% 210% no-repeat;
+  border:1px solid #907347;box-shadow:inset 0 0 24px #050e18
+}
+.dan-stage {position:relative;display:grid;place-items:center;overflow:hidden;min-height:215px}
+.dan-stage::before {content:'';position:absolute;bottom:16%;width:78%;height:9%;border-radius:50%;background:#203a39;
+  box-shadow:0 0 0 2px #b9894e,0 5px #593923,0 7px #b9894e,0 12px #11171b}
+.dan-stage b {position:absolute;bottom:2%;color:var(--gold)}
+.dan-stage i,.alchemy-pot[data-vessel] {
+  position:absolute;width:83%;height:74%;bottom:17%;max-width:260px;
+  animation:dan-flame 850ms steps(8,end) infinite;
+  filter:drop-shadow(0 2px 3px #070f17) drop-shadow(0 -3px 11px color-mix(in srgb,var(--fire) 40%,transparent))
+}
+.dan-stage i {height:auto;width:min(85%,31vh);bottom:auto;top:46%;transform:translateY(-50%)}
+@keyframes dan-flame {to {background-position:114.285714% 0}}
+.dan-pot-actions {display:flex;gap:8px;margin-top:14px}
+.dan-pot-actions button {flex:1}
+.dan-pot-actions button:last-child:enabled {color:#ffe6a7;background:linear-gradient(#83582b,#462c1d);border-color:#dfa254}
+.alchemy-pot[data-vessel] {height:65%;width:auto;bottom:20%}
+.alchemy-pot[data-vessel] + .alchemy-preview img {position:absolute;top:3%;width:clamp(34px,12cqw,56px)}
+.alchemy-pot[data-vessel] + .alchemy-preview figcaption {grid-row:2}
+@media (prefers-reduced-motion:reduce) {
+  .dan-stage i,.alchemy-pot[data-vessel] {animation:none}
+}
+@media (max-height:540px),(max-width:800px) {
+  .dan-layout nav [data-vessel] {width:24px}
+  .dan-pots button {padding:2px 5px;font-size:12px}
+  .dan-pots i {width:36px}
+  .dan-pot-view {margin:6px 0;grid-template-columns:40% 1fr}
+  .dan-pot-view section {padding:0}
+  .dan-pot-view h4,.dan-pot-actions {margin:4px 0 0}
+  .dan-stage {min-height:156px}
+  .dan-stage i {width:min(70%,38vh)}
+  .dan-stage b {font-size:11px}
+  .dan-pot-view + p {margin:3px 0}
+}
+@media (max-width:670px) {
+  .dan-layout nav [data-vessel] {display:none}
+  .dan-pots button {display:grid;justify-items:center;text-align:center;padding:4px 1px}
+  .dan-pot-view {grid-template-columns:1fr}
+  .dan-stage i {width:140px}
+  .dan-pot-view section {padding:5px}
+}
+.dan-stage i::after,.alchemy-pot[data-vessel]::after {
+  content:"";position:absolute;inset:0;background:url("../../assets/ui/alchemy/qi.webp") no-repeat;
+  background-size:800% 100%;animation:dan-flame 1.45s steps(8,end) infinite
+}
+@media (prefers-reduced-motion:reduce) {
+  .dan-stage i::after,.alchemy-pot[data-vessel]::after {animation:none}
+}
+@media (max-height:540px),(max-width:740px) {
+  .alchemy-pot[data-vessel] {height:56%;bottom:28%}
+  .alchemy-pot[data-vessel] + .alchemy-preview img {width:34px;top:5%}
+}

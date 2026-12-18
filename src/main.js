@@ -8,10 +8,11 @@ import {bindArtifactBadge} from './ui/artifact-badge.js';
 import {applyArtifact} from './characters/artifacts.js';
 import {kunBranch,kunMountIds} from './characters/kun.js';
 import {travelPoint,atTravelPoint} from './maps/travel.js';
+import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
 import {bindAlchemist} from './ui/alchemist.js';
-import {alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
@@ -716,12 +717,12 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (onlineAccount) {
       const result = await accounts.play('brew',{recipe});
       if (result?.changed) refreshQuestTracker();
-      return result?.reason;
+      return {message:result?.reason,batch:result?.brew};
     }
     const result = brewPill(player,recipe);
     if (!result) return 'Chưa đủ nguyên liệu luyện đan.';
     hud.onChapterProgress();
-    return brewMessage(result);
+    return {message:brewMessage(result),batch:result};
   },
   gather:gatherNearbyAlchemyHerb,
 
@@ -2063,6 +2064,15 @@ document.addEventListener('click', event => {
 
 const openAlchemist=bindAlchemist(alchemistDialog,{
   openDialog, getPlayer:()=>player,
+  async furnace(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('furnace',{furnace:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=canStartAlchemyTraining(player) && manageFurnace(player,command);
+    if (result) hud.onChapterProgress();
+    return result || 'Kiểm tra lại đan lô và nguyên liệu.';
+  },
   async promote(target) {
     if (onlineAccount) {
       const result=await accounts.play('alchemist-exam',{count:target});
@@ -2666,17 +2676,16 @@ function tick(now, simulationOnly = false) {
   lastHiddenTick = hidden ? now : undefined;
   try {
     if (previousHiddenTick !== undefined && game && !tower?.active) {
-      // Background timers can be delayed. Process elapsed time with the usual collision steps.
-      let cursor = previousHiddenTick;
+      // Background timers can be delayed. Walk with the usual collision steps, but no further
+      // than the server accepts in one go, and report each short step (see hidden-catch-up.js).
       const moving = Boolean(liveHero?.destination);
-      while (cursor < now && liveHero?.destination) {
-        const step = Math.min(50, now - cursor);
-        game.advance(step / 1000);
-        cursor += step;
-      }
+      const walked = catchUpHiddenWalk({from:previousHiddenTick, to:now,
+        walking:() => Boolean(liveHero?.destination),
+        advance:dt => game.advance(dt),
+        report:game.reportMovement ? at => game.reportMovement(at) : undefined});
       // Movement steps already include ambient effects and restoration.
-      game.advanceAmbient(Math.max(0,now-cursor)/1000);
-      // Report the new position so the server follows the hero while the tab is hidden.
+      game.advanceAmbient(Math.max(0,now-previousHiddenTick-walked)/1000);
+      // Apply server corrections and keep the shared state current while the tab is hidden.
       if (moving && hidden) game.network?.(now, (now-previousHiddenTick)/1000);
     }
     // Game online: mở bảng chức năng không dừng thế giới, cảnh phía sau vẫn chạy và được vẽ liên tục.
@@ -2850,6 +2859,10 @@ const accounts = bindAccounts(accountDialog, document.querySelector('#account-bu
     if (player && Number.isSafeInteger(currency?.linhThach) && player.currency.linhThach > currency.linhThach) {
       player.currency.linhThach = currency.linhThach;
     }
+  },
+  onReclaimed() {
+    playBlocked=false;
+    presence.resume();
   },
   onBlocked() {
     playBlocked=true;
@@ -3606,7 +3619,7 @@ accounts.init().then(async ({account, offline}) => {
       bindLocalAdmin(settingsDialog,openDialog,accounts,()=>!pendingMap && liveHero);
     }
     playBlocked=false;
-    presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.loseControl);
+    presence.configurePlay({session:account.session,tab:accounts.tab}, accounts.acceptPlay, accounts.playRefused);
     const appearance = account.character ?? await chooseCharacter(accounts.createCharacter, accounts.signOut);
     const restored = restorePlayer(account.progress, undefined, {
       character:playerCharacter(appearance),

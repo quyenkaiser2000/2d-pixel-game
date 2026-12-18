@@ -822,6 +822,8 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
   function hurt() {}
 
   return {showArtifact:event=>artifactEffects.add(event,true),
+    // Hidden-tab catch-up: one position packet per short walking step, sent at once.
+    publishMovement:now=>presence.publish(hero,combat,now,true,walkIntent?.()),
     hitPlayers, hitWolf, announcePveCast, attach, update, hurt, cycleTarget, acquireBasicAttackTarget, targetDirection, toWorld, lockAt,
     lockTrainingAt, lockedTrainingTarget, lockWildCraneAt, lockedWildCrane,
     canAutoCombat, autoTarget, autoCandidates, lockAutoTarget, lockedTargetId:()=>lockedId,

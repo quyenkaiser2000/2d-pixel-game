@@ -5,7 +5,7 @@ import {advanceFromPractice, allCultivationRootsFull, cultivationRootCount, cult
 import {canCultivateTier, canFinishCultivationTraining, canStartAlchemyTraining, featureUnlocked} from '../src/quests/chapter-one.js';
 import {foundationTier, mortalTier} from '../src/characters/cultivation-tiers.js';
 import {insideSpiritPool} from '../src/maps/cultivation-retreat.js';
-import {promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
+import {manageFurnace, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown, pillCount} from '../src/characters/alchemy.js';
 import {awakenConvergence, getSpiritRoot, unlockSpiritRoot} from '../src/characters/spirit-roots.js';
 import {herbs, interactionRadius, spiritStone} from '../src/maps/tong-mon/layout.js';
 
@@ -41,7 +41,7 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
   const interrupted = active && combatAt > state.started && combatAt <= now;
   const until = interrupted ? Math.min(end,combatAt) : end;
   if (active && state.element) selectCultivationElement(player,state.element);
-  const edits = ['boost','brew','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
+  const edits = ['boost','brew','furnace','alchemist-exam','gather','select-root','awaken-root','unlock-root'].includes(action);
   // Old sessions accrued at the single-root rate. Settle that time before changing their rate.
   const priorRootCount = active ? state.rateRootCount ?? 1 : rootCount;
   const rateChanged = active && priorRootCount !== rootCount;
@@ -81,6 +81,12 @@ export function applyPlayAction(previous, saved, {hash,tab,action,now,health,con
     const atStone = location?.map === 'tong-mon' && Math.hypot(location.x-spiritStone.x,location.y-spiritStone.y)<interactionRadius;
     applied = !active && canAct && atStone && player.selectPrimarySpiritRoot(details.element);
     if (!applied) reason = 'Đến cạnh Đá Thử Linh, kết thúc giao tranh và chọn một phụ căn đã thức tỉnh.';
+  }
+  if (action==='furnace') {
+    const command=details.furnace;
+    const message=canAct && canStartAlchemyTraining(player) && command && manageFurnace(player,command);
+    applied=Boolean(message);
+    reason=message || (!canAct ? 'Hãy kết thúc giao tranh trước.' : 'Kiểm tra lại đan lô và nguyên liệu.');
   }
   if (action==='alchemist-exam') {
     const rank=canAct && canStartAlchemyTraining(player) && promoteAlchemist(player,details.count);

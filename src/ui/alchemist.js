@@ -1,4 +1,4 @@
-import {alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
+import {activeFurnace, furnaceInfo, furnaces, alchemistProfile, alchemistRanks, alchemistTrial, brewOdds, pillRecipes, pillQualities,
   qualityLabel, recipeMastery, alchemyMaterials, alchemyMaterialSources, effectText} from '../characters/alchemy.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
 
@@ -72,17 +72,51 @@ function exams(p,{grade,xp},selected,busy) {
     <div class="dan-next"><span role="status"></span>${done?'':`<button data-promote ${!current || !exam.ready || !unlocked(p) || busy?'disabled':''}>${busy?'Đang xét…':!current?'Cần đạt '+alchemistRanks[selected-1].label:'Thăng phẩm'}</button>`}</div>`;
 }
 
-export function bindAlchemist(dialog,{getPlayer,openDialog,promote}) {
+function furnacePage(p,id,busy) {
+  const f=furnaceInfo(p,id);
+  const disabled=busy || !unlocked(p) || !f.unlocked;
+  const operation=f.owned?'upgrade':'craft';
+  const controls=furnaces.map(spec=>{
+    const pot=furnaceInfo(p,spec.id);
+    return `<button data-pot="${pot.id}" aria-pressed="${id===pot.id}">
+      <i data-vessel="${pot.id}"></i><span>${pot.name}<small>${!pot.unlocked?'Chưa mở':pot.active?'Đang dùng':pot.owned?'Đã có':'Chưa chế tạo'}${pot.owned?' +'+pot.level:''}</small></span></button>`;
+  }).join('');
+  const costs=Object.entries(f.cost??{}).map(([key,n])=>{
+    const stones=key==='stones';
+    const have=stones?p.currency.linhThach:p.cultivation.initiation.alchemy.materials[key];
+    return `<div class="dan-row" title="${stones?'Linh thạch':alchemyMaterialSources[key]}">
+      <span>${stones?'Linh thạch':alchemyMaterials[key]}</span>
+      <strong class="${have<n?'dan-missing':''}">${have} / ${n}</strong></div>`;
+  }).join('');
+  const action=(op,text,locked)=>`<button data-operation="${op}" ${disabled||locked?'disabled':''}>${text}</button>`;
+  return `<div class="dan-pots">${controls}</div>
+    <div class="dan-pot-view">
+      <div class="dan-stage"><i data-vessel="${id}"></i><b>${f.tier} phẩm</b></div>
+      <section><h3>${f.name}${f.owned?' +'+f.level:''}</h3>
+        ${row(f.effect,'+'+f.bonus+'%'+(f.owned && f.cost?' → +'+(f.bonus+1)+'%':''))}
+        ${!f.unlocked?'<p>Đạt Nhất phẩm Đan Sư để nhận Thanh Đồng Lô và mở chế tạo.</p>':
+          f.cost?`<h4>${f.owned?'Nâng cấp lên +'+(f.level+1):'Chế tạo'} · Nguyên liệu</h4>${costs}`:'<p>Đã đạt cấp tối đa +5.</p>'}
+        <div class="dan-pot-actions">
+          ${f.owned?action(f.active?'remove':'equip',f.active?'Tháo lò':'Trang bị'):''}
+          ${f.cost && f.unlocked?action(operation,f.owned?'Nâng cấp':'Chế tạo',!f.affordable):''}
+        </div>
+      </section>
+    </div>
+    <p role="status">${busy?'Đang xử lý…':f.id==='jade'?'Trư Vương Đởm từ Hàn Sơn Trư Vương · Hàn tinh từ Hàn Băng Huyền Thú.':
+    'Chỉ lò đang trang bị có hiệu lực. Không áp dụng cho Nhập Môn Đan và vật tư.'}</p>`;
+}
+
+export function bindAlchemist(dialog,{getPlayer,openDialog,promote,furnace}) {
   const body=dialog.querySelector('.dan-body');
   const pages=dialog.querySelectorAll('[data-page]');
-  let busy=false, page, selected;
+  let busy=false, page, selected, pot;
   function show(name,rank,message='') {
     const p=getPlayer(),profile=alchemistProfile(p);
     page=name;
     selected=rank ?? Math.min(profile.grade+1,alchemistRanks.length-1);
     for (const button of pages) button.setAttribute('aria-pressed',button.dataset.page===page);
     // Only static catalog labels and numeric game data are rendered here.
-    body.innerHTML=page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
+    body.innerHTML=page==='furnace'?furnacePage(p,pot,busy):page==='profile'?overview(p,profile):page==='recipes'?recipes(p):exams(p,profile,selected,busy);
     body.scrollTop=0;
     if (message) {
       const status=body.querySelector('[role=status]');
@@ -95,6 +129,21 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote}) {
     const button=event.target.closest('button');
     if (!button) return;
     const {page:to,go,rank}=button.dataset;
+    if (button.dataset.pot) {
+      pot=button.dataset.pot;
+      return show('furnace');
+    }
+    if (button.dataset.operation && !busy) {
+      const player=getPlayer(), id=pot, level=furnaceInfo(player,id).level;
+      busy=true;
+      show('furnace');
+      let message;
+      try { message=await furnace({id,operation:button.dataset.operation,level}); }
+      catch { message='Chưa thực hiện được. Vui lòng thử lại.'; }
+      finally { busy=false; }
+      if (dialog.open && getPlayer()===player) show(page,selected,page==='furnace' && id===pot?message:'');
+      return;
+    }
     if (to || go) return show(to || go);
     if (rank) return show('trial',Number(rank));
     if (!button.hasAttribute('data-promote') || busy) return;
@@ -107,5 +156,5 @@ export function bindAlchemist(dialog,{getPlayer,openDialog,promote}) {
     finally { busy=false; }
     if (dialog.open && getPlayer()===player && page!=='recipes') show(page,selected,page==='trial'?message:'');
   });
-  return ()=>{show('profile');openDialog(dialog);};
+  return ()=>{pot=activeFurnace(getPlayer())?.id ?? 'bronze';show('profile');openDialog(dialog);};
 }

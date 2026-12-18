@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHeroineArt} from '../src/characters/heroine-art.js';
 import {drawCostumeFrame} from '../src/characters/costume-frame.js';
 
 function context(a, b=0) {
@@ -44,4 +45,19 @@ test('Mirrored attacks retain direction and enlarged pixel art bypasses resampli
   drawCostumeFrame(tilted,sheet,216,0,216,192,-36,-52,72,64);
   assert.equal(tilted.transform,undefined);
   assert.deepEqual(tilted.draw,[sheet,216,0,216,192,-36,-52,72,64]);
+});
+
+test('Lam Phong uses the 288px front idle without shifting the feet or changing walk frames',()=>{
+  const ctx={...context(6),save(){},restore(){}};
+  const azureMotion={naturalWidth:2304,naturalHeight:1344};
+  const azureIdle={naturalWidth:288,naturalHeight:336};
+  const art=createHeroineArt(ctx,{azureMotion,azureIdle},{appearance:'male',skin:'lam-phong'});
+  art.drawWalkingHero(2,0);
+  assert.deepEqual(ctx.draw,[azureIdle,0,0,288,336,0,0,288,336]);
+  const anchor=ctx.transform;
+  art.drawWalkingHero(2,7);
+  assert.deepEqual(ctx.transform,anchor);
+  assert.equal(ctx.draw[0],azureMotion);
+  art.drawWalkingHero(3,0);
+  assert.equal(ctx.draw[0],azureMotion);
 });

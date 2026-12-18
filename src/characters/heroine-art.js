@@ -82,10 +82,11 @@ export function createHeroineArt(ctx, atlases, player, drawAura) {
   const hasMoonSkin=()=>player.appearance==='female' && player.skin==='nguyet-hoa';
 
   function draw(direction, column) {
-    const sheet=activeArt().motion;
+    const frontIdle=isMale() && direction===2 && column===0 && atlases.azureIdle;
+    const sheet=frontIdle || activeArt().motion;
     const motionScale=isMale() ? .5 : scale;
     const row=rows[direction] ?? rows[2];
-    const sourceHeight=sheet.naturalHeight/8;
+    const sourceHeight=frontIdle ? sheet.naturalHeight : sheet.naturalHeight/8;
     const sourceWidth=frameWidth*sourceHeight/frameHeight;
     if (column*sourceWidth >= sheet.naturalWidth) column=12;
     ctx.save();

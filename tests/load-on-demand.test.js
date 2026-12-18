@@ -59,7 +59,7 @@ test('Costume and talisman sheets load only for the looks in use', async () => {
   const {costumeArtKeys, ownCostumeFiles} = await import('../src/characters/costume-art.js');
   for (const key of Object.keys(costumeArtFiles)) assert.ok(!(key in swordsmanFiles), key);
   assert.deepEqual(costumeArtKeys({appearance:'male', skin:'default'}), []);
-  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'lam-phong'}), ['azureMotion', 'azureAttack']);
+  assert.deepEqual(costumeArtKeys({appearance:'male', skin:'lam-phong'}), ['azureMotion', 'azureAttack', 'azureIdle']);
   assert.deepEqual(costumeArtKeys({appearance:'female', skin:'default'}), ['heroine', 'heroineAttack']);
   assert.deepEqual(costumeArtKeys({appearance:'female', skin:'nguyet-hoa'}), ['heroineMoon', 'heroineMoonAttack']);
   assert.deepEqual(costumeArtKeys({appearance:'female', skin:'truc-anh'}), ['heroineBamboo', 'heroineBambooAttack']);

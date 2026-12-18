@@ -57,6 +57,7 @@ export const lotusFiles = {
 export const costumeArtFiles = {
   ...lotusFiles,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
+  azureIdle: new URL('../../assets/characters/lam-phong/dung-288.webp', import.meta.url).href,
   azureMotion: new URL('../../assets/characters/lam-phong/chuyen-dong.webp', import.meta.url).href,
   azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,
   heroine: new URL('../../assets/characters/nu-kiem-tu/mac-dinh.webp', import.meta.url).href,

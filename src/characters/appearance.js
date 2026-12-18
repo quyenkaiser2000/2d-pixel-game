@@ -1,5 +1,5 @@
 const defaultSkin = 'default';
-const femaleSkins = new Set(['nguyet-hoa', 'truc-anh']);
+const femaleSkins = new Set(['nguyet-hoa', 'truc-anh', 'thanh-lien']);
 
 export const maleCosmeticSkin = 'lam-phong';
 
@@ -17,7 +17,8 @@ export function characterAppearance(value) {
   const name = normalizeCharacterName(value?.name);
   const appearance = value?.appearance;
   if (!name || (appearance !== 'female' && appearance !== 'male')) return null;
-  return {name, appearance, skin:defaultSkin};
+  const skin=appearance==='female' && value.skin==='thanh-lien' ? value.skin : defaultSkin;
+  return {name, appearance, skin};
 }
 
 export function isCharacterSkin(appearance, skin) {

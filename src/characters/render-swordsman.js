@@ -1,3 +1,4 @@
+import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
 import {realmLevel} from './realm.js';
 import {kunReady} from './kun-art.js';
@@ -60,6 +61,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     swordAura(weapon,gx,gy,tx,ty,time,reducedEffects.matches,item?.gradeId);
   }
   const heroine=createHeroineArt(ctx,atlases,hero.player,drawAura);
+  const lotus=createLotusRenderer(ctx,atlases,hero,combat);
+  const lotusReady=()=>hero.player.skin==='thanh-lien'&&costumeArtReady(atlases,hero.player);
   // A costume is drawn once its sheets have loaded; until then the plain look.
   const costumeActive=()=>(hero.player.appearance==='female' ||
     (hero.player.appearance==='male' && hero.player.skin===maleCosmeticSkin)) && costumeArtReady(atlases,hero.player);
@@ -114,7 +117,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
         drawDashTrail(ctx,ghost);
         ctx.globalAlpha*=alpha*alpha*.21;
         const t=ghost.poseTime ?? ghost.progress ?? .53;
-        if (ghost.swordLunge) drawLunge(ghost.direction,false,weapon,ghost.swordAim,t);
+          if (lotusReady()) lotus.ghost(ghost.direction,t,ghost.swordLunge);
+          else if (ghost.swordLunge) drawLunge(ghost.direction,false,weapon,ghost.swordAim,t);
         else drawSwordAirPose(ctx,'dash',t,axis,()=>poses().drawDashPose(ghost.direction,t,weapon));
         ctx.restore();
         continue;
@@ -174,6 +178,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.save();
       ctx.translate(...project(image.x,image.y));
       ctx.globalAlpha=fade*.21;
+      if(lotusReady()){lotus.ghost(image.direction,.55,true);ctx.restore();continue}
       poses().drawAttackPose(image.direction,image.spriteRow,1,axis.x?-8:0,-axis.y*8,weapon);
       ctx.globalAlpha=fade*.12;
       poses().drawAttackPose(image.direction,image.spriteRow,1,axis.x?-14:0,-axis.y*12+3,weapon);
@@ -356,7 +361,8 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       const push=(hit.pulse?1.5:2.5)*Math.sin(Math.PI*age/90);
       ctx.translate(Math.round(hit.axis.x*push),Math.round(hit.axis.y*push));
     }
-    if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
+    if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
+    else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
     else if (dash.active && dash.swordLunge) {
       drawSwordsman(now,walkLift);
     } else if (hero.bodyStance) {

@@ -23,7 +23,7 @@ function frameFor(rarity) {
 export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now, compact}) {
   const {achievement, frame, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
-  const overhead = (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+  const overhead = (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
   const framed = frame && !compact;
   const nameY = framed ? -10 - huntFrameHalfHeight : -9;
   const titleBottom = framed ? nameY - huntFrameHalfHeight - 2 : -14;

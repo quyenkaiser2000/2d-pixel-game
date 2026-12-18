@@ -7,7 +7,7 @@ import {mapWidth,mapHeight} from '../src/maps/lien-vu/layout.js';
 import {hotSpring,snowPass,frozenCrossings,createSnowTrails} from '../src/maps/snow-expansion.js';
 import {snowClearings,snowElite} from '../src/maps/snow-camp-layout.js';
 import {mapMarkers} from '../src/maps/minimap-markers.js';
-import {arrivalCourt,arrivalStairs} from '../src/maps/snow-arrival-layout.js';
+import {arrivalCourt,arrivalStairs,insideCourt} from '../src/maps/snow-arrival-layout.js';
 import {createSwordsman} from '../src/characters/swordsman.js';
 import {createAutoRun,findWalkingRoute} from '../src/engine/walking-route.js';
 import {huntCamps,huntLeash} from '../src/maps/regional-hunts.js';
@@ -45,7 +45,7 @@ test('The snow arrival seal replaces all four training posts and keeps its appro
   assert.equal(map.startTransit(guide,'out'),false);
   assert.ok(map.startTransit(start,'in'));
   assert.ok(map.startTransit({x:start.x+60,y:start.y+30},'out'));
-  for(const [x,y] of [[293,292],[480,230],[595,350],[445,395]]) {
+  for(const [x,y] of [[293,292],[480,230],[574,381],[445,395],...arrivalStairs.map(s=>s.point(1,0))]) {
     assert.equal(map.startTransit({x,y},'in'),false);
     for(let i=0;i<=120;i++) {
       const u=start.x+(x-start.x)*i/120,v=start.y+(y-start.y)*i/120;
@@ -63,11 +63,37 @@ test('The snow arrival seal replaces all four training posts and keeps its appro
   }
 });
 
+test('All three flights start flush with the outer rim and descend entirely outside it',()=>{
+  const {rise}=arrivalCourt;
+  const north=arrivalStairs.find(s=>s.point(1,0)[1]<arrivalCourt.y-arrivalCourt.h);
+  assert.ok(north.width(0)>north.width(1),'North stairs narrow toward the snow');
+  for(const {point,width,apronPoint} of arrivalStairs) {
+    for(const side of [-1,-.65,0,.65,1]) {
+      const head=point(0,side*width(0));
+      assert.ok(insideCourt(arrivalCourt,...head));
+      assert.ok(!insideCourt(arrivalCourt,...head,-.01));
+      assert.equal(map.surfaceHeightAt(...head),rise);
+      assert.ok(!insideCourt(arrivalCourt,...point(.01,side*width(.01))));
+      if(Math.abs(side)===1) continue;
+      for(let i=1;i<=16;i++) {
+        const approach=point(-i/32,side*width(0));
+        assert.ok(map.canWalk(...approach));
+        assert.equal(map.surfaceHeightAt(...approach),rise);
+      }
+      const foot=apronPoint(.5,side);
+      assert.ok(map.canWalk(...foot));
+      assert.equal(map.surfaceHeightAt(...foot),0);
+      assert.equal(map.leavesFootprint(...foot),false);
+    }
+  }
+});
+
 test('The walls stop walkers, leaving only three usable flights up to the frost seal',async()=>{
   const {rise}=arrivalCourt;
   assert.equal(map.surfaceHeightAt(...map.spawn),rise);
   assert.equal(arrivalStairs.length,3);
-  for(const [x,y] of [[295,330],[445,402],[445,230],[595,296],[319,384]]) {
+  // The former eastern shortcut is now solid wall above the bevel.
+  for(const [x,y] of [[295,330],[445,402],[445,230],[595,296],[319,384],[595,350],[599,350]]) {
     assert.equal(map.canWalk(x,y),false,[x,y].join());
     assert.equal(map.canWalk(x,y,true),true,[x,y].join());
   }
@@ -84,11 +110,12 @@ test('The walls stop walkers, leaving only three usable flights up to the frost 
     }
     for(const side of [-1,1]) assert.ok(!map.canWalk(...point(.5,width(.5)*side)));
   }
-  // A click below the south wall must take an actual staircase, in either direction.
+  // Walk both ways between the seal and each trail, including a detour
+  // around the solid south wall.
   const autoRun=createAutoRun(map);
   const {hero,move}=createSwordsman(map.spawn,map.canWalk,map.leavesFootprint,
     {axes:()=>({x:0,y:0})},map.onIce,undefined,map.movementSpeedAt,autoRun);
-  for(const [x,y] of [[445,421],map.spawn]) {
+  for(const [x,y] of [[208,292],map.spawn,[522,165],map.spawn,[660,422],map.spawn,[445,421],map.spawn]) {
     assert.ok(await autoRun.goTo(hero,x,y,{manual:true}));
     let slope=false;
     for(let frame=0;frame<720 && hero.destination;frame++) {
@@ -104,7 +131,7 @@ test('The walls stop walkers, leaving only three usable flights up to the frost 
 });
 
 test('Screen-space aiming recovers every walkable point around the projected terrace',()=>{
-  for(let y=176;y<=415;y++) for(let x=274;x<=641;x++) {
+  for(let y=176;y<=425;y++) for(let x=274;x<=641;x++) {
     if(!map.canWalk(x,y)) continue;
     const projectedY=y-map.surfaceHeightAt(x,y);
     const target=map.groundPointAt(x,projectedY);
@@ -116,7 +143,7 @@ test('Roaming packs leave the patrol stops, arrival court and through trails out
   const trail=createSnowTrails(map.riverX);
   const scout=arrivals['rung-tuyet'];
   const stops=[map.spawn,[293,292],[177,304],[702,189],[1207,374],[1171,388],[map.spawn[0]+scout.dx,map.spawn[1]+scout.dy],
-    [295,292],[480,230],[595,350],[445,402]];
+    [295,292],[480,230],[595,350],[574,381],[445,402]];
   for(const camp of huntCamps.get('rung-tuyet')) {
     const radius=camp.elite?huntLeash:Math.max(85,...camp.attacks.map(a=>a.reach+10));
     for(const [x,y] of camp.points) {
@@ -165,11 +192,11 @@ test('Fords, pass supports and spring have consistent ground contact',()=>{
 });
 
 test('Paving suppresses snow traces without changing the walkable route',()=>{
-  for(const [x,y] of [map.spawn,[287,292],[480,226],[599,350],[320,295],[445,389],[574,350],[1570,1001],[1208,383],[600,111],[map.riverX(map.bridgeY),map.bridgeY]]) {
+  for(const [x,y] of [map.spawn,[287,292],[480,226],[589,389],[278,295],[320,295],[445,389],[574,350],[1570,1001],[1208,383],[600,111],[map.riverX(map.bridgeY),map.bridgeY]]) {
     assert.ok(map.canWalk(x,y),[x,y].join());
     assert.equal(map.leavesFootprint(x,y),false);
   }
-  for(const [x,y] of [[278,295],[1570,1095],[445,416],[503,178]]) {
+  for(const [x,y] of [[278,311],[1570,1095],[445,416],[503,178]]) {
     assert.ok(map.leavesFootprint(x,y),[x,y].join());
   }
 });

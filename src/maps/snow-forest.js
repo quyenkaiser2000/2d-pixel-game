@@ -1,4 +1,4 @@
-import {arrivalHeight,arrivalGroundY,atArrivalWall,insideCourt} from './snow-arrival-layout.js';
+import {arrivalHeight,arrivalGroundY,eastStair,atArrivalWall,insideCourt} from './snow-arrival-layout.js';
 import {createSnowTransit} from './snow-transit.js';
 import {drawPassBridge} from './snow-pass-bridge.js';
 import {drawWinterShrub,drawWinterTuft} from './snow-brush.js';
@@ -106,6 +106,10 @@ export function createMap(ctx, plantBend) {
   }
 
   function placeObjects() {
+    // Site the last pine below the landing after the grove has been seeded.
+    // Skipping its random draw when the road moves would re-roll the forest.
+    const [footX,footY]=eastStair.point(1,eastStair.width(1));
+    const byLanding=(x,y)=>Math.abs(x-footX)<26 && Math.abs(y-footY)<15;
     [[338,218,1.16],[362,129,.90],[562,240,1.03],
       [622,281,.94],[678,357,1.20],[477,190,1.01],[192,224,1.05],
       [396,436,1.09],[661,182,1.02],[703,254,1.14],[420,103,1.11],[570,131,.88],
@@ -118,7 +122,7 @@ export function createMap(ctx, plantBend) {
         const nearTree = trees.some(tree => Math.abs(tree.y-ty)<31 && (tree.x-tx)**2+((tree.y-ty)*1.35)**2<41**2);
         const inClearing = clearings.some(([cx,cy,r]) => Math.hypot(cx-tx, (cy-ty)*1.18) < r);
         const onTrail = (tx<580 && Math.abs(ty - bridgeY)<28) ||
-          (ty<800 && Math.abs(tx-pathX(ty))<27) || trailDistance(tx,ty)<32;
+          (ty<800 && Math.abs(tx-pathX(ty))<27) || (!byLanding(tx,ty) && trailDistance(tx,ty)<32);
         const stand=Math.sin(tx*.013+ty*.015)*Math.sin(ty*.024-tx*.006);
         if (!nearTree && !inClearing && !onTrail && !valley.reserved(tx,ty,17) && lakeEdge(tx,ty)>1.18 &&
             dryCreekEdge(tx,ty)>32 && snowField(tx,ty) && !onMountain(tx,ty,32) && random()<.72+stand*.31) {
@@ -156,6 +160,11 @@ export function createMap(ctx, plantBend) {
       }
       if(tree.y>=1236 && tree.y<=1365 && Math.abs(tree.x-2020)<=69) {
         tree.size=Math.min(tree.size,(tree.y-1235)/128,.52);
+      }
+      // Clear the near landing even when only the crown crosses its lip.
+      if(byLanding(tree.x,tree.y)) {
+        tree.size=Math.min(.45,tree.size);
+        tree.y=footY+10+tree.size*117;
       }
       tree.rx=tree.ry=9*tree.size;
     }

@@ -64,6 +64,7 @@ const trainingCriticalChance = .15;
 const trainingCriticalMultiplier = 1.5;
 
 export function createCombat({hero, move, stopSliding, cancelRun}, world, input, effects, hud, {
+  clock=()=>performance.now()/1000,
   canAct:canActBase=()=>true,
   inSwordCastZone=()=>true,
   targetDirection=()=>0,
@@ -117,7 +118,6 @@ export function createCombat({hero, move, stopSliding, cancelRun}, world, input,
   const {showStatus, showHero, dashButton, dashCountdown, comboCount, meditateButton, meditateCountdown} = hud;
   // Choáng: không đi, không chạy nhảy, không đánh, không dùng chiêu nào. Chậm: giảm tốc độ đi.
   const heroStatus = createStatus();
-  const clock = () => performance.now() / 1000;
   let knockedDown = false, recoveryAction;
   const canAct = () => canActBase() && !heroStatus.stunned(clock());
   const spiritRoots=()=>onlineHealth() ? hero.player.spiritRoots : hero.player.testSpiritRoots ?? hero.player.spiritRoots;

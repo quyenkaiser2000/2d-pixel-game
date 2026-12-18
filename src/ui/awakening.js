@@ -98,7 +98,7 @@ export function bindQuietSeat(dialog, openDialog, {
   element.addEventListener('change', async () => { await selectElement(element.value); render(); });
   count.addEventListener('input', render);
   protect.addEventListener('change', render);
-  for (const [button, action] of [[start,toggle],[stone,()=>boost(count.valueAsNumber)],[next,()=>advance(protect.checked && !protect.disabled)]]) {
+  for (const [button, action] of [[start,toggle],[stone,()=>boost(count.valueAsNumber)],[next,()=>advance(protect.checked && !foundation.hidden)]]) {
     button.addEventListener('click', async () => {
       if (busy) return;
       busy = true;
@@ -154,6 +154,7 @@ export function bindQuietSeat(dialog, openDialog, {
     const pills = pill ? pillCount(player,pill.id) : 0;
     const rootName = id => getSpiritRoot(id)?.name ?? '';
     const atMax = plan?.kind === 'foundation';
+    const misses=plan?.kind==='root'?initiation.rootFailures?.[plan.element]??0:0;
     const lowest = player.spiritRoots.rootIds.find(id => rootCultivationLevel(player,id) < qiRefiningMaxLevel || cultivationRootProgress(player,id) < 1);
     setText(field('tier'),player.tier.label);
     setText(field('location'),pool ? 'Trong vùng nước Linh Trì' : inRetreat() ? 'Trên bờ Linh Trì' : 'Ngoài Linh Trì');
@@ -184,7 +185,7 @@ export function bindQuietSeat(dialog, openDialog, {
     element.closest('label').hidden = !separateRootCultivation(player);
     meter.value = progress;
     setText(field('percent'),formatCultivationPercent(progress));
-    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${atMax ? ' · Tốn 1 viên mỗi lần · Lên Trúc Cơ sẽ không thể mở thêm Linh căn' : ''}` : '');
+    setText(field('pill'),pill && initiation.learned ? `Đan cần dùng · ${pill.name} (${pills}/${plan.cost})${misses?' · Tích lũy +'+misses*5+'% sau '+misses+' lần thất bại':''}${atMax ? ' · Tốn 1 viên mỗi lần · Lên Trúc Cơ sẽ không thể mở thêm Linh căn' : ''}` : '');
     setText(field('stones'),`· Có ${balance}`);
     count.max = balance;
     const amount = count.valueAsNumber;

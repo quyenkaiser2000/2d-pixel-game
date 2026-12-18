@@ -1,4 +1,4 @@
-import {guides,sites,spiritStone} from './layout.js';
+import {danElder,guides,sites,spiritStone} from './layout.js';
 import {retreatEntrance} from '../cultivation-retreat.js';
 import {ring} from './plaza-layout.js';
 import {towerKeeper} from '../../tower/site.js';
@@ -17,5 +17,6 @@ export const sectMarkers=[
   {...pin(spiritStone,'site',spiritStone.label),left:true,dy:-26},
   pin(retreatEntrance,'site',retreatEntrance.label),
   {...pin(towerKeeper,'site',towerKeeper.label),target:{x:towerKeeper.x,y:towerKeeper.y+17}},
+  {...pin(danElder,'npc'),left:true,target:{x:danElder.x,y:danElder.y+20}},
   ...guides.map(guide=>pin(guide,'npc'))
 ];

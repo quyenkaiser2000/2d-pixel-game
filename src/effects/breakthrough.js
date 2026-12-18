@@ -1,4 +1,5 @@
 // The gameplay clock owns the rite. Rendering never decides its outcome.
+export const failureTime=1650;
 export const foundationGather=2100;
 export const foundationRelease=3500;
 export const releaseTime=stage=>stage===11?foundationRelease:stage===10?2600:stage===7?1850:stage===4?1550:950;
@@ -25,15 +26,15 @@ export function prepareRite(stage) {
 export function riteFrame(rite,now,reduced) {
   if (!rite) return;
   const {stage}=rite;
-  const gather=rite.phase==='gather';
+  const gather=rite.phase==='gather', failed=rite.phase==='failure';
   const age=Math.max(0,now-rite.start/1000);
-  const duration=(gather?(stage===11?foundationGather:950):releaseTime(stage))/1000;
+  const duration=(failed?failureTime:gather?(stage===11?foundationGather:950):releaseTime(stage))/1000;
   if (!gather && age>=duration) return;
   const p=clamp(age/duration);
-  const power=gather?ease(p*1.45):(stage===10?ease(p*5):1)*(1-ease((p-.69)/.31));
+  const power=failed?1-ease((p-.18)/.82):gather?ease(p*1.45):(stage===10?ease(p*5):1)*(1-ease((p-.69)/.31));
   const height=stage===11?18:stage===10?12:6;
   const lift=reduced || stage<7 ? 0 : height*power*(gather || stage===10 ? 1 : 1+.27*Math.sin(p*Math.PI));
-  return {stage,gather,age,p,power,lift,reduced};
+  return {stage,gather,age,p,power,lift:failed?lift*(1-ease(p*3)):lift,reduced,failed};
 }
 
 // Branches share their first point with the main discharge. Keep the bolt
@@ -96,6 +97,32 @@ export function drawBreakthrough(ctx,frame,atlas,front) {
     ctx.fillStyle=g;
     ctx.fillRect(x-r,y-r,r*2,r*2);
     ctx.globalAlpha=alpha;
+  }
+  if (frame.failed) {
+    // The seal shatters at the chest. Fragments fan out, then fall below the feet.
+    if (!front) {
+      glow(0,-21,76,'#d63423',power*.68);
+      paint(seal,0,-21,67,67,clamp(1-p*4),p*2);
+      if (!reduced) lightning(ctx,11,clamp(1-p*4));
+    } else if (!reduced) {
+      paint(flare,0,-21,68,68,clamp(1-p*5),0,true);
+    }
+    if (!reduced) for (let i=0;i<32;i++) {
+      if ((i%2===0)!==front) continue;
+      const theta=i*2.4, speed=50+(i%7)*13;
+      const x=Math.round(Math.cos(theta)*speed*p);
+      const y=Math.round(-21+(Math.sin(theta)*speed-66)*p+154*p*p);
+      const a=power*clamp((28-y)/28);
+      if (i%4===0) paint(shard,x,y,7,15,a,theta+p*6);
+      else {
+        ctx.globalAlpha=alpha*a;
+        ctx.fillStyle=i%3?'#ff6842':'#ffdb8c';
+        ctx.fillRect(x,y,2+i%3,3);
+        ctx.globalAlpha=alpha;
+      }
+    }
+    ctx.restore();
+    return;
   }
   if (!front) {
     if (!reduced && (gold || bloom || frost || stage===4)) {

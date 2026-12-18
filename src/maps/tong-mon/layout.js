@@ -137,6 +137,8 @@ export const guides=[
 ];
 export const spiritStone = {id:'spirit-stone', type:'spirit-stone', x:ritual.x, y:ritual.y, h:136, w:118, label:'Đá Thử Linh'};
 export const interactionRadius = 38;
+export const danElder={id:'dan-elder',name:'Trưởng lão Đan Phòng',style:'gold',x:450,y:1485};
+export const nearDanElder=(map,point)=>map==='tong-mon' && point && Math.hypot(point.x-danElder.x,point.y-danElder.y)<interactionRadius;
 export const trainingLocations=[[690,868],[785,852],[880,868]];
 export const runeLocations=[[2740,1330],[2950,1330],[2845,1462]];
 

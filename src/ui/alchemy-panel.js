@@ -1,7 +1,7 @@
 import {realmAllows} from '../characters/realm.js';
 import {practiceAdvancePlan} from '../characters/intro-cultivation.js';
 import {canStartAlchemyTraining} from '../quests/chapter-one.js';
-import {herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
+import {activeFurnace, herbCapacity, alchemyMaterials, alchemyMaterialSources, alchemistProfile, alchemistRanks, brewOdds, effectText, pillCount, pillGrades,
   pillQualities, pillRecipes, recipeMastery} from '../characters/alchemy.js';
 import {fieldSupplies} from '../characters/field-supplies.js';
 import {itemName} from './item-detail.js';
@@ -17,7 +17,7 @@ const materialImages = {
   'bang-tam': new URL('../../assets/ui/alchemy/bang-tam.png',import.meta.url).href,
   'tru-dam': new URL('../../assets/ui/alchemy/tru-dam.png',import.meta.url).href
 };
-const percent = value => `${Math.round(value * 100)}%`;
+const percent = value => Number((value*100).toFixed(1))+'%';
 
 function oddsRows(player, recipe) {
   if (recipe.field) return [];
@@ -26,12 +26,18 @@ function oddsRows(player, recipe) {
   const grades = pillGrades(player, recipe.id);
   const rows = [['Thành công', recipe.tutorial ? 'Luôn thành' : `${percent(odds.success)} · thất bại thu hồi một nửa nguyên liệu`]];
   if (!recipe.tutorial) {
+    const bonus=odds.effects;
+    const notes=[bonus.salvage && ('Giữ nguyên liệu '+bonus.salvage+'% mỗi đơn vị còn mất'),
+      bonus.xp && ('Kinh nghiệm +'+bonus.xp+'%'),bonus.refine && ('Tinh luyện '+bonus.refine+'% · đã tính vào phẩm chất')].filter(Boolean);
+    if (notes.length) rows.push(['Đan thuật',notes.join(' · ')]);
     rows.push(['Nổ hũ', `${percent(odds.burst)} · ra 2 đến 3 viên`]);
     rows.push(['Thành thạo', `${mastery.label} · đã luyện ${mastery.brews}${mastery.next ? `/${mastery.next}` : ''}`]);
     rows.push(['Phẩm chất', pillQualities.filter(({id}) => odds.quality[id] > 0)
       .map(({id,label}) => ({id,text:`${label} ${percent(odds.quality[id])}`}))]);
     const effects = pillQualities.map(({id,label}) => effectText(recipe.effect, id) && `${label}: ${effectText(recipe.effect, id)}`).filter(Boolean);
     if (effects.length) rows.push(['Hiệu ứng kèm', effects.join(' · ')]);
+    const pot=activeFurnace(player);
+    if (pot) rows.unshift([pot.name+' +'+pot.level,pot.effect+' +'+pot.bonus+'% · đã tính vào tỷ lệ']);
     const owned = pillQualities.filter(({id}) => grades[id] > 0).map(({id,label}) => ({id,text:`${label} ×${grades[id]}`}));
     if (owned.length) rows.push(['Trong túi', owned]);
   }
@@ -63,6 +69,7 @@ function pillImage(id) {
 export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
   const list = panel.querySelector('[data-alchemy-recipes]');
   const preview = panel.querySelector('[data-alchemy-preview]');
+  const vessel=panel.querySelector('.alchemy-pot');
   const product = panel.querySelector('[data-alchemy-product]');
   const title = panel.querySelector('[data-alchemy-name]');
   const ingredients = panel.querySelector('[data-alchemy-ingredients]');
@@ -109,16 +116,20 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     const available = learned && canStartAlchemyTraining(player);
     const count = (recipe,material) => (recipe.field && material!=='herb' ?
       player.equipment.materials[material] : materials[material]) ?? 0;
+    const unknown=r=>r.price && !player.cultivation.initiation.alchemy.orders?.known.includes(r.id);
     const hasIngredients = recipe => Object.entries(recipe.costs).every(([material,required]) => count(recipe,material) >= required);
     for (const {recipe,button,availability,color} of recipes) {
-      const ready = hasIngredients(recipe);
+      const ready = !unknown(recipe) && hasIngredients(recipe);
       const active = selected === recipe;
       button.setAttribute('aria-pressed',String(active));
       button.dataset.ready = String(ready);
       button.disabled = busy;
-      setText(availability,ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
+      setText(availability,unknown(recipe)?'Chưa học · '+recipe.price+' cống hiến':ready ? 'Đủ nguyên liệu' : 'Thiếu nguyên liệu');
       if (active) preview.style.setProperty('--pill-accent',color);
     }
+    const pot=activeFurnace(player);
+    if (pot) vessel.dataset.vessel=pot.id;
+    else delete vessel.dataset.vessel;
     const profile = alchemistProfile(player);
     if (rank) setText(rank, profile.label);
     if (rankXp) setText(rankXp, profile.next ? `${profile.xp} / ${profile.next} kinh nghiệm · kế tiếp ${profile.nextLabel}` : `${profile.xp} kinh nghiệm · phẩm cấp cao nhất`);
@@ -147,12 +158,23 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
     }));
     const locked=selected.id==='truc-co' && !realmAllows(player,'foundation-pill');
     if (locked) setText(panel.querySelector('[data-alchemy-description]'),'Mở luyện Trúc Cơ Đan từ Luyện Khí 9.');
-    brewButton.disabled = locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
+    if (unknown(selected)) setText(panel.querySelector('[data-alchemy-description]'),'Học tại Trưởng lão Đan Phòng · Linh Dược Các.');
+    brewButton.disabled = !!unknown(selected) || locked || busy || (selected.field ? !learned || !online() : !available) || !hasIngredients(selected);
     gatherButton.disabled = busy || !available;
   }
 
   for (const [button,action] of [[brewButton,async ()=>{
-    if (!selected.field) return brew(selected.id);
+    if (!selected.field) {
+      const result=await brew(selected.id);
+      if (result?.batch?.success && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        product.animate([
+          {transform:'translateY(38px) scale(.1)',opacity:0},
+          {transform:'translateY(-5px) scale(1.3)',opacity:1,filter:'brightness(2) drop-shadow(0 0 12px gold)'},
+          {transform:'none',opacity:1}
+        ],{duration:660,easing:'ease-out'});
+      }
+      return typeof result==='string'?result:result?.message;
+    }
     const result=await submitLoot({action:'brew',id:selected.id});
     return result ? `Đã luyện ${selected.name}.` : undefined;
   }],[gatherButton,gather]]) {
@@ -174,7 +196,7 @@ export function bindAlchemyPanel(panel, {brew, gather, submitLoot, online}) {
 
   return current => {
     player = current;
-    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.at(-1);
+    selected = practiceAdvancePlan(player)?.pill ?? pillRecipes.find(r=>r.id==='truc-co');
     if (!busy) setText(status,player.cultivation.initiation.learned ? '' : 'Học Pháp quyết vận công để mở luyện đan.');
     render();
     requestAnimationFrame(() => {

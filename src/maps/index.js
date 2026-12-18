@@ -30,6 +30,7 @@ export const maps = new Map([
       vanDiep:new URL('../../assets/maps/tong-mon/van-diep-duoc-thu.webp',import.meta.url).href,
       nganNguyet:new URL('../../assets/maps/tong-mon/ngan-nguyet-linh-thu.webp',import.meta.url).href,
       sectOverview:new URL('../../assets/maps/tong-mon/overview.webp?v=sect-koi',import.meta.url).href,
+      danElder:new URL('../../assets/npcs/dan-elder.webp',import.meta.url).href,
       sectGuides:new URL('../../assets/npcs/sect.webp',import.meta.url).href,
       swordHall:new URL('../../assets/maps/tong-mon/van-kiem-dien.webp',import.meta.url).href,
       libraryHall:new URL('../../assets/maps/tong-mon/tang-van-cac.webp',import.meta.url).href

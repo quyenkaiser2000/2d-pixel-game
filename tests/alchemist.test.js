@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {alchemistProfile, alchemistRanks, brewMessage, brewOdds, brewPill, pillCount, pillGrades, recipeMastery,
+import {alchemistTrial, promoteAlchemist, alchemistProfile, alchemistRanks, brewMessage, brewOdds, brewPill, pillCount, pillGrades, recipeMastery,
   restoreAlchemy, takePills} from '../src/characters/alchemy.js';
 import {advanceFromPractice, foundationChance, practiceAdvancePlan} from '../src/characters/intro-cultivation.js';
 import {restorePlayer, snapshotPlayer} from '../src/characters/player-save.js';
@@ -139,4 +139,53 @@ test('Nguyên liệu luyện đan mới rơi vào kho Đan Phòng, vật liệu 
   const {materials} = player.cultivation.initiation.alchemy;
   assert.deepEqual([materials['tuyet-lien'], materials['bang-tam'], materials['tru-dam']], [1, 1, 1]);
   assert.deepEqual(['tuyet-vi-mao', 'bang-tam-ti', 'han-tru-bi'].map(id => player.equipment.materials[id]), [1, 1, 1]);
+});
+
+test('Đan Đồng đủ kinh nghiệm vẫn phải tự luyện, khảo hạch đúng một lần và giữ kinh nghiệm',()=>{
+  const p=qiPlayer('luyen-khi-1',{master:{xp:39,recipes:{}},materials:{herb:8,core:2,'tuyet-lien':2},pills:{'so-ky':5}});
+  brewPill(p,'nhap-mon');
+  assert.equal(brewPill(p,'nhap-mon').xp,0);
+  assert.equal(alchemistProfile(p).grade,0);
+  assert.equal(alchemistTrial(p).ready,false);
+  brewPill(p,'so-ky',()=>.99);
+  assert.equal(promoteAlchemist(p,1),false);
+  brewPill(p,'so-ky',sequence(.1,.9,.95));
+  assert.equal(alchemistTrial(p).ready,true);
+  const xp=alchemistProfile(p).xp;
+  assert.equal(promoteAlchemist(p,2),false);
+  assert.equal(promoteAlchemist(p,1),'Nhất phẩm Đan Sư');
+  assert.equal(promoteAlchemist(p,1),false);
+  const saved=restorePlayer(snapshotPlayer(p)).player;
+  assert.equal(alchemistProfile(saved).grade,1);
+  assert.equal(alchemistProfile(saved).xp,xp);
+  assert.equal(recipeMastery(saved,'so-ky').best,'ha');
+});
+
+test('Hồ sơ cũ giữ phẩm cấp, khảo hạch Tam phẩm cần hai công thức khác nhau và giữ thành tích tốt nhất',()=>{
+  const p=qiPlayer('luyen-khi-1',{master:{xp:398,recipes:{'so-ky':20}},materials:{herb:15,core:6,'tuyet-lien':3,'bang-tam':2,frost:1}});
+  assert.equal(alchemistProfile(p).grade,2);
+  brewPill(p,'so-ky',sequence(.1,.9,.01));
+  brewPill(p,'so-ky',sequence(.1,.9,.95));
+  assert.equal(recipeMastery(p,'so-ky').best,'thuong');
+  assert.equal(alchemistTrial(p).passed.length,1);
+  assert.equal(promoteAlchemist(p,3),false);
+  brewPill(p,'trung-ky',sequence(.1,.9,.2));
+  assert.equal(alchemistTrial(p).ready,true);
+  const progress=snapshotPlayer(p);
+  progress.location={map:'tieu-vu',x:640,y:450};
+  const saved={progress};
+  const play=(state,now,count)=>applyPlayAction(state,saved,{action:state?'alchemist-exam':'claim',now,tab:'t',hash:'h',details:{count}});
+  const claim=play(null,1000);
+  assert.equal(play(claim.state,1001,4).view.changed,false);
+  const exam=play(claim.state,1002,3);
+  assert.equal(exam.view.changed,true);
+  saved.progress=exam.progress;
+  assert.equal(play(exam.state,1003,3).view.changed,false);
+  assert.equal(alchemistProfile(restorePlayer(saved.progress).player).grade,3);
+});
+
+test('Ngũ phẩm cũ không cần khảo hạch lại',()=>{
+  const p=qiPlayer('luyen-khi-1',{master:{xp:1900,recipes:{}}});
+  assert.equal(alchemistTrial(p),null);
+  assert.equal(promoteAlchemist(p,6),false);
 });

@@ -11,7 +11,10 @@ import {travelPoint,atTravelPoint} from './maps/travel.js';
 import {catchUpHiddenWalk} from './engine/hidden-catch-up.js';
 import {bindHuntSettings, showRetreatReport} from './ui/phase-two.js';
 import {createAutoCombat} from './engine/auto-combat.js';
-import {brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
+import {bindAlchemist} from './ui/alchemist.js';
+import {handleOrder} from './characters/alchemy-service.js';
+import {nearDanElder} from './maps/tong-mon/layout.js';
+import {learnAlchemy, manageFurnace, alchemistTrial, promoteAlchemist, brewMessage, brewPill, gatherAlchemyHerb, herbHarvestCooldown} from './characters/alchemy.js';
 import {supplyEffectBase,supplyRestoreShare} from './characters/field-supplies.js';
 import {herbs, interactionRadius, spiritStone, trainingLocations} from './maps/tong-mon/layout.js';
 import {kunFiles,tigerFiles,conMount,craneMounts,isCrane,isMounted,mountArtFiles} from './characters/mounts.js';
@@ -24,11 +27,12 @@ import {craneFood,craneFlockBounds,craneFlockGuide,craneMap,craneCaptureRange,cr
 import {preloadConPair} from './characters/con-pair-art.js';
 import {leavePool, settleRetreat, remaining} from './characters/offline-retreat.js';
 import {featureLevels, milestones, realmLevel} from './characters/realm.js';
-import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
+import {choosePills,showRiteResult} from './ui/advance.js';
+import { advancePreview,advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, cultivationTick, formatCultivationPercent, practiceAdvancePlan, practiceCultivation, qiRefiningRealm, selectCultivationElement, startCultivationStone } from './characters/intro-cultivation.js';
 import { applyWolfReward } from './characters/wolf-reward.js';
 import { createTrainingPointer, visibleTrainingControl } from './ui/training-pointer.js';
 import { bindAwakeningNotice, bindQuietSeat } from './ui/awakening.js';
-import {foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
+import {failureTime,foundationGather,prepareRite,releaseTime} from './effects/breakthrough.js';
 import { playCombatCue, unlockCombatAudio } from './effects/combat-sound.js';
 import { bodyBook, bodySkills } from './skills/body-combat.js';
 import { directionFromVector, directions } from './characters/directions.js';
@@ -208,6 +212,7 @@ function applyOnlinePractice(view) {
     rootProgress:{...view.roots}, rootTiers:{...view.rootTiers}, rootFragments:view.rootFragments ?? 0, alchemy:view.alchemy
   });
   cultivation.breakthroughPills=view.pills;
+  cultivation.initiation.rootFailures=view.rootFailures??{};
   if (view.foundationFailures > 0) cultivation.initiation.foundationFailures=view.foundationFailures;
   else delete cultivation.initiation.foundationFailures;
   // Tầng từng Linh căn quyết định chỉ số, nên tính lại khi máy chủ báo đổi tầng hay cảnh giới.
@@ -293,8 +298,13 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     const hero = liveHero;
     const plan = practiceAdvancePlan(hero.player);
     const breakthrough = plan.kind === 'foundation';
+    const choice=plan.kind==='first'?undefined:await choosePills(hero.player,plan,protect);
+    if (plan.kind!=='first' && (!choice || liveHero!==hero || !quietSeatDialog.open || !canAdvanceHere())) return;
+    protect=!!choice?.guardQuality;
+    let preview=advancePreview(hero.player,plan,choice,protect);
+    if (!preview) return;
     const rootName = getSpiritRoot(plan.element)?.name;
-    const beforeStats=hero.player.stats;
+    const beforeStats={...hero.player.stats};
     const promotion = breakthrough ? 'Đột phá Trúc Cơ' : plan.kind === 'root' ? `Linh căn ${rootName} lên tầng ${plan.next.level}` : 'Tiến tầng';
     advancingCultivation = true;
     quietSeatDialog.close();
@@ -311,7 +321,7 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
     const wait = ms => new Promise(resolve => setTimeout(resolve, reducedEffects.matches ? Math.min(ms, 100) : ms));
     let advanced = false, failed = false, reason;
     try {
-      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect}) : null, wait(breakthrough ? foundationGather : 950)]);
+      const [result] = await Promise.all([onlineAccount ? accounts.play('advance',{protect,choice}) : null, wait(breakthrough ? foundationGather : 950)]);
       if (liveHero !== hero) return;
       if (onlineAccount) {
         reason = result?.reason;
@@ -321,14 +331,16 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
           player.cultivation.breakthroughPills = result.pills;
           player.tier = tier;
           refreshPlayerStats(hero);
-          advanced = result.outcome !== 'breakthrough-failed';
-          failed = result.outcome === 'breakthrough-failed';
+          preview=result.preview??preview;
+          failed = result.outcome === 'breakthrough-failed' || result.outcome==='root-failed';
+          advanced = !failed;
         }
       } else {
-        const outcome = advanceFromPractice(hero, atCultivationSeat(), {protect});
+        const outcome = advanceFromPractice(hero, atCultivationSeat(), {protect,choice});
         advanced = outcome === 'advanced' || outcome === 'breakthrough';
-        failed = outcome === 'breakthrough-failed';
-        if (failed) reason = protect && plan.protection?.owned > 0
+        failed = outcome === 'breakthrough-failed' || outcome==='root-failed';
+        if (outcome==='root-failed') reason='Tiến tầng thất bại · Còn 90% tu vi · Lần sau +5% tỷ lệ thành công.';
+        if (outcome==='breakthrough-failed') reason = protect && plan.protection?.owned > 0
           ? 'Đột phá Trúc Cơ thất bại. Hộ Mạch Đan đã giữ nguyên Tu vi.'
           : `Đột phá Trúc Cơ thất bại. Mọi Linh căn còn ${formatCultivationPercent(player.cultivation.progress)} Tu vi tầng 9.`;
         if (outcome) persistProgress();
@@ -349,6 +361,14 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
         setText(riteNotice, breakthrough ? 'Đột Phá · Trúc Cơ' : stage===4 ? 'Luyện Khí · Trung kỳ' : stage===7 ? 'Luyện Khí · Hậu kỳ' : `${promotion} thành công`);
         hud.onChapterProgress();
         await wait(releaseTime(stage));
+      } else if (failed) {
+        hero.cultivationIntent=false;
+        game.stopMeditation();
+        hero.cultivationRite={phase:'failure',stage,start:performance.now()};
+        riteNotice.dataset.rite='failure';
+        setText(riteNotice,breakthrough?'Trúc Cơ · Đột phá thất bại':'Tiến tầng thất bại · Tu vi còn 90%');
+        if (!reducedEffects.matches) playCombatCue('rite-storm');
+        await wait(failureTime);
       }
     } finally {
       delete riteNotice.dataset.rite;
@@ -361,6 +381,9 @@ const seat = bindQuietSeat(quietSeatDialog, openDialog, {
           ? `${promotion} thành công · Máu ${beforeStats.maxHp} → ${player.stats.maxHp} · Công ${beforeStats.attack} → ${player.stats.attack} · Thủ ${beforeStats.defense} → ${player.stats.defense}`
           : reason ?? 'Chưa thể tiến tầng. Kiểm tra điều kiện tu luyện và kết nối rồi thử lại.';
         setText(document.querySelector('#cultivation-result'), message);
+        if ((advanced || failed) && quietSeatDialog.open && plan.kind!=='first') {
+          showRiteResult(plan,preview,advanced,player.cultivation.progress,beforeStats,player.stats);
+        }
       }
     }
   }
@@ -716,12 +739,12 @@ const showFeature = bindFeatureDialog(featureDialog, {
     if (onlineAccount) {
       const result = await accounts.play('brew',{recipe});
       if (result?.changed) refreshQuestTracker();
-      return result?.reason;
+      return {message:result?.reason,batch:result?.brew};
     }
     const result = brewPill(player,recipe);
     if (!result) return 'Chưa đủ nguyên liệu luyện đan.';
     hud.onChapterProgress();
-    return brewMessage(result);
+    return {message:brewMessage(result),batch:result};
   },
   gather:gatherNearbyAlchemyHerb,
 
@@ -934,10 +957,11 @@ let progressionDebugDialog;
 const settingsDialog = document.querySelector('#settings-dialog');
 const itemDialog = document.querySelector('#item-workspace');
 let tower, towerReturn, currentAtlases, towerApproach;
+const alchemistDialog=document.querySelector('#alchemist-dialog');
 const marketDialog=document.querySelector('#market-dialog');
 const rankingDialog=document.querySelector('#ranking-dialog');
 let socialUI;
-const isDialogOpen = () => marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
+const isDialogOpen = () => alchemistDialog.open || marketDialog.open || rankingDialog.open || socialUI?.open() || document.querySelector("#retreat-report")?.open || tower?.isOpen() || itemDialog.open || mapDialog.open || dungeonDialog.open || partyInviteDialog.open || featureDialog.open || accountDialog.open || characterCreationDialog.open
   || questDialogue.open || quietSeatDialog.open || settingsDialog.open || mobileFullscreenDialog.open || progressionDebugDialog?.open;
 let player, initialPosition, onlineAccount, dungeonAdmission, dungeonReturnMap, worldBossEntry=false;
 let localDungeonEntry=false;
@@ -2037,6 +2061,7 @@ document.addEventListener('click',event=>{
 },true);
 function refreshFeatureLocks() {
   if (!player) return;
+  document.querySelector('#alchemist-button').toggleAttribute('data-exam-ready',!!alchemistTrial(player)?.ready);
   for (const [feature, selector] of Object.entries(featureControls)) {
     const locked = !featureUnlocked(player, feature);
     for (const element of document.querySelectorAll(selector)) {
@@ -2058,6 +2083,55 @@ document.addEventListener('click', event => {
   if (message) showStatus(message);
   hud.onChapterProgress();
 }, true);
+
+const openAlchemist=bindAlchemist(alchemistDialog,{
+  openDialog, getPlayer:()=>player,
+  orderTime:()=>onlineAccount && onlinePractice?.view?.at ? onlinePractice.view.at+performance.now()-onlinePractice.at : Date.now(),
+  nearElder:()=>nearDanElder(activeMap,liveHero),
+  async order(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemy-order',{order:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=handleOrder(player,command,Date.now(),nearDanElder(activeMap,liveHero));
+    if (result) hud.onChapterProgress();
+    return result || 'Kiểm tra lại điều kiện và dược vụ hôm nay.';
+  },
+  async study(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemy-study',{study:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=canStartAlchemyTraining(player) && learnAlchemy(player,command);
+    if (result) hud.onChapterProgress();
+    return result || 'Chưa đủ điều kiện.';
+  },
+  async furnace(command) {
+    if (onlineAccount) {
+      const result=await accounts.play('furnace',{furnace:command});
+      return result?.reason ?? 'Chưa kết nối được máy chủ.';
+    }
+    const result=canStartAlchemyTraining(player) && manageFurnace(player,command);
+    if (result) hud.onChapterProgress();
+    return result || 'Kiểm tra lại đan lô và nguyên liệu.';
+  },
+  async promote(target) {
+    if (onlineAccount) {
+      const result=await accounts.play('alchemist-exam',{count:target});
+      return result?.reason ?? 'Chưa kết nối được máy chủ. Hãy thử lại.';
+    }
+    const rank=canStartAlchemyTraining(player) && promoteAlchemist(player,target);
+    if (rank) hud.onChapterProgress();
+    return rank ? 'Thăng phẩm thành công · '+rank : 'Chưa đủ điều kiện thăng phẩm.';
+  }
+});
+hud.onDanElder=()=>{
+  if (liveHero && !pendingMap && !isDialogOpen() && !playBlocked) openAlchemist('orders');
+};
+document.querySelector('#alchemist-button').addEventListener('click',()=>{
+  if (!liveHero || pendingMap || isDialogOpen() || playBlocked) return;
+  openAlchemist();
+});
 
 document.querySelector('#achievements-button').addEventListener('click', () => {
   if (!liveHero || pendingMap || isDialogOpen()) return;
@@ -3199,6 +3273,7 @@ function showItemInteraction() {
 function openItemFeature(page) {
   if (!liveHero || pendingMap) return;
   itemWorkspace.close();
+  if (page==='orders') return openAlchemist(page,true);
   if (page==='cultivation') {
     openCultivationSheet();
     return;

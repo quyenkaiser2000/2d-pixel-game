@@ -225,7 +225,7 @@ test('Linh căn mở thêm bắt đầu ở tầng 1, lên tầng riêng với g
   progress.journeys['tu-luyen'].alchemy={pills:{'so-ky':5,'trung-ky':2}};
   let saved={progress},state;
   const play=(action,details)=>{
-    const result=applyPlayAction(state,saved,{action,details,hash:'login',tab:'first',now:1000});
+    const result=applyPlayAction(state,saved,{action,details,hash:'login',tab:'first',now:1000,roll:()=>0});
     state=result.state;
     if (result.progress) saved={progress:result.progress};
     return result;
@@ -332,4 +332,24 @@ test('Hái Linh thảo báo rõ lý do: chưa tới luống, đang chờ mọc l
   assert.equal(early.changed,false);
   assert.match(early.reason,/chờ 40 giây/);
   assert.equal(play(request.now+60_001).changed,true);
+});
+
+test('Máy chủ kiểm số viên, phẩm, linh căn và tầng trước khi trừ đan, không trừ đan hai lần',()=>{
+  const profile=fixture();
+  profile.tier='luyen-khi-6';
+  Object.assign(profile.journeys['tu-luyen'],{rootProgress:{kim:1},alchemy:{pills:{'hau-ky':7}}});
+  const play=settle(undefined,profile,undefined,()=>.99);
+  play('claim',1000);
+  const choice={element:'kim',target:'luyen-khi-7',grades:['ha']};
+  const advance=(extra,now=1100)=>play('advance',now,'first','login',{choice:{...choice,...extra},total:1});
+  for (const extra of [{grades:['cuc']},{grades:[]},{grades:['ha','ha']},{grades:['constructor']},{target:'luyen-khi-8'},{element:'tho'}]) {
+    const r=advance(extra);
+    assert.equal(r.view.outcome,undefined);
+    assert.equal(r.view.alchemy.pills['hau-ky'],7);
+  }
+  const failed=advance({});
+  assert.equal(failed.view.outcome,'root-failed');
+  assert.equal(failed.view.progress,.9);
+  assert.equal(failed.view.preview.total,.7);
+  assert.equal(advance({}).view.alchemy.pills['hau-ky'],6);
 });

@@ -266,6 +266,11 @@ export function bindItemWorkspace(dialog, actions) {
       return;
     }
     if (row.pill) {
+      const formula=pillRecipes.find(r=>r.id===row.id && r.price);
+      if (formula) {
+        pane.append(node("p",formula.description),button("Mở Dược vụ",()=>actions.openFeature("orders")));
+        return;
+      }
       pane.append(node('p','Dùng khi tiến tầng trong bảng Tu vi.'),button('Mở Tu vi',()=>actions.openFeature('cultivation')));
       return;
     }

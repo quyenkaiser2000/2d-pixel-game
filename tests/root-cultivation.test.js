@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { foundationTier, perfectedTier, qiRefiningTier } from '../src/characters/cultivation-tiers.js';
-import { advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, foundationChance, practiceAdvancePlan,
+import { advancePreview, advanceFromPractice, allCultivationRootsFull, canPracticeAdvance, foundationChance, practiceAdvancePlan,
   practiceCultivation, selectCultivationElement } from '../src/characters/intro-cultivation.js';
 import { restorePlayer, snapshotPlayer } from '../src/characters/player-save.js';
 import { cultivationBaseStats, rootStatContributions } from '../src/characters/spirit-root-stats.js';
@@ -37,7 +37,7 @@ test('Linh căn lên tầng riêng, tốn đan như nhau và cảnh giới theo 
   assert.equal(plan.pill.id, 'trung-ky');
   assert.equal(plan.cost, 1);
   const before = player.stats.maxHp;
-  assert.equal(advanceFromPractice(hero, false), 'advanced');
+  assert.equal(advanceFromPractice(hero, false,{roll:()=>0}), 'advanced');
   assert.equal(player.cultivation.initiation.rootTiers.kim, 4);
   assert.equal(player.cultivation.initiation.rootTiers.tho, 1);
   assert.equal(player.cultivation.initiation.alchemy.pills['trung-ky'], 4);
@@ -175,4 +175,71 @@ test('Bản lưu cũ ở tầng 10 hoặc Viên Mãn thành mọi căn tầng 9 
     cultivation:{initiation:{learned:true, rootTiers:{kim:12}}}}).player;
   assert.equal(trucCo.tier, foundationTier);
   assert.deepEqual(trucCo.cultivation.initiation.rootTiers, {kim:9});
+});
+
+test('Tỷ lệ từng tầng, cộng phẩm đúng một lần khi dùng nhiều viên và nhiều linh căn',()=>{
+  for (const [index,rate] of [1,.95,.8,.9,.85,.7,.8,.75].entries()) {
+    const {player}=cultivator({kim:[index+1,1],tho:[1,0]},{pills:{'so-ky':3,'trung-ky':3,'hau-ky':3}});
+    const plan=practiceAdvancePlan(player);
+    assert.equal(advancePreview(player,plan).total,rate);
+    player.cultivation.initiation.alchemy.graded[plan.pill.id]={cuc:3};
+    const best=advancePreview(player,plan);
+    assert.ok(Math.abs(best.pill-.2)<1e-9);
+    assert.ok(Math.abs(best.total-Math.min(1,rate+.2))<1e-9);
+  }
+  const hero=cultivator({kim:[8,1],tho:[7,.6]},{pills:{'hau-ky':6}});
+  const {player}=hero,plan=practiceAdvancePlan(player);
+  const choice={element:'kim',target:plan.next.id,grades:['ha','thuong','cuc']};
+  const a=player.cultivation.initiation.alchemy;
+  a.graded['hau-ky']={thuong:1,cuc:2};
+  assert.equal(advancePreview(player,plan,choice).total,.85);
+  assert.equal(advanceFromPractice(hero,false,{choice,roll:()=>.85}),'root-failed');
+  assert.equal(a.pills['hau-ky'],3);
+  assert.deepEqual(a.graded['hau-ky'],{cuc:1});
+  const restored=restorePlayer(snapshotPlayer(player)).player;
+  assert.deepEqual(restored.cultivation.initiation.rootProgress,{kim:.9,tho:.6});
+  assert.equal(advancePreview(restored,practiceAdvancePlan(restored)).persistence,.05);
+  assert.equal(restored.tier.level,8);
+  selectCultivationElement(restored,'tho');
+  assert.equal(advancePreview(restored,practiceAdvancePlan(restored)).persistence,0);
+});
+
+test('Chọn đúng phẩm Trúc Cơ và Hộ Mạch, chỉ tiêu Hộ Mạch nếu thất bại',()=>{
+  const hero=cultivator(allFull(['kim','tho']),{foundationPills:2,pills:{'ho-mach':2}});
+  const {player}=hero,plan=practiceAdvancePlan(player);
+  const a=player.cultivation.initiation.alchemy;
+  a.graded={'truc-co':{cuc:1},'ho-mach':{thuong:1}};
+  const choice={element:'kim',target:plan.next.id,grades:['ha'],guardQuality:'thuong'};
+  assert.equal(advancePreview(player,plan,choice,true).total,.72);
+  assert.equal(advanceFromPractice(hero,true,{protect:true,choice,roll:()=>.75}),'breakthrough-failed');
+  assert.deepEqual(a.graded,{'truc-co':{cuc:1}});
+  assert.equal(player.cultivation.progress,1);
+  assert.equal(advanceFromPractice(hero,true,{protect:true,choice}),false);
+  assert.equal(player.cultivation.breakthroughPills,1);
+  choice.grades=['cuc'];
+  choice.guardQuality='ha';
+  assert.equal(advanceFromPractice(hero,true,{protect:true,choice,roll:()=>0}),'breakthrough');
+  assert.equal(a.pills['ho-mach'],1);
+});
+
+test('Mỗi lần hụt cộng 5 điểm riêng từng căn, hết tích lũy khi lên tầng',()=>{
+  const hero=cultivator({kim:[6,1],tho:[6,1]},{pills:{'hau-ky':7},extra:{rootFailures:{tho:2}}});
+  const {player}=hero,practice=player.cultivation.initiation;
+  for (let i=0;i<6;i++) {
+    assert.equal(advancePreview(player,practiceAdvancePlan(player)).total,(70+i*5)/100);
+    assert.equal(advanceFromPractice(hero,false,{roll:()=>.999}),'root-failed');
+    assert.equal(practice.rootTiers.kim,6);
+    practice.rootProgress.kim=player.cultivation.progress=1;
+  }
+  assert.equal(advanceFromPractice(hero,false,{roll:()=>.999}),'advanced');
+  assert.deepEqual(practice.rootFailures,{tho:2});
+  assert.equal(practice.alchemy.pills['hau-ky'],0);
+});
+
+test('Kho nhiệm vụ lưu và đọc lại cả hai loại tích lũy',async()=>{
+  const {questRows,readQuests}=await import('../scripts/account-store.mjs');
+  const rows=questRows({},{learned:true,element:'kim',rootFailures:{kim:2},foundationFailures:1});
+  const practice=readQuests(rows.map(([map,objective])=>({map,objective})))['tu-luyen'];
+  assert.equal(practice.foundationFailures,1);
+  assert.deepEqual(practice.rootFailures,{kim:2});
 });

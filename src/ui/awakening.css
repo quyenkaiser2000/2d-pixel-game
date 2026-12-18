@@ -309,3 +309,44 @@
   34%, 78% {opacity:1; transform:translate(-50%,0)}
   100% {opacity:0; transform:translate(-50%,-6px)}
 }
+
+dialog.rite-sheet {
+  --tone:#86eace;width:min(94vw,590px);max-height:94dvh;overflow:auto;
+  padding:clamp(14px,3vh,24px);color:#deede7;font:500 clamp(14px,1.35vw,16px)/1.4 var(--ui-font);
+  background:radial-gradient(ellipse at top left,#204943,transparent 65%),#102531;
+  border:2px solid #af915d;outline:1px solid #74603f;outline-offset:-6px
+}
+.rite-sheet::backdrop {background:#030d17b8}
+.rite-sheet.rite-loss {--tone:#ffad89;background:linear-gradient(150deg,#482e30,#142631 65%)}
+.rite-sheet :is(header,footer,.rite-row) {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.rite-sheet header {padding-bottom:10px;border-bottom:1px solid #ac905777}
+.rite-sheet header div {flex:1}
+.rite-sheet h2 {margin:0;color:#ffe2a0;font-size:1.4em}
+.rite-sheet header strong {color:var(--tone);font-size:1.6em}
+.rite-sheet img {width:54px;image-rendering:pixelated}
+.rite-sheet section {padding:12px 0}
+.rite-sheet b {color:var(--tone)}
+.rite-sheet .rite-row {padding:9px 0;border-bottom:1px solid #ab946144}
+.rite-row b {text-align:right}
+.rite-row span {flex:none}
+.rite-sheet label {display:grid;gap:4px;color:#f8da9c}
+.rite-slots {display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:8px;margin:6px 0}
+.rite-sheet :is(select,button) {min-width:0;padding:7px 6px;cursor:pointer;background:#102933;border:1px solid #9b875f;color:#fff0cb;font:inherit;min-height:38px}
+.rite-sheet select {width:100%;font-size:.9em}
+.rite-sheet button {padding-inline:18px}
+.rite-sheet button.appearance-equip {margin-left:auto;background:linear-gradient(#ffe1a1,#c58b47);color:#2c1c13;font-weight:700}
+.rite-sheet button:disabled {opacity:.5;cursor:default}
+.rite-summary {background:#091e28a8;border-left:3px solid var(--tone);padding:10px;margin-top:10px}
+.rite-summary p {margin:4px 0 0}
+.rite-risk {color:#ffb493}
+#cultivation-rite-notice[data-rite="failure"]:not(:empty) {top:75%;color:#ffd2ae;background:linear-gradient(90deg,transparent,#491822ee 22% 78%,transparent);text-shadow:0 2px #510c1e;padding:.4em 2em}
+@media(max-height:460px){
+  .rite-sheet section {padding:5px 0}
+  .rite-sheet header {padding-bottom:4px}
+  .rite-sheet img {width:38px}
+  .rite-sheet .rite-row,.rite-summary {padding:5px}
+  .rite-sheet h2 {font-size:1.2em}
+  .rite-sheet :is(select,button) {min-height:32px;padding-block:4px}
+  .rite-summary {margin-top:5px}
+}
+@media(max-width:540px){.rite-slots {grid-auto-flow:row}.rite-sheet label {grid-template-columns:auto 1fr;align-items:center}}

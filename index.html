@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="./src/ui/market.css">
   <link rel="stylesheet" href="./src/ui/hud-layout.css">
   <link rel="stylesheet" href="./src/ui/mobile-landscape.css" media="(orientation: landscape) and (pointer: coarse) and (hover: none) and (max-height: 540px)">
+  <link rel="stylesheet" href="./src/ui/alchemist.css">
 </head>
 <body>
 <main class="game-shell" data-sword-mode aria-label="Luyện kiếm">
@@ -420,6 +421,9 @@
     <button type="button" data-hud-page="alchemy" aria-haspopup="dialog" aria-controls="feature-dialog">
       <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Phòng</span>
     </button>
+    <button type="button" id="alchemist-button" aria-haspopup="dialog" aria-controls="alchemist-dialog" aria-label="Luyện Đan Sư" title="Luyện Đan Sư">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span><span>Đan Sư</span>
+    </button>
     <button type="button" data-item-open="hunts" aria-haspopup="dialog" aria-controls="item-workspace">
       <span class="hud-shortcut-icon item-hunt-icon" aria-hidden="true"></span><span>Săn quái</span>
     </button>
@@ -666,6 +670,25 @@
     </div>
     <footer role="status"></footer>
   </dialog>
+  <dialog id="alchemist-dialog" class="hud-dialog" aria-labelledby="dan-title">
+    <header class="hud-dialog-heading">
+      <span class="hud-shortcut-icon" aria-hidden="true"></span>
+      <h2 id="dan-title">Luyện Đan Sư</h2>
+      <button type="button" class="hud-dialog-close" aria-label="Đóng hồ sơ nghề">×</button>
+    </header>
+    <div class="dan-layout">
+      <nav aria-label="Hồ sơ Luyện Đan Sư">
+        <button type="button" data-page="profile"><img src="./assets/ui/alchemy/ho-mach.png" alt="">Tổng quan</button>
+        <button type="button" data-page="orders"><img src="./assets/ui/alchemy/tu-khi.png" alt="">Dược vụ</button>
+        <button type="button" data-page="arts"><img src="./assets/ui/loot/dung-hoa-tam.png" alt="">Đan thuật</button>
+        <button type="button" data-page="schools"><img src="./assets/ui/loot/hai-linh-chau.png" alt="">Chuyên môn</button>
+        <button type="button" data-page="recipes"><img src="./assets/ui/alchemy/herb.png" alt="">Đan phương</button>
+        <button type="button" data-page="furnace"><i data-vessel="bronze" aria-hidden="true"></i>Đan lô</button>
+        <button type="button" data-page="trial"><img src="./assets/ui/achievements/icon.webp" alt="">Khảo hạch</button>
+      </nav>
+      <section class="dan-body" tabindex="0" aria-label="Chi tiết nghề"></section>
+    </div>
+  </dialog>
   <dialog id="ranking-dialog" class="hud-dialog" aria-labelledby="ranking-title">
     <header class="hud-dialog-heading">
       <span class="hud-shortcut-icon" aria-hidden="true"></span>
@@ -805,6 +828,7 @@
         </div>
         <div class="forge-bench">
           <div class="forge-hearth alchemy-hearth">
+            <i class="alchemy-pot" aria-hidden="true"></i>
             <figure class="alchemy-preview" data-alchemy-preview>
               <img alt="" width="108" height="108" data-alchemy-product>
               <figcaption class="forge-hearth-caption">

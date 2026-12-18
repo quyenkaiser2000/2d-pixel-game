@@ -191,6 +191,8 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
     if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
     if (initiation.rootProgress) rows.push(['tu-luyen', 'roots:' + JSON.stringify(initiation.rootProgress)]);
+    if (initiation.rootFailures) rows.push(['tu-luyen', 'rootFailures:' + JSON.stringify(initiation.rootFailures)]);
+    if (initiation.foundationFailures) rows.push(['tu-luyen', 'foundationFailures:' + initiation.foundationFailures]);
     if (initiation.rootTiers) rows.push(['tu-luyen', 'rootTiers:' + JSON.stringify(initiation.rootTiers)]);
     if (initiation.alchemy) rows.push(['tu-luyen', 'alchemy:' + JSON.stringify(initiation.alchemy)]);
     if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
@@ -247,8 +249,8 @@ export function readQuests(rows) {
       const [field, value] = objective.split(':');
       if (field === 'learned' || field === 'practiced') initiation[field] = true;
       if (field === 'element') initiation.element = value;
-      if (field === 'stoneTime' || field === 'rootFragments') initiation[field] = Number(value);
-      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers') {
+      if (field === 'stoneTime' || field === 'rootFragments' || field === 'foundationFailures') initiation[field] = Number(value);
+      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers' || field === 'rootFailures') {
         try { initiation[field === 'roots' ? 'rootProgress' : field] = JSON.parse(objective.slice(field.length + 1)); }
         catch {}
       }
@@ -531,7 +533,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const saved=readAccount(account);
           const result=applyPlayAction(previous,saved,{hash,tab,action,now,health:healthFor.get(account.id),confirmedAt,details});
           if (result.status!==200 || !result.view) return result;
-          const revision=saved.revision+(result.progress && ['boost','advance','brew','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
+          const revision=saved.revision+(result.progress && ['boost','advance','brew','alchemy-order','alchemy-study','furnace','alchemist-exam','gather','select-root','select-primary-root','awaken-root','unlock-root','awaken-convergence'].includes(action)?1:0);
           if (result.progress) writeProgress(account.id,revision,result.progress,{
             allowRoots:result.view.changed && (action === 'awaken-root' || action === 'unlock-root'),
             awaken:action==='awaken-convergence' && result.view.changed,

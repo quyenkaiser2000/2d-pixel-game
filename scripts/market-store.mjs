@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {restorePlayer,snapshotPlayer} from '../src/characters/player-save.js';
-import {dailyUnits,allowance,marketBag,marketItem,marketSlots,marketStock,marketTax,listingDuration as day} from '../src/characters/market.js';
+import {dailyUnits,allowance,marketFamily,pillPairLimit,marketBag,marketItem,marketSlots,marketStock,marketTax,listingDuration as day} from '../src/characters/market.js';
 import {getEquipmentItem,bagFreeSlots,newItemInstanceId,getEnhancementLevel} from '../src/characters/equipment.js';
 import {realmLevel} from '../src/characters/realm.js';
 import {checkinReward} from '../src/quests/daily-quests.js';
@@ -77,7 +77,8 @@ export function* dailyQuota(id,level,now) {
     quota.used+=n;
     quota[r.kind]+=n;
     if (getEquipmentItem(r.item)) quota.gearUsed+=n;
-    quota.items[r.item]=(quota.items[r.item]??0)+n;
+    const key=marketFamily(r.item);
+    quota.items[key]=(quota.items[key]??0)+n;
   }
   return quota;
 }
@@ -85,8 +86,19 @@ function* view(id,player,locks,now) {
   const lots=yield q('select * from @market_lots where seller=? or (expires>? and remaining>0) order by expires desc,id',id,now);
   const mine=lots.filter(r=>Number(r.seller)===id);
   const history=yield q('select * from @market_log where (actor=? or peer=?) and at_ms>=? order by at_ms desc,id',id,id,now-30*day);
+  const bought=new Map();
+  for (const r of history) {
+    if (r.action==='buy' && Number(r.actor)===id && r.at_ms>now-day && r.item.startsWith('pill:')) {
+      const seller=Number(r.peer);
+      bought.set(seller,(bought.get(seller)??0)+Number(r.amount));
+    }
+  }
   return {now,quota:yield* dailyQuota(id,realmLevel(player.tier),now),slots:marketSlots(realmLevel(player.tier)),balance:player.currency.linhThach,
-    bag:marketBag(player,locks).filter(entry=>entry.free>0).map(entry=>({...entry,count:entry.free})),lots:lots.map(r=>({...publicLot(r),mine:Number(r.seller)===id})),
+    bag:marketBag(player,locks).filter(entry=>entry.free>0).map(entry=>({...entry,count:entry.free})),lots:lots.map(r=>{
+      const seller=Number(r.seller),lot={...publicLot(r),mine:seller===id};
+      if (!lot.mine && r.item.startsWith('pill:')) lot.buyLeft=Math.max(0,pillPairLimit-(bought.get(seller)??0));
+      return lot;
+    }),
     payout:mine.reduce((sum,l)=>sum+Number(l.payout),0),
     history:history.map(r=>({action:Number(r.peer)===id?'sold':r.action,item:r.item,qty:Number(r.amount),
       stones:Number(r.stones),tax:Number(r.tax),at:Number(r.at_ms)}))};
@@ -126,7 +138,7 @@ function deliver(player,item,qty) {
     e.inventory.push(newItemInstanceId(e.inventory,item));
   } else {
     const stack=marketStock(player).get(item);
-    if (!stack || stack.count+qty>2147483647) return false;
+    if (!stack || (stack.total??stack.count)+qty>2147483647) return false;
     stack.count+=qty;
   }
   return true;
@@ -191,13 +203,24 @@ export function* market(id,saved,command,now) {
     if (!positive(cost) || currency.linhThach<cost) return fail('Không đủ linh thạch.');
     if ((row.item.startsWith('alchemy:')||row.item.startsWith('pill:')) && !player.cultivation.initiation.learned)
       return fail('Cần học tu luyện trước khi nhận vật phẩm Đan Phòng.');
+    const item=marketItem(row.item);
+    if (item.pill) {
+      const [recent]=yield q(`select coalesce(sum(amount),0) as units from @market_log
+        where actor=? and peer=? and action='buy' and item like 'pill:%' and at_ms>?`,id,seller,now-day);
+      if (Number(recent.units)+qty>pillPairLimit)
+        return fail('Chỉ được mua '+pillPairLimit+' viên đan từ cùng một người bán trong 24 giờ.');
+    }
     if (!deliver(player,row.item,qty)) return fail('Túi đầy. Hãy dọn chỗ trước.');
+    if (item.pill) {
+      locks[row.item]=(locks[row.item]??0)+qty;
+      yield saveLocks(id,locks);
+    }
     const [pair]=yield q("select count(*) as n from @market_log where actor=? and peer=? and action='buy' and at_ms>?",id,seller,now-day);
     const flag=Number(pair.n)>=4?'repeat-pair':price===marketItem(row.item).max?'price-ceiling':'';
     currency.linhThach-=cost;
     yield q('update @market_lots set remaining=remaining-?,gross=gross+?,payout=payout+? where id=?',qty,cost,cost-tax,lot);
     yield log(id,action,lot,row.item,qty,cost,now,seller,tax,flag);
-    message='Đã mua '+qty+' × '+marketItem(row.item).name+'.';
+    message='Đã mua '+qty+' × '+item.name+(item.pill?' · '+item.grade:'')+'.';
   } else if (action==='cancel') {
     const row=(yield owned(id)).find(l=>l.id===lot && l.remaining>0 && l.expires>now);
     if (!row) return fail('Không thể thu hồi món này.');

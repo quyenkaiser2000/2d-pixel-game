@@ -19,7 +19,7 @@ OBSERVE_HEROINE = """() => {
   const drawImage = CanvasRenderingContext2D.prototype.drawImage;
   CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
     const [source,rect]=sourceFrame(image,args);
-    const sheet = source.src?.split('/nu-kiem-tu/')[1];
+    const sheet = source.src?.split('?')[0].split('/nu-kiem-tu/')[1];
     if (this.canvas.id === 'world' && sheet && rect.length === 8) {
       const [x, y, width, height] = rect;
       const mirrored = this.getTransform().a < 0;

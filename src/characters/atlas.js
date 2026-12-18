@@ -67,7 +67,7 @@ export const costumeArtFiles = {
   heroineMoon: new URL('../../assets/characters/nu-kiem-tu/nguyet-hoa.webp', import.meta.url).href,
   heroineBambooMove: new URL('../../assets/characters/nu-kiem-tu/truc-anh-move-288.webp', import.meta.url).href,
   heroineBambooReaction: new URL('../../assets/characters/nu-kiem-tu/truc-anh-reaction-288.webp', import.meta.url).href,
-  heroineBambooExtra: new URL('../../assets/characters/nu-kiem-tu/truc-anh-extra-288.webp', import.meta.url).href,
+  heroineBambooExtra: new URL('../../assets/characters/nu-kiem-tu/truc-anh-extra-288.webp?v=2', import.meta.url).href,
   heroineBambooIdle: new URL('../../assets/characters/nu-kiem-tu/truc-anh-dung-288.webp', import.meta.url).href,
   heroineBamboo: new URL('../../assets/characters/nu-kiem-tu/truc-anh-walk-288.webp', import.meta.url).href,
   heroineAttack: new URL('../../assets/characters/nu-kiem-tu/mac-dinh-chem.webp', import.meta.url).href,

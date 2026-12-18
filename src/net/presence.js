@@ -83,6 +83,7 @@ function connect() {
   url.protocol=location.protocol==='https:'?'wss:':'ws:';
   if (playIdentity) url.search=new URLSearchParams(playIdentity);
   socket = new WebSocket(url);
+  const openedAt=Date.now();
   socket.addEventListener('open', () => {
     retry=0;
     if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
@@ -308,7 +309,7 @@ function connect() {
     }
     if (event.code===4001 || event.code===4002) {
       closed=true;
-      playBlocked?.(event.code===4001?401:423);
+      playBlocked?.(event.code===4001?401:423,openedAt);
     }
     if (!closed) scheduleReconnect();
   });
@@ -375,6 +376,13 @@ export const presence = {
     closed=true;
     clearTimeout(reconnectTimer);
     socket?.close();
+  },
+  // Nối lại sau khi tab vừa xin lại được quyền điều khiển (máy chủ đã đóng kết nối cũ bằng 4002).
+  resume() {
+    if (!playIdentity) return;
+    closed=false;
+    retry=0;
+    if (!socket) connect();
   },
   requestMap(id,{preview=false}={}) {
     if (!online() || !playIdentity) return Promise.resolve();

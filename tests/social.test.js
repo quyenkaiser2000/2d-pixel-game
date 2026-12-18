@@ -173,3 +173,22 @@ test('reports accept only delivered server messages and a mute covers all channe
     assert.equal(last(1).until,86402000);
   }
 });
+
+test('Hồ sơ chọn trên bản đồ trả đúng lượt chọn, tách biệt với Truyền Âm và tôn trọng chặn',async t=>{
+  const {actors,receive,last,social}=session(t);
+  const inspect=(actor,selection)=>receive(actors[0],{op:'inspect',actor,selection},1000);
+  await inspect('a2',8);
+  assert.equal(last(1).selection,8);
+  assert.equal(last(1).profile.id,2);
+  await receive(actors[0],{op:'inspect',target:2},1100);
+  assert.equal(last(1).profile.id,2);
+  assert.ok(!('selection' in last(1)));
+  await inspect('a3',9);
+  assert.equal(last(1).selection,9);
+  assert.ok(last(1).error);
+  social(2,{op:'block',target:1});
+  await inspect('a2',10);
+  assert.equal(last(1).selection,10);
+  assert.ok(last(1).error);
+  assert.ok(!last(1).profile);
+});

@@ -20,11 +20,73 @@ function frameFor(rarity) {
   return frames.get(rarity);
 }
 
-export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now, compact}) {
+function overheadFor(skin,local) {
+  return (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+}
+
+// Reserve the player's own plate first. Move only overlapping plates, keeping
+// their complete artwork and using the same anchor for drawing and hit tests.
+export function placeNameplate(ctx, placed, hero, x, y, local=false) {
+  const overhead=overheadFor(hero.skin,local);
+  const titled=hero.towerTitle || hero.achievement;
+  let half=62;
+  if (!titled) {
+    ctx.save();
+    ctx.font=gameFont(8);
+    const nameWidth=Math.min(102,ctx.measureText(hero.name || '').width);
+    ctx.font=gameFont(6,600);
+    const realmWidth=Math.min(102,ctx.measureText(hero.realm || '').width);
+    ctx.restore();
+    half=Math.ceil(Math.max(16,realmWidth/2,nameWidth/2+(hero.frame?16:0)))+3;
+  }
+  const height=(hero.frame?30:15)+(titled?31:0);
+  const bottom=y-overhead+10;
+  const free=(cx,cy)=>!placed.some(b=>cy>b.top && cy-10-height<b.bottom && Math.abs(cx-b.x)<half+b.half);
+  let cx=x, cy=bottom;
+  if (!free(cx,cy)) {
+    const {a,e,f,d}=ctx.getTransform();
+    const left=half-e/a, right=(ctx.canvas.width-e)/a-half;
+    const verticalCost=3; // Prefer side-by-side plates over stacking beneath the map banner.
+    let best=Infinity;
+    function tryPlace(px,py) {
+      const score=Math.hypot(px-x,(py-bottom)*verticalCost);
+      if (score<best && px>=left && px<=right && (py-10-height)*d+f>=0 && free(px,py)) {
+        cx=px; cy=py; best=score;
+      }
+    }
+    // Search the adjacent gaps on this row and above each occupied row.
+    const rows=new Set([bottom]);
+    for (const b of placed) if (b.top<bottom) rows.add(b.top);
+    for (const row of rows) {
+      if ((bottom-row)*verticalCost>=best) continue;
+      tryPlace(x,row);
+      for (const b of placed) {
+        if (row<=b.top || row-10-height>=b.bottom) continue;
+        tryPlace(b.x+b.half+half,row);
+        tryPlace(b.x-b.half-half,row);
+      }
+    }
+    // When the space above is full, use free columns beside the characters.
+    if (!Number.isFinite(best)) {
+      const floor=(ctx.canvas.height-f)/d;
+      for (const b of placed) {
+        const row=b.bottom+10+height;
+        if (row<=floor) {
+          tryPlace(b.x+b.half+half,row);
+          tryPlace(b.x-b.half-half,row);
+        }
+      }
+    }
+  }
+  placed.push({x:cx,half,top:cy-10-height,bottom:cy});
+  return [cx,cy+overhead-10];
+}
+
+export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {
   const {achievement, frame, name, realm, skin, hp, maxHp} = hero;
   if (!name) return;
-  const overhead = (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
-  const framed = frame && !compact;
+  const overhead = overheadFor(skin,local);
+  const framed = frame;
   const nameY = framed ? -10 - huntFrameHalfHeight : -9;
   const titleBottom = framed ? nameY - huntFrameHalfHeight - 2 : -14;
   ctx.save();
@@ -40,9 +102,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     const width=Math.min(106,ctx.measureText(name).width+18);
     drawHuntFrame(ctx,frame,width,nameY,reducedEffects?0:now);
   }
-  ctx.strokeText(name, 0, nameY, compact ? 56 : 102);
-  ctx.fillText(name, 0, nameY, compact ? 56 : 102);
-  if (realm && !compact) {
+  ctx.strokeText(name, 0, nameY, 102);
+  ctx.fillText(name, 0, nameY, 102);
+  if (realm) {
     ctx.font = gameFont(6, 600);
     ctx.fillStyle = '#b8dacd';
     ctx.strokeText(realm, 0, -1, 102);
@@ -53,9 +115,9 @@ export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffect
     ctx.fillStyle = '#10181dcc'; ctx.fillRect(-14, 4, 28, 4);
     ctx.fillStyle = fill > .35 ? '#d9534a' : '#ff8a3a'; ctx.fillRect(-13, 5, Math.round(26 * fill), 2);
   }
-  if (hero.towerTitle && !compact) {
+  if (hero.towerTitle) {
     drawTowerTitle(ctx,0,titleBottom-9,hero.towerTitle,reducedEffects?0:now);
-  } else if (achievement && !compact) {
+  } else if (achievement) {
     const customTitle=hasHuntNameplate(achievement);
     if (customTitle) drawHuntTitle(ctx,achievement,framed ? titleBottom - 8 : -28,reducedEffects?0:now);
     const image = customTitle ? undefined : frameFor(achievement.rarity);

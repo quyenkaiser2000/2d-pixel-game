@@ -1,3 +1,4 @@
+import {bindPlayerTarget} from './player-target.js';
 import {face,faces,richText} from './chat-faces.js';
 import {getEquipmentItem,getEnhancedItemStats,getEnhancementLevel} from '../characters/equipment.js';
 import {spiritRoots,spiritRootColors} from '../characters/spirit-roots.js';
@@ -34,7 +35,7 @@ function itemCard(item,run) {
   return card;
 }
 
-export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
+export function bindSocial({presence,player,getHero,openDialog,isDialogOpen,enabled,fighting,maps,approach,refreshMap}) {
   const hud=button('',()=>show(),'social-hud');
   hud.hidden=true;
   let pendingPulse=false;
@@ -286,12 +287,13 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     status.textContent='';
     render();
   }
-  function show(actor) {
+  const selection=bindPlayerTarget({presence,getHero,openDialog,relation,canInvite,stats,chat:person=>show(person)});
+  function show(person) {
     if (isDialogOpen() || !enabled() || fighting()) return;
     sync();
     openDialog(panel);
     if (panel.open) acknowledgeHud();
-    if (actor) inspect({actor});
+    if (person) switchTo('dm',person);
     else if (invites.length) switchTo('party');
     else switchTo(channel,target);
     drawHud();
@@ -486,7 +488,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
   panel.addEventListener('keydown',e=>e.stopPropagation());
   panel.addEventListener('keyup',e=>e.stopPropagation());
   presence.onSocial(data=>{
-    if (data.ranking) return;
+    if (data.ranking || selection.receive(data)) return;
     if (partyEvent(data)) return;
     if (data.results && channel==='friends' && !mode) {results=data.results;render();return;}
     if (data.notice) {mode=null;render();status.textContent=data.notice;return;}
@@ -556,6 +558,7 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
       if (panel.open && channel==='party' && !mode) render();
     }
     socialScene.muted=fighting();
+    selection.tick(key && enabled() && !fighting(),isDialogOpen());
     if (panel.open && (!enabled() || fighting())) panel.close();
     strip.hidden=!key || !strip.childElementCount || !enabled() || isDialogOpen();
     hud.hidden=!key || !enabled() || isDialogOpen() || fighting();
@@ -566,10 +569,10 @@ export function bindSocial({presence,player,openDialog,isDialogOpen,enabled,figh
     if (key && panel.open && channel==='friends' && !mode && Date.now()-lastSync>10000) sync();
   },250);
   drawHud();
-  return {markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open,invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
+  return {markers:map=>markers.filter(m=>m.map===map),open:()=>panel.open || selection.open(),invite(){show();if(panel.open)switchTo('friends');},select(pixels) {
     const actor=socialScene.hit(pixels);
     if (!actor || !enabled() || fighting()) return false;
-    show(actor);
+    selection.select(actor);
     return true;
   }};
 }

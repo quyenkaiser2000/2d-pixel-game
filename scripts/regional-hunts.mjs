@@ -203,7 +203,9 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
 export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,craneProof,playerMultiplier=()=>1}) {
   const byMap=new Map();
   const pending=new Map();
-  let saving,nextWrite=0;
+  // Thưởng của nhiều con quái ghi song song (tối đa maxWrites), mỗi con một lần. Con quái chỉ hồi sinh khi thưởng của nó đã ghi xong.
+  const maxWrites=4, writing=new Map();
+  let nextWrite=0;
   const defeated=(species,key,killer,recipients,now)=>{
     const crane=craneProof?.(species,killer,now);
     if (store && (recipients.length || crane)) pending.set(key,{source:species.id,mutant:species.mutant,event:'hunt:'+randomUUID(),recipients,now,crane});
@@ -240,20 +242,37 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
     void flush(now);
   }
   function flush(now=Date.now()) {
-    if (saving || !pending.size || now<nextWrite) return saving;
-    saving=(async()=>{
-      try {
-        for (const [key,{source,event,recipients,now,crane,mutant}] of pending) {
-          const results=await store(source,event,recipients,now,crane,mutant);
-          pending.delete(key);
-          for (const result of results??[]) delivered?.(result);
-        }
-      } catch (error) {
-        nextWrite=Date.now()+1000;
-        console.error('Không lưu được thưởng săn quái',error);
-      } finally { saving=undefined; }
-    })();
-    return saving;
+    if (now===Infinity) return drain();
+    if (now>=nextWrite) {
+      for (const [key,entry] of pending) {
+        if (writing.size>=maxWrites) break;
+        if (!writing.has(key)) writing.set(key,write(key,entry));
+      }
+    }
+    return writing.size ? Promise.all(writing.values()).then(()=>{}) : undefined;
+  }
+  async function write(key,entry) {
+    const {source,event,recipients,now,crane,mutant}=entry;
+    try {
+      const results=await store(source,event,recipients,now,crane,mutant);
+      if (pending.get(key)===entry) pending.delete(key);
+      for (const result of results??[]) delivered?.(result);
+      return true;
+    } catch (error) {
+      nextWrite=Date.now()+1000;
+      console.error('Không lưu được thưởng săn quái',error);
+      return false;
+    } finally { writing.delete(key); }
+  }
+  // Lúc tắt máy chủ: ghi hết những gì còn chờ, dừng khi gặp lỗi như trước.
+  async function drain() {
+    while (pending.size || writing.size) {
+      for (const [key,entry] of pending) {
+        if (writing.size>=maxWrites) break;
+        if (!writing.has(key)) writing.set(key,write(key,entry));
+      }
+      if (!(await Promise.all(writing.values())).every(Boolean)) return;
+    }
   }
   const nearby=(map,position)=>(byMap.get(map)??[]).filter(hunt=>position && distance(hunt.home,position)<=430);
   return {tick,flush,nearby,lure:(map,position)=>nearby(map,position).find(hunt=>

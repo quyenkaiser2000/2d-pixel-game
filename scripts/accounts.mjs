@@ -256,7 +256,9 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         if (!tab) playError(401);
         const command=req.method==='POST'?await readJson(req):undefined;
         if (command && (!['claim','exchange','harvest','brew','use','study','comprehend','collection','appearance','smith','salvage','transfer','crane','deer','tiger','kun'].includes(command.action) || !Number.isSafeInteger(command.revision) ||
-            typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id))) {
+            typeof command.id!=='string' || !/^[a-z0-9:#-]{1,180}$/i.test(command.id) ||
+            (command.ids!==undefined && (command.action!=='claim' || command.id.startsWith('group:') || !Array.isArray(command.ids) ||
+              command.ids.length>20 || !command.ids.every(id=>typeof id==='string' && /^[a-z0-9:#-]{1,180}$/i.test(id) && !id.startsWith('group:')))))) {
           throw new RequestError(400,'Yêu cầu nhận thưởng không hợp lệ.');
         }
         let lease, capture, outcome;

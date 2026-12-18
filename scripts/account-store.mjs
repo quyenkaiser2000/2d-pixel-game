@@ -191,6 +191,8 @@ export function questRows(journeys, initiation, spiritRoots, sword, tower) {
     rows.push(['tu-luyen', 'learned'], ['tu-luyen', `element:${initiation.element}`]);
     if (initiation.practiced) rows.push(['tu-luyen', 'practiced']);
     if (initiation.rootProgress) rows.push(['tu-luyen', 'roots:' + JSON.stringify(initiation.rootProgress)]);
+    if (initiation.rootFailures) rows.push(['tu-luyen', 'rootFailures:' + JSON.stringify(initiation.rootFailures)]);
+    if (initiation.foundationFailures) rows.push(['tu-luyen', 'foundationFailures:' + initiation.foundationFailures]);
     if (initiation.rootTiers) rows.push(['tu-luyen', 'rootTiers:' + JSON.stringify(initiation.rootTiers)]);
     if (initiation.alchemy) rows.push(['tu-luyen', 'alchemy:' + JSON.stringify(initiation.alchemy)]);
     if (initiation.stoneTime > 0) rows.push(['tu-luyen', `stoneTime:${initiation.stoneTime}`]);
@@ -247,8 +249,8 @@ export function readQuests(rows) {
       const [field, value] = objective.split(':');
       if (field === 'learned' || field === 'practiced') initiation[field] = true;
       if (field === 'element') initiation.element = value;
-      if (field === 'stoneTime' || field === 'rootFragments') initiation[field] = Number(value);
-      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers') {
+      if (field === 'stoneTime' || field === 'rootFragments' || field === 'foundationFailures') initiation[field] = Number(value);
+      if (field === 'roots' || field === 'alchemy' || field === 'rootTiers' || field === 'rootFailures') {
         try { initiation[field === 'roots' ? 'rootProgress' : field] = JSON.parse(objective.slice(field.length + 1)); }
         catch {}
       }

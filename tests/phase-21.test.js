@@ -87,7 +87,7 @@ test('Cân bằng từ LK1 tới Trúc Cơ 1, từng linh căn và lần đột 
         seconds+=1000;
         if(i===9) break;
         brew();
-        assert.equal(advanceFromPractice(hero,true),'advanced');
+        assert.equal(advanceFromPractice(hero,true,{roll:()=>0}),'advanced');
       }
     }
     assert.equal(player.tier.id,'luyen-khi-vien-man');

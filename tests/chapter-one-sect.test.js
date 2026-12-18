@@ -243,7 +243,7 @@ test('Mỗi tầng Luyện Khí tiêu đan tương ứng, không còn cờ nhi�
     assert.equal(advanceFromPractice(hero),false);
     const {id}=requiredPill(player.tier);
     player.cultivation.initiation.alchemy.pills[id]=level % 3 + 1;
-    assert.equal(advanceFromPractice(hero),'advanced');
+    assert.equal(advanceFromPractice(hero,false,{roll:()=>0}),'advanced');
     assert.equal(player.cultivation.progress,0);
     assert.equal(player.cultivation.initiation.alchemy.pills[id],0);
   }

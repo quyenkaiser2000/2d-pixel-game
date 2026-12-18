@@ -43,7 +43,8 @@ const gradedQualities = ['trung', 'thuong', 'cuc'];
 export const qualityLabel = id => pillQualities.find(quality => quality.id === id)?.label ?? 'Hạ phẩm';
 // Độ mạnh hiệu ứng kèm theo phẩm chất.
 export const pillEffects = Object.freeze({
-  // Tu vi có sẵn ở tầng mới khi dùng đan Luyện Khí lên tầng (trung bình các viên đã dùng).
+  // Mỗi hiệu ứng tính một lần theo trung bình phẩm chất của các viên đã dùng.
+  advance: {ha:0,trung:.05,thuong:.10,cuc:.20},
   surplus: {ha:0, trung:.04, thuong:.08, cuc:.15},
   // Cộng vào tỷ lệ đột phá Trúc Cơ.
   foundation: {ha:0, trung:.03, thuong:.06, cuc:.1},
@@ -60,7 +61,7 @@ export function effectText(kind, quality) {
   if (kind==='study') return `Mẻ kế tiếp +${value}% kinh nghiệm nghề`;
   if (kind==='focus') return `Mẻ kế tiếp +${value} điểm % luyện thành`;
   const percent = `${Math.round(value * 100)}%`;
-  if (kind === 'surplus') return `Dư lực: tầng mới có sẵn ${percent} Tu vi`;
+  if (kind === 'surplus') return `Dư lực: tầng mới có sẵn ${percent} Tu vi · +${pillEffects.advance[quality]*100}% tiến tầng`;
   if (kind === 'foundation') return `Tỷ lệ đột phá Trúc Cơ +${percent}`;
   return `Mang theo khi đột phá: tỷ lệ +${percent}`;
 }
@@ -304,11 +305,19 @@ export function bestPillQuality(player, id) {
   return [...pillQualities].reverse().find(({id:quality}) => grades[quality] > 0)?.id;
 }
 
-// Dùng viên tốt nhất trước. Trả về phẩm chất các viên đã dùng; tổng số viên do nơi gọi trừ.
-export function takePills(player, id, count) {
+// Mặc định dùng viên tốt nhất trước. Nơi gọi trừ tổng số viên sau khi chọn.
+export function takePills(player, id, count, selection) {
   const grades = pillGrades(player, id);
   const graded = alchemyOf(player).graded;
   const taken = [];
+  if (selection) {
+    if (selection.length!==count) return [];
+    for (const q of selection) {
+      if (!(grades[q]>0)) return [];
+      grades[q]--;
+      taken.push(q);
+    }
+  }
   for (const quality of ['cuc', 'thuong', 'trung', 'ha']) {
     while (taken.length < count && grades[quality] > 0) {
       grades[quality]--;

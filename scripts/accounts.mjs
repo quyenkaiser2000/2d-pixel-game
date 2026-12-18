@@ -210,11 +210,11 @@ export async function createAccountApi(file, legacyFile, {databaseUrl = process.
         return;
       }
       if (req.method==='POST' && path==='/api/play') {
-        const {action, count, recipe, element, furnace, study, order, protect}=await readJson(req);
+        const {action, count, recipe, element, furnace, study, order, choice, protect}=await readJson(req);
         if (!tab || !playActions.has(action)) throw new RequestError(400,'Yêu cầu điều khiển không hợp lệ.');
         if (action==='boost' && count!==undefined && (!Number.isSafeInteger(count) || count<1)) throw new RequestError(400,'Số Linh thạch không hợp lệ.');
         const live=accountApi.livePosition?.({hash:digest});
-        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,order,protect:protect===true});
+        const result=await store.play(digest,tab,action,undefined,{count,recipe,element,live,furnace,study,order,choice,protect:protect===true});
         playError(result.status);
         const {previous,view,revision,account}=result;
         if (previous && (action==='takeover' || action==='claim') && previous.tab!==tab) {

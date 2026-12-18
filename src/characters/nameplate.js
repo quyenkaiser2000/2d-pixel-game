@@ -24,8 +24,8 @@ function overheadFor(skin,local) {
   return (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
 }
 
-// Keep the name centered on its owner. Only lift a colliding plate within one row.
-export function placeNameplate(ctx, placed, hero, x, y, local=false) {
+// Hit testing uses the same fixed anchor as drawing, independent of nearby players.
+export function nameplateBounds(ctx, hero, x, y, local=false) {
   const overhead=overheadFor(hero.skin,local);
   const titled=hero.towerTitle || hero.achievement;
   let half=62;
@@ -40,24 +40,7 @@ export function placeNameplate(ctx, placed, hero, x, y, local=false) {
   }
   const height=(hero.frame?30:15)+(titled?31:0);
   const bottom=y-overhead+10;
-  const row=height+10;
-  let cy=bottom;
-  if (!local && placed.length) {
-    // Use the nearest free space above the head, never a neighbouring column.
-    // Avoid pushing the label offscreen or up an entire crowd of players.
-    const {d,f}=ctx.getTransform();
-    const limit=Math.max(bottom-Math.max(row,placed[0].bottom-placed[0].top)-5,row-f/d);
-    while (cy>limit) {
-      let next=cy;
-      for (const b of placed) {
-        if (Math.abs(x-b.x)<half+b.half && cy>b.top && cy-row<b.bottom) next=Math.min(next,b.top);
-      }
-      if (next===cy || next<limit) break;
-      cy=next;
-    }
-  }
-  placed.push({x,half,top:cy-row,bottom:cy});
-  return [x,y+(cy-bottom)];
+  return {x,half,top:bottom-10-height,bottom};
 }
 
 export function drawNameplate(ctx, hero, x, y, {local, showHealth, reducedEffects, now}) {

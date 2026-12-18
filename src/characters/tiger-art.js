@@ -97,11 +97,11 @@ export function drawTiger(ctx,atlases,hero,time,reduced,withRider=true,rank=tige
   if (atlases.tigerEffects && !reduced) pawMarks(ctx,atlases.tigerEffects,hero,time,rank,current);
   const front=withRider && row===0;
   // Let the animal's actual silhouette cover the far leg, even as the shoulders move.
-  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,true);
+  if (withRider && current.view===1) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,true,atlases);
   // In front view the crest, ears and face pass in front of the rider.
   // Sơn Hổ and Linh Hổ have a raised tail which must stay behind the rider.
   if (!front || rank<2) paint(ctx,art,frame,mirror);
-  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current);
+  if (withRider) drawTigerRider(ctx,atlases.tigerRiders,hero.player,rank,current,false,atlases);
   if (front) {
     if (rank<2) {
       const crest=frame[6]+(rank===0?[4,4,4,4,4,0]:[-1,-2,0,-2,0,-5])[current.key];

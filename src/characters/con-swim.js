@@ -1,3 +1,4 @@
+import {riderSheet} from './ride-poses.js';
 import {drawKunRider} from './mounted-rider.js';
 import {createKunMotion} from './kun-motion.js';
 import {kunMountIds} from './kun.js';
@@ -76,7 +77,8 @@ export function createConRenderer(ctx, atlases) {
     // Filter reductions only. Enlarging a frame should preserve the drawn pixels.
     ctx.imageSmoothingQuality = 'medium';
     if (fin) drawJadeFins(ctx,row,now,reduced,{behind:true});
-    const paired = withRider && conPairImage(player);
+    const customRider = withRider && riderSheet(atlases,player);
+    const paired = withRider && !customRider && conPairImage(player);
     if (paired) {
       const [left,top,width,height] = conPairBounds[row];
       const [sourceX,sourceY] = conPairAtlasOrigin(row,frame);
@@ -101,7 +103,7 @@ export function createConRenderer(ctx, atlases) {
     if (fin) drawJadeFins(ctx,row,now,reduced);
     ctx.translate(seat.x,seat.y);
     ctx.rotate(seat.pitch);
-    drawConSaddle(ctx,row);
+    drawConSaddle(ctx,row,!customRider);
     ctx.scale(flip ? -1 : 1, 1);
     if (withRider) drawKunRider(ctx,atlases,hero,0,1);
     ctx.restore();

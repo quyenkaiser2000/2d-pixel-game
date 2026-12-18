@@ -150,7 +150,7 @@ test('Both robes keep the upright seated pose from settling through both breath 
   }
 });
 
-test('Mounted robes use the original saddle artwork in all eight directions',async t=>{
+test('Without loaded ride sheets, mounted robes fall back to the original artwork in all eight directions',async t=>{
   const {drawMountedRider}=await import('../src/characters/mounted-rider.js');
   const {drawTigerRider}=await import('../src/characters/tiger-rider.js');
   const atlases={azureExtra:{},heroineBambooExtra:{},craneRiders:{naturalWidth:1536},
@@ -181,6 +181,28 @@ test('Mounted robes use the original saddle artwork in all eight directions',asy
         assert.equal(ctx.draw[0],seated?atlases.deerIdleRiders:diagonal?atlases.craneDiagonalRiders:atlases.craneRiders);
         assert.deepEqual(ctx.draw.slice(1,5),[size*col,size*index,size,size]);
         assert.equal(mirrored,seated && row>4);
+      }
+    }
+  }
+});
+
+test('Both new ride sheets cover four mount families and eight headings',async()=>{
+  const {drawMountedRider}=await import('../src/characters/mounted-rider.js');
+  const {drawTigerRider}=await import('../src/characters/tiger-rider.js');
+  const atlases={azureRide:{},heroineBambooRide:{},azureExtra:{},heroineBambooExtra:{}};
+  for (const [skin,key] of [['lam-phong','azureRide'],['truc-anh','heroineBambooRide']]) {
+    for (const [family,mount] of ['tiger','deer','crane','kun'].entries()) {
+      for (let row=0;row<8;row++) {
+        const view=Math.min(row,8-row);
+        let mirrored=false;
+        const ctx={...context(8),save(){},restore(){},translate(){},rotate(){},
+          beginPath(){},moveTo(){},lineTo(){},closePath(){},clip(){},
+          scale(x){if (x<0) mirrored=true;}};
+        if (mount==='tiger') drawTigerRider(ctx,{}, {skin},0,{row,view,frame:[0,0,0,0,0,0,0],key:0},false,atlases);
+        else drawMountedRider(ctx,atlases,{skin},row,0,0,.05,1,mount);
+        assert.equal(ctx.draw[0],atlases[key]);
+        assert.deepEqual(ctx.draw.slice(1,5),[view*288,family*336,288,336]);
+        assert.equal(mirrored,row>4);
       }
     }
   }

@@ -42,10 +42,10 @@ export const socialScene={
     actors.push({id,x:x*a+e,y:(y-22)*d+f,w:17*a,h:25*d});
     if (speech.size) bubble(ctx,x,y,id);
   },
-  label(ctx,x,y,id) {
+  label(ctx,{x,top,bottom,half},id) {
     if (!ctx.getTransform) return;
     const {a,d,e,f}=ctx.getTransform();
-    actors.push({id,x:x*a+e,y:(y-57)*d+f,w:29*a,h:10*d});
+    actors.push({id,x:x*a+e,y:(top+bottom)*d/2+f,w:half*a,h:(bottom-top)*d/2});
   },
   hit({x,y}) {
     return actors.filter(p=>Math.abs(p.x-x)<p.w && Math.abs(p.y-y)<p.h)

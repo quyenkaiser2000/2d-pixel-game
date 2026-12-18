@@ -55,7 +55,7 @@ export function scaleStoredLocation(location, reading=false) {
   return {map:location.map,x:location.x*scale,y:location.y*scale};
 }
 
-const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh')) OR (appearance = 'male' AND skin = 'lam-phong'))";
+const skinCheck = "CHECK (skin = 'default' OR (appearance = 'female' AND skin IN ('nguyet-hoa', 'truc-anh', 'thanh-lien')) OR (appearance = 'male' AND skin = 'lam-phong'))";
 const appearanceSchema = `
   CREATE TABLE IF NOT EXISTS character_appearances (
     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
@@ -345,7 +345,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
     const revisionFor = db.prepare('SELECT revision FROM characters WHERE account_id = ?');
     const characterFor = db.prepare('SELECT * FROM characters WHERE account_id = ?');
     const appearanceFor = db.prepare('SELECT name, appearance, skin FROM character_appearances WHERE account_id = ?');
-    const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance) VALUES (?, ?, ?)');
+    const insertAppearance = db.prepare('INSERT INTO character_appearances (account_id, name, appearance, skin) VALUES (?, ?, ?, ?)');
     const updateSkin = db.prepare('UPDATE character_appearances SET skin = ? WHERE account_id = ?');
     const publicAchievements = db.prepare('SELECT id, name, rarity FROM achievements WHERE public_equip = 1 ORDER BY display_order');
     const eligibleAchievement = db.prepare('SELECT id, name, rarity FROM achievements WHERE id = ? AND public_equip = 1');
@@ -569,7 +569,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
         });
       },
       closeSession:hash => deleteSession.run(hash),
-      createCharacter(hash, {name, appearance}, tab) {
+      createCharacter(hash, {name, appearance, skin='default'}, tab) {
         return transaction(() => {
           const account = session.get(hash, Date.now());
           if (!account) return {status:401};
@@ -577,7 +577,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           const existing = appearanceFor.get(account.id);
           if (existing?.name === name && existing.appearance === appearance) return {status:200, character:existing};
           if (existing || revisionFor.get(account.id)) return {status:409};
-          insertAppearance.run(account.id, name, appearance);
+          insertAppearance.run(account.id, name, appearance, skin);
           return {status:201, character:appearanceFor.get(account.id)};
         });
       },
@@ -589,7 +589,7 @@ export async function openAccountStore(file, legacyFile, trialName) {
           let character = appearanceFor.get(account.id);
           // Tài khoản cũ (có tiến độ từ trước khi có bảng ngoại hình) chưa có dòng ngoại hình: tạo dòng mặc định rồi mới đổi skin.
           if (!character && revisionFor.get(account.id)) {
-            insertAppearance.run(account.id, startingAppearance.name, startingAppearance.appearance);
+            insertAppearance.run(account.id, startingAppearance.name, startingAppearance.appearance, startingAppearance.skin);
             character = appearanceFor.get(account.id);
           }
           if (!character || !isCharacterSkin(character.appearance, skin)) return {status:400};

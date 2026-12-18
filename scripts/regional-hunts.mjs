@@ -193,17 +193,22 @@ function createHunt(base,home,{index,slot},canWalk,defeated,hitPlayer,awaitingRe
 
   return {key,home,tick,hit,melee,pull,lureReady:()=>!species.elite && !state.hp && !awaitingReward(key),lure:()=>reset(Date.now()),generation:()=>generation,
     target:()=>state.hp?{x:state.x,y:state.y,radius}:undefined,
-    snapshot:now=>({...state,mutant:species.mutant||undefined,
+    snapshot:now=>({...state,x:round2(state.x),y:round2(state.y),dx:round3(state.dx),dy:round3(state.dy),mutant:species.mutant||undefined,
       spawnAge:now-spawnAt<500?now-spawnAt:undefined,
-      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
+      ...(species.mutant && {attackPower:species.attack,defense:species.defense}),id:key,species:species.id,maxHp:species.hp,radius,flash:now-hitAt<140||undefined,attack:attack && (state.phase==='windup' || state.phase==='recovery') ? {
       index:(sequence-1)%species.attacks.length,x:impact.x,y:impact.y,remaining:Math.max(0,deadline-now)
     } : undefined, downAge:state.hp?undefined:now-downAt})};
 }
 
+const round2=value=>Number.isFinite(value)?Math.round(value*100)/100:value;
+const round3=value=>Number.isFinite(value)?Math.round(value*1000)/1000:value;
+
 export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,craneProof,playerMultiplier=()=>1}) {
   const byMap=new Map();
   const pending=new Map();
-  let saving,nextWrite=0;
+  // Thưởng của nhiều con quái ghi song song (tối đa maxWrites), mỗi con một lần. Con quái chỉ hồi sinh khi thưởng của nó đã ghi xong.
+  const maxWrites=4, writing=new Map();
+  let nextWrite=0;
   const defeated=(species,key,killer,recipients,now)=>{
     const crane=craneProof?.(species,killer,now);
     if (store && (recipients.length || crane)) pending.set(key,{source:species.id,mutant:species.mutant,event:'hunt:'+randomUUID(),recipients,now,crane});
@@ -240,20 +245,37 @@ export function createRegionalHunts(walkable,{store,notify,hitPlayer,delivered,c
     void flush(now);
   }
   function flush(now=Date.now()) {
-    if (saving || !pending.size || now<nextWrite) return saving;
-    saving=(async()=>{
-      try {
-        for (const [key,{source,event,recipients,now,crane,mutant}] of pending) {
-          const results=await store(source,event,recipients,now,crane,mutant);
-          pending.delete(key);
-          for (const result of results??[]) delivered?.(result);
-        }
-      } catch (error) {
-        nextWrite=Date.now()+1000;
-        console.error('Không lưu được thưởng săn quái',error);
-      } finally { saving=undefined; }
-    })();
-    return saving;
+    if (now===Infinity) return drain();
+    if (now>=nextWrite) {
+      for (const [key,entry] of pending) {
+        if (writing.size>=maxWrites) break;
+        if (!writing.has(key)) writing.set(key,write(key,entry));
+      }
+    }
+    return writing.size ? Promise.all(writing.values()).then(()=>{}) : undefined;
+  }
+  async function write(key,entry) {
+    const {source,event,recipients,now,crane,mutant}=entry;
+    try {
+      const results=await store(source,event,recipients,now,crane,mutant);
+      if (pending.get(key)===entry) pending.delete(key);
+      for (const result of results??[]) delivered?.(result);
+      return true;
+    } catch (error) {
+      nextWrite=Date.now()+1000;
+      console.error('Không lưu được thưởng săn quái',error);
+      return false;
+    } finally { writing.delete(key); }
+  }
+  // Lúc tắt máy chủ: ghi hết những gì còn chờ, dừng khi gặp lỗi như trước.
+  async function drain() {
+    while (pending.size || writing.size) {
+      for (const [key,entry] of pending) {
+        if (writing.size>=maxWrites) break;
+        if (!writing.has(key)) writing.set(key,write(key,entry));
+      }
+      if (!(await Promise.all(writing.values())).every(Boolean)) return;
+    }
   }
   const nearby=(map,position)=>(byMap.get(map)??[]).filter(hunt=>position && distance(hunt.home,position)<=430);
   return {tick,flush,nearby,lure:(map,position)=>nearby(map,position).find(hunt=>

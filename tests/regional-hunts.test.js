@@ -206,3 +206,39 @@ test('Ba loài mới của Rừng Tuyết mở rộng xuất hiện ở bãi ri�
   }
   assert.deepEqual(defeated,['bach-vi-thu:1','bach-vi-thu:2','bach-vi-thu:3','bang-tam:1','bang-tam:2','bang-tam:3','han-son-tru:1']);
 });
+
+test('Thưởng của nhiều con quái ghi song song, con nào ghi xong thì con đó hồi sinh',async ()=>{
+  const {snowWildSites}=await import('../src/maps/snow-camp-layout.js');
+  const map='rung-tuyet', now=Date.now(), started=[], finish=new Map();
+  const hunts=createRegionalHunts(new Map([[map,snowCanWalk]]),{
+    store:(_source,event,ids)=>{started.push(ids);return new Promise(resolve=>finish.set(started.length,resolve));},
+    notify(){},hitPlayer(){}
+  });
+  const killed=[];
+  for (const {id,x,y} of snowWildSites) for (const hunt of hunts.nearby(map,{x,y}).filter(mob=>mob.key.startsWith(id+':'))) {
+    assert.ok(hunt.hit(actor(1,x,y,2000),1,now));
+    killed.push(hunt);
+  }
+  assert.ok(killed.length>4);
+  const settled=hunts.flush(now+1);
+  assert.equal(started.length,4);
+  hunts.flush(now+2);
+  assert.equal(started.length,4);
+  finish.get(1)();
+  await new Promise(resolve=>setImmediate(resolve));
+  hunts.flush(now+3);
+  assert.equal(started.length,5);
+  hunts.tick([],now+60_000,.1);
+  assert.equal(killed.filter(hunt=>hunt.snapshot(now+60_000).hp>0).length,1);
+  const closing=hunts.flush(Infinity);
+  for (let i=0;i<20 && finish.size<killed.length;i++) {
+    for (const resolve of finish.values()) resolve();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  for (const resolve of finish.values()) resolve();
+  await closing;
+  await settled;
+  assert.equal(started.length,killed.length);
+  hunts.tick([],now+120_000,.1);
+  assert.ok(killed.every(hunt=>hunt.snapshot(now+120_000).hp>0));
+});

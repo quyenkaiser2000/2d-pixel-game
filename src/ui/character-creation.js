@@ -48,7 +48,11 @@ export function bindCharacterCreation(dialog, openDialog) {
         }
         setBusy('Đang tạo nhân vật…');
         try {
-          const profile = await persist({name: normalizedName, appearance});
+          const profile = await persist(appearance==='thanh-lien'
+            ? {name:normalizedName,appearance:'female',skin:'thanh-lien'} : {name:normalizedName,appearance});
+          if (appearance==='thanh-lien' && (profile?.appearance!=='female' || profile.skin!=='thanh-lien')) {
+            throw new Error('Máy chủ chưa lưu đúng Thanh Liên. Hãy cập nhật máy chủ, tải lại game rồi chọn Thanh Liên trong Nhân vật → Ngoại trang.');
+          }
           listeners.abort();
           dialog.close();
           resolve(profile);

@@ -493,7 +493,7 @@ export function createPvp({ctx, atlases, effects, hero, hud, renderOptions = {},
           towerTitle:other.player.tower?.equipped?.title,achievement:equippedHuntLook(other.player,'title')??other.achievement,
           frame:equippedHuntLook(other.player,'frame')};
         const [labelX,labelY]=placeNameplate(ctx,labels,peer,otherX,otherY);
-        socialScene.label(ctx,labelX,labelY,other.actorId);
+        socialScene.label(ctx,labels.at(-1),other.actorId);
         drawNameplate(ctx,peer,labelX,labelY,{showHealth:showHealth || ally,reducedEffects,now});
       }
       if (!hero.cultivationRite) drawNameplate(ctx,self,x,y,{local:true,showHealth:true,reducedEffects,now});

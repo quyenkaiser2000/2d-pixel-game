@@ -1,4 +1,4 @@
-import {arrivalCourt,insideCourt,onArrivalSteps} from './snow-arrival-layout.js';
+import {arrivalCourt,eastStair,insideCourt,onArrivalSteps} from './snow-arrival-layout.js';
 export {arrivalCourt,arrivalLamps} from './snow-arrival-layout.js';
 import {bankWidth,riverX} from './snow-river.js';
 import {clamp} from '../engine/pixels.js';
@@ -111,7 +111,7 @@ export function snowRoutes(riverX) {
     [[143,292],[106,241],[96,179],[110,145],[north-54,112],[north+53,112],[322,92],[417,111],[486,91],[553,104],[600,114]],
     [[622,156],[669,104],[744,65],[833,54],[914,59],[980,73],[1032,119],[1067,150]],
     [[930,263],[997,270],[1060,263],[1128,239],[1178,262],[1191,300]],
-    [[490,316],[557,309],[623,374],[698,441],[803,480],[947,435],[1051,410],[1138,371],[1207,374]],
+    [[490,316],eastStair.point(0,0),eastStair.point(1,0),[698,441],[803,480],[947,435],[1051,410],[1138,371],[1207,374]],
     [[1207,374],[1259,410],[1240,478],[1269,532],[1242,602],[1293,680],[1257,762],[1220,812]],
     [[1220,812],[1101,851],[911,835],[805,794],[south+61,790],[south-62,790],
       [460,792],[306,817],[143,801],[107,730],[108,552],[125,439],[135,353],[143,292]]

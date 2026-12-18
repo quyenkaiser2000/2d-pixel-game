@@ -515,3 +515,27 @@ test('Côn Tổ ghi đóng góp, chỉ cấp Ấn Săn Côn theo lượt đủ �
   assert.deepEqual(await store.loadWorldBossResult('kun-ancestor'),result);
   assert.ok(!retry.some(({accountId})=>accountId===a.id));
 });
+
+test('Nhận nhiều gói rơi đồ trong một lần chỉ lưu tiến độ một lần và bỏ qua gói đã nhận',async t=>{
+  const {store,playerAccount}=await fixture(t);
+  const who=await playerAccount('nhan_lo');
+  const source='han-nha-thu', at=Date.UTC(2026,11,11,3,0,0), events=[], expected={};
+  for (let i=0;events.length<3 && i<lootSources[source].limit;i++) {
+    const [result]=await store.rewardHuntDefeat(source,'hunt:lo-'+i,[who.id],at+i);
+    if (!result.gifts?.length) continue;
+    events.push(result.event);
+    for (const {id,count} of result.gifts) expected[id]=(expected[id]??0)+count;
+  }
+  assert.equal(events.length,3);
+  const before=who.read(), materials=restorePlayer(before.progress).player.equipment.materials;
+  const claimed=await store.loot(who.hash,who.tab,{action:'claim',id:events[0],ids:[...events,'hunt:khong-co'],revision:before.revision});
+  assert.equal(claimed.status,200);
+  assert.deepEqual(claimed.result.claimed,events);
+  const after=who.read();
+  assert.equal(after.revision,before.revision+1);
+  const owned=restorePlayer(after.progress).player.equipment.materials;
+  for (const [id,count] of Object.entries(expected)) assert.equal((owned[id]??0)-(materials[id]??0),count,id);
+  const again=await store.loot(who.hash,who.tab,{action:'claim',id:events[1],ids:events,revision:after.revision});
+  assert.equal(again.status,409);
+  assert.equal((await store.loot(who.hash,who.tab)).receipts.length,0);
+});

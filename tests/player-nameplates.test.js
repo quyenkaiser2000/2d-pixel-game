@@ -1,3 +1,4 @@
+import {socialScene} from '../src/ui/social-scene.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawNameplate,placeNameplate} from '../src/characters/nameplate.js';
@@ -35,4 +36,21 @@ test('Xếp đủ khung và danh hiệu khi hơn sáu người đứng cùng v�
     }
   }
   assert.deepEqual(placeNameplate(ctx,placed,hero,80,390),[80,390]);
+});
+
+test('Thanh Liên giữ độ cao bảng tên và vùng chọn sau khi xếp cạnh người khác',()=>{
+  const placed=[];
+  const hero={name:'Linh Chi',realm:'Trúc Cơ tầng 1',skin:'thanh-lien'};
+  placeNameplate(ctx,placed,hero,320,200,true);
+  assert.equal(placed[0].bottom,200-84+10);
+  const [x,y]=placeNameplate(ctx,placed,hero,320,200);
+  assert.notEqual(x,320);
+  let anchor;
+  drawNameplate({...ctx,translate:(cx,cy)=>{anchor=cy;},fillText(){}},hero,x,y,{});
+  assert.equal(anchor,y-79);
+  socialScene.begin(ctx,320,200);
+  socialScene.label(ctx,placed.at(-1),'lotus');
+  assert.equal(socialScene.hit({x,y:anchor-9}),'lotus');
+  assert.equal(socialScene.hit({x,y:y-57}),undefined);
+  socialScene.clear();
 });

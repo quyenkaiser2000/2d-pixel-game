@@ -1,44 +1,60 @@
 // Distances are in map units. The top-down plan is authoritative for paths
 // and collision; the camera projects a point to (x, y - elevation).
 export const arrivalCourt={name:'Đài Truyền Tống',x:445,y:316,w:150,h:86,cut:42,rise:18};
-export const arrivalLamps=[-1,1].map(s=>[arrivalCourt.x+s*108,arrivalCourt.y+73]);
-const {rise}=arrivalCourt;
+const {x:cx,y:cy,w,h,cut,rise}=arrivalCourt;
+export const arrivalLamps=[-1,1].map(s=>[cx+s*(w-cut-14),cy+h-13]);
 
 export function insideCourt(c,x,y,pad=0) {
   const dx=c.w-Math.abs(x-c.x),dy=c.h-Math.abs(y-c.y);
   return dx>=-pad && dy>=-pad && dx+dy>=c.cut-pad*Math.SQRT2;
 }
 
-// Each flight runs from a recessed landing to the snow. The second axis
-// follows a tread across its width. The eastern road meets the rim obliquely.
-function flight(x,y,endX,endY,sx,sy,top,bottom,count) {
-  const dx=endX-x,dy=endY-y;
+// The head lies on the outside edge. (sx,sy) runs along that edge,
+// (dx,dy) runs outwards to the snow. The approach inside is level.
+function flight(x,y,dx,dy,sx,sy,top,bottom,apronRun) {
   const width=t=>top+(bottom-top)*t;
   function point(t,v) {
     return [x+dx*t+sx*v,y+dy*t+sy*v];
   }
-  // Solve the same two axes in plan or in the projected image. The back
-  // staircase shortens in projection, the one facing the camera lengthens.
-  function sample(px,py,projected,pad) {
+  // Past the last riser a short level apron narrows into the path.
+  function apronPoint(t,v) {
+    return point(1+t*apronRun,v*(bottom-4*t));
+  }
+  // Only extend the walkable lane inwards through the rim's collision
+  // margin. The height calculation starts at t=0 exactly.
+  const approachLimit=-8*Math.hypot(sx,sy)/Math.abs(dx*sy-dy*sx);
+  function sample(px,py,projected,pad,approach=false) {
+    // Projection shortens the rear flight and lengthens the front one.
     const alongY=projected?dy+rise:dy;
     const u=px-x,v=py-y+(projected?rise:0);
     const det=dx*sy-alongY*sx;
     const t=(u*sy-v*sx)/det;
-    if(t< -1e-9 || t>1+1e-9) return;
+    if(t<(approach?approachLimit:-1e-9) || t>1+apronRun) return;
     const across=Math.abs((v*dx-u*alongY)/det);
-    if(across<=width(t)+pad) return Math.max(0,Math.min(1,t));
+    if(t>1+1e-9) {
+      // An apron is at ground level. It needs paving but no side wall
+      // or aiming correction beyond the foot of the staircase.
+      if(!projected && pad===0 && across<=bottom-4*(t-1)/apronRun) return 1;
+      return;
+    }
+    const progress=Math.max(0,Math.min(1,t));
+    if(across<=width(progress)+pad) return progress;
   }
-  return {point,width,sample,count};
+  return {point,width,sample,apronPoint,count:3};
 }
 
+// The south-east flight spans the middle of the chamfer, parallel to
+// the entire face x + y = cx + cy + w + h - cut.
+export const eastStair=flight(cx+w-cut/2,cy+h-cut/2,30,16,-1,1,16,18,1/4);
 export const arrivalStairs=[
-  flight(315,296,282,292,0,1,15,14,6),
-  flight(480,246,503,185,1,0,23,18,7),
-  flight(577,337,612,366,-1,.45,17,19,6)
+  flight(cx-w,298,-21,-6,0,1,14,12,1/21),
+  // The north flight recedes from the wide court lip toward the trail.
+  flight(cx+49,cy-h,0,-45,1,0,30,23,6/45),
+  eastStair
 ];
 
 function stairAt(x,y,projected=false,pad=0) {
-  if(x<270 || x>645 || y<175 || y>385) return;
+  if(x<270 || x>645 || y<175 || y>425) return;
   for(const stair of arrivalStairs) {
     const t=stair.sample(x,y,projected,pad);
     if(t!==undefined) return t;
@@ -50,7 +66,7 @@ export function onArrivalSteps(x,y) {
 }
 
 export function arrivalHeight(x,y) {
-  if(y<175 || y>405 || x<270 || x>645) return 0;
+  if(y<175 || y>425 || x<270 || x>645) return 0;
   const t=stairAt(x,y);
   // Feet follow the pitch line through the centres of the treads, avoiding
   // a vertical camera jerk on every nosing.
@@ -66,12 +82,15 @@ export function arrivalGroundY(x,y) {
 }
 
 export function atArrivalWall(x,y) {
-  if(x<270 || x>645 || y<175 || y>408) return false;
+  if(x<270 || x>645 || y<175 || y>425) return false;
   // Reserve the cheek walls on both sides, keeping each mouth open.
   if(stairAt(x,y,false,4)!==undefined) return stairAt(x,y,false,-3)===undefined;
   // Also reserve the strip hidden behind the lip or the stair cheeks.
   // Every walkable contact must have a unique projected point for aiming.
   if(insideCourt(arrivalCourt,x,y,-5)) return stairAt(x,y-rise,true,2)!==undefined;
+  if(insideCourt(arrivalCourt,x,y)) {
+    return !arrivalStairs.some(stair=>stair.sample(x,y,false,-3,true)!==undefined);
+  }
   return insideCourt(arrivalCourt,x,y,5) || insideCourt(arrivalCourt,x,y+rise,3) ||
     stairAt(x,y,true,2)!==undefined;
 }

@@ -1,6 +1,6 @@
 import {loadAtlases} from '../engine/assets.js';
 import {maleCosmeticSkin} from './appearance.js';
-import {costumeArtFiles} from './atlas.js';
+import {costumeArtFiles,lotusFiles} from './atlas.js';
 
 // Costume sheets load like mount sheets: only for looks someone on the map
 // wears. Until a look's sheets arrive its wearer is drawn in the plain swordsman
@@ -12,6 +12,7 @@ export function costumeArtKeys(player) {
   if (!player) return [];
   if (player.appearance==='male') return player.skin===maleCosmeticSkin ? ['azureMotion','azureAttack'] : [];
   if (player.appearance!=='female') return [];
+  if (player.skin==='thanh-lien') return Object.keys(lotusFiles);
   if (player.skin==='nguyet-hoa') return ['heroineMoon','heroineMoonAttack'];
   if (player.skin==='truc-anh') return ['heroineBamboo','heroineBambooAttack'];
   return ['heroine','heroineAttack'];

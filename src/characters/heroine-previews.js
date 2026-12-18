@@ -11,7 +11,11 @@ const bamboo={id:'truc-anh', name:'Trúc Ảnh',
   portrait:new URL('../../assets/characters/nu-kiem-tu/chan-dung-truc-anh.webp',import.meta.url).href
 };
 
-export const heroineSkins=[base,moon,bamboo];
+const lotus={id:'thanh-lien', name:'Thanh Liên',
+  figure:new URL('../../assets/characters/thanh-lien/chon.webp',import.meta.url).href,
+  portrait:new URL('../../assets/characters/thanh-lien/chan-dung.webp',import.meta.url).href
+};
+export const heroineSkins=[base,moon,bamboo,lotus];
 
 export function heroinePreview(player) {
   if (player.appearance==='female') return heroineSkins.find(skin=>skin.id===player.skin) ?? base;

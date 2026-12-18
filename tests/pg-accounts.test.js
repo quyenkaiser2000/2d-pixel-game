@@ -97,8 +97,6 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   });
   const loot=await call('loot',{token:oldToken,headers:achievementHeaders});
   assert.deepEqual((await loot.json()).receipts.map(({id})=>id),['hunt:pg-crane']);
-
-
   const dungeonId = 'dong-bang-mach';
   const enterDungeon = () => call('dungeons/enter', {
     method:'POST', token:oldToken, headers:achievementHeaders, body:{id:dungeonId}
@@ -381,5 +379,25 @@ test('Postgres (Supabase) store keeps accounts and progress like SQLite', {skip:
   assert.equal((await store.dungeonRun(accountId,dungeonId)).id,run.id);
   await store.finishDungeonRun(run.id,Date.now());
   assert.equal(await store.dungeonRun(accountId,dungeonId),undefined);
+
+  // Nhận nhiều gói rơi đồ trong một yêu cầu: chỉ nhận đúng các gói được gửi, gói khác vẫn chờ.
+  const batchEvents=[];
+  for (let i=0;batchEvents.length<2 && i<10;i++) {
+    const [reward]=await store.rewardHuntDefeat('truc-nha-pha-gio','hunt:pg-lo-'+i,[achievementAccount.id],proofTime+1+i);
+    if (reward?.gifts?.length) batchEvents.push(reward.event);
+  }
+  assert.equal(batchEvents.length,2);
+  const lootCall=body=>call('loot',{method:'POST',token:oldToken,headers:achievementHeaders,body});
+  assert.equal((await call('play',{method:'POST',body:{action:'claim'},headers:achievementHeaders,token:oldToken})).status,200);
+  assert.equal((await store.save(createHash('sha256').update(oldToken.split('=')[1]).digest('hex'),0,progress,tab,{trusted:true})).status,200);
+  const lootRevision=(await (await call('account',{token:oldToken})).json()).account.revision;
+  assert.equal((await lootCall({action:'claim',id:batchEvents[0],ids:['group:ice-bat'],revision:lootRevision})).status,400);
+  const batchClaim=await lootCall({action:'claim',id:batchEvents[0],ids:[...batchEvents,'hunt:khong-co'],revision:lootRevision});
+  assert.equal(batchClaim.status,200);
+  assert.deepEqual((await batchClaim.json()).result.claimed,batchEvents);
+  const stillWaiting=(await (await call('loot',{token:oldToken,headers:achievementHeaders})).json()).receipts.map(({id})=>id);
+  assert.ok(stillWaiting.includes('hunt:pg-crane'));
+  assert.ok(batchEvents.every(event=>!stillWaiting.includes(event)));
+
 
 });

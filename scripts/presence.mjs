@@ -78,6 +78,12 @@ import {createCraneCapture} from './crane-capture.mjs';
 /* Máy chủ "thấy nhau": mỗi người gửi vị trí/động tác, server gom theo map và phát lại 15 lần/giây.
    Mỗi tiến trình giữ danh sách kết nối của chính nó. */
 const tickMs = 66;
+// Phiên vận công: tin trong playTrustMs (dài hơn nhịp ping 20 giây), quá playRecheckMs thì xác minh lại ở nền.
+const playRecheckMs = 5000, playTrustMs = 30_000;
+// Khi một map có đông người, mỗi người chỉ nhận người khác trong tầm nhìn (khung nhìn xa nhất khoảng 1830 x 515).
+// Vào tầm ở khung nhỏ, ra tầm ở khung lớn hơn để người đứng sát mép không nhấp nháy.
+const round3 = value => Math.round(value*1000)/1000;
+const aoiMinPlayers = 16, aoiEnter = {x:1000, y:420}, aoiExit = {x:1150, y:560};
 const arenaCastLeadMs = 120;
 // Giới hạn di chuyển ngoài trường đấu: tốc độ đi khi cưỡi thú (136.5 × 1.5) có dư, cộng một khoản bộc phát cho lướt và Phá Phong Kiếm.
 const moveRate = 280, moveBurst = 260;
@@ -157,11 +163,16 @@ function clean(input, previous, precise=false) {
 }
 
 import {createTowerRooms} from './tower-room.mjs';
+import {splitPresenceLook} from '../src/net/presence-look.js';
 
 export function attachPresence(server, identify, persistence, {movementLimit = true, bossSchedule = worldBossSchedule,
   localDungeonPreview = false, strictTravel=Boolean(persistence?.saveLocation)} = {}) {
   // identify(req) -> {accountId, name, stats} | undefined (khách dùng chỉ số cơ bản)
-  const wss = new WebSocketServer({noServer:true, maxPayload:1024});
+  // Nén gói tin (WS_DEFLATE=1): gói nhỏ đi khoảng 6 lần nhưng tốn CPU máy chủ. Mặc định tắt.
+  const wss = new WebSocketServer({noServer:true, maxPayload:1024,
+    // Mỗi gói nén riêng (không giữ ngữ cảnh) để mỗi kết nối không giữ thêm bộ nhớ nén trên máy 256 MB.
+    perMessageDeflate:process.env.WS_DEFLATE==='1' && {threshold:512, serverNoContextTakeover:true, clientNoContextTakeover:true,
+      zlibDeflateOptions:{level:1, memLevel:7}}});
   const players = new Map();          // socket -> {id, name, map, state, budget}
   const craneCapture=createCraneCapture({includeDeer:true,includeTiger:true,includeKun:true});
   const healthStore = createPresenceHealth(persistence);
@@ -460,7 +471,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         mountSlotFree:profile?.mountSlotFree,deer:profile?.deer,
         kun:profile?.kun,legacyCon:profile?.legacyCon,tiger:profile?.tiger,map:null, state:null, stateAt:0, budget:40,
         initialLocation:profile?.location,realmAccess:profile?.realmAccess, retreatReady:profile?.retreatReady,marketOpen:profile?.marketOpen,
-        play:profile?.play, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
+        play:profile?.play, playCheckedAt:profile?.play ? Date.now() : undefined, lastReceivedAt:Date.now(), stats, realm, realmId:profile?.realmId ?? baseProfile.realmId, points:profile?.cultivationPoints ?? 0, earlySkills:profile?.earlySkills ?? [], power, health, safeUntil:Date.now() + protectMs, lastHits:new Map(), technique:null,
         spiritRoots:profile?.spiritRoots, elementCooldowns, onArtifactCast,
         learnedSkills:profile?.learnedSkills ?? [], sword:profile?.sword, swordIntent:0, flyingSwords:new Map(), flyingSwordReadyAt:0, trail:[],
         swordDomainReadyAt:0, heavenBladeReadyAt:0, stunUntil:0, guard:createGuardState(), guardReadyAt:0});
@@ -472,6 +483,10 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
           players.delete(old);
           actor.disconnectUntil = undefined;
           actor.play = profile.play;
+          actor.playCheckedAt = Date.now();
+          actor.lean = false;
+          actor.looks = undefined;
+          actor.aoi = undefined;
           actor.realmAccess=profile.realmAccess;
           actor.achievement = profile.achievement;
           equipCombatArtifact(actor,profile.artifact);
@@ -508,6 +523,11 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         if (!input || typeof input !== 'object') return;
         if (input.t==='tower-input') {towerRooms.input(ws,input,Date.now());return;}
         if (towerRooms.active(ws) && input.t!=='tower') return;
+        if (input.t==='caps') {
+          player.lean=input.lean===1;
+          player.looks=new Map();
+          return;
+        }
         if (input.t==='kun-ranking') {
           player.kunRankingView=['current','last'].includes(input.view) ? input.view : undefined;
           player.kunSentView=undefined;
@@ -529,7 +549,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         const bladeOrigin = input.t === 'tkc' ? player.state : undefined;
         const wolfOrigin = input.t === 'golden-wolf' && player.state ? {...player.state} : undefined;
         const skillSample=(input.t==='sword-art' || input.t==='dao') && {state:{...player.state},at:Date.now(),map:player.map,room:player.dungeonRoom};
-        if (player.play && input.t!=='s' && input.t!=='map') {
+        // Phiên vận công đã được xác minh lúc kết nối và tự gia hạn: đòn đánh, chiêu không phải chờ cơ sở dữ liệu.
+        // Chỉ khi lần xác minh gần nhất đã quá cũ (ví dụ cơ sở dữ liệu lỗi kéo dài) mới chờ như trước.
+        if (player.play && input.t!=='s' && input.t!=='map' && !trustPlay(ws,player,Date.now())) {
           const valid=await checkPlay(ws,player,'verify');
           if (!valid || players.get(ws)!==player) return;
         }
@@ -1340,15 +1362,52 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
 
   async function checkPlay(ws,player,action) {
     const {hash,tab}=player.play;
+    const startedAt=Date.now();
     try {
       const {status,view,revision}=await persistence.play(hash,tab,action,player.lastReceivedAt);
       if (status!==200) { ws.close(status===401?4001:4002); return false; }
+      if (action==='verify' || action==='pulse') player.playCheckedAt=Math.max(player.playCheckedAt??0,startedAt);
       if (view) send(ws,{t:'cultivation-state',view,revision});
       return true;
     } catch (error) {
       console.error('Không kiểm tra được phiên vận công',error);
       return false;
     }
+  }
+
+  // Tin phiên trong playTrustMs kể từ lần xác minh gần nhất; quá playRecheckMs thì xác minh lại ở nền.
+  // Tab khác giành quyền hay đăng xuất vẫn đóng kết nối ngay qua revokePlay.
+  function trustPlay(ws,player,now) {
+    const age=now-(player.playCheckedAt??-Infinity);
+    if (!(age<playTrustMs)) return false;
+    if (age>=playRecheckMs && !player.playChecking) {
+      player.playChecking=checkPlay(ws,player,'verify').finally(()=>{ player.playChecking=undefined; });
+    }
+    return true;
+  }
+
+  // Danh sách người khác gửi cho một người: lọc theo tầm nhìn khi map đông, gửi bản gọn khi khách đã nhớ ngoại hình.
+  function visibleOthers(player, room) {
+    const crowded = room.length > aoiMinPlayers && Number.isFinite(player.state?.x);
+    if (!crowded) player.aoi = undefined;
+    const seen = crowded ? (player.aoi ??= new Set()) : undefined;
+    const others = [];
+    for (const other of room) {
+      if (other.id === player.id) continue;
+      if (seen) {
+        const dx = Math.abs(other.x - player.state.x), dy = Math.abs(other.y - player.state.y);
+        const range = seen.has(other.id) ? aoiExit : aoiEnter;
+        if (!(dx <= range.x && dy <= range.y)) { seen.delete(other.id); continue; }
+        seen.add(other.id);
+      }
+      if (player.lean) {
+        player.looks ??= new Map();
+        if (player.looks.get(other.id) === other.look) { others.push(other.lean); continue; }
+        player.looks.set(other.id, other.look);
+      }
+      others.push(other.full);
+    }
+    return others;
   }
 
   function revokePlay(hash,tab,code) {
@@ -2305,8 +2364,9 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
     if (player.health.hp === 0) {
       player.health.deadUntil = now + respawnMs;
       player.swordIntent = 0;
+      // Gục thì ghi ngay. Máu bị trừ thường ghi theo nhịp mỗi giây (healthStore.tick).
+      void healthStore.flush(player.health);
     }
-    void healthStore.flush(player.health);
     return remaining;
   }
 
@@ -2621,13 +2681,13 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
       if (player.swordPose?.until<=now) player.swordPose=null;
       const pose=player.stunUntil<=now && !player.health.deadUntil && player.swordPose;
       const poseAge=pose ? (now-pose.at)/1000 : 0;
-      byMap.get(roomKey(player)).push({id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
+      const entry = {id:player.id, n:player.name, appearance:player.appearance, skin:player.skin,huntLooks:player.huntLooks,adornment:player.adornment,
         artifact:player.artifact ?? undefined,
         r:player.realm, cp:player.power, h:Math.ceil(player.health.hp), mh:player.stats.maxHp,
         ko:player.health.deadUntil > now ? 1 : 0, ...state, safe:player.safeUntil>now?1:undefined, achievement:player.achievement ?? undefined,
          ...batEffectsSnapshot(player,now),
-        f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],fightAge] : 0,
-        da:da && dashAge < dashDodgeSeconds ? [da[0],dashAge] : 0,
+        f:f && fightAge < techniques[f[0]]?.end ? [f[0],f[1],round3(fightAge)] : 0,
+        da:da && dashAge < dashDodgeSeconds ? [da[0],round3(dashAge)] : 0,
         meditating:player.health.meditator?.player === player,
         ngRoots:player.health.meditator?.player === player ? player.spiritRoots?.rootIds : undefined,
         ...elementSnapshot(player,now),
@@ -2640,19 +2700,24 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         gd:guardRemaining > 0 ? 1 : undefined, gr:guardRemaining > 0 ? guardRemaining : undefined,
         sn:player.stunUntil > now ? 1 : undefined,
         sl:lungeAge < swordLungeDurationMs && player.stunUntil <= now && !player.health.deadUntil
-          ? [player.swordLunge.direction,lungeAge/1000,player.swordLunge.axis.x,player.swordLunge.axis.y] : undefined,
+          ? [player.swordLunge.direction,round3(lungeAge/1000),player.swordLunge.axis.x,player.swordLunge.axis.y] : undefined,
         sc:pose && poseAge>=0 && poseAge<castPoseDuration[pose.action]
-          ? [pose.action,pose.direction,poseAge] : undefined,
+          ? [pose.action,pose.direction,round3(poseAge)] : undefined,
         sd:pose?.action==='sword-domain' && poseAge<swordDomainTiming.busy
-          ? [pose.direction,poseAge] : undefined,
+          ? [pose.direction,round3(poseAge)] : undefined,
         j:player.caveMotion || age < jumpPoseTimeoutMs ? j : undefined,
-        jl:jl ? Math.max(0, jl - age / 1000) : undefined});
+        jl:jl ? round3(Math.max(0, jl - age / 1000)) : undefined};
+      // Bớt chữ số thập phân thừa trong gói gửi (vị trí 0,01 px, thời gian 1 ms).
+      if (Number.isFinite(entry.x)) entry.x = Math.round(entry.x*100)/100;
+      if (Number.isFinite(entry.y)) entry.y = Math.round(entry.y*100)/100;
+      const {look, lean} = splitPresenceLook(entry);
+      byMap.get(roomKey(player)).push({id:player.id, x:entry.x, y:entry.y, full:entry, lean, look:JSON.stringify(look)});
     }
     craneCapture.tick(now);
     const wildCranes=craneCapture.snapshot(craneMap),fish=craneCapture.snapshot(kunBranch.map);
     for (const [ws, player] of players) {
       if (towerRooms.active(ws) || ws.readyState !== ws.OPEN || !player.map) continue;
-      const others = (byMap.get(roomKey(player)) ?? []).filter(other => other.id !== player.id);
+      const others = visibleOthers(player, byMap.get(roomKey(player)) ?? []);
       const room=player.dungeonRoom;
       if (room && !batsByRoom.has(room)) batsByRoom.set(room,room.bats.map(bat=>bat.snapshot(now)));
       ws.send(JSON.stringify({t:'w', m:player.map, at:now, p:others,

@@ -34,7 +34,28 @@ export const swordsmanFiles = {
 
 // Costume and talisman sheets are 10-19 MB each once decoded, so a map only
 // loads the ones someone there wears. costume-art.js loads them on demand.
+export const lotusFiles = {
+  'lien-guard8': new URL('../../assets/characters/thanh-lien/guard8.webp',import.meta.url).href,
+  'lien-run': new URL('../../assets/characters/thanh-lien/run.webp',import.meta.url).href,
+  'lien-se': new URL('../../assets/characters/thanh-lien/se.webp',import.meta.url).href,
+  'lien-sw': new URL('../../assets/characters/thanh-lien/sw.webp',import.meta.url).href,
+  'lien-west': new URL('../../assets/characters/thanh-lien/west.webp',import.meta.url).href,
+  'lien-nw': new URL('../../assets/characters/thanh-lien/nw.webp',import.meta.url).href,
+  'lien-ns': new URL('../../assets/characters/thanh-lien/ns.webp',import.meta.url).href,
+  'lien-northEast': new URL('../../assets/characters/thanh-lien/northEast.webp',import.meta.url).href,
+  'lien-transition': new URL('../../assets/characters/thanh-lien/transition.webp',import.meta.url).href,
+  'lien-high': new URL('../../assets/characters/thanh-lien/high.webp',import.meta.url).href,
+  'lien-fight-e': new URL('../../assets/characters/thanh-lien/fight-e.webp',import.meta.url).href,
+  'lien-fight-se': new URL('../../assets/characters/thanh-lien/fight-se.webp',import.meta.url).href,
+  'lien-fight-s': new URL('../../assets/characters/thanh-lien/fight-s.webp',import.meta.url).href,
+  'lien-fight-sw': new URL('../../assets/characters/thanh-lien/fight-sw.webp',import.meta.url).href,
+  'lien-fight-w': new URL('../../assets/characters/thanh-lien/fight-w.webp',import.meta.url).href,
+  'lien-fight-nw': new URL('../../assets/characters/thanh-lien/fight-nw.webp',import.meta.url).href,
+  'lien-fight-n': new URL('../../assets/characters/thanh-lien/fight-n.webp',import.meta.url).href,
+  'lien-fight-ne': new URL('../../assets/characters/thanh-lien/fight-ne.webp',import.meta.url).href
+};
 export const costumeArtFiles = {
+  ...lotusFiles,
   talisman: new URL('../../assets/characters/phu-tu.webp', import.meta.url).href,
   azureMotion: new URL('../../assets/characters/lam-phong/chuyen-dong.webp', import.meta.url).href,
   azureAttack: new URL('../../assets/characters/lam-phong/chem.webp', import.meta.url).href,

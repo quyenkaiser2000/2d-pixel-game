@@ -21,7 +21,7 @@ function frameFor(rarity) {
 }
 
 function overheadFor(skin,local) {
-  return (skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
+  return (skin==='thanh-lien' ? 79 : skin && skin !== 'default' ? 55 : 49) + (local ? 5 : 0);
 }
 
 // Reserve the player's own plate first. Move only overlapping plates, keeping

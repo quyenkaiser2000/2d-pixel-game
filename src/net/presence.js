@@ -1,3 +1,4 @@
+import {mergePresenceLook} from './presence-look.js';
 import {drawConvergence,syncFiveElements} from '../effects/five-elements-fx.js';
 import {getArtifact,maxArtifactLevel} from '../characters/artifact-catalog.js';
 import {isMounted} from '../characters/mounts.js';
@@ -21,6 +22,7 @@ let socket, mapId, lastSent = 0, retry = 0, closed = false;
 let mapPreview=false,travelSequence=0,pendingTravel,positionCorrection,teleportAck;
 let sentSwing=-1, sentSwingAge=0;
 const remotes = new Map();             // id -> {state, shown, receivedAt}
+const looks = new Map();               // id -> tên, ngoại hình… đã nhận trong kết nối này (gói gọn chỉ gửi phần đổi)
 const swordPracticeListeners = new Set();
 const swordIntentListeners = new Set();
 
@@ -86,6 +88,8 @@ function connect() {
   const openedAt=Date.now();
   socket.addEventListener('open', () => {
     retry=0;
+    looks.clear();
+    socket.send(JSON.stringify({t:'caps',lean:1}));
     if (pendingTravel) socket.send(JSON.stringify(pendingTravel.packet));
     else if (mapId) socket.send(JSON.stringify({t:'map',m:mapId,preview:mapPreview || undefined}));
     if (kunRankingView) socket.send(JSON.stringify({t:'kun-ranking',view:kunRankingView}));
@@ -270,7 +274,8 @@ function connect() {
         socket.send(JSON.stringify({t:'arena-clock', m:arenaMap, sent:now}));
       }
     }
-    for (const state of data.p) {
+    for (const packed of data.p) {
+      const state = mergePresenceLook(looks, packed);
       seen.add(state.id);
       let remote = remotes.get(state.id);
       if (!remote) {

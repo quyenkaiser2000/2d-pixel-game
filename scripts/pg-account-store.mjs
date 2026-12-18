@@ -59,6 +59,19 @@ export function openPostgresAccountStore(db) {
     return character;
   }
 
+  // Ghi nhiều bảng trong một câu lệnh: mỗi bảng một insert nhiều dòng (giữ đúng thứ tự dòng cho cột ord), nối bằng with.
+  async function insertRows(q, tables) {
+    const params = [], statements = [];
+    for (const [table, columns, rows] of tables) {
+      if (!rows.length) continue;
+      const values = rows.map(row => '(' + row.map(value => '$' + params.push(value)).join(',') + ')').join(',');
+      statements.push(`insert into game.${table} (${columns}) values ${values}`);
+    }
+    if (!statements.length) return;
+    const last = statements.pop();
+    await q((statements.length ? 'with ' + statements.map((statement, index) => `w${index} as (${statement})`).join(', ') + ' ' : '') + last, params);
+  }
+
   async function writeProgress(q, id, revision, incoming, {allowRoots = false, selectedRoot, awaken = false, boundGifts=[]} = {}) {
     const rootChoice = await q('select map, objective from game.quest_progress where account_id = $1 and map in ($2,$3)', [id, primaryRootRow, convergenceRootRow]);
     const savedRoots = await rootsFor(q, id, rootChoice);
@@ -78,24 +91,24 @@ export function openPostgresAccountStore(db) {
       map=excluded.map, x=excluded.x, y=excluded.y, updated_at=now()`,
       [id, revision, tier, cultivation.progress, cultivation.breakthroughCount, cultivation.breakthroughPills,
         currency.linhThach, stored?.map ?? null, stored?.x ?? null, stored?.y ?? null]);
-    for (const table of ['inventory', 'equipment', 'skills', 'quest_progress']) {
-      await q(`delete from game.${table} where account_id = $1`, [id]);
-    }
-    for (const [material, quantity] of inventoryRows(equipment)) {
-      if (quantity) await q('insert into game.inventory (account_id, material, quantity) values ($1,$2,$3)', [id, material, quantity]);
-    }
+    // Xóa rồi ghi lại bốn bảng chỉ trong hai lượt gọi (trước đây mỗi món, mỗi chiêu là một lượt).
+    await q(`with d0 as (delete from game.inventory where account_id = $1),
+      d1 as (delete from game.equipment where account_id = $1),
+      d2 as (delete from game.skills where account_id = $1)
+      delete from game.quest_progress where account_id = $1`, [id]);
     const slots = new Map(Object.entries(equipment.equipped).map(([slot, item]) => [item, slot]));
-    for (const item of equipment.inventory) {
-      await q('insert into game.equipment (account_id, item, enhancement, slot) values ($1,$2,$3,$4)',
-        [id, item, equipment.enhancements[item] ?? 0, slots.get(item) ?? null]);
-    }
-    for (const skill of skills.learned) {
-      const index = skills.slots.indexOf(skill);
-      await q('insert into game.skills (account_id, skill, slot) values ($1,$2,$3)', [id, skill, index === -1 ? null : index + 1]);
-    }
-    for (const [map, objective] of questRows(journeys, cultivation.initiation, spiritRoots, skills.sword, tower)) {
-      await q('insert into game.quest_progress (account_id, map, objective) values ($1,$2,$3)', [id, map, objective]);
-    }
+    await insertRows(q, [
+      ['inventory', 'account_id, material, quantity',
+        [...inventoryRows(equipment)].filter(([, quantity]) => quantity).map(([material, quantity]) => [id, material, quantity])],
+      ['equipment', 'account_id, item, enhancement, slot',
+        equipment.inventory.map(item => [id, item, equipment.enhancements[item] ?? 0, slots.get(item) ?? null])],
+      ['skills', 'account_id, skill, slot', skills.learned.map(skill => {
+        const index = skills.slots.indexOf(skill);
+        return [id, skill, index === -1 ? null : index + 1];
+      })],
+      ['quest_progress', 'account_id, map, objective',
+        [...questRows(journeys, cultivation.initiation, spiritRoots, skills.sword, tower)].map(([map, objective]) => [id, map, objective])]
+    ]);
     if (spiritRoots.awakened && (!savedRoots.awakened || allowRoots)) {
       for (const [index, rootId] of spiritRoots.rootIds.entries()) {
         if (savedRoots.rootIds.includes(rootId)) continue;
@@ -386,7 +399,10 @@ export function openPostgresAccountStore(db) {
 /* Kết nối Supabase bằng thư viện `postgres`. Dùng chuỗi "Session pooler" hoặc "Transaction pooler". */
 export async function connectPostgres(url) {
   const {default: postgres} = await import('postgres');
-  const sql = postgres(url, {prepare:false, max:5, idle_timeout:30, ssl:'require'});
+  // Mỗi lần lưu, nhận đồ hay vận công giữ một kết nối suốt giao dịch. Mặc định 10, dưới giới hạn
+  // Supavisor của gói miễn phí; đổi bằng biến môi trường PG_POOL_MAX nếu cần.
+  const max = Math.min(40, Math.max(1, Number.parseInt(process.env.PG_POOL_MAX ?? '', 10) || 10));
+  const sql = postgres(url, {prepare:false, max, idle_timeout:30, ssl:'require'});
   const wrap = runner => (text, params = []) => runner.unsafe(text, params);
   return {
     query:wrap(sql),

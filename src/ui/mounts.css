@@ -631,3 +631,21 @@ span.mount-slot-icon { font-size: 1.35rem }
   justify-content: space-between;
 }
 .mount-variants select { min-width: 0; max-width: 76%; }
+
+.mount-panel .kit-select {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  gap: 8px;
+  color: var(--mount-jade);
+}
+.mount-panel .kit-select select {
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #638f86;
+  border-radius: 4px;
+  background: #102832;
+  color: #f2dfaf;
+  font: inherit;
+}
+.mount-panel .mount-card:has(.kit-select) button { white-space: normal; text-align: left }

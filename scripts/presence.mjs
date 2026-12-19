@@ -2418,7 +2418,7 @@ export function attachPresence(server, identify, persistence, {movementLimit = t
         }
       }
       if (spiritLink!==undefined) {
-        if (player.linkState && (!spiritLink?.enabled || player.spiritLink?.id!==spiritLink.id)) {
+        if (player.linkState && (!spiritLink?.enabled || player.spiritLink?.id!==spiritLink.id || player.spiritLink?.suit!==spiritLink.suit)) {
           player.linkState={ready:player.linkState.ready};
         }
         player.spiritLink=spiritLink;

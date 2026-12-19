@@ -1,3 +1,4 @@
+import {loadout} from './beast-gear.js';
 import {craneXpThresholds} from './crane.js';
 import {defaultAnimal,groundBranches,mountStableSlots} from './mount-stable.js';
 import {growth} from './spirit-growth.js';
@@ -23,11 +24,12 @@ export function contribution(player,a,base,secondary=false) {
   const strength=.064+.034*(a.tier-1)+.0012*(levelOf(a)-1)+.007*s.grade+
     ((a.bond??0)+s.heart)/50000+.005*s.trial;
   const points=available(a,s)<0?traitsZero:s.values;
+  const kit=loadout(player,a,kind);
   const bonus=keys.map((key,i)=>{
     const pathBonus=(s.path===1&&i===0)||(s.path===2&&i===1) ? .15 : 0;
     const specialization=[[],[0],[1,2],[3,4]][s.gift].includes(i) ? .12 : 0;
     const factor=specialization+weights[kind][i]*(.85+s.aptitude[i]/400+pathBonus)+points[i]/500;
-    return Math.round(base[key]*Math.min(.18,strength*factor*rate/100));
+    return Math.round(base[key]*(Math.min(.18,strength*factor*rate/100)+Math.min(.10,kit.stats[i]/1000)*rate/100));
   });
   return {rate,bonus,kind};
 }

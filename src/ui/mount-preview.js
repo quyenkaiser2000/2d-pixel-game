@@ -1,3 +1,4 @@
+import {drawBeast} from '../characters/beast-frames.js';
 import {paths} from '../characters/spirit-growth.js';
 import {seal} from './spirit-art.js';
 import {riderFiles} from '../characters/costume-art.js';
@@ -106,7 +107,8 @@ export function bindMountPreview(panel) {
     ctx.clearRect(0,0,w,h);
     // Leave the front of the ground seal visible below the hooves.
     ctx.setTransform(scale,0,0,scale,w/2,h*(tiger ? .82 : kunFiles[mount.id] ? .74 : deer && rank>=3 ? .83 : .88));
-    if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
+    if (path) drawBeast(ctx,atlases,actor,tiger?'tiger':deer?'deer':crane?'crane':'kun',rank,time,reduced.matches,rider.checked);
+    else if (crane) drawCrane(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
@@ -190,12 +192,13 @@ export function bindMountPreview(panel) {
       : tiger ? [tigerAtlasNames[rank-1],'tigerEffects','tigerRiders']
       : deer ? [deerAtlasNames[rank-1],'deerEffects','deerIdleRiders','craneRiders','craneDiagonalRiders'] :
         kunFiles[next.id] ? [next.id,'deerIdleRiders','craneRiders'] : ['conSwim','deerIdleRiders','craneRiders','conCrest'];
+    if(rank>=4) for(const name of ['craneRiders','craneDiagonalRiders','deerIdleRiders']) if(!names.includes(name)) names.push(name);
     if (crane && rank>=3) names.push('craneEffects');
     if (next.id==='tien-loc') names.push('tienDeerDown');
     if (deer && rank>=3) names.push('deerFormations');
     try {
       const riderArt=riderFiles(player);
-      const images=await loadAtlases({...riderArt,...Object.fromEntries(names.map(name=>[name,kunFiles[name]??(tiger?tigerFiles:mountFiles)[name]]))});
+      const images=await loadAtlases({...riderArt,...Object.fromEntries(names.map(name=>[name,kunFiles[name]??tigerFiles[name]??mountFiles[name]]))});
       if (ticket!==generation) return;
       if (!crane && !deer && !tiger) {
         con=createConRenderer(ctx,images);

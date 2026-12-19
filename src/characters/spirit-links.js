@@ -1,3 +1,4 @@
+import {loadout} from './beast-gear.js';
 import {linkedPair} from './resonance.js';
 import {groundBranches} from './mount-stable.js';
 import {growth} from './spirit-growth.js';
@@ -13,8 +14,9 @@ export function spiritLink(player) {
   if (!a || a.tier<3) return null;
   const kind=groundBranches.find(b=>player.journeys[b.journey]?.slots?.includes(a))?.kind??'crane';
   const s=growth(a);
-  return {id:a.id,kind,path:s.path,rank:s.rank,tier:a.tier,enabled:s.auto!==false,
-    poise:(kind==='tiger'?5:2)+s.trial,insight:Math.round(s.aptitude[4]+s.values[4]/3)};
+  const {suit}=loadout(player,a,kind);
+  return {id:a.id,kind,suit,path:s.path,rank:s.rank,tier:a.tier,enabled:s.auto!==false,
+    poise:(kind==='tiger'?5:2)+s.trial+(suit===0&&s.auto!==false?5:0),insight:Math.round(s.aptitude[4]+s.values[4]/3)};
 }
 export function linkType(cast) {
   if (cast?.swordId==='kiem-khi') return cast.index===2?1:0;

@@ -16,7 +16,7 @@ export function linkedStrike(player,cast,target,now,multiplier,pvp=false) {
   if (state.owner!==link.id || now>=state.until) state.stacks=0;
   state.owner=link.id;
   state.until=now+4500;
-  state.ready=now+(type===0?300:1200);
+  state.ready=now+(type===0?300:1200)*(link.suit===2 ? .8 : 1);
   const factor=(1+link.rank*.025+link.insight/1000)*(pvp ? .5:1);
   const stacks=state.stacks;
   state.stacks=type===0?Math.min(2,stacks+1):0;
@@ -36,6 +36,15 @@ export function linkedStrike(player,cast,target,now,multiplier,pvp=false) {
       state.shield=player.stats.maxHp*.02*factor;
       state.shieldUntil=now+4500;
     }
+  }
+  if (type>0) {
+    if (link.suit===0) bonus+=.05;
+    if (link.suit===1) {
+      state.shield=player.stats.maxHp*(.04+(link.kind==='kun'&&type>=2 ? .02 : 0))*factor;
+      state.shieldUntil=now+4500;
+    }
+    if (link.suit===2 && !pvp) (player.daoProcs??=[]).push({reduceDashMs:200,x:target.x,y:target.y,targetId:target.id});
+    if (link.suit===3 && player.health?.hp>0) player.health.hp=Math.min(player.stats.maxHp,player.health.hp+player.stats.maxHp*.02*factor);
   }
   const focus=link.kind==='deer'?player.state:target;
   if (Number.isFinite(focus?.x) && Number.isFinite(focus?.y)) {

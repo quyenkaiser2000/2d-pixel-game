@@ -1,3 +1,5 @@
+import {restoreArmory} from './beast-gear.js';
+import {mountStableSlots} from './mount-stable.js';
 import {kunBranch} from './kun.js';
 import {tigerJourney,restoreTigerRoster} from './tiger.js';
 import {craneJourney,restoreCraneRoster} from './crane.js';
@@ -98,6 +100,7 @@ export function restorePlayer(save, legacySkills, {character, onSpiritRootsAwake
   if (tiger) player.journeys[tigerJourney]=tiger;
   const kun=kunBranch.restoreRoster(save?.journeys?.kun,stable,deer,tiger);
   if (kun) player.journeys.kun={...kun,legacy:save.journeys.kun.legacy===true};
+  if (save?.journeys?.armory) player.journeys.armory=restoreArmory(save.journeys.armory,mountStableSlots(player));
   if (sect) player.journeys['tong-mon'] = {
     ...Object.fromEntries(sectJourneyFlags.map(key => [key, sect[key] === true])),
     herbs: entries(sect.herbs, ['thanh-diep', 'ngoc-lo', 'xich-chi']),

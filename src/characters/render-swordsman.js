@@ -1,3 +1,4 @@
+import {drawBeast} from './beast-frames.js';
 import {drawLinkPulse} from './spirit-sprites.js';
 import {seal} from '../ui/spirit-art.js';
 import {groundByMount} from './mount-stable.js';
@@ -304,16 +305,16 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       ctx.restore();
     }
     if (hero.craneEscort && mountArtReady(atlases,craneMounts[0].id)) drawCraneEscort(ctx,atlases,hero,now,reducedEffects.matches);
-    if (!hit && drawMount && isMounted(hero.mounted) && kunReady(atlases,hero.mounted) && !hero.ko && hero.hp > 0 &&
-        mountArtReady(atlases,hero.mounted) &&
-        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))) {
+    const branch=groundByMount(hero.mounted);
+    const animal=isCrane(hero.mounted)?activeCraneRecord(hero.player):branch?.activeRecord(hero.player);
+    const tier=(branch?.mountIds.indexOf(hero.mounted)??craneMounts.findIndex(m=>m.id===hero.mounted))+1;
+    hero.ridePath=tier>=4?(hero.remoteRidePath??animal?.spirit?.path??0):0;
+    if (!hit && drawMount && isMounted(hero.mounted) && !hero.ko && hero.hp>0 &&
+        (hero.ridePath || (kunReady(atlases,hero.mounted) && mountArtReady(atlases,hero.mounted) &&
+        (!isTiger(hero.mounted) || tigerReady(atlases,hero.mounted,true))))) {
       ctx.globalAlpha *= opacity();
-      if (hero.remoteRidePath!==undefined) hero.ridePath=hero.remoteRidePath;
-      else {
-        const animal=isCrane(hero.mounted)?activeCraneRecord(hero.player):groundByMount(hero.mounted)?.activeRecord(hero.player);
-        hero.ridePath=animal?.tier>=4?animal.spirit?.path??0:0;
-      }
-      if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
+      if (hero.ridePath) drawBeast(ctx,atlases,hero,branch?.kind??'crane',tier,now,reducedEffects.matches);
+      else if (isCrane(hero.mounted)) drawCrane(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);

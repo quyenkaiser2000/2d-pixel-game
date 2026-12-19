@@ -1,3 +1,4 @@
+import {gearView} from './beast-gear.js';
 import {arenaView,portraits} from './spirit-arena.js';
 import {challenge} from '../characters/spirit-trials.js';
 import {links} from '../characters/spirit-links.js';
@@ -509,6 +510,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
     }
   }
 
+  const showKit=gearView({act,card,command,element,fact,perform,render,controls});
   function gearPage(bird,stock,isActive) {
     for (const gear of craneGear) {
       const rank=bird.gear[gear.id]??0,equipped=bird.gearOn.includes(gear.id);
@@ -919,6 +921,7 @@ export function bindMountPanel(panel,{toggleMount,craneGuide,groundGuide,craneAc
 
     const focused=controls.contains(document.activeElement)?document.activeElement?.dataset.mountKey:undefined;
     controls.replaceChildren();
+    if (tab==='gear' && animal && !inspecting) showKit(hero.player,animal,branch,isActive);
     if (bird && !isActive) {
       const hint=element('p',ridingSpecies
         ?'Có thể triệu Hạc này ở mục Kỹ năng. Xuống thú để đổi Hạc đang quản lý.'

@@ -56,7 +56,7 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
     base=new Image();
     base.src=new URL('../../assets/effects/lotus-base.png',import.meta.url).href;
     flower=new Image();
-    flower.src=new URL('../../assets/effects/lotus-flight.png',import.meta.url).href;
+    flower.src=new URL('../../assets/effects/lotus-flight.png?v=2',import.meta.url).href;
   }
   const style=lotusStyles[level-1];
   if(!flower.naturalWidth || !base.naturalWidth || !style) return;
@@ -65,6 +65,8 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.save();
+  ctx.translate(0,1);
+  ctx.scale(1.38,1.22);
   ctx.globalAlpha*=.84;
   ctx.drawImage(seal(style,frame),-44,-2,88,40);
   if(level>=3) ctx.drawImage(seal(style,(48-frame)%48),-35,3,70,32);
@@ -83,15 +85,15 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
   // The painted base completes a full turn in 32 seconds. Only the
   // eightfold seal repeats every 4 seconds; the seat stays stationary.
   ctx.save();
-  ctx.translate(0,3);
+  ctx.translate(0,5);
   ctx.scale(1,.46);
   ctx.rotate((tick%384)*tau/384);
-  ctx.drawImage(base,0,(level-1)*160,160,160,-39,-39,78,78);
+  ctx.drawImage(base,0,(level-1)*160,160,160,-53,-53,106,106);
   ctx.restore();
-  ctx.drawImage(flower,0,(level-1)*68,144,68,-31,-21,62,28);
+  drawSeat(ctx,level);
   for(let i=0;i<4+2*level;i++) {
     const a=tau*i/(4+2*level)+time*(level===5?-.34:.4);
-    const x=Math.round(Math.cos(a)*38),y=Math.round(Math.sin(a)*13-2);
+    const x=Math.round(Math.cos(a)*51),y=Math.round(Math.sin(a)*18-2);
     if(level>=2 && i%2) petal(ctx,x,y,style);
     else {
       ctx.fillStyle=style.light;
@@ -102,11 +104,33 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
   }
   if(level>=4) for(let i=0;i<12;i++) {
     const p=(time*.48+i/12)%1;
-    const x=(i%2?1:-1)*(25+Math.cos(i*15+5*p)*7);
+    const x=(i%2?1:-1)*(39+Math.cos(i*15+5*p)*7);
     ctx.save();
     ctx.globalAlpha*=Math.sin(p*Math.PI);
     petal(ctx,x,9-38*p,style);
     ctx.restore();
   }
+  ctx.restore();
+}
+
+// The cushion and its front lip share the same pixel grid.
+function drawSeat(ctx,level) {
+  ctx.drawImage(flower,0,(level-1)*92,240,92,-48,-27,96,36.8);
+}
+
+export function drawLotusFront(ctx,level) {
+  if (!flower?.naturalWidth || !base?.naturalWidth) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  // Reveal only the painted tip in front of the rider's lap.
+  ctx.beginPath();
+  ctx.moveTo(-7,-.4);
+  ctx.lineTo(-1.4,-4);
+  ctx.lineTo(0,-5.4);
+  ctx.lineTo(1.4,-4);
+  ctx.lineTo(7,-.4);
+  ctx.closePath();
+  ctx.clip();
+  drawSeat(ctx,level);
   ctx.restore();
 }

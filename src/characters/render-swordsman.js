@@ -1,5 +1,5 @@
 import {drawRobe,robeSheets} from './robe-poses.js';
-import {drawLotusFlight} from '../effects/lotus-flight.js';
+import {drawLotusFlight,drawLotusFront} from '../effects/lotus-flight.js';
 import {equippedFlightLevel,equippedFlightId,lotusId} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
@@ -432,7 +432,14 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
     else if (onLotus && flightArt?.seat) {
-      drawRobe(ctx,flightArt,flightDirection,'seat',0,0,-5.5/spriteScale);
+      ctx.scale(1/spriteScale,1/spriteScale);
+      ellipse(ctx,'#07252f50',0,-4,18,2.5);
+      ellipse(ctx,'#03192c80',0,-4,13,1.5);
+      ctx.save();
+      ctx.scale(spriteScale,spriteScale);
+      drawRobe(ctx,flightArt,flightDirection,'seat',0,0,-3.7/spriteScale);
+      ctx.restore();
+      drawLotusFront(ctx,flightLevel);
     } else if (flightArt?.flight) {
       drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {

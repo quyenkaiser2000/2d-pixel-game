@@ -116,7 +116,8 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       ctx.setTransform(2,0,0,2,0,0);
       if (flight) {
         ctx.translate(reduced?120:100+age*30,100);
-        ctx.scale(1.9,1.9);
+        const scale=id===lotusId ? 1.5 : 1.9;
+        ctx.scale(scale,scale);
         (id===lotusId?drawLotusFlight:drawWindSword)(ctx,1,reduced?0:age,level,true);
       } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
       ctx.resetTransform();

@@ -1,5 +1,5 @@
-import {drawRobe,robeSheets,robeView} from './robe-poses.js';
-import {drawLotusFlight,drawLotusFront} from '../effects/lotus-flight.js';
+import {drawRobe,robeSheets} from './robe-poses.js';
+import {drawLotusFlight} from '../effects/lotus-flight.js';
 import {equippedFlightLevel,equippedFlightId,lotusId} from './artifact-catalog.js';
 import {drawWindSword} from '../effects/wind-sword.js';
 import {drawPetReadout} from '../effects/pet-readout.js';
@@ -385,7 +385,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     const sword=!hero.bodyStance && !hero.talismanStance;
     const casting=sword && !hero.meditating && !hero.ko && !hero.stunned && !dash.active &&
       hero.jumpProgress===undefined && fight.index<0 ? combat.spiritCasterPose?.() : undefined;
-    const hover=onLotus ? 18+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
+    const hover=onLotus ? 23+Math.sin(t*2)*1.25 : 10+Math.sin(t*4);
     const height=flying ? hover : bodyPose?.lift ?? casting?.height ?? hero.jumpHeight ?? 0;
     if (flying) hero.flightLift=height;
     if (height>0) {
@@ -432,7 +432,7 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     if(sword&&lotusReady()) lotus.draw(now,walkLift,casting,hit);
     else if (showHitPose) drawHitPose(hit,age,remaining,now*1000-hit.flashAt,reducedEffects.matches,visibleSwordVisual());
     else if (onLotus && flightArt?.seat) {
-      drawRobe(ctx,flightArt,flightDirection,'seat',0,0,[4,4,3,2,2][robeView(flightDirection)]);
+      drawRobe(ctx,flightArt,flightDirection,'seat',0,0,-5.5/spriteScale);
     } else if (flightArt?.flight) {
       drawRobe(ctx,flightArt,flightDirection,'flight',0,0,-.65);
     } else if (dash.active && dash.swordLunge) {
@@ -451,7 +451,6 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
     // A talisman fighter is drawn in the sword look until its sheet loads.
     else drawSwordsman(now,walkLift,casting);
     ctx.restore();
-    if (onLotus && flightArt?.seat && !showHitPose && robeView(flightDirection)>=3) drawLotusFront(ctx,flightLevel);
     if (hit && !showHitPose && !hit.down && age<75 && !reducedEffects.matches) {
       // A glancing hit marks contact without hiding a cast or restarting a slash.
       const x=-hit.axis.x*7, y=-20-hit.axis.y*5;

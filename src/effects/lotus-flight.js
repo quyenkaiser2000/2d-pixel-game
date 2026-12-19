@@ -7,7 +7,7 @@ export const lotusStyles=[
   {name:'Hồng Liên',light:'#ffbfde',dark:'#bb285e'},
   {name:'Kim Liên Song Trận',light:'#fff398',dark:'#b27013'}
 ];
-let flower;
+let flower,base;
 const tau=Math.PI*2;
 // Rasterize in half units. Rotate in the ground plane before foreshortening.
 // Eight identical sectors repeat every 4 seconds at 12 fps.
@@ -53,18 +53,21 @@ function petal(ctx,x,y,style) {
 
 export function drawLotusFlight(ctx,direction,time,level,moving) {
   if(!flower) {
+    base=new Image();
+    base.src=new URL('../../assets/effects/lotus-base.png',import.meta.url).href;
     flower=new Image();
     flower.src=new URL('../../assets/effects/lotus-flight.png',import.meta.url).href;
   }
   const style=lotusStyles[level-1];
-  if(!flower.naturalWidth || !style) return;
-  const frame=Math.floor(time*12)%48;
+  if(!flower.naturalWidth || !base.naturalWidth || !style) return;
+  const tick=Math.floor(time*12);
+  const frame=tick%48;
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.save();
   ctx.globalAlpha*=.84;
-  ctx.drawImage(seal(style,frame),-44,-7,88,40);
-  if(level>=3) ctx.drawImage(seal(style,(48-frame)%48),-35,-1,70,32);
+  ctx.drawImage(seal(style,frame),-44,-2,88,40);
+  if(level>=3) ctx.drawImage(seal(style,(48-frame)%48),-35,3,70,32);
   ctx.restore();
   if(moving) {
     const {x,y}=directions[direction]??directions[2];
@@ -77,11 +80,15 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
       ctx.restore();
     }
   }
-  if(level===5) {
-    // The lower crown breathes independently of the top seat.
-    ctx.drawImage(flower,0,272,144,68,-30,Math.round(-6+Math.sin(time*2)),60,24);
-  }
-  ctx.drawImage(flower,0,(level-1)*68,144,68,-36,-19,72,34);
+  // The painted base completes a full turn in 32 seconds. Only the
+  // eightfold seal repeats every 4 seconds; the seat stays stationary.
+  ctx.save();
+  ctx.translate(0,3);
+  ctx.scale(1,.46);
+  ctx.rotate((tick%384)*tau/384);
+  ctx.drawImage(base,0,(level-1)*160,160,160,-39,-39,78,78);
+  ctx.restore();
+  ctx.drawImage(flower,0,(level-1)*68,144,68,-31,-21,62,28);
   for(let i=0;i<4+2*level;i++) {
     const a=tau*i/(4+2*level)+time*(level===5?-.34:.4);
     const x=Math.round(Math.cos(a)*38),y=Math.round(Math.sin(a)*13-2);
@@ -101,14 +108,5 @@ export function drawLotusFlight(ctx,direction,time,level,moving) {
     petal(ctx,x,9-38*p,style);
     ctx.restore();
   }
-  ctx.restore();
-}
-
-// Repaint the near rim over boots facing away from the camera.
-export function drawLotusFront(ctx,level) {
-  if(!flower?.naturalWidth) return;
-  ctx.save();
-  ctx.imageSmoothingEnabled=false;
-  ctx.drawImage(flower,0,(level-1)*68+26,144,42,-36,-6,72,21);
   ctx.restore();
 }

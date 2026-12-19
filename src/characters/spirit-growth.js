@@ -10,7 +10,11 @@ export function growth(animal) {
   const values=traits.map((_,i)=>limit(s.values?.[i],147));
   const aptitude=traits.map((_,i)=>limit(s.aptitude?.[i],100)||
     Math.min(100,35+limit(animal.potential?.[i%4]-480,64)+(i===4?1:0)));
-  return {gift:limit(s.gift,3),values,aptitude,grade:limit(s.grade,6),path:animal.tier>=4?limit(s.path,2):0,
+  const ranks=Object.fromEntries((animal.skills??[]).filter(id=>typeof id==='string' && /^[a-z-]+$/.test(id))
+    .map(id=>[id,limit(s.ranks?.[id],9)]));
+  const q=s.quest;
+  const quest=q && Number.isSafeInteger(q.deadline)?{step:limit(q.step,6),answer:limit(q.answer,2),deadline:q.deadline}:undefined;
+  return {ranks,threshold:limit(s.threshold,3),...(quest?{quest}:{}),auto:s.auto!==false,gift:limit(s.gift,3),values,aptitude,grade:limit(s.grade,6),path:animal.tier>=4?limit(s.path,2):0,
     heart:limit(s.heart,900),rank:limit(s.rank,9),linked:s.linked===true,
     lock:limit(s.lock,5),trial:limit(s.trial,4)};
 }

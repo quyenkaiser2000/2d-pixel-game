@@ -1,3 +1,4 @@
+import {spiritLink} from '../src/characters/spirit-links.js';
 import {rankings} from './realm-ranking.mjs';
 import {kunBranch} from '../src/characters/kun.js';
 import {tigerProfile,wildTigerSite} from '../src/characters/tiger.js';
@@ -45,6 +46,7 @@ export function publicProfile(progress) {
     marketOpen:['bell','done'].includes(player.journeys['vong-trieu']?.stage),
     spiritRoots:player.spiritRoots,
     otherCompanion:otherCompanion(player),
+    spiritLink:spiritLink(player),
     crane:craneProfile(player)??null,
     deer:deerProfile(player)??null,
     kun:kunBranch.profile(player)??null,legacyCon:player.journeys.kun?.legacy===true,

@@ -1,3 +1,6 @@
+import {seal} from '../ui/spirit-art.js';
+import {groundByMount} from './mount-stable.js';
+import {activeCraneRecord} from './crane.js';
 import {playerScale} from './player-scale.js';
 import {createLotusRenderer} from './thanh-lien/renderer.js';
 import {prepareRite,riteFrame,drawBreakthrough} from '../effects/breakthrough.js';
@@ -308,6 +311,12 @@ export function createSwordsmanRenderer(ctx, atlases, hero, combat, {reducedEffe
       else if (isTiger(hero.mounted)) drawTiger(ctx,atlases,hero,now,reducedEffects.matches);
       else if (isDeer(hero.mounted)) drawDeer(ctx,atlases,hero,now,reducedEffects.matches);
       else drawMount(hero, now, reducedEffects.matches);
+      if (hero.player?.journeys) {
+        const branch=groundByMount(hero.mounted);
+        const animal=branch?.activeRecord(hero.player)??(isCrane(hero.mounted)?activeCraneRecord(hero.player):null);
+        if (animal?.spirit?.path) seal(ctx,branch?.kind==='kun'?'con':branch?.kind??'crane',
+          animal.spirit.path,reducedEffects.matches?0:now,0);
+      }
       ctx.restore();
       if (drawSpirit) combat.drawSpiritEffects?.(ctx,project,'front');
       return;

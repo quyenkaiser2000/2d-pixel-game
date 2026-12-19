@@ -1,3 +1,4 @@
+import {seal} from './spirit-art.js';
 import {riderFiles} from '../characters/costume-art.js';
 import {drawTiger} from '../characters/tiger-art.js';
 import {drawCrane} from '../characters/crane-flight-art.js';
@@ -26,6 +27,8 @@ export function bindMountPreview(panel) {
   const rider=panel.querySelector('[data-mount-rider]');
   const ctx=surface.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let path=0,burstUntil=0;
+  function celebrate(){burstUntil=performance.now()+1500; play();}
   let rank, mount, actor, atlases, con, request, visible=false, direction=0, since, generation=0, loading=false;
   let width=0,height=0;
 
@@ -94,6 +97,7 @@ export function bindMountPreview(panel) {
     else if (tiger) drawTiger(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else if (deer) drawDeer(ctx,atlases,actor,time,reduced.matches,rider.checked);
     else con(actor,time,reduced.matches,rider.checked);
+    seal(ctx,tiger?'tiger':crane?'crane':deer?'deer':'con',path,reduced.matches?0:time,Math.max(0,(burstUntil-now)/1500));
     if (surface.hidden) surface.hidden=false;
     if (!pending.hidden) pending.hidden=true;
     if (!reduced.matches || mode==='fly' && age<.34) play();
@@ -121,6 +125,8 @@ export function bindMountPreview(panel) {
   }).observe(stage);
 
   async function show(next, player, bird) {
+    path=bird?.spirit?.path??0;
+    if (reduced.matches) play();
     if (mount?.id===next?.id && (!next || actor?.player===player && rank===(bird?.tier??0) && (atlases || loading))) {
       if (actor) actor.craneRibbon=Boolean(bird?.ribbon);
       return;
@@ -181,5 +187,5 @@ export function bindMountPreview(panel) {
       if (ticket===generation) loading=false;
     }
   }
-  return {show};
+  return {show,celebrate};
 }

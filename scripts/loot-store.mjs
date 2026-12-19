@@ -1,4 +1,5 @@
-import {trainSpirit} from './spirit-training.mjs';
+import {recipes} from '../src/characters/spirit-growth.js';
+import {spiritAction} from './spirit-trials.mjs';
 import {isCraneProof,recordCraneHunt,findCraneProof,retireCraneProofs} from './crane-proof-store.mjs';
 import {kheDrillSite,nearKheDrill} from '../src/maps/khe-truc-drill.js';
 import {sharedPveMaps} from '../src/maps/shared-pve.js';
@@ -100,6 +101,11 @@ export function* putLoot(accountId,eventId,sourceId,now,windowKey,{markerOnly=fa
     if (Number(row.total)>=source.limit) return;
   }
   const gifts=markerOnly?[]:rollLoot(source).map(gift=>mutant ? {...gift,count:gift.count*2} : gift);
+  const drop=mutant?4:({'tuyet-lang':6,'ice-boss':7,'kun-boss':8})[sourceId];
+  if (!markerOnly && Number.isInteger(drop)) {
+    const item=recipes[drop];
+    gifts.push({id:item.id,name:item.label,count:1});
+  }
   yield query('insert into @loot_receipts (account_id,event_id,source,window_key,rolled_at,claimed_at,gifts) values (?,?,?,?,?,?,?)',
     accountId,eventId,sourceId,windowKey,now,gifts.length?null:now,JSON.stringify(gifts));
   // Nhật Vụ: chỉ phần thưởng máy chủ vừa ghi mới được tính tiến độ (đúng một lần cho mỗi sự kiện).
@@ -236,7 +242,7 @@ export function* applyLoot(accountId,saved,{action,id,ids,revision,live,targetId
   if ((branch || action==='crane') && typeof id==='string' && id.startsWith('spirit-')) {
     const animal=branch?branch.activeRecord(player):activeCraneRecord(player);
     if (!animal || animal.id!==birdId) return failure('Hãy chọn lại Linh Thú.');
-    const result=trainSpirit(player,animal,action,branch,id.slice(7));
+    const result=spiritAction(player,animal,action,branch,id.slice(7),now);
     if (result.error) return failure(result.error);
     ({gifts,message}=result);
   } else if (action==='crane') {

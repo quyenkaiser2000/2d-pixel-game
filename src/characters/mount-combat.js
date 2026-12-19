@@ -112,6 +112,11 @@ export function kunHit(player,dealt,now) {
 export function absorbCraneShield(player,damage,at) {
   let absorbed=Object.values(player.mountEffects??{}).some(effect=>
     effect.id==='con-bang-ngu-hai' && effect.started<=at && at<effect.until)?Math.floor(damage*.25):0;
+  const link=player.linkState;
+  if (link?.shield>0 && link.until>at && link.owner===player.spiritLink?.id) {
+    const blocked=Math.min(damage-absorbed,link.shield);
+    absorbed+=blocked; link.shield-=blocked;
+  }
   for (const slot of slots) {
     const effect=player.mountEffects?.[slot];
     if (!effect?.shield || at<effect.started || at>=effect.until) continue;
@@ -179,12 +184,17 @@ export function createMountCombat() {
     for (const slot of slots) {
       const pet=equipped(player,slot);
       if (!pet || timer(player,slot,pet.animal)?.readyAt>now) continue;
+      const threshold=[1,.75,.5,.25][pet.animal.spirit?.threshold??0];
+      if (threshold<1 && player.health.hp>player.stats.maxHp*threshold) continue;
       if (pet.skill.id==='con-bang-ngu-hai' && player.health.hp>=player.stats.maxHp*.35) continue;
       const effect=makeEffect(player,pet,now);
       if (pet.animal.spirit?.path) effect.path=pet.animal.spirit.path;
       (player.mountEffects??={})[slot]=effect;
       const rank=pet.animal.spirit?.rank??0;
-      const duration=Math.round(effect.cooldown*(1-rank*.01));
+      const trained=pet.animal.spirit?.ranks?.[pet.skill.id]??0;
+      const milestones=Number(trained>=2)+Number(trained>=5)+Number(trained===9);
+      effect.until+=trained*60+milestones*120;
+      const duration=Math.round(effect.cooldown*(1-rank*.01-trained*.005));
       const entry={accountId:player.accountId,readyAt:now+duration,duration};
       for (const key of keys(player,slot,pet.animal)) timers.set(key,entry);
       if (effect.id==='thanh-phong') cleanse=true;

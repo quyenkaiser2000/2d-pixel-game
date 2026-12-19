@@ -155,7 +155,7 @@ export function createKunBoss({onHitPlayer,onResult=()=>{},onDamage=()=>{},onDef
     if (!state.hp) return;
     const dealt=Math.min(state.hp,damage);
     state.hp=Math.max(0,state.hp-damage);
-    if (drainGuard(state,dealt)) {
+    if (drainGuard(state,dealt*(1+(player.spiritLink?.poise??0)/100))) {
       attack=registered=undefined;
       phase('broken',now,2000);
     }

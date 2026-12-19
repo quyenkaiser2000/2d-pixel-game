@@ -1,3 +1,4 @@
+import {linkedStrike} from './spirit-links.mjs';
 import {
   createDaoState, daoActive, daoDefense, daoImpact, daoRangeScale, daoStatus,
   releaseDaoGuard, startDaoCast, tickDao
@@ -26,7 +27,9 @@ export const swordAreaScale=player=>daoRangeScale(options(player));
 
 // Only enter this path AFTER the target has validated reach, lifetime and line of sight.
 // All pulses of a cast share the same object, even when it hits players and monsters.
-export function swordOffense(player,cast,target,multiplier,now,critical=false,noCrit=false) {
+export function swordOffense(player,cast,target,multiplier,now,critical=false,noCrit=false,pvp=true) {
+  multiplier=linkedStrike(player,cast,target,now,multiplier,pvp);
+  if (player.daoProcs?.length) stateOf(player);
   if (!cast?.swordId || (!player.sword?.dao && !skills.has(cast.swordId) && !player.sword?.passives?.length)) {
     return {multiplier,critical};
   }
@@ -42,8 +45,12 @@ export function swordOffense(player,cast,target,multiplier,now,critical=false,no
 
 export function pveSwordOffense(player,target,multiplier,noCrit=false) {
   const {cast,now}=player.elementCast??{};
-  if (!cast?.swordId) return {multiplier,critical:false};
-  const hit=swordOffense(player,cast,target,multiplier,now,cast.daoCritical,noCrit);
+  if (!cast?.swordId) {
+    const value=linkedStrike(player,cast,target,now,multiplier);
+    if (player.daoProcs?.length) stateOf(player);
+    return {multiplier:value,critical:false};
+  }
+  const hit=swordOffense(player,cast,target,multiplier,now,cast.daoCritical,noCrit,false);
   if (skills.has(cast.swordId)) {
     hit.multiplier*=swordSkillPower(player.points??0,cast.swordId,player.earlySkills);
   }

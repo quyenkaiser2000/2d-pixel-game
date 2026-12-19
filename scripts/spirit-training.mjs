@@ -20,7 +20,11 @@ export function trainSpirit(player,animal,kind,branch,id,roll=()=>randomInt(35,1
     stock[item.id]=(stock[item.id]??0)+1;
     return {message:'Đã chế tạo '+item.label+'.',gifts:[]};
   }
-  if (id==='fruit'||id==='elixir') {
+  if (id==='auto') {
+    s.auto=!s.auto;
+  } else if (/^build[0-4]$/.test(id) && available(animal)>0) {
+    s.values[Number(id.at(-1))]+=available(animal);
+  } else if (id==='fruit'||id==='elixir') {
     const cap=animal.tier===1?craneXpThresholds[4]:craneXpThresholds.at(-1);
     const item=recipes[uses.indexOf(id)];
     if (animal.xp>=cap || !(stock[item.id]>0)) return {error:'Thiếu vật phẩm hoặc đã đủ EXP.'};
@@ -44,6 +48,10 @@ export function trainSpirit(player,animal,kind,branch,id,roll=()=>randomInt(35,1
   } else if (id==='heart' && s.heart<900) {
     cost=2;
     s.heart+=Math.min(50,900-s.heart);
+  } else if (/^train-[a-z-]+$/.test(id) && Object.hasOwn(s.ranks,id.slice(6)) && s.ranks[id.slice(6)]<9) {
+    cost=2*(++s.ranks[id.slice(6)]);
+  } else if (/^threshold[0-3]$/.test(id)) {
+    s.threshold=Number(id.at(-1));
   } else if (id==='rank' && s.rank<9 && animal.skills.length) {
     cost=2*(++s.rank);
   } else if (/^lock[0-5]$/.test(id)) {
@@ -61,7 +69,7 @@ export function trainSpirit(player,animal,kind,branch,id,roll=()=>randomInt(35,1
     message='Đột phá tầng '+s.trial+'.';
   } else return {error:'Chưa đủ điều kiện bồi dưỡng.'};
   // Offer crafted supplies first. Older inventories can still pay in local materials.
-  const index=id==='trial'?[6,7,7,9][s.trial-1]:id.startsWith('gift')?12:id.startsWith('path')?13:uses.indexOf(id);
+  const index=id.startsWith('train-')?11:id==='trial'?[6,7,7,9][s.trial-1]:id.startsWith('gift')?12:id.startsWith('path')?13:uses.indexOf(id);
   const item=recipes[index];
   const debit=[];
   if (cost && item) {

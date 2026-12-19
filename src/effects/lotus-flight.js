@@ -1,0 +1,114 @@
+import {directions} from '../characters/directions.js';
+
+export const lotusStyles=[
+  {name:'Bích Liên',light:'#8affda',dark:'#116856'},
+  {name:'Lam Vũ',light:'#95eaff',dark:'#194c9b'},
+  {name:'Tử Liên Trận',light:'#edbaff',dark:'#6536ad'},
+  {name:'Hồng Liên',light:'#ffbfde',dark:'#bb285e'},
+  {name:'Kim Liên Song Trận',light:'#fff398',dark:'#b27013'}
+];
+let flower;
+const tau=Math.PI*2;
+// Rasterize in half units. Rotate in the ground plane before foreshortening.
+// Eight identical sectors repeat every 4 seconds at 12 fps.
+const seals=new Map();
+function seal(style,frame) {
+  const key=style.name+frame;
+  if(seals.has(key)) return seals.get(key);
+  const sheet=document.createElement('canvas');
+  sheet.width=176; sheet.height=80;
+  const g=sheet.getContext('2d');
+  const point=(angle,r,c,size=1)=>{
+    g.fillStyle=c;
+    g.fillRect(Math.round(88+r*Math.cos(angle)),Math.round(40+.45*r*Math.sin(angle)),size,size);
+  };
+  for(let i=0;i<8;i++) {
+    const a=(i+frame/48)*tau/8;
+    for(let j=-36;j<=36;j++) {
+      const t=j/96;
+      point(a+t,76,style.dark,2);
+      point(a+t,76,style.light);
+      point(a+t,53+17*(1-Math.abs(t)*2.65),'#ffe599');
+      if(Math.abs(j)>9) point(a+t,82,'#ffdc8d');
+    }
+    for(let k=-6;k<=6;k++) {
+      for(const s of [-1,1]) point(a+k/80,77+s*(6-Math.abs(k)),'#fff1ad',2);
+    }
+    point(a,77,'#ffffff',3);
+  }
+  seals.set(key,sheet);
+  return sheet;
+}
+
+function petal(ctx,x,y,style) {
+  x=Math.round(x); y=Math.round(y);
+  ctx.fillStyle=style.dark;
+  ctx.fillRect(x-1,y,3,2);
+  ctx.fillStyle=style.light;
+  ctx.fillRect(x-1,y,2,1);
+  ctx.fillRect(x,y-1,2,1);
+  ctx.fillStyle='#fffce1';
+  ctx.fillRect(x+1,y-1,1,1);
+}
+
+export function drawLotusFlight(ctx,direction,time,level,moving) {
+  if(!flower) {
+    flower=new Image();
+    flower.src=new URL('../../assets/effects/lotus-flight.png',import.meta.url).href;
+  }
+  const style=lotusStyles[level-1];
+  if(!flower.naturalWidth || !style) return;
+  const frame=Math.floor(time*12)%48;
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.save();
+  ctx.globalAlpha*=.84;
+  ctx.drawImage(seal(style,frame),-44,-7,88,40);
+  if(level>=3) ctx.drawImage(seal(style,(48-frame)%48),-35,-1,70,32);
+  ctx.restore();
+  if(moving) {
+    const {x,y}=directions[direction]??directions[2];
+    for(let i=0;i<8+level;i++) {
+      const p=(time*.85+i/(8+level))%1;
+      const d=16+p*51, drift=Math.sin(i*3.5+p*5)*16;
+      ctx.save();
+      ctx.globalAlpha*=1-p;
+      petal(ctx,-x*d-y*drift,8+.62*(-y*d+x*drift),style);
+      ctx.restore();
+    }
+  }
+  if(level===5) {
+    // The lower crown breathes independently of the top seat.
+    ctx.drawImage(flower,0,272,144,68,-30,Math.round(-6+Math.sin(time*2)),60,24);
+  }
+  ctx.drawImage(flower,0,(level-1)*68,144,68,-36,-19,72,34);
+  for(let i=0;i<4+2*level;i++) {
+    const a=tau*i/(4+2*level)+time*(level===5?-.34:.4);
+    const x=Math.round(Math.cos(a)*38),y=Math.round(Math.sin(a)*13-2);
+    if(level>=2 && i%2) petal(ctx,x,y,style);
+    else {
+      ctx.fillStyle=style.light;
+      ctx.fillRect(x-1,y,3,1);
+      ctx.fillStyle='#fffbd8';
+      ctx.fillRect(x,y-1,1,3);
+    }
+  }
+  if(level>=4) for(let i=0;i<12;i++) {
+    const p=(time*.48+i/12)%1;
+    const x=(i%2?1:-1)*(25+Math.cos(i*15+5*p)*7);
+    ctx.save();
+    ctx.globalAlpha*=Math.sin(p*Math.PI);
+    petal(ctx,x,9-38*p,style);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Repaint the near rim over boots facing away from the camera.
+export function drawLotusFront(ctx,level) {
+  if(!flower?.naturalWidth) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(flower,0,(level-1)*68+26,144,42,-36,-6,72,21);
+  ctx.restore();
+}

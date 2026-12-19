@@ -711,6 +711,7 @@ export function createRemoteRenderer(ctx, atlases, effects, dashDuration, render
       hero.player.tower=state.adornment?{equipped:state.adornment}:undefined;
       hero.player.equipment.equipped.weapon = state.w;
       hero.player.flightLevel=state.flightLevel??0;
+      hero.player.flightId=state.flightId;
       // Server profile only. A movement packet cannot equip an artifact.
       if (actor.artifact!==state.artifact) {
         actor.artifact=state.artifact;

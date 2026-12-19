@@ -287,3 +287,25 @@ for (const [appearance,skin,key] of [
     assert.equal(mirrored,i>4);
   }
 });
+
+test('Phi Đài has separate seated art for all five outfits and eight directions',async()=>{
+  const {drawRobe,robeSheets}=await import('../src/characters/robe-poses.js');
+  const {costumeArtFiles}=await import('../src/characters/atlas.js');
+  const {existsSync}=await import('node:fs');
+  const files=new Set();
+  for(const [appearance,skin] of [['male','default'],['male','lam-phong'],['female','default'],['female','truc-anh'],['female','nguyet-hoa']]) {
+    const art=robeSheets(costumeArtFiles,{appearance,skin});
+    assert.ok(existsSync(new URL(art.seat)));
+    assert.notEqual(art.seat,art.flight);
+    files.add(art.seat);
+    for(const [i,d] of [2,3,1,4,-2,-3,-1,-4].entries()) {
+      let mirrored=false;
+      const ctx={...context(8),save(){},restore(){},scale(x){ mirrored=x<0; }};
+      drawRobe(ctx,art,d,'seat',0);
+      assert.deepEqual(ctx.draw.slice(0,5),[art.seat,0,336*Math.min(i,8-i),288,336]);
+      assert.equal(mirrored,i>4);
+    }
+  }
+  assert.equal(files.size,5);
+  assert.equal(robeSheets(costumeArtFiles,{appearance:'female',skin:'thanh-lien'}),undefined);
+});

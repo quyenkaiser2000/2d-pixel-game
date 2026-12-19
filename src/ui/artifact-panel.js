@@ -1,8 +1,9 @@
 import { cultivationBaseStats } from '../characters/spirit-root-stats.js';
 import {drawArtifactSkill} from '../effects/artifact-skill-fx.js';
 import {playCombatCue} from '../effects/combat-sound.js';
+import {drawLotusFlight,lotusStyles} from '../effects/lotus-flight.js';
 import {drawWindSword,windStyles} from '../effects/wind-sword.js';
-import {activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
+import {lotusId,activeArtifact, flightGear, artifacts, artifactStats, maxArtifactLevel, previewArtifact} from '../characters/artifacts.js';
 import {collectEquipmentStats, equipmentMaterials} from '../characters/equipment.js';
 import {getSpiritStones} from '../characters/currency.js';
 import {artifactSkill} from '../skills/artifact-combat.js';
@@ -116,7 +117,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
       if (flight) {
         ctx.translate(reduced?120:100+age*30,100);
         ctx.scale(1.9,1.9);
-        drawWindSword(ctx,1,reduced?0:age,level,true);
+        (id===lotusId?drawLotusFlight:drawWindSword)(ctx,1,reduced?0:age,level,true);
       } else drawArtifactSkill(ctx,{id,level,x:id==='xich-ho-lo'?28:120,y:156,tx:120,ty:156,age},reduced);
       ctx.resetTransform();
       previewFrame=requestAnimationFrame(animate);
@@ -129,14 +130,17 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
   });
 
   function showArts(id,level) {
-    const skill=flight ? {
+    const skill=id===lotusId ? {
+      name:'Liên hoa phi hành',description:lotusStyles[level-1].name+' · Ngồi trên đài sen. Thu đài khi thiền hoặc ra đòn.',
+      passive:'Liên bộ',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(flightGear.find(item=>item.id===id),level).speed+'% tốc độ đi bộ.'
+    } : flight ? {
       name:'Ngự kiếm phi hành',description:'Kiếm khí '+windStyles[level-1].name+' · Tự bay theo hướng di chuyển. Thu kiếm khi thiền hoặc ra đòn.',
       passive:'Đạp phong',passiveDescription:'Tăng tốc độ bay thêm '+artifactStats(catalog[0],level).speed+'% tốc độ đi bộ.'
     } : artifactSkill(id,level);
     const arts=find('.bao-arts');
     arts.setAttribute('aria-label','Kỹ năng và nội tại tầng '+steps[level]);
     arts.innerHTML=[
-      [id,skill.name,flight?'Tự động':'Hồi '+number(skill.cooldown)+' giây',skill.description],
+      [id===lotusId?'thanh-lien':id,skill.name,flight?'Tự động':'Hồi '+number(skill.cooldown)+' giây',skill.description],
       ['passive',skill.passive,'Nội tại',skill.passiveDescription]
     ].map(([glyph,title,label,description])=>`
       <article>
@@ -220,7 +224,7 @@ export function bindArtifactPanel(panel,act,slot='artifacts') {
     if (level) add(equipped?'unequip':'equip',equipped?'Tháo xuống':active?'Đổi '+noun:'Trang bị',equipped||unlocked,!equipped);
     if (!maxed) add(level?'upgrade':'craft',level?'Đột phá':'Luyện hóa',canImprove,!level||equipped);
     notice.textContent=message||(!unlocked?'Mở khi đạt '+item.minimumTier.label+'.':
-      flight&&!maxed?(canImprove?'Thành công '+chance+'% · '+(level?'Đột phá để tăng thuộc tính.':'Luyện hóa rồi trang bị để ngự kiếm.'):'Chưa đủ nguyên liệu hoặc Linh Thạch.'):
+      flight&&!maxed?(canImprove?'Thành công '+chance+'% · '+(level?'Đột phá để tăng thuộc tính.':'Luyện hóa rồi trang bị để phi hành.'):'Chưa đủ nguyên liệu hoặc Linh Thạch.'):
       !level&&!canImprove?'Thu thập đủ nguyên liệu để luyện hóa.':!level?'Luyện hóa thành công 100%. Trang bị sau khi luyện để kích hoạt.':
       !equipped?'Trang bị để kích hoạt thuộc tính. Đổi '+noun+' không mất tầng.':
       maxed?'Đã đạt tầng cao nhất.':'Đột phá thành công 100%. Chỉ số mới áp dụng ngay khi đang mang.');
